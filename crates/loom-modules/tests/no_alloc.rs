@@ -1233,7 +1233,7 @@ fn curves_and_patterns_never_allocate() {
     c.set_param_named(voices, "voices", 8.0).unwrap();
     c.connect_named(voices, "out", sequence, "position").unwrap();
     let mix = c.add_module("loom.mix.mixer").unwrap();
-    for (port, input) in [("out", "in1"), ("steps", "in2"), ("chord", "in3")] {
+    for (port, input) in [("out", "in1"), ("steps", "in2"), ("chord", "in3"), ("notes", "in4")] {
         c.connect_named(sequence, port, mix, input).unwrap();
     }
     c.connect_named(mix, "out", out, "in").unwrap();
@@ -1277,9 +1277,10 @@ fn curves_and_patterns_never_allocate() {
         ];
         let (pattern, _) = Pattern::new(lanes, vec!["H".into(), "power".into()]);
         set(&mut parts, "pattern", SlotData::Pattern(Arc::new(pattern)));
+        set(&mut parts, "clip", SlotData::Notes(Arc::new(full_clip(value))));
         run(&mut parts);
     }
-    for slot in ["curve", "shape", "pattern", "scale"] {
+    for slot in ["curve", "shape", "pattern", "scale", "clip"] {
         set(&mut parts, slot, SlotData::Empty);
     }
     run(&mut parts);
@@ -1288,4 +1289,41 @@ fn curves_and_patterns_never_allocate() {
     run(&mut parts);
     run(&mut parts);
     parts.controller.collect_garbage();
+}
+
+/// A clip with as many notes as fit, all of them in the first beat and each with
+/// its own pitch.
+fn full_clip(length: f32) -> loom_core::Notes {
+    let notes = (0..loom_core::Notes::MAX_NOTES).map(|index| loom_core::Note {
+        pitch: index as f32 * 0.01,
+        start: index as f32 / 1024.0,
+        length,
+        velocity: 1.0,
+        chance: 1.0,
+    });
+    loom_core::Notes::new(notes.collect()).0
+}
+
+/// Notes play without allocating, also when more of them sound than one clip has,
+/// and so does taking over the state of another copy.
+#[test]
+fn notes_never_allocate() {
+    let clips = [full_clip(8.0), full_clip(0.0), full_clip(0.7)];
+    let mut player = loom_core::NotePlayer::new();
+    let mut copy = loom_core::NotePlayer::new();
+    let mut events = 0;
+    assert_no_alloc(|| {
+        for (number, clip) in clips.iter().cycle().take(6).enumerate() {
+            let mut playing = player.with(clip, 1.0);
+            for frame in 0..200 {
+                playing.go_to(number as f64 + f64::from(frame) / 200.0, |_| {
+                    events += 1;
+                    true
+                });
+            }
+            copy.clone_from(&player);
+        }
+        player.reset();
+    });
+    assert!(events > 6_000, "{events}");
 }

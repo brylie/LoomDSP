@@ -1,14 +1,15 @@
-//! `test.sequence`: reads a curve and patterns.
+//! `test.sequence`: reads curves, patterns, and notes.
 
 use loom_core::{
     Channels, ChordRoot, CurvePoint, CurveSpec, DataDefault, DataKind, DataSlotSpec, FillsRole, LaneKind, Module,
-    ModuleDescriptor, ModuleRole, Panel, PatternSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, roles,
+    ModuleDescriptor, ModuleRole, NoteEvent, NotePlayer, Panel, PatternSpec, PortDefault, PortIo, PortSpec,
+    ProcessContext, SignalType, roles,
 };
 
 /// Steps in each pattern slot of [`SEQUENCE`].
 const STEPS: usize = 16;
 
-/// `test.sequence`: reads a curve and patterns.
+/// `test.sequence`: reads curves, patterns, and notes.
 ///
 /// | Slot | Holds |
 /// |---|---|
@@ -16,30 +17,47 @@ const STEPS: usize = 16;
 /// | `shape` | a curve that wraps, and starts as a triangle |
 /// | `pattern` | a lane of gates and values with attributes, a gate lane, a value lane, and a chord lane |
 /// | `scale` | a gate lane with no attributes, and the first 3 steps on in a new module |
+/// | `clip` | notes |
 ///
 /// `position`, from 0 to 1, picks a point and a step. `out` is the sum of
 /// the two curves' points there, and of the `hold` point. `steps` is the first
 /// three lanes' step in `pattern` as one number, and the step in `scale`.
 /// `chord` is the chord there as one number.
+///
+/// `beat` goes through `clip`, in a loop of 4 beats. `notes` is the events on each
+/// frame as one number, with 4 bits for each: a note's number and 1 for a start,
+/// and 8 more for an end. The first event is the highest. A note whose chance is
+/// 0 does not play.
 pub static SEQUENCE: ModuleDescriptor = ModuleDescriptor {
     id: "test.sequence",
     version: 1,
     name: "Test Sequence",
     category: "Test",
     family: loom_core::Family::Sources,
-    description: "Reads its curves and patterns, for tests.",
-    inputs: &[PortSpec {
-        name: "position",
-        label: "Position",
-        description: "Where to read, from 0 to 1.",
-        signal: SignalType::Modulation,
-        default: PortDefault::Value(0.0),
-        range: loom_core::PortRange::Span(0.0, 1.0),
-        channels: Channels::PerChannel,
-    }],
-    outputs: &[output("out"), output("steps"), output("chord")],
+    description: "Reads its curves, patterns, and notes, for tests.",
+    inputs: &[
+        PortSpec {
+            name: "position",
+            label: "Position",
+            description: "Where to read, from 0 to 1.",
+            signal: SignalType::Modulation,
+            default: PortDefault::Value(0.0),
+            range: loom_core::PortRange::Span(0.0, 1.0),
+            channels: Channels::PerChannel,
+        },
+        PortSpec {
+            name: "beat",
+            label: "Beat",
+            description: "Where the clip is, in beats.",
+            signal: SignalType::Modulation,
+            default: PortDefault::Value(0.0),
+            range: loom_core::PortRange::Signal,
+            channels: Channels::PerChannel,
+        },
+    ],
+    outputs: &[output("out"), output("steps"), output("chord"), output("notes")],
     params: &[],
-    role: ModuleRole::Dsp(|_| Box::new(Sequence)),
+    role: ModuleRole::Dsp(|_| Box::new(Sequence::default())),
     panel: Panel::EMPTY,
     displays: &[],
     data: &[
@@ -83,6 +101,7 @@ pub static SEQUENCE: ModuleDescriptor = ModuleDescriptor {
             }),
             DataDefault::Gates(&[&[0, 1, 2]]),
         ),
+        slot("clip", DataKind::Notes, DataDefault::Empty),
     ],
     roles: &[FillsRole::of(&roles::SOURCE)],
 };
@@ -112,19 +131,27 @@ const fn slot(name: &'static str, kind: DataKind, default: DataDefault) -> DataS
     }
 }
 
-/// The module behind [`SEQUENCE`]. It has no state, so every copy is alike.
-#[derive(Debug, Clone)]
-struct Sequence;
+/// Beats in the loop of [`SEQUENCE`]'s clip.
+const LOOP: f64 = 4.0;
+
+/// The module behind [`SEQUENCE`].
+#[derive(Debug, Default)]
+struct Sequence {
+    player: NotePlayer,
+}
 
 impl Sequence {
     const POSITION_IN: usize = SEQUENCE.input_index("position").unwrap();
+    const BEAT_IN: usize = SEQUENCE.input_index("beat").unwrap();
     const OUT: usize = SEQUENCE.output_index("out").unwrap();
     const STEPS_OUT: usize = SEQUENCE.output_index("steps").unwrap();
     const CHORD_OUT: usize = SEQUENCE.output_index("chord").unwrap();
+    const NOTES_OUT: usize = SEQUENCE.output_index("notes").unwrap();
     const CURVE: usize = SEQUENCE.data_index("curve").unwrap();
     const SHAPE: usize = SEQUENCE.data_index("shape").unwrap();
     const PATTERN: usize = SEQUENCE.data_index("pattern").unwrap();
     const SCALE: usize = SEQUENCE.data_index("scale").unwrap();
+    const CLIP: usize = SEQUENCE.data_index("clip").unwrap();
 }
 
 impl Module for Sequence {
@@ -132,6 +159,7 @@ impl Module for Sequence {
         let (curve, shape) = (io.curve(Self::CURVE), io.curve(Self::SHAPE));
         let (pattern, scale) = (io.pattern(Self::PATTERN), io.pattern(Self::SCALE));
         let hold = curve.marker("hold").map_or(0.0, |point| curve.points()[point].y);
+        let mut playing = self.player.with(io.notes(Self::CLIP), LOOP);
         for frame in 0..io.frames() {
             let position = io.input(Self::POSITION_IN)[frame].clamp(0.0, 1.0);
             let at = |curve: &loom_core::Curve| {
@@ -160,6 +188,31 @@ impl Module for Sequence {
                 let voicing = chord.inversion.map_or(0.0, |inversion| f32::from(inversion) + 1.0);
                 root + notes as f32 * 1_000.0 + voicing * 10_000.0
             });
+
+            let mut events = 0_u32;
+            playing.go_to(f64::from(io.input(Self::BEAT_IN)[frame]), |event| {
+                let (code, plays) = match event {
+                    NoteEvent::Start { index, note } => (index + 1, note.chance > 0.0),
+                    NoteEvent::End { index, .. } => (index + 1 + 8, true),
+                };
+                if plays {
+                    events = events << 4 | code as u32;
+                }
+                plays
+            });
+            io.output(Self::NOTES_OUT)[frame] = events as f32;
         }
+    }
+
+    fn reset(&mut self) {
+        self.player.reset();
+    }
+
+    fn copy_state_from(&mut self, other: &dyn Module) -> bool {
+        let Some(other) = other.as_any().downcast_ref::<Self>() else {
+            return false;
+        };
+        self.player.clone_from(&other.player);
+        true
     }
 }

@@ -1,5 +1,5 @@
-//! Data that a patch file holds itself: curves and patterns
-//! (`docs/design/module-data.md`, In the patch file).
+//! Data that a patch file holds itself: curves, patterns, and
+//! notes (`docs/design/module-data.md`, In the patch file).
 //!
 //! Reading keeps no more than the limits of a kind, however long the text is,
 //! and counts what it left out.

@@ -3,7 +3,7 @@
 
 use loom_core::{
     Buffer, Chord, ChordRoot, ChordShape, Curve, CurvePoint, DataKind, EngineConfig, EngineParts, LoomError, ModuleId,
-    OutputSafety, Pattern, Registry, SlotData, Step, create_engine,
+    Note, Notes, OutputSafety, Pattern, Registry, SlotData, Step, create_engine,
 };
 use loom_modules::{register_all, test_modules};
 use loom_test::{Harness, Signal};
@@ -471,5 +471,100 @@ fn a_value_of_another_kind_is_refused() {
         assert!(matches!(error, Err(LoomError::DataDoesNotFit { .. })), "{slot}");
         let node = parts.controller.graph().node(module).unwrap();
         assert_eq!(node.data(sequence_slot(slot)), Some(&SlotData::Empty));
+    }
+}
+
+/// A clip of notes, each a pitch, a start, and a length.
+fn clip(notes: &[(f32, f32, f32)]) -> SlotData {
+    let note = |&(pitch, start, length): &(f32, f32, f32)| Note {
+        pitch,
+        start,
+        length,
+        velocity: 1.0,
+        chance: 1.0,
+    };
+    let (clip, cut) = Notes::new(notes.iter().map(note).collect());
+    assert!(cut.is_nothing());
+    SlotData::Notes(Arc::new(clip))
+}
+
+/// Frames in each beat of the clips below.
+const BEAT: usize = 100;
+
+/// The frames on which `test.sequence` has events with `notes`, and the events,
+/// as hexadecimal digits: `1` to `7` for the start of a note, and `9` to `f` for
+/// its end. The output is the same at each block size.
+fn events(notes: SlotData, beats: usize) -> Vec<(usize, String)> {
+    let render = Harness::new(&test_modules::SEQUENCE)
+        .frames(beats * BEAT + 1)
+        .input("beat", Signal::from_fn(|frame| frame as f32 / BEAT as f32))
+        .data("clip", notes)
+        .check_block_sizes();
+    let frames = render.output("notes").iter().enumerate();
+    frames
+        .filter(|(_, events)| **events > 0.0)
+        .map(|(frame, &events)| (frame, format!("{:x}", events as u32)))
+        .collect()
+}
+
+/// A module reads its notes in the stored order: the ends of earlier notes, then
+/// starts, then the ends of notes with no length, each on its frame.
+#[test]
+fn a_module_reads_notes_in_order() {
+    let notes = clip(&[(0.2, 1.0, 0.0), (0.1, 0.0, 1.0), (0.0, 1.0, 0.5)]);
+    let expected = [(0, "2"), (100, "a139"), (150, "b")];
+    assert_eq!(
+        events(notes, 2),
+        expected.map(|(frame, text)| (frame, text.to_string()))
+    );
+    assert_eq!(events(SlotData::Empty, 2), []);
+}
+
+/// A note is held across the loop point, and one as long as the loop is struck
+/// again on the frame where it ends.
+#[test]
+fn a_module_holds_notes_across_the_loop() {
+    let held = clip(&[(0.0, 3.5, 1.0)]);
+    let expected = [(350, "1"), (450, "9"), (750, "1"), (850, "9")];
+    assert_eq!(events(held, 9), expected.map(|(frame, text)| (frame, text.to_string())));
+    let whole = clip(&[(0.0, 0.5, 4.0)]);
+    let expected = [(50, "1"), (450, "91"), (850, "91")];
+    assert_eq!(
+        events(whole, 9),
+        expected.map(|(frame, text)| (frame, text.to_string()))
+    );
+}
+
+/// An end does nothing after a later start of its pitch.
+#[test]
+fn a_module_ignores_the_end_of_a_note_struck_again() {
+    let notes = clip(&[(0.0, 0.0, 2.0), (0.0, 1.0, 1.5)]);
+    let expected = [(0, "1"), (100, "2"), (250, "a")];
+    assert_eq!(
+        events(notes, 3),
+        expected.map(|(frame, text)| (frame, text.to_string()))
+    );
+}
+
+/// The engine shares a clip with the graph, plays nothing that its start is past,
+/// and gives the clip back.
+#[test]
+fn a_clip_is_shared_and_given_back() {
+    for block in BLOCKS {
+        let mut parts = engine(EngineConfig::default());
+        let module = sequence(&mut parts, "notes");
+        render(&mut parts, SETTLE, block);
+        let clip = clip(&[(0.0, 0.0, 1.0)]);
+        let SlotData::Notes(held) = &clip else { panic!() };
+        let c = &mut parts.controller;
+        c.set_data(module, sequence_slot("clip"), clip.clone()).unwrap();
+        // The beat stays at 0, where the clip was already.
+        assert_eq!(render(&mut parts, 512, block).0, [0.0; 512], "block {block}");
+        assert_eq!(Arc::strong_count(held), 3, "this test, the graph, and 1 instance");
+        let c = &mut parts.controller;
+        c.set_data(module, sequence_slot("clip"), SlotData::Empty).unwrap();
+        render(&mut parts, 512, block);
+        parts.controller.collect_garbage();
+        assert_eq!(Arc::strong_count(held), 1, "block {block}");
     }
 }

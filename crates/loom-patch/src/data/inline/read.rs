@@ -2,7 +2,9 @@
 //! and counts the rest, so a long text needs no more memory than a short one.
 
 use super::MAX_NAME;
-use loom_core::{Chord, ChordRoot, ChordShape, Curve, CurvePoint, Cut, Lane, NoteName, Pattern, SlotData, Step};
+use loom_core::{
+    Chord, ChordRoot, ChordShape, Curve, CurvePoint, Cut, Lane, Note, NoteName, Notes, Pattern, SlotData, Step,
+};
 use serde::Deserialize;
 use serde::de::{Deserializer, Error, MapAccess, SeqAccess, Visitor};
 use std::collections::{BTreeMap, BTreeSet};
@@ -26,6 +28,28 @@ pub(super) enum Written {
         #[serde(default)]
         lanes: First<WrittenLane, { Pattern::MAX_LANES }>,
     },
+    /// [`Notes`].
+    Notes {
+        #[serde(default)]
+        notes: First<WrittenNote, { Notes::MAX_NOTES }>,
+    },
+}
+
+/// A note of a clip.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename = "Note")]
+pub(super) struct WrittenNote {
+    pitch: f32,
+    start: f32,
+    length: f32,
+    velocity: f32,
+    #[serde(default = "always")]
+    chance: f32,
+}
+
+/// The chance of a note that gives none.
+fn always() -> f32 {
+    Note::DEFAULT_CHANCE
 }
 
 /// A lane of a pattern. A new kind of lane is a new variant.
@@ -95,6 +119,18 @@ impl Written {
                 cut.lanes = lanes.past;
                 let (pattern, limited) = Pattern::new(kept, names);
                 (SlotData::Pattern(Arc::new(pattern)), cut + limited)
+            }
+            Self::Notes { notes } => {
+                let kept = notes.list.into_iter().map(|note| Note {
+                    pitch: note.pitch,
+                    start: note.start,
+                    length: note.length,
+                    velocity: note.velocity,
+                    chance: note.chance,
+                });
+                let (clip, mut cut) = Notes::new(kept.collect());
+                cut.notes += notes.past;
+                (SlotData::Notes(Arc::new(clip)), cut)
             }
         }
     }

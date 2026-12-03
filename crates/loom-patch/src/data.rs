@@ -252,7 +252,7 @@ impl PatchData {
     pub(crate) fn from_slot(value: &SlotData, spec: &DataSlotSpec) -> Option<Self> {
         let buffer = match value {
             SlotData::Empty => return None,
-            SlotData::Curve(_) | SlotData::Pattern(_) => {
+            SlotData::Curve(_) | SlotData::Pattern(_) | SlotData::Notes(_) => {
                 return Some(Self::Inline(Inline {
                     value: value.clone(),
                     cut: Cut::default(),

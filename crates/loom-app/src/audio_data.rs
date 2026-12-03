@@ -263,7 +263,9 @@ impl Audio {
                 };
                 (text, false)
             }
-            SlotData::Empty | SlotData::Curve(_) | SlotData::Pattern(_) => ("No audio".to_string(), false),
+            SlotData::Empty | SlotData::Curve(_) | SlotData::Pattern(_) | SlotData::Notes(_) => {
+                ("No audio".to_string(), false)
+            }
         }
     }
 }

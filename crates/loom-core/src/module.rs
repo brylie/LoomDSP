@@ -403,6 +403,17 @@ impl<'a> PortIo<'a> {
         }
     }
 
+    /// The notes in data slot `index`, lent as [`Self::buffer`] is. A slot at
+    /// its default has none.
+    #[inline]
+    pub fn notes(&self, index: usize) -> &'a crate::Notes {
+        static EMPTY: crate::Notes = crate::Notes::empty();
+        match self.data.get(index) {
+            Some(crate::SlotData::Notes(notes)) => notes,
+            _ => &EMPTY,
+        }
+    }
+
     /// Width of a bundle input. An unconnected input has one mono default voice.
     pub fn input_width(&self, port: usize) -> crate::Width {
         self.bundle_width(port, false)

@@ -1,7 +1,7 @@
 //! Copy and paste of module data: audio goes along in the app's memory, and what
 //! does not is said (clipboard.md, Audio).
 
-use super::drawn::{app_with_sequence, gate, level, slot, value};
+use super::drawn::{app_with_sequence, chord, clip, level, slot, value};
 use super::*;
 use loom_ui::{ClipboardText, ClipboardWritten};
 use loom_ui_core::Point;
@@ -317,22 +317,24 @@ fn the_parts_of_a_slot_are_copied_with_their_audio() {
     assert!(plays(&app, part, &audio));
 }
 
-/// A curve and a pattern are in the text, so any app can paste them, and a
-/// duplicate shares them. What does not fit is cut, and the paste says so.
+/// Curves, patterns with chords, and notes are in the text, so any app can paste
+/// them, and a duplicate shares them. What does not fit is cut, and the paste says so.
 #[test]
-fn curves_and_patterns_are_copied() {
+fn drawn_data_is_copied() {
     let (mut app, module) = app_with_sequence();
     app.set_module_data(module, slot("curve"), level(0.5)).unwrap();
-    app.set_module_data(module, slot("pattern"), gate(3)).unwrap();
+    app.set_module_data(module, slot("pattern"), chord(3)).unwrap();
+    app.set_module_data(module, slot("clip"), clip(1.5)).unwrap();
     app.session.selection = [module.0].into();
     app.duplicate();
     let copy = ModuleId(*app.session.selection.first().unwrap());
-    for name in ["curve", "pattern"] {
+    for name in ["curve", "pattern", "clip"] {
         let (first, second) = (value(&app, module, name), value(&app, copy, name));
         assert_eq!(first, second, "{name}");
         let shared = match (&first, &second) {
             (SlotData::Curve(a), SlotData::Curve(b)) => Arc::ptr_eq(a, b),
             (SlotData::Pattern(a), SlotData::Pattern(b)) => Arc::ptr_eq(a, b),
+            (SlotData::Notes(a), SlotData::Notes(b)) => Arc::ptr_eq(a, b),
             _ => false,
         };
         assert!(shared, "{name}");
@@ -341,7 +343,7 @@ fn curves_and_patterns_are_copied() {
     let (mut other, _) = app_with_sequence();
     let pasted = paste(&mut other, &text);
     assert_eq!(other.alerts.status(), "Pasted Test Sequence");
-    for name in ["curve", "pattern"] {
+    for name in ["curve", "pattern", "clip"] {
         assert_eq!(value(&other, pasted, name), value(&app, module, name), "{name}");
     }
 

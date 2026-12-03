@@ -2,7 +2,7 @@ use super::super::tests::{load, registry, through_the_graph};
 use super::super::{MAX_ALL_RAW_DATA, MAX_RAW_DATA};
 use super::*;
 use crate::{Held, LoadWarning, PartKey, Patch, PatchData, PatchModule, Slot, SubPatch};
-use loom_core::{Curve, ModuleId, Pattern, Step};
+use loom_core::{Curve, ModuleId, Note, Notes, Pattern, Step};
 use std::collections::BTreeMap;
 
 /// A patch with one `test.sequence` whose `data` map is `entries`.
@@ -47,6 +47,22 @@ fn pattern(entries: &str) -> Pattern {
     }
 }
 
+/// A clip comes back through a patch file as it was, one note on each line, and
+/// in the stored order.
+#[test]
+fn notes_survive_the_file() {
+    let clip = "Notes(notes: [
+                Note(pitch: 0.04, start: 0.5, length: 2.0, velocity: 0.6, chance: 0.5),
+                Note(pitch: -0.1, start: 0.0, length: 0.0, velocity: 0.0),
+                Note(pitch: 0.1, start: 1000.0, length: 1e30, velocity: 1.0, chance: 0.0),
+            ])";
+    let text = written(&format!("\"clip\": {clip}"));
+    assert!(text.contains(&format!("\"clip\": {clip}")), "{text}");
+    let again = Patch::from_ron(&text).unwrap();
+    assert_eq!(through_the_graph(&again).to_ron().unwrap(), text);
+    assert_eq!(messages(&format!("\"clip\": {clip}")), [""; 0]);
+}
+
 /// Everything a curve and a pattern hold comes back through a patch file, and
 /// reading the text again gives the same text.
 #[test]
@@ -77,6 +93,8 @@ fn defaults_are_not_written() {
         "\"pattern\": Pattern()",
         "\"pattern\": Pattern(lanes: [Steps(values: [0.0]), Steps(chance: {3: 1.0}), Steps(), Chords()])",
         "\"scale\": Pattern(lanes: [Steps(on: [2, 1, 0])])",
+        "\"clip\": Notes()",
+        "\"clip\": Notes(notes: [])",
     ] {
         let text = written(entries);
         assert!(!text.contains(" data: {"), "{text}");
@@ -182,6 +200,57 @@ fn long_lists_are_cut_while_they_are_read() {
     assert_eq!(values.text, None, "too long to keep");
 }
 
+/// Notes past the limit are left out and numbers out of range are limited, with
+/// a message, however many there are.
+#[test]
+fn notes_are_cut_with_a_message() {
+    let note = "Note(pitch: 0.0, start: 0.0, length: 1.0, velocity: 1.0)";
+    let wild = "Note(pitch: inf, start: -1.0, length: NaN, velocity: 1.5)";
+    let entries = |count: usize| format!("\"clip\": Notes(notes: [{wild}{}])", format!(", {note}").repeat(count));
+    assert_eq!(
+        messages(&entries(1_030)),
+        ["\"clip\" of module 4: 7 notes were left out, 4 values were limited"]
+    );
+    let text = written(&entries(1));
+    assert!(
+        text.contains("Note(pitch: 1000.0, start: 0.0, length: 0.0, velocity: 1.0),"),
+        "{text}"
+    );
+    assert_eq!(inline(&entries(10_000)["\"clip\": ".len()..]).cut.notes, 10_001 - 1_024);
+}
+
+/// A patch with full clips is far past the 4 MB that unknown data has room for,
+/// and it opens whole: what this build saves, it never loses.
+#[test]
+fn a_patch_full_of_clips_opens_whole() {
+    let notes = (0..Notes::MAX_NOTES).map(|index| Note {
+        pitch: (index as f32 * 0.7).sin(),
+        start: index as f32 * 0.123_456_7,
+        length: 0.123_456_7,
+        velocity: 0.123_456_7,
+        chance: 0.765_432_1,
+    });
+    let clip = PatchData::Inline(Inline {
+        value: SlotData::Notes(Arc::new(Notes::new(notes.collect()).0)),
+        cut: Cut::default(),
+        saved: true,
+        text: None,
+    });
+    let mut patch = Patch::new("Full");
+    for id in 1..=36 {
+        let mut module = PatchModule::new(id, "test.sequence@1");
+        module.data.insert("clip".into(), clip.clone());
+        patch.modules.push(module);
+    }
+    let text = patch.to_ron().unwrap();
+    assert!(text.len() > MAX_ALL_RAW_DATA, "{}", text.len());
+    let opened = Patch::from_ron(&text).unwrap();
+    assert_eq!(opened.modules, patch.modules);
+    let (_, warnings) = load(&opened);
+    let lost = warnings.iter().filter(|w| w.level() == crate::LoadLevel::Warning);
+    assert_eq!(lost.count(), 0, "{warnings:?}");
+}
+
 /// An entry with anything this build does not know is kept as it was: another
 /// kind, another field, another lane, another kind of root, or a name that is
 /// too long.
@@ -193,6 +262,9 @@ fn unknown_shapes_are_kept_as_text() {
         "Curve(points: [(0.0, 0.0)])".to_string(),
         "Curve(points: [(0.0, 0.0, 0.0, 0.0)])".to_string(),
         "Curve(gain: 2.0)".to_string(),
+        "Notes(notes: [], bars: 4)".to_string(),
+        "Notes(notes: [Note(pitch: 0.0, start: 0.0, length: 1.0)])".to_string(),
+        "Notes(notes: [Note(pitch: 0.0, start: 0.0, length: 1.0, velocity: 1.0, bend: 0.5)])".to_string(),
         "Pattern(lanes: [Colours(list: [1])])".to_string(),
         "Pattern(lanes: [Steps(on: [0.5])])".to_string(),
         "Pattern(lanes: [Steps(on: [0], swing: 0.5)])".to_string(),
@@ -219,6 +291,7 @@ fn data_of_another_kind_than_its_slot_is_kept() {
         "Pattern(lanes: [Steps(), Steps(), Steps(), /* kept */ Steps(on: [0])])",
         "Curve(points: [(0.0, 0.5, 0.0), (1.0, 0.5, 0.0)])",
         "Buffer(file: \"Song.audio/a.wav\")",
+        "Notes(notes: [Note(pitch: 0.0, start: 0.0, length: 1.0, velocity: 1.0)])",
     ] {
         let entries = format!("\"pattern\": {text}");
         let mut patch = sequence(&entries);

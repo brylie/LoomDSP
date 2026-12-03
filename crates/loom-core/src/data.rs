@@ -17,10 +17,12 @@ use std::sync::Arc;
 mod buffer;
 mod curve;
 mod cut;
+mod notes;
 mod pattern;
 pub use buffer::{Buffer, Cleaned, ConvertError, Samples};
 pub use curve::{Curve, CurvePoint};
 pub use cut::Cut;
+pub use notes::{Note, NoteEvent, NotePlayer, Notes, Playing};
 pub use pattern::{Chord, ChordRoot, ChordShape, Lane, NoteName, Pattern, Step};
 
 /// The value of one data slot.
@@ -38,6 +40,8 @@ pub enum SlotData {
     Curve(Arc<Curve>),
     /// Lanes of steps.
     Pattern(Arc<Pattern>),
+    /// A clip of notes.
+    Notes(Arc<Notes>),
 }
 
 /// A value made to fit a slot.
@@ -111,7 +115,9 @@ impl SlotData {
     /// it allocates.
     pub fn fitted(&self, spec: &DataSlotSpec) -> Option<Fitted> {
         let (value, cut) = match (self, spec.kind) {
-            (Self::Empty, _) | (Self::File(_), DataKind::Buffer(_)) => (self.clone(), Cut::default()),
+            (Self::Empty, _) | (Self::File(_), DataKind::Buffer(_)) | (Self::Notes(_), DataKind::Notes) => {
+                (self.clone(), Cut::default())
+            }
             (Self::Buffer(buffer), DataKind::Buffer(limits)) if buffer.misfit(&limits).is_none() => {
                 (self.clone(), Cut::default())
             }
@@ -143,6 +149,7 @@ impl SlotData {
             (DataDefault::Gates(lanes), _) => Self::Pattern(Arc::new(Pattern::gates(lanes))),
             (DataDefault::Empty, DataKind::Curve(_)) => Self::Curve(Arc::default()),
             (DataDefault::Empty, DataKind::Pattern(_)) => Self::Pattern(Arc::default()),
+            (DataDefault::Empty, DataKind::Notes) => Self::Notes(Arc::default()),
             (DataDefault::Empty, DataKind::Buffer(_)) => Self::Empty,
         }
     }
@@ -184,12 +191,14 @@ impl SlotData {
     }
 
     /// What an engine at `sample_rate` plays for this value: audio when it is
-    /// in memory at that rate, a curve or a pattern as it is, else the slot's
+    /// in memory at that rate, other data of the slot's kind as it is, else the slot's
     /// default.
     pub(crate) fn for_engine(&self, spec: &DataSlotSpec, sample_rate: f32) -> Self {
         match (self, spec.kind) {
             (Self::Buffer(buffer), DataKind::Buffer(limits)) if buffer.plays_at(&limits, sample_rate) => self.clone(),
-            (Self::Curve(_), DataKind::Curve(_)) | (Self::Pattern(_), DataKind::Pattern(_)) => self.clone(),
+            (Self::Curve(_), DataKind::Curve(_))
+            | (Self::Pattern(_), DataKind::Pattern(_))
+            | (Self::Notes(_), DataKind::Notes) => self.clone(),
             _ => Self::played_default(spec),
         }
     }

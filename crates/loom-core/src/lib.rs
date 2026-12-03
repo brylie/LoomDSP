@@ -49,8 +49,8 @@ mod width;
 pub use compile::{CompileReport, FeedbackLoop};
 pub use controller::{Controller, EngineParts, MidiSender, create_engine};
 pub use data::{
-    AudioFile, Buffer, Chord, ChordRoot, ChordShape, Cleaned, ConvertError, Curve, CurvePoint, Cut, Fitted, Lane,
-    NoteName, Pattern, RawData, Samples, SlotData, Step,
+    AudioFile, Buffer, Chord, ChordRoot, ChordShape, Cleaned, ConvertError, Curve, CurvePoint, Cut, Fitted, Lane, Note,
+    NoteEvent, NoteName, NotePlayer, Notes, Pattern, Playing, RawData, Samples, SlotData, Step,
 };
 pub use descriptor::{
     BufferSpec, ButtonMode, Channels, CountChoices, CurveSpec, DataDefault, DataKind, DataSlotSpec, DisplayFormat,

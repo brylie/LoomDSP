@@ -45,6 +45,8 @@ pub enum DataKind {
     Curve(CurveSpec),
     /// Lanes of steps.
     Pattern(PatternSpec),
+    /// A clip of notes.
+    Notes,
 }
 
 /// The options of a curve slot (`docs/design/panel-widgets.md`, Curve).
@@ -99,8 +101,8 @@ pub struct BufferSpec {
 /// The value of a data slot in a new module.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum DataDefault {
-    /// The kind's own empty value: silence, a straight curve, or a pattern with
-    /// nothing set.
+    /// The kind's own empty value: silence, a straight curve, a pattern with
+    /// nothing set, or no notes.
     Empty,
     /// A curve through these points.
     Curve(&'static [CurvePoint]),
@@ -113,7 +115,7 @@ impl DataSlotSpec {
     pub fn buffer(&self) -> Option<&BufferSpec> {
         match &self.kind {
             DataKind::Buffer(limits) => Some(limits),
-            DataKind::Curve(_) | DataKind::Pattern(_) => None,
+            DataKind::Curve(_) | DataKind::Pattern(_) | DataKind::Notes => None,
         }
     }
 
@@ -130,6 +132,7 @@ impl DataSlotSpec {
             DataKind::Buffer(spec) => spec.problem(),
             DataKind::Curve(spec) => spec.problem(),
             DataKind::Pattern(spec) => spec.problem(),
+            DataKind::Notes => None,
         };
         problem.or_else(|| SlotData::default_problem(self))
     }

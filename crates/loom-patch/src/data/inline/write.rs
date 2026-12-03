@@ -1,7 +1,7 @@
-//! Writing inline data. The text has one line for each lane of a pattern, so a
-//! changed lane is one changed line.
+//! Writing inline data. The text has one line for each lane of a pattern and for
+//! each note, so a changed one is one changed line.
 
-use loom_core::{Chord, ChordRoot, Curve, Lane, Pattern, SlotData, Step};
+use loom_core::{Chord, ChordRoot, Curve, Lane, Note, Notes, Pattern, SlotData, Step};
 use std::fmt::Write;
 
 /// What a line inside an entry starts with.
@@ -15,6 +15,7 @@ pub(super) fn text_of(value: &SlotData) -> String {
     match value {
         SlotData::Curve(curve) => curve_text(curve),
         SlotData::Pattern(pattern) => pattern_text(pattern),
+        SlotData::Notes(clip) => notes_text(clip),
         SlotData::Empty | SlotData::Buffer(_) | SlotData::File(_) => String::new(),
     }
 }
@@ -51,6 +52,23 @@ fn pattern_text(pattern: &Pattern) -> String {
             Lane::Chords(chords) => chords_text(pattern, chords),
         };
         let _ = writeln!(text, "{INDENT}{lane},");
+    }
+    text + END + "])"
+}
+
+/// A clip of notes.
+fn notes_text(clip: &Notes) -> String {
+    let mut text = String::from("Notes(notes: [\n");
+    for note in clip.notes() {
+        let _ = write!(
+            text,
+            "{INDENT}Note(pitch: {:?}, start: {:?}, length: {:?}, velocity: {:?}",
+            note.pitch, note.start, note.length, note.velocity
+        );
+        if note.chance != Note::DEFAULT_CHANCE {
+            let _ = write!(text, ", chance: {:?}", note.chance);
+        }
+        text += "),\n";
     }
     text + END + "])"
 }
