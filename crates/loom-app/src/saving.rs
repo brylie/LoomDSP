@@ -1,0 +1,823 @@
+//! Saves that wait for their audio files (`docs/design/module-data.md`, A save
+//! that waits).
+//!
+//! A save that has audio to write makes the files off the UI thread, in rounds of
+//! work, and ends with the patch as it is then. One that has none ends at once.
+//! One save of the patch waits at a time, with what goes on after it, and saves to
+//! the library wait in a row of their own, so they outlive the patch. Quit waits
+//! for that row, and for work that it stopped.
+
+use crate::clipboard::Copied;
+use crate::control::Call;
+use crate::question::{AfterDiscard, Kind, Question};
+use crate::undo::History;
+use crate::whole_audio::Edits;
+use crate::{App, Message, alerts, files};
+use loom_host_desktop::audio_file::{self, Stamp};
+use loom_host_desktop::audio_folder::{AudioProblem, AudioStore, Plan, Ready, Saved, Work, WorkError};
+use loom_host_desktop::patch_file::PatchFileError;
+use loom_patch::Patch;
+use loom_patch::data::name::{self, visible};
+use loom_ui::Effects;
+use std::collections::{BTreeSet, VecDeque};
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+/// How often the work goes round again for audio that the patch got meanwhile.
+const MOST_ROUNDS: u8 = 2;
+/// How long Quit waits for work that it stopped.
+const STOP_WAIT: Duration = Duration::from_secs(2);
+/// What a bug in the work is logged as.
+const WORK: &str = "a save";
+/// Why a Save As stops when the file it was to replace is another one.
+const CHANGED: &str = "it changed on the disk meanwhile";
+
+/// What became of a save that was asked for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Written {
+    /// The patch was written.
+    Done,
+    /// It is written once its audio is.
+    Waits,
+    /// It was not written. The status bar says why.
+    Not,
+}
+
+impl Written {
+    /// Whether nothing went wrong so far.
+    pub(crate) fn is_fine(self) -> bool {
+        self != Self::Not
+    }
+}
+
+/// Where a save goes.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Target {
+    /// The file.
+    pub path: PathBuf,
+    /// For a file that the player chose for this save: what was there then.
+    pub chosen: Option<Option<Stamp>>,
+}
+
+impl Target {
+    /// The patch's own file, or one a command names.
+    pub(crate) fn known(path: PathBuf) -> Self {
+        Self { path, chosen: None }
+    }
+
+    /// A file that the player chose now.
+    pub(crate) fn chosen(path: PathBuf) -> Self {
+        let there = Stamp::at(&path);
+        Self {
+            path,
+            chosen: Some(there),
+        }
+    }
+
+    /// Whether it is another file now, or one came up there.
+    fn changed(&self) -> bool {
+        self.chosen.is_some_and(|there| Stamp::at(&self.path) != there)
+    }
+}
+
+/// What a round of work gave, on its way to the UI thread.
+#[derive(Clone)]
+pub(crate) struct Made(Arc<Mutex<Option<Result<Ready, WorkError>>>>);
+
+impl std::fmt::Debug for Made {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Made")
+    }
+}
+
+impl Made {
+    /// Takes it, once.
+    fn take(&self) -> Option<Result<Ready, WorkError>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).take()
+    }
+}
+
+/// A round of work that runs or has ended.
+#[derive(Debug)]
+struct Round {
+    id: u64,
+    /// Tells the work to stop.
+    stop: Arc<AtomicBool>,
+    /// What it gave.
+    made: Option<Result<Ready, WorkError>>,
+    /// How many came before it.
+    before: u8,
+}
+
+/// The save of the patch that waits.
+struct PatchSave {
+    target: Target,
+    round: Round,
+    /// What goes on after it.
+    next: Option<AfterDiscard>,
+    /// The control channel's commands that wait for it.
+    calls: Vec<Call>,
+    /// Whether it waits for the end of a drag, and said so.
+    dragged: bool,
+    /// Which save of the patch it is. One that takes its place has the same.
+    slot: u64,
+}
+
+/// A save to the library that waits.
+struct LibrarySave {
+    name: String,
+    target: Target,
+    file: Patch,
+    /// The save of the patch that goes first.
+    after: Option<u64>,
+    /// Its work, once it has started.
+    round: Option<Round>,
+}
+
+/// A Quit that waits for the library.
+struct Quit {
+    /// The patch as it was then: another one is asked about.
+    session: u64,
+    edits: Edits,
+}
+
+/// The saves that wait.
+#[derive(Default)]
+pub(crate) struct Saves {
+    patch: Option<PatchSave>,
+    /// In the order of the presses.
+    library: VecDeque<LibrarySave>,
+    /// The files of the library, apart from those of the patch.
+    library_store: AudioStore,
+    quit: Option<Quit>,
+    /// Rounds of work, and saves of the patch, that were started.
+    rounds: u64,
+    slots: u64,
+    /// Work that was told to stop and has not ended.
+    stopped: BTreeSet<u64>,
+    /// When Quit waits no longer for that.
+    quit_by: Option<Instant>,
+    /// What the status bar says of a save.
+    said: String,
+}
+
+impl Saves {
+    /// Whether a save of the patch waits.
+    pub(crate) fn patch_waits(&self) -> bool {
+        self.patch.is_some()
+    }
+
+    /// Tells work to stop, when it still runs. What it made goes.
+    fn stop(&mut self, round: Round) {
+        round.stop.store(true, Ordering::Relaxed);
+        if round.made.is_none() {
+            self.stopped.insert(round.id);
+        }
+    }
+
+    /// Stops the save of the patch.
+    fn stop_patch(&mut self) {
+        if let Some(save) = self.patch.take() {
+            self.stop(save.round);
+            for call in save.calls {
+                call.answer(Err("the save was stopped".to_string()));
+            }
+        }
+    }
+
+    /// Stops all saves.
+    fn stop_all(&mut self) {
+        self.stop_patch();
+        for save in std::mem::take(&mut self.library) {
+            if let Some(round) = save.round {
+                self.stop(round);
+            }
+        }
+        self.quit = None;
+    }
+
+    /// Keeps `call` until the save of the patch has ended.
+    pub(crate) fn hold(&mut self, call: Call) {
+        match &mut self.patch {
+            Some(save) => save.calls.push(call),
+            None => call.answer(Err("the save was stopped".to_string())),
+        }
+    }
+
+    /// The round of work with this number, when it is wanted.
+    fn round_mut(&mut self, id: u64) -> Option<&mut Round> {
+        let patch = self.patch.iter_mut().map(|save| &mut save.round);
+        let library = self.library.iter_mut().filter_map(|save| save.round.as_mut());
+        patch.chain(library).find(|round| round.id == id)
+    }
+}
+
+/// The name of the file at `path`, for a message.
+fn file_name(path: &Path) -> String {
+    name::shown(&files::display_name(Some(path)))
+}
+
+/// What waits for a save, as the status bar says it.
+fn then_what(next: &AfterDiscard) -> String {
+    match next {
+        AfterDiscard::New => "opening a new patch".to_string(),
+        AfterDiscard::OpenDialog => "opening a patch".to_string(),
+        AfterDiscard::OpenPath(path) | AfterDiscard::OpenDropped { path, .. } => {
+            format!("opening \"{}\"", file_name(path))
+        }
+        AfterDiscard::Close => "quitting".to_string(),
+        AfterDiscard::Example(_) => "opening an example".to_string(),
+    }
+}
+
+/// What did not happen, as a save failed that it waited for.
+fn not_done(next: &AfterDiscard) -> String {
+    match next {
+        AfterDiscard::New => "No new patch was opened.".to_string(),
+        AfterDiscard::OpenDialog => "No patch was opened.".to_string(),
+        AfterDiscard::OpenPath(path) | AfterDiscard::OpenDropped { path, .. } => {
+            format!("\"{}\" was not opened.", file_name(path))
+        }
+        AfterDiscard::Close => "LoomDSP did not quit.".to_string(),
+        AfterDiscard::Example(_) => "The example was not opened.".to_string(),
+    }
+}
+
+/// The sentences on files of the patch that another program changed or deleted.
+fn said_of_lost(saved: &Saved) -> Vec<String> {
+    let changed = match saved.changed.as_slice() {
+        [] => None,
+        [(old, new)] => Some(format!(
+            "Another program changed {}, so this patch keeps its audio in {}.",
+            name::shown(old),
+            name::shown(new)
+        )),
+        several => Some(format!(
+            "Another program changed {} audio files, so this patch keeps its audio in new files.",
+            several.len()
+        )),
+    };
+    let missing = match saved.missing.as_slice() {
+        [] => None,
+        [file] => Some(format!("{} was missing, so it was written again.", name::shown(file))),
+        several => Some(format!(
+            "{} audio files were missing, so they were written again.",
+            several.len()
+        )),
+    };
+    changed.into_iter().chain(missing).collect()
+}
+
+/// The files that a save leaves in their place. Undo may bring back a module whose
+/// audio is only on disk. A save after that, or after a paste, finds the file of audio
+/// that is in memory.
+fn files_to_keep(history: &mut History, copied: &Copied, store: &AudioStore) -> BTreeSet<PathBuf> {
+    let mut keep = history.audio_files();
+    let copied = copied.audio.iter().flat_map(|copied| copied.buffers());
+    for audio in history.audio().chain(copied) {
+        keep.extend(store.files_of(audio));
+    }
+    keep
+}
+
+impl App {
+    /// Saves the patch to `target`, then does `next`. A save of the patch that waits
+    /// already is joined when it goes to the same place, and stopped when it does not:
+    /// what waits for it waits for this one.
+    pub(crate) fn begin_save(&mut self, target: Target, next: Option<AfterDiscard>) -> Written {
+        let joins = |save: &PatchSave| target.chosen.is_none() && save.target.path == target.path;
+        if self.saves.patch.as_ref().is_some_and(joins) {
+            return self.join_save(next);
+        }
+        let (mut next, mut calls) = (next, Vec::new());
+        let slot = match self.saves.patch.take() {
+            Some(old) => {
+                next = next.or(old.next);
+                calls = old.calls;
+                self.saves.stop(old.round);
+                old.slot
+            }
+            None => {
+                self.saves.slots += 1;
+                self.saves.slots
+            }
+        };
+        let goes = Goes {
+            target,
+            next,
+            calls,
+            slot,
+            before: None,
+        };
+        self.go_on_saving(goes, Ready::default())
+    }
+
+    /// A second save joins the one that waits.
+    pub(crate) fn join_save(&mut self, next: Option<AfterDiscard>) -> Written {
+        if let Some(save) = &mut self.saves.patch {
+            save.next = next.or(save.next.take());
+        }
+        self.say_saving();
+        Written::Waits
+    }
+
+    /// Says what the save of the patch waits for.
+    fn say_saving(&mut self) {
+        let Some(save) = &self.saves.patch else { return };
+        let name = file_name(&save.target.path);
+        let said = match &save.next {
+            _ if save.dragged => format!("Saving {name} when the drag ends"),
+            Some(next) => format!("Saving {name}, then {}", then_what(next)),
+            None => format!("Saving {name}"),
+        };
+        self.announce_saving(said);
+    }
+
+    /// Announces a save that waits.
+    fn announce_saving(&mut self, said: String) {
+        self.alerts.announce(said.clone());
+        self.saves.said = said;
+    }
+
+    /// Takes back what the status bar says of a save that goes on no more.
+    fn unsay_saving(&mut self) {
+        let said = std::mem::take(&mut self.saves.said);
+        if !said.is_empty() && self.alerts.status() == said {
+            self.alerts.say("");
+        }
+    }
+
+    /// Stops the save of the patch, as Don't Save does.
+    pub(crate) fn stop_save(&mut self) {
+        if self.saves.patch_waits() {
+            self.saves.stop_patch();
+            self.unsay_saving();
+        }
+    }
+
+    /// The player does not want what waited for a save any more. The save goes on.
+    pub(crate) fn forget_after_save(&mut self) {
+        if self.saves.quit.take().is_some() {
+            self.say_library();
+        }
+        if let Some(save) = &mut self.saves.patch
+            && save.next.take().is_some()
+        {
+            self.say_saving();
+        }
+    }
+
+    /// A drag is open. Groups of steps that another action may end are ended, as
+    /// any save does.
+    pub(crate) fn is_dragging(&mut self) -> bool {
+        self.close_part_authors_edit();
+        self.close_pending_arrow_group();
+        self.reader_event(crate::edits::ReaderEvent::Close);
+        self.session.edits.gesture_open()
+    }
+
+    /// Starts a round of work off the UI thread.
+    fn start_round(&mut self, work: Work, before: u8) -> Round {
+        self.saves.rounds += 1;
+        let id = self.saves.rounds;
+        let stop = Arc::new(AtomicBool::new(false));
+        let asked = Arc::clone(&stop);
+        let folder = work.folder_name().to_string();
+        self.effect(Effects::work(move || {
+            let made = audio_file::guarded(WORK, || Ok(work.run(&|| asked.load(Ordering::Relaxed))));
+            let made = made.unwrap_or_else(|_| {
+                let reason = AudioProblem::System(io::ErrorKind::Other);
+                Err(WorkError::Failed(PatchFileError::Audio { folder, reason }))
+            });
+            Message::AudioMade(id, Made(Arc::new(Mutex::new(Some(made)))))
+        }));
+        Round {
+            id,
+            stop,
+            made: None,
+            before,
+        }
+    }
+
+    /// A round of work ended.
+    pub(crate) fn audio_made(&mut self, id: u64, made: &Made) {
+        self.saves.stopped.remove(&id);
+        // What no save wants goes with its files.
+        let made = made.take();
+        if let Some(round) = self.saves.round_mut(id) {
+            round.made = made;
+        }
+    }
+
+    /// Goes on with the saves that can. Runs after every message.
+    pub(crate) fn pump_saves(&mut self) {
+        if self.quit {
+            return;
+        }
+        self.pump_patch_save();
+        self.pump_library();
+        self.pump_quit();
+    }
+
+    /// Goes on with the save of the patch, when its work has ended.
+    fn pump_patch_save(&mut self) {
+        let Some(save) = &self.saves.patch else { return };
+        if save.round.made.is_none() {
+            return;
+        }
+        let fails = matches!(save.round.made, Some(Err(_)));
+        // The question may be whether to go on.
+        if save.next.is_some() && self.overlays.question.is_some() {
+            return;
+        }
+        if !fails && self.is_dragging() {
+            if let Some(save) = &mut self.saves.patch
+                && !std::mem::replace(&mut save.dragged, true)
+            {
+                self.say_saving();
+            }
+            return;
+        }
+        let Some(save) = self.saves.patch.take() else { return };
+        self.saves.said.clear();
+        let goes = Goes {
+            target: save.target,
+            next: save.next,
+            calls: save.calls,
+            slot: save.slot,
+            before: Some(save.round.before),
+        };
+        match save.round.made {
+            Some(Ok(ready)) => {
+                // What is typed has no place to go to after these.
+                if goes.next.is_some() && !self.ready_to_save() {
+                    let not_done = goes.next.as_ref().map(not_done).unwrap_or_default();
+                    self.alerts.warn_after(&not_done);
+                    self.answer_saved(goes.calls, false);
+                    return;
+                }
+                self.go_on_saving(goes, ready);
+            }
+            Some(Err(WorkError::Failed(error))) => {
+                self.save_failed(goes, &format!("{error}. Your changes are not saved."));
+            }
+            // Its answer was asked for, so it was not stopped.
+            Some(Err(WorkError::Stopped)) | None => self.answer_saved(goes.calls, false),
+        }
+    }
+
+    /// Saves the patch as it is now, when all of its audio is ready. Otherwise the
+    /// work goes round again.
+    fn go_on_saving(&mut self, goes: Goes, ready: Ready) -> Written {
+        self.close_part_authors_edit();
+        let patch = self.current_patch();
+        if let Err(error) = crate::patch_file::check_size(&patch) {
+            return self.save_failed(goes, &format!("{error}. Your changes are not saved."));
+        }
+        if goes.target.changed() {
+            return self.save_failed(goes, &format!("{CHANGED}. Save again."));
+        }
+        let store = &mut self.session.audio.store;
+        match store.plan(patch.clone(), &goes.target.path, ready) {
+            Plan::Work(work) => {
+                let before = goes.before.map_or(0, |before| before + 1);
+                if before > MOST_ROUNDS {
+                    return self.save_failed(goes, "its audio changed while it was being saved. Save again.");
+                }
+                let round = self.start_round(work, before);
+                self.saves.patch = Some(PatchSave {
+                    target: goes.target,
+                    round,
+                    next: goes.next,
+                    calls: goes.calls,
+                    dragged: false,
+                    slot: goes.slot,
+                });
+                self.say_saving();
+                Written::Waits
+            }
+            Plan::Ready(ready) => self.write_patch(goes, patch, ready),
+        }
+    }
+
+    /// Writes `patch` with its audio, which is `ready`. On success the target
+    /// becomes the current file and the unsaved mark clears.
+    fn write_patch(&mut self, goes: Goes, patch: Patch, ready: Ready) -> Written {
+        let path = goes.target.path.clone();
+        let store = &mut self.session.audio.store;
+        store.keep(files_to_keep(&mut self.session.edits.history, &self.copied, store));
+        let write = |patch: &Patch| crate::patch_file::save(patch, &path);
+        let saved = match store.save_ready(patch.clone(), &path, ready, write) {
+            Ok(saved) => saved,
+            Err(error) => return self.save_failed(goes, &format!("{error}. Your changes are not saved.")),
+        };
+        self.checks.saved();
+        self.alerts.clear(alerts::Cause::File);
+        self.run_files.left_behind(&saved.left_behind);
+        let short = format!("Saved {}", file_name(&path));
+        let long = format!("saved {}", visible(&path.display().to_string()));
+        self.say_saved(&short, &long, &saved, goes.before.is_some());
+        self.session.audio.store.patch_saved(&patch);
+        self.session.document.saved(path, patch);
+        self.session.edits.history.mark_saved();
+        self.remember_current();
+        // The file holds the work now: the copy goes.
+        self.autosave(Instant::now());
+        self.answer_saved(goes.calls, true);
+        if let Some(next) = goes.next {
+            self.proceed(next);
+        }
+        Written::Done
+    }
+
+    /// Says why the patch was not saved, and what did not go on then.
+    fn save_failed(&mut self, goes: Goes, why: &str) -> Written {
+        let mut message = format!("Could not save \"{}\": {why}", file_name(&goes.target.path));
+        if let Some(next) = &goes.next {
+            message = format!("{message} {}", not_done(next));
+        }
+        self.show_error(&message);
+        self.alerts.error(alerts::Cause::File, message);
+        self.answer_saved(goes.calls, false);
+        Written::Not
+    }
+
+    /// Says what was saved, which files another program changed or deleted, and
+    /// which audio was not copied. `waited` says that the player waited for it.
+    fn say_saved(&mut self, short: &str, long: &str, saved: &Saved, waited: bool) {
+        let lost = said_of_lost(saved);
+        let left = saved
+            .left_behind
+            .iter()
+            .map(|left| format!("{} was not copied: {}", visible(&left.file), left.reason));
+        let left = left.collect::<Vec<String>>().join("; ");
+        let mut said = if lost.is_empty() {
+            long.to_string()
+        } else {
+            format!("{short}. {}", lost.join(" "))
+        };
+        if !left.is_empty() {
+            let dot = if said.ends_with('.') { "" } else { "." };
+            said = format!("{said}{dot} {left}");
+        }
+        if !lost.is_empty() || !left.is_empty() {
+            self.alerts.warn(said);
+        } else if waited {
+            self.alerts.announce(said);
+        } else {
+            self.alerts.say(said);
+        }
+    }
+
+    /// Answers the control channel's commands that waited for a save.
+    fn answer_saved(&mut self, calls: Vec<Call>, saved: bool) {
+        for call in calls {
+            self.answer_opened(call, saved);
+        }
+    }
+
+    /// Writes `file`, the sub-patch `name`, to the library, after the saves that wait
+    /// already. False when it could not be.
+    pub(crate) fn save_library_file(&mut self, file: Patch, target: Target, name: String) -> bool {
+        if let Some(folder) = target.path.parent()
+            && let Err(error) = std::fs::create_dir_all(folder)
+        {
+            return self.library_failed(&name, &target.path, &format!("{error}."));
+        }
+        self.saves.library_store.learn(&self.session.audio.store);
+        let save = LibrarySave {
+            name,
+            target,
+            file,
+            after: self.saves.patch.as_ref().map(|save| save.slot),
+            round: None,
+        };
+        let waits = save.after.is_some() || !self.saves.library.is_empty();
+        if waits {
+            self.saves.library.push_back(save);
+            self.say_library();
+            return true;
+        }
+        self.go_on_library(save, None, Ready::default()).is_fine()
+    }
+
+    /// Says which save to the library is under way.
+    fn say_library(&mut self) {
+        let Some(save) = self.saves.library.front() else { return };
+        let then = if self.saves.quit.is_some() {
+            ", then quitting"
+        } else {
+            ""
+        };
+        let said = format!("Saving {}{then}", name::shown(&save.name));
+        self.announce_saving(said);
+    }
+
+    /// Goes on with the saves to the library that can.
+    fn pump_library(&mut self) {
+        loop {
+            let patch_slot = self.saves.patch.as_ref().map(|save| save.slot);
+            let Some(save) = self.saves.library.front() else { return };
+            let ready = match &save.round {
+                Some(round) => round.made.is_some(),
+                None => save.after.is_none() || save.after != patch_slot,
+            };
+            if !ready {
+                return;
+            }
+            let Some(mut save) = self.saves.library.pop_front() else {
+                return;
+            };
+            self.saves.said.clear();
+            match save.round.take() {
+                None => {
+                    self.go_on_library(save, None, Ready::default());
+                }
+                Some(Round {
+                    made: Some(Ok(ready)),
+                    before,
+                    ..
+                }) => {
+                    self.go_on_library(save, Some(before), ready);
+                }
+                Some(Round { made, .. }) => {
+                    let why = match made {
+                        Some(Err(WorkError::Failed(error))) => format!("{error}."),
+                        _ => "it was stopped.".to_string(),
+                    };
+                    self.library_failed(&save.name, &save.target.path, &why);
+                }
+            }
+            if self.saves.quit.is_some() {
+                self.say_library();
+            }
+        }
+    }
+
+    /// Writes a save to the library when all of its audio is ready. Otherwise there is
+    /// work first.
+    fn go_on_library(&mut self, mut save: LibrarySave, before: Option<u8>, ready: Ready) -> Written {
+        let encoded = self.session.audio.store.encoded().clone();
+        let mut store = std::mem::take(&mut self.saves.library_store).with_encoded(encoded);
+        let path = save.target.path.clone();
+        let why = if let Err(error) = crate::patch_file::check_size(&save.file) {
+            format!("{error}.")
+        } else if save.target.changed() {
+            format!("{CHANGED}. Save again.")
+        } else {
+            match store.plan(save.file.clone(), &path, ready) {
+                Plan::Work(work) => {
+                    let before = before.map_or(0, |before| before + 1);
+                    if before <= MOST_ROUNDS {
+                        self.saves.library_store = store;
+                        save.round = Some(self.start_round(work, before));
+                        self.saves.library.push_front(save);
+                        self.say_library();
+                        return Written::Waits;
+                    }
+                    "its audio changed while it was being saved. Save again.".to_string()
+                }
+                Plan::Ready(ready) => {
+                    store.keep(files_to_keep(&mut self.session.edits.history, &self.copied, &store));
+                    let write = |patch: &Patch| crate::patch_file::save(patch, &path);
+                    match store.save_ready(save.file, &path, ready, write) {
+                        Ok(saved) => {
+                            self.saves.library_store = store;
+                            self.checks.saved();
+                            self.alerts.clear(alerts::Cause::File);
+                            let short = format!("Saved {}", name::shown(&save.name));
+                            let long = visible(&format!("saved {} to {}", save.name, path.display()));
+                            self.say_saved(&short, &long, &saved, before.is_some());
+                            // A new or changed item shows in the slots' Swap lists.
+                            self.refresh_library_items();
+                            return Written::Done;
+                        }
+                        Err(error) => format!("{error}."),
+                    }
+                }
+            }
+        };
+        self.saves.library_store = store;
+        self.library_failed(&save.name, &path, &why);
+        Written::Not
+    }
+
+    /// Says why a sub-patch was not saved. A Quit that waited does not go on.
+    fn library_failed(&mut self, name: &str, path: &Path, why: &str) -> bool {
+        let mut message = visible(&format!("Could not save {name} to \"{}\": {why}", path.display()));
+        if self.saves.quit.take().is_some() {
+            message = format!("{message} {}", not_done(&AfterDiscard::Close));
+            self.drop_quit_question();
+        }
+        self.show_error(&message);
+        self.alerts.error(alerts::Cause::File, message);
+        false
+    }
+
+    /// Quits, now that the patch is dealt with. Waits for saves to the library, and
+    /// asks whether to when it waits already.
+    pub(crate) fn quit_after_saves(&mut self) {
+        let Some(save) = self.saves.library.front() else {
+            self.quit = true;
+            return;
+        };
+        if self.saves.quit.is_some() {
+            self.overlays.ask(Question::quit_anyway(name::shown(&save.name)));
+            return;
+        }
+        self.saves.quit = Some(Quit {
+            session: self.session.id,
+            edits: self.edits_now(),
+        });
+        self.say_library();
+    }
+
+    /// Closes the question whether to quit anyway, when nothing is saved any more.
+    fn drop_quit_question(&mut self) {
+        let is_open = matches!(
+            self.overlays.question.as_ref().map(Question::kind),
+            Some(Kind::QuitAnyway { .. })
+        );
+        if is_open && self.saves.library.is_empty() {
+            self.overlays.question = None;
+        }
+    }
+
+    /// Quits once the library has all of its files.
+    fn pump_quit(&mut self) {
+        if !self.saves.library.is_empty() || self.saves.quit.is_none() {
+            return;
+        }
+        self.drop_quit_question();
+        if self.overlays.question.is_some() {
+            return;
+        }
+        let Some(quit) = self.saves.quit.take() else { return };
+        self.finish_edits();
+        if quit.session == self.session.id && quit.edits == self.edits_now() && !self.saves.patch_waits() {
+            self.quit = true;
+        } else {
+            self.after_discard(AfterDiscard::Close);
+        }
+    }
+
+    /// Stops all saves as the app quits. True while it waits for their work to end.
+    pub(crate) fn quit_waits(&mut self) -> bool {
+        self.saves.stop_all();
+        self.unsay_saving();
+        if self.saves.stopped.is_empty() {
+            return false;
+        }
+        let now = self.clock.now();
+        now < *self.saves.quit_by.get_or_insert(now + STOP_WAIT)
+    }
+
+    /// When Quit waits no longer for work that it stopped.
+    pub(crate) fn quit_deadline(&self) -> Option<loom_ui::Deadline<Message>> {
+        self.saves.quit_by.map(|at| loom_ui::Deadline {
+            at,
+            message: Message::QuitLimit,
+        })
+    }
+
+    /// Saves the patch to `path`, and waits for its audio. True when it was written.
+    #[cfg(test)]
+    pub(crate) fn write_to(&mut self, path: PathBuf) -> bool {
+        let written = self.begin_save(Target::known(path), None);
+        self.end_save(written.is_fine())
+    }
+
+    /// Save, and waits for its audio. True when the patch was written.
+    #[cfg(test)]
+    pub(crate) fn save_now(&mut self) -> bool {
+        let fine = self.save();
+        self.end_save(fine)
+    }
+
+    /// Runs the work of a save that was `fine` so far, unless it is held. True when
+    /// the patch was written.
+    #[cfg(test)]
+    fn end_save(&mut self, fine: bool) -> bool {
+        if fine && self.saves.patch_waits() {
+            self.send(Message::AudioCheckLimit);
+            return !self.saves.patch_waits() && self.alerts.status().to_lowercase().starts_with("saved");
+        }
+        fine
+    }
+}
+
+/// A save of the patch as it goes on.
+struct Goes {
+    target: Target,
+    next: Option<AfterDiscard>,
+    calls: Vec<Call>,
+    slot: u64,
+    /// How many rounds came before the last one, when there was one.
+    before: Option<u8>,
+}
+
+#[cfg(test)]
+mod tests;

@@ -3,7 +3,7 @@
 A development-only way for a script or an AI agent to drive the running app by name and read back what it shows.
 
 - **Kind:** living specification.
-- **Status:** Implemented, except the parts of `new`, `open`, `save`, and `quit` on a [save that waits](module-data.md#a-save-that-waits), which are Agreed and not built yet
+- **Status:** Implemented
 - **Decision behind it:** None. It builds on the plain-data UI snapshot ([ADR-0021](../adr/0021-plain-data-view-models-and-keyed-identity.md)).
 - **Use case and requirements:** Developer tooling. No user requirement.
 - **Issues:** [#207](https://github.com/brylie/LoomDSP/issues/207) (part 3), `press` and `arm`: [#256](https://github.com/brylie/LoomDSP/issues/256); pointer commands: [#251](https://github.com/brylie/LoomDSP/issues/251); lights, meters, and screenshot areas: [#254](https://github.com/brylie/LoomDSP/issues/254); stats and cut labels in the snapshot: [#234](https://github.com/brylie/LoomDSP/issues/234); places in the snapshot: [#250](https://github.com/brylie/LoomDSP/issues/250); `sample`: [#255](https://github.com/brylie/LoomDSP/issues/255); devices and stream health: [#26](https://github.com/brylie/LoomDSP/issues/26); script variables: [#340](https://github.com/brylie/LoomDSP/issues/340); related [#190](https://github.com/brylie/LoomDSP/issues/190) (accessibility).

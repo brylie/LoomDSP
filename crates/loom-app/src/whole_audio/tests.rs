@@ -199,6 +199,8 @@ fn a_save_during_the_check_reads_again() {
     open(&mut app, &dir);
     answer(&mut app, Answer::DontSave);
     assert!(app.save(), "{}", app.alerts.status());
+    let _ = app.send(AppMessage::Tick);
+    assert!(app.run_held_work(1), "the save");
     assert!(app.run_held_work(0));
     assert_eq!(app.alerts.status(), "Checking Linked.ron");
     assert_eq!(held.len(), 1);
@@ -225,6 +227,7 @@ fn a_save_during_the_check_reads_again() {
     if app.overlays.question.is_some() {
         answer(&mut app, Answer::Replace);
     }
+    assert!(app.run_held_work(1), "the save");
     assert!(app.run_held_work(0));
     assert_eq!(held.len(), 1, "checked again");
     assert!(app.run_held_work(0));

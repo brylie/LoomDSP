@@ -500,7 +500,7 @@ fn rows_still_reach_a_browser_under_the_question() {
 fn the_primary_style_is_on_the_safe_answer() {
     let path = PathBuf::from("foo.ron");
     assert_eq!(Question::discard("a".into(), AfterDiscard::New).model().primary, "save");
-    let replace = Question::replace(path, None).model();
+    let replace = Question::replace(crate::saving::Target::known(path), None).model();
     assert_eq!(replace.primary, "cancel");
     assert_eq!(replace.primary, replace.highlight);
     assert_eq!(Question::error("no".into()).model().primary, "ok");

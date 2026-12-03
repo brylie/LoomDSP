@@ -8,6 +8,7 @@
 //! carries what to do after its answer.
 
 use crate::files;
+use crate::saving::Target;
 use loom_patch::Patch;
 use serde::Serialize;
 use std::path::PathBuf;
@@ -38,6 +39,7 @@ pub enum Answer {
     Cancel,
     Replace,
     Ok,
+    QuitAnyway,
 }
 
 impl Answer {
@@ -49,6 +51,7 @@ impl Answer {
             Self::Cancel => "Cancel",
             Self::Replace => "Replace",
             Self::Ok => "OK",
+            Self::QuitAnyway => "Quit anyway",
         }
     }
 
@@ -60,6 +63,7 @@ impl Answer {
             Self::Cancel => "cancel",
             Self::Replace => "replace",
             Self::Ok => "ok",
+            Self::QuitAnyway => "quit-anyway",
         }
     }
 }
@@ -69,16 +73,19 @@ impl Answer {
 pub enum Kind {
     /// The patch has unsaved changes, and `next` would drop them.
     Discard { name: String, next: AfterDiscard },
-    /// Saving to `path` would replace another file. `next` runs once it is
+    /// Saving to `target` would replace another file. `next` runs once it is
     /// saved. Without one, the save was all that was asked for.
-    Replace { path: PathBuf, next: Option<AfterDiscard> },
-    /// Save to library would replace the file at `path` with the sub-patch
+    Replace { target: Target, next: Option<AfterDiscard> },
+    /// Save to library would replace the file at `target` with the sub-patch
     /// `name`, written as `file` (sub-patches.md, Library).
     ReplaceLibrary {
-        path: PathBuf,
+        target: Target,
         file: Box<Patch>,
         name: String,
     },
+    /// The sub-patch `name` is still being saved to the library, and Quit would
+    /// stop that (module-data.md, A save that waits).
+    QuitAnyway { name: String },
     /// Something failed. One button, so it cannot be a question.
     Error { message: String },
 }
@@ -126,21 +133,26 @@ impl Question {
         Self::starting_on(Kind::Discard { name, next }, Answer::Save)
     }
 
-    /// Asks whether saving may replace the file at `path`.
-    pub fn replace(path: PathBuf, next: Option<AfterDiscard>) -> Self {
-        Self::starting_on(Kind::Replace { path, next }, Answer::Cancel)
+    /// Asks whether saving may replace the file at `target`.
+    pub fn replace(target: Target, next: Option<AfterDiscard>) -> Self {
+        Self::starting_on(Kind::Replace { target, next }, Answer::Cancel)
     }
 
-    /// Asks whether Save to library may replace the file at `path`.
-    pub fn replace_library(path: PathBuf, file: Patch, name: String) -> Self {
+    /// Asks whether Save to library may replace the file at `target`.
+    pub fn replace_library(target: Target, file: Patch, name: String) -> Self {
         Self::starting_on(
             Kind::ReplaceLibrary {
-                path,
+                target,
                 file: Box::new(file),
                 name,
             },
             Answer::Cancel,
         )
+    }
+
+    /// Asks whether to quit while the sub-patch `name` is saved to the library.
+    pub fn quit_anyway(name: String) -> Self {
+        Self::starting_on(Kind::QuitAnyway { name }, Answer::Cancel)
     }
 
     /// Says that something failed.
@@ -165,6 +177,7 @@ impl Question {
         match self.kind {
             Kind::Discard { .. } => &[Answer::Save, Answer::DontSave, Answer::Cancel],
             Kind::Replace { .. } | Kind::ReplaceLibrary { .. } => &[Answer::Replace, Answer::Cancel],
+            Kind::QuitAnyway { .. } => &[Answer::Cancel, Answer::QuitAnyway],
             Kind::Error { .. } => &[Answer::Ok],
         }
     }
@@ -188,6 +201,11 @@ impl Question {
         self.highlight = (self.highlight as isize + by).rem_euclid(count) as usize;
     }
 
+    /// What is being asked.
+    pub fn kind(&self) -> &Kind {
+        &self.kind
+    }
+
     /// What is being asked, which is then the caller's to act on.
     pub fn into_kind(self) -> Kind {
         self.kind
@@ -200,9 +218,13 @@ impl Question {
                 format!("Save changes to \"{name}\"?"),
                 "Your changes will be lost if you do not save them.".to_string(),
             ),
-            Kind::Replace { path, .. } | Kind::ReplaceLibrary { path, .. } => (
-                format!("Replace \"{}\"?", files::display_name(Some(path))),
+            Kind::Replace { target, .. } | Kind::ReplaceLibrary { target, .. } => (
+                format!("Replace \"{}\"?", files::display_name(Some(&target.path))),
                 "A file with this name already exists. Saving replaces it.".to_string(),
+            ),
+            Kind::QuitAnyway { name } => (
+                "Quit anyway?".to_string(),
+                format!("\"{name}\" is still being saved to the library."),
             ),
             Kind::Error { message } => ("LoomDSP".to_string(), message.clone()),
         }

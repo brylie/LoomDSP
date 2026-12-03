@@ -262,7 +262,13 @@ impl App {
             message: Message::ReadingDone,
         });
         // The first of those due at once wins.
-        let due = [self.recovery_deadline(), timer, reading, self.check_deadline()];
+        let due = [
+            self.recovery_deadline(),
+            timer,
+            reading,
+            self.check_deadline(),
+            self.quit_deadline(),
+        ];
         due.into_iter().flatten().min_by_key(|deadline| deadline.at)
     }
 }

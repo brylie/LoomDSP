@@ -156,13 +156,13 @@ fn dropped_audio_comes_back_from_its_file() {
     }
     limit(&mut app, KICK);
     assert!(!app.alerts.status().contains("Undo memory"), "{}", app.alerts.status());
-    assert!(app.save());
+    assert!(app.save_now());
     let file = dir.join("Song.audio/a-6-audio.1.flac");
     assert!(file.is_file(), "Undo still needs it");
     for _ in 0..3 {
         app.undo();
     }
-    assert!(app.save(), "before the audio is back");
+    assert!(app.save_now(), "before the audio is back");
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(text.contains("Song.audio/a-6-audio.1.flac"), "{text}");
     let _ = app.send(AppMessage::Tick);
@@ -190,7 +190,7 @@ fn a_dropped_step_whose_file_is_gone_keeps_the_name() {
     }
     let _ = app.send(AppMessage::Tick);
     assert_eq!(rows(&mut app, ModuleId(6))[0].0, "Missing: a-6-audio.1.flac");
-    assert!(app.save());
+    assert!(app.save_now());
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(text.contains("Song.audio/a-6-audio.1.flac"), "{text}");
 }

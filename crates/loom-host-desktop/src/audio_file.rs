@@ -316,7 +316,7 @@ impl Stamp {
     }
 
     /// Of the regular file at `path`. A link is not one.
-    pub(crate) fn at(path: &Path) -> Option<Self> {
+    pub fn at(path: &Path) -> Option<Self> {
         let facts = std::fs::symlink_metadata(path).ok()?;
         facts.is_file().then(|| Self::of(&facts))?
     }

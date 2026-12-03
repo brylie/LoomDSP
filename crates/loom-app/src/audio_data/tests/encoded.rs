@@ -40,7 +40,8 @@ fn a_save_writes_what_the_load_encoded() {
 
     assert!(app.run_held_work(0));
     let bytes_held = bytes(&app, module).expect("the load encoded it");
-    assert!(app.write_to(song));
+    assert!(!app.write_to(song), "it waits");
+    assert!(app.run_held_work(0));
     assert_eq!(files(&dir), [bytes_held.to_vec()]);
     assert_eq!(bytes(&app, module), None, "its file has it");
 }

@@ -13,6 +13,7 @@
 //! is open, so a second can be asked meanwhile (plan step 2.2).
 
 use crate::question::AfterDiscard;
+use crate::saving::Target;
 use crate::{App, Args, Message, Source, files, recovery};
 use loom_patch::Patch;
 use loom_ui::Effects;
@@ -37,12 +38,12 @@ pub(crate) enum Waiting {
         /// Its name, for the status line.
         name: String,
     },
-    /// The question to credit the user: the write to `path` waits for it.
+    /// The question to credit the user: the write to `target` waits for it.
     Credit {
         /// The user's name.
         name: String,
         /// Where the patch is being saved.
-        path: PathBuf,
+        target: Target,
         /// What runs after the save.
         next: Option<AfterDiscard>,
     },
@@ -229,8 +230,8 @@ impl App {
                     self.audio_chosen(module, index, path);
                 }
             }
-            (Waiting::Credit { name, path, next }, DialogAnswer::Choice(choice)) => {
-                self.credit_answered(name, files::author_added(choice), path, next);
+            (Waiting::Credit { name, target, next }, DialogAnswer::Choice(choice)) => {
+                self.credit_answered(name, files::author_added(choice), target, next);
             }
             (Waiting::Recovery(offer), DialogAnswer::Choice(choice)) => {
                 self.recovery_answered(*offer, recovery::choice(choice));

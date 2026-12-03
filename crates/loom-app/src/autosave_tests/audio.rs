@@ -141,7 +141,7 @@ fn not_now_keeps_audio_the_song_later_loses() {
     let mut app = boot(&tmp, Some(path.clone()), Choice::NotNow);
     delete_module(&mut app);
     app.session.edits.history.clear();
-    assert!(app.save());
+    assert!(app.save_now());
     assert!(!tmp.join("Song.audio").exists());
     app.run_files.finish();
 
@@ -226,7 +226,7 @@ fn a_copy_without_audio_never_costs_the_song_its_own() {
     assert_eq!(frames(&app), None);
     let missing = "Missing audio for \"Test Data\": Song.audio/a-6-audio.1.flac";
     assert!(app.alerts.status().contains(missing), "{}", app.alerts.status());
-    assert!(app.save());
+    assert!(app.save_now());
     assert_eq!(fs::read(&file).unwrap(), samples);
     app.run_files.finish();
     // The name is still the song's, so it plays again.
@@ -249,7 +249,7 @@ fn a_copy_without_new_audio_never_costs_the_song_its_own() {
     let mut app = boot(&tmp, None, Choice::Restore);
     let missing = "Missing audio for \"Test Data\": patch.audio/a-6-audio.0.flac";
     assert!(app.alerts.status().contains(missing), "{}", app.alerts.status());
-    assert!(app.save());
+    assert!(app.save_now());
     assert_eq!(fs::read(&file).unwrap(), samples);
 }
 
@@ -275,7 +275,7 @@ fn a_whole_copy_may_clean_up() {
             fs::write(crashed.join("patch.audio/a-7-audio.1.flac"), "RIFF").unwrap();
         }
         let mut app = boot(&tmp, None, Choice::Restore);
-        assert!(app.save());
+        assert!(app.save_now());
         let names = listing(&tmp.join("Song.audio"));
         assert_eq!(names.contains(&"a-6-audio.1.flac".to_string()), lost, "{names:?}");
         app.run_files.finish();
@@ -307,11 +307,13 @@ fn a_save_before_the_check_deletes_nothing() {
     let old = tmp.join("Song.audio/a-6-audio.1.flac");
     let held = hold_work();
     let mut app = boot(&tmp, None, Choice::Restore);
-    assert!(app.save(), "{}", app.alerts.status());
+    assert!(!app.save_now(), "its audio is copied first");
+    assert!(app.run_held_work(held.len() - 1));
+    assert!(app.alerts.status().starts_with("saved"), "{}", app.alerts.status());
     assert!(old.exists(), "before the check");
     while app.run_held_work(0) {}
     drop(held);
-    assert!(app.save(), "{}", app.alerts.status());
+    assert!(app.save_now(), "{}", app.alerts.status());
     assert!(!old.exists(), "after the check");
     app.run_files.finish();
 }
@@ -327,7 +329,7 @@ fn a_copy_damaged_before_its_check_may_not_clean_up() {
     fs::write(crashed.join("patch.audio/a-7-audio.1.flac"), "RIFF").unwrap();
     while app.run_held_work(0) {}
     drop(held);
-    assert!(app.save(), "{}", app.alerts.status());
+    assert!(app.save_now(), "{}", app.alerts.status());
     assert!(old.exists());
     app.run_files.finish();
 }
@@ -344,7 +346,7 @@ fn a_file_changed_during_the_check_stays() {
     fs::write(&old, "of another program").unwrap();
     while app.run_held_work(0) {}
     drop(held);
-    assert!(app.save(), "{}", app.alerts.status());
+    assert!(app.save_now(), "{}", app.alerts.status());
     assert_eq!(fs::read_to_string(&old).unwrap(), "of another program");
     app.run_files.finish();
 }
@@ -505,7 +507,7 @@ fn a_save_that_leaves_audio_behind_deletes_nothing() {
     // A whole copy, whose audio goes bad before it is loaded.
     let mut app = restore_unloaded(&tmp);
     too_large_to_copy(&crashed.join("patch.audio/a-6-audio.1.flac"));
-    assert!(app.save());
+    assert!(app.save_now());
     assert!(
         app.alerts.status().contains("was not copied"),
         "{}",

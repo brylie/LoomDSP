@@ -314,6 +314,8 @@ pub(crate) enum Then {
     AfterMessages(Later),
     /// Once what waits for a check of audio files is done (`whole_audio.rs`).
     AfterCheck,
+    /// Once the save of the patch has ended (`saving.rs`).
+    AfterSave,
 }
 
 /// An answer read from the app once a command's UI messages have run.

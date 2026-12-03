@@ -92,6 +92,8 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         copied: _,
         // `whole_audio/tests.rs` covers what goes with the patch.
         checks: _,
+        // `saving/tests.rs` covers which saves go with the patch.
+        saves: _,
         right_tab,
         // The window may still focus a field the new patch's views keep, so
         // it stays until the window says otherwise; the app asks it again.

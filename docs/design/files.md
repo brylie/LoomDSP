@@ -3,7 +3,7 @@
 How a user opens, saves, and closes patch files in the desktop app, and how the app tells them about unsaved work.
 
 - **Kind:** living specification.
-- **Status:** Implemented, except what a [save that waits](module-data.md#a-save-that-waits) does, which is Agreed and not built yet
+- **Status:** Implemented
 - **Decision behind it:** none of its own yet. Builds on [ADR-0008](../adr/0008-patch-format-ron.md) (the patch format) and [ADR-0001](../adr/0001-lock-free-control-audio-boundary.md) (the engine and controller are created together).
 - **Use case and requirements:** FR-FILE-01, FR-APP-01.
 - **Background:** none.

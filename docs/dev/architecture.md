@@ -180,6 +180,8 @@ The app's state has three levels, by how long it lives:
 | `file_commands.rs` | Save, Save As, New, Open, and replacing the patch |
 | `editing.rs` | Undo steps, commits to the engine, and the clipboard commands |
 | `controls.rs` | Turning controls, ranges, buttons, modulation assignments, depth drags, and arming MIDI learn |
+| `saving.rs` | Saves of the patch and to the library, which wait for the audio files that are made off the UI thread, and what goes on after them |
+| `whole_audio.rs` | Opening a patch, adding a library item, and swapping a part, which wait for a check of the audio files that is off the UI thread |
 | `audio_data.rs` | Loading audio into data slots, converting it for another sample rate, and the audio a patch names. One job at a time, off the UI thread |
 | `canvas_events.rs` | What each `CanvasEvent` does to the patch |
 | `watching.rs` | The watcher threads (audio, input, lights, telemetry, MIDI, the control channel), started and stopped by the app's state |

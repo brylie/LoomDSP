@@ -97,6 +97,7 @@ mod recent;
 mod recovery;
 mod runtime_app;
 mod runtime_fields;
+mod saving;
 mod scene;
 mod screenshot;
 mod script_vars;
@@ -674,6 +675,10 @@ enum Message {
     AudioChecked(u64),
     /// What waits for a check has waited long enough.
     AudioCheckLimit,
+    /// This round of work on the audio of a save ended (`saving.rs`).
+    AudioMade(u64, saving::Made),
+    /// Quit has waited long enough for work that it stopped.
+    QuitLimit,
 }
 
 /// The Transport module and the index of its `run` parameter, if the patch
@@ -726,6 +731,8 @@ impl Message {
                 | Self::AskRecovery
                 | Self::AudioChecked(_)
                 | Self::AudioCheckLimit
+                | Self::AudioMade(..)
+                | Self::QuitLimit
                 | Self::ControlReply
                 | Self::StartWatching
                 | Self::RetryCommit(_)
@@ -916,6 +923,9 @@ impl Message {
             // What waits for a check was asked for already.
             | Self::AudioChecked(_)
             | Self::AudioCheckLimit
+            // And so was a save, and a Quit.
+            | Self::AudioMade(..)
+            | Self::QuitLimit
             // These say they were ignored, so they must arrive.
             | Self::FileDropped(_)
             | Self::DropsDone
@@ -1032,6 +1042,8 @@ struct App {
     copied: clipboard::Copied,
     /// The checks of whole audio files, and what waits for one.
     checks: whole_audio::Checks,
+    /// Saves that wait for their audio files (`saving.rs`).
+    saves: saving::Saves,
     /// Which tab the right panel shows. It stays when the patch changes.
     right_tab: RightTab,
     /// The part with keyboard focus, as `FocusMoved` last said. While a text
@@ -2341,6 +2353,9 @@ impl App {
             Message::AudioData(message) => self.audio_data_message(message),
             Message::AudioChecked(id) => self.audio_checked(id),
             Message::AudioCheckLimit => self.audio_check_limit(),
+            Message::AudioMade(id, made) => self.audio_made(id, &made),
+            // `quit_waits` looks at the time.
+            Message::QuitLimit => {}
             message if self.clipboard_key(&message).is_some() => {
                 self.pending_shortcut = self.clipboard_key(&message).and_then(shortcut::Shortcut::clipboard);
             }
@@ -2376,13 +2391,14 @@ impl App {
             self.retry_staged_commit();
             self.drain_idle_engine();
         }
+        self.pump_saves();
         self.pump_checks();
         self.pump_audio();
         while self.session.engine.stream.idle_mut().is_some() && self.audio_can_retry() {
             self.pump_audio();
             self.drain_idle_engine();
         }
-        if self.quit {
+        if self.quit && !self.quit_waits() {
             // Stop audio now, with a fade so it does not click, so a
             // recording is closed before the process ends, and leave no
             // control socket behind.
@@ -2623,6 +2639,8 @@ impl App {
             | Message::AudioData(_)
             | Message::AudioChecked(_)
             | Message::AudioCheckLimit
+            | Message::AudioMade(..)
+            | Message::QuitLimit
             | Message::AskRecovery
             | Message::Browser(_)
             | Message::Control(_)

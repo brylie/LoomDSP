@@ -416,7 +416,10 @@ fn a_credit_question_that_cannot_be_asked_yet_waits() {
 
     // An Open dialog waits for its answer.
     assert!(app.ask_file(crate::dialogs::Waiting::Open, crate::files::open_request(None, None)));
-    assert!(app.write_then(patch.clone(), None), "the save goes ahead");
+    assert!(
+        app.write_then(crate::saving::Target::known(patch.clone()), None),
+        "the save goes ahead"
+    );
     let _ = dialogs::asked();
 
     // The Open dialog is cancelled; the next Save asks.

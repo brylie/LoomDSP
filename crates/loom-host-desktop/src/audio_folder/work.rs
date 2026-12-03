@@ -396,6 +396,11 @@ impl Work {
         }
     }
 
+    /// The name of the patch's audio folder.
+    pub fn folder_name(&self) -> &str {
+        &self.own
+    }
+
     /// Makes the files, one after the other. `stop` is asked between two blocks
     /// whether to give up.
     ///

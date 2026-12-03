@@ -40,7 +40,7 @@ fn app() -> App {
 }
 
 /// The app with one `test.data`, saved in memory: nothing to undo.
-fn app_with_module() -> (App, ModuleId) {
+pub(crate) fn app_with_module() -> (App, ModuleId) {
     let mut app = app();
     let module = app.session.controller.add_module("test.data").unwrap();
     app.commit();
@@ -453,7 +453,7 @@ fn opening_a_patch_loads_its_audio() {
     assert!(app.session.audio.is_idle());
     // Saving again writes no audio.
     let before = listing(&dir.join("Song.audio"));
-    assert!(app.save());
+    assert!(app.save_now());
     assert_eq!(listing(&dir.join("Song.audio")), before);
     assert_eq!(app.alerts.status(), format!("saved {}", path.display()));
 }
@@ -606,7 +606,7 @@ fn a_missing_file_is_said_and_its_name_is_kept() {
     assert!(app.alerts.status().ends_with(missing), "{}", app.alerts.status());
     let row = ("Missing: a-6-audio.1.flac".to_string(), false);
     assert_eq!(rows(&mut app, ModuleId(6))[0], row);
-    assert!(app.save());
+    assert!(app.save_now());
     assert_eq!(app.alerts.status(), format!("saved {}", path.display()));
     std::fs::rename(&aside, &file).unwrap();
     app.replace(Source::File(&path));
@@ -705,15 +705,15 @@ fn a_save_cleans_up_and_undo_brings_audio_back() {
         app.session.controller.remove_module(ModuleId(6)).unwrap();
         app.commit();
     });
-    assert!(app.save());
+    assert!(app.save_now());
     assert_eq!(listing(&dir.join("Song.audio")), ["a-6-audio.1.flac"]);
     app.undo();
     assert!(buffer(&app, ModuleId(6), 0).is_some());
-    assert!(app.save());
+    assert!(app.save_now());
     assert_eq!(listing(&dir.join("Song.audio")), ["a-6-audio.1.flac"]);
     app.redo();
     app.session.edits.history.clear();
-    assert!(app.save());
+    assert!(app.save_now());
     assert!(!dir.join("Song.audio").exists());
 }
 
@@ -727,7 +727,7 @@ fn a_save_that_cannot_write_audio_keeps_the_old_patch() {
     let before = std::fs::read(&path).unwrap();
     load(&mut app, module, 0, &kick(&dir));
     std::fs::write(dir.join("Song.audio"), "in the way").unwrap();
-    assert!(!app.save());
+    assert!(!app.save_now());
     assert_eq!(std::fs::read(&path).unwrap(), before);
     assert!(app.unsaved());
     let said = app.alerts.top_kept().unwrap().text.clone();

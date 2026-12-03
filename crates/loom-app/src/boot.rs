@@ -272,6 +272,7 @@ impl App {
             run_files: document::RunFiles::default(),
             copied: crate::clipboard::Copied::default(),
             checks: crate::whole_audio::Checks::default(),
+            saves: crate::saving::Saves::default(),
             right_tab: matrix::Tab::default(),
             focus: None,
             updates: 0,

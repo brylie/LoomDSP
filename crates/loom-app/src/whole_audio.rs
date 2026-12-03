@@ -126,7 +126,7 @@ impl Request {
 
 /// What tells whether the player changed the patch.
 #[derive(Debug, Clone, PartialEq)]
-struct Edits {
+pub(crate) struct Edits {
     steps: u64,
     info: loom_patch::Metadata,
     authors: bool,
@@ -404,7 +404,7 @@ impl App {
                     Some(call) => self.open_for_call(call, &path),
                     None => {
                         self.finish_edits();
-                        if waiting.edits == self.edits_now() {
+                        if waiting.edits == self.edits_now() && !self.saves.patch_waits() {
                             self.proceed(next);
                         } else {
                             self.after_discard(next);
@@ -441,7 +441,7 @@ impl App {
     }
 
     /// What tells whether the player changed the patch, as it is now.
-    fn edits_now(&self) -> Edits {
+    pub(crate) fn edits_now(&self) -> Edits {
         Edits {
             steps: self.session.edits.history.changes(),
             info: self.session.document.info().clone(),

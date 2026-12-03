@@ -427,7 +427,7 @@ fn audio_from_a_file_is_copied_without_a_warning() {
     let part = app.session.hierarchy.part_of_slot(slot).unwrap();
     let audio = buffer(&app, part, 0).unwrap();
     swap(&mut app, slot, "loom.osc.sine@1");
-    assert!(app.save(), "{}", app.alerts.status());
+    assert!(app.save_now(), "{}", app.alerts.status());
     app.session.selection = [slot.0].into();
     let text = taken(&mut app, App::copy);
     assert!(!text.contains(".audio/"), "the text names no file: {text}");
