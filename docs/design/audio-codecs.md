@@ -34,7 +34,7 @@ A number in round brackets with no other name, such as (9.2.7), is a section of 
 | Residual | Rice parameters of 4 and 5 bits, and an escaped width of 0 to 31 bits | 9.2.7 to 9.2.7.3 | `every_rice_parameter`, `every_escape_width`, `the_largest_residuals`, `mixed_partitions`, `the_smallest_partition` |
 | Number of frames | Stated, or 0 for "unknown" | 8.2 | `unknown_length_and_checksum`, `the_unknown_length_is_unknown` |
 | Checksum of the samples | Stated, or all 0 for "unknown" | 8.2 | `unknown_length_and_checksum` |
-| Comments | At most 256 and 65,536 bytes are kept. One that is not text, or has no name, is left out. | 8.6 | `comments_have_limits`, `the_tags_are_read` |
+| Comments | At most 256 and 65,536 bytes are kept. One that is not text, or has no name, is left out. The text is plain text, never markup, and a stranger wrote it: the caller cleans and cuts it before it is shown. | 8.6 | `comments_have_limits`, `the_tags_are_read` |
 | Other metadata | Passed over: padding, application, seek table, cue sheet, picture, and the types with no meaning yet | 8.1, 8.3 to 8.5, 8.7, 8.8 | `metadata_is_passed` |
 | Sizes of frames in bytes | Passed over. *Why:* they help a player that seeks, and nothing here depends on them. | 8.2 | `metadata_is_passed` |
 
@@ -89,7 +89,9 @@ Each row is one `Fault`. `every_rule_refuses` takes streams for each row that br
 | `FewSamples` | Fewer samples than streaminfo states | 8.2 |
 | `SampleChecksum` | Samples that do not match the MD5 in streaminfo | 8.2 |
 
-**Stricter than the standard.** `Channels` and `ManyMetadata` are limits of our own. `NotAudio` refuses a rate of 0, which the standard allows for what is not audio (8.2). `FormatChanged` refuses a change that a decoder may choose to follow (9). `Signature` and `Sync` refuse an ID3 tag in front and bytes at the end, which some programs pass over.
+**Stricter than the standard.** `Channels` and `ManyMetadata` are limits of our own. `NotAudio` refuses a rate of 0, which the standard allows for what is not audio (8.2). `FormatChanged` refuses a change that a decoder may choose to follow (9). `Signature` and `Sync` refuse an ID3 tag in front and bytes at the end, which some programs pass over. `UnevenBlocks` refuses blocks of different sizes that are not marked as such. Programs before July 2007 could write them, and the mark was added because a frame number then has two meanings (Appendix B.1). `CommentLength` refuses the whole file, its audio too, when only the comments are damaged. *Why:* a length there that is wrong means that the file is damaged or made to do harm, and then nothing in it is taken.
+
+**A limit is not damage.** A caller can tell them apart: `Fault::section` gives "ours" for `Channels` and `ManyMetadata`. So the app can say "more than two channels" and not "damaged".
 
 The standard lets a decoder stop at data that is not valid (5), and at a frame that differs from streaminfo (9). This one always stops. *Why:* a file that breaks a rule is damaged or made to do harm, and half of a sound is worse than a clear message.
 
@@ -99,10 +101,10 @@ The standard lets a decoder stop at data that is not valid (5), and at a frame t
 2. **The samples are good only at the end.** The MD5 over all of them comes last. So the caller keeps nothing as final until `next_block` gives `Ok(None)`. *Checked by:* `every_rule_refuses` (`SampleChecksum`, `FewSamples`).
 3. **After an error nothing more is read.** The next call says `Ended`. *Checked by:* `an_error_ends_the_stream`.
 4. **A cut stream is an error** wherever it is cut. *Checked by:* `a_cut_stream_is_an_error`.
-5. **At most 2 MB, whatever a stream claims.** No number in a stream asks for memory: lists grow as samples come, and a block ends at 65,535 samples in each of two channels. They are 8 bytes each while they are worked out, and 4 bytes each as they are given. A comment is checked against its block before it is read. *Checked by:* `reading_needs_little_memory`, which counts what is allocated.
-6. **The work is in line with the bytes read and the samples given.** Bits are taken from a stream at most once for each bit it has and each sample it gives. Each sample is then worked out from at most 32 before it, and passed over a fixed number of times. *Checked by:* `work_is_bounded`, which counts how often bits are taken, not time. The second part has no test: the loops go over a block once.
+5. **At most 2 MB, whatever a stream claims.** A number in a stream never asks for more than one block's worth: lists grow as samples come, or take room for the one block that is being read, and a block ends at 65,535 samples in each of two channels. They are 8 bytes each while they are worked out, and 4 bytes each as they are given. A comment is checked against its block before it is read. *Checked by:* `reading_needs_little_memory`, which counts what is allocated.
+6. **The work is in line with the bytes read and the samples given.** Bits are taken from a stream at most once for each bit it has and each sample it gives. Each sample is then worked out from at most 32 before it, and passed over a fixed number of times. *Checked by:* `work_is_bounded`, which counts how often bits are taken, not time. The second part has no test: the loops go over a block once. *Also checked by:* `changed_streams_take_bounded_work`, on 20,000 changed streams.
 7. **A source that gives nothing ends.** "Interrupted" is tried again, at most 99 times in a row. "Would block" is given to the caller. *Checked by:* `sources_of_every_kind`.
-8. **No bytes cause a panic.** The test changes good streams by a seed, 2,000 times in an ordinary run. More than half of the changed frames get right checksums again, to reach the code behind them, and the test counts that it was reached. `LOOM_CODECS_MUTATIONS=1000000 cargo test -p loom-codecs --test integration mutations` makes a long run, before each release. *Checked by:* `changed_streams_never_panic`, `random_bytes_never_panic`.
+8. **No bytes cause a panic.** The test changes good streams by a seed, 2,000 times in an ordinary run. More than half of the changed frames get right checksums again, to reach the code behind them, and the test counts that it was reached. Every changed stream that still reads to its end is also read by claxon, and when claxon reads it too, the samples are equal. It refuses 32 bits and escaped partitions, which other tests cover. `LOOM_CODECS_MUTATIONS=1000000 cargo test -p loom-codecs --test integration mutations` makes a long run, before each release. *Checked by:* `changed_streams_never_panic`, `random_bytes_never_panic`.
 9. **A small file can hold hours.** A block of silence takes about 15 bytes, so the caller decides how much it keeps. *Checked by:* `a_constant_makes_many_samples`.
 
 ## FLAC: what the writer makes
@@ -110,12 +112,12 @@ The standard lets a decoder stop at data that is not valid (5), and at a frame t
 1. **16 or 24 bits, 1 or 2 channels, 1 to 1,048,575 Hz.** Anything else, a sample that does not fit, channels of unequal length, an empty stream, and one of more than 2^36 - 1 samples are errors. *Checked by:* `the_writer_refuses`, `a_stream_has_an_end`.
 2. **Nothing is lost.** Every signal comes back bit for bit, read by our reader and by claxon. claxon does not take rates above 655,350 Hz, so our reader alone reads the highest one. *Checked by:* `round_trip.rs`.
 3. **Blocks of 4,096**, and the last as it is. *Why:* it is inside the streamable subset at every rate (7) and has a code of its own (9.1.1).
-4. **The shortest of four subframes is written:** constant, verbatim, fixed, and linear, by their exact sizes, and then the shortest of the four stereo layouts. Within them, one fixed order of 0 to 4, one linear order of up to 12 with 14-bit coefficients, and the partitions of up to order 8 are chosen by estimate. *Why:* trying each would take many times as long. *Checked by:* `every_signal_comes_back`, `every_stereo_layout_is_used`.
+4. **The shortest of four subframes is written:** constant, verbatim, fixed, and linear, by their exact sizes, and then the shortest of the four stereo layouts. Within them, one fixed order of 0 to 4, one linear order of up to 12 with 14-bit coefficients, and the partitions of up to order 8 are chosen by estimate. *Why:* trying each would take many times as long. *Checked by:* `each_sound_gets_its_kind`, which also compares the sizes with the bits written, `every_stereo_layout_is_used`, and `streams_are_the_same_everywhere`.
 5. **The streamable subset** (7), but for one case: a rate that has no place in a frame header is stated in streaminfo alone. *Checked by:* `every_rate_comes_back`.
 6. **The same samples give the same bytes** on every system, however they are cut into pieces. The predictor uses plus, minus, times, division, and rounding of `f64` only, which IEEE 754 fixes to the last bit, and no sine or logarithm. Its method is Makhoul's (1975) with Welch's window. *Checked by:* `pieces_give_the_same_bytes`, and `streams_are_the_same_everywhere`, which CI runs on Linux, macOS, and Windows.
 7. **At most 5% larger than the `flac` tool at level 5.** *Checked by:* `streams_are_as_small_as_level_5`, on ten made-up sounds. What it does not show: recordings.
 8. **At least 100 times real time** for ten seconds of 24-bit stereo at 48 kHz, in both directions, on the reference machine. *Checked by hand:* `cargo bench -p loom-codecs`.
-9. **The vendor text is `LoomDSP`, with no comments.** *Checked by:* `the_stream_describes_itself`.
+9. **The vendor text is `LoomDSP`, with no comments,** and streaminfo states the sizes of the smallest and the largest frame. *Checked by:* `the_stream_describes_itself`.
 
 ## Out of scope
 

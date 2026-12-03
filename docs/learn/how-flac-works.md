@@ -73,7 +73,7 @@ A FLAC file says many things about itself: how many samples it has, how large a 
 |---|---|---|
 | "I have 68 billion samples" | Asks for 500 GB | Takes it as a claim, and counts what comes |
 | "This comment is 4 GB long" | Asks for 4 GB | Checks it against the block it is in |
-| "Shift left by -3" | Whatever the processor does | Refuses: the standard forbids it |
+| "Shift right by -3" | Whatever the processor does | Refuses: the standard forbids it |
 | Samples larger than 16 bits | Wraps them around: a loud click | Refuses the frame |
 | A frame with one changed bit | Plays a click | Refuses: the checksum differs |
 

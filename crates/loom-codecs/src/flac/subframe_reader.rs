@@ -69,6 +69,9 @@ pub(super) fn read_subframe<R: Read>(
     match kind {
         Kind::Constant => {
             let value = bits.signed(depth)?;
+            // Room as a list that grows by one has it. With room for just this
+            // block, one that is a little larger would double it.
+            samples.reserve(size.next_power_of_two());
             samples.resize(size, value);
             bits.step();
         }

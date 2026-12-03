@@ -55,7 +55,7 @@ fn measure(source: impl Read) -> (u64, usize) {
 /// are read and as they are given, the comments, and what growing a list costs.
 const MOST_BYTES: usize = 2_000_000;
 
-/// Hours of silence, as the frames are asked for.
+/// An hour of silence, as the frames are asked for.
 struct Silence {
     number: u32,
     end: u32,
@@ -132,7 +132,25 @@ fn reading_needs_little_memory() {
     assert_eq!(frames, 2 * 65_535);
     println!("{most} bytes at most");
     assert!(most < MOST_BYTES, "{most} bytes");
-    // Two hours of silence in 44 KB, as 32-bit stereo in the largest blocks.
+    // A large block of one value and then a larger one of samples, with the same
+    // comments. A list that had just the room of the first would double.
+    let mut large = Frame::stereo(1, 0b0001, constant(0, 32), constant(0, 32)).any_depth();
+    large.size_code = 0b0111;
+    large.uncommon = vec![0xff, 0xfd];
+    large.is_variable = true;
+    let mut larger = Frame::stereo(1, 0b0001, verbatim(&samples, 32), verbatim(&samples, 32)).any_depth();
+    larger.size_code = 0b0111;
+    larger.uncommon = vec![0xff, 0xfe];
+    larger.is_variable = true;
+    larger.number = char::from_u32(65_534).unwrap().to_string().into_bytes();
+    stream.frames = vec![large, larger];
+    stream.smallest = 16;
+    let bytes = stream.bytes();
+    let (frames, most) = measure(bytes.as_slice());
+    assert_eq!(frames, 65_534 + 65_535);
+    println!("{most} bytes at most");
+    assert!(most < MOST_BYTES, "{most} bytes");
+    // An hour of silence in 55 KB, as 32-bit stereo in the largest blocks.
     let mut stream = Stream::stereo(Vec::new());
     stream.bits = 32;
     (stream.smallest, stream.largest) = (65_535, 65_535);

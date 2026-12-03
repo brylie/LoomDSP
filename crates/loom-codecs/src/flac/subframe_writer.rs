@@ -4,6 +4,9 @@ use super::bit_writer::BitWriter;
 use super::lpc::{self, PRECISION, Predictor, Window};
 use super::rice::{self, Partitions};
 
+#[cfg(test)]
+mod tests;
+
 /// The largest order of a fixed predictor (RFC 9639, 9.2.5).
 const MOST_FIXED: usize = 4;
 

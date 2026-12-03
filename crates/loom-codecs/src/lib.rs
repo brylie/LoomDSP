@@ -42,3 +42,17 @@ pub mod flac;
 
 mod crc;
 mod md5;
+
+// What the unit tests share with the integration tests. The files name nothing
+// of the crate.
+#[cfg(test)]
+#[path = "../tests/support/build.rs"]
+#[allow(dead_code, reason = "the integration tests use the rest of it")]
+mod build;
+#[cfg(test)]
+#[path = "../tests/support/mutate.rs"]
+mod mutate;
+#[cfg(test)]
+#[path = "../tests/support/signals.rs"]
+#[allow(dead_code, reason = "the integration tests use the rest of it")]
+mod signals;

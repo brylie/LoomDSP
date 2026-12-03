@@ -160,9 +160,9 @@ faults! {
     Filling: "9.3", "a frame does not end with 0 bits";
     /// The frame does not match its checksum.
     FrameChecksum: "9.3", "a frame is damaged";
-    /// There are more frames than streaminfo states.
+    /// There are more samples in a channel than streaminfo states.
     ManySamples: "8.2", "the stream is longer than it states";
-    /// There are fewer frames than streaminfo states.
+    /// There are fewer samples in a channel than streaminfo states.
     FewSamples: "8.2", "the stream is shorter than it states";
     /// The samples do not match the checksum in streaminfo.
     SampleChecksum: "8.2", "the samples do not match their checksum";

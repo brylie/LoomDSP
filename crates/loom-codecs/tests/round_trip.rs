@@ -1,5 +1,6 @@
 //! What we write is read again, by us and by another reader, bit for bit.
 
+use crate::support::mutate::Pieces;
 use crate::support::signals::{Random, largest, noise, note, ramp, square};
 use crate::support::{read, write};
 use loom_codecs::flac::{Format, Header, Reader, WriteError, Writer};
@@ -230,7 +231,15 @@ fn the_stream_describes_itself() {
     assert_eq!(stream[8..12], [0x10, 0x00, 0x10, 0x00]);
     let smallest = u32::from_be_bytes([0, stream[12], stream[13], stream[14]]);
     let largest = u32::from_be_bytes([0, stream[15], stream[16], stream[17]]);
-    assert!(0 < smallest && smallest < largest);
+    let lengths: Vec<u32> = Pieces::of(&stream)
+        .frames
+        .iter()
+        .map(|frame| frame.len() as u32)
+        .collect();
+    assert_eq!(lengths.len(), 3);
+    assert_eq!(lengths.iter().min(), Some(&smallest));
+    assert_eq!(lengths.iter().max(), Some(&largest));
+    assert!(smallest < largest);
     let vendor = stream.windows(7).position(|text| text == b"LoomDSP").unwrap();
     assert_eq!(stream[vendor - 4..vendor], 7_u32.to_le_bytes());
     assert_eq!(stream[vendor + 7..vendor + 11], [0; 4]);

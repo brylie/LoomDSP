@@ -1,6 +1,7 @@
 //! What more than one test file needs.
 
 pub mod build;
+pub mod mutate;
 pub mod signals;
 
 use loom_codecs::flac::{Format, ReadError, Reader, Writer};

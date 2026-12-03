@@ -24,8 +24,9 @@ assert_eq!(samples, [0, 1200, -1200, 0]);
 
 - **Open the file**, and give the reader any `std::io::Read`.
 - **Keep nothing until the end.** The checksum over all samples comes last, so a stream can turn out bad after many good blocks. The samples are good only when `next_block` gives `Ok(None)`.
+- **Cancel through your source.** `Reader::new` passes over everything in front of the audio, up to 1,024 blocks of 16 MB, before you get control back. Let your own `Read` give an error to stop it there. After that, stop between blocks.
 - **Limit what you keep.** The reader holds at most 2 MB whatever a stream claims. A small file can still hold hours of silence, so stop when you have enough: the reader works one block at a time. Never ask for memory by `Header::frames`. It is a claim.
-- **Do not trust the text.** A comment is what a stranger wrote. Its text may hold line ends and control characters, so clean and cut it before you show or print it.
+- **Do not trust the text.** A comment is what a stranger wrote. It is plain text, never markup. It may hold line ends, control characters, and marks that turn the direction of writing, so clean and cut it before you show or print it.
 - **Scale.** Samples are whole numbers in the file's own range.
 
 ## Limits
