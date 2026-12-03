@@ -541,26 +541,41 @@ impl Hierarchy {
     /// expose the same parameter or display under two names, and the other
     /// one stays.
     pub fn unexpose_name(&mut self, level: &ModulePath, name: &str) -> bool {
-        let exposed = self
+        let entry = |e: &&Exposed| e.name == name;
+        let Some(gone) = self
             .definition_at(level)
-            .is_some_and(|d| d.exposed.iter().any(|e| e.name == name));
-        if exposed {
+            .and_then(|d| d.exposed.iter().find(entry).cloned())
+        else {
+            return false;
+        };
+        let same = |e: &&Exposed| e.module == gone.module && e.item == gone.item;
+        let others = self.surface_items(level).iter().filter(same).count() > 1;
+        if others {
             self.drop_entries(level, &|e| e.name == name);
+        } else {
+            self.drop_exposed(level, gone.module, Some(std::slice::from_ref(&gone.item)));
         }
-        exposed
+        true
     }
 
     /// Drops the enclosing definition's exposed entries that name `member`
     /// (all of them, or only those on `items`), and the entries above that
-    /// re-exposed them, level by level.
+    /// re-exposed them, level by level, with the values stored for them.
     pub(super) fn drop_exposed(&mut self, level: &ModulePath, member: u32, items: Option<&[ItemRef]>) {
         self.drop_entries(level, &|e| {
             e.module == member && items.is_none_or(|items| items.contains(&e.item))
         });
+        let key = self.instances.get(level).map(|i| i.key.clone());
+        if let Some(definition) = key.and_then(|key| self.definitions.get_mut(&key)) {
+            definition.defaults.retain(|(m, param), _| {
+                !(*m == member && items.is_none_or(|items| items.contains(&ItemRef::param(param))))
+            });
+        }
     }
 
     /// Drops the exposed entries of the definition at `level` that `goes`
     /// picks, and the entries above that re-exposed them, level by level.
+    /// The values stored for them at `level` stay.
     fn drop_entries(&mut self, level: &ModulePath, goes: &dyn Fn(&Exposed) -> bool) {
         let Some(key) = self.instances.get(level).map(|i| i.key.clone()) else {
             return;
@@ -568,12 +583,16 @@ impl Hierarchy {
         let Some(definition) = self.definitions.get_mut(&key) else {
             return;
         };
-        let dropped: Vec<Exposed> = definition.exposed.iter().filter(|e| goes(e)).cloned().collect();
-        if dropped.is_empty() {
+        let gone: Vec<ItemRef> = definition
+            .exposed
+            .iter()
+            .filter(|e| goes(e))
+            .map(Exposed::outward)
+            .collect();
+        if gone.is_empty() {
             return;
         }
         definition.exposed.retain(|e| !goes(e));
-        let gone: Vec<ItemRef> = dropped.iter().map(Exposed::outward).collect();
         if let Some(panel) = &mut definition.panel {
             for item in &gone {
                 panel.drop_item(&item.name);
@@ -585,13 +604,6 @@ impl Hierarchy {
             .modes
             .spread
             .retain(|name, _| !gone.iter().any(|item| item.name == *name));
-        // A stored value belongs to a parameter that is exposed, under any
-        // name.
-        let stands_for = |e: &Exposed, m: u32, param: &str| e.module == m && e.param() == Some(param);
-        let left = &definition.exposed;
-        definition.defaults.retain(|(m, param), _| {
-            !dropped.iter().any(|e| stands_for(e, *m, param)) || left.iter().any(|e| stands_for(e, *m, param))
-        });
         if let Some(parent) = level.parent() {
             self.drop_exposed(&parent, level.last(), Some(&gone));
         }

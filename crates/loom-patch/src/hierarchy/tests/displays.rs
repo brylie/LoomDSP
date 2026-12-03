@@ -446,3 +446,30 @@ fn unexposing_one_name_keeps_the_other() {
     assert!(hierarchy.unexpose_name(&inner, "Cut B"));
     assert_eq!(hierarchy.definition_at(&inner).unwrap().defaults.len(), 0);
 }
+
+/// Deleting a member takes every value stored for it, also one for a
+/// parameter that is not exposed. Unexposing takes only its own.
+#[test]
+fn a_deleted_member_leaves_no_stored_value() {
+    let (controller, mut hierarchy) = load_text(SHOWN);
+    let path = voice();
+    let cutoff = hierarchy.definition_at(&path).unwrap().exposed[0].clone();
+    assert_eq!(cutoff.name, "Cutoff");
+    let member = cutoff.module;
+    let key = hierarchy.instances.get(&path).unwrap().key.clone();
+    let stray = (member, "stray".to_string());
+    let defaults = &mut hierarchy.definitions.get_mut(&key).unwrap().defaults;
+    defaults.insert(stray.clone(), Stored::default());
+    assert!(defaults.keys().filter(|(m, _)| *m == member).count() > 1);
+
+    let mut unexposed = hierarchy.clone();
+    assert!(unexposed.unexpose_name(&path, "Cutoff"));
+    let left: Vec<_> = (unexposed.definitions[&key].defaults.keys())
+        .filter(|(m, _)| *m == member)
+        .collect();
+    assert_eq!(left, [&stray]);
+
+    let id = hierarchy.id_at(&path, member).unwrap();
+    hierarchy.remove(controller.graph(), id);
+    assert!(hierarchy.definitions[&key].defaults.keys().all(|(m, _)| *m != member));
+}
