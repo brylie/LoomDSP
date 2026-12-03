@@ -783,10 +783,38 @@ impl Ui {
     /// placed in, in logical pixels: the room its element gives it, which
     /// holds its ink. For tests that check what sits next to what.
     pub(crate) fn painted_texts(&mut self, layer: loom_ui::Layer) -> Vec<(String, Rect)> {
+        self.texts_in_layers(layer)
+            .into_iter()
+            .map(|(text, at, _)| (text, at))
+            .collect()
+    }
+
+    /// As [`Ui::painted_texts`], with each box cut to the part that shows: a
+    /// text too long for its element is painted whole and cut, and how long
+    /// it is depends on the system's font. A text with no part that shows is
+    /// left out. For tests that check what a person sees side by side.
+    pub(crate) fn shown_texts(&mut self, layer: loom_ui::Layer) -> Vec<(String, Rect)> {
+        self.texts_in_layers(layer)
+            .into_iter()
+            .filter_map(|(text, at, cuts)| {
+                let shown = cuts.into_iter().try_fold(at, Rect::intersection)?;
+                Some((text, shown))
+            })
+            .collect()
+    }
+
+    /// Every text in `layer` with its box, uncut, and the rectangles it is
+    /// cut to.
+    fn texts_in_layers(&mut self, layer: loom_ui::Layer) -> Vec<(String, Rect, Vec<Rect>)> {
         use loom_ui::paint::{Align, Vertical, testing::Painted};
-        self.painted(layer)
-            .iter()
-            .filter_map(|painted| match painted {
+        let mut cuts = Vec::new();
+        let mut texts = Vec::new();
+        for painted in self.painted(layer) {
+            match painted {
+                Painted::Begin(cut) => cuts.push(cut),
+                Painted::End => {
+                    let _ = cuts.pop();
+                }
                 // A run of rich text, such as an error's line with its bold
                 // word, is one text too.
                 Painted::Text { text, run } | Painted::Spans { text, run, .. } => {
@@ -800,11 +828,13 @@ impl Ui {
                         Vertical::Center => run.anchor.y - h / 2.0,
                         Vertical::Top => run.anchor.y,
                     };
-                    Some((text.clone(), Rect::new(Point::new(x, y), UiSize::new(w, h))))
+                    let at = Rect::new(Point::new(x, y), UiSize::new(w, h));
+                    texts.push((text, at, cuts.clone()));
                 }
-                _ => None,
-            })
-            .collect()
+                _ => {}
+            }
+        }
+        texts
     }
 
     /// Every text the runtime paints in `layer` now, with its colour, in
