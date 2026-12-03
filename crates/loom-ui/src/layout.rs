@@ -1394,13 +1394,13 @@ impl Layout {
 /// focus stop. This is the one place that says so (ui-layer.md, section
 /// 6, rule 2). A turned-off element is not one, as on macOS and Windows:
 /// Tab passes over it. Its node stays in the tree with its description
-/// (section 7, rule 23), and offers no Focus. A menu item that asks
-/// for it ([`Element::focusable_while_off`]) stays a stop while off, as
-/// the APG keeps a disabled menu item focusable.
+/// (section 7, rule 23), and offers no Focus. A menu item or a button that
+/// asks for it ([`Element::focusable_while_off`]) stays a stop while off,
+/// as the APG allows where the control's presence must be found.
 pub(crate) fn is_stop(focusable: bool, while_off: bool, access: Option<&Access>) -> bool {
     let off = access.is_some_and(Access::is_disabled);
-    let menu_item = access.is_some_and(|access| access.role() == crate::access::Role::MenuItem);
-    focusable && (!off || (while_off && menu_item))
+    let asks = while_off && access.is_some_and(Access::acts_on_a_click);
+    focusable && (!off || asks)
 }
 
 /// The root's size along one axis, in `space`. A fill root takes a
