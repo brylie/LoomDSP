@@ -546,6 +546,62 @@ fn a_patch_saved_without_a_copy_of_its_file_is_not_saved_with_it() {
     assert!(app.unsaved(), "the folder has no audio");
 }
 
+/// Two slots that hold one load, cut in two ways, each come back with their own
+/// slice points: from a step that did not fit, and from one that memory dropped.
+#[test]
+fn each_slot_keeps_its_own_slice_points() {
+    let dir = TempDir::new("undo-slices");
+    let path = saved_song(&dir, "Song.ron");
+    for dropped in [false, true] {
+        let mut app = app();
+        app.replace(Source::File(&path));
+        let _ = app.send(AppMessage::Tick);
+        let first = ModuleId(6);
+        let [second, third] = [0; 2].map(|_| app.session.controller.add_module("test.data").unwrap());
+        app.commit();
+        let held = buffer(&app, first, 0).unwrap();
+        let cuts = [(first, vec![10, 20]), (second, vec![]), (third, vec![30])];
+        for (module, slices) in &cuts {
+            let cut = Arc::new(held.with_slices(slices.clone()));
+            app.session
+                .controller
+                .set_data(*module, 0, SlotData::Buffer(cut))
+                .unwrap();
+        }
+        drop(held);
+        app.session.edits.history.clear();
+        delete_all(&mut app, &cuts.each_ref().map(|(module, _)| *module));
+        if dropped {
+            // A newer step with audio, so memory drops the older.
+            let other = app.session.controller.add_module("test.data").unwrap();
+            app.commit();
+            load(&mut app, other, 0, &kick(&dir));
+            delete(&mut app, other);
+            limit(&mut app, KICK);
+            app.undo();
+            app.undo();
+        } else {
+            hold_at_most(&mut app, 1.0, usize::MAX);
+        }
+        app.undo();
+        assert_eq!(app.alerts.status(), "Undo: delete 3 modules");
+        for (module, slices) in &cuts {
+            let graph = app.session.controller.graph();
+            let file = graph.node(*module).and_then(|node| node.data(0)?.file().cloned());
+            let file = file.expect("its file's name");
+            assert_eq!((dropped, &file.slices), (dropped, slices));
+        }
+        hold_at_most(&mut app, 10.0, usize::MAX);
+        for _ in 0..4 {
+            let _ = app.send(AppMessage::Tick);
+        }
+        for (module, slices) in &cuts {
+            let back = buffer(&app, *module, 0).expect("it loads when there is room");
+            assert_eq!(back.source_slices(), &slices[..]);
+        }
+    }
+}
+
 /// Audio that is left out of a part that comes back stays in a part that has
 /// it now.
 #[test]

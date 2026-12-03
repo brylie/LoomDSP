@@ -166,11 +166,11 @@ impl Step {
     /// anywhere: then the step names it, and it loads again when it is needed.
     /// A held part at a place in `keep` keeps it.
     fn drop_audio(&mut self, audio: &Buffer, file: Option<&(Arc<Path>, String)>, keep: Option<&BTreeSet<String>>) {
-        let is_it = |value: Option<&SlotData>| {
-            value
-                .and_then(SlotData::buffer)
-                .is_some_and(|buffer| buffer.same_source(audio))
+        let held_in = |value: &SlotData| {
+            let buffer = value.buffer().filter(|buffer| buffer.same_source(audio));
+            buffer.map(Arc::clone)
         };
+        let is_it = |value: Option<&SlotData>| value.and_then(held_in).is_some();
         let mut lost = Lost::default();
         for pair in self.modules.values_mut() {
             let slots = |state: &Option<ModuleState>| -> BTreeSet<usize> {
@@ -189,9 +189,7 @@ impl Step {
             }
             for state in both(pair) {
                 each_slot(state, |descriptor, index, value, dropped| {
-                    if !is_it(Some(value)) {
-                        return;
-                    }
+                    let Some(held) = held_in(value) else { return };
                     let Some(limits) = descriptor.data[index].buffer() else {
                         return;
                     };
@@ -199,7 +197,8 @@ impl Step {
                         Some((base, file)) => SlotData::File(Arc::new(AudioFile {
                             file: file.clone(),
                             frame_length: limits.frame_length,
-                            slices: audio.source_slices().to_vec(),
+                            // Its own: one load may be cut in several ways.
+                            slices: held.source_slices().to_vec(),
                             scale: audio.source().scale(),
                             base: Some(Arc::clone(base)),
                         })),
