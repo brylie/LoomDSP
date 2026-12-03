@@ -785,7 +785,7 @@ fn give_name<T>(
 }
 
 /// Writes audio as 32-bit float WAV at its own rate, a block of samples at a
-/// time (the sources of the format are in `audio_file/wav.rs`).
+/// time (the sources of the format are in `loom-codecs`).
 fn write_wav(file: &mut File, source: &Samples) -> io::Result<()> {
     let channels = source.channels();
     let frame_bytes = channels * size_of::<f32>();

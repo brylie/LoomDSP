@@ -12,6 +12,7 @@ keywords = ["audio", "midi", "cpal", "realtime", "dsp"]
 categories = ["multimedia::audio"]
 
 [dependencies]
+loom-codecs.workspace = true
 loom-core.workspace = true
 loom-patch.workspace = true
 loom-rt.workspace = true

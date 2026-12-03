@@ -7,8 +7,9 @@ mod build;
 
 use build::{Frame, Stream, comments, constant, verbatim};
 use loom_codecs::flac::Reader;
+use loom_codecs::wav;
 use std::alloc::{GlobalAlloc, Layout, System};
-use std::io::Read;
+use std::io::{Read, Seek, SeekFrom};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// Counts the bytes that are allocated.
@@ -79,9 +80,57 @@ impl Read for Silence {
     }
 }
 
+/// A WAV file of 4 GB, and no such bytes anywhere: its start, and zeros.
+struct Endless {
+    start: Vec<u8>,
+    at: u64,
+}
+
+/// The bytes of [`Endless`].
+const ENDLESS: u64 = 4_000_000_000;
+
+impl Read for Endless {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        for byte in buffer.iter_mut() {
+            *byte = self.start.get(self.at as usize).copied().unwrap_or(0);
+            self.at += 1;
+        }
+        Ok(buffer.len())
+    }
+}
+
+impl Seek for Endless {
+    fn seek(&mut self, to: SeekFrom) -> std::io::Result<u64> {
+        self.at = match to {
+            SeekFrom::Start(at) => at,
+            SeekFrom::End(_) => ENDLESS,
+            SeekFrom::Current(_) => self.at,
+        };
+        Ok(self.at)
+    }
+}
+
+/// A WAV file that holds hours is read one block at a time.
+fn wav_needs_little_memory() {
+    let mut start = b"RIFF\xff\xff\xff\xffWAVEfmt \x10\0\0\0".to_vec();
+    start.extend([3, 0, 2, 0, 0x80, 0xbb, 0, 0, 0, 0xdc, 5, 0, 8, 0, 32, 0]);
+    start.extend(b"data");
+    start.extend((ENDLESS as u32 - 44).to_le_bytes());
+    let before = NOW.load(Ordering::Relaxed);
+    MOST.store(before, Ordering::Relaxed);
+    let mut reader = wav::Reader::new(Endless { start, at: 0 }).unwrap();
+    assert!(reader.header().frames > 400_000_000);
+    for _ in 0..10 {
+        assert!(reader.next_block().unwrap().is_some());
+    }
+    let most = MOST.load(Ordering::Relaxed) - before;
+    assert!(most < 100_000, "{most} bytes");
+}
+
 /// All in one test, as tests beside each other would share the counter.
 #[test]
 fn reading_needs_little_memory() {
+    wav_needs_little_memory();
     // 16 MB of padding, and a picture of 16 MB that is not there.
     let mut stream = Stream::mono(vec![Frame::mono(16, constant(5, 16))]);
     stream.blocks = vec![(1, vec![0; 0xff_ffff])];

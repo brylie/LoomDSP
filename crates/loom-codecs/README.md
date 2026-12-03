@@ -1,6 +1,6 @@
 # loom-codecs
 
-Readers and writers for audio file formats, from [LoomDSP](https://github.com/brylie/LoomDSP). Bytes go in and samples come out, and back. It is safe Rust with no dependencies, and it knows no files, threads, clock, or window. FLAC is the only format today. Not published yet, and the API can change until it is.
+Readers and writers for audio file formats, from [LoomDSP](https://github.com/brylie/LoomDSP). Bytes go in and samples come out, and back. It is safe Rust with no dependencies, and it knows no files, threads, clock, or window. It reads and writes FLAC, and reads WAV. Not published yet, and the API can change until it is.
 
 ```rust
 use loom_codecs::flac::{Format, Reader, Writer};
@@ -31,6 +31,8 @@ assert_eq!(samples, [0, 1200, -1200, 0]);
 
 ## Limits
 
+For FLAC:
+
 | | Reads | Writes |
 |---|---|---|
 | Channels | 1 or 2 | 1 or 2 |
@@ -38,7 +40,9 @@ assert_eq!(samples, [0, 1200, -1200, 0]);
 | Sample rate | 1 to 1,048,575 Hz | the same |
 | Text | 256 comments, 64 KB | the writer's name only |
 
-It does not read FLAC in Ogg or MP4, files with an ID3 tag in front, pictures, or cue sheets (they are passed over), and it does not seek.
+The WAV reader takes 1 or 2 channels of 8, 16, 24, or 32 bits or of 32-bit floats, and gives whole numbers or floats as they stand. Its file must also be a `std::io::Seek`.
+
+The FLAC reader does not read FLAC in Ogg or MP4, files with an ID3 tag in front, pictures, or cue sheets (they are passed over), and it does not seek.
 
 ## Sources
 
@@ -47,6 +51,7 @@ Written from published text only. No other FLAC program's source was read.
 - M. van Beurden and A. Weaver, [RFC 9639, Free Lossless Audio Codec (FLAC)](https://www.rfc-editor.org/rfc/rfc9639), 2024. Comments in the code name its sections.
 - F. Yergeau, [RFC 3629, UTF-8](https://www.rfc-editor.org/rfc/rfc3629), 2003, for the numbers in frame headers.
 - R. Rivest, [RFC 1321, The MD5 Message-Digest Algorithm](https://www.rfc-editor.org/rfc/rfc1321), 1992. MD5 finds damage here. It proves nothing about who made a file.
+- Microsoft and IBM, "Multimedia Programming Interface and Data Specifications 1.0", 1991, and Microsoft's documents on `WAVEFORMATEX` and `WAVEFORMATEXTENSIBLE`, for WAV.
 - J. Makhoul, "Linear Prediction: A Tutorial Review", Proceedings of the IEEE, 63(4), 1975, for the predictor that the writer chooses.
 
 The rules with a test for each are in [the specification](https://github.com/brylie/LoomDSP/blob/main/docs/design/audio-codecs.md). [How FLAC works](https://github.com/brylie/LoomDSP/blob/main/docs/learn/how-flac-works.md) explains the ideas.

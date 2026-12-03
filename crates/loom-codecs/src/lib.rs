@@ -39,6 +39,7 @@
 )]
 
 pub mod flac;
+pub mod wav;
 
 mod crc;
 mod md5;

@@ -2129,6 +2129,7 @@ dependencies = [
  "cpal",
  "libc",
  "loom-analysis",
+ "loom-codecs",
  "loom-core",
  "loom-modules",
  "loom-patch",

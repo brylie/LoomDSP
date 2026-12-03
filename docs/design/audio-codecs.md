@@ -17,8 +17,8 @@ A number in round brackets with no other name, such as (9.2.7), is a section of 
 1. **Bytes in and samples out, and back.** The crate knows no files, threads, clock, window, or patch. The caller opens the file, decides what to keep, and stops when it wants to. *Why:* the same code then works in the app, in a browser, and in a test.
 2. **No dependency that reaches users, and no `unsafe`.** *Why:* the bytes come from strangers, so all code that touches them is ours and checked by the compiler. *Checked by:* `purity.rs`, and `forbid(unsafe_code)`.
 3. **Nothing in it panics.** Lints refuse an index that may not be there, a sum that may overflow, a number that may be cut, and every `unwrap`, `expect`, and `panic!`. An exception is an `expect` on one item with its reason. There are these: the tables of the checksums, which the compiler works out while it builds, and one conversion from a float in the writer. The code that reads a stream has none. *Why:* a panic would end the app in the middle of a set. *Checked by:* clippy, `the_crate_denies_what_could_panic`, and the changed streams of `mutations.rs`.
-4. **Clean room.** The sources are RFCs and papers, named in the crate's README. Test files are made from our own sound. claxon reads what we write, in tests only, and its source is never read.
-5. **One block at a time.** The reader gives a block and waits. *Why:* the caller can stop between blocks, so the crate needs no callback and no thread.
+4. **Clean room.** The sources are RFCs, published standards, and papers, named in the crate's README. Test files are made from our own sound. claxon reads what we write, in tests only, and its source is never read.
+5. **One block at a time.** A reader gives a block and waits. *Why:* the caller can stop between blocks, so the crate needs no callback and no thread.
 
 ## FLAC: what the reader takes
 
@@ -119,8 +119,33 @@ The standard lets a decoder stop at data that is not valid (5), and at a frame t
 8. **At least 100 times real time** for ten seconds of 24-bit stereo at 48 kHz, in both directions, on the reference machine. *Checked by hand:* `cargo bench -p loom-codecs`.
 9. **The vendor text is `LoomDSP`, with no comments,** and streaminfo states the sizes of the smallest and the largest frame. *Checked by:* `the_stream_describes_itself`.
 
+## WAV
+
+`wav::Reader` reads WAV, as Microsoft and IBM ("Multimedia Programming Interface and Data Specifications 1.0", 1991) and Microsoft's documents on `WAVEFORMATEX` and `WAVEFORMATEXTENSIBLE` state it. There is no WAV writer. The tests are in `wav/reader/tests.rs`.
+
+1. **What it takes:** 1 or 2 channels, at any sample rate but 0, as whole numbers of 8, 16, 24, or 32 bits or as floats of 32 bits, with the short or the extensible header. *Checked by:* `every_kind_is_read`, `the_extensible_header_is_read`.
+2. **Whole numbers come as `i32`,** in the range of the file's bits, and floats as `f32`, as they stand. A float may be no number, infinite, or far too large. Making it safe is the caller's work, and so is scaling.
+3. **Every length is checked against the file before it is used.** So a file that was cut, and the length `0xFFFFFFFF` that a recorder writes before it knows, are errors and not guesses. *Checked by:* `a_cut_file_is_truncated`, `other_chunks_are_passed_over`.
+4. **One block of at most 4,096 frames at a time, in at most 100 KB,** whatever the file claims. *Checked by:* `reading_needs_little_memory`.
+5. **No bytes cause a panic.** *Checked by:* `strange_bytes_are_safe`, on 10,000 changed files.
+6. **After an error nothing more is read,** and a source that says "interrupted" 100 times in a row ends. *Checked by:* `the_source_may_fail`.
+
+What it refuses. `every_rule_refuses` has a file for each row. More than two channels, and none, is an error of its own, which says how many there are.
+
+| Fault | What is refused |
+|---|---|
+| `Signature` | Anything that does not start with `RIFF`, a length, and `WAVE` |
+| `NoFormat` | Audio before the chunk that describes it, and a file with neither |
+| `FormatSize` | A description that is shorter than its fields |
+| `Format` | Any other kind of audio: compressed, floats of 64 bits, or 20 bits |
+| `FrameSize` | A size of a frame that is not that of its samples |
+| `SampleRate` | A sample rate of 0 |
+| `ManyChunks` | More than 1,024 chunks |
+| `NoAudio` | Audio with no whole frame |
+
 ## Out of scope
 
 - More than two channels, FLAC in Ogg or MP4, seeking, and pictures.
+- Writing WAV.
 - Scaling to floats, resampling, and limits on what a patch may hold. They belong to the caller.
 - Writing comments. Not built yet.

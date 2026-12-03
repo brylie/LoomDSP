@@ -4,6 +4,7 @@
 use crate::support::build::{Bits, Frame, Stream, comments, constant, rice, subframe, with_blocks};
 use crate::support::{read, write};
 use loom_codecs::flac::{Fault, ReadError, Reader};
+use loom_codecs::wav;
 use std::io::{self, Read};
 
 /// A stream with one mono frame, and a change to the frame.
@@ -416,6 +417,21 @@ fn the_specification_lists_every_rule() {
         .map(|fault| (format!("{fault:?}"), fault.section()))
         .collect();
     let rules: Vec<(&str, &str)> = rules.iter().map(|(name, section)| (name.as_str(), *section)).collect();
+    assert_eq!(rows, rules);
+}
+
+/// The specification's table for WAV has a row for every rule, and no other
+/// rows.
+#[test]
+fn the_specification_lists_every_wav_rule() {
+    let text = include_str!("../../../docs/design/audio-codecs.md");
+    let refuses = text.split("\n## ").find(|part| part.starts_with("WAV"));
+    let rows: Vec<&str> = refuses
+        .unwrap()
+        .lines()
+        .filter_map(|line| Some(line.strip_prefix("| `")?.split_once("` | ")?.0))
+        .collect();
+    let rules: Vec<String> = wav::Fault::ALL.iter().map(|fault| format!("{fault:?}")).collect();
     assert_eq!(rows, rules);
 }
 

@@ -6,6 +6,7 @@
 //! through a link; and never more of it than the slot and the patch have room
 //! for. Control or worker thread only.
 
+use loom_codecs::wav::Header;
 use loom_core::{
     AudioFile, Buffer, BufferSpec, Cleaned, Controller, ConvertError, Graph, LoomError, ModuleId, Samples, SlotData,
 };
@@ -19,7 +20,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
 
-mod wav;
+mod decode;
 
 /// Most audio one patch holds, in seconds.
 pub const MAX_SECONDS: f64 = 30.0 * 60.0;
@@ -302,12 +303,9 @@ pub fn load_named(named: &AudioFile, load: &Load<'_>) -> Result<Loaded, LoadErro
 /// Whether the file `reference` names in `base` is whole audio this build reads.
 /// The samples are not read.
 pub fn has_audio(base: &Path, reference: &str) -> bool {
-    let header = || -> Result<wav::Header, LoadError> {
-        let (_, file) = open_named(base, reference)?;
-        let length = file.metadata()?.len();
-        wav::header(&mut BufReader::new(file), length)
-    };
-    header().is_ok()
+    open_named(base, reference)
+        .and_then(|(_, file)| decode::open(BufReader::new(file)))
+        .is_ok()
 }
 
 /// Opens the file `reference` names in `base`: a folder that is no link, with a
@@ -381,21 +379,22 @@ pub fn guarded<T>(what: &str, work: impl FnOnce() -> Result<T, LoadError>) -> Re
 /// Reads `file` for a slot.
 fn read_audio(file: File, path: &Path, load: &Load<'_>) -> Result<Loaded, LoadError> {
     let facts = file.metadata()?;
-    let mut file = BufReader::new(file);
-    let header = wav::header(&mut file, facts.len())?;
+    let mut reader = decode::open(BufReader::new(file))?;
+    let header = *reader.header();
     let rate = header.sample_rate as f32;
     let (frames, kept) = frames_to_read(&header, &load.limits)?;
-    let channels = header.channels.min(load.limits.channels);
+    let in_file = usize::from(header.channels);
+    let channels = in_file.min(load.limits.channels);
     check_room(frames, channels, rate, load)?;
 
-    let (audio, cleaned) = wav::decode(&mut file, &header, frames, channels, load.stop)?;
+    let (audio, cleaned) = decode::decode(&mut reader, frames, channels, load.stop)?;
     let source = Arc::new(Samples::new(audio, rate).0);
     let buffer = Buffer::convert(source, &load.limits, load.sample_rate, load.stop)?;
     let buffer = buffer.with_slices(load.slices.clone());
     let slices: BTreeSet<usize> = load.slices.iter().copied().collect();
     let changes = Changes {
         kept,
-        mixed_to_mono: channels < header.channels,
+        mixed_to_mono: channels < in_file,
         cleaned,
         slices_cut: slices.len() - buffer.source_slices().len(),
     };
@@ -409,11 +408,11 @@ fn read_audio(file: File, path: &Path, load: &Load<'_>) -> Result<Loaded, LoadEr
 
 /// How many frames of the file the slot keeps, and what to say when that is
 /// not all of them.
-fn frames_to_read(header: &wav::Header, limits: &BufferSpec) -> Result<(usize, Option<Kept>), LoadError> {
+fn frames_to_read(header: &Header, limits: &BufferSpec) -> Result<(usize, Option<Kept>), LoadError> {
     let rate = header.sample_rate as f32;
     let most = limits
         .max_frames(rate)
-        .min(MAX_LOAD_BYTES / (header.channels * size_of::<f32>()));
+        .min(MAX_LOAD_BYTES / (usize::from(header.channels) * size_of::<f32>()));
     let frames = usize::try_from(header.frames).unwrap_or(usize::MAX).min(most);
     let Some(length) = limits.frame_length else {
         let seconds = |frames: u64| frames as f64 / f64::from(header.sample_rate);
