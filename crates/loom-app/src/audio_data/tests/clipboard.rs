@@ -391,6 +391,53 @@ fn the_parts_of_a_slot_are_copied_with_their_audio() {
     assert!(plays(&app, part, &audio));
 }
 
+/// Audio that came from a file of the patch is copied as any other, and nothing
+/// is said to be missing: of a module, and of a part that a slot holds.
+#[test]
+fn audio_from_a_file_is_copied_without_a_warning() {
+    let dir = TempDir::new("audio-copy-saved");
+    let (mut app, module) = app_with_module();
+    load(&mut app, module, 0, &kick(&dir));
+    let other = app.session.controller.add_module("test.data").unwrap();
+    app.commit();
+    load(&mut app, other, 0, &kick(&dir));
+    let _ = app.send(AppMessage::MakeSlot {
+        module: module.0,
+        role: "loom.role.source".to_string(),
+    });
+    let slot = app.session.hierarchy.slot_of_part(module).unwrap();
+    let swap = |app: &mut App, slot: ModuleId, kind: &str| {
+        let _ = app.send(AppMessage::SwapSlot {
+            slot: slot.0,
+            to: crate::slots::SwapTarget::Module(kind.to_string()),
+        });
+        app.finish_all_fades();
+    };
+    let song = dir.join("Song.ron");
+    assert!(app.write_to(song.clone()), "{}", app.alerts.status());
+    app.replace(Source::File(&song));
+    for _ in 0..3 {
+        let _ = app.send(AppMessage::Tick);
+    }
+    app.session.selection = [other.0].into();
+    let text = taken(&mut app, App::copy);
+    paste(&mut app, &text);
+    assert_eq!(app.alerts.status(), "Pasted Test Data");
+    let part = app.session.hierarchy.part_of_slot(slot).unwrap();
+    let audio = buffer(&app, part, 0).unwrap();
+    swap(&mut app, slot, "loom.osc.sine@1");
+    assert!(app.save(), "{}", app.alerts.status());
+    app.session.selection = [slot.0].into();
+    let text = taken(&mut app, App::copy);
+    assert!(!text.contains(".audio/"), "the text names no file: {text}");
+    let pasted = paste(&mut app, &text);
+    let status = app.alerts.status();
+    assert!(status.starts_with("Pasted") && !status.contains("without"), "{status}");
+    swap(&mut app, pasted, "test.data@1");
+    let part = app.session.hierarchy.part_of_slot(pasted).unwrap();
+    assert!(plays(&app, part, &audio));
+}
+
 /// Audio that is never saved, in a part that a slot holds, is not saved after a
 /// paste either.
 #[test]

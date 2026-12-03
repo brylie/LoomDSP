@@ -430,6 +430,13 @@ fn unknown_chords_stay() {
         messages(&entries),
         ["Test Sequence \"pattern\": 1 chord is not known to this version and makes no sound"]
     );
+    // Also when the same pattern is cut.
+    assert_eq!(
+        messages(&entries.replacen("Steps()", "Steps(on: [16])", 1)),
+        ["Test Sequence \"pattern\": 1 step was left out; \
+          Test Sequence \"pattern\": 1 chord is not known to this version and makes no sound. \
+          Saving the patch loses what did not fit."]
+    );
     let known = "Chord(root: Name(\"Cb\"), shape: \"scale7\")";
     assert_eq!(messages(&entries.replace(chord, known)), [""; 0]);
     let chord = pattern(&entries).chord(3, 3).unwrap();

@@ -80,12 +80,13 @@ fn unknown_chords(value: &SlotData) -> usize {
 }
 
 /// Cuts one entry to its slot, `spec` when the module has it, and says what is
-/// the matter with it.
-fn fit(entry: &mut PatchData, spec: Option<&DataSlotSpec>, room: &mut usize) -> Option<Problem> {
+/// the matter with it: that some is left out, and then what is there and not
+/// known.
+fn fit(entry: &mut PatchData, spec: Option<&DataSlotSpec>, room: &mut usize) -> [Option<Problem>; 2] {
     if let PatchData::Inline(inline) = entry {
         if !inline.saved {
             // Cut to the default before, or of a slot that no patch saves.
-            return None;
+            return [None; 2];
         }
         let fitted = spec.and_then(|spec| {
             let (value, cut) = inline.value_and_cut();
@@ -103,23 +104,24 @@ fn fit(entry: &mut PatchData, spec: Option<&DataSlotSpec>, room: &mut usize) -> 
                 } else {
                     inline.set(fitted.value, room);
                 }
-                if cut.is_nothing() {
-                    return (chords > 0).then_some(Problem::Chords(chords));
-                }
-                cut
+                return [
+                    (!cut.is_nothing()).then_some(Problem::Cut(cut)),
+                    (chords > 0).then_some(Problem::Chords(chords)),
+                ];
             }
             // Text that is too long to keep is written as what was read of it.
             None => inline.take_cut(),
         };
         if !cut.is_nothing() {
-            return Some(Problem::Cut(cut));
+            return [Some(Problem::Cut(cut)), None];
         }
     }
-    let spec = spec?;
+    let Some(spec) = spec else { return [None; 2] };
     let kept = !matches!(entry, PatchData::Refused(_)) && entry.slot_value(spec).is_none();
-    kept.then_some(Problem::NotShown {
+    let not_shown = Problem::NotShown {
         audio: matches!(spec.kind, DataKind::Buffer(_)),
-    })
+    };
+    [kept.then_some(not_shown), None]
 }
 
 impl Patch {
@@ -140,16 +142,16 @@ impl Patch {
             let kind = place.held.as_ref().unwrap_or(&module.kind);
             let descriptor = registry.resolve(kind).ok();
             let spec = descriptor.and_then(|descriptor| Some(&descriptor.data[descriptor.data_index(&place.slot)?]));
-            let Some(problem) = fit(entry, spec.filter(|spec| spec.saved), &mut room) else {
-                return;
-            };
-            let issue = DataIssue {
-                module: shown_module(place, module, descriptor.map(|descriptor| descriptor.name)),
-                slot: spec.map_or(&*place.slot, |spec| spec.label).to_string(),
-                sub_patch: None,
-                problem,
-            };
-            found.push((place.definition.clone(), issue));
+            let problems = fit(entry, spec.filter(|spec| spec.saved), &mut room);
+            found.extend(problems.into_iter().flatten().map(|problem| {
+                let issue = DataIssue {
+                    module: shown_module(place, module, descriptor.map(|descriptor| descriptor.name)),
+                    slot: spec.map_or(&*place.slot, |spec| spec.label).to_string(),
+                    sub_patch: None,
+                    problem,
+                };
+                (place.definition.clone(), issue)
+            }));
         });
         // Stable, so each group stays in the order of the file.
         found.sort_by_key(|(_, issue)| !issue.is_cut());

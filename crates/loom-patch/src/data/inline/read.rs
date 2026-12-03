@@ -272,7 +272,7 @@ impl Points {
         const LAST: usize = Curve::MAX_POINTS - 1;
         match usize::try_from(point) {
             Ok(point) if self.count <= Curve::MAX_POINTS || point < LAST => point,
-            Ok(point) if point + 1 == self.count => LAST,
+            Ok(point) if point.checked_add(1) == Some(self.count) => LAST,
             _ => usize::MAX,
         }
     }

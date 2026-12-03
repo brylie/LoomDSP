@@ -45,10 +45,44 @@ fn a_staged_paste_says_which_panels_were_put_right() {
     );
     app.paste(Point::ORIGIN, loom_ui::ClipboardText::Text(text));
     assert!(app.session.retry_commit.is_some(), "the paste waits");
-    assert_eq!(app.alerts.status(), "Amp: its panel was put right: \"gain\" was added.");
+    assert_eq!(
+        app.alerts.status(),
+        "Pasted Amp. Amp: its panel was put right: \"gain\" was added."
+    );
     assert_eq!(app.alerts.top_kept().unwrap().cause, alerts::Cause::Commit);
     let _ = app.send(Message::WindowRescaled);
     assert!(app.session.retry_commit.is_none());
+}
+
+/// A paste that waits for the audio says what it cut, and that it has no audio.
+#[test]
+fn a_staged_paste_says_what_was_left_out() {
+    let config = EngineConfig {
+        command_capacity: 4,
+        ..EngineConfig::default()
+    };
+    let modules: Vec<String> = (2..10)
+        .map(|id| format!("PatchModule(id: {id}, kind: \"loom.math.mul@1\")"))
+        .collect();
+    let paste = |module: &str| {
+        let mut app = app_with_engine(config);
+        let text = format!("Patch(version: 1, modules: [{module}, {}])", modules.join(", "));
+        app.paste(Point::ORIGIN, loom_ui::ClipboardText::Text(text));
+        assert!(app.session.retry_commit.is_some(), "the paste waits");
+        assert_eq!(app.alerts.top_kept().unwrap().cause, alerts::Cause::Commit);
+        app.alerts.status().to_string()
+    };
+    assert_eq!(
+        paste(
+            "PatchModule(id: 1, kind: \"test.sequence@1\", \
+             data: {\"pattern\": Pattern(lanes: [Steps(on: [0, 17])])})"
+        ),
+        "Pasted 9 modules. Test Sequence \"pattern\": 1 step was left out"
+    );
+    assert_eq!(
+        paste("PatchModule(id: 1, kind: \"test.data@1\", data: {\"audio\": Buffer(file: \"Song.audio/a.wav\")})"),
+        "Pasted 9 modules without their audio"
+    );
 }
 
 /// A permanent commit error stays until a graph reaches the engine.

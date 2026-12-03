@@ -82,6 +82,8 @@ fn a_pattern_is_cut() {
     let mut lanes = vec![Lane::EMPTY; 10];
     lanes[0] = Lane::Steps(steps);
     lanes[9] = Lane::Chords(vec![Some(c_major())]);
+    // These hold nothing, so nothing is lost with them.
+    lanes.extend([Lane::Steps(vec![Step::DEFAULT; 2]), Lane::Chords(vec![None])]);
     let (cut_to, cut) = Pattern::new(lanes, Vec::new());
     assert_eq!((cut.lanes, cut.steps, cut.limited), (1, 1, 3));
     let expected = Step {

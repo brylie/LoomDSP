@@ -518,6 +518,9 @@ fn a_module_reads_notes_in_order() {
         expected.map(|(frame, text)| (frame, text.to_string()))
     );
     assert_eq!(events(SlotData::Empty, 2), []);
+    // Of more than a sample can hold, the last are exact.
+    let chord = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6].map(|pitch| (pitch, 0.0, 2.0));
+    assert_eq!(events(clip(&chord), 1), [(0, "234567".to_string())]);
 }
 
 /// A note is held across the loop point, and one as long as the loop is struck

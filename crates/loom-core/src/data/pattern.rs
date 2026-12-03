@@ -74,6 +74,14 @@ impl Lane {
         }
     }
 
+    /// True when a step is not at its default, in a lane that was not trimmed.
+    fn holds_anything(&self) -> bool {
+        match self {
+            Self::Steps(steps) => steps.iter().any(|step| *step != Step::DEFAULT),
+            Self::Chords(chords) => chords.iter().any(Option::is_some),
+        }
+    }
+
     /// Takes the steps at their default off the end.
     fn trim(&mut self) {
         fn trim<T: PartialEq>(steps: &mut Vec<T>, default: &T) {
@@ -144,7 +152,7 @@ impl Pattern {
     pub fn new(mut lanes: Vec<Lane>, names: Vec<String>) -> (Self, Cut) {
         let past = lanes.iter().skip(Self::MAX_LANES);
         let mut cut = Cut {
-            lanes: past.filter(|lane| !lane.is_empty()).count(),
+            lanes: past.filter(|lane| lane.holds_anything()).count(),
             ..Cut::default()
         };
         lanes.truncate(Self::MAX_LANES);

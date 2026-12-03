@@ -1072,16 +1072,17 @@ impl App {
                     app.session.hierarchy = candidate;
                     app.assignments_renumbered(&added.renamed);
                     app.session.selection = added.ids.into_iter().collect();
-                    if app.commit() {
-                        let mut status = group.done(done);
-                        let panels = (!added.notes.is_empty()).then(|| crate::file_commands::join_notes(&added.notes));
-                        for note in group.notes().into_iter().chain(panels) {
-                            status.text = format!("{}. {note}", status.text.trim_end_matches('.'));
-                            status.warning = true;
-                        }
+                    let committed = app.commit();
+                    let mut status = group.done(done);
+                    let panels = (!added.notes.is_empty()).then(|| crate::file_commands::join_notes(&added.notes));
+                    for note in group.notes().into_iter().chain(panels) {
+                        status.text = format!("{}. {note}", status.text.trim_end_matches('.'));
+                        status.warning = true;
+                    }
+                    // What was left out is said also when the commit waits:
+                    // the tiles are in the patch, and nothing says it later.
+                    if committed || status.warning {
                         status.say(&mut app.alerts);
-                    } else {
-                        app.say_notes(&added.notes);
                     }
                 }
                 Err(why) => {

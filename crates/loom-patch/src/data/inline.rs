@@ -52,10 +52,11 @@ impl Inline {
     }
 
     /// The entry that `text` is, when it is of a kind that is written inline.
-    /// It keeps `text` when it can be kept, and the value when not.
-    pub(super) fn read(text: &str, kept: Option<&str>) -> Option<Self> {
+    /// It keeps the text that `kept` gives, and the value when that is none. Only
+    /// an entry of a known kind is asked for it, as that reads the text again.
+    pub(super) fn read<'a>(text: &str, kept: impl FnOnce() -> Option<&'a str>) -> Option<Self> {
         let (value, cut) = value_of(text)?;
-        Some(match kept {
+        Some(match kept() {
             Some(kept) => Self::from_text(kept.into()),
             None => Self {
                 content: Content::Value(value, cut),

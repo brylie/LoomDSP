@@ -1147,6 +1147,12 @@ fn refresh_says_once_that_data_became_the_default() {
             "\"pattern\": Pattern(lanes: [Steps(on: [17])])",
             "Test Sequence \"pattern\": 1 step was left out",
         ),
+        // The stored copy has the same, as when an earlier build saved it.
+        (
+            "\"pattern\": Pattern(lanes: [Steps(on: [17])])",
+            "\"pattern\": Pattern(lanes: [Steps(on: [17])])",
+            "Test Sequence \"pattern\": 1 step was left out",
+        ),
         (
             "\"shape\": Curve(points: [(0.0, 1.0, 0.0), (1.0, 1.0, 0.0)])",
             "\"shape\": Curve()",

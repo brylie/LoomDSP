@@ -26,8 +26,9 @@ const STEPS: usize = 16;
 ///
 /// `beat` goes through `clip`, in a loop of 4 beats. `notes` is the events on each
 /// frame as one number, with 4 bits for each: a note's number and 1 for a start,
-/// and 8 more for an end. The first event is the highest. A note whose chance is
-/// 0 does not play.
+/// and 8 more for an end. The first event is the highest. This tells the first 7
+/// notes of a clip apart, and the last 6 events on a frame, which is all that a
+/// sample holds. A note whose chance is 0 does not play.
 pub static SEQUENCE: ModuleDescriptor = ModuleDescriptor {
     id: "test.sequence",
     version: 1,
@@ -196,7 +197,8 @@ impl Module for Sequence {
                     NoteEvent::End { index, .. } => (index + 1 + 8, true),
                 };
                 if plays {
-                    events = events << 4 | code as u32;
+                    // 6 of them: a sample has 24 bits to hold them with.
+                    events = ((events << 4) | (code as u32 & 0xf)) & 0xff_ffff;
                 }
                 plays
             });

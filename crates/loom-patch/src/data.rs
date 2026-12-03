@@ -181,7 +181,7 @@ impl PatchData {
                 ..buffer
             })),
             Some(other) => Some(other),
-            None => Inline::read(&raw.text, kept(inline::is_plain)).map(Self::Inline),
+            None => Inline::read(&raw.text, || kept(inline::is_plain)).map(Self::Inline),
         }
     }
 
