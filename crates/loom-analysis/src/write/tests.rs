@@ -85,3 +85,27 @@ fn half_a_frame_and_a_missing_folder_are_errors() {
     };
     assert!(write_wav(&dir.path().join("missing/out.wav"), &audio).is_err());
 }
+
+/// No channels and a rate of 0 are errors, not panics in the encoder. They leave
+/// nothing in the file. A mono file with no samples is a valid file.
+#[test]
+fn no_channels_and_no_rate_are_errors() {
+    for (sample_rate, channels) in [(48_000, 0), (0, 1), (0, 0)] {
+        let mut out = Cursor::new(Vec::new());
+        assert!(WavFile::new(&mut out, sample_rate, channels).is_err());
+        assert!(out.into_inner().is_empty());
+    }
+    let dir = folder();
+    let path = dir.path().join("out.wav");
+    let none = Audio {
+        sample_rate: 48_000,
+        channels: Vec::new(),
+    };
+    assert!(write_wav(&path, &none).is_err());
+    let empty = Audio {
+        sample_rate: 48_000,
+        channels: vec![Vec::new()],
+    };
+    write_wav(&path, &empty).unwrap();
+    assert_eq!(read_wav(&path).unwrap().channels, [[0.0f32; 0]]);
+}

@@ -23,8 +23,12 @@ impl WavFile<BufWriter<File>> {
 }
 
 impl<W: Write + Seek> WavFile<W> {
-    /// Starts a file in `out`, which must be at offset 0.
+    /// Starts a file in `out`, which must be at offset 0. A file with no channels
+    /// or a rate of 0 is refused: the encoder divides by both.
     pub fn new(out: W, sample_rate: u32, channels: u16) -> Result<Self, WriteError> {
+        if sample_rate == 0 || channels == 0 {
+            return Err(WriteError::Unsupported);
+        }
         let spec = hound::WavSpec {
             channels,
             sample_rate,
