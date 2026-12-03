@@ -11,7 +11,8 @@
 
 use crate::offscreen::Offscreen;
 use loom_canvas::{
-    Camera, CanvasInput, CanvasModel, FrameCache, MAX_ZOOM, MIN_ZOOM, PanelValues, PortRef, Scene, Still, StillDrag,
+    Camera, CanvasInput, CanvasModel, FrameCache, MAX_ZOOM, MIN_ZOOM, Opening, PanelValues, PortRef, Scene, Still,
+    StillDrag,
 };
 use loom_core::{AssignmentId, Controller, ModuleId, OutputRef};
 use loom_ui_core::{Point, Size};
@@ -250,7 +251,7 @@ struct Shown {
 /// logical pixels. A wire from a connected input disconnects its cable, so
 /// this returns the scene built after that.
 fn shown(
-    options: &Options,
+    args: &crate::Args,
     controller: &mut Controller,
     hierarchy: &loom_patch::Hierarchy,
     level: &loom_patch::ModulePath,
@@ -258,6 +259,7 @@ fn shown(
     sizes: &BTreeMap<u32, (u8, u8)>,
     size: loom_ui_core::Size,
 ) -> Result<(Scene, Shown), String> {
+    let options = &args.view;
     // A wire from a connected input picks up its cable, as in the app: the
     // cable leaves the patch and its loose end hangs from the source.
     let wire = match &options.wire {
@@ -299,7 +301,7 @@ fn shown(
         Some(scene.module(module)?.bounds().center())
     });
     let still = Still {
-        camera: camera(&scene, size, options.zoom, centre),
+        camera: camera(&scene, size, args.module_view.opening(&scene), options.zoom, centre),
         focus,
         pointer,
         pinned,
@@ -328,7 +330,7 @@ pub fn run(args: &crate::Args, path: &Path) -> Result<(), String> {
     let options = &args.view;
     let logical = options.size.map_or(CANVAS, ImageSize::logical);
     let (scene, shown) = shown(
-        options,
+        args,
         &mut loaded.controller,
         &loaded.hierarchy,
         &loom_patch::ModulePath::root(),
@@ -382,7 +384,7 @@ pub fn run_window(args: &crate::Args, path: &Path) -> Result<(), String> {
     };
     let mut app = crate::snapshot::headless(args)?;
     let (scene, shown) = shown(
-        options,
+        args,
         &mut app.session.controller,
         &app.session.hierarchy,
         &app.session.level,
@@ -474,10 +476,19 @@ fn physical_size(logical: Size, scale: f32) -> Result<Physical, String> {
 }
 
 /// The camera for an image of `size`: the whole scene framed, as when a
-/// patch opens, then the given zoom and centre in place of the framing's.
-fn camera(scene: &Scene, size: loom_ui_core::Size, zoom: Option<f32>, centre: Option<Point>) -> Camera {
+/// patch opens, or else the one tile `opening` asks for, then the given
+/// zoom and centre in place of the framing's.
+fn camera(
+    scene: &Scene,
+    size: loom_ui_core::Size,
+    opening: Option<Opening>,
+    zoom: Option<f32>,
+    centre: Option<Point>,
+) -> Camera {
     let mut framed = Camera::default();
-    if let Some(world) = scene.bounds() {
+    if let Some(Opening::Fit { tile, least, most }) = opening {
+        framed.fit_between(tile, size, least, most);
+    } else if let Some(world) = scene.bounds() {
         framed.frame_readable(world, size, loom_canvas::READABLE_ZOOM);
     }
     if zoom.is_none() && centre.is_none() {

@@ -133,8 +133,12 @@ impl App {
                 .map_err(|e| eprintln!("loom-app: --center: {e}"))
                 .ok()
             });
-            app.opening = Some((args.view.zoom, centre));
+            app.opening = Some(loom_canvas::Opening::At {
+                zoom: args.view.zoom,
+                centre,
+            });
         }
+        app.play_module_view(&args);
         app
     }
 
@@ -275,6 +279,7 @@ impl App {
             recovery_offer: None,
         };
         app.settle_session(first_midi, connect_midi, recording_stopped, fresh);
+        app.opening = args.module_view.opening(&app.session.scene);
         (app, buffer_note)
     }
 
@@ -346,6 +351,10 @@ impl Loaded {
                 (Some((patch, Some(library))), Some(path.to_path_buf()), stamp)
             }
             Source::Recovered(patch) => (Some((*patch, None)), None, None),
+            Source::Module(view) => {
+                let patch = view.patch(test_modules)?;
+                (patch.map(|patch| (patch, None)), None, None)
+            }
             Source::Empty | Source::Generated(_) => (None, None, None),
         };
         let registry = registry(test_modules);

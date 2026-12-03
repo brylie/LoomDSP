@@ -65,6 +65,7 @@ mod matrix;
 mod menus;
 mod modes;
 mod modulation;
+mod module_view;
 mod monitor;
 mod motion;
 mod offscreen;
@@ -189,6 +190,9 @@ struct Args {
     /// Saving a still image of the canvas instead of opening a window.
     #[command(flatten)]
     view: screenshot::Options,
+    /// One module alone, for developers: --module, --drive.
+    #[command(flatten)]
+    module_view: module_view::Options,
     /// Print what the UI shows (tiles, inspector, status bar, undo steps,
     /// window title) as JSON and exit, without a window, audio, or MIDI.
     #[arg(long, conflicts_with = "screenshot", groups = ["inspect", "focusable_output"])]
@@ -233,6 +237,9 @@ struct Args {
 impl Args {
     /// Where the patch comes from.
     fn source(&self) -> Source<'_> {
+        if self.module_view.module.is_some() {
+            return Source::Module(&self.module_view);
+        }
         match (&self.patch, self.generate) {
             (_, Some(modules)) => Source::Generated(layout::Generate {
                 modules,
@@ -244,11 +251,12 @@ impl Args {
     }
 
     /// Where this run keeps recovery copies, or `None` when it keeps none:
-    /// with --no-recovery, and in runs nobody watches, which must not stop
-    /// at a dialog or use up a user's copy (`docs/design/autosave.md`).
+    /// with --no-recovery, in runs nobody watches, which must not stop at a
+    /// dialog or use up a user's copy, and with --module, whose patch is no
+    /// work to give back (`docs/design/autosave.md`).
     fn recovery_root(&self) -> Option<Result<PathBuf, String>> {
         let unattended = self.no_recovery || !self.control.listeners().is_empty() || self.bench.reporter().is_some();
-        if unattended {
+        if unattended || self.module_view.module.is_some() {
             return None;
         }
         match &self.recovery_dir {
@@ -263,6 +271,10 @@ impl Args {
 /// Runs the program with the command line it was started with.
 pub fn run() -> Result<(), loom_ui::shell::Error> {
     let mut args = Args::parse();
+    if let Err(e) = args.module_view.check(args.test_modules) {
+        eprintln!("loom-app: {e}");
+        std::process::exit(1);
+    }
     if args.bench.bench_autosave_copy {
         if args.patch.is_none() && args.generate.is_none() {
             args.generate = Some(300);
@@ -1051,10 +1063,11 @@ struct App {
     /// Whether motion was reduced at the last update, so a change of the
     /// resolved setting refreshes what follows it once.
     motion_seen: Option<bool>,
-    /// The zoom and centre a measured run opens at, in place of fitting
-    /// the patch (`--measure`, with `--zoom` and `--center`). `None` in the
-    /// app.
-    opening: Option<(Option<f32>, Option<loom_ui_core::Point>)>,
+    /// The view a framing uses in place of fitting the patch: a measured
+    /// run's zoom and centre (`--measure`, with `--zoom` and `--center`), or
+    /// the module view's tile (`--module`), which a new patch clears. `None`
+    /// in the app.
+    opening: Option<loom_canvas::Opening>,
     /// A shortcut on the patch waiting for the check that no text field
     /// has focus (`shortcut.rs`).
     pending_shortcut: Option<shortcut::Shortcut>,
@@ -1107,6 +1120,8 @@ enum Source<'a> {
     File(&'a Path),
     /// A recovery copy (`docs/design/autosave.md`).
     Recovered(Box<Patch>),
+    /// One module alone (`--module`).
+    Module(&'a module_view::Options),
 }
 
 /// An engine and the patch loaded into it, before audio is attached.

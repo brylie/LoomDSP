@@ -395,6 +395,7 @@ pub(crate) fn app_args() -> Args {
         output_safety: None,
         devices: crate::devices::Options::default(),
         view: screenshot::Options::default(),
+        module_view: module_view::Options::default(),
         dump_ui: false,
         select: Vec::new(),
         show_help: false,

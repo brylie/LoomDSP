@@ -116,6 +116,29 @@ impl Camera {
         };
         self.origin = Point::new(left, top);
     }
+
+    /// Shows one tile, the world rectangle `tile`, as close as it fits with
+    /// a margin, at a zoom from `least` to `most`. A tile that does not fit
+    /// at `least` shows its left or top edge, so its header stays in view
+    /// (visual-system.md, One module at a time).
+    pub fn fit_between(&mut self, tile: Rect, size: Size, least: f32, most: f32) {
+        let margins = 2.0 * FRAME_MARGIN;
+        let zoom_x = (size.width - margins).max(1.0) / tile.width.max(1.0);
+        let zoom_y = (size.height - margins).max(1.0) / tile.height.max(1.0);
+        let zoom = zoom_x.min(zoom_y).min(most).max(least).clamp(MIN_ZOOM, MAX_ZOOM);
+        let start = |start: f32, length: f32, view: f32| {
+            if length * zoom + margins <= view {
+                start + length / 2.0 - view / (2.0 * zoom)
+            } else {
+                start - FRAME_MARGIN / zoom
+            }
+        };
+        self.zoom = zoom;
+        self.origin = Point::new(
+            start(tile.x, tile.width, size.width),
+            start(tile.y, tile.height, size.height),
+        );
+    }
 }
 
 impl Camera {

@@ -264,6 +264,7 @@ fn app_at(path: PathBuf) -> App {
         output_safety: None,
         devices: crate::devices::Options::default(),
         view: screenshot::Options::default(),
+        module_view: crate::module_view::Options::default(),
         dump_ui: false,
         select: Vec::new(),
         show_help: false,

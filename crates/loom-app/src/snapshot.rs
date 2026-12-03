@@ -954,6 +954,7 @@ pub fn headless(args: &Args) -> Result<App, String> {
         {
             loom_host_desktop::send_midi(midi, loom_core::MidiEvent::note_on(0, 0, 57, 100));
         }
+        app.play_module_view(args);
         app.run_engine(frames);
     }
     Ok(app)

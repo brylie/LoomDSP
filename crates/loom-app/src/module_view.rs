@@ -1,0 +1,177 @@
+//! `loom-app --module`: one module alone in a new patch, for a developer who
+//! checks how it looks (`docs/design/visual-system.md`, One module at a
+//! time). The patch holds the module, a Transport, and with `--drive` the
+//! test signals ([`sources`]). It is only a starting patch: the window is the
+//! app's own, and a still image is `--screenshot`'s.
+
+use crate::{App, Args};
+use loom_canvas::{DEFAULT_ZOOM, Opening, Scene};
+use loom_core::{ModuleDescriptor, Registry};
+use loom_modules::transport::TRANSPORT;
+use loom_patch::{ModulePath, Patch, PatchModule};
+
+pub(crate) mod sources;
+
+/// The module's number in the patch, so a command has a fixed address.
+pub(crate) const MODULE: u32 = 1;
+/// The Transport's number in the patch.
+const TRANSPORT_ID: u32 = 2;
+/// The largest zoom the view opens at.
+const CLOSEST: f32 = 2.0;
+/// How many of the browser's matches an unknown ID names.
+const MATCHES: usize = 5;
+
+/// The command-line options for one module.
+///
+/// No implicit group: `screenshot::Options` already uses the name.
+#[derive(clap::Args, Debug, Clone, Default)]
+#[group(skip)]
+pub struct Options {
+    /// For developers: open a new patch with this module, by its ID, such
+    /// as loom.filter.svf, instead of a patch file. It is module 1. It keeps
+    /// no recovery copies.
+    #[arg(long, value_name = "ID", conflicts_with_all = ["patch", "generate", "recovery_dir", "bench_autosave_copy"])]
+    pub module: Option<String>,
+    /// With --module: cable a test signal into each of the module's inputs,
+    /// so its face, lights, and meters move.
+    #[arg(long, requires = "module")]
+    pub drive: bool,
+}
+
+impl Options {
+    /// Says why `--module` cannot open, if it cannot.
+    pub fn check(&self, test_modules: bool) -> Result<(), String> {
+        self.descriptor(test_modules).map(|_| ())
+    }
+
+    /// The module `--module` names, or `None` without the flag.
+    pub(crate) fn descriptor(&self, test_modules: bool) -> Result<Option<&'static ModuleDescriptor>, String> {
+        self.module.as_deref().map(|id| find(id, test_modules)).transpose()
+    }
+
+    /// The patch `--module` opens, or `None` without the flag.
+    pub(crate) fn patch(&self, test_modules: bool) -> Result<Option<Patch>, String> {
+        Ok(self.descriptor(test_modules)?.map(|descriptor| {
+            if self.drive {
+                driven(descriptor)
+            } else {
+                hollow(descriptor)
+            }
+        }))
+    }
+
+    /// The view `--module` opens with: the whole tile, as close as it fits.
+    /// `None` without the flag.
+    pub(crate) fn opening(&self, scene: &Scene) -> Option<Opening> {
+        self.module.as_ref()?;
+        fit(scene)
+    }
+}
+
+/// The view of the module's tile, as close as it fits.
+pub(crate) fn fit(scene: &Scene) -> Option<Opening> {
+    Some(Opening::Fit {
+        tile: scene.module(MODULE)?.bounds(),
+        least: DEFAULT_ZOOM,
+        most: CLOSEST,
+    })
+}
+
+/// The opening view for the canvas at `level`. The module's tile is at the
+/// root, so inside a sub-patch the canvas frames as usual.
+pub(crate) fn opening_at(opening: Option<Opening>, level: &ModulePath) -> Option<Opening> {
+    opening.filter(|opening| !matches!(opening, Opening::Fit { .. }) || level.is_root())
+}
+
+/// Finds a module by its ID, with or without its version. The error says
+/// why a module cannot open.
+pub(crate) fn find(id: &str, test_modules: bool) -> Result<&'static ModuleDescriptor, String> {
+    // Every module the app knows, also the test modules, so an ID that needs
+    // a flag can say so.
+    let mut registry = Registry::new();
+    loom_modules::register_all(&mut registry).expect("built-in modules are valid and unique");
+    let built_in: Vec<_> = registry.browsable().collect();
+    loom_modules::test_modules::register(&mut registry).expect("test modules are valid and unique");
+    let bare = id.split_once('@').map_or(id, |(bare, _)| bare);
+    if registry.get(bare).is_none() {
+        let known: Vec<_> = if test_modules {
+            registry.browsable().collect()
+        } else {
+            built_in
+        };
+        return Err(unknown(bare, &known));
+    }
+    let descriptor = registry.resolve(id).map_err(|e| e.to_string())?;
+    if registry.is_internal(descriptor.id) {
+        return Err(format!(
+            "{} is an internal module: it never shows on the canvas",
+            descriptor.id
+        ));
+    }
+    if !test_modules && !built_in.iter().any(|d| d.id == descriptor.id) {
+        return Err(format!("{} is a test module: add --test-modules", descriptor.id));
+    }
+    Ok(descriptor)
+}
+
+/// The message for an unknown ID: the module browser's matches for its last
+/// part, or else the IDs in the same category.
+fn unknown(id: &str, known: &[&'static ModuleDescriptor]) -> String {
+    let (category, last) = id.rsplit_once('.').unwrap_or(("", id));
+    let query = last.replace(['-', '_'], " ");
+    let mut near: Vec<&str> = if query.trim().is_empty() {
+        Vec::new()
+    } else {
+        let found = crate::browser::search(known, &query);
+        found.iter().take(MATCHES).map(|d| d.id).collect()
+    };
+    if near.is_empty() {
+        let in_category = |d: &&&'static ModuleDescriptor| d.id.rsplit_once('.').is_some_and(|(c, _)| c == category);
+        near = known.iter().filter(in_category).map(|d| d.id).collect();
+    }
+    if near.is_empty() {
+        return format!("no module \"{id}\": the module browser and `loom modules` list them all");
+    }
+    format!("no module \"{id}\". Near it: {}", near.join(", "))
+}
+
+impl App {
+    /// With `--drive`: sends the module the MIDI message it reads, if it
+    /// reads MIDI.
+    pub(crate) fn play_module_view(&mut self, args: &Args) {
+        if !args.module_view.drive {
+            return;
+        }
+        let Ok(Some(descriptor)) = args.module_view.descriptor(args.test_modules) else {
+            return;
+        };
+        if let (Some(event), Some(midi)) = (sources::midi(descriptor), &self.rig.midi.input) {
+            loom_host_desktop::send_midi(midi, event);
+        }
+    }
+}
+
+/// The module with no cables, and a Transport far from it.
+pub(crate) fn hollow(descriptor: &'static ModuleDescriptor) -> Patch {
+    let mut patch = Patch::new(descriptor.name);
+    let mut module = PatchModule::new(MODULE, descriptor.kind());
+    module.position = Some((0.0, 0.0));
+    patch.modules.push(module);
+    // Every patch has one Transport (clock.md).
+    if descriptor.id != TRANSPORT.id {
+        let mut transport = PatchModule::new(TRANSPORT_ID, TRANSPORT.kind());
+        transport.position = Some((-sources::FAR, 0.0));
+        patch.modules.push(transport);
+    }
+    patch
+}
+
+/// The module with the test signals cabled into it.
+pub(crate) fn driven(descriptor: &'static ModuleDescriptor) -> Patch {
+    let mut patch = hollow(descriptor);
+    sources::cable(&mut patch, descriptor);
+    patch
+}
+
+#[cfg(test)]
+mod tests;
