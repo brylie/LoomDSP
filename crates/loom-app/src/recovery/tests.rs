@@ -562,6 +562,44 @@ fn failures_are_reported_once() {
     assert!(session.finish_within(Duration::from_secs(30)));
 }
 
+/// The audio of an earlier patch is deleted at the next try when a first one
+/// failed: the job stays the same until it worked.
+#[test]
+fn a_failed_clear_is_tried_again() {
+    let root = TempDir::new("clear");
+    let jobs = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let seen = std::sync::Arc::clone(&jobs);
+    let mut session = session_with(
+        &root.0,
+        Box::new(move |_, job| {
+            let mut seen = seen.lock().unwrap();
+            seen.push(matches!(job, Job::Clear));
+            if seen.len() == 2 {
+                return Err("busy".to_string());
+            }
+            Ok(Vec::new())
+        }),
+    );
+    let info = |_: &mut Patch| Info::new(None, None, SystemTime::UNIX_EPOCH);
+    let t0 = Instant::now();
+    let written = t0 + QUIET;
+    session.tick(t0, Some(patch("a")), info);
+    session.tick(written, Some(patch("a")), info);
+    wait_for_write(&session);
+    session.tick(written, Some(patch("a")), info);
+
+    session.another_patch();
+    session.tick(written, None, info);
+    wait_for_write(&session);
+    session.tick(written, None, info);
+    assert!(!session.settled(), "the earlier audio is still there");
+    session.tick(written + RETRY, None, info);
+    wait_for_write(&session);
+    session.tick(written + RETRY, None, info);
+    assert!(session.settled());
+    assert_eq!(*jobs.lock().unwrap(), [false, true, true]);
+}
+
 /// The writer reports a failed cleanup as a result the caller can use.
 #[test]
 fn a_failed_cleanup_reports_its_result() {

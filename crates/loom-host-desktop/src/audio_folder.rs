@@ -47,6 +47,14 @@ impl OnDisk {
     fn is_there(&self) -> bool {
         Stamp::at(&self.path) == Some(self.stamp)
     }
+
+    /// The folder of the patch the file belongs to, and its name in that patch.
+    fn reference(&self) -> Option<(Arc<Path>, String)> {
+        let folder = self.path.parent()?;
+        let reference = format!("{}/{}", folder.file_name()?.to_str()?, self.path.file_name()?.to_str()?);
+        name::check(&reference).ok()?;
+        Some((Arc::from(folder.parent()?), reference))
+    }
 }
 
 /// Which files hold the audio of one open patch.
@@ -242,22 +250,29 @@ impl AudioStore {
     pub fn file_of(&self, buffer: &Buffer) -> Option<(Arc<Path>, String)> {
         let (_, files) = self.files.get(&buffer.source_id())?;
         let file = files.iter().rev().find(|file| file.is_there())?;
-        let folder = file.path.parent()?;
-        let reference = format!("{}/{}", folder.file_name()?.to_str()?, file.path.file_name()?.to_str()?);
-        name::check(&reference).ok()?;
-        Some((Arc::from(folder.parent()?), reference))
+        file.reference()
     }
 
     /// Names, in a copy of the patch at `path`, the file beside that patch that
-    /// holds each audio. Audio in no such file keeps the name it has.
-    pub fn name_audio(&self, patch: &mut Patch, path: &Path) {
-        let parent = folder_of(path);
+    /// holds each audio. Audio in no such file gets the name and the folder
+    /// of the file it was loaded from, even one that is gone since: the recovery
+    /// folder may have a copy of that file.
+    pub fn name_audio(&self, patch: &mut Patch, path: Option<&Path>) {
+        let parent = path.map(folder_of);
         patch.each_data(|_, _, entry| {
-            if let PatchData::Buffer(buffer) = entry
-                && let Some((base, file)) = buffer.audio.as_deref().and_then(|audio| self.file_of(audio))
-                && *base == *parent
-            {
-                buffer.file = file;
+            let PatchData::Buffer(buffer) = &*entry else { return };
+            let Some(audio) = &buffer.audio else { return };
+            let Some((_, files)) = self.files.get(&audio.source_id()) else {
+                return;
+            };
+            let beside = |file: &&OnDisk| {
+                let base = file.path.parent().and_then(Path::parent);
+                parent.is_some() && base == parent.as_deref() && file.is_there()
+            };
+            if let Some((_, file)) = files.iter().rev().find(beside).and_then(OnDisk::reference) {
+                entry.set_file(&file);
+            } else if let Some((base, file)) = files.last().and_then(OnDisk::reference) {
+                entry.set_file_in(base, &file);
             }
         });
     }
@@ -313,7 +328,11 @@ impl AudioStore {
         }
         match placed.and_then(|()| write(&patch)) {
             Ok(()) => {
-                saving.clean_up(&parent, &mut patch);
+                // What was not written may be in the files that nothing names
+                // now, and nowhere else.
+                if saving.report.left_behind.is_empty() && saving.report.unwritten.is_empty() {
+                    saving.clean_up(&parent, &mut patch);
+                }
                 Ok(saving.report)
             }
             Err(error) => {
@@ -347,7 +366,7 @@ pub fn delete_all(target: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// Whether `name` is one [`write_new`] fills a file under.
+/// Whether `name` is one [`write_temp`] fills a file under.
 fn is_temp(name: &str) -> bool {
     let middle = name.strip_prefix('.').and_then(|name| name.strip_suffix(".tmp"));
     middle.is_some_and(|middle| middle.len() == 16 && middle.bytes().all(|b| b.is_ascii_hexdigit()))
@@ -357,18 +376,39 @@ impl Saving<'_> {
     /// Gives every entry of `patch` a file in the patch's own folder.
     fn place_all(&mut self, patch: &mut Patch) -> Result<(), PatchFileError> {
         let mut result = Ok(());
+        let mut placed = Vec::new();
         patch.each_data(|place, _: &PatchModule, entry| {
             if result.is_ok() {
-                result = self.place(place, entry);
+                result = self.place(place, entry).map(|here| placed.push(here));
             }
         });
+        if result.is_ok() && self.purpose == Purpose::Recovery {
+            let mut placed = placed.into_iter();
+            patch.each_data(|place, _, entry| {
+                if placed.next() == Some(false) {
+                    self.keep_apart(place, entry);
+                }
+            });
+        }
         result
     }
 
-    /// Gives one entry a file.
-    fn place(&mut self, place: &DataPlace, entry: &mut PatchData) -> Result<(), PatchFileError> {
+    /// Renames an entry that names the song's folder, when that has the name of
+    /// this one, and a file with other audio is here under the same name. The
+    /// new name is one no file has: a restore says that the file is missing.
+    fn keep_apart(&self, place: &DataPlace, entry: &mut PatchData) {
+        let Some((file, _)) = entry.file() else { return };
+        let Ok((folder, name)) = name::split(&file) else { return };
+        if folder.eq_ignore_ascii_case(&self.own) && Stamp::at(&self.folder.join(name)).is_some() {
+            entry.set_file(&format!("{}/{}", self.own, name::file_of(place, 0)));
+        }
+    }
+
+    /// Gives one entry a file. Returns whether that is in the patch's own
+    /// folder: false when the entry keeps its name, or has none.
+    fn place(&mut self, place: &DataPlace, entry: &mut PatchData) -> Result<bool, PatchFileError> {
         match entry {
-            PatchData::Buffer(buffer) if !buffer.saved => Ok(()),
+            PatchData::Buffer(buffer) if !buffer.saved => Ok(false),
             PatchData::Buffer(buffer) if buffer.audio.is_some() => {
                 let audio = buffer.audio.clone().expect("matched above");
                 let known = self
@@ -376,12 +416,26 @@ impl Saving<'_> {
                     .files
                     .get(&audio.source_id())
                     .map(|(_, files)| files.as_slice());
-                let file = match self.in_place(place, known.unwrap_or_default()) {
-                    Some(file) => file,
-                    None => self.write_audio(place, audio.source(), &buffer.file)?,
+                let mut file = self.in_place(place, known.unwrap_or_default());
+                if file.is_none() && self.purpose == Purpose::Recovery {
+                    file = self.copy_in_place(place, entry);
+                }
+                let file = match file {
+                    Some(file) => Some(file),
+                    None => self.write_audio(place, audio.source())?,
                 };
+                let here = file.is_some();
+                let file = file.unwrap_or_else(|| {
+                    // A name without a folder of its own is the song's.
+                    let named = entry.file().filter(|(_, base)| base.is_none());
+                    let no_file = || format!("{}/{}", self.own, name::file_of(place, 0));
+                    named.map_or_else(no_file, |(file, _)| file)
+                });
+                if !here {
+                    self.report.unwritten.push(file.clone());
+                }
                 entry.set_file(&file);
-                Ok(())
+                Ok(here)
             }
             _ => self.place_unread(place, entry),
         }
@@ -399,24 +453,25 @@ impl Saving<'_> {
         Some(format!("{}/{}", self.own, file.path.file_name()?.to_str()?))
     }
 
-    /// Writes audio to a new file at `place`. Audio a recovery copy has no room
-    /// for keeps `named`, the file that holds it, or else gets a name no file has: so a
-    /// restore says that it is missing.
-    fn write_audio(&mut self, place: &DataPlace, source: &Arc<Samples>, named: &str) -> Result<String, PatchFileError> {
+    /// The copy at this place of the file that `entry` names in another folder,
+    /// made before the audio in that file was loaded.
+    fn copy_in_place(&self, place: &DataPlace, entry: &PatchData) -> Option<String> {
+        let (file, base) = entry.file()?;
+        let (folder, name) = name::split(&file).ok()?;
+        let path = as_spelled(&base?.join(folder)).join(name);
+        self.in_place(place, self.store.copies.get(&path)?)
+    }
+
+    /// Writes audio to a new file at `place`. `None` when a recovery copy has
+    /// no room for it: the entry keeps the name of the file that holds it, or
+    /// else gets a name no file has, so a restore says that it is missing.
+    fn write_audio(&mut self, place: &DataPlace, source: &Arc<Samples>) -> Result<Option<String>, PatchFileError> {
         match self.new_file(place, |file| write_wav(file, source)) {
             Ok((reference, written)) => {
                 self.store.remember(source, written.path, written.stamp);
-                Ok(reference)
+                Ok(Some(reference))
             }
-            Err(_) if self.purpose == Purpose::Recovery => {
-                let reference = if name::check(named).is_ok() {
-                    named.to_string()
-                } else {
-                    format!("{}/{}", self.own, name::file_of(place, 0))
-                };
-                self.report.unwritten.push(reference.clone());
-                Ok(reference)
-            }
+            Err(_) if self.purpose == Purpose::Recovery => Ok(None),
             Err(reason) => Err(PatchFileError::Audio {
                 folder: self.own.clone(),
                 reason,
@@ -426,14 +481,14 @@ impl Saving<'_> {
 
     /// An entry with no audio in memory: its file stays where it is when that
     /// is the patch's own folder, and is copied into it as it is when not. A
-    /// file that is missing, or that cannot be copied, keeps its name.
-    fn place_unread(&mut self, place: &DataPlace, entry: &mut PatchData) -> Result<(), PatchFileError> {
-        let Some((file, base)) = entry.file() else {
-            return Ok(());
+    /// file that is missing, or that cannot be copied, keeps its name. Returns
+    /// what [`Saving::place`] does.
+    fn place_unread(&mut self, place: &DataPlace, entry: &mut PatchData) -> Result<bool, PatchFileError> {
+        let Some((file, Some(base))) = entry.file() else {
+            return Ok(false);
         };
-        let Some(base) = base else { return Ok(()) };
         let Ok((folder, name)) = name::split(&file) else {
-            return Ok(());
+            return Ok(false);
         };
         let in_folder = as_spelled(&base.join(folder));
         let path = in_folder.join(name);
@@ -442,26 +497,26 @@ impl Saving<'_> {
             if folder != self.own {
                 entry.set_file(&format!("{}/{name}", self.own));
             }
-            return Ok(());
+            return Ok(true);
         }
         let known = self.store.copies.get(&path).cloned().unwrap_or_default();
         if let Some(reference) = self.in_place(place, &known) {
             entry.set_file(&reference);
-            return Ok(());
+            return Ok(true);
         }
         let mut from = match open_named(&base, &file) {
             Ok((_, from)) => from,
-            Err(reason) if reason.is_missing() => return Ok(()),
+            Err(reason) if reason.is_missing() => return Ok(false),
             Err(reason) => {
                 self.leave_behind(path, file, LeftReason::Unreadable(reason));
-                return Ok(());
+                return Ok(false);
             }
         };
         let size = match from.metadata() {
             Ok(facts) => facts.len(),
             Err(error) => {
                 self.leave_behind(path, file, LeftReason::Unreadable(error.into()));
-                return Ok(());
+                return Ok(false);
             }
         };
         // Only text whose name can be changed is copied, or the copy would
@@ -469,7 +524,7 @@ impl Saving<'_> {
         let unnamed = (!entry.clone().set_file(&file)).then_some(LeftReason::Unnamed);
         if let Some(reason) = LeftReason::of_size(size, self.copied_bytes).or(unnamed) {
             self.leave_behind(path, file, reason);
-            return Ok(());
+            return Ok(false);
         }
         let copied = self.new_file(place, |to| {
             io::copy(&mut Read::by_ref(&mut from).take(size), to).map(|_| ())
@@ -479,10 +534,13 @@ impl Saving<'_> {
                 self.copied_bytes += size;
                 self.store.copies.entry(path).or_default().push(written);
                 entry.set_file(&reference);
+                Ok(true)
             }
-            Err(problem) => self.leave_behind(path, file, LeftReason::Unwritten(problem)),
+            Err(problem) => {
+                self.leave_behind(path, file, LeftReason::Unwritten(problem));
+                Ok(false)
+            }
         }
-        Ok(())
     }
 
     /// Notes a file that could not be brought along.

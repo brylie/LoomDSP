@@ -268,7 +268,7 @@ impl App {
 
     /// The answer to the crash recovery question: the copy opens, or the
     /// patch the command line asked for does (autosave.md, Crash recovery).
-    fn recovery_answered(&mut self, offer: RecoveryOffer, choice: recovery::Choice) {
+    pub(crate) fn recovery_answered(&mut self, offer: RecoveryOffer, choice: recovery::Choice) {
         let RecoveryOffer { orphan, start, .. } = offer;
         match choice {
             recovery::Choice::Restore => match orphan.load() {

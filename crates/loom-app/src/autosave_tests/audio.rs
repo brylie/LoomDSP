@@ -301,10 +301,7 @@ fn a_file_a_save_left_behind_keeps_its_folder() {
     let crashed = keep(&mut app);
     drop(app);
     let file = crashed.join("patch.audio/a-6-audio.1.wav");
-    fs::write(&file, "from a later version").unwrap();
-    let larger_than_is_copied = (512 << 20) + 1;
-    let long = fs::OpenOptions::new().write(true).open(&file).unwrap();
-    long.set_len(larger_than_is_copied).unwrap();
+    too_large_to_copy(&file);
 
     let mut app = boot(&tmp, None, Choice::Restore);
     keep(&mut app);
@@ -320,7 +317,12 @@ fn a_file_a_save_left_behind_keeps_its_folder() {
     keep(&mut app);
     app.run_files.finish();
     assert!(file.is_file());
-    // The next start says what Discard costs.
+    warns_of_an_only_copy(&tmp);
+    assert!(file.is_file());
+}
+
+/// Checks that the next start says what Discard costs.
+fn warns_of_an_only_copy(tmp: &Path) {
     let args = Args {
         recovery_dir: Some(tmp.join("recovery")),
         ..tests::app_args()
@@ -331,7 +333,119 @@ fn a_file_a_save_left_behind_keeps_its_folder() {
     let warning = "It has audio that could not be saved anywhere else. Discard deletes that audio.";
     assert!(text.ends_with(warning), "{text}");
     drop(app);
+}
+
+/// The folder with the only copy of a file outlives the next patch, whatever
+/// that patch saves.
+#[test]
+fn a_save_of_another_patch_keeps_the_only_copy() {
+    let tmp = TempDir::new("recover-left-other");
+    let mut app = boot(&tmp, None, Choice::NotNow);
+    add_audio(&mut app, &tmp);
+    let crashed = keep(&mut app);
+    drop(app);
+    let file = crashed.join("patch.audio/a-6-audio.1.wav");
+    too_large_to_copy(&file);
+
+    let mut app = boot(&tmp, None, Choice::Restore);
+    keep(&mut app);
+    assert!(app.write_to(tmp.join("Song.ron")));
+    assert!(app.replace_with_empty_patch());
+    app.session.controller.add_module("loom.filter.svf").unwrap();
+    app.commit();
+    keep(&mut app);
+    assert!(app.write_to(tmp.join("Other.ron")));
+    keep(&mut app);
+    app.run_files.finish();
     assert!(file.is_file());
+    warns_of_an_only_copy(&tmp);
+    assert!(file.is_file());
+}
+
+/// Makes `file` one that is no audio, and larger than a save copies.
+fn too_large_to_copy(file: &Path) {
+    fs::write(file, "from a later version").unwrap();
+    let long = fs::OpenOptions::new().write(true).open(file).unwrap();
+    long.set_len((512 << 20) + 1).unwrap();
+}
+
+/// Restores the copy in `tmp`, and holds back the load of its audio.
+fn restore_unloaded(tmp: &Path) -> App {
+    let mut app = App::new(Args {
+        recovery_dir: Some(tmp.join("recovery")),
+        test_modules: true,
+        ..tests::app_args()
+    });
+    let offer = app.recovery_offer.take().expect("a copy is offered");
+    app.recovery_answered(offer, Choice::Restore);
+    assert_eq!(frames(&app), None);
+    app
+}
+
+/// A Save that cannot bring audio along deletes nothing: the song's own
+/// audio may be all there is.
+#[test]
+fn a_save_that_leaves_audio_behind_deletes_nothing() {
+    let tmp = TempDir::new("recover-left-own");
+    let path = song(&tmp);
+    let file = tmp.join("Song.audio/a-6-audio.1.wav");
+    let samples = fs::read(&file).unwrap();
+    let mut app = boot(&tmp, Some(path.clone()), Choice::NotNow);
+    app.session.controller.add_module("loom.filter.svf").unwrap();
+    app.commit();
+    let crashed = keep(&mut app);
+    drop(app);
+
+    // A whole copy, whose audio goes bad before it is loaded.
+    let mut app = restore_unloaded(&tmp);
+    too_large_to_copy(&crashed.join("patch.audio/a-6-audio.1.wav"));
+    assert!(app.save());
+    assert!(
+        app.alerts.status().contains("was not copied"),
+        "{}",
+        app.alerts.status()
+    );
+    assert_eq!(fs::read(&file).unwrap(), samples);
+    app.run_files.finish();
+}
+
+/// Audio of a restored copy is in the new copy once, however early that was
+/// written, and an edit with no room for more keeps it.
+#[test]
+fn restored_audio_is_copied_once() {
+    let tmp = TempDir::new("recover-restored-once");
+    let mut app = boot(&tmp, None, Choice::NotNow);
+    add_audio(&mut app, &tmp);
+    keep(&mut app);
+    drop(app);
+
+    // The first copy is written before the audio is loaded.
+    let mut app = restore_unloaded(&tmp);
+    let dir = keep(&mut app);
+    assert_eq!(frames(&app), None);
+    let file = dir.join("patch.audio/a-6-audio.1.wav");
+    let first = recovery::Stamp::of(&file).unwrap();
+    let _ = app.send(Message::Tick);
+    assert_eq!(frames(&app), Some(4800), "{}", app.alerts.status());
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(dir.join("patch.audio"), fs::Permissions::from_mode(0o555)).unwrap();
+    }
+    app.session.controller.add_module("loom.filter.svf").unwrap();
+    app.commit();
+    keep(&mut app);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(dir.join("patch.audio"), fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    assert_eq!(listing(&dir.join("patch.audio")), ["a-6-audio.1.wav"]);
+    assert_eq!(recovery::Stamp::of(&file), Some(first));
+    let copy = fs::read_to_string(dir.join("patch.ron")).unwrap();
+    assert!(copy.contains("patch.audio/a-6-audio.1.wav"), "{copy}");
+    let info = fs::read_to_string(dir.join("info.ron")).unwrap();
+    assert!(info.contains("complete: true"), "{info}");
 }
 
 /// When audio cannot be written, the patch still is, and the player is told

@@ -790,6 +790,33 @@ fn another_reader_agrees() {
     }
 }
 
+/// A song named as the recovery copy is has an audio folder of the same name. A
+/// song's file that the copy lacks never gets the name of a file the copy has,
+/// so a restore plays no other audio in its place.
+#[test]
+fn a_song_s_file_is_never_taken_for_the_copy_s() {
+    let (dir, path) = home("patch.ron");
+    let song_dir = tempfile::tempdir().unwrap();
+    let named = |folder: &str| {
+        let data = format!("data: {{\"audio\": Buffer(file: \"{folder}.audio/a-6-audio.1.wav\")}}");
+        let mut patch = patch(&format!("modules: [(id: 6, kind: \"test.data@1\", {data})]"), &[]);
+        patch.set_data_base(song_dir.path());
+        patch
+    };
+    let mut store = AudioStore::default();
+    let mut copy = |patch: Patch| {
+        store.save(patch, &path, Purpose::Recovery, write(&path)).unwrap();
+        fs::read_to_string(&path).unwrap()
+    };
+    // The song's file is missing. No file here has its name yet.
+    assert!(copy(named("patch")).contains("patch.audio/a-6-audio.1.wav"));
+    copy(song(&audio(0.1)));
+    assert_eq!(names(&dir.path().join("patch.audio")), ["a-6-audio.1.wav"]);
+    fs::write(dir.path().join("patch.audio/a-6-audio.1.wav"), "changed, so it stays").unwrap();
+    assert!(copy(named("patch")).contains("patch.audio/a-6-audio.0.wav"));
+    assert!(copy(named("Song")).contains("Song.audio/a-6-audio.1.wav"));
+}
+
 /// A recovery copy with no room for its audio still has the patch, and says
 /// what it lacks. Deleting a recovery copy takes only names this app makes.
 #[test]

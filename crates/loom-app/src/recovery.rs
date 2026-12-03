@@ -734,7 +734,7 @@ impl Schedule {
         if self.sending.as_ref().is_some_and(|(_, t)| *t == target) {
             return None;
         }
-        if self.retry_at.is_some_and(|at| now < at) {
+        if !self.may_try(now) {
             return None;
         }
         match target {
@@ -752,6 +752,11 @@ impl Schedule {
                 })
             }
         }
+    }
+
+    /// Whether no failure says to wait.
+    fn may_try(&self, now: Instant) -> bool {
+        self.retry_at.is_none_or(|at| now >= at)
     }
 
     /// Notes that a job for `target` was sent.
@@ -811,6 +816,8 @@ pub struct Session {
     adopted_after: u64,
     /// Whether the audio of an earlier patch is to be deleted.
     clear: bool,
+    /// The job that deletes it, while it is under way.
+    clearing: Option<u64>,
     /// Whether the open patch or its undo history names a file in the
     /// restored folder.
     orphan_in_use: bool,
@@ -834,6 +841,7 @@ impl Session {
             copied: false,
             adopted_after: 0,
             clear: false,
+            clearing: None,
             orphan_in_use: false,
             keep_orphan: false,
             said: Vec::new(),
@@ -877,9 +885,14 @@ impl Session {
     }
 
     /// Notes that another patch was opened: the audio of the earlier one's
-    /// copy goes.
+    /// copy goes. A restored folder that has the only copy of some audio stays,
+    /// for the next start to offer: no Save of this patch says anything about it.
     pub fn another_patch(&mut self) {
         self.clear = true;
+        self.clearing = None;
+        if std::mem::take(&mut self.keep_orphan) {
+            self.restored_from = None;
+        }
     }
 
     /// Reads the writer's reports, then sends a job if one is due. `target`
@@ -891,6 +904,11 @@ impl Session {
         let mut reports = Vec::new();
         for (id, result) in self.writer.take_done() {
             self.schedule.done(id, result.is_ok(), now);
+            if self.clearing.is_some_and(|clearing| id >= clearing) {
+                self.clearing = None;
+                // A copy that lacks audio deleted none.
+                self.clear = !result.as_ref().is_ok_and(Vec::is_empty);
+            }
             match result {
                 Ok(lines) => {
                     if self.failing {
@@ -923,19 +941,23 @@ impl Session {
         let job = match self.schedule.tick(now, target.clone()) {
             Some(Action::Write(mut patch)) => {
                 let info = info(&mut patch);
-                // Its clean-up deletes the audio of an earlier patch too.
-                self.clear = false;
                 Some(Job::Write(patch, info))
             }
+            // Also when no copy is there: only the audio is.
             action if self.clear && target.is_none() => {
-                self.clear = false;
-                action.or(Some(Action::Delete)).map(|_| Job::Clear)
+                let due = action.is_some() || (self.clearing.is_none() && self.schedule.may_try(now));
+                due.then_some(Job::Clear)
             }
             Some(Action::Delete) => Some(Job::Delete),
             None => None,
         };
         if let Some(job) = job {
+            // The clean-up of a write deletes the audio of an earlier patch too.
+            let clears = self.clear && !matches!(job, Job::Delete);
             let id = self.writer.send(job);
+            if clears {
+                self.clearing = Some(id);
+            }
             self.schedule.sent(id, target);
         }
         reports
@@ -944,7 +966,9 @@ impl Session {
     /// True when the copy matches the last target and nothing is under way,
     /// so ticks can stop until the patch changes ([`Schedule::settled`]).
     pub fn settled(&self) -> bool {
-        self.schedule.settled() && !self.clear
+        // Beside a copy that lacks audio, the earlier audio waits for the
+        // next job: to try again at every tick would do the same.
+        self.schedule.settled() && (!self.clear || self.schedule.on_disk.is_some())
     }
 
     /// Clean exit: the writer finishes its job in progress and deletes the

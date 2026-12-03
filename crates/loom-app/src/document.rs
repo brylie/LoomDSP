@@ -97,9 +97,7 @@ impl RunFiles {
         let target = (document.saved_content.as_ref() != Some(&current)).then_some(current);
         let (file, stamp) = (document.file.clone(), document.stamp);
         let reports = session.tick(now, target, |copy| {
-            if let Some(file) = &file {
-                store.name_audio(copy, file);
-            }
+            store.name_audio(copy, file.as_deref());
             recovery::Info::new(file.as_deref(), stamp, std::time::SystemTime::now())
         });
         document.settled = session.settled();
