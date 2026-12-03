@@ -188,7 +188,7 @@ panel: Some(Panel(
 
 **Every exposed item has exactly one widget on a designed panel.** *Why:* Expose always shows its result, and one item has one place, one caption, and one clip light.
 
-**A panel that does not match is put right.** A patch must always open, and a panel must never hold a broken widget. The same rules run when a patch or a library file is read, and after every edit, at every level. A panel that matches keeps everything on it. A number in the file is any whole number. One that is no whole number, or a kind that carries a value, is an error in the file, as it is elsewhere.
+**A panel that does not match is put right.** A patch must always open, and a panel must never hold a broken widget. The same rules run when a patch or a library file is read, when a part is inserted, swapped in, or pasted, and after every edit, at every level. A part a slot holds for later is put right with the rest. A panel that matches keeps everything on it. A number in the file is any whole number. One that is no whole number, or a kind that carries a value, is an error in the file, as it is elsewhere.
 
 | What is wrong | What happens |
 |---|---|
@@ -208,7 +208,7 @@ panel: Some(Panel(
 - **First free place:** by rows and then columns, in the panel's width (at least 12 units), outside every frame and clear of every label; then the same in any column; then the first place clear of other widgets, which can be in a frame or on a label. *Why outside frames:* a new widget belongs to no group until the player puts it in one.
 - **64 by 64.** Expose never grows a panel past 64 by 64: on one with no free place it is refused with "The panel is full". *Why:* the limit keeps a tile readable. When something else leaves an item with no free place (a file that is read, or an edit that puts an item on the surface, such as a sub-patch that becomes a select and gets **Member**), the panel grows taller instead, up to 255 rows, and the load note or the status line says so. *Why:* that edit is not about the panel, so a full panel must not stop it. An item past row 255 has no widget, and the note says that there was no room for it. It stays exposed and has its inspector row.
 - An item behind a slot, or of a module this build does not have, is a knob, a light, or a meter, by what kind of thing it is.
-- **The load note** lists the first three repairs of a panel and counts the rest: "Voice: its panel was put right: "Drive" was added." The patch counts as changed, and the file is written only when the player saves.
+- **The load note** lists the first three repairs of a panel and counts the rest: "Voice: its panel was put right: "Drive" was added." Insert, Swap, and Paste say it in the status bar after what they did. The patch counts as changed, and the file is written only when the player saves.
 - A library file is put right before it is compared with the stored copy. *Why:* the copy already is, and a difference nobody made must not look like an update.
 
 ### Acceptance criteria: panel editor

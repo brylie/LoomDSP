@@ -1011,9 +1011,12 @@ impl App {
                     app.session.selection = added.ids.into_iter().collect();
                     if app.commit() {
                         let status = format!("{done} {}", group.describe());
-                        match group.left_out_note() {
-                            Some(note) => app.alerts.warn(format!("{status}. {note}")),
-                            None => app.alerts.say(status),
+                        let panels = (!added.notes.is_empty()).then(|| crate::file_commands::join_notes(&added.notes));
+                        let notes: Vec<String> = group.left_out_note().into_iter().chain(panels).collect();
+                        if notes.is_empty() {
+                            app.alerts.say(status);
+                        } else {
+                            app.alerts.warn(format!("{status}. {}", notes.join(" ")));
                         }
                     }
                 }

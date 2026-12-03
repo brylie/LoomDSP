@@ -17,8 +17,9 @@
 use loom_canvas::GRID;
 use loom_core::{AssignmentId, Controller, Graph, ModuleId, ModuleNames, Polarity, Registry, RoleDescriptor};
 use loom_patch::{
-    End, Hierarchy, INPUT_KIND, Layout, ModulePath, OUTPUT_KIND, Patch, PatchCable, PatchError, PatchModulation,
-    PatchModule, PatchPolarity, ResolveError, ResolveOptions, ResolvedModule, SUBPATCH_KIND, SubPatch, Tile,
+    End, Hierarchy, INPUT_KIND, Layout, LoadWarning, ModulePath, OUTPUT_KIND, Patch, PatchCable, PatchError,
+    PatchModulation, PatchModule, PatchPolarity, ResolveError, ResolveOptions, ResolvedModule, SUBPATCH_KIND, SubPatch,
+    Tile,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -174,6 +175,15 @@ pub struct Added {
     pub ids: Vec<u32>,
     /// Assignments the sync gave new ids, as (old, new).
     pub renamed: Vec<(AssignmentId, AssignmentId)>,
+    /// The panels of the group that were put right.
+    pub notes: Vec<LoadWarning>,
+}
+
+/// True for a note that a panel was put right. A paste says no other: what
+/// else the text holds that this build does not have is in view as it was
+/// where it was copied.
+fn is_panel_note(note: &LoadWarning) -> bool {
+    matches!(note, LoadWarning::PanelRepaired { .. })
 }
 
 impl Group {
@@ -788,6 +798,7 @@ impl Group {
         let mut added = Vec::with_capacity(self.members.len());
         let mut modules = Vec::new();
         let mut tiles = Vec::new();
+        let mut notes = Vec::new();
         controller.with_midi_mapping_rollback(|controller| {
             let result = self.add_into(
                 controller,
@@ -799,9 +810,14 @@ impl Group {
                 &mut added,
                 &mut modules,
                 &mut tiles,
+                &mut notes,
             );
             match result {
-                Ok(renamed) => Ok(Added { ids: added, renamed }),
+                Ok(renamed) => Ok(Added {
+                    ids: added,
+                    renamed,
+                    notes,
+                }),
                 Err(why) => {
                     for id in &modules {
                         let _ = controller.remove_module(*id);
@@ -828,6 +844,7 @@ impl Group {
         added: &mut Vec<u32>,
         modules: &mut Vec<ModuleId>,
         tiles: &mut Vec<ModuleId>,
+        notes: &mut Vec<LoadWarning>,
     ) -> Result<Vec<(AssignmentId, AssignmentId)>, String> {
         let top_left = self.top_left().unwrap_or((0.0, 0.0));
         // Tiles without a position go in a row below the others.
@@ -869,6 +886,7 @@ impl Group {
                         slot.definitions(&self.definitions),
                     )?;
                     modules.extend(inserted.modules);
+                    notes.extend(inserted.notes.into_iter().filter(is_panel_note));
                     for (inner, layout) in inserted.layouts {
                         if inner == inserted.instance {
                             continue;
@@ -921,6 +939,7 @@ impl Group {
                             .map_err(|e| e.to_string())?;
                     }
                     modules.extend(inserted.modules.iter().copied());
+                    notes.extend(inserted.notes.iter().filter(|note| is_panel_note(note)).cloned());
                     hierarchy.set_label(inserted.instance, instance.label.clone());
                     for (inner, layout) in &inserted.layouts {
                         tiles.push(*inner);

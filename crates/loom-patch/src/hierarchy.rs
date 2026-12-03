@@ -175,7 +175,7 @@ pub struct Inserted {
     /// The patch-wide modules the file had, which were left out (rule 8).
     pub left_out: Vec<LeftOut>,
     /// What loaded differently from the file inside, such as an unknown
-    /// module.
+    /// module or a panel that was put right.
     pub notes: Vec<LoadWarning>,
 }
 

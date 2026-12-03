@@ -1233,3 +1233,74 @@ fn inserting_a_file_with_a_bad_panel_says_what_was_put_right() {
     let panel = ui.app().session.hierarchy.panel_at(&path).expect("a designed panel");
     assert_eq!(panel.widgets[0].bind, "gain");
 }
+
+/// A part from the library is settled whole when a slot takes it, a nested
+/// part held for later included, and the status names each panel. What is
+/// then saved needs no repair when it is opened.
+#[test]
+fn swapping_to_a_part_with_a_bad_panel_says_what_was_put_right() {
+    let mut comb = Patch::from_ron(COMB_FILE).unwrap();
+    let panel = loom_patch::DesignedPanel {
+        size: (300, 4),
+        ..loom_patch::DesignedPanel::default()
+    };
+    comb.panel = Some(panel.clone());
+    let mut held = Patch::from_ron(COMB_FILE).unwrap();
+    held.metadata.name = "Held".to_string();
+    let mut nested = loom_patch::SubPatch::from_patch(&held, &loom_modules::registry(), None).0;
+    nested.panel = Some(panel);
+    comb.subpatches.insert("held".to_string(), nested);
+    comb.modules.push(
+        ron::from_str(
+            r#"PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(
+                role: "loom.role.filter@1",
+                held: {SubPatch("held"): Held(params: {"cutoff": 800.0})},
+            )))"#,
+        )
+        .unwrap(),
+    );
+    let dir = library();
+    write(&dir.0, "Filters/Comb.ron", &comb.to_ron().unwrap());
+    let mut app = app_with(SLOT_HOST, &dir.0);
+    let _ = app.send(Message::SwapSlot {
+        slot: 9,
+        to: crate::slots::SwapTarget::Library("Filters/Comb.ron".to_string()),
+    });
+    let put_right = "its panel was put right: \"cutoff\" was added; its size changed from 300 by 4 to 64 by 4.";
+    let status = app.alerts.status();
+    assert!(status.starts_with("Swapped Filter to Comb. "), "{status}");
+    assert!(status.contains(&format!("Comb: {put_right}")), "{status}");
+    assert!(status.contains(&format!("Held: {put_right}")), "{status}");
+    let mut saved = app.current_patch();
+    assert!(saved.subpatches.values().any(|d| d.metadata.name == "Held"));
+    assert_eq!(saved.settle_panels(app.session.controller.registry()), []);
+}
+
+/// Pasted text is settled as a file is, and a copy of a tile in the patch,
+/// which needs nothing, says nothing.
+#[test]
+fn pasting_a_bad_panel_says_what_was_put_right() {
+    let dir = library();
+    let mut app = app_with(HOST, &dir.0);
+    let text = r#"Patch(
+        version: 1,
+        subpatches: {"amp": SubPatch(
+            metadata: Metadata(name: "Amp"),
+            modules: [PatchModule(id: 1, kind: "loom.math.mul@1")],
+            exposed: [Exposed(name: "gain", module: 1, param: "gain")],
+            panel: Some(Panel(size: (300, 4))),
+        )},
+        modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("amp"))],
+    )"#;
+    app.paste(
+        loom_ui_core::Point::ORIGIN,
+        loom_ui::ClipboardText::Text(text.to_string()),
+    );
+    let status = app.alerts.status();
+    assert_eq!(
+        status,
+        "Pasted Amp. Amp: its panel was put right: \"gain\" was added; its size changed from 300 by 4 to 64 by 4."
+    );
+    app.duplicate();
+    assert_eq!(app.alerts.status(), "Duplicated Amp");
+}

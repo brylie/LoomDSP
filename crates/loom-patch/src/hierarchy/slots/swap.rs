@@ -350,6 +350,7 @@ impl Hierarchy {
             part_name: descriptor.name.to_string(),
             added,
             removed,
+            notes: Vec::new(),
         })
     }
 
@@ -431,6 +432,8 @@ impl Hierarchy {
         let new_id = inserted.instance;
         let new_path = self.ids.path_of(new_id).cloned().expect("just inserted");
         let mut added = inserted.modules.clone();
+        let left_out = inserted.left_out.iter().map(|module| module.warning(&inserted.name));
+        let notes = left_out.chain(inserted.notes.iter().cloned()).collect();
         // A held entry for this definition would be keyed by the key the
         // insert gave it; a fresh insert has none. The role values land on
         // the exposed items by role name.
@@ -485,6 +488,7 @@ impl Hierarchy {
             part_name: inserted.name,
             added,
             removed,
+            notes,
         })
     }
 

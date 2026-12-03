@@ -289,7 +289,7 @@ pub struct MadeSlot {
 
 /// What a swap did. The caller syncs and commits; on a later refusal it
 /// removes `added`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Swapped {
     /// The new part's flat id.
     pub part: ModuleId,
@@ -301,6 +301,8 @@ pub struct Swapped {
     /// The labels of the leaving part's parameters outside the role whose
     /// assignments or mappings were removed.
     pub removed: Vec<String>,
+    /// What loaded differently from the part's file.
+    pub notes: Vec<LoadWarning>,
 }
 
 /// What Remove part did. The caller syncs and commits; it leaves `gone`

@@ -718,7 +718,7 @@ impl App {
     /// `shown` is the name a refusal uses.
     fn insert_patch(
         &mut self,
-        mut file: loom_patch::Patch,
+        file: loom_patch::Patch,
         library: Option<String>,
         shown: &str,
         mut notes: Vec<LoadWarning>,
@@ -726,15 +726,6 @@ impl App {
     ) {
         let level = self.session.level.clone();
         let name = file.metadata.name.clone();
-        // The file's own panel becomes the sub-patch's, so the note names it.
-        let settled = file.settle_panels(self.session.controller.registry());
-        notes.extend(settled.into_iter().map(|note| match note {
-            LoadWarning::PanelRepaired { name: None, repairs } => LoadWarning::PanelRepaired {
-                name: Some(name.clone()),
-                repairs,
-            },
-            note => note,
-        }));
         // The open patch may be a library file itself: a link to it, or a
         // file whose links reach it, would make it contain itself
         // (sub-patches.md, Patch file).
