@@ -5,7 +5,7 @@
 //! here each gesture is one undo step with a status text.
 
 use crate::whole_audio::{CheckedLibrary, Request};
-use crate::{App, Message, browser};
+use crate::{App, Message, browser, whole_audio};
 use loom_core::{ModuleId, RoleDescriptor};
 use loom_host_desktop::audio_file::WholeAudio;
 use loom_patch::data::name;
@@ -264,6 +264,7 @@ impl App {
             return;
         };
         let part = self.session.hierarchy.part_of_slot(ModuleId(slot));
+        self.checks.drop_swap(slot, None, "its slot is gone");
         self.session.step_name = Some(format!("dissolve {name} slot"));
         self.edit(|app| {
             let mut removed = Vec::new();
@@ -322,8 +323,12 @@ impl App {
                             if library.needs_check()
                                 && let Some(file) = folder.file(path)
                             {
+                                let Some(role) = self.session.hierarchy.slot(ModuleId(slot)) else {
+                                    return;
+                                };
                                 self.wait_for_check(Request::Swap {
                                     slot,
+                                    role: role.role.id,
                                     part: path.clone(),
                                     file,
                                 });
@@ -352,6 +357,8 @@ impl App {
             self.alerts.warn(format!("Cannot swap {name}: {why}"));
             return;
         }
+        // A part that waits for the slot is older than this one.
+        self.checks.drop_swap(slot, None, whole_audio::CHANGED);
         // A fade in progress is finished on the live session first, so a
         // refused swap leaves nothing half done (sub-patches.md, How a swap
         // crossfades, point 5).

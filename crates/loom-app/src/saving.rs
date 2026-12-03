@@ -804,7 +804,7 @@ impl App {
     #[cfg(test)]
     fn end_save(&mut self, fine: bool) -> bool {
         if fine && self.saves.patch_waits() {
-            self.send(Message::AudioCheckLimit);
+            self.send(Message::Tick);
             return !self.saves.patch_waits() && self.alerts.status().to_lowercase().starts_with("saved");
         }
         fine

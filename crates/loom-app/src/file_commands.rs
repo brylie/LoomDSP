@@ -267,6 +267,13 @@ impl App {
     /// unsaved changes, or a save that waits (files.md, Asking before losing
     /// work).
     pub(crate) fn after_discard(&mut self, next: AfterDiscard) {
+        // A new look at the files.
+        self.checks.forget_found();
+        self.ask_or_proceed(next);
+    }
+
+    /// [`App::after_discard`], for an open whose files were checked.
+    pub(crate) fn ask_or_proceed(&mut self, next: AfterDiscard) {
         self.finish_edits();
         if self.unsaved() || self.saves.patch_waits() {
             self.overlays.ask(Question::discard(self.patch_name(), next));
@@ -429,10 +436,12 @@ impl App {
             output_safety: self.session.engine.stream.output_safety(),
             ..EngineConfig::with_sample_rate(sample_rate)
         };
-        let mut loaded = Loaded::read(config, self.test_modules, source, library)?;
+        let read = Loaded::read(config, self.test_modules, source, library);
+        // Also when it was not read: the library may have what the stored copies lack.
         if library.needs_check() {
             return Err(Refused::NeedsCheck);
         }
+        let mut loaded = read?;
         loaded.log();
         // The history goes with its patch. What the last copy holds stays.
         let encoded = self.session.audio.store.encoded().clone();
@@ -535,13 +544,17 @@ impl App {
 
     /// Adds the drop explanation to the command's final status.
     pub(crate) fn warn_skipped_drop(&mut self) {
-        const WARNING: &str = "The dropped file was not opened: the patch changed first.";
+        self.add_warning("The dropped file was not opened: the patch changed first.");
+    }
+
+    /// Adds a sentence to the status, as a warning.
+    pub(crate) fn add_warning(&mut self, warning: &str) {
         let status = self.alerts.status();
         if status.is_empty() {
-            self.alerts.warn(WARNING);
+            self.alerts.warn(warning);
         } else {
             let separator = if status.ends_with('.') { " " } else { ". " };
-            self.alerts.append_warning(&format!("{separator}{WARNING}"));
+            self.alerts.append_warning(&format!("{separator}{warning}"));
         }
     }
 
@@ -601,7 +614,7 @@ impl App {
     fn open_file(&mut self, path: &Path, next: AfterDiscard, after_open: impl FnOnce(&mut Self)) -> bool {
         let library = self.library_to_open(path);
         // It takes the place of one that waits.
-        self.checks.drop_waiting();
+        self.checks.drop_open(Some(path));
         let replaced = match self.try_replace_with(Source::File(path), &library) {
             Ok(skipped_drop) => Ok(skipped_drop),
             Err(Refused::Why(why)) => Err(why),
@@ -613,18 +626,22 @@ impl App {
                 return false;
             }
         };
-        self.report_replaced(replaced, |app| {
+        let opened = self.report_replaced(replaced, |app| {
             app.say_opened(path);
             app.remember_current();
             after_open(app);
-        })
+        });
+        if let Some((_, notes)) = self.start_notes.take().filter(|(file, _)| file == path) {
+            self.add_warning(&notes);
+        }
+        opened
     }
 
     /// Opens the patch at `path` for a command of the control channel, and
     /// answers it, now or once the patch has opened.
     pub(crate) fn open_for_call(&mut self, call: control::Call, path: &Path) {
         let opened = self.open_path(path);
-        if self.checks.is_waiting() {
+        if self.checks.open_waits() {
             self.checks.hold(call);
         } else {
             self.answer_opened(call, opened);

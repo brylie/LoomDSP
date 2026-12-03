@@ -413,6 +413,37 @@ fn a_save_that_fails_says_what_did_not_happen() {
     }
 }
 
+/// The Open dialog and an example wait for a save too, and the messages name them.
+#[test]
+fn what_has_no_file_waits_too() {
+    let example = || AfterDiscard::Example(Box::new(Patch::from_ron("Patch(version: 1)").unwrap()));
+    for (next, saving, failed_end) in [
+        (AfterDiscard::OpenDialog, "then opening a patch", "No patch was opened."),
+        (example(), "then opening an example", "The example was not opened."),
+    ] {
+        for fails in [false, true] {
+            let dir = TempDir::new("wait-no-file");
+            let (mut ui, _, _held) = song(&dir);
+            save_as(&mut ui, Some(dir.join("Song.ron")));
+            ui.app_mut().after_discard(next.clone());
+            ui.send(Message::Tick);
+            answer(&mut ui, Answer::Save);
+            assert_eq!(status(&ui), format!("Saving Song.ron, {saving}"));
+            if fails {
+                std::fs::write(dir.join("Song.audio"), "in the way").unwrap();
+                finish(&mut ui);
+                let said = failed(&mut ui);
+                assert!(said.ends_with(failed_end), "{said}");
+                assert!(ui.app().unsaved());
+            } else {
+                fake::answer_open(None);
+                finish(&mut ui);
+                assert!(dir.join("Song.ron").is_file());
+            }
+        }
+    }
+}
+
 /// A patch file that cannot be written takes the audio back, and no Quit follows.
 #[test]
 fn a_patch_that_cannot_be_written_leaves_nothing() {
@@ -754,6 +785,12 @@ fn quit_waits_for_the_library() {
     assert_eq!((model.highlight, model.primary), ("cancel", "cancel"));
     answer(&mut ui, Answer::Cancel);
     assert_eq!(status(&ui), "Saving Sampler");
+    // Escape is Cancel.
+    close(&mut ui);
+    close(&mut ui);
+    ui.send(Message::Question(QuestionMessage::Escape));
+    assert_eq!(status(&ui), "Saving Sampler");
+    assert!(!ui.exited());
 
     close(&mut ui);
     finish(&mut ui);

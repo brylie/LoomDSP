@@ -674,7 +674,7 @@ enum Message {
     /// This check of whole audio files ended (`whole_audio.rs`).
     AudioChecked(u64),
     /// What waits for a check has waited long enough.
-    AudioCheckLimit,
+    AudioCheckLimit(u64),
     /// This round of work on the audio of a save ended (`saving.rs`).
     AudioMade(u64, saving::Made),
     /// Quit has waited long enough for work that it stopped.
@@ -730,7 +730,7 @@ impl Message {
                 | Self::FocusMoved(_)
                 | Self::AskRecovery
                 | Self::AudioChecked(_)
-                | Self::AudioCheckLimit
+                | Self::AudioCheckLimit(_)
                 | Self::AudioMade(..)
                 | Self::QuitLimit
                 | Self::ControlReply
@@ -922,7 +922,7 @@ impl Message {
             | Self::AskRecovery
             // What waits for a check was asked for already.
             | Self::AudioChecked(_)
-            | Self::AudioCheckLimit
+            | Self::AudioCheckLimit(_)
             // And so was a save, and a Quit.
             | Self::AudioMade(..)
             | Self::QuitLimit
@@ -1042,6 +1042,9 @@ struct App {
     copied: clipboard::Copied,
     /// The checks of whole audio files, and what waits for one.
     checks: whole_audio::Checks,
+    /// The warnings of the start, for a patch that opens after its check: they are
+    /// said beside it.
+    start_notes: Option<(PathBuf, String)>,
     /// Saves that wait for their audio files (`saving.rs`).
     saves: saving::Saves,
     /// Which tab the right panel shows. It stays when the patch changes.
@@ -2352,7 +2355,7 @@ impl App {
             }
             Message::AudioData(message) => self.audio_data_message(message),
             Message::AudioChecked(id) => self.audio_checked(id),
-            Message::AudioCheckLimit => self.audio_check_limit(),
+            Message::AudioCheckLimit(id) => self.audio_check_limit(id),
             Message::AudioMade(id, made) => self.audio_made(id, &made),
             // `quit_waits` looks at the time.
             Message::QuitLimit => {}
@@ -2638,7 +2641,7 @@ impl App {
             Message::Dialog(_)
             | Message::AudioData(_)
             | Message::AudioChecked(_)
-            | Message::AudioCheckLimit
+            | Message::AudioCheckLimit(_)
             | Message::AudioMade(..)
             | Message::QuitLimit
             | Message::AskRecovery

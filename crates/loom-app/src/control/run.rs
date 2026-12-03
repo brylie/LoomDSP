@@ -411,7 +411,7 @@ impl App {
             Command::Open { path, .. } => {
                 self.stop_save();
                 let opened = self.open_path(&path);
-                if self.checks.is_waiting() {
+                if self.checks.open_waits() {
                     return (Then::AfterCheck, sent);
                 }
                 opened.then(Map::new).ok_or_else(|| self.alerts.status().to_string())

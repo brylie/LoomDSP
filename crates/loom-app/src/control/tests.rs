@@ -1129,7 +1129,7 @@ fn the_open_command_answers_after_the_check() {
     let second = start(&mut app, &line);
     assert_eq!(
         first.try_recv(),
-        Ok(Err("another patch took its place".to_string())),
+        Ok(Err("the open was dropped for something newer".to_string())),
         "a newer one"
     );
     assert!(app.run_held_work(1));
@@ -1144,6 +1144,22 @@ fn the_open_command_answers_after_the_check() {
     assert!(app.run_held_work(0));
     let why = drawn(&mut app, &third).unwrap_err();
     assert!(why.starts_with("Could not open the patch"), "{why}");
+
+    // An item that waits is not this command's. So one that fails answers at once.
+    let item = crate::browser::LibraryItem {
+        path: dir.join("Outer.ron"),
+        library: "Outer.ron".to_string(),
+        name: "Outer".to_string(),
+        roles: Vec::new(),
+    };
+    let place = loom_canvas::BrowserPlacement::Pointer(loom_ui_core::Point::new(0.0, 0.0));
+    app.insert_library_item(&item, false, place);
+    let _ = app.send(Message::Tick);
+    assert_eq!(held.len(), 1, "the item's check");
+    let failed = start(&mut app, &line);
+    let why = drawn(&mut app, &failed).unwrap_err();
+    assert!(why.starts_with("Could not open the patch"), "{why}");
+    while app.run_held_work(0) {}
 
     // New takes its place too.
     std::fs::write(&path, crate::audio_data::tests::sampler_host(true, 1)).unwrap();

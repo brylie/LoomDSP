@@ -105,6 +105,7 @@ impl App {
                 let found = crate::whole_audio::check_now(path, rig.library(), args.test_modules);
                 let library = CheckedLibrary::new(rig.library(), Some(found));
                 let read = Loaded::read(config, args.test_modules, Source::File(path), &library);
+                status.clear();
                 loaded = read.unwrap_or_else(|e| {
                     status = e;
                     empty()
@@ -113,6 +114,7 @@ impl App {
                 // It opens once the audio it links was checked.
                 checks = Some(path.clone());
                 loaded = empty();
+                status.clear();
             }
         }
         loaded.log();
@@ -133,12 +135,15 @@ impl App {
             app.alerts.error(alerts::Cause::File, status);
         }
         app.run_files.start_autosave(session_folder);
-        if let Some(path) = checks {
-            app.open_path(&path);
+        let first_open = checks;
+        if let Some(path) = &first_open {
+            app.open_path(path);
         }
         app.recovery_offer = offer.map(|orphan| crate::dialogs::RecoveryOffer::new(orphan, &args));
         if !notes.is_empty() {
             let notes = notes.join(" ");
+            // They are said again beside the patch that opens later.
+            app.start_notes = first_open.map(|path| (path, notes.clone()));
             if keep || preserve_session_warning {
                 app.alerts.append_warning(&format!(" {notes}"));
             } else {
@@ -272,6 +277,7 @@ impl App {
             run_files: document::RunFiles::default(),
             copied: crate::clipboard::Copied::default(),
             checks: crate::whole_audio::Checks::default(),
+            start_notes: None,
             saves: crate::saving::Saves::default(),
             right_tab: matrix::Tab::default(),
             focus: None,
