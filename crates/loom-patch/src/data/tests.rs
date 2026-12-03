@@ -230,35 +230,87 @@ fn a_file_for_a_slot_that_is_never_saved_is_kept() {
     assert!(written(&parts.controller).contains("Song.audio/a-6-scratch.1.wav"));
 }
 
-/// The text a patch holds that this build does not know has a limit: what is
-/// past it is refused, and a buffer, which needs no text, is not.
+/// The data of a patch has a limit: what is past it is refused, with a message.
+/// The shortest entries go first, so audio stays.
 #[test]
 fn all_unknown_text_together_has_a_limit() {
     let long = format!("Later(\"{}\")", "x".repeat(MAX_RAW_DATA - 16));
-    let fits = MAX_ALL_RAW_DATA / long.len();
+    let audio = "Buffer(file: \"S.audio/a.wav\")";
+    let fits = (MAX_ALL_RAW_DATA - audio.len()) / long.len();
     let entries: Vec<String> = (0..fits + 2).map(|i| format!("\"{i:03}\": {long}")).collect();
-    let buffer = format!(
-        "\"audio\": Buffer(file: \"S.audio/a.wav\", /*{}*/)",
-        "x".repeat(200_000)
-    );
-    let patch = patch_with(&format!("{}, {buffer}", entries.join(", ")));
+    let patch = patch_with(&format!("{}, \"audio\": {audio}", entries.join(", ")));
     let data = &patch.modules[0].data;
     let refused = data
         .values()
         .filter(|e| **e == PatchData::Refused(Refusal::TooMuch))
         .count();
     assert_eq!(refused, 2);
-    let PatchData::Buffer(buffer) = &data["audio"] else {
-        panic!()
-    };
-    assert_eq!((buffer.file.as_str(), &buffer.text), ("S.audio/a.wav", &None));
+    assert_eq!(data["audio"], PatchData::from_text(audio));
     assert!(matches!(data["000"], PatchData::Raw(_)));
+    assert!(patch.data_len() <= MAX_ALL_RAW_DATA);
     let (_, warnings) = load(&patch);
-    assert!(
-        warnings.iter().any(|w| w.to_string()
-            == "module 6: its data \"064\" is not kept, because the patch holds more than 16 MB of data that this version does not know. Saving the patch loses it."),
-        "{warnings:?}"
+    let said = format!(
+        "module 6: its data \"{fits:03}\" is not kept, because the patch holds more than 4 MB of data that this version does not know. Saving the patch loses it."
     );
+    assert!(warnings.iter().any(|w| w.to_string() == said), "{warnings:?}");
+}
+
+/// Only what fits the limit is looked at: however long a patch is, its data
+/// costs no more to read.
+#[test]
+fn data_past_the_limit_is_not_read() {
+    let long = format!("Later(\"{}\")", "x".repeat(MAX_RAW_DATA - 16));
+    let entries: Vec<String> = (0..200).map(|i| format!("\"{i}\": {long}")).collect();
+    let text = format!(
+        "Patch(version: 1, modules: [(id: 6, kind: \"test.data@1\", data: {{{}}})])",
+        entries.join(", ")
+    );
+    let mut patch: Patch = ron::from_str(&text).unwrap();
+    let read = std::cell::Cell::new(0);
+    patch.read_data(|raw| {
+        read.set(read.get() + raw.text.len());
+        PatchData::from_raw(raw)
+    });
+    assert!(read.get() <= MAX_ALL_RAW_DATA, "{}", read.get());
+    let kept = patch.modules[0]
+        .data
+        .values()
+        .filter(|e| matches!(e, PatchData::Raw(_)));
+    assert_eq!(kept.count(), MAX_ALL_RAW_DATA / long.len());
+    // As a patch is read.
+    assert_eq!(patch, Patch::from_ron(&text).unwrap());
+}
+
+/// Text that a new file name would make longer than a patch can hold is not
+/// changed, so the next open still keeps it. A buffer this build knows loses
+/// its text instead, and one with too much text to keep is read without it.
+#[test]
+fn a_rename_never_makes_text_too_long_to_open() {
+    let filler = |head: &str| format!("{head}/*{}*/)", "x".repeat(MAX_RAW_DATA - head.len() - 5));
+    let unknown = filler("Buffer(gain: 2, file: \"S.audio/a.wav\", ");
+    assert_eq!(unknown.len(), MAX_RAW_DATA);
+    let mut entry = PatchData::from_text(&unknown);
+    let before = entry.clone();
+    assert!(matches!(entry, PatchData::Raw(_)));
+    assert!(!entry.set_file("Song.audio/a.wav"));
+    assert_eq!(entry, before);
+    assert!(entry.set_file("T.audio/b.wav"));
+    assert_eq!(PatchData::from_text(&entry.to_raw().unwrap().text), entry);
+
+    let mut known = PatchData::from_text(&filler("Buffer(file: \"S.audio/a.wav\", "));
+    let text = |entry: &PatchData| match entry {
+        PatchData::Buffer(buffer) => buffer.text.clone(),
+        _ => panic!("{entry:?}"),
+    };
+    assert!(text(&known).is_some());
+    assert!(known.set_file("Song.audio/a.wav"));
+    assert_eq!(text(&known), None);
+    assert_eq!(known.file(), Some(("Song.audio/a.wav".to_string(), None)));
+
+    let comment = "x".repeat(300 * 1024);
+    let long = PatchData::from_text(&format!("Buffer(file: \"S.audio/a.wav\", /*{comment}*/)"));
+    assert_eq!(text(&long), None);
+    assert_eq!(long.file(), Some(("S.audio/a.wav".to_string(), None)));
 }
 
 /// Writing many texts takes one pass, and any mark the patch itself holds is

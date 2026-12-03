@@ -23,9 +23,9 @@ pub mod name;
 /// Longest text of one entry this build does not know, in bytes.
 pub const MAX_RAW_DATA: usize = 256 * 1024;
 
-/// Longest text of all the entries of a patch that this build does not know,
-/// in bytes.
-pub const MAX_ALL_RAW_DATA: usize = 16 * 1024 * 1024;
+/// Longest text of all the entries of a patch, in bytes. A patch file as a
+/// whole may be longer: `MAX_PATCH_BYTES` in `loom-host-desktop`.
+pub const MAX_ALL_RAW_DATA: usize = 4 * 1024 * 1024;
 
 /// The data of one slot in a patch.
 #[derive(Debug, Clone, PartialEq)]
@@ -93,7 +93,7 @@ impl fmt::Display for Refusal {
         f.write_str(match self {
             Self::FileName => "its audio file name is not allowed",
             Self::TooLong => "it is too long for this version to keep",
-            Self::TooMuch => "the patch holds more than 16 MB of data that this version does not know",
+            Self::TooMuch => "the patch holds more than 4 MB of data that this version does not know",
             Self::Text => "this version cannot read it",
         })
     }
@@ -137,18 +137,22 @@ impl PatchData {
 
     /// The entry that `raw` is, in the folder it names.
     pub fn from_raw(raw: &RawData) -> Self {
+        let Ok(text) = RawValue::from_ron(&raw.text) else {
+            return Self::known(raw).unwrap_or(Self::Refused(Refusal::Text));
+        };
+        let raw = RawData {
+            text: text.trim().get_ron().to_string(),
+            base: raw.base.clone(),
+        };
+        if let Some(entry) = Self::known(&raw) {
+            return entry;
+        }
         if raw.text.len() > MAX_RAW_DATA {
             return Self::Refused(Refusal::TooLong);
         }
-        if let Some(entry) = Self::known(raw) {
-            return entry;
-        }
-        if RawValue::from_ron(&raw.text).is_err() {
-            return Self::Refused(Refusal::Text);
-        }
         match parse(&raw.text) {
             Some(Named::Buffer { file }) if name::check(&file).is_err() => Self::Refused(Refusal::FileName),
-            _ => Self::Raw(raw.clone()),
+            _ => Self::Raw(raw),
         }
     }
 
@@ -171,9 +175,8 @@ impl PatchData {
             base: raw.base.clone(),
             saved: true,
             // A file does not repeat the line that allows other syntax.
-            text: ron::from_str::<Written>(&raw.text)
-                .ok()
-                .map(|_| raw.text.as_str().into()),
+            text: (raw.text.len() <= MAX_RAW_DATA && ron::from_str::<Written>(&raw.text).is_ok())
+                .then(|| raw.text.as_str().into()),
         }))
     }
 
@@ -268,10 +271,34 @@ impl PatchData {
         matches!(self, Self::Buffer(_)) || self.file().is_some()
     }
 
+    /// The bytes this entry takes in a patch file.
+    fn text_len(&self) -> usize {
+        match self {
+            Self::Buffer(buffer) => match &buffer.text {
+                Some(text) => text.len(),
+                None => ron::to_string(&buffer.written()).map_or(0, |text| text.len()),
+            },
+            Self::Raw(raw) => raw.text.len(),
+            Self::Refused(_) => 0,
+        }
+    }
+
+    /// Names a file of the patch in `folder` ([`PatchData::set_file`]).
+    pub fn set_file_in(&mut self, folder: Arc<Path>, file: &str) -> bool {
+        let named = self.set_file(file);
+        match self {
+            Self::Buffer(buffer) if named => buffer.base = Some(folder),
+            Self::Raw(raw) if named => raw.base = Some(folder),
+            _ => {}
+        }
+        named
+    }
+
     /// Names another file, in the patch's own folder. In text this build does
     /// not know, or keeps, only the name is changed. Returns false, with
     /// nothing changed, when this build does not know the text and the name is
-    /// not in it exactly once.
+    /// not in it exactly once, or the text would be longer than
+    /// [`MAX_RAW_DATA`]. A buffer this build knows loses its text instead.
     pub fn set_file(&mut self, file: &str) -> bool {
         match self {
             Self::Buffer(buffer) => {
@@ -308,10 +335,11 @@ impl PatchData {
 }
 
 /// `text` with the file name `new` in place of `old`, when `old` is there
-/// exactly once.
+/// exactly once, and the result is short enough to be read again.
 fn renamed(text: &str, old: &str, new: &str) -> Option<String> {
     let (old, new) = (ron::to_string(old).ok()?, ron::to_string(new).ok()?);
-    (text.matches(&old).count() == 1).then(|| text.replace(&old, &new))
+    let renamed = (text.matches(&old).count() == 1).then(|| text.replace(&old, &new));
+    renamed.filter(|text| text.len() <= MAX_RAW_DATA)
 }
 
 impl PatchBuffer {
@@ -345,10 +373,15 @@ impl Serialize for PatchData {
     }
 }
 
+/// Keeps the text alone. [`Patch::from_ron`] reads the entries once it knows how
+/// much text the whole patch has ([`Patch::read_data`]).
 impl<'de> Deserialize<'de> for PatchData {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let raw = Box::<RawValue>::deserialize(deserializer)?;
-        Ok(Self::from_text(raw.trim_boxed().get_ron()))
+        Ok(Self::Raw(RawData {
+            text: raw.get_ron().trim().to_string(),
+            base: None,
+        }))
     }
 }
 
@@ -392,6 +425,16 @@ pub(crate) fn each_in(
         }
         module.slot = part;
     }
+}
+
+/// The bytes that the data entries of `modules`, and of the parts their slots
+/// hold, take in a patch file.
+pub fn data_len(modules: &[PatchModule]) -> usize {
+    let entries = modules.iter().flat_map(|module| {
+        let held = module.slot.iter().flat_map(|slot| slot.held.values());
+        module.data.values().chain(held.flat_map(|held| held.data.values()))
+    });
+    entries.map(PatchData::text_len).sum()
 }
 
 /// Takes the audio out of `modules` and of the parts their slots hold: the
@@ -493,23 +536,43 @@ impl Patch {
         });
     }
 
-    /// Refuses what is past [`MAX_ALL_RAW_DATA`]: every save and every autosave
-    /// writes all of it.
-    pub(crate) fn limit_raw_data(&mut self) {
+    /// Reads each entry of a patch that was just parsed, with `read`. What is
+    /// past [`MAX_ALL_RAW_DATA`] is refused, and not looked at: reading an entry
+    /// goes over its text several times, and every save and every autosave
+    /// writes all of it. The shortest entries go first, so audio, which is a
+    /// file name, stays.
+    pub(crate) fn read_data(&mut self, read: impl Fn(&RawData) -> PatchData) {
+        let mut lengths = Vec::new();
+        self.each_data(|_, _, entry| lengths.push(entry.text_len()));
+        let mut order: Vec<usize> = (0..lengths.len()).collect();
+        order.sort_by_key(|&i| lengths[i]);
         let mut left = MAX_ALL_RAW_DATA;
-        self.each_data(|_, _, entry| {
-            let length = match entry {
-                PatchData::Buffer(buffer) => buffer.text.as_ref().map_or(0, |text| text.len()),
-                PatchData::Raw(raw) => raw.text.len(),
-                PatchData::Refused(_) => 0,
+        let mut fits = vec![false; lengths.len()];
+        for i in order {
+            let Some(rest) = left.checked_sub(lengths[i]) else {
+                break;
             };
-            match left.checked_sub(length) {
-                Some(rest) => left = rest,
-                // Known, so it needs no text.
-                None if let PatchData::Buffer(buffer) = entry => buffer.text = None,
-                None => *entry = PatchData::Refused(Refusal::TooMuch),
-            }
+            left = rest;
+            fits[i] = true;
+        }
+        let mut fits = fits.into_iter();
+        self.each_data(|_, _, entry| {
+            let fits = fits.next().unwrap_or(false);
+            *entry = match entry {
+                PatchData::Raw(raw) if fits => read(raw),
+                _ => PatchData::Refused(Refusal::TooMuch),
+            };
         });
+    }
+
+    /// The bytes that the data entries of this patch take in a patch file, for
+    /// what adds to a patch to stay within [`MAX_ALL_RAW_DATA`].
+    pub fn data_len(&self) -> usize {
+        let definitions = self.subpatches.values().map(|definition| &definition.modules);
+        std::iter::once(&self.modules)
+            .chain(definitions)
+            .map(|modules| data_len(modules))
+            .sum()
     }
 
     /// Takes out what a file does not write, and puts a short word in the

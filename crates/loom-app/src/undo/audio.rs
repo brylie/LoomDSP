@@ -202,8 +202,7 @@ impl Step {
                     places.insert(place.to_string());
                     held.audio = None;
                     if let Some((base, file)) = file {
-                        held.file.clone_from(file);
-                        held.base = Some(Arc::clone(base));
+                        entry.set_file_in(Arc::clone(base), file);
                     }
                 });
             }

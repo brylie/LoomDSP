@@ -37,7 +37,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 pub mod data;
-pub use data::{DataPlace, MAX_RAW_DATA, PatchBuffer, PatchData, Refusal, drop_audio};
+pub use data::{DataPlace, MAX_ALL_RAW_DATA, MAX_RAW_DATA, PatchBuffer, PatchData, Refusal, data_len, drop_audio};
 mod level;
 mod prepare;
 pub use prepare::PreparedPatch;
@@ -571,7 +571,7 @@ impl Patch {
     /// Parses RON text and migrates it to the current version.
     pub fn from_ron(text: &str) -> Result<Self, PatchError> {
         let mut patch: Patch = ron::from_str(text)?;
-        patch.limit_raw_data();
+        patch.read_data(PatchData::from_raw);
         patch.migrate()
     }
 
