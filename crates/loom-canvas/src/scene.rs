@@ -523,14 +523,18 @@ pub struct FrameView {
 /// [`MIN_COLUMNS`].
 pub fn tile_size(inputs: usize, outputs: usize, panel_width: u8, panel_height: u8) -> Size {
     let units = panel_width.max(2 * LABEL_COLUMNS).max(MIN_COLUMNS);
-    let ports = inputs.max(outputs) as f32 * ROW;
+    let height = (content_height(inputs.max(outputs), panel_height) / GRID).ceil() * GRID;
+    Size::new(f32::from(units) * GRID, height)
+}
+
+/// The height a tile's parts take, before it rounds up to the grid.
+fn content_height(rows: usize, panel_height: u8) -> f32 {
     let panel = if panel_height > 0 {
         PANEL_TOP + f32::from(panel_height) * GRID
     } else {
         0.0
     };
-    let height = ((HEADER + ports + panel + PADDING) / GRID).ceil() * GRID;
-    Size::new(f32::from(units) * GRID, height)
+    HEADER + rows as f32 * ROW + panel + PADDING
 }
 
 /// One module tile.
@@ -620,12 +624,16 @@ impl ModuleView {
     }
 
     /// Top-left corner of the panel: under the port rows, centred in the
-    /// tile's least width when narrower.
+    /// tile's least width when narrower. The room that comes from rounding
+    /// the tile's height up to the grid is above it, so every tile ends its
+    /// padding under its panel (visual-system.md, The layout).
     pub fn panel_origin(&self) -> Point {
-        let spare = (self.minimum_size().width - f32::from(self.panel.width) * GRID).max(0.0);
+        let least = self.minimum_size();
+        let spare = (least.width - f32::from(self.panel.width) * GRID).max(0.0);
+        let rounding = least.height - content_height(self.rows(), self.panel.height);
         Point::new(
             self.position.x + spare * 0.5,
-            self.position.y + HEADER + self.rows() as f32 * ROW + PANEL_TOP,
+            self.position.y + HEADER + self.rows() as f32 * ROW + PANEL_TOP + rounding,
         )
     }
 

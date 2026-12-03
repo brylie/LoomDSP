@@ -1158,3 +1158,29 @@ fn a_designed_panel_does_not_grow() {
     );
     assert_eq!(m.frame_bounds(1), None);
 }
+
+/// Every tile ends its padding under its panel, however many port rows it
+/// has: the room that rounding its height to the grid leaves is between the
+/// port rows and the panel (visual-system.md, The layout).
+#[test]
+fn every_tile_ends_its_padding_under_its_panel() {
+    let mut seen = std::collections::BTreeSet::new();
+    for inputs in 0..8 {
+        let tile = ModuleView {
+            inputs: vec![port("in"); inputs],
+            panel: PanelView {
+                width: 11,
+                height: 3,
+                ..Default::default()
+            },
+            ..module(1, 0.0, 0.0)
+        };
+        let origin = tile.panel_origin();
+        let above = origin.y - (tile.position.y + HEADER + tile.rows() as f32 * ROW);
+        assert!((PANEL_TOP..PANEL_TOP + GRID).contains(&above), "{inputs} rows: {above}");
+        let under = tile.bounds().y + tile.height() - (origin.y + 3.0 * GRID);
+        assert_eq!(under, PADDING, "{inputs} rows");
+        seen.insert((above * 10.0) as i32);
+    }
+    assert!(seen.len() > 1, "the room varies with the rows");
+}

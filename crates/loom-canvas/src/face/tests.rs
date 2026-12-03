@@ -579,6 +579,28 @@ fn a_reduced_response_curve_fills_its_box() {
     assert_eq!(FaceLayout::reduced(rect, &face), FaceLayout::new(rect, &face));
 }
 
+/// A face as wide as its tile leaves the tile's edge whole: its well stands
+/// inside the edge at both sides, also in a face too small to draw
+/// (visual-system.md, A tile).
+#[test]
+fn a_well_stands_inside_the_tiles_edge() {
+    let edge = DARK.canvas.tile.edge;
+    let (_, face) = svf();
+    for size in [Size::new(165.0, 105.0), Size::new(2.0, 2.0)] {
+        let rect = Rect::new(Point::new(10.0, 20.0), size);
+        let (mut shapes, mut lines, mut over) = (Vec::new(), Vec::new(), Vec::new());
+        let mut lists = Picture {
+            shapes: &mut shapes,
+            lines: &mut lines,
+            over: &mut over,
+        };
+        build(rect, &face, None, &[], true, &DARK, &mut lists);
+        let [x, y, width, height] = shapes[0].rect();
+        assert_eq!((x, y, height), (10.0 + edge, 20.0, size.height));
+        assert_eq!(width, (size.width - 2.0 * edge).max(0.0));
+    }
+}
+
 /// No part of a face is white: white marks a selected module or cable, so
 /// no well, grid line, band, edge, handle, or curve is the selection white
 /// or the text colour, and the focus ring and the thick curve are overlay,

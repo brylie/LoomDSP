@@ -171,6 +171,41 @@ fn a_limit_is_an_orange_bracket() {
     assert_eq!(orange, 3);
 }
 
+/// No still mark reaches down into the tick labels' row: a bracket's foot
+/// and Divide's guard line end at the ticks' ends, and a bracket keeps its
+/// height. Letters are no taller than the size's capitals, about 0.72 of it.
+#[test]
+fn no_still_mark_meets_a_tick_label() {
+    let style = &loom_style::DARK;
+    let layout = layout();
+    let size = crate::tile_text::LABEL_SIZE;
+    for (brackets, handles) in [(true, vec![handle_place(0.25, 0, 1)]), (false, Vec::new())] {
+        let picture = LinePicture {
+            brackets,
+            zone: None,
+            ..picture()
+        };
+        let mut shapes = Vec::new();
+        build(&layout, &picture, &handles, true, style, &mut shapes);
+        let letters = label_row(point(&layout, &picture, 0, 0.0)) - 0.36 * size;
+        let mut bracket = [f32::MAX, f32::MIN];
+        for shape in &shapes {
+            let [_, y, width, height] = shape.rect();
+            let (sin, cos) = shape.angle().sin_cos();
+            let half = 0.5 * (width * sin.abs() + height * cos.abs());
+            let centre = y + 0.5 * height;
+            assert!(centre + half <= letters, "{shape:?} ends over {letters}");
+            if shape.fill() == loom_ui::paint::packed(style.roles.value) {
+                bracket = [bracket[0].min(centre - half), bracket[1].max(centre + half)];
+            }
+        }
+        if brackets {
+            let tall = bracket[1] - bracket[0];
+            assert!((tall - LINE.bracket - LINE.arrow_width).abs() < 0.01, "{tall}");
+        }
+    }
+}
+
 /// No tick label meets the arrow a value past either end draws: a label
 /// at an end moves in until its box lies inside the ruler's span, and an
 /// end arrow lies past the ruler's end (navigator, #947 Checkpoint A).

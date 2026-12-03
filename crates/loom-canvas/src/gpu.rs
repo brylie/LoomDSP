@@ -378,15 +378,28 @@ impl Geometry {
             // Header: a rounded strip, then a square strip over its lower
             // half so only the top corners are round. Its fill is neutral,
             // the same for every family: a family shows by its icon and
-            // name (visual-system.md, Module families).
-            let header = Rect::new(module.position, Size::new(module.width(), crate::scene::HEADER));
+            // name (visual-system.md, Module families). Both stand inside
+            // the tile's edge. A header in the tile's own fill needs no
+            // strip, and with none the edge is whole at every zoom.
             let fill = style.surfaces.header;
-            shapes.push(Shape::new(header, tile.radius, fill, Color::TRANSPARENT, 0.0));
-            let lower = Rect::new(
-                Point::new(header.x, header.y + header.height * 0.5),
-                Size::new(header.width, header.height * 0.5),
-            );
-            shapes.push(Shape::new(lower, 0.0, fill, Color::TRANSPARENT, 0.0));
+            if fill != style.surfaces.tile {
+                let header = Rect::new(
+                    Point::new(bounds.x + tile.edge, bounds.y + tile.edge),
+                    Size::new(bounds.width - 2.0 * tile.edge, crate::scene::HEADER - tile.edge),
+                );
+                shapes.push(Shape::new(
+                    header,
+                    tile.radius - tile.edge,
+                    fill,
+                    Color::TRANSPARENT,
+                    0.0,
+                ));
+                let lower = Rect::new(
+                    Point::new(header.x, header.y + header.height * 0.5),
+                    Size::new(header.width, header.height * 0.5),
+                );
+                shapes.push(Shape::new(lower, 0.0, fill, Color::TRANSPARENT, 0.0));
+            }
 
             let module_ports = module
                 .inputs

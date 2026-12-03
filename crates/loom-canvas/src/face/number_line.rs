@@ -255,13 +255,13 @@ pub(crate) fn build(
         }
     }
     // Divide's guard line is part of its main mark, so it draws at the
-    // Reduced step too (#947 fixes, item 8).
+    // Reduced step too (#947 fixes, item 8). It stops over its tick's label.
     if let Some(zero) = picture.zero {
         let x = layout.at(zero, 0.0).x;
         shapes.push(Shape::new(
             Rect::new(
                 Point::new(x - line.guard_width * 0.5, plot.y),
-                Size::new(line.guard_width, plot.height),
+                Size::new(line.guard_width, floor(layout, picture) - plot.y),
             ),
             0.0,
             style.roles.warning,
@@ -298,22 +298,25 @@ pub(crate) fn build(
 
 /// A limit as an orange bracket across the axis (G25): a bar the bracket's
 /// height, and two short arms pointing in, toward the other limit. Which
-/// way is in comes from the place: the left half points right.
+/// way is in comes from the place: the left half points right. Its foot is
+/// at the ticks' ends, so it never meets a tick's label, and the rest of its
+/// height stands above the axis.
 fn bracket(layout: &FaceLayout, place: HandlePlace, style: &Style, shapes: &mut Vec<Shape>) {
     let line = &LINE;
     let centre = layout.handle_centre(place);
-    let half = line.bracket * 0.5;
+    let foot = centre.y + TICK;
+    let top = foot - line.bracket;
     let width = line.arrow_width;
     let inward = if place.x < 0.5 { 1.0 } else { -1.0 };
     let arm = line.arrow_head;
     let colour = style.roles.value;
     shapes.push(segment(
-        Point::new(centre.x, centre.y - half),
-        Point::new(centre.x, centre.y + half),
+        Point::new(centre.x, top),
+        Point::new(centre.x, foot),
         width,
         colour,
     ));
-    for y in [centre.y - half, centre.y + half] {
+    for y in [top, foot] {
         shapes.push(segment(
             Point::new(centre.x, y),
             Point::new(centre.x + inward * arm, y),
@@ -509,6 +512,13 @@ pub fn shown_tick_labels<'a>(
             })
         })
         .map(|(text, anchor, _)| (text, anchor))
+}
+
+/// The lowest a still mark of the plot may reach: the end of the lowest
+/// ruler's ticks, over their labels.
+fn floor(layout: &FaceLayout, picture: &LinePicture) -> f32 {
+    let last = picture.rulers.len().saturating_sub(1);
+    point(layout, picture, last, 0.0).y + TICK
 }
 
 /// The y of the tick labels' row under an axis point `at`.
