@@ -1478,3 +1478,34 @@ fn a_refresh_of_live_marks_is_a_live_change() {
     );
     assert_ne!(values.steady_generation(), steady);
 }
+
+/// A knob's range arc stays inside its cell, so a face or a list over it
+/// covers none of it, and its focus ring ends over the letters of its
+/// caption.
+#[test]
+fn a_knobs_range_arc_stays_in_its_cell() {
+    let style = &loom_style::DARK;
+    let cell = Rect::new(Point::ORIGIN, Size::new(3.0 * GRID, 3.0 * GRID));
+    let centre = knob_centre(cell, style);
+    let knob = &style.canvas.knob;
+    let reach = knob.range_radius + knob.range_arc * 0.5;
+    assert!(centre.y >= reach && centre.x >= reach, "{centre:?} {reach}");
+    let drawn = knob_drawn(cell, style);
+    assert!(drawn.y >= -1.0, "the live dot {drawn:?}");
+    let letters = knob.caption - 0.33 * crate::tile_text::LABEL_SIZE;
+    assert!(centre.y + knob.focus_bottom + 1.0 <= letters, "{letters}");
+}
+
+/// A toggle and a light beside knobs stand level with the dials, and in a
+/// cell of their own height in its top row (panels.md, A given size).
+#[test]
+fn a_toggle_and_a_light_beside_knobs_are_level_with_them() {
+    let style = &loom_style::DARK;
+    let tall = Rect::new(Point::ORIGIN, Size::new(3.0 * GRID, 3.0 * GRID));
+    let own = Rect::new(Point::ORIGIN, Size::new(3.0 * GRID, 2.0 * GRID));
+    let dial = knob_centre(tall, style).y;
+    assert!((toggle_track(tall, style).center_y() - dial).abs() < 0.01);
+    assert_eq!(light_centre(tall, style).y, dial);
+    assert!(toggle_track(own, style).center_y() < GRID);
+    assert!(light_centre(own, style).y < GRID);
+}

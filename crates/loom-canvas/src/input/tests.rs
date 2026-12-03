@@ -260,19 +260,20 @@ fn a_control_focused_by_keyboard_has_a_ring_clear_of_its_caption() {
     };
     let overlay = canvas.overlay(&tabbed, &LinesCache::default());
     assert_eq!(overlay.shapes.len(), unfocused + 1);
-    // The ring stays above the caption, where the value shows.
+    // The ring stays above the letters of the caption, where the value
+    // shows: they reach a third of their size above the line's middle.
     let ring = overlay.shapes.last().unwrap().rect();
     let module = &scene.modules()[0];
     let mut caption = None;
     tile_text::for_each(module, &loom_style::DARK, |item| {
         if item.kind == TextKind::Caption(0) {
-            caption = Some(item.bounds());
+            caption = Some(item.anchor.y - 0.33 * item.size);
         }
     });
-    let caption = caption.unwrap();
+    let letters = caption.unwrap();
     assert!(
-        ring[1] + ring[3] <= caption.y,
-        "ring {ring:?} clear of caption {caption:?}"
+        ring[1] + ring[3] + 1.0 <= letters,
+        "ring {ring:?} 1 clear of letters from {letters}"
     );
     // Focus from a click or a drag shows no ring (#92).
     let clicked = CanvasInput {
@@ -3434,10 +3435,10 @@ fn a_zero_length_arc_still_takes_a_depth_drag() {
 fn the_range_ring_shows_the_resize_cursor_above_the_cell() {
     let (scene, values) = modulated_scene();
     let rect = scene.module(2).unwrap().widget_bounds(0).unwrap();
-    // On the ring, just above the cell: the hit test finds the tile.
-    let (centre, distance) = crate::controls::knob_range_ring(rect, &loom_style::DARK);
-    let above = Point::new(centre.x, centre.y - distance);
-    assert!(above.y < rect.y, "the point should be above the cell");
+    // On the ring's outer part, just above the cell: the hit test finds
+    // the tile.
+    let (centre, _) = crate::controls::knob_range_ring(rect, &loom_style::DARK);
+    let above = Point::new(centre.x, rect.y - 0.5);
     let none = BTreeSet::new();
     let cursor_at = |canvas: &CanvasModel<'_>| {
         let mut state = CanvasInput::default();

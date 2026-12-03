@@ -1135,8 +1135,8 @@ fn env_depth(ui: &Ui) -> f32 {
         .depth
 }
 
-/// A press on the ring of a modulated knob, at its side and at its top
-/// edge above the knob's cell, drags depth: up raises it. A press on
+/// A press on the ring of a modulated knob, at its side and at its top,
+/// drags depth: up raises it. A press on
 /// the knob's body turns the knob and leaves the depth (#217).
 #[test]
 fn the_range_ring_takes_a_depth_drag_at_its_side_and_top() {
@@ -1151,11 +1151,6 @@ fn the_range_ring_takes_a_depth_drag_at_its_side_and_top() {
             .params[0]
     };
     let (centre, radius) = ui.range_ring(4, "cutoff");
-    let cell = {
-        let rect = ui.control_bounds(4, "cutoff");
-        ui.canvas().to_window(Point::new(rect.x, rect.y))
-    };
-
     // 20 pixels up is a tenth of the range, as on the knob.
     let side = Point::new(centre.x + radius, centre.y);
     ui.drag(side, Point::new(side.x, side.y - 20.0), 4);
@@ -1163,10 +1158,6 @@ fn the_range_ring_takes_a_depth_drag_at_its_side_and_top() {
     assert!((after_side - (start + 0.1)).abs() < 1e-4, "{start} -> {after_side}");
 
     let top = Point::new(centre.x, centre.y - radius);
-    assert!(
-        top.y < cell.y,
-        "the top of the ring {top:?} is above the cell at {cell:?}"
-    );
     ui.drag(top, Point::new(top.x, top.y - 20.0), 4);
     let after_top = env_depth(&ui);
     assert!(

@@ -74,7 +74,8 @@ pub(crate) const CANVAS: Canvas = Canvas {
         focus_corner: 12.22,
         range_press_inside: 1.83,
         range_press_outside: 3.67,
-        lift: 1.22,
+        drop: 1.28,
+        caption: 36.28,
     },
     clock_mark: ClockMark {
         long: 3.5,
@@ -130,7 +131,7 @@ pub(crate) const CANVAS: Canvas = Canvas {
         plot_inset: [5.0, 3.75],
         preview_inset: 2.5,
         exposed_inset: 1.75,
-        dot_inset: 3.0,
+        dot_inset: [6.0, 3.0],
         toggle_dot_away: 4.25,
         knob_dot_below: 0.5,
         bar_width: 2.0,

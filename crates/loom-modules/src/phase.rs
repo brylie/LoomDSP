@@ -448,7 +448,7 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
         &[
             Widget::face(0, 0, LINE_COLUMNS, RING_TWO_ROWS, &SCALE_FACE),
             Widget::number(0, RING_TWO_ROWS, "multiply"),
-            Widget::number(5, RING_TWO_ROWS, "divide"),
+            Widget::number(6, RING_TWO_ROWS, "divide"),
         ],
     ),
     displays: &[],

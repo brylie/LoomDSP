@@ -618,7 +618,23 @@ fn refuses_panels_that_do_not_fit() {
         ),
         (
             with_panel!(9, 3, [Widget::knob(0, 0, "level").wide(6)]),
-            "only a number or a select list can be given a width",
+            "only a number, a select list, or a vertical fader can be given a width",
+        ),
+        (
+            with_panel!(9, 4, [Widget::fader_horizontal(0, 0, "level").wide(7)]),
+            "only a number, a select list, or a vertical fader can be given a width",
+        ),
+        (
+            with_panel!(9, 6, [Widget::fader(0, 0, "level").wide(1)]),
+            "a given width is at least its kind's own width",
+        ),
+        (
+            with_panel!(9, 3, [Widget::knob(0, 0, "level").beside_knobs()]),
+            "only a toggle or a light can stand beside knobs",
+        ),
+        (
+            with_panel!(9, 2, [Widget::toggle(0, 0, "on").beside_knobs()]),
+            "`on` (Toggle): outside the panel",
         ),
         (
             with_panel!(9, 2, [Widget::select(0, 0, "slope").wide(5)]),

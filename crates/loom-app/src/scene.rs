@@ -286,7 +286,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 hidden: false,
                 exposed: false,
                 inert: false,
-                given_size: w.width.map(|width| (width, d.widget_size(w).1)),
+                given_size: (w.width.is_some() || w.beside_knobs).then(|| d.widget_size(w)),
             }
         })
         .collect();

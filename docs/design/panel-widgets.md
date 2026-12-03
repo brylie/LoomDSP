@@ -183,6 +183,8 @@ Implemented ([panels.md](panels.md#module-panels-on-tiles-m1)). Listed here as t
 
 ### Fader
 
+A vertical fader on a built-in panel can be wider than its own 2 units ([a given size](panels.md#a-given-size)), so its value has room and it stands over a toggle of 3: the Mixer's four strips.
+
 **Status:** Implemented on the test modules. Typed values are in [Typing a value](#typing-a-value).
 
 A straight track with a handle, vertical or horizontal. Same binding, mapping, and gestures as a knob.

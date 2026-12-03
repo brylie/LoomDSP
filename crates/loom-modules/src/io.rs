@@ -136,7 +136,7 @@ pub static AUDIO_IN: ModuleDescriptor = ModuleDescriptor {
         &[
             loom_core::Widget::select(0, 0, "pair").wide(7),
             loom_core::Widget::knob(2, 2, "gain"),
-            loom_core::Widget::toggle(7, 2, "mute"),
+            loom_core::Widget::toggle(7, 2, "mute").beside_knobs(),
             loom_core::Widget::light(7, 0, "active"),
         ],
     ),

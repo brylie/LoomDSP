@@ -539,8 +539,8 @@ pub static CONTROLLER_IN: ModuleDescriptor = ModuleDescriptor {
             Widget::select(0, 0, "source"),
             // Shown only for the Controller source (ADR-0030).
             Widget::number(6, 0, "controller"),
-            Widget::knob(0, 2, "channel"),
-            Widget::knob(3, 2, "smoothing"),
+            Widget::knob(2, 2, "channel"),
+            Widget::knob(6, 2, "smoothing"),
         ],
     ),
     displays: &[],

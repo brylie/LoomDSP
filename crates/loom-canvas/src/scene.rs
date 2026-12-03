@@ -327,8 +327,8 @@ pub struct WidgetView {
     /// control, so Tab, the arrow keys, and the pointer pass it by
     /// (sub-patches.md, Empty slots).
     pub inert: bool,
-    /// The size a designed panel gave a widget that can grow, in grid
-    /// units, or `None` for its kind's own.
+    /// The size a module's own panel gave a widget, or a designed panel gave
+    /// one that can grow, in grid units, or `None` for its kind's own.
     pub given_size: Option<(u8, u8)>,
 }
 

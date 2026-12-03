@@ -133,11 +133,11 @@ fn builds_one_instance_per_item() {
     );
     let geometry = Geometry::build(&scene, &loom_style::DARK);
     assert_eq!(geometry.cables.len(), 1);
-    // Four shapes per tile (its shadow, body, and two header strips), no
-    // bars (the titles are empty), and one marker per port.
-    assert_eq!(geometry.shapes.len(), 2 * 4 + 6);
-    assert_eq!(geometry.tiles, 2 * 4);
-    assert_eq!(geometry.markers(), 2 * 4);
+    // Two shapes per tile (its shadow and body; the header is the tile's own
+    // fill), no bars (the titles are empty), and one marker per port.
+    assert_eq!(geometry.shapes.len(), 2 * 2 + 6);
+    assert_eq!(geometry.tiles, 2 * 2);
+    assert_eq!(geometry.markers(), 2 * 2);
     assert_eq!(geometry.key.generations[0], scene.generation());
 }
 
@@ -548,12 +548,13 @@ fn every_header_is_neutral() {
         outputs: vec![port()],
         panel: Default::default(),
     };
-    let strips = |style: &loom_style::Style, icon| -> Vec<([f32; 4], [f32; 4])> {
+    let strips = |style: &loom_style::Style, icon| -> Vec<[f32; 4]> {
         Geometry::build(&Scene::new(vec![module(1, icon)], Vec::new()), style)
             .shapes
             .iter()
+            .filter(|shape| shape.fill() == packed(style.surfaces.header))
             .filter(|shape| shape.rect()[1] + shape.rect()[3] <= crate::scene::HEADER)
-            .map(|shape| (shape.rect(), shape.fill()))
+            .map(Shape::rect)
             .collect()
     };
     let sources = strips(&style, Some("sources"));
@@ -562,11 +563,13 @@ fn every_header_is_neutral() {
     assert_eq!(sources, interface, "the same for every family");
     let (left, edge) = (300.0, style.canvas.tile.edge);
     let right = left + module(1, None).width();
-    for ([x, y, width, _], fill) in sources {
-        assert_eq!(fill, packed(style.surfaces.header));
+    for [x, y, width, _] in sources {
         assert!(x >= left + edge && y >= edge && x + width <= right - edge);
     }
-    assert!(strips(&loom_style::DARK, None).is_empty(), "nothing covers the edge");
+    assert!(
+        strips(&loom_style::DARK, Some("sources")).is_empty(),
+        "nothing covers the edge"
+    );
 }
 
 /// Every icon's coverage at `side` physical pixels, with a margin of four

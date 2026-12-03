@@ -686,7 +686,7 @@ pub static CONVERT: ModuleDescriptor = ModuleDescriptor {
         TWO_LINE_ROWS + 2,
         &[
             Widget::face(0, 0, LINE_COLUMNS, TWO_LINE_ROWS, &CONVERT_FACE),
-            Widget::select(0, TWO_LINE_ROWS, "mode"),
+            Widget::select(2, TWO_LINE_ROWS, "mode").wide(7),
         ],
     ),
     displays: &[],

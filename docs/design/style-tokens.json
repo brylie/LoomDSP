@@ -1167,10 +1167,20 @@
           }
         }
       },
-      "lift": {
+      "drop": {
         "$type": "dimension",
-        "$value": { "value": 1.22, "unit": "px" },
-        "$description": "How far above the top of its cell's second row the dial's centre sits.",
+        "$value": { "value": 1.28, "unit": "px" },
+        "$description": "How far below the top of its cell's second row the dial's centre sits, so its range arc stays in its cell and its focus ring clear of the caption.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "caption": {
+        "$type": "dimension",
+        "$value": { "value": 36.28, "unit": "px" },
+        "$description": "How far below the top of its cell its caption's line is centred.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "spacing"
@@ -1657,12 +1667,25 @@
         }
       },
       "dot_inset": {
-        "$type": "dimension",
-        "$value": { "value": 3, "unit": "px" },
-        "$description": "A modulation dot in a cell's top right corner, in from it.",
-        "$extensions": {
-          "org.loomdsp": {
-            "kind": "spacing"
+        "$description": "A modulation dot in a cell's top right corner, in from its right side and its top. A toggle's is as far from the right at least.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 6, "unit": "px" },
+          "$description": "A modulation dot in a cell's top right corner, in from its right side and its top. A toggle's is as far from the right at least.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "spacing"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 3, "unit": "px" },
+          "$description": "A modulation dot in a cell's top right corner, in from its right side and its top. A toggle's is as far from the right at least.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "spacing"
+            }
           }
         }
       },

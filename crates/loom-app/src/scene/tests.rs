@@ -340,29 +340,18 @@ fn every_select_choice_fits_its_box() {
 /// outward.
 const LETTERS: (f32, f32, f32) = (0.33, 0.57, 0.42);
 
-/// The named exception of panels.md, Acceptance criteria: panel layout: the
-/// knob whose ring meets a low letter of the caption of the knob above it.
-/// Module, ring, caption.
-const RING_OVER_CAPTION: [(&str, &str, &str); 4] = [
-    ("loom.eq.eq", "Low gain", "Low freq"),
-    ("loom.eq.eq", "Mid gain", "Mid freq"),
-    ("loom.eq.eq", "High gain", "High freq"),
-    ("loom.eq.eq", "Mid Q", "Mid gain"),
-];
-
 /// The keyboard focus ring of a list, a number, or a knob covers no letter
 /// of the control's own words, and none of a list or a number near it, on
 /// every built-in panel, at one voice and at eight, at 100% and at 200%
 /// (panels.md, Acceptance criteria: panel layout). The ring may cover a
-/// box's outline. It meets another control's caption only where
-/// [`RING_OVER_CAPTION`] says so. The text in a list's or a number's box
+/// box's outline. It covers no letter of another control's caption. The text
+/// in a list's or a number's box
 /// stays inside the box's edge.
 #[test]
 fn no_focus_ring_covers_a_letter() {
     let style = &loom_style::DARK;
     let mut rings = 0;
     let mut boxed_values = 0;
-    let mut captions = std::collections::BTreeSet::new();
     for d in loom_modules::registry().iter() {
         for values in default_and_eight_voices(d) {
             let tile = tile_of(d, &values);
@@ -434,19 +423,12 @@ fn no_focus_ring_covers_a_letter() {
                 rings += 1;
                 for zoom in [1.0, 2.0] {
                     let width = style.chrome.focus.width / zoom;
-                    for (of, _, text, letter) in &letters {
-                        let meets = band_meets(ring, radius, width, *letter);
-                        let boxed = matches!(tile.panel.widgets[*of].kind, K::Select { .. } | K::Number { .. });
-                        if *of != index && !boxed {
-                            if meets {
-                                captions.insert((d.id, widget.label.to_string(), text.clone()));
-                            }
-                            continue;
-                        }
+                    for (_, _, text, letter) in &letters {
                         assert!(
-                            !meets,
+                            !band_meets(ring, radius, width, *letter),
                             "{} at {zoom}x: the ring of `{}` {ring:?} covers `{text}` {letter:?}",
-                            d.id, widget.label
+                            d.id,
+                            widget.label
                         );
                     }
                 }
@@ -455,11 +437,6 @@ fn no_focus_ring_covers_a_letter() {
     }
     assert!(rings > 100, "{rings} rings");
     assert!(boxed_values > 40, "{boxed_values} values in boxes");
-    let named: std::collections::BTreeSet<_> = RING_OVER_CAPTION
-        .iter()
-        .map(|(module, ring, caption)| (*module, ring.to_string(), caption.to_string()))
-        .collect();
-    assert_eq!(captions, named, "a ring meets a caption the exception does not name");
 }
 
 /// True when the band a ring draws, `width` inward from a rounded rectangle,
@@ -514,6 +491,158 @@ fn a_box_ring_stays_in_its_cell_and_off_the_tiles_edge() {
                 );
             }
         }
+    }
+}
+
+/// The controls whose longest values are cut in their caption's place while
+/// they have the focus: an octave's three decimals with its unit, and a
+/// Clock rate's dotted and triplet names. The value field and the inspector
+/// show them whole.
+const VALUES_CUT: [(&str, &str); 5] = [
+    ("loom.clock.clock", "rate"),
+    ("loom.osc.pulse", "octave"),
+    ("loom.osc.saw", "octave"),
+    ("loom.osc.sine", "octave"),
+    ("loom.osc.triangle", "octave"),
+];
+
+/// A focused control shows its value in its caption's place, and every
+/// value it can have shows whole there, on every built-in panel, but those
+/// [`VALUES_CUT`] names: no level is cut (panels.md, Panel layout,
+/// principle 8).
+#[test]
+fn a_focused_value_shows_whole() {
+    let style = &loom_style::DARK;
+    let mut cut = std::collections::BTreeSet::new();
+    let mut checked = 0;
+    for d in loom_modules::ALL {
+        let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
+        let tile = tile_of(d, &values);
+        loom_canvas::for_each_tile_text(&tile, style, |item| {
+            let loom_canvas::TextKind::Caption(index) = item.kind else {
+                return;
+            };
+            let widget = &tile.panel.widgets[index];
+            if !widget.is_control() || !widget.value_replaces_caption() {
+                return;
+            }
+            let Some(param) = d.control_param(&d.panel.widgets[index], &values) else {
+                return;
+            };
+            let spec = &d.params[param];
+            for step in 0..=200u8 {
+                let value = spec.clamp(spec.denormalize(f32::from(step) / 200.0));
+                let ranged = spec
+                    .load_range(None, value)
+                    .map_or(*spec, |(range, _)| spec.in_range(range));
+                let text = crate::param::format(&ranged, value);
+                if item.fit_value(&tile, style, &text) != text {
+                    cut.insert((d.id, spec.name));
+                }
+                checked += 1;
+            }
+        });
+    }
+    assert!(checked > 5_000, "{checked} values");
+    assert_eq!(cut, VALUES_CUT.into_iter().collect(), "controls whose values are cut");
+}
+
+/// A modulation dot stands clear of the tile's edge and of every caption,
+/// on every control of every built-in panel (panels.md, Panel layout).
+#[test]
+fn a_modulation_dot_is_clear_of_the_edge_and_the_captions() {
+    let style = &loom_style::DARK;
+    let controls = &style.canvas.controls;
+    let reach = controls.modulation_dot;
+    let edge = style.canvas.tile.edge;
+    let mut dots = 0;
+    let mut faults = Vec::new();
+    for d in loom_modules::ALL {
+        let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
+        let tile = tile_of(d, &values);
+        let mut letters = Vec::new();
+        loom_canvas::for_each_tile_text(&tile, style, |item| {
+            if matches!(item.kind, loom_canvas::TextKind::Caption(_)) {
+                let line = item.bounds();
+                let top = item.anchor.y - LETTERS.0 * item.size;
+                let size = loom_ui_core::Size::new(line.width, (LETTERS.0 + LETTERS.2) * item.size);
+                letters.push((
+                    item.content.to_string(),
+                    loom_ui_core::Rect::new(Point::new(line.x, top), size),
+                ));
+            }
+        });
+        for (index, widget) in tile.panel.widgets.iter().enumerate() {
+            if widget.hidden || !widget.is_control() || matches!(widget.kind, WidgetViewKind::Face(_)) {
+                continue;
+            }
+            let cell = tile.widget_bounds(index).unwrap();
+            let dot = loom_canvas::modulation_dot_centre(&widget.kind, cell, style);
+            dots += 1;
+            let right = tile.bounds().x + tile.width() - edge;
+            if dot.x + reach + edge > right + 0.01 {
+                faults.push(format!("{} {}: at the edge", d.id, widget.label));
+            }
+            for (text, line) in &letters {
+                let near = Point::new(
+                    dot.x.clamp(line.x, line.x + line.width),
+                    dot.y.clamp(line.y, line.y + line.height),
+                );
+                if (near.x - dot.x).hypot(near.y - dot.y) < reach {
+                    faults.push(format!("{} {}: on `{text}`", d.id, widget.label));
+                }
+            }
+        }
+    }
+    assert!(dots > 100, "{dots} dots");
+    assert!(faults.is_empty(), "{faults:#?}");
+}
+
+/// The rows that are not centred, each with its reason: most keep their
+/// columns under the row over them. Module and row.
+const ROWS_OFF_CENTRE: [(&str, u8); 6] = [
+    ("loom.dyn.dynamics", 8), // Four knobs, over the row of five.
+    ("loom.env.envelope", 5), // A centred list\'s caption would touch Shape.
+    ("loom.io.audio-in", 2),  // Gain under the list, Mute under the light.
+    ("loom.midi.note", 2),    // Voices under Mode, beside the light.
+    ("loom.voice.assign", 2), // Voices under Mode, beside the light.
+    ("loom.voice.assign", 4), // Unison under Voices.
+];
+
+/// Every row of controls is centred in its panel, as near as the grid
+/// allows: the room at its two ends differs by one unit at most. [`ROWS_OFF_CENTRE`]
+/// names the others (panels.md, Panel layout, principle 7).
+#[test]
+fn every_row_is_centred() {
+    let mut off = Vec::new();
+    for d in loom_modules::ALL {
+        for widget in d.panel.widgets {
+            let row: Vec<_> = d.panel.widgets.iter().filter(|w| w.y == widget.y).collect();
+            let left = row.iter().map(|w| w.x).min().unwrap();
+            let right = row.iter().map(|w| w.x + d.widget_size(w).0).max().unwrap();
+            let room = d.panel.width - right;
+            if left.abs_diff(room) > 1 {
+                off.push((d.id, widget.y));
+            }
+        }
+    }
+    off.sort_unstable();
+    off.dedup();
+    assert_eq!(off, ROWS_OFF_CENTRE, "rows that are not centred");
+}
+
+/// The Mixer's faders stand over their mutes (panels.md, A given size).
+#[test]
+fn the_mixers_faders_stand_over_their_mutes() {
+    let d = &loom_modules::mix::MIXER;
+    let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
+    let tile = tile_of(d, &values);
+    for strip in 0..4 {
+        let (fader, mute) = (
+            tile.widget_bounds(strip).unwrap(),
+            tile.widget_bounds(strip + 4).unwrap(),
+        );
+        assert_eq!(fader.center_x(), mute.center_x());
     }
 }
 

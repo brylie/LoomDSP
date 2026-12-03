@@ -122,7 +122,7 @@ pub static CLOCK: ModuleDescriptor = ModuleDescriptor {
             ),
             Widget::knob(1, crate::phase::RING_ONE_ROWS, "rate"),
             Widget::knob(4, crate::phase::RING_ONE_ROWS, "width"),
-            Widget::light(7, crate::phase::RING_ONE_ROWS, "fired"),
+            Widget::light(7, crate::phase::RING_ONE_ROWS, "fired").beside_knobs(),
         ],
     ),
     displays: &[DisplaySpec {

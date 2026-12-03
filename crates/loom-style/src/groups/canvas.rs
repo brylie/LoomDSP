@@ -236,9 +236,12 @@ crate::group! {
         range_press_inside: Spacing,
         /// How far past the range arc a press may land and still take it.
         range_press_outside: Spacing,
-        /// How far above the top of its cell's second row the dial's
-        /// centre sits.
-        lift: Spacing,
+        /// How far below the top of its cell's second row the dial's
+        /// centre sits, so its range arc stays in its cell and its focus
+        /// ring clear of the caption.
+        drop: Spacing,
+        /// How far below the top of its cell its caption's line is centred.
+        caption: Spacing,
     }
 }
 
@@ -336,8 +339,9 @@ crate::group! {
         preview_inset: Spacing,
         /// The exposed mark, in from the cell's top left corner.
         exposed_inset: Spacing,
-        /// A modulation dot in a cell's top right corner, in from it.
-        dot_inset: Spacing,
+        /// A modulation dot in a cell's top right corner, in from its right
+        /// side and its top. A toggle's is as far from the right at least.
+        dot_inset: [Spacing; 2],
         /// A toggle's modulation dot, right of its track.
         toggle_dot_away: Spacing,
         /// A knob's modulation dot, below its ring.

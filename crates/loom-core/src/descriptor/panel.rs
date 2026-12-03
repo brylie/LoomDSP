@@ -58,13 +58,28 @@ pub struct Widget {
     /// How wide it is, in grid units, when it is not its kind's own width.
     /// Set with [`Widget::wide`].
     pub width: Option<u8>,
+    /// Whether it is as tall as the knobs beside it, [`KNOB_ROWS`] rows,
+    /// and not its kind's own height. Set with [`Widget::beside_knobs`].
+    pub beside_knobs: bool,
 }
 
+/// How many rows a knob takes, and a toggle or a light beside knobs.
+pub const KNOB_ROWS: u8 = 3;
+
 impl Widget {
-    /// This widget, `width` grid units wide: a number or a select list as
-    /// wide as what it lines up with.
+    /// This widget, `width` grid units wide: a number, a select list, or a
+    /// vertical fader as wide as what it lines up with (panels.md, A given
+    /// size).
     pub const fn wide(mut self, width: u8) -> Self {
         self.width = Some(width);
+        self
+    }
+
+    /// This toggle or light, as tall as the knobs beside it, so its switch
+    /// or lamp and its caption stand level with theirs (panels.md, A given
+    /// size).
+    pub const fn beside_knobs(mut self) -> Self {
+        self.beside_knobs = true;
         self
     }
 
@@ -129,6 +144,7 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
+            beside_knobs: false,
         }
     }
 
@@ -143,6 +159,7 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
+            beside_knobs: false,
         }
     }
 
@@ -158,6 +175,7 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
+            beside_knobs: false,
         }
     }
 
@@ -173,6 +191,7 @@ impl Widget {
             caption: Some(caption),
             shown_when: None,
             width: None,
+            beside_knobs: false,
         }
     }
 
@@ -188,6 +207,7 @@ impl Widget {
             caption: Some(caption),
             shown_when: None,
             width: None,
+            beside_knobs: false,
         }
     }
 
@@ -201,6 +221,7 @@ impl Widget {
             caption: Some(caption),
             shown_when: None,
             width: None,
+            beside_knobs: false,
         }
     }
 
@@ -214,6 +235,7 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
+            beside_knobs: false,
         }
     }
 
@@ -228,6 +250,7 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
+            beside_knobs: false,
         }
     }
 
@@ -241,6 +264,7 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
+            beside_knobs: false,
         }
     }
 
@@ -255,6 +279,7 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
+            beside_knobs: false,
         }
     }
 
@@ -268,6 +293,7 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
+            beside_knobs: false,
         }
     }
 
@@ -284,6 +310,7 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
+            beside_knobs: false,
         }
     }
 
@@ -298,6 +325,7 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
+            beside_knobs: false,
         }
     }
 
@@ -311,6 +339,7 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
+            beside_knobs: false,
         }
     }
 
@@ -324,6 +353,7 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
+            beside_knobs: false,
         }
     }
 
@@ -339,6 +369,7 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
+            beside_knobs: false,
         }
     }
 
@@ -352,6 +383,7 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
+            beside_knobs: false,
         }
     }
 
@@ -366,6 +398,7 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
+            beside_knobs: false,
         }
     }
 
@@ -390,6 +423,7 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
+            beside_knobs: false,
         }
     }
 
@@ -411,6 +445,7 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
+            beside_knobs: false,
         }
     }
 
@@ -426,6 +461,7 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
+            beside_knobs: false,
         }
     }
 
@@ -443,6 +479,7 @@ impl Widget {
             caption: None,
             shown_when: None,
             width: None,
+            beside_knobs: false,
         }
     }
 
@@ -823,6 +860,7 @@ impl ModuleDescriptor {
             .param_index(widget.bind)
             .map_or(0, |index| self.params[index].options.choices.len());
         let (width, height) = widget.kind.size(choices);
+        let height = if widget.beside_knobs { KNOB_ROWS } else { height };
         (widget.width.unwrap_or(width), height)
     }
 
@@ -1113,12 +1151,20 @@ impl ModuleDescriptor {
                 return Err(name("no such display value"));
             }
             if let Some(width) = widget.width {
-                if !matches!(widget.kind, WidgetKind::Number | WidgetKind::Select) {
-                    return Err(name("only a number or a select list can be given a width"));
+                if !matches!(
+                    widget.kind,
+                    WidgetKind::Number | WidgetKind::Select | WidgetKind::Fader { vertical: true }
+                ) {
+                    return Err(name(
+                        "only a number, a select list, or a vertical fader can be given a width",
+                    ));
                 }
                 if width < widget.kind.size(0).0 {
                     return Err(name("a given width is at least its kind's own width"));
                 }
+            }
+            if widget.beside_knobs && !matches!(widget.kind, WidgetKind::Toggle | WidgetKind::Light) {
+                return Err(name("only a toggle or a light can stand beside knobs"));
             }
             let (w, h) = self.widget_size(widget);
             if u16::from(widget.x) + u16::from(w) > u16::from(panel.width)

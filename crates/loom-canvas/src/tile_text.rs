@@ -8,7 +8,7 @@
 //! Positions are anchors, as the text painter reads them: centred text is
 //! centred on its anchor, and right-aligned text ends at it.
 
-use crate::controls::{fader_drawn, knob_centre, knob_drawn, light_centre, number_box, radio_centre, select_box};
+use crate::controls::{beside_knobs, fader_drawn, knob_drawn, light_centre, number_box, radio_centre, select_box};
 use crate::scene::{GRID, HEADER, ModuleView, PortRef, WidgetViewKind, fit_label, text_width};
 use loom_style::{DARK, Style};
 use loom_ui::paint::Align;
@@ -515,7 +515,8 @@ fn centre_y(rect: Rect, i: usize, style: &Style) -> f32 {
 /// Where a widget's caption sits, as the vertical centre of its text.
 fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
     match kind {
-        WidgetViewKind::Knob { .. } => knob_centre(rect, style).y + 1.5 * GRID,
+        WidgetViewKind::Knob { .. } => rect.y + style.canvas.knob.caption,
+        WidgetViewKind::Toggle | WidgetViewKind::Light if beside_knobs(rect) => rect.y + style.canvas.knob.caption,
         WidgetViewKind::Fader { vertical: true, .. } | WidgetViewKind::Range { vertical: true, .. } => {
             rect.y + rect.height - GRID * 0.5
         }

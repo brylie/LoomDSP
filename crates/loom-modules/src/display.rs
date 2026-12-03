@@ -182,7 +182,7 @@ pub static XY: ModuleDescriptor = ModuleDescriptor {
             Widget::xy_scope(0, 0, "x_out", "y_out").captioned(""),
             Widget::select(0, 6, "range"),
             Widget::knob(0, 8, "time"),
-            Widget::toggle(3, 8, "rotate"),
+            Widget::toggle(3, 8, "rotate").beside_knobs(),
         ],
     ),
     displays: &[],
@@ -364,7 +364,7 @@ pub static SCOPE: ModuleDescriptor = ModuleDescriptor {
         &[
             Widget::scope(0, 0, "out"),
             Widget::knob(0, 5, "window"),
-            Widget::toggle(3, 5, "auto"),
+            Widget::toggle(3, 5, "auto").beside_knobs(),
             Widget::knob(6, 5, "level"),
         ],
     ),

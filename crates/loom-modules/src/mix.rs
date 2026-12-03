@@ -110,10 +110,10 @@ pub static MIXER: ModuleDescriptor = ModuleDescriptor {
         &[
             // Each strip is labelled once, by its number (principle 10).
             // Faders, so the four levels compare at a glance.
-            Widget::fader(0, 0, "level1").captioned("1"),
-            Widget::fader(3, 0, "level2").captioned("2"),
-            Widget::fader(6, 0, "level3").captioned("3"),
-            Widget::fader(9, 0, "level4").captioned("4"),
+            Widget::fader(0, 0, "level1").wide(3).captioned("1"),
+            Widget::fader(3, 0, "level2").wide(3).captioned("2"),
+            Widget::fader(6, 0, "level3").wide(3).captioned("3"),
+            Widget::fader(9, 0, "level4").wide(3).captioned("4"),
             Widget::toggle(0, 6, "mute1").captioned(""),
             Widget::toggle(3, 6, "mute2").captioned(""),
             Widget::toggle(6, 6, "mute3").captioned(""),
