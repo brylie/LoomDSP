@@ -136,9 +136,12 @@ pub fn display_description(graph: &Graph, hierarchy: &Hierarchy, instance: Modul
 /// A display widget, by its tile and its place there.
 pub type DisplayWidget = (u32, usize);
 
-/// What each display widget on a sub-patch's surface shows: the member it
-/// names inside its sub-patch, and the item.
-pub type SurfaceDisplays = BTreeMap<DisplayWidget, (u32, ItemRef)>;
+/// What a display widget on a sub-patch's surface shows: the member it names
+/// inside its sub-patch, the item, and the name it is exposed as.
+pub type SurfaceShown = ((u32, ItemRef), String);
+
+/// What each display widget on a sub-patch's surface shows.
+pub type SurfaceDisplays = BTreeMap<DisplayWidget, SurfaceShown>;
 
 /// Every display on every sub-patch's surface.
 pub fn surface_displays(graph: &Graph, hierarchy: &Hierarchy) -> SurfaceDisplays {
@@ -148,7 +151,8 @@ pub fn surface_displays(graph: &Graph, hierarchy: &Hierarchy) -> SurfaceDisplays
             if let Some(display) = surface_display(graph, hierarchy, instance, index, item)
                 && let Some(exposed) = hierarchy.exposed_item(instance, item)
             {
-                displays.insert(display.key, (exposed.module, exposed.item.clone()));
+                let shows = (exposed.module, exposed.item.clone());
+                displays.insert(display.key, (shows, exposed.name.clone()));
             }
         }
     }
@@ -157,17 +161,30 @@ pub fn surface_displays(graph: &Graph, hierarchy: &Hierarchy) -> SurfaceDisplays
 
 /// Where each display widget of the surfaces `before` is on the surfaces
 /// `now`. A widget's place is no name for it: exposing or removing another
-/// item moves the ones after it. `None` for one that is gone. One that is on
-/// no surface is a module's, and stays.
+/// item moves the ones after it. One item can be exposed under several names,
+/// each with a widget of its own, so the name tells them apart; a widget
+/// whose name is gone is the first that shows its item under a new one.
+/// `None` for one that is gone. One that is on no surface is a module's, and
+/// stays.
 pub fn moves(
     before: &SurfaceDisplays,
     now: &SurfaceDisplays,
 ) -> impl Fn(DisplayWidget) -> Option<DisplayWidget> + use<> {
-    let places: BTreeMap<_, _> = now.iter().map(|(&widget, shows)| ((widget.0, shows), widget)).collect();
-    let moved: BTreeMap<_, _> = before
+    let mut places: BTreeMap<_, _> = now.iter().map(|(&widget, shows)| ((widget.0, shows), widget)).collect();
+    let mut moved: BTreeMap<_, _> = before
         .iter()
-        .map(|(&widget, shows)| (widget, places.get(&(widget.0, shows)).copied()))
+        .map(|(&widget, shows)| (widget, places.remove(&(widget.0, shows))))
         .collect();
+    let mut left: BTreeMap<_, Vec<_>> = BTreeMap::new();
+    for ((tile, (item, _)), widget) in places.into_iter().rev() {
+        left.entry((tile, item)).or_default().push(widget);
+    }
+    for (widget, (item, _)) in before {
+        let place = moved.entry(*widget).or_default();
+        if place.is_none() {
+            *place = left.get_mut(&(widget.0, item)).and_then(Vec::pop);
+        }
+    }
     move |widget| moved.get(&widget).copied().unwrap_or(Some(widget))
 }
 

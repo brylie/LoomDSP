@@ -101,6 +101,18 @@ impl ScopeTraces {
         }
     }
 
+    /// Moves each trace to the scope `to` returns for it, and forgets one it
+    /// returns none for.
+    pub fn follow(&mut self, to: impl Fn((u32, usize)) -> Option<(u32, usize)>) {
+        if self.traces.keys().any(|&scope| to(scope) != Some(scope)) {
+            self.traces = std::mem::take(&mut self.traces)
+                .into_iter()
+                .filter_map(|(scope, trace)| Some((to(scope)?, trace)))
+                .collect();
+            self.bump();
+        }
+    }
+
     /// Keeps only the traces `keep` returns true for.
     pub fn retain(&mut self, mut keep: impl FnMut(u32, usize) -> bool) {
         let before = self.traces.len();

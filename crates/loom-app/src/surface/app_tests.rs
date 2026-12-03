@@ -283,6 +283,79 @@ fn a_clip_light_follows_its_meter_on_the_surface() {
     );
 }
 
+/// Two meters on one output keep their own clip lights when the widgets move,
+/// and one whose name changed keeps its light too.
+#[test]
+fn two_meters_on_one_output_keep_their_own_clip_lights() {
+    let two = KIT.replace(
+        "Exposed(name: \"Attack\"",
+        "Exposed(name: \"Meter B\", module: 3, output: \"out\"),\n Exposed(name: \"Attack\"",
+    );
+    let mut app = app_of(&two);
+    let kit = at(&app, &[1]);
+    let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![kit])));
+    let place = |app: &App, name: &str| (kit, widget(app, kit, name));
+    for lit_one in ["Meter", "Meter B"] {
+        let meter = place(&app, lit_one);
+        clip(&mut app, meter);
+        let item = app.session.hierarchy.exposed_index(ModuleId(kit), "Level").unwrap();
+        let _ = app.send(Message::Inspector(crate::inspector::Message::Unexpose {
+            module: kit,
+            index: item.0,
+        }));
+        assert_ne!(place(&app, lit_one), meter, "the widgets moved");
+        for name in ["Meter", "Meter B"] {
+            assert_eq!(lit(&app, place(&app, name)), name == lit_one, "{name}, {lit_one} lit");
+        }
+        let _ = app.send(Message::Undo);
+        let meter = place(&app, lit_one);
+        let _ = app.send(Message::Canvas(CanvasEvent::ClearClip {
+            module: meter.0,
+            widget: meter.1,
+        }));
+    }
+}
+
+/// A widget goes with its name, then with its item under another name, and
+/// then nowhere.
+#[test]
+fn a_display_is_followed_by_its_name_and_then_by_its_item() {
+    let out = || loom_patch::ItemRef::output("out");
+    let displays = |shown: &[(usize, u32, &str)]| -> super::SurfaceDisplays {
+        (shown.iter())
+            .map(|&(index, module, name)| ((7, index), ((module, out()), name.to_string())))
+            .collect()
+    };
+    let before = displays(&[(0, 3, "A"), (1, 3, "B"), (2, 4, "C")]);
+    let moved = super::moves(&before, &displays(&[(0, 4, "Renamed"), (1, 3, "B")]));
+    let to = [0, 1, 2].map(|index| moved((7, index)));
+    assert_eq!(to, [None, Some((7, 1)), Some((7, 0))]);
+    let moved = super::moves(&before, &displays(&[(0, 3, "B"), (1, 3, "New")]));
+    let to = [0, 1, 2].map(|index| moved((7, index)));
+    assert_eq!(to, [Some((7, 1)), Some((7, 0)), None]);
+    assert_eq!(moved((1, 0)), Some((1, 0)), "a module's own display stays");
+}
+
+/// A scope keeps its trace when the widgets move: a steady signal sends no
+/// new one, so the old one must not be lost.
+#[test]
+fn a_trace_follows_its_scope_on_the_surface() {
+    let mut app = app_of(KIT);
+    app.run_engine(48_000);
+    let kit = at(&app, &[1]);
+    let trace = |app: &App| app.session.traces.get(kit, widget(app, kit, "Wave")).cloned();
+    let (before, place) = (trace(&app), widget(&app, kit, "Wave"));
+    assert!(before.is_some());
+    let item = app.session.hierarchy.exposed_index(ModuleId(kit), "Level").unwrap();
+    let _ = app.send(Message::Inspector(crate::inspector::Message::Unexpose {
+        module: kit,
+        index: item.0,
+    }));
+    assert_ne!(widget(&app, kit, "Wave"), place, "the widget moved");
+    assert_eq!(trace(&app), before);
+    assert!(app.session.traces.get(kit, place).is_none(), "nothing is left behind");
+}
+
 /// A light keeps its own reading when the widgets move: it never shows its
 /// neighbour's until the next one arrives.
 #[test]
@@ -819,4 +892,26 @@ fn tab_passes_a_surfaces_displays() {
     let _ = ui.tap(loom_ui_core::Key::Tab, loom_ui_core::Modifiers::SHIFT);
     visited.push(name(&mut ui));
     assert_eq!(visited, ["Attack", "Decay", "Attack"]);
+}
+
+/// Make slot at the top level names the displays it takes off the front
+/// panel, which a file can hold.
+#[test]
+fn make_slot_names_the_displays_it_takes_off_the_front_panel() {
+    let text = KIT.replace(
+        "    modules: [\n        PatchModule(id: 1, kind: \"loom.struct.subpatch@1\"",
+        "    exposed: [Exposed(name: \"Glow\", module: 3, display: \"level\")],\n    modules: [\n        \
+         PatchModule(id: 3, kind: \"loom.env.envelope@1\"),\n        \
+         PatchModule(id: 1, kind: \"loom.struct.subpatch@1\"",
+    );
+    let mut app = app_of(&text);
+    let module = at(&app, &[3]);
+    let _ = app.send(Message::MakeSlot {
+        module,
+        role: "loom.role.envelope".to_string(),
+    });
+    assert_eq!(
+        app.alerts.status(),
+        "Envelope slot made. Glow was taken off the front panel: displays inside a slot can't be exposed yet."
+    );
 }

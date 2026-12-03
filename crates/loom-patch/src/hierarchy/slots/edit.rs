@@ -170,11 +170,20 @@ impl Hierarchy {
                 self.drop_exposed(&level, lid, Some(&dropped));
             }
         } else {
+            let mut displays = Vec::new();
             for entry in self.top_exposed.iter_mut().filter(|e| e.module == lid) {
-                if let Some(role_name) = entry.param().and_then(|own| state.role_param_of(own)) {
-                    entry.item = ItemRef::param(role_name);
-                    entry.module = slot_lid;
+                match entry.param() {
+                    Some(own) => {
+                        if let Some(role_name) = state.role_param_of(own) {
+                            entry.item = ItemRef::param(role_name);
+                            entry.module = slot_lid;
+                        }
+                    }
+                    None => displays.push(entry.name.clone()),
                 }
+            }
+            if !displays.is_empty() {
+                taken_off = Some(("the front panel".to_string(), displays));
             }
             self.top_exposed.retain(|e| e.module != lid);
         }
