@@ -175,7 +175,7 @@ A front-panel widget moves a parameter of a module on the canvas. The value belo
 
 ### Focus order
 
-- Keyboard focus visits the panel in reading order: top to bottom, then left to right. A frame's widgets are visited together, in reading order inside it. A widget or label beside a frame, in a row the frame covers, is visited with the frame's row: after the frame to its left. *Why:* focus follows what the eye reads, with no separate order for the player to keep up to date. *Why beside a frame is special:* a frame's title puts its top above its knobs, so a frame would come before a knob to its left in the same row.
+- Keyboard focus visits the panel in reading order: top to bottom, then left to right. A frame's widgets are visited together, in reading order inside it. A widget or label beside a frame, in a row the frame covers, is visited right after the nearest frame to its left, or with none there, right before the nearest to its right. *Why:* focus follows what the eye reads, with no separate order for the player to keep up to date. *Why beside a frame is special:* a frame's title puts its top above its knobs, so a frame would come before a knob to its left in the same row.
 
 ### Built-in module panels
 
@@ -240,7 +240,7 @@ panel: Some(Panel(
 - [ ] Moves and resizes snap to whole grid units; a drop onto another widget lands at the nearest free place (test).
 - [ ] Align left on three widgets gives them one x; Distribute horizontally gives equal gaps (test).
 - [ ] Moving a frame moves its widgets; frames cannot be placed inside frames (test).
-- [x] Focus order is reading order, with a frame's widgets together, and a row of widgets along the row (`focus_and_a_screen_reader_follow_the_panel` in `crates/loom-app/src/surface/tests.rs`, `a_row_reads_along_the_row_through_its_frames`, `widgets_beside_a_frame_read_by_rows`).
+- [x] Focus order is reading order, with a frame's widgets together, and a row of widgets along the row (`focus_and_a_screen_reader_follow_the_panel` in `crates/loom-app/src/surface/tests.rs`, `a_row_reads_along_the_row_through_its_frames`, `widgets_beside_a_frame_read_by_rows`, `a_widget_beside_staggered_frames_reads_next_to_the_nearest`).
 - [ ] Show as switches a knob to a fader and refuses a widget from another group (test).
 - [ ] Each arrange gesture is one undo step (`Ui` harness).
 - [x] Expose on a full panel is refused, and the status line says why (`a_full_panel_refuses_expose`). An edit that outgrows a panel is done, and says so (`a_full_panel_grows_for_an_edit_and_refuses_expose`).
@@ -251,15 +251,15 @@ panel: Some(Panel(
 - [x] A designed panel round-trips through the patch file; a widget bound to a missing exposed item is dropped with a status message (`a_designed_panel_round_trips`, `every_item_has_exactly_one_widget`, `a_repaired_panel_is_noted_and_saved_only_by_the_player`).
 - [ ] At the top level, the pane edits the patch's front panel and saves it with the patch (test).
 - [x] In Play, the pane's controls work as on a tile, by pointer and by keys, and what is selected on the canvas stays selected (`a_knob_in_the_pane_turns_its_parameter`, `keys_turn_and_type_in_the_pane`, `the_pane_never_changes_the_patch_itself`).
-- [x] The pane in Play works by keys alone: the Panel button, Tab through the pane, Ctrl+Tab to it, and Escape out of it (`tab_goes_through_the_pane`, `ctrl_tab_goes_through_the_pane`, `escape_leaves_the_pane_step_by_step`, `closing_from_inside_the_pane_focuses_the_button`).
+- [x] The pane in Play works by keys alone: the Panel button, Tab through the pane, Ctrl+Tab to it, and Escape out of it (`tab_goes_through_the_pane`, `ctrl_tab_goes_through_the_pane`, `escape_leaves_the_pane_step_by_step`, `escape_goes_back_to_the_canvas_control`, `closing_from_inside_the_pane_focuses_the_button`).
 - [x] A screen reader meets the pane as a region with its controls, and can turn them (`a_screen_reader_meets_the_pane`, `an_empty_panel_says_so`).
-- [x] Another level, a closed pane, and a new patch end what is held in the pane (`a_change_of_level_lets_go_of_a_held_button`, `closing_the_pane_lets_go_of_what_is_held`, `the_pane_stays_open_over_a_new_patch`).
-- [x] A light in the pane is watched only while something shows it (`only_the_open_pane_watches_its_lights`).
+- [x] Another level, a closed pane, and a new patch end what is held in the pane (`a_change_of_level_lets_go_of_a_held_button`, `closing_the_pane_lets_go_of_what_is_held`, `the_pane_stays_open_over_a_new_patch`, `a_typed_field_ends_with_its_level_and_with_the_pane`).
+- [x] A light, a meter, or a scope in the pane is read only while something shows it (`only_the_open_pane_watches_its_lights`, `only_the_open_pane_reads_its_meter_and_scope`).
 - [x] At the top level, Expose and Unexpose change the front panel, with undo and redo, and deleting the module takes its items off (`expose_at_the_top_puts_an_item_on_the_front_panel`, `deleting_a_module_takes_its_items_off_the_front_panel`, `an_exposed_item_shows_in_the_open_pane`).
 - [x] A patch plays the same in `loom render` and in the app when a value is outside the front panel's range, and the widget says so (`a_front_panel_does_not_change_how_a_file_plays`, `a_value_outside_the_front_panels_range_is_left_alone`).
 - [x] A value outside the parameter's own range is moved in when the patch opens, and the load note says so (`a_value_outside_its_parameter_is_moved_and_said`).
 - [x] A linear parameter with no unit and a narrower range from 0 up reads and takes a percent (`a_share_of_a_narrow_range_reads_as_a_percent`).
-- [x] A control in the pane is at least 24 pixels, its text at least 11, the pane leaves the canvas 400 pixels and can always be closed, and nothing overlaps at 200% zoom (`the_pane_can_be_used_and_closed_at_its_smallest`, `the_pane_fits_its_panel_and_leaves_the_canvas_room`, `nothing_in_the_pane_overlaps_at_200_percent`, `long_words_wrap_in_the_pane`).
+- [x] A control in the pane is at least 24 pixels, its text at least 11, the pane leaves the canvas 400 pixels and can always be closed, and nothing overlaps at 200% zoom (`the_pane_can_be_used_and_closed_at_its_smallest`, `the_pane_is_as_wide_as_its_panel_with_room_for_the_canvas`, `the_pane_zooms_with_the_canvas_and_stops_at_100_percent`, `the_pane_holds_together_at_200_percent`, `the_front_panels_labels_do_not_overlap_at_200_percent`, `long_words_wrap_in_the_pane`).
 - [ ] The Panel pane works by keys alone: Tab into the pane, toggle Edit, move a widget with arrows (`Ui` harness, NFR-UX-01).
 
 ### Out of scope: panel editor

@@ -1231,10 +1231,23 @@ impl Ui {
         self.view(View::Pane)
     }
 
-    /// The text the Panel pane's controls draw, in the order painted.
+    /// Zooms the canvas to `zoom` with the mouse wheel, over its corner.
     #[cfg(test)]
-    pub(crate) fn pane_text(&mut self) -> Vec<String> {
+    pub(crate) fn zoom_canvas(&mut self, zoom: f32) {
+        let canvas = self.canvas();
+        self.move_to(Point::new(canvas.bounds.x + 8.0, canvas.bounds.y + 8.0));
+        let lines = (zoom / canvas.camera.zoom).log(loom_canvas::ZOOM_STEP);
+        let delta = loom_ui_core::ScrollDelta::Lines { x: 0.0, y: lines };
+        self.step(&[Input::pointer(PointerEvent::Scrolled(delta))]);
+        let _ = self.redraw();
+    }
+
+    /// The text the Panel pane's controls draw and where each piece is in
+    /// the window, measured as the window draws it, in the order painted.
+    #[cfg(test)]
+    pub(crate) fn pane_text(&mut self) -> Vec<(String, Rect)> {
         use loom_ui::paint::testing::{Painted, Recorder};
+        use loom_ui::paint::{Align, Vertical};
         let bounds = self.pane().expect("the Panel pane is open").bounds;
         let element = self.runtime().custom::<CanvasElement>(&View::Pane.id());
         let element = element.expect("the pane has its state");
@@ -1242,9 +1255,22 @@ impl Ui {
         element
             .input()
             .paint(&self.app().view_model(View::Pane), bounds, &mut recorder);
-        let texts = recorder.painted.into_iter().filter_map(|painted| match painted {
-            Painted::Text { text, .. } | Painted::Spans { text, .. } => Some(text),
-            _ => None,
+        let mut typesetter = self.text.borrow_mut();
+        let texts = recorder.painted.into_iter().filter_map(|painted| {
+            let (Painted::Text { text, run } | Painted::Spans { text, run, .. }) = painted else {
+                return None;
+            };
+            let size = typesetter.measure(&text, run.style, None);
+            let x = match run.align {
+                Align::Left => run.anchor.x,
+                Align::Center => run.anchor.x - size.width / 2.0,
+                Align::Right => run.anchor.x - size.width,
+            };
+            let y = match run.vertical {
+                Vertical::Center => run.anchor.y - size.height / 2.0,
+                Vertical::Top => run.anchor.y,
+            };
+            Some((text, Rect::new(Point::new(x, y), size)))
         });
         texts.collect()
     }

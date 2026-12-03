@@ -367,6 +367,9 @@ fn the_polysynth_has_a_front_panel_of_six_knobs() {
     let mut ui = panel();
     assert!(ui.app().alerts.kept().is_empty(), "no repair");
     assert_eq!(ui.app().ui_snapshot().status, "Panel, 6 items");
+    // The header names the patch as the toolbar does.
+    assert_eq!(ui.app().pane_title(), format!("Panel: {}", ui.app().patch_name()));
+    assert_eq!(ui.app().patch_name(), "polysynth.ron");
     let shown = ui.app().ui_snapshot().pane.expect("the pane");
     let knobs: Vec<_> = shown
         .tile
@@ -411,6 +414,51 @@ fn each_front_panel_knob_turns_its_parameter() {
     }
 }
 
+/// The pane is as wide as its panel, up to half the window, and leaves the
+/// canvas 400 pixels: each rule in turn, and exactly.
+#[test]
+fn the_pane_is_as_wide_as_its_panel_with_room_for_the_canvas() {
+    let mut ui = panel();
+    let panel = ui.app().session.pane.scene.panel_area().expect("a panel").width;
+    let width = |ui: &mut Ui, zoom: f32, window: f32| {
+        ui.resize(window, 760.0);
+        let _ = ui.redraw();
+        ui.zoom_canvas(zoom);
+        let drawn = ui.pane().expect("the pane").camera.zoom;
+        assert!((drawn - zoom).abs() < 1e-3, "{drawn}");
+        (ui.pane().expect("the pane").bounds.width, ui.canvas().bounds.width)
+    };
+    let (pane, canvas) = width(&mut ui, 1.0, 1600.0);
+    assert!((pane - panel).abs() <= 1.0, "as wide as its panel: {pane}");
+    assert!(canvas > crate::style::CANVAS_MIN);
+    let (pane, _) = width(&mut ui, 2.0, 1600.0);
+    assert_eq!(pane, 800.0, "half the window");
+    let (pane, canvas) = width(&mut ui, 2.0, 1300.0);
+    assert_eq!(canvas, crate::style::CANVAS_MIN, "the canvas keeps its room");
+    assert!(pane < 650.0, "so the pane has less than half: {pane}");
+    let (pane, canvas) = width(&mut ui, 2.0, crate::style::WINDOW_MIN.width);
+    assert_eq!(canvas, crate::style::CANVAS_MIN, "also in the least window");
+    assert!(pane >= crate::style::PANE_MIN);
+}
+
+/// At 200% zoom no two labels or frame titles on the panel overlap, as they
+/// are drawn.
+#[test]
+fn the_front_panels_labels_do_not_overlap_at_200_percent() {
+    let mut ui = panel();
+    ui.resize(2200.0, 900.0);
+    let _ = ui.redraw();
+    ui.zoom_canvas(2.0);
+    assert!((ui.pane().expect("the pane").camera.zoom - 2.0).abs() < 1e-3);
+    let texts = ui.pane_text();
+    assert_eq!(texts.len(), KNOBS.len() + 2, "{texts:?}");
+    for (i, (a, at)) in texts.iter().enumerate() {
+        for (b, other) in &texts[i + 1..] {
+            assert!(at.intersection(*other).is_none(), "{a} {at:?} and {b} {other:?}");
+        }
+    }
+}
+
 /// The labels on the front panel are drawn whole, frame titles too, and a
 /// screen reader meets the frames as groups around their knobs.
 #[test]
@@ -418,7 +466,10 @@ fn the_front_panels_labels_read_well() {
     let mut ui = panel();
     let texts = ui.pane_text();
     for label in KNOBS.map(|(name, ..)| name).into_iter().chain(["Filter", "Sweep"]) {
-        assert!(texts.iter().any(|text| text == label), "`{label}` is whole: {texts:?}");
+        assert!(
+            texts.iter().any(|(text, _)| text == label),
+            "`{label}` is whole: {texts:?}"
+        );
     }
     let tree = ui.a11y_tree();
     let panel = tree.node_by_id(&crate::pane::controls_id());

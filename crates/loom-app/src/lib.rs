@@ -2232,12 +2232,6 @@ impl App {
             Message::PressedOutside { canvas, pane } => {
                 self.pressed_outside.canvas += u64::from(canvas);
                 self.pressed_outside.pane += u64::from(pane);
-                // A press in the pane leaves the canvas as it was, for
-                // Escape to go back to.
-                if canvas && !pane && self.pane_open && !self.view_has_focus(canvas::View::Pane) {
-                    let control = self.a11y.focus_in(canvas::View::Canvas);
-                    self.session.outline.leave_canvas(control);
-                }
             }
             Message::CanvasKey(key) => self.canvas_keys.push(key),
             Message::FocusMoved(focus) => {
@@ -2258,6 +2252,14 @@ impl App {
                     self.focus_by_key = true;
                 }
                 self.focus_left_by_key = focus.is_none() && from_a_stop && self.window_now.by_key;
+                // A press in the pane leaves the canvas as it was, for
+                // Escape to go back to. Keys note it as they go.
+                let pane = canvas::View::Pane;
+                let to_the_pane = self.focus.as_ref() == Some(&canvas) && focus == Some(pane.id());
+                if to_the_pane && !self.window_now.by_key && self.a11y.focus_in(pane).is_none() {
+                    let control = self.a11y.focus_in(canvas::View::Canvas);
+                    self.session.outline.leave_canvas(control);
+                }
                 self.focus_moved(focus);
                 // Focus leaving a field commits its draft (a value, the
                 // MIDI range, a tag, the authors), and `FocusMoved` keeps

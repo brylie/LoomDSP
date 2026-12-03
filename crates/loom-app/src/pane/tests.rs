@@ -505,6 +505,122 @@ fn closing_the_pane_lets_go_of_what_is_held() {
     assert_eq!(value(&ui, 2, "cutoff"), turned, "the turn was a step of its own");
 }
 
+/// A press in the pane leaves the canvas as it was: Escape twice goes back
+/// to the control the keys were on there.
+#[test]
+fn escape_goes_back_to_the_canvas_control() {
+    let mut ui = open();
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![2])));
+    let _ = ui.redraw();
+    let at = ui.control(2, "resonance");
+    ui.move_to(at);
+    ui.press();
+    ui.release();
+    let _ = ui.redraw();
+    let control = ui.app().a11y.focus_in(View::Canvas);
+    assert!(control.is_some_and(|(module, _)| module == 2), "{control:?}");
+    let at = ui.pane_control("Cutoff");
+    ui.move_to(at);
+    ui.press();
+    ui.release();
+    let _ = ui.redraw();
+    assert!(ui.app().view_has_focus(View::Pane));
+    for _ in 0..3 {
+        if ui.app().view_has_focus(View::Pane) {
+            tap(&mut ui, Key::Escape, Modifiers::NONE);
+        }
+    }
+    assert!(ui.app().view_has_focus(View::Canvas));
+    assert_eq!(ui.app().a11y.focus_in(View::Canvas), control);
+    // Left from the tile itself, it goes back to the tile, not to a control
+    // the keys were on before.
+    tap(&mut ui, Key::Escape, Modifiers::NONE);
+    assert_eq!(ui.app().a11y.focus_in(View::Canvas), None);
+    assert!(ui.app().view_has_focus(View::Canvas), "the tile has the keys");
+    for by_key in [false, true] {
+        if by_key {
+            ui.send(Message::EnterPane { back: false });
+        } else {
+            ui.move_to(at);
+            ui.press();
+            ui.release();
+        }
+        let _ = ui.redraw();
+        assert!(ui.app().view_has_focus(View::Pane));
+        for _ in 0..3 {
+            if ui.app().view_has_focus(View::Pane) {
+                tap(&mut ui, Key::Escape, Modifiers::NONE);
+            }
+        }
+        assert!(ui.app().view_has_focus(View::Canvas));
+        assert_eq!(ui.app().a11y.focus_in(View::Canvas), None, "by key: {by_key}");
+    }
+}
+
+/// A value being typed in the pane ends when its level goes or the pane
+/// closes: the field is gone, and the keys are no longer its.
+#[test]
+fn a_typed_field_ends_with_its_level_and_with_the_pane() {
+    let mut ui = open();
+    for end in [Message::OpenLevel(ModulePath::top(1)), Message::TogglePane] {
+        ui.send(Message::EnterPane { back: false });
+        let _ = ui.redraw();
+        ui.typewrite("5");
+        assert!(ui.places().typed.is_some(), "the field is open");
+        ui.send(end);
+        let _ = ui.redraw();
+        assert!(ui.places().typed.is_none(), "the field is closed");
+        assert_eq!(value(&ui, 2, "cutoff"), 1000.0, "nothing half typed is set");
+        ui.send(Message::OpenLevel(ModulePath::root()));
+        let _ = ui.redraw();
+    }
+}
+
+/// A meter and a scope that only the pane shows read their signals while it
+/// is open, and stop once it closes.
+#[test]
+fn only_the_open_pane_reads_its_meter_and_scope() {
+    let text = patch(false)
+        .replace(
+            "PatchModule(id: 2, kind: \"loom.env.envelope@1\",",
+            "PatchModule(id: 6, kind: \"loom.display.meter@1\"), PatchModule(id: 7, kind: \"loom.display.scope@1\"),
+                PatchModule(id: 2, kind: \"loom.env.envelope@1\",",
+        )
+        .replace(
+            "cables: [PatchCable(from: (1, \"out\"), to: (2, \"gate\"))],",
+            "cables: [PatchCable(from: (1, \"out\"), to: (2, \"gate\")), PatchCable(from: (1, \"out\"), to: (6, \"in\")),
+                PatchCable(from: (1, \"out\"), to: (7, \"in\"))],",
+        )
+        .replace(
+            "Exposed(name: \"Decay\",",
+            "Exposed(name: \"Meter\", module: 6, output: \"out\"),
+                Exposed(name: \"Wave\", module: 7, output: \"out\"),
+                Exposed(name: \"Decay\",",
+        );
+    let mut ui = Ui::with_app(crate::surface::app_tests::app_of(&text));
+    let _ = ui.redraw();
+    toggle(&mut ui);
+    go_inside(&mut ui, 1);
+    let flat = |ui: &Ui, lid| {
+        let module = ui.app().session.hierarchy.id_at(&ModulePath::top(1), lid);
+        loom_core::OutputRef {
+            module: module.expect("inside"),
+            port: 0,
+        }
+    };
+    let (meter, scope) = (flat(&ui, 6), flat(&ui, 7));
+    let read = |ui: &Ui| {
+        let live = &ui.app().session.engine.live;
+        (live.probe(meter).is_some(), live.scope_probe(scope).is_some())
+    };
+    ui.send(Message::Canvas(CanvasEvent::VisibleDisplays(Vec::new())));
+    let _ = ui.redraw();
+    assert_eq!(read(&ui), (true, true), "the pane shows both");
+    ui.send(Message::TogglePane);
+    let _ = ui.redraw();
+    assert_eq!(read(&ui), (false, false), "nothing shows them now");
+}
+
 /// A light that shows in the pane is watched while the pane is open, also
 /// with its tile off the canvas, and no longer once it closes.
 #[test]
@@ -552,8 +668,7 @@ fn an_exposed_item_shows_in_the_open_pane() {
     let mut ui = window();
     ui.send(Message::Canvas(CanvasEvent::Select(vec![2])));
     let _ = ui.redraw();
-    let id = crate::inspector::ids::row(2, crate::inspector::ids::Kind::Param, "drive");
-    let drive = crate::inspector::ids::expose(&id, false);
+    let row = |param| crate::inspector::ids::row(2, crate::inspector::ids::Kind::Param, param);
     let has = |ui: &mut Ui| {
         let _ = ui.redraw();
         ui.app()
@@ -564,37 +679,39 @@ fn an_exposed_item_shows_in_the_open_pane() {
             .first()
             .map(|tile| tile.panel.widgets.len())
     };
-    if ui.a11y_tree().names().iter().any(|name| name == "Drive") {
-        crate::surface::app_tests::press(&mut ui, &drive);
-        assert!(ui.pane().is_none(), "exposing opens no pane");
-    }
+    let cutoff = crate::inspector::ids::expose(&row("cutoff"), false);
+    crate::surface::app_tests::press(&mut ui, &cutoff);
+    crate::surface::app_tests::press(&mut ui, &cutoff);
+    assert_eq!(status(&ui), "Cutoff added to the panel");
+    assert!(ui.pane().is_none(), "exposing opens no pane");
     toggle(&mut ui);
     let before = has(&mut ui).expect("the panel");
-    let mode = crate::inspector::ids::row(2, crate::inspector::ids::Kind::Param, "cutoff");
-    let unexpose = crate::inspector::ids::expose(&mode, false);
-    crate::surface::app_tests::press(&mut ui, &unexpose);
+    crate::surface::app_tests::press(&mut ui, &cutoff);
     assert_eq!(has(&mut ui), Some(before - 1), "Cutoff is gone from the pane");
     ui.send(Message::Undo);
     assert_eq!(has(&mut ui), Some(before));
 }
 
-/// The pane is as wide as its panel, up to half the window, and leaves the
-/// canvas 400 pixels. The zoom is the canvas's, never below full detail.
+/// The pane is drawn at the canvas's zoom, and holds at 100% while the
+/// canvas zooms further out. Panning the canvas does not move it.
 #[test]
-fn the_pane_fits_its_panel_and_leaves_the_canvas_room() {
+fn the_pane_zooms_with_the_canvas_and_stops_at_100_percent() {
     let mut ui = open();
-    let width = |ui: &mut Ui| ui.pane().expect("the pane").bounds.width;
-    for size in [1200.0, style::WINDOW_MIN.width] {
-        ui.resize(size, 760.0);
-        let _ = ui.redraw();
-        let canvas = ui.canvas().bounds.width;
-        assert!(canvas >= style::CANVAS_MIN, "{size}: the canvas is {canvas} wide");
-        let pane = width(&mut ui);
-        assert!(
-            pane >= style::PANE_MIN && pane <= size / 2.0,
-            "{size}: the pane is {pane} wide"
-        );
+    let zoomed = |ui: &mut Ui, zoom: f32| {
+        ui.zoom_canvas(zoom);
+        (ui.canvas().camera.zoom, ui.pane().expect("the pane").camera.zoom)
+    };
+    for zoom in [1.2, 1.5, 2.0, 1.1, 0.9, 0.5, 1.5] {
+        let (canvas, pane) = zoomed(&mut ui, zoom);
+        assert!((canvas - zoom).abs() < 1e-3, "the wheel zooms: {canvas}");
+        assert_eq!(pane, canvas.max(1.0));
     }
+    let before = ui.pane_control("Cutoff");
+    ui.step(&[crate::ui_test::Input::pointer(loom_ui_core::PointerEvent::Scrolled(
+        loom_ui_core::ScrollDelta::Pixels { x: 37.0, y: -23.0 },
+    ))]);
+    let _ = ui.redraw();
+    assert_eq!(ui.pane_control("Cutoff"), before);
 }
 
 /// At the pane's smallest zoom every control is at least 24 pixels and its
@@ -604,11 +721,8 @@ fn the_pane_fits_its_panel_and_leaves_the_canvas_room() {
 fn the_pane_can_be_used_and_closed_at_its_smallest() {
     let mut ui = open();
     ui.resize(style::WINDOW_MIN.width, style::WINDOW_MIN.height);
-    let level = ui.app().session.level.clone();
-    let camera = ui.canvas().camera;
-    let far = loom_canvas::Camera { zoom: 0.2, ..camera };
-    ui.app_mut().session.cameras.insert(level, far);
     let _ = ui.redraw();
+    ui.zoom_canvas(0.2);
     let pane = ui.pane().expect("the pane");
     let zoom = pane.camera.zoom;
     let tile = ui.app().session.pane.scene.modules().first().expect("a panel").clone();
@@ -630,24 +744,18 @@ fn the_pane_can_be_used_and_closed_at_its_smallest() {
     assert!(ui.pane().is_none());
 }
 
-/// At 200% zoom nothing in the pane overlaps: the header is above the
-/// controls, each control has its own place, and the pane keeps to its side
-/// of the window. A panel larger than the pane scrolls to the control with
+/// At 200% zoom the header stays above the controls and the canvas keeps its
+/// room. A panel larger than the pane scrolls to the control with
 /// the keys.
 #[test]
-fn nothing_in_the_pane_overlaps_at_200_percent() {
+fn the_pane_holds_together_at_200_percent() {
     let mut ui = open();
-    let level = ui.app().session.level.clone();
-    let near = loom_canvas::Camera {
-        zoom: 2.0,
-        ..ui.canvas().camera
-    };
-    ui.app_mut().session.cameras.insert(level, near);
-    for width in [style::WINDOW_MIN.width, 1200.0] {
+    ui.zoom_canvas(2.0);
+    for width in [style::WINDOW_MIN.width, 1600.0] {
         ui.resize(width, 760.0);
         let _ = ui.redraw();
         let pane = ui.pane().expect("the pane");
-        assert_eq!(pane.camera.zoom, 2.0);
+        assert!((pane.camera.zoom - 2.0).abs() < 1e-3);
         let header = ui.text("Panel: Untitled").expect("the header");
         assert!(
             header.y + header.height <= pane.bounds.y,
@@ -655,15 +763,6 @@ fn nothing_in_the_pane_overlaps_at_200_percent() {
             pane.bounds
         );
         assert!(ui.canvas().bounds.width >= style::CANVAS_MIN);
-        let tile = ui.app().session.pane.scene.modules().first().expect("a panel").clone();
-        let places: Vec<_> = (0..tile.panel.widgets.len())
-            .map(|widget| tile.widget_bounds(widget).expect("a place"))
-            .collect();
-        for (i, a) in places.iter().enumerate() {
-            for b in &places[i + 1..] {
-                assert!(a.intersection(*b).is_none(), "{a:?} {b:?}");
-            }
-        }
         ui.send(Message::EnterPane { back: true });
         let _ = ui.redraw();
         let _ = ui.redraw();

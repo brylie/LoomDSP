@@ -337,7 +337,12 @@ impl App {
     }
 
     /// Gives the pane the keys: `control`, or with none the pane itself.
+    /// The canvas is left as it was, for Escape to go back to.
     fn focus_pane(&mut self, control: Option<(u32, usize)>) {
+        if self.view_has_focus(View::Canvas) {
+            let left = self.a11y.focus_in(View::Canvas);
+            self.session.outline.leave_canvas(left);
+        }
         self.session.outline.focus_port = None;
         self.a11y.request_in(View::Pane, control);
         self.effect(Effects::focus(controls_id()));
