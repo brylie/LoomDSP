@@ -4,9 +4,9 @@ How modules keep data beyond parameters (curves, patterns, notes, and audio), ho
 
 - **Kind:** living specification.
 - **Status:** Agreed. Audio that is loaded from a file, curves, patterns, chords, and notes are built: their slots, the patch file, undo, the clipboard, and recovery. No built-in module uses them yet: the first is the Buffer module ([#836](https://github.com/brylie/LoomDSP/issues/836)) or the wavetable reader (FR-LIB-02). How audio files are written, and their sizes, hold for the test module only. Recording is not built ([#311](https://github.com/brylie/LoomDSP/issues/311)). The choices marked "Settled" were made with the maintainer on 2026-11-01 and 2026-12-03.
-- **Decision behind it:** [ADR-0032](../adr/0032-module-data-in-typed-slots.md) (typed slots, sidecar audio, swap and return). [ADR-0060](../adr/0060-loaded-audio-keeps-its-original.md) (what a loaded buffer keeps and reserves, and the resampler). [ADR-0024](../adr/0024-widgets-follow-the-kind-of-value.md) for the data kinds and their editors. Notes and the Chords lane were settled with the maintainer on 2026-11-06 and 2026-12-03 and extend ADR-0024's three kinds.
+- **Decision behind it:** [ADR-0032](../adr/0032-module-data-in-typed-slots.md) (typed slots, sidecar audio, swap and return). [ADR-0060](../adr/0060-loaded-audio-keeps-its-original.md) (what a loaded buffer keeps and reserves, and the resampler). [ADR-0063](../adr/0063-audio-in-a-patch-is-flac.md) (FLAC, and the scale). [ADR-0024](../adr/0024-widgets-follow-the-kind-of-value.md) for the data kinds and their editors. Notes and the Chords lane were settled with the maintainer on 2026-11-06 and 2026-12-03 and extend ADR-0024's three kinds.
 - **Use case and requirements:** FR-LIB-19, FR-LIB-02 (wavetable reader), FR-ENCAP-08. Settles OQ-17.
-- **Builds on:** [Panel widgets: data kinds](panel-widgets.md#data-kinds) (what each kind holds and its limits), [Undo](undo.md), [Open, Save, and Save As](files.md), [Autosave](autosave.md), [Copy, paste, and duplicate](clipboard.md), [Stereo cables](stereo.md), [Pure DSP algorithms](dsp-algorithms.md) (the resampler).
+- **Builds on:** [Panel widgets: data kinds](panel-widgets.md#data-kinds) (what each kind holds and its limits), [Undo](undo.md), [Open, Save, and Save As](files.md), [Autosave](autosave.md), [Copy, paste, and duplicate](clipboard.md), [Stereo cables](stereo.md), [Pure DSP algorithms](dsp-algorithms.md) (the resampler), [Audio codecs](audio-codecs.md) (FLAC and WAV).
 - **Background:** [Audio in a patch](../learn/audio-in-patches.md), [Notes and chords in a patch](../learn/notes-and-chords.md).
 - **Prior art:** DAWs keep audio in a project folder next to the project file. Named only to explain the convention.
 - **Issues:** [#50](https://github.com/brylie/LoomDSP/issues/50). Users of the data: [#281](https://github.com/brylie/LoomDSP/issues/281) (curve), [#287](https://github.com/brylie/LoomDSP/issues/287) (pattern), [#288](https://github.com/brylie/LoomDSP/issues/288) (buffer and waveform). The [polyphony](polyphony.md) specification ([#665](https://github.com/brylie/LoomDSP/issues/665)) asked for [chords](#chords) and [notes](#notes).
@@ -50,7 +50,7 @@ PatchModule(id: 5, kind: "loom.mod.curve@1", data: {
     "shape": Curve(points: [(0.0, 0.0, 0.0), (0.5, 1.0, -0.3), (1.0, 0.0, 0.0)], markers: {"hold": 1}),
 }),
 PatchModule(id: 6, kind: "loom.osc.wavetable@1", data: {
-    "table": Buffer(file: "Song.audio/a-6-table.1.wav", frame_length: Some(2048)),
+    "table": Buffer(file: "Song.audio/a-6-table.1.flac", frame_length: Some(2048)),
 }),
 PatchModule(id: 7, kind: "loom.seq.chords@1", data: {
     "chords": Pattern(lanes: [
@@ -179,17 +179,18 @@ When a jump of the phase counts as a step or as a jump, where play starts, how n
 ### Names
 
 - The folder has the patch file's name without `.ron`, and `.audio`: `Song.ron` has `Song.audio`. A patch with no saved audio has no folder. In a name that some system does not accept, each unusable character is written as `_`, and a long name is cut. Such a name ends in `~` and a hash of 16 hexadecimal digits of the whole file name (FNV-1a, 64 bits), and so does that of a patch file that does not end in `.ron`, or whose name ends like that itself. *Why the hash:* two patches never share a folder, so a save never deletes another patch's audio.
-- A file is named `a-<where>-<slot>.<n>.wav`. `<where>` is the module's ID. Inside a sub-patch it is the [definition's key](sub-patches.md#patch-file), `.`, and the ID. For a part that a slot holds, it is the slot's ID with `.held.` and the part's module kind after it. Examples: `a-6-table.1.wav`, `a-voice.3-table.2.wav`, `a-9.held.test%2Edata%401-table.4.wav`.
+- A file is named `a-<where>-<slot>.<n>.flac`. `<where>` is the module's ID. Inside a sub-patch it is the [definition's key](sub-patches.md#patch-file), `.`, and the ID. For a part that a slot holds, it is the slot's ID with `.held.` and the part's module kind after it. Examples: `a-6-table.1.flac`, `a-voice.3-table.2.flac`, `a-9.held.test%2Edata%401-table.4.flac`.
 - Everything but ASCII letters and digits is written as `%` and two hexadecimal digits. When `<where>-<slot>` is longer than 120 bytes, its first 60 bytes are kept, then `~` and a hash of 16 hexadecimal digits of the whole (FNV-1a, 64 bits).
 - `<n>` is a whole number from 1 to 1,000,000: one more than the highest in the folder, or else the first whose name is free. A higher number in a name counts for nothing. *Why a number:* changed audio never replaces a file that the saved patch still names. *Why a highest:* a file that a stranger put in a shared folder cannot stop a save.
 - A folder that the disk finds by another letter case, or another Unicode spelling, is the same folder. It keeps its name on disk, and the patch names it that way. *Why:* another system may tell the two apart.
-- Names in the patch are relative to the patch file, so the patch and its folder can move together. A name is one folder that ends in `.audio`, and one file in it that ends in `.wav`. A folder may have any plain name, in any language, with none of `/ \ : * ? " < > |`, and no control or invisible character. It is checked when the patch is read, and again before every read, write, copy, and delete. A name that is not allowed is dropped with a message and never written back. *Why:* a patch can come from anyone, and must not reach other files.
+- Names in the patch are relative to the patch file, so the patch and its folder can move together. A name is one folder that ends in `.audio`, and one file in it that ends in `.flac`. A folder may have any plain name, in any language, with none of `/ \ : * ? " < > |`, and no control or invisible character. It is checked when the patch is read, and again before every read, write, copy, and delete. A name that is not allowed is dropped with a message and never written back. *Why:* a patch can come from anyone, and must not reach other files.
 
 *Why `<where>`:* module IDs are unique only inside one definition, and every tile has its own definition, so two copies of a sub-patch must not write the same file. *Why `a-` and the encoding:* the name is never one that a system reserves, and a player's own file is not taken for ours.
 
 ### Saving
 
-- Files are 32-bit float WAV, mono or stereo as the slot holds, **at the audio's own sample rate**: the rate of the file it was loaded from. *Why:* a save loses nothing, whatever rate the engine runs at, and every audio editor reads the files.
+- Files are FLAC, mono or stereo as the slot holds, **at the audio's own sample rate**: the rate of the file it was loaded from. They have 16 bits when those hold every sample, and 24 when not. *Why:* a save loses nothing, whatever rate the engine runs at, the files are small, and most audio programs read them.
+- **Audio is written while the patch is saved,** once for each piece of audio. Ten minutes of stereo took 2 to 3 seconds in a measurement on an Apple laptop. [The scale](#bits-and-scale) stands in the patch.
 - **Save** writes every buffer that is not yet in the patch's own folder, and leaves the rest. So the first save of a renamed or copied patch gives it a folder of its own.
 - The order is: new audio, the patch, then the files the patch no longer uses are deleted. Every file is written under a temporary name, then renamed. A save waits until the new audio is on the disk before it writes the patch, and until the patch is before it deletes anything, so a power cut never leaves a patch without its audio. A disk that has no such wait, as some network ones, gives no such promise. A save that fails deletes the audio it wrote, and the earlier patch still has its audio.
 - **Clean-up** deletes a file only when all of these hold: it is a regular file directly in the patch's own folder; its name follows the pattern; this session wrote it, or the patch used it when it was opened; and its size and time are as they were then. The folder goes when it is empty. *Why:* a player's own files in that folder are never deleted. A save that left a file behind deletes nothing: the file that nothing names now may hold the only copy.
@@ -197,7 +198,7 @@ When a jump of the phase counts as a step or as a jump, where play starts, how n
 - **Save As** writes a new folder for the new name. The old folder is left as it was.
 - **A link or another file in the folder's place** refuses the save before anything is written.
 - **A missing file** keeps its name in the patch. *Why:* a file that was only moved can be put back.
-- **A file that is there but cannot be read** stays where it is when the patch is saved in its place. When the patch goes to another folder, the file is copied byte for byte under a new name, up to 512 MB for one file and 1 GB for one save. Each save counts from zero. When it cannot be copied, the patch keeps the name, and the status bar says which and why: `saved /home/ana/Copy.ron. Song.audio/a.wav was not copied: it is larger than 512 MB`. The other reasons are `this save would copy more than 1 GB`, `this version cannot rename it` (it is in text this build does not know), and why the file could not be read or the copy could not be written. This holds for unknown modules, unknown slots, and held parts too.
+- **A file that is there but cannot be read** stays where it is when the patch is saved in its place. When the patch goes to another folder, the file is copied byte for byte under a new name, up to 512 MB for one file and 1 GB for one save. Each save counts from zero. When it cannot be copied, the patch keeps the name, and the status bar says which and why: `saved /home/ana/Copy.ron. Song.audio/a.flac was not copied: it is larger than 512 MB`. The other reasons are `this save would copy more than 1 GB`, `this version cannot rename it` (it is in text this build does not know), and why the file could not be read or the copy could not be written. This holds for unknown modules, unknown slots, and held parts too.
 - **A crash during a save** may leave audio files that no patch names, and a hidden file whose name is `.`, 16 hexadecimal digits, and `.tmp`. The patch's own temporary file, such as `.Song.ron.<number>.tmp`, may remain too. They are never deleted. *Why:* the next session did not write them and cannot tell them from the player's.
 - **A copy of a patch file, made in the file manager,** shares the first one's folder until its first save.
 - **A recovery copy** has the same folder beside it ([autosave](autosave.md#audio-in-the-recovery-copy)).
@@ -213,8 +214,26 @@ When a jump of the phase counts as a step or as a jump, where play starts, how n
 
 - **Minutes** count each place that a file would be written for: every module at every level, and every held part. A stack's copies are one place, as they share their definition. Stereo counts once. The length is that of the original, so it does not change with the engine's rate. *Why:* what one machine can save, every machine opens whole.
 - **Memory** counts each audio once, however many places share it.
-- Loading, opening, inserting a library item, pasting, and duplicating use the same limits. A paste past one is [refused](clipboard.md#audio). **Undo and redo** that would leave more than a limit, and more than there is now, bring back everything but the [audio that does not fit](undo.md#audio-that-does-not-fit). *Why:* an undo mostly goes back to a patch that was within the limits. But it may not, when other audio was dropped for [memory](undo.md#memory) or a file took the room meanwhile. When a patch that is opened goes past one, the audio that does not fit is not loaded, with a message, and keeps its name: `Audio not loaded for "Wavetable": Song.audio/a-6-table.1.wav (the patch would hold more than 30 minutes of audio)`.
+- Loading, opening, inserting a library item, pasting, and duplicating use the same limits. A paste past one is [refused](clipboard.md#audio). **Undo and redo** that would leave more than a limit, and more than there is now, bring back everything but the [audio that does not fit](undo.md#audio-that-does-not-fit). *Why:* an undo mostly goes back to a patch that was within the limits. But it may not, when other audio was dropped for [memory](undo.md#memory) or a file took the room meanwhile. When a patch that is opened goes past one, the audio that does not fit is not loaded, with a message, and keeps its name: `Audio not loaded for "Wavetable": Song.audio/a-6-table.1.flac (the patch would hold more than 30 minutes of audio)`.
 - Audio that had no room is tried again once other audio leaves the patch. A second failure of the same audio is not said again.
+
+### Bits and scale
+
+Audio in memory has 24 bits, as the files do, so a save and an open change nothing. Audio is rounded once, as it is loaded.
+
+| Audio that is loaded | What is kept | Is it exact? |
+|---|---|---|
+| WAV with 8, 16, or 24 bits, FLAC with up to 24 bits | Scale 1 | Yes |
+| WAV or FLAC with more than 24 bits, 32-bit float | 24 bits of its own scale | Only when 24 bits of that scale hold it. Otherwise the error is half a step of those 24 bits: 138 to 144 dB below the loudest sample, or less for audio whose loudest sample is below 2^-24 |
+| Stereo of up to 24 bits, mixed to mono | Scale 1 | Only when the average needs no more than 24 bits: the error is half a step |
+
+- **The scale** says what full scale in the file stands for. It is a power of two from 2^-24 to 2^10. The patch states it, as in `scale: 0.125`, and leaves out 1.
+- **Audio that 24 bits hold exactly at scale 1 has scale 1,** also when its file has more bits. Other audio with more than 24 bits has the smallest scale that is not below its loudest sample. Audio quieter than 2^-24 has that scale, and silence has 1.
+- **Samples are made safe first** ([below](#other-samples)). *Why:* one huge bad sample must not raise the scale and take the bits from the rest.
+- **A sample of exactly the scale** becomes the last step below it, as the numbers of a file go from -1 to one step below 1.
+- **Only the part that a slot keeps** counts for the scale.
+- **A scale in a patch that is none of these** is taken as 1, and the open says so: `Wavetable "Table": the scale of its audio is not valid, so it plays at scale 1`.
+- **No noise is added** (dither). *Why:* files of 24 bits stay exact, and a wavetable stays clean.
 
 ### Other samples
 
@@ -225,19 +244,22 @@ When a jump of the phase counts as a step or as a jump, where play starts, how n
 ## Loading audio into a slot
 
 - The inspector shows each buffer slot that is saved as a row: the label, the length, the channels, and a **Load audio file** button. A slot with a frame length says its frames: `64 frames, mono`. An empty slot says `No audio`.
-- A slot whose file the patch names says what became of it: `Loading` while it is read, `Missing: a-6-table.1.wav` when it is not there, `Could not read: a-6-table.1.wav` when it is and cannot be read, and `Not loaded: a-6-table.1.wav` when there is no room for it. *Why:* a slot whose file was only moved must not look empty, or the player loads something else over it. Its button can be pressed in all four cases.
-- The button opens a file dialog for WAV files, in the folder the last audio came from since the app started. Before the first, that is the [last folder](files.md#recent-files-the-last-folder-and-dropping-a-file) of the patch dialogs, or the library folder. A script cannot answer a dialog, so it gets a message and no dialog.
-- **What is read:** WAV with 1 or 2 channels, from 8 to 384 kHz, as PCM with 8, 16, 24, or 32 bits, or as 32-bit float. A file the player picks may be reached through a link. A file that a patch names may not.
+- A slot whose file the patch names says what became of it: `Loading` while it is read, `Missing: a-6-table.1.flac` when it is not there, `Could not read: a-6-table.1.flac` when it is and cannot be read, and `Not loaded: a-6-table.1.flac` when there is no room for it. *Why:* a slot whose file was only moved must not look empty, or the player loads something else over it. Its button can be pressed in all four cases.
+- The button opens a file dialog for FLAC and WAV files, in the folder the last audio came from since the app started. Before the first, that is the [last folder](files.md#recent-files-the-last-folder-and-dropping-a-file) of the patch dialogs, or the library folder. A script cannot answer a dialog, so it gets a message and no dialog.
+- **What is read:** 1 or 2 channels, from 8 to 384 kHz. FLAC, with up to 32 bits. WAV, as PCM with 8, 16, 24, or 32 bits, or as 32-bit float. What a file is comes from its first bytes, and not from its name. A file the player picks may be reached through a link.
+- **A file that a patch names** is FLAC that says how long it is, and is never read through a link. *Why:* the app wrote it, so it need not be anything else, and its length is known before it is read.
+- **A FLAC file that the player picks and that does not say how long it is** is counted first, no further than the slot's end. So what the slot leaves out is not known: `kept the first 10.0 s`.
+- **Audio that is kept whole is checked whole.** Each part of a FLAC file has a checksum, and the file has one over all samples, at its end. A slot that keeps the start only, or whole frames only, stops reading there, so that last checksum is not read. *Why:* a file can be much longer than the slot.
 - Loading replaces the slot's contents. It is one undo step, **load audio file into Wavetable**, for every stack copy of the module together.
 - Reading and converting run off the UI thread, one file at a time. Audio keeps playing, and every other edit goes on. While a file the player picked loads, the slot's row says `Loading kick.wav`. Its button keeps the focus, and a press opens no dialog and says `Loading kick.wav` again.
 - A file that its slot refuses, or that a bug in the reader stops, is tried once. The rest of the patch's audio still loads.
 - Audio that arrives during a drag waits until the drag ends. When the engine's queue is full, it waits for room.
 - Audio that arrives after its module was deleted is dropped: `kick.wav was not loaded: its module was deleted`. New, Open, and Quit stop the load.
-- The status bar says what happened: `Loading kick.wav`, then `Loaded kick.wav into Wavetable: 1.20 s, stereo`. When the audio was changed on the way in, it says how. A load that fails changes nothing, and says why: `Could not load kick.wav: it has 6 channels; use mono or stereo`.
+- The status bar says what happened: `Loading kick.wav`, then `Loaded kick.wav into Wavetable: 1.20 s, stereo`. A file with more than 24 bits adds `, kept as 24 bits`, which is no warning. When the audio was changed on the way in, it says how. A load that fails changes nothing, and says why: `Could not load kick.wav: it has 6 channels; use mono or stereo`.
 - **A screen reader hears these messages** without moving there (WCAG 2.2, SC 4.1.3, Status Messages). Progress and plain success are [spoken info](visual-system.md#status-messages). A load that changed the audio, and one that failed, is a warning. When several files were picked, the result of one stays in front of the next, so a failure is not missed.
 - **Stereo into a mono slot** is averaged as it is read, so a load never takes more memory than was counted for it, and the status bar says `mixed to mono`. **Mono into a stereo slot** stays one channel, and plays on both sides.
 - **Slice points** past the end of the audio, or past the 64 a buffer holds, are left out, and the status bar says so: `2 slice points were left out`.
-- **Opening a patch** loads its audio in the same way after the patch plays. That is no edit: no undo step, and no unsaved mark. A save meanwhile keeps the names of what is not loaded yet. After the opening message the status bar says `Loading audio`, and `Audio loaded` takes its place when all of it is in, unless another message came meanwhile. Otherwise it names what is missing: `Missing audio for "Wavetable": Song.audio/a-6-table.1.wav`. It names three at most, and how many more there are: `; and 9 more`. What the status bar said of the patch before, such as data that a save would lose, stays in front. A tool with no window, such as `loom render`, loads everything before it starts.
+- **Opening a patch** loads its audio in the same way after the patch plays. That is no edit: no undo step, and no unsaved mark. A save meanwhile keeps the names of what is not loaded yet. After the opening message the status bar says `Loading audio`, and `Audio loaded` takes its place when all of it is in, unless another message came meanwhile. Otherwise it names what is missing: `Missing audio for "Wavetable": Song.audio/a-6-table.1.flac`. It names three at most, and how many more there are: `; and 9 more`. What the status bar said of the patch before, such as data that a save would lose, stays in front. A tool with no window, such as `loom render`, loads everything before it starts.
 - The waveform widget that draws a buffer is [#288](https://github.com/brylie/LoomDSP/issues/288).
 - The inspector has no button that clears a buffer. Clearing one while the patch plays is the writer's, in [#311](https://github.com/brylie/LoomDSP/issues/311).
 
@@ -256,7 +278,7 @@ When a jump of the phase counts as a step or as a jump, where play starts, how n
 - A library item has its own `<name>.audio` folder in the library. Saving an item writes it, as a patch does.
 - Inserting an item loads its audio from there. The next save of the patch writes it to the patch's own folder.
 - A linked item is compared with its file when a patch opens ([sub-patches](sub-patches.md#linked-library-items)). Names of audio files are left out of the comparison, since every patch has its own. A copy with audio always takes the item's audio, and says nothing when nothing else changed.
-- When the item's audio is missing, or is no whole audio file this build reads, the patch keeps its stored copy, with a message. *Why:* the stored copy has its audio, and the next save would lose it.
+- When the item's audio is missing, or is no whole audio file this build reads, which is found by reading all of it, the patch keeps its stored copy, with a message. *Why:* the stored copy has its audio, and the next save would lose it.
 - Loading audio inside a linked item unlinks it, as any other edit inside it does.
 
 ## Reaching the audio thread
@@ -297,7 +319,13 @@ Rules for implementers, from ADR-0001 and ADR-0032.
 
 Audio from files:
 
-- [x] A module with a buffer slot, loaded from a WAV file, saves to the sidecar folder and reloads with the same samples (`audio_folder/tests.rs`: `audio_comes_back_bit_for_bit`).
+- [x] A module with a buffer slot, loaded from a file, saves to the sidecar folder and reloads with the same samples (`audio_folder/tests.rs`: `audio_comes_back_bit_for_bit`).
+- [x] Files are FLAC, with 16 bits when those hold every sample and 24 when not, and audio of every scale comes back bit for bit (`audio_folder/tests.rs`: `a_file_has_the_bits_it_needs`, `every_scale_comes_back`; `loom-patch`, `data/tests.rs`: `every_scale_survives_the_graph`; `audio_data/tests.rs`: `loud_audio_keeps_its_scale`).
+- [x] A file of up to 24 bits is exact, one with more is rounded once to 24 bits of its own scale, and the status bar says so (`audio_file/decode/tests.rs`: `every_kind_is_read_at_its_level`, `more_than_24_bits_are_rounded`; `audio_data/tests.rs`: `only_a_file_with_more_bits_is_kept_as_24`).
+- [x] A scale that audio cannot have is taken as 1, with a message (`a_bad_scale_becomes_one`).
+- [x] A file that a patch names is FLAC that says how long it is, and what a file is comes from its first bytes (`the_first_bytes_say_what_a_file_is`).
+- [x] A damaged FLAC file is refused when the slot keeps all of it, and is no whole audio file (`a_flac_file_is_whole_or_its_start_is`, `only_a_whole_file_has_audio`).
+- [x] A picked FLAC file that does not say its length loads up to the slot's end (`a_file_that_does_not_say_its_length_is_counted`).
 - [x] Two copies of a sub-patch, each holding a buffer in a module with the same ID, save to two files and reload with their own samples (`each_place_has_its_own_file`).
 - [x] Loading a 48 kHz file into a 44.1 kHz engine resamples it off the audio thread (`audio_file/tests.rs`: `a_file_at_another_rate_is_resampled`).
 - [x] A missing sidecar file opens the patch with a silent buffer and a status message; saving writes its name back (`missing_audio_keeps_its_name`, and in the app `a_missing_file_is_said_and_its_name_is_kept`).

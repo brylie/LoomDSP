@@ -81,7 +81,7 @@ Some older ADRs use `Refines` where a sentence stopped holding, such as ADR-0041
 | [0029](0029-module-families-and-a-shared-palette.md) | Module families and a shared palette (family header colours superseded by ADR-0052) | Accepted |
 | [0030](0030-panels-hide-controls-a-mode-does-not-use.md) | Panels hide the controls a mode does not use | Accepted |
 | [0031](0031-sub-patches-stored-as-definitions-and-flattened.md) | Sub-patches are stored as definitions and flattened before compiling | Accepted |
-| [0032](0032-module-data-in-typed-slots.md) | Module data lives in typed slots, with audio in a sidecar folder (the storage of buffers that are only loaded superseded by ADR-0060) | Accepted |
+| [0032](0032-module-data-in-typed-slots.md) | Module data lives in typed slots, with audio in a sidecar folder (the storage of buffers that are only loaded superseded by ADR-0060; WAV by ADR-0063) | Accepted |
 | [0033](0033-one-scale-and-tuning-per-patch.md) | One scale and tuning per patch, read by modules without cables | Accepted |
 | [0034](0034-controller-flat-api-typed-parts.md) | The controller keeps a flat API over typed internal parts | Accepted |
 | [0035](0035-pure-dsp-algorithms-in-loom-dsp.md) | Pure DSP algorithms live in `loom-dsp`, and modules wrap them | Accepted |
@@ -109,3 +109,4 @@ Some older ADRs use `Refines` where a sentence stopped holding, such as ADR-0041
 | [0057](0057-tile-geometry-is-fixed-by-the-dark-style.md) | Tile geometry is fixed by the dark style | Accepted |
 | [0060](0060-loaded-audio-keeps-its-original.md) | Loaded audio keeps its original, and reserves only what it holds | Accepted |
 | [0061](0061-our-own-audio-codecs.md) | Our own audio codecs, in `loom-codecs` | Accepted |
+| [0063](0063-audio-in-a-patch-is-flac.md) | Audio in a patch is FLAC, 16 or 24 bits for now | Accepted |

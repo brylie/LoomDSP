@@ -1,11 +1,11 @@
 # Audio in a patch
 
-Why audio sits in a folder beside the patch, why it keeps the sample rate of its file, why a wavetable is never resampled, why a save never writes over audio, and why undo can run out of it. For developers who work on samples and files, and for anyone who wonders what is in the `.audio` folder.
+Why audio sits in a folder beside the patch, what its 24 bits can hold, why it keeps the sample rate of its file, why a wavetable is never resampled, why a save never writes over audio, and why undo can run out of it. For developers who work on samples and files, and for anyone who wonders what is in the `.audio` folder.
 
 - **Kind:** explainer.
-- **Used by:** [module data specification](../design/module-data.md), [undo](../design/undo.md#memory), [ADR-0060](../adr/0060-loaded-audio-keeps-its-original.md).
-- **Related:** [Real-time safety](real-time-safety.md), [Filters near half the sample rate](filters-near-half-the-sample-rate.md).
-- **Code:** `data/buffer.rs` in `loom-core`, `resample.rs` in `loom-dsp`, `audio_file.rs` and `audio_folder.rs` in `loom-host-desktop`.
+- **Used by:** [module data specification](../design/module-data.md), [undo](../design/undo.md#memory), [ADR-0060](../adr/0060-loaded-audio-keeps-its-original.md), [ADR-0063](../adr/0063-audio-in-a-patch-is-flac.md).
+- **Related:** [How FLAC works](how-flac-works.md), [Real-time safety](real-time-safety.md), [Filters near half the sample rate](filters-near-half-the-sample-rate.md).
+- **Code:** `data/buffer.rs` and `data/scale.rs` in `loom-core`, `resample.rs` in `loom-dsp`, `audio_file.rs` and `audio_folder.rs` in `loom-host-desktop`.
 
 ## Why a folder
 
@@ -16,11 +16,25 @@ So the patch names its audio, and the audio sits next to it:
 ```text
 Song.ron
 Song.audio/
-  a-6-table.1.wav
-  a-voice.3-audio.2.wav
+  a-6-table.1.flac
+  a-voice.3-audio.2.flac
 ```
 
-This is what audio workstations do: a project file, and a folder of recordings. Both can move together, because the name in the patch is relative. Any audio editor opens the files.
+This is what audio workstations do: a project file, and a folder of recordings. Both can move together, because the name in the patch is relative. The files are FLAC. [FLAC](how-flac-works.md) makes audio smaller without losing any of it, and most audio programs open it.
+
+## What 24 bits can hold
+
+A FLAC file holds whole numbers. With 24 bits they go from -8,388,608 to 8,388,607, so the loudest sound is about 144 dB above the smallest step. That is more than any converter can do.
+
+The app computes with 32-bit floats. A float also has about 24 bits of digits, but it has an exponent too, which moves them. So a float can hold a very quiet sound with all of its 24 bits, and a sound that is louder than full scale. A whole number cannot: with full scale at 1, a sound at -100 dB uses only the last 7 of the 24 bits, and a sound at +6 dB does not fit.
+
+So the patch states a **scale** beside the file: what full scale stands for. For a sound with a loudest sample of 0.0003, the scale is 2^-11, or 0.00048828125. All 24 bits are then used for what is there.
+
+The scale is always a power of two. To multiply a float by a power of two only changes its exponent, and no digit is lost. So a sample that goes to the file and comes back is the same sample, bit for bit. With a scale of 0.0003 that would not hold: the product would be rounded, and each save could change the audio a little.
+
+Most audio needs none of this. A file of 16 or 24 bits has scale 1, and the patch does not say it.
+
+Another program that opens the file does not know the scale, so it plays that audio too loud or too quiet. All of the sound is there.
 
 ## A number is not a pitch until it has a rate
 
@@ -63,7 +77,7 @@ Suppose a save wrote new audio over the old file, and then the patch. If the pow
 
 A save here goes in this order:
 
-1. write the new audio under a new name, with the next number: `a-6-table.2.wav`;
+1. write the new audio under a new name, with the next number: `a-6-table.2.flac`;
 2. write the patch, which names the new file;
 3. delete the old file.
 
@@ -75,9 +89,9 @@ Step 3 is careful. The folder is in the player's own files, and the player may p
 
 ## Why a name is checked so often
 
-A patch can come from anyone. A name in it could be `../../somebody/notes.wav`, a link to another folder, or a pipe that never answers. So a name is one folder that ends in `.audio`, and one file in it that ends in `.wav`, and nothing else. It is checked when the patch is read, and again before each read, write, and delete. The file is opened without following a link, and must be an ordinary file.
+A patch can come from anyone. A name in it could be `../../somebody/notes.wav`, a link to another folder, or a pipe that never answers. So a name is one folder that ends in `.audio`, and one file in it that ends in `.flac`, and nothing else. It is checked when the patch is read, and again before each read, write, and delete. The file is opened without following a link, and must be an ordinary file.
 
-What is *inside* a file is checked too. One sample that is "not a number" goes through a filter's feedback and stays there: every later sample is not a number either, and the filter is silent until it is reset. So such samples become 0 when the file is read.
+What is *inside* a file is checked too. A FLAC file has a checksum for each short part, and one over all of its samples, so damage is found and not played. One sample that is "not a number" goes through a filter's feedback and stays there: every later sample is not a number either, and the filter is silent until it is reset. So such samples become 0 when the file is read.
 
 ## Why undo can run out of audio
 
