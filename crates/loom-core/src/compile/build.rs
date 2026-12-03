@@ -587,7 +587,6 @@ impl<'l, 'a> Builder<'l, 'a> {
                 key,
                 slot,
                 param: spec.param as u16,
-                spec: param_spec,
                 mapper: param_spec.mapper(),
                 base,
                 smooth,

@@ -744,7 +744,7 @@ impl Engine {
             // SAFETY: the fill buffer holds `max_block` floats, and the
             // block just filled its first `frames`.
             let last = unsafe { *fill.buffer.add(frames - 1) };
-            self.live.write(fill.live, fill.spec.normalize(last));
+            self.live.write(fill.live, fill.mapper.spec().normalize(last));
         }
     }
 
@@ -1484,7 +1484,7 @@ fn set_base(
             if fill.slot == slot && fill.param == index {
                 fill.base = value;
                 if let Some(smooth) = fill.smooth.as_mut() {
-                    smooth.set_target(fill.spec.normalize(value));
+                    smooth.set_target(fill.mapper.spec().normalize(value));
                 }
                 break;
             }
@@ -1521,7 +1521,7 @@ fn fill_param(fill: &mut ParamFill, assignments: &[AssignmentRuntime], offset: u
     // between calls. So only a moving base is stepped each sample (#387).
     let still = match &fill.smooth {
         Some(smooth) => smooth.current(),
-        None => fill.spec.normalize(base),
+        None => fill.mapper.spec().normalize(base),
     };
     let mut moving = fill.smooth.as_mut().filter(|smooth| smooth.gliding().is_some());
     // SAFETY: the compiler allocated `buffer` for `max_block` floats, and

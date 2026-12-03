@@ -138,7 +138,8 @@ impl CompileReport {
 /// The bounds of fill `j` in `old`'s fill order.
 fn previous_spec(old: &Schedule, j: usize) -> Option<(f32, f32)> {
     let fill = &old.fills[*old.fill_order.get(j)? as usize];
-    Some((fill.spec.min, fill.spec.max))
+    let spec = fill.mapper.spec();
+    Some((spec.min, spec.max))
 }
 
 /// Hands out buffer indices in order. The last step allocates them all.

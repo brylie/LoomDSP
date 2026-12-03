@@ -104,7 +104,6 @@ fn a_fill_steps_its_base_only_while_it_moves() {
                         key: crate::compile::FillKey::new(crate::graph::ModuleId(1), 0, 0),
                         slot: 0,
                         param: 0,
-                        spec,
                         mapper: spec.mapper(),
                         base: TURNS[0].1,
                         smooth: smoothed.then_some(smoother),

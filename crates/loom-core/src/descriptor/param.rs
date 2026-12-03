@@ -642,6 +642,12 @@ pub struct ParamMapper {
 }
 
 impl ParamMapper {
+    /// The parameter it maps, with the bounds of its selected range.
+    #[inline]
+    pub fn spec(&self) -> &ParamSpec {
+        &self.spec
+    }
+
     /// The value at `position`. See [`ParamSpec::denormalize`].
     #[inline]
     pub fn denormalize(&self, position: f32) -> f32 {

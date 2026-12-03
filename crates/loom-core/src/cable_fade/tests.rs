@@ -308,7 +308,6 @@ fn fill(key: FillKey, sources: Vec<ModSource>) -> crate::compile::ParamFill {
         key,
         slot: 0,
         param: 0,
-        spec,
         mapper: spec.mapper(),
         base: 0.0,
         smooth: None,

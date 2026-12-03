@@ -133,10 +133,8 @@ pub(crate) struct ParamFill {
     pub key: FillKey,
     pub slot: u32,
     pub param: u16,
-    /// The parameter limited to its selected range, so modulation maps and
-    /// clamps inside it (control-ranges.md, rules 4, 5, and 8).
-    pub spec: ParamSpec,
-    /// `spec`'s mapping, made once (#387).
+    /// Maps inside the parameter's selected range, so modulation clamps there
+    /// (control-ranges.md, rules 4, 5, and 8). Made once (#387).
     pub mapper: ParamMapper,
     pub base: f32,
     pub smooth: Option<Smoothed>,
@@ -324,7 +322,7 @@ pub(crate) struct Schedule {
     pub ops: Vec<ModuleOp>,
     /// Sorted by key, so tap state can be carried across schedule swaps.
     pub taps: Vec<Tap>,
-    /// Every output port's buffer, sorted by [`output_key`]. The next
+    /// Every output port's buffer, sorted by [`SourceKey`]. The next
     /// schedule reads it at the swap to start its new delays.
     pub sources: Vec<(SourceKey, *const f32)>,
     pub loop_ops: Vec<u32>,
@@ -529,19 +527,21 @@ impl Schedule {
                 // reached, at that value's place in the new range, so the
                 // sound does not jump and no value is passed that was never
                 // set (control-ranges.md).
-                Some(Some(mut previous)) if previous_spec(old, j) != Some((fill.spec.min, fill.spec.max)) => {
-                    let old_spec = old.fills[old.fill_order[j] as usize].spec;
-                    let value = old_spec.denormalize(previous.current());
-                    previous.reset(fill.spec.normalize(value));
-                    previous.set_target(fill.spec.normalize(fill.base));
+                Some(Some(mut previous))
+                    if previous_spec(old, j) != Some((fill.mapper.spec().min, fill.mapper.spec().max)) =>
+                {
+                    let old_mapper = old.fills[old.fill_order[j] as usize].mapper;
+                    let value = old_mapper.denormalize(previous.current());
+                    previous.reset(fill.mapper.spec().normalize(value));
+                    previous.set_target(fill.mapper.spec().normalize(fill.base));
                     *smooth = previous;
                 }
                 Some(Some(previous)) => *smooth = previous,
                 Some(None) => {}
                 None => {
                     if let Some(value) = glide(fill.slot as usize, usize::from(fill.param)) {
-                        smooth.reset(fill.spec.normalize(value));
-                        smooth.set_target(fill.spec.normalize(fill.base));
+                        smooth.reset(fill.mapper.spec().normalize(value));
+                        smooth.set_target(fill.mapper.spec().normalize(fill.base));
                     }
                 }
             }

@@ -602,7 +602,6 @@ fn schedule_with_fills(keys: &[FillKey], target: impl Fn(FillKey) -> f32) -> Sch
             key,
             slot: key.module().0,
             param: key.param() as u16,
-            spec: SPEC,
             mapper: SPEC.mapper(),
             base: 0.75,
             smooth: Some(smooth),
@@ -625,8 +624,12 @@ fn a_range_change_keeps_the_gliding_value() {
     // Part way: position 0.4 of 0 to 1 is the value 0.4.
     old.fills[0].smooth.as_mut().unwrap().reset(0.4);
     let mut new = schedule_with_fills(&[FillKey::new(ModuleId(1), 0, 0)], |_| 1.0);
-    new.fills[0].spec.min = -1.0;
-    new.fills[0].spec.max = 1.0;
+    let wide = ParamSpec {
+        min: -1.0,
+        max: 1.0,
+        ..*new.fills[0].mapper.spec()
+    };
+    new.fills[0].mapper = wide.mapper();
     new.take_smooth_state_from(&old, |_, _| None);
     let smooth = new.fills[0].smooth.unwrap();
     // 0.4 in -1 to 1 is position 0.7. The target is the base, 0.75.
@@ -666,7 +669,7 @@ fn smooth_state_carries_over_by_key_across_many_shuffled_fills() {
                 expected_new += 1;
                 if fill.slot % 2 == 0 {
                     assert!((smooth.current() - 0.1).abs() < 1e-6);
-                    assert_eq!(smooth.target(), fill.spec.normalize(0.75));
+                    assert_eq!(smooth.target(), fill.mapper.spec().normalize(0.75));
                 } else {
                     assert_eq!(smooth.target(), 0.5, "no glide: left as built");
                 }
