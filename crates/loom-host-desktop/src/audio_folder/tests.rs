@@ -790,6 +790,31 @@ fn another_reader_agrees() {
     }
 }
 
+/// A file whose new name would make text too long to keep is left where it
+/// is and said, not copied under a name that nothing uses.
+#[test]
+fn a_file_that_text_has_no_room_to_name_is_left_behind() {
+    let (dir, path) = home("A much longer name.ron");
+    let from = tempfile::tempdir().unwrap();
+    fs::create_dir(from.path().join("S.audio")).unwrap();
+    let file = from.path().join("S.audio/a.wav");
+    fs::write(&file, "from a later version").unwrap();
+    let head = "Buffer(gain: 2, file: \"S.audio/a.wav\", ";
+    let text = format!("{head}/*{}*/)", "x".repeat(loom_patch::MAX_RAW_DATA - head.len() - 5));
+    let modules = format!("modules: [(id: 6, kind: \"test.data@1\", data: {{\"x\": {text}}})]");
+    for purpose in [Purpose::Save, Purpose::Recovery] {
+        let mut patch = patch(&modules, &[]);
+        patch.set_data_base(from.path());
+        let mut store = AudioStore::default();
+        let saved = store.save(patch, &path, purpose, write(&path)).unwrap();
+        let reasons: Vec<LeftReason> = saved.left_behind.iter().map(|left| left.reason).collect();
+        assert_eq!(reasons, [LeftReason::Unnamed]);
+        assert!(fs::read_to_string(&path).unwrap().contains("S.audio/a.wav"));
+        assert!(file.is_file());
+        assert_eq!(names(&dir.path().join("A much longer name.audio")), [""; 0]);
+    }
+}
+
 /// A song named as the recovery copy is has an audio folder of the same name. A
 /// song's file that the copy lacks never gets the name of a file the copy has,
 /// so a restore plays no other audio in its place.

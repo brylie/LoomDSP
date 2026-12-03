@@ -499,8 +499,12 @@ impl Saving<'_> {
             }
             return Ok(true);
         }
+        // Only text that can take its new name is copied, or the copy would
+        // belong to nothing. Tried with the longest name there can be.
+        let longest = format!("{}/{}", self.own, name::file_of(place, MAX_NUMBER));
+        let nameable = entry.clone().set_file(&longest);
         let known = self.store.copies.get(&path).cloned().unwrap_or_default();
-        if let Some(reference) = self.in_place(place, &known) {
+        if let Some(reference) = self.in_place(place, &known).filter(|_| nameable) {
             entry.set_file(&reference);
             return Ok(true);
         }
@@ -519,9 +523,7 @@ impl Saving<'_> {
                 return Ok(false);
             }
         };
-        // Only text whose name can be changed is copied, or the copy would
-        // belong to nothing.
-        let unnamed = (!entry.clone().set_file(&file)).then_some(LeftReason::Unnamed);
+        let unnamed = (!nameable).then_some(LeftReason::Unnamed);
         if let Some(reason) = LeftReason::of_size(size, self.copied_bytes).or(unnamed) {
             self.leave_behind(path, file, reason);
             return Ok(false);
