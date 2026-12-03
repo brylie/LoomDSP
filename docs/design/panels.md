@@ -119,13 +119,13 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
   - **The scrollbars** are the ones a scroll container has ([UI layer](ui-layer.md), section 5, rule 12): a thumb at the right and one at the bottom, each shown whenever the panel is larger that way. The panel is drawn beside their gutters, never under them, and the gutters stay when nothing scrolls.
   - **Arrow keys** scroll the pane while no control has the focus, by 16 pixels, and by 160 with Shift. On a focused control they change its value. *Why:* a meter or a label is no focus stop, and a keyboard must reach it too (WCAG 2.2, SC 2.1.1). The WAI-ARIA Authoring Practices have no pattern for it, so the keys are the ones a browser gives a focused scroll region. The status line says so while the pane itself has the keys and its panel is larger than it: "Arrows scroll the panel, Escape leaves". It does not say so when an edit, such as Undo, takes the focused control off the panel: the line then says what the edit did. It is looked at again only when the focus moves, so after a resize, a zoom, or such an edit it waits for that.
 - **Choice lists** open in the pane as on a tile ([select list](panel-widgets.md#select-list)). The open list stays in the part of the pane beside the scrollbars. Escape closes the list first, and the keys stay on its control; the next Escape goes to the pane. Tab picks the highlighted choice and moves on. A wheel step elsewhere, a press in a scrollbar's gutter, and a press or a screen reader's Focus elsewhere close it with no choice. So do closing the pane and an edit that takes its control off the panel. One list is open at a time, in the pane or on the canvas. A screen reader finds Expand and Collapse on the control ([UI layer](ui-layer.md), section 7, rule 15).
-- **Header.** The header says "Panel:" and the level's name, "Panel: Voice". At the top the level's name is the patch's. In Edit it adds "(editing)": "Panel: Voice (editing)". The **Edit** toggle, a secondary button, stands at the header's right end, and looks pressed while Edit is on. While the panel has a meter with a clip light, a **More** button, a secondary one, stands after it. In Edit the header has a second row with **Arrange**, **Label**, and **Frame**, and the row wraps in a narrow pane.
+- **Header.** The header says "Panel:" and the level's name, "Panel: Voice". At the top the level's name is the patch's. In Edit it adds "(editing)": "Panel: Voice (editing)". At the header's right end stand the **Edit** toggle, which looks pressed while Edit is on, and then, while the panel has a meter with a clip light, **More**. Both are secondary buttons. In Edit the header has a second row with **Arrange**, **Label**, and **Frame**, and the row wraps in a narrow pane. The header is above the panel and never over it, so it hides no focused item (WCAG 2.2, SC 2.4.11). Agreed, not built yet: Edit and the second row.
 - **More** opens a menu with one item per such meter, in panel order: "Reset clip: Level". The item resets that meter's clip light and its peak hold, as a double-click on it does and as the inspector's Reset clip does. Every other meter keeps its own. It is no step of Undo, as no reset is. The status line says "Clip reset: Level", and a screen reader hears it each time. More is a menu button, and the menu has the keys every menu has ([UI layer](ui-layer.md), section 6, rule 8). Where several meters have one name, the item adds the name of the module that each reads, and then a number: "Reset clip: Level, Kick, 2". A menu of the pane closes when the pane shows another level's panel, where the same item may name another meter. Tab from a meter's own menu goes on as Tab in the pane goes. *Why:* a meter is no focus stop, and what a double-click does must have a key (WCAG 2.2, SC 2.1.1). **Reset clip** means one thing wherever it stands. Only a click on the light itself leaves the peak.
-- **The meter that More's highlighted item names is outlined** in the pane, with the [outline of a selected item](visual-system.md#selection-and-focus), and the pane scrolls so that it shows. The outline goes when the highlight moves or the menu closes. *Why:* the name alone does not show which of several meters it is.
+- **The meter that More's highlighted item names is outlined** in the pane, with the [outline of a selected item](visual-system.md#selection-and-focus), and the pane scrolls so that it shows (Agreed, not built yet). The outline goes when the highlight moves or the menu closes. *Why:* the name alone does not show which of several meters it is.
 - **A right-click on such a meter** in Play opens a menu of its own at the pointer, with one item, **Reset clip**. It does the same. A menu whose meter goes closes.
 - **An empty panel** says so. Inside a sub-patch: "Nothing exposed yet. Select a module and use Expose in the inspector." At the top: "Nothing on the front panel yet. Select a module and use Expose on front panel in the inspector."
 - **What the pane does not have.** It has no wiring, no tile to select or move, no zoom of its own, and no module browser. A click in it never changes what is selected on the canvas. In Play the inspector keeps showing the same module. Paste does nothing there, and Delete acts only in Edit.
-- **Keys and focus in Play.** Opening the pane keeps the focus on the Panel button, and the status line says how many items it has: "Panel, 6 items". Closing it puts the focus on the button, also when the focus was in the pane. The pane is a region named "Panel: Voice", in the [Ctrl+Tab cycle](ui-layer.md) between the canvas and the right column. A closed pane is not in it. Tab visits Edit (Agreed, not built yet), More while it shows, then the controls in [reading order](#focus-order), and past the last one leaves the pane. Shift+Tab goes the other way. Tab passes by a panel that has nothing to focus. Ctrl+Tab lands on the control last focused since the pane opened, else on the first, else on the pane itself. When the panel changes, the focus stays on its control, and when that control is gone it is on the pane itself. When More goes while it or its menu has the keys, they go to the pane itself. Escape on a control, on More, or on Edit goes to the pane, and on the pane goes to the canvas, as it was. The pane stays open. With no control focused, the pane takes Space and does nothing with it. Select all does nothing on the canvas while the pane has the keys. *Why Space is taken:* Space plays and stops on the canvas, and a player who thinks a control has the focus must not stop the music.
+- **Keys and focus in Play.** Opening the pane keeps the focus on the Panel button, and the status line says how many items it has: "Panel, 6 items". Closing it puts the focus on the button, also when the focus was in the pane. The pane is a region named "Panel: Voice", in the [Ctrl+Tab cycle](ui-layer.md) between the canvas and the right column. A closed pane is not in it. Tab visits Edit (Agreed, not built yet), More while it shows, then the controls in [reading order](#focus-order), and past the last one leaves the pane. Shift+Tab goes the other way. Tab passes by a panel that has nothing to focus. With Edit (not built yet) the pane always has its toggle. Ctrl+Tab lands on the control last focused since the pane opened, else on the first, else on the pane itself. When the panel changes, the focus stays on its control, and when that control is gone it is on the pane itself. When More goes while it or its menu has the keys, they go to the pane itself. Escape on a control, on More, or on Edit goes to the pane, and on the pane goes to the canvas, as it was. The pane stays open. With no control focused, the pane takes Space and does nothing with it. Select all does nothing on the canvas while the pane has the keys. *Why Space is taken:* Space plays and stops on the canvas, and a player who thinks a control has the focus must not stop the music.
 - **Going to another level** shows that level's panel, and the status line says its name: "Panel: Voice". A control being turned, a held button, a field being typed in, and an open choice list end first, as they do when the canvas goes to another level.
 - **What a press on a button holds** is found when it is pressed, and the release lets go of that. Undo can take the button off the panel or move it while it is down. The button lets go at once when its widget, its module, or its tile is gone, when the keys that hold it leave the view, and when the pane closes. A button held in the pane and on the canvas stays down until both let go. *Why:* a button that stays down is a note that never ends.
 - **MIDI learn** marks the pane's controls as it marks a tile's, and a click on one arms it.
@@ -142,25 +142,33 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
 - **What the status line says.** Exposing at the top says "Cutoff added to the panel", and Unexpose says "Cutoff removed from the panel". Exposing inside a sub-patch keeps its own words, "Cutoff is exposed on Voice" ([sub-patches](sub-patches.md#exposing)). The focus stays on the button.
 - **Deleting a module** takes its items off the front panel, as it does off a sub-patch's surface, in the same undo step.
 - **Palette** (Edit mode only): **Label** (static text) and **Frame** (a group). Nothing else. *Why:* an unbound knob does nothing, and a panel must never hold broken widgets.
-  - **Label** adds the text "Label", and **Frame** adds an empty frame, 8 wide and 6 high, with the title "Group". Each goes to the [first free place](#saved-format), is selected, and is one step of Undo. Its text is selected in the inspector's field, so typing replaces it. A field left empty keeps the label's last text, and takes a frame's title away. *Why:* an empty label cannot be seen or clicked.
-  - A panel with 256 labels, 256 frames, or no room refuses, with "The panel is full".
+  - **Label** adds the text "Label" at the [first free place](#saved-format). **Frame** adds an empty frame, 8 wide and 6 high, with the title "Group", at the first place clear of every widget, label, and frame. Each is selected, and is one step of Undo.
+  - **The focus goes to the inspector's field** with the text selected, so a player types at once. The status line says "Label added. Type its text." or "Frame added. Type its title." Enter or Escape in the field goes to the new item.
+  - **A label needs text.** A field left empty, or with spaces alone, keeps the last text: "A label needs text. Kept "Reverb"." An emptied title goes: "Title removed". *Why:* an empty label cannot be seen or clicked.
+  - **With no place** it is refused: "No room for a frame. Move something first." With 256 of them: "The panel has 256 labels, the most it can have."
 - **Unexpose** on a widget's menu removes it from the panel and removes the exposed item.
-- **Delete** and Backspace act on the selection, in one step of Undo. A label or a frame goes, and a frame's widgets stay. A widget is unexposed, and the status line says how many: "3 controls removed from the panel". *Why Backspace:* it is the key that a Mac calls delete.
+- **Delete** and Backspace act on the selection, in one step of Undo. Each selected item goes, so a frame and its three knobs, all selected, are four. A frame that is selected without its widgets leaves them. A widget is unexposed, and the status line says how many: "3 controls removed from the panel". *Why Backspace:* it is the key that a Mac calls delete.
 
 ### Edit
 
 **Status:** Agreed, not built yet.
 
-- **Edit is a toggle button.** Its name for a screen reader is "Edit panel", and it is pressed while Edit is on. Turning it on says "Edit mode on. Controls do not change values. Escape to leave." Turning it off says "Play mode." The focus stays on the toggle.
+- **Edit is a toggle button.** Its name for a screen reader is "Edit panel", and it is pressed while Edit is on. Turning it on says "Edit mode on. Controls do not change values. Tab goes between items, arrows move them. Escape to leave." Turning it off says "Play mode." The focus stays on the toggle.
 - **Edit is never saved.** The pane opens in Play. Closing the pane, another level, New, and Open turn it off.
 - **Turning Edit on or off ends what is held in the pane:** a button that is down, a knob that is turned, a typed field, an open list, a menu, and a drag.
-- **No input to the pane changes a value.** That holds for the pointer, the keys, and a screen reader. A screen reader is offered no action that would. A double-click on a control and a digit typed on it say once for each time Edit is turned on: "Edit mode: values do not change. Turn Edit off to play." A click in MIDI learn selects and arms nothing.
+- **No input to the pane changes a value.** That holds for the pointer, the keys, and a screen reader. A screen reader is offered no action that would. A double-click on a control and a digit typed on it say once for each time Edit is turned on: "Edit mode: values do not change. Turn Edit off to play." In MIDI learn a click selects and arms nothing, and the first one for each time Edit is turned on says "Edit mode: turn Edit off to map controllers."
 - **Everything else plays on.** MIDI, modulation, and the tiles on the canvas work as in Play. *Why:* a player can arrange a panel while the music goes on.
 - **What the pane draws.** Each item has a thin dashed outline, so a label and a frame show that they can be moved. A selected item has a solid outline with corner marks, and the focused item has the focus ring ([visual system](visual-system.md#selection-and-focus)). The three differ in shape, not only in colour. Nothing in Edit animates.
 - **An item** is a widget, a label, or a frame. Its target is at least 24 by 24 pixels.
-- **What holds an item** is its name, never its place in a list: a widget by its exposed name, and a label or a frame by a key. The key is not saved and not compared, and it is kept through sorting, copying, and Undo. So a selection, the focus, and a drag stay on their item when the reading order changes, also where two frames have one title.
+- **What holds an item** is its name, never its place in a list: a widget by its exposed name, and a label or a frame by a key. The key is a number from a counter of the open patch that never goes back, also not with Undo. It is not saved and not compared, and it counts only within its panel. Sorting, copying, Undo, and Redo keep it. A label or a frame that is read from a file, pasted, or read anew from its library file gets a new one, and a selection of the old one is dropped. So a selection, the focus, and a drag stay on their item when the reading order changes, also where two frames have one title.
 
-**The inspector in Edit.** It shows what was selected last, on the canvas or in the pane. One selected item in the pane shows its own rows: a label its **Text**, a frame its **Title**, and a widget its **Name**, **Low**, **High**, **Caption**, **Show as**, and **Controller slot**. Several show "3 items selected". Selecting on the canvas clears the selection in the pane. An item selected in the pane leaves the canvas's selection as it is, and clearing it shows the canvas's again.
+**The inspector in Edit** shows what was selected last, on the canvas or in the pane.
+
+- **One selected item** has a heading that says where it is, "Panel item: Filter (frame)". Under it a label has its **Text**, and a frame its **Title**.
+- **A widget has its rows too:** **Name**, **Low**, **High**, **Caption**, **Show as**, a select list, and **Controller slot** (Agreed, not built yet, apart from the rest of Edit: until then a widget has its heading alone).
+- **Several** have the heading "Panel: 3 items selected", with every selected item counted.
+- **Selecting on the canvas** clears the selection in the pane. An item selected in the pane leaves the canvas's selection as it is, and clearing it shows the canvas's again.
+- **A command that goes to a field** opens the Inspector tab first.
 
 ### Arranging
 
@@ -171,13 +179,14 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
 | Gesture | Result |
 |---|---|
 | Click an item | Selects it alone, and focuses it |
-| Shift-click | Adds it to the selection, or takes it out |
+| Shift-click | Adds it to the selection, or removes it |
 | Click an empty place | Clears the selection. The pane itself has the focus |
-| Drag on an empty place | Selects the items inside the rectangle, and focuses the first of them |
+| Drag on an empty place | Selects the items wholly inside the rectangle, and focuses the first of them |
 | Tab to an item | Focuses it, and selects nothing |
 
-- **A frame is clicked by its border and its title.** Inside it is an empty place. *Why:* a rectangle can then be drawn around the widgets in a frame.
-- **A selected frame stands for what is in it.** A widget that is selected with its frame is moved, aligned, and counted once, with the frame.
+- **A frame is clicked by its border and its title.** The target is 12 pixels to each side of the border, and the title's strip. Inside that is an empty place. *Why:* a rectangle can then be drawn around the widgets in a frame. Of two frames the nearer border wins, then the first in reading order.
+- **What is drawn on top gets the click:** a grip, then a label, then a widget, then a frame. Tab reaches the others.
+- **A widget or a label selected with its frame** moves, aligns, and distributes as one with it, and counts once for what Arrange needs. The count that is said, the inspector's count, and Delete take every selected item.
 - The selection is not in Undo. An item that goes leaves it.
 
 #### Moving and resizing
@@ -190,16 +199,18 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
 
 - **Snap:** places and sizes are whole panel-grid units, the same grid as tiles. *Why:* the same rule as built-in panels, and tidy without pixel-pushing (FR-PANEL-05).
 - **No widget overlaps a widget, and no frame overlaps a frame.** A file that has frames that overlap keeps them as they are. A label blocks nothing and is blocked by nothing.
-- **A drop on another widget** goes to the nearest free place. The widget that was there stays. Several items keep their shape, and go to the nearest place where all fit. With no such place they go back to where they were, and the status line says "No room there".
+- **A drop on another widget** goes to the nearest free place. The widget that was there stays. Several items keep their shape, and go to the nearest place where all fit. With no such place they go back to where they were: "No room there. Nothing moved."
+- **Nearest** is the least squared distance in grid units, from the place under the pointer to the top-left corner of the selection's rectangle. Of equals it is the first by row, then column. Only a widget blocks a widget, so one can land on a label.
 - **A frame moves with its widgets and labels.**
-- **A moved frame lands only where it takes in no control from outside.** The nearest place counts those controls as taken. Only a resize takes a control in, and the status line says so: "Filter: 1 more control" (Brylie, 2026-12-03). *Why:* a drag across a panel must not collect what it passes.
+- **A moved frame lands only where it takes in no widget from outside.** The nearest place counts those widgets as taken. Only a resize takes one in, and the status line says so: "Filter: 1 more control" (Brylie, 2026-12-03). *Why:* a drag across a panel must not collect what it passes. A widget is taken in when it is wholly inside.
 - **A widget half across a frame's border** is in no frame.
 - **A drag is worked out from the panel as it was when the drag began.** So the path of the pointer does not matter, and nothing it passed moves. Each step shows on the sub-patch's tile too. Escape gives the start back. The pane keeps its width until the drag ends. *Why:* a pane that grows under the pointer moves what is dragged.
-- **Any other change to the panel ends the drag first:** an expose, a linked file read anew, Undo, or a command. What was dragged so far is kept, as its own step of Undo. A MIDI control that moves a value is no change to the panel.
-- **A grip** stands only on an item that can grow, and only while it is selected alone. It is 24 by 24 pixels, and a part of the item at least 24 pixels wide stays clear of it, so a small item can still be dragged: the grip is then outside the item's corner. A frame is at least 2 by 2, and a widget at least its own size. A widget's grip stops at another widget. A frame's grip stops at another frame.
-- **Panel size:** the panel is as large as its items need, and grows as they are moved, up to 64 by 64. A grip at its bottom-right corner makes it larger, or smaller down to its items. It never gets smaller by itself. The sub-patch's tile takes that size, with ports on its edges as on every tile. A screen reader knows the grip as "Panel size", and hears "Panel size 12 by 8".
+- **Any other change to the panel ends the drag, or the held arrow, first:** an expose, a linked file read anew, Undo, or a command. What was done so far is kept, as its own step of Undo. So Undo during a drag takes the drag back. A MIDI control that moves a value is no change to the panel.
+- **A grip** stands only on an item that can grow, and only while it is selected alone. It is 24 by 24 pixels, and a part of the item at least 24 pixels wide stays clear of it, so a small item can still be dragged: the grip is then outside the item's corner. A frame is at least 2 by 2, and a widget at least its own size. A widget's grip stops at another widget, and a frame's at another frame. From the size at the start, the width goes first as far as it can, then the height, and a grip never goes past what is in the way. A grip has no node for a screen reader: Alt+arrow and the Arrange menu do the same.
+- **Panel size:** the panel is as large as its items need, and grows as they are moved, up to 64 by 64. A grip at its bottom-right corner makes it larger, or smaller down to its items. It never gets smaller by itself. The sub-patch's tile takes that size, with ports on its edges as on every tile. A click on the grip, or Enter or Space while it has the focus, opens a menu with Wider, Narrower, Taller, and Shorter for the panel. A screen reader knows the grip as "Panel size", and hears "Panel size 12 by 8" after a change.
 - **Undo:** one drag, one menu command, or one held key is one step, in the patch history. A refusal leaves none.
-- **The first change of a derived panel** makes it a designed one. The panel as it is shown is written out and the change is made, in one step, and the status line adds "Panel is now arranged by hand". A derived panel taller than 64 rows keeps its places, as a panel put right on load does.
+- **The first change of a derived panel** makes it a designed one. The panel as it is shown is written out and the change is made, in one step. The status line says both in one message: "Cutoff, column 3, row 2, 4 of 7. Panel is now arranged by hand."
+- **A derived panel taller than 64 rows** is [put right](#saved-format) as on load, in the same step, and the line says so: "Panel is now arranged by hand. 8 controls moved to fit." A drag starts from the panel after that. An item that has no place above row 64 stays below it. It may go up into a free place. Any other way is refused: "No room below", "No room to the right", "No room to the left".
 - **Arranging a linked tile's panel unlinks it,** as any edit inside does ([linked library items](sub-patches.md#linked-library-items)), in the same step. A drag that Escape ends leaves it linked, and so does a new reading order alone.
 
 #### Keys in Edit
@@ -207,70 +218,77 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
 | Key | Result |
 |---|---|
 | Tab, Shift+Tab | The next or the previous of: Edit, More, Arrange, Label, Frame, the items in [reading order](#focus-order), and the panel's grip |
-| Space | Adds the focused item to the selection, or takes it out. It never plays or stops |
+| Space | Adds the focused item to the selection, or removes it. It never plays or stops |
 | Cmd+A, Ctrl+A | Selects all items |
 | Arrows | Move the selection by one unit |
 | Shift+arrows | Move it by 10 |
 | Alt+Right, Alt+Down | Wider, taller |
 | Alt+Left, Alt+Up | Narrower, shorter |
 | Delete, Backspace | [Remove](#adding-and-removing) the selection, or the focused item when it is not selected |
-| Enter | The inspector's first field for the focused item |
+| Enter | The inspector's first field for the focused item. On a widget it says "Nothing to type for Cutoff" until its rows are built |
 | Alt+Enter, Shift+F10, Menu | The focused item's menu |
-| Escape | One step back, as below |
+| Escape | One step back, as below. The last step in Edit turns it off: "Play mode." |
 | Ctrl+Tab | The next region, out of the pane |
 
-- **A key that acts on a focused item that is not selected** selects it alone first.
-- **An arrow into a place that is taken** goes on to the first free place beyond it that way, and Shift+arrow does the same from 10 units on. With none the selection stays, and the status line says "No room to the right". *Why beyond:* the nearest free place would be the one it came from, and the keys would be stuck.
-- **Alt+arrow** changes a widget that grows, or a frame, by one unit. A widget with one size says "Cutoff has one size." At its smallest it says "Already at its smallest size." With something in the way it says "Cutoff is in the way."
+- **A key that acts on a focused item that is not selected** selects it alone first. A key that opens its menu does not, and Space adds it.
+- **An arrow into a place that is taken** goes on to the first free place beyond it that way, and Shift+arrow does the same from 10 units on. A step of 10 that goes past the edge ends at the edge: column 0, row 0, or unit 64. With no free place the selection stays: "No room to the right", "No room below", and so on. *Why beyond:* the nearest free place would be the one it came from, and the keys would be stuck.
+- **Alt+arrow** changes a widget that grows, or a frame, by one unit. A widget with one size says "Cutoff has one size." At its smallest it says "Already at its smallest size." With something in the way it says "Cannot resize: Cutoff is in the way."
+- **Arrows, Alt+arrows, and Delete** act while an item, the pane itself, or the panel's grip has the focus. On a button of the header they do nothing.
 - **On the panel's grip,** and on the pane itself with nothing selected, Alt+arrow changes the panel's size. On the pane itself with nothing selected, a plain arrow scrolls, as in Play.
 - **Escape** does the first of these that applies: a field cancels, and the focus is on the item; a menu closes; a drag ends, with nothing changed; the selection is cleared, and the focused item keeps the focus; Edit is turned off, and the toggle has the focus; then as in Play.
 - **A field that has the focus** takes these keys first.
 
-**Where the focus is after a command:**
+**Where the focus is after a command,** by the first row that applies:
 
 | After | The focus is on |
 |---|---|
+| Label, Frame, Enter on a label or a frame, Edit text…, Rename… | The inspector's field. Enter or Escape in it goes to the item |
 | Group | The new frame |
 | Ungroup | The first widget it held, else the next item |
 | Delete, Unexpose, or an Undo that takes the item | The next item in reading order, else the one before, else the pane |
 | An Undo or a Redo that brings items back | The first of them |
-| A menu | What it was opened from |
+| Any other menu command, Reset to automatic layout too, and a menu that closes | What the menu was opened from. After Reset, the item last focused is the same widget by its name, else the pane |
+| A move, a resize, a selection, by keys | Where it was |
 | A refusal | Where it was |
 
-**The pattern** is the WAI-ARIA Authoring Practices' list box with multiple selection: Space and Cmd+A or Ctrl+A select, and focus alone selects nothing. It departs from the pattern in two ways. Each item is a Tab stop, because Tab goes through a panel in reading order in Play too. The arrows move the item and not the focus, as they move a tile on the canvas.
+**The pattern** is the WAI-ARIA Authoring Practices' list box with multiple selection: Space and Cmd+A or Ctrl+A select, and focus alone selects nothing. It departs from the pattern in three ways. Each item is a Tab stop, because Tab goes through a panel in reading order in Play too. The arrows move the item and not the focus, as they move a tile on the canvas. Shift+arrow moves it by 10, and does not extend the selection.
 
 #### What is said
 
 - **After a move** the status line says where the item is: "Cutoff, column 3, row 2, 4 of 7". The column and the row count from 1, and the last two numbers are its place in reading order. Several say "3 items, column 3, row 2", by the corner of them all. A held arrow says it once, when the key is let go.
 - **After a resize:** "Scope, 12 by 6".
-- **After a selection** by Space, Shift-click, a rectangle, or Select all: "3 items selected".
-- **A refusal names what is in the way, and what to do.** It is a warning. The rest is ordinary info, spoken once ([UI layer](ui-layer.md), section 7, rule 33).
+- **After a selection** by Space, Shift-click, a rectangle, or a menu: "3 items selected".
+- **A refusal names what is in the way,** and what to do where that is not plain. It is a warning. The rest is ordinary info. Each is one message, spoken once ([UI layer](ui-layer.md), section 7, rule 33).
 
 #### The Arrange menu
 
-A menu button in the pane's second header row, with the keys of every menu ([UI layer](ui-layer.md), section 6, rule 8).
+A menu button in the pane's second header row, as More is in the first, with the keys of every menu ([UI layer](ui-layer.md), section 6, rule 8).
 
 | Item | What it needs | Result |
 |---|---|---|
-| Align left, right, top, bottom, centre, middle | Two items | Each item takes the edge, or the centre, of them all. A centre between two units takes the one to the left, or above. Refused when widgets or frames would overlap, or a frame would take a control in: "These would overlap. Align them one row at a time.", or "one column" for top, bottom, and middle |
-| Distribute horizontally, vertically | Three items | The first and the last stay, and the gaps between are equal, to one unit, with the larger gaps first. Refused with no room for gaps: "Not enough room to distribute. Make the panel larger or select fewer." |
+| Align left, right, top, bottom, centre, middle | Two items | Each item takes the edge, or the centre, of them all. A centre between two units takes the one to the left, or above. Refused when widgets or frames would overlap, or a frame would take a widget in: "These would overlap. Align them one row at a time.", or "one column" for top, bottom, and middle |
+| Distribute horizontally, vertically | Three items | The items go in the order of their left edges, or of their top edges, and of equals in reading order. The first and the last stay, and the gaps between are equal, to one unit, with the larger gaps first. Refused when the gaps would add up to less than none: "Not enough room to distribute. Make the panel larger or select fewer." Refused too when a widget or a frame would overlap one, or a frame take one in: "Cutoff is in the way. Move it first." |
 | Move left, right, up, down | An item | As the arrow key |
-| Wider, Narrower, Taller, Shorter | One item that can grow, or no selection for the panel | As the Alt+arrow key |
+| Wider, Narrower, Taller, Shorter | One item that can grow, or no selection for the panel | As the Alt+arrow key. With no selection Wider says "Makes the panel wider", and the others likewise |
 | Group | A widget, and no frame | Draws a [frame](#groups) around the selection |
 | Ungroup | A frame | Takes away the selected frames. Their widgets stay |
-| Reset to automatic layout | A designed panel | The panel is derived again, in one step of Undo. A second line in the item says "Removes frames, labels, captions, and chosen widgets", and on the front panel "and controller slots" too (Brylie, 2026-12-03). No question is asked |
+| Reset to automatic layout | A designed panel | The panel is derived again, in one step of Undo. A second line in the item says "Removes frames, labels, captions, and chosen widgets", and on the front panel "and controller slots" too (Brylie, 2026-12-03). No question is asked. Dimmed on a derived panel: "The panel is already automatic." |
+| Select all | An item | Selects all items, as Cmd+A or Ctrl+A |
+| Clear selection | A selection | Nothing is selected |
 
-- **An item that does not apply is dimmed and still a stop,** and its second line says why: "Select two or more items". *Why:* a menu that hides items hides what can be done.
+- **An item that does not apply is dimmed and still a stop,** and its second line says why: "Select two or more items". A screen reader hears that it is off, and why as its description. *Why:* a menu that hides items hides what can be done.
 - Each item shows its key, where it has one.
 - **Every drag has a way with no drag** (WCAG 2.2, SC 2.5.7): the arrows or Move, Alt+arrow or Wider and the others, Space or Shift-click for the rectangle.
 
 #### An item's menu
 
-Opened by a right-click, Alt+Enter, Shift+F10, the Menu key, or a screen reader's ShowContextMenu. It acts on one item, and opening it selects that item alone, unless it is in a selection of several. Then it has Group and Delete only.
+Opened by a right-click, Alt+Enter, Shift+F10, the Menu key, or a screen reader's ShowContextMenu. Opening it, by any of these, leaves the selection as it is. A command of the menu other than Add to selection and Remove from selection selects its item alone first, unless the item is in a selection of several.
 
-- **A widget:** **Show as**, **Caption…**, **Controller slot…** on the front panel, **Reset clip** on a meter with a clip light, and **Unexpose**.
-  - **Show as** is a group of radio items, one for each widget of the same group ([panel widgets](panel-widgets.md#the-baseline-set)), such as Knob, Fader, Horizontal fader, and Number. Named choices show as a segmented control for 2 to 4, as radio buttons for 5, and as a select list for any number. On and off shows as a toggle too. The widget the module itself shows is always offered. The chosen one has the mark. The new widget keeps its corner where there is room, else it goes to the nearest free place. A widget with one choice has no group.
-  - **Caption…** and **Controller slot…** go to the inspector's field. The caption is the text under the widget for this panel only, and empty means the exposed name. The slot is Auto, or 1 to 16 for [device mappings](midi-learn.md#device-mappings-fr-midi-06).
+- **Every item:** **Add to selection**, or **Remove from selection** when it is selected. *Why:* a screen reader's Click selects one item alone, and it has no other way to select several.
+- **An item in a selection of several** has **Group** and **Delete** for all of them, **Remove from selection** for itself, and nothing more. Group that cannot act is dimmed and says why: "Select a control", or "A frame cannot hold a frame".
+- **A widget:** **Show as**, **Reset clip** on a meter with a clip light, and **Unexpose**. **Caption…**, and on the front panel **Controller slot…**, come with the widget's inspector rows (Agreed, not built yet, and absent until then).
+  - **Show as** is a group of radio items, one for each widget of the same group ([panel widgets](panel-widgets.md#the-baseline-set)), such as Knob, Fader, Horizontal fader, and Number. For a named choice it offers a segmented control for 2 to 4, radio buttons for 5, and a select list for any number; for on and off a toggle too. A module's own panel uses none of the rows of buttons ([Panel layout](#panel-layout), principle 6). The widget the module itself shows is always offered. The chosen one has the mark. The new widget keeps its corner where there is room, else it goes to the nearest free place. A widget with one choice has no group.
+  - **Caption…** and **Controller slot…** (Agreed, not built yet) go to the inspector's field. The caption is the text under the widget for this panel only, and empty means the exposed name. The slot is Auto, or 1 to 16 for [device mappings](midi-learn.md#device-mappings-fr-midi-06).
 - **A label:** **Edit text…** and **Delete**.
 - **A frame:** **Rename…** and **Ungroup**.
 
@@ -291,7 +309,7 @@ A front-panel widget moves a parameter of a module on the canvas. The value belo
 - A **frame** is a visible border with an optional title, such as "Filter" or "Amp". Widgets and labels inside its rectangle belong to it.
 - Moving a frame moves its widgets and labels. Resizing it never moves them; a widget left outside stops belonging to it.
 - Frames do not nest. *Why:* one level is enough to read a panel, and nested frames are rules nobody can see.
-- **Group** draws a frame around the selection, one row taller at the top for its title, with the title "Group". When row 0 is in the way of that, the selection moves down one row: "Moved 3 controls down for the title". A control that is not selected and would be inside, or a frame that would be met, refuses it: "Cutoff is in the way. Move it first."
+- **Group** draws a frame around the selection, one row taller at the top for its title, with the title "Group". It is at least 2 by 2. When row 0 is in the way of that, the selection moves down one row: "Moved 3 controls down for the title". With no row left below it is refused: "No room below". What is in the way is looked for after that. A widget that is not selected and would be inside, or a frame that would be met, refuses it: "Cutoff is in the way. Move it first."
 - **Ungroup** removes the frame and keeps the widgets.
 - A frame's title is read by screen readers as the group's name (NFR-UX-02).
 
@@ -372,17 +390,19 @@ panel: Some(Panel(
 - [ ] In Play mode, turning a pane knob changes the parameter; in Edit mode, the same drag moves the knob and the value does not change (`Ui` harness). Nor does it by the wheel, a double-click, a typed digit, a held button, a learn click, or a screen reader's Increment, Decrement, and SetValue, for every kind of control (`Ui` harness).
 - [ ] Moves and resizes snap to whole grid units; a drop onto another widget lands at the nearest free place, and the other stays (test).
 - [ ] Align left on three widgets in different rows gives them one x, and the other five Aligns do the same for their edge or centre; Align refuses an overlap. Distribute, each way, gives gaps that are equal to one unit, and refuses with no room (test).
-- [ ] Moving a frame moves its widgets and labels; frames cannot be placed inside frames or over one another (test). A moved frame takes in no control from outside, by drag, by keys, or by a command, and a resized one does, and says so (test).
+- [ ] Moving a frame moves its widgets and labels; frames cannot be placed inside frames or over one another (test). A moved frame takes in no widget from outside, by drag, by keys, or by a command, and a resized one does, and says so (test).
 - [ ] Group leaves a row for the title, moves the selection down at row 0, and refuses with the name of what is in the way. Ungroup and Delete on a frame keep its widgets (test).
 - [ ] A drag is worked out from its start, Escape gives it back, and another change to the panel ends it first as its own step: an expose, a linked file read anew, Undo, and turning Edit off (`Ui` harness).
-- [ ] The selection, the focus, and a drag stay on their item through a new reading order, Undo, and Redo, also for two frames with one title (test).
-- [ ] The first change of a derived panel is one step of Undo, also for one taller than 64 rows. Reset to automatic layout is one step (test).
+- [ ] The selection, the focus, and a drag stay on their item through a new reading order, Undo, and Redo, also for two frames with one title. A linked file read anew while a frame is selected drops the selection, and Delete then removes nothing (test).
+- [ ] The first change of a derived panel is one step of Undo. One of 100 rows is put right in that step, says so, stays the same when it is settled twice, and is the same after it is saved and opened (test). Reset to automatic layout is one step (test).
 - [ ] Arranging a linked tile's panel unlinks it and says so, in one step; Escape and a new reading order alone do not (test).
 - [ ] The palette adds a label and a frame with their text ready to type. Delete and Backspace on a mixed selection are one step (`Ui` harness).
-- [ ] Edit turns off on another level, a closed pane, New, and Open, and ends what is held. The header, the toggle, and the outlines show it without colour (`Ui` harness, gallery).
+- [ ] Edit turns off on another level, a closed pane, New, and Open, and ends what is held. The line that is said when it is turned on says what the arrows do. The header, the toggle, and the outlines show it without colour (`Ui` harness, gallery).
 - [ ] Every item of the Arrange menu that does not apply is dimmed, is a stop, and says why (`Ui` harness).
 - [ ] Each command leaves the focus where the table says, and each result and refusal is said (`Ui` harness, accessibility tree).
 - [ ] Every item, grip, and header button in Edit is at least 24 pixels, also a widget one unit large and at 200% zoom. The three outlines meet the floors (tests).
+- [ ] By a screen reader's actions alone: select two items, group them, align, and resize the panel (accessibility tree).
+- [ ] On a panel of 256 frames the marks stay under their limit (test).
 - [ ] The meter that More's highlighted item names is outlined and in view (`Ui` harness, gallery).
 - [x] Focus order is reading order, with a frame's widgets together, and a row of widgets along the row (`focus_and_a_screen_reader_follow_the_panel` in `crates/loom-app/src/surface/tests.rs`, `a_row_reads_along_the_row_through_its_frames`, `widgets_beside_a_frame_read_by_rows`, `a_widget_beside_staggered_frames_reads_next_to_the_nearest`).
 - [x] No block is read before one right above it, or, beside a frame, before one to its left; the file's order never matters; and what it costs grows as the square of the blocks (`nothing_is_read_before_what_leads_it`, `the_files_order_never_matters`, `a_staircase_costs_the_square_of_its_blocks`). A screen reader meets the groups, labels, and controls in this order (`a_screen_reader_meets_uneven_groups_by_columns`, `a_label_below_an_empty_group_is_read_after_it`), and a panel is saved the same each time (`a_panel_is_saved_the_same_each_time`).
@@ -412,7 +432,7 @@ panel: Some(Panel(
 - [x] Each front-panel item has a name of its own, and what stands for nothing is left out and said (`every_item_has_a_name_of_its_own`, `what_stands_for_nothing_goes_before_the_panel_settles`, `an_unknown_modules_items_are_kept`, `the_items_of_an_older_module_stay`, `a_range_that_is_none_is_cleared`, `a_refresh_settles_the_front_panel`).
 - [x] A linear parameter with no unit and a narrower range from 0 up reads and takes a percent (`a_share_of_a_narrow_range_reads_as_a_percent`, `the_synth_voices_narrow_ranges_read_as_percents`).
 - [x] A control in the pane is at least 24 pixels, its text at least 11, the pane leaves the canvas 400 pixels and can always be closed, and nothing overlaps at 200% zoom (`the_pane_can_be_used_and_closed_at_its_smallest`, `the_pane_is_as_wide_as_its_panel_with_room_for_the_canvas`, `the_pane_zooms_with_the_canvas_and_stops_at_100_percent`, `the_pane_holds_together_at_200_percent`, `the_front_panels_labels_do_not_overlap_at_200_percent`, `long_words_wrap_in_the_pane`).
-- [ ] The Panel pane works by keys alone in Edit: Tab into the pane, toggle Edit, select two items, move, resize, group, and leave, with every line said ([#76](https://github.com/brylie/LoomDSP/issues/76), `Ui` harness, NFR-UX-01).
+- [ ] The Panel pane works by keys alone in Edit: Tab into the pane, toggle Edit, select two items, move, resize, group, and leave, with every line said once ([#76](https://github.com/brylie/LoomDSP/issues/76), `Ui` harness, NFR-UX-01).
 
 ### Out of scope: panel editor
 
