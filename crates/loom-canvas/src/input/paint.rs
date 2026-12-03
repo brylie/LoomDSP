@@ -555,7 +555,11 @@ impl CanvasModel<'_> {
                         size,
                         item.width * zoom,
                         item.align,
-                        to_screen(item.anchor),
+                        to_screen(
+                            substitute
+                                .as_deref()
+                                .map_or(item.anchor, |text| item.replacement_anchor(module, text)),
+                        ),
                         if substitute.is_some() {
                             self.style.surfaces.text
                         } else {

@@ -337,6 +337,19 @@ impl TextItem<'_> {
         None
     }
 
+    /// Where the text that replaces this caption is aligned to: the caption's
+    /// own place, moved in from the tile's side where the text would meet the
+    /// tile's edge, also the thicker edge of a selected tile.
+    pub fn replacement_anchor(&self, module: &ModuleView, text: &str) -> Point {
+        let tile = module.bounds();
+        let room = DARK.canvas.tile.edge * 2.0 + text_width(text, self.size) * 0.5;
+        let (least, most) = (tile.x + room, tile.x + tile.width - room);
+        if self.align != Align::Center || least > most {
+            return self.anchor;
+        }
+        Point::new(self.anchor.x.clamp(least, most), self.anchor.y)
+    }
+
     /// Fits a value to its caption's space. The final positions of other
     /// labels may differ from their panel cells, so use the drawn bounds.
     pub fn fit_value<'text>(&self, module: &ModuleView, style: &Style, text: &'text str) -> Cow<'text, str> {

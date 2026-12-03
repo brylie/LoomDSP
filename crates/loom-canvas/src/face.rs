@@ -494,11 +494,11 @@ pub(crate) fn build(
     };
     // The face is as wide as the tile, and its well stands inside the tile's
     // edge, so the edge shows along the face too.
-    let edge = style.canvas.tile.edge;
+    let inset = style.faces.well.inset;
     shapes.push(Shape::new(
         Rect::new(
-            Point::new(rect.x + edge, rect.y),
-            Size::new((rect.width - 2.0 * edge).max(0.0), rect.height),
+            Point::new(rect.x + inset, rect.y),
+            Size::new((rect.width - 2.0 * inset).max(0.0), rect.height),
         ),
         style.faces.well.radius,
         style.surfaces.face_well,

@@ -1485,7 +1485,20 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
                 style.canvas.knob.focus_corner,
             )
         }
-        WidgetViewKind::Fader { vertical, .. } => (fader_drawn(rect, *vertical, style), plain.radius),
+        // A wider fader's ring keeps its kind's own width round the track, so
+        // it is clear of the tile's edge (panels.md, A given size).
+        WidgetViewKind::Fader { vertical: true, .. } => {
+            let drawn = fader_drawn(rect, true, style);
+            let width = drawn.width.min(2.0 * GRID);
+            (
+                Rect::new(
+                    Point::new(drawn.center_x() - width * 0.5, drawn.y),
+                    Size::new(width, drawn.height),
+                ),
+                plain.radius,
+            )
+        }
+        WidgetViewKind::Fader { vertical: false, .. } => (fader_drawn(rect, false, style), plain.radius),
         WidgetViewKind::XyPad { .. } => (fader_drawn(rect, true, style), plain.radius),
         WidgetViewKind::Range { vertical, .. } => (fader_drawn(rect, *vertical, style), plain.radius),
         WidgetViewKind::Toggle => (toggle_track(rect, style).expand(round.gap), round.radius),

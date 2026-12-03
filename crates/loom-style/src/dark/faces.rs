@@ -11,6 +11,7 @@ pub(crate) const FACES: Faces = Faces {
     well: FaceWell {
         radius: 6.0,
         padding: 6.0,
+        inset: 2.25,
     },
     handle: FaceHandle {
         size: 10.0,

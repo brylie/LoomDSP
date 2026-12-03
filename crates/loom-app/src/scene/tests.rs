@@ -538,7 +538,12 @@ fn a_focused_value_shows_whole() {
                 let text = crate::param::format(&ranged, value);
                 if item.fit_value(&tile, style, &text) != text {
                     cut.insert((d.id, spec.name));
+                    continue;
                 }
+                let x = item.replacement_anchor(&tile, &text).x;
+                let half = loom_canvas::text_width(&text, item.size) * 0.5;
+                assert!(x - half >= 2.5 && x + half <= tile.width() - 2.5, "{}: {text}", d.id);
+                assert!((x - item.anchor.x).abs() <= 4.0, "{}: {text} moves far", d.id);
                 checked += 1;
             }
         });
@@ -643,6 +648,10 @@ fn the_mixers_faders_stand_over_their_mutes() {
             tile.widget_bounds(strip + 4).unwrap(),
         );
         assert_eq!(fader.center_x(), mute.center_x());
+        let kind = &tile.panel.widgets[strip].kind;
+        let (ring, _) = loom_canvas::focus_ring(kind, fader, &loom_style::DARK);
+        assert_eq!(ring.center_x(), fader.center_x());
+        assert!(ring.x > 2.0 && ring.x + ring.width < tile.width() - 2.0, "{ring:?}");
     }
 }
 

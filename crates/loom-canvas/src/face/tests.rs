@@ -584,7 +584,11 @@ fn a_reduced_response_curve_fills_its_box() {
 /// (visual-system.md, A tile).
 #[test]
 fn a_well_stands_inside_the_tiles_edge() {
-    let edge = DARK.canvas.tile.edge;
+    let inset = DARK.faces.well.inset;
+    // The edge's width at the Reduced step, where it is at least 1 px, and
+    // the half pixel it fades over.
+    let reduced = 2.0 / 3.0;
+    assert!(inset * reduced >= (DARK.canvas.tile.edge * reduced).max(1.0) + 0.5);
     let (_, face) = svf();
     for size in [Size::new(165.0, 105.0), Size::new(2.0, 2.0)] {
         let rect = Rect::new(Point::new(10.0, 20.0), size);
@@ -596,8 +600,8 @@ fn a_well_stands_inside_the_tiles_edge() {
         };
         build(rect, &face, None, &[], true, &DARK, &mut lists);
         let [x, y, width, height] = shapes[0].rect();
-        assert_eq!((x, y, height), (10.0 + edge, 20.0, size.height));
-        assert_eq!(width, (size.width - 2.0 * edge).max(0.0));
+        assert_eq!((x, y, height), (10.0 + inset, 20.0, size.height));
+        assert_eq!(width, (size.width - 2.0 * inset).max(0.0));
     }
 }
 

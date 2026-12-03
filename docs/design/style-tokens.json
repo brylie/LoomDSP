@@ -4998,6 +4998,16 @@
             "kind": "spacing"
           }
         }
+      },
+      "inset": {
+        "$type": "dimension",
+        "$value": { "value": 2.25, "unit": "px" },
+        "$description": "How far its sides stand in from the face's, and so from the outside of the tile's edge: half a pixel more than that edge at the Reduced step, so the edge is whole beside a well.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
       }
     },
     "handle": {

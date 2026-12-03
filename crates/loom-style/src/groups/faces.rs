@@ -60,6 +60,10 @@ crate::group! {
         radius: Radius,
         /// The room between its edge and its text.
         padding: Spacing,
+        /// How far its sides stand in from the face's, and so from the
+        /// outside of the tile's edge: half a pixel more than that edge at
+        /// the Reduced step, so the edge is whole beside a well.
+        inset: Spacing,
     }
 }
 
