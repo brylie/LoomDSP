@@ -281,7 +281,9 @@ impl<A: App> Panels<'_, A> {
                 .map(|hover| (id.clone(), hover.to_string()))
         };
         let hovered = self.pointer.hovered.as_ref().and_then(|(_, id)| with_text(id));
-        let focused = self.focus.id().and_then(with_text);
+        // Only the keyboard's focus shows hover text, as only it shows a
+        // ring: a focus left behind by a click is not where the player is.
+        let focused = self.focus.id().filter(|_| self.focus.ring).and_then(with_text);
         let chosen = self
             .pointer
             .hint
