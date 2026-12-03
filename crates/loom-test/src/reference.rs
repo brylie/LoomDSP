@@ -1,7 +1,6 @@
 //! Reference files: 32-bit float WAV, one channel per output.
 
 use crate::Render;
-use hound::{SampleFormat, WavReader};
 use loom_analysis::Audio;
 use std::path::Path;
 
@@ -29,15 +28,14 @@ fn report_requested() -> bool {
     std::env::var(REPORT_VAR).is_ok_and(|value| value == "1")
 }
 
-/// The line about `path`, whose interleaved samples are `file`: separated by ` | ` (nextest drops tabs),
+/// The line about `path`, which holds `file`: separated by ` | ` (nextest drops tabs),
 /// `same` or `differs`, the path, and for a difference, how many samples
 /// differ, of how many, and the largest difference. Samples are compared bit by
 /// bit, so -0 and 0 differ.
-fn report_line(channels: &Channels<'_>, path: &Path, file: &[f32]) -> String {
-    let count = channels.samples.len();
+fn report_line(channels: &Channels<'_>, path: &Path, file: &Audio) -> String {
     let (mut differ, mut largest) = (0usize, 0.0f32);
-    for (port, actual) in channels.samples.iter().enumerate() {
-        for (a, e) in actual.iter().zip(file.iter().skip(port).step_by(count)) {
+    for (actual, expected) in channels.samples.iter().zip(&file.channels) {
+        for (a, e) in actual.iter().zip(expected) {
             if a.to_bits() != e.to_bits() {
                 differ += 1;
                 largest = largest.max((a - e).abs());
@@ -50,7 +48,7 @@ fn report_line(channels: &Channels<'_>, path: &Path, file: &[f32]) -> String {
     } else {
         format!(
             "{REPORT_PREFIX} | differs | {path} | {differ} | {} | {largest:e}",
-            file.len()
+            file.frames() * file.channels.len()
         )
     }
 }
@@ -124,17 +122,14 @@ pub(crate) fn compare_reporting(channels: &Channels<'_>, path: &Path, tolerance:
     }
     // Not `read_wav`: that scales an integer file to floats, and a reference in
     // any other format than 32-bit float must fail.
-    let mut reader = WavReader::open(path).unwrap_or_else(|error| panic!("cannot read {}: {error}", path.display()));
-    let spec = reader.spec();
+    let file =
+        loom_analysis::read_float_wav(path).unwrap_or_else(|error| panic!("{id}: cannot read the reference: {error}"));
     let expected_spec = (
         channels.samples.len(),
         wav_rate(channels.sample_rate),
         channels.frames(),
     );
-    let found_spec = (usize::from(spec.channels), spec.sample_rate, reader.duration() as usize);
-    if spec.sample_format != SampleFormat::Float || spec.bits_per_sample != 32 {
-        panic!("{id}: {} is not a 32-bit float WAV file", path.display());
-    }
+    let found_spec = (file.channels.len(), file.sample_rate, file.frames());
     if found_spec != expected_spec {
         panic!(
             "{id}: {} has {} channels at {} Hz, {} frames long; the render has {} outputs at {} Hz, {} frames long.\n\
@@ -148,14 +143,8 @@ pub(crate) fn compare_reporting(channels: &Channels<'_>, path: &Path, tolerance:
             expected_spec.2,
         );
     }
-    let samples: Vec<f32> = reader
-        .samples::<f32>()
-        .collect::<Result<_, _>>()
-        .unwrap_or_else(|error| panic!("cannot read {}: {error}", path.display()));
-    report(&report_line(channels, path, &samples));
-    let count = channels.samples.len();
-    for (port, actual) in channels.samples.iter().enumerate() {
-        let expected = samples.iter().skip(port).step_by(count);
+    report(&report_line(channels, path, &file));
+    for (port, (actual, expected)) in channels.samples.iter().zip(&file.channels).enumerate() {
         let mut first = None;
         let mut largest = 0.0f32;
         for (frame, (&a, &e)) in actual.iter().zip(expected).enumerate() {

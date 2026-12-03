@@ -295,6 +295,26 @@ fn a_written_reference_matches() {
     assert_eq!(spec.sample_format, hound::SampleFormat::Float);
 }
 
+/// A reference in any other format than 32-bit float fails.
+#[test]
+#[should_panic(expected = "not a 32-bit float WAV file (16-bit Int)")]
+fn an_integer_reference_fails() {
+    let file = temp_reference("integer");
+    let render = ramp(0.0).render();
+    let spec = hound::WavSpec {
+        channels: render.outputs().len() as u16,
+        sample_rate: 1_000,
+        bits_per_sample: 16,
+        sample_format: hound::SampleFormat::Int,
+    };
+    let mut writer = hound::WavWriter::create(&*file, spec).expect("created");
+    for _ in 0..render.frames() * render.outputs().len() {
+        writer.write_sample(0i16).expect("written");
+    }
+    writer.finalize().expect("finished");
+    ramp(0.0).compare_or_update(&render, &file, false);
+}
+
 #[test]
 fn differences_within_the_tolerance_pass() {
     let file = temp_reference("within");

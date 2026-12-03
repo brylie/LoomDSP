@@ -8,7 +8,7 @@
 //! `docs/design/audio-qa.md`, `loom analyze` and Measuring DC.
 //!
 //! The WAV files themselves are read and written here too: [`read_wav`],
-//! [`write_wav`], and [`WavFile`].
+//! [`read_float_wav`], [`write_wav`], and [`WavFile`].
 
 mod write;
 
@@ -63,6 +63,13 @@ pub enum ReadErrorKind {
         /// Integer or float.
         format: hound::SampleFormat,
     },
+    /// Not 32-bit float, where only that is read ([`read_float_wav`]).
+    NotFloat {
+        /// Bits per sample.
+        bits: u16,
+        /// Integer or float.
+        format: hound::SampleFormat,
+    },
 }
 
 impl std::fmt::Display for ReadError {
@@ -74,6 +81,9 @@ impl std::fmt::Display for ReadError {
                 f,
                 "{path}: unsupported WAV format ({bits}-bit {format:?}); use 16-bit, 24-bit, or 32-bit float"
             ),
+            ReadErrorKind::NotFloat { bits, format } => {
+                write!(f, "{path}: not a 32-bit float WAV file ({bits}-bit {format:?})")
+            }
         }
     }
 }
@@ -82,7 +92,7 @@ impl std::error::Error for ReadError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match &self.kind {
             ReadErrorKind::Decode(e) => Some(e),
-            ReadErrorKind::Unsupported { .. } => None,
+            ReadErrorKind::Unsupported { .. } | ReadErrorKind::NotFloat { .. } => None,
         }
     }
 }
@@ -90,6 +100,18 @@ impl std::error::Error for ReadError {
 /// Reads a WAV file: 16-bit or 24-bit integer, or 32-bit float. Integer
 /// samples are scaled to -1 to 1.
 pub fn read_wav(path: &Path) -> Result<Audio, ReadError> {
+    read(path, false)
+}
+
+/// Reads a WAV file that must be 32-bit float, so the samples are the file's,
+/// bit for bit, and none was scaled from an integer.
+pub fn read_float_wav(path: &Path) -> Result<Audio, ReadError> {
+    read(path, true)
+}
+
+/// Reads a WAV file, and refuses any other format than 32-bit float if
+/// `float_only`.
+fn read(path: &Path, float_only: bool) -> Result<Audio, ReadError> {
     let error = |kind| ReadError {
         path: path.to_path_buf(),
         kind,
@@ -102,6 +124,7 @@ pub fn read_wav(path: &Path) -> Result<Audio, ReadError> {
             .samples::<f32>()
             .collect::<Result<_, _>>()
             .map_err(|e| error(ReadErrorKind::Decode(e)))?,
+        (format, bits) if float_only => return Err(error(ReadErrorKind::NotFloat { bits, format })),
         (hound::SampleFormat::Int, bits @ (16 | 24)) => {
             let scale = 1.0 / (1_i64 << (bits - 1)) as f32;
             reader
