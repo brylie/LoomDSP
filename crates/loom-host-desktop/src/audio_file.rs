@@ -23,8 +23,12 @@ use std::time::SystemTime;
 
 mod check;
 mod decode;
+mod digest;
 pub use check::AudioCheck;
 use decode::{Facts, Formats, Reader, Stoppable};
+pub use digest::Digest;
+use digest::Digesting;
+pub(crate) use digest::{CopyError, copy_same};
 
 /// Most audio one patch holds, in seconds.
 pub const MAX_SECONDS: f64 = 30.0 * 60.0;
@@ -235,6 +239,16 @@ pub struct Changes {
 }
 
 impl Changes {
+    /// Whether the audio is exactly that of the file. Slice points are not in the
+    /// file.
+    fn keeps_all(&self) -> bool {
+        let same = Self {
+            slices_cut: self.slices_cut,
+            ..Self::default()
+        };
+        *self == same
+    }
+
     /// Each change as a player reads it.
     pub fn texts(&self) -> Vec<String> {
         let mut texts = Vec::new();
@@ -279,6 +293,9 @@ pub struct Loaded {
     /// The audio as the bytes of its file in a patch, for a file the player
     /// chose. One a patch names is in its file already.
     pub encoded: Option<Arc<Vec<u8>>>,
+    /// The digest of that file, for a file a patch names that holds exactly this
+    /// audio.
+    pub digest: Option<Digest>,
 }
 
 /// A file's size and modification time, to tell whether it is still the one
@@ -409,7 +426,11 @@ fn read_audio(file: &File, path: &Path, load: &Load<'_>, scale: Option<Scale>) -
         Formats::All
     };
     let stop = load.stop;
-    let open = || Reader::open(BufReader::new(Stoppable { source: file, stop }), formats);
+    let digesting = Digesting::default();
+    let open = || {
+        let source = digesting.tap(file);
+        Reader::open(BufReader::new(Stoppable { source, stop }), formats)
+    };
     let mut reader = open()?;
     let facts = reader.facts();
     check_claim(&facts, facts_of_file.len())?;
@@ -442,12 +463,19 @@ fn read_audio(file: &File, path: &Path, load: &Load<'_>, scale: Option<Scale>) -
         slices_cut: slices.len() - buffer.source_slices().len(),
         to_24_bits: facts.is_wide(),
     };
+    drop(reader);
+    let digest = if scale.is_some() && changes.keeps_all() {
+        digesting.finish(file, facts_of_file.len(), stop)?
+    } else {
+        None
+    };
     Ok(Loaded {
         buffer: Arc::new(buffer),
         path: path.to_path_buf(),
         stamp: Stamp::of(&facts_of_file),
         changes,
         encoded: None,
+        digest,
     })
 }
 

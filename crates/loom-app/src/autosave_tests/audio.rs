@@ -139,6 +139,7 @@ fn not_now_keeps_audio_the_song_later_loses() {
 
     let mut app = boot(&tmp, Some(path.clone()), Choice::NotNow);
     delete_module(&mut app);
+    app.session.edits.history.clear();
     assert!(app.save());
     assert!(!tmp.join("Song.audio").exists());
     app.run_files.finish();

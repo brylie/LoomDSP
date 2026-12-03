@@ -396,6 +396,11 @@ impl History {
         (oldest.0 != newest).then(|| Arc::clone(oldest.1))
     }
 
+    /// The audio that the steps hold in memory.
+    pub fn audio(&self) -> impl Iterator<Item = &Arc<Buffer>> {
+        self.steps.iter().flat_map(|step| &step.audio)
+    }
+
     /// The audio files the steps name: a save leaves them in place, so a later
     /// undo finds them.
     pub fn audio_files(&mut self) -> BTreeSet<PathBuf> {

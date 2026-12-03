@@ -633,6 +633,7 @@ fn a_refused_file_is_tried_once() {
         stamp: None,
         changes: audio_file::Changes::default(),
         encoded: None,
+        digest: None,
     };
     let arrived = Arrived {
         session: app.session.id,
@@ -691,8 +692,8 @@ fn a_file_that_cannot_be_read_goes_along_as_it_is() {
     assert_eq!(rows(&mut app, ModuleId(6))[0], row);
 }
 
-/// A deleted module's audio goes from the folder at the next save, and an
-/// undone delete writes it again.
+/// A deleted module's audio stays in the folder while undo can bring it back,
+/// and goes at the next save after that.
 #[test]
 fn a_save_cleans_up_and_undo_brings_audio_back() {
     let dir = TempDir::new("audio-clean");
@@ -705,10 +706,15 @@ fn a_save_cleans_up_and_undo_brings_audio_back() {
         app.commit();
     });
     assert!(app.save());
-    assert!(!dir.join("Song.audio").exists());
+    assert_eq!(listing(&dir.join("Song.audio")), ["a-6-audio.1.flac"]);
     app.undo();
+    assert!(buffer(&app, ModuleId(6), 0).is_some());
     assert!(app.save());
     assert_eq!(listing(&dir.join("Song.audio")), ["a-6-audio.1.flac"]);
+    app.redo();
+    app.session.edits.history.clear();
+    assert!(app.save());
+    assert!(!dir.join("Song.audio").exists());
 }
 
 /// A save that cannot write the audio says so and leaves the patch as it was.
@@ -1139,6 +1145,11 @@ fn a_patch_that_cannot_be_written_keeps_its_audio() {
     assert_eq!(std::fs::read(&file).unwrap(), samples);
 
     std::fs::set_permissions(&path, writable).unwrap();
+    // Undo may bring back the first one.
+    assert!(app.write_to(path.clone()));
+    let numbered = |number: u32| format!("a-{}-audio.{number}.flac", module.0);
+    assert_eq!(names("Song.audio"), [numbered(1), numbered(2)]);
+    app.session.edits.history.clear();
     assert!(app.write_to(path));
-    assert_eq!(names("Song.audio"), [format!("a-{}-audio.2.flac", module.0)]);
+    assert_eq!(names("Song.audio"), [numbered(2)]);
 }

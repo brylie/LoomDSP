@@ -8,7 +8,7 @@
 //! that fails at any point leaves the earlier patch with its audio. See
 //! `docs/learn/audio-in-patches.md`.
 
-use crate::audio_file::{LoadError, Stamp, check_folder, open_named};
+use crate::audio_file::{CopyError, Digest, LoadError, Stamp, check_folder, copy_same, open_named};
 use crate::durable;
 use crate::patch_file::PatchFileError;
 use loom_core::{Buffer, Samples};
@@ -23,6 +23,7 @@ use std::sync::{Arc, Weak};
 
 mod encoded;
 pub use encoded::EncodedAudio;
+use encoded::Holder;
 pub(crate) use encoded::encode;
 
 /// Largest file copied as it is, because it could not be read as audio.
@@ -70,7 +71,7 @@ pub struct AudioStore {
     owned: BTreeMap<PathBuf, Stamp>,
     /// Files a clean-up leaves for a later one: the undo history names them.
     kept: BTreeSet<PathBuf>,
-    /// The bytes of audio that no save of a patch has written yet.
+    /// Where audio is in its encoded form, for the whole app.
     encoded: EncodedAudio,
     /// Makes every new file fail, as a full disk does.
     #[cfg(test)]
@@ -220,13 +221,13 @@ pub fn folder_of(path: &Path) -> PathBuf {
 }
 
 impl AudioStore {
-    /// Of a patch, with the app's bytes of audio that no save has written yet.
+    /// Of a patch, with what the app has of audio in its encoded form.
     pub fn with_encoded(mut self, encoded: EncodedAudio) -> Self {
         self.encoded = encoded;
         self
     }
 
-    /// The bytes of audio that no save of a patch has written yet.
+    /// Where audio is in its encoded form, for the whole app.
     pub fn encoded(&self) -> &EncodedAudio {
         &self.encoded
     }
@@ -267,11 +268,24 @@ impl AudioStore {
         self.kept = files.iter().map(|file| file_as_spelled(file)).collect();
     }
 
-    /// Notes the file `buffer` was loaded from, when a patch names that file.
-    pub fn loaded(&mut self, buffer: &Buffer, path: &Path, stamp: Option<Stamp>) {
-        if let Some(stamp) = stamp {
-            self.remember(buffer.source(), file_as_spelled(path), stamp);
+    /// Notes the file `buffer` was loaded from, when a patch names that file. A
+    /// file that holds exactly that audio has a digest.
+    pub fn loaded(&mut self, buffer: &Buffer, path: &Path, stamp: Option<Stamp>, digest: Option<Digest>) {
+        let path = file_as_spelled(path);
+        if let Some(digest) = digest {
+            self.encoded.is_in(buffer.source(), &path, digest);
         }
+        if let Some(stamp) = stamp {
+            self.remember(buffer.source(), path, stamp);
+        }
+    }
+
+    /// The files this store knows for `buffer`, also those that are gone or
+    /// changed since.
+    pub fn files_of(&self, buffer: &Buffer) -> impl Iterator<Item = PathBuf> {
+        let known = self.files.get(&buffer.source_id());
+        let files = known.map(|(_, files)| files.as_slice()).unwrap_or_default();
+        files.iter().map(|file| file.path.clone())
     }
 
     /// The file that holds `buffer`: the folder of the patch it belongs to, and
@@ -448,6 +462,9 @@ impl Saving<'_> {
                     .get(&audio.source_id())
                     .map(|(_, files)| files.as_slice());
                 let mut file = self.in_place(place, known.unwrap_or_default());
+                if file.is_none() {
+                    file = self.same_in_place(place, audio.source());
+                }
                 if file.is_none() && self.purpose == Purpose::Recovery {
                     file = self.in_place(place, self.copies_of(entry));
                 }
@@ -489,6 +506,33 @@ impl Saving<'_> {
         Some(format!("{}/{}", self.own, file.path.file_name()?.to_str()?))
     }
 
+    /// The file at this place already that got another time, and still has all
+    /// its bytes. It is known by its new time from here on.
+    fn same_in_place(&mut self, place: &DataPlace, source: &Arc<Samples>) -> Option<String> {
+        let start = format!("a-{}.", name::middle(place));
+        for Holder { path, digest } in self.store.encoded.files(source) {
+            let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+            if path.parent() != Some(&self.folder) || !name.starts_with(&start) || name::number_in(name).is_none() {
+                continue;
+            }
+            let before = Stamp::at(&path);
+            let Ok(mut file) = open_held(&path, &digest) else {
+                continue;
+            };
+            let same = copy_same(&mut file, &mut io::sink(), &digest, &|| false).is_ok();
+            let Some(stamp) = before.filter(|stamp| same && Stamp::at(&path) == Some(*stamp)) else {
+                continue;
+            };
+            let reference = format!("{}/{name}", self.own);
+            if let Some(owned) = self.store.owned.get_mut(&path) {
+                *owned = stamp;
+            }
+            self.store.remember(source, path, stamp);
+            return Some(reference);
+        }
+        None
+    }
+
     /// The file among `known` that is in this folder, at whatever place.
     fn anywhere(&self, known: &[OnDisk]) -> Option<String> {
         let file = known.iter().rev().find(|file| {
@@ -514,13 +558,12 @@ impl Saving<'_> {
     /// no room for it: the entry keeps the name of the file that holds it, or
     /// else gets a name no file has, so a restore says that it is missing.
     fn write_audio(&mut self, place: &DataPlace, source: &Arc<Samples>) -> Result<Option<String>, PatchFileError> {
-        let bytes = self.store.encoded.of(source);
-        let written = self.new_file(place, |file| match bytes {
-            Some(bytes) => file.write_all(&bytes),
-            None => file.write_all(&encode(source, &|| false).map_err(io::Error::other)?),
-        });
-        match written {
-            Ok((reference, written)) => {
+        match self.new_audio(place, source) {
+            Ok((reference, written, digest)) => {
+                // A recovery copy can go at any time.
+                if self.purpose == Purpose::Save {
+                    self.store.encoded.is_in(source, &written.path, digest);
+                }
                 self.store.remember(source, written.path, written.stamp);
                 Ok(Some(reference))
             }
@@ -530,6 +573,42 @@ impl Saving<'_> {
                 reason,
             }),
         }
+    }
+
+    /// Makes a new file with `source`: from the bytes in memory, or else as a copy
+    /// of a file that holds it, or else encoded.
+    fn new_audio(
+        &mut self,
+        place: &DataPlace,
+        source: &Arc<Samples>,
+    ) -> Result<(String, OnDisk, Digest), AudioProblem> {
+        let bytes = match self.store.encoded.of(source) {
+            Some(bytes) => bytes,
+            None => {
+                for Holder { path, digest } in self.store.encoded.files(source) {
+                    let Ok(mut from) = open_held(&path, &digest) else {
+                        continue;
+                    };
+                    let mut changed = false;
+                    let copied = self.new_file(place, |to| match copy_same(&mut from, to, &digest, &|| false) {
+                        Ok(()) => Ok(()),
+                        Err(CopyError::Write(error)) => Err(error),
+                        Err(CopyError::Changed | CopyError::Stopped) => {
+                            changed = true;
+                            Err(io::ErrorKind::InvalidData.into())
+                        }
+                    });
+                    match copied {
+                        Ok((reference, written)) => return Ok((reference, written, digest)),
+                        Err(_) if changed => {}
+                        Err(problem) => return Err(problem),
+                    }
+                }
+                Arc::new(encode(source, &|| false).map_err(|_| AudioProblem::System(io::ErrorKind::Other))?)
+            }
+        };
+        let (reference, written) = self.new_file(place, |file| file.write_all(&bytes))?;
+        Ok((reference, written, Digest::of(&bytes)))
     }
 
     /// An entry with no audio in memory: [`Saving::copy_unread`], and when that
@@ -760,6 +839,23 @@ fn delete_owned(owned: &mut BTreeMap<PathBuf, Stamp>, folder: &Path, unused: imp
     });
     if deleted {
         let _ = std::fs::remove_dir(folder);
+    }
+}
+
+/// Opens a file that held audio, if it still has as many bytes: a regular file in
+/// a folder, and neither is a link.
+fn open_held(path: &Path, digest: &Digest) -> Result<File, LoadError> {
+    let name = |path: Option<&Path>| Some(path?.file_name()?.to_str()?.to_string());
+    let folder = path.parent();
+    let base = folder.and_then(Path::parent).ok_or(LoadError::NotAllowed)?;
+    let (Some(folder), Some(file)) = (name(folder), name(Some(path))) else {
+        return Err(LoadError::NotAllowed);
+    };
+    let (_, file) = open_named(base, &format!("{folder}/{file}"))?;
+    if file.metadata()?.len() == digest.size() {
+        Ok(file)
+    } else {
+        Err(LoadError::NotAllowed)
     }
 }
 

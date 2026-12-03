@@ -2,14 +2,16 @@
 //!
 //! Audio that a player loads is encoded once, off the UI thread. The bytes stay
 //! beside the audio until a save of the patch has written them, or the audio is
-//! gone. One store holds them for the whole app: for the patch, the undo history,
-//! the last copy, and the thread that writes recovery copies. Control and worker
-//! threads only.
+//! gone. Files that hold exactly the audio are noted too, with their digests, so
+//! a save may copy one. One store has both for the whole app: for the patch, the
+//! undo history, the last copy, and the thread that writes recovery copies.
+//! Control and worker threads only.
 
-use crate::audio_file::LoadError;
+use crate::audio_file::{Digest, LoadError};
 use loom_codecs::flac::{Format, Writer};
 use loom_core::{Buffer, Samples};
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 #[cfg(test)]
@@ -18,12 +20,32 @@ mod tests;
 /// Frames given to the encoder at once. A stop is asked for between two of these.
 pub(super) const CHUNK_FRAMES: usize = 16_384;
 
-/// The encoded bytes of audio in memory, by the audio's identity. Holding the
-/// weak handle keeps the identity from being given to other audio.
-type Held = HashMap<usize, (Weak<Samples>, Arc<Vec<u8>>)>;
+/// A file that held exactly some audio, when this app read or wrote it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Holder {
+    /// The file.
+    pub path: PathBuf,
+    /// The digest of it then.
+    pub digest: Digest,
+}
 
-/// The bytes of audio that no save of a patch has written yet. A copy of it is
-/// the same store.
+/// Where audio in memory is in its encoded form.
+#[derive(Debug)]
+struct Entry {
+    /// Holding the weak handle keeps the identity from being given to other
+    /// audio.
+    audio: Weak<Samples>,
+    /// The bytes that no save of a patch has written yet.
+    bytes: Option<Arc<Vec<u8>>>,
+    /// The files, the newest last.
+    files: Vec<Holder>,
+}
+
+/// By the audio's identity.
+type Held = HashMap<usize, Entry>;
+
+/// The encoded form of audio in memory: the bytes that no save of a patch has
+/// written yet, and the files that hold it. A copy of it is the same store.
 #[derive(Debug, Clone, Default)]
 pub struct EncodedAudio(Arc<Mutex<Held>>);
 
@@ -35,31 +57,61 @@ impl EncodedAudio {
 
     /// Keeps `bytes`, the file of `source`.
     pub fn put(&self, source: &Arc<Samples>, bytes: Arc<Vec<u8>>) {
-        let entry = (Arc::downgrade(source), bytes);
-        self.held().insert(Arc::as_ptr(source).addr(), entry);
+        Self::entry(&mut self.held(), source).bytes = Some(bytes);
+    }
+
+    /// Notes that the file at `path`, with this digest, holds exactly `source`.
+    pub(super) fn is_in(&self, source: &Arc<Samples>, path: &Path, digest: Digest) {
+        let mut held = self.held();
+        let files = &mut Self::entry(&mut held, source).files;
+        files.retain(|file| file.path != path);
+        files.push(Holder {
+            path: path.to_path_buf(),
+            digest,
+        });
+    }
+
+    /// The entry of `source` in `held`, made when there is none.
+    fn entry<'a>(held: &'a mut Held, source: &Arc<Samples>) -> &'a mut Entry {
+        held.entry(Arc::as_ptr(source).addr()).or_insert_with(|| Entry {
+            audio: Arc::downgrade(source),
+            bytes: None,
+            files: Vec::new(),
+        })
+    }
+
+    /// The files that held `source`, the newest first.
+    pub(super) fn files(&self, source: &Arc<Samples>) -> Vec<Holder> {
+        let held = self.held();
+        let entry = held.get(&Arc::as_ptr(source).addr());
+        entry.map_or_else(Vec::new, |entry| entry.files.iter().rev().cloned().collect())
     }
 
     /// The bytes of `source`, when they are held.
     pub fn of(&self, source: &Arc<Samples>) -> Option<Arc<Vec<u8>>> {
         let held = self.held();
-        let (_, bytes) = held.get(&Arc::as_ptr(source).addr())?;
-        Some(Arc::clone(bytes))
+        held.get(&Arc::as_ptr(source).addr())?.bytes.clone()
     }
 
     /// How many bytes are held for `buffer`.
     pub fn size_of(&self, buffer: &Buffer) -> usize {
         let held = self.held();
-        held.get(&buffer.source_id()).map_or(0, |(_, bytes)| bytes.len())
+        let entry = held.get(&buffer.source_id());
+        entry
+            .and_then(|entry| entry.bytes.as_ref())
+            .map_or(0, |bytes| bytes.len())
     }
 
     /// Lets the bytes of `source` go: a save wrote them.
     pub(super) fn forget(&self, source: &Arc<Samples>) {
-        self.held().remove(&Arc::as_ptr(source).addr());
+        if let Some(entry) = self.held().get_mut(&Arc::as_ptr(source).addr()) {
+            entry.bytes = None;
+        }
     }
 
-    /// Lets the bytes of audio that is gone go.
+    /// Lets what is held of audio that is gone go.
     pub fn tidy(&self) {
-        self.held().retain(|_, (source, _)| source.strong_count() > 0);
+        self.held().retain(|_, entry| entry.audio.strong_count() > 0);
     }
 }
 

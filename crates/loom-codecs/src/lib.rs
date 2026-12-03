@@ -39,10 +39,10 @@
 )]
 
 pub mod flac;
+pub mod md5;
 pub mod wav;
 
 mod crc;
-mod md5;
 
 // What the unit tests share with the integration tests. The files name nothing
 // of the crate.

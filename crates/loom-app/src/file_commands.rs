@@ -71,8 +71,16 @@ impl App {
     fn save_with_audio(&mut self, patch: Patch, path: &Path) -> Result<Vec<LeftBehind>, PatchFileError> {
         crate::patch_file::check_size(&patch)?;
         let write = |patch: &Patch| crate::patch_file::save(patch, path);
-        // Undo may bring back a module whose audio is only on disk.
-        self.session.audio.store.keep(self.session.edits.history.audio_files());
+        // Undo may bring back a module whose audio is only on disk. A save after
+        // that, or after a paste, finds the file of audio that is in memory.
+        let store = &mut self.session.audio.store;
+        let history = &mut self.session.edits.history;
+        let mut keep = history.audio_files();
+        let copied = self.copied.audio.iter().flat_map(|copied| copied.buffers());
+        for audio in history.audio().chain(copied) {
+            keep.extend(store.files_of(audio));
+        }
+        store.keep(keep);
         let saved = self.session.audio.store.save(patch, path, Purpose::Save, write)?;
         Ok(saved.left_behind)
     }

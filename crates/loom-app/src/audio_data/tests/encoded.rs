@@ -116,3 +116,55 @@ fn the_bytes_count_with_their_audio() {
     assert!(keeps_both(&mut app, 2 * size));
     assert!(!keeps_both(&mut app, 2 * size - 1));
 }
+
+/// A file whose audio the history, or the last copy, holds in memory stays, and
+/// the save after the undo finds it. A later save deletes it when neither does.
+#[test]
+fn a_file_stays_while_its_audio_may_come_back() {
+    for by_copy in [false, true] {
+        let dir = TempDir::new("audio-encoded-held");
+        let song = dir.join("Song.ron");
+        let (mut app, module) = app_with_module();
+        load(&mut app, module, 0, &kick(&dir));
+        assert!(app.write_to(song.clone()));
+        let first = files(&dir);
+        let time = || {
+            let file = std::fs::read_dir(dir.join("Song.audio")).unwrap().next();
+            file.unwrap().unwrap().metadata().unwrap().modified().unwrap()
+        };
+        let written = time();
+        app.session.selection = [module.0].into();
+        let text = taken(&mut app, App::copy);
+        if !by_copy {
+            app.copied.audio = None;
+        }
+        app.edit(|app| {
+            app.delete_modules(&[module.0]);
+        });
+        if by_copy {
+            app.session.edits.history.clear();
+        }
+        assert!(app.write_to(song.clone()));
+        assert_eq!(files(&dir), first, "by_copy: {by_copy}");
+
+        let back = if by_copy {
+            paste(&mut app, &text)
+        } else {
+            app.undo();
+            module
+        };
+        assert_eq!(bytes(&app, back), None);
+        assert!(app.write_to(song.clone()));
+        if !by_copy {
+            assert_eq!((files(&dir), time()), (first, written), "nothing was written");
+        }
+
+        app.edit(|app| {
+            app.delete_modules(&[back.0]);
+        });
+        app.session.edits.history.clear();
+        app.copied.audio = None;
+        assert!(app.write_to(song));
+        assert_eq!(files(&dir), Vec::<Vec<u8>>::new());
+    }
+}

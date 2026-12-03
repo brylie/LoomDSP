@@ -1,5 +1,5 @@
 //! The MD5 message digest (RFC 1321), which FLAC uses to check its samples. It
-//! finds damage. It is no protection against a person who means harm.
+//! finds damage and other changes. It is no protection against a person who means harm.
 
 #[cfg(test)]
 mod tests;
@@ -77,7 +77,7 @@ const ROTATIONS: [[u32; 4]; 4] = [[7, 12, 17, 22], [5, 9, 14, 20], [4, 11, 16, 2
 
 /// A digest of the bytes given so far.
 #[derive(Clone, Debug)]
-pub(crate) struct Md5 {
+pub struct Md5 {
     /// The words A, B, C, and D (RFC 1321, 3.3).
     state: [u32; 4],
     /// Bytes that do not fill a block of 64 yet.
@@ -86,9 +86,15 @@ pub(crate) struct Md5 {
     length: u64,
 }
 
+impl Default for Md5 {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Md5 {
     /// A digest of nothing yet.
-    pub(crate) fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             state: [0x6745_2301, 0xefcd_ab89, 0x98ba_dcfe, 0x1032_5476],
             waiting: Vec::with_capacity(64),
@@ -97,7 +103,7 @@ impl Md5 {
     }
 
     /// Adds `bytes` to what is digested.
-    pub(crate) fn update(&mut self, mut bytes: &[u8]) {
+    pub fn update(&mut self, mut bytes: &[u8]) {
         let count = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
         self.length = self.length.wrapping_add(count);
         if !self.waiting.is_empty() {
@@ -121,7 +127,7 @@ impl Md5 {
     }
 
     /// The digest of everything given (RFC 1321, 3.1, 3.2, and 3.5).
-    pub(crate) fn finish(mut self) -> [u8; 16] {
+    pub fn finish(mut self) -> [u8; 16] {
         let bits = self.length.wrapping_mul(8);
         // A 1 bit, then zeros until 8 bytes are left in the block.
         self.update(&[0x80]);

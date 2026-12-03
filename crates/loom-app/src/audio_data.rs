@@ -769,7 +769,9 @@ impl App {
             Ok(loaded) => {
                 let audio = &mut self.session.audio;
                 audio.forget(file, limits);
-                audio.store.loaded(&loaded.buffer, &loaded.path, loaded.stamp);
+                audio
+                    .store
+                    .loaded(&loaded.buffer, &loaded.path, loaded.stamp, loaded.digest);
                 for text in loaded.changes.texts() {
                     audio.notes.push(format!("{}: {text}", file.file));
                 }
@@ -943,6 +945,7 @@ impl App {
                 stamp: None,
                 changes: audio_file::Changes::default(),
                 encoded: None,
+                digest: None,
             })
         });
         true

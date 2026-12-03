@@ -26,7 +26,24 @@ fn bytes_stay_with_their_audio() {
     assert_eq!(store.held().len(), 1);
     assert_eq!(store.size_of(&other), 1);
     store.forget(other.source());
-    assert_eq!(store.held().len(), 0);
+    assert_eq!(store.size_of(&other), 0);
+}
+
+/// The files that hold audio are there after its bytes were let go, each once,
+/// the newest first.
+#[test]
+fn the_newest_file_is_first() {
+    let audio = audio(0.5, 8);
+    let store = EncodedAudio::default();
+    store.put(audio.source(), Arc::new(vec![1]));
+    let (one, two) = (Digest::of(b"one"), Digest::of(b"two"));
+    for (path, digest) in [("a", one), ("b", one), ("a", two)] {
+        store.is_in(audio.source(), Path::new(path), digest);
+    }
+    store.forget(audio.source());
+    let files = store.files(audio.source());
+    let files: Vec<_> = files.iter().map(|file| (file.path.as_path(), file.digest)).collect();
+    assert_eq!(files, [(Path::new("a"), two), (Path::new("b"), one)]);
 }
 
 /// Encoding asks between two chunks whether to stop, and gives up at any of

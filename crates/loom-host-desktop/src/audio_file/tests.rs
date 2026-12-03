@@ -449,24 +449,38 @@ fn a_chosen_file_is_encoded_at_once() {
     assert!(again.encoded.is_none());
 }
 
-/// A load of a chosen file gives up wherever it asks, also while it encodes.
+/// A load gives up wherever it asks: also while a chosen file is encoded, and
+/// before the digest of a named one is ready.
 #[test]
 fn a_load_stops_wherever_it_asks() {
     let samples: Vec<f32> = (0..50_000).map(|frame| (frame as f32 * 0.01).sin()).collect();
-    let (_dir, path) = file(48_000, &[samples]);
-    let load = |most: usize| {
-        let asked = std::cell::Cell::new(0);
-        let stop = || asked.replace(asked.get() + 1) >= most;
-        let load = Load {
-            stop: &stop,
-            ..load_for(slot(1, 2.0, None), 48_000.0)
+    let (dir, path) = file(48_000, &[samples]);
+    let chosen = load_chosen(&path, &load_for(slot(1, 2.0, None), 48_000.0)).unwrap();
+    let bytes = chosen.encoded.as_deref().unwrap();
+    std::fs::create_dir(dir.path().join("Song.audio")).unwrap();
+    std::fs::write(dir.path().join("Song.audio/a-6-audio.1.flac"), bytes).unwrap();
+    let mut file = named(dir.path(), "Song.audio/a-6-audio.1.flac");
+    file.scale = chosen.buffer.source().scale();
+
+    for by_name in [false, true] {
+        let load = |most: usize| {
+            let asked = std::cell::Cell::new(0);
+            let stop = || asked.replace(asked.get() + 1) >= most;
+            let load = Load {
+                stop: &stop,
+                ..load_for(slot(1, 2.0, None), 48_000.0)
+            };
+            let result = if by_name {
+                load_named(&file, &load)
+            } else {
+                load_chosen(&path, &load)
+            };
+            (result.map(|loaded| loaded.digest.is_some()), asked.get())
         };
-        let result = load_chosen(&path, &load).map(|_| ());
-        (result, asked.get())
-    };
-    let (result, asks) = load(usize::MAX);
-    assert_eq!(result, Ok(()));
-    for most in 0..asks {
-        assert_eq!(load(most).0, Err(LoadError::Stopped), "at {most} of {asks}");
+        let (result, asks) = load(usize::MAX);
+        assert_eq!(result, Ok(by_name));
+        for most in 0..asks {
+            assert_eq!(load(most).0, Err(LoadError::Stopped), "at {most} of {asks}");
+        }
     }
 }
