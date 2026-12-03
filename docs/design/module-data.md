@@ -291,7 +291,7 @@ Two places need to know that an audio file is whole: a [restore](autosave.md#aud
 - A library item has its own `<name>.audio` folder in the library. Saving an item writes it, as a patch does.
 - Inserting an item loads its audio from there. The next save of the patch writes it to the patch's own folder.
 - A linked item is compared with its file when a patch opens ([sub-patches](sub-patches.md#linked-library-items)). Names of audio files are left out of the comparison, since every patch has its own. A copy with audio always takes the item's audio, and says nothing when nothing else changed.
-- When the item's audio is missing, or is no whole audio file this build reads, or is [more than a patch holds](#whole-files), the patch keeps its stored copy, with a message. *Why:* the stored copy has its audio, and the next save would lose it.
+- When the item's audio is missing, or is no whole audio file this build reads, or there is [too much to check](#whole-files), the patch keeps its stored copy, with a message. *Why:* the stored copy has its audio, and the next save would lose it.
 - Loading audio inside a linked item unlinks it, as any other edit inside it does.
 
 ## Reaching the audio thread
@@ -340,7 +340,7 @@ Audio from files:
 - [x] A damaged FLAC file is refused when the slot keeps all of it, and is no whole audio file (`a_flac_file_is_whole_or_its_start_is`, `only_a_whole_file_has_audio`).
 - [x] Seeing whether files are whole has the room of one patch, reads each file once, reads no frame of a file that states too much, and survives a bug in the reader (`audio_file/check/tests.rs`).
 - [x] A FLAC file that states more than its bytes can hold takes no memory for it (`a_claim_past_what_a_file_can_hold_is_refused`; `loom-codecs`, `the_smallest_frame_sets_the_bound`).
-- [x] No module a player can add has an audio slot (`loom-modules`, `tests/module_data.rs`: `no_shipped_module_has_an_audio_slot`), so saving and checking audio on the UI thread stops nobody's set.
+- [x] No module a player can add has an audio slot (`loom-modules`, `tests/module_data.rs`: `no_shipped_module_has_an_audio_slot`), and a check of whole files has the room of one patch (`audio_file/check/tests.rs`: `the_files_share_one_room`).
 - [x] A picked FLAC file that does not say its length loads up to the slot's end (`a_file_that_does_not_say_its_length_is_counted`).
 - [x] Two copies of a sub-patch, each holding a buffer in a module with the same ID, save to two files and reload with their own samples (`each_place_has_its_own_file`).
 - [x] Loading a 48 kHz file into a 44.1 kHz engine resamples it off the audio thread (`audio_file/tests.rs`: `a_file_at_another_rate_is_resampled`).

@@ -1006,7 +1006,8 @@ fn a_damaged_library_item_changes_nothing() {
             .iter()
             .map(|n| n.to_string())
             .collect();
-        let reason = "its audio Sampler.audio/a-1-audio.1.flac is missing, damaged, or too long for a patch";
+        let reason =
+            "its audio Sampler.audio/a-1-audio.1.flac is missing or damaged, or there is too much audio to check";
         assert!(notes.iter().any(|note| note.contains(reason)), "{notes:?}");
         assert_eq!(buffer(&app, sampler(&app), 0).unwrap().frames(), 57_600);
         assert!(app.write_to(path.clone()));

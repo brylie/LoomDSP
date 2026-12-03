@@ -510,7 +510,7 @@ fn refresh_table(
         // The stored copy has its audio; an item without its own would
         // lose it at the next save (module-data.md, Library items).
         if let Some(missing) = missing_audio(&mut file, check) {
-            let reason = format!("its audio {missing} is missing, damaged, or too long for a patch");
+            let reason = format!("its audio {missing} is missing or damaged, or there is too much audio to check");
             notes.push(LoadWarning::LibraryUnreadable { name, path, reason });
             continue;
         }

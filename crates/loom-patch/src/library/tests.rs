@@ -1086,7 +1086,7 @@ fn an_item_without_its_audio_keeps_the_stored_copy() {
     let before = linked.clone();
     let notes = linked.refresh_linked(&library, &registry());
     assert!(matches!(&notes[..], [LoadWarning::LibraryUnreadable { reason, .. }]
-            if reason == "its audio Voice.audio/a-1-table.2.flac is missing, damaged, or too long for a patch"));
+            if reason == "its audio Voice.audio/a-1-table.2.flac is missing or damaged, or there is too much audio to check"));
     assert_eq!(linked, before);
 }
 
