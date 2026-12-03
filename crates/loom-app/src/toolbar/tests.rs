@@ -551,7 +551,7 @@ fn no_focus_ring_reaches_a_neighbour() {
             })
             .collect();
         assert!(!filled.is_empty(), "the toolbar is laid out");
-        let texts = ui.painted_texts(loom_ui::Layer::Panels);
+        let texts = ui.shown_texts(loom_ui::Layer::Panels);
         assert!(
             texts.iter().any(|(text, _)| text.contains("save failed")),
             "the status line"
@@ -775,6 +775,16 @@ fn the_whole_toolbar_fits_at_the_windows_minimum_size() {
             .find(|(text, _)| text.starts_with("aaaa"))
             .expect("the name is painted");
         assert!(shown.1.width > title.width, "and is cut: {:?} in {title:?}", shown.1);
+        let seen = ui
+            .shown_texts(loom_ui::Layer::Panels)
+            .into_iter()
+            .find(|(text, _)| text.starts_with("aaaa"))
+            .expect("the name shows");
+        assert!(
+            seen.1.x + seen.1.width <= title.x + title.width,
+            "the part that shows: {:?} in {title:?}",
+            seen.1
+        );
         let tree = ui.a11y_tree();
         // A label says its words as its value (ui-layer.md, section 7).
         let words = tree

@@ -72,6 +72,26 @@ impl Hierarchy {
             .map(|port| Tile::Port(port.direction, port.name.clone()))
     }
 
+    /// The level whose surface the tile `tile` shows: the inside of an
+    /// instance, and the top for [`FRONT_PANEL`]. A module's tile has a path
+    /// of its own, with no surface at it.
+    pub fn surface_path(&self, tile: ModuleId) -> Option<&ModulePath> {
+        static TOP: ModulePath = ModulePath(Vec::new());
+        if tile == FRONT_PANEL {
+            return Some(&TOP);
+        }
+        self.ids.path_of(tile)
+    }
+
+    /// The tile that shows the surface of `level`: the other way from
+    /// [`Hierarchy::surface_path`].
+    pub fn surface_tile(&self, level: &ModulePath) -> Option<ModuleId> {
+        if level.is_root() {
+            return Some(FRONT_PANEL);
+        }
+        self.ids.get(level)
+    }
+
     /// The definition of an instance tile.
     pub fn definition_of(&self, instance: ModuleId) -> Option<&Definition> {
         let path = self.ids.path_of(instance)?;

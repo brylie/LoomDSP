@@ -492,6 +492,7 @@ impl App {
         // a module ID repeats: they get new node IDs, and the canvas keeps
         // its own (ui-layer.md, section 4, rule 4).
         self.effect(loom_ui::Effects::renew_ids(crate::canvas::canvas_id()));
+        self.effect(loom_ui::Effects::renew_ids(crate::pane::controls_id()));
         self.effect(loom_ui::Effects::renew_ids(crate::outline::tree_id()));
         // The canvas keeps its state across the swap and compares this key
         // with the one it saw. A new frame key resets pan and zoom to show the

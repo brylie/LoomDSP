@@ -165,6 +165,8 @@ enum Message {
     Remove,
     /// Show a question with a button that has hover text, or not.
     Question(bool),
+    /// Focus button b as the latest input would.
+    FocusAsInput,
 }
 
 /// An app with a bar of two buttons at the bottom of a 300 by 200 window,
@@ -203,7 +205,9 @@ impl App for Hints {
     type Message = Message;
 
     fn update(&mut self, message: Message, _cx: &Context<'_, Message>) -> Effects<Message> {
+        let mut effects = Effects::none();
         match &message {
+            Message::FocusAsInput => effects = Effects::focus_as_input(UiId::panel("bar").with("b")),
             Message::Input(layer) => self.input = *layer,
             Message::Shift(on) => self.shifted = *on,
             Message::Remove => self.removed = true,
@@ -211,7 +215,7 @@ impl App for Hints {
             Message::Clicked(_) => {}
         }
         self.heard.push(message);
-        Effects::none()
+        effects
     }
 
     fn view(&self, view: &mut View) {
@@ -356,6 +360,48 @@ fn hover_text_follows_the_pointer_and_the_focus() {
     let (_, panels) = harness.parts();
     let access = panels.window.access_of(&UiId::panel("bar").with("a")).expect("a node");
     assert!(access.has_description(), "its hover text is its description");
+}
+
+/// A focus a pointer press left behind shows no hover text, as it shows no
+/// ring, and the keyboard's next focus does.
+#[test]
+fn a_focus_after_a_press_shows_no_hover_text() {
+    let mut harness = harness();
+    for event in [
+        PointerEvent::Pressed(PointerButton::Left),
+        PointerEvent::Released(PointerButton::Left),
+    ] {
+        step(&mut harness, at(60.0, ROW, event));
+    }
+    harness.send(Message::FocusAsInput);
+    step(&mut harness, at(100.0, ROW, PointerEvent::Moved));
+    assert_eq!(
+        harness.runtime().focused().map(ToString::to_string).as_deref(),
+        Some("bar/b"),
+        "the press put the focus on b"
+    );
+    assert_eq!(showing(&harness), None, "the pointer left b, and no ring shows there");
+    let back = Event::Key(KeyEvent::Pressed {
+        key: Key::Tab,
+        modifiers: Modifiers::SHIFT,
+        repeat: false,
+        text: None,
+        code: Code::Other,
+    });
+    step(
+        &mut harness,
+        DriverEvent::Input {
+            event: back,
+            pointer: None,
+        },
+    );
+    assert_eq!(
+        showing(&harness).as_deref(),
+        Some("bar/a"),
+        "the keyboard's focus shows it"
+    );
+    step(&mut harness, key(Key::Tab, false));
+    assert_eq!(showing(&harness).as_deref(), Some("bar/b"));
 }
 
 /// Escape hides the hover text without moving the pointer or the focus,

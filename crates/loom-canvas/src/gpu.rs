@@ -313,7 +313,13 @@ impl Geometry {
         let mut shapes = Vec::with_capacity(scene.modules().len() * 3 + ports);
         let mut markers = Vec::with_capacity(ports);
         let tile = &style.canvas.tile;
-        for module in scene.modules() {
+        // A panel scene's panel has no tile round it.
+        let modules = if scene.panel_area().is_some() {
+            &[]
+        } else {
+            scene.modules()
+        };
+        for module in modules {
             let bounds = module.bounds();
             // A soft shadow under each tile, the tile and its blur only, so
             // nothing runs over the whole window (round G, G7).
@@ -424,7 +430,7 @@ impl Geometry {
         let tiles = shapes.len() as u32;
 
         let mut clock = Vec::new();
-        for module in scene.modules() {
+        for module in modules {
             let start = shapes.len() as u32;
             clock_marks(module, style, &mut shapes);
             clock.push(TileRange {
@@ -433,7 +439,7 @@ impl Geometry {
             });
         }
         let mut title_bars = Vec::new();
-        for module in scene.modules() {
+        for module in modules {
             let start = shapes.len() as u32;
             tile_text::for_each(module, style, |item| {
                 let bar = item.bar();
@@ -585,6 +591,14 @@ impl GridDots {
                 style.canvas.grid_dot_fade,
                 0.0,
             ],
+        }
+    }
+
+    /// No grid: dots of no size and no colour.
+    pub(crate) fn none() -> Self {
+        Self {
+            colour: packed(Color::TRANSPARENT),
+            ..Self::of(&loom_style::DARK)
         }
     }
 }

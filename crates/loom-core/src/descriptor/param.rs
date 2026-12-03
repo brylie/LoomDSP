@@ -110,6 +110,11 @@ pub struct ParamOptions {
     /// range. Shift is 10 times finer. Set with [`ParamSpec::key_step`]
     /// (panel-widgets.md, Number).
     pub key_step: Option<f32>,
+    /// True when values read and are typed as a percent of `min` to `max`.
+    /// A descriptor never sets it: the app does, with
+    /// [`ParamSpec::as_share`], on a surface control with a narrower range
+    /// (panels.md, Values on the front panel).
+    pub percent: bool,
 }
 
 /// A condition on one choice parameter of the same module (ADR-0030).
@@ -166,6 +171,7 @@ impl ParamOptions {
         default_range: None,
         shown_when: None,
         key_step: None,
+        percent: false,
         transient: false,
     };
 }
@@ -267,11 +273,20 @@ impl ParamSpec {
             Some(rest) if !unit.is_empty() => rest.trim_end(),
             _ => text.as_str(),
         };
+        let number = match number.strip_suffix('%') {
+            Some(rest) if self.options.percent => rest.trim_end(),
+            _ => number,
+        };
         let (digits, scale) = match number.strip_suffix('k') {
             Some(rest) => (rest.trim_end(), 1000.0),
             None => (number, 1.0),
         };
         let value = digits.parse::<f32>().map_err(|_| bad)? * scale;
+        let value = if self.options.percent {
+            self.min + value / 100.0 * (self.max - self.min)
+        } else {
+            value
+        };
         // Rust reads "NaN" and "inf" as numbers. A player never means them.
         if value.is_finite() {
             // Adding zero turns -0.0, from "-0.4" on a whole number, into 0.0,
@@ -285,7 +300,11 @@ impl ParamSpec {
     /// A value of this parameter with its unit, such as "1000 Hz", for help
     /// text. The in-app help and the generated pages share it.
     pub fn value_text(&self, value: f32) -> String {
-        if matches!(self.options.mapping, ParamMapping::Decibels { .. }) {
+        if self.options.percent {
+            let share = f64::from(value - self.min) / f64::from(self.max - self.min) * 100.0;
+            // Adding zero turns -0.0 into 0.0, so it never reads "-0%".
+            format!("{}%", share.round() + 0.0)
+        } else if matches!(self.options.mapping, ParamMapping::Decibels { .. }) {
             decibel_text(value)
         } else if self.unit.is_empty() {
             number_text(value)
@@ -447,6 +466,23 @@ impl ParamSpec {
         spec.min = range.min;
         spec.max = range.max;
         spec.default = self.default.clamp(range.min, range.max);
+        spec
+    }
+
+    /// The same parameter, read and typed as a percent of its range, when
+    /// that says more than the number: it has no unit, no names, and is
+    /// linear and not a whole number, and this spec's range is narrower than
+    /// `full`, the parameter's own (panels.md, Values on the front panel). A
+    /// range that goes below 0 keeps its numbers: a share would read "50%"
+    /// where the value is 0.
+    pub fn as_share(&self, full: &ParamSpec) -> Self {
+        let mut spec = *self;
+        let plain = self.unit.is_empty()
+            && self.options.mapping == ParamMapping::Linear
+            && !self.options.integer
+            && self.options.choices.is_empty();
+        let narrower = self.min < self.max && (self.max - self.min) < (full.max - full.min);
+        spec.options.percent = plain && narrower && self.min >= 0.0;
         spec
     }
 

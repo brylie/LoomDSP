@@ -63,13 +63,13 @@ pub mod flatten;
 pub use flatten::{Flat, FlatIds, FlatModule, ModulePath};
 pub mod hierarchy;
 pub use hierarchy::{
-    Collapsed, Definition, Direction, Dissolved, End, Hierarchy, Inserted, Instance, ItemIndex, LevelCable, Link,
-    PANEL_FULL, Port, Removed, Stored, Tile, shown_item,
+    Collapsed, Definition, Direction, Dissolved, End, FRONT_PANEL, Hierarchy, Inserted, Instance, ItemIndex,
+    LevelCable, Link, PANEL_FULL, Port, Removed, Stored, Tile, shown_item,
 };
 pub mod library;
 pub use library::{IsWholeAudio, LeftOut, Library, LibraryError, NoLibrary, SCALE_MODULE, reachable_keys};
 pub mod warning;
-pub use warning::{LoadLevel, LoadWarning, RangeReason};
+pub use warning::{LoadLevel, LoadWarning, MovedValue, RangeReason};
 
 /// The patch format version this build writes.
 pub const CURRENT_VERSION: u32 = 1;
@@ -105,8 +105,7 @@ pub struct Patch {
     /// The parameters this patch exposes when it is inserted as a sub-patch
     /// (`docs/design/sub-patches.md`, Library): a library item is an
     /// ordinary patch file, and its surface travels here. Opened on its own,
-    /// the list is kept and saved back, and nothing shows it. Omitted when
-    /// empty.
+    /// the front panel shows it (ADR-0058). Omitted when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub exposed: Vec<Exposed>,
     /// The panel the player designed for the patch itself, its front panel (`docs/design/panels.md`, The

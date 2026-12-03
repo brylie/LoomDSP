@@ -67,10 +67,14 @@ impl CanvasInput {
         let empty = PanelValues::default();
         let values = model.values.unwrap_or(&empty);
         model.paint_tile_text(self, values, bounds, painter);
+        model.paint_bars(self, bounds, painter);
         model.paint_map(self, bounds, painter);
-        model.paint_select_popup(self, bounds, painter);
-        model.paint_typed_field(self, bounds, painter);
-        model.paint_hover_text(self, bounds, painter);
+        // A panel's floating parts are placed as its events find them: in
+        // the part beside its scrollbars.
+        let view = model.panel_view(bounds);
+        model.paint_select_popup(self, view, painter);
+        model.paint_typed_field(self, view, painter);
+        model.paint_hover_text(self, view, painter);
     }
 }
 
@@ -445,7 +449,9 @@ impl CanvasModel<'_> {
         // Quantise sizes so zooming does not create a new text layout every
         // frame for every label.
         let quantise = |size: f32| (size * 2.0).round() / 2.0;
-        self.paint_header_icons(state, bounds, painter);
+        if !self.is_panel() {
+            self.paint_header_icons(state, bounds, painter);
+        }
         let title_px = quantise(TITLE_SIZE * zoom);
         let titles = zoom >= DARK.detail_zooms().title;
         let label_px = quantise(LABEL_SIZE * zoom);
@@ -481,6 +487,8 @@ impl CanvasModel<'_> {
                 .and_then(|(id, index)| values.get(id, index).map(|value| (index, value.text.as_str())));
             tile_text::for_each(module, self.style, |item| {
                 let (size, colour, weight) = match item.kind {
+                    // A panel alone has no header.
+                    TextKind::Title | TextKind::Badge if self.is_panel() => return,
                     TextKind::Title => (title_px, self.style.surfaces.text, Weight::Regular),
                     _ if step == Detail::HeaderAndJacks => return,
                     TextKind::Badge => (badge_px, self.style.surfaces.text_dim, text.badge_weight),
@@ -890,7 +898,7 @@ impl CanvasModel<'_> {
                 regular,
             ));
         }
-        if let Some(value) = value {
+        if let Some(value) = &value {
             lines.push(line(
                 value,
                 self.style.canvas.hover.text,

@@ -56,6 +56,12 @@ The **path** is where a module came from: the ids of the instances it is inside,
 
 A test renders this file and the flat one at host buffers of 1, 77, and 512 frames and asserts the output is bit-identical (`crates/loom-modules/tests/subpatches.rs`). That is what "encapsulation has no run-time cost" (FR-ENCAP-07) means: not "cheap", but "the same".
 
+## Why the top level does not clamp at open
+
+Inside a sub-patch, an exposed parameter's value belongs to the instance. It is written through the surface when the file is read, so each level's range applies, as it did to the cutoff above.
+
+The top level has a surface too, the patch's front panel, but nothing is written through it. The value belongs to the module and is saved with it. Suppose a file has a cutoff of 5000 Hz, and a front panel that shows it from 100 to 1000 Hz. Clamping it at open would change how the patch sounds just because it has a panel. So the value stays, the control sits at the end of its travel, and an arrow says that the value is past it. The first change brings it inside. `loom render` and the app then play the same file the same.
+
 ## The wrong turn: a box that runs a box
 
 The obvious design is a hierarchical engine. A sub-patch module would hold a small engine of its own, and `process` would copy its input buffers in, run the inner schedule, and copy the outputs out. It is easy to picture and it matches the file.

@@ -103,6 +103,10 @@ Click a tile to select it. The inspector shows its parameters. Frequencies and t
 
 Click a numeric control and type an exact value. For example, click SVF Cutoff, type `1.6k`, then press Enter to set 1,600 Hz. Undo returns to the previous value.
 
+### The front panel
+
+The controls a player needs can go on one panel. Select a module and press **Expose on front panel** on a row of the inspector. Then press **Panel** in the toolbar: the panel opens beside the canvas, and its knobs turn the modules' own. Open [`polysynth.ron`](../../examples/patches/polysynth.ron) and press **Panel** to see one with six knobs. Inside a sub-patch, the same button shows the panel of that sub-patch. See [the Panel pane](../design/panels.md#the-panel-pane).
+
 ### A filter's face
 
 SVF, Ladder, One-Pole, EQ, and Crossover draw their response curve on the tile, and Spectrum draws the spectrum it hears: how loud each frequency comes out. Drag the round handle to move the cutoff left and right and the resonance up and down, or select the face with Tab and use the arrow keys, which move it as the Cutoff and Resonance knobs do. A pink band shows how far a cable or a modulation moves the cutoff now. With the face focused, press **S** to hear its whole state in the status line, which a screen reader speaks. See [Reading a module face](../learn/reading-a-module-face.md).

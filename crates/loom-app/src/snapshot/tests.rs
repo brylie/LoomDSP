@@ -88,7 +88,7 @@ fn a_focused_mapped_caption_shows_its_mapping_in_learn_mode() {
     app.commit();
     let index =
         crate::surface::find_control(app.session.controller.graph(), &app.session.hierarchy, id.0, "cutoff").unwrap();
-    app.a11y.set_focus(Some((id.0, index)));
+    app.a11y.set_focus(crate::canvas::View::Canvas, Some((id.0, index)));
     let shown = |app: &App| {
         app.ui_snapshot()
             .tiles

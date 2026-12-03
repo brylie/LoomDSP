@@ -216,6 +216,10 @@ crate::group! {
         /// The least room the patch name keeps in the toolbar; a longer
         /// name is cut.
         title_min: Size,
+        /// The least width of the canvas beside the Panel pane.
+        canvas_min: Size,
+        /// The least width of the Panel pane.
+        pane_min: Size,
     }
 }
 

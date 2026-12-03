@@ -489,7 +489,7 @@ fn a_press_in_the_inspector_takes_the_keys_from_a_canvas_control() {
     let _ = ui.move_to(row);
     let pressed = ui.press();
     let at = |wanted: fn(&Message) -> bool| pressed.iter().position(wanted);
-    let counted = at(|m| matches!(m, Message::PressedElsewhere)).expect("the press was counted");
+    let counted = at(|m| matches!(m, Message::PressedOutside { .. })).expect("the press was counted");
     let let_go = at(|m| matches!(m, Message::Canvas(CanvasEvent::FocusChanged(None)))).expect("the canvas let go");
     assert!(counted < let_go, "{pressed:?}");
     let _ = ui.release();

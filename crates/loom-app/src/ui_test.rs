@@ -39,7 +39,7 @@ mod a11y;
 mod driver;
 mod scale;
 
-use crate::canvas::{CanvasElement, canvas_id};
+use crate::canvas::{CanvasElement, View, canvas_id};
 use crate::offscreen::Offscreen;
 use crate::{App, Args, Message, screenshot};
 pub use a11y::{A11yNode, A11yTarget, A11yTree, A11yValue};
@@ -752,12 +752,12 @@ impl Ui {
     /// keeps what the canvas says the pointer is on.
     fn frame(&mut self) {
         self.lay_out_panels();
-        // The canvas builds its frame, as the window's prepare does.
-        if let (Some(element), Some(bounds)) = (
-            self.runtime.custom::<CanvasElement>(&canvas_id()),
-            self.runtime.bounds(&canvas_id()),
-        ) {
-            element.build_frame(self.runtime.app(), bounds);
+        // Each view builds its frame, as the window's prepare does.
+        for id in [View::Canvas.id(), View::Pane.id()] {
+            if let (Some(element), Some(bounds)) = (self.runtime.custom::<CanvasElement>(&id), self.runtime.bounds(&id))
+            {
+                element.build_frame(self.runtime.app(), bounds);
+            }
         }
         if self.runtime.waits_for_draw() {
             self.turn(DriverEvent::Presented);
@@ -783,10 +783,38 @@ impl Ui {
     /// placed in, in logical pixels: the room its element gives it, which
     /// holds its ink. For tests that check what sits next to what.
     pub(crate) fn painted_texts(&mut self, layer: loom_ui::Layer) -> Vec<(String, Rect)> {
+        self.texts_in_layers(layer)
+            .into_iter()
+            .map(|(text, at, _)| (text, at))
+            .collect()
+    }
+
+    /// As [`Ui::painted_texts`], with each box cut to the part that shows: a
+    /// text too long for its element is painted whole and cut, and how long
+    /// it is depends on the system's font. A text with no part that shows is
+    /// left out. For tests that check what a person sees side by side.
+    pub(crate) fn shown_texts(&mut self, layer: loom_ui::Layer) -> Vec<(String, Rect)> {
+        self.texts_in_layers(layer)
+            .into_iter()
+            .filter_map(|(text, at, cuts)| {
+                let shown = cuts.into_iter().try_fold(at, Rect::intersection)?;
+                Some((text, shown))
+            })
+            .collect()
+    }
+
+    /// Every text in `layer` with its box, uncut, and the rectangles it is
+    /// cut to.
+    fn texts_in_layers(&mut self, layer: loom_ui::Layer) -> Vec<(String, Rect, Vec<Rect>)> {
         use loom_ui::paint::{Align, Vertical, testing::Painted};
-        self.painted(layer)
-            .iter()
-            .filter_map(|painted| match painted {
+        let mut cuts = Vec::new();
+        let mut texts = Vec::new();
+        for painted in self.painted(layer) {
+            match painted {
+                Painted::Begin(cut) => cuts.push(cut),
+                Painted::End => {
+                    let _ = cuts.pop();
+                }
                 // A run of rich text, such as an error's line with its bold
                 // word, is one text too.
                 Painted::Text { text, run } | Painted::Spans { text, run, .. } => {
@@ -800,11 +828,13 @@ impl Ui {
                         Vertical::Center => run.anchor.y - h / 2.0,
                         Vertical::Top => run.anchor.y,
                     };
-                    Some((text.clone(), Rect::new(Point::new(x, y), UiSize::new(w, h))))
+                    let at = Rect::new(Point::new(x, y), UiSize::new(w, h));
+                    texts.push((text, at, cuts.clone()));
                 }
-                _ => None,
-            })
-            .collect()
+                _ => {}
+            }
+        }
+        texts
     }
 
     /// Every text the runtime paints in `layer` now, with its colour, in
@@ -895,58 +925,32 @@ impl Ui {
         image.map(|rgba| (crate::offscreen::physical(size, scale), rgba))
     }
 
-    /// The canvas's frame as the window would draw it now, built with no
-    /// GPU: its instance data for the gallery (visual-system.md, How CI
-    /// compares the gallery).
-    pub(crate) fn canvas_frame(&mut self) -> loom_canvas::CanvasFrame {
-        self.canvas_frame_selecting(&[])
-    }
-
-    /// What the canvas paints as text now, its titles, port words, values,
-    /// and faces' words, through a recording painter: the canvas's own
-    /// paint list, which the window paints over the canvas's frame, with
-    /// `cables` selected on its model as [`Ui::canvas_frame_selecting`].
-    pub(crate) fn canvas_text(&mut self, cables: &[usize]) -> Vec<loom_ui::paint::testing::Painted> {
+    /// What a view of the patch paints as text now, its titles, port words,
+    /// values, and faces' words, through a recording painter: the view's own
+    /// paint list, which the window paints over its frame, with `cables`
+    /// selected on its model as [`Ui::view_frame`]. `None` while the window
+    /// does not have the view.
+    pub(crate) fn view_text(&mut self, view: View, cables: &[usize]) -> Option<Vec<loom_ui::paint::testing::Painted>> {
         self.lay_out_panels();
-        let bounds = self
-            .runtime()
-            .bounds(&canvas_id())
-            .expect("the window has a patch canvas");
-        let element = self
-            .runtime
-            .custom::<CanvasElement>(&canvas_id())
-            .expect("the canvas has its state");
+        let bounds = self.runtime().bounds(&view.id())?;
+        let element = self.runtime.custom::<CanvasElement>(&view.id())?;
         let mut recorder = loom_ui::paint::testing::Recorder::default();
-        element.input().paint(
-            &self.runtime.app().canvas_model().selected_cables(cables),
-            bounds,
-            &mut recorder,
-        );
-        recorder.painted
+        let model = self.runtime.app().view_model(view).selected_cables(cables);
+        element.input().paint(&model, bounds, &mut recorder);
+        Some(recorder.painted)
     }
 
-    /// [`Ui::canvas_frame`] with the cables `cables` selected on the
-    /// canvas's model. The app selects no cable yet; the canvas draws a
-    /// selected one, and the gallery shows that look (visual-system.md,
-    /// Selection and focus).
-    pub(crate) fn canvas_frame_selecting(&mut self, cables: &[usize]) -> loom_canvas::CanvasFrame {
+    /// The frame `view` draws now, built with no GPU: its instance data for
+    /// the gallery (visual-system.md, How CI compares the gallery). With the cables `cables` selected on its
+    /// model. The app selects no cable yet; the canvas draws a selected one,
+    /// and the gallery shows that look (visual-system.md, Selection and
+    /// focus). `None` while the window does not have the view.
+    pub(crate) fn view_frame(&mut self, view: View, cables: &[usize]) -> Option<loom_canvas::CanvasFrame> {
         self.lay_out_panels();
-        let bounds = self
-            .runtime()
-            .bounds(&canvas_id())
-            .expect("the window has a patch canvas");
-        let element = self
-            .runtime
-            .custom::<CanvasElement>(&canvas_id())
-            .expect("the canvas has its state");
-        element
-            .input()
-            .drawing(
-                &self.runtime.app().canvas_model().selected_cables(cables),
-                bounds,
-                element.cache(),
-            )
-            .frame
+        let bounds = self.runtime().bounds(&view.id())?;
+        let element = self.runtime.custom::<CanvasElement>(&view.id())?;
+        let model = self.runtime.app().view_model(view).selected_cables(cables);
+        Some(element.input().drawing(&model, bounds, element.cache()).frame)
     }
 
     /// The runtime, to read its own focus, hover, and layout.
@@ -1222,27 +1226,83 @@ impl Ui {
     /// Where the canvas is in the window, and its camera, read from its
     /// element as the window last laid it out.
     pub(crate) fn canvas(&mut self) -> CanvasView {
+        self.view(View::Canvas).expect("the window has a patch canvas")
+    }
+
+    /// Where the Panel pane's controls are in the window, and the camera
+    /// they are drawn with. `None` while the pane is closed.
+    pub(crate) fn pane(&mut self) -> Option<CanvasView> {
+        self.view(View::Pane)
+    }
+
+    /// Zooms the canvas to `zoom` with the mouse wheel, over its corner.
+    #[cfg(test)]
+    pub(crate) fn zoom_canvas(&mut self, zoom: f32) {
+        let canvas = self.canvas();
+        self.move_to(Point::new(canvas.bounds.x + 8.0, canvas.bounds.y + 8.0));
+        let lines = (zoom / canvas.camera.zoom).log(loom_canvas::ZOOM_STEP);
+        let delta = loom_ui_core::ScrollDelta::Lines { x: 0.0, y: lines };
+        self.step(&[Input::pointer(PointerEvent::Scrolled(delta))]);
+        let _ = self.redraw();
+    }
+
+    /// The text the Panel pane's controls draw and where each piece is in
+    /// the window, measured as the window draws it, in the order painted.
+    #[cfg(test)]
+    pub(crate) fn pane_text(&mut self) -> Vec<(String, Rect)> {
+        use loom_ui::paint::testing::Painted;
+        use loom_ui::paint::{Align, Vertical};
+        let painted = self.view_text(View::Pane, &[]).expect("the Panel pane is open");
+        let mut typesetter = self.text.borrow_mut();
+        let texts = painted.into_iter().filter_map(|painted| {
+            let (Painted::Text { text, run } | Painted::Spans { text, run, .. }) = painted else {
+                return None;
+            };
+            let size = typesetter.measure(&text, run.style, None);
+            let x = match run.align {
+                Align::Left => run.anchor.x,
+                Align::Center => run.anchor.x - size.width / 2.0,
+                Align::Right => run.anchor.x - size.width,
+            };
+            let y = match run.vertical {
+                Vertical::Center => run.anchor.y - size.height / 2.0,
+                Vertical::Top => run.anchor.y,
+            };
+            Some((text, Rect::new(Point::new(x, y), size)))
+        });
+        texts.collect()
+    }
+
+    /// Where a view of the patch is, and its camera.
+    fn view(&mut self, view: View) -> Option<CanvasView> {
         self.lay_out_panels();
-        let bounds = self
-            .runtime()
-            .bounds(&canvas_id())
-            .expect("the window has a patch canvas");
-        self.runtime()
-            .custom::<CanvasElement>(&canvas_id())
-            .expect("the canvas has its state")
-            .input()
-            .view(bounds)
+        let bounds = self.runtime().bounds(&view.id())?;
+        let element = self.runtime().custom::<CanvasElement>(&view.id())?;
+        Some(element.input().view(bounds))
+    }
+
+    /// The centre of a control in the Panel pane, by the name a screen
+    /// reader meets it under.
+    pub(crate) fn pane_control(&mut self, label: &str) -> Point {
+        let pane = self.pane().expect("the Panel pane is open");
+        let scene = &self.app().session.pane.scene;
+        let tile = scene.modules().first().expect("the pane shows a panel");
+        let widget = tile.panel.widgets.iter().position(|widget| widget.label == label);
+        let widget = widget.unwrap_or_else(|| panic!("the pane has no control `{label}`"));
+        let rect = tile.widget_bounds(widget).expect("the scene has every panel widget");
+        pane.to_window(rect.center())
     }
 
     /// Where the canvas is and its open typed field, as the accessibility
     /// layer and the control channel's `locate` are told.
     pub(crate) fn places(&mut self) -> crate::places::Places {
-        let canvas = self.canvas();
-        let typed = self
-            .runtime()
-            .custom::<CanvasElement>(&canvas_id())
-            .and_then(|element| element.input().typed_field(&self.app().canvas_model(), canvas.bounds));
-        crate::places::Places::live(Some(canvas), typed)
+        let (canvas, pane) = (self.canvas(), self.pane());
+        let typed = |view: View, bounds| {
+            let element = self.runtime().custom::<CanvasElement>(&view.id())?;
+            element.input().typed_field(&self.app().view_model(view), bounds)
+        };
+        let typed = typed(View::Canvas, canvas.bounds).or_else(|| typed(View::Pane, pane?.bounds));
+        crate::places::Places::live(Some(canvas), pane, typed)
     }
 
     /// The centre of a module's output port, by its stable name.

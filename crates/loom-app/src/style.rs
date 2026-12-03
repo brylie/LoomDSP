@@ -107,6 +107,19 @@ pub const TITLE_MIN: f32 = DARK.chrome.window.title_min;
 pub const WINDOW_MIN: loom_ui_core::Size =
     loom_ui_core::Size::new(DARK.chrome.window.min_width, DARK.chrome.window.min_height);
 
+/// The least width of the canvas beside the Panel pane.
+pub const CANVAS_MIN: f32 = DARK.chrome.window.canvas_min;
+
+/// The least zoom of the Panel pane: where the smallest text on a panel is
+/// [`SMALL`] on screen.
+pub const PANE_ZOOM_MIN: f32 = SMALL / DARK.canvas.text.label;
+
+/// The least width of the Panel pane: its header in two lines.
+pub const PANE_MIN: f32 = DARK.chrome.window.pane_min;
+
+/// The room around the Panel pane's header and its text.
+pub const PANE_PADDING: loom_ui::Padding = loom_ui::Padding::symmetric(SPACE_GAP, SPACE_ROW);
+
 /// The fixed sizes of the window's dialogs and panels (`chrome.panels`).
 pub const PANELS: loom_style::Panels = DARK.chrome.panels;
 

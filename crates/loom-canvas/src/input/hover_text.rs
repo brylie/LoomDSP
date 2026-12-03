@@ -150,7 +150,7 @@ impl CanvasModel<'_> {
                 Some(kind) if kind.is_one_number() => drag_cursor(&self.value_drag(module, widget, state.camera.zoom)),
                 _ => Cursor::Pointer,
             },
-            Some(Hit::Module(_)) => Cursor::Grab,
+            Some(Hit::Module(_)) if !self.is_panel() => Cursor::Grab,
             _ => Cursor::default(),
         }
     }
@@ -184,16 +184,17 @@ impl CanvasModel<'_> {
         self.learn?.part_labels.get(&(module, widget, part)).map(String::as_str)
     }
 
-    /// The label, hover text, and world bounds of what hover text is about.
-    /// The label, hover text, value line, and anchor of a hover target. Only
-    /// lights and meters have a value line: their current value, which the
+    /// The label, hover text, value line, and anchor of a hover target.
+    /// Lights and meters have a value line: their current value, which the
     /// app writes as the widget's text (port-and-parameter-text.md, Display
-    /// values). A control's value shows on the control itself.
+    /// values). A control's value shows on the control itself, and its line
+    /// says only that the value is past its range (panels.md, Values on the
+    /// front panel).
     pub(crate) fn hover_content(
         &self,
         state: &CanvasInput,
         target: HoverTarget,
-    ) -> Option<(&str, &HoverText, Option<&str>, Rect)> {
+    ) -> Option<(&str, &HoverText, Option<Cow<'_, str>>, Rect)> {
         match target {
             HoverTarget::Port(port) => {
                 let view = self.scene.port(port)?;
@@ -220,14 +221,14 @@ impl CanvasModel<'_> {
                 let module = self.scene.module(id)?;
                 let view = module.panel.widgets.get(widget)?;
                 let part = &view.kind.parts()?[1];
-                let value = self.part_label(id, widget, ControlPart::Second);
+                let value = self.part_label(id, widget, ControlPart::Second).map(Cow::from);
                 Some((&part.label, &part.hover, value, module.widget_bounds(widget)?))
             }
             HoverTarget::Control(id, widget) => {
                 let module = self.scene.module(id)?;
                 let view = module.panel.widgets.get(widget)?;
                 if let Some(parts) = view.kind.parts() {
-                    let value = self.part_label(id, widget, ControlPart::Main);
+                    let value = self.part_label(id, widget, ControlPart::Main).map(Cow::from);
                     return Some((&parts[0].label, &parts[0].hover, value, module.widget_bounds(widget)?));
                 }
                 if self
@@ -238,7 +239,7 @@ impl CanvasModel<'_> {
                     return Some((
                         &view.label,
                         &view.hover,
-                        Some(crate::Trace::INVALID_LABEL),
+                        Some(crate::Trace::INVALID_LABEL.into()),
                         module.widget_bounds(widget)?,
                     ));
                 }
@@ -248,7 +249,7 @@ impl CanvasModel<'_> {
                     return Some((
                         &view.label,
                         &view.hover,
-                        Some(crate::Trace::REDUCED_MOTION),
+                        Some(crate::Trace::REDUCED_MOTION.into()),
                         module.widget_bounds(widget)?,
                     ));
                 }
@@ -257,15 +258,18 @@ impl CanvasModel<'_> {
                     return Some((
                         &view.label,
                         &view.hover,
-                        Some(crate::SIMPLIFIED_WHY),
+                        Some(crate::SIMPLIFIED_WHY.into()),
                         module.widget_bounds(widget)?,
                     ));
                 }
-                let value = (!view.is_control())
-                    .then(|| self.values.and_then(|v| v.get(id, widget)))
-                    .flatten()
-                    .map(|v| v.text.as_str())
-                    .filter(|text| !text.is_empty());
+                let shown = self.values.and_then(|values| values.get(id, widget));
+                let value = shown.filter(|shown| !shown.text.is_empty()).and_then(|shown| {
+                    let text = shown.text.as_str();
+                    match shown.beyond {
+                        Some(beyond) => Some(Cow::from(beyond.sentence(text))),
+                        None => (!view.is_control()).then_some(Cow::from(text)),
+                    }
+                });
                 Some((&view.label, &view.hover, value, module.widget_bounds(widget)?))
             }
             HoverTarget::Handle(id, widget, handle) => {
@@ -277,7 +281,8 @@ impl CanvasModel<'_> {
                     .values
                     .and_then(|v| v.get(id, twin))
                     .map(|v| v.text.as_str())
-                    .filter(|text| !text.is_empty());
+                    .filter(|text| !text.is_empty())
+                    .map(Cow::from);
                 let (_, layout, place) = self
                     .face_parts(id, widget)
                     .and_then(|(f, layout, value)| value.handles.get(handle).map(|p| (f, layout, *p)))?;

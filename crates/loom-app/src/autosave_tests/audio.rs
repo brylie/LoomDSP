@@ -104,6 +104,27 @@ fn audio_never_saved_comes_back() {
     assert_eq!(sessions(&tmp.join("recovery")), Vec::<PathBuf>::new());
 }
 
+/// A front panel that was never saved comes back with the audio beside it.
+#[test]
+fn a_front_panel_comes_back_with_the_audio() {
+    let tmp = TempDir::new("recover-panel-audio");
+    let mut app = boot(&tmp, None, Choice::NotNow);
+    add_audio(&mut app, &tmp);
+    app.edit(|app| {
+        let svf = app.session.controller.add_module("loom.filter.svf").unwrap();
+        app.commit();
+        app.expose(svf.0, 0);
+    });
+    let exposed = app.current_patch().exposed;
+    assert_eq!(exposed.len(), 1, "{}", app.alerts.status());
+    keep(&mut app);
+    drop(app);
+
+    let app = boot(&tmp, None, Choice::Restore);
+    assert_eq!(frames(&app), Some(4800));
+    assert_eq!(app.current_patch().exposed, exposed);
+}
+
 /// The copy does not depend on the song's own audio folder: the song can lose
 /// a file between Not Now and a later Restore.
 #[test]

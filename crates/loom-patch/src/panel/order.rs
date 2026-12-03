@@ -10,9 +10,25 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 
 /// Where something comes in the reading order: the place of its frame, or
-/// its own where no frame holds it, and then its own place. A frame comes
-/// before what is in it.
-type Place = ((i64, i64, usize), (i64, i64));
+/// of the block it is in where no frame holds it, and then its own place. A
+/// frame comes before what is in it.
+type Place = (BlockPlace, (i64, i64));
+
+/// A block's row and column, and then its turn among the blocks there. A
+/// block is a frame with its widgets, or widgets in no frame.
+type BlockPlace = (i64, i64, Turn);
+
+/// The order of blocks at one row and column.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Turn {
+    /// What stands to the left of a frame.
+    Before,
+    /// The frame with this number. Two frames at one corner keep their
+    /// order.
+    Frame(usize),
+    /// What stands to the right of a frame, or beside none.
+    After,
+}
 
 /// How a settled panel reads.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -49,15 +65,34 @@ impl DesignedPanel {
         let own = (area.y, area.x);
         match self.frame_of(area) {
             Some(frame) => (self.frame_place(frame), own),
-            None => ((area.y, area.x, usize::MAX), own),
+            None => (self.beside_place(area), own),
         }
     }
 
-    /// The place of frame `index`. Two frames at one corner keep their
-    /// order.
-    fn frame_place(&self, index: usize) -> (i64, i64, usize) {
+    /// The place of `area`, which no frame holds. Beside a frame, so in a
+    /// row it covers, it reads right after the nearest frame to its left, or
+    /// with none there, right before the nearest to its right. So a row of
+    /// knobs reads along the row, though a frame's title puts its top above
+    /// them.
+    fn beside_place(&self, area: &Area) -> BlockPlace {
+        let beside = || {
+            let frames = self.frames.iter().map(|frame| frame.area());
+            frames.filter(|frame| (frame.y..frame.y + frame.h).contains(&area.y))
+        };
+        let left = beside().filter(|frame| frame.x <= area.x);
+        if let Some((x, y)) = left.map(|frame| (frame.x, frame.y)).max() {
+            return (y, x, Turn::After);
+        }
+        match beside().map(|frame| (frame.x, frame.y)).min() {
+            Some((x, y)) => (y, x, Turn::Before),
+            None => (area.y, area.x, Turn::After),
+        }
+    }
+
+    /// The place of frame `index`.
+    fn frame_place(&self, index: usize) -> BlockPlace {
         let area = self.frames[index].area();
-        (area.y, area.x, index)
+        (area.y, area.x, Turn::Frame(index))
     }
 
     /// Lists everything in reading order.

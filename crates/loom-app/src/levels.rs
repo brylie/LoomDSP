@@ -36,8 +36,12 @@ impl App {
             app.session.level_key += 1;
             app.session.selection.clear();
             app.session.outline.level_changed();
+            app.session.pane.level_changed();
             app.refresh();
         });
+        if self.pane_open {
+            self.alerts.say(self.pane_title());
+        }
     }
 }
 
@@ -544,8 +548,8 @@ impl App {
     }
 
     /// Expose, from the inspector: puts row `index` of tile `tile` on the
-    /// enclosing sub-patch's surface, as one undo step (sub-patches.md,
-    /// Exposing).
+    /// enclosing sub-patch's surface, or on the front panel at the top, as
+    /// one undo step (sub-patches.md, Exposing).
     pub(crate) fn expose(&mut self, tile: u32, index: usize) {
         if let Some((level, member, param, label)) = self.exposure_target(tile, index) {
             self.expose_item(&level, member, &ItemRef::param(&param), &label);
@@ -553,7 +557,8 @@ impl App {
     }
 
     /// Expose on a row under **Displays**: puts the display `item` of the
-    /// tile `tile` on the enclosing sub-patch's surface, as one undo step.
+    /// tile `tile` on the enclosing sub-patch's surface, or on the front
+    /// panel, as one undo step.
     pub(crate) fn expose_display(&mut self, tile: u32, item: &ItemRef) {
         let hierarchy = &self.session.hierarchy;
         let id = ModuleId(tile);
@@ -565,7 +570,8 @@ impl App {
     }
 
     /// Puts `item` of the tile `member` in `level` on the surface of the
-    /// sub-patch `level` is inside; `label` names the undo step.
+    /// sub-patch `level` is inside, or on the front panel; `label` names the
+    /// undo step.
     fn expose_item(&mut self, level: &ModulePath, member: u32, item: &ItemRef, label: &str) {
         self.close_slider_gesture();
         let surface = self
@@ -580,16 +586,19 @@ impl App {
                 name = Some(h.expose(graph, level, member, item)?);
                 Ok(())
             }) && app.commit()
-                && let (Some(name), Some(surface)) = (name, surface)
+                && let Some(name) = name
             {
-                app.alerts.say(format!("{name} is exposed on {surface}"));
+                app.alerts.say(match surface {
+                    Some(surface) => format!("{name} is exposed on {surface}"),
+                    None => format!("{name} added to the panel"),
+                });
             }
         });
     }
 
     /// Unexpose, from the inspector: takes the `index`th surface item off the
-    /// sub-patch tile `tile`, and off every surface above that re-exposed
-    /// it, and with it every assignment onto the parameter from another
+    /// sub-patch tile `tile` or off the front panel, and off every surface
+    /// above that re-exposed it, and with it every assignment onto the parameter from another
     /// level, as one undo step (sub-patches.md, Exposing).
     pub(crate) fn unexpose(&mut self, tile: u32, index: usize) {
         self.close_slider_gesture();
@@ -598,7 +607,9 @@ impl App {
         let Some(exposed) = hierarchy.exposed_item(ModuleId(tile), item).cloned() else {
             return;
         };
-        let inside = hierarchy.path_of(ModuleId(tile));
+        let Some(inside) = hierarchy.surface_path(ModuleId(tile)).cloned() else {
+            return;
+        };
         // The flat parameter the surface item stood for, for the assignments.
         let graph = self.session.controller.graph();
         let target = crate::surface::item_target(graph, hierarchy, ModuleId(tile), item).map(|t| (t.module, t.index));
@@ -606,7 +617,7 @@ impl App {
         self.session.step_name = Some(format!("unexpose {label}"));
         self.edit(|app| {
             if !app.change_hierarchy("unexpose", |h, _| {
-                h.unexpose(&inside, exposed.module, &exposed.item);
+                h.unexpose_name(&inside, &exposed.name);
                 Ok(())
             }) {
                 return;
@@ -639,7 +650,11 @@ impl App {
                 }
             }
             if app.commit() {
-                app.alerts.say(format!("{label} is no longer exposed"));
+                app.alerts.say(if inside.is_root() {
+                    format!("{label} removed from the panel")
+                } else {
+                    format!("{label} is no longer exposed")
+                });
             }
         });
     }

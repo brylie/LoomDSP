@@ -130,7 +130,7 @@ Data changes skip it too. The control thread builds the new data, such as audio 
 
 ## Drawing the canvas
 
-`loom-canvas` is the patch canvas the app hosts as a `loom-ui` custom element. Its design goal is that drawing cost follows the number of things on screen, not the number of pixels, because the Retina display on the reference laptop has about 5 million of them ([ADR-0010](../adr/0010-own-patch-canvas.md), [benchmarks](../benchmarks/p1-canvas.md)).
+`loom-canvas` is the patch canvas the app hosts as a `loom-ui` custom element. The [Panel pane](../design/panels.md#the-panel-pane) is a second such element, on a scene of one panel: what each view shows, and where its events go, is in `loom-app/src/canvas/view.rs` ([ADR-0059](../adr/0059-the-panel-pane-hosts-a-second-canvas.md)). Its design goal is that drawing cost follows the number of things on screen, not the number of pixels, because the Retina display on the reference laptop has about 5 million of them ([ADR-0010](../adr/0010-own-patch-canvas.md), [benchmarks](../benchmarks/p1-canvas.md)).
 
 | Piece | File | Notes |
 |---|---|---|

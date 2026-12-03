@@ -479,6 +479,96 @@ fn audio_that_loads_is_no_change_to_autosave() {
     }
 }
 
+/// Puts a filter in the patch at `path`, with `exposed` and `panel` as the
+/// file writes them.
+fn with_front_panel(path: &Path, exposed: &str, panel: &str) {
+    let text = std::fs::read_to_string(path).unwrap();
+    let mut patch = loom_patch::Patch::from_ron(&text).unwrap();
+    patch.modules.push(loom_patch::PatchModule::new(2, "loom.filter.svf@1"));
+    patch.exposed = ron::from_str(exposed).unwrap();
+    patch.panel = Some(ron::from_str(panel).unwrap());
+    std::fs::write(path, patch.to_ron().unwrap()).unwrap();
+}
+
+/// What is on the front panel: each widget's item and place.
+fn front_panel(app: &App) -> Vec<(String, (i64, i64))> {
+    let panel = app.current_patch().panel.unwrap_or_default();
+    panel.widgets.into_iter().map(|w| (w.bind, w.at)).collect()
+}
+
+/// A front panel and audio live beside each other: both open and are saved,
+/// audio that loads is no change to the panel, Undo takes back one without
+/// the other, and New has neither.
+#[test]
+fn a_front_panel_and_audio_do_not_touch_each_other() {
+    let dir = TempDir::new("audio-panel");
+    let path = saved_song(&dir, "Song.ron");
+    with_front_panel(
+        &path,
+        r#"[(name: "Cutoff", module: 2, param: "cutoff")]"#,
+        r#"Panel(size: (12, 8), widgets: [Widget(kind: Knob, at: (6, 2), bind: "Cutoff")])"#,
+    );
+    let placed = vec![("Cutoff".to_string(), (6, 2))];
+    let mut app = app();
+    app.replace(Source::File(&path));
+    assert_eq!(front_panel(&app), placed);
+    let _ = app.send(AppMessage::Tick);
+    let audio = buffer(&app, ModuleId(6), 0).expect("the audio loaded");
+    assert_eq!(front_panel(&app), placed);
+    assert!(!app.unsaved());
+
+    // One more item on the panel, then other audio: two steps.
+    let svf = app.session.controller.graph().node(ModuleId(2)).unwrap();
+    let resonance = svf.descriptor.param_index("resonance").unwrap();
+    app.expose(2, resonance);
+    assert_eq!(front_panel(&app).len(), 2, "{}", app.alerts.status());
+    load(&mut app, ModuleId(6), 0, &kick(&dir));
+    let newer = buffer(&app, ModuleId(6), 0).unwrap();
+    app.undo();
+    assert!(Arc::ptr_eq(&buffer(&app, ModuleId(6), 0).unwrap(), &audio));
+    assert_eq!(front_panel(&app).len(), 2, "the panel is as it was");
+    app.undo();
+    assert_eq!(front_panel(&app), placed);
+    assert!(Arc::ptr_eq(&buffer(&app, ModuleId(6), 0).unwrap(), &audio));
+    app.redo();
+    app.redo();
+    assert_eq!(front_panel(&app).len(), 2);
+    assert!(Arc::ptr_eq(&buffer(&app, ModuleId(6), 0).unwrap(), &newer));
+
+    // A save keeps both, in a new folder too, and New has neither.
+    let panel = front_panel(&app);
+    let other = dir.join("Other.ron");
+    assert!(app.write_to(other.clone()), "{}", app.alerts.status());
+    app.replace(Source::Empty);
+    assert_eq!((front_panel(&app), app.session.audio.is_idle()), (Vec::new(), true));
+    assert!(buffer(&app, ModuleId(6), 0).is_none());
+    app.replace(Source::File(&other));
+    let _ = app.send(AppMessage::Tick);
+    assert_eq!(front_panel(&app), panel);
+    assert_eq!(buffer(&app, ModuleId(6), 0).unwrap().frames(), newer.frames());
+    assert!(!app.unsaved());
+}
+
+/// A panel put right as its patch opened is still a change to save when the
+/// patch's audio has loaded.
+#[test]
+fn audio_that_loads_leaves_a_panel_repair_to_save() {
+    let dir = TempDir::new("audio-repair");
+    let path = saved_song(&dir, "Song.ron");
+    with_front_panel(
+        &path,
+        r#"[(name: "Cutoff", module: 2, param: "cutoff")]"#,
+        r#"Panel(size: (12, 8), widgets: [Widget(kind: Knob, at: (6, 2), bind: "Gone")])"#,
+    );
+    let mut app = app();
+    app.replace(Source::File(&path));
+    assert!(app.unsaved(), "the repair is a change");
+    let _ = app.send(AppMessage::Tick);
+    assert!(buffer(&app, ModuleId(6), 0).is_some());
+    assert!(app.unsaved());
+    assert_eq!(front_panel(&app).len(), 1);
+}
+
 /// Save As puts the audio in the new patch's own folder, and the old patch
 /// keeps its own. A patch renamed by hand still finds its audio.
 #[test]

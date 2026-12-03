@@ -1459,6 +1459,29 @@
           }
         }
       },
+      "knob_arrow": {
+        "$description": "The arrow of a knob whose value is past an end of its travel: its widest stroke and each stroke's width. It fits between the knob's focus ring and the corner of its cell.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 7, "unit": "px" },
+          "$description": "The arrow of a knob whose value is past an end of its travel: its widest stroke and each stroke's width. It fits between the knob's focus ring and the corner of its cell.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 1.4, "unit": "px" },
+          "$description": "The arrow of a knob whose value is past an end of its travel: its widest stroke and each stroke's width. It fits between the knob's focus ring and the corner of its cell.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
       "arrow_inset": {
         "$type": "dimension",
         "$value": { "value": 11, "unit": "px" },
@@ -3225,6 +3248,26 @@
         "$type": "dimension",
         "$value": { "value": 120, "unit": "px" },
         "$description": "The least room the patch name keeps in the toolbar; a longer name is cut.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "canvas_min": {
+        "$type": "dimension",
+        "$value": { "value": 400, "unit": "px" },
+        "$description": "The least width of the canvas beside the Panel pane.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "pane_min": {
+        "$type": "dimension",
+        "$value": { "value": 200, "unit": "px" },
+        "$description": "The least width of the Panel pane.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "size"

@@ -643,6 +643,7 @@ fn a_widget_without_a_detail_or_a_parameter() {
             second: None,
             values: [None, None],
             reading: None,
+            limit: None,
         },
     );
     assert_eq!(tree::piece_id(&id, &kind, tree::Piece::Whole), id);
@@ -1971,26 +1972,30 @@ fn the_focus_action_asks_the_canvas_for_focus() {
     let t = std::time::Instant::now();
     let (module, knob) = first_of(&app, "knob");
     let selection = app.session.selection.clone();
-    let (key, _) = app.a11y.focus_request();
+    let (key, _) = app.a11y.focus_request(View::Canvas);
 
     let target = bare_widget_node(&app, module, knob);
     act(&mut app, &request(Action::Focus, target, None), t);
-    assert_eq!(app.a11y.focus_request(), (key + 1, Some((module, knob))));
+    assert_eq!(app.a11y.focus_request(View::Canvas), (key + 1, Some((module, knob))));
     assert_eq!(app.session.selection, selection, "the canvas selects, when it draws");
     assert!(!app.unsaved(), "focus is not an edit");
 
     let (pad_module, pad) = first_of(&app, "xy_pad");
     let y = piece_node(&mut app, pad_module, pad, tree::Piece::Second);
     act(&mut app, &request(Action::Focus, y, None), t);
-    assert_eq!(app.a11y.focus_request(), (key + 2, Some((pad_module, pad))));
+    assert_eq!(app.a11y.focus_request(View::Canvas), (key + 2, Some((pad_module, pad))));
 
     let (light_module, light) = first_of(&app, "light");
     let display = bare_widget_node(&app, light_module, light);
     act(&mut app, &request(Action::Focus, display, None), t);
-    assert_eq!(app.a11y.focus_request().0, key + 2, "a display takes no focus");
+    assert_eq!(
+        app.a11y.focus_request(View::Canvas).0,
+        key + 2,
+        "a display takes no focus"
+    );
     let tile = node_of(&mut app, &tile_id(module));
     act(&mut app, &request(Action::Focus, tile, None), t);
-    assert_eq!(app.a11y.focus_request().0, key + 2, "a tile takes no focus");
+    assert_eq!(app.a11y.focus_request(View::Canvas).0, key + 2, "a tile takes no focus");
 }
 
 /// Focus moving to another control ends a screen reader's undo group, and
@@ -2010,9 +2015,9 @@ fn focus_ends_the_group_and_a_new_patch_forgets_it() {
 
     let now = ui.now();
     act_at(&mut ui, request(Action::Focus, cutoff, None), now);
-    assert!(ui.app().a11y.focus_request().1.is_some());
+    assert!(ui.app().a11y.focus_request(View::Canvas).1.is_some());
     ui.app_mut().a11y.patch_replaced();
-    assert_eq!(ui.app().a11y.focus_request().1, None);
+    assert_eq!(ui.app().a11y.focus_request(View::Canvas).1, None);
     let update = tree(&mut ui);
     assert_ne!(update.focus, cutoff, "the old control's focus is gone");
 }

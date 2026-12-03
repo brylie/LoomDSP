@@ -4,11 +4,13 @@
 //! One root panel, `window`, fills the window and holds, top to bottom, the
 //! toolbar's slot, the breadcrumb's (inside a sub-patch only), a row of the
 //! canvas's slot, a 1 px rule, and the right column, then a 1 px rule and
-//! the stats bar's slot. The canvas is a panel of its own in its slot, one
-//! custom element (`canvas.rs`). One root, not one per part, so the window
-//! is laid out and hit-tested once, and each part keeps its own panel and
-//! UI IDs.
+//! the stats bar's slot. The Panel pane's slot, while it is open, and a
+//! rule of its own are between the canvas and the column. The canvas is a
+//! panel of its own in its slot, one custom element (`canvas.rs`). One root,
+//! not one per part, so the window is laid out and hit-tested once, and each
+//! part keeps its own panel and UI IDs.
 
+use crate::canvas::View as PatchView;
 use crate::{App, Message, style};
 use loom_ui::{Element, Layer, Length, View};
 use loom_ui_core::UiId;
@@ -32,9 +34,11 @@ impl App {
                 self.outline_slot()
             },
             tab: crate::tabs::label(self.right_tab),
+            pane: self.pane_open.then(|| self.pane_width()),
         };
         view.panel_with(window_id(), Layer::Panels, shape, root);
         self.canvas_panel(view);
+        self.pane_panel(view);
         self.toolbar_panel(view);
         self.breadcrumb_panel(view);
         self.bar_panel(view);
@@ -59,9 +63,7 @@ impl App {
     /// 1). It then takes Tab and Shift+Tab first, and walks its tiles, as
     /// the arrow keys move a selected tile.
     pub(crate) fn canvas_has_focus(&self) -> bool {
-        self.focus
-            .as_ref()
-            .is_some_and(|id| id.is_under(&crate::canvas::canvas_id()))
+        self.view_has_focus(PatchView::Canvas)
     }
 
     /// The runtime's focus, when it is on one of the runtime's parts and
@@ -75,7 +77,9 @@ impl App {
     /// 2026-11-19): one of its controls has the keyboard, the Outline
     /// follows one of its ports, or a tile is selected.
     pub(crate) fn canvas_has_a_part(&self) -> bool {
-        self.a11y.focus().is_some() || !self.session.selection.is_empty() || self.session.outline.focus_port.is_some()
+        self.a11y.focus_in(PatchView::Canvas).is_some()
+            || !self.session.selection.is_empty()
+            || self.session.outline.focus_port.is_some()
     }
 
     /// Keeps the canvas holding the runtime's focus exactly while it has a
@@ -195,11 +199,14 @@ impl App {
         let to = |stop: Option<&UiId>| stop.map_or(TabStep::Leave, |stop| TabStep::To(stop.clone()));
         // The tab list is one stop before its panel (the WAI-ARIA Tabs
         // pattern): Tab goes into the open panel, and Shift+Tab back into
-        // the canvas, on its last tile, as reading order has it (Brylie's
-        // decision, 2026-11-29). With no tile, to the top run's last stop.
+        // the Panel pane, on its last control, or the canvas, on its last
+        // tile, as reading order has it (Brylie's decision, 2026-11-29).
+        // With neither, to the top run's last stop.
         if self.tabs_stops().contains(from) {
             return if back {
-                self.enter_canvas(true).unwrap_or_else(|| to(top.last().or(bar.last())))
+                self.tab_to_pane(true)
+                    .or_else(|| self.enter_canvas(true))
+                    .unwrap_or_else(|| to(top.last().or(bar.last())))
             } else {
                 self.tab_into_panel(next)
             };
@@ -269,10 +276,12 @@ impl App {
                 )
             } else {
                 // Out of the top run, into the canvas on its first tile, as
-                // Tab from nothing; with no tile, on to the tab list.
+                // Tab from nothing; with no tile, on to the Panel pane, or
+                // the tab list.
                 top.get(at + 1).map_or_else(
                     || {
                         self.enter_canvas(false)
+                            .or_else(|| self.tab_to_pane(false))
                             .unwrap_or_else(|| to(self.tabs_stops().first()))
                     },
                     |stop| TabStep::To(stop.clone()),
@@ -309,10 +318,14 @@ impl App {
 
     /// Where the focus goes when the canvas lets Tab go past its last
     /// tile, or Shift+Tab (`back`) past its first: on in the window's
-    /// reading order, to the right column's tab list, or back to the top
-    /// run's last stop (Brylie's decision, 2026-11-29). The selection
-    /// stays, so the column still shows the tile.
+    /// reading order, to the Panel pane or the right column's tab list, or
+    /// back to the top run's last stop (Brylie's decision, 2026-11-29). The
+    /// selection stays, so the column still shows the tile.
     pub(crate) fn tab_out_of_canvas(&mut self, back: bool) {
+        self.session.outline.leave_canvas(None);
+        if !back && self.enter_pane(false) {
+            return;
+        }
         let (top, bar) = (self.top_stops(), self.bar_stops());
         let stop = if back {
             top.last().or(bar.last()).cloned()
@@ -362,15 +375,17 @@ impl App {
 }
 
 /// What the root's slots are: the breadcrumb's is there `inside` a
-/// sub-patch, and the right column's content slot holds the panel the
-/// runtime draws there: the inspector, the matrix, the Outline's tree, or
-/// the jump list.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// sub-patch, the Panel pane's while it is open, and the right column's
+/// content slot holds the panel the runtime draws there: the inspector, the
+/// matrix, the Outline's tree, or the jump list.
+#[derive(Debug, Clone, PartialEq)]
 struct Shape {
     inside: bool,
     content: Option<UiId>,
     /// The open tab's label, which names the tab panel around the content.
     tab: &'static str,
+    /// The Panel pane's width, while it is open.
+    pane: Option<f32>,
 }
 
 /// The root: the toolbar's slot, the breadcrumb's inside a sub-patch, the
@@ -411,11 +426,18 @@ fn root(shape: &Shape) -> Element {
     let column = Element::column([slot(crate::tabs::tabs_id(), style::RIGHT_TABS_HEIGHT), content])
         .width(Length::Fixed(style::RIGHT_COLUMN_WIDTH))
         .height(Length::FILL);
-    parts.push(
-        Element::row([canvas, rule(Length::Fixed(style::RULE), Length::FILL), column])
-            .width(Length::FILL)
-            .height(Length::FILL),
-    );
+    let upright = || rule(Length::Fixed(style::RULE), Length::FILL);
+    let mut row = vec![canvas, upright()];
+    if let Some(width) = shape.pane {
+        // The Panel pane, between the canvas and the column (`pane.rs`).
+        let pane = Element::slot(crate::pane::surface_id())
+            .width(Length::Fixed(width))
+            .height(Length::FILL)
+            .min_height(0.0);
+        row.extend([pane, upright()]);
+    }
+    row.push(column);
+    parts.push(Element::row(row).width(Length::FILL).height(Length::FILL));
     parts.push(rule(Length::FILL, Length::Fixed(style::RULE)));
     parts.push(slot(crate::stats_bar::stats_id(), style::STATS_BAR_HEIGHT));
     Element::column(parts).width(Length::FILL).height(Length::FILL)

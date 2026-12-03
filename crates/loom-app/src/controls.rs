@@ -132,7 +132,9 @@ impl App {
             // Exposed on that sub-patch's surface or above: the value is
             // an instance's, outside the definition.
             match hierarchy.outermost_surface(mapping.target, name) {
-                Some((instance, _)) => !linked.starts_with(&hierarchy.path_of(instance)),
+                Some((instance, _)) => hierarchy
+                    .surface_path(instance)
+                    .is_none_or(|surface| !linked.starts_with(surface)),
                 None => true,
             }
         })
@@ -386,15 +388,22 @@ impl App {
     }
 
     /// Sets a parameter from typed text, and returns why not if the text is
-    /// not a value. It parses with the parameter's whole range. A value outside
+    /// not a value. It parses with `typed`, the spec [`typing_spec`] gives:
+    /// the parameter's whole range, unless the control is in percent. A value outside
     /// the selected control range selects the smallest range that holds it, as
     /// when a patch loads, or the full range if none does (panel-widgets.md,
     /// Typing a value). Call it inside one undo step.
-    pub(crate) fn apply_typed_value(&mut self, module: u32, index: usize, text: &str) -> Result<(), String> {
+    pub(crate) fn apply_typed_value(
+        &mut self,
+        module: u32,
+        index: usize,
+        typed: &loom_core::ParamSpec,
+        text: &str,
+    ) -> Result<(), String> {
         let id = ModuleId(module);
         let node = self.session.controller.graph().node(id).ok_or("no such module")?;
         let spec = node.descriptor.params.get(index).ok_or("no such parameter")?;
-        let value = spec.parse_value_text(text).map_err(|why| why.to_string())?;
+        let value = typed.parse_value_text(text).map_err(|why| why.to_string())?;
         // Clamped to an exposed range first, so the range selector is not
         // widened for a value the parameter cannot take.
         let value = self.exposure_clamp(module, index, value);
@@ -427,21 +436,25 @@ impl App {
 
     /// Why text typed on a canvas control is not a value, if it is not.
     pub(crate) fn typed_check(&self, module: u32, widget: usize, text: &str) -> Result<(), String> {
-        let target = self
-            .control_target(
-                module,
-                crate::surface::WidgetIndex(widget),
-                loom_canvas::ControlPart::Main,
-            )
-            .ok_or("no such control")?;
-        let node = self
-            .session
-            .controller
-            .graph()
-            .node(target.module)
-            .ok_or("no such module")?;
-        let spec = node.descriptor.params.get(target.index).ok_or("no such parameter")?;
-        spec.parse_value_text(text).map(|_| ()).map_err(|why| why.to_string())
+        let (_, typed) = self.typed_target(module, widget).ok_or("no such control")?;
+        typed.parse_value_text(text).map(|_| ()).map_err(|why| why.to_string())
+    }
+
+    /// What a value typed on a canvas control sets, and the spec its text is
+    /// read with.
+    pub(crate) fn typed_target(
+        &self,
+        module: u32,
+        widget: usize,
+    ) -> Option<(crate::surface::ControlTarget, loom_core::ParamSpec)> {
+        let target = self.control_target(
+            module,
+            crate::surface::WidgetIndex(widget),
+            loom_canvas::ControlPart::Main,
+        )?;
+        let node = self.session.controller.graph().node(target.module)?;
+        let typed = *typing_spec(&target.spec, node.descriptor.params.get(target.index)?);
+        Some((target, typed))
     }
 
     /// Drops the inspector value field's draft: Escape, Tab, or focus moved.
@@ -591,6 +604,19 @@ impl App {
         Some(crate::param::format_exact(&node.spec(index)?, *node.params.get(index)?))
     }
 
+    /// The spec a value typed in the inspector's field for `module`'s
+    /// parameter `index` is read with: the shown row's, so a surface row in
+    /// percent takes a percent.
+    fn field_spec(&self, module: u32, index: usize) -> Option<loom_core::ParamSpec> {
+        let node = self.session.controller.graph().node(ModuleId(module))?;
+        let spec = node.descriptor.params.get(index)?;
+        let rows = self.parameter_rows();
+        let row = rows
+            .iter()
+            .find(|(m, row)| (*m, row.index) == (module, index) && row.field.is_some());
+        Some(row.map_or(*spec, |(_, row)| *typing_spec(&row.spec, spec)))
+    }
+
     /// The part of this parameter's value field, as the inspector shows it,
     /// or `None` when the inspector does not show it.
     pub(crate) fn value_field_part(&self, module: u32, index: usize) -> Option<UiId> {
@@ -662,12 +688,7 @@ impl App {
     /// Typing in an inspector value field keeps the text as a draft, with the
     /// reason if it is not a value yet.
     pub(crate) fn type_value_draft(&mut self, module: u32, index: usize, text: String) {
-        let spec = self
-            .session
-            .controller
-            .graph()
-            .node(ModuleId(module))
-            .and_then(|node| node.descriptor.params.get(index));
+        let spec = self.field_spec(module, index);
         let draft = loom_canvas::TypedDraft::new(text, |text| match spec {
             Some(spec) => spec.parse_value_text(text).map(|_| ()).map_err(|why| why.to_string()),
             None => Ok(()),
@@ -697,9 +718,11 @@ impl App {
             loom_canvas::DraftSubmit::Blocked => {}
             loom_canvas::DraftSubmit::Commit => {
                 self.close_slider_gesture();
-                self.edit(|app| {
-                    let _ = app.apply_typed_value(module, index, &draft.draft.text);
-                });
+                if let Some(spec) = self.field_spec(module, index) {
+                    self.edit(|app| {
+                        let _ = app.apply_typed_value(module, index, &spec, &draft.draft.text);
+                    });
+                }
                 self.session.value_draft = None;
             }
         }
@@ -766,31 +789,6 @@ impl App {
         };
         if let Some(value) = change(mode, node.params[target.index]) {
             self.set_param(target.module.0, target.index, value);
-        }
-    }
-
-    /// Lets go of a button's transient hold, whatever the mode is now. The
-    /// mode can change during a momentary press (inspector, undo, or a MIDI
-    /// mapping), and the release then resolves to the latch. Without this
-    /// the hold would stay high and come back with Momentary mode.
-    pub(crate) fn release_hold(&mut self, module: u32, widget: usize) {
-        let Some(target) = self.control_target(
-            module,
-            crate::surface::WidgetIndex(widget),
-            loom_canvas::ControlPart::Main,
-        ) else {
-            return;
-        };
-        let loom_core::WidgetKind::Button { hold, .. } = target.kind else {
-            return;
-        };
-        let held = self.session.controller.graph().node(target.module).and_then(|node| {
-            let index = node.descriptor.param_index(hold)?;
-            let default = node.descriptor.params[index].default;
-            (node.params[index] != default).then_some((index, default))
-        });
-        if let Some((index, default)) = held {
-            self.set_param(target.module.0, index, default);
         }
     }
 
@@ -886,6 +884,15 @@ impl App {
         }
         self.refresh_values();
     }
+}
+
+/// The spec typed text is read with: the whole range of the parameter,
+/// `full`, so a player can type past the control's own range
+/// (panel-widgets.md, Typing a value). A control that reads in percent is
+/// typed on in percent of its own range (panels.md, Values on the front
+/// panel).
+fn typing_spec<'a>(control: &'a loom_core::ParamSpec, full: &'a loom_core::ParamSpec) -> &'a loom_core::ParamSpec {
+    if control.options.percent { control } else { full }
 }
 
 /// Text typed into an inspector value field that is not committed yet

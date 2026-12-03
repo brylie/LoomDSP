@@ -99,8 +99,8 @@ fn a_live_dot_moves_only_while_its_knob_is_shown() {
     assert!(
         ui.app()
             .session
-            .visible_controls
-            .as_ref()
+            .seen
+            .controls()
             .is_some_and(|shown| shown.contains(&filter)),
         "the canvas reported the filter on screen"
     );

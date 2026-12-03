@@ -17,7 +17,7 @@
 //! logical pixels; the runtime turns them into physical ones and cuts them
 //! by the canvas's clip.
 
-use super::canvas_id;
+use super::{View, canvas_id};
 use crate::a11y::tree::{Detail, Piece, WidgetIds, list_id, piece_id, pieces, tile_id};
 use crate::snapshot::{Rect as WorldRect, UiSnapshot, Widget};
 use loom_canvas::{
@@ -39,13 +39,14 @@ pub(crate) fn canvas_access(level: Option<&str>) -> Access {
     }
 }
 
-/// Adds every node inside the canvas to `nodes`: the tiles of the level
-/// shown in `snapshot`, with what is inside them, then the patch map.
-/// `view` places the canvas in the window; `typed` is its open value
-/// field and `list` its open choice list, if one is open. `ids` names each
-/// widget and port
+/// Adds every node inside the view `shown` to `nodes`. On the canvas: the
+/// tiles of the level shown in `snapshot`, with what is inside them, then
+/// the patch map. In the Panel pane: its panel's widgets. `view` places it
+/// in the window; `typed` is its open value field and `list` its open
+/// choice list, if one is open. `ids` names each widget and port
 /// (`App::a11y_canvas_ids`).
 pub(crate) fn canvas_nodes(
+    shown: View,
     snapshot: &UiSnapshot,
     view: &CanvasView,
     typed: Option<&CanvasTyped>,
@@ -59,6 +60,13 @@ pub(crate) fn canvas_nodes(
             Size::new(world.width, world.height),
         ))
     };
+    if shown == View::Pane {
+        // The pane's one tile has no node: its widgets sit in the pane.
+        if let Some(pane) = &snapshot.pane {
+            panel_nodes(&pane.tile, typed, list, ids, &window, nodes);
+        }
+        return;
+    }
     for tile in &snapshot.tiles {
         let tile_rect = window(tile.bounds);
         // The family word is in the name, since the header's icon is
@@ -111,111 +119,7 @@ pub(crate) fn canvas_nodes(
             };
             add(nodes, &port.id, access, window(world)).focusable();
         }
-        let mut designed = Designed::new(tile, ids.under(tile.id));
-        for (index, widget) in tile.widgets.iter().enumerate() {
-            designed.add_before(index, nodes, &window);
-            // A note's text is the tile's description, read once there.
-            if widget.hidden || widget.kind == "note" {
-                continue;
-            }
-            let Some(widget_id) = ids.get(tile.id, index) else {
-                continue;
-            };
-            let detail = ids.detail(tile.id, index);
-            let bounds = widget
-                .bounds
-                .map_or(Rect::new(tile_rect.position(), Size::ZERO), window);
-            // The typed value field takes the control's place while open
-            // (section 7, rule 10), unless a panel covers the canvas.
-            if let Some(typed) =
-                typed.filter(|typed| !ids.is_covered() && (typed.module, typed.widget) == (tile.id, index))
-            {
-                let name = detail.map_or(widget.label.as_str(), |detail| &detail.name);
-                let field = Access::new(Role::TextInput, format!("{name} value"))
-                    .value(Value::Text(typed.text.clone()))
-                    .action(Action::SetTextSelection)
-                    .action(Action::ReplaceSelectedText);
-                let built = add(nodes, &widget_id.clone().with("field"), field, typed.bounds);
-                built
-                    .text_field(typed.text.clone(), typed.anchor, typed.caret)
-                    .stands_in_for(inside(widget_id));
-                designed.hold(index, built);
-                continue;
-            }
-            // A control with nothing behind it is shown disabled, says why,
-            // and offers no actions (sub-patches.md, Empty slots).
-            if let Some(reason) = &widget.inert {
-                let built = add(nodes, widget_id, inert(widget, detail, reason), bounds);
-                designed.hold(index, built);
-                continue;
-            }
-            // A control can take keyboard focus, and so can each of its
-            // pieces, which focus the control.
-            let control = !ids.is_live(widget_id);
-            let access = widget_access(widget, detail);
-            let access = if control { access } else { access.live() };
-            // Its open list, unless a panel covers the canvas (section 7,
-            // rules 15 and 32).
-            let open = list.filter(|list| !ids.is_covered() && list.control == (tile.id, index));
-            let access = match detail.map(|detail| &detail.kind) {
-                Some(WidgetViewKind::Select { .. }) => select_access(access, widget_id, open),
-                _ => access,
-            };
-            let built = add(nodes, widget_id, access, bounds);
-            if control {
-                built.focusable();
-            }
-            designed.hold(index, built);
-            let Some(detail) = detail else { continue };
-            if let WidgetViewKind::Select { options } = &detail.kind {
-                if let Some(open) = open {
-                    add_list(widget_id, &detail.name, options, open, &designed, index, nodes);
-                }
-                continue;
-            }
-            for piece in pieces(&detail.kind) {
-                // A handle's axis is where its handle is: its target.
-                let handle_rect = match piece {
-                    Piece::Axis(n) => crate::a11y::tree::face_handle_of_axis(&detail.kind, n)
-                        .and_then(|h| widget.handles.get(h))
-                        .copied(),
-                    _ => None,
-                };
-                let piece_rect = handle_rect
-                    .or_else(|| widget.bounds.and_then(|rect| piece_bounds(widget, detail, piece, rect)))
-                    .map_or(bounds, window);
-                // A handle's axis is a slider named "Cutoff handle", with
-                // its twin's value, range, and step, so what it says and
-                // what an arrow does cannot differ (module-faces.md, Its
-                // accessibility nodes). An axis whose twin a mode hides is
-                // not there.
-                let access = match piece {
-                    Piece::Axis(n) => {
-                        let Some(axis) = crate::a11y::tree::face_axes(&detail.kind).get(n).copied() else {
-                            continue;
-                        };
-                        let Some(twin) = tile.widgets.get(axis.twin).filter(|twin| !twin.hidden) else {
-                            continue;
-                        };
-                        let twin_detail = ids.detail(tile.id, axis.twin);
-                        let kind = twin_detail.map_or(&detail.kind, |d| &d.kind);
-                        let spec = twin_detail.and_then(|d| d.main.as_ref());
-                        let access = slider(format!("{} handle", axis.label), kind, spec, twin.position);
-                        if twin.text.is_empty() {
-                            access
-                        } else {
-                            access.description(twin.text.clone())
-                        }
-                    }
-                    _ => piece_access(widget, detail, piece),
-                };
-                let built = add(nodes, &piece_id(widget_id, &detail.kind, piece), access, piece_rect);
-                if control {
-                    built.focusable();
-                }
-            }
-        }
-        designed.add_before(tile.widgets.len(), nodes, &window);
+        panel_nodes(tile, typed, list, ids, &window, nodes);
     }
     if let Some(map) = ids.map {
         let image = Access::new(Role::Image, "Patch map")
@@ -224,15 +128,133 @@ pub(crate) fn canvas_nodes(
     }
 }
 
-/// Adds the node of the part with UI ID `id`, under the canvas's, and
+/// Adds the nodes of a tile's panel: its widgets, the pieces of a widget
+/// that holds several values or options, the typed value field or the choice
+/// list while one is open, and a designed panel's frames and labels, in reading order.
+/// `window` places the panel in the window.
+fn panel_nodes(
+    tile: &crate::snapshot::Tile,
+    typed: Option<&CanvasTyped>,
+    list: Option<&CanvasList>,
+    ids: &WidgetIds,
+    window: &dyn Fn(WorldRect) -> Rect,
+    nodes: &mut CustomNodes,
+) {
+    let corner = window(tile.bounds).position();
+    let mut designed = Designed::new(tile, ids.under(tile.id));
+    for (index, widget) in tile.widgets.iter().enumerate() {
+        designed.add_before(index, nodes, window);
+        // A note's text is the tile's description, read once there.
+        if widget.hidden || widget.kind == "note" {
+            continue;
+        }
+        let Some(widget_id) = ids.get(tile.id, index) else {
+            continue;
+        };
+        let detail = ids.detail(tile.id, index);
+        let bounds = widget.bounds.map_or(Rect::new(corner, Size::ZERO), window);
+        // The typed value field takes the control's place while open
+        // (section 7, rule 10), unless a panel covers the canvas.
+        if let Some(typed) = typed.filter(|typed| !ids.is_covered() && (typed.module, typed.widget) == (tile.id, index))
+        {
+            let name = detail.map_or(widget.label.as_str(), |detail| &detail.name);
+            let field = Access::new(Role::TextInput, format!("{name} value"))
+                .value(Value::Text(typed.text.clone()))
+                .action(Action::SetTextSelection)
+                .action(Action::ReplaceSelectedText);
+            let built = add(nodes, &widget_id.clone().with("field"), field, typed.bounds);
+            built
+                .text_field(typed.text.clone(), typed.anchor, typed.caret)
+                .stands_in_for(inside(widget_id));
+            designed.hold(index, built);
+            continue;
+        }
+        // A control with nothing behind it is shown disabled, says why,
+        // and offers no actions (sub-patches.md, Empty slots).
+        if let Some(reason) = &widget.inert {
+            let built = add(nodes, widget_id, inert(widget, detail, reason), bounds);
+            designed.hold(index, built);
+            continue;
+        }
+        // A control can take keyboard focus, and so can each of its
+        // pieces, which focus the control.
+        let control = !ids.is_live(widget_id);
+        let access = widget_access(widget, detail);
+        let access = if control { access } else { access.live() };
+        // Its open list, unless a panel covers the canvas (section 7, rules
+        // 15 and 32).
+        let open = list.filter(|list| !ids.is_covered() && list.control == (tile.id, index));
+        let access = match detail.map(|detail| &detail.kind) {
+            Some(WidgetViewKind::Select { .. }) => select_access(access, widget_id, open),
+            _ => access,
+        };
+        let built = add(nodes, widget_id, access, bounds);
+        if control {
+            built.focusable();
+        }
+        designed.hold(index, built);
+        let Some(detail) = detail else { continue };
+        if let WidgetViewKind::Select { options } = &detail.kind {
+            if let Some(open) = open {
+                add_list(widget_id, &detail.name, options, open, &designed, index, nodes);
+            }
+            continue;
+        }
+        for piece in pieces(&detail.kind) {
+            // A handle's axis is where its handle is: its target.
+            let handle_rect = match piece {
+                Piece::Axis(n) => crate::a11y::tree::face_handle_of_axis(&detail.kind, n)
+                    .and_then(|h| widget.handles.get(h))
+                    .copied(),
+                _ => None,
+            };
+            let piece_rect = handle_rect
+                .or_else(|| widget.bounds.and_then(|rect| piece_bounds(widget, detail, piece, rect)))
+                .map_or(bounds, window);
+            // A handle's axis is a slider named "Cutoff handle", with
+            // its twin's value, range, and step, so what it says and
+            // what an arrow does cannot differ (module-faces.md, Its
+            // accessibility nodes). An axis whose twin a mode hides is
+            // not there.
+            let access = match piece {
+                Piece::Axis(n) => {
+                    let Some(axis) = crate::a11y::tree::face_axes(&detail.kind).get(n).copied() else {
+                        continue;
+                    };
+                    let Some(twin) = tile.widgets.get(axis.twin).filter(|twin| !twin.hidden) else {
+                        continue;
+                    };
+                    let twin_detail = ids.detail(tile.id, axis.twin);
+                    let kind = twin_detail.map_or(&detail.kind, |d| &d.kind);
+                    let spec = twin_detail.and_then(|d| d.main.as_ref());
+                    let access = slider(format!("{} handle", axis.label), kind, spec, twin.position);
+                    if twin.text.is_empty() {
+                        access
+                    } else {
+                        access.description(twin.text.clone())
+                    }
+                }
+                _ => piece_access(widget, detail, piece),
+            };
+            let built = add(nodes, &piece_id(widget_id, &detail.kind, piece), access, piece_rect);
+            if control {
+                built.focusable();
+            }
+        }
+    }
+    designed.add_before(tile.widgets.len(), nodes, window);
+}
+
+/// Adds the node of the part with UI ID `id`, under its view's, and
 /// gives it for more settings.
 fn add<'a>(nodes: &'a mut CustomNodes, id: &UiId, access: Access, bounds: Rect) -> &'a mut loom_ui::CustomNode {
     nodes.add(inside(id), access, bounds)
 }
 
-/// The path of the part `id` under the canvas's UI ID.
+/// The path of the part `id` under the UI ID of its view.
 fn inside(id: &UiId) -> Vec<loom_ui_core::IdKey> {
-    id.keys()[canvas_id().keys().len()..].to_vec()
+    let view = View::of(id).unwrap_or(View::Canvas);
+    id.keys()[view.id().keys().len()..].to_vec()
 }
 
 /// The parts of a tile's designed panel that are no widgets: its frames and
@@ -431,6 +453,10 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         return Access::label(text);
     };
     let mut description = (!widget.text.is_empty()).then(|| widget.text.clone());
+    if let (Some(text), Some(beyond)) = (&mut description, widget.beyond) {
+        text.push_str(", ");
+        text.push_str(beyond);
+    }
     let role = control_role(&detail.kind);
     let access = match &detail.kind {
         // A face is a group named by its module, its kind, and its mode,
@@ -500,6 +526,12 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         // says of them in words.
         _ => Access::new(Role::Image, detail.name.clone()),
     };
+    // The control's own ends are wider than where its value can go, so the
+    // range is said too (panels.md, Values on the front panel).
+    if let Some(limit) = &detail.limit {
+        let says = crate::surface::limited_by_front_panel(limit);
+        description = Some(description.map_or(says.clone(), |text| format!("{text}. {says}")));
+    }
     // A still snapshot says its age and why after its values, so a player
     // who does not point learns why it is still and where to change it; a
     // face says them in its own words (module-faces.md, Reduced motion).
@@ -542,8 +574,9 @@ fn select_access(access: Access, id: &UiId, open: Option<&CanvasList>) -> Access
 }
 
 /// Adds the open list of the select `id`, named `name`: a list box beside
-/// the select in the tile, as the pattern places it, and its options, each
-/// named by its choice. Widget `index` of the tile is the select.
+/// the select in its tile or in the pane, as the pattern places it, and its
+/// options, each named by its choice. Widget `index` of the tile is the
+/// select.
 fn add_list(
     id: &UiId,
     name: &str,
@@ -556,7 +589,14 @@ fn add_list(
     let list = list_id(id);
     let access = Access::new(Role::ListBox, name.to_owned()).size_of_set(options.len());
     let built = add(nodes, &list, access, open.bounds);
-    built.held_in(inside(&tile_id(designed.tile.id)));
+    // The pane's tile has no node: there the list is in the pane itself. On
+    // the canvas it is in the tile, also when a slot's part is what `id` is
+    // under: a part has no node of its own.
+    let holder = match View::of(id) {
+        Some(View::Pane) => Vec::new(),
+        _ => inside(&tile_id(designed.tile.id)),
+    };
+    built.held_in(holder);
     designed.hold(index, built);
     for (at, option) in options.iter().enumerate() {
         let access = Access::new(Role::ListBoxOption, option.clone())
@@ -664,7 +704,7 @@ impl crate::App {
             camera: loom_canvas::Camera::default(),
         };
         let mut parts = CustomNodes::default();
-        canvas_nodes(snapshot, &view, None, None, ids, &mut parts);
+        canvas_nodes(View::Canvas, snapshot, &view, None, None, ids, &mut parts);
         let (nodes, _) = parts.kit_nodes(&canvas_id(), table, 1.0);
         accesskit::TreeUpdate {
             nodes,

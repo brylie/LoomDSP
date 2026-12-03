@@ -2,6 +2,7 @@
 //! `CanvasEvent`s and never edits the graph itself (ADR-0010).
 
 use crate::alerts::CanvasHint;
+use crate::canvas::View;
 use crate::edits::ArrowEvent;
 use crate::overlays::{ContextMenu, Overlay};
 use crate::{App, browser, gestures, probe_menu, scene, undo};
@@ -10,6 +11,7 @@ use loom_core::{InputRef, ModuleId, OutputRef};
 use loom_ui_core::Point;
 
 impl App {
+    /// Carries out an event of the canvas.
     pub(crate) fn canvas_event(&mut self, event: CanvasEvent) {
         if event == CanvasEvent::PointerDown {
             self.session.outline.active = false;
@@ -45,16 +47,22 @@ impl App {
             self.session.gestures.cancel_drag();
             return;
         }
+        self.view_event(View::Canvas, event);
+    }
+
+    /// Carries out `event` of `view`, as an edit when it is one.
+    pub(crate) fn view_event(&mut self, view: View, event: CanvasEvent) {
         let edits = undo::is_edit(&self.session.controller, &self.session.hierarchy, &event);
         if edits {
             self.close_slider_gesture();
-            self.edit(|app| app.apply_canvas_event(event));
+            self.edit(|app| app.apply_canvas_event(view, event));
         } else {
-            self.apply_canvas_event(event);
+            self.apply_canvas_event(view, event);
         }
     }
 
-    pub(crate) fn apply_canvas_event(&mut self, event: CanvasEvent) {
+    /// Does what `event` of `view` says.
+    pub(crate) fn apply_canvas_event(&mut self, view: View, event: CanvasEvent) {
         match event {
             CanvasEvent::PointerDown => {}
             CanvasEvent::ReadFace { module, widget } => self.read_face(module, widget),
@@ -87,6 +95,12 @@ impl App {
                 }
             }
             CanvasEvent::FocusChanged(control) => {
+                // One view lets go as the other takes the keys: what the
+                // first says after that changes nothing.
+                let held = self.a11y.focus_in(view).is_some();
+                if !self.a11y.set_focus(view, control) {
+                    return;
+                }
                 // A handle picked in the new focus follows as its own event.
                 self.a11y.handle = None;
                 if control.is_some() {
@@ -96,21 +110,27 @@ impl App {
                 // group (ui-layer.md, section 7, rule 6), and the tree
                 // reports the new focus.
                 self.reader_event(crate::edits::ReaderEvent::Close);
-                self.a11y.set_focus(control);
                 if let Some((id, index)) = control {
                     let editable = !self.session.learn.is_on()
                         && self
-                            .session
-                            .scene
-                            .module(id)
+                            .shown_tile(id)
                             .and_then(|m| m.panel.widgets.get(index))
                             .is_some_and(|w| w.accepts_typed_value());
                     self.alerts.canvas_hint = editable.then_some(CanvasHint::Control);
                 } else if self.alerts.canvas_hint == Some(CanvasHint::Control) {
                     self.alerts.canvas_hint = None;
                 }
+                // A control that an edit took off the panel let go of the
+                // keys with the edit: the status line keeps saying what the
+                // edit did.
+                if held || control.is_some() {
+                    self.hint_at_the_pane();
+                }
             }
             CanvasEvent::GestureStart => {
+                // An arrow key still held in another view has a step of its
+                // own.
+                self.arrow_event(ArrowEvent::End);
                 self.close_slider_gesture();
                 self.session.edits.start_gesture();
                 self.begin_edit();
@@ -142,7 +162,10 @@ impl App {
                 self.alerts.canvas_hint = None;
                 self.session.selection = ids.into_iter().collect();
             }
-            CanvasEvent::TabOut { back } => self.tab_out_of_canvas(back),
+            CanvasEvent::TabOut { back } => match view {
+                View::Canvas => self.tab_out_of_canvas(back),
+                View::Pane => self.tab_out_of_pane(back),
+            },
             CanvasEvent::SelectByKey(id) => {
                 self.session.outline.focus_port = None;
                 self.session.selection = [id].into();
@@ -281,21 +304,18 @@ impl App {
                 }
             }
             CanvasEvent::TypedValue { module, widget, text } => {
-                if let Some(target) =
-                    self.control_target(module, crate::surface::WidgetIndex(widget), ControlPart::Main)
-                {
+                if let Some((target, typed)) = self.typed_target(module, widget) {
                     // The canvas checked the text before it sent it.
-                    if let Err(why) = self.apply_typed_value(target.module.0, target.index, &text) {
+                    if let Err(why) = self.apply_typed_value(target.module.0, target.index, &typed, &text) {
                         self.alerts.warn(why);
                     }
                 }
             }
             CanvasEvent::ButtonPressed { module, widget } => {
-                self.apply_button(module, widget, loom_core::ButtonMode::press);
+                self.press_button(view, module, widget);
             }
             CanvasEvent::ButtonReleased { module, widget } => {
-                self.apply_button(module, widget, |mode, _current| mode.release());
-                self.release_hold(module, widget);
+                self.release_button(view, module, widget);
             }
             CanvasEvent::ButtonArrow { module, widget, high } => {
                 self.apply_button(module, widget, |mode, current| mode.arrow(current, high));
@@ -385,18 +405,18 @@ impl App {
                 }
             }
             CanvasEvent::VisibleDisplays(ids) => {
-                self.set_visible_displays(ids);
+                self.set_visible_displays(view, ids);
                 self.sync_probes();
                 self.refresh_values();
             }
             CanvasEvent::VisibleControls(ids) => {
-                self.session.visible_controls = Some(ids.into_iter().collect());
+                self.session.seen.of_mut(view).controls = Some(ids.into_iter().collect());
                 // A control that comes on screen shows its live dot where it
                 // is now, not where it was when it left.
                 self.update_live_values(self.clock.now());
             }
             CanvasEvent::TraceDetail(full) => {
-                self.session.full_traces = full;
+                self.session.seen.of_mut(view).full_traces = full;
                 self.publish_watch();
             }
             CanvasEvent::ToggleRun => self.toggle_run(),

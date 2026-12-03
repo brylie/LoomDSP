@@ -26,7 +26,7 @@ pub(crate) enum Group {
     Play,
     /// Undo and Redo.
     Edit,
-    /// MIDI learn and Preferences.
+    /// MIDI learn, Panel, Map, and Preferences.
     Setup,
 }
 
@@ -94,6 +94,7 @@ pub(crate) fn message(name: &str) -> Option<Message> {
         "undo" => Message::Undo,
         "redo" => Message::Redo,
         "midi_learn" => Message::Learn(learn::Message::Toggle),
+        "panel" => Message::TogglePane,
         "map" => Message::Preferences(settings::Message::Map(None)),
         "preferences" => Message::Preferences(settings::Message::Open),
         _ => return None,
@@ -181,6 +182,14 @@ impl App {
         buttons.push(Button {
             on: Some(self.session.learn.is_on()),
             ..plain("midi_learn", "toolbar/midi_learn", "MIDI learn", Group::Setup)
+        });
+        buttons.push(Button {
+            hover: Some(format!(
+                "{} the panel of this level",
+                if self.pane_open { "Hide" } else { "Show" }
+            )),
+            on: Some(self.pane_open),
+            ..plain("panel", "toolbar/panel", "Panel", Group::Setup)
         });
         buttons.push(Button {
             hover: Some(format!(

@@ -33,6 +33,7 @@ use loom_ui::paint::Shape;
 use loom_ui_core::{
     Color, Cursor, Event, Key, KeyEvent, Modifiers, Point, PointerButton, PointerEvent, Rect, ScrollDelta, Size, Vector,
 };
+use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
@@ -46,6 +47,8 @@ mod hover_text;
 mod map;
 mod overlay;
 mod paint;
+mod panel_bars;
+mod panel_host;
 mod panel_input;
 mod select_popup;
 mod typed_field;
@@ -87,8 +90,9 @@ const PORT_MIN_PX: f32 = 7.0;
 /// click on a control arms it instead of changing it.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct LearnView {
-    /// The armed control: module ID and widget index.
-    pub armed: Option<(u32, usize)>,
+    /// The armed control, by module ID and widget index, wherever it shows:
+    /// on its module's tile, and on each panel that exposes it.
+    pub armed: BTreeSet<(u32, usize)>,
     /// Mapping labels, such as `CC 74`, by module ID and widget index. They
     /// show in place of the control's caption.
     pub labels: BTreeMap<(u32, usize), String>,
@@ -170,6 +174,9 @@ pub struct CanvasModel<'a> {
     /// True while motion is reduced: the player's choice resolved with the
     /// system's setting, by the app (module-faces.md, Reduced motion).
     pub(crate) reduced_motion: bool,
+    /// The zoom a panel scene is shown at, which only the host sets
+    /// (panels.md, The Panel pane).
+    panel_zoom: f32,
 }
 
 /// Everything a [`CanvasModel`] gives the canvas to show, as one value a
@@ -214,6 +221,7 @@ pub struct DrawKey {
     window_drag_line: bool,
     display_scale: f32,
     reduced_motion: bool,
+    panel_zoom: f32,
 }
 
 /// The view a framing uses in place of fitting the whole scene. See
@@ -419,7 +427,7 @@ impl PointerDrag {
     /// The drag an interaction is, or `None` when idle.
     fn of(interaction: &Interaction) -> Option<Self> {
         Some(match interaction {
-            Interaction::Idle => return None,
+            Interaction::Idle | Interaction::Scrolling { .. } => return None,
             Interaction::Panning { .. } => Self::Pan,
             Interaction::Moving { ids, .. } => Self::Move(ids.clone()),
             Interaction::Resizing { module, .. } => Self::Resize(*module),
@@ -500,6 +508,7 @@ impl<'a> CanvasModel<'a> {
             window_drag_line: false,
             display_scale: 1.0,
             reduced_motion: false,
+            panel_zoom: 1.0,
         }
     }
 
@@ -545,6 +554,7 @@ impl<'a> CanvasModel<'a> {
             window_drag_line,
             display_scale,
             reduced_motion,
+            panel_zoom,
         } = self;
         DrawKey {
             scene: (scene.generation(), scene.overlay_generation()),
@@ -575,6 +585,7 @@ impl<'a> CanvasModel<'a> {
             window_drag_line: *window_drag_line,
             display_scale: *display_scale,
             reduced_motion: *reduced_motion,
+            panel_zoom: *panel_zoom,
         }
     }
 
@@ -899,6 +910,13 @@ impl<'a> CanvasModel<'a> {
         self
     }
 
+    /// The zoom to show a panel scene at ([`Scene::panel`]). It does nothing
+    /// on a patch's canvas, whose zoom is the player's.
+    pub fn panel_zoom(mut self, zoom: f32) -> Self {
+        self.panel_zoom = zoom;
+        self
+    }
+
     /// True while motion is reduced.
     pub fn is_motion_reduced(&self) -> bool {
         self.reduced_motion
@@ -1170,6 +1188,13 @@ enum Interaction {
         last: f32,
         position: f32,
     },
+    /// The thumb of a panel's scrollbar is dragged.
+    Scrolling {
+        /// Which bar it is in.
+        axis: panel_bars::Axis,
+        /// How far along the thumb the pointer holds it.
+        grab: f32,
+    },
     /// A button is held. Pointer up reports a release, wherever the pointer
     /// is, so a release always follows the press. The tile does not move.
     /// The app decides whether that release changes a parameter.
@@ -1241,6 +1266,7 @@ impl Interaction {
             Self::Panning { .. } | Self::Moving { .. } => Cursor::Grabbing,
             Self::Resizing { .. } => Cursor::ResizeDiagonal,
             Self::Turning { drag, .. } | Self::Depth { drag, .. } | Self::Range { drag, .. } => drag_cursor(drag),
+            Self::Scrolling { .. } => Cursor::Default,
             Self::Holding { .. } => Cursor::Pointer,
             Self::Pad { .. } | Self::Handle { .. } | Self::Wiring { .. } | Self::Selecting { .. } => Cursor::Crosshair,
             Self::Idle => return None,
@@ -1415,6 +1441,12 @@ impl CanvasInput {
         };
         let rect = tile.bounds();
         let part = widget.and_then(|widget| tile.widget_bounds(widget)).unwrap_or(rect);
+        // On a panel alone the control is what must show, never the rest.
+        let panel = model.is_panel();
+        if panel && widget.is_none() {
+            return;
+        }
+        let rect = if panel { part } else { rect };
         let view = Rect::new(Point::ORIGIN, bounds.size());
         let map = model
             .map
@@ -1423,6 +1455,7 @@ impl CanvasInput {
         if let Some(camera) = reveal_clear_of(self.camera, rect, part, view, map) {
             self.camera = camera;
             self.animation = None;
+            model.hold_panel(self, bounds.size());
             out.emit(CanvasEvent::Camera(self.camera));
             out.redraw();
         }
@@ -1431,6 +1464,14 @@ impl CanvasInput {
     /// The shared path of [`CanvasInput::handle`] and [`CanvasInput::pass`].
     fn run(&mut self, model: &CanvasModel<'_>, event: Option<&Event>, moment: Moment) -> Reaction {
         let mut out = Reaction::default();
+        if model.bar_event(self, event, moment, &mut out) {
+            return out;
+        }
+        // A panel shows beside its scrollbars.
+        let moment = Moment {
+            bounds: model.panel_view(moment.bounds),
+            ..moment
+        };
         // A framing is the canvas's own only until the person acts on the
         // view: a press, a wheel step, or a key press. A pointer move, or a
         // change in the held modifiers, which the host sends with any event,
@@ -1472,6 +1513,14 @@ impl CanvasInput {
         out
     }
 
+    /// Something else in the window has the keys now: what they were
+    /// holding here lets go, since their releases go there.
+    pub fn keys_left(&mut self, model: &CanvasModel<'_>) -> Reaction {
+        let mut out = Reaction::default();
+        model.release_every_key_hold(self, &mut out);
+        out
+    }
+
     /// The control with keyboard focus: its module ID and the widget's
     /// index in the module's panel.
     pub fn focused_control(&self) -> Option<(u32, usize)> {
@@ -1490,7 +1539,9 @@ impl CanvasInput {
         let size = moment.bounds.size();
         // A placement at the size framed for keeps the framing the canvas's,
         // so a later resize still frames again.
-        if self.fitted.is_some_and(|fitted| fitted != size) && size.width > 0.0 {
+        // A panel is held in view at any size, where it was scrolled to.
+        let fits = !model.is_panel() && size.width > 0.0;
+        if self.fitted.is_some_and(|fitted| fitted != size) && fits {
             model.fit(self, size);
             self.fitted = Some(size);
             out.redraw();
@@ -1594,7 +1645,9 @@ impl CanvasInput {
     /// The pointer shape to show: the one of the gesture in progress, or
     /// else, with the pointer over the canvas, the one for what is under it.
     pub fn cursor(&self, model: &CanvasModel<'_>, pointer_over: bool) -> Cursor {
-        match self.interaction.cursor() {
+        // A press on a panel's choice drags no tile.
+        let on_panel = model.is_panel() && matches!(self.interaction, Interaction::Moving { .. });
+        match self.interaction.cursor().filter(|_| !on_panel) {
             Some(gesture) => gesture,
             None if pointer_over => model.hover_interaction(self),
             None => Cursor::default(),
@@ -1627,11 +1680,13 @@ impl CanvasInput {
     }
 
     /// The open choice list for the accessibility tree, in a canvas at
-    /// `canvas` in the window.
+    /// `canvas` in the window. On a panel it is beside the scrollbars, as it
+    /// is drawn and clicked.
     pub fn open_list(&self, model: &CanvasModel<'_>, canvas: Rect) -> Option<CanvasList> {
         let popup = self.focus.popup()?;
         let control = self.focus.control()?;
-        let list = model.select_popup_bounds(self, Rect::new(Point::ORIGIN, canvas.size()))?;
+        let view = model.panel_view(canvas);
+        let list = model.select_popup_bounds(self, Rect::new(Point::ORIGIN, view.size()))?;
         Some(CanvasList {
             control,
             highlight: popup.highlight,
@@ -1649,7 +1704,7 @@ impl CanvasInput {
     pub(crate) fn typed(&self, model: &CanvasModel<'_>, canvas: Rect) -> Option<CanvasTyped> {
         let (module, widget) = self.focus.control()?;
         let field = self.focus.typed()?;
-        let bounds = model.typed_field_bounds(self, canvas)?;
+        let bounds = model.typed_field_bounds(self, model.panel_view(canvas))?;
         Some(CanvasTyped {
             module,
             widget,

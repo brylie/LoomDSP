@@ -113,11 +113,10 @@ pub fn made_slot_text(role: &RoleDescriptor, made: &MadeSlot) -> String {
     if let Some(cables) = cables {
         text.push_str(&format!(" {cables}: a slot has only the {} role's ports.", role.name));
     }
-    if let Some((surface, displays)) = &made.taken_off {
-        let were = if displays.len() == 1 { "was" } else { "were" };
+    if let Some(taken_off) = &made.taken_off {
         text.push_str(&format!(
-            " {} {were} taken off {surface}: displays inside a slot can't be exposed yet.",
-            displays.join(", ")
+            " {}: displays inside a slot can't be exposed yet.",
+            taken_off_text(taken_off)
         ));
     }
     text
@@ -292,10 +291,10 @@ pub struct MadeSlot {
     /// The labels of the part's ports outside the role whose cables were
     /// removed.
     pub removed: Vec<String>,
-    /// The name of the sub-patch around the slot, and the displays of the
+    /// The name of the surface around the slot, and the displays of the
     /// part that went from its surface, by the names they had there. `None`
     /// when there were none.
-    pub taken_off: Option<(String, Vec<String>)>,
+    pub taken_off: Option<TakenOff>,
 }
 
 /// What a swap did. The caller syncs and commits; on a later refusal it

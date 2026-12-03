@@ -219,6 +219,7 @@ fn every_role_and_action_maps_to_its_own() {
         Role::TextInput,
         Role::Label,
         Role::Group,
+        Role::Region,
         Role::Dialog,
         Role::AlertDialog,
         Role::Menu,

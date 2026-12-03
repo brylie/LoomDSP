@@ -7,7 +7,7 @@ use loom_canvas::{
 };
 use loom_core::ModuleNames;
 use loom_core::{
-    Controller, DisplayKind, InputRef, ModuleDescriptor, ModuleId, OutputRef, ParamSpec, PortDefault, PortSpec,
+    Controller, DisplayKind, Graph, InputRef, ModuleDescriptor, ModuleId, OutputRef, ParamSpec, PortDefault, PortSpec,
     SignalType, WidgetKind,
 };
 use loom_patch::{Direction, End, Hierarchy, ItemRef, ModulePath, Tile};
@@ -1709,9 +1709,6 @@ pub fn build_with_clock(
                 } else {
                     let mut panel = panel_for(d, &node.params);
                     show_cabled_signal(graph, id, d, &mut panel);
-                    // A control exposed on the sub-patch's surface gets its
-                    // mark and says so in its hover text (sub-patches.md,
-                    // Exposing).
                     for (w, view) in d.panel.widgets.iter().zip(panel.widgets.iter_mut()) {
                         if clock_source.is_some()
                             && d.role.is_transport()
@@ -1720,8 +1717,11 @@ pub fn build_with_clock(
                             view.inert = true;
                             view.hover.description = "Controlled by MIDI clock".into();
                         }
-                        crate::surface::mark_exposed(hierarchy, id, d, w, view);
                     }
+                    // A control exposed on the sub-patch's surface gets its
+                    // mark and says so in its hover text (sub-patches.md,
+                    // Exposing).
+                    crate::surface::mark_exposed(graph, hierarchy, id, d, &mut panel);
                     panel
                 },
             }
@@ -1901,9 +1901,7 @@ pub fn build_with_clock(
                     (Some(part), Some(node)) => {
                         let mut panel = panel_for(node.descriptor, &node.params);
                         show_cabled_signal(graph, part, node.descriptor, &mut panel);
-                        for (w, view) in node.descriptor.panel.widgets.iter().zip(panel.widgets.iter_mut()) {
-                            crate::surface::mark_exposed(hierarchy, part, node.descriptor, w, view);
-                        }
+                        crate::surface::mark_exposed(graph, hierarchy, part, node.descriptor, &mut panel);
                         panel
                     }
                     (Some(part), None) => crate::surface::surface_panel(graph, hierarchy, part),
@@ -2073,25 +2071,55 @@ pub fn build_with_clock(
 
     let non_live: Vec<_> = modules
         .iter()
-        .flat_map(|module| {
-            (0..module.panel.widgets.len())
-                .filter_map(|widget| {
-                    let target = crate::surface::control_target(
-                        graph,
-                        hierarchy,
-                        module.id,
-                        crate::surface::WidgetIndex(widget),
-                        loom_canvas::ControlPart::Main,
-                    )?;
-                    target.spec.options.shapes_graph.then_some((module.id, widget))
-                })
-                .collect::<Vec<_>>()
-        })
+        .flat_map(|module| non_live_controls(graph, hierarchy, module))
         .collect();
     describe_connections(&mut modules, &cables, graph);
     Scene::new(modules, cables)
         .with_modulations(modulations)
         .with_non_live_controls(non_live)
+}
+
+/// The controls of a tile that change how the graph is built, which take no
+/// MIDI learn and no modulation.
+fn non_live_controls(graph: &Graph, hierarchy: &Hierarchy, tile: &ModuleView) -> Vec<(u32, usize)> {
+    (0..tile.panel.widgets.len())
+        .filter_map(|widget| {
+            let target = crate::surface::control_target(
+                graph,
+                hierarchy,
+                tile.id,
+                crate::surface::WidgetIndex(widget),
+                loom_canvas::ControlPart::Main,
+            )?;
+            target.spec.options.shapes_graph.then_some((tile.id, widget))
+        })
+        .collect()
+}
+
+/// The scene of the Panel pane: the surface `tile` shows, alone, named
+/// `title` (panels.md, The Panel pane).
+pub(crate) fn panel_scene(controller: &Controller, hierarchy: &Hierarchy, tile: ModuleId, title: String) -> Scene {
+    let graph = controller.graph();
+    let mut panel = crate::surface::surface_panel(graph, hierarchy, tile);
+    // The pane says itself that its panel is empty, in its own words.
+    if crate::surface::shows_nothing(&panel) {
+        panel.labels.clear();
+    }
+    let view = ModuleView {
+        id: tile.0,
+        title,
+        hover: HoverText::default(),
+        icon: None,
+        position: Point::ORIGIN,
+        size: None,
+        unknown: false,
+        inputs: Vec::new(),
+        outputs: Vec::new(),
+        voices: 1,
+        panel,
+    };
+    let non_live = non_live_controls(graph, hierarchy, &view);
+    Scene::panel(view).with_non_live_controls(non_live)
 }
 
 #[cfg(test)]

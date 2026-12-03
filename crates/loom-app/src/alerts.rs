@@ -142,6 +142,8 @@ pub(crate) enum CanvasHint {
     Module,
     /// The focused control accepts an exact value.
     Control,
+    /// The Panel pane itself has the keys, and its panel is larger than it.
+    Panel,
 }
 
 impl CanvasHint {
@@ -150,6 +152,7 @@ impl CanvasHint {
         match self {
             Self::Module => "Enter for its controls",
             Self::Control => "Arrows change, Enter types a value, Escape leaves",
+            Self::Panel => "Arrows scroll the panel, Escape leaves",
         }
     }
 }

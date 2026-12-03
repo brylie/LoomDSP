@@ -1029,6 +1029,8 @@ pub struct Scene {
     /// True when a tile holds a face, whose picture differs at the Full
     /// and Reduced steps, so the control cache keys on the step.
     faces: bool,
+    /// True for a panel scene ([`Scene::panel`]).
+    panel: bool,
 }
 
 static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
@@ -1090,9 +1092,35 @@ impl Scene {
             overlay_generation: next_generation(),
             non_live_controls: HashSet::new(),
             faces,
+            panel: false,
         };
         scene.place_badges();
         scene
+    }
+
+    /// A scene of one panel and nothing else, for a canvas that shows it
+    /// alone (panels.md, The Panel pane): the panel of `tile`, with no
+    /// header, no card, and no port, at its own size, with no grip.
+    pub fn panel(mut tile: ModuleView) -> Self {
+        tile.inputs.clear();
+        tile.outputs.clear();
+        tile.size = None;
+        tile.panel.designed = true;
+        Self {
+            panel: true,
+            ..Self::new(vec![tile], Vec::new())
+        }
+    }
+
+    /// Where a panel scene's panel is, with the room around it, in world
+    /// units. `None` for any other scene.
+    pub fn panel_area(&self) -> Option<Rect> {
+        let tile = self.modules.first().filter(|_| self.panel)?;
+        let bounds = tile.bounds();
+        Some(Rect::new(
+            Point::new(bounds.x, bounds.y + HEADER),
+            Size::new(bounds.width, bounds.height - HEADER),
+        ))
     }
 
     /// True when a tile holds a face.

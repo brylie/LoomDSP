@@ -987,11 +987,12 @@ fn focus_and_a_screen_reader_follow_the_panel() {
 }
 
 /// A screen reader meets an empty group and the labels around it in reading
-/// order, with no widget between them.
+/// order, with no widget between them. The label below is clear of every
+/// frame's rows, since one beside a frame is read right after it.
 #[test]
 fn a_label_below_an_empty_group_is_read_after_it() {
     let text = designed()
-        .replace("at: (8, 4), text: \"Mix\"", "at: (8, 7), text: \"Below\"")
+        .replace("at: (8, 4), text: \"Mix\"", "at: (8, 8), text: \"Below\"")
         .replace("labels: [", "labels: [Label(at: (8, 3), text: \"Above\"), ")
         .replace(
             "frames: [",

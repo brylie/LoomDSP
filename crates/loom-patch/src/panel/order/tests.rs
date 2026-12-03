@@ -66,6 +66,64 @@ fn a_frames_widgets_are_read_together() {
     assert_eq!(reading.widgets[2], Area::new((6, 1), (3, 3)));
 }
 
+/// Widgets in one row read along the row, also where a frame around some of
+/// them starts above it, as its title does.
+#[test]
+fn a_row_reads_along_the_row_through_its_frames() {
+    let (panel, items) = settled(
+        &["left", "in 1", "in 2", "right"],
+        r#"Panel(size: (20, 8), widgets: [
+            Widget(kind: Knob, at: (16, 2), bind: "right"),
+            Widget(kind: Knob, at: (9, 2), bind: "in 2"),
+            Widget(kind: Knob, at: (5, 2), bind: "in 1"),
+            Widget(kind: Knob, at: (0, 2), bind: "left"),
+        ], frames: [
+            Frame(at: (4, 0), size: (9, 6), title: Some("Filter")),
+        ])"#,
+    );
+    assert_eq!(names(&panel), ["left", "in 1", "in 2", "right"]);
+    assert_eq!(panel.reading(&items).frames, vec![1..3; 1]);
+}
+
+/// Widgets beside a tall frame read by rows among themselves, after it, and
+/// what is in the rows above and below it reads before and after both.
+#[test]
+fn widgets_beside_a_frame_read_by_rows() {
+    let (panel, _) = settled(
+        &["above", "in", "a", "b", "c", "d", "below"],
+        r#"Panel(size: (20, 16), widgets: [
+            Widget(kind: Knob, at: (0, 12), bind: "below"),
+            Widget(kind: Knob, at: (11, 8), bind: "d"),
+            Widget(kind: Knob, at: (7, 8), bind: "c"),
+            Widget(kind: Knob, at: (11, 4), bind: "b"),
+            Widget(kind: Knob, at: (7, 4), bind: "a"),
+            Widget(kind: Knob, at: (1, 6), bind: "in"),
+            Widget(kind: Knob, at: (11, 0), bind: "above"),
+        ], frames: [Frame(at: (0, 3), size: (6, 9), title: Some("Filter"))])"#,
+    );
+    assert_eq!(names(&panel), ["above", "in", "a", "b", "c", "d", "below"]);
+}
+
+/// Beside frames that start at different rows, a widget reads after the
+/// nearest frame to its left, and before the nearest to its right.
+#[test]
+fn a_widget_beside_staggered_frames_reads_next_to_the_nearest() {
+    let (panel, _) = settled(
+        &["left", "a", "between", "b", "right"],
+        r#"Panel(size: (30, 12), widgets: [
+            Widget(kind: Knob, at: (25, 4), bind: "right"),
+            Widget(kind: Knob, at: (18, 5), bind: "b"),
+            Widget(kind: Knob, at: (12, 4), bind: "between"),
+            Widget(kind: Knob, at: (6, 2), bind: "a"),
+            Widget(kind: Knob, at: (0, 4), bind: "left"),
+        ], frames: [
+            Frame(at: (5, 0), size: (6, 8), title: Some("A")),
+            Frame(at: (17, 3), size: (6, 6), title: Some("B")),
+        ])"#,
+    );
+    assert_eq!(names(&panel), ["left", "a", "between", "b", "right"]);
+}
+
 /// A widget only partly inside a frame does not belong to it.
 #[test]
 fn a_widget_across_a_border_is_in_no_frame() {

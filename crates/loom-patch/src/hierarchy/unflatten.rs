@@ -2,6 +2,36 @@
 
 use super::*;
 
+/// What stands behind the entries of the top level's surface.
+pub(super) struct Standing<'a> {
+    hierarchy: &'a Hierarchy,
+    graph: &'a Graph,
+    skip: &'a BTreeSet<ModuleId>,
+    /// What each sub-patch among them has on its surface.
+    surfaces: HashMap<u32, HashSet<ItemRef>>,
+}
+
+impl Standing<'_> {
+    /// True when the entry `exposed` stands for something.
+    pub(super) fn has(&self, exposed: &Exposed) -> bool {
+        if let Some(surface) = self.surfaces.get(&exposed.module) {
+            return surface.contains(&exposed.item);
+        }
+        let member = ModulePath::top(exposed.module);
+        if let Some(slot) = self.hierarchy.slots.get(&member) {
+            return exposed.param().is_some_and(|param| slot.role.param(param).is_some());
+        }
+        let id = ModuleId(exposed.module);
+        !self.skip.contains(&id)
+            && self.hierarchy.path_of(id) == member
+            && self.graph.node(id).is_some_and(|node| match &node.unknown {
+                // What it has, only the file can say: nothing of it is lost.
+                Some(_) => true,
+                None => crate::flatten::descriptor_has(node.descriptor, &exposed.item),
+            })
+    }
+}
+
 impl Hierarchy {
     /// The patch as it would be saved: every level's modules, ports,
     /// instances, cables, assignments, and mappings in the level's ids,
@@ -260,38 +290,48 @@ impl Hierarchy {
         // The top level's surface, less what no longer stands behind it: an
         // entry names a top-level id, which is a flat id only while the
         // module is still at the top (collapsing keeps its id inside).
+        let standing = self.standing(graph, &self.top.exposed, skip);
         patch.exposed = self
-            .top_exposed
+            .top
+            .exposed
             .iter()
-            .filter(|exposed| {
-                let member = ModulePath::top(exposed.module);
-                if let Some(definition) = self.definition_at(&member) {
-                    return definition.exposed.iter().any(|e| e.is_outward(&exposed.item));
-                }
-                if let Some(slot) = self.slots.get(&member) {
-                    return exposed.param().is_some_and(|param| slot.role.param(param).is_some());
-                }
-                let id = ModuleId(exposed.module);
-                !skip.contains(&id)
-                    && self.path_of(id) == member
-                    && graph.node(id).is_some_and(|node| match &node.unknown {
-                        Some(unknown) => match exposed.param() {
-                            Some(param) => unknown.params.contains_key(param),
-                            None => true,
-                        },
-                        None => crate::flatten::descriptor_has(node.descriptor, &exposed.item),
-                    })
-            })
+            .filter(|exposed| standing.has(exposed))
             .cloned()
             .collect();
         // The front panel goes with it: no widget for an entry just left out.
-        patch.panel = self.top_panel.clone();
+        patch.panel = self.top.panel.clone();
         if let Some(panel) = &mut patch.panel {
-            let exposed = &patch.exposed;
-            panel.widgets.retain(|w| exposed.iter().any(|e| e.name == w.bind));
+            let names: HashSet<&str> = patch.exposed.iter().map(|e| e.name.as_str()).collect();
+            panel.widgets.retain(|w| names.contains(w.bind.as_str()));
         }
         patch.canonicalise();
         patch
+    }
+
+    /// What stands behind the entries of the top level in the patch without
+    /// the modules of `skip`. A file can have any number of entries and a
+    /// sub-patch any number of items, so what each sub-patch has is gathered
+    /// once.
+    pub(super) fn standing<'a>(
+        &'a self,
+        graph: &'a Graph,
+        entries: &[Exposed],
+        skip: &'a BTreeSet<ModuleId>,
+    ) -> Standing<'a> {
+        let mut surfaces = HashMap::new();
+        for exposed in entries {
+            if let Some(definition) = self.definition_at(&ModulePath::top(exposed.module)) {
+                surfaces
+                    .entry(exposed.module)
+                    .or_insert_with(|| definition.exposed.iter().map(Exposed::outward).collect());
+            }
+        }
+        Standing {
+            hierarchy: self,
+            graph,
+            skip,
+            surfaces,
+        }
     }
 
     /// Assignments as a level shows and saves them, paired with their flat IDs and values.

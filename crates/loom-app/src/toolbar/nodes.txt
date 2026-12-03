@@ -13,6 +13,7 @@ Toolbar Some("Toolbar") orientation=Some(Horizontal)
   Button Some("Undo") description=Some("Nothing to undo") toggled=None disabled=true click=false
   Button Some("Redo") description=Some("Nothing to redo") toggled=None disabled=true click=false
   Button Some("MIDI learn") description=None toggled=Some(False) disabled=false click=true
+  Button Some("Panel") description=Some("Show the panel of this level") toggled=Some(False) disabled=false click=true
   Button Some("Map") description=Some("Patch map: Auto. Press M to cycle.") toggled=None disabled=false click=true
   Button Some("Preferences") description=Some("Cmd+,") toggled=None disabled=false click=true
 
@@ -32,5 +33,6 @@ Toolbar Some("Toolbar") orientation=Some(Horizontal)
   Button Some("Undo") description=Some("Nothing to undo") toggled=None disabled=true click=false
   Button Some("Redo") description=Some("Nothing to redo") toggled=None disabled=true click=false
   Button Some("MIDI learn") description=None toggled=Some(False) disabled=false click=true
+  Button Some("Panel") description=Some("Show the panel of this level") toggled=Some(False) disabled=false click=true
   Button Some("Map") description=Some("Patch map: Auto. Press M to cycle.") toggled=None disabled=false click=true
   Button Some("Preferences") description=Some("Cmd+,") toggled=None disabled=false click=true

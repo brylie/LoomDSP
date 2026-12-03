@@ -1,5 +1,6 @@
 //! Signal-flow rows, keyboard navigation and cable following for the canvas.
 
+use crate::canvas::View;
 use crate::patch_map::{PatchMap, Structure, Unit, names};
 use crate::{App, Message};
 use loom_canvas::PortRef;
@@ -109,7 +110,8 @@ pub(crate) struct State {
     pub(crate) inspector_action: Option<UiId>,
     /// The last real Inspector field or action focused in this level.
     pub(crate) last_inspector: Option<UiId>,
-    /// The canvas control most recently left by Ctrl+Tab.
+    /// The canvas control most recently left by Ctrl+Tab, or by a press in
+    /// the Panel pane.
     last_canvas: Option<(u32, usize)>,
     focus: Option<UiId>,
     index: usize,
@@ -131,6 +133,16 @@ impl State {
     /// True while a cable branch has focus.
     pub(crate) fn has_jump(&self) -> bool {
         self.jump.is_some()
+    }
+
+    /// The canvas control the keys go back to.
+    pub(crate) fn last_canvas(&self) -> Option<(u32, usize)> {
+        self.last_canvas
+    }
+
+    /// Notes the canvas control the keys go back to.
+    pub(crate) fn leave_canvas(&mut self, control: Option<(u32, usize)>) {
+        self.last_canvas = control;
     }
 
     /// Closes the jump list without changing its starting place.
@@ -658,32 +670,45 @@ impl App {
     fn cycle_region(&mut self, back: bool) {
         use crate::matrix::Tab;
         let toolbar = self.toolbar_has_focus();
-        // A part of the runtime's other than the canvas: the right column's.
+        let pane = self.view_has_focus(View::Pane);
+        // A part of the runtime's other than the canvas and the pane: the
+        // right column's.
         let part = self.part_focus().is_some();
         let state = &mut self.session.outline;
         let current = if toolbar {
-            2
+            Region::Toolbar
+        } else if pane {
+            Region::Pane
         } else if state.active || state.inspector_action.is_some() || part {
-            1
+            Region::Column
         } else {
-            0
+            Region::Canvas
         };
-        if current == 0 {
-            state.last_canvas = self.a11y.focus();
+        if current == Region::Canvas {
+            state.last_canvas = self.a11y.focus_in(View::Canvas);
         }
         state.close_jump();
-        let next = (current + if back { 2 } else { 1 }) % 3;
+        let next = current.next(back, self.pane_open);
         state.active = false;
         state.inspector_action = None;
-        if next == 1 && self.right_tab == Tab::Matrix && !state.has_jump() {
+        // The pane's control lets go as the keys leave it.
+        if current == Region::Pane {
+            self.a11y.request_in(View::Pane, None);
+        }
+        let state = &mut self.session.outline;
+        if next == Region::Pane {
+            self.focus_pane_region();
+            return;
+        }
+        if next == Region::Column && self.right_tab == Tab::Matrix && !state.has_jump() {
             self.focus_matrix();
             return;
         }
-        if next == 1 && self.right_tab == Tab::Outline {
+        if next == Region::Column && self.right_tab == Tab::Outline {
             self.focus_outline();
             return;
         }
-        if next == 1 && self.right_tab == Tab::Inspector {
+        if next == Region::Column && self.right_tab == Tab::Inspector {
             self.a11y.request_control(None);
             self.focus_inspector_region();
             // An action-only stop moves no focus of the runtime's, so a
@@ -697,7 +722,7 @@ impl App {
         let last_canvas = state
             .last_canvas
             .filter(|(module, _)| self.session.selection.contains(module));
-        if next == 2 {
+        if next == Region::Toolbar {
             // The toolbar is one stop: the button last focused here, or
             // the first the first time, as Tab enters it.
             if let Some(stop) = self.toolbar_entry() {
@@ -709,7 +734,7 @@ impl App {
         if self.part_focus().is_some() {
             self.effect(loom_ui::Effects::unfocus());
         }
-        if next == 0 {
+        if next == Region::Canvas {
             self.a11y.request_control(last_canvas);
             self.effect(loom_ui::Effects::redraw());
         }
@@ -1048,7 +1073,7 @@ impl App {
         if let Some(port) = self.session.outline.focus_port {
             return Some(Target::Port(port));
         }
-        if let Some((module, _)) = self.a11y.focus() {
+        if let Some((module, _)) = self.a11y.focus_in(View::Canvas) {
             return Some(Target::Tile(module));
         }
         let mut selected = self.session.selection.iter();
@@ -1157,8 +1182,39 @@ impl App {
     }
 }
 
+/// A region of the window that Ctrl+Tab goes to (ui-layer.md, section 6,
+/// rule 7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Region {
+    /// The toolbar.
+    Toolbar,
+    /// The patch canvas.
+    Canvas,
+    /// The Panel pane, while it is open.
+    Pane,
+    /// The right column.
+    Column,
+}
+
+impl Region {
+    /// The region after this one, or before it with `back`, in reading
+    /// order, round the ends. A closed pane is passed over.
+    fn next(self, back: bool, pane: bool) -> Self {
+        let after = match (self, back) {
+            (Self::Canvas, false) | (Self::Column, true) => Self::Pane,
+            (Self::Pane, false) | (Self::Toolbar, true) => Self::Column,
+            (Self::Column, false) | (Self::Canvas, true) => Self::Toolbar,
+            (Self::Toolbar, false) | (Self::Pane, true) => Self::Canvas,
+        };
+        if after == Self::Pane && !pane {
+            return after.next(back, pane);
+        }
+        after
+    }
+}
+
 /// Writes a count and the correctly inflected noun.
-fn count(size: usize, noun: &str) -> String {
+pub(crate) fn count(size: usize, noun: &str) -> String {
     format!("{size} {noun}{}", if size == 1 { "" } else { "s" })
 }
 

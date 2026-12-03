@@ -133,14 +133,14 @@ impl Hierarchy {
     /// The designed panel of the tile `instance`, or `None` for a surface
     /// that lays itself out and for a tile that is no instance.
     pub fn panel_of(&self, instance: ModuleId) -> Option<&DesignedPanel> {
-        self.definition_of(instance)?.panel.as_ref()
+        self.panel_at(self.surface_path(instance)?)
     }
 
     /// The items on the surface of `level`, in the order exposed: a
     /// definition's, or the front panel's.
     pub fn surface_items(&self, level: &ModulePath) -> &[Exposed] {
         if level.is_root() {
-            return &self.top_exposed;
+            return &self.top.exposed;
         }
         self.definition_at(level).map_or(&[], |d| &d.exposed)
     }
@@ -149,7 +149,7 @@ impl Hierarchy {
     /// itself out.
     pub fn panel_at(&self, level: &ModulePath) -> Option<&DesignedPanel> {
         if level.is_root() {
-            return self.top_panel.as_ref();
+            return self.top.panel.as_ref();
         }
         self.definition_at(level)?.panel.as_ref()
     }
@@ -157,7 +157,7 @@ impl Hierarchy {
     /// The same, to change.
     pub(super) fn panel_mut(&mut self, level: &ModulePath) -> Option<&mut DesignedPanel> {
         if level.is_root() {
-            return self.top_panel.as_mut();
+            return self.top.panel.as_mut();
         }
         let key = &self.instances.get(level)?.key;
         self.definitions.get_mut(key)?.panel.as_mut()

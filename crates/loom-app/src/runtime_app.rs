@@ -9,10 +9,10 @@
 //! is always heard, and the app's shortcuts take what no element took
 //! (section 6, rule 6, steps 1 and 6).
 
-use crate::canvas::{CANVAS, CanvasElement, canvas_id};
+use crate::canvas::{CANVAS, CanvasElement, View, canvas_id};
 use crate::{App, Message};
 use loom_ui::{Context, CustomKind, Deadline, Effects, WindowSpec};
-use loom_ui_core::{Event, KeyEvent, UiId};
+use loom_ui_core::{Event, Key, KeyEvent, UiId};
 
 impl loom_ui::App for App {
     type Message = Message;
@@ -203,9 +203,13 @@ impl loom_ui::App for App {
         // A shortcut the focused part left reaches the canvas too, so the
         // canvas's shortcuts work from anywhere in the window: paste at the
         // pointer, the zoom reset, select all. With nothing focused the
-        // canvas, the window's home, has had it already.
+        // canvas, the window's home, has had it already. From the Panel
+        // pane, select all would select tiles the player is not working on.
+        let select_all =
+            matches!(key, KeyEvent::Pressed { key: Key::Character(c), .. } if c.eq_ignore_ascii_case(&'a'));
         if let KeyEvent::Pressed { modifiers, .. } = key
             && modifiers.shortcut()
+            && !(select_all && self.view_has_focus(View::Pane))
             && self
                 .focus
                 .as_ref()
@@ -228,8 +232,9 @@ impl loom_ui::App for App {
 
     /// The runtime's focus moved: the app keeps one copy of what has the
     /// keyboard (`FocusMoved`).
-    /// A move between the canvas's parts is no move of the app's: it keeps
-    /// the canvas as its copy of the focus (`canvas::focus_stop`).
+    /// A move between the parts of the canvas, or of the Panel pane, is no
+    /// move of the app's: it keeps the whole as its copy of the focus
+    /// (`canvas::focus_stop`).
     fn focus_moved(&self, focus: Option<&UiId>) -> Option<Message> {
         let stop = focus.map(crate::canvas::focus_stop);
         (stop != self.focus).then(|| Message::FocusMoved(stop))
@@ -254,7 +259,7 @@ impl loom_ui::App for App {
     fn window_event(&self, event: &loom_ui::WindowEvent) -> Option<Message> {
         match event {
             loom_ui::WindowEvent::Focused(false) => Some(Message::WindowUnfocused),
-            event => crate::subscriptions::window_message(event),
+            event => crate::pane::window_message(self, event).or_else(|| crate::subscriptions::window_message(event)),
         }
     }
 
@@ -299,9 +304,10 @@ impl loom_ui::App for App {
         Some(canvas_id())
     }
 
-    /// The canvas's state, the first time a layout finds it.
-    fn make_custom(&self, _id: &UiId, kind: CustomKind) -> Option<Box<dyn loom_ui::Custom<Self>>> {
-        (kind == CANVAS).then(|| Box::new(CanvasElement::new(self)) as Box<dyn loom_ui::Custom<Self>>)
+    /// The state of a view of the patch, the first time a layout finds it.
+    fn make_custom(&self, id: &UiId, kind: CustomKind) -> Option<Box<dyn loom_ui::Custom<Self>>> {
+        let view = View::of(id).filter(|_| kind == CANVAS)?;
+        Some(Box::new(CanvasElement::new(self, view)) as Box<dyn loom_ui::Custom<Self>>)
     }
 }
 

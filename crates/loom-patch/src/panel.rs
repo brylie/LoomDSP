@@ -17,6 +17,7 @@ use serde::de::{self, EnumAccess, VariantAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::fmt;
 
+mod front;
 mod grid;
 pub mod kinds;
 mod order;

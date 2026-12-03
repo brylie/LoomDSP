@@ -26,6 +26,7 @@
 //! changed. Nodes that show a live value are sent at most every 250 ms.
 //! Nothing runs on a timer at rest (ui-layer.md, section 7, rule 7).
 
+use crate::canvas::View;
 use crate::places::Places;
 use accesskit::ActionRequest;
 use loom_core::ModuleId;
@@ -81,13 +82,13 @@ pub(crate) struct Access {
     /// a test reads the tree. Otherwise the canvas gives none, and costs
     /// nothing.
     nodes_wanted: bool,
-    /// The control with keyboard focus on the canvas, as the canvas last
-    /// reported it: module ID and panel index.
-    focus: Option<(u32, usize)>,
-    /// A screen reader's request to focus a control: a key that changes
-    /// with each request, and the control. The canvas acts when the key
-    /// changes.
-    focus_request: (u64, Option<(u32, usize)>),
+    /// The control with keyboard focus, as its view last reported it: the
+    /// view, then the module ID and panel index.
+    focus: Option<(View, (u32, usize))>,
+    /// A request to focus a control: a key that changes with each request,
+    /// the view, and the control. The views act when the key changes: the
+    /// one named takes the control, and any other lets go.
+    focus_request: (u64, View, Option<(u32, usize)>),
     /// The handle a focus request picks inside a face: a screen reader's
     /// Focus on a handle's slider.
     pub(crate) focus_handle: Option<usize>,
@@ -96,14 +97,16 @@ pub(crate) struct Access {
     /// Where the canvas is, with its camera, as of the last update: where a
     /// tile's menu opens when a screen reader asks for it.
     pub(crate) canvas: Option<loom_canvas::CanvasView>,
-    /// The canvas's open value field, as of the last update.
+    /// The open value field of the canvas or of the Panel pane, as of the
+    /// last update.
     pub(crate) typed: Option<loom_canvas::CanvasTyped>,
     /// An edit requested for the canvas's open value field.
     typed_request: (u64, Option<loom_canvas::TypedRequest>),
-    /// The control whose choice list is open on the canvas, as of the last
-    /// update.
+    /// The control whose choice list is open, on the canvas or in the Panel
+    /// pane, as of the last update.
     pub(crate) list: Option<(u32, usize)>,
-    /// A request to open or close a choice list on the canvas.
+    /// A request to open or close a choice list. The view that shows its
+    /// control answers it.
     list_request: (u64, Option<loom_canvas::ListRequest>),
 }
 
@@ -128,7 +131,7 @@ impl Access {
     pub(crate) fn patch_replaced(&mut self) {
         // The old patch's module IDs mean nothing in the new one.
         self.focus = None;
-        self.focus_request.1 = None;
+        self.focus_request.2 = None;
         self.focus_handle = None;
         self.handle = None;
         self.typed = None;
@@ -137,16 +140,22 @@ impl Access {
         self.list_request.1 = None;
     }
 
-    /// Notes which control has keyboard focus on the canvas.
-    pub(crate) fn set_focus(&mut self, control: Option<(u32, usize)>) {
-        self.focus = control;
+    /// Notes which control of `view` has keyboard focus. `false`, and
+    /// nothing changes, when it says that none has while the other view's
+    /// control does: one view lets go as the other takes the keys, and
+    /// what it says can come after.
+    pub(crate) fn set_focus(&mut self, view: View, control: Option<(u32, usize)>) -> bool {
+        if control.is_none() && self.focus.is_some_and(|(holder, _)| holder != view) {
+            return false;
+        }
+        self.focus = control.map(|control| (view, control));
+        true
     }
 
-    /// Asks the canvas to let go of the keyboard, with a focus request for
+    /// Asks every view to let go of the keyboard, with a focus request for
     /// no control, and notes it as let go.
     pub(crate) fn release_canvas_focus(&mut self) {
-        self.focus_request = (self.focus_request.0 + 1, None);
-        self.focus = None;
+        self.request_control(None);
     }
 
     /// The request to open or close a choice list, and its key.
@@ -154,7 +163,7 @@ impl Access {
         self.list_request
     }
 
-    /// Asks the canvas to open or close the choice list of `control`.
+    /// Asks the view that shows `control` to open or close its choice list.
     fn request_list(&mut self, control: (u32, usize), open: bool) {
         self.list_request = (
             self.list_request.0 + 1,
@@ -162,20 +171,47 @@ impl Access {
         );
     }
 
-    /// Requests focus on a control, or clears the control focus.
+    /// Requests focus on a control of the canvas, or clears the control
+    /// focus.
     pub(crate) fn request_control(&mut self, control: Option<(u32, usize)>) {
-        self.focus_request = (self.focus_request.0 + 1, control);
-        self.focus = control;
+        self.request_in(View::Canvas, control);
     }
 
-    /// The canvas control with keyboard focus, as the canvas last said.
+    /// Requests focus on a control of `view`, or clears the control focus.
+    pub(crate) fn request_in(&mut self, view: View, control: Option<(u32, usize)>) {
+        self.focus_request = (self.focus_request.0 + 1, view, control);
+        self.focus = control.map(|control| (view, control));
+    }
+
+    /// The control with keyboard focus, as its view last said.
     pub(crate) fn focus(&self) -> Option<(u32, usize)> {
-        self.focus
+        self.focus.map(|(_, control)| control)
     }
 
-    /// The focus request the canvas is shown: its key and its control.
-    pub(crate) fn focus_request(&self) -> (u64, Option<(u32, usize)>) {
-        self.focus_request
+    /// The control of `view` with keyboard focus, as it last said.
+    pub(crate) fn focus_in(&self, view: View) -> Option<(u32, usize)> {
+        self.focus
+            .filter(|(holder, _)| *holder == view)
+            .map(|(_, control)| control)
+    }
+
+    /// The focus request `view` is shown: its key, and its control when the
+    /// request is for that view. A request for the other view is one to let
+    /// go.
+    pub(crate) fn focus_request(&self, view: View) -> (u64, Option<(u32, usize)>) {
+        let (key, asked, control) = self.focus_request;
+        (key, control.filter(|_| asked == view))
+    }
+
+    /// Forgets what `view` held, when it goes away: its control's focus, and
+    /// a request it would take up when it comes back.
+    pub(crate) fn view_gone(&mut self, view: View) {
+        if self.focus_in(view).is_some() {
+            self.focus = None;
+        }
+        if self.focus_request.1 == view {
+            self.focus_request.2 = None;
+        }
     }
 
     /// Latest text action on the open value editor.
@@ -209,16 +245,14 @@ impl crate::App {
     /// nodes as the canvas does (`canvas/access.rs`), with no screen reader
     /// needed and nothing sent.
     pub(crate) fn a11y_bounds(&self, id: &loom_ui_core::UiId, places: &Places) -> Option<loom_ui_core::Rect> {
-        let view = places.canvas?;
+        let shown = View::of(id)?;
+        let view = places.of(shown)?;
         let snapshot = self.ui_snapshot();
         let ids = self.a11y_canvas_ids(&snapshot, Some(view));
         let mut nodes = loom_ui::CustomNodes::default();
         // An open list's rows are not located: a script picks by `set`.
-        crate::canvas::canvas_nodes(&snapshot, &view, places.typed.as_ref(), None, &ids, &mut nodes);
-        let inside = crate::canvas::canvas_id().keys().len();
-        id.is_under(&crate::canvas::canvas_id())
-            .then(|| nodes.bounds_of(&id.keys()[inside..]))
-            .flatten()
+        crate::canvas::canvas_nodes(shown, &snapshot, &view, places.typed.as_ref(), None, &ids, &mut nodes);
+        nodes.bounds_of(&id.keys()[shown.id().keys().len()..])
     }
 
     /// The UI IDs of the canvas's widgets and ports, as
@@ -303,7 +337,6 @@ impl crate::App {
             }
             let part = crate::surface::part_tile(hierarchy, tile.id);
             let node = graph.node(ModuleId(part));
-            let on_module = node.is_some();
             // A slot's controls are its part's: keyed under the part, so a
             // swap makes new elements.
             let under = if part == tile.id {
@@ -317,77 +350,105 @@ impl crate::App {
                 // controls get no IDs, so no nodes, rather than shared ones.
                 continue;
             };
-            let widgets = (0..tile.widgets.len()).map(|index| {
-                // From the panel's description, not from how the widget is
-                // drawn, so the kind agrees with the names `locate` takes.
-                let control = crate::surface::is_control(graph, hierarchy, tile.id, index)
-                    || crate::surface::is_inert(hierarchy, tile.id, index);
-                let face = graph
-                    .node(ModuleId(part))
-                    .and_then(|node| node.descriptor.panel.widgets.get(index))
-                    .is_some_and(|w| w.face_spec().is_some());
-                let kind = if face {
-                    tree::WidgetKey::Face
-                } else if !control {
-                    tree::WidgetKey::Display(crate::surface::display_word(graph, hierarchy, tile.id, index))
-                } else if on_module {
-                    tree::WidgetKey::Param
-                } else {
-                    tree::WidgetKey::Exposed
-                };
-                (kind, crate::surface::widget_name(graph, hierarchy, tile.id, index))
-            });
-            ids.add_tile(tile.id, &under, widgets);
-            if let Some((module, widget)) = self.a11y.focus.filter(|(module, _)| *module == tile.id) {
-                ids.set_focus(module, widget);
-                ids.focus_handle = self.a11y.handle;
-            }
-            // What each widget is: its kind from the scene the canvas
-            // draws, and its range from the parameter the control moves.
-            let views = self
-                .session
-                .scene
-                .module(tile.id)
-                .map(|view| view.panel.widgets.as_slice());
-            for (index, view) in views.unwrap_or_default().iter().enumerate() {
-                let name = if view.label.is_empty() {
-                    crate::surface::widget_name(graph, hierarchy, tile.id, index).unwrap_or_default()
-                } else {
-                    view.label.clone()
-                };
-                let of = |part| {
-                    let target = crate::surface::control_target(
-                        graph,
-                        hierarchy,
-                        tile.id,
-                        crate::surface::WidgetIndex(index),
-                        part,
-                    )?;
-                    let value = graph.node(target.module).map(|node| node.params[target.index]);
-                    Some((target.spec, value))
-                };
-                let main = of(loom_canvas::ControlPart::Main);
-                let second = of(loom_canvas::ControlPart::Second);
-                // A surface's control keeps the name its user gave it.
-                let name = match main {
-                    Some((spec, _)) if on_module => whole_name(name, spec.label),
-                    _ => name,
-                };
-                ids.set_detail(
-                    tile.id,
-                    index,
-                    tree::Detail {
-                        kind: view.kind.clone(),
-                        name,
-                        values: [main, second].map(|part| part.and_then(|(_, value)| value)),
-                        main: main.map(|(spec, _)| spec),
-                        second: second.map(|(spec, _)| spec),
-                        reading: self.session.values.get(tile.id, index).and_then(|value| value.reading),
-                    },
-                );
-            }
+            self.add_widget_ids(&mut ids, tile, &under, self.session.scene.module(tile.id));
+        }
+        // The Panel pane's tile has no node of its own: its widgets sit
+        // under the pane's element, keyed by the surface they are on, so
+        // going to another level makes new elements.
+        if let Some(pane) = &snapshot.pane {
+            let under = crate::pane::controls_id().with(pane.tile.id);
+            self.add_widget_ids(
+                &mut ids,
+                &pane.tile,
+                &under,
+                self.session.pane.scene.module(pane.tile.id),
+            );
         }
         ids
+    }
+
+    /// Adds a tile's panel widgets to `ids`: the ID of each, inside
+    /// `under`, and what it is, from `view`, the tile as it is drawn.
+    fn add_widget_ids(
+        &self,
+        ids: &mut tree::WidgetIds,
+        tile: &crate::snapshot::Tile,
+        under: &loom_ui_core::UiId,
+        view: Option<&loom_canvas::ModuleView>,
+    ) {
+        let graph = self.session.controller.graph();
+        let hierarchy = &self.session.hierarchy;
+        let node = graph.node(ModuleId(crate::surface::part_tile(hierarchy, tile.id)));
+        let widgets = (0..tile.widgets.len()).map(|index| {
+            // From the panel's description, not from how the widget is
+            // drawn, so the kind agrees with the names `locate` takes.
+            let control = crate::surface::is_control(graph, hierarchy, tile.id, index)
+                || crate::surface::is_inert(hierarchy, tile.id, index);
+            let face = node
+                .and_then(|node| node.descriptor.panel.widgets.get(index))
+                .is_some_and(|w| w.face_spec().is_some());
+            let kind = if face {
+                tree::WidgetKey::Face
+            } else if !control {
+                tree::WidgetKey::Display(crate::surface::display_word(graph, hierarchy, tile.id, index))
+            } else if node.is_some() {
+                tree::WidgetKey::Param
+            } else {
+                tree::WidgetKey::Exposed
+            };
+            (kind, crate::surface::widget_name(graph, hierarchy, tile.id, index))
+        });
+        ids.add_tile(tile.id, under, widgets);
+        if let Some((module, widget)) = self.a11y.focus().filter(|(module, _)| *module == tile.id) {
+            ids.set_focus(module, widget);
+            ids.focus_handle = self.a11y.handle;
+        }
+        // What each widget is: its kind from the scene its view draws, and
+        // its range from the parameter the control moves.
+        let views = view.map(|view| view.panel.widgets.as_slice());
+        for (index, view) in views.unwrap_or_default().iter().enumerate() {
+            let name = if view.label.is_empty() {
+                crate::surface::widget_name(graph, hierarchy, tile.id, index).unwrap_or_default()
+            } else {
+                view.label.clone()
+            };
+            let of = |part| {
+                let target = crate::surface::control_target(
+                    graph,
+                    hierarchy,
+                    tile.id,
+                    crate::surface::WidgetIndex(index),
+                    part,
+                )?;
+                let value = graph.node(target.module).map(|node| node.params[target.index]);
+                Some((target.spec, value))
+            };
+            let main = of(loom_canvas::ControlPart::Main);
+            let second = of(loom_canvas::ControlPart::Second);
+            // A surface's control keeps the name its user gave it.
+            let name = match main {
+                Some((spec, _)) if node.is_some() => whole_name(name, spec.label),
+                _ => name,
+            };
+            ids.set_detail(
+                tile.id,
+                index,
+                tree::Detail {
+                    kind: view.kind.clone(),
+                    name,
+                    values: [main, second].map(|part| part.and_then(|(_, value)| value)),
+                    main: main.map(|(spec, _)| spec),
+                    second: second.map(|(spec, _)| spec),
+                    reading: self.session.values.get(tile.id, index).and_then(|value| value.reading),
+                    limit: crate::surface::front_limit(
+                        graph,
+                        hierarchy,
+                        loom_core::ModuleId(tile.id),
+                        crate::surface::WidgetIndex(index),
+                    ),
+                },
+            );
+        }
     }
 
     /// Where the keys act while the runtime's focus is elsewhere, as the
@@ -694,6 +755,14 @@ impl crate::App {
             self.effect(loom_ui::Effects::focus(id));
             return Vec::new();
         }
+        // Focus on the Panel pane itself focuses it with no control, as
+        // Escape on a control does.
+        if request.action == accesskit::Action::Focus && *target == View::Pane.id() {
+            self.reader_event(crate::edits::ReaderEvent::Close);
+            self.pane_event(loom_canvas::CanvasEvent::PointerDown);
+            self.a11y.request_in(View::Pane, None);
+            return Vec::new();
+        }
         // Focus on the canvas itself enters it as Tab from nothing does:
         // with no part to hold the keys, its first tile in reading order is
         // selected, and the canvas takes the focus (section 6, rule 1).
@@ -734,10 +803,11 @@ impl crate::App {
         vec![message]
     }
 
-    /// Moves the canvas's keyboard focus to `control`, and to `handle` inside
-    /// its face, for a screen reader.
+    /// Moves the keyboard focus to `control` in the view that shows it, and
+    /// to `handle` inside its face, for a screen reader.
     fn focus_canvas_control(&mut self, control: (u32, usize), handle: Option<usize>) {
-        self.a11y.focus_request = (self.a11y.focus_request.0 + 1, Some(control));
+        let view = self.view_of_tile(control.0);
+        self.a11y.focus_request = (self.a11y.focus_request.0 + 1, view, Some(control));
         self.a11y.focus_handle = handle;
         self.effect(loom_ui::Effects::redraw());
         // The keys go with the focus, by the path a press on the canvas
@@ -745,15 +815,18 @@ impl crate::App {
         // closes, leaving its draft as a press leaves it (dropped,
         // unsubmitted). A press closes the field itself; with no press, the
         // app closes it, then reads focus back as after a press.
-        self.canvas_event(loom_canvas::CanvasEvent::PointerDown);
-        // The runtime's focus goes to the canvas, which then reports the
+        match view {
+            View::Canvas => self.canvas_event(loom_canvas::CanvasEvent::PointerDown),
+            View::Pane => self.pane_event(loom_canvas::CanvasEvent::PointerDown),
+        }
+        // The runtime's focus goes to the view, which then reports the
         // control as the focused part.
-        if !self.canvas_has_focus() {
-            self.effect(loom_ui::Effects::focus(crate::canvas::canvas_id()));
+        if !self.view_has_focus(view) {
+            self.effect(loom_ui::Effects::focus(view.id()));
         }
     }
 
-    /// Opens or closes a tile's choice list for a screen reader's Expand or
+    /// Opens or closes a control's choice list for a screen reader's Expand or
     /// Collapse on the select `id` (section 7, rule 15). Expand takes the
     /// focus to the select, as Focus does, since the list is open only while
     /// its select has the keys.

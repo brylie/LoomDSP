@@ -15,12 +15,15 @@
 use crate::App;
 use crate::modulation::Reach;
 use loom_canvas::{
-    ControlPart, FrameView, HoverText, LabelView, PanelValues, PanelView, WidgetValue, WidgetView, WidgetViewKind,
+    Beyond, ControlPart, FrameView, HoverText, LabelView, PanelValues, PanelView, WidgetValue, WidgetView,
+    WidgetViewKind,
 };
 use loom_core::{
     Controller, Graph, ModuleDescriptor, ModuleId, ModuleNames, ParamRange, ParamSpec, Widget, WidgetKind,
 };
-use loom_patch::{DesignedPanel, Exposed, FLOW_WIDTH, Hierarchy, ItemIndex, ItemKind, ItemRef, ModulePath, PanelItem};
+use loom_patch::{
+    DesignedPanel, Exposed, FLOW_WIDTH, FRONT_PANEL, Hierarchy, ItemIndex, ItemKind, ItemRef, ModulePath, PanelItem,
+};
 use std::collections::BTreeMap;
 
 mod displays;
@@ -34,6 +37,8 @@ pub use values::*;
 pub use widgets::*;
 
 #[cfg(test)]
-mod app_tests;
+pub(crate) mod app_tests;
+#[cfg(test)]
+mod front_tests;
 #[cfg(test)]
 mod tests;

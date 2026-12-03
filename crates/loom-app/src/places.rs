@@ -1,18 +1,20 @@
-//! Where the canvas is, for the accessibility tree and the control
-//! channel.
+//! Where the canvas and the Panel pane are, for the accessibility tree and
+//! the control channel.
 //!
 //! Every other part of the window is placed by the runtime's layout, by
-//! its UI ID (`Context::bounds`); the canvas's place and camera come from
-//! its own element (`canvas.rs`).
+//! its UI ID (`Context::bounds`); the place and the camera of each of these
+//! two come from its own element (`canvas.rs`).
 
 use loom_canvas::{CanvasTyped, CanvasView};
 
-/// What the window holds of the canvas: its place and camera, and its
-/// open typed field.
+/// What the window holds of the canvas and the Panel pane: their places and
+/// cameras, and the open typed field.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct Places {
     /// The patch canvas and its camera.
     pub canvas: Option<CanvasView>,
+    /// The Panel pane's controls and how they are placed, while it is open.
+    pub pane: Option<CanvasView>,
     /// The value editor drawn over a tile, if open.
     pub typed: Option<CanvasTyped>,
     /// The part a search looked for by its UI ID is in the layout but
@@ -22,12 +24,22 @@ pub(crate) struct Places {
 }
 
 impl Places {
-    /// The canvas and its open typed field, read from its element.
-    pub(crate) fn live(canvas: Option<CanvasView>, typed: Option<CanvasTyped>) -> Self {
+    /// The canvas, the Panel pane, and the open typed field, read from their
+    /// elements.
+    pub(crate) fn live(canvas: Option<CanvasView>, pane: Option<CanvasView>, typed: Option<CanvasTyped>) -> Self {
         Self {
             canvas,
+            pane,
             typed,
             scrolled_out: false,
+        }
+    }
+
+    /// Where `view` is.
+    pub(crate) fn of(&self, view: crate::canvas::View) -> Option<CanvasView> {
+        match view {
+            crate::canvas::View::Canvas => self.canvas,
+            crate::canvas::View::Pane => self.pane,
         }
     }
 }

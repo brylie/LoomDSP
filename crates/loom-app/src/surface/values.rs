@@ -61,6 +61,7 @@ pub fn surface_values(
                 text: crate::param::format(&target.spec, value),
                 modulation: crate::modulation::mark(target.kind, &target.spec, value, assigned),
                 live,
+                beyond: beyond(&target.spec, value),
                 ..WidgetValue::default()
             };
             // A sub-patch part's surface is drawn on its slot's tile too.
@@ -69,6 +70,19 @@ pub fn surface_values(
             }
             values.refresh(instance.0, index, widget_value);
         }
+    }
+}
+
+/// The end of the control's range `value` is past. Only a front-panel
+/// control meets one: a sub-patch's value is kept in its surface's range
+/// when the patch is read (panels.md, Values on the front panel).
+fn beyond(spec: &ParamSpec, value: f32) -> Option<Beyond> {
+    if value < spec.min {
+        Some(Beyond::Below)
+    } else if value > spec.max {
+        Some(Beyond::Above)
+    } else {
+        None
     }
 }
 

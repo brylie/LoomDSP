@@ -182,7 +182,7 @@ impl CanvasModel<'_> {
                     // token's width on screen (visual-system.md, Marks on
                     // controls).
                     let (ring, radius) = focus_ring(&view.kind, rect, self.style);
-                    let (colour, width) = if learn.armed == Some((module.id, index)) {
+                    let (colour, width) = if learn.armed.contains(&(module.id, index)) {
                         (p.canvas.learn_armed, p.canvas.learn_armed_width)
                     } else {
                         (p.roles.focus, p.canvas.learn_ready_width)
@@ -363,7 +363,7 @@ impl CanvasModel<'_> {
         // tile's edge is wider on screen than the token, so the white takes
         // its width and no grey shows inside it.
         let selected_edge = (p.canvas.selection.edge * px).max(p.canvas.tile.edge);
-        for id in self.selection {
+        for id in self.selection.iter().filter(|_| !self.is_panel()) {
             if let Some(module) = self.scene.module(*id) {
                 overlay.shapes.push(marks::ring(
                     module.bounds(),

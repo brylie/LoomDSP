@@ -176,7 +176,7 @@ Scope:
 
 Exit criteria:
 - [ ] Manual QA for M2 is done ([#643](https://github.com/brylie/LoomDSP/issues/643)), including the sign-off that the polysynth runs within the CPU budget. Moved from M2.
-- [ ] The 8-voice polysynth from M2 has a 6-knob front panel and runs within the CPU budget ([#795](https://github.com/brylie/LoomDSP/issues/795); the CPU budget, signed off in M2's QA, [#643](https://github.com/brylie/LoomDSP/issues/643)). Moved from M2.
+- [ ] The 8-voice polysynth from M2 has a 6-knob front panel (Detune, Cutoff, Resonance, LFO rate, LFO depth, Release) and runs within the CPU budget ([#795](https://github.com/brylie/LoomDSP/issues/795); the CPU budget, signed off in M2's QA, [#643](https://github.com/brylie/LoomDSP/issues/643)). Moved from M2.
 - [ ] A 30-minute test set with 4 patches, preset changes, and external MIDI clock runs with zero dropouts. Moved from M2.
 - [ ] One-hour live soak test with edits during playback: zero dropouts, no memory growth. Moved from M2.
 - [ ] Tutorial: build a subtractive synth from primitives in under 20 minutes (tested with 3 people who did not write the tutorial) ([#45](https://github.com/brylie/LoomDSP/issues/45)). Moved from M2.

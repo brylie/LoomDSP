@@ -89,7 +89,9 @@ fn hz_rounded(hz: f32) -> f32 {
 
 /// [`format()`] with the precision the value's size gives, in the
 /// parameter's own unit: what a value field shows for typing, so the
-/// text a player edits is the value, not its rounding.
+/// text a player edits is the value, not its rounding. A share of a
+/// narrower range is in whole percents (panels.md, Values on the front
+/// panel).
 pub fn format_exact(spec: &ParamSpec, value: f32) -> String {
     // Only a parameter with names is asked, because naming clamps the
     // value, and a clamp to bounds that are not a span would panic.
@@ -99,7 +101,7 @@ pub fn format_exact(spec: &ParamSpec, value: f32) -> String {
     {
         return name.to_string();
     }
-    if matches!(spec.options.mapping, ParamMapping::Decibels { .. }) {
+    if spec.options.percent || matches!(spec.options.mapping, ParamMapping::Decibels { .. }) {
         return spec.value_text(value);
     }
     let digits = digits(spec, value);

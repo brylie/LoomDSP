@@ -13,7 +13,7 @@
 //! Control thread only. Nothing here runs on the audio thread, and nothing
 //! here opens a file.
 
-use crate::hierarchy::fold_ranges;
+use crate::hierarchy::{fold_ranges, is_span};
 use crate::level::LevelRef;
 use crate::modes::{
     MEMBER_KIND, MEMBER_PARAM, MOST_MEMBERS, Mode, SELECT_KIND, SPREAD_SOURCE_KIND, SPREAD_SUM_KIND, SUM_KIND,
@@ -33,6 +33,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 mod displays;
+mod front;
 
 pub(crate) use displays::descriptor_has;
 use displays::{check_display, exposed_twice};
@@ -210,8 +211,12 @@ impl FlatIds {
     }
 
     /// Gives `path` the id `id`: a top-level module keeps the id in its
-    /// file. Refused when another path owns that id.
+    /// file. Refused when another path owns that id, and when it is the
+    /// front panel's, whatever kind of tile has it (ADR-0058).
     pub fn reserve(&mut self, path: ModulePath, id: ModuleId) -> Result<(), PatchError> {
+        if id > ModuleId::MAX {
+            return Err(LoomError::ModuleIdOutOfRange(id).into());
+        }
         match self.by_id.get(&id) {
             Some(owner) if *owner != path => return Err(LoomError::DuplicateModuleId(id).into()),
             _ => {}
@@ -431,6 +436,8 @@ struct ChildPorts {
 /// What flattening carries down the levels.
 struct Context<'a> {
     registry: &'a Registry,
+    /// What the top level exposes, on the front panel.
+    front: &'a [Exposed],
     ids: &'a mut FlatIds,
     table: &'a BTreeMap<String, SubPatch>,
     warnings: Vec<LoadWarning>,
@@ -494,6 +501,7 @@ impl Patch {
         }
         let mut ctx = Context {
             registry,
+            front: &self.exposed,
             ids,
             table: &self.subpatches,
             warnings: Vec::new(),
@@ -540,7 +548,8 @@ impl Patch {
     /// thing that loaded differently from the file: an unknown module, an
     /// added Transport, or a saved control range that the parameter does
     /// not offer, or that does not hold the saved value. Values never
-    /// change (control-ranges.md, rule 7).
+    /// change (control-ranges.md, rule 7), except that one outside the
+    /// parameter's own range plays as the nearest end of it.
     ///
     /// Every patch has exactly one Transport (`docs/design/clock.md`). Two
     /// fail with an error that names both. A patch without one gets one,
@@ -919,53 +928,7 @@ fn flatten_level(
                 inner.shown.insert(exposed.outward());
                 continue;
             };
-            let target = match members.get(&exposed.module) {
-                Some(Member::Module(id, resolved)) => {
-                    // A placeholder cannot say whether it has the parameter;
-                    // the file says so (unknown-modules.md, rule 1).
-                    if resolved.unknown.is_none() && resolved.parameter_index(param).is_none() {
-                        return Err(PatchError::BadExposed {
-                            name: exposed.name.clone(),
-                            reason: format!("module {} has no parameter `{}`", exposed.module, param),
-                        });
-                    }
-                    Some((*id, param.to_string()))
-                }
-                Some(Member::Instance(child)) => match child.exposed.get(param) {
-                    Some(target) => Some(target.clone()),
-                    None if child.chains.contains_key(param) => None,
-                    None => {
-                        return Err(PatchError::BadExposed {
-                            name: exposed.name.clone(),
-                            reason: format!("sub-patch {} exposes no `{}`", exposed.module, param),
-                        });
-                    }
-                },
-                // A slot's role parameter, routed to its part. Nothing behind
-                // it (an empty slot, or a part without the optional
-                // parameter) makes no entry.
-                Some(Member::Slot(slot)) => {
-                    if slot.role.param(param).is_none() {
-                        return Err(PatchError::BadExposed {
-                            name: exposed.name.clone(),
-                            reason: format!("slot {} has no role parameter `{}`", exposed.module, param),
-                        });
-                    }
-                    slot_param(&members, slot, param)
-                }
-                Some(Member::Input(_) | Member::Output(_)) => {
-                    return Err(PatchError::BadExposed {
-                        name: exposed.name.clone(),
-                        reason: format!("module {} is a port and has no parameters", exposed.module),
-                    });
-                }
-                None => {
-                    return Err(PatchError::BadExposed {
-                        name: exposed.name.clone(),
-                        reason: format!("there is no module {}", exposed.module),
-                    });
-                }
-            };
+            let target = exposed_target(&members, exposed, param)?;
             // This level's range, then the ranges further in.
             let mut chain: Vec<(f32, f32)> = exposed.range.into_iter().collect();
             if let Some(Member::Instance(child)) = members.get(&exposed.module)
@@ -996,6 +959,13 @@ fn flatten_level(
                 }
             }
         }
+    }
+
+    if top {
+        let read = front::read(&members, ctx.front);
+        surface_limits.extend(read.limits);
+        ctx.warnings.extend(read.warnings);
+        front::name_unknown(&mut members, ctx.front);
     }
 
     let lookup = Lookup {
@@ -1934,6 +1904,57 @@ fn own_name(
     match resolved.descriptor.fills(role.id) {
         Some(fills) => map(fills, name),
         None => name.to_string(),
+    }
+}
+
+/// The flat parameter `param` of the member that `exposed` names. `Ok(None)`
+/// when the member has it and nothing is behind it: an empty slot, or a part
+/// without the optional parameter.
+fn exposed_target(
+    members: &BTreeMap<u32, Member>,
+    exposed: &Exposed,
+    param: &str,
+) -> Result<Option<(ModuleId, String)>, PatchError> {
+    match members.get(&exposed.module) {
+        Some(Member::Module(id, resolved)) => {
+            // A placeholder cannot say whether it has the parameter;
+            // the file says so (unknown-modules.md, rule 1).
+            if resolved.unknown.is_none() && resolved.parameter_index(param).is_none() {
+                return Err(PatchError::BadExposed {
+                    name: exposed.name.clone(),
+                    reason: format!("module {} has no parameter `{}`", exposed.module, param),
+                });
+            }
+            Ok(Some((*id, param.to_string())))
+        }
+        Some(Member::Instance(child)) => match child.exposed.get(param) {
+            Some(target) => Ok(Some(target.clone())),
+            None if child.chains.contains_key(param) => Ok(None),
+            None => Err(PatchError::BadExposed {
+                name: exposed.name.clone(),
+                reason: format!("sub-patch {} exposes no `{}`", exposed.module, param),
+            }),
+        },
+        // A slot's role parameter, routed to its part. Nothing behind
+        // it (an empty slot, or a part without the optional
+        // parameter) makes no entry.
+        Some(Member::Slot(slot)) => {
+            if slot.role.param(param).is_none() {
+                return Err(PatchError::BadExposed {
+                    name: exposed.name.clone(),
+                    reason: format!("slot {} has no role parameter `{}`", exposed.module, param),
+                });
+            }
+            Ok(slot_param(members, slot, param))
+        }
+        Some(Member::Input(_) | Member::Output(_)) => Err(PatchError::BadExposed {
+            name: exposed.name.clone(),
+            reason: format!("module {} is a port and has no parameters", exposed.module),
+        }),
+        None => Err(PatchError::BadExposed {
+            name: exposed.name.clone(),
+            reason: format!("there is no module {}", exposed.module),
+        }),
     }
 }
 

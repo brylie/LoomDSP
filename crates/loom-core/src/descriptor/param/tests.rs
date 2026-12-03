@@ -350,3 +350,40 @@ fn count_choices_narrow_only_the_control_view() {
     assert_eq!(multiple.choice_name(1.0), Some("Quietest"));
     assert_eq!(mode.clamp(3.0), 3.0);
 }
+
+/// A linear parameter with no unit, on a range narrower than its own that
+/// does not go below 0, reads and is typed as a percent of that range; every
+/// other one keeps its numbers (panels.md, Values on the front panel).
+#[test]
+fn a_share_reads_and_parses_as_a_percent() {
+    let gain = param("gain", -10.0, 10.0, 1.0, "");
+    let share = |spec: ParamSpec, min, max| spec.in_range(ParamRange::new(min, max)).as_share(&spec);
+    let narrow = share(gain, 0.0, 0.003);
+    assert_eq!(narrow.value_text(0.0003), "10%");
+    assert_eq!(narrow.value_text(0.0), "0%");
+    assert_eq!(narrow.value_text(0.006), "200%", "past its end, the real value");
+    assert_eq!(narrow.value_text(-0.000_001), "0%", "never -0%");
+    for text in ["10", "10%", " 10 % "] {
+        let value = narrow.parse_value_text(text).unwrap();
+        assert!((value - 0.0003).abs() < 1e-8, "{text}");
+    }
+    assert_eq!(narrow.parse_value_text("150%").unwrap(), 0.003);
+    assert!(narrow.parse_value_text("%").is_err());
+    assert!(gain.parse_value_text("10%").is_err(), "a number is not a percent");
+    for plain in [
+        share(gain, -0.003, 0.003),
+        share(gain, -10.0, 10.0),
+        share(param("cutoff", 20.0, 20_000.0, 1000.0, "Hz"), 100.0, 200.0),
+        share(param("curve", 0.0, 10.0, 1.0, "").integer(), 0.0, 2.0),
+        share(param("time", 0.001, 10.0, 1.0, "").logarithmic(), 0.01, 1.0),
+        share(param("level", 0.0, 1.0, 1.0, "").decibels(), 0.0, 0.5),
+    ] {
+        assert!(!plain.options.percent, "{}", plain.name);
+    }
+    // A span that is none, which only an edited file can ask for, is no
+    // share of anything.
+    for (min, max) in [(5.0, 1.0), (2.0, 2.0), (f32::NAN, 1.0), (0.0, f32::INFINITY)] {
+        let spec = ParamSpec { min, max, ..gain };
+        assert!(!spec.as_share(&gain).options.percent, "{min} to {max}");
+    }
+}

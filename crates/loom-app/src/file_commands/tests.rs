@@ -47,8 +47,8 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     app.session.clip_holds.reset((added.0, 0));
     app.session.traces.set(added.0, 0, loom_canvas::Trace::default());
     app.session.carrying.insert(OutputRef { module: added, port: 0 });
-    app.session.full_traces = false;
-    app.session.visible_displays.push(added.0);
+    app.session.seen.canvas.full_traces = false;
+    app.session.seen.canvas.displays.push(added.0);
     app.session.selection.insert(added.0);
     app.session.engine.holding = true;
     app.session.patch_info.tag_draft = "draft".to_string();
@@ -99,7 +99,9 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         // so they stay (`canvas.rs`).
         updates: _,
         unfocused: _,
-        pressed_elsewhere: _,
+        pressed_outside: _,
+        // The window's: the Panel pane stays open (`pane/tests.rs`).
+        pane_open: _,
         // How the last input moved focus: the window's, not the patch's.
         focus_by_key: _,
         focus_left_by_key: _,
@@ -208,6 +210,9 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         patch_map,
         outline,
         mode_key,
+        // Rebuilt while the pane is open (`pane/tests.rs`).
+        pane,
+        holds,
         // Rebuilt from the new patch, as the scene is.
         values: _,
         lights,
@@ -226,10 +231,8 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         traces,
         face_traces,
         carrying,
-        full_traces,
-        visible_displays,
+        seen,
         shown_triggers,
-        visible_controls,
         audio,
         engine,
     } = session;
@@ -254,6 +257,8 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     assert_eq!(scene.modules().len(), 1);
     assert_eq!(patch_map.structure.tiles.len(), 1);
     assert!(!outline.active && !outline.has_jump());
+    assert!(pane.scene.modules().is_empty(), "the pane is closed");
+    assert!(holds.is_empty());
     assert!(retry_commit.is_none());
     assert!(clipboard_write.is_none());
     assert!(!positions.contains_key(&added.0));
@@ -272,9 +277,8 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     assert!(traces.get(added.0, 0).is_none());
     assert!(face_traces.get(added.0, 0).is_none());
     assert!(carrying.is_empty());
-    assert!(*full_traces);
-    assert!(visible_displays.is_empty() && shown_triggers.is_empty());
-    assert!(visible_controls.is_none());
+    assert_eq!(*seen, crate::seen::SeenBy::default());
+    assert!(shown_triggers.is_empty());
     assert!(audio.is_idle() && !audio.stopped());
     assert!(selection.is_empty());
     assert_eq!(document.file(), None);

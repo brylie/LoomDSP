@@ -1241,7 +1241,7 @@ fn midi_learn_on_a_surface_control_maps_the_inner_parameter_within_its_range() {
         &app.session.level,
         app.session.learn.armed(),
     );
-    assert_eq!(view.armed, Some((2, 0)), "the surface control shows as armed");
+    assert!(view.armed.contains(&(2, 0)), "the surface control shows as armed");
 
     let midi = app.rig.midi.input.clone().expect("the idle engine's MIDI input");
     assert!(loom_host_desktop::send_midi(
@@ -1571,7 +1571,7 @@ fn renaming_a_sub_patch_in_the_inspector() {
 /// the inner parameter, named by the surface name, each with Unexpose on
 /// that tile; inside, an exposed parameter's row offers Unexpose on the
 /// enclosing sub-patch and hides its Range selector, and the others offer
-/// Expose on it. At the top level there is nothing to expose onto.
+/// Expose on it. At the top level they offer Expose on the front panel.
 #[test]
 fn the_inspector_offers_expose_and_shows_surface_rows() {
     use loom_core::ModuleNames;
@@ -1586,8 +1586,9 @@ fn the_inspector_offers_expose_and_shows_surface_rows() {
             assert_eq!(rows.params[0].label, "cutoff");
             assert_eq!((rows.params[0].module, rows.params[0].row.index), (svf.0, cutoff));
             assert_eq!(
-                rows.params[0].row.exposure, None,
-                "the top level has nothing to expose onto"
+                rows.params[0].row.exposure.as_ref().map(parts),
+                Some((2, 0, None, "front panel".to_string())),
+                "and the front panel's offers Expose"
             );
             assert_eq!(rows.params[0].row.range, None);
             assert_eq!(
@@ -1600,7 +1601,10 @@ fn the_inspector_offers_expose_and_shows_surface_rows() {
     }
     app.session.selection = [1].into_iter().collect();
     match app.inspector_model() {
-        Inspector::Module(rows) => assert!(rows.params.iter().all(|p| p.exposure.is_none())),
+        Inspector::Module(rows) => {
+            let buttons = rows.params.iter().map(|p| p.exposure.as_ref().unwrap().button_label());
+            assert!(buttons.into_iter().all(|label| label == "Expose on front panel"));
+        }
         other => panic!("{other:?}"),
     }
     let filter = ModulePath::top(2).child(5);

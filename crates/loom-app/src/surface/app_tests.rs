@@ -14,7 +14,7 @@ use loom_style::SignalRole;
 /// A sub-patch that shows its inside: the light of an envelope a constant
 /// holds open, the meter of the same constant, a scope, the light of a clock,
 /// and one knob among them.
-const KIT: &str = r#"Patch(
+pub(super) const KIT: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Kit"),
     subpatches: {
@@ -49,7 +49,7 @@ const KIT: &str = r#"Patch(
 )"#;
 
 /// The app with the patch `text` open.
-fn app_of(text: &str) -> App {
+pub(crate) fn app_of(text: &str) -> App {
     let patch = loom_patch::Patch::from_ron(text).unwrap();
     let loaded = Loaded::read(
         EngineConfig::default(),
@@ -241,6 +241,38 @@ fn a_surface_scope_has_the_signal_of_the_scope_inside() {
     assert_eq!(scope_signals(&scene_at(&app, &[1]), scope.0), [Audio]);
 }
 
+/// A scope on the front panel draws its line in the signal of the scope it
+/// stands for, in the pane, and a pulled cable gives its signal to neither.
+#[test]
+fn a_front_panel_scope_has_the_signal_of_its_scope() {
+    use SignalRole::{Audio, Gate};
+    let text = r#"Patch(
+        version: 1,
+        modules: [
+            PatchModule(id: 1, kind: "loom.clock.clock@1"),
+            PatchModule(id: 2, kind: "loom.display.scope@1"),
+        ],
+        cables: [PatchCable(from: (1, "gate"), to: (2, "in"))],
+        exposed: [Exposed(name: "Wave", module: 2, output: "out")],
+    )"#;
+    let mut ui = crate::ui_test::Ui::with_app(app_of(text));
+    let _ = ui.redraw();
+    crate::pane::tests::toggle(&mut ui);
+    let front = loom_patch::FRONT_PANEL.0;
+    let pane = |ui: &crate::ui_test::Ui| scope_signals(&ui.app().session.pane.scene, front);
+    let tile = |ui: &crate::ui_test::Ui| scope_signals(&ui.app().session.scene, 2);
+    assert_eq!((pane(&ui), tile(&ui)), (vec![Gate], vec![Gate]));
+    let input = (ui.app().session.controller).input_ref(ModuleId(2), "in").unwrap();
+    ui.app_mut().edit(|app| {
+        app.session.controller.disconnect(input).unwrap();
+        app.commit();
+    });
+    let _ = ui.redraw();
+    assert_eq!((pane(&ui), tile(&ui)), (vec![Audio], vec![Audio]));
+    ui.send(Message::Undo);
+    assert_eq!((pane(&ui), tile(&ui)), (vec![Gate], vec![Gate]));
+}
+
 /// A readout on a surface shows the inner number as text.
 #[test]
 fn a_surface_readout_shows_the_inner_number() {
@@ -355,6 +387,54 @@ fn a_reset_clears_one_meter_and_leaves_the_other() {
     assert!(lit(&app, outside) && !lit(&app, inside));
     let _ = app.send(Message::ResetClip(kit));
     assert!(!lit(&app, outside), "Reset clip resets a surface's meters too");
+}
+
+/// A meter on the front panel has a clip light of its own, as a surface's
+/// has: Reset clip on its module leaves it lit. A click clears its light, a
+/// double-click resets both its light and its peak, and neither touches the
+/// module's. No key does either yet.
+#[test]
+fn a_front_panel_meter_keeps_its_own_clip_light() {
+    let mut app = app_of(
+        r#"Patch(
+            version: 1,
+            metadata: Metadata(name: "Meters"),
+            modules: [PatchModule(id: 1, kind: "loom.display.meter@1", position: Some((0.0, 0.0)))],
+            exposed: [Exposed(name: "Meter", module: 1, output: "out")],
+        )"#,
+    );
+    let front = loom_patch::FRONT_PANEL.0;
+    let meters = [(1, 0), (front, widget(&app, front, "Meter"))];
+    let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![1])));
+    let _ = app.send(Message::TogglePane);
+    let _ = app.send(Message::Pane(CanvasEvent::VisibleDisplays(vec![front])));
+    for meter in meters {
+        clip(&mut app, meter);
+    }
+    assert!(lit(&app, meters[0]) && lit(&app, meters[1]));
+    let _ = app.send(Message::ResetClip(1));
+    assert!(!lit(&app, meters[0]) && lit(&app, meters[1]));
+    clip(&mut app, meters[0]);
+    let _ = app.send(Message::Pane(CanvasEvent::ClearClip {
+        module: front,
+        widget: meters[1].1,
+    }));
+    assert!(lit(&app, meters[0]) && !lit(&app, meters[1]));
+    clip(&mut app, meters[1]);
+    assert!(lit(&app, meters[1]));
+    let hold = |app: &App| {
+        app.session
+            .values
+            .get(front, meters[1].1)
+            .map(|value| value.hold.clone())
+    };
+    let held = hold(&app);
+    let _ = app.send(Message::Pane(CanvasEvent::ResetMeter {
+        module: front,
+        widget: meters[1].1,
+    }));
+    assert!(lit(&app, meters[0]) && !lit(&app, meters[1]));
+    assert_ne!(hold(&app), held, "the peak goes too");
 }
 
 /// A lit clip light on a surface follows its meter when the widgets move:
@@ -522,7 +602,7 @@ fn button(tile: u32, kind: &'static str, name: &str) -> loom_ui_core::UiId {
 }
 
 /// Presses the button `id` with the keyboard.
-fn press(ui: &mut Ui, id: &loom_ui_core::UiId) {
+pub(crate) fn press(ui: &mut Ui, id: &loom_ui_core::UiId) {
     ui.a11y_action(id, accesskit::Action::Focus);
     assert_eq!(ui.runtime().focused(), Some(id));
     let _ = ui.key_down(loom_ui_core::Key::Enter, false);
@@ -1020,4 +1100,25 @@ fn make_slot_names_the_displays_it_takes_off_the_front_panel() {
         app.alerts.status(),
         "Envelope slot made. Glow was taken off the front panel: displays inside a slot can't be exposed yet."
     );
+}
+
+/// Unexpose on one of two rows of one output leaves the other.
+#[test]
+fn unexpose_takes_one_of_two_names_of_an_output() {
+    let two = KIT.replace(
+        "Exposed(name: \"Attack\"",
+        "Exposed(name: \"Meter B\", module: 3, output: \"out\"),\n Exposed(name: \"Attack\"",
+    );
+    for (gone, left) in [("Meter", "Meter B"), ("Meter B", "Meter")] {
+        let mut app = app_of(&two);
+        let kit = ModuleId(at(&app, &[1]));
+        let item = app.session.hierarchy.exposed_index(kit, gone).unwrap();
+        let _ = app.send(Message::Inspector(crate::inspector::Message::Unexpose {
+            module: kit.0,
+            index: item.0,
+        }));
+        let has = |name: &str| app.session.hierarchy.exposed_index(kit, name).is_some();
+        assert!(!has(gone) && has(left), "{gone}");
+        assert_eq!(app.alerts.status(), format!("{gone} is no longer exposed"));
+    }
 }

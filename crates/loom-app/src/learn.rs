@@ -304,8 +304,9 @@ impl Learn {
 
 /// What learn mode shows on the canvas: the armed control and a label on
 /// every mapped control, on module tiles and on the surface controls of
-/// the sub-patch tiles of `level`, which stand for inner parameters
-/// (sub-patches.md, Exposing).
+/// the sub-patch tiles of `level`, and of its own panel, which stand for
+/// other tiles' parameters (sub-patches.md, Exposing; panels.md, The Panel
+/// pane).
 pub fn view(controller: &Controller, hierarchy: &Hierarchy, level: &ModulePath, armed: Option<Armed>) -> LearnView {
     let graph = controller.graph();
     let mut view = LearnView::default();
@@ -331,7 +332,7 @@ pub fn view(controller: &Controller, hierarchy: &Hierarchy, level: &ModulePath, 
                 continue;
             };
             if armed.is_some_and(|a| a.param == (id.0, param)) {
-                view.armed = Some((id.0, widget));
+                view.armed.insert((id.0, widget));
             }
             if let Some((_, mapping)) = graph.midi_mapping_of(id, param) {
                 view.labels
@@ -339,20 +340,22 @@ pub fn view(controller: &Controller, hierarchy: &Hierarchy, level: &ModulePath, 
             }
         }
     }
-    // The surface controls of the level's sub-patch tiles stand for inner
-    // parameters, which are not on this level, so they take the armed mark
-    // and the labels here.
-    for (id, tile) in hierarchy.structural_tiles(level) {
-        if !matches!(tile, loom_patch::Tile::Instance(_)) {
-            continue;
-        }
+    // The surface controls of the level's sub-patch tiles, and of the panel
+    // in the Panel pane, stand for parameters of other tiles, so they take
+    // the armed mark and the labels here.
+    let instances = hierarchy
+        .structural_tiles(level)
+        .into_iter()
+        .filter(|(_, tile)| matches!(tile, loom_patch::Tile::Instance(_)))
+        .map(|(id, _)| id);
+    for id in instances.chain(hierarchy.surface_tile(level)) {
         for (widget, item) in crate::surface::surface_widgets(hierarchy, id) {
             let widget = widget.0;
             let Some(target) = crate::surface::item_target(graph, hierarchy, id, item) else {
                 continue;
             };
             if armed.is_some_and(|a| a.param == (target.module.0, target.index)) {
-                view.armed = Some((id.0, widget));
+                view.armed.insert((id.0, widget));
             }
             if let Some((_, mapping)) = graph.midi_mapping_of(target.module, target.index) {
                 view.labels

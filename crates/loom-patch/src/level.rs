@@ -7,7 +7,7 @@
 //! definition give a [`LevelRef`], so those rules live here once.
 
 use crate::{Patch, PatchCable, PatchError, PatchMidiMapping, PatchModulation, PatchModule};
-use loom_core::{LoomError, Registry, UnknownModule};
+use loom_core::{LoomError, ModuleDescriptor, ModuleKind, Registry, UnknownModule};
 
 /// A borrowed view of one level's lists.
 #[derive(Debug, Clone, Copy)]
@@ -30,6 +30,15 @@ impl Patch {
     }
 }
 
+/// The module type of `kind`, when this build has it at that version. The
+/// loader takes any other version, older or newer, for a module it does not
+/// know.
+pub(crate) fn known_module(registry: &Registry, kind: &ModuleKind) -> Option<&'static ModuleDescriptor> {
+    registry
+        .get(&kind.id)
+        .filter(|descriptor| descriptor.version == kind.version)
+}
+
 impl LevelRef<'_> {
     /// Builds the owned data for a missing module from names in this level.
     /// A registered kind at the exact version returns `None`.
@@ -41,11 +50,8 @@ impl LevelRef<'_> {
         if !module.kind.contains('@') {
             return Err(LoomError::InvalidKind(module.kind.clone()).into());
         }
-        let kind = loom_core::ModuleKind::parse(&module.kind)?;
-        if registry
-            .get(&kind.id)
-            .is_some_and(|descriptor| descriptor.version == kind.version)
-        {
+        let kind = ModuleKind::parse(&module.kind)?;
+        if known_module(registry, &kind).is_some() {
             return Ok(None);
         }
         let mut inputs = Vec::new();

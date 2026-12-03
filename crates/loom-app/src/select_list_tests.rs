@@ -7,6 +7,7 @@ use crate::ui_test::Ui;
 use crate::{Message, learn};
 use accesskit::{Action, Role};
 use loom_core::ModuleId;
+use loom_patch::ModulePath;
 use loom_ui_core::{Key, Modifiers, UiId};
 
 /// A window on `sine.ron` with a new module of `kind`, selected.
@@ -97,6 +98,72 @@ fn a_tiles_list_opens_and_picks_for_a_screen_reader() {
     assert!(!tree.has_part_under(&list_id(&id)));
     ui.send(Message::Undo);
     assert_eq!(value(&ui, noise, "colour"), 0.0, "one undo step");
+}
+
+/// A patch whose Voice holds a Filter slot filled with a Ladder, which has
+/// the list "Slope".
+const SLOT: &str = r#"Patch(
+    version: 1,
+    subpatches: {
+        "voice": SubPatch(
+            metadata: Metadata(name: "Voice"),
+            modules: [
+                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in"), position: Some((0.0, 0.0))),
+                PatchModule(id: 3, kind: "loom.filter.ladder@1", position: Some((200.0, 0.0))),
+                PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out"), position: Some((400.0, 0.0))),
+                PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(3))), position: Some((200.0, 0.0))),
+            ],
+            cables: [
+                PatchCable(from: (1, "out"), to: (9, "in")),
+                PatchCable(from: (9, "out"), to: (4, "in")),
+            ],
+        ),
+    },
+    modules: [
+        PatchModule(id: 1, kind: "loom.osc.noise@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), position: Some((200.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.io.audio-out@1", position: Some((400.0, 0.0))),
+    ],
+    cables: [
+        PatchCable(from: (1, "out"), to: (2, "in")),
+        PatchCable(from: (2, "out"), to: (3, "in")),
+    ],
+)"#;
+
+/// A list on a slot's tile, where the control is the part's, opens its list
+/// box in the tile, beside its combo box, which holds no part.
+#[test]
+fn a_list_on_a_slots_tile_is_in_the_tile() {
+    let mut ui = Ui::with_app(crate::surface::app_tests::app_of(SLOT));
+    let _ = ui.redraw();
+    let voice = ModulePath::top(2);
+    ui.send(Message::OpenLevel(voice.clone()));
+    let _ = ui.redraw();
+    let slot = ui.app().session.hierarchy.id_at(&voice, 9).expect("the slot").0;
+    let (snapshot, app) = (ui.app().ui_snapshot(), ui.app());
+    let tile = snapshot.tiles.iter().find(|tile| tile.id == slot).expect("its tile");
+    let slope = tile.widgets.iter().position(|widget| widget.label == "Slope");
+    let ids = app.a11y_widget_ids(&snapshot);
+    let id = ids
+        .get(slot, slope.expect("the Ladder's list"))
+        .expect("a UI ID")
+        .clone();
+    assert!(
+        id.to_string().contains("loom.filter.ladder"),
+        "the control is the part's: {id}"
+    );
+
+    ui.a11y_action(&id, Action::Expand);
+    let tree = ui.a11y_tree();
+    let node = tree.node_by_id(&id);
+    assert_eq!((node.role(), node.expanded()), (Role::ComboBox, Some(true)));
+    assert_eq!(node.controls(), [&list_id(&id)]);
+    assert!(node.all_children().is_empty(), "the list box is not in the combo box");
+    let in_tile = tree.node_by_id(&tile_id(slot)).all_children();
+    assert!(
+        in_tile.iter().any(|child| child.ui_id() == Some(&list_id(&id))),
+        "the list is in the tile"
+    );
 }
 
 /// Collapse closes an open list with no choice, and the highlight a screen

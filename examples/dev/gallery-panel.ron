@@ -1,0 +1,31 @@
+// The gallery's view of the Panel pane (visual-system.md, Token export and
+// gallery): a front panel with two framed knobs and a fader. The filter's
+// cutoff is past its control's range, so the knob shows the arrow.
+Patch(
+    version: 1,
+    metadata: Metadata(name: "Gallery panel"),
+    modules: [
+        PatchModule(id: 1, kind: "loom.osc.sine@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.filter.svf@1", params: {"cutoff": 5000.0}, position: Some((240.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.io.audio-out@1", position: Some((540.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.clock.transport@1", position: Some((540.0, 240.0))),
+    ],
+    cables: [
+        PatchCable(from: (1, "out"), to: (2, "in")),
+        PatchCable(from: (2, "lowpass"), to: (3, "in")),
+    ],
+    exposed: [
+        Exposed(name: "Cutoff", module: 2, param: "cutoff", range: Some((100.0, 1000.0))),
+        Exposed(name: "Resonance", module: 2, param: "resonance"),
+        Exposed(name: "Tempo", module: 4, param: "tempo"),
+    ],
+    panel: Some(Panel(
+        size: (14, 8),
+        widgets: [
+            Widget(kind: Knob, at: (1, 2), bind: "Cutoff"),
+            Widget(kind: Knob, at: (5, 2), bind: "Resonance"),
+            Widget(kind: Fader, at: (11, 1), bind: "Tempo"),
+        ],
+        frames: [Frame(at: (0, 0), size: (9, 6), title: Some("Filter"))],
+    )),
+)

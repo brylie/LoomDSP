@@ -174,7 +174,8 @@ impl App {
     pub(crate) fn update_live_values(&mut self, now: std::time::Instant) {
         let reduced = self.motion_reduced();
         let session = &mut self.session;
-        let scope = crate::scene::LiveScope::of(session.visible_controls.as_ref());
+        let shown = session.seen.controls();
+        let scope = crate::scene::LiveScope::of(shown.as_deref());
         if reduced {
             let faces: Vec<_> = crate::scene::modulated_faces(&session.controller, &session.hierarchy, scope).collect();
             for (id, index, moved) in faces {
@@ -229,11 +230,11 @@ impl App {
         );
     }
 
-    /// Says which tiles' displays are on screen, as the canvas reports. A
+    /// Says which tiles' displays are on screen in `view`, as it reports. A
     /// slot's tile shows its part's displays, which are kept under the part
     /// ([`App::visible_owners`]).
-    pub(crate) fn set_visible_displays(&mut self, ids: Vec<u32>) {
-        self.session.visible_displays = ids;
+    pub(crate) fn set_visible_displays(&mut self, view: crate::canvas::View, ids: Vec<u32>) {
+        self.session.seen.of_mut(view).displays = ids;
         self.darken_new_triggers();
     }
 

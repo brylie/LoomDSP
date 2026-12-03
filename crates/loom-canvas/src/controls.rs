@@ -101,12 +101,43 @@ pub struct WidgetValue {
     /// a veil of the tile's colour, and its hover text says why
     /// (sub-patches.md, Empty slots).
     pub dimmed: bool,
+    /// Set while the value is past an end of the control's travel: an arrow
+    /// at that end points past it (panels.md, Values on the front panel).
+    pub beyond: Option<Beyond>,
     /// The second value of an XY pad or a range. The fields above then hold
     /// the first value, and `text` holds both, as the widget says them.
     pub second: Option<PartValue>,
     /// A face: its curves, its handles' places, and its words
     /// (module-faces.md). `None` for every other widget.
     pub face: Option<crate::face::FaceValue>,
+}
+
+/// The end of a control's travel its value is past.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Beyond {
+    /// Below the lowest value the control can set.
+    Below,
+    /// Above the highest.
+    Above,
+}
+
+impl Beyond {
+    /// What a screen reader says of it.
+    pub fn words(self) -> &'static str {
+        match self {
+            Beyond::Below => "below the range",
+            Beyond::Above => "above the range",
+        }
+    }
+
+    /// What the hover text of a control that shows `value` says of it.
+    pub fn sentence(self, value: &str) -> String {
+        let side = match self {
+            Beyond::Below => "below",
+            Beyond::Above => "above",
+        };
+        format!("{value} is {side} this control's range.")
+    }
 }
 
 impl WidgetValue {
@@ -810,27 +841,10 @@ impl ControlGeometry {
                             style.surfaces.control_edge,
                             style.canvas.controls.body_edge,
                         ));
-                        // Three strokes, each narrower than the one above,
-                        // centred on the widest, the three centred on the
-                        // box's middle.
                         let controls = &style.canvas.controls;
-                        let [widest, stroke] = controls.arrow;
                         let arrow_x = box_rect.x + box_rect.width - controls.arrow_inset;
-                        let top = box_rect.center_y() - 1.5 * stroke;
-                        for step in 0..3u8 {
-                            let step = f32::from(step);
-                            let width = widest - step * controls.arrow_step;
-                            shapes.push(Shape::new(
-                                Rect::new(
-                                    Point::new(arrow_x + (widest - width) * 0.5, top + step * stroke),
-                                    Size::new(width, stroke),
-                                ),
-                                style.canvas.controls.arrow_radius,
-                                style.surfaces.text_dim,
-                                Color::TRANSPARENT,
-                                0.0,
-                            ));
-                        }
+                        let centre = Point::new(arrow_x + controls.arrow[0] * 0.5, box_rect.center_y());
+                        shapes.extend(arrow(centre, Pointing::Down, controls.arrow, style));
                     }
                     WidgetViewKind::Light => {
                         let b = position.clamp(0.0, 1.0);
@@ -1074,6 +1088,9 @@ impl ControlGeometry {
                         crate::face::build(rect, face, value, &bands, full, style, &mut picture);
                     }
                 }
+                if let Some(beyond) = values.get(module.id, index).and_then(|v| v.beyond) {
+                    shapes.extend(beyond_mark(&widget.kind, rect, beyond, style));
+                }
                 // Over the widget, since a scope or a readout fills its cell.
                 if widget.exposed {
                     shapes.push(exposed_mark(rect, style));
@@ -1226,6 +1243,78 @@ fn live_dot_centre(centre: Point, position: f32, style: &Style) -> Point {
         centre.x + knob.range_radius * angle.sin(),
         centre.y - knob.range_radius * angle.cos(),
     )
+}
+
+/// The way an arrow points.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Pointing {
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
+/// An arrow centred on `centre`: three strokes, each narrower than the one
+/// before it.
+fn arrow(centre: Point, pointing: Pointing, size: [f32; 2], style: &Style) -> [Shape; 3] {
+    let controls = &style.canvas.controls;
+    let [widest, stroke] = size;
+    let narrower = controls.arrow_step * widest / controls.arrow[0];
+    [0.0, 1.0, 2.0].map(|step| {
+        let width = widest - step * narrower;
+        let along = (step - 1.5) * stroke;
+        let (across, size) = (-width * 0.5, Size::new(width, stroke));
+        let (at, size) = match pointing {
+            Pointing::Down => (Point::new(across, along), size),
+            Pointing::Up => (Point::new(across, -along - stroke), size),
+            Pointing::Right => (Point::new(along, across), Size::new(stroke, width)),
+            Pointing::Left => (Point::new(-along - stroke, across), Size::new(stroke, width)),
+        };
+        Shape::new(
+            Rect::new(Point::new(centre.x + at.x, centre.y + at.y), size),
+            controls.arrow_radius,
+            style.surfaces.text_dim,
+            Color::TRANSPARENT,
+            0.0,
+        )
+    })
+}
+
+/// The arrow of a control whose value is past an end of its travel: beside
+/// that end of a knob's arc, outside its focus ring, on a fader's handle,
+/// and inside that edge of a number's box. Other controls have no travel to point past.
+fn beyond_mark(kind: &WidgetViewKind, rect: Rect, beyond: Beyond, style: &Style) -> Vec<Shape> {
+    let controls = &style.canvas.controls;
+    let (t, side, level) = match beyond {
+        Beyond::Below => (0.0, -1.0, (Pointing::Left, Pointing::Down)),
+        Beyond::Above => (1.0, 1.0, (Pointing::Right, Pointing::Up)),
+    };
+    let mut size = controls.arrow;
+    let (centre, pointing) = match kind {
+        // In the corner of the knob's two rows, which the ring's round
+        // corner leaves free.
+        WidgetViewKind::Knob { .. } => {
+            size = controls.knob_arrow;
+            let [widest, stroke] = size;
+            let away = 1.5 * GRID - 1.5 * stroke;
+            let centre = Point::new(
+                knob_centre(rect, style).x + side * away,
+                rect.y + 2.0 * GRID - 0.5 * widest,
+            );
+            (centre, level.0)
+        }
+        WidgetViewKind::Fader { vertical, .. } => {
+            let handle = fader_handle(rect, *vertical, t, style);
+            (handle.center(), if *vertical { level.1 } else { level.0 })
+        }
+        WidgetViewKind::Number { .. } => {
+            let area = number_box(rect, style);
+            let away = area.width * 0.5 - controls.arrow[0] * 0.5;
+            (Point::new(area.center_x() + side * away, area.center_y()), level.0)
+        }
+        _ => return Vec::new(),
+    };
+    arrow(centre, pointing, size, style).into()
 }
 
 /// The modulation dot of a control, if it shows one. A knob shows it only

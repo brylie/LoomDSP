@@ -1249,6 +1249,95 @@ fn a_frame_is_drawn_under_its_widgets() {
     assert_eq!(after.shapes[0].fill(), packed(Color::TRANSPARENT), "only a border");
 }
 
+/// A control whose value is past an end of its travel has an arrow at that
+/// end: three strokes that narrow as they point out (panels.md, Values on
+/// the front panel). A toggle has no travel, so it has none. The focus ring
+/// of a knob goes past its arrow, not through it.
+#[test]
+fn a_value_past_the_end_has_an_arrow_there() {
+    let style = &loom_style::DARK;
+    let scene = scene_with(vec![
+        (WidgetViewKind::Knob { steps: 0 }, 0),
+        (
+            WidgetViewKind::Fader {
+                vertical: true,
+                steps: 0,
+            },
+            4,
+        ),
+        (
+            WidgetViewKind::Number {
+                steps: 0,
+                key_step: 0.0,
+            },
+            8,
+        ),
+        (WidgetViewKind::Toggle, 12),
+    ]);
+    let module = &scene.modules()[0];
+    let build = |beyond| {
+        let mut values = PanelValues::default();
+        for index in 0..4 {
+            let value = WidgetValue {
+                beyond,
+                ..WidgetValue::default()
+            };
+            values.set(module.id, index, value);
+        }
+        let built = ControlGeometry::build(&scene, &values, crate::Steps::default(), style);
+        let rect = |shape: &Shape| {
+            let [x, y, width, height] = shape.rect();
+            Rect::new(Point::new(x, y), Size::new(width, height))
+        };
+        built.shapes.iter().map(rect).collect::<Vec<_>>()
+    };
+    let plain = build(None);
+    for beyond in [Beyond::Below, Beyond::Above] {
+        let drawn = build(Some(beyond));
+        let added: Vec<_> = drawn.iter().filter(|rect| !plain.contains(rect)).collect();
+        assert_eq!(added.len(), 9, "three strokes on three controls");
+        let out = if beyond == Beyond::Above { 1.0 } else { -1.0 };
+        for (strokes, index) in added.chunks(3).zip(0..) {
+            let centres: Vec<Point> = strokes.iter().map(|rect| rect.center()).collect();
+            // Up and down on the upright fader, left and right elsewhere.
+            let along = |p: &Point| if index == 1 { -p.y } else { p.x };
+            let across = |r: &Rect| if index == 1 { r.width } else { r.height };
+            for pair in [0, 1] {
+                assert!((along(&centres[pair + 1]) - along(&centres[pair])) * out > 0.0);
+                assert!(across(strokes[pair + 1]) < across(strokes[pair]));
+            }
+            let cell = module.widget_bounds(index).unwrap();
+            assert!(centres.iter().all(|&at| cell.contains(at)), "in its own cell");
+            if index == 0 {
+                // A knob's lies whole in its cell and outside the focus
+                // ring, whose outer edge is the ring's box and corners.
+                let (ring, radius) = focus_ring(&WidgetViewKind::Knob { steps: 0 }, cell, style);
+                let centre = ring.center();
+                let distance = |at: Point| {
+                    let x = ((at.x - centre.x).abs() - (ring.width / 2.0 - radius)).max(0.0);
+                    let y = (at.y - centre.y).abs() - (ring.height / 2.0 - radius);
+                    x.hypot(y.max(0.0)) - radius
+                };
+                for stroke in strokes {
+                    for x in [stroke.x, stroke.x + stroke.width] {
+                        for y in [stroke.y, stroke.y + stroke.height] {
+                            let at = Point::new(x, y);
+                            assert!(distance(at) >= 1.0, "{at:?} is clear of the ring");
+                            assert!(cell.expand(0.01).contains(at), "{at:?} is in its cell");
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // Its colour reads on what it is drawn on (WCAG 2.2, SC 1.4.11): the
+    // tile beside a knob, the body of a fader's handle and a number's box.
+    for behind in [style.surfaces.tile, style.surfaces.control_body] {
+        let contrast = loom_style::measure::contrast_ratio(style.surfaces.text_dim, behind);
+        assert!(contrast >= 3.0, "{contrast}");
+    }
+}
+
 /// A scene with one shape preview, and the values that draw `shape` and
 /// `live_shape` in it.
 fn one_preview(shape: Vec<f32>, live_shape: Vec<f32>) -> (Scene, PanelValues) {

@@ -15,17 +15,17 @@ impl App {
     }
 }
 
-/// The surface of the sub-patch tile `instance`: its designed panel, or one
+/// The surface of the sub-patch tile `instance`, or of the front panel: its
+/// designed panel, or one
 /// widget per exposed item in the order exposed, flowing left to right on
 /// the panel grid and wrapping at 12 units (panels.md, Default panels,
 /// Layout). Each widget has its surface name or its caption, and hover text
 /// that names the inner module and parameter it controls (panels.md, Exposed
 /// controls in a sub-patch). With nothing exposed the panel says so.
 pub fn surface_panel(graph: &Graph, hierarchy: &Hierarchy, instance: ModuleId) -> PanelView {
-    if hierarchy.definition_of(instance).is_none() {
+    let Some(path) = hierarchy.surface_path(instance).cloned() else {
         return empty_surface();
-    }
-    let path = hierarchy.path_of(instance);
+    };
     let widgets: Vec<WidgetView> = surface_widgets(hierarchy, instance)
         .filter_map(|(_, item)| Some((item, hierarchy.exposed_item(instance, item)?)))
         .map(|(item, exposed)| surface_widget(graph, hierarchy, instance, &path, item, exposed))
@@ -57,9 +57,16 @@ fn surface_widget(
     let further = hierarchy
         .exposure_of(instance, &exposed.outward())
         .map(|(_, name)| name);
-    let note = match &further {
-        Some(name) => format!("{does} {inner}. Exposed as {name}"),
-        None => format!("{does} {inner}"),
+    let target = item_target(graph, hierarchy, instance, item);
+    let limit = target
+        .as_ref()
+        .and_then(|target| front_limit_of(hierarchy, instance, &exposed.name, &target.spec));
+    let note = match (&further, limit) {
+        (Some(name), Some(limit)) => {
+            format!("{does} {inner}. Exposed as {name}. {}", limited_by_front_panel(&limit))
+        }
+        (Some(name), None) => format!("{does} {inner}. Exposed as {name}"),
+        (None, _) => format!("{does} {inner}"),
     };
     // Bound to an empty slot's role parameter: it says why it does
     // nothing (sub-patches.md, Empty slots).
@@ -84,10 +91,7 @@ fn surface_widget(
             zero: display.map_or(0.0, |display| display.range.zero()),
             clips: exposed.item.kind == ItemKind::Output,
         },
-        kind => {
-            let target = item_target(graph, hierarchy, instance, item);
-            view_kind(kind, target.as_ref().map(|t| &t.spec))
-        }
+        kind => view_kind(kind, target.as_ref().map(|t| &t.spec)),
     };
     WidgetView {
         // The peak hold readout of a meter on an output takes its caption's
@@ -135,6 +139,11 @@ fn empty_surface() -> PanelView {
         }],
         ..PanelView::default()
     }
+}
+
+/// True for the panel of a surface that shows nothing.
+pub(crate) fn shows_nothing(panel: &PanelView) -> bool {
+    *panel == empty_surface()
 }
 
 /// Places `widgets` as the designed panel `panel` does, with its labels and

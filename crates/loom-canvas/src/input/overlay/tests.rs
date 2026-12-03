@@ -323,7 +323,7 @@ fn learn_marks_keep_their_width() {
     let scene = pair();
     let none = BTreeSet::new();
     let learn = LearnView {
-        armed: Some((1, 0)),
+        armed: [(1, 0)].into(),
         ..LearnView::default()
     };
     let model = CanvasModel::new(&scene, &none).learn(Some(&learn));

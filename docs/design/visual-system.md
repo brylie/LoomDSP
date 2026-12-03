@@ -313,13 +313,13 @@ The toolbar shows the patch name, then its buttons in groups, with wider space b
 | Add | Add module |
 | Play | Hold note, Panic |
 | Edit | Undo, Redo |
-| Setup | MIDI learn, Preferences |
+| Setup | MIDI learn, Panel, Map, Preferences |
 
-No toolbar button is primary unless a mode is on (MIDI learn while learning). Panic is danger.
+No toolbar button is primary unless a mode is on. Two modes can be on at once, so each may be: MIDI learn while learning, Panel while the [Panel pane](panels.md#the-panel-pane) is open. Panic is danger.
 
 Inside a sub-patch, the breadcrumb sits under the toolbar: "Patch", then one entry per level, with "›" between them, each a plain button that opens its level ([sub-patches](sub-patches.md)). The toolbar and the breadcrumb take their heights from `style::TOOLBAR_HEIGHT` and `style::BREADCRUMB_HEIGHT`.
 
-**The window's minimum size** ([#948](https://github.com/brylie/LoomDSP/issues/948); [#495](https://github.com/brylie/LoomDSP/issues/495), Part 3). The window has a minimum width and height. At the minimum width the whole toolbar fits in its one row with its widest set of buttons, inside a sub-patch, where Save to library joins the File group; a test checks it there and at the top level. The minimum height leaves room for the toolbar, the breadcrumb, the status bar, and some canvas. So no toolbar button is ever cut, and Panic shows at every size the window can take. The patch name gives way first: it shrinks to `chrome.window.title_min` (120 px) and is cut, and its hover text, what a screen reader hears, and the window's title keep the whole name, so no name can push a button out. The minimum width is the toolbar's widest set, measured with the window's own typesetter on its first layout: every button as inside a sub-patch, the longer of Hold note's two labels, the paddings and gaps, and the name at its least. It is never less than `chrome.window.min_width` (1200 px), the floor. The minimum height is `chrome.window.min_height` (300 px): the three bars, 96 px, and 204 px of canvas. Implemented with #948, 2026-11-30. With macOS's system font the widest set measures 1260 px. *Why measured:* text is set in the system font, and system fonts differ in width, so a fixed number either cuts the toolbar on a wider font or wastes room on a narrower one; the floor keeps the window from getting smaller than the layout is designed for. *Why:* with no minimum, a narrow window cuts the toolbar from the right: at 800 × 600 Undo, Redo, MIDI learn, and Preferences go, and at 640 × 480 Hold note and Panic too, so a player using the pointer loses the control that silences the patch.
+**The window's minimum size** ([#948](https://github.com/brylie/LoomDSP/issues/948); [#495](https://github.com/brylie/LoomDSP/issues/495), Part 3). The window has a minimum width and height. At the minimum width the whole toolbar fits in its one row with its widest set of buttons, inside a sub-patch, where Save to library joins the File group; a test checks it there and at the top level. The minimum height leaves room for the toolbar, the breadcrumb, the status bar, and some canvas. So no toolbar button is ever cut, and Panic shows at every size the window can take. The patch name gives way first: it shrinks to `chrome.window.title_min` (120 px) and is cut, and its hover text, what a screen reader hears, and the window's title keep the whole name, so no name can push a button out. The minimum width is the toolbar's widest set, measured with the window's own typesetter on its first layout: every button as inside a sub-patch, the longer of Hold note's two labels, the paddings and gaps, and the name at its least. It is never less than `chrome.window.min_width` (1200 px), the floor. The minimum height is `chrome.window.min_height` (300 px): the three bars, 96 px, and 204 px of canvas. Implemented with #948, 2026-11-30. With macOS's system font the widest set measures about 1316 px. *Why measured:* text is set in the system font, and system fonts differ in width, so a fixed number either cuts the toolbar on a wider font or wastes room on a narrower one; the floor keeps the window from getting smaller than the layout is designed for. *Why:* with no minimum, a narrow window cuts the toolbar from the right: at 800 × 600 Undo, Redo, MIDI learn, and Preferences go, and at 640 × 480 Hold note and Panic too, so a player using the pointer loses the control that silences the patch.
 
 ### Knobs
 
@@ -850,6 +850,7 @@ The contrast and colour-difference tests read the tokens the export reads, throu
 - one tile at each level-of-detail step;
 - the jack states: each signal type hollow and filled, with and without the activity ring, on a hovered row and on a focused row;
 - selection and focus, alone and together, on a tile, and a selected cable (a cable takes no keyboard focus in M2.5, [Selection and focus](#selection-and-focus));
+- the open [Panel pane](panels.md#the-panel-pane), with a focused knob whose value is past its range;
 - a patch of three tiles with cables and a modulation assignment;
 - the inspector for a selected module.
 
@@ -883,7 +884,7 @@ Both are plain data and need no GPU, so they gate on every CI job, the same on e
 
 **The gallery** is `crates/loom-app/src/gallery_tests.rs`, with one reference per view in `crates/loom-app/gallery/`. `LOOM_UPDATE_GALLERY=1 cargo test -p loom-app gallery_tests` writes them.
 
-- **How a view is built.** It opens one of the gallery's patches (`examples/dev/gallery-faces.ron`, `gallery-jacks.ron`, `gallery-three.ron`) or the test widgets patch. It lays out with the recording painter's fixed text measure (`Ui::with_fixed_text`), points the canvas with a level's camera, and runs the engine a fixed number of frames, feeding its readings to the app straight from the monitor at the harness's own time. It then records every layer's paint list and the canvas frame (`CanvasFrame::record`, built by `CanvasInput::drawing` with no GPU).
+- **How a view is built.** It opens one of the gallery's patches (`examples/dev/gallery-faces.ron`, `gallery-jacks.ron`, `gallery-three.ron`, `gallery-panel.ron`) or the test widgets patch. It lays out with the recording painter's fixed text measure (`Ui::with_fixed_text`), points the canvas with a level's camera, and runs the engine a fixed number of frames, feeding its readings to the app straight from the monitor at the harness's own time. It then records every layer's paint list and the canvas frame (`CanvasFrame::record`, built by `CanvasInput::drawing` with no GPU).
 - **The views**, 24 of them:
   - `widgets`;
   - `buttons` (each role normal and turned off), `buttons-focus`, and each role hovered and pressed;

@@ -8,7 +8,9 @@ use crate::a11y::tree::{list_id, tile_id};
 use crate::inspector::ids::{Kind, row};
 use crate::ui_test::{A11yNode, A11yTree, Ui};
 use accesskit::{Action, Role};
-use loom_core::ModuleId;
+use loom_core::{ModuleId, ModuleNames};
+use loom_patch::FRONT_PANEL;
+use loom_ui_core::{Key, Modifiers};
 
 /// Voice Spread's module ID in `polysynth.ron`.
 const SPREAD: u32 = 2;
@@ -102,7 +104,8 @@ fn a_screen_reader_finds_the_voice_controls_on_the_polysynth() {
     assert_eq!(amount.number(), Some(0.0003));
     assert_eq!(amount.numeric_step(), Some(0.0002));
     assert_eq!(shown_text(&ui, SPREAD, "amount"), "0.0003");
-    assert_eq!(amount.description(), Some("0.0003"));
+    let limit = "The front panel limits it to 0.0000 to 0.0030";
+    assert_eq!(amount.description(), Some(format!("0.0003. {limit}").as_str()));
     assert!(amount.offers(Action::Increment));
     assert_eq!(options(&mut ui, SPREAD, "Mode"), ["Even", "Series", "Random"]);
     assert_eq!(
@@ -128,7 +131,7 @@ fn a_screen_reader_finds_the_voice_controls_on_the_polysynth() {
     let tree = ui.a11y_tree();
     assert_eq!(
         tile_control(&tree, SPREAD, "Amount").description(),
-        Some(shown.as_str())
+        Some(format!("{shown}. {limit}").as_str())
     );
 }
 
@@ -325,4 +328,220 @@ fn midi_notes_mode_says_the_choice_it_plays() {
     ui.redraw();
     let tree = ui.a11y_tree();
     assert_eq!(chosen(tile_control(&tree, note.0, "Mode")), "Legato");
+}
+
+/// The front panel's knobs, in order: the name, the module and parameter it
+/// turns, and what it reads as the patch opens.
+const KNOBS: [(&str, u32, &str, &str); 6] = [
+    ("Detune", SPREAD, "amount", "10%"),
+    ("Cutoff", 7, "cutoff", "1.2 kHz"),
+    ("Resonance", 7, "resonance", "0.400"),
+    ("LFO rate", 5, "rate", "0.25 Hz"),
+    ("LFO depth", 6, "gain", "50%"),
+    ("Release", 8, "release", "1.20 s"),
+];
+
+/// The value of `param` of module `id`.
+fn value(ui: &Ui, id: u32, param: &str) -> f32 {
+    let node = ui
+        .app()
+        .session
+        .controller
+        .graph()
+        .node(ModuleId(id))
+        .expect("the module");
+    node.params[node.parameter_index(param).expect("the parameter")]
+}
+
+/// `polysynth.ron` in a window, with the Panel pane open.
+fn panel() -> Ui {
+    let mut ui = Ui::open("polysynth.ron");
+    let _ = ui.redraw();
+    ui.send(crate::Message::TogglePane);
+    let _ = ui.redraw();
+    ui
+}
+
+/// The polysynth opens with nothing to put right, and its front panel shows
+/// the 6 knobs in one row, each with its value, in the order Tab visits them
+/// (#795).
+#[test]
+fn the_polysynth_has_a_front_panel_of_six_knobs() {
+    let mut ui = panel();
+    assert!(ui.app().alerts.kept().is_empty(), "no repair");
+    assert_eq!(ui.app().ui_snapshot().status, "Panel, 6 items");
+    // The header names the patch as the toolbar does.
+    assert_eq!(ui.app().pane_title(), format!("Panel: {}", ui.app().patch_name()));
+    assert_eq!(ui.app().patch_name(), "polysynth.ron");
+    let shown = ui.app().ui_snapshot().pane.expect("the pane");
+    let knobs: Vec<_> = shown
+        .tile
+        .widgets
+        .iter()
+        .map(|w| (w.label.as_str(), w.text.as_str()))
+        .collect();
+    assert_eq!(knobs, KNOBS.map(|(name, _, _, text)| (name, text)));
+    let rows: Vec<f32> = KNOBS.iter().map(|(name, ..)| ui.pane_control(name).y).collect();
+    assert!(rows.iter().all(|y| *y == rows[0]), "one row: {rows:?}");
+    let mut visited = Vec::new();
+    ui.send(crate::Message::EnterPane { back: false });
+    for _ in KNOBS {
+        let _ = ui.redraw();
+        visited.push(ui.a11y_tree().focused().name().unwrap_or_default().to_string());
+        let _ = ui.tap(Key::Tab, Modifiers::NONE);
+    }
+    assert_eq!(visited, KNOBS.map(|(name, ..)| name));
+}
+
+/// Expose on a designed front panel puts a knob of its own on it, clear of
+/// the others, as one undo step, and the file keeps it.
+#[test]
+fn expose_puts_a_seventh_knob_on_the_designed_panel() {
+    let folder = loom_test::TempDir::new("seventh-knob");
+    let path = folder.0.join("seven.ron");
+    let mut ui = panel();
+    let design = |ui: &Ui| {
+        let hierarchy = &ui.app().session.hierarchy;
+        hierarchy.panel_of(FRONT_PANEL).cloned().expect("a designed panel")
+    };
+    let before = design(&ui);
+    let node = ui.app().session.controller.graph().node(ModuleId(8)).expect("it");
+    let attack = node.parameter_index("attack").expect("its attack");
+    ui.app_mut().expose(8, attack);
+    let _ = ui.redraw();
+    assert_eq!(ui.app().ui_snapshot().status, "Attack added to the panel");
+    let after = design(&ui);
+    let (attack, six): (Vec<_>, Vec<_>) = after.widgets.iter().cloned().partition(|w| w.bind == "Attack");
+    assert_eq!(attack.len(), 1);
+    assert_eq!(six, before.widgets, "the six stay where they are");
+    let tile = ui.app().session.pane.scene.modules()[0].clone();
+    let shown = tile.panel.widgets.iter().position(|widget| widget.label == "Attack");
+    let shown = shown.expect("Attack is on the panel");
+    let place = tile.widget_bounds(shown).expect("a place");
+    for index in (0..7).filter(|index| *index != shown) {
+        let other = tile.widget_bounds(index).expect("a place");
+        assert!(place.intersection(other).is_none(), "{place:?} {other:?}");
+    }
+    assert_eq!(value(&ui, 8, "attack"), 0.25);
+    ui.send(crate::Message::Undo);
+    assert_eq!(design(&ui), before);
+    ui.send(crate::Message::Redo);
+    assert_eq!(design(&ui), after);
+    assert!(ui.app_mut().write_to(path.clone()));
+    assert!(ui.app_mut().replace(crate::Source::File(&path)));
+    assert!(ui.app().alerts.kept().is_empty(), "nothing to put right");
+    assert_eq!(design(&ui), after);
+}
+
+/// Each knob on the front panel turns its module's parameter, by a drag and
+/// by a screen reader's step.
+#[test]
+fn each_front_panel_knob_turns_its_parameter() {
+    let mut ui = panel();
+    for (name, module, param, _) in KNOBS {
+        let before = value(&ui, module, param);
+        let at = ui.pane_control(name);
+        ui.drag(at, loom_ui_core::Point::new(at.x, at.y - 10.0), 4);
+        let turned = value(&ui, module, param);
+        assert!(turned > before, "{name}: a drag up raises it");
+        let snapshot = ui.app().ui_snapshot();
+        let widget = KNOBS.iter().position(|knob| knob.0 == name).expect("listed");
+        let id = ui
+            .app()
+            .a11y_widget_ids(&snapshot)
+            .get(FRONT_PANEL.0, widget)
+            .expect("a UI ID")
+            .clone();
+        ui.a11y_action(&id, Action::Decrement);
+        assert!(value(&ui, module, param) < turned, "{name}: a step down lowers it");
+    }
+}
+
+/// The pane is as wide as its panel and its scrollbar's gutter, up to half
+/// the window, and leaves the canvas 400 pixels: each rule in turn, and exactly.
+#[test]
+fn the_pane_is_as_wide_as_its_panel_with_room_for_the_canvas() {
+    let mut ui = panel();
+    let panel = ui.app().session.pane.scene.panel_area().expect("a panel").width;
+    let width = |ui: &mut Ui, zoom: f32, window: f32| {
+        ui.resize(window, 760.0);
+        let _ = ui.redraw();
+        ui.zoom_canvas(zoom);
+        let drawn = ui.pane().expect("the pane").camera.zoom;
+        assert!((drawn - zoom).abs() < 1e-3, "{drawn}");
+        (ui.pane().expect("the pane").bounds.width, ui.canvas().bounds.width)
+    };
+    let (pane, canvas) = width(&mut ui, 1.0, 1600.0);
+    let gutter = crate::style::scroll_gutter();
+    assert!((pane - gutter - panel).abs() <= 1.0, "as wide as its panel: {pane}");
+    assert!(canvas > crate::style::CANVAS_MIN);
+    let (pane, _) = width(&mut ui, 2.0, 1600.0);
+    assert_eq!(pane, 800.0, "half the window");
+    let (pane, canvas) = width(&mut ui, 2.0, 1300.0);
+    assert_eq!(canvas, crate::style::CANVAS_MIN, "the canvas keeps its room");
+    assert!(pane < 650.0, "so the pane has less than half: {pane}");
+    let (pane, canvas) = width(&mut ui, 2.0, crate::style::WINDOW_MIN.width);
+    assert_eq!(canvas, crate::style::CANVAS_MIN, "also in the least window");
+    assert!(pane >= crate::style::PANE_MIN);
+}
+
+/// At 200% zoom no two labels or frame titles on the panel overlap, as they
+/// are drawn.
+#[test]
+fn the_front_panels_labels_do_not_overlap_at_200_percent() {
+    let mut ui = panel();
+    ui.resize(2200.0, 900.0);
+    let _ = ui.redraw();
+    ui.zoom_canvas(2.0);
+    assert!((ui.pane().expect("the pane").camera.zoom - 2.0).abs() < 1e-3);
+    let texts = ui.pane_text();
+    assert_eq!(texts.len(), KNOBS.len() + 2, "{texts:?}");
+    for (i, (a, at)) in texts.iter().enumerate() {
+        for (b, other) in &texts[i + 1..] {
+            assert!(at.intersection(*other).is_none(), "{a} {at:?} and {b} {other:?}");
+        }
+    }
+}
+
+/// The labels on the front panel are drawn whole, frame titles too, and a
+/// screen reader meets the frames as groups around their knobs.
+#[test]
+fn the_front_panels_labels_read_well() {
+    let mut ui = panel();
+    let texts = ui.pane_text();
+    for label in KNOBS.map(|(name, ..)| name).into_iter().chain(["Filter", "Sweep"]) {
+        assert!(
+            texts.iter().any(|(text, _)| text == label),
+            "`{label}` is whole: {texts:?}"
+        );
+    }
+    let tree = ui.a11y_tree();
+    let panel = tree.node_by_id(&crate::pane::controls_id());
+    for (frame, knobs) in [
+        ("Filter", ["Cutoff", "Resonance"]),
+        ("Sweep", ["LFO rate", "LFO depth"]),
+    ] {
+        let group = panel.node(frame);
+        assert_eq!(group.role(), Role::Group);
+        let inside: Vec<_> = group
+            .children()
+            .iter()
+            .filter_map(|node| node.name().map(str::to_string))
+            .collect();
+        assert_eq!(inside, knobs, "{frame}");
+    }
+    let detune = panel.node("Detune");
+    assert_eq!((detune.role(), detune.description()), (Role::Slider, Some("10%")));
+}
+
+/// The front panel's text in the file is what the app saves: opening and
+/// saving changes nothing in it.
+#[test]
+fn the_front_panel_is_saved_as_it_was_read() {
+    let ui = Ui::open("polysynth.ron");
+    let file = std::fs::read_to_string(crate::ui_test::example_path("polysynth.ron")).expect("the example");
+    let read = loom_patch::Patch::from_ron(&file).expect("the example reads");
+    let saved = ui.app().current_patch();
+    assert_eq!(saved.exposed, read.exposed);
+    assert_eq!(saved.panel, read.panel);
 }

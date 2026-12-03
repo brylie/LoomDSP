@@ -24,6 +24,7 @@
 //!   `target/gallery`. The Gallery job in CI attaches them; they are never
 //!   compared.
 
+use crate::canvas::View as PatchView;
 use crate::preferences::{Preferences, ReducedMotion};
 use crate::ui_test::Ui;
 use crate::{App, Args};
@@ -222,16 +223,16 @@ fn painted_line(painted: &Painted) -> String {
 
 /// A frame's instance data as lines: its camera and background, then each
 /// item of each list, its colour quads as hex and its other numbers as
-/// they are.
-fn frame_lines(record: &FrameRecord, lines: &mut Vec<String>) {
+/// they are. `view` names the view of the patch it is the frame of.
+fn frame_lines(view: &str, record: &FrameRecord, lines: &mut Vec<String>) {
     let [x, y, zoom] = record.camera;
-    lines.push(format!("canvas.camera {x} {y} {zoom}"));
+    lines.push(format!("{view}.camera {x} {y} {zoom}"));
     let [r, g, b, a] = record.background;
-    lines.push(format!("canvas.background {}", hex(Color { r, g, b, a })));
-    lines.push(format!("canvas.cable_dim {}", record.cable_dim));
+    lines.push(format!("{view}.background {}", hex(Color { r, g, b, a })));
+    lines.push(format!("{view}.cable_dim {}", record.cable_dim));
     for list in &record.lists {
         for item in &list.items {
-            let mut line = format!("canvas.{}", list.name);
+            let mut line = format!("{view}.{}", list.name);
             for (index, quad) in item.chunks(4).enumerate() {
                 if list.colours.contains(&index) && quad.len() == 4 {
                     line.push(' ');
@@ -271,14 +272,22 @@ fn record_selecting(g: &mut Gallery, cables: &[usize]) -> Recording {
         }
         lines.extend(painted.iter().map(|item| format!("{layer:?} {}", painted_line(item))));
     }
-    // The canvas's own text, which the window paints over its frame.
-    for painted in g.ui.canvas_text(cables) {
-        if let Painted::Text { text, run } | Painted::Spans { text, run, .. } = &painted {
-            runs.push((text.clone(), run.colour));
+    // Each view of the patch: its own text, which the window paints over its
+    // frame, then the frame.
+    for (view, text_name, name) in [
+        (PatchView::Canvas, "Canvas.text", "canvas"),
+        (PatchView::Pane, "Pane.text", "pane"),
+    ] {
+        for painted in g.ui.view_text(view, cables).unwrap_or_default() {
+            if let Painted::Text { text, run } | Painted::Spans { text, run, .. } = &painted {
+                runs.push((text.clone(), run.colour));
+            }
+            lines.push(format!("{text_name} {}", painted_line(&painted)));
         }
-        lines.push(format!("Canvas.text {}", painted_line(&painted)));
+        if let Some(frame) = g.ui.view_frame(view, cables) {
+            frame_lines(name, &frame.record(), &mut lines);
+        }
     }
-    frame_lines(&g.ui.canvas_frame_selecting(cables).record(), &mut lines);
     Recording { lines, runs }
 }
 
@@ -789,6 +798,30 @@ fn views() -> Vec<View> {
                 record(g)
             },
         },
+        View {
+            name: "panel",
+            shows: &["the Panel pane", "a value past the range, on a focused knob"],
+            patch: Some("gallery-panel.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                g.ui.send(crate::Message::TogglePane);
+                // A window draws before the next key, so the canvas frames
+                // its patch beside the pane. Where Ctrl is the shortcut key,
+                // Ctrl+Tab reaches the canvas, and then it keeps its view.
+                let _ = g.ui.redraw();
+                // By keys, so the ring shows.
+                for _ in 0..4 {
+                    if !g.ui.app().view_has_focus(PatchView::Pane) {
+                        let _ = g.ui.tap(Key::Tab, Modifiers::CONTROL);
+                    }
+                }
+                let _ = g.ui.redraw();
+                let beyond = g.ui.app().ui_snapshot().pane.expect("the pane").tile.widgets[0].beyond;
+                assert_eq!(beyond, Some("above the range"), "the patch is open");
+                record(g)
+            },
+        },
     ];
     for (role, name) in ROLES {
         let _ = role;
@@ -1144,6 +1177,8 @@ fn the_gallery_holds_every_view_in_every_vision() {
         "the inspector",
         "a face's handle focused",
         "an inspector field focused",
+        "the Panel pane",
+        "a value past the range, on a focused knob",
     ];
     let views = views();
     for need in required {

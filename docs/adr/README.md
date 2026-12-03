@@ -107,6 +107,8 @@ Some older ADRs use `Refines` where a sentence stopped holding, such as ADR-0041
 | [0055](0055-a-face-handle-steps-as-its-knob-twin.md) | A face handle steps as its knob twin | Accepted |
 | [0056](0056-the-header-shows-no-family-word.md) | The header shows no family word | Accepted |
 | [0057](0057-tile-geometry-is-fixed-by-the-dark-style.md) | Tile geometry is fixed by the dark style | Accepted |
+| [0058](0058-the-front-panel-is-a-reserved-tile-id.md) | The front panel is a reserved tile id | Accepted |
+| [0059](0059-the-panel-pane-hosts-a-second-canvas.md) | The Panel pane hosts a second canvas | Accepted |
 | [0060](0060-loaded-audio-keeps-its-original.md) | Loaded audio keeps its original, and reserves only what it holds | Accepted |
 | [0061](0061-our-own-audio-codecs.md) | Our own audio codecs, in `loom-codecs` | Accepted |
 | [0063](0063-audio-in-a-patch-is-flac.md) | Audio in a patch is FLAC, 16 or 24 bits for now | Accepted |

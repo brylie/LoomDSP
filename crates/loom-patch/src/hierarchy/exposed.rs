@@ -50,16 +50,16 @@ impl Hierarchy {
     /// Every item the tile `instance` exposes, in the order exposed. Empty
     /// for a tile that is not an instance.
     pub fn exposed_items(&self, instance: ModuleId) -> impl Iterator<Item = (ItemIndex, &Exposed)> {
-        self.definition_of(instance)
-            .into_iter()
-            .flat_map(|d| d.exposed.iter())
+        self.surface_path(instance)
+            .map_or(&[][..], |level| self.surface_items(level))
+            .iter()
             .enumerate()
             .map(|(index, exposed)| (ItemIndex(index), exposed))
     }
 
     /// The item `index` of the tile `instance`.
     pub fn exposed_item(&self, instance: ModuleId, index: ItemIndex) -> Option<&Exposed> {
-        self.definition_of(instance)?.exposed.get(index.0)
+        self.surface_items(self.surface_path(instance)?).get(index.0)
     }
 
     /// The place of the item called `name` on the tile `instance`.
@@ -91,8 +91,8 @@ impl Hierarchy {
 
     /// The empty slot that prevents the surface widget from reaching a parameter.
     pub fn exposed_empty_slot(&self, instance: ModuleId, index: ItemIndex) -> Option<ModuleId> {
-        let path = self.ids.path_of(instance)?;
-        let exposed = self.definition_at(path)?.exposed.get(index.0)?;
+        let path = self.surface_path(instance)?;
+        let exposed = self.surface_items(path).get(index.0)?;
         match self.binding(path, exposed)? {
             Binding::EmptySlot(slot) => Some(slot),
             Binding::Parameter(_) => None,
@@ -189,9 +189,8 @@ impl Hierarchy {
     /// stands for, or `None` when the tile is not an instance or has no
     /// such entry.
     pub fn exposed_target(&self, instance: ModuleId, index: ItemIndex) -> Option<ExposedTarget> {
-        let path = self.ids.path_of(instance)?;
-        let definition = self.definition_at(path)?;
-        let exposed = definition.exposed.get(index.0)?;
+        let path = self.surface_path(instance)?;
+        let exposed = self.surface_items(path).get(index.0)?;
         let (module, param) = self.resolve_exposed(path, exposed)?;
         Some(ExposedTarget {
             module,
@@ -202,12 +201,11 @@ impl Hierarchy {
 
     /// The instance tile one level up that exposes `item` of the tile
     /// `member` (a module's, or a nested instance's by its exposed name),
-    /// and the name it has on that surface. `None` at the top level or when
-    /// it is not exposed.
+    /// and the name it has on that surface. For a tile at the top level it
+    /// is [`FRONT_PANEL`]. `None` when it is not exposed.
     pub fn exposure_of(&self, member: ModuleId, item: &ItemRef) -> Option<(ModuleId, String)> {
         let path = self.ids.path_of(member)?;
         let level = path.parent()?;
-        let definition = self.definition_at(&level)?;
         // A slot's part is exposed through the slot, by the role's name.
         let (lid, item) = match item.as_param() {
             Some(param) => {
@@ -216,13 +214,14 @@ impl Hierarchy {
             }
             None => (path.last(), item.clone()),
         };
-        let entry = definition.exposed.iter().find(|e| e.module == lid && e.item == item)?;
-        Some((self.ids.get(&level)?, entry.name.clone()))
+        let mut entries = self.surface_items(&level).iter();
+        let entry = entries.find(|e| e.module == lid && e.item == item)?;
+        Some((self.surface_tile(&level)?, entry.name.clone()))
     }
 
     /// The outermost surface that exposes `param` of the tile `member`,
-    /// through every level above it: that instance tile and the index of
-    /// its surface item. `None` when nothing exposes it.
+    /// through every level above it: that instance tile, or
+    /// [`FRONT_PANEL`], and the index of its surface item. `None` when nothing exposes it.
     pub fn outermost_surface(&self, member: ModuleId, param: &str) -> Option<(ModuleId, ItemIndex)> {
         let mut found = None;
         let mut at = (member, param.to_string());
@@ -253,19 +252,20 @@ impl Hierarchy {
         Some((self.ids.get(&instance)?, ItemIndex(index)))
     }
 
-    /// Exposes `item` of the member `member` of the definition at `level`
-    /// on that definition's surface (sub-patches.md, Exposing). The member
+    /// Exposes `item` of the member `member` of `level` on the surface of
+    /// that level (sub-patches.md, Exposing): a sub-patch's, or at the top
+    /// the patch's front panel. The member
     /// is a module, or a nested instance, whose exposed names are its
     /// items. Returns the surface name: the item's label, with the member's
     /// name in front when that is taken, made unique. An
-    /// item already exposed keeps its name and nothing changes. Refused at
-    /// the top level, for a port, for a transient parameter, for a display
+    /// item already exposed keeps its name and nothing changes. Refused for
+    /// a port, for a transient parameter, for a display
     /// inside a slot or with no widget, and for a name the member does not
     /// have. The caller syncs and commits.
     pub fn expose(&mut self, graph: &Graph, level: &ModulePath, member: u32, item: &ItemRef) -> Result<String, String> {
-        let Some(key) = self.instances.get(level).map(|i| i.key.clone()) else {
-            return Err(EXPOSE_INSIDE_ONLY.to_string());
-        };
+        if !level.is_root() && !self.instances.contains_key(level) {
+            return Err(EXPOSE_NO_LEVEL.to_string());
+        }
         let Some(param) = item.as_param() else {
             let label = self.display_label(graph, level, member, item)?;
             self.check_room(graph, level, member, item)?;
@@ -276,7 +276,7 @@ impl Hierarchy {
                 item: item.clone(),
                 range: None,
             };
-            return Ok(self.expose_on(&key, wanted, tile, Stored::default()));
+            return Ok(self.expose_at(level, wanted, tile, Stored::default()));
         };
         // A slot's part is exposed through the slot, by the role's name;
         // a parameter only the part has is refused (sub-patches.md, Slots).
@@ -380,7 +380,16 @@ impl Hierarchy {
             item,
             range: None,
         };
-        Ok(self.expose_on(&key, wanted, tile, stored))
+        Ok(self.expose_at(level, wanted, tile, stored))
+    }
+
+    /// Exposes `wanted` on the surface of `level`, which has been checked.
+    /// The front panel keeps no stored value: the module has it.
+    fn expose_at(&mut self, level: &ModulePath, wanted: Exposed, tile: Option<String>, stored: Stored) -> String {
+        match self.instances.get(level).map(|i| i.key.clone()) {
+            Some(key) => self.expose_on(&key, wanted, tile, stored),
+            None => add_item(&mut self.top.exposed, wanted, tile),
+        }
     }
 
     /// The name the tile of the member `member` of `level` shows, which goes
@@ -507,7 +516,7 @@ impl Hierarchy {
             }
         };
         if parent.is_root() {
-            follow(&mut self.top_exposed);
+            follow(&mut self.top.exposed);
             return;
         }
         let Some(key) = self.instances.get(&parent).map(|i| i.key.clone()) else {
@@ -522,32 +531,68 @@ impl Hierarchy {
         }
     }
 
-    /// Takes `item` of the member `member` off the surface of the
-    /// definition at `level`, and off every surface above that re-exposed
+    /// Takes `item` of the member `member` off the surface of `level`,
+    /// and off every surface above that re-exposed
     /// it. Exposures below, inside a nested member, stay. Returns whether
     /// it was exposed. The caller removes the assignments that reached it
     /// from other levels, syncs, and commits.
     pub fn unexpose(&mut self, level: &ModulePath, member: u32, item: &ItemRef) -> bool {
-        let exposed = self
-            .definition_at(level)
-            .is_some_and(|d| d.exposed.iter().any(|e| e.module == member && e.item == *item));
+        let mut items = self.surface_items(level).iter();
+        let exposed = items.any(|e| e.module == member && e.item == *item);
         if exposed {
             self.drop_exposed(level, member, Some(std::slice::from_ref(item)));
         }
         exposed
     }
 
-    /// Drops the enclosing definition's exposed entries that name `member`
-    /// (all of them, or only those on `items`), and the entries above that
-    /// re-exposed them, level by level.
+    /// [`Hierarchy::unexpose`] for the one item called `name`. A file can
+    /// expose the same parameter or display under two names, and the other
+    /// one stays.
+    pub fn unexpose_name(&mut self, level: &ModulePath, name: &str) -> bool {
+        let entry = |e: &&Exposed| e.name == name;
+        let Some(gone) = self.surface_items(level).iter().find(entry).cloned() else {
+            return false;
+        };
+        let same = |e: &&Exposed| e.module == gone.module && e.item == gone.item;
+        let others = self.surface_items(level).iter().filter(same).count() > 1;
+        if others {
+            self.drop_entries(level, &|e| e.name == name);
+        } else {
+            self.drop_exposed(level, gone.module, Some(std::slice::from_ref(&gone.item)));
+        }
+        true
+    }
+
+    /// Drops the entries on the surface of `level` that name `member` (all
+    /// of them, or only those on `items`), and the entries above that
+    /// re-exposed them, level by level, the front panel's last, with the
+    /// values stored for them.
     pub(super) fn drop_exposed(&mut self, level: &ModulePath, member: u32, items: Option<&[ItemRef]>) {
+        self.drop_entries(level, &|e| {
+            e.module == member && items.is_none_or(|items| items.contains(&e.item))
+        });
+        let key = self.instances.get(level).map(|i| i.key.clone());
+        if let Some(definition) = key.and_then(|key| self.definitions.get_mut(&key)) {
+            definition.defaults.retain(|(m, param), _| {
+                !(*m == member && items.is_none_or(|items| items.contains(&ItemRef::param(param))))
+            });
+        }
+    }
+
+    /// Drops the entries on the surface of `level` that `goes` picks, and
+    /// the entries above that re-exposed them, level by level. The values
+    /// stored for them at `level` stay.
+    fn drop_entries(&mut self, level: &ModulePath, goes: &dyn Fn(&Exposed) -> bool) {
+        if level.is_root() {
+            self.drop_front(goes);
+            return;
+        }
         let Some(key) = self.instances.get(level).map(|i| i.key.clone()) else {
             return;
         };
         let Some(definition) = self.definitions.get_mut(&key) else {
             return;
         };
-        let goes = |e: &Exposed| e.module == member && items.is_none_or(|items| items.contains(&e.item));
         let gone: Vec<ItemRef> = definition
             .exposed
             .iter()
@@ -569,11 +614,45 @@ impl Hierarchy {
             .modes
             .spread
             .retain(|name, _| !gone.iter().any(|item| item.name == *name));
-        definition.defaults.retain(|(m, param), _| {
-            !(*m == member && items.is_none_or(|items| items.contains(&ItemRef::param(param))))
-        });
         if let Some(parent) = level.parent() {
             self.drop_exposed(&parent, level.last(), Some(&gone));
         }
     }
+
+    /// The same on the front panel. A widget goes with the last item of its
+    /// name: a file can have two.
+    fn drop_front(&mut self, goes: &dyn Fn(&Exposed) -> bool) {
+        if !self.top.exposed.iter().any(goes) {
+            return;
+        }
+        let Front { exposed, panel } = &mut *self.top;
+        let gone: Vec<String> = exposed.iter().filter(|e| goes(e)).map(|e| e.name.clone()).collect();
+        exposed.retain(|e| !goes(e));
+        if let Some(panel) = panel {
+            for name in gone.iter().filter(|name| !exposed.iter().any(|e| e.name == **name)) {
+                panel.drop_item(name);
+            }
+        }
+    }
+}
+
+/// Adds `wanted` to the items of a surface, or finds its item already there,
+/// and returns its name: the one wanted, with `tile`, the member's name, in
+/// front when that is taken, made unique.
+pub(super) fn add_item(exposed: &mut Vec<Exposed>, wanted: Exposed, tile: Option<String>) -> String {
+    let same = |e: &&Exposed| e.module == wanted.module && e.item == wanted.item;
+    if let Some(entry) = exposed.iter().find(same) {
+        return entry.name.clone();
+    }
+    let label = wanted.name.as_str();
+    let taken = |name: &str| exposed.iter().any(|e| e.name == name);
+    let name = match tile {
+        Some(tile) if taken(label) => unique_name(&format!("{tile} {label}"), taken),
+        _ => unique_name(label, taken),
+    };
+    exposed.push(Exposed {
+        name: name.clone(),
+        ..wanted
+    });
+    name
 }

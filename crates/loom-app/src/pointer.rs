@@ -20,6 +20,7 @@
 //! While the control channel is on, the pointer also keeps what the canvas
 //! says it is on, once per drawn frame, for the snapshot's `pointer` field.
 
+use crate::canvas::View;
 use crate::control::Found;
 use crate::{App, Message};
 use loom_canvas::{CanvasPointer, CanvasTyped, Hit, PointerDrag, PortRef};
@@ -379,7 +380,8 @@ impl App {
     /// real press does (`layers.rs`). Keeps the canvas's pointer state for
     /// the snapshot too.
     pub(crate) fn next_scripted(&self, panels: &loom_ui::Panels<'_, App>) -> Vec<ScriptedInput> {
-        let view = crate::canvas::panel_view(panels);
+        let view = crate::canvas::panel_view(View::Canvas, panels);
+        let pane = crate::canvas::panel_view(View::Pane, panels);
         // The canvas's typed field too, so a step can aim at it, as
         // `locate` can.
         let (canvas, typed) = crate::canvas::panel_pointer(self, panels);
@@ -389,7 +391,7 @@ impl App {
         self.pointer.next_input(|target| {
             let mut found = Found {
                 canvas: view,
-                places: crate::places::Places::live(view, typed.clone()),
+                places: crate::places::Places::live(view, pane, typed.clone()),
                 ..Found::default()
             };
             found.find_ours_in(target, panels);
@@ -429,13 +431,15 @@ impl App {
                 messages.push(Message::DismissJump);
             }
         }
-        let on_canvas = at.is_some_and(|at| {
-            panels
-                .bounds(&crate::canvas::canvas_id())
-                .is_some_and(|rect| rect.contains(at))
-        });
-        if !on_canvas {
-            messages.push(Message::PressedElsewhere);
+        // A press inside one view is a press outside the other.
+        let inside = |view: View| at.is_some_and(|at| panels.bounds(&view.id()).is_some_and(|rect| rect.contains(at)));
+        let (canvas, pane) = (inside(View::Canvas), inside(View::Pane));
+        let outside_pane = self.pane_open && !pane;
+        if !canvas || outside_pane {
+            messages.push(Message::PressedOutside {
+                canvas: !canvas,
+                pane: outside_pane,
+            });
         }
         if self.session.value_draft.is_some() && panels.focused_field().is_none() {
             messages.push(Message::FocusMoved(None));

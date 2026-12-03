@@ -100,6 +100,10 @@ pub(crate) struct PatchSession {
     /// left (clock.md, Starting and stopping).
     pub(crate) run_driven: bool,
     pub(crate) scene: Scene,
+    /// The Panel pane's panel, and what is held in it.
+    pub(crate) pane: crate::pane::Pane,
+    /// The buttons held down now.
+    pub(crate) holds: Vec<crate::holds::Hold>,
     pub(crate) patch_map: crate::patch_map::PatchMap,
     /// The outline and cable-follow state for the open patch.
     pub(crate) outline: crate::outline::State,
@@ -155,20 +159,11 @@ pub(crate) struct PatchSession {
     /// Outputs carrying a signal (`docs/design/panels.md`, Signal activity
     /// on ports).
     pub(crate) carrying: BTreeSet<OutputRef>,
-    /// True while the canvas draws full scope traces (a tile at the Full step), false
-    /// when it draws only their level.
-    pub(crate) full_traces: bool,
-    /// Tiles whose lights or meters are on screen, as the canvas reports. A
-    /// slot's tile is its own id here, not its part's
-    /// ([`App::visible_owners`](crate::App::visible_owners)).
-    pub(crate) visible_displays: Vec<u32>,
+    /// What is on screen, as each view of the patch reports it.
+    pub(crate) seen: crate::seen::SeenBy,
     /// The trigger lights on screen at the last look
     /// (`App::darken_new_triggers`).
     pub(crate) shown_triggers: BTreeSet<crate::lights::Light>,
-    /// Modules whose controls are on screen at a zoom where they are drawn,
-    /// as the canvas reports: only their live dots move each frame. `None`
-    /// until the canvas first reports, so every control's does then.
-    pub(crate) visible_controls: Option<std::collections::BTreeSet<u32>>,
     /// Audio in data slots: what loads, and which files hold it.
     pub(crate) audio: crate::audio_data::Audio,
     /// The engine that plays this patch, and what reads from it.
@@ -251,9 +246,7 @@ impl PatchSession {
             notes,
             audio_store,
         } = loaded;
-        let repaired = notes
-            .iter()
-            .any(|note| matches!(note, loom_patch::LoadWarning::PanelRepaired { .. }));
+        let repaired = notes.iter().any(loom_patch::LoadWarning::is_repair);
         let mut recording_stopped = None;
         let mut start_error = None;
 
@@ -321,6 +314,8 @@ impl PatchSession {
             matrix: matrix::State::default(),
             run_driven,
             scene,
+            pane: crate::pane::Pane::default(),
+            holds: Vec::new(),
             patch_map,
             outline: crate::outline::State::default(),
             mode_key,
@@ -338,10 +333,8 @@ impl PatchSession {
             traces: loom_canvas::ScopeTraces::new(),
             face_traces: loom_canvas::ScopeTraces::new(),
             carrying: BTreeSet::new(),
-            full_traces: true,
-            visible_displays: Vec::new(),
+            seen: crate::seen::SeenBy::default(),
             shown_triggers: BTreeSet::new(),
-            visible_controls: None,
             audio: crate::audio_data::Audio::new(audio_store),
             engine: EngineLink {
                 stream: stream::Stream::new(audio, idle_engine, audio_name, sample_rate, playback, output_safety),

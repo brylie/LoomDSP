@@ -9,9 +9,10 @@
 
 use super::{DesignedPanel, PanelKind};
 use crate::hierarchy::MEMBER_LID;
+use crate::level::known_module;
 use crate::modes::{MEMBER_KIND, MEMBER_PARAM};
 use crate::{Exposed, ItemKind, ItemRef, Mode, Patch, PatchModule, SubPatch, shown_item};
-use loom_core::{DisplayKind, MAX_SELECT_VALUES, ModuleDescriptor, Registry, WidgetKind};
+use loom_core::{DisplayKind, MAX_SELECT_VALUES, ModuleDescriptor, ModuleKind, Registry, WidgetKind};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
@@ -378,8 +379,9 @@ impl<'a> ItemKinds for FileKinds<'a> {
                 None => Behind::Nothing,
             };
         }
-        self.registry
-            .resolve(&module.kind)
+        ModuleKind::parse(&module.kind)
+            .ok()
+            .and_then(|kind| known_module(self.registry, &kind))
             .map_or(Behind::Nothing, Behind::Module)
     }
 }

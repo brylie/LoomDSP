@@ -20,7 +20,8 @@ pub enum LoadLevel {
     Note,
 }
 
-/// How many of a panel's repairs a note lists before it counts the rest.
+/// How many of a panel's repairs, or of the values that moved, a note lists
+/// before it counts the rest.
 /// What the status line says of panels an edit outgrew has the same limit.
 pub(crate) const LISTED_REPAIRS: usize = 3;
 
@@ -185,9 +186,42 @@ pub enum LoadWarning {
         /// What was put right.
         repairs: Vec<PanelRepair>,
     },
+    /// The values behind some items on the front panel were outside their
+    /// parameters' own ranges, so each was moved to the nearest end
+    /// (panels.md, Values on the front panel).
+    ValuesMoved(Vec<MovedValue>),
+}
+
+/// A value behind an item on the front panel that was moved.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MovedValue {
+    /// The item's name.
+    pub name: String,
+    /// The saved value, with its unit.
+    pub saved: String,
+    /// The value the patch plays, with its unit.
+    pub loaded: String,
+    /// True when the saved value was above the range, false below it.
+    pub above: bool,
+}
+
+impl fmt::Display for MovedValue {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let side = if self.above { "above" } else { "below" };
+        let Self {
+            name, saved, loaded, ..
+        } = self;
+        write!(f, "{name} was {saved}, {side} its range, set to {loaded}.")
+    }
 }
 
 impl LoadWarning {
+    /// True for something put right that the next save writes, so the patch
+    /// has changed since the file.
+    pub fn is_repair(&self) -> bool {
+        matches!(self, Self::PanelRepaired { .. } | Self::ValuesMoved(_))
+    }
+
     /// The warning about `issues`, if there are any. `lost` when the next save
     /// loses what was cut, because no other file has it.
     pub fn data(issues: Vec<DataIssue>, lost: bool) -> Option<Self> {
@@ -344,6 +378,18 @@ impl fmt::Display for LoadWarning {
                     None => write!(f, "The front panel was put right: {listed}{more}.")?,
                 }
                 Ok(())
+            }
+            Self::ValuesMoved(moved) => {
+                let listed: Vec<String> = moved.iter().take(LISTED_REPAIRS).map(ToString::to_string).collect();
+                write!(f, "{}", listed.join(" "))?;
+                match moved.len().saturating_sub(LISTED_REPAIRS) {
+                    0 => Ok(()),
+                    1 => write!(f, " 1 more value was outside its range and was set to the nearest end."),
+                    more => write!(
+                        f,
+                        " {more} more values were outside their ranges and were set to the nearest end."
+                    ),
+                }
             }
         }
     }

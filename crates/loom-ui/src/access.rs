@@ -38,6 +38,9 @@ pub enum Role {
     Label,
     /// A named group of parts, such as a panel.
     Group,
+    /// A named part of the window that a screen reader can list and jump
+    /// to (the WAI-ARIA region landmark).
+    Region,
     /// A dialog.
     Dialog,
     /// A dialog that holds the window until it is answered.
@@ -115,6 +118,7 @@ impl Role {
             Self::TextInput => KitRole::TextInput,
             Self::Label => KitRole::Label,
             Self::Group => KitRole::Group,
+            Self::Region => KitRole::Region,
             Self::Dialog => KitRole::Dialog,
             Self::AlertDialog => KitRole::AlertDialog,
             Self::Menu => KitRole::Menu,
