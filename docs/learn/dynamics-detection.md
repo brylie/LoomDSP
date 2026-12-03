@@ -5,7 +5,7 @@ Why a compressor cannot just read a sample, why it works in decibels, why attack
 - **Kind:** explainer.
 - **Used by:** [Dynamics, EQ, and Crossover specification](../design/dynamics-eq-crossover.md).
 - **Code:** `crates/loom-dsp/src/dynamics.rs`, `crates/loom-dsp/src/loudness.rs`, wrapped by `loom.dyn.dynamics` in `crates/loom-modules/src/dynamics.rs`.
-- **Sources:** D. Giannoulis, M. Massberg, and J. D. Reiss, "Digital Dynamic Range Compressor Design: A Tutorial and Analysis", JAES 60, 2012. ITU-R BS.1770.
+- **Sources:** D. Giannoulis, M. Massberg, and J. D. Reiss, "Digital Dynamic Range Compressor Design: A Tutorial and Analysis", JAES 60(6), 2012. ITU-R BS.1770-5, 2023.
 
 ## A sample is not a level
 
@@ -37,6 +37,12 @@ The order matters. Smoothing the level first and applying the curve afterward mo
 
 A slow release takes small steps. In an `f32` number near -40, a step that small rounds away, and the gain stops short of its target. So the gain is an `f64` inside. The output is still an `f32`.
 
+## What an attack time measures
+
+The attack and release times are one **time constant** each. The gain covers 63% of the distance to a fixed target in that time, then 63% of what is left in the same time again. The distance is in dB, because the gain is smoothed in dB. In Limit there is no attack time: [its attack is 0](#a-limiter-with-no-lookahead). In code, the share that stays from one sample to the next is `exp(-1 / (time × rate))`.
+
+Other tools measure the time differently. A common way counts from 10% to 90% of the distance. Counted on our gain in dB, the gain reaches 10% after 0.105 time constants and 90% after 2.303, so that span is ln 9, about 2.2 time constants. Our 10 ms is then about 22 ms. Neither way is wrong, but the same number can act faster or slower in another tool. So set the time by ear, and do not copy a number from one tool to another.
+
 ## Attack means the signal rose
 
 A compressor's gain falls when the signal rises. A gate's gain rises when the signal rises. If "attack" meant "the gain is falling", the word would swap its meaning between modes. Here, it always means the signal rose, because that is what a player is listening to.
@@ -56,7 +62,7 @@ If each side of a stereo signal had its own compressor, a hit on the left would 
 
 ## A limiter with no lookahead
 
-A limiter turns down any sample that would pass its ceiling. Here its attack is 0, so the gain falls on the very sample that goes over. There is no delay, so it is safe in a parallel path. The cost is a sudden change of gain, which adds some distortion on a fast peak.
+A limiter turns down any sample that would pass its ceiling. Here its attack is 0, so the gain falls on the very sample that goes over. There is no delay, so it is safe in a parallel path. The cost is a sudden change of gain, which adds some distortion on a fast peak. Limit has no true-peak mode either: it reads samples, and the wave between two samples can pass the ceiling. So it is for shaping sound in a patch, and is not a mastering limiter.
 
 Lookahead would fix that by delaying the audio, so the gain can fall before the peak arrives. [Output safety](output-safety.md) explains how the final limiter does this. That delay would comb-filter against a parallel path, until latency is reported and aligned ([#538](https://github.com/brylie/LoomDSP/issues/538)).
 
@@ -65,6 +71,11 @@ Lookahead would fix that by delaying the audio, so the gain can fall before the 
 Louder usually seems better, even when it is not. So compressing and then raising the level can fool you. Level match measures the input and the processed signal the same way, and turns the result to match.
 
 It measures with the K-weighting of ITU-R BS.1770: a +4 dB shelf above about 1500 Hz, for the effect of the head, and a high-pass near 38 Hz. The power then goes through a filter with a 400 ms time constant. Being slow is the point. It removes the change of overall level and keeps the shape of each hit, so you hear what the compressor did.
+
+Two things it is not:
+
+- **It is not a LUFS reading.** LUFS is the loudness unit of BS.1770. That standard averages the power over 400 ms blocks, and leaves out the quiet blocks of a whole programme. Match keeps only the K-weighting, and uses a one-pole filter instead of blocks. *Why:* it runs sample by sample in real time, and only compares two signals. A comparison does not need the absolute number.
+- **It is not automatic make-up gain.** Make-up gain adds a fixed amount that the settings decide. Match follows the sound, moves slowly, and is for comparing. [#557](https://github.com/brylie/LoomDSP/issues/557) covers make-up gain.
 
 ## What a limiter's ceiling promises
 

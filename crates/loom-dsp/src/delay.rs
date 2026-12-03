@@ -2,8 +2,9 @@
 //! all-pass built on it.
 //!
 //! Background: E. Catmull and R. Rom, "A Class of Local Interpolating Splines",
-//! 1974. M. R. Schroeder and B. F. Logan, "'Colorless' Artificial
-//! Reverberation", JAES 9, 1961.
+//! in *Computer Aided Geometric Design*, 1974, pages 317 to 326.
+//! M. R. Schroeder and B. F. Logan, "'Colorless' Artificial Reverberation", IRE
+//! Transactions on Audio AU-9(6), 1961, pages 209 to 214.
 //!
 //! ```
 //! use loom_dsp::delay::DelayLine;

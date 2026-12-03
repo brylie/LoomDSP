@@ -769,8 +769,8 @@ impl App {
         if let Some(still) = self.still {
             model = model.still(still);
         }
-        if let Some((zoom, centre)) = self.opening {
-            model = model.opening(zoom, centre);
+        if let Some(opening) = crate::module_view::opening_at(self.opening, &self.session.level) {
+            model = model.opening(opening);
         }
         model
     }

@@ -159,10 +159,8 @@ pub struct CanvasModel<'a> {
     pub(crate) map: Option<MapView<'a>>,
     centre_request: (u64, Option<Point>),
     pub(crate) still: Option<Still>,
-    /// The zoom and centre a framing uses in place of fitting the whole
-    /// scene: the zoom, or else the default zoom, and the centre, or else
-    /// the scene's. For a measured run (`loom-app --measure`).
-    opening: Option<(Option<f32>, Option<Point>)>,
+    /// The view a framing uses in place of fitting the whole scene.
+    opening: Option<Opening>,
     window_drag_line: bool,
     /// Physical pixels per window logical pixel.
     pub(crate) display_scale: f32,
@@ -214,6 +212,32 @@ pub struct DrawKey {
     reduced_motion: bool,
 }
 
+/// The view a framing uses in place of fitting the whole scene. See
+/// [`CanvasModel::opening`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Opening {
+    /// A zoom, or else the default zoom, the edge of the Full step, around
+    /// a point, or else the scene's centre. A measured run opens so, to
+    /// measure what a player sees at the default zoom (module-faces.md,
+    /// rule 5).
+    At {
+        /// The zoom. `None` is the default zoom.
+        zoom: Option<f32>,
+        /// The world point in the middle. `None` is the scene's centre.
+        centre: Option<Point>,
+    },
+    /// One tile, as close as it fits ([`Camera::fit_between`]). The module
+    /// view opens so (visual-system.md, One module at a time).
+    Fit {
+        /// The tile, in world coordinates.
+        tile: Rect,
+        /// The smallest zoom, also when the tile does not fit at it.
+        least: f32,
+        /// The largest zoom.
+        most: f32,
+    },
+}
+
 /// How a still image of the canvas starts: its camera, the control with
 /// keyboard focus, the pointer, the pinned badge, and a drag in progress.
 /// See [`CanvasModel::still`].
@@ -225,6 +249,9 @@ pub struct Still {
     /// Module ID and widget index of the control with keyboard focus. It
     /// draws as after a Tab press: with the focus ring and its value.
     pub focus: Option<(u32, usize)>,
+    /// With the focus on a face of several handles, the handle the keyboard
+    /// is on, as after Enter.
+    pub handle: Option<usize>,
     /// Where the pointer is, in world coordinates. What is under it draws
     /// as hovered: the port ring, the cables and modulation lines in focus,
     /// and, during a wiring drag, the loose cable end and the drop
@@ -608,12 +635,10 @@ impl<'a> CanvasModel<'a> {
         self
     }
 
-    /// Frames the patch at `zoom`, or else the default zoom, the edge of
-    /// the Full step, around `centre`, or else the scene's centre, instead
-    /// of fitting the whole scene. A measured run opens so, to measure what
-    /// a player sees at the default zoom (module-faces.md, rule 5).
-    pub fn opening(mut self, zoom: Option<f32>, centre: Option<Point>) -> Self {
-        self.opening = Some((zoom, centre));
+    /// Frames the patch as `opening` says, instead of fitting the whole
+    /// scene.
+    pub fn opening(mut self, opening: Opening) -> Self {
+        self.opening = Some(opening);
         self
     }
 

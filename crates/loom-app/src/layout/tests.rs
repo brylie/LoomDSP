@@ -245,7 +245,7 @@ fn without_positions(text: &str) -> String {
 /// slot's place (auto-placement.md).
 #[test]
 fn a_level_places_its_port_tiles_and_slots_by_flow() {
-    let dir = crate::recovery::tests::TempDir::new("layout-levels");
+    let dir = loom_test::TempDir::new("layout-levels");
     let path = dir.join("voice.ron");
     let text = include_str!("../../../../examples/patches/synth-voice.ron");
     std::fs::write(&path, without_positions(text)).unwrap();

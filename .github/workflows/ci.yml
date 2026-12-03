@@ -119,17 +119,25 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libasound2-dev mesa-vulkan-drivers
       - uses: Swatinem/rust-cache@v2
       # Runs the tests once with nextest (its `ci` profile writes a JUnit
-      # report for Codecov), writes target/lcov.info and
-      # target/cobertura.xml, and fails under LOOM_COVERAGE_MIN. Doc tests
-      # are not measured; the next step runs them.
+      # report for Codecov). Doc tests are not measured; a later step runs
+      # them.
       - name: Tests with line coverage
-        run: mise run coverage
+        id: tests
+        run: mise run coverage-tests
         env:
           # The drawing tests must find the adapter, as in the Test job.
           LOOM_REQUIRE_GPU: "1"
           # Keep the dependency builds rust-cache restored; clean only the
-          # workspace's own (the coverage task in mise.toml says why).
+          # workspace's own (the coverage-tests task in mise.toml says why).
           LOOM_COVERAGE_CLEAN: workspace
+      # A separate step, so the report is written even when a test failed.
+      # Writes target/lcov.info and target/cobertura.xml, and fails under
+      # LOOM_COVERAGE_MIN. Codecov waits for this report and the loopback
+      # job's (`after_n_builds` in codecov.yml); without it, no status is
+      # posted. The step above still fails the job.
+      - name: Coverage report
+        if: ${{ !cancelled() }}
+        run: mise run coverage-report
       # The rest of what `mise run test` runs on the other two systems.
       # These run after a coverage failure too, so one push shows every
       # failure.
@@ -204,10 +212,13 @@ jobs:
       # GitHub's own coverage, for the "Restrict code coverage" ruleset rule.
       # Uploads on pushes to main (the baseline) and on pull requests. A pull
       # request from a fork gets a read-only token and cannot upload; see
-      # CONTRIBUTING.md, "Coverage gate".
+      # CONTRIBUTING.md, "Coverage gate". Only when every measured test
+      # passed (doc tests are not measured): a failed test leaves the rest of
+      # its code unrun, and on main that lower total would become the baseline
+      # for pull requests.
       - name: Upload coverage to GitHub
         if: >-
-          ${{ !cancelled() && hashFiles('target/cobertura.xml') != '' && (
+          ${{ !cancelled() && steps.tests.outcome == 'success' && hashFiles('target/cobertura.xml') != '' && (
             github.event_name == 'push' ||
             (github.event_name == 'pull_request' &&
              github.event.pull_request.head.repo.full_name == github.repository)
@@ -220,8 +231,8 @@ jobs:
           # Best effort. GitHub Code Quality, and so the coverage API, is
           # only on GitHub Team and Enterprise Cloud plans; elsewhere the
           # upload returns 404. The minimum is enforced by `mise run
-          # coverage` above either way, so a failed upload is a warning,
-          # not a failed check.
+          # coverage-report` above either way, so a failed upload is a
+          # warning, not a failed check.
           fail-on-error: false
 
   loopback:

@@ -306,6 +306,22 @@ impl App {
         self.set_param(module, index, value);
     }
 
+    /// The values that a place on a control of parameter `index` of `module`,
+    /// mapped by `spec`, can return to exactly. The first wins where two share a
+    /// place: a range's other handle's, where a handle stops, then its own, then
+    /// its default (ui-layer.md, section 7, rule 5). A canvas control's reset does
+    /// not come here: it sets the default.
+    pub(crate) fn known_values(&self, module: ModuleId, index: usize, spec: &loom_core::ParamSpec) -> Vec<f32> {
+        let mut known = Vec::with_capacity(3);
+        if let Some(node) = self.session.controller.graph().node(module) {
+            let partner = node.descriptor.range_partner(index);
+            known.extend(partner.and_then(|i| node.params.get(i)));
+            known.extend(node.params.get(index));
+        }
+        known.push(spec.default);
+        known
+    }
+
     /// Selects a parameter's control range, as one undo step. A smaller
     /// range clamps the value into it, a wider one keeps it (control-ranges.md,
     /// rule 6). The commit puts the bounds into the schedule for modulation

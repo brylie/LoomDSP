@@ -5,7 +5,7 @@ use super::*;
 
 /// A unit delay's channel, or a delay the compiler inserted, by buffer index.
 pub(super) struct TapSpec {
-    pub(super) key: u64,
+    pub(super) key: TapKey,
     pub(super) source: Option<OutputRef>,
     pub(super) channel: usize,
     pub(super) input: Option<usize>,
@@ -218,7 +218,7 @@ impl Plan {
                     for ch in layout.output_channels(from) {
                         let output = buffers.add();
                         loop_taps.push(self.push_tap(TapSpec {
-                            key: ASSIGN_TAP | u64::from(id.0) | copy_tap(ch),
+                            key: TapKey::assignment(id, ch),
                             source: Some(from),
                             channel: ch,
                             input: Some(layout.channel_buffer(from, ch)),
@@ -242,7 +242,7 @@ impl Plan {
                 for ch in layout.output_channels(from) {
                     let output = buffers.add();
                     loop_taps.push(self.push_tap(TapSpec {
-                        key: AUTO_TAP | (u64::from(input.module.0) << 16) | (input.port as u64 & 0xFFFF) | copy_tap(ch),
+                        key: TapKey::cable(input, ch),
                         source: Some(from),
                         channel: ch,
                         input: Some(layout.channel_buffer(from, ch)),
@@ -283,7 +283,7 @@ fn user_tap(layout: &Layout, v: usize, copy: usize) -> TapSpec {
         port: 0,
     });
     TapSpec {
-        key: u64::from(layout.ids[v].0) | copy_tap(ch),
+        key: TapKey::module(layout.ids[v], ch),
         source,
         channel: ch,
         input: source.map(|from| layout.channel_buffer(from, ch)),

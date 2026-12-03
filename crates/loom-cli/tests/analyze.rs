@@ -1,16 +1,14 @@
 //! Tests for `loom analyze`, run on the built binary
 //! (`docs/design/audio-qa.md`, `loom analyze`).
 
+use loom_test::TempDir;
 use std::path::Path;
 use std::process::Command;
 
 /// A folder for this test's files, empty at the start and removed when
 /// the guard drops, even when the test panics.
-fn folder(name: &str) -> tempfile::TempDir {
-    tempfile::Builder::new()
-        .prefix(&format!("loom-cli-analyze-{name}-"))
-        .tempdir()
-        .unwrap()
+fn folder(name: &str) -> TempDir {
+    TempDir::new(&format!("cli-analyze-{name}"))
 }
 
 /// Writes mono `samples` at 1 kHz in the given format.

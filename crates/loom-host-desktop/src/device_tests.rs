@@ -12,7 +12,9 @@
 //! audio device, leaves them out.
 
 use super::*;
+use loom_analysis::read_wav;
 use loom_core::{EngineConfig, OutputSafety, create_engine};
+use std::path::Path;
 
 /// The value of the environment variable `var`, or `None` after printing
 /// why the test is skipped. An empty value counts as unset.
@@ -87,7 +89,7 @@ fn capture_a_stop_with_input_rate(
     };
     let mut output = or_skip(AudioOutput::open(&options))?;
     let rate = output.sample_rate();
-    let dir = record::TestDir::new(&format!("capture-{:?}", std::thread::current().id()));
+    let dir = loom_test::TempDir::new(&format!("capture-{:?}", std::thread::current().id()));
     let path = dir.path().join("capture.wav");
     let rendered_path = dir.path().join("rendered.wav");
     let recorder = Recorder::start(&rendered_path, rate).expect("create engine recording");
@@ -147,8 +149,7 @@ fn capture_a_stop_with_input_rate(
     );
     assert_eq!(report.dropped, 0, "no frame was dropped");
 
-    let mut rendered = hound::WavReader::open(&rendered_path).unwrap();
-    let rendered: Vec<f32> = rendered.samples::<f32>().step_by(2).map(Result::unwrap).collect();
+    let rendered = left(&rendered_path);
     let rendered_level = rendered.iter().fold(0.0f32, |maximum, value| maximum.max(value.abs()));
     let rendered_step = start_step(&rendered, rendered_level);
     eprintln!("engine start: level {rendered_level}, largest step {rendered_step}");
@@ -158,9 +159,12 @@ fn capture_a_stop_with_input_rate(
         "the engine rendered its fade-in"
     );
 
-    let mut reader = hound::WavReader::open(&path).unwrap();
-    let left = reader.samples::<f32>().step_by(2).map(Result::unwrap).collect();
-    Some((left, rate, s, report))
+    Some((left(&path), rate, s, report))
+}
+
+/// The left channel of the WAV file at `path`.
+fn left(path: &Path) -> Vec<f32> {
+    read_wav(path).unwrap().channels.swap_remove(0)
 }
 
 /// The level the capture holds, and the largest step of the stop: from
@@ -343,7 +347,7 @@ fn a_manually_resumed_stream_fades_on_the_loopback() {
         else {
             panic!("the loopback is a device");
         };
-        let dir = record::TestDir::new(&format!("resume-{rate}"));
+        let dir = loom_test::TempDir::new(&format!("resume-{rate}"));
         let path = dir.path().join("capture.wav");
         let Some(capture) = or_skip(Capture::start(&options, &path)) else {
             return;
@@ -409,8 +413,7 @@ fn a_manually_resumed_stream_fades_on_the_loopback() {
         drop(handle);
         let report = capture.stop().unwrap();
         assert_eq!((report.dropped, report.stream_errors), (0, 0));
-        let mut reader = hound::WavReader::open(path).unwrap();
-        let left: Vec<f32> = reader.samples::<f32>().step_by(2).map(Result::unwrap).collect();
+        let left = left(&path);
         let resumed = &left[resume_at..end];
         let level = resumed.iter().map(|sample| sample.abs()).fold(0.0_f32, f32::max);
         assert!(level > 0.01, "the resumed device delivered sound");

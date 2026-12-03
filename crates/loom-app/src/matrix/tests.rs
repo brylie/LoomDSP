@@ -170,7 +170,7 @@ fn matrix_surface_target_and_range_survive_rename_and_reopen() {
     ui.send(Message::Matrix(Event::Filter("air".into())));
     assert_eq!(ui.app().ui_snapshot().matrix.rows[0].target, "Air: Brightness");
 
-    let dir = crate::recovery::tests::TempDir::new("matrix-surface");
+    let dir = loom_test::TempDir::new("matrix-surface");
     let path = dir.0.join("surface.ron");
     crate::files::fake::answer_save(Some(path.clone()));
     ui.send(Message::File(crate::FileAction::Save));

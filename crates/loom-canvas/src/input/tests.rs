@@ -5681,11 +5681,17 @@ fn an_opening_frames_at_the_default_zoom_or_the_one_asked() {
         state.handle(&model, &Event::Redraw, moment);
         state.camera
     };
-    let camera = opened(CanvasModel::new(&scene, &none).opening(None, None));
+    let camera = opened(CanvasModel::new(&scene, &none).opening(Opening::At {
+        zoom: None,
+        centre: None,
+    }));
     assert_eq!(camera.zoom, loom_style::DARK.detail_zooms().full);
     let centre = camera.to_world(Point::new(400.0, 300.0));
     assert!((centre.x - world.center().x).abs() < 0.01 && (centre.y - world.center().y).abs() < 0.01);
-    let camera = opened(CanvasModel::new(&scene, &none).opening(Some(2.0), Some(Point::new(10.0, 20.0))));
+    let camera = opened(CanvasModel::new(&scene, &none).opening(Opening::At {
+        zoom: Some(2.0),
+        centre: Some(Point::new(10.0, 20.0)),
+    }));
     assert_eq!(camera.zoom, 2.0);
     let centre = camera.to_world(Point::new(400.0, 300.0));
     assert!((centre.x - 10.0).abs() < 0.01 && (centre.y - 20.0).abs() < 0.01);

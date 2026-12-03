@@ -171,7 +171,7 @@ fn outline_keyboard_moves_and_expands_rows_without_editing() {
 #[test]
 fn map_visibility_and_clicks_use_the_live_camera() {
     use crate::preferences::{MapMode, Store};
-    let tmp = crate::recovery::tests::TempDir::new("map-mode");
+    let tmp = loom_test::TempDir::new("map-mode");
     let preferences = tmp.0.join("stage.ron");
     let mut app = crate::ui_test::open_app("subtractive.ron");
     app.rig.store = Store::at(Some(preferences.clone()));

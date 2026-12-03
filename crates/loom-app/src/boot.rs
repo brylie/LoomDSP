@@ -122,8 +122,10 @@ impl App {
         }
         // A measured run opens at the default zoom, or the one asked for,
         // so it measures what a player sees there (module-faces.md, rule 5).
+        // With --module it looks at that module: the middle of the patch is
+        // empty.
         if args.bench.measure {
-            let centre = args.view.center.as_ref().and_then(|centre| {
+            let asked = args.view.center.as_ref().and_then(|centre| {
                 crate::screenshot::world_point(
                     &app.session.controller,
                     &app.session.hierarchy,
@@ -133,8 +135,14 @@ impl App {
                 .map_err(|e| eprintln!("loom-app: --center: {e}"))
                 .ok()
             });
-            app.opening = Some((args.view.zoom, centre));
+            let module = args.module_view.module.as_ref();
+            let centre = asked.or_else(|| crate::module_view::centre(module.map(|_| &app.session.scene)?));
+            app.opening = Some(loom_canvas::Opening::At {
+                zoom: args.view.zoom,
+                centre,
+            });
         }
+        app.play_module_view(&args);
         app
     }
 
@@ -275,6 +283,7 @@ impl App {
             recovery_offer: None,
         };
         app.settle_session(first_midi, connect_midi, recording_stopped, fresh);
+        app.opening = args.module_view.opening(&app.session.scene);
         (app, buffer_note)
     }
 
@@ -346,6 +355,10 @@ impl Loaded {
                 (Some((patch, Some(library))), Some(path.to_path_buf()), stamp)
             }
             Source::Recovered(patch) => (Some((*patch, None)), None, None),
+            Source::Module(view) => {
+                let patch = view.patch(test_modules)?;
+                (patch.map(|patch| (patch, None)), None, None)
+            }
             Source::Empty | Source::Generated(_) => (None, None, None),
         };
         let registry = registry(test_modules);

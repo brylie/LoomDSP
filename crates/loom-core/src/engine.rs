@@ -744,7 +744,7 @@ impl Engine {
             // SAFETY: the fill buffer holds `max_block` floats, and the
             // block just filled its first `frames`.
             let last = unsafe { *fill.buffer.add(frames - 1) };
-            self.live.write(fill.live, fill.spec.normalize(last));
+            self.live.write(fill.live, fill.mapper.spec().normalize(last));
         }
     }
 
@@ -850,7 +850,7 @@ impl Engine {
                     }
                     for fill in &schedule.fills {
                         if fill.live != NO_CELL {
-                            self.live.claim(fill.live, fill.key);
+                            self.live.claim(fill.live, fill.key.live());
                         }
                     }
                     let old = std::mem::replace(&mut self.schedule, schedule);
@@ -1484,7 +1484,7 @@ fn set_base(
             if fill.slot == slot && fill.param == index {
                 fill.base = value;
                 if let Some(smooth) = fill.smooth.as_mut() {
-                    smooth.set_target(fill.spec.normalize(value));
+                    smooth.set_target(fill.mapper.spec().normalize(value));
                 }
                 break;
             }
@@ -1515,10 +1515,15 @@ fn run_downmix(downmix: &DownmixOp, offset: usize, len: usize) {
 /// A settled base with nothing added keeps the base bits, so depth 0 matches
 /// no assignment. Otherwise the sum is mapped back through the parameter.
 fn fill_param(fill: &mut ParamFill, assignments: &[AssignmentRuntime], offset: usize, len: usize) {
-    let spec = fill.spec;
+    let mapper = fill.mapper;
     let base = fill.base;
-    // Constant for the call. Used when the base has no smoother.
-    let base_position = spec.normalize(base);
+    // A smoother at rest stays at rest for the whole call: targets change only
+    // between calls. So only a moving base is stepped each sample (#387).
+    let still = match &fill.smooth {
+        Some(smooth) => smooth.current(),
+        None => fill.mapper.spec().normalize(base),
+    };
+    let mut moving = fill.smooth.as_mut().filter(|smooth| smooth.gliding().is_some());
     // SAFETY: the compiler allocated `buffer` for `max_block` floats, and
     // `offset + len` stays inside that. The audio thread does not alias it
     // with a source buffer: sources are output buffers or delay taps.
@@ -1564,31 +1569,32 @@ fn fill_param(fill: &mut ParamFill, assignments: &[AssignmentRuntime], offset: u
                     };
                     *last = value;
                     added += value;
-                    contributed = true;
+                    // A silent source's ramp at 0 adds nothing, so a depth 0
+                    // that fades in keeps the base bits (rule 9 of modulation.md).
+                    contributed |= !silent || value != 0.0;
                 }
                 // The last contribution of an assignment that left,
                 // ramping to 0. It counts until the ramp ends.
                 ModSource::Leaving { ramp, .. } => {
                     if !ramp.is_done() {
-                        added += ramp.next(0.0);
-                        contributed = true;
+                        let value = ramp.next(0.0);
+                        added += value;
+                        contributed |= value != 0.0;
                     }
                 }
             }
         }
-        let position = if let Some(smooth) = fill.smooth.as_mut() {
-            smooth.tick()
-        } else {
-            base_position
+        let (position, settled) = match &mut moving {
+            Some(smooth) => {
+                let position = smooth.tick();
+                (position, position == smooth.target())
+            }
+            None => (still, true),
         };
-        let settled = fill
-            .smooth
-            .as_ref()
-            .is_none_or(|smooth| smooth.current() == smooth.target());
         *value = if !contributed && settled {
             base
         } else {
-            spec.denormalize(position + added)
+            mapper.denormalize(position + added)
         };
     }
 }

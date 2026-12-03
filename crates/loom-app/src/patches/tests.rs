@@ -1,6 +1,6 @@
 use super::*;
-use crate::recovery::tests::TempDir;
 use crate::{App, FileAction, Message as AppMessage};
+use loom_test::TempDir;
 
 /// A library folder for one test, with a subfolder, a hidden file, a
 /// file that does not read, and three patches.
@@ -364,7 +364,7 @@ fn a_row_shows_what_it_read() {
 /// it is above, and to the end for the last row.
 #[test]
 fn the_list_scrolls_the_highlighted_row_just_into_view() {
-    let dir = crate::recovery::tests::TempDir::new("patches-scroll");
+    let dir = loom_test::TempDir::new("patches-scroll");
     for i in 0..25 {
         std::fs::write(
             dir.0.join(format!("{i:02}.ron")),

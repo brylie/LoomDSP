@@ -622,7 +622,7 @@ fn the_x_is_reached_from_a_selected_tile_by_escape_then_shift_tab() {
 #[test]
 fn the_load_and_the_dropouts_are_live_values() {
     use crate::devices::fake::{self, Fake};
-    let dir = crate::recovery::tests::TempDir::new("stats-live");
+    let dir = loom_test::TempDir::new("stats-live");
     let fake = std::rc::Rc::new(Fake::new(&[fake::device("Fake A")], &["Keys"]));
     let args = crate::Args {
         no_audio: false,
@@ -659,7 +659,7 @@ fn the_load_and_the_dropouts_are_live_values() {
 #[test]
 fn a_new_reading_leaves_the_bar_model_alone() {
     use crate::devices::fake::{self, Fake};
-    let dir = crate::recovery::tests::TempDir::new("stats-reading");
+    let dir = loom_test::TempDir::new("stats-reading");
     let fake = std::rc::Rc::new(Fake::new(&[fake::device("Fake A")], &["Keys"]));
     let args = crate::Args {
         no_audio: false,
@@ -691,9 +691,9 @@ fn a_new_reading_leaves_the_bar_model_alone() {
 
 /// A fake host that plays, so the bar shows its load and dropouts. The
 /// folder holds the preferences file and goes with the test.
-fn playing(name: &str) -> (crate::recovery::tests::TempDir, Ui) {
+fn playing(name: &str) -> (loom_test::TempDir, Ui) {
     use crate::devices::fake::{self, Fake};
-    let dir = crate::recovery::tests::TempDir::new(name);
+    let dir = loom_test::TempDir::new(name);
     let fake = std::rc::Rc::new(Fake::new(&[fake::device("Fake A")], &["Keys"]));
     let args = crate::Args {
         no_audio: false,

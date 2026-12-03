@@ -14,7 +14,7 @@ fn biquad_db(b: [f64; 3], a: [f64; 3], hz: f64) -> f64 {
 }
 
 /// At 48 kHz the filter matches the coefficients the standard publishes
-/// (ITU-R BS.1770, Annex 1, Tables 1 and 2). The standard's high-pass has a
+/// (ITU-R BS.1770-5, Annex 1, Tables 1 and 2). The standard's high-pass has a
 /// gain of about 0.04 dB at the top, where this one has none. Both signals pass
 /// through the same filter, so a constant cannot change their ratio.
 #[test]

@@ -61,7 +61,7 @@ Look at the newest of the four points in the Catmull-Rom read: $y_{-1}$ at age $
 
 A delay line with feedback alone (a feedback comb filter, $w[n] = x[n] + g \cdot w[n - D]$) boosts frequencies whose period divides the delay and cuts the frequencies halfway between them, like a row of teeth.
 
-Manfred Schroeder (1962) added a feed-forward path with the opposite sign ($-g$) around the same delay state:
+Schroeder and Logan (1961) and Schroeder (1962) published the answer, which adds a feed-forward path with the opposite sign ($-g$) around the same delay state:
 
 $$w[n] = x[n] + g \cdot w[n - D]$$
 

@@ -1,6 +1,6 @@
 use super::*;
-use crate::recovery::tests::TempDir;
 use loom_core::{EngineConfig, LoomError, TRANSPORT_MODULE, create_engine};
+use loom_test::TempDir;
 use loom_ui_core::{Key, Modifiers};
 use std::sync::atomic::Ordering;
 use std::time::Duration;
@@ -395,6 +395,8 @@ pub(crate) fn app_args() -> Args {
         output_safety: None,
         devices: crate::devices::Options::default(),
         view: screenshot::Options::default(),
+        module_view: module_view::Options::default(),
+        module_sheet: module_sheet::Options::default(),
         dump_ui: false,
         select: Vec::new(),
         show_help: false,
@@ -421,10 +423,10 @@ fn record_writes_a_wav_file() {
     });
     std::thread::sleep(Duration::from_millis(200));
     drop(app);
-    let reader = hound::WavReader::open(&path).unwrap();
-    assert_eq!(reader.spec().channels, 2);
-    assert_eq!(reader.spec().sample_rate, 48_000);
-    assert!(reader.duration() > 0, "some audio was recorded");
+    let audio = loom_analysis::read_wav(&path).unwrap();
+    assert_eq!(audio.channels.len(), 2);
+    assert_eq!(audio.sample_rate, 48_000);
+    assert!(audio.frames() > 0, "some audio was recorded");
 }
 
 /// With `--fake-audio`, a timer thread plays the engine and drains its

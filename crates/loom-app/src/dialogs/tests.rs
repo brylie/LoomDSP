@@ -4,8 +4,8 @@
 use super::*;
 use crate::FileAction;
 use crate::files::fake;
-use crate::recovery::tests::TempDir;
 use crate::tests::app;
+use loom_test::TempDir;
 use loom_ui::effect::FileAction as DialogAction;
 use loom_ui::{Context, Effect, Waker, WindowState};
 use std::sync::{Arc, mpsc};

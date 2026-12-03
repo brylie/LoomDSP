@@ -13,7 +13,7 @@ mod play;
 
 use clap::{Parser, Subcommand};
 use loom_core::ModuleNames;
-use loom_core::{Controller, EngineConfig, EngineParts, MidiEvent, ModuleId, OutputSafety, Registry};
+use loom_core::{Controller, EngineConfig, EngineParts, MidiEvent, ModuleId, OutputSafety, Registry, offline};
 use loom_host_desktop::patch_file::{FolderLibrary, load};
 use loom_host_desktop::{AudioOptions, AudioOutput, StatsSnapshot};
 use loom_patch::{Library, Patch, PreparedPatch};
@@ -565,35 +565,19 @@ fn render(
         })
         .collect();
 
-    let spec = hound::WavSpec {
-        channels: 2,
-        sample_rate: sample_rate as u32,
-        bits_per_sample: 32,
-        sample_format: hound::SampleFormat::Float,
-    };
-    let mut writer = hound::WavWriter::create(output, spec)?;
+    let mut writer = loom_analysis::WavFile::create(output, sample_rate as u32, 2)?;
     let mut left = vec![0.0; block.max(1)];
     let mut right = vec![0.0; block.max(1)];
-    let mut position = 0;
     let mut peak = 0.0f32;
     let started = Instant::now();
-    while position < frames {
-        let n = left.len().min(frames - position);
-        for (at, event) in &events {
-            if (position..position + n).contains(at) {
-                parts.midi.send(MidiEvent {
-                    frame: (at - position) as u32,
-                    ..*event
-                });
-            }
-        }
-        parts.engine.process(&mut left[..n], &mut right[..n]);
-        for (l, r) in left[..n].iter().zip(&right[..n]) {
-            writer.write_sample(*l)?;
-            writer.write_sample(*r)?;
+    for (start, n) in offline::blocks(frames, block) {
+        let (left, right) = (&mut left[..n], &mut right[..n]);
+        // A full queue drops the event, as it does in a live engine.
+        let _ = offline::play_block(&mut parts, &events, start, left, right);
+        for (l, r) in left.iter().zip(&*right) {
+            writer.write([*l, *r])?;
             peak = peak.max(l.abs()).max(r.abs());
         }
-        position += n;
     }
     writer.finalize()?;
     let elapsed = started.elapsed().as_secs_f32();

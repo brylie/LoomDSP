@@ -25,7 +25,7 @@ An Audio In module that brings sound from an interface into the patch, so LoomDS
 | Output | `out`, one **stereo** port (`Channels::Stereo`, [stereo cables](stereo.md)) |
 | Parameters | `pair`: whole number 1 to 4, default 1 (channels 1 and 2, 3 and 4, and so on). `gain`: 0 to 4, linear, default 1, smoothed over 5 ms. `mute`: toggle, default 0 |
 | Display value | `active`: 1 when the input is delivering sound, else 0 (a light) |
-| Panel | A knob for `gain`, a toggle for `mute`, radio or a select list for `pair`, the `active` light |
+| Panel | A knob for `gain`, a toggle for `mute`, a segmented control for `pair`, the `active` light |
 
 - **Mono devices.** A device with one channel feeds both sides with it. *Why:* a single microphone is expected in the middle.
 - **A missing pair** (`pair` 3 on a stereo device) gives silence, and `active` is 0.

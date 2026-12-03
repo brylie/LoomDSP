@@ -725,8 +725,8 @@ fn no_focus_ring_reaches_a_neighbour_in_the_right_column() {
 
 /// The nested patch copied under a 200-character file name, so the
 /// toolbar's title is as long as a name gets, opened at the top level.
-fn long_named() -> (crate::recovery::tests::TempDir, crate::ui_test::Ui) {
-    let dir = crate::recovery::tests::TempDir::new("toolbar-min");
+fn long_named() -> (loom_test::TempDir, crate::ui_test::Ui) {
+    let dir = loom_test::TempDir::new("toolbar-min");
     let path = dir.join(format!("{}.ron", "a".repeat(200)));
     std::fs::copy(crate::ui_test::example_path("nested-subtractive.ron"), &path).expect("a copy");
     let ui = crate::ui_test::Ui::open(path.to_str().expect("a path"));

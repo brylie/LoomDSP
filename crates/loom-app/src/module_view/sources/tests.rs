@@ -1,0 +1,268 @@
+use super::*;
+use loom_core::{EngineConfig, ModuleId, OutputRef, ProbeKind};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// The test run: 1.1 seconds at 48 kHz.
+const RUN: usize = 52_800;
+/// How long parameters and fades settle before an output is heard.
+const SETTLE: usize = 4_800;
+/// How much a block must differ for its output to change.
+const CHANGE: f32 = 1e-4;
+
+/// The outputs that stay at 0 for the whole run, each with its reason.
+const QUIET: &[(&str, &str, &str)] = &[
+    ("loom.math.constant", "out", "a constant, 0 as it comes"),
+    ("loom.pitch.constant", "out", "a constant, middle C (0) as it comes"),
+    ("loom.struct.input", "out", "at the root nothing feeds a Patch Input"),
+    ("loom.io.audio-in", "out", "no audio device in a test"),
+    ("loom.midi.note", "pressure", "no key pressure in the test message"),
+    ("loom.midi.note", "timbre", "no timbre message in the test message"),
+    ("loom.voice.split", "out2", "one voice comes in"),
+    ("loom.voice.split", "out3", "one voice comes in"),
+    ("loom.voice.split", "out4", "one voice comes in"),
+    ("loom.voice.split", "out5", "one voice comes in"),
+    ("loom.voice.split", "out6", "one voice comes in"),
+    ("loom.voice.split", "out7", "one voice comes in"),
+    ("loom.voice.split", "out8", "one voice comes in"),
+    ("test.linear", "out", "a mirror of its parameter, 0 as it comes"),
+    ("test.panel", "bi", "it has an output for its polarity alone"),
+    ("test.panel", "uni", "it has an output for its polarity alone"),
+    ("test.smooth", "out", "a mirror of its parameter, 0 as it comes"),
+    ("test.steps", "out", "a mirror of its parameter, 0 as it comes"),
+];
+
+/// The outputs that hold one value for the whole run, each with its reason.
+const STEADY: &[(&str, &str, &str)] = &[
+    ("loom.clock.transport", "playing", "the Transport runs throughout"),
+    ("loom.level.constant", "out", "a constant, 1 as it comes"),
+    ("loom.midi.controller", "out", "one control change, held"),
+    ("loom.midi.note", "gate", "one note, held"),
+    ("loom.midi.note", "pitch", "one note, held"),
+    ("loom.midi.note", "velocity", "one note, held"),
+    ("loom.ui.button", "gate", "on throughout"),
+    ("loom.ui.macro", "out", "one value throughout"),
+    ("test.log", "out", "a mirror of its parameter"),
+];
+
+/// Every module of the app with its driven patch, the test modules too.
+fn every_module() -> Vec<&'static ModuleDescriptor> {
+    crate::registry(true).browsable().collect()
+}
+
+/// What an output did over a run.
+#[derive(Debug, Clone, Copy, Default)]
+struct Heard {
+    /// Its largest absolute sample. A one-sample trigger counts.
+    peak: f32,
+    /// The peak, RMS, and last sample of its first block after the settling.
+    first: Option<[f32; 3]>,
+    /// Whether a later block differs.
+    changes: bool,
+}
+
+impl Heard {
+    /// Adds a block's peak, RMS, and last sample.
+    fn add(&mut self, block: [f32; 3]) {
+        self.peak = self.peak.max(block[0]);
+        match self.first {
+            None => self.first = Some(block),
+            Some(first) => {
+                let moved = first.iter().zip(block).any(|(a, b)| (a - b).abs() > CHANGE);
+                self.changes |= moved;
+            }
+        }
+    }
+}
+
+/// Runs a driven module, and gives what each of its outputs did. The
+/// engine's own output must stay at 0 throughout.
+fn heard(descriptor: &'static ModuleDescriptor) -> BTreeMap<&'static str, Heard> {
+    let patch = super::super::driven(descriptor);
+    let mut parts = patch
+        .prepare(crate::registry(true), EngineConfig::with_sample_rate(48_000.0), None)
+        .unwrap_or_else(|e| panic!("{}: {e}", descriptor.id))
+        .parts;
+    let probes: BTreeMap<_, _> = descriptor
+        .outputs
+        .iter()
+        .enumerate()
+        .map(|(port, output)| {
+            let output_ref = OutputRef {
+                module: ModuleId(MODULE),
+                port,
+            };
+            let probe = parts.controller.add_probe(output_ref, ProbeKind::Meter).unwrap();
+            (probe, output.name)
+        })
+        .collect();
+    parts.controller.commit().unwrap();
+    if let Some(event) = midi(descriptor) {
+        assert!(parts.midi.send(event), "the MIDI queue has room");
+    }
+    let mut heard: BTreeMap<_, _> = descriptor.outputs.iter().map(|o| (o.name, Heard::default())).collect();
+    let block = parts.controller.config().max_block;
+    let (mut left, mut right) = (vec![0.0; block], vec![0.0; block]);
+    let mut done = 0;
+    while done < RUN {
+        let n = (RUN - done).min(block);
+        parts.engine.process(&mut left[..n], &mut right[..n]);
+        assert!(
+            left[..n].iter().chain(&right[..n]).all(|&sample| sample == 0.0),
+            "{} plays a sound nobody asked for",
+            descriptor.id
+        );
+        for reading in parts.telemetry.meters() {
+            if done >= SETTLE
+                && let Some(name) = probes.get(&reading.probe)
+            {
+                let peak = reading.right.map_or(reading.peak, |(right, _)| right.max(reading.peak));
+                let output = heard.get_mut(name).expect("an output");
+                output.add([peak, reading.rms, reading.last]);
+            }
+        }
+        done += n;
+    }
+    heard
+}
+
+/// Every output of a driven module carries a signal that changes at some
+/// time in the run, except two named lists, each of which really is quiet or
+/// steady. No driven patch sends a sound to the audio output.
+#[test]
+fn every_driven_output_carries_a_signal() {
+    let named = |list: &[(&'static str, &'static str, &'static str)]| -> BTreeSet<_> {
+        list.iter().map(|&(id, output, _)| (id, output)).collect()
+    };
+    let (mut quiet, mut steady) = (BTreeSet::new(), BTreeSet::new());
+    for descriptor in every_module() {
+        for (output, heard) in heard(descriptor) {
+            if heard.peak <= crate::monitor::ACTIVITY_THRESHOLD {
+                quiet.insert((descriptor.id, output));
+            } else if !heard.changes {
+                steady.insert((descriptor.id, output));
+            }
+        }
+    }
+    assert_eq!(quiet, named(QUIET));
+    assert_eq!(steady, named(STEADY));
+}
+
+/// A driven Audio Out gets a cable, and only zeros come down it: its driven
+/// view must not play noise at full scale to the speakers.
+#[test]
+fn a_driven_audio_out_is_silent() {
+    let out = super::super::find("loom.io.audio-out", false).unwrap();
+    let patch = super::super::driven(out);
+    let cable = patch.cables.iter().find(|c| c.to == (MODULE, "in".to_owned()));
+    let source = cable.map(|c| c.from.0).expect("the jack is patched");
+    let source = patch.modules.iter().find(|m| m.id == source).unwrap();
+    assert_eq!(source.kind, math::CONSTANT.kind());
+    assert_eq!(source.params.get("value"), Some(&0.0));
+    // `heard` checks that the engine plays zeros.
+    assert!(heard(out).is_empty(), "it has no outputs");
+    // No other driven patch holds an audio output at all.
+    let outputs: BTreeSet<_> = every_module()
+        .into_iter()
+        .filter(|d| matches!(d.role, ModuleRole::AudioOutput))
+        .map(|d| d.kind())
+        .collect();
+    for descriptor in every_module().into_iter().filter(|d| d.id != out.id) {
+        let patch = super::super::driven(descriptor);
+        assert!(
+            patch.modules.iter().all(|m| !outputs.contains(&m.kind)),
+            "{}",
+            descriptor.id
+        );
+    }
+}
+
+/// The modules whose outputs are one-sample triggers are not on the list of
+/// quiet outputs, nor is Memory, whose reset wins when both gates rise.
+#[test]
+fn triggers_and_memory_need_no_exception() {
+    for name in [
+        "Clock",
+        "Transport",
+        "Euclidean Rhythm",
+        "Divide",
+        "Phase Trigger",
+        "Chance",
+        "Memory",
+    ] {
+        let module = every_module()
+            .into_iter()
+            .find(|d| d.name == name)
+            .unwrap_or_else(|| panic!("no module {name}"));
+        assert!(QUIET.iter().all(|&(id, ..)| id != module.id), "{name}");
+    }
+}
+
+/// Every input gets a source of its own, except a reset and the Transport's
+/// run, and every output a Scope.
+#[test]
+fn every_input_gets_a_source_of_its_own() {
+    for descriptor in every_module() {
+        let patch = super::super::driven(descriptor);
+        let mut sources = BTreeSet::new();
+        for input in descriptor.inputs {
+            let cables: Vec<_> = patch
+                .cables
+                .iter()
+                .filter(|c| c.to == (MODULE, input.name.to_owned()))
+                .collect();
+            // Written out here, not taken from the code it checks.
+            let transport = descriptor.id == "loom.clock.transport";
+            let left_out = if transport { "run" } else { "reset" };
+            let wanted = usize::from(input.name != left_out);
+            assert_eq!(cables.len(), wanted, "{} {}", descriptor.id, input.name);
+            for cable in cables {
+                assert!(sources.insert(cable.from.clone()), "{} shares a source", descriptor.id);
+            }
+        }
+        for output in descriptor.outputs {
+            let from = (MODULE, output.name.to_owned());
+            assert!(patch.cables.iter().any(|c| c.from == from), "{}", descriptor.id);
+        }
+        // Each module's number is its own.
+        let ids: BTreeSet<_> = patch.modules.iter().map(|m| m.id).collect();
+        assert_eq!(ids.len(), patch.modules.len(), "{}", descriptor.id);
+    }
+}
+
+/// Two inputs of one type never get the same signal: their sources differ
+/// in kind or in a value.
+#[test]
+fn two_inputs_of_one_type_differ() {
+    for descriptor in every_module() {
+        let patch = super::super::driven(descriptor);
+        let module = |id: u32| patch.modules.iter().find(|m| m.id == id).expect("a source");
+        let mut seen = Vec::new();
+        for input in descriptor.inputs.iter().filter(|input| driven(descriptor, input)) {
+            let cable = patch
+                .cables
+                .iter()
+                .find(|c| c.to == (MODULE, input.name.to_owned()))
+                .expect("a cable");
+            let source = module(cable.from.0);
+            let signal = (source.kind.clone(), source.params.clone(), cable.from.1.clone());
+            // Gates take three rates in turn, so the fourth is the first again.
+            let gates = seen.iter().filter(|(of_type, _)| *of_type == SignalType::Gate).count();
+            let again = input.signal == SignalType::Gate && gates >= GATE_RATES.len();
+            let signal = (input.signal, signal);
+            assert!(again || !seen.contains(&signal), "{} {}", descriptor.id, input.name);
+            seen.push(signal);
+        }
+    }
+}
+
+/// The drive rules name values and ports that exist.
+#[test]
+fn the_values_exist() {
+    for descriptor in every_module() {
+        for (name, _) in values(descriptor) {
+            assert!(descriptor.param_index(name).is_some(), "{} {name}", descriptor.id);
+        }
+    }
+    assert!(midi(&midi::NOTE_IN).is_some());
+    assert!(midi(&midi::CONTROLLER_IN).is_some());
+}

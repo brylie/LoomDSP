@@ -30,7 +30,8 @@ Every panel uses the same widget set.
 | Knob | Continuous values. Shows modulation depth as an arc (FR-MOD-04). |
 | Fader, horizontal or vertical | Continuous values where a long throw helps. |
 | Toggle | On or off. |
-| Radio buttons | A few choices shown at once, such as filter slopes 6, 12, 18, 24 dB. |
+| Segmented control | Two to four short named choices, shown at once in one row. |
+| Radio buttons | Five named choices, shown at once. |
 | Select list | Many choices, as a menu. |
 | Button | A momentary action or trigger. |
 | XY pad | Two parameters at once. |
@@ -208,7 +209,7 @@ panel: Some(Panel(
 | Gesture | On a control | On a display or empty panel area | On the tile header |
 |---|---|---|---|
 | Drag | Changes the value | Moves the tile | Moves the tile |
-| Click | Toggle, radio, button: acts | Selects the tile | Selects the tile |
+| Click | Toggle, segmented control, radio, button: acts | Selects the tile | Selects the tile |
 | Double-click | Resets to the default | Opens the larger editor, if the module has one | Opens a sub-patch |
 | Shift-drag | Fine adjustment | | |
 
@@ -413,7 +414,7 @@ At confirmation, recheck the chosen endpoints and port pair. If the cable change
 
 **Status:** Implemented. Code: `loom-canvas/src/input/`, `controls.rs`.
 
-| Gesture | Knob | Toggle, radio | Light, empty panel area | Header |
+| Gesture | Knob | Toggle, segmented control, radio | Light, empty panel area | Header |
 |---|---|---|---|---|
 | Drag | Up raises, down lowers. The full range is 200 screen pixels at any zoom. | Moves the tile | Moves the tile | Moves the tile |
 | Shift-drag | 10 times finer | | | |
@@ -708,7 +709,7 @@ What M1 builds. The rest of this spec is M2 and M3: exposed controls and most wi
 ([#101](https://github.com/brylie/LoomDSP/issues/101).) Closes the gap that nothing selects a module by key. Keys have four owners, tried in this order, and the first one that has a use for the key takes it:
 
 1. **A text field or text box with focus.** The owners below get no key press, wherever the pointer is, whether or not the field uses the key ([Keys in a text field](panel-widgets.md)). *Why:* a space in an author's name must not stop the music, and a person typing should never change the patch behind the field. Escape leaves the field, and the other owners then have the keys again. Where a view has several text fields, Tab and Shift-Tab move between them in reading order and wrap at the ends: Authors and Tags in the patch form, and search and Author in the patch browser. Focus never leaves the view, so it cannot land behind an overlay. In any other field, Tab closes the field and moves the canvas's focus.
-2. **A focused panel control** (knob, toggle, radio, select list, button).
+2. **A focused panel control** (knob, toggle, segmented control, radio, select list, button).
 3. **The canvas** (selection, movement, clipboard, undo).
 4. **Global keys** (Space for Run).
 
@@ -874,7 +875,7 @@ A hint is an option on the parameter, in `ParamOptions`. It names one widget fro
 - [ ] Deriving the panel twice from one descriptor gives equal panels (test).
 - [ ] The registry refuses a hint outside its parameter's group, with a message that names the parameter (test).
 - [ ] The registry refuses a hand-written module panel that leaves out a parameter without an "inspector only" hint, with a message that names the parameter (test).
-- [ ] A test module with a 2-choice named parameter gets radio buttons, a 0 to 1 parameter without names a toggle, and a 12-choice named parameter a select list (test, once the select list exists).
+- [ ] A test module with a 2-choice named parameter gets a segmented control, a 5-choice named parameter radio buttons, a 0 to 1 parameter without names a toggle, and a 12-choice named parameter a select list (test, once the select list exists).
 
 ## Exposed controls in a sub-patch
 

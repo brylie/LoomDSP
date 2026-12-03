@@ -479,10 +479,15 @@ pub fn control_position(kind: WidgetKind, spec: &ParamSpec, value: f32) -> f32 {
     }
 }
 
-/// The parameter value for a control position from the canvas.
-pub fn control_value(kind: WidgetKind, spec: &ParamSpec, position: f32) -> f32 {
+/// The parameter value for a control position from the canvas. A position
+/// that is exactly where one of `known` sits gives that value.
+pub fn control_value(kind: WidgetKind, spec: &ParamSpec, position: f32, known: &[f32]) -> f32 {
     if !kind.is_mapped() {
         return spec.clamp(spec.min + position.round());
+    }
+    // A value that was set is not rounded to a step: 120.37 BPM stays 120.37.
+    if let Some(value) = crate::param::known_at(spec, position, known) {
+        return value;
     }
     let value = spec.denormalize(position);
     // A declared step lands on tenths of itself, because adding steps as

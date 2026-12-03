@@ -12,6 +12,7 @@
 //! streams.
 
 use crate::HostError;
+use loom_analysis::{WavFile, WriteError};
 use std::io::{Seek, Write};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -100,13 +101,7 @@ impl Recorder {
     where
         W: Write + Seek + Send + 'static,
     {
-        let spec = hound::WavSpec {
-            channels: 2,
-            sample_rate,
-            bits_per_sample: 32,
-            sample_format: hound::SampleFormat::Float,
-        };
-        let mut writer = hound::WavWriter::new(out, spec).map_err(record_error)?;
+        let mut writer = WavFile::new(out, sample_rate, 2).map_err(record_error)?;
         let (streams, receiver) = mpsc::channel();
         let done = Arc::new(AtomicBool::new(false));
         let error = Arc::new(Mutex::new(None));
@@ -189,18 +184,13 @@ impl Drop for Recorder {
 
 /// Writes every ready whole frame of `consumer`. The audio thread pushes
 /// a frame's two samples one after the other, so the writer can find half
-/// a frame in the ring. That half waits for the next drain: hound refuses
-/// to write a header for a file that ends in half a frame.
-fn drain<W: Write + Seek>(
-    writer: &mut hound::WavWriter<W>,
-    consumer: &mut rtrb::Consumer<f32>,
-) -> Result<(), hound::Error> {
+/// a frame in the ring. That half waits for the next drain: a WAV file that
+/// ends in half a frame cannot be flushed.
+fn drain<W: Write + Seek>(writer: &mut WavFile<W>, consumer: &mut rtrb::Consumer<f32>) -> Result<(), WriteError> {
     let ready = consumer.slots() & !1;
     if let Ok(chunk) = consumer.read_chunk(ready) {
         let (a, b) = chunk.as_slices();
-        for &sample in a.iter().chain(b) {
-            writer.write_sample(sample)?;
-        }
+        writer.write(a.iter().chain(b).copied())?;
         chunk.commit_all();
     }
     Ok(())
@@ -210,10 +200,10 @@ fn drain<W: Write + Seek>(
 /// ended and its ring is empty, then moves to the next. When the recorder
 /// drops, writes what every ring still holds.
 fn write<W: Write + Seek>(
-    writer: &mut hound::WavWriter<W>,
+    writer: &mut WavFile<W>,
     streams: &Receiver<rtrb::Consumer<f32>>,
     done: &AtomicBool,
-) -> Result<(), hound::Error> {
+) -> Result<(), WriteError> {
     let mut current: Option<rtrb::Consumer<f32>> = None;
     let mut flushed = Instant::now();
     loop {
@@ -245,31 +235,6 @@ fn write<W: Write + Seek>(
             flushed = Instant::now();
         }
         std::thread::sleep(DRAIN);
-    }
-}
-
-/// A folder for one test, removed when dropped, even if the test fails.
-///
-/// `tempfile` gives the folder a unique name and removes it on drop, so no
-/// test leaves a folder in the temp folder.
-#[cfg(test)]
-pub(crate) struct TestDir(tempfile::TempDir);
-
-#[cfg(test)]
-impl TestDir {
-    /// An empty folder whose name starts with the test's name.
-    pub(crate) fn new(name: &str) -> Self {
-        Self(
-            tempfile::Builder::new()
-                .prefix(&format!("loom-{name}-"))
-                .tempdir()
-                .unwrap(),
-        )
-    }
-
-    /// The folder's path.
-    pub(crate) fn path(&self) -> &std::path::Path {
-        self.0.path()
     }
 }
 

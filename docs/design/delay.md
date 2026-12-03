@@ -7,7 +7,7 @@ Two time-domain building blocks (`MT-DELAY-02` and `MT-DELAY-03`) for echoes, ch
 - **Decision behind it:** [ADR-0001](../adr/0001-lock-free-control-audio-boundary.md) (memory allocated on the control thread), [ADR-0002](../adr/0002-graph-execution-and-feedback.md) (feedback loops and one-sample delays), [ADR-0017](../adr/0017-primitives-traits-and-abstractions.md) (primitives and traits), [ADR-0018](../adr/0018-clean-room-module-development.md) (clean-room development), [ADR-0020](../adr/0020-inferred-channel-count.md) (stereo channel rules).
 - **Use case and requirements:** [UC1](../product/personas-and-use-cases.md#uc1-build-an-instrument-from-primitives-mira-sanna), [UC2](../product/personas-and-use-cases.md#uc2-encapsulate-and-build-a-panel-mira-aino), [FR-LIB-06](../product/requirements.md#5-module-library-lib), [FR-SIG-07](../product/requirements.md#1-signal-model-sig), [NFR-RT-01](../product/non-functional-requirements.md#real-time-safety-rt), [NFR-RT-02](../product/non-functional-requirements.md#real-time-safety-rt), [NFR-SND-02](../product/non-functional-requirements.md#sound-quality-and-determinism-snd).
 - **Background:** [Delays and interpolation](../learn/delays-and-interpolation.md): how a circular buffer works, why linear interpolation loses high frequencies, why the all-pass needs at least two samples of delay, and how to tune a delay loop.
-- **Prior art:** hardware and modular delay lines with a voltage-controlled time input, and Manfred Schroeder's 1962 reverberation all-pass diffuser. Described in our own words and names.
+- **Prior art:** hardware and modular delay lines with a voltage-controlled time input, and the all-pass for reverberation of Schroeder and Logan (1961) and Schroeder (1962). Described in our own words and names.
 - **Issues:** [#40](https://github.com/brylie/LoomDSP/issues/40)
 - **Code:** `crates/loom-dsp/src/delay.rs`, `crates/loom-modules/src/time.rs`, `crates/loom-modules/tests/reference.rs`, `crates/loom-modules/tests/no_alloc.rs`, `crates/loom-modules/tests/engine.rs`.
 
@@ -189,3 +189,4 @@ None.
 4. J. O. Smith III, *Physical Audio Signal Processing*, Center for Computer Research in Music and Acoustics (CCRMA), Stanford University, https://ccrma.stanford.edu/~jos/pasp/.
 5. J. O. Smith III, *Introduction to Digital Filters with Audio Applications*, CCRMA, Stanford University, https://ccrma.stanford.edu/~jos/filters/.
 6. J. Dattorro, "Effect Design, Part 1: Reverberator and Other Filters", *Journal of the Audio Engineering Society*, vol. 45, no. 9, pp. 660-684, Sept. 1997.
+7. M. R. Schroeder and B. F. Logan, "'Colorless' Artificial Reverberation", *IRE Transactions on Audio*, vol. AU-9, no. 6, pp. 209-214, Nov. 1961.

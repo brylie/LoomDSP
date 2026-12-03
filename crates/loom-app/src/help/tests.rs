@@ -213,7 +213,7 @@ fn example_button_honors_unsaved_changes() {
 /// Saving from the unsaved-changes dialog writes the old patch first.
 #[test]
 fn example_button_saves_the_old_patch_when_requested() {
-    let dir = crate::recovery::tests::TempDir::new("help-example-save");
+    let dir = loom_test::TempDir::new("help-example-save");
     let destination = dir.0.join("saved.ron");
     let mut ui = Ui::open("sine.ron");
     // The test patch is an untitled copy, so saving asks for a path.

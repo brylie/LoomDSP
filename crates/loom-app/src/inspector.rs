@@ -709,7 +709,12 @@ impl App {
                     .graph()
                     .node(ModuleId(module))
                     .and_then(|n| n.spec(index))
-                    .map(|spec| spec.denormalize(position));
+                    .map(|spec| {
+                        // A known value's place gives that value (ui-layer.md,
+                        // section 7, rule 5).
+                        let known = self.known_values(ModuleId(module), index, &spec);
+                        param::value_at(&spec, position, &known)
+                    });
                 if let Some(value) = value {
                     self.turn_param(module, index, value);
                 }

@@ -164,6 +164,41 @@ fn a_tile_bigger_than_the_view_shows_its_start_or_the_part() {
     assert!((bottom.y - (600.0 - REVEAL_MARGIN)).abs() < 1e-3, "{bottom:?}");
 }
 
+/// One tile opens centred, at the largest zoom where it fits between the
+/// two limits (visual-system.md, One module at a time).
+#[test]
+fn one_tile_fits_between_the_two_zooms() {
+    let view = Size::new(800.0, 600.0);
+    let (least, most) = (crate::input::DEFAULT_ZOOM, 2.0);
+    let mut camera = Camera::default();
+
+    let small = Rect::new(Point::new(30.0, 50.0), Size::new(100.0, 80.0));
+    camera.fit_between(small, view, least, most);
+    assert_eq!(camera.zoom, most, "a small tile stops at the largest zoom");
+    assert!(close(camera.to_screen(small.center()), Point::new(400.0, 300.0)));
+
+    // 720 by 520 pixels of room: the height decides.
+    let between = Rect::new(Point::ORIGIN, Size::new(400.0, 400.0));
+    camera.fit_between(between, view, least, most);
+    assert!((camera.zoom - 520.0 / 400.0).abs() < 1e-4, "{}", camera.zoom);
+    assert!(close(camera.to_screen(between.center()), Point::new(400.0, 300.0)));
+}
+
+/// A tile too tall for the smallest zoom keeps its header in view, and is
+/// still centred from left to right.
+#[test]
+fn a_tile_too_tall_to_fit_shows_its_header() {
+    let view = Size::new(800.0, 600.0);
+    let least = crate::input::DEFAULT_ZOOM;
+    let tall = Rect::new(Point::new(100.0, 70.0), Size::new(200.0, 4000.0));
+    let mut camera = Camera::default();
+    camera.fit_between(tall, view, least, 2.0);
+    assert_eq!(camera.zoom, least);
+    let top = camera.to_screen(tall.position());
+    assert!((top.y - FRAME_MARGIN).abs() < 1e-3, "{top:?}");
+    assert!((camera.to_screen(tall.center()).x - 400.0).abs() < 1e-3);
+}
+
 /// Opening a patch never zooms in past the default zoom, or out past the
 /// Reduced edge, where port labels are 7.5 px on screen; framing with F or
 /// Home never zooms in past the default zoom and has no lower bound

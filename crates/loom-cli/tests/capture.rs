@@ -5,6 +5,7 @@
 //! capture job runs it on a PipeWire null sink. What reaches a loopback
 //! during a stop is tested in `loom-host-desktop`'s ignored device tests.
 
+use loom_test::TempDir;
 use std::process::Command;
 
 /// Runs `loom capture` with `args`; returns the exit status and stderr.
@@ -24,10 +25,7 @@ fn capture(args: &[&str]) -> (i32, String) {
 /// error names what was looked for.
 #[test]
 fn no_matching_device_exits_with_2() {
-    let temp = tempfile::Builder::new()
-        .prefix("loom-cli-capture-none-")
-        .tempdir()
-        .unwrap();
+    let temp = TempDir::new("cli-capture-none");
     let file = temp.path().join("capture.wav");
     let name = "no device has this name 8f3c";
     let (status, stderr) = capture(&["--device", name, "-o", file.to_str().unwrap(), "--seconds", "0.1"]);
@@ -76,10 +74,7 @@ fn captures_a_loopback_device() {
         eprintln!("skipped: set LOOM_LOOPBACK to part of a loopback device's name (docs/dev/test-devices.md)");
         return;
     };
-    let temp = tempfile::Builder::new()
-        .prefix("loom-cli-capture-loopback-")
-        .tempdir()
-        .unwrap();
+    let temp = TempDir::new("cli-capture-loopback");
     let file = temp.path().join("capture.wav");
     let (status, stderr) = capture(&["--device", &loopback, "-o", file.to_str().unwrap(), "--seconds", "0.5"]);
     // `loom` runs as its own process, so the test reads its message: the

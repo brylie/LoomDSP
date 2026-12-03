@@ -7,8 +7,8 @@
 //! Catmull-Rom (cubic Hermite) fractional-delay reader.
 
 use loom_core::{
-    Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, SignalType, Widget,
+    Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamMapper, ParamOptions, ParamSpec,
+    PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::delay;
@@ -137,11 +137,62 @@ pub static ALLPASS: ModuleDescriptor = ModuleDescriptor {
     roles: &[FillsRole::of(&roles::EFFECT)],
 };
 
+/// A logarithmic time knob. It glides in its 0 to 1 position, as the engine's
+/// fill does, and at rest it is the knob's exact value, not one that went through
+/// the position and back (modulation.md, rule 9).
+#[derive(Clone, Copy)]
+struct TimeKnob {
+    /// The position, smoothed.
+    position: Smoothed,
+    /// The knob's exact value.
+    seconds: f32,
+    mapper: ParamMapper,
+}
+
+impl TimeKnob {
+    /// A knob at rest on its default.
+    fn new(spec: &ParamSpec, sample_rate: f32) -> Self {
+        Self {
+            position: Smoothed::new(spec.normalize(spec.default), sample_rate, spec.options.smooth_seconds),
+            seconds: spec.default,
+            mapper: spec.mapper(),
+        }
+    }
+
+    /// Advances one sample and returns the time in seconds.
+    #[inline]
+    fn tick(&mut self) -> f32 {
+        let position = self.position.tick();
+        if position == self.position.target() {
+            self.seconds
+        } else {
+            self.mapper.denormalize(position)
+        }
+    }
+
+    /// Sets the time to glide to.
+    fn set_target(&mut self, seconds: f32) {
+        self.position.set_target(self.mapper.spec().normalize(seconds));
+        self.seconds = seconds;
+    }
+
+    /// The time it is gliding through, or `None` at rest.
+    fn gliding(&self) -> Option<f32> {
+        self.position
+            .gliding()
+            .map(|position| self.mapper.denormalize(position))
+    }
+
+    /// Jumps to the time it glides to.
+    fn settle(&mut self) {
+        self.position.reset(self.position.target());
+    }
+}
+
 /// Runtime state for `loom.time.delay`.
 struct Delay {
     sample_rate: f64,
-    /// Smoothed in normalised 0..1 knob position, matching `ParamFill`.
-    time: Smoothed,
+    time: TimeKnob,
     buffer: delay::DelayLine,
 }
 
@@ -153,11 +204,7 @@ impl Delay {
         let spec = &DELAY.params[Self::TIME];
         Self {
             sample_rate: f64::from(config.sample_rate),
-            time: Smoothed::new(
-                spec.normalize(spec.default),
-                config.sample_rate,
-                spec.options.smooth_seconds,
-            ),
+            time: TimeKnob::new(spec, config.sample_rate),
             buffer: delay::DelayLine::new(spec.max, config.sample_rate),
         }
     }
@@ -181,12 +228,10 @@ impl Module for Delay {
 
     /// Processes a block of audio through the interpolated delay line.
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let spec = &DELAY.params[Self::TIME];
         let time_modulated = io.param(Self::TIME);
         let ([input, time_in], [out]) = io.split::<2, 1>();
         for i in 0..input.len() {
-            let pos = self.time.tick();
-            let base_time = time_modulated.at_or(i, spec.denormalize(pos));
+            let base_time = time_modulated.at_or(i, self.time.tick());
             let raw_samples = (f64::from(base_time) + f64::from(time_in[i])) * self.sample_rate;
             // A bad sample must not come out again one delay time later (#127).
             let x = loom_dsp::guard(input[i]);
@@ -197,31 +242,26 @@ impl Module for Delay {
     /// Updates the target delay time in normalised 0..1 knob position.
     fn set_param(&mut self, index: usize, value: f32) {
         if index == Self::TIME {
-            self.time.set_target(DELAY.params[Self::TIME].normalize(value));
+            self.time.set_target(value);
         }
     }
 
     /// Reports the current gliding delay time in seconds while the smoother is moving.
     fn param_glide(&self, index: usize) -> Option<f32> {
-        if index == Self::TIME {
-            self.time.gliding().map(|pos| DELAY.params[Self::TIME].denormalize(pos))
-        } else {
-            None
-        }
+        if index == Self::TIME { self.time.gliding() } else { None }
     }
 
     /// Clears the delay buffer and settles the delay-time smoother.
     fn reset(&mut self) {
         self.buffer.reset();
-        self.time.reset(self.time.target());
+        self.time.settle();
     }
 }
 
 /// Runtime state for `loom.time.allpass`.
 struct Allpass {
     sample_rate: f64,
-    /// Smoothed in normalised 0..1 knob position, matching `ParamFill`.
-    time: Smoothed,
+    time: TimeKnob,
     gain: Smoothed,
     buffer: delay::Allpass,
 }
@@ -236,11 +276,7 @@ impl Allpass {
         let gain_spec = &ALLPASS.params[Self::GAIN];
         Self {
             sample_rate: f64::from(config.sample_rate),
-            time: Smoothed::new(
-                time_spec.normalize(time_spec.default),
-                config.sample_rate,
-                time_spec.options.smooth_seconds,
-            ),
+            time: TimeKnob::new(time_spec, config.sample_rate),
             gain: Smoothed::new(gain_spec.default, config.sample_rate, gain_spec.options.smooth_seconds),
             buffer: delay::Allpass::new(time_spec.max, config.sample_rate),
         }
@@ -266,13 +302,11 @@ impl Module for Allpass {
 
     /// Processes a block of audio through the Schroeder delay-line all-pass filter.
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let time_spec = &ALLPASS.params[Self::TIME];
         let time_modulated = io.param(Self::TIME);
         let gain_modulated = io.param(Self::GAIN);
         let ([input, time_in], [out]) = io.split::<2, 1>();
         for i in 0..input.len() {
-            let pos = self.time.tick();
-            let base_time = time_modulated.at_or(i, time_spec.denormalize(pos));
+            let base_time = time_modulated.at_or(i, self.time.tick());
             let gain = gain_modulated.at_or(i, self.gain.tick()).clamp(-0.95, 0.95);
             let raw_samples = (f64::from(base_time) + f64::from(time_in[i])) * self.sample_rate;
             out[i] = self.buffer.tick(loom_dsp::guard(input[i]), raw_samples, gain);
@@ -282,7 +316,7 @@ impl Module for Allpass {
     /// Updates the target delay time or all-pass gain.
     fn set_param(&mut self, index: usize, value: f32) {
         match index {
-            Self::TIME => self.time.set_target(ALLPASS.params[Self::TIME].normalize(value)),
+            Self::TIME => self.time.set_target(value),
             Self::GAIN => self.gain.set_target(value),
             _ => {}
         }
@@ -291,10 +325,7 @@ impl Module for Allpass {
     /// Reports the current gliding parameter value while its smoother is moving.
     fn param_glide(&self, index: usize) -> Option<f32> {
         match index {
-            Self::TIME => self
-                .time
-                .gliding()
-                .map(|pos| ALLPASS.params[Self::TIME].denormalize(pos)),
+            Self::TIME => self.time.gliding(),
             Self::GAIN => self.gain.gliding(),
             _ => None,
         }
@@ -303,7 +334,7 @@ impl Module for Allpass {
     /// Clears the delay buffer and settles the time and gain smoothers.
     fn reset(&mut self) {
         self.buffer.reset();
-        self.time.reset(self.time.target());
+        self.time.settle();
         self.gain.reset(self.gain.target());
     }
 }

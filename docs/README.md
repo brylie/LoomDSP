@@ -10,6 +10,7 @@ LoomDSP is in early alpha. See the [roadmap](product/roadmap.md) for the current
 |---|---|---|
 | [Getting started](guide/getting-started.md) | Musicians and testers | Run the desktop app, play a patch, and patch while it plays |
 | [Architecture](dev/architecture.md) | Developers | How the crates, threads, compiler, and canvas fit together, and where to start |
+| [Looking at one module](dev/module-view.md) | Developers | Open one module alone, or draw all its states in one picture |
 | [Contributing](../CONTRIBUTING.md) | Developers | Build, test, hooks, CI, and pull requests |
 | [Module help pages](modules/README.md) | Everyone | One page per built-in module: ports, parameters, ranges, and notes |
 | [Learn](learn/README.md) | Everyone | The theory behind LoomDSP: phase, cycles, triggers, and why things work the way they do |
@@ -20,7 +21,7 @@ Each kind of document has one job, so readers know what to trust and writers kno
 
 | Kind | Where | Holds | Changes |
 |---|---|---|---|
-| **Decision (ADR)** | [`adr/`](adr/README.md) | One decision: context, options, the choice, consequences. | Frozen once accepted. A changed decision gets a new ADR that supersedes the old one. |
+| **Decision (ADR)** | [`adr/`](adr/README.md) | One decision: context, options, the choice, consequences. | Frozen once accepted. A changed decision gets a new ADR that [refines or supersedes](adr/README.md#when-a-new-adr-changes-an-old-one) the old one. |
 | **Specification** | [`design/`](design/README.md) | How a feature works: behaviour, rules, acceptance criteria, out of scope, open points. | Written before the code ([spec first](design/README.md#spec-first)). Living: updated with the code it describes. |
 | **Product** | [`product/`](product/vision.md) | Vision, personas and use cases, requirements, roadmap, open questions. | Living. |
 | **Guide** | `guide/`, `dev/` | How to use LoomDSP, or how to work on it. | Living. |
@@ -75,6 +76,7 @@ Why decisions are kept apart from specifications: a decision record explains *wh
 | [Polysynth, 2026-11-15](benchmarks/2026-11-15-polysynth.md) | The 8-voice polysynth as a share of real time, shipped and with the Quietest `level` loop (NFR-PERF-01) |
 | [Layered polysynth, 2026-11-16](benchmarks/2026-11-16-polysynth-large.md) | The second reference patch, a layered 8-voice synth of 96 modules and 553 module runs per block, as a share of real time (NFR-PERF-01) |
 | [Browser and matrix value change, 2026-11-29](benchmarks/2026-11-29-browser-matrix-value-change.md) | One value change with the module browser over 1,000 entries and a full modulation matrix, with memory and the browser's first build (ui-layer.md, phase 3) |
+| [Per-sample costs, 2026-12-03](benchmarks/2026-12-03-engine-per-sample-costs.md) | The cheaper logarithmic mapping on modulated parameters, holding a finite result, and the typed state keys (#387, #634, #452) |
 
 ## How to read requirement IDs
 

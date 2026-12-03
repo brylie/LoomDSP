@@ -1,22 +1,18 @@
 use super::*;
+use loom_test::TempDir;
 
 /// A folder for one test, removed when dropped.
-struct Folder(PathBuf, tempfile::TempDir);
+struct Folder(TempDir);
 
 impl Folder {
-    /// An empty folder whose name starts with the test's name. `tempfile`
-    /// makes it unique and removes it on drop.
+    /// An empty folder whose name holds the test's name.
     fn new(name: &str) -> Self {
-        let dir = tempfile::Builder::new()
-            .prefix(&format!("loom-document-{name}-"))
-            .tempdir()
-            .unwrap();
-        Self(dir.path().to_path_buf(), dir)
+        Self(TempDir::new(&format!("document-{name}")))
     }
 
     /// Writes an empty file `name` in the folder and returns its path.
     fn file(&self, name: &str) -> PathBuf {
-        let path = self.1.path().join(name);
+        let path = self.0.join(name);
         std::fs::write(&path, "").unwrap();
         path
     }
@@ -42,7 +38,7 @@ fn an_example_opens_as_an_untitled_copy() {
     let folder = Folder::new("example");
     let path = folder.file("drone.ron");
     let mut document = Document::new(named("Drone"), Some(path), None, Vec::new());
-    document.copy_if_example(Some(&folder.0.clone()));
+    document.copy_if_example(Some(&folder.0));
     assert_eq!(document.file(), None);
     assert_eq!(document.title_name(), "drone (example)");
     assert_eq!(document.save_start(), Some(Path::new("drone.ron")));
@@ -55,7 +51,7 @@ fn a_plain_file_is_not_an_example() {
     let mine = Folder::new("mine");
     let path = mine.file("song.ron");
     let mut document = Document::new(named("Song"), Some(path.clone()), None, Vec::new());
-    document.copy_if_example(Some(&examples.0.clone()));
+    document.copy_if_example(Some(&examples.0));
     assert_eq!(document.file(), Some(path.as_path()));
 }
 
@@ -104,7 +100,7 @@ fn autosave_off_is_never_due() {
 fn the_next_patch_carries_on_the_run() {
     let folder = Folder::new("carry");
     let mut run = RunFiles::default();
-    run.set_examples(Some(folder.0.clone()));
+    run.set_examples(Some(folder.0.to_path_buf()));
     let path = folder.file("pad.ron");
     let mut next = Document::new(named("Pad"), Some(path), None, Vec::new());
     run.copy_if_example(&mut next);
