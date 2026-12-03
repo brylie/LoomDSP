@@ -506,50 +506,130 @@ const VALUES_CUT: [(&str, &str); 5] = [
     ("loom.osc.triangle", "octave"),
 ];
 
+/// Every built-in module's parameter values at their defaults, and again at
+/// each choice of every parameter that decides what its panel shows
+/// (ADR-0030), so that each control is shown in one of them.
+fn default_and_every_mode(d: &loom_core::ModuleDescriptor) -> Vec<Vec<f32>> {
+    let defaults: Vec<f32> = d.params.iter().map(|p| p.default).collect();
+    let of_params = d.params.iter().filter_map(|p| p.options.shown_when);
+    let of_widgets = d.panel.widgets.iter().filter_map(|w| w.shown_when);
+    let mut modes: Vec<usize> = of_params
+        .chain(of_widgets)
+        .map(|when| d.param_index(when.param).expect("a parameter"))
+        .collect();
+    modes.sort_unstable();
+    modes.dedup();
+    let mut all = vec![defaults.clone()];
+    for mode in modes {
+        let spec = &d.params[mode];
+        for choice in spec.min as u32..=spec.max as u32 {
+            let mut values = defaults.clone();
+            values[mode] = choice as f32;
+            all.push(values);
+        }
+    }
+    all
+}
+
 /// A focused control shows its value in its caption's place, and every
-/// value it can have shows whole there, on every built-in panel, but those
-/// [`VALUES_CUT`] names: no level is cut (panels.md, Panel layout,
-/// principle 8).
+/// value it can have shows whole there and meets no other caption, in every
+/// mode of every built-in panel, but those [`VALUES_CUT`] names: no level is
+/// cut (panels.md, Panel layout, principle 8).
 #[test]
 fn a_focused_value_shows_whole() {
-    let style = &loom_style::DARK;
     let mut cut = std::collections::BTreeSet::new();
     let mut checked = 0;
+    let mut shown = std::collections::BTreeSet::new();
     for d in loom_modules::ALL {
-        let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
-        let tile = tile_of(d, &values);
-        loom_canvas::for_each_tile_text(&tile, style, |item| {
-            let loom_canvas::TextKind::Caption(index) = item.kind else {
-                return;
-            };
-            let widget = &tile.panel.widgets[index];
-            if !widget.is_control() || !widget.value_replaces_caption() {
-                return;
-            }
-            let Some(param) = d.control_param(&d.panel.widgets[index], &values) else {
-                return;
-            };
-            let spec = &d.params[param];
-            for step in 0..=200u8 {
-                let value = spec.clamp(spec.denormalize(f32::from(step) / 200.0));
-                let ranged = spec
-                    .load_range(None, value)
-                    .map_or(*spec, |(range, _)| spec.in_range(range));
-                let text = crate::param::format(&ranged, value);
-                if item.fit_value(&tile, style, &text) != text {
-                    cut.insert((d.id, spec.name));
+        for values in default_and_every_mode(d) {
+            let tile = tile_of(d, &values);
+            let captions = captions_of(&tile);
+            for caption in &captions {
+                let widget = &tile.panel.widgets[caption.widget];
+                if !widget.is_control() || !widget.value_replaces_caption() {
                     continue;
                 }
-                let x = item.replacement_anchor(&tile, &text).x;
-                let half = loom_canvas::text_width(&text, item.size) * 0.5;
-                assert!(x - half >= 2.5 && x + half <= tile.width() - 2.5, "{}: {text}", d.id);
-                assert!((x - item.anchor.x).abs() <= 4.0, "{}: {text} moves far", d.id);
-                checked += 1;
+                let Some(param) = d.control_param(&d.panel.widgets[caption.widget], &values) else {
+                    continue;
+                };
+                shown.insert((d.id, d.params[param].name));
+                checked += check_values(d, &tile, caption.widget, &d.params[param], &captions, &mut cut);
             }
-        });
+        }
     }
-    assert!(checked > 5_000, "{checked} values");
+    assert!(checked > 10_000, "{checked} values");
+    // A control hidden at the defaults, and a level.
+    assert!(shown.contains(&("loom.dyn.dynamics", "range")), "{shown:?}");
     assert_eq!(cut, VALUES_CUT.into_iter().collect(), "controls whose values are cut");
+}
+
+/// One caption of a tile: its widget and where its line stands.
+struct Caption {
+    /// The widget it names.
+    widget: usize,
+    /// Its line.
+    line: loom_ui_core::Rect,
+}
+
+/// Every caption of a tile.
+fn captions_of(tile: &ModuleView) -> Vec<Caption> {
+    let mut captions = Vec::new();
+    loom_canvas::for_each_tile_text(tile, &loom_style::DARK, |item| {
+        if let loom_canvas::TextKind::Caption(widget) = item.kind {
+            captions.push(Caption {
+                widget,
+                line: item.bounds(),
+            });
+        }
+    });
+    captions
+}
+
+/// Checks each value the control can have in its caption's place, and gives
+/// how many show whole. A value that is cut goes in `cut`.
+fn check_values(
+    d: &'static loom_core::ModuleDescriptor,
+    tile: &ModuleView,
+    index: usize,
+    spec: &'static loom_core::ParamSpec,
+    captions: &[Caption],
+    cut: &mut std::collections::BTreeSet<(&'static str, &'static str)>,
+) -> usize {
+    let style = &loom_style::DARK;
+    let mut whole = 0;
+    loom_canvas::for_each_tile_text(tile, style, |item| {
+        if item.kind != loom_canvas::TextKind::Caption(index) {
+            return;
+        }
+        let own = item.bounds();
+        for step in 0..=200u8 {
+            let value = spec.clamp(spec.denormalize(f32::from(step) / 200.0));
+            let ranged = spec
+                .load_range(None, value)
+                .map_or(*spec, |(range, _)| spec.in_range(range));
+            let text = crate::param::format(&ranged, value);
+            if item.fit_value(tile, style, &text) != text {
+                cut.insert((d.id, spec.name));
+                continue;
+            }
+            let x = item.replacement_anchor(tile, style, &text).x;
+            let half = loom_canvas::text_width(&text, item.size) * 0.5;
+            assert!(x - half >= 2.5 && x + half <= tile.width() - 2.5, "{}: {text}", d.id);
+            assert!((x - item.anchor.x).abs() <= 4.0, "{}: {text} moves far", d.id);
+            let beside =
+                |c: &&Caption| c.widget != index && c.line.y < own.y + own.height && own.y < c.line.y + c.line.height;
+            for other in captions.iter().filter(beside) {
+                assert!(
+                    x + half <= other.line.x || other.line.x + other.line.width <= x - half,
+                    "{} {}: {text} meets a caption",
+                    d.id,
+                    spec.name
+                );
+            }
+            whole += 1;
+        }
+    });
+    whole
 }
 
 /// A modulation dot stands clear of the tile's edge and of every caption,
@@ -603,11 +683,12 @@ fn a_modulation_dot_is_clear_of_the_edge_and_the_captions() {
     assert!(faults.is_empty(), "{faults:#?}");
 }
 
-/// The rows that are not centred, each with its reason: most keep their
-/// columns under the row over them. Module and row.
+/// The rows that are not centred, each with its reason: they keep the columns
+/// of a row beside them, or centring would make two captions touch. Module
+/// and row.
 const ROWS_OFF_CENTRE: [(&str, u8); 6] = [
-    ("loom.dyn.dynamics", 8), // Four knobs, over the row of five.
-    ("loom.env.envelope", 5), // A centred list\'s caption would touch Shape.
+    ("loom.dyn.dynamics", 8), // Four knobs in the columns of the five under them.
+    ("loom.env.envelope", 5), // Mode: centred, its caption would touch Shape.
     ("loom.io.audio-in", 2),  // Gain under the list, Mute under the light.
     ("loom.midi.note", 2),    // Voices under Mode, beside the light.
     ("loom.voice.assign", 2), // Voices under Mode, beside the light.
@@ -616,7 +697,9 @@ const ROWS_OFF_CENTRE: [(&str, u8); 6] = [
 
 /// Every row of controls is centred in its panel, as near as the grid
 /// allows: the room at its two ends differs by one unit at most. [`ROWS_OFF_CENTRE`]
-/// names the others (panels.md, Panel layout, principle 7).
+/// names the others (panels.md, Panel layout, principle 7). It reads the
+/// panel as declared, with every control shown: a row with a hidden control
+/// is centred again as the tile is laid out, which principle 5's tests check.
 #[test]
 fn every_row_is_centred() {
     let mut off = Vec::new();

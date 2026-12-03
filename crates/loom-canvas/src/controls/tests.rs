@@ -278,6 +278,33 @@ fn dots_show_on_knobs_without_a_range_and_on_toggles_and_radios() {
     assert!((0..3).all(|index| dot(&plain, &scene, index).is_none()));
 }
 
+/// A vertical fader's modulation dot stands beside its track, clear of its
+/// handle at both ends of the travel and inside its cell, on a fader of 2
+/// and of 3 units.
+#[test]
+fn a_faders_modulation_dot_is_clear_of_its_handle_at_both_ends() {
+    let style = &loom_style::DARK;
+    let kind = WidgetViewKind::Fader {
+        vertical: true,
+        steps: 0,
+    };
+    let reach = style.canvas.controls.modulation_dot;
+    for units in [2.0, 3.0] {
+        let rect = Rect::new(Point::ORIGIN, Size::new(units * GRID, 6.0 * GRID));
+        let dot = modulation_dot_centre(&kind, rect, style);
+        assert!(dot.x + reach <= rect.width, "{units} units: {dot:?}");
+        for t in [0.0, 1.0] {
+            let handle = fader_handle(rect, true, t, style);
+            let near = Point::new(
+                dot.x.clamp(handle.x, handle.x + handle.width),
+                dot.y.clamp(handle.y, handle.y + handle.height),
+            );
+            let away = (near.x - dot.x).hypot(near.y - dot.y);
+            assert!(away > reach, "{units} units at {t}: {away}");
+        }
+    }
+}
+
 #[test]
 fn a_knob_focus_ring_clears_the_range_arc_and_the_caption() {
     let rect = Rect::new(Point::ORIGIN, Size::new(3.0 * GRID, 3.0 * GRID));

@@ -340,9 +340,9 @@ impl TextItem<'_> {
     /// Where the text that replaces this caption is aligned to: the caption's
     /// own place, moved in from the tile's side where the text would meet the
     /// tile's edge, also the thicker edge of a selected tile.
-    pub fn replacement_anchor(&self, module: &ModuleView, text: &str) -> Point {
+    pub fn replacement_anchor(&self, module: &ModuleView, style: &Style, text: &str) -> Point {
         let tile = module.bounds();
-        let room = DARK.canvas.tile.edge * 2.0 + text_width(text, self.size) * 0.5;
+        let room = style.canvas.tile.edge * 2.0 + text_width(text, self.size) * 0.5;
         let (least, most) = (tile.x + room, tile.x + tile.width - room);
         if self.align != Align::Center || least > most {
             return self.anchor;
@@ -350,11 +350,17 @@ impl TextItem<'_> {
         Point::new(self.anchor.x.clamp(least, most), self.anchor.y)
     }
 
-    /// Fits a value to its caption's space. The final positions of other
-    /// labels may differ from their panel cells, so use the drawn bounds.
+    /// Fits a value to its caption's space, and at least to its control's own
+    /// cell: a caption moved off its control's centre has only its own width.
+    /// The final positions of other labels may differ from their panel cells,
+    /// so use the drawn bounds.
     pub fn fit_value<'text>(&self, module: &ModuleView, style: &Style, text: &'text str) -> Cow<'text, str> {
         let caption = self.bounds();
-        let mut width = self.width;
+        let cell = match self.kind {
+            TextKind::Caption(index) => module.widget_bounds(index).map_or(0.0, |cell| cell.width),
+            _ => 0.0,
+        };
+        let mut width = self.width.max(cell);
         for_each(module, style, |other| {
             if other.kind == self.kind {
                 return;

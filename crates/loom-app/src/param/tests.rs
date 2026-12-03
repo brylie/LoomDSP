@@ -100,7 +100,21 @@ fn a_level_shows_one_decimal_and_its_sign() {
 /// an exposed range gives (control-ranges.md, Which step is visible).
 #[test]
 fn every_one_percent_step_changes_a_levels_text() {
-    for (min, max) in [(-24.0, 24.0), (0.0, 10.0), (-60.0, 0.0), (0.0, 1.0), (0.0, 0.5)] {
+    // The last four are 10 dB wide, where a value can fall on a rounding
+    // edge. The bounds of two of them stand a little more than 10 dB apart,
+    // as single precision holds them.
+    for (min, max) in [
+        (-24.0, 24.0),
+        (0.0, 10.0),
+        (-60.0, 0.0),
+        (0.0, 1.0),
+        (0.0, 0.5),
+        (0.0, 10.5),
+        (-9.95, 0.05),
+        (-9.75, 0.25),
+        (-9.85, 0.15),
+        (-35.15, -25.15),
+    ] {
         let spec = param("gain", min, max, min, "dB");
         for step in 0..100 {
             let here = spec.denormalize(step as f32 / 100.0);

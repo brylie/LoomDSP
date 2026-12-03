@@ -1226,6 +1226,69 @@ fn set_value_on_a_tile_keeps_the_exact_number() {
     }
 }
 
+/// One module in the harness, its tile's control `label`, and the node of it.
+fn ui_with_control(kind: &str, label: &str) -> (crate::ui_test::Ui, u32, usize, NodeId) {
+    let mut app = crate::tests::app();
+    let module = app.session.controller.add_module(kind).unwrap().0;
+    app.commit();
+    let widget = app
+        .ui_snapshot()
+        .tiles
+        .iter()
+        .find(|tile| tile.id == module)
+        .and_then(|tile| tile.widgets.iter().position(|w| w.label == label))
+        .expect("the control");
+    let mut ui = crate::ui_test::Ui::with_app(app);
+    let _ = tree(&mut ui);
+    let id = widget_node(&mut ui, module, widget);
+    (ui, module, widget, id)
+}
+
+/// A value too long for its knob is cut on the tile only: the Clock's Rate
+/// node says the whole name, so a triplet is never heard as a dotted rate
+/// (ui-layer.md, section 7, rules 3 and 4).
+#[test]
+fn a_value_cut_on_the_tile_is_whole_for_a_screen_reader() {
+    let (mut ui, _, _, rate) = ui_with_control("loom.clock.clock", "Rate");
+    let names = loom_modules::clock::CLOCK.params[0].options.choices;
+    let triplet = names.iter().position(|name| *name == "1/32 triplet").unwrap();
+    let set = request(Action::SetValue, rate, Some(ActionData::NumericValue(triplet as f64)));
+    let now = ui.now();
+    act_at(&mut ui, set, now);
+    let update = tree(&mut ui);
+    let node = node(&update, rate);
+    assert_eq!(node.label(), Some("Rate"));
+    assert_eq!(node.description(), Some("1/32 triplet"));
+    assert_eq!(node.numeric_value(), Some(triplet as f64));
+}
+
+/// A level's node has the tile's own text and the number in that text, so
+/// the words and the number agree (ui-layer.md, section 7, rules 1, 3, and
+/// 4). The stored value keeps the number a screen reader sent, and the value
+/// field shows it exactly (rule 5; control-ranges.md, Showing the value).
+#[test]
+fn a_level_is_spoken_as_its_tile_shows_it() {
+    let (mut ui, module, widget, gain) = ui_with_control("loom.eq.eq", "Low gain");
+    let set = request(Action::SetValue, gain, Some(ActionData::NumericValue(-0.938)));
+    let now = ui.now();
+    act_at(&mut ui, set, now);
+    let update = tree(&mut ui);
+    let node = node(&update, gain);
+    assert_eq!(node.description(), Some("−0.9 dB"));
+    assert_eq!(node.numeric_value(), Some(-0.9));
+    let snapshot = ui.app().ui_snapshot();
+    let tile = snapshot.tiles.iter().find(|tile| tile.id == module).unwrap();
+    assert_eq!(tile.widgets[widget].text, "−0.9 dB", "the same words");
+    let target = ui
+        .app()
+        .control_target(module, crate::surface::WidgetIndex(widget), ControlPart::Main)
+        .unwrap();
+    let graph = ui.app().session.controller.graph();
+    let stored = graph.node(loom_core::ModuleId(module)).unwrap().params[target.index];
+    assert_eq!(stored, -0.938);
+    assert_eq!(crate::param::format_exact(&target.spec, stored), "-0.938 dB");
+}
+
 /// SetValue at the ends of a range, at the default, and on each side of a whole
 /// number gives exactly that, on every one-number control of a tile: linear,
 /// logarithmic, and stepped.

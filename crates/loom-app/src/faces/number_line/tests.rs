@@ -233,6 +233,10 @@ fn a_phase_just_under_one_never_reads_one() {
     assert_eq!(said_phase(0.994), "0.99");
     assert_eq!(said_phase(0.25), "0.25");
     assert_eq!(said_phase(0.0), "0.00");
+    assert_eq!(said_phase(1.0), "0.99");
+    // Single precision wraps a hair under 0 to exactly 1.
+    let wrapped = crate::faces::phase_ring::wrap(-1e-9);
+    assert_eq!((wrapped, said_phase(wrapped).as_str()), (1.0, "0.99"));
 }
 
 /// A count shows a "+" once the module's own count has stopped at the

@@ -515,8 +515,9 @@ pub(crate) fn band_sentence(
 
 /// A parameter's value in a face's one fixed format for its unit (rule 8;
 /// navigator, 2026-12-02): a frequency as [`hz_words`], a level in dB as
-/// its knob shows it, and any other number with two decimals and its unit. So every face says a value of one unit the same
-/// way, whatever the knob's range.
+/// its knob shows it, and any other number with two decimals and its unit.
+/// So every face says a value of one unit the same way, whatever the knob's
+/// range.
 pub(crate) fn value_words(spec: &loom_core::ParamSpec, value: f32) -> String {
     match spec.unit {
         "Hz" => hz_words(value),

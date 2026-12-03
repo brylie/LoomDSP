@@ -36,7 +36,7 @@ pub(crate) struct RingInputs {
 }
 
 /// A phase wrapped into 0 to 1.
-fn wrap(phase: f32) -> f32 {
+pub(super) fn wrap(phase: f32) -> f32 {
     if phase.is_finite() { phase - phase.floor() } else { 0.0 }
 }
 

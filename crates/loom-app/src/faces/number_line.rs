@@ -486,8 +486,9 @@ pub(crate) fn said(value: f32, decimals: usize) -> String {
 
 /// A phase as a face says it, with two decimals. A phase is below 1, so
 /// one just under it reads "0.99", never "1.00", which is the next cycle.
+/// So does exactly 1, which single precision can round one to.
 pub(crate) fn said_phase(phase: f32) -> String {
-    said(if phase < 1.0 { phase.min(0.99) } else { phase }, 2)
+    said(phase.min(0.99), 2)
 }
 
 /// A value in a ruler's unit, as a face says it.

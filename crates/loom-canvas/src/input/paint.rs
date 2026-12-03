@@ -558,7 +558,7 @@ impl CanvasModel<'_> {
                         to_screen(
                             substitute
                                 .as_deref()
-                                .map_or(item.anchor, |text| item.replacement_anchor(module, text)),
+                                .map_or(item.anchor, |text| item.replacement_anchor(module, self.style, text)),
                         ),
                         if substitute.is_some() {
                             self.style.surfaces.text

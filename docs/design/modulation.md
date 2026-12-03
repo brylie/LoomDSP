@@ -267,7 +267,7 @@ Every parameter maps between its value and its control's position, from 0 to 1. 
 - [x] The inspector uses `normalize` and `denormalize`. The app no longer guesses a mapping.
 - [x] Decibels: `denormalize(0)` is 0; `normalize(1.0)` on a 0 to 2 level is the position of 0 dB; `denormalize(normalize(v))` returns `v` within 1e-4 dB for gains above the floor (unit tests).
 - [x] The registry refuses a decibel mapping with a minimum above 0, on a whole number, or with control ranges (test).
-- [x] The Mixer's levels read "0.0 dB" at their default and "−∞ dB" at 0 (test).
+- [x] The Mixer's levels read "+0.0 dB" at their default and "−∞ dB" at 0 on the tile; the value field and the help page read "0.0 dB" (test).
 
 ### Out of scope
 

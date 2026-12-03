@@ -64,14 +64,16 @@ pub fn format(spec: &ParamSpec, value: f32) -> String {
     format_exact(spec, value)
 }
 
-/// The narrowest span, in dB, whose 1% step changes a text with one decimal.
-const DB_SPAN: f64 = 10.0;
+/// The widest span, in dB, whose 1% step may not change a text with one
+/// decimal: 10 dB, and as much more as two single-precision bounds that
+/// stand 10 dB apart can differ from that.
+const DB_SPAN: f64 = 10.001;
 
 /// Whether a parameter is in dB, with no names and a span wide enough for
 /// one decimal. On a narrower one, which only an exposed range gives, the
 /// text keeps its digits, so a 1% step still changes it.
 fn is_short_db(spec: &ParamSpec) -> bool {
-    spec.unit == "dB" && spec.options.choices.is_empty() && f64::from(spec.max) - f64::from(spec.min) >= DB_SPAN
+    spec.unit == "dB" && spec.options.choices.is_empty() && f64::from(spec.max) - f64::from(spec.min) > DB_SPAN
 }
 
 /// A level in the one format a knob and a face share, with one decimal:

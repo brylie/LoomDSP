@@ -529,7 +529,9 @@ fn the_scene_draws_patched_jacks_filled() {
 /// of Signal colours and shapes; criterion "A tile's header is neutral").
 /// Both stand inside the tile's edge, so it shows all round; in the dark
 /// style, where the header is the tile's own fill, no strip is drawn over
-/// the edge at all.
+/// the edge at all. The check is at 100%. Under about 67% the edge is drawn
+/// one pixel wide, which is wider than its own units, so a strip of a style
+/// that has one would cover part of it there.
 #[test]
 fn every_header_is_neutral() {
     let mut style = loom_style::DARK;
