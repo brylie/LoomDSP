@@ -48,7 +48,7 @@ pub(super) fn arranging(items: &[(&str, What)], text: &str) -> Arranging {
     let panel: DesignedPanel = ron::from_str(text).expect("the panel reads");
     let items = facts(&items);
     assert_eq!(panel.clone().settle(&items), [], "the panel is settled");
-    Arranging::new(Some(&panel), items, MarkKeys::default())
+    Arranging::new(Some(&panel), items)
 }
 
 /// A panel of knobs, called `a`, `b`, `c`, and on, with their corners here.
@@ -303,14 +303,14 @@ fn a_derived_panel_is_written_out_as_it_is_shown() {
     let items: Vec<(String, What)> = ["a", "b", "c", "d", "e"]
         .map(|name| (name.to_string(), What::Knob))
         .into();
-    let panel = Arranging::new(None, facts(&items), MarkKeys::default());
+    let panel = Arranging::new(None, facts(&items));
     assert!(panel.was_derived());
     let now = panel.panel();
     assert_eq!(now.size, (12, 6));
     assert_eq!(["a", "d", "e"].map(|name| at(now, name)), [(0, 0), (9, 0), (0, 3)]);
     let moved = done(&panel, &[widget("a")], Change::Step(Way::Down, 1));
     assert!(moved.moved.is_empty(), "nothing was put right");
-    let one = Arranging::new(None, facts(&items[..1]), MarkKeys::default());
+    let one = Arranging::new(None, facts(&items[..1]));
     assert_eq!(one.panel().size, (10, 3), "a panel is shown no smaller");
 }
 
@@ -322,7 +322,7 @@ fn a_tall_derived_panel_is_put_right_once() {
     let items = facts(&items);
     let shown = DesignedPanel::derived(&items);
     assert_eq!(shown.widgets.last().unwrap().at.1, 99);
-    let panel = Arranging::new(None, items.clone(), MarkKeys::default());
+    let panel = Arranging::new(None, items.clone());
     // 21 rows of knobs reach row 63, and 13 of the 34 rows move.
     let arranged = done(&panel, &[widget("k0")], Change::Step(Way::Right, 60));
     assert_eq!(arranged.moved.len(), 13 * 4);
@@ -339,7 +339,7 @@ fn a_tall_derived_panel_is_put_right_once() {
 #[test]
 fn a_derived_panel_says_what_has_no_room() {
     let items: Vec<(String, What)> = (0..2_000).map(|i| (format!("k{i}"), What::Knob)).collect();
-    let panel = Arranging::new(None, facts(&items), MarkKeys::default());
+    let panel = Arranging::new(None, facts(&items));
     let arranged = panel.change(&[], &Change::ResizePanel((1, 0))).unwrap();
     let shown = arranged.panel.widgets.len();
     assert_eq!(arranged.no_room.len(), 2_000 - shown);
@@ -360,12 +360,12 @@ fn a_full_selection_moves_as_one() {
     let frames = marks(|at| format!("Frame(at: {at:?}, size: (3, 3), title: Some(\"F\")),"));
     let text = format!("Panel(size: (64, 64), widgets: [{widgets}], labels: [{labels}], frames: [{frames}])");
     let panel: DesignedPanel = ron::from_str(&text).unwrap();
-    let panel = Arranging::new(Some(&panel), facts(&items), MarkKeys::default());
+    let panel = Arranging::new(Some(&panel), facts(&items));
     let all = panel.panel().parts(panel.items());
     assert_eq!(all.len(), 3 * 256);
     let moved = done(&panel, &all, Change::Step(Way::Right, 1));
     assert_eq!(moved.panel.frames[255].at, (61, 59));
-    let again = Arranging::new(Some(&moved.panel), panel.items().to_vec(), MarkKeys::default());
+    let again = Arranging::new(Some(&moved.panel), panel.items().to_vec());
     let back = done(&again, &all, Change::Drag((-1, 0)));
     assert_eq!(back.panel, *panel.panel());
 }
@@ -394,12 +394,11 @@ fn no_change_breaks_the_rules_of_a_panel() {
     ];
     let names: Vec<(String, What)> = items.iter().map(|(name, what)| ((*name).to_string(), *what)).collect();
     let facts = facts(&names);
-    let keys = MarkKeys::default();
     let mut panel = DesignedPanel::default();
     panel.settle(&facts);
     let (mut made, mut refused) = (0, 0);
     for _ in 0..4_000 {
-        let arranging = Arranging::new(Some(&panel), facts.clone(), keys.clone());
+        let arranging = Arranging::new(Some(&panel), facts.clone());
         let parts = arranging.panel().parts(&facts);
         let selection: Vec<PanelPart> = parts.into_iter().filter(|_| dice(&mut seed, 3) == 0).collect();
         let by = (dice(&mut seed, 41) - 20, dice(&mut seed, 41) - 20);

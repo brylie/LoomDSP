@@ -24,10 +24,9 @@ fn panel() -> DesignedPanel {
 /// copied and sorted.
 #[test]
 fn a_key_stays_with_its_mark() {
-    let keys = MarkKeys::default();
     let mut panel = panel();
     assert!(panel.lacks_keys());
-    panel.give_keys(&keys);
+    panel.give_keys();
     assert!(!panel.lacks_keys());
     let (right, left) = (panel.frames[0].key, panel.frames[1].key);
     assert_ne!(right, left);
@@ -36,7 +35,7 @@ fn a_key_stays_with_its_mark() {
     sorted.settle(&[]);
     assert_eq!([sorted.frames[0].key, sorted.frames[1].key], [left, right]);
     let before = sorted.frames[0].key;
-    sorted.give_keys(&keys);
+    sorted.give_keys();
     assert_eq!(sorted.frames[0].key, before, "a key is given once");
 }
 
@@ -44,7 +43,7 @@ fn a_key_stays_with_its_mark() {
 #[test]
 fn a_key_is_not_saved_and_not_compared() {
     let mut held = panel();
-    held.give_keys(&MarkKeys::default());
+    held.give_keys();
     assert_eq!(held, panel());
     let text = ron::to_string(&held).unwrap();
     assert!(!text.contains("key"), "{text}");
@@ -54,12 +53,10 @@ fn a_key_is_not_saved_and_not_compared() {
     assert_eq!(held.unheld(), held);
 }
 
-/// A copy of the counter never gives a key that the other one gave.
+/// No key is given twice, also in another patch.
 #[test]
-fn copies_of_the_counter_share_it() {
-    let keys = MarkKeys::default();
-    let copy = keys.clone();
-    assert_eq!(keys, copy);
-    let given = [keys.next(), copy.next(), keys.next()];
-    assert_eq!(given.map(MarkKey::number), [1, 2, 3]);
+fn no_key_is_given_twice() {
+    let given: Vec<u64> = (0..100).map(|_| MarkKey::next().number()).collect();
+    assert!(given.windows(2).all(|pair| pair[0] < pair[1]));
+    assert!(given[0] > 0, "0 is no key");
 }

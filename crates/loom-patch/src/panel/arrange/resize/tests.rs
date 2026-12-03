@@ -113,7 +113,7 @@ fn a_frame_takes_in_what_it_is_drawn_around() {
     assert_eq!(small.widget("in").unwrap().at, (1, 1));
     let wide = done(&panel, std::slice::from_ref(&filter), Change::Resize((15, 0))).panel;
     let keys = [Change::Grow(Way::Right)].map(|change| {
-        let again = Arranging::new(Some(&wide), panel.items().to_vec(), Default::default());
+        let again = Arranging::new(Some(&wide), panel.items().to_vec());
         refused(&again, std::slice::from_ref(&filter), change)
     });
     assert_eq!(keys, ["Cannot resize: Amp is in the way."]);

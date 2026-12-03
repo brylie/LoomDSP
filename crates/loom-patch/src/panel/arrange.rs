@@ -13,8 +13,8 @@ use super::grid::Clear;
 use super::order::Part;
 use super::settle::{by_name, on_panel};
 use super::{
-    Area, DesignedPanel, ItemFacts, MAX_SIDE, MOST_MARKS, MarkKey, MarkKeys, PanelFrame, PanelItem, PanelKind,
-    PanelLabel, PanelRepair,
+    Area, DesignedPanel, ItemFacts, MAX_SIDE, MOST_MARKS, MarkKey, PanelFrame, PanelItem, PanelKind, PanelLabel,
+    PanelRepair,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -106,22 +106,20 @@ pub enum ChangeNote {
 pub struct Arranging {
     panel: DesignedPanel,
     items: Vec<PanelItem>,
-    keys: MarkKeys,
-    derived: bool,
+    saved: Option<DesignedPanel>,
     moved: BTreeSet<String>,
 }
 
 impl Arranging {
     /// The panel `saved`, or the derived one, of a surface with `items`.
-    pub(crate) fn new(saved: Option<&DesignedPanel>, items: Vec<PanelItem>, keys: MarkKeys) -> Self {
+    pub(crate) fn new(saved: Option<&DesignedPanel>, items: Vec<PanelItem>) -> Self {
         let mut panel = saved.cloned().unwrap_or_else(|| DesignedPanel::derived(&items));
         let repairs = panel.settle(&items);
-        panel.give_keys(&keys);
+        panel.give_keys();
         Self {
             panel,
             items,
-            keys,
-            derived: saved.is_none(),
+            saved: saved.cloned(),
             moved: moved_by(&repairs),
         }
     }
@@ -139,7 +137,18 @@ impl Arranging {
     /// True when the surface lays itself out, so a change makes its panel a
     /// designed one.
     pub fn was_derived(&self) -> bool {
-        self.derived
+        self.saved.is_none()
+    }
+
+    /// The panel the patch has after `arranged`: what it had before where
+    /// nothing changed, so a drag back to its start leaves a derived panel
+    /// derived and a linked one linked.
+    pub fn to_save(&self, arranged: &Arranged) -> Option<DesignedPanel> {
+        if arranged.panel == self.panel {
+            self.saved.clone()
+        } else {
+            Some(arranged.panel.clone())
+        }
     }
 
     /// The panel after `change`, or why there is none. `selection` can name
@@ -180,7 +189,7 @@ impl Arranging {
         let repairs = arranged.panel.settle(&self.items);
         arranged.moved = moved_by(&repairs);
         arranged.moved.extend(self.moved.iter().cloned());
-        if self.derived {
+        if self.was_derived() {
             arranged.no_room = no_room_by(&repairs);
         }
         Ok(arranged)
@@ -226,7 +235,7 @@ impl Arranging {
         if panel.labels.len() >= MOST_MARKS {
             return Err(Refusal::MostLabels);
         }
-        let key = self.keys.next();
+        let key = MarkKey::next();
         let mut label = PanelLabel {
             at: (0, 0),
             text: "Label".to_string(),
@@ -251,7 +260,7 @@ impl Arranging {
         let mut board = panel.board(&self.facts());
         let place = board.first_free(NEW_FRAME, panel.flow_width(), Clear::OfAll);
         let place = place.ok_or(Refusal::NoRoomForFrame)?;
-        let key = self.keys.next();
+        let key = MarkKey::next();
         panel.frames.push(PanelFrame {
             at: (place.x, place.y),
             size: (place.w, place.h),

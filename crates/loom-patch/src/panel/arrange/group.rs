@@ -2,8 +2,8 @@
 
 use super::resize::LEAST_FRAME;
 use super::{
-    Area, Arranged, Arranging, ChangeNote, MAX_SIDE, MOST_MARKS, NEW_TITLE, PanelFrame, PanelPart, Places, Refusal,
-    Way, around,
+    Area, Arranged, Arranging, ChangeNote, MAX_SIDE, MOST_MARKS, MarkKey, NEW_TITLE, PanelFrame, PanelPart, Places,
+    Refusal, Way, around,
 };
 use crate::panel::order::Part;
 use std::collections::BTreeSet;
@@ -42,7 +42,7 @@ impl Arranging {
             return Err(Refusal::InTheWay(now.panel.name_of(part)));
         }
         then.write(&mut arranged.panel);
-        let key = self.keys.next();
+        let key = MarkKey::next();
         arranged.panel.frames.push(PanelFrame {
             at: (frame.x, frame.y),
             size,

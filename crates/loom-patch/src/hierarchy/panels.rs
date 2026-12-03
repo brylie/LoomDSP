@@ -208,16 +208,15 @@ impl Hierarchy {
     /// Gives a key to each label and frame that has none, which has just
     /// come: from a file, a paste, or an insert.
     pub(super) fn give_mark_keys(&mut self) {
-        let keys = self.mark_keys.clone();
         let lacks = |panel: &Option<DesignedPanel>| panel.as_ref().is_some_and(DesignedPanel::lacks_keys);
         if lacks(&self.top.panel)
             && let Some(panel) = &mut self.top.panel
         {
-            panel.give_keys(&keys);
+            panel.give_keys();
         }
         if self.definitions.values().any(|d| lacks(&d.panel)) {
             for panel in self.definitions.values_mut().filter_map(|d| d.panel.as_mut()) {
-                panel.give_keys(&keys);
+                panel.give_keys();
             }
         }
     }

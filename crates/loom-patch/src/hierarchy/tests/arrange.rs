@@ -108,21 +108,47 @@ fn what_comes_in_gets_keys_of_its_own() {
     assert_eq!(frames(&hierarchy), held, "the first one keeps its own");
 }
 
-/// A linked definition that is read anew drops what held its frame, and
-/// Delete then removes nothing.
+/// A linked file is read anew when its patch is opened again. What held a
+/// frame before then holds none, and Delete removes nothing.
 #[test]
-fn a_definition_read_anew_drops_what_held_its_frame() {
+fn a_patch_opened_again_drops_what_held_its_frames() {
+    let (_, before) = two_groups();
+    let held = frames(&before);
     let (mut controller, mut hierarchy) = two_groups();
-    let held = frames(&hierarchy);
-    let file = hierarchy.unflatten(controller.graph(), |_| Layout::default());
-    let panel = file.subpatches["voice"].panel.as_ref().map(DesignedPanel::unheld);
-    let key = hierarchy.instances[&voice()].key.clone();
-    hierarchy.definitions.get_mut(&key).unwrap().panel = panel;
-    settled(&mut hierarchy, &mut controller);
     let removed = hierarchy.remove_parts(controller.graph(), &voice(), &held);
     assert_eq!(removed, RemovedParts::default());
+    settled(&mut hierarchy, &mut controller);
     assert_eq!(frames(&hierarchy).len(), 2);
     assert!(frames(&hierarchy).iter().all(|part| !held.contains(part)));
+}
+
+/// A change that moves nothing leaves the panel as it was: a derived one
+/// derived, and a designed one unchanged.
+#[test]
+fn a_change_that_moves_nothing_changes_nothing() {
+    let (mut controller, mut hierarchy) = load_text(DESIGNED);
+    settled(&mut hierarchy, &mut controller);
+    let cutoff = [PanelPart::Widget("Cutoff".to_string())];
+    for derived in [false, true] {
+        if derived {
+            assert!(hierarchy.set_panel(&voice(), None));
+            settled(&mut hierarchy, &mut controller);
+        }
+        let saved = hierarchy.panel_at(&voice()).cloned();
+        assert_eq!(saved.is_none(), derived);
+        let start = arranging(&hierarchy, &controller);
+        let away = start.change(&cutoff, &Change::Drag((30, 20))).unwrap();
+        assert!(hierarchy.set_panel(&voice(), start.to_save(&away)));
+        settled(&mut hierarchy, &mut controller);
+        let back = start.change(&cutoff, &Change::Drag((0, 0))).unwrap();
+        assert_eq!(start.to_save(&back), saved);
+        assert!(hierarchy.set_panel(&voice(), start.to_save(&back)));
+        settled(&mut hierarchy, &mut controller);
+        assert!(!hierarchy.set_panel(&voice(), start.to_save(&back)));
+        // A grip drawn back to where it was is no change either.
+        let stays = start.change(&cutoff, &Change::ResizePanel((0, 0))).unwrap();
+        assert_eq!(start.to_save(&stays), saved);
+    }
 }
 
 /// The first change of a derived panel makes it a designed one, and nothing

@@ -25,10 +25,11 @@ impl Hierarchy {
             self.instances.get(level)?;
         }
         let items = self.item_facts_at(graph, level);
-        Some(Arranging::new(self.panel_at(level), items, self.mark_keys.clone()))
+        Some(Arranging::new(self.panel_at(level), items))
     }
 
-    /// Gives `level` this panel, or `None` for the derived one. True when
+    /// Gives `level` this panel, [`Arranging::to_save`] after a change, or
+    /// `None` for the derived one. True when
     /// that changed the patch. A sync follows, as after any edit. A panel
     /// that is the same is not written, so a linked definition stays one.
     pub fn set_panel(&mut self, level: &ModulePath, panel: Option<DesignedPanel>) -> bool {
