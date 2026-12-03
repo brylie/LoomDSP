@@ -290,21 +290,21 @@ fn two_light_modules() -> (crate::App, u32, u32) {
 fn a_zoom_keeps_the_light_thread() {
     let (waker, _queue) = queue_waker();
     let (mut app, divide, env) = two_light_modules();
-    app.set_visible_displays(vec![divide]);
+    app.set_visible_displays(crate::canvas::View::Canvas, vec![divide]);
     app.sync_watchers(&waker);
     let key = app.session.engine.watchers.lights.as_ref().map(Watcher::key);
     assert!(key.is_some(), "a light on screen is watched");
-    app.set_visible_displays(vec![divide, env]);
+    app.set_visible_displays(crate::canvas::View::Canvas, vec![divide, env]);
     app.sync_watchers(&waker);
     assert_eq!(
         app.session.engine.watchers.lights.as_ref().map(Watcher::key),
         key,
         "the same thread"
     );
-    app.set_visible_displays(Vec::new());
+    app.set_visible_displays(crate::canvas::View::Canvas, Vec::new());
     app.sync_watchers(&waker);
     assert!(app.session.engine.watchers.lights.is_none(), "no light, no thread");
-    app.set_visible_displays(vec![env]);
+    app.set_visible_displays(crate::canvas::View::Canvas, vec![env]);
     app.sync_watchers(&waker);
     assert!(app.session.engine.watchers.lights.is_some(), "a light again starts one");
 }
@@ -315,7 +315,7 @@ fn a_zoom_keeps_the_light_thread() {
 fn a_light_brought_into_view_is_read_by_the_same_thread() {
     let (waker, queue) = queue_waker();
     let (mut app, divide, env) = two_light_modules();
-    app.set_visible_displays(vec![env]);
+    app.set_visible_displays(crate::canvas::View::Canvas, vec![env]);
     app.sync_watchers(&waker);
     let handles = app.session.engine.watchers.light_list().unwrap().handles();
     let first = loop {
@@ -329,7 +329,7 @@ fn a_light_brought_into_view_is_read_by_the_same_thread() {
     assert!(first.iter().all(|(light, _)| light.0 == env));
     app.watched_message_taken(&Message::Lights(first));
     take_waiting(&app, &queue);
-    app.set_visible_displays(vec![env, divide]);
+    app.set_visible_displays(crate::canvas::View::Canvas, vec![env, divide]);
     app.sync_watchers(&waker);
     let next = loop {
         match queue.recv_timeout(DEADLINE).expect("a reading with the new light") {
@@ -358,7 +358,7 @@ fn hiding_and_showing_the_lights_ends_the_old_thread() {
     let (mut app, _divide, env) = two_light_modules();
     app.sync_watchers(&waker);
     let before = app.session.engine.watchers.light_list().unwrap().handles();
-    app.set_visible_displays(vec![env]);
+    app.set_visible_displays(crate::canvas::View::Canvas, vec![env]);
     app.sync_watchers(&waker);
     let running = app.session.engine.watchers.light_list().unwrap().handles();
     assert!(running > before, "the thread holds the list");
@@ -366,9 +366,9 @@ fn hiding_and_showing_the_lights_ends_the_old_thread() {
         app.session.engine.watchers.lights.as_ref().unwrap().in_flight() == 1
     });
     take_waiting(&app, &queue);
-    app.set_visible_displays(Vec::new());
+    app.set_visible_displays(crate::canvas::View::Canvas, Vec::new());
     app.sync_watchers(&waker);
-    app.set_visible_displays(vec![env]);
+    app.set_visible_displays(crate::canvas::View::Canvas, vec![env]);
     app.sync_watchers(&waker);
     let list = app.session.engine.watchers.light_list().unwrap().clone();
     // One more for this test's own clone.
@@ -389,7 +389,7 @@ fn lights_update_after_new_open_and_a_device_change() {
     // New.
     assert!(app.replace(crate::Source::Empty));
     let light = held_envelope(&mut app);
-    app.set_visible_displays(vec![light.0]);
+    app.set_visible_displays(crate::canvas::View::Canvas, vec![light.0]);
     app.process(4_800);
     app.sync_watchers(&waker);
     wait_until_lit(&mut app, &queue, light);
@@ -409,7 +409,7 @@ fn lights_update_after_new_open_and_a_device_change() {
     assert!(app.replace(crate::Source::File(&patch)));
     let light = level_light(&app, 2);
     assert!(!app.session.lights.contains_key(&light), "a new session");
-    app.set_visible_displays(vec![light.0]);
+    app.set_visible_displays(crate::canvas::View::Canvas, vec![light.0]);
     app.process(4_800);
     app.sync_watchers(&waker);
     wait_until_lit(&mut app, &queue, light);
@@ -427,7 +427,7 @@ fn lights_update_after_new_open_and_a_device_change() {
     let (waker, queue) = queue_waker();
     app.watching = true;
     let light = held_envelope(&mut app);
-    app.set_visible_displays(vec![light.0]);
+    app.set_visible_displays(crate::canvas::View::Canvas, vec![light.0]);
     app.sync_watchers(&waker);
     wait_until_lit(&mut app, &queue, light);
     take_waiting(&app, &queue);

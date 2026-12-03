@@ -97,6 +97,7 @@ mod runtime_fields;
 mod scene;
 mod screenshot;
 mod script_vars;
+mod seen;
 mod services;
 mod session;
 mod settings;
@@ -1428,14 +1429,14 @@ impl App {
         modules.chain(instances.into_iter().map(|id| id.0)).collect()
     }
 
-    /// The tiles that own the displays on screen: each tile the canvas
+    /// The tiles that own the displays on screen: each tile a view
     /// reports, with a slot's current part for the slot (`part_tile`). It is
     /// worked out where it is used, because a swap changes a slot's part and
     /// the canvas, whose tiles stay the same, reports nothing.
     pub(crate) fn visible_owners(&self) -> Vec<u32> {
         let hierarchy = &self.session.hierarchy;
-        let tiles = self.session.visible_displays.iter();
-        tiles.map(|&tile| surface::part_tile(hierarchy, tile)).collect()
+        let tiles = self.session.seen.displays();
+        tiles.iter().map(|&tile| surface::part_tile(hierarchy, tile)).collect()
     }
 
     /// The outputs of the meters and level histories on screen: each needs a
@@ -1623,7 +1624,7 @@ impl App {
             spectra,
             xy,
             peak_resets: self.peak_resets(),
-            full_traces: self.session.full_traces,
+            full_traces: self.session.seen.full_traces(),
             reduced_motion: self.motion_reduced(),
         };
         // An equal list changes nothing, so the thread is not woken.

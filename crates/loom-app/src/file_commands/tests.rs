@@ -47,8 +47,8 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     app.session.clip_holds.reset((added.0, 0));
     app.session.traces.set(added.0, 0, loom_canvas::Trace::default());
     app.session.carrying.insert(OutputRef { module: added, port: 0 });
-    app.session.full_traces = false;
-    app.session.visible_displays.push(added.0);
+    app.session.seen.canvas.full_traces = false;
+    app.session.seen.canvas.displays.push(added.0);
     app.session.selection.insert(added.0);
     app.session.engine.holding = true;
     app.session.patch_info.tag_draft = "draft".to_string();
@@ -224,10 +224,8 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         traces,
         face_traces,
         carrying,
-        full_traces,
-        visible_displays,
+        seen,
         shown_triggers,
-        visible_controls,
         engine,
     } = session;
     let EngineLink {
@@ -269,9 +267,8 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     assert!(traces.get(added.0, 0).is_none());
     assert!(face_traces.get(added.0, 0).is_none());
     assert!(carrying.is_empty());
-    assert!(*full_traces);
-    assert!(visible_displays.is_empty() && shown_triggers.is_empty());
-    assert!(visible_controls.is_none());
+    assert_eq!(*seen, crate::seen::SeenBy::default());
+    assert!(shown_triggers.is_empty());
     assert!(selection.is_empty());
     assert_eq!(document.file(), None);
     assert_eq!(*generation, 2, "one engine more");

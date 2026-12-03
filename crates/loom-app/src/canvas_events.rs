@@ -2,6 +2,7 @@
 //! `CanvasEvent`s and never edits the graph itself (ADR-0010).
 
 use crate::alerts::CanvasHint;
+use crate::canvas::View;
 use crate::edits::ArrowEvent;
 use crate::overlays::{ContextMenu, Overlay};
 use crate::{App, browser, gestures, probe_menu, scene, undo};
@@ -10,6 +11,7 @@ use loom_core::{InputRef, ModuleId, OutputRef};
 use loom_ui_core::Point;
 
 impl App {
+    /// Carries out an event of the canvas.
     pub(crate) fn canvas_event(&mut self, event: CanvasEvent) {
         if event == CanvasEvent::PointerDown {
             self.session.outline.active = false;
@@ -48,13 +50,14 @@ impl App {
         let edits = undo::is_edit(&self.session.controller, &self.session.hierarchy, &event);
         if edits {
             self.close_slider_gesture();
-            self.edit(|app| app.apply_canvas_event(event));
+            self.edit(|app| app.apply_canvas_event(View::Canvas, event));
         } else {
-            self.apply_canvas_event(event);
+            self.apply_canvas_event(View::Canvas, event);
         }
     }
 
-    pub(crate) fn apply_canvas_event(&mut self, event: CanvasEvent) {
+    /// Does what `event` of `view` says.
+    pub(crate) fn apply_canvas_event(&mut self, view: View, event: CanvasEvent) {
         match event {
             CanvasEvent::PointerDown => {}
             CanvasEvent::ReadFace { module, widget } => self.read_face(module, widget),
@@ -383,18 +386,18 @@ impl App {
                 }
             }
             CanvasEvent::VisibleDisplays(ids) => {
-                self.set_visible_displays(ids);
+                self.set_visible_displays(view, ids);
                 self.sync_probes();
                 self.refresh_values();
             }
             CanvasEvent::VisibleControls(ids) => {
-                self.session.visible_controls = Some(ids.into_iter().collect());
+                self.session.seen.of_mut(view).controls = Some(ids.into_iter().collect());
                 // A control that comes on screen shows its live dot where it
                 // is now, not where it was when it left.
                 self.update_live_values(self.clock.now());
             }
             CanvasEvent::TraceDetail(full) => {
-                self.session.full_traces = full;
+                self.session.seen.of_mut(view).full_traces = full;
                 self.publish_watch();
             }
             CanvasEvent::ToggleRun => self.toggle_run(),

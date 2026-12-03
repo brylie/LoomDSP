@@ -100,8 +100,11 @@ pub(crate) fn focus_stop(id: &UiId) -> UiId {
     }
 }
 
-/// The canvas's state, which the runtime keeps by [`canvas_id`].
+/// A canvas's state, which the runtime keeps by its view's UI ID
+/// ([`View::id`]).
 pub(crate) struct CanvasElement {
+    /// Which view of the patch it is.
+    view: View,
     /// Its input state: the camera, focus, gestures, and timing.
     input: CanvasInput,
     /// The drawing data built from the scene, rebuilt only when the scene
@@ -118,7 +121,7 @@ pub(crate) struct CanvasElement {
     drawn: Option<loom_canvas::DrawKey>,
     /// The app's count of focus losses the canvas has been told of.
     unfocused: u64,
-    /// The app's count of presses outside the canvas it has been told of.
+    /// The app's count of presses outside this view it has been told of.
     pressed_elsewhere: u64,
     /// The number of the last queued shortcut key it has heard.
     keys_seen: u64,
@@ -160,14 +163,15 @@ struct FocusKey {
 }
 
 impl CanvasElement {
-    /// A new canvas, or one that starts as `still` describes, for a still
-    /// image of the window.
-    pub(crate) fn new(app: &App) -> Self {
+    /// A new canvas for `view`, or one that starts as `still` describes,
+    /// for a still image of the window.
+    pub(crate) fn new(app: &App, view: View) -> Self {
         let input = match app.still {
-            Some(still) => CanvasInput::still(&app.canvas_model(), still, app.clock.now()),
+            Some(still) => CanvasInput::still(&app.view_model(view), still, app.clock.now()),
             None => CanvasInput::default(),
         };
         Self {
+            view,
             input,
             cache: FrameCache::default(),
             renderer: None,
@@ -175,7 +179,7 @@ impl CanvasElement {
             synced: None,
             drawn: None,
             unfocused: app.unfocused,
-            pressed_elsewhere: app.pressed_elsewhere,
+            pressed_elsewhere: app.pressed_outside(view),
             keys_seen: app.canvas_keys.last,
             last_now: None,
             measured: None,
@@ -187,15 +191,12 @@ impl CanvasElement {
 
     /// What decides the focused part now ([`FocusKey`]).
     fn focus_key(&self, app: &App) -> FocusKey {
-        let typed = self
-            .input
-            .typed_field(&app.canvas_model(), Rect::default())
-            .map(|typed| (typed.module, typed.widget));
+        let typed = view::typed_in(app, self, Rect::default()).map(|typed| (typed.module, typed.widget));
         FocusKey {
-            scene: app.session.scene.generation(),
+            scene: app.view_scene_generation(self.view),
             level: app.session.level_key,
             selection: app.session.selection.iter().copied().collect(),
-            control: app.a11y.focus(),
+            control: app.view_focus(self.view),
             handle: app.a11y.handle,
             port: app.session.outline.focus_port,
             typed,
@@ -213,7 +214,7 @@ impl CanvasElement {
         if ids.is_covered() {
             return None;
         }
-        let typed = self.input.typed_field(&app.canvas_model(), Rect::default());
+        let typed = view::typed_in(app, self, Rect::default());
         crate::a11y::tree::canvas_focus(&snapshot, &ids, typed.as_ref()).or_else(|| {
             let mut selected = app.session.selection.iter();
             match (selected.next(), selected.next()) {
@@ -230,7 +231,7 @@ impl CanvasElement {
     /// render counts as the window keeps them.
     #[cfg(any(test, feature = "test-ui"))]
     pub(crate) fn build_frame(&self, app: &App, bounds: loom_ui_core::Rect) {
-        let _ = self.input.drawing(&app.canvas_model(), bounds, &self.cache);
+        let _ = self.input.drawing(&app.view_model(self.view), bounds, &self.cache);
     }
 
     /// The canvas's input state, for what reads its camera, pointer, and
@@ -267,8 +268,8 @@ impl CanvasElement {
             self.unfocused = app.unfocused;
             merge(&mut reaction, self.input.handle(model, &Event::WindowUnfocused, moment));
         }
-        if self.pressed_elsewhere != app.pressed_elsewhere {
-            self.pressed_elsewhere = app.pressed_elsewhere;
+        if self.pressed_elsewhere != app.pressed_outside(self.view) {
+            self.pressed_elsewhere = app.pressed_outside(self.view);
             let outside = loom_canvas::Moment {
                 pointer: None,
                 ..moment
@@ -299,7 +300,7 @@ impl CanvasElement {
     fn behind(&self, app: &App) -> bool {
         self.synced != Some(app.updates)
             || self.unfocused != app.unfocused
-            || self.pressed_elsewhere != app.pressed_elsewhere
+            || self.pressed_elsewhere != app.pressed_outside(self.view)
             || self.keys_seen != app.canvas_keys.last
     }
 }
@@ -322,7 +323,7 @@ fn canvas_moment(moment: &Moment) -> loom_canvas::Moment {
 
 impl Custom<App> for CanvasElement {
     fn event(&mut self, app: &App, event: &CustomEvent, moment: &Moment, out: &mut Out<'_, Message>) -> Used {
-        let model = app.canvas_model();
+        let model = app.view_model(self.view);
         let at = canvas_moment(moment);
         self.last_now = Some(moment.now);
         // The shell timed the canvas's last frame: with the units that
@@ -351,7 +352,7 @@ impl Custom<App> for CanvasElement {
             CustomEvent::PointerLeft => self.input.handle(&model, &Event::Pointer(PointerEvent::Moved), at),
             CustomEvent::CaptureLost => self.input.handle(&model, &Event::Pointer(PointerEvent::Lost), at),
             CustomEvent::Key(key) => {
-                let model = app.canvas_model().focus_policy(app.canvas_key_policy());
+                let model = app.view_model(self.view).focus_policy(app.view_key_policy(self.view));
                 self.input.handle(&model, &Event::Key(key.clone()), at)
             }
             CustomEvent::Placed => {
@@ -374,7 +375,7 @@ impl Custom<App> for CanvasElement {
         };
         merge(&mut reaction, heard);
         for event in reaction.events {
-            out.send(Message::Canvas(event));
+            out.send(self.view.message(event));
         }
         // A key the canvas takes moves its focus or its selection by the
         // keyboard: a selected tile shows the focus ring (`:focus-visible`).
@@ -399,7 +400,7 @@ impl Custom<App> for CanvasElement {
 
     fn cursor(&self, app: &App, moment: &Moment) -> Cursor {
         let over = moment.pointer.is_some_and(|at| moment.bounds.contains(at));
-        self.input.cursor(&app.canvas_model(), over)
+        self.input.cursor(&app.view_model(self.view), over)
     }
 
     /// Focuses the part at `rest`, for a focus effect that named it, as a
@@ -408,7 +409,7 @@ impl Custom<App> for CanvasElement {
     /// and answers whether the part is one it can focus (ui-layer.md,
     /// section 9, rule 6).
     fn focus_inner(&mut self, app: &App, rest: &[IdKey], out: &mut Out<'_, Message>) -> bool {
-        let id = rest.iter().cloned().fold(canvas_id(), UiId::with);
+        let id = rest.iter().cloned().fold(self.view.id(), UiId::with);
         if !app.canvas_part_takes_focus(&id) {
             return false;
         }
@@ -426,7 +427,7 @@ impl Custom<App> for CanvasElement {
         {
             return path.clone();
         }
-        let canvas = canvas_id();
+        let canvas = self.view.id();
         let path = self
             .focused_part(app)
             .map(|id| id.keys()[canvas.keys().len()..].to_vec());
@@ -446,14 +447,14 @@ impl Custom<App> for CanvasElement {
     fn next_deadline(&self, app: &App) -> Option<Instant> {
         let own = self
             .input
-            .next_deadline(&app.canvas_model())
+            .next_deadline(&app.view_model(self.view))
             .filter(|at| self.ticked.is_none_or(|ticked| *at > ticked));
         let sync = self.last_now.filter(|_| self.behind(app));
         [own, sync].into_iter().flatten().min()
     }
 
     fn animating(&self, app: &App) -> bool {
-        self.input.animating(&app.canvas_model())
+        self.input.animating(&app.view_model(self.view))
     }
 
     /// The tiles, their widgets and ports, the typed value field, and the
@@ -465,7 +466,7 @@ impl Custom<App> for CanvasElement {
             return;
         }
         let view = self.input.view(bounds);
-        let typed = self.input.typed_field(&app.canvas_model(), bounds);
+        let typed = view::typed_in(app, self, bounds);
         let snapshot = app.ui_snapshot();
         let ids = app.a11y_canvas_ids(&snapshot, Some(view));
         access::canvas_nodes(&snapshot, &view, typed.as_ref(), &ids, nodes);
@@ -483,7 +484,7 @@ impl Custom<App> for CanvasElement {
         let wanted = app.a11y.nodes_wanted();
         wanted.hash(&mut hash);
         if wanted {
-            app.session.scene.generation().hash(&mut hash);
+            app.view_scene_generation(self.view).hash(&mut hash);
             // Controls' values and text: a knob a screen reader turns is
             // sent at once.
             app.session.values.steady_generation().hash(&mut hash);
@@ -497,7 +498,7 @@ impl Custom<App> for CanvasElement {
                 camera.zoom.to_bits(),
             )
                 .hash(&mut hash);
-            if let Some(typed) = self.input.typed_field(&app.canvas_model(), Rect::default()) {
+            if let Some(typed) = view::typed_in(app, self, Rect::default()) {
                 (typed.module, typed.widget, &typed.text, typed.caret, typed.anchor).hash(&mut hash);
             }
         }
@@ -527,7 +528,7 @@ impl Custom<App> for CanvasElement {
         request: &AccessRequest,
         out: &mut Out<'_, Message>,
     ) -> bool {
-        let id = rest.iter().cloned().fold(canvas_id(), UiId::with);
+        let id = rest.iter().cloned().fold(self.view.id(), UiId::with);
         out.send(Message::A11y(crate::a11y::Event::Canvas {
             id,
             request: request.clone(),
@@ -546,7 +547,7 @@ impl Custom<App> for CanvasElement {
 
 impl CustomGpu<App> for CanvasElement {
     fn prepare(&mut self, app: &App, gpu: &Gpu<'_>) {
-        let model = app.canvas_model();
+        let model = app.view_model(self.view);
         let drawing = self.input.drawing(&model, gpu.bounds, &self.cache);
         let renderer = self
             .renderer
@@ -778,8 +779,10 @@ impl App {
 }
 
 pub(crate) mod access;
+mod view;
 
 pub(crate) use access::{canvas_access, canvas_nodes};
+pub(crate) use view::View;
 
 #[cfg(test)]
 mod tests;

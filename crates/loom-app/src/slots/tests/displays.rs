@@ -189,7 +189,7 @@ fn in_a_window_the_slots_light_follows_a_swap() {
     app.show_level(&ModulePath::top(2));
     let mut ui = Ui::with_app(app);
     let _ = ui.redraw();
-    assert_eq!(ui.app().session.visible_displays, [slot], "the canvas reported it");
+    assert_eq!(ui.app().session.seen.canvas.displays, [slot], "the canvas reported it");
     assert_eq!(watched(ui.app()), [comb]);
     to_svf(ui.app_mut(), slot);
     let _ = ui.redraw();

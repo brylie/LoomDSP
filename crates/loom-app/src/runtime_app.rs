@@ -9,7 +9,7 @@
 //! is always heard, and the app's shortcuts take what no element took
 //! (section 6, rule 6, steps 1 and 6).
 
-use crate::canvas::{CANVAS, CanvasElement, canvas_id};
+use crate::canvas::{CANVAS, CanvasElement, View, canvas_id};
 use crate::{App, Message};
 use loom_ui::{Context, CustomKind, Deadline, Effects, WindowSpec};
 use loom_ui_core::{Event, KeyEvent, UiId};
@@ -301,7 +301,7 @@ impl loom_ui::App for App {
 
     /// The canvas's state, the first time a layout finds it.
     fn make_custom(&self, _id: &UiId, kind: CustomKind) -> Option<Box<dyn loom_ui::Custom<Self>>> {
-        (kind == CANVAS).then(|| Box::new(CanvasElement::new(self)) as Box<dyn loom_ui::Custom<Self>>)
+        (kind == CANVAS).then(|| Box::new(CanvasElement::new(self, View::Canvas)) as Box<dyn loom_ui::Custom<Self>>)
     }
 }
 

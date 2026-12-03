@@ -179,7 +179,7 @@ fn lights_on_screen() -> (crate::App, TestLights) {
     let first = app.session.controller.add_module("loom.env.envelope").unwrap();
     let second = app.session.controller.add_module("loom.env.envelope").unwrap();
     app.commit();
-    app.set_visible_displays(vec![divide.0, first.0, second.0]);
+    app.set_visible_displays(crate::canvas::View::Canvas, vec![divide.0, first.0, second.0]);
     let on = app.watched_lights().expect("lights on screen");
     let find = |module: loom_core::ModuleId, kind: DisplayKind| {
         *on.lights
@@ -546,7 +546,7 @@ fn with_reduced_motion_a_faces_read_sends_its_last_seconds_range() {
     let mut app = crate::tests::app();
     let svf = app.session.controller.add_module("loom.filter.svf").unwrap();
     app.commit();
-    app.set_visible_displays(vec![svf.0]);
+    app.set_visible_displays(crate::canvas::View::Canvas, vec![svf.0]);
     let on = app.watched_lights().expect("the face's read");
     let face = on
         .lights
@@ -585,7 +585,7 @@ fn full_motion_forgets_a_faces_last_second() {
     let mut app = crate::tests::app();
     let svf = app.session.controller.add_module("loom.filter.svf").unwrap();
     app.commit();
-    app.set_visible_displays(vec![svf.0]);
+    app.set_visible_displays(crate::canvas::View::Canvas, vec![svf.0]);
     let face = app
         .watched_lights()
         .expect("the face's read")

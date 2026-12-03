@@ -597,7 +597,7 @@ impl App {
     /// Starts a run of `frames` frames: [`App::run_slice`] then plays it,
     /// whole or in slices, and [`App::finish_run`] shows where it ended.
     pub(crate) fn start_run(&mut self, frames: usize) -> EngineRun {
-        self.session.visible_displays = self.display_tiles();
+        self.session.seen.canvas.displays = self.display_tiles();
         // Meters and scopes need their probes before the engine runs.
         self.sync_probes();
         let watch = self.session.engine.monitor.watched();
