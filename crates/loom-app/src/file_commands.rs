@@ -69,6 +69,8 @@ impl App {
     /// files that could not be brought along; the patch names each as before.
     fn save_with_audio(&mut self, patch: Patch, path: &Path) -> Result<Vec<LeftBehind>, PatchFileError> {
         let write = |patch: &Patch| crate::patch_file::save(patch, path);
+        // Undo may bring back a module whose audio is only on disk.
+        self.session.audio.store.keep(self.session.edits.history.audio_files());
         let saved = self.session.audio.store.save(patch, path, Purpose::Save, write)?;
         Ok(saved.left_behind)
     }

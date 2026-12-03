@@ -13,6 +13,7 @@ use crate::{LoadWarning, PartKey, Patch, PatchModule};
 use loom_core::{AudioFile, Buffer, DataKind, DataSlotSpec, RawData, Samples, SlotData};
 use ron::value::RawValue;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::fmt;
 use std::path::Path;
 use std::sync::{Arc, Weak};
@@ -228,6 +229,12 @@ impl PatchData {
         }
     }
 
+    /// Whether this is audio: a buffer, or text of a later version that names
+    /// an audio file.
+    pub fn is_audio(&self) -> bool {
+        matches!(self, Self::Buffer(_)) || self.file().is_some()
+    }
+
     /// Names another file, in the patch's own folder. In text this build does
     /// not know, only the name is changed. Returns false, with nothing
     /// changed, when the name is not found in that text exactly once.
@@ -319,7 +326,7 @@ pub struct DataPlace {
 }
 
 /// Calls `visit` with each entry of one level's modules.
-fn each_in(
+pub(crate) fn each_in(
     definition: Option<&str>,
     modules: &mut [PatchModule],
     visit: &mut dyn FnMut(&DataPlace, &PatchModule, &mut PatchData),
@@ -347,7 +354,35 @@ fn each_in(
     }
 }
 
+/// Takes the audio out of `modules` and of the parts their slots hold: the
+/// clipboard has no place for it (clipboard.md, Audio). Other data stays.
+/// Returns true when there was any.
+pub fn drop_audio(modules: &mut [PatchModule]) -> bool {
+    let mut dropped = false;
+    let mut drop_from = |data: &mut BTreeMap<String, PatchData>| {
+        let before = data.len();
+        data.retain(|_, entry| !entry.is_audio());
+        dropped |= data.len() < before;
+    };
+    for module in modules {
+        drop_from(&mut module.data);
+        for held in module.slot.iter_mut().flat_map(|slot| slot.held.values_mut()) {
+            drop_from(&mut held.data);
+        }
+    }
+    dropped
+}
+
 impl Patch {
+    /// Takes all audio out of the patch ([`drop_audio`]). Returns true when
+    /// there was any.
+    pub fn drop_audio(&mut self) -> bool {
+        let definitions = self.subpatches.values_mut();
+        definitions.fold(drop_audio(&mut self.modules), |dropped, definition| {
+            drop_audio(&mut definition.modules) | dropped
+        })
+    }
+
     /// This patch without its audio, to compare with later: it equals every
     /// patch that this one equals, and keeps no audio in memory.
     pub fn let_go_of_audio(mut self) -> Self {

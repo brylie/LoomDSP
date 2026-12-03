@@ -89,8 +89,13 @@ fn autosave_off_is_never_due() {
     document.may_have_changed();
     assert!(!run.autosave_due(&document));
     assert!(
-        run.autosave(&mut document, Instant::now(), Patch::new("Patch"))
-            .is_empty()
+        run.autosave(
+            &mut document,
+            Instant::now(),
+            Patch::new("Patch"),
+            &mut crate::undo::History::default()
+        )
+        .is_empty()
     );
 }
 

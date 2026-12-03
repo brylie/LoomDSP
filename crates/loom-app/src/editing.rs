@@ -378,7 +378,8 @@ impl App {
             return Ok(format!("Undo: {edit}"));
         }
         let step = self.session.edits.history.undo_step().ok_or(HistoryBlock::Nothing)?;
-        Ok(format!("Undo: {}", step.name()))
+        let lost = step.lost_text(false).map(|lost| format!(". {lost}"));
+        Ok(format!("Undo: {}{}", step.name(), lost.unwrap_or_default()))
     }
 
     /// What toolbar Redo would do, or why it is disabled. An edit that Redo
@@ -392,7 +393,8 @@ impl App {
             return Err(HistoryBlock::Nothing);
         }
         let step = self.session.edits.history.redo_step().ok_or(HistoryBlock::Nothing)?;
-        Ok(format!("Redo: {}", step.name()))
+        let lost = step.lost_text(true).map(|lost| format!(". {lost}"));
+        Ok(format!("Redo: {}{}", step.name(), lost.unwrap_or_default()))
     }
 
     /// The edit in progress that Undo and Redo close before they act, as
@@ -485,6 +487,11 @@ impl App {
                 } else {
                     self.session.edits.history.undone();
                 }
+                let lost = step.lost_text(forward);
+                if lost.is_some() {
+                    // The audio is not what it was at the last save.
+                    self.session.edits.history.forget_saved();
+                }
                 // The level the edit was made on is shown first, so the
                 // player sees what was undone (sub-patches.md, Undo across
                 // levels). The graph's cables follow the restored hierarchy.
@@ -518,7 +525,10 @@ impl App {
                     .collect();
                 self.session.selection = kept;
                 if self.commit() {
-                    self.alerts.say(format!("{verb}: {}", step.name()));
+                    match lost {
+                        Some(lost) => self.alerts.warn(lost),
+                        None => self.alerts.say(format!("{verb}: {}", step.name())),
+                    }
                 }
             }
             Err(e) => {
@@ -925,7 +935,7 @@ impl App {
     /// (`clipboard_write.rs`).
     pub(crate) fn copy(&mut self) -> Option<String> {
         let group = self.selected_group("copy", false)?;
-        let said = format!("Copied {}", group.describe());
+        let said = group.done("Copied");
         self.begin_write(crate::clipboard_write::Then::Say(said));
         Some(group.to_text())
     }
@@ -947,7 +957,7 @@ impl App {
             revision: self.session.controller.revision(),
             level: self.session.level.clone(),
             step: format!("cut {}", group.describe()),
-            said: format!("Cut {}", group.describe()),
+            said: group.done("Cut"),
         });
         Some(group.to_text())
     }
@@ -1034,7 +1044,7 @@ impl App {
                     app.assignments_renumbered(&added.renamed);
                     app.session.selection = added.ids.into_iter().collect();
                     if app.commit() {
-                        let status = format!("{done} {}", group.describe());
+                        let status = group.done(done);
                         let panels = (!added.notes.is_empty()).then(|| crate::file_commands::join_notes(&added.notes));
                         let notes: Vec<String> = group.left_out_note().into_iter().chain(panels).collect();
                         if notes.is_empty() {

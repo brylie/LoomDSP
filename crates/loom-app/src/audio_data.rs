@@ -8,7 +8,7 @@
 //! what arrived and starts the next job, and does nothing while the patch
 //! names nothing new.
 
-use crate::App;
+use crate::{App, undo};
 use loom_core::{AudioFile, Buffer, BufferSpec, DataKind, LoomError, ModuleDescriptor, ModuleId, Samples, SlotData};
 use loom_host_desktop::audio_file::{self, Load, LoadError, Loaded, Room};
 use loom_host_desktop::audio_folder::AudioStore;
@@ -107,6 +107,9 @@ pub(crate) struct Audio {
     notes: Vec<String>,
     /// The state of the patch when the last look found nothing to do.
     seen: Option<(u64, u64, u64)>,
+    /// The state of the undo history and the patch's audio when the history's
+    /// audio was last looked at.
+    limited: Option<(u64, u64)>,
 }
 
 impl Audio {
@@ -286,13 +289,19 @@ impl App {
         before.is_some_and(|before| before != self.command_drains())
     }
 
-    /// Puts in the audio that arrived, and starts the next job. Runs after
-    /// every message.
+    /// Puts in the audio that arrived, starts the next job, and keeps the undo
+    /// history's audio within its limit. Runs after every message.
     pub(crate) fn pump_audio(&mut self) {
         if self.quit {
             self.session.audio.stop();
             return;
         }
+        self.next_audio();
+        self.limit_undo_audio(undo::AUDIO_LIMIT);
+    }
+
+    /// Puts in the audio that arrived, and starts the next job.
+    fn next_audio(&mut self) {
         if self.session.audio.arrived.is_some() {
             // An edit in progress keeps the patch to itself until it ends.
             if self.session.edits.gesture_open()
@@ -305,6 +314,44 @@ impl App {
         if self.session.audio.job.is_none() && self.session.audio.arrived.is_none() {
             self.start_audio_job();
         }
+    }
+
+    /// Keeps the audio that only the undo history holds within `limit` bytes,
+    /// and says what Undo can no longer bring back.
+    pub(crate) fn limit_undo_audio(&mut self, limit: usize) {
+        let history = &self.session.edits.history;
+        let state = (history.changes(), self.session.controller.data_revision());
+        if self.session.audio.limited == Some(state) {
+            return;
+        }
+        self.session.audio.limited = Some(state);
+        if !history.holds_audio() {
+            return;
+        }
+        let live = self.audio_in_patch();
+        let store = &self.session.audio.store;
+        let file_of = |buffer: &Buffer| store.file_of(buffer);
+        let texts = self.session.edits.history.limit_audio(&live, limit, &file_of);
+        if !texts.is_empty() {
+            self.alerts.append_warning(&format!(". {}", texts.join(". ")));
+        }
+    }
+
+    /// All the audio the patch holds, each once.
+    fn audio_in_patch(&self) -> Vec<Arc<Buffer>> {
+        let graph = self.session.controller.graph();
+        let mut audio: Vec<Arc<Buffer>> = graph
+            .nodes()
+            .flat_map(|(_, node)| (0..node.descriptor.data.len()).filter_map(|index| node.data(index)?.buffer()))
+            .map(Arc::clone)
+            .collect();
+        self.session.hierarchy.clone().each_held_data(&mut |_, entry| {
+            if let PatchData::Buffer(held) = entry {
+                audio.extend(held.audio.clone());
+            }
+        });
+        audio.dedup_by(|a, b| Arc::ptr_eq(a, b));
+        audio
     }
 
     /// Puts in the audio that arrived. It stays when the command queue has no

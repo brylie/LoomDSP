@@ -11,6 +11,7 @@
 //! undo snapshot, and removed once every fade reports it is done.
 
 use super::*;
+use crate::data::{PatchData, each_in};
 use crate::resolve::resolve_data;
 use crate::slot::FADE_KIND;
 use crate::{Held, PartKey};
@@ -336,6 +337,29 @@ pub struct StoredPart {
     pub definition: SubPatch,
     /// The definitions nested in it, by key.
     pub nested: BTreeMap<String, SubPatch>,
+}
+
+impl Hierarchy {
+    /// Calls `visit` with every data entry of the parts slots hold and do not
+    /// play, and where it is: the graph has the rest of the patch's data.
+    pub fn each_held_data(&mut self, visit: &mut dyn FnMut(&str, &mut PatchData)) {
+        for (path, slot) in &mut self.slots {
+            for (key, held) in &mut slot.held {
+                for (name, entry) in &mut held.data {
+                    visit(&format!("{path:?} {key:?} {name}"), entry);
+                }
+            }
+        }
+        for (key, definition) in &mut self.definitions {
+            let Some(stored) = &mut definition.stored else { continue };
+            let inside = std::iter::once(&mut stored.definition).chain(stored.nested.values_mut());
+            for (number, inside) in inside.enumerate() {
+                each_in(None, &mut inside.modules, &mut |place, _, entry| {
+                    visit(&format!("{key} {number} {place:?}"), entry);
+                });
+            }
+        }
+    }
 }
 
 /// What `sync` adds to the flat cables while a slot fades: the fade

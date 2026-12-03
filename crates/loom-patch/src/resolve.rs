@@ -249,6 +249,25 @@ impl ResolvedModule {
 }
 
 impl ResolvedModule {
+    /// Takes the module's audio out, as [`crate::drop_audio`] does. Returns
+    /// true when there was any.
+    pub fn drop_audio(&mut self) -> bool {
+        let mut dropped = false;
+        for value in &mut self.data {
+            if matches!(value, SlotData::Buffer(_) | SlotData::File(_)) {
+                *value = SlotData::Empty;
+                dropped = true;
+            }
+        }
+        let unknown = self.unknown.as_mut().map(|unknown| &mut unknown.data);
+        for data in unknown.into_iter().chain([&mut self.raw_data]) {
+            let before = data.len();
+            data.retain(|_, raw| !PatchData::Raw(raw.clone()).is_audio());
+            dropped |= data.len() < before;
+        }
+        dropped
+    }
+
     /// The data as the patch format writes it: each slot that is not at its
     /// default, and what this build does not know. Slots that are never saved
     /// are listed too, for stack copies; a file leaves them out.

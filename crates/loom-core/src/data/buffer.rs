@@ -7,11 +7,21 @@ use std::sync::Arc;
 /// Audio as it was loaded, at its own sample rate: one or two channels of the
 /// same length. Every sample is finite and at most [`Samples::LIMIT`], so a
 /// module can read it without a check.
-#[derive(Debug)]
 pub struct Samples {
     channels: Box<[Box<[f32]>]>,
     frames: usize,
     sample_rate: f32,
+}
+
+/// Names the audio by its size: the samples themselves can be a gigabyte.
+impl std::fmt::Debug for Samples {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Samples")
+            .field("channels", &self.channels.len())
+            .field("frames", &self.frames)
+            .field("sample_rate", &self.sample_rate)
+            .finish()
+    }
 }
 
 /// What [`Samples::new`] changed to make audio safe to play.
@@ -295,6 +305,16 @@ impl Buffer {
             self.played.bytes()
         };
         self.source.bytes() + played
+    }
+
+    /// Each block of memory the audio takes, by a number no other block has
+    /// while this one exists, with its size in bytes.
+    pub fn blocks(&self) -> impl Iterator<Item = (usize, usize)> {
+        let shared = Arc::ptr_eq(&self.source, &self.played);
+        [Some(&self.source), (!shared).then_some(&self.played)]
+            .into_iter()
+            .flatten()
+            .map(|samples| (Arc::as_ptr(samples).addr(), samples.bytes()))
     }
 
     /// Whether two buffers are the same load, whatever rate each is played

@@ -6,7 +6,7 @@
 //! and reaches them through their methods. Building the patch from the graph, the undo history, dialogs,
 //! and the status bar stay with the app.
 
-use crate::{files, recovery};
+use crate::{files, recovery, undo};
 use loom_host_desktop::audio_folder::LeftBehind;
 use loom_patch::{Metadata, Patch};
 use std::path::{Path, PathBuf};
@@ -74,11 +74,17 @@ impl RunFiles {
     /// Writes or deletes the recovery copy of `document` when one is due,
     /// given the patch as it would be saved now. Returns what the player
     /// should be told.
-    pub fn autosave(&mut self, document: &mut Document, now: Instant, current: Patch) -> Vec<recovery::Report> {
+    pub fn autosave(
+        &mut self,
+        document: &mut Document,
+        now: Instant,
+        current: Patch,
+        history: &mut undo::History,
+    ) -> Vec<recovery::Report> {
         let Some(session) = self.recovery.as_mut() else {
             return Vec::new();
         };
-        session.note_use(&current);
+        session.note_use(&current, history);
         let target = (document.saved_content.as_ref() != Some(&current)).then_some(current);
         let (file, stamp) = (document.file.clone(), document.stamp);
         let reports = session.tick(now, target, || {

@@ -1207,7 +1207,9 @@ impl App {
             return;
         }
         let current = self.current_patch();
-        for report in self.run_files.autosave(&mut self.session.document, now, current) {
+        let session = &mut self.session;
+        let history = &mut session.edits.history;
+        for report in self.run_files.autosave(&mut session.document, now, current, history) {
             self.autosave_report(report);
         }
     }

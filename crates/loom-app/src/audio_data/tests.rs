@@ -1,3 +1,6 @@
+mod clipboard;
+mod undo;
+
 use super::*;
 use crate::files::fake;
 use crate::tests::app_args;
@@ -494,14 +497,12 @@ fn a_save_that_cannot_write_audio_keeps_the_old_patch() {
     assert!(said.contains("could not save audio to Song.audio"), "{said}");
 }
 
-/// Audio that arrives while the command queue is full is kept, and goes in
-/// once the engine made room.
-#[test]
-fn audio_waits_for_room_in_the_command_queue() {
+/// The app with one `test.data` in an engine that plays only when the tape
+/// steps, with room for `capacity` commands.
+fn stepped_app(capacity: usize) -> (App, ModuleId, loom_host_desktop::Tape) {
     use loom_core::{EngineConfig, create_engine};
-    let dir = TempDir::new("audio-queue");
     let config = EngineConfig {
-        command_capacity: 4,
+        command_capacity: capacity,
         ..EngineConfig::default()
     };
     let mut app = crate::tests::app_with_engine(config);
@@ -510,6 +511,15 @@ fn audio_waits_for_room_in_the_command_queue() {
     parts.controller.commit().unwrap();
     parts.engine.process(&mut [0.0; 64], &mut [0.0; 64]);
     let tape = crate::tests::start_stepped_engine(&mut app, parts);
+    (app, module, tape)
+}
+
+/// Audio that arrives while the command queue is full is kept, and goes in
+/// once the engine made room.
+#[test]
+fn audio_waits_for_room_in_the_command_queue() {
+    let dir = TempDir::new("audio-queue");
+    let (mut app, module, tape) = stepped_app(4);
     while app.session.controller.set_running(false).is_ok() {}
     let jobs = start_load(&mut app, module, 0, &kick(&dir));
     run(&mut app, jobs);

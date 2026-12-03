@@ -74,6 +74,11 @@ impl Controller {
         Ok(())
     }
 
+    /// How many more commands the engine's queue has room for now.
+    pub fn free_commands(&self) -> usize {
+        self.commands.slots()
+    }
+
     /// The slots whose audio is at another sample rate than the engine's, and
     /// so is silent until a converted buffer is set, with the limits to
     /// convert it for. A new engine at another rate starts with every slot

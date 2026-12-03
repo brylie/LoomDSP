@@ -49,6 +49,8 @@ pub struct AudioStore {
     /// Files a clean-up may delete: what this store wrote, and what the patch
     /// used when it was opened.
     owned: BTreeMap<PathBuf, Stamp>,
+    /// Files a clean-up leaves for a later one: the undo history names them.
+    kept: BTreeSet<PathBuf>,
 }
 
 /// Audio a save could not bring along. The patch names it as before.
@@ -130,6 +132,11 @@ impl AudioStore {
                 self.owned.insert(path, stamp);
             }
         });
+    }
+
+    /// Leaves `files` in place at the next saves, until this is called again.
+    pub fn keep(&mut self, files: BTreeSet<PathBuf>) {
+        self.kept = files;
     }
 
     /// Notes the file `buffer` was loaded from, when a patch names that file.
@@ -439,6 +446,10 @@ impl Saving<'_> {
                 used.insert(name.to_ascii_lowercase());
             }
         });
+        let here = |path: &&PathBuf| path.parent() == Some(&self.folder);
+        let kept = self.store.kept.iter().filter(here);
+        let kept = kept.filter_map(|path| path.file_name()?.to_str());
+        used.extend(kept.map(str::to_ascii_lowercase));
         delete_owned(&mut self.store.owned, &self.folder, |name| {
             !used.contains(&name.to_ascii_lowercase())
         });

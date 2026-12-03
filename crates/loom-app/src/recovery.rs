@@ -11,6 +11,7 @@
 //! a folder whose lock is free belongs to a session that is gone.
 
 use crate::files;
+use crate::undo::History;
 use loom_host_desktop::audio_folder::{self, AudioStore, LeftBehind, Purpose, Saved};
 use loom_patch::Patch;
 use serde::{Deserialize, Serialize};
@@ -253,10 +254,10 @@ impl Orphan {
         used
     }
 
-    /// Whether one of `left` is a file in this folder.
-    fn has_one_of(&self, left: &[LeftBehind]) -> bool {
+    /// Whether one of `files` is in this folder.
+    fn has_one_of<'a>(&self, files: impl IntoIterator<Item = &'a PathBuf>) -> bool {
         let folder = audio_folder::folder_of(&self.patch_path());
-        left.iter().any(|left| left.path.starts_with(&folder))
+        files.into_iter().any(|file| file.starts_with(&folder))
     }
 }
 
@@ -748,7 +749,8 @@ pub struct Session {
     restored_from: Option<Orphan>,
     /// Whether this session has written or saved what it restored.
     copied: bool,
-    /// Whether the open patch names a file in the restored folder.
+    /// Whether the open patch or its undo history names a file in the
+    /// restored folder.
     orphan_in_use: bool,
     /// Whether a Save left a file of the restored folder behind: then the
     /// folder has the only copy, and stays.
@@ -789,13 +791,13 @@ impl Session {
         self.schedule.write_now();
     }
 
-    /// Notes whether `patch`, the open one, names a file in the restored
-    /// folder. Called before each tick.
-    pub fn note_use(&mut self, patch: &Patch) {
+    /// Notes whether `patch`, the open one, or its undo history names a file
+    /// in the restored folder. Called before each tick.
+    pub fn note_use(&mut self, patch: &Patch, history: &mut History) {
         self.orphan_in_use = self
             .restored_from
             .as_ref()
-            .is_some_and(|orphan| orphan.is_used_by(patch));
+            .is_some_and(|orphan| orphan.is_used_by(patch) || orphan.has_one_of(&history.audio_files()));
     }
 
     /// Notes what a Save of the open patch left behind.
@@ -803,7 +805,7 @@ impl Session {
         self.keep_orphan = self
             .restored_from
             .as_ref()
-            .is_some_and(|orphan| orphan.has_one_of(left));
+            .is_some_and(|orphan| orphan.has_one_of(left.iter().map(|left| &left.path)));
     }
 
     /// Reads the writer's reports, then sends a job if one is due. `target`

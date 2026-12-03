@@ -13,11 +13,15 @@
 
 use loom_canvas::CanvasEvent;
 use loom_core::{
-    Assignment, AssignmentId, ButtonMode, Controller, InputRef, LoomError, MidiControl, MidiMappingOptions,
+    Assignment, AssignmentId, Buffer, ButtonMode, Controller, InputRef, LoomError, MidiControl, MidiMappingOptions,
     ModuleDescriptor, ModuleId, Node, OutputRef, ParamRange, RawData, SlotData,
 };
 use loom_patch::{Hierarchy, ModulePath};
 use std::collections::{BTreeMap, BTreeSet};
+
+mod audio;
+
+pub use audio::AUDIO_LIMIT;
 
 /// What a mapping is, leaving out its session id: the control and its options.
 type MidiLink = (MidiControl, MidiMappingOptions);
@@ -42,6 +46,9 @@ pub struct ModuleState {
     ranges: Vec<Option<ParamRange>>,
     /// The data of each slot (module-data.md). Audio is shared, not copied.
     data: Vec<SlotData>,
+    /// The slots whose audio was dropped for memory, and is in no file: what
+    /// they held is not known any more.
+    dropped: BTreeSet<usize>,
     /// Data this build does not know.
     raw_data: BTreeMap<String, RawData>,
     position: Option<(f32, f32)>,
@@ -157,6 +164,7 @@ impl Snapshot {
                             params: node.descriptor.saved_values(&node.params),
                             ranges: (0..node.params.len()).map(|index| node.range(index)).collect(),
                             data: data_of(node),
+                            dropped: BTreeSet::new(),
                             raw_data: node.raw_data.clone(),
                             position: positions.get(&id.0).copied(),
                             size: sizes.get(&id.0).copied(),
@@ -211,6 +219,10 @@ pub struct Step {
     /// The level the edit was made on, which undo and redo show
     /// (sub-patches.md, Undo across levels).
     level: ModulePath,
+    /// The audio the step holds, each load once.
+    audio: Vec<std::sync::Arc<Buffer>>,
+    /// What was dropped for memory that the step needs.
+    lost: audio::Lost,
 }
 
 impl Step {
@@ -310,6 +322,8 @@ pub fn diff(before: &Snapshot, after: &Snapshot, touched: &BTreeSet<(u32, usize)
         layouts: BTreeMap::new(),
         moved: BTreeSet::new(),
         level: before.level.clone(),
+        audio: Vec::new(),
+        lost: audio::Lost::default(),
     };
     for id in before
         .layouts
@@ -628,7 +642,35 @@ pub fn check(step: &Step, forward: bool, controller: &Controller, hierarchy: &Hi
     if needed > controller.free_module_slots() {
         return Err(no_room_text(step, forward, controller, hierarchy));
     }
+    if commands_needed(step, forward, &swapped) > controller.free_commands() {
+        return Err("the audio engine is still busy with earlier edits. Try again".to_string());
+    }
     Ok(needed)
+}
+
+/// The most commands one side of a step sends before it is committed: one for
+/// each value or range it changes in a module that stays, and one for all of
+/// its audio. Modules that come back take their values with them.
+fn commands_needed(step: &Step, forward: bool, swapped: &BTreeSet<u32>) -> usize {
+    let mut values = 0;
+    let mut data = 0;
+    for (id, (old, new)) in &step.modules {
+        let (have, want) = if forward { (old, new) } else { (new, old) };
+        let (Some(have), Some(want)) = (have, want) else {
+            continue;
+        };
+        if swapped.contains(id) {
+            continue;
+        }
+        let changed = |index: &usize| {
+            have.params.get(*index) != want.params.get(*index) || have.ranges.get(*index) != want.ranges.get(*index)
+        };
+        values += (0..want.params.len()).filter(changed).count();
+        if have.data != want.data || !have.dropped.is_empty() {
+            data = 1;
+        }
+    }
+    values + data
 }
 
 /// Why `step` is refused at the module limit: the limit's text, with the
@@ -892,8 +934,15 @@ pub(crate) fn apply_rest(
         // As for values: only what the step changed, and everything in a
         // module that comes back.
         for (index, value) in state.data.iter().enumerate() {
+            if have.is_some() && state.dropped.contains(&index) {
+                // Not known any more, so the slot stays as it is.
+                continue;
+            }
             let other = have.as_ref().and_then(|have| have.data.get(index));
-            if *value != *other.unwrap_or(&SlotData::Empty) {
+            // After a step that left a slot as it was, the slot may hold
+            // anything.
+            let unsure = have.as_ref().is_some_and(|have| have.dropped.contains(&index));
+            if unsure || *value != *other.unwrap_or(&SlotData::Empty) {
                 data.push((ModuleId(id), index, value.clone()));
             }
         }
@@ -1010,12 +1059,16 @@ pub struct History {
     position: usize,
     /// The position at the last save, if the history can still reach it.
     saved: Option<usize>,
+    /// Counts the changes to the steps and the position.
+    changes: u64,
 }
 
 impl History {
     /// Adds a step after the current one. Steps that could be redone are
     /// dropped (rule 9), and the oldest goes when the history is full.
-    pub fn push(&mut self, step: Step) {
+    pub fn push(&mut self, mut step: Step) {
+        step.note_audio();
+        self.changes += 1;
         // The saved state is lost if it was among the steps that could be
         // redone: they are dropped now.
         if self.saved.is_some_and(|saved| saved > self.position) {
@@ -1045,11 +1098,13 @@ impl History {
     /// Moves back over the step undo took back.
     pub fn undone(&mut self) {
         self.position = self.position.saturating_sub(1);
+        self.changes += 1;
     }
 
     /// Moves forward over the step redo replayed.
     pub fn redone(&mut self) {
         self.position = (self.position + 1).min(self.steps.len());
+        self.changes += 1;
     }
 
     /// Forgets everything. The saved state is forgotten too: with no steps
@@ -1057,6 +1112,12 @@ impl History {
     pub fn clear(&mut self) {
         self.steps.clear();
         self.position = 0;
+        self.saved = None;
+    }
+
+    /// Notes that the patch is not the saved one, wherever the history goes:
+    /// audio that was dropped for memory could not come back.
+    pub fn forget_saved(&mut self) {
         self.saved = None;
     }
 
