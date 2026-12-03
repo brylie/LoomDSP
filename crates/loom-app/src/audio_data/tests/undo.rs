@@ -82,7 +82,7 @@ fn the_app_applies_the_limit() {
     let sentence = "Undo memory is full: \"load audio file into Test Data\" can no longer be undone";
     assert_eq!(
         app.alerts.status(),
-        format!("Loaded kick.wav into Test Data: 1.20 s, stereo. {sentence}")
+        format!("Loaded kick.wav into Test Data: 1.20 s, stereo, kept as 24 bits. {sentence}")
     );
     app.undo();
     let second = buffer(&app, module, 0).unwrap();
@@ -149,14 +149,14 @@ fn dropped_audio_comes_back_from_its_file() {
     limit(&mut app, KICK);
     assert!(!app.alerts.status().contains("Undo memory"), "{}", app.alerts.status());
     assert!(app.save());
-    let file = dir.join("Song.audio/a-6-audio.1.wav");
+    let file = dir.join("Song.audio/a-6-audio.1.flac");
     assert!(file.is_file(), "Undo still needs it");
     for _ in 0..3 {
         app.undo();
     }
     assert!(app.save(), "before the audio is back");
     let text = std::fs::read_to_string(&path).unwrap();
-    assert!(text.contains("Song.audio/a-6-audio.1.wav"), "{text}");
+    assert!(text.contains("Song.audio/a-6-audio.1.flac"), "{text}");
     let _ = app.send(AppMessage::Tick);
     assert_eq!(buffer(&app, ModuleId(6), 0).unwrap().frames(), 57_600);
 }
@@ -176,15 +176,15 @@ fn a_dropped_step_whose_file_is_gone_keeps_the_name() {
         load(&mut app, other, 0, &kick(&dir));
     }
     limit(&mut app, KICK);
-    std::fs::remove_file(dir.join("Song.audio/a-6-audio.1.wav")).unwrap();
+    std::fs::remove_file(dir.join("Song.audio/a-6-audio.1.flac")).unwrap();
     for _ in 0..3 {
         app.undo();
     }
     let _ = app.send(AppMessage::Tick);
-    assert_eq!(rows(&mut app, ModuleId(6))[0].0, "Missing: a-6-audio.1.wav");
+    assert_eq!(rows(&mut app, ModuleId(6))[0].0, "Missing: a-6-audio.1.flac");
     assert!(app.save());
     let text = std::fs::read_to_string(&path).unwrap();
-    assert!(text.contains("Song.audio/a-6-audio.1.wav"), "{text}");
+    assert!(text.contains("Song.audio/a-6-audio.1.flac"), "{text}");
 }
 
 /// The same audio in 30 steps counts once, and is dropped at once from all of

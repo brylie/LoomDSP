@@ -360,7 +360,7 @@ fn data_of_another_kind_than_its_slot_is_kept() {
         "Pattern(lanes: [Chords(chords: {0: Chord(root: Degree(1), shape: \"6\")})])",
         "Pattern(lanes: [Steps(), Steps(), Steps(), /* kept */ Steps(on: [0])])",
         "Curve(points: [(0.0, 0.5, 0.0), (1.0, 0.5, 0.0)])",
-        "Buffer(file: \"Song.audio/a.wav\")",
+        "Buffer(file: \"Song.audio/a.flac\")",
         "Notes(notes: [Note(pitch: 0.0, start: 0.0, length: 1.0, velocity: 1.0)])",
     ] {
         let entries = format!("\"pattern\": {text}");
@@ -390,7 +390,7 @@ fn data_that_cannot_be_shown_is_told() {
     let told = "Test Sequence \"pattern\": this version cannot show it, and drawing here replaces it";
     assert_eq!(messages(lane), [told]);
     let mut patch = Patch::from_ron(
-        "Patch(version: 1, modules: [(id: 4, kind: \"test.data@1\", data: {\"audio\": Buffer(file: \"a.audio/a.wav\", loops: 2)})])",
+        "Patch(version: 1, modules: [(id: 4, kind: \"test.data@1\", data: {\"audio\": Buffer(file: \"a.audio/a.flac\", loops: 2)})])",
     )
     .unwrap();
     let issues = patch.fit_data(&registry());

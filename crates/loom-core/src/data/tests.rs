@@ -25,9 +25,10 @@ fn audio(frames: usize) -> SlotData {
 /// Audio the patch names, not in memory.
 fn named() -> SlotData {
     SlotData::File(Arc::new(AudioFile {
-        file: "Song.audio/a-6-audio.1.wav".into(),
+        file: "Song.audio/a-6-audio.1.flac".into(),
         frame_length: None,
         slices: Vec::new(),
+        scale: Scale::ONE,
         base: None,
     }))
 }

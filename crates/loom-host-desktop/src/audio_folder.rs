@@ -11,6 +11,7 @@
 use crate::audio_file::{LoadError, Stamp, check_folder, open_named};
 use crate::durable;
 use crate::patch_file::PatchFileError;
+use loom_codecs::flac::{Format, Writer};
 use loom_core::{Buffer, Samples};
 use loom_patch::data::{DataPlace, PatchData, name};
 use loom_patch::{Patch, PatchModule};
@@ -30,10 +31,8 @@ const MAX_COPIES: u64 = 1 << 30;
 const MAX_NUMBER: u32 = 1_000_000;
 /// Numbers tried when another program takes each one first.
 const MAX_TRIES: usize = 100;
-/// Frames written at once.
+/// Frames given to the encoder at once.
 const CHUNK_FRAMES: usize = 16_384;
-/// Bytes before the samples in a file [`write_wav`] makes.
-const HEADER_BYTES: u32 = 58;
 
 /// A file this store knows, as it was then.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -488,7 +487,7 @@ impl Saving<'_> {
     /// no room for it: the entry keeps the name of the file that holds it, or
     /// else gets a name no file has, so a restore says that it is missing.
     fn write_audio(&mut self, place: &DataPlace, source: &Arc<Samples>) -> Result<Option<String>, PatchFileError> {
-        match self.new_file(place, |file| write_wav(file, source)) {
+        match self.new_file(place, |file| write_flac(file, source)) {
             Ok((reference, written)) => {
                 self.store.remember(source, written.path, written.stamp);
                 Ok(Some(reference))
@@ -784,47 +783,39 @@ fn give_name<T>(
     Err(AudioProblem::Numbers)
 }
 
-/// Writes audio as 32-bit float WAV at its own rate, a block of samples at a
-/// time (the sources of the format are in `loom-codecs`).
-fn write_wav(file: &mut File, source: &Samples) -> io::Result<()> {
-    let channels = source.channels();
-    let frame_bytes = channels * size_of::<f32>();
-    let too_long = || io::Error::from(io::ErrorKind::FileTooLarge);
-    let data = u32::try_from(source.frames() * frame_bytes).map_err(|_| too_long())?;
-    let mut header = Vec::with_capacity(HEADER_BYTES as usize);
-    header.extend(b"RIFF");
-    header.extend((HEADER_BYTES - 8).checked_add(data).ok_or_else(too_long)?.to_le_bytes());
-    header.extend(b"WAVEfmt ");
-    header.extend(18_u32.to_le_bytes());
-    // Float samples, and no extra bytes after the format.
-    header.extend(3_u16.to_le_bytes());
-    header.extend((channels as u16).to_le_bytes());
-    let rate = source.sample_rate() as u32;
-    header.extend(rate.to_le_bytes());
-    header.extend((rate * frame_bytes as u32).to_le_bytes());
-    header.extend((frame_bytes as u16).to_le_bytes());
-    header.extend(32_u16.to_le_bytes());
-    header.extend(0_u16.to_le_bytes());
-    // A format other than PCM has the number of frames.
-    header.extend(b"fact");
-    header.extend(4_u32.to_le_bytes());
-    header.extend((source.frames() as u32).to_le_bytes());
-    header.extend(b"data");
-    header.extend(data.to_le_bytes());
-    file.write_all(&header)?;
-
-    let mut bytes = Vec::with_capacity(CHUNK_FRAMES * frame_bytes);
+/// Writes audio as FLAC at its own rate (ADR-0063): 16 bits when that holds
+/// every sample, and 24 when not.
+fn write_flac(file: &mut File, source: &Samples) -> io::Result<()> {
+    let scale = source.scale();
+    let steps = |sample: &f32| scale.to_steps(*sample);
+    let channels: Vec<&[f32]> = (0..source.channels()).map(|index| source.channel(index)).collect();
+    let spare = channels
+        .iter()
+        .copied()
+        .flatten()
+        .all(|sample| steps(sample) % 256 == 0);
+    let format = Format {
+        sample_rate: source.sample_rate() as u32,
+        channels: channels.len() as u8,
+        bits: if spare { 16 } else { 24 },
+    };
+    let shift = 24 - format.bits;
+    let mut writer = Writer::new(format).map_err(io::Error::other)?;
     for start in (0..source.frames()).step_by(CHUNK_FRAMES) {
         let end = (start + CHUNK_FRAMES).min(source.frames());
-        bytes.clear();
-        for frame in start..end {
-            for channel in 0..channels {
-                bytes.extend(source.channel(channel)[frame].to_le_bytes());
-            }
-        }
-        file.write_all(&bytes)?;
+        let chunk: Vec<Vec<i32>> = channels
+            .iter()
+            .map(|channel| {
+                channel[start..end]
+                    .iter()
+                    .map(|sample| steps(sample) >> shift)
+                    .collect()
+            })
+            .collect();
+        let chunk: Vec<&[i32]> = chunk.iter().map(Vec::as_slice).collect();
+        writer.write(&chunk).map_err(io::Error::other)?;
     }
-    Ok(())
+    file.write_all(&writer.finish().map_err(io::Error::other)?)
 }
 
 /// Why audio could not be saved.

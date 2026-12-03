@@ -159,3 +159,108 @@ fn a_mono_buffer_fills_both_sides() {
     assert_eq!(buffer.channel(1), buffer.channel(0));
     assert_eq!(buffer.bytes(), 8);
 }
+
+/// Audio that 24 bits hold at full scale 1 stays as it is, at scale 1.
+#[test]
+fn audio_of_24_bits_is_not_changed() {
+    let steps = [0, 1, -1, 4_194_304, 8_388_607, -8_388_608];
+    let audio: Vec<f32> = steps.iter().map(|&n| n as f32 / 8_388_608.0).collect();
+    let (samples, _) = Samples::new(vec![audio.clone()], 48_000.0);
+    assert_eq!(samples.channel(0), audio);
+    assert_eq!(samples.scale(), Scale::ONE);
+    let (silence, _) = Samples::new(vec![vec![0.0, f32::NAN]], 48_000.0);
+    assert_eq!(silence.scale(), Scale::ONE);
+}
+
+/// Other audio is rounded to 24 bits of the smallest power of two that holds
+/// its peak, so the error is at most half of one of those steps.
+#[test]
+fn other_audio_is_rounded_at_its_peak() {
+    for (peak, scale) in [
+        (1e-7, 2.0_f32.powi(-23)),
+        (0.1, 0.125),
+        (1.0, 1.0),
+        (3.0, 4.0),
+        (900.0, 1024.0),
+    ] {
+        let audio: Vec<f32> = (0..1_000).map(|n| (n as f32 * 0.7).sin() * peak).collect();
+        let (samples, _) = Samples::new(vec![audio.clone(), vec![0.0; 1_000]], 48_000.0);
+        assert_eq!(samples.scale().value(), scale);
+        let half = f64::from(scale) / 8_388_608.0 / 2.0;
+        for (&kept, &was) in samples.channel(0).iter().zip(&audio) {
+            assert!((f64::from(kept) - f64::from(was)).abs() <= half);
+        }
+    }
+}
+
+/// Nothing is lost in a second round: at every scale, audio that was rounded is
+/// the same after it is made again at that scale, its peak, its smallest step,
+/// and all between. A peak too small for any scale keeps fewer bits, and those
+/// stay too.
+#[test]
+fn a_second_round_loses_nothing() {
+    let shape: Vec<f32> = (0..500).map(|n| (n as f32 * 0.37).sin()).collect();
+    for scale in Scale::all() {
+        for level in [1.0, 0.999, 0.51, 1e-5] {
+            let audio: Vec<f32> = shape.iter().map(|x| x * scale.value() * level).collect();
+            let (first, _) = Samples::with_scale(vec![audio], 48_000.0, scale);
+            assert_eq!(first.scale(), scale);
+            let (second, cleaned) = Samples::with_scale(vec![first.channel(0).to_vec()], 48_000.0, scale);
+            assert_eq!(first.channel(0), second.channel(0));
+            assert_eq!(cleaned, Cleaned::default());
+        }
+    }
+    let (tiny, _) = Samples::new(vec![vec![3e-13, -1e-13]], 48_000.0);
+    assert_eq!(tiny.scale(), Scale::LEAST);
+    assert!(tiny.channel(0)[0] > 0.0);
+    let (again, _) = Samples::with_scale(vec![tiny.channel(0).to_vec()], 48_000.0, tiny.scale());
+    assert_eq!(again.channel(0), tiny.channel(0));
+}
+
+/// A huge value and what is no number are dealt with before the peak is taken,
+/// so they cannot hide the rest.
+#[test]
+fn a_huge_sample_hides_nothing() {
+    let (samples, cleaned) = Samples::new(vec![vec![0.1, f32::INFINITY, f32::NAN]], 48_000.0);
+    assert_eq!(samples.scale().value(), 0.125);
+    assert_eq!(cleaned.silenced, 2);
+    let (samples, cleaned) = Samples::new(vec![vec![0.1, f32::MAX]], 48_000.0);
+    assert_eq!(samples.scale(), Scale::MOST);
+    assert_eq!((samples.channel(0)[1], cleaned.limited), (1_000.0, 1));
+    assert!((samples.channel(0)[0] - 0.1).abs() < 1e-4);
+}
+
+/// Whole numbers of 32 bits are rounded once, to the nearest of 24 bits. Made
+/// into floats first, the one here would be rounded up twice, past the half.
+#[test]
+fn whole_numbers_are_rounded_once() {
+    // Two 24-bit steps and a little less than a half, then a full scale.
+    let sample = 0x4000_027f;
+    let samples = Samples::from_32_bits(vec![vec![sample, i32::MIN]], 48_000.0);
+    assert_eq!(samples.scale(), Scale::ONE);
+    assert_eq!(samples.channel(0), [0x40_0002 as f32 / 8_388_608.0, -1.0]);
+    let twice = (f64::from(sample) / 2_147_483_648.0) as f32;
+    assert_eq!(Scale::ONE.to_steps(twice), 0x40_0003, "as it would have been");
+
+    let quiet = Samples::from_32_bits(vec![vec![1 << 20, -(1 << 20) + 3]], 48_000.0);
+    assert_eq!(quiet.scale().value(), 2.0_f32.powi(-11));
+    assert_eq!(quiet.channel(0)[0], 0.000_488_281_2, "the last step below the scale");
+    let exact = Samples::from_32_bits(vec![vec![0x1234_5600, 0]], 48_000.0);
+    assert_eq!(exact.scale(), Scale::ONE);
+    let silence = Samples::from_32_bits(vec![vec![0; 4]], 48_000.0);
+    assert_eq!((silence.scale(), silence.frames()), (Scale::ONE, 4));
+}
+
+/// A part of some audio keeps the scale of all of it, and audio converted to
+/// another rate is not rounded.
+#[test]
+fn a_part_keeps_its_scale() {
+    let mut audio = vec![0.001; 96_000];
+    audio[90_000] = 0.9;
+    let long = source(audio);
+    let buffer = Buffer::convert(Arc::clone(&long), &limits(1, None), 44_100.0, &|| false).unwrap();
+    assert_eq!(buffer.source().frames(), 48_000);
+    assert_eq!(buffer.source().scale(), long.scale());
+    let off = |&x: &f32| Scale::ONE.from_steps(Scale::ONE.to_steps(x)) != x;
+    assert!(buffer.channel(0).iter().any(off));
+}

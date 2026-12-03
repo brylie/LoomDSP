@@ -5,6 +5,7 @@ mod rate;
 mod undo;
 
 use super::*;
+use crate::alerts::Severity;
 use crate::files::fake;
 use crate::tests::app_args;
 use crate::ui_test::Ui;
@@ -121,7 +122,10 @@ fn a_load_is_one_step() {
     let dir = TempDir::new("audio-step");
     let (mut app, module) = app_with_module();
     load(&mut app, module, 0, &kick(&dir));
-    assert_eq!(app.alerts.status(), "Loaded kick.wav into Test Data: 1.20 s, stereo");
+    assert_eq!(
+        app.alerts.status(),
+        "Loaded kick.wav into Test Data: 1.20 s, stereo, kept as 24 bits"
+    );
     assert_eq!(undo_name(&app).unwrap(), "load audio file into Test Data");
     assert!(app.unsaved());
     let audio = buffer(&app, module, 0).unwrap();
@@ -144,23 +148,73 @@ fn the_status_line_says_what_was_changed() {
     load(&mut app, module, 0, &long);
     assert_eq!(
         app.alerts.status(),
-        "Loaded long.wav into Test Data: kept the first 2.0 s of 3.0 s"
+        "Loaded long.wav into Test Data: kept the first 2.0 s of 3.0 s, kept as 24 bits"
     );
     let bad = dir.join("bad.wav");
     write_wav(&bad, 2, 48_000, 3, f32::NAN);
     load(&mut app, module, 0, &bad);
     assert_eq!(
         app.alerts.status(),
-        "Loaded bad.wav into Test Data: 0.00 s, stereo, 6 bad samples were silenced"
+        "Loaded bad.wav into Test Data: 0.00 s, stereo, 6 bad samples were silenced, kept as 24 bits"
     );
     let table = dir.join("table.wav");
     write_wav(&table, 2, 44_100, 40, 0.5);
     load(&mut app, module, 1, &table);
     assert_eq!(
         app.alerts.status(),
-        "Loaded table.wav into Test Data: 10 frames, mono, mixed to mono"
+        "Loaded table.wav into Test Data: 10 frames, mono, mixed to mono, kept as 24 bits"
     );
     assert_eq!(rows(&mut app, module)[1], ("10 frames, mono".to_string(), false));
+}
+
+/// A file with more than 24 bits says that it is kept as 24, and one with fewer
+/// does not. Neither is a warning.
+#[test]
+fn only_a_file_with_more_bits_is_kept_as_24() {
+    let dir = TempDir::new("audio-bits");
+    let path = saved_song(&dir, "Song.ron");
+    let (mut app, module) = app_with_module();
+    let flac = path.with_extension("audio").join("a-6-audio.1.flac");
+    load(&mut app, module, 0, &flac);
+    let said = "Loaded a-6-audio.1.flac into Test Data: 1.20 s, stereo";
+    assert_eq!(app.alerts.status(), said);
+    load(&mut app, module, 0, &kick(&dir));
+    assert!(app.alerts.status().ends_with(", kept as 24 bits"));
+    assert_eq!(app.alerts.severity(), Severity::Normal);
+}
+
+/// Audio that is louder than full scale comes back as it was: from the file, and
+/// through undo after the history let its audio go.
+#[test]
+fn loud_audio_keeps_its_scale() {
+    let dir = TempDir::new("audio-scale");
+    let loud = dir.join("loud.wav");
+    write_wav(&loud, 2, 48_000, 57_600, 3.3);
+    let (mut app, module) = app_with_module();
+    load(&mut app, module, 0, &loud);
+    let first = buffer(&app, module, 0).unwrap();
+    let scale = loom_core::Scale::from_value(4.0).unwrap();
+    assert_eq!(first.source().scale(), scale);
+    let path = dir.join("Song.ron");
+    assert!(app.write_to(path.clone()), "{}", app.alerts.status());
+    let was = first.channel(0).to_vec();
+    drop(first);
+    app.edit(|app| {
+        app.delete_modules(&[module.0]);
+    });
+    app.session.audio.limited = None;
+    app.limit_undo_audio(0);
+    app.undo();
+    let _ = app.send(AppMessage::Tick);
+    let again = buffer(&app, module, 0).unwrap();
+    assert_eq!((again.source().scale(), again.channel(0)), (scale, &was[..]));
+
+    let mut app = self::app();
+    app.replace(Source::File(&path));
+    let _ = app.send(AppMessage::Tick);
+    let opened = buffer(&app, module, 0).unwrap();
+    assert_eq!((opened.source().scale(), opened.channel(0)), (scale, &was[..]));
+    assert!(!app.unsaved());
 }
 
 /// A file that cannot be loaded says why, and changes nothing: no step and no
@@ -174,7 +228,7 @@ fn a_load_that_fails_changes_nothing() {
     load(&mut app, module, 0, &text);
     assert_eq!(
         app.alerts.status(),
-        "Could not load notes.wav: it is not a WAV file LoomDSP can read; use WAV, 8 to 32-bit, or 32-bit float"
+        "Could not load notes.wav: it is not an audio file LoomDSP can read; use FLAC, or WAV with 8 to 32 bits or 32-bit float"
     );
     let short = dir.join("short.wav");
     write_wav(&short, 1, 48_000, 3, 0.5);
@@ -351,6 +405,7 @@ fn the_inspector_row_loads_audio() {
                 file: String::new(),
                 frame_length: None,
                 slices: Vec::new(),
+                scale: loom_core::Scale::ONE,
                 base: None,
             }),
             limits: BufferSpec {
@@ -435,8 +490,8 @@ fn save_as_takes_the_audio_along() {
     let _ = app.send(AppMessage::Tick);
     let other = dir.join("Äänitys 2 (live).ron");
     assert!(app.write_to(other.clone()));
-    assert_eq!(listing(&dir.join("Äänitys 2 (live).audio")), ["a-6-audio.1.wav"]);
-    assert_eq!(listing(&dir.join("Song.audio")), ["a-6-audio.1.wav"]);
+    assert_eq!(listing(&dir.join("Äänitys 2 (live).audio")), ["a-6-audio.1.flac"]);
+    assert_eq!(listing(&dir.join("Song.audio")), ["a-6-audio.1.flac"]);
     let renamed = dir.join("Renamed.ron");
     std::fs::rename(&other, &renamed).unwrap();
     app.replace(Source::File(&renamed));
@@ -450,15 +505,15 @@ fn save_as_takes_the_audio_along() {
 fn a_missing_file_is_said_and_its_name_is_kept() {
     let dir = TempDir::new("audio-missing");
     let path = saved_song(&dir, "Song.ron");
-    let file = dir.join("Song.audio/a-6-audio.1.wav");
+    let file = dir.join("Song.audio/a-6-audio.1.flac");
     let aside = dir.join("aside.wav");
     std::fs::rename(&file, &aside).unwrap();
     let mut app = app();
     app.replace(Source::File(&path));
     let _ = app.send(AppMessage::Tick);
-    let missing = "Missing audio for \"Test Data\": Song.audio/a-6-audio.1.wav";
+    let missing = "Missing audio for \"Test Data\": Song.audio/a-6-audio.1.flac";
     assert!(app.alerts.status().ends_with(missing), "{}", app.alerts.status());
-    let row = ("Missing: a-6-audio.1.wav".to_string(), false);
+    let row = ("Missing: a-6-audio.1.flac".to_string(), false);
     assert_eq!(rows(&mut app, ModuleId(6))[0], row);
     assert!(app.save());
     assert_eq!(app.alerts.status(), format!("saved {}", path.display()));
@@ -532,15 +587,15 @@ fn a_job_that_panics_does_not_stop_later_ones() {
 fn a_file_that_cannot_be_read_goes_along_as_it_is() {
     let dir = TempDir::new("audio-unreadable");
     let path = saved_song(&dir, "Song.ron");
-    std::fs::write(dir.join("Song.audio/a-6-audio.1.wav"), "from a later version").unwrap();
+    std::fs::write(dir.join("Song.audio/a-6-audio.1.flac"), "from a later version").unwrap();
     let mut app = app();
     app.replace(Source::File(&path));
     let _ = app.send(AppMessage::Tick);
     assert!(app.write_to(dir.join("Other.ron")));
-    let copy = std::fs::read_to_string(dir.join("Other.audio/a-6-audio.1.wav")).unwrap();
+    let copy = std::fs::read_to_string(dir.join("Other.audio/a-6-audio.1.flac")).unwrap();
     assert_eq!(copy, "from a later version");
     // The file is there, so the row does not call it missing.
-    let row = ("Could not read: a-6-audio.1.wav".to_string(), false);
+    let row = ("Could not read: a-6-audio.1.flac".to_string(), false);
     assert_eq!(rows(&mut app, ModuleId(6))[0], row);
 }
 
@@ -561,7 +616,7 @@ fn a_save_cleans_up_and_undo_brings_audio_back() {
     assert!(!dir.join("Song.audio").exists());
     app.undo();
     assert!(app.save());
-    assert_eq!(listing(&dir.join("Song.audio")), ["a-6-audio.1.wav"]);
+    assert_eq!(listing(&dir.join("Song.audio")), ["a-6-audio.1.flac"]);
 }
 
 /// A save that cannot write the audio says so and leaves the patch as it was.
@@ -909,7 +964,7 @@ fn a_library_item_takes_its_audio_along() {
     load(&mut app, module, 0, &kick(&dir));
     fake::answer_save(Some(dir.join("Sampler.ron")));
     let _ = app.send(AppMessage::SaveToLibrary(2));
-    let file = dir.join("Sampler.audio").join("a-1-audio.1.wav");
+    let file = dir.join("Sampler.audio").join("a-1-audio.1.flac");
     assert!(file.is_file(), "{}", app.alerts.status());
 
     let mut other = app_with_library(&sampler_host(true, 1), &dir.0);
@@ -935,10 +990,10 @@ fn a_damaged_library_item_changes_nothing() {
     let path = dir.join("Host.ron");
     assert!(app.write_to(path.clone()));
     let text = std::fs::read_to_string(&path).unwrap();
-    let stored = dir.join("Host.audio/a-sampler.1-audio.1.wav");
+    let stored = dir.join("Host.audio/a-sampler.1-audio.1.flac");
     let good = std::fs::read(&stored).unwrap();
 
-    let item = dir.join("Sampler.audio/a-1-audio.1.wav");
+    let item = dir.join("Sampler.audio/a-1-audio.1.flac");
     let whole = std::fs::read(&item).unwrap();
     for damaged in [&whole[..whole.len() - 1], b"not audio"] {
         std::fs::write(&item, damaged).unwrap();
@@ -951,7 +1006,7 @@ fn a_damaged_library_item_changes_nothing() {
             .iter()
             .map(|n| n.to_string())
             .collect();
-        let reason = "its audio Sampler.audio/a-1-audio.1.wav is missing or damaged";
+        let reason = "its audio Sampler.audio/a-1-audio.1.flac is missing or damaged";
         assert!(notes.iter().any(|note| note.contains(reason)), "{notes:?}");
         assert_eq!(buffer(&app, sampler(&app), 0).unwrap().frames(), 57_600);
         assert!(app.write_to(path.clone()));
@@ -969,7 +1024,7 @@ fn a_patch_that_cannot_be_written_keeps_its_audio() {
     let path = dir.join("Song.ron");
     assert!(app.write_to(path.clone()));
     let first = std::fs::read_to_string(&path).unwrap();
-    let file = dir.join(format!("Song.audio/a-{}-audio.1.wav", module.0));
+    let file = dir.join(format!("Song.audio/a-{}-audio.1.flac", module.0));
     let samples = std::fs::read(&file).unwrap();
 
     let other = dir.join("other.wav");
@@ -987,10 +1042,10 @@ fn a_patch_that_cannot_be_written_keeps_its_audio() {
         names.sort();
         names
     };
-    assert_eq!(names("Song.audio"), [format!("a-{}-audio.1.wav", module.0)]);
+    assert_eq!(names("Song.audio"), [format!("a-{}-audio.1.flac", module.0)]);
     assert_eq!(std::fs::read(&file).unwrap(), samples);
 
     std::fs::set_permissions(&path, writable).unwrap();
     assert!(app.write_to(path));
-    assert_eq!(names("Song.audio"), [format!("a-{}-audio.2.wav", module.0)]);
+    assert_eq!(names("Song.audio"), [format!("a-{}-audio.2.flac", module.0)]);
 }

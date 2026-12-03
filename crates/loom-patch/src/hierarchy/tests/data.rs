@@ -144,7 +144,7 @@ fn a_swap_and_back_keeps_the_audio() {
     let mut patch = hierarchy.unflatten(parts.controller.graph(), |_| Layout::default());
     let mut names = Vec::new();
     patch.each_data(|place, _, _| names.push(crate::data::name::file_of(place, 1)));
-    assert_eq!(names, ["a-9.held.test%2Edata%401-audio.1.wav"]);
+    assert_eq!(names, ["a-9.held.test%2Edata%401-audio.1.flac"]);
 
     let back = hierarchy
         .swap_to_module(&mut parts.controller, &layout, slot, "test.data@1")
@@ -161,7 +161,7 @@ fn a_library_item_keeps_its_folder() {
     let mut item = Patch::from_ron(
         r#"Patch(version: 1, metadata: Metadata(name: "Item"), modules: [
             PatchModule(id: 1, kind: "loom.struct.output@1", label: Some("out")),
-            PatchModule(id: 2, kind: "test.data@1", data: {"audio": Buffer(file: "Item.audio/a-2-audio.1.wav")}),
+            PatchModule(id: 2, kind: "test.data@1", data: {"audio": Buffer(file: "Item.audio/a-2-audio.1.flac")}),
         ], cables: [PatchCable(from: (2, "out"), to: (1, "in"))])"#,
     )
     .unwrap();
@@ -173,7 +173,7 @@ fn a_library_item_keeps_its_folder() {
     let inside = hierarchy.ids().get(&ModulePath(vec![inserted.instance.0, 2])).unwrap();
     let node = parts.controller.graph().node(inside).unwrap();
     let file = node.data(0).unwrap().file().unwrap();
-    assert_eq!(file.file, "Item.audio/a-2-audio.1.wav");
+    assert_eq!(file.file, "Item.audio/a-2-audio.1.flac");
     assert_eq!(file.base.as_deref(), Some(Path::new("/library")));
 }
 

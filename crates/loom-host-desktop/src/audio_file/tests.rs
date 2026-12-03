@@ -1,4 +1,5 @@
 use super::*;
+use loom_core::Samples;
 use loom_test::TempDir;
 use std::fs;
 
@@ -32,6 +33,26 @@ fn write(path: &Path, rate: u32, channels: &[Vec<f32>]) {
     loom_analysis::write_wav(path, &audio).unwrap();
 }
 
+/// Writes a mono FLAC file of 16 bits, as a patch's own file is.
+fn write_flac(path: &Path, rate: u32, samples: &[i32]) {
+    let format = loom_codecs::flac::Format {
+        sample_rate: rate,
+        channels: 1,
+        bits: 16,
+    };
+    let mut writer = loom_codecs::flac::Writer::new(format).unwrap();
+    writer.write(&[samples]).unwrap();
+    fs::write(path, writer.finish().unwrap()).unwrap();
+}
+
+/// These samples as 24 bits hold them.
+fn in_24_bits(samples: &[f32]) -> Vec<f32> {
+    samples
+        .iter()
+        .map(|&s| (s * 8_388_608.0).round() / 8_388_608.0)
+        .collect()
+}
+
 /// A folder with one file `k.wav` in it.
 fn file(rate: u32, channels: &[Vec<f32>]) -> (TempDir, PathBuf) {
     let dir = TempDir::new("audio-file");
@@ -40,7 +61,7 @@ fn file(rate: u32, channels: &[Vec<f32>]) -> (TempDir, PathBuf) {
     (dir, path)
 }
 
-/// A file at the engine's rate arrives bit for bit, in one allocation.
+/// A file at the engine's rate arrives as 24 bits hold it, in one allocation.
 #[test]
 fn a_file_at_the_engine_rate_is_exact() {
     let audio = [vec![0.1, -0.7, 0.33], vec![0.2, 0.4, -0.9]];
@@ -48,11 +69,16 @@ fn a_file_at_the_engine_rate_is_exact() {
     let mut load = load_for(slot(2, 1.0, None), 48_000.0);
     load.slices = vec![2, 1];
     let loaded = load_chosen(&path, &load).unwrap();
-    assert_eq!(loaded.buffer.channel(0), audio[0]);
-    assert_eq!(loaded.buffer.channel(1), audio[1]);
+    assert_eq!(loaded.buffer.channel(0), in_24_bits(&audio[0]));
+    assert_eq!(loaded.buffer.channel(1), in_24_bits(&audio[1]));
     assert_eq!(loaded.buffer.bytes(), 24);
     assert_eq!(loaded.buffer.source_slices(), [1, 2]);
-    assert_eq!(loaded.changes, Changes::default());
+    let rounded = Changes {
+        to_24_bits: true,
+        ..Changes::default()
+    };
+    assert_eq!(loaded.changes, rounded);
+    assert_eq!(loaded.changes.texts(), Vec::<String>::new());
     assert_eq!(loaded.stamp, Stamp::at(&path));
 }
 
@@ -60,13 +86,13 @@ fn a_file_at_the_engine_rate_is_exact() {
 /// audio as it was loaded is kept.
 #[test]
 fn a_file_at_another_rate_is_resampled() {
-    let tone = |rate: f64, n: usize| (std::f64::consts::TAU * 440.0 * n as f64 / rate).sin() as f32;
+    let tone = |rate: f64, n: usize| 0.9 * (std::f64::consts::TAU * 440.0 * n as f64 / rate).sin() as f32;
     let audio: Vec<f32> = (0..48_000).map(|n| tone(48_000.0, n)).collect();
     let (_dir, path) = file(48_000, std::slice::from_ref(&audio));
     let loaded = load_chosen(&path, &load_for(slot(1, 2.0, None), 44_100.0)).unwrap();
     assert_eq!(loaded.buffer.frames(), 44_100);
     assert_eq!(loaded.buffer.sample_rate(), 44_100.0);
-    assert_eq!(loaded.buffer.source().channel(0), audio);
+    assert_eq!(loaded.buffer.source().channel(0), in_24_bits(&audio));
     for n in 1_000..43_000 {
         let error = loaded.buffer.channel(0)[n] - tone(44_100.0, n);
         assert!(error.abs() < 1e-4, "frame {n}: {error}");
@@ -80,7 +106,7 @@ fn a_table_is_never_resampled() {
     let audio: Vec<f32> = (0..10).map(|n| n as f32 / 10.0).collect();
     let (_dir, path) = file(48_000, std::slice::from_ref(&audio));
     let loaded = load_chosen(&path, &load_for(slot(1, 2.0, Some(4)), 44_100.0)).unwrap();
-    assert_eq!(loaded.buffer.channel(0), &audio[..8]);
+    assert_eq!(loaded.buffer.channel(0), in_24_bits(&audio[..8]));
     assert_eq!(loaded.changes.kept, None, "two of two whole frames");
     let refused = load_chosen(&path, &load_for(slot(1, 2.0, Some(2048)), 44_100.0)).unwrap_err();
     assert_eq!(refused.to_string(), "it is shorter than one frame of 2048 samples");
@@ -92,7 +118,7 @@ fn a_table_is_never_resampled() {
 /// A file longer than the slot keeps its start, and says so.
 #[test]
 fn a_long_file_keeps_its_start() {
-    let audio: Vec<f32> = (0..24_000).map(|n| n as f32 / 24_000.0).collect();
+    let audio: Vec<f32> = (0..24_000).map(|n| n as f32 / 32_768.0).collect();
     let (_dir, path) = file(8_000, std::slice::from_ref(&audio));
     let loaded = load_chosen(&path, &load_for(slot(1, 1.0, None), 8_000.0)).unwrap();
     assert_eq!(loaded.buffer.channel(0), &audio[..8_000]);
@@ -125,10 +151,10 @@ fn channels_fit_the_slot() {
     let loaded = load_chosen(&path, &load_for(slot(1, 1.0, None), 48_000.0)).unwrap();
     assert_eq!(loaded.buffer.channel(0), [0.5, 0.25]);
     assert_eq!(loaded.changes.texts(), ["mixed to mono"]);
-    let (_dir, path) = file(48_000, &[vec![1.0, 0.5]]);
+    let (_dir, path) = file(48_000, &[vec![0.75, 0.5]]);
     let loaded = load_chosen(&path, &load_for(slot(2, 1.0, None), 48_000.0)).unwrap();
     assert_eq!(loaded.buffer.channels(), 1);
-    assert_eq!(loaded.buffer.channel(1), [1.0, 0.5]);
+    assert_eq!(loaded.buffer.channel(1), [0.75, 0.5]);
 }
 
 /// Samples that are no number or infinite become silent and huge ones are held
@@ -207,7 +233,7 @@ fn a_full_patch_refuses_audio() {
 /// file that nothing names still counts once, for what asks for it.
 #[test]
 fn places_that_share_a_file_each_count() {
-    let buffer = r#"data: {"audio": Buffer(file: "Song.audio/a.wav")}"#;
+    let buffer = r#"data: {"audio": Buffer(file: "Song.audio/a.flac")}"#;
     let text = format!(
         "Patch(version: 1, modules: [
             PatchModule(id: 1, kind: \"test.data@1\", {buffer}),
@@ -215,10 +241,10 @@ fn places_that_share_a_file_each_count() {
         ])"
     );
     let places = Places::of(Patch::from_ron(&text).unwrap());
-    let mut file = named(Path::new("/x"), "Song.audio/a.wav");
+    let mut file = named(Path::new("/x"), "Song.audio/a.flac");
     file.base = None;
     assert_eq!(places.naming(&file), 2);
-    file.file = "Song.audio/b.wav".to_string();
+    file.file = "Song.audio/b.flac".to_string();
     assert_eq!(places.naming(&file), 1);
 }
 
@@ -234,6 +260,7 @@ fn named(base: &Path, file: &str) -> AudioFile {
         file: file.to_string(),
         frame_length: None,
         slices: Vec::new(),
+        scale: loom_core::Scale::ONE,
         base: Some(base.into()),
     }
 }
@@ -245,42 +272,42 @@ fn a_named_file_stays_in_its_folder() {
     let dir = TempDir::new("audio-file");
     let base = dir.path();
     fs::create_dir(base.join("Song.audio")).unwrap();
-    write(&base.join("Song.audio/a.wav"), 48_000, &[vec![0.5; 4]]);
-    write(&base.join("outside.wav"), 48_000, &[vec![0.5; 4]]);
+    write_flac(&base.join("Song.audio/a.flac"), 48_000, &[16_384; 4]);
+    write_flac(&base.join("outside.flac"), 48_000, &[16_384; 4]);
     let load = load_for(slot(1, 1.0, None), 48_000.0);
     let read = |file: &str| load_named(&named(base, file), &load).map(|_| ());
-    assert_eq!(read("Song.audio/a.wav"), Ok(()));
+    assert_eq!(read("Song.audio/a.flac"), Ok(()));
     for bad in [
-        "../outside.wav",
-        "Song.audio/../outside.wav",
+        "../outside.flac",
+        "Song.audio/../outside.flac",
         "/etc/passwd",
-        "outside.wav",
-        "Song.audio/a/b.wav",
+        "outside.flac",
+        "Song.audio/a/b.flac",
     ] {
         assert_eq!(read(bad), Err(LoadError::NotAllowed), "{bad}");
     }
-    assert!(read("Song.audio/b.wav").unwrap_err().is_missing());
-    assert!(read("Other.audio/a.wav").unwrap_err().is_missing());
-    fs::create_dir(base.join("Song.audio/dir.wav")).unwrap();
-    assert!(read("Song.audio/dir.wav").is_err());
+    assert!(read("Song.audio/b.flac").unwrap_err().is_missing());
+    assert!(read("Other.audio/a.flac").unwrap_err().is_missing());
+    fs::create_dir(base.join("Song.audio/dir.flac")).unwrap();
+    assert!(read("Song.audio/dir.flac").is_err());
     let none = AudioFile {
         base: None,
-        ..named(base, "Song.audio/a.wav")
+        ..named(base, "Song.audio/a.flac")
     };
     assert_eq!(load_named(&none, &load).unwrap_err(), LoadError::NotAllowed);
 
     #[cfg(unix)]
     {
         use std::os::unix::fs::symlink;
-        symlink(base.join("outside.wav"), base.join("Song.audio/link.wav")).unwrap();
-        assert_eq!(read("Song.audio/link.wav"), Err(LoadError::NotAllowed));
+        symlink(base.join("outside.flac"), base.join("Song.audio/link.flac")).unwrap();
+        assert_eq!(read("Song.audio/link.flac"), Err(LoadError::NotAllowed));
         symlink(base.join("Song.audio"), base.join("Link.audio")).unwrap();
-        assert_eq!(read("Link.audio/a.wav"), Err(LoadError::NotAllowed));
+        assert_eq!(read("Link.audio/a.flac"), Err(LoadError::NotAllowed));
         // A pipe nothing writes to must not hold up the app.
-        let pipe = base.join("Song.audio/pipe.wav");
+        let pipe = base.join("Song.audio/pipe.flac");
         let made = std::process::Command::new("mkfifo").arg(&pipe).status();
         if made.is_ok_and(|status| status.success()) {
-            assert_eq!(read("Song.audio/pipe.wav"), Err(LoadError::NotAllowed));
+            assert_eq!(read("Song.audio/pipe.flac"), Err(LoadError::NotAllowed));
         }
     }
 }
@@ -295,6 +322,72 @@ fn a_chosen_file_may_be_a_link() {
     assert!(load_chosen(&link, &load_for(slot(1, 1.0, None), 48_000.0)).is_ok());
 }
 
+/// A FLAC file that does not say how long it is can be chosen. It is counted no
+/// further than the slot's end, so what it holds past that is not said.
+#[test]
+fn a_file_that_does_not_say_its_length_is_counted() {
+    let dir = TempDir::new("audio-file");
+    let path = dir.path().join("a.flac");
+    write_flac(&path, 8_000, &[16_384; 8_000]);
+    let mut bytes = fs::read(&path).unwrap();
+    // The 36 bits of the count.
+    bytes[21] &= 0xf0;
+    bytes[22..26].fill(0);
+    fs::write(&path, bytes).unwrap();
+    let take = |seconds, frame_length| {
+        let loaded = load_chosen(&path, &load_for(slot(1, seconds, frame_length), 8_000.0)).unwrap();
+        (loaded.buffer.frames(), loaded.changes.texts())
+    };
+    assert_eq!(take(2.0, None), (8_000, vec![]));
+    assert_eq!(take(1.0, None), (8_000, vec![]));
+    assert_eq!(take(0.5, None), (4_000, vec!["kept the first 0.5 s".into()]));
+    assert_eq!(take(2.0, Some(2_048)), (6_144, vec![]));
+    assert_eq!(take(2.0, Some(16)), (4_096, vec!["kept the first 256 frames".into()]));
+}
+
+/// A file with more than two channels is refused, and so is one whose checksum
+/// over all samples is wrong, but only when the slot keeps all of it: then the
+/// load reads to the end.
+#[test]
+fn a_flac_file_is_whole_or_its_start_is() {
+    let dir = TempDir::new("audio-file");
+    let path = dir.path().join("a.flac");
+    write_flac(&path, 8_000, &[16_384; 8_000]);
+    let good = fs::read(&path).unwrap();
+    let load =
+        |seconds| load_chosen(&path, &load_for(slot(1, seconds, None), 8_000.0)).map(|loaded| loaded.buffer.frames());
+    let mut surround = good.clone();
+    surround[20] |= 0b1010;
+    fs::write(&path, surround).unwrap();
+    let refused = load(1.0).unwrap_err();
+    assert_eq!(refused.to_string(), "it has more than 2 channels; use mono or stereo");
+    let mut wrong = good;
+    wrong[30] ^= 1;
+    fs::write(&path, wrong).unwrap();
+    assert_eq!(load(1.0).unwrap_err().to_string(), "the file is damaged");
+    assert_eq!(load(0.5), Ok(4_000), "each frame has a checksum of its own");
+}
+
+/// A file that is cut short, or damaged anywhere, has no audio to rely on.
+#[test]
+fn only_a_whole_file_has_audio() {
+    let dir = TempDir::new("audio-file");
+    let folder = dir.path().join("Song.audio");
+    fs::create_dir(&folder).unwrap();
+    let path = folder.join("a.flac");
+    let reference = "Song.audio/a.flac";
+    assert!(!has_audio(dir.path(), reference));
+    write_flac(&path, 8_000, &[16_384; 8_000]);
+    let good = fs::read(&path).unwrap();
+    assert!(has_audio(dir.path(), reference));
+    fs::write(&path, &good[..good.len() - 1]).unwrap();
+    assert!(!has_audio(dir.path(), reference));
+    let mut wrong = good;
+    *wrong.last_mut().unwrap() ^= 1;
+    fs::write(&path, wrong).unwrap();
+    assert!(!has_audio(dir.path(), reference));
+}
+
 /// Every reason is a sentence for a player, with no path and no text of the
 /// system's.
 #[test]
@@ -307,13 +400,13 @@ fn reasons_are_plain() {
         LoadError::Channels(6).to_string(),
         "it has 6 channels; use mono or stereo"
     );
-    let file = named(Path::new("/x"), "Song.audio/a-6-table.1.wav");
+    let file = named(Path::new("/x"), "Song.audio/a-6-table.1.flac");
     assert_eq!(
         missing_text("Wave\u{202e}table", &file, LoadError::System(io::ErrorKind::NotFound)),
-        "Missing audio for \"Wavetable\": Song.audio/a-6-table.1.wav"
+        "Missing audio for \"Wavetable\": Song.audio/a-6-table.1.flac"
     );
     assert_eq!(
         missing_text("Wavetable", &file, LoadError::Incomplete),
-        "Missing audio for \"Wavetable\": Song.audio/a-6-table.1.wav (the file is incomplete)"
+        "Missing audio for \"Wavetable\": Song.audio/a-6-table.1.flac (the file is incomplete)"
     );
 }

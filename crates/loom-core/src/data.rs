@@ -19,11 +19,13 @@ mod curve;
 mod cut;
 mod notes;
 mod pattern;
+mod scale;
 pub use buffer::{Buffer, Cleaned, ConvertError, Samples};
 pub use curve::{Curve, CurvePoint};
 pub use cut::Cut;
 pub use notes::{Note, NoteEvent, NotePlayer, Notes, Playing};
 pub use pattern::{Chord, ChordRoot, ChordShape, Lane, NoteName, Pattern, Step};
+pub use scale::Scale;
 
 /// The value of one data slot.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -63,6 +65,8 @@ pub struct AudioFile {
     pub frame_length: Option<u32>,
     /// Slice points, in the file's frames.
     pub slices: Vec<usize>,
+    /// What full scale in the file stands for.
+    pub scale: Scale,
     /// The folder `file` is in when it is not the open patch's own, such as
     /// a library folder. Never saved.
     pub base: Option<Arc<Path>>,

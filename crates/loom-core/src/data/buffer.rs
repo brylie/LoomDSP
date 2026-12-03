@@ -1,5 +1,6 @@
 //! Audio in memory. Why it keeps its original: `docs/learn/audio-in-patches.md`.
 
+use super::scale::{BITS, Scale};
 use crate::descriptor::BufferSpec;
 use loom_dsp::resample::Resampler;
 use std::sync::Arc;
@@ -7,10 +8,15 @@ use std::sync::Arc;
 /// Audio as it was loaded, at its own sample rate: one or two channels of the
 /// same length. Every sample is finite and at most [`Samples::LIMIT`], so a
 /// module can read it without a check.
+///
+/// Every sample is a whole number of steps of its [`Scale`], so a file of 24
+/// bits holds the audio exactly as it plays. Audio made from other audio to
+/// play it at another rate has no scale of its own, and is never written.
 pub struct Samples {
     channels: Box<[Box<[f32]>]>,
     frames: usize,
     sample_rate: f32,
+    scale: Scale,
 }
 
 /// Names the audio by its size: the samples themselves can be a gigabyte.
@@ -42,33 +48,90 @@ impl Samples {
     /// Smaller than any sound. It becomes 0, so no filter meets a denormal.
     const SMALLEST: f32 = 1e-30;
 
-    /// Audio of `channels` at `sample_rate`, made safe to play. Allocates:
-    /// control thread only.
+    /// Audio of `channels` at `sample_rate`, made safe to play, and rounded to
+    /// 24 bits: at scale 1 when that changes nothing, and at the scale of its
+    /// own peak when it does. Allocates: control thread only.
     ///
     /// # Panics
     ///
     /// Panics without one or two channels, or when their lengths differ.
-    pub fn new(channels: Vec<Vec<f32>>, sample_rate: f32) -> (Self, Cleaned) {
+    pub fn new(mut channels: Vec<Vec<f32>>, sample_rate: f32) -> (Self, Cleaned) {
+        let cleaned = Cleaned::of(&mut channels);
+        let exact = |&sample: &f32| Scale::ONE.from_steps(Scale::ONE.to_steps(sample)) == sample;
+        let scale = if channels.iter().flatten().all(exact) {
+            Scale::ONE
+        } else {
+            let peak = channels.iter().flatten().fold(0.0_f32, |peak, s| peak.max(s.abs()));
+            let scale = Scale::of_peak(peak);
+            round(&mut channels, scale);
+            scale
+        };
+        (Self::of(channels, sample_rate, scale), cleaned)
+    }
+
+    /// Audio as [`Self::new`] makes it, rounded to 24 bits at `scale`.
+    ///
+    /// # Panics
+    ///
+    /// As [`Self::new`].
+    pub fn with_scale(mut channels: Vec<Vec<f32>>, sample_rate: f32, scale: Scale) -> (Self, Cleaned) {
+        let cleaned = Cleaned::of(&mut channels);
+        round(&mut channels, scale);
+        (Self::of(channels, sample_rate, scale), cleaned)
+    }
+
+    /// Audio of whole numbers of 32 bits, full scale at 1, rounded to 24 bits
+    /// as [`Self::new`] does. It is rounded once: a float holds no more than 24
+    /// bits, so making floats first would round twice.
+    ///
+    /// # Panics
+    ///
+    /// As [`Self::new`].
+    pub fn from_32_bits(channels: Vec<Vec<i32>>, sample_rate: f32) -> Self {
+        let full_scale = -f64::from(i32::MIN);
+        let spare = 32 - BITS;
+        let samples = || channels.iter().flatten();
+        let scale = if samples().all(|sample| sample.trailing_zeros() >= spare) {
+            Scale::ONE
+        } else {
+            let peak = samples().fold(0, |peak, sample| peak.max(sample.unsigned_abs()));
+            let peak = f64::from(peak) / full_scale;
+            Scale::all()
+                .find(|scale| f64::from(scale.value()) >= peak)
+                .unwrap_or_default()
+        };
+        let float = |sample: i32| scale.from_steps(scale.nearest(f64::from(sample) / full_scale));
+        let channels = channels
+            .into_iter()
+            .map(|channel| channel.into_iter().map(float).collect());
+        Self::of(channels.collect(), sample_rate, scale)
+    }
+
+    /// Audio that only plays, made safe. It is not rounded.
+    fn played(mut channels: Vec<Vec<f32>>, sample_rate: f32) -> Self {
+        Cleaned::of(&mut channels);
+        Self::of(channels, sample_rate, Scale::ONE)
+    }
+
+    /// Audio that is safe to play.
+    fn of(channels: Vec<Vec<f32>>, sample_rate: f32, scale: Scale) -> Self {
         assert!((1..=2).contains(&channels.len()), "audio has one or two channels");
         let frames = channels[0].len();
         assert!(
             channels.iter().all(|channel| channel.len() == frames),
             "channels differ in length"
         );
-        let mut cleaned = Cleaned::default();
-        let channels = channels
-            .into_iter()
-            .map(|mut channel| {
-                cleaned.clean(&mut channel);
-                channel.into_boxed_slice()
-            })
-            .collect();
-        let samples = Self {
-            channels,
+        Self {
+            channels: channels.into_iter().map(Vec::into_boxed_slice).collect(),
             frames,
             sample_rate,
-        };
-        (samples, cleaned)
+            scale,
+        }
+    }
+
+    /// What full scale stands for.
+    pub fn scale(&self) -> Scale {
+        self.scale
     }
 
     /// Frames in each channel.
@@ -103,7 +166,23 @@ impl Samples {
     }
 }
 
+/// Rounds each sample to a whole number of steps of `scale`.
+fn round(channels: &mut [Vec<f32>], scale: Scale) {
+    for sample in channels.iter_mut().flatten() {
+        *sample = scale.from_steps(scale.to_steps(*sample));
+    }
+}
+
 impl Cleaned {
+    /// Makes all of `channels` safe to play, and counts what that changed.
+    fn of(channels: &mut [Vec<f32>]) -> Self {
+        let mut cleaned = Self::default();
+        for channel in channels {
+            cleaned.clean(channel);
+        }
+        cleaned
+    }
+
     /// Makes `samples` safe to play, and counts what that changed.
     pub fn clean(&mut self, samples: &mut [f32]) {
         for sample in samples {
@@ -213,7 +292,7 @@ impl Buffer {
             channels.push(channel);
         }
         // The filter can ring a little past the limit.
-        let played = Arc::new(Samples::new(channels, sample_rate).0);
+        let played = Arc::new(Samples::played(channels, sample_rate));
         Ok(Self::of(source, played))
     }
 
@@ -234,7 +313,7 @@ impl Buffer {
             kept.extend_from_slice(&channel[..frames]);
             channels.push(kept);
         }
-        Ok(Arc::new(Samples::new(channels, source.sample_rate).0))
+        Ok(Arc::new(Samples::of(channels, source.sample_rate, source.scale)))
     }
 
     /// `source`, played as `played`, with no slice points.

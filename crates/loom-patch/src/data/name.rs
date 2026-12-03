@@ -20,6 +20,9 @@ const HASH: usize = 17;
 /// The end of every audio folder's name.
 pub const FOLDER_END: &str = ".audio";
 
+/// The end of every audio file's name (ADR-0063).
+pub const FILE_END: &str = ".flac";
+
 /// A name that is not allowed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BadName;
@@ -68,7 +71,7 @@ fn is_unusable(c: char) -> bool {
 /// Whether `name` is an audio file's name.
 pub fn file_is_allowed(name: &str) -> bool {
     name.len() <= MAX_FILE
-        && name.ends_with(".wav")
+        && name.ends_with(FILE_END)
         && !name.starts_with('.')
         && name
             .bytes()
@@ -151,12 +154,12 @@ fn ends_in_hash(name: &str) -> bool {
         .is_some_and(|hash| hash.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
-/// The file name of one entry's audio: `a-<where>-<slot>.<n>.wav`. Everything
+/// The file name of one entry's audio: `a-<where>-<slot>.<n>.flac`. Everything
 /// but ASCII letters and digits is written as `%` and two hexadecimal digits.
 /// `<where>` is the module's ID; in a sub-patch, its definition's key, `.`, and
 /// the ID; for a part a slot holds, with `.held.` and the module kind after it.
 pub fn file_of(place: &DataPlace, n: u32) -> String {
-    format!("a-{}.{n}.wav", middle(place))
+    format!("a-{}.{n}{FILE_END}", middle(place))
 }
 
 /// The part of a file name that says whose audio it is. A long one is cut and
@@ -204,7 +207,7 @@ pub fn number_in(file: &str) -> Option<u32> {
     if !file_is_allowed(file) {
         return None;
     }
-    let (middle, number) = file.strip_prefix("a-")?.strip_suffix(".wav")?.rsplit_once('.')?;
+    let (middle, number) = file.strip_prefix("a-")?.strip_suffix(FILE_END)?.rsplit_once('.')?;
     let plain = !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit());
     let number: u32 = plain.then(|| number.parse().ok())??;
     let (body, hashed) = match middle.split_once('~') {

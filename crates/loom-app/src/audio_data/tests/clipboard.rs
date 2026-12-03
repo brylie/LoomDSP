@@ -44,7 +44,7 @@ fn a_copy_shares_the_audio() {
 
     let text = taken(&mut app, App::copy);
     assert_eq!(app.alerts.status(), "Copied Test Data");
-    assert!(!text.contains(".wav"), "{text}");
+    assert!(!text.contains(".flac"), "{text}");
     let pasted = paste(&mut app, &text);
     assert_eq!(app.alerts.status(), "Pasted Test Data");
     assert!(plays(&app, pasted, &audio));
@@ -216,9 +216,10 @@ fn a_copy_past_the_limits_is_refused() {
 fn a_copy_leaves_out_audio_that_is_not_loaded() {
     let (mut app, module) = app_with_module();
     let file = SlotData::File(Arc::new(loom_core::AudioFile {
-        file: "Song.audio/gone.wav".to_string(),
+        file: "Song.audio/gone.flac".to_string(),
         frame_length: None,
         slices: Vec::new(),
+        scale: loom_core::Scale::ONE,
         base: None,
     }));
     app.session.controller.set_data(module, 0, file).unwrap();
@@ -230,7 +231,7 @@ fn a_copy_leaves_out_audio_that_is_not_loaded() {
         assert!(status.starts_with(words), "{status}");
     };
     said(&app, "Copied Test Data without its audio");
-    assert!(!text.contains("gone.wav"));
+    assert!(!text.contains("gone.flac"));
     app.duplicate();
     said(&app, "Duplicated Test Data without its audio");
 }
@@ -311,7 +312,7 @@ fn a_copy_answered_after_new_has_no_audio() {
 #[test]
 fn a_paste_names_no_file_of_another_patch() {
     let (mut app, _) = app_with_module();
-    let text = r#"Patch(version: 1, modules: [(id: 1, kind: "test.data@1", data: {"audio": Buffer(file: "Song.audio/a.wav"), "later": Buffer(gain: 2, file: "Song.audio/b.wav"), "curve": Curve(points: [1])})])"#;
+    let text = r#"Patch(version: 1, modules: [(id: 1, kind: "test.data@1", data: {"audio": Buffer(file: "Song.audio/a.flac"), "later": Buffer(gain: 2, file: "Song.audio/b.flac"), "curve": Curve(points: [1])})])"#;
     let pasted = paste(&mut app, text);
     assert_eq!(app.alerts.status(), "Pasted Test Data without its audio");
     let node = app.session.controller.graph().node(pasted).unwrap();

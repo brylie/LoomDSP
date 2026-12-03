@@ -10,7 +10,7 @@
 //! (`loom-host-desktop`), and goes through [`Patch::each_data`].
 
 use crate::{LoadWarning, PartKey, Patch, PatchModule};
-use loom_core::{AudioFile, Buffer, DataKind, DataSlotSpec, RawData, Samples, SlotData};
+use loom_core::{AudioFile, Buffer, DataKind, DataSlotSpec, RawData, Samples, Scale, SlotData};
 use ron::value::RawValue;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -56,6 +56,10 @@ pub struct PatchBuffer {
     pub frame_length: Option<u32>,
     /// Slice points, in the file's frames.
     pub slices: Vec<usize>,
+    /// What full scale in the file stands for. Audio in memory has its own.
+    pub scale: Scale,
+    /// Whether the patch states a scale that audio cannot have. Not written.
+    pub bad_scale: bool,
     /// The audio, when it is in memory. Not written.
     pub audio: Option<Arc<Buffer>>,
     /// Which audio this was, once it is let go ([`Patch::let_go_of_audio`]).
@@ -78,6 +82,7 @@ impl PartialEq for PatchBuffer {
         self.identity() == other.identity()
             && (&self.file, self.frame_length, &self.slices, &self.base, self.saved)
                 == (&other.file, other.frame_length, &other.slices, &other.base, other.saved)
+            && self.scale() == other.scale()
     }
 }
 
@@ -117,7 +122,19 @@ enum Written {
         frame_length: Option<u32>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         slices: Vec<usize>,
+        #[serde(default = "full_scale", skip_serializing_if = "is_full_scale")]
+        scale: f32,
     },
+}
+
+/// The scale of an entry that states none.
+fn full_scale() -> f32 {
+    Scale::ONE.value()
+}
+
+/// Whether an entry need not state this scale.
+fn is_full_scale(scale: &f32) -> bool {
+    *scale == full_scale()
 }
 
 /// The file an entry of a later version names, whatever else it holds.
@@ -191,14 +208,18 @@ impl PatchData {
             file,
             frame_length,
             slices,
+            scale,
         } = parse(&raw.text)?;
         if name::check(&file).is_err() {
             return Some(Self::Refused(Refusal::FileName));
         }
+        let scale = Scale::from_value(scale);
         Some(Self::Buffer(PatchBuffer {
             file,
             frame_length,
             slices,
+            scale: scale.unwrap_or_default(),
+            bad_scale: scale.is_none(),
             audio: None,
             let_go: None,
             base: raw.base.clone(),
@@ -257,6 +278,8 @@ impl PatchData {
                 file: String::new(),
                 frame_length: spec.buffer()?.frame_length,
                 slices: audio.source_slices().to_vec(),
+                scale: audio.source().scale(),
+                bad_scale: false,
                 audio: Some(Arc::clone(audio)),
                 let_go: None,
                 base: None,
@@ -267,6 +290,8 @@ impl PatchData {
                 file: file.file.clone(),
                 frame_length: file.frame_length,
                 slices: file.slices.clone(),
+                scale: file.scale,
+                bad_scale: false,
                 audio: None,
                 let_go: None,
                 base: file.base.clone(),
@@ -300,6 +325,7 @@ impl PatchData {
                 file: buffer.file.clone(),
                 frame_length: buffer.frame_length,
                 slices: buffer.slices.clone(),
+                scale: buffer.scale,
                 base: buffer.base.clone(),
             })),
         })
@@ -401,12 +427,24 @@ impl PatchBuffer {
         held.or_else(|| self.let_go.as_ref().map(|was| was.as_ptr().addr()))
     }
 
+    /// What full scale in the file stands for.
+    fn scale(&self) -> Scale {
+        self.audio.as_ref().map_or(self.scale, |audio| audio.source().scale())
+    }
+
+    /// Lets go of the audio, when it is in memory.
+    pub fn take_audio(&mut self) -> Option<Arc<Buffer>> {
+        self.scale = self.scale();
+        self.audio.take()
+    }
+
     /// As RON writes it.
     fn written(&self) -> Written {
         Written::Buffer {
             file: self.file.clone(),
             frame_length: self.frame_length,
             slices: self.slices.clone(),
+            scale: self.scale().value(),
         }
     }
 }
@@ -636,7 +674,7 @@ impl Patch {
     pub fn let_go_of_audio(mut self) -> Self {
         self.each_data(|_, _, entry| {
             if let PatchData::Buffer(buffer) = entry
-                && let Some(audio) = buffer.audio.take()
+                && let Some(audio) = buffer.take_audio()
             {
                 buffer.let_go = Some(Arc::downgrade(audio.source()));
             }

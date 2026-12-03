@@ -824,6 +824,10 @@ impl App {
         let changed = loaded.changes.texts();
         let is_changed = !changed.is_empty();
         parts.extend(changed);
+        // Nothing a player hears, so it is no warning.
+        if loaded.changes.to_24_bits {
+            parts.push("kept as 24 bits".to_string());
+        }
         let text = format!("Loaded {file} into {module}: {}", parts.join(", "));
         self.say_chosen(&text, is_changed);
         Ok(())

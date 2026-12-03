@@ -6,9 +6,8 @@
 //! through a link; and never more of it than the slot and the patch have room
 //! for. Control or worker thread only.
 
-use loom_codecs::wav::Header;
 use loom_core::{
-    AudioFile, Buffer, BufferSpec, Cleaned, Controller, ConvertError, Graph, LoomError, ModuleId, Samples, SlotData,
+    AudioFile, Buffer, BufferSpec, Cleaned, Controller, ConvertError, Graph, LoomError, ModuleId, Scale, SlotData,
 };
 use loom_patch::data::name;
 use loom_patch::{Patch, PatchData};
@@ -21,6 +20,7 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 mod decode;
+use decode::{Facts, Formats, Reader, Stoppable};
 
 /// Most audio one patch holds, in seconds.
 pub const MAX_SECONDS: f64 = 30.0 * 60.0;
@@ -35,14 +35,20 @@ const SECONDS_SLACK: f64 = 0.001;
 /// Why audio could not be loaded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LoadError {
-    /// Not a WAV file, or of a kind this build does not read.
-    NotWav,
+    /// Not an audio file, or of a kind this build does not read.
+    NotAudio,
     /// Neither mono nor stereo.
     Channels(u16),
+    /// More than two channels.
+    ManyChannels,
     /// A sample rate no audio has.
     Rate,
     /// The file ends before the audio it says it holds.
     Incomplete,
+    /// The file breaks a rule of its format, or its checksum is wrong.
+    Damaged,
+    /// A file a patch names that does not say how long it is.
+    NoLength,
     /// A file with no audio in it.
     Empty,
     /// Shorter than one frame of a slot that holds frames.
@@ -85,10 +91,15 @@ impl LoadError {
 impl fmt::Display for LoadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NotWav => f.write_str("it is not a WAV file LoomDSP can read; use WAV, 8 to 32-bit, or 32-bit float"),
+            Self::NotAudio => f.write_str(
+                "it is not an audio file LoomDSP can read; use FLAC, or WAV with 8 to 32 bits or 32-bit float",
+            ),
             Self::Channels(channels) => write!(f, "it has {channels} channels; use mono or stereo"),
+            Self::ManyChannels => f.write_str("it has more than 2 channels; use mono or stereo"),
             Self::Rate => f.write_str("its sample rate is outside 8 to 384 kHz"),
             Self::Incomplete => f.write_str("the file is incomplete"),
+            Self::Damaged => f.write_str("the file is damaged"),
+            Self::NoLength => f.write_str("it does not say how long it is"),
             Self::Empty => f.write_str("it holds no audio"),
             Self::ShorterThanFrame(length) => write!(f, "it is shorter than one frame of {length} samples"),
             Self::PatchFull => f.write_str("the patch would hold more than 30 minutes of audio"),
@@ -109,7 +120,9 @@ impl std::error::Error for LoadError {}
 
 impl From<io::Error> for LoadError {
     fn from(error: io::Error) -> Self {
-        Self::System(error.kind())
+        // A reason of our own comes through a reader as it went in.
+        let own = error.get_ref().and_then(|inner| inner.downcast_ref()).copied();
+        own.unwrap_or(Self::System(error.kind()))
     }
 }
 
@@ -194,10 +207,11 @@ pub struct Load<'a> {
 /// Part of a file that a slot kept.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Kept {
-    /// Seconds kept, and in the file.
-    Seconds(f64, f64),
-    /// Frames of the slot's frame length kept, and in the file.
-    Frames(u64, u64),
+    /// Seconds kept, and in the file when that is known.
+    Seconds(f64, Option<f64>),
+    /// Frames of the slot's frame length kept, and in the file when that is
+    /// known.
+    Frames(u64, Option<u64>),
 }
 
 /// What was changed on the way in.
@@ -211,6 +225,9 @@ pub struct Changes {
     pub cleaned: Cleaned,
     /// Slice points past the end, or past the most a buffer has.
     pub slices_cut: usize,
+    /// The file has more bits than the 24 that are kept. No change a player has
+    /// to hear about for a file a patch names, so it is none of the texts.
+    pub to_24_bits: bool,
 }
 
 impl Changes {
@@ -218,8 +235,10 @@ impl Changes {
     pub fn texts(&self) -> Vec<String> {
         let mut texts = Vec::new();
         match self.kept {
-            Some(Kept::Seconds(kept, of)) => texts.push(format!("kept the first {kept:.1} s of {of:.1} s")),
-            Some(Kept::Frames(kept, of)) => texts.push(format!("kept the first {kept} frames of {of}")),
+            Some(Kept::Seconds(kept, Some(of))) => texts.push(format!("kept the first {kept:.1} s of {of:.1} s")),
+            Some(Kept::Seconds(kept, None)) => texts.push(format!("kept the first {kept:.1} s")),
+            Some(Kept::Frames(kept, Some(of))) => texts.push(format!("kept the first {kept} frames of {of}")),
+            Some(Kept::Frames(kept, None)) => texts.push(format!("kept the first {kept} frames")),
             None => {}
         }
         if self.mixed_to_mono {
@@ -286,7 +305,7 @@ impl Stamp {
 /// [`LoadError`]. Nothing is kept.
 pub fn load_chosen(path: &Path, load: &Load<'_>) -> Result<Loaded, LoadError> {
     let file = open_regular(path, true)?;
-    read_audio(file, path, load)
+    read_audio(&file, path, load, None)
 }
 
 /// Loads the file a patch names.
@@ -297,15 +316,19 @@ pub fn load_chosen(path: &Path, load: &Load<'_>) -> Result<Loaded, LoadError> {
 pub fn load_named(named: &AudioFile, load: &Load<'_>) -> Result<Loaded, LoadError> {
     let base = named.base.as_deref().ok_or(LoadError::NotAllowed)?;
     let (path, file) = open_named(base, &named.file)?;
-    read_audio(file, &path, load)
+    read_audio(&file, &path, load, Some(named.scale))
 }
 
-/// Whether the file `reference` names in `base` is whole audio this build reads.
-/// The samples are not read.
+/// Whether the file `reference` names in `base` is whole audio this build
+/// reads. All of it is read, as only the end of a file tells that it is whole.
 pub fn has_audio(base: &Path, reference: &str) -> bool {
-    open_named(base, reference)
-        .and_then(|(_, file)| decode::open(BufReader::new(file)))
-        .is_ok()
+    let read_all = || -> Result<(), LoadError> {
+        let (_, file) = open_named(base, reference)?;
+        let mut reader = Reader::open(BufReader::new(file), Formats::InPatch)?;
+        reader.count(u64::MAX, &|| false)?;
+        Ok(())
+    };
+    read_all().is_ok()
 }
 
 /// Opens the file `reference` names in `base`: a folder that is no link, with a
@@ -376,60 +399,91 @@ pub fn guarded<T>(what: &str, work: impl FnOnce() -> Result<T, LoadError>) -> Re
     })
 }
 
-/// Reads `file` for a slot.
-fn read_audio(file: File, path: &Path, load: &Load<'_>) -> Result<Loaded, LoadError> {
-    let facts = file.metadata()?;
-    let mut reader = decode::open(BufReader::new(file))?;
-    let header = *reader.header();
-    let rate = header.sample_rate as f32;
-    let (frames, kept) = frames_to_read(&header, &load.limits)?;
-    let in_file = usize::from(header.channels);
-    let channels = in_file.min(load.limits.channels);
+/// Reads `file` for a slot. `scale` is that of a file a patch names.
+fn read_audio(file: &File, path: &Path, load: &Load<'_>, scale: Option<Scale>) -> Result<Loaded, LoadError> {
+    let facts_of_file = file.metadata()?;
+    let formats = if scale.is_some() {
+        Formats::InPatch
+    } else {
+        Formats::All
+    };
+    let stop = load.stop;
+    let open = || Reader::open(BufReader::new(Stoppable { source: file, stop }), formats);
+    let mut reader = open()?;
+    let facts = reader.facts();
+    let rate = facts.sample_rate as f32;
+    let most = most_frames(&facts, &load.limits);
+    let in_file = match facts.frames {
+        Some(frames) => frames,
+        // Counted no further than it matters, and read again from the start.
+        None => {
+            let frames = reader.count(most as u64 + 1, stop)?;
+            reader = open()?;
+            frames
+        }
+    };
+    let (frames, kept) = frames_to_read(&facts, in_file, most, &load.limits)?;
+    let channels = facts.channels.min(load.limits.channels);
     check_room(frames, channels, rate, load)?;
 
-    let (audio, cleaned) = decode::decode(&mut reader, frames, channels, load.stop)?;
-    let source = Arc::new(Samples::new(audio, rate).0);
-    let buffer = Buffer::convert(source, &load.limits, load.sample_rate, load.stop)?;
+    let (audio, cleaned) = decode::decode(&mut reader, frames, channels, scale, stop)?;
+    if frames as u64 == in_file {
+        reader.finish()?;
+    }
+    let buffer = Buffer::convert(Arc::new(audio), &load.limits, load.sample_rate, stop)?;
     let buffer = buffer.with_slices(load.slices.clone());
     let slices: BTreeSet<usize> = load.slices.iter().copied().collect();
     let changes = Changes {
         kept,
-        mixed_to_mono: channels < in_file,
+        mixed_to_mono: channels < facts.channels,
         cleaned,
         slices_cut: slices.len() - buffer.source_slices().len(),
+        to_24_bits: facts.is_wide(),
     };
     Ok(Loaded {
         buffer: Arc::new(buffer),
         path: path.to_path_buf(),
-        stamp: Stamp::of(&facts),
+        stamp: Stamp::of(&facts_of_file),
         changes,
     })
 }
 
-/// How many frames of the file the slot keeps, and what to say when that is
-/// not all of them.
-fn frames_to_read(header: &Header, limits: &BufferSpec) -> Result<(usize, Option<Kept>), LoadError> {
-    let rate = header.sample_rate as f32;
-    let most = limits
-        .max_frames(rate)
-        .min(MAX_LOAD_BYTES / (usize::from(header.channels) * size_of::<f32>()));
-    let frames = usize::try_from(header.frames).unwrap_or(usize::MAX).min(most);
+/// The most frames of a file that a slot takes.
+fn most_frames(facts: &Facts, limits: &BufferSpec) -> usize {
+    limits
+        .max_frames(facts.sample_rate as f32)
+        .min(MAX_LOAD_BYTES / (facts.channels * size_of::<f32>()))
+}
+
+/// How many of the `in_file` frames of the file the slot keeps, at most `most`,
+/// and what to say when that is not all of them.
+fn frames_to_read(
+    facts: &Facts,
+    in_file: u64,
+    most: usize,
+    limits: &BufferSpec,
+) -> Result<(usize, Option<Kept>), LoadError> {
+    if in_file == 0 {
+        return Err(LoadError::Empty);
+    }
+    let frames = usize::try_from(in_file).unwrap_or(usize::MAX).min(most);
+    let is_cut = (frames as u64) < in_file;
+    // A count that stopped early is not the file's length.
+    let is_known = facts.frames.is_some() || !is_cut;
     let Some(length) = limits.frame_length else {
-        let seconds = |frames: u64| frames as f64 / f64::from(header.sample_rate);
-        let cut = (frames as u64) < header.frames;
-        return Ok((
-            frames,
-            cut.then(|| Kept::Seconds(seconds(frames as u64), seconds(header.frames))),
-        ));
+        let seconds = |frames: u64| frames as f64 / f64::from(facts.sample_rate);
+        let of = is_known.then(|| seconds(in_file));
+        return Ok((frames, is_cut.then(|| Kept::Seconds(seconds(frames as u64), of))));
     };
     let length_in = length as usize;
     let whole = frames / length_in;
     if whole == 0 {
         return Err(LoadError::ShorterThanFrame(length));
     }
-    let in_file = header.frames / u64::from(length);
-    let kept = (whole as u64) < in_file;
-    Ok((whole * length_in, kept.then_some(Kept::Frames(whole as u64, in_file))))
+    let frames_in_file = in_file / u64::from(length);
+    let is_cut = (whole as u64) < frames_in_file || !is_known;
+    let of = is_known.then_some(frames_in_file);
+    Ok((whole * length_in, is_cut.then_some(Kept::Frames(whole as u64, of))))
 }
 
 /// Checks that the patch has room for this much audio.

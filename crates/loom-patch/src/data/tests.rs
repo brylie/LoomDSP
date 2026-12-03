@@ -37,14 +37,14 @@ pub(super) fn through_the_graph(patch: &Patch) -> Patch {
 #[test]
 fn an_audio_name_survives_the_graph() {
     let entry =
-        r#""table": Buffer(file: "Äänitys 2 (live).audio/a-6-table.1.wav", frame_length: Some(4), slices: [4, 8])"#;
+        r#""table": Buffer(file: "Äänitys 2 (live).audio/a-6-table.1.flac", frame_length: Some(4), slices: [4, 8])"#;
     let patch = patch_with(entry);
     let (parts, warnings) = load(&patch);
     assert!(!warnings.iter().any(|w| matches!(w, LoadWarning::DataNotKept { .. })));
     let node = parts.controller.graph().node(loom_core::ModuleId(6)).unwrap();
     let index = node.descriptor.data_index("table").unwrap();
     let file = node.data(index).unwrap().file().unwrap();
-    assert_eq!(file.file, "Äänitys 2 (live).audio/a-6-table.1.wav");
+    assert_eq!(file.file, "Äänitys 2 (live).audio/a-6-table.1.flac");
     assert_eq!((file.frame_length, &file.slices[..]), (Some(4), &[4, 8][..]));
     let text = through_the_graph(&patch).to_ron().unwrap();
     assert!(text.contains(entry), "{text}");
@@ -67,10 +67,51 @@ fn only_saved_data_with_a_file_is_written() {
         entry.set_file(&format!("Song.audio/{}", name::file_of(place, 1)));
     });
     let text = patch.to_ron().unwrap();
-    assert!(text.contains("Song.audio/a-6-audio.1.wav"), "{text}");
-    assert!(text.contains("Song.audio/a-6-table.1.wav"), "{text}");
+    assert!(text.contains("Song.audio/a-6-audio.1.flac"), "{text}");
+    assert!(text.contains("Song.audio/a-6-table.1.flac"), "{text}");
     assert!(!text.contains("scratch"), "{text}");
     assert!(text.contains("frame_length: Some(4)"), "{text}");
+}
+
+/// Every scale goes through the file and the graph, and 1 is left out. Two
+/// entries with different scales differ.
+#[test]
+fn every_scale_survives_the_graph() {
+    let entry = |scale: &str| {
+        patch_with(&format!(
+            "\"audio\": Buffer(file: \"Song.audio/a-6-audio.1.flac\"{scale})"
+        ))
+    };
+    let plain = entry("");
+    for scale in Scale::all() {
+        let patch = entry(&format!(", scale: {:?}", scale.value()));
+        let (parts, warnings) = load(&patch);
+        assert!(!warnings.iter().any(|w| matches!(w, LoadWarning::Data { .. })));
+        let node = parts.controller.graph().node(loom_core::ModuleId(6)).unwrap();
+        assert_eq!(node.data(0).unwrap().file().unwrap().scale, scale);
+        assert_eq!(patch == plain, scale == Scale::ONE);
+        let text = through_the_graph(&patch).to_ron().unwrap();
+        assert_eq!(text.contains("scale"), scale != Scale::ONE, "{text}");
+        assert_eq!(Patch::from_ron(&text).unwrap().modules[0].data, patch.modules[0].data);
+    }
+}
+
+/// A scale that audio cannot have becomes 1, and the player is told once.
+#[test]
+fn a_bad_scale_becomes_one() {
+    for scale in ["0.0", "-1.0", "0.3", "2048.0", "2.9e-8", "inf", "NaN", "1e39"] {
+        let text = format!(
+            "Patch(version: 1, modules: [(id: 6, kind: \"test.data@1\", \
+             data: {{\"audio\": Buffer(file: \"Song.audio/a-6-audio.1.flac\", scale: {scale})}})])"
+        );
+        let mut patch = Patch::from_ron(&text).unwrap();
+        let issues: Vec<String> = patch.fit_data(&registry()).iter().map(ToString::to_string).collect();
+        let said = "Test Data \"audio\": the scale of its audio is not valid, so it plays at scale 1";
+        assert_eq!(issues, [said], "{scale}");
+        assert_eq!(patch.fit_data(&registry()), [], "said once");
+        let text = through_the_graph(&patch).to_ron().unwrap();
+        assert!(!text.contains("scale"), "{text}");
+    }
 }
 
 /// Audio in memory goes from level to level with its patch, and two patches
@@ -99,8 +140,8 @@ fn audio_in_memory_moves_with_the_patch() {
 /// even when the entry is of a later version. It is never written back.
 #[test]
 fn a_bad_name_is_dropped_everywhere() {
-    let bad = "\"t\": Buffer(file: \"../../etc.audio/a.wav\")";
-    let later = "\"t\": Buffer(gain: 2.0, file: \"/etc.audio/a.wav\")";
+    let bad = "\"t\": Buffer(file: \"../../etc.audio/a.flac\")";
+    let later = "\"t\": Buffer(gain: 2.0, file: \"/etc.audio/a.flac\")";
     let text = format!(
         "Patch(version: 1, subpatches: {{\"voice\": SubPatch(metadata: Metadata(name: \"Voice\"), modules: [(id: 1, kind: \"test.data@1\", data: {{{bad}}})])}}, \
          modules: [(id: 1, kind: \"test.data@1\", data: {{{bad}}}), (id: 2, kind: \"future.thing@1\", data: {{{later}}}), \
@@ -118,7 +159,7 @@ fn a_bad_name_is_dropped_everywhere() {
     let told = loaded.iter().filter(|w| w.level() == crate::LoadLevel::Warning);
     assert_eq!(told.count(), 5, "and the module this build does not know");
     let written = patch.to_ron().unwrap();
-    assert!(!written.contains(".wav"), "{written}");
+    assert!(!written.contains(".flac"), "{written}");
 }
 
 /// What this build does not know is written back exactly as it was, however
@@ -149,7 +190,7 @@ fn unknown_data_is_written_back_unchanged() {
 #[test]
 fn an_extension_line_is_understood() {
     let patch = Patch::from_ron(
-        "#![enable(implicit_some)]\nPatch(version: 1, modules: [(id: 6, kind: \"test.data@1\", data: {\"table\": Buffer(file: \"Song.audio/a.wav\", frame_length: 4), \"x\": Later(a: Some(1))})])",
+        "#![enable(implicit_some)]\nPatch(version: 1, modules: [(id: 6, kind: \"test.data@1\", data: {\"table\": Buffer(file: \"Song.audio/a.flac\", frame_length: 4), \"x\": Later(a: Some(1))})])",
     )
     .unwrap();
     let PatchData::Buffer(buffer) = &patch.modules[0].data["table"] else {
@@ -186,7 +227,7 @@ fn long_and_deep_text_is_safe() {
 /// its comments, and the file name in it can still be changed.
 #[test]
 fn a_buffer_of_an_unknown_module_is_written_as_it_was() {
-    let raw = "Buffer(\n  // the good take\n  file: \"Old.audio/a.wav\",   slices: [ 4 ])";
+    let raw = "Buffer(\n  // the good take\n  file: \"Old.audio/a.flac\",   slices: [ 4 ])";
     let patch = Patch::from_ron(&format!(
         "Patch(version: 1, modules: [(id: 1, kind: \"future.thing@2\", data: {{\"x\": {raw}}}), (id: 2, kind: \"test.data@1\", data: {{\"later\": {raw}}})])"
     ))
@@ -198,7 +239,7 @@ fn a_buffer_of_an_unknown_module_is_written_as_it_was() {
         assert_eq!(text.matches(raw).count(), 2, "{text}");
         again = through_the_graph(&Patch::from_ron(&text).unwrap());
     }
-    again.each_data(|_, _, entry| assert!(entry.set_file("New.audio/b.wav")));
+    again.each_data(|_, _, entry| assert!(entry.set_file("New.audio/b.flac")));
     let text = again.to_ron().unwrap();
     assert_eq!(
         text.matches(&raw.replace("Old.audio/a", "New.audio/b")).count(),
@@ -206,10 +247,10 @@ fn a_buffer_of_an_unknown_module_is_written_as_it_was() {
         "{text}"
     );
     // A name that is there twice is changed all the same: the entry is known.
-    let mut twice = PatchData::from_text("Buffer(file: \"Old.audio/a.wav\", /* was \"Old.audio/a.wav\" */)");
-    assert!(twice.set_file("New.audio/b.wav"));
-    assert_eq!(twice.file(), Some(("New.audio/b.wav".to_string(), None)));
-    assert_eq!(twice.to_raw().unwrap().text, "Buffer(file:\"New.audio/b.wav\")");
+    let mut twice = PatchData::from_text("Buffer(file: \"Old.audio/a.flac\", /* was \"Old.audio/a.flac\" */)");
+    assert!(twice.set_file("New.audio/b.flac"));
+    assert_eq!(twice.file(), Some(("New.audio/b.flac".to_string(), None)));
+    assert_eq!(twice.to_raw().unwrap().text, "Buffer(file:\"New.audio/b.flac\")");
 }
 
 /// A slot that is never saved takes no file, and the entry is written back: a
@@ -217,17 +258,17 @@ fn a_buffer_of_an_unknown_module_is_written_as_it_was() {
 /// meanwhile does not change that.
 #[test]
 fn a_file_for_a_slot_that_is_never_saved_is_kept() {
-    let patch = patch_with("\"scratch\": Buffer(file: \"Song.audio/a-6-scratch.1.wav\")");
+    let patch = patch_with("\"scratch\": Buffer(file: \"Song.audio/a-6-scratch.1.flac\")");
     let (mut parts, _) = load(&patch);
     let id = loom_core::ModuleId(6);
     let node = parts.controller.graph().node(id).unwrap();
     let index = node.descriptor.data_index("scratch").unwrap();
     assert!(matches!(node.data(index), Some(SlotData::Empty)));
     let written = |controller: &loom_core::Controller| Patch::from_graph("", controller.graph()).to_ron().unwrap();
-    assert!(written(&parts.controller).contains("Song.audio/a-6-scratch.1.wav"));
+    assert!(written(&parts.controller).contains("Song.audio/a-6-scratch.1.flac"));
     let buffer = Arc::new(Buffer::new(vec![vec![0.5; 4]], 48_000.0));
     parts.controller.set_data(id, index, SlotData::Buffer(buffer)).unwrap();
-    assert!(written(&parts.controller).contains("Song.audio/a-6-scratch.1.wav"));
+    assert!(written(&parts.controller).contains("Song.audio/a-6-scratch.1.flac"));
 }
 
 /// The data of a patch that this build does not know has a limit: what is past
@@ -235,7 +276,7 @@ fn a_file_for_a_slot_that_is_never_saved_is_kept() {
 #[test]
 fn all_unknown_text_together_has_a_limit() {
     let long = format!("Later(\"{}\")", "x".repeat(MAX_RAW_DATA - 16));
-    let audio = "Buffer(file: \"S.audio/a.wav\")";
+    let audio = "Buffer(file: \"S.audio/a.flac\")";
     let fits = MAX_ALL_RAW_DATA / long.len();
     let entries: Vec<String> = (0..fits + 2).map(|i| format!("\"{i:03}\": {long}")).collect();
     let patch = patch_with(&format!("{}, \"audio\": {audio}", entries.join(", ")));
@@ -287,30 +328,30 @@ fn data_past_the_limit_is_not_read() {
 #[test]
 fn a_rename_never_makes_text_too_long_to_open() {
     let filler = |head: &str| format!("{head}/*{}*/)", "x".repeat(MAX_RAW_DATA - head.len() - 5));
-    let unknown = filler("Buffer(gain: 2, file: \"S.audio/a.wav\", ");
+    let unknown = filler("Buffer(gain: 2, file: \"S.audio/a.flac\", ");
     assert_eq!(unknown.len(), MAX_RAW_DATA);
     let mut entry = PatchData::from_text(&unknown);
     let before = entry.clone();
     assert!(matches!(entry, PatchData::Raw(_)));
-    assert!(!entry.set_file("Song.audio/a.wav"));
+    assert!(!entry.set_file("Song.audio/a.flac"));
     assert_eq!(entry, before);
-    assert!(entry.set_file("T.audio/b.wav"));
+    assert!(entry.set_file("T.audio/b.flac"));
     assert_eq!(PatchData::from_text(&entry.to_raw().unwrap().text), entry);
 
-    let mut known = PatchData::from_text(&filler("Buffer(file: \"S.audio/a.wav\", "));
+    let mut known = PatchData::from_text(&filler("Buffer(file: \"S.audio/a.flac\", "));
     let text = |entry: &PatchData| match entry {
         PatchData::Buffer(buffer) => buffer.text.clone(),
         _ => panic!("{entry:?}"),
     };
     assert!(text(&known).is_some());
-    assert!(known.set_file("Song.audio/a.wav"));
+    assert!(known.set_file("Song.audio/a.flac"));
     assert_eq!(text(&known), None);
-    assert_eq!(known.file(), Some(("Song.audio/a.wav".to_string(), None)));
+    assert_eq!(known.file(), Some(("Song.audio/a.flac".to_string(), None)));
 
     let comment = "x".repeat(300 * 1024);
-    let long = PatchData::from_text(&format!("Buffer(file: \"S.audio/a.wav\", /*{comment}*/)"));
+    let long = PatchData::from_text(&format!("Buffer(file: \"S.audio/a.flac\", /*{comment}*/)"));
     assert_eq!(text(&long), None);
-    assert_eq!(long.file(), Some(("S.audio/a.wav".to_string(), None)));
+    assert_eq!(long.file(), Some(("S.audio/a.flac".to_string(), None)));
 }
 
 /// Writing many texts takes one pass, and any mark the patch itself holds is
@@ -366,16 +407,16 @@ fn a_word_is_matched_exactly() {
 /// in it is.
 #[test]
 fn a_name_in_unknown_text_can_be_changed() {
-    let mut entry = PatchData::from_text("Buffer(gain: 2, file: \"Old.audio/a.wav\", /* kept */ )");
-    assert_eq!(entry.file(), Some(("Old.audio/a.wav".to_string(), None)));
-    assert!(entry.set_file("New.audio/b.wav"));
+    let mut entry = PatchData::from_text("Buffer(gain: 2, file: \"Old.audio/a.flac\", /* kept */ )");
+    assert_eq!(entry.file(), Some(("Old.audio/a.flac".to_string(), None)));
+    assert!(entry.set_file("New.audio/b.flac"));
     assert_eq!(
         entry,
-        PatchData::from_text("Buffer(gain: 2, file: \"New.audio/b.wav\", /* kept */ )")
+        PatchData::from_text("Buffer(gain: 2, file: \"New.audio/b.flac\", /* kept */ )")
     );
-    let mut twice = PatchData::from_text("Buffer(gain: 2, file: \"Old.audio/a.wav\", was: \"Old.audio/a.wav\")");
-    assert!(!twice.set_file("New.audio/b.wav"));
-    assert!(!PatchData::from_text("Curve()").set_file("New.audio/b.wav"));
+    let mut twice = PatchData::from_text("Buffer(gain: 2, file: \"Old.audio/a.flac\", was: \"Old.audio/a.flac\")");
+    assert!(!twice.set_file("New.audio/b.flac"));
+    assert!(!PatchData::from_text("Curve()").set_file("New.audio/b.flac"));
 }
 
 /// Every entry of a patch is visited, with its place, and a library item's
@@ -385,7 +426,7 @@ fn every_entry_is_visited() {
     let buffer = || {
         BTreeMap::from([(
             "table".to_string(),
-            PatchData::from_text("Buffer(file: \"Song.audio/a.wav\")"),
+            PatchData::from_text("Buffer(file: \"Song.audio/a.flac\")"),
         )])
     };
     let mut patch = Patch::new("Song");
@@ -418,9 +459,9 @@ fn every_entry_is_visited() {
     assert_eq!(
         names,
         [
-            "a-6-table.1.wav",
-            "a-7.held.test%2Edata%401-table.1.wav",
-            "a-voice.6-table.1.wav"
+            "a-6-table.1.flac",
+            "a-7.held.test%2Edata%401-table.1.flac",
+            "a-voice.6-table.1.flac"
         ]
     );
 }

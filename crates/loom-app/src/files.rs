@@ -175,8 +175,8 @@ pub fn audio_request(folder: Option<&Path>) -> FileRequest {
         action: FileAction::Open,
         title: "Load audio file".to_string(),
         filters: vec![FileFilter {
-            name: "WAV audio".to_string(),
-            extensions: vec!["wav".to_string()],
+            name: "FLAC and WAV audio".to_string(),
+            extensions: vec!["flac".to_string(), "wav".to_string()],
         }],
         folder,
         file_name: None,

@@ -860,7 +860,7 @@ pub(crate) fn fingerprint(root: &SubPatch, table: &BTreeMap<String, SubPatch>) -
     }
     rename_module_keys(&mut file.modules, &renamed);
     file.each_data(|_, _, entry| {
-        entry.set_file("a.audio/a.wav");
+        entry.set_file("a.audio/a.flac");
         match entry {
             PatchData::Buffer(buffer) => buffer.text = None,
             PatchData::Inline(inline) => inline.forget_text(),

@@ -91,7 +91,7 @@ fn audio_never_saved_comes_back() {
     let mut app = boot(&tmp, None, Choice::NotNow);
     add_audio(&mut app, &tmp);
     let crashed = keep(&mut app);
-    assert_eq!(listing(&crashed.join("patch.audio")), ["a-6-audio.1.wav"]);
+    assert_eq!(listing(&crashed.join("patch.audio")), ["a-6-audio.1.flac"]);
     drop(app);
 
     let mut app = boot(&tmp, None, Choice::Restore);
@@ -134,7 +134,7 @@ fn audio_is_written_once() {
     let mut app = boot(&tmp, None, Choice::NotNow);
     add_audio(&mut app, &tmp);
     let dir = keep(&mut app);
-    let file = dir.join("patch.audio/a-6-audio.1.wav");
+    let file = dir.join("patch.audio/a-6-audio.1.flac");
     let first = recovery::Stamp::of(&file).unwrap();
     app.session.controller.add_module("loom.filter.svf").unwrap();
     app.commit();
@@ -190,18 +190,18 @@ fn crash_without_audio(tmp: &Path, path: &Path, edit: impl FnOnce(&mut App)) -> 
 fn a_copy_without_audio_never_costs_the_song_its_own() {
     let tmp = TempDir::new("recover-incomplete");
     let path = song(&tmp);
-    let file = tmp.join("Song.audio/a-6-audio.1.wav");
+    let file = tmp.join("Song.audio/a-6-audio.1.flac");
     let samples = fs::read(&file).unwrap();
     let crashed = crash_without_audio(&tmp, &path, |app| {
         app.session.controller.add_module("loom.filter.svf").unwrap();
         app.commit();
     });
     let copy = fs::read_to_string(crashed.join("patch.ron")).unwrap();
-    assert!(copy.contains("Song.audio/a-6-audio.1.wav"), "{copy}");
+    assert!(copy.contains("Song.audio/a-6-audio.1.flac"), "{copy}");
 
     let mut app = boot(&tmp, None, Choice::Restore);
     assert_eq!(frames(&app), None);
-    let missing = "Missing audio for \"Test Data\": Song.audio/a-6-audio.1.wav";
+    let missing = "Missing audio for \"Test Data\": Song.audio/a-6-audio.1.flac";
     assert!(app.alerts.status().contains(missing), "{}", app.alerts.status());
     assert!(app.save());
     assert_eq!(fs::read(&file).unwrap(), samples);
@@ -216,7 +216,7 @@ fn a_copy_without_audio_never_costs_the_song_its_own() {
 fn a_copy_without_new_audio_never_costs_the_song_its_own() {
     let tmp = TempDir::new("recover-incomplete-new");
     let path = song(&tmp);
-    let file = tmp.join("Song.audio/a-6-audio.1.wav");
+    let file = tmp.join("Song.audio/a-6-audio.1.flac");
     let samples = fs::read(&file).unwrap();
     let other = tmp.join("kick.wav");
     crash_without_audio(&tmp, &path, |app| {
@@ -224,7 +224,7 @@ fn a_copy_without_new_audio_never_costs_the_song_its_own() {
         let _ = app.send(Message::Tick);
     });
     let mut app = boot(&tmp, None, Choice::Restore);
-    let missing = "Missing audio for \"Test Data\": patch.audio/a-6-audio.0.wav";
+    let missing = "Missing audio for \"Test Data\": patch.audio/a-6-audio.0.flac";
     assert!(app.alerts.status().contains(missing), "{}", app.alerts.status());
     assert!(app.save());
     assert_eq!(fs::read(&file).unwrap(), samples);
@@ -249,12 +249,12 @@ fn a_whole_copy_may_clean_up() {
         let crashed = keep(&mut app);
         drop(app);
         if lost {
-            fs::write(crashed.join("patch.audio/a-7-audio.1.wav"), "RIFF").unwrap();
+            fs::write(crashed.join("patch.audio/a-7-audio.1.flac"), "RIFF").unwrap();
         }
         let mut app = boot(&tmp, None, Choice::Restore);
         assert!(app.save());
         let names = listing(&tmp.join("Song.audio"));
-        assert_eq!(names.contains(&"a-6-audio.1.wav".to_string()), lost, "{names:?}");
+        assert_eq!(names.contains(&"a-6-audio.1.flac".to_string()), lost, "{names:?}");
         app.run_files.finish();
     }
 }
@@ -268,17 +268,17 @@ fn an_unreadable_file_survives_restore_and_save() {
     add_audio(&mut app, &tmp);
     let crashed = keep(&mut app);
     drop(app);
-    fs::write(crashed.join("patch.audio/a-6-audio.1.wav"), "from a later version").unwrap();
+    fs::write(crashed.join("patch.audio/a-6-audio.1.flac"), "from a later version").unwrap();
 
     let mut app = boot(&tmp, None, Choice::Restore);
     assert_eq!(frames(&app), None);
     let dir = keep(&mut app);
-    let copy = fs::read_to_string(dir.join("patch.audio/a-6-audio.1.wav")).unwrap();
+    let copy = fs::read_to_string(dir.join("patch.audio/a-6-audio.1.flac")).unwrap();
     assert_eq!(copy, "from a later version");
     assert!(crashed.exists(), "the open patch names a file in it");
     for name in ["Song", "Again"] {
         assert!(app.write_to(tmp.join(format!("{name}.ron"))));
-        let saved = tmp.join(format!("{name}.audio/a-6-audio.1.wav"));
+        let saved = tmp.join(format!("{name}.audio/a-6-audio.1.flac"));
         assert_eq!(fs::read_to_string(saved).unwrap(), "from a later version");
     }
     app.run_files.finish();
@@ -294,7 +294,7 @@ fn a_file_a_save_left_behind_keeps_its_folder() {
     add_audio(&mut app, &tmp);
     let crashed = keep(&mut app);
     drop(app);
-    let file = crashed.join("patch.audio/a-6-audio.1.wav");
+    let file = crashed.join("patch.audio/a-6-audio.1.flac");
     too_large_to_copy(&file);
 
     let mut app = boot(&tmp, None, Choice::Restore);
@@ -304,7 +304,7 @@ fn a_file_a_save_left_behind_keeps_its_folder() {
     assert_eq!(
         app.alerts.status(),
         format!(
-            "saved {}. patch.audio/a-6-audio.1.wav was not copied: it is larger than 512 MB",
+            "saved {}. patch.audio/a-6-audio.1.flac was not copied: it is larger than 512 MB",
             path.display()
         )
     );
@@ -338,7 +338,7 @@ fn a_save_of_another_patch_keeps_the_only_copy() {
     add_audio(&mut app, &tmp);
     let crashed = keep(&mut app);
     drop(app);
-    let file = crashed.join("patch.audio/a-6-audio.1.wav");
+    let file = crashed.join("patch.audio/a-6-audio.1.flac");
     too_large_to_copy(&file);
 
     let mut app = boot(&tmp, None, Choice::Restore);
@@ -382,7 +382,7 @@ fn restore_unloaded(tmp: &Path) -> App {
 fn a_save_that_leaves_audio_behind_deletes_nothing() {
     let tmp = TempDir::new("recover-left-own");
     let path = song(&tmp);
-    let file = tmp.join("Song.audio/a-6-audio.1.wav");
+    let file = tmp.join("Song.audio/a-6-audio.1.flac");
     let samples = fs::read(&file).unwrap();
     let mut app = boot(&tmp, Some(path.clone()), Choice::NotNow);
     app.session.controller.add_module("loom.filter.svf").unwrap();
@@ -392,7 +392,7 @@ fn a_save_that_leaves_audio_behind_deletes_nothing() {
 
     // A whole copy, whose audio goes bad before it is loaded.
     let mut app = restore_unloaded(&tmp);
-    too_large_to_copy(&crashed.join("patch.audio/a-6-audio.1.wav"));
+    too_large_to_copy(&crashed.join("patch.audio/a-6-audio.1.flac"));
     assert!(app.save());
     assert!(
         app.alerts.status().contains("was not copied"),
@@ -408,12 +408,12 @@ fn a_save_that_leaves_audio_behind_deletes_nothing() {
 fn an_autosave_note_comes_after_a_save_s_warning() {
     let tmp = TempDir::new("recover-note");
     let mut app = boot(&tmp, None, Choice::NotNow);
-    let saved = "saved Song.ron. Song.audio/a.wav was not copied: it is larger than 512 MB";
+    let saved = "saved Song.ron. Song.audio/a.flac was not copied: it is larger than 512 MB";
     app.alerts.warn(saved);
     app.autosave_report(recovery::Report::Note(
-        "Autosave could not copy Song.audio/a.wav.".to_string(),
+        "Autosave could not copy Song.audio/a.flac.".to_string(),
     ));
-    let both = format!("{saved}. Autosave could not copy Song.audio/a.wav.");
+    let both = format!("{saved}. Autosave could not copy Song.audio/a.flac.");
     assert_eq!(app.alerts.status(), both);
     app.run_files.finish();
 }
@@ -432,7 +432,7 @@ fn restored_audio_is_copied_once() {
     let mut app = restore_unloaded(&tmp);
     let dir = keep(&mut app);
     assert_eq!(frames(&app), None);
-    let file = dir.join("patch.audio/a-6-audio.1.wav");
+    let file = dir.join("patch.audio/a-6-audio.1.flac");
     let first = recovery::Stamp::of(&file).unwrap();
     let _ = app.send(Message::Tick);
     assert_eq!(frames(&app), Some(4800), "{}", app.alerts.status());
@@ -449,10 +449,10 @@ fn restored_audio_is_copied_once() {
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(dir.join("patch.audio"), fs::Permissions::from_mode(0o755)).unwrap();
     }
-    assert_eq!(listing(&dir.join("patch.audio")), ["a-6-audio.1.wav"]);
+    assert_eq!(listing(&dir.join("patch.audio")), ["a-6-audio.1.flac"]);
     assert_eq!(recovery::Stamp::of(&file), Some(first));
     let copy = fs::read_to_string(dir.join("patch.ron")).unwrap();
-    assert!(copy.contains("patch.audio/a-6-audio.1.wav"), "{copy}");
+    assert!(copy.contains("patch.audio/a-6-audio.1.flac"), "{copy}");
     let info = fs::read_to_string(dir.join("info.ron")).unwrap();
     assert!(info.contains("complete: true"), "{info}");
 }
@@ -486,11 +486,11 @@ fn a_file_of_the_player_s_stays() {
     add_audio(&mut app, &tmp);
     let dir = keep(&mut app);
     fs::write(dir.join("notes.txt"), "mine").unwrap();
-    fs::write(dir.join("patch.audio/kick.wav"), "mine").unwrap();
+    fs::write(dir.join("patch.audio/kick.flac"), "mine").unwrap();
     fs::write(dir.join(".patch.ron.123.tmp"), "half a patch").unwrap();
     app.run_files.finish();
     assert_eq!(listing(&dir), ["notes.txt", "patch.audio"]);
-    assert_eq!(listing(&dir.join("patch.audio")), ["kick.wav"]);
+    assert_eq!(listing(&dir.join("patch.audio")), ["kick.flac"]);
     // The next start finds no copy there, and leaves them too.
     let app = boot(&tmp, None, Choice::Discard);
     assert_eq!(listing(&dir), ["notes.txt", "patch.audio"]);
@@ -601,7 +601,7 @@ fn autosave_of_a_patch_that_is_too_large_is_tried_once() {
     let _ = app.send(Message::Undo);
     keep(&mut app);
     assert!(dir.join("patch.ron").is_file());
-    assert_eq!(listing(&dir.join("patch.audio")), ["a-6-audio.1.wav"]);
+    assert_eq!(listing(&dir.join("patch.audio")), ["a-6-audio.1.flac"]);
     assert!(
         app.alerts.status().ends_with(recovery::AUTOSAVE_WORKS),
         "{}",

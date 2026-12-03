@@ -26,6 +26,8 @@ enum Problem {
     Cut(Cut),
     /// So many of its chords are unknown.
     Chords(usize),
+    /// Its audio states a scale that audio cannot have.
+    Scale,
     /// The slot has no place for it, so it is kept as text.
     NotShown {
         /// The slot holds audio.
@@ -52,6 +54,7 @@ impl fmt::Display for DataIssue {
             Problem::Cut(cut) => write!(f, ": {cut}"),
             Problem::Chords(1) => f.write_str(": 1 chord is not known to this version and makes no sound"),
             Problem::Chords(count) => write!(f, ": {count} chords are not known to this version and make no sound"),
+            Problem::Scale => f.write_str(": the scale of its audio is not valid, so it plays at scale 1"),
             Problem::NotShown { audio: false } => {
                 f.write_str(": this version cannot show it, and drawing here replaces it")
             }
@@ -116,12 +119,18 @@ fn fit(entry: &mut PatchData, spec: Option<&DataSlotSpec>, room: &mut usize) -> 
             return [Some(Problem::Cut(cut)), None];
         }
     }
-    let Some(spec) = spec else { return [None; 2] };
-    let kept = !matches!(entry, PatchData::Refused(_)) && entry.slot_value(spec).is_none();
-    let not_shown = Problem::NotShown {
-        audio: matches!(spec.kind, DataKind::Buffer(_)),
+    let not_shown = spec.and_then(|spec| {
+        let kept = !matches!(entry, PatchData::Refused(_)) && entry.slot_value(spec).is_none();
+        kept.then_some(Problem::NotShown {
+            audio: matches!(spec.kind, DataKind::Buffer(_)),
+        })
+    });
+    // Said once.
+    let bad_scale = match entry {
+        PatchData::Buffer(buffer) => std::mem::take(&mut buffer.bad_scale),
+        _ => false,
     };
-    [kept.then_some(not_shown), None]
+    [not_shown.or(bad_scale.then_some(Problem::Scale)), None]
 }
 
 impl Patch {

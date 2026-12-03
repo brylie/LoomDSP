@@ -10,7 +10,7 @@ use crate::alerts::Severity;
 fn a_missing_file_does_not_hide_a_load_warning() {
     let dir = TempDir::new("audio-warnings");
     let path = saved_song(&dir, "Song.ron");
-    std::fs::remove_file(dir.join("Song.audio/a-6-audio.1.wav")).unwrap();
+    std::fs::remove_file(dir.join("Song.audio/a-6-audio.1.flac")).unwrap();
     let text = std::fs::read_to_string(&path).unwrap();
     let refused = "modules: [PatchModule(id: 9, kind: \"test.data@1\", data: {\"audio\": Buffer(file: \"../x.wav\")}),";
     std::fs::write(&path, text.replacen("modules: [", refused, 1)).unwrap();
@@ -20,7 +20,7 @@ fn a_missing_file_does_not_hide_a_load_warning() {
     let status = app.alerts.status().to_string();
     assert!(status.contains("Saving the patch loses it"), "{status}");
     assert!(
-        status.ends_with("Missing audio for \"Test Data 6\": Song.audio/a-6-audio.1.wav"),
+        status.ends_with("Missing audio for \"Test Data 6\": Song.audio/a-6-audio.1.flac"),
         "{status}"
     );
     assert_eq!(app.alerts.severity(), Severity::Warning);
@@ -32,7 +32,7 @@ fn slice_points_left_out_are_said_on_open() {
     let dir = TempDir::new("audio-slices");
     let path = saved_song(&dir, "Song.ron");
     let text = std::fs::read_to_string(&path).unwrap();
-    let name = "\"Song.audio/a-6-audio.1.wav\"";
+    let name = "\"Song.audio/a-6-audio.1.flac\"";
     assert!(text.contains(name), "{text}");
     std::fs::write(&path, text.replace(name, &format!("{name}, slices: [10, 9000000]"))).unwrap();
     let mut app = app();
@@ -41,7 +41,7 @@ fn slice_points_left_out_are_said_on_open() {
     let opened = format!("opened {}", path.display());
     assert_eq!(
         app.alerts.status(),
-        format!("{opened}. Song.audio/a-6-audio.1.wav: 1 slice point was left out")
+        format!("{opened}. Song.audio/a-6-audio.1.flac: 1 slice point was left out")
     );
     assert_eq!(app.alerts.severity(), Severity::Warning);
     assert_eq!(buffer(&app, ModuleId(6), 0).unwrap().source_slices(), [10]);
@@ -86,7 +86,7 @@ fn a_screen_reader_hears_a_load() {
         assert_eq!(spoken(&mut ui).unwrap().0, "Loading kick.wav");
         run(ui.app_mut(), jobs);
         let (text, number) = spoken(&mut ui).unwrap();
-        assert_eq!(text, "Loaded kick.wav into Test Data: 1.20 s, stereo");
+        assert_eq!(text, "Loaded kick.wav into Test Data: 1.20 s, stereo, kept as 24 bits");
         numbers.push(number);
     }
     assert_ne!(numbers[0], numbers[1], "the same words are spoken again");
@@ -100,9 +100,9 @@ fn a_screen_reader_hears_a_load() {
     let stereo = dir.join("table.wav");
     write_wav(&stereo, 2, 48_000, 256, 0.5);
     for (path, slot, said) in [
-        (&long, 0, "kept the first 2.0 s of 11.0 s"),
-        (&stereo, 1, "mixed to mono"),
-        (&bad, 0, "256 bad samples were silenced"),
+        (&long, 0, "kept the first 2.0 s of 11.0 s, kept as 24 bits"),
+        (&stereo, 1, "mixed to mono, kept as 24 bits"),
+        (&bad, 0, "256 bad samples were silenced, kept as 24 bits"),
     ] {
         load(ui.app_mut(), module, slot, path);
         let (text, _) = spoken(&mut ui).unwrap();
@@ -144,7 +144,7 @@ fn a_failed_load_is_said_beside_the_next() {
     let waits = start_load(&mut app, module, 1, &kick(&dir));
     assert!(waits.is_empty(), "one at a time");
     run(&mut app, jobs);
-    let failed = "Could not load bad.wav: it is not a WAV file LoomDSP can read; use WAV, 8 to 32-bit, or 32-bit float";
+    let failed = "Could not load bad.wav: it is not an audio file LoomDSP can read; use FLAC, or WAV with 8 to 32 bits or 32-bit float";
     let status = app.alerts.status().to_string();
     assert!(status.starts_with(&format!("{failed}. Loaded kick.wav")), "{status}");
     assert_eq!(app.alerts.severity(), Severity::Warning);

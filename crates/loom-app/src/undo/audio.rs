@@ -183,6 +183,7 @@ impl Step {
                             file: file.clone(),
                             frame_length: limits.frame_length,
                             slices: audio.source_slices().to_vec(),
+                            scale: audio.source().scale(),
                             base: Some(Arc::clone(base)),
                         })),
                         None => {
@@ -202,7 +203,7 @@ impl Step {
                         return;
                     }
                     places.insert(place.to_string());
-                    held.audio = None;
+                    held.take_audio();
                     if let Some((base, file)) = file {
                         entry.set_file_in(Arc::clone(base), file);
                     }

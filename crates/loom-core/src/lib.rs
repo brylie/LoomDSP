@@ -50,7 +50,7 @@ pub use compile::{CompileReport, FeedbackLoop};
 pub use controller::{Controller, EngineParts, MidiSender, create_engine};
 pub use data::{
     AudioFile, Buffer, Chord, ChordRoot, ChordShape, Cleaned, ConvertError, Curve, CurvePoint, Cut, Fitted, Lane, Note,
-    NoteEvent, NoteName, NotePlayer, Notes, Pattern, Playing, RawData, Samples, SlotData, Step,
+    NoteEvent, NoteName, NotePlayer, Notes, Pattern, Playing, RawData, Samples, Scale, SlotData, Step,
 };
 pub use descriptor::{
     BufferSpec, ButtonMode, Channels, CountChoices, CurveSpec, DataDefault, DataKind, DataSlotSpec, DisplayFormat,
