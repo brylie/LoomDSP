@@ -4,8 +4,8 @@
 //! module sheet share them.
 
 use super::MODULE;
-use loom_core::{MidiEvent, ModuleDescriptor, PortSpec, SignalType};
-use loom_modules::{clock::CLOCK, display, lfo::LFO, midi, osc, rand::RANDOM, transport::TRANSPORT, ui};
+use loom_core::{MidiEvent, ModuleDescriptor, ModuleRole, PortSpec, SignalType};
+use loom_modules::{clock::CLOCK, display, lfo::LFO, math, midi, osc, rand::RANDOM, transport::TRANSPORT, ui};
 use loom_patch::{Patch, PatchCable, PatchModule};
 
 /// How far the Transport, the sources, and the Scopes stand from the module,
@@ -16,7 +16,7 @@ pub(crate) const APART: f32 = 600.0;
 /// The first source's number, after the module and the Transport.
 pub(crate) const FIRST: u32 = 3;
 /// The Clock rates the gate inputs take in turn: each rises many times in a
-/// short run, and no two always rise together.
+/// short run, and no two have the same rises.
 const GATE_RATES: [&str; 3] = ["1/8", "1/8 triplet", "1/16"];
 /// The Clock rate that triggers a pitch source.
 const PITCH_RATE: &str = "1/8";
@@ -122,6 +122,11 @@ impl Bench<'_> {
     fn source(&mut self, descriptor: &ModuleDescriptor, signal: SignalType, k: usize) -> (u32, &'static str) {
         let number = k as f32;
         match signal {
+            // A driven view never plays a sound nobody asked for: noise at
+            // full scale here would go straight to the speakers.
+            _ if matches!(descriptor.role, ModuleRole::AudioOutput) => {
+                (self.add(&math::CONSTANT, Side::Left, &[("value", 0.0)]), "out")
+            }
             SignalType::Audio if [display::SCOPE.id, display::XY.id].contains(&descriptor.id) => {
                 let octave = FIRST_OCTAVE + number - 1.0;
                 (self.add(&osc::SINE, Side::Left, &[("octave", octave)]), "out")

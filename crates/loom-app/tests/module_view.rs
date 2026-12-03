@@ -15,7 +15,7 @@ fn run(args: &[&str]) -> Output {
 #[test]
 fn an_id_that_cannot_open_exits_with_1() {
     for (id, says) in [
-        ("loom.filter.svff", "loom.filter.svf"),
+        ("loom.filter.svff", "loom.filter.ladder"),
         ("loom.struct.fade", "internal"),
         ("test.panel", "--test-modules"),
     ] {
@@ -28,7 +28,8 @@ fn an_id_that_cannot_open_exits_with_1() {
     }
 }
 
-/// With `--drive`, the module has a cable on each of its ports.
+/// With `--drive`, signals reach the module, and every output of it carries
+/// one.
 #[test]
 fn drive_cables_the_module() {
     let result = run(&[
@@ -44,7 +45,8 @@ fn drive_cables_the_module() {
     let tiles = json["tiles"].as_array().expect("tiles");
     let module = tiles.iter().find(|t| t["id"] == 1).expect("module 1");
     let outputs = module["outputs"].as_array().expect("outputs");
-    assert!(outputs.iter().any(|o| o["carrying"] == true), "{module}");
+    assert!(!outputs.is_empty());
+    assert!(outputs.iter().all(|o| o["carrying"] == true), "{module}");
 }
 
 /// A sheet's path must fit: a PNG file for one module, a folder for all.
@@ -57,7 +59,7 @@ fn a_sheet_refuses_a_path_of_the_wrong_kind() {
     for (id, path, says) in [
         ("loom.filter.svf", folder, "is a folder"),
         ("all", file, "is a file"),
-        ("loom.filter.svff", "unused.png", "loom.filter.svf"),
+        ("loom.filter.svff", "unused.png", "loom.filter.ladder"),
     ] {
         let result = run(&["--module", id, "--module-sheet", path]);
         let stderr = String::from_utf8_lossy(&result.stderr);

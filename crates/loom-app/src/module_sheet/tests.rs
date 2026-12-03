@@ -389,8 +389,9 @@ fn flags_that_do_not_go_together_are_refused() {
     assert!(parse(&["--module-sheet", "a.png"]).is_err(), "it needs --module");
     // `all` is for the sheet only.
     let all = parse(&["--module", "all", "--dump-ui"]).expect("the word parses");
-    assert!(all.module_view.check(false, false).is_err());
-    assert!(all.module_view.check(false, true).is_ok());
+    assert!(all.module_view.check(&all).is_err());
+    let all = parse(&["--module", "all", "--module-sheet", "folder"]).expect("a folder");
+    assert!(all.module_view.check(&all).is_ok());
 }
 
 /// A sheet's file is named by the module's ID, with no version.

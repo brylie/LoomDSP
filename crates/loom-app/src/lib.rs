@@ -275,10 +275,7 @@ impl Args {
 /// Runs the program with the command line it was started with.
 pub fn run() -> Result<(), loom_ui::shell::Error> {
     let mut args = Args::parse();
-    if let Err(e) = args
-        .module_view
-        .check(args.test_modules, args.module_sheet.module_sheet.is_some())
-    {
+    if let Err(e) = args.module_view.check(&args) {
         eprintln!("loom-app: {e}");
         std::process::exit(1);
     }

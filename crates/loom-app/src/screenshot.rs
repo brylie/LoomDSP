@@ -483,6 +483,26 @@ fn physical_size(logical: Size, scale: f32) -> Result<Physical, String> {
     })
 }
 
+/// The camera of a `--screenshot` picture of `size`, with no GPU.
+#[cfg(test)]
+pub(crate) fn picture_camera(args: &crate::Args, size: loom_ui_core::Size) -> Camera {
+    let mut app = crate::snapshot::headless(args).expect("the patch opens");
+    let session = &mut app.session;
+    shown(
+        args,
+        &mut session.controller,
+        &session.hierarchy,
+        &session.level,
+        &session.positions,
+        &session.sizes,
+        size,
+    )
+    .expect("the picture's options hold")
+    .1
+    .still
+    .camera
+}
+
 /// The camera for an image of `size`: the whole scene framed, as when a
 /// patch opens, or else the one tile `opening` asks for, then the given
 /// zoom and centre in place of the framing's.

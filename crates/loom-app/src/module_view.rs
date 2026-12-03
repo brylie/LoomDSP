@@ -9,6 +9,7 @@ use loom_canvas::{DEFAULT_ZOOM, Opening, Scene};
 use loom_core::{ModuleDescriptor, Registry};
 use loom_modules::transport::TRANSPORT;
 use loom_patch::{ModulePath, Patch, PatchModule};
+use loom_ui_core::Point;
 
 pub(crate) mod sources;
 
@@ -41,17 +42,22 @@ pub struct Options {
 }
 
 impl Options {
-    /// Says why `--module` cannot open, if it cannot. Only a `sheet` run
-    /// takes every module.
-    pub fn check(&self, test_modules: bool, sheet: bool) -> Result<(), String> {
+    /// Says why `--module` cannot open, if it cannot. Only a sheet takes
+    /// every module.
+    pub fn check(&self, args: &Args) -> Result<(), String> {
         if self.module.as_deref() == Some(ALL) {
-            return if sheet {
+            return if args.module_sheet.module_sheet.is_some() {
                 Ok(())
             } else {
                 Err(format!("--module {ALL} needs --module-sheet and a folder"))
             };
         }
-        self.descriptor(test_modules).map(|_| ())
+        let descriptor = self.descriptor(args.test_modules)?;
+        let plays_a_note = descriptor.is_some_and(|descriptor| descriptor.id == loom_modules::midi::NOTE_IN.id);
+        if plays_a_note && self.drive && args.hold_note {
+            return Err("--drive already plays MIDI Note: leave out --hold-note".to_owned());
+        }
+        Ok(())
     }
 
     /// The module `--module` names, or `None` without the flag.
@@ -76,6 +82,11 @@ impl Options {
         self.module.as_ref()?;
         fit(scene)
     }
+}
+
+/// The middle of the module's tile.
+pub(crate) fn centre(scene: &Scene) -> Option<Point> {
+    Some(scene.module(MODULE)?.bounds().center())
 }
 
 /// The view of the module's tile, as close as it fits.

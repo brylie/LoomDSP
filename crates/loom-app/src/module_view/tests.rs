@@ -71,7 +71,7 @@ fn an_id_works_with_its_version() {
 #[test]
 fn an_id_that_cannot_open_says_why() {
     let error = find("loom.filter.svff", false).unwrap_err();
-    assert!(error.contains("loom.filter.svf"), "the same category: {error}");
+    assert!(error.contains("loom.filter.ladder"), "the same category: {error}");
     let error = find("loom.nowhere.svf", false).unwrap_err();
     assert!(error.contains("loom.filter.svf"), "the browser's matches: {error}");
     let error = find("nothing-like-this", false).unwrap_err();
@@ -92,12 +92,10 @@ fn an_id_that_cannot_open_says_why() {
 /// one.
 #[test]
 fn the_opening_view_holds_the_tile_alone() {
+    // The canvas of an ordinary window, with the panels round it.
+    let canvas = Ui::with_app(view("loom.filter.svf")).canvas().bounds.size();
     for descriptor in every_module() {
-        for (size, drive) in [
-            (Size::new(1440.0, 900.0), false),
-            (Size::new(1440.0, 900.0), true),
-            (Size::new(5120.0, 2880.0), true),
-        ] {
+        for (size, drive) in [(canvas, false), (canvas, true), (Size::new(5120.0, 2880.0), true)] {
             let mut args = args(descriptor.id);
             args.module_view.drive = drive;
             let app = crate::snapshot::headless(&args).unwrap();
@@ -125,19 +123,102 @@ fn the_opening_view_holds_the_tile_alone() {
     }
 }
 
-/// `--zoom` and `--center` still pose a picture, and without them the
-/// picture has the opening view.
+/// A picture has the opening view. `--zoom` alone keeps its centre, and
+/// `--center` alone its zoom.
 #[test]
 fn a_picture_has_the_opening_view() {
-    let app = view("loom.filter.svf");
-    let opening = app.opening.expect("the module view has an opening");
     let size = Size::new(1280.0, 800.0);
-    let Opening::Fit { tile, least, most } = opening else {
-        panic!("a fit: {opening:?}");
+    let opening = opening_camera(&view("loom.filter.svf"), size);
+    let middle = |camera: Camera| camera.to_world(Point::new(size.width / 2.0, size.height / 2.0));
+    let picture = |zoom, center: Option<&str>| {
+        let mut args = args("loom.filter.svf");
+        args.view.zoom = zoom;
+        args.view.center = center.map(|text| text.parse().expect("a point"));
+        crate::screenshot::picture_camera(&args, size)
     };
-    let mut expected = Camera::default();
-    expected.fit_between(tile, size, least, most);
-    assert_eq!(opening_camera(&app, size), expected);
+    assert_eq!(picture(None, None), opening);
+    let zoomed = picture(Some(3.0), None);
+    assert_eq!(zoomed.zoom, 3.0);
+    assert!((middle(zoomed) - middle(opening)).x.abs() < 0.01);
+    assert!((middle(zoomed) - middle(opening)).y.abs() < 0.01);
+    let moved = picture(None, Some("1:cutoff"));
+    assert_eq!(moved.zoom, opening.zoom);
+    assert!((middle(moved) - middle(opening)).y.abs() > 1.0);
+}
+
+/// A measured run looks at the module, at the zoom asked for or the default
+/// one, not at the empty middle of the patch.
+#[test]
+fn a_measured_run_shows_the_module() {
+    for (zoom, center) in [(None, None), (Some(2.0), None), (None, Some("1:cutoff"))] {
+        let mut args = args("loom.filter.svf");
+        args.bench.measure = true;
+        args.view.zoom = zoom;
+        args.view.center = center.map(|text: &str| text.parse().expect("a point"));
+        let app = App::new(args);
+        let size = Size::new(1280.0, 800.0);
+        let camera = opening_camera(&app, size);
+        assert_eq!(camera.zoom, zoom.unwrap_or(DEFAULT_ZOOM));
+        let tile = app.session.scene.module(MODULE).expect("the module").bounds();
+        assert!(camera.visible(size).contains(tile.center()), "{zoom:?} {center:?}");
+        let middle = camera.to_world(Point::new(size.width / 2.0, size.height / 2.0));
+        assert_eq!(
+            center.is_none(),
+            (middle - tile.center()).x.abs() < 0.01 && (middle - tile.center()).y.abs() < 0.01
+        );
+    }
+}
+
+/// `--drive` plays the note or the control change a module reads, in a
+/// headless run and in the app's window.
+#[test]
+fn drive_plays_the_midi_a_module_reads() {
+    for drive in [false, true] {
+        let mut note = args("loom.midi.note");
+        note.module_view.drive = drive;
+        let gate = |app: &App| {
+            let widgets = midi_note_gate(app);
+            widgets.is_some_and(|gate| gate > 0.5)
+        };
+        let mut headless = note.clone();
+        headless.frames = Some(4_800);
+        assert_eq!(gate(&crate::snapshot::headless(&headless).unwrap()), drive, "headless");
+        let mut window = App::new(note);
+        window.process(4_800);
+        assert_eq!(gate(&window), drive, "in the window");
+
+        let mut controller = args("loom.midi.controller");
+        controller.module_view.drive = drive;
+        controller.frames = Some(4_800);
+        let app = crate::snapshot::headless(&controller).unwrap();
+        let tiles = app.ui_snapshot().tiles;
+        let tile = tiles.iter().find(|tile| tile.id == MODULE).expect("the module");
+        assert_eq!(tile.outputs[0].carrying, drive, "a control change");
+    }
+}
+
+/// The gate light of a MIDI Note.
+fn midi_note_gate(app: &App) -> Option<f32> {
+    let module = loom_core::ModuleId(MODULE);
+    let descriptor = app.session.controller.graph().node(module)?.descriptor;
+    let index = descriptor.displays.iter().position(|display| display.name == "gate")?;
+    app.session.controller.display(module, index)
+}
+
+/// `--drive` plays MIDI Note its note, so a second held note is refused.
+#[test]
+fn a_second_note_is_refused() {
+    let mut args = args("loom.midi.note");
+    args.hold_note = true;
+    assert!(args.module_view.check(&args).is_ok());
+    args.module_view.drive = true;
+    let error = args.module_view.check(&args).unwrap_err();
+    assert!(error.contains("--hold-note"), "{error}");
+    args.module_view.module = Some("loom.filter.svf".to_owned());
+    assert!(
+        args.module_view.check(&args).is_ok(),
+        "another module hears no note of its own"
+    );
 }
 
 /// The module view changes the first view only: Home and F show everything,

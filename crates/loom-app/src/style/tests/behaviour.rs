@@ -50,6 +50,21 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "where a duplicate lands, in grid units: patch geometry",
     ),
     behaviour(
+        "crates/loom-app/src/module_sheet.rs",
+        "SAMPLE_RATE",
+        "the rate a module sheet's test run plays at: a signal",
+    ),
+    behaviour(
+        "crates/loom-app/src/module_sheet.rs",
+        "DEPTH",
+        "how deep a module sheet's test assignments go: a signal",
+    ),
+    behaviour(
+        "crates/loom-app/src/module_sheet.rs",
+        "HEADER_SHARE",
+        "how far below the Reduced step a module sheet looks: the camera",
+    ),
+    behaviour(
         "crates/loom-app/src/module_view.rs",
         "CLOSEST",
         "the closest zoom the module view opens at: the camera",
