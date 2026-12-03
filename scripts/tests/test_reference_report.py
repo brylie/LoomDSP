@@ -25,6 +25,13 @@ class Report(unittest.TestCase):
         self.assertIn("small.wav: largest difference 5.96e-08, 3 of 10", lines[2])
         self.assertEqual(len(lines), 3)
 
+    def test_a_file_compared_twice_keeps_its_largest_difference(self):
+        line = "loom-reference | differs | /a/tests/reference/twice.wav | {} | 10 | {}\n"
+        for order in (("1", "1e-3"), ("2", "1e-6")), (("2", "1e-6"), ("1", "1e-3")):
+            text, checked = reference_report.report("".join(line.format(*each) for each in order))
+            self.assertEqual(checked, 1)
+            self.assertIn("twice.wav: largest difference 0.001, 1 of 10", text)
+
     def test_output_with_no_reference_counts_none(self):
         self.assertEqual(reference_report.report("nothing here\n")[1], 0)
 

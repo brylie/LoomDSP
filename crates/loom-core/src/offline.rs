@@ -22,6 +22,7 @@ pub fn blocks(frames: usize, size: usize) -> impl Iterator<Item = (usize, usize)
 /// one frame play in that order.
 ///
 /// Returns how many events the MIDI queue did not accept.
+#[must_use = "a refused event does not play"]
 pub fn play_block(
     parts: &mut EngineParts,
     events: &[(usize, MidiEvent)],

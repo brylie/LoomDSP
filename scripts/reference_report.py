@@ -29,7 +29,9 @@ def parse(output):
         if fields[:2] == [PREFIX, "same"] and len(fields) == 3:
             same.add(fields[2])
         elif fields[:2] == [PREFIX, "differs"] and len(fields) == 6:
-            differing[fields[2]] = (int(fields[3]), int(fields[4]), float(fields[5]))
+            # Two tests may compare one file. The larger difference counts.
+            found = (int(fields[3]), int(fields[4]), float(fields[5]))
+            differing[fields[2]] = max(found, differing.get(fields[2], found), key=lambda each: each[2])
     return same - set(differing), differing
 
 

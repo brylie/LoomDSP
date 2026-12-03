@@ -573,7 +573,7 @@ fn render(
     for (start, n) in offline::blocks(frames, block) {
         let (left, right) = (&mut left[..n], &mut right[..n]);
         // A full queue drops the event, as it does in a live engine.
-        offline::play_block(&mut parts, &events, start, left, right);
+        let _ = offline::play_block(&mut parts, &events, start, left, right);
         for (l, r) in left.iter().zip(&*right) {
             writer.write([*l, *r])?;
             peak = peak.max(l.abs()).max(r.abs());
