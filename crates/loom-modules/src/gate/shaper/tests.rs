@@ -360,6 +360,24 @@ fn the_light_shows_the_gate() {
     }
 }
 
+/// A gate that starts and ends inside one block lights the light, and a reset
+/// forgets it.
+#[test]
+fn a_gate_shorter_than_a_block_lights_the_light() {
+    let mut module = shaper(&[(Shaper::LENGTH, 0.001)]);
+    let mut shown = [9.0];
+    for (fires, expected) in [(true, 1.0), (false, 0.0)] {
+        let input = spans(50, if fires { &[(10, 11)] } else { &[] });
+        play_with(&mut module, &input, &[0.0; 50], 50, &[]);
+        module.displays(&mut shown);
+        assert_eq!(shown, [expected]);
+    }
+    play_with(&mut module, &spans(50, &[(10, 11)]), &[0.0; 50], 50, &[]);
+    module.reset();
+    module.displays(&mut shown);
+    assert_eq!(shown, [0.0], "after a reset");
+}
+
 /// Plays a trigger on frame 10 in notes, at a transport, and gives the span of
 /// its gate.
 fn note_gate(transport: TransportInfo, length_note: f32, delay_note: f32) -> (usize, usize) {

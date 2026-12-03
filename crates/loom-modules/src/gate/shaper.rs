@@ -7,7 +7,7 @@ use crate::clock::{RATE_NAMES, rate_beats, rate_index};
 use loom_core::signal::{EdgeDetector, gate_is_high, trigger};
 use loom_core::{
     DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortIo, ProcessContext, TransportInfo, Widget,
+    ParamSpec, PortIo, ProcessContext, TransportInfo, TriggerFlag, Widget,
 };
 use std::num::NonZeroU32;
 use waiting::{Gate, Waiting};
@@ -135,7 +135,7 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(Shaper::new(config))),
     panel: Panel::new(
         14,
-        7,
+        8,
         &[
             Widget::select(1, 0, "length_mode"),
             Widget::light(8, 0, "gate"),
@@ -143,17 +143,19 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
             Widget::select(7, 2, "retrigger"),
             // At most one knob of each pair shows, by its mode (ADR-0030), so
             // the tile can call both of the pair by the same short name.
-            Widget::knob(1, 4, "length"),
-            Widget::knob(4, 4, "length_note").captioned("Length"),
-            Widget::knob(7, 4, "delay"),
-            Widget::knob(10, 4, "delay_note").captioned("Delay"),
+            Widget::knob(1, 5, "length"),
+            Widget::knob(4, 5, "length_note").captioned("Length"),
+            Widget::knob(7, 5, "delay"),
+            Widget::knob(10, 5, "delay_note").captioned("Delay"),
         ],
     ),
     displays: &[DisplaySpec {
         name: "gate",
         label: "Gate",
-        description: "Lit while the shaped gate is high.",
-        kind: DisplayKind::Level,
+        description: "Lit while the shaped gate is high, and for a moment after.",
+        // Latched, as a trigger is: a short gate can start and end inside one
+        // block, where the latest value would never show it.
+        kind: DisplayKind::Trigger,
         range: DisplayRange::UNIT,
     }],
     roles: &[],
@@ -218,6 +220,8 @@ struct Shaper {
     open: Option<u64>,
     playing: Option<Playing>,
     waiting: Waiting,
+    /// Whether the gate was high since the light last read it.
+    lit: TriggerFlag,
 }
 
 impl Shaper {
@@ -246,6 +250,7 @@ impl Shaper {
             open: None,
             playing: None,
             waiting: Waiting::new(),
+            lit: TriggerFlag::default(),
         }
     }
 
@@ -371,7 +376,9 @@ impl Module for Shaper {
                     self.waiting.add(gate);
                 }
             }
-            gate_out[i] = trigger(self.playing.is_some());
+            let on = self.playing.is_some();
+            self.lit.record(on);
+            gate_out[i] = trigger(on);
             start_out[i] = trigger(started);
             end_out[i] = trigger(ended);
             self.now += 1;
@@ -379,7 +386,7 @@ impl Module for Shaper {
     }
 
     fn displays(&self, values: &mut [f32]) {
-        values[0] = trigger(self.playing.is_some());
+        values[0] = self.lit.take();
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -402,6 +409,7 @@ impl Module for Shaper {
         self.open = None;
         self.playing = None;
         self.waiting.clear();
+        self.lit.clear();
     }
 }
 
