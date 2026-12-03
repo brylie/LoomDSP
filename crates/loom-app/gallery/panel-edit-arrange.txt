@@ -151,19 +151,19 @@ Overlays text "Down" style=TextStyle { size: 12.0, line_height: 1.3, weight: Reg
 Overlays text "Select an item" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=true
 Overlays Quad(Quad { rect: Rect { x: 822.0, y: 539.0, width: 270.0, height: 45.0 }, fill: #00000000, border: #a8b0bfff, border_width: 1.0, radius: 3.0, angle: 0.0 })
 Overlays text "Wider" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
-Overlays text "Option+Right" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Overlays text "Alt+Right" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Overlays text "Makes the panel wider" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=true
 Overlays Quad(Quad { rect: Rect { x: 822.0, y: 584.0, width: 270.0, height: 44.0 }, fill: #00000000, border: #a8b0bfff, border_width: 1.0, radius: 3.0, angle: 0.0 })
 Overlays text "Narrower" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
-Overlays text "Option+Left" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Overlays text "Alt+Left" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Overlays text "Makes the panel narrower" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=true
 Overlays Quad(Quad { rect: Rect { x: 822.0, y: 628.0, width: 270.0, height: 45.0 }, fill: #00000000, border: #a8b0bfff, border_width: 1.0, radius: 3.0, angle: 0.0 })
 Overlays text "Taller" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
-Overlays text "Option+Down" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Overlays text "Alt+Down" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Overlays text "Makes the panel taller" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=true
 Overlays Quad(Quad { rect: Rect { x: 822.0, y: 673.0, width: 270.0, height: 44.0 }, fill: #00000000, border: #a8b0bfff, border_width: 1.0, radius: 3.0, angle: 0.0 })
 Overlays text "Shorter" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
-Overlays text "Option+Up" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Overlays text "Alt+Up" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Overlays text "Makes the panel shorter" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=true
 Overlays Quad(Quad { rect: Rect { x: 822.0, y: 717.0, width: 270.0, height: 45.0 }, fill: #00000000, border: #a8b0bfff, border_width: 1.0, radius: 3.0, angle: 0.0 })
 Overlays text "Group" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#8e929cff align=Left vertical=Top wrap=false
@@ -176,7 +176,7 @@ Overlays text "Reset to automatic layout" style=TextStyle { size: 13.0, line_hei
 Overlays text "Removes frames, labels, captions, chosen widgets, and controller slots" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=true
 Overlays Quad(Quad { rect: Rect { x: 822.0, y: 866.0, width: 270.0, height: 29.0 }, fill: #00000000, border: #a8b0bfff, border_width: 1.0, radius: 3.0, angle: 0.0 })
 Overlays text "Select all" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
-Overlays text "Cmd+A" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Overlays text "Ctrl+A" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Overlays Quad(Quad { rect: Rect { x: 822.0, y: 895.0, width: 270.0, height: 45.0 }, fill: #00000000, border: #a8b0bfff, border_width: 1.0, radius: 3.0, angle: 0.0 })
 Overlays text "Clear selection" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#8e929cff align=Left vertical=Top wrap=false
 Overlays text "Escape" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#8e929cff align=Left vertical=Top wrap=false

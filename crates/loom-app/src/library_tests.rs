@@ -1410,7 +1410,9 @@ fn a_library_part_past_the_data_limit_is_refused() {
 }
 
 /// A library file that is read while a drag arranges the panel ends the drag
-/// first, as its own step (panels.md, Moving and resizing).
+/// first, as its own step (panels.md, Moving and resizing). Here Insert reads
+/// it. A linked tile's own file is read anew only as a patch opens, which is
+/// another session.
 #[test]
 fn reading_a_library_file_ends_a_drag_first() {
     use loom_ui_core::Point;

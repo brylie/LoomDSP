@@ -233,10 +233,21 @@ fn run_style(run: &TextRun<'_>) -> String {
     ))
 }
 
+/// The words of a run, with a key as other systems than macOS call it, so
+/// one reference serves them all.
+fn on_any_system(text: &str) -> String {
+    for (mac, other) in [("Option+", "Alt+"), ("Cmd+", "Ctrl+")] {
+        if let Some(key) = text.strip_prefix(mac) {
+            return format!("{other}{key}");
+        }
+    }
+    text.to_string()
+}
+
 /// One painted item as a line.
 fn painted_line(painted: &Painted) -> String {
     match painted {
-        Painted::Text { text, run } => format!("text {text:?} {}", run_style(run)),
+        Painted::Text { text, run } => format!("text {:?} {}", on_any_system(text), run_style(run)),
         Painted::Spans { text, spans, run } => {
             format!("spans {text:?} {} {}", hexify(&format!("{spans:?}")), run_style(run))
         }
@@ -903,6 +914,25 @@ fn views() -> Vec<View> {
             },
         },
         View {
+            name: "panel-edit-menu",
+            shows: &["a menu with a group of radio items"],
+            patch: Some("gallery-edit.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                edit_panel(g);
+                tab_to_item(g, "Cutoff, knob");
+                let alt = Modifiers {
+                    alt: true,
+                    ..Modifiers::NONE
+                };
+                let _ = g.ui.tap(Key::Enter, alt);
+                let _ = g.ui.redraw();
+                assert!(g.ui.app().overlays.pane_menu().is_some(), "the menu is open");
+                record(g)
+            },
+        },
+        View {
             name: "panel-edit-label",
             shows: &["the inspector of an item of a panel"],
             patch: Some("gallery-edit.ron"),
@@ -1294,6 +1324,7 @@ fn the_gallery_holds_every_view_in_every_vision() {
         "an item that is selected and focused at once",
         "several items selected",
         "a menu with items that are off",
+        "a menu with a group of radio items",
         "the inspector of an item of a panel",
         "the meter that a highlighted menu item names",
     ];

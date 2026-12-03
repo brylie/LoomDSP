@@ -161,7 +161,8 @@ fn the_first_drag_makes_the_panel_a_designed_one() {
 }
 
 /// The path of the pointer does not matter: a drag over another widget and
-/// back to where it began moves nothing and leaves no step.
+/// back to where it began moves nothing and leaves no step. It stays on its
+/// item where the item's place in the reading order changes.
 #[test]
 fn the_path_of_a_drag_does_not_matter() {
     let mut ui = arranged();
@@ -170,10 +171,16 @@ fn the_path_of_a_drag_does_not_matter() {
     let unit = unit(&mut ui);
     ui.move_to(from);
     ui.press();
+    let mut orders = Vec::new();
     for (x, y) in [(5.0, 1.0), (-9.0, 3.0), (2.0, 6.0), (0.0, 0.0)] {
         ui.move_to(Point::new(from.x + x * unit, from.y + y * unit));
         let _ = ui.redraw();
+        assert_eq!(selected(&ui), ["Gate, button"]);
+        orders.push(said(&ui).iter().position(|item| item == "Gate, button"));
     }
+    orders.sort_unstable();
+    orders.dedup();
+    assert!(orders.len() > 1, "its place in the reading order changed");
     ui.release();
     let _ = ui.redraw();
     assert_eq!(steps(&ui), before.0);

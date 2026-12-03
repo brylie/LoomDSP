@@ -166,6 +166,7 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
 
 - **One selected item** has a heading that says where it is, "Panel item: Filter (frame)". Under it a label has its **Text**, and a frame its **Title**.
 - **A widget has its rows too:** **Name**, **Low**, **High**, **Caption**, **Show as**, a select list, and **Controller slot** (Agreed, not built yet: a widget has its heading alone).
+- **Leaving a field** by Tab or a click takes its text. After an Enter that is refused the focus stays in the field.
 - **Several** have the heading "Panel: 3 items selected", with every selected item counted.
 - **Selecting on the canvas** clears the selection in the pane. An item selected in the pane leaves the canvas's selection as it is, and clearing it shows the canvas's again.
 - **A command that goes to a field** opens the Inspector tab first.
@@ -180,7 +181,7 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
 |---|---|
 | Click an item | Selects it alone, and focuses it |
 | Shift-click | Adds it to the selection, or removes it |
-| Click an empty place | Clears the selection. The pane itself has the focus |
+| Click an empty place | Clears the selection, except with Shift. The pane itself has the focus |
 | Drag on an empty place | Selects the items wholly inside the rectangle, and focuses the first of them |
 | Tab to an item | Focuses it, and selects nothing |
 
@@ -208,10 +209,10 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
 - **Any other change to the panel ends the drag, or the held arrow, first:** an expose, a linked file read anew, Undo, or a command. What was done so far is kept, as its own step of Undo. So Undo during a drag takes the drag back. A MIDI control that moves a value is no change to the panel.
 - **A grip** stands only on an item that can grow, and only while it is selected alone. It is 24 by 24 pixels, and a part of the item at least 24 pixels wide stays clear of it, so a small item can still be dragged: the grip is then outside the item's corner. A frame is at least 2 by 2, and a widget at least its own size. A widget's grip stops at another widget, and a frame's at another frame. From the size at the start, the width goes first as far as it can, then the height, and a grip never goes past what is in the way. A grip has no node for a screen reader: Alt+arrow and the Arrange menu do the same.
 - **Panel size:** the panel is as large as its items need, and grows as they are moved, up to 64 by 64. A grip at its bottom-right corner makes it larger, or smaller down to its items, and never under 10 by 2, the size of an empty surface. It never gets smaller by itself, except that a panel taller than 64 rows is only as tall as its lowest item, or 64. The sub-patch's tile takes that size, with ports on its edges as on every tile. A click on the grip, or Enter or Space while it has the focus, opens a menu with Wider, Narrower, Taller, and Shorter for the panel. A screen reader knows the grip as "Panel size", and hears "Panel size 12 by 8" after a change.
-- **Undo:** one drag, one menu command, or one held key is one step, in the patch history. Presses of one arrow on one selection within 500 ms of its release are in the same step, as on the canvas ([undo](undo.md)). A refusal leaves none.
+- **Undo:** one drag, one menu command, or one held key is one step, in the patch history. Further arrow presses within 500 ms of the release are in the same step, as on the canvas ([undo](undo.md)), while they move or resize the same items. Each is said as its key is let go. A refusal leaves none.
 - **The first change of a derived panel** makes it a designed one. The panel as it is shown is written out and the change is made, in one step. The status line says both in one message: "Cutoff, column 3, row 2, 4 of 7. Panel is now arranged by hand."
 - **A derived panel taller than 64 rows** is [put right](#saved-format) as on load, in the same step, and the line says so: "Panel is now arranged by hand. 8 controls moved to fit." A drag starts from the panel after that. An item that has no place above row 64 stays below it. It may go up into a free place. Any other way is refused: "No room below", "No room to the right", "No room to the left".
-- **When a change frees a place,** a widget below row 64 that fits goes into it, as the [file rule](#saved-format) says, in the same step. The line says so: "1 control moved to fit." A drag that Escape ends puts it back, and a derived panel is derived again.
+- **When a change frees a place,** a widget below row 64 that fits goes into it, as the [file rule](#saved-format) says, in the same step. The line says so: "1 control moved to fit." Controls that have no room at all are said too: "No room for 2 controls." A drag that Escape ends puts it back, and a derived panel is derived again.
 - **Arranging a linked tile's panel unlinks it,** as any edit inside does ([linked library items](sub-patches.md#linked-library-items)), in the same step. A drag that Escape ends leaves it linked, and so does a new reading order alone.
 
 #### Keys in Edit
@@ -259,7 +260,8 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
 
 - **After a move** the status line says where the item is: "Cutoff, column 3, row 2, 4 of 7". The column and the row count from 1, and the last two numbers are its place in reading order. Several say "3 items, column 3, row 2", by the corner of them all. A held arrow says it once, when the key is let go.
 - **After a resize:** "Scope, 12 by 6".
-- **After a selection** by Space, Shift-click, a rectangle, or a menu: "3 items selected".
+- **After a selection** by Space, Shift-click, a rectangle, or a menu: "3 items selected", or "Nothing selected".
+- **After a command:** Group says where the new frame is. Ungroup says "1 frame removed from the panel". Delete names each kind: "1 control, 1 label and 1 frame removed from the panel". Show as says "Cutoff, fader". Reset to automatic layout says "The panel is automatic."
 - **A refusal names what is in the way,** and what to do where that is not plain. It is a warning. The rest is ordinary info. Each is one message, spoken once ([UI layer](ui-layer.md), section 7, rule 33).
 - **A refusal calls a widget by its caption,** or by its exposed name where it has none, and a frame with no title "A frame": "A frame is in the way. Move it first."
 - **Other refusals:** "Select an item" for a command with nothing selected, "Select one control or frame that can grow", "No room to the right" or "No room below" for a panel that is 64 units already, "No room for a label. Move something first.", and "The panel has 256 frames, the most it can have."
@@ -278,11 +280,12 @@ A menu button in the pane's second header row, as More is in the first, with the
 | Group | A widget, and no frame | Draws a [frame](#groups) around the selection |
 | Ungroup | A frame | Takes away the selected frames. Their widgets stay |
 | Reset to automatic layout | A designed panel | The panel is derived again, in one step of Undo. A second line in the item says "Removes frames, labels, captions, and chosen widgets", and on the front panel "and controller slots" too (Brylie, 2026-12-03). No question is asked. Dimmed on a derived panel: "The panel is already automatic." |
-| Select all | An item | Selects all items, as Cmd+A or Ctrl+A |
-| Clear selection | A selection | Nothing is selected |
+| Select all | An item, else "The panel has no items" | Selects all items, as Cmd+A or Ctrl+A |
+| Clear selection | A selection, else "Nothing is selected" | Nothing is selected |
 
 - **An item that does not apply is dimmed and still a stop,** and its second line says why: "Select two or more items". A screen reader hears that it is off, and why as its description. *Why:* a menu that hides items hides what can be done.
-- Each item shows its key, where it has one.
+- Each item shows its key, where it has one, as the platform calls it: "Option+Right" and "Cmd+A" on a Mac, "Alt+Right" and "Ctrl+A" elsewhere.
+- A menu taller than the window scrolls, and opens over what is above its button.
 - **Every drag has a way with no drag** (WCAG 2.2, SC 2.5.7): the arrows or Move, Alt+arrow or Wider and the others, Space or Shift-click for the rectangle.
 
 #### An item's menu
