@@ -279,6 +279,30 @@ fn the_files_order_never_matters() {
     assert!(panels.iter().all(|other| other == &panels[0]), "{panels:#?}");
 }
 
+/// Two labels at one place, with words of one length, are read, and listed,
+/// in one order whatever the file's: by their words, with a frame on the
+/// panel or with none.
+#[test]
+fn two_labels_at_one_place_have_one_order() {
+    let label = |words: &str| format!(r#"Label(at: (6, 2), text: "{words}")"#);
+    for frames in ["", r#"Frame(at: (0, 0), size: (4, 8), title: Some("High"))"#] {
+        let mut panels = Vec::new();
+        for words in [["Delay", "Early"], ["Early", "Delay"]] {
+            let (first, second) = (label(words[0]), label(words[1]));
+            let text = format!(
+                r#"Panel(size: (12, 12), widgets: [Widget(kind: Knob, at: (9, 1), bind: "time")],
+                frames: [{frames}], labels: [{first}, {second}])"#
+            );
+            let (panel, items) = settled(&["time"], &text);
+            let reading = panel.reading(&items);
+            panels.push((panel, reading));
+        }
+        let words: Vec<_> = panels[0].0.labels.iter().map(|label| label.text.as_str()).collect();
+        assert_eq!(words, ["Delay", "Early"], "by their words");
+        assert_eq!(panels[0], panels[1]);
+    }
+}
+
 /// The example patches with frames keep their orders.
 #[test]
 fn the_example_panels_keep_their_orders() {

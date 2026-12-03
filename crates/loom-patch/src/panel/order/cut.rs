@@ -90,6 +90,7 @@ impl Reader<'_> {
             bottom = bottom.max(area.bottom());
             clear
         })?;
+        self.read.looks += rest.rows.len() + rest.columns.len();
         let first = rest.rows[at];
         let (above, below) = rest.columns.iter().partition(|block| **block < first);
         let (rows, below_rows) = rest.rows.split_at(at);
@@ -108,8 +109,9 @@ impl Reader<'_> {
     /// The parts left and right of the leftmost side of a frame that no
     /// block of `rest` crosses and that has a block on both sides.
     fn cut_columns(&mut self, rest: &Rest) -> Option<(Rest, Rest)> {
-        self.read.looks += 2 * rest.columns.len();
+        self.read.looks += rest.columns.len();
         let blocks = self.blocks;
+        let mut starts_looked_at = 0;
         // The rightmost side so far, of any block and of a frame.
         let (mut right, mut frames_right) = (i64::MIN, i64::MIN);
         let at = rest.columns.iter().enumerate().position(|(at, block)| {
@@ -117,14 +119,18 @@ impl Reader<'_> {
             let clear = right != i64::MIN && x >= right;
             let mut starts = rest.columns[at..]
                 .iter()
-                .take_while(|block| blocks[**block].area.x == x);
+                .take_while(|block| blocks[**block].area.x == x)
+                .inspect(|_| starts_looked_at += 1);
             let cut = clear && (frames_right == right || starts.any(|block| blocks[*block].frame));
             right = right.max(blocks[*block].area.right());
             if blocks[*block].frame {
                 frames_right = frames_right.max(blocks[*block].area.right());
             }
             cut
-        })?;
+        });
+        self.read.looks += starts_looked_at;
+        let at = at?;
+        self.read.looks += rest.rows.len() + rest.columns.len() + blocks.len();
         let (left, after) = rest.columns.split_at(at);
         let mut is_left = vec![false; blocks.len()];
         for block in left {
@@ -170,6 +176,7 @@ pub(super) fn read(blocks: &[Block]) -> Read {
         columns,
     }];
     while let Some(mut rest) = parts.pop() {
+        reader.read.looks += rest.rows.len();
         if !rest.rows.iter().any(|block| blocks[*block].frame) {
             for block in rest.rows {
                 reader.take(block);
@@ -183,8 +190,10 @@ pub(super) fn read(blocks: &[Block]) -> Read {
             continue;
         }
         reader.read.singles += 1;
-        let ready = rest.rows.iter().find(|block| reader.waits[**block] == 0);
-        if let Some(block) = ready.or(rest.rows.first()).copied() {
+        let ready = rest.rows.iter().position(|block| reader.waits[*block] == 0);
+        // To find it, and to take it out of both lists.
+        reader.read.looks += ready.unwrap_or(rest.rows.len()) + rest.rows.len() + rest.columns.len();
+        if let Some(block) = rest.rows.get(ready.unwrap_or(0)).copied() {
             reader.take(block);
             rest.rows.retain(|other| *other != block);
             rest.columns.retain(|other| *other != block);

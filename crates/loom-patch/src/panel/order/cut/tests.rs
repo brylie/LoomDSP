@@ -114,6 +114,29 @@ fn a_ring_of_frames_is_read_from_its_first() {
     assert_eq!(order, ["top", "left", "right", "bottom"]);
 }
 
+/// A frame's right side cuts as its left side does: what stands there is
+/// loose and no line goes across, since the frame is as tall as the knobs
+/// beside it are staggered. The knobs left of that side are read first,
+/// with the frame.
+#[test]
+fn the_right_side_of_a_frame_cuts() {
+    let order = names(&[
+        ("frame", frame(0, 0, 6, 9)),
+        ("foot", loose(2, 9, 4, 4)),
+        ("high", loose(6, 1, 3, 4)),
+        ("low", loose(7, 4, 3, 8)),
+    ]);
+    assert_eq!(order, ["frame", "foot", "high", "low"]);
+    // With no frame there is no such cut: by row, then column.
+    let order = names(&[
+        ("block", loose(0, 0, 6, 9)),
+        ("foot", loose(2, 9, 4, 4)),
+        ("high", loose(6, 1, 3, 4)),
+        ("low", loose(7, 4, 3, 8)),
+    ]);
+    assert_eq!(order, ["block", "high", "low", "foot"]);
+}
+
 /// Numbers in a fixed run.
 struct Numbers(u64);
 
@@ -202,7 +225,7 @@ fn a_staircase_costs_the_square_of_its_blocks() {
         assert_eq!(read.singles, blocks.len() - 1);
         let square = blocks.len() * blocks.len();
         assert!(
-            read.looks <= 4 * square,
+            read.looks <= 6 * square,
             "{} looks for {} blocks",
             read.looks,
             blocks.len()
