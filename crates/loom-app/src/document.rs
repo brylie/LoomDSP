@@ -63,6 +63,20 @@ impl RunFiles {
         }
     }
 
+    /// Keeps the orphan while a check reads its audio.
+    pub fn check_orphan(&mut self) {
+        if let Some(session) = &mut self.recovery {
+            session.check_orphan(true);
+        }
+    }
+
+    /// Notes that the check of [`RunFiles::check_orphan`] ended.
+    pub fn orphan_checked(&mut self) {
+        if let Some(session) = &mut self.recovery {
+            session.check_orphan(false);
+        }
+    }
+
     /// Notes what a Save of the open patch could not bring along: the folder
     /// of a restored copy stays while it has the only copy of a file.
     pub fn left_behind(&mut self, left: &[LeftBehind]) {

@@ -3,7 +3,7 @@
 The desktop app keeps a recovery copy of the open patch while it has unsaved changes, and after a crash it offers to bring that copy back.
 
 - **Kind:** living specification.
-- **Status:** Implemented, except checking [whole files](module-data.md#whole-files) off the UI thread, which is Agreed and not built yet
+- **Status:** Implemented
 - **Decision behind it:** none of its own. Builds on [ADR-0008](../adr/0008-patch-format-ron.md) (the patch format) and [Open, Save, and Save As](files.md), which leaves autosave and crash recovery out of its scope.
 - **Use case and requirements:** NFR-REL-01 (the app autosaves and recovers after a crash), UC3 (perform live).
 - **Background:** none.

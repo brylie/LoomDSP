@@ -984,3 +984,31 @@ fn what_a_step_leaves_of_a_stack_is_known_before() {
     delete(&mut app, ModuleId(2));
     all_as_said(&mut app);
 }
+
+/// A step that leaves audio out brings a front panel back whole.
+#[test]
+fn a_step_without_its_audio_brings_the_front_panel_back() {
+    let dir = TempDir::new("undo-front-panel");
+    let path = saved_song(&dir, "Song.ron");
+    with_front_panel(
+        &path,
+        r#"[(name: "Cutoff", module: 2, param: "cutoff")]"#,
+        r#"Panel(size: (12, 8), widgets: [Widget(kind: Knob, at: (6, 2), bind: "Cutoff")])"#,
+    );
+    let mut app = app();
+    app.replace(Source::File(&path));
+    let _ = app.send(AppMessage::Tick);
+    load(&mut app, ModuleId(6), 0, &kick(&dir));
+    let before = app.current_patch();
+    app.edit(|app| {
+        app.delete_modules(&[2, 6]);
+    });
+    assert!(app.current_patch().exposed.is_empty());
+    hold_at_most(&mut app, 0.5, usize::MAX);
+    app.undo();
+    let status = app.alerts.status();
+    assert!(status.contains(", without its audio ("), "{status}");
+    let after = app.current_patch();
+    assert_eq!((after.panel, after.exposed), (before.panel, before.exposed));
+    assert_eq!(buffer(&app, ModuleId(6), 0), None);
+}

@@ -1059,7 +1059,7 @@ pub(crate) fn load_now(loaded: &mut crate::Loaded) {
     let graph = loaded.controller.graph();
     let patch = loaded.hierarchy.unflatten(graph, |_| loom_patch::Layout::default());
     for note in audio_file::load_all(&mut loaded.controller, patch) {
-        eprintln!("loom-app: {note}");
+        crate::terminal::line(&note);
     }
 }
 
@@ -1144,4 +1144,4 @@ impl Usage {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

@@ -14,7 +14,10 @@ use midi::MidiRig;
 use output::OutputSession;
 pub use output::open_output;
 
-/// The library the rig reads linked sub-patches from (`Rig::library`).
+/// The library the rig reads linked sub-patches from (`Rig::library`). It says
+/// of no audio that it is whole: the app checks that off the UI thread
+/// (`whole_audio.rs`).
+#[derive(Debug, Clone)]
 pub enum RigLibrary {
     /// The library folder.
     Folder(crate::patch_file::FolderLibrary),
@@ -31,10 +34,7 @@ impl loom_patch::Library for RigLibrary {
     }
 
     fn audio_check(&self) -> Box<loom_patch::IsWholeAudio> {
-        match self {
-            Self::Folder(folder) => folder.audio_check(),
-            Self::None => loom_patch::NoLibrary.audio_check(),
-        }
+        Box::new(|_, _| false)
     }
 }
 

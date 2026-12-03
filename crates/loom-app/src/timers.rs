@@ -248,8 +248,8 @@ impl App {
     }
 
     /// The next moment the app needs to wake: the crash recovery question
-    /// (`dialogs.rs`) or the first timer due, whichever comes first. A tie
-    /// goes to the question, which is due at once.
+    /// (`dialogs.rs`), the first timer due, or another deadline from state,
+    /// whichever comes first. A tie goes to the question, which is due at once.
     pub(crate) fn next_deadline(&self) -> Option<loom_ui::Deadline<Message>> {
         let timer = self.timers.next().map(|(at, timer)| loom_ui::Deadline {
             at,
@@ -261,16 +261,9 @@ impl App {
             at,
             message: Message::ReadingDone,
         });
-        let first = match (self.recovery_deadline(), timer) {
-            (Some(question), Some(timer)) if timer.at < question.at => Some(timer),
-            (Some(question), _) => Some(question),
-            (None, timer) => timer,
-        };
-        match (first, reading) {
-            (Some(first), Some(reading)) if reading.at < first.at => Some(reading),
-            (Some(first), _) => Some(first),
-            (None, reading) => reading,
-        }
+        // The first of those due at once wins.
+        let due = [self.recovery_deadline(), timer, reading, self.check_deadline()];
+        due.into_iter().flatten().min_by_key(|deadline| deadline.at)
     }
 }
 

@@ -335,6 +335,7 @@ pub fn run(args: &crate::Args, path: &Path) -> Result<(), String> {
     // A headless run reads no preferences, so it has no library folder:
     // linked sub-patches draw from their stored copies.
     let mut loaded = crate::Loaded::read(config, args.test_modules, args.source(), &loom_patch::NoLibrary)?;
+    loaded.log();
     crate::audio_data::load_now(&mut loaded);
     let options = &args.view;
     let logical = options.size.map_or(CANVAS, ImageSize::logical);

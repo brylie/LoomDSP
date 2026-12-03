@@ -3,7 +3,7 @@
 A development-only way for a script or an AI agent to drive the running app by name and read back what it shows.
 
 - **Kind:** living specification.
-- **Status:** Implemented, except the parts of `open` and `save` on [checked](module-data.md#whole-files) items and a [save that waits](module-data.md#a-save-that-waits), which are Agreed and not built yet
+- **Status:** Implemented, except the parts of `new`, `open`, `save`, and `quit` on a [save that waits](module-data.md#a-save-that-waits), which are Agreed and not built yet
 - **Decision behind it:** None. It builds on the plain-data UI snapshot ([ADR-0021](../adr/0021-plain-data-view-models-and-keyed-identity.md)).
 - **Use case and requirements:** Developer tooling. No user requirement.
 - **Issues:** [#207](https://github.com/brylie/LoomDSP/issues/207) (part 3), `press` and `arm`: [#256](https://github.com/brylie/LoomDSP/issues/256); pointer commands: [#251](https://github.com/brylie/LoomDSP/issues/251); lights, meters, and screenshot areas: [#254](https://github.com/brylie/LoomDSP/issues/254); stats and cut labels in the snapshot: [#234](https://github.com/brylie/LoomDSP/issues/234); places in the snapshot: [#250](https://github.com/brylie/LoomDSP/issues/250); `sample`: [#255](https://github.com/brylie/LoomDSP/issues/255); devices and stream health: [#26](https://github.com/brylie/LoomDSP/issues/26); script variables: [#340](https://github.com/brylie/LoomDSP/issues/340); related [#190](https://github.com/brylie/LoomDSP/issues/190) (accessibility).
@@ -59,7 +59,7 @@ Any client that can write lines to a Unix socket works, such as `nc -U /tmp/loom
 | `probe` | `from` (an output, `"3:out"`), `kind` (`scope` or `meter`) | Adds a scope or a level meter fed by the output, as the probe menu's Add scope and Add meter do ([panels](panels.md#add-scope-and-add-meter)) | `module`: the new module ID |
 | `undo`, `redo` | | As the toolbar buttons | The next `undo` and `redo` step names |
 | `panic` | | Runs panic, as the toolbar button and Cmd+. do ([panic](panic.md)). Not an edit | |
-| `open` | `path` | Opens a patch, as File > Open does after the dialog. Replies once it is open or failed, also when linked items are [checked](module-data.md#whole-files) first | |
+| `open` | `path` | Opens a patch, as File > Open does after the dialog. Replies once it is open or failed, also when linked items are [checked](module-data.md#whole-files) first. One that another patch takes the place of fails | |
 | `save` | `path` | Saves the patch, as Save As does after the dialog. Replies once the file is written, or the save failed, also when it [waits](module-data.md#a-save-that-waits). Fails at once during a drag | |
 | `note` | `note`, optional `velocity` (default 100), `on` | A MIDI note on or off on channel 1, as a MIDI port sends it | |
 | `cc` | `controller`, `value`, optional `channel` (1 to 16, default 1) | A MIDI control change. Replies once the engine has taken it and the app has applied it: mapped controls moved, or the armed parameter learned it | |

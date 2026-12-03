@@ -40,15 +40,18 @@ pub enum PatchFileError {
 /// full, at 1,024 notes each, reach it.
 pub const MAX_PATCH_BYTES: u64 = 64 << 20;
 
+/// What the player reads. It names things from a file, so no character in it is
+/// hidden.
 impl fmt::Display for PatchFileError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Io { path, source } => write!(f, "{path}: {source}"),
-            Self::Patch(error) => error.fmt(f),
-            Self::TooLarge { path } => write!(f, "{path}: the file is larger than 64 MB"),
-            Self::TooLargeToSave => f.write_str("its file would be larger than 64 MB"),
-            Self::Audio { folder, reason } => write!(f, "could not save audio to {folder}: {reason}"),
-        }
+        let text = match self {
+            Self::Io { path, source } => format!("{path}: {source}"),
+            Self::Patch(error) => error.to_string(),
+            Self::TooLarge { path } => format!("{path}: the file is larger than 64 MB"),
+            Self::TooLargeToSave => "its file would be larger than 64 MB".to_string(),
+            Self::Audio { folder, reason } => format!("could not save audio to {folder}: {reason}"),
+        };
+        f.write_str(&loom_patch::data::name::visible(&text))
     }
 }
 

@@ -1,9 +1,11 @@
 //! Moving between levels: the top patch and the inside of a sub-patch
 //! (`docs/design/sub-patches.md`, Make, open, and dissolve; Editor model).
 
+use crate::whole_audio::{CheckedLibrary, Request};
 use crate::{App, Message, browser};
 use loom_canvas::{BrowserPlacement, GRID, PortRef, TILE_WIDTH};
 use loom_core::{ModuleId, OutputRef};
+use loom_host_desktop::audio_file::WholeAudio;
 use loom_patch::{Direction, End, Hierarchy, INPUT_KIND, ItemRef, LoadWarning, ModulePath, OUTPUT_KIND, Tile};
 use loom_ui_core::{Point, Rect, Size};
 use std::collections::BTreeSet;
@@ -706,6 +708,21 @@ impl App {
         if self.session.edits.gesture_open() {
             return;
         }
+        let level = self.session.level.clone();
+        self.insert_item(item.clone(), linked, placement, level, None);
+    }
+
+    /// [`App::insert_library_item`] on `level`, with what a check found of the
+    /// audio that the item links. Without one it waits for that first, when there
+    /// is any (module-data.md, Whole files).
+    pub(crate) fn insert_item(
+        &mut self,
+        item: browser::LibraryItem,
+        linked: bool,
+        placement: BrowserPlacement,
+        level: ModulePath,
+        found: Option<WholeAudio>,
+    ) {
         let mut file = match crate::patch_file::load(&item.path) {
             Ok(file) => file,
             Err(e) => {
@@ -713,9 +730,29 @@ impl App {
                 return;
             }
         };
-        let notes = file.refresh_linked(&self.rig.library(), self.session.controller.registry());
+        let checked = CheckedLibrary::new(self.rig.library(), found);
+        let notes = file.refresh_linked(&checked, self.session.controller.registry());
+        if checked.needs_check() {
+            self.wait_for_check(Request::Insert {
+                item,
+                linked,
+                placement,
+                level,
+            });
+            return;
+        }
         let library = linked.then(|| item.library.clone());
+        if level == self.session.level {
+            self.insert_patch(file, library, &item.name, notes, placement);
+            return;
+        }
+        // The player went to another level meanwhile, and stays there.
+        let shown = std::mem::replace(&mut self.session.level, level);
+        let selection = self.session.selection.clone();
         self.insert_patch(file, library, &item.name, notes, placement);
+        self.session.level = shown;
+        self.session.selection = selection;
+        self.refresh();
     }
 
     /// Inserts a built-in abstraction as a copy with the chosen placement (sub-patches.md,

@@ -3,6 +3,7 @@
 //! `docs/design/autosave.md`).
 
 use crate::session::{self, Started};
+use crate::whole_audio::CheckedLibrary;
 use crate::{
     App, Args, Loaded, Source, alerts, bench, devices, document, files, layout, matrix, pointer, recovery, registry,
     settings, stream,
@@ -88,11 +89,33 @@ impl App {
             output_safety: args.output_safety.unwrap_or(rig.store.saved().output_safety),
             ..EngineConfig::with_sample_rate(sample_rate)
         };
-        let library = rig.library();
+        let library = CheckedLibrary::new(rig.library(), None);
+        let empty =
+            || Loaded::read(config, args.test_modules, Source::Empty, &library).expect("an empty patch always loads");
         let mut loaded = Loaded::read(config, args.test_modules, source, &library).unwrap_or_else(|e| {
             status = e;
-            Loaded::read(config, args.test_modules, Source::Empty, &library).expect("an empty patch always loads")
+            empty()
         });
+        let mut checks = None;
+        if library.needs_check()
+            && let Some(path) = &args.patch
+        {
+            if args.is_unattended() {
+                // Its first command or frame must find the patch.
+                let found = crate::whole_audio::check_now(path, rig.library(), args.test_modules);
+                let library = CheckedLibrary::new(rig.library(), Some(found));
+                let read = Loaded::read(config, args.test_modules, Source::File(path), &library);
+                loaded = read.unwrap_or_else(|e| {
+                    status = e;
+                    empty()
+                });
+            } else {
+                // It opens once the audio it links was checked.
+                checks = Some(path.clone());
+                loaded = empty();
+            }
+        }
+        loaded.log();
         loaded.audio_store = loaded.audio_store.with_encoded(encoded);
         let (mut app, buffer_note) = Self::assemble_with_startup_note(output, sample_rate, loaded, 1, &args, rig, true);
         let preserve_session_warning = buffer_note.is_some() && app.alerts.severity() != alerts::Severity::Normal;
@@ -110,6 +133,9 @@ impl App {
             app.alerts.error(alerts::Cause::File, status);
         }
         app.run_files.start_autosave(session_folder);
+        if let Some(path) = checks {
+            app.open_path(&path);
+        }
         app.recovery_offer = offer.map(|orphan| crate::dialogs::RecoveryOffer::new(orphan, &args));
         if !notes.is_empty() {
             let notes = notes.join(" ");
@@ -154,11 +180,13 @@ impl App {
     pub(crate) fn restored(&mut self, state: recovery::FileState, orphan: recovery::Orphan, asked_for: &Source<'_>) {
         // A save to the same file may delete what it no longer uses there, when
         // the copy has all of its audio. What it lacks may be in that file's folder only.
+        let mut to_check = None;
         if let recovery::FileState::Unchanged(path) = &state
-            && orphan.is_complete()
+            && let Some(files) = orphan.files_to_check()
             && let Ok(patch) = crate::patch_file::load(path)
         {
-            self.session.audio.store.opened(&patch, path);
+            self.session.audio.store.opened_unchecked(&patch, path);
+            to_check = Some(files);
         }
         self.session.document.restore(state);
         // Nothing on disk holds this patch.
@@ -184,6 +212,9 @@ impl App {
             }
         }
         self.run_files.adopt(orphan);
+        if let Some(files) = to_check {
+            self.check_restored(files);
+        }
         // This session's own copy, at once: the orphan goes when it is on disk.
         self.autosave(Instant::now());
     }
@@ -240,6 +271,7 @@ impl App {
             session,
             run_files: document::RunFiles::default(),
             copied: crate::clipboard::Copied::default(),
+            checks: crate::whole_audio::Checks::default(),
             right_tab: matrix::Tab::default(),
             focus: None,
             updates: 0,
@@ -353,6 +385,13 @@ impl App {
 }
 
 impl Loaded {
+    /// Writes what loaded differently to the terminal, once the patch is taken.
+    pub(crate) fn log(&self) {
+        for note in &self.notes {
+            crate::terminal::line(note);
+        }
+    }
+
     /// What the status line says about this load, if anything.
     pub(crate) fn status(&self) -> String {
         crate::file_commands::join_notes(&self.notes)
@@ -465,9 +504,6 @@ impl Loaded {
             .into_iter()
             .filter_map(|(id, original)| positions.get(&id).copied().map(|initial| (id, (original, initial))))
             .collect();
-        for note in &notes {
-            eprintln!("loom-app: {note}");
-        }
         Ok(Self {
             controller,
             hierarchy,

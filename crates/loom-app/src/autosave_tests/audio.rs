@@ -2,6 +2,7 @@
 //! recovery copy).
 
 use super::*;
+use crate::dialogs::fake::hold_work;
 use crate::recovery::tests::sessions;
 use loom_core::ModuleId;
 use std::path::Path;
@@ -279,6 +280,95 @@ fn a_whole_copy_may_clean_up() {
         assert_eq!(names.contains(&"a-6-audio.1.flac".to_string()), lost, "{names:?}");
         app.run_files.finish();
     }
+}
+
+/// A song whose crashed session took module 6 out, and has audio of its own in
+/// module 7. A whole copy may delete module 6's file.
+fn crash_with_audio(tmp: &Path) -> PathBuf {
+    let path = song(tmp);
+    let mut app = boot(tmp, Some(path), Choice::NotNow);
+    app.session
+        .controller
+        .add_module_with_id(ModuleId(7), "test.data")
+        .unwrap();
+    app.commit();
+    app.audio_chosen(ModuleId(7), 0, kick(tmp));
+    let _ = app.send(Message::Tick);
+    delete_module(&mut app);
+    keep(&mut app)
+}
+
+/// A restore reads whole files off the UI thread. A save before that check ends
+/// deletes nothing, and one after it cleans up.
+#[test]
+fn a_save_before_the_check_deletes_nothing() {
+    let tmp = TempDir::new("recover-unchecked");
+    crash_with_audio(&tmp);
+    let old = tmp.join("Song.audio/a-6-audio.1.flac");
+    let held = hold_work();
+    let mut app = boot(&tmp, None, Choice::Restore);
+    assert!(app.save(), "{}", app.alerts.status());
+    assert!(old.exists(), "before the check");
+    while app.run_held_work(0) {}
+    drop(held);
+    assert!(app.save(), "{}", app.alerts.status());
+    assert!(!old.exists(), "after the check");
+    app.run_files.finish();
+}
+
+/// What the check finds counts, not what was there at the restore.
+#[test]
+fn a_copy_damaged_before_its_check_may_not_clean_up() {
+    let tmp = TempDir::new("recover-check-damaged");
+    let crashed = crash_with_audio(&tmp);
+    let old = tmp.join("Song.audio/a-6-audio.1.flac");
+    let held = hold_work();
+    let mut app = boot(&tmp, None, Choice::Restore);
+    fs::write(crashed.join("patch.audio/a-7-audio.1.flac"), "RIFF").unwrap();
+    while app.run_held_work(0) {}
+    drop(held);
+    assert!(app.save(), "{}", app.alerts.status());
+    assert!(old.exists());
+    app.run_files.finish();
+}
+
+/// The song's files are known as they were at the restore. One that another
+/// program changes during the check is not this patch's, and stays.
+#[test]
+fn a_file_changed_during_the_check_stays() {
+    let tmp = TempDir::new("recover-check-changed");
+    crash_with_audio(&tmp);
+    let old = tmp.join("Song.audio/a-6-audio.1.flac");
+    let held = hold_work();
+    let mut app = boot(&tmp, None, Choice::Restore);
+    fs::write(&old, "of another program").unwrap();
+    while app.run_held_work(0) {}
+    drop(held);
+    assert!(app.save(), "{}", app.alerts.status());
+    assert_eq!(fs::read_to_string(&old).unwrap(), "of another program");
+    app.run_files.finish();
+}
+
+/// The recovered copy stays until its check ends, also when the new session has
+/// a copy of its own by then.
+#[test]
+fn the_recovered_copy_stays_until_its_check_ends() {
+    let tmp = TempDir::new("recover-check-copy");
+    let crashed = crash_with_audio(&tmp);
+    let held = hold_work();
+    let mut app = boot(&tmp, None, Choice::Restore);
+    assert_eq!(held.len(), 2, "the check, and the audio of the slot");
+    assert!(app.run_held_work(1));
+    let node = app.session.controller.graph().node(ModuleId(7)).unwrap();
+    assert!(node.data(0).unwrap().buffer().is_some(), "the slot has its audio");
+    let new = keep(&mut app);
+    assert_eq!(listing(&new.join("patch.audio")), ["a-7-audio.1.flac"]);
+    assert!(crashed.exists(), "before the check");
+    while app.run_held_work(0) {}
+    drop(held);
+    keep(&mut app);
+    assert!(!crashed.exists(), "after the check");
+    app.run_files.finish();
 }
 
 /// A file this version cannot read is carried as it is: from the crashed

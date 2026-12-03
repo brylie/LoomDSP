@@ -197,6 +197,16 @@ impl App {
         }
     }
 
+    /// Answers the `open` that `call` is, which has ended.
+    pub(crate) fn answer_opened(&mut self, call: Call, opened: bool) {
+        let then = if opened {
+            Then::AfterDraw(Step::Answer(Ok(Map::new())))
+        } else {
+            Then::Now(Err(self.alerts.status().to_string()))
+        };
+        self.control_then(call, then);
+    }
+
     /// Answers `call` now, or queues it to answer once it is drawn.
     fn control_then(&mut self, call: Call, then: Then) {
         let then = match then {
@@ -215,6 +225,7 @@ impl App {
                 step,
             }),
             Then::AfterMessages(_) => unreachable!("read above"),
+            Then::AfterCheck => self.checks.hold(call),
         }
     }
 
@@ -396,11 +407,11 @@ impl App {
                 Ok(Map::new())
             }
             Command::Open { path, .. } => {
-                if self.open_path(&path) {
-                    Ok(Map::new())
-                } else {
-                    Err(self.alerts.status().to_string())
+                let opened = self.open_path(&path);
+                if self.checks.is_waiting() {
+                    return (Then::AfterCheck, sent);
                 }
+                opened.then(Map::new).ok_or_else(|| self.alerts.status().to_string())
             }
             Command::Save { path, .. } => {
                 // A draft commits first, and one that cannot stops the save,

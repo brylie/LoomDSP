@@ -82,3 +82,33 @@ fn only_unknown_modules_are_a_warning() {
         LoadLevel::Note
     );
 }
+
+/// What a message about a linked item names has no hidden character. The same
+/// text goes to the window, a screen reader, the control channel, and stderr.
+#[test]
+fn linked_items_are_named_with_no_hidden_character() {
+    let (name, path) = ("Sam\u{202e}pler".to_string(), "Sam\u{1b}pler\u{200b}.ron".to_string());
+    let notes = [
+        LoadWarning::LibraryRefreshed {
+            names: vec![name.clone()],
+        },
+        LoadWarning::LibraryMissing {
+            name: name.clone(),
+            path: path.clone(),
+        },
+        LoadWarning::LibraryUnreadable {
+            name,
+            path,
+            reason: "its \u{feff}audio\u{2028}".to_string(),
+        },
+    ];
+    let said: Vec<String> = notes.iter().map(ToString::to_string).collect();
+    assert_eq!(
+        said,
+        [
+            "Updated from the library: Sampler.",
+            "Sampler: the library file \"Sampler.ron\" is missing, so its stored copy is used.",
+            "Sampler: the library file \"Sampler.ron\" does not load (its audio), so its stored copy is used.",
+        ]
+    );
+}

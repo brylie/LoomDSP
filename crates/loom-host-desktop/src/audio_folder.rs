@@ -69,6 +69,9 @@ pub struct AudioStore {
     /// Files a clean-up may delete: what this store wrote, and what the patch
     /// used when it was opened.
     owned: BTreeMap<PathBuf, Stamp>,
+    /// Files that may be [`AudioStore::owned`], once a check says so. Until then
+    /// nothing is cleaned up.
+    unchecked: Option<BTreeMap<PathBuf, Stamp>>,
     /// Files a clean-up leaves for a later one: the undo history names them.
     kept: BTreeSet<PathBuf>,
     /// Where audio is in its encoded form, for the whole app.
@@ -263,6 +266,24 @@ impl AudioStore {
         });
     }
 
+    /// As [`AudioStore::opened`], for a patch that a recovery copy of its own was
+    /// restored in place of. A later save cleans up nothing until
+    /// [`AudioStore::checked`] says what a check of that copy found. The files
+    /// count as they are now, so one that changes meanwhile is never deleted.
+    pub fn opened_unchecked(&mut self, patch: &Patch, path: &Path) {
+        let mut found = Self::default();
+        found.opened(patch, path);
+        self.unchecked = Some(found.owned);
+    }
+
+    /// Ends the wait of [`AudioStore::opened_unchecked`]. Only when `whole` may
+    /// the files of then be deleted.
+    pub fn checked(&mut self, whole: bool) {
+        for (path, stamp) in self.unchecked.take().filter(|_| whole).into_iter().flatten() {
+            self.owned.entry(path).or_insert(stamp);
+        }
+    }
+
     /// Leaves `files` in place at the next saves, until this is called again.
     pub fn keep(&mut self, files: BTreeSet<PathBuf>) {
         self.kept = files.iter().map(|file| file_as_spelled(file)).collect();
@@ -375,7 +396,7 @@ impl AudioStore {
                 // now, and nowhere else. Audio a recovery copy could not write
                 // is in none of its files, and may need the room.
                 let all_written = saving.report.unwritten.is_empty() || purpose == Purpose::Recovery;
-                if saving.report.left_behind.is_empty() && all_written {
+                if saving.report.left_behind.is_empty() && all_written && saving.store.unchecked.is_none() {
                     saving.clean_up(&parent, &mut patch);
                 }
                 Ok(saving.report)

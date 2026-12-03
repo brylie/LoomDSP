@@ -528,6 +528,7 @@ fn open(patch: Patch, motion: ReducedMotion) -> Result<App, String> {
     // The caller has checked that the module may be drawn, so the test
     // modules can load.
     let loaded = Loaded::read(config, true, Source::Recovered(Box::new(patch)), &NoLibrary)?;
+    loaded.log();
     let mut rig = settings::Rig::empty();
     let mut preferences = rig.store.saved().clone();
     preferences.reduced_motion = motion;

@@ -24,7 +24,7 @@ use std::time::SystemTime;
 mod check;
 mod decode;
 mod digest;
-pub use check::AudioCheck;
+pub use check::{AudioCheck, WholeAudio};
 use decode::{Facts, Formats, Reader, Stoppable};
 pub use digest::Digest;
 use digest::Digesting;

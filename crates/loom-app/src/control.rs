@@ -312,6 +312,8 @@ pub(crate) enum Then {
     /// what they changed, then waits for the draw as `AfterDraw` does. An
     /// error is answered at once.
     AfterMessages(Later),
+    /// Once what waits for a check of audio files is done (`whole_audio.rs`).
+    AfterCheck,
 }
 
 /// An answer read from the app once a command's UI messages have run.

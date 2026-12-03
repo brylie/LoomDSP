@@ -216,3 +216,21 @@ fn no_two_patches_share_a_folder() {
         assert!(folder_is_allowed(folder), "{folder:?}");
     }
 }
+
+/// A name in a message has no character that cannot be seen, that changes the
+/// direction of text, or that commands a terminal, and is cut when it is long.
+#[test]
+fn a_shown_name_hides_nothing() {
+    let hidden = ('\u{202a}'..='\u{202e}')
+        .chain('\u{2066}'..='\u{2069}')
+        .chain('\u{200b}'..='\u{200f}')
+        .chain(['\u{2028}', '\u{2029}', '\u{feff}', '\u{1b}', '\n', '\u{7}']);
+    for c in hidden {
+        assert_eq!(shown(&format!("a{c}b")), "ab", "{c:?}");
+        assert_eq!(visible(&format!("a{c}b")), "ab", "{c:?}");
+    }
+    assert_eq!(shown("Ääni, 音.flac"), "Ääni, 音.flac");
+    let long = "x".repeat(100);
+    assert_eq!(shown(&long), "x".repeat(80) + "…");
+    assert_eq!(visible(&long), long);
+}

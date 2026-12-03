@@ -91,14 +91,9 @@ fn step_audio() -> bool {
     })
 }
 
+/// Runs a command, and returns its answer.
 fn run(app: &mut App, line: &str) -> Answer {
-    let command: Command = serde_json::from_str(line).unwrap();
-    let (sender, receiver) = std::sync::mpsc::channel();
-    let call = Call {
-        command,
-        reply: Reply(Arc::new(Mutex::new(Some(sender)))),
-    };
-    let _ = app.send(Message::Control(call));
+    let receiver = start(app, line);
     // As the window would: answers wait for the change to be drawn, and
     // a `cc` for the engine to take it. Frames come about 60 a second.
     for _ in 0..u32::from(FRAMES_BEFORE_ANSWER) + u32::from(FRAMES_FOR_ENGINE) {
@@ -111,6 +106,18 @@ fn run(app: &mut App, line: &str) -> Answer {
         }
     }
     receiver.try_recv().expect("answered after drawing")
+}
+
+/// Sends a command, whose answer comes later.
+fn start(app: &mut App, line: &str) -> std::sync::mpsc::Receiver<Answer> {
+    let command: Command = serde_json::from_str(line).unwrap();
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let call = Call {
+        command,
+        reply: Reply(Arc::new(Mutex::new(Some(sender)))),
+    };
+    let _ = app.send(Message::Control(call));
+    receiver
 }
 
 /// In the runtime, a command waiting to be drawn asks for the frame after
@@ -1097,6 +1104,53 @@ fn the_open_command_opens_an_example_as_a_copy() {
     run(&mut app, &line).unwrap();
     assert!(app.session.document.file().is_none());
     assert_eq!(app.ui_snapshot().title, "subtractive (example) - LoomDSP");
+}
+
+/// `open` answers once the patch is open, or is not, also when its audio has to be
+/// checked first. One that another takes the place of fails.
+#[test]
+fn the_open_command_answers_after_the_check() {
+    use crate::whole_audio::tests::{empty_app, library};
+
+    /// The answer, once frames were shown. Nothing here waits for the engine.
+    fn drawn(app: &mut App, receiver: &std::sync::mpsc::Receiver<Answer>) -> Answer {
+        for _ in 0..FRAMES_BEFORE_ANSWER {
+            let _ = app.send(Message::ControlFrame(Instant::now()));
+        }
+        receiver.try_recv().expect("answered after drawing")
+    }
+
+    let dir = library("control-open");
+    let mut app = empty_app(&dir);
+    let path = dir.join("Linked.ron");
+    let line = serde_json::json!({ "cmd": "open", "path": path }).to_string();
+    let held = crate::dialogs::fake::hold_work();
+    let first = start(&mut app, &line);
+    let second = start(&mut app, &line);
+    assert_eq!(
+        first.try_recv(),
+        Ok(Err("another patch took its place".to_string())),
+        "a newer one"
+    );
+    assert!(app.run_held_work(1));
+    drawn(&mut app, &second).unwrap();
+    assert_eq!(app.session.document.file(), Some(&*path));
+
+    // A patch that does not load by then.
+    while app.run_held_work(0) {}
+    let third = start(&mut app, &line);
+    std::fs::write(&path, "Patch(").unwrap();
+    assert!(third.try_recv().is_err(), "not yet");
+    assert!(app.run_held_work(0));
+    let why = drawn(&mut app, &third).unwrap_err();
+    assert!(why.starts_with("Could not open the patch"), "{why}");
+
+    // New takes its place too.
+    std::fs::write(&path, crate::audio_data::tests::sampler_host(true, 1)).unwrap();
+    let fourth = start(&mut app, &line);
+    start(&mut app, r#"{"cmd":"new"}"#);
+    assert!(fourth.try_recv().unwrap().is_err());
+    drop(held);
 }
 
 /// `panic` and `toolbar` with `button: "panic"` run panic, also with no

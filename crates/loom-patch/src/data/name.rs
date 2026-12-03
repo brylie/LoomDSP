@@ -102,11 +102,17 @@ pub fn is_hidden(c: char) -> bool {
 /// characters, and cut when it is long.
 pub fn shown(text: &str) -> String {
     const MOST: usize = 80;
-    let mut shown: String = text.chars().filter(|&c| !is_hidden(c)).take(MOST).collect();
+    let mut shown: String = visible(text).chars().take(MOST).collect();
     if text.chars().count() > MOST {
         shown.push('…');
     }
     shown
+}
+
+/// As [`shown`], but whole: a path, whose end says which file it is, or a message
+/// of another part.
+pub fn visible(text: &str) -> String {
+    text.chars().filter(|&c| !is_hidden(c)).collect()
 }
 
 /// Whether Windows keeps this name for a device, whatever follows the dot.

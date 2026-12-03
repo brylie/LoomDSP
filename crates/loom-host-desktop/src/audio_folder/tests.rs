@@ -324,6 +324,25 @@ fn save_deletes_only_what_it_wrote() {
     assert!(names(&folder).contains(&"a-6-table.9.flac".to_string()));
 }
 
+/// After a restore nothing is deleted until its check ends, and then only files
+/// that were there at the restore, when the copy was whole.
+#[test]
+fn a_restored_patch_cleans_up_after_its_check() {
+    for whole in [true, false] {
+        let (dir, path) = home("Song.ron");
+        let file = dir.path().join("Song.audio/a-6-audio.1.flac");
+        let saved = song(&audio(0.1));
+        save(&mut AudioStore::default(), &saved, &path);
+        let mut store = AudioStore::default();
+        store.opened_unchecked(&load(&path).unwrap(), &path);
+        save(&mut store, &patch("modules: []", &[]), &path);
+        assert!(file.exists(), "before the check");
+        store.checked(whole);
+        save(&mut store, &patch("modules: []", &[]), &path);
+        assert_eq!(file.exists(), !whole);
+    }
+}
+
 /// The folder goes with its last file.
 #[test]
 fn an_empty_folder_goes() {

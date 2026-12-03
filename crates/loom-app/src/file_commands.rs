@@ -5,17 +5,34 @@ use crate::dialogs::Waiting;
 use crate::overlays::Overlay;
 use crate::question::{AfterDiscard, Answer, Kind, Message as QuestionMessage, Question};
 use crate::session::{PatchSession, Started};
+use crate::whole_audio::{CheckedLibrary, Request};
 use crate::{App, Args, FileAction, Loaded, Source, alerts, bench, control, files, settings};
 use loom_core::EngineConfig;
+use loom_host_desktop::audio_file::WholeAudio;
 use loom_host_desktop::audio_folder::{LeftBehind, Purpose};
 use loom_host_desktop::patch_file::PatchFileError;
 use loom_patch::Patch;
+use loom_patch::data::name::visible;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 /// The status bar text when Save to library is asked with no sub-patch to
 /// save: at the top level, or on a tile that is not one.
 pub(crate) const SAVE_TO_LIBRARY_INSIDE: &str = "Save to library works on a sub-patch: open one, or use its tile menu";
+
+/// Why a patch did not take the place of the open one.
+enum Refused {
+    /// The reason, as the player reads it.
+    Why(String),
+    /// The audio that it links is checked first (`whole_audio.rs`).
+    NeedsCheck,
+}
+
+impl From<String> for Refused {
+    fn from(why: String) -> Self {
+        Self::Why(why)
+    }
+}
 
 impl App {
     /// The name of the patch as the title shows it, without the mark.
@@ -43,9 +60,10 @@ impl App {
         let patch = self.current_patch();
         match self.save_with_audio(patch.clone(), &path) {
             Ok(left_behind) => {
+                self.checks.saved();
                 self.alerts.clear(alerts::Cause::File);
                 self.run_files.left_behind(&left_behind);
-                self.say_saved(format!("saved {}", path.display()), left_behind);
+                self.say_saved(format!("saved {}", visible(&path.display().to_string())), left_behind);
                 self.session.audio.store.patch_saved(&patch);
                 self.session.document.saved(path, patch);
                 self.session.edits.history.mark_saved();
@@ -326,7 +344,7 @@ impl App {
     }
 
     /// Does what was asked for, now that unsaved changes are dealt with.
-    fn proceed(&mut self, next: AfterDiscard) {
+    pub(crate) fn proceed(&mut self, next: AfterDiscard) {
         match next {
             AfterDiscard::New => {
                 self.replace_with_empty_patch();
@@ -376,7 +394,7 @@ impl App {
             QuestionMessage::Escape | QuestionMessage::Move(_) => question.safe_answer(),
         };
         let kind = question.into_kind();
-        match (kind, answer) {
+        let done = match (kind, answer) {
             (Kind::Discard { next, .. }, Answer::Save) => self.save_then(Some(next)),
             (Kind::Discard { next, .. }, Answer::DontSave) => {
                 self.proceed(next);
@@ -387,23 +405,28 @@ impl App {
                 self.write_library_file(&file, &path, &name)
             }
             _ => true,
-        }
+        };
+        // Good for the answer, and not for a later open.
+        self.checks.forget_found();
+        done
     }
 
-    /// Replaces the patch (and its engine) with `source`. If the source does
-    /// not load, the running patch is unchanged.
+    /// Replaces the patch (and its engine) with `source`, which is no file. If
+    /// the source does not load, the running patch is unchanged.
     pub(crate) fn replace(&mut self, source: Source) -> bool {
-        self.replace_reporting(source, |_| {})
+        let replaced = self.try_replace(source);
+        self.report_replaced(replaced, |_| {})
     }
 
     /// A new empty patch, with the same final status for the window and the control channel.
     pub(crate) fn replace_with_empty_patch(&mut self) -> bool {
-        self.replace_reporting(Source::Empty, |app| app.alerts.say("new patch"))
+        let replaced = self.try_replace(Source::Empty);
+        self.report_replaced(replaced, |app| app.alerts.say("new patch"))
     }
 
-    /// Reports a successful replacement, then adds any warning about a superseded drop.
-    fn replace_reporting(&mut self, source: Source, report: impl FnOnce(&mut Self)) -> bool {
-        let message = match self.try_replace(source) {
+    /// Reports a replacement, then adds any warning about a superseded drop.
+    fn report_replaced(&mut self, replaced: Result<bool, String>, report: impl FnOnce(&mut Self)) -> bool {
+        let message = match replaced {
             Ok(skipped_drop) => {
                 report(self);
                 if skipped_drop {
@@ -411,7 +434,9 @@ impl App {
                 }
                 return true;
             }
-            Err(e) => format!("Could not open the patch: {e}. The current patch is unchanged."),
+            Err(e) => visible(&format!(
+                "Could not open the patch: {e}. The current patch is unchanged."
+            )),
         };
         self.show_error(&message);
         self.alerts.error(alerts::Cause::File, message);
@@ -422,6 +447,18 @@ impl App {
     /// it cannot: the caller words why, as a restore does (`dialogs.rs`).
     /// On success, returns whether the replacement discarded a pending drop.
     pub(crate) fn try_replace(&mut self, source: Source) -> Result<bool, String> {
+        // Only a file follows the library, and [`App::open_path`] opens those.
+        // With nothing found, no check is asked for.
+        let library = CheckedLibrary::new(self.rig.library(), Some(WholeAudio::default()));
+        self.try_replace_with(source, &library)
+            .map_err(|refused| match refused {
+                Refused::Why(why) => why,
+                Refused::NeedsCheck => "its library items were not checked".to_string(),
+            })
+    }
+
+    /// [`App::try_replace`], for a patch that may link what is in `library`.
+    fn try_replace_with(&mut self, source: Source, library: &CheckedLibrary) -> Result<bool, Refused> {
         // Choosing the device does not start a stream, so the old patch keeps
         // playing. The engine is built at the rate of the device that will
         // play it.
@@ -441,7 +478,7 @@ impl App {
         };
         // Playing now and no device to play on afterwards: keep what plays.
         if let (Err(e), true) = (&output, self.session.engine.stream.is_playing()) {
-            return Err(format!("the audio device is not available ({e})"));
+            return Err(format!("the audio device is not available ({e})").into());
         }
         let sample_rate = output
             .as_ref()
@@ -451,7 +488,11 @@ impl App {
             output_safety: self.session.engine.stream.output_safety(),
             ..EngineConfig::with_sample_rate(sample_rate)
         };
-        let mut loaded = Loaded::read(config, self.test_modules, source, &self.rig.library())?;
+        let mut loaded = Loaded::read(config, self.test_modules, source, library)?;
+        if library.needs_check() {
+            return Err(Refused::NeedsCheck);
+        }
+        loaded.log();
         // The history goes with its patch. What the last copy holds stays.
         let encoded = self.session.audio.store.encoded().clone();
         loaded.audio_store = loaded.audio_store.with_encoded(encoded);
@@ -493,9 +534,10 @@ impl App {
                 }
             };
             self.sync_audio_input();
-            return Err(format!("the replacement audio stream failed ({reason}). {state}"));
+            return Err(format!("the replacement audio stream failed ({reason}). {state}").into());
         }
         self.generation = generation;
+        self.checks.stop();
         self.alerts.begin_patch(status);
         // Goes last, as the threads of the old engine's watchers end with it.
         let old = std::mem::replace(&mut self.session, session);
@@ -606,24 +648,56 @@ impl App {
 
     /// Opens the patch at `path` in place of this one, and says so in the
     /// status bar, with any notes about what loaded differently.
+    /// False also when it first waits for a check of the audio that it links
+    /// (module-data.md, Whole files).
     pub(crate) fn open_path(&mut self, path: &std::path::Path) -> bool {
-        self.open_file(path, |_| {})
+        self.open_file(path, AfterDiscard::OpenPath(path.to_path_buf()), |_| {})
     }
 
-    /// Opens a file and completes the caller's work before the pending drop warning.
-    fn open_file(&mut self, path: &Path, after_open: impl FnOnce(&mut Self)) -> bool {
-        self.replace_reporting(Source::File(path), |app| {
+    /// Opens a file and completes the caller's work before the pending drop
+    /// warning. `next` opens it again, after a check.
+    fn open_file(&mut self, path: &Path, next: AfterDiscard, after_open: impl FnOnce(&mut Self)) -> bool {
+        let library = self.library_to_open(path);
+        // It takes the place of one that waits.
+        self.checks.drop_waiting();
+        let replaced = match self.try_replace_with(Source::File(path), &library) {
+            Ok(skipped_drop) => Ok(skipped_drop),
+            Err(Refused::Why(why)) => Err(why),
+            Err(Refused::NeedsCheck) => {
+                self.wait_for_check(Request::Open {
+                    path: path.to_path_buf(),
+                    next,
+                });
+                return false;
+            }
+        };
+        self.report_replaced(replaced, |app| {
             app.say_opened(path);
             app.remember_current();
             after_open(app);
         })
     }
 
+    /// Opens the patch at `path` for a command of the control channel, and
+    /// answers it, now or once the patch has opened.
+    pub(crate) fn open_for_call(&mut self, call: control::Call, path: &Path) {
+        let opened = self.open_path(path);
+        if self.checks.is_waiting() {
+            self.checks.hold(call);
+        } else {
+            self.answer_opened(call, opened);
+        }
+    }
+
     /// Opens a dropped patch. Overlays close only once it has opened, so
     /// Cancel changes nothing. When others came with it, the status says so
     /// and keeps any notes about what loaded differently.
     fn open_dropped(&mut self, path: &Path, several: bool) {
-        self.open_file(path, |app| {
+        let next = AfterDiscard::OpenDropped {
+            path: path.to_path_buf(),
+            several,
+        };
+        self.open_file(path, next, |app| {
             if app.overlays.preferences().is_some() {
                 app.preferences(settings::Message::Close);
             }
@@ -852,14 +926,15 @@ impl App {
             .and_then(|()| self.save_with_audio(file.clone(), target).map_err(|e| e.to_string()));
         match written {
             Ok(left_behind) => {
+                self.checks.saved();
                 self.alerts.clear(alerts::Cause::File);
-                self.say_saved(format!("saved {name} to {}", target.display()), left_behind);
+                self.say_saved(visible(&format!("saved {name} to {}", target.display())), left_behind);
                 // A new or changed item shows in the slots' Swap lists.
                 self.refresh_library_items();
                 true
             }
             Err(e) => {
-                let message = format!("Could not save {name} to \"{}\": {e}.", target.display());
+                let message = visible(&format!("Could not save {name} to \"{}\": {e}.", target.display()));
                 self.show_error(&message);
                 self.alerts.error(alerts::Cause::File, message);
                 false
@@ -888,10 +963,11 @@ pub(crate) fn join_notes(notes: &[loom_patch::LoadWarning]) -> String {
 /// `opened <path>`, followed by the load notes when there are any, so a note
 /// about what loaded differently stays in view.
 pub(crate) fn opened_status(path: &std::path::Path, notes: &[loom_patch::LoadWarning]) -> String {
+    let path = visible(&path.display().to_string());
     if notes.is_empty() {
-        format!("opened {}", path.display())
+        format!("opened {path}")
     } else {
-        format!("opened {}: {}", path.display(), join_notes(notes))
+        format!("opened {path}: {}", join_notes(notes))
     }
 }
 

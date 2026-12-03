@@ -4,6 +4,7 @@ use loom_test::TempDir;
 use std::cell::Cell;
 use std::fs;
 use std::io::{self, Cursor, SeekFrom};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// A mono FLAC file of 16 bits with this many frames, of noise: each takes about
 /// two bytes.
@@ -155,6 +156,42 @@ fn a_file_is_read_once() {
         assert!(check.is_whole(dir.path(), "Song.audio/a.flac"));
     }
     assert!(!check.is_whole(dir.path(), "Song.audio/b.flac"));
+}
+
+/// A check stops between two blocks once it is asked to, and the file it read is
+/// not whole.
+#[test]
+fn a_check_stops_between_blocks() {
+    let file = flac(8_000, 400_000);
+    let asked = Arc::new(AtomicUsize::new(0));
+    let count = Arc::clone(&asked);
+    let found = WholeAudio::default();
+    let mut stopping = AudioCheck::filling(found.clone(), move || count.fetch_add(1, Ordering::Relaxed) >= 3);
+    let size = file.len() as u64;
+    let (result, read) = check(&mut stopping, file.clone(), size);
+    assert!(result.is_err());
+    assert!(read < file.len() / 4, "{read} bytes of {}", file.len());
+
+    let dir = folder(&file);
+    assert!(!stopping.is_whole(dir.path(), "Song.audio/a.flac"));
+    assert_eq!(found.get(dir.path(), "Song.audio/a.flac"), Some(false));
+}
+
+/// Another thread reads what a check found so far. It knows nothing of a file that
+/// the check did not see.
+#[test]
+fn what_was_found_is_seen_while_the_check_runs() {
+    let dir = folder(&flac(8_000, 8));
+    let found = WholeAudio::default();
+    let mut check = AudioCheck::filling(found.clone(), || false);
+    let before = found.so_far();
+    assert!(check.is_whole(dir.path(), "Song.audio/a.flac"));
+    assert!(!check.is_whole(dir.path(), "Song.audio/b.flac"));
+    assert_eq!(found.get(dir.path(), "Song.audio/a.flac"), Some(true));
+    assert_eq!(found.get(dir.path(), "Song.audio/b.flac"), Some(false));
+    assert_eq!(found.get(dir.path(), "Song.audio/c.flac"), None);
+    assert_eq!(found.get(Path::new("/x"), "Song.audio/a.flac"), None);
+    assert_eq!(before.get(dir.path(), "Song.audio/a.flac"), None);
 }
 
 /// A bug in the reader is an answer, not a crash, and the next file is still
