@@ -316,6 +316,8 @@ pub(crate) struct FileKinds<'a> {
     /// Its definitions.
     table: &'a BTreeMap<String, SubPatch>,
     indexes: Indexes<'a>,
+    /// Where each module is in its level, by the level's first module.
+    places: RefCell<HashMap<*const PatchModule, HashMap<u32, usize>>>,
 }
 
 impl<'a> FileKinds<'a> {
@@ -325,7 +327,25 @@ impl<'a> FileKinds<'a> {
             registry,
             table,
             indexes: Indexes::default(),
+            places: RefCell::default(),
         }
+    }
+
+    /// The module `id` of `level`. A file can have thousands, so the search
+    /// is built once for a level. The table and its levels are borrowed for
+    /// as long as this is, so a level stays where it is.
+    fn module(&self, level: &'a [PatchModule], id: u32) -> Option<&'a PatchModule> {
+        let mut places = self.places.borrow_mut();
+        let of_level = places.entry(level.as_ptr()).or_insert_with(|| {
+            look(level.len());
+            let mut first = HashMap::new();
+            for (index, module) in level.iter().enumerate() {
+                first.entry(module.id).or_insert(index);
+            }
+            first
+        });
+        look(1);
+        of_level.get(&id).and_then(|index| level.get(*index))
     }
 }
 
@@ -340,7 +360,7 @@ impl<'a> ItemKinds for FileKinds<'a> {
                 .resolve(MEMBER_KIND)
                 .map_or(Behind::Nothing, Behind::Module);
         }
-        let Some(module) = level.iter().find(|m| m.id == exposed.module) else {
+        let Some(module) = self.module(level, exposed.module) else {
             return Behind::Nothing;
         };
         let key = module.subpatch.as_deref();

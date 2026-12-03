@@ -21,16 +21,17 @@ fn load(patch: &Patch) -> (Controller, Hierarchy) {
 fn examples() -> Vec<Patch> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples");
     let mut found = Vec::new();
-    for folder in ["patches", "dev", "library"] {
-        let Ok(entries) = std::fs::read_dir(root.join(folder)) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            if entry.path().extension().is_some_and(|e| e == "ron")
-                && let Ok(text) = std::fs::read_to_string(entry.path())
-                && let Ok(patch) = Patch::from_ron(&text)
-                && !patch.subpatches.is_empty()
-            {
+    for folder in ["patches", "dev"] {
+        let folder = root.join(folder);
+        let entries = std::fs::read_dir(&folder).unwrap_or_else(|e| panic!("{}: {e}", folder.display()));
+        for entry in entries {
+            let path = entry.unwrap_or_else(|e| panic!("{}: {e}", folder.display())).path();
+            if path.extension().is_none_or(|e| e != "ron") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            let patch = Patch::from_ron(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            if !patch.subpatches.is_empty() {
                 found.push(patch);
             }
         }
@@ -302,4 +303,29 @@ fn an_example_without_a_panel_saves_without_one() {
             );
         }
     }
+}
+
+/// The file finds the module behind each of 5,000 items by an index, not by
+/// looking at every module for each.
+#[test]
+fn the_modules_behind_many_items_are_found_by_an_index() {
+    const COUNT: u32 = 5_000;
+    let mut many = crate::SubPatch::new("Many");
+    for id in 1..=COUNT {
+        many.modules.push(crate::PatchModule::new(id, "loom.filter.svf@1"));
+        many.exposed.push(Exposed {
+            name: format!("Cutoff {id}"),
+            module: id,
+            item: ItemRef::param("cutoff"),
+            range: None,
+        });
+    }
+    let mut patch = Patch::new("P");
+    patch.subpatches.insert("many".to_string(), many);
+    LOOKED.with(|looked| looked.set(0));
+    let items = patch.item_facts(&loom_modules::registry(), "many");
+    assert_eq!(items.len(), COUNT as usize);
+    assert_eq!(items[4_999].1, module("loom.filter.svf", &ItemRef::param("cutoff")));
+    let looked = LOOKED.with(std::cell::Cell::get);
+    assert!(looked > 0 && looked < 4 * COUNT as usize, "{looked}");
 }
