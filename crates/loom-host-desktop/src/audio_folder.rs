@@ -9,14 +9,15 @@
 //! `docs/learn/audio-in-patches.md`.
 
 use crate::audio_file::{LoadError, Stamp, check_folder, open_named};
+use crate::durable;
 use crate::patch_file::PatchFileError;
 use loom_core::{Buffer, Samples};
 use loom_patch::data::{DataPlace, PatchData, name};
 use loom_patch::{Patch, PatchModule};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs::{File, OpenOptions};
 use std::hash::{BuildHasher, Hasher};
-use std::io::{self, BufWriter, Read, Write};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Weak};
 
@@ -24,6 +25,15 @@ use std::sync::{Arc, Weak};
 const MAX_COPY: u64 = 512 << 20;
 /// Most bytes copied as they are in one save.
 const MAX_COPIES: u64 = 1 << 30;
+/// Highest number a file is given. A higher one in a name is not counted from,
+/// so no file a stranger put in the folder can end the numbering.
+const MAX_NUMBER: u32 = 1_000_000;
+/// Numbers tried when another program takes each one first.
+const MAX_TRIES: usize = 100;
+/// Frames written at once.
+const CHUNK_FRAMES: usize = 16_384;
+/// Bytes before the samples in a file [`write_wav`] makes.
+const HEADER_BYTES: u32 = 58;
 
 /// A file this store knows, as it was then.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -62,7 +72,47 @@ pub struct LeftBehind {
     /// Its name in the patch.
     pub file: String,
     /// Why.
-    pub reason: LoadError,
+    pub reason: LeftReason,
+}
+
+/// Why a file could not be brought along.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LeftReason {
+    /// It could not be opened.
+    Unreadable(LoadError),
+    /// It is larger than [`MAX_COPY`].
+    TooLarge,
+    /// This save copied [`MAX_COPIES`] with it.
+    TooMuch,
+    /// It is named in text whose name cannot be changed.
+    Unnamed,
+    /// The copy could not be written.
+    Unwritten(AudioProblem),
+}
+
+impl std::fmt::Display for LeftReason {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Unreadable(error) => error.fmt(f),
+            Self::TooLarge => f.write_str("it is larger than 512 MB"),
+            Self::TooMuch => f.write_str("this save would copy more than 1 GB"),
+            Self::Unnamed => f.write_str("this version cannot rename it"),
+            Self::Unwritten(problem) => problem.fmt(f),
+        }
+    }
+}
+
+impl LeftReason {
+    /// Why a file of `size` bytes is not copied after `copied` others.
+    fn of_size(size: u64, copied: u64) -> Option<Self> {
+        if size > MAX_COPY {
+            Some(Self::TooLarge)
+        } else if copied.saturating_add(size) > MAX_COPIES {
+            Some(Self::TooMuch)
+        } else {
+            None
+        }
+    }
 }
 
 /// How a save treats a disk with no room.
@@ -91,14 +141,57 @@ struct Saving<'a> {
     own: String,
     folder: PathBuf,
     purpose: Purpose,
-    /// Highest number in the folder, once it was looked at.
-    highest: Option<u32>,
+    /// What is in the folder, once it was looked at.
+    there: Option<There>,
     /// Whether this save made the folder.
     made_folder: bool,
     /// Files this save wrote.
     wrote: Vec<PathBuf>,
     copied_bytes: u64,
     report: Saved,
+}
+
+/// What an audio folder holds.
+#[derive(Debug)]
+struct There {
+    /// The highest number to give: [`MAX_NUMBER`].
+    most: u32,
+    /// The number the last new file got, or the highest one found.
+    last: u32,
+    /// Every name, in lower case: some disks do not tell the case apart.
+    names: HashSet<String>,
+}
+
+impl There {
+    /// The next name for `place` that nothing has, with its number.
+    fn next(&self, place: &DataPlace) -> Option<(u32, String)> {
+        // Round again from 1, so that a name always is found.
+        let numbers = (self.last + 1..=self.most).chain(1..=self.last);
+        let mut names = numbers.map(|number| (number, name::file_of(place, number)));
+        names.find(|(_, name)| !self.names.contains(&name.to_ascii_lowercase()))
+    }
+}
+
+/// `folder` with its name as the disk spells it. Some disks find a folder by
+/// another letter case, or by another Unicode spelling, and others do not, so a
+/// patch must name it as it is. A folder that is not there, or is a link, stays as it is.
+fn as_spelled(folder: &Path) -> PathBuf {
+    let spelled = check_folder(folder)
+        .ok()
+        .and_then(|()| std::fs::canonicalize(folder).ok());
+    let name = spelled.as_deref().and_then(Path::file_name).and_then(|n| n.to_str());
+    match name {
+        Some(name) if name::folder_is_allowed(name) => folder.with_file_name(name),
+        _ => folder.to_path_buf(),
+    }
+}
+
+/// `file` with its folder's name as the disk spells it.
+fn file_as_spelled(file: &Path) -> PathBuf {
+    match (file.parent(), file.file_name()) {
+        (Some(folder), Some(name)) => as_spelled(folder).join(name),
+        _ => file.to_path_buf(),
+    }
 }
 
 /// The name of the audio folder of the patch at `path`.
@@ -118,11 +211,12 @@ impl AudioStore {
     /// may delete them when the patch no longer does.
     pub fn opened(&mut self, patch: &Patch, path: &Path) {
         let parent = folder_of(path);
-        let own = folder_name(path);
+        let own = as_spelled(&parent.join(folder_name(path)));
         patch.clone().each_data(|_, _, entry| {
             let Some((file, _)) = entry.file() else { return };
             let Ok((folder, name)) = name::split(&file) else { return };
-            let path = parent.join(folder).join(name);
+            let folder = as_spelled(&parent.join(folder));
+            let path = folder.join(name);
             if folder == own
                 && let Some(stamp) = Stamp::at(&path)
             {
@@ -133,13 +227,13 @@ impl AudioStore {
 
     /// Leaves `files` in place at the next saves, until this is called again.
     pub fn keep(&mut self, files: BTreeSet<PathBuf>) {
-        self.kept = files;
+        self.kept = files.iter().map(|file| file_as_spelled(file)).collect();
     }
 
     /// Notes the file `buffer` was loaded from, when a patch names that file.
     pub fn loaded(&mut self, buffer: &Buffer, path: &Path, stamp: Option<Stamp>) {
         if let Some(stamp) = stamp {
-            self.remember(buffer.source(), path.to_path_buf(), stamp);
+            self.remember(buffer.source(), file_as_spelled(path), stamp);
         }
     }
 
@@ -167,7 +261,9 @@ impl AudioStore {
     }
 
     /// Writes `patch` to `target` with its audio beside it. `write` writes the
-    /// patch itself, between the new audio and the clean-up.
+    /// patch itself, between the new audio and the clean-up. For the player's
+    /// own file, it returns once the patch is on the disk, as the new audio is
+    /// by then: the old audio goes next.
     ///
     /// # Errors
     ///
@@ -181,22 +277,29 @@ impl AudioStore {
         write: impl FnOnce(&Patch) -> Result<(), PatchFileError>,
     ) -> Result<Saved, PatchFileError> {
         let parent = folder_of(target);
-        let own = folder_name(target);
+        let mut own = folder_name(target);
+        let folder = as_spelled(&parent.join(&own));
+        if let Some(spelled) = folder.file_name().and_then(|n| n.to_str()) {
+            own = spelled.to_string();
+        }
         let mut saving = Saving {
-            folder: parent.join(&own),
+            folder,
             store: self,
             own,
             purpose,
-            highest: None,
+            there: None,
             made_folder: false,
             wrote: Vec::new(),
             copied_bytes: 0,
             report: Saved::default(),
         };
         let placed = saving.place_all(&mut patch);
+        if purpose == Purpose::Save && !saving.wrote.is_empty() {
+            durable::sync_folder(&saving.folder);
+        }
         match placed.and_then(|()| write(&patch)) {
             Ok(()) => {
-                saving.clean_up(&mut patch);
+                saving.clean_up(&parent, &mut patch);
                 Ok(saving.report)
             }
             Err(error) => {
@@ -295,7 +398,10 @@ impl Saving<'_> {
                 self.report.unwritten.push(reference);
                 Ok(None)
             }
-            Err(error) => Err(error),
+            Err(reason) => Err(PatchFileError::Audio {
+                folder: self.own.clone(),
+                reason,
+            }),
         }
     }
 
@@ -310,8 +416,13 @@ impl Saving<'_> {
         let Ok((folder, name)) = name::split(&file) else {
             return Ok(());
         };
-        let path = base.join(folder).join(name);
-        if path.parent() == Some(&self.folder) {
+        let in_folder = as_spelled(&base.join(folder));
+        let path = in_folder.join(name);
+        if in_folder == self.folder {
+            // Named as the disk spells the folder, for a disk that cares.
+            if folder != self.own {
+                entry.set_file(&format!("{}/{name}", self.own));
+            }
             return Ok(());
         }
         let known = self.store.copies.get(&path).cloned().unwrap_or_default();
@@ -323,21 +434,26 @@ impl Saving<'_> {
             Ok((_, from)) => from,
             Err(reason) if reason.is_missing() => return Ok(()),
             Err(reason) => {
-                self.leave_behind(path, file, reason);
+                self.leave_behind(path, file, LeftReason::Unreadable(reason));
                 return Ok(());
             }
         };
-        let size = from.metadata().map(|facts| facts.len()).unwrap_or(u64::MAX);
+        let size = match from.metadata() {
+            Ok(facts) => facts.len(),
+            Err(error) => {
+                self.leave_behind(path, file, LeftReason::Unreadable(error.into()));
+                return Ok(());
+            }
+        };
         // Only text whose name can be changed is copied, or the copy would
         // belong to nothing.
-        if size > MAX_COPY || self.copied_bytes.saturating_add(size) > MAX_COPIES || !entry.clone().set_file(&file) {
-            self.leave_behind(path, file, LoadError::Memory);
+        let unnamed = (!entry.clone().set_file(&file)).then_some(LeftReason::Unnamed);
+        if let Some(reason) = LeftReason::of_size(size, self.copied_bytes).or(unnamed) {
+            self.leave_behind(path, file, reason);
             return Ok(());
         }
         let copied = self.new_file(place, |to| {
-            let mut to = BufWriter::new(to);
-            io::copy(&mut Read::by_ref(&mut from).take(size), &mut to)?;
-            to.flush()
+            io::copy(&mut Read::by_ref(&mut from).take(size), to).map(|_| ())
         });
         match copied {
             Ok((reference, written)) => {
@@ -345,71 +461,86 @@ impl Saving<'_> {
                 self.store.copies.entry(path).or_default().push(written);
                 entry.set_file(&reference);
             }
-            Err(_) => self.leave_behind(path, file, LoadError::System(io::ErrorKind::Other)),
+            Err(problem) => self.leave_behind(path, file, LeftReason::Unwritten(problem)),
         }
         Ok(())
     }
 
     /// Notes a file that could not be brought along.
-    fn leave_behind(&mut self, path: PathBuf, file: String, reason: LoadError) {
+    fn leave_behind(&mut self, path: PathBuf, file: String, reason: LeftReason) {
         self.report.left_behind.push(LeftBehind { path, file, reason });
     }
 
     /// Makes a new file at `place` with what `fill` writes, under a name no
-    /// file in the folder has. Returns its name in the patch.
+    /// file in the folder has. Returns its name in the patch. It is filled under
+    /// another name first, so nothing half written ever has the real one.
     fn new_file(
         &mut self,
         place: &DataPlace,
         fill: impl FnOnce(&mut File) -> io::Result<()>,
-    ) -> Result<(String, OnDisk), PatchFileError> {
-        self.ready_folder()?;
-        let problem = |reason: AudioProblem| PatchFileError::Audio {
-            folder: self.own.clone(),
-            reason,
-        };
-        let failed = |error: io::Error| problem(error.kind().into());
-        let number = self.highest.unwrap_or(0).checked_add(1);
-        let number = number.ok_or_else(|| problem(AudioProblem::Numbers))?;
-        let file = name::file_of(place, number);
-        let reference = format!("{}/{file}", self.own);
-        // The names this store makes follow the rule; checked as every name is.
-        name::check(&reference).map_err(|_| problem(AudioProblem::Name))?;
-        let path = self.folder.join(&file);
-        write_new(&path, fill).map_err(failed)?;
-        self.highest = Some(number);
+    ) -> Result<(String, OnDisk), AudioProblem> {
+        let Self { folder, own, .. } = &*self;
+        let (folder, own) = (folder.clone(), own.clone());
+        let purpose = self.purpose;
+        let there = self.ready_folder()?;
+        let temp = write_temp(&folder, |file| {
+            fill(file)?;
+            if purpose == Purpose::Save {
+                durable::sync(file)?;
+            }
+            Ok(())
+        })?;
+        let named = give_name(&temp, |taken| {
+            there.names.extend(taken);
+            let (number, file) = there.next(place).ok_or(AudioProblem::Numbers)?;
+            // The names this store makes follow the rule; checked as every name is.
+            let reference = format!("{own}/{file}");
+            name::check(&reference).map_err(|_| AudioProblem::Name)?;
+            there.last = number;
+            there.names.insert(file.to_ascii_lowercase());
+            Ok((folder.join(file), reference))
+        });
+        let (path, reference) = named.inspect_err(|_| {
+            let _ = std::fs::remove_file(&temp);
+        })?;
         self.wrote.push(path.clone());
-        let stamp = Stamp::at(&path).ok_or_else(|| failed(io::ErrorKind::NotFound.into()))?;
+        let stamp = Stamp::at(&path).ok_or(io::ErrorKind::NotFound)?;
         self.store.owned.insert(path.clone(), stamp);
         Ok((reference, OnDisk { path, stamp }))
     }
 
-    /// Checks the patch's audio folder, or makes it, and finds the highest
-    /// number in it.
-    fn ready_folder(&mut self) -> Result<(), PatchFileError> {
-        if self.highest.is_some() {
-            return Ok(());
-        }
-        let problem = |reason: AudioProblem| PatchFileError::Audio {
-            folder: self.own.clone(),
-            reason,
-        };
-        match check_folder(&self.folder) {
-            Ok(()) => {}
-            Err(error) if error.is_missing() => {
-                std::fs::create_dir(&self.folder).map_err(|e| problem(e.kind().into()))?;
-                self.made_folder = true;
+    /// Checks the patch's audio folder, or makes it, and looks at what is in it.
+    fn ready_folder(&mut self) -> Result<&mut There, AudioProblem> {
+        if self.there.is_none() {
+            match check_folder(&self.folder) {
+                Ok(()) => {}
+                Err(error) if error.is_missing() => {
+                    std::fs::create_dir(&self.folder).map_err(|e| e.kind())?;
+                    self.made_folder = true;
+                    if self.purpose == Purpose::Save
+                        && let Some(parent) = self.folder.parent()
+                    {
+                        durable::sync_folder(parent);
+                    }
+                }
+                Err(LoadError::System(kind)) => return Err(kind.into()),
+                Err(_) => return Err(AudioProblem::NotAFolder),
             }
-            Err(LoadError::System(kind)) => return Err(problem(kind.into())),
-            Err(_) => return Err(problem(AudioProblem::NotAFolder)),
+            let mut there = There {
+                most: MAX_NUMBER,
+                last: 0,
+                names: HashSet::new(),
+            };
+            for entry in std::fs::read_dir(&self.folder).map_err(|e| e.kind())? {
+                let name = entry.map_err(|e| e.kind())?.file_name();
+                let lower = name.to_string_lossy().to_ascii_lowercase();
+                let number = name::number_in(&lower).filter(|number| *number <= MAX_NUMBER);
+                there.last = there.last.max(number.unwrap_or(0));
+                there.names.insert(lower);
+            }
+            self.there = Some(there);
         }
-        let mut highest = 0;
-        for entry in std::fs::read_dir(&self.folder).map_err(|e| problem(e.kind().into()))? {
-            let entry = entry.map_err(|e| problem(e.kind().into()))?;
-            let lower = entry.file_name().to_string_lossy().to_ascii_lowercase();
-            highest = highest.max(name::number_in(&lower).unwrap_or(0));
-        }
-        self.highest = Some(highest);
-        Ok(())
+        Ok(self.there.as_mut().expect("filled above"))
     }
 
     /// Takes back what a save that failed wrote.
@@ -433,12 +564,12 @@ impl Saving<'_> {
 
     /// Deletes the files in the patch's own folder that `patch`, as written, no
     /// longer uses.
-    fn clean_up(&mut self, patch: &mut Patch) {
+    fn clean_up(&mut self, parent: &Path, patch: &mut Patch) {
         let mut used = BTreeSet::new();
         patch.each_data(|_, _, entry| {
             let file = entry.file().map(|(file, _)| file);
             if let Some((folder, name)) = file.as_deref().and_then(|file| name::split(file).ok())
-                && folder == self.own
+                && as_spelled(&parent.join(folder)) == self.folder
             {
                 used.insert(name.to_ascii_lowercase());
             }
@@ -477,51 +608,99 @@ fn delete_owned(owned: &mut BTreeMap<PathBuf, Stamp>, folder: &Path, unused: imp
     }
 }
 
-/// Writes a file that is not there yet. It is filled under another name first,
-/// so nothing half written ever has the real one.
-fn write_new(path: &Path, fill: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
+/// Writes what `fill` gives to a new file in `folder`, under a name that is in
+/// nobody's way. Returns its path. It is closed by then.
+fn write_temp(folder: &Path, fill: impl FnOnce(&mut File) -> io::Result<()>) -> Result<PathBuf, AudioProblem> {
     let random = std::hash::RandomState::new().build_hasher().finish();
-    let temp = path.with_file_name(format!(".{random:016x}.tmp"));
-    let new = |path: &Path| OpenOptions::new().write(true).create_new(true).open(path);
-    let mut file = new(&temp)?;
-    // The empty file keeps the name, so the rename replaces nothing else.
-    let mut reserved = false;
-    let result = fill(&mut file)
-        .and_then(|()| file.flush())
-        .and_then(|()| new(path))
-        .and_then(|_| {
-            reserved = true;
-            std::fs::rename(&temp, path)
-        });
+    let temp = folder.join(format!(".{random:016x}.tmp"));
+    let mut file = create_new(&temp).map_err(|e| e.kind())?;
+    let result = fill(&mut file);
     drop(file);
-    if result.is_err() {
-        let _ = std::fs::remove_file(&temp);
-        if reserved {
-            let _ = std::fs::remove_file(path);
+    match result {
+        Ok(()) => Ok(temp),
+        Err(error) => {
+            let _ = std::fs::remove_file(&temp);
+            Err(error.kind().into())
         }
     }
-    result
 }
 
-/// Writes audio as 32-bit float WAV at its own rate.
-fn write_wav(file: &mut File, source: &Samples) -> io::Result<()> {
-    let spec = hound::WavSpec {
-        channels: source.channels() as u16,
-        sample_rate: source.sample_rate() as u32,
-        bits_per_sample: 32,
-        sample_format: hound::SampleFormat::Float,
-    };
-    let other = |error: hound::Error| match error {
-        hound::Error::IoError(error) => error,
-        error => io::Error::other(error),
-    };
-    let mut wav = hound::WavWriter::new(BufWriter::new(file), spec).map_err(other)?;
-    for frame in 0..source.frames() {
-        for channel in 0..source.channels() {
-            wav.write_sample(source.channel(channel)[frame]).map_err(other)?;
+/// Makes a file that is not there yet.
+fn create_new(path: &Path) -> io::Result<File> {
+    OpenOptions::new().write(true).create_new(true).open(path)
+}
+
+/// Gives the file `temp` the first name from `next` that nothing has. `next`
+/// is told each name that turned out to be taken.
+fn give_name<T>(
+    temp: &Path,
+    mut next: impl FnMut(Option<String>) -> Result<(PathBuf, T), AudioProblem>,
+) -> Result<(PathBuf, T), AudioProblem> {
+    let mut taken = None;
+    for _ in 0..MAX_TRIES {
+        let (path, rest) = next(taken.take())?;
+        // An empty file takes the name, so the rename replaces nothing else. It
+        // is closed first: some systems rename over no open file.
+        match create_new(&path).map(drop) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+                taken = path.file_name().map(|n| n.to_string_lossy().to_ascii_lowercase());
+                continue;
+            }
+            Err(error) => return Err(error.kind().into()),
         }
+        return match std::fs::rename(temp, &path) {
+            Ok(()) => Ok((path, rest)),
+            Err(error) => {
+                let _ = std::fs::remove_file(&path);
+                Err(error.kind().into())
+            }
+        };
     }
-    wav.finalize().map_err(other)
+    Err(AudioProblem::Numbers)
+}
+
+/// Writes audio as 32-bit float WAV at its own rate, a block of samples at a
+/// time (the sources of the format are in `audio_file/wav.rs`).
+fn write_wav(file: &mut File, source: &Samples) -> io::Result<()> {
+    let channels = source.channels();
+    let frame_bytes = channels * size_of::<f32>();
+    let too_long = || io::Error::from(io::ErrorKind::FileTooLarge);
+    let data = u32::try_from(source.frames() * frame_bytes).map_err(|_| too_long())?;
+    let mut header = Vec::with_capacity(HEADER_BYTES as usize);
+    header.extend(b"RIFF");
+    header.extend((HEADER_BYTES - 8).checked_add(data).ok_or_else(too_long)?.to_le_bytes());
+    header.extend(b"WAVEfmt ");
+    header.extend(18_u32.to_le_bytes());
+    // Float samples, and no extra bytes after the format.
+    header.extend(3_u16.to_le_bytes());
+    header.extend((channels as u16).to_le_bytes());
+    let rate = source.sample_rate() as u32;
+    header.extend(rate.to_le_bytes());
+    header.extend((rate * frame_bytes as u32).to_le_bytes());
+    header.extend((frame_bytes as u16).to_le_bytes());
+    header.extend(32_u16.to_le_bytes());
+    header.extend(0_u16.to_le_bytes());
+    // A format other than PCM has the number of frames.
+    header.extend(b"fact");
+    header.extend(4_u32.to_le_bytes());
+    header.extend((source.frames() as u32).to_le_bytes());
+    header.extend(b"data");
+    header.extend(data.to_le_bytes());
+    file.write_all(&header)?;
+
+    let mut bytes = Vec::with_capacity(CHUNK_FRAMES * frame_bytes);
+    for start in (0..source.frames()).step_by(CHUNK_FRAMES) {
+        let end = (start + CHUNK_FRAMES).min(source.frames());
+        bytes.clear();
+        for frame in start..end {
+            for channel in 0..channels {
+                bytes.extend(source.channel(channel)[frame].to_le_bytes());
+            }
+        }
+        file.write_all(&bytes)?;
+    }
+    Ok(())
 }
 
 /// Why audio could not be saved.

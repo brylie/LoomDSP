@@ -196,10 +196,13 @@ fn a_file_a_save_left_behind_keeps_its_folder() {
     let mut app = boot(&tmp, None, Choice::Restore);
     keep(&mut app);
     assert!(app.write_to(tmp.join("Song.ron")));
-    assert!(
-        app.alerts.status().contains("was not copied"),
-        "{}",
-        app.alerts.status()
+    let path = tmp.join("Song.ron");
+    assert_eq!(
+        app.alerts.status(),
+        format!(
+            "saved {}. patch.audio/a-6-audio.1.wav was not copied: it is larger than 512 MB",
+            path.display()
+        )
     );
     keep(&mut app);
     app.run_files.finish();

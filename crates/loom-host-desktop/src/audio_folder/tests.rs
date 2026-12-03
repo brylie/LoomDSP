@@ -530,7 +530,54 @@ fn audio_too_large_to_copy_is_left_behind() {
     let saved = save(&mut store, &opened, &copy);
     assert_eq!(saved.left_behind.len(), 1);
     assert_eq!(saved.left_behind[0].path, std::path::absolute(&big).unwrap());
+    assert_eq!(saved.left_behind[0].reason, LeftReason::TooLarge);
     assert!(fs::read_to_string(&copy).unwrap().contains("Song.audio/a.wav"));
+}
+
+/// A file that cannot be brought along says the real reason.
+#[test]
+fn each_reason_is_the_real_one() {
+    assert_eq!(LeftReason::of_size(MAX_COPY, MAX_COPIES - MAX_COPY), None);
+    assert_eq!(LeftReason::of_size(MAX_COPY + 1, 0), Some(LeftReason::TooLarge));
+    assert_eq!(LeftReason::of_size(2, MAX_COPIES - 1), Some(LeftReason::TooMuch));
+    let full = LeftReason::Unwritten(AudioProblem::System(io::ErrorKind::StorageFull));
+    for (reason, text) in [
+        (LeftReason::TooLarge, "it is larger than 512 MB"),
+        (LeftReason::TooMuch, "this save would copy more than 1 GB"),
+        (LeftReason::Unnamed, "this version cannot rename it"),
+        (full, "the disk is full"),
+        (LeftReason::Unreadable(LoadError::NotAllowed), "it is not a plain file"),
+    ] {
+        assert_eq!(reason.to_string(), text);
+    }
+
+    // The name is in this text twice, so it cannot be changed there.
+    let (dir, path) = home("Song.ron");
+    fs::create_dir(dir.path().join("Song.audio")).unwrap();
+    fs::write(dir.path().join("Song.audio/a.wav"), "odd").unwrap();
+    fs::write(
+        &path,
+        "Patch(version: 1, modules: [(id: 7, kind: \"future.thing@1\", data: \
+         {\"x\": Buffer(was: \"Song.audio/a.wav\", file: \"Song.audio/a.wav\")})])",
+    )
+    .unwrap();
+    let mut store = AudioStore::default();
+    let opened = open_in(&mut store, &path);
+    let saved = save(&mut store, &opened, &dir.path().join("Copy.ron"));
+    let reasons: Vec<LeftReason> = saved.left_behind.iter().map(|left| left.reason).collect();
+    assert_eq!(reasons, [LeftReason::Unnamed]);
+
+    // A folder that cannot be made is not a file that cannot be read.
+    let text = "Patch(version: 1, modules: [(id: 6, kind: \"test.data@1\", data: {\"audio\": \
+         Buffer(file: \"Song.audio/a.wav\")})])";
+    fs::write(&path, text).unwrap();
+    let opened = open_in(&mut store, &path);
+    fs::write(dir.path().join("Other.audio"), "in the way").unwrap();
+    let saved = save(&mut store, &opened, &dir.path().join("Other.ron"));
+    assert_eq!(
+        saved.left_behind[0].reason.to_string(),
+        "something that is not a folder has its name"
+    );
 }
 
 /// Something other than a folder in the folder's place refuses the save before
@@ -578,26 +625,169 @@ fn clean_up_follows_no_link() {
     assert_eq!(names(&moved), ["a-6-audio.1.wav"]);
 }
 
-/// The highest number there is ends the numbering with a message, not with a
-/// file written over.
+/// A file with a number as high as one can be, as a stranger may put in a shared
+/// folder, does not stop a save. Neither does one with the highest number of ours.
 #[test]
-fn numbers_can_run_out() {
+fn a_planted_number_stops_no_save() {
     let (dir, path) = home("Song.ron");
     let folder = dir.path().join("Song.audio");
     fs::create_dir(&folder).unwrap();
-    fs::write(folder.join(format!("a-1-x.{}.wav", u32::MAX)), "").unwrap();
-    let error = AudioStore::default()
-        .save(song(&audio(0.1)), &path, Purpose::Save, write(&path))
-        .unwrap_err();
-    assert!(error.to_string().ends_with("its file numbers are used up"), "{error}");
-    // Larger is no number of ours.
-    fs::rename(
-        folder.join(format!("a-1-x.{}.wav", u32::MAX)),
-        folder.join("a-1-x.4294967296.wav"),
-    )
-    .unwrap();
-    save(&mut AudioStore::default(), &song(&audio(0.1)), &path);
+    for number in [u64::from(u32::MAX), u64::from(u32::MAX) + 1, u64::from(MAX_NUMBER) + 1] {
+        fs::write(folder.join(format!("a-1-x.{number}.wav")), "").unwrap();
+    }
+    let mut store = AudioStore::default();
+    save(&mut store, &song(&audio(0.1)), &path);
     assert!(folder.join("a-6-audio.1.wav").exists());
+    // Round again from 1, past the names that are taken in any letter case.
+    fs::write(folder.join(format!("a-1-x.{MAX_NUMBER}.wav")), "").unwrap();
+    fs::write(folder.join("A-6-AUDIO.2.WAV"), "the player's").unwrap();
+    save(&mut store, &song(&audio(0.2)), &path);
+    assert!(folder.join("a-6-audio.3.wav").exists());
+    assert_eq!(fs::read(folder.join("A-6-AUDIO.2.WAV")).unwrap(), b"the player's");
+    assert!(!folder.join("a-6-audio.1.wav").exists());
+}
+
+/// The numbers are gone only when every one is taken.
+#[test]
+fn numbers_can_run_out() {
+    let place = DataPlace {
+        definition: None,
+        module: 6,
+        held: None,
+        slot: "audio".into(),
+    };
+    let mut there = There {
+        most: 9,
+        last: 9,
+        names: (1..=9)
+            .filter(|number| *number != 7)
+            .map(|number| name::file_of(&place, number))
+            .collect(),
+    };
+    assert_eq!(there.next(&place), Some((7, "a-6-audio.7.wav".into())));
+    there.names.insert("a-6-audio.7.wav".into());
+    assert_eq!(there.next(&place), None);
+}
+
+/// A name that another program takes while a save runs is left to it, and the
+/// next one is used. A rename that fails leaves no empty file.
+#[test]
+fn a_name_taken_meanwhile_is_left() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = |name: &str| dir.path().join(name);
+    fs::write(path("a"), "theirs").unwrap();
+    let temp = write_temp(dir.path(), |file| file.write_all(b"ours")).unwrap();
+    let mut told = Vec::new();
+    let given = give_name(&temp, |taken| {
+        told.extend(taken);
+        Ok((path(["a", "b"][told.len()]), ()))
+    });
+    assert_eq!(given.unwrap().0, path("b"));
+    assert_eq!(told, ["a"]);
+    assert_eq!(fs::read(path("a")).unwrap(), b"theirs");
+    assert_eq!(fs::read(path("b")).unwrap(), b"ours");
+    assert_eq!(
+        give_name(&path("gone"), |_| Ok((path("c"), ()))),
+        Err(AudioProblem::System(io::ErrorKind::NotFound))
+    );
+    assert_eq!(names(dir.path()), ["a", "b"]);
+    // It does not go on for ever either.
+    assert_eq!(
+        give_name(&path("gone"), |_| Ok((path("a"), ()))),
+        Err(AudioProblem::Numbers)
+    );
+}
+
+/// A failed write leaves nothing behind, and gives the system's reason.
+#[test]
+fn a_failed_write_leaves_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let full = write_temp(dir.path(), |_| Err(io::ErrorKind::StorageFull.into()));
+    assert_eq!(full, Err(AudioProblem::System(io::ErrorKind::StorageFull)));
+    assert_eq!(names(dir.path()), [] as [String; 0]);
+}
+
+/// A patch that only changed its letter case keeps its folder, on a disk that
+/// finds it either way: the folder keeps its name, the patch names it as it is
+/// spelled there, so another system finds it too, and the audio is written once.
+#[test]
+fn letter_case_makes_no_second_copy() {
+    let (dir, path) = home("Song.ron");
+    let folder = dir.path().join("Song.audio");
+    save(&mut AudioStore::default(), &song(&audio(0.1)), &path);
+    if !dir.path().join("song.audio").exists() {
+        return;
+    }
+    let renamed = dir.path().join("song.ron");
+    fs::rename(&path, &renamed).unwrap();
+    let text = fs::read_to_string(&renamed).unwrap();
+    fs::write(&renamed, text.replace("Song.audio", "song.audio")).unwrap();
+    let mut store = AudioStore::default();
+    let opened = open_in(&mut store, &renamed);
+    save(&mut store, &opened, &renamed);
+    assert!(
+        fs::read_to_string(&renamed)
+            .unwrap()
+            .contains("Song.audio/a-6-audio.1.wav")
+    );
+    assert_eq!(names(&folder), ["a-6-audio.1.wav"]);
+    let loaded = open(&renamed).0;
+    let node = loaded.controller.graph().node(ModuleId(6)).unwrap();
+    let held = node
+        .data(node.descriptor.data_index("audio").unwrap())
+        .unwrap()
+        .buffer()
+        .unwrap()
+        .clone();
+    // The same audio, from memory, is already there too.
+    let odd = dir.path().join("song.audio/a-6-audio.1.wav");
+    let mut store = AudioStore::default();
+    store.loaded(&held, &odd, Stamp::at(&odd));
+    store.opened(
+        &Patch::from_ron(&fs::read_to_string(&renamed).unwrap()).unwrap(),
+        &renamed,
+    );
+    store.keep(BTreeSet::from([odd]));
+    save(&mut store, &song(&held), &renamed);
+    assert_eq!(names(&folder), ["a-6-audio.1.wav"]);
+    // What the history needs stays, whichever way it is spelled.
+    save(&mut store, &song(&audio(0.5)), &renamed);
+    assert_eq!(names(&folder), ["a-6-audio.1.wav", "a-6-audio.2.wav"]);
+    // And then it goes: it is the patch's own.
+    store.keep(BTreeSet::new());
+    save(&mut store, &song(&audio(0.6)), &renamed);
+    assert_eq!(names(&folder), ["a-6-audio.3.wav"]);
+    assert_eq!(names(dir.path()), ["Song.audio", "song.ron"]);
+}
+
+/// Other software reads the files: here a reader that is not ours.
+#[test]
+fn another_reader_agrees() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("a.wav");
+    // More than a block, and no whole number of them.
+    let left: Vec<f32> = (0..CHUNK_FRAMES + 5).map(|i| i as f32 * 1e-5 - 0.3).collect();
+    let right: Vec<f32> = left.iter().map(|x| -x / 3.0).collect();
+    for channels in [vec![left.clone()], vec![left.clone(), right]] {
+        let buffer = Buffer::new(channels.clone(), 44_100.0);
+        write_wav(&mut File::create(&path).unwrap(), buffer.source()).unwrap();
+        let mut reader = hound::WavReader::open(&path).unwrap();
+        let spec = hound::WavSpec {
+            channels: channels.len() as u16,
+            sample_rate: 44_100,
+            bits_per_sample: 32,
+            sample_format: hound::SampleFormat::Float,
+        };
+        assert_eq!(reader.spec(), spec);
+        assert_eq!(reader.duration() as usize, left.len());
+        let samples: Vec<f32> = reader.samples().map(Result::unwrap).collect();
+        let expected: Vec<f32> = (0..left.len())
+            .flat_map(|i| channels.iter().map(move |c| c[i]))
+            .collect();
+        assert_eq!(samples, expected);
+        let bytes = fs::metadata(&path).unwrap().len();
+        assert_eq!(bytes, u64::from(HEADER_BYTES) + 4 * expected.len() as u64);
+    }
 }
 
 /// A recovery copy with no room for its audio still has the patch, and says

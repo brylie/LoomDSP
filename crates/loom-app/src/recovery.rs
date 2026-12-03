@@ -476,7 +476,7 @@ fn perform(store: &mut AudioStore, dir: &Path, job: &Job) -> Result<Vec<String>,
             let target = dir.join(PATCH);
             let saved = store
                 .save((**patch).clone(), &target, Purpose::Recovery, |patch| {
-                    crate::patch_file::save(patch, &target)
+                    crate::patch_file::save_recovery(patch, &target)
                 })
                 .map_err(|e| e.to_string())?;
             let text = ron::ser::to_string_pretty(info, ron::ser::PrettyConfig::new()).map_err(|e| e.to_string())?;

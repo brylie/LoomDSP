@@ -826,3 +826,39 @@ fn a_library_item_takes_its_audio_along() {
     assert_eq!(buffer(&other, module, 0).unwrap().frames(), 57_600);
     assert_eq!(other.session.hierarchy.library_of(ModuleId(2)), Some("Sampler.ron"));
 }
+
+/// When the patch itself cannot be written, the new audio goes again and the
+/// saved patch still has its own. The next save that works writes both.
+#[test]
+fn a_patch_that_cannot_be_written_keeps_its_audio() {
+    let dir = TempDir::new("audio-read-only");
+    let (mut app, module) = app_with_module();
+    load(&mut app, module, 0, &kick(&dir));
+    let path = dir.join("Song.ron");
+    assert!(app.write_to(path.clone()));
+    let first = std::fs::read_to_string(&path).unwrap();
+    let file = dir.join(format!("Song.audio/a-{}-audio.1.wav", module.0));
+    let samples = std::fs::read(&file).unwrap();
+
+    let other = dir.join("other.wav");
+    write_wav(&other, 1, 48_000, 480, 0.5);
+    load(&mut app, module, 0, &other);
+    let writable = std::fs::metadata(&path).unwrap().permissions();
+    let mut read_only = writable.clone();
+    read_only.set_readonly(true);
+    std::fs::set_permissions(&path, read_only).unwrap();
+    assert!(!app.write_to(path.clone()));
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), first);
+    let names = |folder: &str| {
+        let entries = std::fs::read_dir(dir.join(folder)).unwrap();
+        let mut names: Vec<_> = entries.map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+        names.sort();
+        names
+    };
+    assert_eq!(names("Song.audio"), [format!("a-{}-audio.1.wav", module.0)]);
+    assert_eq!(std::fs::read(&file).unwrap(), samples);
+
+    std::fs::set_permissions(&path, writable).unwrap();
+    assert!(app.write_to(path));
+    assert_eq!(names("Song.audio"), [format!("a-{}-audio.2.wav", module.0)]);
+}

@@ -67,6 +67,8 @@ A save here goes in this order:
 2. write the patch, which names the new file;
 3. delete the old file.
 
+Each step waits until the disk really holds the one before. Without that, the disk may do them in another order, and delete the old file while the new one is still only in memory.
+
 Stop it anywhere. Before step 2 the old patch has its old audio. After step 2 the new patch has its new audio. The worst that is left over is a file nobody names.
 
 Step 3 is careful. The folder is in the player's own files, and the player may put things there. A file goes only if its name is one this app makes, this session wrote it or the patch used it, and it has not changed since. When in doubt, it stays.
