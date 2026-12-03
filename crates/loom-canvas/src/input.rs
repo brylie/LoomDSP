@@ -1634,7 +1634,7 @@ impl CanvasInput {
     pub(crate) fn typed(&self, model: &CanvasModel<'_>, canvas: Rect) -> Option<CanvasTyped> {
         let (module, widget) = self.focus.control()?;
         let field = self.focus.typed()?;
-        let bounds = model.typed_field_bounds(self, canvas)?;
+        let bounds = model.typed_field_bounds(self, model.panel_view(canvas))?;
         Some(CanvasTyped {
             module,
             widget,

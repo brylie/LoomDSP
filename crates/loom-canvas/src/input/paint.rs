@@ -69,9 +69,12 @@ impl CanvasInput {
         model.paint_tile_text(self, values, bounds, painter);
         model.paint_bars(self, bounds, painter);
         model.paint_map(self, bounds, painter);
-        model.paint_select_popup(self, bounds, painter);
-        model.paint_typed_field(self, bounds, painter);
-        model.paint_hover_text(self, bounds, painter);
+        // A panel's floating parts are placed as its events find them: in
+        // the part beside its scrollbars.
+        let view = model.panel_view(bounds);
+        model.paint_select_popup(self, view, painter);
+        model.paint_typed_field(self, view, painter);
+        model.paint_hover_text(self, view, painter);
     }
 }
 

@@ -185,6 +185,12 @@ impl CanvasModel<'_> {
         let Some(at) = moment.pointer.filter(|at| bounds.contains(*at) && !view.contains(*at)) else {
             return false;
         };
+        // A press or a wheel step here is outside an open field or list, so
+        // it closes it with no change, as one on the panel does
+        // (panel-widgets.md, Typing a value and Select list).
+        if matches!(event, PointerEvent::Scrolled(_) | PointerEvent::Pressed(_)) {
+            self.close_floating(state, out);
+        }
         match event {
             PointerEvent::Scrolled(delta) => {
                 let screen = Point::new(at.x - bounds.x, at.y - bounds.y);
@@ -199,6 +205,22 @@ impl CanvasModel<'_> {
                 true
             }
             _ => false,
+        }
+    }
+
+    /// Closes the open typed field or choice list, if there is one.
+    fn close_floating(&self, state: &mut CanvasInput, out: &mut Reaction) {
+        if state.focus.popup().is_some() {
+            state.focus.close_popup();
+            state.last_click = None;
+            out.redraw();
+        }
+        if state.focus.typed().is_some() {
+            state.focus.close_typing();
+            if self.report_typed {
+                self.emit(out, CanvasEvent::TypedFieldChanged);
+            }
+            out.redraw();
         }
     }
 

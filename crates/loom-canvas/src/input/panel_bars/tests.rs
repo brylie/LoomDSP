@@ -201,6 +201,122 @@ fn arrow_keys_scroll_a_bare_panel() {
     }
 }
 
+/// The index of the select that [`with_select`] adds.
+const SELECT: usize = 4;
+
+/// A pane whose panel also holds a select of two choices, low on the panel.
+fn with_select() -> Pane {
+    let mut pane = Pane::new(ROOMY, 1.0);
+    let mut tile = pane.scene.modules()[0].clone();
+    let mut select = tile.panel.widgets[0].clone();
+    select.kind = WidgetViewKind::Select {
+        options: vec!["One".into(), "Two".into()],
+    };
+    select.y = 6;
+    tile.panel.widgets.push(select);
+    pane.scene = Scene::panel(tile);
+    pane.send(&Event::Redraw, None);
+    pane
+}
+
+/// The list open on `pane`, as its events find it, in the window.
+fn list(pane: &Pane) -> Option<Rect> {
+    let model = CanvasModel::new(&pane.scene, &pane.selection).panel_zoom(pane.zoom);
+    let rect = model.select_popup_bounds(&pane.state, model.panel_view(pane.view))?;
+    Some(Rect::new(
+        Point::new(pane.view.x + rect.x, pane.view.y + rect.y),
+        rect.size(),
+    ))
+}
+
+/// An open list is drawn where it is clicked, also when it has no room
+/// below beside the gutter and would have had it under the gutter: a click
+/// on its first row picks the first choice.
+#[test]
+fn a_list_is_drawn_where_it_is_clicked() {
+    use loom_ui::paint::testing::{Painted, Recorder};
+    let mut pane = with_select();
+    let at = pane.at(SELECT);
+    pane.click(PointerButton::Left, at);
+    let below = list(&pane).expect("a list");
+    assert!(below.y > at.y, "it opens below");
+    // The window is made so low that the list's end is in the gutter.
+    pane.view.height = below.y + below.height - pane.view.y + DARK.scroll_gutter() / 2.0;
+    pane.send(&Event::Redraw, None);
+    let above = list(&pane).expect("still open");
+    assert!(above.y < at.y, "it opens above: {above:?}");
+    let mut painter = Recorder::default();
+    {
+        let model = CanvasModel::new(&pane.scene, &pane.selection).panel_zoom(pane.zoom);
+        pane.state.paint(&model, pane.view, &mut painter);
+    }
+    let painted = |rect: Rect| {
+        painter
+            .painted
+            .iter()
+            .any(|part| matches!(part, Painted::Quad(quad) if quad.rect == rect))
+    };
+    assert!(painted(above), "drawn where it is clicked");
+    assert!(!painted(below));
+    let row = Point::new(above.x + 20.0, above.y + 5.0);
+    let events = pane.click(PointerButton::Left, row);
+    assert!(
+        events.iter().any(|event| matches!(
+            event,
+            CanvasEvent::SetControl { widget: SELECT, position, .. } if *position == 0.0
+        )),
+        "{events:?}"
+    );
+}
+
+/// An open typed field is reported where it is drawn: beside the gutters.
+#[test]
+fn a_typed_field_is_reported_beside_the_gutters() {
+    let mut pane = Pane::new(VIEW, 1.0);
+    pane.key(Key::Tab, Modifiers::NONE);
+    pane.key(Key::Enter, Modifiers::NONE);
+    // So narrow and low that the field has only the view's corner.
+    pane.view.width = FIELD_WIDTH_PX + DARK.scroll_gutter();
+    pane.view.height = FIELD_HEIGHT_PX + DARK.scroll_gutter();
+    pane.send(&Event::Redraw, None);
+    let model = CanvasModel::new(&pane.scene, &pane.selection).panel_zoom(pane.zoom);
+    let field = pane.state.typed_field(&model, pane.view).expect("a field").bounds;
+    assert_eq!(field.position(), pane.view.position());
+}
+
+/// A press in a gutter, and a wheel step over one, close an open typed field
+/// or list, and change no value.
+#[test]
+fn a_press_or_a_wheel_step_in_a_gutter_closes_what_is_open() {
+    let press = Event::Pointer(PointerEvent::Pressed(PointerButton::Left));
+    let wheel = Event::Pointer(PointerEvent::Scrolled(ScrollDelta::Pixels { x: 0.0, y: -10.0 }));
+    for event in [press, wheel] {
+        for typing in [true, false] {
+            let mut pane = with_select();
+            if typing {
+                pane.key(Key::Tab, Modifiers::NONE);
+                pane.key(Key::Enter, Modifiers::NONE);
+                assert!(pane.state.focus.typed().is_some());
+            } else {
+                let at = pane.at(SELECT);
+                pane.click(PointerButton::Left, at);
+                assert!(pane.state.focus.popup().is_some());
+            }
+            let gutter = Point::new(pane.view.x + pane.view.width - 2.0, pane.view.y + 20.0);
+            let out = pane.send(&event, Some(gutter));
+            assert!(!pane.state.focus.has_overlay(), "{event:?}, typing: {typing}");
+            assert!(
+                !out.events
+                    .iter()
+                    .any(|event| matches!(event, CanvasEvent::SetControl { .. })),
+                "{:?}",
+                out.events
+            );
+            assert!(pane.state.focus.control().is_some(), "the control keeps the keys");
+        }
+    }
+}
+
 /// The thumb stands out at 3:1 or more against the panel behind it, which is
 /// its track (WCAG 2.2, SC 1.4.11).
 #[test]
