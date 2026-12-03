@@ -1,16 +1,16 @@
 # Module Data Specification
 
-How modules keep data beyond parameters (curves, patterns, and audio), how it is saved with a patch, how it reaches the audio thread, and how undo treats it.
+How modules keep data beyond parameters (curves, patterns, notes, and audio), how it is saved with a patch, how it reaches the audio thread, and how undo treats it.
 
 - **Kind:** living specification.
 - **Status:** Agreed. Audio that is loaded from a file, curves, patterns, chords, and notes are built: their slots, the patch file, undo, the clipboard, and recovery. No built-in module uses them yet: the first is the Buffer module ([#836](https://github.com/brylie/LoomDSP/issues/836)) or the wavetable reader (FR-LIB-02). How audio files are written, and their sizes, hold for the test module only. Recording is not built. The choices marked "Settled" were made with the maintainer on 2026-11-01 and 2026-12-03.
-- **Decision behind it:** [ADR-0032](../adr/0032-module-data-in-typed-slots.md) (typed slots, sidecar audio, swap and return). [ADR-0060](../adr/0060-loaded-audio-keeps-its-original.md) (what a loaded buffer keeps and reserves, and the resampler). [ADR-0024](../adr/0024-widgets-follow-the-kind-of-value.md) for the three data kinds and their editors.
+- **Decision behind it:** [ADR-0032](../adr/0032-module-data-in-typed-slots.md) (typed slots, sidecar audio, swap and return). [ADR-0060](../adr/0060-loaded-audio-keeps-its-original.md) (what a loaded buffer keeps and reserves, and the resampler). [ADR-0024](../adr/0024-widgets-follow-the-kind-of-value.md) for the data kinds and their editors.
 - **Use case and requirements:** FR-LIB-19, FR-LIB-02 (wavetable reader), FR-ENCAP-08. Settles OQ-17.
 - **Builds on:** [Panel widgets: data kinds](panel-widgets.md#data-kinds) (what each kind holds and its limits), [Undo](undo.md), [Open, Save, and Save As](files.md), [Autosave](autosave.md), [Copy, paste, and duplicate](clipboard.md), [Stereo cables](stereo.md), [Pure DSP algorithms](dsp-algorithms.md) (the resampler).
 - **Background:** [Audio in a patch](../learn/audio-in-patches.md).
 - **Prior art:** DAWs keep audio in a project folder next to the project file. Named only to explain the convention.
 - **Issues:** [#50](https://github.com/brylie/LoomDSP/issues/50). Users of the data: [#281](https://github.com/brylie/LoomDSP/issues/281) (curve), [#287](https://github.com/brylie/LoomDSP/issues/287) (pattern), [#288](https://github.com/brylie/LoomDSP/issues/288) (buffer and waveform). The [polyphony](polyphony.md) specification ([#665](https://github.com/brylie/LoomDSP/issues/665)) asked for [chords](#chords) and [notes](#notes).
-- **Code:** in `loom-core`, `descriptor/data.rs` (slots), `data.rs` and `data/buffer.rs` (what a slot holds), `controller/data.rs`, and the swap in `engine.rs`; `resample.rs` in `loom-dsp`; `data.rs` and `data/name.rs` in `loom-patch` (the patch file, and the names); `audio_file.rs` and `audio_folder.rs` in `loom-host-desktop` (reading and writing files); `audio_data.rs` and `undo/audio.rs` in `loom-app`. The module `test.data` reads buffer slots for the tests.
+- **Code:** in `loom-core`, `descriptor/data.rs` (slots), `data.rs` and the files in `data/` (what a slot holds), `controller/data.rs`, and the swap in `engine.rs`; `resample.rs` in `loom-dsp`; `data.rs`, `data/name.rs`, and `data/inline/` in `loom-patch` (the patch file, the names, and what is written inline); `audio_file.rs` and `audio_folder.rs` in `loom-host-desktop` (reading and writing files); `audio_data.rs`, `undo/audio.rs`, and `clipboard/audio.rs` in `loom-app`. The modules `test.data` (buffers) and `test.sequence` (the other kinds) read slots for the tests.
 
 ## Goal
 
@@ -143,7 +143,8 @@ A clip of notes, which the Note cycle (MT-ARR-01, [#52](https://github.com/bryli
 
   Inside each group the order is the stored order. *Why ends first:* a voice is free before the next note asks for one ([polyphony](polyphony.md#allocation), rule 26).
 - **An end is ignored when a later note of the same pitch started since.** With A from beat 0 to 4 and C from beat 2 to 6 at one pitch, C's start strikes the voice again (rule 22), A's end at 4 does nothing, and the voice ends at 6.
-- **Cut to fit:** of more than 1,024 notes, the first 1,024 are kept. A negative start or length becomes 0. Velocities and chances outside 0 to 1 are limited.
+- **Cut to fit:** of more than 1,024 notes, the first 1,024 are kept. A negative start or length becomes 0. Velocities and chances outside 0 to 1 are limited, and so are pitches outside -1000 to 1000, as samples are. What is not a number becomes 0.
+- **A note that sounds keeps its end** when the clip or the length of the loop changes. *Why:* no note is left on.
 
 ## Buffer data
 
@@ -292,14 +293,23 @@ Audio from files:
 - [x] No module a player can add has an audio slot (`loom-modules`, `tests/module_data.rs`: `no_shipped_module_has_an_audio_slot`).
 - [x] No allocation on the audio thread when a buffer is swapped in (`no_alloc.rs` in `loom-modules`).
 
-Curve and pattern, recording, and the clipboard:
+Curves, patterns, chords, notes, and the clipboard:
 
-- [ ] Curve and pattern data round-trip through the patch file; default slots are not written (test).
-- [ ] A pattern with more steps than its slot holds is cut on load with a message (test).
+- [x] Curves, patterns, and notes round-trip through the patch file, and slots at their default are not written (`loom-patch`, `data/inline/tests.rs`: `curves_and_patterns_survive_the_file`, `notes_survive_the_file`, `defaults_are_not_written`, `numbers_are_exact`).
+- [x] A pattern with more steps than its slot holds, and a clip with more than 1,024 notes, are cut on load with a message (`data_is_cut_to_its_slot_with_a_message`, `notes_are_cut_with_a_message`), also in a sub-patch and in a part that a slot holds (`held_parts_and_sub_patches_are_cut_too`).
+- [x] A later shape of a kind, an unknown chord, and data in an unknown module are written back as they were (`unknown_shapes_are_kept_as_text`, `unknown_chords_stay`, `an_unknown_module_keeps_its_text`).
+- [x] Curves, patterns, and notes are never dropped because there are too many, and a patch that could not be opened again is not saved (`known_data_has_no_limit_of_its_own`, `a_patch_full_of_clips_opens_whole`; `loom-app`, `patch_file/tests.rs`: `what_could_not_be_opened_again_is_not_saved`).
+- [x] A module reads its curves, patterns, chords, and notes, with the same result at block sizes 1, 77, and 512, and a change is heard at the next block (`loom-modules`, `tests/module_data.rs`).
+- [x] The events of a clip follow [the rules](#notes): the order on one frame, the hold across the loop, a note as long as the loop, and an end after a later start of its pitch (`loom-core`, `data/notes/player/tests.rs`; `tests/module_data.rs`).
+- [x] No allocation on the audio thread when curves, patterns, or notes are swapped in and read (`no_alloc.rs` in `loom-modules`: `curves_and_patterns_never_allocate`, `notes_never_allocate`).
+- [x] A change of drawn data is one undo step, named for its slot, and so is a whole gesture (`audio_data/tests/drawn.rs`).
+- [x] Pasting a module copies its curves, patterns, chords, and notes; pasting a buffer module in the same app copies its audio (`audio_data/tests/clipboard.rs`).
+- [x] Stack copies share one curve, pattern, and clip, and a slot swap and swap back restores the first part's pattern (`loom-patch`, `hierarchy/tests/data.rs`).
 - [ ] One step-grid gesture is one undo step (`Ui` harness, with #287).
+
+Recording:
+
 - [ ] A module that records into a buffer during playback saves what it recorded; recording is not an undo step (test).
-- [ ] Pasting a module with a curve copies the curve; pasting a buffer module in the same app copies its audio (test).
-- [ ] A slot swap and swap back restores the first part's pattern (test, with sub-patches).
 
 ## Out of scope
 

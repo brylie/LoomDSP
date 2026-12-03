@@ -5,7 +5,7 @@ use super::*;
 use crate::flatten::COPY_STEP;
 use crate::{Mode, PartKey, PatchData};
 use loom_core::{
-    Buffer, Curve, CurvePoint, EngineConfig, EngineParts, Pattern, Registry, SlotData, Step, create_engine,
+    Buffer, Curve, CurvePoint, EngineConfig, EngineParts, Note, Notes, Pattern, Registry, SlotData, Step, create_engine,
 };
 use std::path::Path;
 use std::sync::Arc;
@@ -182,12 +182,20 @@ fn sequence_slot(name: &str) -> usize {
     loom_modules::test_modules::SEQUENCE.data_index(name).unwrap()
 }
 
-/// A curve and a pattern, as slot data, with their slots in `test.sequence`.
-fn drawn() -> [(usize, SlotData); 2] {
+/// A curve, a pattern, and a clip, as slot data, with their slots in
+/// `test.sequence`.
+fn drawn() -> [(usize, SlotData); 3] {
     let points = vec![CurvePoint::new(0.0, 0.5), CurvePoint::new(1.0, 0.5)];
     let step = Step {
         value: 0.25,
         ..Step::DEFAULT
+    };
+    let note = Note {
+        pitch: 0.1,
+        start: 1.0,
+        length: 0.5,
+        velocity: 0.8,
+        chance: 1.0,
     };
     [
         (
@@ -197,6 +205,10 @@ fn drawn() -> [(usize, SlotData); 2] {
         (
             sequence_slot("pattern"),
             SlotData::Pattern(Arc::new(Pattern::empty().with_step(0, 3, step).unwrap())),
+        ),
+        (
+            sequence_slot("clip"),
+            SlotData::Notes(Arc::new(Notes::new(vec![note]).0)),
         ),
     ]
 }
@@ -209,14 +221,15 @@ fn holds(parts: &EngineParts, module: ModuleId, values: &[(usize, SlotData)]) ->
         .all(|(slot, value)| match (node.data(*slot).unwrap(), value) {
             (SlotData::Curve(held), SlotData::Curve(value)) => Arc::ptr_eq(held, value),
             (SlotData::Pattern(held), SlotData::Pattern(value)) => Arc::ptr_eq(held, value),
+            (SlotData::Notes(held), SlotData::Notes(value)) => Arc::ptr_eq(held, value),
             _ => false,
         })
 }
 
-/// Every copy of a stack reads the one curve and the one pattern copy 0 has,
+/// Every copy of a stack reads the one curve, pattern, and clip that copy 0 has,
 /// and a patch written back holds each once.
 #[test]
-fn stack_copies_share_curves_and_patterns() {
+fn stack_copies_share_drawn_data() {
     let (mut parts, mut hierarchy) = load_text(&PATCH.replace("test.data@1", "test.sequence@1"));
     let id = |hierarchy: &Hierarchy, path: &[u32]| hierarchy.ids().get(&ModulePath(path.to_vec())).unwrap();
     let first = id(&hierarchy, &[7, 2]);
@@ -233,16 +246,16 @@ fn stack_copies_share_curves_and_patterns() {
     let patch = hierarchy.unflatten(parts.controller.graph(), |_| Layout::default());
     let text = patch.to_ron().unwrap();
     assert_eq!(
-        (text.matches("Curve(").count(), text.matches("Pattern(").count()),
-        (1, 1),
+        ["Curve(", "Pattern(", "Notes("].map(|kind| text.matches(kind).count()),
+        [1; 3],
         "{text}"
     );
 }
 
-/// A part keeps its curve and its pattern while its slot plays another part,
+/// A part keeps its curve, pattern, and clip while its slot plays another part,
 /// also through a file, and plays them again when it comes back.
 #[test]
-fn a_swap_and_back_keeps_curves_and_patterns() {
+fn a_swap_and_back_keeps_drawn_data() {
     let (mut parts, mut hierarchy) = load_text(&PATCH.replace("test.data@1", "test.sequence@1"));
     let layout = |_: u32| Layout::default();
     let slot = ModuleId(9);
