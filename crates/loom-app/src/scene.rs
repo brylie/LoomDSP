@@ -459,7 +459,11 @@ pub fn control_value(kind: WidgetKind, spec: &ParamSpec, position: f32, known: &
     if !kind.is_mapped() {
         return spec.clamp(spec.min + position.round());
     }
-    let value = crate::param::value_at(spec, position, known);
+    // A value that was set is not rounded to a step: 120.37 BPM stays 120.37.
+    if let Some(value) = crate::param::known_at(spec, position, known) {
+        return value;
+    }
+    let value = spec.denormalize(position);
     // A declared step lands on tenths of itself, because adding steps as
     // positions leaves rounding errors: 121 BPM would become 120.99998
     // (panel-widgets.md, Number). Multiplying and then dividing keeps tenths

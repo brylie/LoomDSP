@@ -634,6 +634,7 @@ fn a_widget_without_a_detail_or_a_parameter() {
             name: "Cutoff".into(),
             main: None,
             second: None,
+            values: [None, None],
             reading: None,
         },
     );
@@ -1275,19 +1276,150 @@ fn each_value_of_a_two_value_control_is_its_own_slider() {
 
     let (module, range) = first_of(&app, "range");
     let low = piece_node(&mut app, module, range, tree::Piece::Main);
-    let high_at = second_at(&app, module, range);
-    let low_at = position(&app, module, range);
-    assert!(low_at < high_at, "the test patch's range is open");
-    let spec = app.control_target(module, range, ControlPart::Main).unwrap().spec;
-    let top = Some(ActionData::NumericValue(f64::from(spec.max) * 2.0));
-    let (part, at) = part_of(bare_events(&app, &request(Action::SetValue, low, top)));
-    assert_eq!(part, ControlPart::Main);
-    assert_eq!(at, high_at, "low stops at high");
     let high = piece_node(&mut app, module, range, tree::Piece::Second);
-    let bottom = Some(ActionData::NumericValue(f64::NEG_INFINITY));
-    let (part, at) = part_of(bare_events(&app, &request(Action::SetValue, high, bottom)));
-    assert_eq!(part, ControlPart::Second);
-    assert_eq!(at, low_at, "high stops at low");
+    let spec = app.control_target(module, range, ControlPart::Main).unwrap().spec;
+    assert!(stored(&app, module, range, ControlPart::Main) < stored(&app, module, range, ControlPart::Second));
+    let top = f64::from(spec.max) * 2.0;
+    set_number(&mut app, low, top);
+    assert_eq!(
+        stored(&app, module, range, ControlPart::Main),
+        stored(&app, module, range, ControlPart::Second),
+        "low stops at high"
+    );
+    let low_at = -0.3;
+    set_number(&mut app, low, f64::from(low_at));
+    set_number(&mut app, high, f64::NEG_INFINITY);
+    assert_eq!(
+        stored(&app, module, range, ControlPart::Second),
+        low_at,
+        "high stops at low"
+    );
+}
+
+/// The stored value of one part of a panel control.
+fn stored(app: &App, module: u32, widget: usize, part: ControlPart) -> f32 {
+    let target = app.control_target(module, widget, part).unwrap();
+    app.session.controller.graph().node(target.module).unwrap().params[target.index]
+}
+
+/// Stores `value` in one part of a panel control, with no trip through a place.
+fn store(app: &mut App, module: u32, widget: usize, part: ControlPart, value: f32) {
+    let target = app.control_target(module, widget, part).unwrap();
+    app.set_param(target.module.0, target.index, value);
+}
+
+/// A screen reader sets `node` to `number`, and the app takes it.
+fn set_number(app: &mut App, node: NodeId, number: f64) {
+    let set = request(Action::SetValue, node, Some(ActionData::NumericValue(number)));
+    for event in bare_events(app, &set) {
+        let _ = app.send(Message::Canvas(event));
+    }
+}
+
+/// A range handle that stops at the other takes the other's exact value, also
+/// where its own value or its default shares the place. It never passes the
+/// other by a rounding step, and a number short of the other stays as sent.
+#[test]
+fn a_range_handle_takes_the_other_handles_exact_value() {
+    let mut app = app_with_every_widget();
+    let (module, range) = first_of(&app, "range");
+    let spec = app.control_target(module, range, ControlPart::Main).unwrap().spec;
+    let low_node = piece_node(&mut app, module, range, tree::Piece::Main);
+    let high_node = piece_node(&mut app, module, range, tree::Piece::Second);
+    let (low, high) = (ControlPart::Main, ControlPart::Second);
+    // A drag, an arrow key, and the control channel send a place.
+    let place = |app: &mut App, part, position| {
+        let _ = app.send(Message::Canvas(CanvasEvent::SetControl {
+            module,
+            widget: range,
+            position,
+            part,
+        }));
+    };
+
+    // A value that a place does not give back, and one that shares its place.
+    let other = (1..1_000)
+        .map(|i| i as f32 * 1e-3)
+        .find(|&v| spec.denormalize(spec.normalize(v)) != v && spec.normalize(v.next_down()) == spec.normalize(v))
+        .expect("a value that rounds");
+    let shares = other.next_down();
+
+    store(&mut app, module, range, high, other);
+    for own in [-0.5, shares] {
+        store(&mut app, module, range, low, own);
+        place(&mut app, low, spec.normalize(other));
+        assert_eq!(stored(&app, module, range, low), other, "a place, from {own}");
+        store(&mut app, module, range, low, own);
+        set_number(&mut app, low_node, 5.0);
+        assert_eq!(stored(&app, module, range, low), other, "a number, from {own}");
+    }
+    // Just short of the other, at its place: as sent.
+    store(&mut app, module, range, low, -0.5);
+    set_number(&mut app, low_node, f64::from(shares));
+    assert_eq!(stored(&app, module, range, low), shares);
+
+    // From the other side.
+    store(&mut app, module, range, low, other);
+    store(&mut app, module, range, high, 0.999);
+    set_number(&mut app, high_node, f64::from(shares));
+    assert_eq!(stored(&app, module, range, high), other);
+    store(&mut app, module, range, high, 0.999);
+    place(&mut app, high, spec.normalize(other));
+    assert_eq!(stored(&app, module, range, high), other);
+
+    // The default shares the other's place. A handle that stops there takes the
+    // other's value, and a reset and a number both give the default itself.
+    let near = spec.default + 1e-9;
+    assert!(near != spec.default && spec.normalize(near) == spec.normalize(spec.default));
+    store(&mut app, module, range, high, near);
+    store(&mut app, module, range, low, -0.5);
+    place(&mut app, low, spec.normalize(near));
+    assert_eq!(stored(&app, module, range, low), near);
+    let _ = app.send(Message::Canvas(CanvasEvent::ResetControl {
+        module,
+        widget: range,
+        part: low,
+    }));
+    assert_eq!(stored(&app, module, range, low), spec.default);
+    store(&mut app, module, range, low, -0.5);
+    set_number(&mut app, low_node, f64::from(spec.default));
+    assert_eq!(stored(&app, module, range, low), spec.default);
+}
+
+/// SetValue keeps the exact number on both values of an XY pad, and on each
+/// axis of a face's handle, linear and logarithmic.
+#[test]
+fn set_value_is_exact_on_an_xy_pad_and_a_face_axis() {
+    let mut app = app_with_every_widget();
+    let (module, pad) = first_of(&app, "xy_pad");
+    let x = piece_node(&mut app, module, pad, tree::Piece::Main);
+    let y = piece_node(&mut app, module, pad, tree::Piece::Second);
+    for hz in EXACT_HZ {
+        set_number(&mut app, y, f64::from(hz));
+        assert_eq!(stored(&app, module, pad, ControlPart::Second), hz);
+        let level = hz / 13_000.0;
+        set_number(&mut app, x, f64::from(level));
+        assert_eq!(stored(&app, module, pad, ControlPart::Main), level);
+    }
+
+    let filter = app.session.controller.add_module("loom.filter.svf").unwrap();
+    app.commit();
+    let tile = app.ui_snapshot().tiles.into_iter().find(|t| t.id == filter.0).unwrap();
+    let face = tile.widgets.iter().position(|w| !w.handles.is_empty()).unwrap();
+    let descriptor = app.session.controller.graph().node(filter).unwrap().descriptor;
+    let param = |app: &App, name: &str| {
+        let index = descriptor.param_index(name).unwrap();
+        app.session.controller.graph().node(filter).unwrap().params[index]
+    };
+    let cutoff = piece_node(&mut app, filter.0, face, tree::Piece::Axis(0));
+    let resonance = piece_node(&mut app, filter.0, face, tree::Piece::Axis(1));
+    for hz in EXACT_HZ {
+        set_number(&mut app, cutoff, f64::from(hz));
+        assert_eq!(param(&app, "cutoff"), hz);
+        let amount = hz / 13_000.0;
+        set_number(&mut app, resonance, f64::from(amount));
+        assert_eq!(param(&app, "resonance"), amount);
+    }
 }
 
 /// Focus on a tile changes nothing, and Focus on a control changes
@@ -1962,7 +2094,9 @@ fn a_label_node_never_hides_its_value() {
 /// moves freely above and stops when it comes down to high.
 #[test]
 fn a_range_handle_stops_on_its_own_side() {
-    use actions::stop_at;
+    use actions::Stop;
+    // Values and places are the same here.
+    let stop_at = |sent: f32, own: f32, other: f32, high: bool| Stop::at(other, own, other, high).limit(sent);
     // Low below high, the usual way round. The last argument says which
     // handle moves: false for low, true for high.
     assert_eq!(stop_at(0.9, 0.2, 0.8, false), 0.8, "low stops at high");
@@ -3983,7 +4117,7 @@ fn browser_option(ui: &mut crate::ui_test::Ui, row: usize) -> NodeId {
 /// it.
 #[test]
 fn the_module_browser_is_reported_with_the_focus_in_its_field() {
-    let dir = crate::recovery::tests::TempDir::new("a11y-browser");
+    let dir = loom_test::TempDir::new("a11y-browser");
     let mut ui = browser_ui(&dir.0);
     let update = tree(&mut ui);
     let dialog = node(&update, ui.node_of(&crate::browser::browser_id()));
@@ -4027,7 +4161,7 @@ fn the_module_browser_is_reported_with_the_focus_in_its_field() {
 /// A screen reader's Click on a module's option adds it, as a press does.
 #[test]
 fn a_click_on_a_browser_option_adds_its_module() {
-    let dir = crate::recovery::tests::TempDir::new("a11y-browser-click");
+    let dir = loom_test::TempDir::new("a11y-browser-click");
     let mut ui = browser_ui(&dir.0);
     let before = ui.app().ui_snapshot().tiles.len();
     let _ = ui.places();
@@ -4044,7 +4178,7 @@ fn a_click_on_a_browser_option_adds_its_module() {
 /// sub-patch linked. A module's option offers no menu.
 #[test]
 fn show_context_menu_on_a_library_row_opens_its_menu() {
-    let dir = crate::recovery::tests::TempDir::new("a11y-browser-menu");
+    let dir = loom_test::TempDir::new("a11y-browser-menu");
     let mut ui = browser_ui(&dir.0);
     let row = ui
         .app()
@@ -4082,7 +4216,7 @@ fn show_context_menu_on_a_library_row_opens_its_menu() {
 /// reported, and its options do not act.
 #[test]
 fn help_over_the_browser_hides_it() {
-    let dir = crate::recovery::tests::TempDir::new("a11y-browser-help");
+    let dir = loom_test::TempDir::new("a11y-browser-help");
     let mut ui = browser_ui(&dir.0);
     let _ = ui.places();
     let option = browser_option(&mut ui, 0);
@@ -4105,8 +4239,8 @@ fn help_over_the_browser_hides_it() {
 /// selected row keeps its node, and the list's size is the rows shown.
 #[test]
 fn your_patches_follows_each_batch_without_moving_the_focus() {
-    let library = crate::recovery::tests::TempDir::new("a11y-patches-library");
-    let source = crate::recovery::tests::TempDir::new("a11y-patches-rows");
+    let library = loom_test::TempDir::new("a11y-patches-library");
+    let source = loom_test::TempDir::new("a11y-patches-rows");
     for i in 0..9 {
         std::fs::write(
             source.0.join(format!("{i}.ron")),
@@ -4390,7 +4524,7 @@ fn a_licence_from_the_chooser_adds_no_undo_step() {
 /// takes back. Here, a Click on the module browser's first option.
 #[test]
 fn an_overlay_edit_is_one_undo_step() {
-    let dir = crate::recovery::tests::TempDir::new("a11y-browser-undo");
+    let dir = loom_test::TempDir::new("a11y-browser-undo");
     let mut ui = browser_ui(&dir.0);
     let before = ui.app().ui_snapshot().tiles.len();
     let steps = ui.app().session.edits.history.len();

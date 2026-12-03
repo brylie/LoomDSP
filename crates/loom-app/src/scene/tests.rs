@@ -1568,3 +1568,24 @@ fn no_tracked_patch_has_overlapping_tiles() {
     }
     assert!(overlaps.is_empty(), "{}", overlaps.join("\n"));
 }
+
+/// A known value is not rounded to the key step: 120.37 BPM stays 120.37. A
+/// place with no known value still lands on a tenth of the step.
+#[test]
+fn a_known_value_is_not_rounded_to_the_key_step() {
+    let tempo = ParamSpec {
+        name: "tempo",
+        label: "Tempo",
+        description: "A test parameter.",
+        min: 20.0,
+        max: 300.0,
+        default: 120.0,
+        unit: "BPM",
+        options: loom_core::ParamOptions::DEFAULT,
+    }
+    .key_step(1.0);
+    let knob = WidgetKind::Knob;
+    let position = tempo.normalize(120.37);
+    assert_eq!(control_value(knob, &tempo, position, &[120.37]), 120.37);
+    assert_eq!(control_value(knob, &tempo, position, &[]), 120.4);
+}

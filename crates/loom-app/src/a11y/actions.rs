@@ -75,39 +75,40 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
     // The events that set a part to the number a screen reader sent. NaN has
     // no place on a control, and clamping would pass it on. A number in the
     // parameter's units goes in as it is, since its place on the control rounds.
-    // `stop` is a range handle's place, the other's, and whether it is the high
-    // one: a handle stops at the other. One that reaches the other goes in as a
-    // place, which gives it the other's exact value: two numbers can share a
-    // place, and the number sent could then be a rounding step past the other.
-    let set_sent =
-        |widget: usize, part: ControlPart, spec: Option<&loom_core::ParamSpec>, stop: Option<(f32, f32, bool)>| {
-            let Some(number) = request.number.filter(|v| !v.is_nan()).map(|v| v as f32) else {
-                return Vec::new();
-            };
-            let place = spec.map_or_else(|| number.clamp(0.0, 1.0), |spec| spec.normalize(number));
-            let position = stop.map_or(place, |(own, other, high)| stop_at(place, own, other, high));
-            let reaches_other = stop.is_some_and(|(_, other, _)| position == other);
-            vec![match spec {
-                Some(spec) if position == place && !reaches_other => CanvasEvent::SetValue {
-                    module,
-                    widget,
-                    value: spec.clamp(number),
-                    part,
-                },
-                _ => CanvasEvent::SetControl {
-                    module,
-                    widget,
-                    position,
-                    part,
-                },
-            }]
+    // `stop` is where a range handle stops, and takes the other handle's exact
+    // value: two values can share a place, so a place cannot say which is meant.
+    let set_sent = |widget: usize, part: ControlPart, spec: Option<&loom_core::ParamSpec>, stop: Option<Stop>| {
+        let Some(number) = request.number.filter(|v| !v.is_nan()).map(|v| v as f32) else {
+            return Vec::new();
         };
+        vec![match spec {
+            Some(spec) => CanvasEvent::SetValue {
+                module,
+                widget,
+                value: spec.clamp(stop.map_or(number, |stop| stop.limit(number))),
+                part,
+            },
+            None => CanvasEvent::SetControl {
+                module,
+                widget,
+                position: number.clamp(0.0, 1.0),
+                part,
+            },
+        }]
+    };
     let one_number = matches!(
         detail.kind,
         WidgetViewKind::Knob { .. } | WidgetViewKind::Fader { .. } | WidgetViewKind::Number { .. }
     );
     let two_numbers = matches!(detail.kind, WidgetViewKind::XyPad { .. } | WidgetViewKind::Range { .. });
     let range = matches!(detail.kind, WidgetViewKind::Range { .. });
+    // Where each handle of a range stops: at the other, from the side it is on
+    // now. `None` for an XY pad, whose two values are free of each other.
+    let stops = |high: bool| {
+        let other = detail.values[usize::from(!high)]?;
+        let (own, others) = if high { (second, main) } else { (main, second) };
+        range.then(|| Stop::at(other, own, others, high))
+    };
     // A handle's axis is its knob twin's: an arrow there, a value in the
     // twin's units (module-faces.md, A face as a panel widget; ADR-0055).
     if let Piece::Axis(n) = piece {
@@ -191,12 +192,10 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
         // other, from the side it is on now. A typed value can leave low
         // above high, and then low stays above.
         (Action::SetValue, Piece::Main) if two_numbers => {
-            let stop = range.then_some((main, second, false));
-            set_sent(index, ControlPart::Main, detail.main.as_ref(), stop)
+            set_sent(index, ControlPart::Main, detail.main.as_ref(), stops(false))
         }
         (Action::SetValue, Piece::Second) if two_numbers => {
-            let stop = range.then_some((second, main, true));
-            set_sent(index, ControlPart::Second, detail.second.as_ref(), stop)
+            set_sent(index, ControlPart::Second, detail.second.as_ref(), stops(true))
         }
         (Action::Click, Piece::Whole) if matches!(detail.kind, WidgetViewKind::Toggle) => {
             set(ControlPart::Main, if main >= 0.5 { 0.0 } else { 1.0 })
@@ -243,13 +242,32 @@ pub(crate) fn focus_handle(ids: &WidgetIds, id: &UiId) -> Option<usize> {
     super::tree::face_handle_of_axis(&ids.detail(module, index)?.kind, n)
 }
 
-/// A range handle's new position: `sent`, stopped at the other handle. The
-/// handle stays on the side of the other that it is on now, at `own`.
-/// Where the two are together, low is the one below and high the one
-/// above, as the canvas takes them, so each can still move away.
-pub(super) fn stop_at(sent: f32, own: f32, other: f32, high: bool) -> f32 {
-    let below = if high { own < other } else { own <= other };
-    if below { sent.min(other) } else { sent.max(other) }
+/// Where a range handle stops: the other handle's value, met from below or from
+/// above.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Stop {
+    other: f32,
+    below: bool,
+}
+
+impl Stop {
+    /// The stop of a handle drawn at `own`, at the other handle, whose value is
+    /// `other` and which is drawn at `others`. The handle stays on the side it is
+    /// on now. Where the two are drawn together, low is the one below and high
+    /// the one above, as the canvas takes them, so each can still move away.
+    pub(super) fn at(other: f32, own: f32, others: f32, high: bool) -> Self {
+        let below = if high { own < others } else { own <= others };
+        Self { other, below }
+    }
+
+    /// `sent`, stopped at the other handle.
+    pub(super) fn limit(self, sent: f32) -> f32 {
+        if self.below {
+            sent.min(self.other)
+        } else {
+            sent.max(self.other)
+        }
+    }
 }
 
 /// True when `id` names a tile, a widget, or a piece of one that the

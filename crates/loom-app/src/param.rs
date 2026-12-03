@@ -4,18 +4,22 @@
 
 use loom_core::{ParamMapping, ParamSpec};
 
-/// The value at `position`: the exact one of `known` that sits there, or else
-/// what the mapping gives. A value's place rounds, so going there and back can
-/// move its last bits, and 1000 Hz would come back as 999.99994 Hz. `known` holds
-/// the values a control can return to, such as its default. The ends are the
-/// bounds, and take no known value.
-pub fn value_at(spec: &ParamSpec, position: f32, known: &[f32]) -> f32 {
+/// The first of `known` that sits exactly at `position`. A value's place rounds,
+/// so going there and back can move its last bits, and 1000 Hz would come back as
+/// 999.99994 Hz. `known` holds the values a control can return to, such as its
+/// default. The ends are the bounds, and take no known value.
+pub fn known_at(spec: &ParamSpec, position: f32, known: &[f32]) -> Option<f32> {
     let inside = position > 0.0 && position < 1.0;
     known
         .iter()
         .copied()
         .find(|&value| inside && spec.clamp(value) == value && spec.normalize(value) == position)
-        .unwrap_or_else(|| spec.denormalize(position))
+}
+
+/// The value at `position`: the known one that sits there ([`known_at`]), or else
+/// what the mapping gives.
+pub fn value_at(spec: &ParamSpec, position: f32, known: &[f32]) -> f32 {
+    known_at(spec, position, known).unwrap_or_else(|| spec.denormalize(position))
 }
 
 /// Slider step in slider positions (0 to 1). Whole-number parameters move
@@ -150,9 +154,7 @@ fn digits(spec: &ParamSpec, value: f32) -> usize {
 /// Decimals from the value's size alone: 0 for 1,000 and up, 1 from 100,
 /// 2 from 1, and 3 below 1.
 fn size_digits(value: f32) -> usize {
-    // A value read back from a position can sit a rounding step under the one
-    // that was set, such as 0.99999994 for 1. It shows the same digits.
-    match value.abs() * (1.0 + 2e-6) {
+    match value.abs() {
         v if v >= 1000.0 => 0,
         v if v >= 100.0 => 1,
         v if v >= 1.0 => 2,
