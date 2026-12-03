@@ -115,20 +115,12 @@ canvas.scene.cables 495 49 660 49 #35e6f5ff 2.4 0 1.2 0
 canvas.scene.cables 225 49 660 75 #8399ffff 2.4 0 1.2 0
 canvas.scene.shapes 0 8 225 285 #00000059 #00000000 10 0 1 0 20 0 0 0
 canvas.scene.shapes 0 0 225 285 #2b2e35ff #777d88ff 10 1.5 1 0 0 0 0 0
-canvas.scene.shapes 0 0 225 36 #2b2e35ff #00000000 10 0 1 0 0 0 0 0
-canvas.scene.shapes 0 18 225 18 #2b2e35ff #00000000 0 0 1 0 0 0 0 0
 canvas.scene.shapes 330 8 165 345 #00000059 #00000000 10 0 1 0 20 0 0 0
 canvas.scene.shapes 330 0 165 345 #2b2e35ff #777d88ff 10 1.5 1 0 0 0 0 0
-canvas.scene.shapes 330 0 165 36 #2b2e35ff #00000000 10 0 1 0 0 0 0 0
-canvas.scene.shapes 330 18 165 18 #2b2e35ff #00000000 0 0 1 0 0 0 0 0
 canvas.scene.shapes 660 8 165 150 #00000059 #00000000 10 0 1 0 20 0 0 0
 canvas.scene.shapes 660 0 165 150 #2b2e35ff #777d88ff 10 1.5 1 0 0 0 0 0
-canvas.scene.shapes 660 0 165 36 #2b2e35ff #00000000 10 0 1 0 0 0 0 0
-canvas.scene.shapes 660 18 165 18 #2b2e35ff #00000000 0 0 1 0 0 0 0 0
 canvas.scene.shapes 0 1508 180 345 #00000059 #00000000 10 0 1 0 20 0 0 0
 canvas.scene.shapes 0 1500 180 345 #2b2e35ff #777d88ff 10 1.5 1 0 0 0 0 0
-canvas.scene.shapes 0 1500 180 36 #2b2e35ff #00000000 10 0 1 0 0 0 0 0
-canvas.scene.shapes 0 1518 180 18 #2b2e35ff #00000000 0 0 1 0 0 0 0 0
 canvas.scene.shapes 19.75 45.5 1.5 4.25 #9aa0adff #00000000 0.75 0 1 0 0 0 0 0
 canvas.scene.shapes 19.75 48.25 3.25 1.5 #9aa0adff #00000000 0.75 0 1 0 0 0 0 0
 canvas.scene.shapes 27 14.75 25.74 6.5 #eceef266 #00000000 3.25 0 1 0 0 0 0 0
