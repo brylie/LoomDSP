@@ -1227,6 +1227,60 @@ fn a_double_click_on_a_slider_resets_its_parameter() {
     assert_eq!(stored, default);
 }
 
+/// A slider, or the control channel's position, at the place of the value a
+/// parameter has leaves that value as it is, to the last bit (ui-layer.md,
+/// section 7, rule 5). Both stand where the trip through the place bends it.
+#[test]
+fn a_position_at_the_values_own_place_keeps_the_value() {
+    let mut ui = Ui::open("subtractive.ron");
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
+    let (index, spec) = {
+        let graph = ui.app().session.controller.graph();
+        let node = graph.node(loom_core::ModuleId(4)).expect("the filter");
+        let index = loom_core::ModuleNames::parameter_index(node, "cutoff").expect("cutoff");
+        (index, node.spec(index).expect("its spec"))
+    };
+    let stored = |ui: &Ui| {
+        ui.app()
+            .session
+            .controller
+            .graph()
+            .node(loom_core::ModuleId(4))
+            .unwrap()
+            .params[index]
+    };
+    let slider = ids::part(&ids::row(4, ids::Kind::Param, "cutoff"), "value");
+    let bent = (500..3_000)
+        .map(|hz| hz as f32)
+        .filter(|&hz| hz != spec.default && spec.denormalize(spec.normalize(hz)) != hz)
+        .take(20)
+        .collect::<Vec<_>>();
+    assert_eq!(bent.len(), 20, "these come back from their place changed");
+    for hz in bent {
+        ui.app_mut().edit(|app| {
+            app.session
+                .controller
+                .set_param(loom_core::ModuleId(4), index, hz)
+                .expect("set");
+            app.commit();
+        });
+        let _ = ui.redraw();
+        let position = spec.normalize(hz);
+        let slid = ui
+            .app()
+            .inspector_slid(&slider, position, loom_ui::SlidePhase::Move)
+            .expect("the slider routes");
+        ui.send(slid);
+        assert_eq!(stored(&ui), hz, "the slider");
+        ui.send(Message::Inspector(crate::inspector::Message::Param {
+            module: 4,
+            index,
+            position,
+        }));
+        assert_eq!(stored(&ui), hz, "the control channel");
+    }
+}
+
 /// A slider on an exposed row stores the value the row shows: its
 /// position is over the surface's range, here 200 to 2000 Hz, not the
 /// filter's whole range (sub-patches.md; CodeRabbit on #900).

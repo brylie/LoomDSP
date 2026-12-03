@@ -264,7 +264,7 @@ impl App {
                 position,
             } => {
                 if let Some(target) = self.control_target(module, widget, part) {
-                    let known = self.known_values(&target);
+                    let known = self.known_values(target.module, target.index, &target.spec);
                     let value = scene::control_value(target.kind, &target.spec, position, &known);
                     self.set_param(target.module.0, target.index, value);
                 }

@@ -306,17 +306,19 @@ impl App {
         self.set_param(module, index, value);
     }
 
-    /// The values a canvas control can return to exactly, the first to win where
-    /// two share a place: a range's other handle's, where a handle stops, then its
-    /// own, then its default. A reset does not come here: it sets the default.
-    pub(crate) fn known_values(&self, target: &crate::surface::ControlTarget) -> Vec<f32> {
+    /// The values that a place on a control of parameter `index` of `module`,
+    /// mapped by `spec`, can return to exactly. The first wins where two share a
+    /// place: a range's other handle's, where a handle stops, then its own, then
+    /// its default (ui-layer.md, section 7, rule 5). A canvas control's reset does
+    /// not come here: it sets the default.
+    pub(crate) fn known_values(&self, module: ModuleId, index: usize, spec: &loom_core::ParamSpec) -> Vec<f32> {
         let mut known = Vec::with_capacity(3);
-        if let Some(node) = self.session.controller.graph().node(target.module) {
-            let partner = node.descriptor.range_partner(target.index);
-            known.extend(partner.map(|i| node.params[i]));
-            known.push(node.params[target.index]);
+        if let Some(node) = self.session.controller.graph().node(module) {
+            let partner = node.descriptor.range_partner(index);
+            known.extend(partner.and_then(|i| node.params.get(i)));
+            known.extend(node.params.get(index));
         }
-        known.push(target.spec.default);
+        known.push(spec.default);
         known
     }
 
