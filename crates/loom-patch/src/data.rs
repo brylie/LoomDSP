@@ -10,12 +10,12 @@
 //! (`loom-host-desktop`), and goes through [`Patch::each_data`].
 
 use crate::{LoadWarning, PartKey, Patch, PatchModule};
-use loom_core::{AudioFile, Buffer, DataKind, DataSlotSpec, RawData, SlotData};
+use loom_core::{AudioFile, Buffer, DataKind, DataSlotSpec, RawData, Samples, SlotData};
 use ron::value::RawValue;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
 pub mod name;
 
@@ -46,6 +46,9 @@ pub struct PatchBuffer {
     pub slices: Vec<usize>,
     /// The audio, when it is in memory. Not written.
     pub audio: Option<Arc<Buffer>>,
+    /// Which audio this was, once it is let go ([`Patch::let_go_of_audio`]).
+    /// Not written.
+    pub let_go: Option<Weak<Samples>>,
     /// The folder `file` is in when it is not the patch's own. Not written.
     pub base: Option<Arc<Path>>,
     /// Whether the slot is written with the patch. Not written itself.
@@ -56,12 +59,7 @@ pub struct PatchBuffer {
 /// engine plays it at: a new sample rate is no change to a patch.
 impl PartialEq for PatchBuffer {
     fn eq(&self, other: &Self) -> bool {
-        let same_audio = match (&self.audio, &other.audio) {
-            (Some(a), Some(b)) => a.same_source(b),
-            (None, None) => true,
-            _ => false,
-        };
-        same_audio
+        self.identity() == other.identity()
             && (&self.file, self.frame_length, &self.slices, &self.base, self.saved)
                 == (&other.file, other.frame_length, &other.slices, &other.base, other.saved)
     }
@@ -143,6 +141,7 @@ impl PatchData {
                     frame_length,
                     slices,
                     audio: None,
+                    let_go: None,
                     base: raw.base.clone(),
                     saved: true,
                 }),
@@ -181,6 +180,7 @@ impl PatchData {
                 frame_length: limits.frame_length,
                 slices: audio.source_slices().to_vec(),
                 audio: Some(Arc::clone(audio)),
+                let_go: None,
                 base: None,
                 saved: spec.saved,
             },
@@ -189,6 +189,7 @@ impl PatchData {
                 frame_length: file.frame_length,
                 slices: file.slices.clone(),
                 audio: None,
+                let_go: None,
                 base: file.base.clone(),
                 saved: spec.saved,
             },
@@ -267,6 +268,13 @@ impl PatchData {
 }
 
 impl PatchBuffer {
+    /// Which audio this entry holds, or held before it was let go. No other
+    /// audio gets the same number while the entry exists.
+    fn identity(&self) -> Option<usize> {
+        let held = self.audio.as_ref().map(|audio| audio.source_id());
+        held.or_else(|| self.let_go.as_ref().map(|was| was.as_ptr().addr()))
+    }
+
     /// As RON writes it.
     fn written(&self) -> Written {
         Written::Buffer {
@@ -340,6 +348,19 @@ fn each_in(
 }
 
 impl Patch {
+    /// This patch without its audio, to compare with later: it equals every
+    /// patch that this one equals, and keeps no audio in memory.
+    pub fn let_go_of_audio(mut self) -> Self {
+        self.each_data(|_, _, entry| {
+            if let PatchData::Buffer(buffer) = entry
+                && let Some(audio) = buffer.audio.take()
+            {
+                buffer.let_go = Some(Arc::downgrade(audio.source()));
+            }
+        });
+        self
+    }
+
     /// Calls `visit` with every data entry: the modules, the parts slots hold,
     /// and every definition's, in the order the file lists them. `visit` gets
     /// where the entry is and the module it is in.

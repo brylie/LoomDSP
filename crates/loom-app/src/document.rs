@@ -7,6 +7,7 @@
 //! and the status bar stay with the app.
 
 use crate::{files, recovery};
+use loom_host_desktop::audio_folder::LeftBehind;
 use loom_patch::{Metadata, Patch};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -62,15 +63,24 @@ impl RunFiles {
         }
     }
 
+    /// Notes what a Save of the open patch could not bring along: the folder
+    /// of a restored copy stays while it has the only copy of a file.
+    pub fn left_behind(&mut self, left: &[LeftBehind]) {
+        if let Some(session) = &mut self.recovery {
+            session.left_behind(left);
+        }
+    }
+
     /// Writes or deletes the recovery copy of `document` when one is due,
     /// given the patch as it would be saved now. Returns what the player
     /// should be told.
     pub fn autosave(&mut self, document: &mut Document, now: Instant, current: Patch) -> Vec<recovery::Report> {
-        let target = (document.saved_content.as_ref() != Some(&current)).then_some(current);
-        let (file, stamp) = (document.file.clone(), document.stamp);
         let Some(session) = self.recovery.as_mut() else {
             return Vec::new();
         };
+        session.note_use(&current);
+        let target = (document.saved_content.as_ref() != Some(&current)).then_some(current);
+        let (file, stamp) = (document.file.clone(), document.stamp);
         let reports = session.tick(now, target, || {
             recovery::Info::new(file.as_deref(), stamp, std::time::SystemTime::now())
         });
@@ -246,7 +256,7 @@ impl Document {
     /// Notes that `patch` is what the file holds now, as after a load.
     pub fn mark_loaded(&mut self, patch: Patch) {
         self.saved_info = patch.metadata.clone();
-        self.saved_content = Some(patch);
+        self.saved_content = Some(patch.let_go_of_audio());
     }
 
     /// Notes that audio the patch names came into memory, which made `was`
@@ -254,7 +264,7 @@ impl Document {
     /// was saved stays a change.
     pub fn audio_loaded(&mut self, was: &Patch, now: Patch) {
         if self.saved_content.as_ref() == Some(was) {
-            self.saved_content = Some(now);
+            self.saved_content = Some(now.let_go_of_audio());
         }
         self.settled = false;
     }
@@ -267,7 +277,7 @@ impl Document {
         self.shown_name = None;
         self.save_hint = None;
         self.saved_info = patch.metadata.clone();
-        self.saved_content = Some(patch);
+        self.saved_content = Some(patch.let_go_of_audio());
     }
 
     /// Takes the file from a recovery copy (autosave.md, After a restore):

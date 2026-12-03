@@ -484,6 +484,7 @@ fn a_write_for_another_file_clears_the_old_pair_first() {
     fs::create_dir(&dir).unwrap();
     let write =
         |file: &Path, name: &str| Job::Write(Box::new(patch(name)), Info::new(Some(file), None, SystemTime::now()));
+    let mut perform = writer();
     perform(&dir, &write(&a, "a")).unwrap();
     // The same file again keeps the pair while it writes.
     perform(&dir, &write(&a, "a2")).unwrap();
@@ -515,6 +516,7 @@ fn wait_for_write(session: &Session) {
 fn failures_are_reported_once() {
     let root = TempDir::new("fail");
     let mut attempts = 0;
+    let mut perform = writer();
     let mut session = session_with(
         &root.0,
         Box::new(move |dir, job| {
@@ -585,7 +587,7 @@ fn exit_does_not_wait_for_a_stuck_write() {
         Box::new(move |_, _| {
             started.send(()).unwrap();
             let _ = blocked.recv_timeout(Duration::from_secs(30));
-            Ok(())
+            Ok(Vec::new())
         }),
     );
     session.schedule.write_now();

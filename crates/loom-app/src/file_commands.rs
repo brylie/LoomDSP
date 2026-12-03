@@ -44,6 +44,7 @@ impl App {
         match self.save_with_audio(patch.clone(), &path) {
             Ok(left_behind) => {
                 self.alerts.clear(alerts::Cause::File);
+                self.run_files.left_behind(&left_behind);
                 self.say_saved(format!("saved {}", path.display()), left_behind);
                 self.session.document.saved(path, patch);
                 self.session.edits.history.mark_saved();
