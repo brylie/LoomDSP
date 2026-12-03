@@ -131,6 +131,28 @@ fn a_response_past_the_axis_keeps_its_height() {
     }
 }
 
+/// A level on the axis is at its place, one past it keeps its height up to
+/// one graph past the edge, and an infinite level or a NaN is finite
+/// (module-faces.md, Past the axis).
+#[test]
+fn every_level_has_a_finite_height() {
+    for (db, expected) in [
+        (-24.0, 0.0),
+        (0.0, 0.5),
+        (24.0, 1.0),
+        (36.0, 1.25),
+        (-48.0, -0.5),
+        (72.0, 2.0),
+        (1_000.0, 2.0),
+        (-1_000.0, -1.0),
+        (f32::INFINITY, 2.0),
+        (f32::NEG_INFINITY, -1.0),
+        (f32::NAN, -1.0),
+    ] {
+        assert_eq!(height(db, [-24.0, 24.0]), expected, "{db} dB");
+    }
+}
+
 /// EQ with `params` set, and what its face shows.
 fn eq(params: &[(&str, f32)]) -> FaceValue {
     let (mut controller, eq) = one("loom.eq.eq");
@@ -167,7 +189,9 @@ fn a_shelf_at_the_top_of_the_axis_is_one_line() {
     ]);
     let heights = |value: &FaceValue| value.curves[0].points.iter().map(|p| p[1]).collect::<Vec<_>>();
     let top = |value: &FaceValue| heights(value).into_iter().fold(f32::MIN, f32::max);
-    assert!(top(&alone) <= 1.0, "{}", top(&alone));
+    // The last bits differ from one system's maths library to the next.
+    let rounding = 1e-5;
+    assert!((top(&alone) - 1.0).abs() <= rounding, "{}", top(&alone));
     for (value, over) in [(alone, false), (lifted, true)] {
         // The shelf's end, right of the mid band's peak.
         let shelf = &heights(&value)[80..];
@@ -175,7 +199,7 @@ fn a_shelf_at_the_top_of_the_axis_is_one_line() {
             shelf.iter().all(|y| *y > 0.97 && *y - 1.0 < half_a_stroke()),
             "{shelf:?}"
         );
-        assert_eq!(shelf.iter().any(|y| *y > 1.0), over, "{shelf:?}");
+        assert_eq!(shelf.iter().any(|y| *y > 1.0 + rounding), over, "{shelf:?}");
     }
 }
 

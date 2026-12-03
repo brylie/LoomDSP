@@ -70,10 +70,10 @@ struct Readout {
 
 /// Every readout of every built-in response curve, with each handle's
 /// values at their smallest, their largest, and as they come, as the canvas
-/// paints it at `zoom` with text as wide as `width` says. A readout that is
-/// not painted whole fails the test.
-fn painted(zoom: f32, mut width: impl FnMut(&str, TextStyle) -> f32) -> Vec<Readout> {
-    let mut all = Vec::new();
+/// paints it at `zoom` with text as wide as `width` says. Then the names of
+/// those that are not painted whole.
+fn painted(zoom: f32, mut width: impl FnMut(&str, TextStyle) -> f32) -> (Vec<Readout>, Vec<String>) {
+    let (mut all, mut cut) = (Vec::new(), Vec::new());
     for d in loom_modules::registry().iter() {
         let Some((index, face)) = d.face() else { continue };
         if face.kind != loom_core::FaceKind::ResponseCurve {
@@ -141,7 +141,8 @@ fn painted(zoom: f32, mut width: impl FnMut(&str, TextStyle) -> f32) -> Vec<Read
                     });
                     let Some((label, number)) = pair else {
                         let shown: Vec<_> = texts.iter().filter_map(|p| p.as_text()).collect();
-                        panic!("{what} is not painted whole: {shown:?}");
+                        cut.push(format!("{what}: {shown:?}"));
+                        continue;
                     };
                     assert_eq!(number.align, Align::Right, "{what}");
                     let number_start = number.anchor.x - (painter.width)(&words, number.style);
@@ -157,19 +158,21 @@ fn painted(zoom: f32, mut width: impl FnMut(&str, TextStyle) -> f32) -> Vec<Read
             }
         }
     }
-    assert!(!all.is_empty());
-    all
+    (all, cut)
 }
 
 /// With the text the window draws, at every zoom, a number starts at least
 /// one space after its label, at its smallest, its largest, and its first
 /// value (module-faces.md, G8). The gaps only: how wide a word is differs
-/// from one system to the next.
+/// from one system to the next, so a readout may be cut here, and one that
+/// is cut is not checked.
 #[test]
 fn a_readouts_number_starts_a_space_after_its_label() {
     let mut text = Typesetter::new();
     for zoom in [0.7, 1.0, 1.33, 2.0] {
-        for readout in painted(zoom, |words, style| text.measure(words, style, None).width) {
+        let (whole, _) = painted(zoom, |words, style| text.measure(words, style, None).width);
+        assert!(!whole.is_empty(), "no readout is whole at {zoom}");
+        for readout in whole {
             let gap = readout.number_start - readout.label_end;
             assert!(
                 gap >= readout.space - 0.01,
@@ -204,7 +207,10 @@ fn every_readout_is_whole_with_the_widths_of_macos() {
         let at_eleven = known.map_or_else(|| loom_canvas::text_width(words, LABEL_SIZE), |(_, width)| *width);
         at_eleven * style.size / LABEL_SIZE
     };
-    for readout in painted(1.0, width) {
+    let (whole, cut) = painted(1.0, width);
+    assert!(cut.is_empty(), "cut: {cut:?}");
+    assert!(!whole.is_empty());
+    for readout in whole {
         assert!(
             readout.number_end <= readout.row_end + 0.01,
             "{} ends at {} in a row to {}",

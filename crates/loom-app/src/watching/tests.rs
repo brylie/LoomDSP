@@ -551,6 +551,45 @@ fn trace_watch_sizes_use_the_drawn_area() {
     assert!(xy.height < square && xy.width == xy.height);
 }
 
+/// A trace is prepared for the place it is drawn in: zoomed out with motion
+/// reduced, the tile whose port the keys follow is drawn whole, so its age
+/// has a row, as on the canvas (module-faces.md, The age row).
+#[test]
+fn a_followed_ports_tile_is_watched_with_its_age_row() {
+    let text = include_str!("../../../../examples/dev/steady-displays.ron");
+    let mut ui = crate::ui_test::Ui::with_app(crate::tests::app_with_text(text));
+    ui.send(Message::Preferences(crate::settings::Message::ReducedMotion(
+        crate::preferences::ReducedMotion::On,
+    )));
+    let reduced = |ui: &mut crate::ui_test::Ui| {
+        let zoom = ui.canvas().camera.zoom;
+        loom_canvas::Steps::new(zoom, None).zoom == loom_canvas::Detail::Reduced
+    };
+    ui.zoom_canvas(0.72);
+    assert!(reduced(&mut ui));
+    let size = |ui: &crate::ui_test::Ui| {
+        let watch = ui.app().session.engine.monitor.watched();
+        watch
+            .histories
+            .values()
+            .next()
+            .and_then(|want| want.drawn)
+            .expect("the level history")
+    };
+    let small = size(&ui);
+    ui.app_mut().session.selection = [4].into_iter().collect();
+    let port = crate::a11y::tree::tile_id(4).with("output").with("out");
+    ui.a11y_action(&port, accesskit::Action::Focus);
+    ui.app_mut().focus_by_key = true;
+    let _ = ui.redraw();
+    assert!(ui.app().focused_port().is_some_and(|port| port.module == 4));
+    assert_eq!(ui.app().focused_tile(), None, "the port has the ring");
+    assert!(reduced(&mut ui), "the zoom stays");
+    let whole = size(&ui);
+    assert!(whole.height < small.height, "{whole:?}, {small:?}");
+    assert_eq!(whole.width, small.width);
+}
+
 /// Starts a stand-in watcher on `ledger` for the app's current engine that
 /// sends `message` once, and returns the watcher and what it sent.
 fn one_reading(

@@ -243,19 +243,13 @@ pub(crate) fn value(
         ..
     } = face.draws
     {
-        // A sample past the axis keeps its height, so the line is cut where
-        // it crosses the edge, at its own slope. One graph past each edge is
-        // enough, and keeps an infinite level finite.
-        let height = |db: f32| ((db - range_db[0]) / (range_db[1] - range_db[0])).clamp(-1.0, 2.0);
         let places = curve_places(d, face, params);
         for index in drawn(face, params, sample_rate, patched) {
             let points: Vec<[f32; 2]> = places
                 .iter()
                 .map(|&x| {
                     let db = magnitude(params, index, axis_hz(x), sample_rate);
-                    // +inf is above the axis and -inf below it, as height
-                    // limits them. A NaN, no value, is below it, not drawn.
-                    [x, if db.is_nan() { -1.0 } else { height(db) }]
+                    [x, height(db, range_db)]
                 })
                 .collect();
             // A module with one output needs no name on its one curve.
@@ -318,6 +312,21 @@ pub(crate) fn value(
         number_line: None,
         phase_ring: None,
     }
+}
+
+/// A level's height on a face whose axis is `range_db`, from 0 at its floor
+/// to 1 at its top. A level past the axis keeps its height, so its line is
+/// cut where it crosses the edge, at its own slope, as far as one graph past
+/// the edge: that keeps an infinite level finite, and its slope is less
+/// steep. A NaN is one graph below the floor, so a response that is all NaN
+/// draws no line. One NaN among levels would draw a slope down to the floor
+/// on both sides; no response has one, for `drawn` leaves out a response
+/// with no level.
+fn height(db: f32, range_db: [f32; 2]) -> f32 {
+    if db.is_nan() {
+        return -1.0;
+    }
+    ((db - range_db[0]) / (range_db[1] - range_db[0])).clamp(-1.0, 2.0)
 }
 
 /// Where a curve's points are across the axis, left to right: evenly

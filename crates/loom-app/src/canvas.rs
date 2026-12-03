@@ -788,6 +788,16 @@ impl App {
         (self.focus_by_key && self.canvas_has_focus()).then_some(port)
     }
 
+    /// The tile the canvas draws at Full at every zoom: the one the keyboard
+    /// focus is on, or the one whose port the keys follow
+    /// (`CanvasInput::full_tile`). The canvas counts one thing more, a
+    /// control the pointer gave the focus, which only it knows; what asks
+    /// here is a trace's size, and a size a little off changes only how many
+    /// points the trace has.
+    pub(crate) fn full_tile(&self) -> Option<u32> {
+        self.focused_tile().or(self.focused_port().map(|port| port.module))
+    }
+
     /// What every view's model shows: `scene`, drawn with what moves in it,
     /// and what the keys and a screen reader do there.
     fn base_model<'a>(

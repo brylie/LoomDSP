@@ -321,8 +321,8 @@ pub enum FaceDraw {
         /// The magnitude of each response.
         magnitude: Magnitude,
         /// The axis's dB range, bottom and top: what the picture means, so
-        /// part of the face, not a token. A magnitude outside it is drawn
-        /// at its edge.
+        /// part of the face, not a token. A line outside it is cut at the
+        /// edge (module-faces.md, Past the axis).
         range_db: [f32; 2],
         /// True to draw every response the mode has, as Crossover draws each
         /// band; false to draw each patched output's, and the first when
