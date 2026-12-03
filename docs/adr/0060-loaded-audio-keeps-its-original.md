@@ -45,6 +45,6 @@ This ADR does not decide whether modules may share storage. [#836](https://githu
 
 - **Short sounds cost little.** A patch may declare long slots and fill them with short files.
 - **A save loses nothing.** Audio leaves at the rate it came in, and going to another device and back gives the same samples.
-- **Memory can double** while the engine's rate differs from the files'. The 1 GB limit of a patch counts both ([Limits](../design/module-data.md#limits)). So a patch near the limit may open whole on one device and lose some audio on another. The audio keeps its name, and a message says so.
+- **Memory can double** while the engine's rate differs from the files'. What a patch may hold is in the [module data specification](../design/module-data.md#limits).
 - **A conversion takes time.** It runs off the UI thread and off the audio thread. A buffer is silent until it is done.
 - **We own the resampler's quality.** Tests check its pass band, stop band, length, and delay against theory.

@@ -29,14 +29,24 @@
 //! ```
 
 /// Zero crossings of the sinc on each side.
+///
+/// Kaiser's formula for the length is `(A - 7.95) / (2.285 * width)` steps, for
+/// [`ATTENUATION`] `A` and a transition band of `width` radians per sample.
+/// Here that is `92.05 / (2.285 * 0.1 * π)`, or 128.2, so 64.1 on each side.
 const CROSSINGS: usize = 64;
 /// Table entries from one zero crossing to the next. Straight lines between
 /// them are off by at most 116 dB below full scale.
+///
+/// A straight line between points `h` apart is off by at most `h² / 8` times
+/// the largest second derivative. For the sinc alone that derivative is
+/// `0.95 * (0.95 * π)² / 3`, so with `h = 1 / 512` the error is 1.3e-6, or
+/// -117.4 dB. The bound above leaves room for the window.
 const PER_CROSSING: usize = 512;
 /// The middle of the transition band, as a share of the lower rate's Nyquist
 /// frequency. The band is 10% wide, so it ends at Nyquist.
 const CUTOFF: f64 = 0.95;
-/// Stop band attenuation in decibels, which sets the window.
+/// Stop band attenuation in decibels, which sets the window: Kaiser's formula
+/// for its parameter beta above 50 dB is `0.1102 * (A - 8.7)`, here 10.06.
 const ATTENUATION: f64 = 100.0;
 
 /// Converts audio from one sample rate to another. It holds no signal, so one

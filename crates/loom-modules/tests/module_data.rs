@@ -2,11 +2,27 @@
 //! module reads, when a change is heard, and which copies share it.
 
 use loom_core::{
-    Buffer, EngineConfig, EngineParts, LoomError, ModuleId, OutputSafety, Registry, SlotData, create_engine,
+    Buffer, DataKind, EngineConfig, EngineParts, LoomError, ModuleId, OutputSafety, Registry, SlotData, create_engine,
 };
 use loom_modules::{register_all, test_modules};
 use loom_test::{Harness, Signal};
 use std::sync::Arc;
+
+/// No module a player can add has an audio slot, for two reasons. A save encodes
+/// new audio on the UI thread, and whole files are checked there too, until audio
+/// is encoded as it loads and checked off that thread (A4a-3). And a patch has no
+/// place for the rights to a player's file until each file states its author,
+/// licence, and source (A4b). The later of the two, A4b, removes this test.
+#[test]
+fn no_shipped_module_has_an_audio_slot() {
+    for descriptor in loom_modules::registry().iter() {
+        let audio = descriptor
+            .data
+            .iter()
+            .any(|slot| matches!(slot.kind, DataKind::Buffer(_)));
+        assert!(!audio, "{} has an audio slot", descriptor.id);
+    }
+}
 
 /// The block sizes the module test harness uses.
 const BLOCKS: [usize; 3] = [1, 77, 512];

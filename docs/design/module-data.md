@@ -3,7 +3,7 @@
 How modules keep data beyond parameters (curves, patterns, and audio), how it is saved with a patch, how it reaches the audio thread, and how undo treats it.
 
 - **Kind:** living specification.
-- **Status:** Agreed. Audio that is loaded from a file is built: its slots, its files, undo, and recovery. No built-in module uses it yet: the first is the Buffer module ([#836](https://github.com/brylie/LoomDSP/issues/836)) or the wavetable reader (FR-LIB-02). Curve and pattern data, the [notes and chords](#room-for-notes-and-chords) kinds, recording, and audio on the clipboard are not built. The choices marked "Settled" were made with the maintainer on 2026-11-01 and 2026-12-03.
+- **Status:** Agreed. Audio that is loaded from a file is built: its slots, its files, undo, and recovery. No built-in module uses it yet: the first is the Buffer module ([#836](https://github.com/brylie/LoomDSP/issues/836)) or the wavetable reader (FR-LIB-02). How audio files are written, and their sizes, hold for the test module only. Curve and pattern data, the [notes and chords](#room-for-notes-and-chords) kinds, recording, and audio on the clipboard are not built. The choices marked "Settled" were made with the maintainer on 2026-11-01 and 2026-12-03.
 - **Decision behind it:** [ADR-0032](../adr/0032-module-data-in-typed-slots.md) (typed slots, sidecar audio, swap and return). [ADR-0060](../adr/0060-loaded-audio-keeps-its-original.md) (what a loaded buffer keeps and reserves, and the resampler). [ADR-0024](../adr/0024-widgets-follow-the-kind-of-value.md) for the three data kinds and their editors.
 - **Use case and requirements:** FR-LIB-19, FR-LIB-02 (wavetable reader), FR-ENCAP-08. Settles OQ-17.
 - **Builds on:** [Panel widgets: data kinds](panel-widgets.md#data-kinds) (what each kind holds and its limits), [Undo](undo.md), [Open, Save, and Save As](files.md), [Autosave](autosave.md), [Copy, paste, and duplicate](clipboard.md), [Stereo cables](stereo.md), [Pure DSP algorithms](dsp-algorithms.md) (the resampler).
@@ -236,6 +236,7 @@ Audio from files:
 - [x] Audio that had no room is tried again once there is more room (`audio_data/tests.rs`: `a_patch_saved_at_its_limit_opens_whole`; `audio_data/tests/rate.rs`: `audio_without_room_says_so_and_is_tried_again`).
 - [x] A recovery copy records whether it has all of the audio and whether it has the only copy of some; only a whole copy may clean up the song's folder, and a save that left audio behind deletes nothing (`autosave_tests/audio.rs`: `a_whole_copy_may_clean_up`, `a_copy_without_audio_never_costs_the_song_its_own`, `a_save_that_leaves_audio_behind_deletes_nothing`, `a_save_of_another_patch_keeps_the_only_copy`, `restored_audio_is_copied_once`).
 - [x] Data past 4 MB is not read, and a paste, a duplicate, and a library item that would go past it are refused (`loom-patch`, `data/tests.rs`: `data_past_the_limit_is_not_read`; `audio_data/tests/clipboard.rs`: `data_past_the_limit_is_refused`).
+- [x] No module a player can add has an audio slot (`loom-modules`, `tests/module_data.rs`: `no_shipped_module_has_an_audio_slot`).
 - [x] No allocation on the audio thread when a buffer is swapped in (`no_alloc.rs` in `loom-modules`).
 
 Curve and pattern, recording, and the clipboard:
