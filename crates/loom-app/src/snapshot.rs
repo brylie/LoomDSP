@@ -351,6 +351,10 @@ pub struct Widget {
     pub modulation: Mark,
     /// A knob's live modulated value, as a position.
     pub live: Option<f32>,
+    /// True while a shape preview draws its live shape, dashed. Left out
+    /// otherwise (panel-widgets.md, Read-only shape preview).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub live_shape: bool,
     /// The second value of an XY pad or a range. `position`, `modulation`,
     /// and `live` above hold the first, and `text` says both.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -782,6 +786,7 @@ impl App {
                                 },
                                 modulation: value.modulation.into(),
                                 live: value.live,
+                                live_shape: !value.live_shape.is_empty(),
                                 second: value.second.map(|second| SecondShown {
                                     position: second.position,
                                     text: second.text,

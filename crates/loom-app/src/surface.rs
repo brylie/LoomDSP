@@ -493,9 +493,9 @@ pub fn surface_values(
             };
             // A sub-patch part's surface is drawn on its slot's tile too.
             if let Some(slot) = slot {
-                values.set(slot.0, index, widget_value.clone());
+                values.refresh(slot.0, index, widget_value.clone());
             }
-            values.set(instance.0, index, widget_value);
+            values.refresh(instance.0, index, widget_value);
         }
     }
 }
