@@ -28,6 +28,10 @@ const SAMPLE_RATE: f32 = 48_000.0;
 /// How many frames the test run plays: 1.1 seconds, so an envelope is in the
 /// middle of a note.
 const RUN: usize = 52_800;
+/// How many frames a cell with nothing to play runs: a quarter of a second.
+/// With no run at all, nothing is measured, so a ring has no hand and a face
+/// says no reading, which the running app never shows.
+const STILL: usize = 12_000;
 /// How deep each assignment of the Modulated cell goes.
 const DEPTH: f32 = 0.25;
 /// How far below the Reduced step's edge the Header and jacks cell is.
@@ -198,17 +202,30 @@ impl Sheet {
             patches: Vec::new(),
             cells: Vec::new(),
         };
-        let plain = sheet.add(module_view::hollow(module))?;
+        let plain = sheet.add(module_view::hollow(module), frames)?;
         sheet.add_steps(plain);
-        sheet.add_poses(plain)?;
+        sheet.add_poses(plain, frames)?;
         sheet.add_values(frames)?;
         sheet.add_driven(frames)?;
         Ok(sheet)
     }
 
-    /// Opens a patch, and gives its index.
-    fn add(&mut self, patch: Patch) -> Result<usize, String> {
-        self.patches.push(open(patch, ReducedMotion::Off)?);
+    /// Opens a patch, runs its engine for a moment, [`STILL`] or `frames` if
+    /// that is less, and gives its index.
+    fn add(&mut self, patch: Patch, frames: usize) -> Result<usize, String> {
+        let mut app = open(patch, ReducedMotion::Off)?;
+        app.run_engine(frames.min(STILL));
+        self.patches.push(app);
+        Ok(self.patches.len() - 1)
+    }
+
+    /// Opens a patch, plays it for `frames` frames, with the MIDI message the
+    /// module reads, and gives its index.
+    fn add_played(&mut self, patch: Patch, frames: usize) -> Result<usize, String> {
+        let mut app = open(patch, ReducedMotion::Off)?;
+        app.play_midi_to(self.module);
+        app.run_engine(frames);
+        self.patches.push(app);
         Ok(self.patches.len() - 1)
     }
 
@@ -231,7 +248,7 @@ impl Sheet {
     }
 
     /// The cells with the pointer or the keys on a part.
-    fn add_poses(&mut self, plain: usize) -> Result<(), String> {
+    fn add_poses(&mut self, plain: usize, frames: usize) -> Result<(), String> {
         let focused = Pose {
             selected: true,
             ..Pose::default()
@@ -251,7 +268,7 @@ impl Sheet {
         });
         let as_it_comes = || Some((first?, format!("{} focused", self.widget_name(first?)), Vec::new()));
         if let Some((widget, label, values)) = widest.or_else(as_it_comes) {
-            let patch = self.add(with_values(self.module, &values))?;
+            let patch = self.add(with_values(self.module, &values), frames)?;
             self.cells.push(Cell::new(label, patch).posed(Pose {
                 widget: Some(widget),
                 ..focused
@@ -284,15 +301,15 @@ impl Sheet {
         let most: Vec<_> = free().map(|index| (index, module.params[index].max)).collect();
         let widest: Vec<_> = self.widest.iter().map(|wide| (wide.param, wide.value)).collect();
         if !least.is_empty() {
-            let patch = self.add(with_values(module, &least))?;
+            let patch = self.add(with_values(module, &least), frames)?;
             self.cells.push(Cell::new("Every control at minimum", patch));
-            let patch = self.add(with_values(module, &most))?;
+            let patch = self.add(with_values(module, &most), frames)?;
             self.cells.push(Cell::new("Every control at maximum", patch));
         }
         for mode in modes(module) {
             let spec = &module.params[mode];
             for value in choices(spec) {
-                let patch = self.add(with_values(module, &[(mode, value)]))?;
+                let patch = self.add(with_values(module, &[(mode, value)]), frames)?;
                 let default = if value == spec.default { " (default)" } else { "" };
                 let label = format!("{}: {}{default}", spec.label, param::format(spec, value));
                 self.cells.push(Cell::new(label, patch));
@@ -303,12 +320,11 @@ impl Sheet {
         if let Some((widget, wide)) = shown {
             let name = self.widget_name(widget);
             let label = format!("Every control at its widest text: {name} {}", wide.words);
-            let patch = self.add(with_values(module, &widest))?;
+            let patch = self.add(with_values(module, &widest), frames)?;
             self.cells.push(Cell::new(label, patch));
         }
         if let Some(patch) = modulated(module) {
-            let patch = self.add(patch)?;
-            play(&mut self.patches[patch], module, frames);
+            let patch = self.add_played(patch, frames)?;
             self.cells.push(Cell::new("Every control modulated", patch));
         }
         Ok(())
@@ -316,8 +332,7 @@ impl Sheet {
 
     /// The driven cells, and the three visions of the first.
     fn add_driven(&mut self, frames: usize) -> Result<(), String> {
-        let full = self.add(module_view::driven(self.module))?;
-        play(&mut self.patches[full], self.module, frames);
+        let full = self.add_played(module_view::driven(self.module), frames)?;
         let driven = Cell::new("Driven", full);
         self.cells.push(driven.clone());
         if moves(self.module) {
@@ -528,13 +543,6 @@ fn open(patch: Patch, motion: ReducedMotion) -> Result<App, String> {
         rig,
         false,
     ))
-}
-
-/// Plays a patch's engine for `frames` frames, with the MIDI message the
-/// module reads.
-fn play(app: &mut App, module: &ModuleDescriptor, frames: usize) {
-    app.play_midi_to(module);
-    app.run_engine(frames);
 }
 
 /// Plays a patch's engine in slices of one reduced-motion step, on a clock

@@ -272,6 +272,28 @@ fn the_moving_cells_are_played() {
     }
 }
 
+/// Every other cell runs for a moment, so a face shows its readings as it
+/// does in the running app: the Transport's ring says where it is, and Add
+/// its equation.
+#[test]
+fn a_still_cell_runs_for_a_moment() {
+    let transport = sheet("loom.clock.transport", RUN);
+    let lines = transport.header(2.0, None);
+    assert!(lines[2].contains("Bar phase 0.1"), "a quarter of a second: {lines:?}");
+    let lines = sheet("loom.math.add", RUN).header(2.0, None);
+    assert!(lines[2].contains("equals 0.00."), "{lines:?}");
+    let mut live = sheet("loom.clock.transport", RUN);
+    let module = live.module;
+    let shown = cell(&live, "100%");
+    let mut before = Sheet {
+        module,
+        widest: Vec::new(),
+        patches: vec![open(module_view::hollow(module), ReducedMotion::Off).unwrap()],
+        cells: Vec::new(),
+    };
+    assert_ne!(record(&mut live, &shown), record(&mut before, &Cell::new("before", 0)));
+}
+
 /// A face with several handles has the keys on its first one. A face with
 /// one has no inside, so the face itself has the keys.
 #[test]

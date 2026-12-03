@@ -70,7 +70,7 @@ These steps are part of the [checklist for a new module](visual-system.md#checkl
 5. **One shared frame budget.** Moving faces share one animation tick, at most 30 fps, and a fixed slice of each frame, and step down when they miss it. The budget covers every moving element, so it is [ui-layer.md](ui-layer.md#3-change-and-cost-model), section 3, rule 9. A Continuous face is one that asks for frames under that rule.
 6. **Faces read bounded telemetry.** A face that shows live values reads display values or probes through the existing queues, and never wakes an idle or hidden panel ([telemetry](telemetry.md)).
 7. **Level of detail** follows the three steps of the [visual system](visual-system.md#level-of-detail). Farther out than the default zoom, a face shows only its main mark and redraws only on change. At the header-and-jacks step, a tile draws no face (FR-CANVAS-11).
-8. **A number that moves keeps its place.** A number a face shows that changes while the patch plays uses tabular figures, one fixed format for each unit, and a box of fixed width, and a value that can be negative always shows its sign. A knob's value text and a face's readout share that format for each unit, so a frequency reads "600 Hz" below 1 kHz and "1.2 kHz" above on both, and two decimals below 10 Hz, as a slow LFO's "0.30 Hz"; the inspector's value field keeps the value's full precision, for typing (`param::format`, `param::format_exact`). *Why:* a number whose width changes makes the text beside it jump, and a sign that comes and goes hides a crossing of zero.
+8. **A number that moves keeps its place.** A number a face shows that changes while the patch plays uses tabular figures, one fixed format for each unit, and a box of fixed width, and a value that can be negative always shows its sign. A knob's value text and a face's readout share that format for each unit, so a frequency reads "600 Hz" below 1 kHz and "1.2 kHz" above on both, and two decimals below 10 Hz, as a slow LFO's "0.30 Hz", and a level reads "−46.6 dB" on both: one decimal, with its sign when it can be negative, so 0 is "+0.0 dB"; a phase, which is below 1, never reads "1.00"; the inspector's value field keeps the value's full precision, for typing (`param::format`, `param::format_exact`). *Why:* a number whose width changes makes the text beside it jump, and a sign that comes and goes hides a crossing of zero.
 
 ### A face on a tile
 
@@ -380,7 +380,7 @@ A number line shows values now on an axis in the ports' units. Arithmetic faces 
 
 | Module | Spoken line, with example values |
 |---|---|
-| Add | "Add. A 0.64 plus B minus 0.58 plus offset 0.10 equals 0.16." |
+| Add | "Add. A 0.64 plus B minus 0.58 plus offset 0.10 equals 0.16." With no reading: "Add. Offset 0.10." |
 | Subtract | "Subtract. A 0.64 minus B 0.20 equals 0.44." |
 | Divide | "Divide. A 0.50 over B 0.25 equals 2.00. Guarded once, clipped 0 times." |
 | Clamp | "Clamp. Low minus 0.50, high 0.80. In 1.20, out 0.80." |

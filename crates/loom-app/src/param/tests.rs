@@ -68,9 +68,50 @@ fn the_mixer_levels_read_in_decibels() {
         .find(|descriptor| descriptor.id == "loom.mix.mixer")
         .expect("the Mixer is built in");
     let level = mixer.params.iter().find(|spec| spec.name == "level1").expect("level1");
-    assert_eq!(format(level, 1.0), "0.0 dB");
+    assert_eq!(format(level, 1.0), "+0.0 dB");
+    assert_eq!(format(level, 0.5), "−6.0 dB");
     assert_eq!(format(level, 0.0), "−∞ dB");
     assert_eq!(format(level, 2.0), "+6.0 dB");
+}
+
+/// A level has one format on a knob and on a face: one decimal, and its sign
+/// when it can be negative (module-faces.md, rule 8). A value field keeps the
+/// value's precision, and a screen reader's number is the text's.
+#[test]
+fn a_level_shows_one_decimal_and_its_sign() {
+    let gain = param("gain", -24.0, 24.0, 0.0, "dB");
+    for (value, text) in [
+        (-0.938, "−0.9 dB"),
+        (-12.0, "−12.0 dB"),
+        (0.0, "+0.0 dB"),
+        (-0.04, "+0.0 dB"),
+        (6.04, "+6.0 dB"),
+    ] {
+        assert_eq!(format(&gain, value), text);
+        assert_eq!(crate::faces::value_words(&gain, value), text, "a face says the same");
+    }
+    assert_eq!(format_exact(&gain, -0.938), "-0.938 dB");
+    assert_eq!(spoken_value(&gain, -0.938), -0.9);
+    let knee = param("knee", 0.0, 24.0, 6.0, "dB");
+    assert_eq!(format(&knee, 6.0), "6.0 dB", "it is never negative");
+}
+
+/// A step of 1% changes a level's text, on its own range and on a narrow one
+/// an exposed range gives (control-ranges.md, Which step is visible).
+#[test]
+fn every_one_percent_step_changes_a_levels_text() {
+    for (min, max) in [(-24.0, 24.0), (0.0, 10.0), (-60.0, 0.0), (0.0, 1.0), (0.0, 0.5)] {
+        let spec = param("gain", min, max, min, "dB");
+        for step in 0..100 {
+            let here = spec.denormalize(step as f32 / 100.0);
+            let next = spec.denormalize((step + 1) as f32 / 100.0);
+            assert_ne!(
+                format(&spec, here),
+                format(&spec, next),
+                "{min} to {max} at step {step}"
+            );
+        }
+    }
 }
 
 /// The range from -0.01 to 0.01, finer than any module offers today; only a

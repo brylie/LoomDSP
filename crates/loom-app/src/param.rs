@@ -57,7 +57,54 @@ pub fn format(spec: &ParamSpec, value: f32) -> String {
     if spec.unit == "Hz" && spec.options.choices.is_empty() {
         return hz_text(value);
     }
+    // So has a level (rule 8; control-ranges.md, Showing the value).
+    if let Some(text) = db_text(spec, value) {
+        return text;
+    }
     format_exact(spec, value)
+}
+
+/// The narrowest span, in dB, whose 1% step changes a text with one decimal.
+const DB_SPAN: f64 = 10.0;
+
+/// Whether a parameter is in dB, with no names and a span wide enough for
+/// one decimal. On a narrower one, which only an exposed range gives, the
+/// text keeps its digits, so a 1% step still changes it.
+fn is_short_db(spec: &ParamSpec) -> bool {
+    spec.unit == "dB" && spec.options.choices.is_empty() && f64::from(spec.max) - f64::from(spec.min) >= DB_SPAN
+}
+
+/// A level in the one format a knob and a face share, with one decimal:
+/// "−46.6 dB". A level that can be negative always shows its sign, so 0 is
+/// "+0.0 dB" (module-faces.md, rule 8). The minus is the one a gain in
+/// decibels shows (`ParamSpec::value_text`). `None` for a parameter that is
+/// no level.
+fn db_text(spec: &ParamSpec, value: f32) -> Option<String> {
+    if matches!(spec.options.mapping, ParamMapping::Decibels { .. }) {
+        let text = spec.value_text(value);
+        // A gain of 1 comes with no sign.
+        return Some(match text.starts_with(|c: char| c.is_ascii_digit()) {
+            true => format!("+{text}"),
+            false => text,
+        });
+    }
+    if !is_short_db(spec) {
+        return None;
+    }
+    let tenths = db_rounded(value);
+    let sign = if tenths < 0.0 {
+        "−"
+    } else if spec.min < 0.0 {
+        "+"
+    } else {
+        ""
+    };
+    Some(format!("{sign}{:.1} dB", tenths.abs()))
+}
+
+/// A level rounded as [`db_text`] shows it. Never minus zero.
+fn db_rounded(db: f32) -> f32 {
+    (db * 10.0).round() / 10.0 + 0.0
 }
 
 /// A frequency in the one format a knob and a face share: kilohertz with
@@ -122,6 +169,9 @@ pub(crate) fn spoken_value(spec: &ParamSpec, value: f32) -> f64 {
     }
     if spec.unit == "Hz" && spec.options.choices.is_empty() {
         return decimal(hz_rounded(value));
+    }
+    if is_short_db(spec) {
+        return decimal(db_rounded(value));
     }
     let digits = digits(spec, value);
     let scale = 10_f64.powi(digits as i32);

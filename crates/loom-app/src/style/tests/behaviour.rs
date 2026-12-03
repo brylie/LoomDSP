@@ -145,6 +145,11 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "how fine a fine edit steps: a gesture",
     ),
     behaviour(
+        "crates/loom-app/src/param.rs",
+        "DB_SPAN",
+        "the narrowest span one decimal shows each step of: a text format",
+    ),
+    behaviour(
         "crates/loom-app/src/spectrum.rs",
         "LOW_HZ",
         "the spectrum's analysis range",

@@ -198,6 +198,43 @@ fn a_face_says_minus_and_never_minus_zero() {
     assert_eq!(said(0.5, 2), "0.50");
 }
 
+/// Every setting of a number line is said with no reading, and once with
+/// one (module-faces.md, rule 2).
+#[test]
+fn a_number_line_says_its_settings_with_and_without_a_reading() {
+    let mut c = controller();
+    for (kind, setting) in [
+        ("loom.math.add", "offset"),
+        ("loom.level.scale", "offset"),
+        ("loom.level.clamp", "low"),
+    ] {
+        let id = add(&mut c, kind, &[(setting, 0.1)]);
+        let node = c.graph().node(id).unwrap();
+        let form = form_of(&c, id);
+        for output in [None, Some(0.16)] {
+            let now = LineInputs {
+                inputs: vec![output; 2],
+                output,
+                counts: None,
+            };
+            let mut parts = value(node.descriptor, node.descriptor.face().unwrap().1, &form, node, 0).parts;
+            parts.extend(live_words(node.descriptor, &form, node, &now));
+            let line = parts.join(" ").to_lowercase();
+            assert_eq!(line.matches(setting).count(), 1, "{kind}: {line}");
+            assert!(line.contains("0.10"), "{kind}: {line}");
+        }
+    }
+}
+
+/// A phase is below 1, so a face never says 1.00.
+#[test]
+fn a_phase_just_under_one_never_reads_one() {
+    assert_eq!(said_phase(0.999_9), "0.99");
+    assert_eq!(said_phase(0.994), "0.99");
+    assert_eq!(said_phase(0.25), "0.25");
+    assert_eq!(said_phase(0.0), "0.00");
+}
+
 /// A count shows a "+" once the module's own count has stopped at the
 /// cap, reset or not (module-faces.md, How the counts are kept).
 #[test]

@@ -484,6 +484,12 @@ pub(crate) fn said(value: f32, decimals: usize) -> String {
     }
 }
 
+/// A phase as a face says it, with two decimals. A phase is below 1, so
+/// one just under it reads "0.99", never "1.00", which is the next cycle.
+pub(crate) fn said_phase(phase: f32) -> String {
+    said(if phase < 1.0 { phase.min(0.99) } else { phase }, 2)
+}
+
 /// A value in a ruler's unit, as a face says it.
 fn said_in(unit: RulerUnit, value: f32) -> String {
     match unit {
@@ -584,6 +590,14 @@ pub(crate) fn live_words(d: &ModuleDescriptor, form: &LineForm, node: &Node, now
                     .map(|i| format!(" plus offset {}", v(node.params[i])))
                     .unwrap_or_default();
                 words.push(format!("A {} {joined} B {}{offset} equals {}.", v(a), v(b), v(out)));
+            } else if let Some((spec, value)) = offset
+                .and_then(|p| d.param_index(p))
+                .and_then(|i| Some((node.spec(i)?, node.params[i])))
+            {
+                // The equation says the offset, so a setting of its own
+                // would say it twice. With no equation it is said alone
+                // (module-faces.md, rule 2).
+                words.push(format!("{} {}.", spec.label, said_param(&spec, value)));
             }
         }
         LineForm::Quotient { .. } => {
@@ -614,7 +628,7 @@ pub(crate) fn live_words(d: &ModuleDescriptor, form: &LineForm, node: &Node, now
         }
         LineForm::Wrap { .. } => {
             if let (Some(i), Some(out)) = (input(0), now.output) {
-                words.push(format!("In {}, output phase {}.", v(i), v(out)));
+                words.push(format!("In {}, output phase {}.", v(i), said_phase(out)));
             }
         }
         LineForm::Constant { .. } => {

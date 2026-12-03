@@ -9,7 +9,7 @@
 //! Euclidean Rhythm's step in Clock mode, and Phase Trigger's lamp, from
 //! their display values.
 
-use super::number_line::said;
+use super::number_line::{said, said_phase};
 use loom_canvas::{FaceValue, HandlePlace, RingLive, RingPicture, phase_ring};
 use loom_core::{Controller, FaceSpec, ModuleDescriptor, ModuleId, Node, PortDefault, RingForm};
 
@@ -234,9 +234,9 @@ pub(crate) fn live_words(form: &RingForm, node: &Node, now: &RingInputs) -> Vec<
     let input = |now: &RingInputs| {
         now.input.map(|(v, bar)| {
             if bar {
-                format!("Input: bar phase {}", said(wrap(v), 2))
+                format!("Input: bar phase {}", said_phase(wrap(v)))
             } else {
-                format!("Input {}", said(wrap(v), 2))
+                format!("Input {}", said_phase(wrap(v)))
             }
         })
     };
@@ -248,13 +248,13 @@ pub(crate) fn live_words(form: &RingForm, node: &Node, now: &RingInputs) -> Vec<
             .map(|v| {
                 let from = if from_transport { ", from the transport" } else { "" };
                 let stopped = (now.running == Some(false)).then(|| "Stopped.".to_string());
-                let phase = format!("{words} {}{from}.", said(wrap(v), 2));
+                let phase = format!("{words} {}{from}.", said_phase(wrap(v)));
                 stopped.into_iter().chain([phase]).collect()
             })
             .unwrap_or_default(),
         RingForm::Two { .. } => {
             let mut words = match (input(now), now.output) {
-                (Some(input), Some(out)) => vec![format!("{input}, output {}.", said(wrap(out), 2))],
+                (Some(input), Some(out)) => vec![format!("{input}, output {}.", said_phase(wrap(out)))],
                 _ => Vec::new(),
             };
             words.extend(meeting(node, now.from_bar));
