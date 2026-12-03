@@ -50,7 +50,7 @@ A port can declare that it carries any signal. An input that does shows the type
 
 *Why 3:* a player reads a patch by its cables, so a cable must stay true after a Multiply. Neutral everywhere is never wrong, but it says nothing.
 
-*Why A:* a player can then trust that a change of colour is not a change of sound, and no patch or reference render changes. The cases where the two differ are there today, and this makes none of them worse. If one proves audible, a later ADR can change it, with renders to compare.
+*Why A* (Brylie, 2026-12-03): a player can then trust that a change of colour is not a change of sound, and no patch or reference render changes. The cases where the two differ are there today, and this makes none of them worse. If one proves audible, a later ADR can change it, with renders to compare.
 
 *Why I:* only the author knows that Slew passes its signal on and Wrap makes a new one.
 
