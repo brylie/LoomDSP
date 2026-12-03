@@ -685,6 +685,37 @@ fn a_modulation_dot_is_clear_of_the_edge_and_the_captions() {
     assert!(faults.is_empty(), "{faults:#?}");
 }
 
+/// The caption of a number, a readout, and a select list stands over the
+/// middle of its box when it is no wider than its cell, on every built-in
+/// panel (panels.md, Panel layout, principle 7).
+#[test]
+fn the_caption_of_a_box_stands_over_it() {
+    let mut boxes = 0;
+    for d in loom_modules::ALL {
+        for values in default_and_every_mode(d) {
+            let tile = tile_of(d, &values);
+            loom_canvas::for_each_tile_text(&tile, &loom_style::DARK, |item| {
+                let loom_canvas::TextKind::Caption(index) = item.kind else {
+                    return;
+                };
+                let widget = &tile.panel.widgets[index];
+                let boxed = matches!(
+                    widget.kind,
+                    WidgetViewKind::Number { .. } | WidgetViewKind::Readout { .. } | WidgetViewKind::Select { .. }
+                );
+                let cell = tile.widget_bounds(index).unwrap();
+                if !boxed || loom_canvas::text_width(&widget.label, item.size) > cell.width {
+                    return;
+                }
+                boxes += 1;
+                let off = (item.anchor.x - cell.center_x()).abs();
+                assert!(off < 0.01, "{} {}: {off} off", d.id, widget.label);
+            });
+        }
+    }
+    assert!(boxes > 50, "{boxes} boxes");
+}
+
 /// The rows that are not centred, each with its reason: they keep the columns
 /// of the row over them, or centring would make two captions touch. Module
 /// and row.

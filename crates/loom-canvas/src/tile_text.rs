@@ -473,6 +473,9 @@ fn panel_boxes(module: &ModuleView, style: &Style) -> Vec<PanelBox> {
             WidgetViewKind::Fader { vertical, .. } => fader_drawn(rect, *vertical, style),
             WidgetViewKind::XyPad { .. } => fader_drawn(rect, true, style),
             WidgetViewKind::Range { vertical, .. } => fader_drawn(rect, *vertical, style),
+            // The box, in the row below the caption.
+            WidgetViewKind::Select { .. } => select_box(rect, style),
+            WidgetViewKind::Number { .. } | WidgetViewKind::Readout { .. } => number_box(rect, style),
             // The buttons, in a column below the caption row.
             WidgetViewKind::Radio { .. } => {
                 let right = radio_text_start(radio_centre(rect, 0, style), style);
