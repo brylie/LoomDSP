@@ -800,3 +800,27 @@ fn refusing_a_member_edit_leaves_the_whole_document_in_place() {
     assert_eq!(app.session.selection, selection);
     assert_eq!(app.ui_snapshot().undo, undo);
 }
+
+/// A new member copies the last one's data, so it is refused when the patch has
+/// no room for that (module-data.md, In the patch file).
+#[test]
+fn a_member_past_the_data_limit_is_refused() {
+    let data = crate::tests::unknown_data();
+    let text = VOICE.replace("\"loom.math.mul@1\",", &format!("\"loom.math.mul@1\", {data},"));
+    let mut app = app_with(&text);
+    let tile = 2;
+    mode(
+        &mut app,
+        Message::SetMode {
+            tile,
+            mode: Mode::Select,
+        },
+    );
+    let before = app.current_patch();
+    let undo = app.ui_snapshot().undo;
+    mode(&mut app, Message::AddMember(tile));
+    let why = "the patch would hold more than 4 MB of data that this version does not know";
+    assert_eq!(app.alerts.status(), format!("Cannot add member: {why}"));
+    assert_eq!(app.current_patch(), before);
+    assert_eq!(app.ui_snapshot().undo, undo);
+}

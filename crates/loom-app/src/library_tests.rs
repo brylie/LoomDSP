@@ -1337,3 +1337,24 @@ fn an_edit_that_unlinks_and_outgrows_a_panel_says_both() {
         "Voice is now a copy. It no longer follows the library. The Voice panel is now taller than 64 rows."
     );
 }
+
+/// A library part with more unknown data than the patch has room for is not
+/// swapped in (module-data.md, In the patch file).
+#[test]
+fn a_library_part_past_the_data_limit_is_refused() {
+    let dir = library();
+    let data = crate::tests::unknown_data();
+    let comb = COMB_FILE.replace("@1\", params: {\"cutoff\": 500.0}", &format!("@1\", {data}"));
+    write(&dir.0, "Filters/Comb.ron", &comb);
+    let host = SLOT_HOST.replace("@1\", params: {\"cutoff\": 300.0}", &format!("@1\", {data}"));
+    let mut app = app_with(&host, &dir.0);
+    let before = app.current_patch();
+    let _ = app.send(Message::SwapSlot {
+        slot: 9,
+        to: crate::slots::SwapTarget::Library("Filters/Comb.ron".to_string()),
+    });
+    let why = "the patch would hold more than 4 MB of data that this version does not know";
+    assert_eq!(app.alerts.status(), format!("Cannot swap Filter: {why}"));
+    assert_eq!(app.current_patch(), before);
+    assert_eq!(app.ui_snapshot().undo, None);
+}

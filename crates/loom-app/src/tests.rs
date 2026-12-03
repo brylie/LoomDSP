@@ -411,6 +411,15 @@ fn test_app_opens_no_midi_ports() {
     assert!(devices::Host::midi_inputs(&devices::fake::NoMidi).unwrap().is_empty());
 }
 
+/// A `data` map in patch text with a little more than half of the unknown data
+/// a patch may hold.
+pub(crate) fn unknown_data() -> String {
+    let long = format!("Later(\"{}\")", "x".repeat(loom_patch::MAX_RAW_DATA - 16));
+    let count = loom_patch::MAX_ALL_RAW_DATA / long.len() / 2 + 1;
+    let entries: Vec<String> = (0..count).map(|i| format!("\"d{i}\": {long}")).collect();
+    format!("data: {{{}}}", entries.join(", "))
+}
+
 pub(crate) fn app_args() -> Args {
     Args {
         patch: None,

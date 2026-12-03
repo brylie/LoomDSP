@@ -100,12 +100,9 @@ fn a_sub_patch_is_copied_without_its_audio() {
 #[test]
 fn data_past_the_limit_is_refused() {
     let dir = TempDir::new("data-limit");
-    let long = format!("Later(\"{}\")", "x".repeat(loom_patch::MAX_RAW_DATA - 16));
-    let count = loom_patch::MAX_ALL_RAW_DATA / long.len() / 2 + 1;
-    let entries: Vec<String> = (0..count).map(|i| format!("\"d{i}\": {long}")).collect();
     let text = format!(
-        "Patch(version: 1, metadata: Metadata(name: \"Item\"), modules: [PatchModule(id: 6, kind: \"test.data@1\", data: {{{}}})])",
-        entries.join(", ")
+        "Patch(version: 1, metadata: Metadata(name: \"Item\"), modules: [PatchModule(id: 6, kind: \"test.data@1\", {})])",
+        crate::tests::unknown_data()
     );
     let item = dir.join("Item.ron");
     std::fs::write(&item, &text).unwrap();
