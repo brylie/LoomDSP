@@ -58,7 +58,7 @@ pub trait Library {
     fn read(&self, path: &str) -> Result<Patch, LibraryError>;
 
     /// Whether the audio file `file`, named by a patch in the folder `base`,
-    /// is there. Only what the library read is asked about.
+    /// is there and whole. Only what the library read is asked about.
     fn has_audio(&self, _base: &Path, _file: &str) -> bool {
         true
     }
@@ -495,7 +495,7 @@ fn refresh_table(
         // The stored copy has its audio; an item without its own would
         // lose it at the next save (module-data.md, Library items).
         if let Some(missing) = missing_audio(&mut file, library) {
-            let reason = format!("its audio {missing} is missing");
+            let reason = format!("its audio {missing} is missing or damaged");
             notes.push(LoadWarning::LibraryUnreadable { name, path, reason });
             continue;
         }
@@ -540,7 +540,7 @@ fn refresh_table(
     }
 }
 
-/// The first audio file `file` names that is not in the library.
+/// The first audio file `file` names that the library has not, or not whole.
 fn missing_audio(file: &mut Patch, library: &dyn Library) -> Option<String> {
     let mut missing = None;
     if file.has_data() {

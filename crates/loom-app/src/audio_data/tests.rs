@@ -827,6 +827,46 @@ fn a_library_item_takes_its_audio_along() {
     assert_eq!(other.session.hierarchy.library_of(ModuleId(2)), Some("Sampler.ron"));
 }
 
+/// A damaged audio file of a linked item does not replace the audio the patch
+/// has: one that was cut short, which still has a good header, or no audio at all.
+#[test]
+fn a_damaged_library_item_changes_nothing() {
+    let dir = TempDir::new("audio-library-damaged");
+    std::fs::write(dir.join("Sampler.ron"), SAMPLER).unwrap();
+    let mut app = app_with_library(&sampler_host(false, 1), &dir.0);
+    let module = sampler(&app);
+    load(&mut app, module, 0, &kick(&dir));
+    fake::answer_save(Some(dir.join("Sampler.ron")));
+    let _ = app.send(AppMessage::SaveToLibrary(2));
+    let mut app = app_with_library(&sampler_host(true, 1), &dir.0);
+    let _ = app.send(AppMessage::Tick);
+    let path = dir.join("Host.ron");
+    assert!(app.write_to(path.clone()));
+    let text = std::fs::read_to_string(&path).unwrap();
+    let stored = dir.join("Host.audio/a-sampler.1-audio.1.wav");
+    let good = std::fs::read(&stored).unwrap();
+
+    let item = dir.join("Sampler.audio/a-1-audio.1.wav");
+    let whole = std::fs::read(&item).unwrap();
+    for damaged in [&whole[..whole.len() - 1], b"not audio"] {
+        std::fs::write(&item, damaged).unwrap();
+        let mut app = app_with_library(&text, &dir.0);
+        let _ = app.send(AppMessage::Tick);
+        let notes: Vec<String> = app
+            .session
+            .document
+            .load_notes()
+            .iter()
+            .map(|n| n.to_string())
+            .collect();
+        let reason = "its audio Sampler.audio/a-1-audio.1.wav is missing or damaged";
+        assert!(notes.iter().any(|note| note.contains(reason)), "{notes:?}");
+        assert_eq!(buffer(&app, sampler(&app), 0).unwrap().frames(), 57_600);
+        assert!(app.write_to(path.clone()));
+        assert_eq!(std::fs::read(&stored).unwrap(), good);
+    }
+}
+
 /// When the patch itself cannot be written, the new audio goes again and the
 /// saved patch still has its own. The next save that works writes both.
 #[test]

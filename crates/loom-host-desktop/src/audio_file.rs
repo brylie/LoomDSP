@@ -259,6 +259,17 @@ pub fn load_named(named: &AudioFile, load: &Load<'_>) -> Result<Loaded, LoadErro
     read_guarded(file, &path, load)
 }
 
+/// Whether the file `reference` names in `base` is whole audio this build reads.
+/// The samples are not read.
+pub fn has_audio(base: &Path, reference: &str) -> bool {
+    let header = || -> Result<wav::Header, LoadError> {
+        let (_, file) = open_named(base, reference)?;
+        let length = file.metadata()?.len();
+        wav::header(&mut BufReader::new(file), length)
+    };
+    header().is_ok()
+}
+
 /// Opens the file `reference` names in `base`: a folder that is no link, with a
 /// regular file in it that is no link either. The folder is looked at again
 /// once the file is open, so a folder swapped for a link is noticed.

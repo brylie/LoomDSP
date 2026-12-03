@@ -163,7 +163,7 @@ PatchModule(id: 9, kind: "loom.seq.lanes@1", data: {
 - A library item has its own `<name>.audio` folder in the library. Saving an item writes it, as a patch does.
 - Inserting an item loads its audio from there. The next save of the patch writes it to the patch's own folder.
 - A linked item is compared with its file when a patch opens ([sub-patches](sub-patches.md#linked-library-items)). Names of audio files are left out of the comparison, since every patch has its own. A copy with audio always takes the item's audio, and says nothing when nothing else changed.
-- When the item's audio is missing, the patch keeps its stored copy, with a message. *Why:* the stored copy has its audio, and the next save would lose it.
+- When the item's audio is missing, or is no whole audio file this build reads, the patch keeps its stored copy, with a message. *Why:* the stored copy has its audio, and the next save would lose it.
 - Loading audio inside a linked item unlinks it, as any other edit inside it does.
 
 ## Reaching the audio thread
