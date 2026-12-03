@@ -304,6 +304,11 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
     ),
     // #282: the live shape of a modulated preview.
     behaviour(
+        "crates/loom-canvas/src/controls/dashes.rs",
+        "MOST",
+        "the most dashes a line is cut into, a limit on work: a rendering detail",
+    ),
+    behaviour(
         "crates/loom-app/src/scene/live_shape.rs",
         "SEEN",
         "how far a live shape must be from the knobs' shape to be drawn: a number tolerance",

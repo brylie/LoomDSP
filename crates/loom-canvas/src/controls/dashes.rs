@@ -6,15 +6,24 @@
 
 use loom_ui_core::Point;
 
+/// The most dashes a line is cut into. A preview's line has about a thousand
+/// at the most, when it jumps from bottom to top at every sample.
+const MOST: f32 = 10_000.0;
+
 /// The pieces of the dashes of the line through `points`, each a straight
 /// piece from one point to another, in order along it. A dash is `on` long
 /// and the space after it `off`. A dash that turns a corner is two pieces
-/// that meet there. With a length that is not above 0 there are no dashes to
-/// cut, so the line comes back whole.
+/// that meet there. With a length that is not above 0, or more than [`MOST`]
+/// dashes, there are no dashes to see, so the line comes back whole.
 pub(super) fn dashes(points: &[Point], [on, off]: [f32; 2]) -> Vec<(Point, Point)> {
     let mut pieces = Vec::new();
+    let whole: f32 = points
+        .windows(2)
+        .map(|pair| (pair[1].x - pair[0].x).hypot(pair[1].y - pair[0].y))
+        .filter(|length| length.is_finite())
+        .sum();
+    let cut = on > 0.0 && off > 0.0 && (on + off) * MOST >= whole;
     // Which of the two the line is in, and how much of it is left.
-    let cut = on > 0.0 && off > 0.0;
     let (mut drawing, mut left) = (true, if cut { on } else { f32::INFINITY });
     for pair in points.windows(2) {
         let (from, to) = (pair[0], pair[1]);
@@ -26,11 +35,10 @@ pub(super) fn dashes(points: &[Point], [on, off]: [f32; 2]) -> Vec<(Point, Point
             let t = along / length;
             Point::new(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t)
         };
-        let (mut along, mut still) = (0.0, false);
+        let mut along = 0.0;
         while along < length {
             let end = (along + left).min(length);
-            let moves = end > along;
-            if drawing && moves {
+            if drawing && end > along {
                 pieces.push((at(along), if end < length { at(end) } else { to }));
             }
             if along + left > length {
@@ -40,10 +48,9 @@ pub(super) fn dashes(points: &[Point], [on, off]: [f32; 2]) -> Vec<(Point, Point
                 left = if drawing { on } else { off };
             }
             // A dash or a space too short for the line's numbers to tell
-            // apart moves nothing, so the other one follows at once. Two in
-            // a row would go on for ever.
-            along = if still && !moves { length } else { end.max(along) };
-            still = !moves;
+            // apart moves nothing, so the other one follows at once. They
+            // are not both that short (`MOST`), so the loop ends.
+            along = end.max(along);
         }
     }
     pieces

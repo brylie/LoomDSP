@@ -79,12 +79,21 @@ fn a_length_too_short_to_move_does_not_lose_the_rest() {
     assert_eq!(spans([4.0, 1e-9]), 3, "4, 4, and 2");
 }
 
-/// Lengths that cannot be dashes leave the line whole, and always end.
+/// Lengths that cannot be dashes leave the line whole, and so do dashes far
+/// too short for the line, however many they would be.
 #[test]
 fn lengths_that_are_no_dash_leave_the_line_whole() {
     let line = [p(0.0, 0.0), p(10.0, 0.0)];
-    for bad in [[0.0, 3.0], [4.0, 0.0], [-1.0, 3.0], [f32::NAN, 3.0]] {
+    for bad in [
+        [0.0, 3.0],
+        [4.0, 0.0],
+        [-1.0, 3.0],
+        [f32::NAN, 3.0],
+        [1e-9, 1e-9],
+        [0.0004, 0.0004],
+    ] {
         assert_eq!(dashes(&line, bad), [(line[0], line[1])], "{bad:?}");
     }
-    let _ = dashes(&line, [1e-9, 1e-9]);
+    let many = dashes(&line, [0.0006, 0.0006]).len();
+    assert!((8_000..9_000).contains(&many), "{many}: short, but within the limit");
 }
