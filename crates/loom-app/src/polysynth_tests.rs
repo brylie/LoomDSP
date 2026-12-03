@@ -390,6 +390,46 @@ fn the_polysynth_has_a_front_panel_of_six_knobs() {
     assert_eq!(visited, KNOBS.map(|(name, ..)| name));
 }
 
+/// Expose on a designed front panel puts a knob of its own on it, clear of
+/// the others, as one undo step, and the file keeps it.
+#[test]
+fn expose_puts_a_seventh_knob_on_the_designed_panel() {
+    let folder = crate::recovery::tests::TempDir::new("seventh-knob");
+    let path = folder.0.join("seven.ron");
+    let mut ui = panel();
+    let design = |ui: &Ui| {
+        let hierarchy = &ui.app().session.hierarchy;
+        hierarchy.panel_of(FRONT_PANEL).cloned().expect("a designed panel")
+    };
+    let before = design(&ui);
+    let node = ui.app().session.controller.graph().node(ModuleId(8)).expect("it");
+    let attack = node.parameter_index("attack").expect("its attack");
+    ui.app_mut().expose(8, attack);
+    let _ = ui.redraw();
+    assert_eq!(ui.app().ui_snapshot().status, "Attack added to the panel");
+    let after = design(&ui);
+    let (attack, six): (Vec<_>, Vec<_>) = after.widgets.iter().cloned().partition(|w| w.bind == "Attack");
+    assert_eq!(attack.len(), 1);
+    assert_eq!(six, before.widgets, "the six stay where they are");
+    let tile = ui.app().session.pane.scene.modules()[0].clone();
+    let shown = tile.panel.widgets.iter().position(|widget| widget.label == "Attack");
+    let shown = shown.expect("Attack is on the panel");
+    let place = tile.widget_bounds(shown).expect("a place");
+    for index in (0..7).filter(|index| *index != shown) {
+        let other = tile.widget_bounds(index).expect("a place");
+        assert!(place.intersection(other).is_none(), "{place:?} {other:?}");
+    }
+    assert_eq!(value(&ui, 8, "attack"), 0.25);
+    ui.send(crate::Message::Undo);
+    assert_eq!(design(&ui), before);
+    ui.send(crate::Message::Redo);
+    assert_eq!(design(&ui), after);
+    assert!(ui.app_mut().write_to(path.clone()));
+    assert!(ui.app_mut().replace(crate::Source::File(&path)));
+    assert!(ui.app().alerts.kept().is_empty(), "nothing to put right");
+    assert_eq!(design(&ui), after);
+}
+
 /// Each knob on the front panel turns its module's parameter, by a drag and
 /// by a screen reader's step.
 #[test]

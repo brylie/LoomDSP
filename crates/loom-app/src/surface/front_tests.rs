@@ -87,7 +87,7 @@ fn expose_at_the_top_puts_an_item_on_the_front_panel() {
     let _ = ui.redraw();
     press(&mut ui, &id);
     assert!(names(ui.app()).is_empty());
-    assert_eq!(ui.app().ui_snapshot().status, "Cutoff is no longer exposed");
+    assert_eq!(ui.app().ui_snapshot().status, "Cutoff removed from the panel");
 }
 
 /// Deleting a module takes its items off the front panel, in the same undo
@@ -279,6 +279,30 @@ fn what_was_put_right_on_the_front_panel_is_saved_only_by_the_player() {
     assert!(app.replace(crate::Source::File(&path)));
     assert!(!app.unsaved(), "{}", app.alerts.status());
     assert_eq!(value(&app, 2, "cutoff"), 20_000.0);
+}
+
+/// Expose on a front panel with no room left is refused and says why, and
+/// nothing changes.
+#[test]
+fn expose_on_a_full_front_panel_is_refused() {
+    let full = r#"Exposed(name: "Wave", module: 6, output: "out")],
+    panel: Some(Panel(size: (64, 64), widgets: [
+        Widget(kind: Scope, at: (0, 0), bind: "Wave", size: Some((64, 64))),
+    ])),
+    midi: ["#;
+    let scope = r#"modules: [
+        PatchModule(id: 6, kind: "loom.display.scope@1", position: Some((0.0, 800.0))),"#;
+    let mut app = app_of(&patch(1000.0, full).replace("modules: [", scope));
+    let panel = |app: &App| app.session.hierarchy.panel_of(FRONT_PANEL).cloned().expect("a panel");
+    let before = panel(&app);
+    assert_eq!(before.size, (64, 64));
+    let node = app.session.controller.graph().node(ModuleId(2)).expect("the filter");
+    let cutoff = node.parameter_index("cutoff").expect("its cutoff");
+    app.expose(2, cutoff);
+    assert_eq!(app.alerts.status(), "Cannot expose: The panel is full");
+    assert_eq!(names(&app), ["Wave"]);
+    assert_eq!(panel(&app), before);
+    assert!(app.ui_snapshot().undo.is_none(), "no undo step");
 }
 
 /// Of two items that had one name, Unexpose on the second takes off the

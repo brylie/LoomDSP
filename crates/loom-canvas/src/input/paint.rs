@@ -901,7 +901,7 @@ impl CanvasModel<'_> {
                 regular,
             ));
         }
-        if let Some(value) = value {
+        if let Some(value) = &value {
             lines.push(line(
                 value,
                 self.style.canvas.hover.text,

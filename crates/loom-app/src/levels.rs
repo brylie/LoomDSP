@@ -650,7 +650,11 @@ impl App {
                 }
             }
             if app.commit() {
-                app.alerts.say(format!("{label} is no longer exposed"));
+                app.alerts.say(if inside.is_root() {
+                    format!("{label} removed from the panel")
+                } else {
+                    format!("{label} is no longer exposed")
+                });
             }
         });
     }

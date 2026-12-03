@@ -124,6 +124,15 @@ impl Beyond {
             Beyond::Above => "above the range",
         }
     }
+
+    /// What the hover text of a control that shows `value` says of it.
+    pub fn sentence(self, value: &str) -> String {
+        let side = match self {
+            Beyond::Below => "below",
+            Beyond::Above => "above",
+        };
+        format!("{value} is {side} this control's range.")
+    }
 }
 
 /// The second value of a widget that binds two: `y` or `high`.

@@ -895,58 +895,32 @@ impl Ui {
         image.map(|rgba| (crate::offscreen::physical(size, scale), rgba))
     }
 
-    /// The canvas's frame as the window would draw it now, built with no
-    /// GPU: its instance data for the gallery (visual-system.md, How CI
-    /// compares the gallery).
-    pub(crate) fn canvas_frame(&mut self) -> loom_canvas::CanvasFrame {
-        self.canvas_frame_selecting(&[])
-    }
-
-    /// What the canvas paints as text now, its titles, port words, values,
-    /// and faces' words, through a recording painter: the canvas's own
-    /// paint list, which the window paints over the canvas's frame, with
-    /// `cables` selected on its model as [`Ui::canvas_frame_selecting`].
-    pub(crate) fn canvas_text(&mut self, cables: &[usize]) -> Vec<loom_ui::paint::testing::Painted> {
+    /// What a view of the patch paints as text now, its titles, port words,
+    /// values, and faces' words, through a recording painter: the view's own
+    /// paint list, which the window paints over its frame, with `cables`
+    /// selected on its model as [`Ui::view_frame`]. `None` while the window
+    /// does not have the view.
+    pub(crate) fn view_text(&mut self, view: View, cables: &[usize]) -> Option<Vec<loom_ui::paint::testing::Painted>> {
         self.lay_out_panels();
-        let bounds = self
-            .runtime()
-            .bounds(&canvas_id())
-            .expect("the window has a patch canvas");
-        let element = self
-            .runtime
-            .custom::<CanvasElement>(&canvas_id())
-            .expect("the canvas has its state");
+        let bounds = self.runtime().bounds(&view.id())?;
+        let element = self.runtime.custom::<CanvasElement>(&view.id())?;
         let mut recorder = loom_ui::paint::testing::Recorder::default();
-        element.input().paint(
-            &self.runtime.app().canvas_model().selected_cables(cables),
-            bounds,
-            &mut recorder,
-        );
-        recorder.painted
+        let model = self.runtime.app().view_model(view).selected_cables(cables);
+        element.input().paint(&model, bounds, &mut recorder);
+        Some(recorder.painted)
     }
 
-    /// [`Ui::canvas_frame`] with the cables `cables` selected on the
-    /// canvas's model. The app selects no cable yet; the canvas draws a
-    /// selected one, and the gallery shows that look (visual-system.md,
-    /// Selection and focus).
-    pub(crate) fn canvas_frame_selecting(&mut self, cables: &[usize]) -> loom_canvas::CanvasFrame {
+    /// The frame `view` draws now, built with no GPU: its instance data for
+    /// the gallery (visual-system.md, How CI compares the gallery). With the cables `cables` selected on its
+    /// model. The app selects no cable yet; the canvas draws a selected one,
+    /// and the gallery shows that look (visual-system.md, Selection and
+    /// focus). `None` while the window does not have the view.
+    pub(crate) fn view_frame(&mut self, view: View, cables: &[usize]) -> Option<loom_canvas::CanvasFrame> {
         self.lay_out_panels();
-        let bounds = self
-            .runtime()
-            .bounds(&canvas_id())
-            .expect("the window has a patch canvas");
-        let element = self
-            .runtime
-            .custom::<CanvasElement>(&canvas_id())
-            .expect("the canvas has its state");
-        element
-            .input()
-            .drawing(
-                &self.runtime.app().canvas_model().selected_cables(cables),
-                bounds,
-                element.cache(),
-            )
-            .frame
+        let bounds = self.runtime().bounds(&view.id())?;
+        let element = self.runtime.custom::<CanvasElement>(&view.id())?;
+        let model = self.runtime.app().view_model(view).selected_cables(cables);
+        Some(element.input().drawing(&model, bounds, element.cache()).frame)
     }
 
     /// The runtime, to read its own focus, hover, and layout.
@@ -1246,17 +1220,11 @@ impl Ui {
     /// the window, measured as the window draws it, in the order painted.
     #[cfg(test)]
     pub(crate) fn pane_text(&mut self) -> Vec<(String, Rect)> {
-        use loom_ui::paint::testing::{Painted, Recorder};
+        use loom_ui::paint::testing::Painted;
         use loom_ui::paint::{Align, Vertical};
-        let bounds = self.pane().expect("the Panel pane is open").bounds;
-        let element = self.runtime().custom::<CanvasElement>(&View::Pane.id());
-        let element = element.expect("the pane has its state");
-        let mut recorder = Recorder::default();
-        element
-            .input()
-            .paint(&self.app().view_model(View::Pane), bounds, &mut recorder);
+        let painted = self.view_text(View::Pane, &[]).expect("the Panel pane is open");
         let mut typesetter = self.text.borrow_mut();
-        let texts = recorder.painted.into_iter().filter_map(|painted| {
+        let texts = painted.into_iter().filter_map(|painted| {
             let (Painted::Text { text, run } | Painted::Spans { text, run, .. }) = painted else {
                 return None;
             };

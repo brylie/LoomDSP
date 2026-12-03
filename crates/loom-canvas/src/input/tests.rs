@@ -500,12 +500,36 @@ fn a_light_shows_its_description_and_value() {
         .hover_content(&CanvasInput::default(), HoverTarget::Control(1, 1))
         .unwrap();
     assert_eq!(hover.description, "Lit while a key is held.");
-    assert_eq!(value, Some("Gate: 1.00"));
-    // A knob's value shows on the knob, not in the hover text.
-    let (_, _, value, _) = canvas
-        .hover_content(&CanvasInput::default(), HoverTarget::Control(1, 0))
-        .unwrap();
-    assert_eq!(value, None);
+    assert_eq!(value.as_deref(), Some("Gate: 1.00"));
+    // A knob's value shows on the knob, not in the hover text, unless it is
+    // past the knob's range.
+    for (beyond, says) in [
+        (None, None),
+        (
+            Some(crate::Beyond::Above),
+            Some("5.0 kHz is above this control's range."),
+        ),
+        (
+            Some(crate::Beyond::Below),
+            Some("5.0 kHz is below this control's range."),
+        ),
+    ] {
+        let mut values = PanelValues::new();
+        values.set(
+            1,
+            0,
+            crate::WidgetValue {
+                text: "5.0 kHz".to_string(),
+                beyond,
+                ..crate::WidgetValue::default()
+            },
+        );
+        let canvas = CanvasModel::new(&scene, &none).values(&values);
+        let (_, _, value, _) = canvas
+            .hover_content(&CanvasInput::default(), HoverTarget::Control(1, 0))
+            .unwrap();
+        assert_eq!(value.as_deref(), says);
+    }
 
     // A light with no description shows none.
     let scene = Scene::new(vec![plain], Vec::new());
