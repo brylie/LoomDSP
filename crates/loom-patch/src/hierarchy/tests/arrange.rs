@@ -45,7 +45,7 @@ fn a_frame_keeps_its_key_through_a_new_order_undo_and_redo() {
     let moved = arranging(&hierarchy, &controller)
         .change(std::slice::from_ref(&right), &Change::Drag((-30, 30)))
         .unwrap();
-    assert!(hierarchy.set_panel(&voice(), Some(moved.panel)));
+    assert!(hierarchy.set_panel(&voice(), Some(moved.panel().clone())));
     settled(&mut hierarchy, &mut controller);
     let place = |hierarchy: &Hierarchy, part: &PanelPart| {
         let panel = hierarchy.panel_at(&voice()).unwrap();
@@ -168,12 +168,12 @@ fn the_first_change_makes_a_panel_designed() {
     let moved = start
         .change(&[PanelPart::Widget("Cutoff".to_string())], &Change::Step(Way::Down, 10))
         .unwrap();
-    assert!(hierarchy.set_panel(&voice(), Some(moved.panel.clone())));
+    assert!(hierarchy.set_panel(&voice(), Some(moved.panel().clone())));
     let saved = settled(&mut hierarchy, &mut controller);
-    assert_eq!(saved.subpatches["voice"].panel.as_ref(), Some(&moved.panel));
+    assert_eq!(saved.subpatches["voice"].panel.as_ref(), Some(moved.panel()));
     assert!(!arranging(&hierarchy, &controller).was_derived());
     assert!(
-        !hierarchy.set_panel(&voice(), Some(moved.panel)),
+        !hierarchy.set_panel(&voice(), Some(moved.panel().clone())),
         "the same again is no change"
     );
     assert!(hierarchy.set_panel(&voice(), None));
@@ -247,7 +247,7 @@ fn the_front_panel_is_arranged_too() {
     hierarchy.sync(&mut controller).unwrap();
     let start = hierarchy.arranging(controller.graph(), &root).unwrap();
     let grouped = start.change(&[PanelPart::Widget(name)], &Change::Group).unwrap();
-    assert!(hierarchy.set_panel(&root, Some(grouped.panel)));
+    assert!(hierarchy.set_panel(&root, start.to_save(&grouped)));
     let saved = settled(&mut hierarchy, &mut controller);
     assert_eq!(saved.panel.as_ref().unwrap().frames.len(), 1);
     assert!(!hierarchy.panel_at(&root).unwrap().lacks_keys());

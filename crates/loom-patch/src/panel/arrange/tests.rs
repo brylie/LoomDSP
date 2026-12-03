@@ -297,6 +297,30 @@ fn a_freed_place_takes_the_widget_below() {
     assert!(back.moved.is_empty());
 }
 
+/// A widget that becomes taller at the bottom goes to the nearest place on
+/// the panel, and on a full panel it is refused.
+#[test]
+fn show_as_never_goes_off_the_panel() {
+    let fader = |panel: &Arranging| panel.change(&[], &Change::ShowAs("a".to_string(), PanelKind::Fader));
+    let panel = knobs(&[(0, 61)]);
+    let shown = fader(&panel).expect("there is room");
+    assert_eq!(at(&shown.panel, "a"), (0, 58));
+    assert!(shown.moved.is_empty(), "nothing else moved");
+    let full = arranging(
+        &[("a", What::Knob), ("m", What::Meter)],
+        r#"Panel(size: (64, 64), widgets: [
+            Widget(kind: Meter, at: (0, 0), bind: "m", size: Some((64, 61))),
+            Widget(kind: Knob, at: (0, 61), bind: "a"),
+        ])"#,
+    );
+    let refusal = fader(&full).expect_err("there is none");
+    assert_eq!(refusal, Refusal::NoRoomThere);
+    // A widget that is below row 64 already stays there.
+    let low = one_too_many();
+    let shown = done(&low, &[], Change::ShowAs("low".to_string(), PanelKind::Fader)).panel;
+    assert_eq!(at(&shown, "low"), (0, 64));
+}
+
 /// A derived panel is written out as it is shown.
 #[test]
 fn a_derived_panel_is_written_out_as_it_is_shown() {
@@ -323,6 +347,8 @@ fn a_tall_derived_panel_is_put_right_once() {
     let shown = DesignedPanel::derived(&items);
     assert_eq!(shown.widgets.last().unwrap().at.1, 99);
     let panel = Arranging::new(None, items.clone());
+    let start = done(&panel, &[widget("k0")], Change::Drag((0, 0)));
+    assert!(start.moved.is_empty() && start.no_room.is_empty(), "nothing changed");
     // 21 rows of knobs reach row 63, and 13 of the 34 rows move.
     let arranged = done(&panel, &[widget("k0")], Change::Step(Way::Right, 60));
     assert_eq!(arranged.moved.len(), 13 * 4);
@@ -422,7 +448,18 @@ fn no_change_breaks_the_rules_of_a_panel() {
             8 => Change::Group,
             9 if by.0 > 10 => Change::Ungroup,
             10 => Change::ResizePanel(by),
-            11 if by.0 > 10 => Change::RemoveMarks,
+            11 if by.0 > 0 => {
+                let name = items[dice(&mut seed, 6) as usize].0.to_string();
+                let kinds = [
+                    PanelKind::Knob,
+                    PanelKind::Fader,
+                    PanelKind::Number,
+                    PanelKind::Meter,
+                    PanelKind::Scope,
+                    PanelKind::Readout,
+                ];
+                Change::ShowAs(name, kinds[dice(&mut seed, 6) as usize])
+            }
             _ if by.1 > 0 => Change::AddFrame,
             _ => Change::AddLabel,
         };

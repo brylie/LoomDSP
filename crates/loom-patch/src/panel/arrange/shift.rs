@@ -66,10 +66,15 @@ impl Moving {
     /// edit can make, no widget is on a widget, no frame is on a frame, and
     /// no frame takes in a widget it did not hold.
     fn corners(&self, now: &Places<'_>) -> Corners {
+        self.corners_counted(now).0
+    }
+
+    /// [`Moving::corners`], with how many rows and widgets it looked at.
+    fn corners_counted(&self, now: &Places<'_>) -> (Corners, u64) {
         let side = i64::from(MAX_SIDE);
         let mut rows = [0; MAX_SIDE as usize];
         if self.around.w > side || self.around.h > side {
-            return Corners { rows };
+            return (Corners { rows }, 0);
         }
         let columns = u64::MAX >> (self.around.w - 1).clamp(0, 63);
         for row in &mut rows[..=(side - self.around.h).clamp(0, side - 1) as usize] {
@@ -85,6 +90,7 @@ impl Moving {
             fill(&mut frames, &now.frames[index]);
         }
         let mut takes_in: Rows = [0; _];
+        let mut looked = 0;
         for part in &self.parts {
             let area = now.area(*part);
             // Where the part is, seen from the corner.
@@ -97,12 +103,14 @@ impl Moving {
             for (y, row) in rows.iter_mut().enumerate().filter(|(_, row)| **row != 0) {
                 let top = y + down as usize;
                 let on = &taken[top..top + area.h as usize];
+                looked += on.len() as u64;
                 let free = !on.iter().fold(0, |all, row| all | row);
                 *row &= starts(free, area.w) >> right;
             }
             if let Part::Frame(_) = part {
                 let outside = (0..now.widgets.len()).filter(|index| stays(Part::Widget(*index)));
                 for widget in outside.map(|index| now.widgets[index]) {
+                    looked += 1;
                     if area.holds(&widget) || area.w < widget.w || area.h < widget.h {
                         continue;
                     }
@@ -115,7 +123,7 @@ impl Moving {
         for (row, takes_in) in rows.iter_mut().zip(takes_in) {
             *row &= !takes_in;
         }
-        Corners { rows }
+        (Corners { rows }, looked)
     }
 }
 
@@ -159,7 +167,8 @@ pub(super) fn drag<'a>(now: &Places<'a>, selected: &BTreeSet<Part>, by: (i64, i6
 }
 
 /// The selection moved `way` by `by` units, at most to the edge, or on from
-/// there to the first place where all of it fits.
+/// there to the first place where all of it fits. With no such place it goes
+/// as far that way as it can.
 pub(super) fn step<'a>(now: &Places<'a>, selected: &BTreeSet<Part>, way: Way, by: i64) -> Result<Places<'a>, Refusal> {
     let moving = Moving::of(now, selected)?;
     let corners = moving.corners(now);
@@ -173,20 +182,19 @@ pub(super) fn step<'a>(now: &Places<'a>, selected: &BTreeSet<Part>, way: Way, by
         (x, y)
     };
     let (dx, dy) = way.times(1);
-    let mut to = match way {
+    let wanted = match way {
         Way::Left if x > 0 => ((x - by).max(0), y),
         Way::Right if x < last.0 => ((x + by).min(last.0), y),
         Way::Up if y > 0 => (x, (start.1 - by).max(0)),
         Way::Down if y < last.1 => (x, (y + by).min(last.1)),
         _ => return Err(Refusal::NoRoom(way)),
     };
-    while (0..side).contains(&to.0) && (0..side).contains(&to.1) {
-        if corners.has(to) {
-            return Ok(moving.put(now, to));
-        }
-        to = (to.0 + dx, to.1 + dy);
-    }
-    Err(Refusal::NoRoom(way))
+    let beyond = (0..side).map(|far| (wanted.0 + far * dx, wanted.1 + far * dy));
+    let before = (1..by.min(side)).map(|near| (wanted.0 - near * dx, wanted.1 - near * dy));
+    // No further back than the place next to where it is.
+    let moves = |to: &(i64, i64)| (to.0 - x) * dx + (to.1 - y) * dy > 0;
+    let place = beyond.chain(before.take_while(moves)).find(|to| corners.has(*to));
+    place.map(|to| moving.put(now, to)).ok_or(Refusal::NoRoom(way))
 }
 
 #[cfg(test)]

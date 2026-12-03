@@ -59,10 +59,8 @@ pub enum Change {
     Distribute(Line),
     /// Draws a frame around the selection.
     Group,
-    /// Takes away the selected frames.
+    /// Takes away the selected frames. Their widgets stay.
     Ungroup,
-    /// Takes away the selected labels and frames.
-    RemoveMarks,
     /// Shows the widget of this item as this kind.
     ShowAs(String, PanelKind),
     /// Adds a label.
@@ -78,8 +76,8 @@ pub enum Change {
 /// What a change left.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Arranged {
-    /// The panel now.
-    pub panel: DesignedPanel,
+    /// The panel now. What the patch gets is [`Arranging::to_save`].
+    panel: DesignedPanel,
     /// The items that were moved to fit, by the change or by making the
     /// derived panel a designed one.
     pub moved: BTreeSet<String>,
@@ -89,6 +87,14 @@ pub struct Arranged {
     pub added: Option<PanelPart>,
     /// What else there is to say.
     pub note: Option<ChangeNote>,
+}
+
+impl Arranged {
+    /// The panel after the change, to look at. What the patch gets is
+    /// [`Arranging::to_save`].
+    pub fn panel(&self) -> &DesignedPanel {
+        &self.panel
+    }
 }
 
 /// What else there is to say of a change.
@@ -156,13 +162,7 @@ impl Arranging {
     pub fn change(&self, selection: &[PanelPart], change: &Change) -> Result<Arranged, Refusal> {
         let now = Places::of(&self.panel, &self.items);
         let selected = self.panel.found(selection);
-        let mut arranged = Arranged {
-            panel: self.panel.clone(),
-            moved: BTreeSet::new(),
-            no_room: BTreeSet::new(),
-            added: None,
-            note: None,
-        };
+        let mut arranged = self.unchanged();
         match change {
             Change::Drag(by) => shift::drag(&now, &selected, *by)?.write(&mut arranged.panel),
             Change::Step(way, by) => shift::step(&now, &selected, *way, *by)?.write(&mut arranged.panel),
@@ -179,20 +179,46 @@ impl Arranging {
                 }
                 arranged.panel.remove(&selected, false);
             }
-            Change::RemoveMarks => arranged.panel.remove(&selected, true),
             Change::ShowAs(name, kind) => self.show_as(name, *kind, &mut arranged.panel)?,
             Change::AddLabel => self.add_label(&mut arranged)?,
             Change::AddFrame => self.add_frame(&mut arranged)?,
             Change::Text(key, text) => arranged.panel.set_text(*key, text)?,
             Change::Title(key, title) => arranged.panel.set_title(*key, title),
         }
+        Ok(self.settled(arranged))
+    }
+
+    /// The panel without the selected labels and frames. The widgets stay.
+    pub(crate) fn without_marks(&self, selection: &[PanelPart]) -> Arranged {
+        let mut arranged = self.unchanged();
+        arranged.panel.remove(&self.panel.found(selection), true);
+        self.settled(arranged)
+    }
+
+    /// The panel as it is.
+    fn unchanged(&self) -> Arranged {
+        Arranged {
+            panel: self.panel.clone(),
+            moved: BTreeSet::new(),
+            no_room: BTreeSet::new(),
+            added: None,
+            note: None,
+        }
+    }
+
+    /// Settles what a change left, and notes what that moved. A change that
+    /// left the panel as it was has nothing to say.
+    fn settled(&self, mut arranged: Arranged) -> Arranged {
         let repairs = arranged.panel.settle(&self.items);
+        if arranged.panel == self.panel {
+            return arranged;
+        }
         arranged.moved = moved_by(&repairs);
         arranged.moved.extend(self.moved.iter().cloned());
         if self.was_derived() {
             arranged.no_room = no_room_by(&repairs);
         }
-        Ok(arranged)
+        arranged
     }
 
     /// The facts of each item, by its name.
@@ -213,13 +239,14 @@ impl Arranging {
         }
         let mut widget = panel.widgets.remove(index);
         if widget.kind != kind {
+            // One below the last row an edit can reach stays there.
+            let was_below = Area::new(widget.at, widget.size_of(item)).bottom() > i64::from(MAX_SIDE);
             (widget.kind, widget.size) = (kind, None);
             let size = widget.size_of(item);
             let here = Area::new(widget.at, size);
             let mut board = panel.board(&facts);
             let stays = on_panel(widget.at, size) == widget.at && board.is_free(&here);
-            // One below the last row an edit can reach stays there.
-            if !(stays && (here.fits() || here.bottom() > i64::from(MAX_SIDE))) {
+            if !(stays && (here.fits() || was_below)) {
                 let place = board.nearest_free(size, widget.at, Clear::OfWidgets);
                 let place = place.ok_or(Refusal::NoRoomThere)?;
                 widget.at = (place.x, place.y);

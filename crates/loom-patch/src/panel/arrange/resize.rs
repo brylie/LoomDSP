@@ -131,6 +131,9 @@ impl Arranging {
 
     /// Makes the panel as large as its grip was drawn.
     pub(super) fn resize_panel(&self, by: (i64, i64), panel: &mut DesignedPanel) {
+        if by == (0, 0) {
+            return;
+        }
         let least = self.least_panel();
         let size = |size: i64, by: i64, least: i64| {
             let most = i64::from(MAX_SIDE).max(least);

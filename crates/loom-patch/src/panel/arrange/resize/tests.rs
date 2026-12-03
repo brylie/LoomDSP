@@ -157,6 +157,8 @@ fn the_panel_is_as_large_as_its_grip_was_drawn() {
         &[("a", What::Knob)],
         r#"Panel(size: (3, 3), widgets: [Widget(kind: Knob, at: (0, 0), bind: "a")])"#,
     );
+    let still = done(&small, &[], Change::ResizePanel((0, 0))).panel;
+    assert_eq!(still, *small.panel(), "a grip that was not drawn changes nothing");
     let least = "Already at its smallest size.";
     assert_eq!(refused(&small, &[], Change::GrowPanel(Way::Left)), least);
     assert_eq!(refused(&small, &[], Change::GrowPanel(Way::Up)), least);

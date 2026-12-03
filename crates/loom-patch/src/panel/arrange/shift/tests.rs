@@ -189,9 +189,52 @@ fn a_step_past_the_edge_ends_at_the_edge() {
     let refuses = |way| refused(&panel, &[widget("b")], Change::Step(way, 10));
     assert_eq!(refuses(Way::Left), "No room to the left");
     assert_eq!(refuses(Way::Up), "No room above");
-    let taken = knobs(&[(5, 0), (0, 0)]);
-    let refuses = refused(&taken, &[widget("a")], Change::Step(Way::Left, 10));
-    assert_eq!(refuses, "No room to the left", "the edge is taken");
+}
+
+/// With the edge taken, ten units end at the furthest free place before it.
+/// Against what is in the way there is none.
+#[test]
+fn a_long_step_goes_as_far_as_it_can() {
+    let far = |panel: &super::super::Arranging, way| at(&done(panel, &[widget("a")], Change::Step(way, 10)).panel, "a");
+    assert_eq!(far(&knobs(&[(8, 0), (0, 0)]), Way::Left), (3, 0));
+    assert_eq!(far(&knobs(&[(5, 0), (0, 0)]), Way::Left), (3, 0));
+    assert_eq!(far(&knobs(&[(50, 0), (61, 0)]), Way::Right), (58, 0));
+    assert_eq!(far(&knobs(&[(0, 9), (0, 0)]), Way::Up), (0, 3));
+    let against = knobs(&[(3, 0), (0, 0)]);
+    for by in [1, 10] {
+        let refuses = refused(&against, &[widget("a")], Change::Step(Way::Left, by));
+        assert_eq!(refuses, "No room to the left");
+    }
+    // A step of ten that does not reach the edge, and finds nothing beyond.
+    let rows = arranging(
+        &[("a", What::Knob), ("m", What::Meter)],
+        r#"Panel(size: (64, 64), widgets: [
+            Widget(kind: Knob, at: (0, 0), bind: "a"),
+            Widget(kind: Meter, at: (8, 0), bind: "m", size: Some((56, 6))),
+        ])"#,
+    );
+    assert_eq!(far(&rows, Way::Right), (5, 0));
+}
+
+/// One step of a drag on a panel with as much on it as there can be looks at
+/// few things.
+#[test]
+fn a_drag_on_a_full_panel_looks_at_few_things() {
+    let items: Vec<(String, What)> = (0..682).map(|i| (format!("l{i}"), What::Light)).collect();
+    let light = |i: i64| (3 * (i % 21), 2 * (i / 21));
+    let lights: String = (0..651)
+        .map(|i| format!("Widget(kind: Light, at: {:?}, bind: \"l{i}\"),", light(i)))
+        .collect();
+    let frames: String = (0..256)
+        .map(|i| format!("Frame(at: ({}, {}), size: (4, 4)),", 4 * (i % 16), 4 * (i / 16)))
+        .collect();
+    let text = format!("Panel(size: (64, 64), widgets: [{lights}], frames: [{frames}])");
+    let panel: super::super::DesignedPanel = ron::from_str(&text).unwrap();
+    let panel = super::super::Arranging::new(Some(&panel), super::super::tests::facts(&items[..651]));
+    let now = Places::of(panel.panel(), panel.items());
+    let selected = (0..256).map(Part::Frame).collect();
+    let (_, looked) = Moving::of(&now, &selected).unwrap().corners_counted(&now);
+    assert!(looked < 12_000_000, "{looked}");
 }
 
 /// The nearest place is the nearest of all places, and everything is free

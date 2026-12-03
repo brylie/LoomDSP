@@ -97,7 +97,7 @@ fn ungroup_keeps_the_widgets() {
     assert!(ungrouped.frames.is_empty());
     assert_eq!(ungrouped.labels.len(), 1);
     assert_eq!(at(&ungrouped, "a"), (1, 1));
-    let deleted = done(&panel, &selection, Change::RemoveMarks).panel;
+    let deleted = panel.without_marks(&selection).panel;
     assert!(deleted.frames.is_empty() && deleted.labels.is_empty());
     assert_eq!(at(&deleted, "a"), (1, 1));
     assert_eq!(refused(&panel, &[widget("a")], Change::Ungroup), "Select a frame");

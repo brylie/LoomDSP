@@ -2,7 +2,7 @@
 //! Arranging).
 
 use super::*;
-use crate::panel::arrange::{Arranging, Change, PanelPart};
+use crate::panel::arrange::{Arranging, PanelPart};
 
 /// What [`Hierarchy::remove_parts`] took away.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -74,11 +74,10 @@ impl Hierarchy {
                 PanelPart::Frame(_) => removed.frames += 1,
             }
         }
-        if removed != RemovedParts::default()
-            && let Ok(arranged) = arranging.change(parts, &Change::RemoveMarks)
-        {
+        if removed != RemovedParts::default() {
+            let arranged = arranging.without_marks(parts);
             removed.moved = arranged.moved.len();
-            self.set_panel(level, Some(arranged.panel));
+            self.set_panel(level, arranging.to_save(&arranged));
         }
         removed
     }

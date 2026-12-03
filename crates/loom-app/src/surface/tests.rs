@@ -1106,3 +1106,83 @@ fn a_panel_is_saved_the_same_each_time() {
     let label = |text: &str| place(&saved, &format!("text: \"{text}\""));
     assert!(label("Foot") < label("Mix"), "{saved}");
 }
+
+/// The first change of a derived panel moves nothing that did not change: the
+/// designed panel has every widget where the derived one showed it, and as
+/// large, for every widget a surface can show.
+#[test]
+fn a_written_out_panel_is_what_was_shown() {
+    use loom_patch::arrange::{Change, Way};
+    let registry = crate::registry(true);
+    let mut definition = loom_patch::SubPatch::new("All");
+    let mut kinds = std::collections::BTreeSet::new();
+    // The transport and the structure's own modules cannot be inside.
+    let inside =
+        |id: &str| !id.starts_with("loom.struct.") && id != "loom.clock.transport" && id != "loom.io.audio-out";
+    for descriptor in registry.iter().filter(|d| inside(d.id)) {
+        let member = u32::try_from(definition.modules.len()).unwrap() + 1;
+        let mut items: Vec<ItemRef> = descriptor.params.iter().map(|p| ItemRef::param(p.name)).collect();
+        items.extend(descriptor.displays.iter().map(|d| ItemRef::display(d.name)));
+        items.extend(descriptor.outputs.iter().map(|o| ItemRef::output(o.name)));
+        let mut exposed = Vec::new();
+        for item in items {
+            let mut one = loom_patch::SubPatch::new("One");
+            let kind = format!("{}@{}", descriptor.id, descriptor.version);
+            one.modules.push(loom_patch::PatchModule::new(1, &kind));
+            one.exposed.push(Exposed {
+                name: item.name.clone(),
+                module: 1,
+                item: item.clone(),
+                range: None,
+            });
+            let mut patch = Patch::new("P");
+            patch.subpatches.insert("one".to_string(), one);
+            let facts = patch.item_facts(&registry, "one");
+            // One of each widget and size is enough.
+            if kinds.insert(format!("{:?} {}", facts[0].1.own, facts[0].1.choices)) {
+                exposed.push((item, kind));
+            }
+        }
+        for (item, kind) in exposed {
+            if definition.modules.last().is_none_or(|module| module.id != member) {
+                definition.modules.push(loom_patch::PatchModule::new(member, &kind));
+            }
+            definition.exposed.push(Exposed {
+                name: format!("{} {member}", item.name),
+                module: member,
+                item,
+                range: None,
+            });
+        }
+    }
+    assert!(kinds.len() > 12, "{kinds:?}");
+    let mut patch = Patch::new("P");
+    patch.subpatches.insert("all".to_string(), definition);
+    let mut tile = loom_patch::PatchModule::new(1, loom_patch::SUBPATCH_KIND);
+    tile.subpatch = Some("all".to_string());
+    patch.modules.push(tile);
+    let EngineParts { mut controller, .. } = create_engine(registry, EngineConfig::default());
+    let mut ids = loom_patch::FlatIds::new();
+    patch.load_with_ids(&mut controller, &mut ids).unwrap();
+    let mut hierarchy = Hierarchy::from_patch(&patch, controller.graph(), ids, controller.registry()).unwrap();
+    let instance = ModuleId(1);
+    let places = |hierarchy: &Hierarchy| {
+        let panel = surface_panel(controller.graph(), hierarchy, instance);
+        let place = |w: &WidgetView| ((w.x, w.y, w.size()), w.hover_title().to_string());
+        let mut places: Vec<_> = panel.widgets.iter().map(place).collect();
+        places.sort();
+        ((panel.width, panel.height), places)
+    };
+    let shown = places(&hierarchy);
+    let level = ModulePath::top(1);
+    let start = hierarchy.arranging(controller.graph(), &level).unwrap();
+    assert!(start.was_derived());
+    // A panel of at most 64 rows is written out as it is.
+    let larger = start.change(&[], &Change::GrowPanel(Way::Down)).unwrap();
+    assert!(larger.moved.is_empty(), "{:?}", larger.moved);
+    assert!(hierarchy.set_panel(&level, start.to_save(&larger)));
+    hierarchy.refresh_surfaces(controller.graph());
+    let (size, written) = places(&hierarchy);
+    assert_eq!(written, shown.1);
+    assert_eq!(size, (shown.0.0, shown.0.1 + 1));
+}
