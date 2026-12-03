@@ -1291,17 +1291,15 @@ fn beyond_mark(kind: &WidgetViewKind, rect: Rect, beyond: Beyond, style: &Style)
     };
     let mut size = controls.arrow;
     let (centre, pointing) = match kind {
-        // In the corner of the knob's two rows, which the ring's round
-        // corner leaves free.
+        // In the corner the ring's round corner leaves free, its end level
+        // with the ring's, so it stays with the dial and above the caption.
         WidgetViewKind::Knob { .. } => {
             size = controls.knob_arrow;
             let [widest, stroke] = size;
             let away = 1.5 * GRID - 1.5 * stroke;
-            let centre = Point::new(
-                knob_centre(rect, style).x + side * away,
-                rect.y + 2.0 * GRID - 0.5 * widest,
-            );
-            (centre, level.0)
+            let dial = knob_centre(rect, style);
+            let end = dial.y + style.canvas.knob.focus_bottom;
+            (Point::new(dial.x + side * away, end - 0.5 * widest), level.0)
         }
         WidgetViewKind::Fader { vertical, .. } => {
             let handle = fader_handle(rect, *vertical, t, style);

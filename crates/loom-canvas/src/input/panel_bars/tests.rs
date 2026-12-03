@@ -92,6 +92,9 @@ fn dragging_a_thumb_scrolls_in_proportion() {
         pane.key(Key::Tab, Modifiers::NONE);
         let focus = pane.state.focus.control();
         assert!(focus.is_some());
+        // From the start: the keys scrolled a little, to show the whole knob.
+        pane.scroll(ScrollDelta::Pixels { x: 9999.0, y: 9999.0 });
+        assert_eq!(offset(&pane), (0.0, 0.0));
         let first = bar(&pane, axis).expect("a bar");
         let from = first.thumb.center();
         assert!(press(&mut pane, from).taken);
