@@ -549,11 +549,11 @@ fn a_patch_s_audio_is_counted_by_place_and_by_buffer() {
     app.session.controller.set_data(other, 0, held).unwrap();
     let mut usage = Usage::of(app.current_patch());
     assert!((usage.seconds - 2.4).abs() < 1e-9);
-    assert_eq!(usage.room().bytes, Room::ALL.bytes - audio.bytes());
+    assert_eq!(usage.room(Room::ALL).bytes, Room::ALL.bytes - audio.bytes());
     usage.take_away(&audio);
-    assert_eq!(usage.room().bytes, Room::ALL.bytes - audio.bytes());
+    assert_eq!(usage.room(Room::ALL).bytes, Room::ALL.bytes - audio.bytes());
     usage.take_away(&audio);
-    assert_eq!(usage.room(), Room::ALL);
+    assert_eq!(usage.room(Room::ALL), Room::ALL);
 }
 
 /// A patch with no room left refuses a file, and one in a full slot's place
@@ -581,7 +581,8 @@ fn a_full_patch_refuses_more_audio() {
         patch.modules.push(copy);
     }
     let usage = Usage::of(patch);
-    assert!((usage.room().seconds - 2.0).abs() < 1e-6);
+    let room = usage.room(Room::ALL);
+    assert!((room.seconds - 2.0).abs() < 1e-6);
     let load = Load {
         limits: BufferSpec {
             channels: 2,
@@ -589,7 +590,7 @@ fn a_full_patch_refuses_more_audio() {
             frame_length: None,
         },
         sample_rate: 48_000.0,
-        room: usage.room(),
+        room,
         slots: 2,
         slices: Vec::new(),
         stop: &|| false,
@@ -597,6 +598,59 @@ fn a_full_patch_refuses_more_audio() {
     let refused = audio_file::load_chosen(&kick(&dir), &load).unwrap_err();
     assert_eq!(refused, LoadError::PatchFull);
     assert!(audio_file::load_chosen(&kick(&dir), &Load { slots: 1, ..load }).is_ok());
+}
+
+/// A patch filled up to its limit saves and opens whole, and takes no more.
+#[test]
+fn a_patch_saved_at_its_limit_opens_whole() {
+    let dir = TempDir::new("audio-at-limit");
+    let path = dir.join("Full.ron");
+    let most = Room {
+        seconds: 2.4,
+        bytes: 2 * 57_600 * 2 * 4,
+    };
+    let mut app = app();
+    app.session.audio.most = most;
+    let modules: Vec<ModuleId> = (0..3)
+        .map(|_| app.session.controller.add_module("test.data").unwrap())
+        .collect();
+    app.commit();
+    for &module in &modules {
+        load(&mut app, module, 0, &kick(&dir));
+    }
+    assert_eq!(
+        app.alerts.status(),
+        "Could not load kick.wav: this patch already holds 30 minutes of audio"
+    );
+    assert!(app.write_to(path.clone()), "{}", app.alerts.status());
+    let frames = |app: &App| -> Vec<Option<usize>> {
+        let frames = |&module: &ModuleId| Some(buffer(app, module, 0)?.frames());
+        modules.iter().map(frames).collect()
+    };
+    let mut opened = self::app();
+    opened.replace(Source::File(&path));
+    opened.session.audio.most = most;
+    let _ = opened.send(AppMessage::Tick);
+    assert_eq!(frames(&opened), [Some(57_600), Some(57_600), None]);
+    assert!(
+        !opened.alerts.status().contains("Missing"),
+        "{}",
+        opened.alerts.status()
+    );
+    // With less room, what does not fit is missing and keeps its name.
+    let mut opened = self::app();
+    opened.replace(Source::File(&path));
+    opened.session.audio.most.seconds = 2.3;
+    let _ = opened.send(AppMessage::Tick);
+    assert_eq!(frames(&opened), [Some(57_600), None, None]);
+    assert!(
+        opened.alerts.status().contains("Missing audio"),
+        "{}",
+        opened.alerts.status()
+    );
+    assert!(opened.save());
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert_eq!(text.matches("Full.audio/").count(), 2, "{text}");
 }
 
 /// A patch at `name` in `dir`, whose module 6 has 1.2 s of audio.
@@ -699,6 +753,41 @@ fn every_copy_in_a_stack_shares_the_audio() {
     for id in copies.iter().map(|(id, _)| *id).chain([module]) {
         assert_eq!(buffer(&app, id, 0), None);
     }
+}
+
+/// Stack copies made after a load share its audio too, and Undo and Redo of
+/// that change keep it.
+#[test]
+fn copies_made_after_a_load_share_the_audio() {
+    let dir = TempDir::new("audio-more-copies");
+    let mut app = app_with_library(&sampler_host(false, 2), &dir.0);
+    let module = sampler(&app);
+    load(&mut app, module, 0, &kick(&dir));
+    let audio = buffer(&app, module, 0).unwrap();
+    let check = |app: &App, count: usize| {
+        let copies = app.session.hierarchy.copies_of(module);
+        assert_eq!(copies.len(), count);
+        for id in copies.iter().map(|(id, _)| *id).chain([module]) {
+            assert!(Arc::ptr_eq(&buffer(app, id, 0).unwrap(), &audio));
+        }
+    };
+    check(&app, 1);
+    let _ = app.send(AppMessage::Mode(crate::modes::Message::SetCopies {
+        tile: 2,
+        copies: 4,
+    }));
+    check(&app, 3);
+    app.undo();
+    check(&app, 1);
+    app.redo();
+    check(&app, 3);
+    let _ = app.send(AppMessage::Mode(crate::modes::Message::SetMode {
+        tile: 2,
+        mode: loom_patch::Mode::Single,
+    }));
+    check(&app, 0);
+    app.undo();
+    check(&app, 3);
 }
 
 /// Audio loaded inside a linked library item makes it a copy, as any edit

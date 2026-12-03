@@ -1,4 +1,4 @@
-//! Audio in memory.
+//! Audio in memory. Why it keeps its original: `docs/learn/audio-in-patches.md`.
 
 use crate::descriptor::BufferSpec;
 use loom_dsp::resample::Resampler;

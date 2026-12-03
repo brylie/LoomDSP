@@ -5,7 +5,8 @@
 //! which audio. A save writes only what is not there yet, and never writes over
 //! a file: audio that changed gets a new name with the next number. Files the
 //! patch no longer uses go last, once the patch itself is written. So a save
-//! that fails at any point leaves the earlier patch with its audio.
+//! that fails at any point leaves the earlier patch with its audio. See
+//! `docs/learn/audio-in-patches.md`.
 
 use crate::audio_file::{LoadError, Stamp, check_folder, open_named};
 use crate::patch_file::PatchFileError;

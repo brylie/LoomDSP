@@ -83,7 +83,7 @@ Undo of a load needs the audio from before. A knob step takes a few bytes. A min
 
 The history shares audio with the patch, so what still plays costs nothing. What only the history holds is counted, each block once, and may reach 256 MB. Past that, the audio that was needed longest ago goes first, and the newest step always keeps its own.
 
-A dropped step is not always a lost one. When a file still holds the audio, undo reads it again. Only audio that no file holds is gone, and the app says so before you press Undo, and not after.
+A dropped step is not always a lost one. When a file still holds the audio, undo reads it again. Only audio that no file holds is gone, and the app says so: on the status line when it goes, in the hover text of Undo, and again when you undo.
 
 ## Compare
 

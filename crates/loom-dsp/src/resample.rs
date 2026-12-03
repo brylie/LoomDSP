@@ -14,7 +14,8 @@
 //! Background: J. O. Smith and P. Gossett, "A Flexible Sampling-Rate Conversion
 //! Method", ICASSP 1984 (one interpolated table, stretched for a lower rate).
 //! The window and its parameter: J. F. Kaiser, "Nonrecursive Digital Filter
-//! Design Using the I0-sinh Window Function", ISCAS 1974.
+//! Design Using the I0-sinh Window Function", ISCAS 1974. See
+//! `docs/learn/audio-in-patches.md`.
 //!
 //! ```
 //! use loom_dsp::resample::Resampler;

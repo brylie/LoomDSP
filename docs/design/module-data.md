@@ -126,7 +126,7 @@ PatchModule(id: 9, kind: "loom.seq.lanes@1", data: {
 
 - **Minutes** count each place that a file would be written for: every module at every level, and every held part. A stack's copies are one place, as they share their definition. Stereo counts once. The length is that of the original, so it does not change with the engine's rate. *Why:* what one machine can save, every machine opens whole.
 - **Memory** counts each audio once, however many places share it.
-- Loading, opening, and inserting a library item use the same limits. Undo and redo need no check of their own: they go back to a patch that was within them. When a patch that is opened goes past one, the audio that does not fit is missing, with a message, and keeps its name.
+- Loading, opening, and inserting a library item use the same limits. **Undo and redo** are refused when they would leave more than a limit, and more than there is now: `Cannot undo delete Wavetable: this patch already holds 30 minutes of audio`. Nothing changes, and the step stays. *Why:* an undo mostly goes back to a patch that was within the limits. But it may not, when other audio was dropped for [memory](undo.md#memory) or a file took the room meanwhile. When a patch that is opened goes past one, the audio that does not fit is missing, with a message, and keeps its name.
 
 ### Other samples
 
@@ -213,7 +213,7 @@ Audio from files:
 - [x] A name that could reach another folder is dropped with a message, and data this build does not know is written back unchanged (`loom-patch`, `data/tests.rs`).
 - [x] A file is read only from its folder, never through a link, and never from something that is no file (`a_named_file_stays_in_its_folder`).
 - [x] Samples that are not a number or are infinite become 0, on load and after resampling (`no_sample_is_unsafe`, and `data/buffer/tests.rs` in `loom-core`).
-- [x] A patch holds 30 minutes and 1 GB, and what it saves opens whole (`a_full_patch_refuses_audio`, `a_full_patch_refuses_more_audio`).
+- [x] A patch holds 30 minutes and 1 GB, and what it saves opens whole (`a_full_patch_refuses_audio`, `a_full_patch_refuses_more_audio`, `thirty_minutes_come_back_whole`, `a_patch_saved_at_its_limit_opens_whole`), also after undo and redo (`a_step_never_fills_the_patch_past_its_limit`).
 - [x] Loading a file is one undo step; undo restores the earlier audio (`audio_data/tests.rs`: `a_load_is_one_step`).
 - [x] Another engine rate converts from the original, and back to the first rate gives the same samples (`audio_data/tests/rate.rs`).
 - [x] Undo memory for audio stays under 256 MB, and dropped steps say so (`audio_data/tests/undo.rs`).

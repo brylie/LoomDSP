@@ -62,6 +62,17 @@ pub struct ModuleState {
     slots: usize,
 }
 
+impl ModuleState {
+    /// Whether going from `have` to this state, of the same module, changes
+    /// what its data slot `index` holds.
+    fn changes_data(&self, have: &Self, index: usize) -> bool {
+        // Dropped for memory: not known any more, so the slot stays as it is.
+        // After a step that left a slot so, the slot may hold anything.
+        !self.dropped.contains(&index)
+            && (have.dropped.contains(&index) || self.data.get(index) != have.data.get(index))
+    }
+}
+
 impl PartialEq for ModuleState {
     fn eq(&self, other: &Self) -> bool {
         std::ptr::eq(self.descriptor, other.descriptor)
@@ -201,6 +212,16 @@ impl Snapshot {
 }
 
 type Pair<T> = (Option<T>, Option<T>);
+
+/// What a pair goes from and to: new values going forward (redo), old ones
+/// going back (undo).
+fn sides<T>(pair: &Pair<T>, forward: bool) -> (&Option<T>, &Option<T>) {
+    if forward {
+        (&pair.0, &pair.1)
+    } else {
+        (&pair.1, &pair.0)
+    }
+}
 
 /// One undo step: what changed, as (before, after) pairs.
 #[derive(Clone)]
@@ -666,7 +687,7 @@ fn commands_needed(step: &Step, forward: bool, swapped: &BTreeSet<u32>) -> usize
             have.params.get(*index) != want.params.get(*index) || have.ranges.get(*index) != want.ranges.get(*index)
         };
         values += (0..want.params.len()).filter(changed).count();
-        if have.data != want.data || !have.dropped.is_empty() {
+        if (0..want.data.len()).any(|index| want.changes_data(have, index)) {
             data = 1;
         }
     }
@@ -842,13 +863,6 @@ pub(crate) fn apply_rest(
     swapped: &BTreeSet<u32>,
     mut deferred: Option<&mut Vec<ModuleId>>,
 ) -> Result<(), LoomError> {
-    fn sides<T>(pair: &Pair<T>, forward: bool) -> (&Option<T>, &Option<T>) {
-        if forward {
-            (&pair.0, &pair.1)
-        } else {
-            (&pair.1, &pair.0)
-        }
-    }
     let touches_swapped = |assignment: &Assignment| {
         swapped.contains(&assignment.source.module.0) || swapped.contains(&assignment.target.0)
     };
@@ -934,15 +948,11 @@ pub(crate) fn apply_rest(
         // As for values: only what the step changed, and everything in a
         // module that comes back.
         for (index, value) in state.data.iter().enumerate() {
-            if have.is_some() && state.dropped.contains(&index) {
-                // Not known any more, so the slot stays as it is.
-                continue;
-            }
-            let other = have.as_ref().and_then(|have| have.data.get(index));
-            // After a step that left a slot as it was, the slot may hold
-            // anything.
-            let unsure = have.as_ref().is_some_and(|have| have.dropped.contains(&index));
-            if unsure || *value != *other.unwrap_or(&SlotData::Empty) {
+            let changes = match have {
+                Some(have) => state.changes_data(have, index),
+                None => *value != SlotData::Empty,
+            };
+            if changes {
                 data.push((ModuleId(id), index, value.clone()));
             }
         }

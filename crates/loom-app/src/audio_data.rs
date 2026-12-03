@@ -110,6 +110,9 @@ pub(crate) struct Audio {
     /// The state of the undo history and the patch's audio when the history's
     /// audio was last looked at.
     limited: Option<(u64, u64)>,
+    /// How much audio the patch may hold. Always all of it, but tests make it
+    /// small, so they need not fill half an hour.
+    most: Room,
 }
 
 impl Audio {
@@ -316,6 +319,28 @@ impl App {
         }
     }
 
+    /// Why a step cannot be undone, or redone with `forward`: it would leave
+    /// more audio than a patch may hold, and more than it holds now. A step
+    /// usually goes back to a patch that was within the limits, but not when
+    /// other audio could not come back, or came in meanwhile.
+    pub(crate) fn step_overfills(&self, step: &undo::Step, forward: bool) -> Option<LoadError> {
+        if !step.holds_audio() {
+            return None;
+        }
+        let session = &self.session;
+        let now = Usage::of(self.current_patch());
+        let mut then = Usage::default();
+        step.each_audio_after(forward, session.controller.graph(), &session.hierarchy, &mut |audio| {
+            then.add(audio);
+        });
+        let most = session.audio.most;
+        if !most.fits_seconds(then.seconds) && then.seconds > now.seconds {
+            return Some(LoadError::PatchFull);
+        }
+        let (bytes, before) = (then.bytes(), now.bytes());
+        (bytes > most.bytes && bytes > before).then_some(LoadError::MemoryFull)
+    }
+
     /// Keeps the audio that only the undo history holds within `limit` bytes,
     /// and says what Undo can no longer bring back.
     pub(crate) fn limit_undo_audio(&mut self, limit: usize) {
@@ -475,7 +500,8 @@ impl App {
         let Some(&(module, _)) = targets.first() else {
             return Ok(());
         };
-        match result {
+        let fits = |loaded| self.fits_now(loaded, None, places(self.current_patch(), file));
+        match result.as_ref().map_err(|error| *error).and_then(fits) {
             Ok(loaded) => {
                 let was = self.current_patch();
                 let value = SlotData::Buffer(Arc::clone(&loaded.buffer));
@@ -493,7 +519,7 @@ impl App {
             Err(error) => {
                 let module = self.module_name(module);
                 let audio = &mut self.session.audio;
-                audio.notes.push(audio_file::missing_text(&module, file, *error));
+                audio.notes.push(audio_file::missing_text(&module, file, error));
                 audio.failed.push((Arc::clone(file), *limits));
             }
         }
@@ -510,7 +536,9 @@ impl App {
             return Ok(());
         }
         let file = chosen.name();
-        let loaded = match result {
+        let held = node.and_then(|node| node.data(chosen.index)?.buffer().map(Arc::clone));
+        let fits = |loaded| self.fits_now(loaded, held.as_deref(), 1);
+        let loaded = match result.as_ref().map_err(|error| *error).and_then(fits) {
             Ok(loaded) => loaded,
             Err(error) => {
                 self.alerts.warn(format!("Could not load {file}: {error}"));
@@ -538,6 +566,24 @@ impl App {
         self.alerts
             .say(format!("Loaded {file} into {module}: {}", parts.join(", ")));
         Ok(())
+    }
+
+    /// Audio that arrived, if the patch has room for it in `places` places:
+    /// an undo may have filled the patch since the load began. `held` is what
+    /// goes in its favour.
+    fn fits_now<'a>(&self, loaded: &'a Loaded, held: Option<&Buffer>, places: usize) -> Result<&'a Loaded, LoadError> {
+        let mut usage = Usage::of(self.current_patch());
+        if let Some(held) = held {
+            usage.take_away(held);
+        }
+        let room = usage.room(self.session.audio.most);
+        if !room.fits_seconds(loaded.buffer.source().seconds() * places as f64) {
+            return Err(LoadError::PatchFull);
+        }
+        if loaded.buffer.bytes() > room.bytes {
+            return Err(LoadError::MemoryFull);
+        }
+        Ok(loaded)
     }
 
     /// A module's name, as the player reads it.
@@ -602,7 +648,7 @@ impl App {
         let needed = source.bytes() + (frames as usize).saturating_mul(source.channels() * size_of::<f32>());
         let mut usage = Usage::of(self.current_patch());
         usage.audio.remove(&buffer.source_id());
-        let fits = needed <= usage.room().bytes;
+        let fits = needed <= usage.room(self.session.audio.most).bytes;
         self.start_job(job, move |stop| {
             if !fits {
                 return Err(LoadError::MemoryFull);
@@ -638,7 +684,7 @@ impl App {
         };
         let patch = self.current_patch();
         let slots = places(patch.clone(), &next.file);
-        let room = Usage::of(patch).room();
+        let room = Usage::of(patch).room(self.session.audio.most);
         let rate = self.session.controller.config().sample_rate;
         self.start_job(job, move |stop| {
             let load = Load {
@@ -668,7 +714,7 @@ impl App {
         if let Some(held) = held {
             usage.take_away(&held);
         }
-        let room = usage.room();
+        let room = usage.room(self.session.audio.most);
         let rate = self.session.controller.config().sample_rate;
         let path = chosen.path.clone();
         self.start_job(Job::Chosen(chosen), move |stop| {
@@ -711,6 +757,7 @@ pub(crate) fn load_now(controller: &mut loom_core::Controller) {
 
 /// The audio a patch holds in memory, as its file would hold it: stack copies
 /// are one place, and a part a slot holds counts.
+#[derive(Default)]
 struct Usage {
     seconds: f64,
     /// How many places hold each audio, and its bytes, by identity.
@@ -720,19 +767,21 @@ struct Usage {
 impl Usage {
     /// Of `patch`.
     fn of(mut patch: Patch) -> Self {
-        let mut usage = Self {
-            seconds: 0.0,
-            audio: BTreeMap::new(),
-        };
+        let mut usage = Self::default();
         patch.each_data(|_, _, entry| {
             if let PatchData::Buffer(PatchBuffer { audio: Some(audio), .. }) = entry {
-                usage.seconds += audio.source().seconds();
-                let (places, bytes) = usage.audio.entry(audio.source_id()).or_default();
-                *places += 1;
-                *bytes = audio.bytes().max(*bytes);
+                usage.add(audio);
             }
         });
         usage
+    }
+
+    /// Counts one more place for `audio`.
+    fn add(&mut self, audio: &Buffer) {
+        self.seconds += audio.source().seconds();
+        let (places, bytes) = self.audio.entry(audio.source_id()).or_default();
+        *places += 1;
+        *bytes = audio.bytes().max(*bytes);
     }
 
     /// Counts one place less for `audio`.
@@ -746,14 +795,16 @@ impl Usage {
         }
     }
 
-    /// The room that is left.
-    fn room(&self) -> Room {
+    /// The bytes of memory it takes.
+    fn bytes(&self) -> usize {
+        self.audio.values().map(|(_, bytes)| bytes).sum()
+    }
+
+    /// The room that is left of `most`.
+    fn room(&self, most: Room) -> Room {
         Room {
-            seconds: Room::ALL.seconds - self.seconds,
-            bytes: self
-                .audio
-                .values()
-                .fold(Room::ALL.bytes, |room, (_, bytes)| room.saturating_sub(*bytes)),
+            seconds: most.seconds - self.seconds,
+            bytes: most.bytes.saturating_sub(self.bytes()),
         }
     }
 }

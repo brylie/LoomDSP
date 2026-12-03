@@ -464,6 +464,11 @@ impl App {
                 return;
             }
         };
+        if let Some(why) = self.step_overfills(&step, forward) {
+            self.alerts
+                .warn(format!("Cannot {} {}: {why}", verb.to_lowercase(), step.name()));
+            return;
+        }
         // An armed parameter is a mode, not an edit: undo disarms it first.
         self.session.learn.disarm();
         self.session.learn.set_range_draft(None);

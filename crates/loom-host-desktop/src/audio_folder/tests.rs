@@ -157,6 +157,58 @@ fn audio_comes_back_bit_for_bit() {
     assert!(!dir.path().join("Plain.audio").exists());
 }
 
+/// Exactly 30 minutes of audio saves and loads again, every file of it, and
+/// nothing more fits.
+#[test]
+fn thirty_minutes_come_back_whole() {
+    let (_dir, path) = home("Full.ron");
+    let length = 8_000 * 600;
+    let buffer = Arc::new(Buffer::new(vec![vec![0.25; length]], 8_000.0));
+    let saved = patch(
+        "modules: [(id: 1, kind: \"test.data@1\"), (id: 2, kind: \"test.data@1\"), (id: 3, kind: \"test.data@1\")]",
+        &[(1, &buffer), (2, &buffer), (3, &buffer)],
+    );
+    save(&mut AudioStore::default(), &saved, &path);
+    let mut room = Room::ALL;
+    let load_next = |buffer: &loom_patch::data::PatchBuffer, room: Room| {
+        let file = loom_core::AudioFile {
+            file: buffer.file.clone(),
+            frame_length: None,
+            slices: Vec::new(),
+            base: buffer.base.clone(),
+        };
+        let limits = loom_core::BufferSpec {
+            channels: 1,
+            max_seconds: 600.0,
+            frame_length: None,
+        };
+        let load = Load {
+            limits,
+            sample_rate: 8_000.0,
+            room,
+            slots: 1,
+            slices: Vec::new(),
+            stop: &|| false,
+        };
+        load_named(&file, &load).map(|loaded| loaded.buffer)
+    };
+    let mut opened = load(&path).unwrap();
+    let mut count = 0;
+    let mut last = None;
+    opened.each_data(|_, _, entry| {
+        let PatchData::Buffer(buffer) = entry else { return };
+        let loaded = load_next(buffer, room).unwrap();
+        assert_eq!(loaded.frames(), length);
+        room.take(&loaded, 1);
+        count += 1;
+        last = Some(buffer.clone());
+    });
+    assert_eq!(count, 3);
+    assert!(room.seconds.abs() < 1e-6, "{room:?}");
+    let refused = load_next(&last.unwrap(), room).unwrap_err();
+    assert_eq!(refused, LoadError::PatchFull);
+}
+
 /// Audio is written at the rate it was loaded at, not the engine's, so a save
 /// loses nothing.
 #[test]

@@ -115,12 +115,23 @@ pub struct Room {
     pub bytes: usize,
 }
 
+impl Default for Room {
+    fn default() -> Self {
+        Self::ALL
+    }
+}
+
 impl Room {
     /// The room of a patch with no audio.
     pub const ALL: Self = Self {
         seconds: MAX_SECONDS,
         bytes: MAX_BYTES,
     };
+
+    /// True when audio of this length still fits.
+    pub fn fits_seconds(&self, seconds: f64) -> bool {
+        seconds <= self.seconds + SECONDS_SLACK
+    }
 
     /// Takes the room of one buffer that `slots` slots of the patch hold.
     /// Negative room is kept, as 0 bytes or as negative seconds.
@@ -370,7 +381,7 @@ fn frames_to_read(header: &wav::Header, limits: &BufferSpec) -> Result<(usize, O
 /// Checks that the patch has room for this much audio.
 fn check_room(frames: usize, channels: usize, rate: f32, load: &Load<'_>) -> Result<(), LoadError> {
     let seconds = frames as f64 / f64::from(rate) * load.slots as f64;
-    if seconds > load.room.seconds + SECONDS_SLACK {
+    if !load.room.fits_seconds(seconds) {
         return Err(LoadError::PatchFull);
     }
     let frame = channels * size_of::<f32>();

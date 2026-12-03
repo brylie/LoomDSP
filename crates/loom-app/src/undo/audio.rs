@@ -6,7 +6,8 @@
 //! sides, or 30 steps that hold it, count it once.
 
 use super::{History, ModuleState, Pair, Step};
-use loom_core::{AudioFile, Buffer, DataKind, ModuleDescriptor, SlotData};
+use loom_core::{AudioFile, Buffer, DataKind, Graph, ModuleDescriptor, ModuleId, SlotData};
+use loom_patch::Hierarchy;
 use loom_patch::data::PatchData;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -86,6 +87,63 @@ impl Step {
                 });
             }
         }
+    }
+
+    /// True when the step holds audio in memory.
+    pub fn holds_audio(&self) -> bool {
+        !self.audio.is_empty()
+    }
+
+    /// Calls `visit` with the audio of the patch as the step will leave it:
+    /// once for each place a file would be written for. `graph` and
+    /// `hierarchy` are the patch now. This is what [`super::apply_fills`],
+    /// [`super::apply_removals`], and [`super::apply_rest`] do to it.
+    pub fn each_audio_after(
+        &self,
+        forward: bool,
+        graph: &Graph,
+        hierarchy: &Hierarchy,
+        visit: &mut dyn FnMut(&Arc<Buffer>),
+    ) {
+        let swapped = super::swapped_ids(self, forward);
+        let mut after = match &self.hierarchy {
+            Some((old, new)) => if forward { new } else { old }.clone(),
+            None => hierarchy.clone(),
+        };
+        // Stack copies follow their first copy and are no place of their own.
+        let mut skip = hierarchy.undo_skip_ids();
+        skip.extend(after.undo_skip_ids());
+        for (id, node) in graph.nodes().filter(|(id, _)| !skip.contains(id)) {
+            let (have, want) = match self.modules.get(&id.0) {
+                Some(pair) => super::sides(pair, forward),
+                None => (&None, &None),
+            };
+            if have.is_some() && want.is_none() {
+                continue;
+            }
+            for (index, live) in super::data_of(node).iter().enumerate() {
+                // A slot the step does not change stays as it is.
+                let value = match (have, want) {
+                    (Some(have), Some(want)) if !swapped.contains(&id.0) && !want.changes_data(have, index) => live,
+                    (_, Some(want)) => want.data.get(index).unwrap_or(live),
+                    (_, None) => live,
+                };
+                value.buffer().into_iter().for_each(&mut *visit);
+            }
+        }
+        // The modules that come back.
+        for (&id, pair) in &self.modules {
+            if graph.node(ModuleId(id)).is_none()
+                && let (_, Some(want)) = super::sides(pair, forward)
+            {
+                want.data.iter().filter_map(SlotData::buffer).for_each(&mut *visit);
+            }
+        }
+        after.each_held_data(&mut |_, entry| {
+            if let PatchData::Buffer(held) = entry {
+                held.audio.iter().for_each(&mut *visit);
+            }
+        });
     }
 
     /// Takes `audio` out of the step. `file` is where it still is on disk, if
