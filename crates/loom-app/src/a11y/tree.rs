@@ -155,8 +155,8 @@ pub(crate) struct Detail {
     /// The range the front panel keeps its parameter in, where that cuts
     /// the control's own range (`surface::front_limit`).
     pub limit: Option<String>,
-    /// A press clears its clip light: a meter of the Panel pane that has
-    /// one. A tile's is reset from the inspector.
+    /// A Click resets its clip light and its peak: a meter of the Panel pane
+    /// that has one. A tile's is reset from the inspector.
     pub resets_clip: bool,
 }
 

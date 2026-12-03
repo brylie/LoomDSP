@@ -912,8 +912,8 @@ impl crate::App {
             self.reader_event(ReaderEvent::Close);
             return vec![crate::Message::Canvas(event)];
         }
-        // A Click on a meter of the pane clears its lit clip light, as a
-        // click on the light does, and says so.
+        // A Click on a meter of the pane resets its clip light and its peak,
+        // as a double-click does, and says so.
         if action == accesskit::Action::Click
             && let Some((tile, widget, tree::Piece::Whole)) = ids.find_piece(id)
             && let Some(message) = self.meter_click(tile, widget)

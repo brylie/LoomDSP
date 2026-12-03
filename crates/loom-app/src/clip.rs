@@ -131,12 +131,15 @@ pub struct Hold {
 }
 
 impl Hold {
+    /// The readout before any signal.
+    pub const NO_PEAK: &str = "--";
+
     /// The readout: the peak in dB to one decimal, and `--` before any signal.
     pub fn text(&self) -> String {
         if self.peak > 0.0 {
             format!("{:+.1} dB", 20.0 * self.peak.log10())
         } else {
-            "--".to_string()
+            Self::NO_PEAK.to_string()
         }
     }
 }

@@ -1,12 +1,14 @@
 //! The Panel pane's menus: **More** in its header, and the menu of one of
-//! its meters. Both reset a meter's clip light (panels.md, The Panel pane).
+//! its meters. Both reset a meter's clip light and its peak (panels.md, The
+//! Panel pane).
 //!
-//! A meter takes no focus, so More is how the keys reach its clip light
-//! (WCAG 2.2, SC 2.1.1). More is a menu button (the [WAI-ARIA APG menu
+//! A meter takes no focus, so More is how the keys reset it (WCAG 2.2,
+//! SC 2.1.1). More is a menu button (the [WAI-ARIA APG menu
 //! button pattern](https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/)),
 //! and the open menu is the runtime's, as every other menu is (`menus.rs`).
 
 use super::{View, controls_id, surface_id};
+use crate::clip::Hold;
 use crate::menus::{MenuItem, MenuKind, MenuModel};
 use crate::overlays::{ContextMenu, Overlay};
 use crate::{App, style};
@@ -51,7 +53,7 @@ impl PaneMenu {
 pub(crate) enum Message {
     /// Open More.
     Open,
-    /// Clear the clip light of the meter that shows this item.
+    /// Reset the clip light and the peak of the meter that shows this item.
     ResetClip(String),
     /// Tab from More goes to the pane's first control.
     ToControls,
@@ -107,7 +109,7 @@ fn has_clip_light(view: &WidgetView) -> bool {
 
 /// The More button, as its header shows it. `open` while its menu is.
 pub(super) fn button(open: bool) -> Element {
-    let role = style::Role::Plain;
+    let role = style::Role::Secondary;
     Element::text("More", style::CONTROL_TEXT)
         .padding(style::BUTTON_PADDING)
         .radius(role.tokens().radius)
@@ -243,10 +245,9 @@ impl App {
         self.overlays.open(Overlay::Menu(ContextMenu::Pane(menu)));
     }
 
-    /// Clears the clip light of the pane's meter that shows `item`, as a
-    /// click on the light does, and says so, as no light need be looked at.
-    /// Its peak stays, and so does every other meter's light. It is no step
-    /// of Undo.
+    /// Resets the clip light and the peak of the pane's meter that shows
+    /// `item`, as a double-click on it does, and says so, as no light need be
+    /// looked at. Every other meter keeps its own. It is no step of Undo.
     fn reset_pane_clip(&mut self, item: &str) {
         self.overlays.close_tile_menu();
         let meter = self.pane_meters().into_iter().find(|meter| meter.item == item);
@@ -255,7 +256,7 @@ impl App {
         };
         self.view_event(
             View::Pane,
-            CanvasEvent::ClearClip {
+            CanvasEvent::ResetMeter {
                 module,
                 widget: meter.widget,
             },
@@ -263,19 +264,18 @@ impl App {
         self.alerts.announce(format!("Clip reset: {}", meter.name));
     }
 
-    /// True when `view`, a widget of `tile`, is a meter whose clip light a
-    /// screen reader clears with a Click: one of the pane's. A tile's is
+    /// True when `view`, a widget of `tile`, is a meter that a screen reader
+    /// resets with a Click: one of the pane's with a clip light. A tile's is
     /// reset from the inspector.
     pub(crate) fn meter_takes_click(&self, tile: u32, view: &WidgetView) -> bool {
         has_clip_light(view) && self.view_of_tile(tile) == View::Pane
     }
 
     /// The message for a screen reader's Click on `widget` of `tile`, when
-    /// it is a meter of the pane with its clip light lit: what a click on
-    /// the light does.
+    /// it is a meter of the pane with its clip light lit or with a peak.
     pub(crate) fn meter_click(&self, tile: u32, widget: usize) -> Option<crate::Message> {
-        let lit = self.session.clip_holds.get((tile, widget)).lit;
-        if !lit || self.view_of_tile(tile) != View::Pane {
+        let hold = self.session.clip_holds.get((tile, widget));
+        if hold == Hold::default() || self.view_of_tile(tile) != View::Pane {
             return None;
         }
         let meter = self.pane_meters().into_iter().find(|meter| meter.widget == widget)?;
