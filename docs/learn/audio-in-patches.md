@@ -5,7 +5,7 @@ Why audio sits in a folder beside the patch, why it keeps the sample rate of its
 - **Kind:** explainer.
 - **Used by:** [module data specification](../design/module-data.md), [undo](../design/undo.md#memory), [ADR-0060](../adr/0060-loaded-audio-keeps-its-original.md).
 - **Related:** [Real-time safety](real-time-safety.md), [Filters near half the sample rate](filters-near-half-the-sample-rate.md).
-- **Code:** `data/buffer.rs` in `loom-core`, `resampler.rs` in `loom-dsp`, `audio_file.rs` and `audio_folder.rs` in `loom-host-desktop`.
+- **Code:** `data/buffer.rs` in `loom-core`, `resample.rs` in `loom-dsp`, `audio_file.rs` and `audio_folder.rs` in `loom-host-desktop`.
 
 ## Why a folder
 

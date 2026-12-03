@@ -37,7 +37,7 @@ Option 2 in each (Brylie, 2026-12-03).
 
 - **A buffer that is only loaded reserves what it holds.** It never changes after it is built. A buffer that a module records into keeps ADR-0032's fixed storage.
 - **A buffer keeps its original** at its own sample rate, beside what the engine plays. When the rates are the same, both are one block of memory. Saving writes the original. A slot with a frame length is never resampled.
-- **The resampler is ours,** in `loom-dsp`, built from published papers (ADR-0018). *Why:* a load converts one whole buffer, off the audio thread, so a short windowed sinc is enough, and the crate stays free of dependencies (AGENTS.md rule 6).
+- **The resampler is ours,** in `loom-dsp`, built from published theory (ADR-0018; the sources, and what was read of them, are in the [algorithms specification](../design/dsp-algorithms.md)). *Why:* a load converts one whole buffer, off the audio thread, so a short windowed sinc is enough, and the crate stays free of dependencies (AGENTS.md rule 6).
 
 This ADR does not decide whether modules may share storage. [#836](https://github.com/brylie/LoomDSP/issues/836) decides that.
 

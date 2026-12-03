@@ -1200,6 +1200,25 @@ fn data_slots_have_unique_names() {
     assert_eq!(refused(TWICE).as_deref(), Some("data slot `a` is declared twice"));
 }
 
+/// A slot's name is a plain ID, since it is in patch files and file names.
+#[test]
+fn a_data_slots_name_is_a_plain_id() {
+    static PLAIN: &[crate::DataSlotSpec] = &[buffer("wave_table2", 1, 1.0, None)];
+    assert_eq!(refused(PLAIN), None);
+    static BLANK: &[crate::DataSlotSpec] = &[buffer(" ", 1, 1.0, None)];
+    assert_eq!(refused(BLANK).as_deref(), Some("a data slot needs a name"));
+    static PATH: &[crate::DataSlotSpec] = &[buffer("my/slot", 1, 1.0, None)];
+    static LINE: &[crate::DataSlotSpec] = &[buffer("slot\n", 1, 1.0, None)];
+    static CASE: &[crate::DataSlotSpec] = &[buffer("Slot", 1, 1.0, None)];
+    static WIDE: &[crate::DataSlotSpec] = &[buffer("ääni", 1, 1.0, None)];
+    for refused_name in [PATH, LINE, CASE, WIDE] {
+        assert_eq!(
+            refused(refused_name).as_deref(),
+            Some("a data slot's name holds only lowercase letters, digits, and _")
+        );
+    }
+}
+
 /// Limits that make no sense are refused, whatever the kind.
 #[test]
 fn data_slots_need_sensible_limits() {

@@ -15,7 +15,8 @@ pub const MAX_BUFFER_SECONDS: f32 = 1800.0;
 /// name, next to its parameters.
 #[derive(Debug, Clone, Copy)]
 pub struct DataSlotSpec {
-    /// Stable ID within the module, such as `"table"`. Patch files use it.
+    /// Stable ID within the module, such as `"table"`: lowercase letters,
+    /// digits, and `_`. Patch files use it.
     pub name: &'static str,
     /// Short text the user sees.
     pub label: &'static str,
@@ -43,7 +44,7 @@ pub struct BufferSpec {
     /// 1 for mono, 2 for stereo.
     pub channels: usize,
     /// Longest audio the slot holds, in seconds. A slot with a frame length
-    /// holds [`MAX_TABLE_FRAMES`] frames at most as well.
+    /// holds [`MAX_TABLE_FRAMES`] frames instead.
     pub max_seconds: f32,
     /// Samples in one frame, for a table such as a wavetable. The slot then
     /// holds whole frames only.
@@ -62,6 +63,10 @@ impl DataSlotSpec {
     pub(crate) fn problem(&self) -> Option<&'static str> {
         if self.name.trim().is_empty() {
             return Some("a data slot needs a name");
+        }
+        let plain = |byte: u8| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_';
+        if !self.name.bytes().all(plain) {
+            return Some("a data slot's name holds only lowercase letters, digits, and _");
         }
         match self.kind {
             DataKind::Buffer(spec) => spec.problem(),
