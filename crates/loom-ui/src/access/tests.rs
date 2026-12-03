@@ -243,6 +243,7 @@ fn every_role_and_action_maps_to_its_own() {
         Role::AlertDialog,
         Role::Menu,
         Role::MenuItem,
+        Role::MenuItemRadio,
         Role::List,
         Role::ListItem,
         Role::ListBox,
@@ -337,4 +338,36 @@ fn a_tree_item_says_its_level_place_and_state() {
     assert_eq!(node.size_of_set(), Some(3));
     assert_eq!(node.is_expanded(), Some(false));
     assert!(Access::new(Role::TreeItem, "Filter").node(false).level().is_none());
+}
+
+/// A list box that several options of can be selected says so, and each of
+/// its options says whether it is (ui-layer.md, section 7; the WAI-ARIA
+/// list box pattern). In any other list an option that is not selected says
+/// nothing.
+#[test]
+fn a_list_box_can_select_many() {
+    let list = Access::new(Role::ListBox, "Panel items").selects_many().node(false);
+    assert!(list.is_multiselectable());
+    assert!(!Access::new(Role::ListBox, "Modules").node(false).is_multiselectable());
+    let option = |selected| {
+        let states = States {
+            selected,
+            ..States::default()
+        };
+        Access::new(Role::ListBoxOption, "Cutoff, knob").states(states)
+    };
+    assert_eq!(option(false).selects_many().node(true).is_selected(), Some(false));
+    assert_eq!(option(true).selects_many().node(true).is_selected(), Some(true));
+    assert_eq!(option(false).node(true).is_selected(), None);
+}
+
+/// A radio item of a menu is a menu item that is on or off.
+#[test]
+fn a_radio_item_of_a_menu_is_on_or_off() {
+    let item = Access::new(Role::MenuItemRadio, "Fader").action(Action::Click);
+    assert_eq!(item.problem(true), Some(Problem::NoValue));
+    let item = item.value(Value::On(true));
+    assert_eq!(item.problem(true), None);
+    assert!(item.acts_on_a_click() && item.role().is_menu_item());
+    assert_eq!(item.node(true).toggled(), Some(Toggled::True));
 }

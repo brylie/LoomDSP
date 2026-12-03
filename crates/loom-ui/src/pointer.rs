@@ -219,7 +219,7 @@ impl<A: App> Panels<'_, A> {
     fn is_menu_item(&self, id: &UiId) -> bool {
         self.window
             .access_of(id)
-            .is_some_and(|access| access.role() == crate::access::Role::MenuItem)
+            .is_some_and(|access| access.role().is_menu_item())
     }
 
     /// True when the element with UI ID `id` is a turned-off menu item or
@@ -244,6 +244,7 @@ impl<A: App> Panels<'_, A> {
                     | crate::access::Role::CheckBox
                     | crate::access::Role::Link
                     | crate::access::Role::MenuItem
+                    | crate::access::Role::MenuItemRadio
             )
         })
     }

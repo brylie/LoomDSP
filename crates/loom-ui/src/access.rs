@@ -49,6 +49,8 @@ pub enum Role {
     Menu,
     /// One item of a menu.
     MenuItem,
+    /// One item of a group in a menu, one of which is chosen.
+    MenuItemRadio,
     /// A list.
     List,
     /// One item of a list.
@@ -89,6 +91,11 @@ pub enum Role {
 }
 
 impl Role {
+    /// True for an item of a menu: a button in a list.
+    pub(crate) fn is_menu_item(self) -> bool {
+        matches!(self, Self::MenuItem | Self::MenuItemRadio)
+    }
+
     /// True for a role a user acts on, which must offer an action (rule 2).
     pub fn is_operable(self) -> bool {
         matches!(
@@ -101,6 +108,7 @@ impl Role {
                 | Self::ComboBox
                 | Self::TextInput
                 | Self::MenuItem
+                | Self::MenuItemRadio
                 | Self::ListBoxOption
                 | Self::Tab
                 | Self::Link
@@ -126,6 +134,7 @@ impl Role {
             Self::AlertDialog => KitRole::AlertDialog,
             Self::Menu => KitRole::Menu,
             Self::MenuItem => KitRole::MenuItem,
+            Self::MenuItemRadio => KitRole::MenuItemRadio,
             Self::List => KitRole::List,
             Self::ListItem => KitRole::ListItem,
             Self::ListBox => KitRole::ListBox,
@@ -269,6 +278,8 @@ pub struct Access {
     message: Option<u64>,
     /// A click opens a menu.
     opens_menu: bool,
+    /// Several of its items can be selected at once.
+    many: bool,
     /// Words a screen reader hears after a live text's value, and the
     /// screen does not show ([`Access::value_suffix`]).
     suffix: Option<String>,
@@ -289,8 +300,8 @@ pub enum Problem {
     /// It has no name, where its role needs one.
     NoName,
     /// It has no value, or the wrong kind, where its role needs one: a
-    /// number for a slider or a meter, on or off for a switch or a check
-    /// box, and text for a label or a status.
+    /// number for a slider or a meter, on or off for a switch, a check box,
+    /// or a radio item of a menu, and text for a label or a status.
     NoValue,
     /// It is something a user acts on, and offers no action.
     NotOperable,
@@ -337,6 +348,7 @@ impl Access {
             live: false,
             message: None,
             opens_menu: false,
+            many: false,
             suffix: None,
         }
     }
@@ -472,6 +484,15 @@ impl Access {
         self
     }
 
+    /// Says that several can be selected at once (`aria-multiselectable`): a
+    /// list box whose options each say whether they are selected, and an
+    /// option of one, which says so also when it is not.
+    #[must_use]
+    pub fn selects_many(mut self) -> Self {
+        self.many = true;
+        self
+    }
+
     /// The message it says ([`Access::message`]).
     pub(crate) fn said_message(&self) -> Option<u64> {
         self.message
@@ -558,7 +579,7 @@ impl Access {
     /// menu item and a button. Only they can stay focus stops while turned
     /// off ([`Element::focusable_while_off`](crate::Element::focusable_while_off)).
     pub(crate) fn acts_on_a_click(&self) -> bool {
-        matches!(self.role, Role::MenuItem | Role::Button)
+        self.role.is_menu_item() || self.role == Role::Button
     }
 
     /// True when it is turned off. A turned-off element is no focus stop.
@@ -577,8 +598,8 @@ impl Access {
             // meter's two levels, says the text only (rule 21).
             (Role::Meter, None) => self.description.as_ref().is_some_and(|text| !text.trim().is_empty()),
             (Role::Slider | Role::Meter, _) => false,
-            (Role::Switch | Role::CheckBox, Some(Value::On(_))) => true,
-            (Role::Switch | Role::CheckBox, _) => false,
+            (Role::Switch | Role::CheckBox | Role::MenuItemRadio, Some(Value::On(_))) => true,
+            (Role::Switch | Role::CheckBox | Role::MenuItemRadio, _) => false,
             (Role::Label | Role::Status, Some(Value::Text(text))) => !text.trim().is_empty(),
             (Role::Label | Role::Status, _) => false,
             _ => true,
@@ -647,6 +668,11 @@ impl Access {
         }
         if self.states.selected {
             node.set_selected(true);
+        } else if self.many && self.role == Role::ListBoxOption {
+            node.set_selected(false);
+        }
+        if self.many && self.role == Role::ListBox {
+            node.set_multiselectable();
         }
         if let Some(expanded) = self.states.expanded {
             node.set_expanded(expanded);

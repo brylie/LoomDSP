@@ -785,6 +785,14 @@ impl Element {
         group
     }
 
+    /// The mark of a radio alone, `size` across, for a menu's radio item,
+    /// whose row is a menu item and no radio of a group.
+    pub fn radio_mark(selected: bool, size: f32) -> Self {
+        Self::new(Kind::RadioMark { selected }, Vec::new())
+            .width(Length::Fixed(size))
+            .height(Length::Fixed(size))
+    }
+
     /// A radio named `label`, set in `style`, chosen when `selected`, its
     /// mark sized by `mark`, for [`Element::radio_group`]. A press on it, or
     /// a key that chooses it, reaches the app as
@@ -795,9 +803,7 @@ impl Element {
         let size = mark.size;
         // The mark sits on the middle of the label's first line.
         let lift = ((style.size * style.line_height - size) / 2.0).max(0.0);
-        let mark_element = Self::new(Kind::RadioMark { selected }, Vec::new())
-            .width(Length::Fixed(size))
-            .height(Length::Fixed(size));
+        let mark_element = Self::radio_mark(selected, size);
         let gap = mark.gap;
         let mark = Self::column([mark_element]).padding(Padding {
             top: lift,
