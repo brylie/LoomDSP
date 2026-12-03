@@ -738,7 +738,7 @@ impl App {
             }
             Message::Expose { module, index } => self.expose(module, index),
             Message::ExposeDisplay { module, item } => self.expose_display(module, &item),
-            Message::Unexpose { module, index } => self.unexpose(module, index),
+            Message::Unexpose { module, index } => self.keeping_row_focus(|app| app.unexpose(module, index)),
             Message::SubPatchNameDraft { module, value } => self.session.gestures.draft_label(module, value),
             Message::SubPatchNameApply { module } => {
                 if let Some(value) = self.session.gestures.take_label(module) {
@@ -1080,6 +1080,46 @@ impl App {
                 })
             })
             .collect()
+    }
+
+    /// The rows of the shown sub-patch's surface that have an Unexpose button
+    /// of their own, in the order shown.
+    fn own_rows(&self) -> Vec<UiId> {
+        let Inspector::SubPatch(rows) = self.inspector_model() else {
+            return Vec::new();
+        };
+        let params = rows.params.iter().filter(|row| !row.member);
+        let displays = rows.displays.iter().filter(|row| row.own.is_some());
+        params
+            .map(|row| row.row.ui.clone())
+            .chain(displays.map(|row| row.ui.clone()))
+            .collect()
+    }
+
+    /// Runs `change`. When it takes the surface row with the focus away, the
+    /// focus goes to the Unexpose button of the next row, else of the one
+    /// before. With no row left, it falls back to the panel's first stop
+    /// (sub-patches.md, Focus after Unexpose).
+    pub(crate) fn keeping_row_focus(&mut self, change: impl FnOnce(&mut Self)) {
+        let focused = self
+            .focus
+            .clone()
+            .filter(|focus| focus.is_under(&UiId::panel("inspector")));
+        let before = focused.as_ref().map_or_else(Vec::new, |_| self.own_rows());
+        change(self);
+        let held = |row: &UiId| focused.as_ref().is_some_and(|focus| focus.is_under(row));
+        let Some(place) = before.iter().position(held) else {
+            return;
+        };
+        let after = self.own_rows();
+        if after.contains(&before[place]) {
+            return;
+        }
+        let (earlier, later) = before.split_at(place);
+        let near = later.iter().chain(earlier.iter().rev()).find(|row| after.contains(row));
+        if let Some(row) = near {
+            self.effect(loom_ui::Effects::focus(ids::expose(row, true)));
+        }
     }
 
     /// The rows under **Displays** for the sub-patch tile `id`, inside

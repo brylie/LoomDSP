@@ -426,22 +426,7 @@ fn an_exposed_light_follows_the_inner_light() {
 /// further out.
 #[test]
 fn a_surfaces_displays_have_rows_and_go_further_out() {
-    let text = KIT
-        .replace(
-            "    subpatches: {",
-            r#"    subpatches: {
-        "rack": SubPatch(
-            metadata: Metadata(name: "Rack"),
-            modules: [PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("kit"), position: Some((0.0, 0.0)))],
-        ),"#,
-        )
-        .replace(
-            r#"subpatch: Some("kit"), position: Some((0.0, 0.0))),
-        PatchModule(id: 2"#,
-            r#"subpatch: Some("rack"), position: Some((0.0, 0.0))),
-        PatchModule(id: 2"#,
-        );
-    let (mut ui, kit) = inside(&text, 7);
+    let (mut ui, kit) = inside(&racked(), 7);
     let rack = at(ui.app(), &[1]);
     let Inspector::SubPatch(rows) = ui.app().inspector_model() else {
         panic!("a sub-patch's inspector");
@@ -478,6 +463,141 @@ fn a_surfaces_displays_have_rows_and_go_further_out() {
     assert!(gone(kit) && gone(rack), "taken off this surface and the one outside");
 }
 
+/// [`KIT`] inside a Rack, so the Kit's tile is an inner module.
+fn racked() -> String {
+    KIT.replace(
+        "    subpatches: {",
+        r#"    subpatches: {
+        "rack": SubPatch(
+            metadata: Metadata(name: "Rack"),
+            modules: [PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("kit"), position: Some((0.0, 0.0)))],
+        ),"#,
+    )
+    .replace(
+        r#"subpatch: Some("kit"), position: Some((0.0, 0.0))),
+        PatchModule(id: 2"#,
+        r#"subpatch: Some("rack"), position: Some((0.0, 0.0))),
+        PatchModule(id: 2"#,
+    )
+}
+
+/// The UI ID of the Unexpose button a sub-patch tile has for its own display
+/// `name`.
+fn own_button(tile: u32, name: &str) -> loom_ui_core::UiId {
+    ids::expose(&ids::display(&ids::panel(tile), "exposed", name), true)
+}
+
+/// The focus goes to the next row's button when Unexpose takes the focused
+/// one away, else to the one before, else to the inspector's first stop. One
+/// press of Unexpose never leaves the keys with nowhere to go.
+#[test]
+fn unexpose_moves_the_focus_to_the_row_beside() {
+    let (mut ui, kit) = inside(&racked(), 7);
+    let Inspector::SubPatch(rows) = ui.app().inspector_model() else {
+        panic!("a sub-patch's inspector");
+    };
+    let attack = ids::expose(&rows.params[0].row.ui, true);
+    for (gone, next) in [
+        ("Meter", own_button(kit, "Wave")),
+        ("Fired", own_button(kit, "Wave")),
+        ("Wave", own_button(kit, "Level")),
+        ("Level", attack.clone()),
+    ] {
+        press(&mut ui, &own_button(kit, gone));
+        assert_eq!(ui.runtime().focused(), Some(&next), "after {gone}");
+    }
+    press(&mut ui, &attack);
+    let first = ui
+        .runtime()
+        .focus_stops()
+        .iter()
+        .find(|stop| stop.is_under(&loom_ui_core::UiId::panel("inspector")));
+    assert!(first.is_some());
+    assert_eq!(ui.runtime().focused(), first, "no row is left");
+}
+
+/// The enclosing sub-patch's button stays where it is, so it keeps the focus
+/// through Expose, Unexpose, and an Undo of either.
+#[test]
+fn the_enclosing_button_keeps_the_focus() {
+    let (mut ui, kit) = inside(&racked(), 7);
+    let id = button(kit, "exposed", "Wave");
+    press(&mut ui, &id);
+    assert_eq!(ui.runtime().focused(), Some(&id));
+    ui.send(Message::Undo);
+    let _ = ui.redraw();
+    assert_eq!(ui.runtime().focused(), Some(&id), "after Undo of the Expose");
+    ui.send(Message::Redo);
+    press(&mut ui, &id);
+    assert_eq!(ui.runtime().focused(), Some(&id), "after Unexpose");
+}
+
+/// A Redo of an Unexpose takes the tile's own row away again, so the focus
+/// on it goes to the row beside it.
+#[test]
+fn redo_moves_the_focus_to_the_row_beside() {
+    let (mut ui, kit) = inside(&racked(), 7);
+    let wave = own_button(kit, "Wave");
+    press(&mut ui, &wave);
+    ui.send(Message::Undo);
+    let _ = ui.redraw();
+    ui.a11y_action(&wave, accesskit::Action::Focus);
+    assert_eq!(ui.runtime().focused(), Some(&wave), "Undo brought the row back");
+    ui.send(Message::Redo);
+    let _ = ui.redraw();
+    assert_eq!(ui.runtime().focused(), Some(&own_button(kit, "Fired")));
+}
+
+/// An Undo of an Expose shows the level it was made on, where the tile's own
+/// rows are not shown: the focus on one goes to the inspector's first stop.
+#[test]
+fn undo_of_an_expose_shows_its_level_and_keeps_the_focus_in_the_inspector() {
+    let text = KIT.replace("Exposed(name: \"Level\", module: 2, display: \"level\"),", "");
+    let (mut ui, env) = inside(&text, 2);
+    let kit = at(ui.app(), &[1]);
+    press(&mut ui, &button(env, "display", "level"));
+    ui.send(Message::OpenLevel(ModulePath::root()));
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![kit])));
+    let _ = ui.redraw();
+    let level = own_button(kit, "Level");
+    ui.a11y_action(&level, accesskit::Action::Focus);
+    assert_eq!(ui.runtime().focused(), Some(&level));
+    ui.send(Message::Undo);
+    let _ = ui.redraw();
+    assert_eq!(ui.app().session.level, ModulePath::top(1), "inside the Kit");
+    let stops = ui.runtime().focus_stops();
+    let first = stops
+        .iter()
+        .find(|stop| stop.is_under(&loom_ui_core::UiId::panel("inspector")));
+    assert!(first.is_some());
+    assert_eq!(ui.runtime().focused(), first);
+}
+
+/// Deleting the selected tile takes its inspector rows with it, and so does
+/// going up a level: the focus is never left on a row that is gone
+/// (ui-layer.md, section 6, rule 4).
+#[test]
+fn a_row_that_goes_with_its_tile_loses_the_focus() {
+    for deletes in [true, false] {
+        let (mut ui, kit) = inside(&racked(), 7);
+        let id = own_button(kit, "Wave");
+        ui.a11y_action(&id, accesskit::Action::Focus);
+        assert_eq!(ui.runtime().focused(), Some(&id));
+        ui.send(if deletes {
+            Message::Canvas(CanvasEvent::Delete(vec![kit]))
+        } else {
+            Message::OpenLevel(ModulePath::root())
+        });
+        let _ = ui.redraw();
+        let stops = ui.runtime().focus_stops();
+        let first = stops
+            .iter()
+            .find(|stop| stop.is_under(&loom_ui_core::UiId::panel("inspector")));
+        assert_eq!(ui.runtime().focused(), first, "deletes: {deletes}");
+        assert_ne!(first, Some(&id));
+    }
+}
+
 /// A display inside a slot cannot be exposed. Its button is off, says why in
 /// its hover text and its name, stays a Tab stop, and does nothing.
 #[test]
@@ -511,9 +631,26 @@ fn a_slots_display_says_why_it_cannot_be_exposed() {
     let node = tree.node_by_id(&id);
     assert_eq!(node.name(), Some(name.as_str()));
     assert!(node.is_disabled());
-    let items = ui.app().session.hierarchy.exposed_items(ModuleId(1)).count();
+    let bounds = ui.runtime().bounds(&id).expect("on screen");
+    ui.move_to(bounds.center());
+    ui.lay_out_panels();
+    assert_eq!(
+        ui.runtime().hover_text().map(|(id, _)| id.clone()),
+        Some(id.clone()),
+        "resting the pointer on it says why"
+    );
+    let kit = at(ui.app(), &[1]);
+    let items = |ui: &Ui| ui.app().session.hierarchy.exposed_items(ModuleId(kit)).count();
+    let before = items(&ui);
+    assert_eq!(before, 3, "Meter, Wave, and Fired");
     press(&mut ui, &id);
-    assert_eq!(ui.app().session.hierarchy.exposed_items(ModuleId(1)).count(), items);
+    assert_eq!(items(&ui), before, "Enter exposes nothing");
+    ui.a11y_action(&id, accesskit::Action::Click);
+    assert_eq!(items(&ui), before, "a screen reader's Click exposes nothing");
+    ui.move_to(bounds.center());
+    let _ = ui.press();
+    let _ = ui.release();
+    assert_eq!(items(&ui), before, "a pointer's click exposes nothing");
 }
 
 /// An edit that puts something on a full panel is done, and the status line
@@ -641,12 +778,43 @@ fn a_screen_reader_reads_a_surfaces_displays() {
     let snapshot = ui.app().ui_snapshot();
     let ids = ui.app().a11y_widget_ids(&snapshot);
     let kit = at(ui.app(), &[1]);
-    for name in ["Level", "Meter", "Wave", "Fired"] {
+    for (name, says) in [
+        ("Level", "Level: 0.70"),
+        ("Meter", "Out: -2.5 dB"),
+        ("Wave", "Lowest -1.00, highest 1.00"),
+        ("Fired", "Fired: lit"),
+    ] {
         let id = ids.get(kit, widget(ui.app(), kit, name)).expect("a UI ID");
         assert!(!ui.runtime().focus_stops().contains(id));
         let node = tree.node_by_id(id);
         assert_eq!(node.name(), Some(name));
-        let says = node.value().or(node.description());
-        assert!(says.is_some_and(|text| !text.is_empty()), "{name} says what it shows");
+        assert_eq!(node.description(), Some(says), "{name}");
     }
+}
+
+/// Tab on a tile goes from knob to knob and passes the displays between them
+/// (panels.md, Focus order).
+#[test]
+fn tab_passes_a_surfaces_displays() {
+    let text = KIT.replace(
+        "Exposed(name: \"Fired\", module: 6, display: \"fired\"),",
+        "Exposed(name: \"Fired\", module: 6, display: \"fired\"),
+                Exposed(name: \"Decay\", module: 2, param: \"decay\"),",
+    );
+    let mut app = app_of(&text);
+    let kit = at(&app, &[1]);
+    let (attack, decay) = (widget(&app, kit, "Attack"), widget(&app, kit, "Decay"));
+    assert!(decay > attack + 2, "Wave and Fired are between the knobs");
+    app.session.selection = [kit].into_iter().collect();
+    let mut ui = Ui::with_app(app);
+    let _ = ui.redraw();
+    ui.app_mut().a11y.request_control(Some((kit, attack)));
+    let _ = ui.redraw();
+    let name = |ui: &mut Ui| ui.a11y_tree().focused().name().unwrap_or_default().to_string();
+    let mut visited = vec![name(&mut ui)];
+    let _ = ui.tap(loom_ui_core::Key::Tab, loom_ui_core::Modifiers::NONE);
+    visited.push(name(&mut ui));
+    let _ = ui.tap(loom_ui_core::Key::Tab, loom_ui_core::Modifiers::SHIFT);
+    visited.push(name(&mut ui));
+    assert_eq!(visited, ["Attack", "Decay", "Attack"]);
 }

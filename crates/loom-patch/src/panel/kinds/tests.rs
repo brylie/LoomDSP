@@ -242,3 +242,22 @@ fn a_path_that_is_no_instance_has_no_items() {
     assert!(hierarchy.panel_at(&ModulePath::root()).is_none());
     assert!(hierarchy.exposed_items(ModuleId(9)).next().is_none());
 }
+
+/// No example has a hand-made panel, so each opens with nothing put right and
+/// saves with none.
+#[test]
+fn an_example_without_a_panel_saves_without_one() {
+    for patch in examples() {
+        let (mut controller, mut hierarchy) = load(&patch);
+        hierarchy.sync(&mut controller).unwrap();
+        assert!(hierarchy.take_panel_notes().is_empty(), "{}", patch.metadata.name);
+        let saved = hierarchy.unflatten(controller.graph(), |_| crate::Layout::default());
+        for text in [patch.to_ron().unwrap(), saved.to_ron().unwrap()] {
+            assert!(
+                !text.contains("panel:") && !text.contains("front:"),
+                "{}",
+                patch.metadata.name
+            );
+        }
+    }
+}

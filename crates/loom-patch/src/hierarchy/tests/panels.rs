@@ -358,8 +358,9 @@ fn a_rename_is_followed_everywhere() {
     assert_eq!(definition.exposed[4].name, "Inner level", "the outer name is its own");
 }
 
-/// Making a slot drops the displays of what goes in it, with their widgets,
-/// and gives a role parameter a knob. Dissolving it changes nothing more.
+/// Making a slot of a module with one exposed parameter keeps that widget and
+/// all the others, and so does dissolving it. (`a_slot_exposes_no_displays`
+/// checks the displays a slot takes off.)
 #[test]
 fn a_slot_keeps_the_panel_matched() {
     let (mut controller, mut hierarchy) = load_text(DESIGNED);

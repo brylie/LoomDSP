@@ -5,6 +5,7 @@
 use super::*;
 use crate::CanvasEvent;
 use crate::clip::PeakNews;
+use crate::inspector::ids;
 use crate::monitor::Update;
 use crate::ui_test::Ui;
 use loom_core::ModuleId;
@@ -244,6 +245,37 @@ fn a_clip_light_on_a_slots_tile_is_reset_there() {
         let _ = app.send(reset);
         assert!(!lit(&app), "after {said}");
     }
+}
+
+/// The Reset clip button on a slot's inspector, pressed in a window with the
+/// keyboard, clears its part's clip light.
+#[test]
+fn reset_clip_on_a_slots_inspector_clears_the_light() {
+    let (mut app, slot, part) = comb_app();
+    app.session.selection = std::collections::BTreeSet::from([slot]);
+    app.show_level(&ModulePath::top(2));
+    let index = widget(&app, part, "Meter");
+    let mut ui = Ui::with_app(app);
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![slot])));
+    let _ = ui.redraw();
+    let (probe, after) = ui.app().peak_resets()[&(part, index)];
+    let news = PeakNews {
+        peak: 2.0,
+        bad: false,
+        probe: Some(probe),
+        after,
+    };
+    ui.send(Message::Telemetry(Update {
+        peaks: vec![((part, index), news)],
+        ..Update::default()
+    }));
+    let lit = |ui: &Ui| ui.app().session.values.get(slot, index).is_some_and(|value| value.clip);
+    assert!(lit(&ui));
+    let button = ids::part(&ids::panel(slot), "reset_clip");
+    ui.a11y_action(&button, accesskit::Action::Focus);
+    assert_eq!(ui.runtime().focused(), Some(&button));
+    let _ = ui.tap(loom_ui_core::Key::Enter, loom_ui_core::Modifiers::NONE);
+    assert!(!lit(&ui));
 }
 
 /// The slot's inspector has the Reset clip button for its part's meters.

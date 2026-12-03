@@ -414,14 +414,14 @@ impl App {
     pub(crate) fn undo(&mut self) {
         self.close_slider_gesture();
         if !self.session.edits.gesture_open() {
-            self.step(false);
+            self.keeping_row_focus(|app| app.step(false));
         }
     }
 
     pub(crate) fn redo(&mut self) {
         self.close_slider_gesture();
         if !self.session.edits.gesture_open() {
-            self.step(true);
+            self.keeping_row_focus(|app| app.step(true));
         }
     }
 
