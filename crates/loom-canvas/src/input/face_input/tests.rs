@@ -1374,6 +1374,73 @@ fn a_ring_with_more_than_one_voice_says_voice_1() {
     assert!(!painted_voice(1), "one voice: no label");
 }
 
+/// Spectrum's face says "No signal" only while it has no line to draw,
+/// whichever store its line comes from: the newest pictures, the one the
+/// frame budget holds, or, with motion reduced, the app's snapshot
+/// (module-faces.md, Spectrum's face).
+#[test]
+fn no_signal_never_shows_over_a_line() {
+    use crate::{Moment, ScopeTraces, Trace};
+    use loom_ui::paint::testing::Recorder;
+    let mut module = face_module(Vec::new());
+    if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
+        face.measured = true;
+    }
+    let scene = Scene::new(vec![module], Vec::new());
+    let none = BTreeSet::new();
+    let values = values(&[]);
+    let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
+    let (empty, mut line) = (ScopeTraces::new(), ScopeTraces::new());
+    line.set(
+        1,
+        0,
+        Trace {
+            points: vec![[0.0, 0.0], [0.5, 0.2], [1.0, 0.0]],
+            ..Trace::default()
+        },
+    );
+    // Whether the words show and whether a line is drawn.
+    let shows = |state: &CanvasInput, model: &CanvasModel<'_>| {
+        let mut recorder = Recorder::default();
+        model.paint_tile_text_for_tests(state, &values, bounds, &mut recorder);
+        let drawn = state.frame(model, bounds.size(), &crate::FrameCache::default());
+        (
+            recorder.texts().contains(&crate::face::NO_SIGNAL),
+            !drawn.traces.as_ref().is_none_or(|t| t.segments.is_empty()),
+        )
+    };
+    let model = CanvasModel::new(&scene, &none).values(&values);
+    let state = CanvasInput::default();
+    assert_eq!(shows(&state, &model.newest(&empty).traces(&empty)), (true, false));
+    let model = CanvasModel::new(&scene, &none).values(&values);
+    assert_eq!(
+        shows(&state, &model.newest(&line).traces(&empty)),
+        (false, true),
+        "newest"
+    );
+    let model = CanvasModel::new(&scene, &none).values(&values);
+    assert_eq!(
+        shows(&state, &model.newest(&empty).traces(&line)),
+        (false, true),
+        "snapshot"
+    );
+    // The budget holds the line it drew, and the app has none newer.
+    let mut state = CanvasInput::default();
+    let model = CanvasModel::new(&scene, &none).values(&values).newest(&line);
+    let moment = Moment {
+        pointer: None,
+        bounds,
+        now: Instant::now(),
+    };
+    state.handle(&model, &Event::Redraw, moment);
+    let model = CanvasModel::new(&scene, &none).values(&values);
+    assert_eq!(
+        shows(&state, &model.newest(&empty).traces(&empty)),
+        (false, true),
+        "held"
+    );
+}
+
 /// Readouts too wide for their row become one line that ends with "…" and
 /// stays in the row; nothing is painted over it (module-faces.md, G8).
 #[test]

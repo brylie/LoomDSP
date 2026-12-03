@@ -247,6 +247,23 @@ pub(crate) fn traces_generation(traces: &ScopeTraces, faces: &crate::budget::Mov
     traces.generation() ^ faces.version().rotate_left(32)
 }
 
+/// The trace a widget draws now, when it has one. A moving face draws the
+/// picture the frame budget let it, or, where it takes no ticks, its newest
+/// as it stands; every other display draws the app's. The face's words read
+/// it too, so they agree with the line (module-faces.md, Spectrum's face).
+pub(crate) fn drawn_trace<'a>(
+    module: u32,
+    widget: usize,
+    traces: &'a ScopeTraces,
+    faces: &'a crate::budget::MovingFaces,
+    newest: Option<&'a ScopeTraces>,
+) -> Option<&'a Trace> {
+    faces
+        .picture((module, widget))
+        .or_else(|| newest.and_then(|newest| newest.get(module, widget)))
+        .or_else(|| traces.get(module, widget))
+}
+
 impl TraceGeometry {
     /// Builds the traces, each tile's at its step in `steps`. At Full,
     /// each is a line through its points. At Reduced, each is a flat line
@@ -277,12 +294,7 @@ impl TraceGeometry {
                 if !widget.kind.draws_a_trace() {
                     continue;
                 }
-                // A moving face draws the picture the frame budget let it,
-                // or, where it takes no ticks, its newest as it stands.
-                let trace = faces
-                    .picture((module.id, index))
-                    .or_else(|| newest.and_then(|newest| newest.get(module.id, index)))
-                    .or_else(|| traces.get(module.id, index));
+                let trace = drawn_trace(module.id, index, traces, faces, newest);
                 let (Some(rect), Some(trace)) = (module.widget_bounds(index), trace) else {
                     continue;
                 };

@@ -130,10 +130,12 @@ impl CanvasModel<'_> {
             let layout = crate::face::FaceLayout::new(rect, face);
             let inner = rect.expand(-crate::face::WELL_PADDING);
             // A face that measures with nothing to show says so, rather than
-            // drawing an empty grid (module-faces.md, Spectrum's face).
+            // drawing an empty grid (module-faces.md, Spectrum's face). It
+            // asks for the picture its line draws, so the two never show
+            // together.
             let silent = self
                 .traces
-                .and_then(|traces| traces.get(module.id, widget))
+                .and_then(|traces| crate::trace::drawn_trace(module.id, widget, traces, &state.faces, self.newest))
                 .is_none_or(|trace| trace.points.is_empty());
             if face.measured && layout.fits && silent {
                 painter.text(&one_line(
