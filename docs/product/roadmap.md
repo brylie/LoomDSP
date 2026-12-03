@@ -176,6 +176,7 @@ Scope:
 - **The rest of the module catalogue** (moved from M4 and Later, 2026-12-03):
   - The types that were M3 already ([#989](https://github.com/brylie/LoomDSP/issues/989) to [#1004](https://github.com/brylie/LoomDSP/issues/1004), [#1026](https://github.com/brylie/LoomDSP/issues/1026), and others with issues of their own).
   - Library breadth, spectral modules, and OSC (FR-LIB-10, FR-LIB-12 to 15, FR-MIDI-05, [#1005](https://github.com/brylie/LoomDSP/issues/1005) to [#1016](https://github.com/brylie/LoomDSP/issues/1016), and [#520](https://github.com/brylie/LoomDSP/issues/520)).
+  - The missing parts of modules that are built in part ([#1027](https://github.com/brylie/LoomDSP/issues/1027)).
   - Ideas: named and described, but not designed ([#1017](https://github.com/brylie/LoomDSP/issues/1017) to [#1025](https://github.com/brylie/LoomDSP/issues/1025)).
 
 Exit criteria:
