@@ -72,6 +72,7 @@ fn a_tiles_list_opens_and_picks_for_a_screen_reader() {
     assert!(tree.node_by_id(&id).is_focused(), "the control has the focus");
     let list = tree.node_by_id(&list_id(&id));
     assert_eq!((list.role(), list.name()), (Role::ListBox, Some("Colour")));
+    assert_eq!(list.size_of_set(), Some(3));
     let in_tile: Vec<_> = tree.node_by_id(&tile_id(noise)).all_children();
     assert!(
         in_tile.iter().any(|child| child.ui_id() == Some(&list_id(&id))),
@@ -83,6 +84,7 @@ fn a_tiles_list_opens_and_picks_for_a_screen_reader() {
     for (at, option) in options.iter().enumerate() {
         assert_eq!(option.role(), Role::ListBoxOption);
         assert_eq!(option.is_selected(), at == 0);
+        assert_eq!(option.position_in_set(), Some(at));
         assert!(option.offers(Action::Click) && option.bounds().is_some());
     }
 
@@ -152,6 +154,67 @@ fn tab_in_an_open_list_picks_and_moves_on() {
     assert_eq!(focused(&mut ui), Some(shape));
 }
 
+/// Shift with Tab picks too, and moves back.
+#[test]
+fn shift_tab_in_an_open_list_picks_and_moves_back() {
+    let (mut ui, random) = with_module("loom.rand.random");
+    let (mode, shape) = (control(random, "mode"), control(random, "shape"));
+    ui.a11y_action(&shape, Action::Focus);
+    ui.tap(Key::Space, Modifiers::NONE);
+    ui.tap(Key::Down, Modifiers::NONE);
+    ui.tap(Key::Tab, Modifiers::SHIFT);
+    assert_eq!(value(&ui, random, "shape"), 1.0, "Centred is picked");
+    assert!(!is_open(&mut ui, &shape));
+    assert_eq!(focused(&mut ui), Some(mode));
+}
+
+/// A closed list steps in the order the open list shows: Down and Right to
+/// the next choice, Up and Left to the one before, stopping at the ends. A
+/// screen reader's Increment is the next choice and Decrement the one before.
+/// The choices are names, or numbers as on EQ's slopes. A whole number in a
+/// knob keeps Up for more.
+#[test]
+fn a_closed_list_steps_in_the_order_the_open_list_shows() {
+    for (kind, param) in [("loom.osc.noise", "colour"), ("loom.eq.eq", "low_slope")] {
+        let (mut ui, module) = with_module(kind);
+        let id = control(module, param);
+        ui.a11y_action(&id, Action::Expand);
+        let shown: Vec<_> = ui
+            .a11y_tree()
+            .node_by_id(&list_id(&id))
+            .children()
+            .iter()
+            .filter_map(|option| option.name().map(str::to_string))
+            .collect();
+        ui.tap(Key::Escape, Modifiers::NONE);
+        assert_eq!(shown.len(), 3, "{kind}");
+        let says = |ui: &mut Ui, at: usize, how: &str| {
+            let tree = ui.a11y_tree();
+            assert_eq!(tree.node_by_id(&id).value(), Some(shown[at].as_str()), "{kind}, {how}");
+            assert_eq!(tree.node_by_id(&id).expanded(), Some(false), "{kind}, {how}");
+        };
+        for (next, before) in [(Key::Down, Key::Up), (Key::Right, Key::Left)] {
+            for at in [1, 2, 2] {
+                ui.tap(next, Modifiers::NONE);
+                says(&mut ui, at, &format!("{next:?}"));
+            }
+            for at in [1, 0, 0] {
+                ui.tap(before, Modifiers::NONE);
+                says(&mut ui, at, &format!("{before:?}"));
+            }
+        }
+        for (action, at) in [(Action::Increment, 1), (Action::Increment, 2), (Action::Decrement, 1)] {
+            ui.a11y_action(&id, action);
+            says(&mut ui, at, &format!("{action:?}"));
+        }
+    }
+    let (mut ui, clock) = with_module("loom.clock.clock");
+    ui.a11y_action(&control(clock, "rate"), Action::Focus);
+    let before = value(&ui, clock, "rate");
+    ui.tap(Key::Up, Modifiers::NONE);
+    assert_eq!(value(&ui, clock, "rate"), before + 1.0, "a knob goes up with Up");
+}
+
 /// With no pointer, and no Home, End, or Page key (some keyboards have
 /// none): Tab to the tile, Enter into its controls, Space, Down and Up, and
 /// Enter choose an option, and a closed list steps up and down.
@@ -178,10 +241,10 @@ fn a_list_is_worked_by_plain_keys_alone() {
     }
     ui.tap(Key::Enter, none);
     assert_eq!(value(&ui, noise, "colour"), 1.0);
-    ui.tap(Key::Up, none);
-    assert_eq!(value(&ui, noise, "colour"), 2.0, "a closed list steps up");
     ui.tap(Key::Down, none);
-    assert_eq!(value(&ui, noise, "colour"), 1.0, "and down");
+    assert_eq!(value(&ui, noise, "colour"), 2.0, "a closed list steps down");
+    ui.tap(Key::Up, none);
+    assert_eq!(value(&ui, noise, "colour"), 1.0, "and up");
     assert!(!is_open(&mut ui, &id));
 }
 
@@ -210,9 +273,9 @@ fn a_list_with_choices_by_count_stores_the_choice_it_shows() {
         assert_eq!(value(&ui, note, "mode"), stored[1], "{voices} voices");
         assert_eq!(ui.a11y_tree().node_by_id(&id).value(), Some(names[1]));
         ui.a11y_action(&id, Action::Focus);
-        ui.tap(Key::Down, Modifiers::NONE);
-        assert_eq!(value(&ui, note, "mode"), stored[0], "{voices} voices");
         ui.tap(Key::Up, Modifiers::NONE);
+        assert_eq!(value(&ui, note, "mode"), stored[0], "{voices} voices");
+        ui.tap(Key::Down, Modifiers::NONE);
         assert_eq!(value(&ui, note, "mode"), stored[1], "{voices} voices");
     }
 }
@@ -239,7 +302,8 @@ fn an_inert_list_does_not_open_and_says_why() {
 }
 
 /// In MIDI learn mode, Space on a list's control, reached by the keys, arms
-/// its parameter and opens no list, and a screen reader's Expand opens none.
+/// its parameter and opens no list, and a screen reader's Expand does the
+/// same.
 #[test]
 fn midi_learn_by_keys_arms_a_list_and_does_not_open_it() {
     let (mut ui, noise) = with_module("loom.osc.noise");
@@ -247,11 +311,17 @@ fn midi_learn_by_keys_arms_a_list_and_does_not_open_it() {
     ui.a11y_action(&id, Action::Focus);
     ui.send(Message::Learn(learn::Message::Toggle));
     let _ = ui.redraw();
+    let armed = |ui: &Ui| ui.app().session.learn.armed().map(|armed| armed.param);
     ui.tap(Key::Space, Modifiers::NONE);
     assert!(!is_open(&mut ui, &id));
-    assert!(ui.app().session.learn.armed().is_some(), "the parameter is armed");
+    let by_space = armed(&ui);
+    assert!(by_space.is_some(), "the parameter is armed");
+    ui.tap(Key::Space, Modifiers::NONE);
+    assert_eq!(armed(&ui), None, "a second Space disarms it");
     ui.a11y_action(&id, Action::Expand);
     assert!(!is_open(&mut ui, &id));
+    assert_eq!(armed(&ui), by_space, "Expand arms it too");
+    assert_eq!(value(&ui, noise, "colour"), 0.0, "no value changes");
 }
 
 /// Alt with Down on a growable tile resizes the tile, as with no list

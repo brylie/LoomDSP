@@ -393,6 +393,13 @@ impl ParamSpec {
         self
     }
 
+    /// True for a whole number from 0 to 1 whose names are exactly Off and
+    /// On: a switch in the inspector, and a toggle where a panel is derived.
+    /// Spec: `docs/design/panels.md`, Choice names.
+    pub fn is_off_on(&self) -> bool {
+        self.options.integer && self.min == 0.0 && self.max == 1.0 && self.options.choices == ["Off", "On"]
+    }
+
     /// Shows the parameter's widget only while the choice parameter `param`
     /// holds one of `choices`, counted from 0 (ADR-0030). The inspector
     /// still lists it. The registry refuses a `param` that is missing or

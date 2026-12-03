@@ -914,8 +914,9 @@ impl<'a> CanvasModel<'a> {
     /// when the canvas first appears: a screen reader's Expand, its
     /// Collapse, or its Click on an option. Opening takes the keys to the
     /// list's control, so it goes with a [`Self::focus_request`] for it.
-    /// Nothing opens when the control is gone, hidden, or inert, or while
-    /// MIDI learn is on, when a click arms the control.
+    /// Nothing opens when the control is gone, hidden, or inert. While MIDI
+    /// learn is on, a request to open arms the control instead, as a click
+    /// does.
     pub fn list_request(mut self, key: u64, request: Option<ListRequest>) -> Self {
         self.list_request = (key, request);
         self

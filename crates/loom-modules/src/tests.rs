@@ -405,7 +405,7 @@ fn every_named_choice_is_a_list_or_a_toggle() {
             }
             match w.kind {
                 K::Select => lists += 1,
-                K::Toggle => assert_eq!(param.options.choices, ["Off", "On"], "{}.{}", d.id, param.name),
+                K::Toggle => assert!(param.is_off_on(), "{}.{}", d.id, param.name),
                 K::Knob => knobs.push((d.id, param.name)),
                 _ => panic!("{}.{} is a {:?}", d.id, param.name, w.kind),
             }

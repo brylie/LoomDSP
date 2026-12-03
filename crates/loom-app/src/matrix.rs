@@ -362,7 +362,7 @@ fn source_picks(
     picks
 }
 
-/// Parameters with a knob, toggle, or radio control, in module order.
+/// Parameters with a knob, list, toggle, or other control, in module order.
 fn target_picks(graph: &Graph, names: &modulation::Names<'_>, level: &loom_patch::ModulePath) -> Vec<TargetPick> {
     graph
         .nodes()

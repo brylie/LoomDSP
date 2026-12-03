@@ -90,7 +90,7 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
 - [x] Every built-in panel puts its result view first, then its choices, then its continuous controls (test over the registry, by widget kind and row).
 - [x] Every built-in module shows each named choice on its tile as a select list or a toggle, except Clock's Rate and Transport's Note (test over the registry).
 - [x] Every built-in list shows each of its names whole, and its text stays inside its box (tests).
-- [x] The focus ring of a list, a number, and a knob covers no letter of its own words, and none of a list or a number near it, on every built-in panel, at 100% and 200% (test).
+- [x] The focus ring of a list, a number, and a knob covers no letter of its own words, and none of a list or a number near it, on every built-in panel, at 100% and 200% (test). One exception, named in the test: on EQ, a knob's ring can meet a low letter of the caption of the knob right above it (Low gain under Low freq, Mid gain under Mid freq, High gain under High freq, and Mid Q under Mid gain).
 - [x] A parameter can declare `shown_when`; its widget is hidden while the condition is false, the tile keeps its width, a row with a hidden widget is centred again, and the tile gets shorter only when whole rows empty (tests). Envelope Sustain and Release in AD mode, LFO Rate and Cycles by sync mode, MIDI Controller's controller number, and Scope's Level with Auto on use it.
 - [x] The inspector marks a hidden parameter "Not used in" its current choice, and Tab skips hidden controls (tests).
 - [x] No built-in tile is more than one grid unit wider than its widest row needs (test over the registry).
@@ -246,7 +246,7 @@ panel: Some(Panel(
 | Gesture | On a control | On a display or empty panel area | On the tile header |
 |---|---|---|---|
 | Drag | Changes the value | Moves the tile | Moves the tile |
-| Click | Toggle, segmented control, radio, button: acts | Selects the tile | Selects the tile |
+| Click | Select list, toggle, segmented control, radio, button: acts | Selects the tile | Selects the tile |
 | Double-click | Resets to the default | Opens the larger editor, if the module has one | Opens a sub-patch |
 | Shift-drag | Fine adjustment | | |
 
@@ -451,18 +451,18 @@ At confirmation, recheck the chosen endpoints and port pair. If the cable change
 
 **Status:** Implemented. Code: `loom-canvas/src/input/`, `controls.rs`.
 
-| Gesture | Knob | Toggle, segmented control, radio | Light, empty panel area | Header |
+| Gesture | Knob | Select list, toggle, segmented control, radio | Light, empty panel area | Header |
 |---|---|---|---|---|
 | Drag | Up raises, down lowers. The full range is 200 screen pixels at any zoom. | Moves the tile | Moves the tile | Moves the tile |
 | Shift-drag | 10 times finer | | | |
-| Click | Selects the module | Toggles, or picks the option | Selects the module | Selects the module |
+| Click | Selects the module | Opens the list, toggles, or picks the option | Selects the module | Selects the module |
 | Double-click | Resets to the default | Resets to the default | | |
 | Mouse wheel | Zooms the canvas | Zooms the canvas | Zooms the canvas | Zooms the canvas |
 
 - Knob drags work in the control's 0 to 1 range, through the parameter's mapping, so a logarithmic cutoff moves by equal intervals.
 - Editing a control selects its module, so the inspector follows.
 - **Button** ([#75](https://github.com/brylie/LoomDSP/issues/75)). The canvas reports a press, a release, or an arrow. It does not read `mode`, and it does not move the tile. Drag the tile from its header. The editor turns the report into a value ([clock.md](clock.md#button-details)). In toggle mode a press flips the bound parameter, and a release does nothing. A double-click is two presses, not a reset. In momentary mode the parameter is 1 while the pointer or Space or Enter is held, and 0 on release, including when the pointer has left the button, when another mouse button is pressed, or when the window loses focus. Releasing a mouse button other than the left one does not end a hold the left button is still keeping. Space and Enter each keep their own hold. The gate stays high while the pointer or either key is still down. Arrow keys set 0 or 1 in toggle mode and do nothing in momentary mode. A repeated key event does nothing.
-- **Keyboard:** Tab steps between tiles until a control has focus. Within a panel, Tab moves to the next control and Shift-Tab to the previous one. Up and Right raise the value by 1% of the range, Down and Left lower it; with Shift, 0.1%. Whole-number parameters step by 1. Space or Enter toggles or picks the next option. A focused control that uses Space acts on it and does not toggle Run. A knob, a fader, a number, an XY pad, and an ungrabbed range leave Run unchanged ([Keyboard without a mouse](#keyboard-without-a-mouse), [clock.md](clock.md#controls-live-on-the-transport-module)). Escape clears the focus. A control focused with Tab has a visible ring (NFR-UX-01). The ring goes around the control itself, not its caption, so the value shown there stays clear. A click or drag also focuses the control, so the arrow keys work after it, but shows no ring, as `:focus-visible` works on the web. *Why:* after a mouse gesture the pointer already shows where the user is, and a ring around the whole cell cut through the value text ([#92](https://github.com/brylie/LoomDSP/issues/92)).
+- **Keyboard:** Tab steps between tiles until a control has focus. Within a panel, Tab moves to the next control and Shift-Tab to the previous one. Up and Right raise the value by 1% of the range, Down and Left lower it; with Shift, 0.1%. Whole-number parameters step by 1. A closed select list steps to the next choice with Down and Right, and to the one before with Up and Left, in the order its open list shows ([panel widgets](panel-widgets.md#select-list)). Space or Enter toggles, picks the next option, or opens a select list. A focused control that uses Space acts on it and does not toggle Run. A knob, a fader, a number, an XY pad, and an ungrabbed range leave Run unchanged ([Keyboard without a mouse](#keyboard-without-a-mouse), [clock.md](clock.md#controls-live-on-the-transport-module)). Escape clears the focus. A control focused with Tab has a visible ring (NFR-UX-01). The ring goes around the control itself, not its caption, so the value shown there stays clear. A click or drag also focuses the control, so the arrow keys work after it, but shows no ring, as `:focus-visible` works on the web. *Why:* after a mouse gesture the pointer already shows where the user is, and a ring around the whole cell cut through the value text ([#92](https://github.com/brylie/LoomDSP/issues/92)).
 - **Hidden focus (Agreed, 2026-11-19).** When a mode hides a focused control, close its editor and move focus to the closest visible control in the tile's focus order. If both are equally close, choose the next control. If no control is available, leave the tile selected. A key that first encounters the hidden control does not edit its replacement.
 - While a knob is dragged or focused, its label shows the value with its unit. Fit the value to the same width as the caption, using an ellipsis when needed. The full value remains available in the inspector and exact-value field.
 - A mouse wheel zooms. A two-finger trackpad scroll pans, and Cmd or Ctrl with scroll zooms. This gives laptop players both gestures. Scrolling over a control never changes its value.

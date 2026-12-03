@@ -786,7 +786,7 @@ fn the_sub_patch_name_and_authors_are_runtime_fields() {
 /// column, as the runtime gives its nodes (plan 3.2, row 4d). For
 /// every variant the column shows, across the example patches, at the top
 /// level and inside each sub-patch: every role is one section 7's table
-/// allows; a check box and a radio say on or off, a select its choice, a
+/// allows; a check box and a switch say on or off, a select its choice, a
 /// slider its number, a field its text; every operable part that is on
 /// offers its action; every part but text and a field's runs has a name;
 /// every part with bounds has a size and lies inside the column; and the

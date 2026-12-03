@@ -1728,11 +1728,11 @@
         }
       },
       "box_inset": {
-        "$description": "A number's and a select's box in its cell: in from each side, and down from the caption row. Its bottom is as far up as a side.",
+        "$description": "A number's and a select's box in its cell: in from each side, and down from the cell's top.",
         "0": {
           "$type": "dimension",
           "$value": { "value": 3, "unit": "px" },
-          "$description": "A number's and a select's box in its cell: in from each side, and down from the caption row. Its bottom is as far up as a side.",
+          "$description": "A number's and a select's box in its cell: in from each side, and down from the cell's top.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "spacing"
@@ -1742,7 +1742,7 @@
         "1": {
           "$type": "dimension",
           "$value": { "value": 13.5, "unit": "px" },
-          "$description": "A number's and a select's box in its cell: in from each side, and down from the caption row. Its bottom is as far up as a side.",
+          "$description": "A number's and a select's box in its cell: in from each side, and down from the cell's top.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "spacing"

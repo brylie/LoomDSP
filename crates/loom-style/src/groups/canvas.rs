@@ -349,7 +349,7 @@ crate::group! {
         /// The room above an XY pad's square, and under it before its bars.
         xy_inset: Spacing,
         /// A number's and a select's box in its cell: in from each side, and
-        /// down from the caption row. Its bottom is as far up as a side.
+        /// down from the cell's top.
         box_inset: [Spacing; 2],
         /// The room under that box, in its cell.
         box_below: Spacing,

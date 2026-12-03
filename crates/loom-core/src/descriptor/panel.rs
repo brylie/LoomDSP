@@ -685,7 +685,8 @@ impl WidgetKind {
             return Self::Knob;
         }
         match spec.options.choices {
-            [] | ["Off", "On"] if spec.min == 0.0 && spec.max == 1.0 => Self::Toggle,
+            _ if spec.is_off_on() => Self::Toggle,
+            [] if spec.min == 0.0 && spec.max == 1.0 => Self::Toggle,
             [] => Self::Knob,
             _ => Self::Select,
         }

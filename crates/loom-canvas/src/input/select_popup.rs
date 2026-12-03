@@ -65,10 +65,15 @@ impl CanvasModel<'_> {
             let has_choices = self
                 .select_options(module, widget)
                 .is_some_and(|names| !names.is_empty());
-            if self.learn.is_some() || !has_choices || !self.scene.is_live_control(module, widget) {
+            if !has_choices || !self.scene.is_live_control(module, widget) {
                 return;
             }
-            self.open_select(state, module, widget);
+            if self.learn.is_some() {
+                // Arms the control, as Space and a press do (midi-learn.md).
+                self.emit(out, CanvasEvent::Learn { module, widget });
+            } else {
+                self.open_select(state, module, widget);
+            }
         } else if state.focus.control() == Some(request.control) {
             state.focus.close_popup();
             state.last_click = None;

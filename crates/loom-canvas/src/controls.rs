@@ -2105,7 +2105,8 @@ pub fn arrow_share(kind: &WidgetViewKind) -> Option<f32> {
 /// Where one arrow key press moves a control: the new positions of its
 /// first and second value, from the ones it has now. `part` is the value
 /// the key moves: `Main` or `Second` for one value of an XY pad or one
-/// handle of a range, `Both` for a range's band. `up` is Up or Right.
+/// handle of a range, `Both` for a range's band. `up` is Up or Right, or Down
+/// or Right on a select, whose next choice is the one below.
 /// `fine` is Shift, 10 times finer on a continuous value. A control with
 /// one value gets `second` back as it was.
 ///

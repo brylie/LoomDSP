@@ -569,11 +569,13 @@ impl ParamControl {
             return Self::Slider;
         }
         let selected = (spec.clamp(value) - spec.min).max(0.0) as usize;
-        let choices = choices.to_vec();
-        if choices == ["Off", "On"] {
+        if spec.is_off_on() {
             Self::Switch { on: selected == 1 }
         } else {
-            Self::PickList { choices, selected }
+            Self::PickList {
+                choices: choices.to_vec(),
+                selected,
+            }
         }
     }
 }

@@ -327,15 +327,29 @@ fn every_select_choice_fits_its_box() {
 /// outward.
 const LETTERS: (f32, f32, f32) = (0.33, 0.57, 0.42);
 
+/// The named exception of panels.md, Acceptance criteria: panel layout: the
+/// knob whose ring meets a low letter of the caption of the knob above it.
+/// Module, ring, caption.
+const RING_OVER_CAPTION: [(&str, &str, &str); 4] = [
+    ("loom.eq.eq", "Low gain", "Low freq"),
+    ("loom.eq.eq", "Mid gain", "Mid freq"),
+    ("loom.eq.eq", "High gain", "High freq"),
+    ("loom.eq.eq", "Mid Q", "Mid gain"),
+];
+
 /// The keyboard focus ring of a list, a number, or a knob covers no letter
 /// of the control's own words, and none of a list or a number near it, on
 /// every built-in panel, at one voice and at eight, at 100% and at 200%
 /// (panels.md, Acceptance criteria: panel layout). The ring may cover a
-/// box's outline.
+/// box's outline. It meets another control's caption only where
+/// [`RING_OVER_CAPTION`] says so. The text in a list's or a number's box
+/// stays inside the box's edge.
 #[test]
 fn no_focus_ring_covers_a_letter() {
     let style = &loom_style::DARK;
     let mut rings = 0;
+    let mut boxed_values = 0;
+    let mut captions = std::collections::BTreeSet::new();
     for d in loom_modules::registry().iter() {
         for values in default_and_eight_voices(d) {
             let tile = tile_of(d, &values);
@@ -367,10 +381,34 @@ fn no_focus_ring_covers_a_letter() {
                 let height = (LETTERS.0 + if low { LETTERS.1 } else { LETTERS.2 }) * item.size;
                 letters.push((
                     of,
+                    matches!(item.kind, loom_canvas::TextKind::Value(_)),
                     item.content.to_string(),
                     loom_ui_core::Rect::new(Point::new(x, top), loom_ui_core::Size::new(width, height)),
                 ));
             });
+            for (of, value, text, letter) in &letters {
+                let kind = &tile.panel.widgets[*of].kind;
+                if !value
+                    || !matches!(
+                        kind,
+                        loom_canvas::WidgetViewKind::Select { .. } | loom_canvas::WidgetViewKind::Number { .. }
+                    )
+                {
+                    continue;
+                }
+                let (ring, _) = loom_canvas::focus_ring(kind, tile.widget_bounds(*of).unwrap(), style);
+                let controls = &style.canvas.controls;
+                let inside = ring.expand(-(controls.focus_box.gap + controls.body_edge));
+                boxed_values += 1;
+                assert!(
+                    letter.x >= inside.x
+                        && letter.y >= inside.y
+                        && letter.x + letter.width <= inside.x + inside.width
+                        && letter.y + letter.height <= inside.y + inside.height,
+                    "{}: `{text}` {letter:?} reaches the edge of its box, which leaves {inside:?}",
+                    d.id
+                );
+            }
             for (index, widget) in tile.panel.widgets.iter().enumerate() {
                 use loom_canvas::WidgetViewKind as K;
                 if widget.hidden || !matches!(widget.kind, K::Select { .. } | K::Number { .. } | K::Knob { .. }) {
@@ -383,16 +421,19 @@ fn no_focus_ring_covers_a_letter() {
                 rings += 1;
                 for zoom in [1.0, 2.0] {
                     let width = style.chrome.focus.width / zoom;
-                    for (of, text, letter) in &letters {
+                    for (of, _, text, letter) in &letters {
+                        let meets = band_meets(ring, radius, width, *letter);
                         let boxed = matches!(tile.panel.widgets[*of].kind, K::Select { .. } | K::Number { .. });
                         if *of != index && !boxed {
+                            if meets {
+                                captions.insert((d.id, widget.label.to_string(), text.clone()));
+                            }
                             continue;
                         }
                         assert!(
-                            !band_meets(ring, radius, width, *letter),
+                            !meets,
                             "{} at {zoom}x: the ring of `{}` {ring:?} covers `{text}` {letter:?}",
-                            d.id,
-                            widget.label
+                            d.id, widget.label
                         );
                     }
                 }
@@ -400,6 +441,12 @@ fn no_focus_ring_covers_a_letter() {
         }
     }
     assert!(rings > 100, "{rings} rings");
+    assert!(boxed_values > 40, "{boxed_values} values in boxes");
+    let named: std::collections::BTreeSet<_> = RING_OVER_CAPTION
+        .iter()
+        .map(|(module, ring, caption)| (*module, ring.to_string(), caption.to_string()))
+        .collect();
+    assert_eq!(captions, named, "a ring meets a caption the exception does not name");
 }
 
 /// True when the band a ring draws, `width` inward from a rounded rectangle,
