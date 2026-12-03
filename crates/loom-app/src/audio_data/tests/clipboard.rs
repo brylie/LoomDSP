@@ -158,9 +158,13 @@ fn a_copy_of_too_much_audio_leaves_it_out() {
     app.session.selection = [module.0, copy].into();
     taken(&mut app, App::copy);
     assert_eq!(app.alerts.status(), "Copied 2 modules");
+    assert_eq!(crate::clipboard::Copied::default().most, 256 << 20);
     app.copied.most = audio.bytes() - 1;
     let text = taken(&mut app, App::copy);
-    assert_eq!(app.alerts.status(), "Copied 2 modules without their audio");
+    assert_eq!(
+        app.alerts.status(),
+        "Copied 2 modules without their audio: it is more than 0 MB"
+    );
     assert_eq!(app.copied.audio, None);
     paste(&mut app, &text);
     assert_eq!(app.alerts.status(), "Pasted 2 modules without their audio");
@@ -229,6 +233,76 @@ fn a_copy_leaves_out_audio_that_is_not_loaded() {
     assert!(!text.contains("gone.wav"));
     app.duplicate();
     said(&app, "Duplicated Test Data without its audio");
+}
+
+/// A module that is deleted from the text takes its audio with it, and the rest
+/// is pasted whole.
+#[test]
+fn a_module_deleted_from_the_text_is_not_missed() {
+    const AUDIO: &str = "// LoomDSP audio: ";
+    let dir = TempDir::new("audio-copy-edited");
+    let (mut app, module) = app_with_module();
+    load(&mut app, module, 0, &kick(&dir));
+    let audio = buffer(&app, module, 0).unwrap();
+    app.session.selection = [module.0].into();
+    app.duplicate();
+    let copy = *app.session.selection.first().unwrap();
+    app.session.selection = [module.0, copy].into();
+    let text = taken(&mut app, App::copy);
+    let (code, token) = text.split_once(AUDIO).unwrap();
+    let mut edited = loom_patch::Patch::from_ron(code).unwrap();
+    edited.modules.retain(|module| module.id != copy);
+    let edited = format!("{}\n{}{token}", edited.to_ron().unwrap(), AUDIO);
+    let pasted = paste(&mut app, &edited);
+    assert_eq!(app.alerts.status(), "Pasted Test Data");
+    assert!(plays(&app, pasted, &audio));
+}
+
+/// Undo of a cut brings the audio back, also when a later step holds audio and
+/// Undo has room for no more: what the copy holds too costs nothing.
+#[test]
+fn a_cut_keeps_its_audio_for_undo() {
+    let dir = TempDir::new("audio-cut-undo");
+    let (mut app, module) = app_with_module();
+    load(&mut app, module, 0, &kick(&dir));
+    let audio = buffer(&app, module, 0).unwrap();
+    app.session.selection = [module.0].into();
+    app.duplicate();
+    let copy = ModuleId(*app.session.selection.first().unwrap());
+    let other = dir.join("other.wav");
+    write_wav(&other, 1, 48_000, 64, 0.5);
+    load(&mut app, copy, 0, &other);
+    app.session.selection = [module.0].into();
+    taken(&mut app, App::cut);
+    assert!(app.session.controller.graph().node(module).is_none());
+    app.edit(|app| {
+        app.delete_modules(&[copy.0]);
+    });
+    app.session.audio.limited = None;
+    app.limit_undo_audio(0);
+    app.undo();
+    app.undo();
+    assert!(plays(&app, module, &audio));
+}
+
+/// A copy whose clipboard answer comes after New has no audio to paste, and the
+/// paste says so.
+#[test]
+fn a_copy_answered_after_new_has_no_audio() {
+    let dir = TempDir::new("audio-copy-new");
+    let (mut app, module) = app_with_module();
+    load(&mut app, module, 0, &kick(&dir));
+    app.session.selection = [module.0].into();
+    let text = app.copy().unwrap();
+    let request = app.latest_write();
+    assert!(app.replace(Source::Empty));
+    let _ = app.send(AppMessage::ClipboardWritten {
+        request,
+        written: ClipboardWritten::Accepted,
+    });
+    let pasted = paste(&mut app, &text);
+    assert_eq!(app.alerts.status(), "Pasted Test Data without its audio");
+    assert_eq!(buffer(&app, pasted, 0), None);
 }
 
 /// Text that names audio files, such as a patch file's, loses the names: they
@@ -315,6 +389,41 @@ fn the_parts_of_a_slot_are_copied_with_their_audio() {
     swap(&mut app, slot, "test.data@1");
     let part = app.session.hierarchy.part_of_slot(slot).unwrap();
     assert!(plays(&app, part, &audio));
+}
+
+/// Audio that is never saved, in a part that a slot holds, is not saved after a
+/// paste either.
+#[test]
+fn scratch_audio_of_a_held_part_stays_unsaved() {
+    let dir = TempDir::new("audio-copy-scratch");
+    let (mut app, module) = app_with_module();
+    let scratch = loom_modules::test_modules::DATA.data_index("scratch").unwrap();
+    load(&mut app, module, scratch, &kick(&dir));
+    let audio = buffer(&app, module, scratch).unwrap();
+    let _ = app.send(AppMessage::MakeSlot {
+        module: module.0,
+        role: "loom.role.source".to_string(),
+    });
+    let slot = app.session.hierarchy.slot_of_part(module).unwrap();
+    let swap = |app: &mut App, slot: ModuleId, kind: &str| {
+        let _ = app.send(AppMessage::SwapSlot {
+            slot: slot.0,
+            to: crate::slots::SwapTarget::Module(kind.to_string()),
+        });
+        app.finish_all_fades();
+    };
+    swap(&mut app, slot, "loom.osc.sine@1");
+    app.session.selection = [slot.0].into();
+    let text = taken(&mut app, App::copy);
+    let pasted = paste(&mut app, &text);
+    let song = dir.join("Song.ron");
+    assert!(app.write_to(song.clone()), "{}", app.alerts.status());
+    assert!(!std::fs::read_to_string(&song).unwrap().contains("scratch"));
+    assert!(!dir.join("Song.audio").exists());
+    swap(&mut app, pasted, "test.data@1");
+    let part = app.session.hierarchy.part_of_slot(pasted).unwrap();
+    let played = buffer(&app, part, scratch).unwrap();
+    assert!(Arc::ptr_eq(played.source(), audio.source()));
 }
 
 /// Curves, patterns with chords, and notes are in the text, so any app can paste

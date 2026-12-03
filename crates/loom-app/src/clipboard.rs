@@ -180,6 +180,8 @@ pub struct Group {
     /// True when a tile had audio that the group does not hold
     /// (clipboard.md, Audio).
     without_audio: bool,
+    /// How many bytes of audio a copy keeps, when this one has more.
+    past: Option<usize>,
     /// What the text held that did not fit its data slot, as the player reads
     /// it.
     issues: Option<LoadWarning>,
@@ -387,6 +389,7 @@ impl Group {
             modulation,
             left_out: Vec::new(),
             without_audio: false,
+            past: None,
             issues: None,
         };
         group.without_audio = group.keep_audio(ResolvedModule::keep_loaded_audio, loom_patch::keep_loaded_audio);
@@ -419,6 +422,7 @@ impl Group {
             return Some(copied);
         }
         self.without_audio |= self.keep_audio(ResolvedModule::drop_audio, loom_patch::drop_audio);
+        self.past = Some(most);
         None
     }
 
@@ -609,6 +613,7 @@ impl Group {
             modulation: Vec::new(),
             left_out,
             without_audio: false,
+            past: None,
             issues: None,
         };
         let touches_dropped = |a: u32, b: u32| dropped_ids.contains(&a) || dropped_ids.contains(&b);
@@ -850,11 +855,14 @@ impl Group {
     /// Filter`, or, as a warning, `Copied Wavetable without its audio`.
     pub fn done(&self, done: &str) -> Done {
         let what = self.describe();
-        let text = match (self.without_audio, self.members.len()) {
+        let mut text = match (self.without_audio, self.members.len()) {
             (false, _) => format!("{done} {what}"),
             (true, 1) => format!("{done} {what} without its audio"),
             (true, _) => format!("{done} {what} without their audio"),
         };
+        if let Some(most) = self.past {
+            text.push_str(&format!(": it is more than {} MB", most >> 20));
+        }
         Done {
             text,
             warning: self.without_audio,

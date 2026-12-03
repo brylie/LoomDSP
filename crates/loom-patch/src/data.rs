@@ -471,6 +471,8 @@ pub struct LoadedAudio {
     pub kind: String,
     /// The audio.
     pub audio: Arc<Buffer>,
+    /// Whether the slot is written with a patch.
+    pub saved: bool,
 }
 
 /// Calls `visit` with each entry of one level's modules.
@@ -578,11 +580,17 @@ impl Patch {
     pub fn loaded_audio(&mut self) -> Vec<LoadedAudio> {
         let mut loaded = Vec::new();
         self.each_data(|place, module, entry| {
-            if let PatchData::Buffer(PatchBuffer { audio: Some(audio), .. }) = entry {
+            if let PatchData::Buffer(PatchBuffer {
+                audio: Some(audio),
+                saved,
+                ..
+            }) = entry
+            {
                 loaded.push(LoadedAudio {
                     place: place.clone(),
                     kind: module.kind.clone(),
                     audio: Arc::clone(audio),
+                    saved: *saved,
                 });
             }
         });
@@ -590,32 +598,41 @@ impl Patch {
     }
 
     /// Puts audio that is in memory back where [`Patch::loaded_audio`] found it.
-    /// What is not in the patch any more, or is a module of another kind, gets
-    /// none. Returns whether all of it went back.
+    /// Returns false when a module is of another kind now, and gets none. A place
+    /// that is not in the patch any more needs none.
     pub fn put_loaded_audio(&mut self, audio: &[LoadedAudio]) -> bool {
         let mut all = true;
-        for LoadedAudio { place, kind, audio } in audio {
+        for LoadedAudio {
+            place,
+            kind,
+            audio,
+            saved,
+        } in audio
+        {
             let modules = match &place.definition {
                 Some(key) => self.subpatches.get_mut(key).map(|definition| &mut definition.modules),
                 None => Some(&mut self.modules),
             };
-            let is_it = |module: &&mut PatchModule| module.id == place.module && module.kind == *kind;
-            let module = modules.and_then(|modules| modules.iter_mut().find(is_it));
-            let data = module.and_then(|module| match &place.held {
-                Some(kind) => {
-                    let held = &mut module.slot.as_mut()?.held;
-                    Some(&mut held.get_mut(&PartKey::Module(kind.clone()))?.data)
-                }
-                None => Some(&mut module.data),
-            });
-            let Some(data) = data else {
-                all = false;
+            let is_it = |module: &&mut PatchModule| module.id == place.module;
+            let Some(module) = modules.and_then(|modules| modules.iter_mut().find(is_it)) else {
                 continue;
             };
+            if module.kind != *kind {
+                all = false;
+                continue;
+            }
+            let data = match &place.held {
+                Some(kind) => module.slot.as_mut().and_then(|slot| {
+                    let held = slot.held.get_mut(&PartKey::Module(kind.clone()))?;
+                    Some(&mut held.data)
+                }),
+                None => Some(&mut module.data),
+            };
+            let Some(data) = data else { continue };
             let buffer = PatchBuffer {
                 slices: audio.source_slices().to_vec(),
                 audio: Some(Arc::clone(audio)),
-                saved: true,
+                saved: *saved,
                 ..PatchBuffer::default()
             };
             data.insert(place.slot.clone(), PatchData::Buffer(buffer));

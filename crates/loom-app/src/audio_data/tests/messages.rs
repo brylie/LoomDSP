@@ -122,7 +122,10 @@ fn a_copy_without_audio_is_a_warning() {
     ui.app_mut().copied.most = 0;
     super::clipboard::taken(ui.app_mut(), App::copy);
     let (text, _) = spoken(&mut ui).unwrap();
-    assert_eq!(text, "Warning: Copied Test Data without its audio");
+    assert_eq!(
+        text,
+        "Warning: Copied Test Data without its audio: it is more than 0 MB"
+    );
     ui.app_mut().duplicate();
     assert_eq!(ui.app().alerts.status(), "Duplicated Test Data");
     assert_eq!(ui.app().alerts.severity(), Severity::Normal);

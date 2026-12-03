@@ -256,4 +256,14 @@ fn a_paste_after_a_rate_change_is_converted() {
         "the original is shared"
     );
     assert!(app.session.controller.audio_to_convert().is_empty());
+    // It is the patch's own conversion, so each paste takes no more memory, also
+    // when the copied module is gone.
+    let played = buffer(&app, module, 0).unwrap();
+    assert!(Arc::ptr_eq(&converted, &played));
+    app.session.selection = [module.0].into();
+    app.edit(|app| {
+        app.delete_modules(&[module.0]);
+    });
+    let again = super::clipboard::paste(&mut app, &text);
+    assert!(Arc::ptr_eq(&buffer(&app, again, 0).unwrap(), &played));
 }

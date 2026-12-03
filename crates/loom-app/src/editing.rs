@@ -994,6 +994,9 @@ impl App {
             loom_ui::ClipboardText::Refused => return,
         };
         let registry = self.session.controller.registry();
+        if let Some(copied) = &mut self.copied.audio {
+            copied.share_with(self.session.controller.graph(), registry);
+        }
         match clipboard::Group::from_text(&text, registry, self.copied.audio.as_ref()) {
             Ok(group) => {
                 let at = browser::snap(world);

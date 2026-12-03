@@ -155,7 +155,7 @@ pub(crate) struct Audio {
     seen: Option<(u64, u64, u64)>,
     /// The state of the undo history and the patch's audio when the history's
     /// audio was last looked at.
-    limited: Option<(u64, u64)>,
+    limited: Option<(u64, u64, Option<String>)>,
     /// How much audio the patch may hold. Always all of it, but tests make it
     /// small, so they need not fill half an hour.
     most: Room,
@@ -508,15 +508,22 @@ impl App {
     /// and says what Undo can no longer bring back.
     pub(crate) fn limit_undo_audio(&mut self, limit: usize) {
         let history = &self.session.edits.history;
-        let state = (history.changes(), self.session.controller.data_revision());
-        if self.session.audio.limited == Some(state) {
+        let copied = self.copied.audio.as_ref();
+        let state = (
+            history.changes(),
+            self.session.controller.data_revision(),
+            copied.map(|copied| copied.token().to_string()),
+        );
+        if self.session.audio.limited.as_ref() == Some(&state) {
             return;
         }
         self.session.audio.limited = Some(state);
         if !history.holds_audio() {
             return;
         }
-        let live = self.audio_in_patch();
+        // Dropping what the last copy holds too frees no memory.
+        let mut live = self.audio_in_patch();
+        live.extend(copied.into_iter().flat_map(|copied| copied.buffers().cloned()));
         let store = &self.session.audio.store;
         let file_of = |buffer: &Buffer| store.file_of(buffer);
         let texts = self.session.edits.history.limit_audio(&live, limit, &file_of);
