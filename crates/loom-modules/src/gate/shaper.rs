@@ -46,8 +46,6 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
         super::gate_output("end", "End", "Fires when a gate ends, on the frame after its last."),
     ],
     params: &[
-        // "Length mode" and "Delay mode" are a pick that can still change: the
-        // knobs already have the names "Length" and "Delay".
         ParamSpec {
             name: "length_mode",
             label: "Length mode",
