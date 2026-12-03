@@ -178,8 +178,8 @@ Canvas.text End
 canvas.camera -20 1026 1
 canvas.background #1c1e23ff
 canvas.cable_dim 0.4
-canvas.scene.cables 495 49 660 49 #35e6f5ff #35e6f5ff 2.4 0 1.2 0
-canvas.scene.cables 225 49 660 75 #8399ffff #8399ffff 2.4 0 1.2 0
+canvas.scene.cables 495 49 660 49 #35e6f5ff 2.4 0 1.2 0
+canvas.scene.cables 225 49 660 75 #8399ffff 2.4 0 1.2 0
 canvas.scene.shapes 0 8 225 285 #00000059 #00000000 10 0 1 0 20 0 0 0
 canvas.scene.shapes 0 0 225 285 #2b2e35ff #777d88ff 10 1.5 1 0 0 0 0 0
 canvas.scene.shapes 0 0 225 36 #2b2e35ff #00000000 10 0 1 0 0 0 0 0

@@ -205,7 +205,13 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     clips: d.meter_display(w).is_none(),
                 },
                 WidgetKind::Readout { width } => WidgetViewKind::Readout { width },
-                WidgetKind::Scope => WidgetViewKind::Scope,
+                WidgetKind::Scope => WidgetViewKind::Scope {
+                    signal: d
+                        .outputs
+                        .iter()
+                        .find(|port| port.name == w.bind())
+                        .map_or(SignalRole::Audio, |port| signal_role(port.signal)),
+                },
                 WidgetKind::LevelHistory => WidgetViewKind::LevelHistory,
                 WidgetKind::Spectrum => WidgetViewKind::Spectrum,
                 WidgetKind::XyScope { .. } => WidgetViewKind::XyScope,
@@ -290,6 +296,26 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
         width: d.panel.width,
         height: d.panel.height,
         widgets,
+    }
+}
+
+/// Gives the scopes on module `id` the signal they show: on a module that
+/// passes its one input on to its one output, as Scope does, the signal of
+/// the output cabled into it, so the line matches the cable. With nothing
+/// cabled in, and on any other module, a scope keeps the type its bound
+/// output declares (panels.md, Drawing the scope trace).
+fn show_cabled_signal(graph: &loom_core::Graph, id: ModuleId, d: &ModuleDescriptor, panel: &mut PanelView) {
+    if d.inputs.len() != 1 || d.outputs.len() != 1 {
+        return;
+    }
+    let source = graph.source_of(InputRef { module: id, port: 0 });
+    let Some(port) = source.and_then(|from| graph.node(from.module)?.descriptor.outputs.get(from.port)) else {
+        return;
+    };
+    for view in &mut panel.widgets {
+        if let WidgetViewKind::Scope { signal } = &mut view.kind {
+            *signal = signal_role(port.signal);
+        }
     }
 }
 
@@ -1613,6 +1639,7 @@ pub fn build_with_clock(
                     }
                 } else {
                     let mut panel = panel_for(d, &node.params);
+                    show_cabled_signal(graph, id, d, &mut panel);
                     // A control exposed on the sub-patch's surface gets its
                     // mark and says so in its hover text (sub-patches.md,
                     // Exposing).
@@ -1804,6 +1831,7 @@ pub fn build_with_clock(
                 let panel = match (part, part_node) {
                     (Some(part), Some(node)) => {
                         let mut panel = panel_for(node.descriptor, &node.params);
+                        show_cabled_signal(graph, part, node.descriptor, &mut panel);
                         for (w, view) in node.descriptor.panel.widgets.iter().zip(panel.widgets.iter_mut()) {
                             if w.is_control()
                                 && let Some((_, surface_name)) = hierarchy.exposure_of(part, w.bind())
@@ -1921,8 +1949,8 @@ pub fn build_with_clock(
     let cables: Vec<CableView> = level_cables
         .into_iter()
         .filter_map(|cable| {
-            let (from_id, from_index, from_signal) = port_of(&cable.from, false)?;
-            let (to_id, to_index, to_signal) = port_of(&cable.to, true)?;
+            let (from_id, from_index, signal) = port_of(&cable.from, false)?;
+            let (to_id, to_index, _) = port_of(&cable.to, true)?;
             // A unit delay is marked where the engine put it: on a module's
             // input, or on the first inner input behind a port.
             let delayed_at = if graph.node(ModuleId(to_id)).is_some() {
@@ -1941,8 +1969,7 @@ pub fn build_with_clock(
             Some(CableView {
                 from: (from_id, from_index),
                 to: (to_id, to_index),
-                signal_from: signal_role(from_signal),
-                signal_to: signal_role(to_signal),
+                signal: signal_role(signal),
                 width: {
                     let width = width_from(&cable.from);
                     match (width.voices > 1, width.sides == 2) {

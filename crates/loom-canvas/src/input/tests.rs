@@ -594,8 +594,7 @@ fn cable(from: u32, to: u32) -> CableView {
     CableView {
         from: (from, 0),
         to: (to, 0),
-        signal_from: loom_style::SignalRole::Audio,
-        signal_to: loom_style::SignalRole::Audio,
+        signal: loom_style::SignalRole::Audio,
         width: crate::CableWidth::Mono,
         delayed: false,
     }
@@ -3441,8 +3440,7 @@ fn a_pulled_cable_dropped_on_a_control_does_not_assign() {
     let cable = CableView {
         from: (1, 0),
         to: (2, 0),
-        signal_from: loom_style::SignalRole::Audio,
-        signal_to: loom_style::SignalRole::Audio,
+        signal: loom_style::SignalRole::Audio,
         width: crate::CableWidth::Mono,
         delayed: false,
     };
@@ -5425,7 +5423,12 @@ fn the_grip_takes_its_corner_but_not_a_control_there() {
         width: 9,
         height: 7,
         widgets: vec![
-            widget(WidgetViewKind::Scope, 0),
+            widget(
+                WidgetViewKind::Scope {
+                    signal: loom_style::SignalRole::Audio,
+                },
+                0,
+            ),
             WidgetView {
                 y: 5,
                 ..widget(WidgetViewKind::Toggle, 6)
@@ -5467,7 +5470,12 @@ fn a_hover_on_the_grip_shows_its_mark_and_text_but_not_on_a_control_there() {
         width: 9,
         height: 7,
         widgets: vec![
-            widget(WidgetViewKind::Scope, 0),
+            widget(
+                WidgetViewKind::Scope {
+                    signal: loom_style::SignalRole::Audio,
+                },
+                0,
+            ),
             WidgetView {
                 y: 5,
                 ..widget(WidgetViewKind::Toggle, 6)

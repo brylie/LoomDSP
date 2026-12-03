@@ -821,7 +821,7 @@ impl ControlGeometry {
                             style.canvas.controls.body_edge,
                         ));
                     }
-                    WidgetViewKind::Scope => {
+                    WidgetViewKind::Scope { .. } => {
                         // The frame and its centre line. The trace has its
                         // own buffer (`trace.rs`), so a new trace never
                         // rebuilds these.
@@ -1164,7 +1164,7 @@ fn modulation_dot(kind: &WidgetViewKind, rect: Rect, mark: ModulationMark, style
             WidgetViewKind::Light
             | WidgetViewKind::Readout { .. }
             | WidgetViewKind::Meter { .. }
-            | WidgetViewKind::Scope
+            | WidgetViewKind::Scope { .. }
             | WidgetViewKind::LevelHistory
             | WidgetViewKind::Spectrum
             | WidgetViewKind::XyScope
@@ -1333,7 +1333,7 @@ pub(crate) fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (R
         WidgetViewKind::Light
         | WidgetViewKind::Readout { .. }
         | WidgetViewKind::Meter { .. }
-        | WidgetViewKind::Scope
+        | WidgetViewKind::Scope { .. }
         | WidgetViewKind::LevelHistory
         | WidgetViewKind::Spectrum
         | WidgetViewKind::XyScope

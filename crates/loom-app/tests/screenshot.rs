@@ -18,10 +18,12 @@ fn subtractive() -> PathBuf {
 /// `name`: tests run in parallel, so each needs its own file.
 fn modulated(name: &str) -> PathBuf {
     let source = std::fs::read_to_string(subtractive()).expect("example patch");
-    let last_module = "PatchModule(id: 11, kind: \"loom.display.scope@1\", params: {\"window\": 0.005}),";
-    let source = source.replace(
-        last_module,
-        &format!("{last_module}\n        PatchModule(id: 12, kind: \"loom.ui.button@1\"),"),
+    let modules = "    modules: [\n";
+    assert!(source.contains(modules), "the patch lists its modules");
+    let source = source.replacen(
+        modules,
+        &format!("{modules}        PatchModule(id: 12, kind: \"loom.ui.button@1\"),\n"),
+        1,
     );
     let end = source.rfind(')').expect("a patch ends with `)`");
     let patch = format!(

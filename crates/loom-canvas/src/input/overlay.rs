@@ -478,9 +478,9 @@ impl CanvasModel<'_> {
                     };
                     let colour = p.signal(port.signal);
                     let cable = if from.output {
-                        Cable::new(start, end, colour, colour, false, p)
+                        Cable::new(start, end, colour, false, p)
                     } else {
-                        Cable::new(end, start, colour, colour, false, p)
+                        Cable::new(end, start, colour, false, p)
                     }
                     .focused();
                     overlay.cables.push(cable);
@@ -603,7 +603,7 @@ impl CanvasModel<'_> {
             } else {
                 p.assignment_off()
             };
-            let mut line = Cable::new(start, end, colour, colour, true, p).thin().focused();
+            let mut line = Cable::new(start, end, colour, true, p).thin().focused();
             if !m.enabled {
                 line = line.half_width();
             }

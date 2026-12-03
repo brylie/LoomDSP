@@ -1009,7 +1009,13 @@ fn an_arrow_step_on_a_control_with_two_values() {
 /// A button and a widget that only shows a value have no arrow step.
 #[test]
 fn no_arrow_step_on_a_button_or_a_display() {
-    for kind in [WidgetViewKind::Button, WidgetViewKind::Light, WidgetViewKind::Scope] {
+    for kind in [
+        WidgetViewKind::Button,
+        WidgetViewKind::Light,
+        WidgetViewKind::Scope {
+            signal: loom_style::SignalRole::Audio,
+        },
+    ] {
         assert_eq!(arrow_step(&kind, ControlPart::Main, 0.5, 0.0, true, false), None);
     }
 }

@@ -55,7 +55,7 @@ Panels Icon(IconRun { icon: VectorIcon { stroke: "M1.5 5.5H7.5C9 5.5 9.5 3.5 10.
 Panels text "SVF" style=TextStyle { size: 15.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels Quad(Quad { rect: Rect { x: 1378.0, y: 93.0, width: 46.0, height: 27.0 }, fill: #7f828dff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
 Panels text "Help" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#0e0e10ff align=Left vertical=Top wrap=false
-Panels text "A resonant filter with low-pass, band-pass, high-pass, and notch outputs. The cutoff input adds pitch: +0.1 doubles the cutoff." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=true
+Panels text "A resonant filter with low-pass, band-pass, high-pass, and notch outputs. The cutoff input adds pitch: each +0.1 raises the cutoff one octave." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=true
 Panels text "Cutoff" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels Quad(Quad { rect: Rect { x: 1340.0, y: 194.0, width: 84.0, height: 21.0 }, fill: #22242aff, border: #a8b0bfff, border_width: 1.5, radius: 2.0, angle: 0.0 })
 Panels Begin(Rect { x: 1343.0, y: 197.0, width: 79.0, height: 15.0 })
@@ -182,8 +182,8 @@ Canvas.text End
 canvas.camera -20 -20 1
 canvas.background #1c1e23ff
 canvas.cable_dim 0.4
-canvas.scene.cables 495 49 660 49 #35e6f5ff #35e6f5ff 2.4 0 1.2 0
-canvas.scene.cables 225 49 660 75 #8399ffff #8399ffff 2.4 0 1.2 0
+canvas.scene.cables 495 49 660 49 #35e6f5ff 2.4 0 1.2 0
+canvas.scene.cables 225 49 660 75 #8399ffff 2.4 0 1.2 0
 canvas.scene.shapes 0 8 225 285 #00000059 #00000000 10 0 1 0 20 0 0 0
 canvas.scene.shapes 0 0 225 285 #2b2e35ff #777d88ff 10 1.5 1 0 0 0 0 0
 canvas.scene.shapes 0 0 225 36 #2b2e35ff #00000000 10 0 1 0 0 0 0 0
@@ -555,8 +555,8 @@ canvas.controls.over 410.65945 193 1.5 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.over 410.65945 199 1.5 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.over 410.65945 205 1.5 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.over 406.40945 177.5 10 10 #f5a623ff #9aa0adff 5 1.5 1 0 0 0 0 0
-canvas.overlay.cables 495 49 660 49 #35e6f5ff #35e6f5ff 2.4 0 1.2 1
-canvas.overlay.cables 225 49 382.5 293.78 #e86ac8ff #e86ac8ff 0.8 1 1.2 1
+canvas.overlay.cables 495 49 660 49 #35e6f5ff 2.4 0 1.2 1
+canvas.overlay.cables 225 49 382.5 293.78 #e86ac8ff 0.8 1 1.2 1
 canvas.overlay.shapes 330 0 165 345 #00000000 #f4f6f8ff 10 2 1 0 0 0 0 0
 canvas.overlay.shapes 326 -4 173 353 #00000000 #6cb4f0ff 14 2 1 0 0 0 0 0
 canvas.grid #262b32ff 30 0.9 8 0

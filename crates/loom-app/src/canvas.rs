@@ -580,8 +580,7 @@ impl CustomGpu<App> for CanvasElement {
         let relative = |point: Point| Point::new(point.x / line.zoom, point.y / line.zoom);
         let style = app.canvas_model().drawn_style();
         let colour = style.signal(line.signal);
-        let cable =
-            loom_canvas::Cable::new(relative(line.start), relative(line.at), colour, colour, false, style).focused();
+        let cable = loom_canvas::Cable::new(relative(line.start), relative(line.at), colour, false, style).focused();
         renderer.prepare_cable(gpu.device, gpu.queue, cable, line.zoom, gpu.target);
     }
 

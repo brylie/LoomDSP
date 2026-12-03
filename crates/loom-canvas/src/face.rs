@@ -232,11 +232,23 @@ pub struct FaceLayout {
 }
 
 impl FaceLayout {
-    /// The layout of a face in `rect`.
+    /// The layout of a face in `rect`, at the Full step.
     pub fn new(rect: Rect, face: &FaceView) -> Self {
         Self {
             archetype: face.archetype,
             ..Self::sized(rect, face.legend_rows(), face.readout_rows, face.archetype.min_size())
+        }
+    }
+
+    /// The layout of a face in `rect` at the Reduced step. A response curve
+    /// draws no legend and no readouts there, so its graph takes their
+    /// rows: a zoom step changes the detail, not the size, and the graph
+    /// fills the box it keeps (module-faces.md, SVF's responses). Every
+    /// other face keeps its Full layout.
+    pub fn reduced(rect: Rect, face: &FaceView) -> Self {
+        match face.archetype {
+            Archetype::ResponseCurve => Self::curve(rect, 0),
+            _ => Self::new(rect, face),
         }
     }
 
@@ -475,7 +487,11 @@ pub(crate) fn build(
     picture: &mut Picture<'_>,
 ) {
     let Picture { shapes, lines, over } = picture;
-    let layout = FaceLayout::new(rect, face);
+    let layout = if full {
+        FaceLayout::new(rect, face)
+    } else {
+        FaceLayout::reduced(rect, face)
+    };
     shapes.push(Shape::new(
         rect,
         style.faces.well.radius,

@@ -494,7 +494,7 @@ fn kind_name(kind: &WidgetViewKind) -> &'static str {
         WidgetViewKind::Readout { .. } => "readout",
         WidgetViewKind::Note { .. } => "note",
         WidgetViewKind::Meter { .. } => "meter",
-        WidgetViewKind::Scope => "scope",
+        WidgetViewKind::Scope { .. } => "scope",
         WidgetViewKind::LevelHistory => "level_history",
         WidgetViewKind::Spectrum => "spectrum",
         WidgetViewKind::XyScope => "xy_scope",

@@ -95,7 +95,7 @@ pub static FILTER: RoleDescriptor = RoleDescriptor {
             "cutoff",
             "Cutoff",
             SignalType::Pitch,
-            "Moves the cutoff as pitch: +0.1 doubles it.",
+            "Moves the cutoff as pitch: each +0.1 raises it one octave.",
         ),
     ],
     outputs: &[port("out", "Out", SignalType::Audio, "The filtered audio.")],

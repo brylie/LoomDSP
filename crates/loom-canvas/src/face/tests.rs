@@ -554,6 +554,31 @@ fn a_face_at_reduced_draws_its_main_mark_only() {
     );
 }
 
+/// At the Reduced step a response curve's graph takes the rows of the
+/// legend and the readouts it does not draw, so it fills the box the face
+/// keeps; a face of another kind keeps its layout (module-faces.md, SVF's
+/// responses).
+#[test]
+fn a_reduced_response_curve_fills_its_box() {
+    let (rect, mut face) = svf();
+    let layout = FaceLayout::reduced(rect, &face);
+    assert!(layout.legend.is_none() && layout.readouts.is_none());
+    assert_eq!(layout.plot, rect.expand(-HANDLE_MARGIN));
+    assert!(layout.plot.height > FaceLayout::new(rect, &face).plot.height);
+    let lowest = |full| {
+        let value = FaceValue {
+            curves: vec![flat(0, 0.1)],
+            ..FaceValue::default()
+        };
+        let (_, lines, _) = picture(rect, &face, &value, &[], full, &DARK);
+        lines[0].ends().0.y
+    };
+    assert_eq!(lowest(false), layout.at(0.0, 0.1).y);
+    assert_eq!(lowest(true), FaceLayout::new(rect, &face).at(0.0, 0.1).y);
+    face.archetype = Archetype::NumberLine;
+    assert_eq!(FaceLayout::reduced(rect, &face), FaceLayout::new(rect, &face));
+}
+
 /// No part of a face is white: white marks a selected module or cable, so
 /// no well, grid line, band, edge, handle, or curve is the selection white
 /// or the text colour, and the focus ring and the thick curve are overlay,

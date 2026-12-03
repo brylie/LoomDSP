@@ -18,7 +18,7 @@ pub const SHAPE_ATTRIBUTES: [wgpu::VertexAttribute; 5] =
     wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4, 4 => Float32x4];
 
 /// The vertex attributes of an instance of four `vec4`s: a glyph, and a
-/// host's own instances that are not shapes, such as the canvas's cables.
+/// host's own instances that are not shapes, such as the canvas's arcs.
 pub const INSTANCE_ATTRIBUTES: [wgpu::VertexAttribute; 4] =
     wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4];
 

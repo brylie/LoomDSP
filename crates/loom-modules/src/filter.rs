@@ -64,7 +64,7 @@ pub static SVF: ModuleDescriptor = ModuleDescriptor {
     name: "SVF",
     category: "Filter",
     family: loom_core::Family::FiltersAndEffects,
-    description: "A resonant filter with low-pass, band-pass, high-pass, and notch outputs. The cutoff input adds pitch: +0.1 doubles the cutoff.",
+    description: "A resonant filter with low-pass, band-pass, high-pass, and notch outputs. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.",
     inputs: &[
         PortSpec {
             name: "in",
@@ -79,7 +79,7 @@ pub static SVF: ModuleDescriptor = ModuleDescriptor {
             name: "cutoff",
             label: "Cutoff",
             signal: SignalType::Pitch,
-            description: "Moves the cutoff as pitch: +0.1 doubles it.",
+            description: "Moves the cutoff as pitch: each +0.1 raises it one octave.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::Downmix,
@@ -328,7 +328,7 @@ pub static ONEPOLE: ModuleDescriptor = ModuleDescriptor {
     name: "One-Pole",
     category: "Filter",
     family: loom_core::Family::FiltersAndEffects,
-    description: "A gentle 6 dB per octave filter with low-pass and high-pass outputs; low cutoffs smooth control signals. The cutoff input adds pitch: +0.1 doubles the cutoff.",
+    description: "A gentle 6 dB per octave filter with low-pass and high-pass outputs; low cutoffs smooth control signals. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.",
     inputs: &[
         PortSpec {
             name: "in",
@@ -343,7 +343,7 @@ pub static ONEPOLE: ModuleDescriptor = ModuleDescriptor {
             name: "cutoff",
             label: "Cutoff",
             signal: SignalType::Pitch,
-            description: "Moves the cutoff as pitch: +0.1 doubles it.",
+            description: "Moves the cutoff as pitch: each +0.1 raises it one octave.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::Downmix,
@@ -521,7 +521,7 @@ pub static LADDER: ModuleDescriptor = ModuleDescriptor {
     name: "Ladder",
     category: "Filter",
     family: loom_core::Family::FiltersAndEffects,
-    description: "A resonant low-pass with a 12, 18, or 24 dB slope; high resonance thins the bass and, at 18 and 24 dB, sings on its own. The cutoff input adds pitch: +0.1 doubles the cutoff.",
+    description: "A resonant low-pass with a 12, 18, or 24 dB slope; high resonance thins the bass and, at 18 and 24 dB, sings on its own. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.",
     inputs: &[
         PortSpec {
             name: "in",
@@ -536,7 +536,7 @@ pub static LADDER: ModuleDescriptor = ModuleDescriptor {
             name: "cutoff",
             label: "Cutoff",
             signal: SignalType::Pitch,
-            description: "Moves the cutoff as pitch: +0.1 doubles it.",
+            description: "Moves the cutoff as pitch: each +0.1 raises it one octave.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::Downmix,

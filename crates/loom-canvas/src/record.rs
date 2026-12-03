@@ -49,8 +49,8 @@ fn numbers<T: Pod>(items: &[T]) -> Vec<Vec<f32>> {
 /// A rounded box (`loom_ui::paint::Shape`): its rect, then its fill and
 /// border colours, then its radius and border width, then its soft edge.
 const SHAPE: &[usize] = &[1, 2];
-/// A cable: its ends, then its two colours, then its width and dash.
-const CABLE: &[usize] = &[1, 2];
+/// A cable: its ends, then its colour, then its width and dash.
+const CABLE: &[usize] = &[1];
 /// A knob's arc: its circle, its angles, then its colour.
 const ARC: &[usize] = &[2];
 /// A trace's piece: its ends, then its colour, its clip, and its width.

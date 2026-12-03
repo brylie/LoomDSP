@@ -57,6 +57,8 @@ fn derived_colours_keep_todays_values() {
     assert_eq!(s.meter(MeterZone::Middle), s.roles.value);
     assert_eq!(s.meter(MeterZone::High), s.roles.warning);
     assert_eq!(s.assignment_off().a, 0.4);
+    assert_eq!(s.signal_level(SignalRole::Gate, 0.0), s.roles.light_off);
+    assert_eq!(s.signal_level(SignalRole::Gate, 1.0), s.roles.gate);
     assert_eq!(s.trace_bright(), mix(s.roles.light_on, s.surfaces.text, 0.5));
     assert_eq!(s.trace_dim(), mix(s.roles.light_off, s.roles.light_on, 0.7));
     assert_eq!(s.trace_fade(0.0), s.surfaces.canvas);

@@ -130,7 +130,9 @@ fn a_growing_scope_moves_the_controls_below_it_down() {
         widgets: vec![
             knob(0, 0),
             WidgetView {
-                kind: WidgetViewKind::Scope,
+                kind: WidgetViewKind::Scope {
+                    signal: loom_style::SignalRole::Audio,
+                },
                 x: 0,
                 y: 3,
                 label: String::new(),
@@ -169,7 +171,9 @@ fn growable_tiles_use_saved_dimensions() {
         widgets: vec![
             knob(0, 0),
             WidgetView {
-                kind: WidgetViewKind::Scope,
+                kind: WidgetViewKind::Scope {
+                    signal: loom_style::SignalRole::Audio,
+                },
                 x: 3,
                 y: 0,
                 label: String::new(),
@@ -345,8 +349,7 @@ fn hits_cables_where_they_are_drawn() {
     let cable = CableView {
         from: (1, 0),
         to: (2, 0),
-        signal_from: loom_style::SignalRole::Audio,
-        signal_to: loom_style::SignalRole::Audio,
+        signal: loom_style::SignalRole::Audio,
         width: crate::CableWidth::Mono,
         delayed: false,
     };
@@ -370,8 +373,7 @@ fn distant_cable_hit_testing_includes_the_minimum_pixel_stroke() {
         vec![CableView {
             from: (1, 0),
             to: (2, 0),
-            signal_from: loom_style::SignalRole::Audio,
-            signal_to: loom_style::SignalRole::Audio,
+            signal: loom_style::SignalRole::Audio,
             width: crate::CableWidth::StereoBundle,
             delayed: false,
         }],
@@ -556,7 +558,9 @@ fn a_clip_light_takes_the_top_row_of_its_meter() {
 #[test]
 fn every_growing_display_takes_the_room() {
     for kind in [
-        WidgetViewKind::Scope,
+        WidgetViewKind::Scope {
+            signal: loom_style::SignalRole::Audio,
+        },
         WidgetViewKind::LevelHistory,
         WidgetViewKind::Spectrum,
         WidgetViewKind::XyScope,
@@ -575,7 +579,9 @@ fn every_growing_display_takes_the_room() {
 #[test]
 fn a_widget_below_any_trace_display_moves_down() {
     for kind in [
-        WidgetViewKind::Scope,
+        WidgetViewKind::Scope {
+            signal: loom_style::SignalRole::Audio,
+        },
         WidgetViewKind::LevelHistory,
         WidgetViewKind::Spectrum,
         WidgetViewKind::XyScope,
@@ -681,7 +687,13 @@ fn displays_side_by_side_share_a_wide_tile() {
         19,
         5,
         vec![
-            placed(WidgetViewKind::Scope, 0, 0),
+            placed(
+                WidgetViewKind::Scope {
+                    signal: loom_style::SignalRole::Audio,
+                },
+                0,
+                0,
+            ),
             placed(WidgetViewKind::Spectrum, 10, 0),
         ],
     );
@@ -729,7 +741,18 @@ fn a_widget_past_the_far_right_edge_moves_right() {
     let mut tile = tile_of(
         15,
         11,
-        vec![placed(WidgetViewKind::Scope, 0, 0), knob(9, 0), knob(9, 4), knob(12, 8)],
+        vec![
+            placed(
+                WidgetViewKind::Scope {
+                    signal: loom_style::SignalRole::Audio,
+                },
+                0,
+                0,
+            ),
+            knob(9, 0),
+            knob(9, 4),
+            knob(12, 8),
+        ],
     );
     let before: Vec<Rect> = (1..4).map(|i| tile.widget_bounds(i).unwrap()).collect();
     tile.size = Some((50, 40));
@@ -750,7 +773,13 @@ fn a_widget_past_the_far_right_edge_moves_right() {
 /// stay. All of them move down, with no overlap.
 #[test]
 fn a_row_below_a_narrower_display_splits_at_its_edge() {
-    let mut widgets = vec![placed(WidgetViewKind::Scope, 0, 0)];
+    let mut widgets = vec![placed(
+        WidgetViewKind::Scope {
+            signal: loom_style::SignalRole::Audio,
+        },
+        0,
+        0,
+    )];
     widgets.extend((0..5).map(|i| knob(3 * i, 5)));
     let mut tile = tile_of(15, 8, widgets);
     let before: Vec<Rect> = (1..6).map(|i| tile.widget_bounds(i).unwrap()).collect();
@@ -777,14 +806,40 @@ fn a_meter_moved_by_a_display_keeps_that_size() {
         zero: 0.0,
         clips: false,
     };
-    let mut right = tile_of(12, 6, vec![placed(WidgetViewKind::Scope, 0, 0), placed(meter(), 9, 0)]);
+    let mut right = tile_of(
+        12,
+        6,
+        vec![
+            placed(
+                WidgetViewKind::Scope {
+                    signal: loom_style::SignalRole::Audio,
+                },
+                0,
+                0,
+            ),
+            placed(meter(), 9, 0),
+        ],
+    );
     right.size = Some((50, 40));
     let moved = right.widget_bounds(1).unwrap();
     assert_eq!(moved.width, 3.0 * GRID, "keeps its width");
     assert_eq!(moved.height, 6.0 * GRID + extra(&right).height, "still grows taller");
     assert_laid_out(&right);
 
-    let mut down = tile_of(9, 11, vec![placed(WidgetViewKind::Scope, 0, 0), placed(meter(), 0, 5)]);
+    let mut down = tile_of(
+        9,
+        11,
+        vec![
+            placed(
+                WidgetViewKind::Scope {
+                    signal: loom_style::SignalRole::Audio,
+                },
+                0,
+                0,
+            ),
+            placed(meter(), 0, 5),
+        ],
+    );
     down.size = Some((50, 40));
     let moved = down.widget_bounds(1).unwrap();
     assert_eq!(moved.height, 6.0 * GRID, "keeps its height");
@@ -803,7 +858,13 @@ fn mixed_displays_never_overlap_after_a_resize() {
         vec![
             placed(WidgetViewKind::LevelHistory, 0, 0),
             placed(WidgetViewKind::Spectrum, 0, 7),
-            placed(WidgetViewKind::Scope, 10, 0),
+            placed(
+                WidgetViewKind::Scope {
+                    signal: loom_style::SignalRole::Audio,
+                },
+                10,
+                0,
+            ),
             placed(WidgetViewKind::XyScope, 10, 7),
             placed(WidgetViewKind::Meter { zero: 0.0, clips: true }, 16, 7),
             knob(19, 0),

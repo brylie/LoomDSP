@@ -114,8 +114,8 @@ Canvas.text End
 canvas.camera -20 -20 1
 canvas.background #1c1e23ff
 canvas.cable_dim 0.4
-canvas.scene.cables 495 49 660 49 #35e6f5ff #35e6f5ff 2.4 0 1.2 0
-canvas.scene.cables 225 49 660 75 #8399ffff #8399ffff 2.4 0 1.2 0
+canvas.scene.cables 495 49 660 49 #35e6f5ff 2.4 0 1.2 0
+canvas.scene.cables 225 49 660 75 #8399ffff 2.4 0 1.2 0
 canvas.scene.shapes 0 8 225 285 #00000059 #00000000 10 0 1 0 20 0 0 0
 canvas.scene.shapes 0 0 225 285 #2b2e35ff #777d88ff 10 1.5 1 0 0 0 0 0
 canvas.scene.shapes 0 0 225 36 #2b2e35ff #00000000 10 0 1 0 0 0 0 0
@@ -487,9 +487,9 @@ canvas.controls.over 410.65945 193 1.5 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.over 410.65945 199 1.5 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.over 410.65945 205 1.5 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.over 406.40945 177.5 10 10 #f5a623ff #9aa0adff 5 1.5 1 0 0 0 0 0
-canvas.overlay.cables 495 49 660 49 #35e6f5ff #35e6f5ff 2.4 0 1.2 1
-canvas.overlay.cables 225 49 660 75 #8399ffff #8399ffff 2.4 0 1.2 1
-canvas.overlay.cables 225 49 382.5 293.78 #e86ac8ff #e86ac8ff 0.8 1 1.2 1
+canvas.overlay.cables 495 49 660 49 #35e6f5ff 2.4 0 1.2 1
+canvas.overlay.cables 225 49 660 75 #8399ffff 2.4 0 1.2 1
+canvas.overlay.cables 225 49 382.5 293.78 #e86ac8ff 0.8 1 1.2 1
 canvas.overlay.shapes 0 0 225 285 #00000000 #f4f6f8ff 10 2 1 0 0 0 0 0
 canvas.overlay.shapes 330 0 165 345 #00000000 #f4f6f8ff 10 2 1 0 0 0 0 0
 canvas.grid #262b32ff 30 0.9 8 0

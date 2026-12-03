@@ -349,16 +349,21 @@ impl TraceGeometry {
                             .windows(2)
                             .map(|pair| Segment::new(at(pair[0]), at(pair[1]), style.roles.light_on, area, style)),
                     );
-                } else if full {
-                    segments.extend(
-                        trace
-                            .points
-                            .windows(2)
-                            .map(|pair| Segment::new(at(pair[0]), at(pair[1]), style.roles.light_on, area, style)),
-                    );
-                } else if trace.level > 0.0 {
-                    let colour = style.light(trace.level.clamp(0.0, 1.0));
-                    segments.push(Segment::new(at([0.0, 0.0]), at([1.0, 0.0]), colour, area, style));
+                } else if let WidgetViewKind::Scope { signal } = widget.kind {
+                    // A scope's line takes the colour of the signal it
+                    // shows; green is a lamp's.
+                    if full {
+                        let colour = style.signal(signal);
+                        segments.extend(
+                            trace
+                                .points
+                                .windows(2)
+                                .map(|pair| Segment::new(at(pair[0]), at(pair[1]), colour, area, style)),
+                        );
+                    } else if trace.level > 0.0 {
+                        let colour = style.signal_level(signal, trace.level.clamp(0.0, 1.0));
+                        segments.push(Segment::new(at([0.0, 0.0]), at([1.0, 0.0]), colour, area, style));
+                    }
                 }
             }
         }

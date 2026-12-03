@@ -224,7 +224,11 @@ pub enum WidgetViewKind {
     },
     /// A scope: a frame, and the trace the app sets in
     /// [`crate::ScopeTraces`].
-    Scope,
+    Scope {
+        /// The signal it shows, whose colour its line takes (panels.md,
+        /// Drawing the scope trace).
+        signal: SignalRole,
+    },
     /// A level history: a frame, and the columns the app sets in
     /// [`crate::ScopeTraces`] (panel-widgets.md, Level history).
     LevelHistory,
@@ -283,15 +287,17 @@ impl WidgetViewKind {
     pub fn is_growable(&self) -> bool {
         matches!(
             self,
-            Self::Scope | Self::LevelHistory | Self::Spectrum | Self::XyScope | Self::Meter { .. }
+            Self::Scope { .. } | Self::LevelHistory | Self::Spectrum | Self::XyScope | Self::Meter { .. }
         )
     }
 
     /// True for a display drawn from [`crate::ScopeTraces`], in its own
     /// buffer.
     pub fn draws_a_trace(&self) -> bool {
-        matches!(self, Self::Scope | Self::LevelHistory | Self::Spectrum | Self::XyScope)
-            || matches!(self, Self::Face(face) if face.measured)
+        matches!(
+            self,
+            Self::Scope { .. } | Self::LevelHistory | Self::Spectrum | Self::XyScope
+        ) || matches!(self, Self::Face(face) if face.measured)
     }
 }
 
@@ -335,7 +341,7 @@ impl WidgetView {
             WidgetViewKind::Number { .. } => (5, 2),
             WidgetViewKind::Readout { width } => (*width, 2),
             WidgetViewKind::Meter { .. } => (3, 6),
-            WidgetViewKind::Scope => (9, 5),
+            WidgetViewKind::Scope { .. } => (9, 5),
             WidgetViewKind::LevelHistory => (9, 6),
             WidgetViewKind::Spectrum => (9, 5),
             WidgetViewKind::XyScope => (6, 6),
@@ -376,7 +382,7 @@ impl WidgetView {
                 WidgetViewKind::Light
                     | WidgetViewKind::Readout { .. }
                     | WidgetViewKind::Meter { .. }
-                    | WidgetViewKind::Scope
+                    | WidgetViewKind::Scope { .. }
                     | WidgetViewKind::LevelHistory
                     | WidgetViewKind::Spectrum
                     | WidgetViewKind::XyScope
@@ -393,7 +399,10 @@ impl WidgetView {
     pub fn is_snapshot(&self) -> bool {
         matches!(
             self.kind,
-            WidgetViewKind::Scope | WidgetViewKind::LevelHistory | WidgetViewKind::Spectrum | WidgetViewKind::XyScope
+            WidgetViewKind::Scope { .. }
+                | WidgetViewKind::LevelHistory
+                | WidgetViewKind::Spectrum
+                | WidgetViewKind::XyScope
         ) || self.face().is_some_and(|face| face.measured)
     }
 
@@ -641,7 +650,7 @@ impl ModuleView {
         let (w, h) = widget.size();
         let push = self.display_push(widget);
         let extra = match widget.kind {
-            WidgetViewKind::Scope
+            WidgetViewKind::Scope { .. }
             | WidgetViewKind::LevelHistory
             | WidgetViewKind::Spectrum
             | WidgetViewKind::XyScope => {
@@ -868,10 +877,10 @@ pub struct CableView {
     pub from: (u32, usize),
     /// Destination module and input index.
     pub to: (u32, usize),
-    /// The signal at the source end, drawn in its role's colour.
-    pub signal_from: SignalRole,
-    /// The signal at the destination end, drawn in its role's colour.
-    pub signal_to: SignalRole,
+    /// The signal it carries, the one leaving its output: the cable takes
+    /// its role's colour from end to end, whatever type its input expects
+    /// (visual-system.md, Signal colours and shapes).
+    pub signal: SignalRole,
     /// The drawing weight for the signal leaving the source.
     pub width: CableWidth,
     /// True if the engine runs this cable through a one-sample delay to

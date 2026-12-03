@@ -253,7 +253,7 @@ impl PatchMap {
                     to: port(wire.to.0, wire.to.1, false),
                     stereo,
                     signal,
-                    role: wire.signal_from,
+                    role: wire.signal,
                 }
             })
             .collect();

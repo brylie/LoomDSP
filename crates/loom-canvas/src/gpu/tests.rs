@@ -9,7 +9,6 @@ fn disabled_modulation_line_is_half_width() {
         Point::ORIGIN,
         Point::new(100.0, 0.0),
         Color::WHITE,
-        Color::WHITE,
         true,
         &loom_style::DARK,
     )
@@ -18,6 +17,21 @@ fn disabled_modulation_line_is_half_width() {
     assert_eq!(off.params[0], normal.params[0] * 0.5);
     assert_eq!(off.params[2], normal.params[2] * 0.5);
     assert_eq!(off.params[1], normal.params[1]);
+}
+
+/// A cable has one colour from end to end, its signal's, so its picture
+/// says one type (visual-system.md, Signal colours and shapes).
+#[test]
+fn a_cable_has_the_one_colour_of_its_signal() {
+    let cable = CableView {
+        from: (1, 0),
+        to: (2, 0),
+        signal: loom_style::SignalRole::Gate,
+        width: crate::CableWidth::Mono,
+        delayed: false,
+    };
+    let drawn = Cable::installed(Point::ORIGIN, Point::new(100.0, 0.0), &cable, &loom_style::DARK);
+    assert_eq!(drawn.colour(), packed(loom_style::DARK.roles.gate));
 }
 
 fn port() -> PortView {
@@ -73,10 +87,10 @@ fn shader_names() {
 
 #[test]
 fn instance_sizes_match_the_shader() {
-    // Four vec4 attributes each, and five for a shape, whose last is a
-    // soft shadow's blur (ui-layer.md, section 5, rule 15).
+    // Four vec4 attributes each, three for a cable, and five for a shape,
+    // whose last is a soft shadow's blur (ui-layer.md, section 5, rule 15).
     assert_eq!(std::mem::size_of::<Shape>(), 80);
-    assert_eq!(std::mem::size_of::<Cable>(), 64);
+    assert_eq!(std::mem::size_of::<Cable>(), 48);
     assert_eq!(std::mem::size_of::<Arc>(), 64);
     assert_eq!(std::mem::size_of::<Segment>(), 64);
     assert_eq!(std::mem::size_of::<Globals>(), 32);
@@ -103,8 +117,7 @@ fn builds_one_instance_per_item() {
             CableView {
                 from: (1, 0),
                 to: (2, 1),
-                signal_from: loom_style::SignalRole::Audio,
-                signal_to: loom_style::SignalRole::Audio,
+                signal: loom_style::SignalRole::Audio,
                 width: crate::CableWidth::Mono,
                 delayed: false,
             },
@@ -112,8 +125,7 @@ fn builds_one_instance_per_item() {
             CableView {
                 from: (1, 5),
                 to: (2, 0),
-                signal_from: loom_style::SignalRole::Audio,
-                signal_to: loom_style::SignalRole::Audio,
+                signal: loom_style::SignalRole::Audio,
                 width: crate::CableWidth::Mono,
                 delayed: false,
             },
@@ -271,8 +283,7 @@ fn installed_cable_widths_and_delay_dash_share_the_gpu_instance() {
         let cable = CableView {
             from: (1, 0),
             to: (2, 0),
-            signal_from: loom_style::SignalRole::Audio,
-            signal_to: loom_style::SignalRole::Audio,
+            signal: loom_style::SignalRole::Audio,
             width,
             delayed: true,
         };
@@ -463,8 +474,7 @@ fn the_scene_draws_patched_jacks_filled() {
     let cable = CableView {
         from: (1, 0),
         to: (2, 0),
-        signal_from: loom_style::SignalRole::Pitch,
-        signal_to: loom_style::SignalRole::Pitch,
+        signal: loom_style::SignalRole::Pitch,
         width: crate::CableWidth::Mono,
         delayed: false,
     };
@@ -671,14 +681,7 @@ fn a_cable_takes_its_width_from_the_style() {
     let mut style = loom_style::DARK;
     style.canvas.cable.width = 5.0;
     style.canvas.cable.min = 2.0;
-    let cable = Cable::new(
-        Point::ORIGIN,
-        Point::new(100.0, 0.0),
-        Color::WHITE,
-        Color::WHITE,
-        false,
-        &style,
-    );
+    let cable = Cable::new(Point::ORIGIN, Point::new(100.0, 0.0), Color::WHITE, false, &style);
     assert_eq!((cable.params[0], cable.params[2]), (5.0, 2.0));
     assert_eq!(cable.thin().params[0], 5.0 / 3.0);
 }
