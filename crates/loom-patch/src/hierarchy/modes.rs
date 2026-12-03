@@ -102,12 +102,26 @@ impl Hierarchy {
     /// to the member count, and off every other surface (sub-patches.md,
     /// The editor for modes). It is an exposed item of the Member module,
     /// named by its reserved level id ([`MEMBER_LID`]), so every surface
-    /// path works on it unchanged; the file never holds it.
+    /// path works on it unchanged; the file never holds it. A surface that
+    /// is right is not written, so it is not looked at again.
     pub fn refresh_member_entries(&mut self) {
-        for definition in self.definitions.values_mut() {
+        let mut stale = Vec::new();
+        for (key, definition) in self.definitions.iter() {
+            let wanted = (definition.modes.mode == Mode::Select)
+                .then(|| crate::panel::kinds::member_entry(definition.modes.members.len()));
+            let mut held = definition
+                .exposed
+                .iter()
+                .enumerate()
+                .filter(|(_, e)| e.module == MEMBER_LID);
+            if held.next() != wanted.as_ref().map(|entry| (0, entry)) || held.next().is_some() {
+                stale.push((key.clone(), wanted));
+            }
+        }
+        for (key, wanted) in stale {
+            let definition = self.definitions.get_mut(&key).expect("it was just read");
             definition.exposed.retain(|e| e.module != MEMBER_LID);
-            if definition.modes.mode == Mode::Select {
-                let entry = crate::panel::kinds::member_entry(definition.modes.members.len());
+            if let Some(entry) = wanted {
                 definition.exposed.insert(0, entry);
             }
         }

@@ -183,10 +183,19 @@ impl Hierarchy {
             })
             .collect();
         for (level, items) in items {
-            let Some(panel) = self.panel_mut(&level) else {
+            let Some(mut panel) = self.panel_at(&level).cloned() else {
                 continue;
             };
-            if panel.settle(&items).contains(&PanelRepair::Tall) {
+            let repairs = panel.settle(&items);
+            // Only a panel that changed is written: to borrow a definition
+            // to change is to say that it did, and then every surface is
+            // looked at again.
+            if self.panel_at(&level) != Some(&panel)
+                && let Some(saved) = self.panel_mut(&level)
+            {
+                *saved = panel;
+            }
+            if repairs.contains(&PanelRepair::Tall) {
                 let name = self.panel_name(&level);
                 self.panel_notes
                     .say(|| format!("{name} is now taller than {MAX_SIDE} rows."));

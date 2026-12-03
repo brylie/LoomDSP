@@ -609,3 +609,14 @@ fn the_front_panel_travels_with_the_file() {
     let patch = settled(&mut hierarchy, &mut controller);
     assert_eq!(patch.panel.unwrap().widgets.len(), 1);
 }
+
+/// A sync that changes no panel leaves the definitions as they are, so no
+/// surface is looked at again.
+#[test]
+fn a_sync_that_changes_no_panel_reads_no_surface_again() {
+    let (mut controller, mut hierarchy) = load(&Patch::from_ron(DESIGNED).unwrap());
+    hierarchy.sync(&mut controller).unwrap();
+    let read = hierarchy.surface_map(ModuleId(1));
+    hierarchy.sync(&mut controller).unwrap();
+    assert!(std::sync::Arc::ptr_eq(&read, &hierarchy.surface_map(ModuleId(1))));
+}
