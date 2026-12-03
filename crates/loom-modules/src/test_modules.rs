@@ -22,7 +22,7 @@ use loom_core::{
 use loom_rt::Smoothed;
 
 /// Every test module.
-pub static ALL: &[&ModuleDescriptor] = &[&PANEL, &READOUT, &LINEAR, &LOG, &STEPS, &SMOOTH, &VOICES];
+pub static ALL: &[&ModuleDescriptor] = &[&PANEL, &READOUT, &LINEAR, &LOG, &STEPS, &SMOOTH, &VOICES, &SHAPE];
 
 /// A bundle source and consumer for compiler, harness, and UI tests.
 pub static VOICES: ModuleDescriptor = ModuleDescriptor {
@@ -391,6 +391,67 @@ pub static READOUT: ModuleDescriptor = ModuleDescriptor {
     ],
     roles: &[],
 };
+
+/// Index of `cutoff` in [`SHAPE`].
+const SHAPE_CUTOFF: usize = SHAPE.param_index("cutoff").unwrap();
+/// Index of `steps` in [`SHAPE`].
+const SHAPE_STEPS: usize = SHAPE.param_index("steps").unwrap();
+/// Index of `choice` in [`SHAPE`].
+const SHAPE_CHOICE: usize = SHAPE.param_index("choice").unwrap();
+/// Index of `level` in [`SHAPE`].
+const SHAPE_LEVEL: usize = SHAPE.param_index("level").unwrap();
+
+/// `test.shape`: a read-only shape preview of one parameter of each mapping.
+/// Each quarter of the shape, from the left, is flat at one of them:
+/// `cutoff` over 20 000 Hz, `steps` over 10, `choice` over 2, and `level`.
+/// So a test reads what value the shape was drawn from. `choice` has no
+/// control on the tile. The output is silent.
+pub static SHAPE: ModuleDescriptor = ModuleDescriptor {
+    id: "test.shape",
+    version: 1,
+    name: "Test Shape",
+    category: "Test",
+    family: loom_core::Family::Interface,
+    description: "A shape preview of one parameter of each mapping, for tests.",
+    inputs: &[],
+    outputs: &[output("out", Polarity::Unipolar)],
+    params: &[
+        param("cutoff", 20.0, 20_000.0, 1_000.0, "Hz").logarithmic(),
+        param("steps", 0.0, 10.0, 2.0, "").integer(),
+        param("choice", 0.0, 2.0, 0.0, "").integer().choices(&["a", "b", "c"]),
+        param("level", 0.0, 1.0, 0.5, ""),
+    ],
+    role: ModuleRole::Dsp(|_| Box::new(TestShape)),
+    panel: Panel::new(
+        12,
+        8,
+        &[
+            Widget::shape(0, 0, 12, "out", "Shape", shape_sample),
+            Widget::knob(0, 5, "cutoff"),
+            Widget::knob(3, 5, "steps"),
+            Widget::knob(6, 5, "level"),
+        ],
+    ),
+    displays: &[],
+    roles: &[],
+};
+
+/// The shape of [`SHAPE`].
+fn shape_sample(params: &[f32], x: f32, _sample_rate: f32) -> f32 {
+    match x {
+        x if x < 0.25 => params[SHAPE_CUTOFF] / 20_000.0,
+        x if x < 0.5 => params[SHAPE_STEPS] / 10.0,
+        x if x < 0.75 => params[SHAPE_CHOICE] / 2.0,
+        _ => params[SHAPE_LEVEL],
+    }
+}
+
+/// [`SHAPE`]'s module: nothing to play.
+struct TestShape;
+
+impl Module for TestShape {
+    fn process(&mut self, _ctx: &ProcessContext<'_>, _io: &mut PortIo<'_>) {}
+}
 
 struct TestReadout {
     values: [f32; 4],

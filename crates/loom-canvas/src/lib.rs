@@ -48,8 +48,8 @@ mod trace;
 pub use budget::{Candidate, FrameBudget, Pace, SIMPLIFIED, SIMPLIFIED_WHY, SLICE, TICK};
 pub use camera::{Camera, MAX_ZOOM, MIN_ZOOM};
 pub use controls::{
-    ModulationMark, PanelValues, PartValue, Reading, WidgetValue, fader_bar_point, knob_range_ring, segment_centre,
-    xy_area, xy_edge_point,
+    ModulationMark, PanelValues, PartValue, Reading, WidgetValue, fader_bar_point, knob_range_ring, preview_distance,
+    segment_centre, xy_area, xy_edge_point,
 };
 pub use controls::{
     arrow_share, arrow_step, option_bounds, part_bounds, range_bar_point, range_handle_target, range_piece_step,

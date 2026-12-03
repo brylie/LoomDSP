@@ -2036,6 +2036,39 @@
           }
         }
       },
+      "live_shape_line": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "The width of its line at the live modulated values.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "rule"
+          }
+        }
+      },
+      "live_shape_dash": {
+        "$description": "That line's dash and the space after it.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 4, "unit": "px" },
+          "$description": "That line's dash and the space after it.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 3, "unit": "px" },
+          "$description": "That line's dash and the space after it.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
       "xy_bar_away": {
         "$type": "dimension",
         "$value": { "value": 4.25, "unit": "px" },
