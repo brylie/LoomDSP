@@ -46,10 +46,11 @@ impl SetNumber {
         }
         let value = value as f32;
         vec![match self {
-            Self::Param { module, index, spec } => Message::Inspector(crate::inspector::Message::Param {
+            // The value itself, not its place on the slider, which rounds.
+            Self::Param { module, index, spec } => Message::Inspector(crate::inspector::Message::ParamValue {
                 module: *module,
                 index: *index,
-                position: spec.normalize(value),
+                value: spec.clamp(value),
             }),
             Self::Depth(id) => Message::Modulation(crate::modulation::Message::Depth {
                 id: *id,

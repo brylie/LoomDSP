@@ -264,8 +264,20 @@ impl App {
                 position,
             } => {
                 if let Some(target) = self.control_target(module, widget, part) {
-                    let value = scene::control_value(target.kind, &target.spec, position);
+                    let known = self.known_values(&target);
+                    let value = scene::control_value(target.kind, &target.spec, position, &known);
                     self.set_param(target.module.0, target.index, value);
+                }
+            }
+            CanvasEvent::SetValue {
+                module,
+                widget,
+                part,
+                value,
+            } => {
+                if let Some(target) = self.control_target(module, widget, part) {
+                    // As sent, kept in range (ui-layer.md, section 7, rule 5).
+                    self.set_param(target.module.0, target.index, target.spec.clamp(value));
                 }
             }
             CanvasEvent::TypedValue { module, widget, text } => {

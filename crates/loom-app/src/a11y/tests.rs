@@ -413,12 +413,10 @@ fn tree_shows_tiles_and_controls() {
     let cutoff = node(&update, cutoff_node);
     assert_eq!(cutoff.role(), Role::Slider);
     assert_eq!(cutoff.label(), Some(shown.label.as_str()));
-    // The value is the parameter's own number, in its own range.
+    // The value is the parameter's own number, in its own range: a new module's
+    // default, to the last bit, with no trip through the knob's position.
     let spec = ui.app().control_target(module, knob, ControlPart::Main).unwrap().spec;
-    assert_eq!(
-        cutoff.numeric_value(),
-        Some(f64::from(spec.denormalize(shown.position)))
-    );
+    assert_eq!(cutoff.numeric_value(), Some(f64::from(spec.default)));
     assert_eq!(cutoff.min_numeric_value(), Some(f64::from(spec.min)));
     assert_eq!(cutoff.max_numeric_value(), Some(f64::from(spec.max)));
     assert_eq!(cutoff.value(), None, "the value is a number, so it can be stepped");
@@ -917,7 +915,7 @@ fn a_set_is_a_change_and_a_click_is_a_change_and_a_release() {
     );
     assert!(matches!(
         messages.as_slice(),
-        [Message::Canvas(CanvasEvent::SetControl { .. })]
+        [Message::Canvas(CanvasEvent::SetValue { .. })]
     ));
     let none = bare_messages_with(&app, &snapshot, &ids, &request(Action::Click, cutoff, None));
     assert!(none.is_empty(), "a knob cannot be clicked");
@@ -1034,8 +1032,8 @@ fn the_canvas_wakes_once_for_an_open_group() {
     );
 }
 
-/// SetValue takes a number in the parameter's own range and moves the
-/// knob to it, kept within the range.
+/// SetValue takes a number in the parameter's own range and sets it as it is,
+/// kept within the range.
 #[test]
 fn set_value_is_in_the_parameters_range_and_clamped() {
     let (app, module, knob) = app_with_filter();
@@ -1044,21 +1042,23 @@ fn set_value_is_in_the_parameters_range_and_clamped() {
     let set = |app: &App, value| bare_events(app, &request(Action::SetValue, cutoff, Some(value)));
     let at = |events: Vec<CanvasEvent>| match events.as_slice() {
         [
-            CanvasEvent::SetControl {
+            CanvasEvent::SetValue {
                 module: m,
                 widget,
-                position,
+                value,
                 part: ControlPart::Main,
             },
-        ] if *m == module && *widget == knob => *position,
+        ] if *m == module && *widget == knob => *value,
         other => panic!("expected one set, got {other:?}"),
     };
-    let middle = spec.denormalize(0.5);
-    assert!((at(set(&app, ActionData::NumericValue(f64::from(middle)))) - 0.5).abs() < 1e-4);
-    assert_eq!(at(set(&app, ActionData::NumericValue(f64::from(spec.max) * 4.0))), 1.0);
-    assert_eq!(at(set(&app, ActionData::NumericValue(f64::INFINITY))), 1.0);
-    assert_eq!(at(set(&app, ActionData::NumericValue(f64::NEG_INFINITY))), 0.0);
-    assert_eq!(at(set(&app, ActionData::NumericValue(-2.0))), 0.0);
+    assert_eq!(at(set(&app, ActionData::NumericValue(1_234.5))), 1_234.5);
+    assert_eq!(
+        at(set(&app, ActionData::NumericValue(f64::from(spec.max) * 4.0))),
+        spec.max
+    );
+    assert_eq!(at(set(&app, ActionData::NumericValue(f64::INFINITY))), spec.max);
+    assert_eq!(at(set(&app, ActionData::NumericValue(f64::NEG_INFINITY))), spec.min);
+    assert_eq!(at(set(&app, ActionData::NumericValue(-2.0))), spec.min);
     assert!(
         set(&app, ActionData::Value("loud".into())).is_empty(),
         "a knob takes a number"
@@ -1067,6 +1067,100 @@ fn set_value_is_in_the_parameters_range_and_clamped() {
         set(&app, ActionData::NumericValue(f64::NAN)).is_empty(),
         "NaN is not a value"
     );
+}
+
+/// The values a player is likely to set. Several do not come back from their
+/// place on a logarithmic control to the last bit.
+const EXACT_HZ: [f32; 10] = [
+    50.0, 100.0, 440.0, 500.0, 800.0, 1_000.0, 2_000.0, 5_000.0, 8_000.0, 12_000.0,
+];
+
+/// A screen reader's SetValue keeps the number it sent, to the last bit, on a
+/// tile's knob. It is told the same number back, and undo and redo keep it.
+#[test]
+fn set_value_on_a_tile_keeps_the_exact_number() {
+    let (mut ui, module, knob) = ui_with_filter();
+    let _ = tree(&mut ui);
+    let cutoff = widget_node(&mut ui, module, knob);
+    let index = ui.app().control_target(module, knob, ControlPart::Main).unwrap().index;
+    let stored = |ui: &crate::ui_test::Ui| {
+        let graph = ui.app().session.controller.graph();
+        graph.node(loom_core::ModuleId(module)).unwrap().params[index]
+    };
+    for hz in EXACT_HZ {
+        let set = request(Action::SetValue, cutoff, Some(ActionData::NumericValue(f64::from(hz))));
+        let now = ui.now();
+        act_at(&mut ui, set, now);
+        assert_eq!(stored(&ui), hz);
+        let update = tree(&mut ui);
+        assert_eq!(node(&update, cutoff).numeric_value(), Some(f64::from(hz)), "told {hz}");
+        ui.send(Message::Undo);
+        ui.send(Message::Redo);
+        assert_eq!(stored(&ui), hz, "after undo and redo");
+    }
+}
+
+/// SetValue at the ends of a range, at the default, and on each side of a whole
+/// number gives exactly that, on every one-number control of a tile: linear,
+/// logarithmic, and stepped.
+#[test]
+fn set_value_is_exact_at_the_ends_and_on_whole_numbers() {
+    let mut app = app_with_every_widget();
+    let filter = app.session.controller.add_module("loom.filter.svf").unwrap();
+    app.commit();
+    let (mut logarithmic, mut whole) = (0, 0);
+    let tiles = app.ui_snapshot().tiles;
+    for tile in &tiles {
+        for (index, widget) in tile.widgets.iter().enumerate() {
+            if widget.hidden || !["knob", "fader", "number"].contains(&widget.kind) {
+                continue;
+            }
+            let Some(target) = app.control_target(tile.id, index, ControlPart::Main) else {
+                continue;
+            };
+            let spec = target.spec;
+            let node = bare_widget_node(&app, tile.id, index);
+            let mut values = vec![(spec.min, spec.min), (spec.max, spec.max), (spec.default, spec.default)];
+            if spec.options.integer {
+                whole += 1;
+                let next = (spec.min + 1.0).min(spec.max);
+                values.extend([(next, next), (next + 0.2, next), (next - 0.2, next)]);
+            }
+            logarithmic += usize::from(spec.options.mapping == loom_core::ParamMapping::Logarithmic);
+            for (sent, expected) in values {
+                let set = request(Action::SetValue, node, Some(ActionData::NumericValue(f64::from(sent))));
+                for event in bare_events(&app, &set) {
+                    let _ = app.send(Message::Canvas(event));
+                }
+                let graph = app.session.controller.graph();
+                let stored = graph.node(target.module).unwrap().params[target.index];
+                let name = format!("tile {} {}", tile.id, widget.label);
+                assert_eq!(stored, spec.clamp(expected), "{name}: sent {sent}");
+            }
+        }
+    }
+    assert!(tiles.iter().any(|t| t.id == filter.0), "the filter is on the canvas");
+    assert!(logarithmic > 0 && whole > 0, "{logarithmic} logarithmic, {whole} whole");
+}
+
+/// The same from the inspector's slider.
+#[test]
+fn set_value_in_the_inspector_keeps_the_exact_number() {
+    let (mut app, module, knob) = app_with_filter();
+    let target = app.control_target(module, knob, ControlPart::Main).unwrap();
+    let set = crate::panel_actions::SetNumber::Param {
+        module,
+        index: target.index,
+        spec: target.spec,
+    };
+    for hz in EXACT_HZ {
+        for message in set.messages(f64::from(hz)) {
+            let _ = app.send(message);
+        }
+        let graph = app.session.controller.graph();
+        assert_eq!(graph.node(target.module).unwrap().params[target.index], hz);
+    }
+    let _ = app.send(Message::SliderReleased);
 }
 
 /// A click turns a toggle over, and presses a button.

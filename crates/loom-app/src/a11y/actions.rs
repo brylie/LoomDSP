@@ -72,15 +72,36 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
         Some((_, next)) if part == ControlPart::Second && next != second => set(part, next),
         _ => Vec::new(),
     };
-    // The number a screen reader sent, as a position on the control. NaN
-    // has no place on a control, and clamping would pass it on.
-    let sent = |spec: Option<&loom_core::ParamSpec>| match request.number {
-        Some(v) if !v.is_nan() => Some(match spec {
-            Some(spec) => spec.normalize(v as f32),
-            None => (v as f32).clamp(0.0, 1.0),
-        }),
-        _ => None,
-    };
+    // The events that set a part to the number a screen reader sent. NaN has
+    // no place on a control, and clamping would pass it on. A number in the
+    // parameter's units goes in as it is, since its place on the control rounds.
+    // `stop` is a range handle's place, the other's, and whether it is the high
+    // one: a handle stops at the other. One that reaches the other goes in as a
+    // place, which gives it the other's exact value: two numbers can share a
+    // place, and the number sent could then be a rounding step past the other.
+    let set_sent =
+        |widget: usize, part: ControlPart, spec: Option<&loom_core::ParamSpec>, stop: Option<(f32, f32, bool)>| {
+            let Some(number) = request.number.filter(|v| !v.is_nan()).map(|v| v as f32) else {
+                return Vec::new();
+            };
+            let place = spec.map_or_else(|| number.clamp(0.0, 1.0), |spec| spec.normalize(number));
+            let position = stop.map_or(place, |(own, other, high)| stop_at(place, own, other, high));
+            let reaches_other = stop.is_some_and(|(_, other, _)| position == other);
+            vec![match spec {
+                Some(spec) if position == place && !reaches_other => CanvasEvent::SetValue {
+                    module,
+                    widget,
+                    value: spec.clamp(number),
+                    part,
+                },
+                _ => CanvasEvent::SetControl {
+                    module,
+                    widget,
+                    position,
+                    part,
+                },
+            }]
+        };
     let one_number = matches!(
         detail.kind,
         WidgetViewKind::Knob { .. } | WidgetViewKind::Fader { .. } | WidgetViewKind::Number { .. }
@@ -144,7 +165,7 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
                 } else {
                     twin_detail.main.as_ref()
                 };
-                sent(spec).map(set_twin).unwrap_or_default()
+                set_sent(twin, part, spec, None)
             }
             _ => Vec::new(),
         };
@@ -155,9 +176,9 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
         {
             step(ControlPart::Main, request.action == Action::Increment)
         }
-        (Action::SetValue, Piece::Whole) if one_number => sent(detail.main.as_ref())
-            .map(|position| set(ControlPart::Main, position))
-            .unwrap_or_default(),
+        (Action::SetValue, Piece::Whole) if one_number => {
+            set_sent(index, ControlPart::Main, detail.main.as_ref(), None)
+        }
         (Action::Increment | Action::Decrement, Piece::Main | Piece::Second) if two_numbers => {
             let part = if piece == Piece::Main {
                 ControlPart::Main
@@ -169,30 +190,14 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
         // A range's handles do not pass each other: each stops at the
         // other, from the side it is on now. A typed value can leave low
         // above high, and then low stays above.
-        (Action::SetValue, Piece::Main) if two_numbers => sent(detail.main.as_ref())
-            .map(|position| {
-                set(
-                    ControlPart::Main,
-                    if range {
-                        stop_at(position, main, second, false)
-                    } else {
-                        position
-                    },
-                )
-            })
-            .unwrap_or_default(),
-        (Action::SetValue, Piece::Second) if two_numbers => sent(detail.second.as_ref())
-            .map(|position| {
-                set(
-                    ControlPart::Second,
-                    if range {
-                        stop_at(position, second, main, true)
-                    } else {
-                        position
-                    },
-                )
-            })
-            .unwrap_or_default(),
+        (Action::SetValue, Piece::Main) if two_numbers => {
+            let stop = range.then_some((main, second, false));
+            set_sent(index, ControlPart::Main, detail.main.as_ref(), stop)
+        }
+        (Action::SetValue, Piece::Second) if two_numbers => {
+            let stop = range.then_some((second, main, true));
+            set_sent(index, ControlPart::Second, detail.second.as_ref(), stop)
+        }
         (Action::Click, Piece::Whole) if matches!(detail.kind, WidgetViewKind::Toggle) => {
             set(ControlPart::Main, if main >= 0.5 { 0.0 } else { 1.0 })
         }

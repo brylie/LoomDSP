@@ -189,7 +189,7 @@ fn dragging_an_off_assignment_keeps_the_live_dot() {
 
 #[test]
 fn halfway_up_the_cutoff_knob_is_632_hz() {
-    let value = control_value(WidgetKind::Knob, &CUTOFF, 0.5);
+    let value = control_value(WidgetKind::Knob, &CUTOFF, 0.5, &[]);
     assert!((value - 632.46).abs() < 0.1, "{value}");
     let back = control_position(WidgetKind::Knob, &CUTOFF, value);
     assert!((back - 0.5).abs() < 1e-4);
@@ -528,13 +528,13 @@ fn no_built_in_tile_text_is_cut_or_overlaps() {
 #[test]
 fn toggles_and_radio_buttons_use_whole_values() {
     let on = param("on", 0.0, 1.0, 0.0, "").integer();
-    assert_eq!(control_value(WidgetKind::Toggle, &on, 1.0), 1.0);
+    assert_eq!(control_value(WidgetKind::Toggle, &on, 1.0, &[]), 1.0);
     assert_eq!(control_position(WidgetKind::Toggle, &on, 1.0), 1.0);
     let slope = param("slope", 1.0, 4.0, 1.0, "").integer();
     let radio = WidgetKind::Radio;
-    assert_eq!(control_value(radio, &slope, 2.0), 3.0);
+    assert_eq!(control_value(radio, &slope, 2.0, &[]), 3.0);
     assert_eq!(control_position(radio, &slope, 3.0), 2.0);
-    assert_eq!(control_value(radio, &slope, 9.0), 4.0);
+    assert_eq!(control_value(radio, &slope, 9.0, &[]), 4.0);
 }
 
 #[test]

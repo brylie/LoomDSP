@@ -1223,10 +1223,8 @@ fn a_double_click_on_a_slider_resets_its_parameter() {
         .node(loom_core::ModuleId(4))
         .unwrap()
         .params[index];
-    assert!(
-        (stored - default).abs() < 1e-3,
-        "stored {stored}, the default {default}"
-    );
+    // Exactly: a trip through the slider's place would bend 1000 Hz.
+    assert_eq!(stored, default);
 }
 
 /// A slider on an exposed row stores the value the row shows: its

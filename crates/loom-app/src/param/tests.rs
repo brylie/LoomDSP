@@ -190,3 +190,57 @@ fn odd_spans_give_a_short_string() {
     };
     assert_eq!(format(&flat, 0.5), "0.500", "a span of 0 uses today's rules");
 }
+
+/// A position that is exactly a known value's own gives that value, and any
+/// other gives what the mapping gives. The ends give the bounds.
+#[test]
+fn a_known_values_place_gives_that_value() {
+    let spec = ParamSpec {
+        name: "cutoff",
+        label: "Cutoff",
+        description: "A test parameter.",
+        min: 20.0,
+        max: 20_000.0,
+        default: 1_000.0,
+        unit: "Hz",
+        options: loom_core::ParamOptions::DEFAULT,
+    }
+    .logarithmic();
+    for hz in [50.0, 100.0, 800.0, 1_000.0, 12_000.0] {
+        assert_eq!(value_at(&spec, spec.normalize(hz), &[440.0, hz]), hz);
+    }
+    assert_eq!(value_at(&spec, 0.25, &[1_000.0]), spec.denormalize(0.25));
+    // Out of range, so it sits at the end, where the bound wins.
+    assert_eq!(value_at(&spec, 1.0, &[30_000.0]), 20_000.0);
+    assert_eq!(value_at(&spec, 0.0, &[1.0]), 20.0);
+}
+
+/// A value one rounding step under a round number shows and says what the round
+/// number does.
+#[test]
+fn a_value_a_rounding_step_low_reads_as_the_round_one() {
+    let seconds = ParamSpec {
+        name: "time",
+        label: "Time",
+        description: "A test parameter.",
+        min: 0.001,
+        max: 2_000.0,
+        default: 0.5,
+        unit: "s",
+        options: loom_core::ParamOptions::DEFAULT,
+    }
+    .logarithmic();
+    for round in [1.0f32, 100.0, 1_000.0] {
+        assert_eq!(format(&seconds, round.next_down()), format(&seconds, round));
+        assert_eq!(spoken_value(&seconds, round.next_down()), spoken_value(&seconds, round));
+    }
+    let level = ParamSpec {
+        min: 0.0,
+        max: 2.0,
+        unit: "",
+        options: loom_core::ParamOptions::DEFAULT,
+        ..seconds
+    }
+    .decibels();
+    assert_eq!(spoken_value(&level, 0.25f32.next_up()), 0.25);
+}

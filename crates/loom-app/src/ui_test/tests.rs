@@ -1425,7 +1425,7 @@ fn a_fader_sets_a_float_value_and_takes_an_assignment() {
     assert_eq!(kind, loom_core::WidgetKind::Fader { vertical: true });
     let position = crate::scene::control_position(kind, &spec, 1_000.0);
     assert!(position > 0.0 && position < 1.0, "through the logarithmic mapping");
-    let value = crate::scene::control_value(kind, &spec, position);
+    let value = crate::scene::control_value(kind, &spec, position, &[]);
     assert!((value - 1_000.0).abs() < 0.5, "{value}");
     assert!(kind.takes_modulation());
     assert!(kind.has_range());

@@ -115,6 +115,19 @@ pub enum CanvasEvent {
     AssignCancel,
     /// Delete modules.
     Delete(Vec<u32>),
+    /// Set a control on a module's panel to a value, as a screen reader's
+    /// SetValue does. A value goes in as it is, so it is not bent by a trip
+    /// through the knob's position, which rounds.
+    SetValue {
+        /// Module ID.
+        module: u32,
+        /// Index in the module's panel widgets.
+        widget: usize,
+        /// The new value, in the parameter's own units.
+        value: f32,
+        /// Which of the control's values this sets.
+        part: ControlPart,
+    },
     /// Set a control on a module's panel. `position` is the knob position
     /// from 0 to 1, 0 or 1 for a toggle, or the option index for radio
     /// buttons. A button reports [`CanvasEvent::ButtonPressed`] instead.

@@ -306,6 +306,22 @@ impl App {
         self.set_param(module, index, value);
     }
 
+    /// The values a canvas control can return to exactly: the one it has, its
+    /// default, and for a range, the other handle's, where it stops.
+    pub(crate) fn known_values(&self, target: &crate::surface::ControlTarget) -> Vec<f32> {
+        let mut known = vec![target.spec.default];
+        if let Some(node) = self.session.controller.graph().node(target.module) {
+            let partner = node.descriptor.range_partner(target.index);
+            known.extend(
+                [Some(target.index), partner]
+                    .into_iter()
+                    .flatten()
+                    .map(|i| node.params[i]),
+            );
+        }
+        known
+    }
+
     /// Selects a parameter's control range, as one undo step. A smaller
     /// range clamps the value into it, a wider one keeps it (control-ranges.md,
     /// rule 6). The commit puts the bounds into the schedule for modulation
