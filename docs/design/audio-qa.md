@@ -3,12 +3,12 @@
 Tools that let tests, scripts, and QA agents check what the app actually plays, so safety checks on the final output do not depend on a person listening.
 
 - **Kind:** living specification.
-- **Status:** Stepped test output, Recording the whole run, and `loom analyze`: Implemented. Agreed and built in [#320](https://github.com/brylie/LoomDSP/pull/320). Device capture: Implemented. Agreed and built in the pull request that adds `loom capture`. Virtual MIDI controllers: agreed and built for [#26](https://github.com/brylie/LoomDSP/issues/26); run on macOS, not yet on Linux. Measuring DC (the low-pass DC): Implemented. Agreed by Brylie on 2026-11-27 and built for [#789](https://github.com/brylie/LoomDSP/issues/789).
+- **Status:** Stepped test output, Recording the whole run, and `loom analyze`: Implemented. Agreed and built in [#320](https://github.com/brylie/LoomDSP/pull/320). Device capture: Implemented. Agreed and built in the pull request that adds `loom capture`. Virtual MIDI controllers: agreed and built for [#26](https://github.com/brylie/LoomDSP/issues/26); run on macOS, not yet on Linux. Measuring DC (the low-pass DC): Implemented. Agreed by Brylie on 2026-11-27 and built for [#789](https://github.com/brylie/LoomDSP/issues/789). Offline render: Implemented. Agreed and built in the pull request that adds the section.
 - **Decision behind it:** None. It builds on [output safety](output-safety.md) (ADR-0019), the [control channel](control-channel.md), and the `devices::Host` trait from the [preferences spec](preferences.md).
 - **Use case and requirements:** Developer tooling. It protects UC3 (perform live), FR-PERF-08, NFR-SND-02, and NFR-SND-03 by testing them in the app, not only in the engine.
 - **Background:** [Output safety explainer](../learn/output-safety.md).
 - **Issues:** Virtual MIDI controllers come from the manual check of [#26](https://github.com/brylie/LoomDSP/issues/26) (MIDI inputs on and off). Stepped test output [#318](https://github.com/brylie/LoomDSP/issues/318), Recording the whole run [#319](https://github.com/brylie/LoomDSP/issues/319), `loom analyze` [#317](https://github.com/brylie/LoomDSP/issues/317). Comes from [#200](https://github.com/brylie/LoomDSP/issues/200) (the listening checks for output safety). Related: [#130](https://github.com/brylie/LoomDSP/issues/130) (a meter or warning for the final output).
-- **Code:** stepped output: `AudioOutput::stepped` and `Tape` in `crates/loom-host-desktop/src/stepped.rs`, offered by the fake host in `crates/loom-app/src/devices.rs`. App tests: `crates/loom-app/src/qa_tests.rs`. Recording: `Recorder` in `crates/loom-host-desktop/src/record.rs`, owned by `settings::Rig`. Measurements: the `loom-analysis` crate, `crates/loom-analysis/src/lib.rs`. `loom analyze`: `crates/loom-cli/src/analyze.rs`, tests in `crates/loom-cli/tests/analyze.rs`. Capture: `Capture` in `crates/loom-host-desktop/src/capture.rs`, its loopback tests in `crates/loom-host-desktop/src/device_tests.rs`, and `loom capture` in `crates/loom-cli/src/capture.rs`, tests in `crates/loom-cli/tests/capture.rs`. Virtual MIDI: `VirtualController` in `crates/loom-host-desktop/src/virtual_midi.rs`, `loom midi-port` in `crates/loom-cli/src/midi_port.rs`, the fake host's `real_midi` option in `crates/loom-app/src/devices.rs`, and the ignored tests `closing_a_real_input_releases_its_held_notes` (`loom-host-desktop`) and `turning_a_real_input_off_releases_its_notes_and_is_saved` (`loom-app`, `settings.rs`).
+- **Code:** stepped output: `AudioOutput::stepped` and `Tape` in `crates/loom-host-desktop/src/stepped.rs`, offered by the fake host in `crates/loom-app/src/devices.rs`. App tests: `crates/loom-app/src/qa_tests.rs`. Recording: `Recorder` in `crates/loom-host-desktop/src/record.rs`, owned by `settings::Rig`. Measurements: the `loom-analysis` crate, `crates/loom-analysis/src/lib.rs`. `loom analyze`: `crates/loom-cli/src/analyze.rs`, tests in `crates/loom-cli/tests/analyze.rs`. Capture: `Capture` in `crates/loom-host-desktop/src/capture.rs`, its loopback tests in `crates/loom-host-desktop/src/device_tests.rs`, and `loom capture` in `crates/loom-cli/src/capture.rs`, tests in `crates/loom-cli/tests/capture.rs`. Offline render: `crates/loom-cli/src/render.rs`, tests in `crates/loom-cli/tests/render.rs`. Virtual MIDI: `VirtualController` in `crates/loom-host-desktop/src/virtual_midi.rs`, `loom midi-port` in `crates/loom-cli/src/midi_port.rs`, the fake host's `real_midi` option in `crates/loom-app/src/devices.rs`, and the ignored tests `closing_a_real_input_releases_its_held_notes` (`loom-host-desktop`) and `turning_a_real_input_off_releases_its_notes_and_is_saved` (`loom-app`, `settings.rs`).
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->
@@ -223,6 +223,12 @@ loom-app examples/patches/subtractive.ron   # terminal 3, started after the port
 
 **How the app sees a virtual port.** As any other MIDI input, by its full name. The app reads the list of inputs when it starts and when the Preferences window opens, and opens inputs only at start. So a port must exist before the app starts. A port created later shows in the Preferences list when the window is next opened, and a check box turned on there opens it. A port removed while the app runs is like a controller unplugged: nothing plays from it, and there is no hot-plugging yet (FR-MIDI-08).
 
+### Offline render
+
+`loom render PATCH -o FILE` plays a patch into a WAV file faster than real time (FR-GRAPH-06). `--note` gives the notes, which play one after another, and `--block` the buffer size, which does not change the result.
+
+The engine's MIDI queue holds 1024 events. When more than that fall in one buffer, the command stops before it creates the file, so an older file stays as it was. It exits with status 1 and says what helps: a smaller `--block`, or fewer notes at once when one frame alone has too many events (rule 14).
+
 ## Rules
 
 1. **Time in the stepped output is counted in frames, never in wall-clock time.** A stop that waits for silence waits a number of frames. *Why:* the same test then gives the same tape on a fast laptop and a busy CI machine, and it needs no sleeps.
@@ -238,6 +244,7 @@ loom-app examples/patches/subtractive.ron   # terminal 3, started after the port
 11. **Capture never waits on the audio thread** (device capture). Its input callback only pushes into a ring, as `--record` does. *Why:* real-time safety (hard rule 1), and a slow callback could itself drop input.
 12. **A virtual controller goes through the same MIDI code as hardware** (virtual MIDI). The app does not know or check that a port is virtual. *Why:* the point is to test the real path. A special case in the app would test something else.
 13. **Tests that use virtual ports open only their own ports** (virtual MIDI). Their port names hold the process ID, and the fake host opens only inputs whose names contain it. *Why:* a test must not grab, or play into, the developer's real controllers, and two test runs at once must not see each other's ports.
+14. **`loom render` never loses a note silently** (offline render). It counts the events in each buffer before it starts, note offs included. *Why:* a full queue drops a note on and plays a note off late, so the file would depend on the buffer size (hard rule 2), and nothing would say that notes are missing. A live engine cannot stop, so there the queue drops the event and counts it.
 
 ## Acceptance criteria
 
@@ -290,6 +297,12 @@ Each is a `loom-app` test that uses the stepped output, through `App::new` and `
 - [x] `loom midi-port` reads the lines in the table, skips a bad line with a message that has its line number, and releases held notes at the end of input. The parser has unit tests that run everywhere, Windows included.
 - [ ] Where virtual ports are not available, `loom midi-port` exits with status 2 and says why.
 - [x] Part 5 of the [manual check for #26](../dev/manual-checks/issue-26-devices.md) uses `loom midi-port` on macOS and Linux, and two controllers only on Windows.
+
+### Offline render
+
+- [x] Given more MIDI events in one buffer than the queue holds, `loom render` exits with status 1, names the numbers, and leaves an older file as it was.
+- [x] Given exactly as many as it holds, the file is bit-identical to one rendered with small buffers.
+- [x] The message advises a smaller `--block` only when that helps, and a note off on a full queue is refused, not played late (unit tests).
 
 ### Manual
 

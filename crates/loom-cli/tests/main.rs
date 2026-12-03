@@ -8,3 +8,4 @@ mod analyze;
 mod capture;
 mod check;
 mod midi_port;
+mod render;
