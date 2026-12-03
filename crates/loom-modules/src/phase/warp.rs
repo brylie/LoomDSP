@@ -91,13 +91,13 @@ pub static WARP: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(PhaseWarp::new(config))),
     panel: Panel::new(
         12,
-        10,
+        11,
         &[
             Widget::shape(0, 0, 12, "phase", "Curve", |params, x, _| warp_preview(params, x)),
-            Widget::select(3, 5, "shape"),
-            Widget::knob(0, 7, "amount"),
-            Widget::readout(4, 7, 3, "quarter"),
-            Widget::readout(8, 7, 3, "three_quarters"),
+            Widget::select(3, 6, "shape"),
+            Widget::knob(1, 8, "amount"),
+            Widget::readout(5, 8, 3, "quarter"),
+            Widget::readout(8, 8, 3, "three_quarters"),
         ],
     ),
     displays: &[

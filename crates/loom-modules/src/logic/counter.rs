@@ -90,7 +90,7 @@ pub static COUNTER: ModuleDescriptor = ModuleDescriptor {
         4,
         &[
             Widget::number(0, 0, "steps"),
-            Widget::readout(5, 0, 3, "step"),
+            Widget::readout(6, 0, 3, "step"),
             Widget::select(0, 2, "first"),
             Widget::light(6, 2, "wrapped"),
         ],
