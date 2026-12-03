@@ -54,27 +54,27 @@ Before is fe46f3f2, after is c3624e09, with the same bench file.
 
 "No hold" is c3624e09 with `hold_finite` returning its input. The old pair is ad9a8575 and ea759cdd, the commit that added the holds.
 
-| Case | No hold (ns) | Hold (ns) | Change | Old: before (ns) | Old: after (ns) |
-|---|---:|---:|---:|---:|---:|
-| finite / add | 156.0 | 187.8 | +20% | 153.4 | 182.8 |
-| finite / multiply | 155.9 | 177.4 | +14% | 168.5 | 186.3 |
-| finite / mixer | 270.1 | 613.1 | +127% | 278.2 | 626.3 |
-| patch / polysynth-large.ron | 3,550.0 | 3,698.7 | +4.2% | | |
+| Case | No hold (ns) | Hold (ns) | Change | Instructions per sample | Old: before (ns) | Old: after (ns) |
+|---|---:|---:|---:|---:|---:|---:|
+| finite / add | 156.0 | 187.8 | +20% | +851 (+93%) | 153.4 | 182.8 |
+| finite / multiply | 155.9 | 177.4 | +14% | +850 (+93%) | 168.5 | 186.3 |
+| finite / mixer | 270.1 | 613.1 | +127% | +4,001 (+73%) | 278.2 | 626.3 |
+| patch / polysynth-large.ron | 3,550.0 | 3,698.7 | +4.2% | +4,545 (+8.7%) | | |
 
 A hold costs about 0.4 to 0.6 ns for each Add or Multiply, and about 6.9 ns for each Mixer with four inputs. In `polysynth-large.ron` all the holds together cost 148.7 ns per sample, 0.71% of the budget. The old pair's first run landed in two speed groups; the table has the rerun, and the gaps were the same.
 
-**Decision: the holds stay as they are.** The rule was to change the code only if holding costs more than 10% of a module's time **and** more than 1% of the budget in `polysynth-large.ron`. The first holds for all three modules. The second does not. The Mixer is where to start if a larger patch crosses it.
+**Decision: the holds stay as they are.** The rule was to change the code only if holding costs more than 10% of a module's time **and** more than 1% of the budget in `polysynth-large.ron`. All three modules pass the first limit. The second is not reached. The Mixer is where to start if a larger patch crosses it.
 
 ## State keys (#452)
 
 Before is e7b6f406, after is c840fa21, with the same bench file.
 
-| Case | Before (ns) | After (ns) | Change |
-|---|---:|---:|---:|
-| feedback / add / chain / 1 | 19.61 | 19.65 | +0.2% |
-| feedback / add / chain / 10 | 49.64 | 49.50 | -0.3% |
-| feedback / add / chain / 50 | 181.87 | 182.04 | +0.1% |
-| patch / modulation.ron | 93.99 | 93.99 | 0.0% |
-| patch / polysynth-large.ron | 3,758.3 | 3,757.9 | 0.0% |
+| Case | Before (ns) | After (ns) | Change | Instructions per sample |
+|---|---:|---:|---:|---:|
+| feedback / add / chain / 1 | 19.61 | 19.65 | +0.2% | -1 |
+| feedback / add / chain / 10 | 49.64 | 49.50 | -0.3% | 0 |
+| feedback / add / chain / 50 | 181.87 | 182.04 | +0.1% | 0 |
+| patch / modulation.ron | 93.99 | 93.99 | 0.0% | -1 |
+| patch / polysynth-large.ron | 3,758.3 | 3,757.9 | 0.0% | +17 (0.03%) |
 
 No difference beyond the noise. The keys are compared only at a schedule swap.
