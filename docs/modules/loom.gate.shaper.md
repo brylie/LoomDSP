@@ -40,7 +40,7 @@ Gives each gate a set length, delays it, or both. It also fires when the gate st
 
 ## Panel
 
-14 by 8 grid units.
+14 by 9 grid units.
 
 - Select: **Length mode** (`length_mode`)
 - Light: **Gate** (`gate`): Lit while the shaped gate is high, and for a moment after.
