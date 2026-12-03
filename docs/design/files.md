@@ -63,7 +63,7 @@ New, Open, closing the window, and quitting from the OS menu all ask when there 
 > Your changes will be lost if you do not save them.
 > **[Save]  [Don't Save]  [Cancel]**
 
-Agreed, and not built yet: **Open asks last.** The player chooses the file first. The app reads it, [looks at its audio](module-data.md#before-a-patch-opens), and asks about large audio. Only then, just before the patch is replaced, it asks **Save changes to "Song.ron" before opening "Choir.ron"?** A file that cannot open, and one the player does not open after all, never costs a save. This holds for Open, Recent, Your patches, and a dropped file. New, closing the window, and quitting ask at once. *Why both names:* the player has just chosen a file, and a question about another one alone would surprise.
+Agreed, and not built yet: **Open asks last.** The player chooses the file first. The app reads it, [looks at its audio](module-data.md#before-a-patch-opens), and asks about large audio. Only then, just before the patch is replaced, it asks **Save changes to "Song.ron" before opening "Choir.ron"?** A file that cannot open, and one the player does not open after all, never costs a save. This holds for Open, Recent, Your patches, an example, and a dropped file. New, closing the window, and quitting ask at once. *Why both names:* the player has just chosen a file, and a question about another one alone would surprise.
 
 - **Save:** saves (with Save As for an untitled patch), then continues. If the save fails or its dialog is cancelled, the app stays and nothing is lost.
 - **Don't Save:** continues without saving.
@@ -128,7 +128,7 @@ Failures show in a message inside the window with the reason and one **OK** butt
 | Open: larger than 64 MB | Could not open the patch: <path>: the file is larger than 64 MB. The current patch is unchanged. *Why a limit:* audio is in files of its own, so a patch is text only. |
 | Open: opens, but would be larger than 64 MB when saved | The patch opens, and a warning says: the patch is too large to save, because its file would be larger than 64 MB. Make it smaller to save your changes. *Why it can happen:* a file can be written shorter than the app writes it. |
 | Open: audio past a hard limit, or a look at it that takes more than 30 seconds (not built yet) | Could not open "<name>": <the reason>. The current patch is unchanged. The reasons are in [module data](module-data.md#limits). |
-| Save: audio files larger than 512 MB (not built yet) | Could not save "<name>": its audio files would be larger than 512 MB. Your changes are not saved. [Module data](module-data.md#limits) says when. |
+| Save: audio files larger than 512 MB (not built yet) | Could not save "<name>": its audio files would be larger than 512 MB. Your changes are not saved. Remove some audio, then save again. [Module data](module-data.md#limits) says when. |
 | Save: larger than 64 MB | Could not save "<name>": its file would be larger than 64 MB. Your changes are not saved. The size is checked before any audio is written. Autosave has [its own message](autosave.md#when-a-write-fails). *Why:* what is saved must open again. |
 | Save: cannot write | Could not save "<name>": <system reason>. Your changes are not saved. |
 

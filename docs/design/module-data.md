@@ -228,15 +228,15 @@ A save waits when it has to write an audio file. That is so after a load, for a 
 5. **Audio whose load has not ended** is not waited for. The patch keeps the name, or the empty slot, that it has.
 6. **A draft that is typed** during the wait is not in the file, and the patch stays unsaved for it. But when New, Open, or Quit waits for the save, each draft commits at the write, as at any Save. One that cannot commit stops the save and what waits for it, and has the focus ([files](files.md#asking-before-losing-work)).
 7. **A second Save joins the first,** also when the first is a Save As. A patch with no name opens no second dialog then. **A Save As takes the place of the first** once its file is chosen, and New, Open, or Quit that waited for the first goes on after it. Cancel in its dialog leaves the first as it is. The title, the current file, and Recent change at the write.
-8. **New, Open, and Quit that the player chose with Save** wait: `Saving Song.ron, then quitting`, `Saving Song.ron, then opening "Choir.ron"`, `Saving Song.ron, then opening a new patch`. When the file is not chosen yet, it is `then opening a patch`, and for an example, `then opening an example`. When the save fails they do not go on, and the message ends with `LoomDSP did not quit.`, `"Choir.ron" was not opened.`, `No new patch was opened.`, `No patch was opened.`, or `The example was not opened.` While a question is open they do not go on.
-9. **New, Open, or Quit during the wait** asks about unsaved changes, also when the patch has none: a save that waits counts as unsaved for this question. The title shows no mark for it. *Why:* a Save As to a USB stick would be lost without a word. Save waits for the save that is under way, and then goes on. Don't Save stops the work between two blocks, writes nothing, and goes on at once. The work deletes its temporary files, and a folder it made for them, unless another save has files there: then the last one deletes it. Quit gives it up to 2 seconds for that, as it gives [autosave](autosave.md). After that, or after a crash, they can stay. Cancel goes back to the patch, and the save goes on, without what waited for it. A file picked in an Open dialog that was open before the save asks in the same way.
+8. **New, Open, and Quit that the player chose with Save** wait: `Saving Song.ron, then quitting`, `Saving Song.ron, then opening "Choir.ron"`, `Saving Song.ron, then opening a new patch`. For an example, it is `then opening an example`. When the file is not chosen yet, it is `then opening a patch` (not built yet: Open chooses its file first, so this and `No patch was opened.` go). When the save fails they do not go on, and the message ends with `LoomDSP did not quit.`, `"Choir.ron" was not opened.`, `No new patch was opened.`, `No patch was opened.`, or `The example was not opened.` While a question is open they do not go on.
+9. **New, Open, or Quit during the wait** asks about unsaved changes, also when the patch has none: a save that waits counts as unsaved for this question. The title shows no mark for it. *Why:* a Save As to a USB stick would be lost without a word. Save waits for the save that is under way, and then goes on. Don't Save stops the work between two blocks, writes nothing, and goes on at once. The work deletes its temporary files, and a folder it made for them, unless another save has files there: then the last one deletes it. Quit gives it up to 2 seconds for that, as it gives [autosave](autosave.md). After that, or after a crash, they can stay. Cancel goes back to the patch, and the save goes on, without what waited for it. A file picked in an Open dialog that was open before the save asks in the same way. Not built yet: Open asks only in [step 5](#before-a-patch-opens), so a dialog that was open before the save is no special case.
 10. **A save that fails** leaves the old file and its audio, and the patch as unsaved as it was. No room on the disk is one reason, and no memory for a sound is another. `LoomDSP could not make the file` says that the audio could not be turned into FLAC, and not that the disk failed.
 11. **A Save As whose file changed** since it was chosen, or that came up there meanwhile, fails, and so does a Save to library to a file that was chosen: `Could not save "Song.ron": it changed on the disk meanwhile. Save again.` *Why:* the player agreed to replace another file, or none. A file that this app wrote there meanwhile is no change for the saves that were asked for after it. A save to the library that was asked for before it fails in the same way, also when its file was not chosen, as that of a linked item. *Why:* older work must not replace newer work without a word.
 
 - **A file that another program changed** is never replaced or deleted. This patch's audio gets a file with the next free number: `Saved Song.ron. Another program changed a-6-table.1.flac, so this patch keeps its audio in a-6-table.2.flac.` For several: `Another program changed 2 audio files, so this patch keeps its audio in new files.`
 - **A missing file** is written again: `Saved Song.ron. a-6-table.1.flac was missing, so it was written again.` For several: `2 audio files were missing, so they were written again.` With both, the sentence on changed files is first.
 - **On Save As,** nothing is said of a missing or changed file in the old folder. *Why:* the new folder has all of the audio, and the old one is not touched.
-- **Save to library** waits in the same way: `Saving Voice`. It writes the sub-patch as it was at the press, and the app keeps its records of files apart from those of the patch. It goes after a save of the patch that waits already, and several go in the order of the presses. A save of the patch that comes later does not wait for it. New and Open do not stop it, and Quit waits for it: `Saving Voice, then quitting`. A second Quit meanwhile asks: **"Voice" is still being saved to the library. Quit anyway?** with **[Cancel]  [Quit anyway]**, and the focus on Cancel, which also takes back the Quit. The question names the sub-patch that is being saved now. It closes by itself when the last save has ended, and when Quit is taken back. A Quit that waited asks about unsaved changes again when the patch changed meanwhile. Another patch takes it back: one that New, Open, or a restore put in its place, and one that Open starts to [check](#whole-files). A Quit that comes after such an open drops the open, and says so. *Why:* it is a file of its own, and must not be lost without a word. But a network disk that does not answer must not keep the app open.
+- **Save to library** waits in the same way: `Saving Voice`. It writes the sub-patch as it was at the press, and the app keeps its records of files apart from those of the patch. It goes after a save of the patch that waits already, and several go in the order of the presses. A save of the patch that comes later does not wait for it. New and Open do not stop it, and Quit waits for it: `Saving Voice, then quitting`. A second Quit meanwhile asks: **"Voice" is still being saved to the library. Quit anyway?** with **[Cancel]  [Quit anyway]**, and the focus on Cancel, which also takes back the Quit. The question names the sub-patch that is being saved now. It closes by itself when the last save has ended, and when Quit is taken back. A Quit that waited asks about unsaved changes again when the patch changed meanwhile. Another patch takes it back: one that New, Open, or a restore put in its place, and one that Open starts to [check](#whole-files), or to [look at](#the-look) (not built yet). A Quit that comes after such an open drops the open, and says so. *Why:* it is a file of its own, and must not be lost without a word. But a network disk that does not answer must not keep the app open.
 - **The name of a file that a save is still to write** is not suggested for another: Save to library skips all of them, and Save As those of the library. When the player picks one anyway, and no file is there yet, the app asks whether to replace it: **Replace "Voice.ron"?** `"Voice.ron" is still being saved. Replace it?` *Why:* the dialog cannot know of it.
 - **At most 16 saves to the library wait.** One more is refused: `Could not save Voice to "<path>": 16 saves to the library wait already. Save again later.` A script that answers the Replace question hears it in the reply, and any other finds it in the snapshot's `status`. The same sub-patch to the same file again is one save. At most 16 commands of the control channel wait for one save, and one more fails: `16 commands wait for this save already`. *Why:* each holds a copy of what it saves.
 - **The control channel's** `new`, `open`, and `quit` stop a save that waits, as Don't Save does. Its own `save` replies only when it has ended, so this is for a save that `key` or `toolbar` started. Its `quit` stops a save to the library too. Its `save` fails at once during a drag: `cannot save during a drag`. *Why:* the channel does one command at a time, so the release would never come.
@@ -259,7 +259,7 @@ A save waits when it has to write an audio file. That is so after a load, for a 
 - **Undo and redo never ask.** One that would leave more than a hard limit, and more than there is now, brings back everything but the [audio that does not fit](undo.md#audio-that-does-not-fit). *Why:* an undo mostly goes back to a patch that was within the limits. But it may not, when other audio was dropped for [memory](undo.md#memory) or a file took the room meanwhile.
 - **When the engine's rate rises while a patch is open,** the app does not ask. Audio that no longer fits is [silent](#another-sample-rate).
 - Audio that had no room is tried again once other audio leaves the patch. A second failure of the same audio is not said again.
-- **A save refuses audio in one case.** Audio that was counted by a file has to be encoded again, as another program changed or deleted that file or the slot keeps a part of it, and the new file is larger. When the patch's files are then more than 512 MB: `Could not save "Song.ron": its audio files would be larger than 512 MB. Your changes are not saved.` *Why:* what is saved must open again. A recovery copy [does without](autosave.md#audio-in-the-recovery-copy) audio that goes past it.
+- **A save refuses audio in one case.** Audio that was counted by a file has to be encoded again, as another program changed or deleted that file or the slot keeps a part of it, and the new file is larger. When the patch's files are then more than 512 MB: `Could not save "Song.ron": its audio files would be larger than 512 MB. Your changes are not saved. Remove some audio, then save again.` *Why:* what is saved must open again. Autosave goes on, so the recovery copy keeps the work in the same session. It [does without](autosave.md#audio-in-the-recovery-copy) audio that goes past the limit.
 
 | Limit of one file or slot | Value | What happens past it |
 |---|---|---|
@@ -274,7 +274,7 @@ The words past a hard limit:
 | `its audio needs more than 1 GB of memory` | `the patch's audio would need more than 1 GB of memory` |
 | `it holds more than 30 minutes of audio` | `the patch would hold more than 30 minutes of audio` |
 | `it has audio in more than 4,096 places` | `the patch would have audio in more than 4,096 places` |
-| | `the patch's audio would need more than 1 GB of memory at 192 kHz. Choose a lower sample rate` |
+| | `the patch's audio would need more than 1 GB of memory at 192 kHz. Choose a lower sample rate in Preferences` |
 
 - Each line for opening ends with `The current patch is unchanged.` A paste, a duplicate, a library item, and a library part have the words for adding, after the start they have for any refusal: `Cannot paste: ...`. [Undo](undo.md#audio-that-does-not-fit) puts them in brackets.
 - *Why a load can be refused for the rate and a patch cannot:* the player who loads a file still has the old audio, and can choose. A shared patch must not open or fail by the sound card.
@@ -291,7 +291,9 @@ One piece of code counts, for a patch that opens, for what is added, and for the
 
   *Why these numbers:* the writer never makes a block longer than the plain samples ([audio codecs](audio-codecs.md)), at most 3 bytes each. In blocks of 4,096 samples, the rest is less than 0.2%, and the start of the file less than 1,000 bytes. A test holds it. *Why a save does not change the count:* it writes the bytes that were counted, or fewer than in 3.
 - **Length** counts once for each place too. It is what the slot keeps of the file, at the file's rate, so the engine's rate does not change it. Stereo counts once. Each length is rounded down to a whole microsecond, and these are added. *Why:* 30 minutes fit exactly, and one frame more does not.
-- **Memory** counts once for each place, also where places share it. It is the frames and channels that the slot keeps, with 4 bytes for each sample: once for the original, and once for what the engine plays, when that is not the same. *Why also where it is shared:* a save gives each place its own file, and two files share no memory when the patch opens again.
+- **Memory** counts once for each place, also where places share it. It is the frames and channels that the slot keeps, with 4 bytes for each sample: once for the original, and once for what the engine plays, when that is not the same. What the engine plays has as many frames as the converter makes, so never fewer than are reserved. Audio that will be silent at this rate counts for its original only. *Why also where it is shared:* a save gives each place its own file, and two files share no memory when the patch opens again.
+- **Room for converted audio** is given in the order of the places, which is the order in which the patch lists its modules. A place that does not fit gets none, and takes no room, so a later and smaller one can still fit. A file counts as silent once, when any place of it is silent.
+- **Adding is refused** when what is added gets no room, or when it would silence audio that plays now.
 - **Audio of parts that are not in use** counts in all four amounts. *Why:* a slot swap must never find that there is no room.
 - **A file that cannot be read,** and one that only an unknown module or slot names, counts its size and its place, and nothing else. **A missing file** counts its place.
 
@@ -309,37 +311,53 @@ The app reads the text of the patch, and of the library items it links, as for a
 Nothing is decoded for playing before step 6. Step 4 reads samples to see that a file is whole, and keeps none. Step 6 loads every file that could be read, whole for its slot, except what is silent at this rate.
 
 - **Save in step 5** [waits](#a-save-that-waits) as any save does. When it has written, the app reads the patch and the items again and goes back to step 1, as after [any save during an open](#whole-files). The player may be opening the file that was just written.
+- **After the check in step 4** the app counts again, as the check says which items are taken.
 - **The app asks about large audio again** only when an amount is larger than the one the player said yes to, or more files will be silent.
 - **The rate** that counts is the engine's. With no device at start, it is 48 kHz. When a device was lost, it is the rate the engine last had. A new rate before step 6 means that the app counts again, without reading a file. When the device starts at another rate than it had told, the patch opens, and audio that does not fit at that rate is silent.
 - **Your patches, Recent, and the module browser** list and preview a patch from its text only, and never touch audio.
 
 #### The look
 
-- It runs off the UI thread. The open patch plays and can be edited meanwhile, and the app says `Checking Song.ron`, as spoken info.
-- **Each audio file that the patch or a linked item names** is opened once, by the [rules for names](#names): never through a link, without waiting, and then it must be a regular file. Its size comes from the open handle. Its rate, channels, bits, and number of frames come from its own header. At most the first 64 KB are read, in one read, and nothing is decoded.
+- It runs off the UI thread. The open patch plays and can be edited meanwhile, and the app says `Checking "Choir.ron". Press Escape to cancel.`, as spoken info.
+- **Each audio file that the patch or a linked item names** is opened once, by the [rules for names](#names): never through a link, without waiting, and then it must be a regular file. Its size comes from the open handle. Its rate, channels, bits, and number of frames come from its own header. At most the first 64 KB are read, and nothing is decoded. A short read goes on.
 - **A file cannot be read** when it is no FLAC file, does not state its number of frames, or states more than its bytes can hold. Such a file, and a missing one, stays silent as [without audio](#loading-audio-into-a-slot) until the patch is opened again.
-- **What drops an open that waits** is the same for the look and for the [check of whole files](#whole-files): a newer open, New, and Quit. Escape does not. The same things are said.
+- **What drops an open that waits** is the same for the look and for the [check of whole files](#whole-files): a newer open, New, Quit, and [Escape](#escape). What is dropped is said as there.
 - **It has 30 seconds.** Then: `Could not open "Song.ron": checking its audio took too long. The current patch is unchanged.` Its late result is not used. The check in step 4 has 30 seconds of its own. A question between the two can stay open as long as the player likes.
-- **It is one of the at most [four checks](#whole-files)** that run at a time. When four have not ended, as on a disk that does not answer, the open fails at once: `Could not open "Song.ron": earlier checks of audio have not ended. Try again. The current patch is unchanged.`
+- **One look runs in a folder at a time,** by the folder of the patch, or of the library item or part. A look that was dropped stops within one file. A newer open in its folder waits for that, within its own 30 seconds. *Why:* two files opened quickly, or one file twice, must open, and a disk that does not answer must hold one look and not four.
+- **After an open ran out of time, and while the look in its folder has not ended,** a new open of a patch in that folder fails at once and starts no look: `Could not open "Song.ron": earlier checks of audio have not ended. Check the disk, or restart LoomDSP. The current patch is unchanged.` A look that was only dropped is no reason.
+- **At most four looks** run at a time. They count apart from the [checks of whole files](#whole-files). When looks in four folders have not ended, an open in a fifth fails at once with the same words.
+- **A library item and a library part** have the same look, time, and limits. The words are then `"Choir" was not added: checking its audio took too long`, or `"Choir" was not put in: ...`, and the same with `earlier checks of audio have not ended. Check the disk, or restart LoomDSP`.
 - **A linked item** counts, for each amount, with the larger of its own audio and its stored copy's. So a yes covers both. An item that would take the patch past a hard limit is not taken, in the order in which the patch lists the items: `"Choir" in the library now has too much audio for this patch, so the patch keeps its own copy.` *Why:* an item that grew must not lock the player out of a patch.
+
+#### Escape
+
+Escape cancels an open that waits for its look or for the [check of its linked items](#whole-files). It says `"Choir.ron" was not opened.` (not built yet).
+
+- **It is the last thing that an Escape does,** when nothing else took the key: an open panel, a menu, a field, a drag, a selection, MIDI learn, and the way up out of a sub-patch come first, each as it is without an open. One Escape does one thing.
+- **When no open waits,** Escape drops the library item or part that was asked for last: `"Choir" was not added.`, or `"Choir" was not put in.`
+- **A Quit that the open took back** does not come back.
+- The control channel's `open` that the player cancels fails: `the open was cancelled`.
+- *Why:* a look and a check can take a minute, and a player who picked the wrong file on stage must be able to stop. Escape is the key for that everywhere.
 
 #### The question
 
-It is a [question inside the window](files.md#asking-before-losing-work), an alert dialog as [the UI layer](ui-layer.md#6-focus-and-the-keyboard) draws it. Its title is **Open a patch with large audio?** **Cancel** comes first, is the safe answer, and has the focus. Then **Open anyway**. The text has the sentences that apply, in this order:
+It is a [question inside the window](files.md#asking-before-losing-work), an alert dialog as [the UI layer](ui-layer.md#6-focus-and-the-keyboard) draws it. Its title is **Open "Choir.ron" with large audio?**, or **Open "Choir.ron" with some audio silent?** when the rate is the only reason. **Cancel** comes first, is the safe answer, and has the focus. Then **Open anyway**. The text has the sentences that apply, in this order:
 
 | When | Sentence |
 |---|---|
-| Files of more than 64 MB | `Song.ron holds 180 MB of audio. The usual limit is 64 MB. It needs about 350 MB of memory.` |
-| Files of at most 64 MB, memory of more than 512 MB | `Song.ron holds 2 MB of audio, but needs about 690 MB of memory.` |
-| Neither, but some audio will be silent | `Song.ron holds 60 MB of audio.` |
+| Files of more than 64 MB | `"Choir.ron" holds 180 MB of audio. The usual limit is 64 MB. It needs about 350 MB of memory.` |
+| Files of at most 64 MB, memory of more than 512 MB | `"Choir.ron" holds 2 MB of audio, but needs about 690 MB of memory.` |
 | Some audio will be silent | `At 192 kHz, 3 files will be silent. A lower sample rate brings them back.` For one: `At 192 kHz, 1 file will be silent. A lower sample rate brings it back.` |
+| The open patch has content | `Opening it replaces "Song.ron".` |
 | Always | `Open it only if you trust where it came from.` |
 
-Cancel, also in the question about unsaved changes, says `"Song.ron" was not opened.` The focus goes back to where it was.
+Cancel, also in the question about unsaved changes, says `"Choir.ron" was not opened.` The focus goes back to where it was. A patch that was never saved has the name that the [window title](files.md#window-title) gives it.
+
+**Names** in this question, in [the question when adding](#adding-past-an-asking-point), and in the messages of opening and adding are in quotes, and a `"` inside a name becomes `'`. Hidden characters go, and a long name is cut at 80 characters. Lines in the terminal have their names cleaned and cut in the same way. *Why:* a name can read as a sentence, and the quotes show where it ends.
 
 #### The yes is for what the look found
 
-- **When a file is loaded,** its size, rate, channels, bits, and number of frames must be **equal** to what the look found. The reader stops at that number of frames. A file that is not equal is not decoded, and stays silent: `kick.flac changed while the patch was opening`.
+- **When a file is loaded,** its size, rate, channels, bits, and number of frames must be **equal** to what the look found. The reader stops at that number of frames. A file that is not equal is not decoded, and stays silent: `"kick.flac" changed while the patch was opening`.
 - **What opens a patch is one value.** It owns the patch, the texts of the linked items, what the look found, the amounts, the rate, and the answer. Only a look that has nothing to ask, or a yes, makes it, and it opens only that patch. The app, a patch at start, a restore, and the tools with no window all take it. *Why:* a new way to open cannot forget the rule.
 - **What the look found** belongs to the open patch and goes with it, and so does the [yes for adding](#adding-past-an-asking-point). The open that waits, its look, and its question belong to the app. The engine's side knows none of it.
 - **Audio that loads later,** as after an undo, is compared in the same way, with the look or with what the app wrote.
@@ -348,18 +366,19 @@ Cancel, also in the question about unsaved changes, says `"Song.ron" was not ope
 
 | Way | Rule |
 |---|---|
-| Open, Recent, Your patches, a dropped file | The question. Cancel keeps the open patch |
+| Open, Recent, Your patches, an example, a dropped file | The question. Cancel keeps the open patch |
 | A patch on the command line | The window starts empty, then the question comes. Cancel stays empty |
 | A recovery copy | The question comes after Restore. Cancel goes back to the recovery question, and the copy stays ([autosave](autosave.md#the-offer-at-start)) |
-| A library item, a library part, paste, duplicate | The count with it added, then [the question when adding](#adding-past-an-asking-point). Files that were not looked at yet are looked at first |
+| A library item, a library part | The [look](#the-look), the count with it added, then [the question when adding](#adding-past-an-asking-point) |
+| Paste, duplicate | The same with no look, as they bring no file name. They ask at once |
 | The control channel, also with a patch on the command line | The same questions. A script answers with `toolbar` ([control channel](control-channel.md#commands)) |
 | `--screenshot`, `--dump-ui`, `--measure`, and other app runs with nobody to ask | Refused, unless `--large-audio` |
-| `loom render`, `loom check` | Refused with exit code 1, unless `--large-audio`. The rate is that of the run. The look has no time limit: the person stops the tool |
+| `loom render`, `loom check` | Refused with exit code 1, unless `--large-audio`. The rate is that of the run, and 48 kHz for `loom check`. The look has no time limit. *Why:* a pipe or a link is refused without waiting, and any file tool waits for a disk that does not answer |
 
 - **`--large-audio` says yes to every question of a run with nobody to ask,** and passes no hard limit. It is read from the command line only. No patch, preference, environment variable, or control command can set it. With a window that a person or the control channel answers, it changes nothing.
 - **Without it:** `Could not open "big.ron": it holds 180 MB of audio and needs about 350 MB of memory. Use --large-audio to open it.` When only the rate is the reason: `Could not open "big.ron": 3 files would be silent at 192 kHz. Use --large-audio to open it without them.` For one: `1 file would be silent at 192 kHz. Use --large-audio to open it without it.` When both, the first words and `3 files would be silent at 192 kHz` are joined by `, and `.
 - **A run with the flag** writes to the terminal which modules are silent, in the words for [another sample rate](#another-sample-rate). *Why:* a render leaves audio out only when the person said so, and then says what.
-- **A run that the control channel drives,** with a patch at start, waits for the look before its window opens. With large audio, its first command finds an empty patch and the question. A look that takes too long leaves it with an empty patch too. A run that measures itself, and any other with nobody to ask, ends with exit code 1.
+- **A run that the control channel drives,** with a patch at start, waits for the look before its window opens. With large audio, its first command finds an empty patch and the question, and the terminal says why: `big.ron is not open yet: it holds 180 MB of audio and needs about 350 MB of memory. Answer with open-anyway or cancel.` When only the rate is the reason, it has the words for that. A look that takes too long leaves it with an empty patch too. A run that measures itself, and any other with nobody to ask, ends with exit code 1.
 - A set list asks when the list is loaded, never between two songs ([#667](https://github.com/brylie/LoomDSP/issues/667)).
 
 #### What a patch can take
@@ -373,7 +392,7 @@ Sums of the limits, for audio alone.
 | The same, after the player raises the rate | 1.5 GB | 0 |
 | Opened after a yes | 2 GB | 0 |
 | After an edit | 2 GB, and one sound that has to be encoded again | One recovery copy, at most 512 MB |
-| The player's own loads add | 512 MB of bytes not yet saved. 256 MB for the history and 256 MB for the last copy, and the newest undo step keeps its audio whatever its size. A file that is being loaded: its sound, and its bytes. What saves to the library that wait still hold | One save, at most 512 MB |
+| The player's own loads add | 512 MB of bytes not yet saved. 256 MB for the history and 256 MB for the last copy, and the newest undo step keeps its audio whatever its size. A file that is being loaded: its sound, and its bytes. What saves to the library that wait still hold | One save, at most 512 MB, besides the old files: a Save As keeps the old folder too |
 
 **The old patch's audio goes before the new patch's is decoded.** Two things can hold it longer, each for one patch at most: a recovery copy that is being written, and a load that stops at its next block. A save to the library that waits holds the audio of its sub-patch.
 
@@ -382,8 +401,8 @@ Sums of the limits, for audio alone.
 - **A file that takes the patch past an asking point** asks when it is loaded, with the exact size, as it is encoded by then: `This makes 71 MB of audio. The usual limit is 64 MB.` When only memory is past its point: `This makes 30 MB of audio, but the patch needs about 690 MB of memory.` The title is **Add large audio?** **Cancel** comes first, is the safe answer, and has the focus. Then **Add anyway**.
 - **It is a question inside the window,** as the one above. It waits for a drag to end, and for another question. When the module is deleted before the answer, the question goes away.
 - **A library item, a library part, a paste, and a duplicate** ask before anything changes.
-- **Cancel changes nothing:** `choir.wav was not added`, `Choir was not added`, `Nothing was pasted`, or `Nothing was duplicated`. The focus goes back to where it was.
-- **A yes holds until the patch is closed,** and for adding only. A patch that was past a point when it opened asks at its first addition. *Why:* the player said yes to that patch. A question for each load would be answered without reading.
+- **Cancel changes nothing:** `"choir.wav" was not added`, `"Choir" was not added`, `Nothing was pasted`, or `Nothing was duplicated`. The focus goes back to where it was.
+- **A yes holds until the patch is closed.** A yes when the patch opened is also the yes for adding, for each asking point that was asked about then. A point that was not asked about then asks at the first addition past it. *Why:* a question for each load would be answered without reading.
 - **Patch info** shows the size of the audio files: `Audio: 71 MB` ([patch metadata](patch-metadata.md#patch-info)).
 - **Larger audio** than a patch can hold is for the File streamer (MT-SAMPLE-08 in the [catalogue](../product/module-catalogue.md)), which plays from disk.
 
@@ -444,16 +463,16 @@ A [restore](autosave.md#audio-in-the-recovery-copy) needs to know that an audio 
 - All of the file is read, as only its end tells that it is whole. It is never loaded.
 - **The check runs off the UI thread,** after the [look](#the-look) (not built yet), and stops between two blocks, with New, Open, and Quit.
 - **A restore does not wait for it.** The names, sizes, and times of the files are taken at the restore. Until the answer is there, a save cleans up nothing, and the recovered copy stays on disk. *Why at the restore:* a file that another program changes during the check must not count as this app's.
-- **An open, an added item, and a library part wait for it,** only when linked items have audio. The open patch plays and can be edited meanwhile, and the app says `Checking Song.ron`, as spoken info. Escape does not stop it. A patch that is given at the start opens after its check too, and the app has an empty patch until then. The warnings of the start are said again beside it. A stored copy that does not load is checked too, as the library may have one that does.
-  - **A newer open takes the place of an older open.** New and Quit drop it too. **Items and parts wait in order,** and leave an open alone. A newer choice for a slot drops a part that waits for it: another part, also one that cannot be read, a module, Remove part, or Dissolve slot. New, and an open that goes on, drop all items and parts.
-  - **What is dropped is said,** after the message on what was done: `"Song.ron" was not opened.`, `Choir was not put in: another choice was made for its slot.`, or one of the two messages below. A Quit that ends the app says nothing, and neither does the same thing asked for again.
+- **An open, an added item, and a library part wait for it,** only when linked items have audio. The open patch plays and can be edited meanwhile, and the app says `Checking Song.ron`, as spoken info (not built yet: `Checking "Song.ron". Press Escape to cancel.`, and [Escape](#escape) stops it. Today it does not). A patch that is given at the start opens after its check too, and the app has an empty patch until then. The warnings of the start are said again beside it. A stored copy that does not load is checked too, as the library may have one that does.
+  - **A newer open takes the place of an older open.** New and Quit drop it too. **Items and parts wait in order,** and leave an open alone. A newer choice for a slot drops a part that waits for it: another part, a module, Remove part, or Dissolve slot. New, and an open that goes on, drop all items and parts.
+  - **What is dropped is said,** after the message on what was done: `"Song.ron" was not opened.`, `Choir was not put in: its slot was changed meanwhile.`, or one of the two messages below. A Quit that ends the app says nothing, and neither does the same thing asked for again.
   - **A run that the control channel drives, or that measures itself,** waits for the check before its window opens, as its first command or frame must find the patch. It writes `Checking Song.ron` to the terminal first.
   - **They wait at most 30 seconds** for the check. Then they go on, and what was not read by then does not count as whole. A driven run writes to the terminal that it goes on: `Song.ron: its library items were not checked in 30 seconds. Where that is so, the stored copy is used.` *Why:* a disk that does not answer must not change the patch minutes later, in the middle of a set.
   - **An edit during the wait** means that Open asks about unsaved changes again (not built yet: Open asks [last](#before-a-patch-opens), and only then). While a question is open, what is ready waits for its answer. *Why:* nothing behind a question changes.
   - **A save that writes during the wait,** also one to the library, means that the patch and the items are read again from the start, with a check of their own. *Why:* the player may open the file that the save has just written.
   - An added item and a part wait for a drag to end. An item goes to the level it was added to, also when the player shows another one by then, and that one stays shown. When what they are for is gone, they are dropped: `Choir was not added: the place for it is gone`, and for a slot `Choir was not put in: its slot is gone`.
-  - A file that the check did not see does not count as whole. Neither does one that is gone or changed since its check. Its size and time tell, as the disk gives them when the patch or the item is read. *Why:* a question can be open for a long time after the check.
-- **At most four checks** run at a time. When four have not ended, as on a disk that does not answer, no file of a fifth counts as whole. A check that was dropped counts until it has stopped, so the fifth of five quick opens may use stored copies.
+  - A file that the check did not see does not count as whole.
+- **At most four checks** run at a time, apart from the [looks](#the-look). When four have not ended, as on a disk that does not answer, no file of a fifth counts as whole. A check that was dropped counts until it has stopped, so the fifth of five quick opens may use stored copies.
 - All files of one restore, or of all the library items that one patch links, together have the room of one patch: 30 minutes, and 1 GB of audio in memory. They have 1 GB of bytes on disk too (not built yet: 512 MB). A file that states more than is left, or more than its bytes can hold, is not read and does not count as whole. *Why:* a patch can come from anyone, and a small file can state hours. *Why one room:* a patch can name many files.
 - Each file is read once, however many places name it.
 - A bug in the reader means that the file does not count as whole. It does not end the app.
@@ -577,24 +596,35 @@ Saving without stopping the window:
 Sizes and opening. Limits are values that a test makes small, also for the allocator:
 
 - [ ] Nothing is decoded before the answer (counted blocks), and the old patch plays on under the question (the tape).
-- [ ] Each row of [every way in](#every-way-in): Cancel and yes, or without the flag and with it.
-- [ ] A tiny file with 25 minutes of silence asks, and one with hours is refused. A count of 0, one too low, and one too high. 4,097 places, and a file named at 100 places. A link, a named pipe, and a folder. 30 minutes fit, and one frame more is refused.
+- [ ] [Every way in](#every-way-in), each with Cancel and yes: Open, Recent, Your patches, an example, and a dropped file.
+- [ ] A patch on the command line: Cancel stays empty, and a yes opens it.
+- [ ] A recovery copy: Cancel goes back to the recovery question, and a yes restores.
+- [ ] A library item and a library part are looked at, and then ask.
+- [ ] Paste and duplicate ask at once, with no look.
+- [ ] The control channel, with a patch at start too: `cancel` and `open-anyway`. The terminal says why the first command finds an empty patch.
+- [ ] An app run with nobody to ask, `loom render`, and `loom check`: refused without the flag, and opened with it.
+- [ ] A patch that names no audio opens with no wait and no `Checking`.
+- [ ] Escape stops a look and a check of whole files, and says that the patch was not opened. On an open panel, a menu, a field, a selection, MIDI learn, and inside a sub-patch, the first Escape does its own thing and the open goes on. With no open, it drops the item or part asked for last. A Quit that was taken back stays away.
+- [ ] The titles and sentences of the question: files, memory, the rate only, the rate with each of the others, and with no open patch. A name with `"` in it.
+- [ ] A tiny file with 25 minutes of silence asks, and one with hours is refused. A count of 0, one too low, and one too high. 4,097 places, and a file named at 100 places. A link, a named pipe, and a folder. A short read of a header. 30 minutes fit, and one frame more is refused.
 - [ ] One count: for each row, the look, the load, and adding give the same amounts. One file with 35 scales, two with other slice points, a stereo file in a mono slot, a file of 25 minutes in a slot of 10 seconds, a slot with a frame length, a part that is not in use, and an unknown module.
 - [ ] A file of noise at 24 bits, mono and stereo, of 1, 4,095, 4,097, and a million frames, is no larger than the number the count takes for audio without bytes.
 - [ ] What is saved at each hard limit opens again, also audio that has no encoded bytes. A file that comes out larger when it is encoded again fails the save, and nothing is left.
-- [ ] A patch whose audio does not fit at 192 kHz asks, says how many files will be silent, and opens with exactly those silent. Adding that does not fit at that rate is refused.
+- [ ] A patch whose audio does not fit at 192 kHz asks, says how many files will be silent, and opens with exactly those silent. One sound that needs 2.3 GB there counts for its original only. A file in 100 places that do not fit counts as one. Adding that does not fit at that rate is refused, and so is adding to an earlier module when it would silence a later one. A short sound that still has room is added.
 - [ ] The rate that counts: 48 kHz with no device at start, the last one when the device was lost, and a new rate between the look and the opening. A device that starts at another rate opens the patch with the rest silent.
 - [ ] A file that is swapped between the look and the load is not decoded, also when it states less. A file that was missing at the look and comes back is not decoded.
 - [ ] The value that opens a patch opens no other patch, and the texts of linked items that change after the look are not read.
-- [ ] Opening the same file with unsaved changes and Save opens what was saved, also when a linked item was saved. The question about size comes again only when an amount is larger.
+- [ ] Opening the same file with unsaved changes and Save opens what was saved, also when a linked item was saved. The question about size comes again only when an amount is larger. `Saving Song.ron, then opening "Choir.ron"` names the file (`saving/tests.rs`).
 - [ ] Unsaved changes are asked about after the file is chosen, and the question names both patches. Cancel in each question says that the patch was not opened. An open that fails asks nothing.
-- [ ] 100 opens in a row leave one that waits, one question, at most four looks, and bounded memory. A fifth look fails at once while four hang. The look ends after 30 seconds (fake clock), and with New, a newer open, and Quit, within one file. A late result is not used.
+- [ ] 100 opens in a row leave one that waits, one question, one look in the folder, and bounded memory. The look ends after 30 seconds (fake clock), and with New, a newer open, Quit, and Escape, within one file. A late result is not used.
+- [ ] Four tries on one folder that hangs, slow or quick after each other, and then a patch in another folder opens. Two files opened quickly, and one file twice, open. After a look that ran out of time, its folder fails at once until the look ends. With looks that hang in four folders, a fifth fails, and four whole-file checks that hang stop no look.
+- [ ] A check that changes which items are taken asks again only when an amount is larger or more is silent.
 - [ ] A linked item that grew past a hard limit keeps the stored copy, with the message. Two items of which one fits: the first in the patch's order is taken.
 - [ ] A recovery copy past a hard limit is kept, and the message says where it is.
-- [ ] Adding past a point asks once for each patch, waits for a drag, and goes away with its module. The 4,097th place is refused.
+- [ ] Adding past a point asks once for that point while the patch is open, waits for a drag, and goes away with its module. A yes at opening covers the points it asked about, and no other. Of two picked files past a point, Cancel for the first asks again for the second, and a yes does not. The 4,097th place is refused.
 - [ ] Opening a patch while a recovery copy of the old one is written: the old patch's audio is let go when the copy is done (a weak handle), and the memory of a patch that opens without a question stays under 512 MB (counting allocator).
 - [ ] `--large-audio` is not set by a patch, a preference, the environment, or a control command, and changes nothing in a window.
-- [ ] For both questions: the focus is on Cancel, Escape is Cancel, Enter is Cancel, Tab stays inside, a screen reader hears the title and the text, and the focus comes back. `Checking Song.ron` and the result are heard.
+- [ ] For both questions: the focus is on Cancel, Escape is Cancel, Enter is Cancel, Tab stays inside, a screen reader hears the title and the text, and the focus comes back. `Checking "Choir.ron". Press Escape to cancel.` and the result are heard.
 - [ ] New, Open, and Quit stop decoding, converting, and encoding within one block.
 
 Curves, patterns, chords, notes, and the clipboard:

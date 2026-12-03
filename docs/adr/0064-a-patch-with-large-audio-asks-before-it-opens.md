@@ -43,7 +43,7 @@ Options 3, 3, and 2.
 - **Converted audio** has 1 GB of memory. What does not fit is silent at this rate, and only at this rate.
 - **The yes is for what the look found.** A file whose size or header is not the same when it is loaded stays silent, and a reader stops at the stated count.
 - **It asks each time.** No answer is stored.
-- **Adding asks too,** at the same points, once in the time a patch is open. What is added and does not fit, also at this device's rate, is refused.
+- **Adding asks too,** at the same two sizes, each once in the time a patch is open. A yes when the patch opened counts for the sizes it was asked about. What is added and does not fit, also at this device's rate, is refused.
 - **Where nobody can ask,** such as `loom render`, such a patch is refused, unless the person who starts it passes `--large-audio`.
 
 *Why no stored answer:* an answer in the patch could be forged, and one on the machine would go on to say yes after the file changed.
