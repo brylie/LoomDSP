@@ -1335,6 +1335,17 @@ impl Scene {
         self.hit_at_scale(point, port_radius, 1.0, crate::Steps::default(), &DARK.canvas.cable)
     }
 
+    /// The widget of tile `module` under a world point, as drawn: a control
+    /// or a display. A tile at the header-and-jacks step draws none, so it
+    /// has none, as [`Scene::hit_at_scale`] finds no control there.
+    pub(crate) fn widget_under(&self, module: u32, point: Point, steps: crate::Steps) -> Option<usize> {
+        let module = self.module(module)?;
+        if steps.of(module.id) == crate::Detail::HeaderAndJacks {
+            return None;
+        }
+        (0..module.panel.widgets.len()).find(|&i| module.widget_bounds(i).is_some_and(|b| b.contains(point)))
+    }
+
     /// Hit-tests at the current number of physical pixels per world unit,
     /// with each tile at its step in `steps`: a tile at the header-and-jacks
     /// step draws no control, so its panel takes no control's press and

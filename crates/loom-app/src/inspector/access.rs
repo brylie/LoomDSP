@@ -449,17 +449,8 @@ fn value_control(module: u32, p: &ParamRow, position: f32, step: f32, control: &
 
 /// The Expose or Unexpose button on a row, for the surface it acts on.
 fn expose(exposure: &ExposureRow, id: &UiId) -> Item {
-    let id = id.clone();
-    let (module, index) = (exposure.module, exposure.index);
-    let message = match (&exposure.name, &exposure.display) {
-        (Some(_), _) => Message::Unexpose { module, index },
-        (None, Some(item)) => Message::ExposeDisplay {
-            module,
-            item: item.clone(),
-        },
-        (None, None) => Message::Expose { module, index },
-    };
-    Item::button(id, exposure.off.is_none().then_some(AppMessage::Inspector(message)))
+    let message = AppMessage::Inspector(exposure.message());
+    Item::button(id.clone(), exposure.off.is_none().then_some(message))
 }
 
 /// The **Displays** rows: each a group with its Expose buttons.

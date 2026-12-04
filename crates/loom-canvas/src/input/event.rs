@@ -275,6 +275,10 @@ pub enum CanvasEvent {
     TileMenu {
         /// The module whose menu opens.
         module: u32,
+        /// The widget of its panel the menu is for: the control or display
+        /// under the pointer, or the focused control when a key asked.
+        /// `None` for the tile itself.
+        widget: Option<usize>,
         /// Menu position in window coordinates.
         at: Point,
         /// Canvas area for positioning the menu.

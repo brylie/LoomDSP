@@ -416,7 +416,8 @@ fn the_inspector_shows_the_slot_and_swaps_it() {
 }
 
 /// The Voice tile's menu offers the swaps of the slot its surface control
-/// is bound to, since the canvas has no menu on a control; the swap from
+/// is bound to, since a control's own menu items are only Expose and
+/// Unexpose; the swap from
 /// there keeps the surface control working (FR-PANEL-11).
 #[test]
 fn a_bound_surface_control_offers_the_swap_through_its_tile() {
@@ -1020,6 +1021,7 @@ fn tile_menu_items_are_keyed_by_what_they_do() {
     let (mut app, slot, svf) = with_slot();
     let check = |app: &mut App, module: u32| {
         app.overlays.open(Overlay::Menu(ContextMenu::Tile {
+            widget: None,
             module,
             at: loom_ui_core::Point::new(10.0, 10.0),
         }));
@@ -1036,6 +1038,7 @@ fn tile_menu_items_are_keyed_by_what_they_do() {
     check(&mut app, slot);
     app.overlays
         .open(crate::overlays::Overlay::Menu(crate::overlays::ContextMenu::Tile {
+            widget: None,
             module: slot,
             at: loom_ui_core::Point::new(10.0, 10.0),
         }));
@@ -1113,6 +1116,7 @@ fn a_slot_menu_reads_each_item_in_its_place_among_all() {
         loom_ui_core::Size::new(800.0, 600.0),
     );
     ui.send(Message::Canvas(loom_canvas::CanvasEvent::TileMenu {
+        widget: None,
         module: slot,
         at: loom_ui_core::Point::new(100.0, 100.0),
         area,

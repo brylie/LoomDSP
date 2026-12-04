@@ -391,6 +391,7 @@ const VIEWS: &[View] = &[
     ("13-tile-menu", || {
         let mut ui = with_filter_selected();
         ui.send(Message::Canvas(loom_canvas::CanvasEvent::TileMenu {
+            widget: None,
             module: 4,
             at: Point::new(100.0, 100.0),
             area: loom_ui_core::Rect::new(Point::ORIGIN, loom_ui_core::Size::new(800.0, 600.0)),

@@ -812,7 +812,8 @@ impl Message {
                     | M::DropRow(_)
                     | M::Expose { .. }
                     | M::ExposeDisplay { .. }
-                    | M::Unexpose { .. } => false,
+                    | M::Unexpose { .. }
+                    | M::WidgetExposure { .. } => false,
                 };
                 from(field, InputOwner::Canvas)
             }

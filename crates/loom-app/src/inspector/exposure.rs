@@ -1,0 +1,210 @@
+//! The Expose and Unexpose buttons of one widget on a tile, for its canvas
+//! menu (panels.md, Canvas context menu). They are built from the same
+//! buttons as the inspector's rows, so both say the same words and are off
+//! for the same reason.
+
+use super::{ExposureRow, Message, surface_names};
+use crate::App;
+use crate::surface::WidgetIndex;
+use loom_core::ModuleId;
+use loom_patch::{Hierarchy, ItemRef, Tile};
+
+#[cfg(test)]
+mod tests;
+
+/// Expose or Unexpose for one widget, on one surface: one button for each
+/// item the widget shows, so two for an XY pad or a range.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct WidgetExposure {
+    /// The inspector's buttons it acts as, all on one surface.
+    pub rows: Vec<ExposureRow>,
+    /// True for the tile's own surface (a sub-patch tile's Unexpose), false
+    /// for the enclosing sub-patch or the front panel.
+    pub own: bool,
+}
+
+impl WidgetExposure {
+    /// True when every item is exposed, so the item takes them all off.
+    /// Otherwise it exposes the ones that are not exposed yet.
+    pub(crate) fn unexposes(&self) -> bool {
+        self.rows.iter().all(|row| row.name.is_some())
+    }
+
+    /// What the menu item says: "Expose on Voice", "Unexpose on front
+    /// panel", with "(this tile)" or "(outer)" where two surfaces have one
+    /// name.
+    pub(crate) fn label(&self) -> String {
+        let verb = if self.unexposes() { "Unexpose" } else { "Expose" };
+        let surface = self.rows.first().map_or("", |row| row.surface.as_str());
+        format!("{verb} on {surface}")
+    }
+
+    /// Why it cannot act, as the inspector's button says, or `None`.
+    pub(crate) fn off(&self) -> Option<&'static str> {
+        self.rows.iter().find_map(|row| row.off)
+    }
+}
+
+impl ExposureRow {
+    /// What the button sends: Unexpose where the item is exposed, else
+    /// Expose for a parameter or a display.
+    pub(crate) fn message(&self) -> Message {
+        let (module, index) = (self.module, self.index);
+        match (&self.name, &self.display) {
+            (Some(_), _) => Message::Unexpose { module, index },
+            (None, Some(item)) => Message::ExposeDisplay {
+                module,
+                item: item.clone(),
+            },
+            (None, None) => Message::Expose { module, index },
+        }
+    }
+}
+
+impl App {
+    /// The Expose and Unexpose items of widget `widget` on tile `tile`: the
+    /// enclosing surface's first, then the tile's own surface's. Empty for a
+    /// widget that cannot be exposed, such as a curve or a step grid.
+    pub(crate) fn widget_exposures(&self, tile: u32, widget: usize) -> Vec<WidgetExposure> {
+        let session = &self.session;
+        let (graph, hierarchy) = (session.controller.graph(), &session.hierarchy);
+        let id = ModuleId(tile);
+        match hierarchy.tile(graph, id) {
+            Some(Tile::Instance(_)) => self.surface_exposures(tile, widget, false),
+            // A slot's tile shows its part's widgets.
+            Some(Tile::Slot(_)) => match hierarchy.part_of_slot(id) {
+                Some(part) if graph.node(part).is_some() => self.module_exposures(part.0, widget, true),
+                Some(part) => self.surface_exposures(part.0, widget, true),
+                None => Vec::new(),
+            },
+            Some(Tile::Port(..)) | None => Vec::new(),
+            Some(Tile::Module) => self.module_exposures(tile, widget, false),
+        }
+    }
+
+    /// [`App::widget_exposures`] for a module's own widget: its parameter,
+    /// both parameters of an XY pad or a range, or its display.
+    fn module_exposures(&self, tile: u32, widget: usize, in_slot: bool) -> Vec<WidgetExposure> {
+        let Some(node) = self.session.controller.graph().node(ModuleId(tile)) else {
+            return Vec::new();
+        };
+        let d = node.descriptor;
+        let Some(w) = d.panel.widgets.get(widget) else {
+            return Vec::new();
+        };
+        let rows = if let Some(main) = d.control_param(w, &node.params) {
+            let second = w.second().and_then(|name| d.param_index(name));
+            // A transient parameter has no row, so it cannot be exposed
+            // (transient-params.md).
+            [Some(main), second]
+                .into_iter()
+                .flatten()
+                .filter(|&index| !d.params[index].is_transient())
+                .map(|index| self.exposure_row(tile, index, d.params[index].name))
+                .collect::<Option<Vec<_>>>()
+        } else if let Some(item) = loom_patch::shown_item(d, w) {
+            self.item_exposure(tile, 0, &item).map(|mut row| {
+                // As the inspector's Displays row of a slot says.
+                if in_slot {
+                    row.off = Some(loom_patch::hierarchy::DISPLAY_IN_SLOT);
+                }
+                vec![row]
+            })
+        } else {
+            None
+        };
+        rows.filter(|rows| !rows.is_empty())
+            .map(|rows| vec![WidgetExposure { rows, own: false }])
+            .unwrap_or_default()
+    }
+
+    /// [`App::widget_exposures`] for a widget on a sub-patch tile's surface:
+    /// the item it shows, on the enclosing surface, and Unexpose from the
+    /// tile's own. A part in a slot has no Unexpose of its own, as its
+    /// inspector rows have none.
+    fn surface_exposures(&self, tile: u32, widget: usize, in_slot: bool) -> Vec<WidgetExposure> {
+        let hierarchy = &self.session.hierarchy;
+        let instance = ModuleId(tile);
+        let Some(item) = crate::surface::item_of(hierarchy, instance, WidgetIndex(widget)) else {
+            return Vec::new();
+        };
+        let Some(exposed) = hierarchy.exposed_item(instance, item) else {
+            return Vec::new();
+        };
+        let param = exposed.item.as_param().is_some();
+        let mut outer = if param {
+            self.exposure_row(tile, item.0, &exposed.name)
+        } else {
+            self.item_exposure(tile, item.0, &exposed.outward())
+        };
+        if in_slot {
+            if let Some(row) = outer.as_mut().filter(|_| !param) {
+                row.off = Some(loom_patch::hierarchy::DISPLAY_IN_SLOT);
+            }
+            return outer
+                .map(|row| WidgetExposure {
+                    rows: vec![row],
+                    own: false,
+                })
+                .into_iter()
+                .collect();
+        }
+        // A select's Member control cannot be unexposed.
+        let member = Hierarchy::is_member_entry(exposed);
+        let surface = surface_names(hierarchy, instance, outer.as_mut().filter(|_| !member));
+        let own = (!member).then(|| ExposureRow {
+            module: tile,
+            index: item.0,
+            name: Some(exposed.name.clone()),
+            surface,
+            display: (!param).then(|| exposed.outward()),
+            off: None,
+        });
+        let outer = outer.map(|row| WidgetExposure {
+            rows: vec![row],
+            own: false,
+        });
+        let own = own.map(|row| WidgetExposure {
+            rows: vec![row],
+            own: true,
+        });
+        outer.into_iter().chain(own).collect()
+    }
+
+    /// Acts on widget `widget` of tile `tile` from its menu, as one undo
+    /// step: takes all its items off the surface where they are all on it,
+    /// and otherwise puts on the ones that are not (`own` picks the tile's
+    /// own surface or the enclosing one).
+    pub(crate) fn widget_exposure(&mut self, tile: u32, widget: usize, own: bool) {
+        let Some(exposure) = self
+            .widget_exposures(tile, widget)
+            .into_iter()
+            .find(|exposure| exposure.own == own && exposure.off().is_none())
+        else {
+            return;
+        };
+        if exposure.unexposes() {
+            let module = exposure.rows.first().map_or(tile, |row| row.module);
+            let indices: Vec<usize> = exposure.rows.iter().map(|row| row.index).collect();
+            self.unexpose_items(module, &indices);
+            return;
+        }
+        let mut level = None;
+        let mut items: Vec<(ItemRef, String)> = Vec::new();
+        for row in exposure.rows.iter().filter(|row| row.name.is_none()) {
+            let target = match &row.display {
+                Some(item) => self.display_target(row.module, item),
+                None => self
+                    .exposure_target(row.module, row.index)
+                    .map(|(level, member, param, label)| (level, member, ItemRef::param(&param), label)),
+            };
+            if let Some((at, member, item, label)) = target {
+                level = Some((at, member));
+                items.push((item, label));
+            }
+        }
+        if let Some((level, member)) = level {
+            self.expose_items(&level, member, &items);
+        }
+    }
+}

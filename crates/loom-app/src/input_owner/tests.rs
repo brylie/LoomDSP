@@ -72,6 +72,7 @@ pub(crate) fn open_overlay(ui: &mut Ui, owner: InputOwner) {
         InputOwner::TileMenu => {
             let (id, _) = ui.app().session.controller.graph().nodes().next().expect("a module");
             ui.send(Message::Canvas(CanvasEvent::TileMenu {
+                widget: None,
                 module: id.0,
                 at: Point::new(100.0, 100.0),
                 area,

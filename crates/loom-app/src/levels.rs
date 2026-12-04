@@ -551,7 +551,7 @@ impl App {
     /// level, the tile's id in it, the parameter or exposed name, and the
     /// label the step takes. A module's row names its parameter; a
     /// sub-patch tile's row names its surface item.
-    fn exposure_target(&self, tile: u32, index: usize) -> Option<(ModulePath, u32, String, String)> {
+    pub(crate) fn exposure_target(&self, tile: u32, index: usize) -> Option<(ModulePath, u32, String, String)> {
         let session = &self.session;
         let graph = session.controller.graph();
         let id = ModuleId(tile);
@@ -570,7 +570,7 @@ impl App {
     /// one undo step (sub-patches.md, Exposing).
     pub(crate) fn expose(&mut self, tile: u32, index: usize) {
         if let Some((level, member, param, label)) = self.exposure_target(tile, index) {
-            self.expose_item(&level, member, &ItemRef::param(&param), &label);
+            self.expose_items(&level, member, &[(ItemRef::param(&param), label)]);
         }
     }
 
@@ -578,37 +578,52 @@ impl App {
     /// tile `tile` on the enclosing sub-patch's surface, or on the front
     /// panel, as one undo step.
     pub(crate) fn expose_display(&mut self, tile: u32, item: &ItemRef) {
+        if let Some((level, member, item, label)) = self.display_target(tile, item) {
+            self.expose_items(&level, member, &[(item, label)]);
+        }
+    }
+
+    /// What an Expose of the display `item` of tile `tile` names: the
+    /// enclosing level, the tile's id in it, the item, and its label.
+    pub(crate) fn display_target(&self, tile: u32, item: &ItemRef) -> Option<(ModulePath, u32, ItemRef, String)> {
         let hierarchy = &self.session.hierarchy;
         let id = ModuleId(tile);
         let (level, member) = (hierarchy.level_of(id), hierarchy.path_of(id).last());
         let node = self.session.controller.graph().node(id);
         let label = node.and_then(|node| crate::surface::item_text(node.descriptor, item));
         let label = label.map_or(item.name.clone(), |(label, _)| label.to_string());
-        self.expose_item(&level, member, item, &label);
+        Some((level, member, item.clone(), label))
     }
 
-    /// Puts `item` of the tile `member` in `level` on the surface of the
-    /// sub-patch `level` is inside, or on the front panel; `label` names the
-    /// undo step.
-    fn expose_item(&mut self, level: &ModulePath, member: u32, item: &ItemRef, label: &str) {
+    /// Puts each item of the tile `member` in `level`, with the label that
+    /// names it, on the surface of the sub-patch `level` is inside, or on
+    /// the front panel, as one undo step.
+    pub(crate) fn expose_items(&mut self, level: &ModulePath, member: u32, items: &[(ItemRef, String)]) {
+        if items.is_empty() {
+            return;
+        }
         self.close_slider_gesture();
         let surface = self
             .session
             .hierarchy
             .definition_at(level)
             .map(|d| d.metadata.name.clone());
-        self.session.step_name = Some(format!("expose {label}"));
+        let labels: Vec<&str> = items.iter().map(|(_, label)| label.as_str()).collect();
+        self.session.step_name = Some(format!("expose {}", labels.join(" and ")));
         self.edit(|app| {
-            let mut name = None;
+            let mut names = Vec::new();
             if app.change_hierarchy("expose", |h, graph| {
-                name = Some(h.expose(graph, level, member, item)?);
+                for (item, _) in items {
+                    names.push(h.expose(graph, level, member, item)?);
+                }
                 Ok(())
             }) && app.commit()
-                && let Some(name) = name
             {
+                let names = names.join(" and ");
+                let are = if items.len() > 1 { "are" } else { "is" };
                 app.alerts.say(match surface {
-                    Some(surface) => format!("{name} is exposed on {surface}"),
-                    None => format!("{name} added to the panel"),
+                    Some(surface) => format!("{names} {are} exposed on {surface}"),
+                    None => format!("{names} added to the panel"),
                 });
             }
         });
@@ -619,23 +634,42 @@ impl App {
     /// above that re-exposed it, and with it every assignment onto the parameter from another
     /// level, as one undo step (sub-patches.md, Exposing).
     pub(crate) fn unexpose(&mut self, tile: u32, index: usize) {
+        self.unexpose_items(tile, &[index]);
+    }
+
+    /// [`App::unexpose`] for several surface items of one tile, as one undo
+    /// step.
+    pub(crate) fn unexpose_items(&mut self, tile: u32, indices: &[usize]) {
         self.close_slider_gesture();
         let hierarchy = &self.session.hierarchy;
-        let item = loom_patch::ItemIndex(index);
-        let Some(exposed) = hierarchy.exposed_item(ModuleId(tile), item).cloned() else {
-            return;
-        };
         let Some(inside) = hierarchy.surface_path(ModuleId(tile)).cloned() else {
             return;
         };
-        // The flat parameter the surface item stood for, for the assignments.
+        // The names first, since a removed item moves the ones after it.
+        let mut names = Vec::new();
+        // The flat parameters the surface items stood for, for the
+        // assignments.
+        let mut targets = Vec::new();
         let graph = self.session.controller.graph();
-        let target = crate::surface::item_target(graph, hierarchy, ModuleId(tile), item).map(|t| (t.module, t.index));
-        let label = exposed.name.clone();
+        for &index in indices {
+            let item = loom_patch::ItemIndex(index);
+            let Some(exposed) = hierarchy.exposed_item(ModuleId(tile), item) else {
+                continue;
+            };
+            names.push(exposed.name.clone());
+            let target = crate::surface::item_target(graph, hierarchy, ModuleId(tile), item);
+            targets.extend(target.map(|t| (t.module, t.index)));
+        }
+        if names.is_empty() {
+            return;
+        }
+        let label = names.join(" and ");
         self.session.step_name = Some(format!("unexpose {label}"));
         self.edit(|app| {
             if !app.change_hierarchy("unexpose", |h, _| {
-                h.unexpose_name(&inside, &exposed.name);
+                for name in &names {
+                    h.unexpose_name(&inside, name);
+                }
                 Ok(())
             }) {
                 return;
@@ -643,12 +677,13 @@ impl App {
             // The assignments onto the parameter that no surface of their
             // source's level reaches any more go with the exposure; one
             // through a surface below stays (rule 4).
-            app.drop_stranded(target.as_slice());
+            app.drop_stranded(&targets);
             if app.commit() {
+                let is = if names.len() > 1 { "are" } else { "is" };
                 app.alerts.say(if inside.is_root() {
                     format!("{label} removed from the panel")
                 } else {
-                    format!("{label} is no longer exposed")
+                    format!("{label} {is} no longer exposed")
                 });
             }
         });
@@ -971,8 +1006,9 @@ impl App {
     }
 
     /// The swaps of every slot a surface control of the sub-patch tile
-    /// `instance` is bound to, as `Swap Filter to Ladder`: the canvas has
-    /// no menu on a control, so the tile's menu carries them.
+    /// `instance` is bound to, as `Swap Filter to Ladder`: a control's own
+    /// menu items are only Expose and Unexpose, so the tile's items carry
+    /// them.
     fn bound_slot_swaps(&self, instance: u32) -> Vec<(String, Message)> {
         let session = &self.session;
         if session.hierarchy.definition_of(ModuleId(instance)).is_none() {

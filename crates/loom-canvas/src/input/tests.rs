@@ -5770,3 +5770,66 @@ fn an_opening_frames_at_the_default_zoom_or_the_one_asked() {
     let centre = camera.to_world(Point::new(400.0, 300.0));
     assert!((centre.x - 10.0).abs() < 0.01 && (centre.y - 20.0).abs() < 0.01);
 }
+
+/// A right-click on a control or a light opens its tile's menu for that
+/// widget, and one on the tile's header opens it for the tile alone
+/// (panels.md, Canvas context menu). The light still belongs to the tile
+/// for a press, so a drag on it moves the tile.
+#[test]
+fn right_click_on_a_widget_opens_the_menu_for_it() {
+    let mut tile = module(1, 0.0);
+    tile.panel = panel();
+    let scene = Scene::new(vec![tile], Vec::new());
+    let selected = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &selected);
+    let view = scene.module(1).unwrap();
+    let widget_of = |events: &[CanvasEvent]| match events {
+        [CanvasEvent::TileMenu { module: 1, widget, .. }] => *widget,
+        other => panic!("one tile menu: {other:?}"),
+    };
+    for widget in 0..3 {
+        let at = view.widget_bounds(widget).unwrap().center();
+        let events = right_click(&canvas, &mut CanvasInput::default(), at);
+        assert_eq!(widget_of(&events), Some(widget), "widget {widget}");
+    }
+    // The header has no widget.
+    let header = Point::new(view.bounds().center_x(), view.bounds().y + HEADER * 0.5);
+    let events = right_click(&canvas, &mut CanvasInput::default(), header);
+    assert_eq!(widget_of(&events), None, "the tile alone");
+    let light = view.widget_bounds(1).unwrap().center();
+    assert_eq!(
+        scene.hit(light, 8.0),
+        Hit::Module(1),
+        "a press on the light takes the tile"
+    );
+}
+
+/// The menu key on a focused control opens the menu for that control; on
+/// a selected tile with no focused control, for the tile alone.
+#[test]
+fn the_menu_key_opens_the_menu_for_the_focused_control() {
+    let mut tile = module(1, 0.0);
+    tile.panel = panel();
+    let scene = Scene::new(vec![tile], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let canvas = CanvasModel::new(&scene, &selected);
+    let menu_key = Event::Key(KeyEvent::Pressed {
+        key: Key::ContextMenu,
+        modifiers: Modifiers::NONE,
+        text: None,
+        repeat: false,
+        code: loom_ui_core::Code::Other,
+    });
+    let widget_of = |events: &[CanvasEvent]| {
+        events.iter().find_map(|event| match event {
+            CanvasEvent::TileMenu { widget, .. } => Some(*widget),
+            _ => None,
+        })
+    };
+    let mut state = CanvasInput::default();
+    let _ = host_event(&canvas, &mut state, &Event::Redraw);
+    state.focus.set(1, 2, true);
+    assert_eq!(widget_of(&host_event(&canvas, &mut state, &menu_key)), Some(Some(2)));
+    let mut state = CanvasInput::default();
+    assert_eq!(widget_of(&host_event(&canvas, &mut state, &menu_key)), Some(None));
+}

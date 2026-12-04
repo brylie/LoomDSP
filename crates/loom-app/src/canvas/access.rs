@@ -64,7 +64,7 @@ pub(crate) fn canvas_nodes(
     if shown == View::Pane {
         // The pane's one tile has no node: its widgets sit in the pane.
         if let Some(pane) = &snapshot.pane {
-            panel_nodes(&pane.tile, typed, list, ids, &window, nodes);
+            panel_nodes(&pane.tile, false, typed, list, ids, &window, nodes);
         }
         return;
     }
@@ -120,7 +120,7 @@ pub(crate) fn canvas_nodes(
             };
             add(nodes, &port.id, access, window(world)).focusable();
         }
-        panel_nodes(tile, typed, list, ids, &window, nodes);
+        panel_nodes(tile, true, typed, list, ids, &window, nodes);
     }
     if let Some(map) = ids.map {
         let image = Access::new(Role::Image, "Patch map")
@@ -132,9 +132,12 @@ pub(crate) fn canvas_nodes(
 /// Adds the nodes of a tile's panel: its widgets, the pieces of a widget
 /// that holds several values or options, the typed value field or the choice
 /// list while one is open, and a designed panel's frames and labels, in reading order.
-/// `window` places the panel in the window.
+/// `window` places the panel in the window. With `menu`, each widget offers
+/// ShowContextMenu, which opens its tile's menu for it, as a right-click
+/// does (panels.md, Canvas context menu); the Panel pane's widgets have none.
 fn panel_nodes(
     tile: &crate::snapshot::Tile,
+    menu: bool,
     typed: Option<&CanvasTyped>,
     list: Option<&CanvasList>,
     ids: &WidgetIds,
@@ -182,6 +185,11 @@ fn panel_nodes(
         let control = !ids.is_live(widget_id);
         let access = widget_access(widget, detail);
         let access = if control { access } else { access.live() };
+        let access = if menu {
+            access.action(Action::ShowContextMenu)
+        } else {
+            access
+        };
         // Its open list, unless a panel covers the canvas (section 7, rules
         // 15 and 32).
         let open = list.filter(|list| !ids.is_covered() && list.control == (tile.id, index));

@@ -31,6 +31,7 @@ fn enter_with_no_item_focused_stops_at_the_menu() {
         loom_ui_core::Size::new(800.0, 600.0),
     );
     let _ = app.send(crate::Message::Canvas(loom_canvas::CanvasEvent::TileMenu {
+        widget: None,
         module: 4,
         at: loom_ui_core::Point::new(100.0, 100.0),
         area,
@@ -59,6 +60,7 @@ fn tile_menu_open(by_key: bool) -> crate::ui_test::Ui {
         loom_ui_core::Size::new(800.0, 600.0),
     );
     ui.send(crate::Message::Canvas(loom_canvas::CanvasEvent::TileMenu {
+        widget: None,
         module: 4,
         at: loom_ui_core::Point::new(100.0, 100.0),
         area,

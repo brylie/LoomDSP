@@ -161,19 +161,53 @@ impl App {
             let title = self
                 .ui_snapshot_title(module)
                 .unwrap_or_else(|| format!("Module {module}"));
-            let items = self
-                .tile_menu_items(module)
+            // On a control or a display, its Expose and Unexpose come first,
+            // then a line, then the tile's items (panels.md, Canvas context
+            // menu).
+            let widget = self.overlays.tile_menu_widget();
+            let exposures = widget.map(|widget| (widget, self.widget_exposures(module, widget)));
+            let mut items: Vec<MenuItem> = exposures
                 .into_iter()
-                .map(|(label, message)| MenuItem {
-                    id: tile_item_id(&id, &message),
-                    label,
-                    description: None,
-                    key: None,
-                    checked: None,
-                    parted: false,
-                    message: Some(message),
+                .flat_map(|(widget, exposures)| exposures.into_iter().map(move |exposure| (widget, exposure)))
+                .map(|(widget, exposure)| {
+                    let surface = if exposure.own { "own" } else { "enclosing" };
+                    let off = exposure.off();
+                    MenuItem {
+                        id: id.clone().with("expose").with(surface),
+                        label: exposure.label(),
+                        description: off.map(str::to_string),
+                        key: None,
+                        checked: None,
+                        parted: false,
+                        message: off.is_none().then(|| {
+                            Message::Inspector(crate::inspector::Message::WidgetExposure {
+                                tile: module,
+                                widget,
+                                own: exposure.own,
+                            })
+                        }),
+                    }
                 })
                 .collect();
+            let first = items.len();
+            items.extend(
+                self.tile_menu_items(module)
+                    .into_iter()
+                    .map(|(label, message)| MenuItem {
+                        id: tile_item_id(&id, &message),
+                        label,
+                        description: None,
+                        key: None,
+                        checked: None,
+                        parted: false,
+                        message: Some(message),
+                    }),
+            );
+            if first > 0
+                && let Some(item) = items.get_mut(first)
+            {
+                item.parted = true;
+            }
             return Some(MenuModel {
                 kind: MenuKind::Tile(module),
                 id,

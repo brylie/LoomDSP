@@ -29,8 +29,13 @@ pub(crate) enum Overlay {
 
 /// A menu on the canvas.
 pub(crate) enum ContextMenu {
-    /// A right-clicked tile, and where the menu opens.
-    Tile { module: u32, at: Point },
+    /// A right-clicked tile, the widget of its panel the menu is for (a
+    /// control or a display), and where the menu opens.
+    Tile {
+        module: u32,
+        widget: Option<usize>,
+        at: Point,
+    },
     /// The cable picker, before or after its first port is chosen.
     Cable {
         module: u32,
@@ -235,7 +240,15 @@ impl Overlays {
     /// The tile menu's module and position, if it is open.
     pub fn tile_menu(&self) -> Option<(u32, Point)> {
         match self.panel {
-            Some(Overlay::Menu(ContextMenu::Tile { module, at })) => Some((module, at)),
+            Some(Overlay::Menu(ContextMenu::Tile { module, at, .. })) => Some((module, at)),
+            _ => None,
+        }
+    }
+
+    /// The widget the open tile menu is for, if it is for one.
+    pub fn tile_menu_widget(&self) -> Option<usize> {
+        match self.panel {
+            Some(Overlay::Menu(ContextMenu::Tile { widget, .. })) => widget,
             _ => None,
         }
     }

@@ -1297,7 +1297,8 @@ impl CanvasModel<'_> {
     /// tile. With no such tile it does nothing and returns false, so the
     /// key is left for whatever else may use it.
     pub(super) fn open_tile_menu_by_key(&self, state: &CanvasInput, bounds: Rect, out: &mut Reaction) -> bool {
-        let module = state.focus.control().map(|(module, _)| module).or_else(|| {
+        let control = state.focus.control();
+        let module = control.map(|(module, _)| module).or_else(|| {
             (self.selection.len() == 1)
                 .then(|| self.selection.iter().next().copied())
                 .flatten()
@@ -1310,6 +1311,7 @@ impl CanvasModel<'_> {
             out,
             CanvasEvent::TileMenu {
                 module: tile.id,
+                widget: control.map(|(_, widget)| widget),
                 at: Point::new(bounds.x + corner.x, bounds.y + corner.y),
                 area: bounds,
                 by_key: true,
@@ -1357,11 +1359,28 @@ impl CanvasModel<'_> {
                 ),
                 None => return,
             },
+            // On a control, or a display (which the tile takes for a drag),
+            // the menu is for that widget too (panels.md, Canvas context
+            // menu).
+            Hit::Widget { module, widget } => {
+                self.emit(
+                    out,
+                    CanvasEvent::TileMenu {
+                        module,
+                        widget: Some(widget),
+                        at: Point::new(bounds.x + screen.x, bounds.y + screen.y),
+                        area: bounds,
+                        by_key: false,
+                    },
+                );
+                return;
+            }
             Hit::Module(module) => {
                 self.emit(
                     out,
                     CanvasEvent::TileMenu {
                         module,
+                        widget: self.scene.widget_under(module, world, self.steps(state)),
                         at: Point::new(bounds.x + screen.x, bounds.y + screen.y),
                         area: bounds,
                         by_key: false,

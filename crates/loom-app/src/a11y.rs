@@ -914,10 +914,16 @@ impl crate::App {
             _ => return Vec::new(),
         };
         // ShowContextMenu on a tile opens its menu at the tile's top-left
-        // corner, as the menu key does (section 6, rule 8).
+        // corner, as the menu key does (section 6, rule 8). On a control or
+        // a display it opens the same menu for that widget (panels.md,
+        // Canvas context menu).
         if action == accesskit::Action::ShowContextMenu {
-            let Some(module) = tree::tile_of(id) else {
-                return Vec::new();
+            let (module, widget) = match tree::tile_of(id) {
+                Some(module) => (module, None),
+                None => match ids.find(id) {
+                    Some((module, widget)) => (module, Some(widget)),
+                    _ => return Vec::new(),
+                },
             };
             let Some((tile, view)) = snapshot.tiles.iter().find(|t| t.id == module).zip(self.a11y.canvas) else {
                 return Vec::new();
@@ -927,6 +933,7 @@ impl crate::App {
                 .to_screen(loom_ui_core::Point::new(tile.bounds.x, tile.bounds.y));
             let event = loom_canvas::CanvasEvent::TileMenu {
                 module,
+                widget,
                 at: loom_ui_core::Point::new(view.bounds.x + corner.x, view.bounds.y + corner.y),
                 area: view.bounds,
                 by_key: true,

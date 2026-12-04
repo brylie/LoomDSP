@@ -2635,7 +2635,13 @@ fn with_each_panel() -> Vec<(crate::input_owner::InputOwner, crate::ui_test::Ui)
     let at = Point::new(300.0, 300.0);
     let mut all = vec![
         open(&|_, _| {}),
-        open(&|app, module| app.overlays.open(Overlay::Menu(ContextMenu::Tile { module, at }))),
+        open(&|app, module| {
+            app.overlays.open(Overlay::Menu(ContextMenu::Tile {
+                module,
+                widget: None,
+                at,
+            }))
+        }),
         open(&|app, module| {
             let output = loom_canvas::PortRef {
                 module,
@@ -3655,7 +3661,13 @@ fn with_each_small_overlay() -> Vec<(&'static str, crate::ui_test::Ui)> {
     vec![
         (
             "tile menu",
-            open(&|app| app.overlays.open(Overlay::Menu(ContextMenu::Tile { module: 4, at }))),
+            open(&|app| {
+                app.overlays.open(Overlay::Menu(ContextMenu::Tile {
+                    module: 4,
+                    widget: None,
+                    at,
+                }))
+            }),
         ),
         (
             "probe menu",
@@ -3911,6 +3923,7 @@ fn only_the_overlay_that_owns_the_input_is_reported() {
     use crate::overlays::{ContextMenu, Overlay};
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
     ui.app_mut().overlays.open(Overlay::Menu(ContextMenu::Tile {
+        widget: None,
         module: 4,
         at: Point::new(300.0, 300.0),
     }));
@@ -4009,6 +4022,7 @@ fn a_menu_opened_by_key_starts_on_its_first_item() {
     let opened = |by_key: bool| {
         let mut ui = crate::ui_test::Ui::open("subtractive.ron");
         ui.send(Message::Canvas(CanvasEvent::TileMenu {
+            widget: None,
             module: 4,
             at: Point::new(100.0, 100.0),
             area: Rect::new(Point::new(0.0, 0.0), Size::new(800.0, 600.0)),
@@ -5255,6 +5269,7 @@ fn tab_under_the_tile_menu_moves_no_focus_below_it() {
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
     ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
     ui.send(Message::Canvas(CanvasEvent::TileMenu {
+        widget: None,
         module: 4,
         at: Point::new(100.0, 100.0),
         area: Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
