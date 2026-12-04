@@ -3,14 +3,14 @@
 How a wavetable is held, made ready, and read without aliasing, by the Wavetable oscillator and by the LFO's Wavetable shape.
 
 - **Kind:** living specification.
-- **Status:** Agreed, 2026-12-04. Built in part: the FFT and the direct DFT of rule 9, the levels (rules 4 to 8), and the built-in tables' frames (rules 17 to 21). Every criterion left unticked is not built yet.
+- **Status:** Agreed, 2026-12-04. Built in part: the FFT and the direct DFT of rule 9, the levels (rules 4 to 8), the built-in tables' frames (rules 17 to 21), and the reader (rules 1 to 3 and 10 to 12, and the ramp of rule 14). Every criterion left unticked is not built yet.
 - **Decision behind it:** [ADR-0065](../adr/0065-wavetables-are-band-limited-by-levels-built-at-load.md) (band-limited levels built at load). It builds on [ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md) (the own phase), [ADR-0032](../adr/0032-module-data-in-typed-slots.md) and [ADR-0060](../adr/0060-loaded-audio-keeps-its-original.md) (audio in typed slots, which keeps its original), [ADR-0064](../adr/0064-audio-in-a-patch-has-hard-limits.md) (hard limits), and [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (pure algorithms).
 - **Use case and requirements:** FR-LIB-02 (the wavetable reader), FR-LIB-04 (the LFO), FR-LIB-19 (module data). Catalogue entries [MT-SRC-01 and MT-MOD-01](../product/module-catalogue.md), the "wavetable" choice of trait TR-01 (shape source).
 - **Builds on:** [Oscillators](oscillators.md) (the phase rules), [Module data](module-data.md) (buffer slots, files, limits, undo), [LFO](p1-modules.md#lfo-mt-mod-01), [Panel widgets: Waveform](panel-widgets.md#waveform) (the frames view), [Live patching](live-patching.md) (rule 9, the ramp), [UI layer](ui-layer.md) (section 7, the accessibility tree).
 - **Background:** [Wavetables](../learn/wavetables.md) explains what a wavetable is, why reading one fast aliases, and how levels stop it. [Phase and cycles](../learn/phase-and-cycles.md) explains the phase. The measurements behind the numbers here are in the research snapshot [Wavetable aliasing](../research/2026-12-wavetable-aliasing.md).
 - **Prior art:** many hardware and software synthesizers read single cycles from a table and move a position through several of them. Tables of 256 frames of 2,048 samples are a common size in today's tools. We take that convention, not any tool's design, names, or tables.
 - **Issues:** [#1027](https://github.com/brylie/LoomDSP/issues/1027) (the wavetable shape of MT-SRC-01 and MT-MOD-01). The frames view is [#315](https://github.com/brylie/LoomDSP/issues/315).
-- **Code:** the FFT and the direct DFT are `crates/loom-dsp/src/fft.rs`; the levels and the built-in tables' frames are `crates/loom-dsp/src/wavetable/`. Not built: the reader belongs in `loom-dsp`; the module in `crates/loom-modules/src/osc.rs`, beside the other oscillators; the LFO shape in `lfo.rs`.
+- **Code:** the FFT and the direct DFT are `crates/loom-dsp/src/fft.rs`; the levels, the built-in tables' frames, and the reader are `crates/loom-dsp/src/wavetable/`, with the cubic in `crates/loom-dsp/src/interpolate.rs`. Not built: the module in `crates/loom-modules/src/osc.rs`, beside the other oscillators; the LFO shape in `lfo.rs`.
 
 ## Goal
 
@@ -165,7 +165,7 @@ It follows [UI layer](ui-layer.md), section 7, and [panel widgets](panel-widgets
 
 ### Reading
 
-1. **The phase comes from `phase`,** with the own phase as its default (ADR-0042, the [oscillators](oscillators.md#rules)' rules 1 to 8). The LFO reads its used phase. A phase outside 0 to 1 wraps with `fract`. A phase that is not a number reads as 0. *Why:* phase drives everything, and one reader serves both.
+1. **The phase comes from `phase`,** with the own phase as its default (ADR-0042, the [oscillators](oscillators.md#rules)' rules 1 to 8). The LFO reads its used phase. A phase outside 0 to 1 wraps with `fract`. A phase that is not a number reads as 0, and the last phase becomes 0, so the next good phase makes one large step, which reads a higher level for that sample. *Why:* phase drives everything, and one reader serves both.
 2. **Within a frame, the reader is a 4-point cubic** with Catmull-Rom weights, as `DelayLine` uses. Between two frames it is a straight crossfade by position.
    - The position is held to 0 to 1, and the frame index is `position × (frames - 1)`. Its whole part and the next frame are mixed by its fraction. At the last frame, the next frame is the last one again.
    - *Why cubic:* a straight line between samples leaves images of the upper harmonics that fold back, 10 to 50 dB louder than the cubic's in our measurements.
@@ -209,6 +209,8 @@ It follows [UI layer](ui-layer.md), section 7, and [panel widgets](panel-widgets
 14. **While a new table's levels are built, the old table plays,** or Basic when there was none. When the new table reaches the engine, the module holds its last output and ramps from it to the new table over 5 ms, sample by sample, as a cable change does ([live patching](live-patching.md), rule 9).
     - The module sees the change itself, from the identity of the table it is given. That state is cleared by `reset` and taken over by `copy_state_from`.
     - The first table after `reset` is taken with no ramp, as nothing fades before the engine has played its first block (live patching, rule 9).
+    - The first sample of the ramp is the held value, as in a cable change, so a swap and a cable change sound the same.
+    - A held value that is not finite is not ramped from: the new table plays at once, as a cable change does.
     - A swap during a ramp starts a new ramp from the output at that sample.
     - The module never keeps the old table past the swap, which hands it back at once.
     - It reads 16 samples for each sample of each output, during the ramp too. The LFO holds and ramps `out` and `out90` each on its own.
@@ -255,6 +257,7 @@ It follows [UI layer](ui-layer.md), section 7, and [panel widgets](panel-widgets
 
 - A loaded frame of 2,048 samples read at level 0 is exact on every target: no arithmetic touches it.
 - The other levels and the built-in tables use `sin` and `cos`. They are the same bit for bit within one build on one target. Across targets they can differ only through the last bit of those functions ([ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md)).
+- The reader picks its levels with one `ln` a sample. Like `sin` and `cos`, it is the same within one build on one target and can differ in the last bit across targets.
 - The reader's state is the last phase, the smoothed position, the own phase, and the ramp of rule 14 for each output: its start value and how far it has run. Each moves one sample at a time, so the output is the same at every block size.
 
 ## Sources
@@ -273,20 +276,20 @@ The marks are those of the [DSP algorithms specification](dsp-algorithms.md#algo
 
 ## Acceptance criteria
 
-A step is the part of a cycle that the phase moves in one sample. Aliasing is the loudest part of the output, from 0 to 20 kHz, that is not a harmonic of the pitch, relative to the fundamental. Each check of the sound runs at 44.1 and 48 kHz.
+A step is the part of a cycle that the phase moves in one sample. Aliasing is the loudest part of the output, from 0 to 20 kHz, that is not a harmonic of the pitch, relative to the fundamental. Each check of the sound runs at 44.1 and 48 kHz. "At every step" is checked as the [research snapshot](../research/2026-12-wavetable-aliasing.md) measured it: at five weights in each level pair, 0.01, 0.25, 0.5, 0.75, and 0.99, each moved to the nearest odd number of cycles in a render of 65,536 samples, so no alias lands on a harmonic.
 
 ### Sound
 
-- [ ] **A saw frame** (harmonics 1 to 1,023 at `1/h`) aliases below -75 dB at every step from 1/1,600 to 1/4, and below -68 dB at every step up to 1/4. Above 1/4, level 18 plays alone, a sine.
-- [ ] **A flat frame** (harmonics 1 to 1,023 all equal) aliases below -60 dB at every step from 1/720 to 1/4.
-- [ ] **The top band:** from a step of 1/1,400, every harmonic up to 0.26 of the sample rate plays within 1.5 dB of its level in the frame. A dense sweep of the step checks it.
-- [ ] **A pitch sweep** has no jump: at every change of level pair, the weight reaches 1 on the last level of one pair exactly where the next pair starts at 0, so both sides play the same mix. A test checks the weight on both sides of each change.
-- [ ] **Read back bit for bit:** a frame of 2,048, at position 0 and at position 1, gives exactly the stored samples: with a held phase on each sample `n/2048`, and with a step of 1/4,096 on every second output, the ones whose phase lands on a sample.
+- [x] **A saw frame** (harmonics 1 to 1,023 at `1/h`) aliases below -75 dB at every step from 1/1,600 to 1/4, and below -68 dB at every step up to 1/4. Above 1/4, level 18 plays alone, a sine.
+- [x] **A flat frame** (harmonics 1 to 1,023 all equal) aliases below -60 dB at every step from 1/720 to 1/4.
+- [x] **The top band:** from a step of 1/1,400, every harmonic up to 0.26 of the sample rate plays within 1.5 dB of its level in the frame. A dense sweep of the step checks it.
+- [x] **A pitch sweep** has no jump: at every change of level pair, the weight reaches 1 on the last level of one pair exactly where the next pair starts at 0, so both sides play the same mix. A test checks the weight on both sides of each change.
+- [x] **Read back bit for bit:** a frame of 2,048, at position 0 and at position 1, gives exactly the stored samples: with a held phase on each sample `n/2048`, and with a step of 1/4,096 on every second output, the ones whose phase lands on a sample.
 - [ ] **Block sizes 1, 77, and 512** give the same output, bit for bit, for the oscillator with its own phase, with a phase cable, with `position` modulated at audio rate, during a table's ramp, and for the LFO's Wavetable shape (`loom-test` harness).
 - [ ] **No allocation** in `process`, also while a table is swapped in and ramped (`tests/no_alloc.rs`).
 - [ ] **The own phase:** the Wavetable oscillator moves with no cable (`tests/own_phase.rs`), and with a slot left empty it plays Basic's sine.
 - [ ] **`param_glide`:** the first assignment on `position` does not step (`tests/param_glide.rs`).
-- [ ] **The guards:** a step of 0, and a phase that is not a number, play level 0; a phase of 1.25 reads as 0.25; a step of 0.3 plays level 18 alone; the first sample after `reset` reads level 0; a position of 1 reads the last frame alone.
+- [x] **The guards:** a step of 0, and a phase that is not a number, play level 0; a phase of 1.25 reads as 0.25; a step of 0.3 plays level 18 alone; the first sample after `reset` reads level 0; a position of 1 reads the last frame alone.
 
 ### Levels and tables
 
@@ -294,7 +297,7 @@ A step is the part of a cycle that the phase moves in one sample. Aliasing is th
 - [x] **Resizing:** a band-limited frame of 256, 512, 1,024, and 4,096 samples, and one of 600, brought to 2,048, holds the same harmonics within 1e-6. A frame of 256 with energy at harmonic 128, its Nyquist bin, has none there once resized (more than 140 dB below its RMS). A frame of 2 samples, `[1, -1]`, becomes silence, and `[1, 0]` its mean, 0.5.
 - [x] **The FFT** equals a direct DFT within 1e-9 in `f64`, for every power of two from 2 to 65,536, and gives the same bits on two runs. The direct DFT of a band-limited wave sampled at 65,535 points matches the FFT of the same wave sampled at 65,536 within 1e-6 for harmonics 0 to 1,023.
 - [x] **The built-in tables:** every frame has nothing at harmonic 1,024, the samples of its level 0 peak at 1 within 1e-6, and it rises through its middle at phase 0. More than 64 samples from its jumps and corners, each frame of Basic and of Pulse width is within 4e-3 of its shape, once scaled. The last frame of Harmonics rises, as Basic's ramp does. The mean of every Pulse width frame is below 1e-8: its sum has no mean, and what is left is the rounding of its samples to `f32`.
-- [ ] **A swap:** the output starts from the held last output and reaches the new table's output after 5 ms. Each sample mixes the held value and the new table by a weight that grows by the same amount each sample, from 0 to 1. A swap from a table of constant 1 to one of constant -1 moves in a straight line, in steps of 2 divided by the samples in 5 ms. While its levels are built, the old table plays. `reset` clears the ramp, and `copy_state_from` takes it over. The first table after `reset` plays at once, with no ramp. A swap during a ramp starts a new ramp from the output at that sample.
+- [ ] **A swap:** the output starts from the held last output and reaches the new table's output after 5 ms. Each sample mixes the held value and the new table by a weight that grows by the same amount each sample, from 0 to 1. A swap from a table of constant 1 to one of constant -1 moves in a straight line, in steps of 2 divided by the samples in 5 ms, starting at the held value. A held value that is not finite is not ramped from. While its levels are built, the old table plays. `reset` clears the ramp, and `copy_state_from` takes it over. The first table after `reset` plays at once, with no ramp. A swap during a ramp starts a new ramp from the output at that sample.
 - [ ] **A render** with a loaded table, and one with Harmonics, gives the same bits however long the build takes (`loom render`, twice, with the build slowed in one run).
 
 ### Frame length and memory

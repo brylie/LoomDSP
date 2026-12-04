@@ -40,6 +40,7 @@ const _: () = {
     is_send::<voice::Allocator>();
     is_send::<wavetable::builtin::BuiltinBuilder>();
     is_send::<wavetable::levels::LevelBuilder>();
+    is_send::<wavetable::reader::Reader>();
 
     is_copy::<dynamics::Coefficients>();
     is_copy::<envelope::Settings>();
@@ -56,4 +57,5 @@ const _: () = {
     is_copy::<voice::Voice>();
     is_copy::<wavetable::builtin::Builtin>();
     is_copy::<wavetable::levels::Level>();
+    is_copy::<wavetable::reader::Reader>();
 };

@@ -22,6 +22,7 @@ pub mod envelope;
 pub mod euclid;
 pub mod fft;
 pub mod filter;
+pub mod interpolate;
 pub mod limiter;
 pub mod loudness;
 pub mod noise;

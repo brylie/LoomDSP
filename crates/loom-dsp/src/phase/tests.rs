@@ -170,3 +170,14 @@ fn a_fraction_stays_below_one() {
     assert_eq!(fraction(3, 0), 0.0);
     assert_eq!(fraction(0, 5), 0.0);
 }
+
+/// The step is the shorter way round: forward, backward, and across the wrap.
+#[test]
+fn shortest_step_takes_the_shorter_way_round() {
+    assert_eq!(shortest_step(0.25, 0.0), 0.25);
+    assert_eq!(shortest_step(0.0, 0.25), 0.25);
+    assert!((shortest_step(0.05, 0.95) - 0.1).abs() < 1e-6);
+    assert!((shortest_step(0.95, 0.05) - 0.1).abs() < 1e-6);
+    assert_eq!(shortest_step(0.5, 0.0), 0.5);
+    assert_eq!(shortest_step(0.3, 0.3), 0.0);
+}

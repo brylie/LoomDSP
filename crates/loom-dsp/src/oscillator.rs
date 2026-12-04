@@ -32,7 +32,7 @@
 //! }
 //! ```
 
-use crate::phase::wrap;
+use crate::phase::{shortest_step, wrap};
 use std::f32::consts::TAU as TAU_F32;
 use std::f64::consts::TAU;
 
@@ -162,9 +162,9 @@ impl Saw {
         // The phase step tells us the frequency, so the shaper does not
         // need a separate frequency input. A falling phase wraps to a step
         // near 1, so take the shorter way round the cycle.
-        let step = wrap(t - self.previous);
+        let step = shortest_step(t, self.previous);
         self.previous = t;
-        saw(t, step.min(1.0 - step))
+        saw(t, step)
     }
 }
 
@@ -204,12 +204,12 @@ impl Pulse {
     #[inline]
     pub fn tick(&mut self, phase: f32, width: f32) -> f32 {
         let t = wrap(phase);
-        let dt = wrap(t - self.previous);
+        let dt = shortest_step(t, self.previous);
         self.previous = t;
         let t_fall = wrap(t - width);
-        let dt_fall = wrap(t_fall - self.previous_fall);
+        let dt_fall = shortest_step(t_fall, self.previous_fall);
         self.previous_fall = t_fall;
-        pulse(t, width, dt.min(1.0 - dt), dt_fall.min(1.0 - dt_fall))
+        pulse(t, width, dt, dt_fall)
     }
 }
 
@@ -236,9 +236,9 @@ impl Triangle {
     #[inline]
     pub fn tick(&mut self, phase: f32) -> f32 {
         let t = wrap(phase);
-        let dt = wrap(t - self.previous);
+        let dt = shortest_step(t, self.previous);
         self.previous = t;
-        triangle(t, dt.min(1.0 - dt))
+        triangle(t, dt)
     }
 }
 

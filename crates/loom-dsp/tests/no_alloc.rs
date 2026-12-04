@@ -27,6 +27,7 @@ use loom_dsp::slew::Slew;
 use loom_dsp::voice::{Allocator, Mode as VoiceMode, Note, NoteId};
 use loom_dsp::wavetable::builtin::{Builtin, BuiltinBuilder};
 use loom_dsp::wavetable::levels::{ALL_SAMPLES, LevelBuilder, UPPER_SAMPLES};
+use loom_dsp::wavetable::reader::{Reader, TableView};
 
 #[global_allocator]
 static ALLOCATOR: AllocDisabler = AllocDisabler;
@@ -185,6 +186,34 @@ fn wavetable_levels_never_allocate() {
         for table in Builtin::ALL {
             builtins.build(table, 1, &mut all);
         }
+    });
+}
+
+/// Reading a table at every level and position, through a swap and its ramp,
+/// a reset, and a copy.
+#[test]
+fn wavetable_reading_never_allocates() {
+    let frames = vec![0.5; 2 * 2_048];
+    let mut levels = vec![0.0; 2 * UPPER_SAMPLES];
+    let mut builder = LevelBuilder::new(2_048);
+    for (frame, out) in frames.chunks(2_048).zip(levels.chunks_mut(UPPER_SAMPLES)) {
+        builder.build(frame, out);
+    }
+    let resized = vec![0.25; ALL_SAMPLES];
+    let mut reader = Reader::new(RATE);
+    let mut copy = Reader::new(RATE);
+    assert_no_alloc(|| {
+        let (Some(stored), Some(other)) = (TableView::stored(&frames, &levels, 1), TableView::resized(&resized, 2))
+        else {
+            return;
+        };
+        for i in 0..FRAMES {
+            let table = if i < FRAMES / 2 { &stored } else { &other };
+            let phase = (i as f32 * 0.37).fract();
+            reader.tick(table, phase, i as f32 / FRAMES as f32);
+        }
+        copy.clone_from(&reader);
+        reader.reset();
     });
 }
 

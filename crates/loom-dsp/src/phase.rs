@@ -35,6 +35,18 @@ pub fn wrap(x: f32) -> f32 {
     if wrapped >= 1.0 { 0.0 } else { wrapped }
 }
 
+/// How far the phase moved from `previous` to `phase`, the shorter way round
+/// the cycle: `min(dt, 1 - dt)` with `dt = wrap(phase - previous)`, from 0 to
+/// 1/2. A falling phase wraps to a `dt` near 1, so its step is `1 - dt`. A
+/// band-limited shape reads its frequency from it (`docs/design/oscillators.md`,
+/// rule 7).
+#[inline]
+#[must_use]
+pub fn shortest_step(phase: f32, previous: f32) -> f32 {
+    let dt = wrap(phase - previous);
+    dt.min(1.0 - dt)
+}
+
 /// The last place in the cycle: the largest `f32` below 1. A phase from 0 up to
 /// but not including 1 is held here where rounding would give exactly 1, so a
 /// wave never reads the place past its end.
