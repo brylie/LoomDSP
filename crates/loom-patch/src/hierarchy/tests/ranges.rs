@@ -926,3 +926,48 @@ fn a_range_widget_opens_with_the_control_range_of_the_one_that_is_not_exposed() 
     assert_eq!(node.range(partner), Some(shared));
     assert_eq!(node.params[item.index], -1.0);
 }
+
+/// What a file saves for the two parameters of a range widget, with one of
+/// them exposed. The same control range for both is kept, and so is the one
+/// of the one that is not exposed, when it holds both values. A pair of
+/// different ones, one that holds not both values, and one that is not on the
+/// list are reported, and the smallest that holds both values loads.
+#[test]
+fn a_range_widget_opens_with_a_warning_for_a_range_that_is_none() {
+    for (ranges, floor, control, reported) in [
+        // The exposed one's own, with the other's.
+        ("\"low\": (-5.0, 5.0), \"high\": (-5.0, 5.0)", -1.0, (-5.0, 5.0), false),
+        ("\"low\": (-10.0, 10.0), \"high\": (-5.0, 5.0)", -1.0, (-1.0, 1.0), true),
+        // Its own, with none for the other one: its value drops it.
+        ("\"low\": (-5.0, 5.0)", -1.0, (-1.0, 1.0), false),
+        ("\"high\": (-5.0, 5.0)", -1.0, (-5.0, 5.0), false),
+        // Not both values, and not on the list.
+        ("\"high\": (-5.0, 5.0)", -8.0, (-10.0, 10.0), true),
+        ("\"low\": (-5.0, 5.0), \"high\": (-5.0, 5.0)", -8.0, (-10.0, 10.0), true),
+        ("\"high\": (-3.0, 3.0)", -1.0, (-1.0, 1.0), true),
+    ] {
+        let case = format!("{ranges} at {floor}");
+        let text = gain_patch("None", "", &format!("\"Floor\": {floor:?}")).replace(
+            "\"loom.level.clamp@1\"",
+            &format!("\"loom.level.clamp@1\", ranges: {{{ranges}}}"),
+        );
+        let patch = Patch::from_ron(&text).unwrap();
+        let flat = patch.flatten(&loom_modules::registry(), &mut FlatIds::new()).unwrap();
+        let notes: Vec<String> = flat.warnings.iter().map(ToString::to_string).collect();
+        assert_eq!(notes.len(), usize::from(reported), "{case}: {notes:?}");
+        assert!(notes.iter().all(|note| note.contains("share a range")), "{notes:?}");
+        let (controller, hierarchy) = load(&patch);
+        let (range, _) = control_and_sweep(&controller, &hierarchy, "Floor");
+        assert_eq!(range, ParamRange::new(control.0, control.1), "{case}");
+        let item = hierarchy
+            .item_range(controller.graph(), &ModulePath::top(1), "Floor")
+            .unwrap();
+        let node = controller.graph().node(item.module).unwrap();
+        assert_eq!(
+            node.range(node.descriptor.range_partner(item.index).unwrap()),
+            Some(range),
+            "{case}"
+        );
+        assert_eq!(node.params[item.index], floor, "{case}");
+    }
+}
