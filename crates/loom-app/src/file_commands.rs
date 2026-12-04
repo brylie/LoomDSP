@@ -264,7 +264,7 @@ impl App {
         }
     }
 
-    /// Runs `next`, which would drop the patch, asking first if it has
+    /// Runs `next`, a New or a Quit, which would drop the patch, asking first if it has
     /// unsaved changes, or a save that waits (files.md, Asking before losing
     /// work).
     pub(crate) fn after_discard(&mut self, next: AfterDiscard) {
@@ -282,27 +282,7 @@ impl App {
             AfterDiscard::New => {
                 self.replace_with_empty_patch();
             }
-            AfterDiscard::OpenDialog => {
-                let current = self.session.document.file().map(Path::to_path_buf);
-                // Only if the current file has no folder to start in: looking
-                // up the library folder makes it.
-                let has_folder = current.as_deref().and_then(Path::parent).is_some_and(Path::is_dir);
-                let fallback = if has_folder { None } else { self.dialog_folder() };
-                self.ask_file(
-                    Waiting::Open,
-                    files::open_request(current.as_deref(), fallback.as_deref()),
-                );
-            }
-            AfterDiscard::OpenPath(path) => {
-                self.begin_open(Opens::File(path), true);
-            }
-            AfterDiscard::OpenDropped { path, several } => {
-                self.begin_open(Opens::Dropped { path, several }, true);
-            }
             AfterDiscard::Close => self.quit_after_saves(),
-            AfterDiscard::Example(patch) => {
-                self.begin_open(Opens::Example(patch), true);
-            }
             AfterDiscard::Open { id, .. } => self.open_answered(id),
         }
     }
@@ -609,8 +589,18 @@ impl App {
         self.after_discard(AfterDiscard::New);
     }
 
+    /// Asks for a patch file, and opens it. What that costs is asked about later, when the
+    /// file is known to open.
     pub(crate) fn open(&mut self) {
-        self.after_discard(AfterDiscard::OpenDialog);
+        let current = self.session.document.file().map(Path::to_path_buf);
+        // Only if the current file has no folder to start in: looking up the library
+        // folder makes it.
+        let has_folder = current.as_deref().and_then(Path::parent).is_some_and(Path::is_dir);
+        let fallback = if has_folder { None } else { self.dialog_folder() };
+        self.ask_file(
+            Waiting::Open,
+            files::open_request(current.as_deref(), fallback.as_deref()),
+        );
     }
 
     /// Opens the recent list, if it has anything to show. Whether a file is
@@ -643,9 +633,7 @@ impl App {
         let Some(path) = rows.and_then(|rows| rows.into_iter().nth(index)).map(|row| row.path) else {
             return;
         };
-        // Looked up again: it may have gone since the list opened. It goes
-        // before any question, so there is nothing to answer for a file that
-        // cannot open.
+        // Looked up again: it may have gone since the list opened.
         if !path.is_file() {
             if let Err(e) = self.rig.recent.forget(&path) {
                 self.alerts.warn(format!("Could not keep the recent patches: {e}."));
@@ -656,7 +644,7 @@ impl App {
                 .warn(format!("\"{name}\" is no longer there, so it is off the list."));
             return;
         }
-        self.after_discard(AfterDiscard::OpenPath(path));
+        self.open_path(&path);
     }
 
     /// Adds a file to the drop being collected. A drop while a question is
@@ -683,7 +671,7 @@ impl App {
         }
         match crate::recent::dropped(&drops) {
             crate::recent::Dropped::Open { path, several } => {
-                self.after_discard(AfterDiscard::OpenDropped { path, several });
+                self.begin_open(Opens::Dropped { path, several }, true);
             }
             crate::recent::Dropped::NoPatch => {
                 self.alerts

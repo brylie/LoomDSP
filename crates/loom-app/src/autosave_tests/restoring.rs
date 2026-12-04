@@ -148,11 +148,14 @@ fn what_is_newer_keeps_the_copy() {
     let song = TempDir::new("restoring-newer-song");
     let path = song.join("Plain.ron");
     fs::write(&path, "Patch(version: 1)").unwrap();
-    for next in [AfterDiscard::New, AfterDiscard::OpenPath(path)] {
+    for path in [None, Some(path)] {
         let tmp = TempDir::new("restoring-newer");
         crash(&tmp);
         let (mut app, held) = restoring(&tmp);
-        app.after_discard(next);
+        match &path {
+            None => app.after_discard(AfterDiscard::New),
+            Some(path) => assert!(app.open_path(path)),
+        }
         let _ = app.send(Message::Tick);
         assert!(app.alerts.status().ends_with(KEPT), "{}", app.alerts.status());
         assert!(!app.checks.open_waits());

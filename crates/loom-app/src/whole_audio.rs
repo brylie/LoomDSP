@@ -253,8 +253,8 @@ struct Waiting {
     /// When its look or its check started.
     since: Instant,
     stage: Stage,
-    /// The patch as the player had it when it was asked for.
-    edits: Edits,
+    /// The patch whose unsaved changes the player gave up for it.
+    given_up: Option<Edits>,
     /// [`Checks::saves`] then.
     saves: u64,
     /// The control channel's command that waits for it.
@@ -421,7 +421,7 @@ impl App {
             id: self.checks.started,
             since: self.clock.now(),
             stage,
-            edits: self.edits_now(),
+            given_up: None,
             saves: self.checks.saves,
             call: None,
             unchecked: false,

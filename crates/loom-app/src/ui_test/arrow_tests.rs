@@ -7,7 +7,7 @@
 //! pass a redraw time instead of sleeping, so the deadline is exact.
 
 use super::*;
-use crate::question::{self, AfterDiscard, Answer};
+use crate::question::{self, Answer};
 use std::time::Duration;
 
 /// The patch the tests play with, and its filter: module 4, whose Cutoff
@@ -371,7 +371,7 @@ fn a_new_patch_ignores_an_old_arrow_group() {
     ui.click_text("Undo");
     assert!(!ui.app().unsaved(), "Undo made the patch saved, so no question opens");
     slide_after_replacing(ui, |ui| {
-        ui.app_mut().after_discard(AfterDiscard::OpenPath(patch_path()));
+        ui.app_mut().open_path(&patch_path());
         assert!(ui.app().overlays.question.is_none());
     });
 }
@@ -382,7 +382,7 @@ fn a_new_patch_after_the_question_ignores_an_old_arrow_group() {
     let mut ui = open_on_cutoff();
     ui.tap(right(), Modifiers::NONE);
     slide_after_replacing(ui, |ui| {
-        ui.app_mut().after_discard(AfterDiscard::OpenPath(patch_path()));
+        ui.app_mut().open_path(&patch_path());
         assert!(ui.app().overlays.question.is_some(), "the arrow edit is unsaved");
         // The question has the canvas's input for a frame, as in the app.
         ui.redraw();

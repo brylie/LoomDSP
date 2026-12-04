@@ -203,6 +203,7 @@ impl App {
             let next = AfterDiscard::Open {
                 id: waiting.id,
                 name: waiting.request.name(),
+                is_example: matches!(waiting.request, Request::Open(Opens::Example(_))),
             };
             self.overlays.ask(Question::discard(self.patch_name(), next));
             self.checks.open = Some(waiting);
@@ -215,7 +216,8 @@ impl App {
     /// Whether the player is asked about unsaved changes before `waiting` opens.
     fn asks_before(&mut self, waiting: &Waiting) -> bool {
         self.finish_edits();
-        (waiting.edits != self.edits_now() && self.unsaved()) || self.saves.patch_waits()
+        let given_up = waiting.given_up.as_ref() == Some(&self.edits_now());
+        (self.unsaved() && !given_up) || self.saves.patch_waits()
     }
 
     /// Goes on with the open `id`: the player answered the question about unsaved changes.
@@ -227,7 +229,7 @@ impl App {
             self.open_ready(waiting);
         } else {
             // What was written may be what was read.
-            waiting.edits = self.edits_now();
+            waiting.given_up = Some(self.edits_now());
             self.read_open(waiting);
         }
     }
@@ -269,6 +271,9 @@ impl App {
         if asked.is_some_and(is_gone) {
             self.overlays.question = None;
         }
+        if self.saves.next().is_some_and(is_gone) {
+            self.forget_open_after_save();
+        }
         let asked = self.overlays.question.as_ref().and_then(Question::next);
         let mut nexts = asked.into_iter().chain(self.saves.next()).chain(self.dialog_next());
         if nexts.any(is_last) {
@@ -278,7 +283,11 @@ impl App {
             let name = self.checks.open.as_ref().map(|open| open.request.name());
             let name = name.unwrap_or_default();
             self.add_warning(&format!("\"{name}\" was not opened."));
-            self.open_not_done(&AfterDiscard::Open { id, name });
+            self.open_not_done(&AfterDiscard::Open {
+                id,
+                name,
+                is_example: false,
+            });
         }
     }
 

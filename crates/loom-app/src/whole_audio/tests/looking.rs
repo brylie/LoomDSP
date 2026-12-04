@@ -11,7 +11,7 @@ const HANGS_SAID: &str =
 
 /// Answers the question that is open, if one is: an error is read, and unsaved changes
 /// go.
-fn close_question(ui: &mut Ui) {
+pub(super) fn close_question(ui: &mut Ui) {
     let Some(question) = &ui.app().overlays.question else {
         return;
     };
@@ -23,7 +23,7 @@ fn close_question(ui: &mut Ui) {
 /// Asks to open the patch at `path`. Its look is held.
 fn ask(ui: &mut Ui, path: &Path) {
     close_question(ui);
-    ui.app_mut().after_discard(AfterDiscard::OpenPath(path.to_path_buf()));
+    ui.app_mut().open_path(path);
     ui.deliver(AppMessage::Tick);
     if !matches!(&ui.app().overlays.question, Some(question) if question.answers() == [Answer::Ok]) {
         close_question(ui);
@@ -58,17 +58,17 @@ fn end_look(ui: &mut Ui) {
 }
 
 /// Runs all the work that is held.
-fn run_all(ui: &mut Ui) {
+pub(super) fn run_all(ui: &mut Ui) {
     while ui.run_held_work(0) {}
 }
 
 /// The file that is open.
-fn opened(ui: &Ui) -> Option<&Path> {
+pub(super) fn opened(ui: &Ui) -> Option<&Path> {
     ui.app().session.document.file()
 }
 
 /// What the status bar says.
-fn status(ui: &Ui) -> &str {
+pub(super) fn status(ui: &Ui) -> &str {
     ui.app().alerts.status()
 }
 
@@ -381,14 +381,12 @@ fn too_much_audio_is_refused_after_the_look() {
     edit(&mut app);
     app.session.audio.store.limits.micros = 1_000_000;
     let before = app.current_patch();
-    app.after_discard(AfterDiscard::OpenPath(own));
+    app.open_path(&own);
     let _ = app.send(AppMessage::Tick);
-    // Nothing to save was asked about for a patch that does not open.
-    if app.overlays.question.is_some() {
-        answer(&mut app, Answer::DontSave);
-    }
     let said = "Could not open \"Own.ron\": it holds more than 30 minutes of audio. The current patch is unchanged.";
     assert_eq!(app.alerts.status(), said);
+    let asked = app.overlays.question.as_ref().unwrap();
+    assert_eq!(asked.answers(), [Answer::Ok], "unsaved changes are not asked about");
     assert_eq!(app.current_patch(), before);
 
     let mut ui = Ui::with_app(app);

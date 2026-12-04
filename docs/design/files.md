@@ -63,7 +63,7 @@ New, Open, closing the window, and quitting from the OS menu all ask when there 
 > Your changes will be lost if you do not save them.
 > **[Save]  [Don't Save]  [Cancel]**
 
-Agreed, and not built yet: **Open asks last.** The player chooses the file first. The app reads it, [looks at its audio](module-data.md#before-a-patch-opens), and asks about large audio. Only then, just before the patch is replaced, it asks **Save changes to "Song.ron" before opening "Choir.ron"?** A file that cannot open, and one the player does not open after all, never costs a save. This holds for Open, Recent, Your patches, an example, and a dropped file. New, closing the window, and quitting ask at once. *Why both names:* the player has just chosen a file, and a question about another one alone would surprise.
+**Open asks last.** The player chooses the file first. The app reads it, [looks at its audio](module-data.md#before-a-patch-opens), and asks about large audio. Only then, just before the patch is replaced, it asks **Save changes to "Song.ron" before opening "Choir.ron"?** A file that cannot open, and one the player does not open after all, never costs a save. This holds for Open, Recent, Your patches, an example, and a dropped file. New, closing the window, and quitting ask at once. *Why both names:* the player has just chosen a file, and a question about another one alone would surprise.
 
 - **Save:** saves (with Save As for an untitled patch), then continues. If the save fails or its dialog is cancelled, the app stays and nothing is lost.
 - **Don't Save:** continues without saving.
@@ -153,7 +153,7 @@ A failed save keeps the unsaved mark. A save writes to a temporary file in the s
 - [ ] Given a clean patch, when a knob turns, then the title shows the mark; when saved, it clears.
 - [ ] Given a saved patch, when an edit is made and undone, then the mark clears.
 - [ ] Given unsaved changes, when New, Open, or window close is chosen, then the question appears; Cancel keeps everything.
-- [ ] Given unsaved changes, when a patch is opened, then the question comes after the file is chosen and names both patches. When the file does not open, no question comes.
+- [x] Given unsaved changes, when a patch is opened, then the question comes after the file is chosen and names both patches. When the file does not open, no question comes (`whole_audio/tests/asked_last.rs`: `each_way_in_asks_last`, `a_patch_that_cannot_open_asks_nothing`).
 - [ ] Given a file that does not parse, when opened, then the message appears and the current patch is unchanged.
 - [ ] Given a read-only target, when saved, then the message appears and the mark stays.
 - [ ] After Open, undo is disabled, and the lights and meters show the new patch (manual check).

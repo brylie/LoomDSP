@@ -11,26 +11,21 @@ use crate::files;
 use crate::saving::Target;
 use loom_patch::Patch;
 use serde::Serialize;
-use std::path::PathBuf;
 
 /// What to do once unsaved changes are dealt with.
 #[derive(Debug, Clone)]
 pub enum AfterDiscard {
     /// Start an empty patch.
     New,
-    /// Ask for a patch file and open it.
-    OpenDialog,
-    /// Open this patch file.
-    OpenPath(PathBuf),
-    /// Open this patch file, dropped on the window. `several` says other
-    /// files came with it.
-    OpenDropped { path: PathBuf, several: bool },
+    /// Open the patch that waits for the answer, by its number and its name.
+    Open {
+        id: u64,
+        name: String,
+        /// Whether it is an example from module help.
+        is_example: bool,
+    },
     /// Quit.
     Close,
-    /// Open this patch from module help, as an untitled copy.
-    Example(Box<Patch>),
-    /// Open the patch that waits for the answer, by its number and its name.
-    Open { id: u64, name: String },
 }
 
 /// One button of a question.
@@ -240,8 +235,13 @@ impl Question {
     /// The title and the sentence under it.
     fn words(&self) -> (String, String) {
         match &self.kind {
-            Kind::Discard { name, .. } => (
-                format!("Save changes to \"{name}\"?"),
+            Kind::Discard { name, next } => (
+                match next {
+                    AfterDiscard::Open { name: opens, .. } => {
+                        format!("Save changes to \"{name}\" before opening \"{opens}\"?")
+                    }
+                    AfterDiscard::New | AfterDiscard::Close => format!("Save changes to \"{name}\"?"),
+                },
                 "Your changes will be lost if you do not save them.".to_string(),
             ),
             Kind::Replace { target, .. } | Kind::ReplaceLibrary { target, .. } => {

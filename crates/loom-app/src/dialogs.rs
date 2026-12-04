@@ -197,7 +197,7 @@ impl App {
     /// replaced since: it would write the new patch where the old one was to
     /// go, or credit the wrong patch. Open and the recovery question are let
     /// through: what the player picked to open does not depend on the patch
-    /// that was showing (it still asks first about unsaved changes), and the
+    /// that was showing (unsaved changes are asked about before it opens), and the
     /// recovery answer is itself what replaces the patch.
     pub(crate) fn dialog_answered(&mut self, answer: DialogAnswer) {
         let Some(Pending { waiting, session }) = self.waiting.take() else {
@@ -213,13 +213,7 @@ impl App {
             (Waiting::Open, DialogAnswer::File(path)) => {
                 if let Some(path) = path {
                     self.used_folder_of(&path);
-                    if session == self.session.id && !self.saves.patch_waits() {
-                        self.open_path(&path);
-                    } else {
-                        // Another patch came while the dialog was open, or a
-                        // save that waits: it is asked about first.
-                        self.after_discard(AfterDiscard::OpenPath(path));
-                    }
+                    self.open_path(&path);
                 }
             }
             (Waiting::SaveAs { next }, DialogAnswer::File(path)) => {

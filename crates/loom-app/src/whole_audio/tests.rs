@@ -45,7 +45,7 @@ pub(crate) fn empty_app(dir: &TempDir) -> App {
 
 /// Opens `Linked.ron` as the recent list does.
 fn open(app: &mut App, dir: &TempDir) {
-    app.after_discard(AfterDiscard::OpenPath(dir.join("Linked.ron")));
+    app.open_path(&dir.join("Linked.ron"));
     let _ = app.send(AppMessage::Tick);
     look(app);
 }
@@ -178,47 +178,47 @@ fn an_open_with_no_audio_waits_for_nothing() {
     assert_eq!(held.len(), 0);
 }
 
-/// An edit during the check asks about unsaved changes again, and the answer needs
-/// no second check. Cancel leaves the patch, and a later open checks again.
+/// Unsaved changes are asked about once, when the patch can open: those from before and
+/// those from during the check. The answer needs no second check. Cancel leaves the
+/// patch, and a later open checks again.
 #[test]
-fn an_edit_during_the_check_asks_again() {
+fn unsaved_changes_are_asked_about_last() {
     for choice in [Answer::DontSave, Answer::Cancel] {
         let dir = library("whole-edit");
         let mut app = empty_app(&dir);
         edit(&mut app);
         let held = hold_work();
         open(&mut app, &dir);
-        answer(&mut app, Answer::DontSave);
+        assert!(app.overlays.question.is_none());
         assert_eq!(held.len(), 1);
         edit(&mut app);
         assert!(app.run_held_work(0));
         assert!(!is_open(&app, &dir));
+        let asked = app.overlays.question.as_ref().unwrap().model().title;
+        assert_eq!(asked, "Save changes to \"Host.ron\" before opening \"Linked.ron\"?");
         answer(&mut app, choice);
         assert_eq!(is_open(&app, &dir), choice == Answer::DontSave);
         if choice == Answer::Cancel {
             assert_eq!(held.len(), 0);
             open(&mut app, &dir);
-            answer(&mut app, Answer::DontSave);
             assert_eq!(held.len(), 1, "checked again");
         }
     }
 }
 
-/// With no edit meanwhile, nothing is asked again.
+/// With no unsaved changes, nothing is asked.
 #[test]
-fn no_edit_during_the_check_asks_nothing() {
+fn a_saved_patch_is_not_asked_about() {
     let dir = library("whole-no-edit");
     let mut app = empty_app(&dir);
-    edit(&mut app);
     let held = hold_work();
     open(&mut app, &dir);
-    answer(&mut app, Answer::DontSave);
     assert!(app.run_held_work(0));
     assert!(is_open(&app, &dir));
     drop(held);
 }
 
-/// A save during the check, after Don't Save, means that the patch is read again:
+/// A save during the check means that the patch is read again:
 /// the same file, and an item that was saved to the library.
 #[test]
 fn a_save_during_the_check_reads_again() {
@@ -227,17 +227,19 @@ fn a_save_during_the_check_reads_again() {
     open(&mut app, &dir);
     let _ = app.send(AppMessage::Tick);
     edit(&mut app);
+    let before = app.session.id;
     let held = hold_work();
     open(&mut app, &dir);
-    answer(&mut app, Answer::DontSave);
     assert!(app.save(), "{}", app.alerts.status());
     let _ = app.send(AppMessage::Tick);
     assert!(app.run_held_work(1), "the save");
     assert!(app.run_held_work(0));
     assert_eq!(app.alerts.status(), "Checking Linked.ron");
     assert_eq!(held.len(), 1);
+    look(&mut app);
+    assert_eq!(app.session.id, before, "checked again");
     assert!(app.run_held_work(0));
-    assert!(is_open(&app, &dir));
+    assert_ne!(app.session.id, before);
     while app.run_held_work(0) {}
     drop(held);
     let kinds = app.current_patch().modules;
@@ -252,7 +254,6 @@ fn a_save_during_the_check_reads_again() {
     let before = app.session.id;
     let held = hold_work();
     open(&mut app, &dir);
-    answer(&mut app, Answer::DontSave);
     assert_eq!(held.len(), 1);
     fake::answer_save(Some(dir.join("Sampler.ron")));
     let _ = app.send(AppMessage::SaveToLibrary(2));
@@ -261,8 +262,10 @@ fn a_save_during_the_check_reads_again() {
     }
     assert!(app.run_held_work(1), "the save");
     assert!(app.run_held_work(0));
+    look(&mut app);
     assert_eq!(held.len(), 1, "checked again");
     assert!(app.run_held_work(0));
+    answer(&mut app, Answer::DontSave);
     assert!(is_open(&app, &dir), "{}", app.alerts.status());
     while app.run_held_work(0) {}
     drop(held);
@@ -279,7 +282,7 @@ fn what_is_newer_takes_its_place() {
     let held = hold_work();
     open(&mut app, &dir);
     let stop = stop_of(app.checks.open.as_ref());
-    app.after_discard(AfterDiscard::OpenPath(dir.join("Outer.ron")));
+    app.open_path(&dir.join("Outer.ron"));
     let _ = app.send(AppMessage::Tick);
     look(&mut app);
     assert!(stop.load(Ordering::Relaxed));
@@ -309,14 +312,13 @@ fn what_is_newer_takes_its_place() {
 fn an_open_waits_for_a_question() {
     let dir = library("whole-question");
     let mut app = empty_app(&dir);
-    edit(&mut app);
     let held = hold_work();
     open(&mut app, &dir);
-    answer(&mut app, Answer::DontSave);
-    app.after_discard(AfterDiscard::New);
+    app.overlays
+        .ask(crate::question::Question::error("Another question".to_string()));
     assert!(app.run_held_work(0));
     assert!(!is_open(&app, &dir));
-    answer(&mut app, Answer::Cancel);
+    answer(&mut app, Answer::Ok);
     assert!(is_open(&app, &dir));
     drop(held);
 }
@@ -328,8 +330,7 @@ fn a_check_that_does_not_end_is_not_waited_for() {
     let dir = library("whole-limit");
     let mut ui = Ui::with_app(empty_app(&dir));
     let held = hold_work();
-    ui.app_mut()
-        .after_discard(AfterDiscard::OpenPath(dir.join("Linked.ron")));
+    ui.app_mut().open_path(&dir.join("Linked.ron"));
     ui.deliver(AppMessage::Tick);
     assert!(ui.run_held_work(0), "the look");
     assert_eq!(held.len(), 1);
@@ -678,7 +679,7 @@ fn names_in_messages_hide_nothing() {
     std::fs::rename(dir.join("Linked.ron"), &path).unwrap();
     let mut ui = Ui::with_app(empty_app(&dir));
     let held = hold_work();
-    ui.app_mut().after_discard(AfterDiscard::OpenPath(path));
+    ui.app_mut().open_path(&path);
     ui.deliver(AppMessage::Tick);
     let checking = "Checking Linked.ron";
     assert_eq!(ui.app().alerts.status(), checking);
@@ -1035,7 +1036,7 @@ fn a_limit_is_for_its_own_check() {
     let held = hold_work();
     open(&mut app, &dir);
     let old = app.checks.open.as_ref().unwrap().id;
-    app.after_discard(AfterDiscard::OpenPath(dir.join("Outer.ron")));
+    app.open_path(&dir.join("Outer.ron"));
     let _ = app.send(AppMessage::Tick);
     let _ = app.send(AppMessage::AudioCheckLimit(old));
     assert!(app.checks.open_waits(), "the newer one still waits");
@@ -1074,7 +1075,6 @@ fn what_was_found_is_used_once() {
     assert!(!app.checks.open_waits());
     assert_eq!(app.alerts.status(), "\"Linked.ron\" was not opened.");
     open(&mut app, &dir);
-    answer(&mut app, Answer::DontSave);
     assert!(app.checks.open_waits(), "it is checked again");
     drop(held);
 }
@@ -1095,7 +1095,6 @@ fn a_patch_that_could_open_goes_with_its_question() {
     answer(&mut app, Answer::Cancel);
 
     open(&mut app, &dir);
-    answer(&mut app, Answer::DontSave);
     edit(&mut app);
     while app.run_held_work(0) {}
     assert!(is_asked_last(&app));
@@ -1129,6 +1128,7 @@ fn a_long_name_of_an_item_is_cut() {
     assert!(status.chars().count() < 200, "{}", status.chars().count());
 }
 
+mod asked_last;
 mod looking;
 
 /// One folder is one folder, whether the path to it is written from the root or from where

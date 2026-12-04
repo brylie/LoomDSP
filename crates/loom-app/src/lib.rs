@@ -2589,7 +2589,7 @@ impl App {
             patches::Outcome::Close => self.overlays.close_patches(),
             patches::Outcome::Open(path) => {
                 self.overlays.close_patches();
-                self.after_discard(question::AfterDiscard::OpenPath(path));
+                self.open_path(&path);
             }
         }
     }
@@ -2831,7 +2831,9 @@ impl App {
                 let example = self.overlays.help.as_ref().and_then(|help| help.model.example.clone());
                 if let Some(example) = example {
                     match Patch::from_ron(&example) {
-                        Ok(patch) => self.after_discard(question::AfterDiscard::Example(Box::new(patch))),
+                        Ok(patch) => {
+                            self.begin_open(whole_audio::Opens::Example(Box::new(patch)), true);
+                        }
                         Err(error) => self.alerts.warn(format!("Could not open example: {error}")),
                     }
                 }

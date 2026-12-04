@@ -284,12 +284,8 @@ fn file_name(path: &Path) -> String {
 fn then_what(next: &AfterDiscard) -> String {
     match next {
         AfterDiscard::New => "opening a new patch".to_string(),
-        AfterDiscard::OpenDialog => "opening a patch".to_string(),
-        AfterDiscard::OpenPath(path) | AfterDiscard::OpenDropped { path, .. } => {
-            format!("opening \"{}\"", file_name(path))
-        }
         AfterDiscard::Close => "quitting".to_string(),
-        AfterDiscard::Example(_) => "opening an example".to_string(),
+        AfterDiscard::Open { is_example: true, .. } => "opening an example".to_string(),
         AfterDiscard::Open { name, .. } => format!("opening \"{name}\""),
     }
 }
@@ -298,12 +294,8 @@ fn then_what(next: &AfterDiscard) -> String {
 fn not_done(next: &AfterDiscard) -> String {
     match next {
         AfterDiscard::New => "No new patch was opened.".to_string(),
-        AfterDiscard::OpenDialog => "No patch was opened.".to_string(),
-        AfterDiscard::OpenPath(path) | AfterDiscard::OpenDropped { path, .. } => {
-            format!("\"{}\" was not opened.", file_name(path))
-        }
         AfterDiscard::Close => "LoomDSP did not quit.".to_string(),
-        AfterDiscard::Example(_) => "The example was not opened.".to_string(),
+        AfterDiscard::Open { is_example: true, .. } => "The example was not opened.".to_string(),
         AfterDiscard::Open { name, .. } => format!("\"{name}\" was not opened."),
     }
 }
@@ -418,6 +410,14 @@ impl App {
         if self.saves.patch_waits() {
             self.saves.stop_patch();
             self.unsay_saving();
+        }
+    }
+
+    /// The patch that was to open after the save does not any more. The save goes on.
+    pub(crate) fn forget_open_after_save(&mut self) {
+        if let Some(save) = &mut self.saves.patch {
+            save.next = None;
+            self.say_saving();
         }
     }
 

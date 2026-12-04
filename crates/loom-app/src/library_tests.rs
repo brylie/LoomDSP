@@ -545,7 +545,7 @@ fn save_to_library_leaves_the_other_instance_until_the_patch_reloads() {
     // Saved and opened again, the linked tile takes the new file.
     let patch_file = dir.0.join("set.ron");
     crate::patch_file::save(&app.current_patch(), &patch_file).unwrap();
-    assert!(app.open_path(&patch_file));
+    assert!(app.open_for_command(&patch_file));
     assert_eq!(
         app.ui_snapshot().status,
         format!("opened {}: Updated from the library: Voice.", patch_file.display())
@@ -583,7 +583,7 @@ fn a_missing_library_file_loads_the_stored_copy_with_a_status() {
     let patch_file = dir.0.join("set.ron");
     crate::patch_file::save(&app.current_patch(), &patch_file).unwrap();
     std::fs::remove_file(dir.0.join("Voices").join("Voice.ron")).unwrap();
-    assert!(app.open_path(&patch_file));
+    assert!(app.open_for_command(&patch_file));
     assert_eq!(
         app.ui_snapshot().status,
         format!(
@@ -708,7 +708,7 @@ fn save_to_library_inside_a_sub_patch_writes_a_file_that_opens_on_its_own() {
     );
     assert!(target.is_file());
     // Opened on its own, it is a flat patch with its ports as modules.
-    assert!(ui.app_mut().open_path(&target));
+    assert!(ui.app_mut().open_for_command(&target));
     let app = ui.app();
     assert!(app.session.hierarchy.is_flat());
     assert_eq!(app.patch_name(), "Lead.ron");
@@ -988,7 +988,7 @@ fn a_changed_library_file_never_stops_the_patch_from_opening() {
         "Voices/Voice.ron",
         &VOICE_FILE.replace("label: Some(\"out\")", "label: Some(\"audio\")"),
     );
-    assert!(app.open_path(&patch_file));
+    assert!(app.open_for_command(&patch_file));
     assert_eq!(
         app.ui_snapshot().status,
         format!(

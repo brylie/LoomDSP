@@ -53,7 +53,7 @@ fn close(ui: &mut Ui) {
 
 /// Opens a file, as the recent list does.
 fn open(ui: &mut Ui, path: &Path) {
-    ui.app_mut().after_discard(AfterDiscard::OpenPath(path.to_path_buf()));
+    ui.app_mut().open_path(path);
     ui.send(Message::Tick);
 }
 
@@ -413,33 +413,32 @@ fn a_save_that_fails_says_what_did_not_happen() {
     }
 }
 
-/// The Open dialog and an example wait for a save too, and the messages name them.
+/// An example, and a patch that has no file yet, wait for a save too, and the messages
+/// name them.
 #[test]
 fn what_has_no_file_waits_too() {
-    let example = || AfterDiscard::Example(Box::new(Patch::from_ron("Patch(version: 1)").unwrap()));
-    for (next, saving, failed_end) in [
-        (AfterDiscard::OpenDialog, "then opening a patch", "No patch was opened."),
-        (example(), "then opening an example", "The example was not opened."),
-    ] {
-        for fails in [false, true] {
-            let dir = TempDir::new("wait-no-file");
-            let (mut ui, _, _held) = song(&dir);
-            save_as(&mut ui, Some(dir.join("Song.ron")));
-            ui.app_mut().after_discard(next.clone());
-            ui.send(Message::Tick);
-            answer(&mut ui, Answer::Save);
-            assert_eq!(status(&ui), format!("Saving Song.ron, {saving}"));
-            if fails {
-                std::fs::write(dir.join("Song.audio"), "in the way").unwrap();
-                finish(&mut ui);
-                let said = failed(&mut ui);
-                assert!(said.ends_with(failed_end), "{said}");
-                assert!(ui.app().unsaved());
-            } else {
-                fake::answer_open(None);
-                finish(&mut ui);
-                assert!(dir.join("Song.ron").is_file());
-            }
+    for fails in [false, true] {
+        let dir = TempDir::new("wait-no-file");
+        let (mut ui, _, _held) = song(&dir);
+        save_as(&mut ui, Some(dir.join("Song.ron")));
+        let example = Patch::from_ron("Patch(version: 1, metadata: (name: \"Drone\"))").unwrap();
+        ui.app_mut()
+            .begin_open(crate::whole_audio::Opens::Example(Box::new(example)), true);
+        let asked = ui.app().overlays.question.as_ref().unwrap().model().title;
+        assert_eq!(asked, "Save changes to \"Untitled\" before opening \"Drone\"?");
+        ui.send(Message::Tick);
+        answer(&mut ui, Answer::Save);
+        assert_eq!(status(&ui), "Saving Song.ron, then opening an example");
+        if fails {
+            std::fs::write(dir.join("Song.audio"), "in the way").unwrap();
+            finish(&mut ui);
+            let said = failed(&mut ui);
+            assert!(said.ends_with("The example was not opened."), "{said}");
+            assert!(ui.app().unsaved());
+        } else {
+            finish(&mut ui);
+            assert!(dir.join("Song.ron").is_file());
+            assert_eq!(ui.app().session.document.name(), "Drone");
         }
     }
 }
