@@ -817,7 +817,7 @@ fn a_driven_run_waits_no_longer_either() {
         terminal::fake::take(),
         [
             "loom-app: Checking Linked.ron",
-            "loom-app: Linked.ron: its library items were not checked in 0 seconds. Where that is so, the stored copy is used.",
+            "loom-app: \"Linked.ron\": its library items were not checked in 0 seconds. Where that is so, the stored copy is used.",
         ]
     );
     drop(go_on);
@@ -836,11 +836,13 @@ fn a_driven_run_says_why_it_goes_on() {
     let line = |started, ended| unchecked_line("Song.ron", started, || ended, LIMIT);
     assert_eq!(
         line(false, true).as_deref(),
-        Some("Song.ron: its library items were not checked. The stored copies are used.")
+        Some("\"Song.ron\": the check of its library items did not start. The stored copies are used.")
     );
     assert_eq!(
         line(true, false).as_deref(),
-        Some("Song.ron: its library items were not checked in 30 seconds. Where that is so, the stored copy is used.")
+        Some(
+            "\"Song.ron\": its library items were not checked in 30 seconds. Where that is so, the stored copy is used."
+        )
     );
     assert_eq!(line(true, true), None);
 }

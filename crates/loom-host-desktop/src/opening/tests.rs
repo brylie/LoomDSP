@@ -683,7 +683,7 @@ fn items_past_the_room_keep_their_stored_copies() {
         .prepare(registry(), EngineConfig::with_sample_rate(RATE))
         .unwrap();
     let said: Vec<String> = notes(&opened).iter().map(ToString::to_string).collect();
-    let not_read = "Not read: \"C\" and 1 more library item. The patch links too many, or they are too large. \
+    let not_read = "Not read: \"C\" and 1 more library item. The patch links too many library items, or they are too large. \
                     Their stored copies are used.";
     assert_eq!(said.iter().filter(|said| *said == not_read).count(), 1, "{said:?}");
     assert!(!said.iter().any(|said| said.contains("missing")), "{said:?}");

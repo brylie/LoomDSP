@@ -447,7 +447,7 @@ fn restore_replaces_the_command_line_patch() {
     let app = setup.boot(Some(setup.file()), &mut Answer::new(Choice::Restore));
     assert_eq!(app.current_patch(), edited);
     assert!(
-        app.alerts.status().ends_with("drone.ron was not opened."),
+        app.alerts.status().ends_with("\"drone.ron\" was not opened."),
         "{}",
         app.alerts.status()
     );

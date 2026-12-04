@@ -99,7 +99,7 @@ Silence takes almost no room in FLAC. The file says "4,096 samples, all 0" in a 
 
 Audio at a low rate grows too. One second at 8 kHz is 8,000 samples, and on a device at 192 kHz it becomes 192,000.
 
-So the size of a file says little. What says it all is at the file's start: how many samples, how many channels, and at what rate. Three multiplications give the memory, and no sample has to be decoded. The app is to do this for each file before it opens a patch, and to ask when the sum is large ([module data](../design/module-data.md#before-a-patch-opens) says what is built).
+So the size of a file says little. What says it all is at the file's start: how many samples, how many channels, and at what rate. Three multiplications give the memory, and no sample has to be decoded. The app does this for each file before it opens a patch, and asks when the sum is large ([module data](../design/module-data.md#before-a-patch-opens)).
 
 Could a file lie there? If it states too little, the reader stops at what it states. If it states too much, the app only asks too early. And when the file is changed between the question and the load, what it states is no longer what the player said yes to, so it stays silent.
 
@@ -110,6 +110,8 @@ Undo of a load needs the audio from before. A knob step takes a few bytes. A min
 The history shares audio with the patch, so what still plays costs nothing. What only the history holds is counted, each block once, and may reach 256 MB. Past that, the audio that was needed longest ago goes first, and the newest step always keeps its own.
 
 A dropped step is not always a lost one. When a file still holds the audio, undo reads it again. Only audio that no file holds is gone, and the app says so: on the status line when it goes, in the hover text of Undo, and again when you undo.
+
+The history keeps audio as it was loaded, at the rate of its file. When the device runs at another rate, audio that comes back by undo must be converted again first, and it is silent for that short time. Keeping a converted copy in every step would take twice the memory.
 
 ## Compare
 

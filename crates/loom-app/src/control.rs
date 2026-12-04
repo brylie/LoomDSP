@@ -480,4 +480,4 @@ pub enum AfterSearch {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

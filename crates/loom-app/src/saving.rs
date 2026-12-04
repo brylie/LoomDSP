@@ -275,9 +275,9 @@ impl Saves {
     }
 }
 
-/// The name of the file at `path`, for a message.
+/// The name of the file at `path`, in quotes, for a message.
 fn file_name(path: &Path) -> String {
-    name::shown(&files::display_name(Some(path)))
+    name::quoted(&files::display_name(Some(path)))
 }
 
 /// What waits for a save, as the status bar says it.
@@ -630,7 +630,7 @@ impl App {
 
     /// Says why the patch was not saved, and what did not go on then.
     fn save_failed(&mut self, goes: Goes, why: &str) -> Written {
-        let mut message = format!("Could not save \"{}\": {why}", file_name(&goes.target.path));
+        let mut message = format!("Could not save {}: {why}", file_name(&goes.target.path));
         if let Some(next) = &goes.next {
             message = format!("{message} {}", not_done(next));
             self.open_not_done(next);
@@ -805,7 +805,7 @@ impl App {
                             self.checks.saved();
                             self.wrote(&path, save.order);
                             self.alerts.clear(alerts::Cause::File);
-                            let short = format!("Saved {}", name::shown(&save.name));
+                            let short = format!("Saved {}", name::quoted(&save.name));
                             let name = name::shown(&save.name);
                             let long = format!("saved {name} to {}", visible(&path.display().to_string()));
                             self.say_saved(&short, &long, &saved, before.is_some());

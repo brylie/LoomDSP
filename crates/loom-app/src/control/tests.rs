@@ -109,7 +109,7 @@ fn run(app: &mut App, line: &str) -> Answer {
 }
 
 /// Sends a command, whose answer comes later.
-fn start(app: &mut App, line: &str) -> std::sync::mpsc::Receiver<Answer> {
+pub(crate) fn start(app: &mut App, line: &str) -> std::sync::mpsc::Receiver<Answer> {
     let command: Command = serde_json::from_str(line).unwrap();
     let (sender, receiver) = std::sync::mpsc::channel();
     let call = Call {
@@ -1207,7 +1207,7 @@ fn app_with_audio(dir: &TempDir) -> (App, crate::dialogs::fake::HeldWork, String
 }
 
 /// Shows the frames that an answer waits for. Nothing here waits for the engine.
-fn show_frames(app: &mut App) {
+pub(crate) fn show_frames(app: &mut App) {
     for _ in 0..FRAMES_BEFORE_ANSWER {
         let _ = app.send(Message::ControlFrame(Instant::now()));
     }

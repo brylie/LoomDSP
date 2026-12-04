@@ -184,10 +184,10 @@ fn a_newer_open_takes_the_place_of_one_that_waits_for_its_save() {
     fake::answer_save(Some(files[0].clone()));
     ui.app_mut().open_path(&files[1]);
     press(&mut ui, Answer::Save);
-    assert_eq!(status(&ui), "Saving Song.ron, then opening \"First.ron\"");
+    assert_eq!(status(&ui), "Saving \"Song.ron\", then opening \"First.ron\"");
     ui.app_mut().open_path(&files[2]);
     ui.send(AppMessage::Tick);
-    assert_eq!(status(&ui), "Saving Song.ron. \"First.ron\" was not opened.");
+    assert_eq!(status(&ui), "Saving \"Song.ron\". \"First.ron\" was not opened.");
     let newer = "Save changes to \"Untitled\" before opening \"Second.ron\"?";
     assert_eq!(asked(&ui).as_deref(), Some(newer), "the save waits still");
     press(&mut ui, Answer::Cancel);

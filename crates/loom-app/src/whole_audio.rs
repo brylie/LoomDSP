@@ -424,13 +424,15 @@ fn check_by(file: &Path, limit: Duration, work: impl FnOnce(AudioCheck) + Send +
 fn unchecked_line(name: &str, started: bool, ended: impl FnOnce() -> bool, limit: Duration) -> Option<String> {
     if !started {
         return Some(format!(
-            "{name}: its library items were not checked. The stored copies are used."
+            "{}: the check of its library items did not start. The stored copies are used.",
+            name::quoted(name)
         ));
     }
     (!ended()).then(|| {
         let seconds = limit.as_secs();
         format!(
-            "{name}: its library items were not checked in {seconds} seconds. Where that is so, the stored copy is used."
+            "{}: its library items were not checked in {seconds} seconds. Where that is so, the stored copy is used.",
+            name::quoted(name)
         )
     })
 }

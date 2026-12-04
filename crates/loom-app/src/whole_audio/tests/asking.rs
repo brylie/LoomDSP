@@ -396,7 +396,8 @@ fn a_patch_at_the_start_asks() {
 }
 
 /// A run that the control channel drives starts with the question, and the terminal says
-/// why its patch is not open yet. A yes of its client opens it.
+/// why its patch is not open yet. Its client answers with `toolbar`: a yes opens it, and
+/// Cancel leaves the window empty.
 #[test]
 fn a_driven_run_starts_with_the_question() {
     for yes in [false, true] {
@@ -416,7 +417,12 @@ fn a_driven_run_starts_with_the_question() {
         );
         assert!(line.ends_with("Answer with open-anyway or cancel."), "{line}");
         assert_eq!(opened(&ui), None);
-        press(&mut ui, if yes { Answer::OpenAnyway } else { Answer::Cancel });
+        use crate::control::tests::{show_frames, start};
+        let button = if yes { "open-anyway" } else { "cancel" };
+        let line = serde_json::json!({ "cmd": "toolbar", "button": button }).to_string();
+        let answered = start(ui.app_mut(), &line);
+        show_frames(ui.app_mut());
+        assert!(answered.try_recv().unwrap().is_ok());
         let own = dir.join("Own.ron");
         assert_eq!(opened(&ui), yes.then_some(&*own));
     }

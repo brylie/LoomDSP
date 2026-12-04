@@ -239,7 +239,7 @@ impl App {
         self.alerts.say(match asked_for {
             Source::File(path) => format!(
                 "Restored unsaved changes from {when}. {} was not opened.",
-                files::display_name(Some(path))
+                loom_patch::data::name::quoted(&files::display_name(Some(path)))
             ),
             _ => format!("Restored unsaved changes from {when}."),
         });

@@ -121,7 +121,7 @@ fn items_that_were_not_read_are_counted() {
         let items = names.iter().map(|name| (format!("{name}.ron"), name.to_string()));
         LoadWarning::not_read(items.collect()).map(|note| note.to_string())
     };
-    let rest = "The patch links too many, or they are too large. Their stored copies are used.";
+    let rest = "The patch links too many library items, or they are too large. Their stored copies are used.";
     assert_eq!(items(&[]), None);
     assert_eq!(items(&["Choir"]), Some(format!("Not read: \"Choir\". {rest}")));
     assert_eq!(

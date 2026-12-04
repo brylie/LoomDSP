@@ -393,7 +393,7 @@ impl fmt::Display for Text<'_> {
                     1 => f.write_str(" and 1 more library item")?,
                     more => write!(f, " and {more} more library items")?,
                 }
-                f.write_str(". The patch links too many, or they are too large. Their stored copies are used.")
+                f.write_str(". The patch links too many library items, or they are too large. Their stored copies are used.")
             }
             Warning::LibraryTooMuchAudio { name } => write!(
                 f,
