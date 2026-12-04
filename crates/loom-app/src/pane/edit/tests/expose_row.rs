@@ -145,7 +145,8 @@ fn a_parameter_row_dropped_on_the_pane_is_exposed_in_one_step() {
 
 /// While the pane is open, the label of a row whose drag would expose its
 /// item ends its hover text with the tip, and the pointer over it is the
-/// grab hand. With the pane closed, neither.
+/// grab hand. One exposed already gets the grab hand and no tip. With the
+/// pane closed, neither.
 #[test]
 fn an_exposable_row_shows_the_tip_and_the_grab_hand() {
     let mut ui = open(&patch(false));
@@ -155,6 +156,13 @@ fn an_exposable_row_shows_the_tip_and_the_grab_hand() {
     let lines = hover_text(&mut ui, &label).expect("hover text");
     assert_eq!(lines.last().map(String::as_str), Some(ROW_TIP), "{lines:?}");
     assert_eq!(ui.runtime().cursor(), Some(Cursor::Grab));
+    // An item on the panel already: its drag shows it there, so the grab
+    // hand, but the tip promises nothing new.
+    select(&mut ui, SVF);
+    let lines = hover_text(&mut ui, &param_label(SVF, "cutoff")).expect("hover text");
+    assert!(!lines.iter().any(|line| line == ROW_TIP), "{lines:?}");
+    assert_eq!(ui.runtime().cursor(), Some(Cursor::Grab));
+    select(&mut ui, BUTTON);
     toggle(&mut ui);
     let lines = hover_text(&mut ui, &label).expect("hover text");
     assert!(!lines.iter().any(|line| line == ROW_TIP), "{lines:?}");
