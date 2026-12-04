@@ -205,9 +205,14 @@ fn the_status_line_says_that_arrows_move_the_selection() {
         pick(&mut ui, "Gate, button");
         assert_ne!(status(&ui), HINT, "an item has the keys");
         if by_keys {
-            while focused(&mut ui) != "Arrange" {
-                tap(&mut ui, Key::Tab, Modifiers::SHIFT);
-            }
+            let reached = (0..40).any(|_| {
+                let there = focused(&mut ui) == "Arrange";
+                if !there {
+                    tap(&mut ui, Key::Tab, Modifiers::SHIFT);
+                }
+                there
+            });
+            assert!(reached, "Shift+Tab never reached Arrange");
             assert_ne!(status(&ui), HINT, "a button has the keys");
             tap(&mut ui, Key::Escape, Modifiers::NONE);
         } else {
