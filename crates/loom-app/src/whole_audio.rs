@@ -196,7 +196,12 @@ impl Waiting {
                 }
                 self.stage = Stage::Refused(TOO_LONG);
             }
-            Stage::Check { ready, .. } => *ready = true,
+            // What it finds later is not used, also when a question keeps it waiting.
+            Stage::Check { ready, found, stop, .. } => {
+                *ready = true;
+                *found = found.so_far();
+                stop.store(true, Ordering::Relaxed);
+            }
             Stage::Looked(..) | Stage::Refused(_) => {}
         }
     }
@@ -684,6 +689,8 @@ impl App {
                 return;
             };
             self.part_goes_on(waiting);
+            // No message of the player's says so.
+            self.session.document.may_have_changed();
         }
     }
 

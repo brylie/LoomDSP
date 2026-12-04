@@ -303,6 +303,13 @@ impl App {
         let Some(name) = self.session.hierarchy.tile_name(ModuleId(slot)) else {
             return;
         };
+        // A part that waits for the slot is older than this one, also when this one
+        // cannot be read.
+        let newer = match &to {
+            SwapTarget::Library(part) => Some(part.as_str()),
+            _ => None,
+        };
+        self.checks.drop_swap(slot, newer, whole_audio::CHOSEN);
         let SwapTarget::Library(part) = to else {
             self.swap_slot_to(slot, &to, None);
             return;

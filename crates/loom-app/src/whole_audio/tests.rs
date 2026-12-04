@@ -424,14 +424,20 @@ fn the_limit_takes_what_was_found() {
     let mut app = empty_app(&dir);
     let held = hold_work();
     open(&mut app, &dir);
-    let waiting = app.checks.open.as_ref().unwrap();
-    let (id, found, stop) = (waiting.id, waiting.found.clone(), Arc::clone(&waiting.stop));
+    let checked = |app: &App| {
+        let waiting = app.checks.open.as_ref().unwrap();
+        match &waiting.stage {
+            Stage::Check { found, stop, .. } => (waiting.id, found.clone(), Arc::clone(stop)),
+            _ => panic!("no check"),
+        }
+    };
+    let (id, found, stop) = checked(&app);
     app.audio_check_limit(id);
     assert!(stop.load(Ordering::Relaxed));
     let file = "Sampler.audio/a-1-audio.1.flac";
     assert!(AudioCheck::filling(found.clone(), || false).is_whole(&dir.0, file));
     assert_eq!(found.get(&dir.0, file), Some(true));
-    assert_eq!(app.checks.open.as_ref().unwrap().found.get(&dir.0, file), None);
+    assert_eq!(checked(&app).1.get(&dir.0, file), None);
     drop(held);
 }
 

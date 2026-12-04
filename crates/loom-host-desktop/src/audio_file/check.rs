@@ -2,7 +2,7 @@
 //! (`docs/design/module-data.md`, Whole files).
 
 use super::decode::{Formats, Reader, Stoppable};
-use super::{Amounts, Limit, Limits, LoadError, check_claim, guarded, micros, open_named};
+use super::{Amounts, Limit, Limits, LoadError, Stamp, check_claim, guarded, micros, open_named};
 use std::collections::HashMap;
 use std::io::{BufReader, Read, Seek};
 use std::path::{Path, PathBuf};

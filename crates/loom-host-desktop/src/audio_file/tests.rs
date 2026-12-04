@@ -530,7 +530,8 @@ fn only_a_file_kept_whole_has_a_digest() {
     let digest = |frames: usize, frame_length| {
         write_flac(&path, 48_000, &vec![256; frames]);
         let file = named(dir.path(), "Song.audio/a-6-audio.1.flac");
-        let loaded = load_named(&file, &load_for(slot(1, 2.0, frame_length), 48_000.0)).unwrap();
+        let seen = look(dir.path(), &file.file);
+        let loaded = load_named(&file, &seen, &load_for(slot(1, 2.0, frame_length), 48_000.0)).unwrap();
         assert!(loaded.changes.texts().is_empty());
         loaded.digest.is_some()
     };

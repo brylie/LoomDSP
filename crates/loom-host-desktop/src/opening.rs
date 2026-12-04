@@ -471,7 +471,7 @@ impl Library for OpenLibrary<'_> {
         let (whole, trusts) = (self.whole.clone(), self.trusts);
         let unseen = Rc::clone(&self.unseen);
         Box::new(move |base, file| {
-            let found = whole.as_ref().map(|whole| whole.get(base, file).unwrap_or(false));
+            let found = whole.as_ref().map(|whole| whole.is_whole_still(base, file));
             found.unwrap_or_else(|| {
                 unseen.set(true);
                 trusts
