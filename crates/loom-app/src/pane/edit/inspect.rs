@@ -425,11 +425,12 @@ impl App {
     }
 
     /// Takes `text` in the field of `row` of `part`, as a screen reader set
-    /// it. Where `part` is no longer the one selected, what is typed there is
-    /// taken first, as leaving a field takes it, and `part` is selected
-    /// only while its text is taken. A refused text then goes, and the line
-    /// says why. A new name carries to the selection put back. For a `part`
-    /// that is gone, nothing happens.
+    /// it. Where `part` is no longer the one selected, the player has not
+    /// left the field they are in, so what is typed there is set aside, not
+    /// taken, and comes back as it was, a refused text with its reason.
+    /// `part` is selected only while its text is taken. A refused text then
+    /// goes, and the line says why. A new name carries to the selection put
+    /// back. For a `part` that is gone, nothing happens.
     fn set_field(&mut self, part: &PanelPart, row: Row, text: String) {
         if self.session.pane.edit.item(part).is_none() {
             return;
@@ -439,11 +440,12 @@ impl App {
             self.commit_field(true);
             return;
         }
-        self.commit_field(false);
+        let aside = self.session.pane.edit.draft.take();
         let selected = std::mem::take(&mut self.session.pane.edit.selected);
         self.session.pane.edit.selected = [part.clone()].into_iter().collect();
         self.type_in(row, text);
         self.commit_field(false);
+        self.session.pane.edit.draft = aside;
         let now = std::mem::replace(&mut self.session.pane.edit.selected, selected);
         // The rename moved only the selection it saw, the one item.
         if let (PanelPart::Widget(from), Some(PanelPart::Widget(to))) = (part, now.first())

@@ -518,6 +518,90 @@ fn a_screen_readers_rename_carries_to_a_selection_of_two() {
     }
 }
 
+/// A screen reader's text for the widget `name`, from a field of `row` that
+/// it set, sent as it arrives, whatever is selected by then.
+fn set_text(name: &str, row: Row, text: &str) -> Message {
+    use crate::pane::edit::Message as Edit;
+    Message::PanelEdit(Edit::Field(
+        row,
+        Field::Set {
+            part: PanelPart::Widget(name.to_string()),
+            text: text.into(),
+        },
+    ))
+}
+
+/// The caption that the widget `name` has on the panel shown.
+fn caption_of(ui: &Ui, name: &str) -> Option<String> {
+    let session = &ui.app().session;
+    let panel = session.hierarchy.panel_at(&session.level).expect("a panel");
+    panel.widget(name).expect("the widget").caption.clone()
+}
+
+/// A screen reader's text for another widget leaves what is typed in the
+/// one selected as it is. Cutoff takes its text as one step of Undo, and
+/// Gate's field still shows what was typed there, not taken.
+#[test]
+fn a_screen_readers_text_for_another_widget_leaves_a_typed_text() {
+    let mut ui = picked("Gate, button");
+    type_in(&mut ui, Row::Caption, "Dark");
+    let before = steps(&ui);
+    ui.send(set_text("Cutoff", Row::Caption, "Bright"));
+    let _ = ui.redraw();
+    assert_eq!(caption_of(&ui, "Cutoff").as_deref(), Some("Bright"));
+    assert_eq!(text_of(&ui, Row::Caption), "Dark");
+    assert_eq!(caption_of(&ui, "Gate"), None, "Gate's text is not taken");
+    assert_eq!(
+        (steps(&ui), step_name(&ui)),
+        (before + 1, "change caption of Cutoff".into())
+    );
+}
+
+/// A text that Enter refused in the widget selected is still there, with
+/// its reason, after a screen reader's text for another widget.
+#[test]
+fn a_screen_readers_text_for_another_widget_keeps_a_refused_text() {
+    let mut ui = picked("Gate, button");
+    type_in(&mut ui, Row::Name, "Cutoff");
+    tap(&mut ui, Key::Enter, Modifiers::NONE);
+    let reason = refused(&mut ui, Row::Name).expect("a name in use is refused");
+    ui.send(set_text("Cutoff", Row::Caption, "Bright"));
+    let _ = ui.redraw();
+    assert_eq!(caption_of(&ui, "Cutoff").as_deref(), Some("Bright"));
+    assert_eq!(text_of(&ui, Row::Name), "Cutoff");
+    assert_eq!(refused(&mut ui, Row::Name), Some(reason));
+}
+
+/// A screen reader's text for another widget moves neither the focus nor
+/// the selection.
+#[test]
+fn a_screen_readers_text_for_another_widget_moves_no_focus() {
+    let mut ui = picked("Gate, button");
+    type_in(&mut ui, Row::Caption, "Dark");
+    let focus = ui.runtime().focused().cloned();
+    assert_eq!(focus, Some(field(&ui, Row::Caption)), "in Gate's field");
+    ui.send(set_text("Cutoff", Row::Caption, "Bright"));
+    let _ = ui.redraw();
+    assert_eq!(ui.runtime().focused().cloned(), focus);
+    assert_eq!(selected(&ui), ["Gate, button"]);
+}
+
+/// A screen reader's text that is refused for another widget says why, and
+/// leaves what is typed in the widget selected as it is.
+#[test]
+fn a_refused_screen_reader_text_leaves_the_typed_text() {
+    let mut ui = picked("Gate, button");
+    type_in(&mut ui, Row::Caption, "Dark");
+    let before = steps(&ui);
+    ui.send(set_text("Cutoff", Row::Name, "Gate"));
+    let _ = ui.redraw();
+    assert_eq!(status(&ui), "Gate is on the panel already.", "the line says why");
+    assert_eq!(steps(&ui), before, "no step");
+    assert_eq!(text_of(&ui, Row::Caption), "Dark");
+    assert_eq!(refused(&mut ui, Row::Caption), None);
+    assert_eq!(caption_of(&ui, "Gate"), None);
+}
+
 /// Undo with a range still typed takes it back alone, and its hover text
 /// names it. With a refused one no step is undone.
 #[test]
