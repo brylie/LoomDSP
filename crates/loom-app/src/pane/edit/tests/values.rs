@@ -214,6 +214,24 @@ fn a_click_in_midi_learn_arms_nothing() {
     }
 }
 
+/// A screen reader's Click in MIDI learn selects the item and arms nothing,
+/// and the first one says so, as a click of the pointer does.
+#[test]
+fn a_screen_readers_click_in_midi_learn_arms_nothing() {
+    let mut ui = arranged();
+    ui.click_text("MIDI learn");
+    let _ = ui.redraw();
+    assert!(ui.app().session.learn.is_on());
+    for (turn, says) in [(0, super::super::NO_LEARN), (1, "")] {
+        ui.app_mut().alerts.say("");
+        ui.a11y_action(&id_of(&ui, "Cutoff, knob"), Action::Click);
+        let _ = ui.redraw();
+        assert_eq!(status(&ui), says, "{turn}");
+        assert_eq!(selected(&ui), ["Cutoff, knob"]);
+        assert!(ui.app().session.learn.armed().is_none());
+    }
+}
+
 /// What is not the pane's goes on as in Play: a knob on the canvas turns.
 #[test]
 fn the_canvas_plays_on() {

@@ -96,9 +96,11 @@ impl App {
     }
 
     /// Selects `part` alone and gives it the focus, for a screen reader's
-    /// Click, as a click of the pointer does.
+    /// Click, as a click of the pointer does, and says once that it arms
+    /// nothing in MIDI learn.
     pub(super) fn select_for_reader(&mut self, part: PanelPart) {
         self.end_held_arrow();
+        self.say_no_learn();
         self.select_alone(part);
         if !self.view_has_focus(View::Pane) {
             self.effect(Effects::focus(super::controls_id()));

@@ -53,11 +53,16 @@ impl App {
         }
     }
 
-    /// A click on an item, or on an empty place.
-    fn edit_click(&mut self, item: Option<&UiId>, add: bool) {
+    /// Says once, while MIDI learn is on, that a click in Edit arms nothing.
+    pub(super) fn say_no_learn(&mut self) {
         if self.session.learn.is_on() && !std::mem::replace(&mut self.session.pane.edit.said_learn, true) {
             self.alerts.announce(NO_LEARN);
         }
+    }
+
+    /// A click on an item, or on an empty place.
+    fn edit_click(&mut self, item: Option<&UiId>, add: bool) {
+        self.say_no_learn();
         match item.and_then(|id| self.part_of(id)) {
             Some(part) if add => {
                 self.session.pane.edit.focus = Some(Stop::Item(part.clone()));
