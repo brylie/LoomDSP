@@ -137,7 +137,7 @@ midi: [
 - A patch's slots are filled from its [front panel](panels.md#the-panel-editor) controls bound to parameters. Displays and labels take no slot.
 - **Pinned first:** a front-panel control can be pinned to a slot in the panel editor (widget menu, **Controller slot**: Auto, or 1 to 16). A slot holds one pinned control; pinning a control to a taken slot moves the other one back to Auto.
 - **Then reading order:** the other controls take the free slots in the panel's focus order (reading order). Controls beyond the free slots have no slot.
-- A widget that binds two parameters (XY pad, range) takes two slots in a row, x then y, or low then high.
+- A control that binds two parameters (XY pad, range) is two items on a front panel, side by side. The two exposed items of such a widget take one slot each.
 - A patch with no front panel has no slots, so device mappings do nothing in it. *Why:* only the player knows which parameters are worth a knob. The status bar says once, when a mapped device is open: `"Keys" has slot mappings, but this patch has no front panel.`
 - Slots resolve through the front panel to the inner parameter, as exposing does ([sub-patches](sub-patches.md#flattening)), so a slot reaches a parameter inside a sub-patch.
 
@@ -190,7 +190,7 @@ Controller(
 ### Acceptance criteria: device mappings
 
 - [ ] A device mapping made on a front-panel control in one patch moves the control in the same slot of another patch (test, with the fake host).
-- [ ] Pinned controls take their slots; the rest fill free slots in reading order; an XY pad takes two slots (test).
+- [ ] Pinned controls take their slots; the rest fill free slots in reading order; the two exposed items of an XY pad take one slot each (test).
 - [ ] A patch mapping on the same control wins, and the inspector names the override (test).
 - [ ] A device mapping moves only from its own input; a second input sending the same control change does nothing (test).
 - [ ] Unplugging and replugging the device keeps its mappings (test with the fake host, and a manual check with a hardware controller).
@@ -228,9 +228,9 @@ Controller(
 
   Device files use the same fields. The patch format stays at version 1.
 
-The Low and High fields share a draft. Tab from Low moves to High, and Shift+Tab from High moves to Low, keeping the draft. Tab from High or Shift+Tab from Low returns focus to the canvas. Escape, moving focus outside both fields, changing the mapping's options from another control, and undo or redo discard the draft.
+The Low and High fields share a draft. Tab from Low moves to High, and Shift+Tab from High moves to Low, keeping the draft. Leaving the pair, by Tab past either end, a press elsewhere, or a change of the selection, commits it as Enter does. A range that does not pass then goes, and the status line says why and what stays: "Low must be below High. The range stays 0.2 to 0.8." (these words: Agreed, not built yet) (Brylie, 2026-11-25). Closing the mapping's rows commits too. The Low and High of a [panel's widget](panels.md#edit) are left in the same way. Undo and Redo differ: they take a widget's pair first. Escape, a change of the mapping's options from another control, and undo or redo discard the draft.
 
-Saving commits the pair's draft first, as Enter does. The unsaved-changes question taking the focus, and a press on a Save or Save As button, are not moving focus outside the pair: the draft stays through the question, its Save commits it, and Cancel gives the pair the focus back with its draft. Otherwise the rule above is unchanged. A range that does not pass stops the save with its reason, the focus on the pair ([files](files.md#asking-before-losing-work), Text still being typed).
+Saving commits the pair's draft first, as Enter does. The unsaved-changes question taking the focus, and a press on a Save or Save As button, are not moving focus outside the pair: the draft stays through the question, its Save commits it, and Cancel gives the pair the focus back with its draft. A range that does not pass stops the save with its reason, the focus on the pair ([files](files.md#asking-before-losing-work), Text still being typed).
 
 ### Acceptance criteria: mapping modes
 
