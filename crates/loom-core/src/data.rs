@@ -11,6 +11,7 @@
 use crate::descriptor::{DataDefault, DataKind, DataSlotSpec};
 use crate::error::LoomError;
 use crate::graph::ModuleId;
+use loom_dsp::wavetable::builtin::Builtin;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -44,6 +45,10 @@ pub enum SlotData {
     Pattern(Arc<Pattern>),
     /// A clip of notes.
     Notes(Arc<Notes>),
+    /// A built-in table, chosen in a slot with the `wavetable` option. It
+    /// holds the table's name only: its levels are built apart
+    /// (`docs/design/wavetables.md`, Data and types).
+    Builtin(Builtin),
 }
 
 /// A value made to fit a slot.
@@ -125,6 +130,7 @@ impl SlotData {
             (Self::Buffer(buffer), DataKind::Buffer(limits)) if buffer.misfit(&limits).is_none() => {
                 (self.clone(), Cut::default())
             }
+            (Self::Builtin(_), DataKind::Buffer(limits)) if limits.wavetable => (self.clone(), Cut::default()),
             (Self::Curve(curve), DataKind::Curve(_)) if curve.is_short() => (
                 Self::Empty,
                 Cut {
@@ -153,11 +159,14 @@ impl SlotData {
     }
 
     /// The default of a slot with `spec`, as a value. [`SlotData::Empty`] for
-    /// silence.
+    /// silence. A wavetable slot's own empty value is Basic, which an empty
+    /// slot plays.
     fn default_of(spec: &DataSlotSpec) -> Self {
         match (spec.default, spec.kind) {
             (DataDefault::Curve(points), _) => Self::Curve(Arc::new(Curve::new(points.to_vec(), []).0)),
             (DataDefault::Gates(lanes), _) => Self::Pattern(Arc::new(Pattern::gates(lanes))),
+            (DataDefault::Builtin(table), _) => Self::Builtin(table),
+            (DataDefault::Empty, DataKind::Buffer(limits)) if limits.wavetable => Self::Builtin(Builtin::Basic),
             (DataDefault::Empty, DataKind::Curve(_)) => Self::Curve(Arc::default()),
             (DataDefault::Empty, DataKind::Pattern(_)) => Self::Pattern(Arc::default()),
             (DataDefault::Empty, DataKind::Notes) => Self::Notes(Arc::default()),
@@ -168,7 +177,10 @@ impl SlotData {
     /// Why the default of `spec` cannot be registered, if it cannot.
     pub(crate) fn default_problem(spec: &DataSlotSpec) -> Option<&'static str> {
         let made = match spec.default {
-            DataDefault::Empty => true,
+            DataDefault::Builtin(_) if !spec.buffer().is_some_and(|limits| limits.wavetable) => {
+                return Some("a built-in table is the default only of a wavetable slot");
+            }
+            DataDefault::Empty | DataDefault::Builtin(_) => true,
             DataDefault::Curve(points) => Curve::new(points.to_vec(), []).1.is_nothing(),
             DataDefault::Gates(lanes) => {
                 let fits = |on: &&[usize]| on.iter().all(|&step| step < Pattern::MAX_STEPS);

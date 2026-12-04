@@ -273,8 +273,9 @@ impl Step {
                     *value = match file {
                         Some((base, file)) => SlotData::File(Arc::new(AudioFile {
                             file: file.clone(),
-                            frame_length: limits.frame_length,
-                            // Its own: one load may be cut in several ways.
+                            // Its own, as its slices: one load may be cut in
+                            // several ways.
+                            frame_length: held.frame_length().or(limits.frame_length),
                             slices: held.source_slices().to_vec(),
                             scale: audio.source().scale(),
                             base: Some(Arc::clone(base)),

@@ -2,6 +2,7 @@
 //! `docs/design/module-data.md`).
 
 use crate::data::{CurvePoint, Pattern, SlotData};
+use loom_dsp::wavetable::builtin::Builtin;
 
 /// Most data slots one module can declare.
 pub const MAX_DATA_SLOTS: usize = 8;
@@ -9,6 +10,13 @@ pub const MAX_DATA_SLOTS: usize = 8;
 /// Most whole frames a buffer with a frame length holds
 /// (`docs/design/panel-widgets.md`, Data kinds).
 pub const MAX_TABLE_FRAMES: usize = 256;
+
+/// Most samples a wavetable slot keeps of a file: 256 frames of 4,096
+/// (`docs/design/wavetables.md`, Frame length).
+pub const MAX_WAVETABLE_SAMPLES: usize = MAX_TABLE_FRAMES * 4_096;
+
+/// The frame lengths a wavetable slot can state as its default.
+const WAVETABLE_FRAME_LENGTHS: [u32; 5] = [256, 512, 1_024, 2_048, 4_096];
 
 /// Longest buffer a module can declare, in seconds.
 pub const MAX_BUFFER_SECONDS: f32 = 1800.0;
@@ -93,9 +101,14 @@ pub struct BufferSpec {
     /// Longest audio the slot holds, in seconds. A slot with a frame length
     /// holds [`MAX_TABLE_FRAMES`] frames instead.
     pub max_seconds: f32,
-    /// Samples in one frame, for a table such as a wavetable. The slot then
-    /// holds whole frames only.
+    /// Samples in one frame, for a table such as a wavetable. A slot without
+    /// the `wavetable` option then holds whole frames only. In a wavetable
+    /// slot, it is the frame length of audio that states none.
     pub frame_length: Option<u32>,
+    /// Whether the slot holds a wavetable: a frame length for each file,
+    /// levels built from each frame, and the built-in tables
+    /// (`docs/design/wavetables.md`, Data and types).
+    pub wavetable: bool,
 }
 
 /// The value of a data slot in a new module.
@@ -108,6 +121,8 @@ pub enum DataDefault {
     Curve(&'static [CurvePoint]),
     /// A pattern with these steps on in each lane.
     Gates(&'static [&'static [usize]]),
+    /// A built-in table, in a slot with the `wavetable` option.
+    Builtin(Builtin),
 }
 
 impl DataSlotSpec {
@@ -139,21 +154,25 @@ impl DataSlotSpec {
 }
 
 impl BufferSpec {
-    /// Most frames the slot holds at `sample_rate`.
+    /// Most frames the slot holds at `sample_rate`. A wavetable slot holds
+    /// [`MAX_WAVETABLE_SAMPLES`] whatever its frame length, so a later change
+    /// of frame length finds every sample it needs.
     pub fn max_frames(&self, sample_rate: f32) -> usize {
         match self.frame_length {
+            _ if self.wavetable => MAX_WAVETABLE_SAMPLES,
             Some(length) => MAX_TABLE_FRAMES * length as usize,
             None => (f64::from(self.max_seconds) * f64::from(sample_rate)).ceil() as usize,
         }
     }
 
-    /// How many of `frames` frames at `sample_rate` the slot keeps: the start, in
-    /// whole frames for a slot with a frame length.
+    /// How many of `frames` frames at `sample_rate` the slot keeps: the start,
+    /// in whole frames for a slot with a frame length. A wavetable slot keeps
+    /// its audio whole, as only the build of its levels cuts it to frames.
     pub fn kept_frames(&self, frames: usize, sample_rate: f32) -> usize {
         let kept = frames.min(self.max_frames(sample_rate));
         match self.frame_length {
-            Some(length) => kept - kept % length as usize,
-            None => kept,
+            Some(length) if !self.wavetable => kept - kept % length as usize,
+            _ => kept,
         }
     }
 
@@ -167,6 +186,16 @@ impl BufferSpec {
         }
         if self.frame_length.is_some_and(|length| !(2..=65_536).contains(&length)) {
             return Some("a buffer slot's frame length must be 2 to 65536 samples");
+        }
+        if self.wavetable && self.channels != 1 {
+            return Some("a wavetable slot is mono");
+        }
+        if self.wavetable
+            && !self
+                .frame_length
+                .is_some_and(|length| WAVETABLE_FRAME_LENGTHS.contains(&length))
+        {
+            return Some("a wavetable slot's frame length must be 256, 512, 1024, 2048, or 4096 samples");
         }
         None
     }

@@ -106,6 +106,7 @@ fn data_slots_are_checked_for_text() {
                 channels: 1,
                 max_seconds: 1.0,
                 frame_length: None,
+                wavetable: false,
             }),
             saved: true,
             default: crate::DataDefault::Empty,

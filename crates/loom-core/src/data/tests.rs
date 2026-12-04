@@ -11,6 +11,7 @@ fn slot(frame_length: Option<u32>) -> DataSlotSpec {
             channels: 1,
             max_seconds: 1.0,
             frame_length,
+            wavetable: false,
         }),
         saved: true,
         default: DataDefault::Empty,
@@ -175,4 +176,49 @@ fn a_short_curve_becomes_the_default() {
         assert_eq!(fitted.cut.to_string(), said);
         assert!(short.check(&flat, ModuleId(6)).is_err());
     }
+}
+
+/// A wavetable slot with `default`.
+fn table_slot(default: DataDefault) -> DataSlotSpec {
+    let limits = BufferSpec {
+        channels: 1,
+        max_seconds: 1.0,
+        frame_length: Some(2_048),
+        wavetable: true,
+    };
+    slot_of(DataKind::Buffer(limits), default)
+}
+
+/// A built-in table fits a wavetable slot only. The slot's default, Basic for
+/// a slot with no other, becomes [`SlotData::Empty`], which no patch writes.
+#[test]
+fn a_builtin_table_fits_a_wavetable_slot() {
+    let harmonics = SlotData::Builtin(Builtin::Harmonics);
+    let basic = SlotData::Builtin(Builtin::Basic);
+    let fitted = |value: &SlotData, spec: &DataSlotSpec| value.fitted(spec).map(|fitted| fitted.value);
+    let empty = table_slot(DataDefault::Empty);
+    assert_eq!(
+        fitted(&basic, &empty),
+        Some(SlotData::Empty),
+        "Basic is an empty slot's default"
+    );
+    assert_eq!(fitted(&harmonics, &empty), Some(harmonics.clone()));
+    let pulses = table_slot(DataDefault::Builtin(Builtin::PulseWidth));
+    assert_eq!(
+        fitted(&SlotData::Builtin(Builtin::PulseWidth), &pulses),
+        Some(SlotData::Empty)
+    );
+    assert_eq!(fitted(&basic, &pulses), Some(basic.clone()));
+    assert_eq!(
+        SlotData::played_default(&pulses),
+        SlotData::Builtin(Builtin::PulseWidth)
+    );
+    assert!(harmonics.check(&empty, ModuleId(3)).is_ok());
+    assert!(!harmonics.is_audio());
+
+    let audio_slot = slot(Some(2_048));
+    assert_eq!(fitted(&harmonics, &audio_slot), None);
+    assert!(harmonics.check(&audio_slot, ModuleId(3)).is_err());
+    assert_eq!(SlotData::default_problem(&audio_slot), None);
+    assert_eq!(SlotData::default_problem(&empty), None);
 }

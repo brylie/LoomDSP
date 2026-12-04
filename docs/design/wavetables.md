@@ -3,7 +3,7 @@
 How a wavetable is held, made ready, and read without aliasing, by the Wavetable oscillator and by the LFO's Wavetable shape.
 
 - **Kind:** living specification.
-- **Status:** Agreed, 2026-12-04. Built in part: the FFT and the direct DFT of rule 9, the levels (rules 4 to 8), the built-in tables' frames (rules 17 to 21), and the reader (rules 1 to 3 and 10 to 12, and the ramp of rule 14). Every criterion left unticked is not built yet.
+- **Status:** Agreed, 2026-12-04. Built in part: the FFT and the direct DFT of rule 9, the levels (rules 4 to 8), the built-in tables' frames (rules 17 to 21), the reader (rules 1 to 3 and 10 to 12, and the ramp of rule 14), and in loom-core and loom-patch the `wavetable` option, its registry checks, the frame length on `Buffer`, `misfit`, `SlotData::Builtin`, and the patch format. Every criterion left unticked is not built yet.
 - **Decision behind it:** [ADR-0065](../adr/0065-wavetables-are-band-limited-by-levels-built-at-load.md) (band-limited levels built at load). It builds on [ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md) (the own phase), [ADR-0032](../adr/0032-module-data-in-typed-slots.md) and [ADR-0060](../adr/0060-loaded-audio-keeps-its-original.md) (audio in typed slots, which keeps its original), [ADR-0064](../adr/0064-audio-in-a-patch-has-hard-limits.md) (hard limits), and [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (pure algorithms).
 - **Use case and requirements:** FR-LIB-02 (the wavetable reader), FR-LIB-04 (the LFO), FR-LIB-19 (module data). Catalogue entries [MT-SRC-01 and MT-MOD-01](../product/module-catalogue.md), the "wavetable" choice of trait TR-01 (shape source).
 - **Builds on:** [Oscillators](oscillators.md) (the phase rules), [Module data](module-data.md) (buffer slots, files, limits, undo), [LFO](p1-modules.md#lfo-mt-mod-01), [Panel widgets: Waveform](panel-widgets.md#waveform) (the frames view), [Live patching](live-patching.md) (rule 9, the ramp), [UI layer](ui-layer.md) (section 7, the accessibility tree).
@@ -143,7 +143,7 @@ It follows [UI layer](ui-layer.md), section 7, and [panel widgets](panel-widgets
 ### In the patch file
 
 - A slot with Basic is at its default, and is not written.
-- A slot with another built-in table writes its name, and no file: `"table": Buffer(builtin: "harmonics")`. The names are `basic`, `harmonics`, and `pulse_width`. They are IDs, as a module's are.
+- A slot with another built-in table writes its name, and no file: `"table": Buffer(builtin: "harmonics")`. The names are `basic`, `harmonics`, and `pulse_width`. They are IDs, as a module's are. Such an entry holds its name alone: with `frame_length`, `slices`, or a `scale`, which belong to a file, it is not an entry this build can read.
 - **An entry has `file` or `builtin`.** One with both, or with neither, is not an entry this build can read. It is kept as text and named as data this build cannot read, as any malformed entry is ([in the patch file](module-data.md#in-the-patch-file)), and the slot plays Basic.
 - **A name that this build does not know** keeps its text in the same way, plays Basic, and says so (Words, above).
 - **`frame_length` is written** with the file, and left out when it is 2,048. One cycle is written as the file's length: `Buffer(file: "Song.audio/a-6-table.1.flac", frame_length: Some(600))`.
@@ -152,11 +152,11 @@ It follows [UI layer](ui-layer.md), section 7, and [panel widgets](panel-widgets
 ### Data and types
 
 - **`BufferSpec` has an option, `wavetable`.** A slot with it holds a wavetable: a frame length for each file, levels, and the built-in tables. A slot in frames without it keeps the rules of [module data](module-data.md#data-slots). The slot's own `frame_length` is the default length for a new file.
-- **The frame length is a field of the audio,** on `Buffer`. `Buffer::misfit` and `Buffer::plays_at` use it, not the slot's.
-- **In a wavetable slot, `misfit` refuses only** empty audio, more than 1 channel, more than 1,048,576 samples, and fewer samples than one frame. It does not ask for whole frames, as only the build of the levels cuts to whole frames. A slot in frames without the option keeps the check for whole frames.
+- **The frame length is a field of the audio,** on `Buffer`. In a wavetable slot, `Buffer::misfit` and `Buffer::plays_at` use it, and the slot's only for audio that states none. A slot in frames without the option keeps its own. A change of frame length makes another value, which shares the audio.
+- **In a wavetable slot, `misfit` refuses only** empty audio, more than 1 channel, more than 1,048,576 samples, and fewer samples than one frame. It does not ask for whole frames, as only the build of the levels cuts to whole frames. A slot in frames without the option keeps the check for whole frames. A wavetable slot holds 1,048,576 samples whatever its frame length, and is never cut to whole frames when audio is loaded.
 - **The levels sit in their own `Arc`.** They are paired with the table only in the value that goes to the engine, so they travel to the audio thread, and come back to be freed, with the table they belong to. Places that share a build share the levels' `Arc`.
 - **The graph, the history, the last copy, and the clipboard hold the table alone:** the original, or the name of a built-in table. *Why:* levels held there would take about 11 times the memory that [undo](module-data.md#undo) counts. An undo or a paste builds the levels again, with the old table playing meanwhile (rule 14), and counts them as audio coming in (rule 28).
-- **A chosen built-in table is a slot value of its own,** `SlotData::Builtin`, which holds the table's name. `PatchData::from_slot` writes it as `Buffer(builtin: ...)`, and Basic, the default, not at all. `SlotData::check` and `SlotData::fitted` refuse it on a slot without the `wavetable` option, and `SlotData::for_engine` turns it into the engine value, paired with the table's levels.
+- **A chosen built-in table is a slot value of its own,** `SlotData::Builtin`, which holds the table (`Builtin`, with its ID, from `loom_dsp::wavetable::builtin`). In a slot with no built-in default, Basic is the default, so it is not written. `PatchData::from_slot` writes it as `Buffer(builtin: ...)`, and Basic, the default, not at all. `SlotData::check` and `SlotData::fitted` refuse it on a slot without the `wavetable` option, and `SlotData::for_engine` turns it into the engine value, paired with the table's levels.
 - **`DataDefault` has a variant for a built-in table.** The registry refuses it on a slot that has no `wavetable` option.
 - **The registry checks the `wavetable` option:** the slot is mono, and its `frame_length` is set, to a power of two from 256 to 4,096.
 - **The written buffer's `file` is optional,** with `builtin` beside it.
@@ -311,8 +311,8 @@ A step is the part of a cycle that the phase moves in one sample. Aliasing is th
 ### Patch file and inspector
 
 - [ ] **The patch file:** Basic is not written; Harmonics writes `Buffer(builtin: "harmonics")`; an unknown name keeps its text, plays Basic, and says so on the row and in the status bar; an entry with both `file` and `builtin`, or neither, is kept as text and plays Basic.
-- [ ] **The registry** refuses a built-in default on a slot that has no `wavetable` option, and a `wavetable` option on a stereo slot, on a slot with no `frame_length`, and with a `frame_length` of 300 or of 8,192.
-- [ ] **`misfit` in a wavetable slot** takes a file of 3,000 samples at 256, and refuses empty audio, stereo audio, 1,048,577 samples, and 200 samples at 256. A slot in frames without the option still refuses 3,000 samples at 256.
+- [x] **The registry** refuses a built-in default on a slot that has no `wavetable` option, and a `wavetable` option on a stereo slot, on a slot with no `frame_length`, and with a `frame_length` of 300 or of 8,192.
+- [x] **`misfit` in a wavetable slot** takes a file of 3,000 samples at 256, and refuses empty audio, stereo audio, 1,048,577 samples, and 200 samples at 256. A slot in frames without the option still refuses 3,000 samples at 256.
 - [ ] **Undo memory:** after Table choices that replace ten full tables loaded from files, the history holds their originals and no levels, and stays within its 256 MB. Undo builds the levels again, with the old table playing meanwhile.
 - [ ] **The row's words** are as in the table above, for each state, and each is the slot node's value for a screen reader.
 - [ ] **The Table list** keeps its order, and has `From file` only while a file is loaded. Choosing Harmonics over a file, then undo, brings the file back.

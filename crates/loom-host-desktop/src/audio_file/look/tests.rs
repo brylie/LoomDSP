@@ -195,6 +195,7 @@ fn only_what_was_seen_is_decoded() {
             channels: 2,
             max_seconds: 2.0,
             frame_length: None,
+            wavetable: false,
         },
         sample_rate: 48_000.0,
         room: Amounts::ALL,

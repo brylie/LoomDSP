@@ -50,6 +50,24 @@ impl Builtin {
             Self::Harmonics | Self::PulseWidth => 64,
         }
     }
+
+    /// The table's ID, as a patch writes it. IDs never change once released.
+    #[inline]
+    #[must_use]
+    pub const fn id(self) -> &'static str {
+        match self {
+            Self::Basic => "basic",
+            Self::Harmonics => "harmonics",
+            Self::PulseWidth => "pulse_width",
+        }
+    }
+
+    /// The table with this ID, if there is one.
+    #[inline]
+    #[must_use]
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|table| table.id() == id)
+    }
 }
 
 /// The width of frame `j` of Pulse width: from 1/2 at frame 0 to 1/32 at frame

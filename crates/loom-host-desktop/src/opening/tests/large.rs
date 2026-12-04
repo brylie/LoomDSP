@@ -37,6 +37,7 @@ const LONG_SLOT: DataSlotSpec = DataSlotSpec {
         channels: 2,
         max_seconds: LONG_SECONDS as f32,
         frame_length: None,
+        wavetable: false,
     }),
     saved: true,
     default: DataDefault::Empty,

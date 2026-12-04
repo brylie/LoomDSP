@@ -1,7 +1,7 @@
 //! Audio in memory. Why it keeps its original: `docs/learn/audio-in-patches.md`.
 
 use super::scale::{BITS, Scale};
-use crate::descriptor::BufferSpec;
+use crate::descriptor::{BufferSpec, MAX_WAVETABLE_SAMPLES};
 use loom_dsp::resample::Resampler;
 use std::sync::Arc;
 
@@ -230,14 +230,18 @@ pub struct Buffer {
     source_slices: Arc<[usize]>,
     /// The same points in frames of `played`.
     slices: Arc<[usize]>,
+    /// Samples in one frame, when the audio is a table of frames. `None`
+    /// means the slot's own frame length.
+    frame_length: Option<u32>,
 }
 
 /// Two buffers are equal when they share their audio and have the same slice
-/// points, whatever rate each is played at: a new rate is no other sound. Audio is
-/// never compared sample by sample: it can be hundreds of megabytes.
+/// points and frame length, whatever rate each is played at: a new rate is no
+/// other sound, and a new frame length is. Audio is never compared sample by
+/// sample: it can be hundreds of megabytes.
 impl PartialEq for Buffer {
     fn eq(&self, other: &Self) -> bool {
-        self.same_source(other) && self.source_slices == other.source_slices
+        self.same_source(other) && self.source_slices == other.source_slices && self.frame_length == other.frame_length
     }
 }
 
@@ -261,9 +265,10 @@ impl Buffer {
 
     /// `source` for a slot with these limits in an engine at `sample_rate`,
     /// cut to the slot's longest length, and to whole frames in a slot with a
-    /// frame length. Such a slot is never resampled: its frames are shapes, not
-    /// sound at a pitch. Audio that is not empty stays at least one frame. Slow
-    /// for long audio, so `stop` is asked now and then whether to give up.
+    /// frame length and no `wavetable` option. Such a slot is never resampled:
+    /// its frames are shapes, not sound at a pitch. The audio takes the slot's
+    /// frame length. Slow for long audio, so `stop` is asked now and then
+    /// whether to give up.
     ///
     /// # Errors
     ///
@@ -276,7 +281,7 @@ impl Buffer {
     ) -> Result<Self, ConvertError> {
         let source = Self::cut(source, limits)?;
         let Some(frames) = Self::converted_frames(source.frames, source.sample_rate, limits, sample_rate) else {
-            return Ok(Self::of(Arc::clone(&source), source));
+            return Ok(Self::of(Arc::clone(&source), source).with_frame_length(limits.frame_length));
         };
         let resampler = Resampler::new(f64::from(source.sample_rate), f64::from(sample_rate));
         let mut channels = Vec::with_capacity(source.channels());
@@ -332,7 +337,24 @@ impl Buffer {
             played,
             source_slices: Arc::from([]),
             slices: Arc::from([]),
+            frame_length: None,
         }
+    }
+
+    /// This audio as a table of frames of `frame_length` samples, or with the
+    /// slot's frame length for `None`. It shares the audio.
+    #[must_use]
+    pub fn with_frame_length(&self, frame_length: Option<u32>) -> Self {
+        Self {
+            frame_length,
+            ..self.clone()
+        }
+    }
+
+    /// Samples in one frame, when the audio states its own. `None` means the
+    /// slot's frame length.
+    pub fn frame_length(&self) -> Option<u32> {
+        self.frame_length
     }
 
     /// This audio with other slice points, in frames of [`Buffer::source`].
@@ -370,7 +392,9 @@ impl Buffer {
     /// This audio as it was loaded, without what was made of it for a rate.
     #[must_use]
     pub fn unconverted(&self) -> Self {
-        Self::of(Arc::clone(&self.source), Arc::clone(&self.source)).with_slices(self.source_slices.to_vec())
+        Self::of(Arc::clone(&self.source), Arc::clone(&self.source))
+            .with_slices(self.source_slices.to_vec())
+            .with_frame_length(self.frame_length)
     }
 
     /// The audio as it was loaded, at its own rate: what a save writes.
@@ -455,9 +479,16 @@ impl Buffer {
     /// Why the audio does not fit a slot's limits, if it does not. The
     /// engine's rate is not one of them: audio at another rate is silent until
     /// it is converted ([`Self::plays_at`]).
+    ///
+    /// In a wavetable slot, the frame length is the audio's own, or the slot's
+    /// when the audio states none. Only audio shorter than one frame is
+    /// refused there: the build of the levels cuts the rest to whole frames.
     pub fn misfit(&self, limits: &BufferSpec) -> Option<&'static str> {
         if self.played.frames == 0 {
             return Some("the audio is empty");
+        }
+        if limits.wavetable {
+            return self.wavetable_misfit(limits);
         }
         if self.channels() > limits.channels {
             return Some("the audio has more channels than the slot holds");
@@ -473,10 +504,26 @@ impl Buffer {
         None
     }
 
+    /// Why the audio, which is not empty, does not fit a wavetable slot.
+    fn wavetable_misfit(&self, limits: &BufferSpec) -> Option<&'static str> {
+        if self.channels() > 1 {
+            return Some("the audio has more channels than the slot holds");
+        }
+        if self.played.frames > MAX_WAVETABLE_SAMPLES {
+            return Some("the audio is longer than the slot holds");
+        }
+        let frame = self.frame_length.or(limits.frame_length).unwrap_or(1);
+        if self.played.frames < frame as usize {
+            return Some("the audio is shorter than one frame");
+        }
+        None
+    }
+
     /// Whether an engine at `sample_rate` can read this audio as it is: the
-    /// rates are the same, or the slot holds frames, which have no pitch.
+    /// rates are the same, or the audio or its slot holds frames, which have
+    /// no pitch.
     pub fn plays_at(&self, limits: &BufferSpec, sample_rate: f32) -> bool {
-        limits.frame_length.is_some() || self.played.sample_rate == sample_rate
+        self.frame_length.is_some() || limits.frame_length.is_some() || self.played.sample_rate == sample_rate
     }
 }
 

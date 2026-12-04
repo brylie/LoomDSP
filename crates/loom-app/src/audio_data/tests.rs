@@ -465,6 +465,7 @@ fn the_inspector_row_loads_audio() {
                 channels: 1,
                 max_seconds: 1.0,
                 frame_length: None,
+                wavetable: false,
             },
             memory: 0,
         },

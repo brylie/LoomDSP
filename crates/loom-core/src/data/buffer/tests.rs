@@ -6,6 +6,7 @@ fn limits(channels: usize, frame_length: Option<u32>) -> BufferSpec {
         channels,
         max_seconds: 1.0,
         frame_length,
+        wavetable: false,
     }
 }
 
@@ -308,4 +309,95 @@ fn a_part_keeps_its_scale() {
     assert_eq!(buffer.source().scale(), long.scale());
     let off = |&x: &f32| Scale::ONE.from_steps(Scale::ONE.to_steps(x)) != x;
     assert!(buffer.channel(0).iter().any(off));
+}
+
+/// A wavetable slot of frames of `frame_length`.
+fn wavetable(frame_length: u32) -> BufferSpec {
+    BufferSpec {
+        frame_length: Some(frame_length),
+        wavetable: true,
+        ..limits(1, None)
+    }
+}
+
+/// Criterion "`misfit` in a wavetable slot" (wavetables.md): it takes 3,000
+/// samples at 256 and refuses empty audio, stereo audio, 1,048,577 samples,
+/// and 200 samples at 256. A slot in frames without the option still refuses
+/// 3,000 samples at 256.
+#[test]
+fn misfit_in_a_wavetable_slot() {
+    let misfit = |buffer: Buffer, limits: BufferSpec| buffer.misfit(&limits);
+    assert_eq!(misfit(audio(1, 3_000), wavetable(256)), None);
+    assert_eq!(misfit(audio(1, 1_048_576), wavetable(256)), None);
+    assert_eq!(misfit(audio(1, 0), wavetable(256)), Some("the audio is empty"));
+    assert_eq!(
+        misfit(audio(2, 3_000), wavetable(256)),
+        Some("the audio has more channels than the slot holds")
+    );
+    assert_eq!(
+        misfit(audio(1, 1_048_577), wavetable(256)),
+        Some("the audio is longer than the slot holds")
+    );
+    assert_eq!(
+        misfit(audio(1, 200), wavetable(256)),
+        Some("the audio is shorter than one frame")
+    );
+    let frames = BufferSpec {
+        max_seconds: 60.0,
+        ..limits(1, Some(256))
+    };
+    assert_eq!(
+        misfit(audio(1, 3_000), frames),
+        Some("the audio does not hold whole frames")
+    );
+}
+
+/// In a wavetable slot, the audio's own frame length wins over the slot's, and
+/// a slot in frames without the option keeps its own.
+#[test]
+fn the_frame_length_is_the_audios() {
+    let table = audio(1, 3_000);
+    assert_eq!(table.frame_length(), None);
+    assert_eq!(
+        table.misfit(&wavetable(4_096)),
+        Some("the audio is shorter than one frame")
+    );
+    let one_cycle = table.with_frame_length(Some(3_000));
+    assert_eq!(one_cycle.frame_length(), Some(3_000));
+    assert_eq!(one_cycle.misfit(&wavetable(4_096)), None);
+    assert_eq!(
+        table.with_frame_length(Some(4_000)).misfit(&wavetable(256)),
+        Some("the audio is shorter than one frame")
+    );
+    assert!(one_cycle.same_source(&table), "a new frame length shares the audio");
+    assert_ne!(one_cycle, table, "a new frame length is another value");
+    assert_eq!(one_cycle.unconverted(), one_cycle, "unconverted keeps the frame length");
+    assert_eq!(one_cycle.with_slices(vec![10]).frame_length(), Some(3_000));
+    let frames = limits(1, Some(4));
+    assert_eq!(
+        audio(1, 10).with_frame_length(Some(5)).misfit(&frames),
+        Some("the audio does not hold whole frames"),
+        "a slot without the option keeps its own frame length"
+    );
+}
+
+/// A wavetable is never sent to conversion: it plays at any rate, and is
+/// kept whole with the slot's frame length.
+#[test]
+fn a_wavetable_is_never_converted() {
+    let limits = wavetable(256);
+    assert_eq!(Buffer::converted_frames(3_000, 44_100.0, &limits, 48_000.0), None);
+    let made = Buffer::convert(
+        Arc::new(Samples::new(vec![vec![0.5; 3_000]], 44_100.0).0),
+        &limits,
+        48_000.0,
+        &|| false,
+    )
+    .unwrap();
+    assert!(!made.is_converted());
+    assert_eq!(made.frames(), 3_000, "kept whole, not cut to 11 frames");
+    assert_eq!(made.frame_length(), Some(256));
+    assert!(made.plays_at(&limits, 48_000.0));
+    assert!(audio(1, 3_000).with_frame_length(Some(256)).plays_at(&limits, 96_000.0));
+    assert_eq!(made.misfit(&limits), None);
 }

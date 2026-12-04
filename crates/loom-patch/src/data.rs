@@ -10,7 +10,7 @@
 //! (`loom-host-desktop`), and goes through [`Patch::each_data`].
 
 use crate::{LoadWarning, PartKey, Patch, PatchModule};
-use loom_core::{AudioFile, Buffer, DataKind, DataSlotSpec, RawData, Samples, Scale, SlotData};
+use loom_core::{AudioFile, Buffer, Builtin, DataKind, DataSlotSpec, RawData, Samples, Scale, SlotData};
 use ron::value::RawValue;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -39,6 +39,13 @@ pub enum PatchData {
     Buffer(PatchBuffer),
     /// A curve, a pattern, or notes.
     Inline(Inline),
+    /// A built-in table, by its name, in a wavetable slot.
+    Builtin {
+        /// The table.
+        table: Builtin,
+        /// Whether the slot is written with the patch.
+        saved: bool,
+    },
     /// Data this build does not know, as the patch's own text.
     Raw(RawData),
     /// Data that is not kept. It is never written.
@@ -112,12 +119,20 @@ impl fmt::Display for Refusal {
     }
 }
 
-/// Audio as RON writes it.
+/// The frame length of a wavetable slot's file that states none
+/// (`docs/design/wavetables.md`, In the patch file).
+const WAVETABLE_FRAME: u32 = loom_dsp::wavetable::levels::FRAME as u32;
+
+/// Audio, or a built-in table, as RON writes it. An entry this build reads
+/// has `file` or `builtin`, not both.
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 enum Written {
     Buffer {
-        file: String,
+        #[serde(default, skip_serializing_if = "Option::is_none", with = "plain_text")]
+        file: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none", with = "plain_text")]
+        builtin: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         frame_length: Option<u32>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -125,6 +140,23 @@ enum Written {
         #[serde(default = "full_scale", skip_serializing_if = "is_full_scale")]
         scale: f32,
     },
+}
+
+/// Text that is there or not, written as the text alone: `file: "a.flac"`,
+/// not `file: Some("a.flac")`.
+mod plain_text {
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    /// Writes the text. A field without one is skipped, not written.
+    #[expect(clippy::ref_option, reason = "serde's `with` passes a reference to the field")]
+    pub(super) fn serialize<S: Serializer>(text: &Option<String>, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(text.as_deref().unwrap_or_default())
+    }
+
+    /// Reads the text of a field that is there.
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D::Error> {
+        String::deserialize(deserializer).map(Some)
+    }
 }
 
 /// The scale of an entry that states none.
@@ -202,14 +234,29 @@ impl PatchData {
         }
     }
 
-    /// The audio that `raw` is, when it is some, without its text.
+    /// The audio that `raw` is, when it is some, without its text, or the
+    /// built-in table it names. `None` for an entry with both a file and a
+    /// table, with neither, or with a table this build does not know: such
+    /// text is kept as it is.
     fn buffer(raw: &RawData) -> Option<Self> {
         let Written::Buffer {
             file,
+            builtin,
             frame_length,
             slices,
             scale,
         } = parse(&raw.text)?;
+        let file = match (file, builtin) {
+            (Some(file), None) => file,
+            (None, Some(id)) => {
+                let plain = frame_length.is_none() && slices.is_empty() && is_full_scale(&scale);
+                return plain
+                    .then(|| Builtin::from_id(&id))
+                    .flatten()
+                    .map(|table| Self::Builtin { table, saved: true });
+            }
+            _ => return None,
+        };
         if name::check(&file).is_err() {
             return Some(Self::Refused(Refusal::FileName));
         }
@@ -262,6 +309,11 @@ impl PatchData {
                 base: None,
                 known: true,
             }),
+            Self::Builtin { table, .. } => Some(RawData {
+                text: ron::to_string(&builtin_written(*table)).ok()?,
+                base: None,
+                known: false,
+            }),
             Self::Raw(raw) => Some(raw.clone()),
             Self::Buffer(_) | Self::Refused(_) => None,
         }
@@ -274,9 +326,15 @@ impl PatchData {
             SlotData::Curve(_) | SlotData::Pattern(_) | SlotData::Notes(_) => {
                 return Some(Self::Inline(Inline::new(value.clone(), spec.saved)));
             }
+            SlotData::Builtin(table) => {
+                return Some(Self::Builtin {
+                    table: *table,
+                    saved: spec.saved,
+                });
+            }
             SlotData::Buffer(audio) => PatchBuffer {
                 file: String::new(),
-                frame_length: spec.buffer()?.frame_length,
+                frame_length: written_frame_length(audio.frame_length(), spec.buffer()?),
                 slices: audio.source_slices().to_vec(),
                 scale: audio.source().scale(),
                 bad_scale: false,
@@ -314,6 +372,13 @@ impl PatchData {
                 .flatten()
                 .map(|fitted| fitted.value);
         }
+        if let Self::Builtin { table, saved } = self {
+            let takes = spec.saved || !saved;
+            return takes
+                .then(|| SlotData::Builtin(*table).fitted(spec))
+                .flatten()
+                .map(|fitted| fitted.value);
+        }
         let (Self::Buffer(buffer), DataKind::Buffer(limits)) = (self, spec.kind) else {
             return None;
         };
@@ -323,7 +388,11 @@ impl PatchData {
             _ if !spec.saved => return None,
             _ => SlotData::File(Arc::new(AudioFile {
                 file: buffer.file.clone(),
-                frame_length: buffer.frame_length,
+                frame_length: if limits.wavetable {
+                    Some(buffer.frame_length.unwrap_or(WAVETABLE_FRAME))
+                } else {
+                    buffer.frame_length
+                },
                 slices: buffer.slices.clone(),
                 scale: buffer.scale,
                 base: buffer.base.clone(),
@@ -340,7 +409,7 @@ impl PatchData {
                 let Named::Buffer { file } = parse(&raw.text)?;
                 name::check(&file).is_ok().then(|| (file, raw.base.clone()))
             }
-            Self::Buffer(_) | Self::Inline(_) | Self::Refused(_) => None,
+            Self::Buffer(_) | Self::Inline(_) | Self::Builtin { .. } | Self::Refused(_) => None,
         }
     }
 
@@ -355,7 +424,7 @@ impl PatchData {
     pub(crate) fn unknown_len(&self) -> usize {
         match self {
             Self::Raw(raw) => raw.text.len(),
-            Self::Buffer(_) | Self::Inline(_) | Self::Refused(_) => 0,
+            Self::Buffer(_) | Self::Inline(_) | Self::Builtin { .. } | Self::Refused(_) => 0,
         }
     }
 
@@ -395,7 +464,7 @@ impl PatchData {
                 raw.base = None;
                 true
             }
-            Self::Inline(_) | Self::Refused(_) => false,
+            Self::Inline(_) | Self::Builtin { .. } | Self::Refused(_) => false,
         }
     }
 
@@ -405,6 +474,7 @@ impl PatchData {
         match self {
             Self::Buffer(buffer) => buffer.saved && !buffer.file.is_empty(),
             Self::Inline(inline) => inline.saved,
+            Self::Builtin { saved, .. } => *saved,
             Self::Raw(_) => true,
             Self::Refused(_) => false,
         }
@@ -441,11 +511,37 @@ impl PatchBuffer {
     /// As RON writes it.
     fn written(&self) -> Written {
         Written::Buffer {
-            file: self.file.clone(),
+            file: Some(self.file.clone()),
+            builtin: None,
             frame_length: self.frame_length,
             slices: self.slices.clone(),
             scale: self.scale().value(),
         }
+    }
+}
+
+/// A built-in table as RON writes it: its name alone.
+fn builtin_written(table: Builtin) -> Written {
+    Written::Buffer {
+        file: None,
+        builtin: Some(table.id().to_string()),
+        frame_length: None,
+        slices: Vec::new(),
+        scale: full_scale(),
+    }
+}
+
+/// The frame length a patch writes for audio with `frame_length` in a slot
+/// with `limits`. A wavetable slot leaves out 2,048, which an entry that
+/// states none reads as. Other slots write the slot's frame length, as
+/// before.
+fn written_frame_length(frame_length: Option<u32>, limits: &loom_core::BufferSpec) -> Option<u32> {
+    if limits.wavetable {
+        frame_length
+            .or(limits.frame_length)
+            .filter(|&length| length != WAVETABLE_FRAME)
+    } else {
+        limits.frame_length
     }
 }
 
@@ -454,6 +550,7 @@ impl Serialize for PatchData {
         use serde::ser::Error;
         match self {
             Self::Buffer(buffer) => buffer.written().serialize(serializer),
+            Self::Builtin { table, .. } => builtin_written(*table).serialize(serializer),
             Self::Inline(inline) => RawValue::from_ron(&inline.written())
                 .map_err(S::Error::custom)?
                 .serialize(serializer),
@@ -741,7 +838,7 @@ impl Patch {
         self.each_data(|_, _, entry| match entry {
             PatchData::Buffer(buffer) => buffer.base = Some(Arc::clone(&base)),
             PatchData::Raw(raw) => raw.base = Some(Arc::clone(&base)),
-            PatchData::Inline(_) | PatchData::Refused(_) => {}
+            PatchData::Inline(_) | PatchData::Builtin { .. } | PatchData::Refused(_) => {}
         });
     }
 
@@ -816,7 +913,7 @@ impl Patch {
                 PatchData::Buffer(buffer) => buffer.text.as_ref().map(|text| text.to_string()),
                 PatchData::Inline(inline) => Some(inline.written()),
                 PatchData::Raw(raw) => Some(std::mem::take(&mut raw.text)),
-                PatchData::Refused(_) => None,
+                PatchData::Builtin { .. } | PatchData::Refused(_) => None,
             };
             if let Some(text) = text {
                 *entry = PatchData::Raw(RawData {

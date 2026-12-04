@@ -597,6 +597,7 @@ mod tests;
 /// | `audio` | mono or stereo audio, up to 2 seconds |
 /// | `table` | mono frames of 4 samples |
 /// | `scratch` | mono audio, up to 1 second, never saved |
+/// | `wavetable` | a wavetable of frames of 2,048, Basic by default; not read yet |
 ///
 /// `position`, from 0 to 1, picks a frame, and `out` is the sum of that frame
 /// in each slot. A copy on the right channel reads the audio's right channel.
@@ -634,6 +635,19 @@ pub static DATA: ModuleDescriptor = ModuleDescriptor {
         buffer_slot("audio", 2, 2.0, None, true),
         buffer_slot("table", 1, 2.0, Some(4), true),
         buffer_slot("scratch", 1, 1.0, None, false),
+        DataSlotSpec {
+            name: "wavetable",
+            label: "wavetable",
+            description: "A wavetable for a test.",
+            kind: DataKind::Buffer(BufferSpec {
+                channels: 1,
+                max_seconds: 1.0,
+                frame_length: Some(2_048),
+                wavetable: true,
+            }),
+            saved: true,
+            default: DataDefault::Builtin(loom_core::Builtin::Basic),
+        },
     ],
     roles: &[FillsRole::of(&roles::SOURCE)],
 };
@@ -654,6 +668,7 @@ const fn buffer_slot(
             channels,
             max_seconds,
             frame_length,
+            wavetable: false,
         }),
         saved,
         default: DataDefault::Empty,

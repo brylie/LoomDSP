@@ -1205,6 +1205,7 @@ const fn buffer(
             channels,
             max_seconds,
             frame_length,
+            wavetable: false,
         }),
         saved: true,
         default: crate::DataDefault::Empty,
@@ -1404,6 +1405,7 @@ fn a_buffer_slot_says_how_many_frames_it_holds() {
         channels: 1,
         max_seconds,
         frame_length,
+        wavetable: false,
     };
     assert_eq!(spec(1.5, None).max_frames(48_000.0), 72_000);
     assert_eq!(spec(1.5, Some(2048)).max_frames(48_000.0), 256 * 2048);
@@ -1516,4 +1518,76 @@ fn checks_and_reads_what_an_unplugged_input_plays() {
         let error = result.unwrap_err();
         assert!(error.contains(expected), "{error}");
     }
+}
+
+/// A wavetable slot of `channels` with `frame_length`, and `default`.
+const fn wavetable(channels: usize, frame_length: Option<u32>, default: crate::DataDefault) -> crate::DataSlotSpec {
+    crate::DataSlotSpec {
+        name: "table",
+        label: "Table",
+        description: "A test wavetable.",
+        kind: crate::DataKind::Buffer(crate::BufferSpec {
+            channels,
+            max_seconds: 1.0,
+            frame_length,
+            wavetable: true,
+        }),
+        saved: true,
+        default,
+    }
+}
+
+/// Criterion "The registry" (wavetables.md): a built-in default needs the
+/// `wavetable` option, and the option needs a mono slot with a frame length of
+/// 256, 512, 1,024, 2,048, or 4,096.
+#[test]
+fn the_registry_checks_the_wavetable_option() {
+    use crate::{Builtin, DataDefault};
+    static BASIC: &[crate::DataSlotSpec] = &[wavetable(1, Some(2_048), DataDefault::Builtin(Builtin::Basic))];
+    static EMPTY: &[crate::DataSlotSpec] = &[wavetable(1, Some(256), DataDefault::Empty)];
+    static LONGEST: &[crate::DataSlotSpec] = &[wavetable(1, Some(4_096), DataDefault::Builtin(Builtin::PulseWidth))];
+    for accepted in [BASIC, EMPTY, LONGEST] {
+        assert_eq!(refused(accepted), None);
+    }
+    static NOT_A_TABLE: &[crate::DataSlotSpec] = &[crate::DataSlotSpec {
+        default: DataDefault::Builtin(Builtin::Harmonics),
+        ..buffer("a", 1, 1.0, Some(2_048))
+    }];
+    assert_eq!(
+        refused(NOT_A_TABLE).as_deref(),
+        Some("a built-in table is the default only of a wavetable slot")
+    );
+    static STEREO: &[crate::DataSlotSpec] = &[wavetable(2, Some(2_048), DataDefault::Empty)];
+    assert_eq!(refused(STEREO).as_deref(), Some("a wavetable slot is mono"));
+    static NO_FRAMES: &[crate::DataSlotSpec] = &[wavetable(1, None, DataDefault::Empty)];
+    static ODD: &[crate::DataSlotSpec] = &[wavetable(1, Some(300), DataDefault::Empty)];
+    static LONG: &[crate::DataSlotSpec] = &[wavetable(1, Some(8_192), DataDefault::Empty)];
+    for frames in [NO_FRAMES, ODD, LONG] {
+        assert_eq!(
+            refused(frames).as_deref(),
+            Some("a wavetable slot's frame length must be 256, 512, 1024, 2048, or 4096 samples")
+        );
+    }
+}
+
+/// A wavetable slot holds 256 frames of 4,096 whatever its frame length and
+/// rate, and keeps its audio whole, as only the build of its levels cuts it
+/// to frames.
+#[test]
+fn a_wavetable_slot_keeps_its_audio_whole() {
+    let table = crate::BufferSpec {
+        channels: 1,
+        max_seconds: 1.0,
+        frame_length: Some(256),
+        wavetable: true,
+    };
+    assert_eq!(table.max_frames(48_000.0), crate::MAX_WAVETABLE_SAMPLES);
+    assert_eq!(table.max_frames(44_100.0), 1_048_576);
+    assert_eq!(table.kept_frames(3_000, 48_000.0), 3_000);
+    assert_eq!(table.kept_frames(2_000_000, 48_000.0), 1_048_576);
+    let frames = crate::BufferSpec {
+        wavetable: false,
+        ..table
+    };
+    assert_eq!(frames.kept_frames(3_000, 48_000.0), 2_816);
 }

@@ -209,3 +209,15 @@ fn two_builds_give_the_same_bits() {
         bits(frame(Builtin::PulseWidth, 40))
     );
 }
+
+/// Each table's ID leads back to it, and no other name does.
+#[test]
+fn each_id_names_its_table() {
+    for table in Builtin::ALL {
+        assert_eq!(Builtin::from_id(table.id()), Some(table));
+    }
+    assert_eq!(Builtin::PulseWidth.id(), "pulse_width");
+    for unknown in ["", "Basic", "pulse width", "saw"] {
+        assert_eq!(Builtin::from_id(unknown), None, "{unknown:?}");
+    }
+}

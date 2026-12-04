@@ -43,6 +43,8 @@ pub mod signal;
 mod telemetry;
 pub mod transport;
 pub use clock_output::{ClockEvent, ClockReader};
+/// A built-in wavetable, which a wavetable slot can hold by its name.
+pub use loom_dsp::wavetable::builtin::Builtin;
 pub use loom_midi::ClockMessage;
 mod width;
 
@@ -56,10 +58,10 @@ pub use descriptor::{
     BufferSpec, ButtonMode, Channels, CountChoices, CurveSpec, DataDefault, DataKind, DataSlotSpec, DisplayFormat,
     DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Family, Handle, LaneKind, LineForm,
     LineValue, MAX_BUFFER_SECONDS, MAX_DATA_SLOTS, MAX_DISPLAYS, MAX_MARKERS, MAX_SELECT_VALUES, MAX_TABLE_FRAMES,
-    Magnitude, MissingText, ModuleConfig, ModuleDescriptor, ModuleRole, NotANumber, Panel, ParamMapper, ParamMapping,
-    ParamOptions, ParamRange, ParamSpec, PatternSpec, Polarity, PortDefault, PortRange, PortSpec, RingForm, Ruler,
-    RulerUnit, ShownWhen, SpecKind, StepPattern, Undocumented, Unplugged, Widget, WidgetKind, assert_documented,
-    control_takes_modulation, number_text,
+    MAX_WAVETABLE_SAMPLES, Magnitude, MissingText, ModuleConfig, ModuleDescriptor, ModuleRole, NotANumber, Panel,
+    ParamMapper, ParamMapping, ParamOptions, ParamRange, ParamSpec, PatternSpec, Polarity, PortDefault, PortRange,
+    PortSpec, RingForm, Ruler, RulerUnit, ShownWhen, SpecKind, StepPattern, Undocumented, Unplugged, Widget,
+    WidgetKind, assert_documented, control_takes_modulation, number_text,
 };
 pub use display::{DisplayReader, DisplaySource, TriggerFlag};
 pub use engine::{Engine, EngineConfig, EngineStats, RestartFadeSender};

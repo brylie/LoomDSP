@@ -11,7 +11,7 @@ mod port;
 
 pub use data::{
     BufferSpec, CurveSpec, DataDefault, DataKind, DataSlotSpec, LaneKind, MAX_BUFFER_SECONDS, MAX_DATA_SLOTS,
-    MAX_MARKERS, MAX_TABLE_FRAMES, PatternSpec,
+    MAX_MARKERS, MAX_TABLE_FRAMES, MAX_WAVETABLE_SAMPLES, PatternSpec,
 };
 pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DISPLAYS};
 pub use face::{

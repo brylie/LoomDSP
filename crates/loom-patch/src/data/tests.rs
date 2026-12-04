@@ -465,3 +465,104 @@ fn every_entry_is_visited() {
         ]
     );
 }
+
+/// The value of `test.data`'s `wavetable` slot after `patch` loads.
+fn wavetable_value(patch: &Patch) -> SlotData {
+    let (parts, _) = load(patch);
+    let node = parts.controller.graph().node(loom_core::ModuleId(6)).unwrap();
+    let index = node.descriptor.data_index("wavetable").unwrap();
+    node.data(index).unwrap().clone()
+}
+
+/// A built-in table is written by its name and read back. Basic, the slot's
+/// default, is not written at all (wavetables.md, In the patch file).
+#[test]
+fn a_builtin_table_survives_the_graph() {
+    let entry = r#""wavetable": Buffer(builtin: "pulse_width")"#;
+    let patch = patch_with(entry);
+    assert_eq!(wavetable_value(&patch), SlotData::Builtin(Builtin::PulseWidth));
+    for _ in 0..2 {
+        let text = through_the_graph(&patch).to_ron().unwrap();
+        assert!(text.contains(entry), "{text}");
+    }
+    let basic = patch_with(r#""wavetable": Buffer(builtin: "basic")"#);
+    assert_eq!(wavetable_value(&basic), SlotData::Empty);
+    assert!(!through_the_graph(&basic).to_ron().unwrap().contains(" data: {"));
+}
+
+/// An entry with both a file and a table, with neither, with a table this
+/// build does not know, or a table with audio's fields, is kept as text, and
+/// the slot plays its default. So is a table in a slot that holds no
+/// wavetable.
+#[test]
+fn an_entry_this_build_cannot_read_is_kept() {
+    for (slot, text) in [
+        (
+            "wavetable",
+            r#"Buffer(file: "Song.audio/a.flac", builtin: "harmonics")"#,
+        ),
+        ("wavetable", "Buffer()"),
+        ("wavetable", r#"Buffer(builtin: "saw")"#),
+        ("wavetable", r#"Buffer(builtin: "harmonics", slices: [4])"#),
+        ("wavetable", r#"Buffer(builtin: "harmonics", frame_length: Some(1024))"#),
+        ("audio", r#"Buffer(builtin: "harmonics")"#),
+    ] {
+        let entry = format!("\"{slot}\": {text}");
+        let patch = patch_with(&entry);
+        if slot == "wavetable" {
+            assert!(matches!(PatchData::from_text(text), PatchData::Raw(_)), "{text}");
+            assert_eq!(wavetable_value(&patch), SlotData::Empty, "{text}");
+        }
+        for _ in 0..2 {
+            let written = through_the_graph(&patch).to_ron().unwrap();
+            assert!(written.contains(&entry), "{written}");
+        }
+    }
+}
+
+/// A wavetable slot writes its audio's frame length, and leaves out 2,048,
+/// which a file that states none reads as. Other slots in frames write the
+/// slot's frame length, as before.
+#[test]
+fn a_wavetable_writes_its_frame_length() {
+    let written = |frame_length: Option<u32>| {
+        let (mut parts, _) = load(&patch_with(""));
+        let id = loom_core::ModuleId(6);
+        let index = parts
+            .controller
+            .graph()
+            .node(id)
+            .unwrap()
+            .descriptor
+            .data_index("wavetable")
+            .unwrap();
+        let audio = Buffer::new(vec![vec![0.5; 4_096]], 48_000.0).with_frame_length(frame_length);
+        parts
+            .controller
+            .set_data(id, index, SlotData::Buffer(Arc::new(audio)))
+            .unwrap();
+        let mut patch = Patch::from_graph("", parts.controller.graph());
+        patch.each_data(|place, _, entry| {
+            entry.set_file(&format!("Song.audio/{}", name::file_of(place, 1)));
+        });
+        patch.to_ron().unwrap()
+    };
+    let text = written(Some(1_024));
+    assert!(
+        text.contains("a-6-wavetable.1.flac\", frame_length: Some(1024))"),
+        "{text}"
+    );
+    for default in [Some(2_048), None] {
+        let text = written(default);
+        assert!(text.contains("a-6-wavetable.1.flac\")"), "{text}");
+    }
+    let file = |text: &str| match wavetable_value(&patch_with(text)) {
+        SlotData::File(file) => file.frame_length,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(file(r#""wavetable": Buffer(file: "Song.audio/a.flac")"#), Some(2_048));
+    assert_eq!(
+        file(r#""wavetable": Buffer(file: "Song.audio/a.flac", frame_length: Some(600))"#),
+        Some(600)
+    );
+}
