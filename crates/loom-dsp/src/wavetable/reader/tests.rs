@@ -268,6 +268,25 @@ fn the_pick_constants_match_the_tops() {
     }
 }
 
+/// The const functions behind the reader's tables give at run time what the
+/// tables hold, so a change to one of them is checked by a test as well as by
+/// the build. Each offset is where [`offset`] puts its level.
+#[test]
+fn the_reader_tables_match_their_functions() {
+    assert_eq!(stops(), STOPS);
+    assert_eq!(inverse_starts(), INVERSE_STARTS);
+    assert_eq!(offsets(true), WITH_LEVEL_0);
+    assert_eq!(offsets(false), WITHOUT_LEVEL_0);
+    let pairs = WITH_LEVEL_0.iter().zip(&WITHOUT_LEVEL_0).enumerate().skip(1);
+    for (level, (&with, &without)) in pairs {
+        assert_eq!(
+            (with, without),
+            (offset(level, true), offset(level, false)),
+            "level {level}"
+        );
+    }
+}
+
 /// The frame stride and the level offsets: at a step where level 7 plays
 /// alone, a stored and a resized view of two different frames read exactly the
 /// samples of level 7 of each frame, at positions 0 and 1.
