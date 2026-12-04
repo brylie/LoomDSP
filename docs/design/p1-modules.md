@@ -200,14 +200,14 @@ What the inputs mean depends on the mode:
 |---|---|
 | Input | `phase` (phase, default **bar phase**) |
 | Outputs | `out` (bipolar, −1 to 1), `out90` (the same wave a quarter cycle ahead), `phase` (the 0 to 1 phase being used) |
-| Parameters | `sync`: 0 Free (default), 1 Synced. `rate`: 0.01 to 50 Hz, logarithmic, default 1. `cycles`: whole number 1 to 16, default 1. `shape`: 0 Sine (default), 1 Triangle, 2 Ramp up, 3 Ramp down, 4 Square |
+| Parameters | `sync`: 0 Free (default), 1 Synced. `rate`: 0.01 to 50 Hz, logarithmic, default 1. `cycles`: whole number 1 to 16, default 1. `shape`: 0 Sine (default), 1 Triangle, 2 Ramp up, 3 Ramp down, 4 Square, 5 Wavetable ([wavetables](wavetables.md#the-lfos-wavetable-shape), with a `table` slot and a `position` knob shown only for this shape) |
 | Panel | A shape preview, a select list for `sync`, a select list for `shape`, knobs for `rate` and `cycles` |
 
 - **Free:** an internal phase moves at `rate` Hz. The `phase` input is ignored, even with a cable on it. **Synced:** the used phase is `fract(phase × cycles)`, so `cycles` is how many waves fit in one input cycle. `rate` is ignored. *Why a mode, not "a cable decides":* the input has a default, so `is_connected` cannot be the switch ([clock.md](clock.md#default-inputs)). A whole `cycles` keeps the wave continuous where the input wraps.
 - With nothing connected in Synced mode, the output follows the transport's bar phase, and holds when the transport stops. Free mode keeps running.
 - **Shapes** all cross 0 going up at phase 0, so a sine and a triangle line up: sine `sin(2πp)`; triangle `1 − 4·|fract(p + 0.25) − 0.5|`; ramp up `2·fract(p + 0.5) − 1`; ramp down is its negation; square is +1 for `p < 0.5` and −1 after.
 - `out90` is the same shape at `fract(p + 0.25)`. A sine on `out` and `out90` into an XY scope draws a circle.
-- Shapes are not band-limited. *Why:* an LFO is slow. For audio rate use the oscillators.
+- Shapes 0 to 4 are not band-limited. *Why:* an LFO is slow. For audio rate use the oscillators. The Wavetable shape uses the band-limited reader of the oscillator ([wavetables](wavetables.md)), which at LFO rates plays the table as stored.
 - A free LFO starts at phase 0. Its output is the same at any block size: the phase is advanced one sample at a time in `f64`.
 - The shape source trait and retrigger from the catalogue are not built in M1.
 

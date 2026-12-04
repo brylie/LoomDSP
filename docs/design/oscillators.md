@@ -19,7 +19,7 @@ Phase drives everything in LoomDSP, but a player should not have to patch it by 
 
 ## Behaviour
 
-Sine, Saw, Pulse, and Triangle all have these ports and knobs.
+Sine, Saw, Pulse, and Triangle all have these ports and knobs. So does Wavetable, which adds a `position` knob and a table: its table, its band limit, and how it reads are in [wavetables](wavetables.md).
 
 | | Name | Signal | With no cable | What it does |
 |---|---|---|---|---|

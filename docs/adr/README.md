@@ -114,3 +114,4 @@ Some older ADRs use `Refines` where a sentence stopped holding, such as ADR-0041
 | [0062](0062-a-port-can-show-the-type-it-carries.md) | A port can show the type of the signal it carries | Accepted |
 | [0063](0063-audio-in-a-patch-is-flac.md) | Audio in a patch is FLAC, 16 or 24 bits for now | Accepted |
 | [0064](0064-audio-in-a-patch-has-hard-limits.md) | Audio in a patch has hard limits | Accepted |
+| [0065](0065-wavetables-are-band-limited-by-levels-built-at-load.md) | Wavetables are band-limited by levels built at load | Accepted |

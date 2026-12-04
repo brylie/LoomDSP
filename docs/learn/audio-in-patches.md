@@ -69,7 +69,7 @@ Each trip loses a little. So a buffer holds two versions: the original, and the 
 
 A wavetable is a row of single cycles. Each has, say, 2,048 samples. An oscillator reads one cycle 440 times a second to play 440 Hz, whatever the engine's rate is.
 
-So its samples are points along a *shape*, not moments in time. Resampling it to 44.1 kHz would make each cycle 1,881.6 samples long. The frames would no longer line up, and the oscillator would read across the seams. That is why a slot with a **frame length** is never resampled.
+So its samples are points along a *shape*, not moments in time. Resampling it to 44.1 kHz would make each cycle 1,881.6 samples long. The frames would no longer line up, and the oscillator would read across the seams. That is why a slot with a **frame length** is never resampled. A frame of another length is brought to 2,048 samples through its spectrum, which changes no harmonic and no rate ([wavetables](wavetables.md#the-frame-length)).
 
 ## Why a save never writes over audio
 
