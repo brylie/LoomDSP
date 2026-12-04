@@ -1616,3 +1616,48 @@ fn a_held_arrow_refused_in_a_linked_panel_says_it_is_a_copy() {
 fn gain() -> loom_patch::arrange::PanelPart {
     loom_patch::arrange::PanelPart::Widget("gain".into())
 }
+
+/// A control dropped in Edit on the surface of a linked sub-patch says
+/// what was exposed, then that the tile is now a copy, and ends with the
+/// new widget's place (panels.md, Expose by drag, What is said).
+#[test]
+fn an_expose_drop_in_a_linked_panel_ends_with_the_place() {
+    use crate::pane::edit::Message as Edit;
+    use loom_canvas::CanvasEvent;
+    let dir = library();
+    let mut ui = Ui::with_app(app_with(HOST, &dir.0));
+    ui.resize(1800.0, 900.0);
+    let voice = insert(&mut ui, "Voice", true);
+    let inside = ui.app().session.hierarchy.path_of(ModuleId(voice));
+    ui.app_mut().show_level(&inside);
+    let _ = ui.redraw();
+    crate::pane::tests::toggle(&mut ui);
+    ui.send(Message::PanelEdit(Edit::Toggle));
+    // A knob inside that is not exposed yet.
+    let snapshot = ui.app().ui_snapshot();
+    let (module, widget) = (snapshot.tiles.iter())
+        .find_map(|tile| {
+            let found = tile.widgets.iter().position(|w| w.kind == "knob" && !w.exposed);
+            found.map(|widget| (tile.id, widget))
+        })
+        .expect("a knob that is not exposed");
+    let at = ui.pane().expect("the pane is open").bounds.center();
+    let widgets = vec![widget];
+    let drag = CanvasEvent::ExposeDrag {
+        module,
+        widgets: widgets.clone(),
+        at: Some(at),
+    };
+    ui.send(Message::Canvas(drag));
+    ui.send(Message::Canvas(CanvasEvent::ExposeDrop {
+        module,
+        widgets,
+        at: Some(at),
+    }));
+    let status = ui.app().ui_snapshot().status;
+    let copy = crate::levels::now_a_copy("Voice");
+    let (said, place) = status.split_once(&copy).unwrap_or_else(|| panic!("{status}"));
+    assert!(said.contains("is exposed on Voice"), "{status}");
+    assert!(place.contains("column") && place.contains("row"), "{status}");
+    assert_eq!(ui.app().session.hierarchy.library_of(ModuleId(voice)), None);
+}

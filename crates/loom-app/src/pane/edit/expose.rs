@@ -14,6 +14,7 @@
 use super::Stop as EditStop;
 use super::change::{Done, joined};
 use crate::App;
+use crate::alerts::Severity;
 use crate::pane::Stop as PaneStop;
 use loom_canvas::GRID;
 use loom_core::{ModuleId, WidgetKind};
@@ -373,15 +374,21 @@ impl App {
             Some(surface) => format!("{names} {are} exposed on {surface}"),
             None => format!("{names} added to the panel"),
         };
-        let mut text = done.said(&text);
+        let text = done.said(&text);
         // In Edit the new widgets are selected and have the keys, and the
-        // line ends with where they are. In Play the focus stays.
+        // line ends with where they are, after what came of the change,
+        // such as a tile that is now a copy. In Play the focus stays.
+        let mut words = words;
         if self.panel_edited() {
             self.session.pane.edit.selected = parts.iter().cloned().collect();
             if let Some(first) = parts.first() {
                 self.focus_pane(Some(PaneStop::Edit(EditStop::Item(first.clone()))));
             }
-            text = joined(&text, &self.place_text(&parts));
+            let place = self.place_text(&parts);
+            words = Some(match words {
+                Some((words, severity)) => (joined(&words, &place), severity),
+                None => (place, Severity::Normal),
+            });
         }
         self.say_with(&text, words);
     }
