@@ -463,7 +463,15 @@ impl App {
         });
         match (text, open.refused) {
             (Some(text), None) => self.say_with(&text, words),
-            (Some(text), Some(refusal)) => self.alerts.warn(joined(&refusal, &text)),
+            (Some(text), Some(refusal)) => {
+                // What came of it, such as a tile that is now a copy, is
+                // said with it.
+                let text = match words {
+                    Some((words, _)) => joined(&text, &words),
+                    None => text,
+                };
+                self.alerts.warn(joined(&refusal, &text));
+            }
             // A key says it at once.
             (None, Some(refusal)) if dragged => self.alerts.warn(refusal),
             _ => {}

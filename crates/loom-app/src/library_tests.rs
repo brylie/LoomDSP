@@ -1484,3 +1484,33 @@ fn reading_a_library_file_ends_a_drag_first() {
     ui.redraw();
     assert_eq!(place(&ui), dragged, "the drag has ended");
 }
+
+/// A held arrow in the panel of a linked sub-patch that moves an item and
+/// then meets the edge says the refusal, where the item is, and that the
+/// tile is now a copy (sub-patches.md, Copies and editing).
+#[test]
+fn a_held_arrow_refused_in_a_linked_panel_says_it_is_a_copy() {
+    use crate::pane::edit::Message as Edit;
+    use crate::pane::edit::keys::Pressed;
+    use loom_patch::arrange::{PanelPart, Way};
+    let dir = library();
+    let mut ui = Ui::with_app(app_with(HOST, &dir.0));
+    let voice = insert(&mut ui, "Voice", true);
+    let inside = ui.app().session.hierarchy.path_of(ModuleId(voice));
+    ui.app_mut().show_level(&inside);
+    let _ = ui.redraw();
+    crate::pane::tests::toggle(&mut ui);
+    ui.send(Message::PanelEdit(Edit::Toggle));
+    ui.send(Message::PanelEdit(Edit::Select(PanelPart::Widget("gain".to_string()))));
+    for _ in 0..20 {
+        ui.send(Message::PanelEdit(Edit::Key(Pressed::Arrow {
+            way: Way::Right,
+            far: true,
+        })));
+    }
+    ui.send(Message::PanelEdit(Edit::ArrowUp(Way::Right)));
+    let status = ui.app().ui_snapshot().status;
+    assert!(status.starts_with("No room to the right. gain, column"), "{status}");
+    assert!(status.ends_with(&crate::levels::now_a_copy("Voice")), "{status}");
+    assert_eq!(ui.app().session.hierarchy.library_of(ModuleId(voice)), None);
+}
