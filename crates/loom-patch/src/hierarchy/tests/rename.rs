@@ -406,6 +406,27 @@ fn a_name_that_a_role_uses_stays() {
     }
 }
 
+/// A part in a slot that no longer fits its role still refuses a rename
+/// that adds another kind of control under one of the role's names, since
+/// the slot finds its controls by those names. A rename that leaves what
+/// does not fit as it was is free.
+#[test]
+fn a_part_that_no_longer_fits_takes_no_role_name_for_another_kind() {
+    let (mut controller, mut hierarchy) = comb(true);
+    let level = comb_level(true);
+    // Without its cutoff, the Comb no longer fits the Filter role.
+    assert!(hierarchy.unexpose(&level, 3, &ItemRef::param("cutoff")));
+    hierarchy.sync(&mut controller).unwrap();
+    let before = hierarchy.clone();
+    let refused = try_rename(&mut hierarchy, &controller, &level, "Mix", "resonance").unwrap_err();
+    assert_eq!(
+        refused.to_string(),
+        "Comb fills Filter, where \"resonance\" is another kind of control. Kept \"Mix\"."
+    );
+    assert_eq!(hierarchy, before);
+    assert_eq!(rename(&mut hierarchy, &controller, &level, "Tone", "Time"), "Time");
+}
+
 /// An optional name of the role stays too. So does one in a part that fills a
 /// slot without declaring the role.
 #[test]

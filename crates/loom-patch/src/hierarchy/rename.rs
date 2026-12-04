@@ -158,12 +158,21 @@ impl Hierarchy {
             return Ok(());
         }
         let part = &definition.metadata.name;
-        let fits = |hierarchy: &Self, role: &RoleDescriptor| {
+        let mismatches = |hierarchy: &Self, role: &RoleDescriptor| {
             let patch = hierarchy.unflatten(graph, |_| Layout::default());
             let key = &hierarchy.instances[level].key;
             let written = patch.subpatches.get(key);
-            written.is_some_and(|d| d.role_mismatches(role, registry, &patch.subpatches).is_empty())
+            written.map(|d| d.role_mismatches(role, registry, &patch.subpatches))
         };
+        let fits = |hierarchy: &Self, role: &RoleDescriptor| mismatches(hierarchy, role).is_some_and(|m| m.is_empty());
+        // A filled role that no longer fits still binds its controls by
+        // name, so a rename may not add one of another kind there.
+        let kinds = |hierarchy: &Self, role: &RoleDescriptor| {
+            let all = mismatches(hierarchy, role).unwrap_or_default();
+            all.into_iter().filter(|m| m.reason.is_some()).collect::<Vec<_>>()
+        };
+        let unfit = filled.filter(|role| roles.iter().any(|r| r.id == role.id) && !fits(self, role));
+        let kinds_before = unfit.map(|role| kinds(self, role));
         let fitting: Vec<_> = roles.into_iter().filter(|role| fits(self, role)).collect();
         let uses = |role: &&&RoleDescriptor| is_param && role.param(from).is_some();
         let in_slot = filled.iter().chain(&fitting).find(uses);
@@ -172,7 +181,14 @@ impl Hierarchy {
         }
         let mut renamed = self.clone();
         renamed.rename_item(level, from, to);
-        match fitting.into_iter().find(|role| !fits(&renamed, role)) {
+        let worse = unfit
+            .zip(kinds_before)
+            .filter(|(role, before)| kinds(&renamed, role).iter().any(|m| !before.contains(m)));
+        match fitting
+            .into_iter()
+            .find(|role| !fits(&renamed, role))
+            .or(worse.map(|(role, _)| role))
+        {
             Some(role) => Err(RenameRefusal::RoleKind(
                 part.clone(),
                 role.name,
