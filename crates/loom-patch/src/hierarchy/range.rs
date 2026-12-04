@@ -55,8 +55,23 @@ pub struct ClearedRange {
 
 impl std::fmt::Display for ClearedRange {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let (item, surface) = (shown(&self.item), shown(&self.surface));
-        write!(f, "{item}: its range on {surface} is cleared.")
+        f.write_str(&self.sentence(None))
+    }
+}
+
+impl ClearedRange {
+    /// What the player reads of it, after a new range of the item `of`. One
+    /// of the same name is not named again.
+    pub fn sentence(&self, of: Option<&str>) -> String {
+        let surface = match self.surface.as_str() {
+            FRONT_PANEL_TEXT => "The front panel".to_string(),
+            name => shown(name),
+        };
+        let item = match of {
+            Some(of) if of == self.item => String::new(),
+            _ => format!(" of {}", shown(&self.item)),
+        };
+        format!("{surface}'s range{item} did not meet it, so it is cleared.")
     }
 }
 

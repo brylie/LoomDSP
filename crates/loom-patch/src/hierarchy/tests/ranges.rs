@@ -572,7 +572,10 @@ fn a_range_that_leaves_nothing_of_an_outer_one_clears_it() {
         "cutoff",
         (Some(200.0), Some(800.0)),
     );
-    assert_eq!(cleared(&change), ["Tone: its range on the front panel is cleared."]);
+    assert_eq!(
+        cleared(&change),
+        ["The front panel's range of Tone did not meet it, so it is cleared."]
+    );
     assert_eq!(range_of(&hierarchy, &root(), "Tone"), None);
     assert_eq!(range_of(&hierarchy, &voice, "cutoff"), Some((500.0, 4000.0)));
     assert_eq!(value(&parts, &hierarchy, &filter, "cutoff"), 800.0);
@@ -596,7 +599,9 @@ fn a_range_that_leaves_nothing_of_an_outer_one_clears_it() {
     let voice_name = hierarchy.definition_at(&voice).unwrap().metadata.name.clone();
     assert_eq!(
         cleared(&change),
-        [format!("cutoff: its range on {voice_name} is cleared.")]
+        [format!(
+            "{voice_name}'s range of cutoff did not meet it, so it is cleared."
+        )]
     );
     assert_eq!(range_of(&hierarchy, &voice, "cutoff"), None);
     assert!(hierarchy.take_panel_notes().is_empty());
@@ -619,7 +624,10 @@ fn a_new_range_leaves_one_that_waits() {
     }
     // They met, so the next one clears it.
     let change = set(&mut parts, &mut hierarchy, &comb, "cutoff", (Some(200.0), Some(1500.0)));
-    assert_eq!(cleared(&change), ["cutoff: its range on Voice is cleared."]);
+    assert_eq!(
+        cleared(&change),
+        ["Voice's range of cutoff did not meet it, so it is cleared."]
+    );
 }
 
 /// A file can hold ranges that never met. An edit elsewhere leaves them, and

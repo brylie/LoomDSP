@@ -578,7 +578,7 @@ fn a_range_clears_an_outer_one() {
     ui.a11y_set_value(&id, "0.5");
     assert_eq!(
         status(&ui),
-        "Attack: 0.001 s to 0.500 s. Rise: its range on the front panel is cleared."
+        "Attack: 0.001 s to 0.500 s. The front panel's range of Rise did not meet it, so it is cleared."
     );
     let outer = |ui: &Ui| ui.app().session.hierarchy.surface_items(&ModulePath::root())[1].range;
     assert_eq!(outer(&ui), None);

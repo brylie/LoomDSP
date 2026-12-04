@@ -240,13 +240,7 @@ impl App {
         let ends = ends.into_iter().filter(|(moved, ..)| *moved);
         said.extend(ends.map(|(_, end, to)| format!("{end} moved to {}.", format(spec, to))));
         said.extend(moved.map(|value| format!("The value moved to {}.", format(spec, value))));
-        said.extend(change.cleared.iter().map(|cleared| {
-            if cleared.item == name {
-                format!("Its range on {} is cleared.", shown(&cleared.surface))
-            } else {
-                cleared.to_string()
-            }
-        }));
+        said.extend(change.cleared.iter().map(|cleared| cleared.sentence(Some(name))));
         self.say_with(&said.join(" "), words);
         Ok(())
     }
