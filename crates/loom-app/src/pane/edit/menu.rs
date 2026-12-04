@@ -10,6 +10,7 @@ use crate::overlays::{ContextMenu, Overlay};
 use crate::pane::menu::{Message as PaneMessage, PaneMenu, menu_id};
 use loom_patch::PanelKind;
 use loom_patch::arrange::{Arranging, Change, Edge, Line, PanelPart, PlacedPart, Way};
+use loom_patch::panel::ItemFacts;
 use loom_ui_core::{Point, UiId};
 
 /// A command of Edit.
@@ -568,14 +569,12 @@ fn kind_items(part: &PanelPart, name: &str, arranging: &Arranging) -> Vec<MenuIt
             ..item(id, kind_words(kind).0, message(sent))
         }
     };
-    kinds(name, arranging).into_iter().map(row).collect()
+    kinds(facts).into_iter().map(row).collect()
 }
 
-/// What the widget of the item `name` can be shown as. Empty where there is
-/// one choice.
-pub(super) fn kinds(name: &str, arranging: &Arranging) -> Vec<PanelKind> {
-    let item = arranging.items().iter().find(|(item, _)| item == name);
-    let Some((_, facts)) = item else { return Vec::new() };
+/// What the widget of an item can be shown as. Empty where there is one
+/// choice.
+pub(super) fn kinds(facts: &ItemFacts) -> Vec<PanelKind> {
     let kinds: Vec<PanelKind> = (KINDS.into_iter())
         .filter(|kind| facts.shown_as(*kind).is_some())
         .collect();

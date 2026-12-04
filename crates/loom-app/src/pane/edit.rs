@@ -592,6 +592,9 @@ impl App {
         let shown_at: HashMap<&str, usize> = (pane.names.iter().enumerate())
             .filter_map(|(at, name)| Some((name.as_deref()?, at)))
             .collect();
+        let facts: HashMap<&str, _> = (arranging.items().iter())
+            .map(|(name, facts)| (name.as_str(), facts))
+            .collect();
         let shown = |placed: PlacedPart| {
             let mut widget = None;
             let mut kinds = Vec::new();
@@ -601,7 +604,9 @@ impl App {
                     let at = *shown_at.get(name.as_str())?;
                     let view = tile.panel.widgets.get(at)?;
                     widget = Some(at);
-                    kinds = menu::kinds(name, &arranging);
+                    kinds = facts
+                        .get(name.as_str())
+                        .map_or_else(Vec::new, |facts| menu::kinds(facts));
                     slot = panel.widget(name).and_then(|widget| widget.slot);
                     (
                         tile.widget_bounds(at)?,
@@ -647,10 +652,10 @@ impl App {
         let size = pane.tile().map_or((0, 0), |tile| (tile.panel.width, tile.panel.height));
         let edit = &mut pane.edit;
         let before = std::mem::replace(&mut edit.items, items);
+        let rows: HashMap<&PanelPart, u64> = before.iter().map(|old| (&old.part, old.row)).collect();
         for item in &mut edit.items {
             if matches!(item.part, PanelPart::Widget(_)) {
-                let was = before.iter().find(|old| old.part == item.part);
-                item.row = was.map_or_else(next_row, |old| old.row);
+                item.row = rows.get(&item.part).copied().unwrap_or_else(next_row);
             }
         }
         edit.size = size;
