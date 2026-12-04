@@ -3,7 +3,8 @@
 
 use super::*;
 use crate::inspector::Inspector;
-use crate::pane::edit::inspect::{ItemRow, ItemRows, Row};
+use crate::pane::edit::inspect::{Field, ItemRow, ItemRows, Row};
+use crate::pane::edit::range::RangeError;
 use crate::pane::tests::go_inside;
 use crate::ui_test::announced::Listener;
 use loom_core::ModuleId;
@@ -745,37 +746,101 @@ fn a_range_selects_the_control_range_of_a_range_widget() {
     assert_eq!(held(&ui, "Floor"), after);
 }
 
+/// Leaves the engine's queue room for `free` commands. A message would let
+/// the engine take what waits, so what follows calls the app.
+fn fill_the_queue(ui: &mut Ui, free: usize) {
+    ui.app_mut().process(64);
+    let controller = &mut ui.app_mut().session.controller;
+    while controller.free_commands() > free {
+        controller.set_running(false).unwrap();
+    }
+}
+
 /// A range that the engine's queue has no room for changes nothing: not the
-/// range, the control range, the value, or the steps. It is taken when there
-/// is room.
+/// range, the control range, the value, or the steps. It is taken whole with
+/// room for the value in three copies twice and the commit, with a new control
+/// range and without.
 #[test]
 fn a_range_with_no_room_in_the_queue_changes_nothing() {
+    for (low, high, range, control) in [
+        ("2", "", (2.0, 10.0), (-10.0, 10.0)),
+        ("0", "1", (0.0, 1.0), (-1.0, 1.0)),
+    ] {
+        let mut ui = gains(false);
+        let before = held(&ui, "Amount");
+        let first = undo_step(&ui);
+        for free in [0, 1, 4, 6] {
+            fill_the_queue(&mut ui, free);
+            let app = ui.app_mut();
+            assert_eq!(app.take_range("Amount", low, high), Err(RangeError::Busy), "{free}");
+            assert_eq!(held(&ui, "Amount"), before, "{free}");
+            assert_eq!(undo_step(&ui), first, "{free}");
+            assert!(ui.app().session.retry_commit.is_none(), "{free}");
+        }
+        fill_the_queue(&mut ui, 7);
+        assert_eq!(ui.app_mut().take_range("Amount", low, high), Ok(()));
+        let after = held(&ui, "Amount");
+        assert_eq!((after.range, after.values), (Some(range), vec![range.0; 3]));
+        assert_eq!(after.controls, [control; 3]);
+        assert!(ui.app().session.retry_commit.is_none(), "{low}");
+    }
+}
+
+/// Such a range is refused as any text is: Enter and a save keep it with its
+/// reason, Undo undoes nothing, and leaving drops it.
+#[test]
+fn a_range_with_no_room_is_refused_as_text_is() {
+    const WHY: &str = "Cannot change the range: the audio engine is still busy with earlier edits. Try again";
     let mut ui = gains(false);
     let before = held(&ui, "Amount");
     let first = undo_step(&ui);
-    // The range needs the value in three copies twice, and the commit.
-    for free in [0, 1, 6] {
-        ui.app_mut().process(64);
-        // A message would let the engine take what waits.
-        let app = ui.app_mut();
-        while app.session.controller.free_commands() > free {
-            app.session.controller.set_running(false).unwrap();
-        }
-        assert_eq!(app.take_range("Amount", "2", ""), Ok(()), "{free}");
-        assert_eq!(
-            ui.app().alerts.status(),
-            "Cannot change the range: the audio engine is still busy with earlier edits. Try again",
-            "{free}"
-        );
-        assert_eq!(held(&ui, "Amount"), before, "{free}");
-        assert_eq!(undo_step(&ui), first, "{free}");
-        assert!(ui.app().session.retry_commit.is_none(), "{free}");
+    type_in(&mut ui, Row::Low, "2");
+    fill_the_queue(&mut ui, 1);
+    ui.app_mut().edit_field(Row::Low, Field::Committed);
+    assert_eq!(held(&ui, "Amount"), before);
+    for row in [Row::Low, Row::High] {
+        assert_eq!(refused(&mut ui, row).as_deref(), Some(WHY));
     }
+    assert_eq!(text(&ui, Row::Low).0, "2");
+    fill_the_queue(&mut ui, 1);
+    assert!(!ui.app_mut().ready_to_save());
+    assert_eq!(status(&ui), "Patch not saved: fix Low first");
+    assert_eq!((held(&ui, "Amount"), undo_step(&ui)), (before.clone(), first.clone()));
+    assert_eq!(text(&ui, Row::Low).0, "2");
+    fill_the_queue(&mut ui, 1);
+    ui.app_mut().undo();
+    assert_eq!(status(&ui), format!("{WHY}. The full range stays."));
+    assert_eq!((held(&ui, "Amount"), undo_step(&ui)), (before, first));
+    assert!(!ui.app().has_draft(), "leaving drops it");
+    // With room it is taken, and a save goes on.
+    type_in(&mut ui, Row::Low, "2");
+    fill_the_queue(&mut ui, 1);
+    ui.app_mut().edit_field(Row::Low, Field::Committed);
+    assert!(ui.app().has_draft());
     ui.app_mut().process(64);
-    let id = field(&ui, Row::Low);
-    ui.a11y_set_value(&id, "2");
-    let after = held(&ui, "Amount");
-    assert_eq!((after.range, after.values), (Some((2.0, 10.0)), vec![2.0; 3]));
+    assert!(ui.app_mut().ready_to_save());
+    assert_eq!(held(&ui, "Amount").range, Some((2.0, 10.0)));
+}
+
+/// What a range gave the parameter before the rest of it was refused goes
+/// back: the control range and the value, in every stack copy.
+#[test]
+fn a_range_gives_back_what_it_changed() {
+    let mut ui = gains(false);
+    let before = held(&ui, "Amount");
+    let app = ui.app_mut();
+    let mut tried = app.session.hierarchy.clone();
+    let graph = app.session.controller.graph();
+    let change = tried
+        .set_exposed_range(graph, &app.session.level, "Amount", Some(2.0), None)
+        .unwrap();
+    let was = app.hold_range(&change).unwrap().expect("another control range");
+    // As far as a sync came.
+    tried.sync(&mut app.session.controller).unwrap();
+    let changed = held(&ui, "Amount");
+    assert_ne!((&changed.controls, &changed.values), (&before.controls, &before.values));
+    ui.app_mut().give_back_range(&change, was, Some(before.values[0]));
+    assert_eq!(held(&ui, "Amount"), before);
 }
 
 /// Two levels around the Low of a Clamp, whose High is not exposed. Both have

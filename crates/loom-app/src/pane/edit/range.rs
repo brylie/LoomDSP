@@ -77,8 +77,8 @@ fn span_text(spec: &ParamSpec, (low, high): (f32, f32)) -> String {
     format!("{} to {}", format(spec, low), format(spec, high))
 }
 
-/// Why the texts of Low and High are no range.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Why the texts of Low and High are not taken.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum RangeError {
     /// Low's text is no value.
     Low,
@@ -88,20 +88,30 @@ pub(super) enum RangeError {
     Both,
     /// The range is refused.
     Refused(RangeRefusal),
+    /// The engine's queue has no room for all of it.
+    Busy,
+    /// The engine or the hierarchy refused a part of it, as the line said.
+    Failed(String),
+}
+
+impl From<RangeRefusal> for RangeError {
+    fn from(why: RangeRefusal) -> Self {
+        Self::Refused(why)
+    }
 }
 
 impl RangeError {
     /// The fields to put right, the first one first.
-    pub(super) fn rows(self) -> &'static [Row] {
+    pub(super) fn rows(&self) -> &'static [Row] {
         match self {
             Self::Low => &[Row::Low],
             Self::High => &[Row::High],
-            Self::Both | Self::Refused(_) => &[Row::Low, Row::High],
+            Self::Both | Self::Refused(_) | Self::Busy | Self::Failed(_) => &[Row::Low, Row::High],
         }
     }
 
     /// The reason as a sentence.
-    pub(super) fn sentence(self) -> String {
+    pub(super) fn sentence(&self) -> String {
         let text = self.to_string();
         if text.ends_with('.') { text } else { format!("{text}.") }
     }
@@ -114,6 +124,8 @@ impl std::fmt::Display for RangeError {
             Self::High => "High: type a number",
             Self::Both => "Low and High: type a number",
             Self::Refused(why) => return why.fmt(f),
+            Self::Busy => return write!(f, "Cannot change the range: {}", crate::undo::BUSY),
+            Self::Failed(why) => why,
         })
     }
 }
@@ -155,7 +167,6 @@ impl App {
             (Err(_), Err(_)) => return Err(RangeError::Both),
         };
         self.set_widget_range(name, &range.spec, low, high)
-            .map_err(RangeError::Refused)
     }
 
     /// Gives the item `name` the range `low` to `high`, as one step of Undo
@@ -167,7 +178,7 @@ impl App {
         spec: &ParamSpec,
         low: Option<f32>,
         high: Option<f32>,
-    ) -> Result<(), RangeRefusal> {
+    ) -> Result<(), RangeError> {
         self.close_slider_gesture();
         // The value that plays, where a MIDI control moved it just now.
         self.sync_midi_values();
@@ -185,9 +196,7 @@ impl App {
             if self.session.retry_commit.is_some()
                 || self.commands_for(&change) > self.session.controller.free_commands()
             {
-                self.alerts
-                    .warn(format!("Cannot change the range: {}", crate::undo::BUSY));
-                return Ok(());
+                return Err(RangeError::Busy);
             }
             // What came before, such as an undo, says nothing here.
             let _ = tried.take_panel_notes();
@@ -222,10 +231,7 @@ impl App {
             });
             self.session.step_name = None;
             if !done {
-                if let Some((words, _)) = words {
-                    self.alerts.warn(words);
-                }
-                return Ok(());
+                return Err(RangeError::Failed(self.alerts.status().to_string()));
             }
         }
         let moved = value(self).filter(|now| Some(*now) != before);
@@ -245,16 +251,16 @@ impl App {
         Ok(())
     }
 
-    /// The most commands a new range sends: the value in every stack copy,
-    /// once for the range and once for a new control range, and the commit.
+    /// The most commands a new range sends: the value in every stack copy, by
+    /// the control range or the sync and once more at the end, and the commit.
     fn commands_for(&self, change: &RangeChange) -> usize {
         let copies = self.session.hierarchy.copies_of(change.item.module).len();
-        (1 + copies) * (1 + usize::from(change.control.is_some())) + 1
+        2 * (1 + copies) + 1
     }
 
     /// Selects the control range that holds a new range, and gives back the
     /// one there was. `None` where the one selected holds it.
-    fn hold_range(&mut self, change: &RangeChange) -> Result<Option<ParamRange>, LoomError> {
+    pub(super) fn hold_range(&mut self, change: &RangeChange) -> Result<Option<ParamRange>, LoomError> {
         let (module, index) = (change.item.module, change.item.index);
         let Some(control) = change.control else {
             return Ok(None);
@@ -270,8 +276,9 @@ impl App {
     }
 
     /// Selects the control range `was` again, with the value there was, after
-    /// a refused change.
-    fn give_back_range(&mut self, change: &RangeChange, was: ParamRange, value: Option<f32>) {
+    /// a refused change, also in the stack copies, which a sync that was
+    /// refused half way can have left with the new ones.
+    pub(super) fn give_back_range(&mut self, change: &RangeChange, was: ParamRange, value: Option<f32>) {
         let (module, index) = (change.item.module, change.item.index);
         let controller = &mut self.session.controller;
         let back = controller.set_range(module, index, was).and_then(|()| {
@@ -280,6 +287,9 @@ impl App {
         });
         if let Err(e) = back {
             self.alerts.warn(e.to_string());
+        }
+        if let Ok(renamed) = self.session.hierarchy.sync(&mut self.session.controller) {
+            self.assignments_renumbered(&renamed);
         }
     }
 }
