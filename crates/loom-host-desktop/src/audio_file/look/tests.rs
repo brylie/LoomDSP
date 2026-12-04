@@ -167,7 +167,7 @@ fn each_file_is_looked_at_once() {
     let stopped = Cell::new(0);
     let looks = all.look(&reading, &|| stopped.replace(stopped.get() + 1) >= 2);
     // It stops within one file, and knows where.
-    assert_eq!(looks.0.len(), 2);
+    assert_eq!(looks.seen.len(), 2);
     assert!(reading.is_in(two));
     assert!(named(one, &[]).is_empty());
 }

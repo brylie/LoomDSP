@@ -296,18 +296,38 @@ impl AudioStore {
         });
     }
 
-    /// Notes the files `patch` uses, as it was opened from `path`: a later save
-    /// may delete them when the patch no longer does.
+    /// Notes the files `patch` uses, as it was opened from `path`, as they are now:
+    /// a later save may delete them when the patch no longer does.
     pub fn opened(&mut self, patch: &Patch, path: &Path) {
+        self.own_files(patch, path, |_, _, path| Stamp::at(path));
+    }
+
+    /// Notes the files `patch` uses, as it was opened from `path`, as the store's
+    /// look found them. A file that is not as the look found it now is left out: it
+    /// was replaced after the look, as while a question was open, so it is not this
+    /// app's to delete.
+    pub fn opened_as_looked(&mut self, patch: &Patch, path: &Path) {
+        let looks = std::mem::take(&mut self.looks);
+        self.own_files(patch, path, |base, file, path| {
+            let then = looks.stamp(base?, file)?;
+            (Stamp::at(path) == Some(then)).then_some(then)
+        });
+        self.looks = looks;
+    }
+
+    /// Notes the files in the patch's own folder that `patch` uses, as it was opened
+    /// from `path`, each with the stamp `stamp` gives it from the folder its patch
+    /// names it in, its name there, and its path. One with no stamp is not noted.
+    fn own_files(&mut self, patch: &Patch, path: &Path, stamp: impl Fn(Option<&Path>, &str, &Path) -> Option<Stamp>) {
         let parent = folder_of(path);
         let own = as_spelled(&parent.join(folder_name(path)));
         patch.clone().each_data(|_, _, entry| {
-            let Some((file, _)) = entry.file() else { return };
+            let Some((file, base)) = entry.file() else { return };
             let Ok((folder, name)) = name::split(&file) else { return };
             let folder = as_spelled(&parent.join(folder));
             let path = folder.join(name);
             if folder == own
-                && let Some(stamp) = Stamp::at(&path)
+                && let Some(stamp) = stamp(base.as_deref(), &file, &path)
             {
                 self.owned.insert(path, stamp);
             }

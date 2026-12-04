@@ -554,8 +554,9 @@ impl Opening {
         let patch = looked.read.patch.clone();
         let mut store = looked.store();
         if let Some(file) = &looked.read.file {
-            // As the file names them, before a library item changes that.
-            store.opened(&patch, file);
+            // As the file names them, before a library item changes that, and as the
+            // look found them.
+            store.opened_as_looked(&patch, file);
         }
         let library = library.as_ref().map(|library| library as &dyn Library);
         let prepared = patch.prepare(registry, config, library)?;

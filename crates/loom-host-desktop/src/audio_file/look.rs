@@ -6,7 +6,7 @@
 //! which say what it holds. Nothing is decoded.
 
 use super::decode::{Facts, is_rate};
-use super::{LoadError, check_claim, guarded, open_named};
+use super::{LoadError, Stamp, check_claim, guarded, open_named};
 use loom_codecs::flac::Header;
 use loom_core::AudioFile;
 use loom_patch::Patch;
@@ -104,28 +104,41 @@ impl Seen {
         }
     }
 
-    /// The file `reference` names in `base`.
-    fn of(base: &Path, reference: &str) -> Self {
-        let mut size = 0;
+    /// The file `reference` names in `base`, with its stamp as it was opened.
+    fn of(base: &Path, reference: &str) -> (Self, Option<Stamp>) {
+        let (mut size, mut stamp) = (0, None);
         let facts = guarded(reference, || {
             let (_, file) = open_named(base, reference)?;
-            size = file.metadata()?.len();
+            let metadata = file.metadata()?;
+            (size, stamp) = (metadata.len(), Stamp::of(&metadata));
             FileFacts::read_start(&file, size)
         });
-        facts.map_or_else(|why| Self::Not { size, why }, Self::Audio)
+        let seen = facts.map_or_else(|why| Self::Not { size, why }, Self::Audio);
+        (seen, stamp)
     }
 }
 
 /// What a look found, by file.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Looks(HashMap<PathBuf, Seen>);
+pub struct Looks {
+    /// What each file holds.
+    seen: HashMap<PathBuf, Seen>,
+    /// The size and time of each file the look opened, as it opened it.
+    stamps: HashMap<PathBuf, Stamp>,
+}
 
 impl Looks {
     /// Of the file `reference` names in `base`. One that was not looked at is
     /// missing.
     pub fn get(&self, base: &Path, reference: &str) -> Seen {
-        let seen = self.0.get(&base.join(reference));
+        let seen = self.seen.get(&base.join(reference));
         seen.copied().unwrap_or(Seen::MISSING)
+    }
+
+    /// The size and time of the file `reference` names in `base`, as the look opened
+    /// it. `None` when the look did not open it.
+    pub fn stamp(&self, base: &Path, reference: &str) -> Option<Stamp> {
+        self.stamps.get(&base.join(reference)).copied()
     }
 
     /// Of `file`.
@@ -136,24 +149,25 @@ impl Looks {
 
     /// Notes a file that the app has read or written.
     pub fn note(&mut self, path: PathBuf, facts: FileFacts) {
-        self.0.insert(path, Seen::Audio(facts));
+        self.seen.insert(path, Seen::Audio(facts));
     }
 
     /// Notes that the file at `path` is also at `other`.
     pub fn alias(&mut self, path: &Path, other: &Path) {
-        if let Some(&seen) = self.0.get(path) {
-            self.0.insert(other.to_path_buf(), seen);
+        if let Some(&seen) = self.seen.get(path) {
+            self.seen.insert(other.to_path_buf(), seen);
         }
     }
 
     /// Takes what `other` found too.
     pub fn add(&mut self, other: &Self) {
-        self.0.extend(other.0.iter().map(|(path, seen)| (path.clone(), *seen)));
+        self.seen
+            .extend(other.seen.iter().map(|(path, seen)| (path.clone(), *seen)));
     }
 
     /// Whether nothing was looked at.
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.seen.is_empty()
     }
 }
 
@@ -205,7 +219,12 @@ impl Named {
                 if stop() {
                     return looks;
                 }
-                looks.0.insert(base.join(file), Seen::of(base, file));
+                let (seen, stamp) = Seen::of(base, file);
+                let path = base.join(file);
+                if let Some(stamp) = stamp {
+                    looks.stamps.insert(path.clone(), stamp);
+                }
+                looks.seen.insert(path, seen);
             }
         }
         looks

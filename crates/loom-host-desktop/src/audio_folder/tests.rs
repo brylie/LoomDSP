@@ -339,6 +339,27 @@ fn save_deletes_only_what_it_wrote() {
     assert!(names(&folder).contains(&"a-6-table.9.flac".to_string()));
 }
 
+/// A numbered file that another program replaced after the look, as while the
+/// question about unsaved changes was open, is not the patch's own. So a later save
+/// that no longer names it leaves it. One that is as the look found it is deleted.
+#[test]
+fn a_file_replaced_after_the_look_is_never_deleted() {
+    for replaced in [false, true] {
+        let (dir, path) = home("Song.ron");
+        save(&mut AudioStore::default(), &song(&audio(0.1)), &path);
+        let file = dir.path().join("Song.audio/a-6-audio.1.flac");
+        let config = EngineConfig::default();
+        let looked = ReadPatch::file(&path, None).unwrap().look_now();
+        let opening = looked.open_now(&registry(), config.sample_rate).unwrap();
+        if replaced {
+            fs::write(&file, "another program's").unwrap();
+        }
+        let (_, mut store) = opening.prepare(registry(), config).unwrap();
+        save(&mut store, &patch("modules: []", &[]), &path);
+        assert_eq!(file.exists(), replaced, "replaced: {replaced}");
+    }
+}
+
 /// What knows of the audio files that `patch` has at `path`, as they are now.
 fn before(patch: &Patch, path: &Path) -> AudioStore {
     let mut store = AudioStore::default();
