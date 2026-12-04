@@ -535,6 +535,93 @@ fn range_of(hierarchy: &Hierarchy, level: &ModulePath, name: &str) -> Option<(f3
     items.iter().find(|e| e.name == name).expect("an item").range
 }
 
+/// What was cleared, in words.
+fn cleared(change: &RangeChange) -> Vec<String> {
+    change.cleared.iter().map(ToString::to_string).collect()
+}
+
+/// A range that leaves nothing of one further out clears that one, on every
+/// surface out, and no other. Undo brings both back, and Undo, Redo, and a
+/// save keep what they say. No sync clears anything.
+#[test]
+fn a_range_that_leaves_nothing_of_an_outer_one_clears_it() {
+    let (voice, filter) = (ModulePath::top(2), ModulePath::top(2).child(5));
+    let (mut parts, mut hierarchy) = nested();
+    set(
+        &mut parts,
+        &mut hierarchy,
+        &root(),
+        "Tone",
+        (Some(1000.0), Some(3000.0)),
+    );
+    let change = set(
+        &mut parts,
+        &mut hierarchy,
+        &voice,
+        "cutoff",
+        (Some(500.0), Some(4000.0)),
+    );
+    assert!(change.cleared.is_empty(), "they meet");
+    let before = settled(&mut hierarchy, &mut parts.controller);
+    let first = hierarchy.clone();
+    // It meets the Voice's, and not the front panel's.
+    let change = set(
+        &mut parts,
+        &mut hierarchy,
+        &filter,
+        "cutoff",
+        (Some(200.0), Some(800.0)),
+    );
+    assert_eq!(cleared(&change), ["Tone: its range on the front panel is cleared."]);
+    assert_eq!(range_of(&hierarchy, &root(), "Tone"), None);
+    assert_eq!(range_of(&hierarchy, &voice, "cutoff"), Some((500.0, 4000.0)));
+    assert_eq!(value(&parts, &hierarchy, &filter, "cutoff"), 800.0);
+    assert_eq!(
+        limit(&parts.controller, &hierarchy, FRONT_PANEL, 0),
+        Some((500.0, 800.0))
+    );
+    let after = settled(&mut hierarchy, &mut parts.controller);
+    let second = hierarchy.clone();
+    hierarchy.restore(&first);
+    let item = hierarchy
+        .item_range(parts.controller.graph(), &filter, "cutoff")
+        .unwrap();
+    parts.controller.set_param(item.module, item.index, 1000.0).unwrap();
+    assert_eq!(text(&settled(&mut hierarchy, &mut parts.controller)), text(&before));
+    hierarchy.restore(&second);
+    parts.controller.set_param(item.module, item.index, 800.0).unwrap();
+    assert_eq!(text(&settled(&mut hierarchy, &mut parts.controller)), text(&after));
+    // The Voice's goes now, and the front panel's was gone.
+    let change = set(&mut parts, &mut hierarchy, &filter, "cutoff", (Some(50.0), Some(500.0)));
+    let voice_name = hierarchy.definition_at(&voice).unwrap().metadata.name.clone();
+    assert_eq!(
+        cleared(&change),
+        [format!("cutoff: its range on {voice_name} is cleared.")]
+    );
+    assert_eq!(range_of(&hierarchy, &voice, "cutoff"), None);
+    assert!(hierarchy.take_panel_notes().is_empty());
+}
+
+/// A new range leaves an outer one that had nothing in common with it
+/// before: a part in a slot made it wait, and the first part is to find it.
+#[test]
+fn a_new_range_leaves_one_that_waits() {
+    let text = comb_in_the_slot("Some((3000.0, 9000.0))");
+    let (mut parts, mut hierarchy) = parts(&Patch::from_ron(&text).unwrap());
+    settled(&mut hierarchy, &mut parts.controller);
+    let slot = hierarchy.id_at(&voice(), 9).unwrap();
+    let part = hierarchy.part_of_slot(slot).expect("the Comb");
+    let comb = hierarchy.path_of(part);
+    for high in [1500.0, 5000.0] {
+        let change = set(&mut parts, &mut hierarchy, &comb, "cutoff", (Some(200.0), Some(high)));
+        assert!(change.cleared.is_empty(), "{high}");
+        assert_eq!(range_of(&hierarchy, &voice(), "cutoff"), Some((3000.0, 9000.0)));
+    }
+    // They met, so the next one clears it.
+    let change = set(&mut parts, &mut hierarchy, &comb, "cutoff", (Some(200.0), Some(1500.0)));
+    assert_eq!(cleared(&change), ["cutoff: its range on Voice is cleared."]);
+}
+
 /// A file can hold ranges that never met. An edit elsewhere leaves them, and
 /// so does a rename on either surface.
 #[test]

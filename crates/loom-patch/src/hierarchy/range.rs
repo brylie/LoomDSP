@@ -2,6 +2,7 @@
 //! the Low and High rows).
 
 use super::*;
+use crate::data::name::shown;
 use loom_core::{Node, ParamRange, ParamSpec};
 
 /// What the Low and High of an exposed item are set on.
@@ -26,7 +27,7 @@ pub struct ItemRange {
 /// each. *Why in this order:* until the commit's
 /// schedule plays, a MIDI control still sweeps the old range, and it could
 /// put a value that was set before it outside the new one again.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct RangeChange {
     /// The item as it is now.
     pub item: ItemRange,
@@ -39,6 +40,24 @@ pub struct RangeChange {
     /// The control range to select, when the one selected does not hold the
     /// new range (control-ranges.md).
     pub control: Option<ParamRange>,
+    /// The ranges further out that it left nothing of, innermost first.
+    pub cleared: Vec<ClearedRange>,
+}
+
+/// A range that a new one further in left nothing of, so it is cleared.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClearedRange {
+    /// The item's name on the surface that gave it.
+    pub item: String,
+    /// What a sentence calls that surface.
+    pub surface: String,
+}
+
+impl std::fmt::Display for ClearedRange {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let (item, surface) = (shown(&self.item), shown(&self.surface));
+        write!(f, "{item}: its range on {surface} is cleared.")
+    }
 }
 
 impl ItemRange {
@@ -126,8 +145,10 @@ impl Hierarchy {
     /// `low` to `high`, in the parameter's own unit. `None` is the end it
     /// would have with no range. A whole number is rounded, and an end past
     /// the one it can have is moved to that. A range that is the one with
-    /// both ends empty is no range. See [`RangeChange`] for what the caller
-    /// does then.
+    /// both ends empty is no range. A range further out that this leaves
+    /// nothing of is cleared. One that had nothing in common with it before
+    /// stays, as another part in a slot can leave it. See [`RangeChange`] for
+    /// what the caller does then.
     ///
     /// # Errors
     ///
@@ -158,8 +179,26 @@ impl Hierarchy {
         }
         let range = Some((low, high)).filter(|range| *range != was.ends);
         let changed = range != was.range;
+        let mut cleared = Vec::new();
         if changed {
+            let levels = self.levels_outward();
+            let before: Vec<Vec<String>> = levels.iter().map(|level| self.ranges_apart(graph, level)).collect();
             self.put_range(level, name, range);
+            // The innermost first, since a range that is cleared gives way
+            // to what is inside it.
+            for (level, before) in levels.iter().zip(before) {
+                for item in self.ranges_apart(graph, level) {
+                    if before.contains(&item) {
+                        continue;
+                    }
+                    self.put_range(level, &item, None);
+                    let surface = match self.definition_at(level) {
+                        Some(definition) => definition.metadata.name.clone(),
+                        None => FRONT_PANEL_TEXT.to_string(),
+                    };
+                    cleared.push(ClearedRange { item, surface });
+                }
+            }
         }
         let item = ItemRange { range, ..was };
         Ok(RangeChange {
@@ -168,6 +207,7 @@ impl Hierarchy {
             low_moved,
             high_moved,
             control: range.and_then(|range| control_for(node, was.index, range)),
+            cleared,
         })
     }
 
@@ -180,6 +220,29 @@ impl Hierarchy {
         if let Some(item) = items.and_then(|items| items.iter_mut().find(|e| e.name == name)) {
             item.range = range;
         }
+    }
+
+    /// Every level, the innermost first and the root last.
+    fn levels_outward(&self) -> Vec<ModulePath> {
+        let mut levels: Vec<ModulePath> = self.instances.keys().cloned().collect();
+        levels.sort_by_key(|level| std::cmp::Reverse(level.0.len()));
+        levels.push(ModulePath::root());
+        levels
+    }
+
+    /// The items on the surface of `level` whose range has nothing in common
+    /// with what a level further in gives. A range that stands for nothing
+    /// now, as with an empty slot, cannot be judged and is not one.
+    fn ranges_apart(&self, graph: &Graph, level: &ModulePath) -> Vec<String> {
+        let apart = |item: &&Exposed| {
+            let Some((low, high)) = item.range.filter(|range| is_span(*range)) else {
+                return false;
+            };
+            let further_in = self.item_range(graph, level, &item.name).map(|item| item.ends);
+            further_in.is_some_and(|(min, max)| !is_span((low.max(min), high.min(max))))
+        };
+        let items = self.surface_items(level).iter().filter(apart);
+        items.map(|item| item.name.clone()).collect()
     }
 
     /// The value to set on the item called `name` on the surface of `level`

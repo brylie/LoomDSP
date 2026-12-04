@@ -143,8 +143,8 @@ impl App {
     }
 
     /// Gives the item `name` the range `low` to `high`, as one step of Undo
-    /// with the value it moves and the control range it selects. The same
-    /// range makes no step.
+    /// with the value it moves, the control range it selects, and the outer
+    /// range it clears. The same range makes no step.
     fn set_widget_range(
         &mut self,
         name: &str,
@@ -209,6 +209,13 @@ impl App {
         let ends = ends.into_iter().filter(|(moved, ..)| *moved);
         said.extend(ends.map(|(_, end, to)| format!("{end} moved to {}.", format(spec, to))));
         said.extend(moved.map(|value| format!("The value moved to {}.", format(spec, value))));
+        said.extend(change.cleared.iter().map(|cleared| {
+            if cleared.item == name {
+                format!("Its range on {} is cleared.", shown(&cleared.surface))
+            } else {
+                cleared.to_string()
+            }
+        }));
         self.say_with(&said.join(" "), words);
         Ok(())
     }
