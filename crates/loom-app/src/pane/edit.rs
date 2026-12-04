@@ -692,7 +692,7 @@ impl App {
                         texts: edit.texts_of(item).to_vec(),
                         selected: selected || asked(item),
                         focused: ring && focused(item),
-                        grows: item.grows && selected,
+                        grows: item.grows && (selected || !asked(item)),
                     }
                 })
                 .collect();
