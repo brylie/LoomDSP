@@ -42,6 +42,9 @@ pub struct EditItem {
     pub texts: Vec<Rect>,
     /// It is selected.
     pub selected: bool,
+    /// Its menu is open, so it has the edge of a selected item, with no
+    /// squares.
+    pub menu: bool,
     /// It has the focus ring.
     pub focused: bool,
     /// It can be made larger, so it has a grip while it is selected alone.

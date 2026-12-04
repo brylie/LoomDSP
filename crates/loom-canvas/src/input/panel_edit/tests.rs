@@ -31,6 +31,7 @@ fn item(pane: &Pane, name: &str, kind: EditKind, bounds: (f32, f32, f32, f32)) -
         ),
         texts: Vec::new(),
         selected: false,
+        menu: false,
         focused: false,
         grows: false,
     }
@@ -591,14 +592,19 @@ fn the_room_holds_the_marks_at_the_edge() {
 }
 
 #[test]
-/// The three marks differ in shape: dashes, an edge with a square on each
-/// corner, and a ring outside the squares. A frame has no dashes, as its
-/// own border is drawn, and the other two marks.
+/// The marks differ in shape: dashes, an edge with a square on each corner,
+/// the edge alone for an item whose menu is open, and a ring outside the
+/// squares. A frame has no dashes, as its own border is drawn, and the other
+/// marks. An item that is selected as well keeps its squares.
 fn the_three_marks_differ_in_shape() {
     let mut pane = pane();
     let plain = item(&pane, "plain", EditKind::Widget, (0.0, 0.0, 4.0, 4.0));
     let mut selected = plain.clone();
     selected.selected = true;
+    let mut menu = plain.clone();
+    menu.menu = true;
+    let mut selected_menu = selected.clone();
+    selected_menu.menu = true;
     let mut both = selected.clone();
     both.focused = true;
     let mut draw = |item: EditItem| {
@@ -612,6 +618,8 @@ fn the_three_marks_differ_in_shape() {
     };
     assert!(draw(plain.clone()) > 16, "a dashed outline");
     assert_eq!(draw(selected.clone()), 5, "an edge and four squares");
+    assert_eq!(draw(menu.clone()), 1, "an edge alone");
+    assert_eq!(draw(selected_menu), 5, "a selected item keeps its squares");
     assert_eq!(draw(both.clone()), 6, "and a ring");
     let frame = |item: &EditItem| EditItem {
         kind: EditKind::Frame,
@@ -619,6 +627,7 @@ fn the_three_marks_differ_in_shape() {
     };
     assert_eq!(draw(frame(&plain)), 0, "its own border");
     assert_eq!(draw(frame(&selected)), 5, "an edge and four squares");
+    assert_eq!(draw(frame(&menu)), 1, "an edge alone");
     assert_eq!(draw(frame(&both)), 6, "and a ring");
 }
 

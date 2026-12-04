@@ -261,24 +261,24 @@ fn every_reason_fits_the_room_of_the_note() {
 }
 
 /// While an item's menu is open, by the pointer or by the keys, the item has
-/// the mark that a highlighted meter has, with no grip. The selection stays
-/// as it is, and the mark goes with the menu.
+/// a mark of its own, which is not that of a selected item. The selection
+/// stays as it is, and the mark goes with the menu.
 #[test]
 fn an_items_menu_marks_its_item() {
     let mut ui = arranged();
     pick(&mut ui, "Voice one, label");
-    let marked = |ui: &Ui| -> Vec<(String, bool)> {
+    let marked = |ui: &Ui| -> Vec<(String, bool, bool)> {
         let shown = items(ui);
         let marks = ui.app().session.pane.edit.marks().expect("the marks").clone();
-        let marks = marks.items.into_iter().filter(|item| item.selected);
+        let marks = marks.items.into_iter().filter(|item| item.selected || item.menu);
         let name = |id: &UiId| {
             let item = shown.iter().find(|item| item.id == *id);
             item.expect("an item").said.clone()
         };
-        marks.map(|item| (name(&item.id), item.grows)).collect()
+        marks.map(|item| (name(&item.id), item.selected, item.menu)).collect()
     };
-    let label = ("Voice one, label".to_string(), false);
-    let scope = ("Wave, scope".to_string(), false);
+    let label = ("Voice one, label".to_string(), true, false);
+    let scope = ("Wave, scope".to_string(), false, true);
     assert_eq!(marked(&ui), std::slice::from_ref(&label));
     menu_of(&mut ui, "Wave, scope");
     assert_eq!(marked(&ui), [scope.clone(), label.clone()]);
@@ -289,6 +289,11 @@ fn an_items_menu_marks_its_item() {
     tap(&mut ui, Key::F10, Modifiers::SHIFT);
     assert!(ui.app().overlays.pane_menu().is_some());
     assert_eq!(marked(&ui), [scope, label]);
+    // The menu of a selected item leaves it selected.
+    tap(&mut ui, Key::Escape, Modifiers::NONE);
+    pick(&mut ui, "Wave, scope");
+    menu_of(&mut ui, "Wave, scope");
+    assert_eq!(marked(&ui), [("Wave, scope".to_string(), true, true)]);
 }
 
 /// Lines part the kinds of rows from each other.

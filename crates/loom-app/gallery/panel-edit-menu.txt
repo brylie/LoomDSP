@@ -454,10 +454,6 @@ pane.controls.shapes 172.625 111.28571 14.75 6 #3a3e47ff #9aa0adff 2.5 1.5 1 0 0
 pane.controls.shapes 243.25 70.75 8.5 8.5 #00000000 #777d88ff 4.25 1 1 0 0 0 0 0
 pane.controls.shapes 242.625 83.75 9.75 57.5 #777d88ff #777d88ff 2.5 1 1 0 0 0 0 0
 pane.overlay.shapes 15 82.5 45 46.880005 #00000000 #f4f6f8ff 0 2 1 0 0 0 0 0
-pane.overlay.shapes 9 76.5 6 6 #f4f6f8ff #00000000 0 0 1 0 0 0 0 0
-pane.overlay.shapes 60 76.5 6 6 #f4f6f8ff #00000000 0 0 1 0 0 0 0 0
-pane.overlay.shapes 9 129.38 6 6 #f4f6f8ff #00000000 0 0 1 0 0 0 0 0
-pane.overlay.shapes 60 129.38 6 6 #f4f6f8ff #00000000 0 0 1 0 0 0 0 0
 pane.overlay.shapes 61.289993 82.5 4.864998 1.5 #888e9aff #00000000 0 0 1 0 0 0 0 0
 pane.overlay.shapes 61.289993 127.880005 4.864998 1.5 #888e9aff #00000000 0 0 1 0 0 0 0 0
 pane.overlay.shapes 69.15499 82.5 4.864998 1.5 #888e9aff #00000000 0 0 1 0 0 0 0 0

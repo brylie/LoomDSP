@@ -294,7 +294,7 @@ A menu button in the pane's second header row, as More is in the first, with the
 
 #### An item's menu
 
-Opened by a right-click, Alt+Enter, Shift+F10, the Menu key, or a screen reader's ShowContextMenu. Opening it, by any of these, leaves the selection as it is. While the menu is open, its item has the marks of a selected item, without the grip, so the player sees whose menu it is. A command of the menu other than Add to selection and Remove from selection selects its item alone first, unless the item is in a selection of several.
+Opened by a right-click, Alt+Enter, Shift+F10, the Menu key, or a screen reader's ShowContextMenu. Opening it, by any of these, leaves the selection as it is. While the menu is open, its item has the solid outline of a selected item with no corner marks, so the player sees whose menu it is. An item that is selected too keeps its corner marks. A command of the menu other than Add to selection and Remove from selection selects its item alone first, unless the item is in a selection of several.
 
 - **Every item:** last, **Add to selection**, or **Remove from selection** when it is selected, also when it is the only one. *Why:* a screen reader's Click selects one item alone, and it has no other way to select several. *Why last:* what the item itself can do comes first.
 - **An item in a selection of several** has **Group** and **Delete** for all of them, **Remove from selection** for itself, and nothing more. Group that cannot act is dimmed and says why: "Select a control", or "A frame cannot hold a frame".

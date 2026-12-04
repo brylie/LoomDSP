@@ -1,8 +1,9 @@
 //! The marks on the items of a panel that is arranged, in the overlay
 //! buffer, so a selection rebuilds no tile (visual-system.md, Selection and
-//! focus). The three differ in shape: a dashed outline, a solid edge with
-//! squares on its corners, and the focus ring outside the squares. A frame
-//! has its own border in place of the dashes.
+//! focus). They differ in shape: a dashed outline, a solid edge with squares
+//! on its corners, the same edge with no squares for an item whose menu is
+//! open, and the focus ring outside the squares. A frame has its own border
+//! in place of the dashes.
 
 use super::super::overlay::marks::{ring, stroke};
 use super::*;
@@ -32,9 +33,11 @@ impl CanvasModel<'_> {
             mark.expand(margin).intersects(visible).then_some(mark)
         };
         for (item, mark) in edit.items.iter().filter_map(|item| Some((item, marked(item)?))) {
-            if item.selected {
+            if item.selected || item.menu {
                 let width = tokens.selected * px;
                 texts.edge(mark, 0.0, width, p.roles.selection, &mut overlay.shapes);
+            }
+            if item.selected {
                 let side = tokens.corner * px;
                 let square = Size::new(side, side);
                 let (right, bottom) = (mark.x + mark.width, mark.y + mark.height);
@@ -51,7 +54,7 @@ impl CanvasModel<'_> {
                             .push(Shape::new(corner, 0.0, p.roles.selection, Color::TRANSPARENT, 0.0));
                     }
                 }
-            } else if edit.editing && item.kind != EditKind::Frame {
+            } else if edit.editing && !item.menu && item.kind != EditKind::Frame {
                 // A frame's own border is its mark.
                 self.outline(mark, px, &texts, &mut overlay.shapes);
             }

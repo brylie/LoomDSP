@@ -683,17 +683,15 @@ impl App {
             let menu = self.overlays.pane_menu().and_then(super::menu::PaneMenu::stop);
             let asked = |item: &Item| menu == Some(Stop::Item(item.part.clone()));
             marks.items = (edit.items.iter())
-                .map(|item| {
-                    let selected = edit.selected.contains(&item.part);
-                    EditItem {
-                        id: item.id.clone(),
-                        kind: item.kind(),
-                        bounds: item.bounds,
-                        texts: edit.texts_of(item).to_vec(),
-                        selected: selected || asked(item),
-                        focused: ring && focused(item),
-                        grows: item.grows && (selected || !asked(item)),
-                    }
+                .map(|item| EditItem {
+                    id: item.id.clone(),
+                    kind: item.kind(),
+                    bounds: item.bounds,
+                    texts: edit.texts_of(item).to_vec(),
+                    selected: edit.selected.contains(&item.part),
+                    menu: asked(item),
+                    focused: ring && focused(item),
+                    grows: item.grows,
                 })
                 .collect();
             marks.texts.clone_from(&edit.texts.all);
@@ -721,6 +719,7 @@ impl App {
                 bounds,
                 texts: own,
                 selected: true,
+                menu: false,
                 focused: false,
                 grows: false,
             });
