@@ -70,6 +70,11 @@ fn show_as_is_a_list_too() {
     let has = list(&ui, Row::ShowAs);
     assert_eq!(has.options, ["Knob", "Fader", "Horizontal fader", "Number"]);
     assert_eq!(value(&mut ui, Row::ShowAs).as_deref(), Some("Knob"));
+    // A scope has two. A button has one, so no list.
+    pick(&mut ui, "Wave, scope");
+    assert_eq!(list(&ui, Row::ShowAs).options, ["Meter", "Scope"]);
+    pick(&mut ui, "Gate, button");
+    assert!(rows(&ui).rows.iter().all(|row| row.row() != Row::ShowAs));
     let before = steps(&ui);
     tab_to(&mut ui, "Resonance, knob");
     tap(&mut ui, Key::Enter, Modifiers::NONE);
@@ -142,6 +147,46 @@ fn a_controller_slot_is_picked() {
     assert_eq!(slots(&ui), [("Resonance".to_string(), 3)], "in one step");
     ui.send(Message::PanelEdit(crate::pane::edit::Message::Chose(Row::Slot, 0)));
     assert!(slots(&ui).is_empty());
+}
+
+/// In the smallest window the list of slots scrolls, by the wheel and by the
+/// arrows, and the last slot can be picked by both.
+#[test]
+fn the_last_slot_is_reached_in_the_smallest_window() {
+    let min = crate::style::WINDOW_MIN;
+    for wheel in [true, false] {
+        let mut ui = arranged();
+        ui.resize(min.width, min.height);
+        let _ = ui.redraw();
+        go_to_slot(&mut ui, "Resonance, knob");
+        tap(&mut ui, Key::Enter, Modifiers::NONE);
+        // An option in view is where a click reaches it.
+        let shows = |ui: &mut Ui, text: &str| {
+            let place = ui.text(text);
+            place.is_some_and(|place| place.y >= 0.0 && place.y + place.height <= min.height)
+        };
+        assert!(shows(&mut ui, "1"), "the list opens at what is chosen");
+        if wheel {
+            let at = ui.text("1").expect("the first slot").center();
+            ui.move_to(at);
+            for _ in 0..20 {
+                let down = loom_ui_core::ScrollDelta::Lines { x: 0.0, y: -3.0 };
+                ui.step(&[crate::ui_test::Input::pointer(loom_ui_core::PointerEvent::Scrolled(
+                    down,
+                ))]);
+            }
+            let last = ui.text("16").expect("the last slot").center();
+            assert!(shows(&mut ui, "16"));
+            click(&mut ui, last);
+        } else {
+            for _ in 0..16 {
+                tap(&mut ui, Key::Down, Modifiers::NONE);
+            }
+            assert!(shows(&mut ui, "16"));
+            tap(&mut ui, Key::Enter, Modifiers::NONE);
+        }
+        assert_eq!(slots(&ui), [("Resonance".to_string(), 16)], "wheel: {wheel}");
+    }
 }
 
 /// A controller slot and another widget make an automatic panel a designed
