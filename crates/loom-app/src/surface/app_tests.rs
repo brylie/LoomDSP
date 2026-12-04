@@ -1119,6 +1119,6 @@ fn unexpose_takes_one_of_two_names_of_an_output() {
         }));
         let has = |name: &str| app.session.hierarchy.exposed_index(kit, name).is_some();
         assert!(!has(gone) && has(left), "{gone}");
-        assert_eq!(app.alerts.status(), format!("{gone} is no longer exposed"));
+        assert_eq!(app.alerts.status(), format!("{gone} is no longer exposed on Kit"));
     }
 }

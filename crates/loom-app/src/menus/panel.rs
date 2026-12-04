@@ -545,7 +545,15 @@ fn row(panel: &Panel, item: &Item, key: IdKey) -> Element {
     }
     if let Some(words) = &item.description {
         if item.second {
-            lines.push(Element::text(words.clone(), style::BODY_TEXT).colour(crate::style::QUIET));
+            let line = Element::text(words.clone(), style::BODY_TEXT);
+            // A dimmed item's reason wraps inside the menu. Other second
+            // lines, such as Recent's paths, stay as they were.
+            let line = if item.off {
+                line.wrap().width(Length::FILL)
+            } else {
+                line
+            };
+            lines.push(line.colour(crate::style::QUIET));
         }
         access = access.description(words.clone());
     }

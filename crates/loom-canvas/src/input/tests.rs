@@ -5774,7 +5774,8 @@ fn an_opening_frames_at_the_default_zoom_or_the_one_asked() {
 /// A right-click on a control or a light opens its tile's menu for that
 /// widget, and one on the tile's header opens it for the tile alone
 /// (panels.md, Canvas context menu). The light still belongs to the tile
-/// for a press, so a drag on it moves the tile.
+/// for a press, so a drag on it moves the tile. Far out, where the tile
+/// draws no controls, the menu is the tile's alone.
 #[test]
 fn right_click_on_a_widget_opens_the_menu_for_it() {
     let mut tile = module(1, 0.0);
@@ -5802,6 +5803,16 @@ fn right_click_on_a_widget_opens_the_menu_for_it() {
         Hit::Module(1),
         "a press on the light takes the tile"
     );
+    // Zoomed out past the reduced step, a tile that is not focused draws
+    // no controls, so a right-click where one would be is on the tile alone.
+    for widget in 0..3 {
+        let at = view.widget_bounds(widget).unwrap().center();
+        let mut state = CanvasInput::default();
+        state.camera.zoom = loom_style::DARK.detail_zooms().reduced * 0.5;
+        let screen = state.camera.to_screen(at);
+        let events = right_click(&canvas, &mut state, screen);
+        assert_eq!(widget_of(&events), None, "widget {widget}, far out");
+    }
 }
 
 /// The menu key on a focused control opens the menu for that control; on

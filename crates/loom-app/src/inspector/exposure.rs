@@ -38,11 +38,16 @@ impl WidgetExposure {
     /// panel", with "(this tile)" or "(outer)" where two surfaces have one
     /// name, and "Expose Resonance on Voice" for one half of a widget.
     pub(crate) fn label(&self) -> String {
-        let verb = if self.unexposes() { "Unexpose" } else { "Expose" };
-        let surface = self.rows.first().map_or("", |row| row.surface.as_str());
+        let Some(row) = self.rows.first() else {
+            return String::new();
+        };
         match &self.named {
-            Some(name) => format!("{verb} {name} on {surface}"),
-            None => format!("{verb} on {surface}"),
+            Some(name) => {
+                let verb = if self.unexposes() { "Unexpose" } else { "Expose" };
+                format!("{verb} {name} on {}", row.surface)
+            }
+            // The inspector's own words, so the two cannot drift apart.
+            None => row.button_label(),
         }
     }
 
@@ -210,6 +215,8 @@ impl App {
     /// step: puts its items on the surface when `expose`, else takes them
     /// off (`own` picks the tile's own surface or the enclosing one).
     pub(crate) fn widget_exposure(&mut self, tile: u32, widget: usize, own: bool, expose: bool) {
+        // Picking an item closes its menu, as every tile item does.
+        self.overlays.close_tile_menu();
         let Some(exposure) = self
             .widget_exposures(tile, widget)
             .into_iter()
@@ -221,6 +228,12 @@ impl App {
             let module = exposure.rows.first().map_or(tile, |row| row.module);
             let indices: Vec<usize> = exposure.rows.iter().map(|row| row.index).collect();
             self.unexpose_items(module, &indices);
+            // Unexpose on the tile's own surface takes the control off the
+            // tile. If it had the focus, the focus goes to the tile, which
+            // stays selected (panels.md, Canvas context menu).
+            if own && self.a11y.focus().is_some_and(|(module, _)| module == tile) {
+                self.a11y.request_control(None);
+            }
             return;
         }
         let mut level = None;

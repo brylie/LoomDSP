@@ -253,6 +253,17 @@ pub struct ExposedRow {
 /// and removing).
 const FRONT_PANEL_NAME: &str = "front panel";
 
+/// What a button or a status line calls a sub-patch's surface: its name,
+/// or "this sub-patch" where a patch file gave it none, so no button reads
+/// "Expose on " with nothing after it.
+pub(crate) fn surface_name(name: &str) -> String {
+    if name.trim().is_empty() {
+        "this sub-patch".to_string()
+    } else {
+        name.to_string()
+    }
+}
+
 /// The Expose or Unexpose button on a parameter's or a display's row
 /// (sub-patches.md, Exposing). The button names the surface it acts on: "Expose on Voice",
 /// or "as Cutoff" and "Unexpose on Voice".
@@ -1103,7 +1114,7 @@ impl App {
         let hierarchy = &self.session.hierarchy;
         let level = hierarchy.level_of(ModuleId(tile));
         let surface = match hierarchy.definition_at(&level) {
-            Some(definition) => definition.metadata.name.clone(),
+            Some(definition) => surface_name(&definition.metadata.name),
             None if level.is_root() => FRONT_PANEL_NAME.to_string(),
             None => return None,
         };
@@ -1801,7 +1812,7 @@ fn spread_rows(hierarchy: &loom_patch::Hierarchy, instance: ModuleId) -> Vec<Spr
 /// button says it. A tile inside a sub-patch of the same name says which is
 /// which, on the enclosing button `outer` too.
 fn surface_names(hierarchy: &loom_patch::Hierarchy, id: ModuleId, outer: Option<&mut ExposureRow>) -> String {
-    let mut surface = hierarchy.tile_name(id).unwrap_or_default();
+    let mut surface = surface_name(&hierarchy.tile_name(id).unwrap_or_default());
     if let Some(outer) = outer
         && outer.surface == surface
     {

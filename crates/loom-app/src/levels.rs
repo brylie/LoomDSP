@@ -607,7 +607,7 @@ impl App {
             .session
             .hierarchy
             .definition_at(level)
-            .map(|d| d.metadata.name.clone());
+            .map(|d| crate::inspector::surface_name(&d.metadata.name));
         let labels: Vec<&str> = items.iter().map(|(_, label)| label.as_str()).collect();
         self.session.step_name = Some(format!("expose {}", labels.join(" and ")));
         self.edit(|app| {
@@ -621,7 +621,9 @@ impl App {
             {
                 let names = names.join(" and ");
                 let are = if items.len() > 1 { "are" } else { "is" };
-                app.alerts.say(match surface {
+                // Spoken, as the result of what the player asked for (WCAG
+                // 2.2, SC 4.1.3).
+                app.alerts.announce(match surface {
                     Some(surface) => format!("{names} {are} exposed on {surface}"),
                     None => format!("{names} added to the panel"),
                 });
@@ -664,6 +666,11 @@ impl App {
             return;
         }
         let label = names.join(" and ");
+        // The surface it leaves, named as the button named it.
+        let surface = hierarchy
+            .definition_at(&inside)
+            .filter(|_| !inside.is_root())
+            .map(|d| crate::inspector::surface_name(&d.metadata.name));
         self.session.step_name = Some(format!("unexpose {label}"));
         self.edit(|app| {
             if !app.change_hierarchy("unexpose", |h, _| {
@@ -680,10 +687,9 @@ impl App {
             app.drop_stranded(&targets);
             if app.commit() {
                 let is = if names.len() > 1 { "are" } else { "is" };
-                app.alerts.say(if inside.is_root() {
-                    format!("{label} removed from the panel")
-                } else {
-                    format!("{label} {is} no longer exposed")
+                app.alerts.announce(match &surface {
+                    Some(surface) => format!("{label} {is} no longer exposed on {surface}"),
+                    None => format!("{label} removed from the panel"),
                 });
             }
         });

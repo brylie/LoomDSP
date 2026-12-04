@@ -99,11 +99,16 @@ fn a_range_widget_exposes_both_values_in_one_step() {
     let _ = app.send(Message::Undo);
     assert!(exposed(&app).is_empty(), "one step takes both back");
     let _ = app.send(Message::Redo);
+    assert_eq!(exposed(&app), ["Low", "High"], "one step puts both back");
     open_menu(&mut app, random, Some(range));
     assert_eq!(items(&app)[0].0, "Unexpose on Voice");
     pick(&mut app, "Unexpose on Voice");
     assert!(exposed(&app).is_empty());
-    assert_eq!(app.alerts.status(), "Low and High are no longer exposed");
+    assert_eq!(app.alerts.status(), "Low and High are no longer exposed on Voice");
+    let _ = app.send(Message::Undo);
+    assert_eq!(exposed(&app), ["Low", "High"], "both come back, in order");
+    let _ = app.send(Message::Redo);
+    assert!(exposed(&app).is_empty(), "and go again in one step");
 }
 
 /// Where one value of a range widget is exposed, the menu has an item for
@@ -227,4 +232,178 @@ fn a_top_level_control_goes_on_the_front_panel_and_a_reader_opens_its_menu() {
     pick(ui.app_mut(), "Expose on front panel");
     let front = ui.app().session.hierarchy.surface_items(&ModulePath::root());
     assert_eq!(front.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(), ["Cutoff"]);
+}
+
+/// A dimmed item's reason wraps inside the menu: none of it runs past the
+/// edge of its row.
+#[test]
+fn a_dimmed_items_reason_stays_inside_the_menu() {
+    let mut app = app_of(VOICE);
+    app.show_level(&ModulePath::top(VOICE_TILE));
+    let envelope = module_of(&app, "loom.env.envelope");
+    let light = widget_of(&app, envelope, |kind| *kind == WidgetKind::Light);
+    let _ = app.send(Message::MakeSlot {
+        module: envelope,
+        role: "loom.role.envelope".to_string(),
+    });
+    let slot = app.session.hierarchy.slot_of_part(ModuleId(envelope)).unwrap().0;
+    let mut ui = crate::ui_test::Ui::with_app(app);
+    open_menu(ui.app_mut(), slot, Some(light));
+    let item = crate::menus::tile_id(slot).with("expose").with("enclosing");
+    let row = ui.box_of(&item);
+    let texts = ui.inked_texts(loom_ui::Layer::Overlays);
+    let reason = loom_patch::hierarchy::DISPLAY_IN_SLOT;
+    let (_, at) = texts.iter().find(|(text, _)| text == reason).expect("the reason shows");
+    assert!(
+        at.x + at.width <= row.x + row.width,
+        "the reason {at:?} runs past its row {row:?}"
+    );
+}
+
+/// Gives the keyboard focus to `module`'s widget `widget` on the canvas, as
+/// a screen reader's Focus does, and returns the control's node.
+fn focus_control(ui: &mut crate::ui_test::Ui, module: u32, widget: usize) -> loom_ui_core::UiId {
+    let ids = ui.app().a11y_widget_ids(&ui.app().ui_snapshot());
+    let node = ids.get(module, widget).expect("the control has a node").clone();
+    ui.a11y_action(&node, accesskit::Action::Focus);
+    assert_eq!(
+        ui.a11y_tree().focused().ui_id(),
+        Some(&node),
+        "the control has the focus"
+    );
+    node
+}
+
+/// The index of SVF 4's Cutoff knob in subtractive.ron.
+fn cutoff_knob(ui: &crate::ui_test::Ui) -> usize {
+    let node = ui.app().session.controller.graph().node(ModuleId(4)).unwrap();
+    node.descriptor
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.bind() == "cutoff")
+        .unwrap()
+}
+
+/// Escape closes a control's menu, and the focus goes back to the control
+/// it was opened from.
+#[test]
+fn escape_closes_the_menu_and_the_focus_returns_to_the_control() {
+    use loom_ui_core::{Key, Modifiers};
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    let knob = cutoff_knob(&ui);
+    let control = focus_control(&mut ui, 4, knob);
+    let _ = ui.tap(Key::ContextMenu, Modifiers::NONE);
+    assert_eq!(ui.a11y_tree().focused().name(), Some("Expose on front panel"));
+    let _ = ui.tap(Key::Escape, Modifiers::NONE);
+    assert!(ui.app().menu_model().is_none(), "the menu closed");
+    assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&control));
+}
+
+/// An expose picked by keys leaves the focus on the control, and what it
+/// did is spoken once.
+#[test]
+fn an_expose_by_the_menu_key_keeps_the_focus_and_is_spoken_once() {
+    use loom_ui_core::{Key, Modifiers};
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    let knob = cutoff_knob(&ui);
+    let control = focus_control(&mut ui, 4, knob);
+    let mut listener = crate::ui_test::announced::Listener::starts(&mut ui);
+    let _ = listener.hears(&mut ui);
+    let _ = ui.tap(Key::ContextMenu, Modifiers::NONE);
+    let _ = listener.hears(&mut ui);
+    let _ = ui.tap(Key::Enter, Modifiers::NONE);
+    assert_eq!(listener.hears(&mut ui), ["Cutoff added to the panel"]);
+    assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&control));
+}
+
+/// Unexpose on a sub-patch tile's own surface takes away the control that
+/// has the focus, so the focus goes to the tile (panels.md, Canvas context
+/// menu).
+#[test]
+fn unexposing_the_focused_control_from_its_tile_leaves_the_focus_on_the_tile() {
+    use loom_ui_core::{Key, Modifiers};
+    let patch = VOICE.replace(
+        "            ],\n        ),\n    },",
+        "            ],\n            exposed: [Exposed(name: \"Step\", module: 1, param: \"step\")],\n        ),\n    },",
+    );
+    let mut ui = crate::ui_test::Ui::with_app(app_of(&patch));
+    let step = crate::surface::widget_named(&ui.app().session.hierarchy, ModuleId(VOICE_TILE), "Step");
+    let _ = focus_control(&mut ui, VOICE_TILE, step.expect("Voice shows Step").0);
+    let _ = ui.tap(Key::ContextMenu, Modifiers::NONE);
+    let _ = ui.tap(Key::Down, Modifiers::NONE);
+    assert_eq!(ui.a11y_tree().focused().name(), Some("Unexpose on Voice"));
+    let _ = ui.tap(Key::Enter, Modifiers::NONE);
+    assert!(exposed(ui.app()).is_empty(), "Step is off the tile");
+    let tile = crate::a11y::tree::tile_id(VOICE_TILE);
+    assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&tile), "the tile has the focus");
+    assert_eq!(ui.app().a11y.focus(), None, "no control keeps the focus");
+    assert_eq!(ui.canvas_focused_control(), None, "nor does the canvas");
+}
+
+/// A Voice sub-patch inside a sub-patch also named Voice. The inner one
+/// exposes its filter's Cutoff, so the outer level shows a Voice tile with
+/// a Cutoff knob.
+const NESTED: &str = r#"Patch(
+    version: 1,
+    metadata: Metadata(name: "Nested"),
+    subpatches: {
+        "inner": SubPatch(
+            metadata: Metadata(name: "Voice"),
+            modules: [PatchModule(id: 1, kind: "loom.filter.svf@1", position: Some((0.0, 0.0)))],
+            exposed: [Exposed(name: "Cutoff", module: 1, param: "cutoff")],
+        ),
+        "outer": SubPatch(
+            metadata: Metadata(name: "Voice"),
+            modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("inner"), position: Some((0.0, 0.0)))],
+        ),
+    },
+    modules: [
+        PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("outer"), position: Some((0.0, 0.0))),
+    ],
+)"#;
+
+/// Where the tile's surface and the one around it have one name, the menu
+/// tells them apart with "(outer)" and "(this tile)", and each item acts on
+/// its own surface.
+#[test]
+fn this_tile_and_outer_each_act_on_their_own_surface() {
+    let mut app = app_of(NESTED);
+    app.show_level(&ModulePath::top(1));
+    let hierarchy = &app.session.hierarchy;
+    let inner = crate::surface::instances(hierarchy)
+        .into_iter()
+        .find(|tile| hierarchy.exposed_items(*tile).next().is_some())
+        .expect("the inner Voice tile");
+    let cutoff = crate::surface::widget_named(hierarchy, inner, "Cutoff").unwrap().0;
+    let (outer, inner_level) = (ModulePath::top(1), ModulePath::top(1).child(1));
+    let names = |app: &App, path: &ModulePath| -> Vec<String> {
+        let definition = app.session.hierarchy.definition_at(path).unwrap();
+        definition.exposed.iter().map(|e| e.name.clone()).collect()
+    };
+    open_menu(&mut app, inner.0, Some(cutoff));
+    let shown = items(&app);
+    let labels: Vec<&str> = shown.iter().take(2).map(|(label, ..)| label.as_str()).collect();
+    assert_eq!(labels, ["Expose on Voice (outer)", "Unexpose on Voice (this tile)"]);
+    pick(&mut app, "Expose on Voice (outer)");
+    assert_eq!(names(&app, &outer), ["Cutoff"], "on the outer Voice");
+    assert_eq!(names(&app, &inner_level), ["Cutoff"], "the inner Voice keeps it");
+    let _ = app.send(Message::Undo);
+    open_menu(&mut app, inner.0, Some(cutoff));
+    pick(&mut app, "Unexpose on Voice (this tile)");
+    assert!(names(&app, &inner_level).is_empty(), "off the inner Voice");
+    assert!(names(&app, &outer).is_empty(), "the outer Voice has nothing");
+}
+
+/// A sub-patch a patch file gave no name is "this sub-patch" on the item,
+/// so the item never ends in "on" with nothing after it.
+#[test]
+fn a_sub_patch_with_no_name_is_this_sub_patch() {
+    let mut app = app_of(&VOICE.replace("Metadata(name: \"Voice\")", "Metadata(name: \"\")"));
+    let random = module_of(&app, "loom.rand.random");
+    let range = widget_of(&app, random, |kind| matches!(kind, WidgetKind::Range { .. }));
+    open_menu(&mut app, random, Some(range));
+    assert_eq!(items(&app)[0].0, "Expose on this sub-patch");
+    pick(&mut app, "Expose on this sub-patch");
+    assert_eq!(app.alerts.status(), "Low and High are exposed on this sub-patch");
 }

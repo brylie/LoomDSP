@@ -1268,7 +1268,6 @@ impl Ui {
     #[cfg(test)]
     pub(crate) fn pane_text(&mut self) -> Vec<(String, Rect)> {
         use loom_ui::paint::testing::Painted;
-        use loom_ui::paint::{Align, Vertical};
         let painted = self.view_text(View::Pane, &[]).expect("the Panel pane is open");
         let mut typesetter = self.text.borrow_mut();
         let texts = painted.into_iter().filter_map(|painted| {
@@ -1276,18 +1275,35 @@ impl Ui {
                 return None;
             };
             let size = typesetter.measure(&text, run.style, None);
-            let x = match run.align {
-                Align::Left => run.anchor.x,
-                Align::Center => run.anchor.x - size.width / 2.0,
-                Align::Right => run.anchor.x - size.width,
-            };
-            let y = match run.vertical {
-                Vertical::Center => run.anchor.y - size.height / 2.0,
-                Vertical::Top => run.anchor.y,
-            };
-            Some((text, Rect::new(Point::new(x, y), size)))
+            Some((text, inked(&run, size)))
         });
         texts.collect()
+    }
+
+    /// As [`Ui::painted_texts`], with each box the size of the text's ink,
+    /// measured as the window draws it: a run that wraps at its box's width,
+    /// one that does not at its own. For tests that check a text stays
+    /// inside what holds it.
+    pub(crate) fn inked_texts(&mut self, layer: loom_ui::Layer) -> Vec<(String, Rect)> {
+        use loom_ui::paint::testing::Painted;
+        let painted = self.painted(layer);
+        let mut typesetter = self.text.borrow_mut();
+        let texts = painted.into_iter().filter_map(|painted| {
+            let (Painted::Text { text, run } | Painted::Spans { text, run, .. }) = painted else {
+                return None;
+            };
+            let size = typesetter.measure(&text, run.style, run.wrap.then_some(run.bounds.width));
+            Some((text, inked(&run, size)))
+        });
+        texts.collect()
+    }
+
+    /// The control the canvas itself holds the keyboard focus on, as its
+    /// input state says, not the app's copy of it.
+    pub(crate) fn canvas_focused_control(&mut self) -> Option<(u32, usize)> {
+        let _ = self.redraw();
+        let element = self.runtime().custom::<CanvasElement>(&View::Canvas.id())?;
+        element.input().focused_control()
     }
 
     /// Where a view of the patch is, and its camera.
@@ -1435,6 +1451,21 @@ pub(crate) fn pressed(key: loom_ui_core::Key, modifiers: loom_ui_core::Modifiers
 /// A key press with no modifiers and no text, as the keyboard sends it.
 pub(crate) fn key_pressed(key: Key, repeat: bool) -> UiEvent {
     key_press(key, Modifiers::NONE, None, repeat)
+}
+
+/// Where a run of `size` sits, from its anchor and how it is aligned.
+fn inked(run: &loom_ui::paint::TextRun<'_>, size: UiSize) -> Rect {
+    use loom_ui::paint::{Align, Vertical};
+    let x = match run.align {
+        Align::Left => run.anchor.x,
+        Align::Center => run.anchor.x - size.width / 2.0,
+        Align::Right => run.anchor.x - size.width,
+    };
+    let y = match run.vertical {
+        Vertical::Center => run.anchor.y - size.height / 2.0,
+        Vertical::Top => run.anchor.y,
+    };
+    Rect::new(Point::new(x, y), size)
 }
 
 /// A key press with `modifiers` held, carrying `text` when the key types
