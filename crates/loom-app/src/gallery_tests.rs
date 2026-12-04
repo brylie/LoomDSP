@@ -159,6 +159,26 @@ fn tab_to_item(g: &mut Gallery, said: &str) {
     panic!("Tab never reached {said}");
 }
 
+/// Starts a drag of the label of the selected module's first row that is
+/// not exposed, and holds the pointer over the middle of the pane.
+fn drag_row(g: &mut Gallery) {
+    let crate::inspector::Inspector::Module(rows) = g.ui.app().inspector_model() else {
+        panic!("a module's rows");
+    };
+    let row = (rows.params.iter())
+        .find(|p| p.exposure.as_ref().is_some_and(|e| e.name.is_none() && e.off.is_none()))
+        .expect("a row that is not exposed");
+    let label = crate::inspector::ids::part(&row.ui, crate::inspector::ids::LABEL);
+    g.ui.lay_out_panels();
+    let from = g.ui.runtime().bounds(&label).expect("the label").center();
+    let to = g.ui.pane().expect("the pane is open").bounds.center();
+    g.ui.move_to(from);
+    g.ui.press();
+    g.ui.move_to(Point::new((from.x + to.x) / 2.0, (from.y + to.y) / 2.0));
+    g.ui.move_to(to);
+    let _ = g.ui.redraw();
+}
+
 /// Starts an expose drag of the canvas's exposed control `label` with the
 /// shortcut key, and holds the pointer over the middle of its own widget in
 /// the pane, so the ghost lies under the outline and its arrow.
@@ -1010,6 +1030,26 @@ fn views() -> Vec<View> {
                 // item is not selected during the drag.
                 edit_panel(g);
                 drag_exposed(g, "Cutoff");
+                let marks = g.ui.app().drop_marks();
+                assert!(
+                    marks.ghost.is_some() && marks.place.is_some(),
+                    "the drag shows: {marks:?}"
+                );
+                record(g)
+            },
+        },
+        View {
+            name: "panel-row-drag",
+            shows: &["a drag from an inspector row's label over the pane: the ghost and the outline"],
+            patch: Some("gallery-edit.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                g.ui.send(crate::Message::TogglePane);
+                // The sine: nothing of it is exposed.
+                g.ui.send(crate::Message::Canvas(crate::CanvasEvent::Select(vec![1])));
+                let _ = g.ui.redraw();
+                drag_row(g);
                 let marks = g.ui.app().drop_marks();
                 assert!(
                     marks.ghost.is_some() && marks.place.is_some(),
