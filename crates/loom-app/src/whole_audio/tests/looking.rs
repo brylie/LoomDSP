@@ -117,6 +117,25 @@ fn a_look_that_does_not_end_is_not_waited_for() {
     drop(held);
 }
 
+/// An item whose look took too long is read again when a save wrote meanwhile, as that
+/// may be what was read. A new version with no audio then goes in.
+#[test]
+fn an_item_saved_while_its_look_hangs_is_read_again() {
+    let dir = library("look-limit-saved");
+    let mut ui = Ui::with_app(empty_app(&dir));
+    let held = hold_work();
+    add(&mut ui, &dir);
+    let item = "Patch(version: 1, metadata: Metadata(name: \"Sampler\"), \
+                modules: [(id: 1, kind: \"loom.osc.sine@1\")])";
+    std::fs::write(dir.join("Sampler.ron"), item).unwrap();
+    ui.app_mut().checks.saved();
+    ui.wake_after(Duration::from_millis(30_100));
+    run_all(&mut ui);
+    assert!(!status(&ui).contains("took too long"), "{}", status(&ui));
+    assert_eq!(items(&ui), 1, "{}", status(&ui));
+    drop(held);
+}
+
 /// A newer open, New, and Quit drop a look: it is told to stop, and its result is not
 /// used.
 #[test]

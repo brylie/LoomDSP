@@ -744,6 +744,20 @@ impl App {
             return;
         }
         let stage = std::mem::replace(&mut waiting.stage, Stage::Refused(TOO_LONG));
+        if matches!(stage, Stage::Look { .. } | Stage::Last(..)) {
+            return;
+        }
+        if let Stage::Check { stop, .. } = &stage {
+            stop.store(true, Ordering::Relaxed);
+        }
+        // A save has written since, which may be what was read, also when its look
+        // took too long. One that is read again keeps its turn.
+        if waiting.saves != self.checks.saves {
+            self.checks.again = true;
+            self.read_part(waiting.request);
+            self.checks.again = false;
+            return;
+        }
         let (looked, whole) = match stage {
             Stage::Look { .. } | Stage::Last(..) => return,
             Stage::Refused(why) => {
@@ -751,22 +765,11 @@ impl App {
                 return;
             }
             Stage::Looked(looked, _) => (looked, None),
-            Stage::Check {
-                subject, found, stop, ..
-            } => {
-                stop.store(true, Ordering::Relaxed);
+            Stage::Check { subject, found, .. } => {
                 let Subject::Part(looked) = subject else { return };
                 (looked, Some(found.so_far()))
             }
         };
-        // A save has written since, which may be what was read. One that is read again
-        // keeps its turn.
-        if waiting.saves != self.checks.saves {
-            self.checks.again = true;
-            self.read_part(waiting.request);
-            self.checks.again = false;
-            return;
-        }
         let added = self.audio_added(&looked, whole.as_ref());
         if added.needs_check {
             self.wait_for_check(waiting, Subject::Part(looked));
