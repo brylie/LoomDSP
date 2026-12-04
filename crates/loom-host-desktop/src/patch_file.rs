@@ -1,6 +1,6 @@
 //! Reading patches and linked sub-patches from disk.
 
-use crate::audio_file::AudioCheck;
+use crate::audio_file::{AudioCheck, LoadError, open_plain};
 use crate::audio_folder::{AudioProblem, folder_of};
 use loom_patch::{Library, LibraryError, Patch, PatchError};
 use std::fmt;
@@ -79,14 +79,17 @@ pub fn is_too_large(text: &str) -> bool {
     text.len() as u64 > MAX_PATCH_BYTES
 }
 
-/// Reads a patch file. The audio it names is not read; each name is kept with
+/// Reads a patch file, which must be a regular file: one that can make a reader wait,
+/// as a pipe can, is refused. The audio it names is not read; each name is kept with
 /// the folder it counts from.
 pub fn load(path: impl AsRef<Path>) -> Result<Patch, PatchFileError> {
-    use std::io::Read;
+    use std::io::{Error, ErrorKind, Read};
     let path = path.as_ref();
     let shown = || path.display().to_string();
     let io = |source| PatchFileError::Io { path: shown(), source };
-    let file = std::fs::File::open(path).map_err(io)?;
+    let not_plain = || Error::new(ErrorKind::InvalidInput, LoadError::NotAllowed.to_string());
+    let file = open_plain(path, true).and_then(|file| file.ok_or_else(not_plain));
+    let file = file.map_err(io)?;
     let mut text = String::new();
     file.take(MAX_PATCH_BYTES + 1).read_to_string(&mut text).map_err(io)?;
     if is_too_large(&text) {
@@ -149,8 +152,16 @@ impl Library for FolderLibrary {
         }
     }
 
+    fn text_size(&self, path: &str) -> u64 {
+        let facts = self.file(path).and_then(|file| std::fs::metadata(file).ok());
+        facts.map_or(0, |facts| facts.len())
+    }
+
     fn audio_check(&self) -> Box<loom_patch::IsWholeAudio> {
         let mut check = AudioCheck::default();
         Box::new(move |base, file| check.is_whole(base, file))
     }
 }
+
+#[cfg(test)]
+mod tests;

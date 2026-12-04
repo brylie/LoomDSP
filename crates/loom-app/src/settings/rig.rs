@@ -33,6 +33,13 @@ impl loom_patch::Library for RigLibrary {
         }
     }
 
+    fn text_size(&self, path: &str) -> u64 {
+        match self {
+            Self::Folder(folder) => folder.text_size(path),
+            Self::None => 0,
+        }
+    }
+
     fn audio_check(&self) -> Box<loom_patch::IsWholeAudio> {
         Box::new(|_, _| false)
     }

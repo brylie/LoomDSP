@@ -179,6 +179,11 @@ impl Named {
         }
     }
 
+    /// How many there are.
+    pub fn len(&self) -> u64 {
+        self.0.values().map(|files| files.len() as u64).sum()
+    }
+
     /// Whether there is none.
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()

@@ -328,9 +328,19 @@ pub(crate) fn check_folder(folder: &Path) -> Result<(), LoadError> {
     }
 }
 
-/// Opens a regular file to read. Opening never waits, as it would for a pipe
-/// that nothing writes to.
+/// Opens a regular file to read.
 fn open_regular(path: &Path, through_links: bool) -> Result<File, LoadError> {
+    let file = open_plain(path, through_links).map_err(|error| {
+        // The system's own error for a link differs from system to system.
+        let is_link = !through_links && std::fs::symlink_metadata(path).is_ok_and(|facts| facts.is_symlink());
+        if is_link { LoadError::NotAllowed } else { error.into() }
+    })?;
+    file.ok_or(LoadError::NotAllowed)
+}
+
+/// Opens a file to read, or gives `None` when it is not a regular one. Opening never
+/// waits, as it would for a pipe that nothing writes to.
+pub(crate) fn open_plain(path: &Path, through_links: bool) -> io::Result<Option<File>> {
     let mut options = OpenOptions::new();
     options.read(true);
     #[cfg(unix)]
@@ -348,16 +358,9 @@ fn open_regular(path: &Path, through_links: bool) -> Result<File, LoadError> {
             options.custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
         }
     }
-    let file = options.open(path).map_err(|error| {
-        // The system's own error for a link differs from system to system.
-        let is_link = !through_links && std::fs::symlink_metadata(path).is_ok_and(|facts| facts.is_symlink());
-        if is_link { LoadError::NotAllowed } else { error.into() }
-    })?;
-    if file.metadata()?.is_file() {
-        Ok(file)
-    } else {
-        Err(LoadError::NotAllowed)
-    }
+    let file = options.open(path)?;
+    let is_plain = file.metadata()?.is_file();
+    Ok(is_plain.then_some(file))
 }
 
 /// Does `work` on audio named `what`, and turns a panic in it into an error: a

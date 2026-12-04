@@ -561,3 +561,68 @@ fn a_patch_of_no_file_follows_no_library() {
     let value = graph.node(inside.unwrap_or(ModuleId(1))).unwrap().data(0);
     assert!(matches!(value, Some(SlotData::Buffer(buffer)) if buffer.frames() == 4_000));
 }
+
+/// A patch that names more files than it can have places is refused, and no file is
+/// opened for that.
+#[test]
+fn more_files_than_places_are_not_looked_at() {
+    let home = Home::new();
+    home.song(&["Song.audio/a.flac", "Song.audio/b.flac", "Song.audio/b.flac"]);
+    let limits = |places| Limits {
+        places,
+        ..Limits::PATCH
+    };
+    assert_eq!(home.limited(limits(2)).named().len(), 2);
+    let read = home.limited(limits(1));
+    assert!(read.named().is_empty());
+    let looked = read.look_within(Duration::ZERO).unwrap();
+    assert_eq!(looked.decide(&registry(), RATE).err(), Some(Limit::Places));
+}
+
+/// The items that a patch links are read up to a number, an amount of text, and a number
+/// of audio files: the patch's own first, and then those that they link. The others
+/// count as missing, so their stored copies play.
+#[test]
+fn items_past_the_room_keep_their_stored_copies() {
+    let home = Home::new();
+    let copies = ["A", "B"].map(|name| (name, home.item(name, 8_000, 4_000)));
+    home.linked(&copies);
+    home.item("C", 8_000, 4_000);
+    let inner = "subpatches: {\"c\": SubPatch(metadata: Metadata(name: \"C\"), library: Some(\"C.ron\"))}, \
+                 modules: [(id: 1, kind: \"loom.struct.subpatch@1\", subpatch: Some(\"c\"))]";
+    home.patch("lib/A.ron", &format!("metadata: Metadata(name: \"A\"), {inner}"));
+    let library = FolderLibrary { root: home.path("lib") };
+    let patch = patch_file::load(home.path("Song.ron")).unwrap();
+    let read = |room| {
+        let items = Items::of(&patch, &library, room);
+        items.0.keys().map(String::as_str).collect::<Vec<_>>().join(" ")
+    };
+    let all = ItemRoom::PATCH;
+    assert_eq!(read(all), "A.ron B.ron C.ron");
+    assert_eq!(read(ItemRoom { items: 2, ..all }), "A.ron B.ron");
+    assert_eq!(read(ItemRoom { items: 0, ..all }), "");
+    let text = |file: &str| fs::metadata(home.path(file)).unwrap().len();
+    let text = text("lib/A.ron") + text("lib/B.ron") + text("lib/C.ron");
+    assert_eq!(read(ItemRoom { text, ..all }), "A.ron B.ron C.ron");
+    assert_eq!(read(ItemRoom { text: text - 1, ..all }), "A.ron B.ron");
+    assert_eq!(read(ItemRoom { files: 1, ..all }), "A.ron B.ron");
+
+    let items = Items::of(&patch, &library, ItemRoom { items: 1, ..all });
+    let read = ReadPatch {
+        items: Some(items),
+        ..ReadPatch::patch(patch.clone())
+    };
+    let opening = read.look_now().open_now(&registry(), RATE).unwrap();
+    let (opened, _) = opening
+        .prepare(registry(), EngineConfig::with_sample_rate(RATE))
+        .unwrap();
+    let missing = |name: &str| LoadWarning::LibraryMissing {
+        name: name.to_string(),
+        path: format!("{name}.ron"),
+    };
+    let notes = notes(&opened);
+    assert!(
+        notes.contains(&missing("B")) && notes.contains(&missing("C")),
+        "{notes:?}"
+    );
+}

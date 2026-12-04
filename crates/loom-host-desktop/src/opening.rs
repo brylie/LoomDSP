@@ -6,13 +6,13 @@
 //! its audio is looked at ([`Looked`]), what is large is asked about ([`Asked`]), and
 //! only then is there an [`Opening`], which is the one thing that a patch opens from.
 
-use crate::audio_file::{Amounts, AudioCheck, Count, Limit, Limits, Looks, Named, Reading, WholeAudio};
+use crate::audio_file::{Amounts, AudioCheck, Count, Limit, Limits, Looks, MB, Named, Reading, WholeAudio};
 use crate::audio_folder::AudioStore;
 use crate::patch_file::{self, PatchFileError};
 use loom_core::{EngineConfig, Registry};
 use loom_patch::{HasRoom, IsWholeAudio, Library, LibraryError, LoadWarning, Patch, PatchError, PreparedPatch};
 use std::cell::{Cell, RefCell};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -22,21 +22,55 @@ use std::time::Duration;
 /// The words after `Could not open "Song.ron": ` for a look without an end.
 pub const TOO_LONG: &str = "checking its audio took too long";
 
-/// The library items that a patch links, and those that they link, each read once.
+/// The library items that a patch links, and those that they link, each read once. One
+/// past the [`ItemRoom`] counts as missing.
 #[derive(Debug, Clone, Default)]
 struct Items(BTreeMap<String, Result<Patch, LibraryError>>);
 
+/// How much the items of one patch may be.
+#[derive(Debug, Clone, Copy)]
+struct ItemRoom {
+    /// Different items.
+    items: usize,
+    /// Bytes of their text.
+    text: u64,
+    /// Audio files that they name.
+    files: u64,
+}
+
+impl ItemRoom {
+    /// Of a patch.
+    const PATCH: Self = Self {
+        items: 1_024,
+        text: 256 * MB,
+        files: Limits::PATCH.places,
+    };
+}
+
 impl Items {
-    /// Those of `patch`.
-    fn of(patch: &Patch, library: &dyn Library) -> Self {
+    /// Those of `patch`, as far as there is `room`: its own first, and then the ones
+    /// that they link.
+    fn of(patch: &Patch, library: &dyn Library, mut room: ItemRoom) -> Self {
         let mut items = Self::default();
-        let mut left = links(patch);
-        while let Some(path) = left.pop() {
+        let mut left = VecDeque::from(links(patch));
+        while let Some(path) = left.pop_front() {
             if items.0.contains_key(&path) {
                 continue;
             }
+            let text = library.text_size(&path);
+            if room.items == 0 || text > room.text {
+                break;
+            }
+            room.items -= 1;
+            room.text -= text;
             let item = library.read(&path);
             if let Ok(item) = &item {
+                let mut named = Named::default();
+                named.add(item);
+                if named.len() > room.files {
+                    break;
+                }
+                room.files -= named.len();
                 left.extend(links(item));
             }
             items.0.insert(path, item);
@@ -79,7 +113,7 @@ impl ReadPatch {
     /// The `patch` of the file at `path`, with what it links in `library`.
     pub fn of_file(patch: Patch, path: &Path, library: Option<&dyn Library>) -> Self {
         Self {
-            items: library.map(|library| Items::of(&patch, library)),
+            items: library.map(|library| Items::of(&patch, library, ItemRoom::PATCH)),
             file: Some(path.to_path_buf()),
             ..Self::patch(patch)
         }
@@ -95,10 +129,14 @@ impl ReadPatch {
         }
     }
 
-    /// The audio files that it and its items name.
+    /// The audio files that it and its items name, to look at. None when the patch names
+    /// more than it has room for, as its count refuses it then, whatever is in them.
     pub fn named(&self) -> Named {
         let mut named = Named::default();
         named.add(&self.patch);
+        if named.len() > self.limits.places {
+            return Named::default();
+        }
         let items = self.items.iter().flat_map(|items| items.0.values());
         items.flatten().for_each(|item| named.add(item));
         named

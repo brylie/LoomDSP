@@ -66,6 +66,11 @@ pub trait Library {
     /// The patch file at `path`.
     fn read(&self, path: &str) -> Result<Patch, LibraryError>;
 
+    /// How many bytes of text the patch file at `path` has, or 0 when that is not known.
+    fn text_size(&self, _path: &str) -> u64 {
+        0
+    }
+
     /// Tells whether an audio file, named by a patch in a folder, is there and
     /// whole. One check serves all of one refresh, so it can limit what it reads.
     /// Only what the library read is asked about.
