@@ -2420,6 +2420,21 @@ impl<A: App> Runtime<A> {
         if let Event::Pointer(PointerEvent::Lost) = event {
             return self.end_pointer_holds();
         }
+        // A drag source's drag goes on outside the window with no point,
+        // and a release there, which has no position, ends it (section 5,
+        // rule 20).
+        if let Event::Pointer(PointerEvent::LeftWindow) = event {
+            let left = self.pointer.drags.left();
+            self.panels().report_dragged(left);
+        }
+        if let (Event::Pointer(PointerEvent::Released(loom_ui_core::PointerButton::Left)), None) = (event, pointer)
+            && self.pointer.drags.holds()
+        {
+            let ended = self.pointer.drags.released(None);
+            self.pointer.pressed = None;
+            self.panels().report_dragged(ended);
+            return false;
+        }
         let point = match (event, pointer) {
             (Event::Pointer(PointerEvent::LeftWindow), _) => return self.pointer.clear(),
             (Event::Pointer(_), Some(point)) => point,

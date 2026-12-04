@@ -408,7 +408,7 @@ impl<A: App> Panels<'_, A> {
                     }
                 }
                 PointerEvent::Released(PointerButton::Left) => {
-                    if let Some(report) = self.pointer.drags.released(point) {
+                    if let Some(report) = self.pointer.drags.released(Some(point)) {
                         self.report_dragged(Some(report));
                         return Heard {
                             taken: true,
@@ -608,6 +608,7 @@ impl<A: App> Panels<'_, A> {
                 // press lands.
                 if *button == PointerButton::Left {
                     self.pointer.pressed = None;
+                    self.pointer.drags.forget_press();
                 }
                 if let Some((layer, id)) = &custom {
                     used = self.offer_custom(*layer, id, pointer, point);
@@ -621,11 +622,7 @@ impl<A: App> Panels<'_, A> {
                     if !slider {
                         // A press on a drag source may become its drag, with
                         // no modifier held.
-                        if let Some((layer, id)) = &at
-                            && self.pointer.modifiers == Modifiers::NONE
-                            && self.window.is_drag_source(id)
-                            && !self.is_turned_off(id)
-                        {
+                        if on_source && let Some((layer, id)) = &at {
                             self.pointer.drags.press(id.clone(), *layer, point);
                         }
                         self.pointer.pressed = at;

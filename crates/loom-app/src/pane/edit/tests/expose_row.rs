@@ -492,3 +492,84 @@ fn the_inspector_exposes_and_unexposes_by_keys_alone() {
         }
     }
 }
+
+/// A row that leaves the inspector mid-drag, as another selection makes
+/// it, ends the drag with no word: the drag held its row, so the cancel
+/// still lands. Nothing of the drag shows, and the release adds nothing.
+#[test]
+fn a_row_that_leaves_the_inspector_ends_its_drag() {
+    let mut ui = open(&patch(false));
+    select(&mut ui, BUTTON);
+    let (name, label) = free_param(&ui, BUTTON);
+    let (steps_before, status_before) = (steps(&ui), status(&ui));
+    let from = centre(&mut ui, &param_label(BUTTON, name));
+    let to = in_pane(&mut ui, (1.0, 1.0));
+    begin(&mut ui, from, to);
+    assert!(ui.app().session.pane.expose.is_some(), "the drag began");
+    select(&mut ui, SVF);
+    let _ = ui.redraw();
+    assert!(ui.app().session.pane.expose.is_none(), "the drag ended");
+    assert_eq!(ui.app().drop_marks(), Default::default());
+    release_at(&mut ui, to);
+    assert_eq!(on_panel(&ui, label), None);
+    assert_eq!(steps(&ui), steps_before);
+    assert_eq!(status(&ui), status_before, "nothing is said");
+}
+
+/// A row whose item has nowhere to go on the panel the pane shows says so
+/// in plain words: a control as a tile's control does, a display as a
+/// display. Neither happens with the rows the inspector shows today, so
+/// the rows are made here.
+#[test]
+fn a_row_with_nowhere_to_go_says_why() {
+    use crate::inspector::ExposureRow;
+    use crate::pane::edit::expose::{CANNOT_CONTROL, CANNOT_DISPLAY, Wanted};
+    let ui = open(&patch(false));
+    let row = ExposureRow {
+        module: BUTTON,
+        index: 999,
+        name: None,
+        surface: "front panel".to_string(),
+        display: None,
+        off: None,
+    };
+    assert_eq!(ui.app().row_wanted(&row), Wanted::Cannot(CANNOT_CONTROL.to_string()));
+    // A display of a module inside the Voice sub-patch: its surface is not
+    // the one the pane shows.
+    let session = &ui.app().session;
+    let inner = (session.controller.graph().nodes())
+        .map(|(id, _)| id)
+        .find(|&id| session.hierarchy.level_of(id) != session.level)
+        .expect("a module inside a sub-patch");
+    let row = ExposureRow {
+        module: inner.0,
+        display: Some(loom_patch::ItemRef::display("level")),
+        ..row
+    };
+    assert_eq!(ui.app().row_wanted(&row), Wanted::Cannot(CANNOT_DISPLAY.to_string()));
+}
+
+/// A row's drag that leaves the window shows nothing of the drag, and a
+/// release out there, which has no position, adds nothing and says so,
+/// as a drop outside the pane does.
+#[test]
+fn a_row_let_go_outside_the_window_adds_nothing() {
+    use crate::ui_test::Input;
+    use loom_ui_core::{PointerButton, PointerEvent};
+    let mut ui = open(&patch(false));
+    select(&mut ui, BUTTON);
+    let (name, label) = free_param(&ui, BUTTON);
+    let steps_before = steps(&ui);
+    let from = centre(&mut ui, &param_label(BUTTON, name));
+    let to = in_pane(&mut ui, (1.0, 1.0));
+    begin(&mut ui, from, to);
+    assert!(ui.app().drop_marks().ghost.is_some(), "a ghost in the pane");
+    let _ = ui.step(&[Input::pointer(PointerEvent::LeftWindow)]);
+    assert_eq!(ui.app().drop_marks(), Default::default(), "nothing shows outside");
+    let _ = ui.step(&[Input::pointer(PointerEvent::Released(PointerButton::Left))]);
+    let _ = ui.redraw();
+    assert!(ui.app().session.pane.expose.is_none(), "the drag ended");
+    assert_eq!(on_panel(&ui, label), None);
+    assert_eq!(steps(&ui), steps_before);
+    assert_eq!(status(&ui), NOT_ADDED);
+}

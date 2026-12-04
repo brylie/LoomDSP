@@ -1423,8 +1423,9 @@ impl App {
         model
     }
 
-    /// The inspector's rows for the current selection, before its chooser.
-    fn inspector_rows(&self) -> Inspector {
+    /// The inspector's rows for the current selection, before its chooser
+    /// and the rows' drag tips.
+    pub(crate) fn inspector_rows(&self) -> Inspector {
         if let Some(shown) = self.pane_inspector() {
             return shown;
         }

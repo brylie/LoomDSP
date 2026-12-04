@@ -385,10 +385,11 @@ enum Message {
     Canvas(CanvasEvent),
     /// What the Panel pane's canvas reports (`pane.rs`).
     Pane(CanvasEvent),
-    /// A drag of an inspector row's label, with the row's Expose button for
-    /// the enclosing surface (panels.md, Expose by drag, From the
-    /// inspector).
-    RowDrag(inspector::ExposureRow, loom_ui::DragPhase, Point),
+    /// A drag of an inspector row's label: on Start, the row's Expose
+    /// button for the enclosing surface; after it, none, since the drag
+    /// holds the row (panels.md, Expose by drag, From the inspector). The
+    /// pointer is `None` outside the window.
+    RowDrag(Option<inspector::ExposureRow>, loom_ui::DragPhase, Option<Point>),
     /// The toolbar's Panel button: opens the Panel pane, or closes it.
     TogglePane,
     /// Tab, or Shift+Tab (`back`), goes into the Panel pane.

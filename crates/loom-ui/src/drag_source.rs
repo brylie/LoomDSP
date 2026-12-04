@@ -5,7 +5,7 @@
 //! [`DRAG_SLOP`], starts a drag that holds the pointer until the release,
 //! wherever the pointer goes, as a slider's drag does. The app hears it
 //! through [`App::dragged`](crate::App::dragged) on the next turn, with the
-//! pointer in window coordinates. What the drag carries and where it lands
+//! pointer in window coordinates, or none while it is outside the window. What the drag carries and where it lands
 //! are the app's: the runtime draws nothing for it and adds nothing to the
 //! tree.
 //!
@@ -40,8 +40,9 @@ pub enum DragPhase {
     },
 }
 
-/// One report to the app: the source's UI ID, the phase, and the pointer.
-pub(crate) type Dragged = (UiId, DragPhase, Point);
+/// One report to the app: the source's UI ID, the phase, and the pointer,
+/// or `None` outside the window.
+pub(crate) type Dragged = (UiId, DragPhase, Option<Point>);
 
 /// A press held on a drag source, and whether its drag has started.
 #[derive(Debug, Clone)]
@@ -52,8 +53,8 @@ struct Held {
     layer: Layer,
     /// Where the press was.
     from: Point,
-    /// Where the pointer was last.
-    at: Point,
+    /// Where the pointer was last, or `None` once it left the window.
+    at: Option<Point>,
     /// True once the pointer moved past the slop.
     started: bool,
 }
@@ -72,7 +73,7 @@ impl DragSources {
             id,
             layer,
             from: at,
-            at,
+            at: Some(at),
             started: false,
         });
     }
@@ -91,20 +92,36 @@ impl DragSources {
     /// press, Move after that, and nothing before.
     pub(crate) fn moved(&mut self, at: Point) -> Option<Dragged> {
         let held = self.held.as_mut()?;
-        held.at = at;
+        held.at = Some(at);
         if held.started {
-            return Some((held.id.clone(), DragPhase::Move, at));
+            return Some((held.id.clone(), DragPhase::Move, Some(at)));
         }
         if held.from.distance(at) < DRAG_SLOP {
             return None;
         }
         held.started = true;
-        Some((held.id.clone(), DragPhase::Start, at))
+        Some((held.id.clone(), DragPhase::Start, Some(at)))
     }
 
-    /// The pointer was let go at `at`: End when the drag had started. The
-    /// press ends either way; one with no drag is left to be a click.
-    pub(crate) fn released(&mut self, at: Point) -> Option<Dragged> {
+    /// The pointer left the window: a Move with no point, once the drag
+    /// has started, so nothing shows where the pointer was last.
+    pub(crate) fn left(&mut self) -> Option<Dragged> {
+        let held = self.held.as_mut().filter(|held| held.started)?;
+        held.at = None;
+        Some((held.id.clone(), DragPhase::Move, None))
+    }
+
+    /// Forgets a press whose drag has not started, as a new press does.
+    pub(crate) fn forget_press(&mut self) {
+        if self.held.as_ref().is_some_and(|held| !held.started) {
+            self.held = None;
+        }
+    }
+
+    /// The pointer was let go at `at`, or outside the window: End when the
+    /// drag had started. The press ends either way; one with no drag is
+    /// left to be a click.
+    pub(crate) fn released(&mut self, at: Option<Point>) -> Option<Dragged> {
         let held = self.held.take()?;
         held.started.then_some((held.id, DragPhase::End, at))
     }

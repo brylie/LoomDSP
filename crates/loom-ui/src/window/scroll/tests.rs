@@ -70,7 +70,7 @@ pub(crate) enum Message {
     /// A field of the runtime's was edited to this text.
     Edited(UiId, String),
     /// A drag from the drag source with this UI ID, in a phase, at a point.
-    Dragged(UiId, crate::DragPhase, Point),
+    Dragged(UiId, crate::DragPhase, Option<Point>),
 }
 
 /// Builds the panels from the version shown and the radio chosen.
@@ -107,7 +107,7 @@ pub(crate) struct Shown {
     /// Every edit of a field, in order.
     pub(crate) edits: Vec<(UiId, String)>,
     /// Every report from a drag source, in order.
-    pub(crate) dragged: Vec<(UiId, crate::DragPhase, Point)>,
+    pub(crate) dragged: Vec<(UiId, crate::DragPhase, Option<Point>)>,
 }
 
 impl App for Shown {
@@ -169,7 +169,7 @@ impl App for Shown {
         Some(Message::Clicked(id.clone()))
     }
 
-    fn dragged(&self, id: &UiId, phase: crate::DragPhase, at: Point) -> Option<Message> {
+    fn dragged(&self, id: &UiId, phase: crate::DragPhase, at: Option<Point>) -> Option<Message> {
         Some(Message::Dragged(id.clone(), phase, at))
     }
 

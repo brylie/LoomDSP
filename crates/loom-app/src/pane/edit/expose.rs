@@ -32,7 +32,13 @@ mod row;
 pub(crate) use hint::EXPOSE_TIP;
 use marks::Shown;
 pub(crate) use marks::{DropMarks, paint_drop};
+#[cfg(test)]
+pub(crate) use row::CANNOT_DISPLAY;
 pub(crate) use row::ROW_TIP;
+
+/// Said once a drag begins from a control with nowhere to go on the
+/// surface the pane shows.
+pub(crate) const CANNOT_CONTROL: &str = "This control cannot be exposed";
 
 /// Said when the pane is closed while a drag goes on.
 pub(crate) const OPEN_THE_PANEL: &str = "Open the panel to drop it there";
@@ -94,7 +100,7 @@ impl ExposeDrag {
 
 /// What a drop of some widgets would expose.
 #[derive(Debug, Clone, PartialEq)]
-enum Wanted {
+pub(crate) enum Wanted {
     /// Items to expose on the surface at `level`, through `member`.
     Expose {
         /// The surface's level.
@@ -349,7 +355,7 @@ impl App {
             Some(WidgetKind::Spectrum) => "A spectrum",
             Some(WidgetKind::LevelHistory) => "A level history",
             Some(WidgetKind::XyScope { .. }) => "An XY scope",
-            _ => "This control",
+            _ => return CANNOT_CONTROL.to_string(),
         };
         format!("{what} cannot be exposed")
     }

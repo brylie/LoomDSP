@@ -184,9 +184,10 @@ pub trait App: 'static {
     /// The message for a drag from the drag source with UI ID `id`
     /// (ui-layer.md, section 5, rule 20), in `phase` of its gesture, with
     /// the pointer at `at` in window coordinates: the last point known, for
-    /// a Cancel. A drag is one Start, its Moves, and one End or Cancel. It
-    /// arrives on the next turn. It reads state and changes none.
-    fn dragged(&self, id: &UiId, phase: crate::DragPhase, at: Point) -> Option<Self::Message> {
+    /// a Cancel. `at` is `None` while the pointer is outside the window, and
+    /// for a release there. A drag is one Start, its Moves, and one End or
+    /// Cancel. It arrives on the next turn. It reads state and changes none.
+    fn dragged(&self, id: &UiId, phase: crate::DragPhase, at: Option<Point>) -> Option<Self::Message> {
         let _ = (id, phase, at);
         None
     }

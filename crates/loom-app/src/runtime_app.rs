@@ -87,7 +87,7 @@ impl loom_ui::App for App {
 
     /// A drag from a drag source: an inspector row's label, which exposes
     /// its item on the panel (section 5, rule 20).
-    fn dragged(&self, id: &UiId, phase: loom_ui::DragPhase, at: Point) -> Option<Message> {
+    fn dragged(&self, id: &UiId, phase: loom_ui::DragPhase, at: Option<Point>) -> Option<Message> {
         self.row_dragged(id, phase, at)
     }
 

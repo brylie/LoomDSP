@@ -88,9 +88,9 @@ fn a_drag_reports_its_phases_and_no_click() {
     assert_eq!(
         heard,
         &[
-            (label(), Start, Point::new(30.0, 4.0)),
-            (label(), Move, Point::new(300.0, 150.0)),
-            (label(), End, Point::new(300.0, 150.0)),
+            (label(), Start, Some(Point::new(30.0, 4.0))),
+            (label(), Move, Some(Point::new(300.0, 150.0))),
+            (label(), End, Some(Point::new(300.0, 150.0))),
         ]
     );
     assert!(harness.app().clicks.is_empty(), "a drag is no click");
@@ -107,7 +107,7 @@ fn escape_cancels_the_drag() {
     start(&mut harness);
     step(&mut harness, key(Key::Escape));
     assert_eq!(phases(&harness), [Start, ESCAPED]);
-    assert_eq!(harness.app().dragged[1].2, Point::new(30.0, 4.0));
+    assert_eq!(harness.app().dragged[1].2, Some(Point::new(30.0, 4.0)));
     assert!(harness.app().unclaimed.borrow().is_empty(), "the key is taken");
     release(&mut harness, Point::new(30.0, 4.0));
     assert_eq!(phases(&harness), [Start, ESCAPED]);
@@ -140,6 +140,50 @@ fn a_lost_pointer_cancels_the_drag() {
     start(&mut harness);
     step(&mut harness, pointer(PointerEvent::Lost, Point::new(30.0, 4.0)));
     assert_eq!(phases(&harness), [Start, ENDED]);
+}
+
+/// The pointer events with no position, as a driver sends them once the
+/// pointer has left the window.
+fn outside(event: PointerEvent) -> DriverEvent {
+    DriverEvent::Input {
+        event: Event::Pointer(event),
+        pointer: None,
+    }
+}
+
+/// The pointer leaving the window moves the drag to no point, and a
+/// release out there, which has no position, ends it with none. The press
+/// is over: a later press elsewhere and a move start no drag of it.
+#[test]
+fn a_release_outside_the_window_ends_the_drag() {
+    let mut harness = showing(one);
+    start(&mut harness);
+    step(&mut harness, outside(PointerEvent::LeftWindow));
+    step(&mut harness, outside(PointerEvent::Released(PointerButton::Left)));
+    let heard: Vec<_> = harness
+        .app()
+        .dragged
+        .iter()
+        .map(|(_, phase, at)| (*phase, *at))
+        .collect();
+    assert_eq!(heard, [(Start, Some(Point::new(30.0, 4.0))), (Move, None), (End, None)]);
+    assert!(harness.app().clicks.is_empty(), "no click");
+    press(&mut harness, Point::new(300.0, 150.0));
+    move_to(&mut harness, Point::new(340.0, 150.0));
+    release(&mut harness, Point::new(340.0, 150.0));
+    assert_eq!(phases(&harness).len(), 3, "no drag after it");
+}
+
+/// A press on the source let go outside the window before the drag
+/// starts reports nothing, and a later move far away starts no drag.
+#[test]
+fn a_press_let_go_outside_the_window_is_forgotten() {
+    let mut harness = showing(one);
+    press(&mut harness, ON);
+    step(&mut harness, outside(PointerEvent::LeftWindow));
+    step(&mut harness, outside(PointerEvent::Released(PointerButton::Left)));
+    move_to(&mut harness, Point::new(300.0, 150.0));
+    assert!(harness.app().dragged.is_empty());
 }
 
 /// An overlay that opens mid-drag cancels it.
