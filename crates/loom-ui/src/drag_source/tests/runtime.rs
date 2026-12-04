@@ -13,7 +13,7 @@ use crate::headless::Harness;
 use crate::layout::tests::{Mono, STYLE};
 use crate::view::Layer;
 use crate::window::scroll::tests::{Message, Shown, id, key, list_panel, pointer, showing, step, stop};
-use loom_ui_core::{Cursor, Key, Point, PointerButton, PointerEvent, UiId};
+use loom_ui_core::{Cursor, Event, Key, KeyEvent, Modifiers, Point, PointerButton, PointerEvent, UiId};
 
 /// The label's UI ID.
 fn label() -> UiId {
@@ -192,4 +192,43 @@ fn a_press_on_the_source_keeps_the_focus() {
     start(&mut harness);
     release(&mut harness, Point::new(300.0, 150.0));
     assert_eq!(harness.runtime().focused(), Some(&id("after")), "after a drag");
+}
+
+/// The slop is in logical pixels: at a scale of 2, a move of 3 logical
+/// pixels is still a click's, and one of 5 starts the drag.
+#[test]
+fn the_slop_is_in_logical_pixels() {
+    let mut harness = showing(one);
+    step(&mut harness, DriverEvent::Window(WindowEvent::ScaleChanged(2.0)));
+    press(&mut harness, ON);
+    move_to(&mut harness, Point::new(7.0, 4.0));
+    assert!(harness.app().dragged.is_empty(), "3 logical pixels");
+    move_to(&mut harness, Point::new(9.0, 4.0));
+    assert_eq!(phases(&harness), [Start], "5 logical pixels");
+}
+
+/// A press with a modifier held, or with the right button, is no drag.
+#[test]
+fn a_modifier_or_another_button_is_no_drag() {
+    let mut harness = showing(one);
+    step(&mut harness, modifiers(Modifiers::SHIFT));
+    press(&mut harness, ON);
+    move_to(&mut harness, Point::new(60.0, 4.0));
+    release(&mut harness, Point::new(60.0, 4.0));
+    step(&mut harness, modifiers(Modifiers::NONE));
+    step(&mut harness, pointer(PointerEvent::Pressed(PointerButton::Right), ON));
+    move_to(&mut harness, Point::new(60.0, 4.0));
+    step(
+        &mut harness,
+        pointer(PointerEvent::Released(PointerButton::Right), Point::new(60.0, 4.0)),
+    );
+    assert!(harness.app().dragged.is_empty());
+}
+
+/// The modifiers held changed to `held`.
+fn modifiers(held: Modifiers) -> DriverEvent {
+    DriverEvent::Input {
+        event: Event::Key(KeyEvent::ModifiersChanged(held)),
+        pointer: None,
+    }
 }

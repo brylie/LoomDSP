@@ -595,6 +595,7 @@ impl<A: App> Panels<'_, A> {
                 // A press on a drag source keeps the focus where it is: it
                 // may become a drag, and a drag moves no focus (rule 20).
                 let on_source = *button == PointerButton::Left
+                    && self.pointer.modifiers == Modifiers::NONE
                     && at
                         .as_ref()
                         .is_some_and(|(_, id)| self.window.is_drag_source(id) && !self.is_turned_off(id));
@@ -618,8 +619,10 @@ impl<A: App> Panels<'_, A> {
                         self.press_slider(&id, point) || self.press_select(&id)
                     });
                     if !slider {
-                        // A press on a drag source may become its drag.
+                        // A press on a drag source may become its drag, with
+                        // no modifier held.
                         if let Some((layer, id)) = &at
+                            && self.pointer.modifiers == Modifiers::NONE
                             && self.window.is_drag_source(id)
                             && !self.is_turned_off(id)
                         {
