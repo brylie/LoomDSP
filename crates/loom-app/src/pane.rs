@@ -90,6 +90,10 @@ impl Pane {
     /// one before.
     pub(crate) fn level_changed(&mut self) {
         self.last = None;
+        // Another level cancels an expose drag (panels.md, Expose by drag).
+        if let Some(drag) = &mut self.expose {
+            drag.end();
+        }
     }
 
     /// The controls the keys reach, in the order Tab takes them.

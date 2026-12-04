@@ -55,6 +55,14 @@ pub(crate) struct ExposeDrag {
     ended: bool,
 }
 
+impl ExposeDrag {
+    /// Ends the drag with no word: the canvas goes on to its release, and
+    /// that drops nothing.
+    pub(crate) fn end(&mut self) {
+        self.ended = true;
+    }
+}
+
 /// What a drop of some widgets would expose.
 #[derive(Debug, Clone, PartialEq)]
 enum Wanted {
@@ -136,8 +144,18 @@ impl App {
     /// follows drops nothing.
     pub(crate) fn end_expose_drag(&mut self) {
         if let Some(drag) = &mut self.session.pane.expose {
-            drag.ended = true;
+            drag.end();
         }
+    }
+
+    /// Keeps the drag of the patch that `old` was, ended, as a new patch
+    /// replaces it. The canvas goes on sending the drag and then its drop,
+    /// which must not expose anything on the new patch.
+    pub(crate) fn carry_expose_drag(&mut self, old: Option<ExposeDrag>) {
+        self.session.pane.expose = old.map(|mut drag| {
+            drag.end();
+            drag
+        });
     }
 
     /// A new press on the canvas: a drag whose drop never came is over.

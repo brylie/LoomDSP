@@ -331,30 +331,43 @@ fn a_range_dropped_on_the_pane_exposes_both_values_in_one_step() {
     assert_eq!((on_panel(&ui, "Low"), on_panel(&ui, "High")), (None, None));
 }
 
-/// A new patch during the drag ends it: the drop exposes nothing.
-#[test]
-fn a_new_patch_during_the_drag_ends_it() {
-    let mut ui = open(&patch(false));
-    let (knob, label) = free_knob(&mut ui);
-    let to = in_pane(&mut ui, (1.0, 1.0));
+/// Presses on `from` with the shortcut key held and moves to `to`, so an
+/// expose drag has begun and is held there.
+fn begin_drag(ui: &mut Ui, from: Point, to: Point) {
     let _ = ui.hold(Modifiers::platform_shortcut());
-    ui.move_to(knob);
+    ui.move_to(from);
     ui.press();
     ui.move_to(to);
-    assert!(ui.app_mut().replace(crate::Source::Empty));
-    let _ = ui.redraw();
+}
+
+/// Moves to `to` again and lets go there, then lets go of the key.
+fn drop_at(ui: &mut Ui, to: Point) {
     ui.move_to(to);
     ui.release();
     let _ = ui.hold(Modifiers::NONE);
-    assert_eq!(on_panel(&ui, &label), None);
-    assert_eq!(steps(&ui), 0, "the new patch has no step");
-    assert!(ui.app().session.pane.expose.is_none(), "no drag is kept");
+    let _ = ui.redraw();
 }
 
-/// An edit during the drag, here an Undo, ends it: the drop exposes
-/// nothing, since the panel it was worked out for is gone.
+/// A patch opened during the drag ends it, even one whose tiles have the
+/// same IDs: the canvas goes on to its drop, and that exposes nothing.
 #[test]
-fn an_edit_during_the_drag_ends_it() {
+fn a_patch_opened_during_the_drag_ends_it() {
+    let mut ui = open(&patch(false));
+    let (knob, label) = free_knob(&mut ui);
+    let to = in_pane(&mut ui, (1.0, 1.0));
+    begin_drag(&mut ui, knob, to);
+    let same = loom_patch::Patch::from_ron(&patch(false)).expect("the patch");
+    assert!(ui.app_mut().replace(crate::Source::Recovered(Box::new(same))));
+    let _ = ui.redraw();
+    drop_at(&mut ui, to);
+    assert_eq!(on_panel(&ui, &label), None, "{}", status(&ui));
+    assert_eq!(steps(&ui), 0, "the opened patch has no step");
+}
+
+/// Cmd+Z during the drag undoes the last step and ends the drag: the
+/// release after it exposes nothing (event.rs, ExposeDrag).
+#[test]
+fn undo_during_the_drag_ends_it() {
     let mut ui = open(&patch(false));
     let (knob, label) = free_knob(&mut ui);
     let to = in_pane(&mut ui, (1.0, 1.0));
@@ -363,16 +376,63 @@ fn an_edit_during_the_drag_ends_it() {
     ui.send(Message::Undo);
     let _ = ui.redraw();
     let steps_before = steps(&ui);
+    begin_drag(&mut ui, knob, to);
+    ui.send(Message::Redo);
+    let _ = ui.tap(Key::Character('z'), Modifiers::platform_shortcut());
+    drop_at(&mut ui, to);
+    assert_eq!(on_panel(&ui, &label), None);
+    assert_eq!(steps(&ui), steps_before);
+}
+
+/// Another level during the drag ends it, even after the player comes
+/// back: the drop exposes nothing.
+#[test]
+fn another_level_during_the_drag_ends_it() {
+    let mut ui = open(&patch(false));
+    let (knob, label) = free_knob(&mut ui);
+    let to = in_pane(&mut ui, (1.0, 1.0));
+    begin_drag(&mut ui, knob, to);
+    ui.app_mut().show_level(&ModulePath::top(1));
+    ui.app_mut().show_level(&ModulePath::root());
+    let _ = ui.redraw();
+    drop_at(&mut ui, to);
+    assert_eq!(on_panel(&ui, &label), None, "{}", status(&ui));
+}
+
+/// A value that moves during the drag, here a knob turned by its arrow
+/// keys, is no change to the patch: the drop still exposes.
+#[test]
+fn a_value_turned_during_the_drag_does_not_end_it() {
+    let mut ui = open(&patch(false));
+    let (knob, label) = free_knob(&mut ui);
+    let to = in_pane(&mut ui, (1.0, 1.0));
+    let resonance = (ui.app().session.controller.graph().node(ModuleId(SVF)))
+        .and_then(|node| node.descriptor.panel.widgets.iter().position(|w| w.binds("resonance")))
+        .expect("the Resonance knob");
     let _ = ui.hold(Modifiers::platform_shortcut());
     ui.move_to(knob);
     ui.press();
     ui.move_to(to);
-    ui.send(Message::Redo);
-    ui.send(Message::Undo);
-    let _ = ui.redraw();
+    let at = std::time::Instant::now();
+    ui.send(Message::Canvas(CanvasEvent::ArrowStep { at }));
+    ui.send(Message::Canvas(CanvasEvent::SetControl {
+        module: SVF,
+        widget: resonance,
+        position: 0.9,
+        part: loom_canvas::ControlPart::Main,
+    }));
+    ui.send(Message::Canvas(CanvasEvent::ArrowReleased { at }));
+    rest(&mut ui);
+    let turned = ui
+        .app()
+        .session
+        .controller
+        .graph()
+        .node(ModuleId(SVF))
+        .map(|node| node.params[1]);
+    assert_eq!(turned, Some(0.9), "the knob turned");
     ui.move_to(to);
     ui.release();
     let _ = ui.hold(Modifiers::NONE);
-    assert_eq!(on_panel(&ui, &label), None);
-    assert_eq!(steps(&ui), steps_before);
+    assert!(on_panel(&ui, &label).is_some(), "{label} is exposed: {}", status(&ui));
 }

@@ -499,7 +499,8 @@ impl App {
         self.take_back_quit();
         self.alerts.begin_patch(status);
         // Goes last, as the threads of the old engine's watchers end with it.
-        let old = std::mem::replace(&mut self.session, session);
+        let mut old = std::mem::replace(&mut self.session, session);
+        self.carry_expose_drag(old.pane.expose.take());
         self.a11y.patch_replaced();
         // The new patch's tiles and Outline rows are new elements, even where
         // a module ID repeats: they get new node IDs, and the canvas keeps
