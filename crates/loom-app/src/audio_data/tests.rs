@@ -823,7 +823,7 @@ fn audio_waits_for_room_in_the_command_queue() {
     assert!(app.session.audio.is_idle());
 }
 
-/// Audio counts for each place that holds it: its length, its memory, and its file.
+/// Audio counts for each place that holds it: its memory and its file.
 #[test]
 fn a_patch_s_audio_is_counted_by_place() {
     let dir = TempDir::new("audio-usage");
@@ -871,6 +871,26 @@ fn a_full_patch_refuses_more_audio() {
         load(&mut app, module, 0, &kick(&dir));
         assert!(app.alerts.status().starts_with("Loaded"), "{}", app.alerts.status());
     }
+}
+
+/// A file that is larger on disk than the limit of files still loads. It counts as the
+/// FLAC file that a save writes for it, so its size on disk never refuses it.
+#[test]
+fn a_file_larger_on_disk_than_the_limit_counts_as_its_flac() {
+    use loom_host_desktop::audio_file::FILES;
+    let dir = TempDir::new("audio-large-wav");
+    let (mut app, module) = app_with_module();
+    let wav = dir.join("long.wav");
+    // Stereo samples of 32 bits at 48 kHz take 384,000 bytes a second.
+    let seconds = FILES / 384_000 + 1;
+    write_wav(&wav, 2, 48_000, (seconds * 48_000) as usize, 0.25);
+    assert!(std::fs::metadata(&wav).unwrap().len() > FILES);
+    load(&mut app, module, 0, &wav);
+    assert!(app.alerts.status().starts_with("Loaded"), "{}", app.alerts.status());
+    let held = buffer(&app, module, 0).unwrap();
+    let flac = app.session.audio.store.encoded().size_of(&held) as u64;
+    assert!(flac > 0 && flac < FILES / 100, "{flac} bytes");
+    assert_eq!(app.audio_count().amounts.files, flac);
 }
 
 /// A patch filled up to its limit saves and opens whole, and takes no more. With less

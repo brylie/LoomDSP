@@ -93,7 +93,7 @@ fn long_song(frames: &[u64]) -> Home {
 /// of them open. Three need more than the memory for originals, and are refused before
 /// any of them is decoded: no limit on length is needed.
 #[test]
-fn tiny_files_that_state_hours_are_refused_by_memory() {
+fn tiny_files_that_state_hours_count_what_their_slots_keep() {
     let hours = 3 * 3_600 * 48_000;
     // What the slot keeps of each: 30 minutes of mono, 4 bytes a frame.
     let kept = LONG_SECONDS * 48_000 * 4;

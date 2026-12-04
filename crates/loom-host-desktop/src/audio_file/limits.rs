@@ -23,7 +23,8 @@ pub const CONVERTED: u64 = GB;
 pub const PLACES: u64 = 4_096;
 
 // The promise of the limits: audio that fits the memory for originals also fits the
-// memory for converted audio, when the engine runs at its rate or lower.
+// memory for converted audio, when the engine runs at the lowest rate of the audio,
+// or lower. Then no audio grows when it is converted.
 const _: () = assert!(CONVERTED >= ORIGINALS);
 
 /// How much audio one patch holds. A test makes it small.

@@ -50,7 +50,7 @@ Options 3, 3, and 2.
 
 ## Consequences
 
-- **A patch that the app made always opens,** on every computer and at every rate. It plays whole when the engine runs at the rate of its audio or lower. At a higher rate some audio can be silent, with a message.
+- **A patch that the app made always opens,** on every computer and at every rate. It plays whole when the engine runs at the lowest rate of its audio, or lower. At a higher rate some audio can be silent, with a message.
 - **Large audio has no place in a patch.** The File streamer (MT-SAMPLE-08) plays such audio from disk.
 - **One way to open a patch is left:** the code that swaps a patch in takes a value that only the look makes. A new way in cannot forget the limits.
 - **A limit can change in one small commit:** its constant, the line of the specification, and the values of its tests.
