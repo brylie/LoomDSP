@@ -61,7 +61,7 @@ One finished delay module (`MT-DELAY-04`). It echoes a sound in six characters, 
 | `taps` | Taps | 1 to 4 | 1 | Integer (B3) | Clean, Tape, Diffuse, Analog |
 | `interval` | Interval | 0 Octave up, 1 Fifth up, 2 Octave down | Octave up | Choice (B3) | Shimmer |
 | `spread` | Spread | 0 to 100% | 0% | Linear, smoothed 10 ms. Its description: "0% keeps each side alone; 100% bounces the repeats from side to side" | All |
-| `mix` | Mix | 0 to 100% | 30% | Linear, smoothed 10 ms. Equal power | All |
+| `mix` | Mix | 0 to 1 | 0.3 | Linear, smoothed 10 ms. Equal power. No unit, as the Effect role's `mix` | All |
 | `output` | Output | -24 to 24 dB | 0 dB | Smoothed 10 ms | All |
 
 A shown condition names one choice parameter, as ADR-0030 allows. Hidden controls keep their values, assignments, and MIDI mappings.
@@ -267,7 +267,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 - [ ] Fade: a target 1 sample or more away starts a 30 ms raised-cosine crossfade, and a closer one does not. With the buffer holding a sine of peak A, no wet step is larger than the sine's largest step plus `2A × sin(π / (2N))`, at 44.1 and 48 kHz. Glide: the delay follows a one-pole smoother of 100 ms, or 250 ms in Tape. (unit test)
 - [ ] Tape: at 100% wobble, the read's offset is never more than 3.05 ms, its slope never more than 1.1%, and the read never closer than 2 samples, at times from 1 ms to 8 s. (unit test)
 - [ ] Spread 100%: an impulse on the left gives repeats on the left, right, left, right, each in one side only and each positive. Spread 50%, Clean: every repeat after the first is the same on both sides. (unit test)
-- [ ] Equal-power mix: with uncorrelated dry and wet at equal power, the output power at mix 50% is within 0.1 dB of the power at 0% and at 100%. (unit test)
+- [ ] Equal-power mix: with uncorrelated dry and wet at equal power, the output power at mix 0.5 is within 0.1 dB of the power at 0 and at 1. (unit test)
 - [ ] Mono input: both sides of `out` are equal at spread 0 in Clean. (unit test)
 - [ ] Tone's value text is "Dark 40%" at -0.4, "Flat" at 0, and "Thin 40%" at 0.4. The readout reads "1/8 dotted, 375 ms" at 120 BPM in Notes and "held at 8 s" when held. The shape preview is not in the accessibility tree, and the tile's description holds the spoken line after its neighbours. (unit test)
 - [ ] One reference render per mode in `crates/loom-modules/tests/reference.rs`, identical at block sizes 1, 77, and 512. (test)

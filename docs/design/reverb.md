@@ -55,7 +55,7 @@ One reverb module (`MT-FX-01`) with six characters: a room, a hall, a plate, a c
 | `modulation` | Modulation | 0 to 100% | 25% | Linear, smoothed 10 ms | All |
 | `interval` | Interval | 0 Octave up, 1 Fifth up, 2 Octave down | Octave up | Choice (B5). The Delay's list ([delay, Parameters](delay-effect.md#parameters)) | Shimmer |
 | `shimmer` | Shimmer | 0 to 100% | 30% | Linear, smoothed 10 ms (B5) | Shimmer |
-| `mix` | Mix | 0 to 100% | 25% | Linear, smoothed 10 ms. Equal power | All |
+| `mix` | Mix | 0 to 1 | 0.25 | Linear, smoothed 10 ms. Equal power. No unit, as the Effect role's `mix` | All |
 | `output` | Output | -24 to 24 dB | 0 dB | Smoothed 10 ms | All |
 
 The four modes of B4 use every control but Interval and Shimmer. ADR-0030 hides only a control that does nothing.
