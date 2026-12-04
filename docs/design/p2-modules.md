@@ -296,6 +296,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 | Panel | A step grid of one chord row for `chords`, with the chord picker below it; a select list for `read`; knobs for `division`, `steps`, `octave`, `inversion`, and `spread`; `voices` as a number and `mode` as a select list, as on [Voice assigner](polyphony.md#voice-assigner-mt-voice-04); a `gate` light. `scale` and `root` in the inspector. |
 
 - **`voices` defaults to 8, and `mode` to Oldest.** Chord is the one source whose count does not start at 1 (polyphony, rule 12). *Why:* a chord needs voices; at 1 it plays one note of each chord.
+- `voices` has a help line: "With fewer voices than notes, the oldest note is stolen first, often the 7th. A stolen note sounds again at the next gate, or when it leaves the chord and comes back."
 - `gate` is described as "A rise strikes the chord of the step and a fall releases it, so to strike a chord again, send a new gate."
 
 ### Reading
@@ -308,7 +309,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 - **A scale-step chord follows a scale switch at the next step it enters** ([polyphony](polyphony.md#a-chord-sequencer-into-the-same-synth-m3), item 5). The new scale reaches Chord on the switch's sample ([scale and tuning](scale-and-tuning.md#following-the-scale)), and Chord uses it from its next step entry. A switch on the same frame as a step entry uses the new scale. A chord written by name does not change. *Why at the entry:* a chord that changes its notes in the middle of a step sounds like a mistake, and the patch already chooses where steps start.
 - **`gate` decides when chords sound.** Its fall sends note-offs for every held pitch, and while it is low no note sounds. Its rise sends note-ons for the whole entry of the current step. While it stays high, step changes follow rule 23. The first frame, and the first frame after `reset()`, with `gate` already high count as a rise.
 - **With nothing in `gate`, it reads the play gate,** so stopping the transport releases the chord and starting it strikes it again. *The cost:* in Clock or Select mode, or with a cable in `phase`, a stopped transport also means silence, though the steps could still move. The `gate` light then says "waiting for play". *Why:* eight voices that drone until Panic are worse.
-- **The order within a frame:** first the step entry, resolved with the scale of that frame (`ctx.scale_at(i)`), then the `gate` edge. A rise on the frame a step is entered strikes only the new step's chord.
+- **The order within a frame:** first the step entry, resolved with the scale of that frame (`ctx.scale_at(i)`), then the `gate` edge. On a frame with a `gate` edge, the step entry only chooses the entry; the edge sends the notes (a rise strikes the new entry, a fall releases every held pitch). So a rise on the frame a step is entered strikes only the new step's chord, and a fall on that frame sends no note-on. *Why:* a square LFO at the step rate, or a gate that ends where a step starts, puts the edge and the step on one frame.
 - In Clock mode the module waits for its first clock, with no note, as the sequencer does.
 
 ### Resolving a chord
@@ -321,7 +322,7 @@ The fields are those of the [chord lane](module-data.md#chords). Each step is re
 4. **Inversion.** The lowest `k` notes move up one period (an octave in a 12-note tuning), where `k` is the step's `inversion`, or the module's when the step leaves it out, at most one less than the chord's notes. C major with inversion 1 is E4, G4, C5. *Inversion smooths leaps:* every name root lies in one octave, so A minor is above C major and F major below A minor; inverting a chord puts its notes near the chord before it, so shared pitches stay.
 5. **Spread** opens the voicing. With the notes after inversion, lowest first and counted from 0, note `i` of `n` moves up `(i mod 2) + floor(i × (s − 1) / (n − 1))` periods for `s` of 1 or more, where `s` is the step's `octave_spread`, or the module's `spread` when the step leaves it out. Spread 0 moves nothing. Spread 1 is the open voicing of tonal harmony: every second note up an octave.
 
-    | Spread | C major (C4 E4 G4) | C 7 (C4 E4 G4 Bb4) |
+    | Spread | C major (C4 E4 G4) | C dominant 7 (C4 E4 G4 Bb4) |
     |---|---|---|
     | 0 | C4 E4 G4 | C4 E4 G4 Bb4 |
     | 1 | C4 G4 E5 | C4 G4 E5 Bb5 |
@@ -329,10 +330,10 @@ The fields are those of the [chord lane](module-data.md#chords). Each step is re
     | 3 | C4 E6 G6 | C4 E5 G5 Bb7 |
 
     *Why this formula:* each step of `spread` opens the chord more than the step before, and the lowest note stays where it is.
-6. **`n` counts the chord's notes before duplicates merge.** A pitch that is in the chord twice then sounds once.
-7. **The pitch range.** A note above pitch 0.5 moves down by whole periods until it is at or under 0.5, and a note below −0.5 moves up the same way ([port ranges](port-ranges.md), the pitch convention). *Why move by periods:* the note keeps its name, so `octave` 4 with spread 3 stays a chord, not a cluster at the top.
+6. **The pitch range.** A note above pitch 0.5 moves down by whole periods until it is at or under 0.5, and a note below −0.5 moves up the same way. *Why −0.5 to 0.5:* it is the span that [port ranges](port-ranges.md) declare for pitch, and Chord uses it for its own voicing; a range never limits a cable (port ranges, rule 1). *Why move by periods:* the note keeps its name, so `octave` 4 with spread 3 stays a chord, not a cluster at the top.
+7. **Duplicates merge among the final pitches,** after item 6, so a pitch that is in the chord twice sounds once. `n` in item 5 counts the notes before they merge.
 8. **Note-ons go from the highest pitch to the lowest.** With `voices` 1 in Legato, last-note priority then plays the lowest note that arrived, which is usually the bass: from G major (G4 B4 D5) to C major (C4 E4 G4), G4 stays, E4 and C4 arrive in that order, and C4 sounds.
-9. A shape or a name this build does not know is played as an empty step: the entry before it goes on ([chord lane](module-data.md#chords)).
+9. A shape or a name this build does not know is played as a Continue step: the entry before it goes on ([chord lane](module-data.md#chords)).
 
 ### Voices and the other inputs
 
@@ -346,10 +347,11 @@ The fields are those of the [chord lane](module-data.md#chords). Each step is re
 
 - **The grid** shows one cell per step, up to `steps`. A cell shows its chord's symbol, "Rest", or a tie from the entry before it. A new module's empty grid says "Pick a chord for step 1".
 - **Picking a chord.** Arrow keys move between cells, as in a grid ([WAI-ARIA grid pattern](https://www.w3.org/WAI/ARIA/apg/patterns/grid/)), and a click selects one. Three select lists below the grid edit the selected cell, by keys alone or by pointer:
-  - **Root:** Empty, Rest, then C, C#, D, Eb, E, F, F#, G, Ab, A, Bb, B, then Scale step 1 up to the active scale's number of notes. Empty clears the cell, so it goes on with the entry before it.
-  - **Shape:** major, minor, diminished, augmented, sus2, sus4, 7, major 7, minor 7, diminished 7, minor 7 flat 5, 6, scale triad, scale seventh.
-  - **Inversion:** Module's, then root position, first inversion, second inversion, and third inversion, up to one less than the shape's notes. Module's leaves the field out, so the `inversion` knob decides.
-- **A screen reader** reads a cell as "step 3, A minor, first inversion", "step 4, continues A minor", or "step 5, rest".
+  - **Root:** Continue, Rest, then C, C#, D, Eb, E, F, F#, G, Ab, A, Bb, B, then Scale step 1 up to the active scale's number of notes. Continue clears the cell, so it goes on with the entry before it. Choosing Continue announces what the cell now plays, such as "continues A minor", at once, and focus stays in the list.
+  - **Shape:** major, minor, diminished, augmented, sus2, sus4, dominant 7, major 7, minor 7, diminished 7, minor 7 flat 5, 6, scale triad, scale seventh.
+  - **Inversion:** Module setting, then root position, first inversion, second inversion, and third inversion, up to one less than the shape's notes. Module setting leaves the field out, so the `inversion` knob decides.
+  - **With Root set to Continue or Rest,** Shape and Inversion are disabled and say "Not used for Continue" or "Not used for Rest", as the inspector's "Not used in {choice}" does.
+- **A screen reader** reads a cell as its step, then the three lists as they show it: "step 3, A minor, first inversion"; "step 2, C dominant 7, module setting"; a scale step, "step 3, scale step 4, scale triad, root position"; a name with a scale shape, "step 6, D scale seventh, module setting"; "step 4, continues A minor"; or "step 5, rest". For Module setting it says "module setting" and does not work out the inversion the knob gives, because the knob decides it.
 - **Each pick is one undo step**, as any edit to module data is ([module data](module-data.md#undo)).
 - The picker's spellings are one per pitch class. A name written another way in the patch file (A#) keeps its spelling there and shows as written.
 
@@ -472,14 +474,14 @@ Chord:
 - [ ] The same chord on two steps, an empty step, and a step with an unknown shape send no note-off and no note-on; a Rest sends a note-off for every held pitch (test).
 - [ ] An empty step plays the last entry at or before it in the lane, wrapping round, in Select mode, after `reset`, and under a backward phase (test).
 - [ ] `Degree(5)` with `scale7` changes nothing before the next step entry after a scale switch and follows it at the entry; a switch on the same frame as an entry uses the new scale; a chord written by name does not change (test).
-- [ ] In C major, `Name("Bb")` with `scale3` gives Bb, C, E and `Name("C#")` with `scale7` gives C#, E, G, B; inversion 1 on C major gives E4 G4 C5; spread 0 to 3 on C major and C 7 gives the table's voicings; in 19 equal divisions each note of C major is the class nearest its 12-note pitch; a note above pitch 0.5 moves down by octaves (unit tests).
+- [ ] In C major, `Name("Bb")` with `scale3` gives Bb, C, E and `Name("C#")` with `scale7` gives C#, E, G, B; inversion 1 on C major gives E4 G4 C5; spread 0 to 3 on C major and C dominant 7 gives the table's voicings; in 19 equal divisions each note of C major is the class nearest its 12-note pitch; a note above pitch 0.5 moves down by octaves, and two notes that land on one pitch after that sound once (unit tests).
 - [ ] With `voices` 1 in Legato, G major to C major sounds C4 (test).
-- [ ] C 7 into 3 voices in Oldest mode: C4 steals Bb4, and a next step of G minor (G4 Bb4 D5) sounds G4 and D5, with Bb4 silent until the next `gate` rise (test).
-- [ ] A `gate` fall releases every note and a rise strikes the whole chord; a `gate` high on the first frame strikes; a rise on the frame a step is entered strikes only the new chord; stopping the transport with `gate` unplugged releases the chord (test).
+- [ ] C dominant 7 into 3 voices in Oldest mode: C4 steals Bb4, and a next step of G minor (G4 Bb4 D5) sounds G4 and D5, with Bb4 silent until the next `gate` rise (test).
+- [ ] A `gate` fall releases every note and a rise strikes the whole chord; a `gate` high on the first frame strikes; a rise on the frame a step is entered strikes only the new chord; a fall on the frame a step is entered sends no note-on; stopping the transport with `gate` unplugged releases the chord (test).
 - [ ] Clock mode waits for its first clock and moves one step per clock; Select mode plays `floor(select × steps)`; a cable in `phase` wins over Clock and Select, and `reset` then makes step 0 (test).
 - [ ] A 4-voice cable into `phase` is read from voice 1 (test).
 - [ ] `velocity` is taken at each note-on; a non-finite `velocity` or `select` reads its port default; a pitch that is twice in a chord sounds once (test).
-- [ ] By keys alone, a player picks a root, a shape, and an inversion for a cell; a screen reader reads "step 3, A minor, first inversion" and "step 4, continues A minor"; a new module says "Pick a chord for step 1"; each pick is one undo step; the lane saves and reloads unchanged (test).
+- [ ] By keys alone, a player picks a root, a shape, and an inversion for a cell; a screen reader reads each kind of cell as listed, including a scale step, a scale shape on a name, and "module setting"; choosing Continue announces "continues A minor" and keeps focus in the list; with Continue or Rest, Shape and Inversion are disabled and say "Not used for Continue" or "Not used for Rest"; a new module says "Pick a chord for step 1"; each pick is one undo step; the lane saves and reloads unchanged (test).
 - [ ] With a filled lane, a chord change allocates nothing (`no_alloc` test), and the output is the same at block sizes 1, 77, and 512 (reference test).
 - [ ] The Chord sequencer library item plays its four chords over four bars, keeping the pitches its table lists (test).
 
