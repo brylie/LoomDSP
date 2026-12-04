@@ -375,3 +375,104 @@ fn a_sub_patch_row_goes_to_the_panel_the_pane_shows() {
     row_drag(&mut ui, from, to);
     assert!(on_panel(&ui, "Attack").is_some(), "Attack is on the front panel");
 }
+
+/// The Random tile of [`with_random_and_meter`]: its range holds Low and
+/// High.
+const RANDOM: u32 = 7;
+
+/// [`with_meter`] with a Random module too.
+fn with_random_and_meter() -> String {
+    with_meter().replacen(
+        r#"PatchModule(id: 4, "#,
+        r#"PatchModule(id: 7, kind: "loom.rand.random@1", position: Some((600.0, 600.0))),
+        PatchModule(id: 4, "#,
+        1,
+    )
+}
+
+/// Goes by Tab or Shift+Tab to the button `id` in the inspector, then
+/// presses Enter on it. The walk stays in the inspector: from outside it,
+/// Shift+Tab goes in from the Panel button after it, since a Tab through
+/// the canvas would move the selection.
+fn enter_by_tab(ui: &mut Ui, id: &UiId) {
+    let inspector = crate::inspector::panel::inspector_id();
+    let stops = ui.runtime().focus_stops().to_vec();
+    let target = stops
+        .iter()
+        .position(|stop| stop == id)
+        .unwrap_or_else(|| panic!("{id} is no stop"));
+    for _ in 0..200 {
+        let at = ui.runtime().focused().cloned();
+        if at.as_ref() == Some(id) {
+            let _ = ui.key_down(Key::Enter, false);
+            let _ = ui.key_up(Key::Enter);
+            let _ = ui.redraw();
+            return;
+        }
+        let inside = at.as_ref().is_some_and(|at| at.is_under(&inspector));
+        let here = at.and_then(|at| stops.iter().position(|stop| *stop == at));
+        let back = !inside || here.is_some_and(|here| here > target);
+        let shift = Modifiers {
+            shift: back,
+            ..Modifiers::NONE
+        };
+        let _ = ui.tap(Key::Tab, shift);
+        let _ = ui.redraw();
+        assert_ne!(
+            ui.runtime().focused(),
+            Some(&crate::canvas::canvas_id()),
+            "the walk left the inspector"
+        );
+    }
+    panic!("Tab never reached {id}");
+}
+
+/// The UI IDs of the enclosing Expose buttons of the selected module's
+/// parameter rows labelled `labels`, and of its first display row.
+fn buttons(ui: &Ui, labels: &[&str]) -> Vec<UiId> {
+    let Inspector::Module(rows) = ui.app().inspector_model() else {
+        panic!("a module's rows")
+    };
+    let params = labels.iter().map(|label| {
+        let row = (rows.params.iter())
+            .find(|p| p.label == *label)
+            .unwrap_or_else(|| panic!("no row {label}"));
+        ids::expose(&row.ui, false)
+    });
+    let display = rows.displays.first().map(|row| ids::expose(&row.ui, false));
+    params.chain(display).collect()
+}
+
+/// A control, a display, and both items of a widget of two values are
+/// exposed by keys alone from the inspector, with no drag: Tab to each
+/// row's Expose button and Enter. Unexpose works the same way (panels.md,
+/// Acceptance criteria).
+#[test]
+fn the_inspector_exposes_and_unexposes_by_keys_alone() {
+    let mut ui = open(&with_random_and_meter());
+    let cases: [(u32, &[&str], &[&str]); 3] = [
+        (BUTTON, &["Mode"], &["Mode"]),
+        (METER, &[], &[]),
+        (RANDOM, &["Low", "High"], &["Low", "High"]),
+    ];
+    for (module, labels, names) in cases {
+        select(&mut ui, module);
+        let mut ids = buttons(&ui, labels);
+        let mut names: Vec<String> = names.iter().map(|name| name.to_string()).collect();
+        if module == METER {
+            let (_, display) = free_display(&ui);
+            names.push(display);
+        } else {
+            ids.truncate(labels.len());
+        }
+        for (id, name) in ids.iter().zip(&names) {
+            assert_eq!(on_panel(&ui, name), None, "{name} starts off the panel");
+            enter_by_tab(&mut ui, id);
+            assert!(on_panel(&ui, name).is_some(), "Enter exposed {name}");
+        }
+        for (id, name) in ids.iter().zip(&names) {
+            enter_by_tab(&mut ui, id);
+            assert_eq!(on_panel(&ui, name), None, "Enter unexposed {name}");
+        }
+    }
+}
