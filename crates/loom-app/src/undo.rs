@@ -839,10 +839,11 @@ pub(crate) fn apply_fills(
     let to = if forward { after } else { before };
     for (slot, _, want) in swaps(step, forward) {
         let Some(lid) = want else { continue };
-        let level = to.level_of(slot);
-        let Some(id) = to.ids().get(&level.child(lid)) else {
+        let path = to.level_of(slot).child(lid);
+        let Some(id) = to.ids().get(&path) else {
             continue;
         };
+        hierarchy.take_ids(to, &path);
         let state = step
             .modules
             .get(&id.0)
@@ -868,7 +869,7 @@ pub(crate) fn apply_fills(
                 // back at the level id it had, so its inner modules take
                 // their old flat ids.
                 let key = to
-                    .key_at(&level.child(lid))
+                    .key_at(&path)
                     .ok_or_else(|| {
                         loom_patch::PatchError::SlotEdit(
                             "the step's part is neither a module nor a sub-patch".to_string(),

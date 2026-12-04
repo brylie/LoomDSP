@@ -1280,3 +1280,50 @@ fn a_slots_sub_patch_part_has_no_tile_of_its_own() {
     app.show_level(&ModulePath::top(2));
     assert_eq!(titles(&app), ["in", "out", "Filter"]);
 }
+
+/// Several steps of a slot in a row come back one after the other, each with the
+/// module ids it had, also when a part is a sub-patch: the older of two undone steps
+/// knows none of the newer one's ids.
+#[test]
+fn slot_steps_in_a_row_come_back() {
+    let sine = "Patch(version: 1, modules: [(id: 2, kind: \"loom.osc.sine@1\")])";
+    for sub_patch in [false, true] {
+        let mut app = if sub_patch { app_with(COMB_SLOT) } else { app_of(sine) };
+        let (slot, kinds) = if sub_patch {
+            (inside(&app, 9), ["loom.filter.ladder@1", "loom.filter.svf@1"])
+        } else {
+            let role = "loom.role.source".to_string();
+            let _ = app.send(Message::MakeSlot { module: 2, role });
+            let slot = app.session.hierarchy.slot_of_part(loom_core::ModuleId(2)).unwrap().0;
+            (slot, ["loom.osc.saw@1", "loom.osc.sine@1"])
+        };
+        for kind in kinds {
+            let to = SwapTarget::Module(kind.to_string());
+            let _ = app.send(Message::SwapSlot { slot, to });
+            app.finish_all_fades();
+        }
+        // The patch, with the ids of its modules.
+        let now = |app: &App| {
+            let ids: Vec<_> = app.session.controller.graph().nodes().map(|(id, _)| id).collect();
+            (ids, app.current_patch().to_ron().unwrap())
+        };
+        let end = now(&app);
+        for _ in 0..2 {
+            let mut before = Vec::new();
+            while app.session.edits.history.undo_step().is_some() {
+                before.push(now(&app));
+                app.undo();
+                app.finish_all_fades();
+                let status = app.alerts.status();
+                assert!(status.starts_with("Undo: "), "{status}");
+            }
+            assert!(before.len() >= 2);
+            while let Some(want) = before.pop() {
+                app.redo();
+                app.finish_all_fades();
+                assert_eq!(now(&app), want, "{}", app.alerts.status());
+            }
+            assert_eq!(now(&app), end);
+        }
+    }
+}

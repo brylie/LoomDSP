@@ -687,6 +687,17 @@ impl Hierarchy {
         self.synced_revision = SyncMark(None);
         self.ids.reserve_id(ModuleId(next.saturating_sub(1)));
     }
+
+    /// Gives the part at `path` and all in it the ids they have in `side`, so a part
+    /// that undo or redo puts back is what the step knows. The table here may not
+    /// know them: it goes back with each step (undo.md, rule 5).
+    pub fn take_ids(&mut self, side: &Hierarchy, path: &ModulePath) {
+        let of_part = side.ids.paths().filter(|(at, _)| at.starts_with(path));
+        for (at, id) in of_part.filter(|(at, _)| !at.is_implied()) {
+            // An id that another path has stays there.
+            let _ = self.ids.reserve(at.clone(), id);
+        }
+    }
 }
 
 /// One level of a patch being written.
