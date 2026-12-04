@@ -73,9 +73,12 @@ impl App {
     }
 
     /// A screen reader's Focus on the part `id` of a panel that is arranged.
+    /// It goes into the pane as a press on it does, so the outline, the jump
+    /// list, and an inspector action let go of the focus.
     pub(crate) fn edit_access_focus(&mut self, id: &UiId) {
         if let Some(stop) = self.session.pane.edit_stop_of(id) {
             self.end_held_arrow();
+            self.pane_event(loom_canvas::CanvasEvent::PointerDown);
             self.focus_edit(Some(stop));
         }
     }

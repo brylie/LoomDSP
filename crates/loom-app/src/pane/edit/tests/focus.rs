@@ -301,3 +301,38 @@ fn the_focus_after_a_menu() {
     assert_eq!(focused(&mut ui), "Gate, button");
     assert!(ui.app().session.hierarchy.panel_at(&ui.app().session.level).is_none());
 }
+
+/// A screen reader's Focus on an item in Edit takes the focus from the
+/// jump list's option: once the item has it, the jump list no longer says
+/// where the keys are.
+#[test]
+fn a_screen_readers_focus_on_an_item_closes_the_jump_list() {
+    let text = with_panel(&patch(false), PANEL).replacen(
+        "    exposed: [\n        Exposed(name: \"Cutoff\"",
+        "    cables: [PatchCable(from: (4, \"bar-phase\"), to: (2, \"cutoff\")), PatchCable(from: (3, \"gate\"), to: (2, \"in\"))],\n    exposed: [\n        Exposed(name: \"Cutoff\"",
+        1,
+    );
+    let mut ui = Ui::with_app(app_of(&text));
+    ui.resize(1800.0, 900.0);
+    let _ = ui.redraw();
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![2])));
+    ui.send(Message::Key(loom_ui_core::KeyEvent::Pressed {
+        key: Key::Character('['),
+        code: loom_ui_core::Code::BracketLeft,
+        modifiers: Modifiers::NONE,
+        repeat: false,
+        text: Some("[".to_string()),
+    }));
+    let _ = ui.redraw();
+    assert!(ui.app().session.outline.has_jump(), "the jump list is open");
+    ui.a11y_action(&crate::pane::button_id(), Action::Click);
+    let _ = ui.redraw();
+    ui.a11y_action(&edit_id(), Action::Click);
+    let _ = ui.redraw();
+    assert!(ui.app().panel_edited());
+    assert!(ui.app().a11y_focus().is_some(), "the jump list still has the focus");
+    ui.a11y_action(&id_of(&ui, "Gate, button"), Action::Focus);
+    let _ = ui.redraw();
+    assert_eq!(ui.app().a11y_focus(), None, "the jump list let go");
+    assert_eq!(focused(&mut ui), "Gate, button");
+}
