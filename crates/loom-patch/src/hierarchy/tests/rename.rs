@@ -422,6 +422,27 @@ fn an_optional_name_and_an_undeclared_role_count() {
     assert!(matches!(why, Err(RenameRefusal::RoleUses(..))));
 }
 
+/// A display with the name of a role's parameter is not what the slot finds,
+/// so it is free to change.
+#[test]
+fn a_display_with_a_roles_name_is_renamed() {
+    for filled in [true, false] {
+        let (controller, mut hierarchy) = comb(filled);
+        let level = comb_level(filled);
+        let key = hierarchy.instances[&level].key.clone();
+        let items = &mut hierarchy.definitions.get_mut(&key).unwrap().exposed;
+        items.retain(|item| item.name != "resonance");
+        let module = items[0].module;
+        items.push(Exposed {
+            name: "resonance".into(),
+            module,
+            item: ItemRef::output("out"),
+            range: None,
+        });
+        assert_eq!(rename(&mut hierarchy, &controller, &level, "resonance", "Ring"), "Ring");
+    }
+}
+
 /// A rename that makes a sub-patch fit the role it declares is allowed, and
 /// so is one of a role's name while it does not fit.
 #[test]

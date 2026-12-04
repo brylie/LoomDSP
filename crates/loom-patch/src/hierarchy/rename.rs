@@ -34,7 +34,7 @@ impl std::fmt::Display for RenameRefusal {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Gone => write!(f, "That item is gone."),
-            Self::Member => write!(f, "The Member control keeps its name"),
+            Self::Member => write!(f, "The Member control keeps its name."),
             Self::Empty(kept) => write!(f, "A name needs text. Kept \"{}\".", shown(kept)),
             Self::Taken(name) => write!(f, "{} is on the panel already.", shown(name)),
             Self::TooLong => write!(f, "A name has at most {MAX_NAME} characters."),
@@ -121,7 +121,8 @@ impl Hierarchy {
         if to.chars().count() > MAX_NAME {
             return Err(RenameRefusal::TooLong);
         }
-        self.check_roles(graph, registry, level, from, &to)?;
+        let is_param = item.param().is_some();
+        self.check_roles(graph, registry, level, (from, is_param), &to)?;
         self.rename_item(level, from, &to);
         Ok(Some(to))
     }
@@ -130,13 +131,14 @@ impl Hierarchy {
     /// controls of the sub-patch that fills it by the role's names
     /// (sub-patches.md, Roles), so while the sub-patch fits a role it
     /// declares, or fills a slot, an item with such a name keeps it, and
-    /// none takes one that would end the fit.
+    /// none takes one that would end the fit. A role's names are parameters,
+    /// so a display with one, where `is_param` is false, is free to change.
     fn check_roles(
         &self,
         graph: &Graph,
         registry: &Registry,
         level: &ModulePath,
-        from: &str,
+        (from, is_param): (&str, bool),
         to: &str,
     ) -> Result<(), RenameRefusal> {
         let (Some(definition), Some(parent)) = (self.definition_at(level), level.parent()) else {
@@ -150,7 +152,7 @@ impl Hierarchy {
         let mut roles: Vec<&'static RoleDescriptor> = filled.into_iter().chain(declared).collect();
         roles.dedup_by_key(|role| role.id);
         // Only these names are any role's business.
-        roles.retain(|role| role.param(from).is_some() || role.param(to).is_some());
+        roles.retain(|role| is_param && role.param(from).is_some() || role.param(to).is_some());
         if roles.is_empty() {
             return Ok(());
         }
@@ -162,7 +164,7 @@ impl Hierarchy {
             written.is_some_and(|d| d.role_mismatches(role, registry, &patch.subpatches).is_empty())
         };
         let fitting: Vec<_> = roles.into_iter().filter(|role| fits(self, role)).collect();
-        let uses = |role: &&&RoleDescriptor| role.param(from).is_some();
+        let uses = |role: &&&RoleDescriptor| is_param && role.param(from).is_some();
         let in_slot = filled.iter().chain(&fitting).find(uses);
         if let Some(role) = in_slot {
             return Err(RenameRefusal::RoleUses(part.clone(), role.name, from.to_string()));
