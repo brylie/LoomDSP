@@ -145,8 +145,8 @@ fn a_parameter_row_dropped_on_the_pane_is_exposed_in_one_step() {
 
 /// While the pane is open, the label of a row whose drag would expose its
 /// item ends its hover text with the tip, and the pointer over it is the
-/// grab hand. One exposed already gets the grab hand and no tip. With the
-/// pane closed, neither.
+/// grab hand. The tip is not in the accessibility tree. One exposed already
+/// gets the grab hand and no tip. With the pane closed, neither.
 #[test]
 fn an_exposable_row_shows_the_tip_and_the_grab_hand() {
     let mut ui = open(&patch(false));
@@ -156,6 +156,22 @@ fn an_exposable_row_shows_the_tip_and_the_grab_hand() {
     let lines = hover_text(&mut ui, &label).expect("hover text");
     assert_eq!(lines.last().map(String::as_str), Some(ROW_TIP), "{lines:?}");
     assert_eq!(ui.runtime().cursor(), Some(Cursor::Grab));
+    // The tip is for a pointer: no node of the inspector says it, so a
+    // screen reader never hears of a drag it cannot make.
+    let tree = ui.a11y_tree();
+    let parts = tree.parts_under(&crate::inspector::panel::inspector_id());
+    assert!(
+        parts.contains(&ids::row(BUTTON, ids::Kind::Param, name)),
+        "the row is in the tree"
+    );
+    for part in parts {
+        let node = tree.node_by_id(&part);
+        let said = [node.name(), node.description(), node.value()];
+        assert!(
+            !said.iter().flatten().any(|text| text.contains(ROW_TIP)),
+            "{part} says the tip"
+        );
+    }
     // An item on the panel already: its drag shows it there, so the grab
     // hand, but the tip promises nothing new.
     select(&mut ui, SVF);
