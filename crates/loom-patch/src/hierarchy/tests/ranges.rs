@@ -1094,3 +1094,44 @@ fn the_copies_have_the_control_range_of_copy_0() {
         assert!(copies.iter().all(|copy| *copy == (wide, 0.25)), "{copies:?}");
     }
 }
+
+/// A saved control range that is not kept is no reason to load one that does
+/// not hold the narrower range. The warning names the one that loads. One that
+/// is kept stays.
+#[test]
+fn a_saved_control_range_that_is_not_kept_opens_with_one_that_holds_the_range() {
+    let gain = |ranges: &str| format!("params: {{\"gain\": 0.25}}, ranges: {{\"gain\": {ranges}}}");
+    for (ranges, control, said) in [
+        ("(-3.0, 3.0)", (-5.0, 5.0), Some("loads with -5 to 5")),
+        ("(-0.1, 0.1)", (-5.0, 5.0), Some("loads with -5 to 5")),
+        ("(-1.0, 1.0)", (-1.0, 1.0), None),
+        ("(-10.0, 10.0)", (-10.0, 10.0), None),
+    ] {
+        let patch = Patch::from_ron(&gain_patch("Some((0.0, 4.0))", &gain(ranges), "")).unwrap();
+        let flat = patch.flatten(&loom_modules::registry(), &mut FlatIds::new()).unwrap();
+        let notes: Vec<String> = flat.warnings.iter().map(ToString::to_string).collect();
+        assert_eq!(notes.len(), usize::from(said.is_some()), "{ranges}: {notes:?}");
+        assert!(said.is_none_or(|said| notes[0].ends_with(said)), "{notes:?}");
+        let (controller, hierarchy) = load(&patch);
+        let (range, _) = control_and_sweep(&controller, &hierarchy, "Amount");
+        assert_eq!(range, ParamRange::new(control.0, control.1), "{ranges}");
+    }
+}
+
+/// So it is on a range widget: one of the two that is the one that loads is
+/// not kept, where the other one's is another.
+#[test]
+fn a_saved_pair_that_is_not_kept_opens_with_one_that_holds_the_range() {
+    let ranges = "\"loom.level.clamp@1\", ranges: {\"low\": (-1.0, 1.0), \"high\": (-5.0, 5.0)}";
+    let text = gain_patch("None", "", "")
+        .replace("\"loom.level.clamp@1\"", ranges)
+        .replace("param: \"low\")", "param: \"low\", range: Some((-4.0, 0.0)))");
+    let patch = Patch::from_ron(&text).unwrap();
+    let flat = patch.flatten(&loom_modules::registry(), &mut FlatIds::new()).unwrap();
+    let notes: Vec<String> = flat.warnings.iter().map(ToString::to_string).collect();
+    assert_eq!(notes.len(), 1, "{notes:?}");
+    assert!(notes[0].ends_with("they load with -5 to 5"), "{notes:?}");
+    let (controller, hierarchy) = load(&patch);
+    let (range, sweep) = control_and_sweep(&controller, &hierarchy, "Floor");
+    assert_eq!((range, sweep), (ParamRange::new(-5.0, 5.0), (-4.0, 0.0)));
+}

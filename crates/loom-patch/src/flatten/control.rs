@@ -2,16 +2,59 @@
 //! (sub-patches.md, Flattening, rule 12).
 
 use super::{Flat, FlatModule, Limits};
-use crate::PatchModule;
 use crate::hierarchy::{is_span, smallest_holding};
+use crate::{LoadWarning, PatchModule, ResolvedModule};
 use loom_core::{Graph, ModuleId, ParamRange, Registry};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+/// The parameters of `module` that load with the control range its file saves.
+/// One that is not on the list, or does not hold the value, is not kept. On a
+/// range widget both parameters must have it.
+pub(super) fn kept(id: ModuleId, module: &PatchModule, resolved: &ResolvedModule) -> Vec<(ModuleId, String)> {
+    let descriptor = resolved.descriptor;
+    let loads = |name: &str| {
+        let saved = module.ranges.get(name)?;
+        let index = descriptor.param_index(name)?;
+        let loaded = resolved.ranges.get(index).copied().flatten()?;
+        ((loaded.min, loaded.max) == *saved).then_some(index)
+    };
+    let partner = |index: usize| descriptor.range_partner(index).map(|at| descriptor.params[at].name);
+    let kept = |name: &&String| loads(name).is_some_and(|at| partner(at).is_none_or(|other| loads(other).is_some()));
+    let names = module.ranges.keys().filter(kept);
+    names.map(|name| (id, name.clone())).collect()
+}
+
+/// Makes the warnings name the control range that a parameter loads with.
+/// They were made before the ranges around the module were known. `notes`
+/// says which module each one is of, by its place.
+pub(super) fn say_what_loads(warnings: &mut [LoadWarning], notes: &[(usize, ModuleId)], modules: &[FlatModule]) {
+    if notes.is_empty() {
+        return;
+    }
+    let modules: HashMap<ModuleId, &ResolvedModule> = modules.iter().map(|m| (m.id, &m.module)).collect();
+    for (at, id) in notes {
+        let (Some(mut warning), Some(module)) = (warnings.get_mut(*at), modules.get(id)) else {
+            continue;
+        };
+        while let LoadWarning::InSubPatch { warning: inside, .. } = warning {
+            warning = inside;
+        }
+        if let LoadWarning::RangeNotKept { param, loaded, .. } | LoadWarning::SharedRangeNotKept { param, loaded, .. } =
+            warning
+            && let Some(index) = module.descriptor.param_index(param)
+            && let Some(range) = module.ranges.get(index).copied().flatten()
+        {
+            *loaded = range;
+        }
+    }
+}
+
 /// Widens each control range the loader chose, so that it holds the narrower
-/// range too. One that the file saves for the parameter, or for the other
-/// one of its range widget, is in `saved` and stays as it is. A module is
-/// resolved before the ranges around it are known, so this comes last.
-pub(super) fn hold_limits(modules: &mut [FlatModule], limits: &Limits, saved: &BTreeSet<(ModuleId, String)>) {
+/// range too. One that the file saves and that is kept, for the parameter or
+/// for the other one of its range widget, is in `kept` and stays as it is. A
+/// module is resolved before the ranges around it are known, so this comes
+/// last.
+pub(super) fn hold_limits(modules: &mut [FlatModule], limits: &Limits, kept: &BTreeSet<(ModuleId, String)>) {
     for module in modules.iter_mut().filter(|module| module.module.unknown.is_none()) {
         let descriptor = module.module.descriptor;
         let key = |index: usize| (module.id, descriptor.params[index].name.to_string());
@@ -21,7 +64,7 @@ pub(super) fn hold_limits(modules: &mut [FlatModule], limits: &Limits, saved: &B
             };
             let mut pair = vec![index];
             pair.extend(descriptor.range_partner(index));
-            if pair.iter().any(|&index| saved.contains(&key(index))) {
+            if pair.iter().any(|&index| kept.contains(&key(index))) {
                 continue;
             }
             let narrower: Vec<f32> = pair

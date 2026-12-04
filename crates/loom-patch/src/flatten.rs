@@ -458,8 +458,10 @@ struct Context<'a> {
     /// What a `seed` parameter gains in the copy being flattened: 0 in
     /// copy 0 of every stack (sub-patches.md, Copies in the editor).
     seed_offset: u32,
-    /// The parameters the file saves a control range for.
-    saved_ranges: BTreeSet<(ModuleId, String)>,
+    /// The parameters that load with the control range the file saves.
+    kept_ranges: BTreeSet<(ModuleId, String)>,
+    /// The warnings of each module, by their place in [`Context::warnings`].
+    range_notes: Vec<(usize, ModuleId)>,
 }
 
 /// The range a surface gives each flat parameter it narrows.
@@ -517,12 +519,14 @@ impl Patch {
             in_copy: 0,
             seed_offset: 0,
             seed_stride: 1,
-            saved_ranges: BTreeSet::new(),
+            kept_ranges: BTreeSet::new(),
+            range_notes: Vec::new(),
         };
         let mut inner = flatten_level(&mut ctx, self.level(), &ModulePath(Vec::new()), None)?;
-        control::hold_limits(&mut inner.modules, &inner.limits, &ctx.saved_ranges);
+        control::hold_limits(&mut inner.modules, &inner.limits, &ctx.kept_ranges);
         control::follow_first_copy(&mut inner.modules, &inner.copies, |_| None);
         let mut warnings = ctx.warnings;
+        control::say_what_loads(&mut warnings, &ctx.range_notes, &inner.modules);
         warnings.extend(self.refused_data());
         if !ctx.unknown_kinds.is_empty() {
             warnings.push(LoadWarning::UnknownModules {
@@ -818,7 +822,6 @@ fn flatten_level(
                 .resolve_module(module, ctx.registry, ResolveOptions::FILE, &mut warnings)
                 .map_err(PatchError::from)?;
             offset_seed(&mut resolved, ctx.seed_offset);
-            ctx.warnings.extend(warnings);
             if let Some(unknown) = &resolved.unknown {
                 ctx.unknown_kinds.push(unknown.kind.clone());
             }
@@ -827,8 +830,10 @@ fn flatten_level(
             } else {
                 ctx.ids.id_of(&path.child(module.id))?
             };
-            let saved = module.ranges.keys().map(|param| (id, param.clone()));
-            ctx.saved_ranges.extend(saved);
+            let at = ctx.warnings.len();
+            ctx.range_notes.extend((at..at + warnings.len()).map(|at| (at, id)));
+            ctx.warnings.extend(warnings);
+            ctx.kept_ranges.extend(control::kept(id, module, &resolved));
             Member::Module(id, resolved)
         };
         members.insert(module.id, member);
