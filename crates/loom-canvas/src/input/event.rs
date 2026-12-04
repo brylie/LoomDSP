@@ -118,6 +118,13 @@ pub enum CanvasEvent {
     /// (panels.md, Expose by drag). Sent on each move once the drag has
     /// begun. `at` is the pointer in window coordinates, or `None` when it
     /// left the window. The value is never touched.
+    ///
+    /// The app may cancel a drag the canvas does not know has ended: a
+    /// closed pane, another level, or another change to the patch. The
+    /// canvas keeps sending this event and then a drop. So after it cancels
+    /// a drag itself, the app ignores `ExposeDrag` and `ExposeDrop` until
+    /// the next `ExposeDrop` or `ExposeCancel`. Once a drag has begun, the
+    /// canvas always ends it with exactly one of those two.
     ExposeDrag {
         /// Module ID of the tile.
         module: u32,
