@@ -300,9 +300,10 @@ impl Looked {
         // Which sounds have room depends on the order, so that is counted for both.
         let stored = self.count(&self.read.patch, registry, rate);
         let taken = self.count(&refreshed.patch, registry, rate);
+        let converted = refreshed.total.converted.min(limits.converted);
         let needs = Needs {
             amounts: Amounts {
-                converted: stored.amounts.converted.max(taken.amounts.converted),
+                converted: converted.max(stored.amounts.converted).max(taken.amounts.converted),
                 ..refreshed.total
             },
             silent: stored.silent_sounds.max(taken.silent_sounds),

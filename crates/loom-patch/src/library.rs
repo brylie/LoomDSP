@@ -55,7 +55,8 @@ pub enum LibraryError {
 pub type IsWholeAudio = dyn FnMut(&Path, &str) -> bool;
 
 /// Tells whether a patch has room for the audio of a library item, the second, in
-/// place of its stored copy, the first.
+/// place of the first: its stored copy, without the nested definitions that others
+/// use too.
 pub type HasRoom = dyn FnMut(&mut Patch, &mut Patch) -> bool;
 
 /// Where linked library items are read from (flattening rule 7). A path is
@@ -450,6 +451,7 @@ impl Patch {
             registry,
             is_whole: library.audio_check(),
             has_room: library.room(),
+            users: users(self),
         };
         refresh_table(self, &mut ask, &mut Vec::new(), &mut notes, &mut refreshed);
         if !refreshed.is_empty() {
@@ -470,6 +472,8 @@ struct Ask<'a> {
     registry: &'a Registry,
     is_whole: Box<IsWholeAudio>,
     has_room: Box<HasRoom>,
+    /// What [`users`] found before the refresh.
+    users: BTreeMap<String, usize>,
 }
 
 /// Refreshes the linked definitions of `patch`'s table. `stack` holds the
@@ -538,7 +542,17 @@ fn refresh_table(
         // An item that grew must not keep the patch from opening.
         let old = &patch.subpatches[&key];
         if stack.is_empty() && file.has_data() {
-            let mut copy = Patch::from_definition(old, &patch.subpatches);
+            // A definition that others used at the start is no part of a copy: any of
+            // them may need it.
+            let mut copy = Patch::from_definition(old, &BTreeMap::new());
+            for nested in own_keys(old, &patch.subpatches, &ask.users) {
+                copy.subpatches.extend(
+                    patch
+                        .subpatches
+                        .get_key_value(&nested)
+                        .map(|(k, d)| (k.clone(), d.clone())),
+                );
+            }
             if !(ask.has_room)(&mut copy, &mut file) {
                 notes.push(LoadWarning::LibraryTooMuchAudio { name });
                 continue;

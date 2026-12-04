@@ -99,6 +99,8 @@ fn a_header_that_a_load_refuses_cannot_be_read() {
         (claiming(good.clone(), most + 1), LoadError::Incomplete),
         (claiming(good.clone(), (1 << 36) - 1), LoadError::Incomplete),
         (flac(7_999, 1, 48_000), LoadError::Rate),
+        (flac(384_001, 1, 48_000), LoadError::Rate),
+        (three, LoadError::ManyChannels),
     ];
     for (bytes, why) in cases {
         let size = bytes.len() as u64;
@@ -108,7 +110,7 @@ fn a_header_that_a_load_refuses_cannot_be_read() {
         let looks = named.look(&Reading::of(&named), &|| false);
         assert_eq!(looks.get(dir.path(), "Song.audio/a.flac"), Seen::Not { size, why });
     }
-    for bytes in [&three[..], b"RIFF", &[], &good[..41]] {
+    for bytes in [&b"RIFF"[..], &[], &good[..41]] {
         assert!(FileFacts::read_start(bytes, 48_000).is_err());
     }
     assert!(FileFacts::read_start(&claiming(good.clone(), most)[..], good.len() as u64).is_ok());

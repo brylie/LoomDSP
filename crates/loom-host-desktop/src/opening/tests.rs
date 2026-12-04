@@ -370,6 +370,99 @@ fn items_are_checked_before_they_are_taken() {
     assert!(!opening.needs_check());
 }
 
+/// A patch in which one item is taken and one is not can need more than the one with
+/// every item and the one with every stored copy. Then the player is asked again, after
+/// the check that shows it.
+#[test]
+fn a_mix_that_needs_more_is_asked_about() {
+    let home = Home::new();
+    let alto = home.item("Alto", 10_000, 4_000);
+    let bass = home.item("Bass", 4_000, 10_000);
+    home.linked(&[("Alto", alto), ("Bass", bass)]);
+    // At this rate, each frame takes 8 bytes. Both long ones have no room together.
+    let limits = Limits {
+        ask_files: 0,
+        converted: 14_000 * 8,
+        ..Limits::PATCH
+    };
+    let decided = home.limited(limits).look_now().decide(&registry(), 16_000.0);
+    let Decision::Ask(asks) = decided.unwrap() else {
+        panic!("large");
+    };
+    let needs = *asks.needs();
+    assert_eq!((needs.silent, needs.amounts.converted), (0, 14_000 * 8));
+    assert_eq!(needs.amounts.micros, 20_000 * 125);
+    let opening = asks.yes();
+    let after = |damaged: &str, opening: Box<Opening>| {
+        let found = WholeAudio::default();
+        fs::rename(home.path(damaged), home.path("away.flac")).unwrap();
+        let check = AudioCheck::filling(found.clone(), || false);
+        opening.check().run(check, &registry());
+        fs::rename(home.path("away.flac"), home.path(damaged)).unwrap();
+        asked(opening.again(&registry(), 16_000.0, Some(found)))
+    };
+    // Alto is taken, and Bass stays as it was stored.
+    let again = after("lib/Bass.audio/a.flac", Box::new(opening)).unwrap();
+    assert_eq!(again.silent, 1);
+    // The other way round, both are short, and there is nothing more to ask.
+    let decided = home.limited(limits).look_now().decide(&registry(), 16_000.0);
+    let Decision::Ask(asks) = decided.unwrap() else {
+        panic!("large");
+    };
+    assert_eq!(after("lib/Alto.audio/a.flac", Box::new(asks.yes())), None);
+}
+
+/// A nested sub-patch that two stored copies use, in a patch written by hand, counts
+/// once, and stays counted when the items that replace them bring their own. So the
+/// count is never too little.
+#[test]
+fn a_nested_copy_that_two_use_counts_never_too_little() {
+    let home = Home::new();
+    home.audio("Song.audio/shared.flac", 6_000);
+    let copy = |name: &str| {
+        // The item has in one file what the copy has nested.
+        let file = format!("{name}.audio/a.flac");
+        home.audio(&format!("lib/{file}"), 6_000);
+        home.patch(
+            &format!("lib/{name}.ron"),
+            &format!("metadata: Metadata(name: \"{name}\"), {}", modules(&[&file])),
+        );
+        let tile = "modules: [(id: 1, kind: \"loom.struct.subpatch@1\", subpatch: Some(\"shared\"))]";
+        format!("\"{name}\": SubPatch(metadata: Metadata(name: \"{name}\"), library: Some(\"{name}.ron\"), {tile})")
+    };
+    let shared = format!(
+        "\"shared\": SubPatch(metadata: Metadata(name: \"Shared\"), {})",
+        modules(&["Song.audio/shared.flac"])
+    );
+    let text = format!(
+        "subpatches: {{{}, {}, {shared}}}, modules: [\
+         (id: 1, kind: \"loom.struct.subpatch@1\", subpatch: Some(\"Alto\")), \
+         (id: 2, kind: \"loom.struct.subpatch@1\", subpatch: Some(\"Bass\"))]",
+        copy("Alto"),
+        copy("Bass")
+    );
+    home.patch("Song.ron", &text);
+    let limits = Limits {
+        ask_files: 0,
+        ..Limits::PATCH
+    };
+    let needs = asked(home.limited(limits).look_now().decide(&registry(), RATE)).unwrap();
+    assert_eq!((needs.amounts.micros, needs.amounts.places), (18_000 * 125, 3));
+    let opening = home.read().look_now().open_now(&registry(), RATE).unwrap();
+    assert_eq!(played(opening, RATE).0, [6_000, 6_000]);
+
+    // One is taken. The other keeps the stored copy, with what is nested in it.
+    let opening = home.limited(longest(12_000)).look_now().open_now(&registry(), RATE);
+    let (frames, texts) = played(opening.unwrap(), RATE);
+    assert_eq!(frames, [6_000, 6_000]);
+    assert!(texts.iter().any(|text| text.contains("too much audio")), "{texts:?}");
+    // With none of them it is as it was written, with one sub-patch in two tiles.
+    let opening = home.limited(longest(6_000)).look_now().open_now(&registry(), RATE);
+    let config = EngineConfig::with_sample_rate(RATE);
+    let refused = opening.unwrap().prepare(registry(), config).map(drop);
+    assert!(refused.unwrap_err().to_string().contains("shared"));
+}
+
 /// After a check, the player is asked again only when an amount is larger.
 #[test]
 fn a_check_asks_again_only_for_more() {

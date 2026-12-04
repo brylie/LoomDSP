@@ -1109,8 +1109,8 @@ fn a_refresh_settles_the_front_panel() {
     assert_eq!(names, ["Peak"]);
 }
 
-/// Two linked sub-patches can use one nested sub-patch. When one of them is replaced,
-/// the nested one stays for the other. When both are, it goes.
+/// In a patch written by hand, two linked sub-patches can use one nested sub-patch. When
+/// one of them is replaced, the nested one stays for the other. When both are, it goes.
 #[test]
 fn a_refresh_leaves_what_another_sub_patch_uses() {
     let copy = |name: &str, gain: f32| {
