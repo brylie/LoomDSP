@@ -135,8 +135,8 @@ enum Stage {
         read: Box<ReadFile>,
         named: Arc<Named>,
         running: Option<u64>,
-        /// Whether only dropped looks are in its way, which may never end.
-        behind: bool,
+        /// The newest look in its way, when all of those were dropped and may never end.
+        behind: Option<u64>,
     },
     /// Its audio was looked at.
     Looked(Box<Looked>, Option<recovery::Stamp>),
@@ -161,7 +161,7 @@ impl Waiting {
     fn is_timed(&self) -> bool {
         match &self.stage {
             Stage::Look { running, behind, .. } => {
-                running.is_some() || *behind || matches!(self.request, Request::Open { .. })
+                running.is_some() || behind.is_some() || matches!(self.request, Request::Open { .. })
             }
             Stage::Check { ready, .. } => !ready,
             Stage::Looked(..) | Stage::Refused(_) => false,
@@ -183,11 +183,11 @@ impl Waiting {
             // One that waited for its turn may be refused then, or have it.
             Stage::Look {
                 running: None,
-                behind: behind @ true,
+                behind: behind @ Some(_),
                 ..
             } if !matches!(self.request, Request::Open { .. }) => {
                 looks.waited_behind(&self.request.folder());
-                *behind = false;
+                *behind = None;
             }
             Stage::Look { running, .. } => {
                 match running {
@@ -428,7 +428,7 @@ impl App {
                 named: Arc::new(read.patch.named()),
                 read,
                 running: None,
-                behind: false,
+                behind: None,
             },
             edits: self.edits_now(),
             saves: self.checks.saves,
@@ -464,13 +464,17 @@ impl App {
                 continue;
             }
             let turn = looks.turn(&folder, named, is_open);
+            let in_its_way = match turn {
+                Turn::Behind(look) => Some(look),
+                Turn::Now | Turn::Later | Turn::Never => None,
+            };
             // The time of an open runs since it was asked for.
-            if turn == Turn::Behind && !*behind && !is_open {
+            if in_its_way.is_some() && in_its_way != *behind && !is_open {
                 waiting.since = now;
             }
-            *behind = turn == Turn::Behind;
+            *behind = in_its_way;
             match turn {
-                Turn::Later | Turn::Behind => {}
+                Turn::Later | Turn::Behind(_) => {}
                 Turn::Never => waiting.stage = Stage::Refused(HANGS),
                 Turn::Now => {
                     let started = looks.start(&folder, named);

@@ -19,8 +19,9 @@ pub(super) enum Turn {
     Now,
     /// Another one is first.
     Later,
-    /// Only looks that were dropped are in its way, and may never end.
-    Behind,
+    /// Only looks that were dropped are in its way, and may never end. The newest of
+    /// them.
+    Behind(u64),
     /// Too many have not ended, or one hangs where this one would read.
     Never,
 }
@@ -72,7 +73,7 @@ impl Looks {
         }
         let goes_on = |look: &&Look| look.state != State::Hangs;
         let wait_for = |look: &Look| match look.state {
-            State::Dropped => Turn::Behind,
+            State::Dropped => Turn::Behind(look.id),
             State::Wanted | State::Hangs => Turn::Later,
         };
         if let Some(first) = self.running.iter().filter(goes_on).find(|look| look.folder == folder) {
@@ -81,11 +82,13 @@ impl Looks {
         if self.running.len() < MOST {
             return Turn::Now;
         }
-        let mut go_on = self.running.iter().filter(goes_on).map(wait_for);
-        match go_on.next() {
-            Some(first) if !is_open => go_on.find(|&turn| turn == Turn::Later).unwrap_or(first),
-            _ => Turn::Never,
+        if is_open {
+            return Turn::Never;
         }
+        // They are in the order in which they started.
+        let go_on = || self.running.iter().filter(goes_on).map(wait_for);
+        let wanted = go_on().find(|&turn| turn == Turn::Later);
+        wanted.or(go_on().next_back()).unwrap_or(Turn::Never)
     }
 
     /// Notes a look that starts at `named`, with the turn of `folder`.

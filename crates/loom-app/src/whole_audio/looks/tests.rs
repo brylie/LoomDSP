@@ -44,7 +44,7 @@ fn one_look_runs_in_a_folder() {
     assert_eq!(item(&looks, "a"), Turn::Later);
     looks.drop(first.id);
     assert!(first.stop.load(Ordering::Relaxed));
-    assert_eq!(open(&looks, "a"), Turn::Behind);
+    assert_eq!(open(&looks, "a"), Turn::Behind(first.id));
     looks.ended(first.id);
     assert_eq!(open(&looks, "a"), Turn::Now);
 }
@@ -85,7 +85,7 @@ fn a_dropped_look_that_does_not_end_hangs() {
     let dropped = start(&mut looks, "a");
     let wanted = start(&mut looks, "b");
     looks.drop(dropped.id);
-    assert_eq!(open(&looks, "a"), Turn::Behind);
+    assert_eq!(open(&looks, "a"), Turn::Behind(dropped.id));
     looks.waited_for(Path::new("a"));
     assert_eq!(open(&looks, "a"), Turn::Never);
     // Not one that something still waits for.
@@ -117,9 +117,12 @@ fn dropped_looks_do_not_hold_an_item_for_ever() {
         assert_eq!(item(&looks, "e"), Turn::Later);
         looks.drop(look.id);
     }
-    assert_eq!((item(&looks, "a"), item(&looks, "e")), (Turn::Behind, Turn::Behind));
+    // Which one is in the way says when its time starts again.
+    let [first, .., last] = [0, 1, 2, 3].map(|at: usize| Turn::Behind(running[at].id));
+    assert_eq!((item(&looks, "a"), item(&looks, "e")), (first, last));
     looks.waited_behind(Path::new("a"));
-    assert_eq!((item(&looks, "a"), item(&looks, "b")), (Turn::Never, Turn::Behind));
+    let second = Turn::Behind(running[1].id);
+    assert_eq!((item(&looks, "a"), item(&looks, "b")), (Turn::Never, second));
     looks.waited_behind(Path::new("e"));
     assert_eq!((item(&looks, "b"), item(&looks, "e")), (Turn::Never, Turn::Never));
     looks.ended(running[0].id);
