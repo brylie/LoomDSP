@@ -106,7 +106,7 @@ The colour sits on the write, so the first echo is already coloured, each repeat
 ### Feedback and safety
 
 14. **Feedback is 0 to 100%. At 100% Clean holds its repeats.** There is no setting above 100%. Every mode with a loss still fades at 100%: Tape and Analog with their filters, Diffuse with its all-passes and the Tone filter, and every mode when Tone is not 0.
-15. **A soft limit sits on every write.** It is exactly linear up to 0.5 (-6 dBFS). Above that it bends smoothly toward 1 and never reaches it: `y = sign(x) × (0.5 + 0.5 × tanh((|x| - 0.5) / 0.5))`. Its slope is 1 at 0.5, so the bend has no corner. *Why:* Clean repeats stay exact at normal levels, while a loop at 100% with a loud input can never run away.
+15. **A soft limit sits on every write.** It is exactly linear up to 0.5 (-6 dBFS). Above that it bends smoothly toward 1 and never passes it: `y = sign(x) × (0.5 + 0.5 × tanh((|x| - 0.5) / 0.5))`. Its slope is 1 at 0.5, so the bend has no corner. *Why:* Clean repeats stay exact at normal levels, while a loop at 100% with a loud input can never run away.
 16. **A non-finite sample is written as 0**, as in the Delay Line, and the feedback product is flushed to 0 below 10⁻²⁰ ([delay, rules 4 and 9](delay.md#rules)). *Why:* a bad sample must not circulate, and a fading tail must not end in denormals.
 
 ### Tone
@@ -212,7 +212,7 @@ The colour sits on the write, so the first echo is already coloured, each repeat
 - [ ] Registers as `loom.fx.delay` in `ALL`, passes `panels_follow_the_spec`, `parameters_in_hz_and_seconds_are_logarithmic`, and the named-choice test, and builds for `wasm32-unknown-unknown`. (test)
 - [ ] Clean, feedback 0, mix 100%: an impulse comes out once, at exactly the time in samples, with value 1. (unit test)
 - [ ] Clean, feedback 50%, Tone 0, input below -6 dBFS: each repeat is exactly 0.5 times the last. The soft limit is linear up to 0.5. (unit test)
-- [ ] Feedback 100%, full-scale stereo noise for 60 s, every mode: every output sample is finite and below the stated bound, and no buffer sample reaches 1. (unit test)
+- [ ] Feedback 100%, full-scale stereo noise for 60 s, every mode: every output sample is finite and below the stated bound, and no buffer sample is above 1 in size. (unit test)
 - [ ] Feedback below 100%, every mode: after the input stops, the tail falls 60 dB within the time feedback alone predicts, plus 1 s. (unit test)
 - [ ] Notes mode: at 120 BPM, "1/8 dotted" is 0.375 s, and at 20 BPM "1 bar" is held at 8 s with `held` 1. (unit test)
 - [ ] Fade: a time change starts a 30 ms raised-cosine crossfade, and no output step is larger than the largest step of the input. Glide: the time follows a one-pole smoother of 100 ms, or 250 ms in Tape. (unit test)

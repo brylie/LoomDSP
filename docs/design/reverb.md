@@ -236,4 +236,4 @@ For each side:
 
 ## Open points
 
-None.
+1. **A high decay for Cloud.** The ruling asks for Cloud's default decay to be high, but a parameter has one default, and this spec says a mode change moves no knob. *Pick:* keep that rule. Cloud gets its wash from its long lines and heavy diffusion at any decay, and the help page and the example patch show it at 20 s. *Alternative:* choosing Cloud sets Decay to 20 s as one undo step. That is a hidden edit, and it makes a fair comparison of two modes impossible.
