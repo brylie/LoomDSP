@@ -443,12 +443,17 @@ impl Hierarchy {
         let notes = left_out.chain(inserted.notes.iter().cloned()).collect();
         // A held entry for this definition would be keyed by the key the
         // insert gave it; a fresh insert has none. The role values land on
-        // the exposed items by role name.
+        // the exposed items by role name, inside the ranges these have, as
+        // every write does (sub-patches.md, Exposing).
         for (role_name, value) in &old_values {
             if let Some((id, own)) = self.slot_param_target_for_part(&new_path, role_name)
                 && let Some(index) = controller.graph().node(id).and_then(|n| n.parameter_index(&own))
             {
-                let _ = controller.set_param(id, index, *value);
+                let mut items = self.surface_items(&new_path).iter();
+                let range = items
+                    .find(|item| item.name == *role_name)
+                    .and_then(|item| self.exposed_range(&new_path, item));
+                let _ = controller.set_param(id, index, clamp_exposed(*value, range));
             }
         }
         {

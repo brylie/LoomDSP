@@ -697,3 +697,25 @@ fn other_edits_clear_an_outer_range_too() {
     assert_eq!(cleared(&mut hierarchy), ["cutoff: its range on Voice is cleared."]);
     assert_eq!(range_of(&hierarchy, &voice(), "cutoff"), None);
 }
+
+/// The value that a swap carries to a sub-patch is moved inside the range
+/// this one gives it, so the patch plays the same after a save and an open.
+#[test]
+fn a_swap_carries_a_value_into_the_parts_range() {
+    let text = SLOT_FILE.replace(
+        r#"Exposed(name: "cutoff", module: 3, param: "cutoff")"#,
+        r#"Exposed(name: "cutoff", module: 3, param: "cutoff", range: Some((200.0, 800.0)))"#,
+    );
+    let layout = |_: u32| Layout::default();
+    let (mut parts, mut hierarchy) = parts(&Patch::from_ron(&text).unwrap());
+    let slot = hierarchy.id_at(&voice(), 9).unwrap();
+    assert_eq!(value(&parts, &hierarchy, &voice(), "cutoff"), 1200.0);
+    hierarchy
+        .swap_to_held_subpatch(&mut parts.controller, &layout, slot, "comb")
+        .unwrap();
+    let saved = settled(&mut hierarchy, &mut parts.controller);
+    assert_eq!(value(&parts, &hierarchy, &voice(), "cutoff"), 800.0);
+    let (controller, again) = load(&saved);
+    let item = again.item_range(controller.graph(), &voice(), "cutoff").unwrap();
+    assert_eq!(controller.graph().node(item.module).unwrap().params[item.index], 800.0);
+}
