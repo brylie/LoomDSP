@@ -108,6 +108,7 @@ The Table row's words, which are also the slot node's value for a screen reader:
 - **The Table list** is a [select list](panel-widgets.md#select-list) with a fixed order: Basic, Harmonics, Pulse width, and last `From file`, which is in the list only while a file is loaded. `From file` is that label, not the file's name.
 - **Choosing a built-in table replaces the file,** with no question. It is one undo step, **change table of Wavetable**, and undo brings the file back, as the step holds its audio. This is on purpose. *Why:* a choice in a list acts at once, as every other list does, and undo is the safety.
 - **The Load audio file button** works as for any buffer slot.
+- **The amount line,** `Patch audio: 3.2 MB of 10 MB`, sits under the Table row, as under any audio slot ([module data](module-data.md#limits)). It counts the patch's audio files, so a built-in table adds nothing to it. On an LFO it hides with the Table row, as nothing above it is shown.
 
 ### Words
 
