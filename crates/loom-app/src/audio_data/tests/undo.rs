@@ -455,6 +455,131 @@ fn undo_brings_a_module_back_when_a_file_took_the_room() {
     assert!(back.same_source(&held));
 }
 
+/// A song with audio in module 6, and the same audio in a second module, as a named file
+/// arrives. Module 6 is deleted, as a step.
+fn deleted_beside_another(path: &Path) -> (App, ModuleId) {
+    let mut app = app();
+    app.replace(Source::File(path));
+    let other = app.session.controller.add_module("test.data").unwrap();
+    app.commit();
+    let _ = app.send(AppMessage::Tick);
+    app.session.edits.history.clear();
+    let held = buffer(&app, ModuleId(6), 0).unwrap();
+    delete(&mut app, ModuleId(6));
+    let held = SlotData::Buffer(held);
+    app.session.controller.set_data(other, 0, held).unwrap();
+    (app, other)
+}
+
+/// After an undo that left audio out for each hard limit, the patch saves, and what was
+/// saved opens. With room again, redo and undo bring the audio back.
+#[test]
+fn a_patch_without_the_audio_of_an_undo_opens() {
+    for case in 0..4 {
+        let dir = TempDir::new("undo-left-out-opens");
+        let song = saved_song(&dir, "Song.ron");
+        let (mut app, other) = deleted_beside_another(&song);
+        let now = app.audio_count().amounts;
+        let room = app.session.audio.store.limits;
+        let (why, limits) = [
+            (
+                "the patch would hold more than 512 MB of audio",
+                Limits {
+                    files: now.files,
+                    ..room
+                },
+            ),
+            (
+                "the patch's audio would need more than 1 GB of memory",
+                Limits {
+                    originals: now.originals,
+                    ..room
+                },
+            ),
+            (
+                "the patch would hold more than 30 minutes of audio",
+                Limits {
+                    micros: now.micros,
+                    ..room
+                },
+            ),
+            (
+                "the patch would have audio in more than 4,096 places",
+                Limits {
+                    places: now.places,
+                    ..room
+                },
+            ),
+        ][case];
+        app.session.audio.store.limits = limits;
+        app.undo();
+        let said = format!("Undo: delete Test Data, without its audio ({why})");
+        assert_eq!(app.alerts.status(), said);
+        let copy = dir.join("Copy.ron");
+        assert!(app.write_to(copy.clone()), "{}", app.alerts.status());
+
+        let mut opened = super::app();
+        opened.session.audio.store.limits = limits;
+        opened.open_path(&copy);
+        let _ = opened.send(AppMessage::Tick);
+        assert_eq!(opened.session.document.file(), Some(&*copy), "{why}");
+        assert_eq!(buffer(&opened, ModuleId(6), 0), None);
+        assert_eq!(buffer(&opened, other, 0).unwrap().frames(), 57_600);
+
+        app.session.audio.store.limits = room;
+        app.redo();
+        app.undo();
+        assert_eq!(buffer(&app, ModuleId(6), 0).unwrap().frames(), 57_600, "{why}");
+    }
+}
+
+/// The file of audio that an undo left out stays while a step or the last copy holds the
+/// audio. The next save after that deletes it.
+#[test]
+fn the_file_of_audio_that_undo_left_out_stays() {
+    let dir = TempDir::new("undo-left-out-file");
+    let song = saved_song(&dir, "Song.ron");
+    let (mut app, _) = deleted_beside_another(&song);
+    hold_at_most(&mut app, 2.0, u64::MAX);
+    app.undo();
+    assert_eq!(buffer(&app, ModuleId(6), 0), None);
+    let file = song.with_file_name("Song.audio").join("a-6-audio.1.flac");
+    let mut other = None;
+    for _ in 0..2 {
+        assert!(app.write_to(song.clone()), "{}", app.alerts.status());
+        assert!(file.is_file(), "a step holds its audio");
+        other = Some(listing(&dir.join("Song.audio")));
+    }
+    assert_eq!(other.unwrap().len(), 2, "and the other module has its own");
+    // Memory drops the audio from the step, which then names the file.
+    limit(&mut app, 0);
+    assert!(app.write_to(song.clone()), "{}", app.alerts.status());
+    assert!(file.is_file(), "a step names it");
+    app.session.edits.history.clear();
+    assert!(app.write_to(song.clone()), "{}", app.alerts.status());
+    assert!(!file.exists());
+}
+
+/// The file of audio that an undo left out stays when the patch is opened again: a save
+/// deletes only what the open patch used, or wrote.
+#[test]
+fn a_file_that_nothing_names_stays_after_an_open() {
+    let dir = TempDir::new("undo-left-out-again");
+    let song = saved_song(&dir, "Song.ron");
+    let (mut app, _) = deleted_beside_another(&song);
+    hold_at_most(&mut app, 2.0, u64::MAX);
+    app.undo();
+    assert!(app.write_to(song.clone()), "{}", app.alerts.status());
+    let file = song.with_file_name("Song.audio").join("a-6-audio.1.flac");
+    let mut again = super::app();
+    for app in [&mut app, &mut again] {
+        app.replace(Source::Empty);
+        app.replace(Source::File(&song));
+        assert!(app.write_to(song.clone()), "{}", app.alerts.status());
+        assert!(file.is_file());
+    }
+}
+
 /// Of several sounds in one step, the first that fit come back, also after one
 /// that does not. The step keeps the others, and brings them back when it is
 /// gone over again with room.
