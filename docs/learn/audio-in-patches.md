@@ -103,7 +103,7 @@ So the number of minutes says little about memory, and the limits count memory i
 
 The size of a file says little too. What says it all is at the file's start: how many samples, how many channels, and at what rate. Three multiplications give the memory, and no sample has to be decoded. The app does this for each file before it opens a patch, and refuses a patch past a limit ([module data](../design/module-data.md#before-a-patch-opens)).
 
-Could a file lie there? If it states too little, the reader stops at what it states. If it states too much, the app only refuses too early. And when the file changes between the look and the load, what it states is no longer what was counted, so it stays silent.
+Could a file lie there? If it states too little, the reader stops at what it states. If it states too much, the app only refuses too early. And when the file changes between the look and the load, the app compares its size, rate, channels, bits, and number of samples with what the look found. When one of them differs, the file is not what was counted, so it stays silent. A file with new samples and all of these the same still loads, as it takes the memory that was counted.
 
 ## Why the limits are hard
 
@@ -113,7 +113,7 @@ So the app makes sure that the question never comes up. Every way that audio com
 
 A patch can still come from somewhere else, written by hand or by another program. The app looks at it before it opens, and refuses it past a limit. That refusal is only a safety net.
 
-One amount depends on the computer: the audio converted to the rate of the sound card. A patch must not open on one computer and fail on the next, so this audio is silent where it does not fit, and the status bar names it. The same patch plays whole on a computer at a lower rate.
+One amount depends on the computer: the audio converted to the rate of the sound card. A patch must not open on one computer and fail on the next, so this audio is silent where it does not fit, and the status bar names it. On a computer whose rate is no higher than the lowest rate of its audio, nothing in the same patch is silent.
 
 Audio too large for a patch is for a module that plays it from disk (the File streamer, MT-SAMPLE-08).
 
