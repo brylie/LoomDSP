@@ -1274,16 +1274,11 @@ impl Ui {
     /// the window, measured as the window draws it, in the order painted.
     #[cfg(test)]
     pub(crate) fn pane_text(&mut self) -> Vec<(String, Rect)> {
-        use loom_ui::paint::testing::Painted;
         let painted = self.view_text(View::Pane, &[]).expect("the Panel pane is open");
         let mut typesetter = self.text.borrow_mut();
-        let texts = painted.into_iter().filter_map(|painted| {
-            let (Painted::Text { text, run } | Painted::Spans { text, run, .. }) = painted else {
-                return None;
-            };
-            let size = typesetter.measure(&text, run.style, None);
-            Some((text, inked(&run, size)))
-        });
+        let texts = painted
+            .into_iter()
+            .filter_map(|painted| ink_of(&mut typesetter, painted, false));
         texts.collect()
     }
 
@@ -1292,16 +1287,11 @@ impl Ui {
     /// one that does not at its own. For tests that check a text stays
     /// inside what holds it.
     pub(crate) fn inked_texts(&mut self, layer: loom_ui::Layer) -> Vec<(String, Rect)> {
-        use loom_ui::paint::testing::Painted;
         let painted = self.painted(layer);
         let mut typesetter = self.text.borrow_mut();
-        let texts = painted.into_iter().filter_map(|painted| {
-            let (Painted::Text { text, run } | Painted::Spans { text, run, .. }) = painted else {
-                return None;
-            };
-            let size = typesetter.measure(&text, run.style, run.wrap.then_some(run.bounds.width));
-            Some((text, inked(&run, size)))
-        });
+        let texts = painted
+            .into_iter()
+            .filter_map(|painted| ink_of(&mut typesetter, painted, true));
         texts.collect()
     }
 
@@ -1458,6 +1448,31 @@ pub(crate) fn pressed(key: loom_ui_core::Key, modifiers: loom_ui_core::Modifiers
 /// A key press with no modifiers and no text, as the keyboard sends it.
 pub(crate) fn key_pressed(key: Key, repeat: bool) -> UiEvent {
     key_press(key, Modifiers::NONE, None, repeat)
+}
+
+/// A painted text and the box of its ink, measured as the window draws it:
+/// with its spans, whose weight and face change its width, and, when
+/// `wrapping` and the run wraps, at its box's width. `None` for what is
+/// not text.
+fn ink_of(
+    typesetter: &mut Typesetter,
+    painted: loom_ui::paint::testing::Painted,
+    wrapping: bool,
+) -> Option<(String, Rect)> {
+    use loom_ui::paint::testing::Painted;
+    use loom_ui_core::TextMeasure;
+    let (text, spans, run) = match painted {
+        Painted::Text { text, run } => (text, Vec::new(), run),
+        Painted::Spans { text, spans, run } => (text, spans, run),
+        _ => return None,
+    };
+    let wrap = (wrapping && run.wrap).then_some(run.bounds.width);
+    let size = if spans.is_empty() {
+        typesetter.measure(&text, run.style, wrap)
+    } else {
+        typesetter.measure_spans(&text, &spans, run.style, wrap)
+    };
+    Some((text, inked(&run, size)))
 }
 
 /// Where a run of `size` sits, from its anchor and how it is aligned.

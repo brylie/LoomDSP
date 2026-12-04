@@ -3472,3 +3472,45 @@ fn the_zoom_keys_work_from_a_focused_toolbar_button() {
     ui.tap(Key::Home, Modifiers::NONE);
     assert_eq!(ui.canvas().camera.zoom, 1.0, "Home is the toolbar's there");
 }
+
+/// A text drawn with spans is measured with them: a bold span is wider
+/// than the plain text, and the ink box is as wide as the window draws
+/// it, so a check that the text stays inside what holds it sees all of it.
+#[test]
+fn the_ink_of_a_text_with_spans_is_measured_with_its_spans() {
+    use loom_ui::paint::testing::Recorder;
+    use loom_ui::paint::{Align, Painter, TextRun, Vertical};
+    use loom_ui_core::{Rect, Size, Span, TextMeasure, TextStyle, Weight};
+    let style = crate::canvas::canvas_style();
+    let text = "Heavy words for a wide line";
+    let spans = [Span {
+        len: text.len(),
+        weight: Weight::Bold,
+        ..Span::default()
+    }];
+    let run = TextRun {
+        text,
+        anchor: Point::ORIGIN,
+        bounds: Size::ZERO,
+        align: Align::Left,
+        vertical: Vertical::Top,
+        style: TextStyle {
+            size: style.canvas.text.label,
+            line_height: style.type_scale.line_height,
+            weight: Weight::Regular,
+            tabular: false,
+        },
+        wrap: false,
+        colour: style.surfaces.text,
+        clip: Rect::new(Point::ORIGIN, Size::ZERO),
+    };
+    let mut recorder = Recorder::default();
+    recorder.text_spans(&run, &spans);
+    let painted = recorder.painted.pop().expect("the text");
+    let mut typesetter = Typesetter::new();
+    let plain = typesetter.measure(text, run.style, None).width;
+    let bold = typesetter.measure_spans(text, &spans, run.style, None).width;
+    assert!(bold > plain, "a bold span is wider: {bold} and {plain}");
+    let (_, ink) = ink_of(&mut typesetter, painted, true).expect("a text");
+    assert_eq!(ink.width, bold);
+}
