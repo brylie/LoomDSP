@@ -136,3 +136,16 @@ fn sizes_are_rounded_up() {
     let large = [999 * MB, 1_000 * MB, 1_000 * MB + 1, 1_450 * MB, 2 * GB];
     assert_eq!(large.map(memory_text), ["1 GB", "1 GB", "1.1 GB", "1.5 GB", "2 GB"]);
 }
+
+/// The amount line steps by 0.1 MB, up, so a patch that is not full never reads as
+/// full, and one past the limit never reads as within it.
+#[test]
+fn amounts_step_by_a_tenth_up() {
+    let files = [0, 1, MB, MB + 1, 9_200_000, 9_200_001, 10 * MB, 10 * MB + 1];
+    assert_eq!(
+        files.map(amount_text),
+        [
+            "0 MB", "0.1 MB", "1 MB", "1.1 MB", "9.2 MB", "9.3 MB", "10 MB", "10.1 MB"
+        ]
+    );
+}

@@ -11,7 +11,7 @@
 use crate::{App, undo};
 use loom_core::{AudioFile, Buffer, BufferSpec, LoomError, ModuleDescriptor, ModuleId, Samples, SlotData};
 use loom_host_desktop::audio_file::{
-    self, Amounts, Count, Limit, Limits, Load, LoadError, Loaded, Place, Seen, Sound, rate_text,
+    self, Amounts, Count, Limit, Limits, Load, LoadError, Loaded, Place, Seen, Sound, amount_text, rate_text, size_text,
 };
 use loom_host_desktop::audio_folder::{AudioStore, audio_limits};
 use loom_patch::data::name;
@@ -210,6 +210,9 @@ pub(crate) struct Audio {
     silent: HashSet<(ModuleId, usize)>,
     /// What was counted last.
     counted: Option<Counted>,
+    /// The state of the patch, and the bytes of its audio files then, for the
+    /// amount line (module-data.md, Limits).
+    amount: Option<((u64, u64, u64), u64)>,
     /// How often the audio was counted, for tests.
     #[cfg(test)]
     counts: usize,
@@ -538,6 +541,7 @@ impl App {
             return;
         }
         self.next_audio();
+        self.keep_audio_amount();
         self.session.audio.store.encoded().tidy();
         self.limit_undo_audio(self.session.audio.undo_limit);
     }
@@ -570,6 +574,35 @@ impl App {
         let rate = controller.config().sample_rate;
         let store = &self.session.audio.store;
         store.count(self.current_patch(), controller.registry(), rate)
+    }
+
+    /// The patch's audio files against their limit, as `3 MB of 10 MB`: in steps
+    /// of 0.1 MB, rounded up, and the limit in whole MB. With the bytes of the files.
+    /// As of the last message.
+    pub(crate) fn audio_amount(&self) -> (u64, String) {
+        let files = self.session.audio.amount.map_or(0, |(_, files)| files);
+        let limit = self.session.audio.store.limits.files;
+        (files, format!("{} of {}", amount_text(files), size_text(limit)))
+    }
+
+    /// Counts the bytes of the patch's audio files when the patch changed, for the
+    /// amount line. It uses the last count when that is of the same audio, and counts
+    /// with nothing else, so a job that runs leaves it current.
+    fn keep_audio_amount(&mut self) {
+        let controller = &self.session.controller;
+        let state = (self.generation, controller.revision(), controller.data_revision());
+        if self.session.audio.amount.is_some_and(|(seen, _)| seen == state) {
+            return;
+        }
+        let audible = self.audible();
+        let limits = self.session.audio.store.limits;
+        let known = self.session.audio.counted.as_ref();
+        let files = match known.filter(|known| known.audible == audible && known.limits == limits) {
+            Some(known) => known.count.amounts.files,
+            None if audible.places.is_empty() => 0,
+            None => Count::of(audible.places, &limits).amounts.files,
+        };
+        self.session.audio.amount = Some((state, files));
     }
 
     /// The audio that this build plays, with its places as [`AudioStore::places`] has

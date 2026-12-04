@@ -543,6 +543,9 @@ fn patch(rows: &PatchRows, authors: &str, looks: Looks) -> Element {
                 .access(Access::label(words.clone())),
         );
     }
+    if let Some(words) = &rows.audio {
+        parts.push(rows::audio_amount(words, looks.quiet));
+    }
     let info = Element::column(parts)
         .spacing(style::SPACE_GAP)
         .width(Length::FILL)

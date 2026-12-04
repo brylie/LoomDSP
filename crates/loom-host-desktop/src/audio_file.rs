@@ -33,8 +33,8 @@ pub use digest::Digest;
 use digest::Digesting;
 pub(crate) use digest::{CopyError, Summing, copy_same};
 pub use limits::{
-    Amounts, CONVERTED, FILES, GB, Limit, Limits, MB, ORIGINALS, PLACES, count_text, file_too_large, memory_text,
-    rate_text, size_text,
+    Amounts, CONVERTED, FILES, GB, Limit, Limits, MB, ORIGINALS, PLACES, amount_text, count_text, file_too_large,
+    memory_text, rate_text, size_text,
 };
 pub use look::{FileFacts, Looks, Named, Reading, Seen};
 

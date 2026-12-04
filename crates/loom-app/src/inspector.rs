@@ -336,6 +336,10 @@ pub struct ModuleRows {
     /// One row per data slot that holds audio, in descriptor order
     /// (module-data.md, Loading audio into a slot).
     pub buffers: Vec<BufferRow>,
+    /// Under the audio slots, the patch's audio files against their limit:
+    /// `Patch audio: 3 MB of 10 MB`, also at 0 MB. `None` with no audio slot
+    /// (module-data.md, Limits).
+    pub patch_audio: Option<String>,
     /// **Drives**: one group per output that drives at least one
     /// assignment. Empty shows no **Drives** section.
     pub drives: Vec<DrivesGroup>,
@@ -1541,6 +1545,8 @@ impl App {
                 self.param_row(&names, id, index, &spec, exposure, !exposed)
             })
             .collect();
+        let buffers = self.buffer_rows(node, ModuleId(id));
+        let patch_audio = (!buffers.is_empty()).then(|| format!("Patch audio: {}", self.audio_amount().1));
         Inspector::Module(ModuleRows {
             id,
             name: names.module(ModuleId(id)),
@@ -1603,7 +1609,8 @@ impl App {
                 })
                 .collect(),
             params,
-            buffers: self.buffer_rows(node, ModuleId(id)),
+            buffers,
+            patch_audio,
             drives: self.drives(&names, id),
             add: None,
         })

@@ -1,3 +1,4 @@
+mod amount;
 mod clipboard;
 mod drawn;
 mod encoded;

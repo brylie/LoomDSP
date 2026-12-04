@@ -171,6 +171,18 @@ pub fn size_text(bytes: u64) -> String {
     format!("{} MB", bytes.div_ceil(MB))
 }
 
+/// The size of the patch's audio files as the amount line says it, in steps of 0.1 MB:
+/// `9.2 MB`, `0.1 MB` for one byte, and `0 MB` for none. Rounded up, so audio past
+/// the limit never reads as within it. The step is finer than [`size_text`]'s, so
+/// a patch that is not full never reads as its limit.
+pub fn amount_text(bytes: u64) -> String {
+    let tenths = bytes.div_ceil(MB / 10);
+    match tenths % 10 {
+        0 => format!("{} MB", tenths / 10),
+        tenth => format!("{}.{tenth} MB", tenths / 10),
+    }
+}
+
 /// Memory as `about` says it: `690 MB`, and `1.5 GB`. Rounded up.
 pub fn memory_text(bytes: u64) -> String {
     let tens = bytes.div_ceil(10 * MB);

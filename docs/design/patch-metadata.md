@@ -62,7 +62,7 @@ Patch info is shown in the inspector when no module is selected, under the patch
 | Tags | Small chips | A text field: type a tag and press Enter or comma to add it. Leaving the field by any means adds what is typed too, except an overlay or a question that opens and takes the focus, which is not leaving: the field keeps its draft and gets the focus back when it closes. Escape drops it, as the inspector's value fields commit (Brylie's decision, 2026-11-25; [panel widgets](panel-widgets.md), Typing a value). Saving adds a tag still being typed, and a tag the rules refuse stops the save ([files](files.md#asking-before-losing-work)). Each chip has a remove button. |
 | Licence | The licence's short name and a one-line summary, with a link to the full text. "No licence stated" when empty. | A **Choose** button opens the licence chooser. An **Other** choice takes any SPDX expression. |
 
-Agreed, and not built yet: the size of the patch's audio files is a line under the fields: `Audio: 71 MB`. A patch with no audio has no such line. It counts as [module data](module-data.md#limits) does.
+Under the fields, a line gives the size of the patch's audio files against their limit: `Audio: 3.2 MB of 10 MB`. A patch with no audio has no such line. It counts and rounds as [module data](module-data.md#limits) says.
 
 ### Licence chooser
 
@@ -172,6 +172,7 @@ FR-SHARE-06, [#246](https://github.com/brylie/LoomDSP/issues/246).
 - [x] **Allows commercial use** matches `CC-BY-SA-4.0`, `MIT`, and `MIT OR CC-BY-NC-4.0`, and does not match `CC-BY-NC-4.0`, `MIT AND CC-BY-NC-4.0`, an unrecognised licence, or no licence.
 - [x] **Lets me change it** matches `CC-BY-NC-4.0` and `CC-BY-ND-4.0 OR MIT`, and does not match `CC-BY-ND-4.0`.
 - [x] **No licence stated** matches only patches without a `license` field.
+- [x] Patch info says `Audio: 0.1 MB of 10 MB` once a small file is loaded, and has no line with no audio (`audio_data/tests/amount.rs`: `the_audio_line_shows_the_amount_and_the_limit`).
 
 ## Out of scope
 

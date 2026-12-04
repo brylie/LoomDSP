@@ -120,6 +120,9 @@ pub(super) fn module(m: &ModuleRows, shown: Shown) -> Element {
         let rows = m.buffers.iter().map(|row| buffer_row(row, looks));
         parts.push(rows_column(rows, "data"));
     }
+    if let Some(words) = &m.patch_audio {
+        parts.push(audio_amount(words, looks.quiet));
+    }
     if let Some(add) = &m.add {
         parts.push(super::chooser::view(add, looks));
     }
@@ -130,6 +133,18 @@ pub(super) fn module(m: &ModuleRows, shown: Shown) -> Element {
         parts.push(ports(m, looks));
     }
     col(parts).spacing(style::SPACE_GAP).width(Length::FILL)
+}
+
+/// The patch's audio files against their limit (`audio_amount`), as
+/// `Audio: 3 MB of 10 MB` in patch info and `Patch audio: 3 MB of 10 MB` under
+/// a module's audio slots: quiet small text, read where a screen reader
+/// reaches it (module-data.md, Limits). `quiet` is the quiet text colour.
+pub(super) fn audio_amount(words: &str, quiet: Color) -> Element {
+    const WHAT: &str = "The size of the patch's audio files, and the most a patch can hold.";
+    small(words, quiet)
+        .hover_text(WHAT)
+        .key("audio_amount")
+        .access(Access::label(words.to_string()).description(WHAT))
 }
 
 /// A column of rows keyed `key`, so each row's ID is `…/<key>/<name>`.

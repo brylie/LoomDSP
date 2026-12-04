@@ -188,6 +188,9 @@ pub struct PatchRows {
     /// **Includes parts by**: authors of sub-patches who are not the
     /// patch's own (Credit for parts).
     pub parts_by: Vec<String>,
+    /// The patch's audio files against their limit, as `Audio: 3 MB of 10 MB`.
+    /// `None` for a patch with no audio (patch-metadata.md, Patch info).
+    pub audio: Option<String>,
 }
 
 impl App {
@@ -201,6 +204,7 @@ impl App {
             Licence::Unrecognised(written) => (Some(format!("\"{written}\" is kept as written.")), None),
             Licence::Known(known) => (Some(known.summary.clone()), known.url.clone()),
         };
+        let (files, amount) = self.audio_amount();
         PatchRows {
             name: self.patch_name(),
             authors: info.authors.clone(),
@@ -214,6 +218,7 @@ impl App {
                 .into_iter()
                 .filter(|name| !metadata::has_author(&info.authors, name))
                 .collect(),
+            audio: (files > 0).then(|| format!("Audio: {amount}")),
         }
     }
 
