@@ -170,7 +170,8 @@ fn large_audio_is_asked_about() {
     let memory = 2 * FULL as u64 * 4;
     assert_eq!(ask(2 * size, memory), None);
     let needs = ask(2 * size - 1, memory).unwrap();
-    assert_eq!(needs, ask(2 * size, memory - 1).unwrap());
+    let of_memory = ask(2 * size, memory - 1).unwrap();
+    assert_eq!((needs.amounts, needs.silent), (of_memory.amounts, of_memory.silent));
     assert_eq!((needs.amounts.files, needs.amounts.originals), (2 * size, memory));
     assert_eq!((needs.amounts.places, needs.silent), (2, 0));
     assert_eq!(asked(home.read().look_now().decide(&registry(), RATE)), None);

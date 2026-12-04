@@ -117,6 +117,25 @@ pub fn rate_text(rate: f32) -> String {
     format!("{khz} kHz")
 }
 
+/// The size of audio files, as `71 MB`. Rounded up, so audio past a limit never reads as
+/// the limit.
+pub fn size_text(bytes: u64) -> String {
+    format!("{} MB", bytes.div_ceil(MB))
+}
+
+/// Memory as `about` says it: `690 MB`, and `1.5 GB`. Rounded up.
+pub fn memory_text(bytes: u64) -> String {
+    let tens = bytes.div_ceil(10 * MB);
+    if tens < 100 {
+        return format!("{} MB", tens * 10);
+    }
+    let tenths = bytes.div_ceil(100 * MB);
+    match tenths % 10 {
+        0 => format!("{} GB", tenths / 10),
+        tenth => format!("{}.{tenth} GB", tenths / 10),
+    }
+}
+
 /// How much audio there is. Amounts that are too large for the numbers stay at
 /// the largest number, so they are past every limit.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

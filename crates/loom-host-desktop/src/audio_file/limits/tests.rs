@@ -97,3 +97,20 @@ fn each_limit_has_its_words() {
     );
     assert_eq!(rate_text(44_100.0), "44.1 kHz");
 }
+
+/// Sizes are rounded up, so what is past a limit never reads as the limit.
+#[test]
+fn sizes_are_rounded_up() {
+    let files = [0, 1, 64 * MB, 64 * MB + 200_000, 71 * MB, 512 * MB];
+    assert_eq!(
+        files.map(size_text),
+        ["0 MB", "1 MB", "64 MB", "65 MB", "71 MB", "512 MB"]
+    );
+    let memory = [0, 1, 512 * MB, 513 * MB, 690 * MB, 990 * MB];
+    assert_eq!(
+        memory.map(memory_text),
+        ["0 MB", "10 MB", "520 MB", "520 MB", "690 MB", "990 MB"]
+    );
+    let large = [999 * MB, 1_000 * MB, 1_000 * MB + 1, 1_450 * MB, 2 * GB];
+    assert_eq!(large.map(memory_text), ["1 GB", "1 GB", "1.1 GB", "1.5 GB", "2 GB"]);
+}

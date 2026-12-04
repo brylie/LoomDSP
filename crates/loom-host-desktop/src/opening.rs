@@ -19,6 +19,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+mod needs;
+pub use needs::Needs;
+
 /// The words after `Could not open "Song.ron": ` for a look without an end.
 pub const TOO_LONG: &str = "checking its audio took too long";
 
@@ -185,31 +188,6 @@ pub struct Looked {
     looks: Looks,
 }
 
-/// What a patch needs, as the player is asked about it.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Needs {
-    /// Its audio. Converted audio without room is not in it.
-    pub amounts: Amounts,
-    /// How many files are silent.
-    pub silent: usize,
-    /// The engine's rate, in Hz.
-    pub rate: f32,
-}
-
-impl Needs {
-    /// Whether the player is asked about it.
-    fn asks(&self, limits: &Limits) -> bool {
-        self.amounts.asks(limits) || self.silent > 0
-    }
-
-    /// Whether some of it is more than in `other`.
-    fn is_more_than(&self, other: &Self) -> bool {
-        self.amounts.files > other.amounts.files
-            || self.amounts.memory() > other.amounts.memory()
-            || self.silent > other.silent
-    }
-}
-
 /// What a patch, or a library item, brings with the items it links.
 pub struct Added {
     /// The patch, with the newest copy of each item that it takes.
@@ -346,11 +324,12 @@ impl Looked {
             },
             silent: stored.silent_sounds.max(taken.silent_sounds),
             rate,
+            limits,
         };
         if let Some(limit) = needs.amounts.past(&limits) {
             return Err(limit);
         }
-        let asks = needs.asks(&limits) && yes.is_none_or(|yes| needs.is_more_than(&yes));
+        let asks = needs.asks() && yes.is_none_or(|yes| needs.is_more_than(&yes));
         let opening = Opening {
             looked: self,
             needs,
