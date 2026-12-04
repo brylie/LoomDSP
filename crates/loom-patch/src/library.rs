@@ -563,9 +563,9 @@ fn refresh_table(
         if same && !file.has_data() {
             continue;
         }
-        // The old copy's nested definitions go with it; the fresh ones
-        // come in under keys the table does not use.
-        for nested in reachable_keys(old, &patch.subpatches) {
+        // The nested definitions that only the old copy uses go with it; the
+        // fresh ones come in under keys the table does not use.
+        for nested in own_keys(old, &patch.subpatches, &users(patch)) {
             patch.subpatches.remove(&nested);
         }
         let mut nested = file.subpatches;
@@ -853,6 +853,54 @@ pub fn live_definition_keys(root: &SubPatch, table: &BTreeMap<String, SubPatch>)
     definition_keys(root, table, false)
 }
 
+/// The definitions that a module names itself, with those of its held parts or without.
+fn used_by(module: &PatchModule, include_held: bool) -> impl Iterator<Item = &String> {
+    let slot = module.slot.iter().filter(move |_| include_held);
+    let held = slot.flat_map(|slot| slot.held.keys()).filter_map(|key| match key {
+        crate::PartKey::SubPatch(key) => Some(key),
+        crate::PartKey::Module(_) => None,
+    });
+    module.subpatch.iter().chain(held)
+}
+
+/// The definitions that `modules` name themselves.
+fn used_in(modules: &[PatchModule]) -> BTreeSet<&String> {
+    modules.iter().flat_map(|module| used_by(module, true)).collect()
+}
+
+/// How many definitions of `patch` use each one, its top level included.
+fn users(patch: &Patch) -> BTreeMap<String, usize> {
+    let mut users = BTreeMap::new();
+    let levels = patch.subpatches.values().map(|definition| &definition.modules);
+    for modules in levels.chain([&patch.modules]) {
+        for key in used_in(modules) {
+            *users.entry(key.clone()).or_default() += 1;
+        }
+    }
+    users
+}
+
+/// The nested definitions that only `root` uses, at any depth, and that so go with
+/// it. `users` is of the patch they are in.
+fn own_keys(root: &SubPatch, table: &BTreeMap<String, SubPatch>, users: &BTreeMap<String, usize>) -> Vec<String> {
+    let mut found: BTreeMap<&String, usize> = BTreeMap::new();
+    let mut own = Vec::new();
+    let mut pending = vec![root];
+    while let Some(definition) = pending.pop() {
+        for key in used_in(&definition.modules) {
+            let found = found.entry(key).or_default();
+            *found += 1;
+            if users.get(key) == Some(found)
+                && let Some(nested) = table.get(key)
+            {
+                own.push(key.clone());
+                pending.push(nested);
+            }
+        }
+    }
+    own
+}
+
 /// Walks the definition table, visiting a key at most once.
 fn definition_keys(root: &SubPatch, table: &BTreeMap<String, SubPatch>, include_held: bool) -> Vec<String> {
     let mut found = Vec::new();
@@ -862,16 +910,7 @@ fn definition_keys(root: &SubPatch, table: &BTreeMap<String, SubPatch>, include_
         instances.sort_by_key(|m| m.id);
         // Depth first: the last pushed is visited next.
         for module in instances.iter().rev() {
-            let held = module
-                .slot
-                .iter()
-                .filter(|_| include_held)
-                .flat_map(|slot| slot.held.keys())
-                .filter_map(|key| match key {
-                    crate::PartKey::SubPatch(key) => Some(key),
-                    crate::PartKey::Module(_) => None,
-                });
-            for key in module.subpatch.iter().chain(held) {
+            for key in used_by(module, include_held) {
                 if !found.contains(key)
                     && let Some(nested) = table.get(key)
                 {

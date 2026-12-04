@@ -1109,6 +1109,43 @@ fn a_refresh_settles_the_front_panel() {
     assert_eq!(names, ["Peak"]);
 }
 
+/// Two linked sub-patches can use one nested sub-patch. When one of them is replaced,
+/// the nested one stays for the other. When both are, it goes.
+#[test]
+fn a_refresh_leaves_what_another_sub_patch_uses() {
+    let copy = |name: &str, gain: f32| {
+        format!(
+            "\"{name}\": SubPatch(metadata: Metadata(name: \"{name}\"), library: Some(\"{name}.ron\"), modules: [\
+             (id: 1, kind: \"loom.struct.subpatch@1\", subpatch: Some(\"shared\")), \
+             (id: 2, kind: \"loom.math.mul@1\", params: {{\"gain\": {gain}}})])"
+        )
+    };
+    let text = format!(
+        "Patch(version: 1, subpatches: {{{}, {}, \"shared\": SubPatch(metadata: Metadata(name: \"Shared\"), \
+         modules: [(id: 1, kind: \"loom.osc.sine@1\")])}}, modules: [\
+         (id: 1, kind: \"loom.struct.subpatch@1\", subpatch: Some(\"a\")), \
+         (id: 2, kind: \"loom.struct.subpatch@1\", subpatch: Some(\"b\"))])",
+        copy("a", 0.5),
+        copy("b", 0.5)
+    );
+    let item = |name: &str| {
+        format!(
+            "Patch(version: 1, metadata: Metadata(name: \"{name}\"), modules: [\
+             (id: 2, kind: \"loom.math.mul@1\", params: {{\"gain\": 0.25}})])"
+        )
+    };
+    let refreshed = |names: &[&str]| {
+        let mut linked = patch(&text);
+        let items: Vec<(String, String)> = names.iter().map(|name| (format!("{name}.ron"), item(name))).collect();
+        let items: Vec<(&str, &str)> = items.iter().map(|(path, text)| (&**path, &**text)).collect();
+        linked.refresh_linked(&library(&items), &registry());
+        linked.subpatches.into_keys().collect::<Vec<String>>()
+    };
+    assert_eq!(refreshed(&["a"]), ["a", "b", "shared"]);
+    assert_eq!(refreshed(&["b"]), ["a", "b", "shared"]);
+    assert_eq!(refreshed(&["a", "b"]), ["a", "b"]);
+}
+
 /// A library whose items have audio files, of which some are there.
 struct WithAudio(BTreeMap<String, Patch>, bool);
 
