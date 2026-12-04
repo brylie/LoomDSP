@@ -413,6 +413,25 @@ fn a_file_that_does_not_say_its_length_is_counted_up_to_the_room() {
     assert_eq!(take(u64::MAX), Ok(8_000));
     assert_eq!(take(32_000), Ok(8_000));
     assert_eq!(take(31_999), Err(LoadError::NoRoom(Limit::Memory)));
+
+    // A slot of frames counts a whole frame past the room, so a file it would keep
+    // more of is refused, not cut to the room. One that fits is kept.
+    let take = |path: &Path, originals: u64| {
+        let mut load = load_for(slot(1, 2.0, Some(64)), 8_000.0);
+        load.room = Amounts {
+            originals,
+            ..Amounts::ALL
+        };
+        load_chosen(path, &load).map(|loaded| loaded.buffer.frames())
+    };
+    assert_eq!(take(&path, 400), Err(LoadError::NoRoom(Limit::Memory)));
+    let short = dir.path().join("b.flac");
+    write_flac(&short, 8_000, &[16_384; 102]);
+    let mut bytes = fs::read(&short).unwrap();
+    bytes[21] &= 0xf0;
+    bytes[22..26].fill(0);
+    fs::write(&short, bytes).unwrap();
+    assert_eq!(take(&short, 400), Ok(64));
 }
 
 /// A file with more than two channels is refused, and so is one whose checksum

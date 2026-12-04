@@ -509,11 +509,17 @@ fn frames_to_read(facts: &Facts, in_file: u64, limits: &BufferSpec) -> Result<(u
 }
 
 /// The most frames that the room left in memory for originals can take. It errs high
-/// by a frame, so a file that fits is never counted short.
+/// by a frame, or for a slot of frames by up to one of those, so a file that fits is
+/// never counted short and one that does not is never cut to fit.
 fn frames_with_room(facts: &Facts, load: &Load<'_>) -> u64 {
     let channels = facts.channels.min(load.limits.channels).max(1) as u64;
     let memory = load.room.originals / (channels * size_of::<f32>() as u64);
-    memory.saturating_add(1)
+    let frames = memory.saturating_add(1);
+    // A slot keeps whole frames: past the room means a whole frame past it.
+    load.limits.frame_length.map_or(frames, |length| {
+        let length = u64::from(length.max(1));
+        frames.div_ceil(length).saturating_mul(length)
+    })
 }
 
 /// Checks that the patch has room for this much audio.
