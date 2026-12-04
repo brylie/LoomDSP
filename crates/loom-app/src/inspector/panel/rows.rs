@@ -140,7 +140,7 @@ pub(super) fn module(m: &ModuleRows, shown: Shown) -> Element {
 /// a module's audio slots: quiet small text, read where a screen reader
 /// reaches it (module-data.md, Limits). `quiet` is the quiet text colour.
 pub(super) fn audio_amount(words: &str, quiet: Color) -> Element {
-    const WHAT: &str = "The size of the patch's audio files, and the most a patch can hold.";
+    const WHAT: &str = "The patch's audio, as its limit counts it, and the most a patch can hold.";
     small(words, quiet)
         .hover_text(WHAT)
         .key("audio_amount")

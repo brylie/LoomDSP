@@ -210,9 +210,9 @@ pub(crate) struct Audio {
     silent: HashSet<(ModuleId, usize)>,
     /// What was counted last.
     counted: Option<Counted>,
-    /// The audio of the patch, and the bytes of its files, for the amount line
-    /// (module-data.md, Limits).
-    amount: Option<(Audible, u64)>,
+    /// What the amount line was counted for, and the bytes of the patch's audio
+    /// files then (module-data.md, Limits).
+    amount: Option<(AmountKey, u64)>,
     /// How often the audio was counted, for tests.
     #[cfg(test)]
     counts: usize,
@@ -230,6 +230,12 @@ struct Audible {
     /// The slots that have it, stack copies too.
     slots: Vec<(ModuleId, usize)>,
 }
+
+/// What the amount line depends on, each read without a walk of the patch: the
+/// engine's generation, the graph's revision and data revision, what the store
+/// learned of files, and the limits. A held part, a fade, or a library item changes
+/// the graph too when it changes the patch's audio.
+type AmountKey = (u64, u64, u64, u64, Limits);
 
 /// Audio that was counted.
 #[derive(Debug)]
@@ -588,24 +594,31 @@ impl App {
         (files, format!("{} of {}", amount_text(files), size_text(limit)))
     }
 
-    /// Counts the bytes of the patch's audio files for the amount line, when its
-    /// places changed. A place holds the size of its file, so what a save or an
-    /// encoding learns of a file counts too, with no edit. It uses the last count
-    /// when that is of the same audio, and counts with nothing else, so a job that
-    /// runs leaves it current.
+    /// Counts the bytes of the patch's audio files for the amount line, when what
+    /// they depend on changed: the patch, or what the store learned of a file's size,
+    /// as a save or an encoding learns it with no edit. Most messages change neither,
+    /// and cost a comparison. It uses the last count when that is of the same audio,
+    /// and counts with nothing else, so a job that runs leaves it current.
     fn keep_audio_amount(&mut self) {
-        let audible = self.audible();
-        if self
-            .session
-            .audio
-            .amount
-            .as_ref()
-            .is_some_and(|(seen, _)| *seen == audible)
-        {
+        let key = self.amount_key();
+        if self.session.audio.amount.as_ref().is_some_and(|(seen, _)| *seen == key) {
             return;
         }
-        let files = self.audio_files(&audible);
-        self.session.audio.amount = Some((audible, files));
+        let files = self.audio_files(&self.audible());
+        self.session.audio.amount = Some((key, files));
+    }
+
+    /// What the amount line depends on now.
+    fn amount_key(&self) -> AmountKey {
+        let controller = &self.session.controller;
+        let store = &self.session.audio.store;
+        (
+            self.generation,
+            controller.revision(),
+            controller.data_revision(),
+            store.learned(),
+            store.limits,
+        )
     }
 
     /// The bytes of the files of `audible`: from the last count when that is of the

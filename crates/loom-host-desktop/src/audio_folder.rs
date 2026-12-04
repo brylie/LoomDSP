@@ -94,6 +94,8 @@ pub struct AudioStore {
     pub looks: Looks,
     /// How much audio the patch may hold.
     pub limits: Limits,
+    /// How often the store may have learned more of a file's size.
+    learned: u64,
     /// Makes every new file fail.
     #[cfg(test)]
     fault: Option<AudioProblem>,
@@ -358,6 +360,7 @@ impl AudioStore {
     /// Notes the file `buffer` was loaded from, when a patch names that file. A
     /// file that holds exactly that audio has a digest.
     pub fn loaded(&mut self, buffer: &Buffer, path: &Path, stamp: Option<Stamp>, digest: Option<Digest>) {
+        self.learned += 1;
         let as_named = path;
         let path = file_as_spelled(path);
         if let Some(digest) = digest {
@@ -379,7 +382,16 @@ impl AudioStore {
         let path = file_as_spelled(path);
         if self.named.get(&place) != Some(&path) && self.on_disk(buffer, &path).is_some() {
             self.named.insert(place, path);
+            self.learned += 1;
         }
+    }
+
+    /// A number that goes up whenever the store may know more of the size of a
+    /// file: the sizes [`AudioStore::size_at`] gives, from a load, a save, or an
+    /// encoding. Reads nothing. `looks`, which the app may add to, is not counted:
+    /// it adds only with the patch's own change.
+    pub fn learned(&self) -> u64 {
+        self.learned.wrapping_add(self.encoded.changes())
     }
 
     /// The file at `path`, when it is known for `buffer`.
@@ -554,6 +566,7 @@ impl AudioStore {
 
     /// Notes that `path` holds `source`.
     fn remember(&mut self, source: &Arc<Samples>, path: PathBuf, stamp: Stamp) {
+        self.learned += 1;
         self.files.retain(|_, (audio, _)| audio.strong_count() > 0);
         let key = Arc::as_ptr(source).addr();
         let (_, files) = self
@@ -625,6 +638,7 @@ impl AudioStore {
     /// Learns which files hold which audio from `other`. It may clean up none of
     /// those files.
     pub fn learn(&mut self, other: &Self) {
+        self.learned += 1;
         for (audio, files) in other.files.values() {
             let Some(audio) = audio.upgrade() else { continue };
             for file in files {
@@ -644,6 +658,8 @@ impl AudioStore {
 
     /// A save to `target`, as it starts.
     fn saving(&mut self, target: &Path, purpose: Purpose, ready: Ready) -> Saving<'_> {
+        // What a save names and writes changes what is known of files.
+        self.learned += 1;
         let parent = folder_of(target);
         let mut own = folder_name(target);
         let folder = as_spelled(&parent.join(&own));

@@ -12,6 +12,7 @@ use loom_codecs::flac::{Format, Writer};
 use loom_core::{Buffer, Samples};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 #[cfg(test)]
@@ -76,9 +77,10 @@ struct Entry {
 type Held = HashMap<usize, Entry>;
 
 /// The encoded form of audio in memory: the bytes that no save of a patch has
-/// written yet, and the files that hold it. A copy of it is the same store.
+/// written yet, and the files that hold it. A copy of it is the same store. With
+/// how often what it holds changed.
 #[derive(Debug, Clone, Default)]
-pub struct EncodedAudio(Arc<Mutex<Held>>);
+pub struct EncodedAudio(Arc<Mutex<Held>>, Arc<AtomicU64>);
 
 impl EncodedAudio {
     /// What is held. A panic elsewhere leaves it whole: each change is one call.
@@ -89,6 +91,18 @@ impl EncodedAudio {
     /// Keeps `bytes`, the file of `source`.
     pub fn put(&self, source: &Arc<Samples>, bytes: Arc<Encoded>) {
         Self::entry(&mut self.held(), source).bytes = Some(bytes);
+        self.changed();
+    }
+
+    /// How often what it holds changed: a number that goes up with each change, also
+    /// one that another copy or thread made.
+    pub fn changes(&self) -> u64 {
+        self.1.load(Ordering::Relaxed)
+    }
+
+    /// Notes a change.
+    fn changed(&self) {
+        self.1.fetch_add(1, Ordering::Relaxed);
     }
 
     /// Notes that the file at `path`, with this digest, holds exactly `source`.
@@ -100,6 +114,8 @@ impl EncodedAudio {
             path: path.to_path_buf(),
             digest,
         });
+        drop(held);
+        self.changed();
     }
 
     /// The entry of `source` in `held`, made when there is none.
@@ -138,11 +154,19 @@ impl EncodedAudio {
         if let Some(entry) = self.held().get_mut(&Arc::as_ptr(source).addr()) {
             entry.bytes = None;
         }
+        self.changed();
     }
 
     /// Lets what is held of audio that is gone go.
     pub fn tidy(&self) {
-        self.held().retain(|_, entry| entry.audio.strong_count() > 0);
+        let mut held = self.held();
+        let before = held.len();
+        held.retain(|_, entry| entry.audio.strong_count() > 0);
+        let gone = held.len() != before;
+        drop(held);
+        if gone {
+            self.changed();
+        }
     }
 }
 

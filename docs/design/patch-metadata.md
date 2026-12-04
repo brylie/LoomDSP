@@ -62,7 +62,7 @@ Patch info is shown in the inspector when no module is selected, under the patch
 | Tags | Small chips | A text field: type a tag and press Enter or comma to add it. Leaving the field by any means adds what is typed too, except an overlay or a question that opens and takes the focus, which is not leaving: the field keeps its draft and gets the focus back when it closes. Escape drops it, as the inspector's value fields commit (Brylie's decision, 2026-11-25; [panel widgets](panel-widgets.md), Typing a value). Saving adds a tag still being typed, and a tag the rules refuse stops the save ([files](files.md#asking-before-losing-work)). Each chip has a remove button. |
 | Licence | The licence's short name and a one-line summary, with a link to the full text. "No licence stated" when empty. | A **Choose** button opens the licence chooser. An **Other** choice takes any SPDX expression. |
 
-Under the fields, a line gives the size of the patch's audio files against their limit: `Audio: 3.2 MB of 10 MB`. A patch with no audio has no such line. It counts and rounds as [module data](module-data.md#limits) says.
+Under the fields, a line gives the patch's audio, as its limit counts it, against that limit: `Audio: 3.2 MB of 10 MB`. A patch with no audio has no such line. It counts and rounds as [module data](module-data.md#limits) says.
 
 ### Licence chooser
 

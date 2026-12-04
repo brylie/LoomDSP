@@ -85,7 +85,7 @@ fn a_screen_reader_hears_the_amount() {
     load(&mut app, module, 0, &kick(&dir));
     let mut ui = Ui::with_app(app);
     ui.redraw();
-    let what = "The size of the patch's audio files, and the most a patch can hold.";
+    let what = "The patch's audio, as its limit counts it, and the most a patch can hold.";
     let heard = |ui: &mut Ui, id: loom_ui_core::UiId| {
         let tree = ui.a11y_tree();
         let node = tree.node_by_id(&id);
