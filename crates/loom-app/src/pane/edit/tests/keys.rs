@@ -189,7 +189,7 @@ fn delete_and_backspace() {
         let before = steps(&ui);
         tap(&mut ui, key, Modifiers::NONE);
         assert_eq!(said(&ui), ["Gate, button", "Wave, scope", "Resonance, knob"]);
-        assert_eq!(status(&ui), "1 control, 1 label and 1 frame removed from the panel");
+        assert_eq!(status(&ui), "Removed from the panel: 1 control, 1 label, 1 frame.");
         assert_eq!(steps(&ui), before + 1);
         assert_eq!(focused(&mut ui), "Wave, scope", "the one before, since it was the last");
         ui.send(Message::Undo);
@@ -199,7 +199,7 @@ fn delete_and_backspace() {
         tab_to(&mut ui, "Wave, scope");
         tap(&mut ui, key, Modifiers::NONE);
         assert_eq!(said(&ui).len(), 5);
-        assert_eq!(status(&ui), "1 control removed from the panel");
+        assert_eq!(status(&ui), "Removed from the panel: 1 control.");
     }
 }
 

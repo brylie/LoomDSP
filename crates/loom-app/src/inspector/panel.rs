@@ -364,6 +364,16 @@ fn panel_item(rows: &crate::pane::edit::inspect::ItemRows, looks: Looks) -> Elem
         .key("heading")
         .access(Access::label(rows.heading.clone()));
     let mut parts = vec![heading];
+    if let Some(line) = &rows.line {
+        parts.push(
+            Element::text(line.clone(), style::BODY_TEXT)
+                .colour(looks.quiet)
+                .wrap()
+                .width(Length::FILL)
+                .key("exposed_as")
+                .access(Access::label(line.clone())),
+        );
+    }
     if let Some(row) = &rows.field {
         parts.push(Element::text(row.label, style::BODY_TEXT).colour(looks.quiet));
         let mut access = Access::new(Role::TextInput, row.label);

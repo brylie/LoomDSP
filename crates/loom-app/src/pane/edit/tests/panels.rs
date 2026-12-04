@@ -116,7 +116,10 @@ fn removing_a_widget_says_what_moved_to_fit() {
     tab_to(&mut ui, "Lit, light");
     tap(&mut ui, Key::Space, Modifiers::NONE);
     tap(&mut ui, Key::Delete, Modifiers::NONE);
-    assert_eq!(status(&ui), "1 control removed from the panel. 1 control moved to fit.");
+    assert_eq!(
+        status(&ui),
+        "Removed from the panel: 1 control. 1 control moved to fit."
+    );
     let (_, row, ..) = area(&ui, "Low, knob");
     assert!(row < 64, "row {row}");
     let panel = saved(&ui).expect("a designed panel");

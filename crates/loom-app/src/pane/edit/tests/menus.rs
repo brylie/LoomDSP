@@ -262,7 +262,7 @@ fn the_commands_of_arrange() {
     arrange(&mut ui);
     ui.click_text("Reset to automatic layout");
     let _ = ui.redraw();
-    assert_eq!(status(&ui), "The panel is automatic.");
+    assert_eq!(status(&ui), "Panel is automatic again.");
     assert_eq!(
         (steps(&ui), step_name(&ui)),
         (now + 1, "reset panel layout".to_string())
@@ -338,7 +338,7 @@ fn an_items_menu_acts_on_its_item() {
     assert_eq!(names(&mut ui), ["Group", "Delete", "Remove from selection"]);
     ui.click_text("Delete");
     let _ = ui.redraw();
-    assert_eq!(status(&ui), "2 controls removed from the panel");
+    assert_eq!(status(&ui), "Removed from the panel: 2 controls.");
     ui.send(Message::Undo);
     let _ = ui.redraw();
     pick(&mut ui, "Cutoff, knob");
@@ -360,7 +360,7 @@ fn an_items_menu_acts_on_its_item() {
     menu_of(&mut ui, "Gate, button");
     ui.click_text("Unexpose");
     let _ = ui.redraw();
-    assert_eq!(status(&ui), "1 control removed from the panel");
+    assert_eq!(status(&ui), "Removed from the panel: 1 control.");
     assert!(said(&ui).contains(&"Cutoff, knob".to_string()));
     assert!(!said(&ui).contains(&"Gate, button".to_string()));
 }
@@ -393,7 +393,7 @@ fn show_as_is_a_group_of_radios() {
     let before = steps(&ui);
     ui.click_text("Number");
     let _ = ui.redraw();
-    assert_eq!(status(&ui), "Cutoff, number");
+    assert_eq!(status(&ui), "Cutoff is now a number.");
     assert_eq!(
         (steps(&ui), step_name(&ui)),
         (before + 1, "show Cutoff as number".to_string())
@@ -403,7 +403,7 @@ fn show_as_is_a_group_of_radios() {
     menu_of(&mut ui, "Resonance, knob");
     ui.click_text("Fader");
     let _ = ui.redraw();
-    assert_eq!(status(&ui), "Resonance, fader");
+    assert_eq!(status(&ui), "Resonance is now a fader.");
     let now = area(&ui, "Resonance, fader");
     assert_eq!((now.0, now.1), (5, 2), "at its corner");
     // A momentary button can be nothing else: it has no group.

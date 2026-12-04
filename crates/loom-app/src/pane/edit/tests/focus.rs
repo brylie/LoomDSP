@@ -123,7 +123,7 @@ fn the_focus_after_group_and_ungroup() {
     assert_eq!(focused(&mut ui), "Group, frame");
     assert_eq!(selected(&ui), ["Group, frame"]);
     command(&mut ui, Command::Ungroup);
-    assert_eq!(status(&ui), "1 frame removed from the panel");
+    assert_eq!(status(&ui), "Ungrouped: 1 frame removed, its controls kept.");
     assert_eq!(focused(&mut ui), "Gate, button", "what it held");
     assert_eq!(said(&ui).len(), 6);
 }

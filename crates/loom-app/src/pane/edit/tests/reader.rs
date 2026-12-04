@@ -129,7 +129,7 @@ fn actions_alone_arrange_the_panel() {
     assert_eq!(listener.hears(&mut ui), [said]);
     menu_of(&mut ui, "Wave, scope");
     choose(&mut ui, "Unexpose");
-    assert_eq!(listener.hears(&mut ui), ["1 control removed from the panel"]);
+    assert_eq!(listener.hears(&mut ui), ["Removed from the panel: 1 control."]);
 }
 
 /// What Edit says as it is turned on and off, and after a move, is spoken

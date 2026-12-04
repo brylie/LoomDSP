@@ -24,7 +24,8 @@ fn field(ui: &mut Ui) -> UiId {
 }
 
 /// Each kind of item has its heading, and a label and a frame their field. A
-/// widget has its heading alone. Several are counted, every one of them.
+/// widget has a line that says its exposed name, also where a caption hides
+/// it. Several are counted, every one of them.
 #[test]
 fn headings_say_where_the_item_is() {
     let mut ui = arranged();
@@ -45,6 +46,17 @@ fn headings_say_where_the_item_is() {
         assert_eq!(rows(&ui), (heading.to_string(), field));
         assert!(ui.text(heading).is_some(), "{heading} is drawn");
         assert!(ui.a11y_tree().names().contains(&heading.to_string()));
+    }
+    let captioned = PANEL.replace(r#"bind: "Cutoff")"#, r#"bind: "Cutoff", caption: Some("Bright"))"#);
+    let mut captioned = open(&with_panel(&patch(false), &captioned));
+    turn_on(&mut captioned);
+    pick(&mut captioned, "Bright, knob");
+    for line in ["Panel item: Bright (knob)", "Exposed as Cutoff"] {
+        assert!(captioned.text(line).is_some(), "{line} is drawn");
+        let tree = captioned.a11y_tree();
+        let parts = tree.parts_under(&inspector_id()).into_iter();
+        let mut words = parts.map(|id| tree.node_by_id(&id).value().map(str::to_string));
+        assert!(words.any(|said| said.as_deref() == Some(line)), "{line} is said");
     }
     add(&mut ui, "Filter, frame");
     add(&mut ui, "Cutoff, knob");

@@ -124,7 +124,13 @@ impl Done {
     /// `text`, and what else there is to say.
     fn said(&self, text: &str) -> String {
         let fit = (self.moved > 0).then(|| format!("{} moved to fit.", count(self.moved, "control")));
-        let room = (self.no_room > 0).then(|| format!("No room for {}.", count(self.no_room, "control")));
+        let room = (self.no_room > 0).then(|| {
+            let kept = if self.no_room == 1 { "It is" } else { "They are" };
+            format!(
+                "No room for {}. {kept} kept but not shown.",
+                count(self.no_room, "control")
+            )
+        });
         let by_hand = self.by_hand.then(|| "Panel is now arranged by hand.".to_string());
         let parts = [self.note.clone(), by_hand, fit, room];
         parts
@@ -254,7 +260,7 @@ impl App {
         self.session.step_name = Some("reset panel layout".to_string());
         let words = self.words_of(|app| app.edit(|app| app.put_panel(None)));
         self.session.step_name = None;
-        self.say_with("The panel is automatic.", words);
+        self.say_with("Panel is automatic again.", words);
     }
 
     /// Opens a step of Undo that ends with [`App::end_panel_change`].

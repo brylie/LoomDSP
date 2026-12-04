@@ -147,7 +147,7 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
   - **A label needs text.** Spaces at the ends are left out. A field left empty, or with spaces alone, keeps the last text: "A label needs text. Kept "Reverb"." An emptied title goes: "Title removed". *Why:* an empty label cannot be seen or clicked.
   - **With no place** it is refused: "No room for a frame. Move something first." With 256 of them: "The panel has 256 labels, the most it can have."
 - **Unexpose** on a widget's menu removes it from the panel and removes the exposed item.
-- **Delete** and Backspace act on the selection, in one step of Undo. Each selected item goes, so a frame and its three knobs, all selected, are four. A frame that is selected without its widgets leaves them. A widget is unexposed, and the status line says how many: "3 controls removed from the panel". *Why Backspace:* it is the key that a Mac calls delete.
+- **Delete** and Backspace act on the selection, in one step of Undo. Each selected item goes, so a frame and its three knobs, all selected, are four. A frame that is selected without its widgets leaves them. A widget is unexposed, and the status line says what went: "Removed from the panel: 3 controls." *Why Backspace:* it is the key that a Mac calls delete.
 
 ### Edit
 
@@ -168,7 +168,7 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
 **The inspector in Edit** shows what was selected last, on the canvas or in the pane.
 
 - **One selected item** has a heading that says where it is, "Panel item: Filter (frame)". Under it a label has its **Text**, and a frame its **Title**.
-- **A widget has its rows too:** **Name**, **Low**, **High**, **Caption**, **Show as**, a select list, and **Controller slot** (Agreed, not built yet: a widget has its heading alone).
+- **A widget has its rows too:** **Name**, **Low**, **High**, **Caption**, **Show as**, a select list, and **Controller slot** (Agreed, not built yet: a widget has its heading and one line that cannot be edited, "Exposed as Cutoff", with its exposed name).
 - **Leaving a field** by Tab or a click takes its text. After an Enter that is refused the focus stays in the field.
 - **Several** have the heading "Panel: 3 items selected", with every selected item counted.
 - **Selecting on the canvas** clears the selection in the pane. An item selected in the pane leaves the canvas's selection as it is, and clearing it shows the canvas's again.
@@ -215,7 +215,7 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
 - **Undo:** one drag, one menu command, or one held key is one step, in the patch history. Further arrow presses within 500 ms of the release are in the same step, as on the canvas ([undo](undo.md)), while they move or resize the same items. Each is said as its key is let go. A refusal leaves none. Undo's hover text names the drag or the key, "Undo: the panel edit", only while it has changed the panel.
 - **The first change of a derived panel** makes it a designed one. The panel as it is shown is written out and the change is made, in one step. The status line says both in one message: "Cutoff, column 3, row 2, 4 of 7. Panel is now arranged by hand."
 - **A derived panel taller than 64 rows** is [put right](#saved-format) as on load, in the same step, and the line says so: "Panel is now arranged by hand. 8 controls moved to fit." A drag starts from the panel after that. An item that has no place above row 64 stays below it. It may go up into a free place. Any other way is refused: "No room below", "No room to the right", "No room to the left".
-- **When a change frees a place,** a widget below row 64 that fits goes into it, as the [file rule](#saved-format) says, in the same step. Delete and Unexpose free a place too. The line says so: "1 control moved to fit." Controls that have no room at all are said too: "No room for 2 controls." A drag that Escape ends puts it back, and a derived panel is derived again.
+- **When a change frees a place,** a widget below row 64 that fits goes into it, as the [file rule](#saved-format) says, in the same step. Delete and Unexpose free a place too. The line says so: "1 control moved to fit." Controls that have no room at all are said too: "No room for 2 controls. They are kept but not shown." They stay exposed. A drag that Escape ends puts it back, and a derived panel is derived again.
 - **Arranging a linked tile's panel unlinks it,** as any edit inside does ([linked library items](sub-patches.md#linked-library-items)), in the same step. A drag that Escape ends leaves it linked, and so does a new reading order alone.
 
 #### Keys in Edit
@@ -264,7 +264,7 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
 - **After a move** the status line says where the item is: "Cutoff, column 3, row 2, 4 of 7". The column and the row count from 1, and the last two numbers are its place in reading order. Several say "3 items, column 3, row 2", by the corner of them all. A held arrow says it once, when the key is let go.
 - **After a resize:** "Scope, 12 by 6".
 - **After a selection** by Space, Shift-click, a rectangle, or a menu: "3 items selected", or "Nothing selected".
-- **After a command:** Group says where the new frame is. Ungroup says "1 frame removed from the panel". Delete names each kind: "1 control, 1 label and 1 frame removed from the panel". Show as says "Cutoff, fader". Reset to automatic layout says "The panel is automatic."
+- **After a command:** Group says where the new frame is. Ungroup says "Ungrouped: 1 frame removed, its controls kept." Delete names each kind: "Removed from the panel: 1 control, 1 label, 1 frame." Show as says "Cutoff is now a fader." Reset to automatic layout says "Panel is automatic again."
 - **A refusal names what is in the way,** and what to do where that is not plain. It is a warning. The rest is ordinary info. Each is one message, spoken once ([UI layer](ui-layer.md), section 7, rule 33).
 - **A refusal calls a widget by its caption,** or by its exposed name where it has none, and a frame with no title "A frame": "A frame is in the way. Move it first."
 - **Other refusals:** "Select an item" for a command with nothing selected, "Select one control or frame that can grow", "No room to the right" or "No room below" for a panel that is 64 units already, "No room for a label. Move something first.", and "The panel has 256 frames, the most it can have."

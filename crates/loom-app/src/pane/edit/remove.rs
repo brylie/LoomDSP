@@ -6,18 +6,14 @@ use crate::outline::count;
 use loom_core::ModuleId;
 use loom_patch::arrange::{PanelPart, Refusal};
 
-/// What was taken off: "3 controls removed from the panel".
+/// What was taken off: "Removed from the panel: 3 controls, 1 label."
 fn removed_text(controls: usize, labels: usize, frames: usize) -> String {
     let kinds = [(controls, "control"), (labels, "label"), (frames, "frame")];
     let parts: Vec<String> = (kinds.iter())
         .filter(|(many, _)| *many > 0)
         .map(|(many, word)| count(*many, word))
         .collect();
-    let list = match parts.split_last() {
-        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
-        _ => parts.concat(),
-    };
-    format!("{list} removed from the panel")
+    format!("Removed from the panel: {}.", parts.join(", "))
 }
 
 impl App {
@@ -65,7 +61,7 @@ impl App {
         }
         let mut text = removed_text(removed.controls, removed.labels, removed.frames);
         if removed.moved > 0 {
-            text = format!("{text}. {} moved to fit.", count(removed.moved, "control"));
+            text = format!("{text} {} moved to fit.", count(removed.moved, "control"));
         }
         self.say_with(&text, words);
     }

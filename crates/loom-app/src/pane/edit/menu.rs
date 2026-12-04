@@ -353,8 +353,13 @@ impl App {
         let first = (panel.placed_parts(items).into_iter())
             .find(|placed| matches!(placed.part, PanelPart::Widget(_)) && held(placed))
             .map(|placed| placed.part);
+        let kept = match (&first, frames.len()) {
+            (None, _) => "",
+            (Some(_), 1) => ", its controls kept",
+            (Some(_), _) => ", their controls kept",
+        };
         let removed = format!(
-            "{} removed from the panel",
+            "Ungrouped: {} removed{kept}.",
             crate::outline::count(frames.len(), "frame")
         );
         let mut done = None;
@@ -371,9 +376,10 @@ impl App {
     fn show_as(&mut self, part: &PanelPart, name: &str, kind: PanelKind) {
         let called = self.parts_called(std::slice::from_ref(part));
         let word = kind_words(kind).1;
+        let one = if kind == PanelKind::Radio { "" } else { "a " };
         let step = format!("show {called} as {word}");
         let change = Change::ShowAs(name.to_string(), kind);
-        self.change_panel(step, &[], &change, |_, _| format!("{called}, {word}"));
+        self.change_panel(step, &[], &change, |_, _| format!("{called} is now {one}{word}."));
     }
 
     /// Adds a label or a frame. It is selected, and its field has the focus.

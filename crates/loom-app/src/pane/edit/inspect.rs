@@ -40,6 +40,9 @@ pub(crate) struct Draft {
 pub struct ItemRows {
     /// Its heading: "Panel item: Filter (frame)".
     pub heading: String,
+    /// What a widget is exposed as: "Exposed as Cutoff".
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub line: Option<String>,
     /// Its one field, for a label and for a frame.
     pub field: Option<FieldRow>,
     /// The key of the item's rows in a UI ID, made from what holds it.
@@ -99,6 +102,10 @@ impl App {
             PanelPart::Label(_) => Some("Text"),
             PanelPart::Frame(_) => Some("Title"),
         };
+        let line = match part {
+            PanelPart::Widget(name) => Some(format!("Exposed as {name}")),
+            PanelPart::Label(_) | PanelPart::Frame(_) => None,
+        };
         let draft = edit.draft.as_ref().filter(|draft| draft.part == *part);
         let field = label.map(|label| FieldRow {
             label,
@@ -107,6 +114,7 @@ impl App {
         });
         Some(Inspector::PanelItem(ItemRows {
             heading,
+            line,
             field,
             key: rows_key(part),
         }))
