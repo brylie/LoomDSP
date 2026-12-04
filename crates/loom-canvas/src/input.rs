@@ -1027,7 +1027,7 @@ impl<'a> CanvasModel<'a> {
             // Only a drag that has begun has anything to cancel
             // (panels.md, Expose by drag, What ends it).
             if moved {
-                self.emit(out, CanvasEvent::ExposeCancel);
+                self.emit(out, CanvasEvent::ExposeCancel { escape: false });
             }
             state.interaction = Interaction::Idle;
         }

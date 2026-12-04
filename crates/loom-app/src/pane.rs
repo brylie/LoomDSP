@@ -345,7 +345,7 @@ impl App {
             | CanvasEvent::AssignCancel
             | CanvasEvent::ExposeDrag { .. }
             | CanvasEvent::ExposeDrop { .. }
-            | CanvasEvent::ExposeCancel
+            | CanvasEvent::ExposeCancel { .. }
             | CanvasEvent::Delete(_)
             | CanvasEvent::OpenBrowser { .. }
             | CanvasEvent::ProbeMenu { .. }

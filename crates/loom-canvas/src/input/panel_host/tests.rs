@@ -642,7 +642,7 @@ fn the_panes_controls_have_no_expose_drag() {
     assert!(
         !events.iter().any(|event| matches!(
             event,
-            CanvasEvent::ExposeDrag { .. } | CanvasEvent::ExposeDrop { .. } | CanvasEvent::ExposeCancel
+            CanvasEvent::ExposeDrag { .. } | CanvasEvent::ExposeDrop { .. } | CanvasEvent::ExposeCancel { .. }
         )),
         "{events:?}"
     );

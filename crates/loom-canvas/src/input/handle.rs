@@ -139,6 +139,12 @@ impl CanvasModel<'_> {
                     Interaction::Wiring { .. } | Interaction::Expose { .. }
                 ) =>
             {
+                // Escape is the one cancel the player asked for, so the app
+                // says it.
+                if let Interaction::Expose { moved: true, .. } = state.interaction {
+                    self.emit(out, CanvasEvent::ExposeCancel { escape: true });
+                    state.interaction = Interaction::Idle;
+                }
                 self.end_gestures(state, out);
                 self.end_edit_group(out, false);
                 out.redraw();

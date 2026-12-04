@@ -147,7 +147,11 @@ pub enum CanvasEvent {
     },
     /// The expose drag ended with no drop: Escape, a lost pointer, a lost
     /// window focus, or a pop-up that took the keys.
-    ExposeCancel,
+    ExposeCancel {
+        /// True when the player pressed Escape. Only then does the app say
+        /// that the drag was cancelled (panels.md, Expose by drag).
+        escape: bool,
+    },
     /// Delete modules.
     Delete(Vec<u32>),
     /// Set a control on a module's panel to a value, as a screen reader's

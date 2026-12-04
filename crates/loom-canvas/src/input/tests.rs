@@ -5887,7 +5887,7 @@ fn widget_centre(scene: &Scene, widget: usize) -> Point {
 fn is_expose(event: &CanvasEvent) -> bool {
     matches!(
         event,
-        CanvasEvent::ExposeDrag { .. } | CanvasEvent::ExposeDrop { .. } | CanvasEvent::ExposeCancel
+        CanvasEvent::ExposeDrag { .. } | CanvasEvent::ExposeDrop { .. } | CanvasEvent::ExposeCancel { .. }
     )
 }
 
@@ -5995,7 +5995,8 @@ fn escape_cancels_an_expose_drag_once_it_has_begun() {
         code: loom_ui_core::Code::Other,
     });
     let release = Event::Pointer(PointerEvent::Released(PointerButton::Left));
-    for (moves, cancelled) in [(true, vec![CanvasEvent::ExposeCancel]), (false, vec![])] {
+    let cancel = CanvasEvent::ExposeCancel { escape: true };
+    for (moves, cancelled) in [(true, vec![cancel]), (false, vec![])] {
         let mut state = CanvasInput::default();
         let _ = drive(&canvas, &mut state, &Event::Key(KeyEvent::ModifiersChanged(key)), knob);
         let _ = drive(&canvas, &mut state, &click(PointerButton::Left), knob);
@@ -6108,7 +6109,8 @@ fn letting_go_of_the_key_during_the_drag_cancels_nothing() {
         widgets: vec![0],
         at: Some(further),
     };
-    assert!(!events.contains(&CanvasEvent::ExposeCancel), "{events:?}");
+    let cancelled = |event: &CanvasEvent| matches!(event, CanvasEvent::ExposeCancel { .. });
+    assert!(!events.iter().any(cancelled), "{events:?}");
     assert_eq!(events.last(), Some(&drop), "{events:?}");
 }
 
@@ -6224,7 +6226,7 @@ fn a_lost_window_focus_cancels_the_drag() {
     let _ = drive(&canvas, &mut state, &moved(away), away);
     let events = drive(&canvas, &mut state, &Event::WindowUnfocused, away);
     let cancels: Vec<_> = events.into_iter().filter(is_expose).collect();
-    assert_eq!(cancels, [CanvasEvent::ExposeCancel]);
+    assert_eq!(cancels, [CanvasEvent::ExposeCancel { escape: false }]);
     let release = Event::Pointer(PointerEvent::Released(PointerButton::Left));
     let after = drive(&canvas, &mut state, &release, away);
     assert!(!after.iter().any(is_expose), "{after:?}");
@@ -6286,7 +6288,10 @@ fn every_way_a_drag_is_cut_short_cancels_once_after_it_has_begun() {
     ];
     let release = Event::Pointer(PointerEvent::Released(PointerButton::Left));
     for (name, model, ender) in &enders {
-        for (moves, cancelled) in [(true, vec![CanvasEvent::ExposeCancel]), (false, vec![])] {
+        for (moves, cancelled) in [
+            (true, vec![CanvasEvent::ExposeCancel { escape: false }]),
+            (false, vec![]),
+        ] {
             let mut state = CanvasInput::default();
             let _ = drive(&canvas, &mut state, &Event::Key(KeyEvent::ModifiersChanged(key)), knob);
             let _ = drive(&canvas, &mut state, &click(PointerButton::Left), knob);

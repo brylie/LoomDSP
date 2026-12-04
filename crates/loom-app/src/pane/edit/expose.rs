@@ -135,11 +135,13 @@ impl App {
         }
     }
 
-    /// The canvas reports that the drag ended with no drop.
-    pub(crate) fn expose_cancel(&mut self) {
+    /// The canvas reports that the drag ended with no drop. Only Escape,
+    /// which the player chose, is spoken; a lost window or pointer ends
+    /// it with no word.
+    pub(crate) fn expose_cancel(&mut self, escape: bool) {
         let drag = self.session.pane.expose.take();
-        if drag.is_some_and(|drag| !drag.ended) {
-            self.alerts.say(CANCELLED);
+        if escape && drag.is_some_and(|drag| !drag.ended) {
+            self.alerts.announce(CANCELLED);
         }
     }
 

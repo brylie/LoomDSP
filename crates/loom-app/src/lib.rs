@@ -984,7 +984,7 @@ impl Message {
                     | CanvasEvent::GestureEnd
                     | CanvasEvent::EditGroupEnd
                     | CanvasEvent::AssignCancel
-                    | CanvasEvent::ExposeCancel
+                    | CanvasEvent::ExposeCancel { .. }
             ),
             // A close asks over the browser, and Cancel returns to it: rows
             // read meanwhile must not go missing.

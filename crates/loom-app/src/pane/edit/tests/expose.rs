@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::pane::edit::expose::{CANCELLED, NOT_ADDED, OPEN_THE_PANEL};
+use crate::ui_test::announced::Listener;
 use loom_core::ModuleId;
 use loom_patch::ModulePath;
 use loom_patch::arrange::PanelPart;
@@ -201,11 +202,12 @@ fn with_the_pane_closed_the_line_says_to_open_it() {
     assert_eq!(status(&ui), OPEN_THE_PANEL);
 }
 
-/// Escape cancels the drag once it has begun, and says so. The release
-/// after it drops nothing.
+/// Escape cancels the drag once it has begun, and a screen reader hears it
+/// once. The release after it drops nothing.
 #[test]
 fn escape_cancels_the_drag() {
     let mut ui = open(&patch(false));
+    let mut listener = Listener::starts(&mut ui);
     let (knob, label) = free_knob(&mut ui);
     let to = in_pane(&mut ui, (1.0, 1.0));
     let _ = ui.hold(Modifiers::platform_shortcut());
@@ -219,6 +221,43 @@ fn escape_cancels_the_drag() {
     let _ = ui.redraw();
     assert_eq!(on_panel(&ui, &label), None);
     assert_eq!(status(&ui), CANCELLED);
+    let heard = listener.hears(&mut ui);
+    assert_eq!(heard.iter().filter(|said| *said == CANCELLED).count(), 1, "{heard:?}");
+}
+
+/// Escape before the pointer moves ends no drag, so nothing is said.
+#[test]
+fn escape_before_the_drag_begins_says_nothing() {
+    let mut ui = open(&patch(false));
+    let mut listener = Listener::starts(&mut ui);
+    let (knob, _) = free_knob(&mut ui);
+    let _ = ui.hold(Modifiers::platform_shortcut());
+    ui.move_to(knob);
+    ui.press();
+    let _ = ui.tap(Key::Escape, Modifiers::platform_shortcut());
+    ui.release();
+    let _ = ui.hold(Modifiers::NONE);
+    let heard = listener.hears(&mut ui);
+    assert!(!heard.iter().any(|said| said == CANCELLED), "{heard:?}");
+    assert_ne!(status(&ui), CANCELLED);
+}
+
+/// A window that loses the focus during the drag ends it with no word: only
+/// Escape says "Expose cancelled". The release after it adds nothing.
+#[test]
+fn a_lost_window_focus_ends_the_drag_with_no_word() {
+    let mut ui = open(&patch(false));
+    let mut listener = Listener::starts(&mut ui);
+    let (knob, label) = free_knob(&mut ui);
+    let to = in_pane(&mut ui, (1.0, 1.0));
+    begin_drag(&mut ui, knob, to);
+    let _ = ui.window_event(loom_ui::WindowEvent::Focused(false));
+    let _ = ui.window_event(loom_ui::WindowEvent::Focused(true));
+    drop_at(&mut ui, to);
+    assert_eq!(on_panel(&ui, &label), None);
+    assert_ne!(status(&ui), CANCELLED);
+    let heard = listener.hears(&mut ui);
+    assert!(!heard.iter().any(|said| said == CANCELLED), "{heard:?}");
 }
 
 /// A pane that closes during the drag ends it: a drop after it opens again
