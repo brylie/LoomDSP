@@ -1437,6 +1437,45 @@ fn a_row_of_a_widget_unlinks_the_tile() {
     }
 }
 
+/// A range that unlinks a linked tile moves the value too, and all of it is
+/// one step: Undo brings back the link, the range, and the value.
+#[test]
+fn a_range_that_unlinks_the_tile_moves_the_value() {
+    use crate::pane::edit::inspect::{Field, Row};
+    let dir = library();
+    let mut ui = Ui::with_app(app_with(HOST, &dir.0));
+    ui.resize(1800.0, 900.0);
+    let tile = insert(&mut ui, "Voice", true);
+    let level = ui.app().session.hierarchy.path_of(ModuleId(tile));
+    ui.send(Message::TogglePane);
+    ui.send(Message::OpenLevel(level.clone()));
+    ui.send(Message::PanelEdit(crate::pane::edit::Message::Toggle));
+    ui.redraw();
+    let at = ui.pane_control("gain");
+    ui.move_to(at);
+    ui.press();
+    ui.release();
+    let now = |ui: &Ui| {
+        let session = &ui.app().session;
+        let graph = session.controller.graph();
+        let item = session.hierarchy.item_range(graph, &level, "gain").expect("its range");
+        let value = graph.node(item.module).expect("its module").params[item.index];
+        let linked = session.hierarchy.library_of(ModuleId(tile)).is_some();
+        (linked, item.range, value)
+    };
+    let before = now(&ui);
+    assert!(before.0 && before.2 > 0.25, "{before:?}");
+    let high = Field::Set("0.25".to_string());
+    ui.send(Message::PanelEdit(crate::pane::edit::Message::Field(Row::High, high)));
+    let (linked, range, value) = now(&ui);
+    assert!(!linked);
+    assert_eq!((range.expect("a range").1, value), (0.25, 0.25));
+    ui.send(Message::Undo);
+    assert_eq!(now(&ui), before);
+    ui.send(Message::Redo);
+    assert_eq!(now(&ui), (linked, range, value));
+}
+
 /// An arrow that was refused leaves the tile linked, and the press that joins
 /// its step and moves the item unlinks it in that one step.
 #[test]
