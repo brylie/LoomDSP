@@ -20,6 +20,7 @@ pub mod delay;
 pub mod dynamics;
 pub mod envelope;
 pub mod euclid;
+pub mod fft;
 pub mod filter;
 pub mod limiter;
 pub mod loudness;
