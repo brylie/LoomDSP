@@ -880,6 +880,26 @@ impl CanvasModel<'_> {
                 {
                     self.assign_drag(from, None, state.camera, bounds, out);
                 }
+                // An expose drag that has begun has no point now, so the
+                // app stops drawing its ghost and outline where the pointer
+                // last was. A press not yet dragged reports nothing.
+                if let Interaction::Expose {
+                    module,
+                    widgets,
+                    moved: true,
+                    ..
+                } = &state.interaction
+                {
+                    let (module, widgets) = (*module, widgets.clone());
+                    self.emit(
+                        out,
+                        CanvasEvent::ExposeDrag {
+                            module,
+                            widgets,
+                            at: None,
+                        },
+                    );
+                }
                 self.release_pointer_hold(state, out);
                 if state.hover.take().is_some() {
                     out.redraw();

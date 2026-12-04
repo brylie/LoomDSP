@@ -6274,6 +6274,34 @@ fn a_drop_outside_the_window_has_no_point() {
     assert_eq!(events.into_iter().filter(is_expose).collect::<Vec<_>>(), [drag, drop]);
 }
 
+/// The pointer leaving the window during the drag reports the drag with
+/// no point, so the app stops drawing the ghost and the outline where the
+/// pointer last was. Before the drag begins it reports nothing.
+#[test]
+fn leaving_the_window_during_the_drag_reports_no_point() {
+    let (key, _) = shortcut_keys();
+    let scene = expose_scene();
+    let none = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &none);
+    let knob = widget_centre(&scene, 0);
+    let away = Point::new(knob.x + 60.0, knob.y);
+    let left = Event::Pointer(PointerEvent::LeftWindow);
+    let mut state = CanvasInput::default();
+    let _ = drive(&canvas, &mut state, &Event::Key(KeyEvent::ModifiersChanged(key)), knob);
+    let _ = drive(&canvas, &mut state, &click(PointerButton::Left), knob);
+    let armed = drive(&canvas, &mut state, &left, knob);
+    assert!(!armed.iter().any(is_expose), "{armed:?}");
+    let _ = drive(&canvas, &mut state, &Event::Pointer(PointerEvent::EnteredWindow), knob);
+    let _ = drive(&canvas, &mut state, &moved(away), away);
+    let events = drive(&canvas, &mut state, &left, away);
+    let drag = CanvasEvent::ExposeDrag {
+        module: 1,
+        widgets: vec![0],
+        at: None,
+    };
+    assert_eq!(events.into_iter().filter(is_expose).collect::<Vec<_>>(), [drag]);
+}
+
 /// Every other way a drag is cut short cancels it once after it has
 /// begun, and says nothing before: a lost window focus, a lost pointer, a
 /// right-button press, and a pop-up that takes the keys. The release that
