@@ -179,6 +179,8 @@ impl DesignedPanel {
         for widget in &mut self.widgets {
             if widget.bind == from {
                 widget.bind = to.to_string();
+                // A caption that is the name goes with it.
+                widget.caption.take_if(|caption| caption == from);
             }
         }
     }

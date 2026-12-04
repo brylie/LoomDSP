@@ -250,6 +250,8 @@ pub struct States {
     /// the open level's entry in a breadcrumb: reported as the current
     /// page (`aria_current`), as the WAI-ARIA breadcrumb pattern does.
     pub current: bool,
+    /// Its text was refused (`aria-invalid`). Its description says why.
+    pub invalid: bool,
 }
 
 /// What an element is to a screen reader.
@@ -679,6 +681,9 @@ impl Access {
         }
         if self.opens_menu {
             node.set_has_popup(accesskit::HasPopup::Menu);
+        }
+        if self.states.invalid {
+            node.set_invalid(accesskit::Invalid::True);
         }
         if self.states.modal {
             node.set_modal();

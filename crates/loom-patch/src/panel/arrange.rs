@@ -64,6 +64,9 @@ pub enum Change {
     Ungroup,
     /// Shows the widget of this item as this kind.
     ShowAs(String, PanelKind),
+    /// What the widget of this item is called on this panel. A text with
+    /// nothing in it, or the item's name, is no caption.
+    Caption(String, String),
     /// Adds a label.
     AddLabel,
     /// Adds a frame.
@@ -196,6 +199,7 @@ impl Arranging {
                 arranged.panel.remove(&selected, false);
             }
             Change::ShowAs(name, kind) => self.show_as(name, *kind, &mut arranged.panel)?,
+            Change::Caption(name, text) => arranged.panel.set_caption(name, text),
             Change::AddLabel => self.add_label(&mut arranged)?,
             Change::AddFrame => self.add_frame(&mut arranged)?,
             Change::Text(key, text) => arranged.panel.set_text(*key, text)?,
@@ -531,6 +535,15 @@ impl DesignedPanel {
                 label.text = text.to_string();
                 Ok(())
             }
+        }
+    }
+
+    /// Sets what the widget of the item `name` is called here, or takes its
+    /// caption away.
+    fn set_caption(&mut self, name: &str, text: &str) {
+        let caption = Some(text.trim()).filter(|text| !text.is_empty() && *text != name);
+        if let Some(widget) = self.widgets.iter_mut().find(|w| w.bind == name) {
+            widget.caption = caption.map(str::to_string);
         }
     }
 

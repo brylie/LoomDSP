@@ -212,6 +212,43 @@ fn a_label_needs_text_and_a_frame_needs_no_title() {
     assert_eq!(done(&panel, &[], called(" ")).panel.frames[0].title, None);
 }
 
+/// A widget's caption is changed, and taken away. One that is the item's name
+/// is none, and one that is the same as before changes nothing.
+#[test]
+fn a_caption_is_changed() {
+    let arranging = knobs(&[(0, 0), (3, 0)]);
+    let captioned = |arranging: &Arranging, text: &str| {
+        let change = Change::Caption("a".to_string(), text.to_string());
+        arranging.change(&[], &change).expect("a caption it can have")
+    };
+    let caption = |arranged: &Arranged| arranged.panel().widget("a").expect("a").caption.clone();
+    let bright = captioned(&arranging, "  Bright ");
+    assert_eq!(caption(&bright).as_deref(), Some("Bright"));
+    assert_eq!(bright.panel().widget("b").expect("b").caption, None);
+    let now = Arranging::new(Some(bright.panel()), arranging.items().to_vec());
+    for none in ["", "  ", "a", " a "] {
+        assert_eq!(caption(&captioned(&now, none)), None, "{none:?}");
+        assert_eq!(captioned(&arranging, none).panel(), arranging.panel());
+    }
+    assert_eq!(captioned(&now, "Bright").panel(), now.panel());
+    // A widget that is gone.
+    let gone = Change::Caption("z".to_string(), "Bright".to_string());
+    assert_eq!(now.change(&[], &gone).expect("nothing").panel(), now.panel());
+}
+
+/// A caption that is the item's name goes with the name. Another stays.
+#[test]
+fn a_caption_that_is_the_name_goes_with_it() {
+    for (caption, after) in [("Cutoff", None), ("Bright", Some("Bright"))] {
+        let text = format!(
+            "Panel(size: (4, 4), widgets: [Widget(kind: Knob, at: (0, 0), bind: \"Cutoff\", caption: Some(\"{caption}\"))])"
+        );
+        let mut panel: DesignedPanel = ron::from_str(&text).expect("the panel reads");
+        panel.rename("Cutoff", "Tone");
+        assert_eq!(panel.widget("Tone").expect("renamed").caption.as_deref(), after);
+    }
+}
+
 /// A widget is called by its caption where it has one.
 #[test]
 fn a_widget_is_called_by_its_caption() {

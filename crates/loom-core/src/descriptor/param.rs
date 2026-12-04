@@ -260,11 +260,16 @@ impl ParamSpec {
     /// spec's range, so parse with the descriptor's spec to reach the whole
     /// range. Spec: `docs/design/panel-widgets.md`, Typing a value.
     pub fn parse_value_text(&self, text: &str) -> Result<f32, NotANumber> {
+        // Adding zero turns -0.0, from "-0.4" on a whole number, into 0.0,
+        // so the control never shows "-0".
+        Ok(self.clamp(self.read_value_text(text)?) + 0.0)
+    }
+
+    /// A typed value as [`ParamSpec::parse_value_text`] reads it, but not
+    /// rounded, and not clamped: for a caller that says what it moved.
+    pub fn read_value_text(&self, text: &str) -> Result<f32, NotANumber> {
         if matches!(self.options.mapping, ParamMapping::Decibels { .. }) {
-            return match parse_decibels(text) {
-                Some(gain) => Ok(self.clamp(gain) + 0.0),
-                None => Err(NotANumber),
-            };
+            return parse_decibels(text).ok_or(NotANumber);
         }
         let bad = NotANumber;
         let text = text.trim().replace(',', ".").to_lowercase();
@@ -288,13 +293,7 @@ impl ParamSpec {
             value
         };
         // Rust reads "NaN" and "inf" as numbers. A player never means them.
-        if value.is_finite() {
-            // Adding zero turns -0.0, from "-0.4" on a whole number, into 0.0,
-            // so the control never shows "-0".
-            Ok(self.clamp(value) + 0.0)
-        } else {
-            Err(bad)
-        }
+        if value.is_finite() { Ok(value) } else { Err(bad) }
     }
 
     /// A value of this parameter with its unit, such as "1000 Hz", for help

@@ -387,3 +387,16 @@ fn a_share_reads_and_parses_as_a_percent() {
         assert!(!spec.as_share(&gain).options.percent, "{min} to {max}");
     }
 }
+
+/// A value that is read is not clamped or rounded, and a text that is no
+/// value is refused as it is when it is parsed.
+#[test]
+fn a_read_value_is_as_typed() {
+    for (text, value) in [("30k", 30_000.0), ("1,5 Hz", 1.5), (" -4 hz ", -4.0)] {
+        assert_eq!(CUTOFF.read_value_text(text), Ok(value), "{text}");
+        assert_eq!(CUTOFF.parse_value_text(text), Ok(CUTOFF.clamp(value)), "{text}");
+    }
+    for text in ["", "abc", "nan", "inf", "Hz"] {
+        assert_eq!(CUTOFF.read_value_text(text), Err(NotANumber), "{text}");
+    }
+}
