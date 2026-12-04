@@ -890,7 +890,7 @@ Both are plain data and need no GPU, so they gate on every CI job, the same on e
 **The gallery** is `crates/loom-app/src/gallery_tests.rs`, with one reference per view in `crates/loom-app/gallery/`. `LOOM_UPDATE_GALLERY=1 cargo test -p loom-app gallery_tests` writes them.
 
 - **How a view is built.** It opens one of the gallery's patches (`examples/dev/gallery-faces.ron`, `gallery-jacks.ron`, `gallery-three.ron`, `gallery-panel.ron`, `gallery-edit.ron`) or the test widgets patch. It lays out with the recording painter's fixed text measure (`Ui::with_fixed_text`), points the canvas with a level's camera, and runs the engine a fixed number of frames, feeding its readings to the app straight from the monitor at the harness's own time. It then records every layer's paint list and the canvas frame (`CanvasFrame::record`, built by `CanvasInput::drawing` with no GPU).
-- **The views**, 35 of them:
+- **The views**, 38 of them:
   - `widgets`;
   - `buttons` (each role normal and turned off), `buttons-focus`, and each role hovered and pressed;
   - `faces` (a response curve, two number lines, three rings), `faces-reduced`, and `faces-focus`;
@@ -899,6 +899,7 @@ Both are plain data and need no GPU, so they gate on every CI job, the same on e
   - `three-tiles`, `selection`, `selection-focus`, `cable`, `live-shape`, `inspector`, and `inspector-focus`;
   - `panel` and `panel-meter`, the pane in Play;
   - `panel-edit`, `panel-edit-focus`, `panel-edit-several`, `panel-edit-arrange`, `panel-edit-menu`, `panel-edit-label`, and `panel-edit-rows`, the pane in Edit.
+  - `question-open` and `question-restore`, the [question about large audio](module-data.md#the-question) before a patch opens and before a recovery copy is restored, and `question-restore-smallest`, in the smallest window.
 
   A test checks the list against everything this section asks for.
 - **A selected cable.** The app selects no cable yet: the canvas draws a selected cable's look when its model names one, and the `cable` view names one there.
