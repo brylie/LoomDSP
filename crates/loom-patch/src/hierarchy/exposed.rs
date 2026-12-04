@@ -161,17 +161,23 @@ impl Hierarchy {
     /// Every finite range on the way from an exposed entry of the instance
     /// at `instance` to the flat parameter, outer first.
     fn range_chain(&self, instance: &ModulePath, exposed: &Exposed) -> Vec<(f32, f32)> {
-        let mut chain = Vec::new();
-        if let Some(range) = exposed.range.filter(|r| is_span(*r)) {
-            chain.push(range);
-        }
-        let member = instance.child(exposed.module);
-        if let Some(definition) = self.definition_at(&member)
-            && let Some(through) = definition.exposed.iter().find(|e| e.name == exposed.item.name)
-        {
-            chain.extend(self.range_chain(&member, through));
-        }
+        let own = exposed.range.filter(|r| is_span(*r));
+        let mut chain: Vec<_> = own.into_iter().collect();
+        chain.extend(self.further_ranges(instance, exposed));
         chain
+    }
+
+    /// The ranges of [`Hierarchy::range_chain`] a level further in, where
+    /// the item is a nested sub-patch's, or that of one that fills a slot.
+    fn further_ranges(&self, instance: &ModulePath, exposed: &Exposed) -> Vec<(f32, f32)> {
+        let mut member = instance.child(exposed.module);
+        if let Some(slot) = self.slots.get(&member) {
+            let Some(part) = slot.part else { return Vec::new() };
+            member = instance.child(part);
+        }
+        self.definition_at(&member)
+            .and_then(|definition| definition.exposed.iter().find(|e| e.name == exposed.item.name))
+            .map_or_else(Vec::new, |through| self.range_chain(&member, through))
     }
 
     /// The range a surface control for `exposed` spans: the overlap of

@@ -931,11 +931,7 @@ fn flatten_level(
             let target = exposed_target(&members, exposed, param)?;
             // This level's range, then the ranges further in.
             let mut chain: Vec<(f32, f32)> = exposed.range.into_iter().collect();
-            if let Some(Member::Instance(child)) = members.get(&exposed.module)
-                && let Some(further) = child.chains.get(param)
-            {
-                chain.extend(further);
-            }
+            chain.extend(further_ranges(&members, exposed.module, param));
             if let Some(target) = target {
                 if let Some(limit) = fold_ranges(chain.iter().copied()) {
                     surface_limits.push((target.clone(), limit));
@@ -1955,6 +1951,20 @@ fn exposed_target(
             name: exposed.name.clone(),
             reason: format!("there is no module {}", exposed.module),
         }),
+    }
+}
+
+/// The ranges a level further in gives the exposed parameter `param` of the
+/// member `id`, outer first: those of a nested sub-patch, also of one that
+/// fills a slot.
+fn further_ranges<'a>(members: &'a BTreeMap<u32, Member>, id: u32, param: &str) -> &'a [(f32, f32)] {
+    let member = match members.get(&id) {
+        Some(Member::Slot(slot)) => slot.part.and_then(|part| members.get(&part)),
+        member => member,
+    };
+    match member {
+        Some(Member::Instance(child)) => child.chains.get(param).map_or(&[], Vec::as_slice),
+        _ => &[],
     }
 }
 

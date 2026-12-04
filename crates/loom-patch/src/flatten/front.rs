@@ -40,9 +40,7 @@ pub(super) fn read(members: &BTreeMap<u32, Member>, exposed: &[Exposed]) -> Fron
             }
         };
         let mut chain: Vec<(f32, f32)> = item.range.into_iter().filter(|r| is_span(*r)).collect();
-        if let Some(Member::Instance(child)) = members.get(&item.module) {
-            chain.extend(child.chains.get(param).into_iter().flatten());
-        }
+        chain.extend(further_ranges(members, item.module, param));
         if let Some(limit) = fold_ranges(chain) {
             front.limits.push((target.clone(), limit));
         }
