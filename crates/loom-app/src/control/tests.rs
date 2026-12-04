@@ -1139,6 +1139,13 @@ fn the_open_command_answers_after_the_check() {
     drawn(&mut app, &second).unwrap();
     assert_eq!(app.session.document.file(), Some(&*path));
 
+    // One that the player cancels fails.
+    let cancelled = start(&mut app, &line);
+    assert!(cancelled.try_recv().is_err(), "not yet");
+    app.cancel_waiting();
+    assert_eq!(cancelled.try_recv(), Ok(Err("the open was cancelled".to_string())));
+    while app.run_held_work(0) {}
+
     // It opens as it was read, whatever its file is by then.
     while app.run_held_work(0) {}
     let third = start(&mut app, &line);

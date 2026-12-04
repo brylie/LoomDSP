@@ -37,6 +37,8 @@ const CHECKED: &str = "the audio of a patch";
 pub(crate) const CHOSEN: &str = "another choice was made for its slot";
 /// The answer to a command whose open did not happen.
 const DROPPED: &str = "the open was dropped for something newer";
+/// The answer to a command whose open the player cancelled.
+const CANCELLED: &str = "the open was cancelled";
 /// Most checks that run at a time. One that does not end, as on a disk that does
 /// not answer, counts until it does.
 const MOST_RUNNING: usize = 4;
@@ -100,6 +102,21 @@ impl Request {
             Self::Insert { .. } => format!("{name} was not added: {why}"),
             Self::Swap { .. } => format!("{name} was not put in: {why}"),
         }
+    }
+
+    /// What the player is told when they do not want it.
+    fn cancelled(&self) -> String {
+        let name = name::quoted(&self.name());
+        match self {
+            Self::Open(_) => format!("{name} was not opened."),
+            Self::Insert { .. } => format!("{name} was not added."),
+            Self::Swap { .. } => format!("{name} was not put in."),
+        }
+    }
+
+    /// What the player is told while it is looked at or checked.
+    fn checking(&self) -> String {
+        format!("Checking {}. Press Escape to cancel.", name::quoted(&self.name()))
     }
 
     /// What the player is told when what it is for is gone.
@@ -226,13 +243,13 @@ impl Waiting {
     }
 
     /// Stops its work, and answers its command.
-    fn give_up(self, looks: &mut Looks) {
+    fn give_up(&mut self, looks: &mut Looks) {
         match &self.stage {
             Stage::Look { running: Some(id), .. } => looks.drop(*id),
             Stage::Check { stop, .. } => stop.store(true, Ordering::Relaxed),
             _ => {}
         }
-        if let Some(call) = self.call {
+        if let Some(call) = self.call.take() {
             call.answer(Err(DROPPED.to_string()));
         }
     }
@@ -315,7 +332,7 @@ impl Checks {
     /// Lets the open that waits go, without its answer. `newer` is the file that is
     /// opened in its place.
     pub(crate) fn drop_open(&mut self, newer: Option<&Path>) {
-        if let Some(open) = self.open.take() {
+        if let Some(mut open) = self.open.take() {
             if newer.is_none() || newer != open.request.opened_file() {
                 self.dropped.push(open.request.gone());
             }
@@ -328,7 +345,9 @@ impl Checks {
     pub(crate) fn drop_swap(&mut self, slot: u32, newer: Option<&str>, why: &str) {
         let of_slot = |waiting: &mut Waiting| matches!(waiting.request, Request::Swap { slot: of, .. } if of == slot);
         while let Some(at) = self.parts.iter_mut().position(of_slot) {
-            let Some(waiting) = self.parts.remove(at) else { return };
+            let Some(mut waiting) = self.parts.remove(at) else {
+                return;
+            };
             if !matches!(&waiting.request, Request::Swap { part, .. } if Some(&**part) == newer) {
                 self.dropped
                     .push(format!("{} was not put in: {why}", waiting.request.name()));
@@ -340,7 +359,7 @@ impl Checks {
     /// Stops all that waits, as its patch goes.
     pub(crate) fn stop(&mut self) {
         self.drop_open(None);
-        for waiting in std::mem::take(&mut self.parts) {
+        for mut waiting in std::mem::take(&mut self.parts) {
             self.dropped.push(waiting.request.gone());
             waiting.give_up(&mut self.looks);
         }
@@ -441,7 +460,7 @@ impl App {
         if let Request::Swap { slot, part, .. } = &request {
             self.checks.drop_swap(*slot, Some(part), CHOSEN);
         }
-        self.alerts.announce(format!("Checking {}", request.name()));
+        self.alerts.announce(request.checking());
         let waiting = self.waiting_for(request, Stage::look(read));
         if std::mem::take(&mut self.checks.again) {
             self.checks.parts.push_front(waiting);
@@ -677,6 +696,20 @@ impl App {
         self.pump_open();
         for dropped in std::mem::take(&mut self.checks.dropped) {
             self.add_warning(&format!("{dropped}."));
+        }
+    }
+
+    /// The player does not want what waits for a look or a check: the open, or else the
+    /// item or part that was asked for last.
+    pub(crate) fn cancel_waiting(&mut self) {
+        if self.checks.open.is_some() {
+            // One with a question, or with a save that it started, waits for that.
+            if let Some(open) = self.checks.open.take_if(|open| !open.is_asked()) {
+                self.open_cancelled(open);
+            }
+        } else if let Some(mut part) = self.checks.parts.pop_back() {
+            self.alerts.announce(part.request.cancelled());
+            part.give_up(&mut self.checks.looks);
         }
     }
 

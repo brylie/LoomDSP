@@ -46,7 +46,7 @@ fn a_restore_does_not_hold_the_window() {
     let tmp = TempDir::new("restoring-window");
     crash(&tmp);
     let (mut app, held) = restoring(&tmp);
-    assert_eq!(app.alerts.status(), "Checking Untitled");
+    assert_eq!(app.alerts.status(), r#"Checking "Untitled". Press Escape to cancel."#);
     assert!(app.run_held_work(0));
     while app.run_held_work(0) {}
     assert_eq!(frames(&app), Some(4800));
@@ -164,6 +164,28 @@ fn what_is_newer_keeps_the_copy() {
         drop(app);
         assert!(is_offered(&tmp));
     }
+}
+
+/// Escape while the copy waits is Cancel: the recovery question comes again, and the copy
+/// stays.
+#[test]
+fn escape_while_the_copy_waits_asks_again() {
+    let tmp = TempDir::new("restoring-escape");
+    crash(&tmp);
+    let (mut app, held) = restoring(&tmp);
+    let escape = crate::ui_test::key_pressed(loom_ui_core::Key::Escape, false);
+    let loom_ui_core::Event::Key(escape) = escape else {
+        unreachable!("a key")
+    };
+    let _ = app.send(Message::Key(escape));
+    assert_eq!(app.alerts.status(), "\"Untitled\" was not opened.");
+    assert!(app.recovery_offer.is_some());
+    assert!(!app.checks.open_waits());
+    assert!(!is_offered(&tmp), "the copy is still locked");
+    drop(held);
+    app.run_files.finish();
+    drop(app);
+    assert!(is_offered(&tmp));
 }
 
 /// Quit while the copy waits: the next start offers it again.

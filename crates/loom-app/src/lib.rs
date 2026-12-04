@@ -3040,6 +3040,16 @@ impl App {
                 key: loom_ui_core::Key::Escape,
                 ..
             }) if self.no_overlay() && !self.session.level.is_root() => self.go_up(),
+            // The last thing that an Escape does (module-data.md, Escape). A held key
+            // does not get here, so one long press does not go up and then cancel.
+            Message::Key(loom_ui_core::KeyEvent::Pressed {
+                key: loom_ui_core::Key::Escape,
+                modifiers,
+                repeat: false,
+                ..
+            }) if modifiers.none() && self.no_overlay() && !self.has_draft() && !self.session.edits.gesture_open() => {
+                self.cancel_waiting()
+            }
             Message::Key(loom_ui_core::KeyEvent::Pressed { key, modifiers, .. }) if modifiers.shortcut() => {
                 use loom_ui_core::Key;
                 // Ctrl+Z or Cmd+Z undoes; adding Shift redoes. Ctrl+Y also

@@ -125,7 +125,7 @@ fn an_open_waits_for_the_check() {
     let mut app = empty_app(&dir);
     let held = hold_work();
     open(&mut app, &dir);
-    assert_eq!(app.alerts.status(), "Checking Linked.ron");
+    assert_eq!(app.alerts.status(), r#"Checking "Linked.ron". Press Escape to cancel."#);
     assert!(!is_open(&app, &dir));
     assert_eq!(held.len(), 1);
     assert!(app.run_held_work(0));
@@ -234,7 +234,7 @@ fn a_save_during_the_check_reads_again() {
     let _ = app.send(AppMessage::Tick);
     assert!(app.run_held_work(1), "the save");
     assert!(app.run_held_work(0));
-    assert_eq!(app.alerts.status(), "Checking Linked.ron");
+    assert_eq!(app.alerts.status(), r#"Checking "Linked.ron". Press Escape to cancel."#);
     assert_eq!(held.len(), 1);
     look(&mut app);
     assert_eq!(app.session.id, before, "checked again");
@@ -289,7 +289,7 @@ fn what_is_newer_takes_its_place() {
     assert_eq!(held.len(), 2);
     assert_eq!(
         app.alerts.status(),
-        "Checking Outer.ron. \"Linked.ron\" was not opened."
+        r#"Checking "Outer.ron". Press Escape to cancel. "Linked.ron" was not opened."#
     );
     assert!(app.run_held_work(0));
     assert!(app.checks.open_waits(), "the first answer is for nothing now");
@@ -496,7 +496,7 @@ fn an_added_item_waits_for_the_check_and_a_drag() {
     let mut app = empty_app(&dir);
     let held = hold_work();
     insert(&mut app, &dir);
-    assert_eq!(app.alerts.status(), "Checking Outer");
+    assert_eq!(app.alerts.status(), r#"Checking "Outer". Press Escape to cancel."#);
     assert_eq!(tiles(&app, &ModulePath::root()), 0);
     let _ = app.send(AppMessage::Canvas(CanvasEvent::GestureStart));
     assert!(app.run_held_work(0));
@@ -579,7 +579,7 @@ fn a_part_waits_for_the_check_and_a_drag() {
         let (_dir, mut app) = slot_library("whole-swap");
         let held = hold_work();
         swap(&mut app, part("Part"));
-        assert_eq!(app.alerts.status(), "Checking Part");
+        assert_eq!(app.alerts.status(), r#"Checking "Part". Press Escape to cancel."#);
         assert_eq!(held.len(), 1);
         if gone {
             app.edit(|app| {
@@ -681,7 +681,7 @@ fn names_in_messages_hide_nothing() {
     let held = hold_work();
     ui.app_mut().open_path(&path);
     ui.deliver(AppMessage::Tick);
-    let checking = "Checking Linked.ron";
+    let checking = r#"Checking "Linked.ron". Press Escape to cancel."#;
     assert_eq!(ui.app().alerts.status(), checking);
     assert_eq!(spoken(&mut ui).unwrap().0, checking);
     let texts = ui.shown_texts(loom_ui::Layer::Panels);
@@ -704,7 +704,7 @@ fn names_in_messages_hide_nothing() {
     item.name = "Ou\u{1b}ter\u{200f}".to_string();
     let place = BrowserPlacement::Pointer(Point::new(0.0, 0.0));
     ui.app_mut().insert_library_item(&item, false, place);
-    assert_eq!(ui.app().alerts.status(), "Checking Outer");
+    assert_eq!(ui.app().alerts.status(), r#"Checking "Outer". Press Escape to cancel."#);
     drop(held);
 }
 
@@ -815,7 +815,7 @@ fn a_bad_stored_copy_waits_for_the_check() {
         let held = hold_work();
         let mut app = if starts {
             let mut app = App::new(args);
-            assert_eq!(app.alerts.status(), "Checking Linked.ron");
+            assert_eq!(app.alerts.status(), r#"Checking "Linked.ron". Press Escape to cancel."#);
             let _ = app.send(AppMessage::Tick);
             look(&mut app);
             app
@@ -907,9 +907,12 @@ fn a_newer_choice_for_a_slot_wins() {
     let held = hold_work();
     swap(&mut app, part("Part"));
     swap(&mut app, part("Newer"));
-    assert_eq!(app.alerts.status(), format!("Checking Newer. {dropped}"));
+    assert_eq!(
+        app.alerts.status(),
+        format!("Checking \"Newer\". Press Escape to cancel. {dropped}")
+    );
     swap(&mut app, part("Newer"));
-    assert_eq!(app.alerts.status(), "Checking Newer");
+    assert_eq!(app.alerts.status(), "Checking \"Newer\". Press Escape to cancel.");
     assert_eq!(app.checks.parts.len(), 1);
     while app.run_held_work(0) {}
     assert_eq!(app.current_patch().subpatches.len(), 2, "{}", app.alerts.status());
@@ -1130,6 +1133,7 @@ fn a_long_name_of_an_item_is_cut() {
 
 mod asked_last;
 mod asking;
+mod escape;
 mod looking;
 
 /// One folder is one folder, whether the path to it is written from the root or from where

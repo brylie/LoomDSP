@@ -84,7 +84,7 @@ impl Checks {
 
 impl Waiting {
     /// Whether the player is asked about it.
-    fn is_asked(&self) -> bool {
+    pub(super) fn is_asked(&self) -> bool {
         matches!(self.stage, Stage::Asks(..) | Stage::Last(..))
     }
 
@@ -144,7 +144,7 @@ impl App {
         if read.names_audio() {
             // A Quit that waits is older.
             self.take_back_quit();
-            self.alerts.announce(format!("Checking {}", waiting.request.name()));
+            self.alerts.announce(waiting.request.checking());
             waiting.stage = Stage::look(Box::new(read));
             self.checks.open = Some(waiting);
             self.start_looks();
@@ -294,20 +294,39 @@ impl App {
         let Some(waiting) = self.checks.take_asked(*id) else {
             return;
         };
-        if let Request::Open(Opens::Copy { offer, .. }) = waiting.request {
-            self.recovery_offer = Some(*offer);
-        }
-        if let Some(call) = waiting.call {
-            call.answer(Err(super::DROPPED.to_string()));
-        }
+        self.let_go(waiting);
     }
 
     /// The player cancelled a question, or the save that it started, so `next` does not
     /// go on.
     pub(crate) fn cancel_open(&mut self, next: &AfterDiscard) {
-        if let AfterDiscard::Open { name, .. } = next {
-            self.alerts.announce(format!("\"{name}\" was not opened."));
-            self.open_not_done(next);
+        if let AfterDiscard::Open { id, .. } = next
+            && let Some(waiting) = self.checks.take_asked(*id)
+        {
+            self.open_cancelled(waiting);
+        }
+    }
+
+    /// The player does not open what `waiting` is for, and hears so. A recovery copy is
+    /// offered again.
+    pub(super) fn open_cancelled(&mut self, mut waiting: Waiting) {
+        self.alerts.announce(waiting.request.cancelled());
+        if let Some(call) = waiting.call.take() {
+            call.answer(Err(super::CANCELLED.to_string()));
+        }
+        if let Some(file) = waiting.request.opened_file()
+            && let Some((_, notes)) = self.start_notes.take_if(|(path, _)| path == file)
+        {
+            self.add_warning(&notes);
+        }
+        self.let_go(waiting);
+    }
+
+    /// Stops the work of an open that does not go on. A recovery copy is offered again.
+    fn let_go(&mut self, mut waiting: Waiting) {
+        waiting.give_up(&mut self.checks.looks);
+        if let Request::Open(Opens::Copy { offer, .. }) = waiting.request {
+            self.recovery_offer = Some(*offer);
         }
     }
 
