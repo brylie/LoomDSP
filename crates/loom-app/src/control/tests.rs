@@ -1267,6 +1267,53 @@ fn the_save_command_fails_during_a_drag() {
     assert!(saved.try_recv().unwrap().is_ok());
 }
 
+/// So does `open`, which would wait for the drag.
+#[test]
+fn the_open_command_fails_during_a_drag() {
+    use loom_canvas::CanvasEvent;
+    let dir = TempDir::new("control-open-drag");
+    let path = crate::audio_data::tests::saved_song(&dir, "Song.ron");
+    let line = serde_json::json!({ "cmd": "open", "path": path }).to_string();
+    let mut app = crate::audio_data::tests::app_with_module().0;
+    let _ = app.send(Message::Canvas(CanvasEvent::GestureStart));
+    let refused = start(&mut app, &line);
+    assert_eq!(refused.try_recv(), Ok(Err("cannot open during a drag".to_string())));
+    assert!(!app.checks.open_waits());
+
+    let _ = app.send(Message::Canvas(CanvasEvent::GestureEnd));
+    let opened = start(&mut app, &line);
+    let _ = app.send(Message::Tick);
+    show_frames(&mut app);
+    assert!(opened.try_recv().unwrap().is_ok());
+    assert_eq!(app.session.document.file(), Some(&*path));
+}
+
+/// `open` of large audio answers once, when the question is there: not open. What is
+/// answered to the question answers nothing more.
+#[test]
+fn the_open_command_answers_with_the_question() {
+    use crate::question::{Answer as Pressed, Message as QuestionMessage};
+    let dir = TempDir::new("control-open-asks");
+    let path = crate::audio_data::tests::saved_song(&dir, "Song.ron");
+    let line = serde_json::json!({ "cmd": "open", "path": path }).to_string();
+    for yes in [false, true] {
+        let mut app = crate::audio_data::tests::app_with_module().0;
+        app.session.audio.store.limits.ask_files = 1;
+        let asked = start(&mut app, &line);
+        let _ = app.send(Message::Tick);
+        assert!(app.overlays.question.is_some(), "{}", app.alerts.status());
+        show_frames(&mut app);
+        let answer = asked.try_recv().unwrap().unwrap();
+        assert_eq!(answer, fields(serde_json::json!({ "opened": false })));
+        let pressed = if yes { Pressed::OpenAnyway } else { Pressed::Cancel };
+        let _ = app.send(Message::Question(QuestionMessage::Answer(pressed)));
+        let _ = app.send(Message::Tick);
+        show_frames(&mut app);
+        assert!(asked.try_recv().is_err(), "answered once");
+        assert_eq!(app.session.document.file() == Some(&*path), yes);
+    }
+}
+
 /// `new`, `open`, and `quit` stop a save that a button started, and leave nothing of
 /// it.
 #[test]

@@ -50,7 +50,12 @@ fn each_way_in_asks_last() {
         ui.send(AppMessage::DropsDone);
     };
     type Way<'a> = (&'a str, &'a dyn Fn(&mut Ui, &Path));
-    let ways: [Way<'_>; 3] = [("dialog", &dialog), ("recent", &recent), ("drop", &drop)];
+    let ways: [Way<'_>; 4] = [
+        ("dialog", &dialog),
+        ("recent", &recent),
+        ("patches", &pick_in_your_patches),
+        ("drop", &drop),
+    ];
     for (way, opens) in ways {
         let (dir, choir, mut ui) = changed("last-ways");
         let mine = dir.join("Mine.ron");
@@ -65,6 +70,35 @@ fn each_way_in_asks_last() {
         press(&mut ui, Answer::DontSave);
         assert_eq!(opened(&ui), Some(&*choir), "{way}");
     }
+}
+
+/// An example from module help asks last too, with its own name.
+#[test]
+fn an_example_from_help_asks_last() {
+    let (dir, _, mut ui) = changed("last-example");
+    let descriptor = loom_modules::registry().resolve("loom.osc.sine").unwrap();
+    let ask = |ui: &mut Ui| {
+        ui.app_mut().overlays.help = Some(crate::help::Help::new(descriptor));
+        ui.send(AppMessage::HelpExample);
+    };
+    ask(&mut ui);
+    let title = asked(&ui).unwrap();
+    assert!(
+        title.starts_with("Save changes to \"Mine.ron\" before opening \""),
+        "{title}"
+    );
+    press(&mut ui, Answer::Cancel);
+    assert_eq!(opened(&ui), Some(&*dir.join("Mine.ron")));
+    assert!(ui.app().unsaved());
+    ask(&mut ui);
+    press(&mut ui, Answer::DontSave);
+    assert_eq!(opened(&ui), None, "an untitled copy");
+    assert!(!ui.app().unsaved());
+    let modules = ui.app().current_patch().modules;
+    assert!(
+        modules.iter().any(|module| module.kind.starts_with("loom.osc.sine")),
+        "{modules:?}"
+    );
 }
 
 /// A patch that cannot open costs no save: the player is not asked.

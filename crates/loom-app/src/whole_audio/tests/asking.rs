@@ -74,7 +74,6 @@ fn each_way_in_asks() {
         ui.app_mut().open_recent_list();
         ui.send(AppMessage::Recent(recent::Message::Pick(0)));
     };
-    let patches = |ui: &mut Ui, path: &Path| ask(ui, path);
     let drop = |ui: &mut Ui, path: &Path| {
         ui.app_mut().file_dropped(path.to_path_buf());
         ui.send(AppMessage::DropsDone);
@@ -88,7 +87,7 @@ fn each_way_in_asks() {
     let ways: [Way<'_>; 5] = [
         ("dialog", &dialog),
         ("recent", &recent),
-        ("patches", &patches),
+        ("patches", &pick_in_your_patches),
         ("drop", &drop),
         ("example", &example),
     ];
@@ -98,7 +97,7 @@ fn each_way_in_asks() {
         let held = hold_work();
         opens(&mut ui, &own);
         run_all(&mut ui);
-        assert_eq!(title(&ui), ASKED, "{way}");
+        assert_eq!(title(&ui), ASKED, "{way}: {}", status(&ui));
         assert_eq!(held.len(), 0, "{way}: no work without an answer");
         press(&mut ui, Answer::Cancel);
         assert_eq!(status(&ui), NOT_OPENED, "{way}");

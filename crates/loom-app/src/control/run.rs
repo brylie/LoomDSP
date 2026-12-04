@@ -415,6 +415,10 @@ impl App {
                 Ok(Map::new())
             }
             Command::Open { path, .. } => {
+                if self.is_dragging() {
+                    // It waits for the drag, whose end could not come before the answer.
+                    return (Then::Now(Err("cannot open during a drag".to_string())), sent);
+                }
                 self.stop_save();
                 let opened = self.open_for_command(&path);
                 if self.checks.open_waits() {

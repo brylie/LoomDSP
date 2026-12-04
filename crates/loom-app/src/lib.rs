@@ -3047,9 +3047,7 @@ impl App {
                 modifiers,
                 repeat: false,
                 ..
-            }) if modifiers.none() && self.no_overlay() && !self.has_draft() && !self.session.edits.gesture_open() => {
-                self.cancel_waiting()
-            }
+            }) if modifiers.none() && self.no_overlay() && !self.has_draft() => self.cancel_waiting(),
             Message::Key(loom_ui_core::KeyEvent::Pressed { key, modifiers, .. }) if modifiers.shortcut() => {
                 use loom_ui_core::Key;
                 // Ctrl+Z or Cmd+Z undoes; adding Shift redoes. Ctrl+Y also

@@ -90,6 +90,19 @@ fn answer(app: &mut App, answer: Answer) {
     look(app);
 }
 
+/// Picks the patch at `path` in Your patches.
+fn pick_in_your_patches(ui: &mut Ui, path: &Path) {
+    ui.send(AppMessage::File(crate::FileAction::Browse));
+    let open = ui.app().patches_open;
+    let rows = vec![crate::patches::Row::read(path)];
+    ui.send(AppMessage::Patches(crate::patches::Message::Found { open, rows }));
+    let file = path.file_name().unwrap().to_string_lossy().into_owned();
+    let browser = ui.app_mut().overlays.patches_mut().expect("it is open");
+    let at = browser.model().rows.iter().position(|row| row.key.ends_with(&file));
+    let pick = crate::patches::Message::Pick(at.expect("it is listed"));
+    ui.send(AppMessage::Patches(pick));
+}
+
 /// The item `Outer`, as the browser lists it.
 fn outer(dir: &TempDir) -> browser::LibraryItem {
     browser::LibraryItem {
@@ -321,6 +334,22 @@ fn an_open_waits_for_a_question() {
     answer(&mut app, Answer::Ok);
     assert!(is_open(&app, &dir));
     drop(held);
+}
+
+/// So does one with no audio.
+#[test]
+fn an_open_with_no_audio_waits_for_a_question_too() {
+    let dir = library("whole-plain-question");
+    let plain = dir.join("Plain.ron");
+    std::fs::write(&plain, "Patch(version: 1)").unwrap();
+    let mut app = empty_app(&dir);
+    app.overlays
+        .ask(crate::question::Question::error("Another question".to_string()));
+    assert!(!app.open_path(&plain));
+    let shown = app.overlays.question.as_ref().unwrap().model().text;
+    assert_eq!(shown, "Another question");
+    answer(&mut app, Answer::Ok);
+    assert_eq!(app.session.document.file(), Some(&*plain));
 }
 
 /// An open that is ready waits for the end of a drag.

@@ -152,7 +152,9 @@ impl App {
         } else {
             let ReadFile { patch, stamp } = read;
             waiting.stage = Stage::Looked(Box::new(patch.looked(Looks::default())), stamp);
-            if self.open_goes_on(waiting) {
+            if self.overlays.question.is_some() {
+                self.checks.open = Some(waiting);
+            } else if self.open_goes_on(waiting) {
                 self.pump_open();
             }
         }
@@ -161,9 +163,12 @@ impl App {
     /// Goes on with the open that waits, as far as it can.
     pub(super) fn pump_open(&mut self) {
         loop {
-            // The question may be about the patch that would go. Nothing comes up over a
-            // drag.
-            if self.overlays.question.is_some() || self.session.edits.gesture_open() {
+            // The question may be about the patch that would go.
+            if self.overlays.question.is_some() {
+                return;
+            }
+            // Nothing comes up over a drag.
+            if self.checks.open.as_ref().is_some_and(Waiting::is_ready) && self.is_dragging() {
                 return;
             }
             let Some(waiting) = self.checks.open.take_if(|waiting| waiting.is_ready()) else {
@@ -210,7 +215,11 @@ impl App {
             } => (opening.again(&registry, next.rate, Some(found.so_far())), stamp),
             Stage::Last(opening, stamp) if opening.rate() == next.rate => (Ok(Decision::Open(opening)), stamp),
             Stage::Last(opening, stamp) => (opening.again(&registry, next.rate, None), stamp),
-            Stage::Look { .. } | Stage::Check { .. } | Stage::Asks(..) | Stage::Refused(_) => return false,
+            stage @ (Stage::Look { .. } | Stage::Check { .. } | Stage::Asks(..) | Stage::Refused(_)) => {
+                waiting.stage = stage;
+                self.checks.open = Some(waiting);
+                return false;
+            }
         };
         let opening = match decided {
             Ok(Decision::Open(opening)) => opening,
@@ -283,7 +292,8 @@ impl App {
 
     /// Goes on with the open `id`: the player answered the question about unsaved changes.
     pub(crate) fn open_answered(&mut self, id: u64) {
-        let Some(mut waiting) = self.checks.take_asked(id) else {
+        let is_last = |open: &mut Waiting| open.id == id && matches!(open.stage, Stage::Last(..));
+        let Some(mut waiting) = self.checks.open.take_if(is_last) else {
             return;
         };
         waiting.given_up = Some(self.edits_now());
@@ -317,12 +327,18 @@ impl App {
         if let Some(call) = waiting.call.take() {
             call.answer(Err(super::CANCELLED.to_string()));
         }
+        self.say_start_notes(&waiting);
+        self.let_go(waiting);
+    }
+
+    /// Says the warnings of the start again, beside what is said of the patch that was
+    /// given then.
+    fn say_start_notes(&mut self, waiting: &Waiting) {
         if let Some(file) = waiting.request.opened_file()
             && let Some((_, notes)) = self.start_notes.take_if(|(path, _)| path == file)
         {
             self.add_warning(&notes);
         }
-        self.let_go(waiting);
     }
 
     /// Stops the work of an open that does not go on. A recovery copy is offered again.
@@ -438,6 +454,7 @@ impl App {
         let refused = waiting.request.refused(why);
         self.show_error(&refused);
         self.alerts.error(crate::alerts::Cause::File, refused);
+        self.say_start_notes(&waiting);
         if let Some(call) = waiting.call {
             self.answer_opened(call, false);
         }

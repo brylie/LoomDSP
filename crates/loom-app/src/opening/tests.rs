@@ -77,19 +77,40 @@ fn nothing_but_the_command_line_says_yes() {
     assert!(flag.get_default_values().is_empty());
     let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut said = Vec::new();
-    let mut folders = vec![source];
+    let mut folders = vec![source.clone()];
     while let Some(folder) = folders.pop() {
         for entry in std::fs::read_dir(folder).unwrap() {
             let path = entry.unwrap().path();
             if path.is_dir() {
                 folders.push(path);
             } else if path.extension().is_some_and(|ending| ending == "rs")
-                && !path.to_string_lossy().contains("tests")
-                && std::fs::read_to_string(&path).unwrap().contains(".large_audio")
+                && !path.strip_prefix(&source).unwrap().to_string_lossy().contains("tests")
             {
-                said.push(path.file_name().unwrap().to_owned());
+                let text = std::fs::read_to_string(&path).unwrap();
+                for yes in [".large_audio", "Consent::LargeAudio"] {
+                    for line in text.lines().filter(|line| line.contains(yes)) {
+                        said.push((
+                            path.file_name().unwrap().to_string_lossy().into_owned(),
+                            line.trim().to_owned(),
+                        ));
+                    }
+                }
             }
         }
     }
-    assert_eq!(said, ["lib.rs"], "the flag is read in one place");
+    said.sort();
+    let said: Vec<(&str, &str)> = said.iter().map(|(file, line)| (file.as_str(), line.as_str())).collect();
+    assert_eq!(
+        said,
+        [
+            // For tests only.
+            (
+                "file_commands.rs",
+                "let opened = read.open_soon(registry, next.rate, Consent::LargeAudio);"
+            ),
+            ("lib.rs", "match self.large_audio {"),
+            ("lib.rs", "true => Consent::LargeAudio,"),
+        ],
+        "the flag is read in one place"
+    );
 }
