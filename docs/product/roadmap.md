@@ -82,10 +82,10 @@ Issues for this phase are in the [M1 milestone](https://github.com/brylie/LoomDS
 - [x] Module panels on tiles and the scope module (ADR-0013) ([#6](https://github.com/brylie/LoomDSP/issues/6) to [#10](https://github.com/brylie/LoomDSP/issues/10)).
 - [x] Module browser, undo/redo, copy and paste, open and save ([#11](https://github.com/brylie/LoomDSP/issues/11) to [#15](https://github.com/brylie/LoomDSP/issues/15)).
 - [x] Modulation on parameters, MIDI learn, panic, device selection and hot-plugging ([#19](https://github.com/brylie/LoomDSP/issues/19) to [#29](https://github.com/brylie/LoomDSP/issues/29)).
-- [x] Phase 1 module library, test harness, and help pages ([#30](https://github.com/brylie/LoomDSP/issues/30) to [#44](https://github.com/brylie/LoomDSP/issues/44)). The tutorial moved to M3 ([#45](https://github.com/brylie/LoomDSP/issues/45)).
+- [x] Phase 1 module library, test harness, and help pages ([#30](https://github.com/brylie/LoomDSP/issues/30) to [#44](https://github.com/brylie/LoomDSP/issues/44)). The tutorial moved to M3, then to M4 ([#45](https://github.com/brylie/LoomDSP/issues/45)).
 
 Exit criteria:
-- [ ] A subtractive synth can be built from primitives in the app, with the module browser, inspector, and cables, and played from MIDI. (The written tutorial, tested with newcomers, is an M3 exit criterion: it is written once the foundation has settled, so it is written once.)
+- [ ] A subtractive synth can be built from primitives in the app, with the module browser, inspector, and cables, and played from MIDI. (The written tutorial, tested with newcomers, is an M4 exit criterion: it is written once the foundation has settled, so it is written once.)
 - [ ] Play that synth with a MIDI keyboard and map 4 knobs with MIDI learn.
 - [x] An FM feedback patch sounds the same at buffer sizes 32 and 1024. (Already true in the M0 engine; covered by tests.)
 - [ ] Unplugging and replugging the MIDI controller during playback works without a restart.
@@ -156,7 +156,6 @@ Scope:
   - Performance mode (FR-PERF-01, [#492](https://github.com/brylie/LoomDSP/issues/492)).
   - Presets, set lists, and layers (FR-PERF-02, 06, 07, [#667](https://github.com/brylie/LoomDSP/issues/667)).
   - Controller mappings saved per device, and MIDI note and controller output (FR-MIDI-04, 06, [#166](https://github.com/brylie/LoomDSP/issues/166), [#510](https://github.com/brylie/LoomDSP/issues/510)).
-  - The tutorial ([#45](https://github.com/brylie/LoomDSP/issues/45)), written last in this part, once panels have settled.
 - **Library and editing** (moved from M2, 2026-11-27):
   - Effects and sequencing still to build: reverb, chorus, a waveshaper, and the multi-lane step sequencer (FR-LIB-08, 09, [#307](https://github.com/brylie/LoomDSP/issues/307)).
   - Modulators as modules, including drawn modulation curves and the segment envelope (FR-LIB-12).
@@ -182,10 +181,9 @@ Scope:
 
 Exit criteria:
 - [ ] Manual QA for M2 is done ([#643](https://github.com/brylie/LoomDSP/issues/643)), including the sign-off that the polysynth runs within the CPU budget. Moved from M2.
-- [ ] The 8-voice polysynth from M2 has a 6-knob front panel (Detune, Cutoff, Resonance, LFO rate, LFO depth, Release) and runs within the CPU budget ([#795](https://github.com/brylie/LoomDSP/issues/795); the CPU budget, signed off in M2's QA, [#643](https://github.com/brylie/LoomDSP/issues/643)). Moved from M2.
+- [x] The 8-voice polysynth from M2 has a 6-knob front panel (Detune, Cutoff, Resonance, LFO rate, LFO depth, Release) ([#795](https://github.com/brylie/LoomDSP/issues/795); the CPU budget is the [#643](https://github.com/brylie/LoomDSP/issues/643) box above). Moved from M2.
 - [ ] A 30-minute test set with 4 patches, preset changes, and external MIDI clock runs with zero dropouts. Moved from M2.
 - [ ] One-hour live soak test with edits during playback: zero dropouts, no memory growth. Moved from M2.
-- [ ] Tutorial: build a subtractive synth from primitives in under 20 minutes (tested with 3 people who did not write the tutorial) ([#45](https://github.com/brylie/LoomDSP/issues/45)). Moved from M2.
 - [ ] First real live performance with LoomDSP. Moved from M2.
 - [ ] A patch plays group A round robin, each loop twice; after two rounds it plays group B the same way, then returns to A, with no manual action (the [worked example](../design/arrangement.md#worked-example)).
 - [ ] A polymetric step sequencer with lanes of different lengths drives notes and modulation in the same patch.
@@ -232,9 +230,13 @@ Scope:
 - Publish stable crates to crates.io (FR-SDK-06).
 - Patch format documentation (FR-FILE-03).
 - Preset morphing (FR-PERF-03).
+- The tutorial: build a subtractive synth from primitives ([#45](https://github.com/brylie/LoomDSP/issues/45)). Moved from M3 on 2026-12-03, and written once panels have settled.
 - OSC input and output (FR-MIDI-05, MT-IO-09, [#1016](https://github.com/brylie/LoomDSP/issues/1016)).
 - Output pairs on Audio Out, for stems and separate DAW tracks ([#506](https://github.com/brylie/LoomDSP/issues/506)).
 - The credit question asked in the app, and what to do about crash recovery's native box ([#583](https://github.com/brylie/LoomDSP/issues/583)).
+
+Exit criteria:
+- [ ] Tutorial: build a subtractive synth from primitives in under 20 minutes (tested with 3 people who did not write the tutorial) ([#45](https://github.com/brylie/LoomDSP/issues/45)). Moved from M3.
 
 ---
 
