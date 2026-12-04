@@ -944,7 +944,7 @@ A user zooms in on Clock Divide. The knob says "Division", not `n`. They rest th
 ### Acceptance criteria: labels and hover text
 
 - [x] Port labels, control captions, and meter captions show labels. A test builds the scene for Clock Divide and finds "Division", not `n`.
-- [ ] Manual: inspector rows show labels, and hovering one shows its description, and its name when it differs.
+- [x] Inspector rows show labels, and hovering one shows its description, and its name when it differs (`a_row_label_shows_its_hover_text`).
 - [x] Resting the pointer on a port or control for 500 ms shows its label, description, and (when it differs) name. Leaving hides it at once.
 - [x] Resting on a port's label shows the port's hover text. Resting on empty tile space shows none.
 - [x] No hover text shows during a cable, knob, or tile drag.

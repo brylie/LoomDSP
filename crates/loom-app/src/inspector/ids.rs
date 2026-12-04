@@ -55,6 +55,10 @@ pub(crate) fn display(parent: &UiId, kind: &'static str, name: &str) -> UiId {
 /// The key of the **Displays** group.
 pub(crate) const DISPLAYS: &str = "displays";
 
+/// The key of a row's label, inside the row: it holds the row's hover
+/// text, and a drag from it exposes the row (panels.md, Expose by drag).
+pub(crate) const LABEL: &str = "label";
+
 /// The UI ID of one part of a row, or of the panel, by a fixed name:
 /// `value` for the slider or the choices, `field` for the typed value,
 /// `range`, `midi/line/options`, and so on. An ID under another is

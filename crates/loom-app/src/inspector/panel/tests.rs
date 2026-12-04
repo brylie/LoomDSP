@@ -1726,3 +1726,25 @@ fn the_title_starts_with_the_family_icon() {
     images(tree.node_by_id(&ids::panel(4)), &mut found);
     assert!(found.is_empty(), "{found:?}");
 }
+
+/// Resting the pointer on a row's label shows the label's hover text: its
+/// description, and its name where that differs (panels.md, Acceptance
+/// criteria: labels and hover text).
+#[test]
+fn a_row_label_shows_its_hover_text() {
+    let mut ui = Ui::open("subtractive.ron");
+    let module = first_module(&ui);
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![module])));
+    let _ = ui.redraw();
+    let model = ui.app().inspector_model();
+    let Inspector::Module(rows) = &model else {
+        panic!("a module's rows")
+    };
+    let row = rows.params.first().expect("a row").ui.clone();
+    let label = ids::part(&row, ids::LABEL);
+    let at = centre(&mut ui, &label);
+    let _ = ui.move_to(at);
+    ui.lay_out_panels();
+    let shown = ui.runtime().hover_text().map(|(id, _)| id.clone());
+    assert_eq!(shown, Some(label));
+}

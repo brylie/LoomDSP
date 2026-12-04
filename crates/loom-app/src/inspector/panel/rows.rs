@@ -361,6 +361,7 @@ fn displays(rows: &[DisplayRow], looks: Looks) -> Option<Element> {
         let mut parts = vec![
             Element::text(row.label.clone(), style::BODY_TEXT)
                 .colour(looks.text)
+                .key(super::super::ids::LABEL)
                 .hover_text(row.description.clone()),
         ];
         parts.extend(expose_line(row.own.as_ref(), row.exposure.as_ref(), looks));
@@ -413,9 +414,11 @@ fn head(label: &str, p: &ParamRow, own: Option<&ExposureRow>, looks: Looks) -> E
         Some(name) => format!("{}\n{name}", p.description),
         None => p.description.to_string(),
     };
+    // Keyed, as hover text needs.
     let mut line = vec![
         Element::text(label.to_string(), style::BODY_TEXT)
             .colour(looks.text)
+            .key(super::super::ids::LABEL)
             .hover_text(hover),
     ];
     line.push(Element::space(Length::FILL, Length::Shrink));
