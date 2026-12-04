@@ -210,6 +210,7 @@ fn keys_and_modifiers_by_name() {
         ("end", Key::End),
         ("pageup", Key::PageUp),
         ("pagedown", Key::PageDown),
+        ("f1", Key::F1),
         ("f2", Key::F2),
         ("f6", Key::F6),
     ] {
@@ -3799,6 +3800,21 @@ fn a_capture_uses_the_live_runtime_focus_ring() {
     run_ui(&mut ui, &command).unwrap();
     let focused = std::fs::read(&path).unwrap();
     assert_ne!(plain, focused, "focus changes the painted control");
+}
+
+/// A script's F1 opens help over the licence chooser opened from Preferences,
+/// as a real F1 does, so a script can check help over a dialog (#607,
+/// control-channel.md, the `key` row).
+#[test]
+fn a_scripted_f1_opens_help_over_a_chooser_from_preferences() {
+    use crate::input_owner::InputOwner;
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    ui.send(Message::Preferences(crate::settings::Message::Open));
+    ui.send(Message::Preferences(crate::settings::Message::ChooseLicence));
+    ui.redraw();
+    assert_eq!(ui.app().input_owner(), InputOwner::Chooser);
+    run_ui(&mut ui, r#"{"cmd": "key", "key": "f1"}"#).unwrap();
+    assert_eq!(ui.app().input_owner(), InputOwner::Help);
 }
 
 /// A script's Tab in Preferences takes the runtime's path, as a real key
