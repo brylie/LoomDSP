@@ -830,3 +830,16 @@ fn pasting_a_slot_skips_an_optional_parameter_its_part_lacks() {
     let depths: Vec<_> = controller.graph().assignments().map(|(_, a)| a.depth).collect();
     assert_eq!(depths, [0.5]);
 }
+
+/// The words of a copy past its limit name the limit in the MB the app counts in,
+/// so the default reads 256 MB (clipboard.md, Audio).
+#[test]
+fn a_copy_past_its_limit_names_it_in_mb() {
+    let group = Group {
+        without_audio: true,
+        past: Some(crate::clipboard::Copied::default().most),
+        ..Group::default()
+    };
+    let done = group.done("Copied");
+    assert!(done.text.ends_with(": it is more than 256 MB"), "{}", done.text);
+}

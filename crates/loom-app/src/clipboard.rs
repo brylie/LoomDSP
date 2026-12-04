@@ -868,7 +868,8 @@ impl Group {
             (true, _) => format!("{done} {what} without their audio"),
         };
         if let Some(most) = self.past {
-            text.push_str(&format!(": it is more than {} MB", most >> 20));
+            let most = most as u64 / loom_host_desktop::audio_file::MB;
+            text.push_str(&format!(": it is more than {most} MB"));
         }
         Done {
             text,
