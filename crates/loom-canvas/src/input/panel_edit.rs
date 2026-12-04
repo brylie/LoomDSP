@@ -207,8 +207,8 @@ impl CanvasModel<'_> {
     }
 
     /// The grip of the one selected item, when it can grow: inside its
-    /// corner where a part 24 pixels wide or high stays clear, else outside
-    /// its mark.
+    /// corner where a part 24 pixels wide or high stays clear and the strokes
+    /// cross none of its texts, else outside its mark.
     fn item_grip(&self, zoom: f32) -> Option<(&EditItem, Rect)> {
         let edit = self.panel_edit.as_ref().filter(|edit| edit.editing)?;
         let mut selected = edit.items.iter().filter(|item| item.selected);
@@ -220,18 +220,17 @@ impl CanvasModel<'_> {
         }
         let side = TARGET / zoom;
         let b = item.bounds;
-        let inside = b.width >= 2.0 * side || b.height >= 2.0 * side;
+        let y = b.y + b.height - side.min(b.height.max(side));
+        let at = |x: f32| Rect::new(Point::new(x, y), Size::new(side, side));
+        let inside = at(b.x + b.width - side.min(b.width));
+        let clear = self.style.canvas.panel_edit.clear / zoom;
+        let strokes = grip_strokes(inside).expand(clear);
+        let room = b.width >= 2.0 * side || b.height >= 2.0 * side;
+        if room && !item.texts.iter().any(|text| text.intersects(strokes)) {
+            return Some((item, inside));
+        }
         let mark = item.mark(self.style, zoom);
-        let x = if inside {
-            b.x + b.width - side.min(b.width)
-        } else {
-            mark.x + mark.width
-        };
-        let grip = Rect::new(
-            Point::new(x, b.y + b.height - side.min(b.height.max(side))),
-            Size::new(side, side),
-        );
-        Some((item, grip))
+        Some((item, at(mark.x + mark.width)))
     }
 
     /// What is under `world`: a grip, then a label, then a widget, then a
@@ -620,6 +619,11 @@ pub fn panel_grip(scene: &Scene, zoom: f32) -> Option<Rect> {
         Point::new(grid.x + grid.width, grid.y + grid.height),
         Size::new(side, side),
     ))
+}
+
+/// Where the strokes of a grip are.
+fn grip_strokes(grip: Rect) -> Rect {
+    grip.expand(-grip.width * 0.25)
 }
 
 /// The rectangle with `a` and `b` at two corners.

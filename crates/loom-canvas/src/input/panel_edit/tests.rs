@@ -470,6 +470,33 @@ fn a_mark_goes_round_the_caption() {
 }
 
 #[test]
+/// The grip of an item with text in its corner, as a meter with its reading
+/// has, is outside it at every zoom, so its strokes cross no text.
+fn a_grip_crosses_no_text_of_its_item() {
+    let grip_of = |pane: &mut Pane, item: &EditItem, zoom: f32| {
+        marks(pane, std::slice::from_ref(item), zoom);
+        let model = CanvasModel::new(&pane.scene, &pane.selection)
+            .panel_zoom(zoom)
+            .panel_edit(pane.edit.as_ref());
+        model.item_grip(zoom).expect("a grip").1
+    };
+    for zoom in [1.0, 1.5, 2.0, 4.0] {
+        let mut pane = pane();
+        let mut meter = item(&pane, "meter", EditKind::Widget, (2.0, 1.0, 3.0, 8.0));
+        (meter.selected, meter.grows) = (true, true);
+        let b = meter.bounds;
+        let plain = grip_of(&mut pane, &meter, zoom);
+        assert_eq!(plain.x + plain.width, b.x + b.width, "inside at {zoom}");
+        let reading = Rect::new(Point::new(b.x, b.y + b.height - GRID), Size::new(b.width, GRID));
+        meter.texts = vec![reading];
+        let grip = grip_of(&mut pane, &meter, zoom);
+        assert!(!grip_strokes(grip).intersects(reading), "{grip:?} at {zoom}");
+        assert!(grip.x >= b.x + b.width, "{grip:?} at {zoom}");
+        assert_eq!(grip.width, TARGET / zoom);
+    }
+}
+
+#[test]
 /// No mark of an item crosses a text, its own or another's, at any zoom,
 /// and each item keeps most of its mark.
 fn no_mark_crosses_a_text() {

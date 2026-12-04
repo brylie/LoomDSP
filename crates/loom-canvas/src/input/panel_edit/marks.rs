@@ -131,7 +131,7 @@ impl CanvasModel<'_> {
     fn grip(&self, state: &CanvasInput, grip: Rect, px: f32, texts: &Texts, overlay: &mut Overlay) {
         let p = self.style;
         let width = p.canvas.grip_width * px;
-        let mark = grip.expand(-grip.width * 0.25);
+        let mark = grip_strokes(grip);
         let (right, bottom) = (mark.x + mark.width, mark.y + mark.height);
         let middle = mark.center();
         for (from, to) in [
