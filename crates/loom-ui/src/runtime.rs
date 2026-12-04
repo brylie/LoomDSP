@@ -2397,8 +2397,13 @@ impl<A: App> Runtime<A> {
     fn route(&mut self, event: &Event, pointer: Option<Point>, batch: &mut Vec<A::Message>) -> bool {
         // A press of the pointer cancels a held Space, wherever it is, even
         // with no position to route by (section 3, rule 4).
-        if let Event::Pointer(PointerEvent::Pressed(_)) = event {
+        if let Event::Pointer(PointerEvent::Pressed(button)) = event {
             self.pointer.space = None;
+            // A new left press forgets a press on a drag source that never
+            // dragged, wherever it lands (section 5, rule 20).
+            if *button == loom_ui_core::PointerButton::Left {
+                self.pointer.drags.forget_press();
+            }
             // A press closes a slider's group of keys, wherever it is
             // (section 5, rule 16).
             let closed = self.pointer.slide.close_keys();

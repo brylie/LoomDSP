@@ -608,7 +608,6 @@ impl<A: App> Panels<'_, A> {
                 // press lands.
                 if *button == PointerButton::Left {
                     self.pointer.pressed = None;
-                    self.pointer.drags.forget_press();
                 }
                 if let Some((layer, id)) = &custom {
                     used = self.offer_custom(*layer, id, pointer, point);

@@ -187,14 +187,20 @@ fn a_press_let_go_outside_the_window_is_forgotten() {
 }
 
 /// A second left press with no release between, as when a release was
-/// lost, forgets the first: a move from it starts no drag of the label.
+/// lost, forgets the first, on a stop or on empty space: a move from it
+/// starts no drag of the label.
 #[test]
 fn a_new_press_forgets_one_that_never_dragged() {
     let mut harness = showing(one);
-    press(&mut harness, ON);
-    press(&mut harness, Point::new(300.0, 150.0));
-    move_to(&mut harness, Point::new(340.0, 150.0));
-    assert!(harness.app().dragged.is_empty());
+    harness.lay_out(&mut Mono::default());
+    let after = harness.runtime().bounds(&id("after")).expect("the stop after").center();
+    for elsewhere in [after, Point::new(300.0, 150.0)] {
+        press(&mut harness, ON);
+        press(&mut harness, elsewhere);
+        move_to(&mut harness, Point::new(elsewhere.x + 40.0, elsewhere.y));
+        release(&mut harness, Point::new(elsewhere.x + 40.0, elsewhere.y));
+        assert!(harness.app().dragged.is_empty(), "a press at {elsewhere:?}");
+    }
 }
 
 /// An overlay that opens mid-drag cancels it.
