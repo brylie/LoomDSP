@@ -229,11 +229,12 @@ fn the_note_is_about_the_row_under_the_pointer() {
 }
 
 /// The room of the note holds two lines, and every reason takes two at most
-/// in the Arrange menu.
+/// in the Arrange menu, also one that says a name of 40 letters.
 #[test]
 fn every_reason_fits_the_room_of_the_note() {
     use loom_patch::panel::arrange::Refusal;
-    let name = || "Filter envelope".to_string();
+    let name = || "Second filter envelope attack amount, up".to_string();
+    assert_eq!(name().len(), 40);
     let reasons = [
         Refusal::NoRoomThere,
         Refusal::InTheWay(name()),

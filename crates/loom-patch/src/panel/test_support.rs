@@ -1,7 +1,6 @@
 //! Counts the work on a panel that is arranged, for the tests that bound it.
 
 use std::cell::Cell;
-use std::thread::LocalKey;
 
 thread_local! {
     static PLACED: Cell<usize> = const { Cell::new(0) };
@@ -28,17 +27,12 @@ pub fn work<T>(run: impl FnOnce() -> T) -> (T, Work) {
     (result, work)
 }
 
-/// Counts one more in `counter`.
-fn count(counter: &'static LocalKey<Cell<usize>>) {
-    counter.set(counter.get() + 1);
-}
-
 /// Counts that a panel's widgets are placed.
 pub(crate) fn place() {
-    count(&PLACED);
+    PLACED.set(PLACED.get() + 1);
 }
 
 /// Counts that a panel and its items are read.
 pub(crate) fn arranging() {
-    count(&ARRANGINGS);
+    ARRANGINGS.set(ARRANGINGS.get() + 1);
 }

@@ -302,6 +302,19 @@ fn undo_takes_a_typed_text_first() {
     }
 }
 
+/// Redo with a text still typed makes it a step, as any new edit, so there
+/// is nothing left to redo, and the panel stays.
+#[test]
+fn redo_takes_a_typed_text_first() {
+    let mut ui = typing_inside("Reverb");
+    let inside = ui.app().session.level.clone();
+    ui.send(Message::Redo);
+    let _ = ui.redraw();
+    assert_eq!(next(&ui), (Some("edit label".to_string()), None));
+    assert_eq!(ui.app().session.level, inside);
+    assert!(said(&ui).contains(&"Reverb, label".to_string()));
+}
+
 /// A text that is refused is all that Undo takes. A text as its item has it
 /// is no step, so Undo takes the step before.
 #[test]
