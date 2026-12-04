@@ -961,11 +961,28 @@ impl CanvasModel<'_> {
         // With the shortcut key a control or a display is dragged to the
         // panel. This comes before a depth ring, a face handle, a
         // double-click, a button, and MIDI learn, and the press touches no
-        // value, selects nothing, and leaves the keys where they are
-        // (panels.md, Expose by drag).
+        // value. Like any press it selects the tile and focuses what is
+        // under it, so the keys never lose their place (panels.md, Expose
+        // by drag).
         if state.modifiers.shortcut()
             && let Some((module, widgets)) = self.expose_target(state, &hit, world)
         {
+            state.focus.pressed();
+            state.focus_first = false;
+            self.select_for_edit(module, out);
+            match hit {
+                Hit::Handle { module, widget, handle } => {
+                    state.focus.set(module, widget, false);
+                    state
+                        .focus
+                        .set_face_handle(Some(focus::FaceFocus { handle, grab: false }));
+                }
+                _ => {
+                    if let [widget] = widgets[..] {
+                        state.focus.set(module, widget, false);
+                    }
+                }
+            }
             state.interaction = Interaction::Expose {
                 module,
                 widgets,

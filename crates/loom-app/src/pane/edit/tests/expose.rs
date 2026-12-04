@@ -738,3 +738,47 @@ fn a_drop_on_a_filled_panel_grows_it_no_more_than_it_needs() {
     assert_eq!((x, y), (10, 0), "beside the scope");
     assert_eq!(panel_size(&ui), (before.0.max(x + w), before.1.max(y + h)));
 }
+
+/// The UI ID of the Transport tile's widget called `label`, on the canvas.
+fn tile_control_id(ui: &Ui, label: &str) -> UiId {
+    let snapshot = ui.app().ui_snapshot();
+    let tile = (snapshot.tiles.iter())
+        .find(|tile| tile.id == TRANSPORT)
+        .expect("the Transport tile");
+    let widget = (tile.widgets.iter())
+        .position(|widget| widget.label == label)
+        .expect("the widget");
+    let ids = ui.app().a11y_widget_ids(&snapshot);
+    ids.get(TRANSPORT, widget).expect("a UI ID").clone()
+}
+
+/// A press with the shortcut key and no drag changes no value. Like any
+/// press, it focuses the control under the pointer: the keys never lose
+/// their place.
+#[test]
+fn a_shortcut_click_with_no_drag_focuses_the_control_and_changes_nothing() {
+    let mut ui = open(&patch(false));
+    let (knob, label) = free_knob(&mut ui);
+    let before = values(&ui);
+    let _ = ui.hold(Modifiers::platform_shortcut());
+    ui.move_to(knob);
+    ui.press();
+    ui.release();
+    let _ = ui.hold(Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&tile_control_id(&ui, &label)));
+    assert_eq!(values(&ui), before, "no value changed");
+    assert_eq!(on_panel(&ui, &label), None);
+}
+
+/// In Play a new item is added, and the focus stays on the control that
+/// was dragged.
+#[test]
+fn a_play_drop_leaves_the_focus_on_the_dragged_control() {
+    let mut ui = open(&patch(false));
+    let (knob, label) = free_knob(&mut ui);
+    let to = in_pane(&mut ui, (1.0, 1.0));
+    key_drag(&mut ui, knob, to);
+    assert!(on_panel(&ui, &label).is_some(), "{label} is exposed");
+    assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&tile_control_id(&ui, &label)));
+}

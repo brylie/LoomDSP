@@ -5892,8 +5892,9 @@ fn is_expose(event: &CanvasEvent) -> bool {
 }
 
 /// A drag with the shortcut key takes a knob to the panel: it reports the
-/// drag and the drop, and never turns the knob or moves the tile
-/// (panels.md, Expose by drag).
+/// drag and the drop, and never turns the knob or moves the tile. Like any
+/// press, it selects the tile and focuses the knob (panels.md, Expose by
+/// drag).
 #[test]
 fn a_drag_with_the_shortcut_key_exposes_and_never_turns_the_knob() {
     let (key, _) = shortcut_keys();
@@ -5902,7 +5903,8 @@ fn a_drag_with_the_shortcut_key_exposes_and_never_turns_the_knob() {
     let canvas = CanvasModel::new(&scene, &none);
     let knob = widget_centre(&scene, 0);
     let away = Point::new(knob.x + 60.0, knob.y + 40.0);
-    let events = key_drag(&canvas, &mut CanvasInput::default(), key, knob, away);
+    let mut state = CanvasInput::default();
+    let events = key_drag(&canvas, &mut state, key, knob, away);
     let drag = CanvasEvent::ExposeDrag {
         module: 1,
         widgets: vec![0],
@@ -5913,7 +5915,9 @@ fn a_drag_with_the_shortcut_key_exposes_and_never_turns_the_knob() {
         widgets: vec![0],
         at: Some(away),
     };
-    assert_eq!(events, [drag, drop]);
+    // Like any press, it selects the tile and focuses the knob.
+    assert_eq!(events, [CanvasEvent::Select(vec![1]), drag, drop]);
+    assert_eq!(state.focus.control(), Some((1, 0)));
 }
 
 /// The other key is no shortcut for it: Ctrl on macOS, Cmd elsewhere. A
@@ -5945,9 +5949,10 @@ fn a_drag_with_the_shortcut_key_on_a_light_exposes_it_and_the_tile_stays() {
     let light = widget_centre(&scene, 1);
     let away = Point::new(light.x + 60.0, light.y);
     let events = key_drag(&canvas, &mut CanvasInput::default(), key, light, away);
+    assert_eq!(events.first(), Some(&CanvasEvent::Select(vec![1])));
     assert!(
         matches!(
-            events.first(),
+            events.get(1),
             Some(CanvasEvent::ExposeDrag { module: 1, widgets, .. }) if widgets == &[1]
         ),
         "{events:?}"
@@ -5958,18 +5963,20 @@ fn a_drag_with_the_shortcut_key_on_a_light_exposes_it_and_the_tile_stays() {
     );
 }
 
-/// A press with the key and no drag does nothing: no value, no
-/// selection, no expose. A plain press after it works as before.
+/// A press with the key and no drag changes no value and exposes nothing.
+/// Like any press, it selects the tile and focuses the control under it.
+/// A plain press after it works as before.
 #[test]
-fn a_press_with_the_shortcut_key_and_no_drag_does_nothing() {
+fn a_press_with_the_shortcut_key_and_no_drag_changes_no_value() {
     let (key, _) = shortcut_keys();
     let scene = expose_scene();
     let none = BTreeSet::new();
     let canvas = CanvasModel::new(&scene, &none);
     let toggle = widget_centre(&scene, 2);
     let mut state = CanvasInput::default();
-    assert_eq!(key_drag(&canvas, &mut state, key, toggle, toggle), []);
-    assert_eq!(state.focus.control(), None, "the press focuses nothing");
+    let events = key_drag(&canvas, &mut state, key, toggle, toggle);
+    assert_eq!(events, [CanvasEvent::Select(vec![1])]);
+    assert_eq!(state.focus.control(), Some((1, 2)), "the toggle has the keys");
     let plain = key_drag(&canvas, &mut state, Modifiers::NONE, toggle, toggle);
     assert!(
         plain.iter().any(|e| matches!(e, CanvasEvent::SetControl { .. })),
@@ -6026,8 +6033,9 @@ fn in_midi_learn_a_drag_with_the_shortcut_key_still_exposes() {
     let knob = widget_centre(&scene, 0);
     let away = Point::new(knob.x + 60.0, knob.y);
     let events = key_drag(&canvas, &mut CanvasInput::default(), key, knob, away);
+    assert_eq!(events.first(), Some(&CanvasEvent::Select(vec![1])));
     assert!(
-        matches!(events.first(), Some(CanvasEvent::ExposeDrag { .. })),
+        matches!(events.get(1), Some(CanvasEvent::ExposeDrag { .. })),
         "{events:?}"
     );
     assert!(
@@ -6171,9 +6179,10 @@ fn a_drag_with_the_shortcut_key_on_a_depth_ring_exposes_and_changes_no_depth() {
     let ring = Point::new(centre.x, centre.y - loom_style::DARK.canvas.knob.range_radius);
     let away = Point::new(ring.x, ring.y - 40.0);
     let events = key_drag(&canvas, &mut CanvasInput::default(), key, ring, away);
+    assert_eq!(events.first(), Some(&CanvasEvent::Select(vec![2])));
     assert!(
         matches!(
-            events.first(),
+            events.get(1),
             Some(CanvasEvent::ExposeDrag { module: 2, widgets, .. }) if widgets == &[0]
         ),
         "{events:?}"
@@ -6197,8 +6206,9 @@ fn a_drag_with_the_shortcut_key_on_a_button_never_presses_it() {
     let button = widget_centre(&scene, 0);
     let away = Point::new(button.x + 60.0, button.y);
     let events = key_drag(&canvas, &mut CanvasInput::default(), key, button, away);
+    assert_eq!(events.first(), Some(&CanvasEvent::Select(vec![1])));
     assert!(
-        matches!(events.first(), Some(CanvasEvent::ExposeDrag { module: 1, .. })),
+        matches!(events.get(1), Some(CanvasEvent::ExposeDrag { module: 1, .. })),
         "{events:?}"
     );
     assert!(
@@ -6374,10 +6384,11 @@ fn only_the_left_buttons_release_drops() {
     );
 }
 
-/// A press with the shortcut key and no drag leaves the keys where they
-/// are: a grab inside a widget stays (panels.md, Expose by drag).
+/// A press with the shortcut key moves the keys as a plain press does: a
+/// grab inside another widget ends, and the knob under the pointer has the
+/// focus (panels.md, Expose by drag).
 #[test]
-fn a_press_with_the_shortcut_key_keeps_a_grab() {
+fn a_press_with_the_shortcut_key_moves_the_keys_as_a_plain_press_does() {
     let (key, _) = shortcut_keys();
     let mut tile = module(1, 0.0);
     tile.panel = PanelView {
@@ -6412,5 +6423,6 @@ fn a_press_with_the_shortcut_key_keeps_a_grab() {
         ..CanvasInput::default()
     };
     assert_eq!(key_drag(&canvas, &mut state, key, knob, knob), []);
-    assert!(state.focus.range_part().is_some(), "the grab stays");
+    assert!(state.focus.range_part().is_none(), "the grab ends");
+    assert_eq!(state.focus.control(), Some((1, 1)), "the knob has the keys");
 }
