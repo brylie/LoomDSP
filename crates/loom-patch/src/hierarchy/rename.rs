@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::data::name::{is_hidden, shown};
+use loom_core::RoleDescriptor;
 
 /// The most Unicode characters a name can be given. A name that a file has
 /// can be longer.
@@ -21,6 +22,12 @@ pub enum RenameRefusal {
     Taken(String),
     /// The name has more than [`MAX_NAME`] characters.
     TooLong,
+    /// A slot finds the item by its name, which a role has. Holds the
+    /// sub-patch, the role, and the name.
+    RoleUses(String, &'static str, String),
+    /// A role has the new name for another kind of control. Holds the
+    /// sub-patch, the role, the new name, and the name the item keeps.
+    RoleKind(String, &'static str, String, String),
 }
 
 impl std::fmt::Display for RenameRefusal {
@@ -31,6 +38,17 @@ impl std::fmt::Display for RenameRefusal {
             Self::Empty(kept) => write!(f, "A name needs text. Kept \"{}\".", shown(kept)),
             Self::Taken(name) => write!(f, "{} is on the panel already.", shown(name)),
             Self::TooLong => write!(f, "A name has at most {MAX_NAME} characters."),
+            Self::RoleUses(part, role, name) => {
+                let (part, name) = (shown(part), shown(name));
+                write!(f, "{part} fills {role}, which uses \"{name}\". Kept \"{name}\".")
+            }
+            Self::RoleKind(part, role, name, kept) => write!(
+                f,
+                "{} fills {role}, where \"{}\" is another kind of control. Kept \"{}\".",
+                shown(part),
+                shown(name),
+                shown(kept)
+            ),
         }
     }
 }
@@ -75,6 +93,8 @@ impl Hierarchy {
     /// A name that cannot be given changes nothing.
     pub fn rename_exposed(
         &mut self,
+        graph: &Graph,
+        registry: &Registry,
         level: &ModulePath,
         from: &str,
         typed: &str,
@@ -101,8 +121,63 @@ impl Hierarchy {
         if to.chars().count() > MAX_NAME {
             return Err(RenameRefusal::TooLong);
         }
+        self.check_roles(graph, registry, level, from, &to)?;
         self.rename_item(level, from, &to);
         Ok(Some(to))
+    }
+
+    /// Refuses a rename that a slot could not follow. A slot finds the
+    /// controls of the sub-patch that fills it by the role's names
+    /// (sub-patches.md, Roles), so while the sub-patch fits a role it
+    /// declares, or fills a slot, an item with such a name keeps it, and
+    /// none takes one that would end the fit.
+    fn check_roles(
+        &self,
+        graph: &Graph,
+        registry: &Registry,
+        level: &ModulePath,
+        from: &str,
+        to: &str,
+    ) -> Result<(), RenameRefusal> {
+        let (Some(definition), Some(parent)) = (self.definition_at(level), level.parent()) else {
+            return Ok(());
+        };
+        let filled = self.slot_owning(&parent, level.last()).map(|(_, slot)| slot.role);
+        let declared = definition
+            .roles
+            .iter()
+            .filter_map(|role| registry.resolve_role(role).ok());
+        let mut roles: Vec<&'static RoleDescriptor> = filled.into_iter().chain(declared).collect();
+        roles.dedup_by_key(|role| role.id);
+        // Only these names are any role's business.
+        roles.retain(|role| role.param(from).is_some() || role.param(to).is_some());
+        if roles.is_empty() {
+            return Ok(());
+        }
+        let part = &definition.metadata.name;
+        let fits = |hierarchy: &Self, role: &RoleDescriptor| {
+            let patch = hierarchy.unflatten(graph, |_| Layout::default());
+            let key = &hierarchy.instances[level].key;
+            let written = patch.subpatches.get(key);
+            written.is_some_and(|d| d.role_mismatches(role, registry, &patch.subpatches).is_empty())
+        };
+        let fitting: Vec<_> = roles.into_iter().filter(|role| fits(self, role)).collect();
+        let uses = |role: &&&RoleDescriptor| role.param(from).is_some();
+        let in_slot = filled.iter().chain(&fitting).find(uses);
+        if let Some(role) = in_slot {
+            return Err(RenameRefusal::RoleUses(part.clone(), role.name, from.to_string()));
+        }
+        let mut renamed = self.clone();
+        renamed.rename_item(level, from, to);
+        match fitting.into_iter().find(|role| !fits(&renamed, role)) {
+            Some(role) => Err(RenameRefusal::RoleKind(
+                part.clone(),
+                role.name,
+                to.to_string(),
+                from.to_string(),
+            )),
+            None => Ok(()),
+        }
     }
 
     /// Renames the item called `from` on the surface of `level` to `to`, and

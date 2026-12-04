@@ -2,6 +2,7 @@
 
 use super::panels::{DESIGNED, settled};
 use super::*;
+use crate::slot::tests::SLOT_FILE;
 use crate::{Mode, RenameRefusal, clean_name};
 
 /// The Voice's path.
@@ -14,16 +15,29 @@ fn root() -> ModulePath {
     ModulePath::root()
 }
 
+/// Renames, or says why not.
+fn try_rename(
+    hierarchy: &mut Hierarchy,
+    controller: &Controller,
+    level: &ModulePath,
+    from: &str,
+    to: &str,
+) -> Result<Option<String>, RenameRefusal> {
+    hierarchy.rename_exposed(controller.graph(), controller.registry(), level, from, to)
+}
+
 /// Renames and expects the new name.
-fn rename(hierarchy: &mut Hierarchy, level: &ModulePath, from: &str, to: &str) -> String {
-    hierarchy.rename_exposed(level, from, to).unwrap().expect("a new name")
+fn rename(hierarchy: &mut Hierarchy, controller: &Controller, level: &ModulePath, from: &str, to: &str) -> String {
+    try_rename(hierarchy, controller, level, from, to)
+        .unwrap()
+        .expect("a new name")
 }
 
 /// Why a rename of the Voice's Cutoff is refused. Nothing changes then.
 fn refused(typed: &str) -> String {
-    let (_, mut hierarchy) = load_text(DESIGNED);
+    let (controller, mut hierarchy) = load_text(DESIGNED);
     let before = hierarchy.clone();
-    let why = hierarchy.rename_exposed(&voice(), "Cutoff", typed).unwrap_err();
+    let why = try_rename(&mut hierarchy, &controller, &voice(), "Cutoff", typed).unwrap_err();
     assert_eq!(hierarchy, before, "{typed:?}");
     why.to_string()
 }
@@ -73,7 +87,10 @@ fn a_rename_takes_everything_that_names_the_item_with_it() {
     let (mut controller, mut hierarchy) = with_front();
     let before = settled(&mut hierarchy, &mut controller);
     let first = hierarchy.clone();
-    assert_eq!(rename(&mut hierarchy, &voice(), "Cutoff", " Tone "), "Tone");
+    assert_eq!(
+        rename(&mut hierarchy, &controller, &voice(), "Cutoff", " Tone "),
+        "Tone"
+    );
     let after = settled(&mut hierarchy, &mut controller);
     let definition = hierarchy.definition_at(&voice()).unwrap();
     assert_eq!(definition.exposed[0].name, "Tone");
@@ -103,7 +120,10 @@ fn a_rename_takes_everything_that_names_the_item_with_it() {
 fn a_rename_on_the_front_panel_stays_there() {
     let (mut controller, mut hierarchy) = with_front();
     let before = settled(&mut hierarchy, &mut controller);
-    assert_eq!(rename(&mut hierarchy, &root(), "Voice cutoff", "Tone"), "Tone");
+    assert_eq!(
+        rename(&mut hierarchy, &controller, &root(), "Voice cutoff", "Tone"),
+        "Tone"
+    );
     let after = settled(&mut hierarchy, &mut controller);
     assert_eq!(after.exposed[0].name, "Tone");
     assert_eq!(after.exposed[0].item, ItemRef::param("Cutoff"));
@@ -120,12 +140,12 @@ fn a_rename_two_levels_down_changes_the_surface_around_it() {
     let (mut controller, mut hierarchy) = with_front();
     let env = voice().child(4);
     let before = settled(&mut hierarchy, &mut controller);
-    assert_eq!(rename(&mut hierarchy, &env, "Attack", "Rise"), "Rise");
+    assert_eq!(rename(&mut hierarchy, &controller, &env, "Attack", "Rise"), "Rise");
     let after = settled(&mut hierarchy, &mut controller);
     let outer = &after.subpatches["voice"].exposed[3];
     assert_eq!((outer.name.as_str(), &outer.item), ("Attack", &ItemRef::param("Rise")));
     assert_eq!(after.exposed, before.exposed, "the front panel names the Voice's item");
-    assert_eq!(rename(&mut hierarchy, &env, "Level", "Glow"), "Glow");
+    assert_eq!(rename(&mut hierarchy, &controller, &env, "Level", "Glow"), "Glow");
     let after = settled(&mut hierarchy, &mut controller);
     let outer = &after.subpatches["voice"].exposed[4];
     assert_eq!(
@@ -144,7 +164,7 @@ fn the_stored_value_of_a_nested_item_follows_its_name() {
     let key = (4, "Attack".to_string());
     let stored = hierarchy.definition_at(&voice()).unwrap().defaults.get(&key).cloned();
     let stored = stored.expect("the definition stores a value");
-    rename(&mut hierarchy, &voice().child(4), "Attack", "Rise");
+    rename(&mut hierarchy, &controller, &voice().child(4), "Attack", "Rise");
     settled(&mut hierarchy, &mut controller);
     let defaults = &hierarchy.definition_at(&voice()).unwrap().defaults;
     assert_eq!(defaults.get(&(4, "Rise".to_string())), Some(&stored));
@@ -157,7 +177,7 @@ fn a_rename_leaves_an_automatic_panel_automatic() {
     let (mut controller, mut hierarchy) = load_text(DESIGNED);
     assert!(hierarchy.set_panel(&voice(), None));
     settled(&mut hierarchy, &mut controller);
-    rename(&mut hierarchy, &voice(), "Cutoff", "Tone");
+    rename(&mut hierarchy, &controller, &voice(), "Cutoff", "Tone");
     settled(&mut hierarchy, &mut controller);
     assert_eq!(hierarchy.panel_at(&voice()), None);
 }
@@ -171,28 +191,31 @@ fn a_name_that_cannot_be_given_says_why() {
     assert_eq!(refused("Attack"), "Attack is on the panel already.");
     assert_eq!(refused(" Inner  level "), "Inner level is on the panel already.");
     assert_eq!(refused(&"é".repeat(81)), "A name has at most 80 characters.");
-    let (_, mut hierarchy) = load_text(DESIGNED);
+    let (controller, mut hierarchy) = load_text(DESIGNED);
     assert_eq!(
-        hierarchy.rename_exposed(&voice(), "Nothing", "Tone"),
+        try_rename(&mut hierarchy, &controller, &voice(), "Nothing", "Tone"),
         Err(RenameRefusal::Gone)
     );
     assert_eq!(
-        hierarchy.rename_exposed(&voice().child(3), "Cutoff", "Tone"),
+        try_rename(&mut hierarchy, &controller, &voice().child(3), "Cutoff", "Tone"),
         Err(RenameRefusal::Gone),
         "a module has no surface"
     );
-    rename(&mut hierarchy, &voice(), "Cutoff", &"é".repeat(80));
-    rename(&mut hierarchy, &voice(), "Attack", "attack");
-    rename(&mut hierarchy, &voice(), "Level", "Attack");
+    rename(&mut hierarchy, &controller, &voice(), "Cutoff", &"é".repeat(80));
+    rename(&mut hierarchy, &controller, &voice(), "Attack", "attack");
+    rename(&mut hierarchy, &controller, &voice(), "Level", "Attack");
 }
 
 /// The name an item has is no new name, however it is typed.
 #[test]
 fn the_same_name_changes_nothing() {
-    let (_, mut hierarchy) = load_text(DESIGNED);
+    let (controller, mut hierarchy) = load_text(DESIGNED);
     let before = hierarchy.clone();
     for same in ["Cutoff", " Cutoff ", "Cut\u{200b}off"] {
-        assert_eq!(hierarchy.rename_exposed(&voice(), "Cutoff", same), Ok(None));
+        assert_eq!(
+            try_rename(&mut hierarchy, &controller, &voice(), "Cutoff", same),
+            Ok(None)
+        );
     }
     assert_eq!(hierarchy, before);
 }
@@ -220,7 +243,13 @@ fn a_name_is_cleaned() {
 #[test]
 fn a_pasted_name_saves_and_opens_the_same() {
     let (mut controller, mut hierarchy) = load_text(DESIGNED);
-    let name = rename(&mut hierarchy, &voice(), "Cutoff", "Low \"pass\"\nfilter\u{202e}");
+    let name = rename(
+        &mut hierarchy,
+        &controller,
+        &voice(),
+        "Cutoff",
+        "Low \"pass\"\nfilter\u{202e}",
+    );
     assert_eq!(name, "Low \"pass\" filter");
     let after = settled(&mut hierarchy, &mut controller);
     let (_, again) = load(&Patch::from_ron(&text(&after)).unwrap());
@@ -235,10 +264,15 @@ fn a_long_name_from_a_file_opens_and_is_renamed() {
     let (mut controller, mut hierarchy) = load_text(&DESIGNED.replace("\"Cutoff\"", &format!("{long:?}")));
     let file = settled(&mut hierarchy, &mut controller);
     assert_eq!(file.subpatches["voice"].exposed[0].name, long);
-    assert_eq!(hierarchy.rename_exposed(&voice(), &long, &long), Ok(None));
-    let why = hierarchy.rename_exposed(&voice(), &long, "").unwrap_err().to_string();
+    assert_eq!(
+        try_rename(&mut hierarchy, &controller, &voice(), &long, &long),
+        Ok(None)
+    );
+    let why = try_rename(&mut hierarchy, &controller, &voice(), &long, "")
+        .unwrap_err()
+        .to_string();
     assert_eq!(why, format!("A name needs text. Kept \"{}…\".", "x".repeat(80)));
-    rename(&mut hierarchy, &voice(), &long, "Cutoff");
+    rename(&mut hierarchy, &controller, &voice(), &long, "Cutoff");
     settled(&mut hierarchy, &mut controller);
 }
 
@@ -256,15 +290,132 @@ fn the_member_control_keeps_its_name() {
     let member = ItemRef::param(MEMBER_PARAM);
     let name = hierarchy.expose(controller.graph(), &root(), 1, &member).unwrap();
     assert_eq!(
-        hierarchy.rename_exposed(&voice(), MEMBER_PARAM, "Tone"),
+        try_rename(&mut hierarchy, &controller, &voice(), MEMBER_PARAM, "Tone"),
         Err(RenameRefusal::Member)
     );
     assert_eq!(
-        hierarchy.rename_exposed(&voice(), "Cutoff", MEMBER_PARAM),
+        try_rename(&mut hierarchy, &controller, &voice(), "Cutoff", MEMBER_PARAM),
         Err(RenameRefusal::Taken(MEMBER_PARAM.to_string()))
     );
-    rename(&mut hierarchy, &root(), &name, "Choice");
+    rename(&mut hierarchy, &controller, &root(), &name, "Choice");
     let after = settled(&mut hierarchy, &mut controller);
     assert_eq!(after.exposed[0].item, member);
     assert_eq!(after.exposed[0].name, "Choice");
+}
+
+/// A Comb that shows its cutoff, a time called Tone, and a frequency called
+/// Mix. It is in the Voice's Filter slot, or on its own, as `filled` says.
+fn comb(filled: bool) -> (Controller, Hierarchy) {
+    let exposed = r#"Exposed(name: "cutoff", module: 3, param: "cutoff")"#;
+    assert!(SLOT_FILE.contains(exposed));
+    let text = SLOT_FILE
+        .replace(
+            exposed,
+            &format!(
+                r#"{exposed}, Exposed(name: "Tone", module: 2, param: "time"),
+                    Exposed(name: "Mix", module: 5, param: "cutoff")"#
+            ),
+        )
+        .replace(
+            r#"PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
+            ],
+            cables: [
+                PatchCable(from: (1, "out"), to: (2, "in")),"#,
+            r#"PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
+                PatchModule(id: 5, kind: "loom.filter.svf@1"),
+            ],
+            cables: [
+                PatchCable(from: (1, "out"), to: (2, "in")),"#,
+        )
+        .replace(r#"SubPatch("comb"): Held(params: {"cutoff": 800.0}),"#, "");
+    assert!(text.contains("id: 5, kind: \"loom.filter.svf@1\""));
+    let text = if filled {
+        text.replace(
+            r#"kind: "loom.filter.ladder@1", params: {"cutoff": 800.0, "drive": 0.3}"#,
+            r#"kind: "loom.struct.subpatch@1", subpatch: Some("comb")"#,
+        )
+    } else {
+        text.replace(
+            r#"PatchModule(id: 1, kind: "loom.osc.noise@1"),"#,
+            r#"PatchModule(id: 1, kind: "loom.osc.noise@1"),
+            PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("comb")),"#,
+        )
+    };
+    load_text(&text)
+}
+
+/// Where the Comb is.
+fn comb_level(filled: bool) -> ModulePath {
+    if filled {
+        ModulePath::top(2).child(3)
+    } else {
+        ModulePath::top(7)
+    }
+}
+
+/// A name that a role of the sub-patch has is not renamed while the sub-patch
+/// fits the role, in a slot and out of one, and none takes one for another
+/// kind of control. Another name is free to change, and Unexpose still works.
+#[test]
+fn a_name_that_a_role_uses_stays() {
+    for filled in [true, false] {
+        let (mut controller, mut hierarchy) = comb(filled);
+        let level = comb_level(filled);
+        let before = hierarchy.clone();
+        let mut refused = |from: &str, to: &str| {
+            try_rename(&mut hierarchy, &controller, &level, from, to)
+                .unwrap_err()
+                .to_string()
+        };
+        assert_eq!(
+            refused("cutoff", "Brightness"),
+            "Comb fills Filter, which uses \"cutoff\". Kept \"cutoff\"."
+        );
+        assert_eq!(
+            refused("Mix", "resonance"),
+            "Comb fills Filter, where \"resonance\" is another kind of control. Kept \"Mix\"."
+        );
+        assert_eq!(hierarchy, before);
+        assert_eq!(rename(&mut hierarchy, &controller, &level, "Tone", "Time"), "Time");
+        settled(&mut hierarchy, &mut controller);
+        assert!(hierarchy.unexpose(&level, 3, &ItemRef::param("cutoff")));
+        hierarchy.sync(&mut controller).unwrap();
+    }
+}
+
+/// An optional name of the role stays too. So does one in a part that fills a
+/// slot without declaring the role.
+#[test]
+fn an_optional_name_and_an_undeclared_role_count() {
+    let (controller, mut hierarchy) = comb(true);
+    let level = comb_level(true);
+    let key = hierarchy.instances[&level].key.clone();
+    let item = &mut hierarchy.definitions.get_mut(&key).unwrap().exposed[2];
+    item.name = "resonance".into();
+    item.item = ItemRef::param("resonance");
+    assert_eq!(
+        try_rename(&mut hierarchy, &controller, &level, "resonance", "Ring")
+            .unwrap_err()
+            .to_string(),
+        "Comb fills Filter, which uses \"resonance\". Kept \"resonance\"."
+    );
+    hierarchy.definitions.get_mut(&key).unwrap().roles.clear();
+    let why = try_rename(&mut hierarchy, &controller, &level, "cutoff", "Brightness");
+    assert!(matches!(why, Err(RenameRefusal::RoleUses(..))));
+}
+
+/// A rename that makes a sub-patch fit the role it declares is allowed, and
+/// so is one of a role's name while it does not fit.
+#[test]
+fn a_rename_that_makes_a_sub_patch_fit_is_allowed() {
+    let (mut controller, mut hierarchy) = comb(false);
+    let level = comb_level(false);
+    let key = hierarchy.instances[&level].key.clone();
+    hierarchy.definitions.get_mut(&key).unwrap().exposed[0].name = "Brightness".into();
+    rename(&mut hierarchy, &controller, &level, "Tone", "resonance");
+    rename(&mut hierarchy, &controller, &level, "resonance", "Tone");
+    rename(&mut hierarchy, &controller, &level, "Brightness", "cutoff");
+    settled(&mut hierarchy, &mut controller);
+    let why = try_rename(&mut hierarchy, &controller, &level, "cutoff", "Brightness");
+    assert!(matches!(why, Err(RenameRefusal::RoleUses(..))));
 }
