@@ -186,6 +186,17 @@ fn a_press_let_go_outside_the_window_is_forgotten() {
     assert!(harness.app().dragged.is_empty());
 }
 
+/// A second left press with no release between, as when a release was
+/// lost, forgets the first: a move from it starts no drag of the label.
+#[test]
+fn a_new_press_forgets_one_that_never_dragged() {
+    let mut harness = showing(one);
+    press(&mut harness, ON);
+    press(&mut harness, Point::new(300.0, 150.0));
+    move_to(&mut harness, Point::new(340.0, 150.0));
+    assert!(harness.app().dragged.is_empty());
+}
+
 /// An overlay that opens mid-drag cancels it.
 #[test]
 fn an_overlay_cancels_the_drag() {
