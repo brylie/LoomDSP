@@ -6,9 +6,9 @@
 //! its audio is looked at ([`Looked`]), what is large is asked about ([`Asked`]), and
 //! only then is there an [`Opening`], which is the one thing that a patch opens from.
 
-use crate::audio_file::{Amounts, AudioCheck, Count, Limit, Limits, Looks, MB, Named, Reading, WholeAudio};
+use crate::audio_file::{Amounts, AudioCheck, Count, Limit, Limits, Looks, Named, Reading, WholeAudio};
 use crate::audio_folder::AudioStore;
-use crate::patch_file::{self, PatchFileError};
+use crate::patch_file::{self, MAX_PATCH_BYTES, PatchFileError};
 use loom_core::{EngineConfig, Registry};
 use loom_patch::{HasRoom, IsWholeAudio, Library, LibraryError, LoadWarning, Patch, PatchError, PreparedPatch};
 use std::cell::{Cell, RefCell};
@@ -22,15 +22,15 @@ use std::time::Duration;
 /// The words after `Could not open "Song.ron": ` for a look without an end.
 pub const TOO_LONG: &str = "checking its audio took too long";
 
-/// The library items that a patch links, and those that they link, each read once. One
-/// past the [`ItemRoom`] counts as missing.
+/// The library items that a patch links, and those that they link, each asked for once.
+/// One that is not in it, or past the [`ItemRoom`], is [`LibraryError::NotRead`].
 #[derive(Debug, Clone, Default)]
 struct Items(BTreeMap<String, Result<Patch, LibraryError>>);
 
 /// How much the items of one patch may be.
 #[derive(Debug, Clone, Copy)]
 struct ItemRoom {
-    /// Different items.
+    /// Different items, also those that are not read.
     items: usize,
     /// Bytes of their text.
     text: u64,
@@ -42,7 +42,7 @@ impl ItemRoom {
     /// Of a patch.
     const PATCH: Self = Self {
         items: 1_024,
-        text: 256 * MB,
+        text: MAX_PATCH_BYTES,
         files: Limits::PATCH.places,
     };
 }
@@ -57,21 +57,21 @@ impl Items {
             if items.0.contains_key(&path) {
                 continue;
             }
-            let text = library.text_size(&path);
-            if room.items == 0 || text > room.text {
+            if room.items == 0 {
                 break;
             }
             room.items -= 1;
-            room.text -= text;
-            let item = library.read(&path);
-            if let Ok(item) = &item {
+            let (mut item, text) = library.read_within(&path, room.text);
+            room.text = room.text.saturating_sub(text);
+            if let Ok(read) = &item {
                 let mut named = Named::default();
-                named.add(item);
+                named.add(read);
                 if named.len() > room.files {
-                    break;
+                    item = Err(LibraryError::NotRead);
+                } else {
+                    room.files -= named.len();
+                    left.extend(links(read));
                 }
-                room.files -= named.len();
-                left.extend(links(item));
             }
             items.0.insert(path, item);
         }
@@ -438,7 +438,7 @@ impl Library for CheckingLibrary {
 
 impl Library for Items {
     fn read(&self, path: &str) -> Result<Patch, LibraryError> {
-        self.0.get(path).cloned().unwrap_or(Err(LibraryError::Missing))
+        self.0.get(path).cloned().unwrap_or(Err(LibraryError::NotRead))
     }
 }
 

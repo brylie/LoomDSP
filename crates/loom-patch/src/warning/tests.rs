@@ -113,6 +113,27 @@ fn linked_items_are_named_with_no_hidden_character() {
     );
 }
 
+/// What was not read is said once, however many definitions follow an item, and says
+/// what is kept.
+#[test]
+fn items_that_were_not_read_are_counted() {
+    let items = |names: &[&str]| {
+        let items = names.iter().map(|name| (format!("{name}.ron"), name.to_string()));
+        LoadWarning::not_read(items.collect()).map(|note| note.to_string())
+    };
+    let rest = "The patch links too many, or they are too large. Their stored copies are used.";
+    assert_eq!(items(&[]), None);
+    assert_eq!(items(&["Choir"]), Some(format!("Not read: \"Choir\". {rest}")));
+    assert_eq!(
+        items(&["Choir", "Bass", "Choir"]),
+        Some(format!("Not read: \"Choir\" and 1 more library item. {rest}"))
+    );
+    assert_eq!(
+        items(&["Choir", "A", "B", "C"]),
+        Some(format!("Not read: \"Choir\" and 3 more library items. {rest}"))
+    );
+}
+
 /// No name from a patch makes a message long: a file can have one of megabytes.
 #[test]
 fn long_names_are_cut() {

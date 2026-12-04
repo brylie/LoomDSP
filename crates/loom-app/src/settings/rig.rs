@@ -33,10 +33,10 @@ impl loom_patch::Library for RigLibrary {
         }
     }
 
-    fn text_size(&self, path: &str) -> u64 {
+    fn read_within(&self, path: &str, most: u64) -> (Result<loom_patch::Patch, loom_patch::LibraryError>, u64) {
         match self {
-            Self::Folder(folder) => folder.text_size(path),
-            Self::None => 0,
+            Self::Folder(folder) => folder.read_within(path, most),
+            Self::None => loom_patch::NoLibrary.read_within(path, most),
         }
     }
 

@@ -581,7 +581,7 @@ fn more_files_than_places_are_not_looked_at() {
 
 /// The items that a patch links are read up to a number, an amount of text, and a number
 /// of audio files: the patch's own first, and then those that they link. The others
-/// count as missing, so their stored copies play.
+/// keep their stored copies, and one message says so.
 #[test]
 fn items_past_the_room_keep_their_stored_copies() {
     let home = Home::new();
@@ -595,17 +595,41 @@ fn items_past_the_room_keep_their_stored_copies() {
     let patch = patch_file::load(home.path("Song.ron")).unwrap();
     let read = |room| {
         let items = Items::of(&patch, &library, room);
-        items.0.keys().map(String::as_str).collect::<Vec<_>>().join(" ")
+        let read = items.0.iter().filter(|(_, item)| item.is_ok());
+        read.map(|(path, _)| path.as_str()).collect::<Vec<_>>().join(" ")
     };
     let all = ItemRoom::PATCH;
     assert_eq!(read(all), "A.ron B.ron C.ron");
     assert_eq!(read(ItemRoom { items: 2, ..all }), "A.ron B.ron");
     assert_eq!(read(ItemRoom { items: 0, ..all }), "");
-    let text = |file: &str| fs::metadata(home.path(file)).unwrap().len();
-    let text = text("lib/A.ron") + text("lib/B.ron") + text("lib/C.ron");
+    let size = |file: &str| fs::metadata(home.path(file)).unwrap().len();
+    let text = size("lib/A.ron") + size("lib/B.ron") + size("lib/C.ron");
     assert_eq!(read(ItemRoom { text, ..all }), "A.ron B.ron C.ron");
     assert_eq!(read(ItemRoom { text: text - 1, ..all }), "A.ron B.ron");
     assert_eq!(read(ItemRoom { files: 1, ..all }), "A.ron B.ron");
+    // One without room hides none that has some.
+    home.item("A", 8_000, 4_000);
+    assert_eq!(read(ItemRoom { files: 0, ..all }), "");
+    let many: Vec<String> = (0..3)
+        .map(|id| {
+            format!("(id: {id}, kind: \"test.data@1\", data: {{\"audio\": Buffer(file: \"A.audio/{id}.flac\")}})")
+        })
+        .collect();
+    let many = format!("metadata: Metadata(name: \"A\"), modules: [{}]", many.join(", "));
+    home.patch("lib/A.ron", &many);
+    assert_eq!(read(ItemRoom { files: 3, ..all }), "A.ron");
+    assert_eq!(read(ItemRoom { files: 2, ..all }), "B.ron");
+    let text = size("lib/B.ron");
+    assert_eq!(read(ItemRoom { text, ..all }), "B.ron");
+    let large = fs::OpenOptions::new().write(true).open(home.path("lib/A.ron")).unwrap();
+    large.set_len(patch_file::MAX_PATCH_BYTES + 1).unwrap();
+    assert_eq!(read(ItemRoom { text, ..all }), "B.ron");
+    let items = Items::of(&patch, &library, all);
+    let Err(LibraryError::Unreadable(reason)) = items.read("A.ron") else {
+        panic!("it is too large");
+    };
+    assert!(reason.ends_with("A.ron: the file is larger than 64 MB"), "{reason}");
+    home.patch("lib/A.ron", &format!("metadata: Metadata(name: \"A\"), {inner}"));
 
     let items = Items::of(&patch, &library, ItemRoom { items: 1, ..all });
     let read = ReadPatch {
@@ -616,13 +640,9 @@ fn items_past_the_room_keep_their_stored_copies() {
     let (opened, _) = opening
         .prepare(registry(), EngineConfig::with_sample_rate(RATE))
         .unwrap();
-    let missing = |name: &str| LoadWarning::LibraryMissing {
-        name: name.to_string(),
-        path: format!("{name}.ron"),
-    };
-    let notes = notes(&opened);
-    assert!(
-        notes.contains(&missing("B")) && notes.contains(&missing("C")),
-        "{notes:?}"
-    );
+    let said: Vec<String> = notes(&opened).iter().map(ToString::to_string).collect();
+    let not_read = "Not read: \"C\" and 1 more library item. The patch links too many, or they are too large. \
+                    Their stored copies are used.";
+    assert_eq!(said.iter().filter(|said| *said == not_read).count(), 1, "{said:?}");
+    assert!(!said.iter().any(|said| said.contains("missing")), "{said:?}");
 }

@@ -48,6 +48,8 @@ pub enum LibraryError {
     Missing,
     /// The file is there but is not a patch this build loads.
     Unreadable(String),
+    /// It was not read: a patch links too many items, or they are too large.
+    NotRead,
 }
 
 /// Tells whether the audio file that a patch in a folder names is there and
@@ -66,9 +68,10 @@ pub trait Library {
     /// The patch file at `path`.
     fn read(&self, path: &str) -> Result<Patch, LibraryError>;
 
-    /// How many bytes of text the patch file at `path` has, or 0 when that is not known.
-    fn text_size(&self, _path: &str) -> u64 {
-        0
+    /// [`Library::read`], when the file has at most `most` bytes of text, and else
+    /// [`LibraryError::NotRead`]. Also how many bytes were read, when that is known.
+    fn read_within(&self, path: &str, _most: u64) -> (Result<Patch, LibraryError>, u64) {
+        (self.read(path), 0)
     }
 
     /// Tells whether an audio file, named by a patch in a folder, is there and
@@ -457,8 +460,10 @@ impl Patch {
             is_whole: library.audio_check(),
             has_room: library.room(),
             users: Users::of(self),
+            not_read: Vec::new(),
         };
         refresh_table(self, &mut ask, &mut Vec::new(), &mut notes, &mut refreshed);
+        notes.extend(LoadWarning::not_read(ask.not_read));
         if !refreshed.is_empty() {
             notes.push(LoadWarning::LibraryRefreshed { names: refreshed });
         }
@@ -479,6 +484,9 @@ struct Ask<'a> {
     has_room: Box<HasRoom>,
     /// Who used what before the refresh.
     users: Users,
+    /// The items that were not read, by their paths, with the name of each, in the order
+    /// in which they were asked for.
+    not_read: Vec<(String, String)>,
 }
 
 /// Refreshes the linked definitions of `patch`'s table. `stack` holds the
@@ -523,6 +531,10 @@ fn refresh_table(
             }
             Err(LibraryError::Unreadable(reason)) => {
                 notes.push(LoadWarning::LibraryUnreadable { name, path, reason });
+                continue;
+            }
+            Err(LibraryError::NotRead) => {
+                ask.not_read.push((path, name));
                 continue;
             }
         };
@@ -696,6 +708,21 @@ struct LevelMut<'a> {
 }
 
 impl LevelMut<'_> {
+    /// Forgets the values and ranges of exposed names that are `gone` from the modules at
+    /// `places`. Their numbers.
+    fn drop_values(&mut self, places: &[usize], gone: &dyn Fn(&str) -> bool) -> BTreeSet<u32> {
+        let mut numbers = BTreeSet::new();
+        for &place in places {
+            let Some(module) = self.modules.get_mut(place) else {
+                continue;
+            };
+            module.params.retain(|name, _| !gone(name));
+            module.ranges.retain(|name, _| !gone(name));
+            numbers.insert(module.id);
+        }
+        numbers
+    }
+
     /// Forgets the spreads of exposed names that went: a definition that
     /// spreads a name it does not expose does not load.
     fn drop_spreads(&mut self, gone: &BTreeSet<String>) {
@@ -766,12 +793,7 @@ fn drop_stale_references(
         let Some(mut level) = level_mut(patch, level).filter(|_| !places.is_empty()) else {
             continue;
         };
-        let instances: BTreeSet<u32> = places.iter().map(|&place| level.modules[place].id).collect();
-        for &place in places {
-            let module = &mut level.modules[place];
-            module.params.retain(|n, _| surface.has_param(n));
-            module.ranges.retain(|n, _| surface.has_param(n));
-        }
+        let instances = level.drop_values(places, &|name| !surface.has_param(name));
         let stale_input = |end: &(u32, String)| instances.contains(&end.0) && !surface.inputs.contains(&end.1);
         let stale_output = |end: &(u32, String)| instances.contains(&end.0) && !surface.outputs.contains(&end.1);
         let stale_exposed = |end: &(u32, String)| instances.contains(&end.0) && !surface.has_param(&end.1);
@@ -830,13 +852,8 @@ fn drop_stale_references(
             let Some(mut level) = level_mut(patch, level).filter(|_| !places.is_empty()) else {
                 continue;
             };
-            let instances: BTreeSet<u32> = places.iter().map(|&place| level.modules[place].id).collect();
+            let instances = level.drop_values(places, &|name| names.contains(name));
             let stale = |end: &(u32, String)| instances.contains(&end.0) && names.contains(&end.1);
-            for &place in places {
-                let module = &mut level.modules[place];
-                module.params.retain(|n, _| !names.contains(n));
-                module.ranges.retain(|n, _| !names.contains(n));
-            }
             level.modulation.retain(|a| {
                 let goes = stale(&a.target);
                 if goes {

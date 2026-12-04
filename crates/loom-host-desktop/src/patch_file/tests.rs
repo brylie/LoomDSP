@@ -13,8 +13,9 @@ fn only_a_regular_file_is_read() {
     fs::write(dir.path().join("a.ron"), "Patch(version: 1)").unwrap();
     assert!(load(dir.path().join("a.ron")).is_ok());
     assert!(library.read("a.ron").is_ok());
-    assert_eq!(library.text_size("a.ron"), 17);
-    assert_eq!(library.text_size("none.ron"), 0);
+    assert!(matches!(library.read_within("a.ron", 17), (Ok(_), 17)));
+    assert_eq!(library.read_within("a.ron", 16), (Err(LibraryError::NotRead), 0));
+    assert_eq!(library.read_within("none.ron", 17), (Err(LibraryError::Missing), 0));
     assert_eq!(library.read("none.ron").unwrap_err(), LibraryError::Missing);
     fs::create_dir(dir.path().join("folder.ron")).unwrap();
     assert!(load(dir.path().join("folder.ron")).is_err());

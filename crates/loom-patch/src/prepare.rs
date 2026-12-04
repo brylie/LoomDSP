@@ -62,6 +62,7 @@ impl Patch {
                             note,
                             LoadWarning::LibraryMissing { .. }
                                 | LoadWarning::LibraryUnreadable { .. }
+                                | LoadWarning::LibraryNotRead { .. }
                                 | LoadWarning::LibraryLoop { .. }
                                 | LoadWarning::LibraryTooMuchAudio { .. }
                         )

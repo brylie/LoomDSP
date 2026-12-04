@@ -83,18 +83,55 @@ pub fn is_too_large(text: &str) -> bool {
 /// as a pipe can, is refused. The audio it names is not read; each name is kept with
 /// the folder it counts from.
 pub fn load(path: impl AsRef<Path>) -> Result<Patch, PatchFileError> {
-    use std::io::{Error, ErrorKind, Read};
     let path = path.as_ref();
-    let shown = || path.display().to_string();
-    let io = |source| PatchFileError::Io { path: shown(), source };
+    let text = read_text(path, MAX_PATCH_BYTES)?.ok_or_else(|| too_large(path))?;
+    of_text(text, path)
+}
+
+/// Why the file at `path` is not read.
+fn too_large(path: &Path) -> PatchFileError {
+    PatchFileError::TooLarge {
+        path: path.display().to_string(),
+    }
+}
+
+/// Why the file at `path` could not be read.
+fn io_error(path: &Path, source: std::io::Error) -> PatchFileError {
+    PatchFileError::Io {
+        path: path.display().to_string(),
+        source,
+    }
+}
+
+/// The text of the patch file at `path`, as it is there. `None` for one with more than
+/// `most` bytes, which is not read. One that is larger than a patch can be is refused.
+fn read_text(path: &Path, most: u64) -> Result<Option<Vec<u8>>, PatchFileError> {
+    use std::io::{Error, ErrorKind, Read};
+    let io = |source| io_error(path, source);
     let not_plain = || Error::new(ErrorKind::InvalidInput, LoadError::NotAllowed.to_string());
     let file = open_plain(path, true).and_then(|file| file.ok_or_else(not_plain));
     let file = file.map_err(io)?;
-    let mut text = String::new();
-    file.take(MAX_PATCH_BYTES + 1).read_to_string(&mut text).map_err(io)?;
-    if is_too_large(&text) {
-        return Err(PatchFileError::TooLarge { path: shown() });
+    let most = most.min(MAX_PATCH_BYTES);
+    let fits = |size: u64| match size > MAX_PATCH_BYTES {
+        true => Err(too_large(path)),
+        false => Ok(size <= most),
+    };
+    if !fits(file.metadata().map_err(io)?.len())? {
+        return Ok(None);
     }
+    // It can grow meanwhile.
+    let mut text = Vec::new();
+    file.take(most + 1).read_to_end(&mut text).map_err(io)?;
+    Ok(fits(text.len() as u64)?.then_some(text))
+}
+
+/// The patch that the file at `path` has as `text`.
+fn of_text(text: Vec<u8>, path: &Path) -> Result<Patch, PatchFileError> {
+    let text = String::from_utf8(text).map_err(|_| {
+        // As reading it as text says it.
+        let reason = "stream did not contain valid UTF-8";
+        io_error(path, std::io::Error::new(std::io::ErrorKind::InvalidData, reason))
+    })?;
     let mut patch = Patch::from_ron(&text)?;
     if patch.has_data() {
         patch.set_data_base(&folder_of(path));
@@ -140,21 +177,25 @@ impl FolderLibrary {
 
 impl Library for FolderLibrary {
     fn read(&self, path: &str) -> Result<Patch, LibraryError> {
-        let Some(file) = self.file(path) else {
-            return Err(LibraryError::Missing);
-        };
-        match load(&file) {
-            Ok(patch) => Ok(patch),
-            Err(PatchFileError::Io { source, .. }) if source.kind() == std::io::ErrorKind::NotFound => {
-                Err(LibraryError::Missing)
-            }
-            Err(error) => Err(LibraryError::Unreadable(error.to_string())),
-        }
+        self.read_within(path, MAX_PATCH_BYTES).0
     }
 
-    fn text_size(&self, path: &str) -> u64 {
-        let facts = self.file(path).and_then(|file| std::fs::metadata(file).ok());
-        facts.map_or(0, |facts| facts.len())
+    fn read_within(&self, path: &str, most: u64) -> (Result<Patch, LibraryError>, u64) {
+        let Some(file) = self.file(path) else {
+            return (Err(LibraryError::Missing), 0);
+        };
+        let error = |error| match error {
+            PatchFileError::Io { source, .. } if source.kind() == std::io::ErrorKind::NotFound => LibraryError::Missing,
+            error => LibraryError::Unreadable(error.to_string()),
+        };
+        match read_text(&file, most) {
+            Ok(Some(text)) => {
+                let size = text.len() as u64;
+                (of_text(text, &file).map_err(error), size)
+            }
+            Ok(None) => (Err(LibraryError::NotRead), 0),
+            Err(problem) => (Err(error(problem)), 0),
+        }
     }
 
     fn audio_check(&self) -> Box<loom_patch::IsWholeAudio> {
