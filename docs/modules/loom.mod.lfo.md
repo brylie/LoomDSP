@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-A slow wave. Free mode runs at a rate in Hz; synced mode follows a phase, by default the bar phase. A cable in the phase input drives it in either mode.
+A slow wave. Free mode runs at a rate in Hz, synced mode follows the bar phase, and a cable in the phase input drives it in either mode.
 
 | | |
 |---|---|
