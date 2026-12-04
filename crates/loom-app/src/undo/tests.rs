@@ -709,7 +709,7 @@ fn app_with_room(text: &str, free: usize) -> crate::App {
             ..EngineConfig::default()
         };
         let patch = loom_patch::Patch::from_ron(text).unwrap();
-        let loaded = crate::Loaded::read_now(
+        let loaded = crate::Loaded::read(
             config,
             false,
             crate::Source::Recovered(Box::new(patch)),

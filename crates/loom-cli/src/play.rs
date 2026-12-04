@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 /// Starts playback and fades the stream on Enter or a termination signal.
 pub(super) fn run(source: &PatchArgs, args: &AudioArgs, note: Option<u8>) -> Result<ExitCode> {
     let stop = stop_on_signal()?;
-    let live = start_live(&source.patch, args, note, source.library.as_deref())?;
+    let live = start_live(source, args, note)?;
     let terminal = std::io::stderr().is_terminal();
     let reader = stop.clone();
     std::thread::spawn(move || {

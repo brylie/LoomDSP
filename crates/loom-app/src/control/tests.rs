@@ -2207,6 +2207,7 @@ fn on_fake_devices(name: &str, fake: &std::rc::Rc<crate::devices::fake::Fake>) -
     let args = crate::Args {
         patch: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron")),
         no_audio: false,
+        large_audio: false,
         no_recovery: true,
         devices: crate::devices::Options {
             preferences: Some(dir.join(crate::preferences::FILE_NAME)),

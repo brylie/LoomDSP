@@ -50,7 +50,7 @@ fn voice_app() -> App {
 /// The app with a patch open, no audio.
 fn app_of(text: &str) -> App {
     let patch = loom_patch::Patch::from_ron(text).unwrap();
-    let loaded = Loaded::read_now(
+    let loaded = Loaded::read(
         EngineConfig::default(),
         false,
         Source::Recovered(Box::new(patch)),
@@ -642,7 +642,7 @@ const COMB_SLOT: &str = r#"Patch(
 /// The app with `text` open, no audio.
 fn app_with(text: &str) -> App {
     let patch = loom_patch::Patch::from_ron(text).unwrap();
-    let loaded = Loaded::read_now(
+    let loaded = Loaded::read(
         EngineConfig::default(),
         false,
         Source::Recovered(Box::new(patch)),

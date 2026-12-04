@@ -10,6 +10,7 @@ use crate::audio_file::{Amounts, AudioCheck, Count, Limit, Limits, Looks, Named,
 use crate::audio_folder::AudioStore;
 use crate::patch_file::{self, MAX_PATCH_BYTES, PatchFileError};
 use loom_core::{EngineConfig, Registry};
+use loom_patch::data::name::quoted;
 use loom_patch::{HasRoom, IsWholeAudio, Library, LibraryError, LoadWarning, Patch, PatchError, PreparedPatch};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, VecDeque};
@@ -122,6 +123,11 @@ impl ReadPatch {
         }
     }
 
+    /// The path of the file it is in.
+    pub fn path(&self) -> Option<&Path> {
+        self.file.as_deref()
+    }
+
     /// A patch of no file, which follows no library: it has what it links.
     pub fn patch(patch: Patch) -> Self {
         Self {
@@ -203,6 +209,46 @@ pub struct Added {
     pub looks: Looks,
 }
 
+/// What a run with nobody to ask does with large audio. The command line says so, and
+/// nothing else.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Consent {
+    /// It does not open it.
+    Refuse,
+    /// It opens it: `--large-audio`.
+    LargeAudio,
+}
+
+/// Why a run with nobody to ask does not open a patch.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Refused {
+    /// Its audio could not be looked at.
+    Look(&'static str),
+    /// A hard limit.
+    Limit(Limit),
+    /// It is asked about, and nobody can answer.
+    Asks(Needs),
+}
+
+impl Refused {
+    /// The line about the patch `name`.
+    pub fn line(&self, name: &str) -> String {
+        match self {
+            Self::Asks(needs) => needs.not_opened(name),
+            Self::Look(_) | Self::Limit(_) => format!("Could not open {}: {}.", quoted(name), self.why()),
+        }
+    }
+
+    /// Why, as a part of a line.
+    pub fn why(&self) -> String {
+        match self {
+            Self::Look(why) => (*why).to_string(),
+            Self::Limit(limit) => limit.of_opened().to_string(),
+            Self::Asks(needs) => needs.reasons(),
+        }
+    }
+}
+
 /// What the player decides before a patch opens.
 pub enum Decision {
     /// It opens.
@@ -259,23 +305,30 @@ impl Looked {
         }
     }
 
-    /// Opens it in an engine at `rate`, after `check` found what is whole.
+    /// Opens it in an engine at `rate` with nobody to ask, after `check` found what is
+    /// whole.
     ///
     /// # Errors
     ///
-    /// The hard limit that it goes past.
+    /// The hard limit that it goes past, or what it needs without `consent`.
     pub fn open(
         self,
         registry: &Arc<Registry>,
         rate: f32,
+        consent: Consent,
         check: impl FnOnce(&Opening) -> WholeAudio,
-    ) -> Result<Box<Opening>, Limit> {
-        let opening = self.decide(registry, rate)?.unasked();
+    ) -> Result<Box<Opening>, Refused> {
+        let consented = |decided: Result<Decision, Limit>| match decided.map_err(Refused::Limit)? {
+            Decision::Open(opening) => Ok(opening),
+            Decision::Ask(asked) if consent == Consent::Refuse => Err(Refused::Asks(*asked.needs())),
+            Decision::Ask(asked) => Ok(Box::new(asked.yes())),
+        };
+        let opening = consented(self.decide(registry, rate))?;
         if !opening.needs_check() {
             return Ok(opening);
         }
         let whole = check(&opening);
-        Ok(opening.again(registry, rate, Some(whole))?.unasked())
+        consented(opening.again(registry, rate, Some(whole)))
     }
 
     /// [`Looked::open`], which checks here and now, however long that takes: for a tool
@@ -283,9 +336,9 @@ impl Looked {
     ///
     /// # Errors
     ///
-    /// The hard limit that it goes past.
-    pub fn open_now(self, registry: &Arc<Registry>, rate: f32) -> Result<Box<Opening>, Limit> {
-        self.open(registry, rate, |opening| {
+    /// The hard limit that it goes past, or what it needs without `consent`.
+    pub fn open_now(self, registry: &Arc<Registry>, rate: f32, consent: Consent) -> Result<Box<Opening>, Refused> {
+        self.open(registry, rate, consent, |opening| {
             let found = WholeAudio::default();
             let check = AudioCheck::filling(found.clone(), || false);
             opening.check().run(check, registry);

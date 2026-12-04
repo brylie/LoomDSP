@@ -297,7 +297,7 @@ pub(crate) fn app() -> App {
 /// The app with the patch `text` open, no audio.
 pub(crate) fn app_with_text(text: &str) -> App {
     let patch = loom_patch::Patch::from_ron(text).unwrap();
-    let loaded = crate::Loaded::read_now(
+    let loaded = crate::Loaded::read(
         EngineConfig::default(),
         false,
         crate::Source::Recovered(Box::new(patch)),
@@ -474,6 +474,7 @@ pub(crate) fn app_args() -> Args {
         frames: None,
         hold_note: false,
         recovery_dir: None,
+        large_audio: false,
         no_recovery: false,
         test_modules: false,
         dev: false,
@@ -1703,7 +1704,7 @@ fn a_patch_with_sub_patches_opens() {
         cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
     )"#;
     let nested = Patch::from_ron(text).unwrap();
-    let loaded = Loaded::read_now(
+    let loaded = Loaded::read(
         EngineConfig::default(),
         false,
         Source::Recovered(Box::new(nested)),
@@ -1724,7 +1725,7 @@ fn a_patch_with_sub_patches_opens() {
     assert_eq!(loaded.positions.get(&port.0), Some(&(10.0, 20.0)), "the port tile");
     let flat = Patch::new("Flat");
     assert!(
-        Loaded::read_now(
+        Loaded::read(
             EngineConfig::default(),
             false,
             Source::Recovered(Box::new(flat)),
@@ -1750,7 +1751,7 @@ fn session_keeps_saved_tile_dimensions() {
         ranges: Default::default(),
         data: Default::default(),
     });
-    let loaded = Loaded::read_now(
+    let loaded = Loaded::read(
         EngineConfig::default(),
         false,
         Source::Recovered(Box::new(patch)),

@@ -140,6 +140,7 @@ mod xy;
 use clap::Parser;
 use loom_canvas::CanvasEvent;
 use loom_core::{Controller, InputRef, MidiEvent, ModuleDescriptor, ModuleId, OutputRef, OutputSafety, ProbeId};
+use loom_host_desktop::opening::Consent;
 use loom_patch::Patch;
 use loom_ui_core::Point;
 use loom_ui_core::Size;
@@ -233,6 +234,12 @@ struct Args {
     /// per-user one (docs/design/autosave.md). For tests and scripts.
     #[arg(long, value_name = "FOLDER", conflicts_with = "no_recovery")]
     recovery_dir: Option<PathBuf>,
+    /// In a run that nobody answers, such as --screenshot, --dump-ui, and --measure: open
+    /// a patch with more than 64 MB of audio, with audio that needs more than 512 MB of
+    /// memory, or with audio that has no room at the sample rate and is silent. With a
+    /// window it changes nothing.
+    #[arg(long)]
+    large_audio: bool,
     /// No autosave and no crash recovery for this run.
     #[arg(long)]
     no_recovery: bool,
@@ -265,10 +272,28 @@ impl Args {
         }
     }
 
+    /// What was said of large audio, for a run that nobody answers.
+    fn consent(&self) -> Consent {
+        match self.large_audio {
+            true => Consent::LargeAudio,
+            false => Consent::Refuse,
+        }
+    }
+
+    /// Whether the control channel drives this run, so its client answers questions.
+    fn is_driven(&self) -> bool {
+        !self.control.listeners().is_empty()
+    }
+
+    /// Whether this run measures itself, so nobody answers.
+    fn is_measured(&self) -> bool {
+        self.bench.reporter().is_some()
+    }
+
     /// Whether nobody watches this run: the control channel drives it, or it
     /// measures itself.
     fn is_unattended(&self) -> bool {
-        !self.control.listeners().is_empty() || self.bench.reporter().is_some()
+        self.is_driven() || self.is_measured()
     }
 
     /// Where this run keeps recovery copies, or `None` when it keeps none:
@@ -339,7 +364,13 @@ pub fn run() -> Result<(), loom_ui::shell::Error> {
         }
         return Ok(());
     }
-    let mut app = App::new(args.clone());
+    let mut app = match App::start(args.clone()) {
+        Ok(app) => app,
+        Err(e) => {
+            eprintln!("loom-app: {e}");
+            std::process::exit(1);
+        }
+    };
     app.remember_opened_at_start(&args);
     let result = loom_ui::shell::run(
         app,

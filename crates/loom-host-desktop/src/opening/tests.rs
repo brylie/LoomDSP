@@ -267,7 +267,11 @@ fn what_was_read_is_what_opens() {
     let home = Home::new();
     let copy = home.item("Choir", 8_000, 4_000);
     home.linked(&[("Choir", copy)]);
-    let opening = home.read().look_now().open_now(&registry(), RATE).unwrap();
+    let opening = home
+        .read()
+        .look_now()
+        .open_now(&registry(), RATE, Consent::LargeAudio)
+        .unwrap();
     home.patch("Song.ron", &modules(&["Song.audio/Choir.flac"; 3]));
     home.patch("lib/Choir.ron", &modules(&["Choir.audio/a.flac"; 5]));
     assert_eq!(opening.file(), Some(&*home.path("Song.ron")));
@@ -275,14 +279,22 @@ fn what_was_read_is_what_opens() {
 
     // Missing at the look, and there at the load.
     home.song(&["Song.audio/late.flac"]);
-    let opening = home.read().look_now().open_now(&registry(), RATE).unwrap();
+    let opening = home
+        .read()
+        .look_now()
+        .open_now(&registry(), RATE, Consent::LargeAudio)
+        .unwrap();
     home.audio("Song.audio/late.flac", 100);
     let (frames, texts) = played(opening, RATE);
     assert_eq!(frames, [0]);
     assert!(texts[0].starts_with("Missing audio"), "{texts:?}");
 
     // There at the look, and another one at the load.
-    let opening = home.read().look_now().open_now(&registry(), RATE).unwrap();
+    let opening = home
+        .read()
+        .look_now()
+        .open_now(&registry(), RATE, Consent::LargeAudio)
+        .unwrap();
     home.audio("Song.audio/late.flac", 99);
     let (frames, texts) = played(opening, RATE);
     assert_eq!(frames, [0]);
@@ -317,7 +329,10 @@ fn an_item_that_grew_keeps_the_stored_copy() {
     let bass = home.item("Bass", 10_000, 4_000);
     home.linked(&[("Alto", alto), ("Bass", bass)]);
     let open = |limits: Limits| {
-        let opening = home.limited(limits).look_now().open_now(&registry(), RATE);
+        let opening = home
+            .limited(limits)
+            .look_now()
+            .open_now(&registry(), RATE, Consent::LargeAudio);
         let (frames, texts) = played(opening.unwrap(), RATE);
         (
             frames,
@@ -363,7 +378,9 @@ fn items_are_checked_before_they_are_taken() {
     assert_eq!(frames, [4_000]);
     assert!(texts[0].contains("is missing or damaged"), "{texts:?}");
     // What was not checked in time is not taken.
-    let opening = looked.open(&registry(), RATE, |_| WholeAudio::default()).unwrap();
+    let opening = looked
+        .open(&registry(), RATE, Consent::Refuse, |_| WholeAudio::default())
+        .unwrap();
     assert_eq!(played(opening, RATE).0, [4_000]);
 
     home.song(&["Song.audio/Choir.flac"]);
@@ -449,16 +466,26 @@ fn a_nested_copy_that_two_use_counts_never_too_little() {
     };
     let needs = asked(home.limited(limits).look_now().decide(&registry(), RATE)).unwrap();
     assert_eq!((needs.amounts.micros, needs.amounts.places), (18_000 * 125, 3));
-    let opening = home.read().look_now().open_now(&registry(), RATE).unwrap();
+    let opening = home
+        .read()
+        .look_now()
+        .open_now(&registry(), RATE, Consent::LargeAudio)
+        .unwrap();
     assert_eq!(played(opening, RATE).0, [6_000, 6_000]);
 
     // One is taken. The other keeps the stored copy, with what is nested in it.
-    let opening = home.limited(longest(12_000)).look_now().open_now(&registry(), RATE);
+    let opening = home
+        .limited(longest(12_000))
+        .look_now()
+        .open_now(&registry(), RATE, Consent::LargeAudio);
     let (frames, texts) = played(opening.unwrap(), RATE);
     assert_eq!(frames, [6_000, 6_000]);
     assert!(texts.iter().any(|text| text.contains("too much audio")), "{texts:?}");
     // With none of them it is as it was written, with one sub-patch in two tiles.
-    let opening = home.limited(longest(6_000)).look_now().open_now(&registry(), RATE);
+    let opening = home
+        .limited(longest(6_000))
+        .look_now()
+        .open_now(&registry(), RATE, Consent::LargeAudio);
     let config = EngineConfig::with_sample_rate(RATE);
     let refused = opening.unwrap().prepare(registry(), config).map(drop);
     assert!(refused.unwrap_err().to_string().contains("shared"));
@@ -549,7 +576,10 @@ fn a_patch_of_no_file_follows_no_library() {
     let copy = home.item("Choir", 8_000, 4_000);
     home.linked(&[("Choir", copy)]);
     let patch = patch_file::load(home.path("Song.ron")).unwrap();
-    let opening = ReadPatch::patch(patch).look_now().open_now(&registry(), RATE).unwrap();
+    let opening = ReadPatch::patch(patch)
+        .look_now()
+        .open_now(&registry(), RATE, Consent::LargeAudio)
+        .unwrap();
     assert_eq!((opening.file(), opening.needs_check()), (None, false));
     let config = EngineConfig::with_sample_rate(RATE);
     let (mut opened, store) = opening.prepare(registry(), config).unwrap();
@@ -637,7 +667,10 @@ fn items_past_the_room_keep_their_stored_copies() {
         items: Some(items),
         ..ReadPatch::patch(patch.clone())
     };
-    let opening = read.look_now().open_now(&registry(), RATE).unwrap();
+    let opening = read
+        .look_now()
+        .open_now(&registry(), RATE, Consent::LargeAudio)
+        .unwrap();
     let (opened, _) = opening
         .prepare(registry(), EngineConfig::with_sample_rate(RATE))
         .unwrap();

@@ -15,10 +15,9 @@ mod render;
 use clap::{Parser, Subcommand};
 use loom_core::ModuleNames;
 use loom_core::{Controller, EngineConfig, EngineParts, MidiEvent, ModuleId, OutputSafety, Registry};
-use loom_host_desktop::opening::ReadPatch;
+use loom_host_desktop::opening::{Consent, ReadPatch};
 use loom_host_desktop::patch_file::FolderLibrary;
 use loom_host_desktop::{AudioOptions, AudioOutput, StatsSnapshot};
-use loom_patch::data::name;
 use loom_patch::{Library, Patch, PreparedPatch};
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -134,6 +133,8 @@ enum Command {
         /// long each buffer took compared with its real-time budget.
         #[arg(long)]
         offline: bool,
+        #[command(flatten)]
+        large: LargeAudio,
     },
 }
 
@@ -145,6 +146,27 @@ struct PatchArgs {
     /// Refresh linked sub-patches from this folder. By default, use the copies in the patch.
     #[arg(long, value_name = "DIR")]
     library: Option<PathBuf>,
+    #[command(flatten)]
+    large: LargeAudio,
+}
+
+/// Whether a patch may have large audio.
+#[derive(clap::Args)]
+struct LargeAudio {
+    /// Open a patch with more than 64 MB of audio, with audio that needs more than 512 MB
+    /// of memory, or with audio that has no room at this sample rate and is silent.
+    #[arg(long)]
+    large_audio: bool,
+}
+
+impl LargeAudio {
+    /// What the person said.
+    fn consent(&self) -> Consent {
+        match self.large_audio {
+            true => Consent::LargeAudio,
+            false => Consent::Refuse,
+        }
+    }
 }
 
 #[derive(clap::Args)]
@@ -222,11 +244,17 @@ fn main() -> ExitCode {
             rate,
             note,
             offline,
+            large,
         } => {
+            let source = PatchArgs {
+                patch,
+                library: None,
+                large,
+            };
             if offline {
-                stress_offline(&patch, seconds, rate, note, audio.output_safety)
+                stress_offline(&source, seconds, rate, note, audio.output_safety)
             } else {
-                stress_live(&patch, &audio, seconds, rate, note)
+                stress_live(&source, &audio, seconds, rate, note)
             }
         }
     };
@@ -240,15 +268,19 @@ fn main() -> ExitCode {
 }
 
 /// Prepares the patch for all CLI playback paths and reports the chosen definitions.
-fn load_engine(path: &Path, config: EngineConfig, library: Option<&Path>) -> Result<PreparedPatch> {
-    let library = library.map(|root| FolderLibrary { root: root.to_owned() });
+fn load_engine(source: &PatchArgs, config: EngineConfig) -> Result<PreparedPatch> {
+    let path = &source.patch;
+    let root = source.library.clone();
+    let library = root.map(|root| FolderLibrary { root });
     let library = library.as_ref().map(|folder| folder as &dyn Library);
     let registry = loom_modules::registry();
     // No time limit: a pipe or a link is refused without waiting.
     let looked = ReadPatch::file(path, library)?.look_now();
-    let opening = looked.open_now(&registry, config.sample_rate).map_err(|limit| {
+    let consent = source.large.consent();
+    let opening = looked.open_now(&registry, config.sample_rate, consent);
+    let opening = opening.map_err(|refused| {
         let file = path.file_name().unwrap_or_default().to_string_lossy();
-        format!("Could not open {}: {}.", name::quoted(&file), limit.of_opened())
+        refused.line(&file)
     })?;
     let (mut loaded, store) = opening.prepare(registry, config)?;
     for note in &loaded.notes {
@@ -462,13 +494,12 @@ fn describe(controller: &Controller, inside: &BTreeMap<ModuleId, String>, id: Mo
 }
 
 fn check(source: &PatchArgs) -> Result<ExitCode> {
-    let path = &source.patch;
     let PreparedPatch {
         patch,
         parts,
         hierarchy,
         ..
-    } = load_engine(path, EngineConfig::default(), source.library.as_deref())?;
+    } = load_engine(source, EngineConfig::default())?;
     let c = &parts.controller;
     let inside = inside(&patch, &hierarchy, c);
     let unknown: Vec<_> = c
@@ -480,7 +511,7 @@ fn check(source: &PatchArgs) -> Result<ExitCode> {
         println!("  unknown module {id}: {kind}");
     }
     let report = c.last_report();
-    println!("{}: \"{}\"", path.display(), patch.metadata.name);
+    println!("{}: \"{}\"", source.patch.display(), patch.metadata.name);
     if !patch.subpatches.is_empty() {
         println!("  {} sub-patches, flattened", patch.subpatches.len());
     }
@@ -556,7 +587,7 @@ struct Live {
     controller: Controller,
 }
 
-fn start_live(path: &Path, args: &AudioArgs, hold_note: Option<u8>, library: Option<&Path>) -> Result<Live> {
+fn start_live(source: &PatchArgs, args: &AudioArgs, hold_note: Option<u8>) -> Result<Live> {
     let output = AudioOutput::open(&AudioOptions {
         device: args.device.clone(),
         sample_rate: args.sample_rate,
@@ -567,14 +598,14 @@ fn start_live(path: &Path, args: &AudioArgs, hold_note: Option<u8>, library: Opt
         output_safety: args.output_safety,
         ..EngineConfig::with_sample_rate(output.sample_rate() as f32)
     };
-    let PreparedPatch { patch, parts, .. } = load_engine(path, config, library)?;
+    let PreparedPatch { patch, parts, .. } = load_engine(source, config)?;
     let EngineParts {
         mut controller,
         mut engine,
         midi: mut sender,
         ..
     } = parts;
-    println!("patch:  {} ({})", patch.metadata.name, path.display());
+    println!("patch:  {} ({})", patch.metadata.name, source.patch.display());
     println!(
         "audio:  {} at {} Hz, {} channels, buffer {}",
         output.name(),
@@ -831,9 +862,9 @@ impl StressProgress {
 }
 
 /// Edits the playing patch and checks both callback progress and device errors.
-fn stress_live(path: &Path, args: &AudioArgs, seconds: f32, rate: f32, note: u8) -> Result<ExitCode> {
+fn stress_live(source: &PatchArgs, args: &AudioArgs, seconds: f32, rate: f32, note: u8) -> Result<ExitCode> {
     let duration = Duration::try_from_secs_f32(seconds)?;
-    let live = start_live(path, args, Some(note), None)?;
+    let live = start_live(source, args, Some(note))?;
     println!("stress: {rate} structural edits per second for {seconds} s");
     stress_stream(live, duration, rate)
 }
@@ -892,7 +923,13 @@ fn stress_stream(mut live: Live, duration: Duration, rate: f32) -> Result<ExitCo
     Ok(if passed { ExitCode::SUCCESS } else { ExitCode::FAILURE })
 }
 
-fn stress_offline(path: &Path, seconds: f32, rate: f32, note: u8, output_safety: OutputSafety) -> Result<ExitCode> {
+fn stress_offline(
+    source: &PatchArgs,
+    seconds: f32,
+    rate: f32,
+    note: u8,
+    output_safety: OutputSafety,
+) -> Result<ExitCode> {
     const SAMPLE_RATE: f32 = 48_000.0;
     const BLOCK: usize = 128;
     let blocks = (seconds * SAMPLE_RATE / BLOCK as f32) as usize;
@@ -903,7 +940,7 @@ fn stress_offline(path: &Path, seconds: f32, rate: f32, note: u8, output_safety:
         output_safety,
         ..EngineConfig::with_sample_rate(SAMPLE_RATE)
     };
-    let mut parts = load_engine(path, config, None)?.parts;
+    let mut parts = load_engine(source, config)?.parts;
     parts.midi.send(MidiEvent::note_on(0, 0, note, 100));
     let mut stressor = Stressor::new();
     let blocks_per_edit = ((SAMPLE_RATE / BLOCK as f32) / rate.max(0.1)).max(1.0) as usize;

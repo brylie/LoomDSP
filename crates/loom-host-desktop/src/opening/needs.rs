@@ -76,7 +76,7 @@ impl Needs {
     }
 
     /// Why it is asked about, in the words of a line in the terminal.
-    fn reasons(&self) -> String {
+    pub(super) fn reasons(&self) -> String {
         let mut reasons = Vec::new();
         if self.is_large() {
             reasons.push(format!(

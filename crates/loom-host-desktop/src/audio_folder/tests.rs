@@ -110,7 +110,9 @@ fn open(path: &Path) -> (EngineParts, Vec<String>) {
 /// [`open`], with an engine of `config`.
 fn open_with(path: &Path, config: EngineConfig) -> (EngineParts, Vec<String>) {
     let looked = ReadPatch::file(path, None).unwrap().look_now();
-    let opening = looked.open_now(&registry(), config.sample_rate).unwrap();
+    let opening = looked
+        .open_now(&registry(), config.sample_rate, crate::opening::Consent::LargeAudio)
+        .unwrap();
     let (mut opened, store) = opening.prepare(registry(), config).unwrap();
     let texts = store.load_all(&mut opened.parts.controller, &opened.hierarchy);
     (opened.parts, texts)
@@ -204,10 +206,14 @@ fn a_full_patch_comes_back_whole() {
     let decide = |micros: u64| {
         let mut read = ReadPatch::file(&path, None).unwrap();
         read.limits.micros = micros;
-        read.look_now().open_now(&registry(), 8_000.0)
+        read.look_now()
+            .open_now(&registry(), 8_000.0, crate::opening::Consent::LargeAudio)
     };
     assert_eq!(Limits::PATCH.micros, 30 * 60 * 1_000_000);
-    assert_eq!(decide(5_999_999).map(drop), Err(Limit::Length));
+    assert_eq!(
+        decide(5_999_999).map(drop),
+        Err(crate::opening::Refused::Limit(Limit::Length))
+    );
     let config = EngineConfig::with_sample_rate(8_000.0);
     let (mut opened, store) = decide(6_000_000).unwrap().prepare(registry(), config).unwrap();
     let texts = store.load_all(&mut opened.parts.controller, &opened.hierarchy);
@@ -219,7 +225,10 @@ fn a_full_patch_comes_back_whole() {
     let saved = patch(text, &[(1, &buffer), (2, &buffer), (3, &more)]);
     save(&mut AudioStore::default(), &saved, &path);
     assert_eq!(decide(5_999_875).map(drop), Ok(()));
-    assert_eq!(decide(5_999_874).map(drop), Err(Limit::Length));
+    assert_eq!(
+        decide(5_999_874).map(drop),
+        Err(crate::opening::Refused::Limit(Limit::Length))
+    );
 }
 
 /// Audio is written at the rate it was loaded at, not the engine's, so a save

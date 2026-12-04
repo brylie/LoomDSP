@@ -850,7 +850,7 @@ fn an_empty_slot_and_an_unknown_module_have_no_icon() {
         PatchModule(id: 3, kind: \"loom.io.audio-out@1\")], \
         cables: [PatchCable(from: (1, \"out\"), to: (2, \"in\")), PatchCable(from: (2, \"out\"), to: (3, \"in\"))])";
     let patch = loom_patch::Patch::from_ron(text).unwrap();
-    let loaded = crate::Loaded::read_now(
+    let loaded = crate::Loaded::read(
         loom_core::EngineConfig::default(),
         false,
         crate::Source::Recovered(Box::new(patch)),
@@ -1535,7 +1535,7 @@ fn a_long_chain_of_empty_slots_builds_its_scene_with_one_walk() {
 /// room for the two ordinary ends at the head and tail of a chain.
 fn check_slot_scene(text: &str, slots: usize, cables: usize, other_modules: usize) {
     let patch = loom_patch::Patch::from_ron(text).unwrap();
-    let loaded = crate::Loaded::read_now(
+    let loaded = crate::Loaded::read(
         loom_core::EngineConfig::default(),
         false,
         crate::Source::Recovered(Box::new(patch)),

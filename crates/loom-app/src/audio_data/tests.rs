@@ -968,7 +968,7 @@ pub(crate) const SAMPLER: &str = r#"Patch(version: 1, metadata: Metadata(name: "
 pub(crate) fn app_with_library(patch: &str, library: &Path) -> App {
     let file = library.join("Host.ron");
     std::fs::write(&file, patch).unwrap();
-    let loaded = crate::Loaded::read_now(
+    let loaded = crate::Loaded::read(
         loom_core::EngineConfig::default(),
         true,
         Source::File(&file),

@@ -70,7 +70,7 @@ const HOST: &str = r#"Patch(
 /// `library`.
 fn app_with(text: &str, library: &Path) -> App {
     let patch = Patch::from_ron(text).unwrap();
-    let loaded = Loaded::read_now(
+    let loaded = Loaded::read(
         EngineConfig::default(),
         false,
         Source::Recovered(Box::new(patch)),

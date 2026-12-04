@@ -10,6 +10,7 @@ use crate::session::{PatchSession, Started};
 use crate::whole_audio::Request;
 use crate::{App, Args, FileAction, Loaded, Source, alerts, bench, control, files, settings};
 use loom_core::EngineConfig;
+use loom_host_desktop::opening::Consent;
 use loom_patch::Patch;
 use loom_patch::data::name::{self, visible};
 use std::path::{Path, PathBuf};
@@ -399,7 +400,9 @@ impl App {
     /// What `read` opens as. What its audio needs is read here and now.
     fn open_soon(&self, read: ReadFile) -> Result<Start, String> {
         let controller = &self.session.controller;
-        read.open_soon(controller.registry(), controller.config().sample_rate)
+        let rate = controller.config().sample_rate;
+        let opened = read.open_soon(controller.registry(), rate, Consent::LargeAudio);
+        opened.map_err(|refused| refused.why())
     }
 
     /// [`App::try_replace`], with a patch that was read.

@@ -48,7 +48,7 @@ const VOICE: &str = r#"Patch(
 /// The app with `text` open, no audio.
 fn app_with(text: &str) -> App {
     let patch = loom_patch::Patch::from_ron(text).unwrap();
-    let loaded = Loaded::read_now(
+    let loaded = Loaded::read(
         EngineConfig::default(),
         false,
         Source::Recovered(Box::new(patch)),
@@ -620,7 +620,7 @@ fn structural_stack_edits_are_atomic_and_compile_once() {
         cables: [(from: (2, "out"), to: (3, "in"))])"#,
     )
     .unwrap();
-    let loaded = Loaded::read_now(
+    let loaded = Loaded::read(
         EngineConfig {
             max_modules: 32,
             ..EngineConfig::default()

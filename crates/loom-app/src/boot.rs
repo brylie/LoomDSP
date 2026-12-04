@@ -11,6 +11,7 @@ use crate::{
 use loom_core::{EngineConfig, EngineParts, create_engine};
 use loom_host_desktop::AudioOutput;
 use loom_host_desktop::audio_folder::{AudioStore, EncodedAudio};
+use loom_host_desktop::opening::Consent;
 use loom_patch::{Hierarchy, Library, Metadata, ModulePath};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -20,13 +21,26 @@ use std::time::Instant;
 
 impl App {
     /// Starts the app on the real devices. Tests get the real audio but no
-    /// MIDI inputs, so connected hardware cannot change their results.
-    pub(crate) fn new(args: Args) -> Self {
+    /// MIDI inputs, so connected hardware cannot change their results. It does not
+    /// start to measure a patch that does not open.
+    pub(crate) fn start(args: Args) -> Result<Self, String> {
         #[cfg(test)]
         let host: Rc<dyn devices::Host> = Rc::new(devices::fake::NoMidi);
         #[cfg(not(test))]
         let host: Rc<dyn devices::Host> = Rc::new(devices::System);
-        Self::boot_with(args, host)
+        Self::start_with(args, host)
+    }
+
+    /// [`App::start`], for a run that starts.
+    #[cfg(test)]
+    pub(crate) fn new(args: Args) -> Self {
+        Self::start(args).expect("it starts")
+    }
+
+    /// [`App::start_with`], for a run that starts.
+    #[cfg(test)]
+    pub(crate) fn boot_with(args: Args, host: Rc<dyn devices::Host>) -> Self {
+        Self::start_with(args, host).expect("it starts")
     }
 
     /// Starts as [`App::new`] does, then answers the crash recovery
@@ -43,7 +57,7 @@ impl App {
     /// folder, keeps a copy left by a crash to offer once the window is
     /// open, then opens the patch and the devices (`docs/design/autosave.md`,
     /// `docs/design/preferences.md`).
-    pub(crate) fn boot_with(args: Args, host: Rc<dyn devices::Host>) -> Self {
+    pub(crate) fn start_with(args: Args, host: Rc<dyn devices::Host>) -> Result<Self, String> {
         let (store, mut notes) = settings::open_store(&args.devices);
         let (recent, recent_note) = crate::recent::RecentList::open(store.path());
         notes.extend(recent_note);
@@ -97,9 +111,13 @@ impl App {
             Ok(Read::Ready(start)) => Ok(start),
             // Its first command or frame must find the patch.
             Ok(Read::Patch(read)) if args.is_unattended() || !read.names_audio() => {
-                let path = args.patch.clone().unwrap_or_default();
-                let start = read.open_soon(&registry, sample_rate);
-                start.map_err(|why| crate::opening::not_opened(&path, &why))
+                let consent = match args.is_measured() {
+                    true => args.consent(),
+                    false => Consent::LargeAudio,
+                };
+                let name = read.name();
+                let start = read.open_soon(&registry, sample_rate, consent);
+                start.map_err(|refused| refused.line(&name))
             }
             // It opens once its audio was looked at.
             Ok(Read::Patch(_)) => {
@@ -109,10 +127,15 @@ impl App {
             Err(error) => Err(error),
         };
         let loaded = start.and_then(|start| Loaded::load(config, args.test_modules, start));
-        let mut loaded = loaded.unwrap_or_else(|error| {
-            status = error;
-            Loaded::load(config, args.test_modules, Start::Empty).expect("an empty patch always loads")
-        });
+        let mut loaded = match loaded {
+            Ok(loaded) => loaded,
+            // An empty patch is not what is measured.
+            Err(error) if args.is_measured() => return Err(error),
+            Err(error) => {
+                status = error;
+                Loaded::load(config, args.test_modules, Start::Empty).expect("an empty patch always loads")
+            }
+        };
         loaded.log();
         loaded.audio_store = loaded.audio_store.with_encoded(encoded);
         let (mut app, buffer_note) = Self::assemble_with_startup_note(output, sample_rate, loaded, 1, &args, rig, true);
@@ -172,7 +195,7 @@ impl App {
             });
         }
         app.play_module_view(&args);
-        app
+        Ok(app)
     }
 
     /// Sets up a patch restored from a recovery copy (autosave.md, After a
@@ -400,20 +423,34 @@ impl Loaded {
     }
 
     /// [`Loaded::load`] of `source`, whose audio is looked at and checked here and
-    /// now: for a run with no window, and for tests.
+    /// now: for a run with no window, with nobody to ask.
     pub(crate) fn read_now(
         config: EngineConfig,
         test_modules: bool,
         source: Source,
         library: &dyn Library,
+        consent: Consent,
     ) -> Result<Self, String> {
         let read = match source.read(library, test_modules)? {
             Read::Ready(start) => return Self::load(config, test_modules, start),
             Read::Patch(read) => read,
         };
         let registry = registry(test_modules);
-        let start = read.open_now(&registry, config.sample_rate)?;
+        let name = read.name();
+        let start = read.open_now(&registry, config.sample_rate, consent);
+        let start = start.map_err(|refused| refused.line(&name))?;
         Self::load(config, test_modules, start)
+    }
+
+    /// [`Loaded::read_now`], for tests.
+    #[cfg(test)]
+    pub(crate) fn read(
+        config: EngineConfig,
+        test_modules: bool,
+        source: Source,
+        library: &dyn Library,
+    ) -> Result<Self, String> {
+        Self::read_now(config, test_modules, source, library, Consent::Refuse)
     }
 
     /// Builds an engine and loads a patch into it. On failure nothing else

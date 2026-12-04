@@ -6,7 +6,7 @@
 use crate::whole_audio::{LIMIT, check_now};
 use crate::{Source, files, layout, recovery};
 use loom_core::Registry;
-use loom_host_desktop::opening::{Opening, ReadPatch};
+use loom_host_desktop::opening::{Consent, Opening, ReadPatch, Refused};
 use loom_patch::Library;
 use std::path::Path;
 use std::sync::Arc;
@@ -69,23 +69,26 @@ impl ReadFile {
         !self.patch.named().is_empty()
     }
 
-    /// Looks at its audio and checks it here and now, however long that takes.
-    pub(crate) fn open_now(self, registry: &Arc<Registry>, rate: f32) -> Result<Start, String> {
-        let opening = self.patch.look_now().open_now(registry, rate);
-        Ok(Start::Opening(opening.map_err(|limit| limit.of_opened())?, self.stamp))
+    /// The name of its file, as the player reads it.
+    pub(crate) fn name(&self) -> String {
+        files::display_name(self.patch.path())
+    }
+
+    /// Looks at its audio and checks it here and now, however long that takes, with
+    /// nobody to ask.
+    pub(crate) fn open_now(self, registry: &Arc<Registry>, rate: f32, consent: Consent) -> Result<Start, Refused> {
+        let opening = self.patch.look_now().open_now(registry, rate, consent)?;
+        Ok(Start::Opening(opening, self.stamp))
     }
 
     /// Looks at its audio and checks it here and now, for at most as long as a window
-    /// would wait.
-    pub(crate) fn open_soon(self, registry: &Arc<Registry>, rate: f32) -> Result<Start, String> {
-        let looked = self.patch.look_within(LIMIT)?;
-        let opening = looked.open(registry, rate, |opening| check_now(opening, registry));
-        Ok(Start::Opening(opening.map_err(|limit| limit.of_opened())?, self.stamp))
+    /// would wait, with nobody to ask.
+    pub(crate) fn open_soon(self, registry: &Arc<Registry>, rate: f32, consent: Consent) -> Result<Start, Refused> {
+        let looked = self.patch.look_within(LIMIT).map_err(Refused::Look)?;
+        let opening = looked.open(registry, rate, consent, |opening| check_now(opening, registry))?;
+        Ok(Start::Opening(opening, self.stamp))
     }
 }
 
-/// Why the patch at `path` does not open, as the player reads it at start.
-pub(crate) fn not_opened(path: &Path, why: &str) -> String {
-    let name = loom_patch::data::name::quoted(&files::display_name(Some(path)));
-    format!("Could not open {name}: {why}.")
-}
+#[cfg(test)]
+mod tests;

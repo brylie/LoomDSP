@@ -19,7 +19,7 @@ pub(super) fn run(
     notes: &[u8],
     note_length: f32,
 ) -> Result<ExitCode> {
-    let mut parts = load_engine(&source.patch, config, source.library.as_deref())?.parts;
+    let mut parts = load_engine(source, config)?.parts;
     let sample_rate = config.sample_rate;
     let frames = (seconds * sample_rate) as usize;
     let note_frames = ((note_length * sample_rate) as usize).max(2);

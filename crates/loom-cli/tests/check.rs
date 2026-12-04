@@ -263,3 +263,51 @@ fn linked_parts_in_check_and_render_follow_the_selected_library() {
     assert!(notes.contains("The library's changes could not be used"), "{notes}");
     assert!(!notes.contains("Updated from the library"), "{notes}");
 }
+
+/// A patch with large audio is not opened with nobody to ask, unless the command line
+/// says yes. That changes nothing about a patch with none (module-data.md, Every way in).
+#[test]
+fn large_audio_needs_a_yes_on_the_command_line() {
+    let temp = TempDir::new("cli-large");
+    let dir = temp.path();
+    let path = dir.join("big.ron");
+    // Of a slot that this build does not know, so its size is what counts.
+    std::fs::write(
+        &path,
+        r#"Patch(version: 1, modules: [(id: 7, kind: "future.effect@1", data: {"audio": Buffer(file: "big.audio/a.flac")})])"#,
+    )
+    .unwrap();
+    std::fs::create_dir(dir.join("big.audio")).unwrap();
+    let audio = std::fs::File::create(dir.join("big.audio/a.flac")).unwrap();
+    let run = |large: bool, command: &str| {
+        let mut loom = Command::new(env!("CARGO_BIN_EXE_loom"));
+        loom.arg(command).arg(&path);
+        if command == "render" {
+            loom.arg("-o").arg(dir.join("out.wav")).args(["--seconds", "0.01"]);
+        }
+        if command == "stress" {
+            loom.args(["--offline", "--seconds", "0.1"]);
+        }
+        if large {
+            loom.arg("--large-audio");
+        }
+        let out = loom.output().unwrap();
+        (out.status.code(), String::from_utf8_lossy(&out.stderr).into_owned())
+    };
+    let refused = "Could not open \"big.ron\": it holds 70 MB of audio and needs about 0 MB of memory. \
+                   Use --large-audio to open it.";
+    for (size, is_large) in [(64_000_000, false), (70_000_000, true)] {
+        audio.set_len(size).unwrap();
+        for command in ["check", "render", "stress"] {
+            let (code, text) = run(false, command);
+            assert_eq!(text.contains(refused), is_large, "{command}: {text}");
+            if is_large {
+                assert_eq!(code, Some(1), "{command}");
+            }
+            let (_, text) = run(true, command);
+            assert!(!text.contains("Could not open"), "{command}: {text}");
+        }
+    }
+    let (code, text) = run(true, "render");
+    assert_eq!(code, Some(0), "{text}");
+}

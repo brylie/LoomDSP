@@ -134,6 +134,7 @@ impl<'a> Setup<'a> {
         let args = Args {
             patch: Some(patch),
             no_audio: false,
+            large_audio: false,
             no_recovery: true,
             output_safety: self.flag,
             record: self.record.map(|name| dir.join(name)),

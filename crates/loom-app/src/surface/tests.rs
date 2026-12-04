@@ -469,7 +469,7 @@ fn voices_app_kind(kind: &str) -> App {
 /// The app with a patch open.
 fn app_of(text: &str) -> App {
     let patch = Patch::from_ron(text).unwrap();
-    let loaded = crate::Loaded::read_now(
+    let loaded = crate::Loaded::read(
         EngineConfig::default(),
         false,
         crate::Source::Recovered(Box::new(patch)),

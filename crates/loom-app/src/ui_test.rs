@@ -255,7 +255,7 @@ pub(crate) fn open_app(patch: &str) -> App {
 
 /// The app [`open_app`] runs, on the patch file at `path`.
 fn app_at(path: PathBuf) -> App {
-    App::new(Args {
+    let args = Args {
         patch: Some(path),
         generate: None,
         no_audio: true,
@@ -274,10 +274,12 @@ fn app_at(path: PathBuf) -> App {
         frames: None,
         hold_note: false,
         recovery_dir: None,
+        large_audio: false,
         no_recovery: false,
         test_modules: false,
         dev: false,
-    })
+    };
+    App::start(args).expect("it starts")
 }
 
 /// A `Ui` removes the copy folder it made, so copies do not pile up

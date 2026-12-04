@@ -462,6 +462,7 @@ fn unattended_runs_leave_recovery_alone() {
     let before = fs::read_to_string(crashed.join("patch.ron")).unwrap();
     let runs = [
         Args {
+            large_audio: false,
             no_recovery: true,
             recovery_dir: None,
             ..setup.args(None)

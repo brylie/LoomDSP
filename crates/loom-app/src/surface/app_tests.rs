@@ -51,7 +51,7 @@ pub(super) const KIT: &str = r#"Patch(
 /// The app with the patch `text` open.
 pub(crate) fn app_of(text: &str) -> App {
     let patch = loom_patch::Patch::from_ron(text).unwrap();
-    let loaded = Loaded::read_now(
+    let loaded = Loaded::read(
         EngineConfig::default(),
         true,
         Source::Recovered(Box::new(patch)),

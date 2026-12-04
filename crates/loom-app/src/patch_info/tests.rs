@@ -16,6 +16,7 @@ fn folder(name: &str) -> TempDir {
 fn args_with(dir: &Path, preferences: &str) -> Args {
     std::fs::write(dir.join(FILE_NAME), preferences).unwrap();
     Args {
+        large_audio: false,
         no_recovery: true,
         devices: crate::devices::Options {
             preferences: Some(dir.join(FILE_NAME)),
