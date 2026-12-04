@@ -315,23 +315,33 @@ fn a_click_on_the_source_moves_the_focus_as_a_plain_click() {
     assert_eq!(harness.runtime().focused(), Some(&id("after")), "after a drag");
 }
 
-/// [`one`] with an overlay beside the label, in the Overlays layer, while
-/// the input layer stays the lowest, so the overlay takes input too.
-fn with_an_overlay(version: u32, at: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
-    let mut rows = one(version, at);
+/// An overlay beside the label, in the Overlays layer, while the input
+/// layer stays the lowest, so the overlay takes input too.
+fn overlay() -> (UiId, Layer, Element) {
     let over = Element::row([Element::space(Length::Fixed(6.0), Length::Fixed(1.0)), stop("over")]);
-    rows.push((UiId::panel("over"), Layer::Overlays, over));
+    (UiId::panel("over"), Layer::Overlays, over)
+}
+
+/// [`boxed`] with the drag source, and [`overlay`] beside the label.
+fn boxed_with_an_overlay(_: u32, _: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
+    let mut rows = boxed(true);
+    rows.push(overlay());
     rows
 }
 
 /// A click whose release lands on an overlay, which takes it before the
-/// panels hear it, still ends the press: a move after it, with no button
-/// down, starts no drag.
+/// panels hear it, still moves the focus as a plain click does, and ends
+/// the press: a move after it, with no button down, starts no drag.
 #[test]
 fn a_click_let_go_on_an_overlay_ends_the_press() {
-    let mut harness = showing(with_an_overlay);
+    let (_, plain) = focus_after_a_click(plain);
+    let mut harness = showing(boxed_with_an_overlay);
+    harness.send(Message::Focus(id("after")));
+    harness.lay_out(&mut Mono::default());
+    assert_eq!(harness.runtime().focused(), Some(&id("after")));
     press(&mut harness, ON);
     release(&mut harness, Point::new(7.0, 4.0));
+    assert_eq!(harness.runtime().focused().cloned(), plain, "the click moved the focus");
     move_to(&mut harness, Point::new(300.0, 150.0));
     assert!(harness.app().dragged.is_empty());
     // The press itself was the source's: a press and a move there drags.
