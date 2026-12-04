@@ -51,6 +51,15 @@ impl Row {
         }
     }
 
+    /// The first row of `part`.
+    pub(super) fn first(part: &PanelPart) -> Self {
+        match part {
+            PanelPart::Widget(_) => Self::Caption,
+            PanelPart::Label(_) => Self::Text,
+            PanelPart::Frame(_) => Self::Title,
+        }
+    }
+
     /// Its key in a UI ID.
     pub(crate) fn key(self) -> &'static str {
         match self {
@@ -554,23 +563,23 @@ impl App {
         })
     }
 
-    /// Enter on an item, Edit text…, Rename…, and Caption…: its first field.
+    /// Enter on an item: its first field.
     pub(super) fn edit_text_of(&mut self, part: &PanelPart) {
         self.select_alone(part.clone());
         self.go_to_field(part);
     }
 
-    /// Gives the keys to the first field of `part`, the one item selected,
-    /// with its text selected, in the Inspector tab.
+    /// Gives the keys to the first field of `part`, the one item selected.
     pub(super) fn go_to_field(&mut self, part: &PanelPart) {
+        self.go_to_row(part, Row::first(part));
+    }
+
+    /// Gives the keys to the `row` of `part`, the one item selected, with the
+    /// text of a field selected, in the Inspector tab.
+    pub(super) fn go_to_row(&mut self, part: &PanelPart, row: Row) {
         self.right_tab = Tab::Inspector;
         self.session.outline.close_jump();
         self.session.outline.active = false;
-        let row = match part {
-            PanelPart::Widget(_) => Row::Caption,
-            PanelPart::Label(_) => Row::Text,
-            PanelPart::Frame(_) => Row::Title,
-        };
         if let Some(key) = self.session.pane.edit.rows_key(part) {
             self.effect(Effects::focus_and_select_all(row_id(&key, row)));
         }

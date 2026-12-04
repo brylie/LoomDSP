@@ -64,6 +64,8 @@ pub(crate) enum Message {
     OnItem(PanelPart, menu::Command),
     /// What happened to the inspector's field of a row of an item.
     Field(inspect::Row, inspect::Field),
+    /// Goes to the row of an item that its menu names.
+    GoTo(PanelPart, inspect::Row),
     /// A click on Arrange, by the pointer or the keys, or a screen reader's.
     Arrange {
         /// A screen reader's.
@@ -402,6 +404,7 @@ impl App {
             Message::Arrange { reader } => self.press_arrange(reader),
             Message::OpenArrange { by_key } => self.open_arrange(by_key),
             Message::Field(row, event) => self.edit_field(row, event),
+            Message::GoTo(part, row) => self.go_to_row(&part, row),
         }
     }
 

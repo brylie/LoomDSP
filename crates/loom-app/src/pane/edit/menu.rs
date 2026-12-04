@@ -2,6 +2,7 @@
 //! The Arrange menu; An item's menu).
 
 use super::change::What;
+use super::inspect::Row;
 use super::{Stop, arrange_id};
 use crate::App;
 use crate::menus::{MenuItem, MenuKind, MenuModel};
@@ -310,7 +311,7 @@ impl App {
             Command::Delete | Command::Unexpose => self.remove_selected(),
             Command::EditText => {
                 if let [part] = parts.as_slice() {
-                    self.edit_text_of(part);
+                    self.menu_goes_to(part.clone(), Row::first(part));
                 }
             }
             Command::AddLabel => self.add_mark(&Change::AddLabel, "add label", "Label added. Type its text."),
@@ -380,6 +381,12 @@ impl App {
         let step = format!("show {called} as {word}");
         let change = Change::ShowAs(name.to_string(), kind);
         self.change_panel(step, &[], &change, |_, _| format!("{called} is now {one}{word}."));
+    }
+
+    /// Goes to the `row` of `part` on the next turn: a menu that closes gives
+    /// the keys back to what it opened over first.
+    fn menu_goes_to(&mut self, part: PanelPart, row: Row) {
+        self.post(message(super::Message::GoTo(part, row)));
     }
 
     /// Adds a label or a frame. It is selected, and its field has the focus.

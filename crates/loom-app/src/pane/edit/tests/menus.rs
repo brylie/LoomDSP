@@ -476,6 +476,37 @@ fn an_items_menu_acts_on_its_item() {
     assert!(!said(&ui).contains(&"Gate, button".to_string()));
 }
 
+/// Edit text… and Rename…, by the pointer and by the keys, go to the field of
+/// an item that was not selected.
+#[test]
+fn the_menu_goes_to_the_text() {
+    for by_key in [false, true] {
+        for (said, command, after) in [
+            ("Voice one, label", "Edit text…", "Lead, label"),
+            ("Filter, frame", "Rename…", "Lead, frame"),
+        ] {
+            let mut ui = arranged();
+            pick(&mut ui, "Cutoff, knob");
+            if by_key {
+                tab_to(&mut ui, said);
+                let id = id_of(&ui, said);
+                ui.a11y_action(&id, Action::ShowContextMenu);
+                tap(&mut ui, Key::Enter, Modifiers::NONE);
+            } else {
+                menu_of(&mut ui, said);
+                ui.click_text(command);
+            }
+            let _ = ui.redraw();
+            let field = ui.focused_field().expect("its field");
+            assert!(field.is_under(&crate::inspector::panel::inspector_id()), "{command}");
+            assert_eq!(selected(&ui), [said]);
+            ui.typewrite("Lead");
+            tap(&mut ui, Key::Enter, Modifiers::NONE);
+            assert_eq!(focused(&mut ui), after, "{command}");
+        }
+    }
+}
+
 /// Show as is a group of radio items with the chosen one marked. Another
 /// kind is one step, says so, and the widget keeps its corner.
 #[test]
