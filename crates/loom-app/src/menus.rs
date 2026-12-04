@@ -171,9 +171,11 @@ impl App {
                 .flat_map(|(widget, exposures)| exposures.into_iter().map(move |exposure| (widget, exposure)))
                 .map(|(widget, exposure)| {
                     let surface = if exposure.own { "own" } else { "enclosing" };
+                    let expose = !exposure.unexposes();
+                    let verb = if expose { "expose" } else { "unexpose" };
                     let off = exposure.off();
                     MenuItem {
-                        id: id.clone().with("expose").with(surface),
+                        id: id.clone().with(verb).with(surface),
                         label: exposure.label(),
                         description: off.map(str::to_string),
                         key: None,
@@ -184,6 +186,7 @@ impl App {
                                 tile: module,
                                 widget,
                                 own: exposure.own,
+                                expose,
                             })
                         }),
                     }

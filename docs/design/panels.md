@@ -638,7 +638,7 @@ A right-click opens a menu for what is under the pointer. Right-clicking a tile 
 |---|---|
 | One tile | Copy, Duplicate, Delete, Help. A sub-patch adds Open, Dissolve, and Save to library ([sub-patches](sub-patches.md)). |
 | A tile in a selection of several | Copy, Duplicate, Delete, Make sub-patch |
-| A control or a display | What its tile has, and first **Expose on Voice**, or **Expose on front panel** at the top level. One that is exposed has **Unexpose on Voice**, or **Unexpose on front panel**. It acts on the enclosing surface. A control on a sub-patch's tile adds Unexpose for its own surface, with "(this tile)" and "(outer)" where the two have one name. An XY pad's or a range widget's row exposes both its items, in one step of Undo, and Unexpose takes both off; where one is exposed already, Expose adds the other. Dimmed where its inspector button is off, with the same words. A line parts these from the tile's items. A curve or a step grid has none of them ([#76](https://github.com/brylie/LoomDSP/issues/76)) |
+| A control or a display | What its tile has, and first **Expose on Voice**, or **Expose on front panel** at the top level. One that is exposed has **Unexpose on Voice**, or **Unexpose on front panel**. It acts on the enclosing surface. A control on a sub-patch's tile adds Unexpose for its own surface, with "(this tile)" and "(outer)" where the two have one name. An XY pad's or a range widget's row exposes both its items, in one step of Undo, and Unexpose takes both off. Where one half is exposed and the other is not, each half has its own item, named as its inspector row is, each one step: **Expose Resonance on Voice** and **Unexpose Cutoff on Voice**. Dimmed where its inspector button is off, with the same words. A line parts these from the tile's items. A curve or a step grid has none of them ([#76](https://github.com/brylie/LoomDSP/issues/76)) |
 | Empty canvas | No menu: a right-click opens the module browser there, and the module goes at the point (Brylie's decision, 2026-11-28, [module browser](module-browser.md)). Paste and Select all keep their keys, Cmd+V at the pointer and Cmd+A. Was: Add module here, Paste here, Select all |
 | An output | Add scope, Add meter, Disconnect all |
 | An input with a cable | Disconnect |
@@ -646,6 +646,7 @@ A right-click opens a menu for what is under the pointer. Right-clicking a tile 
 
 - Each item shows its shortcut on the right. An item that cannot act now is shown dimmed, not hidden. *Why:* the menu teaches the shortcuts, and items that move around are hard to find.
 - **Keyboard:** Shift+F10, the Menu key, or Alt+Enter ([UI layer](ui-layer.md), section 6, rule 13) opens the menu for the focused control, else for the selection; with neither, nothing opens, since empty canvas has no menu. Up and Down move, Enter acts, Escape closes (NFR-UX-01).
+- **Screen reader:** it opens a control's menu by these keys on every system. A display takes no focus, so its menu opens by the reader's ShowContextMenu, where the system's accessibility adapter passes that on: Windows and Linux today, not macOS. On every system, the display's Expose button in the inspector always works.
 - It stays a pop-up over the window: while it is open, the canvas takes no input, as for the probe menu.
 - The control channel can open it and pick an item by name, as it does for the probe menu.
 
@@ -654,7 +655,7 @@ A right-click opens a menu for what is under the pointer. Right-clicking a tile 
 - [ ] Each target gets the items in the table, dimmed when they cannot act (`Ui` harness).
 - [ ] Cmd+V places the pasted modules at the pointer, and a right-click on empty canvas places the new module there (`Ui` harness). Was: Paste here and Add module here, before the empty-canvas menu gave way to the browser (2026-11-28).
 - [ ] Shift+F10 or Alt+Enter opens the menu for the selection, and the arrows and Enter pick an item (`Ui` harness).
-- [x] A control or a display has Expose or Unexpose first, then a line, then its tile's items: both items of a range widget in one step, the outer and own surfaces of a sub-patch tile's control, a display in a slot dimmed with the inspector's reason, and nothing for a face. The menu key opens it for the focused control, and a screen reader's ShowContextMenu on a control does too (`inspector/exposure/tests.rs`; `right_click_on_a_widget_opens_the_menu_for_it` and `the_menu_key_opens_the_menu_for_the_focused_control` in `loom-canvas`).
+- [x] A control or a display has Expose or Unexpose first, then a line, then its tile's items: both items of a range widget in one step, an item for each half when one is exposed, the outer and own surfaces of a sub-patch tile's control, a display in a slot dimmed with the inspector's reason, and nothing for a face. The menu key opens it for the focused control, and a screen reader's ShowContextMenu on a control does too (`inspector/exposure/tests.rs`; `right_click_on_a_widget_opens_the_menu_for_it` and `the_menu_key_opens_the_menu_for_the_focused_control` in `loom-canvas`).
 - [ ] The Add scope and Add meter tests still pass.
 
 ### Insert onto a cable

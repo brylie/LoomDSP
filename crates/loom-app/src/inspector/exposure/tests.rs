@@ -106,10 +106,11 @@ fn a_range_widget_exposes_both_values_in_one_step() {
     assert_eq!(app.alerts.status(), "Low and High are no longer exposed");
 }
 
-/// Where one value of a range widget is exposed, the item exposes the other
-/// and leaves the first as it is.
+/// Where one value of a range widget is exposed, the menu has an item for
+/// each half, which names it: Expose for the other, Unexpose for the one
+/// that is there, each one step.
 #[test]
-fn a_range_widget_with_one_value_exposed_exposes_the_other() {
+fn a_range_widget_with_one_value_exposed_has_an_item_for_each_half() {
     let mut app = app_of(VOICE);
     let random = module_of(&app, "loom.rand.random");
     let range = widget_of(&app, random, |kind| matches!(kind, WidgetKind::Range { .. }));
@@ -121,8 +122,17 @@ fn a_range_widget_with_one_value_exposed_exposes_the_other() {
     }));
     assert_eq!(exposed(&app), ["Low"]);
     open_menu(&mut app, random, Some(range));
-    pick(&mut app, "Expose on Voice");
+    let shown = items(&app);
+    let labels: Vec<&str> = shown.iter().take(3).map(|(label, ..)| label.as_str()).collect();
+    assert_eq!(labels[..2], ["Expose High on Voice", "Unexpose Low on Voice"]);
+    assert!(shown[2].2, "a line before the tile's items");
+    pick(&mut app, "Expose High on Voice");
     assert_eq!(exposed(&app), ["Low", "High"]);
+    let _ = app.send(Message::Undo);
+    assert_eq!(exposed(&app), ["Low"], "one step");
+    open_menu(&mut app, random, Some(range));
+    pick(&mut app, "Unexpose Low on Voice");
+    assert!(exposed(&app).is_empty());
 }
 
 /// A display's menu exposes it too, as its Expose button in the inspector

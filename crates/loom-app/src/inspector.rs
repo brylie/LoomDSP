@@ -57,10 +57,15 @@ pub(crate) enum Message {
     /// Takes the `index`th surface item off the sub-patch tile `module`,
     /// and off every surface above that re-exposed it.
     Unexpose { module: u32, index: usize },
-    /// Expose or Unexpose on widget `widget` of tile `tile`, from its canvas
-    /// menu: on the tile's own surface when `own`, else on the enclosing
-    /// one (panels.md, Canvas context menu).
-    WidgetExposure { tile: u32, widget: usize, own: bool },
+    /// Expose (when `expose`) or Unexpose on widget `widget` of tile
+    /// `tile`, from its canvas menu: on the tile's own surface when `own`,
+    /// else on the enclosing one (panels.md, Canvas context menu).
+    WidgetExposure {
+        tile: u32,
+        widget: usize,
+        own: bool,
+        expose: bool,
+    },
     /// Edit a sub-patch's name without changing the patch yet.
     SubPatchNameDraft { module: u32, value: String },
     /// Apply the sub-patch's name as one undo step.
@@ -801,7 +806,12 @@ impl App {
             Message::Expose { module, index } => self.expose(module, index),
             Message::ExposeDisplay { module, item } => self.expose_display(module, &item),
             Message::Unexpose { module, index } => self.keeping_row_focus(|app| app.unexpose(module, index)),
-            Message::WidgetExposure { tile, widget, own } => self.widget_exposure(tile, widget, own),
+            Message::WidgetExposure {
+                tile,
+                widget,
+                own,
+                expose,
+            } => self.widget_exposure(tile, widget, own, expose),
             Message::SubPatchNameDraft { module, value } => self.session.gestures.draft_label(module, value),
             Message::SubPatchNameApply { module } => {
                 if let Some(value) = self.session.gestures.take_label(module) {

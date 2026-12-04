@@ -21,22 +21,29 @@ pub(crate) struct WidgetExposure {
     /// True for the tile's own surface (a sub-patch tile's Unexpose), false
     /// for the enclosing sub-patch or the front panel.
     pub own: bool,
+    /// The item's name, as its inspector row shows it, where the item acts
+    /// on one half of an XY pad or a range only: the other half is in the
+    /// other state.
+    pub named: Option<String>,
 }
 
 impl WidgetExposure {
-    /// True when every item is exposed, so the item takes them all off.
-    /// Otherwise it exposes the ones that are not exposed yet.
+    /// True when its items are exposed, so it takes them off. Otherwise it
+    /// exposes them.
     pub(crate) fn unexposes(&self) -> bool {
         self.rows.iter().all(|row| row.name.is_some())
     }
 
     /// What the menu item says: "Expose on Voice", "Unexpose on front
     /// panel", with "(this tile)" or "(outer)" where two surfaces have one
-    /// name.
+    /// name, and "Expose Resonance on Voice" for one half of a widget.
     pub(crate) fn label(&self) -> String {
         let verb = if self.unexposes() { "Unexpose" } else { "Expose" };
         let surface = self.rows.first().map_or("", |row| row.surface.as_str());
-        format!("{verb} on {surface}")
+        match &self.named {
+            Some(name) => format!("{verb} {name} on {surface}"),
+            None => format!("{verb} on {surface}"),
+        }
     }
 
     /// Why it cannot act, as the inspector's button says, or `None`.
@@ -96,12 +103,31 @@ impl App {
             let second = w.second().and_then(|name| d.param_index(name));
             // A transient parameter has no row, so it cannot be exposed
             // (transient-params.md).
-            [Some(main), second]
+            let halves = [Some(main), second]
                 .into_iter()
                 .flatten()
                 .filter(|&index| !d.params[index].is_transient())
-                .map(|index| self.exposure_row(tile, index, d.params[index].name))
-                .collect::<Option<Vec<_>>>()
+                .map(|index| {
+                    let row = self.exposure_row(tile, index, d.params[index].name)?;
+                    Some((d.params[index].label, row))
+                })
+                .collect::<Option<Vec<_>>>();
+            // With one half exposed and the other not, each half has an
+            // item of its own, which names it as its inspector row does:
+            // Expose first, then Unexpose.
+            if let Some(halves) = &halves
+                && halves.iter().any(|(_, row)| row.name.is_some())
+                && halves.iter().any(|(_, row)| row.name.is_none())
+            {
+                let (to_expose, exposed): (Vec<_>, Vec<_>) = halves.iter().partition(|(_, row)| row.name.is_none());
+                let half = |(label, row): &(&str, ExposureRow)| WidgetExposure {
+                    rows: vec![row.clone()],
+                    own: false,
+                    named: Some(label.to_string()),
+                };
+                return to_expose.into_iter().chain(exposed).map(half).collect();
+            }
+            halves.map(|halves| halves.into_iter().map(|(_, row)| row).collect())
         } else if let Some(item) = loom_patch::shown_item(d, w) {
             self.item_exposure(tile, 0, &item).map(|mut row| {
                 // As the inspector's Displays row of a slot says.
@@ -114,7 +140,13 @@ impl App {
             None
         };
         rows.filter(|rows| !rows.is_empty())
-            .map(|rows| vec![WidgetExposure { rows, own: false }])
+            .map(|rows| {
+                vec![WidgetExposure {
+                    rows,
+                    own: false,
+                    named: None,
+                }]
+            })
             .unwrap_or_default()
     }
 
@@ -145,6 +177,7 @@ impl App {
                 .map(|row| WidgetExposure {
                     rows: vec![row],
                     own: false,
+                    named: None,
                 })
                 .into_iter()
                 .collect();
@@ -163,23 +196,24 @@ impl App {
         let outer = outer.map(|row| WidgetExposure {
             rows: vec![row],
             own: false,
+            named: None,
         });
         let own = own.map(|row| WidgetExposure {
             rows: vec![row],
             own: true,
+            named: None,
         });
         outer.into_iter().chain(own).collect()
     }
 
     /// Acts on widget `widget` of tile `tile` from its menu, as one undo
-    /// step: takes all its items off the surface where they are all on it,
-    /// and otherwise puts on the ones that are not (`own` picks the tile's
-    /// own surface or the enclosing one).
-    pub(crate) fn widget_exposure(&mut self, tile: u32, widget: usize, own: bool) {
+    /// step: puts its items on the surface when `expose`, else takes them
+    /// off (`own` picks the tile's own surface or the enclosing one).
+    pub(crate) fn widget_exposure(&mut self, tile: u32, widget: usize, own: bool, expose: bool) {
         let Some(exposure) = self
             .widget_exposures(tile, widget)
             .into_iter()
-            .find(|exposure| exposure.own == own && exposure.off().is_none())
+            .find(|exposure| exposure.own == own && exposure.unexposes() != expose && exposure.off().is_none())
         else {
             return;
         };
