@@ -15,7 +15,7 @@ This page is evidence, not a decision.
   - **flat:** harmonics 1 to 1,023 all equal, the hardest case.
 - **Coherent pitch:** each render is 65,536 samples, and the pitch is an odd number of cycles in it, so an alias never lands on a harmonic. A **step** is the part of a cycle the phase moves in one sample, so a render serves every sample rate.
 - **Aliasing** is the loudest bin that is not a harmonic, relative to the fundamental, from 0 Hz to 20 kHz. The 20 kHz edge is 0.417 of the sample rate at 48 kHz and 0.454 at 44.1 kHz, so each render gives both rates.
-- **Each pair of levels** was rendered at five blend weights: 0.01, 0.25, 0.5, 0.75, and 0.99.
+- **Each pair of levels** was rendered near five blend weights: 0.01, 0.25, 0.5, 0.75, and 0.99. Each target step was moved to the nearest odd number of cycles in a render, so the weights used differ from the targets by up to 0.10 in pairs 0-1 to 2-3, where a render holds the fewest cycles, and by 0.05 or less from pair 3-4 up. In pair 0-1 they were 0.05, 0.29, 0.51, 0.72, and 0.91.
 - **The gain of the top harmonics** comes from the exact transform of the Catmull-Rom kernel and the blend weights, swept in steps of 1/96 of an octave over every harmonic. It needs no render.
 
 ## Levels

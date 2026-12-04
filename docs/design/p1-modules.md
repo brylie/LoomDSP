@@ -199,7 +199,7 @@ What the inputs mean depends on the mode:
 | | |
 |---|---|
 | Input | `phase` (phase, default **bar phase**) |
-| Outputs | `out` (bipolar, −1 to 1), `out90` (the same wave a quarter cycle ahead), `phase` (the 0 to 1 phase being used) |
+| Outputs | `out` (bipolar, −1 to 1; the Wavetable shape plays its table as stored, which can pass 1), `out90` (the same wave a quarter cycle ahead), `phase` (the 0 to 1 phase being used) |
 | Parameters | `sync`: 0 Free (default), 1 Synced. `rate`: 0.01 to 50 Hz, logarithmic, default 1. `cycles`: whole number 1 to 16, default 1. `shape`: 0 Sine (default), 1 Triangle, 2 Ramp up, 3 Ramp down, 4 Square, 5 Wavetable ([wavetables](wavetables.md#the-lfos-wavetable-shape)). With Wavetable come a `table` slot and a `position` knob, 0 to 1, default 0, shown only for this shape |
 | Panel | A shape preview, a select list for `sync`, a select list for `shape`, knobs for `rate` and `cycles`. With the Wavetable shape, the frames view of `table` with `position` as its marker, and a knob for `position` |
 

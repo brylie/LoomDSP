@@ -26,7 +26,7 @@ Sine, Saw, Pulse, and Triangle all have these ports and knobs. So does Wavetable
 |---|---|---|---|---|
 | Input | `pitch` | pitch | 0, middle C | Sets the frequency, at 0.1 per octave. |
 | Input | `phase` | phase | own phase | Position in the wave, from 0 to 1. A cable replaces the own phase. |
-| Output | `out` | audio | | The wave, from -1 to 1. |
+| Output | `out` | audio | | The wave, from -1 to 1. Wavetable plays its table as stored, which can pass 1 ([wavetables](wavetables.md#output)). |
 
 | Knob | Range | Default | What it does |
 |---|---|---|---|

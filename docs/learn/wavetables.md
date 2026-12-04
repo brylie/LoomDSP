@@ -37,7 +37,7 @@ The Saw and Pulse oscillators avoid it another way. They know where their jumps 
 
 ## Levels: fewer harmonics for higher notes
 
-The answer is to remove the harmonics that would fold, before they are played. When a table loads, the app makes copies of each frame with fewer and fewer harmonics. These copies are the **levels**. Level 0 is the frame itself. Each level above it keeps fewer harmonics, and the top level keeps only the first, a sine.
+The answer is to remove the harmonics that would fold, before they are played. When a table loads, the app makes copies of each frame with fewer and fewer harmonics. These copies are the **levels**. Level 0 is the frame itself, brought to 2,048 samples if it had another length. Each level above it keeps fewer harmonics, and the top level keeps only the first, a sine.
 
 | Level | 0 | 1 | 2 | 3 | 4 | ... | 17 | 18 |
 |---|---|---|---|---|---|---|---|---|
@@ -78,7 +78,7 @@ A cubic still dulls a harmonic that has few samples per cycle. In a row of 2,048
 - **Memory.** A full table of 256 frames of 2,048 samples is 2.1 MB. Its levels take about 23 MB more. A patch's [limits](../design/module-data.md#limits) count them with the memory of the originals. That memory has room for about 40 full tables. But a patch's audio files may take only 10 MB in all, and that limit is usually reached first.
 - **Time.** The levels are built when a table loads, off the audio thread. We expect that to take well under a second for a full table. Until they are ready, the old table keeps playing. Then the new one fades in over 5 ms. A render that runs faster than real time builds them first, so its output never depends on how fast the computer is.
 - **Low notes alias more.** To save memory, the levels for low notes have few samples per cycle of their top harmonics. Below about 66 Hz at 48 kHz, a frame full of loud high harmonics can alias at -14 to -18 dB in the deepest bass. A frame like a saw, whose harmonics get quieter as they go up, stays below -71 dB.
-- **The slowest notes.** Below about 17 Hz at 48 kHz, the reader plays level 0, the frame as stored. That is what lets a frame read back exactly, sample for sample. At those pitches a frame is mostly an LFO, and the dulled top harmonics (above) matter little.
+- **The slowest notes.** Below about 17 Hz at 48 kHz, the reader plays level 0, the frame at 2,048 samples. That is what lets a frame of 2,048 read back exactly, sample for sample. At those pitches a frame is mostly an LFO, and the dulled top harmonics (above) matter little.
 
 ## The frame length
 
@@ -86,7 +86,7 @@ A file is only a row of samples. Nothing in it says where one frame ends and the
 
 Choosing wrong does not fail. It plays wrong. Say the frames are 1,024 samples long and you read them as 2,048. Then each frame holds two cycles, and the table plays an octave up. Where the two cycles differ, you also hear a rough sub-octave. Position then reaches only every other frame. Change the frame length, and the table plays as it should.
 
-Inside, every frame is brought to 2,048 samples through its spectrum, so all tables read the same way. A frame is one cycle of a repeating wave. Its harmonics describe it exactly, so changing the number of samples changes none of them. There is one exception: the harmonic with exactly two samples per cycle of the frame you loaded. With only two samples, its phase cannot be told, so it is dropped before the spectrum is padded. Only a frame that is already 2,048 samples long reads back its own samples bit for bit.
+Inside, every frame is brought to 2,048 samples through its spectrum, so all tables read the same way. A frame is one cycle of a repeating wave. Its harmonics describe it exactly, so changing the number of samples changes none of them. There are two exceptions. The harmonic with exactly two samples per cycle of the frame you loaded is dropped: with only two samples, its phase cannot be told. And a frame longer than 2,048 samples loses every harmonic above 1,023, which only a note below about 23 Hz could play. Only a frame that is already 2,048 samples long reads back its own samples bit for bit.
 
 ## Things to know when you make a table
 
@@ -108,7 +108,7 @@ Three tables come with the app and cost no file. Each frame is made from its sum
 | Pulse width | 64 | A square that narrows to a pulse that is high for 1/32 of the cycle. |
 
 - **Every frame rises at phase 0,** as the LFO's shapes do, so frames line up when they mix. The ramps rise, as the Saw oscillator's does. But they jump at the half-way point, half a cycle away from the Saw's, which jumps at 0.
-- **Every frame's samples peak at 1,** so an LFO that reads them stays within -1 to 1. Frames with the same peak are not equally loud, though. Against a sine, the triangle is 1.8 dB quieter, the ramp 3.2 dB quieter, and the square 1.6 dB louder. A narrow pulse holds little energy: the narrowest frame of Pulse width is 12.7 dB quieter than a sine.
+- **Every frame's samples peak at 1,** so a slow LFO that reads them stays near -1 to 1. Between samples, and in the higher levels that a faster LFO reads, a frame can pass 1 a little: the square's top level, a sine, reaches 1.08. Frames with the same peak are not equally loud, though. Against a sine, the triangle is 1.8 dB quieter, the ramp 3.2 dB quieter, and the square 1.6 dB louder. A narrow pulse holds little energy: the narrowest frame of Pulse width is 12.7 dB quieter than a sine.
 - **The pulses have no DC.** A pulse that is high for a short time has an average below 0, and that average moves as the width moves. Moved fast, that is a loud low thump. So these frames have their average taken out. The Pulse oscillator keeps its average; the table does not.
 
 ## Further reading
