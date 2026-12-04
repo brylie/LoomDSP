@@ -1,7 +1,9 @@
 //! Gives an exposed item a narrower range (`docs/design/panels.md`, Edit,
 //! the Low and High rows).
 
+use super::panels::KnownItems;
 use super::*;
+use crate::data::name::shown;
 use loom_core::{Node, ParamRange, ParamSpec};
 
 /// What the Low and High of an exposed item are set on.
@@ -68,6 +70,39 @@ impl std::fmt::Display for RangeRefusal {
 }
 
 impl std::error::Error for RangeRefusal {}
+
+/// A range that an edit left nothing of, so it is cleared: the range an
+/// outer surface gave an item of its own.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClearedRange {
+    /// The item's name on that surface.
+    pub item: String,
+    /// What a sentence calls that surface.
+    pub surface: String,
+}
+
+impl std::fmt::Display for ClearedRange {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let (item, surface) = (shown(&self.item), shown(&self.surface));
+        write!(f, "{item}: its range on {surface} is cleared.")
+    }
+}
+
+/// What the edits cleared, and the ranges that had nothing left before them.
+/// Bookkeeping, not state: two hierarchies are equal whatever it holds.
+#[derive(Debug, Clone, Default)]
+pub(super) struct RangeNotes {
+    cleared: Vec<ClearedRange>,
+    /// The items whose range meets none further in, as the last sync left
+    /// them, by the key of their definition, or `None` for the front panel.
+    apart: BTreeMap<Option<String>, KnownItems>,
+}
+
+impl PartialEq for RangeNotes {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
 
 /// True for a parameter whose surface control can have a narrower range.
 fn has_range(spec: &ParamSpec) -> bool {
@@ -197,5 +232,87 @@ impl Hierarchy {
         // yet, so a mapped value is set again.
         let mapped = graph.midi_mapping_of(item.module, item.index).is_some();
         (mapped || value != now).then_some(value)
+    }
+
+    /// Clears every outer range that an edit left nothing of (panels.md,
+    /// Edit): one that met what a level further in gives at the last sync,
+    /// and meets none of it now. A file can hold ranges that never met, and
+    /// those stay as they are.
+    pub(super) fn clear_ranges_apart(&mut self, graph: &Graph) {
+        self.look_for_ranges_apart(graph, true);
+    }
+
+    /// Takes the ranges that meet nothing further in as they are, so that
+    /// only a later one is cleared.
+    pub(super) fn note_ranges_apart(&mut self, graph: &Graph) {
+        self.look_for_ranges_apart(graph, false);
+    }
+
+    /// Looks at each range, the innermost level first, since a range that is
+    /// cleared gives way to what is inside it. With `clear`, clears those
+    /// that are apart now and were not before.
+    fn look_for_ranges_apart(&mut self, graph: &Graph, clear: bool) {
+        let mut levels: Vec<ModulePath> = self.instances.keys().cloned().collect();
+        levels.sort_by_key(|level| std::cmp::Reverse(level.0.len()));
+        levels.push(ModulePath::root());
+        let mut before = std::mem::take(&mut self.range_notes.apart);
+        for level in levels {
+            let key = self.instances.get(&level).map(|instance| instance.key.clone());
+            let before = before.remove(&key);
+            let apart: Vec<Exposed> = self
+                .surface_items(&level)
+                .iter()
+                .filter(|item| self.is_apart(graph, &level, item))
+                .cloned()
+                .collect();
+            let mut now = KnownItems::default();
+            for item in apart {
+                // A surface that was not there came with its ranges.
+                if clear && before.as_ref().is_some_and(|before| !before.knows(&item)) {
+                    self.put_range(&level, &item.name, None);
+                    let surface = match self.definition_at(&level) {
+                        Some(definition) => definition.metadata.name.clone(),
+                        None => FRONT_PANEL_TEXT.to_string(),
+                    };
+                    let item = item.name;
+                    self.range_notes.cleared.push(ClearedRange { item, surface });
+                } else {
+                    now.add(&item);
+                }
+            }
+            self.range_notes.apart.insert(key, now);
+        }
+    }
+
+    /// True when the range of `item`, on the surface of `level`, has nothing
+    /// in common with what a level further in gives, or else with the
+    /// parameter's full range.
+    fn is_apart(&self, graph: &Graph, level: &ModulePath, item: &Exposed) -> bool {
+        let Some((low, high)) = item.range.filter(|range| is_span(*range)) else {
+            return false;
+        };
+        if Self::is_member_entry(item) {
+            return false;
+        }
+        let member = level.child(item.module);
+        let select = self.modes_at(&member).filter(|modes| modes.mode == Mode::Select);
+        if item.param() == Some(MEMBER_PARAM)
+            && let Some(modes) = select
+            && modes.members.len() <= 1
+        {
+            // A select with one member has no range, only its 1.
+            return !(low..=high).contains(&1.0);
+        }
+        let ends = match self.item_range(graph, level, &item.name) {
+            Some(item) => Some(item.ends),
+            None => fold_ranges(self.further_ranges(level, item)),
+        };
+        ends.is_some_and(|(min, max)| !is_span((low.max(min), high.min(max))))
+    }
+
+    /// The ranges the edits since the last call cleared, in the order they
+    /// were.
+    pub fn take_cleared_ranges(&mut self) -> Vec<ClearedRange> {
+        std::mem::take(&mut self.range_notes.cleared)
     }
 }

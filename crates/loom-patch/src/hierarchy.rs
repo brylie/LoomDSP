@@ -49,7 +49,7 @@ mod panels;
 pub use panels::PANEL_FULL;
 mod query;
 mod range;
-pub use range::{ItemRange, RangeChange, RangeRefusal};
+pub use range::{ClearedRange, ItemRange, RangeChange, RangeRefusal};
 mod read;
 mod rename;
 pub use rename::{MAX_NAME, RenameRefusal, clean_name};
@@ -318,6 +318,8 @@ pub struct Hierarchy {
     surfaces: Surfaces,
     /// What the last edit has to say of panels it outgrew.
     panel_notes: panels::PanelNotes,
+    /// What the last edit has to say of ranges it cleared.
+    range_notes: range::RangeNotes,
     ports: BTreeMap<ModulePath, Port>,
     /// The slot tiles, by path (sub-patches.md, Slots).
     slots: BTreeMap<ModulePath, SlotState>,
@@ -382,6 +384,7 @@ impl Hierarchy {
             instances: Stamped::new(BTreeMap::new()),
             surfaces: Surfaces::default(),
             panel_notes: panels::PanelNotes::default(),
+            range_notes: range::RangeNotes::default(),
             ports: BTreeMap::new(),
             slots: BTreeMap::new(),
             links: links::LinkSet::default(),

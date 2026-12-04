@@ -57,6 +57,7 @@ impl Hierarchy {
                 let _ = self.ids.reserve(ModulePath::top(id.0), id);
             }
         }
+        self.clear_ranges_apart(controller.graph());
         // Do not write an old implied cable as direct when its link was
         // just pulled. Dissolve explicitly promotes the joins it keeps.
         let links_only = self.unflatten_with(controller.graph(), |_| Layout::default(), None, &skip);
