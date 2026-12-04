@@ -208,6 +208,12 @@ impl App {
         self.control_then(call, then);
     }
 
+    /// Answers the `open` of `call`, about which a question comes up.
+    pub(crate) fn answer_asked(&mut self, call: Call) {
+        let answer = fields(json!({ "opened": false }));
+        self.control_then(call, Then::AfterDraw(Step::Answer(Ok(answer))));
+    }
+
     /// Answers `call` now, or queues it to answer once it is drawn.
     fn control_then(&mut self, call: Call, then: Then) {
         let then = match then {

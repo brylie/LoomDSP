@@ -12,6 +12,7 @@ use crate::{App, Args, FileAction, Loaded, alerts, bench, control, files, settin
 #[cfg(test)]
 use crate::{Source, opening::Read};
 use loom_core::EngineConfig;
+use loom_host_desktop::AudioOutput;
 #[cfg(test)]
 use loom_host_desktop::opening::Consent;
 use loom_patch::Patch;
@@ -23,10 +24,23 @@ use std::time::Instant;
 /// save: at the top level, or on a tile that is not one.
 pub(crate) const SAVE_TO_LIBRARY_INSIDE: &str = "Save to library works on a sub-patch: open one, or use its tile menu";
 
+/// The output that the next patch will play on.
+pub(crate) struct NextOutput {
+    output: Result<AudioOutput, String>,
+    /// Its rate, or with none the rate that the engine has, in Hz.
+    pub(crate) rate: f32,
+}
+
 impl App {
     /// The name of the patch as the title shows it, without the mark.
     pub(crate) fn patch_name(&self) -> String {
         self.session.document.title_name()
+    }
+
+    /// Whether there is a patch that another one replaces: not an empty one that the
+    /// player left as it was.
+    pub(crate) fn has_content(&self) -> bool {
+        self.unsaved() || !self.session.document.is_untouched()
     }
 
     /// True when the patch differs from the file (`docs/design/files.md`).
@@ -322,6 +336,14 @@ impl App {
                 self.cancel_open(&next);
                 true
             }
+            (Kind::LargeAudio { next, .. }, Answer::OpenAnyway) => {
+                self.open_anyway(&next);
+                true
+            }
+            (Kind::LargeAudio { next, .. }, Answer::Cancel) => {
+                self.cancel_open(&next);
+                true
+            }
             (Kind::QuitAnyway { .. }, Answer::Cancel) => {
                 self.forget_after_save();
                 true
@@ -378,26 +400,25 @@ impl App {
     /// [`App::replace`], but says nothing when it cannot.
     #[cfg(test)]
     pub(crate) fn try_replace(&mut self, source: Source) -> Result<bool, String> {
+        let next = self.next_output()?;
         let start = match source.read(&self.rig.library(), self.test_modules)? {
             Read::Ready(start) => start,
             Read::Patch(read) => {
-                let controller = &self.session.controller;
-                let rate = controller.config().sample_rate;
-                let opened = read.open_soon(controller.registry(), rate, Consent::LargeAudio);
+                let registry = self.session.controller.registry();
+                let opened = read.open_soon(registry, next.rate, Consent::LargeAudio);
                 opened.map_err(|refused| refused.why())?
             }
         };
-        self.try_replace_with(start)
+        self.try_replace_on(next, start)
     }
 
-    /// Replaces the patch (and its engine), and says nothing: the caller words why it
-    /// could not. The running patch is unchanged then. On success, returns whether the
-    /// replacement discarded a pending drop.
-    pub(crate) fn try_replace_with(&mut self, start: Start) -> Result<bool, String> {
-        // Choosing the device does not start a stream, so the old patch keeps
-        // playing. The engine is built at the rate of the device that will
-        // play it.
-        // A recording goes on into the same file (rig.output.recorder).
+    /// Chooses the output of the next patch. That starts no stream, so the old patch
+    /// keeps playing.
+    ///
+    /// # Errors
+    ///
+    /// It plays now, and there would be no device to play on.
+    pub(crate) fn next_output(&self) -> Result<NextOutput, String> {
         let playback = self.session.engine.stream.playback();
         // A lost named device is being waited for, so the new patch stays idle
         // too, rather than coming out of other speakers (device-changes.md).
@@ -415,22 +436,33 @@ impl App {
         if let (Err(e), true) = (&output, self.session.engine.stream.is_playing()) {
             return Err(format!("the audio device is not available ({e})"));
         }
-        let sample_rate = output
+        let rate = output
             .as_ref()
             .map(|o| o.sample_rate() as f32)
             .unwrap_or(self.session.engine.stream.sample_rate());
+        Ok(NextOutput { output, rate })
+    }
+
+    /// Replaces the patch (and its engine), and says nothing: the caller words why it
+    /// could not. The running patch is unchanged then. On success, returns whether the
+    /// replacement discarded a pending drop.
+    pub(crate) fn try_replace_with(&mut self, start: Start) -> Result<bool, String> {
+        let next = self.next_output()?;
+        self.try_replace_on(next, start)
+    }
+
+    /// [`App::try_replace_with`], with the output that was chosen for it. The engine is
+    /// built at its rate.
+    pub(crate) fn try_replace_on(&mut self, next: NextOutput, start: Start) -> Result<bool, String> {
+        // A recording goes on into the same file (rig.output.recorder).
+        let NextOutput {
+            output,
+            rate: sample_rate,
+        } = next;
+        let playback = self.session.engine.stream.playback();
         let config = EngineConfig {
             output_safety: self.session.engine.stream.output_safety(),
             ..EngineConfig::with_sample_rate(sample_rate)
-        };
-        let start = match start {
-            // The device changed meanwhile.
-            Start::Opening(opening, stamp) if opening.rate() != sample_rate => {
-                let registry = std::sync::Arc::clone(self.session.controller.registry());
-                let decided = opening.again(&registry, sample_rate, None);
-                Start::Opening(decided.map_err(|limit| limit.of_opened())?.unasked(), stamp)
-            }
-            start => start,
         };
         let mut loaded = Loaded::load(config, self.test_modules, start)?;
         loaded.log();

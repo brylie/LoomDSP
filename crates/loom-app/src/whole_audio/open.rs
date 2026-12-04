@@ -6,11 +6,14 @@
 
 use super::{Checks, Request, Stage, Subject, Waiting};
 use crate::dialogs::RecoveryOffer;
+use crate::file_commands::NextOutput;
 use crate::opening::{ReadFile, Start};
 use crate::question::{AfterDiscard, Question};
+use crate::recovery::Stamp;
 use crate::{App, files, settings};
 use loom_host_desktop::audio_file::Looks;
 use loom_host_desktop::audio_folder::{AudioStore, folder_of};
+use loom_host_desktop::opening::{Asked, Decision};
 use loom_patch::Patch;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -73,10 +76,25 @@ impl Opens {
 }
 
 impl Checks {
-    /// The open that waits for the answer about unsaved changes, when its number is `id`.
-    fn take_last(&mut self, id: u64) -> Option<Waiting> {
-        let is_last = |open: &mut Waiting| open.id == id && matches!(open.stage, Stage::Last(..));
-        self.open.take_if(is_last)
+    /// The open that waits for an answer, when its number is `id`.
+    fn take_asked(&mut self, id: u64) -> Option<Waiting> {
+        self.open.take_if(|open| open.id == id && open.is_asked())
+    }
+}
+
+impl Waiting {
+    /// Whether the player is asked about it.
+    fn is_asked(&self) -> bool {
+        matches!(self.stage, Stage::Asks(..) | Stage::Last(..))
+    }
+
+    /// What a question about it is for.
+    fn after_question(&self) -> AfterDiscard {
+        AfterDiscard::Open {
+            id: self.id,
+            name: self.request.name(),
+            is_example: matches!(self.request, Request::Open(Opens::Example(_))),
+        }
     }
 }
 
@@ -168,29 +186,38 @@ impl App {
             self.read_open(waiting);
             return false;
         }
-        let registry = Arc::clone(self.session.controller.registry());
-        let rate = self.session.controller.config().sample_rate;
-        let decided = match stage {
-            Stage::Look { .. } | Stage::Last(..) => return false,
-            Stage::Refused(why) => Err(why),
-            Stage::Looked(looked, stamp) => match looked.decide(&registry, rate) {
-                Ok(decided) => Ok((decided.unasked(), stamp)),
-                Err(limit) => Err(limit.of_opened()),
-            },
-            Stage::Check { subject, found, .. } => {
-                let Subject::Open(opening, stamp) = subject else {
-                    return false;
-                };
-                match opening.again(&registry, rate, Some(found.so_far())) {
-                    Ok(decided) => Ok((decided.unasked(), stamp)),
-                    Err(limit) => Err(limit.of_opened()),
-                }
+        if let Stage::Refused(why) = stage {
+            self.refuse_open(waiting, why);
+            return false;
+        }
+        // Not started, and let go before a question.
+        let next = match self.next_output() {
+            Ok(next) => next,
+            Err(why) => {
+                self.open_failed(waiting, Err(why));
+                return false;
             }
         };
-        let (opening, stamp) = match decided {
-            Ok(decided) => decided,
-            Err(why) => {
-                self.refuse_open(waiting, why);
+        let registry = Arc::clone(self.session.controller.registry());
+        let (decided, stamp) = match stage {
+            Stage::Looked(looked, stamp) => (looked.decide(&registry, next.rate, waiting.yes), stamp),
+            Stage::Check {
+                subject: Subject::Open(opening, stamp),
+                found,
+                ..
+            } => (opening.again(&registry, next.rate, Some(found.so_far())), stamp),
+            Stage::Last(opening, stamp) if opening.rate() == next.rate => (Ok(Decision::Open(opening)), stamp),
+            Stage::Last(opening, stamp) => (opening.again(&registry, next.rate, None), stamp),
+            Stage::Look { .. } | Stage::Check { .. } | Stage::Asks(..) | Stage::Refused(_) => return false,
+        };
+        let opening = match decided {
+            Ok(Decision::Open(opening)) => opening,
+            Ok(Decision::Ask(asked)) => {
+                self.ask_about_audio(waiting, asked, stamp);
+                return false;
+            }
+            Err(limit) => {
+                self.refuse_open(waiting, limit.of_opened());
                 return false;
             }
         };
@@ -198,19 +225,50 @@ impl App {
             self.wait_for_check(waiting, Subject::Open(opening, stamp));
             return true;
         }
-        waiting.stage = Stage::Last(opening, stamp);
         if waiting.asks && self.asks_before(&waiting) {
-            let next = AfterDiscard::Open {
-                id: waiting.id,
-                name: waiting.request.name(),
-                is_example: matches!(waiting.request, Request::Open(Opens::Example(_))),
-            };
+            let next = waiting.after_question();
             self.overlays.ask(Question::discard(self.patch_name(), next));
+            waiting.stage = Stage::Last(opening, stamp);
             self.checks.open = Some(waiting);
         } else {
-            self.open_ready(waiting);
+            self.open_ready(waiting, next, Start::Opening(opening, stamp));
         }
         false
+    }
+
+    /// Asks the player about the large audio of `waiting`. A command of the control
+    /// channel hears that now.
+    fn ask_about_audio(&mut self, mut waiting: Waiting, asked: Box<Asked>, stamp: Option<Stamp>) {
+        let name = waiting.request.name();
+        let replaced = self.has_content().then(|| self.patch_name());
+        let needs = asked.needs();
+        let (title, text) = (needs.title(&name), needs.question(&name, replaced.as_deref()));
+        self.overlays
+            .ask(Question::large_audio(waiting.after_question(), title, text));
+        if let Some(call) = waiting.call.take() {
+            self.answer_asked(call);
+        }
+        waiting.stage = Stage::Asks(asked, stamp);
+        self.checks.open = Some(waiting);
+    }
+
+    /// Asks about the large audio of the patch at `path`, which a run was started with.
+    pub(crate) fn ask_at_start(&mut self, path: PathBuf, asked: Box<Asked>, stamp: Option<Stamp>) {
+        let waiting = self.waiting_for(Request::Open(Opens::File(path)), Stage::Refused(super::TOO_LONG));
+        self.ask_about_audio(waiting, asked, stamp);
+    }
+
+    /// Goes on with the open of `next`: the player said yes to its large audio.
+    pub(crate) fn open_anyway(&mut self, next: &AfterDiscard) {
+        let AfterDiscard::Open { id, .. } = next else { return };
+        let Some(mut waiting) = self.checks.take_asked(*id) else {
+            return;
+        };
+        let stage = std::mem::replace(&mut waiting.stage, Stage::Refused(super::TOO_LONG));
+        let Stage::Asks(asked, stamp) = stage else { return };
+        waiting.yes = Some(*asked.needs());
+        waiting.stage = Stage::Last(Box::new(asked.yes()), stamp);
+        self.open_goes_on(waiting);
     }
 
     /// Whether the player is asked about unsaved changes before `waiting` opens.
@@ -222,23 +280,18 @@ impl App {
 
     /// Goes on with the open `id`: the player answered the question about unsaved changes.
     pub(crate) fn open_answered(&mut self, id: u64) {
-        let Some(mut waiting) = self.checks.take_last(id) else {
+        let Some(mut waiting) = self.checks.take_asked(id) else {
             return;
         };
-        if waiting.saves == self.checks.saves {
-            self.open_ready(waiting);
-        } else {
-            // What was written may be what was read.
-            waiting.given_up = Some(self.edits_now());
-            self.read_open(waiting);
-        }
+        waiting.given_up = Some(self.edits_now());
+        self.open_goes_on(waiting);
     }
 
     /// The player does not open what the question about unsaved changes was for, or its
     /// save did not happen. Nothing is said here.
     pub(crate) fn open_not_done(&mut self, next: &AfterDiscard) {
         let AfterDiscard::Open { id, .. } = next else { return };
-        let Some(waiting) = self.checks.take_last(*id) else {
+        let Some(waiting) = self.checks.take_asked(*id) else {
             return;
         };
         if let Request::Open(Opens::Copy { offer, .. }) = waiting.request {
@@ -249,8 +302,8 @@ impl App {
         }
     }
 
-    /// The player cancelled the question about unsaved changes, or the save that it
-    /// started, so `next` does not go on.
+    /// The player cancelled a question, or the save that it started, so `next` does not
+    /// go on.
     pub(crate) fn cancel_open(&mut self, next: &AfterDiscard) {
         if let AfterDiscard::Open { name, .. } = next {
             self.alerts.announce(format!("\"{name}\" was not opened."));
@@ -261,10 +314,8 @@ impl App {
     /// Lets an open go whose question, and the save that it started, are gone. One that
     /// was dropped takes its question with it.
     pub(super) fn settle_open(&mut self) {
-        let last = match &self.checks.open {
-            Some(open) if matches!(open.stage, Stage::Last(..)) => Some(open.id),
-            _ => None,
-        };
+        let last = self.checks.open.as_ref();
+        let last = last.filter(|open| open.is_asked()).map(|open| open.id);
         let is_last = |next: &AfterDiscard| matches!(next, AfterDiscard::Open { id, .. } if Some(*id) == last);
         let is_gone = |next: &AfterDiscard| matches!(next, AfterDiscard::Open { .. }) && !is_last(next);
         let asked = self.overlays.question.as_ref().and_then(Question::next);
@@ -292,12 +343,9 @@ impl App {
     }
 
     /// Opens what nothing is left to ask about.
-    fn open_ready(&mut self, waiting: Waiting) {
-        let Stage::Last(opening, stamp) = waiting.stage else {
-            return;
-        };
+    fn open_ready(&mut self, waiting: Waiting, next: NextOutput, start: Start) {
         let Request::Open(what) = waiting.request else { return };
-        let replaced = self.try_replace_with(Start::Opening(opening, stamp));
+        let replaced = self.try_replace_on(next, start);
         let opened = match what {
             Opens::File(path) => self.file_opened(&path, replaced, None),
             Opens::Dropped { path, several } => self.file_opened(&path, replaced, Some(several)),

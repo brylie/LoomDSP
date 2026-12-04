@@ -11,7 +11,7 @@ use crate::{
 use loom_core::{EngineConfig, EngineParts, create_engine};
 use loom_host_desktop::AudioOutput;
 use loom_host_desktop::audio_folder::{AudioStore, EncodedAudio};
-use loom_host_desktop::opening::Consent;
+use loom_host_desktop::opening::{Consent, Decision};
 use loom_patch::{Hierarchy, Library, Metadata, ModulePath};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -107,16 +107,26 @@ impl App {
         };
         let registry = registry(args.test_modules);
         let mut first_open = None;
+        let mut first_asked = None;
         let start = match source.read(&rig.library(), args.test_modules) {
             Ok(Read::Ready(start)) => Ok(start),
-            // Its first command or frame must find the patch.
-            Ok(Read::Patch(read)) if args.is_unattended() || !read.names_audio() => {
-                let consent = match args.is_measured() {
-                    true => args.consent(),
-                    false => Consent::LargeAudio,
-                };
+            // Its first command must find the patch, or the question.
+            Ok(Read::Patch(read)) if args.is_driven() && !args.is_measured() => {
+                let (name, stamp) = (read.name(), read.stamp);
+                match read.decide_soon(&registry, sample_rate) {
+                    Ok(Decision::Open(opening)) => Ok(Start::Opening(opening, stamp)),
+                    Ok(Decision::Ask(asked)) => {
+                        crate::terminal::line(&asked.needs().not_open_yet(&name));
+                        first_asked = args.patch.clone().map(|path| (path, asked, stamp));
+                        Ok(Start::Empty)
+                    }
+                    Err(refused) => Err(refused.line(&name)),
+                }
+            }
+            // Its first frame must find the patch.
+            Ok(Read::Patch(read)) if args.is_measured() || !read.names_audio() => {
                 let name = read.name();
-                let start = read.open_soon(&registry, sample_rate, consent);
+                let start = read.open_soon(&registry, sample_rate, args.consent());
                 start.map_err(|refused| refused.line(&name))
             }
             // It opens once its audio was looked at.
@@ -156,6 +166,10 @@ impl App {
         app.run_files.start_autosave(session_folder);
         if let Some(path) = &first_open {
             app.open_path(path);
+        }
+        if let Some((path, asked, stamp)) = first_asked {
+            first_open = Some(path.clone());
+            app.ask_at_start(path, asked, stamp);
         }
         app.recovery_offer = offer.map(|orphan| crate::dialogs::RecoveryOffer::new(orphan, &args));
         if !notes.is_empty() {

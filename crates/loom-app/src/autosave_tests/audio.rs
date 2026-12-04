@@ -6,6 +6,7 @@ use crate::dialogs::fake::{HeldWork, hold_work};
 use crate::recovery::tests::sessions;
 use loom_core::ModuleId;
 use std::path::Path;
+use std::sync::Arc;
 
 /// The app with the test modules, in `dir`'s recovery folder.
 pub(super) fn boot(dir: &Path, patch: Option<PathBuf>, choice: Choice) -> App {
@@ -192,6 +193,26 @@ fn the_next_patch_takes_the_audio_s_place() {
     app.commit();
     keep(&mut app);
     assert_eq!(listing(&dir), ["info.ron", "lock", "patch.ron"]);
+}
+
+/// The audio of a patch that is replaced while its recovery copy is written is let go
+/// when the copy is done.
+#[test]
+fn a_copy_that_is_written_lets_its_audio_go() {
+    let tmp = TempDir::new("recover-let-go");
+    let plain = tmp.join("Plain.ron");
+    fs::write(&plain, "Patch(version: 1)").unwrap();
+    let mut app = boot(&tmp, None, Choice::NotNow);
+    add_audio(&mut app, &tmp);
+    let node = app.session.controller.graph().node(ModuleId(6)).unwrap();
+    let buffer = node.data(0).and_then(|data| data.buffer()).expect("its audio");
+    let audio = Arc::downgrade(buffer.source());
+    let t0 = Instant::now();
+    app.autosave(t0);
+    app.autosave(t0 + recovery::QUIET);
+    assert!(app.open_for_command(&plain));
+    settle(&mut app, t0 + recovery::QUIET, |_| audio.strong_count() == 0);
+    app.run_files.finish();
 }
 
 /// A crashed session whose copy of `path` has no audio of its own, since

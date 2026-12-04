@@ -91,7 +91,7 @@ Quit from the OS menu is the same as closing the window. The app handles the win
 
 ### A patch with large audio
 
-Agreed, and not built yet. Open asks before it lets go of the open patch, when the audio of the new one is large. The sizes, the words, and every way in are in [module data](module-data.md#before-a-patch-opens). The question is drawn as the one above, with **[Cancel]  [Open anyway]**, and the highlight on Cancel.
+Open asks before it lets go of the open patch, when the audio of the new one is large. The sizes, the words, and every way in are in [module data](module-data.md#before-a-patch-opens). The question is drawn as the one above, with **[Cancel]  [Open anyway]**, and the highlight on Cancel.
 
 ### Open replaces the patch
 

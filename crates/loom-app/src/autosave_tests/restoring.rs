@@ -202,3 +202,41 @@ fn an_edit_while_the_copy_waits_is_asked_about() {
     drop(app);
     assert!(is_offered(&tmp));
 }
+
+/// A copy with large audio asks after Restore, and nothing of it is read before the
+/// answer. Cancel goes back to the recovery question, and the copy stays. A yes restores.
+#[test]
+fn a_copy_with_large_audio_asks() {
+    let tmp = TempDir::new("restoring-large");
+    let audio = crash(&tmp).join("patch.audio/a-6-audio.1.flac");
+    let audio = fs::OpenOptions::new().write(true).open(audio).unwrap();
+    let length = audio.metadata().unwrap().len();
+    audio.set_len(70_000_000).unwrap();
+    let (mut app, held) = restoring(&tmp);
+    let asked = |app: &App| {
+        let question = app.overlays.question.as_ref().expect("it asks");
+        assert_eq!(question.model().title, "Open \"Untitled\" with large audio?");
+    };
+    while app.run_held_work(0) {}
+    asked(&app);
+    assert_eq!(frames(&app), None);
+    let _ = app.send(Message::Question(QuestionMessage::Answer(Pressed::Cancel)));
+    assert_eq!(app.alerts.status(), "\"Untitled\" was not opened.");
+    assert!(app.recovery_offer.is_some(), "the recovery question comes again");
+    assert!(!is_offered(&tmp), "and the copy is still locked");
+
+    // As it was, so it loads. Now it is large for this app.
+    audio.set_len(length).unwrap();
+    app.session.audio.store.limits.ask_files = 0;
+    let offer = app.recovery_offer.take().unwrap();
+    app.recovery_answered(offer, Choice::Restore);
+    let _ = app.send(Message::Tick);
+    while app.run_held_work(0) {}
+    asked(&app);
+    let _ = app.send(Message::Question(QuestionMessage::Answer(Pressed::OpenAnyway)));
+    while app.run_held_work(0) {}
+    assert_eq!(frames(&app), Some(4800), "{}", app.alerts.status());
+    assert!(app.alerts.status().contains("Restored"), "{}", app.alerts.status());
+    drop(held);
+    app.run_files.finish();
+}

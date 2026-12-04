@@ -483,8 +483,8 @@ fn a_chosen_file_is_encoded_at_once() {
     assert!(again.encoded.is_none());
 }
 
-/// A load gives up wherever it asks: also while a chosen file is encoded, and
-/// before the digest of a named one is ready.
+/// A load gives up wherever it asks: also while it is converted, while a chosen file is
+/// encoded, and before the digest of a named one is ready. It asks for each block.
 #[test]
 fn a_load_stops_wherever_it_asks() {
     let samples: Vec<f32> = (0..50_000).map(|frame| (frame as f32 * 0.01).sin()).collect();
@@ -503,7 +503,7 @@ fn a_load_stops_wherever_it_asks() {
             let stop = || asked.replace(asked.get() + 1) >= most;
             let load = Load {
                 stop: &stop,
-                ..load_for(slot(1, 2.0, None), 48_000.0)
+                ..load_for(slot(1, 2.0, None), 44_100.0)
             };
             let result = if by_name {
                 load_named(&file, &seen, &load)
@@ -514,6 +514,9 @@ fn a_load_stops_wherever_it_asks() {
         };
         let (result, asks) = load(usize::MAX);
         assert_eq!(result, Ok(by_name));
+        // Each of its 12 blocks is read and converted, and a chosen one encoded.
+        let steps = if by_name { 2 } else { 3 };
+        assert!(asks >= 12 * steps, "{asks}");
         for most in 0..asks {
             assert_eq!(load(most).0, Err(LoadError::Stopped), "at {most} of {asks}");
         }

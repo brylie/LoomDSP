@@ -37,6 +37,7 @@ pub enum Answer {
     Replace,
     Ok,
     QuitAnyway,
+    OpenAnyway,
 }
 
 impl Answer {
@@ -49,6 +50,7 @@ impl Answer {
             Self::Replace => "Replace",
             Self::Ok => "OK",
             Self::QuitAnyway => "Quit anyway",
+            Self::OpenAnyway => "Open anyway",
         }
     }
 
@@ -61,6 +63,7 @@ impl Answer {
             Self::Replace => "replace",
             Self::Ok => "ok",
             Self::QuitAnyway => "quit-anyway",
+            Self::OpenAnyway => "open-anyway",
         }
     }
 }
@@ -83,6 +86,12 @@ pub enum Kind {
     /// The sub-patch `name` is still being saved to the library, and Quit would
     /// stop that (module-data.md, A save that waits).
     QuitAnyway { name: String },
+    /// The patch that waits, `next`, has large audio (module-data.md, The question).
+    LargeAudio {
+        next: AfterDiscard,
+        title: String,
+        text: String,
+    },
     /// Something failed. One button, so it cannot be a question.
     Error { message: String },
 }
@@ -152,6 +161,11 @@ impl Question {
         Self::starting_on(Kind::QuitAnyway { name }, Answer::Cancel)
     }
 
+    /// Asks about the large audio of the patch that waits, `next`.
+    pub fn large_audio(next: AfterDiscard, title: String, text: String) -> Self {
+        Self::starting_on(Kind::LargeAudio { next, title, text }, Answer::Cancel)
+    }
+
     /// Says that something failed.
     pub fn error(message: String) -> Self {
         Self::starting_on(Kind::Error { message }, Answer::Ok)
@@ -175,6 +189,7 @@ impl Question {
             Kind::Discard { .. } => &[Answer::Save, Answer::DontSave, Answer::Cancel],
             Kind::Replace { .. } | Kind::ReplaceLibrary { .. } => &[Answer::Replace, Answer::Cancel],
             Kind::QuitAnyway { .. } => &[Answer::Cancel, Answer::QuitAnyway],
+            Kind::LargeAudio { .. } => &[Answer::Cancel, Answer::OpenAnyway],
             Kind::Error { .. } => &[Answer::Ok],
         }
     }
@@ -206,7 +221,7 @@ impl Question {
     /// What goes on after the answer.
     pub(crate) fn next(&self) -> Option<&AfterDiscard> {
         match &self.kind {
-            Kind::Discard { next, .. } => Some(next),
+            Kind::Discard { next, .. } | Kind::LargeAudio { next, .. } => Some(next),
             Kind::Replace { next, .. } => next.as_ref(),
             _ => None,
         }
@@ -257,6 +272,7 @@ impl Question {
                 "Quit anyway?".to_string(),
                 format!("\"{name}\" is still being saved to the library."),
             ),
+            Kind::LargeAudio { title, text, .. } => (title.clone(), text.clone()),
             Kind::Error { message } => ("LoomDSP".to_string(), message.clone()),
         }
     }

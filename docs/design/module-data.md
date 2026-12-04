@@ -3,7 +3,7 @@
 How modules keep data beyond parameters (curves, patterns, notes, and audio), how it is saved with a patch, how it reaches the audio thread, and how undo treats it.
 
 - **Kind:** living specification.
-- **Status:** Agreed. Audio that is loaded from a file, curves, patterns, chords, and notes are built: their slots, the patch file, undo, the clipboard, and recovery. No built-in module uses them yet: the first is the Buffer module ([#836](https://github.com/brylie/LoomDSP/issues/836)) or the wavetable reader (FR-LIB-02). How audio files are written, and their sizes, hold for the test module only. The [hard limits](#limits), the [count](#one-count), and the [look](#the-look) are built. What [asks](#the-question), in every way in and when [adding](#adding-past-an-asking-point), is Agreed and not built yet, and so is [Escape](#escape) and every line that says "not built yet". Until then a patch with large audio opens without a question, and its unsaved changes are asked about first. Recording is not built ([#311](https://github.com/brylie/LoomDSP/issues/311)). The choices marked "Settled" were made with the maintainer on 2026-11-01 and 2026-12-03.
+- **Status:** Agreed. Audio that is loaded from a file, curves, patterns, chords, and notes are built: their slots, the patch file, undo, the clipboard, and recovery. No built-in module uses them yet: the first is the Buffer module ([#836](https://github.com/brylie/LoomDSP/issues/836)) or the wavetable reader (FR-LIB-02). How audio files are written, and their sizes, hold for the test module only. The [hard limits](#limits), the [count](#one-count), the [look](#the-look), and [the question](#the-question) when a patch opens are built. The question when [adding](#adding-past-an-asking-point) is Agreed and not built yet, and so is [Escape](#escape) and every line that says "not built yet". Recording is not built ([#311](https://github.com/brylie/LoomDSP/issues/311)). The choices marked "Settled" were made with the maintainer on 2026-11-01 and 2026-12-03.
 - **Decision behind it:** [ADR-0032](../adr/0032-module-data-in-typed-slots.md) (typed slots, sidecar audio, swap and return). [ADR-0060](../adr/0060-loaded-audio-keeps-its-original.md) (what a loaded buffer keeps and reserves, and the resampler). [ADR-0063](../adr/0063-audio-in-a-patch-is-flac.md) (FLAC, and the scale). [ADR-0064](../adr/0064-a-patch-with-large-audio-asks-before-it-opens.md) (asking before a patch opens). [ADR-0024](../adr/0024-widgets-follow-the-kind-of-value.md) for the data kinds and their editors. Notes and the Chords lane were settled with the maintainer on 2026-11-06 and 2026-12-03 and extend ADR-0024's three kinds.
 - **Use case and requirements:** FR-LIB-19, FR-FILE-11 (sizes), FR-LIB-02 (wavetable reader), FR-ENCAP-08. Settles OQ-17.
 - **Builds on:** [Panel widgets: data kinds](panel-widgets.md#data-kinds) (what each kind holds and its limits), [Undo](undo.md), [Open, Save, and Save As](files.md), [Autosave](autosave.md), [Copy, paste, and duplicate](clipboard.md), [Stereo cables](stereo.md), [Pure DSP algorithms](dsp-algorithms.md) (the resampler), [Audio codecs](audio-codecs.md) (FLAC and WAV).
@@ -351,7 +351,7 @@ It is a [question inside the window](files.md#asking-before-losing-work), an ale
 | Files of more than 64 MB | `"Choir.ron" holds 180 MB of audio. The usual limit is 64 MB. It needs about 350 MB of memory.` |
 | Files of at most 64 MB, memory of more than 512 MB | `"Choir.ron" holds 2 MB of audio, but needs about 690 MB of memory.` |
 | Some audio will be silent | `At 192 kHz, 3 files will be silent. A lower sample rate brings them back.` For one: `At 192 kHz, 1 file will be silent. A lower sample rate brings it back.` |
-| The open patch has content | `Opening it replaces "Song.ron".` |
+| The open patch has a file or a change, or was opened | `Opening it replaces "Song.ron".` |
 | Always | `Open it only if you trust where it came from.` |
 
 Cancel, also in the question about unsaved changes, says `"Choir.ron" was not opened.` The focus goes back to where it was. A patch that was never saved has the name that the [window title](files.md#window-title) gives it.
@@ -529,7 +529,7 @@ Rules for implementers, from ADR-0001 and ADR-0032.
 ## Rules
 
 1. **The audio thread never allocates or frees data.** *Why:* AGENTS.md rule 1.
-2. **A patch always opens.** The exceptions are [text nested too deep](#in-the-patch-file), a patch file over [64 MB](files.md#when-something-fails), audio past a [hard limit](#limits), and a [look](#the-look) that does not end. A patch with large audio opens when the player says yes (not built yet: it opens). Data that does not fit is cut, and missing audio is silent, with a message. *Why:* a moved file must not lose a set.
+2. **A patch always opens.** The exceptions are [text nested too deep](#in-the-patch-file), a patch file over [64 MB](files.md#when-something-fails), audio past a [hard limit](#limits), and a [look](#the-look) that does not end. A patch with large audio opens when the player says yes. Data that does not fit is cut, and missing audio is silent, with a message. *Why:* a moved file must not lose a set.
 3. **Save never deletes what it did not write.** *Why:* the sidecar folder is in the player's files.
 4. **Undo is bounded.** *Why:* a long session must not run out of memory.
 

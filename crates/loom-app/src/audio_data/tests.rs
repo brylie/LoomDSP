@@ -2,6 +2,7 @@ mod clipboard;
 mod drawn;
 mod encoded;
 mod messages;
+mod one_count;
 mod rate;
 mod undo;
 
@@ -334,18 +335,34 @@ fn audio_for_a_deleted_module_is_dropped() {
     assert_eq!(undo_name(&app).unwrap(), "delete Test Data");
 }
 
-/// A new patch drops what was loading for the old one, which gives up.
+/// New, Open, and Quit drop what was loading, which gives up at its next block.
 #[test]
 fn a_new_patch_drops_a_load() {
     let dir = TempDir::new("audio-new");
-    let (mut app, module) = app_with_module();
-    let jobs = start_load(&mut app, module, 0, &kick(&dir));
-    let stop = Arc::clone(&app.session.audio.stop);
-    assert!(app.replace(Source::Empty));
-    assert!(stop.load(Ordering::Relaxed));
-    run(&mut app, jobs);
-    assert!(app.session.audio.is_idle());
-    assert_eq!(undo_name(&app), None);
+    let plain = dir.join("Plain.ron");
+    std::fs::write(&plain, "Patch(version: 1)").unwrap();
+    for way in ["new", "open", "quit"] {
+        let (mut app, module) = app_with_module();
+        app.session.edits.history.mark_saved();
+        let jobs = start_load(&mut app, module, 0, &kick(&dir));
+        let stop = Arc::clone(&app.session.audio.stop);
+        match way {
+            "new" => assert!(app.replace_with_empty_patch()),
+            "open" => assert!(app.open_path(&plain)),
+            _ => {
+                let _ = app.send(AppMessage::File(crate::FileAction::Close));
+                assert!(app.quit);
+                // The window lets it go then.
+                drop(app);
+                assert!(stop.load(Ordering::Relaxed), "{way}");
+                continue;
+            }
+        }
+        assert!(stop.load(Ordering::Relaxed), "{way}");
+        run(&mut app, jobs);
+        assert!(app.session.audio.is_idle(), "{way}");
+        assert_eq!(undo_name(&app), None, "{way}");
+    }
 }
 
 /// A script cannot answer a dialog, so none is shown.

@@ -14,7 +14,7 @@ use loom_canvas::BrowserPlacement;
 use loom_core::{ModuleId, Registry};
 use loom_host_desktop::audio_file::{self, AudioCheck, Named, WholeAudio};
 use loom_host_desktop::audio_folder::folder_of;
-use loom_host_desktop::opening::{Added, ItemCheck, Looked, Opening, TOO_LONG};
+use loom_host_desktop::opening::{Added, Asked, ItemCheck, Looked, Needs, Opening, TOO_LONG};
 use loom_patch::ModulePath;
 use loom_patch::data::name;
 use std::collections::VecDeque;
@@ -157,6 +157,8 @@ enum Stage {
         /// Which check it is.
         job: u64,
     },
+    /// The player is asked about large audio.
+    Asks(Box<Asked>, Option<recovery::Stamp>),
     /// The player is asked about unsaved changes, and nothing else is left.
     Last(Box<Opening>, Option<recovery::Stamp>),
 }
@@ -181,14 +183,14 @@ impl Waiting {
                 running.is_some() || behind.is_some() || matches!(self.request, Request::Open(_))
             }
             Stage::Check { ready, .. } => !ready,
-            Stage::Looked(..) | Stage::Refused(_) | Stage::Last(..) => false,
+            Stage::Looked(..) | Stage::Refused(_) | Stage::Asks(..) | Stage::Last(..) => false,
         }
     }
 
     /// Whether it goes on as soon as it can.
     fn is_ready(&self) -> bool {
         match &self.stage {
-            Stage::Look { .. } | Stage::Last(..) => false,
+            Stage::Look { .. } | Stage::Asks(..) | Stage::Last(..) => false,
             Stage::Looked(..) | Stage::Refused(_) => true,
             Stage::Check { ready, .. } => *ready,
         }
@@ -219,7 +221,7 @@ impl Waiting {
                 *found = found.so_far();
                 stop.store(true, Ordering::Relaxed);
             }
-            Stage::Looked(..) | Stage::Refused(_) | Stage::Last(..) => {}
+            Stage::Looked(..) | Stage::Refused(_) | Stage::Asks(..) | Stage::Last(..) => {}
         }
     }
 
@@ -255,6 +257,8 @@ struct Waiting {
     stage: Stage,
     /// The patch whose unsaved changes the player gave up for it.
     given_up: Option<Edits>,
+    /// The large audio that the player said yes to, for this path only.
+    yes: Option<Needs>,
     /// [`Checks::saves`] then.
     saves: u64,
     /// The control channel's command that waits for it.
@@ -422,6 +426,7 @@ impl App {
             since: self.clock.now(),
             stage,
             given_up: None,
+            yes: None,
             saves: self.checks.saves,
             call: None,
             unchecked: false,
@@ -706,7 +711,7 @@ impl App {
         }
         let stage = std::mem::replace(&mut waiting.stage, Stage::Refused(TOO_LONG));
         let (looked, whole) = match stage {
-            Stage::Look { .. } | Stage::Last(..) => return,
+            Stage::Look { .. } | Stage::Asks(..) | Stage::Last(..) => return,
             Stage::Refused(why) => {
                 self.alerts.warn(waiting.request.refused(why));
                 return;

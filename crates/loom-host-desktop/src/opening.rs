@@ -257,17 +257,6 @@ pub enum Decision {
     Ask(Box<Asked>),
 }
 
-impl Decision {
-    /// Opens it with no question.
-    // Not built yet: the questions, and `--large-audio`. Then this goes.
-    pub fn unasked(self) -> Box<Opening> {
-        match self {
-            Self::Open(opening) => opening,
-            Self::Ask(asked) => Box::new(asked.yes()),
-        }
-    }
-}
-
 impl Looked {
     /// What knows of the audio files.
     fn store(&self) -> AudioStore {
@@ -323,7 +312,7 @@ impl Looked {
             Decision::Ask(asked) if consent == Consent::Refuse => Err(Refused::Asks(*asked.needs())),
             Decision::Ask(asked) => Ok(Box::new(asked.yes())),
         };
-        let opening = consented(self.decide(registry, rate))?;
+        let opening = consented(self.decide(registry, rate, None))?;
         if !opening.needs_check() {
             return Ok(opening);
         }
@@ -346,13 +335,14 @@ impl Looked {
         })
     }
 
-    /// What the player has to know before it opens in an engine at `rate`.
+    /// What the player has to know before it opens in an engine at `rate`, after a `yes`
+    /// to as much.
     ///
     /// # Errors
     ///
     /// The hard limit that it goes past.
-    pub fn decide(self, registry: &Arc<Registry>, rate: f32) -> Result<Decision, Limit> {
-        self.decide_after(registry, rate, None, None)
+    pub fn decide(self, registry: &Arc<Registry>, rate: f32, yes: Option<Needs>) -> Result<Decision, Limit> {
+        self.decide_after(registry, rate, yes, None)
     }
 
     /// [`Looked::decide`], after the player said `yes` to as much, and a check found
