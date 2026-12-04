@@ -19,9 +19,12 @@ pub use face::{
 };
 pub use format::number_text;
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};
-pub use panel::{ButtonMode, MAX_SELECT_VALUES, Panel, Widget, WidgetKind, control_takes_modulation};
+pub use panel::{
+    ButtonMode, MAX_SELECT_VALUES, Panel, PanelRead, PanelText, Widget, WidgetKind, control_takes_modulation,
+};
 pub use param::{
-    CountChoices, NotANumber, ParamMapper, ParamMapping, ParamOptions, ParamRange, ParamSpec, ShownWhen, Unplugged,
+    Centred, CountChoices, NotANumber, ParamMapper, ParamMapping, ParamOptions, ParamRange, ParamSpec, ShownWhen,
+    Unplugged,
 };
 pub use port::{Channels, Polarity, PortDefault, PortRange, PortSpec};
 

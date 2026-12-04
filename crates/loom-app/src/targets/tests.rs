@@ -240,7 +240,7 @@ fn a_kinded_name_counts_only_a_number_at_the_end() {
 fn every_display_kind_has_its_word() {
     let kinds = [
         (WidgetKind::Light, "light"),
-        (WidgetKind::Readout { width: 3 }, "readout"),
+        (WidgetKind::Readout { width: 3, text: None }, "readout"),
         (WidgetKind::Meter, "meter"),
         (WidgetKind::Scope, "scope"),
         (WidgetKind::LevelHistory, "level_history"),

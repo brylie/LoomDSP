@@ -12,7 +12,7 @@ pub const MAX_SELECT_VALUES: usize = 128;
 /// A module's panel: the controls and displays on its tile, laid out on the
 /// canvas grid (ADR-0013). Spec: `docs/design/panels.md`, Module panels on
 /// tiles.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy)]
 pub struct Panel {
     /// Width in grid units.
     pub width: u8,
@@ -20,6 +20,11 @@ pub struct Panel {
     pub height: u8,
     /// Widgets, in keyboard focus order.
     pub widgets: &'static [Widget],
+    /// The tile's spoken line, for a module whose face is not built yet but
+    /// whose spec writes the line. The tile's description carries it after
+    /// its neighbours (canvas-accessibility.md, rule 19). Set with
+    /// [`Panel::spoken`].
+    pub spoken: Option<PanelText>,
 }
 
 impl Panel {
@@ -28,9 +33,33 @@ impl Panel {
 
     /// A panel of `width` by `height` grid units.
     pub const fn new(width: u8, height: u8, widgets: &'static [Widget]) -> Self {
-        Self { width, height, widgets }
+        Self {
+            width,
+            height,
+            widgets,
+            spoken: None,
+        }
+    }
+
+    /// The same panel, with a spoken line for the tile's description.
+    pub const fn spoken(mut self, line: PanelText) -> Self {
+        self.spoken = Some(line);
+        self
     }
 }
+
+impl PartialEq for Panel {
+    /// Panels compare their visible form. A spoken line is compared by
+    /// whether there is one: function addresses are not stable identities.
+    fn eq(&self, other: &Self) -> bool {
+        self.width == other.width
+            && self.height == other.height
+            && self.widgets == other.widgets
+            && self.spoken.is_some() == other.spoken.is_some()
+    }
+}
+
+impl Eq for Panel {}
 
 /// One control or display on a panel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -362,7 +391,27 @@ impl Widget {
     /// it is written.
     pub const fn readout(x: u8, y: u8, width: u8, display: &'static str) -> Self {
         Self {
-            kind: WidgetKind::Readout { width },
+            kind: WidgetKind::Readout { width, text: None },
+            x,
+            y,
+            bind: display,
+            caption: None,
+            shown_when: None,
+            width: None,
+            beside_knobs: false,
+        }
+    }
+
+    /// A readout whose text the module forms itself, from its display values
+    /// and its parameters, such as the Delay's "1/8 dotted, 375 ms"
+    /// (panel-widgets.md, Readout). It is bound to `display`, whose changes
+    /// refresh it. `text` runs on the UI thread, never in audio processing.
+    pub const fn readout_text(x: u8, y: u8, width: u8, display: &'static str, text: PanelText) -> Self {
+        Self {
+            kind: WidgetKind::Readout {
+                width,
+                text: Some(text),
+            },
             x,
             y,
             bind: display,
@@ -546,6 +595,25 @@ impl Widget {
     }
 }
 
+/// Text a module forms itself for its panel: a readout's own text, or the
+/// tile's spoken line while its face is not built yet. It runs on the UI
+/// thread, never in audio processing.
+pub type PanelText = fn(&PanelRead<'_>) -> String;
+
+/// What a [`PanelText`] reads.
+#[derive(Debug, Clone, Copy)]
+pub struct PanelRead<'a> {
+    /// The module's display values, in the order the descriptor lists them.
+    /// A trigger reads 0, because reading one takes it.
+    pub displays: &'a [f32],
+    /// The module's parameter values, in the descriptor's order.
+    pub params: &'a [f32],
+    /// The tempo now, in beats per minute.
+    pub tempo: f64,
+    /// Quarter-note beats in a bar of the time signature now.
+    pub beats_per_bar: f64,
+}
+
 /// The kinds of widget a panel can hold. More come with later phases.
 #[derive(Debug, Clone, Copy)]
 #[non_exhaustive]
@@ -578,6 +646,9 @@ pub enum WidgetKind {
     Readout {
         /// Width in panel grid units: 3, or 6 for longer text.
         width: u8,
+        /// The module's own text, from its display values and parameters,
+        /// or `None` for the display value's range to write it.
+        text: Option<PanelText>,
     },
     /// The level of one of the module's outputs, from a port probe: an RMS
     /// bar and a peak line, -60 dB to 0 dB.
@@ -696,7 +767,7 @@ impl WidgetKind {
             Self::Fader { vertical: false } | Self::Range { vertical: false, .. } => (6, 2),
             Self::XyPad { .. } => (6, 6),
             Self::Number => (5, 2),
-            Self::Readout { width } => (width, 2),
+            Self::Readout { width, .. } => (width, 2),
             Self::Meter => (3, 6),
             Self::Scope => (9, 5),
             Self::LevelHistory => (9, 6),
@@ -743,7 +814,7 @@ impl PartialEq for WidgetKind {
             (Self::Fader { vertical: a }, Self::Fader { vertical: b }) => a == b,
             (Self::XyPad { y: a }, Self::XyPad { y: b }) => a == b,
             (Self::Range { high: a, vertical: av }, Self::Range { high: b, vertical: bv }) => a == b && av == bv,
-            (Self::Readout { width: a }, Self::Readout { width: b }) => a == b,
+            (Self::Readout { width: a, .. }, Self::Readout { width: b, .. }) => a == b,
             (Self::Knob, Self::Knob)
             | (Self::Number, Self::Number)
             | (Self::Toggle, Self::Toggle)
@@ -1201,7 +1272,7 @@ impl ModuleDescriptor {
                     return Err(name("a face needs a width and a height"));
                 }
                 self.check_face(i, face).map_err(|problem| name(&problem))?;
-            } else if let WidgetKind::Readout { width } = widget.kind {
+            } else if let WidgetKind::Readout { width, .. } = widget.kind {
                 let Some(display) = self.displays.iter().find(|display| display.name == widget.bind) else {
                     return Err(name("a readout needs a display value"));
                 };

@@ -87,12 +87,18 @@ pub(crate) fn canvas_nodes(
         // A tile that runs as more than one voice says how many, as its
         // header's POLY shows (visual-system.md, Module anatomy).
         let voices = tile.voices.map(|voices| format!("{voices} voices."));
-        let description = [voices.as_ref(), neighbours.or(tile.description.as_ref())]
-            .into_iter()
-            .flatten()
-            .map(String::as_str)
-            .collect::<Vec<_>>()
-            .join(" ");
+        // A module whose face is not built yet says its spoken line after
+        // its neighbours (canvas-accessibility.md, rule 19).
+        let description = [
+            voices.as_ref(),
+            neighbours.or(tile.description.as_ref()),
+            tile.spoken.as_ref(),
+        ]
+        .into_iter()
+        .flatten()
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .join(" ");
         if !description.is_empty() {
             node = node.description(description);
         }

@@ -419,3 +419,67 @@ fn unplugged_says_what_an_input_plays_and_what_a_cable_leaves_unused() {
     assert_eq!(base.options.unplugged, None);
     assert_eq!(spec.options.choices, base.options.choices);
 }
+
+/// Tone's words for a test: a range from -1 to 1 with a centre.
+fn tone() -> ParamSpec {
+    ParamSpec {
+        name: "tone",
+        label: "Tone",
+        description: "Darkens or thins the repeats.",
+        min: -1.0,
+        max: 1.0,
+        default: 0.0,
+        unit: "",
+        options: ParamOptions::DEFAULT,
+    }
+    .centred(&Centred {
+        below: "Dark",
+        centre: "Flat",
+        above: "Thin",
+    })
+}
+
+/// A centred value reads as its side's word and the share of the way to
+/// that end, and 0 as the centre (delay-effect.md, rule 18).
+#[test]
+fn centred_words_follow_the_value() {
+    let spec = tone();
+    assert_eq!(spec.value_text(-0.4), "Dark 40%");
+    assert_eq!(spec.value_text(0.0), "Flat");
+    assert_eq!(spec.value_text(0.4), "Thin 40%");
+    assert_eq!(spec.value_text(-1.0), "Dark 100%");
+    assert_eq!(spec.value_text(1.0), "Thin 100%");
+    // A share that rounds to 0% reads as the centre, never "Dark 0%".
+    assert_eq!(spec.value_text(-0.004), "Flat");
+    assert_eq!(spec.default_text(), "Flat");
+    assert_eq!(spec.range_text(), "Dark 100% to Thin 100%");
+}
+
+/// A typed number still works, and so do the words.
+#[test]
+fn centred_values_are_typed_as_numbers_or_words() {
+    let spec = tone();
+    assert_eq!(spec.parse_value_text("-0.4"), Ok(-0.4));
+    assert_eq!(spec.parse_value_text("0"), Ok(0.0));
+    assert_eq!(spec.parse_value_text("Flat"), Ok(0.0));
+    assert_eq!(spec.parse_value_text("dark 40%"), Ok(-0.4));
+    assert_eq!(spec.parse_value_text("Thin 25"), Ok(0.25));
+    assert_eq!(spec.parse_value_text("thin 300%"), Ok(1.0));
+    assert!(spec.parse_value_text("murky").is_err());
+    assert!(spec.parse_value_text("dark").is_err());
+}
+
+/// The registry refuses centred words on a range without a centre, beside
+/// choice names, or with an empty word.
+#[test]
+fn centred_words_need_a_centre() {
+    assert_eq!(tone().check_choices(), Ok(()));
+    let one_sided = ParamSpec { min: 0.0, ..tone() };
+    assert!(one_sided.check_choices().unwrap_err().contains("below 0 to above it"));
+    let empty = tone().centred(&Centred {
+        below: "Dark",
+        centre: " ",
+        above: "Thin",
+    });
+    assert!(empty.check_choices().unwrap_err().contains("empty"));
+}

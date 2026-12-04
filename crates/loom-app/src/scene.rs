@@ -252,7 +252,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     zero: d.meter_display(w).map_or(0.0, |display| display.range.zero()),
                     clips: d.meter_display(w).is_none(),
                 },
-                WidgetKind::Readout { width } => WidgetViewKind::Readout { width },
+                WidgetKind::Readout { width, .. } => WidgetViewKind::Readout { width },
                 WidgetKind::Scope => WidgetViewKind::Scope {
                     signal: declared_signal(d, w.bind()),
                 },
@@ -1223,7 +1223,7 @@ pub fn update_panel_values_dragging(
                             node,
                             widget: *w,
                         };
-                        display_value(&shown_as, shown, holds)
+                        display_value(&shown_as, controller, shown, holds)
                     }
                 }
             };
@@ -1253,9 +1253,21 @@ pub fn update_panel_values_dragging(
 
 /// What a light, readout, meter, or scope shows, on a module's tile or on a
 /// sub-patch's surface: the reading kept for it, and its own clip light.
-pub fn display_value(display: &crate::surface::TileDisplay<'_>, shown: &ShownValues, holds: &ClipHolds) -> WidgetValue {
+pub fn display_value(
+    display: &crate::surface::TileDisplay<'_>,
+    controller: &Controller,
+    shown: &ShownValues,
+    holds: &ClipHolds,
+) -> WidgetValue {
     let (d, w) = (display.node.descriptor, &display.widget);
     let (stored, peak, right) = shown.get(&display.key).copied().unwrap_or_default();
+    if let WidgetKind::Readout { text: Some(text), .. } = w.kind {
+        return WidgetValue {
+            position: stored,
+            text: own_readout_text(display, controller, stored, text),
+            ..WidgetValue::default()
+        };
+    }
     // A display value arrives as stored. A meter draws its place in the
     // range (panel-widgets.md), and its text says the value, even past the
     // end of the range.
@@ -1338,6 +1350,57 @@ fn meter_reading(
         value: shown_number(crate::live::position_db(stored)),
         min: crate::live::position_db(0.0),
         max: crate::live::position_db(1.0),
+    })
+}
+
+/// A readout's own text (panel-widgets.md, Readout): the module's display
+/// values, with the bound one as the light thread last sent it, and its
+/// parameters. A trigger reads 0, because reading one takes it.
+fn own_readout_text(
+    display: &crate::surface::TileDisplay<'_>,
+    controller: &Controller,
+    stored: f32,
+    text: loom_core::PanelText,
+) -> String {
+    let bound = display.widget.bind();
+    panel_text(controller, display.module, display.node, text, |name| {
+        (name == bound).then_some(stored)
+    })
+}
+
+/// What a module's own [`loom_core::PanelText`] says now: its display
+/// values, each read from the controller unless `known` gives it, its
+/// parameters, and the tempo and time signature. A trigger reads 0, because
+/// reading one takes it.
+pub(crate) fn panel_text(
+    controller: &Controller,
+    module: ModuleId,
+    node: &loom_core::Node,
+    text: loom_core::PanelText,
+    known: impl Fn(&str) -> Option<f32>,
+) -> String {
+    let d = node.descriptor;
+    let mut values = [0.0; loom_core::MAX_DISPLAYS];
+    for (index, spec) in d.displays.iter().enumerate().take(values.len()) {
+        values[index] = known(spec.name).unwrap_or_else(|| {
+            if spec.kind == DisplayKind::Level {
+                controller.display(module, index).unwrap_or(0.0)
+            } else {
+                0.0
+            }
+        });
+    }
+    let transport = controller.transport();
+    let tempo = controller
+        .follows_midi_clock()
+        .then(|| controller.rendered_tempo())
+        .flatten()
+        .unwrap_or(transport.tempo);
+    text(&loom_core::PanelRead {
+        displays: &values[..d.displays.len().min(values.len())],
+        params: &node.params,
+        tempo,
+        beats_per_bar: transport.time_signature.beats_per_bar(),
     })
 }
 

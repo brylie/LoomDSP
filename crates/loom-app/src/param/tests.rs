@@ -288,3 +288,28 @@ fn a_gain_is_told_in_six_digits() {
     assert_eq!(spoken_value(&level, 0.25f32.next_up()), 0.25);
     assert_eq!(spoken_value(&level, 0.123_456_7), 0.123_457);
 }
+
+/// A knob with a centre shows its words, and its value field holds the
+/// number, so typing edits the value (delay-effect.md, rule 18).
+#[test]
+fn a_centred_knob_shows_its_words() {
+    let spec = ParamSpec {
+        name: "tone",
+        label: "Tone",
+        description: "Darkens or thins the repeats.",
+        min: -1.0,
+        max: 1.0,
+        default: 0.0,
+        unit: "",
+        options: loom_core::ParamOptions::DEFAULT,
+    }
+    .centred(&loom_core::Centred {
+        below: "Dark",
+        centre: "Flat",
+        above: "Thin",
+    });
+    assert_eq!(format(&spec, -0.4), "Dark 40%");
+    assert_eq!(format(&spec, 0.0), "Flat");
+    assert_eq!(format(&spec, 0.4), "Thin 40%");
+    assert_eq!(format_exact(&spec, -0.4), "-0.400");
+}

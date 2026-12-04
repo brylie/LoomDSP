@@ -248,7 +248,7 @@ pub fn surface_display<'a>(
     };
     let widget = match hierarchy.shown_kind(graph, instance, item) {
         WidgetKind::Light => Widget::light(0, 0, name),
-        WidgetKind::Readout { width } => Widget::readout(0, 0, width, name),
+        WidgetKind::Readout { width, .. } => Widget::readout(0, 0, width, name),
         WidgetKind::Meter => Widget::meter(0, 0, name),
         WidgetKind::Scope => Widget::scope(0, 0, name),
         _ => return None,
