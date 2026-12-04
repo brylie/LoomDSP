@@ -2,6 +2,9 @@ use super::super::tests::{What, arranging, at, dice, done, frame, knobs, label, 
 use super::super::{Change, Places};
 use super::*;
 
+/// A drag far longer than any pointer can make: about a million units.
+const FAR: i64 = 1 << 20;
+
 /// A drop on a free place lands there, and one on another widget at the
 /// nearest free place, where the first by row, then column, wins. The other
 /// stays.
@@ -272,6 +275,7 @@ fn the_nearest_place_is_the_nearest_of_all() {
                 }
             }
         }
+        let wanted = (i128::from(wanted.0), i128::from(wanted.1));
         assert_eq!(corners.nearest(wanted), best.map(|(_, at)| at));
     }
 }
@@ -289,6 +293,13 @@ fn a_very_long_drag_keeps_its_direction() {
     );
     let drop = done(&panel, &[widget("k")], Change::Drag((4 * FAR, 2 * FAR))).panel;
     assert_eq!(at(&drop, "k"), (61, 55));
+    // Not two to one: the place is nearest to the whole corner asked for,
+    // not to a shortened one, which would give (61, 55) again.
+    let drop = done(&panel, &[widget("k")], Change::Drag((2 * FAR, 1_398_130))).panel;
+    assert_eq!(at(&drop, "k"), (57, 61));
+    // The longest drag of all neither overflows nor loses its way.
+    let drop = done(&panel, &[widget("k")], Change::Drag((i64::MAX, i64::MIN))).panel;
+    assert_eq!(at(&drop, "k"), (61, 0));
 }
 
 /// A step of any size stops at the edge, and never overflows.

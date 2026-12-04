@@ -30,9 +30,6 @@ impl Way {
     }
 }
 
-/// The furthest a drag can ask for, so no sum of places overflows.
-const FAR: i64 = 1 << 20;
-
 /// The places the top-left corner of a selection can go to: one bit for each
 /// column, set where the selection fits whole.
 struct Corners {
@@ -135,15 +132,18 @@ impl Corners {
     }
 
     /// The place nearest to `wanted`, the first by row, then column, among
-    /// equals.
-    fn nearest(&self, wanted: (i64, i64)) -> Option<(i64, i64)> {
-        let mut best: Option<(i64, (i64, i64))> = None;
+    /// equals. `wanted` can be far outside the panel. The distance leaves
+    /// out `wanted`'s own square, the same for every place, so it never
+    /// overflows and ranks the places just as the whole distance does.
+    fn nearest(&self, wanted: (i128, i128)) -> Option<(i64, i64)> {
+        let mut best: Option<(i128, (i64, i64))> = None;
         for (y, row) in (0..).zip(self.rows) {
             let mut open = row;
             while open != 0 {
                 let x = i64::from(open.trailing_zeros());
                 open &= open - 1;
-                let far = (x - wanted.0).pow(2) + (y - wanted.1).pow(2);
+                let (px, py) = (i128::from(x), i128::from(y));
+                let far = px * (px - 2 * wanted.0) + py * (py - 2 * wanted.1);
                 if best.is_none_or(|(least, _)| far < least) {
                     best = Some((far, (x, y)));
                 }
@@ -160,17 +160,12 @@ pub(super) fn drag<'a>(now: &Places<'a>, selected: &BTreeSet<Part>, by: (i64, i6
     if by == (0, 0) {
         return Ok(now.clone());
     }
-    let from = (moving.around.x, moving.around.y);
-    // A drag longer than FAR is shortened as a whole, so it keeps its
-    // direction, and no sum of places overflows.
-    let long = by.0.unsigned_abs().max(by.1.unsigned_abs());
-    let shorten = |part: i64| (i128::from(part) * i128::from(FAR) / i128::from(long)) as i64;
-    let by = if long > FAR as u64 {
-        (shorten(by.0), shorten(by.1))
-    } else {
-        by
-    };
-    let wanted = (from.0 + by.0, from.1 + by.1);
+    // The corner asked for, whole: a drag of any length keeps its exact
+    // direction, and the sum cannot overflow.
+    let wanted = (
+        i128::from(moving.around.x) + i128::from(by.0),
+        i128::from(moving.around.y) + i128::from(by.1),
+    );
     let to = moving.corners(now).nearest(wanted).ok_or(Refusal::NoRoomThere)?;
     Ok(moving.put(now, to))
 }
