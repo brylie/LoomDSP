@@ -708,6 +708,7 @@ fn a_range_selects_a_control_range() {
         let after = held(&ui, "Amount");
         assert_eq!(after.range, Some((2.0, 4.0)), "{mapped}");
         assert_eq!(after.values, [2.0; 3], "{mapped}");
+        assert_eq!(after.controls, [(-10.0, 10.0); 3], "{mapped}");
         ui.send(Message::Undo);
         assert_eq!(held(&ui, "Amount"), wide, "{mapped}");
         ui.send(Message::Undo);

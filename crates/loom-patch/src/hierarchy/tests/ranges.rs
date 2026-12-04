@@ -1001,3 +1001,96 @@ fn a_range_widget_opens_with_the_control_range_that_was_chosen_last() {
         assert_eq!(node.range(partner), Some(chosen));
     }
 }
+
+/// A stack of three around a Multiply's gain, or the Clamp's low end, and an
+/// outer stack of two around that where `nested`, with the front panel's
+/// range.
+fn stack_patch(nested: bool, range: &str) -> String {
+    let inside = r#""voice": SubPatch(metadata: Metadata(name: "Voice"), mode: Stack, copies: 3,
+        modules: [PatchModule(id: 1, kind: "loom.math.mul@1")],
+        exposed: [Exposed(name: "Amount", module: 1, param: "gain")]),"#;
+    let outer = r#""choir": SubPatch(metadata: Metadata(name: "Choir"), mode: Stack, copies: 2,
+        modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice"))],
+        exposed: [Exposed(name: "Amount", module: 1, param: "Amount")]),"#;
+    let (outer, key) = if nested { (outer, "choir") } else { ("", "voice") };
+    format!(
+        r#"Patch(version: 1, metadata: Metadata(name: "Stack"), subpatches: {{ {inside} {outer} }},
+        modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("{key}"), params: {{"Amount": 0.25}})],
+        exposed: [Exposed(name: "Amount", module: 1, param: "Amount", range: {range})])"#
+    )
+}
+
+/// The control range and the value of the front panel's Amount in every copy.
+fn in_every_copy(controller: &Controller, hierarchy: &Hierarchy) -> Vec<(ParamRange, f32)> {
+    let item = hierarchy
+        .item_range(controller.graph(), &ModulePath::root(), "Amount")
+        .unwrap();
+    let copies = hierarchy.copies_of(item.module).iter().map(|(copy, _)| *copy);
+    std::iter::once(item.module)
+        .chain(copies)
+        .map(|id| {
+            let node = controller.graph().node(id).unwrap();
+            (node.range(item.index).unwrap(), node.params[item.index])
+        })
+        .collect()
+}
+
+/// Sets the front panel's Amount in every copy, as its knob does.
+fn turn(controller: &mut Controller, hierarchy: &Hierarchy, value: f32) {
+    let item = hierarchy
+        .item_range(controller.graph(), &ModulePath::root(), "Amount")
+        .unwrap();
+    let copies = hierarchy.copies_of(item.module).iter().map(|(copy, _)| *copy);
+    for id in std::iter::once(item.module).chain(copies) {
+        controller.set_param(id, item.index, value).unwrap();
+    }
+}
+
+/// A range outside a stack reaches every copy of it, so the knob moves all of
+/// them from one end to the other, before and after a save and an open.
+#[test]
+fn an_outer_range_reaches_every_stack_copy() {
+    for (nested, count) in [(false, 3), (true, 6)] {
+        let patch = Patch::from_ron(&stack_patch(nested, "Some((0.0, 4.0))")).unwrap();
+        let (mut parts, mut hierarchy) = parts(&patch);
+        let wide = ParamRange::new(-5.0, 5.0);
+        let all = |value: f32| vec![(wide, value); count];
+        assert_eq!(in_every_copy(&parts.controller, &hierarchy), all(0.25), "{nested}");
+        let saved = settled(&mut hierarchy, &mut parts.controller);
+        assert_eq!(in_every_copy(&parts.controller, &hierarchy), all(0.25), "{nested}");
+        let (mut controller, again) = load(&saved);
+        for end in [4.0, 0.0] {
+            turn(&mut parts.controller, &hierarchy, end);
+            assert_eq!(in_every_copy(&parts.controller, &hierarchy), all(end), "{nested}");
+            turn(&mut controller, &again, end);
+            assert_eq!(in_every_copy(&controller, &again), all(end), "{nested}");
+        }
+    }
+}
+
+/// The control range selected in copy 0 is every copy's after a sync, also of
+/// the copies a larger stack gets, and the file keeps none of it for the
+/// exposed parameter.
+#[test]
+fn the_copies_have_the_control_range_of_copy_0() {
+    for nested in [false, true] {
+        let (mut parts, mut hierarchy) = parts(&Patch::from_ron(&stack_patch(nested, "None")).unwrap());
+        settled(&mut hierarchy, &mut parts.controller);
+        let item = hierarchy
+            .item_range(parts.controller.graph(), &ModulePath::root(), "Amount")
+            .unwrap();
+        for wide in [ParamRange::new(-10.0, 10.0), ParamRange::new(-5.0, 5.0)] {
+            parts.controller.set_range(item.module, item.index, wide).unwrap();
+            settled(&mut hierarchy, &mut parts.controller);
+            let copies = in_every_copy(&parts.controller, &hierarchy);
+            assert!(copies.iter().all(|copy| *copy == (wide, 0.25)), "{copies:?}");
+        }
+        let tile = hierarchy.id_at(&ModulePath::root(), 1).unwrap();
+        hierarchy.set_copies(tile, 4).unwrap();
+        settled(&mut hierarchy, &mut parts.controller);
+        let copies = in_every_copy(&parts.controller, &hierarchy);
+        assert_eq!(copies.len(), if nested { 12 } else { 4 });
+        let wide = ParamRange::new(-5.0, 5.0);
+        assert!(copies.iter().all(|copy| *copy == (wide, 0.25)), "{copies:?}");
+    }
+}

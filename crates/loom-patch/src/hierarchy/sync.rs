@@ -90,6 +90,7 @@ impl Hierarchy {
         // On the links' table, so implied modules have the same ids.
         let mut scratch = links_scratch.clone();
         let mut flat = patch.flatten(controller.registry(), &mut scratch)?;
+        flat.take_live_ranges(controller.graph());
         self.preserve_playing_members(&mut flat, before);
         // Stack copies and the modules a mode adds are the flattener's, with
         // every cable on them (ADR-0040).

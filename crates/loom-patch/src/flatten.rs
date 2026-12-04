@@ -521,6 +521,7 @@ impl Patch {
         };
         let mut inner = flatten_level(&mut ctx, self.level(), &ModulePath(Vec::new()), None)?;
         control::hold_limits(&mut inner.modules, &inner.limits, &ctx.saved_ranges);
+        control::follow_first_copy(&mut inner.modules, &inner.copies, |_| None);
         let mut warnings = ctx.warnings;
         warnings.extend(self.refused_data());
         if !ctx.unknown_kinds.is_empty() {

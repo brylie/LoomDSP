@@ -1,11 +1,11 @@
 //! The control range of a parameter that a surface gives a narrower range
 //! (sub-patches.md, Flattening, rule 12).
 
-use super::{FlatModule, Limits};
+use super::{Flat, FlatModule, Limits};
 use crate::PatchModule;
 use crate::hierarchy::{is_span, smallest_holding};
-use loom_core::{ModuleId, Registry};
-use std::collections::BTreeSet;
+use loom_core::{Graph, ModuleId, ParamRange, Registry};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// Widens each control range the loader chose, so that it holds the narrower
 /// range too. One that the file saves for the parameter, or for the other
@@ -42,6 +42,46 @@ pub(super) fn hold_limits(modules: &mut [FlatModule], limits: &Limits, saved: &B
             let inside: Vec<f32> = narrower.iter().copied().chain(values).collect();
             module.module.ranges[index] = Some(smallest_holding(&descriptor.params[index], &inside));
         }
+    }
+}
+
+/// Gives the modules of every stack copy the control ranges that copy 0 has
+/// (sub-patches.md, Copies in the editor): the ones `live` gives for a module
+/// of copy 0, or else the ones it opens with. The ranges around the stack
+/// reach copy 0 only, so the copies cannot choose for themselves.
+pub(super) fn follow_first_copy(
+    modules: &mut [FlatModule],
+    copies: &BTreeMap<ModuleId, Vec<(ModuleId, u32)>>,
+    live: impl Fn(ModuleId) -> Option<Vec<Option<ParamRange>>>,
+) {
+    let mut ranges = HashMap::new();
+    // A copy inside a stack that is inside another one is listed under the
+    // module of the two copies 0 too.
+    for module in modules.iter().filter(|module| !module.path.is_implied()) {
+        let Some(copies) = copies.get(&module.id) else { continue };
+        let first = live(module.id).unwrap_or_else(|| module.module.ranges.clone());
+        if first.iter().any(Option::is_some) {
+            ranges.extend(copies.iter().map(|(copy, _)| (*copy, first.clone())));
+        }
+    }
+    for module in modules.iter_mut() {
+        if let Some(first) = ranges.remove(&module.id)
+            && first.len() == module.module.ranges.len()
+        {
+            module.module.ranges = first;
+        }
+    }
+}
+
+impl Flat {
+    /// Gives the stack copies the control ranges that copy 0 has in `graph`
+    /// now. A file does not keep all of them, so the ones that flattening
+    /// chooses can be others.
+    pub(crate) fn take_live_ranges(&mut self, graph: &Graph) {
+        follow_first_copy(&mut self.modules, &self.copies, |id| {
+            let node = graph.node(id)?;
+            Some((0..node.params.len()).map(|index| node.range(index)).collect())
+        });
     }
 }
 
