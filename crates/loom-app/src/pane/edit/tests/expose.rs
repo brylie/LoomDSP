@@ -981,3 +981,36 @@ fn after_an_undo_during_the_drag_nothing_shows() {
     assert_eq!(ui.app().drop_marks(), DropMarks::default());
     drop_at(&mut ui, to);
 }
+
+/// The zoom key pressed during the drag (the shortcut key is held already)
+/// zooms the canvas, and the pane with it. The outline stays on the same
+/// cells of the panel and moves with it in the window: it follows the
+/// pane's camera. A wheel turn cannot move the pane during the drag: the
+/// canvas the drag began on holds the pointer, and it is not over it.
+#[test]
+fn the_outline_follows_the_pane_when_it_zooms_during_the_drag() {
+    let mut ui = open(&with_panel(&patch(false), PANEL));
+    // A large window, so the Transport's tile is still on the canvas.
+    ui.resize(4000.0, 1800.0);
+    // At 100%, so one step in zooms the pane too: it holds at 100% while
+    // the canvas is further out.
+    ui.zoom_canvas(1.0);
+    let (knob, _) = free_knob(&mut ui);
+    let to = in_pane(&mut ui, (23.5, 9.5));
+    begin_drag(&mut ui, knob, to);
+    let zoom = ui.pane().expect("the pane").camera.zoom;
+    let cells = whole(outlined(&mut ui).expect("an outline"));
+    let before = ui.app().drop_marks().place.expect("an outline").rect;
+    let _ = ui.tap(Key::Character('='), Modifiers::platform_shortcut());
+    let _ = ui.redraw();
+    let zoomed = ui.pane().expect("the pane").camera.zoom;
+    assert!(zoomed > zoom, "the pane zoomed: {zoom} to {zoomed}");
+    let after = ui.app().drop_marks().place.expect("an outline").rect;
+    assert_ne!(after, before, "the outline moved in the window");
+    assert_eq!(
+        whole(outlined(&mut ui).expect("an outline")),
+        cells,
+        "on the same cells"
+    );
+    drop_at(&mut ui, to);
+}

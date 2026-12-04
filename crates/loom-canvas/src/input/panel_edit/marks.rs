@@ -19,7 +19,7 @@ const MEETING: f32 = 0.1;
 
 /// The dashes on one side of a dashed outline `length` long, with `dash`
 /// and `gap` on screen: each dash's start along the side and its length.
-/// There are at most [`MOST_DASHES`], and they are stretched to fill the
+/// There are at most 12, and they are stretched to fill the
 /// side exactly, so a longer side has longer dashes. The app's ghost of a
 /// dragged control uses it too, so its outline matches the items'.
 pub fn outline_dashes(length: f32, [dash, gap]: [f32; 2]) -> Vec<(f32, f32)> {
