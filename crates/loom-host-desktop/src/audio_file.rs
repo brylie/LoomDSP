@@ -64,6 +64,14 @@ pub enum LoadError {
     ShorterThanFrame(u32),
     /// The patch has no room for it.
     NoRoom(Limit),
+    /// A file that the player loaded, and that is past the limit of files once it is
+    /// encoded.
+    TooLarge {
+        /// Its size as a patch file, in bytes.
+        encoded: u64,
+        /// The room for files that is left in the patch, in bytes.
+        room: u64,
+    },
     /// A file a patch names that is not as it was when the patch was opened.
     Changed,
     /// The system gave no more memory.
@@ -88,7 +96,7 @@ impl LoadError {
 
     /// True when the file is good, and only does not fit.
     pub fn does_not_fit(self) -> bool {
-        matches!(self, Self::NoRoom(_) | Self::Memory)
+        matches!(self, Self::NoRoom(_) | Self::TooLarge { .. } | Self::Memory)
     }
 }
 
@@ -107,6 +115,7 @@ impl fmt::Display for LoadError {
             Self::Empty => f.write_str("it holds no audio"),
             Self::ShorterThanFrame(length) => write!(f, "it is shorter than one frame of {length} samples"),
             Self::NoRoom(limit) => limit.fmt(f),
+            Self::TooLarge { encoded, room } => f.write_str(&file_too_large(*encoded, *room)),
             Self::Changed => f.write_str("it changed on the disk"),
             Self::Memory => f.write_str("there is not enough memory"),
             Self::NotAllowed => f.write_str("it is not a plain file"),

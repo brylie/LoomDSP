@@ -844,23 +844,25 @@ fn a_full_patch_refuses_more_audio() {
     load(&mut app, module, 0, &kick(&dir));
     let bytes = app.audio_count().amounts.files;
     let before = app.session.audio.store.limits;
+    // A second kick is as large as the first, and the patch has no room left for it.
+    let too_large = loom_host_desktop::audio_file::file_too_large(bytes, 0);
     let small = [
         (
-            Limit::Length,
+            Limit::Length.to_string(),
             Limits {
                 micros: 1_200_000,
                 ..before
             },
         ),
         (
-            Limit::Memory,
+            Limit::Memory.to_string(),
             Limits {
                 originals: 460_800,
                 ..before
             },
         ),
-        (Limit::Files, Limits { files: bytes, ..before }),
-        (Limit::Places, Limits { places: 1, ..before }),
+        (too_large, Limits { files: bytes, ..before }),
+        (Limit::Places.to_string(), Limits { places: 1, ..before }),
     ];
     for (why, limits) in small {
         app.session.audio.store.limits = limits;

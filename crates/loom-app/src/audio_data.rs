@@ -1131,16 +1131,24 @@ impl App {
         let mut places = store.places(self.current_patch(), session.controller.registry(), rate);
         let now = Count::of(places.clone(), &store.limits);
         places.retain(|other| other.place != place);
+        let beside = Count::of(places.clone(), &store.limits).amounts.files;
         let mut added = store.place_of(&place, &loaded.buffer, limits, spec.saved, rate);
         if spec.saved
             && let Some(encoded) = &loaded.encoded
         {
             added.audio.file = encoded.len() as u64;
         }
+        let encoded = added.audio.file;
         places.push(added);
         let then = Count::of(places, &store.limits);
-        if let Some(limit) = then.amounts.past_more(&now.amounts, &store.limits) {
-            return Err(LoadError::NoRoom(limit));
+        match then.amounts.past_more(&now.amounts, &store.limits) {
+            // The room is counted as the limit is: the files of every other place.
+            Some(Limit::Files) => {
+                let room = store.limits.files.saturating_sub(beside);
+                return Err(LoadError::TooLarge { encoded, room });
+            }
+            Some(limit) => return Err(LoadError::NoRoom(limit)),
+            None => {}
         }
         let silences = |silent: &DataPlace| *silent == place || !now.silent.contains(silent);
         if then.silent.iter().any(silences) {
