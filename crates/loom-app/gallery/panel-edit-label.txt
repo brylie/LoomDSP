@@ -93,9 +93,9 @@ Panels Quad(Quad { rect: Rect { x: 1172.0, y: 136.0, width: 256.0, height: 38.0 
 Panels End
 Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 8C3.5 2.5 5.5 2.5 8 8S12.5 13.5 14.5 8", fill: "" }, grid: 16.0, rect: Rect { x: 109.18183, y: 226.36363, width: 13.090909, height: 13.090909 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 103.45456, y: 218.18181, width: 135.0, height: 122.72728 } })
 Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 5.5H7.5C9 5.5 9.5 3.5 10.5 4.5C11.5 5.5 12.5 11 14.5 13.5", fill: "" }, grid: 16.0, rect: Rect { x: 305.54547, y: 226.36363, width: 13.090909, height: 13.090909 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 299.81818, y: 218.18181, width: 135.0, height: 282.2727 } })
-Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M6 1.75V5M10 1.75V5M4 5H12V8A4 4 0 0 1 4 8ZM8 12V14.5", fill: "" }, grid: 16.0, rect: Rect { x: 551.0, y: 226.36363, width: 13.090909, height: 13.090909 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 545.2727, y: 218.18181, width: 135.0, height: 61.363632 } })
+Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M5 1.75V6M11 1.75V6M8 11V14.5M3 6H13V7.5A5 4 0 0 1 3 7.5Z", fill: "M3 6H13V7.5A5 4 0 0 1 3 7.5Z" }, grid: 16.0, rect: Rect { x: 551.0, y: 226.36363, width: 13.090909, height: 13.090909 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 545.2727, y: 218.18181, width: 135.0, height: 61.363632 } })
 Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M8 1.75A6.25 6.25 0 1 1 7.99 1.75M8 8L11 5", fill: "" }, grid: 16.0, rect: Rect { x: 551.0, y: 422.72726, width: 13.090909, height: 13.090909 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 545.2727, y: 414.54544, width: 147.2727, height: 282.27274 } })
-Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M6 1.75V5M10 1.75V5M4 5H12V8A4 4 0 0 1 4 8ZM8 12V14.5", fill: "" }, grid: 16.0, rect: Rect { x: 109.18183, y: 471.81818, width: 13.090909, height: 13.090909 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 103.45456, y: 463.63635, width: 135.0, height: 135.0 } })
+Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M5 1.75V6M11 1.75V6M8 11V14.5M3 6H13V7.5A5 4 0 0 1 3 7.5Z", fill: "M3 6H13V7.5A5 4 0 0 1 3 7.5Z" }, grid: 16.0, rect: Rect { x: 109.18183, y: 471.81818, width: 13.090909, height: 13.090909 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 103.45456, y: 463.63635, width: 135.0, height: 135.0 } })
 Canvas.text text "Sine" style=TextStyle { size: 10.5, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "Pitch" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
 Canvas.text text "Phase" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
@@ -333,7 +333,8 @@ canvas.controls.lines 325.47916 187.64697 326.96875 187.92087 #35e6f5ff 240 157.
 canvas.controls.lines 326.96875 187.92087 328.45834 188.23914 #35e6f5ff 240 157.5 165 135 2 1 0 0
 canvas.controls.lines 328.45834 188.23914 329.9479 188.6053 #35e6f5ff 240 157.5 165 135 2 1 0 0
 canvas.controls.lines 329.9479 188.6053 331.4375 189.02188 #35e6f5ff 240 157.5 165 135 2 1 0 0
-canvas.controls.lines 331.4375 189.02188 332.9271 189.49017 #35e6f5ff 240 157.5 165 135 2 1 0 0
+canvas.controls.lines 331.4375 189.02188 331.98425 189.18773 #35e6f5ff 240 157.5 165 135 2 1 0 0
+canvas.controls.lines 331.98425 189.18773 332.9271 189.49017 #35e6f5ff 240 157.5 165 135 2 1 0 0
 canvas.controls.lines 332.9271 189.49017 334.41666 190.01007 #35e6f5ff 240 157.5 165 135 2 1 0 0
 canvas.controls.lines 334.41666 190.01007 335.90625 190.58012 #35e6f5ff 240 157.5 165 135 2 1 0 0
 canvas.controls.lines 335.90625 190.58012 337.39584 191.1977 #35e6f5ff 240 157.5 165 135 2 1 0 0
@@ -368,7 +369,7 @@ canvas.controls.lines 377.6146 215.98917 379.10416 217.18727 #35e6f5ff 240 157.5
 canvas.controls.lines 379.10416 217.18727 380.59375 218.43999 #35e6f5ff 240 157.5 165 135 2 1 0 0
 canvas.controls.lines 380.59375 218.43999 382.08334 219.7602 #35e6f5ff 240 157.5 165 135 2 1 0 0
 canvas.controls.lines 382.08334 219.7602 383.5729 221.16487 #35e6f5ff 240 157.5 165 135 2 1 0 0
-canvas.controls.lines 383.5729 221.16487 385.0625 221.5 #35e6f5ff 240 157.5 165 135 2 1 0 0
+canvas.controls.lines 383.5729 221.16487 383.903 221.5 #35e6f5ff 240 157.5 165 135 2 1 0 0
 canvas.controls.lines 247 234 261 234 #35e6f5ff 240 157.5 165 135 2 1 0 0
 canvas.controls.over 331.23425 163.5 1.5 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.over 331.23425 169.5 1.5 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
