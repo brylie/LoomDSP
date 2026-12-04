@@ -33,7 +33,7 @@ pub enum RenameRefusal {
 impl std::fmt::Display for RenameRefusal {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Gone => write!(f, "That control is gone"),
+            Self::Gone => write!(f, "That item is gone."),
             Self::Member => write!(f, "The Member control keeps its name"),
             Self::Empty(kept) => write!(f, "A name needs text. Kept \"{}\".", shown(kept)),
             Self::Taken(name) => write!(f, "{} is on the panel already.", shown(name)),
