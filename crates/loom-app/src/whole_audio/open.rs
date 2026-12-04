@@ -152,7 +152,9 @@ impl App {
         } else {
             let ReadFile { patch, stamp } = read;
             waiting.stage = Stage::Looked(Box::new(patch.looked(Looks::default())), stamp);
-            if self.overlays.question.is_some() {
+            // A script cannot answer a question while its command waits.
+            if waiting.asks && self.overlays.question.is_some() {
+                self.take_back_quit();
                 self.checks.open = Some(waiting);
             } else if self.open_goes_on(waiting) {
                 self.pump_open();

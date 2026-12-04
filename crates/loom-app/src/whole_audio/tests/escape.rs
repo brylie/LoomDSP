@@ -305,4 +305,14 @@ fn the_warnings_of_the_start_are_said_again() {
     assert_eq!(status(&ui), format!("{NOT_OPENED} A warning."));
     assert!(ui.app().start_notes.is_none());
     drop(held);
+
+    // And when it is refused.
+    let (mut ui, held) = waiting(&dir);
+    ui.app_mut().start_notes = Some((dir.join("Linked.ron"), "A warning.".to_string()));
+    let limit = ui.app().check_deadline().expect("the 30 seconds").message;
+    ui.send(limit);
+    let said = status(&ui);
+    assert!(said.contains("took too long") && said.ends_with("A warning."), "{said}");
+    assert!(ui.app().start_notes.is_none());
+    drop(held);
 }

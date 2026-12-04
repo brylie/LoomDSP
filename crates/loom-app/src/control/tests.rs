@@ -1288,6 +1288,25 @@ fn the_open_command_fails_during_a_drag() {
     assert_eq!(app.session.document.file(), Some(&*path));
 }
 
+/// A question of the player's does not stop a script that opens a patch with no audio: it
+/// could not answer the question before its command ends.
+#[test]
+fn the_open_command_does_not_wait_for_a_question() {
+    let dir = TempDir::new("control-open-question");
+    let path = dir.join("Plain.ron");
+    std::fs::write(&path, "Patch(version: 1)").unwrap();
+    let line = serde_json::json!({ "cmd": "open", "path": path }).to_string();
+    let mut app = crate::audio_data::tests::app_with_module().0;
+    app.overlays.ask(crate::question::Question::discard(
+        "Mine".to_string(),
+        crate::question::AfterDiscard::New,
+    ));
+    let opened = start(&mut app, &line);
+    show_frames(&mut app);
+    assert!(opened.try_recv().unwrap().is_ok());
+    assert_eq!(app.session.document.file(), Some(&*path));
+}
+
 /// `open` of large audio answers once, when the question is there: not open. What is
 /// answered to the question answers nothing more.
 #[test]
