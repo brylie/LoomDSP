@@ -297,6 +297,51 @@ fn a_freed_place_takes_the_widget_below() {
     assert!(back.moved.is_empty());
 }
 
+/// A frame dragged up one row on [`one_too_many`] takes the light with it.
+/// The panel then settles the knob below row 64 into the frame's new place.
+/// A moved frame never takes a control in (E10), so the drag is refused.
+#[test]
+fn a_settle_never_puts_a_widget_in_a_moved_frame() {
+    let mut panel = one_too_many().panel().clone();
+    panel.frames.push(crate::panel::PanelFrame {
+        at: (0, 57),
+        size: (3, 8),
+        title: Some("Box".to_string()),
+        ..Default::default()
+    });
+    let items = one_too_many().items().to_vec();
+    let panel = Arranging::new(Some(&panel), items);
+    let moved = frame(panel.panel(), "Box");
+    let said = refused(&panel, &[moved], Change::Drag((0, -1)));
+    assert_eq!(said, "low is in the way. Move it first.");
+}
+
+/// Two frames overlap, and a knob is inside both; it belongs to the one
+/// placed first. Align moves the other one first, so the knob would change
+/// frames. A moved frame never takes a control in (E10), so Align is refused.
+#[test]
+fn align_never_gives_a_moved_frame_a_widget() {
+    let panel = arranging(
+        &[("k", What::Knob)],
+        r#"Panel(size: (40, 20), widgets: [
+            Widget(kind: Knob, at: (6, 3), bind: "k"),
+        ], frames: [
+            Frame(at: (4, 2), size: (8, 8), title: Some("A")),
+            Frame(at: (5, 1), size: (8, 8), title: Some("B")),
+        ], labels: [Label(at: (20, 0), text: "Far")])"#,
+    );
+    assert_eq!(
+        panel
+            .panel()
+            .frame_of(&super::super::Area::new((6, 3), (3, 3)))
+            .map(|i| panel.panel().frames[i].title.clone()),
+        Some(Some("B".to_string()))
+    );
+    let selection = [frame(panel.panel(), "A"), label(panel.panel(), "Far")];
+    let said = refused(&panel, &selection, Change::Align(super::align::Edge::Top));
+    assert_eq!(said, "k is in the way. Move it first.");
+}
+
 /// A widget that becomes taller at the bottom goes to the nearest place on
 /// the panel, and on a full panel it is refused.
 #[test]

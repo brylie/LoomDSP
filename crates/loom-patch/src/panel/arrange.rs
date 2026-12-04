@@ -201,7 +201,48 @@ impl Arranging {
             Change::Text(key, text) => arranged.panel.set_text(*key, text)?,
             Change::Title(key, title) => arranged.panel.set_title(*key, title),
         }
-        Ok(self.settled(arranged))
+        let arranged = self.settled(arranged);
+        if matches!(
+            change,
+            Change::Drag(_) | Change::Step(..) | Change::Align(_) | Change::Distribute(_)
+        ) {
+            self.takes_in_nothing(&selected, arranged.panel())?;
+        }
+        Ok(arranged)
+    }
+
+    /// Refuses a move that leaves a widget in a moved frame that did not
+    /// hold it before. Only a resize takes a widget in (Brylie's ruling E10,
+    /// panels.md). This catches what the move's own check cannot see: the
+    /// settle after it, and frames that overlap, where a widget belongs to
+    /// the one placed first.
+    fn takes_in_nothing(&self, selected: &BTreeSet<Part>, after: &DesignedPanel) -> Result<(), Refusal> {
+        let facts = self.facts();
+        let owners = |panel: &DesignedPanel| -> BTreeMap<String, Option<MarkKey>> {
+            let areas = panel.placed(&facts);
+            let owner = |area: &Area| panel.frame_of(area).map(|index| panel.frames[index].key);
+            panel
+                .widgets
+                .iter()
+                .zip(&areas)
+                .map(|(widget, area)| (widget.bind.clone(), owner(area)))
+                .collect()
+        };
+        let moved = selected.iter().filter_map(|part| match part {
+            Part::Frame(index) => Some(self.panel.frames[*index].key),
+            _ => None,
+        });
+        let moved: BTreeSet<MarkKey> = moved.collect();
+        let before = owners(&self.panel);
+        for (bind, owner) in owners(after) {
+            let taken = owner.is_some_and(|key| moved.contains(&key));
+            if taken && before.get(&bind).copied().flatten() != owner {
+                let index = after.widgets.iter().position(|widget| widget.bind == bind);
+                let name = index.map_or(bind, |index| after.name_of(Part::Widget(index)));
+                return Err(Refusal::InTheWay(name));
+            }
+        }
+        Ok(())
     }
 
     /// Why `change` cannot act on `selection`, for what is selected. It looks
