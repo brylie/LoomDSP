@@ -194,33 +194,6 @@ fn the_focus_after_the_item_goes_another_way() {
     assert_eq!(focused(&mut ui), "Controls");
 }
 
-/// A menu that closes gives the focus back to what it was opened from, also
-/// after a command of it, and Reset keeps the widget by its name.
-#[test]
-fn the_focus_after_a_menu() {
-    let mut ui = arranged();
-    tab_to(&mut ui, "Gate, button");
-    tap(&mut ui, Key::Enter, ALT);
-    assert!(ui.app().overlays.pane_menu().is_some());
-    tap(&mut ui, Key::Escape, Modifiers::NONE);
-    assert_eq!(focused(&mut ui), "Gate, button");
-    assert!(selected(&ui).is_empty(), "a menu selects nothing");
-    for key in [Key::Escape, Key::Enter] {
-        ui.a11y_action(&arrange_id(), Action::Focus);
-        tap(&mut ui, Key::Enter, Modifiers::NONE);
-        // The last item, which is on only with a selection.
-        tap(&mut ui, Key::Up, Modifiers::NONE);
-        tap(&mut ui, Key::Up, Modifiers::NONE);
-        assert_eq!(focused(&mut ui), "Select all");
-        tap(&mut ui, key, Modifiers::NONE);
-        assert_eq!(ui.runtime().focused(), Some(&arrange_id()));
-    }
-    tab_to(&mut ui, "Gate, button");
-    command(&mut ui, Command::Reset);
-    assert_eq!(focused(&mut ui), "Gate, button");
-    assert!(ui.app().session.hierarchy.panel_at(&ui.app().session.level).is_none());
-}
-
 /// With the keys on the pane itself and items selected, the status line says
 /// what the arrows do to them, and it goes with the selection. The keys get
 /// there by Escape on a header button, and by Shift and a click beside them.
@@ -295,4 +268,31 @@ fn escape_follows_edit_before_midi_learn() {
         step(false, false, "Controls"),
     ];
     assert_eq!(steps, expected);
+}
+
+/// A menu that closes gives the focus back to what it was opened from, also
+/// after a command of it, and Reset keeps the widget by its name.
+#[test]
+fn the_focus_after_a_menu() {
+    let mut ui = arranged();
+    tab_to(&mut ui, "Gate, button");
+    tap(&mut ui, Key::Enter, ALT);
+    assert!(ui.app().overlays.pane_menu().is_some());
+    tap(&mut ui, Key::Escape, Modifiers::NONE);
+    assert_eq!(focused(&mut ui), "Gate, button");
+    assert!(selected(&ui).is_empty(), "a menu selects nothing");
+    for key in [Key::Escape, Key::Enter] {
+        ui.a11y_action(&arrange_id(), Action::Focus);
+        tap(&mut ui, Key::Enter, Modifiers::NONE);
+        // The last item, which is on only with a selection.
+        tap(&mut ui, Key::Up, Modifiers::NONE);
+        tap(&mut ui, Key::Up, Modifiers::NONE);
+        assert_eq!(focused(&mut ui), "Select all");
+        tap(&mut ui, key, Modifiers::NONE);
+        assert_eq!(ui.runtime().focused(), Some(&arrange_id()));
+    }
+    tab_to(&mut ui, "Gate, button");
+    command(&mut ui, Command::Reset);
+    assert_eq!(focused(&mut ui), "Gate, button");
+    assert!(ui.app().session.hierarchy.panel_at(&ui.app().session.level).is_none());
 }
