@@ -1740,11 +1740,19 @@ fn a_row_label_shows_its_hover_text() {
     let Inspector::Module(rows) = &model else {
         panic!("a module's rows")
     };
-    let row = rows.params.first().expect("a row").ui.clone();
+    let first = rows.params.first().expect("a row");
+    let (row, description) = (first.ui.clone(), first.description);
     let label = ids::part(&row, ids::LABEL);
     let at = centre(&mut ui, &label);
     let _ = ui.move_to(at);
     ui.lay_out_panels();
-    let shown = ui.runtime().hover_text().map(|(id, _)| id.clone());
-    assert_eq!(shown, Some(label));
+    let (shown, rect) = ui.runtime().hover_text().expect("hover text");
+    assert_eq!(shown, &label);
+    // What it says: the description, word for word.
+    let said: String = (ui.shown_texts(loom_ui::Layer::Overlays).into_iter())
+        .filter(|(_, at)| rect.contains(at.center()))
+        .map(|(text, _)| text)
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(said.contains(description), "{said:?} says {description:?}");
 }
