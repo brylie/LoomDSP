@@ -4,6 +4,8 @@
 use super::panels::settled;
 use super::*;
 use crate::slot::tests::SLOT_FILE;
+use crate::{Mode, RangeChange, RangeRefusal};
+use loom_core::{MidiControl, MidiEvent, ParamRange};
 
 /// The Voice's path in [`SLOT_FILE`].
 fn voice() -> ModulePath {
@@ -90,4 +92,434 @@ fn an_empty_slot_has_no_range_inside() {
     let (_, hierarchy) = load_text(&text);
     let exposed = hierarchy.definition_at(&voice()).unwrap().exposed[0].clone();
     assert_eq!(hierarchy.exposed_range(&voice(), &exposed), Some((100.0, 500.0)));
+}
+
+/// The front panel's level.
+fn root() -> ModulePath {
+    ModulePath::root()
+}
+
+/// The nested example, with a Filter in a Voice, and `cutoff` on the front
+/// panel. Its value is 1000 Hz, and no level narrows it.
+fn nested() -> (EngineParts, Hierarchy) {
+    let mut file = nested_example();
+    for key in ["voice", "filter"] {
+        file.subpatches.get_mut(key).unwrap().exposed[0].range = None;
+    }
+    let voice = file.modules.iter_mut().find(|m| m.id == 2).unwrap();
+    voice.params.insert("cutoff".into(), 1000.0);
+    file.exposed.push(Exposed {
+        name: "Tone".into(),
+        module: 2,
+        item: ItemRef::param("cutoff"),
+        range: None,
+    });
+    parts(&file)
+}
+
+/// `patch` in an engine of its own.
+fn parts(patch: &Patch) -> (EngineParts, Hierarchy) {
+    let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
+    let mut ids = FlatIds::new();
+    patch.load_with_ids(&mut parts.controller, &mut ids).unwrap();
+    let graph = parts.controller.graph();
+    let hierarchy = Hierarchy::from_patch(patch, graph, ids, parts.controller.registry()).unwrap();
+    (parts, hierarchy)
+}
+
+/// Patch text with one module, `kind`, and what the front panel exposes.
+fn one(kind: &str, params: &str, exposed: &str) -> (EngineParts, Hierarchy) {
+    let text = format!(
+        r#"Patch(version: 1, metadata: Metadata(name: "One"),
+            modules: [PatchModule(id: 1, kind: "{kind}@1", params: {{{params}}})],
+            exposed: [{exposed}])"#
+    );
+    parts(&Patch::from_ron(&text).unwrap())
+}
+
+/// Plays a block.
+fn play(parts: &mut EngineParts) {
+    let (mut left, mut right) = ([0.0; 64], [0.0; 64]);
+    parts.engine.process(&mut left, &mut right);
+    parts.controller.sync_midi();
+}
+
+/// Gives the item called `name` on the surface of `level` a range, and does
+/// all that follows, as the editor does.
+fn set(
+    parts: &mut EngineParts,
+    hierarchy: &mut Hierarchy,
+    level: &ModulePath,
+    name: &str,
+    ends: (Option<f32>, Option<f32>),
+) -> RangeChange {
+    let graph = parts.controller.graph();
+    let change = hierarchy.set_exposed_range(graph, level, name, ends.0, ends.1).unwrap();
+    follow(parts, hierarchy, level, name, &change);
+    change
+}
+
+/// What follows a new range.
+fn follow(parts: &mut EngineParts, hierarchy: &mut Hierarchy, level: &ModulePath, name: &str, change: &RangeChange) {
+    let (module, index) = (change.item.module, change.item.index);
+    if let Some(control) = change.control {
+        parts.controller.set_range(module, index, control).unwrap();
+    }
+    hierarchy.sync(&mut parts.controller).unwrap();
+    parts.controller.commit().unwrap();
+    finish(parts, hierarchy, level, name);
+}
+
+/// The value that is set after the commit.
+fn finish(parts: &mut EngineParts, hierarchy: &Hierarchy, level: &ModulePath, name: &str) {
+    let item = hierarchy.item_range(parts.controller.graph(), level, name).unwrap();
+    if let Some(value) = hierarchy.value_to_set(parts.controller.graph(), level, name) {
+        parts.controller.set_param(item.module, item.index, value).unwrap();
+    }
+}
+
+/// The value behind the item called `name` on the surface of `level`.
+fn value(parts: &EngineParts, hierarchy: &Hierarchy, level: &ModulePath, name: &str) -> f32 {
+    let item = hierarchy.item_range(parts.controller.graph(), level, name).unwrap();
+    parts.controller.graph().node(item.module).unwrap().params[item.index]
+}
+
+/// A range on each level moves a value outside it, keeps one inside, and is
+/// what MIDI sweeps. Undo, Redo, and a save keep it.
+#[test]
+fn a_range_moves_a_value_outside_it() {
+    let levels = [
+        (root(), "Tone"),
+        (ModulePath::top(2), "cutoff"),
+        (ModulePath::top(2).child(5), "cutoff"),
+    ];
+    for (level, name) in levels {
+        for (low, high, moved) in [(200.0, 2000.0, 1000.0), (2000.0, 4000.0, 2000.0), (50.0, 500.0, 500.0)] {
+            let (mut parts, mut hierarchy) = nested();
+            let before = settled(&mut hierarchy, &mut parts.controller);
+            let first = hierarchy.clone();
+            let change = set(&mut parts, &mut hierarchy, &level, name, (Some(low), Some(high)));
+            assert!(change.changed && !change.low_moved && !change.high_moved);
+            assert_eq!(change.item.range, Some((low, high)));
+            assert_eq!(change.item.ends, (20.0, 20000.0));
+            assert_eq!(value(&parts, &hierarchy, &level, name), moved, "{level}");
+            let after = settled(&mut hierarchy, &mut parts.controller);
+            assert_eq!(
+                limit(&parts.controller, &hierarchy, FRONT_PANEL, 0),
+                Some((low, high)),
+                "{level}"
+            );
+            let second = hierarchy.clone();
+            // Undo, and then Redo, put a copy back.
+            hierarchy = first;
+            parts
+                .controller
+                .set_param(change.item.module, change.item.index, 1000.0)
+                .unwrap();
+            assert_eq!(text(&settled(&mut hierarchy, &mut parts.controller)), text(&before));
+            assert_eq!(limit(&parts.controller, &hierarchy, FRONT_PANEL, 0), None);
+            hierarchy = second;
+            parts
+                .controller
+                .set_param(change.item.module, change.item.index, moved)
+                .unwrap();
+            assert_eq!(text(&settled(&mut hierarchy, &mut parts.controller)), text(&after));
+        }
+    }
+}
+
+/// A mapped control that sends during the change: what it put outside the
+/// range is moved in, and the next control change lands at its place in it.
+#[test]
+fn a_mapped_control_ends_inside_the_new_range() {
+    let control = MidiControl {
+        channel: 0,
+        controller: 20,
+    };
+    let send = |parts: &mut EngineParts, value| {
+        assert!(parts.midi.send(MidiEvent::control_change(0, 0, 20, value)));
+        play(parts);
+    };
+    for (level, name) in [(root(), "Tone"), (ModulePath::top(2), "cutoff")] {
+        // A control change before the sync, the commit, and the value.
+        for at in 0..3 {
+            let (mut parts, mut hierarchy) = nested();
+            let item = hierarchy.item_range(parts.controller.graph(), &level, name).unwrap();
+            parts.controller.map_midi(control, item.module, item.index).unwrap();
+            parts.controller.commit().unwrap();
+            play(&mut parts);
+            let graph = parts.controller.graph();
+            hierarchy
+                .set_exposed_range(graph, &level, name, Some(200.0), Some(2000.0))
+                .unwrap();
+            if at == 0 {
+                send(&mut parts, 127);
+                assert_eq!(value(&parts, &hierarchy, &level, name), 20000.0);
+            }
+            hierarchy.sync(&mut parts.controller).unwrap();
+            if at == 1 {
+                send(&mut parts, 127);
+            }
+            parts.controller.commit().unwrap();
+            if at == 2 {
+                send(&mut parts, 0);
+            }
+            finish(&mut parts, &hierarchy, &level, name);
+            play(&mut parts);
+            let now = value(&parts, &hierarchy, &level, name);
+            assert!((200.0..=2000.0).contains(&now), "{now} at {at}");
+            for (sent, expected) in [(127, 2000.0), (0, 200.0)] {
+                send(&mut parts, sent);
+                let now = value(&parts, &hierarchy, &level, name);
+                assert!((now - expected).abs() < 0.01, "{now} at {at}");
+            }
+        }
+    }
+}
+
+/// An empty end is the one a level further in gives, and an end past that
+/// one is moved to it. A range equal to it is none.
+#[test]
+fn the_ends_are_those_of_the_level_further_in() {
+    let (mut parts, mut hierarchy) = nested();
+    let filter = ModulePath::top(2).child(5);
+    set(
+        &mut parts,
+        &mut hierarchy,
+        &filter,
+        "cutoff",
+        (Some(200.0), Some(2000.0)),
+    );
+    let item = hierarchy
+        .item_range(parts.controller.graph(), &voice(), "cutoff")
+        .unwrap();
+    assert_eq!(
+        (item.range, item.ends, item.span()),
+        (None, (200.0, 2000.0), (200.0, 2000.0))
+    );
+    let mut given = |low, high| {
+        let change = set(&mut parts, &mut hierarchy, &voice(), "cutoff", (low, high));
+        (change.item.range, change.low_moved, change.high_moved)
+    };
+    assert_eq!(given(Some(300.0), None), (Some((300.0, 2000.0)), false, false));
+    assert_eq!(given(Some(300.0), Some(9000.0)), (Some((300.0, 2000.0)), false, true));
+    assert_eq!(given(Some(5.0), Some(1500.0)), (Some((200.0, 1500.0)), true, false));
+    assert_eq!(given(Some(5.0), Some(90000.0)), (None, true, true));
+    assert_eq!(given(None, Some(500.0)), (Some((200.0, 500.0)), false, false));
+    assert_eq!(given(None, None), (None, false, false));
+    // The Filter's own ends are the full range, with or without the Voice's.
+    given(Some(300.0), None);
+    let item = hierarchy
+        .item_range(parts.controller.graph(), &filter, "cutoff")
+        .unwrap();
+    assert_eq!((item.range, item.ends), (Some((200.0, 2000.0)), (20.0, 20000.0)));
+    // A sub-patch that fills a slot is a level further in too.
+    let (controller, hierarchy) = load_text(&comb_in_the_slot("None"));
+    let item = hierarchy.item_range(controller.graph(), &voice(), "cutoff").unwrap();
+    assert_eq!(item.ends, (200.0, 2000.0));
+}
+
+/// The value of an inner item stays inside the range of a surface around it.
+#[test]
+fn a_moved_value_stays_inside_the_outer_range() {
+    let (mut parts, mut hierarchy) = nested();
+    set(&mut parts, &mut hierarchy, &root(), "Tone", (Some(900.0), Some(3000.0)));
+    let filter = ModulePath::top(2).child(5);
+    set(
+        &mut parts,
+        &mut hierarchy,
+        &filter,
+        "cutoff",
+        (Some(1500.0), Some(9000.0)),
+    );
+    assert_eq!(value(&parts, &hierarchy, &filter, "cutoff"), 1500.0);
+    set(
+        &mut parts,
+        &mut hierarchy,
+        &filter,
+        "cutoff",
+        (Some(20.0), Some(1000.0)),
+    );
+    assert_eq!(value(&parts, &hierarchy, &filter, "cutoff"), 1000.0);
+    assert_eq!(
+        limit(&parts.controller, &hierarchy, FRONT_PANEL, 0),
+        Some((900.0, 1000.0))
+    );
+}
+
+/// Low at or above High is refused, also when both were moved to one end,
+/// and so is a number that is none. The same range again is no change.
+#[test]
+fn low_must_be_below_high() {
+    let (mut parts, mut hierarchy) = nested();
+    set(&mut parts, &mut hierarchy, &root(), "Tone", (Some(200.0), Some(2000.0)));
+    let before = hierarchy.clone();
+    for (low, high) in [(500.0, 500.0), (600.0, 500.0), (30000.0, 40000.0), (f32::NAN, 500.0)] {
+        let graph = parts.controller.graph();
+        let why = hierarchy.set_exposed_range(graph, &root(), "Tone", Some(low), Some(high));
+        assert_eq!(why, Err(RangeRefusal::Crossed));
+        assert_eq!(hierarchy, before);
+    }
+    assert_eq!(RangeRefusal::Crossed.to_string(), "Low must be below High.");
+    let change = set(&mut parts, &mut hierarchy, &root(), "Tone", (Some(200.0), Some(2000.0)));
+    assert!(!change.changed);
+    assert_eq!(hierarchy, before);
+}
+
+/// A whole number is rounded, then moved, then compared.
+#[test]
+fn a_whole_number_is_rounded_first() {
+    let exposed = r#"Exposed(name: "Steps", module: 1, param: "steps")"#;
+    let (mut parts, mut hierarchy) = one("loom.gate.euclid", "", exposed);
+    let item = hierarchy
+        .item_range(parts.controller.graph(), &root(), "Steps")
+        .unwrap();
+    let (low, high) = item.ends;
+    let change = set(&mut parts, &mut hierarchy, &root(), "Steps", (Some(3.4), Some(7.5)));
+    assert_eq!(
+        (change.item.range, change.low_moved, change.high_moved),
+        (Some((3.0, 8.0)), false, false)
+    );
+    let change = set(
+        &mut parts,
+        &mut hierarchy,
+        &root(),
+        "Steps",
+        (Some(low - 0.4), Some(high + 0.6)),
+    );
+    assert_eq!(
+        (change.item.range, change.low_moved, change.high_moved),
+        (None, false, true)
+    );
+    let graph = parts.controller.graph();
+    let why = hierarchy.set_exposed_range(graph, &root(), "Steps", Some(3.6), Some(4.4));
+    assert_eq!(why, Err(RangeRefusal::Crossed), "both are 4");
+}
+
+/// A range the selected control range does not hold selects the smallest one
+/// that does, or the full one. One it holds keeps it, and so does no range.
+#[test]
+fn a_range_selects_a_control_range_that_holds_it() {
+    let exposed = r#"Exposed(name: "Gain", module: 1, param: "gain")"#;
+    for (ends, control) in [
+        ((Some(-0.5), Some(0.5)), None),
+        ((Some(0.5), Some(4.0)), Some((-5.0, 5.0))),
+        ((Some(2.0), Some(5.0)), Some((-5.0, 5.0))),
+        ((Some(-7.0), Some(8.0)), Some((-10.0, 10.0))),
+        ((None, None), None),
+    ] {
+        for mapped in [false, true] {
+            let (mut parts, mut hierarchy) = one("loom.math.mul", "\"gain\": 0.25", exposed);
+            let item = hierarchy.item_range(parts.controller.graph(), &root(), "Gain").unwrap();
+            if mapped {
+                let control = MidiControl {
+                    channel: 0,
+                    controller: 20,
+                };
+                parts.controller.map_midi(control, item.module, item.index).unwrap();
+                parts.controller.commit().unwrap();
+            }
+            let change = set(&mut parts, &mut hierarchy, &root(), "Gain", ends);
+            let control = control.map(|(min, max)| ParamRange::new(min, max));
+            assert_eq!(change.control, control, "{ends:?}");
+            let node = parts.controller.graph().node(item.module).unwrap();
+            assert_eq!(
+                node.range(item.index),
+                Some(control.unwrap_or(ParamRange::new(-1.0, 1.0)))
+            );
+            let (low, high) = change.item.span();
+            assert_eq!(
+                value(&parts, &hierarchy, &root(), "Gain"),
+                0.25f32.clamp(low, high),
+                "{ends:?}"
+            );
+            settled(&mut hierarchy, &mut parts.controller);
+            if mapped {
+                parts.midi.send(MidiEvent::control_change(0, 0, 20, 127));
+                play(&mut parts);
+                let top = if change.item.range.is_some() { high } else { 1.0 };
+                assert_eq!(value(&parts, &hierarchy, &root(), "Gain"), top, "{ends:?}");
+            }
+        }
+    }
+}
+
+/// The two parameters of a range widget get the same control range, which
+/// holds the other one's value and its own narrower range too.
+#[test]
+fn both_parameters_of_a_range_widget_get_one_control_range() {
+    let exposed = r#"
+        Exposed(name: "Low", module: 1, param: "low"),
+        Exposed(name: "High", module: 1, param: "high"),
+    "#;
+    let (mut parts, mut hierarchy) = one("loom.level.clamp", "", exposed);
+    let item = hierarchy.item_range(parts.controller.graph(), &root(), "High").unwrap();
+    let change = set(&mut parts, &mut hierarchy, &root(), "High", (Some(2.0), Some(4.0)));
+    // From 0 to 5 is smaller, and would move the Low of -1.
+    assert_eq!(change.control, Some(ParamRange::new(-5.0, 5.0)));
+    let node = |parts: &EngineParts| {
+        let node = parts.controller.graph().node(item.module).unwrap();
+        let partner = node.descriptor.range_partner(item.index).unwrap();
+        (node.range(item.index), node.range(partner), node.params[partner])
+    };
+    let five = Some(ParamRange::new(-5.0, 5.0));
+    assert_eq!(node(&parts), (five, five, -1.0));
+    let change = set(&mut parts, &mut hierarchy, &root(), "Low", (Some(-8.0), Some(-6.0)));
+    assert_eq!(
+        change.control,
+        Some(ParamRange::new(-10.0, 10.0)),
+        "High's 2 to 4 stays inside"
+    );
+    settled(&mut hierarchy, &mut parts.controller);
+}
+
+/// A named choice, on and off, a display, the Member control of a select, an
+/// unknown module, an empty slot, and a name that is not there have no range.
+/// The Member control exposed again further out has one.
+#[test]
+fn some_items_have_no_range() {
+    let exposed = r#"
+        Exposed(name: "Choice", module: 1, param: "colour"),
+        Exposed(name: "Level", module: 2, display: "level"),
+        Exposed(name: "Unknown", module: 3, param: "cutoff"),
+        Exposed(name: "Switch", module: 4, param: "on"),
+    "#;
+    let text = format!(
+        r#"Patch(version: 1, metadata: Metadata(name: "None"), modules: [
+            PatchModule(id: 1, kind: "loom.osc.noise@1"),
+            PatchModule(id: 2, kind: "loom.env.envelope@1"),
+            PatchModule(id: 3, kind: "com.example.lost@1", params: {{"cutoff": 1.0}}),
+            PatchModule(id: 4, kind: "loom.ui.button@1"),
+        ], exposed: [{exposed}])"#
+    );
+    let (parts, mut hierarchy) = parts(&Patch::from_ron(&text).unwrap());
+    let names: Vec<&str> = hierarchy
+        .surface_items(&root())
+        .iter()
+        .map(|e| e.name.as_str())
+        .collect();
+    assert_eq!(names, ["Choice", "Level", "Unknown", "Switch"], "all are exposed");
+    for name in ["Choice", "Level", "Unknown", "Switch", "Gone"] {
+        let graph = parts.controller.graph();
+        let why = hierarchy.set_exposed_range(graph, &root(), name, Some(0.1), Some(0.9));
+        assert_eq!(why, Err(RangeRefusal::NoRange), "{name}");
+    }
+    let empty = comb_in_the_slot("None").replace("part: Some(3)", "part: None");
+    let (controller, hierarchy) = load_text(&empty);
+    assert_eq!(hierarchy.item_range(controller.graph(), &voice(), "cutoff"), None);
+
+    let (mut controller, mut hierarchy) = load(&nested_example());
+    hierarchy
+        .set_mode(controller.graph(), ModuleId(2), Mode::Select, &|kind: &str| {
+            kind.to_string()
+        })
+        .unwrap();
+    settled(&mut hierarchy, &mut controller);
+    assert_eq!(
+        hierarchy.item_range(controller.graph(), &ModulePath::top(2), MEMBER_PARAM),
+        None
+    );
+    let member = ItemRef::param(MEMBER_PARAM);
+    let name = hierarchy.expose(controller.graph(), &root(), 2, &member).unwrap();
+    assert!(hierarchy.item_range(controller.graph(), &root(), &name).is_some());
 }

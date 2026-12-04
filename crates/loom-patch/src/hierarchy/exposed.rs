@@ -169,7 +169,7 @@ impl Hierarchy {
 
     /// The ranges of [`Hierarchy::range_chain`] a level further in, where
     /// the item is a nested sub-patch's, or that of one that fills a slot.
-    fn further_ranges(&self, instance: &ModulePath, exposed: &Exposed) -> Vec<(f32, f32)> {
+    pub(super) fn further_ranges(&self, instance: &ModulePath, exposed: &Exposed) -> Vec<(f32, f32)> {
         let mut member = instance.child(exposed.module);
         if let Some(slot) = self.slots.get(&member) {
             let Some(part) = slot.part else { return Vec::new() };

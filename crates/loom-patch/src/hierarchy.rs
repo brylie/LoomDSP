@@ -48,6 +48,8 @@ mod links;
 mod panels;
 pub use panels::PANEL_FULL;
 mod query;
+mod range;
+pub use range::{ItemRange, RangeChange, RangeRefusal};
 mod read;
 mod rename;
 pub use rename::{MAX_NAME, RenameRefusal, clean_name};
