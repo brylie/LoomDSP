@@ -21,11 +21,12 @@ const MEETING: f32 = 0.1;
 /// and `gap` on screen: each dash's start along the side and its length.
 /// There are at most 12, and they are stretched to fill the
 /// side exactly, so a longer side has longer dashes. The app's ghost of a
-/// dragged control uses it too, so its outline matches the items'.
-pub fn outline_dashes(length: f32, [dash, gap]: [f32; 2]) -> Vec<(f32, f32)> {
+/// dragged control uses it too, so its outline matches the items'. They
+/// come one at a time, so drawing a frame keeps no list of them.
+pub fn outline_dashes(length: f32, [dash, gap]: [f32; 2]) -> impl Iterator<Item = (f32, f32)> {
     let count = ((length + gap) / (dash + gap)).floor().clamp(1.0, MOST_DASHES);
     let piece = ((length - gap * (count - 1.0)) / count).max(0.0);
-    (0..count as usize).map(|n| (n as f32 * (piece + gap), piece)).collect()
+    (0..count as usize).map(move |n| (n as f32 * (piece + gap), piece))
 }
 
 impl CanvasModel<'_> {
