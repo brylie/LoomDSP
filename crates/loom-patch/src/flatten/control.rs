@@ -2,8 +2,9 @@
 //! (sub-patches.md, Flattening, rule 12).
 
 use super::{FlatModule, Limits};
+use crate::PatchModule;
 use crate::hierarchy::{is_span, smallest_holding};
-use loom_core::ModuleId;
+use loom_core::{ModuleId, Registry};
 use std::collections::BTreeSet;
 
 /// Widens each control range the loader chose, so that it holds the narrower
@@ -40,6 +41,27 @@ pub(super) fn hold_limits(modules: &mut [FlatModule], limits: &Limits, saved: &B
                 .map(|&index| descriptor.params[index].clamp(module.module.params[index]));
             let inside: Vec<f32> = narrower.iter().copied().chain(values).collect();
             module.module.ranges[index] = Some(smallest_holding(&descriptor.params[index], &inside));
+        }
+    }
+}
+
+/// Gives each parameter in `written`, whose saved control range was dropped,
+/// the one saved for the other parameter of its range widget. The two share
+/// one (control-ranges.md, Ranges on a range widget), so the pair keeps it.
+pub(super) fn take_partners_range(modules: &mut [PatchModule], written: &[(u32, String)], registry: &Registry) {
+    for (id, param) in written {
+        let Some(module) = modules.iter_mut().find(|module| module.id == *id) else {
+            continue;
+        };
+        let Ok(descriptor) = registry.resolve(&module.kind) else {
+            continue;
+        };
+        let partner = descriptor
+            .param_index(param)
+            .and_then(|index| descriptor.range_partner(index));
+        let saved = partner.and_then(|partner| module.ranges.get(descriptor.params[partner].name).copied());
+        if let Some(saved) = saved {
+            module.ranges.insert(param.clone(), saved);
         }
     }
 }

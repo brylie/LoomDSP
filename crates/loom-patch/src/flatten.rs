@@ -1192,6 +1192,7 @@ fn flatten_instance(ctx: &mut Context<'_>, module: &PatchModule, path: &ModulePa
     // range on that parameter is dropped, so the loader picks one that
     // holds the value and the narrower range (control-ranges.md, rule 7).
     let mut modules = definition.modules.clone();
+    let mut written = Vec::new();
     let mut member = None;
     for (name, &value) in &module.params {
         if definition.mode == Mode::Select && name == MEMBER_PARAM {
@@ -1239,7 +1240,9 @@ fn flatten_instance(ctx: &mut Context<'_>, module: &PatchModule, path: &ModulePa
         let inner = modules.iter_mut().find(|m| m.id == target).expect("found above");
         inner.params.insert(param.clone(), value);
         inner.ranges.remove(&param);
+        written.push((target, param));
     }
+    control::take_partners_range(&mut modules, &written, ctx.registry);
     let inside = LevelRef {
         modules: &modules,
         cables: &definition.cables,

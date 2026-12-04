@@ -895,3 +895,26 @@ fn a_range_written_by_hand_opens_with_a_control_range_that_holds_it() {
     assert_eq!(node.range(gain), Some(ParamRange::new(-5.0, 5.0)));
     assert_eq!(node.params[gain], 0.25);
 }
+
+/// With one parameter of a range widget exposed, the file saves the control
+/// range they share for the other one only. Both open with it, and nothing is
+/// reported.
+#[test]
+fn a_range_widget_opens_with_the_control_range_of_the_one_that_is_not_exposed() {
+    let voice = ModulePath::top(1);
+    let (mut parts, mut hierarchy) = parts(&Patch::from_ron(&gain_patch("None", "", "\"Floor\": -1.0")).unwrap());
+    settled(&mut hierarchy, &mut parts.controller);
+    set(&mut parts, &mut hierarchy, &voice, "Floor", (Some(-4.0), Some(0.0)));
+    let saved = settled(&mut hierarchy, &mut parts.controller);
+    let shared = ParamRange::new(-5.0, 5.0);
+    let flat = saved.flatten(parts.controller.registry(), &mut FlatIds::new()).unwrap();
+    assert!(flat.warnings.is_empty(), "{:?}", flat.warnings);
+    let (controller, again) = load(&saved);
+    let (control, sweep) = control_and_sweep(&controller, &again, "Floor");
+    assert_eq!((control, sweep), (shared, (-4.0, 0.0)));
+    let item = again.item_range(controller.graph(), &voice, "Floor").unwrap();
+    let node = controller.graph().node(item.module).unwrap();
+    let partner = node.descriptor.range_partner(item.index).unwrap();
+    assert_eq!(node.range(partner), Some(shared));
+    assert_eq!(node.params[item.index], -1.0);
+}
