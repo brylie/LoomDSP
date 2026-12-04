@@ -84,6 +84,30 @@ fn a_label_has_one_size() {
     assert_eq!(refused(&panel, &[hi], Change::Grow(Way::Right)), "Hi has one size.");
 }
 
+/// What a frame took in is counted from where many changes began: two
+/// widgets taken in one at a time are two, and one taken in and left out
+/// again is none.
+#[test]
+fn took_in_counts_from_the_start() {
+    let panel = arranging(
+        &[("in", What::Knob), ("near", What::Knob), ("far", What::Knob)],
+        r#"Panel(size: (40, 20), widgets: [
+            Widget(kind: Knob, at: (1, 1), bind: "in"),
+            Widget(kind: Knob, at: (6, 1), bind: "near"),
+            Widget(kind: Knob, at: (10, 1), bind: "far"),
+        ], frames: [
+            Frame(at: (0, 0), size: (5, 5), title: Some("Filter")),
+        ])"#,
+    );
+    let filter = frame(panel.panel(), "Filter");
+    let PanelPart::Frame(key) = filter else { unreachable!() };
+    let drawn = |by| done(&panel, std::slice::from_ref(&filter), Change::Resize(by)).panel;
+    assert_eq!(panel.took_in(&drawn((4, 0)), key), 1);
+    assert_eq!(panel.took_in(&drawn((9, 0)), key), 2);
+    assert_eq!(panel.took_in(&drawn((0, 0)), key), 0);
+    assert_eq!(panel.took_in(&drawn((-40, -40)), key), 0, "it lets go of what it held");
+}
+
 /// A frame stops at another frame, is at least 2 by 2, and says how many more
 /// widgets it holds. A widget left outside stays where it is.
 #[test]

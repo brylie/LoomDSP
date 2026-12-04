@@ -30,6 +30,10 @@ pub(super) struct Open {
     done: Option<Done>,
     /// Why the last part of it was refused.
     refused: Option<String>,
+    /// The panel as the arrow key went down, while one is held.
+    began: Option<Box<Arranging>>,
+    /// The frame that took widgets in while it was held.
+    took: Option<loom_patch::MarkKey>,
 }
 
 /// What holds a change open.
@@ -290,6 +294,8 @@ impl App {
                 before,
                 done: None,
                 refused: None,
+                began: None,
+                took: None,
             });
         }
         let change = match arrow.what {
@@ -302,10 +308,25 @@ impl App {
             return;
         };
         match arranging.change(&open.parts, &change) {
-            Ok(arranged) => {
+            Ok(mut arranged) => {
                 open.refused = None;
+                // What a frame took in is counted from where the key went
+                // down, as a repeat can take in more or let go again.
+                let began = open.began.get_or_insert_with(|| Box::new(arranging.clone()));
+                if let Some(ChangeNote::TookIn(key, _)) = arranged.note {
+                    open.took = Some(key);
+                }
+                if let Some(key) = open.took {
+                    let more = began.took_in(arranged.panel(), key);
+                    arranged.note = (more > 0).then_some(ChangeNote::TookIn(key, more));
+                }
                 if let Some(more) = Done::of(&arranging, &arranged) {
-                    open.done = Some(open.done.take().unwrap_or_default().and(more));
+                    let note = open.took.map(|_| more.note.clone());
+                    let mut done = open.done.take().unwrap_or_default().and(more);
+                    if let Some(note) = note {
+                        done.note = note;
+                    }
+                    open.done = Some(done);
                     self.put_panel(arranging.to_save(&arranged));
                 }
             }
@@ -350,6 +371,8 @@ impl App {
             before,
             done: None,
             refused: None,
+            began: None,
+            took: None,
         });
     }
 
@@ -506,7 +529,11 @@ impl App {
             before: None,
             done: open.done.take(),
             refused: open.refused.take(),
+            began: None,
+            took: None,
         };
+        // What the next quick press takes in is counted from where it begins.
+        (open.began, open.took) = (None, None);
         // The unlinking of a linked tile is said with it.
         let words = self.words_of(Self::unlink_edited);
         self.say_change(said, words);

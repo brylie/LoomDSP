@@ -147,6 +147,23 @@ impl Arranging {
         self.saved.is_none()
     }
 
+    /// How many widgets the frame `key` holds on `later` that it does not
+    /// hold here. One change notes what a frame took in; a key held down
+    /// makes many changes, and this counts again from where it began.
+    pub fn took_in(&self, later: &DesignedPanel, key: MarkKey) -> usize {
+        let facts = by_name(&self.items);
+        let held = |panel: &DesignedPanel| -> BTreeSet<String> {
+            let Some(frame) = panel.frames.iter().position(|frame| frame.key == key) else {
+                return BTreeSet::new();
+            };
+            let areas = panel.placed(&facts);
+            let widgets = panel.widgets.iter().zip(&areas);
+            let inside = widgets.filter(|(_, area)| panel.frame_of(area) == Some(frame));
+            inside.map(|(widget, _)| widget.bind.clone()).collect()
+        };
+        held(later).difference(&held(&self.panel)).count()
+    }
+
     /// The panel the patch has after `arranged`: what it had before where
     /// nothing changed, so a drag back to its start leaves a derived panel
     /// derived and a linked one linked.

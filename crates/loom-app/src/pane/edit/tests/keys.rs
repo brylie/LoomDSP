@@ -124,6 +124,42 @@ fn alt_arrows_resize() {
     assert_eq!(focused(&mut ui), "Cutoff, knob");
 }
 
+/// Holds Alt and `key` down for `repeats` repeats after the first press.
+fn hold_alt(ui: &mut Ui, key: Key, repeats: usize) {
+    for repeat in std::iter::once(false).chain(std::iter::repeat_n(true, repeats)) {
+        let _ = ui.step(&[crate::ui_test::key_press(key, ALT, None, repeat)]);
+    }
+}
+
+/// A frame grown by a held Alt+arrow says every control it took in while
+/// the key was down, and not only those of the last repeat. A quick press
+/// after it says only what it took in itself.
+#[test]
+fn a_held_key_says_all_a_frame_took_in() {
+    let mut ui = arranged();
+    tab_to(&mut ui, "Filter, frame");
+    hold_alt(&mut ui, Key::Right, 17);
+    let _ = ui.key_up(Key::Right);
+    let _ = ui.redraw();
+    assert_eq!(status(&ui), "Filter, 28 by 6. Filter: 2 more controls");
+    // A quick press after it is said on its own, from where it began.
+    tap(&mut ui, Key::Right, ALT);
+    assert_eq!(status(&ui), "Filter, 29 by 6");
+}
+
+/// A frame grown and shrunk back while the keys were down took nothing in,
+/// so nothing is said of it.
+#[test]
+fn a_frame_grown_and_shrunk_back_took_nothing_in() {
+    let mut ui = arranged();
+    tab_to(&mut ui, "Filter, frame");
+    hold_alt(&mut ui, Key::Right, 7);
+    hold_alt(&mut ui, Key::Left, 7);
+    let _ = ui.key_up(Key::Left);
+    let _ = ui.redraw();
+    assert_eq!(status(&ui), "Filter, 10 by 6");
+}
+
 /// On the grip, and on the pane itself with nothing selected, Alt+arrow
 /// changes the panel's size. A plain arrow there moves nothing.
 #[test]
