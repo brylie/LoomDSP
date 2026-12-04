@@ -784,3 +784,114 @@ fn a_swap_carries_a_value_into_the_parts_range() {
     let item = again.item_range(controller.graph(), &voice(), "cutoff").unwrap();
     assert_eq!(controller.graph().node(item.module).unwrap().params[item.index], 800.0);
 }
+
+/// A voice whose surface shows a Multiply's gain, and the Clamp's two ends.
+fn gain_patch(amount: &str, ranges: &str, params: &str) -> String {
+    let text = r#"Patch(version: 1, metadata: Metadata(name: "Gain"), subpatches: {
+        "voice": SubPatch(metadata: Metadata(name: "Voice"),
+            modules: [
+                PatchModule(id: 1, kind: "loom.math.mul@1", RANGES),
+                PatchModule(id: 2, kind: "loom.level.clamp@1"),
+            ],
+            exposed: [
+                Exposed(name: "Amount", module: 1, param: "gain", range: AMOUNT),
+                Exposed(name: "Floor", module: 2, param: "low"),
+            ]),
+    }, modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), params: {PARAMS})])"#;
+    text.replace("AMOUNT", amount)
+        .replace("RANGES", ranges)
+        .replace("PARAMS", params)
+}
+
+/// The control range of the item `name` of the voice, and what MIDI sweeps.
+fn control_and_sweep(controller: &Controller, hierarchy: &Hierarchy, name: &str) -> (ParamRange, (f32, f32)) {
+    let item = hierarchy
+        .item_range(controller.graph(), &ModulePath::top(1), name)
+        .unwrap();
+    let node = controller.graph().node(item.module).unwrap();
+    let spec = node.midi_spec(item.index).unwrap();
+    (node.range(item.index).unwrap(), (spec.min, spec.max))
+}
+
+/// A range that a wide control range holds has one after a save and an open
+/// too, so the knob and a MIDI control reach both ends, whatever the value
+/// is.
+#[test]
+fn a_saved_range_opens_with_a_control_range_that_holds_it() {
+    let voice = ModulePath::top(1);
+    for (name, value, ends, control) in [
+        ("Amount", 0.25, (0.0, 4.0), (-5.0, 5.0)),
+        ("Amount", 1.0, (0.0, 4.0), (-5.0, 5.0)),
+        ("Amount", 0.25, (0.0, 0.5), (-1.0, 1.0)),
+    ] {
+        let case = format!("{name} at {value}, {ends:?}");
+        let text = gain_patch("None", "", &format!("{name:?}: {value:?}"));
+        let (mut parts, mut hierarchy) = parts(&Patch::from_ron(&text).unwrap());
+        settled(&mut hierarchy, &mut parts.controller);
+        set(&mut parts, &mut hierarchy, &voice, name, (Some(ends.0), Some(ends.1)));
+        let saved = settled(&mut hierarchy, &mut parts.controller);
+        let expected = (ParamRange::new(control.0, control.1), ends);
+        assert_eq!(
+            control_and_sweep(&parts.controller, &hierarchy, name),
+            expected,
+            "{case}"
+        );
+        let (mut controller, again) = load(&saved);
+        assert_eq!(control_and_sweep(&controller, &again, name), expected, "{case}");
+        let item = again.item_range(controller.graph(), &voice, name).unwrap();
+        assert_eq!(controller.graph().node(item.module).unwrap().params[item.index], value);
+        for end in [ends.0, ends.1] {
+            controller.set_param(item.module, item.index, end).unwrap();
+            let node = controller.graph().node(item.module).unwrap();
+            assert_eq!(node.params[item.index], end, "{case}");
+        }
+    }
+}
+
+/// A file written by hand, at the top level and inside: a range with no saved
+/// control range gets one that holds the value and the range, or the full one
+/// where none on the list does. A saved one that holds the value stays.
+#[test]
+fn a_range_written_by_hand_opens_with_a_control_range_that_holds_it() {
+    for (amount, ranges, params, control, sweep) in [
+        ("Some((0.0, 4.0))", "", "\"Amount\": 0.25", (-5.0, 5.0), (0.0, 4.0)),
+        ("Some((0.0, 4.0))", "", "", (-5.0, 5.0), (0.0, 4.0)),
+        ("Some((0.0, 0.05))", "", "\"Amount\": 0.01", (-1.0, 1.0), (0.0, 0.05)),
+        (
+            "Some((-50.0, 0.0))",
+            "",
+            "\"Amount\": -0.5",
+            (-10.0, 10.0),
+            (-10.0, 0.0),
+        ),
+        ("Some((20.0, 50.0))", "", "", (-1.0, 1.0), (-1.0, 1.0)),
+        // Dropped with the value the instance gives, and kept without one.
+        (
+            "Some((0.0, 4.0))",
+            "ranges: {\"gain\": (-0.1, 0.1)}",
+            "\"Amount\": 0.05",
+            (-5.0, 5.0),
+            (0.0, 4.0),
+        ),
+        (
+            "Some((0.0, 4.0))",
+            "params: {\"gain\": 0.05}, ranges: {\"gain\": (-0.1, 0.1)}",
+            "",
+            (-0.1, 0.1),
+            (0.0, 0.1),
+        ),
+    ] {
+        let case = format!("{amount} {ranges} {params}");
+        let (controller, hierarchy) = load_text(&gain_patch(amount, ranges, params));
+        let expected = (ParamRange::new(control.0, control.1), sweep);
+        assert_eq!(control_and_sweep(&controller, &hierarchy, "Amount"), expected, "{case}");
+    }
+    let front = r#"Patch(version: 1, metadata: Metadata(name: "Gain"),
+        modules: [PatchModule(id: 1, kind: "loom.math.mul@1", params: {"gain": 0.25})],
+        exposed: [Exposed(name: "Amount", module: 1, param: "gain", range: Some((0.0, 4.0)))])"#;
+    let (controller, _) = load_text(front);
+    let node = controller.graph().node(ModuleId(1)).unwrap();
+    let gain = node.parameter_index("gain").unwrap();
+    assert_eq!(node.range(gain), Some(ParamRange::new(-5.0, 5.0)));
+    assert_eq!(node.params[gain], 0.25);
+}

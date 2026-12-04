@@ -111,9 +111,15 @@ fn control_for(node: &Node, index: usize, (low, high): (f32, f32)) -> Option<Par
         inside.push(node.params[partner]);
         inside.extend(node.limit(partner).into_iter().flat_map(|limit| [limit.min, limit.max]));
     }
+    Some(smallest_holding(spec, &inside))
+}
+
+/// The smallest control range `spec` offers that holds every value of
+/// `inside`, or its full range when none does.
+pub(crate) fn smallest_holding(spec: &ParamSpec, inside: &[f32]) -> ParamRange {
     let holds = |range: &ParamRange| inside.iter().all(|&value| range.contains(value));
     let listed = spec.options.ranges.iter().copied().find(holds);
-    Some(listed.unwrap_or(ParamRange::new(spec.min, spec.max)))
+    listed.unwrap_or(ParamRange::new(spec.min, spec.max))
 }
 
 impl Hierarchy {

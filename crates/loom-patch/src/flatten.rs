@@ -32,6 +32,7 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
+mod control;
 mod displays;
 mod front;
 
@@ -338,7 +339,7 @@ pub struct Flat {
     /// as the surface control spans it (sub-patches.md, Exposing). Not in
     /// the file as such; the loader hands it to
     /// [`Controller::set_limits`].
-    pub limits: BTreeMap<(ModuleId, String), (f32, f32)>,
+    pub limits: Limits,
     /// What flattened differently from the file.
     pub warnings: Vec<LoadWarning>,
     /// The top-level Transport, if the file has one.
@@ -413,7 +414,7 @@ struct Inner {
     /// to the flat graph.
     shown: BTreeSet<ItemRef>,
     /// Flat parameter to the range MIDI sweeps on it. See [`Flat::limits`].
-    limits: BTreeMap<(ModuleId, String), (f32, f32)>,
+    limits: Limits,
     /// See [`Flat::followers`].
     followers: BTreeMap<(ModuleId, String), Vec<(ModuleId, String)>>,
     /// See [`Flat::copies`].
@@ -457,7 +458,12 @@ struct Context<'a> {
     /// What a `seed` parameter gains in the copy being flattened: 0 in
     /// copy 0 of every stack (sub-patches.md, Copies in the editor).
     seed_offset: u32,
+    /// The parameters the file saves a control range for.
+    saved_ranges: BTreeSet<(ModuleId, String)>,
 }
+
+/// The range a surface gives each flat parameter it narrows.
+pub type Limits = BTreeMap<(ModuleId, String), (f32, f32)>;
 
 /// A module of one level, sorted into what flattening does with it.
 enum Member {
@@ -511,8 +517,10 @@ impl Patch {
             in_copy: 0,
             seed_offset: 0,
             seed_stride: 1,
+            saved_ranges: BTreeSet::new(),
         };
-        let inner = flatten_level(&mut ctx, self.level(), &ModulePath(Vec::new()), None)?;
+        let mut inner = flatten_level(&mut ctx, self.level(), &ModulePath(Vec::new()), None)?;
+        control::hold_limits(&mut inner.modules, &inner.limits, &ctx.saved_ranges);
         let mut warnings = ctx.warnings;
         warnings.extend(self.refused_data());
         if !ctx.unknown_kinds.is_empty() {
@@ -818,6 +826,8 @@ fn flatten_level(
             } else {
                 ctx.ids.id_of(&path.child(module.id))?
             };
+            let saved = module.ranges.keys().map(|param| (id, param.clone()));
+            ctx.saved_ranges.extend(saved);
             Member::Module(id, resolved)
         };
         members.insert(module.id, member);
@@ -1180,7 +1190,7 @@ fn flatten_instance(ctx: &mut Context<'_>, module: &PatchModule, path: &ModulePa
     // The instance's values, written into the definition's modules before
     // they are resolved, clamped to the exposed range. A saved control
     // range on that parameter is dropped, so the loader picks one that
-    // holds the value (control-ranges.md, rule 7).
+    // holds the value and the narrower range (control-ranges.md, rule 7).
     let mut modules = definition.modules.clone();
     let mut member = None;
     for (name, &value) in &module.params {

@@ -49,6 +49,7 @@ mod panels;
 pub use panels::PANEL_FULL;
 mod query;
 mod range;
+pub(crate) use range::smallest_holding;
 pub use range::{ClearedRange, ItemRange, RangeChange, RangeRefusal};
 mod read;
 mod rename;
