@@ -638,13 +638,15 @@ fn a_definition_that_comes_in_keeps_its_ranges() {
     inside.get_mut("voice").unwrap().exposed[0].range = Some((5000.0, 9000.0));
     inside.get_mut("filter").unwrap().exposed[0].range = Some((200.0, 800.0));
     let removed = hierarchy.remove(parts.controller.graph(), ModuleId(2));
-    let voice = inside["voice"].clone();
+    // Its own key is free, so it takes that one again.
+    let voice = inside.remove("voice").unwrap();
     let level = ModulePath::root();
     let inserted = hierarchy
         .insert_definition(&mut parts.controller, &level, voice, inside, None, None, Vec::new())
         .unwrap();
     hierarchy.sync_without(&mut parts.controller, &removed.modules).unwrap();
     let path = hierarchy.path_of(inserted.instance);
+    assert_eq!(hierarchy.instances[&path].key, "voice");
     assert_eq!(range_of(&hierarchy, &path, "cutoff"), Some((5000.0, 9000.0)));
     assert!(cleared(&mut hierarchy).is_empty());
 }

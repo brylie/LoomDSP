@@ -98,6 +98,13 @@ pub(super) struct RangeNotes {
     apart: BTreeMap<Option<String>, KnownItems>,
 }
 
+impl RangeNotes {
+    /// Takes the definition `key` as one that has just come, with its ranges.
+    pub(super) fn arrived(&mut self, key: &str) {
+        self.apart.remove(&Some(key.to_string()));
+    }
+}
+
 impl PartialEq for RangeNotes {
     fn eq(&self, _: &Self) -> bool {
         true

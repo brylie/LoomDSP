@@ -213,6 +213,7 @@ impl Hierarchy {
             }
             // The notes say what its panel had no room for.
             self.panel_notes.arrived(&instance.key);
+            self.range_notes.arrived(&instance.key);
             let Some(definition) = temp.subpatches.get(&instance.key) else {
                 continue;
             };
