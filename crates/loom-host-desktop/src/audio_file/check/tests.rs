@@ -233,3 +233,42 @@ fn a_panic_is_no_whole_file() {
     let dir = folder(&flac(8_000, 8));
     assert!(check.is_whole(dir.path(), "Song.audio/a.flac"));
 }
+
+/// A whole file counts as whole only while it is as it was when the check read it.
+#[test]
+fn a_file_that_changes_is_whole_no_more() {
+    let dir = folder(&flac(8_000, 8));
+    let path = dir.path().join("Song.audio/a.flac");
+    fs::write(dir.path().join("Song.audio/b.flac"), "fLaC").unwrap();
+    let found = WholeAudio::default();
+    let mut check = AudioCheck::filling(found.clone(), || false);
+    assert!(!found.is_whole_still(dir.path(), "Song.audio/a.flac"), "not seen");
+    assert!(check.is_whole(dir.path(), "Song.audio/a.flac"));
+    assert!(!check.is_whole(dir.path(), "Song.audio/b.flac"));
+    let is_whole = || found.is_whole_still(dir.path(), "Song.audio/a.flac");
+    assert!(is_whole());
+    assert!(!found.is_whole_still(dir.path(), "Song.audio/b.flac"));
+
+    let bytes = fs::read(&path).unwrap();
+    let time = fs::metadata(&path).unwrap().modified().unwrap();
+    let set_time = |time| {
+        fs::File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_modified(time)
+            .unwrap()
+    };
+    set_time(time + std::time::Duration::from_secs(10));
+    assert!(!is_whole(), "another time");
+    set_time(time);
+    assert!(is_whole());
+    fs::write(&path, flac(8_000, 9)).unwrap();
+    set_time(time);
+    assert!(!is_whole(), "another size");
+    fs::write(&path, bytes).unwrap();
+    set_time(time);
+    assert!(is_whole());
+    fs::remove_file(&path).unwrap();
+    assert!(!is_whole(), "gone");
+}

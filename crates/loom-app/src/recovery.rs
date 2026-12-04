@@ -348,6 +348,11 @@ pub struct Startup {
 /// Opens this run's session folder under `root` and looks for orphans
 /// (autosave.md, How the app knows the last run crashed). The recovery copy gets
 /// its audio from the bytes in `encoded`, where they are there.
+///
+/// # Errors
+///
+/// When the folder cannot be made, locked, or read, or the thread that writes does
+/// not start. Then there is no recovery copy in this run.
 pub fn start(root: &Path, encoded: &EncodedAudio) -> Result<Startup, String> {
     start_with(root, writer(encoded.clone()))
 }

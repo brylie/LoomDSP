@@ -484,3 +484,22 @@ fn a_load_stops_wherever_it_asks() {
         }
     }
 }
+
+/// A file has a digest only when the slot keeps all of it, also when what it leaves out
+/// is less than a frame and is not said.
+#[test]
+fn only_a_file_kept_whole_has_a_digest() {
+    let dir = TempDir::new("audio-file");
+    fs::create_dir(dir.path().join("Song.audio")).unwrap();
+    let path = dir.path().join("Song.audio/a-6-audio.1.flac");
+    let digest = |frames: usize, frame_length| {
+        write_flac(&path, 48_000, &vec![256; frames]);
+        let file = named(dir.path(), "Song.audio/a-6-audio.1.flac");
+        let loaded = load_named(&file, &load_for(slot(1, 2.0, frame_length), 48_000.0)).unwrap();
+        assert!(loaded.changes.texts().is_empty());
+        loaded.digest.is_some()
+    };
+    assert!(digest(2_048, Some(2_048)));
+    assert!(!digest(2_050, Some(2_048)));
+    assert!(digest(2_050, None));
+}

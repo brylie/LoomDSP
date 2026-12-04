@@ -217,7 +217,7 @@ If `file` no longer exists, the question adds: `"drone.ron" no longer exists.` R
 
 Deleting the copy when the patch becomes saved goes through the same writer, in order with the writes. *Why:* a delete must never overtake a write that was sent before it.
 
-Save, Open, and New stay on the UI thread as today ([files.md](files.md)). Only recovery writes use the writer thread.
+Save, Open, and New end on the UI thread ([files.md](files.md)). Work on audio before that has other threads: the [audio of a save](module-data.md#saving) is made and written there, and an Open can wait for the check of [whole files](module-data.md#whole-files). Only recovery writes use the writer thread.
 
 ### When a write fails
 

@@ -2,29 +2,48 @@
 //! (`docs/design/module-data.md`, Whole files).
 
 use super::decode::{Formats, Reader, Stoppable};
-use super::{LoadError, MAX_BYTES, Room, check_claim, guarded, open_named};
+use super::{LoadError, MAX_BYTES, Room, Stamp, check_claim, guarded, open_named};
 use std::collections::HashMap;
 use std::io::{BufReader, Read, Seek};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
-/// Which audio files a check found whole, by folder and name. The check fills it
-/// in as it goes, and another thread can read it meanwhile. A clone is the same
+/// What was found of the files of a check, by folder and name.
+type Found = HashMap<(PathBuf, String), Option<Stamp>>;
+
+/// Which audio files a check found whole, and what they were then. The check fills
+/// it in as it goes, and another thread can read it meanwhile. A clone is the same
 /// list.
 #[derive(Debug, Clone, Default)]
-pub struct WholeAudio(Arc<Mutex<HashMap<(PathBuf, String), bool>>>);
+pub struct WholeAudio(Arc<Mutex<Found>>);
 
 impl WholeAudio {
     /// What the check found of the file `reference` names in `base`. `None` when
     /// it did not see it.
     pub fn get(&self, base: &Path, reference: &str) -> Option<bool> {
+        self.found(base, reference).map(|stamp| stamp.is_some())
+    }
+
+    /// Whether the check found the file `reference` names in `base` whole, and it is
+    /// there as it was then. This reads what the disk says of the file, and none of
+    /// its audio.
+    pub fn is_whole_still(&self, base: &Path, reference: &str) -> bool {
+        let Some(Some(then)) = self.found(base, reference) else {
+            return false;
+        };
+        let now = open_named(base, reference).and_then(|(_, file)| Ok(file.metadata()?));
+        now.is_ok_and(|now| Stamp::of(&now) == Some(then))
+    }
+
+    /// What was noted of a file.
+    fn found(&self, base: &Path, reference: &str) -> Option<Option<Stamp>> {
         let name = (base.to_path_buf(), reference.to_string());
         let found = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         found.get(&name).copied()
     }
 
-    /// Notes what was found.
-    fn note(&self, base: &Path, reference: &str, whole: bool) {
+    /// Notes what was found: what a whole file was as it was read.
+    fn note(&self, base: &Path, reference: &str, whole: Option<Stamp>) {
         let name = (base.to_path_buf(), reference.to_string());
         let mut found = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         found.insert(name, whole);
@@ -97,13 +116,16 @@ impl AudioCheck {
         if let Some(known) = self.found.get(base, reference) {
             return known;
         }
+        let mut stamp = None;
         let whole = self.guarded_check(reference, |check| {
             let (_, file) = open_named(base, reference)?;
-            let size = file.metadata()?.len();
-            check.read_all(BufReader::new(file), size)
+            let facts = file.metadata()?;
+            stamp = Stamp::of(&facts);
+            check.read_all(BufReader::new(file), facts.len())
         });
+        let whole = stamp.filter(|_| whole);
         self.found.note(base, reference, whole);
-        whole
+        whole.is_some()
     }
 
     /// Whether `work` finds the file `what` whole. A panic in it is a no.

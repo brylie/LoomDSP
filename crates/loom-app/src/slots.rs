@@ -310,6 +310,13 @@ impl App {
             return;
         };
         let name = name::shown(&name);
+        // A part that waits for the slot is older than this one, also when this one
+        // cannot be read.
+        let newer = match &to {
+            SwapTarget::Library(part) => Some(part.as_str()),
+            _ => None,
+        };
+        self.checks.drop_swap(slot, newer, whole_audio::CHOSEN);
         let mut notes = Vec::new();
         let file = match &to {
             SwapTarget::Library(path) => match self.rig.library() {
@@ -357,8 +364,6 @@ impl App {
             self.alerts.warn(format!("Cannot swap {name}: {why}"));
             return;
         }
-        // A part that waits for the slot is older than this one.
-        self.checks.drop_swap(slot, None, whole_audio::CHANGED);
         // A fade in progress is finished on the live session first, so a
         // refused swap leaves nothing half done (sub-patches.md, How a swap
         // crossfades, point 5).

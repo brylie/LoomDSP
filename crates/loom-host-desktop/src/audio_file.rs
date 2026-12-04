@@ -464,7 +464,8 @@ fn read_audio(file: &File, path: &Path, load: &Load<'_>, scale: Option<Scale>) -
         to_24_bits: facts.is_wide(),
     };
     drop(reader);
-    let digest = if scale.is_some() && changes.keeps_all() {
+    // Samples past the last whole frame are no change that is said.
+    let digest = if scale.is_some() && frames as u64 == in_file && changes.keeps_all() {
         digesting.finish(file, facts_of_file.len(), stop)?
     } else {
         None

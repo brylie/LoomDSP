@@ -342,17 +342,19 @@ fn work_that_panics_leaves_no_folder() {
         store.encoded.put(audio.source(), Arc::clone(&bytes));
         let work = work(&mut store, &song(&audio), &path, Ready::default());
         let asked = Cell::new(0);
+        let seen = Cell::new(None);
         let folder = dir.path().join("Song.audio");
         let panics = || {
             asked.set(asked.get() + 1);
             if asked.get() == asks {
-                assert_eq!(folder.exists(), made);
+                seen.set(Some(folder.exists()));
                 panic!("a bug")
             }
             false
         };
         let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work.run(&panics)));
         assert!(caught.is_err());
+        assert_eq!(seen.get(), Some(made), "the folder as it stopped");
         assert!(!folder.exists());
     }
 }

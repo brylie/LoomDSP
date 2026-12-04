@@ -329,6 +329,130 @@ fn a_check_that_does_not_end_is_not_waited_for() {
     drop(held);
 }
 
+/// Whether the `Sampler` in the patch is the one of the library: only that has audio.
+fn has_audio(app: &App) -> bool {
+    let insides = app.current_patch().subpatches.into_values();
+    insides
+        .flat_map(|inside| inside.modules)
+        .any(|module| !module.data.is_empty())
+}
+
+/// A library part whose check does not end goes in after 30 seconds too, with the
+/// stored copy of what it links.
+#[test]
+fn a_part_is_not_waited_for_either() {
+    for ends in [true, false] {
+        let (_dir, app) = slot_library("whole-limit-part");
+        let mut ui = Ui::with_app(app);
+        let held = hold_work();
+        swap(ui.app_mut(), part("Part"));
+        ui.deliver(AppMessage::Tick);
+        ui.wake_after(Duration::from_millis(29_900));
+        assert_eq!(ui.app().current_patch().subpatches.len(), 0);
+        if ends {
+            ui.run_held_work(0);
+        } else {
+            ui.wake_after(Duration::from_millis(200));
+        }
+        assert_eq!(ui.app().current_patch().subpatches.len(), 2);
+        assert_eq!(has_audio(ui.app()), ends);
+        let status = ui.app().alerts.status();
+        assert_eq!(status.contains("missing or damaged"), !ends, "{status}");
+        drop(held);
+    }
+}
+
+/// What a check finds after its 30 seconds is not used, also when a question keeps
+/// what waits for longer.
+#[test]
+fn what_is_found_after_the_limit_is_not_used() {
+    for late in [false, true] {
+        let dir = library("whole-late");
+        let mut app = empty_app(&dir);
+        edit(&mut app);
+        let mut ui = Ui::with_app(app);
+        let held = hold_work();
+        insert(ui.app_mut(), &dir);
+        ui.deliver(AppMessage::Tick);
+        ui.app_mut().after_discard(AfterDiscard::New);
+        if late {
+            ui.wake_after(Duration::from_millis(30_100));
+        }
+        ui.run_held_work(0);
+        assert_eq!(tiles(ui.app(), &ModulePath::root()), 0);
+        answer(ui.app_mut(), Answer::Cancel);
+        assert_eq!(tiles(ui.app(), &ModulePath::root()), 1);
+        assert_eq!(has_audio(ui.app()), !late);
+        drop(held);
+    }
+}
+
+/// The list that goes on at the limit is its own: a check that is in the middle of a
+/// file then cannot add to it, and is told to stop.
+#[test]
+fn the_limit_takes_what_was_found() {
+    let dir = library("whole-limit-list");
+    let mut app = empty_app(&dir);
+    let held = hold_work();
+    open(&mut app, &dir);
+    let waiting = app.checks.open.as_ref().unwrap();
+    let (id, found, stop) = (waiting.id, waiting.found.clone(), Arc::clone(&waiting.stop));
+    app.audio_check_limit(id);
+    assert!(stop.load(Ordering::Relaxed));
+    let file = "Sampler.audio/a-1-audio.1.flac";
+    assert!(AudioCheck::filling(found.clone(), || false).is_whole(&dir.0, file));
+    assert_eq!(found.get(&dir.0, file), Some(true));
+    assert_eq!(app.checks.open.as_ref().unwrap().found.get(&dir.0, file), None);
+    drop(held);
+}
+
+/// A file that goes, or becomes another, while the player is asked about unsaved
+/// changes does not count as whole. One that is as it was does, and is not read again.
+#[test]
+fn a_file_changed_since_its_check_is_not_whole() {
+    for change in ["none", "gone", "another"] {
+        let dir = library("whole-changed");
+        let file = dir.join("Sampler.audio/a-1-audio.1.flac");
+        let mut app = empty_app(&dir);
+        let held = hold_work();
+        open(&mut app, &dir);
+        edit(&mut app);
+        assert!(app.run_held_work(0));
+        match change {
+            "gone" => std::fs::remove_file(&file).unwrap(),
+            "another" => std::fs::write(&file, "fLaC").unwrap(),
+            _ => {}
+        }
+        answer(&mut app, Answer::DontSave);
+        assert!(is_open(&app, &dir), "{}", app.alerts.status());
+        let notes = app.session.document.load_notes();
+        let missing = notes.iter().any(|note| note.to_string().contains("missing or damaged"));
+        assert_eq!(missing, change != "none", "{notes:?}");
+        assert_eq!(has_audio(&app), change == "none");
+        drop(held);
+    }
+}
+
+/// Autosave looks again after an item or a part that waited goes in.
+#[test]
+fn what_goes_in_late_is_autosaved() {
+    for is_part in [false, true] {
+        let (dir, mut app) = slot_library("whole-autosave");
+        let held = hold_work();
+        if is_part {
+            swap(&mut app, part("Part"));
+        } else {
+            insert(&mut app, &dir);
+        }
+        app.session.document.settle();
+        let before = app.current_patch();
+        assert!(app.run_held_work(0));
+        assert_ne!(app.current_patch(), before);
+        assert!(!app.session.document.is_settled());
+        drop(held);
+    }
+}
+
 /// An added item waits for the check, then for a drag to end.
 #[test]
 fn an_added_item_waits_for_the_check_and_a_drag() {
@@ -616,7 +740,7 @@ fn a_driven_run_waits_no_longer_either() {
         terminal::fake::take(),
         [
             "loom-app: Checking Linked.ron",
-            "loom-app: Linked.ron: its library items were not checked in 30 seconds. Where that is so, the stored copy is used.",
+            "loom-app: Linked.ron: its library items were not checked in 0 seconds. Where that is so, the stored copy is used.",
         ]
     );
     drop(go_on);
@@ -626,6 +750,22 @@ fn a_driven_run_waits_no_longer_either() {
         None,
         "a list of its own"
     );
+}
+
+/// A driven run says it when a check did not start, and how long it waited for one
+/// that did not end.
+#[test]
+fn a_driven_run_says_why_it_goes_on() {
+    let line = |started, ended| unchecked_line("Song.ron", started, || ended, LIMIT);
+    assert_eq!(
+        line(false, true).as_deref(),
+        Some("Song.ron: its library items were not checked. The stored copies are used.")
+    );
+    assert_eq!(
+        line(true, false).as_deref(),
+        Some("Song.ron: its library items were not checked in 30 seconds. Where that is so, the stored copy is used.")
+    );
+    assert_eq!(line(true, true), None);
 }
 
 /// A patch whose stored copy does not load waits for its check too, as the library may
@@ -713,7 +853,7 @@ fn part(name: &str) -> SwapTarget {
 #[test]
 fn a_newer_choice_for_a_slot_wins() {
     let sine = || SwapTarget::Module("loom.osc.sine@1".to_string());
-    let dropped = "Part was not put in: its slot was changed meanwhile.";
+    let dropped = "Part was not put in: another choice was made for its slot.";
     for newer in [sine(), SwapTarget::Empty] {
         let (_dir, mut app) = slot_library("whole-newer-part");
         let held = hold_work();
@@ -737,6 +877,28 @@ fn a_newer_choice_for_a_slot_wins() {
     assert_eq!(app.checks.parts.len(), 1);
     while app.run_held_work(0) {}
     assert_eq!(app.current_patch().subpatches.len(), 2, "{}", app.alerts.status());
+    drop(held);
+
+    let (dir, mut app) = slot_library("whole-newer-unread");
+    let held = hold_work();
+    swap(&mut app, part("Part"));
+    swap(&mut app, part("None"));
+    let status = app.alerts.status();
+    assert!(status.starts_with("Cannot swap"), "{status}");
+    assert!(status.ends_with(dropped), "{status}");
+    let before = app.current_patch();
+    app.run_held_work(0);
+    assert_eq!(app.current_patch(), before, "the newer one could not be read");
+    // The same one again is not said.
+    swap(&mut app, part("Part"));
+    std::fs::remove_file(dir.join("Part.ron")).unwrap();
+    swap(&mut app, part("Part"));
+    let status = app.alerts.status();
+    assert!(
+        status.starts_with("Cannot swap") && !status.contains("not put in"),
+        "{status}"
+    );
+    assert!(app.checks.parts.is_empty());
     drop(held);
 
     let (_dir, mut app) = slot_library("whole-newer-dissolve");

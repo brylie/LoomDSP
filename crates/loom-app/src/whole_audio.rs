@@ -29,7 +29,7 @@ const LIMIT: Duration = Duration::from_secs(30);
 /// What a check reads, as a report of a bug in it says.
 const CHECKED: &str = "the audio of a patch";
 /// Why a part did not go in, when the player chose another for its slot.
-pub(crate) const CHANGED: &str = "its slot was changed meanwhile";
+pub(crate) const CHOSEN: &str = "another choice was made for its slot";
 /// The answer to a command whose open did not happen.
 const DROPPED: &str = "the open was dropped for something newer";
 /// Most checks that run at a time. One that does not end, as on a disk that does
@@ -46,13 +46,14 @@ pub(crate) struct CheckedLibrary {
 }
 
 impl CheckedLibrary {
-    /// Of what a check `found`. A file that it did not see is not whole. Without
+    /// Of what a check `found`. A file that it did not see is not whole, and neither
+    /// is one that is gone or changed since. Without
     /// one, [`CheckedLibrary::needs_check`] says whether one is needed.
     pub(crate) fn new(library: RigLibrary, found: Option<WholeAudio>) -> Self {
         let unseen = Rc::new(Cell::new(false));
         let saw = Rc::clone(&unseen);
         let ask = move |base: &Path, file: &str| match &found {
-            Some(found) => found.get(base, file).unwrap_or(false),
+            Some(found) => found.is_whole_still(base, file),
             None => {
                 saw.set(true);
                 false
@@ -316,7 +317,8 @@ pub(crate) fn check_now(file: &Path, library: RigLibrary, test_modules: bool) ->
 }
 
 /// What `work` finds of the patch `file` within `limit`, on a thread of its own. A
-/// line says what is waited for, and another one that it was not.
+/// line says what is waited for, and another one that it was not, or that it did not
+/// start.
 fn check_by(file: &Path, limit: Duration, work: impl FnOnce(AudioCheck) + Send + 'static) -> WholeAudio {
     let name = name::shown(&files::display_name(Some(file)));
     terminal::line(&format!("Checking {name}"));
@@ -335,14 +337,27 @@ fn check_by(file: &Path, limit: Duration, work: impl FnOnce(AudioCheck) + Send +
         });
         let _ = end.send(());
     });
-    if started.is_err() || ended.recv_timeout(limit).is_err() {
+    if let Some(line) = unchecked_line(&name, started.is_ok(), || ended.recv_timeout(limit).is_ok(), limit) {
         stop.store(true, Ordering::Relaxed);
-        terminal::line(&format!(
-            "{name}: its library items were not checked in {} seconds. Where that is so, the stored copy is used.",
-            LIMIT.as_secs()
-        ));
+        terminal::line(&line);
     }
     found.so_far()
+}
+
+/// What is said of a check of the patch `name` that was not `started`, or has not
+/// `ended` in the time of `limit`.
+fn unchecked_line(name: &str, started: bool, ended: impl FnOnce() -> bool, limit: Duration) -> Option<String> {
+    if !started {
+        return Some(format!(
+            "{name}: its library items were not checked. The stored copies are used."
+        ));
+    }
+    (!ended()).then(|| {
+        let seconds = limit.as_secs();
+        format!(
+            "{name}: its library items were not checked in {seconds} seconds. Where that is so, the stored copy is used."
+        )
+    })
 }
 
 impl App {
@@ -364,7 +379,7 @@ impl App {
                 // A Quit that waits is older.
                 self.take_back_quit();
             }
-            Request::Swap { slot, part, .. } => self.checks.drop_swap(*slot, Some(part), CHANGED),
+            Request::Swap { slot, part, .. } => self.checks.drop_swap(*slot, Some(part), CHOSEN),
             Request::Insert { .. } => {}
         }
         self.alerts.announce(format!("Checking {}", request.name()));
@@ -455,7 +470,7 @@ impl App {
                 session, files, found, ..
             } = restored;
             if session == self.session.id {
-                let whole = files.iter().all(|(base, file)| found.get(base, file) == Some(true));
+                let whole = files.iter().all(|(base, file)| found.is_whole_still(base, file));
                 self.session.audio.store.checked(whole);
                 self.run_files.orphan_checked();
                 self.autosave(Instant::now());
@@ -474,10 +489,12 @@ impl App {
         })
     }
 
-    /// What waits for the check `id` waits no longer.
+    /// What waits for the check `id` waits no longer, and takes what was found by now.
     pub(crate) fn audio_check_limit(&mut self, id: u64) {
         if let Some(waiting) = self.checks.waiting().find(|waiting| waiting.id == id) {
             waiting.ready = true;
+            waiting.found = waiting.found.so_far();
+            waiting.stop.store(true, Ordering::Relaxed);
         }
     }
 
@@ -528,6 +545,8 @@ impl App {
                 _ => self.alerts.warn(gone),
             }
             self.checks.again = false;
+            // No message of the player's says so.
+            self.session.document.may_have_changed();
         }
     }
 
