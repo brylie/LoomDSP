@@ -559,6 +559,14 @@ crate::group! {
         /// The two equal sides of the filled arrow on that outline's
         /// top-left corner, which points into the place.
         drop_arrow: Size,
+        /// The ring in the panel's fill round that outline's arrow: the
+        /// width of a line on the arrow's edge, under it, so half of it
+        /// shows outside. The arrow then reads where it crosses another
+        /// line in the outline's colour, such as the ghost's dashes.
+        drop_ring: Stroke,
+        /// How far outside an item that is exposed already its outline
+        /// sits, so it never lands on the item's selected edge.
+        drop_clear: Spacing,
         /// The opacity of the dragged control's ghost: its fill, under its
         /// dashed outline and its label.
         ghost: Ratio,

@@ -7,14 +7,14 @@
 
 use super::Wanted;
 use crate::App;
-use loom_ui_core::Cursor;
+use loom_ui_core::{Cursor, Platform};
 
 /// The hover text's last line on a control that a drag with the key takes
-/// to the panel, while the pane is open.
-pub(crate) const EXPOSE_TIP: &str = if cfg!(target_os = "macos") {
-    "Cmd-drag to the panel to expose it."
-} else {
-    "Ctrl-drag to the panel to expose it."
+/// to the panel, while the pane is open. It names the key the drag takes,
+/// from the same place the key is read.
+pub(crate) const EXPOSE_TIP: &str = match Platform::current() {
+    Platform::Mac => "Cmd-drag to the panel to expose it.",
+    Platform::Other => "Ctrl-drag to the panel to expose it.",
 };
 
 impl App {

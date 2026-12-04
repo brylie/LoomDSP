@@ -33,6 +33,9 @@ pub(crate) struct Shown {
     /// The place a drop takes, or `None` where nothing fits or the pointer
     /// is off the pane.
     place: Option<Area>,
+    /// True when the place is that of an item exposed already, whose
+    /// outline sits outside it.
+    already: bool,
 }
 
 /// The marks of an expose drag, in the window's logical pixels, as the
@@ -101,6 +104,7 @@ impl App {
                     label,
                     asked: cell.map(|cell| asked(cell, size)),
                     place: place.map(|landing| landing.place),
+                    already: false,
                 })
             }
         }
@@ -120,6 +124,7 @@ impl App {
             label: name.clone(),
             asked: None,
             place: over.then_some(area),
+            already: true,
         })
     }
 
@@ -148,11 +153,19 @@ impl App {
             let origin = tile.panel_origin();
             let world = Point::new(origin.x + area.x as f32 * GRID, origin.y + area.y as f32 * GRID);
             let screen = view.camera.to_screen(world);
+            let rect = Rect::new(
+                Point::new(view.bounds.x + screen.x, view.bounds.y + screen.y),
+                size(area.w, area.h),
+            );
+            // Round an item exposed already, the outline keeps off its
+            // selected edge, whether it is selected or not.
+            let edit = &crate::canvas::canvas_style().canvas.panel_edit;
             Place {
-                rect: Rect::new(
-                    Point::new(view.bounds.x + screen.x, view.bounds.y + screen.y),
-                    size(area.w, area.h),
-                ),
+                rect: if shown.already {
+                    rect.expand(edit.drop_clear)
+                } else {
+                    rect
+                },
                 clip: view.bounds,
             }
         });
@@ -235,7 +248,7 @@ pub(crate) fn paint_drop(marks: &DropMarks, painter: &mut dyn Painter) {
         });
         let (stroke, fill) = style.icons.drop_arrow;
         let side = edit.drop_arrow;
-        painter.icon(&IconRun {
+        let arrow = IconRun {
             icon: VectorIcon { stroke, fill },
             grid: loom_style::Icons::GRID,
             rect: Rect::new(
@@ -245,7 +258,16 @@ pub(crate) fn paint_drop(marks: &DropMarks, painter: &mut dyn Painter) {
             stroke: style.icons.stroke,
             colour: edge,
             clip: place.clip,
+        };
+        // Its ring first: the arrow's shape in the panel's fill with a line
+        // on its edge, so the ghost's dashes never touch the arrow.
+        painter.icon(&IconRun {
+            icon: VectorIcon { stroke: fill, fill },
+            stroke: edit.drop_ring,
+            colour: style.surfaces.tile,
+            ..arrow
         });
+        painter.icon(&arrow);
         painter.end_layer();
     }
 }

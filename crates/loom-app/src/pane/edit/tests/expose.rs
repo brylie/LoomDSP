@@ -898,7 +898,7 @@ fn the_ghost_follows_the_zoom_and_the_outline_does_not() {
 
 /// The ghost is painted first and the outline over it, so the ghost
 /// never hides the outline, and the arrow sits on the outline's top-left
-/// corner, outside it.
+/// corner, outside it, on a ring in the panel's fill.
 #[test]
 fn the_outline_and_its_arrow_are_painted_over_the_ghost() {
     let mut ui = open(&with_panel(&patch(false), PANEL));
@@ -913,16 +913,34 @@ fn the_outline_and_its_arrow_are_painted_over_the_ghost() {
     let at = |find: &dyn Fn(&Painted) -> bool| recorder.painted.iter().position(find).expect("painted");
     let label_at = at(&|painted| painted.as_text() == Some(label.as_str()));
     let outline_at = at(&|painted| matches!(painted, Painted::Quad(quad) if quad.border_width > 0.0));
-    let arrow_at = at(&|painted| matches!(painted, Painted::Icon(_)));
-    assert!(label_at < outline_at && outline_at < arrow_at, "{:?}", recorder.painted);
-    let Painted::Icon(arrow) = &recorder.painted[arrow_at] else {
-        unreachable!("found as an icon")
+    let icons: Vec<usize> = (recorder.painted.iter().enumerate())
+        .filter(|(_, painted)| matches!(painted, Painted::Icon(_)))
+        .map(|(at, _)| at)
+        .collect();
+    let [ring_at, arrow_at] = icons[..] else {
+        panic!("a ring and an arrow: {:?}", recorder.painted)
+    };
+    assert!(
+        label_at < outline_at && outline_at < ring_at && ring_at < arrow_at,
+        "{:?}",
+        recorder.painted
+    );
+    let (Painted::Icon(ring), Painted::Icon(arrow)) = (&recorder.painted[ring_at], &recorder.painted[arrow_at]) else {
+        unreachable!("found as icons")
     };
     assert_eq!(
         (arrow.rect.x + arrow.rect.width, arrow.rect.y + arrow.rect.height),
         (place.x, place.y),
         "the arrow's point is on the corner"
     );
+    // The ring is the arrow's own shape in the panel's fill, with a line on
+    // its edge, so the ghost's dashes never touch the arrow.
+    let style = crate::canvas::canvas_style();
+    assert_eq!(ring.rect, arrow.rect);
+    assert_eq!(ring.colour, style.surfaces.tile);
+    assert_eq!(ring.stroke, style.canvas.panel_edit.drop_ring);
+    assert_eq!((ring.icon.stroke, ring.icon.fill), (arrow.icon.fill, arrow.icon.fill));
+    assert_ne!(ring.icon.fill, "", "the arrow is a filled shape");
     drop_at(&mut ui, to);
 }
 
@@ -950,15 +968,29 @@ fn where_nothing_fits_there_is_no_outline_and_the_pointer_says_so() {
 
 /// Over a knob that is exposed already, the outline is round its widget,
 /// where the drop puts the focus, and the pointer is not the not-allowed
-/// one.
+/// one. The outline sits `drop_clear` outside the widget, so it never lands
+/// on the widget's selected edge.
 #[test]
 fn over_an_exposed_knob_the_outline_is_round_its_widget() {
     let mut ui = open(&patch(false));
     let knob = exposed_knob(&mut ui, "Cutoff");
     let to = in_pane(&mut ui, (1.0, 1.0));
     begin_drag(&mut ui, knob, to);
-    let outline = whole(outlined(&mut ui).expect("an outline"));
-    assert_eq!(Some(outline), on_panel(&ui, "Cutoff"));
+    let (x, y, w, h) = on_panel(&ui, "Cutoff").expect("its widget");
+    let corner = in_pane(&mut ui, (x as f32, y as f32));
+    let unit = loom_canvas::GRID * ui.pane().expect("the pane").camera.zoom;
+    let widget = loom_ui_core::Rect::new(corner, loom_ui_core::Size::new(w as f32 * unit, h as f32 * unit));
+    let clear = crate::canvas::canvas_style().canvas.panel_edit.drop_clear;
+    let place = ui.app().drop_marks().place.expect("an outline").rect;
+    let want = widget.expand(clear);
+    for (got, want) in [
+        (place.x, want.x),
+        (place.y, want.y),
+        (place.width, want.width),
+        (place.height, want.height),
+    ] {
+        assert!((got - want).abs() < 1e-3, "{place:?} is {want:?}");
+    }
     assert_ne!(ui.runtime().cursor(), Some(Cursor::NotAllowed));
     drop_at(&mut ui, to);
 }
@@ -1083,6 +1115,7 @@ fn the_hint_never_replaces_a_warning() {
     let (knob, _) = free_knob(&mut ui);
     ui.app_mut().alerts.warn("The device stopped");
     hold_for_hint(&mut ui, knob);
+    assert!(ui.app().alerts.expose_hint.is_some(), "the hint is there");
     assert_eq!(status(&ui), "The device stopped");
 }
 

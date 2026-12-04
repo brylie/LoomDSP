@@ -211,6 +211,8 @@ pub(crate) const CANVAS: Canvas = Canvas {
         margin: 14.0,
         drop: 2.0,
         drop_arrow: 12.0,
+        drop_ring: 2.0,
+        drop_clear: 3.0,
         ghost: 0.6,
     },
     row_focus_radius: 3.0,
