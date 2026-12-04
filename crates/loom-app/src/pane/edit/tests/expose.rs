@@ -436,3 +436,110 @@ fn a_value_turned_during_the_drag_does_not_end_it() {
     let _ = ui.hold(Modifiers::NONE);
     assert!(on_panel(&ui, &label).is_some(), "{label} is exposed: {}", status(&ui));
 }
+
+/// The front panel's size, in grid units.
+fn panel_size(ui: &Ui) -> (i64, i64) {
+    let session = &ui.app().session;
+    let arranging = (session
+        .hierarchy
+        .arranging(session.controller.graph(), &ModulePath::root()))
+    .expect("the front panel");
+    arranging.panel().size
+}
+
+/// The index of the widget of tile `module` that shows parameter `param`.
+fn widget_of(ui: &Ui, module: u32, param: &str) -> usize {
+    (ui.app().session.controller.graph().node(ModuleId(module)))
+        .and_then(|node| node.descriptor.panel.widgets.iter().position(|w| w.binds(param)))
+        .expect("the widget")
+}
+
+/// Sends what the canvas sends for a drag of `widgets` of tile `module`
+/// that is let go at `at`.
+fn canvas_drop(ui: &mut Ui, module: u32, widgets: &[usize], at: Point) {
+    let widgets = widgets.to_vec();
+    let drag = CanvasEvent::ExposeDrag {
+        module,
+        widgets: widgets.clone(),
+        at: Some(at),
+    };
+    ui.send(Message::Canvas(drag));
+    ui.send(Message::Canvas(CanvasEvent::ExposeDrop {
+        module,
+        widgets,
+        at: Some(at),
+    }));
+    let _ = ui.redraw();
+}
+
+/// A wide widget dropped on the panel's corner is moved inside the panel
+/// first: the panel keeps its size, and both values lie inside it.
+#[test]
+fn a_wide_widget_dropped_on_the_corner_is_moved_inside() {
+    let mut ui = open(&with_panel(&with_random(), PANEL));
+    let size = panel_size(&ui);
+    let from = range_widget(&mut ui);
+    let corner = in_pane(&mut ui, (size.0 as f32 - 0.2, size.1 as f32 - 0.2));
+    key_drag(&mut ui, from, corner);
+    assert_eq!(panel_size(&ui), size, "the panel did not grow");
+    for name in ["Low", "High"] {
+        let (x, y, w, h) = on_panel(&ui, name).expect("exposed");
+        assert!(
+            x + w <= size.0 && y + h <= size.1,
+            "{name} at {:?} in {size:?}",
+            (x, y, w, h)
+        );
+    }
+}
+
+/// A drop on the pane's header, above its panel, adds nothing and says
+/// so, as a drop outside the pane does.
+#[test]
+fn a_drop_on_the_panes_header_adds_nothing() {
+    let mut ui = open(&patch(false));
+    let (knob, label) = free_knob(&mut ui);
+    let bounds = ui.pane().expect("the pane is open").bounds;
+    let header = Point::new(bounds.x + bounds.width / 2.0, bounds.y - 8.0);
+    key_drag(&mut ui, knob, header);
+    assert_eq!(on_panel(&ui, &label), None);
+    assert_eq!(status(&ui), NOT_ADDED);
+}
+
+/// A face handle's two twins go in as one block, side by side, in one
+/// step, as a widget of two values does.
+#[test]
+fn a_handles_twins_go_in_side_by_side_in_one_step() {
+    let mut ui = open(&patch(true));
+    let twins = [widget_of(&ui, SVF, "cutoff"), widget_of(&ui, SVF, "resonance")];
+    let steps_before = steps(&ui);
+    let to = in_pane(&mut ui, (6.0, 3.0));
+    canvas_drop(&mut ui, SVF, &twins, to);
+    assert_eq!(steps(&ui), steps_before + 1);
+    let cutoff = on_panel(&ui, "Cutoff").expect("Cutoff is exposed");
+    let resonance = on_panel(&ui, "Resonance").expect("Resonance is exposed");
+    assert_eq!(cutoff.1, resonance.1, "on one row");
+    assert_eq!(cutoff.0 + cutoff.2, resonance.0, "side by side");
+}
+
+/// Where one twin is exposed already, only the other is added, and the
+/// first does not move.
+#[test]
+fn where_one_twin_is_exposed_only_the_other_is_added() {
+    let text = patch(false).replace(
+        "        Exposed(name: \"Resonance\", module: 2, param: \"resonance\"),\n",
+        "",
+    );
+    let mut ui = open(&text);
+    let twins = [widget_of(&ui, SVF, "cutoff"), widget_of(&ui, SVF, "resonance")];
+    let cutoff = on_panel(&ui, "Cutoff");
+    assert!(cutoff.is_some() && on_panel(&ui, "Resonance").is_none());
+    let to = in_pane(&mut ui, (6.0, 3.0));
+    canvas_drop(&mut ui, SVF, &twins, to);
+    assert_eq!(on_panel(&ui, "Cutoff"), cutoff, "Cutoff stays");
+    assert!(on_panel(&ui, "Resonance").is_some(), "{}", status(&ui));
+    assert!(
+        status(&ui).starts_with("Resonance added to the panel"),
+        "{}",
+        status(&ui)
+    );
+}
