@@ -297,9 +297,29 @@ fn a_range_is_refused() {
     ui.a11y_set_value(&id, "2000");
     type_in(&mut ui, Row::Low, "abc");
     tap(&mut ui, Key::Enter, Modifiers::NONE);
-    assert_eq!(refused(&mut ui, Row::High).as_deref(), Some("Type a number"));
+    // What is no value is marked alone, and the reason under the pair names it.
+    let marked = |ui: &mut Ui| [Row::Low, Row::High].map(|row| refused(ui, row));
+    let why = |text: &str| Some(text.to_string());
+    const LOW: &str = "Low: type a number";
+    assert_eq!(marked(&mut ui), [why(LOW), None]);
+    assert!(ui.text(&format!("Warning: {LOW}")).is_some());
     pick(&mut ui, "Gate, button");
-    assert_eq!(status(&ui), "Type a number. The range stays 200 Hz to 2.0 kHz.");
+    assert_eq!(status(&ui), "Low: type a number. The range stays 200 Hz to 2.0 kHz.");
+    pick(&mut ui, "Cutoff, knob");
+    const HIGH: &str = "High: type a number";
+    type_in(&mut ui, Row::High, "abc");
+    tap(&mut ui, Key::Enter, Modifiers::NONE);
+    assert_eq!(marked(&mut ui), [None, why(HIGH)]);
+    const BOTH: &str = "Low and High: type a number";
+    type_in(&mut ui, Row::Low, "x");
+    tap(&mut ui, Key::Enter, Modifiers::NONE);
+    assert_eq!(marked(&mut ui), [why(BOTH), why(BOTH)]);
+    assert_eq!(ui.runtime().focused(), Some(&field(&ui, Row::Low)));
+    pick(&mut ui, "Gate, button");
+    assert_eq!(
+        status(&ui),
+        "Low and High: type a number. The range stays 200 Hz to 2.0 kHz."
+    );
     pick(&mut ui, "Cutoff, knob");
     let quiet = status(&ui);
     type_in(&mut ui, Row::Low, "9000");

@@ -365,6 +365,7 @@ fn panel_item(rows: &ItemRows, looks: Looks, list_look: SelectStyle) -> Element 
         .key("heading")
         .access(Access::label(rows.heading.clone()));
     let mut parts = vec![heading];
+    let mut lows = None;
     for row in &rows.rows {
         let row = match row {
             ItemRow::Field(row) => row,
@@ -382,8 +383,14 @@ fn panel_item(rows: &ItemRows, looks: Looks, list_look: SelectStyle) -> Element 
         };
         parts.push(Element::text(row.label, style::BODY_TEXT).colour(looks.quiet));
         parts.push(item_field(row, looks));
-        // Low and High are refused together, so their reason is said once.
-        if let Some(reason) = row.error.as_ref().filter(|_| row.row != Row::Low) {
+        // The reason that Low or High is refused, or both are, is said once,
+        // under the pair.
+        if row.row == Row::Low {
+            lows = row.error.as_ref();
+            continue;
+        }
+        let error = row.error.as_ref().or(lows.take().filter(|_| row.row == Row::High));
+        if let Some(reason) = error {
             let key = format!("{}_error", row.row.key());
             parts.push(rows::warning(reason, false, looks.danger).key(key));
         }

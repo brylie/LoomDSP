@@ -131,8 +131,8 @@ impl Typed {
 /// A text that is refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Refusal {
-    /// The row to put right.
-    row: Row,
+    /// The rows to put right, the first one first.
+    rows: &'static [Row],
     /// Why, as the row says it.
     reason: String,
     /// What the line says when the row is left.
@@ -146,8 +146,8 @@ pub(crate) struct Draft {
     pub(super) part: PanelPart,
     /// What is typed.
     typed: Typed,
-    /// Why Enter, or a save, refused it, and in which row.
-    refused: Option<(Row, String)>,
+    /// Why Enter, or a save, refused it, and in which rows.
+    refused: Option<(&'static [Row], String)>,
 }
 
 /// What the inspector shows of one item of the panel.
@@ -273,7 +273,8 @@ impl App {
                     continue;
                 };
                 field.text = text.to_string();
-                field.error = draft.refused.as_ref().map(|(_, reason)| reason.clone());
+                let refused = draft.refused.as_ref().filter(|(rows, _)| rows.contains(&field.row));
+                field.error = refused.map(|(_, reason)| reason.clone());
             }
         }
         Some(Inspector::PanelItem(ItemRows {
@@ -451,7 +452,7 @@ impl App {
         };
         if keep && matches!(draft.part, PanelPart::Widget(_)) {
             self.session.pane.edit.draft = Some(Draft {
-                refused: Some((refusal.row, refusal.reason)),
+                refused: Some((refusal.rows, refusal.reason)),
                 ..draft
             });
         } else {
@@ -481,13 +482,16 @@ impl App {
         };
         match &draft.typed {
             Typed::Ends { low, high } => self.take_range(name, low, high).map_err(|error| {
-                let row = if error.is_highs() { Row::High } else { Row::Low };
                 let left = format!("{} {}", error.sentence(), self.range_stays(name));
                 let reason = error.to_string();
-                Refusal { row, reason, left }
+                Refusal {
+                    rows: error.rows(),
+                    reason,
+                    left,
+                }
             }),
             Typed::One(Row::Name, text) => self.rename_widget(name, text).map_err(|refusal| Refusal {
-                row: Row::Name,
+                rows: &[Row::Name],
                 reason: refusal.to_string(),
                 left: refusal.to_string(),
             }),
@@ -510,7 +514,7 @@ impl App {
         let said = if gone { "Title removed" } else { "" };
         let made = self.try_change_panel(step.to_string(), &[], &change, |_, _| said.to_string());
         made.map(drop).map_err(|refusal| Refusal {
-            row: Row::Text,
+            rows: &[Row::Text],
             reason: refusal.to_string(),
             left: refusal.to_string(),
         })
@@ -563,7 +567,7 @@ impl App {
         };
         let empty = |typed: &Typed| matches!(typed, Typed::One(Row::Text, text) if text.trim().is_empty());
         if empty(&draft.typed) {
-            draft.refused = Some((Row::Text, "A label needs text.".to_string()));
+            draft.refused = Some((&[Row::Text], "A label needs text.".to_string()));
         } else if self.commit_field(true) {
             return Ok(());
         }
@@ -574,7 +578,8 @@ impl App {
             .draft
             .as_ref()
             .and_then(|draft| draft.refused.clone());
-        let (row, reason) = refused.unwrap_or((Row::Text, String::new()));
+        let (rows, reason) = refused.unwrap_or((&[Row::Text], String::new()));
+        let row = rows[0];
         Err(crate::drafts::Refused {
             field: fields
                 .iter()

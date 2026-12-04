@@ -1,6 +1,7 @@
 //! A new narrower range for an exposed item, from the Low and High rows
 //! (panels.md, Edit, Low and High).
 
+use super::inspect::Row;
 use crate::App;
 use crate::param::{format, format_exact};
 use loom_core::{LoomError, NotANumber, ParamRange, ParamSpec};
@@ -79,18 +80,24 @@ fn span_text(spec: &ParamSpec, (low, high): (f32, f32)) -> String {
 /// Why the texts of Low and High are no range.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum RangeError {
-    /// Low's is no value.
-    Low(NotANumber),
-    /// High's is no value.
-    High(NotANumber),
+    /// Low's text is no value.
+    Low,
+    /// High's is none.
+    High,
+    /// Neither is one.
+    Both,
     /// The range is refused.
     Refused(RangeRefusal),
 }
 
 impl RangeError {
-    /// True when High's text is to be put right.
-    pub(super) fn is_highs(self) -> bool {
-        matches!(self, Self::High(_))
+    /// The fields to put right, the first one first.
+    pub(super) fn rows(self) -> &'static [Row] {
+        match self {
+            Self::Low => &[Row::Low],
+            Self::High => &[Row::High],
+            Self::Both | Self::Refused(_) => &[Row::Low, Row::High],
+        }
     }
 
     /// The reason as a sentence.
@@ -102,10 +109,12 @@ impl RangeError {
 
 impl std::fmt::Display for RangeError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Low(why) | Self::High(why) => why.fmt(f),
-            Self::Refused(why) => why.fmt(f),
-        }
+        f.write_str(match self {
+            Self::Low => "Low: type a number",
+            Self::High => "High: type a number",
+            Self::Both => "Low and High: type a number",
+            Self::Refused(why) => return why.fmt(f),
+        })
     }
 }
 
@@ -136,8 +145,15 @@ impl App {
             .widget_range(name)
             .ok_or(RangeError::Refused(RangeRefusal::NoRange))?;
         let span = range.item.span();
-        let low = range.read(low, &range.low, span.0).map_err(RangeError::Low)?;
-        let high = range.read(high, &range.high, span.1).map_err(RangeError::High)?;
+        let (low, high) = match (
+            range.read(low, &range.low, span.0),
+            range.read(high, &range.high, span.1),
+        ) {
+            (Ok(low), Ok(high)) => (low, high),
+            (Err(_), Ok(_)) => return Err(RangeError::Low),
+            (Ok(_), Err(_)) => return Err(RangeError::High),
+            (Err(_), Err(_)) => return Err(RangeError::Both),
+        };
         self.set_widget_range(name, &range.spec, low, high)
             .map_err(RangeError::Refused)
     }
