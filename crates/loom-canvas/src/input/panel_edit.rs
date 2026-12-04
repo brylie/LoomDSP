@@ -234,7 +234,9 @@ impl CanvasModel<'_> {
     /// What is under `world`: a grip, then a label, then a widget, then a
     /// widget's text. After those, what has its mark or its target of 24
     /// pixels there, and a frame by its border and its title. So where two
-    /// marks overlap, what is drawn there wins.
+    /// marks overlap, what is drawn there wins. A label does not hide a
+    /// widget that is no larger: the middle 24 pixels of the widget's cell
+    /// are the widget's.
     fn under(&self, world: Point, zoom: f32) -> Option<Under> {
         let edit = self.panel_edit.as_ref().filter(|edit| edit.editing)?;
         if let Some((item, _)) = self.item_grip(zoom).filter(|(_, grip)| grip.contains(world)) {
@@ -255,7 +257,20 @@ impl CanvasModel<'_> {
         let of = |kind: EditKind| edit.items.iter().filter(move |item| item.kind == kind);
         let own = |kind: EditKind| of(kind).find(|item| item.bounds.contains(world));
         let near = |kind: EditKind| of(kind).find(|item| target(item.mark(self.style, zoom)).contains(world));
-        let hit = own(EditKind::Label)
+        let covered = |label: &EditItem| {
+            let area = |item: &EditItem| item.bounds.width * item.bounds.height;
+            of(EditKind::Widget).find(|widget| {
+                let cell = widget.bounds;
+                let size = Size::new(cell.width.min(least), cell.height.min(least));
+                let middle = cell.center();
+                let corner = Point::new(middle.x - size.width * 0.5, middle.y - size.height * 0.5);
+                area(widget) <= area(label) && Rect::new(corner, size).contains(world)
+            })
+        };
+        let label = own(EditKind::Label);
+        let hit = label
+            .and_then(covered)
+            .or(label)
             .or_else(|| own(EditKind::Widget))
             .or_else(|| of(EditKind::Widget).find(|item| item.texts.iter().any(|text| text.contains(world))))
             .or_else(|| near(EditKind::Label))

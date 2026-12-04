@@ -1,13 +1,14 @@
 //! The marks on the items of a panel that is arranged, in the overlay
 //! buffer, so a selection rebuilds no tile (visual-system.md, Selection and
 //! focus). The three differ in shape: a dashed outline, a solid edge with
-//! squares on its corners, and the focus ring outside the squares.
+//! squares on its corners, and the focus ring outside the squares. A frame
+//! has its own border in place of the dashes.
 
 use super::super::overlay::marks::{ring, stroke};
 use super::*;
 
 /// The most dashes on one side of an outline. The overlay is built for
-/// every frame drawn, and a panel can have 256 frames.
+/// every frame drawn, and a panel can have 256 labels.
 const MOST_DASHES: f32 = 12.0;
 
 /// How far into the room round a text a line must reach to meet it, in
@@ -50,7 +51,8 @@ impl CanvasModel<'_> {
                             .push(Shape::new(corner, 0.0, p.roles.selection, Color::TRANSPARENT, 0.0));
                     }
                 }
-            } else if edit.editing {
+            } else if edit.editing && item.kind != EditKind::Frame {
+                // A frame's own border is its mark.
                 self.outline(mark, px, &texts, &mut overlay.shapes);
             }
         }

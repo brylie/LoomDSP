@@ -374,9 +374,10 @@ fn marks_alone_take_no_input() {
 }
 
 #[test]
-/// A panel of 256 frames keeps to its limit: 48 dashes for each frame and
-/// the few marks of the one that is selected and focused. What is off the
-/// screen draws nothing.
+/// A panel of 256 frames and 256 labels keeps to its limit, also with the
+/// labels so close that each cuts the dashes of the next: 48 pieces for each
+/// label and the few marks of the frame that is selected and focused. What
+/// is off the screen draws nothing.
 fn the_marks_stay_under_their_limit() {
     let mut pane = pane();
     let mut items: Vec<EditItem> = (0..256)
@@ -384,7 +385,15 @@ fn the_marks_stay_under_their_limit() {
         .collect();
     items[0].selected = true;
     items[0].focused = true;
-    pane.edit.as_mut().expect("edited").items = items;
+    items.extend((0..=255u8).map(|n| {
+        let at = (f32::from(n % 16) * 3.5, f32::from(n / 16) * 1.5, 4.0, 1.0);
+        let mut label = item(&pane, &format!("label {n}"), EditKind::Label, at);
+        label.texts = vec![label.bounds.expand(-3.0)];
+        label
+    }));
+    let edit = pane.edit.as_mut().expect("edited");
+    edit.texts = items.iter().flat_map(|item| item.texts.clone()).collect();
+    edit.items = items;
     let model = CanvasModel::new(&pane.scene, &pane.selection).panel_edit(pane.edit.as_ref());
     let drawn = |visible: Rect| {
         let mut overlay = Overlay::default();
@@ -392,7 +401,7 @@ fn the_marks_stay_under_their_limit() {
         overlay.shapes.len()
     };
     let all = drawn(Rect::new(Point::ORIGIN, Size::new(9000.0, 9000.0)));
-    assert!(all <= 256 * 48 + 16 && all > 255 * 48, "{all} shapes");
+    assert!(all <= 256 * 48 + 16 && all > 256 * 8, "{all} shapes");
     let away = drawn(Rect::new(Point::new(5000.0, 5000.0), Size::new(10.0, 10.0)));
     assert!(away < 8, "{away} shapes off the screen");
 }
@@ -528,6 +537,38 @@ fn a_press_in_a_mark_takes_its_item() {
 }
 
 #[test]
+/// A widget under a label can be pressed in the middle 24 px of its cell
+/// when it is no larger than the label, and the label beside that, at every
+/// zoom. A label on a larger widget is pressed where it is.
+fn a_widget_under_a_label_can_be_pressed() {
+    for zoom in [0.5, 1.0, 2.0] {
+        let mut pane = pane();
+        pane.zoom = zoom;
+        let items = [
+            item(&pane, "knob", EditKind::Widget, (4.0, 2.0, 3.0, 3.0)),
+            item(&pane, "wide", EditKind::Label, (3.0, 3.0, 12.0, 1.0)),
+            item(&pane, "light", EditKind::Widget, (10.0, 6.0, 1.0, 1.0)),
+            item(&pane, "same", EditKind::Label, (10.0, 6.0, 1.0, 1.0)),
+            item(&pane, "scope", EditKind::Widget, (0.0, 8.0, 8.0, 6.0)),
+            item(&pane, "on it", EditKind::Label, (3.0, 10.5, 2.0, 1.0)),
+        ];
+        pane.edit.as_mut().expect("edited").items = items.to_vec();
+        pane.send(&Event::Redraw, None);
+        for (x, y, name) in [
+            (5.5, 3.5, "knob"),
+            (13.0, 3.5, "wide"),
+            (10.5, 6.5, "light"),
+            (10.5, 7.0 + 3.0 / GRID / zoom, "same"),
+            (4.0, 11.0, "on it"),
+            (1.0, 11.0, "scope"),
+        ] {
+            let spot = at(&pane, x, y);
+            assert_eq!(click(&mut pane, spot), clicked(name), "{name} at {zoom}");
+        }
+    }
+}
+
+#[test]
 /// The room round the panel holds the marks of what is at its edge, also
 /// outside Edit, where the meter that a menu names has them.
 fn the_room_holds_the_marks_at_the_edge() {
@@ -551,7 +592,8 @@ fn the_room_holds_the_marks_at_the_edge() {
 
 #[test]
 /// The three marks differ in shape: dashes, an edge with a square on each
-/// corner, and a ring outside the squares.
+/// corner, and a ring outside the squares. A frame has no dashes, as its
+/// own border is drawn, and the other two marks.
 fn the_three_marks_differ_in_shape() {
     let mut pane = pane();
     let plain = item(&pane, "plain", EditKind::Widget, (0.0, 0.0, 4.0, 4.0));
@@ -568,9 +610,16 @@ fn the_three_marks_differ_in_shape() {
         // The panel's grip is drawn each time.
         overlay.shapes.len() - 2
     };
-    assert!(draw(plain) > 16, "a dashed outline");
-    assert_eq!(draw(selected), 5, "an edge and four squares");
-    assert_eq!(draw(both), 6, "and a ring");
+    assert!(draw(plain.clone()) > 16, "a dashed outline");
+    assert_eq!(draw(selected.clone()), 5, "an edge and four squares");
+    assert_eq!(draw(both.clone()), 6, "and a ring");
+    let frame = |item: &EditItem| EditItem {
+        kind: EditKind::Frame,
+        ..item.clone()
+    };
+    assert_eq!(draw(frame(&plain)), 0, "its own border");
+    assert_eq!(draw(frame(&selected)), 5, "an edge and four squares");
+    assert_eq!(draw(frame(&both)), 6, "and a ring");
 }
 
 #[test]
