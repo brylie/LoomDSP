@@ -107,7 +107,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 
 ### Feedback and safety
 
-14. **Feedback is 0 to 100%. At 100%, Clean and Diffuse with Tone at 0 hold their repeats.** There is no setting above 100%. Clean's settled head reads whole samples, and Diffuse's all-passes keep every frequency's level, so neither loop loses anything. Every other mode, and Clean or Diffuse with Tone not 0, loses a little on each pass, so its repeats fade at 100%: Tape and Analog through their filters, Reverse and Shimmer through their crossfaded heads and Shimmer's low-pass. A head that is gliding reads between samples and loses a little treble while it moves.
+14. **Feedback is 0 to 100%. At 100%, Clean and Diffuse with Tone at 0 hold their repeats while every value stays below the soft limit's knee** (0.5, rule 15). There is no setting above 100%. Clean's settled head reads whole samples, and Diffuse's all-passes keep every frequency's level, so neither loop loses anything. Diffuse's all-passes keep the level but not the peaks: one section's impulse response sums to `1 + 2g` in size, 1.84 at the default diffusion, so a loud burst can rise past the knee in the loop and lose a little on each pass there. Every other mode, and Clean or Diffuse with Tone not 0, loses a little on each pass, so its repeats fade at 100%: Tape and Analog through their filters, Reverse and Shimmer through their crossfaded heads and Shimmer's low-pass. A head that is gliding reads between samples and loses a little treble while it moves.
 15. **A soft limit sits on every write.** It is exactly linear up to 0.5 (-6 dBFS). Above that it bends smoothly toward 1 and never passes it: `y = sign(x) × (0.5 + 0.5 × tanh((|x| - 0.5) / 0.5))`. Its slope is 1 at 0.5, so the bend has no corner. *Why:* Clean repeats stay exact at normal levels, while a loop at 100% with a loud input can never run away.
 16. **A non-finite sample is written as 0**, as in the Delay Line, and the feedback product is flushed to 0 below 10⁻²⁰ ([delay, rules 4 and 9](delay.md#rules)). *Why:* a bad sample must not circulate, and a fading tail must not end in denormals.
 17. **The output is bounded.** Every buffer sample is at most 1 in size (rule 15). A 4-point read can rise above its points by up to 1.25 times (the sum of the sizes of its weights, which is largest halfway between samples). The taps' levels sum to at most 2.5 (rule 26). So `|wet| ≤ 3.125`, and `|out| ≤ G × (|in| × cos(θ) + 3.125 × sin(θ))`, where G is `output` as a gain. By mode, the largest wet value is:
@@ -126,7 +126,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
     - Above 0, a 12 dB/octave high-pass moves from 20 Hz to 1 kHz: `f = 20 Hz × 50^tone`.
     - The filter's output is blended with its input by `min(1, |tone| / 0.05)`, so at 0 the loop is untouched and the change near 0 has no step.
     - Each repeat passes the filter once more, so repeats grow darker or thinner as they go.
-    - **Flat is easy to find.** 0 is the default and sits at the middle of the knob. A double-click resets it, and a drag or an arrow key that passes the middle lands on exactly 0 ([ui-layer, section 7, rule 5](ui-layer.md#7-the-accessibility-tree)). There is no extra catch in the knob.
+    - **Flat is easy to find.** 0 is the default and sits at the middle of the knob. A double-click resets it, and a control that comes to rest at the middle's place gives exactly 0, as every default does ([ui-layer, section 7, rule 5](ui-layer.md#7-the-accessibility-tree)). There is no catch that holds a drag at the middle.
     - **Value text** reads "Dark 40%" at -0.4, "Flat" at 0, and "Thin 40%" at 0.4, the share of the way to each end. A typed number still works: -0.4 gives Dark 40%. This is a new value-text option in `loom-core`, a pair of words for a value that has a centre, added in B2 and used by the help pages too.
 
 ### Diffuse
@@ -192,7 +192,8 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 ### Taps (B3)
 
 26. **`taps` = N splits the time into N taps.**
-    - Tap k reads at `k × T / N` and is heard at level `(N - k + 1) / N`, so the taps' levels sum to `(N + 1) / 2`.
+    - Tap k reads at `k × T / N`, rounded to a whole sample, and is heard at level `(N - k + 1) / N`, so the taps' levels sum to `(N + 1) / 2`.
+    - All taps move together: in Fade every tap gets its second head at once and they share one crossfade, and in Glide they share one smoother.
     - The last tap, at T, is the one that feeds back, **at full level**: the loop takes its read before the `1 / N` it is heard at. So the repeats keep their level from `feedback` alone, whatever N is.
     - With one tap the module is a plain delay.
     - Reverse and Shimmer play one tap, and `taps` is hidden there.
@@ -230,7 +231,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
   - Seconds: "375 ms". Notes: "1/8 dotted, 375 ms".
   - Held: "held at 8 s", or "1 bar, held at 8 s" in Notes. The figure is the `time` display value, so it is the real limit: 8 s, 4 s in Reverse, or the floor in Diffuse and Shimmer, such as "held at 16 ms".
   - The readout is a node in the accessibility tree, with its text as its value, and its value is sent at most every 250 ms, as every live value is ([ui-layer, section 7](ui-layer.md#7-the-accessibility-tree)).
-- **Until the face is built,** the tile's description in the accessibility tree carries the face's spoken line ([below](#the-taps-face-built-later)), so a screen-reader player hears the repeats from B2 on. Today a tile's description gives way to its list of neighbours (`crates/loom-app/src/canvas/access.rs`), so a cabled module would lose the line. B2 makes the tile's description hold both, the neighbours first.
+- **Until the face is built,** the tile's description in the accessibility tree carries the face's spoken line ([below](#the-taps-face-built-later)) after its neighbours ([canvas accessibility, rule 19](canvas-accessibility.md)), so a screen-reader player hears the repeats from B2 on.
 - **The face is "none yet".** The Delay takes the **Taps** archetype ([module faces, The archetypes](module-faces.md#the-archetypes)), which is built in its own pull request (B6). Until then the preview stands in its place. The face's answers are written here now, so it is built to them.
 
 ### The Taps face (built later)
@@ -255,7 +256,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 - [ ] Registers as `loom.fx.delay` in `ALL`, passes `panels_follow_the_spec`, `parameters_in_hz_and_seconds_are_logarithmic`, and the named-choice test, and builds for `wasm32-unknown-unknown`. (test)
 - [ ] Clean, feedback 0, mix 100%, a time of a whole number of samples: an impulse comes out once, at exactly the time in samples, with value 1. (unit test)
 - [ ] Clean, feedback 50%, Tone 0, spread 0, a whole-sample time, input below -6 dBFS: each repeat is exactly 0.5 times the last. (unit test)
-- [ ] Clean and Diffuse, feedback 100%, Tone 0, whole-sample time: a burst below -6 dBFS still has its level after 60 s, within 0.1 dB. (unit test)
+- [ ] Feedback 100%, Tone 0, whole-sample time: in Clean a burst at -7 dBFS, and in Diffuse a 10 ms burst at -40 dBFS, still has its level after 60 s, within 0.1 dB, and no buffer value passes 0.5. (unit test)
 - [ ] Feedback 100%, full-scale stereo noise for 60 s, every mode, 4 taps where shown, output +24 dB: every output sample is finite and within rule 17's bound for its mode, and no buffer sample is above 1 in size. (unit test)
 - [ ] Feedback below 100%, every mode: after the input stops, the tail falls 60 dB within the time feedback alone predicts, plus 1 s. (unit test)
 - [ ] Notes mode: at 120 BPM, "1/8 dotted" is 0.375 s, and at 20 BPM "1 bar" is held at 8 s with `held` 1. Diffuse with 4 taps and time 10 ms holds at four times its floor with `held` 1. (unit test)

@@ -89,8 +89,8 @@ For each side:
      - It is orthogonal, because both factors are, so it keeps energy exactly. Every loss is then set by the filters.
      - Each `A_4` costs 7 additions and one multiply by 1/2, and `H_2` costs 8 additions: 22 additions in all. The 1/√2 is folded into the absorption gains.
      - *Why not the 8 × 8 Householder:* its diagonal dominates for N above 4, so the network drifts toward eight separate combs ([JOS, Householder feedback matrix](#sources)). The product keeps every line feeding every other at equal strength.
-   - **The input:** the left side's diffused signal enters lines 0, 2, 4, and 6, and the right side's enters 1, 3, 5, and 7, each at gain 1/2. So each side's power is shared evenly among its four lines, and their sum is the side's power.
-   - **The output:** the late part of each side sums the eight line reads with the signs of one row of the 8 × 8 Hadamard matrix, scaled by 1/√8. The sign for line j in row r is `(-1)` to the number of bits that r and j share. The left side uses row 1 (+, -, +, -, +, -, +, -) and the right side row 2 (+, +, -, -, +, +, -, -). The rows are orthogonal, so the two sides are uncorrelated.
+   - **The input:** the left side's diffused signal enters lines 0, 2, 4, and 6, and the right side's enters 1, 3, 5, and 7, each at gain 1/32. *Why so small:* the lines then run 24 dB below a network fed at 1/2, which shares each side's power evenly among its four lines, so they stay below the soft limit's knee ([rule 15](#safety)). The output scales back up.
+   - **The output:** the late part of each side sums the eight line reads with the signs of one row of the 8 × 8 Hadamard matrix, scaled by 16/√8. The input's 1/32 and this 16 cancel to the level of a network fed at 1/2 and read at 1/√8. The sign for line j in row r is `(-1)` to the number of bits that r and j share. The left side uses row 1 (+, -, +, -, +, -, +, -) and the right side row 2 (+, +, -, -, +, +, -, -). The rows are orthogonal, so the two sides are uncorrelated.
    - **Plate** uses this network too, with its own lengths and diffusion.
    - *Why one network:* decay and damping are exact targets in it, whatever the lengths, so every mode is set by the same few numbers and tested once. Spring's sound comes from dispersion, which the network does not make, so Spring has its own structure ([rule 17](#spring-b5)).
 6. **Input diffusion** is four Schroeder all-passes per side, in series, at gain `0.7 × diffusion`.
@@ -157,18 +157,19 @@ For each side:
 ### Safety
 
 15. **A soft limit sits on every write into a line,** the Delay's limit ([delay, rule 15](delay-effect.md#feedback-and-safety)): exactly linear up to 0.5, bending smoothly toward 1 above it, never passing it. So no line holds a sample larger than 1.
-    - *Why:* with a long decay and a sustained input, the network stores the input's energy over the whole decay, and its level grows by tens of dB. At 60 s and full-scale noise it would pass the output's range many times over. The limit holds it, and it touches only a tail that has filled up.
+    - *Why:* with a long decay and a sustained input, the network stores the input's energy over the whole decay, and its level grows by tens of dB. At 60 s and full-scale noise it would pass the output's range many times over. The limit holds it.
+    - *When it bends:* the lines are fed at 1/32 (rule 5). In a simulation of the network at 70% size with full-scale noise held at the input, no line passes 0.37 at the default 2.8 s decay in any B4 mode. At 20 s, Hall's and Cloud's lines stay below 0.5, and Room's and Plate's reach 0.95. So the bend touches only a long decay fed loud for a long time.
 16. **The network cannot grow, and its output is bounded.**
     - The matrix is orthogonal, so it keeps energy. Every absorption filter's gain is at most g′ < 1 at every frequency, the all-passes keep the level, and the limit only makes a value smaller. So the tail always falls once the input stops.
     - A non-finite sample is written as 0, and products below 10⁻²⁰ flush to 0 ([delay, rule 9](delay.md#rules)).
-    - **The bound:** a line holds at most 1 (rule 15), and a 4-point read rises above its points by at most 1.25 times. The late part sums eight reads at 1/√8, so `|late| ≤ 1.25 × 8 / √8 ≈ 3.54`. The early part is a sum of taps of the input, each at most 1 in level, read between samples while size moves, so `|early| ≤ 0.5 × 1.25 × n × max|in|` for n taps. For full-scale input, the largest wet value is:
+    - **The bound:** a line holds at most 1 (rule 15), and a 4-point read rises above its points by at most 1.25 times. The late part sums eight reads at 16/√8, so `|late| ≤ 1.25 × 8 × 16 / √8 ≈ 56.6`. This is the worst case, a network filled to the limit; at the default settings the late part is within about 4 dB of the input's level. The early part is a sum of taps of the input, each at most 1 in level, read between samples while size moves, so `|early| ≤ 0.5 × 1.25 × n × max|in|` for n taps. For full-scale input, the largest wet value is:
 
       | Mode | Largest wet |
       |---|---|
-      | Room | 3.54 + 5.0 = 8.54 |
-      | Hall, Shimmer | 3.54 + 7.5 = 11.04 |
-      | Plate, Cloud | 3.54 |
-      | Spring | 1.85 (rule 17) |
+      | Room | 56.6 + 5.0 = 61.6 |
+      | Hall, Shimmer | 56.6 + 7.5 = 64.1 |
+      | Plate, Cloud | 56.6 |
+      | Spring | 29.6 (rule 17) |
 
       And `|out| ≤ G × (max|in| × cos(θ) + wet × sin(θ))`, where G is `output` as a gain.
 
@@ -195,17 +196,19 @@ For each side:
     - **Decay** sets each loop's gain to `10^(-3 × T_loop / decay)`, so its echoes fall 60 dB in the decay time. Here T_loop is the loop's round trip plus its cascade's delay at DC.
     - **Damping** sets a 12 dB/octave low-pass (SVF, Q 1/√2) inside each loop, at `8 kHz × 0.25^damping`: from 8 kHz at 0 to 2 kHz at 100%.
     - **Modulation** moves each loop's round trip by `modulation × 0.5 ms × r(t)`, where r(t) is the seeded random motion of the Delay's wow ([delay, rule 20](delay-effect.md#tape)) with a new value every 0.5 s. Each loop and side has its own seed. The model drifts its delays the same way.
-    - **Each loop's write has the soft limit of rule 15.** The wet signal is the low loop's write through its low-pass, plus the high loop's write at -20 dB. The low-pass's impulse response sums to at most 1.75 in size at every rate, so `|wet| ≤ 1.75 + 0.1 = 1.85`.
+    - **Each loop is fed at 1/16, and its write has the soft limit of rule 15,** for the same reason as the network's small input gain (rule 5). The wet signal is 16 times the low loop's write through its low-pass, plus 16 times the high loop's write at -20 dB. The low-pass's impulse response sums to at most 1.75 in size at every rate, so `|wet| ≤ 16 × (1.75 + 0.1) = 29.6`.
     - **Diffusion** is hidden.
     - *Why this structure:* a spring's sound comes from dispersion, where low and high frequencies cross the spring at different speeds and each echo bends into a chirp. Long all-pass chains make that, and a network of plain delays does not.
 
 ### Shimmer (B5)
 
 18. **Shimmer is the Hall network plus a pitch-shifted feedback path.**
-    - **The path, per side:** the side's late output, times the path gain g_s, passes the low-pass and the pitch shifter of the Delay ([delay, rules 24 and 25](delay-effect.md#shimmer-b3)) and is added to that side's input to the network.
+    - **The path, per side:** the side's late output, times the path gain g_s, passes a 6 dB/octave high-pass at 150 Hz, the low-pass and the pitch shifter of the Delay ([delay, rules 24 and 25](delay-effect.md#shimmer-b3)), and is added to that side's input to the network.
     - **The interval** is the Delay's: octave up, fifth up, or octave down, with ratios exactly 2, 3/2, and 1/2. The low-pass, an 8th-order Butterworth at `0.45 × f_s / ratio`, is left out for octave down.
-    - **The gain law:** `g_s = 0.35 × shimmer × √(6 ln(10) × M_total / (decay × f_s))`, at most 1, where M_total is the total length of the eight lines in samples.
-    - *Why that law:* the network holds energy over its decay, so its power gain from one side's input to an output grows with the decay. The equal-energy estimate is `decay × f_s / (6 ln(10) × M_total)`. A model of this network measured it at about 1.6 times that above 0.5 s of decay, and higher below. The square root cancels that growth, so the shifted loop's power gain is at most about `0.35² × 1.6 ≈ 0.2`. The energy the path puts back then slows the fall by at most a quarter, so the shifted part falls 60 dB within about 1.25 times the decay. At short decays the cap at 1 keeps the path weak.
+    - **The gain law:** `g_s = 0.25 × shimmer × √(6 ln(10) × M_total / (decay × f_s))`, at most 0.5, where M_total is the total length of the eight lines in samples.
+    - *Why that law:* the network holds energy over its decay, so its power gain from an input to an output grows with the decay, about as `decay × f_s / (6 ln(10) × M_total)`, the share of its energy that one sample reads out. The square root cancels that growth, so the path puts back about the same share of the tail at every decay. At short decays the network's first pass weighs more than this estimate says, and the cap at 0.5 keeps the path from taking over.
+    - *Why the high-pass:* a shift leaves the lowest sounds close to where they were, and the network's gain near 0 Hz is large, so without it they build up on every round. In a simulation with g_s at 0.63 and no high-pass, the tail grew by about 18 dB a second.
+    - *What it gives:* in a simulation of this network with an octave-up shifter and shimmer at 100%, over Room, Hall, Plate, and Cloud lengths at decays from 0.3 to 3 s, the tail fell 60 dB within 1.2 to 1.8 times the decay.
     - The path is written into the lines through the soft limit of rule 15, so the bound of rule 16 holds.
     - *Why:* an upward shift fed back climbs and glows. Unchecked, it would build without end, because a long decay gives the network a large gain over time.
 
@@ -248,6 +251,7 @@ For each side:
 - [ ] Decay: for each B4 mode at decays of 0.5, 2.8, and 20 s, the impulse response's energy decay, measured in the octave band at 250 Hz, falls 60 dB in the decay time within 10%. (unit test)
 - [ ] Damping: at damping 100%, size 70%, and decay 2.8 s, every B4 mode, measured in third-octave bands: the decay at 5 kHz is a tenth of the decay at 250 Hz within 15%, and the decay at 250 Hz is within 10% of 2.8 s. (unit test)
 - [ ] Absorption: over the grid of rule 11, the filter's gain is below 1 at every frequency, its 250 Hz decay is within 1% of `decay`, and f_c is never below 1 kHz. (unit test)
+- [ ] Headroom: full-scale stereo noise at size 70% and decay 2.8 s, every B4 mode: no line holds a sample above 0.5, so the limit never bends. (unit test)
 - [ ] Bounded: full-scale stereo noise for 60 s at decay 60 s and output +24 dB, every mode: every output sample is finite and within rule 16's bound for its mode, and no line holds a sample larger than 1. The same with `size` swept by a 0.5 Hz sine from 0 to 100% throughout. After the input stops, the tail falls 60 dB within the decay plus 10%, and in Shimmer within twice the decay plus 2 s. (unit test)
 - [ ] Mono input gives a stereo output whose two sides correlate below 0.5. (unit test)
 - [ ] Equal-power mix, as for the Delay. (unit test)
