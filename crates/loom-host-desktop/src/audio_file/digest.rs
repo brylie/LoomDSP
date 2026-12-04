@@ -3,7 +3,7 @@
 //! nothing more: it never says that two files are the same audio, or who made
 //! one.
 
-use super::{FileFacts, LoadError, MOST_FILES};
+use super::{FILES, FileFacts, LoadError};
 use loom_codecs::md5::Md5;
 use std::cell::RefCell;
 use std::fs::File;
@@ -16,7 +16,7 @@ mod tests;
 const CHUNK: usize = 1 << 16;
 /// The largest file that is digested. The audio of one load takes no more memory
 /// than this, and FLAC takes less.
-const MOST: u64 = MOST_FILES;
+const MOST: u64 = FILES;
 
 /// Bytes at the start of a file that say what a FLAC file holds.
 const START: usize = 42;

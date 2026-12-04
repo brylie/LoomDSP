@@ -29,7 +29,6 @@ use crate::preferences::{Preferences, ReducedMotion};
 use crate::ui_test::Ui;
 use crate::{App, Args};
 use loom_canvas::FrameRecord;
-use loom_host_desktop::opening::Way;
 use loom_style::DARK;
 use loom_style::measure::Vision;
 use loom_test::TempDir;
@@ -1019,65 +1018,28 @@ fn views() -> Vec<View> {
         });
     }
     views.push(View {
-        name: "question-open",
-        shows: &["the question before a patch with large audio opens"],
-        patch: None,
-        test_modules: false,
-        reduced: false,
-        build: |g| large_audio(g, Way::Open, "Choir.ron", crate::WINDOW),
-    });
-    views.push(View {
-        name: "question-restore",
-        shows: &["the question before a recovery copy with large audio is restored"],
-        patch: None,
-        test_modules: false,
-        reduced: false,
-        build: |g| large_audio(g, Way::Restore, "Untitled", crate::WINDOW),
-    });
-    views.push(View {
         name: "question-restore-smallest",
         shows: &["a question in the smallest window"],
         patch: None,
         test_modules: false,
         reduced: false,
-        build: |g| large_audio(g, Way::Restore, "Untitled", crate::style::WINDOW_MIN),
+        build: |g| restore_question(g, crate::style::WINDOW_MIN),
     });
     views
 }
 
-/// Asks the question about large audio that the app asks before it opens `name` in
-/// `way`, with the words of a patch of 180 MB of files that needs 350 MB of memory and
-/// has 3 files silent at 192 kHz, in a window of `size` (module-data.md, The question).
-fn large_audio(g: &mut Gallery, way: Way, name: &str, size: loom_ui_core::Size) -> Recording {
-    use loom_host_desktop::audio_file::{Amounts, Limits, MB};
-    use loom_host_desktop::opening::Needs;
-    let needs = Needs {
-        amounts: Amounts {
-            files: 180 * MB,
-            originals: 200 * MB,
-            converted: 150 * MB,
-            micros: 60_000_000,
-            places: 3,
-        },
-        silent: 3,
-        rate: 192_000.0,
-        limits: Limits::default(),
-    };
-    let what = match way {
-        Way::Open => crate::question::Opened::Patch,
-        Way::Restore => crate::question::Opened::Copy,
-    };
+/// Asks the question about unsaved changes before a recovery copy is restored, in a
+/// window of `size` (module-data.md, Words when opening).
+fn restore_question(g: &mut Gallery, size: loom_ui_core::Size) -> Recording {
     let next = crate::question::AfterDiscard::Open {
         id: 1,
-        name: name.to_string(),
-        what,
+        name: "Untitled".to_string(),
+        what: crate::question::Opened::Copy,
     };
-    let title = needs.title(way, name);
-    let text = needs.question(way, name, Some("Song.ron"));
     g.ui.resize(size.width, size.height);
     g.ui.app_mut()
         .overlays
-        .ask(crate::question::Question::large_audio(next, title, text));
+        .ask(crate::question::Question::discard("Song.ron".to_string(), next));
     let _ = g.ui.redraw();
     record(g)
 }

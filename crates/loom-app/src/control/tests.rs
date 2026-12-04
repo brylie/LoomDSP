@@ -1161,8 +1161,8 @@ fn the_open_command_answers_after_the_check() {
     assert!(refused.try_recv().is_err(), "not yet");
     while app.run_held_work(0) {}
     let why = drawn(&mut app, &refused).unwrap_err();
-    let said = "Could not open \"Loud.ron\": it holds more than 30 minutes of audio. \
-                The current patch is unchanged.";
+    let length = loom_host_desktop::audio_file::Limit::Length.of_opened();
+    let said = format!("Could not open \"Loud.ron\": {length}. The current patch is unchanged.");
     assert_eq!(why, said);
     app.session.audio.store.limits = Default::default();
     // The refusal is a question, as no channel is on in this test. An open
@@ -1325,106 +1325,35 @@ fn the_open_command_fails_while_a_question_is_open() {
     }
 }
 
-/// `open` of large audio answers when the question is there: not open, with the question.
-/// Then edits are refused. `open-anyway` answers once the patch is open, and `cancel`
+/// `open` of a patch past a limit fails with the words for opening, asks nothing, and
 /// leaves the old patch.
 #[test]
-fn the_open_command_answers_with_the_question() {
-    let dir = TempDir::new("control-open-asks");
+fn the_open_command_refuses_too_much_audio() {
+    let dir = TempDir::new("control-open-refuses");
     let path = crate::audio_data::tests::saved_song(&dir, "Song.ron");
     let line = serde_json::json!({ "cmd": "open", "path": path }).to_string();
-    for yes in [false, true] {
-        let (mut app, module) = crate::audio_data::tests::app_with_module();
-        app.session.audio.store.limits.ask_files = 1;
-        let before = app.session.id;
-        let asked = start(&mut app, &line);
-        let _ = app.send(Message::Tick);
-        show_frames(&mut app);
-        let answer = asked.try_recv().unwrap().unwrap();
-        assert_eq!(answer["opened"], serde_json::json!(false));
-        let question = &answer["question"];
-        assert_eq!(*question, serde_json::json!(app.ui_snapshot().question));
-        assert_eq!(question["title"], "Open \"Song.ron\" with large audio?");
-        assert_eq!(question["buttons"], serde_json::json!(["cancel", "open-anyway"]));
-        let remove = serde_json::json!({ "cmd": "remove", "modules": [module.0] }).to_string();
-        let refused = run(&mut app, &remove).unwrap_err();
-        assert!(refused.starts_with("a question is open"), "{refused}");
-
-        let button = if yes { "open-anyway" } else { "cancel" };
-        let pressed = start(
-            &mut app,
-            &serde_json::json!({ "cmd": "toolbar", "button": button }).to_string(),
-        );
-        assert_eq!(app.session.document.file() == Some(&*path), yes);
-        assert_eq!(app.session.id != before, yes);
-        show_frames(&mut app);
-        let answer = pressed.try_recv().unwrap().unwrap();
-        let opened = yes.then(|| fields(serde_json::json!({ "opened": true })));
-        assert_eq!(answer, opened.unwrap_or_default());
-        assert!(asked.try_recv().is_err(), "answered once");
-    }
-}
-
-/// `open-anyway` waits for the check of the linked items. It fails when the patch does not
-/// open then.
-#[test]
-fn open_anyway_answers_after_the_check() {
-    use crate::whole_audio::tests::{empty_app, library};
-    let dir = library("control-anyway-check");
-    let path = dir.join("Linked.ron");
-    let open = serde_json::json!({ "cmd": "open", "path": path }).to_string();
-    for cancelled in [false, true] {
-        let mut app = empty_app(&dir);
-        app.session.audio.store.limits.ask_files = 1;
-        let held = crate::dialogs::fake::hold_work();
-        let _asked = start(&mut app, &open);
-        assert!(app.run_held_work(0), "the look");
-        let pressed = start(&mut app, r#"{"cmd": "toolbar", "button": "open-anyway"}"#);
-        show_frames(&mut app);
-        assert!(pressed.try_recv().is_err(), "not yet");
-        if cancelled {
-            app.cancel_waiting();
-            assert_eq!(pressed.try_recv(), Ok(Err("the open was cancelled".to_string())));
-        } else {
-            assert!(app.run_held_work(0), "the check");
-            show_frames(&mut app);
-            let answer = pressed.try_recv().unwrap().unwrap();
-            assert_eq!(answer, fields(serde_json::json!({ "opened": true })));
-            assert_eq!(app.session.document.file(), Some(&*path));
-        }
-        drop(held);
-    }
-}
-
-/// `open-anyway` for a patch that the player opens answers with the question about unsaved
-/// changes, when that comes next.
-#[test]
-fn open_anyway_answers_with_the_last_question() {
-    let dir = TempDir::new("control-anyway-last");
-    let path = crate::audio_data::tests::saved_song(&dir, "Song.ron");
     let (mut app, _) = crate::audio_data::tests::app_with_module();
-    app.session.audio.store.limits.ask_files = 1;
-    app.edit(|app| {
-        app.session.controller.add_module("loom.filter.svf").unwrap();
-        app.commit();
-    });
-    app.open_path(&path);
+    app.control.push(Listener::Script(PathBuf::from("unused")));
+    app.session.audio.store.limits.files = 1;
+    let before = app.session.id;
+    let asked = start(&mut app, &line);
     let _ = app.send(Message::Tick);
-    let pressed = start(&mut app, r#"{"cmd": "toolbar", "button": "open-anyway"}"#);
     show_frames(&mut app);
-    let answer = pressed.try_recv().unwrap().unwrap();
-    assert_eq!(answer["opened"], serde_json::json!(false));
-    let title = "Save changes to \"Untitled\" before opening \"Song.ron\"?";
-    assert_eq!(answer["question"]["title"], title);
+    let refused = asked.try_recv().unwrap().unwrap_err();
+    let why = loom_host_desktop::audio_file::Limit::Files.of_opened();
+    assert_eq!(
+        refused,
+        format!("Could not open \"Song.ron\": {why}. The current patch is unchanged.")
+    );
+    assert!(app.overlays.question.is_none());
+    assert_eq!(app.session.id, before);
 }
 
-/// `open` and `open-anyway` wait longer for the app than other commands do, and each ends
-/// at its own limit.
+/// `open` waits longer for the app than other commands do, and ends at its own limit.
 #[test]
 fn commands_that_open_wait_longer() {
     let commands = [
         (r#"{"cmd": "open", "path": "a.ron"}"#, 90),
-        (r#"{"cmd": "toolbar", "button": "open-anyway"}"#, 90),
         (r#"{"cmd": "toolbar", "button": "cancel"}"#, 60),
         (r#"{"cmd": "snapshot"}"#, 60),
     ];
@@ -2391,7 +2320,6 @@ fn on_fake_devices(name: &str, fake: &std::rc::Rc<crate::devices::fake::Fake>) -
     let args = crate::Args {
         patch: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron")),
         no_audio: false,
-        large_audio: false,
         no_recovery: true,
         devices: crate::devices::Options {
             preferences: Some(dir.join(crate::preferences::FILE_NAME)),

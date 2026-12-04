@@ -1,7 +1,6 @@
 //! Running each command in the app, and the screenshots and searches some of them wait for.
 
 use super::*;
-use crate::question::{Answer as QuestionAnswer, Message as QuestionMessage, Question};
 use crate::saving::{Target, Written};
 
 /// What the reply of an `open` that opened its patch says.
@@ -203,13 +202,6 @@ impl App {
         }
     }
 
-    /// Whether `button` says yes to the large audio of a patch that waits.
-    fn is_yes_to_open(&self, button: &str) -> bool {
-        let question = self.overlays.question.as_ref();
-        let answers = question.map(Question::answers).unwrap_or_default();
-        button == QuestionAnswer::OpenAnyway.name() && answers.contains(&QuestionAnswer::OpenAnyway)
-    }
-
     /// Answers the `open` that `call` is, which has ended.
     pub(crate) fn answer_opened(&mut self, call: Call, opened: bool) {
         let then = if opened {
@@ -218,13 +210,6 @@ impl App {
             Then::Now(Err(self.alerts.status().to_string()))
         };
         self.control_then(call, then);
-    }
-
-    /// Answers the `open` of `call`, about which a question is open.
-    pub(crate) fn answer_asked(&mut self, call: Call) {
-        let question = self.overlays.question.as_ref().map(Question::model);
-        let answer = fields(json!({ "opened": false, "question": question }));
-        self.control_then(call, Then::AfterDraw(Step::Answer(Ok(answer))));
     }
 
     /// Answers `call` now, or queues it to answer once it is drawn.
@@ -247,7 +232,6 @@ impl App {
             Then::AfterMessages(_) => unreachable!("read above"),
             Then::AfterCheck => self.checks.hold(call),
             Then::AfterSave => self.saves.hold(call),
-            Then::Elsewhere => {}
         }
     }
 
@@ -517,13 +501,6 @@ impl App {
                     Err(error) => Then::Now(Err(error)),
                 };
                 return (then, sent);
-            }
-            Command::Toolbar { button } if self.is_yes_to_open(&button) => {
-                self.session.document.may_have_changed();
-                // The open answers, once it is done.
-                self.checks.hold(call.clone());
-                self.question_message(QuestionMessage::Answer(QuestionAnswer::OpenAnyway));
-                return (Then::Elsewhere, sent);
             }
             Command::Toolbar { button } => press_message(self, &button).and_then(|message| {
                 // An answer that wrote nothing is an error, because the step

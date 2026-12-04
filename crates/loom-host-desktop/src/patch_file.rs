@@ -1,6 +1,6 @@
 //! Reading patches and linked sub-patches from disk.
 
-use crate::audio_file::{AudioCheck, LoadError, open_plain};
+use crate::audio_file::{AudioCheck, FILES, LoadError, open_plain, size_text};
 use crate::audio_folder::{AudioProblem, folder_of};
 use loom_patch::{Library, LibraryError, Patch, PatchError};
 use std::fmt;
@@ -51,7 +51,7 @@ impl fmt::Display for PatchFileError {
             Self::Patch(error) => error.to_string(),
             Self::TooLarge { path } => format!("{path}: the file is larger than 64 MB"),
             Self::TooLargeToSave => "its file would be larger than 64 MB".to_string(),
-            Self::AudioTooLarge => "its audio files would be larger than 512 MB".to_string(),
+            Self::AudioTooLarge => format!("its audio files would be larger than {}", size_text(FILES)),
             Self::Audio { folder, reason } => format!("could not save audio to {folder}: {reason}"),
         };
         f.write_str(&loom_patch::data::name::visible(&text))

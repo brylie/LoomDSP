@@ -63,12 +63,10 @@ impl Waits {
 
     /// That for `command`.
     pub(super) fn of(&self, command: &Command) -> Duration {
-        let opens = match command {
-            Command::Open { .. } => true,
-            Command::Toolbar { button } => button == crate::question::Answer::OpenAnyway.name(),
-            _ => false,
-        };
-        if opens { self.open } else { self.other }
+        match command {
+            Command::Open { .. } => self.open,
+            _ => self.other,
+        }
     }
 }
 

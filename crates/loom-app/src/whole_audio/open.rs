@@ -9,11 +9,9 @@ use crate::dialogs::RecoveryOffer;
 use crate::file_commands::NextOutput;
 use crate::opening::{ReadFile, Start};
 use crate::question::{AfterDiscard, Opened, Question};
-use crate::recovery::Stamp;
 use crate::{App, files, settings};
 use loom_host_desktop::audio_file::Looks;
 use loom_host_desktop::audio_folder::{AudioStore, folder_of};
-use loom_host_desktop::opening::{Asked, Decision, Way};
 use loom_patch::Patch;
 use loom_patch::data::name;
 use std::path::{Path, PathBuf};
@@ -95,7 +93,7 @@ impl Checks {
 impl Waiting {
     /// Whether the player is asked about it.
     pub(super) fn is_asked(&self) -> bool {
-        matches!(self.stage, Stage::Asks(..) | Stage::Last(..))
+        matches!(self.stage, Stage::Last(..))
     }
 
     /// What a question about it is for.
@@ -220,28 +218,24 @@ impl App {
         };
         let registry = Arc::clone(self.session.controller.registry());
         let (decided, stamp) = match stage {
-            Stage::Looked(looked, stamp) => (looked.decide(&registry, next.rate, waiting.yes), stamp),
+            Stage::Looked(looked, stamp) => (looked.decide(&registry, next.rate), stamp),
             Stage::Check {
                 subject: Subject::Open(opening, stamp),
                 found,
                 ..
             } => (opening.again(&registry, next.rate, Some(found.so_far())), stamp),
-            Stage::Last(opening, stamp) if opening.rate() == next.rate => (Ok(Decision::Open(opening)), stamp),
+            Stage::Last(opening, stamp) if opening.rate() == next.rate => (Ok(opening), stamp),
             Stage::Last(opening, stamp) => (opening.again(&registry, next.rate, None), stamp),
-            stage @ (Stage::Look { .. } | Stage::Check { .. } | Stage::Asks(..) | Stage::Refused(_)) => {
+            stage @ (Stage::Look { .. } | Stage::Check { .. } | Stage::Refused(_)) => {
                 waiting.stage = stage;
                 self.checks.open = Some(waiting);
                 return false;
             }
         };
         let opening = match decided {
-            Ok(Decision::Open(opening)) => opening,
-            Ok(Decision::Ask(asked)) => {
-                self.ask_about_audio(waiting, asked, stamp);
-                return false;
-            }
+            Ok(opening) => opening,
             Err(limit) => {
-                self.refuse_open(waiting, limit.of_opened());
+                self.refuse_open(waiting, &limit.of_opened());
                 return false;
             }
         };
@@ -252,56 +246,12 @@ impl App {
         if waiting.asks && self.asks_before(&waiting) {
             let next = waiting.after_question();
             self.overlays.ask(Question::discard(self.patch_name(), next));
-            if let Some(call) = waiting.call.take() {
-                self.answer_asked(call);
-            }
             waiting.stage = Stage::Last(opening, stamp);
             self.checks.open = Some(waiting);
         } else {
             self.open_ready(waiting, next, Start::Opening(opening, stamp));
         }
         false
-    }
-
-    /// Asks the player about the large audio of `waiting`. A command of the control
-    /// channel hears that now.
-    fn ask_about_audio(&mut self, mut waiting: Waiting, asked: Box<Asked>, stamp: Option<Stamp>) {
-        let name = waiting.request.name();
-        let replaced = self.has_content().then(|| self.patch_name());
-        let needs = asked.needs();
-        let way = match &waiting.request {
-            Request::Open(Opens::Copy { .. }) => Way::Restore,
-            _ => Way::Open,
-        };
-        let title = needs.title(way, &name);
-        let text = needs.question(way, &name, replaced.as_deref());
-        self.overlays
-            .ask(Question::large_audio(waiting.after_question(), title, text));
-        if let Some(call) = waiting.call.take() {
-            self.answer_asked(call);
-        }
-        waiting.stage = Stage::Asks(asked, stamp);
-        self.checks.open = Some(waiting);
-    }
-
-    /// Asks about the large audio of the patch at `path`, which a run was started with.
-    pub(crate) fn ask_at_start(&mut self, path: PathBuf, asked: Box<Asked>, stamp: Option<Stamp>) {
-        let waiting = self.waiting_for(Request::Open(Opens::File(path)), Stage::Refused(super::TOO_LONG));
-        self.ask_about_audio(waiting, asked, stamp);
-    }
-
-    /// Goes on with the open of `next`: the player said yes to its large audio.
-    pub(crate) fn open_anyway(&mut self, next: &AfterDiscard) {
-        let AfterDiscard::Open { id, .. } = next else { return };
-        let asks = |open: &mut Waiting| open.id == *id && matches!(open.stage, Stage::Asks(..));
-        let Some(mut waiting) = self.checks.open.take_if(asks) else {
-            return;
-        };
-        let stage = std::mem::replace(&mut waiting.stage, Stage::Refused(super::TOO_LONG));
-        let Stage::Asks(asked, stamp) = stage else { return };
-        waiting.yes = Some(*asked.needs());
-        waiting.stage = Stage::Last(Box::new(asked.yes()), stamp);
-        self.open_goes_on(waiting);
     }
 
     /// Whether the player is asked about unsaved changes before `waiting` opens.

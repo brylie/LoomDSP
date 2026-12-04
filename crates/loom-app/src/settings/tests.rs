@@ -20,7 +20,6 @@ fn folder(name: &str) -> TempDir {
 pub(crate) fn args(dir: &std::path::Path) -> Args {
     Args {
         no_audio: false,
-        large_audio: false,
         no_recovery: true,
         devices: devices::Options {
             preferences: Some(dir.join(FILE_NAME)),

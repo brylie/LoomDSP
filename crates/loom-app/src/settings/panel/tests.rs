@@ -19,7 +19,6 @@ fn app(name: &str, fake: Fake) -> (TempDir, App, Rc<Fake>) {
     let fake = Rc::new(fake);
     let args = crate::Args {
         no_audio: false,
-        large_audio: false,
         no_recovery: true,
         devices: crate::devices::Options {
             preferences: Some(dir.join(crate::preferences::FILE_NAME)),

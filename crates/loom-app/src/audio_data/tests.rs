@@ -12,7 +12,7 @@ use crate::files::fake;
 use crate::tests::app_args;
 use crate::ui_test::Ui;
 use crate::{Message as AppMessage, Source};
-use loom_host_desktop::audio_file::Limits;
+use loom_host_desktop::audio_file::{Limit, Limits};
 use loom_test::TempDir;
 use loom_ui::Effect;
 use loom_ui_core::Key;
@@ -846,27 +846,21 @@ fn a_full_patch_refuses_more_audio() {
     let before = app.session.audio.store.limits;
     let small = [
         (
-            "the patch would hold more than 30 minutes of audio",
+            Limit::Length,
             Limits {
                 micros: 1_200_000,
                 ..before
             },
         ),
         (
-            "the patch's audio would need more than 1 GB of memory",
+            Limit::Memory,
             Limits {
                 originals: 460_800,
                 ..before
             },
         ),
-        (
-            "the patch would hold more than 512 MB of audio",
-            Limits { files: bytes, ..before },
-        ),
-        (
-            "the patch would have audio in more than 4,096 places",
-            Limits { places: 1, ..before },
-        ),
+        (Limit::Files, Limits { files: bytes, ..before }),
+        (Limit::Places, Limits { places: 1, ..before }),
     ];
     for (why, limits) in small {
         app.session.audio.store.limits = limits;
@@ -915,29 +909,30 @@ fn a_patch_saved_at_its_limit_opens_whole() {
     assert_eq!(opened.audio_count(), app.audio_count());
     let small = [
         (
-            "it holds more than 30 minutes of audio",
+            Limit::Length,
             Limits {
                 micros: 2_399_999,
                 ..limits
             },
         ),
         (
-            "its audio needs more than 1 GB of memory",
+            Limit::Memory,
             Limits {
                 originals: limits.originals - 1,
                 ..limits
             },
         ),
         (
-            "it holds more than 512 MB of audio",
+            Limit::Files,
             Limits {
                 files: files - 1,
                 ..limits
             },
         ),
-        ("it has audio in more than 4,096 places", Limits { places: 1, ..limits }),
+        (Limit::Places, Limits { places: 1, ..limits }),
     ];
-    for (why, limits) in small {
+    for (limit, limits) in small {
+        let why = limit.of_opened();
         let mut refused = self::app();
         refused.session.audio.store.limits = limits;
         refused.open_path(&path);
@@ -1079,35 +1074,35 @@ fn a_member_that_does_not_fit_is_not_added() {
         let room = app.session.audio.store.limits;
         let (why, limits) = [
             (
-                "the patch would hold more than 512 MB of audio",
+                Limit::Files,
                 Limits {
                     files: now.files,
                     ..room
                 },
             ),
             (
-                "the patch's audio would need more than 1 GB of memory",
+                Limit::Memory,
                 Limits {
                     originals: now.originals,
                     ..room
                 },
             ),
             (
-                "the patch would hold more than 30 minutes of audio",
+                Limit::Length,
                 Limits {
                     micros: now.micros,
                     ..room
                 },
             ),
             (
-                "the patch would have audio in more than 4,096 places",
+                Limit::Places,
                 Limits {
                     places: now.places,
                     ..room
                 },
             ),
             (
-                "the patch's audio would need more than 1 GB of memory at 48 kHz. Choose a lower sample rate in Preferences",
+                Limit::Rate(48_000),
                 Limits {
                     converted: now.converted,
                     ..room

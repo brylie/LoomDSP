@@ -15,7 +15,7 @@ mod render;
 use clap::{Parser, Subcommand};
 use loom_core::ModuleNames;
 use loom_core::{Controller, EngineConfig, EngineParts, MidiEvent, ModuleId, OutputSafety, Registry};
-use loom_host_desktop::opening::{Consent, ReadPatch};
+use loom_host_desktop::opening::ReadPatch;
 use loom_host_desktop::patch_file::FolderLibrary;
 use loom_host_desktop::{AudioOptions, AudioOutput, StatsSnapshot};
 use loom_patch::{Library, Patch, PreparedPatch};
@@ -133,8 +133,6 @@ enum Command {
         /// long each buffer took compared with its real-time budget.
         #[arg(long)]
         offline: bool,
-        #[command(flatten)]
-        large: LargeAudio,
     },
 }
 
@@ -146,27 +144,6 @@ struct PatchArgs {
     /// Refresh linked sub-patches from this folder. By default, use the copies in the patch.
     #[arg(long, value_name = "DIR")]
     library: Option<PathBuf>,
-    #[command(flatten)]
-    large: LargeAudio,
-}
-
-/// Whether a patch may have large audio.
-#[derive(clap::Args)]
-struct LargeAudio {
-    /// Open a patch with more than 64 MB of audio, with audio that needs more than 512 MB
-    /// of memory, or with audio that has no room at this sample rate and is silent.
-    #[arg(long)]
-    large_audio: bool,
-}
-
-impl LargeAudio {
-    /// What the person said.
-    fn consent(&self) -> Consent {
-        match self.large_audio {
-            true => Consent::LargeAudio,
-            false => Consent::Refuse,
-        }
-    }
 }
 
 #[derive(clap::Args)]
@@ -244,13 +221,8 @@ fn main() -> ExitCode {
             rate,
             note,
             offline,
-            large,
         } => {
-            let source = PatchArgs {
-                patch,
-                library: None,
-                large,
-            };
+            let source = PatchArgs { patch, library: None };
             if offline {
                 stress_offline(&source, seconds, rate, note, audio.output_safety)
             } else {
@@ -288,8 +260,7 @@ fn load_with(
     let library = library.as_ref().map(|folder| folder as &dyn Library);
     // No time limit: a pipe or a link is refused without waiting.
     let looked = ReadPatch::file(path, library)?.look_now();
-    let consent = source.large.consent();
-    let opening = looked.open_now(&registry, config.sample_rate, consent);
+    let opening = looked.open_now(&registry, config.sample_rate);
     let opening = opening.map_err(|refused| {
         let file = path.file_name().unwrap_or_default().to_string_lossy();
         refused.line(&file)

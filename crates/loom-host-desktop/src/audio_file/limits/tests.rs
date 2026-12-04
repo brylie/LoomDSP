@@ -28,8 +28,8 @@ fn a_limit_is_past_with_one_more() {
     for (more, past) in one {
         assert_eq!(full.plus(amounts(more)).past(&limits), past);
     }
-    assert_eq!(full.files, 512_000_000);
-    assert_eq!(full.micros, 1_800_000_000);
+    assert_eq!(full.files, FILES);
+    assert_eq!(full.micros, LENGTH);
 }
 
 /// What is past a limit already may stay, and may become less.
@@ -42,17 +42,6 @@ fn only_more_than_now_is_past() {
     assert_eq!(more.past_more(&now, &limits), Some(Limit::Length));
 }
 
-/// The asking points are past with one byte more. Memory is both kinds together.
-#[test]
-fn an_asking_point_asks_with_one_more() {
-    let limits = Limits::PATCH;
-    assert!(!amounts([limits.ask_files, 0, 0, 0, 0]).asks(&limits));
-    assert!(amounts([limits.ask_files + 1, 0, 0, 0, 0]).asks(&limits));
-    let half = limits.ask_memory / 2;
-    assert!(!amounts([0, half, half, 0, 0]).asks(&limits));
-    assert!(amounts([0, half, half + 1, 0, 0]).asks(&limits));
-}
-
 /// Numbers that are too large stay at the largest, so they cannot come out small.
 #[test]
 fn amounts_never_wrap() {
@@ -63,39 +52,91 @@ fn amounts_never_wrap() {
     assert_eq!(all.past(&Limits::PATCH), Some(Limit::Files));
 }
 
-/// The words for each limit, when a patch opens and when audio is added.
+/// The words for each limit, when a patch opens and when audio is added. Each
+/// number comes from its constant.
 #[test]
 fn each_limit_has_its_words() {
+    let (files, memory) = (size_text(FILES), memory_text(ORIGINALS));
+    let (length, places) = (length_text(LENGTH), count_text(PLACES));
+    let never = ", which this app never makes";
     let words = [
         (
             Limit::Files,
-            "it holds more than 512 MB of audio",
-            "the patch would hold more than 512 MB of audio",
+            format!("it holds more than {files} of audio{never}"),
+            format!("the patch would hold more than {files} of audio"),
         ),
         (
             Limit::Memory,
-            "its audio needs more than 1 GB of memory",
-            "the patch's audio would need more than 1 GB of memory",
+            format!("its audio needs more than {memory} of memory{never}"),
+            format!("the patch's audio would need more than {memory} of memory"),
         ),
         (
             Limit::Length,
-            "it holds more than 30 minutes of audio",
-            "the patch would hold more than 30 minutes of audio",
+            format!("it holds more than {length} of audio{never}"),
+            format!("the patch would hold more than {length} of audio"),
         ),
         (
             Limit::Places,
-            "it has audio in more than 4,096 places",
-            "the patch would have audio in more than 4,096 places",
+            format!("it has audio in more than {places} places{never}"),
+            format!("the patch would have audio in more than {places} places"),
         ),
     ];
     for (limit, opened, added) in words {
-        assert_eq!((limit.of_opened(), limit.to_string()), (opened, added.to_string()));
+        assert_eq!((limit.of_opened(), limit.to_string()), (opened, added));
     }
+    let converted = memory_text(CONVERTED);
     assert_eq!(
         Limit::Rate(192_000).to_string(),
-        "the patch's audio would need more than 1 GB of memory at 192 kHz. Choose a lower sample rate in Preferences"
+        format!(
+            "the patch's audio would need more than {converted} of memory at 192 kHz. Choose a lower sample rate in Preferences"
+        )
     );
     assert_eq!(rate_text(44_100.0), "44.1 kHz");
+}
+
+/// The words of today's limits, as the specification gives them.
+#[test]
+fn the_words_are_those_of_the_spec() {
+    assert_eq!(
+        Limit::Files.of_opened(),
+        "it holds more than 64 MB of audio, which this app never makes"
+    );
+    assert_eq!(
+        Limit::Length.to_string(),
+        "the patch would hold more than 30 minutes of audio"
+    );
+    assert_eq!(
+        Limit::Places.to_string(),
+        "the patch would have audio in more than 4,096 places"
+    );
+    assert_eq!(
+        file_too_large(70 * MB, 52 * MB + 999_999),
+        "as a patch file it is 70 MB, and the patch has room for 52 MB more. A patch can hold 64 MB of audio"
+    );
+}
+
+/// A length reads in minutes, and a count with commas.
+#[test]
+fn lengths_and_counts_read_plainly() {
+    let lengths = [0, 30 * MICROS, 60 * MICROS, 10 * 60 * MICROS, 30 * 60 * MICROS];
+    assert_eq!(
+        lengths.map(length_text),
+        ["0 seconds", "30 seconds", "1 minute", "10 minutes", "30 minutes"]
+    );
+    let counts = [0, 999, 1_000, 4_096, 1_234_567];
+    assert_eq!(counts.map(count_text), ["0", "999", "1,000", "4,096", "1,234,567"]);
+}
+
+/// The promise of the specification: at `WHOLE_RATE`, the whole length in stereo fits
+/// each memory limit, and at the next common rate it does not. So every patch within
+/// the limits plays whole up to that rate, and the constant is as high as it can be.
+#[test]
+fn every_patch_plays_whole_up_to_the_whole_rate() {
+    const COMMON: [u32; 6] = [44_100, 48_000, 88_200, 96_000, 176_400, 192_000];
+    let stereo = |rate: u32| LENGTH * u64::from(rate) / MICROS * 2 * 4;
+    let fits = |rate: u32| stereo(rate) <= ORIGINALS.min(CONVERTED);
+    let highest = COMMON.into_iter().filter(|&rate| fits(rate)).max();
+    assert_eq!(highest, Some(WHOLE_RATE));
 }
 
 /// Sizes are rounded up, so what is past a limit never reads as the limit.

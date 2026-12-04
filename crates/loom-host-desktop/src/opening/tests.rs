@@ -125,20 +125,9 @@ fn longest(frames: usize) -> Limits {
     }
 }
 
-/// Opens it, with a yes to what is asked.
-fn unasked(decided: Decision) -> Box<Opening> {
-    match decided {
-        Decision::Open(opening) => opening,
-        Decision::Ask(asked) => Box::new(asked.yes()),
-    }
-}
-
-/// What is asked about a patch, or nothing.
-fn asked(decided: Result<Decision, Limit>) -> Option<Needs> {
-    match decided.unwrap() {
-        Decision::Open(_) => None,
-        Decision::Ask(asked) => Some(*asked.needs()),
-    }
+/// What a patch that opens holds.
+fn amounts(decided: Result<Box<Opening>, Limit>) -> Amounts {
+    decided.unwrap().amounts
 }
 
 /// What opening it said, but for the Transport that each of them lacks.
@@ -160,40 +149,26 @@ fn played(opening: Box<Opening>, rate: f32) -> (Vec<usize>, Vec<String>) {
     (frames.collect(), texts)
 }
 
-/// A patch with little audio opens with no question. At an asking point there is
-/// none either, and past it there is.
+/// A file counts once for each place that names it, in each amount.
 #[test]
-fn large_audio_is_asked_about() {
+fn a_file_counts_for_each_place() {
     let home = Home::new();
     let size = home.audio("Song.audio/a.flac", FULL);
     home.song(&["Song.audio/a.flac", "Song.audio/a.flac"]);
-    let ask = |ask_files: u64, ask_memory: u64| {
-        let limits = Limits {
-            ask_files,
-            ask_memory,
-            ..Limits::PATCH
-        };
-        asked(home.limited(limits).look_now().decide(&registry(), RATE, None))
-    };
+    let count = amounts(home.read().look_now().decide(&registry(), RATE));
     let memory = 2 * FULL as u64 * 4;
-    assert_eq!(ask(2 * size, memory), None);
-    let needs = ask(2 * size - 1, memory).unwrap();
-    let of_memory = ask(2 * size, memory - 1).unwrap();
-    assert_eq!((needs.amounts, needs.silent), (of_memory.amounts, of_memory.silent));
-    assert_eq!((needs.amounts.files, needs.amounts.originals), (2 * size, memory));
-    assert_eq!((needs.amounts.places, needs.silent), (2, 0));
-    assert_eq!(asked(home.read().look_now().decide(&registry(), RATE, None)), None);
+    assert_eq!((count.files, count.originals, count.places), (2 * size, memory, 2));
+    assert_eq!(count.micros, 2 * FULL as u64 * 125);
 }
 
-/// A patch past a hard limit does not open, whatever the player would say. A tiny
-/// file that states hours is past the length.
+/// A patch at each limit opens, and one past it does not. There is nothing to ask.
 #[test]
 fn a_hard_limit_has_no_question() {
     let home = Home::new();
     home.audio("Song.audio/a.flac", FULL);
     home.song(&["Song.audio/a.flac"]);
     let decide = |limits: Limits| {
-        let decided = home.limited(limits).look_now().decide(&registry(), RATE, None);
+        let decided = home.limited(limits).look_now().decide(&registry(), RATE);
         decided.map(drop)
     };
     assert_eq!(decide(longest(FULL)), Ok(()));
@@ -210,8 +185,8 @@ fn a_hard_limit_has_no_question() {
     assert_eq!(decide(of(most.files, most.originals, 0)), Err(Limit::Places));
 }
 
-/// Audio that has no room at this rate is asked about and stays silent, in the order
-/// of the places. The rest plays, and a lower rate brings all of it.
+/// Audio that has no room at this rate opens silent, in the order of the places, and
+/// that is said. The rest plays, and a lower rate brings all of it.
 #[test]
 fn audio_without_room_is_silent() {
     let home = Home::new();
@@ -223,49 +198,30 @@ fn audio_without_room_is_silent() {
         converted: 32_000 * 4,
         ..Limits::PATCH
     };
-    let decide = |rate| home.limited(limits).look_now().decide(&registry(), rate, None);
-    assert_eq!(asked(decide(RATE)), None);
-    let needs = asked(decide(16_000.0)).unwrap();
-    assert_eq!((needs.silent, needs.rate), (1, 16_000.0));
-    let (frames, texts) = played(unasked(decide(16_000.0).unwrap()), 16_000.0);
+    let decide = |rate| home.limited(limits).look_now().decide(&registry(), rate).unwrap();
+    let (frames, texts) = played(decide(16_000.0), 16_000.0);
     assert_eq!(frames, [16_000, 0, 16_000]);
     assert_eq!(texts.len(), 1);
     assert!(
         texts[0].starts_with("Could not convert the audio of \"Test Data\" for 16 kHz"),
         "{texts:?}"
     );
-    let (frames, texts) = played(unasked(decide(RATE).unwrap()), RATE);
+    let (frames, texts) = played(decide(RATE), RATE);
     assert_eq!((frames, texts), (vec![8_000, FULL, 8_000], vec![]));
 }
 
-/// Another rate counts again without a file. A yes holds for as much, and the player
-/// is asked again only when more is silent.
+/// Another rate counts again, without reading a file.
 #[test]
-fn a_yes_is_for_what_was_asked() {
+fn another_rate_counts_again_without_a_file() {
     let home = Home::new();
     home.audio("Song.audio/a.flac", FULL);
-    home.audio("Song.audio/b.flac", FULL);
-    home.song(&["Song.audio/a.flac", "Song.audio/b.flac"]);
-    let limits = Limits {
-        converted: 32_000 * 4,
-        ..Limits::PATCH
-    };
-    let looked = home.limited(limits).look_now();
+    home.song(&["Song.audio/a.flac"]);
+    let looked = home.read().look_now();
     fs::remove_dir_all(home.path("Song.audio")).unwrap();
-    let Decision::Ask(asks) = looked.decide(&registry(), 16_000.0, None).unwrap() else {
-        panic!("one of them is silent");
-    };
-    let opening = asks.yes();
+    let opening = looked.decide(&registry(), 16_000.0).unwrap();
     assert_eq!(opening.rate(), 16_000.0);
-    // As much again, and less.
-    let Decision::Open(opening) = opening.again(&registry(), 16_000.0, None).unwrap() else {
-        panic!("asked twice");
-    };
-    let Decision::Open(opening) = opening.again(&registry(), RATE, None).unwrap() else {
-        panic!("nothing is silent");
-    };
-    let more = opening.again(&registry(), 32_000.0, None);
-    assert_eq!(asked(more).unwrap().silent, 2);
+    let opening = opening.again(&registry(), RATE, None).unwrap();
+    assert_eq!((opening.rate(), opening.amounts.places), (RATE, 1));
 }
 
 /// Nothing is read again after the look: not the patch, not the items it links, and
@@ -275,11 +231,7 @@ fn what_was_read_is_what_opens() {
     let home = Home::new();
     let copy = home.item("Choir", 8_000, 4_000);
     home.linked(&[("Choir", copy)]);
-    let opening = home
-        .read()
-        .look_now()
-        .open_now(&registry(), RATE, Consent::LargeAudio)
-        .unwrap();
+    let opening = home.read().look_now().open_now(&registry(), RATE).unwrap();
     home.patch("Song.ron", &modules(&["Song.audio/Choir.flac"; 3]));
     home.patch("lib/Choir.ron", &modules(&["Choir.audio/a.flac"; 5]));
     assert_eq!(opening.file(), Some(&*home.path("Song.ron")));
@@ -287,22 +239,14 @@ fn what_was_read_is_what_opens() {
 
     // Missing at the look, and there at the load.
     home.song(&["Song.audio/late.flac"]);
-    let opening = home
-        .read()
-        .look_now()
-        .open_now(&registry(), RATE, Consent::LargeAudio)
-        .unwrap();
+    let opening = home.read().look_now().open_now(&registry(), RATE).unwrap();
     home.audio("Song.audio/late.flac", 100);
     let (frames, texts) = played(opening, RATE);
     assert_eq!(frames, [0]);
     assert!(texts[0].starts_with("Missing audio"), "{texts:?}");
 
     // There at the look, and another one at the load.
-    let opening = home
-        .read()
-        .look_now()
-        .open_now(&registry(), RATE, Consent::LargeAudio)
-        .unwrap();
+    let opening = home.read().look_now().open_now(&registry(), RATE).unwrap();
     home.audio("Song.audio/late.flac", 99);
     let (frames, texts) = played(opening, RATE);
     assert_eq!(frames, [0]);
@@ -316,15 +260,11 @@ fn a_linked_item_counts_as_the_larger() {
         let home = Home::new();
         let copy = home.item("Choir", own, stored);
         home.linked(&[("Choir", copy)]);
-        let limits = Limits {
-            ask_files: 0,
-            ..Limits::PATCH
-        };
-        let needs = asked(home.limited(limits).look_now().decide(&registry(), RATE, None)).unwrap();
-        assert_eq!(needs.amounts.micros, 1_000_000);
-        assert_eq!(needs.amounts.originals, 32_000);
-        assert_eq!(needs.amounts.files, flac(8_000).len() as u64);
-        assert_eq!(needs.amounts.places, 1);
+        let count = amounts(home.read().look_now().decide(&registry(), RATE));
+        assert_eq!(count.micros, 1_000_000);
+        assert_eq!(count.originals, 32_000);
+        assert_eq!(count.files, flac(8_000).len() as u64);
+        assert_eq!(count.places, 1);
     }
 }
 
@@ -337,10 +277,7 @@ fn an_item_that_grew_keeps_the_stored_copy() {
     let bass = home.item("Bass", 10_000, 4_000);
     home.linked(&[("Alto", alto), ("Bass", bass)]);
     let open = |limits: Limits| {
-        let opening = home
-            .limited(limits)
-            .look_now()
-            .open_now(&registry(), RATE, Consent::LargeAudio);
+        let opening = home.limited(limits).look_now().open_now(&registry(), RATE);
         let (frames, texts) = played(opening.unwrap(), RATE);
         (
             frames,
@@ -356,7 +293,7 @@ fn an_item_that_grew_keeps_the_stored_copy() {
     assert_eq!(open(longest(19_999)), (vec![10_000, 4_000], 1));
     assert_eq!(open(longest(8_000)), (vec![4_000, 4_000], 2));
     // The stored copies alone are past it.
-    let decided = home.limited(longest(7_999)).look_now().decide(&registry(), RATE, None);
+    let decided = home.limited(longest(7_999)).look_now().decide(&registry(), RATE);
     assert_eq!(decided.map(drop), Err(Limit::Length));
 }
 
@@ -373,69 +310,62 @@ fn items_are_checked_before_they_are_taken() {
     bytes[end] ^= 1;
     fs::write(&file, bytes).unwrap();
     let looked = home.read().look_now();
-    let opening = unasked(looked.clone().decide(&registry(), RATE, None).unwrap());
+    let opening = looked.clone().decide(&registry(), RATE).unwrap();
     assert!(opening.needs_check());
     let found = WholeAudio::default();
     opening
         .check()
         .run(AudioCheck::filling(found.clone(), || false), &registry());
     assert_eq!(found.get(&home.path("lib"), "Choir.audio/a.flac"), Some(false));
-    let opening = unasked(opening.again(&registry(), RATE, Some(found)).unwrap());
+    let opening = opening.again(&registry(), RATE, Some(found)).unwrap();
     assert!(!opening.needs_check());
     let (frames, texts) = played(opening, RATE);
     assert_eq!(frames, [4_000]);
     assert!(texts[0].contains("is missing or damaged"), "{texts:?}");
     // What was not checked in time is not taken.
-    let opening = looked
-        .open(&registry(), RATE, Consent::Refuse, |_| WholeAudio::default())
-        .unwrap();
+    let opening = looked.open(&registry(), RATE, |_| WholeAudio::default()).unwrap();
     assert_eq!(played(opening, RATE).0, [4_000]);
 
     home.song(&["Song.audio/Choir.flac"]);
-    let opening = unasked(home.read().look_now().decide(&registry(), RATE, None).unwrap());
+    let opening = home.read().look_now().decide(&registry(), RATE).unwrap();
     assert!(!opening.needs_check());
 }
 
-/// A patch in which one item is taken and one is not can need more than the one with
-/// every item and the one with every stored copy. Then the player is asked again, after
-/// the check that shows it.
+/// A patch in which one item is taken and one is not can need more converted audio
+/// than the one with every item and the one with every stored copy. The check shows
+/// it, and what has no room is silent.
 #[test]
-fn a_mix_that_needs_more_is_asked_about() {
+fn a_mix_opens_with_what_has_room() {
     let home = Home::new();
     let alto = home.item("Alto", 10_000, 4_000);
     let bass = home.item("Bass", 4_000, 10_000);
     home.linked(&[("Alto", alto), ("Bass", bass)]);
     // At this rate, each frame takes 8 bytes. Both long ones have no room together.
     let limits = Limits {
-        ask_files: 0,
         converted: 14_000 * 8,
         ..Limits::PATCH
     };
-    let decided = home.limited(limits).look_now().decide(&registry(), 16_000.0, None);
-    let Decision::Ask(asks) = decided.unwrap() else {
-        panic!("large");
-    };
-    let needs = *asks.needs();
-    assert_eq!((needs.silent, needs.amounts.converted), (0, 14_000 * 8));
-    assert_eq!(needs.amounts.micros, 20_000 * 125);
-    let opening = asks.yes();
-    let after = |damaged: &str, opening: Box<Opening>| {
+    let after = |damaged: &str| {
+        let opening = home.limited(limits).look_now().decide(&registry(), 16_000.0).unwrap();
+        assert_eq!(opening.amounts.micros, 20_000 * 125);
         let found = WholeAudio::default();
         fs::rename(home.path(damaged), home.path("away.flac")).unwrap();
         let check = AudioCheck::filling(found.clone(), || false);
         opening.check().run(check, &registry());
         fs::rename(home.path("away.flac"), home.path(damaged)).unwrap();
-        asked(opening.again(&registry(), 16_000.0, Some(found)))
+        let opening = opening.again(&registry(), 16_000.0, Some(found)).unwrap();
+        let (frames, texts) = played(opening, 16_000.0);
+        let silent = texts
+            .iter()
+            .filter(|text| text.starts_with("Could not convert"))
+            .count();
+        (frames, silent)
     };
-    // Alto is taken, and Bass stays as it was stored.
-    let again = after("lib/Bass.audio/a.flac", Box::new(opening)).unwrap();
-    assert_eq!(again.silent, 1);
-    // The other way round, both are short, and there is nothing more to ask.
-    let decided = home.limited(limits).look_now().decide(&registry(), 16_000.0, None);
-    let Decision::Ask(asks) = decided.unwrap() else {
-        panic!("large");
-    };
-    assert_eq!(after("lib/Alto.audio/a.flac", Box::new(asks.yes())), None);
+    // Alto is taken, and Bass stays as it was stored: one of them has no room.
+    let (frames, silent) = after("lib/Bass.audio/a.flac");
+    assert_eq!((frames.iter().filter(|&&frames| frames == 0).count(), silent), (1, 1));
+    // The other way round, both are short, and both play, at twice their frames.
+    assert_eq!(after("lib/Alto.audio/a.flac"), (vec![8_000, 8_000], 0));
 }
 
 /// A nested sub-patch that two stored copies use, in a patch written by hand, counts
@@ -468,65 +398,49 @@ fn a_nested_copy_that_two_use_counts_never_too_little() {
         copy("Bass")
     );
     home.patch("Song.ron", &text);
-    let limits = Limits {
-        ask_files: 0,
-        ..Limits::PATCH
-    };
-    let needs = asked(home.limited(limits).look_now().decide(&registry(), RATE, None)).unwrap();
-    assert_eq!((needs.amounts.micros, needs.amounts.places), (18_000 * 125, 3));
-    let opening = home
-        .read()
-        .look_now()
-        .open_now(&registry(), RATE, Consent::LargeAudio)
-        .unwrap();
+    let count = amounts(home.read().look_now().decide(&registry(), RATE));
+    assert_eq!((count.micros, count.places), (18_000 * 125, 3));
+    let opening = home.read().look_now().open_now(&registry(), RATE).unwrap();
     assert_eq!(played(opening, RATE).0, [6_000, 6_000]);
 
     // One is taken. The other keeps the stored copy, with what is nested in it.
-    let opening = home
-        .limited(longest(12_000))
-        .look_now()
-        .open_now(&registry(), RATE, Consent::LargeAudio);
+    let opening = home.limited(longest(12_000)).look_now().open_now(&registry(), RATE);
     let (frames, texts) = played(opening.unwrap(), RATE);
     assert_eq!(frames, [6_000, 6_000]);
     assert!(texts.iter().any(|text| text.contains("too much audio")), "{texts:?}");
     // With none of them it is as it was written, with one sub-patch in two tiles.
-    let opening = home
-        .limited(longest(6_000))
-        .look_now()
-        .open_now(&registry(), RATE, Consent::LargeAudio);
+    let opening = home.limited(longest(6_000)).look_now().open_now(&registry(), RATE);
     let config = EngineConfig::with_sample_rate(RATE);
     let refused = opening.unwrap().prepare(registry(), config).map(drop);
     assert!(refused.unwrap_err().to_string().contains("shared"));
 }
 
-/// After a check, the player is asked again only when an amount is larger.
+/// After a check, the patch counts the items that are taken, and what is not whole
+/// makes room for another.
 #[test]
-fn a_check_asks_again_only_for_more() {
+fn a_check_counts_again() {
     let home = Home::new();
     let alto = home.item("Alto", 10_000, 4_000);
     let bass = home.item("Bass", 12_000, 4_000);
     home.linked(&[("Alto", alto), ("Bass", bass)]);
-    let limits = Limits {
-        ask_files: 0,
-        ..longest(17_000)
-    };
     let after = |damaged: &str| {
-        let Decision::Ask(asks) = home.limited(limits).look_now().decide(&registry(), RATE, None).unwrap() else {
-            panic!("large");
-        };
-        assert_eq!(asks.needs().amounts.micros, 14_000 * 125);
-        let opening = asks.yes();
+        let opening = home
+            .limited(longest(17_000))
+            .look_now()
+            .decide(&registry(), RATE)
+            .unwrap();
+        assert_eq!(opening.amounts.micros, 14_000 * 125);
         let found = WholeAudio::default();
         fs::rename(home.path(damaged), home.path("away.flac")).unwrap();
         opening
             .check()
             .run(AudioCheck::filling(found.clone(), || false), &registry());
         fs::rename(home.path("away.flac"), home.path(damaged)).unwrap();
-        asked(opening.again(&registry(), RATE, Some(found)))
+        amounts(opening.again(&registry(), RATE, Some(found))).micros
     };
     // Without the first item there is room for the second, which is larger.
-    assert_eq!(after("lib/Alto.audio/a.flac").unwrap().amounts.micros, 16_000 * 125);
-    assert_eq!(after("lib/Bass.audio/a.flac"), None);
+    assert_eq!(after("lib/Alto.audio/a.flac"), 16_000 * 125);
+    assert_eq!(after("lib/Bass.audio/a.flac"), 14_000 * 125);
 }
 
 /// What is added counts with the patch it goes into. All that it would convert counts,
@@ -584,10 +498,7 @@ fn a_patch_of_no_file_follows_no_library() {
     let copy = home.item("Choir", 8_000, 4_000);
     home.linked(&[("Choir", copy)]);
     let patch = patch_file::load(home.path("Song.ron")).unwrap();
-    let opening = ReadPatch::patch(patch)
-        .look_now()
-        .open_now(&registry(), RATE, Consent::LargeAudio)
-        .unwrap();
+    let opening = ReadPatch::patch(patch).look_now().open_now(&registry(), RATE).unwrap();
     assert_eq!((opening.file(), opening.needs_check()), (None, false));
     let config = EngineConfig::with_sample_rate(RATE);
     let (mut opened, store) = opening.prepare(registry(), config).unwrap();
@@ -615,7 +526,7 @@ fn more_files_than_places_are_not_looked_at() {
     let read = home.limited(limits(1));
     assert!(read.named().is_empty());
     let looked = read.look_within(Duration::ZERO).unwrap();
-    assert_eq!(looked.decide(&registry(), RATE, None).err(), Some(Limit::Places));
+    assert_eq!(looked.decide(&registry(), RATE).err(), Some(Limit::Places));
 }
 
 /// The items that a patch links are read up to a number, an amount of text, and a number
@@ -675,10 +586,7 @@ fn items_past_the_room_keep_their_stored_copies() {
         items: Some(items),
         ..ReadPatch::patch(patch.clone())
     };
-    let opening = read
-        .look_now()
-        .open_now(&registry(), RATE, Consent::LargeAudio)
-        .unwrap();
+    let opening = read.look_now().open_now(&registry(), RATE).unwrap();
     let (opened, _) = opening
         .prepare(registry(), EngineConfig::with_sample_rate(RATE))
         .unwrap();

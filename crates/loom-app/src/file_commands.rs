@@ -13,8 +13,6 @@ use crate::{App, Args, FileAction, Loaded, alerts, bench, control, files, settin
 use crate::{Source, opening::Read};
 use loom_core::EngineConfig;
 use loom_host_desktop::AudioOutput;
-#[cfg(test)]
-use loom_host_desktop::opening::Consent;
 use loom_patch::Patch;
 use loom_patch::data::name::{self, visible};
 use std::path::{Path, PathBuf};
@@ -35,12 +33,6 @@ impl App {
     /// The name of the patch as the title shows it, without the mark.
     pub(crate) fn patch_name(&self) -> String {
         self.session.document.title_name()
-    }
-
-    /// Whether there is a patch that another one replaces: not an empty one that the
-    /// player left as it was.
-    pub(crate) fn has_content(&self) -> bool {
-        self.unsaved() || !self.session.document.is_untouched()
     }
 
     /// True when the patch differs from the file (`docs/design/files.md`).
@@ -336,14 +328,6 @@ impl App {
                 self.cancel_open(&next);
                 true
             }
-            (Kind::LargeAudio { next, .. }, Answer::OpenAnyway) => {
-                self.open_anyway(&next);
-                true
-            }
-            (Kind::LargeAudio { next, .. }, Answer::Cancel) => {
-                self.cancel_open(&next);
-                true
-            }
             (Kind::QuitAnyway { .. }, Answer::Cancel) => {
                 self.forget_after_save();
                 true
@@ -405,7 +389,7 @@ impl App {
             Read::Ready(start) => start,
             Read::Patch(read) => {
                 let registry = self.session.controller.registry();
-                let opened = read.open_soon(registry, next.rate, Consent::LargeAudio);
+                let opened = read.open_soon(registry, next.rate);
                 opened.map_err(|refused| refused.why())?
             }
         };

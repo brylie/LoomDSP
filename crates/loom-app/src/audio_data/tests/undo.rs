@@ -422,14 +422,7 @@ fn a_step_never_fills_the_patch_past_its_limit() {
     assert_eq!(held.frames(), 57_600, "it keeps the long one");
 
     let step = "load audio file into Test Data 3";
-    for (seconds, bytes, limit) in [
-        (2.0, usize::MAX, "the patch would hold more than 30 minutes of audio"),
-        (
-            10.0,
-            2 * KICK - 1,
-            "the patch's audio would need more than 1 GB of memory",
-        ),
-    ] {
+    for (seconds, bytes, limit) in [(2.0, usize::MAX, Limit::Length), (10.0, 2 * KICK - 1, Limit::Memory)] {
         hold_at_most(&mut app, seconds, bytes as u64);
         app.redo();
         let full = format!("Redo: {step}, without its audio ({limit})");
@@ -512,28 +505,28 @@ fn a_patch_without_the_audio_of_an_undo_opens() {
         let room = app.session.audio.store.limits;
         let (why, limits) = [
             (
-                "the patch would hold more than 512 MB of audio",
+                Limit::Files,
                 Limits {
                     files: now.files,
                     ..room
                 },
             ),
             (
-                "the patch's audio would need more than 1 GB of memory",
+                Limit::Memory,
                 Limits {
                     originals: now.originals,
                     ..room
                 },
             ),
             (
-                "the patch would hold more than 30 minutes of audio",
+                Limit::Length,
                 Limits {
                     micros: now.micros,
                     ..room
                 },
             ),
             (
-                "the patch would have audio in more than 4,096 places",
+                Limit::Places,
                 Limits {
                     places: now.places,
                     ..room

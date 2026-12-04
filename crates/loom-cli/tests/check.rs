@@ -1,5 +1,6 @@
 //! Tests for `loom check`, run on the built binary.
 
+use loom_host_desktop::audio_file::{FILES, Limit};
 use loom_test::TempDir;
 use std::process::Command;
 
@@ -264,10 +265,10 @@ fn linked_parts_in_check_and_render_follow_the_selected_library() {
     assert!(!notes.contains("Updated from the library"), "{notes}");
 }
 
-/// A patch with large audio is not opened with nobody to ask, unless the command line
-/// says yes. That changes nothing about a patch with none (module-data.md, Every way in).
+/// A patch past the limit of files is refused, with exit code 1, by each command, and
+/// one at the limit opens. There is no way around it (module-data.md, Every way in).
 #[test]
-fn large_audio_needs_a_yes_on_the_command_line() {
+fn a_patch_past_a_limit_is_refused() {
     let temp = TempDir::new("cli-large");
     let dir = temp.path();
     let path = dir.join("big.ron");
@@ -279,7 +280,7 @@ fn large_audio_needs_a_yes_on_the_command_line() {
     .unwrap();
     std::fs::create_dir(dir.join("big.audio")).unwrap();
     let audio = std::fs::File::create(dir.join("big.audio/a.flac")).unwrap();
-    let run = |large: bool, command: &str| {
+    let run = |command: &str| {
         let mut loom = Command::new(env!("CARGO_BIN_EXE_loom"));
         loom.arg(command).arg(&path);
         if command == "render" {
@@ -288,25 +289,21 @@ fn large_audio_needs_a_yes_on_the_command_line() {
         if command == "stress" {
             loom.args(["--offline", "--seconds", "0.1"]);
         }
-        if large {
-            loom.arg("--large-audio");
-        }
         let out = loom.output().unwrap();
         (out.status.code(), String::from_utf8_lossy(&out.stderr).into_owned())
     };
-    let refused = "Could not open \"big.ron\": it holds 70 MB of audio. Use --large-audio to open it.";
-    for (size, is_large) in [(64_000_000, false), (70_000_000, true)] {
+    let refused = format!("Could not open \"big.ron\": {}.", Limit::Files.of_opened());
+    for (size, is_past) in [(FILES, false), (FILES + 1, true)] {
         audio.set_len(size).unwrap();
         for command in ["check", "render", "stress"] {
-            let (code, text) = run(false, command);
-            assert_eq!(text.contains(refused), is_large, "{command}: {text}");
-            if is_large {
+            let (code, text) = run(command);
+            assert_eq!(text.contains(&refused), is_past, "{command}: {text}");
+            if is_past {
                 assert_eq!(code, Some(1), "{command}");
             }
-            let (_, text) = run(true, command);
-            assert!(!text.contains("Could not open"), "{command}: {text}");
         }
     }
-    let (code, text) = run(true, "render");
+    audio.set_len(FILES).unwrap();
+    let (code, text) = run("render");
     assert_eq!(code, Some(0), "{text}");
 }

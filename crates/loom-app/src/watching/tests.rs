@@ -150,7 +150,6 @@ fn every_watcher_starts_from_what_it_reads() {
     };
     let args = crate::Args {
         no_audio: false,
-        large_audio: false,
         no_recovery: true,
         ..crate::tests::app_args()
     };
@@ -421,7 +420,6 @@ fn lights_update_after_new_open_and_a_device_change() {
     let fake = std::rc::Rc::new(Fake::new(&[fake::device("Fake A"), fake::device("Fake B")], &[]));
     let args = crate::Args {
         no_audio: false,
-        large_audio: false,
         no_recovery: true,
         ..crate::tests::app_args()
     };

@@ -142,7 +142,6 @@ pub(crate) fn source(path: &Path) -> PatchArgs {
     PatchArgs {
         patch: path.to_path_buf(),
         library: None,
-        large: LargeAudio { large_audio: false },
     }
 }
 
@@ -366,8 +365,8 @@ fn every_physical_midi_port_owns_its_notes() {
     assert_eq!(gate(), 0.0);
 }
 
-/// A run with `--large-audio` says which modules are silent, as their audio has no room at
-/// its rate. Without the flag it is refused.
+/// A run says which modules are silent, as their audio has no room at its rate. It is not
+/// refused, as the rate is the run's and not the patch's (module-data.md, Every way in).
 #[test]
 fn a_run_says_what_is_silent() {
     let temp = TempDir::new("cli-silent");
@@ -395,10 +394,7 @@ fn a_run_says_what_is_silent() {
         registry
     };
     let config = || EngineConfig::with_sample_rate(192_000.0);
-    let mut source = source(&path);
-    let refused = load_with(registry(), &source, config()).err().unwrap().to_string();
-    assert!(refused.contains("1 file would be silent at 192 kHz"), "{refused}");
-    source.large.large_audio = true;
+    let source = source(&path);
     let (_, lines) = load_with(registry(), &source, config()).unwrap();
     let silent = "warning: Could not convert the audio of \"Test Data\" for 192 kHz";
     assert!(lines.iter().any(|line| line.starts_with(silent)), "{lines:?}");

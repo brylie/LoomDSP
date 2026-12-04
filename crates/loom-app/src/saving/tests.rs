@@ -1290,10 +1290,13 @@ fn a_save_of_too_much_audio_says_what_helps() {
     let usual = std::mem::replace(&mut ui.app_mut().session.audio.store.limits.files, 1);
     save_as(&mut ui, Some(path.clone()));
     finish(&mut ui);
+    let most = loom_host_desktop::audio_file::size_text(loom_host_desktop::audio_file::FILES);
     assert_eq!(
         failed(&mut ui),
-        "Could not save \"Song.ron\": its audio files would be larger than 512 MB. \
-         Your changes are not saved. Remove some audio, then save again."
+        format!(
+            "Could not save \"Song.ron\": its audio files would be larger than {most}. \
+             Your changes are not saved. Remove some audio, then save again."
+        )
     );
     assert!(!path.exists() && !dir.join("Song.audio").exists());
     ui.app_mut().session.audio.store.limits.files = usual;

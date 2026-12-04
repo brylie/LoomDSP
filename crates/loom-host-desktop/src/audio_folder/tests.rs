@@ -110,9 +110,7 @@ fn open(path: &Path) -> (EngineParts, Vec<String>) {
 /// [`open`], with an engine of `config`.
 fn open_with(path: &Path, config: EngineConfig) -> (EngineParts, Vec<String>) {
     let looked = ReadPatch::file(path, None).unwrap().look_now();
-    let opening = looked
-        .open_now(&registry(), config.sample_rate, crate::opening::Consent::LargeAudio)
-        .unwrap();
+    let opening = looked.open_now(&registry(), config.sample_rate).unwrap();
     let (mut opened, store) = opening.prepare(registry(), config).unwrap();
     let texts = store.load_all(&mut opened.parts.controller, &opened.hierarchy);
     (opened.parts, texts)
@@ -206,8 +204,7 @@ fn a_full_patch_comes_back_whole() {
     let decide = |micros: u64| {
         let mut read = ReadPatch::file(&path, None).unwrap();
         read.limits.micros = micros;
-        read.look_now()
-            .open_now(&registry(), 8_000.0, crate::opening::Consent::LargeAudio)
+        read.look_now().open_now(&registry(), 8_000.0)
     };
     assert_eq!(Limits::PATCH.micros, 30 * 60 * 1_000_000);
     assert_eq!(
@@ -669,12 +666,16 @@ fn each_reason_is_the_real_one() {
     assert_eq!(LeftReason::of_size(MAX_COPY + 1, 0), Some(LeftReason::TooLarge));
     assert_eq!(LeftReason::of_size(2, MAX_COPIES - 1), Some(LeftReason::TooMuch));
     let full = LeftReason::Unwritten(AudioProblem::System(io::ErrorKind::StorageFull));
+    let (copy, copies) = (audio_file::size_text(MAX_COPY), audio_file::size_text(MAX_COPIES));
     for (reason, text) in [
-        (LeftReason::TooLarge, "it is larger than 512 MB"),
-        (LeftReason::TooMuch, "this save would copy more than 512 MB"),
-        (LeftReason::Unnamed, "this version cannot rename it"),
-        (full, "the disk is full"),
-        (LeftReason::Unreadable(LoadError::NotAllowed), "it is not a plain file"),
+        (LeftReason::TooLarge, format!("it is larger than {copy}")),
+        (LeftReason::TooMuch, format!("this save would copy more than {copies}")),
+        (LeftReason::Unnamed, "this version cannot rename it".to_string()),
+        (full, "the disk is full".to_string()),
+        (
+            LeftReason::Unreadable(LoadError::NotAllowed),
+            "it is not a plain file".to_string(),
+        ),
     ] {
         assert_eq!(reason.to_string(), text);
     }

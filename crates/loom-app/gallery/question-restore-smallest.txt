@@ -91,13 +91,15 @@ Panels End
 Panels End
 Question Begin(Rect { x: 0.0, y: 0.0, width: 1200.0, height: 300.0 })
 Question Quad(Quad { rect: Rect { x: 0.0, y: 0.0, width: 1200.0, height: 300.0 }, fill: #00000066, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
-Question Quad(Quad { rect: Rect { x: 370.0, y: 66.0, width: 460.0, height: 168.0 }, fill: #393d48ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
-Question text "Restore \"Untitled\" with large audio?" style=TextStyle { size: 18.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
-Question text "\"Untitled\" holds 180 MB of audio. The usual limit is 64 MB. It needs about 350 MB of memory. At 192 kHz, 3 files will be silent. A lower sample rate brings them back. Restoring it replaces \"Song.ron\". Restore it only if you trust the patch it came from." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=true
-Question Quad(Quad { rect: Rect { x: 638.0, y: 191.0, width: 59.0, height: 27.0 }, fill: #f5a623ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
-Question text "Cancel" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#2a1a00ff align=Left vertical=Top wrap=false
-Question Quad(Quad { rect: Rect { x: 703.0, y: 191.0, width: 111.0, height: 27.0 }, fill: #7f828dff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
-Question text "Restore anyway" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#0e0e10ff align=Left vertical=Top wrap=false
+Question Quad(Quad { rect: Rect { x: 370.0, y: 89.0, width: 460.0, height: 122.0 }, fill: #393d48ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Question text "Save changes to \"Song.ron\" before restoring \"Untitled\"?" style=TextStyle { size: 18.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Question text "Your changes will be lost if you do not save them." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=true
+Question Quad(Quad { rect: Rect { x: 612.0, y: 168.0, width: 46.0, height: 27.0 }, fill: #f5a623ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Question text "Save" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#2a1a00ff align=Left vertical=Top wrap=false
+Question Quad(Quad { rect: Rect { x: 664.0, y: 168.0, width: 85.0, height: 27.0 }, fill: #7f828dff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Question text "Don't Save" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#0e0e10ff align=Left vertical=Top wrap=false
+Question Quad(Quad { rect: Rect { x: 755.0, y: 168.0, width: 59.0, height: 27.0 }, fill: #7f828dff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Question text "Cancel" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#0e0e10ff align=Left vertical=Top wrap=false
 Question End
 Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M8 1.75A6.25 6.25 0 1 1 7.99 1.75M8 8L11 5", fill: "" }, grid: 16.0, rect: Rect { x: 44.77273, y: 86.818184, width: 10.909091, height: 10.909091 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 40.0, y: 80.0, width: 122.727264, height: 195.0 } })
 Canvas.text text "Transport" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false

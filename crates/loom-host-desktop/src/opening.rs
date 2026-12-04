@@ -2,9 +2,9 @@
 //! opens).
 //!
 //! A patch can come from anyone, and can name audio that fills the memory. So it
-//! goes through four steps, each with a type of its own: it is read ([`ReadPatch`]),
-//! its audio is looked at ([`Looked`]), what is large is asked about ([`Asked`]), and
-//! only then is there an [`Opening`], which is the one thing that a patch opens from.
+//! goes through three steps, each with a type of its own: it is read ([`ReadPatch`]),
+//! its audio is looked at ([`Looked`]), and only a patch within the limits becomes an
+//! [`Opening`], which is the one thing that a patch opens from.
 
 use crate::audio_file::{Amounts, AudioCheck, Count, Limit, Limits, Looks, Named, Reading, WholeAudio};
 use crate::audio_folder::AudioStore;
@@ -19,9 +19,6 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
-
-mod needs;
-pub use needs::{Needs, Way};
 
 /// The words after `Could not open "Song.ron": ` for a look without an end.
 pub const TOO_LONG: &str = "checking its audio took too long";
@@ -209,52 +206,28 @@ pub struct Added {
     pub looks: Looks,
 }
 
-/// What a run with nobody to ask does with large audio. The command line says so, and
-/// nothing else.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Consent {
-    /// It does not open it.
-    Refuse,
-    /// It opens it: `--large-audio`.
-    LargeAudio,
-}
-
 /// Why a run with nobody to ask does not open a patch.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Refused {
     /// Its audio could not be looked at.
     Look(&'static str),
     /// A hard limit.
     Limit(Limit),
-    /// It is asked about, and nobody can answer.
-    Asks(Needs),
 }
 
 impl Refused {
     /// The line about the patch `name`.
     pub fn line(&self, name: &str) -> String {
-        match self {
-            Self::Asks(needs) => needs.not_opened(name),
-            Self::Look(_) | Self::Limit(_) => format!("Could not open {}: {}.", quoted(name), self.why()),
-        }
+        format!("Could not open {}: {}.", quoted(name), self.why())
     }
 
     /// Why, as a part of a line.
     pub fn why(&self) -> String {
         match self {
             Self::Look(why) => (*why).to_string(),
-            Self::Limit(limit) => limit.of_opened().to_string(),
-            Self::Asks(needs) => needs.reasons(),
+            Self::Limit(limit) => limit.of_opened(),
         }
     }
-}
-
-/// What the player decides before a patch opens.
-pub enum Decision {
-    /// It opens.
-    Open(Box<Opening>),
-    /// The player is asked first.
-    Ask(Box<Asked>),
 }
 
 impl Looked {
@@ -299,25 +272,19 @@ impl Looked {
     ///
     /// # Errors
     ///
-    /// The hard limit that it goes past, or what it needs without `consent`.
+    /// The hard limit that it goes past.
     pub fn open(
         self,
         registry: &Arc<Registry>,
         rate: f32,
-        consent: Consent,
         check: impl FnOnce(&Opening) -> WholeAudio,
     ) -> Result<Box<Opening>, Refused> {
-        let consented = |decided: Result<Decision, Limit>| match decided.map_err(Refused::Limit)? {
-            Decision::Open(opening) => Ok(opening),
-            Decision::Ask(asked) if consent == Consent::Refuse => Err(Refused::Asks(*asked.needs())),
-            Decision::Ask(asked) => Ok(Box::new(asked.yes())),
-        };
-        let opening = consented(self.decide(registry, rate, None))?;
+        let opening = self.decide(registry, rate).map_err(Refused::Limit)?;
         if !opening.needs_check() {
             return Ok(opening);
         }
         let whole = check(&opening);
-        consented(opening.again(registry, rate, Some(whole)))
+        opening.again(registry, rate, Some(whole)).map_err(Refused::Limit)
     }
 
     /// [`Looked::open`], which checks here and now, however long that takes: for a tool
@@ -325,9 +292,9 @@ impl Looked {
     ///
     /// # Errors
     ///
-    /// The hard limit that it goes past, or what it needs without `consent`.
-    pub fn open_now(self, registry: &Arc<Registry>, rate: f32, consent: Consent) -> Result<Box<Opening>, Refused> {
-        self.open(registry, rate, consent, |opening| {
+    /// The hard limit that it goes past.
+    pub fn open_now(self, registry: &Arc<Registry>, rate: f32) -> Result<Box<Opening>, Refused> {
+        self.open(registry, rate, |opening| {
             let found = WholeAudio::default();
             let check = AudioCheck::filling(found.clone(), || false);
             opening.check().run(check, registry);
@@ -335,55 +302,34 @@ impl Looked {
         })
     }
 
-    /// What the player has to know before it opens in an engine at `rate`, after a `yes`
-    /// to as much.
+    /// The patch as it opens in an engine at `rate`, when it is within the limits.
     ///
     /// # Errors
     ///
     /// The hard limit that it goes past.
-    pub fn decide(self, registry: &Arc<Registry>, rate: f32, yes: Option<Needs>) -> Result<Decision, Limit> {
-        self.decide_after(registry, rate, yes, None)
+    pub fn decide(self, registry: &Arc<Registry>, rate: f32) -> Result<Box<Opening>, Limit> {
+        self.decide_after(registry, rate, None)
     }
 
-    /// [`Looked::decide`], after the player said `yes` to as much, and a check found
-    /// `whole`.
+    /// [`Looked::decide`], after a check found `whole`. Converted audio goes past no
+    /// limit: what has no room is silent at this rate.
     fn decide_after(
         self,
         registry: &Arc<Registry>,
         rate: f32,
-        yes: Option<Needs>,
         whole: Option<WholeAudio>,
-    ) -> Result<Decision, Limit> {
-        let limits = self.read.limits;
+    ) -> Result<Box<Opening>, Limit> {
         let refreshed = self.refreshed(registry, rate, Amounts::default(), whole.as_ref());
-        // Which sounds have room depends on the order, so that is counted for both.
-        let stored = self.count(&self.read.patch, registry, rate);
-        let taken = self.count(&refreshed.patch, registry, rate);
-        let converted = refreshed.total.converted.min(limits.converted);
-        let needs = Needs {
-            amounts: Amounts {
-                converted: converted.max(stored.amounts.converted).max(taken.amounts.converted),
-                ..refreshed.total
-            },
-            silent: stored.silent_sounds.max(taken.silent_sounds),
-            rate,
-            limits,
-        };
-        if let Some(limit) = needs.amounts.past(&limits) {
+        if let Some(limit) = refreshed.total.past(&self.read.limits) {
             return Err(limit);
         }
-        let asks = needs.asks() && yes.is_none_or(|yes| needs.is_more_than(&yes));
-        let opening = Opening {
+        Ok(Box::new(Opening {
             looked: self,
-            needs,
-            yes,
+            rate,
+            amounts: refreshed.total,
             needs_check: refreshed.needs_check,
             whole,
-        };
-        Ok(match asks {
-            true => Decision::Ask(Box::new(Asked(opening))),
-            false => Decision::Open(Box::new(opening)),
-        })
+        }))
     }
 
     /// What it adds to a patch that has `beside`, in an engine at `rate`. `whole` is
@@ -538,31 +484,13 @@ impl Library for OpenLibrary<'_> {
     }
 }
 
-/// A patch that opens only when the player says yes.
-pub struct Asked(Opening);
-
-impl Asked {
-    /// What the player is asked about.
-    pub fn needs(&self) -> &Needs {
-        &self.0.needs
-    }
-
-    /// The player said yes.
-    pub fn yes(self) -> Opening {
-        let Self(opening) = self;
-        Opening {
-            yes: Some(opening.needs),
-            ..opening
-        }
-    }
-}
-
-/// A patch that opens: there was nothing to ask, or the player said yes.
+/// A patch that opens: it is within the limits.
 pub struct Opening {
     looked: Looked,
-    needs: Needs,
-    /// What the player said yes to.
-    yes: Option<Needs>,
+    /// The engine's rate that it was counted for, in Hz.
+    rate: f32,
+    /// Its audio, with each linked item as the larger of its own and its stored copy.
+    amounts: Amounts,
     needs_check: bool,
     /// What a check of the items found.
     whole: Option<WholeAudio>,
@@ -576,7 +504,12 @@ impl Opening {
 
     /// The engine's rate that it was counted for, in Hz.
     pub fn rate(&self) -> f32 {
-        self.needs.rate
+        self.rate
+    }
+
+    /// Its audio, with each linked item as the larger of its own and its stored copy.
+    pub fn amounts(&self) -> Amounts {
+        self.amounts
     }
 
     /// Whether it links items with audio that no check has seen.
@@ -594,9 +527,9 @@ impl Opening {
     /// # Errors
     ///
     /// The hard limit that it goes past.
-    pub fn again(self, registry: &Arc<Registry>, rate: f32, whole: Option<WholeAudio>) -> Result<Decision, Limit> {
+    pub fn again(self, registry: &Arc<Registry>, rate: f32, whole: Option<WholeAudio>) -> Result<Box<Opening>, Limit> {
         let whole = whole.or(self.whole);
-        self.looked.decide_after(registry, rate, self.yes, whole)
+        self.looked.decide_after(registry, rate, whole)
     }
 
     /// Prepares the patch for an engine, with what knows of its audio files.

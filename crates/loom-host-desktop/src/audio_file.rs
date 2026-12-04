@@ -32,7 +32,10 @@ use decode::{Facts, Formats, Reader, Stoppable};
 pub use digest::Digest;
 use digest::Digesting;
 pub(crate) use digest::{CopyError, Summing, copy_same};
-pub use limits::{Amounts, GB, Limit, Limits, MB, MICROS, MOST_FILES, memory_text, rate_text, size_text};
+pub use limits::{
+    Amounts, CONVERTED, FILES, GB, LENGTH, Limit, Limits, MB, MICROS, ORIGINALS, PLACES, WHOLE_RATE, count_text,
+    file_too_large, length_text, memory_text, rate_text, size_text,
+};
 pub use look::{FileFacts, Looks, Named, Reading, Seen};
 
 /// Most memory one load takes for the audio as it is in the file.

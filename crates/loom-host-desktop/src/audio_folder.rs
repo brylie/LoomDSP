@@ -9,8 +9,8 @@
 //! `docs/learn/audio-in-patches.md`.
 
 use crate::audio_file::{
-    self, Count, Digest, Limits, LoadError, Looks, MOST_FILES, Place, PlaceAudio, Sound, Stamp, check_folder,
-    most_encoded, open_named,
+    self, Count, Digest, FILES, Limits, LoadError, Looks, Place, PlaceAudio, Sound, Stamp, check_folder, most_encoded,
+    open_named,
 };
 use crate::durable;
 use crate::patch_file::PatchFileError;
@@ -32,9 +32,9 @@ use work::{Copied, Cut, Folder, Made, Planned, Task, Temp, Unread};
 pub use work::{Ready, Work, WorkError};
 
 /// Largest file copied as it is, because it could not be read as audio.
-const MAX_COPY: u64 = MOST_FILES;
+const MAX_COPY: u64 = FILES;
 /// Most bytes copied as they are in one save.
-const MAX_COPIES: u64 = MOST_FILES;
+const MAX_COPIES: u64 = FILES;
 /// Highest number a file is given. A higher one in a name is not counted from,
 /// so no file a stranger put in the folder can end the numbering.
 const MAX_NUMBER: u32 = 1_000_000;
@@ -124,8 +124,12 @@ impl std::fmt::Display for LeftReason {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Unreadable(error) => error.fmt(f),
-            Self::TooLarge => f.write_str("it is larger than 512 MB"),
-            Self::TooMuch => f.write_str("this save would copy more than 512 MB"),
+            Self::TooLarge => write!(f, "it is larger than {}", audio_file::size_text(MAX_COPY)),
+            Self::TooMuch => write!(
+                f,
+                "this save would copy more than {}",
+                audio_file::size_text(MAX_COPIES)
+            ),
             Self::Unnamed => f.write_str("this version cannot rename it"),
             Self::Unwritten(problem) => problem.fmt(f),
         }

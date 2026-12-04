@@ -1,6 +1,7 @@
 //! How much audio a patch has, when its files are strange (module-data.md, One count).
 
 use super::*;
+use crate::audio_file::{LENGTH, MICROS};
 use loom_core::{
     BufferSpec, DataDefault, DataKind, DataSlotSpec, Family, Module, ModuleDescriptor, ModuleRole, Panel, PortIo,
     ProcessContext,
@@ -85,21 +86,18 @@ fn long_song(frames: &[u64]) -> Home {
     home
 }
 
-/// A tiny file with 25 minutes asks, for its memory. 30 minutes fit, and one frame more
-/// is refused, as hours are.
+/// A tiny file can state the whole length, and opens with the memory it needs. One
+/// frame more is refused, as hours are.
 #[test]
-fn a_tiny_file_can_be_large() {
-    const MINUTE: u64 = 48_000 * 60;
-    let decide = |frames: &[u64]| long_song(frames).read().look_now().decide(&with_long(), 44_100.0, None);
-    let needs = asked(decide(&[25 * MINUTE])).unwrap();
-    assert_eq!(needs.amounts.files, 100_000);
-    assert_eq!(needs.amounts.memory(), 25 * MINUTE * 4 + 25 * 44_100 * 60 * 4);
-    let text = needs.question(Way::Open, "Song.ron", None);
-    let first = "\"Song.ron\" holds 1 MB of audio, but needs about 560 MB of memory.";
-    assert!(text.starts_with(first), "{text}");
-    assert!(asked(decide(&[30 * MINUTE])).is_some());
-    assert_eq!(decide(&[30 * MINUTE, 1]).err(), Some(Limit::Length));
-    assert_eq!(decide(&[180 * MINUTE, 180 * MINUTE]).err(), Some(Limit::Length));
+fn a_tiny_file_can_state_the_whole_length() {
+    // The whole length at the files' rate.
+    let whole = LENGTH * 48_000 / MICROS;
+    let decide = |frames: &[u64]| long_song(frames).read().look_now().decide(&with_long(), 44_100.0);
+    let count = amounts(decide(&[whole]));
+    assert_eq!(count.files, 100_000);
+    assert_eq!(count.originals, whole * 4);
+    assert_eq!(decide(&[whole, 1]).err(), Some(Limit::Length));
+    assert_eq!(decide(&[6 * whole, 6 * whole]).err(), Some(Limit::Length));
 }
 
 /// A file that states no frames, or more than its bytes can hold, cannot be read, so it
@@ -108,12 +106,7 @@ fn a_tiny_file_can_be_large() {
 fn a_wrong_number_of_frames_takes_no_memory() {
     for frames in [0, (1 << 36) - 1] {
         let home = long_song(&[frames]);
-        let limits = Limits {
-            ask_files: 0,
-            ..Limits::PATCH
-        };
-        let decided = home.limited(limits).look_now().decide(&with_long(), RATE, None);
-        let count = asked(decided).unwrap().amounts;
+        let count = amounts(home.read().look_now().decide(&with_long(), RATE));
         assert_eq!(
             (count.files, count.memory(), count.micros, count.places),
             (100_000, 0, 0, 1)

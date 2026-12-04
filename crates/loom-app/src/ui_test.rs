@@ -274,7 +274,6 @@ fn app_at(path: PathBuf) -> App {
         frames: None,
         hold_note: false,
         recovery_dir: None,
-        large_audio: false,
         no_recovery: false,
         test_modules: false,
         dev: false,

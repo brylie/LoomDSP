@@ -1,13 +1,14 @@
 use crate::{App, Args};
+use loom_host_desktop::audio_file::{FILES, Limit};
 use loom_test::TempDir;
 
-/// A patch `big.ron` whose file is larger than the usual limit, and how the app starts
-/// with it.
+/// A patch `big.ron` whose audio file is one byte past the limit of files, and how the
+/// app starts with it. Its end is empty, so it takes no disk.
 fn big(name: &str) -> (TempDir, Args) {
     let dir = TempDir::new(name);
     std::fs::create_dir(dir.join("big.audio")).unwrap();
     let audio = std::fs::File::create(dir.join("big.audio/a.flac")).unwrap();
-    audio.set_len(70_000_000).unwrap();
+    audio.set_len(FILES + 1).unwrap();
     std::fs::write(
         dir.join("big.ron"),
         r#"Patch(version: 1, modules: [(id: 7, kind: "test.data@1", data: {"audio": Buffer(file: "big.audio/a.flac")})])"#,
@@ -20,13 +21,14 @@ fn big(name: &str) -> (TempDir, Args) {
 }
 
 /// What a run says that nobody answers.
-const REFUSED: &str = "Could not open \"big.ron\": it holds 70 MB of audio. \
-                       Use --large-audio to open it.";
+fn refused() -> String {
+    format!("Could not open \"big.ron\": {}.", Limit::Files.of_opened())
+}
 
-/// A run that measures itself does not start with large audio, unless the command line
-/// says yes, and so it does when a control client drives it too.
+/// A run that measures itself does not start with a patch past a limit, also when a
+/// control client drives it. Nothing on the command line changes that.
 #[test]
-fn a_measured_run_does_not_start_with_large_audio() {
+fn a_measured_run_refuses_a_patch_past_a_limit() {
     let (dir, args) = big("opening-measured");
     for driven in [false, true] {
         let mut args = args.clone();
@@ -34,10 +36,7 @@ fn a_measured_run_does_not_start_with_large_audio() {
         if driven {
             args.control.control_script = Some(dir.join("none.jsonl"));
         }
-        assert_eq!(App::start(args.clone()).err().as_deref(), Some(REFUSED));
-        args.large_audio = true;
-        let app = App::start(args).unwrap();
-        assert_eq!(app.session.document.file(), Some(&*dir.join("big.ron")));
+        assert_eq!(App::start(args).err(), Some(refused()));
     }
 }
 
@@ -52,65 +51,12 @@ fn a_measured_run_does_not_measure_an_empty_patch() {
     assert!(App::start(args).is_err());
 }
 
-/// A run with no window refuses large audio in the same way.
+/// A run with no window refuses a patch past a limit in the same way.
 #[test]
-fn a_run_with_no_window_refuses_large_audio() {
+fn a_run_with_no_window_refuses_a_patch_past_a_limit() {
     let (dir, mut args) = big("opening-headless");
-    assert_eq!(crate::snapshot::headless(&args).err().as_deref(), Some(REFUSED));
+    assert_eq!(crate::snapshot::headless(&args).err(), Some(refused()));
     let png = dir.join("out.png");
     args.view.screenshot = Some(png.clone());
-    assert_eq!(crate::screenshot::run(&args, &png).err().as_deref(), Some(REFUSED));
-    args.large_audio = true;
-    assert!(crate::snapshot::headless(&args).is_ok());
-}
-
-/// Only the command line says yes: no environment variable is read for it.
-#[test]
-fn nothing_but_the_command_line_says_yes() {
-    use clap::CommandFactory;
-    let command = Args::command();
-    let flag = command
-        .get_arguments()
-        .find(|arg| arg.get_id() == "large_audio")
-        .expect("the flag");
-    assert_eq!(flag.get_long(), Some("large-audio"));
-    assert!(flag.get_default_values().is_empty());
-    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let mut said = Vec::new();
-    let mut folders = vec![source.clone()];
-    while let Some(folder) = folders.pop() {
-        for entry in std::fs::read_dir(folder).unwrap() {
-            let path = entry.unwrap().path();
-            if path.is_dir() {
-                folders.push(path);
-            } else if path.extension().is_some_and(|ending| ending == "rs")
-                && !path.strip_prefix(&source).unwrap().to_string_lossy().contains("tests")
-            {
-                let text = std::fs::read_to_string(&path).unwrap();
-                for yes in [".large_audio", "Consent::LargeAudio"] {
-                    for line in text.lines().filter(|line| line.contains(yes)) {
-                        said.push((
-                            path.file_name().unwrap().to_string_lossy().into_owned(),
-                            line.trim().to_owned(),
-                        ));
-                    }
-                }
-            }
-        }
-    }
-    said.sort();
-    let said: Vec<(&str, &str)> = said.iter().map(|(file, line)| (file.as_str(), line.as_str())).collect();
-    assert_eq!(
-        said,
-        [
-            // For tests only.
-            (
-                "file_commands.rs",
-                "let opened = read.open_soon(registry, next.rate, Consent::LargeAudio);"
-            ),
-            ("lib.rs", "match self.large_audio {"),
-            ("lib.rs", "true => Consent::LargeAudio,"),
-        ],
-        "the flag is read in one place"
-    );
+    assert_eq!(crate::screenshot::run(&args, &png).err(), Some(refused()));
 }

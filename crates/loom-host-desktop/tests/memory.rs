@@ -3,7 +3,7 @@
 
 use loom_codecs::flac::{Format, Writer};
 use loom_core::{EngineConfig, Registry};
-use loom_host_desktop::opening::{Decision, ReadPatch};
+use loom_host_desktop::opening::ReadPatch;
 use loom_test::TempDir;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::Arc;
@@ -52,10 +52,9 @@ fn registry() -> Arc<Registry> {
     Arc::new(registry)
 }
 
-/// A patch that opens with no question, as its memory is exactly the asking point, takes
-/// no more than that, also while its audio is read and converted. The files that it names
-/// have twice what its slots keep. So the 512 MB of every patch hold. The look and the
-/// decision take none of it.
+/// A patch whose memory is exactly at its limit takes no more than that, also while its
+/// audio is read and converted. The files that it names have twice what its slots keep.
+/// So the memory limit of every patch holds. The look and the decision take none of it.
 #[test]
 fn opening_takes_what_was_counted() {
     let dir = TempDir::new("memory");
@@ -83,13 +82,10 @@ fn opening_takes_what_was_counted() {
 
     let before = NOW.load(Ordering::Relaxed);
     MOST.store(before, Ordering::Relaxed);
-    let mut read = ReadPatch::file(&path, None).unwrap();
+    let read = ReadPatch::file(&path, None).unwrap();
     let counted = FILES * (FRAMES + FRAMES / 2) * 2 * size_of::<f32>();
-    read.limits.ask_memory = counted as u64;
     let looked = read.look_now();
-    let Ok(Decision::Open(opening)) = looked.decide(&registry, rate, None) else {
-        panic!("it opens with no question");
-    };
+    let opening = looked.decide(&registry, rate).expect("it is within the limits");
     let most = MOST.load(Ordering::Relaxed) - before;
     assert!(most < 1_000_000, "{most} bytes before it opens");
 

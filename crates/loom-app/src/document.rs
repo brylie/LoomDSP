@@ -149,8 +149,6 @@ pub struct Document {
     /// True once the first Save has offered to add the user's name, so it
     /// is offered once per opened patch (patch-metadata.md, rule 3).
     credit_offered: bool,
-    /// Whether it began as an empty patch.
-    began_empty: bool,
     /// The file the patch was opened from or saved to.
     file: Option<PathBuf>,
     /// The file's time and size when it was last opened or saved.
@@ -184,7 +182,6 @@ impl Document {
             saved_info: info.clone(),
             info,
             credit_offered: false,
-            began_empty: false,
             file,
             stamp,
             shown_name: None,
@@ -224,12 +221,6 @@ impl Document {
         self.info.authors = loom_patch::metadata::tidy_authors([author]);
         self.info.license = licence.map(str::to_string);
         self.saved_info = self.info.clone();
-        self.began_empty = true;
-    }
-
-    /// Whether it is a new patch with no file. Its edits are not seen here.
-    pub fn is_untouched(&self) -> bool {
-        self.began_empty && self.file.is_none()
     }
 
     /// True when Save should offer to add `name` to the authors: it is

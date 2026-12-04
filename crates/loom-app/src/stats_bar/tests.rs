@@ -627,7 +627,6 @@ fn the_load_and_the_dropouts_are_live_values() {
     let fake = std::rc::Rc::new(Fake::new(&[fake::device("Fake A")], &["Keys"]));
     let args = crate::Args {
         no_audio: false,
-        large_audio: false,
         no_recovery: true,
         devices: crate::devices::Options {
             preferences: Some(dir.join(crate::preferences::FILE_NAME)),
@@ -665,7 +664,6 @@ fn a_new_reading_leaves_the_bar_model_alone() {
     let fake = std::rc::Rc::new(Fake::new(&[fake::device("Fake A")], &["Keys"]));
     let args = crate::Args {
         no_audio: false,
-        large_audio: false,
         no_recovery: true,
         devices: crate::devices::Options {
             preferences: Some(dir.join(crate::preferences::FILE_NAME)),
@@ -700,7 +698,6 @@ fn playing(name: &str) -> (loom_test::TempDir, Ui) {
     let fake = std::rc::Rc::new(Fake::new(&[fake::device("Fake A")], &["Keys"]));
     let args = crate::Args {
         no_audio: false,
-        large_audio: false,
         no_recovery: true,
         devices: crate::devices::Options {
             preferences: Some(dir.join(crate::preferences::FILE_NAME)),

@@ -5,6 +5,7 @@ use super::*;
 use crate::dialogs::fake::{HeldWork, hold_work};
 use crate::recovery::tests::sessions;
 use loom_core::ModuleId;
+use loom_host_desktop::audio_file::{FILES, Limit, size_text};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -424,8 +425,8 @@ fn an_unreadable_file_survives_restore_and_save() {
     assert_eq!(sessions(&tmp.join("recovery")), Vec::<PathBuf>::new());
 }
 
-/// A recovery copy that holds more audio than a patch can have is not restored. It
-/// is kept, and the message says where.
+/// A recovery copy that holds more audio than a patch can have is not restored, and
+/// nothing is asked. It is kept, and the message says where.
 #[test]
 fn a_copy_past_a_limit_is_kept() {
     let tmp = TempDir::new("recover-past");
@@ -435,18 +436,24 @@ fn a_copy_past_a_limit_is_kept() {
     drop(app);
     let file = crashed.join("patch.audio/a-6-audio.1.flac");
     let long = fs::OpenOptions::new().write(true).open(&file).unwrap();
-    long.set_len((512 << 20) + 1).unwrap();
+    long.set_len(FILES + 1).unwrap();
 
     let mut app = boot(&tmp, None, Choice::Restore);
     let error = super::restore_error(&app);
     assert_eq!(
         error,
         format!(
-            "Could not restore the unsaved changes: it holds more than 512 MB of audio. The copy is kept at {}.",
+            "Could not restore the unsaved changes: {}. The copy is kept at {}.",
+            Limit::Files.of_opened(),
             crashed.join("patch.ron").display()
         )
     );
     assert_eq!(app.title(), "Untitled - LoomDSP");
+    let shown = app.overlays.question.as_ref().map(|question| question.kind());
+    assert!(
+        matches!(shown, Some(crate::question::Kind::Error { .. })),
+        "only the error shows"
+    );
     app.run_files.finish();
     assert!(file.is_file());
 }
@@ -469,8 +476,9 @@ fn a_file_a_save_left_behind_keeps_its_folder() {
     assert!(app.write_to(tmp.join("Song.ron")));
     let path = tmp.join("Song.ron");
     let said = format!(
-        "saved {}. \"patch.audio/a-6-audio.1.flac\" was not copied: it is larger than 512 MB",
-        path.display()
+        "saved {}. \"patch.audio/a-6-audio.1.flac\" was not copied: it is larger than {}",
+        path.display(),
+        size_text(FILES)
     );
     assert!(app.alerts.status().starts_with(&said), "{}", app.alerts.status());
     keep(&mut app);
@@ -526,7 +534,7 @@ fn a_save_of_another_patch_keeps_the_only_copy() {
 fn too_large_to_copy(file: &Path) {
     fs::write(file, "from a later version").unwrap();
     let long = fs::OpenOptions::new().write(true).open(file).unwrap();
-    long.set_len((512 << 20) + 1).unwrap();
+    long.set_len(FILES + 1).unwrap();
 }
 
 /// Restores the copy in `tmp`, and gives back what holds the load of its audio.
@@ -578,7 +586,7 @@ fn a_save_that_leaves_audio_behind_deletes_nothing() {
 fn an_autosave_note_comes_after_a_save_s_warning() {
     let tmp = TempDir::new("recover-note");
     let mut app = boot(&tmp, None, Choice::NotNow);
-    let saved = "saved Song.ron. \"Song.audio/a.flac\" was not copied: it is larger than 512 MB";
+    let saved = "saved Song.ron. \"Song.audio/a.flac\" was not copied: it is larger than 64 MB";
     app.alerts.warn(saved);
     app.autosave_report(recovery::Report::Note(
         "Autosave could not copy Song.audio/a.flac.".to_string(),

@@ -38,7 +38,6 @@ fn playing(name: &str) -> (TempDir, App) {
                 .join(name),
         ),
         no_audio: false,
-        large_audio: false,
         no_recovery: true,
         devices: crate::devices::Options {
             preferences: Some(dir.join("preferences.ron")),

@@ -474,7 +474,6 @@ pub(crate) fn app_args() -> Args {
         frames: None,
         hold_note: false,
         recovery_dir: None,
-        large_audio: false,
         no_recovery: false,
         test_modules: false,
         dev: false,

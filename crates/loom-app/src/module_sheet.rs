@@ -13,7 +13,6 @@ use loom_canvas::{
     TARGET,
 };
 use loom_core::{EngineConfig, ModuleDescriptor, ParamSpec, WidgetKind};
-use loom_host_desktop::opening::Consent;
 use loom_modules::lfo::LFO;
 use loom_patch::{NoLibrary, Patch, PatchModulation, PatchModule};
 use loom_style::measure::Vision;
@@ -528,13 +527,7 @@ fn open(patch: Patch, motion: ReducedMotion) -> Result<App, String> {
     let config = EngineConfig::with_sample_rate(SAMPLE_RATE);
     // The caller has checked that the module may be drawn, so the test
     // modules can load.
-    let loaded = Loaded::read_now(
-        config,
-        true,
-        Source::Recovered(Box::new(patch)),
-        &NoLibrary,
-        Consent::Refuse,
-    )?;
+    let loaded = Loaded::read_now(config, true, Source::Recovered(Box::new(patch)), &NoLibrary)?;
     loaded.log();
     let mut rig = settings::Rig::empty();
     let mut preferences = rig.store.saved().clone();

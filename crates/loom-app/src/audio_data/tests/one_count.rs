@@ -3,7 +3,7 @@
 use super::*;
 use loom_codecs::flac::{Format, Writer};
 use loom_host_desktop::audio_file::Amounts;
-use loom_host_desktop::opening::{Decision, ReadPatch};
+use loom_host_desktop::opening::ReadPatch;
 
 /// The engine's rate in the tests.
 const RATE: f32 = 48_000.0;
@@ -22,18 +22,14 @@ fn write_long(path: &Path) {
     std::fs::write(path, writer.finish().unwrap()).unwrap();
 }
 
-/// What the player is asked about before the patch at `path` opens, and what adding it
-/// to an empty patch takes.
+/// What the patch at `path` holds when it opens, and what adding it to an empty patch
+/// takes.
 fn looked(app: &App, path: &Path) -> (Amounts, Amounts) {
-    let mut read = ReadPatch::file(path, None).unwrap();
-    read.limits.ask_files = 0;
-    let looked = read.look_now();
+    let looked = ReadPatch::file(path, None).unwrap().look_now();
     let registry = app.session.controller.registry();
     let added = looked.added(registry, RATE, Amounts::default(), None).amounts;
-    let Ok(Decision::Ask(asked)) = looked.decide(registry, RATE, None) else {
-        panic!("every file asks");
-    };
-    (asked.needs().amounts, added)
+    let opening = looked.decide(registry, RATE).expect("it is within the limits");
+    (opening.amounts(), added)
 }
 
 /// The look, the load, and adding give the same amounts, whatever the patch holds.

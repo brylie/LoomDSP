@@ -334,13 +334,7 @@ pub fn run(args: &crate::Args, path: &Path) -> Result<(), String> {
     let config = loom_core::EngineConfig::with_sample_rate(48_000.0);
     // A headless run reads no preferences, so it has no library folder:
     // linked sub-patches draw from their stored copies.
-    let mut loaded = crate::Loaded::read_now(
-        config,
-        args.test_modules,
-        args.source(),
-        &loom_patch::NoLibrary,
-        args.consent(),
-    )?;
+    let mut loaded = crate::Loaded::read_now(config, args.test_modules, args.source(), &loom_patch::NoLibrary)?;
     loaded.log();
     crate::audio_data::load_now(&mut loaded);
     let options = &args.view;

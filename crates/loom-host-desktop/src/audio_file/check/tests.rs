@@ -1,5 +1,5 @@
 use super::*;
-use crate::audio_file::MOST_FILES;
+use crate::audio_file::FILES;
 use loom_codecs::flac::{Format, Writer};
 use loom_test::TempDir;
 use std::cell::Cell;
@@ -100,8 +100,8 @@ fn only_a_whole_file_has_audio() {
 /// more than its bytes can hold, is refused before any of its frames is read.
 #[test]
 fn a_claim_past_the_room_is_not_read() {
-    // Enough bytes to hold any claim.
-    let size = 100_000_000;
+    // As many bytes as a patch can hold.
+    let size = FILES;
     let just_the_start = |claim: u64, size: u64, refused: LoadError| {
         let file = claiming(flac(8_000, 40_000), claim);
         let (found, read) = check(&mut AudioCheck::default(), file.clone(), size);
@@ -117,7 +117,7 @@ fn a_claim_past_the_room_is_not_read() {
     assert_eq!(found, Err(LoadError::NoRoom(Limit::Memory)));
     assert!(read <= 8_192 + 4, "{read} bytes");
     // A file that is itself too large is not read at all.
-    let (found, read) = check(&mut AudioCheck::default(), flac(8_000, 100), MOST_FILES + 1);
+    let (found, read) = check(&mut AudioCheck::default(), flac(8_000, 100), FILES + 1);
     assert_eq!((found, read), (Err(LoadError::NoRoom(Limit::Files)), 0));
 }
 

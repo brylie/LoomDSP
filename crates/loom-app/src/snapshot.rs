@@ -1105,13 +1105,7 @@ pub fn headless(args: &Args) -> Result<App, String> {
     };
     // A headless run reads no preferences, so it has no library folder:
     // linked sub-patches show their stored copies.
-    let mut loaded = crate::Loaded::read_now(
-        config,
-        args.test_modules,
-        args.source(),
-        &loom_patch::NoLibrary,
-        args.consent(),
-    )?;
+    let mut loaded = crate::Loaded::read_now(config, args.test_modules, args.source(), &loom_patch::NoLibrary)?;
     loaded.log();
     crate::audio_data::load_now(&mut loaded);
     let mut app = App::assemble(

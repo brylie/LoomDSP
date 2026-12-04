@@ -1,4 +1,7 @@
 //! How much audio one patch holds (`docs/design/module-data.md`, Limits).
+//!
+//! Each limit is one constant here. The words and the tests use these constants,
+//! so a limit changes in one place.
 
 use std::fmt;
 
@@ -8,16 +11,27 @@ pub const MB: u64 = 1_000_000;
 pub const GB: u64 = 1_000 * MB;
 /// Microseconds in a second.
 pub const MICROS: u64 = 1_000_000;
-/// The largest audio file of a patch, and the most audio files of one patch.
-pub const MOST_FILES: u64 = 512 * MB;
+
+/// The most bytes of audio files in one patch, as a save writes them. No one file
+/// can be larger either.
+pub const FILES: u64 = 64 * MB;
+/// The most memory for audio as it was loaded.
+pub const ORIGINALS: u64 = GB;
+/// The most memory for audio converted to the engine's rate. Past it, audio is
+/// silent at that rate.
+pub const CONVERTED: u64 = GB;
+/// The most audio, in microseconds.
+pub const LENGTH: u64 = 30 * 60 * MICROS;
+/// The most places with audio.
+pub const PLACES: u64 = 4_096;
+/// The highest common rate, in Hz, at which every patch within the limits plays
+/// whole: its whole length, in stereo, fits each memory limit, for files and for the
+/// engine at this rate. A test checks it against the limits above.
+pub const WHOLE_RATE: u32 = 48_000;
 
 /// How much audio one patch holds. A test makes it small.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
-    /// Bytes of files that go without a question.
-    pub ask_files: u64,
-    /// Bytes of memory that go without a question.
-    pub ask_memory: u64,
     /// Bytes of files.
     pub files: u64,
     /// Bytes of memory for audio as it was loaded.
@@ -33,13 +47,11 @@ pub struct Limits {
 impl Limits {
     /// Those of every patch.
     pub const PATCH: Self = Self {
-        ask_files: 64 * MB,
-        ask_memory: 512 * MB,
-        files: MOST_FILES,
-        originals: GB,
-        converted: GB,
-        micros: 30 * 60 * MICROS,
-        places: 4_096,
+        files: FILES,
+        originals: ORIGINALS,
+        converted: CONVERTED,
+        micros: LENGTH,
+        places: PLACES,
     };
 
     /// The room of a patch with no audio.
@@ -82,14 +94,18 @@ pub enum Limit {
 }
 
 impl Limit {
-    /// The words for a patch that is not opened.
-    pub fn of_opened(self) -> &'static str {
-        match self {
-            Self::Files => "it holds more than 512 MB of audio",
-            Self::Memory | Self::Rate(_) => "its audio needs more than 1 GB of memory",
-            Self::Length => "it holds more than 30 minutes of audio",
-            Self::Places => "it has audio in more than 4,096 places",
-        }
+    /// The words for a patch that is not opened. The app never makes such a patch,
+    /// so the words say that it came from somewhere else.
+    pub fn of_opened(self) -> String {
+        let what = match self {
+            Self::Files => format!("it holds more than {} of audio", size_text(FILES)),
+            Self::Memory | Self::Rate(_) => {
+                format!("its audio needs more than {} of memory", memory_text(ORIGINALS))
+            }
+            Self::Length => format!("it holds more than {} of audio", length_text(LENGTH)),
+            Self::Places => format!("it has audio in more than {} places", count_text(PLACES)),
+        };
+        format!("{what}, which this app never makes")
     }
 }
 
@@ -97,18 +113,66 @@ impl Limit {
 impl fmt::Display for Limit {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Files => f.write_str("the patch would hold more than 512 MB of audio"),
-            Self::Memory => f.write_str("the patch's audio would need more than 1 GB of memory"),
-            Self::Length => f.write_str("the patch would hold more than 30 minutes of audio"),
-            Self::Places => f.write_str("the patch would have audio in more than 4,096 places"),
-            Self::Rate(rate) => write!(
+            Self::Files => write!(f, "the patch would hold more than {} of audio", size_text(FILES)),
+            Self::Memory => memory_words(f, ORIGINALS),
+            Self::Length => write!(f, "the patch would hold more than {} of audio", length_text(LENGTH)),
+            Self::Places => write!(
                 f,
-                "{} at {}. Choose a lower sample rate in Preferences",
-                Self::Memory,
-                rate_text(*rate as f32)
+                "the patch would have audio in more than {} places",
+                count_text(PLACES)
             ),
+            Self::Rate(rate) => {
+                memory_words(f, CONVERTED)?;
+                let rate = rate_text(*rate as f32);
+                write!(f, " at {rate}. Choose a lower sample rate in Preferences")
+            }
         }
     }
+}
+
+/// `the patch's audio would need more than 1 GB of memory`.
+fn memory_words(f: &mut fmt::Formatter<'_>, most: u64) -> fmt::Result {
+    write!(
+        f,
+        "the patch's audio would need more than {} of memory",
+        memory_text(most)
+    )
+}
+
+/// The words for a file that the player loaded, and that is past the limit of files
+/// once it is encoded: `as a patch file it is 70 MB, and the patch has room for 52 MB
+/// more. A patch can hold 64 MB of audio`. The room is rounded down, as a limit is
+/// counted, so the file never seems to fit.
+pub fn file_too_large(encoded: u64, room: u64) -> String {
+    format!(
+        "as a patch file it is {}, and the patch has room for {} MB more. A patch can hold {} of audio",
+        size_text(encoded),
+        room / MB,
+        size_text(FILES)
+    )
+}
+
+/// A length in whole minutes, as `30 minutes`, or seconds below a minute.
+pub fn length_text(micros: u64) -> String {
+    let seconds = micros / MICROS;
+    match seconds % 60 {
+        0 if seconds == 60 => "1 minute".to_string(),
+        0 if seconds > 0 => format!("{} minutes", seconds / 60),
+        _ => format!("{seconds} seconds"),
+    }
+}
+
+/// A count with a comma between thousands, as `4,096`.
+pub fn count_text(count: u64) -> String {
+    let digits = count.to_string();
+    let mut text = String::new();
+    for (i, digit) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            text.push(',');
+        }
+        text.push(digit);
+    }
+    text
 }
 
 /// `44.1 kHz`.
@@ -212,11 +276,6 @@ impl Amounts {
         ];
         let first = past.into_iter().find(|&(this, now, most, _)| this > most && this > now);
         first.map(|(.., limit)| limit)
-    }
-
-    /// Whether opening this is asked about.
-    pub fn asks(&self, limits: &Limits) -> bool {
-        self.files > limits.ask_files || self.memory() > limits.ask_memory
     }
 }
 

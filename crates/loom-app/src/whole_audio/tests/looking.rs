@@ -383,7 +383,8 @@ fn too_much_audio_is_refused_after_the_look() {
     let before = app.current_patch();
     app.open_path(&own);
     let _ = app.send(AppMessage::Tick);
-    let said = "Could not open \"Own.ron\": it holds more than 30 minutes of audio. The current patch is unchanged.";
+    let length = loom_host_desktop::audio_file::Limit::Length.of_opened();
+    let said = format!("Could not open \"Own.ron\": {length}. The current patch is unchanged.");
     assert_eq!(app.alerts.status(), said);
     let asked = app.overlays.question.as_ref().unwrap();
     assert_eq!(asked.answers(), [Answer::Ok], "unsaved changes are not asked about");

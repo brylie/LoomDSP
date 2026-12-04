@@ -6,7 +6,7 @@
 use crate::whole_audio::{LIMIT, check_now};
 use crate::{Source, files, layout, recovery};
 use loom_core::Registry;
-use loom_host_desktop::opening::{Consent, Decision, Opening, ReadPatch, Refused};
+use loom_host_desktop::opening::{Opening, ReadPatch, Refused};
 use loom_patch::{Library, Patch};
 use std::path::Path;
 use std::sync::Arc;
@@ -79,31 +79,17 @@ impl ReadFile {
 
     /// Looks at its audio and checks it here and now, however long that takes, with
     /// nobody to ask.
-    pub(crate) fn open_now(self, registry: &Arc<Registry>, rate: f32, consent: Consent) -> Result<Start, Refused> {
-        let opening = self.patch.look_now().open_now(registry, rate, consent)?;
+    pub(crate) fn open_now(self, registry: &Arc<Registry>, rate: f32) -> Result<Start, Refused> {
+        let opening = self.patch.look_now().open_now(registry, rate)?;
         Ok(Start::Opening(opening, self.stamp))
     }
 
     /// Looks at its audio and checks it here and now, for at most as long as a window
     /// would wait, with nobody to ask.
-    pub(crate) fn open_soon(self, registry: &Arc<Registry>, rate: f32, consent: Consent) -> Result<Start, Refused> {
+    pub(crate) fn open_soon(self, registry: &Arc<Registry>, rate: f32) -> Result<Start, Refused> {
         let looked = self.patch.look_within(LIMIT).map_err(Refused::Look)?;
-        let opening = looked.open(registry, rate, consent, |opening| check_now(opening, registry))?;
+        let opening = looked.open(registry, rate, |opening| check_now(opening, registry))?;
         Ok(Start::Opening(opening, self.stamp))
-    }
-
-    /// Looks at its audio and checks it here and now, for at most as long as a window
-    /// would wait, unless a question comes first.
-    pub(crate) fn decide_soon(self, registry: &Arc<Registry>, rate: f32) -> Result<Decision, Refused> {
-        let looked = self.patch.look_within(LIMIT).map_err(Refused::Look)?;
-        let decided = match looked.decide(registry, rate, None).map_err(Refused::Limit)? {
-            Decision::Open(opening) if opening.needs_check() => {
-                let whole = check_now(&opening, registry);
-                opening.again(registry, rate, Some(whole)).map_err(Refused::Limit)?
-            }
-            decided => decided,
-        };
-        Ok(decided)
     }
 }
 
