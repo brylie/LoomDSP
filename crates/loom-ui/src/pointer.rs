@@ -592,7 +592,15 @@ impl<A: App> Panels<'_, A> {
                 // Over an overlay or a question, a press on no stop keeps
                 // the focus where it was (section 6, rule 3).
                 let modal = input.layer > Layer::Panels;
-                self.focus_in(point, modal, |layer| Side::of(layer) == side && layer >= input.layer);
+                // A press on a drag source keeps the focus where it is: it
+                // may become a drag, and a drag moves no focus (rule 20).
+                let on_source = *button == PointerButton::Left
+                    && at
+                        .as_ref()
+                        .is_some_and(|(_, id)| self.window.is_drag_source(id) && !self.is_turned_off(id));
+                if !on_source {
+                    self.focus_in(point, modal, |layer| Side::of(layer) == side && layer >= input.layer);
+                }
                 redraw |= self.focus.id() != before.as_ref();
                 // A new left press starts a new click: one pressed before,
                 // with no release yet, is no longer pending, wherever this

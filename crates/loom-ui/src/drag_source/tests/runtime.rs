@@ -12,7 +12,7 @@ use crate::event::{DriverEvent, WindowEvent};
 use crate::headless::Harness;
 use crate::layout::tests::{Mono, STYLE};
 use crate::view::Layer;
-use crate::window::scroll::tests::{Message, Shown, id, key, list_panel, pointer, showing, step};
+use crate::window::scroll::tests::{Message, Shown, id, key, list_panel, pointer, showing, step, stop};
 use loom_ui_core::{Cursor, Key, Point, PointerButton, PointerEvent, UiId};
 
 /// The label's UI ID.
@@ -24,7 +24,7 @@ fn label() -> UiId {
 /// source leaves the layout.
 fn one(version: u32, _: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
     let rows = (version == 0).then(|| Element::text("Drag me", STYLE).key("label").drag_source());
-    list_panel(Element::column(rows.into_iter().chain([Element::text("below", STYLE)])))
+    list_panel(Element::column(rows.into_iter().chain([stop("after")])))
 }
 
 /// A point on the label.
@@ -176,4 +176,20 @@ fn the_cursor_is_the_apps() {
     start(&mut harness);
     move_to(&mut harness, Point::new(300.0, 150.0));
     assert_eq!(harness.runtime().cursor(), Some(Cursor::Grabbing));
+}
+
+/// A press on the source, a click on it, and a drag from it leave the focus
+/// where it was: a drag moves no focus, and the press cannot know yet
+/// whether it becomes one.
+#[test]
+fn a_press_on_the_source_keeps_the_focus() {
+    let mut harness = showing(one);
+    step(&mut harness, key(Key::Tab));
+    assert_eq!(harness.runtime().focused(), Some(&id("after")));
+    press(&mut harness, ON);
+    release(&mut harness, ON);
+    assert_eq!(harness.runtime().focused(), Some(&id("after")), "after a click");
+    start(&mut harness);
+    release(&mut harness, Point::new(300.0, 150.0));
+    assert_eq!(harness.runtime().focused(), Some(&id("after")), "after a drag");
 }
