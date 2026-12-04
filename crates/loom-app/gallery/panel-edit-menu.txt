@@ -106,8 +106,8 @@ Panels text "Edit mode on. Controls do not change values. Tab goes between items
 Panels End
 Panels End
 Overlays Begin(Rect { x: 0.0, y: 0.0, width: 1440.0, height: 900.0 })
-Overlays Shadow(Shadow { rect: Rect { x: 826.0, y: 233.5, width: 208.0, height: 208.0 }, radius: 6.0, colour: #00000059, blur: 12.0 })
-Overlays Quad(Quad { rect: Rect { x: 826.0, y: 229.5, width: 208.0, height: 208.0 }, fill: #22242aff, border: #a8b0bfff, border_width: 1.0, radius: 6.0, angle: 0.0 })
+Overlays Shadow(Shadow { rect: Rect { x: 826.0, y: 233.5, width: 208.0, height: 265.0 }, radius: 6.0, colour: #00000059, blur: 12.0 })
+Overlays Quad(Quad { rect: Rect { x: 826.0, y: 229.5, width: 208.0, height: 265.0 }, fill: #22242aff, border: #a8b0bfff, border_width: 1.0, radius: 6.0, angle: 0.0 })
 Overlays text "Show as" style=TextStyle { size: 11.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Overlays Quad(Quad { rect: Rect { x: 831.0, y: 258.5, width: 198.0, height: 29.0 }, fill: #393d48ff, border: #a8b0bfff, border_width: 1.0, radius: 3.0, angle: 0.0 })
 Overlays Quad(Quad { rect: Rect { x: 842.0, y: 266.5, width: 14.0, height: 14.0 }, fill: #00000000, border: #e6e8eeff, border_width: 1.5, radius: 7.0, angle: 0.0 })
@@ -123,9 +123,14 @@ Overlays Quad(Quad { rect: Rect { x: 831.0, y: 345.5, width: 198.0, height: 29.0
 Overlays Quad(Quad { rect: Rect { x: 842.0, y: 352.5, width: 14.0, height: 14.0 }, fill: #00000000, border: #e6e8eeff, border_width: 1.5, radius: 7.0, angle: 0.0 })
 Overlays text "Number" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Overlays Quad(Quad { rect: Rect { x: 831.0, y: 374.5, width: 198.0, height: 29.0 }, fill: #00000000, border: #a8b0bfff, border_width: 1.0, radius: 3.0, angle: 0.0 })
+Overlays text "Caption…" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Overlays text "Enter" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Overlays Quad(Quad { rect: Rect { x: 831.0, y: 403.5, width: 198.0, height: 29.0 }, fill: #00000000, border: #a8b0bfff, border_width: 1.0, radius: 3.0, angle: 0.0 })
+Overlays text "Controller slot…" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Overlays Quad(Quad { rect: Rect { x: 831.0, y: 432.5, width: 198.0, height: 29.0 }, fill: #00000000, border: #a8b0bfff, border_width: 1.0, radius: 3.0, angle: 0.0 })
 Overlays text "Unexpose" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Overlays text "Delete" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
-Overlays Quad(Quad { rect: Rect { x: 831.0, y: 403.5, width: 198.0, height: 29.0 }, fill: #00000000, border: #a8b0bfff, border_width: 1.0, radius: 3.0, angle: 0.0 })
+Overlays Quad(Quad { rect: Rect { x: 831.0, y: 461.5, width: 198.0, height: 28.0 }, fill: #00000000, border: #a8b0bfff, border_width: 1.0, radius: 3.0, angle: 0.0 })
 Overlays text "Add to selection" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Overlays text "Space" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Overlays End
