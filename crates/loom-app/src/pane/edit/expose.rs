@@ -164,11 +164,6 @@ impl App {
         });
     }
 
-    /// A new press on the canvas: a drag whose drop never came is over.
-    pub(crate) fn forget_expose_drag(&mut self) {
-        self.session.pane.expose = None;
-    }
-
     /// The canvas reports a drop of `widgets` of tile `module` at `at`, a
     /// window point, or `None` outside the window.
     pub(crate) fn expose_drop(&mut self, module: u32, widgets: Vec<usize>, at: Option<Point>) {

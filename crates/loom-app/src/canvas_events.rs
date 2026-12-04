@@ -65,9 +65,7 @@ impl App {
     pub(crate) fn apply_canvas_event(&mut self, view: View, event: CanvasEvent) {
         match event {
             // The pane's own (`pane.rs`).
-            // A new press: a drag whose drop never came is over.
-            CanvasEvent::PointerDown => self.forget_expose_drag(),
-            CanvasEvent::Edit(_) => {}
+            CanvasEvent::PointerDown | CanvasEvent::Edit(_) => {}
             CanvasEvent::ReadFace { module, widget } => self.read_face(module, widget),
             CanvasEvent::TypedFieldChanged => {}
             CanvasEvent::AssignDrag { from, start, at, zoom } => {
