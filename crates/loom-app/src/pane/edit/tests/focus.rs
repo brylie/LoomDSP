@@ -336,3 +336,38 @@ fn a_screen_readers_focus_on_an_item_closes_the_jump_list() {
     assert_eq!(ui.app().a11y_focus(), None, "the jump list let go");
     assert_eq!(focused(&mut ui), "Gate, button");
 }
+
+/// In Play, Shift+Tab from the tab list goes into an open pane that has no
+/// control and no More: onto Edit, which is always a stop there.
+#[test]
+fn shift_tab_from_the_tabs_reaches_edit_on_an_empty_pane() {
+    let mut ui = open(&patch(true));
+    assert!(!ui.app().panel_edited());
+    ui.send(Message::EnterPane { back: false });
+    let _ = ui.redraw();
+    let on_tabs = |ui: &Ui| {
+        ui.runtime()
+            .focused()
+            .is_some_and(|id| id.is_under(&crate::tabs::tabs_id()))
+    };
+    let reached = (0..10).any(|_| {
+        tap(&mut ui, Key::Tab, Modifiers::NONE);
+        on_tabs(&ui)
+    });
+    assert!(reached, "Tab reaches the tab list");
+    tap(&mut ui, Key::Tab, Modifiers::SHIFT);
+    assert_eq!(focused(&mut ui), "Edit panel");
+}
+
+/// In Play, Shift+Tab from the pane's first control goes to Edit, which
+/// comes before the controls, and then out to the canvas.
+#[test]
+fn shift_tab_from_the_first_control_reaches_edit() {
+    let mut ui = open(&patch(false));
+    crate::pane::tests::into_panel(&mut ui);
+    assert_eq!(focused(&mut ui), "Cutoff");
+    tap(&mut ui, Key::Tab, Modifiers::SHIFT);
+    assert_eq!(focused(&mut ui), "Edit panel");
+    tap(&mut ui, Key::Tab, Modifiers::SHIFT);
+    assert!(ui.app().view_has_focus(View::Canvas));
+}
