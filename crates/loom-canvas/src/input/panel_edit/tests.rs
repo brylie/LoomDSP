@@ -529,13 +529,18 @@ fn a_press_in_a_mark_takes_its_item() {
 fn the_room_holds_the_marks_at_the_edge() {
     for (zoom, kind) in [(1.0, EditKind::Label), (2.0, EditKind::Frame), (1.0, EditKind::Widget)] {
         let mut pane = pane();
-        let mut edge = item(&pane, "edge", kind, (0.0, 0.0, 4.0, 4.0));
-        (edge.selected, edge.focused) = (true, true);
-        let shapes = marks(&mut pane, &[edge], zoom);
+        let grid = pane.scene.panel_grid().expect("a panel");
+        let (right, bottom) = (grid.width / GRID - 4.0, grid.height / GRID - 4.0);
+        let edges = [("first", 0.0, 0.0), ("last", right, bottom)].map(|(name, x, y)| {
+            let mut edge = item(&pane, name, kind, (x, y, 4.0, 4.0));
+            (edge.selected, edge.focused) = (true, true);
+            edge
+        });
+        let shapes = marks(&mut pane, &edges, zoom);
         let around = shapes.into_iter().reduce(Rect::union).expect("marks");
         for editing in [false, true] {
             let room = panel_room(&pane.scene, &loom_style::DARK, editing, zoom).expect("a panel");
-            assert!(room.x <= around.x && room.y <= around.y, "{room:?} holds {around:?}");
+            assert_eq!(room.intersection(around), Some(around), "{room:?} holds {around:?}");
         }
     }
 }

@@ -237,16 +237,16 @@ fn the_header_leaves_half_of_the_pane() {
     }
 }
 
-/// In the narrowest pane that Edit has, a small panel beside its grip, the
-/// header's five buttons wrap: each is whole, at least 24 pixels, over no other, and above the panel.
+/// In the narrowest pane that Edit has, the smallest panel beside its grip,
+/// the header's five buttons fit: each is whole, at least 24 pixels, over no other, and above the panel.
 #[test]
-fn the_header_wraps_in_the_narrowest_pane() {
+fn the_header_fits_the_narrowest_pane() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/dev/gallery-edit.ron");
     let text = std::fs::read_to_string(path).expect("the patch");
     let (head, _) = text.split_once("    exposed: [").expect("the items");
     let text = format!(
         "{head}    exposed: [Exposed(name: \"Level\", module: 5, output: \"out\")],
-        panel: Some(Panel(size: (8, 6), widgets: [Widget(kind: Meter, at: (0, 0), bind: \"Level\")])),)"
+        panel: Some(Panel(size: (4, 6), widgets: [Widget(kind: Meter, at: (0, 0), bind: \"Level\")])),)"
     );
     let mut ui = open(&text);
     turn_on(&mut ui);
@@ -258,7 +258,6 @@ fn the_header_wraps_in_the_narrowest_pane() {
     let more = crate::pane::menu::more_id();
     let ids = [edit_id(), more, arrange_id(), label_id(), frame_id()];
     let boxes = ids.map(|id| ui.box_of(&id));
-    assert!(boxes.iter().any(|button| button.y > boxes[0].y), "they wrap: {boxes:?}");
     for (at, button) in boxes.iter().enumerate() {
         assert!(button.width >= 24.0 && button.height >= 24.0, "{button:?}");
         assert!(

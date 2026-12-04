@@ -266,41 +266,77 @@ fn a_press_on_the_header_takes_the_keys() {
 }
 
 /// With the keys on the pane itself and items selected, the status line says
-/// what the arrows do to them, and it goes with the selection.
+/// what the arrows do to them, and it goes with the selection. The keys get
+/// there by Escape on a header button, and by Shift and a click beside them.
 #[test]
 fn the_status_line_says_that_arrows_move_the_selection() {
     const HINT: &str = "Arrows move the selection. Escape clears it";
+    for by_keys in [true, false] {
+        let mut ui = arranged();
+        pick(&mut ui, "Gate, button");
+        assert_ne!(status(&ui), HINT, "an item has the keys");
+        if by_keys {
+            while focused(&mut ui) != "Arrange" {
+                tap(&mut ui, Key::Tab, Modifiers::SHIFT);
+            }
+            assert_ne!(status(&ui), HINT, "a button has the keys");
+            tap(&mut ui, Key::Escape, Modifiers::NONE);
+        } else {
+            let label = place(&mut ui, "Voice one, label");
+            let _ = ui.hold(Modifiers::SHIFT);
+            click(&mut ui, Point::new(label.x, label.y + 60.0));
+            let _ = ui.hold(Modifiers::NONE);
+        }
+        assert_eq!(focused(&mut ui), "Controls");
+        assert_eq!(selected(&ui), ["Gate, button"]);
+        assert_eq!(status(&ui), HINT);
+        tap(&mut ui, Key::Escape, Modifiers::NONE);
+        assert!(selected(&ui).is_empty());
+        assert_eq!(ui.app().alerts.canvas_hint, None);
+    }
+}
+
+/// On a panel larger than its pane, the line goes from what the arrows do
+/// with nothing selected to what they do to a selection, and back.
+#[test]
+fn the_hint_of_the_pane_follows_the_selection() {
+    use crate::alerts::CanvasHint;
     let mut ui = arranged();
-    pick(&mut ui, "Gate, button");
-    assert_ne!(status(&ui), HINT, "an item has the keys");
-    // Shift keeps the selection on an empty place.
-    let corner = place(&mut ui, "Voice one, label");
-    let _ = ui.hold(Modifiers::SHIFT);
-    click(&mut ui, Point::new(corner.x, corner.y + 60.0));
-    let _ = ui.hold(Modifiers::NONE);
-    assert_eq!(focused(&mut ui), "Controls");
-    assert_eq!(selected(&ui), ["Gate, button"]);
-    assert_eq!(status(&ui), HINT);
+    ui.resize(crate::style::WINDOW_MIN.width, 260.0);
+    tab_to(&mut ui, "Arrange");
     tap(&mut ui, Key::Escape, Modifiers::NONE);
-    assert!(selected(&ui).is_empty());
-    assert_ne!(status(&ui), HINT);
+    assert_eq!(focused(&mut ui), "Controls");
+    assert_eq!(ui.app().alerts.canvas_hint, Some(CanvasHint::Panel));
+    shortcut(&mut ui, 'a');
+    assert!(!selected(&ui).is_empty());
+    assert_ne!(
+        ui.app().alerts.canvas_hint,
+        Some(CanvasHint::Panel),
+        "they move items now"
+    );
 }
 
 /// With MIDI learn on, Escape follows Edit's list first: the selection goes,
-/// then Edit, and MIDI learn ends after them.
+/// then Edit. Then it goes to the pane, and then MIDI learn ends.
 #[test]
 fn escape_follows_edit_before_midi_learn() {
     let mut ui = arranged();
     ui.send(Message::Learn(crate::learn::Message::Toggle));
     pick(&mut ui, "Gate, button");
-    assert!(ui.app().session.learn.is_on());
-    tap(&mut ui, Key::Escape, Modifiers::NONE);
-    assert!(selected(&ui).is_empty());
-    assert!(ui.app().panel_edited() && ui.app().session.learn.is_on());
-    tap(&mut ui, Key::Escape, Modifiers::NONE);
-    assert!(!ui.app().panel_edited() && ui.app().session.learn.is_on());
-    for _ in 0..3 {
+    let mut steps = Vec::new();
+    for _ in 0..4 {
         tap(&mut ui, Key::Escape, Modifiers::NONE);
+        let app = ui.app();
+        let state = (app.panel_edited(), app.session.learn.is_on());
+        steps.push((state, focused(&mut ui)));
+        assert!(!ui.app().panel_edited() || selected(&ui).is_empty());
     }
-    assert!(!ui.app().session.learn.is_on());
+    let step = |edit, learn, focus: &str| ((edit, learn), focus.to_string());
+    let expected = [
+        step(true, true, "Gate, button"),
+        step(false, true, "Edit panel"),
+        step(false, true, "Controls"),
+        step(false, false, "Controls"),
+    ];
+    assert_eq!(steps, expected);
 }
