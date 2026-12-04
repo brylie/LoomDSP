@@ -619,11 +619,33 @@ fn ranges_that_never_met_stay() {
     let voice = ModulePath::top(2);
     hierarchy.sync(&mut parts.controller).unwrap();
     for (level, from, to) in [(root(), "Tone", "Shade"), (voice, "cutoff", "Bite")] {
-        let (graph, registry) = (parts.controller.graph(), parts.controller.registry());
-        hierarchy.rename_exposed(graph, registry, &level, from, to).unwrap();
+        hierarchy.rename_item(&level, from, to);
         hierarchy.sync(&mut parts.controller).unwrap();
     }
     assert_eq!(range_of(&hierarchy, &root(), "Shade"), Some((5000.0, 9000.0)));
+    assert!(cleared(&mut hierarchy).is_empty());
+}
+
+/// A definition that is inserted, in the place of one that went, brings its
+/// ranges: the ones that never met stay.
+#[test]
+fn a_definition_that_comes_in_keeps_its_ranges() {
+    let (parts_, hierarchy) = nested();
+    let file = written(&hierarchy, &parts_.controller, &Metadata::default());
+    let (mut parts, mut hierarchy) = parts(&file);
+    hierarchy.sync(&mut parts.controller).unwrap();
+    let mut inside = file.subpatches.clone();
+    inside.get_mut("voice").unwrap().exposed[0].range = Some((5000.0, 9000.0));
+    inside.get_mut("filter").unwrap().exposed[0].range = Some((200.0, 800.0));
+    let removed = hierarchy.remove(parts.controller.graph(), ModuleId(2));
+    let voice = inside["voice"].clone();
+    let level = ModulePath::root();
+    let inserted = hierarchy
+        .insert_definition(&mut parts.controller, &level, voice, inside, None, None, Vec::new())
+        .unwrap();
+    hierarchy.sync_without(&mut parts.controller, &removed.modules).unwrap();
+    let path = hierarchy.path_of(inserted.instance);
+    assert_eq!(range_of(&hierarchy, &path, "cutoff"), Some((5000.0, 9000.0)));
     assert!(cleared(&mut hierarchy).is_empty());
 }
 
