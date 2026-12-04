@@ -22,6 +22,30 @@ fn many(count: u32) -> String {
     )
 }
 
+/// A full panel, with a widget below row 64.
+const FULL: &str = r#"Patch(
+    version: 1,
+    metadata: Metadata(name: "Full"),
+    modules: [
+        PatchModule(id: 1, kind: "loom.display.scope@1"),
+        PatchModule(id: 2, kind: "loom.display.scope@1"),
+        PatchModule(id: 3, kind: "loom.env.envelope@1"),
+        PatchModule(id: 4, kind: "loom.filter.svf@1"),
+    ],
+    exposed: [
+        Exposed(name: "Top", module: 1, output: "out"),
+        Exposed(name: "Side", module: 2, output: "out"),
+        Exposed(name: "Lit", module: 3, display: "level"),
+        Exposed(name: "Low", module: 4, param: "cutoff"),
+    ],
+    panel: Some(Panel(size: (64, 67), widgets: [
+        Widget(kind: Scope, at: (0, 0), bind: "Top", size: Some((64, 58))),
+        Widget(kind: Scope, at: (3, 58), bind: "Side", size: Some((61, 6))),
+        Widget(kind: Light, at: (0, 60), bind: "Lit"),
+        Widget(kind: Knob, at: (0, 64), bind: "Low"),
+    ])),
+)"#;
+
 /// The panel of the level shown, as the patch saves it.
 fn saved(ui: &Ui) -> Option<loom_patch::DesignedPanel> {
     let session = &ui.app().session;
@@ -83,33 +107,30 @@ fn a_tall_derived_panel_is_put_right_by_the_first_change() {
     assert_eq!(ui.app().session.pane.edit.size, size);
 }
 
+/// On a full panel with a widget below row 64, a widget that is removed frees
+/// a place, and the control that moves there is said.
+#[test]
+fn removing_a_widget_says_what_moved_to_fit() {
+    let mut ui = open(FULL);
+    turn_on(&mut ui);
+    tab_to(&mut ui, "Lit, light");
+    tap(&mut ui, Key::Space, Modifiers::NONE);
+    tap(&mut ui, Key::Delete, Modifiers::NONE);
+    assert_eq!(status(&ui), "1 control removed from the panel. 1 control moved to fit.");
+    let (_, row, ..) = area(&ui, "Low, knob");
+    assert!(row < 64, "row {row}");
+    let panel = saved(&ui).expect("a designed panel");
+    assert!(panel.widgets.iter().all(|widget| widget.at.1 < 64), "as it is saved");
+    ui.send(Message::Undo);
+    let _ = ui.redraw();
+    assert_eq!(area(&ui, "Low, knob").1, 64, "in one step");
+}
+
 /// On a full panel with a widget below row 64, a drag that frees a place
 /// moves it there and says so, and Escape puts it back.
 #[test]
 fn a_drag_that_frees_a_place_takes_the_widget_below() {
-    let text = r#"Patch(
-        version: 1,
-        metadata: Metadata(name: "Full"),
-        modules: [
-            PatchModule(id: 1, kind: "loom.display.scope@1"),
-            PatchModule(id: 2, kind: "loom.display.scope@1"),
-            PatchModule(id: 3, kind: "loom.env.envelope@1"),
-            PatchModule(id: 4, kind: "loom.filter.svf@1"),
-        ],
-        exposed: [
-            Exposed(name: "Top", module: 1, output: "out"),
-            Exposed(name: "Side", module: 2, output: "out"),
-            Exposed(name: "Lit", module: 3, display: "level"),
-            Exposed(name: "Low", module: 4, param: "cutoff"),
-        ],
-        panel: Some(Panel(size: (64, 67), widgets: [
-            Widget(kind: Scope, at: (0, 0), bind: "Top", size: Some((64, 58))),
-            Widget(kind: Scope, at: (3, 58), bind: "Side", size: Some((61, 6))),
-            Widget(kind: Light, at: (0, 60), bind: "Lit"),
-            Widget(kind: Knob, at: (0, 64), bind: "Low"),
-        ])),
-    )"#;
-    let mut ui = open(text);
+    let mut ui = open(FULL);
     turn_on(&mut ui);
     let before = (steps(&ui), saved(&ui));
     assert_eq!(area(&ui, "Low, knob").1, 64);

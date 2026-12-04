@@ -168,7 +168,7 @@ pub(crate) struct Edit {
     /// joins it is seen.
     tiles: BTreeSet<u32>,
     /// The text being typed in the inspector, and whose it is.
-    draft: Option<(PanelPart, String)>,
+    draft: Option<inspect::Draft>,
 }
 
 /// What the panel scrolls to: the part, and where it is.
@@ -182,6 +182,12 @@ impl Edit {
     /// What the canvas marks, where it marks anything.
     pub(crate) fn marks(&self) -> Option<&PanelEdit> {
         (self.on || !self.marks.items.is_empty()).then_some(&self.marks)
+    }
+
+    /// True while a text is typed in the inspector that the panel does not
+    /// have yet.
+    pub(crate) fn has_draft(&self) -> bool {
+        self.draft.is_some()
     }
 
     /// What it shows, for the snapshot.

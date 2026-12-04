@@ -20,10 +20,19 @@ pub(crate) enum Field {
     Committed,
     /// Escape.
     Dropped,
-    /// The focus left it.
-    Left,
     /// A screen reader set its text.
     Set(String),
+}
+
+/// The text being typed in the field of a label or a frame.
+#[derive(Debug, Clone)]
+pub(crate) struct Draft {
+    /// The item.
+    part: PanelPart,
+    /// What is typed.
+    text: String,
+    /// Why a save refused it.
+    error: Option<String>,
 }
 
 /// What the inspector shows of one item of the panel.
@@ -45,6 +54,8 @@ pub struct FieldRow {
     pub label: &'static str,
     /// What it holds, as typed.
     pub text: String,
+    /// Why its text is refused, after a save that it stopped.
+    pub error: Option<String>,
 }
 
 impl ItemRows {
@@ -88,10 +99,11 @@ impl App {
             PanelPart::Label(_) => Some("Text"),
             PanelPart::Frame(_) => Some("Title"),
         };
-        let draft = edit.draft.as_ref().filter(|(of, _)| of == part);
+        let draft = edit.draft.as_ref().filter(|draft| draft.part == *part);
         let field = label.map(|label| FieldRow {
             label,
-            text: draft.map_or_else(|| item.name.clone(), |(_, text)| text.clone()),
+            text: draft.map_or_else(|| item.name.clone(), |draft| draft.text.clone()),
+            error: draft.and_then(|draft| draft.error.clone()),
         });
         Some(Inspector::PanelItem(ItemRows {
             heading,
@@ -120,7 +132,6 @@ impl App {
         let field = match event {
             FieldEvent::Edited(text) => Field::Edited(text.clone()),
             FieldEvent::Committed(_) => Field::Committed,
-            FieldEvent::Left => Field::Left,
             _ => return None,
         };
         Some(crate::Message::PanelEdit(Message::Field(field)))
@@ -137,13 +148,15 @@ impl App {
     /// Carries out what happened to the item's field.
     pub(super) fn edit_field(&mut self, field: Field) {
         let part = self.field_part();
+        let typed = |part, text| Draft {
+            part,
+            text,
+            error: None,
+        };
         match field {
-            Field::Edited(text) => self.session.pane.edit.draft = part.map(|part| (part, text)),
+            Field::Edited(text) => self.session.pane.edit.draft = part.map(|part| typed(part, text)),
             Field::Set(text) => {
-                self.session.pane.edit.draft = part.map(|part| (part, text));
-                self.commit_field();
-            }
-            Field::Left => {
+                self.session.pane.edit.draft = part.map(|part| typed(part, text));
                 self.commit_field();
             }
             Field::Dropped => {
@@ -160,7 +173,7 @@ impl App {
 
     /// Takes the text that is being typed. False when it is refused.
     fn commit_field(&mut self) -> bool {
-        let Some((part, text)) = self.session.pane.edit.draft.take() else {
+        let Some(Draft { part, text, .. }) = self.session.pane.edit.draft.take() else {
             return true;
         };
         let had_title = self
@@ -183,10 +196,52 @@ impl App {
     /// Takes a text that is still typed when its field is gone.
     pub(super) fn settle_field(&mut self) {
         let shown = self.field_part();
-        let typed = self.session.pane.edit.draft.as_ref().map(|(part, _)| part);
+        let typed = self.session.pane.edit.draft.as_ref().map(|draft| &draft.part);
         if typed.is_some() && typed != shown.as_ref() {
             self.commit_field();
         }
+    }
+
+    /// Takes the text as the focus leaves its field. An overlay or a
+    /// question that takes the focus is not leaving it (files.md, Text still
+    /// being typed).
+    pub(crate) fn item_field_focus_moved(&mut self, focus: Option<&UiId>) {
+        if self.session.pane.edit.draft.is_some()
+            && !self.focus_went_into_an_overlay()
+            && focus != self.item_field_id().as_ref()
+        {
+            self.commit_field();
+        }
+    }
+
+    /// The field of the one item selected, where the inspector shows it.
+    pub(crate) fn item_field_id(&self) -> Option<UiId> {
+        match self.pane_inspector() {
+            Some(Inspector::PanelItem(rows)) if rows.field.is_some() && self.right_tab == Tab::Inspector => {
+                Some(rows.field_id())
+            }
+            _ => None,
+        }
+    }
+
+    /// Takes the text before a save, as Enter would. A label whose text is
+    /// refused keeps it, and its field says why.
+    pub(crate) fn commit_item_draft(&mut self) -> Result<(), crate::drafts::Refused> {
+        let field = self.item_field_id();
+        let Some(draft) = &mut self.session.pane.edit.draft else {
+            return Ok(());
+        };
+        if matches!(draft.part, PanelPart::Label(_)) && draft.text.trim().is_empty() {
+            let reason = "A label needs text.".to_string();
+            draft.error = Some(reason.clone());
+            return Err(crate::drafts::Refused {
+                field,
+                label: "Text".to_string(),
+                reason,
+            });
+        }
+        self.commit_field();
+        Ok(())
     }
 
     /// Takes a text that is still typed, as Edit ends.

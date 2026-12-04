@@ -1,12 +1,13 @@
 //! Text still being typed when the patch is saved (`docs/design/files.md`,
 //! Asking before losing work, Text still being typed; #897).
 //!
-//! Three fields hold a draft, text typed but not yet in the patch: an
-//! inspector value field, patch info's Tags field, and a MIDI mapping's Low
-//! and High pair. A save commits each one first, as Enter would, so the file
-//! holds what the user typed. A draft that cannot commit stops the save, and
-//! its field gets the focus with its reason. An open draft also counts as
-//! unsaved, so the title's mark and the unsaved-changes question agree.
+//! Four fields hold a draft, text typed but not yet in the patch: an
+//! inspector value field, patch info's Tags field, a MIDI mapping's Low and
+//! High pair, and the text of a panel's label or the title of its frame. A
+//! save commits each one first, as Enter would, so the file holds what the
+//! user typed. A draft that cannot commit stops the save, and its field gets
+//! the focus with its reason. An open draft also counts as unsaved, so the
+//! title's mark and the unsaved-changes question agree.
 //!
 //! Commits happen only here, at a save. `App::finish_edits` never commits a
 //! draft, because an audio restart calls it too, and that must not change
@@ -48,20 +49,22 @@ impl App {
         self.session.value_draft.is_some()
             || self.session.learn.range_draft_param().is_some()
             || !self.session.patch_info.tag_draft.trim().is_empty()
+            || self.session.pane.edit.has_draft()
     }
 
-    /// Commits every open draft, as Enter would. A value and a range each
-    /// become one undo step; a tag goes into the metadata, which undo does
-    /// not cover (patch-metadata.md). A field that still has the focus
-    /// shows the committed text. Stops at the first draft that cannot
-    /// commit, which stays in its field with its reason.
+    /// Commits every open draft, as Enter would. A value, a range, and a
+    /// panel's text each become one undo step; a tag goes into the metadata,
+    /// which undo does not cover (patch-metadata.md). A field that still has
+    /// the focus shows the committed text. Stops at the first draft that
+    /// cannot commit, which stays in its field with its reason.
     ///
     /// The focus is in one field at a time, and leaving a field commits or
     /// drops its draft, so at most one draft is open in practice.
     pub(crate) fn commit_drafts(&mut self) -> Result<(), Refused> {
         self.commit_value_draft()?;
         self.commit_range_draft()?;
-        self.commit_tag_draft()
+        self.commit_tag_draft()?;
+        self.commit_item_draft()
     }
 
     /// Commits the drafts before a save. If one cannot commit, nothing is

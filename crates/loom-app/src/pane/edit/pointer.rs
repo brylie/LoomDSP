@@ -25,7 +25,7 @@ impl App {
             }
             EditEvent::DragStart(grab) => self.start_drag(&grab),
             EditEvent::DragTo(x, y) => self.drag_to((x, y)),
-            EditEvent::DragEnd => self.end_panel_change(),
+            EditEvent::DragEnd => self.end_drag(),
             EditEvent::DragCancel => self.cancel_drag(),
             EditEvent::PanelGrip(at) => {
                 self.session.pane.edit.focus = Some(Stop::Size);

@@ -490,6 +490,7 @@ impl App {
         {
             self.leave_midi_range(param);
         }
+        self.item_field_focus_moved(focus.as_ref());
         let gained = focus
             .clone()
             .filter(|part| self.focus.as_ref() != Some(part) && self.is_value_field(part));

@@ -77,7 +77,7 @@ impl Hierarchy {
         if removed != RemovedParts::default() {
             let arranged = arranging.without_marks(parts);
             removed.moved = arranged.moved.len();
-            self.set_panel(level, arranging.to_save(&arranged));
+            self.set_panel(level, Some(arranged.panel().clone()));
         }
         removed
     }

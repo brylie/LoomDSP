@@ -24,6 +24,8 @@ pub(super) struct Open {
     hold: Hold,
     /// The items it acts on.
     parts: Vec<PanelPart>,
+    /// What the patch held as it began.
+    before: Option<DesignedPanel>,
     /// What was done so far, for what is said at the end.
     done: Option<Done>,
     /// Why the last part of it was refused.
@@ -39,8 +41,6 @@ enum Hold {
         what: What,
         /// The panel at the start, which every part of the drag starts from.
         start: Box<Arranging>,
-        /// What the patch held then.
-        before: Option<DesignedPanel>,
         /// How wide the pane was.
         width: f32,
     },
@@ -274,10 +274,14 @@ impl App {
         let open = self.session.pane.edit.open.as_mut();
         if let Some(open) = open.filter(|open| open.takes(arrow, &parts, now)) {
             open.hold = hold;
+            // The press before may have looked for a tile to unlink.
+            self.begin_edit();
         } else {
+            let before = self.saved_panel();
             self.open_change(Open {
                 hold,
                 parts,
+                before,
                 done: None,
                 refused: None,
             });
@@ -328,16 +332,16 @@ impl App {
         }
         let Some(start) = self.arranging() else { return };
         let parts = self.selected_parts();
-        let before = self.session.hierarchy.panel_at(&self.session.level).cloned();
+        let before = self.saved_panel();
         let width = self.pane_width();
         self.open_change(Open {
             hold: Hold::Drag {
                 what,
                 start: Box::new(start),
-                before,
                 width,
             },
             parts,
+            before,
             done: None,
             refused: None,
         });
@@ -349,10 +353,7 @@ impl App {
         let Some(open) = &mut self.session.pane.edit.open else {
             return;
         };
-        let Hold::Drag {
-            what, start, before, ..
-        } = &open.hold
-        else {
+        let Hold::Drag { what, start, .. } = &open.hold else {
             return;
         };
         let change = match what {
@@ -369,7 +370,7 @@ impl App {
             Err(refusal) => {
                 open.refused = Some(refusal.to_string());
                 open.done = None;
-                before.clone()
+                open.before.clone()
             }
         };
         self.put_panel(panel);
@@ -381,10 +382,22 @@ impl App {
         let Some(open) = self.session.pane.edit.open.take_if(|open| is_drag(open)) else {
             return;
         };
-        if let Hold::Drag { before, .. } = open.hold {
-            self.put_panel(before);
-        }
+        self.put_panel(open.before);
         self.end_gesture();
+    }
+
+    /// Ends a drag, as its button came up. A held arrow that took its place
+    /// goes on.
+    pub(super) fn end_drag(&mut self) {
+        let open = self.session.pane.edit.open.as_ref();
+        if open.is_some_and(|open| matches!(open.hold, Hold::Drag { .. })) {
+            self.end_panel_change();
+        }
+    }
+
+    /// The panel as the patch holds it: `None` for one that is derived.
+    fn saved_panel(&self) -> Option<DesignedPanel> {
+        self.session.hierarchy.panel_at(&self.session.level).cloned()
     }
 
     /// Ends the drag or the held arrow, as its one step of Undo, and says
@@ -428,9 +441,16 @@ impl App {
         }
     }
 
-    /// True while a drag or a held arrow changes the panel.
+    /// True while a drag or a held arrow is open.
     pub(crate) fn panel_change_open(&self) -> bool {
         self.session.pane.edit.open.is_some()
+    }
+
+    /// True while a drag or a held arrow has changed the panel: a step that
+    /// Undo would take back.
+    pub(crate) fn panel_change_made(&self) -> bool {
+        let open = self.session.pane.edit.open.as_ref();
+        open.is_some_and(|open| open.before.as_ref() != self.session.hierarchy.panel_at(&self.session.level))
     }
 
     /// Ends a held arrow, as its key came up or the keys went elsewhere.
@@ -477,6 +497,7 @@ impl App {
                 due: None,
             },
             parts: open.parts.clone(),
+            before: None,
             done: open.done.take(),
             refused: open.refused.take(),
         };

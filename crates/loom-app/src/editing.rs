@@ -404,7 +404,7 @@ impl App {
         let edits = &self.session.edits;
         if self.session.patch_info.part_authors_dirty() {
             Some(crate::patch_info::EDIT_PART_AUTHORS)
-        } else if self.panel_change_open() {
+        } else if self.panel_change_made() {
             Some("the panel edit")
         } else if edits.slider_gesture_open() {
             Some("the slider edit")
@@ -423,6 +423,7 @@ impl App {
     fn history_waits(&self) -> bool {
         self.session.edits.gesture_open()
             && !self.session.patch_info.part_authors_edit_open()
+            && !self.panel_change_open()
             && self.edit_undo_closes().is_none()
     }
 

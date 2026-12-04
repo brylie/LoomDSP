@@ -38,7 +38,7 @@ How a user takes back and replays edits on the canvas, the inspector, and the pa
 | **Undo** and **Redo** buttons in the toolbar | The same. A button is disabled when there is nothing to do. Its hover text names the step (see [Step names](#step-names)). |
 | Make any new edit after undoing | The steps that could be redone are dropped. |
 | Press Undo or Redo during an Authors edit, an inspector slider edit, or a released arrow group | The edit becomes a step before the command runs. |
-| Press Undo or Redo during a drag or while holding an arrow key | The gesture must finish before the command can run. |
+| Press Undo or Redo during a drag or while holding an arrow key | The gesture must finish before the command can run. A drag or a held arrow in the Panel pane's Edit is finished by the command itself ([panels](panels.md#moving-and-resizing)). |
 | Open a patch, or start a new one | The history is cleared. |
 
 The shortcuts work anywhere in the window, except while a text field or text box has keyboard focus: then they undo and redo the typing inside that field, which keeps its own steps, and never reach the patch ([UI layer](ui-layer.md), section 8, rule 3; `loom-ui`'s `field.rs`). *Why:* undoing a canvas edit behind the field would surprise the user. *Why not only when the canvas has focus:* the user expects undo to work wherever they last clicked, and the patch is one document whichever panel shows it.

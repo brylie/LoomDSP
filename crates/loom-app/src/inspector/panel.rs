@@ -366,17 +366,21 @@ fn panel_item(rows: &crate::pane::edit::inspect::ItemRows, looks: Looks) -> Elem
     let mut parts = vec![heading];
     if let Some(row) = &rows.field {
         parts.push(Element::text(row.label, style::BODY_TEXT).colour(looks.quiet));
-        parts.push(
-            Element::field(row.text.clone(), style::CONTROL_TEXT, style::CARET_MARGIN)
-                .padding(style::FIELD_PADDING)
-                .background(looks.field.fill)
-                .border(style::FIELD_BORDER, looks.field.border)
-                .radius(looks.field.radius)
-                .width(Length::FILL)
-                .key("text")
-                .takes_first(ESCAPE)
-                .access(Access::new(Role::TextInput, row.label)),
-        );
+        let mut access = Access::new(Role::TextInput, row.label);
+        let mut text = Element::field(row.text.clone(), style::CONTROL_TEXT, style::CARET_MARGIN)
+            .padding(style::FIELD_PADDING)
+            .background(looks.field.fill)
+            .border(style::FIELD_BORDER, looks.field.border)
+            .radius(looks.field.radius)
+            .width(Length::FILL);
+        if let Some(reason) = &row.error {
+            access = access.description(reason.clone());
+            text = text.border(style::INVALID_BORDER, looks.danger);
+        }
+        parts.push(text.key("text").takes_first(ESCAPE).access(access));
+        if let Some(reason) = &row.error {
+            parts.push(rows::warning(reason, false, looks.danger).key("text_error"));
+        }
     }
     Element::column(parts).spacing(style::SPACE_GAP).width(Length::FILL)
 }

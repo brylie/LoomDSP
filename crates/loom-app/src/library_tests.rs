@@ -1388,6 +1388,43 @@ fn arranging_a_linked_tiles_panel_unlinks_it() {
     assert!(linked(&ui), "in one step");
 }
 
+/// An arrow that was refused leaves the tile linked, and the press that joins
+/// its step and moves the item unlinks it in that one step.
+#[test]
+fn an_arrow_after_a_refused_one_unlinks_the_tile() {
+    use loom_ui_core::{Key, Modifiers};
+    let dir = library();
+    let mut ui = Ui::with_app(app_with(HOST, &dir.0));
+    ui.resize(1800.0, 900.0);
+    let tile = insert(&mut ui, "Voice", true);
+    let level = ui.app().session.hierarchy.path_of(ModuleId(tile));
+    ui.send(Message::TogglePane);
+    ui.send(Message::OpenLevel(level));
+    ui.send(Message::PanelEdit(crate::pane::edit::Message::Toggle));
+    ui.redraw();
+    let linked = |ui: &Ui| ui.app().session.hierarchy.library_of(ModuleId(tile)).is_some();
+    let before = ui.app().session.edits.history.len();
+    let from = ui.pane_control("gain");
+    ui.move_to(from);
+    ui.press();
+    ui.release();
+    ui.tap(Key::Left, Modifiers::NONE);
+    assert_eq!(ui.app().alerts.status(), "No room to the left");
+    assert!(linked(&ui), "refused");
+    ui.tap(Key::Right, Modifiers::NONE);
+    let _ = ui.wake_after(std::time::Duration::from_millis(510));
+    ui.redraw();
+    assert!(!linked(&ui));
+    let said = ui.app().ui_snapshot().status;
+    assert!(
+        said.contains("Voice is now a copy. It no longer follows the library."),
+        "{said}"
+    );
+    assert_eq!(ui.app().session.edits.history.len(), before + 1);
+    ui.send(Message::Undo);
+    assert!(linked(&ui), "in one step");
+}
+
 /// A library part with more unknown data than the patch has room for is not
 /// swapped in (module-data.md, In the patch file).
 #[test]

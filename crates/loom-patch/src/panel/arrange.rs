@@ -189,10 +189,14 @@ impl Arranging {
     }
 
     /// The panel without the selected labels and frames. The widgets stay.
+    /// What moved to fit as the panel was read counts, where nothing more
+    /// changes too: a widget that went before made that room.
     pub(crate) fn without_marks(&self, selection: &[PanelPart]) -> Arranged {
         let mut arranged = self.unchanged();
         arranged.panel.remove(&self.panel.found(selection), true);
-        self.settled(arranged)
+        let mut arranged = self.settled(arranged);
+        arranged.moved.extend(self.moved.iter().cloned());
+        arranged
     }
 
     /// The panel as it is.

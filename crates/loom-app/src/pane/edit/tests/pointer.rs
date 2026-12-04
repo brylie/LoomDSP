@@ -218,6 +218,51 @@ fn another_change_ends_a_drag_first() {
     }
 }
 
+/// Undo's hint names the drag only while it has changed the panel: one that
+/// has not moved its item yet leaves nothing to take back.
+#[test]
+fn undo_names_a_drag_that_has_moved_something() {
+    let mut ui = arranged();
+    let from = hold(&mut ui, "Gate, button");
+    let unit = unit(&mut ui);
+    let undo = |ui: &Ui| ui.app().undo_hint().ok();
+    assert_eq!(undo(&ui), None);
+    ui.move_to(from);
+    ui.press();
+    ui.move_to(Point::new(from.x, from.y + 4.0 * unit));
+    let _ = ui.redraw();
+    assert_eq!(undo(&ui).as_deref(), Some("Undo: the panel edit"));
+    ui.move_to(Point::new(from.x + 1.0, from.y));
+    let _ = ui.redraw();
+    assert!(ui.app().panel_change_open());
+    assert_eq!(undo(&ui), None, "it is back where it was");
+    ui.release();
+    assert_eq!(steps(&ui), 0);
+}
+
+/// The button of a drag that comes up after the drag has ended leaves a held
+/// arrow alone.
+#[test]
+fn a_button_that_comes_up_late_leaves_the_arrow() {
+    let mut ui = arranged();
+    tab_to(&mut ui, "Gate, button");
+    let from = hold(&mut ui, "Gate, button");
+    let unit = unit(&mut ui);
+    ui.move_to(from);
+    ui.press();
+    ui.move_to(Point::new(from.x, from.y + 4.0 * unit));
+    let _ = ui.redraw();
+    let _ = ui.key_down(Key::Right, false);
+    let before = steps(&ui);
+    ui.release();
+    let _ = ui.redraw();
+    assert!(ui.app().panel_change_open(), "the key is still down");
+    let _ = ui.key_down(Key::Right, true);
+    let _ = ui.key_up(Key::Right);
+    rest(&mut ui);
+    assert_eq!(steps(&ui), before + 1, "one step for the key");
+}
+
 /// The pane keeps its width during a drag that makes the panel wider.
 #[test]
 fn the_pane_keeps_its_width_during_a_drag() {

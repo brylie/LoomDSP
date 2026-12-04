@@ -4,6 +4,7 @@
 //! at index 0.
 
 use crate::files::fake::{self, Asked};
+use crate::pane::edit::{self, menu::Command};
 use crate::question::{Answer, Message as QuestionMessage};
 use crate::ui_test::Ui;
 use crate::{FileAction, Message};
@@ -16,16 +17,18 @@ const FILTER: u32 = 4;
 /// Its cutoff parameter.
 const CUTOFF: usize = 0;
 
-/// The three kinds of draft.
+/// The four kinds of draft. A label's text stands for a frame's title too,
+/// which no save refuses.
 #[derive(Clone, Copy, Debug)]
 enum Draft {
     Tag,
     Value,
     Range,
+    Label,
 }
 
 /// Every kind of draft.
-const DRAFTS: [Draft; 3] = [Draft::Tag, Draft::Value, Draft::Range];
+const DRAFTS: [Draft; 4] = [Draft::Tag, Draft::Value, Draft::Range, Draft::Label];
 
 /// Text that commits, or text that cannot.
 #[derive(Clone, Copy, Debug)]
@@ -35,8 +38,8 @@ enum Text {
 }
 
 /// The subtractive example, clean and saved, with the filter's cutoff
-/// mapped to a MIDI control and saved that way, so a range draft has a
-/// mapping to edit.
+/// mapped to a MIDI control and a label on its front panel, and saved that
+/// way, so a range draft and a label's have something to edit.
 fn clean() -> Ui {
     let mut ui = Ui::open("subtractive.ron");
     ui.app_mut()
@@ -52,10 +55,23 @@ fn clean() -> Ui {
         )
         .unwrap();
     ui.app_mut().commit();
+    arrange(&mut ui);
+    ui.send(Message::PanelEdit(edit::Message::Command(Command::AddLabel)));
+    ui.send(Message::PanelEdit(edit::Message::Toggle));
+    ui.send(Message::TogglePane);
+    ui.focus(&crate::toolbar::toolbar_id().with("save"));
     ui.send(Message::File(FileAction::Save));
     assert!(!ui.app().unsaved(), "clean to start");
     let _ = fake::asked();
     ui
+}
+
+/// Opens the Panel pane with Edit on.
+fn arrange(ui: &mut Ui) {
+    ui.send(Message::TogglePane);
+    ui.send(Message::PanelEdit(edit::Message::Toggle));
+    let _ = ui.redraw();
+    assert!(ui.app().panel_edited());
 }
 
 /// The patch's file.
@@ -126,6 +142,26 @@ fn type_draft(ui: &mut Ui, kind: Draft, text: Text) -> UiId {
             assert!(ui.app().session.learn.range_draft_param().is_some());
             low
         }
+        Draft::Label => {
+            arrange(ui);
+            let shown = ui.app().ui_snapshot().pane.and_then(|pane| pane.edit);
+            let items = shown.expect("Edit is on").items;
+            let label = items.iter().find(|item| item.said.ends_with(", label"));
+            ui.a11y_action(&label.expect("the label").id, accesskit::Action::Click);
+            let _ = ui.redraw();
+            let field = ui.app().item_field_id().expect("its field");
+            let at = ui.field(&field);
+            let _ = ui.move_to(at);
+            let _ = ui.press();
+            let _ = ui.release();
+            ui.tap(Key::Character('a'), Modifiers::platform_shortcut());
+            let _ = ui.typewrite(match text {
+                Text::Good => "drafted",
+                Text::Bad => " ",
+            });
+            assert!(ui.app().session.pane.edit.has_draft());
+            field
+        }
     }
 }
 
@@ -155,6 +191,9 @@ fn holds(path: &Path, kind: Draft) -> bool {
             .midi
             .iter()
             .any(|m| m.target.0 == FILTER && (m.range.0 - 0.2).abs() < 1e-6 && (m.range.1 - 0.8).abs() < 1e-6),
+        Draft::Label => (saved.panel.iter())
+            .flat_map(|panel| &panel.labels)
+            .any(|label| label.text == "drafted"),
     }
 }
 
@@ -372,13 +411,17 @@ fn a_draft_alone_marks_the_title_and_asks() {
     }
 }
 
-/// New asks too when a draft is the only unsaved work.
+/// New and Open ask too when a draft is the only unsaved work.
 #[test]
-fn a_draft_alone_makes_new_ask() {
-    let mut ui = clean();
-    let _ = type_draft(&mut ui, Draft::Value, Text::Good);
-    ui.send(Message::File(FileAction::New));
-    assert!(ui.app().overlays.question.is_some(), "New asks");
+fn a_draft_alone_makes_new_and_open_ask() {
+    for kind in DRAFTS {
+        for ask in [FileAction::New, FileAction::Open] {
+            let mut ui = clean();
+            let _ = type_draft(&mut ui, kind, Text::Good);
+            ui.send(Message::File(ask));
+            assert!(ui.app().overlays.question.is_some(), "{kind:?}: {ask:?} asks");
+        }
+    }
 }
 
 /// Escape drops the draft, and on a patch with nothing else unsaved the
@@ -414,6 +457,31 @@ fn no_draft_commits_nothing() {
     assert_eq!(ui.app_mut().commit_drafts(), Ok(()));
     assert_eq!(ui.app().current_patch(), before);
     assert!(!ui.app().unsaved());
+}
+
+/// A refused label's reason is in one place too, its field's warning line,
+/// and typing takes it away. Leaving the field then keeps the old text, and
+/// the status line says why.
+#[test]
+fn a_refused_labels_reason_is_said_in_one_place() {
+    let mut ui = clean();
+    let field = type_draft(&mut ui, Draft::Label, Text::Bad);
+    ui.send(Message::File(FileAction::Save));
+    assert_refused(&mut ui, &field, Draft::Label);
+    assert_eq!(ui.app().alerts.status(), "Patch not saved: fix Text first");
+    let warned = |ui: &mut Ui| {
+        let names = ui.a11y_tree().names();
+        names.contains(&"Warning: A label needs text.".to_string())
+    };
+    assert!(warned(&mut ui), "by the field");
+    let _ = ui.typewrite("x");
+    let _ = ui.redraw();
+    assert!(!warned(&mut ui), "another text");
+    ui.tap(Key::Backspace, Modifiers::NONE);
+    let _ = ui.tap(Key::Tab, Modifiers::NONE);
+    assert!(!ui.app().has_draft(), "leaving drops the bad text");
+    let status = ui.app().alerts.status().to_string();
+    assert!(status.starts_with("A label needs text. Kept"), "{status}");
 }
 
 /// A refused value's reason is said in one place: while the field shows
