@@ -113,4 +113,4 @@ Some older ADRs use `Refines` where a sentence stopped holding, such as ADR-0041
 | [0061](0061-our-own-audio-codecs.md) | Our own audio codecs, in `loom-codecs` | Accepted |
 | [0062](0062-a-port-can-show-the-type-it-carries.md) | A port can show the type of the signal it carries | Accepted |
 | [0063](0063-audio-in-a-patch-is-flac.md) | Audio in a patch is FLAC, 16 or 24 bits for now | Accepted |
-| [0064](0064-a-patch-with-large-audio-asks-before-it-opens.md) | A patch with large audio asks before it opens | Accepted |
+| [0064](0064-audio-in-a-patch-has-hard-limits.md) | Audio in a patch has hard limits | Accepted |

@@ -228,7 +228,7 @@ See ADR-0008.
 | FR-FILE-08 | A patch lists its authors, one per entry, in credit order. A preference sets the user's own name for new patches. | Should | M2 | Sharing needs credit, and most licences require it. Several authors must stay distinct. See the [patch metadata spec](../design/patch-metadata.md). |
 | FR-FILE-09 | A patch has tags: short lowercase words joined by hyphens, stored in the file. | Should | M2 | People find their patches again by what they are, not by file name. One spelling per idea makes filters match. |
 | FR-FILE-10 | A patch states its licence as an SPDX expression. A chooser of plain questions picks a Creative Commons licence, and a preference sets a default. | Should | M2 | Shared patches need clear terms that tools can read. Musicians need plain questions, not a list of licences (ADR-0023). |
-| FR-FILE-11 | A patch with large audio asks before it opens, and before audio makes it large. It states the size, the memory, and what will be silent. Nothing is decoded before the answer. Hard limits refuse a patch on every computer alike. | Must | M3 | A patch can come from anyone, and a small file can state hours of audio (ADR-0064). See [module data](../design/module-data.md#limits). |
+| FR-FILE-11 | A patch's audio has hard limits, the same on every computer. The app never makes a patch past them: audio that would go past a limit is refused before the patch changes. A patch file past a limit is refused before any audio is decoded. Audio that does not fit at the device's rate is silent, with a message. | Must | M3 | A patch can come from anyone, and a small file can state hours of audio (ADR-0064). See [module data](../design/module-data.md#limits). |
 
 ## 14. Native export (`NATIVE`), deferred
 

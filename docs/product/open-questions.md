@@ -52,8 +52,7 @@ Each open item lists the options and a current leaning. Close an item by writing
 - Loopers record audio and MIDI (FR-LIB-20). Recording on the audio thread must not allocate or touch the disk.
 - **Leaning:** record into memory allocated when the looper is created or resized (on the control thread), with a maximum loop length per looper. Saving loops to disk, and loading them, happens on a control thread. Long-form recording to disk is out of scope for now.
 - **Sizes** are those of [module data](../design/module-data.md#limits). A recording is rounded to 24 bits once, when it ends, off the audio thread. Until then the player hears it as it was recorded.
-  - Past 64 MB it is kept, saved, and warned about. No question is asked, as a performer cannot answer one.
-  - At a hard limit it stops and keeps what it has. The longest take is worked out when recording starts, from the room that is left, so the audio thread only counts frames.
+  - At a limit it stops and keeps what it has. No question is asked, as a performer cannot answer one. The longest take is worked out when recording starts, from the room that is left, so the audio thread only counts frames.
   - A render must not depend on how fast the rounding is.
 - Decide the maximum lengths in M3.
 

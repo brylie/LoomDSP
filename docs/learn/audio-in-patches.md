@@ -1,9 +1,9 @@
 # Audio in a patch
 
-Why audio sits in a folder beside the patch, what its 24 bits can hold, why it keeps the sample rate of its file, why a wavetable is never resampled, why a save never writes over audio, why a patch with large audio asks before it opens, and why undo can run out of it. For developers who work on samples and files, and for anyone who wonders what is in the `.audio` folder.
+Why audio sits in a folder beside the patch, what its 24 bits can hold, why it keeps the sample rate of its file, why a wavetable is never resampled, why a save never writes over audio, why a patch's audio has hard limits, and why undo can run out of it. For developers who work on samples and files, and for anyone who wonders what is in the `.audio` folder.
 
 - **Kind:** explainer.
-- **Used by:** [module data specification](../design/module-data.md), [undo](../design/undo.md#memory), [ADR-0060](../adr/0060-loaded-audio-keeps-its-original.md), [ADR-0063](../adr/0063-audio-in-a-patch-is-flac.md), [ADR-0064](../adr/0064-a-patch-with-large-audio-asks-before-it-opens.md).
+- **Used by:** [module data specification](../design/module-data.md), [undo](../design/undo.md#memory), [ADR-0060](../adr/0060-loaded-audio-keeps-its-original.md), [ADR-0063](../adr/0063-audio-in-a-patch-is-flac.md), [ADR-0064](../adr/0064-audio-in-a-patch-has-hard-limits.md).
 - **Related:** [How FLAC works](how-flac-works.md), [Real-time safety](real-time-safety.md), [Filters near half the sample rate](filters-near-half-the-sample-rate.md).
 - **Code:** `data/buffer.rs` and `data/scale.rs` in `loom-core`, `resample.rs` in `loom-dsp`, `audio_file.rs` and `audio_folder.rs` in `loom-host-desktop`.
 
@@ -99,9 +99,21 @@ Silence takes almost no room in FLAC. The file says "4,096 samples, all 0" in a 
 
 Audio at a low rate grows too. One second at 8 kHz is 8,000 samples, and on a device at 192 kHz it becomes 192,000.
 
-So the size of a file says little. What says it all is at the file's start: how many samples, how many channels, and at what rate. Three multiplications give the memory, and no sample has to be decoded. The app does this for each file before it opens a patch, and asks when the sum is large ([module data](../design/module-data.md#before-a-patch-opens)).
+So the size of a file says little. What says it all is at the file's start: how many samples, how many channels, and at what rate. Three multiplications give the memory, and no sample has to be decoded. The app does this for each file before it opens a patch, and refuses a patch past a limit ([module data](../design/module-data.md#before-a-patch-opens)).
 
-Could a file lie there? If it states too little, the reader stops at what it states. If it states too much, the app only asks too early. And when the file is changed between the question and the load, what it states is no longer what the player said yes to, so it stays silent.
+Could a file lie there? If it states too little, the reader stops at what it states. If it states too much, the app only refuses too early. And when the file changes between the look and the load, what it states is no longer what was counted, so it stays silent.
+
+## Why the limits are hard
+
+An app could ask "This patch is large. Open it anyway?" But the question comes at the worst moment: on stage, with a set that must start now. The player then has to choose between a patch that may stop the computer and no patch at all.
+
+So the app makes sure that the question never comes up. Every way that audio comes in is counted before the patch changes: a file you load, a paste, a library item. When the audio would go past a limit, nothing changes, and the status bar says why. A patch that the app saved is therefore always within the limits, and it opens on any computer.
+
+A patch can still come from somewhere else, written by hand or by another program. The app looks at it before it opens, and refuses it past a limit. That refusal is only a safety net.
+
+One amount depends on the computer: the audio converted to the rate of the sound card. A patch must not open on one computer and fail on the next, so this audio is silent where it does not fit, and the status bar names it. The same patch plays whole on a computer at a lower rate.
+
+Audio too large for a patch is for a module that plays it from disk (the File streamer, MT-SAMPLE-08).
 
 ## Why undo can run out of audio
 

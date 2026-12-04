@@ -57,7 +57,6 @@ echo '{"cmd":"set","module":4,"param":"cutoff","value":800}' | nc -U loom.sock  
 echo '{"cmd":"audio","device":"BlackHole"}' | nc -U loom.sock   # real devices only, not --fake-audio; also output_safety, midi; snapshot's "audio" says if the device calls back
 scripts/bundle-macos.sh                                              # LoomDSP.app, so macOS automation tools can drive the window
 cargo run --release -p loom-app -- examples/patches/subtractive.ron --screenshot /tmp/canvas.png   # canvas to PNG, no window
-cargo run --release -p loom-app -- big.ron --screenshot /tmp/big.png --large-audio   # a run with nobody to ask refuses a patch with large audio without this flag; also loom check and loom render
 cargo run --release -p loom-app -- examples/patches/subtractive.ron --screenshot /tmp/knob.png --zoom 2 --scale 2 --focus 4:cutoff
 cargo run --release -p loom-app -- examples/patches/subtractive.ron --screenshot-window /tmp/window.png --select 4   # whole window to PNG, inspector showing module 4; no window, audio, or MIDI
 cargo run --release -p loom-app -- examples/patches/subtractive.ron --dump-ui --select 4   # what the UI shows, as JSON
