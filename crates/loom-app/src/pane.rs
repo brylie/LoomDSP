@@ -379,21 +379,32 @@ impl App {
         panel.min((window / 2.0).floor()).min(beside).max(style::PANE_MIN)
     }
 
-    /// Says in the status line that the arrow keys scroll the panel, when
-    /// the keys reach the pane itself and there is more panel than fits, and
-    /// takes that back when they leave (panels.md, The Panel pane,
-    /// Scrolling).
+    /// Says in the status line what the arrow keys do when they reach the
+    /// pane itself: they scroll the panel, where there is more of it than
+    /// fits, and in Edit they move what is selected. Takes that back when the
+    /// keys leave (panels.md, The Panel pane, Scrolling).
     pub(crate) fn hint_at_the_pane(&mut self) {
-        if self.arrows_scroll_the_pane() && self.pane_scrolls() {
-            self.alerts.canvas_hint = Some(CanvasHint::Panel);
-        } else if self.alerts.canvas_hint == Some(CanvasHint::Panel) {
-            self.alerts.canvas_hint = None;
+        let hint = if self.arrows_scroll_the_pane() && self.pane_scrolls() {
+            Some(CanvasHint::Panel)
+        } else if self.arrows_move_the_selection() {
+            Some(CanvasHint::Selected)
+        } else {
+            None
+        };
+        let ours = [Some(CanvasHint::Panel), Some(CanvasHint::Selected)];
+        if hint.is_some() || ours.contains(&self.alerts.canvas_hint) {
+            self.alerts.canvas_hint = hint;
         }
     }
 
     /// Takes the line back once the arrow keys do something else.
     pub(super) fn end_the_panes_hint(&mut self) {
-        if self.alerts.canvas_hint == Some(CanvasHint::Panel) && !self.arrows_scroll_the_pane() {
+        let holds = match self.alerts.canvas_hint {
+            Some(CanvasHint::Panel) => self.arrows_scroll_the_pane(),
+            Some(CanvasHint::Selected) => self.arrows_move_the_selection(),
+            Some(CanvasHint::Module | CanvasHint::Control) | None => return,
+        };
+        if !holds {
             self.alerts.canvas_hint = None;
         }
     }
@@ -406,12 +417,20 @@ impl App {
         bare && self.pane_open && self.view_has_focus(View::Pane)
     }
 
+    /// True while the pane itself has the keys in Edit, and items are
+    /// selected, which the arrows move.
+    fn arrows_move_the_selection(&self) -> bool {
+        let bare = self.panel_edited() && self.session.pane.edit.focus().is_none();
+        bare && !self.session.pane.edit.arrows_scroll() && self.view_has_focus(View::Pane)
+    }
+
     /// True while the panel is larger than the part of the pane it shows in.
     fn pane_scrolls(&self) -> bool {
-        let (Some(area), Some(pane)) = (self.session.pane.scene.panel_area(), self.window_now.pane) else {
-            return false;
-        };
+        let Some(pane) = self.window_now.pane else { return false };
         let (zoom, gutter) = (pane.camera.zoom, style::scroll_gutter());
+        let style = crate::canvas::canvas_style();
+        let room = loom_canvas::panel_room(&self.session.pane.scene, style, self.panel_edited(), zoom);
+        let Some(area) = room else { return false };
         area.width * zoom > pane.bounds.width - gutter || area.height * zoom > pane.bounds.height - gutter
     }
 

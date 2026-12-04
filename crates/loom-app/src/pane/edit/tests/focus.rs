@@ -264,3 +264,43 @@ fn a_press_on_the_header_takes_the_keys() {
     assert!(ui.app().panel_edited(), "Space turned Edit on");
     assert_eq!(still(&ui), before);
 }
+
+/// With the keys on the pane itself and items selected, the status line says
+/// what the arrows do to them, and it goes with the selection.
+#[test]
+fn the_status_line_says_that_arrows_move_the_selection() {
+    const HINT: &str = "Arrows move the selection. Escape clears it";
+    let mut ui = arranged();
+    pick(&mut ui, "Gate, button");
+    assert_ne!(status(&ui), HINT, "an item has the keys");
+    // Shift keeps the selection on an empty place.
+    let corner = place(&mut ui, "Voice one, label");
+    let _ = ui.hold(Modifiers::SHIFT);
+    click(&mut ui, Point::new(corner.x, corner.y + 60.0));
+    let _ = ui.hold(Modifiers::NONE);
+    assert_eq!(focused(&mut ui), "Controls");
+    assert_eq!(selected(&ui), ["Gate, button"]);
+    assert_eq!(status(&ui), HINT);
+    tap(&mut ui, Key::Escape, Modifiers::NONE);
+    assert!(selected(&ui).is_empty());
+    assert_ne!(status(&ui), HINT);
+}
+
+/// With MIDI learn on, Escape follows Edit's list first: the selection goes,
+/// then Edit, and MIDI learn ends after them.
+#[test]
+fn escape_follows_edit_before_midi_learn() {
+    let mut ui = arranged();
+    ui.send(Message::Learn(crate::learn::Message::Toggle));
+    pick(&mut ui, "Gate, button");
+    assert!(ui.app().session.learn.is_on());
+    tap(&mut ui, Key::Escape, Modifiers::NONE);
+    assert!(selected(&ui).is_empty());
+    assert!(ui.app().panel_edited() && ui.app().session.learn.is_on());
+    tap(&mut ui, Key::Escape, Modifiers::NONE);
+    assert!(!ui.app().panel_edited() && ui.app().session.learn.is_on());
+    for _ in 0..3 {
+        tap(&mut ui, Key::Escape, Modifiers::NONE);
+    }
+    assert!(!ui.app().session.learn.is_on());
+}

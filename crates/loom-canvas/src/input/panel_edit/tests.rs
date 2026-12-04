@@ -565,6 +565,24 @@ fn the_three_marks_differ_in_shape() {
 }
 
 #[test]
+/// Nothing in Edit moves by itself, so reduced motion has nothing to change:
+/// the same marks are drawn later, and no frame is asked for.
+fn the_marks_stand_still() {
+    let mut pane = pane();
+    let mut knob = captioned(&pane, "knob", 4.0);
+    (knob.selected, knob.focused) = (true, true);
+    let other = item(&pane, "other", EditKind::Frame, (12.0, 0.0, 10.0, 8.0));
+    let items = [knob, other];
+    let before = marks(&mut pane, &items, 1.0);
+    pane.now += Duration::from_secs(10);
+    let out = pane.send(&Event::Redraw, None);
+    assert!(!out.redraw, "no other frame is asked for");
+    assert_eq!(marks(&mut pane, &items, 1.0), before);
+    let model = CanvasModel::new(&pane.scene, &pane.selection).panel_edit(pane.edit.as_ref());
+    assert_eq!(pane.state.next_deadline(&model), None);
+}
+
+#[test]
 /// A new place to show scrolls to it once, with the room for its ring.
 fn the_focused_item_scrolls_into_view() {
     let mut pane = pane();

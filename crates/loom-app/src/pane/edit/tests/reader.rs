@@ -38,6 +38,7 @@ fn the_items_are_a_list_box() {
     assert_eq!((list.role(), list.name()), (Role::ListBox, Some("Panel items")));
     let keys = "Arrow keys move an item. Space selects it. Alt-arrow resizes.";
     assert_eq!(list.description(), Some(keys));
+    assert_eq!(list.size_of_set(), Some(6));
     let options: Vec<_> = list
         .children()
         .into_iter()
@@ -67,6 +68,11 @@ fn the_items_are_a_list_box() {
             ("Voice one, label", Some(5), false, None),
         ]
     );
+    // The size an option reports is its list's.
+    let reader = crate::ui_test::announced::Listener::starts(&mut ui);
+    for (name, ..) in &options {
+        assert_eq!(reader.size_of_set(name), Some(6), "{name}");
+    }
     let grip = tree.node_by_id(&size_id(tile));
     assert_eq!((grip.role(), grip.name()), (Role::Button, Some("Panel size")));
     assert_eq!(grip.description(), Some("30 by 12. Alt-arrow resizes."));

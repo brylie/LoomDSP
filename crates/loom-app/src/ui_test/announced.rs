@@ -71,6 +71,19 @@ impl Listener {
         listener
     }
 
+    /// The size of the set that the node named `name` reports, as an adapter
+    /// works it out: its own container's. Panics when no node has the name.
+    pub(crate) fn size_of_set(&self, name: &str) -> Option<usize> {
+        let mut nodes = vec![self.tree.state().root()];
+        while let Some(node) = nodes.pop() {
+            if node.label().as_deref() == Some(name) {
+                return node.size_of_set_from_container(&common_filter);
+            }
+            nodes.extend(node.filtered_children(common_filter));
+        }
+        panic!("no node is named {name}");
+    }
+
     /// What the window announces since the last call, oldest first, once
     /// it has drawn what changed.
     pub(crate) fn hears(&mut self, ui: &mut Ui) -> Vec<String> {

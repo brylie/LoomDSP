@@ -147,6 +147,8 @@ pub(crate) enum CanvasHint {
     Control,
     /// The Panel pane itself has the keys, and its panel is larger than it.
     Panel,
+    /// The Panel pane itself has the keys in Edit, with items selected.
+    Selected,
 }
 
 impl CanvasHint {
@@ -156,6 +158,7 @@ impl CanvasHint {
             Self::Module => "Enter for its controls",
             Self::Control => "Arrows change, Enter types a value, Escape leaves",
             Self::Panel => "Arrows scroll the panel, Escape leaves",
+            Self::Selected => "Arrows move the selection. Escape clears it",
         }
     }
 }

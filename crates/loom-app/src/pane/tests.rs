@@ -544,6 +544,29 @@ fn the_status_line_says_that_arrows_scroll_the_panel() {
     }
 }
 
+/// The hint counts the room round the panel, which the arrows scroll over: it
+/// shows as soon as a press of Down moves what the pane shows.
+#[test]
+fn the_scroll_hint_counts_the_room_round_the_panel() {
+    const HINT: &str = "Arrows scroll the panel, Escape leaves";
+    let mut seen = [false; 2];
+    for height in (180..=320).step_by(10) {
+        let mut ui = open();
+        ui.resize(1800.0, height as f32);
+        ui.send(Message::Canvas(CanvasEvent::Select(vec![2])));
+        into_panel(&mut ui);
+        tap(&mut ui, Key::Escape, Modifiers::NONE);
+        let said = ui.app().alerts.status() == HINT;
+        let camera = |ui: &Ui| ui.app().window_now.pane.expect("the pane").camera;
+        let before = camera(&ui);
+        tap(&mut ui, Key::Down, Modifiers::NONE);
+        let _ = ui.redraw();
+        assert_eq!(said, camera(&ui) != before, "{height}");
+        seen[usize::from(said)] = true;
+    }
+    assert_eq!(seen, [true, true], "both were tried");
+}
+
 /// An edit that takes the focused control off a panel larger than the pane
 /// leaves the keys on the pane, and the status line says what the edit did,
 /// not that arrows scroll.
