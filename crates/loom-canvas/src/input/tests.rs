@@ -6302,6 +6302,39 @@ fn leaving_the_window_during_the_drag_reports_no_point() {
     assert_eq!(events.into_iter().filter(is_expose).collect::<Vec<_>>(), [drag]);
 }
 
+/// A press with the key that has not been dragged yet belongs to its
+/// patch: after another patch opens (a new frame key), a move reports no
+/// drag and the release drops nothing, even with no redraw between. A
+/// drag that has begun goes on, for the app to end it (panels.md, Expose
+/// by drag, What ends it).
+#[test]
+fn a_press_armed_in_another_patch_starts_no_drag() {
+    let (key, _) = shortcut_keys();
+    let scene = expose_scene();
+    let none = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &none);
+    let next = CanvasModel::new(&scene, &none).frame_key(1);
+    let knob = widget_centre(&scene, 0);
+    let away = Point::new(knob.x + 60.0, knob.y);
+    let release = Event::Pointer(PointerEvent::Released(PointerButton::Left));
+    let mut state = CanvasInput::default();
+    let _ = drive(&canvas, &mut state, &Event::Key(KeyEvent::ModifiersChanged(key)), knob);
+    let _ = drive(&canvas, &mut state, &click(PointerButton::Left), knob);
+    let mut events = drive(&next, &mut state, &moved(away), away);
+    events.extend(drive(&next, &mut state, &release, away));
+    assert!(!events.iter().any(is_expose), "{events:?}");
+    // One that has begun goes on to its release.
+    let mut state = CanvasInput::default();
+    let _ = drive(&canvas, &mut state, &Event::Key(KeyEvent::ModifiersChanged(key)), knob);
+    let _ = drive(&canvas, &mut state, &click(PointerButton::Left), knob);
+    let _ = drive(&canvas, &mut state, &moved(away), away);
+    let events = drive(&next, &mut state, &release, away);
+    assert!(
+        matches!(events.as_slice(), [CanvasEvent::ExposeDrop { module: 1, .. }]),
+        "{events:?}"
+    );
+}
+
 /// Every other way a drag is cut short cancels it once after it has
 /// begun, and says nothing before: a lost window focus, a lost pointer, a
 /// right-button press, and a pop-up that takes the keys. The release that

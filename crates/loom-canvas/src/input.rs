@@ -1305,6 +1305,10 @@ enum Interaction {
         /// True once the pointer has gone half a grid step from `start`, as
         /// a tile move needs: from then on it is a drag.
         moved: bool,
+        /// The frame key of the patch it was pressed in. A press not yet
+        /// dragged is dropped once another patch opens, so it never starts
+        /// a drag of the old patch's widget on the new one.
+        frame: u64,
     },
     /// Dragging a knob's range arc or a fader's bar: its depth, not its value.
     Depth {

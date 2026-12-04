@@ -540,10 +540,17 @@ impl CanvasModel<'_> {
                         redraw = true;
                     }
                     Interaction::Expose {
+                        moved: false, frame, ..
+                    } if *frame != self.frame_key => {
+                        // Pressed in a patch that is gone: no drag starts.
+                        state.interaction = Interaction::Idle;
+                    }
+                    Interaction::Expose {
                         module,
                         widgets,
                         start,
                         moved,
+                        ..
                     } => {
                         // The same distance that starts a tile move.
                         let total = world - *start;
@@ -1010,6 +1017,7 @@ impl CanvasModel<'_> {
                 widgets,
                 start: world,
                 moved: false,
+                frame: self.frame_key,
             };
             return;
         }
