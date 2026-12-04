@@ -44,6 +44,21 @@ fn the_layout_adds_up() {
     }
 }
 
+/// The const functions behind the layout give at run time what the constants
+/// hold, so a change to one of them is checked by a test as well as by the
+/// build.
+#[test]
+fn the_layout_functions_match_the_constants() {
+    assert_eq!(total(0), ALL_SAMPLES);
+    assert_eq!(total(1), UPPER_SAMPLES);
+    assert_eq!(total(LEVELS.len()), 0);
+    assert_eq!(shortest(), SHORTEST);
+    assert_eq!(longest(), SHORTEST << (LENGTHS - 1));
+    assert_eq!(super::level(8, 128), LEVELS[14]);
+    let rebuilt: Vec<Level> = LEVELS.iter().map(|l| super::level(l.top, l.length)).collect();
+    assert_eq!(rebuilt, LEVELS);
+}
+
 /// Rule 5's table, written out by hand, so a wrong top or length in [`LEVELS`]
 /// fails here.
 #[test]
