@@ -113,6 +113,34 @@ pub enum CanvasEvent {
     AssignDrop { from: PortRef, at: Option<Point> },
     /// The output drag ended without an inspector drop.
     AssignCancel,
+    /// A control or a display is dragged off its tile with Cmd held (Ctrl
+    /// where Cmd is not the shortcut key), to expose it on the panel
+    /// (panels.md, Expose by drag). Sent on each move once the drag has
+    /// begun. `at` is the pointer in window coordinates, or `None` when it
+    /// left the window. The value is never touched.
+    ExposeDrag {
+        /// Module ID of the tile.
+        module: u32,
+        /// What is dragged, as indices in the module's panel widgets: the
+        /// widget, or the one or two controls a face's handle moves.
+        widgets: Vec<usize>,
+        /// Where the pointer is, in window coordinates.
+        at: Option<Point>,
+    },
+    /// The expose drag was let go. The app exposes the widget where `at`
+    /// is on the panel, or says why it did not.
+    ExposeDrop {
+        /// Module ID of the tile.
+        module: u32,
+        /// What is dropped, as in [`CanvasEvent::ExposeDrag`].
+        widgets: Vec<usize>,
+        /// Where the pointer was let go, in window coordinates, or `None`
+        /// outside the window.
+        at: Option<Point>,
+    },
+    /// The expose drag ended with no drop: Escape, a lost pointer, a lost
+    /// window focus, or a pop-up that took the keys.
+    ExposeCancel,
     /// Delete modules.
     Delete(Vec<u32>),
     /// Set a control on a module's panel to a value, as a screen reader's

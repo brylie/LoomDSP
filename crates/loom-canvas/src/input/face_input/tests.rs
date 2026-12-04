@@ -1544,3 +1544,74 @@ impl loom_ui_core::TextMeasure for Wide {
         Size::new(width, style.size * style.line_height)
     }
 }
+
+/// A drag with the shortcut key (Cmd on macOS, Ctrl elsewhere) on a handle
+/// exposes what the handle moves: both twins of a two-axis handle, or the
+/// one twin of a one-axis handle. The handle never moves, and the tile
+/// stays (panels.md, Expose by drag).
+#[test]
+fn a_drag_with_the_shortcut_key_on_a_handle_exposes_its_twins() {
+    let cmd = Modifiers {
+        meta: true,
+        ..Modifiers::NONE
+    };
+    let ctrl = Modifiers {
+        control: true,
+        ..Modifiers::NONE
+    };
+    let shortcut = if cmd.shortcut() { cmd } else { ctrl };
+    for (handle, twins) in [(handle(1, Some(2)), vec![1, 2]), (handle(3, None), vec![3])] {
+        let scene = Scene::new(vec![face_module(vec![handle])], Vec::new());
+        let none = BTreeSet::new();
+        let values = values(&[MIDDLE]);
+        let canvas = CanvasModel::new(&scene, &none).values(&values);
+        let module = scene.module(1).unwrap();
+        let layout = crate::face::FaceLayout::curve(module.widget_bounds(0).unwrap(), 1);
+        let mut state = CanvasInput::default();
+        let at = state.camera.to_screen(layout.handle_centre(MIDDLE));
+        let away = Point::new(at.x + 60.0, at.y - 30.0);
+        let now = Instant::now();
+        let mut events = drive(
+            &canvas,
+            &mut state,
+            &Event::Key(KeyEvent::ModifiersChanged(shortcut)),
+            at,
+            now,
+        );
+        events.extend(drive(
+            &canvas,
+            &mut state,
+            &Event::Pointer(PointerEvent::Pressed(PointerButton::Left)),
+            at,
+            now,
+        ));
+        events.extend(drive(
+            &canvas,
+            &mut state,
+            &Event::Pointer(PointerEvent::Moved),
+            away,
+            now,
+        ));
+        events.extend(drive(
+            &canvas,
+            &mut state,
+            &Event::Pointer(PointerEvent::Released(PointerButton::Left)),
+            away,
+            now,
+        ));
+        assert!(set(&events).is_empty(), "the handle never moves: {events:?}");
+        assert!(
+            !events.iter().any(|e| matches!(e, CanvasEvent::Move { .. })),
+            "the tile stays"
+        );
+        let dragged = events.iter().find_map(|e| match e {
+            CanvasEvent::ExposeDrag { module: 1, widgets, .. } => Some(widgets.clone()),
+            _ => None,
+        });
+        assert_eq!(dragged, Some(twins.clone()), "{events:?}");
+        let dropped = events
+            .iter()
+            .any(|e| matches!(e, CanvasEvent::ExposeDrop { module: 1, widgets, .. } if *widgets == twins));
+        assert!(dropped, "{events:?}");
+    }
+}

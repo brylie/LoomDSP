@@ -134,7 +134,10 @@ impl CanvasModel<'_> {
 
         match event {
             Event::Key(KeyEvent::Pressed { key: Key::Escape, .. })
-                if matches!(state.interaction, Interaction::Wiring { .. }) =>
+                if matches!(
+                    state.interaction,
+                    Interaction::Wiring { .. } | Interaction::Expose { .. }
+                ) =>
             {
                 self.end_gestures(state, out);
                 self.end_edit_group(out, false);
@@ -530,6 +533,22 @@ impl CanvasModel<'_> {
                         state.camera.pan(delta);
                         redraw = true;
                     }
+                    Interaction::Expose {
+                        module,
+                        widgets,
+                        start,
+                        moved,
+                    } => {
+                        // The same distance that starts a tile move.
+                        let total = world - *start;
+                        *moved |= total.x.abs() >= GRID / 2.0 || total.y.abs() >= GRID / 2.0;
+                        if *moved {
+                            let at =
+                                (!state.outside_window).then(|| Point::new(bounds.x + screen.x, bounds.y + screen.y));
+                            let (module, widgets) = (*module, widgets.clone());
+                            self.emit(out, CanvasEvent::ExposeDrag { module, widgets, at });
+                        }
+                    }
                     Interaction::Moving {
                         ids, start, applied, ..
                     } => {
@@ -708,6 +727,17 @@ impl CanvasModel<'_> {
                 );
                 let world = screen.map(|s| state.camera.to_world(s));
                 match interaction {
+                    Interaction::Expose {
+                        module,
+                        widgets,
+                        moved: true,
+                        ..
+                    } => {
+                        let at = if state.outside_window { None } else { pointer };
+                        self.emit(out, CanvasEvent::ExposeDrop { module, widgets, at });
+                    }
+                    // A press with the key and no drag does nothing.
+                    Interaction::Expose { moved: false, .. } => {}
                     Interaction::Resizing {
                         module,
                         original,
@@ -920,6 +950,21 @@ impl CanvasModel<'_> {
         // grab (panel-widgets.md, rule 4).
         state.focus.pressed();
         state.focus_first = false;
+        // With the shortcut key a control or a display is dragged to the
+        // panel. This comes before a depth ring, a face handle, a
+        // double-click, a button, and MIDI learn, and the press touches no
+        // value and selects nothing (panels.md, Expose by drag).
+        if state.modifiers.shortcut()
+            && let Some((module, widgets)) = self.expose_target(state, &hit, world)
+        {
+            state.interaction = Interaction::Expose {
+                module,
+                widgets,
+                start: world,
+                moved: false,
+            };
+            return;
+        }
         // The ring of a modulated knob reaches a little past the knob's
         // cell, so it is found before the hit test's answer is used.
         if let Some((module, widget, part)) = self.depth_drag_at(state, &hit, world) {

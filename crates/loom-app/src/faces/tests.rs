@@ -1481,6 +1481,9 @@ fn svf_at_full() -> Ui {
         Some("0"),
         false,
     )]);
+    // The shortcut key comes up, as it does on a keyboard: a drag with it
+    // held would expose the handle's parameters (panels.md, Expose by drag).
+    ui.hold(Modifiers::NONE);
     assert_eq!(ui.canvas().camera.zoom, 1.0, "at 100%");
     ui
 }

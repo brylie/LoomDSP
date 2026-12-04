@@ -433,7 +433,9 @@ impl PointerDrag {
     /// The drag an interaction is, or `None` when idle.
     fn of(interaction: &Interaction) -> Option<Self> {
         Some(match interaction {
-            Interaction::Idle | Interaction::Scrolling { .. } => return None,
+            // An expose drag is drawn by the app, over the panels, so the
+            // canvas has no drag of its own to show for it.
+            Interaction::Idle | Interaction::Scrolling { .. } | Interaction::Expose { .. } => return None,
             Interaction::Panning { .. } => Self::Pan,
             Interaction::Moving { ids, .. } => Self::Move(ids.clone()),
             Interaction::Resizing { module, .. } => Self::Resize(*module),
@@ -1020,6 +1022,15 @@ impl<'a> CanvasModel<'a> {
     /// the interaction is replaced or cut off, so a start always has an end.
     /// The edit group ends separately, with [`CanvasModel::end_edit_group`].
     fn end_gestures(&self, state: &mut CanvasInput, out: &mut Reaction) {
+        if let Interaction::Expose { moved, .. } = &state.interaction {
+            let moved = *moved;
+            // Only a drag that has begun has anything to cancel
+            // (panels.md, Expose by drag, What ends it).
+            if moved {
+                self.emit(out, CanvasEvent::ExposeCancel);
+            }
+            state.interaction = Interaction::Idle;
+        }
         if matches!(
             state.interaction,
             Interaction::Wiring {
@@ -1239,6 +1250,19 @@ enum Interaction {
         /// The positions last sent.
         position: (f32, f32),
     },
+    /// A press with the shortcut key on a control or a display, to drag it
+    /// to the panel and expose it (panels.md, Expose by drag). The value is
+    /// never touched.
+    Expose {
+        module: u32,
+        /// The widget, or the controls a face's handle moves.
+        widgets: Vec<usize>,
+        /// Where the press was, in world coordinates.
+        start: Point,
+        /// True once the pointer has gone half a grid step from `start`, as
+        /// a tile move needs: from then on it is a drag.
+        moved: bool,
+    },
     /// Dragging a knob's range arc or a fader's bar: its depth, not its value.
     Depth {
         module: u32,
@@ -1272,7 +1296,7 @@ impl Interaction {
     /// on hover.
     fn cursor(&self) -> Option<Cursor> {
         Some(match self {
-            Self::Panning { .. } | Self::Moving { .. } => Cursor::Grabbing,
+            Self::Panning { .. } | Self::Moving { .. } | Self::Expose { .. } => Cursor::Grabbing,
             Self::Resizing { .. } => Cursor::ResizeDiagonal,
             Self::Turning { drag, .. } | Self::Depth { drag, .. } | Self::Range { drag, .. } => drag_cursor(drag),
             Self::Scrolling { .. } => Cursor::Default,

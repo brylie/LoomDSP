@@ -5844,3 +5844,313 @@ fn the_menu_key_opens_the_menu_for_the_focused_control() {
     let mut state = CanvasInput::default();
     assert_eq!(widget_of(&host_event(&canvas, &mut state, &menu_key)), Some(None));
 }
+
+/// The shortcut key alone (Cmd on macOS, Ctrl elsewhere), and the other of
+/// the two, so a test runs the same way on any system.
+fn shortcut_keys() -> (Modifiers, Modifiers) {
+    if LOGO.shortcut() { (LOGO, CTRL) } else { (CTRL, LOGO) }
+}
+
+/// Presses at `from` with `keys` held, moves to `to`, and lets go there.
+/// Returns what the canvas reported, without the press's `PointerDown`.
+fn key_drag(
+    canvas: &CanvasModel<'_>,
+    state: &mut CanvasInput,
+    keys: Modifiers,
+    from: Point,
+    to: Point,
+) -> Vec<CanvasEvent> {
+    let mut events = drive(canvas, state, &Event::Key(KeyEvent::ModifiersChanged(keys)), from);
+    events.extend(drive(canvas, state, &click(PointerButton::Left), from));
+    if to != from {
+        events.extend(drive(canvas, state, &moved(to), to));
+    }
+    let release = Event::Pointer(PointerEvent::Released(PointerButton::Left));
+    events.extend(drive(canvas, state, &release, to));
+    events.retain(|event| !matches!(event, CanvasEvent::PointerDown));
+    events
+}
+
+/// One tile with a knob, a light, and a toggle.
+fn expose_scene() -> Scene {
+    let mut tile = module(1, 0.0);
+    tile.panel = panel();
+    Scene::new(vec![tile], Vec::new())
+}
+
+/// The centre of widget `widget` of tile 1.
+fn widget_centre(scene: &Scene, widget: usize) -> Point {
+    scene.module(1).unwrap().widget_bounds(widget).unwrap().center()
+}
+
+/// True for an event of the expose drag.
+fn is_expose(event: &CanvasEvent) -> bool {
+    matches!(
+        event,
+        CanvasEvent::ExposeDrag { .. } | CanvasEvent::ExposeDrop { .. } | CanvasEvent::ExposeCancel
+    )
+}
+
+/// A drag with the shortcut key takes a knob to the panel: it reports the
+/// drag and the drop, and never turns the knob or moves the tile
+/// (panels.md, Expose by drag).
+#[test]
+fn a_drag_with_the_shortcut_key_exposes_and_never_turns_the_knob() {
+    let (key, _) = shortcut_keys();
+    let scene = expose_scene();
+    let none = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &none);
+    let knob = widget_centre(&scene, 0);
+    let away = Point::new(knob.x + 60.0, knob.y + 40.0);
+    let events = key_drag(&canvas, &mut CanvasInput::default(), key, knob, away);
+    let drag = CanvasEvent::ExposeDrag {
+        module: 1,
+        widgets: vec![0],
+        at: Some(away),
+    };
+    let drop = CanvasEvent::ExposeDrop {
+        module: 1,
+        widgets: vec![0],
+        at: Some(away),
+    };
+    assert_eq!(events, [drag, drop]);
+}
+
+/// The other key is no shortcut for it: Ctrl on macOS, Cmd elsewhere. A
+/// drag with it turns the knob as before and exposes nothing.
+#[test]
+fn a_drag_with_the_other_key_turns_the_knob_as_before() {
+    let (_, other) = shortcut_keys();
+    let scene = expose_scene();
+    let none = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &none);
+    let knob = widget_centre(&scene, 0);
+    let up = Point::new(knob.x, knob.y - 40.0);
+    let events = key_drag(&canvas, &mut CanvasInput::default(), other, knob, up);
+    assert!(!events.iter().any(is_expose), "{events:?}");
+    assert!(
+        events.iter().any(|e| matches!(e, CanvasEvent::SetControl { .. })),
+        "{events:?}"
+    );
+}
+
+/// A light is a display: a drag on it with the key exposes it, and the
+/// tile stays where it is.
+#[test]
+fn a_drag_with_the_shortcut_key_on_a_light_exposes_it_and_the_tile_stays() {
+    let (key, _) = shortcut_keys();
+    let scene = expose_scene();
+    let none = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &none);
+    let light = widget_centre(&scene, 1);
+    let away = Point::new(light.x + 60.0, light.y);
+    let events = key_drag(&canvas, &mut CanvasInput::default(), key, light, away);
+    assert!(
+        matches!(
+            events.first(),
+            Some(CanvasEvent::ExposeDrag { module: 1, widgets, .. }) if widgets == &[1]
+        ),
+        "{events:?}"
+    );
+    assert!(
+        !events.iter().any(|e| matches!(e, CanvasEvent::Move { .. })),
+        "{events:?}"
+    );
+}
+
+/// A press with the key and no drag does nothing: no value, no
+/// selection, no expose. A plain press after it works as before.
+#[test]
+fn a_press_with_the_shortcut_key_and_no_drag_does_nothing() {
+    let (key, _) = shortcut_keys();
+    let scene = expose_scene();
+    let none = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &none);
+    let toggle = widget_centre(&scene, 2);
+    let mut state = CanvasInput::default();
+    assert_eq!(key_drag(&canvas, &mut state, key, toggle, toggle), []);
+    assert_eq!(state.focus.control(), None, "the press focuses nothing");
+    let plain = key_drag(&canvas, &mut state, Modifiers::NONE, toggle, toggle);
+    assert!(
+        plain.iter().any(|e| matches!(e, CanvasEvent::SetControl { .. })),
+        "{plain:?}"
+    );
+}
+
+/// Escape cancels a drag that has begun, once. Before the pointer moves
+/// there is nothing to cancel, and nothing is said.
+#[test]
+fn escape_cancels_an_expose_drag_once_it_has_begun() {
+    let (key, _) = shortcut_keys();
+    let scene = expose_scene();
+    let none = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &none);
+    let knob = widget_centre(&scene, 0);
+    let away = Point::new(knob.x + 60.0, knob.y);
+    let escape = Event::Key(KeyEvent::Pressed {
+        key: Key::Escape,
+        modifiers: key,
+        text: None,
+        repeat: false,
+        code: loom_ui_core::Code::Other,
+    });
+    let release = Event::Pointer(PointerEvent::Released(PointerButton::Left));
+    for (moves, cancelled) in [(true, vec![CanvasEvent::ExposeCancel]), (false, vec![])] {
+        let mut state = CanvasInput::default();
+        let _ = drive(&canvas, &mut state, &Event::Key(KeyEvent::ModifiersChanged(key)), knob);
+        let _ = drive(&canvas, &mut state, &click(PointerButton::Left), knob);
+        if moves {
+            let _ = drive(&canvas, &mut state, &moved(away), away);
+        }
+        let events = drive(&canvas, &mut state, &escape, away);
+        assert_eq!(
+            events.into_iter().filter(is_expose).collect::<Vec<_>>(),
+            cancelled,
+            "moved: {moves}"
+        );
+        let after = drive(&canvas, &mut state, &release, away);
+        assert!(!after.iter().any(is_expose), "nothing drops after Escape: {after:?}");
+    }
+}
+
+/// In MIDI learn the drag comes first too: the key drag exposes, and
+/// arms nothing (panels.md, Expose by drag).
+#[test]
+fn in_midi_learn_a_drag_with_the_shortcut_key_still_exposes() {
+    let (key, _) = shortcut_keys();
+    let scene = expose_scene();
+    let none = BTreeSet::new();
+    let learn = LearnView::default();
+    let canvas = CanvasModel::new(&scene, &none).learn(Some(&learn));
+    let knob = widget_centre(&scene, 0);
+    let away = Point::new(knob.x + 60.0, knob.y);
+    let events = key_drag(&canvas, &mut CanvasInput::default(), key, knob, away);
+    assert!(
+        matches!(events.first(), Some(CanvasEvent::ExposeDrag { .. })),
+        "{events:?}"
+    );
+    assert!(
+        !events.iter().any(|e| matches!(e, CanvasEvent::Learn { .. })),
+        "{events:?}"
+    );
+}
+
+/// Far out, where a tile draws no controls, there is nothing to drag out:
+/// a drag with the key moves the tile, as a plain drag does.
+#[test]
+fn far_out_a_drag_with_the_shortcut_key_moves_the_tile() {
+    let (key, _) = shortcut_keys();
+    let scene = expose_scene();
+    let none = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &none);
+    let mut state = CanvasInput::default();
+    state.camera.zoom = loom_style::DARK.detail_zooms().reduced * 0.5;
+    let knob = state.camera.to_screen(widget_centre(&scene, 0));
+    let away = Point::new(knob.x + 60.0, knob.y);
+    let events = key_drag(&canvas, &mut state, key, knob, away);
+    assert!(!events.iter().any(is_expose), "{events:?}");
+    assert!(
+        events.iter().any(|e| matches!(e, CanvasEvent::Move { .. })),
+        "{events:?}"
+    );
+}
+
+/// The wheel with the key held over a knob still zooms the canvas, as
+/// the wheel does without it, and changes no value (panels.md, Expose by
+/// drag).
+#[test]
+fn the_wheel_with_the_shortcut_key_over_a_control_still_zooms() {
+    let (key, _) = shortcut_keys();
+    let scene = expose_scene();
+    let none = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &none);
+    let knob = widget_centre(&scene, 0);
+    let mut state = CanvasInput::default();
+    let zoom = state.camera.zoom;
+    let _ = drive(&canvas, &mut state, &Event::Key(KeyEvent::ModifiersChanged(key)), knob);
+    let wheel = Event::Pointer(PointerEvent::Scrolled(ScrollDelta::Lines { x: 0.0, y: 1.0 }));
+    let events = drive(&canvas, &mut state, &wheel, knob);
+    assert!(state.camera.zoom > zoom, "the wheel zooms in");
+    assert!(
+        !events
+            .iter()
+            .any(|e| is_expose(e) || matches!(e, CanvasEvent::SetControl { .. })),
+        "{events:?}"
+    );
+}
+
+/// Letting go of the key during the drag cancels nothing: the drag goes
+/// on, and the release still drops.
+#[test]
+fn letting_go_of_the_key_during_the_drag_cancels_nothing() {
+    let (key, _) = shortcut_keys();
+    let scene = expose_scene();
+    let none = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &none);
+    let knob = widget_centre(&scene, 0);
+    let away = Point::new(knob.x + 60.0, knob.y);
+    let further = Point::new(knob.x + 90.0, knob.y);
+    let mut state = CanvasInput::default();
+    let _ = drive(&canvas, &mut state, &Event::Key(KeyEvent::ModifiersChanged(key)), knob);
+    let _ = drive(&canvas, &mut state, &click(PointerButton::Left), knob);
+    let _ = drive(&canvas, &mut state, &moved(away), away);
+    let mut events = drive(
+        &canvas,
+        &mut state,
+        &Event::Key(KeyEvent::ModifiersChanged(Modifiers::NONE)),
+        away,
+    );
+    events.extend(drive(&canvas, &mut state, &moved(further), further));
+    let release = Event::Pointer(PointerEvent::Released(PointerButton::Left));
+    events.extend(drive(&canvas, &mut state, &release, further));
+    let drop = CanvasEvent::ExposeDrop {
+        module: 1,
+        widgets: vec![0],
+        at: Some(further),
+    };
+    assert!(!events.contains(&CanvasEvent::ExposeCancel), "{events:?}");
+    assert_eq!(events.last(), Some(&drop), "{events:?}");
+}
+
+/// A value that changes during the drag, such as a mapped control that
+/// sends, does not end it: the next frame's values reach the canvas, and
+/// the release still drops.
+#[test]
+fn a_value_that_changes_during_the_drag_does_not_end_it() {
+    let (key, _) = shortcut_keys();
+    let scene = expose_scene();
+    let none = BTreeSet::new();
+    let knob = widget_centre(&scene, 0);
+    let away = Point::new(knob.x + 60.0, knob.y);
+    let further = Point::new(knob.x + 90.0, knob.y);
+    let mut state = CanvasInput::default();
+    let before = CanvasModel::new(&scene, &none);
+    let _ = drive(&before, &mut state, &Event::Key(KeyEvent::ModifiersChanged(key)), knob);
+    let _ = drive(&before, &mut state, &click(PointerButton::Left), knob);
+    let _ = drive(&before, &mut state, &moved(away), away);
+    let mut values = PanelValues::new();
+    values.set(
+        1,
+        0,
+        WidgetValue {
+            position: 0.8,
+            text: "Cutoff: 4.00 kHz".to_string(),
+            ..WidgetValue::default()
+        },
+    );
+    let after = CanvasModel::new(&scene, &none).values(&values);
+    let mut events = drive(&after, &mut state, &moved(further), further);
+    let release = Event::Pointer(PointerEvent::Released(PointerButton::Left));
+    events.extend(drive(&after, &mut state, &release, further));
+    let drag = CanvasEvent::ExposeDrag {
+        module: 1,
+        widgets: vec![0],
+        at: Some(further),
+    };
+    let drop = CanvasEvent::ExposeDrop {
+        module: 1,
+        widgets: vec![0],
+        at: Some(further),
+    };
+    assert_eq!(events, [drag, drop]);
+}

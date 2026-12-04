@@ -149,6 +149,7 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
   - **With the pane closed** no drag starts. Moving with the key held says "Open the panel to drop it there.", and does nothing to the value.
   - **What cannot be exposed** says why once a drag has begun, in the words of its Expose button. A spectrum, a level history, and an XY scope have no such button: "A spectrum cannot be exposed."
   - **A widget of two values** (an XY pad, a range) exposes two items side by side, in one step, "expose X and Y". Both go, or neither, as one block. Where one is exposed already, only the other is added.
+  - A face handle exposes what it drives: one item, or two side by side, as a widget of two values does.
   - **The ways with no drag** (WCAG 2.2, SC 2.5.7) are the inspector's button and the [canvas context menu](#canvas-context-menu). A display on the canvas is no focus stop, so by keys it is exposed from the inspector.
 - **Expose from the inspector:** the **Expose** button on an inspector row places the widget at the first free place, in reading order.
 - At the top level, exposing adds the item to the patch's front panel. The top patch exposes items as a sub-patch does. *Why:* performance mode and later plugin export show the front panel, and it should be built the same way. The button says **Expose on front panel**, and on an exposed row "as Cutoff" with **Unexpose on front panel**.

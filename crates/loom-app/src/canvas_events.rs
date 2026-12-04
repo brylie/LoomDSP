@@ -85,6 +85,10 @@ impl App {
                 }
             }
             CanvasEvent::AssignCancel => self.session.gestures.cancel_drag(),
+            // Exposing by drag is Agreed and not built yet in the app
+            // (panels.md, Expose by drag): the canvas reports the drag, and
+            // nothing is exposed.
+            CanvasEvent::ExposeDrag { .. } | CanvasEvent::ExposeDrop { .. } | CanvasEvent::ExposeCancel => {}
             CanvasEvent::HandleFocused(handle) => self.a11y.handle = handle,
             // The status line says once that faces are simplified, and the
             // note goes when the last steps back up, if it still shows

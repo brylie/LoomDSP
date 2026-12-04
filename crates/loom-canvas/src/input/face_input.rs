@@ -276,6 +276,21 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// The controls a face's handle moves, its knob twins: one, or two
+    /// where each axis moves its own. An axis that moves the same control
+    /// as the other counts once.
+    pub(super) fn handle_twins(&self, module: u32, widget: usize, handle: usize) -> Vec<usize> {
+        [Axis::Along, Axis::Across]
+            .into_iter()
+            .filter_map(|axis| self.axis_twin(module, widget, handle, axis))
+            .fold(Vec::new(), |mut twins, twin| {
+                if !twins.contains(&twin) {
+                    twins.push(twin);
+                }
+                twins
+            })
+    }
+
     /// A press on a face's handle: the tile is selected, the face takes the
     /// focus with no ring, as a press on the twin does, and a drag moves
     /// the handle's parameters through their twins. A second press soon
@@ -291,15 +306,7 @@ impl CanvasModel<'_> {
         self.select_for_edit(module, out);
         state.focus.set(module, widget, false);
         state.focus.set_face_handle(Some(FaceFocus { handle, grab: false }));
-        let twins: Vec<usize> = [Axis::Along, Axis::Across]
-            .into_iter()
-            .filter_map(|axis| self.axis_twin(module, widget, handle, axis))
-            .fold(Vec::new(), |mut twins, twin| {
-                if !twins.contains(&twin) {
-                    twins.push(twin);
-                }
-                twins
-            });
+        let twins = self.handle_twins(module, widget, handle);
         // A double-click is two presses on the same handle: two handles of
         // one face are two targets.
         let double = state

@@ -95,6 +95,39 @@ impl CanvasModel<'_> {
         self.range_ring_at(state, world)
     }
 
+    /// What a press with the shortcut key drags to the panel: the widget
+    /// under `world` on the tile that was hit, the knob whose depth ring is
+    /// there, or the one or two controls a face's handle moves. A face away
+    /// from its handles, a read-only shape, and a note keep what a press
+    /// does to them. A panel alone has none, since the pane's own controls
+    /// have no such drag (panels.md, Expose by drag).
+    pub(super) fn expose_target(&self, state: &CanvasInput, hit: &Hit, world: Point) -> Option<(u32, Vec<usize>)> {
+        if self.is_panel() {
+            return None;
+        }
+        // A handle comes before the face under it, and never moves here.
+        if let Hit::Handle { module, widget, handle } = *hit {
+            let twins = self.handle_twins(module, widget, handle);
+            return (!twins.is_empty()).then_some((module, twins));
+        }
+        let module = match *hit {
+            Hit::Widget { module, .. } | Hit::Module(module) | Hit::Handle { module, .. } => module,
+            _ => return None,
+        };
+        let under = self.scene.widget_under(module, world, self.steps(state));
+        let ring = || {
+            self.range_ring_at(state, world)
+                .map(|(module, widget, _)| (module, widget))
+        };
+        let target = under.map(|widget| (module, widget)).or_else(ring)?;
+        let kind = self.widget_kind(target.0, target.1)?;
+        let keeps_its_press = matches!(
+            kind,
+            WidgetViewKind::Face(_) | WidgetViewKind::Shape { .. } | WidgetViewKind::Note { .. }
+        );
+        (!keeps_its_press).then_some((target.0, vec![target.1]))
+    }
+
     /// The modulated knob whose range ring is under `world`, if any, on a
     /// tile that draws its controls at its step.
     pub(super) fn range_ring_at(&self, state: &CanvasInput, world: Point) -> Option<(u32, usize, ControlPart)> {
