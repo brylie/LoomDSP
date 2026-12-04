@@ -166,8 +166,6 @@ pub struct Count {
     pub amounts: Amounts,
     /// The places whose converted audio has no room.
     pub silent: BTreeSet<DataPlace>,
-    /// The bytes that converting those would take.
-    pub silent_bytes: u64,
     /// How many sounds are silent in some place.
     pub silent_sounds: usize,
 }
@@ -188,7 +186,6 @@ impl Count {
             let has_room = count.amounts.converted.saturating_add(audio.converted) <= limits.converted;
             if !has_room {
                 count.silent.insert(place);
-                count.silent_bytes = count.silent_bytes.saturating_add(audio.converted);
                 sounds.insert(sound);
             }
             count.amounts = count.amounts.plus(Amounts {

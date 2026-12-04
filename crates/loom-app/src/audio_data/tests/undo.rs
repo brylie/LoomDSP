@@ -195,6 +195,35 @@ fn a_dropped_step_whose_file_is_gone_keeps_the_name() {
     assert!(text.contains("Song.audio/a-6-audio.1.flac"), "{text}");
 }
 
+/// Audio that a step reads from its file again is not loaded when another file is there
+/// by then. The message does not speak of opening the patch.
+#[test]
+fn a_dropped_step_whose_file_changed_says_so() {
+    let dir = TempDir::new("undo-changed");
+    let path = saved_song(&dir, "Song.ron");
+    let mut app = app();
+    app.replace(Source::File(&path));
+    let _ = app.send(AppMessage::Tick);
+    delete(&mut app, ModuleId(6));
+    let other = app.session.controller.add_module("test.data").unwrap();
+    app.commit();
+    for _ in 0..2 {
+        load(&mut app, other, 0, &kick(&dir));
+    }
+    limit(&mut app, KICK);
+    let file = dir.join("Song.audio/a-6-audio.1.flac");
+    let longer = [std::fs::read(&file).unwrap(), vec![0]].concat();
+    std::fs::write(&file, longer).unwrap();
+    for _ in 0..3 {
+        app.undo();
+    }
+    let _ = app.send(AppMessage::Tick);
+    let said = app.alerts.status().to_string();
+    let text = "\"a-6-audio.1.flac\" changed on the disk, so its audio was not loaded";
+    assert!(said.contains(text), "{said}");
+    assert_eq!(buffer(&app, ModuleId(6), 0), None);
+}
+
 /// The same audio in 30 steps counts once, and is dropped at once from all of
 /// them. Only the step that needs it says so.
 #[test]

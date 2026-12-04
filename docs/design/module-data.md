@@ -360,7 +360,7 @@ Cancel, also in the question about unsaved changes, says `"Choir.ron" was not op
 
 #### The yes is for what the look found
 
-- **When a file is loaded,** its size, rate, channels, bits, and number of frames must be **equal** to what the look found. The reader stops at that number of frames. A file that is not equal is not decoded, and stays silent: `"kick.flac" changed while the patch was opening`.
+- **When a file is loaded,** its size, rate, channels, bits, and number of frames must be **equal** to what the look found. The reader stops at that number of frames. A file that is not equal is not decoded, and stays silent: `"kick.flac" changed while the patch was opening`. When it is loaded later, as by an undo, the words are `"kick.flac" changed on the disk, so its audio was not loaded`. A file with other samples and all else equal is loaded.
 - **What opens a patch is one value.** It owns the patch, the texts of the linked items, what the look found, the amounts, the rate, and the answer. Only a look that has nothing to ask, or a yes, makes it, and it opens only that patch. The app, a patch at start, a restore, and the tools with no window all take it. *Why:* a new way to open cannot forget the rule.
 - **What the look found** belongs to the open patch and goes with it, and so does the [yes for adding](#adding-past-an-asking-point). The open that waits, its look, and its question belong to the app. The engine's side knows none of it.
 - **Audio that loads later,** as after an undo, is compared in the same way, with the look or with what the app wrote.
@@ -489,7 +489,7 @@ A [restore](autosave.md#audio-in-the-recovery-copy) needs to know that an audio 
 - **A slot with a frame length is never resampled.** Its frames are shapes with no rate of their own, so its samples are the same at every engine rate.
 - **After the engine's rate changes,** sound starts first. Then the status bar says `Converting audio for 44.1 kHz`, each buffer is converted from its original, and `Converted audio for 44.1 kHz` takes their place, unless another message came meanwhile. A buffer is silent until it is converted. A warning, such as that the output device was lost, stays in front of these words.
 - A conversion is no edit. Undo steps and the last copy hold audio only as it was loaded. Audio that comes back by undo, redo, or paste is converted then, and is silent for that time, unless a slot with the same limits plays it already. Audio that is silent keeps no converted copy, and a part that is not in use keeps one only for the engine's rate. *Why:* so the memory for converted audio stays within its limit.
-- Converted audio past 1 GB stays silent, also when a patch opens. Which sounds have room is as in [one count](#one-count). The status bar says `Could not convert the audio of Wavetable for 96 kHz: the patch's audio would need more than 1 GB of memory. It is silent until the rate is lower`, and the slot's row says `1.20 s, stereo, silent at 96 kHz`. When the rate rises while a patch is open, the app does not ask.
+- Converted audio past 1 GB stays silent, also when a patch opens. Which sounds have room is as in [one count](#one-count). The status bar says `Could not convert the audio of "Wavetable" for 96 kHz: the patch's audio would need more than 1 GB of memory. It is silent until the rate is lower`, and the slot's row says `1.20 s, stereo, silent at 96 kHz`. When the rate rises while a patch is open, the app does not ask.
 
 ## Library items
 

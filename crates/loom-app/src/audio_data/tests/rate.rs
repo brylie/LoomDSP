@@ -177,7 +177,7 @@ fn audio_without_room_says_so_and_is_tried_again() {
     let said = app.alerts.status().to_string();
     let reason = "for 44.1 kHz: the patch's audio would need more than 1 GB of memory. \
                   It is silent until the rate is lower";
-    assert_eq!(said, format!("Could not convert the audio of Test Data 3 {reason}"));
+    assert_eq!(said, format!("Could not convert the audio of \"Test Data 3\" {reason}"));
     assert_eq!(rows(&mut app, first)[0].0, "1.20 s, stereo");
     assert_eq!(rows(&mut app, second)[0].0, "1.20 s, stereo, silent at 44.1 kHz");
     // An edit that frees no room tries nothing again, and one that does, does.
@@ -406,7 +406,7 @@ fn an_undo_silences_nothing_that_plays() {
         check_silent(&mut app, second, first);
         let said = app.alerts.status().to_string();
         assert!(
-            said.contains("Could not convert the audio of Test Data 2 for 44.1 kHz"),
+            said.contains("Could not convert the audio of \"Test Data 2\" for 44.1 kHz"),
             "{said}"
         );
         app.session.controller.set_data(second, 0, SlotData::Empty).unwrap();

@@ -438,12 +438,30 @@ fn reasons_are_plain() {
     );
     let file = named(Path::new("/x"), "Song.audio/a-6-table.1.flac");
     assert_eq!(
-        missing_text("Wave\u{202e}table", &file, LoadError::System(io::ErrorKind::NotFound)),
+        missing_text(
+            "Wave\u{202e}table",
+            &file,
+            LoadError::System(io::ErrorKind::NotFound),
+            true
+        ),
         "Missing audio for \"Wavetable\": Song.audio/a-6-table.1.flac"
     );
     assert_eq!(
-        missing_text("Wavetable", &file, LoadError::Incomplete),
+        missing_text("Wavetable", &file, LoadError::Incomplete, true),
         "Missing audio for \"Wavetable\": Song.audio/a-6-table.1.flac (the file is incomplete)"
+    );
+    let changed = |is_opening| missing_text("Wavetable", &file, LoadError::Changed, is_opening);
+    assert_eq!(
+        changed(true),
+        "\"a-6-table.1.flac\" changed while the patch was opening"
+    );
+    assert_eq!(
+        changed(false),
+        "\"a-6-table.1.flac\" changed on the disk, so its audio was not loaded"
+    );
+    assert_eq!(
+        silent_text("A\" for 1 Hz", 96_000.0).split(": ").next().unwrap(),
+        "Could not convert the audio of \"A' for 1 Hz\" for 96 kHz"
     );
 }
 

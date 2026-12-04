@@ -91,7 +91,7 @@ impl Resampler {
     /// the nearest frame.
     #[inline]
     pub fn output_frames(&self, input_frames: usize) -> usize {
-        (input_frames as f64 / self.step).round() as usize
+        Self::output_frames_at(self.step, 1.0, input_frames)
     }
 
     /// What [`Resampler::output_frames`] gives from `from_hz` to `to_hz`, without

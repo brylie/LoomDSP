@@ -197,6 +197,8 @@ pub(crate) struct Audio {
     /// Whether the patch was just opened, and that its audio loads was not
     /// said yet.
     opening: bool,
+    /// Whether all that the patch named when it opened was tried.
+    opened: bool,
     /// What to say once everything the patch names was tried.
     notes: Vec<String>,
     /// The state of the patch when the last look found nothing to do.
@@ -978,7 +980,8 @@ impl App {
             audio.unconverted[at].2 = failure;
         } else {
             let text = format!(
-                "Could not convert the audio of {module} for {}: {error}",
+                "Could not convert the audio of {} for {}: {error}",
+                name::quoted(&module),
                 rate_text(rate)
             );
             audio.notes.push(text);
@@ -1044,7 +1047,8 @@ impl App {
                 let audio = &mut self.session.audio;
                 // One that failed before was said then.
                 if !audio.forget(file, limits) {
-                    audio.notes.push(audio_file::missing_text(&module, file, error));
+                    let text = audio_file::missing_text(&module, file, error, !audio.opened);
+                    audio.notes.push(text);
                 }
                 let failed = audio.failed.entry(Arc::clone(file)).or_default();
                 failed.push((*limits, Failure { error, memory }));
@@ -1262,6 +1266,7 @@ impl App {
             !failure.is_some_and(|failure| failure.holds(memory))
         });
         let Some(next) = next else {
+            audio.opened = true;
             return false;
         };
         if std::mem::take(&mut audio.opening) {

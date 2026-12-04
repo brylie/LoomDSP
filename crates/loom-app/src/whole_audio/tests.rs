@@ -1098,3 +1098,20 @@ fn a_long_name_of_an_item_is_cut() {
 }
 
 mod looking;
+
+/// One folder is one folder, whether the path to it is written from the root or from where
+/// the app runs.
+#[test]
+fn a_folder_is_the_same_however_it_is_written() {
+    let request = |path: &Path| Request::Open {
+        path: path.to_path_buf(),
+        next: AfterDiscard::OpenPath(path.to_path_buf()),
+    };
+    let relative = Path::new("songs/Song.ron");
+    let absolute = std::path::absolute(relative).unwrap();
+    assert_eq!(request(relative).folder(), request(&absolute).folder());
+    assert_eq!(
+        request(Path::new("Song.ron")).folder(),
+        std::env::current_dir().unwrap()
+    );
+}

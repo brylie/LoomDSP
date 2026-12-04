@@ -936,9 +936,6 @@ struct Goes {
     before: Option<u8>,
 }
 
-#[cfg(test)]
-mod tests;
-
 /// Why a patch is not saved, and what the player can do.
 fn not_saved(error: &PatchFileError) -> String {
     let what_helps = match error {
@@ -947,3 +944,6 @@ fn not_saved(error: &PatchFileError) -> String {
     };
     format!("{error}. Your changes are not saved.{what_helps}")
 }
+
+#[cfg(test)]
+mod tests;

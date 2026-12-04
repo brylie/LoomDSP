@@ -14,6 +14,7 @@ use crate::{App, Message, browser, files, recovery, terminal};
 use loom_canvas::BrowserPlacement;
 use loom_core::{ModuleId, Registry};
 use loom_host_desktop::audio_file::{self, AudioCheck, Named, WholeAudio};
+use loom_host_desktop::audio_folder::folder_of;
 use loom_host_desktop::opening::{Added, ItemCheck, Looked, Opening, TOO_LONG};
 use loom_patch::ModulePath;
 use loom_patch::data::name;
@@ -83,9 +84,9 @@ impl Request {
         name::shown(&name)
     }
 
-    /// The folder of its file.
-    fn folder(&self) -> &Path {
-        self.file().parent().unwrap_or_else(|| Path::new(""))
+    /// The folder of its file, the same however the path to it is written.
+    fn folder(&self) -> PathBuf {
+        folder_of(self.file())
     }
 
     /// What the player is told when it does not go on, for the reason `why`.
@@ -185,13 +186,13 @@ impl Waiting {
                 behind: behind @ true,
                 ..
             } if !matches!(self.request, Request::Open { .. }) => {
-                looks.waited_behind(self.request.folder());
+                looks.waited_behind(&self.request.folder());
                 *behind = false;
             }
             Stage::Look { running, .. } => {
                 match running {
                     Some(id) => looks.time_over(*id),
-                    None => looks.waited_for(self.request.folder()),
+                    None => looks.waited_for(&self.request.folder()),
                 }
                 self.stage = Stage::Refused(TOO_LONG);
             }
@@ -452,7 +453,7 @@ impl App {
         let Checks { open, parts, looks, .. } = &mut self.checks;
         for waiting in open.iter_mut().chain(parts) {
             let is_open = matches!(waiting.request, Request::Open { .. });
-            let folder = waiting.request.folder().to_path_buf();
+            let folder = waiting.request.folder();
             let Stage::Look {
                 named, running, behind, ..
             } = &mut waiting.stage

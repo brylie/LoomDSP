@@ -10,14 +10,19 @@ use std::io;
 
 /// A FLAC file of 16 bits with this many frames of silence.
 fn flac(sample_rate: u32, channels: u8, frames: usize) -> Vec<u8> {
+    flac_of(0, sample_rate, channels, frames)
+}
+
+/// [`flac`], with this value for each sample.
+fn flac_of(value: i32, sample_rate: u32, channels: u8, frames: usize) -> Vec<u8> {
     let format = Format {
         sample_rate,
         channels,
         bits: 16,
     };
     let mut writer = Writer::new(format).unwrap();
-    let silence = vec![0; frames];
-    writer.write(&vec![&silence[..]; channels.into()]).unwrap();
+    let samples = vec![value; frames];
+    writer.write(&vec![&samples[..]; channels.into()]).unwrap();
     writer.finish().unwrap()
 }
 
@@ -210,6 +215,11 @@ fn only_what_was_seen_is_decoded() {
         fs::write(&path, other).unwrap();
         assert_eq!(load_it(&seen), Err(LoadError::Changed));
     }
+    // It takes the memory that was counted, so it is loaded.
+    let other = flac_of(5, 48_000, 1, 48_000);
+    assert_eq!((other.len(), other == bytes), (bytes.len(), false));
+    fs::write(&path, other).unwrap();
+    assert_eq!(load_it(&seen), Ok(48_000));
 }
 
 /// What the app wrote is known with no look, also under its next name.

@@ -222,7 +222,7 @@ fn audio_without_room_is_silent() {
     assert_eq!(frames, [16_000, 0, 16_000]);
     assert_eq!(texts.len(), 1);
     assert!(
-        texts[0].starts_with("Could not convert the audio of Test Data for 16 kHz"),
+        texts[0].starts_with("Could not convert the audio of \"Test Data\" for 16 kHz"),
         "{texts:?}"
     );
     let (frames, texts) = played(decide(RATE).unwrap().unasked(), RATE);

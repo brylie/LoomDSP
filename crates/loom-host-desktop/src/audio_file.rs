@@ -104,7 +104,7 @@ impl fmt::Display for LoadError {
             Self::Empty => f.write_str("it holds no audio"),
             Self::ShorterThanFrame(length) => write!(f, "it is shorter than one frame of {length} samples"),
             Self::NoRoom(limit) => limit.fmt(f),
-            Self::Changed => f.write_str("it changed while the patch was opening"),
+            Self::Changed => f.write_str("it changed on the disk"),
             Self::Memory => f.write_str("there is not enough memory"),
             Self::NotAllowed => f.write_str("it is not a plain file"),
             Self::System(io::ErrorKind::NotFound) => f.write_str("the file is missing"),
@@ -560,17 +560,21 @@ pub fn pending(graph: &Graph) -> Vec<Pending> {
 pub fn silent_text(module: &str, rate: f32) -> String {
     format!(
         "Could not convert the audio of {} for {}: {}. It is silent until the rate is lower",
-        name::shown(module),
+        name::quoted(module),
         rate_text(rate),
         Limit::Memory
     )
 }
 
-/// What to say when the audio of `module` could not be loaded.
-pub fn missing_text(module: &str, file: &AudioFile, error: LoadError) -> String {
+/// What to say when the audio of `module` could not be loaded, while the patch `is_opening`
+/// or later.
+pub fn missing_text(module: &str, file: &AudioFile, error: LoadError, is_opening: bool) -> String {
     if error == LoadError::Changed {
-        let file = file.file.rsplit('/').next().unwrap_or_default();
-        return format!("\"{}\" changed while the patch was opening", name::shown(file));
+        let file = name::quoted(file.file.rsplit('/').next().unwrap_or_default());
+        return match is_opening {
+            true => format!("{file} changed while the patch was opening"),
+            false => format!("{file} changed on the disk, so its audio was not loaded"),
+        };
     }
     let reason = if error.is_missing() {
         String::new()
@@ -634,7 +638,7 @@ pub(crate) fn load_all(
                 let value = SlotData::Buffer(audio.buffer);
                 loaded.extend(pending.targets.iter().map(|&(id, index)| (id, index, value.clone())));
             }
-            Err(error) => texts.push(missing_text(module, &pending.file, error)),
+            Err(error) => texts.push(missing_text(module, &pending.file, error, true)),
         }
     }
     // One batch is one command, however many files there are.

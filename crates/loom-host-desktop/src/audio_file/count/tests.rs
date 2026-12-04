@@ -147,7 +147,7 @@ fn room_goes_in_the_order_of_the_places() {
     let count = Count::of(found, &limits);
     let silent: Vec<DataPlace> = count.silent.iter().cloned().collect();
     assert_eq!(silent, [places[1].clone(), places[2].clone(), places[4].clone()]);
-    assert_eq!((count.silent_sounds, count.silent_bytes), (2, 101));
+    assert_eq!(count.silent_sounds, 2);
     assert_eq!((count.amounts.converted, count.amounts.originals), (100, 50));
     assert_eq!(count.amounts.places, 5);
 }
