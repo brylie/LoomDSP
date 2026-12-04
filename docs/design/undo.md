@@ -38,6 +38,7 @@ How a user takes back and replays edits on the canvas, the inspector, and the pa
 | **Undo** and **Redo** buttons in the toolbar | The same. A button is disabled when there is nothing to do. Its hover text names the step (see [Step names](#step-names)). |
 | Make any new edit after undoing | The steps that could be redone are dropped. |
 | Press Undo or Redo during an Authors edit, an inspector slider edit, or a released arrow group | The edit becomes a step before the command runs. |
+| Press Undo or Redo with a text still typed in the field of a panel's label or frame | The text becomes a step first, so Undo takes it back alone, and stays on its level. Its hover text names it ("Undo: edit label"). A text that is refused goes, with its reason, and no step is undone or redone ([panels](panels.md#edit)). |
 | Press Undo or Redo during a drag or while holding an arrow key | The gesture must finish before the command can run. A drag or a held arrow in the Panel pane's Edit is finished by the command itself ([panels](panels.md#moving-and-resizing)). |
 | Open a patch, or start a new one | The history is cleared. |
 

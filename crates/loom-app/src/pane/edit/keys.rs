@@ -179,8 +179,8 @@ impl App {
     /// Edit.
     fn edit_escape(&mut self) {
         if self.session.pane.edit.selected.is_empty() {
-            self.leave_edit();
-            self.alerts.announce(OFF);
+            let refused = self.leaving_edit();
+            self.say_with(OFF, refused);
             self.effect(Effects::focus(edit_id()));
         } else {
             self.clear_selected();

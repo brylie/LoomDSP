@@ -169,7 +169,7 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
 
 - **One selected item** has a heading that says where it is, "Panel item: Filter (frame)". Under it a label has its **Text**, and a frame its **Title**.
 - **A widget has its rows too:** **Name**, **Low**, **High**, **Caption**, **Show as**, a select list, and **Controller slot** (Agreed, not built yet: a widget has its heading and one line that cannot be edited, "Exposed as Cutoff", with its exposed name).
-- **Leaving a field** by Tab or a click takes its text. After an Enter that is refused the focus stays in the field.
+- **Leaving a field** by Tab or a click takes its text, and so do Undo and Redo, from the toolbar or the control channel ([undo](undo.md)). In the field, the keys of Undo are the field's own. Turning Edit off, and another level, take it too, and a text that is refused then says why after their own words: "Play mode. A label needs text. Kept "Reverb"." After an Enter that is refused the focus stays in the field.
 - **Several** have the heading "Panel: 3 items selected", with every selected item counted.
 - **Selecting on the canvas** clears the selection in the pane. An item selected in the pane leaves the canvas's selection as it is, and clearing it shows the canvas's again.
 - **A command that goes to a field** opens the Inspector tab first.

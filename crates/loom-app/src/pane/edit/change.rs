@@ -214,7 +214,7 @@ impl App {
 
     /// Says `text`, and then the `words` that came of the same change, as one
     /// message.
-    pub(super) fn say_with(&mut self, text: &str, words: Option<(String, Severity)>) {
+    pub(crate) fn say_with(&mut self, text: &str, words: Option<(String, Severity)>) {
         match words {
             Some((words, severity)) if severity >= Severity::Warning => self.alerts.warn(joined(text, &words)),
             Some((words, _)) => self.alerts.announce(joined(text, &words)),

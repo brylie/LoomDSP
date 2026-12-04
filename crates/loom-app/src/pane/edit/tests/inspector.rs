@@ -235,3 +235,111 @@ fn commands_that_go_to_a_field_open_the_inspector() {
     let _ = ui.redraw();
     assert_eq!(ui.app().right_tab, crate::matrix::Tab::Inspector);
 }
+
+/// The names of the steps that Undo and Redo would take.
+fn next(ui: &Ui) -> (Option<String>, Option<String>) {
+    let history = &ui.app().session.edits.history;
+    let name = |step: Option<&crate::undo::Step>| step.map(|step| step.name().to_string());
+    (name(history.undo_step()), name(history.redo_step()))
+}
+
+/// A sub-patch's panel with a label, in Edit, with `text` typed in the
+/// label's field, and one step at the top before it.
+fn typing_inside(text: &str) -> Ui {
+    let panel = r#"exposed: [
+                Exposed(name: "Attack","#;
+    let labelled = r#"panel: Some(Panel(size: (20, 12), labels: [Label(at: (0, 8), text: "Voice one")])),
+            exposed: [
+                Exposed(name: "Attack","#;
+    let source = patch(false);
+    assert!(source.contains(panel), "{source}");
+    let mut ui = open(&source.replacen(panel, labelled, 1));
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![2])));
+    ui.send(Message::Canvas(CanvasEvent::Delete(vec![2])));
+    assert_eq!(next(&ui).0.as_deref(), Some("delete SVF"));
+    crate::pane::tests::go_inside(&mut ui, 1);
+    turn_on(&mut ui);
+    tab_to(&mut ui, "Voice one, label");
+    tap(&mut ui, Key::Enter, Modifiers::NONE);
+    ui.typewrite(text);
+    ui
+}
+
+/// Undo with a text still typed takes that text back alone, on its level.
+/// The next Undo goes to the level of the step before, and Redo brings both
+/// back. The toolbar and the message of the control channel act alike.
+#[test]
+fn undo_takes_a_typed_text_first() {
+    let toolbar: fn(&mut Ui, &str) = |ui, name| {
+        let _ = ui.click_text(name);
+        let _ = ui.redraw();
+    };
+    let channel: fn(&mut Ui, &str) = |ui, name| {
+        ui.send(if name == "Undo" { Message::Undo } else { Message::Redo });
+        let _ = ui.redraw();
+    };
+    for press in [toolbar, channel] {
+        let mut ui = typing_inside("Reverb");
+        let inside = ui.app().session.level.clone();
+        assert_eq!(ui.app().undo_hint().as_deref(), Ok("Undo: edit label"));
+        assert!(ui.app().redo_hint().is_err());
+        press(&mut ui, "Undo");
+        assert_eq!(status(&ui), "Undo: edit label");
+        assert!(said(&ui).contains(&"Voice one, label".to_string()));
+        assert_eq!(
+            next(&ui),
+            (Some("delete SVF".to_string()), Some("edit label".to_string()))
+        );
+        assert_eq!(ui.app().session.level, inside);
+        assert!(ui.app().panel_edited(), "Edit stays on");
+        press(&mut ui, "Undo");
+        assert_eq!(next(&ui), (None, Some("delete SVF".to_string())));
+        assert!(ui.app().session.level.is_root());
+        press(&mut ui, "Redo");
+        press(&mut ui, "Redo");
+        assert_eq!(next(&ui), (Some("edit label".to_string()), None));
+        assert_eq!(ui.app().session.level, inside);
+    }
+}
+
+/// A text that is refused is all that Undo takes. A text as its item has it
+/// is no step, so Undo takes the step before.
+#[test]
+fn undo_with_nothing_new_typed() {
+    let mut ui = typing_inside(" ");
+    assert_eq!(ui.app().undo_hint().as_deref(), Ok("Undo: edit label"));
+    let _ = ui.click_text("Undo");
+    let _ = ui.redraw();
+    assert_eq!(next(&ui).0.as_deref(), Some("delete SVF"), "nothing else is undone");
+    assert_eq!(status(&ui), "A label needs text. Kept \"Voice one\".");
+    let mut ui = typing_inside("Voice one");
+    assert!(ui.app().undo_hint().is_ok_and(|hint| hint != "Undo: edit label"));
+    let _ = ui.click_text("Undo");
+    let _ = ui.redraw();
+    assert_eq!(next(&ui).0, None);
+}
+
+/// Undo's keys in the field are the field's: they take back what is typed,
+/// and no step of the patch.
+#[test]
+fn undo_by_keys_in_the_field_is_the_fields() {
+    let mut ui = typing_inside("Reverb");
+    shortcut(&mut ui, 'z');
+    let typed = rows(&ui).1.expect("the field").1;
+    assert_ne!(typed, "Reverb");
+    assert_eq!(next(&ui).0.as_deref(), Some("delete SVF"));
+}
+
+/// A label whose text is refused as Edit ends, or as the level changes, says
+/// why, after what the end itself says.
+#[test]
+fn a_refused_text_is_said_as_edit_ends() {
+    const WHY: &str = "A label needs text. Kept \"Voice one\".";
+    let mut ui = typing_inside(" ");
+    click_on(&mut ui, &edit_id());
+    assert_eq!(status(&ui), format!("Play mode. {WHY}"));
+    let mut ui = typing_inside(" ");
+    ui.send(Message::OpenLevel(loom_patch::ModulePath::default()));
+    let _ = ui.redraw();
+    assert!(status(&ui).ends_with(WHY) && status(&ui) != WHY, "{}", status(&ui));
+}

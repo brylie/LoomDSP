@@ -34,7 +34,7 @@ impl App {
         if self.session.level == *level {
             return;
         }
-        self.leave_edit();
+        let refused = self.leaving_edit();
         self.keeping_row_focus(|app| {
             app.session.level = level.clone();
             app.session.level_key += 1;
@@ -44,7 +44,11 @@ impl App {
             app.refresh();
         });
         if self.pane_open {
-            self.alerts.say(self.pane_title());
+            let title = self.pane_title();
+            match refused {
+                Some(_) => self.say_with(&title, refused),
+                None => self.alerts.say(title),
+            }
         }
     }
 }

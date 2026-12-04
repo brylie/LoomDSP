@@ -9,6 +9,7 @@
 
 use super::{Pane, controls_id, surface_id};
 use crate::App;
+use crate::alerts::Severity;
 use crate::canvas::View;
 use crate::snapshot::{EditItemShown, EditShown};
 use loom_canvas::{CanvasEvent, EditItem, EditKind, PanelEdit, WidgetViewKind};
@@ -398,8 +399,8 @@ impl App {
             return;
         }
         if self.session.pane.edit.on {
-            self.leave_edit();
-            self.alerts.announce(OFF);
+            let refused = self.leaving_edit();
+            self.say_with(OFF, refused);
         } else {
             self.enter_edit();
         }
@@ -442,6 +443,13 @@ impl App {
         if keys_go && self.pane_open {
             self.effect(Effects::focus(controls_id()));
         }
+    }
+
+    /// [`App::leave_edit`], and why a text that was still typed was refused,
+    /// for the words that follow.
+    pub(crate) fn leaving_edit(&mut self) -> Option<(String, Severity)> {
+        let words = self.words_of(Self::leave_edit);
+        words.filter(|(_, severity)| *severity >= Severity::Warning)
     }
 
     /// Ends a button that is down, a knob that is turned, a typed field, an

@@ -11,6 +11,11 @@ use loom_ui::{Effects, FieldEvent};
 use loom_ui_core::UiId;
 use serde::Serialize;
 
+/// The step that a label's new text is.
+const EDIT_LABEL: &str = "edit label";
+/// The step that a frame's new title is.
+const RENAME_FRAME: &str = "rename frame";
+
 /// What happened to the field of a label's text, or of a frame's title.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Field {
@@ -192,8 +197,8 @@ impl App {
             .is_some_and(|item| !item.name.is_empty());
         let (step, change) = match part {
             PanelPart::Widget(_) => return true,
-            PanelPart::Label(key) => ("edit label", Change::Text(key, text)),
-            PanelPart::Frame(key) => ("rename frame", Change::Title(key, text)),
+            PanelPart::Label(key) => (EDIT_LABEL, Change::Text(key, text)),
+            PanelPart::Frame(key) => (RENAME_FRAME, Change::Title(key, text)),
         };
         let gone = had_title && matches!(&change, Change::Title(_, title) if title.trim().is_empty());
         let said = if gone { "Title removed" } else { "" };
@@ -252,9 +257,24 @@ impl App {
         Ok(())
     }
 
-    /// Takes a text that is still typed, as Edit ends.
-    pub(super) fn end_field(&mut self) {
-        self.commit_field();
+    /// Takes a text that is still typed, as Edit ends and before Undo and
+    /// Redo. False when it is refused.
+    pub(crate) fn end_field(&mut self) -> bool {
+        self.commit_field()
+    }
+
+    /// The step that the text being typed becomes, when it is not the text
+    /// its item has.
+    pub(crate) fn item_draft_step(&self) -> Option<&'static str> {
+        let edit = &self.session.pane.edit;
+        let draft = edit.draft.as_ref()?;
+        let same = edit.item(&draft.part).is_none_or(|item| item.name == draft.text.trim());
+        match draft.part {
+            _ if same => None,
+            PanelPart::Widget(_) => None,
+            PanelPart::Label(_) => Some(EDIT_LABEL),
+            PanelPart::Frame(_) => Some(RENAME_FRAME),
+        }
     }
 
     /// Enter on an item, Edit text…, and Rename…: its first field.
