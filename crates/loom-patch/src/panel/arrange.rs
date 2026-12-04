@@ -391,7 +391,9 @@ impl DesignedPanel {
         self.find(part).is_some()
     }
 
-    /// Every item, in reading order.
+    /// Every item, in reading order. Call it on a panel whose labels and
+    /// frames have keys, as [`Arranging::panel`] gives: a panel read from a
+    /// file has none yet, so its labels would all have the same one.
     pub fn parts(&self, items: &[PanelItem]) -> Vec<PanelPart> {
         let widgets = self.placed(&by_name(items));
         let part = |part| match part {
@@ -403,7 +405,8 @@ impl DesignedPanel {
     }
 
     /// Every item with where it is, in reading order. It places the widgets
-    /// once, however many items there are.
+    /// once, however many items there are. Like [`DesignedPanel::parts`],
+    /// it needs a panel whose labels and frames have keys.
     pub fn placed_parts(&self, items: &[PanelItem]) -> Vec<PlacedPart> {
         let facts = by_name(items);
         let widgets = self.placed(&facts);
