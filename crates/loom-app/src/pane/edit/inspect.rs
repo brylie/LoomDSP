@@ -565,7 +565,7 @@ impl App {
         let Some(draft) = &mut self.session.pane.edit.draft else {
             return Ok(());
         };
-        let empty = |typed: &Typed| matches!(typed, Typed::One(Row::Text, text) if text.trim().is_empty());
+        let empty = |typed: &Typed| matches!(typed, Typed::One(Row::Text, text) if clean_name(text).is_empty());
         if empty(&draft.typed) {
             draft.refused = Some((&[Row::Text], "A label needs text.".to_string()));
         } else if self.commit_field(true) {

@@ -33,12 +33,23 @@ impl Refused {
     /// while the window shows the field, whose warning line or note gives
     /// the reason, so the reason is said in one place; `Patch not saved:
     /// <field>. <reason>` when it does not (visual-system.md, The
-    /// inspector, a warning; files.md).
+    /// inspector, a warning; files.md). A reason that starts with the
+    /// field's name names it already.
     pub(crate) fn status(&self) -> String {
         match self.field {
             Some(_) => format!("Patch not saved: fix {} first", self.label),
+            None if self.reason_names_the_field() => format!("Patch not saved: {}", self.reason),
             None => format!("Patch not saved: {}. {}", self.label, self.reason),
         }
+    }
+}
+
+impl Refused {
+    /// True where the reason starts with the field's name, as in "Low: type a
+    /// number".
+    fn reason_names_the_field(&self) -> bool {
+        let rest = self.reason.strip_prefix(&self.label);
+        rest.is_some_and(|rest| !rest.starts_with(char::is_alphanumeric))
     }
 }
 
