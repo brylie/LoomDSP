@@ -136,8 +136,8 @@ fn canvas_text_meets_wcag_minimum_contrast() {
     }
 }
 
-/// The outline of the place a dragged control would take meets the mark
-/// floor on everything it can be drawn over: the pane and the panel, a
+/// The outline of the place a dragged control would take, and its arrow in
+/// the same colour, meet the mark floor on everything they can be drawn over: the pane and the panel, a
 /// frame (which has no fill of its own), a control's body, and the ghost's
 /// fill over the panel (visual-system.md, Selection and focus).
 #[test]
