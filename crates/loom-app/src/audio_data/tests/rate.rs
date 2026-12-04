@@ -785,3 +785,27 @@ fn held_parts_with_one_key_are_both_saved() {
     assert_eq!(app.audio_count().amounts.places, 2);
     assert_eq!(app.current_patch().subpatches.len(), 3);
 }
+
+/// A sound that plays can be replaced by one as large while another sound is silent:
+/// the silent one has no room to keep, so the new one takes the room of the old.
+#[test]
+fn a_sound_that_plays_is_replaced_beside_a_silent_one() {
+    let dir = TempDir::new("audio-rate-replace");
+    let (mut app, first, second) = room_for_one(&dir);
+    let audio = buffer(&app, first, 0).unwrap();
+    arrive(&mut app, &audio, second);
+    check_silent(&mut app, first, second);
+    let other = dir.join("other.wav");
+    write_wav(&other, 2, 48_000, 57_600, 0.5);
+    load(&mut app, first, 0, &other);
+    assert!(
+        !app.alerts.status().starts_with("Could not load"),
+        "{}",
+        app.alerts.status()
+    );
+    assert!(
+        !Arc::ptr_eq(&buffer(&app, first, 0).unwrap(), &audio),
+        "the new sound is in"
+    );
+    check_silent(&mut app, first, second);
+}

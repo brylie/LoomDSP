@@ -1334,7 +1334,12 @@ impl App {
         let store = &self.session.audio.store;
         let rate = self.session.controller.config().sample_rate;
         let mut places = store.places(self.current_patch(), self.session.controller.registry(), rate);
+        // What is silent now stays silent, so it takes no room from the new audio.
+        let silent = Count::of(places.clone(), &store.limits).silent;
         places.retain(|other| Some(&other.place) != place.as_ref());
+        for other in places.iter_mut().filter(|other| silent.contains(&other.place)) {
+            other.audio.converted = 0;
+        }
         let room = store.limits.room_beside(&Count::of(places, &store.limits).amounts);
         let path = chosen.path.clone();
         self.start_job(Job::Chosen(chosen), move |stop| {
