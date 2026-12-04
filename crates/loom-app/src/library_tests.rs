@@ -1757,3 +1757,53 @@ fn unexposing_on_a_linked_tile_says_both() {
     assert_eq!(ui.app().alerts.status(), said);
     assert_eq!(listener.hears(&mut ui), [said]);
 }
+
+/// A control dragged with the key held from inside a linked sub-patch to
+/// the pane, with the expose hint on the line when the press came, says
+/// both what was exposed and that the tile is now a copy: the hint, which
+/// goes while the drag runs, hides neither (panels.md, Expose by drag, What
+/// is said).
+#[test]
+fn an_expose_drag_from_under_the_hint_says_both() {
+    use loom_ui_core::{Modifiers, Point};
+    let dir = library();
+    let mut ui = Ui::with_app(app_with(HOST, &dir.0));
+    ui.resize(1800.0, 900.0);
+    let voice = insert(&mut ui, "Voice", true);
+    let inside = ui.app().session.hierarchy.path_of(ModuleId(voice));
+    ui.app_mut().show_level(&inside);
+    let _ = ui.redraw();
+    crate::pane::tests::toggle(&mut ui);
+    let _ = ui.redraw();
+    let snapshot = ui.app().ui_snapshot();
+    let (label, bounds) = (snapshot.tiles.iter())
+        .find_map(|tile| {
+            let found = tile
+                .widgets
+                .iter()
+                .find(|w| w.kind == "knob" && !w.exposed && w.bounds.is_some());
+            found.map(|w| (w.label.clone(), w.bounds.expect("its bounds")))
+        })
+        .expect("a knob that is not exposed");
+    let view = ui.canvas();
+    let at = view.camera.to_screen(Point::new(
+        bounds.x + bounds.width / 2.0,
+        bounds.y + bounds.height / 2.0,
+    ));
+    let knob = Point::new(view.bounds.x + at.x, view.bounds.y + at.y);
+    let _ = ui.move_to(knob);
+    let _ = ui.hold(Modifiers::platform_shortcut());
+    let _ = ui.wake_after(loom_canvas::HINT_DELAY);
+    assert_eq!(ui.app().alerts.status(), format!("Drag to the panel to expose {label}"));
+    let mut listener = crate::ui_test::announced::Listener::starts(&mut ui);
+    let _ = listener.hears(&mut ui);
+    // Dropped on the pane with the key still held.
+    let pane = ui.pane().expect("the pane is open").bounds.center();
+    let _ = ui.drag(knob, pane, 8);
+    let _ = ui.redraw();
+    let status = ui.app().alerts.status().to_string();
+    let copy = crate::levels::now_a_copy("Voice");
+    assert!(status.contains(&format!("{label} is exposed on Voice")), "{status}");
+    assert!(status.contains(&copy), "{status}");
+    assert_eq!(listener.hears(&mut ui), [status]);
+}
