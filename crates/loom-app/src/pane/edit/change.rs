@@ -487,16 +487,18 @@ impl App {
         });
         match (text, open.refused) {
             (Some(text), None) => self.say_with(&text, words),
-            (Some(text), Some(refusal)) => {
-                // What came of it, such as a tile that is now a copy, is
-                // said with it.
+            // A drag says its refusal when it ends, with what it did and
+            // what came of that, such as a tile that is now a copy.
+            (Some(text), Some(refusal)) if dragged => {
                 let text = match words {
                     Some((words, _)) => joined(&text, &words),
                     None => text,
                 };
                 self.alerts.warn(joined(&refusal, &text));
             }
-            // A key says it at once.
+            // A key said its refusal as the items met the edge, so its
+            // release says only where they ended.
+            (Some(text), Some(_)) => self.say_with(&text, words),
             (None, Some(refusal)) if dragged => self.alerts.warn(refusal),
             _ => {}
         }

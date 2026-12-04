@@ -83,22 +83,29 @@ fn a_held_arrow_is_one_step() {
     assert!(!ui.app().panel_change_open());
 }
 
-/// A held arrow that meets the edge says so, and then where the item is.
+/// A held arrow that meets the edge says so at once, and its release says
+/// where the item is. A screen reader hears the refusal once.
 #[test]
 fn a_held_arrow_at_the_edge_says_both() {
     let mut ui = arranged();
     tab_to(&mut ui, "Voice one, label");
+    let mut listener = Listener::starts(&mut ui);
     let _ = ui.key_down(Key::Left, false);
     for _ in 0..20 {
         let _ = ui.key_down(Key::Left, true);
     }
+    let _ = ui.redraw();
+    assert_eq!(status(&ui), "No room to the left");
     let _ = ui.key_up(Key::Left);
     let _ = ui.redraw();
     assert_eq!(area(&ui, "Voice one, label").0, 0);
+    assert!(status(&ui).starts_with("Voice one, column 1, row 9"), "{}", status(&ui));
+    let heard = listener.hears(&mut ui);
+    let refusals = heard.iter().filter(|said| said.contains("No room")).count();
+    assert_eq!(refusals, 1, "{heard:?}");
     assert!(
-        status(&ui).starts_with("No room to the left. Voice one, column 1, row 9"),
-        "{}",
-        status(&ui)
+        heard.iter().any(|said| said.starts_with("Voice one, column 1")),
+        "{heard:?}"
     );
 }
 

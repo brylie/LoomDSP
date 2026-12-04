@@ -1583,8 +1583,9 @@ fn reading_a_library_file_ends_a_drag_first() {
 }
 
 /// A held arrow in the panel of a linked sub-patch that moves an item and
-/// then meets the edge says the refusal, where the item is, and that the
-/// tile is now a copy (sub-patches.md, Copies and editing).
+/// then meets the edge says, on release, where the item is and that the
+/// tile is now a copy (sub-patches.md, Copies and editing). The refusal was
+/// said as the item met the edge.
 #[test]
 fn a_held_arrow_refused_in_a_linked_panel_says_it_is_a_copy() {
     use crate::pane::edit::Message as Edit;
@@ -1607,7 +1608,7 @@ fn a_held_arrow_refused_in_a_linked_panel_says_it_is_a_copy() {
     }
     ui.send(Message::PanelEdit(Edit::ArrowUp(Way::Right)));
     let status = ui.app().ui_snapshot().status;
-    assert!(status.starts_with("No room to the right. gain, column"), "{status}");
+    assert!(status.starts_with("gain, column"), "{status}");
     assert!(status.ends_with(&crate::levels::now_a_copy("Voice")), "{status}");
     assert_eq!(ui.app().session.hierarchy.library_of(ModuleId(voice)), None);
 }
