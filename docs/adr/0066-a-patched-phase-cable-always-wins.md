@@ -42,7 +42,7 @@ Option 2.
 2. **Per voice.** A voice past a narrower phase cable counts as unplugged, so it keeps its mode (ADR-0043, rule 1).
 3. **Plugging and pulling are changes of source.** Plugging is a change to Phase, pulling a change back, by each module's existing rules. Euclidean rhythm moves to the phase's step, and when the cable is pulled it stays on that step until the next clock. A free LFO runs on from the last phase it used, with no jump.
 4. **The port's default stays the bar phase.** The engine binds defaults when the patch changes, not when a parameter moves, so a default cannot follow the mode ([clock.md](../design/clock.md#default-inputs)). The module reads `!io.uses_default(phase)` to tell a cable from the default.
-5. **The words follow the mode.** A mode parameter says, for each choice, what the unplugged input plays (`ParamSpec::unplugged`). The inspector, the port's hover text, and the screen reader say it: "Not connected, runs at the rate." for a free LFO, "Not connected, reads bar phase." for a synced one.
+5. **The words follow the mode.** A mode parameter says, for each choice, what the unplugged input plays (`ParamSpec::unplugged`). The inspector, the port's hover text, and the screen reader say it: "Not connected, runs at its own rate." for a free LFO, "Not connected, reads bar phase." for a synced one. A cable says the other half: the port says it "drives the module whatever the mode is", and the mode, and what the cable leaves unused (the LFO's rate, Euclidean rhythm's clock and reset), say "Not used while a phase cable is connected".
 6. **These are switched inputs** (ADR-0043, decision 3). The normals test lists them with their reasons, and checks that every input a mode speaks for is on the list.
 
 ## Consequences
@@ -54,6 +54,6 @@ Option 2.
 
 ## Prior art
 
-On a Eurorack module, a normalled input jack is wired inside to a default source, and a plug breaks that link in every mode of the module. Bitwig Grid fills some unpatched inputs with a global signal and shows a pre-cord there; a cable into that input replaces the global signal, and never adds to it.
+On a Eurorack module, a normalled input jack is wired inside to a default source, and a plug breaks that link in every mode of the module. Bitwig Grid fills some unpatched inputs with a global signal, which it calls a pre-cord ([user guide, special connections](https://www.bitwig.com/userguide/latest/special_connections/)).
 
-**Correction to ADR-0042's Prior art.** ADR-0042 says Grid's manual does not settle whether a cable into an oscillator's phase input replaces or adds to its phase, and that one oscillator's 0 to 800 % phase amount suggests it adds. In Grid, a patched phase drives the oscillator in place of its own phase, as in LoomDSP; that amount is a separate modulation control. The living spec, [oscillators](../design/oscillators.md), now says so. We take the convention, not the design ([ADR-0018](0018-clean-room-module-development.md)).
+**Correction to ADR-0042's Prior art.** ADR-0042 read one Grid oscillator's 0 to 800 % phase amount as a sign that a cable adds to the oscillator's phase. That reading is withdrawn: an amount control does not say whether a cable replaces the module's own phase or adds to it, and LoomDSP's choice rests on the normalled-jack convention, not on it. The living spec, [oscillators](../design/oscillators.md), now says so. We take the convention, not the design ([ADR-0018](0018-clean-room-module-development.md)).

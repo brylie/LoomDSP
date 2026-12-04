@@ -72,7 +72,7 @@ pub static LFO: ModuleDescriptor = ModuleDescriptor {
         }
         .integer()
         .choices(&["Free", "Synced"])
-        .unplugged("phase", &["runs at the rate", ""]),
+        .unplugged("phase", &["runs at its own rate", ""], &["rate"]),
         ParamSpec {
             name: "rate",
             label: "Rate",

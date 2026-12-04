@@ -999,8 +999,21 @@ impl ModuleDescriptor {
                 if self.input_index(unplugged.input).is_none() {
                     return problem("no such input");
                 }
+                if param.options.choices.is_empty() {
+                    return problem("needs a parameter with choice names");
+                }
                 if param.options.choices.len() != unplugged.plays.len() {
                     return problem("needs one entry for each choice name");
+                }
+                if let Some(name) = unplugged
+                    .unused
+                    .iter()
+                    .find(|&&name| self.input_index(name).is_none() && self.param_index(name).is_none())
+                {
+                    return Err(format!(
+                        "parameter `{}`: unplugged `{}`: no input or parameter `{name}`",
+                        param.name, unplugged.input
+                    ));
                 }
                 if self
                     .params

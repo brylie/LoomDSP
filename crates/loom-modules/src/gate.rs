@@ -87,7 +87,7 @@ pub static EUCLID: ModuleDescriptor = ModuleDescriptor {
         }
         .integer()
         .choices(&["Phase", "Clock"])
-        .unplugged("phase", &["", "steps on each clock"]),
+        .unplugged("phase", &["", "steps on each clock"], &["clock", "reset"]),
         ParamSpec {
             name: "steps",
             label: "Steps",

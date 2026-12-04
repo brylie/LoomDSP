@@ -209,6 +209,27 @@ fn clock_to_phase_reads_whether_it_runs() {
     assert_eq!((held.output, held.running), (Some(0.2), Some(false)));
 }
 
+/// A phase cable into Euclidean Rhythm in Clock mode makes its ring read
+/// the cable (ADR-0066): the cable's output is among the outputs the faces
+/// read, the ring's inputs say it is cabled, and a cable from Clock drives
+/// it. With no cable, none of the three holds.
+#[test]
+fn a_cable_into_a_clock_mode_euclid_reaches_its_ring() {
+    let mut c = controller();
+    let euclid = add(&mut c, "loom.gate.euclid", &[("source", 1.0)]);
+    let clock = add(&mut c, "loom.clock.clock", &[]);
+    let phase = c.output_ref(clock, "phase").unwrap();
+    let form = form_of(&c, euclid);
+    assert!(!crate::scene::line_outputs(&c, &[euclid.0]).contains(&phase));
+    assert!(!inputs_now(&c, euclid, 0, &form, &Default::default()).cabled);
+    assert!(!is_driven(&c, euclid, &form));
+    c.connect_named(clock, "phase", euclid, "phase").unwrap();
+    let form = form_of(&c, euclid);
+    assert!(crate::scene::line_outputs(&c, &[euclid.0]).contains(&phase));
+    assert!(inputs_now(&c, euclid, 0, &form, &Default::default()).cabled);
+    assert!(is_driven(&c, euclid, &form));
+}
+
 /// The transport drives Transport's and Clock's rings, an unpatched phase
 /// input, and one cabled from Clock or Transport, directly or through
 /// Phase Reset, Reverse, Scale, and Shift; not Phase's own ring, a ring

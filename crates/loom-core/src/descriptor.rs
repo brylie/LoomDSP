@@ -296,14 +296,43 @@ impl ModuleDescriptor {
         };
         let plays = self.params.iter().enumerate().find_map(|(index, param)| {
             let unplugged = param.options.unplugged.filter(|u| u.input == spec.name)?;
-            let choice = (self.effective_value(index, values) - param.min).round();
-            let plays = unplugged.plays.get(choice.max(0.0) as usize)?;
+            let choice = param.clamp(self.effective_value(index, values)) - param.min;
+            let plays = unplugged.plays.get(choice.round().max(0.0) as usize)?;
             (!plays.is_empty()).then_some(*plays)
         });
         match plays {
             Some(plays) => plays.to_string(),
             None => format!("reads {}", spec.default.text()),
         }
+    }
+
+    /// What a cable in input `input` does, in words that follow
+    /// "Connected, ", when a mode parameter picks what the input plays
+    /// unplugged: the cable drives the module in every mode (ADR-0066).
+    /// `None` for any other input.
+    pub fn cabled_text(&self, input: usize) -> Option<&'static str> {
+        let spec = self.inputs.get(input)?;
+        self.params
+            .iter()
+            .any(|p| p.options.unplugged.is_some_and(|u| u.input == spec.name))
+            .then_some("drives the module whatever the mode is")
+    }
+
+    /// "Not used while a phase cable is connected" for the input or
+    /// parameter `name` that a cable leaves unused: a mode parameter that
+    /// says what an input plays unplugged, and each name it lists as
+    /// unused, while `cabled` says that input has a cable (ADR-0066).
+    /// `cabled` takes the input's index.
+    pub fn cable_unused_text(&self, name: &str, cabled: impl Fn(usize) -> bool) -> Option<String> {
+        self.params.iter().find_map(|p| {
+            let unplugged = p.options.unplugged?;
+            if p.name != name && !unplugged.unused.contains(&name) {
+                return None;
+            }
+            let input = self.input_index(unplugged.input)?;
+            let label = self.inputs[input].label.to_lowercase();
+            cabled(input).then(|| format!("Not used while a {label} cable is connected"))
+        })
     }
 
     /// The value parameter `index` acts with: for a choice filtered by a voice

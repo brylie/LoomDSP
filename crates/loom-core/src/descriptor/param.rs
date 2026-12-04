@@ -142,6 +142,10 @@ pub struct Unplugged {
     /// cable, in words that follow "Not connected, ", such as "runs at the
     /// rate". Empty where the input reads its default.
     pub plays: &'static [&'static str],
+    /// The other inputs and parameters, by name, that a cable in `input`
+    /// leaves unused, such as an LFO's rate. The mode parameter itself is
+    /// always one.
+    pub unused: &'static [&'static str],
 }
 
 /// A span a control can cover: the values at the knob's minimum and maximum
@@ -448,11 +452,19 @@ impl ParamSpec {
 
     /// Says what `input` plays while unplugged under each choice of this
     /// parameter, one entry per choice, empty where the input reads its
-    /// default (ADR-0066). The inspector and the port's hover text show it.
-    /// The registry refuses an input the module does not have, a parameter
-    /// without choice names, and a count that does not match them.
-    pub const fn unplugged(mut self, input: &'static str, plays: &'static [&'static str]) -> Self {
-        self.options.unplugged = Some(Unplugged { input, plays });
+    /// default (ADR-0066). `unused` names the other inputs and parameters
+    /// a cable in `input` leaves unused. The inspector, the port's hover
+    /// text, and the screen reader say both. The registry refuses an input
+    /// the module does not have, a parameter without choice names, a count
+    /// that does not match them, and an unused name the module does not
+    /// have.
+    pub const fn unplugged(
+        mut self,
+        input: &'static str,
+        plays: &'static [&'static str],
+        unused: &'static [&'static str],
+    ) -> Self {
+        self.options.unplugged = Some(Unplugged { input, plays, unused });
         self
     }
 

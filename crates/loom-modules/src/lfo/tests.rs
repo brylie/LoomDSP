@@ -79,7 +79,7 @@ fn a_phase_cable_drives_a_free_lfo() {
 }
 
 /// Pulling the cable from a free LFO runs on from the last phase it used,
-/// with no jump (ADR-0066).
+/// with no jump, and so does switching from Synced to Free (ADR-0066).
 #[test]
 fn a_pulled_cable_runs_on_from_the_last_phase() {
     let mut m = made([0.0, 48.0, 1.0, 1.0], 16);
@@ -89,6 +89,14 @@ fn a_pulled_cable_runs_on_from_the_last_phase() {
     // 48 Hz at 48 kHz is a thousandth of a cycle a frame.
     assert_eq!(phase[0], 0.25, "it starts where the cable left it");
     assert!((phase[1] - 0.251).abs() < 1e-6, "{}", phase[1]);
+
+    let mut m = made([1.0, 48.0, 1.0, 1.0], 16);
+    let [_, _, phase] = play(m.as_mut(), &[0.4; 16], false, 16);
+    assert_eq!(phase[15], 0.4, "synced to the bar phase");
+    m.set_param(LFO.param_index("sync").unwrap(), 0.0);
+    let [_, _, phase] = play(m.as_mut(), &[0.9; 2], false, 16);
+    assert_eq!(phase[0], 0.4, "Free starts where Synced left it");
+    assert!((phase[1] - 0.401).abs() < 1e-6, "{}", phase[1]);
 }
 
 /// 50 Hz is 960 frames a wave: check the rate of a free sine.
