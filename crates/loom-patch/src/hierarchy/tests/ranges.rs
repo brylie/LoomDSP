@@ -709,6 +709,19 @@ fn a_removed_member_clears_no_range() {
     assert_eq!(range_of(&opened, &root(), "Choice"), Some((3.0, 4.0)));
 }
 
+/// Checks that a save and an open keep the Tone's range, the value that
+/// plays, and what MIDI sweeps.
+fn opens_the_same(parts: &mut EngineParts, hierarchy: &mut Hierarchy) {
+    let now = |controller: &Controller, hierarchy: &Hierarchy| {
+        let item = hierarchy.item_range(controller.graph(), &root(), "Tone").unwrap();
+        let value = controller.graph().node(item.module).unwrap().params[item.index];
+        (item.range, value, limit(controller, hierarchy, FRONT_PANEL, 0))
+    };
+    let saved = settled(hierarchy, &mut parts.controller);
+    let (controller, opened) = load(&saved);
+    assert_eq!(now(&controller, &opened), now(&parts.controller, hierarchy));
+}
+
 /// A part that is swapped into a slot clears no range around it, and neither
 /// does an empty slot. While they do not meet, the part's range counts. The
 /// outer one counts again when the first part is back.
@@ -735,8 +748,9 @@ fn a_swapped_part_clears_no_range() {
     hierarchy
         .swap_to_held_subpatch(&mut parts.controller, &layout, slot, "comb")
         .unwrap();
-    let saved = settled(&mut hierarchy, &mut parts.controller);
+    settled(&mut hierarchy, &mut parts.controller);
     assert_eq!(front(&parts, &hierarchy), Some((200.0, 8000.0)));
+    opens_the_same(&mut parts, &mut hierarchy);
     hierarchy.swap_to_empty(&mut parts.controller, &layout, slot).unwrap();
     settled(&mut hierarchy, &mut parts.controller);
     hierarchy
@@ -746,8 +760,7 @@ fn a_swapped_part_clears_no_range() {
     assert_eq!(front(&parts, &hierarchy), first);
     assert_eq!(range_of(&hierarchy, &root(), "Tone"), Some((10_000.0, 20_000.0)));
     assert!(hierarchy.take_panel_notes().is_empty());
-    let (_, opened) = load(&saved);
-    assert_eq!(range_of(&opened, &root(), "Tone"), Some((10_000.0, 20_000.0)));
+    opens_the_same(&mut parts, &mut hierarchy);
 }
 
 /// The value that a swap carries to a sub-patch is moved inside the range

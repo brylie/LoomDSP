@@ -536,6 +536,9 @@ fn a_range_reaches_every_copy() {
     turn(&mut ui, 0);
     ui.send(Message::Midi);
     assert_eq!(values(&ui), [0.0005; 3]);
+    turn(&mut ui, 127);
+    ui.send(Message::Midi);
+    assert_eq!(values(&ui), [0.5; 3]);
 }
 
 /// A range leaves nothing of an outer one, so that is cleared, and Undo

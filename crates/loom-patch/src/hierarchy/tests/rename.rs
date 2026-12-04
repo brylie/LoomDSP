@@ -108,9 +108,9 @@ fn a_rename_takes_everything_that_names_the_item_with_it() {
     assert_eq!(target.param, "cutoff");
     // Undo, and then Redo, put a copy back.
     let renamed = hierarchy.clone();
-    hierarchy = first;
+    hierarchy.restore(&first);
     assert_eq!(text(&settled(&mut hierarchy, &mut controller)), text(&before));
-    hierarchy = renamed;
+    hierarchy.restore(&renamed);
     assert_eq!(text(&settled(&mut hierarchy, &mut controller)), text(&after));
 }
 
