@@ -19,7 +19,7 @@ use crate::pane::Stop as PaneStop;
 use loom_canvas::GRID;
 use loom_core::{ModuleId, WidgetKind};
 use loom_patch::arrange::{Change, PanelPart, Refusal};
-use loom_patch::{DesignedPanel, ItemRef, ModulePath, PANEL_FULL};
+use loom_patch::{DesignedPanel, ItemRef, ModulePath, PANEL_FULL, PanelItem};
 use loom_ui_core::Point;
 
 /// Said when the pane is closed while a drag goes on.
@@ -278,6 +278,7 @@ impl App {
         cell: (f32, f32),
     ) -> Result<Landing, String> {
         let graph = self.session.controller.graph();
+        let before = (self.session.hierarchy.arranging(graph, &level)).map(|now| now.panel().size);
         let mut copy = self.session.hierarchy.clone();
         let mut parts = Vec::new();
         for (item, _) in &items {
@@ -317,11 +318,15 @@ impl App {
             })
             .collect();
         let done = Done::of_drop(&arranging, &arranged, &names);
+        let mut panel = arranged.panel().clone();
+        if let Some(before) = before {
+            panel.size = fitted(&panel, arranging.items(), before);
+        }
         Ok(Landing {
             level,
             member,
             items,
-            panel: arranged.panel().clone(),
+            panel,
             parts,
             done,
         })
@@ -415,4 +420,15 @@ impl App {
         let index = pane.names.iter().position(|shown| shown.as_deref() == Some(name))?;
         pane.controls().into_iter().find(|&(_, widget)| widget == index)
     }
+}
+
+/// The size of `panel` after a drop: as large as it was `before` the drop,
+/// and only as much larger as its items need. A drop first puts the new
+/// widget in a row of its own and then moves it, which can leave the panel
+/// larger than it has to be.
+fn fitted(panel: &DesignedPanel, items: &[PanelItem], before: (i64, i64)) -> (i64, i64) {
+    let ends = (panel.parts(items).iter())
+        .filter_map(|part| panel.area_of(part, items))
+        .fold(before, |(w, h), area| (w.max(area.x + area.w), h.max(area.y + area.h)));
+    (panel.size.0.min(ends.0), panel.size.1.min(ends.1))
 }

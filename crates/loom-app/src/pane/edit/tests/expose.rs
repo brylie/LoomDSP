@@ -716,3 +716,25 @@ fn a_value_moved_by_midi_during_the_drag_does_not_end_it() {
     drop_at(&mut ui, to);
     assert!(on_panel(&ui, &label).is_some(), "{label} is exposed: {}", status(&ui));
 }
+
+/// A drop on a panel with no free place grows it only as far as the new
+/// widget needs: beside the scope, the panel is as tall as before and just
+/// wide enough.
+#[test]
+fn a_drop_on_a_filled_panel_grows_it_no_more_than_it_needs() {
+    let filled = r#"panel: Some(Panel(
+        size: (10, 6),
+        widgets: [Widget(kind: Scope, at: (0, 0), bind: "Wave", size: Some((10, 6)))],
+    )),
+)"#;
+    let mut ui = open(&with_panel(&patch(false), filled));
+    // The other exposed controls sit in a row below the scope.
+    let before = panel_size(&ui);
+    assert_eq!(before.1, 9, "{before:?}");
+    let (knob, label) = free_knob(&mut ui);
+    let to = in_pane(&mut ui, (9.8, 0.2));
+    key_drag(&mut ui, knob, to);
+    let (x, y, w, h) = on_panel(&ui, &label).expect("exposed");
+    assert_eq!((x, y), (10, 0), "beside the scope");
+    assert_eq!(panel_size(&ui), (before.0.max(x + w), before.1.max(y + h)));
+}
