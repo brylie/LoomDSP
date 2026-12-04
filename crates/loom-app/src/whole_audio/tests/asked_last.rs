@@ -118,6 +118,21 @@ fn a_patch_that_cannot_open_asks_nothing() {
         assert_eq!(opened(&ui), Some(&*dir.join("Mine.ron")));
         assert!(ui.app().unsaved());
     }
+
+    // A patch past a limit is refused before the player is asked about the edits.
+    let own = crate::audio_data::tests::saved_song(&dir, "Own.ron");
+    ui.app_mut().session.audio.store.limits.files = 1;
+    ui.app_mut().open_path(&own);
+    ui.send(AppMessage::Tick);
+    run_all(&mut ui);
+    let question = ui.app().overlays.question.as_ref().unwrap();
+    assert_eq!(question.answers(), [Answer::Ok], "only the error shows");
+    let limit = loom_host_desktop::audio_file::Limit::Files.of_opened();
+    let refused = format!("Could not open \"Own.ron\": {limit}. The current patch is unchanged.");
+    assert_eq!(status(&ui), refused);
+    close_question(&mut ui);
+    assert_eq!(opened(&ui), Some(&*dir.join("Mine.ron")));
+    assert!(ui.app().unsaved());
 }
 
 /// Save writes the patch first, and then the other opens. The file that is opened may be

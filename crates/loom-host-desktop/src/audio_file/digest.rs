@@ -173,6 +173,9 @@ impl Digesting {
     /// it. `None` when there is none: bytes were passed over, the file is larger
     /// than [`MOST`], it has another size by now, or it cannot be read.
     pub(super) fn finish(self, file: &File, size: u64, stop: &dyn Fn() -> bool) -> Result<Option<Digest>, LoadError> {
+        // MOST is the limit of a patch's files, as no file of a patch can be larger.
+        // When that limit is made smaller, a file larger than it gets no digest here,
+        // and its audio is counted by its estimate instead.
         if size > MOST {
             return Ok(None);
         }

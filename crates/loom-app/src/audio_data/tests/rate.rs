@@ -5,6 +5,7 @@ use crate::devices::fake::{self as devices, Fake};
 use crate::preferences::RateChoice;
 use crate::settings::tests::{args, start};
 use crate::settings::{Change, Message as Settings};
+use loom_host_desktop::audio_file::{CONVERTED, memory_text};
 use std::rc::Rc;
 
 /// The app at 48 kHz with the test modules and one `test.data`, on fake
@@ -179,8 +180,11 @@ fn audio_without_room_says_so_and_is_tried_again() {
     let jobs = at_rate(&mut app, 44_100);
     run(&mut app, jobs);
     let said = app.alerts.status().to_string();
-    let reason = "for 44.1 kHz: the patch's audio would need more than 1 GB of memory. \
-                  It is silent until the rate is lower";
+    let most = memory_text(CONVERTED);
+    let reason = format!(
+        "for 44.1 kHz: the patch's audio would need more than {most} of memory. \
+         It is silent until the rate is lower"
+    );
     assert_eq!(said, format!("Could not convert the audio of \"Test Data 3\" {reason}"));
     assert_eq!(rows(&mut app, first)[0].0, "1.20 s, stereo");
     assert_eq!(rows(&mut app, second)[0].0, "1.20 s, stereo, silent at 44.1 kHz");
@@ -226,8 +230,7 @@ fn a_held_part_keeps_its_room() {
     load(&mut app, earlier, 0, &kick(&dir));
     assert_eq!(
         app.alerts.status(),
-        "Could not load \"kick.wav\": the patch's audio would need more than 1 GB of memory at 44.1 kHz. \
-         Choose a lower sample rate in Preferences"
+        format!("Could not load \"kick.wav\": {}", Limit::Rate(44_100))
     );
     assert_eq!(buffer(&app, earlier, 0), None);
     let click = dir.join("click.wav");

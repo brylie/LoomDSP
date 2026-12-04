@@ -894,7 +894,7 @@ fn a_patch_saved_at_its_limit_opens_whole() {
     }
     assert_eq!(
         app.alerts.status(),
-        "Could not load \"kick.wav\": the patch would hold more than 30 minutes of audio"
+        format!("Could not load \"kick.wav\": {}", Limit::Length)
     );
     assert!(app.write_to(path.clone()), "{}", app.alerts.status());
     let files = app.audio_count().amounts.files;

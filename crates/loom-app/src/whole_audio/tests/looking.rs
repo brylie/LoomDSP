@@ -393,6 +393,9 @@ fn too_much_audio_is_refused_after_the_look() {
     let mut ui = Ui::with_app(app);
     add(&mut ui, &dir);
     assert_eq!(items(&ui), 0);
-    let said = "Cannot insert Sampler: the patch would hold more than 30 minutes of audio";
+    let said = format!(
+        "Cannot insert Sampler: {}",
+        loom_host_desktop::audio_file::Limit::Length
+    );
     assert_eq!(status(&ui), said);
 }

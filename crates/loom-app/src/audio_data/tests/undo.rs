@@ -464,7 +464,7 @@ fn undo_brings_a_module_back_when_a_file_took_the_room() {
         .set_data(other, 0, SlotData::Buffer(Arc::clone(&held)))
         .unwrap();
     app.undo();
-    let status = "Undo: delete Test Data, without its audio (the patch would hold more than 30 minutes of audio)";
+    let status = format!("Undo: delete Test Data, without its audio ({})", Limit::Length);
     assert_eq!(app.alerts.status(), status);
     let _ = app.send(AppMessage::Tick);
     assert_eq!(buffer(&app, ModuleId(6), 0), None);
@@ -625,8 +625,8 @@ fn a_step_brings_back_the_audio_that_fits() {
     hold_at_most(&mut app, 1.5, u64::MAX);
     app.undo();
     let status = app.alerts.status().to_string();
-    let why = "without some of its audio (the patch would hold more than 30 minutes of audio)";
-    assert!(status.starts_with("Undo: delete") && status.ends_with(why), "{status}");
+    let why = format!("without some of its audio ({})", Limit::Length);
+    assert!(status.starts_with("Undo: delete") && status.ends_with(&why), "{status}");
     let now = modules.map(|module| buffer(&app, module, 0));
     assert_eq!(now, [Some(Arc::clone(&held[0])), None, Some(Arc::clone(&held[2]))]);
     assert!(app.unsaved(), "it is not the patch that was saved");
@@ -766,8 +766,8 @@ fn a_held_part_keeps_the_audio_that_another_goes_without() {
         .unwrap();
     app.undo();
     let status = app.alerts.status().to_string();
-    let why = ", without its audio (the patch would hold more than 30 minutes of audio)";
-    assert!(status.ends_with(why), "{status}");
+    let why = format!(", without its audio ({})", Limit::Length);
+    assert!(status.ends_with(&why), "{status}");
     assert_eq!(places_of(&app, &audio), 1);
     assert!(app.unsaved());
     // The step back and forth again finds room, and gives it to both.
@@ -834,8 +834,8 @@ fn the_limit_that_is_named_is_the_one_in_the_way() {
     hold_at_most(&mut app, 2.5, KICK as u64 - 1);
     app.undo();
     let status = app.alerts.status().to_string();
-    let why = "without some of its audio (the patch's audio would need more than 1 GB of memory)";
-    assert!(status.ends_with(why), "{status}");
+    let why = format!("without some of its audio ({})", Limit::Memory);
+    assert!(status.ends_with(&why), "{status}");
     assert_eq!(buffer(&app, first, 0), None);
     assert_eq!(buffer(&app, second, 0), Some(held));
 }
@@ -857,7 +857,7 @@ fn a_step_that_waits_says_what_it_leaves_out() {
     assert!(app.session.retry_commit.is_some(), "it waits");
     assert_eq!(
         app.alerts.status(),
-        "Undo: delete Test Data, without its audio (the patch would hold more than 30 minutes of audio)"
+        format!("Undo: delete Test Data, without its audio ({})", Limit::Length)
     );
     let waits = app
         .alerts
@@ -911,8 +911,8 @@ fn a_slot_that_keeps_its_audio_counts() {
     hold_at_most(&mut app, 1.9, u64::MAX);
     app.undo();
     let status = app.alerts.status().to_string();
-    let why = ", without its audio (the patch would hold more than 30 minutes of audio)";
-    assert!(status.starts_with("Undo: ") && status.ends_with(why), "{status}");
+    let why = format!(", without its audio ({})", Limit::Length);
+    assert!(status.starts_with("Undo: ") && status.ends_with(&why), "{status}");
     assert_eq!(places_of(&app, &audio), 1);
     assert!(
         Arc::ptr_eq(&buffer(&app, first, 0).unwrap(), &audio),
@@ -946,7 +946,7 @@ fn a_step_that_names_too_much_audio_is_refused() {
     );
     hold_at_most(&mut app, 2.0, u64::MAX);
     app.undo();
-    let status = "Cannot undo delete Test Data: the patch would hold more than 30 minutes of audio";
+    let status = format!("Cannot undo delete Test Data: {}", Limit::Length);
     assert_eq!(app.alerts.status(), status);
     assert!(app.session.controller.graph().node(ModuleId(6)).is_none());
     hold_at_most(&mut app, 10.0, u64::MAX);
@@ -1002,7 +1002,7 @@ fn a_file_is_refused_when_an_undo_took_its_room() {
     run(&mut app, jobs);
     assert_eq!(
         app.alerts.status(),
-        "Could not load \"kick.wav\": the patch would hold more than 30 minutes of audio"
+        format!("Could not load \"kick.wav\": {}", Limit::Length)
     );
     assert_eq!(buffer(&app, other, 0), None);
     assert!(buffer(&app, module, 0).is_some());

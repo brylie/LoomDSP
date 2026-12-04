@@ -186,7 +186,7 @@ fn a_copy_past_the_limits_is_refused() {
     let before = app.current_patch();
     let step = undo_name(&app);
     hold_at_most(&mut app, 2.0, u64::MAX);
-    let full = "the patch would hold more than 30 minutes of audio";
+    let full = Limit::Length;
     app.paste(Point::new(0.0, 0.0), ClipboardText::Text(text.clone()));
     assert_eq!(app.alerts.status(), format!("Cannot paste: {full}"));
     app.duplicate();
@@ -198,7 +198,7 @@ fn a_copy_past_the_limits_is_refused() {
     hold_at_most(&mut app, 60.0, u64::MAX);
     let usual = app.session.audio.store.limits.files;
     app.session.audio.store.limits.files = app.audio_count().amounts.files;
-    let full = loom_host_desktop::audio_file::Limit::Files;
+    let full = Limit::Files;
     app.paste(Point::new(0.0, 0.0), ClipboardText::Text(text.clone()));
     assert_eq!(app.alerts.status(), format!("Cannot paste: {full}"));
     app.duplicate();
@@ -210,20 +210,14 @@ fn a_copy_past_the_limits_is_refused() {
     // Each place takes its memory, also one that shares audio.
     hold_at_most(&mut app, 60.0, 2 * bytes - 1);
     app.paste(Point::new(0.0, 0.0), ClipboardText::Text(text.clone()));
-    assert_eq!(
-        app.alerts.status(),
-        "Cannot paste: the patch's audio would need more than 1 GB of memory"
-    );
+    assert_eq!(app.alerts.status(), format!("Cannot paste: {}", Limit::Memory));
     hold_at_most(&mut app, 60.0, 2 * bytes);
     paste(&mut app, &text);
     assert_eq!(app.alerts.status(), "Pasted Test Data");
     assert!(app.replace(Source::Empty));
     app.session.audio.store.limits.places = 0;
     app.paste(Point::new(0.0, 0.0), ClipboardText::Text(text));
-    assert_eq!(
-        app.alerts.status(),
-        "Cannot paste: the patch would have audio in more than 4,096 places"
-    );
+    assert_eq!(app.alerts.status(), format!("Cannot paste: {}", Limit::Places));
 }
 
 /// Text larger than any patch file is refused before it is read, and the patch is

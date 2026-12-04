@@ -72,3 +72,30 @@ fn a_library_part_past_a_limit_is_not_put_in() {
     assert!(matches!(now, Some(SwapTarget::Held(_))), "the part is back: {now:?}");
     assert_eq!(app.audio_count().amounts.files, files, "it took no more room");
 }
+
+/// A dissolve never adds a place with audio: each tile has a definition of its own, and
+/// a patch file whose two tiles share one does not open. So the modules of a dissolved
+/// tile take the places its definition had.
+#[test]
+fn two_tiles_never_share_a_definition() {
+    let dir = library("adding-dissolve");
+    let one = sampler_host(false, 1);
+    let two = one.replacen(
+        "position: Some((0.0, 0.0)))])",
+        "position: Some((0.0, 0.0))), PatchModule(id: 3, kind: \"loom.struct.subpatch@1\", \
+         subpatch: Some(\"sampler\"), position: Some((300.0, 0.0)))])",
+        1,
+    );
+    assert_ne!(one, two);
+    let file = dir.join("Two.ron");
+    std::fs::write(&file, two).unwrap();
+    let library = crate::patch_file::FolderLibrary { root: dir.0.clone() };
+    let read = crate::Loaded::read(
+        loom_core::EngineConfig::default(),
+        true,
+        crate::Source::File(&file),
+        &library,
+    );
+    let error = read.map(drop).unwrap_err();
+    assert!(error.contains("each instance has a definition of its own"), "{error}");
+}

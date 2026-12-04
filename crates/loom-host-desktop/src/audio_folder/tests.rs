@@ -206,7 +206,6 @@ fn a_full_patch_comes_back_whole() {
         read.limits.micros = micros;
         read.look_now().open_now(&registry(), 8_000.0)
     };
-    assert_eq!(Limits::PATCH.micros, 30 * 60 * 1_000_000);
     assert_eq!(
         decide(5_999_999).map(drop),
         Err(crate::opening::Refused::Limit(Limit::Length))

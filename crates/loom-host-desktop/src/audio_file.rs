@@ -424,7 +424,8 @@ fn read_audio(
         Some(frames) => frames,
         // Counted no further than it matters, and read again from the start.
         None => {
-            let frames = reader.count(most as u64 + 1, stop)?;
+            let most = (most as u64).min(frames_with_room(&facts, load));
+            let frames = reader.count(most + 1, stop)?;
             reader = open()?;
             frames
         }
@@ -505,6 +506,15 @@ fn frames_to_read(facts: &Facts, in_file: u64, limits: &BufferSpec) -> Result<(u
     let is_cut = (whole as u64) < frames_in_file || !is_known;
     let of = is_known.then_some(frames_in_file);
     Ok((whole * length_in, is_cut.then_some(Kept::Frames(whole as u64, of))))
+}
+
+/// The most frames that the room left can take, by its length and its memory for
+/// originals. It errs high by a frame, so a file that fits is never counted short.
+fn frames_with_room(facts: &Facts, load: &Load<'_>) -> u64 {
+    let channels = facts.channels.min(load.limits.channels).max(1) as u64;
+    let length = u128::from(load.room.micros.saturating_add(1)) * u128::from(facts.sample_rate) / u128::from(MICROS);
+    let memory = load.room.originals / (channels * size_of::<f32>() as u64);
+    u64::try_from(length).unwrap_or(u64::MAX).min(memory).saturating_add(1)
 }
 
 /// Checks that the patch has room for this much audio.

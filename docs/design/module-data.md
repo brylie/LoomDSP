@@ -259,7 +259,8 @@ A save waits when it has to write an audio file. That is so after a load, for a 
 - **Every patch within the limits plays whole** when its files and the engine are at 48 kHz or less. That is the highest common rate at which the length limit, in stereo, fits each memory limit. The constant `WHOLE_RATE` holds it, and a test checks it against the other limits.
 - **MB and GB** are 1,000,000 and 1,000,000,000 bytes for all audio: here, in the history, in the last copy, and for one file. The 64 MB of a patch's text and the 4 MB of data this version does not know are no audio, and count 1,048,576 bytes for each MB.
 - **An amount that the player reads** is rounded up to a whole MB, or to 0.1 GB from 1 GB. Memory is rounded up to ten MB, or to 0.1 GB from 1 GB, and says `about`. *Why up:* 64.2 MB must not read as 64 MB beside `A patch can hold 64 MB of audio`.
-- **Undo and redo are never refused for audio.** One that would leave more than a limit, and more than there is now, brings back everything but the [audio that does not fit](undo.md#audio-that-does-not-fit). *Why:* an undo mostly goes back to a patch that was within the limits. But it may not, when other audio was dropped for [memory](undo.md#memory) or a file took the room meanwhile.
+- **Undo and redo leave out audio that does not fit.** One that would leave more than a limit, and more than there is now, brings back everything but the [audio that does not fit](undo.md#audio-that-does-not-fit). They are refused only when a step that names files, and holds no audio, would go past a limit: `Cannot undo delete Wavetable: ...` ([undo.md](undo.md#audio-that-does-not-fit)). *Why:* an undo mostly goes back to a patch that was within the limits. But it may not, when other audio was dropped for [memory](undo.md#memory) or a file took the room meanwhile.
+- **A patch that is already past a limit** can still take changes that do not make it grow past that limit. Only a change that adds to an amount that is past its limit is refused. *Why:* such a patch can only come from outside the app, and the player must still be able to remove audio from it.
 - **When the engine's rate rises while a patch is open,** audio that no longer fits is [silent](#another-sample-rate).
 - Audio that had no room is tried again once other audio leaves the patch. A second failure of the same audio is not said again.
 - **A save refuses audio in one case.** Audio that was counted by a file has to be encoded again, as another program changed or deleted that file or the slot keeps a part of it, and the new file is larger. When the patch's files are then past their limit: `Could not save "Song.ron": its audio files would be larger than 64 MB. Your changes are not saved. Remove some audio, then save again.` *Why:* what is saved must open again. Autosave goes on, so the recovery copy keeps the work in the same session. It [does without](autosave.md#audio-in-the-recovery-copy) audio that goes past the limit. A save never checks length or memory, as writing a file changes neither.
@@ -269,6 +270,8 @@ A save waits when it has to write an audio file. That is so after a load, for a 
 | Length of one slot | The module's own ([panel widgets](panel-widgets.md#data-kinds)), and 256 frames for a slot with a frame length | The start is kept, and the status bar says so: `kept the first 10.0 s of 42.3 s`, `kept the first 256 frames of 300` |
 | Memory for one file as it is read | 512 MB | The start is kept, as above |
 | Size of one file | The limit of a patch's files | A patch cannot hold it |
+
+The length of one slot is a separate limit from the length of all of a patch's audio. A module declares its slot's length, up to 30 minutes (`MAX_BUFFER_SECONDS` in `loom-core`). A slot can be declared longer than a patch may hold, and then the patch limit is reached first.
 
 The words past a limit:
 
@@ -443,7 +446,7 @@ Audio in memory has 24 bits, as the files do, so a save and an open change nothi
 - The button opens a file dialog for FLAC and WAV files, in the folder the last audio came from since the app started. Before the first, that is the [last folder](files.md#recent-files-the-last-folder-and-dropping-a-file) of the patch dialogs, or the library folder. A script cannot answer a dialog, so it gets a message and no dialog.
 - **What is read:** 1 or 2 channels, from 8 to 384 kHz. FLAC, with up to 32 bits. WAV, as PCM with 8, 16, 24, or 32 bits, or as 32-bit float. What a file is comes from its first bytes, and not from its name. A file the player picks may be reached through a link.
 - **A file that a patch names** is FLAC that says how long it is, and is never read through a link. *Why:* the app wrote it, so it need not be anything else, and its length is known before it is read.
-- **A FLAC file that the player picks and that does not say how long it is** is counted first, no further than the slot's end.
+- **A FLAC file that the player picks and that does not say how long it is** is counted first, no further than the slot's end or the room left in the patch, whichever comes first. *Why the room:* a file that cannot fit is refused without reading it to its end.
 - **What a slot leaves out of a FLAC file** is not said: `kept the first 10.0 s`. *Why:* the length a FLAC file states is only known to be right when all of it is read.
 - **Audio that is kept whole is checked whole.** Each frame of a FLAC file has a checksum, and the file has one over all samples, at its end. A slot that keeps the start only, or whole frames only, stops reading there. What it keeps is then checked by the checksums of its frames, and not by the one over all samples. *Why:* a file can be much longer than the slot.
 - **A FLAC file that states more frames than its bytes can hold** is refused before memory is taken for them: `the file is incomplete`. The bound is in [audio codecs](audio-codecs.md).
@@ -548,7 +551,7 @@ Audio from files:
 - [x] Seeing whether files are whole has the room of one patch, reads each file once, reads no frame of a file that states too much, and survives a bug in the reader (`audio_file/check/tests.rs`).
 - [x] A FLAC file that states more than its bytes can hold takes no memory for it (`a_claim_past_what_a_file_can_hold_is_refused`; `loom-codecs`, `the_smallest_frame_sets_the_bound`).
 - [x] No module a player can add has an audio slot (`loom-modules`, `tests/module_data.rs`: `no_shipped_module_has_an_audio_slot`), and a check of whole files has the room of one patch (`audio_file/check/tests.rs`: `the_files_share_one_room`).
-- [x] A picked FLAC file that does not say its length loads up to the slot's end (`a_file_that_does_not_say_its_length_is_counted`).
+- [x] A picked FLAC file that does not say its length loads up to the slot's end, and is counted no further than the room (`a_file_that_does_not_say_its_length_is_counted`, `a_file_that_does_not_say_its_length_is_counted_up_to_the_room`).
 - [x] Two copies of a sub-patch, each holding a buffer in a module with the same ID, save to two files and reload with their own samples (`each_place_has_its_own_file`).
 - [x] Loading a 48 kHz file into a 44.1 kHz engine resamples it off the audio thread (`audio_file/tests.rs`: `a_file_at_another_rate_is_resampled`).
 - [x] A missing sidecar file opens the patch with a silent buffer and a status message; saving writes its name back (`missing_audio_keeps_its_name`, and in the app `a_missing_file_is_said_and_its_name_is_kept`).
@@ -602,7 +605,7 @@ Saving without stopping the window:
 
 Sizes and opening. Limits are values that a test makes small, also for the allocator:
 
-- [x] Each limit is one constant, and the words of every refusal come from it. Every patch within the limits plays whole up to `WHOLE_RATE`, and that is the highest common rate where it does (`audio_file/limits/tests.rs`: `each_limit_has_its_words`, `every_patch_plays_whole_up_to_the_whole_rate`).
+- [x] Each limit is one constant, and the words of every refusal come from it. Every patch within the limits plays whole up to `WHOLE_RATE`, and that is the highest common rate where it does (`audio_file/limits/tests.rs`: `each_limit_has_its_words`, `every_patch_plays_whole_up_to_the_whole_rate`; `audio_file/count/tests.rs`: `the_whole_length_plays_whole_up_to_the_whole_rate`).
 - [x] Nothing of a patch past a limit is decoded, nothing is asked, and the open patch plays on (`whole_audio/tests/refusing.rs`: `each_way_in_refuses`, `the_open_patch_plays_on`).
 - [x] [Every way in](#every-way-in) refuses a patch past a limit: Open, Recent, Your patches, an example, and a dropped file (`each_way_in_refuses`).
 - [x] A patch past a limit on the command line leaves an empty patch, and the status bar says why (`a_patch_at_the_start_is_refused`).

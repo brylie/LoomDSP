@@ -586,8 +586,11 @@ fn a_save_that_leaves_audio_behind_deletes_nothing() {
 fn an_autosave_note_comes_after_a_save_s_warning() {
     let tmp = TempDir::new("recover-note");
     let mut app = boot(&tmp, None, Choice::NotNow);
-    let saved = "saved Song.ron. \"Song.audio/a.flac\" was not copied: it is larger than 64 MB";
-    app.alerts.warn(saved);
+    let saved = format!(
+        "saved Song.ron. \"Song.audio/a.flac\" was not copied: it is larger than {}",
+        size_text(FILES)
+    );
+    app.alerts.warn(saved.clone());
     app.autosave_report(recovery::Report::Note(
         "Autosave could not copy Song.audio/a.flac.".to_string(),
     ));

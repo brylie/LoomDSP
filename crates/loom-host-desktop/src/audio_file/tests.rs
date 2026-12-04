@@ -383,6 +383,32 @@ fn a_file_that_does_not_say_its_length_is_counted() {
     assert_eq!(take(2.0, Some(16)), (4_096, vec!["kept the first 256 frames".into()]));
 }
 
+/// A file that does not say how long it is is counted no further than the room that
+/// is left in the patch. One that just fits is not refused.
+#[test]
+fn a_file_that_does_not_say_its_length_is_counted_up_to_the_room() {
+    let dir = TempDir::new("audio-file");
+    let path = dir.path().join("a.flac");
+    write_flac(&path, 8_000, &[16_384; 8_000]);
+    let mut bytes = fs::read(&path).unwrap();
+    bytes[21] &= 0xf0;
+    bytes[22..26].fill(0);
+    fs::write(&path, bytes).unwrap();
+    let take = |micros: u64, originals: u64| {
+        let mut load = load_for(slot(1, 2.0, None), 8_000.0);
+        load.room = Amounts {
+            micros,
+            originals,
+            ..Amounts::ALL
+        };
+        load_chosen(&path, &load).map(|loaded| loaded.buffer.frames())
+    };
+    assert_eq!(take(1_000_000, u64::MAX), Ok(8_000));
+    assert_eq!(take(999_999, u64::MAX), Err(LoadError::NoRoom(Limit::Length)));
+    assert_eq!(take(u64::MAX, 32_000), Ok(8_000));
+    assert_eq!(take(u64::MAX, 31_999), Err(LoadError::NoRoom(Limit::Memory)));
+}
+
 /// A file with more than two channels is refused, and so is one whose checksum
 /// over all samples is wrong, but only when the slot keeps all of it: then the
 /// load reads to the end.

@@ -1,4 +1,5 @@
 use super::*;
+use crate::audio_file::{LENGTH, MICROS, ORIGINALS, WHOLE_RATE};
 use crate::audio_folder::encode;
 use loom_patch::Patch;
 use loom_patch::data::PatchData;
@@ -199,4 +200,35 @@ fn what_plays_keeps_its_room() {
     let silent: Vec<DataPlace> = count.silent.iter().cloned().collect();
     assert_eq!(silent, [places[0].clone(), places[2].clone()]);
     assert_eq!(count.amounts.converted, 90);
+}
+
+/// The promise that `WHOLE_RATE` holds, through the count itself. Two sounds share the
+/// whole length in stereo, since one file is cut at 512 MB as it is read. They have
+/// room in memory when their files and the engine are at that rate or lower. With the
+/// engine at the next common rate, 88.2 kHz, one of them is silent.
+#[test]
+fn the_whole_length_plays_whole_up_to_the_whole_rate() {
+    let at = places(&[1, 2]);
+    let half = (LENGTH / MICROS / 2) as u32;
+    let count = |file_rate: u32, engine_rate: u32| {
+        let seen = file(file_rate, 2, u64::from(half) * u64::from(file_rate));
+        let limits = slot(2, half as f32, None);
+        let place = |index: usize| Place {
+            place: at[index].clone(),
+            sound: Sound::File(format!("{index}").into()),
+            audio: PlaceAudio::of_file(&seen, Some(&limits), engine_rate as f32),
+            plays: true,
+        };
+        Count::of(vec![place(0), place(1)], &Limits::PATCH)
+    };
+    for file_rate in [44_100, WHOLE_RATE] {
+        for engine_rate in [44_100, WHOLE_RATE] {
+            let count = count(file_rate, engine_rate);
+            assert!(count.silent.is_empty(), "{file_rate} Hz on {engine_rate} Hz");
+            assert!(count.amounts.originals <= ORIGINALS);
+            assert_eq!(count.amounts.micros, LENGTH);
+            assert_eq!(count.amounts.past(&Limits::PATCH), None);
+        }
+    }
+    assert_eq!(count(WHOLE_RATE, 88_200).silent.len(), 1);
 }

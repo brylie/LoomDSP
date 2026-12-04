@@ -578,7 +578,8 @@ fn items_past_the_room_keep_their_stored_copies() {
     let Err(LibraryError::Unreadable(reason)) = items.read("A.ron") else {
         panic!("it is too large");
     };
-    assert!(reason.ends_with("A.ron: the file is larger than 64 MB"), "{reason}");
+    let most = patch_file::MAX_PATCH_BYTES >> 20;
+    assert_eq!(reason, format!("the file is larger than {most} MB"), "no path");
     home.patch("lib/A.ron", &format!("metadata: Metadata(name: \"A\"), {inner}"));
 
     let items = Items::of(&patch, &library, ItemRoom { items: 1, ..all });

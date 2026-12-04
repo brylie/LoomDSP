@@ -42,6 +42,24 @@ pub enum PatchFileError {
 /// full, at 1,024 notes each, reach it.
 pub const MAX_PATCH_BYTES: u64 = 64 << 20;
 
+impl PatchFileError {
+    /// What went wrong, without the path of the file, for words that name the file
+    /// already. *Why:* a full path shows the player's home folder.
+    pub fn reason(&self) -> String {
+        let text = match self {
+            Self::Io { source, .. } => source.to_string(),
+            Self::TooLarge { .. } => larger_than_most(),
+            error => return error.to_string(),
+        };
+        loom_patch::data::name::visible(&text)
+    }
+}
+
+/// `the file is larger than 64 MB`.
+fn larger_than_most() -> String {
+    format!("the file is larger than {} MB", MAX_PATCH_BYTES >> 20)
+}
+
 /// What the player reads. It names things from a file, so no character in it is
 /// hidden.
 impl fmt::Display for PatchFileError {
@@ -49,8 +67,8 @@ impl fmt::Display for PatchFileError {
         let text = match self {
             Self::Io { path, source } => format!("{path}: {source}"),
             Self::Patch(error) => error.to_string(),
-            Self::TooLarge { path } => format!("{path}: the file is larger than 64 MB"),
-            Self::TooLargeToSave => "its file would be larger than 64 MB".to_string(),
+            Self::TooLarge { path } => format!("{path}: {}", larger_than_most()),
+            Self::TooLargeToSave => format!("its file would be larger than {} MB", MAX_PATCH_BYTES >> 20),
             Self::AudioTooLarge => format!("its audio files would be larger than {}", size_text(FILES)),
             Self::Audio { folder, reason } => format!("could not save audio to {folder}: {reason}"),
         };
@@ -186,7 +204,7 @@ impl Library for FolderLibrary {
         };
         let error = |error| match error {
             PatchFileError::Io { source, .. } if source.kind() == std::io::ErrorKind::NotFound => LibraryError::Missing,
-            error => LibraryError::Unreadable(error.to_string()),
+            error => LibraryError::Unreadable(error.reason()),
         };
         match read_text(&file, most) {
             Ok(Some(text)) => {
