@@ -28,7 +28,7 @@ Auto layout places every tile a level shows, structural tiles included, by the s
 1. **A module goes one column right of its furthest-right source.** A module with no sources goes in the first column. *Why:* signal flow reads left to right, as on most patching tools and signal diagrams.
 2. **A feedback loop is opened where the signal enters it.** When every module left is waiting on a loop, the next one is the module with the most sources already placed (lowest ID on a tie). *Why:* the loop then reads left to right, and only its return cable runs backwards. Opening it at an arbitrary module put the loop's end before its start.
 3. **Audio outputs and a level's Patch output tiles go in the last column.** *Why:* the user looks for where the sound leaves the patch at the right edge.
-4. **Each column is ordered by its sources.** Tiles are sorted by the average height of the sources already placed, so a tile sits near the tiles that feed it. Tiles with no placed source come last, by ID. *Why:* one sorting pass removes most crossing cables, for little code.
+4. **Each column is ordered by its sources.** Tiles are sorted by the average height of the sources already placed, so a tile sits near the tiles that feed it. Tiles with no placed source come last. When two tiles tie, as two tiles fed by the same source do, the tile whose targets sit higher comes first: a first pass places every tile, and a second pass orders each tie by the average height of the tile's targets in the first pass. Tiles that still tie go by ID. *Why:* one sorting pass removes most crossing cables, for little code. Targets only break ties, because the sources are what a reader follows from left to right; letting targets move a tile away from its sources would trade one crossing for another. Without the tie-break, the ID decides, and a fan-out often crosses its own cables.
 5. **A tile lines up with its main source.** The main source feeds the tile's first connected input. The tile's top goes level with that source's top, or lower if a tile above in its column is in the way. *Why:* a chain of modules then sits on one row, and a straight cable reads as the main signal path.
 6. **No two tiles overlap, and every position is on the grid.** *Why:* overlapping tiles hide ports, and the grid keeps the canvas tidy.
 
@@ -38,6 +38,7 @@ Auto layout places every tile a level shows, structural tiles included, by the s
 - [x] In a feedback loop with an entry from outside, the module where the signal enters is placed before the rest of the loop (rule 2).
 - [x] An audio output is placed in the last column, even when its source is in an earlier column (rule 3).
 - [x] A tile is placed next to its source rather than above an unrelated tile (rule 4).
+- [x] Two tiles fed by the same source are ordered by the tiles they feed, so their cables do not cross (rule 4; `tiles_that_tie_follow_their_targets`; #398).
 - [x] No overlaps and grid positions for every example patch and for a generated patch (rule 6).
 - [x] Inside a sub-patch with no saved positions, the Patch inputs start the flow, the Patch output ends it, the slots sit by flow, and no two tiles overlap, at every level (`a_level_places_its_port_tiles_and_slots_by_flow`, `no_tracked_patch_has_overlapping_tiles`; #945).
 
@@ -45,7 +46,7 @@ Auto layout places every tile a level shows, structural tiles included, by the s
 
 - Moving modules that already have a position.
 - Placement of pasted modules ([clipboard](clipboard.md)) and modules added from the browser ([module browser](module-browser.md)). They go where the user is working.
-- Full crossing minimisation (many sweeps, or routing cables around tiles). One pass is enough for patches of the size people write by hand.
+- Full crossing minimisation (many sweeps, or routing cables around tiles). One pass by sources, and a second pass that only breaks ties by targets, are enough for patches of the size people write by hand.
 - The `--generate` test patches, which have their own grid layout.
 
 ## Open points

@@ -159,6 +159,35 @@ fn a_tile_sits_beside_its_source() {
     assert!(p[&from_upper.0].1 < p[&from_lower.0].1, "no crossing cables");
 }
 
+/// Two tiles fed by the same source tie on rule 4's first key, so the
+/// tiles they feed order them: the one whose target sits higher goes on
+/// top, even with the higher ID, and the cables do not cross.
+#[test]
+fn tiles_that_tie_follow_their_targets() {
+    let mut parts = engine();
+    let c = &mut parts.controller;
+    let top = c.add_module("loom.math.constant").unwrap();
+    let shared = c.add_module("loom.math.constant").unwrap();
+    let bottom = c.add_module("loom.math.constant").unwrap();
+    // Both fed by `shared` alone, so their sources tie.
+    let to_low = c.add_module("loom.math.mul").unwrap();
+    let to_high = c.add_module("loom.math.mul").unwrap();
+    // One target is pulled down by `bottom`, the other up by `top`.
+    let low = c.add_module("loom.math.mul").unwrap();
+    let high = c.add_module("loom.math.mul").unwrap();
+    c.connect_named(shared, "out", to_low, "a").unwrap();
+    c.connect_named(shared, "out", to_high, "a").unwrap();
+    c.connect_named(to_low, "out", low, "a").unwrap();
+    c.connect_named(bottom, "out", low, "b").unwrap();
+    c.connect_named(to_high, "out", high, "a").unwrap();
+    c.connect_named(top, "out", high, "b").unwrap();
+    c.commit().unwrap();
+    let p = place(c);
+    assert!(p[&high.0].1 < p[&low.0].1, "{p:?}");
+    assert!(p[&to_high.0].1 < p[&to_low.0].1, "the tie follows the targets: {p:?}");
+    assert_eq!(p[&to_high.0].1, p[&shared.0].1, "level with its source");
+}
+
 /// Modules that already have a position keep it, and new ones go
 /// below them.
 #[test]
