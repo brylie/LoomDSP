@@ -54,3 +54,30 @@ pub fn alias_share(hz: u32, mut wave: impl FnMut(f32) -> f32) -> f64 {
     }
     (total - harmonics).max(0.0) / total
 }
+
+/// The harmonics of one cycle of `samples`, whose length is a power of two:
+/// bins 0 to `len / 2` of its FFT, each divided by the length, so bin 0 is the
+/// mean and a cosine of amplitude `a` has `a / 2` in its bin.
+pub fn harmonics(samples: &[f32]) -> Vec<crate::fft::Complex> {
+    let n = samples.len();
+    let mut points: Vec<crate::fft::Complex> = samples
+        .iter()
+        .map(|&x| crate::fft::Complex::new(f64::from(x), 0.0))
+        .collect();
+    crate::fft::Fft::new(n).forward(&mut points);
+    points[..=n / 2]
+        .iter()
+        .map(|bin| crate::fft::Complex::new(bin.re / n as f64, bin.im / n as f64))
+        .collect()
+}
+
+/// The root mean square of `samples`.
+pub fn rms(samples: &[f32]) -> f64 {
+    (samples.iter().map(|&x| f64::from(x).powi(2)).sum::<f64>() / samples.len() as f64).sqrt()
+}
+
+/// A harmonic `c`, as [`harmonics`] gives it, relative to `rms`, in dB: the
+/// RMS of the sine it stands for, `√2·|c|`, over `rms`.
+pub fn harmonic_db(c: crate::fft::Complex, rms: f64) -> f64 {
+    20.0 * (2f64.sqrt() * c.re.hypot(c.im) / rms).log10()
+}
