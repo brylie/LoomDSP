@@ -213,7 +213,9 @@ fn clock_to_phase_reads_whether_it_runs() {
 /// input, and one cabled from Clock or Transport, directly or through
 /// Phase Reset, Reverse, Scale, and Shift; not Phase's own ring, a ring
 /// after Phase Mirror or Phase Warp, a ring cabled from another output, nor
-/// Euclidean Rhythm in Clock mode (module-faces.md, Reduced motion).
+/// Euclidean Rhythm in Clock mode with no phase cable. A phase cable from
+/// Clock drives a Clock mode Euclid's ring as it would in Phase mode
+/// (ADR-0066; module-faces.md, Reduced motion).
 #[test]
 fn which_rings_the_transport_drives() {
     let mut c = controller();
@@ -225,7 +227,9 @@ fn which_rings_the_transport_drives() {
     let reverse = add(&mut c, "loom.phase.reverse", &[]);
     let lfo = add(&mut c, "loom.mod.lfo", &[]);
     let euclid = add(&mut c, "loom.gate.euclid", &[("source", 1.0)]);
+    let cabled_euclid = add(&mut c, "loom.gate.euclid", &[("source", 1.0)]);
     let unpatched = add(&mut c, "loom.phase.reset", &[]);
+    c.connect_named(clock, "phase", cabled_euclid, "phase").unwrap();
     c.connect_named(clock, "phase", shift, "phase").unwrap();
     c.connect_named(shift, "phase", scale, "phase").unwrap();
     let warp = add(&mut c, "loom.phase.warp", &[]);
@@ -247,6 +251,7 @@ fn which_rings_the_transport_drives() {
     assert!(!driven(&c, phase), "Phase's own ring");
     assert!(!driven(&c, reverse), "a ring cabled from an LFO");
     assert!(!driven(&c, euclid), "Euclidean Rhythm in Clock mode");
+    assert!(driven(&c, cabled_euclid), "Clock mode, with a cable from Clock");
 }
 
 /// What a ring shows at each reading of a run with motion reduced: a beat

@@ -65,7 +65,7 @@ Pulse also keeps its `width` knob. Its panel shows Tune, Octave, and Width, in t
 
 1. **It keeps its pitch input, with `tune` and `octave`.** *Why:* what it shares it shares between oscillators, and they are tuned by pitch. One cable from a note then tunes every shape that reads it. Nothing needs to be patched: it runs at middle C with no cable, so it is a phase source as [ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md) describes one, which needs no input.
 2. **It has no rate in Hz.** *Why:* a mode would give one module two sets of controls, and the LFO already has one in Hz.
-3. **The LFO's free phase stays the LFO's.** *Why:* the LFO is set in Hz because a slow rate is heard as a speed, not as a pitch, and its wave and phase belong together. Its `phase` output gives that phase to anything.
+3. **The LFO's free phase stays the LFO's**, while its `phase` input is unplugged; a cable drives it in either mode ([ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md)). *Why:* the LFO is set in Hz because a slow rate is heard as a speed, not as a pitch, and its wave and phase belong together. Its `phase` output gives that phase to anything.
 
 | To get a phase at | Use |
 |---|---|

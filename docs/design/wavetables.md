@@ -49,7 +49,7 @@ How a wavetable is held, made ready, and read without aliasing, by the Wavetable
 The LFO's `shape` gains a sixth choice, 5 Wavetable, after Square.
 
 - With it come a `table` slot and a `position` knob, as on the oscillator, with the same smoothing. The slot keeps its table when another shape is chosen.
-- The LFO's phase stays its own: Free or Synced, with bar phase as the input's default. It has no own phase in the sense of ADR-0042.
+- The LFO's phase stays its own: Free or Synced while `phase` is unplugged, with bar phase as the input's default. A cable drives it in either mode ([ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md)). It has no own phase in the sense of ADR-0042.
 - `out90` reads the same table at `fract(p + 0.25)`, as for the other shapes.
 - It uses the same reader and the same level pick as the oscillator. At LFO rates that is level 0 almost always, so the table plays as stored. From about 17 Hz at 48 kHz it blends in level 1, and at 50 Hz it reads levels 3 and 4.
 - A loaded table plays as stored, so it can pass 1. The built-in tables peak at 1 at level 0, which is what an LFO reads.

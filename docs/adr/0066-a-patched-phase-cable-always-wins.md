@@ -4,7 +4,8 @@
 - **Date:** 2026-12-04
 - **Decided by:** Brylie, in [#707](https://github.com/brylie/LoomDSP/issues/707#issuecomment-7402551671) (2026-12-04): "a patched phase cable always wins. On a module with a source mode (LFO, Euclidean rhythm, multi-lane sequencer), a cable in the phase input drives the module, whatever the mode says."
 - **Related requirements:** FR-LIB-01, FR-LIB-14
-- **Refines:** [ADR-0042](0042-unpatched-phase-inputs-are-wired-for-the-player.md) and [ADR-0043](0043-unpatched-means-normalled.md). It adds the source-mode inputs to ADR-0043's switched inputs, and corrects ADR-0042's Prior art.
+- **Refines:** [ADR-0043](0043-unpatched-means-normalled.md). It adds the source-mode inputs to ADR-0043's switched inputs.
+- **Supersedes:** [ADR-0042](0042-unpatched-phase-inputs-are-wired-for-the-player.md) in part: in Prior art, the words "Its manual does not say whether a cable into an oscillator's phase input replaces or adds to the oscillator's phase; one oscillator's phase input has a 0 to 800 % amount, which suggests it adds." Everything else in ADR-0042 still holds.
 - **Specification:** [M1 modules, LFO](../design/p1-modules.md#lfo-mt-mod-01), [P2 modules, Euclidean rhythm](../design/p2-modules.md#euclidean-rhythm-mt-gate-02) and Multi-lane sequencer, [Clock and transport, Default inputs](../design/clock.md#default-inputs)
 - **Explainer:** [Normals](../learn/normals.md#inputs-that-switch), [Euclidean rhythms](../learn/euclidean-rhythms.md)
 
