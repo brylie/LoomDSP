@@ -70,7 +70,7 @@ A cubic still dulls a harmonic that has few samples per cycle. In a row of 2,048
 
 - **Memory.** A full table of 256 frames of 2,048 samples is 2.1 MB. Its levels take 23 MB more. A patch's [limits](../design/module-data.md#limits) count them with the memory of the originals. That memory has room for about 40 full tables, but the limit on the size of a patch's audio files is usually reached first.
 - **Time.** The levels are built when a table loads, off the audio thread, in well under a second. Until they are ready, the old table keeps playing, and then the new one fades in over 5 ms. A render that runs faster than real time builds them first, so its output never depends on how fast the computer is.
-- **Low notes alias more.** To save memory, the levels for low notes have few samples per cycle of their top harmonics. Below about 66 Hz at 48 kHz, a frame full of loud high harmonics can alias at -14 to -18 dB in the deepest bass. A frame like a saw, whose harmonics get quieter as they go up, stays below -71 dB. Longer levels would fix it for about 6 MB more per table.
+- **Low notes alias more.** To save memory, the levels for low notes have few samples per cycle of their top harmonics. Below about 66 Hz at 48 kHz, a frame full of loud high harmonics can alias at -14 to -18 dB in the deepest bass. A frame like a saw, whose harmonics get quieter as they go up, stays below -71 dB. Longer levels would lower it, for about 6 MB more per table.
 - **The slowest notes.** Below about 17 Hz at 48 kHz, the reader plays level 0, the frame as stored. That is what lets a frame read back exactly, sample for sample. At those pitches a frame is mostly an LFO, and the dulled top harmonics (above) do not matter much.
 
 ## The frame length

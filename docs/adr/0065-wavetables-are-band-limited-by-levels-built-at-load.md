@@ -37,7 +37,7 @@ The limit must also hold:
 
 1. **Every level at full length.** This is the cleanest, and costs 18 extra frames for each frame at half-octave spacing.
 2. **16 samples for each cycle of the top harmonic,** in a power of two from 64 to 2,048. This costs 9 extra frames.
-3. **The same rule, up to 4,096 for the levels whose top is 256 or less,** with the higher levels at 2,048. This costs 11 extra frames.
+3. **The same rule, from 128 samples, and up to 4,096 for the levels whose top is 256 or less,** with the higher levels at 2,048. This costs 11.06 extra frames.
 
 **When the levels are built.**
 
@@ -57,21 +57,23 @@ Option 2 (levels per pitch range), spacing option 2 (half an octave), length opt
 
 *Why half an octave:* with octave spacing, a saw at middle C loses up to 6 dB in its top octave, and the loss moves as the pitch moves. That is a tone control nobody asked for. Half an octave keeps the top band within 1.5 dB up to 12.7 kHz at 48 kHz, for less memory than a third of an octave.
 
-*Why these lengths:* they meet the criteria below at 23 MB for a full table, near the 24 MB that was set as the budget. Every level at full length costs 38 MB and gains nothing that can be heard above 70 Hz.
+*Why at least 128:* with 64, the level whose top is harmonic 4 has only 16 samples per cycle of it, and a saw read there reached -76.2 dB, near its criterion. 128 samples move it to -95 dB, for 0.2 MB more per full table.
+
+*Why these lengths:* they meet the criteria below at 23.2 MB for a full table, near the 24 MB that was set as the budget. Every level at full length costs 38 MB and gains nothing that can be heard above 70 Hz.
 
 **Not taken, and why:**
 
 - **Levels a third of an octave apart** keep the top band within 1.5 dB up to 0.327 of the sample rate, for about 35 MB per full table. Half an octave already reaches 12.7 kHz at 48 kHz.
-- **Levels 1 to 3 at 4,096 samples** would lower the aliasing of low notes (below) for about 6 MB more per full table. A later version can take it without changing a patch, as the levels are never saved.
+- **Levels 1 to 3 at 4,096 samples** would lower the aliasing of low notes (below) for about 6 MB more per full table. In the model, a frame with full-band content then aliased at -24 dB at 20.5 Hz, -38 dB at 26 Hz, and -56 dB at 50 Hz, against -16, -18, and -36 dB with the lengths chosen. A later version can take it without changing a patch, as the levels are never saved.
 
 ## Consequences
 
 **What is measured.** These numbers come from a model of the reader, and the specification's acceptance criteria test them in the code. A step is the part of a cycle that the phase moves in one sample.
 
 - **Aliasing,** relative to the fundamental, from 0 to 20 kHz:
-  - A saw frame (harmonics at 1/h) stays below -78 dB from a step of 1/1,680 (28.6 Hz at 48 kHz). At every step, the worst is -71.6 dB.
+  - A saw frame (harmonics at 1/h) stays below -78 dB from a step of 1/1,680 (28.6 Hz at 48 kHz) up to 10 kHz. At every step, the worst is -71.6 dB.
   - A frame with all 1,023 harmonics equal, which is the hardest case, stays below -64 dB from a step of 1/724 (66 Hz at 48 kHz, 61 Hz at 44.1 kHz).
-- **Low notes alias more.** Below a step of 1/724, levels 1 to 3 have only 2.8 to 5.7 samples per cycle of their top harmonic. A frame with full-band content then aliases at -14 to -18 dB near 20 to 26 Hz (about MIDI notes 15 to 20), and at up to -40 dB by 56 Hz. A frame like a saw stays below -71.6 dB. This is the cost of the 25 MB budget, and the option of levels 1 to 3 at 4,096 above would fix it.
+- **Low notes alias more.** Below a step of 1/724, levels 1 to 3 have only 2.8 to 5.7 samples per cycle of their top harmonic. A frame with full-band content then aliases at -14 to -18 dB near 20 to 26 Hz (about MIDI notes 15 to 20), and at up to -40 dB by 56 Hz. A frame like a saw stays below -71.6 dB. This is the cost of the 25 MB budget. Levels 1 to 3 at 4,096, above, would lower it.
 - **The loss in the top band.** From the blend alone, the dip reaches 1.5 dB at 0.264 of the sample rate, 3 dB at 0.277, and 6 dB at 0.297. Every harmonic up to 0.26 of the sample rate plays within 1.0 dB from a step of 1/1,396 (34 Hz at 48 kHz), and within 1.5 dB from a step of 1/1,975. Two causes add up: the strict blend, and the cubic, which droops a harmonic that has few samples per cycle in its level.
 - **The slowest pitches.** Below a step of 1/2,897 of a cycle (16.6 Hz at 48 kHz), level 0 plays alone. The cubic plays its harmonic 1,023 6.1 dB down, and harmonic 724 1.9 dB down. A frame whose end does not meet its start clicks there once per cycle. Every higher level is band-limited, so the click is gone from a step of 1/2,048.
 - **A jump in the phase,** as from hard sync, gives one sample with a large step. That sample reads a high level, which holds only the first few harmonics. Hard sync is not band-limited.
@@ -80,7 +82,7 @@ Option 2 (levels per pitch range), spacing option 2 (half an octave), length opt
 
 **Resizing loses one harmonic.** A frame whose length is not 2,048 loses the harmonic at its own Nyquist bin, whose phase that length cannot tell.
 
-**Memory.** For each frame of 2,048, the levels take 10.97 more frames of 2,048. A frame of any other length also needs level 0 as a copy, so 11.97. For a full table of 256 frames, that is 23.0 MB, or 25.1 MB, beside the original. The levels do not depend on the engine's rate, so they count with the memory of the originals, and are refused when audio is added past that limit (ADR-0064). Every patch within the limits still plays whole at the lowest rate of its audio.
+**Memory.** For each frame of 2,048, the levels take 11.06 more frames of 2,048. A frame of any other length also needs level 0 as a copy, so 12.06. For a full table of 256 frames, that is 23.2 MB, or 25.3 MB, beside the original. The levels do not depend on the engine's rate, so they count with the memory of the originals, and are refused when audio is added past that limit (ADR-0064). Every patch within the limits still plays whole at the lowest rate of its audio.
 
 **Time.** A loaded table is playable only once its levels are built. The old table, or the default, plays until then, and the new one fades in over 5 ms. A host that does not run in real time, such as `loom render` and the tests, builds every level before the first block, so a render never depends on timing.
 

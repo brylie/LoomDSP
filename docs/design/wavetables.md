@@ -79,7 +79,7 @@ A file holds no mark that says how long its frames are, so the player says it. T
 - **The default** is One cycle for a file shorter than 2,048 samples, and 2,048 for any other.
 - **Only choices that hold at least one frame** of the file are in the list. One cycle is in the list for a file of 2 to 65,536 samples.
 - **A change** builds the table again from the original, and is one undo step: **set frame length of Wavetable**. *Why:* a wrong length plays an octave off, or a sub-octave, with nothing to warn. The player can hear that and fix it in one step.
-- **The patch stores the length with the file:** `Buffer(file: "Song.audio/a-6-table.1.flac", frame_length: Some(1024))`. Loading uses that length, not one that the slot declares. A length outside 2 to 65,536, or longer than the file, is [cut to fit](module-data.md#in-the-patch-file) as the default for that file, with a message.
+- **The patch stores the length with the file:** `Buffer(file: "Song.audio/a-6-table.1.flac", frame_length: Some(1024))`. Loading uses that length, not one that the slot declares. When the patch names no length, it is 2,048. A length outside 2 to 65,536, or longer than the file, makes it a file that [cannot be read](module-data.md#the-look): the slot plays Basic, and its row says `Could not read`.
 - **The original is kept as it was loaded** ([ADR-0060](../adr/0060-loaded-audio-keeps-its-original.md)). Only the levels are made at 2,048 (rule 4).
 
 ### In the inspector
@@ -116,9 +116,9 @@ A file holds no mark that says how long its frames are, so the player says it. T
    | Level | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 |
    |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
    | Top harmonic | 1,024 | 724 | 512 | 362 | 256 | 181 | 128 | 90 | 64 | 45 | 32 | 22 | 16 | 11 | 8 | 5 | 4 | 2 | 1 |
-   | Samples | 2,048 | 2,048 | 2,048 | 2,048 | 4,096 | 4,096 | 2,048 | 2,048 | 1,024 | 1,024 | 512 | 512 | 256 | 256 | 128 | 128 | 64 | 64 | 64 |
+   | Samples | 2,048 | 2,048 | 2,048 | 2,048 | 4,096 | 4,096 | 2,048 | 2,048 | 1,024 | 1,024 | 512 | 512 | 256 | 256 | 128 | 128 | 128 | 128 | 128 |
 
-   - The tops are half an octave apart, rounded down. The lengths give 16 samples for each cycle of a level's top harmonic, as a power of two from 64 to 4,096, and at most 2,048 for a top above 256.
+   - The tops are half an octave apart, rounded down. The lengths give 16 samples for each cycle of a level's top harmonic, as a power of two from 128 to 4,096, and at most 2,048 for a top above 256.
    - *Why:* see ADR-0065.
 6. **Level 0 is the frame as stored,** when the frame has 2,048 samples, and shares its memory. For any other length it is the resized frame of rule 4.
 7. **Every level keeps the frame's mean** (harmonic 0). *Why:* the table plays as stored, DC included, and a mean that changed between levels would step as they blend.
@@ -165,11 +165,11 @@ A file holds no mark that says how long its frames are, so the player says it. T
 
 23. **A table plays as stored.** Nothing scales it, and no DC is removed. *Why:* the player hears what they loaded, and DC can mean something to the LFO. [Output safety](output-safety.md) blocks DC at the speaker, and cables are never clipped.
 24. **The slowest pitches play level 0 alone,** below a step of 1/2,897 of a cycle (16.6 Hz at 48 kHz). The cubic then plays harmonic 1,023 of the frame 6.1 dB down, and harmonic 724 1.9 dB down. A frame whose end does not meet its start clicks once per cycle there. Every higher level is band-limited, so the click is gone from a step of 1/2,048. *Why accepted:* level 0 is what makes the read-back exact, and at those pitches a frame is mostly an LFO.
-25. **Low notes alias more than high ones.** Below a step of 1/724 of a cycle (66 Hz at 48 kHz), levels 1 to 3 have only 2.8 to 5.7 samples per cycle of their top harmonic. A frame with full-band content then aliases at -14 to -18 dB near 20 to 26 Hz (about MIDI notes 15 to 20), and at up to -40 dB by 56 Hz. A frame like a saw, whose harmonics fall as `1/h`, stays below -71.6 dB at every step. *Why accepted:* it is the cost of the memory budget ([ADR-0065](../adr/0065-wavetables-are-band-limited-by-levels-built-at-load.md)). Levels 1 to 3 at 4,096 samples would fix it for about 6 MB more per full table, and a later version can take that without changing a patch.
+25. **Low notes alias more than high ones.** Below a step of 1/724 of a cycle (66 Hz at 48 kHz), levels 1 to 3 have only 2.8 to 5.7 samples per cycle of their top harmonic. A frame with full-band content then aliases at -14 to -18 dB near 20 to 26 Hz (about MIDI notes 15 to 20), and at up to -40 dB by 56 Hz. A frame like a saw, whose harmonics fall as `1/h`, stays below -71.6 dB at every step. *Why accepted:* it is the cost of the memory budget ([ADR-0065](../adr/0065-wavetables-are-band-limited-by-levels-built-at-load.md)). Levels 1 to 3 at 4,096 samples would lower it, to -24 dB at 20.5 Hz and -38 dB at 26 Hz in the model, for about 6 MB more per full table. A later version can take that without changing a patch.
 
 ### Memory
 
-26. **The levels count with the memory of the originals** ([one count](module-data.md#one-count)): for each frame, 10.97 frames of 2,048 samples at 4 bytes each, or 11.97 when the frame is not 2,048 long. A full table of 256 frames of 2,048 takes 23.0 MB of levels beside its 2.1 MB original. *Why with the originals:* the levels do not depend on the engine's rate. Counted there, audio past the limit is refused when it is added ([ADR-0064](../adr/0064-audio-in-a-patch-has-hard-limits.md)), and every patch within the limits still plays whole.
+26. **The levels count with the memory of the originals** ([one count](module-data.md#one-count)): for each frame, 11.06 frames of 2,048 samples at 4 bytes each, or 12.06 when the frame is not 2,048 long. A full table of 256 frames of 2,048 takes 23.2 MB of levels beside its 2.1 MB original. *Why with the originals:* the levels do not depend on the engine's rate. Counted there, audio past the limit is refused when it is added ([ADR-0064](../adr/0064-audio-in-a-patch-has-hard-limits.md)), and every patch within the limits still plays whole.
 27. **A built-in table counts its levels once,** however many places play it, Basic too. It counts no file and no place.
 
 ## Determinism
@@ -187,7 +187,7 @@ The marks are those of the [DSP algorithms specification](dsp-algorithms.md#sour
 | Wavetables, levels per pitch range | D. C. Massie, "Wavetable Sampling Synthesis", in M. Kahrs and K. Brandenburg (eds.), *Applications of Digital Signal Processing to Audio and Acoustics*, Kluwer, 1998, chapter 9, pages 311 to 341 | Record | Publisher record, DOI 10.1007/0-306-47042-X_8. We found no open copy of the text. Tests check the aliasing |
 | Wavetables | R. Bristow-Johnson, "Wavetable Synthesis 101, A Fundamental Perspective", AES 101st Convention, 1996, paper 4400 | Record | The AES library record. We could not open the text. Background only |
 | The level pick, the strict blend, and the lengths | None | No citation | Levels per pitch range are a known method, and we found no text that states these rules and that we could open. The model measured them, and tests check the aliasing and the gain of the top harmonics |
-| Resizing a frame through its spectrum | J. O. Smith, *Mathematics of the Discrete Fourier Transform (DFT)*, second edition, W3K Publishing, 2007, ISBN 978-0-9745607-4-8 | Read | The Zero Padding page, which sets the Nyquist bin to 0 before padding, and the page on periodic interpolation. A test resizes a band-limited frame and back |
+| Resizing a frame through its spectrum | J. O. Smith, *Mathematics of the Discrete Fourier Transform (DFT)*, second edition, W3K Publishing, 2007, ISBN 978-0-9745607-4-8 | Read | The Zero Padding page, whose definition of zero padding requires the value at the Nyquist bin to be 0 for an even length, and the page "Periodic Interpolation (Spectral Zero Padding)", where zeros added to a spectrum interpolate a periodic signal in time. A test resizes a band-limited frame and back |
 | The FFT | J. W. Cooley and J. W. Tukey, "An Algorithm for the Machine Calculation of Complex Fourier Series", Mathematics of Computation 19(90), 1965, pages 297 to 301 | Record | Publisher record, DOI 10.1090/S0025-5718-1965-0178586-1. Tests compare it with a direct DFT |
 | The cubic | E. Catmull and R. Rom, as `DelayLine` cites | Record | As there |
 | The built-in formulas | None | First principles | The Fourier series of each shape. Tests compare each frame with its shape away from its edges |
@@ -200,7 +200,7 @@ A step is the part of a cycle that the phase moves in one sample. Aliasing is th
 - [ ] **A flat frame** (harmonics 1 to 1,023 all equal) aliases below -60 dB from a step of 1/720 up to 10 kHz.
 - [ ] **The top band:** from a step of 1/1,400, every harmonic up to 0.26 of the sample rate plays within 1.5 dB of its level in the frame. A dense sweep of the step checks it.
 - [ ] **A pitch sweep** has no jump: at every change of level pair, the weight reaches 1 on the last level of one pair exactly where the next pair starts at 0, so both sides play the same mix. A test checks the weight on both sides of each change.
-- [ ] **Read back bit for bit:** a frame of 2,048, with a held phase on each sample `n/2048` and with a step of 1/4,096, at a position on a whole frame, gives exactly the stored samples.
+- [ ] **Read back bit for bit:** a frame of 2,048, at a position on a whole frame, gives exactly the stored samples: with a held phase on each sample `n/2048`, and with a step of 1/4,096 on every second output, the ones whose phase lands on a sample.
 - [ ] **Block sizes 1, 77, and 512** give the same output, bit for bit, for the oscillator with its own phase, with a phase cable, with `position` modulated at audio rate, and for the LFO's Wavetable shape (`loom-test` harness).
 - [ ] **No allocation** in `process`, also while a table is swapped in and faded (`tests/no_alloc.rs`).
 - [ ] **The own phase:** the Wavetable oscillator moves with no cable (`tests/own_phase.rs`), and with a slot left empty it plays Basic's sine.
@@ -211,7 +211,7 @@ A step is the part of a cycle that the phase moves in one sample. Aliasing is th
 - [ ] **The built-in tables:** every frame has nothing at harmonic 1,024, peaks at 1 within 1e-6 at level 0, and rises through its middle at phase 0. More than 64 samples from its jumps and corners, each frame of Basic and of Pulse width is within 4e-3 of its shape, once scaled. The mean of every Pulse width frame is below 1e-9.
 - [ ] **A swap:** a new table fades in over 5 ms after its levels are built, with no step larger than the wave's own. While they are built, the old table plays.
 - [ ] **A render** with a loaded table gives the same bits however long the build takes (`loom render`, twice, with the build slowed in one run).
-- [ ] **Memory:** a table of 256 frames of 2,048 counts 2.1 MB for its original and 23.0 MB for its levels. One of 256 frames of 1,024 counts 1.05 MB and 25.1 MB. Audio that would pass the limit for originals is refused when it is added, with the words for memory.
+- [ ] **Memory:** a table of 256 frames of 2,048 counts 2.1 MB for its original and 23.2 MB for its levels. One of 256 frames of 1,024 counts 1.05 MB and 25.3 MB. Audio that would pass the limit for originals is refused when it is added, with the words for memory.
 - [ ] **Frame length:** a file of 1,500 samples loads as One cycle, and its list offers One cycle, 256, 512, and 1,024. A file of 64 × 1,024 samples loads as 32 frames of 2,048. Choosing 1,024 gives 64 frames, as one undo step, and the patch writes `frame_length: Some(1024)`.
 - [ ] **The patch file:** Basic is not written; Harmonics writes `Buffer(builtin: "harmonics")`; an unknown name keeps its text and plays Basic.
 - [ ] **The LFO:** shape 5 shows Position and the frames view, and the other shapes hide them. `out90` reads a quarter cycle ahead. Synced to the bar phase, it follows the transport.
