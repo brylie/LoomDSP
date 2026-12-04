@@ -484,6 +484,60 @@ fn the_member_control_has_its_caption() {
     assert!(find(&ui, "Which").is_some());
 }
 
+/// A range moves the value of every copy of a stack, and what a mapped MIDI
+/// control sends next lands at its place in it.
+#[test]
+fn a_range_reaches_every_copy() {
+    let text = patch(false).replacen(
+        r#"Metadata(name: "Voice"),"#,
+        r#"Metadata(name: "Voice"), mode: Stack, copies: 3,"#,
+        1,
+    );
+    assert!(text.contains("mode: Stack"), "{text}");
+    let mut ui = open(&text);
+    go_inside(&mut ui, 1);
+    turn_on(&mut ui);
+    pick(&mut ui, "Attack, knob");
+    let item = {
+        let session = &ui.app().session;
+        let item = session
+            .hierarchy
+            .item_range(session.controller.graph(), &session.level, "Attack");
+        item.expect("its range")
+    };
+    let values = |ui: &Ui| -> Vec<f32> {
+        let session = &ui.app().session;
+        let copies = session.hierarchy.copies_of(item.module).iter().map(|(copy, _)| *copy);
+        let of = |module: ModuleId| session.controller.graph().node(module).expect("a copy").params[item.index];
+        std::iter::once(item.module).chain(copies).map(of).collect()
+    };
+    let control = loom_core::MidiControl {
+        channel: 0,
+        controller: 20,
+    };
+    let app = ui.app_mut();
+    app.session
+        .controller
+        .map_midi(control, item.module, item.index)
+        .unwrap();
+    app.commit();
+    let midi = app.rig.midi.input.clone().expect("the idle engine's MIDI input");
+    let turn = |ui: &mut Ui, value: u8| {
+        let change = loom_core::MidiEvent::from_bytes(0, &[0xB0, 20, value]);
+        assert!(loom_host_desktop::send_midi(&midi, change));
+        ui.app_mut().process(128);
+    };
+    // The app has not read what was sent.
+    turn(&mut ui, 127);
+    let id = field(&ui, Row::High);
+    ui.a11y_set_value(&id, "0.5");
+    assert_eq!(values(&ui), [0.5; 3]);
+    assert_eq!(status(&ui), "Attack: 0.001 s to 0.500 s. The value moved to 0.500 s.");
+    turn(&mut ui, 0);
+    ui.send(Message::Midi);
+    assert_eq!(values(&ui), [0.0005; 3]);
+}
+
 /// A range leaves nothing of an outer one, so that is cleared, and Undo
 /// brings both back.
 #[test]

@@ -153,6 +153,8 @@ impl App {
         high: Option<f32>,
     ) -> Result<(), RangeRefusal> {
         self.close_slider_gesture();
+        // The value that plays, where a MIDI control moved it just now.
+        self.sync_midi_values();
         let session = &self.session;
         let (graph, level) = (session.controller.graph(), session.level.clone());
         let mut tried = session.hierarchy.clone();
