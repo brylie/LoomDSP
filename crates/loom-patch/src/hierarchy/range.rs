@@ -76,7 +76,11 @@ impl ClearedRange {
 }
 
 impl ItemRange {
-    /// The range the surface control spans by this level and those inside.
+    /// The range this level sets, or else the ends it stands for: what the
+    /// Low and High fields show and edit. It is not always what the control
+    /// spans. If this level sets 100 to 500 Hz and a level further in sets
+    /// 200 to 2000 Hz, the control spans 200 to 500 Hz. For that span, use
+    /// [`Hierarchy::exposed_range`].
     pub fn span(&self) -> (f32, f32) {
         self.range.unwrap_or(self.ends)
     }
