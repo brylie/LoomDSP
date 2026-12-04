@@ -213,8 +213,8 @@ pub(crate) struct Edits {
     /// Parameters this app set during the edit in progress. A change on a
     /// mapped parameter is part of the step only if it is listed here.
     touched: BTreeSet<(u32, usize)>,
-    /// The exposed item that the edit in progress renamed.
-    renamed: Option<undo::Renamed>,
+    /// The exposed items that the edit in progress renamed, in order.
+    renamed: Vec<undo::Renamed>,
     /// The undo group of arrow-key edits.
     arrow: ArrowGroup,
     /// The undo group of a screen reader's edits.
@@ -293,7 +293,7 @@ impl Edits {
         if self.pending.is_none() && !self.history_off {
             self.pending = Some(now());
             self.touched.clear();
-            self.renamed = None;
+            self.renamed.clear();
         }
     }
 
@@ -304,7 +304,7 @@ impl Edits {
 
     /// Notes that the edit in progress renamed this exposed item.
     pub(crate) fn note_renamed(&mut self, renamed: undo::Renamed) {
-        self.renamed = Some(renamed);
+        self.renamed.push(renamed);
     }
 
     /// Ends the recording and adds a step, named `name` if given, if the
@@ -318,7 +318,7 @@ impl Edits {
             if let Some(name) = name {
                 step.rename(name);
             }
-            step.note_renamed(self.renamed.take());
+            step.note_renamed(std::mem::take(&mut self.renamed));
             self.history.push(step);
         }
         self.touched.clear();
@@ -362,7 +362,7 @@ impl Edits {
         } else {
             self.pending = None;
             self.touched.clear();
-            self.renamed = None;
+            self.renamed.clear();
             self.history.clear();
             self.history_off = true;
         }

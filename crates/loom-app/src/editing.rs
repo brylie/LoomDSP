@@ -522,9 +522,8 @@ impl App {
                     self.session.edits.history.forget_saved();
                 }
                 // Before anything is read again by its name.
-                if let Some(renamed) = step.renamed() {
-                    let (from, to) = renamed.sides(forward);
-                    self.follow_rename(&renamed.level, from, to);
+                for (level, from, to) in step.renames(forward) {
+                    self.follow_rename(level, from, to);
                 }
                 // The level the edit was made on is shown first, so the
                 // player sees what was undone (sub-patches.md, Undo across

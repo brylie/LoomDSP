@@ -73,8 +73,43 @@ fn a_rename_keeps_the_selection_and_the_focus() {
         assert_eq!(selected(&ui), [item.as_str()]);
         assert_eq!(focused(&mut ui), item);
         assert!(id_of(&ui, &item).to_string().ends_with(name), "the id has the name");
+        // Its option in the list box has the new name, at the same place.
+        let id = id_of(&ui, &item);
+        let tree = ui.a11y_tree();
+        let option = tree.node_by_id(&id);
+        assert_eq!(
+            (option.role(), option.name()),
+            (Role::ListBoxOption, Some(item.as_str()))
+        );
+        assert_eq!((option.position_in_set(), option.is_selected()), (Some(1), true));
     }
     assert_eq!(steps(&ui), before + 1);
+}
+
+/// Two renames in one step are both followed by Undo, the last one first, and
+/// by Redo.
+#[test]
+fn undo_follows_two_renames_of_one_step() {
+    let mut ui = arranged();
+    tab_to(&mut ui, "Cutoff, knob");
+    pick(&mut ui, "Cutoff, knob");
+    let before = steps(&ui);
+    ui.app_mut().session.edits.start_gesture();
+    for (from, to) in [("Cutoff", "Tone"), ("Tone", "Colour"), ("Resonance", "Cutoff")] {
+        rename(&mut ui, from, to);
+    }
+    ui.app_mut().end_gesture();
+    let _ = ui.redraw();
+    assert_eq!(steps(&ui), before + 1);
+    for (message, item) in [
+        (Message::Undo, "Cutoff, knob"),
+        (Message::Redo, "Colour, knob"),
+        (Message::Undo, "Cutoff, knob"),
+    ] {
+        history(&mut ui, message);
+        assert_eq!(selected(&ui), [item]);
+        assert_eq!(focused(&mut ui), item);
+    }
 }
 
 /// In Play the keys stay on the control, also through Undo, where a control

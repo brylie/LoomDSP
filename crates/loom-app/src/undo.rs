@@ -263,8 +263,8 @@ pub struct Step {
     /// The level the edit was made on, which undo and redo show
     /// (sub-patches.md, Undo across levels).
     level: ModulePath,
-    /// The exposed item that it renamed.
-    renamed: Option<Renamed>,
+    /// The exposed items that it renamed, in order.
+    renamed: Vec<Renamed>,
     /// The audio the step holds, each load once.
     audio: Vec<std::sync::Arc<Buffer>>,
     /// What was dropped for memory that the step needs.
@@ -283,14 +283,24 @@ impl Step {
         self.name = name;
     }
 
-    /// Says which exposed item the step renamed.
-    pub fn note_renamed(&mut self, renamed: Option<Renamed>) {
+    /// Says which exposed items the step renamed, in order.
+    pub fn note_renamed(&mut self, renamed: Vec<Renamed>) {
         self.renamed = renamed;
     }
 
-    /// The exposed item that the step renamed.
-    pub fn renamed(&self) -> Option<&Renamed> {
-        self.renamed.as_ref()
+    /// The names that the step changes when it runs this way, in order: the
+    /// surface's level, the name there is, and the name it has then.
+    pub fn renames(&self, forward: bool) -> Vec<(&ModulePath, &str, &str)> {
+        let mut renames: Vec<_> = (self.renamed.iter())
+            .map(|renamed| {
+                let (from, to) = renamed.sides(forward);
+                (&renamed.level, from, to)
+            })
+            .collect();
+        if !forward {
+            renames.reverse();
+        }
+        renames
     }
 
     /// The tiles the step touched: modules whose state changed, instance
@@ -378,7 +388,7 @@ pub fn diff(before: &Snapshot, after: &Snapshot, touched: &BTreeSet<(u32, usize)
         layouts: BTreeMap::new(),
         moved: BTreeSet::new(),
         level: before.level.clone(),
-        renamed: None,
+        renamed: Vec::new(),
         audio: Vec::new(),
         lost: audio::Lost::default(),
     };
