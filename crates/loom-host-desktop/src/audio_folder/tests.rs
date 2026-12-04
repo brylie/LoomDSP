@@ -709,6 +709,36 @@ fn each_reason_is_the_real_one() {
     );
 }
 
+/// A save counts a file in another folder that it still names, also when its store never
+/// looked at that file, as for a save to the library. Such a file is measured on disk.
+#[test]
+fn a_save_counts_a_file_it_never_looked_at() {
+    let (dir, path) = home("Song.ron");
+    fs::create_dir(dir.path().join("Song.audio")).unwrap();
+    fs::write(dir.path().join("Song.audio/a.flac"), [0_u8; 1_000]).unwrap();
+    // The name is in this text twice, so it cannot be changed, and the copy keeps it.
+    fs::write(
+        &path,
+        "Patch(version: 1, modules: [(id: 6, kind: \"test.data@1\"), (id: 7, kind: \"future.thing@1\", \
+         data: {\"x\": Buffer(was: \"Song.audio/a.flac\", file: \"Song.audio/a.flac\")})])",
+    )
+    .unwrap();
+    let mut opened = open_in(&mut AudioStore::default(), &path);
+    let new = song(&audio(0.1)).modules[0].data.remove("audio").unwrap();
+    opened.modules[0].data.insert("audio".into(), new);
+    let copy = dir.path().join("Copy.ron");
+    // A store with no looks, and room for the file it does not own, but no more.
+    let mut store = AudioStore::default();
+    store.limits.files = 1_000;
+    let ready = made(&mut store, &opened, &copy).unwrap();
+    let refused = store.save_ready(opened.clone(), &copy, ready, write(&copy));
+    assert!(matches!(refused, Err(PatchFileError::AudioTooLarge)), "{refused:?}");
+    assert!(!copy.exists());
+    store.limits.files = 100_000;
+    let saved = save(&mut store, &opened, &copy);
+    assert_eq!(saved.left_behind.len(), 1);
+}
+
 /// Something other than a folder in the folder's place refuses the save before
 /// anything is written: a file, or a link to another folder.
 #[test]

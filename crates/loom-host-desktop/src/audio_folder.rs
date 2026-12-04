@@ -1047,7 +1047,13 @@ impl Saving<'_> {
             let own = self.store.owned.get(&path).filter(|_| folder == self.own);
             let size = match (own, base) {
                 (Some(stamp), _) => stamp.size(),
-                (None, Some(base)) => self.store.looks.get(&base, &file).size(),
+                // A store that never looked at it, as a save to the library, measures it.
+                (None, Some(base)) => match self.store.looks.get(&base, &file) {
+                    audio_file::Seen::Not { size: 0, .. } => open_named(&base, &file)
+                        .and_then(|(_, opened)| Ok(opened.metadata()?.len()))
+                        .unwrap_or(0),
+                    seen => seen.size(),
+                },
                 // After a restore, not all of its files are owned.
                 (None, None) => known.and_then(|audio| self.store.on_disk(audio, &path)).map_or_else(
                     || Stamp::at(&path).map_or(0, |stamp| stamp.size()),

@@ -264,7 +264,10 @@ fn unread_files_are_copied_by_the_work() {
     let modules = [(6, "a.flac"), (7, "b.flac"), (8, "gone.flac")].map(|(id, file)| module(id, file));
     let mut song = patch(&format!("modules: [{}]", modules.join(", ")), &[]);
     song.set_data_base(dir.path());
-    let saved = save(&mut AudioStore::default(), &song, &path);
+    // The large file still counts where it is, so the store has room for it.
+    let mut store = AudioStore::default();
+    store.limits.files = 2 * MAX_COPY;
+    let saved = save(&mut store, &song, &path);
     assert_eq!(names(&dir.path().join("Song.audio")), ["a-6-audio.1.flac"]);
     assert_eq!(saved.left_behind.len(), 1);
     assert_eq!(saved.left_behind[0].reason, LeftReason::TooLarge);
