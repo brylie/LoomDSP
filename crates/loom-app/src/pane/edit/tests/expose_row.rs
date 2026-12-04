@@ -203,6 +203,14 @@ fn a_display_row_dropped_on_the_pane_is_exposed() {
     );
 }
 
+/// What has the focus: the Panel button, which [`open`] pressed. A real
+/// focus stop, so a test sees whether a press moves it.
+fn focus_before(ui: &mut Ui) -> UiId {
+    let focus = ui.a11y_tree().focused().ui_id().cloned().expect("a focus");
+    assert_eq!(focus, crate::pane::button_id(), "the Panel button has the focus");
+    focus
+}
+
 /// A press and a release on a label with no move is no drag: nothing is
 /// exposed, nothing is said, and the focus stays where it was.
 #[test]
@@ -211,7 +219,7 @@ fn a_click_on_a_label_is_no_drag() {
     select(&mut ui, BUTTON);
     let (name, label) = free_param(&ui, BUTTON);
     let (steps_before, status_before) = (steps(&ui), status(&ui));
-    let focus = ui.a11y_tree().focused().ui_id().cloned();
+    let focus = focus_before(&mut ui);
     let at = centre(&mut ui, &param_label(BUTTON, name));
     ui.move_to(at);
     ui.press();
@@ -222,7 +230,7 @@ fn a_click_on_a_label_is_no_drag() {
     assert_eq!(steps(&ui), steps_before);
     assert_eq!(status(&ui), status_before);
     assert!(ui.app().session.pane.expose.is_none(), "no drag");
-    assert_eq!(ui.a11y_tree().focused().ui_id().cloned(), focus);
+    assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&focus));
 }
 
 /// While a row is dragged over the pane the ghost is at the pointer and
@@ -316,12 +324,12 @@ fn a_play_drop_from_a_row_moves_no_focus() {
     let mut ui = open(&patch(false));
     select(&mut ui, BUTTON);
     let (name, label) = free_param(&ui, BUTTON);
-    let focus = ui.a11y_tree().focused().ui_id().cloned();
+    let focus = focus_before(&mut ui);
     let from = centre(&mut ui, &param_label(BUTTON, name));
     let to = in_pane(&mut ui, (1.0, 1.0));
     row_drag(&mut ui, from, to);
     assert!(on_panel(&ui, label).is_some(), "{label} is exposed");
-    assert_eq!(ui.a11y_tree().focused().ui_id().cloned(), focus);
+    assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&focus));
 }
 
 /// In Edit the new widget is selected and focused, as from a tile.
