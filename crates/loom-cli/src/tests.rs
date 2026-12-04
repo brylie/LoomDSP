@@ -365,3 +365,41 @@ fn every_physical_midi_port_owns_its_notes() {
     keyboards[1].receive(&[0x80, 60, 0]);
     assert_eq!(gate(), 0.0);
 }
+
+/// A run with `--large-audio` says which modules are silent, as their audio has no room at
+/// its rate. Without the flag it is refused.
+#[test]
+fn a_run_says_what_is_silent() {
+    let temp = TempDir::new("cli-silent");
+    let dir = temp.path();
+    std::fs::create_dir(dir.join("big.audio")).unwrap();
+    let format = loom_codecs::flac::Format {
+        sample_rate: 8_000,
+        channels: 2,
+        bits: 16,
+    };
+    let mut writer = loom_codecs::flac::Writer::new(format).unwrap();
+    writer.write(&[&[0; 16_000], &[0; 16_000]]).unwrap();
+    std::fs::write(dir.join("big.audio/a.flac"), writer.finish().unwrap()).unwrap();
+    // One file. At 192 kHz its two seconds take 3 MB in each place.
+    let module =
+        |id| format!("(id: {id}, kind: \"test.data@1\", data: {{\"audio\": Buffer(file: \"big.audio/a.flac\")}})");
+    let modules: Vec<String> = (1..=400).map(module).collect();
+    let path = dir.join("big.ron");
+    let text = format!("Patch(version: 1, modules: [{}])", modules.join(", "));
+    std::fs::write(&path, text).unwrap();
+    let registry = || {
+        let mut registry = loom_modules::registry();
+        let modules = Arc::get_mut(&mut registry).unwrap();
+        loom_modules::test_modules::register(modules).unwrap();
+        registry
+    };
+    let config = || EngineConfig::with_sample_rate(192_000.0);
+    let mut source = source(&path);
+    let refused = load_with(registry(), &source, config()).err().unwrap().to_string();
+    assert!(refused.contains("1 file would be silent at 192 kHz"), "{refused}");
+    source.large.large_audio = true;
+    let (_, lines) = load_with(registry(), &source, config()).unwrap();
+    let silent = "warning: Could not convert the audio of \"Test Data\" for 192 kHz";
+    assert!(lines.iter().any(|line| line.starts_with(silent)), "{lines:?}");
+}

@@ -269,11 +269,23 @@ fn main() -> ExitCode {
 
 /// Prepares the patch for all CLI playback paths and reports the chosen definitions.
 fn load_engine(source: &PatchArgs, config: EngineConfig) -> Result<PreparedPatch> {
+    let (loaded, lines) = load_with(loom_modules::registry(), source, config)?;
+    for line in lines {
+        eprintln!("{line}");
+    }
+    Ok(loaded)
+}
+
+/// [`load_engine`] with the modules of `registry`, and the lines that report on it.
+fn load_with(
+    registry: Arc<Registry>,
+    source: &PatchArgs,
+    config: EngineConfig,
+) -> Result<(PreparedPatch, Vec<String>)> {
     let path = &source.patch;
     let root = source.library.clone();
     let library = root.map(|root| FolderLibrary { root });
     let library = library.as_ref().map(|folder| folder as &dyn Library);
-    let registry = loom_modules::registry();
     // No time limit: a pipe or a link is refused without waiting.
     let looked = ReadPatch::file(path, library)?.look_now();
     let consent = source.large.consent();
@@ -283,17 +295,17 @@ fn load_engine(source: &PatchArgs, config: EngineConfig) -> Result<PreparedPatch
         refused.line(&file)
     })?;
     let (mut loaded, store) = opening.prepare(registry, config)?;
-    for note in &loaded.notes {
+    let notes = loaded.notes.iter().map(|note| {
         let level = match note.level() {
             loom_patch::LoadLevel::Warning => "warning",
             loom_patch::LoadLevel::Note => "note",
         };
-        eprintln!("{level}: {note}");
-    }
-    for text in store.load_all(&mut loaded.parts.controller, &loaded.hierarchy) {
-        eprintln!("warning: {text}");
-    }
-    Ok(loaded)
+        format!("{level}: {note}")
+    });
+    let mut lines: Vec<String> = notes.collect();
+    let texts = store.load_all(&mut loaded.parts.controller, &loaded.hierarchy);
+    lines.extend(texts.iter().map(|text| format!("warning: {text}")));
+    Ok((loaded, lines))
 }
 
 fn modules(verbose: bool) -> Result<ExitCode> {

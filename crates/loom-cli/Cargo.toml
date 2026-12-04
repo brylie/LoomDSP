@@ -31,7 +31,9 @@ loom-analysis.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+loom-modules = { workspace = true, features = ["test-modules"] }
 hound.workspace = true
+loom-codecs.workspace = true
 loom-test.workspace = true
 
 [[test]]
