@@ -960,6 +960,16 @@ impl CanvasModel<'_> {
                 regular,
             ));
         }
+        // The hover text ends with how to expose it, while the pane is
+        // open (panels.md, Expose by drag, How a player finds it).
+        if let Some(tip) = self.expose_tip_for(target) {
+            lines.push(line(
+                tip,
+                self.style.canvas.hover.text,
+                self.style.surfaces.text_dim,
+                regular,
+            ));
+        }
         let line_gap = self.style.canvas.hover.line_gap;
         let width = lines.iter().map(|line| line.2.width).fold(0.0, f32::max);
         let height = lines.iter().map(|line| line.2.height).sum::<f32>() + line_gap * (lines.len() - 1) as f32;

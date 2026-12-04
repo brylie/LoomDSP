@@ -945,6 +945,7 @@ impl App {
             .overview(self.map_view())
             .centre_request(self.session.outline.centre.0, self.session.outline.centre.1)
             .expose_tip(self.pane_open.then_some(crate::pane::edit::expose::EXPOSE_TIP))
+            .expose_check(|module, widgets| self.shows_expose_tip(module, widgets))
             .animate(self.animating);
         if let Some(still) = self.still {
             model = model.still(still);

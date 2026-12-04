@@ -1615,3 +1615,30 @@ fn a_drag_with_the_shortcut_key_on_a_handle_exposes_its_twins() {
         assert!(dropped, "{events:?}");
     }
 }
+
+/// A face away from its handles takes no drag with the key, so its hover
+/// text gets no expose tip. A handle, which a drag with the key exposes
+/// through its twins, gets it (panels.md, Expose by drag, How a player
+/// finds it).
+#[test]
+fn a_handle_gets_the_expose_tip_and_the_face_does_not() {
+    const TIP: &str = "Cmd-drag to the panel to expose it.";
+    let scene = Scene::new(vec![face_module(vec![handle(1, Some(2))])], Vec::new());
+    let none = BTreeSet::new();
+    let model = CanvasModel::new(&scene, &none).expose_tip(Some(TIP));
+    assert_eq!(
+        model.expose_tip_for(crate::HoverTarget::Control(1, 0)),
+        None,
+        "the face"
+    );
+    assert_eq!(
+        model.expose_tip_for(crate::HoverTarget::Handle(1, 0, 0)),
+        Some(TIP),
+        "its handle"
+    );
+    assert_eq!(
+        model.expose_tip_for(crate::HoverTarget::Control(1, 1)),
+        Some(TIP),
+        "a knob"
+    );
+}

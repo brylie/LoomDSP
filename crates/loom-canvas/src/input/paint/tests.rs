@@ -778,3 +778,53 @@ fn a_snapshot_is_labelled_with_its_age_while_motion_is_reduced() {
     let texts = painted(&reduced, &hovered).texts().join("|");
     assert!(texts.contains(crate::Trace::REDUCED_MOTION), "{texts}");
 }
+
+/// The texts of the hover text's layer, in the order painted.
+fn hover_lines(model: &CanvasModel<'_>, centre: Point) -> Vec<String> {
+    let input = still(
+        model,
+        Still {
+            pointer: Some(centre),
+            hover_text: true,
+            ..Still::default()
+        },
+    );
+    let recorder = painted(model, &input);
+    let start = (recorder.painted.iter())
+        .position(|piece| matches!(piece, Painted::Begin(_)))
+        .expect("hover text opens a layer");
+    (recorder.painted[start..].iter())
+        .take_while(|piece| !matches!(piece, Painted::End))
+        .filter_map(|piece| piece.as_text().map(str::to_owned))
+        .collect()
+}
+
+/// While the pane is open the hover text ends with how to expose the
+/// control. With the pane closed it has no such line, and where the app
+/// says a drag would expose nothing new it has none either (panels.md,
+/// Expose by drag, How a player finds it).
+#[test]
+fn the_hover_text_ends_with_the_expose_tip_where_a_drag_exposes() {
+    const TIP: &str = "Ctrl-drag to the panel to expose it.";
+    let scene = scene(vec![widget(WidgetViewKind::Knob { steps: 0 }, "gain")]);
+    let none = BTreeSet::new();
+    let centre = scene.module(1).unwrap().widget_bounds(0).unwrap().center();
+    let closed = hover_lines(&CanvasModel::new(&scene, &none), centre);
+    assert!(!closed.is_empty());
+    let with_tip = [closed.clone(), vec![TIP.to_string()]].concat();
+    let open = CanvasModel::new(&scene, &none).expose_tip(Some(TIP));
+    assert_eq!(hover_lines(&open, centre), with_tip, "the tip is the last line");
+    let asked = std::cell::Cell::new(None);
+    let says_yes = CanvasModel::new(&scene, &none)
+        .expose_tip(Some(TIP))
+        .expose_check(|module, widgets| {
+            asked.set(Some((module, widgets.to_vec())));
+            true
+        });
+    assert_eq!(hover_lines(&says_yes, centre), with_tip);
+    assert_eq!(asked.take(), Some((1, vec![0])), "asked about the knob");
+    let says_no = CanvasModel::new(&scene, &none)
+        .expose_tip(Some(TIP))
+        .expose_check(|_, _| false);
+    assert_eq!(hover_lines(&says_no, centre), closed);
+}

@@ -28,6 +28,16 @@ impl App {
         }
     }
 
+    /// True when a drag with the key from `widgets` of tile `module` would
+    /// expose something not on the panel yet: the hover text's expose tip
+    /// shows only there. A control that cannot be exposed gets no tip, so
+    /// the tip never promises a drag that only says no, and one exposed
+    /// already keeps its note alone (panels.md, Expose by drag, How a
+    /// player finds it).
+    pub(crate) fn shows_expose_tip(&self, module: u32, widgets: &[usize]) -> bool {
+        matches!(self.wanted(module, widgets), Wanted::Expose { .. })
+    }
+
     /// The grab hand while the hint shows, or `None` where the canvas
     /// decides.
     pub(crate) fn hint_cursor(&self) -> Option<Cursor> {

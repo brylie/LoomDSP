@@ -120,12 +120,19 @@ impl CanvasModel<'_> {
                 .map(|(module, widget, _)| (module, widget))
         };
         let target = under.map(|widget| (module, widget)).or_else(ring)?;
-        let kind = self.widget_kind(target.0, target.1)?;
-        let keeps_its_press = matches!(
-            kind,
-            WidgetViewKind::Face(_) | WidgetViewKind::Shape { .. } | WidgetViewKind::Note { .. }
-        );
-        (!keeps_its_press).then_some((target.0, vec![target.1]))
+        self.key_drags(target.0, target.1).then_some((target.0, vec![target.1]))
+    }
+
+    /// True for a widget that a press with the shortcut key drags to the
+    /// panel. A face away from its handles, a read-only shape, and a note
+    /// keep what a press does to them.
+    pub(super) fn key_drags(&self, module: u32, widget: usize) -> bool {
+        self.widget_kind(module, widget).is_some_and(|kind| {
+            !matches!(
+                kind,
+                WidgetViewKind::Face(_) | WidgetViewKind::Shape { .. } | WidgetViewKind::Note { .. }
+            )
+        })
     }
 
     /// The modulated knob whose range ring is under `world`, if any, on a

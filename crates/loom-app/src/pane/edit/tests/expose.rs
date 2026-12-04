@@ -2,9 +2,9 @@
 //! shortcut key onto the Panel pane (panels.md, Expose by drag).
 
 use super::*;
-use crate::pane::edit::expose::{CANCELLED, DropMarks, NOT_ADDED, OPEN_THE_PANEL};
+use crate::pane::edit::expose::{CANCELLED, DropMarks, EXPOSE_TIP, NOT_ADDED, OPEN_THE_PANEL};
 use crate::ui_test::announced::Listener;
-use loom_core::ModuleId;
+use loom_core::{ModuleId, WidgetKind};
 use loom_patch::ModulePath;
 use loom_patch::arrange::PanelPart;
 use loom_ui::paint::testing::Painted;
@@ -1117,4 +1117,83 @@ fn a_control_that_cannot_be_exposed_gets_no_hint() {
     ui.app_mut().refresh_expose_hint();
     assert_eq!(ui.app().alerts.expose_hint, None);
     assert_ne!(ui.runtime().cursor(), Some(Cursor::Grab));
+}
+
+/// A spectrum on the canvas: its widget is a face, which a drag with the
+/// key does not take.
+const SPECTRUM: u32 = 7;
+/// An XY scope on the canvas: a drag with the key takes it, but it cannot
+/// be exposed.
+const XY: u32 = 8;
+
+/// [`patch`] with a spectrum and an XY scope on the canvas, as modules
+/// [`SPECTRUM`] and [`XY`].
+fn with_displays() -> String {
+    patch(false).replacen(
+        r#"PatchModule(id: 2, kind: "loom.filter.svf@1","#,
+        r#"PatchModule(id: 7, kind: "loom.display.spectrum@1", position: Some((900.0, 300.0))),
+        PatchModule(id: 8, kind: "loom.display.xy@1", position: Some((900.0, 600.0))),
+        PatchModule(id: 2, kind: "loom.filter.svf@1","#,
+        1,
+    )
+}
+
+/// The index of the first widget of tile `module` that `is` picks.
+fn widget_where(ui: &Ui, module: u32, is: impl Fn(&WidgetKind) -> bool) -> usize {
+    (ui.app().session.controller.graph().node(ModuleId(module)))
+        .and_then(|node| (node.descriptor.panel.widgets.iter()).position(|widget| is(&widget.kind)))
+        .expect("the widget")
+}
+
+/// The hover text's expose tip, as the app's canvas would show it on
+/// widget `widget` of tile `module`.
+fn tip_on(ui: &Ui, module: u32, widget: usize) -> Option<String> {
+    let model = ui.app().canvas_model();
+    model
+        .expose_tip_for(loom_canvas::HoverTarget::Control(module, widget))
+        .map(str::to_owned)
+}
+
+/// While the pane is open, the hover text ends with the expose tip only
+/// where a drag with the key would expose something new: on a knob that is
+/// not exposed. A spectrum, an XY scope, which cannot be exposed, and a
+/// knob exposed already have none. With the pane closed nothing has it
+/// (panels.md, Expose by drag, How a player finds it).
+#[test]
+fn the_expose_tip_shows_only_where_a_drag_exposes_something_new() {
+    let mut ui = open(&with_displays());
+    let knob = widget_where(&ui, TRANSPORT, |kind| matches!(kind, WidgetKind::Knob));
+    assert!(
+        !ui.app()
+            .ui_snapshot()
+            .tiles
+            .iter()
+            .any(|tile| tile.id == TRANSPORT && tile.widgets.get(knob).is_some_and(|widget| widget.exposed))
+    );
+    let spectrum = widget_where(&ui, SPECTRUM, |_| true);
+    let xy = widget_where(&ui, XY, |kind| matches!(kind, WidgetKind::XyScope { .. }));
+    let cutoff = widget_of(&ui, SVF, "cutoff");
+    assert_eq!(tip_on(&ui, TRANSPORT, knob).as_deref(), Some(EXPOSE_TIP), "a free knob");
+    assert_eq!(tip_on(&ui, SPECTRUM, spectrum), None, "a spectrum");
+    assert_eq!(tip_on(&ui, XY, xy), None, "an XY scope");
+    assert_eq!(tip_on(&ui, SVF, cutoff), None, "an exposed knob");
+    let note = (ui.app().session.scene.module(SVF))
+        .and_then(|tile| tile.panel.widgets.get(cutoff))
+        .and_then(|widget| widget.hover.note.clone());
+    assert_eq!(note.as_deref(), Some("Exposed as Cutoff"), "it keeps its note");
+    crate::pane::tests::toggle(&mut ui);
+    assert!(!ui.app().pane_open);
+    assert_eq!(tip_on(&ui, TRANSPORT, knob), None, "the pane is closed");
+}
+
+/// The tip names the shortcut key of the system: Cmd on macOS, Ctrl where
+/// the key is Ctrl.
+#[test]
+fn the_tip_names_the_shortcut_key_of_the_system() {
+    let key = if Modifiers::platform_shortcut().meta {
+        "Cmd"
+    } else {
+        "Ctrl"
+    };
+    assert_eq!(EXPOSE_TIP, format!("{key}-drag to the panel to expose it."));
 }

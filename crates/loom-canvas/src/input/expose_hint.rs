@@ -6,6 +6,7 @@
 //! so the hint never promises a drag that would not start.
 
 use super::{CanvasEvent, CanvasInput, CanvasModel, Interaction, Reaction};
+use crate::HoverTarget;
 use loom_ui_core::Modifiers;
 use std::time::{Duration, Instant};
 
@@ -63,6 +64,27 @@ impl CanvasInput {
 }
 
 impl CanvasModel<'_> {
+    /// The hover text's last line for `target`: the expose tip, while the
+    /// pane is open, on a control that a drag with the key takes and that
+    /// [`CanvasModel::expose_check`] says it would expose. A face away from
+    /// its handles, such as a spectrum, takes no such drag, so it has none.
+    pub fn expose_tip_for(&self, target: HoverTarget) -> Option<&str> {
+        let tip = self.expose_tip?;
+        if self.is_panel() {
+            return None;
+        }
+        let (module, widgets) = match target {
+            HoverTarget::Handle(module, widget, handle) => (module, self.handle_twins(module, widget, handle)),
+            HoverTarget::Control(module, widget) | HoverTarget::Second(module, widget) => (
+                module,
+                self.key_drags(module, widget).then_some(widget).into_iter().collect(),
+            ),
+            HoverTarget::Port(_) | HoverTarget::Title(_) | HoverTarget::Grip(_) => return None,
+        };
+        let exposes = (self.expose_check.as_ref()).is_none_or(|check| check(module, &widgets));
+        (!widgets.is_empty() && exposes).then_some(tip)
+    }
+
     /// Reports the hint when it changed: what a drag with the held key
     /// would take from under the pointer, once the key has been held for
     /// [`HINT_DELAY`] while the pane is open. Nothing while a gesture goes

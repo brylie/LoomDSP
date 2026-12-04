@@ -109,6 +109,9 @@ pub struct LearnView {
 /// Says why typed text is not a value of a control: module, widget, text.
 type TypedCheck<'a> = Box<dyn Fn(u32, usize, &str) -> Result<(), String> + 'a>;
 
+/// The check for the expose tip. See [`CanvasModel::expose_check`].
+type ExposeCheck<'a> = Box<dyn Fn(u32, &[usize]) -> bool + 'a>;
+
 /// The canvas's view model: what the canvas shows this frame, as the app
 /// gives it. It holds the scene, the selection, the live values, and the
 /// settings that change how input is read. It borrows from the app and
@@ -189,6 +192,9 @@ pub struct CanvasModel<'a> {
     /// expose it." `None` while it is closed, which also turns off the hint
     /// of a held key (panels.md, Expose by drag, How a player finds it).
     expose_tip: Option<&'a str>,
+    /// Whether a drag with the key would expose something new. See
+    /// [`CanvasModel::expose_check`].
+    expose_check: Option<ExposeCheck<'a>>,
 }
 
 /// Everything a [`CanvasModel`] gives the canvas to show, as one value a
@@ -527,6 +533,7 @@ impl<'a> CanvasModel<'a> {
             panel_zoom: 1.0,
             panel_edit: None,
             expose_tip: None,
+            expose_check: None,
         }
     }
 
@@ -575,6 +582,7 @@ impl<'a> CanvasModel<'a> {
             panel_zoom,
             panel_edit,
             expose_tip,
+            expose_check: _,
         } = self;
         DrawKey {
             scene: (scene.generation(), scene.overlay_generation()),
@@ -939,6 +947,19 @@ impl<'a> CanvasModel<'a> {
     /// finds it).
     pub fn expose_tip(mut self, tip: Option<&'a str>) -> Self {
         self.expose_tip = tip;
+        self
+    }
+
+    /// Whether a drag with the key from these widgets of a module would
+    /// expose something not on the panel yet. The hover text shows the
+    /// expose tip only where it says yes, so the tip never promises a drag
+    /// that only says no, and a control exposed already keeps its note
+    /// alone. It is asked only for the control under the pointer, while
+    /// hover text shows. Without it, every control a drag with the key
+    /// takes shows the tip (panels.md, Expose by drag, How a player finds
+    /// it).
+    pub fn expose_check(mut self, check: impl Fn(u32, &[usize]) -> bool + 'a) -> Self {
+        self.expose_check = Some(Box::new(check));
         self
     }
 
