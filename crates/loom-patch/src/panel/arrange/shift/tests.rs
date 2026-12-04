@@ -275,3 +275,18 @@ fn the_nearest_place_is_the_nearest_of_all() {
         assert_eq!(corners.nearest(wanted), best.map(|(_, at)| at));
     }
 }
+
+/// A drag far past the panel keeps its direction: twice as far right as
+/// down lands where that line meets the free places, not on a diagonal.
+#[test]
+fn a_very_long_drag_keeps_its_direction() {
+    let panel = arranging(
+        &[("k", What::Knob), ("m", What::Meter)],
+        r#"Panel(size: (64, 64), widgets: [
+            Widget(kind: Knob, at: (0, 0), bind: "k"),
+            Widget(kind: Meter, at: (60, 58), bind: "m", size: Some((4, 6))),
+        ])"#,
+    );
+    let drop = done(&panel, &[widget("k")], Change::Drag((4 * FAR, 2 * FAR))).panel;
+    assert_eq!(at(&drop, "k"), (61, 55));
+}

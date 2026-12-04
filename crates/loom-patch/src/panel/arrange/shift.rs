@@ -161,7 +161,16 @@ pub(super) fn drag<'a>(now: &Places<'a>, selected: &BTreeSet<Part>, by: (i64, i6
         return Ok(now.clone());
     }
     let from = (moving.around.x, moving.around.y);
-    let wanted = (from.0 + by.0.clamp(-FAR, FAR), from.1 + by.1.clamp(-FAR, FAR));
+    // A drag longer than FAR is shortened as a whole, so it keeps its
+    // direction, and no sum of places overflows.
+    let long = by.0.unsigned_abs().max(by.1.unsigned_abs());
+    let shorten = |part: i64| (i128::from(part) * i128::from(FAR) / i128::from(long)) as i64;
+    let by = if long > FAR as u64 {
+        (shorten(by.0), shorten(by.1))
+    } else {
+        by
+    };
+    let wanted = (from.0 + by.0, from.1 + by.1);
     let to = moving.corners(now).nearest(wanted).ok_or(Refusal::NoRoomThere)?;
     Ok(moving.put(now, to))
 }
