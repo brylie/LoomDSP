@@ -928,17 +928,21 @@ fn a_range_widget_opens_with_the_control_range_of_the_one_that_is_not_exposed() 
 }
 
 /// What a file saves for the two parameters of a range widget, with one of
-/// them exposed. The same control range for both is kept, and so is the one
-/// of the one that is not exposed, when it holds both values. A pair of
-/// different ones, one that holds not both values, and one that is not on the
-/// list are reported, and the smallest that holds both values loads.
+/// them exposed and given a value. The control range of the other one is kept
+/// for both when it holds both values, whatever the definition has for the
+/// exposed one. One that does not, and one that is not on the list, is
+/// reported, and the smallest that holds both values loads.
 #[test]
-fn a_range_widget_opens_with_a_warning_for_a_range_that_is_none() {
+fn a_range_widget_opens_with_a_warning_for_a_range_it_cannot_keep() {
     for (ranges, floor, control, reported) in [
-        // The exposed one's own, with the other's.
+        // The exposed one's own is dropped, with the other's and without.
         ("\"low\": (-5.0, 5.0), \"high\": (-5.0, 5.0)", -1.0, (-5.0, 5.0), false),
-        ("\"low\": (-10.0, 10.0), \"high\": (-5.0, 5.0)", -1.0, (-1.0, 1.0), true),
-        // Its own, with none for the other one: its value drops it.
+        (
+            "\"low\": (-10.0, 10.0), \"high\": (-5.0, 5.0)",
+            -1.0,
+            (-5.0, 5.0),
+            false,
+        ),
         ("\"low\": (-5.0, 5.0)", -1.0, (-1.0, 1.0), false),
         ("\"high\": (-5.0, 5.0)", -1.0, (-5.0, 5.0), false),
         // Not both values, and not on the list.
@@ -969,5 +973,31 @@ fn a_range_widget_opens_with_a_warning_for_a_range_that_is_none() {
             "{case}"
         );
         assert_eq!(node.params[item.index], floor, "{case}");
+    }
+}
+
+/// A pair whose control range the player changes after the file was opened
+/// keeps it, though the definition still has the exposed parameter's old one.
+#[test]
+fn a_range_widget_opens_with_the_control_range_that_was_chosen_last() {
+    let ranges = "\"loom.level.clamp@1\", ranges: {\"low\": (-5.0, 5.0), \"high\": (-5.0, 5.0)}";
+    let text = gain_patch("None", "", "\"Floor\": -1.0").replace("\"loom.level.clamp@1\"", ranges);
+    let (mut parts, mut hierarchy) = parts(&Patch::from_ron(&text).unwrap());
+    settled(&mut hierarchy, &mut parts.controller);
+    let voice = ModulePath::top(1);
+    let item = hierarchy.item_range(parts.controller.graph(), &voice, "Floor").unwrap();
+    let node = parts.controller.graph().node(item.module).unwrap();
+    let partner = node.descriptor.range_partner(item.index).unwrap();
+    for chosen in [ParamRange::new(-10.0, 10.0), ParamRange::new(-1.0, 1.0)] {
+        // The Range list of the one that is not exposed.
+        parts.controller.set_range(item.module, partner, chosen).unwrap();
+        let saved = settled(&mut hierarchy, &mut parts.controller);
+        let flat = saved.flatten(parts.controller.registry(), &mut FlatIds::new()).unwrap();
+        assert!(flat.warnings.is_empty(), "{:?}", flat.warnings);
+        let (controller, again) = load(&saved);
+        let item = again.item_range(controller.graph(), &voice, "Floor").unwrap();
+        let node = controller.graph().node(item.module).unwrap();
+        assert_eq!(node.range(item.index), Some(chosen));
+        assert_eq!(node.range(partner), Some(chosen));
     }
 }

@@ -45,24 +45,14 @@ pub(super) fn hold_limits(modules: &mut [FlatModule], limits: &Limits, saved: &B
     }
 }
 
-/// A parameter that an instance gives its value, inside a definition.
-pub(super) struct Written {
-    /// The module's ID in the definition.
-    pub(super) module: u32,
-    /// The parameter's name.
-    pub(super) param: String,
-    /// The control range the definition saved for it, which was dropped.
-    pub(super) saved: Option<(f32, f32)>,
-}
-
-/// Puts right the control ranges of range widgets with one parameter in
-/// `written`, and a saved control range for the other one. The two share one
-/// (control-ranges.md, Ranges on a range widget). A dropped one comes back,
-/// so that a saved pair of different ranges is reported, and one that was not
-/// saved is the other's.
-pub(super) fn take_partners_range(modules: &mut [PatchModule], written: &[Written], registry: &Registry) {
-    for Written { module, param, saved } in written {
-        let Some(module) = modules.iter_mut().find(|m| m.id == *module) else {
+/// Gives each parameter in `written`, whose saved control range was dropped,
+/// the one saved for the other parameter of its range widget. The two share
+/// one (control-ranges.md, Ranges on a range widget), so the pair keeps it.
+/// The dropped one is the definition's, which can be older than what the
+/// player chose last, so it is never reported.
+pub(super) fn take_partners_range(modules: &mut [PatchModule], written: &[(u32, String)], registry: &Registry) {
+    for (id, param) in written {
+        let Some(module) = modules.iter_mut().find(|module| module.id == *id) else {
             continue;
         };
         let Ok(descriptor) = registry.resolve(&module.kind) else {
@@ -71,9 +61,9 @@ pub(super) fn take_partners_range(modules: &mut [PatchModule], written: &[Writte
         let partner = descriptor
             .param_index(param)
             .and_then(|index| descriptor.range_partner(index));
-        let partners = partner.and_then(|partner| module.ranges.get(descriptor.params[partner].name).copied());
-        if let Some(partners) = partners {
-            module.ranges.insert(param.clone(), saved.unwrap_or(partners));
+        let saved = partner.and_then(|partner| module.ranges.get(descriptor.params[partner].name).copied());
+        if let Some(saved) = saved {
+            module.ranges.insert(param.clone(), saved);
         }
     }
 }

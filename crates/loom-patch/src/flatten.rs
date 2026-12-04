@@ -1239,12 +1239,8 @@ fn flatten_instance(ctx: &mut Context<'_>, module: &PatchModule, path: &ModulePa
         };
         let inner = modules.iter_mut().find(|m| m.id == target).expect("found above");
         inner.params.insert(param.clone(), value);
-        let saved = inner.ranges.remove(&param);
-        written.push(control::Written {
-            module: target,
-            param,
-            saved,
-        });
+        inner.ranges.remove(&param);
+        written.push((target, param));
     }
     control::take_partners_range(&mut modules, &written, ctx.registry);
     let inside = LevelRef {
