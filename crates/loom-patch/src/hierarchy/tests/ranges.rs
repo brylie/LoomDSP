@@ -228,8 +228,9 @@ fn a_range_moves_a_value_outside_it() {
     }
 }
 
-/// A mapped control that sends during the change: what it put outside the
-/// range is moved in, and the next control change lands at its place in it.
+/// A mapped control that sends during the change, also one whose control
+/// change the engine has not seen yet: what it put outside the range is moved
+/// in, and the next control change lands at its place in it.
 #[test]
 fn a_mapped_control_ends_inside_the_new_range() {
     let control = MidiControl {
@@ -241,8 +242,9 @@ fn a_mapped_control_ends_inside_the_new_range() {
         play(parts);
     };
     for (level, name) in [(root(), "Tone"), (ModulePath::top(2), "cutoff")] {
-        // A control change before the sync, the commit, and the value.
-        for at in 0..3 {
+        // A control change before the sync, the commit, and the value, and
+        // one that waits while these two are sent.
+        for at in 0..4 {
             let (mut parts, mut hierarchy) = nested();
             let item = hierarchy.item_range(parts.controller.graph(), &level, name).unwrap();
             parts.controller.map_midi(control, item.module, item.index).unwrap();
@@ -259,6 +261,9 @@ fn a_mapped_control_ends_inside_the_new_range() {
             hierarchy.sync(&mut parts.controller).unwrap();
             if at == 1 {
                 send(&mut parts, 127);
+            }
+            if at == 3 {
+                assert!(parts.midi.send(MidiEvent::control_change(0, 0, 20, 127)));
             }
             parts.controller.commit().unwrap();
             if at == 2 {

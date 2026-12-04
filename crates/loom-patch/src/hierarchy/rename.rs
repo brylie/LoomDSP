@@ -84,7 +84,7 @@ pub fn clean_name(text: &str) -> String {
 impl Hierarchy {
     /// Renames the item called `from` on the surface of `level`, the front
     /// panel's at the root, to `typed`, cleaned ([`clean_name`]). Everything
-    /// that names it follows (see [`Hierarchy::rename_item`]). Returns the
+    /// that names it follows (see `rename_item`). Returns the
     /// new name, or `None` when that is the name it has. The caller syncs
     /// and commits.
     ///

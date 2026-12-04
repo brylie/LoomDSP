@@ -114,6 +114,24 @@ fn a_rename_takes_everything_that_names_the_item_with_it() {
     assert_eq!(text(&settled(&mut hierarchy, &mut controller)), text(&after));
 }
 
+/// An assignment from outside onto the item is saved by its new name.
+#[test]
+fn an_assignment_from_outside_follows_a_rename() {
+    let text = DESIGNED.replace(
+        "        PatchModule(id: 3, kind: \"loom.clock.transport@1\"),\n    ],",
+        r#"        PatchModule(id: 3, kind: "loom.clock.transport@1"),
+            PatchModule(id: 4, kind: "loom.env.envelope@1"),
+        ],
+        modulation: [PatchModulation(source: (4, "out"), target: (1, "Cutoff"), depth: 0.5)],"#,
+    );
+    assert_ne!(text, DESIGNED);
+    let (mut controller, mut hierarchy) = load_text(&text);
+    rename(&mut hierarchy, &controller, &voice(), "Cutoff", "Tone");
+    let after = settled(&mut hierarchy, &mut controller);
+    assert_eq!(after.modulation[0].target, (1, "Tone".to_string()));
+    assert_eq!(after.modulation[0].depth, 0.5);
+}
+
 /// The front panel's own item is renamed there alone: its widget follows,
 /// and the sub-patch keeps its name.
 #[test]
