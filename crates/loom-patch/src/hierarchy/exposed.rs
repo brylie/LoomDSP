@@ -151,11 +151,17 @@ impl Hierarchy {
                 node.descriptor.saved_values(&node.params)[index]
             }
         };
-        Some(
-            self.range_chain(instance, exposed)
-                .into_iter()
-                .fold(value, |value, range| clamp_exposed(value, Some(range))),
-        )
+        Some(self.clamp_through(instance, exposed, value))
+    }
+
+    /// `value` clamped to each level's range on the way in to `exposed` of
+    /// the instance at `instance`, outer first, as the flattener writes it
+    /// (flattening rule 12). Every write of a value through levels uses
+    /// this, so what plays is what a save and an open give.
+    pub(super) fn clamp_through(&self, instance: &ModulePath, exposed: &Exposed, value: f32) -> f32 {
+        self.range_chain(instance, exposed)
+            .into_iter()
+            .fold(value, |value, range| clamp_exposed(value, Some(range)))
     }
 
     /// Every finite range on the way from an exposed entry of the instance

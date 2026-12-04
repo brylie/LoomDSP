@@ -802,6 +802,79 @@ fn a_swap_carries_a_value_into_the_parts_range() {
     assert_eq!(controller.graph().node(item.module).unwrap().params[item.index], 800.0);
 }
 
+/// [`SLOT_FILE`] with a Comb that holds its filter one level further in:
+/// the Comb's item spans `outer`, and the level inside it spans `inner`.
+fn two_level_comb(outer: (f32, f32), inner: (f32, f32)) -> String {
+    let comb = r#"PatchModule(id: 3, kind: "loom.filter.onepole@1", params: {"cutoff": 500.0}),
+                PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
+            ],
+            cables: [
+                PatchCable(from: (1, "out"), to: (2, "in")),
+                PatchCable(from: (2, "out"), to: (3, "in")),
+                PatchCable(from: (3, "lowpass"), to: (4, "in")),
+            ],
+            exposed: [Exposed(name: "cutoff", module: 3, param: "cutoff")],"#;
+    let nested = format!(
+        r#"PatchModule(id: 3, kind: "loom.struct.subpatch@1", subpatch: Some("inner")),
+                PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
+            ],
+            cables: [
+                PatchCable(from: (1, "out"), to: (2, "in")),
+                PatchCable(from: (2, "out"), to: (3, "in")),
+                PatchCable(from: (3, "out"), to: (4, "in")),
+            ],
+            exposed: [Exposed(name: "cutoff", module: 3, param: "cutoff", range: Some(({:?}, {:?})))],"#,
+        outer.0, outer.1
+    );
+    let inner_patch = format!(
+        r#"subpatches: {{
+        "inner": SubPatch(
+            metadata: Metadata(name: "Inner"),
+            modules: [
+                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
+                PatchModule(id: 3, kind: "loom.filter.onepole@1", params: {{"cutoff": 500.0}}),
+                PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
+            ],
+            cables: [
+                PatchCable(from: (1, "out"), to: (3, "in")),
+                PatchCable(from: (3, "lowpass"), to: (4, "in")),
+            ],
+            exposed: [Exposed(name: "cutoff", module: 3, param: "cutoff", range: Some(({:?}, {:?})))],
+        ),"#,
+        inner.0, inner.1
+    );
+    assert!(SLOT_FILE.contains(comb), "the Comb as the slot file has it");
+    SLOT_FILE
+        .replacen(comb, &nested, 1)
+        .replacen("subpatches: {", &inner_patch, 1)
+}
+
+/// A swap carries a value through each level of the new part's ranges,
+/// outer first, as a save and an open do. Ranges that never met, 1000 to
+/// 3000 Hz outside and 200 to 800 Hz inside, take 400 Hz to 1000 Hz and
+/// then to 800 Hz, so the patch plays the same after a save and an open.
+#[test]
+fn a_swap_clamps_a_carried_value_at_each_level_outer_first() {
+    let text = two_level_comb((1000.0, 3000.0), (200.0, 800.0));
+    let layout = |_: u32| Layout::default();
+    let (mut parts, mut hierarchy) = parts(&Patch::from_ron(&text).unwrap());
+    let item = hierarchy
+        .item_range(parts.controller.graph(), &voice(), "cutoff")
+        .unwrap();
+    parts.controller.set_param(item.module, item.index, 400.0).unwrap();
+    assert_eq!(value(&parts, &hierarchy, &voice(), "cutoff"), 400.0);
+    let slot = hierarchy.id_at(&voice(), 9).unwrap();
+    hierarchy
+        .swap_to_held_subpatch(&mut parts.controller, &layout, slot, "comb")
+        .unwrap();
+    let saved = settled(&mut hierarchy, &mut parts.controller);
+    assert_eq!(value(&parts, &hierarchy, &voice(), "cutoff"), 800.0, "as played");
+    let (controller, again) = load(&saved);
+    let item = again.item_range(controller.graph(), &voice(), "cutoff").unwrap();
+    let opened = controller.graph().node(item.module).unwrap().params[item.index];
+    assert_eq!(opened, 800.0, "as opened");
+}
+
 /// A voice whose surface shows a Multiply's gain, and the Clamp's two ends.
 fn gain_patch(amount: &str, ranges: &str, params: &str) -> String {
     let text = r#"Patch(version: 1, metadata: Metadata(name: "Gain"), subpatches: {

@@ -451,11 +451,13 @@ impl Hierarchy {
             if let Some((id, own)) = self.slot_param_target_for_part(&new_path, role_name)
                 && let Some(index) = controller.graph().node(id).and_then(|n| n.parameter_index(&own))
             {
+                // Each level's range in turn, outer first, as a save and an
+                // open clamp it.
                 let mut items = self.surface_items(&new_path).iter();
-                let range = items
+                let value = items
                     .find(|item| item.name == *role_name)
-                    .and_then(|item| self.exposed_range(&new_path, item));
-                let _ = controller.set_param(id, index, clamp_exposed(*value, range));
+                    .map_or(*value, |item| self.clamp_through(&new_path, item, *value));
+                let _ = controller.set_param(id, index, value);
             }
         }
         {
