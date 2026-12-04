@@ -188,6 +188,33 @@ fn tiles_that_tie_follow_their_targets() {
     assert_eq!(p[&to_high.0].1, p[&shared.0].1, "level with its source");
 }
 
+/// Targets only break ties: a tile whose source sits higher stays above,
+/// even when its target sits lower than the other tile's (rule 4).
+#[test]
+fn targets_never_override_sources() {
+    let mut parts = engine();
+    let c = &mut parts.controller;
+    let top = c.add_module("loom.math.constant").unwrap();
+    let upper = c.add_module("loom.math.constant").unwrap();
+    let lower = c.add_module("loom.math.constant").unwrap();
+    let bottom = c.add_module("loom.math.constant").unwrap();
+    let from_upper = c.add_module("loom.math.mul").unwrap();
+    let from_lower = c.add_module("loom.math.mul").unwrap();
+    // The upper tile's target is pulled down, the lower one's up.
+    let low = c.add_module("loom.math.mul").unwrap();
+    let high = c.add_module("loom.math.mul").unwrap();
+    c.connect_named(upper, "out", from_upper, "a").unwrap();
+    c.connect_named(lower, "out", from_lower, "a").unwrap();
+    c.connect_named(bottom, "out", low, "a").unwrap();
+    c.connect_named(from_upper, "out", low, "b").unwrap();
+    c.connect_named(top, "out", high, "a").unwrap();
+    c.connect_named(from_lower, "out", high, "b").unwrap();
+    c.commit().unwrap();
+    let p = place(c);
+    assert!(p[&high.0].1 < p[&low.0].1, "the targets pull the other way: {p:?}");
+    assert!(p[&from_upper.0].1 < p[&from_lower.0].1, "the sources decide: {p:?}");
+}
+
 /// Modules that already have a position keep it, and new ones go
 /// below them.
 #[test]
