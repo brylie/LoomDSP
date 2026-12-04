@@ -727,6 +727,52 @@ fn other_edits_clear_an_outer_range_too() {
     assert_eq!(range_of(&hierarchy, &voice(), "cutoff"), None);
 }
 
+/// Ranges that never met stay while a slot's part goes and comes back: an
+/// empty slot has nothing to judge them by.
+#[test]
+fn an_empty_slot_keeps_what_is_known() {
+    let layout = |_: u32| Layout::default();
+    let text = comb_in_the_slot("Some((3000.0, 9000.0))");
+    let (mut parts, mut hierarchy) = parts(&Patch::from_ron(&text).unwrap());
+    settled(&mut hierarchy, &mut parts.controller);
+    let slot = hierarchy.id_at(&voice(), 9).unwrap();
+    hierarchy.swap_to_empty(&mut parts.controller, &layout, slot).unwrap();
+    hierarchy.sync(&mut parts.controller).unwrap();
+    hierarchy
+        .swap_to_held_subpatch(&mut parts.controller, &layout, slot, "comb")
+        .unwrap();
+    hierarchy.sync(&mut parts.controller).unwrap();
+    assert!(cleared(&mut hierarchy).is_empty());
+    assert_eq!(range_of(&hierarchy, &voice(), "cutoff"), Some((3000.0, 9000.0)));
+}
+
+/// The same for a range that meets the one between it and the slot, and not
+/// the part's.
+#[test]
+fn an_empty_slot_keeps_what_is_known_two_levels_out() {
+    let layout = |_: u32| Layout::default();
+    let text = comb_in_the_slot("Some((100.0, 9000.0))");
+    let (parts_, hierarchy) = parts(&Patch::from_ron(&text).unwrap());
+    let mut file = written(&hierarchy, &parts_.controller, &Metadata::default());
+    file.exposed = vec![Exposed {
+        name: "Tone".into(),
+        module: 2,
+        item: ItemRef::param("cutoff"),
+        range: Some((3000.0, 9000.0)),
+    }];
+    let (mut parts, mut hierarchy) = parts(&file);
+    settled(&mut hierarchy, &mut parts.controller);
+    let slot = hierarchy.id_at(&voice(), 9).unwrap();
+    hierarchy.swap_to_empty(&mut parts.controller, &layout, slot).unwrap();
+    hierarchy.sync(&mut parts.controller).unwrap();
+    hierarchy
+        .swap_to_held_subpatch(&mut parts.controller, &layout, slot, "comb")
+        .unwrap();
+    hierarchy.sync(&mut parts.controller).unwrap();
+    assert!(cleared(&mut hierarchy).is_empty());
+    assert_eq!(range_of(&hierarchy, &root(), "Tone"), Some((3000.0, 9000.0)));
+}
+
 /// The value that a swap carries to a sub-patch is moved inside the range
 /// this one gives it, so the patch plays the same after a save and an open.
 #[test]

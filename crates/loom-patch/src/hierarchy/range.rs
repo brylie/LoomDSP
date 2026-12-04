@@ -266,16 +266,16 @@ impl Hierarchy {
         for level in levels {
             let key = self.instances.get(&level).map(|instance| instance.key.clone());
             let before = before.remove(&key);
-            let apart: Vec<Exposed> = self
-                .surface_items(&level)
-                .iter()
-                .filter(|item| self.is_apart(graph, &level, item))
+            let knew = |item: &Exposed| before.as_ref().is_some_and(|before| before.knows(item));
+            // What cannot be judged stays as it was known.
+            let apart: Vec<Exposed> = (self.surface_items(&level).iter())
+                .filter(|item| self.is_apart(graph, &level, item).unwrap_or_else(|| knew(item)))
                 .cloned()
                 .collect();
             let mut now = KnownItems::default();
             for item in apart {
                 // A surface that was not there came with its ranges.
-                if clear && before.as_ref().is_some_and(|before| !before.knows(&item)) {
+                if clear && before.is_some() && !knew(&item) {
                     self.put_range(&level, &item.name, None);
                     let surface = match self.definition_at(&level) {
                         Some(definition) => definition.metadata.name.clone(),
@@ -293,13 +293,14 @@ impl Hierarchy {
 
     /// True when the range of `item`, on the surface of `level`, has nothing
     /// in common with what a level further in gives, or else with the
-    /// parameter's full range.
-    fn is_apart(&self, graph: &Graph, level: &ModulePath, item: &Exposed) -> bool {
+    /// parameter's full range. `None` where an empty slot, or an unknown
+    /// module, hides what is further in.
+    fn is_apart(&self, graph: &Graph, level: &ModulePath, item: &Exposed) -> Option<bool> {
         let Some((low, high)) = item.range.filter(|range| is_span(*range)) else {
-            return false;
+            return Some(false);
         };
         if Self::is_member_entry(item) {
-            return false;
+            return Some(false);
         }
         let member = level.child(item.module);
         let select = self.modes_at(&member).filter(|modes| modes.mode == Mode::Select);
@@ -308,13 +309,14 @@ impl Hierarchy {
             && modes.members.len() <= 1
         {
             // A select with one member has no range, only its 1.
-            return !(low..=high).contains(&1.0);
+            return Some(!(low..=high).contains(&1.0));
         }
-        let ends = match self.item_range(graph, level, &item.name) {
-            Some(item) => Some(item.ends),
-            None => fold_ranges(self.further_ranges(level, item)),
-        };
-        ends.is_some_and(|(min, max)| !is_span((low.max(min), high.min(max))))
+        let meets = |(min, max): (f32, f32)| is_span((low.max(min), high.min(max)));
+        if let Some(item) = self.item_range(graph, level, &item.name) {
+            return Some(!meets(item.ends));
+        }
+        let seen = fold_ranges(self.further_ranges(level, item))?;
+        (!meets(seen)).then_some(true)
     }
 
     /// The ranges the edits since the last call cleared, in the order they
