@@ -49,6 +49,8 @@ mod panels;
 pub use panels::PANEL_FULL;
 mod query;
 mod read;
+mod rename;
+pub use rename::{MAX_NAME, RenameRefusal, clean_name};
 mod slots;
 mod surfaces;
 mod sync;

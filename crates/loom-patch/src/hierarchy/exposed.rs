@@ -482,55 +482,6 @@ impl Hierarchy {
         }
     }
 
-    /// Renames the item called `from` on the surface of `level` to `to`, and
-    /// everything that names it follows: its spread, its widget, and, one
-    /// level out, the surface that exposes it again with its stored value.
-    /// Assignments and MIDI mappings follow by themselves, since the file
-    /// writes them by the name the surface has. The Member control is not
-    /// renamed. `to` must be free.
-    pub(super) fn rename_item(&mut self, level: &ModulePath, from: &str, to: &str) {
-        let Some(key) = self.instances.get(level).map(|i| i.key.clone()) else {
-            return;
-        };
-        let Some(definition) = self.definitions.get_mut(&key) else {
-            return;
-        };
-        let renamed = definition
-            .exposed
-            .iter_mut()
-            .filter(|e| e.name == from && !Self::is_member_entry(e));
-        for exposed in renamed {
-            exposed.name = to.to_string();
-        }
-        if let Some(amount) = definition.modes.spread.remove(from) {
-            definition.modes.spread.insert(to.to_string(), amount);
-        }
-        if let Some(panel) = &mut definition.panel {
-            panel.rename(from, to);
-        }
-        let Some(parent) = level.parent() else { return };
-        let member = level.last();
-        let follow = |exposed: &mut Vec<Exposed>| {
-            for exposed in exposed.iter_mut().filter(|e| e.module == member && e.item.name == from) {
-                exposed.item.name = to.to_string();
-            }
-        };
-        if parent.is_root() {
-            follow(&mut self.top.exposed);
-            return;
-        }
-        let Some(key) = self.instances.get(&parent).map(|i| i.key.clone()) else {
-            return;
-        };
-        let Some(outer) = self.definitions.get_mut(&key) else {
-            return;
-        };
-        follow(&mut outer.exposed);
-        if let Some(stored) = outer.defaults.remove(&(member, from.to_string())) {
-            outer.defaults.insert((member, to.to_string()), stored);
-        }
-    }
-
     /// Takes `item` of the member `member` off the surface of `level`,
     /// and off every surface above that re-exposed
     /// it. Exposures below, inside a nested member, stay. Returns whether

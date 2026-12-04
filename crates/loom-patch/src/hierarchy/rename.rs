@@ -1,0 +1,166 @@
+//! Renames an exposed item (`docs/design/panels.md`, Edit, the Name row).
+
+use super::*;
+use crate::data::name::{is_hidden, shown};
+
+/// The most Unicode characters a name can be given. A name that a file has
+/// can be longer.
+pub const MAX_NAME: usize = 80;
+
+/// Why an exposed item keeps the name it has. The text is what the player
+/// reads.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RenameRefusal {
+    /// The surface has no such item any more.
+    Gone,
+    /// The item is the Member control of a select, whose name is the mode's.
+    Member,
+    /// The name has nothing to see. Holds the name the item keeps.
+    Empty(String),
+    /// Another item of the surface has the name.
+    Taken(String),
+    /// The name has more than [`MAX_NAME`] characters.
+    TooLong,
+}
+
+impl std::fmt::Display for RenameRefusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Gone => write!(f, "That control is gone"),
+            Self::Member => write!(f, "The Member control keeps its name"),
+            Self::Empty(kept) => write!(f, "A name needs text. Kept \"{}\".", shown(kept)),
+            Self::Taken(name) => write!(f, "{} is on the panel already.", shown(name)),
+            Self::TooLong => write!(f, "A name has at most {MAX_NAME} characters."),
+        }
+    }
+}
+
+impl std::error::Error for RenameRefusal {}
+
+/// `text` as a name: one line, with no space at its ends, one space where
+/// there were several, and none of the characters that a player cannot see
+/// or that change how the text around it reads. The two joiners stay, since
+/// Persian, Indic scripts, and emoji need them. A name with nothing left to
+/// see is empty.
+pub fn clean_name(text: &str) -> String {
+    let mut name = String::new();
+    for c in text.chars() {
+        match c {
+            '\n' | '\r' | '\t' | '\u{2028}' | '\u{2029}' => name.push(' '),
+            '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' => {}
+            '\u{200b}' | '\u{2060}' | '\u{feff}' => {}
+            c if c.is_control() => {}
+            c => name.push(c),
+        }
+    }
+    let mut clean = String::with_capacity(name.len());
+    for c in name.trim().chars() {
+        if c != ' ' || !clean.ends_with(' ') {
+            clean.push(c);
+        }
+    }
+    let seen = clean.chars().any(|c| !c.is_whitespace() && !is_hidden(c));
+    if seen { clean } else { String::new() }
+}
+
+impl Hierarchy {
+    /// Renames the item called `from` on the surface of `level`, the front
+    /// panel's at the root, to `typed`, cleaned ([`clean_name`]). Everything
+    /// that names it follows (see [`Hierarchy::rename_item`]). Returns the
+    /// new name, or `None` when that is the name it has. The caller syncs
+    /// and commits.
+    ///
+    /// # Errors
+    ///
+    /// A name that cannot be given changes nothing.
+    pub fn rename_exposed(
+        &mut self,
+        level: &ModulePath,
+        from: &str,
+        typed: &str,
+    ) -> Result<Option<String>, RenameRefusal> {
+        let items = self.surface_items(level);
+        let item = items.iter().find(|e| e.name == from).ok_or(RenameRefusal::Gone)?;
+        if !level.is_root() && Self::is_member_entry(item) {
+            return Err(RenameRefusal::Member);
+        }
+        // A name from a file is cleaned only when it is renamed.
+        if typed == from {
+            return Ok(None);
+        }
+        let to = clean_name(typed);
+        if to.is_empty() {
+            return Err(RenameRefusal::Empty(from.to_string()));
+        }
+        if to == from {
+            return Ok(None);
+        }
+        if items.iter().any(|e| e.name == to) {
+            return Err(RenameRefusal::Taken(to));
+        }
+        if to.chars().count() > MAX_NAME {
+            return Err(RenameRefusal::TooLong);
+        }
+        self.rename_item(level, from, &to);
+        Ok(Some(to))
+    }
+
+    /// Renames the item called `from` on the surface of `level` to `to`, and
+    /// everything that names it follows: its spread, its widget, and, one
+    /// level out, the surface that exposes it again with its stored value.
+    /// Assignments and MIDI mappings follow by themselves, since the file
+    /// writes them by the name the surface has. The Member control is not
+    /// renamed. `to` must be free.
+    pub(super) fn rename_item(&mut self, level: &ModulePath, from: &str, to: &str) {
+        if level.is_root() {
+            let front = &mut *self.top;
+            if let Some(item) = front.exposed.iter_mut().find(|e| e.name == from) {
+                item.name = to.to_string();
+            }
+            if let Some(panel) = &mut front.panel {
+                panel.rename(from, to);
+            }
+            return;
+        }
+        let Some(key) = self.instances.get(level).map(|i| i.key.clone()) else {
+            return;
+        };
+        let Some(definition) = self.definitions.get_mut(&key) else {
+            return;
+        };
+        let renamed = definition
+            .exposed
+            .iter_mut()
+            .filter(|e| e.name == from && !Self::is_member_entry(e));
+        for exposed in renamed {
+            exposed.name = to.to_string();
+        }
+        if let Some(amount) = definition.modes.spread.remove(from) {
+            definition.modes.spread.insert(to.to_string(), amount);
+        }
+        if let Some(panel) = &mut definition.panel {
+            panel.rename(from, to);
+        }
+        let Some(parent) = level.parent() else { return };
+        let member = level.last();
+        let follow = |exposed: &mut Vec<Exposed>| {
+            for exposed in exposed.iter_mut().filter(|e| e.module == member && e.item.name == from) {
+                exposed.item.name = to.to_string();
+            }
+        };
+        if parent.is_root() {
+            follow(&mut self.top.exposed);
+            return;
+        }
+        let Some(key) = self.instances.get(&parent).map(|i| i.key.clone()) else {
+            return;
+        };
+        let Some(outer) = self.definitions.get_mut(&key) else {
+            return;
+        };
+        follow(&mut outer.exposed);
+        if let Some(stored) = outer.defaults.remove(&(member, from.to_string())) {
+            outer.defaults.insert((member, to.to_string()), stored);
+        }
+    }
+}
