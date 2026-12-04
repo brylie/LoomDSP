@@ -254,17 +254,43 @@ fn the_cursor_is_the_apps() {
     assert_eq!(harness.runtime().cursor(), Some(Cursor::Grabbing));
 }
 
-/// A press on the source, a click on it, and a drag from it leave the focus
-/// where it was: a drag moves no focus, and the press cannot know yet
-/// whether it becomes one.
-#[test]
-fn a_press_on_the_source_keeps_the_focus() {
-    let mut harness = showing(one);
+/// A layout of the test window for a version.
+type Rows = fn(u32, Option<&UiId>) -> Vec<(UiId, Layer, Element)>;
+
+/// The same label as [`one`], with no drag source, to compare with.
+fn plain(_: u32, _: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
+    let label = Element::text("Drag me", STYLE).key("label");
+    list_panel(Element::column([label, stop("after")]))
+}
+
+/// The focus after a press, and after its release.
+type Focus = (Option<UiId>, Option<UiId>);
+
+/// The focus a Tab, a press on the label of `rows`, and its release leave,
+/// after the press and after the release.
+fn focus_after_a_click(rows: Rows) -> Focus {
+    let mut harness = showing(rows);
     step(&mut harness, key(Key::Tab));
     assert_eq!(harness.runtime().focused(), Some(&id("after")));
     press(&mut harness, ON);
+    let pressed = harness.runtime().focused().cloned();
     release(&mut harness, ON);
-    assert_eq!(harness.runtime().focused(), Some(&id("after")), "after a click");
+    (pressed, harness.runtime().focused().cloned())
+}
+
+/// A press on a source leaves the focus where it was, since it cannot know
+/// yet whether it becomes a drag. A release with no drag is a click's, and
+/// the focus moves as a click on a plain element moves it; a drag moves
+/// none.
+#[test]
+fn a_click_on_the_source_moves_the_focus_as_a_plain_click() {
+    let (_, plain) = focus_after_a_click(plain);
+    assert_ne!(plain, Some(id("after")), "a plain click moves the focus here");
+    let (pressed, clicked) = focus_after_a_click(one);
+    assert_eq!(pressed, Some(id("after")), "the press moves none");
+    assert_eq!(clicked, plain, "after a click");
+    let mut harness = showing(one);
+    step(&mut harness, key(Key::Tab));
     start(&mut harness);
     release(&mut harness, Point::new(300.0, 150.0));
     assert_eq!(harness.runtime().focused(), Some(&id("after")), "after a drag");

@@ -118,6 +118,16 @@ impl DragSources {
         }
     }
 
+    /// Where a press that has not dragged went down, and its layer, if one
+    /// is held: a release now is a click's, which moves the focus from
+    /// there.
+    pub(crate) fn pending_click(&self) -> Option<(Point, Layer)> {
+        self.held
+            .as_ref()
+            .filter(|held| !held.started)
+            .map(|held| (held.from, held.layer))
+    }
+
     /// The pointer was let go at `at`, or outside the window: End when the
     /// drag had started. The press ends either way; one with no drag is
     /// left to be a click.

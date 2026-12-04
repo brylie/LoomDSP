@@ -236,7 +236,9 @@ fn focus_before(ui: &mut Ui) -> UiId {
 }
 
 /// A press and a release on a label with no move is no drag: nothing is
-/// exposed, nothing is said, and the focus stays where it was.
+/// exposed and nothing is said. The press moves no focus, and the click
+/// moves it as a click on any text of the inspector does: off the Panel
+/// button, to the canvas, which holds the keys for the selected tile.
 #[test]
 fn a_click_on_a_label_is_no_drag() {
     let mut ui = open(&patch(false));
@@ -254,7 +256,9 @@ fn a_click_on_a_label_is_no_drag() {
     assert_eq!(steps(&ui), steps_before);
     assert_eq!(status(&ui), status_before);
     assert!(ui.app().session.pane.expose.is_none(), "no drag");
-    assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&focus));
+    assert_ne!(ui.a11y_tree().focused().ui_id(), Some(&focus), "the click moves it");
+    let tile = UiId::panel("canvas").with(BUTTON);
+    assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&tile));
 }
 
 /// While a row is dragged over the pane the ghost is at the pointer and

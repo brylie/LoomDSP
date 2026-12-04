@@ -398,6 +398,7 @@ impl<A: App> Panels<'_, A> {
         // A press held on a drag source starts its drag past the slop, and
         // the drag has the pointer until it is let go (section 5, rule 20).
         // Before the drag starts, the press is a click's as any other.
+        let mut click_focus = false;
         if self.pointer.drags.holds() {
             match pointer {
                 PointerEvent::Moved => {
@@ -408,7 +409,18 @@ impl<A: App> Panels<'_, A> {
                     }
                 }
                 PointerEvent::Released(PointerButton::Left) => {
-                    if let Some(report) = self.pointer.drags.released(Some(point)) {
+                    // A release with no drag is a click's: the focus moves
+                    // as a press on a plain element moves it, which the
+                    // press held back (rule 20). It is the press's side
+                    // that hears it, as it heard the press.
+                    if let Some((from, layer)) = self.pointer.drags.pending_click() {
+                        if Side::of(layer) == side {
+                            let before = self.focus.id().cloned();
+                            self.focus_in(from, input.layer > Layer::Panels, keep);
+                            click_focus = self.focus.id() != before.as_ref();
+                            let _ = self.pointer.drags.released(Some(point));
+                        }
+                    } else if let Some(report) = self.pointer.drags.released(Some(point)) {
                         self.report_dragged(Some(report));
                         return Heard {
                             taken: true,
@@ -511,7 +523,10 @@ impl<A: App> Panels<'_, A> {
         });
         let Some((layer, id)) = hit else {
             if side == Side::Above {
-                return Heard::default();
+                return Heard {
+                    taken: false,
+                    redraw: click_focus,
+                };
             }
             let redraw = match pointer {
                 PointerEvent::Moved => {
@@ -536,14 +551,17 @@ impl<A: App> Panels<'_, A> {
                 }
                 _ => false,
             };
-            return Heard { taken: false, redraw };
+            return Heard {
+                taken: false,
+                redraw: redraw || click_focus,
+            };
         };
         let at = id.map(|id| (layer, id));
         // A custom element hears the event itself, after the hover and the
         // focus move as for any element, and takes no click.
         let custom = at.as_ref().filter(|(_, id)| self.customs.is_custom(id)).cloned();
         let mut used = crate::Used::No;
-        let mut redraw = false;
+        let mut redraw = click_focus;
         match pointer {
             PointerEvent::Moved => {
                 let moves = self.pointer.hover_moves;
