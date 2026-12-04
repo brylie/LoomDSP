@@ -159,6 +159,45 @@ fn tab_to_item(g: &mut Gallery, said: &str) {
     panic!("Tab never reached {said}");
 }
 
+/// Starts an expose drag of the canvas's exposed control `label` with the
+/// shortcut key, and holds the pointer over the middle of its own widget in
+/// the pane, so the ghost lies under the outline and its arrow.
+fn drag_exposed(g: &mut Gallery, label: &str) {
+    let snapshot = g.ui.app().ui_snapshot();
+    let widget = (snapshot.tiles.iter())
+        .flat_map(|tile| &tile.widgets)
+        .find(|widget| widget.label == label && widget.exposed)
+        .expect("the exposed control");
+    let bounds = widget.bounds.expect("its bounds");
+    let view = g.ui.canvas();
+    let at = view.camera.to_screen(Point::new(
+        bounds.x + bounds.width / 2.0,
+        bounds.y + bounds.height / 2.0,
+    ));
+    let from = Point::new(view.bounds.x + at.x, view.bounds.y + at.y);
+    let session = &g.ui.app().session;
+    let arranging = (session.hierarchy)
+        .arranging(session.controller.graph(), &session.level)
+        .expect("an arranged panel");
+    let part = loom_patch::arrange::PanelPart::Widget(label.to_string());
+    let area = arranging.panel().area_of(&part, arranging.items()).expect("its widget");
+    let origin = (session.pane.scene.modules().first())
+        .expect("the panel's tile")
+        .panel_origin();
+    let middle = Point::new(
+        origin.x + (area.x as f32 + area.w as f32 / 2.0) * loom_canvas::GRID,
+        origin.y + (area.y as f32 + area.h as f32 / 2.0) * loom_canvas::GRID,
+    );
+    let pane = g.ui.pane().expect("the pane is open");
+    let at = pane.camera.to_screen(middle);
+    let to = Point::new(pane.bounds.x + at.x, pane.bounds.y + at.y);
+    let _ = g.ui.hold(Modifiers::platform_shortcut());
+    g.ui.move_to(from);
+    g.ui.press();
+    g.ui.move_to(to);
+    let _ = g.ui.redraw();
+}
+
 /// Points the canvas at `origin` in world units with `zoom`, as a level's
 /// kept camera does.
 fn look(g: &mut Gallery, origin: Point, zoom: f32) {
@@ -305,6 +344,16 @@ fn record_selecting(g: &mut Gallery, cables: &[usize]) -> Recording {
             }
         }
         lines.extend(painted.iter().map(|item| format!("{layer:?} {}", painted_line(item))));
+    }
+    // An expose drag's ghost and outline, which the window paints over every
+    // panel. Nothing while no drag goes on.
+    let mut drop = loom_ui::paint::testing::Recorder::default();
+    crate::pane::edit::expose::paint_drop(&g.ui.app().drop_marks(), &mut drop);
+    for painted in &drop.painted {
+        if let Painted::Text { text, run } = painted {
+            runs.push((text.clone(), run.colour));
+        }
+        lines.push(format!("Drop {}", painted_line(painted)));
     }
     // Each view of the patch: its own text, which the window paints over its
     // frame, then the frame.
@@ -944,6 +993,28 @@ fn views() -> Vec<View> {
                 let _ = g.ui.tap(Key::Enter, Modifiers::NONE);
                 let _ = g.ui.redraw();
                 assert!(g.ui.text_field_focused(), "its text has the keys");
+                record(g)
+            },
+        },
+        View {
+            name: "panel-edit-drag",
+            shows: &[
+                "an expose drag over the pane: the ghost, and the outline with its arrow on a ring",
+                "the outline 3 px outside an item that is exposed already",
+            ],
+            patch: Some("gallery-edit.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                // The press on the canvas ends the pane's selection, so the
+                // item is not selected during the drag.
+                edit_panel(g);
+                drag_exposed(g, "Cutoff");
+                let marks = g.ui.app().drop_marks();
+                assert!(
+                    marks.ghost.is_some() && marks.place.is_some(),
+                    "the drag shows: {marks:?}"
+                );
                 record(g)
             },
         },

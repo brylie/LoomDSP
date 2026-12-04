@@ -10,6 +10,7 @@ use crate::{App, Loaded, Message, Source, browser};
 use loom_core::{EngineConfig, ModuleId, ModuleNames};
 use loom_patch::{ModulePath, Patch};
 use loom_test::TempDir;
+use loom_ui_core::{Modifiers, Point};
 use std::path::{Path, PathBuf};
 
 /// A library item: a pitch port into a sine through a multiply whose gain
@@ -1483,6 +1484,57 @@ fn a_range_that_unlinks_the_tile_moves_the_value() {
     assert_eq!(now(&ui), before);
     ui.send(Message::Redo);
     assert_eq!(now(&ui), (linked, range, value));
+}
+
+/// A knob dragged with the shortcut key onto the pane of a linked tile is
+/// exposed there, and the tile becomes a copy, in one step: one Undo
+/// brings back the link and takes the knob off the surface.
+#[test]
+fn an_expose_drag_in_a_linked_tile_unlinks_it_in_one_step() {
+    let dir = library();
+    let mut ui = Ui::with_app(app_with(HOST, &dir.0));
+    ui.resize(1800.0, 900.0);
+    let tile = insert(&mut ui, "Voice", true);
+    let level = ui.app().session.hierarchy.path_of(ModuleId(tile));
+    ui.send(Message::TogglePane);
+    ui.send(Message::OpenLevel(level.clone()));
+    ui.redraw();
+    let snapshot = ui.app().ui_snapshot();
+    let (label, bounds) = (snapshot.tiles.iter())
+        .flat_map(|tile| &tile.widgets)
+        .find_map(|widget| {
+            let free = widget.kind == "knob" && !widget.exposed;
+            free.then(|| (widget.label.clone(), widget.bounds))
+                .and_then(|(label, at)| Some((label, at?)))
+        })
+        .expect("a knob that is not exposed");
+    let canvas = ui.canvas();
+    let at = canvas.camera.to_screen(Point::new(
+        bounds.x + bounds.width / 2.0,
+        bounds.y + bounds.height / 2.0,
+    ));
+    let from = Point::new(canvas.bounds.x + at.x, canvas.bounds.y + at.y);
+    let pane = ui.pane().expect("the pane is open");
+    let to = Point::new(
+        pane.bounds.x + pane.bounds.width / 2.0,
+        pane.bounds.y + pane.bounds.height / 2.0,
+    );
+    let linked = |ui: &Ui| ui.app().session.hierarchy.library_of(ModuleId(tile)).is_some();
+    let exposed = |ui: &Ui| {
+        let items = ui.app().session.hierarchy.surface_items(&level);
+        items.iter().any(|item| item.name == label)
+    };
+    assert!(linked(&ui) && !exposed(&ui));
+    let before = ui.app().session.edits.history.len();
+    let _ = ui.hold(Modifiers::platform_shortcut());
+    let _ = ui.drag(from, to, 8);
+    let _ = ui.hold(Modifiers::NONE);
+    ui.redraw();
+    assert!(exposed(&ui), "{}", ui.app().ui_snapshot().status);
+    assert!(!linked(&ui), "the tile is a copy now");
+    assert_eq!(ui.app().session.edits.history.len(), before + 1, "in one step");
+    ui.send(Message::Undo);
+    assert!(linked(&ui) && !exposed(&ui), "one Undo takes both back");
 }
 
 /// An arrow that was refused leaves the tile linked, and the press that joins

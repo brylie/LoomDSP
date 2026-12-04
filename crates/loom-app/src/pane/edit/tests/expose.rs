@@ -462,6 +462,85 @@ fn drop_at(ui: &mut Ui, to: Point) {
     let _ = ui.redraw();
 }
 
+/// Letting go of the key during the drag cancels nothing: the drop still
+/// exposes the knob.
+#[test]
+fn letting_go_of_the_key_during_the_drag_cancels_nothing() {
+    let mut ui = open(&patch(false));
+    let (knob, label) = free_knob(&mut ui);
+    let to = in_pane(&mut ui, (1.0, 1.0));
+    begin_drag(&mut ui, knob, to);
+    let _ = ui.hold(Modifiers::NONE);
+    let _ = ui.redraw();
+    assert!(ui.app().drop_marks().place.is_some(), "the drag goes on");
+    drop_at(&mut ui, to);
+    assert!(on_panel(&ui, &label).is_some(), "{}", status(&ui));
+}
+
+/// The first drop on an empty front panel follows the rule. An empty
+/// panel is 10 by 2, so the place asked for is moved inside it first: the
+/// knob keeps its column under the pointer and goes to the top row. Then
+/// the panel grows to hold it.
+#[test]
+fn the_first_drop_on_an_empty_panel_lands_where_it_is_dropped() {
+    let mut ui = open(&patch(true));
+    let (knob, label) = free_knob(&mut ui);
+    let cell = (3.5, 1.0);
+    let to = in_pane(&mut ui, cell);
+    key_drag(&mut ui, knob, to);
+    let (x, y, w, h) = on_panel(&ui, &label).expect("exposed");
+    assert!(h > 2, "the knob is taller than the empty panel");
+    assert!(
+        (x as f32 + w as f32 / 2.0 - cell.0).abs() <= 0.5,
+        "its column is under the pointer"
+    );
+    assert_eq!(y, 0, "moved inside the panel");
+    let panel = ui
+        .app()
+        .session
+        .hierarchy
+        .panel_at(&ModulePath::root())
+        .expect("a panel");
+    assert_eq!(panel.size.1, h, "the panel grows only as far as the knob needs");
+}
+
+/// Inside a sub-patch, a knob dragged onto the pane is exposed on its
+/// surface, and its tile in the parent shows it.
+#[test]
+fn an_inner_knob_dropped_on_the_pane_shows_on_the_tile_outside() {
+    let mut ui = open(&patch(false));
+    ui.app_mut().show_level(&ModulePath::top(1));
+    let _ = ui.redraw();
+    let snapshot = ui.app().ui_snapshot();
+    let envelope = (snapshot.tiles.iter())
+        .find(|tile| tile.widgets.iter().any(|widget| widget.label == "Sustain"))
+        .unwrap_or_else(|| {
+            let tiles: Vec<_> = snapshot.tiles.iter().map(|tile| (tile.id, &tile.title)).collect();
+            panic!("no tile with a Sustain knob: {tiles:?}")
+        });
+    let sustain = (envelope.widgets.iter())
+        .find(|widget| widget.label == "Sustain" && !widget.exposed)
+        .expect("a free Sustain knob");
+    let bounds = sustain.bounds.expect("its bounds");
+    let knob = on_canvas(
+        &mut ui,
+        Point::new(bounds.x + bounds.width / 2.0, bounds.y + bounds.height / 2.0),
+    );
+    let to = in_pane(&mut ui, (1.0, 1.0));
+    key_drag(&mut ui, knob, to);
+    let names = |ui: &Ui| -> Vec<String> {
+        let items = ui.app().session.hierarchy.surface_items(&ModulePath::top(1));
+        items.iter().map(|item| item.name.clone()).collect()
+    };
+    assert!(names(&ui).contains(&"Sustain".to_string()), "{:?}", names(&ui));
+    ui.app_mut().show_level(&ModulePath::root());
+    let _ = ui.redraw();
+    let snapshot = ui.app().ui_snapshot();
+    let voice = snapshot.tiles.iter().find(|tile| tile.id == 1).expect("the Voice tile");
+    let shown: Vec<&str> = voice.widgets.iter().map(|widget| widget.label.as_str()).collect();
+    assert!(shown.contains(&"Sustain"), "{shown:?}");
+}
+
 /// A patch opened during the drag ends it, even one whose tiles have the
 /// same IDs: the canvas goes on to its drop, and that exposes nothing.
 #[test]
