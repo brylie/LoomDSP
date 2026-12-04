@@ -58,7 +58,7 @@ fn a_copy_is_restored() {
         "Restore \"Untitled\" with large audio?"
     );
     let text = needs.question(Way::Restore, "Untitled", Some("Song.ron"));
-    let end = "Restoring it replaces \"Song.ron\". Restore it only if you trust where it came from.";
+    let end = "Restoring it replaces \"Song.ron\". Restore it only if you trust the patch it came from.";
     assert!(text.ends_with(end), "{text}");
 }
 

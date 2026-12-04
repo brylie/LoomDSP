@@ -3164,7 +3164,7 @@ Drag a knob up or down; Shift for fine steps; double-click resets it.\n\
 Tab and Shift-Tab select modules in reading order. Enter focuses the selected module's first control.\n\
 With a control focused, Tab moves between controls and arrow keys change values. Enter or a digit starts typing a value on a knob, fader, or number. Space or Enter opens a list, and acts on a toggle, radio, or button.\n\
 Escape clears control focus, then the selection. With a module selected and no control focused, arrow keys move it.\n\
-While a patch or a library item is being checked, Escape cancels it, once nothing else takes the key.\n\
+While a patch or a library item is being checked, Escape cancels the check. An open menu, a field, or a selection takes Escape first.\n\
 Right-drag or two-finger scroll to pan. Wheel or Cmd/Ctrl-scroll to zoom.\n\
 F1, or Cmd/Ctrl+/, opens help for the selected module, or this page.\n\
 Shift+F10, the menu key, or Alt+Enter (Option+Return) opens the selected module's menu.\n\

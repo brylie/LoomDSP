@@ -98,7 +98,11 @@ impl Needs {
         if let Some(replaced) = replaced {
             sentences.push(format!("{} it replaces {}.", way.doing(), quoted(replaced)));
         }
-        sentences.push(format!("{} it only if you trust where it came from.", way.verb()));
+        sentences.push(match way {
+            Way::Open => "Open it only if you trust where it came from.".to_string(),
+            // A copy is the player's own, but the patch it was made of may not be.
+            Way::Restore => "Restore it only if you trust the patch it came from.".to_string(),
+        });
         sentences.join(" ")
     }
 

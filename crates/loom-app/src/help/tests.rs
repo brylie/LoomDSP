@@ -332,8 +332,8 @@ fn empty_inspector_and_f1_open_the_shortcuts() {
 #[test]
 fn the_shortcuts_say_that_escape_cancels_a_check() {
     let help = Help::shortcuts();
-    let line = "- While a patch or a library item is being checked, Escape cancels it, \
-                once nothing else takes the key.";
+    let line = "- While a patch or a library item is being checked, Escape cancels the check. \
+                An open menu, a field, or a selection takes Escape first.";
     assert!(help.model.notes.contains(line), "{}", help.model.notes);
 }
 
