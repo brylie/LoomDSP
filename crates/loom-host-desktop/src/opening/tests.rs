@@ -578,6 +578,39 @@ fn more_files_than_places_are_not_looked_at() {
     assert_eq!(looked.decide(&registry(), RATE).err(), Some(Limit::Places));
 }
 
+/// A file that two items name counts once in the room for files, as the room is for
+/// different files. An item that has no room adds none.
+#[test]
+fn items_that_share_a_file_count_it_once() {
+    let home = Home::new();
+    let copies = ["A", "B", "C"].map(|name| (name, home.item(name, 8_000, 4_000)));
+    home.linked(&copies);
+    home.audio("lib/Shared.audio/a.flac", 8_000);
+    for name in ["A", "B"] {
+        let shared = modules(&["Shared.audio/a.flac"]);
+        home.patch(
+            &format!("lib/{name}.ron"),
+            &format!("metadata: Metadata(name: \"{name}\"), {shared}"),
+        );
+    }
+    let library = FolderLibrary { root: home.path("lib") };
+    let patch = patch_file::load(home.path("Song.ron")).unwrap();
+    let read = |files| {
+        let items = Items::of(
+            &patch,
+            &library,
+            ItemRoom {
+                files,
+                ..ItemRoom::PATCH
+            },
+        );
+        let read = items.0.iter().filter(|(_, item)| item.is_ok());
+        read.map(|(path, _)| path.as_str()).collect::<Vec<_>>().join(" ")
+    };
+    assert_eq!(read(2), "A.ron B.ron C.ron");
+    assert_eq!(read(1), "A.ron B.ron");
+}
+
 /// The items that a patch links are read up to a number, an amount of text, and a number
 /// of audio files: the patch's own first, and then those that they link. The others
 /// keep their stored copies, and one message says so.

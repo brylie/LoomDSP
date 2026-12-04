@@ -193,6 +193,26 @@ impl Named {
         }
     }
 
+    /// How many of those `other` names this does not.
+    pub fn not_in(&self, other: &Self) -> u64 {
+        let not_in = |(base, files): (&PathBuf, &Vec<String>)| {
+            let here = self.0.get(base);
+            let is_here = |file: &&String| here.is_some_and(|here| here.binary_search(file).is_ok());
+            files.iter().filter(|file| !is_here(file)).count() as u64
+        };
+        other.0.iter().map(not_in).sum()
+    }
+
+    /// Adds those that `other` names.
+    pub fn take(&mut self, other: Self) {
+        for (base, files) in other.0 {
+            let here = self.0.entry(base).or_default();
+            here.extend(files);
+            here.sort();
+            here.dedup();
+        }
+    }
+
     /// How many there are.
     pub fn len(&self) -> u64 {
         self.0.values().map(|files| files.len() as u64).sum()

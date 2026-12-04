@@ -53,6 +53,8 @@ impl Items {
     /// that they link.
     fn of(patch: &Patch, library: &dyn Library, mut room: ItemRoom) -> Self {
         let mut items = Self::default();
+        // The files of the items read so far: one that many name counts once.
+        let mut files = Named::default();
         let mut left = VecDeque::from(links(patch));
         while let Some(path) = left.pop_front() {
             if items.0.contains_key(&path) {
@@ -67,10 +69,12 @@ impl Items {
             if let Ok(read) = &item {
                 let mut named = Named::default();
                 named.add(read);
-                if named.len() > room.files {
+                let new = files.not_in(&named);
+                if new > room.files {
                     item = Err(LibraryError::NotRead);
                 } else {
-                    room.files -= named.len();
+                    room.files -= new;
+                    files.take(named);
                     left.extend(links(read));
                 }
             }
