@@ -175,3 +175,22 @@ fn focus_selects_nothing() {
     ui.a11y_action(&grip, Action::Focus);
     assert_eq!(focused(&mut ui), "Panel size");
 }
+
+/// The tree's place of an item and of the grip, in Edit, is where the pane
+/// draws them, and the control channel's `locate` finds the same place.
+#[test]
+fn locate_finds_the_items_and_the_grip() {
+    let mut ui = arranged();
+    let places = ui.places();
+    let id = id_of(&ui, "Gate, button");
+    let bounds = ui.app().a11y_bounds(&id, &places).expect("the item's place");
+    assert!(bounds.contains(place(&mut ui, "Gate, button").center()), "{bounds:?}");
+    let found = crate::control::Found {
+        places: places.clone(),
+        ..Default::default()
+    };
+    let located = crate::control::locate(ui.app(), &id.to_string(), &found);
+    assert_eq!(located, Ok(bounds), "the control channel finds it by its ID");
+    let grip = size_id(tile(&ui));
+    assert!(ui.app().a11y_bounds(&grip, &places).is_some(), "the grip's place");
+}
