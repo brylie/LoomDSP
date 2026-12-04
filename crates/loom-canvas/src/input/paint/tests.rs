@@ -19,6 +19,7 @@ const BOUNDS: Rect = Rect {
 /// A widget with a label and a one-sentence description.
 fn widget(kind: WidgetViewKind, label: &str) -> WidgetView {
     WidgetView {
+        takes_modulation: crate::scene::tests::takes_modulation(&kind),
         kind,
         x: 0,
         y: 0,

@@ -28,6 +28,7 @@ fn scope_scene() -> Scene {
                 exposed: false,
                 inert: false,
                 given_size: None,
+                takes_modulation: false,
             }],
             ..PanelView::default()
         },
@@ -176,6 +177,7 @@ fn history_scene() -> Scene {
             exposed: false,
             inert: false,
             given_size: None,
+            takes_modulation: false,
         }],
         ..PanelView::default()
     };

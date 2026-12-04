@@ -81,6 +81,10 @@ fn surface_widget(
         None => (description, Some(note)),
     };
     let display = display_value(graph, hierarchy, instance, item);
+    // The inner module's rule, as on its own tile: a control kind that takes a
+    // drop, bound to a parameter modulation can target (#431).
+    let takes_modulation =
+        kind.takes_modulation() && target.as_ref().is_some_and(|target| target.spec.takes_modulation());
     let kind = match kind {
         WidgetKind::Light => WidgetViewKind::Light,
         WidgetKind::Readout { width } => WidgetViewKind::Readout { width },
@@ -116,6 +120,7 @@ fn surface_widget(
         exposed: further.is_some(),
         inert: empty.is_some(),
         given_size: None,
+        takes_modulation,
     }
 }
 

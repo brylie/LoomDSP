@@ -1038,11 +1038,7 @@ impl App {
             mapping_options,
             range,
             mode,
-            accepts_drop: {
-                let bound = d.panel.widgets.iter().filter(|w| w.binds(spec.name));
-                !spec.options.shapes_graph
-                    && (bound.clone().next().is_none() || bound.into_iter().any(|w| w.kind.takes_modulation()))
-            },
+            accepts_drop: d.param_takes_modulation(spec),
             exposure,
             spec: *spec,
             ui: ids::row(id, ids::Kind::Param, spec.name),

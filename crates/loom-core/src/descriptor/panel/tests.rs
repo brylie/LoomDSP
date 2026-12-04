@@ -830,3 +830,127 @@ fn a_handle_twin_may_be_a_fader_a_number_or_a_range_piece() {
     assert!(range.is_twin_of("gain") && range.is_second_piece("gain") && !range.is_second_piece("cutoff"));
     assert!(!Widget::light(0, 0, "cutoff").is_twin_of("cutoff"));
 }
+
+/// Every widget kind says whether it takes a dropped output. The match has no
+/// catch-all, so a new kind does not build until it chooses, and the canvas,
+/// the inspector, and the matrix then follow its choice (#431).
+#[test]
+fn every_widget_kind_says_whether_it_takes_modulation() {
+    fn chosen(kind: &WidgetKind) -> bool {
+        match kind {
+            WidgetKind::Knob
+            | WidgetKind::Fader { .. }
+            | WidgetKind::Number
+            | WidgetKind::Toggle
+            | WidgetKind::Radio
+            | WidgetKind::Select
+            | WidgetKind::Segmented { .. }
+            | WidgetKind::XyPad { .. }
+            | WidgetKind::Range { .. } => true,
+            WidgetKind::Light
+            | WidgetKind::Readout { .. }
+            | WidgetKind::Meter
+            | WidgetKind::Scope
+            | WidgetKind::LevelHistory
+            | WidgetKind::Spectrum
+            | WidgetKind::XyScope { .. }
+            | WidgetKind::Shape { .. }
+            | WidgetKind::Face { .. }
+            | WidgetKind::Button { .. } => false,
+        }
+    }
+    fn sample(_: &[f32], x: f32, _: f32) -> f32 {
+        x
+    }
+    // A face needs a face description of its own; its arm above still
+    // makes it choose.
+    for kind in [
+        WidgetKind::Knob,
+        WidgetKind::Fader { vertical: true },
+        WidgetKind::Number,
+        WidgetKind::Toggle,
+        WidgetKind::Radio,
+        WidgetKind::Select,
+        WidgetKind::Segmented { width: 6 },
+        WidgetKind::XyPad { y: "y" },
+        WidgetKind::Range {
+            high: "high",
+            vertical: false,
+        },
+        WidgetKind::Light,
+        WidgetKind::Readout { width: 3 },
+        WidgetKind::Meter,
+        WidgetKind::Scope,
+        WidgetKind::LevelHistory,
+        WidgetKind::Spectrum,
+        WidgetKind::XyScope { y: "y" },
+        WidgetKind::Shape {
+            width: 6,
+            label: "Shape",
+            sample,
+        },
+        WidgetKind::Button {
+            mode: "mode",
+            hold: "hold",
+        },
+    ] {
+        assert_eq!(kind.takes_modulation(), chosen(&kind), "{kind:?}");
+    }
+}
+
+/// The tile's rule and the inspector's rule, from one place: a control that
+/// takes a drop, bound to a parameter modulation can target. A schedule edit
+/// takes none on either; a button-only parameter takes none; one not on the
+/// tile takes one in the inspector; and a parameter bound by several widgets
+/// takes one there when at least one of them does (#431, modulation.md,
+/// Which rows accept a drop).
+#[test]
+fn the_tile_and_the_inspector_share_one_drop_rule() {
+    static PARAMS: [ParamSpec; 6] = [
+        param("drive", 0.0, 1.0, 0.5, ""),
+        param("voices", 1.0, 8.0, 1.0, "").integer().shapes_graph(),
+        param("on", 0.0, 1.0, 0.0, "").integer(),
+        param("hold", 0.0, 1.0, 0.0, "").integer().transient(),
+        param("mode", 0.0, 1.0, 0.0, "").integer(),
+        param("spare", 0.0, 1.0, 0.5, ""),
+    ];
+    static ALONE: [Widget; 3] = [
+        Widget::knob(0, 0, "drive"),
+        Widget::knob(3, 0, "voices"),
+        Widget::button(6, 0, "on", "hold", "mode"),
+    ];
+    static SHARED: [Widget; 2] = [Widget::button(0, 0, "on", "hold", "mode"), Widget::knob(3, 0, "on")];
+    let descriptor = |widgets: &'static [Widget]| ModuleDescriptor {
+        id: "test.drops",
+        version: 1,
+        name: "Drops",
+        category: "Test",
+        family: crate::Family::Interface,
+        description: "A drop rule test.",
+        inputs: &[],
+        outputs: &[],
+        params: &PARAMS,
+        role: ModuleRole::Dsp(|_| unreachable!("never created")),
+        panel: Panel::new(9, 3, widgets),
+        displays: &[],
+        data: &[],
+        roles: &[],
+    };
+    let alone = descriptor(&ALONE);
+    let tile: Vec<bool> = alone
+        .panel
+        .widgets
+        .iter()
+        .map(|w| alone.widget_takes_modulation(w))
+        .collect();
+    assert_eq!(tile, [true, false, false], "knob, a schedule edit's knob, a button");
+    let row = |d: &ModuleDescriptor, name: &str| d.param_takes_modulation(&d.params[d.param_index(name).unwrap()]);
+    assert!(row(&alone, "drive"));
+    assert!(!row(&alone, "voices"), "a schedule edit");
+    assert!(!row(&alone, "on"), "shown only as a button");
+    assert!(row(&alone, "spare"), "not on the tile");
+    let shared = descriptor(&SHARED);
+    assert!(row(&shared, "on"), "a knob beside the button takes it");
+    assert!(shared.widget_takes_modulation(&shared.panel.widgets[1]));
+    assert!(!shared.widget_takes_modulation(&shared.panel.widgets[0]));
+}

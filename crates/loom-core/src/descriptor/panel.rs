@@ -854,6 +854,30 @@ impl ButtonMode {
 }
 
 impl ModuleDescriptor {
+    /// True when dropping an output on `widget` on the tile makes a modulation
+    /// assignment: a control kind that takes one ([`WidgetKind::takes_modulation`]),
+    /// bound to a parameter modulation can target ([`ParamSpec::takes_modulation`]).
+    /// The canvas asks this through the app, so a tile and the inspector apply
+    /// one rule (modulation.md, Making an assignment, Which rows accept a drop).
+    pub fn widget_takes_modulation(&self, widget: &Widget) -> bool {
+        widget.kind.takes_modulation()
+            && self
+                .params
+                .iter()
+                .find(|spec| widget.binds(spec.name))
+                .is_some_and(ParamSpec::takes_modulation)
+    }
+
+    /// True when a drop on `spec`'s inspector row makes a modulation
+    /// assignment: a parameter modulation can target, and either no widget on
+    /// the tile binds it, or at least one that binds it takes a drop
+    /// ([`ModuleDescriptor::widget_takes_modulation`]). So a parameter shown
+    /// only as a button takes none, and one not on the tile takes one.
+    pub fn param_takes_modulation(&self, spec: &ParamSpec) -> bool {
+        let mut bound = self.panel.widgets.iter().filter(|w| w.binds(spec.name)).peekable();
+        spec.takes_modulation() && (bound.peek().is_none() || bound.any(|w| w.kind.takes_modulation()))
+    }
+
     /// Width and height of `widget` in grid units ([`WidgetKind::size`]).
     pub fn widget_size(&self, widget: &Widget) -> (u8, u8) {
         let choices = self

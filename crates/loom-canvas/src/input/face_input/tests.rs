@@ -11,6 +11,7 @@ use crate::scene::{ModuleView, PanelView, WidgetView};
 /// A widget of `kind` at column `x`, row `y`.
 fn widget(kind: WidgetViewKind, x: u8, y: u8) -> WidgetView {
     WidgetView {
+        takes_modulation: crate::scene::tests::takes_modulation(&kind),
         kind,
         x,
         y,

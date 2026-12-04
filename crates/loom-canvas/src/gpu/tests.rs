@@ -196,6 +196,7 @@ fn only_a_small_title_leaves_a_bar() {
                 exposed: false,
                 inert: false,
                 given_size: None,
+                takes_modulation: true,
             }],
             ..crate::scene::PanelView::default()
         },

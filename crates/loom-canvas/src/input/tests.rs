@@ -74,6 +74,7 @@ fn body(module: &ModuleView) -> Point {
 
 fn widget(kind: WidgetViewKind, x: u8) -> WidgetView {
     WidgetView {
+        takes_modulation: crate::scene::tests::takes_modulation(&kind),
         kind,
         x,
         y: 0,

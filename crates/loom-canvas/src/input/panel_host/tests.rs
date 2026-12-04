@@ -19,6 +19,7 @@ pub(crate) const VIEW: Rect = Rect {
 /// One widget of a panel, in the column at `x`, in grid units.
 fn widget(kind: WidgetViewKind, x: u8) -> WidgetView {
     WidgetView {
+        takes_modulation: crate::scene::tests::takes_modulation(&kind),
         kind,
         x,
         y: 0,

@@ -1227,6 +1227,7 @@ fn hiding_a_whole_row_shortens_the_panel() {
         exposed: false,
         inert: false,
         given_size: None,
+        takes_modulation: true,
     };
     let mut panel = PanelView {
         width: 6,
@@ -2133,4 +2134,49 @@ fn every_display_has_a_first_line_of_hover_text() {
         untitled > 0 && faces > 0,
         "a display draws no caption: {untitled} {faces}"
     );
+}
+
+/// On every built-in and test module, a tile control takes a dropped output
+/// exactly when the descriptor's rule says so, and an inspector row takes one
+/// exactly when a control for it on the tile does. So a new widget kind or a
+/// schedule edit cannot make a tile and the inspector disagree (#431,
+/// modulation.md, Which rows accept a drop).
+#[test]
+fn tiles_and_inspector_rows_take_the_same_drops() {
+    let registry = loom_modules::registry();
+    let mut checked = 0;
+    for d in registry.iter().chain(loom_modules::test_modules::ALL.iter().copied()) {
+        let view = panel_view(d);
+        assert_eq!(view.widgets.len(), d.panel.widgets.len(), "{}", d.id);
+        for (shown, widget) in view.widgets.iter().zip(d.panel.widgets) {
+            assert_eq!(
+                shown.accepts_modulation(),
+                d.widget_takes_modulation(widget),
+                "{}: {:?} bound to {}",
+                d.id,
+                widget.kind,
+                widget.bind()
+            );
+        }
+        for spec in d.params {
+            let on_tile: Vec<bool> = view
+                .widgets
+                .iter()
+                .zip(d.panel.widgets)
+                .filter(|(_, widget)| widget.binds(spec.name))
+                .map(|(shown, _)| shown.accepts_modulation())
+                .collect();
+            if !on_tile.is_empty() {
+                assert_eq!(
+                    d.param_takes_modulation(spec),
+                    on_tile.contains(&true),
+                    "{}: {}",
+                    d.id,
+                    spec.name
+                );
+                checked += 1;
+            }
+        }
+    }
+    assert!(checked > 100, "every module's controls were checked, {checked}");
 }

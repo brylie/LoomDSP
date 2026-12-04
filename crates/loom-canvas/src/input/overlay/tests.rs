@@ -50,6 +50,7 @@ fn tile(id: u32, x: f32, shape: PortShape, widgets: Vec<WidgetView>) -> ModuleVi
 /// A widget of `kind` at the panel's left.
 fn widget(kind: WidgetViewKind) -> WidgetView {
     WidgetView {
+        takes_modulation: crate::scene::tests::takes_modulation(&kind),
         kind,
         x: 0,
         y: 0,

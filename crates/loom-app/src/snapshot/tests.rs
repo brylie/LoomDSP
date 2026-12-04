@@ -135,6 +135,7 @@ fn a_cut_label_shows_what_the_tile_draws() {
         exposed: false,
         inert: false,
         given_size: None,
+        takes_modulation: true,
     };
     // Two long captions on touching knobs, filling the panel.
     let module = ModuleView {
