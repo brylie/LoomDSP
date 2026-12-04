@@ -220,7 +220,7 @@ impl App {
 
     /// Runs `change`, which other words of the app can follow in the status
     /// line, and gives those words back.
-    pub(super) fn words_of(&mut self, change: impl FnOnce(&mut Self)) -> Option<(String, Severity)> {
+    pub(crate) fn words_of(&mut self, change: impl FnOnce(&mut Self)) -> Option<(String, Severity)> {
         let before = self.alerts.status().to_string();
         change(self);
         let after = self.alerts.status();

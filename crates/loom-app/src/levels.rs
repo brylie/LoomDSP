@@ -610,25 +610,32 @@ impl App {
             .map(|d| crate::inspector::surface_name(&d.metadata.name));
         let labels: Vec<&str> = items.iter().map(|(_, label)| label.as_str()).collect();
         self.session.step_name = Some(format!("expose {}", labels.join(" and ")));
-        self.edit(|app| {
-            let mut names = Vec::new();
-            if app.change_hierarchy("expose", |h, graph| {
-                for (item, _) in items {
-                    names.push(h.expose(graph, level, member, item)?);
-                }
-                Ok(())
-            }) && app.commit()
-            {
-                let names = names.join(" and ");
-                let are = if items.len() > 1 { "are" } else { "is" };
-                // Spoken, as the result of what the player asked for (WCAG
-                // 2.2, SC 4.1.3).
-                app.alerts.announce(match surface {
-                    Some(surface) => format!("{names} {are} exposed on {surface}"),
-                    None => format!("{names} added to the panel"),
-                });
-            }
+        let mut names = Vec::new();
+        let mut done = false;
+        // What else the edit says, such as a tile that is now a copy, comes
+        // after what was exposed, as one message (panels.md, Expose by
+        // drag, What is said). A refusal is said by the edit itself.
+        let words = self.words_of(|app| {
+            app.edit(|app| {
+                done = app.change_hierarchy("expose", |h, graph| {
+                    for (item, _) in items {
+                        names.push(h.expose(graph, level, member, item)?);
+                    }
+                    Ok(())
+                }) && app.commit();
+            });
         });
+        if done {
+            let names = names.join(" and ");
+            let are = if items.len() > 1 { "are" } else { "is" };
+            // Spoken, as the result of what the player asked for (WCAG
+            // 2.2, SC 4.1.3).
+            let text = match surface {
+                Some(surface) => format!("{names} {are} exposed on {surface}"),
+                None => format!("{names} added to the panel"),
+            };
+            self.say_with(&text, words);
+        }
     }
 
     /// Unexpose, from the inspector: takes the `index`th surface item off the
@@ -672,27 +679,33 @@ impl App {
             .filter(|_| !inside.is_root())
             .map(|d| crate::inspector::surface_name(&d.metadata.name));
         self.session.step_name = Some(format!("unexpose {label}"));
-        self.edit(|app| {
-            if !app.change_hierarchy("unexpose", |h, _| {
-                for name in &names {
-                    h.unexpose_name(&inside, name);
+        let mut done = false;
+        // What else the edit says comes after what went, as on expose.
+        let words = self.words_of(|app| {
+            app.edit(|app| {
+                if !app.change_hierarchy("unexpose", |h, _| {
+                    for name in &names {
+                        h.unexpose_name(&inside, name);
+                    }
+                    Ok(())
+                }) {
+                    return;
                 }
-                Ok(())
-            }) {
-                return;
-            }
-            // The assignments onto the parameter that no surface of their
-            // source's level reaches any more go with the exposure; one
-            // through a surface below stays (rule 4).
-            app.drop_stranded(&targets);
-            if app.commit() {
-                let is = if names.len() > 1 { "are" } else { "is" };
-                app.alerts.announce(match &surface {
-                    Some(surface) => format!("{label} {is} no longer exposed on {surface}"),
-                    None => format!("{label} removed from the panel"),
-                });
-            }
+                // The assignments onto the parameter that no surface of their
+                // source's level reaches any more go with the exposure; one
+                // through a surface below stays (rule 4).
+                app.drop_stranded(&targets);
+                done = app.commit();
+            });
         });
+        if done {
+            let is = if names.len() > 1 { "are" } else { "is" };
+            let text = match &surface {
+                Some(surface) => format!("{label} {is} no longer exposed on {surface}"),
+                None => format!("{label} removed from the panel"),
+            };
+            self.say_with(&text, words);
+        }
     }
 
     /// Removes the assignments onto `targets` that no surface of their

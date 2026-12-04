@@ -1714,3 +1714,46 @@ fn an_expose_drop_in_a_linked_panel_ends_with_the_place() {
     assert!(place.contains("column") && place.contains("row"), "{status}");
     assert_eq!(ui.app().session.hierarchy.library_of(ModuleId(voice)), None);
 }
+
+/// Expose from the inspector inside a linked sub-patch says what it exposed
+/// and that the tile is now a copy, as one spoken message (panels.md,
+/// Expose by drag, What is said; sub-patches.md, Copies and editing).
+#[test]
+fn exposing_inside_a_linked_tile_says_both() {
+    let dir = library();
+    let mut ui = Ui::with_app(app_with(HOST, &dir.0));
+    let tile = insert(&mut ui, "Voice", true);
+    let inside = ui.app().session.hierarchy.path_of(ModuleId(tile));
+    let sine = ui.app().session.hierarchy.id_at(&inside, 3).expect("the sine");
+    ui.app_mut().show_level(&inside);
+    let _ = ui.redraw();
+    let mut listener = crate::ui_test::announced::Listener::starts(&mut ui);
+    let _ = listener.hears(&mut ui);
+    let label = ui.app().exposure_target(sine.0, 0).expect("the sine's first value").3;
+    ui.send(Message::Inspector(crate::inspector::Message::Expose {
+        module: sine.0,
+        index: 0,
+    }));
+    let said = format!("{label} is exposed on Voice. Voice is now a copy. It no longer follows the library.");
+    assert_eq!(ui.app().alerts.status(), said);
+    assert_eq!(listener.hears(&mut ui), [said]);
+}
+
+/// Unexpose on a linked tile says what went and that the tile is now a
+/// copy, as one spoken message.
+#[test]
+fn unexposing_on_a_linked_tile_says_both() {
+    let dir = library();
+    let mut ui = Ui::with_app(app_with(HOST, &dir.0));
+    let tile = insert(&mut ui, "Voice", true);
+    let _ = ui.redraw();
+    let mut listener = crate::ui_test::announced::Listener::starts(&mut ui);
+    let _ = listener.hears(&mut ui);
+    ui.send(Message::Inspector(crate::inspector::Message::Unexpose {
+        module: tile,
+        index: 0,
+    }));
+    let said = "gain is no longer exposed on Voice. Voice is now a copy. It no longer follows the library.";
+    assert_eq!(ui.app().alerts.status(), said);
+    assert_eq!(listener.hears(&mut ui), [said]);
+}
