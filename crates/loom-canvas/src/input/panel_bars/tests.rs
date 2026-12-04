@@ -14,7 +14,7 @@ fn bar(pane: &Pane, axis: Axis) -> Option<Bar> {
 
 /// How far `pane` is scrolled, in logical pixels.
 fn offset(pane: &Pane) -> (f32, f32) {
-    let area = pane.scene.panel_area().expect("a panel");
+    let area = pane.room();
     let at = pane.state.camera;
     ((at.origin.x - area.x) * at.zoom, (at.origin.y - area.y) * at.zoom)
 }
@@ -36,7 +36,7 @@ fn release(pane: &mut Pane, at: Point) {
 #[test]
 fn a_thumb_shows_where_the_panel_is_larger() {
     let mut pane = Pane::new(VIEW, 1.0);
-    let area = pane.scene.panel_area().expect("a panel");
+    let area = pane.room();
     let style = DARK.chrome.scroll;
     let gutter = DARK.scroll_gutter();
     for axis in Axis::BOTH {
@@ -72,7 +72,7 @@ fn a_thumb_shows_where_the_panel_is_larger() {
 fn a_panel_that_fits_exactly_has_no_bar() {
     for zoom in [1.0, 1.1, 1.3, 1.7] {
         let mut pane = Pane::new(ROOMY, zoom);
-        let area = pane.scene.panel_area().expect("a panel");
+        let area = pane.room();
         let gutter = DARK.scroll_gutter();
         pane.view.width = area.width * zoom + gutter;
         pane.view.height = area.height * zoom + gutter;

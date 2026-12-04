@@ -2574,6 +2574,26 @@
           }
         }
       },
+      "text_gap": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "How far outside an item's text the outer edge of its mark is.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "clear": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The room every mark leaves round a text it passes.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
       "selected": {
         "$type": "dimension",
         "$value": { "value": 2, "unit": "px" },
@@ -2597,7 +2617,7 @@
       },
       "margin": {
         "$type": "dimension",
-        "$value": { "value": 8, "unit": "px" },
+        "$value": { "value": 14, "unit": "px" },
         "$description": "The room round the panel, for the marks of an item at its edge.",
         "$extensions": {
           "org.loomdsp": {

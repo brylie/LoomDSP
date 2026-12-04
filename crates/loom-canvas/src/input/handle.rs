@@ -1267,8 +1267,7 @@ impl CanvasModel<'_> {
     }
 
     fn frame(&self, state: &mut CanvasInput, size: Size) {
-        if let Some(area) = self.scene.panel_area() {
-            self.frame_panel(state, area);
+        if self.frame_panel(state) {
             return;
         }
         let Some(world) = self.scene.bounds() else {

@@ -119,6 +119,11 @@ impl Pane {
         out
     }
 
+    /// The panel with the room round it: what the view scrolls over.
+    pub(crate) fn room(&self) -> Rect {
+        panel_room(&self.scene, &loom_style::DARK, self.edit.is_some(), self.zoom).expect("a panel scene")
+    }
+
     /// The part of the panel that shows, beside its scrollbars.
     pub(crate) fn seen(&self) -> Rect {
         let gutter = loom_style::DARK.scroll_gutter();
@@ -198,12 +203,12 @@ fn a_panel_scene_is_the_panel_alone() {
     assert_eq!(Scene::new(vec![tile()], Vec::new()).panel_area(), None);
 }
 
-/// The view starts at the panel's corner, at the zoom the host gives, and
-/// follows that zoom when it changes.
+/// The view starts at the panel's corner, with the room round it, at the
+/// zoom the host gives, and stays there when the zoom changes.
 #[test]
 fn the_view_starts_at_the_corner_at_the_hosts_zoom() {
     let mut pane = Pane::new(VIEW, 1.5);
-    let area = pane.scene.panel_area().expect("a panel scene");
+    let area = pane.room();
     assert_eq!(
         pane.state.camera,
         Camera {
@@ -215,6 +220,10 @@ fn the_view_starts_at_the_corner_at_the_hosts_zoom() {
     let out = pane.send(&Event::Redraw, None);
     assert_eq!(pane.state.camera.zoom, 2.0);
     assert!(out.redraw, "the panel draws again at its new zoom");
+    assert_eq!(pane.state.camera.origin, pane.room().position());
+    pane.zoom = 1.0;
+    pane.send(&Event::Redraw, None);
+    assert_eq!(pane.state.camera.origin, pane.room().position());
 }
 
 /// The wheel and the trackpad scroll both ways, to the panel's edges and no
@@ -222,7 +231,7 @@ fn the_view_starts_at_the_corner_at_the_hosts_zoom() {
 #[test]
 fn scrolling_stops_at_the_panels_edges() {
     let mut pane = Pane::new(VIEW, 1.0);
-    let area = pane.scene.panel_area().expect("a panel scene");
+    let area = pane.room();
     pane.scroll(ScrollDelta::Pixels { x: 0.0, y: -10.0 });
     assert_eq!(pane.state.camera.origin, Point::new(area.x, area.y + 10.0));
     pane.scroll(ScrollDelta::Lines { x: 0.0, y: -1.0 });
@@ -241,7 +250,7 @@ fn scrolling_stops_at_the_panels_edges() {
 #[test]
 fn shift_scrolls_sideways_and_nothing_zooms() {
     let mut pane = Pane::new(VIEW, 1.0);
-    let area = pane.scene.panel_area().expect("a panel scene");
+    let area = pane.room();
     let held = |modifiers| Event::Key(KeyEvent::ModifiersChanged(modifiers));
     pane.send(
         &held(Modifiers {
@@ -264,7 +273,7 @@ fn shift_scrolls_sideways_and_nothing_zooms() {
 fn a_panel_that_fits_does_not_scroll() {
     let mut pane = Pane::new(ROOMY, 1.0);
     let out = pane.scroll(ScrollDelta::Pixels { x: -30.0, y: -30.0 });
-    let area = pane.scene.panel_area().expect("a panel scene");
+    let area = pane.room();
     assert_eq!(pane.state.camera.origin, area.position());
     assert_eq!(out.events, Vec::new());
 }
@@ -504,7 +513,7 @@ fn the_focused_control_scrolls_into_view() {
             seen.x <= rect.x && rect.x + rect.width <= seen.x + seen.width,
             "control {widget}: {rect:?} in {seen:?}"
         );
-        let area = pane.scene.panel_area().expect("a panel scene");
+        let area = pane.room();
         assert!(seen.x >= area.x && seen.x + seen.width <= area.x + area.width + 0.01);
         assert!(seen.y >= area.y);
     }
@@ -535,7 +544,8 @@ fn a_frame_draws_no_tile() {
 #[test]
 fn the_panel_shows_the_plain_pointer() {
     let mut pane = Pane::new(ROOMY, 1.0);
-    let at = Point::new(pane.view.x + 2.0, pane.view.y + 2.0);
+    let inset = loom_style::DARK.canvas.panel_edit.margin + 2.0;
+    let at = Point::new(pane.view.x + inset, pane.view.y + inset);
     pane.send(&Event::Pointer(PointerEvent::Moved), Some(at));
     let model = CanvasModel::new(&pane.scene, &pane.selection).panel_zoom(1.0);
     assert_eq!(pane.state.hover, Some(Hit::Module(TILE)));

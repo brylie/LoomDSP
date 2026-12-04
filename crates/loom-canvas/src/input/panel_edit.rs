@@ -37,12 +37,32 @@ pub struct EditItem {
     pub kind: EditKind,
     /// Where it is, in world units.
     pub bounds: Rect,
+    /// Its own text, in world units: a caption, options, a value. Its mark
+    /// goes round them too.
+    pub texts: Vec<Rect>,
     /// It is selected.
     pub selected: bool,
     /// It has the focus ring.
     pub focused: bool,
     /// It can be made larger, so it has a grip while it is selected alone.
     pub grows: bool,
+}
+
+impl EditItem {
+    /// What its mark goes round, in world units: a widget and its text, a
+    /// label with room on each side, or a frame. It is also its target.
+    fn mark(&self, style: &Style, zoom: f32) -> Rect {
+        let tokens = &style.canvas.panel_edit;
+        let gap = tokens.text_gap / zoom;
+        match self.kind {
+            EditKind::Frame => self.bounds.expand(tokens.frame_gap / zoom),
+            EditKind::Label => self.bounds.expand(gap),
+            EditKind::Widget => {
+                let texts = self.texts.iter().map(|text| text.expand(gap));
+                texts.fold(self.bounds, Rect::union)
+            }
+        }
+    }
 }
 
 /// What a panel shows of its items beyond its controls. The host keeps it
@@ -54,6 +74,8 @@ pub struct PanelEdit {
     pub editing: bool,
     /// The items, in reading order.
     pub items: Vec<EditItem>,
+    /// Every text on the panel, in world units, which no mark crosses.
+    pub texts: Vec<Rect>,
     /// The panel's own grip has the focus ring.
     pub size_focused: bool,
     /// Scrolls the panel so that this shows, once for each new number.
@@ -182,7 +204,8 @@ impl CanvasModel<'_> {
     }
 
     /// The grip of the one selected item, when it can grow: inside its
-    /// corner where a part 24 pixels wide or high stays clear, else outside.
+    /// corner where a part 24 pixels wide or high stays clear, else outside
+    /// its mark.
     fn item_grip(&self, zoom: f32) -> Option<(&EditItem, Rect)> {
         let edit = self.panel_edit.as_ref().filter(|edit| edit.editing)?;
         let mut selected = edit.items.iter().filter(|item| item.selected);
@@ -195,7 +218,12 @@ impl CanvasModel<'_> {
         let side = TARGET / zoom;
         let b = item.bounds;
         let inside = b.width >= 2.0 * side || b.height >= 2.0 * side;
-        let x = b.x + b.width - if inside { side.min(b.width) } else { 0.0 };
+        let mark = item.mark(self.style, zoom);
+        let x = if inside {
+            b.x + b.width - side.min(b.width)
+        } else {
+            mark.x + mark.width
+        };
         let grip = Rect::new(
             Point::new(x, b.y + b.height - side.min(b.height.max(side))),
             Size::new(side, side),
@@ -204,8 +232,9 @@ impl CanvasModel<'_> {
     }
 
     /// What is under `world`: a grip, then a label, then a widget, then a
-    /// frame by its border and its title. What is drawn there wins, and
-    /// then what has a target of 24 pixels there.
+    /// widget's text. After those, what has its mark or its target of 24
+    /// pixels there, and a frame by its border and its title. So where two
+    /// marks overlap, what is drawn there wins.
     fn under(&self, world: Point, zoom: f32) -> Option<Under> {
         let edit = self.panel_edit.as_ref().filter(|edit| edit.editing)?;
         if let Some((item, _)) = self.item_grip(zoom).filter(|(_, grip)| grip.contains(world)) {
@@ -223,16 +252,14 @@ impl CanvasModel<'_> {
                 Size::new(rect.width + 2.0 * dx, rect.height + 2.0 * dy),
             )
         };
-        let at = |kind: EditKind, large: bool| {
-            (edit.items.iter()).find(|item| {
-                let rect = if large { target(item.bounds) } else { item.bounds };
-                item.kind == kind && rect.contains(world)
-            })
-        };
-        let hit = at(EditKind::Label, false)
-            .or_else(|| at(EditKind::Widget, false))
-            .or_else(|| at(EditKind::Label, true))
-            .or_else(|| at(EditKind::Widget, true))
+        let of = |kind: EditKind| edit.items.iter().filter(move |item| item.kind == kind);
+        let own = |kind: EditKind| of(kind).find(|item| item.bounds.contains(world));
+        let near = |kind: EditKind| of(kind).find(|item| target(item.mark(self.style, zoom)).contains(world));
+        let hit = own(EditKind::Label)
+            .or_else(|| own(EditKind::Widget))
+            .or_else(|| of(EditKind::Widget).find(|item| item.texts.iter().any(|text| text.contains(world))))
+            .or_else(|| near(EditKind::Label))
+            .or_else(|| near(EditKind::Widget))
             .or_else(|| self.frame_under(edit, world, zoom))?;
         Some(Under::Item(hit.id.clone(), hit.kind))
     }
@@ -549,17 +576,21 @@ impl CanvasInput {
     }
 }
 
-/// The part of the world a panel scene scrolls over: its panel, and while
-/// it is edited the room for the marks round it and its grip.
+/// The part of the world a panel scene scrolls over: its panel with the room
+/// for the marks round it, and while it is edited its grip. *Why also when
+/// it is not:* a frame on the first column keeps off the view's edge, the
+/// mark of a meter that a menu names is whole, and nothing jumps as Edit is
+/// turned on.
 pub fn panel_room(scene: &Scene, style: &Style, editing: bool, zoom: f32) -> Option<Rect> {
     let area = scene.panel_area()?;
+    let margin = style.canvas.panel_edit.margin / zoom;
     let Some(grip) = panel_grip(scene, zoom).filter(|_| editing) else {
-        return Some(area);
+        return Some(area.expand(margin));
     };
     let right = (area.x + area.width).max(grip.x + grip.width);
     let bottom = (area.y + area.height).max(grip.y + grip.height);
     let room = Rect::new(area.position(), Size::new(right - area.x, bottom - area.y));
-    Some(room.expand(style.canvas.panel_edit.margin / zoom))
+    Some(room.expand(margin))
 }
 
 /// Where the grip of a panel scene's panel is, in world units: outside its

@@ -457,12 +457,14 @@ fn each_front_panel_knob_turns_its_parameter() {
     }
 }
 
-/// The pane is as wide as its panel and its scrollbar's gutter, up to half
-/// the window, and leaves the canvas 400 pixels: each rule in turn, and exactly.
+/// The pane is as wide as its panel, the room round it, and its scrollbar's
+/// gutter, up to half the window, and leaves the canvas 400 pixels: each rule in turn, and exactly.
 #[test]
 fn the_pane_is_as_wide_as_its_panel_with_room_for_the_canvas() {
     let mut ui = panel();
-    let panel = ui.app().session.pane.scene.panel_area().expect("a panel").width;
+    let style = crate::canvas::canvas_style();
+    let room = loom_canvas::panel_room(&ui.app().session.pane.scene, style, false, 1.0);
+    let panel = room.expect("a panel").width;
     let width = |ui: &mut Ui, zoom: f32, window: f32| {
         ui.resize(window, 760.0);
         let _ = ui.redraw();

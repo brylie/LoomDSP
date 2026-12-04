@@ -543,6 +543,10 @@ crate::group! {
         dash: [Size; 2],
         /// How far outside its border a frame's outline is.
         frame_gap: Spacing,
+        /// How far outside an item's text the outer edge of its mark is.
+        text_gap: Spacing,
+        /// The room every mark leaves round a text it passes.
+        clear: Spacing,
         /// The edge of a selected item: its width.
         selected: Stroke,
         /// The side of the filled square on each corner of a selected item.

@@ -25,6 +25,7 @@ pub(crate) mod keys;
 pub(crate) mod menu;
 mod pointer;
 mod remove;
+mod texts;
 
 /// What turning Edit on says.
 pub(crate) const ON: &str =
@@ -93,6 +94,8 @@ pub(crate) struct Item {
     pub(crate) area: Area,
     /// Where it is, in world units.
     bounds: Rect,
+    /// Which of the panel's widgets it is, when it is one.
+    widget: Option<usize>,
     /// It can be made larger.
     grows: bool,
     /// It is a meter with a clip light.
@@ -150,6 +153,10 @@ pub(crate) struct Edit {
     items: Vec<Item>,
     /// The panel's size, in grid units.
     size: (u8, u8),
+    /// Where the panel's text is, while Edit is on.
+    texts: texts::Texts,
+    /// `texts` is as MIDI learn shows it.
+    texts_learned: bool,
     /// What the canvas marks.
     marks: PanelEdit,
     /// What [`PanelEdit::reveal`] last showed.
@@ -179,6 +186,16 @@ struct Reveal {
 }
 
 impl Edit {
+    /// The text of `item` itself.
+    fn texts_of(&self, item: &Item) -> &[Rect] {
+        item.widget.map_or(&[], |at| self.texts.widget(at))
+    }
+
+    /// Where `item` is with its text, in world units.
+    fn whole(&self, item: &Item) -> Rect {
+        self.texts_of(item).iter().copied().fold(item.bounds, Rect::union)
+    }
+
     /// What the canvas marks, where it marks anything.
     pub(crate) fn marks(&self) -> Option<&PanelEdit> {
         (self.on || !self.marks.items.is_empty()).then_some(&self.marks)
@@ -507,11 +524,13 @@ impl App {
         };
         let shown = |part: PanelPart| {
             let area = panel.area_of(&part, items)?;
+            let mut shown_as = None;
             let (bounds, word, grows, clips) = match &part {
                 PanelPart::Widget(name) => {
                     let at = pane.names.iter().position(|shown| shown.as_ref() == Some(name))?;
                     let widget = tile.panel.widgets.get(at)?;
                     let facts = items.iter().find(|(item, _)| item == name).map(|(_, facts)| facts)?;
+                    shown_as = Some(at);
                     let kind = loom_patch::panel::kinds::kind_of(&panel.widget(name)?.shown(facts));
                     (
                         tile.widget_bounds(at)?,
@@ -536,6 +555,7 @@ impl App {
                 within: title(&area, matches!(part, PanelPart::Frame(_))),
                 area,
                 bounds,
+                widget: shown_as,
                 grows,
                 clips,
                 part,
@@ -551,6 +571,7 @@ impl App {
             return;
         }
         let items = self.edit_items();
+        self.read_the_texts();
         let pane = &mut self.session.pane;
         let size = pane.tile().map_or((0, 0), |tile| (tile.panel.width, tile.panel.height));
         let edit = &mut pane.edit;
@@ -577,6 +598,16 @@ impl App {
         edit.focus = near.map(Stop::Item);
     }
 
+    /// Reads where the panel's text is.
+    fn read_the_texts(&mut self) {
+        let learn = self.session.learn.shown();
+        let texts = (self.session.pane.tile()).map(|tile| texts::Texts::of(tile, learn));
+        let learned = learn.is_some();
+        let edit = &mut self.session.pane.edit;
+        edit.texts = texts.unwrap_or_default();
+        edit.texts_learned = learned;
+    }
+
     /// Runs `change`, after which the focus of an item that goes is on the
     /// next one in reading order. With `returned`, the focus goes to the
     /// first item that comes.
@@ -595,6 +626,10 @@ impl App {
         self.follow_the_canvas();
         self.settle_field();
         self.end_the_panes_hint();
+        // A mapping changes a caption without a change of the panel.
+        if self.session.pane.edit.on && (self.session.learn.is_on() || self.session.pane.edit.texts_learned) {
+            self.read_the_texts();
+        }
         let ring = self.view_has_focus(View::Pane) && self.focus_by_key;
         let pane = &self.session.pane;
         let edit = &pane.edit;
@@ -612,14 +647,16 @@ impl App {
                     id: item.id.clone(),
                     kind: item.kind(),
                     bounds: item.bounds,
+                    texts: edit.texts_of(item).to_vec(),
                     selected: edit.selected.contains(&item.part),
                     focused: ring && focused(item),
                     grows: item.grows,
                 })
                 .collect();
+            marks.texts.clone_from(&edit.texts.all);
             marks.size_focused = ring && focus == Some(&Stop::Size);
             reveal = match focus {
-                Some(Stop::Item(part)) => edit.item(part).map(|item| (item.id.clone(), item.bounds)),
+                Some(Stop::Item(part)) => edit.item(part).map(|item| (item.id.clone(), edit.whole(item))),
                 Some(Stop::Size) => pane
                     .edit_focus_id()
                     .zip(loom_canvas::panel_grip(&pane.scene, self.pane_zoom())),
@@ -629,11 +666,17 @@ impl App {
             if edit.held_width().is_some() {
                 reveal = edit.revealed.clone().map(|reveal| (reveal.id, reveal.bounds));
             }
-        } else if let Some((id, bounds)) = self.meter_named_by_more() {
+        } else if let Some((id, widget, bounds)) = self.meter_named_by_more() {
+            let tile = self.session.pane.tile();
+            let texts = tile.map(|tile| texts::Texts::of(tile, self.session.learn.shown()));
+            let texts = texts.unwrap_or_default();
+            let own = texts.widget(widget).to_vec();
+            marks.texts.clone_from(&texts.all);
             marks.items.push(EditItem {
                 id: id.clone(),
                 kind: EditKind::Widget,
                 bounds,
+                texts: own,
                 selected: true,
                 focused: false,
                 grows: false,

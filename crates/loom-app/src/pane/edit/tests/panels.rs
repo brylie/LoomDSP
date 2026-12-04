@@ -251,3 +251,40 @@ fn items_are_at_least_24_pixels() {
     assert!(grip.width * zoom >= 24.0 && grip.height * zoom >= 24.0);
     assert_eq!(FRONT_PANEL.0, ui.app().session.pane.tile().expect("a panel").id);
 }
+
+#[test]
+/// The marks know every text of the panel, as it is drawn: each item has its
+/// own, and a caption that MIDI learn replaces is as wide as what is shown.
+fn the_marks_know_every_text() {
+    let panel = PANEL.replace(
+        r#"bind: "Resonance")"#,
+        r#"bind: "Resonance", caption: Some("Resonance depth"))"#,
+    );
+    let mut ui = open(&with_panel(&patch(false), &panel));
+    turn_on(&mut ui);
+    let of = |ui: &Ui, name: &str| {
+        let app = ui.app();
+        let id = id_of(ui, name);
+        let marks = app.session.pane.edit.marks().expect("Edit is on");
+        let item = marks.items.iter().find(|item| item.id == id).expect("marked");
+        (item.clone(), marks.texts.clone())
+    };
+    let (depth, texts) = of(&ui, "Resonance depth, knob");
+    assert_eq!(depth.texts.len(), 1);
+    let caption = depth.texts[0];
+    assert!(caption.width > depth.bounds.width, "{caption:?}");
+    // Two captions, the frame's title, the label, and the rest.
+    assert!(texts.len() >= 4 && texts.contains(&caption), "{texts:?}");
+    assert!(of(&ui, "Filter, frame").0.texts.is_empty());
+    let edit = &ui.app().session.pane.edit;
+    let at = edit.items.iter().find(|item| item.id == depth.id).expect("shown");
+    let at = at.widget.expect("a widget");
+    let tile = ui.app().session.pane.tile().expect("a panel");
+    let learn = loom_canvas::LearnView {
+        labels: [((tile.id, at), "CC 1".to_string())].into(),
+        ..Default::default()
+    };
+    let texts = crate::pane::edit::texts::Texts::of(tile, Some(&learn));
+    let learned = texts.widget(at)[0];
+    assert!(learned.width < caption.width, "{learned:?}");
+}

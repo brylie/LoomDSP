@@ -9,7 +9,8 @@
 //! tile or on the patch does nothing.
 //!
 //! The host sets the zoom ([`CanvasModel::panel_zoom`]). The view starts at
-//! the panel's top left corner and scrolls, both ways, to its edges.
+//! the panel's top left corner, with the room round it, and scrolls, both
+//! ways, to the end of that room.
 
 use super::*;
 
@@ -30,6 +31,10 @@ impl CanvasModel<'_> {
         };
         let before = state.camera;
         let zoom = self.panel_zoom;
+        // The room round the panel is in screen pixels, so its corner moves
+        // in the world with the zoom, and the view moves with it.
+        let corner = self.panel_room(before.zoom).unwrap_or(area).position();
+        let origin = before.origin + (area.position() - corner);
         // The last place an axis can start: the panel's far edge at the
         // view's, or its near edge when all of it fits.
         let hold = |origin: f32, start: f32, length: f32, room: f32| {
@@ -37,20 +42,25 @@ impl CanvasModel<'_> {
         };
         state.camera = Camera {
             origin: Point::new(
-                hold(before.origin.x, area.x, area.width, size.width),
-                hold(before.origin.y, area.y, area.height, size.height),
+                hold(origin.x, area.x, area.width, size.width),
+                hold(origin.y, area.y, area.height, size.height),
             ),
             zoom,
         };
         state.camera != before
     }
 
-    /// Shows the panel from its top left corner.
-    pub(super) fn frame_panel(&self, state: &mut CanvasInput, area: Rect) {
+    /// Shows the panel from its top left corner, with the room round it.
+    /// Returns false on a patch's canvas.
+    pub(super) fn frame_panel(&self, state: &mut CanvasInput) -> bool {
+        let Some(room) = self.panel_room(self.panel_zoom) else {
+            return false;
+        };
         state.camera = Camera {
-            origin: area.position(),
+            origin: room.position(),
             zoom: self.panel_zoom,
         };
+        true
     }
 
     /// Ends what is held on a panel when another takes its place. On

@@ -29,6 +29,7 @@ fn item(pane: &Pane, name: &str, kind: EditKind, bounds: (f32, f32, f32, f32)) -
             Point::new(grid.x + x * GRID, grid.y + y * GRID),
             Size::new(w * GRID, h * GRID),
         ),
+        texts: Vec::new(),
         selected: false,
         focused: false,
         grows: false,
@@ -394,6 +395,149 @@ fn the_marks_stay_under_their_limit() {
     assert!(all <= 256 * 48 + 16 && all > 255 * 48, "{all} shapes");
     let away = drawn(Rect::new(Point::new(5000.0, 5000.0), Size::new(10.0, 10.0)));
     assert!(away < 8, "{away} shapes off the screen");
+}
+
+/// The shapes of the marks on `items`, on a panel with their texts, at
+/// `zoom`. The panel's grip, which is drawn each time, is left out.
+fn marks(pane: &mut Pane, items: &[EditItem], zoom: f32) -> Vec<Rect> {
+    pane.zoom = zoom;
+    let edit = pane.edit.as_mut().expect("edited");
+    edit.items = items.to_vec();
+    edit.texts = items.iter().flat_map(|item| item.texts.clone()).collect();
+    pane.send(&Event::Redraw, None);
+    let model = CanvasModel::new(&pane.scene, &pane.selection)
+        .panel_zoom(zoom)
+        .panel_edit(pane.edit.as_ref());
+    let mut overlay = Overlay::default();
+    let all = Rect::new(Point::ORIGIN, Size::new(9000.0, 9000.0));
+    model.panel_edit_marks(&pane.state, all, &mut overlay);
+    let shapes = overlay.shapes.iter().map(|shape| {
+        let [x, y, width, height] = shape.rect();
+        Rect::new(Point::new(x, y), Size::new(width, height))
+    });
+    let grip = model.panel_grip(zoom).expect("a grip");
+    shapes
+        .filter(|shape| !grip.expand(1.0).contains(shape.center()))
+        .collect()
+}
+
+/// A knob whose caption is longer than it, with `name` beside it at `x`.
+fn captioned(pane: &Pane, name: &str, x: f32) -> EditItem {
+    let mut knob = item(pane, name, EditKind::Widget, (x, 2.0, 3.0, 3.0));
+    let b = knob.bounds;
+    knob.texts = vec![Rect::new(
+        Point::new(b.center_x() - 40.0, b.y + b.height - 14.0),
+        Size::new(80.0, 13.0),
+    )];
+    knob
+}
+
+#[test]
+/// A widget's outline goes round its caption too, 2 px or more clear of it,
+/// and so does its edge, with the squares outside the edge.
+fn a_mark_goes_round_the_caption() {
+    for zoom in [1.0, 2.0] {
+        let mut pane = pane();
+        let mut knob = captioned(&pane, "knob", 4.0);
+        let text = knob.texts[0];
+        let shapes = marks(&mut pane, &[knob.clone()], zoom);
+        let around = shapes.iter().copied().reduce(Rect::union).expect("an outline");
+        assert!(
+            (text.x - around.x - 4.0 / zoom).abs() < 0.01,
+            "{around:?} round {text:?}"
+        );
+        assert!((around.width - text.width - 8.0 / zoom).abs() < 0.01);
+        knob.selected = true;
+        let shapes = marks(&mut pane, &[knob.clone()], zoom);
+        assert_eq!(shapes.len(), 5, "an edge and four squares");
+        assert!((shapes[0].x - around.x).abs() < 0.01 && (shapes[0].y - around.y).abs() < 0.01);
+        let edge = shapes[0].expand(-0.01);
+        assert!(shapes[1..].iter().all(|square| !square.intersects(edge)), "{shapes:?}");
+    }
+}
+
+#[test]
+/// No mark of an item crosses a text, its own or another's, at any zoom,
+/// and each item keeps most of its mark.
+fn no_mark_crosses_a_text() {
+    for zoom in [1.0, 1.5, 2.0, 4.0] {
+        let mut pane = pane();
+        let mut label = item(&pane, "label", EditKind::Label, (4.0, 5.0, 4.0, 1.0));
+        label.texts = vec![label.bounds];
+        let frame = item(&pane, "frame", EditKind::Frame, (3.0, 1.0, 3.0, 6.0));
+        let plain = [captioned(&pane, "one", 2.0), captioned(&pane, "two", 5.0), label, frame];
+        for marked in 0..=plain.len() {
+            let mut items = plain.to_vec();
+            if let Some(item) = items.get_mut(marked) {
+                (item.selected, item.focused) = (true, true);
+            }
+            let shapes = marks(&mut pane, &items, zoom);
+            assert!(shapes.len() > 30, "{} shapes", shapes.len());
+            let texts = items.iter().flat_map(|item| &item.texts);
+            for text in texts.map(|text| text.expand(2.0 / zoom - 0.01)) {
+                // A whole ring is round a text or beside it.
+                let crosses = |shape: &&Rect| {
+                    let inner = shape.expand(-2.0 / zoom);
+                    let holds = inner.union(text) == inner;
+                    shape.intersects(text) && !holds
+                };
+                let found = shapes.iter().find(crosses);
+                assert_eq!(found, None, "{marked} crosses {text:?} at {zoom}");
+            }
+        }
+    }
+}
+
+#[test]
+/// A label's mark has 4 px on each side of its box, and its target is at
+/// least 24 px high.
+fn a_label_has_room_on_each_side() {
+    let mut pane = pane();
+    let mut label = item(&pane, "label", EditKind::Label, (4.0, 5.0, 4.0, 1.0));
+    label.selected = true;
+    let edge = marks(&mut pane, &[label.clone()], 1.0)[0];
+    assert_eq!(edge, label.bounds.expand(4.0));
+    let grid = pane.scene.panel_grid().expect("a panel");
+    let (x, y) = (edge.center_x() - grid.x, edge.center_y() - grid.y);
+    let spot = at(&pane, x / GRID, (y + TARGET * 0.5 - 0.5) / GRID);
+    assert_eq!(click(&mut pane, spot), clicked("label"));
+}
+
+#[test]
+/// A press in an item's mark takes it. Where two marks overlap, the widget
+/// whose own cell is there wins, then the one whose text is there.
+fn a_press_in_a_mark_takes_its_item() {
+    let mut pane = pane();
+    let items = [captioned(&pane, "one", 4.0), captioned(&pane, "two", 8.0)];
+    marks(&mut pane, &items, 1.0);
+    // Each caption is longer than its knob, and runs past the gap into the
+    // other's cell.
+    for (x, y, name) in [
+        (3.2, 4.4, "one"),
+        (8.2, 4.4, "two"),
+        (7.4, 4.4, "one"),
+        (7.4, 2.2, "one"),
+    ] {
+        let spot = at(&pane, x, y);
+        assert_eq!(click(&mut pane, spot), clicked(name), "at {x}, {y}");
+    }
+}
+
+#[test]
+/// The room round the panel holds the marks of what is at its edge, also
+/// outside Edit, where the meter that a menu names has them.
+fn the_room_holds_the_marks_at_the_edge() {
+    for (zoom, kind) in [(1.0, EditKind::Label), (2.0, EditKind::Frame), (1.0, EditKind::Widget)] {
+        let mut pane = pane();
+        let mut edge = item(&pane, "edge", kind, (0.0, 0.0, 4.0, 4.0));
+        (edge.selected, edge.focused) = (true, true);
+        let shapes = marks(&mut pane, &[edge], zoom);
+        let around = shapes.into_iter().reduce(Rect::union).expect("marks");
+        for editing in [false, true] {
+            let room = panel_room(&pane.scene, &loom_style::DARK, editing, zoom).expect("a panel");
+            assert!(room.x <= around.x && room.y <= around.y, "{room:?} holds {around:?}");
+        }
+    }
 }
 
 #[test]

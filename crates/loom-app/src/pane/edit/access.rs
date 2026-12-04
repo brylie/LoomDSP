@@ -51,7 +51,7 @@ pub(crate) fn edit_nodes(app: &App, view: &CanvasView, nodes: &mut CustomNodes) 
                 format!("in {frame}")
             });
         }
-        let bounds = view.rect_to_window(item.bounds);
+        let bounds = view.rect_to_window(edit.whole(item));
         nodes.add(inside(&item.id), option, bounds).focusable();
     }
     if let Some(grip) = loom_canvas::panel_grip(&pane.scene, zoom) {

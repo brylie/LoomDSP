@@ -11,48 +11,49 @@ use super::*;
 const MOST_DASHES: f32 = 12.0;
 
 impl CanvasModel<'_> {
-    /// Adds the marks of the items in `visible` to `overlay`.
+    /// Adds the marks of the items in `visible` to `overlay`. None of them
+    /// crosses a text.
     pub(in crate::input) fn panel_edit_marks(&self, state: &CanvasInput, visible: Rect, overlay: &mut Overlay) {
         let Some(edit) = &self.panel_edit else { return };
         let p = self.style;
         let tokens = &p.canvas.panel_edit;
-        let px = 1.0 / state.camera.zoom;
+        let zoom = state.camera.zoom;
+        let px = 1.0 / zoom;
         let margin = tokens.margin * px;
-        let shown = |bounds: Rect| bounds.expand(margin).intersects(visible);
-        for item in edit.items.iter().filter(|item| shown(item.bounds)) {
-            let frame = item.kind == EditKind::Frame;
-            let bounds = if frame {
-                item.bounds.expand(tokens.frame_gap * px)
-            } else {
-                item.bounds
-            };
+        let texts = Texts::of(edit, visible.expand(margin), tokens.clear * px);
+        let marked = |item: &EditItem| {
+            let mark = item.mark(p, zoom);
+            mark.expand(margin).intersects(visible).then_some(mark)
+        };
+        for (item, mark) in edit.items.iter().filter_map(|item| Some((item, marked(item)?))) {
             if item.selected {
-                overlay
-                    .shapes
-                    .push(ring(bounds, 0.0, tokens.selected * px, p.roles.selection));
+                let width = tokens.selected * px;
+                texts.edge(mark, 0.0, width, p.roles.selection, &mut overlay.shapes);
                 let side = tokens.corner * px;
-                for (x, y) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
-                    let corner = Point::new(
-                        bounds.x + bounds.width * x - side * 0.5,
-                        bounds.y + bounds.height * y - side * 0.5,
-                    );
-                    overlay.shapes.push(Shape::new(
-                        Rect::new(corner, Size::new(side, side)),
-                        0.0,
-                        p.roles.selection,
-                        Color::TRANSPARENT,
-                        0.0,
-                    ));
+                let square = Size::new(side, side);
+                let (right, bottom) = (mark.x + mark.width, mark.y + mark.height);
+                for (x, y) in [
+                    (mark.x - side, mark.y - side),
+                    (right, mark.y - side),
+                    (mark.x - side, bottom),
+                    (right, bottom),
+                ] {
+                    let corner = Rect::new(Point::new(x, y), square);
+                    if !texts.meet(corner) {
+                        overlay
+                            .shapes
+                            .push(Shape::new(corner, 0.0, p.roles.selection, Color::TRANSPARENT, 0.0));
+                    }
                 }
             } else if edit.editing {
-                self.outline(bounds, px, &mut overlay.shapes);
+                self.outline(mark, px, &texts, &mut overlay.shapes);
             }
         }
         // A grip, then the ring, is over every item.
-        if let Some((_, grip)) = self.item_grip(state.camera.zoom) {
+        if let Some((_, grip)) = self.item_grip(zoom) {
             self.grip(state, grip, px, overlay);
         }
-        if let Some(grip) = self.panel_grip(state.camera.zoom) {
+        if let Some(grip) = self.panel_grip(zoom) {
             self.grip(state, grip, px, overlay);
             if edit.size_focused {
                 let reach = p.chrome.focus.gap * px;
@@ -63,19 +64,12 @@ impl CanvasModel<'_> {
                     .push(ring(grip.expand(reach + width), 0.0, width, p.roles.focus));
             }
         }
-        if let Some(item) = edit.items.iter().find(|item| item.focused && shown(item.bounds)) {
-            let out = if item.kind == EditKind::Frame {
-                tokens.frame_gap
-            } else {
-                0.0
-            };
-            let reach = out + tokens.corner * 0.5 + p.chrome.focus.gap + p.chrome.focus.width;
-            overlay.shapes.push(ring(
-                item.bounds.expand(reach * px),
-                p.chrome.focus.gap * px,
-                p.chrome.focus.width * px,
-                p.roles.focus,
-            ));
+        let focused = edit.items.iter().find(|item| item.focused);
+        if let Some(mark) = focused.and_then(marked) {
+            let width = p.chrome.focus.width * px;
+            let around = mark.expand((tokens.corner + p.chrome.focus.gap) * px + width);
+            let radius = p.chrome.focus.gap * px;
+            texts.edge(around, radius, width, p.roles.focus, &mut overlay.shapes);
         }
         if let Some(press) = state.panel_edit.press.as_ref()
             && press.dragging
@@ -95,8 +89,9 @@ impl CanvasModel<'_> {
     }
 
     /// The dashed outline of an item, inside `bounds`: the same dashes on
-    /// its two long sides, and at most [`MOST_DASHES`] on each.
-    fn outline(&self, bounds: Rect, px: f32, shapes: &mut Vec<Shape>) {
+    /// its two long sides, and at most [`MOST_DASHES`] on each. A dash is
+    /// cut where it would meet one of `texts`.
+    fn outline(&self, bounds: Rect, px: f32, texts: &Texts, shapes: &mut Vec<Shape>) {
         let tokens = &self.style.canvas.panel_edit;
         let colour = self.style.surfaces.control_edge;
         let width = tokens.outline * px;
@@ -106,17 +101,18 @@ impl CanvasModel<'_> {
             let piece = ((length - gap * (count - 1.0)) / count).max(0.0);
             (0..count as usize).map(move |n| (n as f32 * (piece + gap), piece))
         };
-        let mut add = |x: f32, y: f32, size: Size| {
-            let rect = Rect::new(Point::new(x, y), size);
-            shapes.push(Shape::new(rect, 0.0, colour, Color::TRANSPARENT, 0.0));
-        };
+        let [top, bottom, left, right] = sides(bounds, width);
         for (at, piece) in run(bounds.width) {
-            add(bounds.x + at, bounds.y, Size::new(piece, width));
-            add(bounds.x + at, bounds.y + bounds.height - width, Size::new(piece, width));
+            for side in [top, bottom] {
+                let dash = Rect::new(Point::new(side.x + at, side.y), Size::new(piece, width));
+                texts.cut(dash, true, colour, shapes);
+            }
         }
         for (at, piece) in run(bounds.height) {
-            add(bounds.x, bounds.y + at, Size::new(width, piece));
-            add(bounds.x + bounds.width - width, bounds.y + at, Size::new(width, piece));
+            for side in [left, right] {
+                let dash = Rect::new(Point::new(side.x, side.y + at), Size::new(width, piece));
+                texts.cut(dash, false, colour, shapes);
+            }
         }
     }
 
@@ -148,5 +144,94 @@ impl CanvasModel<'_> {
                 p.surfaces.control_edge,
             ));
         }
+    }
+}
+
+/// The four sides of an edge `width` wide, inside `bounds`: its top, its
+/// bottom, its left, and its right.
+fn sides(bounds: Rect, width: f32) -> [Rect; 4] {
+    let across = Size::new(bounds.width, width);
+    let down = Size::new(width, bounds.height);
+    [
+        Rect::new(bounds.position(), across),
+        Rect::new(Point::new(bounds.x, bounds.y + bounds.height - width), across),
+        Rect::new(bounds.position(), down),
+        Rect::new(Point::new(bounds.x + bounds.width - width, bounds.y), down),
+    ]
+}
+
+/// The texts in view with the room round them, by their top edges, so a
+/// mark looks only at those on its lines.
+struct Texts {
+    /// The texts.
+    by_top: Vec<Rect>,
+    /// The height of the highest.
+    tallest: f32,
+}
+
+impl Texts {
+    /// The texts of `edit` in `visible`, with `clear` round each.
+    fn of(edit: &PanelEdit, visible: Rect, clear: f32) -> Self {
+        let texts = edit.texts.iter().map(|text| text.expand(clear));
+        let mut by_top: Vec<Rect> = texts.filter(|text| text.intersects(visible)).collect();
+        by_top.sort_by(|a, b| a.y.total_cmp(&b.y));
+        let tallest = by_top.iter().map(|text| text.height).fold(0.0, f32::max);
+        Self { by_top, tallest }
+    }
+
+    /// The texts that `rect` meets.
+    fn met(&self, rect: Rect) -> impl Iterator<Item = &Rect> {
+        let first = self.by_top.partition_point(|text| text.y < rect.y - self.tallest);
+        let bottom = rect.y + rect.height;
+        let on = self.by_top[first..].iter().take_while(move |text| text.y < bottom);
+        on.filter(move |text| text.intersects(rect))
+    }
+
+    /// True when `rect` meets a text.
+    fn meet(&self, rect: Rect) -> bool {
+        self.met(rect).next().is_some()
+    }
+
+    /// Adds an edge inside `bounds`: a ring, or where it meets a text its
+    /// four sides, cut there.
+    fn edge(&self, bounds: Rect, radius: f32, width: f32, colour: Color, shapes: &mut Vec<Shape>) {
+        let sides = sides(bounds, width);
+        if !sides.iter().any(|side| self.meet(*side)) {
+            shapes.push(ring(bounds, radius, width, colour));
+            return;
+        }
+        for (side, across) in sides.into_iter().zip([true, true, false, false]) {
+            self.cut(side, across, colour, shapes);
+        }
+    }
+
+    /// Adds `line` in `colour`, less the parts of it that meet a text. It
+    /// runs `across`, or down.
+    fn cut(&self, line: Rect, across: bool, colour: Color, shapes: &mut Vec<Shape>) {
+        let run = |rect: Rect| {
+            if across {
+                (rect.x, rect.x + rect.width)
+            } else {
+                (rect.y, rect.y + rect.height)
+            }
+        };
+        let (mut from, end) = run(line);
+        let mut texts: Vec<(f32, f32)> = self.met(line).map(|text| run(*text)).collect();
+        texts.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut add = |from: f32, to: f32| {
+            if to > from {
+                let piece = if across {
+                    Rect::new(Point::new(from, line.y), Size::new(to - from, line.height))
+                } else {
+                    Rect::new(Point::new(line.x, from), Size::new(line.width, to - from))
+                };
+                shapes.push(Shape::new(piece, 0.0, colour, Color::TRANSPARENT, 0.0));
+            }
+        };
+        for (start, stop) in texts {
+            add(from, start.min(end));
+            from = from.max(stop);
+        }
+        add(from, end);
     }
 }

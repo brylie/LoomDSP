@@ -1,6 +1,7 @@
 // The gallery's views of a panel that is arranged, and of the meter that More
 // names (visual-system.md, Token export and gallery): a front panel with two
-// framed knobs, a fader, a label, and a meter.
+// framed knobs, one with a caption longer than it, a fader, a label, and a
+// meter.
 Patch(
     version: 1,
     metadata: Metadata(name: "Gallery edit"),
@@ -26,11 +27,11 @@ Patch(
         size: (20, 12),
         widgets: [
             Widget(kind: Knob, at: (1, 2), bind: "Cutoff"),
-            Widget(kind: Knob, at: (5, 2), bind: "Resonance"),
+            Widget(kind: Knob, at: (5, 2), bind: "Resonance", caption: Some("Resonance depth")),
             Widget(kind: Fader, at: (11, 1), bind: "Tempo"),
             Widget(kind: Meter, at: (15, 1), bind: "Level"),
         ],
-        frames: [Frame(at: (0, 0), size: (9, 6), title: Some("Filter"))],
+        frames: [Frame(at: (0, 0), size: (10, 6), title: Some("Filter"))],
         labels: [Label(at: (1, 8), text: "Voice one")],
     )),
 )

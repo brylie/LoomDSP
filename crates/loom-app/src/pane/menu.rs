@@ -438,15 +438,16 @@ impl App {
     }
 
     /// The meter that More's highlighted item names, as the canvas marks it
-    /// (panels.md, The Panel pane): its ID, and where it is.
-    pub(super) fn meter_named_by_more(&self) -> Option<(UiId, Rect)> {
+    /// (panels.md, The Panel pane): its ID, which widget it is, and where.
+    pub(super) fn meter_named_by_more(&self) -> Option<(UiId, usize, Rect)> {
         let Some(PaneMenu::More { tile, .. }) = self.overlays.pane_menu() else {
             return None;
         };
         let at = self.overlays.menu_highlight()?;
         let meter = self.pane_meters().into_iter().nth(at)?;
         let bounds = self.session.pane.tile()?.widget_bounds(meter.widget)?;
-        Some((controls_id().with(*tile).with("meter").with(meter.item), bounds))
+        let id = controls_id().with(*tile).with("meter").with(meter.item);
+        Some((id, meter.widget, bounds))
     }
 
     /// Keeps the pane's menus true to its panel, after the panel changed: a
