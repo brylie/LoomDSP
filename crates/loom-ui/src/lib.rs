@@ -77,6 +77,7 @@ mod app;
 #[cfg(feature = "clipboard")]
 pub mod clipboard;
 mod custom;
+mod drag_source;
 mod draw;
 mod driver;
 pub mod effect;
@@ -108,6 +109,7 @@ pub use custom::{
 };
 #[cfg(feature = "gpu")]
 pub use custom::{CustomGpu, Gpu, GpuFrame, Pass};
+pub use drag_source::DragPhase;
 pub use draw::Panels;
 pub use driver::{Driver, Paste, Written};
 pub use effect::{ClipboardText, ClipboardWritten, Effect, Effects};

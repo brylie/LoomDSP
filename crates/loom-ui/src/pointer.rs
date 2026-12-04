@@ -73,6 +73,8 @@ pub(crate) struct Pointer {
     /// The sliders' drag, group of keys, and last press (section 5, rule
     /// 16).
     pub(crate) slide: crate::slider::Sliding,
+    /// The press held on a drag source, and its drag (section 5, rule 20).
+    pub(crate) drags: crate::drag_source::DragSources,
     /// The moment of the latest turn, for a double-click on a slider. The
     /// runtime sets it at the start of each turn, since it never reads the
     /// clock.
@@ -265,6 +267,16 @@ impl<A: App> Panels<'_, A> {
         }
     }
 
+    /// Sends the app's message for each of `reports` from a drag source,
+    /// for the next turn ([`App::dragged`]).
+    pub(crate) fn report_dragged(&mut self, reports: impl IntoIterator<Item = crate::drag_source::Dragged>) {
+        for (id, phase, at) in reports {
+            if let Some(message) = self.app.dragged(&id, phase, at) {
+                self.waker.send(message);
+            }
+        }
+    }
+
     /// Opens the list of the select `id` for a left press on it, on its
     /// chosen option, unless it has no options. Returns true when it was a
     /// select that took the press, which is no click. A press on an open
@@ -382,6 +394,36 @@ impl<A: App> Panels<'_, A> {
                 taken: true,
                 redraw: false,
             };
+        }
+        // A press held on a drag source starts its drag past the slop, and
+        // the drag has the pointer until it is let go (section 5, rule 20).
+        // Before the drag starts, the press is a click's as any other.
+        if self.pointer.drags.holds() {
+            match pointer {
+                PointerEvent::Moved => {
+                    if let Some(report) = self.pointer.drags.moved(point) {
+                        // A drag is no click.
+                        self.pointer.pressed = None;
+                        self.report_dragged(Some(report));
+                    }
+                }
+                PointerEvent::Released(PointerButton::Left) => {
+                    if let Some(report) = self.pointer.drags.released(point) {
+                        self.report_dragged(Some(report));
+                        return Heard {
+                            taken: true,
+                            redraw: false,
+                        };
+                    }
+                }
+                _ => {}
+            }
+            if self.pointer.drags.dragging().is_some() {
+                return Heard {
+                    taken: true,
+                    redraw: false,
+                };
+            }
         }
         // The wheel goes to a custom element under the pointer first, as the
         // innermost element, then to the scroll containers around it.
@@ -568,6 +610,13 @@ impl<A: App> Panels<'_, A> {
                         self.press_slider(&id, point) || self.press_select(&id)
                     });
                     if !slider {
+                        // A press on a drag source may become its drag.
+                        if let Some((layer, id)) = &at
+                            && self.window.is_drag_source(id)
+                            && !self.is_turned_off(id)
+                        {
+                            self.pointer.drags.press(id.clone(), *layer, point);
+                        }
                         self.pointer.pressed = at;
                     }
                 }

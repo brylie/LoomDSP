@@ -69,6 +69,8 @@ pub(crate) enum Message {
     Own(Option<UiId>),
     /// A field of the runtime's was edited to this text.
     Edited(UiId, String),
+    /// A drag from the drag source with this UI ID, in a phase, at a point.
+    Dragged(UiId, crate::DragPhase, Point),
 }
 
 /// Builds the panels from the version shown and the radio chosen.
@@ -104,6 +106,8 @@ pub(crate) struct Shown {
     owner: Option<UiId>,
     /// Every edit of a field, in order.
     pub(crate) edits: Vec<(UiId, String)>,
+    /// Every report from a drag source, in order.
+    pub(crate) dragged: Vec<(UiId, crate::DragPhase, Point)>,
 }
 
 impl App for Shown {
@@ -130,6 +134,7 @@ impl App for Shown {
             Message::AnchorHidden(root) => self.hidden.push(root),
             Message::Own(owner) => self.owner = owner,
             Message::Edited(id, text) => self.edits.push((id, text)),
+            Message::Dragged(id, phase, at) => self.dragged.push((id, phase, at)),
             Message::Chose(id, index) => {
                 // A select's builder reads its chosen option as the version's
                 // last two digits, so the app keeps the choice it heard.
@@ -162,6 +167,19 @@ impl App for Shown {
 
     fn clicked(&self, id: &UiId) -> Option<Message> {
         Some(Message::Clicked(id.clone()))
+    }
+
+    fn dragged(&self, id: &UiId, phase: crate::DragPhase, at: Point) -> Option<Message> {
+        Some(Message::Dragged(id.clone(), phase, at))
+    }
+
+    /// The grab hand over a drag source, and the closed one while it drags.
+    fn drag_cursor(&self, _: &UiId, dragging: bool) -> Option<loom_ui_core::Cursor> {
+        Some(if dragging {
+            loom_ui_core::Cursor::Grabbing
+        } else {
+            loom_ui_core::Cursor::Grab
+        })
     }
 
     fn slid(&self, id: &UiId, position: f32, phase: crate::SlidePhase) -> Option<Message> {
@@ -228,6 +246,7 @@ pub(crate) fn showing(build: Build) -> Harness<Shown> {
         unclaimed: RefCell::default(),
         owner: None,
         edits: Vec::new(),
+        dragged: Vec::new(),
     };
     let window = WindowState::new(Size::new(400.0, 200.0));
     let mut harness = Harness::new(app, window, Instant::now());

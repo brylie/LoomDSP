@@ -1,0 +1,134 @@
+//! Drag sources (ui-layer.md, section 5, rule 20).
+//!
+//! An element made with [`Element::drag_source`](crate::Element::drag_source)
+//! can be dragged out of its place: a left press on it, then a move past
+//! [`DRAG_SLOP`], starts a drag that holds the pointer until the release,
+//! wherever the pointer goes, as a slider's drag does. The app hears it
+//! through [`App::dragged`](crate::App::dragged) on the next turn, with the
+//! pointer in window coordinates. What the drag carries and where it lands
+//! are the app's: the runtime draws nothing for it and adds nothing to the
+//! tree.
+//!
+//! A press with no move past the slop stays a click. Once the drag starts
+//! there is no click. It ends with End at the release, or with Cancel when
+//! Escape is pressed, the pointer is lost, the window loses the keys or is
+//! hidden, the input layer rises above the source's layer, or the source
+//! leaves the layout.
+
+use crate::view::Layer;
+use loom_ui_core::{Point, UiId};
+
+/// How far, in logical pixels, the pointer moves from the press before a
+/// drag starts. Less than that is a click, as on the patch canvas.
+pub(crate) const DRAG_SLOP: f32 = 4.0;
+
+/// Where a drag from a drag source is in its gesture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DragPhase {
+    /// The pointer moved past the slop from the press: the drag begins.
+    Start,
+    /// The pointer moved during the drag.
+    Move,
+    /// The pointer was let go: the drag ends where it is.
+    End,
+    /// Something ended the drag before the release: nothing should land.
+    Cancel,
+}
+
+/// One report to the app: the source's UI ID, the phase, and the pointer.
+pub(crate) type Dragged = (UiId, DragPhase, Point);
+
+/// A press held on a drag source, and whether its drag has started.
+#[derive(Debug, Clone)]
+struct Held {
+    /// The source's UI ID.
+    id: UiId,
+    /// The layer it is in, to cancel when the input layer rises above it.
+    layer: Layer,
+    /// Where the press was.
+    from: Point,
+    /// Where the pointer was last.
+    at: Point,
+    /// True once the pointer moved past the slop.
+    started: bool,
+}
+
+/// The press held on a drag source, if any.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct DragSources {
+    /// The press, from a left press on a source until it ends.
+    held: Option<Held>,
+}
+
+impl DragSources {
+    /// Holds a left press at `at` on the source `id`, in `layer`.
+    pub(crate) fn press(&mut self, id: UiId, layer: Layer, at: Point) {
+        self.held = Some(Held {
+            id,
+            layer,
+            from: at,
+            at,
+            started: false,
+        });
+    }
+
+    /// True while a press is held on a source, its drag started or not.
+    pub(crate) fn holds(&self) -> bool {
+        self.held.is_some()
+    }
+
+    /// The source whose drag has started, if any.
+    pub(crate) fn dragging(&self) -> Option<&UiId> {
+        self.held.as_ref().filter(|held| held.started).map(|held| &held.id)
+    }
+
+    /// The pointer moved to `at`: Start once it is past the slop from the
+    /// press, Move after that, and nothing before.
+    pub(crate) fn moved(&mut self, at: Point) -> Option<Dragged> {
+        let held = self.held.as_mut()?;
+        held.at = at;
+        if held.started {
+            return Some((held.id.clone(), DragPhase::Move, at));
+        }
+        if held.from.distance(at) < DRAG_SLOP {
+            return None;
+        }
+        held.started = true;
+        Some((held.id.clone(), DragPhase::Start, at))
+    }
+
+    /// The pointer was let go at `at`: End when the drag had started. The
+    /// press ends either way; one with no drag is left to be a click.
+    pub(crate) fn released(&mut self, at: Point) -> Option<Dragged> {
+        let held = self.held.take()?;
+        held.started.then_some((held.id, DragPhase::End, at))
+    }
+
+    /// Ends the press: Cancel, at the last point, when the drag had
+    /// started.
+    pub(crate) fn cancel(&mut self) -> Option<Dragged> {
+        let held = self.held.take()?;
+        held.started.then_some((held.id, DragPhase::Cancel, held.at))
+    }
+
+    /// Cancels when the input layer `input` rose above the source's layer,
+    /// as an overlay or a question that opens mid-drag does.
+    pub(crate) fn cancel_below(&mut self, input: Layer) -> Option<Dragged> {
+        if self.held.as_ref().is_some_and(|held| held.layer < input) {
+            return self.cancel();
+        }
+        None
+    }
+
+    /// Cancels when the source is no longer laid out: `laid_out` says
+    /// whether a UI ID is.
+    pub(crate) fn cancel_gone(&mut self, laid_out: impl Fn(&UiId) -> bool) -> Option<Dragged> {
+        if self.held.as_ref().is_some_and(|held| !laid_out(&held.id)) {
+            return self.cancel();
+        }
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests;

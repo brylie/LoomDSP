@@ -7,7 +7,7 @@ use crate::focus::AccessNodes;
 use crate::view::{Layer, View};
 use crate::waker::Waker;
 use crate::window::Window;
-use loom_ui_core::{IdTable, Size, UiId};
+use loom_ui_core::{Cursor, IdTable, Point, Size, UiId};
 use std::time::Instant;
 
 /// The program built on the runtime: one message type and one `update`.
@@ -178,6 +178,25 @@ pub trait App: 'static {
     /// state and changes none.
     fn slid(&self, id: &UiId, position: f32, phase: crate::SlidePhase) -> Option<Self::Message> {
         let _ = (id, position, phase);
+        None
+    }
+
+    /// The message for a drag from the drag source with UI ID `id`
+    /// (ui-layer.md, section 5, rule 20), in `phase` of its gesture, with
+    /// the pointer at `at` in window coordinates: the last point known, for
+    /// a Cancel. A drag is one Start, its Moves, and one End or Cancel. It
+    /// arrives on the next turn. It reads state and changes none.
+    fn dragged(&self, id: &UiId, phase: crate::DragPhase, at: Point) -> Option<Self::Message> {
+        let _ = (id, phase, at);
+        None
+    }
+
+    /// The pointer shape over the drag source with UI ID `id` (`dragging`
+    /// false), and anywhere while its drag lasts (`dragging` true).
+    /// `None` leaves it to the rest of [`Runtime::cursor`](crate::Runtime::cursor).
+    /// It reads state and changes none.
+    fn drag_cursor(&self, id: &UiId, dragging: bool) -> Option<Cursor> {
+        let _ = (id, dragging);
         None
     }
 

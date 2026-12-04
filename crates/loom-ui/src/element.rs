@@ -513,6 +513,8 @@ pub struct Element {
     /// The app hears a right press on it, or a screen reader's
     /// ShowContextMenu ([`Element::context_menu`]).
     pub(crate) context_menu: bool,
+    /// A left press and a move drag it out ([`Element::drag_source`]).
+    pub(crate) drag_source: bool,
     pub(crate) children: Vec<Element>,
     /// Where a root panel goes; `None` fills the window. Only a panel's
     /// root reads it.
@@ -553,6 +555,7 @@ impl Element {
             passive: false,
             reports_hover: false,
             context_menu: false,
+            drag_source: false,
             children,
             placement: None,
             closes_outside: false,
@@ -1217,6 +1220,18 @@ impl Element {
     #[must_use]
     pub fn context_menu(mut self) -> Self {
         self.context_menu = true;
+        self
+    }
+
+    /// Makes it a drag source (ui-layer.md, section 5, rule 20): a left
+    /// press on it and a move past the click slop start a drag that holds
+    /// the pointer until the release, and the app hears it through
+    /// [`App::dragged`](crate::App::dragged) on the next turn. A press with
+    /// no such move stays a click. It adds nothing to its node: the way
+    /// with no drag is the app's (WCAG 2.2, SC 2.5.7). It needs a key.
+    #[must_use]
+    pub fn drag_source(mut self) -> Self {
+        self.drag_source = true;
         self
     }
 

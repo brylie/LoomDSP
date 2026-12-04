@@ -1013,6 +1013,17 @@ impl Window {
         self.record_of(id).is_some_and(|record| record.reports_hover)
     }
 
+    /// Whether the element with UI ID `id` is a drag source
+    /// ([`crate::Element::drag_source`]).
+    pub(crate) fn is_drag_source(&self, id: &UiId) -> bool {
+        self.record_of(id).is_some_and(|record| record.drag_source)
+    }
+
+    /// Whether the element with UI ID `id` is laid out now.
+    pub(crate) fn is_laid_out(&self, id: &UiId) -> bool {
+        self.record_of(id).is_some()
+    }
+
     /// Whether the element with UI ID `id` has a context menu the app opens
     /// ([`crate::Element::context_menu`]).
     pub(crate) fn has_context_menu(&self, id: &UiId) -> bool {

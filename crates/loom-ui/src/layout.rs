@@ -239,6 +239,8 @@ pub(crate) struct Record {
     /// The app hears a right press or ShowContextMenu on it
     /// ([`Element::context_menu`]).
     pub(crate) context_menu: bool,
+    /// A left press and a move drag it out ([`Element::drag_source`]).
+    pub(crate) drag_source: bool,
     /// For a slider: what it shows and how it moves (section 5, rule 16).
     pub(crate) slider: Option<crate::slider::Slider>,
     /// For a check box's box: whether it is on (section 5, rule 17).
@@ -1088,6 +1090,7 @@ impl Layout {
             keys_first,
             reports_hover,
             context_menu,
+            drag_source,
             children,
             ..
         } = element;
@@ -1200,6 +1203,7 @@ impl Layout {
         }
         let hover = hover.filter(|_| kept.is_some());
         let (reports_hover, context_menu) = (reports_hover && kept.is_some(), context_menu && kept.is_some());
+        let drag_source = drag_source && kept.is_some();
         // An element with a context menu offers it to a screen reader too
         // (section 5, rule 19), whichever order its builder set them in.
         let access = access.map(|access| {
@@ -1263,6 +1267,7 @@ impl Layout {
             keys_first,
             reports_hover,
             context_menu,
+            drag_source,
             slider,
             check,
             select,
@@ -1376,6 +1381,7 @@ impl Layout {
             keys_first: Vec::new(),
             reports_hover: false,
             context_menu: false,
+            drag_source: false,
             slider: None,
             check: None,
             select: None,

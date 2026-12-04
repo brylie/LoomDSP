@@ -1,0 +1,173 @@
+//! Tests for a drag source through the runtime and the headless harness
+//! (ui-layer.md, section 5, rule 20): a click stays a click, a drag
+//! reports Start, Move, and End with no click, and Escape, a lost window
+//! focus, an overlay, and the source leaving cancel it.
+//!
+//! The geometry: one label, "Drag me", at the top left of a 400 by 200
+//! window.
+
+use crate::DragPhase::{Cancel, End, Move, Start};
+use crate::element::Element;
+use crate::event::{DriverEvent, WindowEvent};
+use crate::headless::Harness;
+use crate::layout::tests::{Mono, STYLE};
+use crate::view::Layer;
+use crate::window::scroll::tests::{Message, Shown, id, key, list_panel, pointer, showing, step};
+use loom_ui_core::{Cursor, Key, Point, PointerButton, PointerEvent, UiId};
+
+/// The label's UI ID.
+fn label() -> UiId {
+    id("label")
+}
+
+/// A label that drags, in version 0; nothing in version 1, as when the
+/// source leaves the layout.
+fn one(version: u32, _: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
+    let rows = (version == 0).then(|| Element::text("Drag me", STYLE).key("label").drag_source());
+    list_panel(Element::column(rows.into_iter().chain([Element::text("below", STYLE)])))
+}
+
+/// A point on the label.
+const ON: Point = Point::new(4.0, 4.0);
+
+/// A left press at `point`.
+fn press(harness: &mut Harness<Shown>, point: Point) {
+    step(harness, pointer(PointerEvent::Pressed(PointerButton::Left), point));
+}
+
+/// A left release at `point`.
+fn release(harness: &mut Harness<Shown>, point: Point) {
+    step(harness, pointer(PointerEvent::Released(PointerButton::Left), point));
+}
+
+/// The pointer moved to `point`.
+fn move_to(harness: &mut Harness<Shown>, point: Point) {
+    step(harness, pointer(PointerEvent::Moved, point));
+}
+
+/// The phases the app heard, in order.
+fn phases(harness: &Harness<Shown>) -> Vec<crate::DragPhase> {
+    harness.app().dragged.iter().map(|(_, phase, _)| *phase).collect()
+}
+
+/// A press, then a move past the slop: the drag has started.
+fn start(harness: &mut Harness<Shown>) {
+    press(harness, ON);
+    move_to(harness, Point::new(30.0, 4.0));
+    assert_eq!(phases(harness), [Start]);
+}
+
+/// A press and a release with a move short of the slop is a click, and no
+/// drag.
+#[test]
+fn a_press_with_no_drag_is_a_click() {
+    let mut harness = showing(one);
+    press(&mut harness, ON);
+    move_to(&mut harness, Point::new(6.0, 5.0));
+    release(&mut harness, Point::new(6.0, 5.0));
+    assert_eq!(harness.app().clicks, [label()]);
+    assert!(harness.app().dragged.is_empty());
+}
+
+/// A drag reports Start past the slop, a Move for each move after it,
+/// wherever the pointer goes, and End at the release, with the pointer in
+/// window coordinates, and no click.
+#[test]
+fn a_drag_reports_its_phases_and_no_click() {
+    let mut harness = showing(one);
+    start(&mut harness);
+    move_to(&mut harness, Point::new(300.0, 150.0));
+    release(&mut harness, Point::new(300.0, 150.0));
+    let heard = &harness.app().dragged;
+    assert_eq!(
+        heard,
+        &[
+            (label(), Start, Point::new(30.0, 4.0)),
+            (label(), Move, Point::new(300.0, 150.0)),
+            (label(), End, Point::new(300.0, 150.0)),
+        ]
+    );
+    assert!(harness.app().clicks.is_empty(), "a drag is no click");
+    // The drag is over: a move reports nothing more.
+    move_to(&mut harness, Point::new(310.0, 150.0));
+    assert_eq!(phases(&harness).len(), 3);
+}
+
+/// Escape cancels the drag, at the last point, and is taken; the release
+/// after it reports nothing.
+#[test]
+fn escape_cancels_the_drag() {
+    let mut harness = showing(one);
+    start(&mut harness);
+    step(&mut harness, key(Key::Escape));
+    assert_eq!(phases(&harness), [Start, Cancel]);
+    assert_eq!(harness.app().dragged[1].2, Point::new(30.0, 4.0));
+    assert!(harness.app().unclaimed.borrow().is_empty(), "the key is taken");
+    release(&mut harness, Point::new(30.0, 4.0));
+    assert_eq!(phases(&harness), [Start, Cancel]);
+    assert!(harness.app().clicks.is_empty());
+}
+
+/// Before the drag starts, Escape is not the drag's: it goes on.
+#[test]
+fn escape_before_the_drag_goes_on() {
+    let mut harness = showing(one);
+    press(&mut harness, ON);
+    step(&mut harness, key(Key::Escape));
+    assert!(harness.app().dragged.is_empty());
+    assert_eq!(*harness.app().unclaimed.borrow(), [Key::Escape]);
+}
+
+/// The window losing the keys cancels the drag.
+#[test]
+fn a_lost_window_focus_cancels_the_drag() {
+    let mut harness = showing(one);
+    start(&mut harness);
+    step(&mut harness, DriverEvent::Window(WindowEvent::Focused(false)));
+    assert_eq!(phases(&harness), [Start, Cancel]);
+}
+
+/// A lost pointer cancels the drag.
+#[test]
+fn a_lost_pointer_cancels_the_drag() {
+    let mut harness = showing(one);
+    start(&mut harness);
+    step(&mut harness, pointer(PointerEvent::Lost, Point::new(30.0, 4.0)));
+    assert_eq!(phases(&harness), [Start, Cancel]);
+}
+
+/// An overlay that opens mid-drag cancels it.
+#[test]
+fn an_overlay_cancels_the_drag() {
+    let mut harness = showing(one);
+    start(&mut harness);
+    harness.send(Message::Raise(Layer::Overlays));
+    assert_eq!(phases(&harness), [Start, Cancel]);
+}
+
+/// A source that leaves the layout mid-drag cancels it.
+#[test]
+fn a_source_that_leaves_cancels_the_drag() {
+    let mut harness = showing(one);
+    start(&mut harness);
+    harness.send(Message::Show(1));
+    // The next layout finds it gone; its cancel runs on the next turn.
+    harness.lay_out(&mut Mono::default());
+    step(&mut harness, pointer(PointerEvent::Moved, Point::new(40.0, 4.0)));
+    assert_eq!(phases(&harness), [Start, Cancel]);
+}
+
+/// The app's pointer shape shows over the source, and anywhere while it
+/// drags; elsewhere the runtime asks for none.
+#[test]
+fn the_cursor_is_the_apps() {
+    let mut harness = showing(one);
+    move_to(&mut harness, ON);
+    assert_eq!(harness.runtime().cursor(), Some(Cursor::Grab));
+    move_to(&mut harness, Point::new(300.0, 150.0));
+    assert_eq!(harness.runtime().cursor(), None);
+    move_to(&mut harness, ON);
+    start(&mut harness);
+    move_to(&mut harness, Point::new(300.0, 150.0));
+    assert_eq!(harness.runtime().cursor(), Some(Cursor::Grabbing));
+}
