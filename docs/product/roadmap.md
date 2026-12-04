@@ -4,7 +4,7 @@ The roadmap is split into phases. Each phase ends with something usable and has 
 
 ## Overview
 
-Phases are numbered M0 to M4, to match the GitHub milestones, with one short phase, M2.5, between M2 and M3. P0 to P2 are issue priorities, so they are kept for that. Accepted ADRs, research snapshots, and benchmark reports are frozen records, so they still say P0 to P4 for the same phases.
+Phases are numbered M0 to M4, to match the GitHub milestones, with two short phases: M2.5 between M2 and M3, and M3.5 between M3 and M4. P0 to P2 are issue priorities, so they are kept for that. Accepted ADRs, research snapshots, and benchmark reports are frozen records, so they still say P0 to P4 for the same phases.
 
 | Phase | Name | Main outcome |
 |---|---|---|
@@ -12,7 +12,8 @@ Phases are numbered M0 to M4, to match the GitHub milestones, with one short pha
 | M1 | Desktop patcher and live basics | Build and play a synth from primitives, with MIDI controllers |
 | M2 | Encapsulation and polyphony | Sub-patches, polyphony, roles and slots, patch metadata, our own UI layer |
 | M2.5 | Design system | One style definition that CI enforces, applied to the app and the built modules: jacks, tiles, family icons, and the first faces |
-| M3 | Living systems | Ready for the stage (front panels, performance mode, presets, set lists), then loopers, groups and next actions, counters and logic, scenes, sequencers, note effects, and the rest of the module catalogue |
+| M3 | Living systems | A module baseline to play and build example patches with, ready for the stage (front panels, performance mode, presets, set lists), then loopers, groups and next actions, counters and logic, scenes, sequencers, note effects, and the rest of the module catalogue |
+| M3.5 | Studio and polish | Studio processing modules (pitch, spectral, convolution, dynamics), readable and findable patches, the measuring that keeps the app fast, and feedback from the first players |
 | M4 | Sharing and ecosystem | Self-contained shareable patches, patch library, module SDK, community modules |
 | Later | Not scheduled | Plugin and standalone export (CLAP, VST3), web target. Revisit after M3. |
 
@@ -146,10 +147,10 @@ Exit criteria:
 
 ## M3. Living systems
 
-**Goal:** patches that play, evolve, and arrange themselves. Arrangement happens inside the grid, through loopers, groups, logic, and scenes, not on a timeline (ADR-0011). It starts by making LoomDSP ready for the stage.
+**Goal:** patches that play, evolve, and arrange themselves. Arrangement happens inside the grid, through loopers, groups, logic, and scenes, not on a timeline (ADR-0011). The module baseline comes first, so people can try LoomDSP and build example patches. The stage work follows.
 
 Scope:
-- **Ready for the stage** (moved from M2, 2026-11-27). This part comes first: the stage exit criteria below need it.
+- **Ready for the stage** (moved from M2, 2026-11-27). The stage exit criteria below need it.
   - One panel editor for patches and sub-patches. A sub-patch's front panel is its tile, and panels can be embedded (FR-PANEL-01, 03, 05, 08 to 11, [#76](https://github.com/brylie/LoomDSP/issues/76)). A 6-knob front panel for the polysynth example ([#795](https://github.com/brylie/LoomDSP/issues/795)).
   - The rest of the widget set (curve, step grid, waveform, and label), on module data beyond parameters, for patterns and samples (FR-PANEL-02, FR-LIB-19, OQ-17, [#50](https://github.com/brylie/LoomDSP/issues/50), [#281](https://github.com/brylie/LoomDSP/issues/281), [#287](https://github.com/brylie/LoomDSP/issues/287), [#288](https://github.com/brylie/LoomDSP/issues/288)).
   - Performance mode (FR-PERF-01, [#492](https://github.com/brylie/LoomDSP/issues/492)).
@@ -161,7 +162,7 @@ Scope:
   - Modulators as modules, including drawn modulation curves and the segment envelope (FR-LIB-12).
   - Traits defined once in the SDK (FR-SDK-07). Only the shared seed parameter exists today.
   - Patch-wide scale and tuning, and the pitch quantiser (FR-LIB-29, [#309](https://github.com/brylie/LoomDSP/issues/309), [#308](https://github.com/brylie/LoomDSP/issues/308)).
-  - The range each port receives, and suggested control ranges (FR-VIS-05, FR-MOD-10, [#146](https://github.com/brylie/LoomDSP/issues/146), [#147](https://github.com/brylie/LoomDSP/issues/147)). Modulated modulation depth (FR-MOD-02). Comments and colour groups on the canvas (FR-CANVAS-07). A light theme (FR-PANEL-06).
+  - Modulated modulation depth (FR-MOD-02). Comments and colour groups on the canvas (FR-CANVAS-07). A light theme (FR-PANEL-06).
   - The rest of the catalogue's former M2 module types, now marked M3.
 - Arrangement from phase-driven primitives (ADR-0012, [specification](../design/arrangement.md)):
   - Note and audio cycles that read the clock's bar phase and output an end trigger (FR-LIB-20).
@@ -175,9 +176,9 @@ Scope:
 - Seeded melody and rhythm generators (FR-LIB-28).
 - **The rest of the module catalogue** (moved from M4 and Later, 2026-12-03):
   - The types that were M3 already ([#989](https://github.com/brylie/LoomDSP/issues/989) to [#1004](https://github.com/brylie/LoomDSP/issues/1004), [#1026](https://github.com/brylie/LoomDSP/issues/1026), and others with issues of their own).
-  - Library breadth, spectral modules, and OSC (FR-LIB-10, FR-LIB-12 to 15, FR-MIDI-05, [#1005](https://github.com/brylie/LoomDSP/issues/1005) to [#1016](https://github.com/brylie/LoomDSP/issues/1016), and [#520](https://github.com/brylie/LoomDSP/issues/520)).
+  - Library breadth (FR-LIB-12 to 15, [#1005](https://github.com/brylie/LoomDSP/issues/1005) to [#1009](https://github.com/brylie/LoomDSP/issues/1009), [#1015](https://github.com/brylie/LoomDSP/issues/1015), and [#520](https://github.com/brylie/LoomDSP/issues/520)). The studio modules, [#1010](https://github.com/brylie/LoomDSP/issues/1010) to [#1014](https://github.com/brylie/LoomDSP/issues/1014), moved to M3.5, and OSC ([#1016](https://github.com/brylie/LoomDSP/issues/1016)) to M4 (2026-12-04).
   - The missing parts of modules that are built in part ([#1027](https://github.com/brylie/LoomDSP/issues/1027)).
-  - Ideas: named and described, but not designed, and nothing is promised ([#1017](https://github.com/brylie/LoomDSP/issues/1017) to [#1025](https://github.com/brylie/LoomDSP/issues/1025)).
+  - Ideas moved to Later on 2026-12-04 ([#1017](https://github.com/brylie/LoomDSP/issues/1017) to [#1025](https://github.com/brylie/LoomDSP/issues/1025), [#1040](https://github.com/brylie/LoomDSP/issues/1040), [#1039](https://github.com/brylie/LoomDSP/issues/1039)).
 
 Exit criteria:
 - [ ] Manual QA for M2 is done ([#643](https://github.com/brylie/LoomDSP/issues/643)), including the sign-off that the polysynth runs within the CPU budget. Moved from M2.
@@ -189,6 +190,34 @@ Exit criteria:
 - [ ] A patch plays group A round robin, each loop twice; after two rounds it plays group B the same way, then returns to A, with no manual action (the [worked example](../design/arrangement.md#worked-example)).
 - [ ] A polymetric step sequencer with lanes of different lengths drives notes and modulation in the same patch.
 - [ ] A 30-minute self-arranging set runs live with zero dropouts.
+
+## M3.5. Studio and polish
+
+**Goal:** after the living-systems modules are built and people start playing, add the studio processing modules, make patches readable and findable, and measure what keeps the app fast. Feedback from the first players lands here.
+
+A short phase, added on 2026-12-04, so M3 can stay on its module baseline. Issues are in the [M3.5 milestone](https://github.com/brylie/LoomDSP/milestone/7).
+
+Scope:
+- **Studio modules** (moved from M3; FR-LIB-10, part of FR-LIB-15):
+  - Pitch tracker, tuner, note file player, and style generator ([#1010](https://github.com/brylie/LoomDSP/issues/1010)).
+  - Frequency shifter, pitch shifter, harmoniser, pitch correction, varispeed, and freeze ([#1011](https://github.com/brylie/LoomDSP/issues/1011)).
+  - Convolution, spatialiser, rotary speaker, and amp and cabinet ([#1012](https://github.com/brylie/LoomDSP/issues/1012)).
+  - Transient shaper, de-esser, level split, multiband dynamics, and split processors ([#1013](https://github.com/brylie/LoomDSP/issues/1013)).
+  - Spectral filter, freeze and blur, split, and vocoder ([#1014](https://github.com/brylie/LoomDSP/issues/1014)).
+- **Measuring:** matrix model cost during live play ([#436](https://github.com/brylie/LoomDSP/issues/436)), result-shape sampling ([#439](https://github.com/brylie/LoomDSP/issues/439)), Your patches with thousands of files ([#584](https://github.com/brylie/LoomDSP/issues/584)), render-speed regressions caught without timing by hand ([#549](https://github.com/brylie/LoomDSP/issues/549)), and research on running voice copies in lockstep for SIMD (NFR-PERF-03, [#682](https://github.com/brylie/LoomDSP/issues/682)).
+- **Tooling:** how to compare canvas screenshots with stored references ([#213](https://github.com/brylie/LoomDSP/issues/213)), and the AccessKit gaps on macOS reported upstream ([#960](https://github.com/brylie/LoomDSP/issues/960)).
+- **Engine:** a patch-level seed for a new piece each run ([#509](https://github.com/brylie/LoomDSP/issues/509)), latency reporting that keeps parallel paths aligned ([#538](https://github.com/brylie/LoomDSP/issues/538)), how far cables may change a patch's behaviour ([#529](https://github.com/brylie/LoomDSP/issues/529)), no phase replug fade when the phase does not jump ([#786](https://github.com/brylie/LoomDSP/issues/786)), and per-voice display data for faces ([#950](https://github.com/brylie/LoomDSP/issues/950)).
+- **UI and crates:**
+  - The range each port receives, and suggested control ranges (FR-VIS-05, FR-MOD-10, [#146](https://github.com/brylie/LoomDSP/issues/146), [#147](https://github.com/brylie/LoomDSP/issues/147)).
+  - One canvas context menu ([#330](https://github.com/brylie/LoomDSP/issues/330)), finding a module, framing the selection, and a readable overview ([#527](https://github.com/brylie/LoomDSP/issues/527)).
+  - Patch description and notes on the canvas that survive a save ([#512](https://github.com/brylie/LoomDSP/issues/512)), and an image export of the patch or the selection ([#514](https://github.com/brylie/LoomDSP/issues/514)).
+  - Limiter activity in the stats bar ([#590](https://github.com/brylie/LoomDSP/issues/590)).
+  - Control channel fixes: a named target for a knob's range ring ([#396](https://github.com/brylie/LoomDSP/issues/396)), and a true answer to a `key` command ([#585](https://github.com/brylie/LoomDSP/issues/585)).
+  - Loudness measurement in `loom analyze` and a meter ([#539](https://github.com/brylie/LoomDSP/issues/539)), and `loom render --input` on an audio file ([#540](https://github.com/brylie/LoomDSP/issues/540)).
+
+Exit criteria:
+- [ ] Every studio module from [#1010](https://github.com/brylie/LoomDSP/issues/1010) to [#1014](https://github.com/brylie/LoomDSP/issues/1014) passes the module test harness and has a help page.
+- [ ] The measuring issues [#436](https://github.com/brylie/LoomDSP/issues/436), [#439](https://github.com/brylie/LoomDSP/issues/439), and [#584](https://github.com/brylie/LoomDSP/issues/584) each record a number in `docs/benchmarks/`.
 
 ## M4. Sharing and ecosystem
 
@@ -203,12 +232,17 @@ Scope:
 - Publish stable crates to crates.io (FR-SDK-06).
 - Patch format documentation (FR-FILE-03).
 - Preset morphing (FR-PERF-03).
+- OSC input and output (FR-MIDI-05, MT-IO-09, [#1016](https://github.com/brylie/LoomDSP/issues/1016)).
+- Output pairs on Audio Out, for stems and separate DAW tracks ([#506](https://github.com/brylie/LoomDSP/issues/506)).
+- The credit question asked in the app, and what to do about crash recovery's native box ([#583](https://github.com/brylie/LoomDSP/issues/583)).
 
 ---
 
 ## Later (not scheduled)
 
 These are part of the long-term vision but not on the roadmap. Revisit after M3, when living systems are proven.
+
+The [Later milestone](https://github.com/brylie/LoomDSP/milestone/5) also holds the module ideas: named and described, but not designed, and nothing is promised ([#1017](https://github.com/brylie/LoomDSP/issues/1017) to [#1025](https://github.com/brylie/LoomDSP/issues/1025)). The music theory ideas ([#1040](https://github.com/brylie/LoomDSP/issues/1040)) and the Tonnetz ([#1039](https://github.com/brylie/LoomDSP/issues/1039)) are there too.
 
 ### Plugin and standalone export
 
@@ -246,7 +280,7 @@ Scope if yes: browser app and open-from-URL (FR-APP-02, 05), WAM2 export (FR-WAM
 
 How we keep the work visible and open to contributors:
 
-- **GitHub Project board** with one milestone per phase (M0 to M4, and M2.5), plus a "Later" milestone for deferred work.
+- **GitHub Project board** with one milestone per phase (M0 to M4, M2.5, and M3.5), plus a "Later" milestone for deferred work.
 - **Issues reference requirement IDs** (for example "Implements FR-MIDI-02"). This links code to the reason it exists.
 - **Labels:**
   - Type: `bug`, `feature`, `docs`, `research`, `adr`.
