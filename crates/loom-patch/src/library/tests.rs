@@ -1366,3 +1366,48 @@ fn refresh_says_once_that_data_became_the_default() {
         assert_eq!(later.fit_data(&registry), [], "a later open");
     }
 }
+
+/// A patch can link one item very often, with nested definitions that all want the same
+/// key. The refresh looks at each level a few times, however many there are, and gives
+/// the keys that a refresh of a few gives.
+#[test]
+fn a_refresh_of_many_links_takes_few_steps() {
+    const LINKS: u32 = 20_000;
+    let item = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.subpatch@1", subpatch: Some("core"))],
+        subpatches: {"core": SubPatch(metadata: Metadata(name: "Core"),
+            modules: [PatchModule(id: 1, kind: "loom.osc.sine@1")])})"#;
+    let items = library(&[("a.ron", item)]);
+    let mut linked = Patch::new("");
+    let definition = patch(
+        r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.subpatch@1", subpatch: Some("d"))],
+            subpatches: {"d": SubPatch(library: Some("a.ron"), metadata: Metadata(name: "A"))})"#,
+    );
+    let (definition, module) = (&definition.subpatches["d"], &definition.modules);
+    for id in 1..=LINKS {
+        let key = format!("d{id:05}");
+        let subpatch = Some(key.clone());
+        linked.modules.push(PatchModule {
+            id,
+            subpatch,
+            ..module[0].clone()
+        });
+        linked.subpatches.insert(key, definition.clone());
+    }
+    for round in 0..2 {
+        STEPS.with(|steps| steps.set(0));
+        linked.refresh_linked(&items, &registry());
+        let steps = STEPS.with(std::cell::Cell::get);
+        assert!(steps <= 15 * LINKS as usize, "round {round}: {steps} steps");
+        assert_eq!(linked.subpatches.len(), 2 * LINKS as usize);
+        assert!(linked.subpatches.contains_key("core"));
+        assert!(linked.subpatches.contains_key("core 2"));
+        assert!(linked.subpatches.contains_key(&format!("core {LINKS}")));
+        // Each copy is an old one for the next round.
+        for definition in linked.subpatches.values_mut() {
+            definition
+                .modules
+                .iter_mut()
+                .for_each(|module| module.label = Some("Old".into()));
+        }
+    }
+}

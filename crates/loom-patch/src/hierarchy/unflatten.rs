@@ -279,7 +279,7 @@ impl Hierarchy {
             }
             let mut root = stored.definition.clone();
             let mut nested = stored.nested.clone();
-            crate::library::rekey(&mut root, &mut nested, |candidate| {
+            crate::library::rekey(&mut root, &mut nested, &mut Default::default(), |candidate| {
                 candidate == key || patch.subpatches.contains_key(candidate)
             });
             patch.subpatches.insert(key.clone(), root);

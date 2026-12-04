@@ -155,7 +155,7 @@ impl Hierarchy {
             Some(wanted) if !taken(wanted) => wanted.to_string(),
             _ => unique_name(&name.to_lowercase(), taken),
         };
-        rekey(&mut definition, &mut nested, |candidate| {
+        rekey(&mut definition, &mut nested, &mut Default::default(), |candidate| {
             candidate == key || self.definitions.contains_key(candidate)
         });
         self.adopt(controller.graph());
