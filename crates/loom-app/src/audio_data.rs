@@ -148,9 +148,12 @@ impl Silent {
         match data {
             SlotData::Buffer(buffer) => Some(Self::Memory(Arc::downgrade(buffer.source()))),
             SlotData::File(file) => Some(Self::File(file.base.as_deref()?.join(&file.file))),
-            SlotData::Empty | SlotData::Curve(_) | SlotData::Pattern(_) | SlotData::Notes(_) | SlotData::Builtin(_) => {
-                None
-            }
+            SlotData::Empty
+            | SlotData::Curve(_)
+            | SlotData::Pattern(_)
+            | SlotData::Notes(_)
+            | SlotData::Builtin(_)
+            | SlotData::Wavetable(_) => None,
         }
     }
 
@@ -373,9 +376,12 @@ impl Audio {
                 (text, false)
             }
             // A built-in table's words come with the Table list (wavetables.md, Words).
-            SlotData::Empty | SlotData::Curve(_) | SlotData::Pattern(_) | SlotData::Notes(_) | SlotData::Builtin(_) => {
-                ("No audio".to_string(), false)
-            }
+            SlotData::Empty
+            | SlotData::Curve(_)
+            | SlotData::Pattern(_)
+            | SlotData::Notes(_)
+            | SlotData::Builtin(_)
+            | SlotData::Wavetable(_) => ("No audio".to_string(), false),
         }
     }
 }

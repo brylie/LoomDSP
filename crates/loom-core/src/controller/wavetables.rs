@@ -1,0 +1,295 @@
+//! Wavetable levels: one group of [`Controller`]'s methods
+//! (`docs/design/wavetables.md`, rules 13 to 16).
+
+use super::*;
+use crate::data::{ConvertError, Levels, SlotData, SlotSwap, Wavetable, cache_builtin};
+use crate::descriptor::DataKind;
+use loom_dsp::wavetable::builtin::Builtin;
+
+/// What one build of levels is made from. Places whose tables have the same
+/// key share one build (rule 13).
+#[derive(Debug, Clone)]
+pub enum TableKey {
+    /// Audio in memory, cut into frames of `frame_length` samples. It holds
+    /// the audio, so the key stays the same audio for as long as it lives.
+    Audio {
+        /// The audio.
+        buffer: Arc<crate::data::Buffer>,
+        /// Samples in one frame.
+        frame_length: u32,
+    },
+    /// A built-in table.
+    Builtin(Builtin),
+}
+
+/// Two keys are one build when they name the same audio, whatever its slice
+/// points, in frames of the same length, or the same built-in table.
+impl PartialEq for TableKey {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (
+                Self::Audio { buffer, frame_length },
+                Self::Audio {
+                    buffer: other,
+                    frame_length: other_length,
+                },
+            ) => buffer.same_source(other) && frame_length == other_length,
+            (Self::Builtin(table), Self::Builtin(other)) => table == other,
+            _ => false,
+        }
+    }
+}
+
+impl TableKey {
+    /// The key of what a wavetable slot with `spec` holds. Audio that is not
+    /// in memory, and an empty slot, play the slot's built-in table. Audio
+    /// that states no frame length takes the slot's, which the registry
+    /// makes every wavetable slot state.
+    fn of(data: &SlotData, spec: &crate::DataSlotSpec) -> Self {
+        match data {
+            SlotData::Buffer(buffer) => Self::Audio {
+                buffer: Arc::clone(buffer),
+                frame_length: buffer
+                    .frame_length()
+                    .or_else(|| spec.buffer()?.frame_length)
+                    .unwrap_or(loom_dsp::wavetable::levels::FRAME as u32),
+            },
+            SlotData::Builtin(table) => Self::Builtin(*table),
+            _ => Self::Builtin(SlotData::default_table(spec)),
+        }
+    }
+
+    /// Builds the levels of this table. A built-in table is built once for
+    /// the process, and later calls share that build. Slow: never on the
+    /// audio thread, and `stop` is asked before each frame of audio whether
+    /// to give up.
+    ///
+    /// # Errors
+    ///
+    /// Stopped, or out of memory.
+    pub fn build(&self, stop: &dyn Fn() -> bool) -> Result<Arc<Levels>, ConvertError> {
+        match self {
+            Self::Audio { buffer, frame_length } => Levels::build(buffer, *frame_length, stop).map(Arc::new),
+            Self::Builtin(table) => Ok(cache_builtin(*table)),
+        }
+    }
+}
+
+/// What the engine plays for one wavetable place, and the table it was made
+/// from.
+#[derive(Debug, Clone)]
+pub(super) struct Playing {
+    /// The table.
+    key: TableKey,
+    /// The engine value: a [`SlotData::Wavetable`].
+    value: SlotData,
+}
+
+/// A value to send to every instance of one module's data slot.
+pub(super) struct EngineValue {
+    /// The module.
+    pub module: ModuleId,
+    /// The data slot.
+    pub index: usize,
+    /// What the engine plays.
+    pub value: SlotData,
+    /// The table it plays, for a wavetable slot.
+    pub key: Option<TableKey>,
+}
+
+/// # Wavetable levels
+///
+/// The graph holds a wavetable slot's table alone. Its levels are built off
+/// the audio thread: [`Self::levels_to_build`] says which, [`TableKey::build`]
+/// builds one, and [`Self::set_levels`] hands it to every place that plays
+/// it. Until then each place plays the table it played before, or its
+/// built-in table when it played none (rule 14).
+impl Controller {
+    /// The tables that some wavetable slot holds and does not play yet, each
+    /// once. A place is listed until the engine has its levels, so a build
+    /// whose levels never reached it, as when the command queue was full, is
+    /// asked for again.
+    pub fn levels_to_build(&self) -> Vec<TableKey> {
+        let mut keys: Vec<TableKey> = Vec::new();
+        for (id, node) in self.graph.nodes() {
+            for (index, (data, spec)) in node.data.iter().zip(node.descriptor.data).enumerate() {
+                if !is_wavetable(spec) {
+                    continue;
+                }
+                let key = TableKey::of(data, spec);
+                if self.tables.get(&(id, index)).is_some_and(|playing| playing.key == key) {
+                    continue;
+                }
+                if !keys.contains(&key) {
+                    keys.push(key);
+                }
+            }
+        }
+        keys
+    }
+
+    /// Plays `levels`, built from `key`, in every place that holds that
+    /// table now. A place whose table changed since the build began does not
+    /// hold it, so a build that a later change replaced changes nothing.
+    ///
+    /// # Errors
+    ///
+    /// Nothing changes when the command queue is full.
+    pub fn set_levels(&mut self, key: &TableKey, levels: &Arc<Levels>) -> Result<(), LoomError> {
+        let mut values = Vec::new();
+        for (id, node) in self.graph.nodes() {
+            for (index, (data, spec)) in node.data.iter().zip(node.descriptor.data).enumerate() {
+                if !is_wavetable(spec) || TableKey::of(data, spec) != *key {
+                    continue;
+                }
+                let table = match key {
+                    TableKey::Audio { .. } => data.clone(),
+                    TableKey::Builtin(table) => SlotData::Builtin(*table),
+                };
+                values.push(EngineValue {
+                    module: id,
+                    index,
+                    value: SlotData::Wavetable(Arc::new(Wavetable::new(table, Arc::clone(levels)))),
+                    key: Some(key.clone()),
+                });
+            }
+        }
+        self.collect_garbage();
+        self.send_engine_values(values)
+    }
+
+    /// Builds the levels of every table that needs them, and plays them, for
+    /// a host that does not run in real time, such as a render (rule 15). A
+    /// table whose build fails keeps playing what it played.
+    ///
+    /// # Errors
+    ///
+    /// When the command queue is full.
+    pub fn build_levels_now(&mut self) -> Result<(), LoomError> {
+        for key in self.levels_to_build() {
+            if let Ok(levels) = key.build(&|| false) {
+                self.set_levels(&key, &levels)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// What the engine plays for `data` in slot `index` of `module`, or `None`
+    /// for a wavetable whose levels are not built yet.
+    pub(super) fn played(&self, module: ModuleId, index: usize, data: &SlotData) -> Option<SlotData> {
+        let spec = &self.graph.nodes.get(&module)?.descriptor.data[index];
+        if !is_wavetable(spec) {
+            return Some(data.for_engine(spec, self.config.sample_rate));
+        }
+        match TableKey::of(data, spec) {
+            TableKey::Builtin(table) => SlotData::builtin_wavetable(table),
+            key => self
+                .tables
+                .values()
+                .find(|playing| playing.key == key)
+                .map(|playing| playing.value.clone()),
+        }
+    }
+
+    /// What a new instance of `module` plays in slot `index`: its table, or
+    /// while that is not built, the table the module plays now, or its
+    /// built-in table.
+    fn engine_value(&self, module: ModuleId, index: usize) -> SlotData {
+        let node = &self.graph.nodes[&module];
+        let data = &node.data[index];
+        self.played(module, index, data)
+            .or_else(|| self.tables.get(&(module, index)).map(|playing| playing.value.clone()))
+            .unwrap_or_else(|| SlotData::played_default(&node.descriptor.data[index]))
+    }
+
+    /// The module data of `module`, as a new instance plays it. A wavetable
+    /// place whose levels are built is noted as playing them.
+    pub(super) fn engine_data(&mut self, module: ModuleId) -> Box<[SlotData]> {
+        self.note_tables(module, true);
+        let count = self.graph.nodes[&module].data.len();
+        (0..count).map(|index| self.engine_value(module, index)).collect()
+    }
+
+    /// Notes each wavetable place of `module` whose levels are built as
+    /// playing them, so [`Self::levels_to_build`] does not list it. With
+    /// `replace` false, a place already noted keeps its note: a new engine
+    /// adds each module at its defaults before it takes the old engine's
+    /// tables.
+    pub(super) fn note_tables(&mut self, module: ModuleId, replace: bool) {
+        let node = &self.graph.nodes[&module];
+        let mut found = Vec::new();
+        for (index, (data, spec)) in node.data.iter().zip(node.descriptor.data).enumerate() {
+            if let Some(key) = table_key(data, spec)
+                && let Some(value) = self.played(module, index, data)
+            {
+                found.push((index, Playing { key, value }));
+            }
+        }
+        for (index, playing) in found {
+            let entry = self.tables.entry((module, index));
+            match entry {
+                std::collections::btree_map::Entry::Occupied(mut held) if replace => {
+                    held.insert(playing);
+                }
+                std::collections::btree_map::Entry::Occupied(_) => {}
+                std::collections::btree_map::Entry::Vacant(free) => {
+                    free.insert(playing);
+                }
+            }
+        }
+    }
+
+    /// Sends each value to every instance of its module: a swap to the ones
+    /// the engine has, all in one command, and the data of the ones still
+    /// waiting to be sent. A wavetable value becomes what its place plays.
+    ///
+    /// # Errors
+    ///
+    /// Nothing changes when the command queue is full.
+    pub(super) fn send_engine_values(&mut self, values: Vec<EngineValue>) -> Result<(), LoomError> {
+        let mut swaps = Vec::new();
+        for value in &values {
+            let node = &self.graph.nodes[&value.module];
+            let instances = node.slot.into_iter().chain(node.copy_slots.values().copied());
+            swaps.extend(
+                instances
+                    .filter(|&slot| !self.slots.is_fresh(slot))
+                    .map(|slot| SlotSwap {
+                        slot,
+                        index: value.index,
+                        data: value.value.clone(),
+                    }),
+            );
+        }
+        if !swaps.is_empty() {
+            self.send(Command::SwapData(swaps.into_boxed_slice()))?;
+        }
+        for value in values {
+            let node = &self.graph.nodes[&value.module];
+            for slot in node.slot.into_iter().chain(node.copy_slots.values().copied()) {
+                if let Some(fresh) = self.slots.fresh_mut(slot) {
+                    fresh.data[value.index] = value.value.clone();
+                }
+            }
+            if let Some(key) = value.key {
+                let playing = Playing {
+                    key,
+                    value: value.value,
+                };
+                self.tables.insert((value.module, value.index), playing);
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Whether a slot with `spec` holds a wavetable.
+fn is_wavetable(spec: &crate::DataSlotSpec) -> bool {
+    matches!(spec.kind, DataKind::Buffer(limits) if limits.wavetable)
+}
+
+/// The key of what a wavetable slot with `spec` holds, or `None` for any
+/// other slot.
+pub(super) fn table_key(data: &SlotData, spec: &crate::DataSlotSpec) -> Option<TableKey> {
+    is_wavetable(spec).then(|| TableKey::of(data, spec))
+}

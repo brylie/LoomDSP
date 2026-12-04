@@ -381,6 +381,17 @@ impl<'a> PortIo<'a> {
         self.data.get(index)?.buffer().map(|buffer| &**buffer)
     }
 
+    /// The wavetable in data slot `index`, with its levels, lent as
+    /// [`Self::buffer`] is. `None` while a slot plays nothing: its built-in
+    /// table's levels are not built yet (`docs/design/wavetables.md`).
+    #[inline]
+    pub fn wavetable(&self, index: usize) -> Option<loom_dsp::wavetable::reader::TableView<'a>> {
+        match self.data.get(index)? {
+            crate::SlotData::Wavetable(table) => table.view(),
+            _ => None,
+        }
+    }
+
     /// The curve in data slot `index`, lent as [`Self::buffer`] is. A slot at
     /// its default gives that default.
     #[inline]

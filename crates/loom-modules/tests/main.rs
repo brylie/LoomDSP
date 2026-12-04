@@ -53,3 +53,4 @@ mod voice_assign;
 mod voice_merge;
 mod voice_split;
 mod voice_spread;
+mod wavetable_data;

@@ -77,6 +77,8 @@ impl Controller {
     pub fn stage_rebuild(&self, config: EngineConfig) -> Result<EngineParts, LoomError> {
         let mut parts = create_engine(self.registry.clone(), config);
         let next = &mut parts.controller;
+        // The levels are the same at every rate: none is built again (rule 16).
+        next.tables.clone_from(&self.tables);
         for (id, node) in self.graph.nodes() {
             next.add_descriptor(id, node.descriptor)?;
             let rebuilt = next.graph.nodes.get_mut(&id).expect("module was just added");
@@ -87,11 +89,13 @@ impl Controller {
             rebuilt.params = node.descriptor.saved_values(&node.params);
             rebuilt.data.clone_from(&node.data);
             rebuilt.raw_data.clone_from(&node.raw_data);
+            let data = next.engine_data(id);
+            let rebuilt = &next.graph.nodes[&id];
             if let Some(fresh) = rebuilt.slot.and_then(|slot| next.slots.fresh_mut(slot)) {
                 for (index, &value) in rebuilt.params.iter().enumerate() {
                     fresh.module.set_param(index, value);
                 }
-                fresh.data = Self::engine_data(rebuilt, next.config.sample_rate);
+                fresh.data = data;
             }
         }
         next.graph.cables.clone_from(&self.graph.cables);
@@ -215,6 +219,8 @@ impl Controller {
             None => None,
         };
         self.graph.nodes.insert(id, Node::new(descriptor, slot));
+        // A built-in table whose levels are built plays at once.
+        self.note_tables(id, false);
         self.next_id = self.next_id.max(id.0 + 1);
         self.mark_dirty();
         Ok(())
@@ -237,6 +243,7 @@ impl Controller {
             .retain(|_, assignment| assignment.source.module != id && assignment.target != id);
         self.probes.remove_on(id);
         self.graph.midi_mappings.retain(|_, mapping| mapping.target != id);
+        self.tables.retain(|&(module, _), _| module != id);
         if let Some(slot) = node.slot {
             self.slots.release(slot);
         }

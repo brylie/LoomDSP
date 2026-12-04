@@ -21,12 +21,14 @@ mod cut;
 mod notes;
 mod pattern;
 mod scale;
+mod wavetable;
 pub use buffer::{Buffer, Cleaned, ConvertError, Samples};
 pub use curve::{Curve, CurvePoint};
 pub use cut::Cut;
 pub use notes::{Note, NoteEvent, NotePlayer, Notes, Playing};
 pub use pattern::{Chord, ChordRoot, ChordShape, Lane, NoteName, Pattern, Step};
 pub use scale::Scale;
+pub use wavetable::{Levels, Wavetable, builtin_levels, cache_builtin};
 
 /// The value of one data slot.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -49,6 +51,9 @@ pub enum SlotData {
     /// holds the table's name only: its levels are built apart
     /// (`docs/design/wavetables.md`, Data and types).
     Builtin(Builtin),
+    /// A table with its levels, as the engine reads it. Never in the graph:
+    /// [`crate::Controller`] makes it for the engine.
+    Wavetable(Arc<Wavetable>),
 }
 
 /// A value made to fit a slot.
@@ -198,6 +203,7 @@ impl SlotData {
     pub(crate) fn check(&self, spec: &DataSlotSpec, module: ModuleId) -> Result<(), LoomError> {
         let reason = match (self, spec.kind) {
             (Self::Empty, _) | (Self::File(_), DataKind::Buffer(_)) => None,
+            (Self::Wavetable(_), _) => Some("a table with its levels is for the engine only"),
             (Self::Buffer(buffer), DataKind::Buffer(limits)) => buffer.misfit(&limits),
             _ => match self.fitted(spec) {
                 None => Some("the slot holds another kind of data"),
@@ -215,10 +221,15 @@ impl SlotData {
 
     /// What an engine at `sample_rate` plays for this value: audio when it is
     /// in memory at that rate, other data of the slot's kind as it is, else the slot's
-    /// default.
+    /// default. A wavetable slot plays a table with its levels, which only
+    /// [`crate::Controller`] pairs: here it gets its default.
     pub(crate) fn for_engine(&self, spec: &DataSlotSpec, sample_rate: f32) -> Self {
         match (self, spec.kind) {
-            (Self::Buffer(buffer), DataKind::Buffer(limits)) if buffer.plays_at(&limits, sample_rate) => self.clone(),
+            (Self::Buffer(buffer), DataKind::Buffer(limits))
+                if !limits.wavetable && buffer.plays_at(&limits, sample_rate) =>
+            {
+                self.clone()
+            }
             (Self::Curve(_), DataKind::Curve(_))
             | (Self::Pattern(_), DataKind::Pattern(_))
             | (Self::Notes(_), DataKind::Notes) => self.clone(),
@@ -227,13 +238,33 @@ impl SlotData {
     }
 
     /// What an engine plays for a slot at its default. [`SlotData::Empty`] for
-    /// the kind's own empty value, which the module reads without memory.
-    /// Control thread only, as it allocates.
+    /// the kind's own empty value, which the module reads without memory. A
+    /// wavetable slot plays its built-in table, or nothing while that table's
+    /// levels are not built. Control thread only, as it allocates.
     pub fn played_default(spec: &DataSlotSpec) -> Self {
-        match spec.default {
-            DataDefault::Empty => Self::Empty,
+        match (spec.default, spec.kind) {
+            (_, DataKind::Buffer(limits)) if limits.wavetable => {
+                let table = Self::default_table(spec);
+                Self::builtin_wavetable(table).unwrap_or(Self::Empty)
+            }
+            (DataDefault::Empty, _) => Self::Empty,
             _ => Self::default_of(spec),
         }
+    }
+
+    /// The built-in table a wavetable slot holds at its default.
+    pub(crate) fn default_table(spec: &DataSlotSpec) -> Builtin {
+        match spec.default {
+            DataDefault::Builtin(table) => table,
+            _ => Builtin::Basic,
+        }
+    }
+
+    /// What the engine plays for built-in `table`, once its levels are built.
+    /// Control thread only, as it allocates.
+    pub(crate) fn builtin_wavetable(table: Builtin) -> Option<Self> {
+        let levels = builtin_levels(table)?;
+        Some(Self::Wavetable(Arc::new(Wavetable::new(Self::Builtin(table), levels))))
     }
 }
 

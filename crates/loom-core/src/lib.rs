@@ -49,10 +49,11 @@ pub use loom_midi::ClockMessage;
 mod width;
 
 pub use compile::{CompileReport, FeedbackLoop};
-pub use controller::{Controller, EngineParts, MidiSender, create_engine};
+pub use controller::{Controller, EngineParts, MidiSender, TableKey, create_engine};
 pub use data::{
-    AudioFile, Buffer, Chord, ChordRoot, ChordShape, Cleaned, ConvertError, Curve, CurvePoint, Cut, Fitted, Lane, Note,
-    NoteEvent, NoteName, NotePlayer, Notes, Pattern, Playing, RawData, Samples, Scale, SlotData, Step,
+    AudioFile, Buffer, Chord, ChordRoot, ChordShape, Cleaned, ConvertError, Curve, CurvePoint, Cut, Fitted, Lane,
+    Levels, Note, NoteEvent, NoteName, NotePlayer, Notes, Pattern, Playing, RawData, Samples, Scale, SlotData, Step,
+    Wavetable, builtin_levels, cache_builtin,
 };
 pub use descriptor::{
     BufferSpec, ButtonMode, Centred, Channels, CountChoices, CurveSpec, DataDefault, DataKind, DataSlotSpec,

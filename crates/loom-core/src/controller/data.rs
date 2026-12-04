@@ -1,7 +1,8 @@
 //! Module data: one group of [`Controller`]'s methods.
 
+use super::wavetables::{EngineValue, table_key};
 use super::*;
-use crate::data::{RawData, SlotData, SlotSwap};
+use crate::data::{RawData, SlotData};
 use crate::descriptor::{BufferSpec, DataKind};
 
 /// # Module data
@@ -45,34 +46,24 @@ impl Controller {
             }
         }
         self.collect_garbage();
-        // The instances the engine already has. One still held for the next
-        // commit takes its data with it, so it needs no command.
-        let mut swaps = Vec::new();
-        for (module, index, data) in &changes {
-            let node = &self.graph.nodes[module];
-            let played = data.for_engine(&node.descriptor.data[*index], self.config.sample_rate);
-            let instances = node.slot.into_iter().chain(node.copy_slots.values().copied());
-            swaps.extend(
-                instances
-                    .filter(|&slot| !self.slots.is_fresh(slot))
-                    .map(|slot| SlotSwap {
-                        slot,
-                        index: *index,
-                        data: played.clone(),
-                    }),
-            );
-        }
-        if !swaps.is_empty() {
-            self.send(Command::SwapData(swaps.into_boxed_slice()))?;
-        }
+        // A wavetable whose levels are not built yet sends nothing: the
+        // engine keeps playing the table it has (wavetables.md, rule 14).
+        let values = changes
+            .iter()
+            .filter_map(|(module, index, data)| {
+                let value = self.played(*module, *index, data)?;
+                let spec = &self.graph.nodes[module].descriptor.data[*index];
+                Some(EngineValue {
+                    module: *module,
+                    index: *index,
+                    value,
+                    key: table_key(data, spec),
+                })
+            })
+            .collect();
+        self.send_engine_values(values)?;
         for (module, index, data) in changes {
             let node = self.graph.nodes.get_mut(&module).expect("checked above");
-            let played = data.for_engine(&node.descriptor.data[index], self.config.sample_rate);
-            for slot in node.slot.into_iter().chain(node.copy_slots.values().copied()) {
-                if let Some(fresh) = self.slots.fresh_mut(slot) {
-                    fresh.data[index] = played.clone();
-                }
-            }
             node.data[index] = data;
             self.data_revision = self.data_revision.wrapping_add(1);
         }
@@ -103,12 +94,6 @@ impl Controller {
                 })
             })
             .collect()
-    }
-
-    /// The module data of `node`, as the engine plays it.
-    pub(super) fn engine_data(node: &Node, sample_rate: f32) -> Box<[SlotData]> {
-        let slots = node.data.iter().zip(node.descriptor.data);
-        slots.map(|(data, spec)| data.for_engine(spec, sample_rate)).collect()
     }
 
     /// Keeps `raw` as the patch data of module `id` that this build does not

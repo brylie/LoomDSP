@@ -209,10 +209,8 @@ fn a_builtin_table_fits_a_wavetable_slot() {
         Some(SlotData::Empty)
     );
     assert_eq!(fitted(&basic, &pulses), Some(basic.clone()));
-    assert_eq!(
-        SlotData::played_default(&pulses),
-        SlotData::Builtin(Builtin::PulseWidth)
-    );
+    assert_eq!(SlotData::default_table(&pulses), Builtin::PulseWidth);
+    assert_eq!(SlotData::default_table(&empty), Builtin::Basic);
     assert!(harmonics.check(&empty, ModuleId(3)).is_ok());
     assert!(!harmonics.is_audio());
 
@@ -221,4 +219,26 @@ fn a_builtin_table_fits_a_wavetable_slot() {
     assert!(harmonics.check(&audio_slot, ModuleId(3)).is_err());
     assert_eq!(SlotData::default_problem(&audio_slot), None);
     assert_eq!(SlotData::default_problem(&empty), None);
+}
+
+/// A wavetable slot plays its built-in table, with its levels, once they are
+/// built. The engine's value is refused in the graph.
+#[test]
+fn a_wavetable_slot_plays_its_builtin_table() {
+    let harmonics = table_slot(DataDefault::Builtin(Builtin::Harmonics));
+    let levels = cache_builtin(Builtin::Harmonics);
+    let SlotData::Wavetable(played) = SlotData::played_default(&harmonics) else {
+        panic!("a table with its levels");
+    };
+    assert_eq!(played.table(), &SlotData::Builtin(Builtin::Harmonics));
+    assert!(Arc::ptr_eq(played.levels(), &levels));
+    let engine_only = SlotData::Wavetable(played);
+    assert!(engine_only.check(&harmonics, ModuleId(3)).is_err());
+    assert_eq!(engine_only.fitted(&harmonics), None);
+    let audio = audio(4_096);
+    assert_eq!(
+        audio.for_engine(&harmonics, 48_000.0),
+        SlotData::played_default(&harmonics),
+        "audio in a wavetable slot never reaches the engine without its levels"
+    );
 }

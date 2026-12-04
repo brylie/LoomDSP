@@ -597,11 +597,13 @@ mod tests;
 /// | `audio` | mono or stereo audio, up to 2 seconds |
 /// | `table` | mono frames of 4 samples |
 /// | `scratch` | mono audio, up to 1 second, never saved |
-/// | `wavetable` | a wavetable of frames of 2,048, Basic by default; not read yet |
+/// | `wavetable` | a wavetable of frames of 2,048, Basic by default |
 ///
 /// `position`, from 0 to 1, picks a frame, and `out` is the sum of that frame
-/// in each slot. A copy on the right channel reads the audio's right channel.
-/// A slot at its default adds silence.
+/// in each slot but `wavetable`. A copy on the right channel reads the audio's
+/// right channel. A slot at its default adds silence. `table` is `wavetable`
+/// at phase `position` and at position `position`, at level 0, or silence
+/// while the slot plays nothing.
 pub static DATA: ModuleDescriptor = ModuleDescriptor {
     id: "test.data",
     version: 1,
@@ -618,15 +620,26 @@ pub static DATA: ModuleDescriptor = ModuleDescriptor {
         range: loom_core::PortRange::Span(0.0, 1.0),
         channels: Channels::PerChannel,
     }],
-    outputs: &[PortSpec {
-        name: "out",
-        label: "Out",
-        description: "The audio at the position.",
-        signal: SignalType::Audio,
-        default: PortDefault::Value(0.0),
-        range: loom_core::PortRange::Signal,
-        channels: Channels::PerChannel,
-    }],
+    outputs: &[
+        PortSpec {
+            name: "out",
+            label: "Out",
+            description: "The audio at the position.",
+            signal: SignalType::Audio,
+            default: PortDefault::Value(0.0),
+            range: loom_core::PortRange::Signal,
+            channels: Channels::PerChannel,
+        },
+        PortSpec {
+            name: "table",
+            label: "Table",
+            description: "The wavetable at the position, as phase and as frame.",
+            signal: SignalType::Audio,
+            default: PortDefault::Value(0.0),
+            range: loom_core::PortRange::Signal,
+            channels: Channels::PerChannel,
+        },
+    ],
     params: &[],
     role: ModuleRole::Dsp(|_| Box::new(DataReader)),
     panel: Panel::EMPTY,
@@ -682,6 +695,8 @@ struct DataReader;
 impl DataReader {
     const POSITION_IN: usize = DATA.input_index("position").unwrap();
     const OUT: usize = DATA.output_index("out").unwrap();
+    const TABLE_OUT: usize = DATA.output_index("table").unwrap();
+    const WAVETABLE: usize = DATA.data_index("wavetable").unwrap();
     const SLOTS: [usize; 3] = [
         DATA.data_index("audio").unwrap(),
         DATA.data_index("table").unwrap(),
@@ -703,6 +718,11 @@ impl Module for DataReader {
                 }
             }
             io.output(Self::OUT)[frame] = sum;
+            // A fresh reader reads a held phase at level 0, exactly.
+            let table = io.wavetable(Self::WAVETABLE).map_or(0.0, |table| {
+                loom_dsp::wavetable::reader::Reader::new(ctx.sample_rate).tick(&table, position, position)
+            });
+            io.output(Self::TABLE_OUT)[frame] = table;
         }
     }
 }

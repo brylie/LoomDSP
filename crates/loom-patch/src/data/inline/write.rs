@@ -16,7 +16,9 @@ pub(super) fn text_of(value: &SlotData) -> String {
         SlotData::Curve(curve) => curve_text(curve),
         SlotData::Pattern(pattern) => pattern_text(pattern),
         SlotData::Notes(clip) => notes_text(clip),
-        SlotData::Empty | SlotData::Buffer(_) | SlotData::File(_) | SlotData::Builtin(_) => String::new(),
+        SlotData::Empty | SlotData::Buffer(_) | SlotData::File(_) | SlotData::Builtin(_) | SlotData::Wavetable(_) => {
+            String::new()
+        }
     }
 }
 

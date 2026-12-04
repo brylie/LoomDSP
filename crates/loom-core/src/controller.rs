@@ -119,6 +119,7 @@ pub fn create_engine(registry: Arc<Registry>, config: EngineConfig) -> EnginePar
         stats: stats.clone(),
         panic_request,
         cable_fades: CableFades::default(),
+        tables: BTreeMap::new(),
     };
     EngineParts {
         controller,
@@ -233,6 +234,10 @@ pub struct Controller {
     panic_request: Arc<std::sync::atomic::AtomicBool>,
     /// What the next compile needs to fade the changes since the last one.
     cable_fades: CableFades,
+    /// What the engine plays for each wavetable place, with the table it was
+    /// made from. It keeps each place's levels while the graph holds the
+    /// table alone, and lets places that hold one table share one build.
+    tables: BTreeMap<(ModuleId, usize), wavetables::Playing>,
 }
 
 /// What the last schedule sent was compiled from, and the fades that may
@@ -558,7 +563,7 @@ impl Controller {
         }
         node.copy_slots.insert(key, slot);
         // Every copy reads the same allocations (module-data.md, Copies).
-        let data = Self::engine_data(node, self.config.sample_rate);
+        let data = self.engine_data(id);
         (
             slot,
             Fresh {
@@ -684,6 +689,8 @@ mod midi;
 mod modules;
 mod params;
 mod transport;
+mod wavetables;
+pub use wavetables::TableKey;
 
 use displays::{LiveValues, Probes};
 use midi::MidiSync;

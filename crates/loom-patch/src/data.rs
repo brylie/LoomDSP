@@ -407,7 +407,8 @@ impl PatchData {
     /// The value of one slot, as an entry. `None` for a slot at its default.
     pub fn from_slot(value: &SlotData, spec: &DataSlotSpec) -> Option<Self> {
         let buffer = match value {
-            SlotData::Empty => return None,
+            // The engine's value is never in the graph.
+            SlotData::Empty | SlotData::Wavetable(_) => return None,
             SlotData::Curve(_) | SlotData::Pattern(_) | SlotData::Notes(_) => {
                 return Some(Self::Inline(Inline::new(value.clone(), spec.saved)));
             }

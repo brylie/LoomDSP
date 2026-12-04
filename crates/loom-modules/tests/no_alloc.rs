@@ -1311,6 +1311,47 @@ fn module_data_never_allocates() {
     parts.controller.collect_garbage();
 }
 
+/// Reading a wavetable, swapping in new tables and their levels, and removing
+/// the module never allocate or free on the audio thread: each old table goes
+/// back to the control thread with its levels.
+#[test]
+fn wavetable_levels_never_allocate() {
+    use loom_core::{Buffer, SlotData};
+    let mut registry = loom_core::Registry::new();
+    loom_modules::register_all(&mut registry).unwrap();
+    loom_modules::test_modules::register(&mut registry).unwrap();
+    let mut parts = create_engine(std::sync::Arc::new(registry), EngineConfig::default());
+    let c = &mut parts.controller;
+    let reader = c.add_module("test.data").unwrap();
+    let voices = c.add_module("test.voices").unwrap();
+    let out = c.add_module("loom.io.audio-out").unwrap();
+    c.set_param_named(voices, "voices", 8.0).unwrap();
+    c.connect_named(voices, "out", reader, "position").unwrap();
+    c.connect_named(reader, "table", out, "in").unwrap();
+    c.commit().unwrap();
+    c.build_levels_now().unwrap();
+    let slot = loom_modules::test_modules::DATA.data_index("wavetable").unwrap();
+    let mut left = [0.0; 512];
+    let mut right = [0.0; 512];
+    let mut run = |parts: &mut loom_core::EngineParts| {
+        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+    };
+    run(&mut parts);
+    for frames in [1, 3, 2] {
+        let audio = Buffer::new(vec![vec![0.5; frames * 2_048]], 48_000.0);
+        let data = SlotData::Buffer(std::sync::Arc::new(audio));
+        parts.controller.set_data(reader, slot, data).unwrap();
+        run(&mut parts);
+        parts.controller.build_levels_now().unwrap();
+        run(&mut parts);
+    }
+    parts.controller.remove_module(reader).unwrap();
+    parts.controller.commit().unwrap();
+    run(&mut parts);
+    run(&mut parts);
+    parts.controller.collect_garbage();
+}
+
 /// As [`module_data_never_allocates`], for curves and patterns, with a chord
 /// whose name this build does not know.
 #[test]
