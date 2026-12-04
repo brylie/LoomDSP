@@ -1,4 +1,5 @@
 use super::*;
+use crate::audio_file::MOST_FILES;
 use loom_codecs::flac::{Format, Writer};
 use loom_test::TempDir;
 use std::cell::Cell;
@@ -107,17 +108,17 @@ fn a_claim_past_the_room_is_not_read() {
         assert_eq!(found, Err(refused));
         assert!(read <= 8_192 + 4 && file.len() > 60_000, "{read} bytes");
     };
-    just_the_start((1 << 36) - 1, size, LoadError::PatchFull);
-    just_the_start(1_801 * 8_000, size, LoadError::PatchFull);
+    just_the_start((1 << 36) - 1, size, LoadError::NoRoom(Limit::Length));
+    just_the_start(1_801 * 8_000, size, LoadError::NoRoom(Limit::Length));
     just_the_start((1 << 36) - 1, 4_000, LoadError::Incomplete);
     // At a high rate 30 minutes are more than fits in memory.
     let file = claiming(flac(384_000, 40_000), 1_700 * 384_000);
     let (found, read) = check(&mut AudioCheck::default(), file, size);
-    assert_eq!(found, Err(LoadError::MemoryFull));
+    assert_eq!(found, Err(LoadError::NoRoom(Limit::Memory)));
     assert!(read <= 8_192 + 4, "{read} bytes");
     // A file that is itself too large is not read at all.
-    let (found, read) = check(&mut AudioCheck::default(), flac(8_000, 100), MAX_BYTES as u64 + 1);
-    assert_eq!((found, read), (Err(LoadError::MemoryFull), 0));
+    let (found, read) = check(&mut AudioCheck::default(), flac(8_000, 100), MOST_FILES + 1);
+    assert_eq!((found, read), (Err(LoadError::NoRoom(Limit::Files)), 0));
 }
 
 /// All files together have the room of one patch.
@@ -126,17 +127,15 @@ fn the_files_share_one_room() {
     let file = flac(8_000, 8_000);
     let size = file.len() as u64;
     let mut seconds = AudioCheck::default();
-    seconds.room.seconds = 2.5;
+    seconds.room.micros = 2_500_000;
     let mut memory = AudioCheck::default();
-    memory.room.bytes = 2 * 8_000 * 4 + 1;
-    let mut bytes = AudioCheck {
-        bytes: 2 * size + 1,
-        ..AudioCheck::default()
-    };
+    memory.room.originals = 2 * 8_000 * 4 + 1;
+    let mut bytes = AudioCheck::default();
+    bytes.room.files = 2 * size + 1;
     for (room, refused) in [
-        (&mut seconds, LoadError::PatchFull),
-        (&mut memory, LoadError::MemoryFull),
-        (&mut bytes, LoadError::MemoryFull),
+        (&mut seconds, LoadError::NoRoom(Limit::Length)),
+        (&mut memory, LoadError::NoRoom(Limit::Memory)),
+        (&mut bytes, LoadError::NoRoom(Limit::Files)),
     ] {
         let mut next = || check(room, file.clone(), size).0;
         assert_eq!([next(), next(), next()], [Ok(()), Ok(()), Err(refused)]);
@@ -148,7 +147,7 @@ fn the_files_share_one_room() {
 fn a_file_is_read_once() {
     let dir = folder(&flac(8_000, 8_000));
     let mut check = AudioCheck::default();
-    check.room.seconds = 1.0;
+    check.room.micros = 1_000_000;
     assert!(check.is_whole(dir.path(), "Song.audio/a.flac"));
     // It would be found missing if it were looked for again.
     fs::remove_file(dir.path().join("Song.audio/a.flac")).unwrap();

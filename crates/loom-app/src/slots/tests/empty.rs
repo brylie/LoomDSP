@@ -385,7 +385,7 @@ fn app_with_limit(text: &str, max_modules: usize) -> App {
         max_modules,
         ..EngineConfig::default()
     };
-    let loaded = Loaded::read(
+    let loaded = Loaded::read_now(
         config,
         false,
         Source::Recovered(Box::new(patch)),

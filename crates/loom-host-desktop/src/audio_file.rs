@@ -12,7 +12,6 @@ use loom_core::{
     AudioFile, Buffer, BufferSpec, Cleaned, Controller, ConvertError, Graph, LoomError, ModuleId, Scale, SlotData,
 };
 use loom_patch::data::name;
-use loom_patch::{Patch, PatchData};
 use std::collections::{BTreeSet, HashMap};
 use std::fmt;
 use std::fs::{File, Metadata, OpenOptions};
@@ -22,23 +21,22 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 mod check;
+mod count;
 mod decode;
 mod digest;
+mod limits;
+mod look;
 pub use check::{AudioCheck, WholeAudio};
+pub use count::{Count, Place, PlaceAudio, Sound, micros, most_encoded};
 use decode::{Facts, Formats, Reader, Stoppable};
 pub use digest::Digest;
 use digest::Digesting;
 pub(crate) use digest::{CopyError, Summing, copy_same};
+pub use limits::{Amounts, GB, Limit, Limits, MB, MICROS, MOST_FILES, rate_text};
+pub use look::{FileFacts, Looks, Named, Reading, Seen};
 
-/// Most audio one patch holds, in seconds.
-pub const MAX_SECONDS: f64 = 30.0 * 60.0;
-/// Most memory the audio of one patch takes, in bytes: as it was loaded, and as
-/// the engine plays it.
-pub const MAX_BYTES: usize = 1 << 30;
 /// Most memory one load takes for the audio as it is in the file.
-const MAX_LOAD_BYTES: usize = 512 << 20;
-/// Sums of lengths can differ in the last digits with their order.
-const SECONDS_SLACK: f64 = 0.001;
+const MAX_LOAD_BYTES: usize = 512 * MB as usize;
 
 /// Why audio could not be loaded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,10 +59,10 @@ pub enum LoadError {
     Empty,
     /// Shorter than one frame of a slot that holds frames.
     ShorterThanFrame(u32),
-    /// The patch would hold more than [`MAX_SECONDS`] of audio.
-    PatchFull,
-    /// The patch's audio would take more than [`MAX_BYTES`] of memory.
-    MemoryFull,
+    /// The patch has no room for it.
+    NoRoom(Limit),
+    /// A file a patch names that is not as it was when the patch was opened.
+    Changed,
     /// The system gave no more memory.
     Memory,
     /// A name that is not allowed, a link, or not a file at all.
@@ -85,14 +83,9 @@ impl LoadError {
         self == Self::System(io::ErrorKind::NotFound)
     }
 
-    /// True when the patch has no room for the audio now.
-    pub fn is_for_room(self) -> bool {
-        matches!(self, Self::PatchFull | Self::MemoryFull)
-    }
-
     /// True when the file is good, and only does not fit.
     pub fn does_not_fit(self) -> bool {
-        self.is_for_room() || self == Self::Memory
+        matches!(self, Self::NoRoom(_) | Self::Memory)
     }
 }
 
@@ -110,8 +103,8 @@ impl fmt::Display for LoadError {
             Self::NoLength => f.write_str("it does not say how long it is"),
             Self::Empty => f.write_str("it holds no audio"),
             Self::ShorterThanFrame(length) => write!(f, "it is shorter than one frame of {length} samples"),
-            Self::PatchFull => f.write_str("the patch would hold more than 30 minutes of audio"),
-            Self::MemoryFull => f.write_str("the patch would hold more than 1 GB of audio"),
+            Self::NoRoom(limit) => limit.fmt(f),
+            Self::Changed => f.write_str("it changed while the patch was opening"),
             Self::Memory => f.write_str("there is not enough memory"),
             Self::NotAllowed => f.write_str("it is not a plain file"),
             Self::System(io::ErrorKind::NotFound) => f.write_str("the file is missing"),
@@ -152,60 +145,14 @@ impl From<LoomError> for LoadError {
     }
 }
 
-/// The room a patch has left for audio.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Room {
-    /// Seconds, of every slot a file would write.
-    pub seconds: f64,
-    /// Bytes of memory.
-    pub bytes: usize,
-}
-
-impl Default for Room {
-    fn default() -> Self {
-        Self::ALL
-    }
-}
-
-impl Room {
-    /// The room of a patch with no audio.
-    pub const ALL: Self = Self {
-        seconds: MAX_SECONDS,
-        bytes: MAX_BYTES,
-    };
-
-    /// True when this has more of what `error` was short of than `before` had.
-    pub fn has_more(&self, before: &Self, error: LoadError) -> bool {
-        match error {
-            LoadError::PatchFull => self.seconds > before.seconds + SECONDS_SLACK,
-            LoadError::MemoryFull => self.bytes > before.bytes,
-            _ => false,
-        }
-    }
-
-    /// True when audio of this length still fits.
-    pub fn fits_seconds(&self, seconds: f64) -> bool {
-        seconds <= self.seconds + SECONDS_SLACK
-    }
-
-    /// Takes the room of one buffer that `slots` slots of the patch hold.
-    /// Negative room is kept, as 0 bytes or as negative seconds.
-    pub fn take(&mut self, buffer: &Buffer, slots: usize) {
-        self.seconds -= buffer.source().seconds() * slots as f64;
-        self.bytes = self.bytes.saturating_sub(buffer.bytes());
-    }
-}
-
 /// What to load audio for.
 pub struct Load<'a> {
     /// The slot's limits.
     pub limits: BufferSpec,
     /// The engine's sample rate.
     pub sample_rate: f32,
-    /// The room the patch has.
-    pub room: Room,
-    /// How many slots of the patch take it.
-    pub slots: usize,
+    /// The most that the audio may take.
+    pub room: Amounts,
     /// Slice points, in the file's frames.
     pub slices: Vec<usize>,
     /// Asked now and then whether to give up.
@@ -315,6 +262,11 @@ impl Stamp {
         })
     }
 
+    /// Bytes of the file.
+    pub fn size(&self) -> u64 {
+        self.size
+    }
+
     /// Of the regular file at `path`. A link is not one.
     pub fn at(path: &Path) -> Option<Self> {
         let facts = std::fs::symlink_metadata(path).ok()?;
@@ -338,15 +290,20 @@ pub fn load_chosen(path: &Path, load: &Load<'_>) -> Result<Loaded, LoadError> {
     })
 }
 
-/// Loads the file a patch names.
+/// Loads the file a patch names, when it is as a look `seen` it: audio of the
+/// same size, rate, channels, bits, and frames. Any other is not decoded.
 ///
 /// # Errors
 ///
 /// [`LoadError`]. Nothing is kept.
-pub fn load_named(named: &AudioFile, load: &Load<'_>) -> Result<Loaded, LoadError> {
+pub fn load_named(named: &AudioFile, seen: &Seen, load: &Load<'_>) -> Result<Loaded, LoadError> {
+    let expected = match seen {
+        Seen::Audio(facts) => *facts,
+        Seen::Not { why, .. } => return Err(*why),
+    };
     let base = named.base.as_deref().ok_or(LoadError::NotAllowed)?;
     let (path, file) = open_named(base, &named.file)?;
-    read_audio(&file, &path, load, Some(named.scale))
+    read_audio(&file, &path, load, Some((named.scale, expected)))
 }
 
 /// Opens the file `reference` names in `base`: a folder that is no link, with a
@@ -417,10 +374,17 @@ pub fn guarded<T>(what: &str, work: impl FnOnce() -> Result<T, LoadError>) -> Re
     })
 }
 
-/// Reads `file` for a slot. `scale` is that of a file a patch names.
-fn read_audio(file: &File, path: &Path, load: &Load<'_>, scale: Option<Scale>) -> Result<Loaded, LoadError> {
+/// Reads `file` for a slot. A file a patch names has a scale, and is as it was
+/// seen.
+fn read_audio(
+    file: &File,
+    path: &Path,
+    load: &Load<'_>,
+    named: Option<(Scale, FileFacts)>,
+) -> Result<Loaded, LoadError> {
     let facts_of_file = file.metadata()?;
-    let formats = if scale.is_some() {
+    let scale = named.map(|(scale, _)| scale);
+    let formats = if named.is_some() {
         Formats::InPatch
     } else {
         Formats::All
@@ -433,8 +397,12 @@ fn read_audio(file: &File, path: &Path, load: &Load<'_>, scale: Option<Scale>) -
     };
     let mut reader = open()?;
     let facts = reader.facts();
+    if let Some((_, expected)) = named
+        && FileFacts::of(&facts, facts_of_file.len()) != Some(expected)
+    {
+        return Err(LoadError::Changed);
+    }
     check_claim(&facts, facts_of_file.len())?;
-    let rate = facts.sample_rate as f32;
     let most = most_frames(&facts, &load.limits);
     let in_file = match facts.frames {
         Some(frames) => frames,
@@ -445,9 +413,9 @@ fn read_audio(file: &File, path: &Path, load: &Load<'_>, scale: Option<Scale>) -
             frames
         }
     };
-    let (frames, kept) = frames_to_read(&facts, in_file, most, &load.limits)?;
+    let (frames, kept) = frames_to_read(&facts, in_file, &load.limits)?;
     let channels = facts.channels.min(load.limits.channels);
-    check_room(frames, channels, rate, load)?;
+    check_room(frames, channels, &facts, load)?;
 
     let (audio, cleaned) = decode::decode(&mut reader, frames, channels, scale, stop)?;
     if frames as u64 == in_file {
@@ -496,17 +464,13 @@ fn most_frames(facts: &Facts, limits: &BufferSpec) -> usize {
         .min(MAX_LOAD_BYTES / (facts.channels * size_of::<f32>()))
 }
 
-/// How many of the `in_file` frames of the file the slot keeps, at most `most`,
-/// and what to say when that is not all of them.
-fn frames_to_read(
-    facts: &Facts,
-    in_file: u64,
-    most: usize,
-    limits: &BufferSpec,
-) -> Result<(usize, Option<Kept>), LoadError> {
+/// How many of the `in_file` frames of the file the slot keeps, and what to say
+/// when that is not all of them.
+fn frames_to_read(facts: &Facts, in_file: u64, limits: &BufferSpec) -> Result<(usize, Option<Kept>), LoadError> {
     if in_file == 0 {
         return Err(LoadError::Empty);
     }
+    let most = most_frames(facts, limits);
     let frames = usize::try_from(in_file).unwrap_or(usize::MAX).min(most);
     let is_cut = (frames as u64) < in_file;
     // What a FLAC file states is only checked when all of it is read.
@@ -528,25 +492,25 @@ fn frames_to_read(
 }
 
 /// Checks that the patch has room for this much audio.
-fn check_room(frames: usize, channels: usize, rate: f32, load: &Load<'_>) -> Result<(), LoadError> {
-    let seconds = frames as f64 / f64::from(rate) * load.slots as f64;
-    if !load.room.fits_seconds(seconds) {
-        return Err(LoadError::PatchFull);
-    }
-    let frame = channels * size_of::<f32>();
-    let mut bytes = frames.saturating_mul(frame);
-    if load.limits.frame_length.is_none() && rate != load.sample_rate {
-        let played = (frames as f64 * f64::from(load.sample_rate) / f64::from(rate)).ceil() as usize;
-        bytes = bytes.saturating_add(
-            played
-                .min(load.limits.max_frames(load.sample_rate))
-                .saturating_mul(frame),
-        );
-    }
-    if bytes > load.room.bytes {
-        return Err(LoadError::MemoryFull);
-    }
-    Ok(())
+fn check_room(frames: usize, channels: usize, facts: &Facts, load: &Load<'_>) -> Result<(), LoadError> {
+    let rate = facts.sample_rate as f32;
+    let takes = PlaceAudio::of_kept(0, frames, channels, rate, &load.limits, load.sample_rate);
+    let Amounts {
+        originals,
+        converted,
+        micros,
+        ..
+    } = load.room;
+    let limit = if takes.micros > micros {
+        Limit::Length
+    } else if takes.original > originals {
+        Limit::Memory
+    } else if takes.converted > converted {
+        Limit::Rate(load.sample_rate as u32)
+    } else {
+        return Ok(());
+    };
+    Err(LoadError::NoRoom(limit))
 }
 
 /// Audio that a graph names and does not hold in memory.
@@ -589,8 +553,22 @@ pub fn pending(graph: &Graph) -> Vec<Pending> {
     found
 }
 
+/// What to say when the audio of `module` has no room at `rate`.
+pub fn silent_text(module: &str, rate: f32) -> String {
+    format!(
+        "Could not convert the audio of {} for {}: {}. It is silent until the rate is lower",
+        name::shown(module),
+        rate_text(rate),
+        Limit::Memory
+    )
+}
+
 /// What to say when the audio of `module` could not be loaded.
 pub fn missing_text(module: &str, file: &AudioFile, error: LoadError) -> String {
+    if error == LoadError::Changed {
+        let file = file.file.rsplit('/').next().unwrap_or_default();
+        return format!("\"{}\" changed while the patch was opening", name::shown(file));
+    }
     let reason = if error.is_missing() {
         String::new()
     } else {
@@ -608,71 +586,52 @@ pub fn missing_text(module: &str, file: &AudioFile, error: LoadError) -> String 
     )
 }
 
-/// How many places of a patch name each file and play it: what a load of the
-/// file adds to the patch's minutes.
-#[derive(Debug, Default)]
-pub struct Places(HashMap<(String, Option<Arc<Path>>), usize>);
-
-impl Places {
-    /// Of `patch`.
-    pub fn of(mut patch: Patch) -> Self {
-        let mut places = Self::default();
-        patch.each_data(|place, _, entry| {
-            if let PatchData::Buffer(buffer) = entry
-                && place.held.is_none()
-                && buffer.audio.is_none()
-            {
-                let file = (buffer.file.clone(), buffer.base.clone());
-                *places.0.entry(file).or_default() += 1;
-            }
-        });
-        places
-    }
-
-    /// Of `file`. At least 1, since something asks for it.
-    pub fn naming(&self, file: &AudioFile) -> usize {
-        let key = (file.file.clone(), file.base.clone());
-        self.0.get(&key).copied().unwrap_or_default().max(1)
-    }
-}
-
-/// Loads all the audio that `patch`, which is in `controller`, names, and waits
-/// for it: for a tool with no window. Returns what to tell the user.
-pub fn load_all(controller: &mut Controller, patch: Patch) -> Vec<String> {
+/// Loads all the audio that the patch in `controller` names, and waits for it:
+/// for a tool with no window. `looks` has what was seen of its files, and
+/// `is_silent` says which of its slots have no room at this rate. Returns what to
+/// tell the user.
+pub(crate) fn load_all(
+    controller: &mut Controller,
+    looks: &Looks,
+    is_silent: &dyn Fn(ModuleId, usize) -> bool,
+) -> Vec<String> {
     let mut texts = Vec::new();
-    let mut room = Room::ALL;
     let mut loaded = Vec::new();
-    let places = Places::of(patch);
-    for pending in pending(controller.graph()) {
-        let slots = places.naming(&pending.file);
+    let sample_rate = controller.config().sample_rate;
+    for mut pending in pending(controller.graph()) {
+        let first = pending.targets[0].0;
+        let node = controller.graph().node(first);
+        let module = node.map_or("", |n| n.label.as_deref().unwrap_or(n.descriptor.name));
+        let all = pending.targets.len();
+        pending.targets.retain(|&(id, index)| !is_silent(id, index));
+        if pending.targets.len() < all {
+            texts.push(silent_text(module, sample_rate));
+        }
+        if pending.targets.is_empty() {
+            continue;
+        }
         let load = Load {
             limits: pending.limits,
-            sample_rate: controller.config().sample_rate,
-            room,
-            slots,
+            sample_rate,
+            room: Amounts::ALL,
             slices: pending.file.slices.clone(),
             stop: &|| false,
         };
-        let module = pending.targets[0].0;
+        let seen = looks.of(&pending.file);
         // One that the slot would refuse takes no other along.
-        let audio = guarded(&pending.file.file, || load_named(&pending.file, &load)).and_then(|audio| {
+        let audio = guarded(&pending.file.file, || load_named(&pending.file, &seen, &load)).and_then(|audio| {
             let refused = audio.buffer.misfit(&pending.limits);
             refused.map_or(Ok(audio), |reason| Err(LoadError::Refused(reason)))
         });
         match audio {
             Ok(audio) => {
-                room.take(&audio.buffer, slots);
                 for text in audio.changes.texts() {
                     texts.push(format!("{}: {text}", pending.file.file));
                 }
                 let value = SlotData::Buffer(audio.buffer);
                 loaded.extend(pending.targets.iter().map(|&(id, index)| (id, index, value.clone())));
             }
-            Err(error) => {
-                let node = controller.graph().node(module);
-                let name = node.map_or("", |n| n.label.as_deref().unwrap_or(n.descriptor.name));
-                texts.push(missing_text(name, &pending.file, error));
-            }
+            Err(error) => texts.push(missing_text(module, &pending.file, error)),
         }
     }
     // One batch is one command, however many files there are.

@@ -12,6 +12,11 @@ const RATES: std::ops::RangeInclusive<u32> = 8_000..=384_000;
 /// The most bits of a whole number that 24 bits hold as it is.
 const EXACT_BITS: u8 = 24;
 
+/// Whether audio at `rate` Hz is read.
+pub(super) fn is_rate(rate: u32) -> bool {
+    RATES.contains(&rate)
+}
+
 impl From<wav::ReadError> for LoadError {
     fn from(error: wav::ReadError) -> Self {
         use wav::{Fault, ReadError};
@@ -136,7 +141,7 @@ impl<R: Read + Seek> Reader<R> {
             Self::Flac(Box::new(flac::Reader::new(source)?))
         };
         let facts = reader.facts();
-        if !RATES.contains(&facts.sample_rate) {
+        if !is_rate(facts.sample_rate) {
             return Err(LoadError::Rate);
         }
         if facts.frames.is_none() && formats == Formats::InPatch {

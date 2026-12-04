@@ -6,6 +6,7 @@
 //! paste of text with that token gets the audio back.
 
 use loom_core::{Buffer, Graph, Registry};
+use loom_host_desktop::audio_file::MB;
 use loom_host_desktop::audio_folder::EncodedAudio;
 use loom_patch::{LoadedAudio, Patch};
 use std::collections::BTreeMap;
@@ -14,7 +15,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Most audio that a copy keeps in memory, in bytes.
-const MOST_COPIED: usize = 256 << 20;
+const MOST_COPIED: usize = 256 * MB as usize;
 
 /// A trailing RON comment names the audio that goes with the text.
 pub(super) const COMMENT: &str = "// LoomDSP audio: ";

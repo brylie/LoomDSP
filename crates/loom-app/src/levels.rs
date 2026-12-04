@@ -1,11 +1,12 @@
 //! Moving between levels: the top patch and the inside of a sub-patch
 //! (`docs/design/sub-patches.md`, Make, open, and dissolve; Editor model).
 
-use crate::whole_audio::{CheckedLibrary, Request};
+use crate::opening::ReadFile;
+use crate::whole_audio::Request;
 use crate::{App, Message, browser};
 use loom_canvas::{BrowserPlacement, GRID, PortRef, TILE_WIDTH};
 use loom_core::{ModuleId, OutputRef};
-use loom_host_desktop::audio_file::WholeAudio;
+use loom_host_desktop::opening::Added;
 use loom_patch::data::name;
 use loom_patch::{Direction, End, Hierarchy, INPUT_KIND, ItemRef, LoadWarning, ModulePath, OUTPUT_KIND, Tile};
 use loom_ui_core::{Point, Rect, Size};
@@ -730,48 +731,59 @@ impl App {
             return;
         }
         let level = self.session.level.clone();
-        self.insert_item(item.clone(), linked, placement, level, None);
+        self.insert_item(item.clone(), linked, placement, level);
     }
 
-    /// [`App::insert_library_item`] on `level`, with what a check found of the
-    /// audio that the item links. Without one it waits for that first, when there
-    /// is any (module-data.md, Whole files).
+    /// [`App::insert_library_item`] on `level`. One that names audio waits for a look
+    /// at it first (module-data.md, The look).
     pub(crate) fn insert_item(
         &mut self,
         item: browser::LibraryItem,
         linked: bool,
         placement: BrowserPlacement,
         level: ModulePath,
-        found: Option<WholeAudio>,
     ) {
-        let mut file = match crate::patch_file::load(&item.path) {
-            Ok(file) => file,
+        let read = match ReadFile::of(&item.path, &self.rig.library()) {
+            Ok(read) => read,
             Err(e) => {
-                self.alerts
-                    .warn(format!("Cannot insert {}: {e}", name::shown(&item.name)));
+                let name = name::shown(&item.name);
+                self.alerts.warn(format!("Cannot insert {name}: {e}"));
                 return;
             }
         };
-        let checked = CheckedLibrary::new(self.rig.library(), found);
-        let notes = file.refresh_linked(&checked, self.session.controller.registry());
-        if checked.needs_check() {
-            self.wait_for_check(Request::Insert {
-                item,
-                linked,
-                placement,
-                level,
-            });
+        let request = Request::Insert {
+            item,
+            linked,
+            placement,
+            level,
+        };
+        self.add_read(request, read);
+    }
+
+    /// Inserts the library item `item` on `level`, as it was read.
+    pub(crate) fn insert_added(
+        &mut self,
+        item: &browser::LibraryItem,
+        linked: bool,
+        placement: BrowserPlacement,
+        level: ModulePath,
+        added: Added,
+    ) {
+        if let Some(limit) = self.added_audio_past(added.amounts) {
+            let name = name::shown(&item.name);
+            self.alerts.warn(format!("Cannot insert {name}: {limit}"));
             return;
         }
+        self.session.audio.store.looks.add(&added.looks);
         let library = linked.then(|| item.library.clone());
         if level == self.session.level {
-            self.insert_patch(file, library, &item.name, notes, placement);
+            self.insert_patch(added.patch, library, &item.name, added.notes, placement);
             return;
         }
         // The player went to another level meanwhile, and stays there.
         let shown = std::mem::replace(&mut self.session.level, level);
         let selection = self.session.selection.clone();
-        self.insert_patch(file, library, &item.name, notes, placement);
+        self.insert_patch(added.patch, library, &item.name, added.notes, placement);
         self.session.level = shown;
         self.session.selection = selection;
         self.refresh();

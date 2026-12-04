@@ -168,11 +168,12 @@ fn audio_without_room_says_so_and_is_tried_again() {
         load(&mut app, module, 0, &kick(&dir));
     }
     // Room for the copies of one of them at 44.1 kHz, not of both.
-    app.session.audio.most.bytes = 1_500_000;
+    app.session.audio.store.limits.converted = 500_000;
     let jobs = at_rate(&mut app, 44_100);
     run(&mut app, jobs);
     let said = app.alerts.status().to_string();
-    let reason = "for 44.1 kHz: the patch would hold more than 1 GB of audio";
+    let reason = "for 44.1 kHz: the patch's audio would need more than 1 GB of memory. \
+                  It is silent until the rate is lower";
     assert_eq!(said, format!("Could not convert the audio of Test Data 3 {reason}"));
     assert_eq!(rows(&mut app, first)[0].0, "1.20 s, stereo");
     assert_eq!(rows(&mut app, second)[0].0, "1.20 s, stereo, silent at 44.1 kHz");
@@ -187,6 +188,46 @@ fn audio_without_room_says_so_and_is_tried_again() {
     assert_eq!(played_rate(&app, second), 44_100.0);
     assert_eq!(rows(&mut app, second)[0].0, "1.20 s, stereo");
     assert!(!app.alerts.status().contains("Could not"), "{}", app.alerts.status());
+}
+
+/// Audio that would take the room of a part that is not in use is refused, also in an
+/// earlier module. A short sound that still has room goes in.
+#[test]
+fn a_held_part_keeps_its_room() {
+    let dir = TempDir::new("audio-rate-held");
+    let (mut app, earlier, _) = playing_app(&dir);
+    let part = app.session.controller.add_module("test.data").unwrap();
+    app.commit();
+    load(&mut app, part, 0, &kick(&dir));
+    let jobs = at_rate(&mut app, 44_100);
+    run(&mut app, jobs);
+    let _ = app.send(AppMessage::MakeSlot {
+        module: part.0,
+        role: "loom.role.source".to_string(),
+    });
+    let slot = app.session.hierarchy.slot_of_part(part).unwrap();
+    let _ = app.send(AppMessage::SwapSlot {
+        slot: slot.0,
+        to: crate::slots::SwapTarget::Module("loom.osc.sine@1".to_string()),
+    });
+    app.finish_all_fades();
+    let held = app.audio_count().amounts;
+    assert!(held.converted > 0 && held.places == 1, "{held:?}");
+
+    // The held part just fits, with a few samples to spare.
+    app.session.audio.store.limits.converted = held.converted + 64;
+    load(&mut app, earlier, 0, &kick(&dir));
+    assert_eq!(
+        app.alerts.status(),
+        "Could not load kick.wav: the patch's audio would need more than 1 GB of memory at 44.1 kHz. \
+         Choose a lower sample rate in Preferences"
+    );
+    assert_eq!(buffer(&app, earlier, 0), None);
+    let click = dir.join("click.wav");
+    write_wav(&click, 1, 48_000, 1, 1.0);
+    load(&mut app, earlier, 0, &click);
+    assert!(app.alerts.status().starts_with("Loaded"), "{}", app.alerts.status());
+    assert!(app.audio_count().silent.is_empty());
 }
 
 /// A click of one sample at a high rate survives a lower one.

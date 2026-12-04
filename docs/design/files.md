@@ -127,8 +127,8 @@ Failures show in a message inside the window with the reason and one **OK** butt
 | Open: does not parse or does not load | Could not open "<name>": <the patch error, with line when known>. The current patch is unchanged. |
 | Open: larger than 64 MB | Could not open the patch: <path>: the file is larger than 64 MB. The current patch is unchanged. *Why a limit:* audio is in files of its own, so a patch is text only. |
 | Open: opens, but would be larger than 64 MB when saved | The patch opens, and a warning says: the patch is too large to save, because its file would be larger than 64 MB. Make it smaller to save your changes. *Why it can happen:* a file can be written shorter than the app writes it. |
-| Open: audio past a hard limit, or a look at it that takes more than 30 seconds (not built yet) | Could not open "<name>": <the reason>. The current patch is unchanged. The reasons are in [module data](module-data.md#limits). |
-| Save: audio files larger than 512 MB (not built yet) | Could not save "<name>": its audio files would be larger than 512 MB. Your changes are not saved. Remove some audio, then save again. [Module data](module-data.md#limits) says when. |
+| Open: audio past a hard limit, or a look at it that takes more than 30 seconds | Could not open "<name>": <the reason>. The current patch is unchanged. The reasons are in [module data](module-data.md#limits). |
+| Save: audio files larger than 512 MB | Could not save "<name>": its audio files would be larger than 512 MB. Your changes are not saved. Remove some audio, then save again. [Module data](module-data.md#limits) says when. |
 | Save: larger than 64 MB | Could not save "<name>": its file would be larger than 64 MB. Your changes are not saved. The size is checked before any audio is written. Autosave has [its own message](autosave.md#when-a-write-fails). *Why:* what is saved must open again. |
 | Save: cannot write | Could not save "<name>": <system reason>. Your changes are not saved. |
 

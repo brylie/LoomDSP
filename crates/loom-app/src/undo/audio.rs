@@ -6,15 +6,19 @@
 //! sides, or 30 steps that hold it, count it once.
 
 use super::{History, ModuleState, Pair, Step};
-use loom_core::{AudioFile, Buffer, Graph, ModuleDescriptor, ModuleId, SlotData};
+use loom_core::{
+    AudioFile, Buffer, BufferSpec, DataSlotSpec, Graph, ModuleDescriptor, ModuleId, RawData, Registry, SlotData,
+};
+use loom_host_desktop::audio_file::MB;
 use loom_patch::Hierarchy;
-use loom_patch::data::PatchData;
+use loom_patch::data::{DataPlace, PatchData};
+use loom_patch::hierarchy::HeldEntry;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 /// The most audio, in bytes, that only the history holds.
-pub const AUDIO_LIMIT: usize = 256 << 20;
+pub const AUDIO_LIMIT: usize = 256 * MB as usize;
 
 /// A file with the audio of a buffer: the folder its patch is in, and its name
 /// in that patch.
@@ -29,11 +33,11 @@ pub type HeldPlaces = BTreeMap<usize, BTreeSet<String>>;
 /// The audio that the parts held in a patch have, with their places.
 pub fn held_places(hierarchy: &Hierarchy) -> HeldPlaces {
     let mut places = HeldPlaces::new();
-    hierarchy.clone().each_held_data(&mut |place, entry| {
+    hierarchy.clone().each_held_data(&mut |at, entry| {
         if let PatchData::Buffer(held) = entry
             && let Some(audio) = &held.audio
         {
-            places.entry(audio.source_id()).or_default().insert(place.to_string());
+            places.entry(audio.source_id()).or_default().insert(at.id.clone());
         }
     });
     places
@@ -55,6 +59,34 @@ enum Need {
     Change,
     /// For a module that comes back without it.
     Return,
+}
+
+/// Gets each data entry of a patch, where it is, and the limits of its slot.
+type EachEntry<'a> = &'a mut dyn FnMut(&DataPlace, &PatchData, Option<&BufferSpec>);
+
+/// Calls `visit` with each data entry of the module `id`, which has this `data` and
+/// the `raw` data that this build does not know. A module that no patch has, such as
+/// a fade, has none.
+fn each_entry_of<'a>(
+    hierarchy: &Hierarchy,
+    id: ModuleId,
+    descriptor: &ModuleDescriptor,
+    data: impl Iterator<Item = &'a SlotData>,
+    raw: &BTreeMap<String, RawData>,
+    visit: EachEntry<'_>,
+) {
+    for (spec, value) in descriptor.data.iter().zip(data) {
+        if let Some(entry) = PatchData::from_slot(value, spec)
+            && let Some(place) = hierarchy.data_place(id, spec.name)
+        {
+            visit(&place, &entry, spec.buffer());
+        }
+    }
+    for (slot, raw) in raw {
+        if let Some(place) = hierarchy.data_place(id, slot) {
+            visit(&place, &PatchData::from_raw(raw), None);
+        }
+    }
 }
 
 /// Calls `visit` with each data slot of a module.
@@ -113,16 +145,25 @@ impl Step {
         !self.audio.is_empty()
     }
 
-    /// Calls `visit` with the audio of the patch as the step will leave it:
-    /// once for each place a file would be written for. `graph` and
-    /// `hierarchy` are the patch now. This is what [`super::apply_fills`],
-    /// [`super::apply_removals`], and [`super::apply_rest`] do to it.
-    pub fn each_audio_after(
+    /// True when the step holds audio, or names a file with some.
+    pub fn has_audio(&mut self) -> bool {
+        let mut names = false;
+        self.each_file(&mut |_, _| names = true);
+        names || self.holds_audio()
+    }
+
+    /// Calls `visit` with each data entry of the patch as the step will leave it,
+    /// with where it is and the limits of its slot, when that is for audio and this
+    /// build knows it. `graph` and `hierarchy` are the patch now. This is what
+    /// [`super::apply_fills`], [`super::apply_removals`], and [`super::apply_rest`]
+    /// do to it.
+    pub fn each_entry_after(
         &self,
         forward: bool,
         graph: &Graph,
         hierarchy: &Hierarchy,
-        visit: &mut dyn FnMut(&Arc<Buffer>),
+        registry: &Registry,
+        visit: EachEntry<'_>,
     ) {
         let swapped = super::swapped_ids(self, forward);
         let mut after = match &self.hierarchy {
@@ -140,28 +181,30 @@ impl Step {
             if have.is_some() && want.is_none() {
                 continue;
             }
-            for (index, live) in super::data_of(node).iter().enumerate() {
-                // A slot the step does not change stays as it is.
-                let value = match (have, want) {
-                    (Some(have), Some(want)) if !swapped.contains(&id.0) && !want.changes_data(have, index) => live,
-                    (_, Some(want)) => want.data.get(index).unwrap_or(live),
-                    (_, None) => live,
-                };
-                value.buffer().into_iter().for_each(&mut *visit);
-            }
+            let live = super::data_of(node);
+            // A slot the step does not change stays as it is.
+            let value = |index: usize| match (have, want) {
+                (Some(have), Some(want)) if !swapped.contains(&id.0) && !want.changes_data(have, index) => &live[index],
+                (_, Some(want)) => want.data.get(index).unwrap_or(&live[index]),
+                (_, None) => &live[index],
+            };
+            let data = (0..live.len()).map(value);
+            let raw = want.as_ref().map_or(&node.raw_data, |want| &want.raw_data);
+            each_entry_of(&after, id, node.descriptor, data, raw, visit);
         }
         // The modules that come back.
         for (&id, pair) in &self.modules {
-            if graph.node(ModuleId(id)).is_none()
+            let id = ModuleId(id);
+            if graph.node(id).is_none()
                 && let (_, Some(want)) = super::sides(pair, forward)
             {
-                want.data.iter().filter_map(SlotData::buffer).for_each(&mut *visit);
+                each_entry_of(&after, id, want.descriptor, want.data.iter(), &want.raw_data, visit);
             }
         }
-        after.each_held_data(&mut |_, entry| {
-            if let PatchData::Buffer(held) = entry {
-                held.audio.iter().for_each(&mut *visit);
-            }
+        after.each_held_data(&mut |HeldEntry { place, kind, .. }, entry| {
+            let known = registry.resolve(kind).ok();
+            let spec = known.and_then(|known| known.data.get(known.data_index(&place.slot)?));
+            visit(place, entry, spec.and_then(DataSlotSpec::buffer));
         });
     }
 
@@ -216,14 +259,14 @@ impl Step {
         if let Some((before, after)) = &mut self.hierarchy {
             let mut places = [BTreeSet::new(), BTreeSet::new()];
             for (side, places) in [before, after].into_iter().zip(&mut places) {
-                side.each_held_data(&mut |place, entry| {
+                side.each_held_data(&mut |at, entry| {
                     let PatchData::Buffer(held) = entry else { return };
                     if !held.audio.as_ref().is_some_and(|buffer| buffer.same_source(audio))
-                        || keep.is_some_and(|keep| keep.contains(place))
+                        || keep.is_some_and(|keep| keep.contains(&at.id))
                     {
                         return;
                     }
-                    places.insert(place.to_string());
+                    places.insert(at.id.clone());
                     held.take_audio();
                     if let Some((base, file)) = file {
                         entry.set_file_in(Arc::clone(base), file);
@@ -246,12 +289,11 @@ impl Step {
     }
 
     /// Takes `audio` out of the step because the patch has no room for it.
-    /// `file` is where it is on disk, if anywhere, and `held` the audio that
-    /// the parts held in the patch have: they keep it. The step says nothing of
+    /// `held` is the audio that the parts held in the patch have: they keep it. The step says nothing of
     /// memory then, as [`Self::lost_text`] does of audio dropped for it.
-    pub fn leave_out(&mut self, audio: &Buffer, file: Option<&(Arc<Path>, String)>, held: &HeldPlaces) {
+    pub fn leave_out(&mut self, audio: &Buffer, held: &HeldPlaces) {
         let lost = self.lost;
-        self.drop_audio(audio, file, held.get(&audio.source_id()));
+        self.drop_audio(audio, None, held.get(&audio.source_id()));
         self.lost = lost;
         self.note_audio();
     }

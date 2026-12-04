@@ -10,11 +10,13 @@
 
 use crate::{App, undo};
 use loom_core::{AudioFile, Buffer, BufferSpec, LoomError, ModuleDescriptor, ModuleId, Samples, SlotData};
-use loom_host_desktop::audio_file::{self, Load, LoadError, Loaded, Places, Room};
+use loom_host_desktop::audio_file::{
+    self, Amounts, Count, Limit, Load, LoadError, Loaded, Place, Seen, Sound, rate_text,
+};
 use loom_host_desktop::audio_folder::AudioStore;
 use loom_patch::data::name;
-use loom_patch::{Patch, PatchBuffer, PatchData};
-use std::collections::{BTreeMap, HashMap};
+use loom_patch::{DataPlace, PatchData};
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
@@ -37,16 +39,15 @@ pub(crate) enum Message {
 pub(crate) struct LeftOut {
     /// True when other audio of the step does come back.
     some: bool,
-    /// The limit that has no room for the first of it that is in no file.
-    lost: Option<LoadError>,
+    /// The limit that the first of it goes past.
+    why: Limit,
 }
 
 impl LeftOut {
-    /// What to say after the step's name. Audio that a file holds loads again,
-    /// and says itself that it does not fit.
-    pub(crate) fn text(&self) -> Option<String> {
+    /// What to say after the step's name.
+    pub(crate) fn text(&self) -> String {
         let some = if self.some { "some of its" } else { "its" };
-        self.lost.map(|why| format!("without {some} audio ({why})"))
+        format!("without {some} audio ({})", self.why)
     }
 }
 
@@ -69,15 +70,15 @@ enum Job {
         source: Weak<Samples>,
         limits: BufferSpec,
         rate: f32,
-        /// The room in the patch when it began.
-        room: Room,
+        /// The memory that the patch's audio needed when it began.
+        memory: u64,
     },
     /// A file the patch names.
     Named {
         file: Arc<AudioFile>,
         limits: BufferSpec,
-        /// The room in the patch when it began.
-        room: Room,
+        /// The memory that the patch's audio needed when it began.
+        memory: u64,
     },
     /// A file the player picked.
     Chosen(Chosen),
@@ -116,18 +117,47 @@ impl Chosen {
     }
 }
 
-/// Why audio of the patch is silent, and the room there was when it was last
-/// tried. Audio that had no room is tried again once there is more.
+/// Why audio of the patch could not be loaded or converted, and the memory that
+/// the patch's audio needed then. Audio that the system had no memory for is tried
+/// again once the patch needs less.
 #[derive(Debug, Clone, Copy)]
 struct Failure {
     error: LoadError,
-    room: Room,
+    memory: u64,
 }
 
 impl Failure {
     /// True while trying again would fail again.
-    fn holds(&self, room: &Room) -> bool {
-        !room.has_more(&self.room, self.error)
+    fn holds(&self, memory: u64) -> bool {
+        self.error != LoadError::Memory || memory >= self.memory
+    }
+}
+
+/// Audio that is silent at the engine's rate. Holding the weak handle keeps its
+/// identity from being given to other audio.
+#[derive(Debug, Clone)]
+enum Silent {
+    File(PathBuf),
+    Memory(Weak<Samples>),
+}
+
+impl Silent {
+    /// Of a slot that holds `data`.
+    fn of(data: &SlotData) -> Option<Self> {
+        match data {
+            SlotData::Buffer(buffer) => Some(Self::Memory(Arc::downgrade(buffer.source()))),
+            SlotData::File(file) => Some(Self::File(file.base.as_deref()?.join(&file.file))),
+            SlotData::Empty | SlotData::Curve(_) | SlotData::Pattern(_) | SlotData::Notes(_) => None,
+        }
+    }
+
+    /// Whether it is the same audio.
+    fn is(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::File(one), Self::File(other)) => one == other,
+            (Self::Memory(one), Self::Memory(other)) => Weak::ptr_eq(one, other),
+            _ => false,
+        }
     }
 }
 
@@ -173,9 +203,10 @@ pub(crate) struct Audio {
     /// The state of the undo history and the patch's audio when the history's
     /// audio was last looked at.
     limited: Option<(u64, u64, Option<String>)>,
-    /// How much audio the patch may hold. Always all of it, but tests make it
-    /// small, so they need not fill half an hour.
-    most: Room,
+    /// The slots whose audio has no room at the engine's rate.
+    silent: HashSet<(ModuleId, usize)>,
+    /// Audio that was said to be silent, with the rate.
+    said_silent: Vec<(Silent, u32)>,
     /// How many bytes of audio only the undo history may hold. Always
     /// [`undo::AUDIO_LIMIT`], but tests make it small.
     undo_limit: usize,
@@ -239,6 +270,16 @@ impl Audio {
         failed.len() < before
     }
 
+    /// Notes that `silent` is silent at `rate`. False when that was said before.
+    fn note_silent(&mut self, silent: Silent, rate: f32) -> bool {
+        let mut said = self.said_silent.iter();
+        let is_new = !said.any(|(known, at)| *at == rate.to_bits() && known.is(&silent));
+        if is_new {
+            self.said_silent.push((silent, rate.to_bits()));
+        }
+        is_new
+    }
+
     /// Why audio could not be converted for `rate`.
     fn conversion_failure(&self, source: &Arc<Samples>, rate: f32) -> Option<Failure> {
         let mut tried = self.unconverted.iter();
@@ -260,15 +301,28 @@ impl Audio {
         if let Some(chosen) = self.chosen_for(module, index) {
             return (format!("Loading {}", chosen.name()), true);
         }
+        let is_silent = self.silent.contains(&(module, index));
+        let with_silent = |text: String, is_silent| match is_silent {
+            true => format!("{text}, silent at {}", rate_text(rate)),
+            false => text,
+        };
         match data {
             SlotData::Buffer(buffer) => {
-                let silent = !buffer.plays_at(limits, rate) && self.conversion_failure(buffer.source(), rate).is_some();
-                let silent = if silent {
-                    format!(", silent at {}", rate_text(rate))
-                } else {
-                    String::new()
+                let failed = || self.conversion_failure(buffer.source(), rate).is_some();
+                let is_silent = !buffer.plays_at(limits, rate) && (is_silent || failed());
+                let source = buffer.source();
+                let text = describe(source.frames(), source.sample_rate(), source.channels(), limits);
+                (with_silent(text, is_silent), false)
+            }
+            SlotData::File(file) if is_silent && matches!(self.store.looks.of(file), Seen::Audio(_)) => {
+                let Seen::Audio(facts) = self.store.looks.of(file) else {
+                    unreachable!("just looked at")
                 };
-                (format!("{}{silent}", describe(buffer, limits)), false)
+                let frames = usize::try_from(facts.frames).unwrap_or(usize::MAX);
+                let frames = limits.kept_frames(frames, facts.rate as f32);
+                let channels = usize::from(facts.channels).min(limits.channels);
+                let text = describe(frames, facts.rate as f32, channels, limits);
+                (with_silent(text, true), false)
             }
             SlotData::File(file) => {
                 let name = file.file.rsplit('/').next().unwrap_or_default();
@@ -299,23 +353,16 @@ fn shown_name(path: &Path) -> String {
 }
 
 /// `1.20 s, stereo`, or for a slot of frames `256 frames, mono`.
-fn describe(buffer: &Buffer, limits: &BufferSpec) -> String {
-    let source = buffer.source();
+fn describe(frames: usize, rate: f32, channels: usize, limits: &BufferSpec) -> String {
     let length = match limits.frame_length {
-        Some(length) => match source.frames() / length.max(1) as usize {
+        Some(length) => match frames / length.max(1) as usize {
             1 => "1 frame".to_string(),
             frames => format!("{frames} frames"),
         },
-        None => format!("{:.2} s", source.seconds()),
+        None => format!("{:.2} s", frames as f64 / f64::from(rate)),
     };
-    let channels = if source.channels() == 1 { "mono" } else { "stereo" };
+    let channels = if channels == 1 { "mono" } else { "stereo" };
     format!("{length}, {channels}")
-}
-
-/// `44.1 kHz`.
-fn rate_text(rate: f32) -> String {
-    let khz = (rate / 100.0).round() / 10.0;
-    format!("{khz} kHz")
 }
 
 /// The status line while audio is converted.
@@ -482,6 +529,49 @@ impl App {
         }
     }
 
+    /// The audio of the patch, counted.
+    pub(crate) fn audio_count(&self) -> Count {
+        let controller = &self.session.controller;
+        let rate = controller.config().sample_rate;
+        let store = &self.session.audio.store;
+        store.count(self.current_patch(), controller.registry(), rate)
+    }
+
+    /// Counts the audio of the patch, notes the slots that are silent at the
+    /// engine's rate, and what to say of those that were not said.
+    fn count_audio(&mut self) -> Count {
+        let count = self.audio_count();
+        self.session.audio.silent.clear();
+        if count.silent.is_empty() {
+            return count;
+        }
+        let graph = self.session.controller.graph();
+        let rate = self.session.controller.config().sample_rate;
+        let silent = slots_where(graph, |data, _| Silent::of(data).is_some()).filter(|&(id, index)| {
+            let spec = graph.node(id).map(|node| &node.descriptor.data[index]);
+            let place = spec.and_then(|spec| self.session.hierarchy.data_place(id, spec.name));
+            place.is_some_and(|place| count.silent.contains(&place))
+        });
+        let silent: Vec<_> = silent.collect();
+        for &(id, index) in &silent {
+            let data = self
+                .session
+                .controller
+                .graph()
+                .node(id)
+                .and_then(|node| node.data(index));
+            let Some(sound) = data.and_then(Silent::of) else {
+                continue;
+            };
+            if self.session.audio.note_silent(sound, rate) {
+                let text = audio_file::silent_text(&self.module_name(id), rate);
+                self.session.audio.notes.push(text);
+            }
+        }
+        self.session.audio.silent.extend(silent);
+        count
+    }
+
     /// Takes the audio that the patch has no room for out of a step that is
     /// about to be undone, or redone with `forward`. The rest comes back. The
     /// first audio that fits stays, and audio in several places comes back to
@@ -489,92 +579,106 @@ impl App {
     /// going over it again brings back what there is room for then.
     ///
     /// A step usually goes back to a patch that was within the limits, but not
-    /// when other audio could not come back, or came in meanwhile.
+    /// when other audio could not come back, or came in meanwhile. Audio that has
+    /// no room once it is converted comes back, and is silent at this rate.
     pub(crate) fn leave_out_audio(&self, step: &mut undo::Step, forward: bool) -> Result<Option<LeftOut>, LoadError> {
-        if !step.holds_audio() {
+        if !step.has_audio() {
             return Ok(None);
         }
         let session = &self.session;
-        let most = session.audio.most;
-        let now = Usage::of(self.current_patch());
+        let limits = session.audio.store.limits;
+        let rate = session.controller.config().sample_rate;
+        let here = session
+            .audio
+            .store
+            .places(self.current_patch(), session.controller.registry(), rate);
+        let now = Count::of(here.clone(), &limits).amounts;
+        let overfills = |places: &[Place]| Count::of(places.to_vec(), &limits).amounts.past_more(&now, &limits);
         let mut brought: Vec<Arc<Buffer>> = Vec::new();
-        let whole = self.usage_after(step, forward, &mut |audio| {
+        let whole = self.places_after(step, forward, &mut |audio| {
             if !brought.iter().any(|known| known.same_source(audio)) {
                 brought.push(Arc::clone(audio));
             }
         });
-        if whole.overfills(&now, most).is_none() {
+        if overfills(&whole).is_none() {
             return Ok(None);
         }
-        brought.retain(|audio| whole.places(audio) > now.places(audio));
+        let has = |place: &Place, audio: &Buffer| place.sound == Sound::Memory(audio.source_id());
+        let how_often = |places: &[Place], audio: &Buffer| places.iter().filter(|place| has(place, audio)).count();
+        brought.retain(|audio| how_often(&whole, audio) > how_often(&here, audio));
         let held = undo::held_places(&session.hierarchy);
-        let file_of = |audio: &Buffer| session.audio.store.file_of(audio);
         let mut bare = step.clone();
         for audio in &brought {
-            bare.leave_out(audio, file_of(audio).as_ref(), &held);
+            bare.leave_out(audio, &held);
         }
         // What the step leaves without any of it, and then with each that fits.
-        let mut then = self.usage_after(&bare, forward, &mut |_| ());
-        if let Some(why) = then.overfills(&now, most) {
-            return Err(why);
+        let mut then = self.places_after(&bare, forward, &mut |_| ());
+        if let Some(why) = overfills(&then) {
+            return Err(LoadError::NoRoom(why));
         }
         let all = brought.len();
         let mut out = Vec::new();
         for audio in brought {
+            let back: Vec<Place> = whole.iter().filter(|place| has(place, &audio)).cloned().collect();
+            let places: HashSet<&DataPlace> = back.iter().map(|place| &place.place).collect();
+            // A slot that keeps what it has, when the audio is left out, has the
+            // audio in its place then.
             let mut more = then.clone();
-            more.add_as_in(&whole, &audio);
-            match more.overfills(&now, most) {
+            more.retain(|place| !places.contains(&place.place));
+            more.extend(back);
+            match overfills(&more) {
                 Some(why) => out.push((audio, why)),
                 None => then = more,
             }
         }
-        let mut lost = None;
-        for (audio, why) in &out {
-            let file = file_of(audio);
-            step.leave_out(audio, file.as_ref(), &held);
-            if file.is_none() {
-                lost.get_or_insert(*why);
-            }
+        for (audio, _) in &out {
+            step.leave_out(audio, &held);
         }
-        // A slot that keeps what it has, in place of audio that is left out,
-        // is not in the sum.
-        if let Some(why) = self.usage_after(step, forward, &mut |_| ()).overfills(&now, most) {
-            return Err(why);
+        if let Some(why) = overfills(&self.places_after(step, forward, &mut |_| ())) {
+            return Err(LoadError::NoRoom(why));
         }
-        Ok(Some(LeftOut {
+        Ok(out.first().map(|&(_, why)| LeftOut {
             some: out.len() < all,
-            lost,
+            why,
         }))
     }
 
-    /// The audio that a step leaves in the patch. Calls `visit` with that of
-    /// each place.
-    fn usage_after(&self, step: &undo::Step, forward: bool, visit: &mut dyn FnMut(&Arc<Buffer>)) -> Usage {
+    /// The places with audio that a step leaves in the patch. Calls `visit` with the
+    /// audio in memory of each.
+    fn places_after(&self, step: &undo::Step, forward: bool, visit: &mut dyn FnMut(&Arc<Buffer>)) -> Vec<Place> {
         let session = &self.session;
-        let mut then = Usage::default();
-        step.each_audio_after(forward, session.controller.graph(), &session.hierarchy, &mut |audio| {
-            then.add(audio);
-            visit(audio);
-        });
+        let controller = &session.controller;
+        let rate = controller.config().sample_rate;
+        let mut then = Vec::new();
+        step.each_entry_after(
+            forward,
+            controller.graph(),
+            &session.hierarchy,
+            controller.registry(),
+            &mut |place, entry, limits| {
+                then.extend(session.audio.store.place(place, entry, limits, rate));
+                if let PatchData::Buffer(buffer) = entry {
+                    buffer.audio.iter().for_each(&mut *visit);
+                }
+            },
+        );
         then
     }
 
-    /// Why the patch has no room for `more` audio, with an entry for each place
-    /// it goes in, if it has none.
-    pub(crate) fn audio_overfills(&self, more: &[Arc<Buffer>]) -> Option<LoadError> {
-        if more.is_empty() {
+    /// The hard limit that the patch would go past with the audio `added`,
+    /// if there is one. What is added needs room for converted audio too, and takes
+    /// none from audio that has room.
+    pub(crate) fn added_audio_past(&self, added: Amounts) -> Option<Limit> {
+        if added == Amounts::default() {
             return None;
         }
-        let mut then = Usage::of(self.current_patch());
-        let before = then.bytes();
-        for audio in more {
-            then.add(audio);
-        }
-        let most = self.session.audio.most;
-        if !most.fits_seconds(then.seconds) {
-            return Some(LoadError::PatchFull);
-        }
-        (then.bytes() > most.bytes && then.bytes() > before).then_some(LoadError::MemoryFull)
+        let now = self.audio_count().amounts;
+        let limits = self.session.audio.store.limits;
+        let then = now.plus(added);
+        then.past_more(&now, &limits).or_else(|| {
+            let rate = self.session.controller.config().sample_rate;
+            (then.converted > limits.converted && then.converted > now.converted).then_some(Limit::Rate(rate as u32))
+        })
     }
 
     /// Keeps the audio that only the undo history holds within `limit` bytes,
@@ -652,11 +756,11 @@ impl App {
                     source,
                     limits,
                     rate,
-                    room,
+                    memory,
                 },
                 result,
-            ) => self.converted(source, limits, *rate, *room, result),
-            (Job::Named { file, limits, room }, result) => self.named_arrived(file, limits, *room, result),
+            ) => self.converted(source, limits, *rate, *memory, result),
+            (Job::Named { file, limits, memory }, result) => self.named_arrived(file, limits, *memory, result),
             (Job::Chosen(chosen), result) => self.chosen_arrived(chosen, result),
         };
         match done {
@@ -676,13 +780,14 @@ impl App {
         source: &Weak<Samples>,
         limits: &BufferSpec,
         rate: f32,
-        room: Room,
+        memory: u64,
         result: &Result<Loaded, LoadError>,
     ) -> Result<(), LoomError> {
         if rate != self.session.controller.config().sample_rate {
             // The engine's rate changed again meanwhile.
             return Ok(());
         }
+        self.count_audio();
         let graph = self.session.controller.graph();
         let waiting: Vec<_> = slots_where(graph, |data, slot| {
             slot == limits
@@ -690,6 +795,7 @@ impl App {
                     .buffer()
                     .is_some_and(|b| Arc::as_ptr(b.source()) == source.as_ptr() && !b.plays_at(slot, rate))
         })
+        .filter(|slot| !self.session.audio.silent.contains(slot))
         .collect();
         let Some(&(module, _)) = waiting.first() else {
             return Ok(());
@@ -719,7 +825,7 @@ impl App {
             Err(error) => *error,
         };
         let module = self.module_name(module);
-        let failure = Failure { error, room };
+        let failure = Failure { error, memory };
         let audio = &mut self.session.audio;
         // One that failed before was said then.
         if let Some(at) = audio.unconverted.iter().position(tried) {
@@ -741,21 +847,21 @@ impl App {
         &mut self,
         file: &Arc<AudioFile>,
         limits: &BufferSpec,
-        room: Room,
+        memory: u64,
         result: &Result<Loaded, LoadError>,
     ) -> Result<(), LoomError> {
+        self.count_audio();
         let graph = self.session.controller.graph();
         let targets: Vec<_> = slots_where(graph, |data, slot| {
             slot == limits && data.file().is_some_and(|f| f == file)
         })
+        .filter(|slot| !self.session.audio.silent.contains(slot))
         .collect();
         let Some(&(module, _)) = targets.first() else {
             return Ok(());
         };
         let was = self.current_patch();
-        let places = Places::of(was.clone()).naming(file);
-        let fits = |loaded| self.fits_now(loaded, None, places);
-        let mut loaded = result.as_ref().map_err(|error| *error).and_then(fits);
+        let mut loaded = result.as_ref().map_err(|error| *error);
         if let Ok(audio) = loaded {
             let value = SlotData::Buffer(Arc::clone(&audio.buffer));
             let changes = targets.iter().map(|&(id, index)| (id, index, value.clone()));
@@ -772,6 +878,14 @@ impl App {
                 audio
                     .store
                     .loaded(&loaded.buffer, &loaded.path, loaded.stamp, loaded.digest);
+                for &(id, index) in &targets {
+                    let node = self.session.controller.graph().node(id);
+                    let slot = node.map(|node| node.descriptor.data[index].name);
+                    let place = slot.and_then(|slot| self.session.hierarchy.data_place(id, slot));
+                    if let Some(place) = place {
+                        audio.store.at_place(place, &loaded.buffer, &loaded.path);
+                    }
+                }
                 for text in loaded.changes.texts() {
                     audio.notes.push(format!("{}: {text}", file.file));
                 }
@@ -781,18 +895,13 @@ impl App {
             }
             Err(error) => {
                 let module = self.module_name(module);
-                let now = Usage::of(was).room(self.session.audio.most);
-                let room = Room {
-                    seconds: room.seconds.min(now.seconds),
-                    bytes: room.bytes.min(now.bytes),
-                };
                 let audio = &mut self.session.audio;
                 // One that failed before was said then.
                 if !audio.forget(file, limits) {
                     audio.notes.push(audio_file::missing_text(&module, file, error));
                 }
                 let failed = audio.failed.entry(Arc::clone(file)).or_default();
-                failed.push((*limits, Failure { error, room }));
+                failed.push((*limits, Failure { error, memory }));
             }
         }
         // The patch did not change, but there may be more to load.
@@ -808,8 +917,7 @@ impl App {
             return Ok(());
         }
         let file = chosen.name();
-        let held = node.and_then(|node| node.data(chosen.index)?.buffer().map(Arc::clone));
-        let fits = |loaded| self.fits_now(loaded, held.as_deref(), 1);
+        let fits = |loaded| self.fits_now(loaded, chosen);
         let loaded = match result.as_ref().map_err(|error| *error).and_then(fits) {
             Ok(loaded) => loaded,
             Err(error) => {
@@ -830,7 +938,13 @@ impl App {
         };
         let mut parts = Vec::new();
         if loaded.changes.kept.is_none() {
-            parts.push(describe(&loaded.buffer, limits));
+            let source = loaded.buffer.source();
+            parts.push(describe(
+                source.frames(),
+                source.sample_rate(),
+                source.channels(),
+                limits,
+            ));
         }
         let changed = loaded.changes.texts();
         let is_changed = !changed.is_empty();
@@ -844,20 +958,35 @@ impl App {
         Ok(())
     }
 
-    /// Audio that arrived, if the patch has room for it in `places` places:
-    /// an undo may have filled the patch since the load began. `held` is what
-    /// goes in its favour.
-    fn fits_now<'a>(&self, loaded: &'a Loaded, held: Option<&Buffer>, places: usize) -> Result<&'a Loaded, LoadError> {
-        let mut usage = Usage::of(self.current_patch());
-        if let Some(held) = held {
-            usage.take_away(held);
+    /// Audio that the player chose, if the patch has room for it with the audio
+    /// encoded as it will be saved: an undo may have filled the patch since the load
+    /// began. It takes no room from audio that has room.
+    fn fits_now<'a>(&self, loaded: &'a Loaded, chosen: &Chosen) -> Result<&'a Loaded, LoadError> {
+        let session = &self.session;
+        let spec = &chosen.descriptor.data[chosen.index];
+        let place = session.hierarchy.data_place(chosen.module, spec.name);
+        let (Some(place), Some(limits)) = (place, spec.buffer()) else {
+            return Ok(loaded);
+        };
+        let rate = session.controller.config().sample_rate;
+        let store = &session.audio.store;
+        let mut places = store.places(self.current_patch(), session.controller.registry(), rate);
+        let now = Count::of(places.clone(), &store.limits);
+        places.retain(|other| other.place != place);
+        let mut added = store.place_of(&place, &loaded.buffer, limits, spec.saved, rate);
+        if spec.saved
+            && let Some(encoded) = &loaded.encoded
+        {
+            added.audio.file = encoded.len() as u64;
         }
-        let room = usage.room(self.session.audio.most);
-        if !room.fits_seconds(loaded.buffer.source().seconds() * places as f64) {
-            return Err(LoadError::PatchFull);
+        places.push(added);
+        let then = Count::of(places, &store.limits);
+        if let Some(limit) = then.amounts.past_more(&now.amounts, &store.limits) {
+            return Err(LoadError::NoRoom(limit));
         }
-        if loaded.buffer.bytes() > room.bytes {
-            return Err(LoadError::MemoryFull);
+        let silences = |silent: &DataPlace| *silent == place || !now.silent.contains(silent);
+        if then.silent.iter().any(silences) {
+            return Err(LoadError::NoRoom(Limit::Rate(rate as u32)));
         }
         Ok(loaded)
     }
@@ -873,7 +1002,8 @@ impl App {
         let controller = &self.session.controller;
         let state = (self.generation, controller.revision(), controller.data_revision());
         if self.session.audio.seen != Some(state) {
-            if self.start_convert() || self.start_named() {
+            let memory = self.count_audio().amounts.memory();
+            if self.start_convert(memory) || self.start_named(memory) {
                 return;
             }
             self.session.audio.seen = Some(state);
@@ -903,20 +1033,19 @@ impl App {
     }
 
     /// Starts converting audio the engine cannot play at its rate.
-    fn start_convert(&mut self) -> bool {
+    /// `memory` is what the patch's audio needs.
+    fn start_convert(&mut self, memory: u64) -> bool {
         let rate = self.session.controller.config().sample_rate;
         let graph = self.session.controller.graph();
         let waiting = self.session.controller.audio_to_convert();
         if waiting.is_empty() {
             return false;
         }
-        let mut usage = Usage::of(self.current_patch());
-        let room = usage.room(self.session.audio.most);
         let audio = &self.session.audio;
         let next = waiting.into_iter().find_map(|(id, index, limits)| {
             let buffer = graph.node(id)?.data(index)?.buffer()?;
             let failure = audio.conversion_failure(buffer.source(), rate);
-            let blocked = failure.is_some_and(|failure| failure.holds(&room));
+            let blocked = audio.silent.contains(&(id, index)) || failure.is_some_and(|failure| failure.holds(memory));
             (!blocked).then(|| (Arc::clone(buffer), limits))
         });
         let Some((buffer, limits)) = next else {
@@ -927,17 +1056,10 @@ impl App {
             source: Arc::downgrade(&source),
             limits,
             rate,
-            room,
+            memory,
         };
         self.say_converting(rate);
-        let frames = source.frames() as f64 * f64::from(rate) / f64::from(source.sample_rate());
-        let needed = source.bytes() + (frames as usize).saturating_mul(source.channels() * size_of::<f32>());
-        usage.audio.remove(&buffer.source_id());
-        let fits = needed <= usage.room(self.session.audio.most).bytes;
         self.start_job(job, move |stop| {
-            if !fits {
-                return Err(LoadError::MemoryFull);
-            }
             let buffer = Buffer::convert(source, &limits, rate, stop)?;
             Ok(Loaded {
                 buffer: Arc::new(buffer),
@@ -952,8 +1074,9 @@ impl App {
     }
 
     /// Starts loading a file the patch names.
-    fn start_named(&mut self) -> bool {
-        let pending = audio_file::pending(self.session.controller.graph());
+    /// `memory` is what the patch's audio needs.
+    fn start_named(&mut self, memory: u64) -> bool {
+        let mut pending = audio_file::pending(self.session.controller.graph());
         let mut named: HashMap<_, Vec<_>> = HashMap::new();
         for next in &pending {
             named.entry(&next.file).or_default().push(next.limits);
@@ -964,16 +1087,13 @@ impl App {
             failed.retain(|(limits, _)| named.is_some_and(|named| named.contains(limits)));
             !failed.is_empty()
         });
-        if pending.is_empty() {
-            return false;
+        for next in &mut pending {
+            next.targets.retain(|slot| !audio.silent.contains(slot));
         }
-        let patch = self.current_patch();
-        let places = Places::of(patch.clone());
-        let room = Usage::of(patch).room(self.session.audio.most);
-        let audio = &mut self.session.audio;
+        pending.retain(|next| !next.targets.is_empty());
         let next = pending.into_iter().find(|next| {
             let failure = audio.failure(&next.file, &next.limits);
-            !failure.is_some_and(|failure| failure.holds(&room))
+            !failure.is_some_and(|failure| failure.holds(memory))
         });
         let Some(next) = next else {
             return false;
@@ -984,20 +1104,20 @@ impl App {
         let job = Job::Named {
             file: Arc::clone(&next.file),
             limits: next.limits,
-            room,
+            memory,
         };
-        let slots = places.naming(&next.file);
+        let seen = audio.store.looks.of(&next.file);
         let rate = self.session.controller.config().sample_rate;
         self.start_job(job, move |stop| {
             let load = Load {
                 limits: next.limits,
                 sample_rate: rate,
-                room,
-                slots,
+                // It is counted already.
+                room: Amounts::ALL,
                 slices: next.file.slices.clone(),
                 stop,
             };
-            audio_file::load_named(&next.file, &load)
+            audio_file::load_named(&next.file, &seen, &load)
         });
         true
     }
@@ -1005,28 +1125,27 @@ impl App {
     /// Starts loading a file the player picked.
     fn start_chosen(&mut self, chosen: Chosen) {
         let node = self.session.controller.graph().node(chosen.module);
-        let Some(node) = node.filter(|node| std::ptr::eq(node.descriptor, chosen.descriptor)) else {
+        if !node.is_some_and(|node| std::ptr::eq(node.descriptor, chosen.descriptor)) {
             self.say_module_gone(&chosen.path);
             return;
-        };
+        }
         let Some(&limits) = chosen.descriptor.data[chosen.index].buffer() else {
             return;
         };
         // What the slot holds now goes, so its room does not count.
-        let held = node.data(chosen.index).and_then(SlotData::buffer).map(Arc::clone);
-        let mut usage = Usage::of(self.current_patch());
-        if let Some(held) = held {
-            usage.take_away(&held);
-        }
-        let room = usage.room(self.session.audio.most);
+        let slot = chosen.descriptor.data[chosen.index].name;
+        let place = self.session.hierarchy.data_place(chosen.module, slot);
+        let store = &self.session.audio.store;
         let rate = self.session.controller.config().sample_rate;
+        let mut places = store.places(self.current_patch(), self.session.controller.registry(), rate);
+        places.retain(|other| Some(&other.place) != place.as_ref());
+        let room = store.limits.room_beside(&Count::of(places, &store.limits).amounts);
         let path = chosen.path.clone();
         self.start_job(Job::Chosen(chosen), move |stop| {
             let load = Load {
                 limits,
                 sample_rate: rate,
                 room,
-                slots: 1,
                 slices: Vec::new(),
                 stop,
             };
@@ -1056,90 +1175,9 @@ impl App {
 /// Loads all the audio the patch names and waits for it, for a run with no
 /// window to load it in.
 pub(crate) fn load_now(loaded: &mut crate::Loaded) {
-    let graph = loaded.controller.graph();
-    let patch = loaded.hierarchy.unflatten(graph, |_| loom_patch::Layout::default());
-    for note in audio_file::load_all(&mut loaded.controller, patch) {
-        crate::terminal::line(&note);
-    }
-}
-
-/// The audio a patch holds in memory, as its file would hold it: stack copies
-/// are one place, and a part a slot holds counts.
-#[derive(Clone, Default)]
-struct Usage {
-    seconds: f64,
-    /// How many places hold each audio, and its bytes, by identity.
-    audio: BTreeMap<usize, (usize, usize)>,
-}
-
-impl Usage {
-    /// Of `patch`.
-    fn of(mut patch: Patch) -> Self {
-        let mut usage = Self::default();
-        patch.each_data(|_, _, entry| {
-            if let PatchData::Buffer(PatchBuffer { audio: Some(audio), .. }) = entry {
-                usage.add(audio);
-            }
-        });
-        usage
-    }
-
-    /// Counts one more place for `audio`.
-    fn add(&mut self, audio: &Buffer) {
-        self.seconds += audio.source().seconds();
-        let (places, bytes) = self.audio.entry(audio.source_id()).or_default();
-        *places += 1;
-        *bytes = audio.bytes().max(*bytes);
-    }
-
-    /// Counts the places of `audio` that `whole` has more, with its bytes
-    /// there: two places can hold it for different rates.
-    fn add_as_in(&mut self, whole: &Self, audio: &Buffer) {
-        for _ in self.places(audio)..whole.places(audio) {
-            self.add(audio);
-        }
-        let id = audio.source_id();
-        if let (Some(entry), Some(&(_, bytes))) = (self.audio.get_mut(&id), whole.audio.get(&id)) {
-            entry.1 = bytes;
-        }
-    }
-
-    /// Counts one place less for `audio`.
-    fn take_away(&mut self, audio: &Buffer) {
-        if let Some((places, _)) = self.audio.get_mut(&audio.source_id()) {
-            *places -= 1;
-            if *places == 0 {
-                self.audio.remove(&audio.source_id());
-            }
-            self.seconds -= audio.source().seconds();
-        }
-    }
-
-    /// How many places hold `audio`.
-    fn places(&self, audio: &Buffer) -> usize {
-        self.audio.get(&audio.source_id()).map_or(0, |(places, _)| *places)
-    }
-
-    /// The bytes of memory it takes.
-    fn bytes(&self) -> usize {
-        self.audio.values().map(|(_, bytes)| bytes).sum()
-    }
-
-    /// The limit that this is past, if it is also more than `now`.
-    fn overfills(&self, now: &Self, most: Room) -> Option<LoadError> {
-        if !most.fits_seconds(self.seconds) && self.seconds > now.seconds {
-            return Some(LoadError::PatchFull);
-        }
-        let (bytes, before) = (self.bytes(), now.bytes());
-        (bytes > most.bytes && bytes > before).then_some(LoadError::MemoryFull)
-    }
-
-    /// The room that is left of `most`.
-    fn room(&self, most: Room) -> Room {
-        Room {
-            seconds: most.seconds - self.seconds,
-            bytes: most.bytes.saturating_sub(self.bytes()),
-        }
+    let texts = loaded.audio_store.load_all(&mut loaded.controller, &loaded.hierarchy);
+    for text in texts {
+        crate::terminal::line(&text);
     }
 }
 

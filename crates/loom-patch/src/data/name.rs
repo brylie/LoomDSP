@@ -104,6 +104,12 @@ pub fn shown(text: &str) -> String {
     without_hidden(text, 80)
 }
 
+/// [`shown`] in quotes, with no quote inside: a name can read as a sentence, and the
+/// quotes show where it ends.
+pub fn quoted(text: &str) -> String {
+    format!("\"{}\"", shown(&text.replace('"', "'")))
+}
+
 /// As [`shown`], but cut only when it is very long: a path, whose end says which file
 /// it is, or a message of another part.
 pub fn visible(text: &str) -> String {

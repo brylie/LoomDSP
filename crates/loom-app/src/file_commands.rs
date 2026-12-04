@@ -2,14 +2,14 @@
 //! Open, and replacing the patch with another (`docs/design/files.md`).
 
 use crate::dialogs::Waiting;
+use crate::opening::{Read, ReadFile, Start};
 use crate::overlays::Overlay;
 use crate::question::{AfterDiscard, Answer, Kind, Message as QuestionMessage, Question};
 use crate::saving::Target;
 use crate::session::{PatchSession, Started};
-use crate::whole_audio::{CheckedLibrary, Request};
+use crate::whole_audio::Request;
 use crate::{App, Args, FileAction, Loaded, Source, alerts, bench, control, files, settings};
 use loom_core::EngineConfig;
-use loom_host_desktop::audio_file::WholeAudio;
 use loom_patch::Patch;
 use loom_patch::data::name::{self, visible};
 use std::path::{Path, PathBuf};
@@ -18,20 +18,6 @@ use std::time::Instant;
 /// The status bar text when Save to library is asked with no sub-patch to
 /// save: at the top level, or on a tile that is not one.
 pub(crate) const SAVE_TO_LIBRARY_INSIDE: &str = "Save to library works on a sub-patch: open one, or use its tile menu";
-
-/// Why a patch did not take the place of the open one.
-enum Refused {
-    /// The reason, as the player reads it.
-    Why(String),
-    /// The audio that it links is checked first (`whole_audio.rs`).
-    NeedsCheck,
-}
-
-impl From<String> for Refused {
-    fn from(why: String) -> Self {
-        Self::Why(why)
-    }
-}
 
 impl App {
     /// The name of the patch as the title shows it, without the mark.
@@ -274,7 +260,7 @@ impl App {
     /// work).
     pub(crate) fn after_discard(&mut self, next: AfterDiscard) {
         // A new look at the files.
-        self.checks.forget_found();
+        self.checks.forget_opening();
         self.ask_or_proceed(next);
     }
 
@@ -361,7 +347,7 @@ impl App {
             _ => true,
         };
         // Good for the answer, and not for a later open.
-        self.checks.forget_found();
+        self.checks.forget_opening();
         done
     }
 
@@ -400,19 +386,24 @@ impl App {
     /// Replaces the patch as [`App::replace`] does, but says nothing when
     /// it cannot: the caller words why, as a restore does (`dialogs.rs`).
     /// On success, returns whether the replacement discarded a pending drop.
+    /// What its audio needs is read here and now, so it is for a patch that is no
+    /// file. [`App::open_path`] opens those.
     pub(crate) fn try_replace(&mut self, source: Source) -> Result<bool, String> {
-        // Only a file follows the library, and [`App::open_path`] opens those.
-        // With nothing found, no check is asked for.
-        let library = CheckedLibrary::new(self.rig.library(), Some(WholeAudio::default()));
-        self.try_replace_with(source, &library)
-            .map_err(|refused| match refused {
-                Refused::Why(why) => why,
-                Refused::NeedsCheck => "its library items were not checked".to_string(),
-            })
+        let start = match source.read(&self.rig.library(), self.test_modules)? {
+            Read::Ready(start) => start,
+            Read::Patch(read) => self.open_soon(*read)?,
+        };
+        self.try_replace_with(start)
     }
 
-    /// [`App::try_replace`], for a patch that may link what is in `library`.
-    fn try_replace_with(&mut self, source: Source, library: &CheckedLibrary) -> Result<bool, Refused> {
+    /// What `read` opens as. What its audio needs is read here and now.
+    fn open_soon(&self, read: ReadFile) -> Result<Start, String> {
+        let controller = &self.session.controller;
+        read.open_soon(controller.registry(), controller.config().sample_rate)
+    }
+
+    /// [`App::try_replace`], with a patch that was read.
+    fn try_replace_with(&mut self, start: Start) -> Result<bool, String> {
         // Choosing the device does not start a stream, so the old patch keeps
         // playing. The engine is built at the rate of the device that will
         // play it.
@@ -432,7 +423,7 @@ impl App {
         };
         // Playing now and no device to play on afterwards: keep what plays.
         if let (Err(e), true) = (&output, self.session.engine.stream.is_playing()) {
-            return Err(format!("the audio device is not available ({e})").into());
+            return Err(format!("the audio device is not available ({e})"));
         }
         let sample_rate = output
             .as_ref()
@@ -442,12 +433,16 @@ impl App {
             output_safety: self.session.engine.stream.output_safety(),
             ..EngineConfig::with_sample_rate(sample_rate)
         };
-        let read = Loaded::read(config, self.test_modules, source, library);
-        // Also when it was not read: the library may have what the stored copies lack.
-        if library.needs_check() {
-            return Err(Refused::NeedsCheck);
-        }
-        let mut loaded = read?;
+        let start = match start {
+            // The device changed meanwhile.
+            Start::Opening(opening, stamp) if opening.rate() != sample_rate => {
+                let registry = std::sync::Arc::clone(self.session.controller.registry());
+                let decided = opening.again(&registry, sample_rate, None);
+                Start::Opening(decided.map_err(|limit| limit.of_opened())?.unasked(), stamp)
+            }
+            start => start,
+        };
+        let mut loaded = Loaded::load(config, self.test_modules, start)?;
         loaded.log();
         // The history goes with its patch. What the last copy holds stays.
         let encoded = self.session.audio.store.encoded().clone();
@@ -490,7 +485,7 @@ impl App {
                 }
             };
             self.sync_audio_input();
-            return Err(format!("the replacement audio stream failed ({reason}). {state}").into());
+            return Err(format!("the replacement audio stream failed ({reason}). {state}"));
         }
         self.generation = generation;
         self.checks.stop();
@@ -610,29 +605,33 @@ impl App {
 
     /// Opens the patch at `path` in place of this one, and says so in the
     /// status bar, with any notes about what loaded differently.
-    /// False also when it first waits for a check of the audio that it links
-    /// (module-data.md, Whole files).
+    /// False also when it first waits for a look at the audio that it names
+    /// (module-data.md, The look).
     pub(crate) fn open_path(&mut self, path: &std::path::Path) -> bool {
         self.open_file(path, AfterDiscard::OpenPath(path.to_path_buf()), |_| {})
     }
 
     /// Opens a file and completes the caller's work before the pending drop
-    /// warning. `next` opens it again, after a check.
+    /// warning. `next` opens it again, after a look.
     fn open_file(&mut self, path: &Path, next: AfterDiscard, after_open: impl FnOnce(&mut Self)) -> bool {
-        let library = self.library_to_open(path);
+        let looked = self.checks.take_opening(path);
         // It takes the place of one that waits.
         self.checks.drop_open(Some(path));
-        let replaced = match self.try_replace_with(Source::File(path), &library) {
-            Ok(skipped_drop) => Ok(skipped_drop),
-            Err(Refused::Why(why)) => Err(why),
-            Err(Refused::NeedsCheck) => {
-                self.wait_for_check(Request::Open {
-                    path: path.to_path_buf(),
-                    next,
-                });
-                return false;
-            }
+        let start = match looked {
+            Some((opening, stamp)) => Ok(Start::Opening(opening, stamp)),
+            None => match ReadFile::of(path, &self.rig.library()) {
+                Ok(mut read) if read.names_audio() => {
+                    // Those of every patch, which a test makes small.
+                    read.patch.limits = self.session.audio.store.limits;
+                    let path = path.to_path_buf();
+                    self.wait_for_look(Request::Open { path, next }, Box::new(read));
+                    return false;
+                }
+                Ok(read) => self.open_soon(read),
+                Err(why) => Err(why),
+            },
         };
+        let replaced = start.and_then(|start| self.try_replace_with(start));
         let opened = self.report_replaced(replaced, |app| {
             app.say_opened(path);
             app.remember_current();

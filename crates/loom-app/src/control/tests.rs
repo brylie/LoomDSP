@@ -1124,6 +1124,7 @@ fn the_open_command_answers_after_the_check() {
     let mut app = empty_app(&dir);
     let path = dir.join("Linked.ron");
     let line = serde_json::json!({ "cmd": "open", "path": path }).to_string();
+    let loud = crate::audio_data::tests::saved_song(&dir, "Loud.ron");
     let held = crate::dialogs::fake::hold_work();
     let first = start(&mut app, &line);
     let second = start(&mut app, &line);
@@ -1132,18 +1133,32 @@ fn the_open_command_answers_after_the_check() {
         Ok(Err("the open was dropped for something newer".to_string())),
         "a newer one"
     );
-    assert!(app.run_held_work(1));
+    assert!(app.run_held_work(0), "the first one's look");
+    assert!(app.run_held_work(0), "the second one's");
+    assert!(app.run_held_work(0), "its check");
     drawn(&mut app, &second).unwrap();
     assert_eq!(app.session.document.file(), Some(&*path));
 
-    // A patch that does not load by then.
+    // It opens as it was read, whatever its file is by then.
     while app.run_held_work(0) {}
     let third = start(&mut app, &line);
     std::fs::write(&path, "Patch(").unwrap();
     assert!(third.try_recv().is_err(), "not yet");
-    assert!(app.run_held_work(0));
-    let why = drawn(&mut app, &third).unwrap_err();
-    assert!(why.starts_with("Could not open the patch"), "{why}");
+    while app.run_held_work(0) {}
+    drawn(&mut app, &third).unwrap();
+
+    // One with too much audio does not open.
+    let open_loud = serde_json::json!({ "cmd": "open", "path": loud }).to_string();
+    app.session.audio.store.limits.micros = 1;
+    let refused = start(&mut app, &open_loud);
+    assert!(refused.try_recv().is_err(), "not yet");
+    while app.run_held_work(0) {}
+    let why = drawn(&mut app, &refused).unwrap_err();
+    let said = "Could not open \"Loud.ron\": it holds more than 30 minutes of audio. \
+                The current patch is unchanged.";
+    assert_eq!(why, said);
+    app.session.audio.store.limits = Default::default();
+    std::fs::write(&path, "Patch(").unwrap();
 
     // An item that waits is not this command's. So one that fails answers at once.
     let item = crate::browser::LibraryItem {
@@ -1155,7 +1170,7 @@ fn the_open_command_answers_after_the_check() {
     let place = loom_canvas::BrowserPlacement::Pointer(loom_ui_core::Point::new(0.0, 0.0));
     app.insert_library_item(&item, false, place);
     let _ = app.send(Message::Tick);
-    assert_eq!(held.len(), 1, "the item's check");
+    assert_eq!(held.len(), 1, "the item's look");
     let failed = start(&mut app, &line);
     let why = drawn(&mut app, &failed).unwrap_err();
     assert!(why.starts_with("Could not open the patch"), "{why}");

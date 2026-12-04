@@ -147,6 +147,16 @@ impl BufferSpec {
         }
     }
 
+    /// How many of `frames` frames at `sample_rate` the slot keeps: the start, in
+    /// whole frames for a slot with a frame length.
+    pub fn kept_frames(&self, frames: usize, sample_rate: f32) -> usize {
+        let kept = frames.min(self.max_frames(sample_rate));
+        match self.frame_length {
+            Some(length) => kept - kept % length as usize,
+            None => kept,
+        }
+    }
+
     /// Why the limits make no sense, if they do not.
     fn problem(&self) -> Option<&'static str> {
         if !(1..=2).contains(&self.channels) {

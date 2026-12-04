@@ -68,7 +68,7 @@ pub use hierarchy::{
     RemovedParts, RenameRefusal, Stored, Tile, clean_name, shown_item,
 };
 pub mod library;
-pub use library::{IsWholeAudio, LeftOut, Library, LibraryError, NoLibrary, SCALE_MODULE, reachable_keys};
+pub use library::{HasRoom, IsWholeAudio, LeftOut, Library, LibraryError, NoLibrary, SCALE_MODULE, reachable_keys};
 pub mod warning;
 pub use warning::{LoadLevel, LoadWarning, MovedValue, RangeReason};
 

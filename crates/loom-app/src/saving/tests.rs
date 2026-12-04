@@ -894,8 +894,9 @@ fn loads_of_the_opened_patch_do_not_count() {
 
     let mut ui = Ui::with_app(app);
     let held = hold_work();
-    assert!(ui.app_mut().open_path(&path));
+    ui.app_mut().open_path(&path);
     ui.send(Message::Tick);
+    assert!(ui.run_held_work(0), "the look");
     assert_eq!(held.len(), 1, "one load at a time");
     let copy = dir.join("Copy.ron");
     save_as(&mut ui, Some(copy.clone()));
@@ -1275,4 +1276,26 @@ fn work_that_panics_fails_the_save() {
     finish(&mut ui);
     assert_eq!(status(&ui), format!("saved {}", path.display()));
     assert!(path.is_file());
+}
+
+/// A save whose files would be larger than those of one patch is refused, and
+/// says what helps. With less audio it works.
+#[test]
+fn a_save_of_too_much_audio_says_what_helps() {
+    let dir = TempDir::new("wait-too-much");
+    let path = dir.join("Song.ron");
+    let (mut ui, _, _held) = song(&dir);
+    let usual = std::mem::replace(&mut ui.app_mut().session.audio.store.limits.files, 1);
+    save_as(&mut ui, Some(path.clone()));
+    finish(&mut ui);
+    assert_eq!(
+        failed(&mut ui),
+        "Could not save \"Song.ron\": its audio files would be larger than 512 MB. \
+         Your changes are not saved. Remove some audio, then save again."
+    );
+    assert!(!path.exists() && !dir.join("Song.audio").exists());
+    ui.app_mut().session.audio.store.limits.files = usual;
+    save_as(&mut ui, Some(path.clone()));
+    finish(&mut ui);
+    assert_eq!(status(&ui), format!("saved {}", path.display()));
 }

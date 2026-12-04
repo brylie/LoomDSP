@@ -1,0 +1,172 @@
+use super::*;
+use crate::audio_folder::encode;
+use loom_patch::Patch;
+use loom_patch::data::PatchData;
+use std::sync::Arc;
+
+/// Limits of a slot.
+fn slot(channels: usize, seconds: f32, frame_length: Option<u32>) -> BufferSpec {
+    BufferSpec {
+        channels,
+        max_seconds: seconds,
+        frame_length,
+    }
+}
+
+/// A file of 1,000 bytes with these facts.
+fn file(rate: u32, channels: u8, frames: u64) -> Seen {
+    Seen::Audio(FileFacts {
+        size: 1_000,
+        rate,
+        channels,
+        bits: 16,
+        frames,
+    })
+}
+
+/// What a file takes in a slot, in an engine at 48 kHz: file, original, converted,
+/// and microseconds.
+fn takes(seen: Seen, limits: BufferSpec) -> [u64; 4] {
+    let audio = PlaceAudio::of_file(&seen, Some(&limits), 48_000.0);
+    [audio.file, audio.original, audio.converted, audio.micros]
+}
+
+/// A place counts what its slot keeps, and the whole file.
+#[test]
+fn a_place_counts_what_its_slot_keeps() {
+    let stereo = slot(2, 600.0, None);
+    assert_eq!(takes(file(48_000, 2, 48_000), stereo), [1_000, 384_000, 0, 1_000_000]);
+    // Mixed to mono as it is read.
+    let mono = slot(1, 600.0, None);
+    assert_eq!(takes(file(48_000, 2, 48_000), mono), [1_000, 192_000, 0, 1_000_000]);
+    // Mono stays mono in a stereo slot.
+    assert_eq!(takes(file(48_000, 1, 48_000), stereo), [1_000, 192_000, 0, 1_000_000]);
+    // 25 minutes in a slot of 10 seconds.
+    let short = slot(1, 10.0, None);
+    let long = file(48_000, 1, 25 * 60 * 48_000);
+    assert_eq!(takes(long, short), [1_000, 480_000 * 4, 0, 10_000_000]);
+    // A slot with a frame length plays whole frames at their own rate.
+    let table = slot(1, 10.0, Some(64));
+    let frames = file(44_100, 1, 64 * 300);
+    assert_eq!(takes(frames, table)[1..3], [256 * 64 * 4, 0]);
+    // It cannot read less than one frame.
+    assert_eq!(takes(file(44_100, 1, 63), table), [1_000, 0, 0, 0]);
+}
+
+/// Converted audio counts as many frames as the converter makes.
+#[test]
+fn converted_audio_counts_what_is_made() {
+    let limits = slot(1, 600.0, None);
+    for rate in [8_000, 11_025, 44_100, 48_001, 96_000, 192_000] {
+        for frames in [1_usize, 7, 1_000, 44_101] {
+            let buffer = Buffer::new(vec![vec![0.25; frames]], rate as f32);
+            let made = Buffer::convert(Arc::clone(buffer.source()), &limits, 48_000.0, &|| false).unwrap();
+            let held = made.bytes() - buffer.source().bytes();
+            let [_, original, converted, _] = takes(file(rate, 1, frames as u64), limits);
+            assert_eq!(original as usize, frames * 4);
+            let wanted = if rate == 48_000 { 0 } else { held };
+            assert_eq!(converted as usize, wanted, "{frames} frames at {rate}");
+        }
+    }
+}
+
+/// What cannot be read counts its size. So does a file that only an unknown slot
+/// names. A missing one counts its place.
+#[test]
+fn what_cannot_be_read_counts_its_size() {
+    let limits = slot(1, 600.0, None);
+    let bad = Seen::Not {
+        size: 70,
+        why: LoadError::Incomplete,
+    };
+    assert_eq!(takes(bad, limits), [70, 0, 0, 0]);
+    assert_eq!(takes(Seen::MISSING, limits), [0, 0, 0, 0]);
+    let unknown = PlaceAudio::of_file(&file(48_000, 1, 48_000), None, 48_000.0);
+    assert_eq!(
+        unknown.amounts(),
+        Amounts {
+            files: 1_000,
+            places: 1,
+            ..Amounts::default()
+        }
+    );
+}
+
+/// Each length is rounded down to a whole microsecond.
+#[test]
+fn a_length_is_rounded_down() {
+    assert_eq!(micros(1, 48_000.0), 20);
+    assert_eq!(micros(44_100, 44_100.0), 1_000_000);
+    assert_eq!(micros(u64::MAX, 8_000.0), u64::MAX);
+    assert_eq!(micros(48_000 * 1_800, 48_000.0), 1_800_000_000);
+    assert_eq!(micros(48_000 * 1_800 + 1, 48_000.0), 1_800_000_020);
+}
+
+/// A patch with `test.data` modules of these numbers, and the place of each.
+fn places(ids: &[u32]) -> Vec<DataPlace> {
+    let modules: Vec<String> = ids
+        .iter()
+        .map(|id| format!("(id: {id}, kind: \"test.data@1\", data: {{\"audio\": Buffer(file: \"S.audio/a.flac\")}})"))
+        .collect();
+    let mut patch = Patch::from_ron(&format!("Patch(version: 1, modules: [{}])", modules.join(", "))).unwrap();
+    let mut places = Vec::new();
+    patch.each_data(|place, _, entry| {
+        assert!(matches!(entry, PatchData::Buffer(_)));
+        places.push(place.clone());
+    });
+    places
+}
+
+/// Room for converted audio goes in the order of the places. What has no room takes
+/// none, so a smaller one after it still fits, and it counts for its original. A file
+/// in several places counts as silent once.
+#[test]
+fn room_goes_in_the_order_of_the_places() {
+    let places = places(&[1, 2, 3, 4, 5]);
+    let sounds = ["a", "b", "b", "c", "d"];
+    let converted = [60, 50, 50, 40, 1];
+    let all = places.iter().zip(sounds).zip(converted);
+    let mut found: Vec<Place> = all
+        .map(|((place, sound), converted)| Place {
+            place: place.clone(),
+            sound: Sound::File(sound.into()),
+            audio: PlaceAudio {
+                original: 10,
+                converted,
+                ..PlaceAudio::default()
+            },
+        })
+        .collect();
+    // The order they are found in does not matter.
+    found.reverse();
+    let limits = Limits {
+        converted: 100,
+        ..Limits::PATCH
+    };
+    let count = Count::of(found, &limits);
+    let silent: Vec<DataPlace> = count.silent.iter().cloned().collect();
+    assert_eq!(silent, [places[1].clone(), places[2].clone(), places[4].clone()]);
+    assert_eq!((count.silent_sounds, count.silent_bytes), (2, 101));
+    assert_eq!((count.amounts.converted, count.amounts.originals), (100, 50));
+    assert_eq!(count.amounts.places, 5);
+}
+
+/// The number that stands for audio with no file is never smaller than the file
+/// that a save writes: noise, which FLAC cannot make smaller.
+#[test]
+fn the_estimate_is_never_too_small() {
+    let mut state = 1_u32;
+    let mut noise = || {
+        state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        ((state >> 8) as i32 - (1 << 23)) as f32 / (1 << 23) as f32
+    };
+    for channels in [1, 2] {
+        for frames in [1, 2, 15, 16, 17, 4_095, 4_096, 4_097, 1_000_000] {
+            let samples = (0..channels).map(|_| (0..frames).map(|_| noise()).collect());
+            let buffer = Buffer::new(samples.collect(), 48_000.0);
+            let file = encode(buffer.source(), &|| false).unwrap();
+            let most = most_encoded(&buffer);
+            assert!(file.len() as u64 <= most, "{frames} frames: {} > {most}", file.len());
+        }
+    }
+}

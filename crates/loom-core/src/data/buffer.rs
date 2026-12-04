@@ -275,14 +275,10 @@ impl Buffer {
         stop: &dyn Fn() -> bool,
     ) -> Result<Self, ConvertError> {
         let source = Self::cut(source, limits)?;
-        if limits.frame_length.is_some() || source.sample_rate == sample_rate {
+        let Some(frames) = Self::converted_frames(source.frames, source.sample_rate, limits, sample_rate) else {
             return Ok(Self::of(Arc::clone(&source), source));
-        }
+        };
         let resampler = Resampler::new(f64::from(source.sample_rate), f64::from(sample_rate));
-        let frames = resampler
-            .output_frames(source.frames)
-            .max(usize::from(source.frames > 0))
-            .min(limits.max_frames(sample_rate));
         let mut channels = Vec::with_capacity(source.channels());
         for index in 0..source.channels() {
             let mut channel = Vec::new();
@@ -301,13 +297,21 @@ impl Buffer {
         Ok(Self::of(source, played))
     }
 
+    /// How many frames [`Buffer::convert`] makes for an engine at `sample_rate`,
+    /// of `frames` frames at `from` that a slot with these limits keeps. `None`
+    /// when the engine plays the audio as it is, and nothing is made.
+    pub fn converted_frames(frames: usize, from: f32, limits: &BufferSpec, sample_rate: f32) -> Option<usize> {
+        if limits.frame_length.is_some() || from == sample_rate {
+            return None;
+        }
+        let made = Resampler::output_frames_at(f64::from(from), f64::from(sample_rate), frames);
+        Some(made.max(usize::from(frames > 0)).min(limits.max_frames(sample_rate)))
+    }
+
     /// The part of `source` that a slot with these limits holds. The same
     /// audio when that is all of it.
     fn cut(source: Arc<Samples>, limits: &BufferSpec) -> Result<Arc<Samples>, ConvertError> {
-        let mut frames = source.frames.min(limits.max_frames(source.sample_rate));
-        if let Some(length) = limits.frame_length {
-            frames -= frames % length as usize;
-        }
+        let frames = limits.kept_frames(source.frames, source.sample_rate);
         if frames == source.frames {
             return Ok(source);
         }

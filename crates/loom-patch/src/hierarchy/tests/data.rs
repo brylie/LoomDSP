@@ -291,3 +291,45 @@ fn a_swap_and_back_keeps_drawn_data() {
         assert_eq!(node.data(*index), Some(value));
     }
 }
+
+/// The places that the hierarchy gives are those of the patch that is written back:
+/// for modules, at every level, for a stack, which is one place, and for a part that a
+/// slot holds.
+#[test]
+fn places_are_those_of_the_patch() {
+    let (mut parts, mut hierarchy) = load();
+    let id = |hierarchy: &Hierarchy, path: &[u32]| hierarchy.ids().get(&ModulePath(path.to_vec())).unwrap();
+    let modules = [id(&hierarchy, &[7, 2]), ModuleId(8), ModuleId(10)];
+    for module in modules {
+        set(&mut parts, module, &some_audio());
+    }
+    commit(&mut parts, &mut hierarchy);
+    let layout = |_: u32| Layout::default();
+    let swap = hierarchy.swap_to_module(&mut parts.controller, &layout, ModuleId(9), "loom.osc.sine@1");
+    swap.unwrap();
+    hierarchy.finish_fade(&mut parts.controller, ModuleId(9));
+    commit(&mut parts, &mut hierarchy);
+
+    let mut held = Vec::new();
+    hierarchy.each_held_data(&mut |entry, _| {
+        assert_eq!(entry.kind, "test.data@1");
+        held.push(entry.place.clone());
+    });
+    assert_eq!(held.len(), 1);
+    let live = modules[..2]
+        .iter()
+        .map(|&module| hierarchy.data_place(module, "audio").unwrap());
+    let mut places: Vec<_> = live.chain(held).collect();
+    places.sort();
+    let mut patch = hierarchy.unflatten(parts.controller.graph(), |_| Layout::default());
+    let mut written = Vec::new();
+    patch.each_data(|place, _, _| written.push(place.clone()));
+    assert_eq!(places.len(), 3);
+    assert_eq!(places, written, "in the order of the patch too");
+
+    let copy = id(&hierarchy, &[7, COPY_STEP + 1, 2]);
+    assert_eq!(
+        hierarchy.data_place(copy, "audio"),
+        hierarchy.data_place(modules[0], "audio")
+    );
+}

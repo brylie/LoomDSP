@@ -2,7 +2,7 @@
 //! (`docs/design/module-data.md`, Whole files).
 
 use super::decode::{Formats, Reader, Stoppable};
-use super::{LoadError, MAX_BYTES, Room, Stamp, check_claim, guarded, open_named};
+use super::{Amounts, Limit, Limits, LoadError, check_claim, guarded, micros, open_named};
 use std::collections::HashMap;
 use std::io::{BufReader, Read, Seek};
 use std::path::{Path, PathBuf};
@@ -67,10 +67,8 @@ type Stop = Box<dyn Fn() -> bool + Send>;
 /// have the room of one patch, each is read once, and one that states more than
 /// is left is not read.
 pub struct AudioCheck {
-    /// The audio that may still be read.
-    room: Room,
-    /// The bytes of files that may still be read.
-    bytes: u64,
+    /// What may still be read.
+    room: Amounts,
     /// What was found.
     found: WholeAudio,
     /// Asked between two blocks whether to give up.
@@ -79,10 +77,9 @@ pub struct AudioCheck {
 
 impl std::fmt::Debug for AudioCheck {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let Self { room, bytes, found, .. } = self;
+        let Self { room, found, .. } = self;
         f.debug_struct("AudioCheck")
             .field("room", room)
-            .field("bytes", bytes)
             .field("found", found)
             .finish_non_exhaustive()
     }
@@ -91,8 +88,7 @@ impl std::fmt::Debug for AudioCheck {
 impl Default for AudioCheck {
     fn default() -> Self {
         Self {
-            room: Room::ALL,
-            bytes: MAX_BYTES as u64,
+            room: Limits::PATCH.room(),
             found: WholeAudio::default(),
             stop: Box::new(|| false),
         }
@@ -135,20 +131,19 @@ impl AudioCheck {
 
     /// Reads all of `source`, which has `size` bytes, if there is room for it.
     fn read_all<R: Read + Seek>(&mut self, source: R, size: u64) -> Result<(), LoadError> {
-        self.bytes = self.bytes.checked_sub(size).ok_or(LoadError::MemoryFull)?;
+        let room = &mut self.room;
+        let no_room = |limit| move || LoadError::NoRoom(limit);
+        room.files = room.files.checked_sub(size).ok_or_else(no_room(Limit::Files))?;
         let stop: &dyn Fn() -> bool = &*self.stop;
         let mut reader = Reader::open(Stoppable { source, stop }, Formats::InPatch)?;
         let facts = reader.facts();
         check_claim(&facts, size)?;
         let frames = facts.frames.ok_or(LoadError::NoLength)?;
-        let seconds = frames as f64 / f64::from(facts.sample_rate);
-        if !self.room.fits_seconds(seconds) {
-            return Err(LoadError::PatchFull);
-        }
         let memory = frames.saturating_mul((facts.channels * size_of::<f32>()) as u64);
-        let memory = usize::try_from(memory).unwrap_or(usize::MAX);
-        self.room.bytes = self.room.bytes.checked_sub(memory).ok_or(LoadError::MemoryFull)?;
-        self.room.seconds -= seconds;
+        let micros = room.micros.checked_sub(micros(frames, facts.sample_rate as f32));
+        let micros = micros.ok_or_else(no_room(Limit::Length))?;
+        room.originals = room.originals.checked_sub(memory).ok_or_else(no_room(Limit::Memory))?;
+        room.micros = micros;
         reader.count(frames, stop)?;
         reader.finish()
     }

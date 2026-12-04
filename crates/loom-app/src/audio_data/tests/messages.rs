@@ -15,8 +15,9 @@ fn a_missing_file_does_not_hide_a_load_warning() {
     let refused = "modules: [PatchModule(id: 9, kind: \"test.data@1\", data: {\"audio\": Buffer(file: \"../x.wav\")}),";
     std::fs::write(&path, text.replacen("modules: [", refused, 1)).unwrap();
     let mut app = app();
-    assert!(app.open_path(&path), "{}", app.alerts.status());
+    app.open_path(&path);
     let _ = app.send(AppMessage::Tick);
+    assert_eq!(app.session.document.file(), Some(&*path), "{}", app.alerts.status());
     let status = app.alerts.status().to_string();
     assert!(status.contains("Saving the patch loses it"), "{status}");
     assert!(
@@ -36,8 +37,9 @@ fn slice_points_left_out_are_said_on_open() {
     assert!(text.contains(name), "{text}");
     std::fs::write(&path, text.replace(name, &format!("{name}, slices: [10, 9000000]"))).unwrap();
     let mut app = app();
-    assert!(app.open_path(&path), "{}", app.alerts.status());
+    app.open_path(&path);
     let _ = app.send(AppMessage::Tick);
+    assert_eq!(app.session.document.file(), Some(&*path), "{}", app.alerts.status());
     let opened = format!("opened {}", path.display());
     assert_eq!(
         app.alerts.status(),
@@ -65,8 +67,12 @@ fn opening_says_when_the_audio_is_in() {
     let mut ui = Ui::with_app(app());
     let opened = format!("opened {}", path.display());
     let app = ui.app_mut();
-    assert!(app.open_path(&path));
-    let jobs = held_work(app, AppMessage::Tick);
+    app.open_path(&path);
+    let look = held_work(app, AppMessage::Tick).remove(0);
+    let (sender, looked) = std::sync::mpsc::channel();
+    look.run(&loom_ui::Waker::new(sender, Arc::new(|| {})));
+    let mut jobs = held_work(app, looked.recv().unwrap());
+    jobs.extend(held_work(app, AppMessage::Tick));
     assert_eq!(spoken(&mut ui).unwrap().0, format!("{opened}. Loading audio"));
     run(ui.app_mut(), jobs);
     assert_eq!(spoken(&mut ui).unwrap().0, format!("{opened}. Audio loaded"));

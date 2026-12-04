@@ -399,6 +399,33 @@ fn an_unreadable_file_survives_restore_and_save() {
     assert_eq!(sessions(&tmp.join("recovery")), Vec::<PathBuf>::new());
 }
 
+/// A recovery copy that holds more audio than a patch can have is not restored. It
+/// is kept, and the message says where.
+#[test]
+fn a_copy_past_a_limit_is_kept() {
+    let tmp = TempDir::new("recover-past");
+    let mut app = boot(&tmp, None, Choice::NotNow);
+    add_audio(&mut app, &tmp);
+    let crashed = keep(&mut app);
+    drop(app);
+    let file = crashed.join("patch.audio/a-6-audio.1.flac");
+    let long = fs::OpenOptions::new().write(true).open(&file).unwrap();
+    long.set_len((512 << 20) + 1).unwrap();
+
+    let mut app = boot(&tmp, None, Choice::Restore);
+    let error = super::restore_error(&app);
+    assert_eq!(
+        error,
+        format!(
+            "Could not restore the unsaved changes: it holds more than 512 MB of audio. The copy is kept at {}.",
+            crashed.join("patch.ron").display()
+        )
+    );
+    assert_eq!(app.title(), "Untitled - LoomDSP");
+    app.run_files.finish();
+    assert!(file.is_file());
+}
+
 /// When a Save cannot take a file along, the restored folder has the only
 /// copy of it, and stays after a clean exit.
 #[test]
@@ -409,19 +436,17 @@ fn a_file_a_save_left_behind_keeps_its_folder() {
     let crashed = keep(&mut app);
     drop(app);
     let file = crashed.join("patch.audio/a-6-audio.1.flac");
-    too_large_to_copy(&file);
 
-    let mut app = boot(&tmp, None, Choice::Restore);
+    let mut app = restore_unloaded(&tmp);
+    too_large_to_copy(&file);
     keep(&mut app);
     assert!(app.write_to(tmp.join("Song.ron")));
     let path = tmp.join("Song.ron");
-    assert_eq!(
-        app.alerts.status(),
-        format!(
-            "saved {}. patch.audio/a-6-audio.1.flac was not copied: it is larger than 512 MB",
-            path.display()
-        )
+    let said = format!(
+        "saved {}. patch.audio/a-6-audio.1.flac was not copied: it is larger than 512 MB",
+        path.display()
     );
+    assert!(app.alerts.status().starts_with(&said), "{}", app.alerts.status());
     keep(&mut app);
     app.run_files.finish();
     assert!(file.is_file());
@@ -453,9 +478,9 @@ fn a_save_of_another_patch_keeps_the_only_copy() {
     let crashed = keep(&mut app);
     drop(app);
     let file = crashed.join("patch.audio/a-6-audio.1.flac");
-    too_large_to_copy(&file);
 
-    let mut app = boot(&tmp, None, Choice::Restore);
+    let mut app = restore_unloaded(&tmp);
+    too_large_to_copy(&file);
     keep(&mut app);
     assert!(app.write_to(tmp.join("Song.ron")));
     assert!(app.replace_with_empty_patch());

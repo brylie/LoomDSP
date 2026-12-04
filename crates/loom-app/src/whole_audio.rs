@@ -1,31 +1,34 @@
-//! Checks of whole audio files, off the UI thread (module-data.md, Whole
-//! files).
+//! Looks at audio files, and checks whether they are whole, off the UI thread
+//! (module-data.md, The look, and Whole files).
 //!
-//! A linked library item is taken only when its audio is whole. So a patch
-//! that links such items waits for a check before it opens, and so do a
-//! library item and a library part that link them. A restore does not wait:
-//! its check only says whether a save may clean up.
+//! A patch that names audio files waits for a look at them before it opens. A
+//! linked library item is taken only when its audio is whole, so a patch that links
+//! such items then waits for a check too. So do a library item and a library part. A
+//! restore does not wait for its check, which only says whether a save may clean up.
 
 use crate::control::Call;
+use crate::opening::ReadFile;
 use crate::question::AfterDiscard;
-use crate::settings::RigLibrary;
 use crate::slots::SwapTarget;
-use crate::{App, Message, browser, files, terminal};
+use crate::{App, Message, browser, files, recovery, terminal};
 use loom_canvas::BrowserPlacement;
 use loom_core::{ModuleId, Registry};
-use loom_host_desktop::audio_file::{self, AudioCheck, WholeAudio};
+use loom_host_desktop::audio_file::{self, AudioCheck, Named, WholeAudio};
+use loom_host_desktop::opening::{Added, ItemCheck, Looked, Opening, TOO_LONG};
+use loom_patch::ModulePath;
 use loom_patch::data::name;
-use loom_patch::{IsWholeAudio, Library, LibraryError, ModulePath, Patch};
-use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-/// How long an open, an added item, and a library part wait for their check.
-const LIMIT: Duration = Duration::from_secs(30);
+mod looks;
+use looks::{Looks, Turn};
+
+/// How long an open, an added item, and a library part wait for their look, and then
+/// for their check.
+pub(crate) const LIMIT: Duration = Duration::from_secs(30);
 /// What a check reads, as a report of a bug in it says.
 const CHECKED: &str = "the audio of a patch";
 /// Why a part did not go in, when the player chose another for its slot.
@@ -35,64 +38,10 @@ const DROPPED: &str = "the open was dropped for something newer";
 /// Most checks that run at a time. One that does not end, as on a disk that does
 /// not answer, counts until it does.
 const MOST_RUNNING: usize = 4;
+/// Why nothing is looked at, when earlier looks hang.
+const HANGS: &str = "earlier checks of audio have not ended. Check the disk, or restart LoomDSP";
 
-/// A library whose audio files are asked about in one way.
-pub(crate) struct CheckedLibrary {
-    library: RigLibrary,
-    /// Tells whether a file is whole.
-    ask: Rc<RefCell<IsWholeAudio>>,
-    /// Whether a file was asked about that no check has seen.
-    unseen: Rc<Cell<bool>>,
-}
-
-impl CheckedLibrary {
-    /// Of what a check `found`. A file that it did not see is not whole, and neither
-    /// is one that is gone or changed since. Without
-    /// one, [`CheckedLibrary::needs_check`] says whether one is needed.
-    pub(crate) fn new(library: RigLibrary, found: Option<WholeAudio>) -> Self {
-        let unseen = Rc::new(Cell::new(false));
-        let saw = Rc::clone(&unseen);
-        let ask = move |base: &Path, file: &str| match &found {
-            Some(found) => found.is_whole_still(base, file),
-            None => {
-                saw.set(true);
-                false
-            }
-        };
-        Self {
-            library,
-            ask: Rc::new(RefCell::new(ask)),
-            unseen,
-        }
-    }
-
-    /// One that reads the files it is asked about.
-    fn reading(library: RigLibrary, mut check: AudioCheck) -> Self {
-        Self {
-            library,
-            ask: Rc::new(RefCell::new(move |base: &Path, file: &str| check.is_whole(base, file))),
-            unseen: Rc::default(),
-        }
-    }
-
-    /// Whether what was read from this library needs a check first.
-    pub(crate) fn needs_check(&self) -> bool {
-        self.unseen.get()
-    }
-}
-
-impl Library for CheckedLibrary {
-    fn read(&self, path: &str) -> Result<Patch, LibraryError> {
-        self.library.read(path)
-    }
-
-    fn audio_check(&self) -> Box<IsWholeAudio> {
-        let ask = Rc::clone(&self.ask);
-        Box::new(move |base, file| (ask.borrow_mut())(base, file))
-    }
-}
-
-/// What waits for a check.
+/// What waits for a look or a check.
 #[derive(Debug, Clone)]
 pub(crate) enum Request {
     /// A patch that is opened. Not [`AfterDiscard::OpenDialog`]: its file is
@@ -134,6 +83,21 @@ impl Request {
         name::shown(&name)
     }
 
+    /// The folder of its file.
+    fn folder(&self) -> &Path {
+        self.file().parent().unwrap_or_else(|| Path::new(""))
+    }
+
+    /// What the player is told when it does not go on, for the reason `why`.
+    fn refused(&self, why: &str) -> String {
+        let name = name::quoted(&self.name());
+        match self {
+            Self::Open { .. } => format!("Could not open {name}: {why}. The current patch is unchanged."),
+            Self::Insert { .. } => format!("{name} was not added: {why}"),
+            Self::Swap { .. } => format!("{name} was not put in: {why}"),
+        }
+    }
+
     /// What the player is told when what it is for is gone.
     fn gone(&self) -> String {
         let name = self.name();
@@ -145,17 +109,91 @@ impl Request {
     }
 }
 
+/// A patch that was looked at.
+enum Subject {
+    /// A patch to open, and what its file was.
+    Open(Box<Opening>, Option<recovery::Stamp>),
+    /// A library item or part.
+    Part(Box<Looked>),
+}
+
+impl Subject {
+    /// The check of the items it links.
+    fn check(&self) -> ItemCheck {
+        match self {
+            Self::Open(opening, _) => opening.check(),
+            Self::Part(looked) => looked.check(),
+        }
+    }
+}
+
+/// How far a request is.
+enum Stage {
+    /// Its audio is looked at, by the look that `running` says, once it has its turn.
+    Look {
+        read: Box<ReadFile>,
+        named: Arc<Named>,
+        running: Option<u64>,
+    },
+    /// Its audio was looked at.
+    Looked(Box<Looked>, Option<recovery::Stamp>),
+    /// Its audio could not be looked at.
+    Refused(&'static str),
+    /// The items it links are checked. It goes on as soon as it can, once it is
+    /// `ready`: the check ended, or its time did.
+    Check {
+        subject: Subject,
+        /// What the check found so far.
+        found: WholeAudio,
+        /// Tells it to give up.
+        stop: Arc<AtomicBool>,
+        ready: bool,
+        /// Which check it is.
+        job: u64,
+    },
+}
+
 impl Waiting {
-    /// Ends its check, and returns what that found. `None` when a save has written
-    /// since, which may be what was read.
-    fn end(&self, saves: u64) -> Option<WholeAudio> {
-        self.stop.store(true, Ordering::Relaxed);
-        (self.saves == saves).then(|| self.found.so_far())
+    /// Whether its time runs.
+    fn is_timed(&self) -> bool {
+        match &self.stage {
+            Stage::Look { running, .. } => running.is_some() || matches!(self.request, Request::Open { .. }),
+            Stage::Check { ready, .. } => !ready,
+            Stage::Looked(..) | Stage::Refused(_) => false,
+        }
     }
 
-    /// Stops its check, and answers its command.
-    fn give_up(self) {
-        self.stop.store(true, Ordering::Relaxed);
+    /// Whether it goes on as soon as it can.
+    fn is_ready(&self) -> bool {
+        match &self.stage {
+            Stage::Look { .. } => false,
+            Stage::Looked(..) | Stage::Refused(_) => true,
+            Stage::Check { ready, .. } => *ready,
+        }
+    }
+
+    /// Its time is over.
+    fn time_over(&mut self, looks: &mut Looks) {
+        match &mut self.stage {
+            Stage::Look { running, .. } => {
+                match running {
+                    Some(id) => looks.time_over(*id),
+                    None => looks.waited_for(self.request.folder()),
+                }
+                self.stage = Stage::Refused(TOO_LONG);
+            }
+            Stage::Check { ready, .. } => *ready = true,
+            Stage::Looked(..) | Stage::Refused(_) => {}
+        }
+    }
+
+    /// Stops its work, and answers its command.
+    fn give_up(self, looks: &mut Looks) {
+        match &self.stage {
+            Stage::Look { running: Some(id), .. } => looks.drop(*id),
+            Stage::Check { stop, .. } => stop.store(true, Ordering::Relaxed),
+            _ => {}
+        }
         if let Some(call) = self.call {
             call.answer(Err(DROPPED.to_string()));
         }
@@ -171,25 +209,22 @@ pub(crate) struct Edits {
     draft: bool,
 }
 
-/// A request, and its check.
+/// A request, and how far it is.
 struct Waiting {
     request: Request,
-    /// Which check it is.
+    /// Which one it is.
     id: u64,
-    /// When it started.
+    /// When its look or its check started.
     since: Instant,
-    /// Whether it goes on as soon as it can: its check ended, or its time did.
-    ready: bool,
-    /// What the check found so far.
-    found: WholeAudio,
-    /// Tells the check to give up.
-    stop: Arc<AtomicBool>,
-    /// The patch as the player had it then.
+    stage: Stage,
+    /// The patch as the player had it when it was asked for.
     edits: Edits,
     /// [`Checks::saves`] then.
     saves: u64,
     /// The control channel's command that waits for it.
     call: Option<Call>,
+    /// Whether it is an item or a part that needs no check.
+    unchecked: bool,
 }
 
 /// A check after a restore.
@@ -213,12 +248,14 @@ pub(crate) struct Checks {
     /// What was dropped, as the player is told.
     dropped: Vec<String>,
     restored: Option<Restored>,
-    /// What the check of a patch found that the player is asked about again, and
-    /// [`Checks::saves`] as it started.
-    found: Option<(PathBuf, WholeAudio, u64)>,
+    /// A patch that can open, which the player is asked about again, what its file was,
+    /// and [`Checks::saves`] as it was read.
+    opening: Option<(Box<Opening>, Option<recovery::Stamp>, u64)>,
+    /// The looks that have not ended.
+    looks: Looks,
     /// A clone is held by each check that has not ended.
     running: Arc<()>,
-    /// Checks started.
+    /// Requests and checks started.
     started: u64,
     /// Files that a save has written in this run.
     saves: u64,
@@ -230,7 +267,7 @@ impl Checks {
         self.saves += 1;
     }
 
-    /// Whether an open waits for a check.
+    /// Whether an open waits for a look or a check.
     pub(crate) fn open_waits(&self) -> bool {
         self.open.is_some()
     }
@@ -238,12 +275,12 @@ impl Checks {
     /// Lets the open that waits go, without its answer. `newer` is the file that is
     /// opened in its place.
     pub(crate) fn drop_open(&mut self, newer: Option<&Path>) {
-        self.found = None;
+        self.opening = None;
         if let Some(open) = self.open.take() {
             if newer != Some(open.request.file()) {
                 self.dropped.push(format!("\"{}\" was not opened", open.request.name()));
             }
-            open.give_up();
+            open.give_up(&mut self.looks);
         }
     }
 
@@ -257,32 +294,32 @@ impl Checks {
                 self.dropped
                     .push(format!("{} was not put in: {why}", waiting.request.name()));
             }
-            waiting.give_up();
+            waiting.give_up(&mut self.looks);
         }
     }
 
-    /// Forgets what a check found for a patch that is not opened now.
-    pub(crate) fn forget_found(&mut self) {
-        self.found = None;
+    /// Forgets a patch that could open, and is not opened now.
+    pub(crate) fn forget_opening(&mut self) {
+        self.opening = None;
     }
 
-    /// Stops all checks, as their patch goes.
+    /// Stops all that waits, as its patch goes.
     pub(crate) fn stop(&mut self) {
         self.drop_open(None);
         for waiting in std::mem::take(&mut self.parts) {
             self.dropped.push(waiting.request.gone());
-            waiting.give_up();
+            waiting.give_up(&mut self.looks);
         }
         if let Some(restored) = self.restored.take() {
             restored.stop.store(true, Ordering::Relaxed);
         }
     }
 
-    /// What a check found for the patch at `path`, when the player was only asked
-    /// about unsaved changes since.
-    fn take_found(&mut self, path: &Path) -> Option<WholeAudio> {
-        let (file, found, saves) = self.found.take()?;
-        (file == path && saves == self.saves).then_some(found)
+    /// The patch at `path` when it can open, and the player was only asked about unsaved
+    /// changes since.
+    pub(crate) fn take_opening(&mut self, path: &Path) -> Option<(Box<Opening>, Option<recovery::Stamp>)> {
+        let (opening, stamp, saves) = self.opening.take()?;
+        (opening.file() == Some(path) && saves == self.saves).then_some((opening, stamp))
     }
 
     /// Keeps `call` until the open that waits is done.
@@ -299,21 +336,13 @@ impl Checks {
     }
 }
 
-/// Reads the audio of all that the patch `file` links.
-fn check_linked(file: &Path, library: RigLibrary, check: AudioCheck, registry: &Registry) {
-    // What cannot be read is said by what reads it next.
-    if let Ok(mut patch) = crate::patch_file::load(file) {
-        patch.refresh_linked(&CheckedLibrary::reading(library, check), registry);
-    }
-}
-
-/// What a check finds of all that the patch `file` links, for a run that has no
-/// window yet. It waits for it at most as long as a window would.
-pub(crate) fn check_now(file: &Path, library: RigLibrary, test_modules: bool) -> WholeAudio {
-    let patch = file.to_path_buf();
-    check_by(file, LIMIT, move |check| {
-        check_linked(&patch, library, check, &crate::registry(test_modules));
-    })
+/// What a check finds of all that a patch links, for a run that has no window yet. It
+/// waits for it at most as long as a window would.
+pub(crate) fn check_now(opening: &Opening, registry: &Arc<Registry>) -> WholeAudio {
+    let items = opening.check();
+    let registry = Arc::clone(registry);
+    let file = opening.file().unwrap_or_else(|| Path::new(""));
+    check_by(file, LIMIT, move |check| items.run(check, &registry))
 }
 
 /// What `work` finds of the patch `file` within `limit`, on a thread of its own. A
@@ -361,18 +390,11 @@ fn unchecked_line(name: &str, started: bool, ended: impl FnOnce() -> bool, limit
 }
 
 impl App {
-    /// The library for a patch at `path` that opens now. With what a check found,
-    /// when there was one.
-    pub(crate) fn library_to_open(&mut self, path: &Path) -> CheckedLibrary {
-        let found = self.checks.take_found(path);
-        CheckedLibrary::new(self.rig.library(), found)
-    }
-
-    /// Checks the audio of all that `request` links, and goes on with it then. An
-    /// open takes the place of an older one, and a part that of an older one for the
-    /// same slot. Other items and parts wait in order.
-    pub(crate) fn wait_for_check(&mut self, request: Request) {
-        self.checks.forget_found();
+    /// Looks at the audio that `read` names, and goes on with `request` then. An open
+    /// takes the place of an older one, and a part that of an older one for the same
+    /// slot. Other items and parts wait in order.
+    pub(crate) fn wait_for_look(&mut self, request: Request, read: Box<ReadFile>) {
+        self.checks.forget_opening();
         match &request {
             Request::Open { path, .. } => {
                 self.checks.drop_open(Some(path));
@@ -383,26 +405,20 @@ impl App {
             Request::Insert { .. } => {}
         }
         self.alerts.announce(format!("Checking {}", request.name()));
-        let file = request.file().to_path_buf();
-        let library = self.rig.library();
-        let registry = Arc::clone(self.session.controller.registry());
-        let found = WholeAudio::default();
-        let stop = Arc::new(AtomicBool::new(false));
-        let check = {
-            let stop = Arc::clone(&stop);
-            AudioCheck::filling(found.clone(), move || stop.load(Ordering::Relaxed))
-        };
-        let started = self.start_check(move || check_linked(&file, library, check, &registry));
+        self.checks.started += 1;
         let waiting = Waiting {
             request,
             id: self.checks.started,
             since: self.clock.now(),
-            ready: !started,
-            found,
-            stop,
+            stage: Stage::Look {
+                named: Arc::new(read.patch.named()),
+                read,
+                running: None,
+            },
             edits: self.edits_now(),
             saves: self.checks.saves,
             call: None,
+            unchecked: false,
         };
         if matches!(waiting.request, Request::Open { .. }) {
             self.checks.open = Some(waiting);
@@ -410,6 +426,113 @@ impl App {
             self.checks.parts.push_front(waiting);
         } else {
             self.checks.parts.push_back(waiting);
+        }
+        self.start_looks();
+    }
+
+    /// Starts each look that has its turn. An open goes before items and parts that
+    /// have not started.
+    fn start_looks(&mut self) {
+        let now = self.clock.now();
+        let mut work = Vec::new();
+        let Checks { open, parts, looks, .. } = &mut self.checks;
+        for waiting in open.iter_mut().chain(parts) {
+            let is_open = matches!(waiting.request, Request::Open { .. });
+            let folder = waiting.request.folder().to_path_buf();
+            let Stage::Look { named, running, .. } = &mut waiting.stage else {
+                continue;
+            };
+            if running.is_some() {
+                continue;
+            }
+            match looks.turn(&folder, named, is_open) {
+                Turn::Later => {}
+                Turn::Never => waiting.stage = Stage::Refused(HANGS),
+                Turn::Now => {
+                    let started = looks.start(&folder, named);
+                    *running = Some(started.id);
+                    work.push((started, Arc::clone(named)));
+                    if !is_open {
+                        waiting.since = now;
+                    }
+                }
+            }
+        }
+        for (started, named) in work {
+            self.effect(loom_ui::Effects::work(move || {
+                let looked = audio_file::guarded(CHECKED, || {
+                    Ok(named.look(&started.reading, &|| started.stop.load(Ordering::Relaxed)))
+                });
+                Message::AudioLooked(started.id, looked.unwrap_or_default())
+            }));
+        }
+    }
+
+    /// The look `id` ended, and found `found`.
+    pub(crate) fn audio_looked(&mut self, id: u64, found: audio_file::Looks) {
+        self.checks.looks.ended(id);
+        for waiting in self.checks.waiting() {
+            if !matches!(waiting.stage, Stage::Look { running: Some(look), .. } if look == id) {
+                continue;
+            }
+            let stage = std::mem::replace(&mut waiting.stage, Stage::Refused(TOO_LONG));
+            if let Stage::Look { read, .. } = stage {
+                waiting.stage = Stage::Looked(Box::new(read.patch.looked(found)), read.stamp);
+            }
+            break;
+        }
+        self.check_parts();
+    }
+
+    /// Starts the checks of the items and parts that were looked at, also of one that
+    /// is not the next to go in.
+    fn check_parts(&mut self) {
+        let mut parts = std::mem::take(&mut self.checks.parts);
+        for waiting in &mut parts {
+            if let Stage::Looked(looked, _) = &waiting.stage
+                && !waiting.unchecked
+            {
+                if self.audio_added(looked, None).needs_check {
+                    let stage = std::mem::replace(&mut waiting.stage, Stage::Refused(TOO_LONG));
+                    let Stage::Looked(looked, _) = stage else { continue };
+                    waiting.stage = self.check_stage(Subject::Part(looked));
+                    waiting.since = self.clock.now();
+                } else {
+                    waiting.unchecked = true;
+                }
+            }
+        }
+        self.checks.parts = parts;
+    }
+
+    /// Starts the check of the items that `subject` links.
+    fn check_stage(&mut self, subject: Subject) -> Stage {
+        let items = subject.check();
+        let registry = Arc::clone(self.session.controller.registry());
+        let found = WholeAudio::default();
+        let stop = Arc::new(AtomicBool::new(false));
+        let check = {
+            let stop = Arc::clone(&stop);
+            AudioCheck::filling(found.clone(), move || stop.load(Ordering::Relaxed))
+        };
+        let started = self.start_check(move || items.run(check, &registry));
+        Stage::Check {
+            subject,
+            found,
+            stop,
+            ready: !started,
+            job: self.checks.started,
+        }
+    }
+
+    /// Checks the items that `subject` links. `waiting` goes on with it then.
+    fn wait_for_check(&mut self, mut waiting: Waiting, subject: Subject) {
+        waiting.stage = self.check_stage(subject);
+        waiting.since = self.clock.now();
+        if matches!(waiting.request, Request::Open { .. }) {
+            self.checks.open = Some(waiting);
+        } else {
+            self.checks.parts.push_front(waiting);
         }
     }
 
@@ -464,7 +587,13 @@ impl App {
 
     /// The check `id` ended.
     pub(crate) fn audio_checked(&mut self, id: u64) {
-        self.audio_check_limit(id);
+        for waiting in self.checks.waiting() {
+            if let Stage::Check { job, ready, .. } = &mut waiting.stage
+                && *job == id
+            {
+                *ready = true;
+            }
+        }
         if let Some(restored) = self.checks.restored.take_if(|restored| restored.id == id) {
             let Restored {
                 session, files, found, ..
@@ -478,23 +607,24 @@ impl App {
         }
     }
 
-    /// When what waits goes on without the rest of its check.
+    /// When the time of what waits is over.
     pub(crate) fn check_deadline(&self) -> Option<loom_ui::Deadline<Message>> {
         let checks = &self.checks;
-        let unready = checks.open.iter().chain(&checks.parts).filter(|waiting| !waiting.ready);
-        let next = unready.min_by_key(|waiting| waiting.since)?;
+        let timed = checks.open.iter().chain(&checks.parts);
+        let next = timed
+            .filter(|waiting| waiting.is_timed())
+            .min_by_key(|waiting| waiting.since)?;
         Some(loom_ui::Deadline {
             at: next.since + LIMIT,
             message: Message::AudioCheckLimit(next.id),
         })
     }
 
-    /// What waits for the check `id` waits no longer, and takes what was found by now.
+    /// The time of what waits as `id` is over.
     pub(crate) fn audio_check_limit(&mut self, id: u64) {
-        if let Some(waiting) = self.checks.waiting().find(|waiting| waiting.id == id) {
-            waiting.ready = true;
-            waiting.found = waiting.found.so_far();
-            waiting.stop.store(true, Ordering::Relaxed);
+        let Checks { open, parts, looks, .. } = &mut self.checks;
+        if let Some(waiting) = open.iter_mut().chain(parts).find(|waiting| waiting.id == id) {
+            waiting.time_over(looks);
         }
     }
 
@@ -506,6 +636,7 @@ impl App {
             self.checks.dropped.clear();
             return;
         }
+        self.start_looks();
         // Those that are for this patch go first.
         self.pump_parts();
         self.pump_open();
@@ -521,61 +652,184 @@ impl App {
             if self.overlays.question.is_some() || self.session.edits.gesture_open() {
                 return;
             }
-            let Some(waiting) = self.checks.parts.pop_front_if(|waiting| waiting.ready) else {
+            let Some(waiting) = self.checks.parts.pop_front_if(|waiting| waiting.is_ready()) else {
                 return;
             };
-            let found = waiting.end(self.checks.saves);
-            let gone = waiting.request.gone();
-            // One that is read again keeps its turn.
-            self.checks.again = true;
-            match waiting.request {
-                Request::Insert {
-                    item,
-                    linked,
-                    placement,
-                    level,
-                } if self.session.hierarchy.nearest_level(&level) == level => {
-                    self.insert_item(item, linked, placement, level, found);
-                }
-                Request::Swap { slot, role, part, .. }
-                    if self.session.hierarchy.slot(ModuleId(slot)).map(|slot| slot.role.id) == Some(role) =>
-                {
-                    self.swap_slot_checked(slot, SwapTarget::Library(part), found);
-                }
-                _ => self.alerts.warn(gone),
-            }
-            self.checks.again = false;
-            // No message of the player's says so.
-            self.session.document.may_have_changed();
+            self.part_goes_on(waiting);
         }
     }
 
-    /// Goes on with the open that waits, when it can.
+    /// Goes on with an item or a part that was looked at or checked.
+    fn part_goes_on(&mut self, mut waiting: Waiting) {
+        let is_there = match &waiting.request {
+            Request::Insert { level, .. } => self.session.hierarchy.nearest_level(level) == *level,
+            Request::Swap { slot, role, .. } => {
+                self.session.hierarchy.slot(ModuleId(*slot)).map(|slot| slot.role.id) == Some(*role)
+            }
+            Request::Open { .. } => false,
+        };
+        if !is_there {
+            self.alerts.warn(waiting.request.gone());
+            return;
+        }
+        let stage = std::mem::replace(&mut waiting.stage, Stage::Refused(TOO_LONG));
+        let (looked, whole) = match stage {
+            Stage::Look { .. } => return,
+            Stage::Refused(why) => {
+                self.alerts.warn(waiting.request.refused(why));
+                return;
+            }
+            Stage::Looked(looked, _) => (looked, None),
+            Stage::Check {
+                subject, found, stop, ..
+            } => {
+                stop.store(true, Ordering::Relaxed);
+                let Subject::Part(looked) = subject else { return };
+                (looked, Some(found.so_far()))
+            }
+        };
+        // A save has written since, which may be what was read. One that is read again
+        // keeps its turn.
+        if waiting.saves != self.checks.saves {
+            self.checks.again = true;
+            self.read_part(waiting.request);
+            self.checks.again = false;
+            return;
+        }
+        let added = self.audio_added(&looked, whole.as_ref());
+        if added.needs_check {
+            self.wait_for_check(waiting, Subject::Part(looked));
+            return;
+        }
+        self.add_part(waiting.request, added);
+    }
+
+    /// Adds what was `read` for `request`: at once when it names no audio, and else
+    /// after a look.
+    pub(crate) fn add_read(&mut self, request: Request, read: ReadFile) {
+        if read.names_audio() {
+            self.wait_for_look(request, Box::new(read));
+        } else {
+            let added = self.audio_added(&read.patch.looked(audio_file::Looks::default()), None);
+            self.add_part(request, added);
+        }
+    }
+
+    /// Adds a library item or a part, as it was read.
+    fn add_part(&mut self, request: Request, added: Added) {
+        match request {
+            Request::Insert {
+                item,
+                linked,
+                placement,
+                level,
+            } => self.insert_added(&item, linked, placement, level, added),
+            Request::Swap { slot, part, .. } => self.swap_added(slot, part, added),
+            Request::Open { .. } => {}
+        }
+    }
+
+    /// Reads a library item or a part again.
+    fn read_part(&mut self, request: Request) {
+        match request {
+            Request::Insert {
+                item,
+                linked,
+                placement,
+                level,
+            } => self.insert_item(item, linked, placement, level),
+            Request::Swap { slot, part, .. } => self.swap_slot(slot, SwapTarget::Library(part)),
+            Request::Open { .. } => {}
+        }
+    }
+
+    /// What a library item, or a part, adds to the patch.
+    fn audio_added(&self, looked: &Looked, whole: Option<&WholeAudio>) -> Added {
+        let controller = &self.session.controller;
+        let rate = controller.config().sample_rate;
+        let beside = self.audio_count().amounts;
+        looked.added(controller.registry(), rate, beside, whole)
+    }
+
+    /// Goes on with the open that waits, as far as it can.
     fn pump_open(&mut self) {
+        // One whose check could not start goes on at once.
+        while self.open_goes_on() {}
+    }
+
+    /// Goes on with the open that waits, when it can. Whether it waits again.
+    fn open_goes_on(&mut self) -> bool {
         // The question may be about the patch that would go.
         if self.overlays.question.is_some() {
-            return;
+            return false;
         }
-        let Some(waiting) = self.checks.open.take_if(|waiting| waiting.ready) else {
-            return;
+        let Some(mut waiting) = self.checks.open.take_if(|waiting| waiting.is_ready()) else {
+            return false;
         };
-        let found = waiting.end(self.checks.saves);
-        let Request::Open { path, next } = waiting.request else {
-            return;
+        let Request::Open { path, next } = waiting.request.clone() else {
+            return false;
         };
-        let found = found.map(|found| (path.clone(), found, waiting.saves));
+        let saved = waiting.saves != self.checks.saves;
+        let stage = std::mem::replace(&mut waiting.stage, Stage::Refused(TOO_LONG));
+        let registry = Arc::clone(self.session.controller.registry());
+        let rate = self.session.controller.config().sample_rate;
+        let decided = match stage {
+            Stage::Look { .. } => return false,
+            Stage::Refused(why) => Err(why),
+            Stage::Looked(looked, stamp) => match looked.decide(&registry, rate) {
+                Ok(decided) => Ok((decided.unasked(), stamp)),
+                Err(limit) => Err(limit.of_opened()),
+            },
+            Stage::Check {
+                subject, found, stop, ..
+            } => {
+                stop.store(true, Ordering::Relaxed);
+                let Subject::Open(opening, stamp) = subject else {
+                    return false;
+                };
+                match opening.again(&registry, rate, Some(found.so_far())) {
+                    Ok(decided) => Ok((decided.unasked(), stamp)),
+                    Err(limit) => Err(limit.of_opened()),
+                }
+            }
+        };
+        match decided {
+            // A save has written since, which may be what was read.
+            _ if saved => self.checks.opening = None,
+            Err(why) => {
+                let refused = waiting.request.refused(why);
+                self.refuse_open(refused, waiting.call);
+                return false;
+            }
+            Ok((opening, stamp)) if opening.needs_check() => {
+                self.wait_for_check(waiting, Subject::Open(opening, stamp));
+                return true;
+            }
+            Ok((opening, stamp)) => self.checks.opening = Some((opening, stamp, waiting.saves)),
+        }
         if let Some(call) = waiting.call {
-            self.checks.found = found;
             self.open_for_call(call, &path);
-            return;
+            return false;
         }
+        // Its answer forgets what can open, so it is kept past it.
+        let opening = self.checks.opening.take();
         self.finish_edits();
         let asks = waiting.edits != self.edits_now() || self.saves.patch_waits();
-        self.checks.found = found;
+        self.checks.opening = opening;
         if asks {
             self.ask_or_proceed(next);
         } else {
             self.proceed(next);
+        }
+        false
+    }
+
+    /// Says why a patch does not open, in the window and to its command.
+    fn refuse_open(&mut self, refused: String, call: Option<Call>) {
+        self.show_error(&refused);
+        self.alerts.error(crate::alerts::Cause::File, refused);
+        if let Some(call) = call {
+            self.answer_opened(call, false);
         }
     }
 

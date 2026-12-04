@@ -42,6 +42,24 @@ impl Hierarchy {
         self.ids.path_of(id).cloned().unwrap_or_else(|| ModulePath::top(id.0))
     }
 
+    /// Where a patch has the data in the slot `slot` of a module. A stack's copies
+    /// are where its first copy is, as they share their definition. `None` for a
+    /// module that no patch has, such as one the flattener added.
+    pub fn data_place(&self, id: ModuleId, slot: &str) -> Option<crate::DataPlace> {
+        let (path, _) = self.path_of(id).without_copies()?;
+        let level = path.parent().unwrap_or_else(ModulePath::root);
+        let definition = match level.is_root() {
+            true => None,
+            false => Some(self.instances.get(&level)?.key.clone()),
+        };
+        Some(crate::DataPlace {
+            definition,
+            module: path.last(),
+            held: None,
+            slot: slot.to_string(),
+        })
+    }
+
     /// The level a tile is shown on.
     pub fn level_of(&self, id: ModuleId) -> ModulePath {
         self.path_of(id).parent().unwrap_or_else(ModulePath::root)

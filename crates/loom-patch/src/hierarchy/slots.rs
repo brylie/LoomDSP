@@ -338,14 +338,38 @@ pub struct StoredPart {
     pub nested: BTreeMap<String, SubPatch>,
 }
 
+/// A data entry of a part that a slot holds and does not play.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HeldEntry<'a> {
+    /// What no other entry of the hierarchy has.
+    pub id: String,
+    /// Where a patch has it.
+    pub place: crate::DataPlace,
+    /// The kind of the module that has the slot.
+    pub kind: &'a str,
+}
+
 impl Hierarchy {
     /// Calls `visit` with every data entry of the parts slots hold and do not
     /// play, and where it is: the graph has the rest of the patch's data.
-    pub fn each_held_data(&mut self, visit: &mut dyn FnMut(&str, &mut PatchData)) {
+    pub fn each_held_data(&mut self, visit: &mut dyn FnMut(&HeldEntry<'_>, &mut PatchData)) {
         for (path, slot) in &mut self.slots {
+            let level = path.parent().unwrap_or_else(ModulePath::root);
+            let definition = self.instances.get(&level).map(|instance| instance.key.clone());
             for (key, held) in &mut slot.held {
+                let PartKey::Module(kind) = key else { continue };
                 for (name, entry) in &mut held.data {
-                    visit(&format!("{path:?} {key:?} {name}"), entry);
+                    let at = HeldEntry {
+                        id: format!("{path:?} {key:?} {name}"),
+                        place: crate::DataPlace {
+                            definition: definition.clone(),
+                            module: path.last(),
+                            held: Some(kind.clone()),
+                            slot: name.clone(),
+                        },
+                        kind,
+                    };
+                    visit(&at, entry);
                 }
             }
         }
@@ -356,10 +380,15 @@ impl Hierarchy {
         }
         for (key, definition) in self.definitions.iter_mut() {
             let Some(stored) = &mut definition.stored else { continue };
-            let inside = std::iter::once(&mut stored.definition).chain(stored.nested.values_mut());
-            for (number, inside) in inside.enumerate() {
-                each_in(None, &mut inside.modules, &mut |place, _, entry| {
-                    visit(&format!("{key} {number} {place:?}"), entry);
+            let root = std::iter::once((key, &mut stored.definition));
+            for (number, (name, inside)) in root.chain(&mut stored.nested).enumerate() {
+                each_in(Some(name), &mut inside.modules, &mut |place, module, entry| {
+                    let at = HeldEntry {
+                        id: format!("{key} {number} {place:?}"),
+                        place: place.clone(),
+                        kind: place.held.as_deref().unwrap_or(&module.kind),
+                    };
+                    visit(&at, entry);
                 });
             }
         }

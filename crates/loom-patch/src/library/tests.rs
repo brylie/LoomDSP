@@ -1180,6 +1180,67 @@ fn an_item_without_its_audio_keeps_the_stored_copy() {
     assert_eq!(linked, before);
 }
 
+/// A library that has room for the items whose audio is in one of these folders, and
+/// notes what it was asked: the folder of the stored copy's audio, and of the item's.
+struct WithRoom<'a> {
+    library: &'a WithAudio,
+    fits: &'static [&'static str],
+    asked: std::rc::Rc<std::cell::RefCell<Vec<[String; 2]>>>,
+}
+
+impl Library for WithRoom<'_> {
+    fn read(&self, path: &str) -> Result<Patch, LibraryError> {
+        self.library.read(path)
+    }
+
+    fn room(&self) -> Box<HasRoom> {
+        let (fits, asked) = (self.fits, std::rc::Rc::clone(&self.asked));
+        Box::new(move |copy, item| {
+            let folders = [copy, item].map(|patch| {
+                let mut folder = String::new();
+                patch.each_data(|_, _, entry| {
+                    let base = entry.file().unwrap().1.unwrap();
+                    folder = base.to_string_lossy().into_owned();
+                });
+                folder
+            });
+            let has_room = fits.contains(&folders[1].as_str());
+            asked.borrow_mut().push(folders);
+            has_room
+        })
+    }
+}
+
+/// An item with more audio than the patch has room for leaves the stored copy, and
+/// says so. Both are given to tell.
+#[test]
+fn an_item_without_room_keeps_the_stored_copy() {
+    for fits in [&[][..], &["/library/Voices"]] {
+        let (mut linked, library) = voice_with_audio(true);
+        let before = linked.clone();
+        let library = WithRoom {
+            library: &library,
+            fits,
+            asked: Default::default(),
+        };
+        let notes: Vec<String> = linked
+            .refresh_linked(&library, &registry())
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        assert_eq!(*library.asked.borrow(), [["/songs", "/library/Voices"]]);
+        if fits.is_empty() {
+            assert_eq!(linked, before);
+            let said =
+                "\"Voice\" in the library now has too much audio for this patch, so the patch keeps its own copy.";
+            assert_eq!(notes, [said]);
+        } else {
+            assert_ne!(linked, before);
+            assert_eq!(notes, [""; 0]);
+        }
+    }
+}
+
 /// An item with more than its slots hold is cut when it comes in, and says so
 /// then. The stored copy is the same from then on, so the next open says
 /// nothing. A stored copy with too much is no reason to say it was updated.

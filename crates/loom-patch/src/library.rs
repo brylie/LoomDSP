@@ -54,6 +54,10 @@ pub enum LibraryError {
 /// whole.
 pub type IsWholeAudio = dyn FnMut(&Path, &str) -> bool;
 
+/// Tells whether a patch has room for the audio of a library item, the second, in
+/// place of its stored copy, the first.
+pub type HasRoom = dyn FnMut(&mut Patch, &mut Patch) -> bool;
+
 /// Where linked library items are read from (flattening rule 7). A path is
 /// relative to the library folder, with `/` between its parts, as the
 /// `library` field of a definition writes it.
@@ -65,6 +69,13 @@ pub trait Library {
     /// whole. One check serves all of one refresh, so it can limit what it reads.
     /// Only what the library read is asked about.
     fn audio_check(&self) -> Box<IsWholeAudio> {
+        Box::new(|_, _| true)
+    }
+
+    /// Tells whether the patch has room for an item in place of its stored copy. Asked
+    /// in the order in which the patch lists the items, of those that the patch links
+    /// itself and that have data.
+    fn room(&self) -> Box<HasRoom> {
         Box::new(|_, _| true)
     }
 }
@@ -434,16 +445,13 @@ impl Patch {
     pub fn refresh_linked(&mut self, library: &dyn Library, registry: &Registry) -> Vec<LoadWarning> {
         let mut notes = Vec::new();
         let mut refreshed = Vec::new();
-        let mut check = library.audio_check();
-        refresh_table(
-            self,
+        let mut ask = Ask {
             library,
             registry,
-            &mut check,
-            &mut Vec::new(),
-            &mut notes,
-            &mut refreshed,
-        );
+            is_whole: library.audio_check(),
+            has_room: library.room(),
+        };
+        refresh_table(self, &mut ask, &mut Vec::new(), &mut notes, &mut refreshed);
         if !refreshed.is_empty() {
             notes.push(LoadWarning::LibraryRefreshed { names: refreshed });
         }
@@ -456,19 +464,26 @@ impl Patch {
     }
 }
 
+/// What one refresh asks.
+struct Ask<'a> {
+    library: &'a dyn Library,
+    registry: &'a Registry,
+    is_whole: Box<IsWholeAudio>,
+    has_room: Box<HasRoom>,
+}
+
 /// Refreshes the linked definitions of `patch`'s table. `stack` holds the
 /// library paths being read, outermost first, with the name each is known
 /// by, for the loop check. `refreshed` collects the names of the
 /// definitions whose copy was replaced.
 fn refresh_table(
     patch: &mut Patch,
-    library: &dyn Library,
-    registry: &Registry,
-    check: &mut IsWholeAudio,
+    ask: &mut Ask<'_>,
     stack: &mut Vec<(String, String)>,
     notes: &mut Vec<LoadWarning>,
     refreshed: &mut Vec<String>,
 ) {
+    let Ask { library, registry, .. } = *ask;
     let mut done: BTreeSet<String> = BTreeSet::new();
     loop {
         // The next linked definition not yet handled, in key order. The
@@ -511,21 +526,29 @@ fn refresh_table(
         // The file's own links first, so what comes in is current, and a
         // link back to a file on the way in is a loop.
         stack.push((path.clone(), name.clone()));
-        refresh_table(&mut file, library, registry, check, stack, notes, &mut Vec::new());
+        refresh_table(&mut file, ask, stack, notes, &mut Vec::new());
         stack.pop();
         // The stored copy has its audio; an item without its own would
         // lose it at the next save (module-data.md, Library items).
-        if let Some(missing) = missing_audio(&mut file, check) {
+        if let Some(missing) = missing_audio(&mut file, &mut ask.is_whole) {
             let reason = format!("its audio {missing} is missing or damaged, or there is too much audio to check");
             notes.push(LoadWarning::LibraryUnreadable { name, path, reason });
             continue;
+        }
+        // An item that grew must not keep the patch from opening.
+        let old = &patch.subpatches[&key];
+        if stack.is_empty() && file.has_data() {
+            let mut copy = Patch::from_definition(old, &patch.subpatches);
+            if !(ask.has_room)(&mut copy, &mut file) {
+                notes.push(LoadWarning::LibraryTooMuchAudio { name });
+                continue;
+            }
         }
         let cuts = cuts_of(&mut file, registry);
         let (mut fresh, left_out) = SubPatch::from_patch(&file, registry, Some(&path));
         // The stored copy was settled when the patch loaded, so the file's is
         // too before the two are compared.
         let repaired = fresh.settle_panel(&mut file.subpatches, registry);
-        let old = &patch.subpatches[&key];
         // Both as they play, or a file with more than its slots hold would be new
         // at every open.
         let new = fingerprint(&fresh, &file.subpatches);
@@ -584,13 +607,13 @@ fn fitted_fingerprint(patch: &Patch, key: &str, registry: &Registry) -> String {
 }
 
 /// The first audio file `file` names that the library has not, or not whole.
-fn missing_audio(file: &mut Patch, check: &mut IsWholeAudio) -> Option<String> {
+fn missing_audio(file: &mut Patch, is_whole: &mut IsWholeAudio) -> Option<String> {
     let mut missing = None;
     if file.has_data() {
         file.each_data(|_, _, entry| {
             if let Some((name, Some(base))) = entry.file()
                 && missing.is_none()
-                && !check(&base, &name)
+                && !is_whole(&base, &name)
             {
                 missing = Some(name);
             }

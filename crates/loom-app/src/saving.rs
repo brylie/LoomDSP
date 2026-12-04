@@ -525,7 +525,7 @@ impl App {
                 self.go_on_saving(goes, ready);
             }
             Some(Err(WorkError::Failed(error))) => {
-                self.save_failed(goes, &format!("{error}. Your changes are not saved."));
+                self.save_failed(goes, &not_saved(&error));
             }
             // Its answer was asked for, so it was not stopped.
             Some(Err(WorkError::Stopped)) | None => self.answer_saved(goes.calls, false),
@@ -538,7 +538,7 @@ impl App {
         self.close_part_authors_edit();
         let patch = self.current_patch();
         if let Err(error) = crate::patch_file::check_size(&patch) {
-            return self.save_failed(goes, &format!("{error}. Your changes are not saved."));
+            return self.save_failed(goes, &not_saved(&error));
         }
         if goes.target.changed() {
             return self.save_failed(goes, &format!("{CHANGED}. Save again."));
@@ -576,7 +576,7 @@ impl App {
         let write = |patch: &Patch| crate::patch_file::save(patch, &path);
         let saved = match store.save_ready(patch.clone(), &path, ready, write) {
             Ok(saved) => saved,
-            Err(error) => return self.save_failed(goes, &format!("{error}. Your changes are not saved.")),
+            Err(error) => return self.save_failed(goes, &not_saved(&error)),
         };
         self.checks.saved();
         self.wrote(&path, goes.order);
@@ -938,3 +938,12 @@ struct Goes {
 
 #[cfg(test)]
 mod tests;
+
+/// Why a patch is not saved, and what the player can do.
+fn not_saved(error: &PatchFileError) -> String {
+    let what_helps = match error {
+        PatchFileError::AudioTooLarge => " Remove some audio, then save again.",
+        _ => "",
+    };
+    format!("{error}. Your changes are not saved.{what_helps}")
+}

@@ -268,7 +268,7 @@ impl PatchData {
     }
 
     /// The value of one slot, as an entry. `None` for a slot at its default.
-    pub(crate) fn from_slot(value: &SlotData, spec: &DataSlotSpec) -> Option<Self> {
+    pub fn from_slot(value: &SlotData, spec: &DataSlotSpec) -> Option<Self> {
         let buffer = match value {
             SlotData::Empty => return None,
             SlotData::Curve(_) | SlotData::Pattern(_) | SlotData::Notes(_) => {
@@ -478,8 +478,9 @@ impl<'de> Deserialize<'de> for PatchData {
     }
 }
 
-/// Where one entry is in a patch.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Where one entry is in a patch. They are in the order in which a patch lists
+/// them: the top level first, then each sub-patch by its key.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DataPlace {
     /// The key of the sub-patch definition, or `None` at the top level.
     pub definition: Option<String>,

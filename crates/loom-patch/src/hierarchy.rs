@@ -59,9 +59,9 @@ mod surfaces;
 mod sync;
 mod unflatten;
 pub use slots::{
-    CopyFade, Emptied, Fading, Hidden, MadeSlot, SLOT_GONE_TEXT, SlotState, StoredPart, Swapped, added_slot_text,
-    expose_role_only_text, fade_law, fade_law_value, made_slot_text, make_slot_label, no_part_text, removed_part_text,
-    swapped_text, too_many_modules_text,
+    CopyFade, Emptied, Fading, HeldEntry, Hidden, MadeSlot, SLOT_GONE_TEXT, SlotState, StoredPart, Swapped,
+    added_slot_text, expose_role_only_text, fade_law, fade_law_value, made_slot_text, make_slot_label, no_part_text,
+    removed_part_text, swapped_text, too_many_modules_text,
 };
 pub use surfaces::SurfaceMap;
 use surfaces::{Stamped, Surfaces};

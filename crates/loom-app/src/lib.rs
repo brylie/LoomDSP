@@ -72,6 +72,7 @@ mod module_view;
 mod monitor;
 mod motion;
 mod offscreen;
+mod opening;
 mod outline;
 mod overlays;
 mod pane;
@@ -677,6 +678,8 @@ enum Message {
     AskRecovery,
     /// This check of whole audio files ended (`whole_audio.rs`).
     AudioChecked(u64),
+    /// A look at audio files ended, and what it found.
+    AudioLooked(u64, loom_host_desktop::audio_file::Looks),
     /// What waits for a check has waited long enough.
     AudioCheckLimit(u64),
     /// This round of work on the audio of a save ended (`saving.rs`).
@@ -734,6 +737,7 @@ impl Message {
                 | Self::FocusMoved(_)
                 | Self::AskRecovery
                 | Self::AudioChecked(_)
+                | Self::AudioLooked(..)
                 | Self::AudioCheckLimit(_)
                 | Self::AudioMade(..)
                 | Self::QuitLimit
@@ -946,6 +950,7 @@ impl Message {
             | Self::AskRecovery
             // What waits for a check was asked for already.
             | Self::AudioChecked(_)
+            | Self::AudioLooked(..)
             | Self::AudioCheckLimit(_)
             // And so was a save, and a Quit.
             | Self::AudioMade(..)
@@ -2405,6 +2410,7 @@ impl App {
             }
             Message::AudioData(message) => self.audio_data_message(message),
             Message::AudioChecked(id) => self.audio_checked(id),
+            Message::AudioLooked(id, found) => self.audio_looked(id, found),
             Message::AudioCheckLimit(id) => self.audio_check_limit(id),
             Message::AudioMade(id, made) => self.audio_made(id, &made),
             // `quit_waits` looks at the time.
@@ -2691,6 +2697,7 @@ impl App {
             Message::Dialog(_)
             | Message::AudioData(_)
             | Message::AudioChecked(_)
+            | Message::AudioLooked(..)
             | Message::AudioCheckLimit(_)
             | Message::AudioMade(..)
             | Message::QuitLimit

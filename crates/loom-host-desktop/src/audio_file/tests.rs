@@ -17,8 +17,7 @@ fn load_for(limits: BufferSpec, sample_rate: f32) -> Load<'static> {
     Load {
         limits,
         sample_rate,
-        room: Room::ALL,
-        slots: 1,
+        room: Amounts::ALL,
         slices: Vec::new(),
         stop: &|| false,
     }
@@ -184,68 +183,56 @@ fn no_sample_is_unsafe() {
     }
 }
 
-/// A patch holds 30 minutes and 1 GB, counted before anything is decoded. A
-/// clip that makes it exactly full fits.
+/// A file that the player loads takes no more than the room that is left. Audio that
+/// makes it exactly full fits.
 #[test]
 fn a_full_patch_refuses_audio() {
     let (_dir, path) = file(8_000, &[vec![0.5; 8_000]]);
     let limits = slot(1, 60.0, None);
-    let with = |room: Room, slots: usize| {
+    let with = |room: Amounts, sample_rate: f32| {
         let load = Load {
             room,
-            slots,
-            ..load_for(limits, 8_000.0)
+            ..load_for(limits, sample_rate)
         };
         load_chosen(&path, &load).map(|_| ())
     };
-    let mut room = Room::ALL;
-    assert_eq!(with(room, 1), Ok(()));
-    room.seconds = 1.0;
-    assert_eq!(with(room, 1), Ok(()));
-    assert_eq!(with(room, 2), Err(LoadError::PatchFull));
-    room.seconds = 0.99;
-    assert_eq!(with(room, 1), Err(LoadError::PatchFull));
-    assert_eq!(
-        LoadError::PatchFull.to_string(),
-        "the patch would hold more than 30 minutes of audio"
-    );
-    room = Room {
-        bytes: 31_999,
-        ..Room::ALL
+    let no_room = |limit| Err(LoadError::NoRoom(limit));
+    let full = Amounts {
+        originals: 32_000,
+        micros: 1_000_000,
+        ..Amounts::ALL
     };
-    assert_eq!(with(room, 1), Err(LoadError::MemoryFull));
+    assert_eq!(with(full, 8_000.0), Ok(()));
+    for (room, limit) in [
+        (
+            Amounts {
+                originals: 31_999,
+                ..full
+            },
+            Limit::Memory,
+        ),
+        (
+            Amounts {
+                micros: 999_999,
+                ..full
+            },
+            Limit::Length,
+        ),
+    ] {
+        assert_eq!(with(room, 8_000.0), no_room(limit));
+    }
     // Audio at another rate also takes the room of what the engine plays.
-    room.bytes = 32_000;
-    assert_eq!(with(room, 1), Ok(()));
-    let load = Load {
-        room,
-        ..load_for(limits, 48_000.0)
+    let converted = Amounts {
+        converted: 192_000,
+        ..full
     };
-    assert_eq!(load_chosen(&path, &load).unwrap_err(), LoadError::MemoryFull);
-    let buffer = load_chosen(&path, &load_for(limits, 8_000.0)).unwrap().buffer;
-    let mut room = Room::ALL;
-    room.take(&buffer, 2);
-    assert_eq!(room.seconds, MAX_SECONDS - 2.0);
-    assert_eq!(room.bytes, MAX_BYTES - 32_000);
-}
-
-/// A file counts once for each place that names it, as the app counts it. A
-/// file that nothing names still counts once, for what asks for it.
-#[test]
-fn places_that_share_a_file_each_count() {
-    let buffer = r#"data: {"audio": Buffer(file: "Song.audio/a.flac")}"#;
-    let text = format!(
-        "Patch(version: 1, modules: [
-            PatchModule(id: 1, kind: \"test.data@1\", {buffer}),
-            PatchModule(id: 2, kind: \"test.data@1\", {buffer}),
-        ])"
-    );
-    let places = Places::of(Patch::from_ron(&text).unwrap());
-    let mut file = named(Path::new("/x"), "Song.audio/a.flac");
-    file.base = None;
-    assert_eq!(places.naming(&file), 2);
-    file.file = "Song.audio/b.flac".to_string();
-    assert_eq!(places.naming(&file), 1);
+    assert_eq!(with(converted, 48_000.0), Ok(()));
+    let less = Amounts {
+        converted: 191_999,
+        ..full
+    };
+    assert_eq!(with(less, 48_000.0), no_room(Limit::Rate(48_000)));
+    assert_eq!(with(less, 8_000.0), Ok(()));
 }
 
 /// A bug in the work on a file is an error, not a crash.
@@ -265,6 +252,23 @@ fn named(base: &Path, file: &str) -> AudioFile {
     }
 }
 
+/// What a look finds of the file `reference` names in `base`.
+fn look(base: &Path, reference: &str) -> Seen {
+    let text = r#"Patch(version: 1, modules: [
+        (id: 1, kind: "test.data@1", data: {"audio": Buffer(file: "S.audio/a.flac")}),
+    ])"#;
+    let mut patch = loom_patch::Patch::from_ron(text).unwrap();
+    patch.each_data(|_, _, entry| {
+        if let loom_patch::data::PatchData::Buffer(buffer) = entry {
+            buffer.file = reference.to_string();
+            buffer.base = Some(base.into());
+        }
+    });
+    let mut names = Named::default();
+    names.add(&patch);
+    names.look(&Reading::of(&names), &|| false).get(base, reference)
+}
+
 /// A patch's file is read from its folder only: never from outside it, never
 /// through a link, and never from something that is no file.
 #[test]
@@ -275,7 +279,18 @@ fn a_named_file_stays_in_its_folder() {
     write_flac(&base.join("Song.audio/a.flac"), 48_000, &[16_384; 4]);
     write_flac(&base.join("outside.flac"), 48_000, &[16_384; 4]);
     let load = load_for(slot(1, 1.0, None), 48_000.0);
-    let read = |file: &str| load_named(&named(base, file), &load).map(|_| ());
+    let good = look(base, "Song.audio/a.flac");
+    // The look and the load each have these rules, so the load is told that all is
+    // well.
+    let read = |file: &str| {
+        let loaded = load_named(&named(base, file), &good, &load).map(|_| ());
+        let seen = match look(base, file) {
+            Seen::Audio(_) => Ok(()),
+            Seen::Not { why, .. } => Err(why),
+        };
+        assert_eq!(seen, loaded, "{file}");
+        loaded
+    };
     assert_eq!(read("Song.audio/a.flac"), Ok(()));
     for bad in [
         "../outside.flac",
@@ -294,7 +309,7 @@ fn a_named_file_stays_in_its_folder() {
         base: None,
         ..named(base, "Song.audio/a.flac")
     };
-    assert_eq!(load_named(&none, &load).unwrap_err(), LoadError::NotAllowed);
+    assert_eq!(load_named(&none, &good, &load).unwrap_err(), LoadError::NotAllowed);
 
     #[cfg(unix)]
     {
@@ -444,7 +459,8 @@ fn a_chosen_file_is_encoded_at_once() {
     fs::write(folder.join("a-6-audio.1.flac"), &**loaded.encoded.unwrap()).unwrap();
     let mut file = named(dir.path(), "Song.audio/a-6-audio.1.flac");
     file.scale = loaded.buffer.source().scale();
-    let again = load_named(&file, &load).unwrap();
+    let seen = look(dir.path(), &file.file);
+    let again = load_named(&file, &seen, &load).unwrap();
     assert_eq!(again.buffer.channel(0), loaded.buffer.channel(0));
     assert!(again.encoded.is_none());
 }
@@ -462,6 +478,7 @@ fn a_load_stops_wherever_it_asks() {
     let mut file = named(dir.path(), "Song.audio/a-6-audio.1.flac");
     file.scale = chosen.buffer.source().scale();
 
+    let seen = look(dir.path(), &file.file);
     for by_name in [false, true] {
         let load = |most: usize| {
             let asked = std::cell::Cell::new(0);
@@ -471,7 +488,7 @@ fn a_load_stops_wherever_it_asks() {
                 ..load_for(slot(1, 2.0, None), 48_000.0)
             };
             let result = if by_name {
-                load_named(&file, &load)
+                load_named(&file, &seen, &load)
             } else {
                 load_chosen(&path, &load)
             };

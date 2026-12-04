@@ -61,8 +61,9 @@ fn a_file_stays_for_a_copy_of_before() {
     let text = taken(&mut app, App::copy);
 
     assert!(app.replace_with_empty_patch());
-    assert!(app.open_path(&song));
+    app.open_path(&song);
     let _ = app.send(crate::Message::Tick);
+    assert_eq!(app.session.document.file(), Some(&*song));
     let module = app.session.controller.graph().nodes().find(|(id, _)| *id == module);
     let module = module.expect("opened again").0;
     app.edit(|app| {

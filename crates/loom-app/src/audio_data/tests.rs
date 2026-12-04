@@ -11,6 +11,7 @@ use crate::files::fake;
 use crate::tests::app_args;
 use crate::ui_test::Ui;
 use crate::{Message as AppMessage, Source};
+use loom_host_desktop::audio_file::Limits;
 use loom_test::TempDir;
 use loom_ui::Effect;
 use loom_ui_core::Key;
@@ -98,6 +99,36 @@ pub(crate) fn buffer(app: &App, module: ModuleId, index: usize) -> Option<Arc<Bu
 /// The name of the step Undo would take.
 fn undo_name(app: &App) -> Option<String> {
     Some(app.session.edits.history.undo_step()?.name().to_string())
+}
+
+/// Sets how much audio the patch may hold: its length, and the memory for originals.
+pub(crate) fn hold_at_most(app: &mut App, seconds: f64, bytes: u64) {
+    let limits = &mut app.session.audio.store.limits;
+    limits.micros = (seconds * 1e6) as u64;
+    limits.originals = bytes;
+}
+
+/// How many places of the patch hold `audio`.
+fn places_of(app: &App, audio: &Buffer) -> usize {
+    let places = places_now(app);
+    let held = places
+        .iter()
+        .filter(|place| place.sound == Sound::Memory(audio.source_id()));
+    held.count()
+}
+
+/// The places of the patch with audio, in their order.
+fn places_now(app: &App) -> Vec<Place> {
+    let controller = &app.session.controller;
+    let rate = controller.config().sample_rate;
+    let store = &app.session.audio.store;
+    in_order(store.places(app.current_patch(), controller.registry(), rate))
+}
+
+/// These places, in the order of the patch.
+fn in_order(mut places: Vec<Place>) -> Vec<Place> {
+    places.sort_by(|one, other| one.place.cmp(&other.place));
+    places
 }
 
 /// The inspector's rows for a module's audio.
@@ -411,7 +442,7 @@ fn the_inspector_row_loads_audio() {
                 max_seconds: 1.0,
                 frame_length: None,
             },
-            room: Room::ALL,
+            memory: 0,
         },
         result: Err(LoadError::Stopped),
     }));
@@ -769,24 +800,20 @@ fn audio_waits_for_room_in_the_command_queue() {
     assert!(app.session.audio.is_idle());
 }
 
-/// The seconds of a patch count each place that holds audio, and its memory
-/// counts each audio once.
+/// Audio counts for each place that holds it: its length, its memory, and its file.
 #[test]
-fn a_patch_s_audio_is_counted_by_place_and_by_buffer() {
+fn a_patch_s_audio_is_counted_by_place() {
     let dir = TempDir::new("audio-usage");
     let (mut app, module) = app_with_module();
     load(&mut app, module, 0, &kick(&dir));
     let audio = buffer(&app, module, 0).unwrap();
+    let one = app.audio_count().amounts;
+    assert_eq!((one.micros, one.originals, one.places), (1_200_000, 460_800, 1));
+    assert!(one.files > 0 && one.converted == 0);
     let other = app.session.controller.add_module("test.data").unwrap();
     let held = SlotData::Buffer(Arc::clone(&audio));
     app.session.controller.set_data(other, 0, held).unwrap();
-    let mut usage = Usage::of(app.current_patch());
-    assert!((usage.seconds - 2.4).abs() < 1e-9);
-    assert_eq!(usage.room(Room::ALL).bytes, Room::ALL.bytes - audio.bytes());
-    usage.take_away(&audio);
-    assert_eq!(usage.room(Room::ALL).bytes, Room::ALL.bytes - audio.bytes());
-    usage.take_away(&audio);
-    assert_eq!(usage.room(Room::ALL), Room::ALL);
+    assert_eq!(app.audio_count().amounts, one.plus(one));
 }
 
 /// A patch with no room left refuses a file, and one in a full slot's place
@@ -794,56 +821,54 @@ fn a_patch_s_audio_is_counted_by_place_and_by_buffer() {
 #[test]
 fn a_full_patch_refuses_more_audio() {
     let dir = TempDir::new("audio-full");
-    let (app, module) = app_with_module();
-    // 30 minutes less 1 s, in a slot this test says holds that much.
-    let long = Buffer::new(vec![vec![0.0; 8_000 * 2]], 8_000.0);
-    let long = Arc::new(long);
-    let mut patch = app.current_patch();
-    let one = patch.modules.iter().find(|m| m.id == module.0).unwrap().clone();
-    for id in 100..999 {
-        let mut copy = one.clone();
-        copy.id = id;
-        copy.data.insert(
-            "audio".into(),
-            PatchData::Buffer(PatchBuffer {
-                audio: Some(Arc::clone(&long)),
-                saved: true,
-                ..PatchBuffer::default()
-            }),
-        );
-        patch.modules.push(copy);
+    let (mut app, module) = app_with_module();
+    let other = app.session.controller.add_module("test.data").unwrap();
+    app.commit();
+    load(&mut app, module, 0, &kick(&dir));
+    let bytes = app.audio_count().amounts.files;
+    let before = app.session.audio.store.limits;
+    let small = [
+        (
+            "the patch would hold more than 30 minutes of audio",
+            Limits {
+                micros: 1_200_000,
+                ..before
+            },
+        ),
+        (
+            "the patch's audio would need more than 1 GB of memory",
+            Limits {
+                originals: 460_800,
+                ..before
+            },
+        ),
+        (
+            "the patch would hold more than 512 MB of audio",
+            Limits { files: bytes, ..before },
+        ),
+        (
+            "the patch would have audio in more than 4,096 places",
+            Limits { places: 1, ..before },
+        ),
+    ];
+    for (why, limits) in small {
+        app.session.audio.store.limits = limits;
+        load(&mut app, other, 0, &kick(&dir));
+        assert_eq!(app.alerts.status(), format!("Could not load kick.wav: {why}"));
+        assert_eq!(buffer(&app, other, 0), None);
+        load(&mut app, module, 0, &kick(&dir));
+        assert!(app.alerts.status().starts_with("Loaded"), "{}", app.alerts.status());
     }
-    let usage = Usage::of(patch);
-    let room = usage.room(Room::ALL);
-    assert!((room.seconds - 2.0).abs() < 1e-6);
-    let load = Load {
-        limits: BufferSpec {
-            channels: 2,
-            max_seconds: 10.0,
-            frame_length: None,
-        },
-        sample_rate: 48_000.0,
-        room,
-        slots: 2,
-        slices: Vec::new(),
-        stop: &|| false,
-    };
-    let refused = audio_file::load_chosen(&kick(&dir), &load).unwrap_err();
-    assert_eq!(refused, LoadError::PatchFull);
-    assert!(audio_file::load_chosen(&kick(&dir), &Load { slots: 1, ..load }).is_ok());
 }
 
-/// A patch filled up to its limit saves and opens whole, and takes no more.
+/// A patch filled up to its limit saves and opens whole, and takes no more. With less
+/// room it does not open, and the open patch stays.
 #[test]
 fn a_patch_saved_at_its_limit_opens_whole() {
     let dir = TempDir::new("audio-at-limit");
     let path = dir.join("Full.ron");
-    let most = Room {
-        seconds: 2.4,
-        bytes: 2 * 57_600 * 2 * 4,
-    };
     let mut app = app();
-    app.session.audio.most = most;
+    hold_at_most(&mut app, 2.4, 2 * 460_800);
     let modules: Vec<ModuleId> = (0..3)
         .map(|_| app.session.controller.add_module("test.data").unwrap())
         .collect();
@@ -856,47 +881,61 @@ fn a_patch_saved_at_its_limit_opens_whole() {
         "Could not load kick.wav: the patch would hold more than 30 minutes of audio"
     );
     assert!(app.write_to(path.clone()), "{}", app.alerts.status());
+    let files = app.audio_count().amounts.files;
+    app.session.audio.store.limits.files = files;
     let frames = |app: &App| -> Vec<Option<usize>> {
         let frames = |&module: &ModuleId| Some(buffer(app, module, 0)?.frames());
         modules.iter().map(frames).collect()
     };
+    let limits = app.session.audio.store.limits;
     let mut opened = self::app();
-    opened.replace(Source::File(&path));
-    opened.session.audio.most = most;
+    opened.session.audio.store.limits = limits;
+    opened.open_path(&path);
     let _ = opened.send(AppMessage::Tick);
     assert_eq!(frames(&opened), [Some(57_600), Some(57_600), None]);
     let warned = opened.alerts.severity() == crate::alerts::Severity::Warning;
     assert!(!warned, "{}", opened.alerts.status());
-    // With less room, what does not fit is not loaded and keeps its name.
-    let mut opened = self::app();
-    opened.replace(Source::File(&path));
-    opened.session.audio.most.seconds = 2.3;
-    let _ = opened.send(AppMessage::Tick);
-    assert_eq!(frames(&opened), [Some(57_600), None, None]);
-    let full = "(the patch would hold more than 30 minutes of audio)";
-    let status = opened.alerts.status().to_string();
-    assert!(
-        status.contains("Audio not loaded for ") && status.ends_with(full),
-        "{status}"
-    );
-    let row = rows(&mut opened, modules[1])[0].0.clone();
-    assert!(row.starts_with("Not loaded: a-"), "{row}");
-    assert!(opened.save());
-    let text = std::fs::read_to_string(&path).unwrap();
-    assert_eq!(text.matches("Full.audio/").count(), 2, "{text}");
-    // An edit that frees no room tries nothing again. One that does loads it.
-    opened.session.controller.add_module("test.data").unwrap();
-    opened.commit();
-    assert!(held_work(&mut opened, AppMessage::Tick).is_empty());
-    opened.edit(|app| {
-        app.delete_modules(&[modules[0].0]);
-    });
-    let _ = opened.send(AppMessage::Tick);
-    assert_eq!(frames(&opened), [None, Some(57_600), None]);
+    assert_eq!(opened.audio_count(), app.audio_count());
+    let small = [
+        (
+            "it holds more than 30 minutes of audio",
+            Limits {
+                micros: 2_399_999,
+                ..limits
+            },
+        ),
+        (
+            "its audio needs more than 1 GB of memory",
+            Limits {
+                originals: limits.originals - 1,
+                ..limits
+            },
+        ),
+        (
+            "it holds more than 512 MB of audio",
+            Limits {
+                files: files - 1,
+                ..limits
+            },
+        ),
+        ("it has audio in more than 4,096 places", Limits { places: 1, ..limits }),
+    ];
+    for (why, limits) in small {
+        let mut refused = self::app();
+        refused.session.audio.store.limits = limits;
+        refused.open_path(&path);
+        let _ = refused.send(AppMessage::Tick);
+        assert_eq!(refused.session.document.file(), None);
+        let said = refused.alerts.status();
+        assert_eq!(
+            said,
+            format!("Could not open \"Full.ron\": {why}. The current patch is unchanged.")
+        );
+    }
 }
 
 /// A patch at `name` in `dir`, whose module 6 has 1.2 s of audio.
-fn saved_song(dir: &Path, name: &str) -> PathBuf {
+pub(crate) fn saved_song(dir: &Path, name: &str) -> PathBuf {
     let path = dir.join(name);
     let mut app = app();
     app.session
@@ -929,7 +968,7 @@ pub(crate) const SAMPLER: &str = r#"Patch(version: 1, metadata: Metadata(name: "
 pub(crate) fn app_with_library(patch: &str, library: &Path) -> App {
     let file = library.join("Host.ron");
     std::fs::write(&file, patch).unwrap();
-    let loaded = crate::Loaded::read(
+    let loaded = crate::Loaded::read_now(
         loom_core::EngineConfig::default(),
         true,
         Source::File(&file),

@@ -91,6 +91,28 @@ fn a_converted_buffer_fits_the_slot() {
     assert_eq!(buffer.misfit(&limits(1, None)), None);
 }
 
+/// The length of what is made is known before it is made, and so is what a slot keeps.
+#[test]
+fn the_length_is_known_before() {
+    for frames in [1, 255, 256, 4_801, 48_000, 48_001] {
+        let long = source(vec![0.5; frames]);
+        for limits in [limits(1, None), limits(1, Some(256))] {
+            let kept = limits.kept_frames(frames, 48_000.0);
+            for rate in [8_000.0, 22_050.5, 44_100.0, 48_000.0, 96_000.0] {
+                let made = Buffer::converted_frames(kept, 48_000.0, &limits, rate);
+                if kept == 0 {
+                    continue;
+                }
+                let buffer = Buffer::convert(Arc::clone(&long), &limits, rate, &|| false).unwrap();
+                assert_eq!(buffer.source().frames(), kept, "{frames} at {rate}");
+                assert_eq!(buffer.frames(), made.unwrap_or(kept), "{frames} at {rate}");
+                let extra = made.map_or(0, |made| made * 4);
+                assert_eq!(buffer.bytes(), kept * 4 + extra, "{frames} at {rate}");
+            }
+        }
+    }
+}
+
 /// Audio longer than its slot is cut at its own rate, so it fits whatever the
 /// engine's rate is, also when nothing is converted.
 #[test]

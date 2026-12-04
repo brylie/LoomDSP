@@ -4,12 +4,13 @@
 //! done. The hierarchy does the bookkeeping (`loom_patch::Hierarchy`);
 //! here each gesture is one undo step with a status text.
 
-use crate::whole_audio::{CheckedLibrary, Request};
+use crate::opening::ReadFile;
+use crate::whole_audio::Request;
 use crate::{App, Message, browser, whole_audio};
 use loom_core::{ModuleId, RoleDescriptor};
-use loom_host_desktop::audio_file::WholeAudio;
+use loom_host_desktop::opening::{Added, ReadPatch};
 use loom_patch::data::name;
-use loom_patch::{LoadWarning, PartKey, Patch, hierarchy};
+use loom_patch::{Library, LoadWarning, PartKey, Patch, hierarchy};
 use serde::Serialize;
 
 /// The inspector's Part choice that empties the slot, and names an empty
@@ -295,13 +296,6 @@ impl App {
     /// menu: the slot tile `slot` takes the part `to`, as one undo step,
     /// with a 10 ms crossfade (sub-patches.md, Slots: Swap).
     pub(crate) fn swap_slot(&mut self, slot: u32, to: SwapTarget) {
-        self.swap_slot_checked(slot, to, None);
-    }
-
-    /// [`App::swap_slot`], with what a check found of the audio that a library
-    /// part links. Without one it waits for that first, when there is any
-    /// (module-data.md, Whole files).
-    pub(crate) fn swap_slot_checked(&mut self, slot: u32, to: SwapTarget, found: Option<WholeAudio>) {
         self.close_slider_gesture();
         if self.session.edits.gesture_open() {
             return;
@@ -309,56 +303,63 @@ impl App {
         let Some(name) = self.session.hierarchy.tile_name(ModuleId(slot)) else {
             return;
         };
+        let SwapTarget::Library(part) = to else {
+            self.swap_slot_to(slot, &to, None);
+            return;
+        };
         let name = name::shown(&name);
-        // A part that waits for the slot is older than this one, also when this one
-        // cannot be read.
-        let newer = match &to {
-            SwapTarget::Library(part) => Some(part.as_str()),
-            _ => None,
+        let crate::settings::RigLibrary::Folder(folder) = self.rig.library() else {
+            self.alerts
+                .warn(format!("Cannot swap {name}: there is no library folder"));
+            return;
         };
-        self.checks.drop_swap(slot, newer, whole_audio::CHOSEN);
-        let mut notes = Vec::new();
-        let file = match &to {
-            SwapTarget::Library(path) => match self.rig.library() {
-                crate::settings::RigLibrary::Folder(folder) => {
-                    use loom_patch::Library;
-                    match folder.read(path) {
-                        Ok(mut file) => {
-                            let registry = self.session.controller.registry().clone();
-                            let library = CheckedLibrary::new(self.rig.library(), found);
-                            notes = file.refresh_linked(&library, &registry);
-                            if library.needs_check()
-                                && let Some(file) = folder.file(path)
-                            {
-                                let Some(role) = self.session.hierarchy.slot(ModuleId(slot)) else {
-                                    return;
-                                };
-                                self.wait_for_check(Request::Swap {
-                                    slot,
-                                    role: role.role.id,
-                                    part: path.clone(),
-                                    file,
-                                });
-                                return;
-                            }
-                            notes.extend(LoadWarning::data(file.fit_data(&registry), false));
-                            Some(file)
-                        }
-                        Err(e) => {
-                            self.alerts
-                                .warn(format!("Cannot swap {name}: {} {e:?}", name::shown(path)));
-                            return;
-                        }
-                    }
-                }
-                crate::settings::RigLibrary::None => {
-                    self.alerts
-                        .warn(format!("Cannot swap {name}: there is no library folder"));
-                    return;
-                }
-            },
-            _ => None,
+        let patch = match folder.read(&part) {
+            Ok(patch) => patch,
+            Err(e) => {
+                self.alerts
+                    .warn(format!("Cannot swap {name}: {} {e:?}", name::shown(&part)));
+                return;
+            }
         };
+        let (Some(file), Some(of)) = (folder.file(&part), self.session.hierarchy.slot(ModuleId(slot))) else {
+            return;
+        };
+        let read = ReadFile {
+            patch: ReadPatch::of_file(patch, &file, Some(&folder)),
+            stamp: None,
+        };
+        let role = of.role.id;
+        let request = Request::Swap { slot, role, part, file };
+        // One that names audio waits for a look at it (module-data.md, The look).
+        self.add_read(request, read);
+    }
+
+    /// Puts the library part `part` into the slot tile `slot`, as it was read.
+    pub(crate) fn swap_added(&mut self, slot: u32, part: String, added: Added) {
+        if let Some(limit) = self.added_audio_past(added.amounts) {
+            let name = self.session.hierarchy.tile_name(ModuleId(slot)).unwrap_or_default();
+            self.alerts.warn(format!("Cannot swap {}: {limit}", name::shown(&name)));
+            return;
+        }
+        self.session.audio.store.looks.add(&added.looks);
+        self.swap_slot_to(slot, &SwapTarget::Library(part), Some((added.patch, added.notes)));
+    }
+
+    /// The slot tile `slot` takes the part `to`, which is `read` from the library, with
+    /// what reading it said.
+    fn swap_slot_to(&mut self, slot: u32, to: &SwapTarget, read: Option<(Patch, Vec<LoadWarning>)>) {
+        let Some(name) = self.session.hierarchy.tile_name(ModuleId(slot)) else {
+            return;
+        };
+        let name = name::shown(&name);
+        let (mut file, mut notes) = match read {
+            Some((file, notes)) => (Some(file), notes),
+            None => (None, Vec::new()),
+        };
+        if let Some(file) = &mut file {
+            let issues = file.fit_data(self.session.controller.registry());
+            notes.extend(LoadWarning::data(issues, false));
+        }
         let adds = file.as_ref().map_or(0, loom_patch::Patch::data_len);
         if let Some(why) = self.data_refusal(adds) {
             self.alerts.warn(format!("Cannot swap {name}: {why}"));
@@ -368,13 +369,13 @@ impl App {
         // refused swap leaves nothing half done (sub-patches.md, How a swap
         // crossfades, point 5).
         self.finish_all_fades();
-        if to == SwapTarget::Empty {
+        if *to == SwapTarget::Empty {
             self.remove_part(slot, &name);
             return;
         }
         self.session.step_name = Some(format!("swap {name}"));
         self.edit(|app| {
-            let result = app.swap_now(slot, &to, file.as_ref());
+            let result = app.swap_now(slot, to, file.as_ref());
             match result {
                 Ok(swapped) => {
                     notes.extend(swapped.notes);

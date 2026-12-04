@@ -3,7 +3,7 @@ use crate::Message as AppMessage;
 use crate::audio_data::tests::{
     SAMPLER, app_with_library, buffer, kick, load, sampler, sampler_host, spoken, write_wav,
 };
-use crate::dialogs::fake::hold_work;
+use crate::dialogs::fake::{held_work, hold_work};
 use crate::files::fake;
 use crate::question::{Answer, Message as QuestionMessage};
 use crate::terminal;
@@ -47,6 +47,29 @@ pub(crate) fn empty_app(dir: &TempDir) -> App {
 fn open(app: &mut App, dir: &TempDir) {
     app.after_discard(AfterDiscard::OpenPath(dir.join("Linked.ron")));
     let _ = app.send(AppMessage::Tick);
+    look(app);
+}
+
+/// Runs the looks that started and are held, so what waits is now for its check.
+fn look(app: &mut App) {
+    while app.checks.waiting().any(|waiting| waiting.looks()) {
+        assert!(app.run_held_work(held_work() - 1), "the look is the newest work");
+    }
+}
+
+/// What tells the check of `waiting` to stop.
+fn stop_of(waiting: Option<&Waiting>) -> Arc<AtomicBool> {
+    match &waiting.expect("it waits").stage {
+        Stage::Check { stop, .. } => Arc::clone(stop),
+        _ => panic!("no check runs"),
+    }
+}
+
+impl Waiting {
+    /// Whether its look runs.
+    fn looks(&self) -> bool {
+        matches!(self.stage, Stage::Look { running: Some(_), .. })
+    }
 }
 
 /// Whether `Linked.ron` is the open patch.
@@ -64,6 +87,7 @@ fn edit(app: &mut App) {
 fn answer(app: &mut App, answer: Answer) {
     assert!(app.overlays.question.is_some());
     let _ = app.send(AppMessage::Question(QuestionMessage::Answer(answer)));
+    look(app);
 }
 
 /// The item `Outer`, as the browser lists it.
@@ -80,6 +104,7 @@ fn outer(dir: &TempDir) -> browser::LibraryItem {
 fn insert(app: &mut App, dir: &TempDir) {
     app.insert_library_item(&outer(dir), false, BrowserPlacement::Pointer(Point::new(0.0, 0.0)));
     let _ = app.send(AppMessage::Tick);
+    look(app);
 }
 
 /// How many tiles a level has.
@@ -135,6 +160,7 @@ fn a_patch_at_the_start_waits_for_the_check() {
     let mut app = App::new(args);
     assert!(!is_open(&app, &dir));
     let _ = app.send(AppMessage::Tick);
+    look(&mut app);
     assert_eq!(held.len(), 1);
     assert!(app.run_held_work(0));
     assert!(is_open(&app, &dir), "{}", app.alerts.status());
@@ -252,9 +278,10 @@ fn what_is_newer_takes_its_place() {
     let mut app = empty_app(&dir);
     let held = hold_work();
     open(&mut app, &dir);
-    let stop = Arc::clone(&app.checks.open.as_ref().unwrap().stop);
+    let stop = stop_of(app.checks.open.as_ref());
     app.after_discard(AfterDiscard::OpenPath(dir.join("Outer.ron")));
     let _ = app.send(AppMessage::Tick);
+    look(&mut app);
     assert!(stop.load(Ordering::Relaxed));
     assert_eq!(held.len(), 2);
     assert_eq!(
@@ -269,7 +296,7 @@ fn what_is_newer_takes_its_place() {
     for next in [AfterDiscard::New, AfterDiscard::Close] {
         let mut app = empty_app(&dir);
         open(&mut app, &dir);
-        let stop = Arc::clone(&app.checks.open.as_ref().unwrap().stop);
+        let stop = stop_of(app.checks.open.as_ref());
         app.after_discard(next);
         let _ = app.send(AppMessage::Tick);
         assert!(stop.load(Ordering::Relaxed));
@@ -304,6 +331,7 @@ fn a_check_that_does_not_end_is_not_waited_for() {
     ui.app_mut()
         .after_discard(AfterDiscard::OpenPath(dir.join("Linked.ron")));
     ui.deliver(AppMessage::Tick);
+    assert!(ui.run_held_work(0), "the look");
     assert_eq!(held.len(), 1);
     ui.wake_after(Duration::from_millis(29_900));
     assert!(!is_open(ui.app(), &dir));
@@ -323,6 +351,7 @@ fn a_check_that_does_not_end_is_not_waited_for() {
     let held = hold_work();
     insert(ui.app_mut(), &dir);
     ui.deliver(AppMessage::Tick);
+    assert_eq!(held.len(), 1, "its check");
     assert_eq!(tiles(ui.app(), &ModulePath::root()), 0);
     ui.wake_after(Duration::from_millis(30_100));
     assert_eq!(tiles(ui.app(), &ModulePath::root()), 1);
@@ -542,10 +571,7 @@ fn a_part_waits_for_the_check_and_a_drag() {
     for gone in [false, true] {
         let (_dir, mut app) = slot_library("whole-swap");
         let held = hold_work();
-        let _ = app.send(AppMessage::SwapSlot {
-            slot: 9,
-            to: SwapTarget::Library("Part.ron".to_string()),
-        });
+        swap(&mut app, part("Part"));
         assert_eq!(app.alerts.status(), "Checking Part");
         assert_eq!(held.len(), 1);
         if gone {
@@ -784,6 +810,7 @@ fn a_bad_stored_copy_waits_for_the_check() {
             let mut app = App::new(args);
             assert_eq!(app.alerts.status(), "Checking Linked.ron");
             let _ = app.send(AppMessage::Tick);
+            look(&mut app);
             app
         } else {
             let mut app = empty_app(&dir);
@@ -830,6 +857,7 @@ fn the_warnings_of_the_start_stay() {
     let warned = app.alerts.status().to_string();
     let at = warned.find("Not recording").expect("the warning");
     let _ = app.send(AppMessage::Tick);
+    look(&mut app);
     assert!(app.run_held_work(0));
     assert!(is_open(&app, &dir), "{}", app.alerts.status());
     assert!(app.alerts.status().contains(&warned[at..]), "{}", app.alerts.status());
@@ -840,6 +868,7 @@ fn the_warnings_of_the_start_stay() {
 /// Chooses a part for the slot.
 fn swap(app: &mut App, to: SwapTarget) {
     let _ = app.send(AppMessage::SwapSlot { slot: 9, to });
+    look(app);
 }
 
 /// The library part `name`.
@@ -929,6 +958,7 @@ fn items_wait_in_order() {
     };
     app.insert_library_item(&second, true, BrowserPlacement::Pointer(Point::new(0.0, 0.0)));
     let _ = app.send(AppMessage::Tick);
+    look(&mut app);
     assert_eq!(held.len(), 3, "none is dropped");
     assert!(app.checks.open_waits());
 
@@ -1019,22 +1049,27 @@ fn what_was_found_is_used_once() {
     open(&mut app, &dir);
     edit(&mut app);
     assert!(app.run_held_work(0));
-    assert!(app.checks.found.is_some(), "the question");
+    assert!(app.checks.opening.is_some(), "the question");
     answer(&mut app, Answer::DontSave);
     assert!(is_open(&app, &dir));
-    assert!(app.checks.found.is_none());
+    assert!(app.checks.opening.is_none());
     while app.run_held_work(0) {}
 
     open(&mut app, &dir);
     edit(&mut app);
     assert!(app.run_held_work(0));
-    assert!(app.checks.found.is_some());
+    assert!(app.checks.opening.is_some());
     app.after_discard(AfterDiscard::OpenDialog);
-    assert!(app.checks.found.is_none(), "another question");
+    assert!(app.checks.opening.is_none(), "another question");
     answer(&mut app, Answer::Cancel);
-    app.checks.found = Some((dir.join("Linked.ron"), WholeAudio::default(), app.checks.saves));
+    open(&mut app, &dir);
+    answer(&mut app, Answer::DontSave);
+    edit(&mut app);
+    assert!(app.run_held_work(0));
+    assert!(app.checks.opening.is_some());
+    let _ = app.send(AppMessage::Question(QuestionMessage::Answer(Answer::Cancel)));
     insert(&mut app, &dir);
-    assert!(app.checks.found.is_none(), "another check");
+    assert!(app.checks.opening.is_none(), "another check");
     drop(held);
 }
 
@@ -1061,3 +1096,5 @@ fn a_long_name_of_an_item_is_cut() {
     );
     assert!(status.chars().count() < 200, "{}", status.chars().count());
 }
+
+mod looking;

@@ -6,7 +6,7 @@
 
 use crate::DataIssue;
 use crate::PanelRepair;
-use crate::data::name::{shown, visible};
+use crate::data::name::{quoted, shown, visible};
 use loom_core::ParamRange;
 use std::fmt;
 
@@ -138,6 +138,12 @@ pub enum LoadWarning {
         path: String,
         /// Why the file does not load.
         reason: String,
+    },
+    /// A linked sub-patch's library file has more audio than the patch has room
+    /// for, so its stored copy is used.
+    LibraryTooMuchAudio {
+        /// The sub-patch's name.
+        name: String,
     },
     /// A refreshed library file no longer has a port or an exposed
     /// parameter the patch used, so what named it was removed
@@ -362,6 +368,11 @@ impl fmt::Display for Text<'_> {
                     "{name}: the library file \"{path}\" does not load ({reason}), so its stored copy is used."
                 )
             }
+            Warning::LibraryTooMuchAudio { name } => write!(
+                f,
+                "{} in the library now has too much audio for this patch, so the patch keeps its own copy.",
+                quoted(name)
+            ),
             Warning::LinkDropped { name, item, what } => {
                 let (name, item) = (shown(name), shown(item));
                 write!(

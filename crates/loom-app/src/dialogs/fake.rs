@@ -32,8 +32,13 @@ pub(crate) struct HeldWork(());
 impl HeldWork {
     /// How many pieces of work wait.
     pub(crate) fn len(&self) -> usize {
-        HELD_WORK.with(|held| held.borrow().as_ref().map_or(0, VecDeque::len))
+        held_work()
     }
+}
+
+/// How many pieces of work wait ([`hold_work`]).
+pub(crate) fn held_work() -> usize {
+    HELD_WORK.with(|held| held.borrow().as_ref().map_or(0, VecDeque::len))
 }
 
 impl Drop for HeldWork {

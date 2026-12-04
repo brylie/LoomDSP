@@ -1,5 +1,6 @@
 use super::*;
-use crate::audio_file::{Load, Room, load_all, load_named, pending};
+use crate::audio_file::{Amounts, Limit, Limits, Load, Named, Reading, load_named, pending};
+use crate::opening::ReadPatch;
 use crate::patch_file::load;
 use loom_core::{EngineConfig, EngineParts, ModuleId, OutputSafety, Registry, Scale, SlotData};
 use loom_patch::data::Refusal;
@@ -103,11 +104,15 @@ fn names(folder: &Path) -> Vec<String> {
 
 /// The patch at `path` in an engine, with its audio, and what was said.
 fn open(path: &Path) -> (EngineParts, Vec<String>) {
-    let mut opened = load(path)
-        .unwrap()
-        .prepare(registry(), EngineConfig::default(), None)
-        .unwrap();
-    let texts = load_all(&mut opened.parts.controller, opened.patch);
+    open_with(path, EngineConfig::default())
+}
+
+/// [`open`], with an engine of `config`.
+fn open_with(path: &Path, config: EngineConfig) -> (EngineParts, Vec<String>) {
+    let looked = ReadPatch::file(path, None).unwrap().look_now();
+    let opening = looked.open_now(&registry(), config.sample_rate).unwrap();
+    let (mut opened, store) = opening.prepare(registry(), config).unwrap();
+    let texts = store.load_all(&mut opened.parts.controller, &opened.hierarchy);
     (opened.parts, texts)
 }
 
@@ -123,6 +128,9 @@ fn samples(parts: &EngineParts, id: u32) -> Vec<f32> {
 fn open_in(store: &mut AudioStore, path: &Path) -> Patch {
     let mut patch = load(path).unwrap();
     store.opened(&patch, path);
+    let mut names = Named::default();
+    names.add(&patch);
+    store.looks.add(&names.look(&Reading::of(&names), &|| false));
     patch.each_data(|_, _, entry| {
         let PatchData::Buffer(buffer) = entry else { return };
         let file = loom_core::AudioFile {
@@ -139,12 +147,11 @@ fn open_in(store: &mut AudioStore, path: &Path) -> Patch {
                 frame_length: None,
             },
             sample_rate: 48_000.0,
-            room: Room::ALL,
-            slots: 1,
+            room: Amounts::ALL,
             slices: Vec::new(),
             stop: &|| false,
         };
-        if let Ok(loaded) = load_named(&file, &load) {
+        if let Ok(loaded) = load_named(&file, &store.looks.of(&file), &load) {
             store.loaded(&loaded.buffer, &loaded.path, loaded.stamp, loaded.digest);
             buffer.audio = Some(loaded.buffer);
         }
@@ -183,57 +190,36 @@ fn audio_comes_back_bit_for_bit() {
     assert!(!dir.path().join("Plain.audio").exists());
 }
 
-/// Exactly 30 minutes of audio saves and loads again, every file of it, and
-/// nothing more fits.
+/// A patch with exactly the most audio saves and opens whole. With one frame more it
+/// does not open.
 #[test]
-fn thirty_minutes_come_back_whole() {
+fn a_full_patch_comes_back_whole() {
     let (_dir, path) = home("Full.ron");
-    let length = 8_000 * 600;
+    let length = 16_000;
     let buffer = Arc::new(Buffer::new(vec![vec![0.25; length]], 8_000.0));
-    let saved = patch(
-        "modules: [(id: 1, kind: \"test.data@1\"), (id: 2, kind: \"test.data@1\"), (id: 3, kind: \"test.data@1\")]",
-        &[(1, &buffer), (2, &buffer), (3, &buffer)],
-    );
+    let text =
+        "modules: [(id: 1, kind: \"test.data@1\"), (id: 2, kind: \"test.data@1\"), (id: 3, kind: \"test.data@1\")]";
+    let saved = patch(text, &[(1, &buffer), (2, &buffer), (3, &buffer)]);
     save(&mut AudioStore::default(), &saved, &path);
-    let mut room = Room::ALL;
-    let load_next = |buffer: &loom_patch::data::PatchBuffer, room: Room| {
-        let file = loom_core::AudioFile {
-            file: buffer.file.clone(),
-            frame_length: None,
-            slices: Vec::new(),
-            scale: buffer.scale,
-            base: buffer.base.clone(),
-        };
-        let limits = loom_core::BufferSpec {
-            channels: 1,
-            max_seconds: 600.0,
-            frame_length: None,
-        };
-        let load = Load {
-            limits,
-            sample_rate: 8_000.0,
-            room,
-            slots: 1,
-            slices: Vec::new(),
-            stop: &|| false,
-        };
-        load_named(&file, &load).map(|loaded| loaded.buffer)
+    let decide = |micros: u64| {
+        let mut read = ReadPatch::file(&path, None).unwrap();
+        read.limits.micros = micros;
+        read.look_now().open_now(&registry(), 8_000.0)
     };
-    let mut opened = load(&path).unwrap();
-    let mut count = 0;
-    let mut last = None;
-    opened.each_data(|_, _, entry| {
-        let PatchData::Buffer(buffer) = entry else { return };
-        let loaded = load_next(buffer, room).unwrap();
-        assert_eq!(loaded.frames(), length);
-        room.take(&loaded, 1);
-        count += 1;
-        last = Some(buffer.clone());
-    });
-    assert_eq!(count, 3);
-    assert!(room.seconds.abs() < 1e-6, "{room:?}");
-    let refused = load_next(&last.unwrap(), room).unwrap_err();
-    assert_eq!(refused, LoadError::PatchFull);
+    assert_eq!(Limits::PATCH.micros, 30 * 60 * 1_000_000);
+    assert_eq!(decide(5_999_999).map(drop), Err(Limit::Length));
+    let config = EngineConfig::with_sample_rate(8_000.0);
+    let (mut opened, store) = decide(6_000_000).unwrap().prepare(registry(), config).unwrap();
+    let texts = store.load_all(&mut opened.parts.controller, &opened.hierarchy);
+    assert!(texts.is_empty(), "{texts:?}");
+    for id in 1..=3 {
+        assert_eq!(samples(&opened.parts, id).len(), length);
+    }
+    let more = Arc::new(Buffer::new(vec![vec![0.25; length - 1]], 8_000.0));
+    let saved = patch(text, &[(1, &buffer), (2, &buffer), (3, &more)]);
+    save(&mut AudioStore::default(), &saved, &path);
+    assert_eq!(decide(5_999_875).map(drop), Ok(()));
+    assert_eq!(decide(5_999_874).map(drop), Err(Limit::Length));
 }
 
 /// Audio is written at the rate it was loaded at, not the engine's, so a save
@@ -425,6 +411,35 @@ fn a_failed_save_changes_nothing() {
     assert_eq!(names(&folder), ["a-6-audio.2.flac"]);
 }
 
+/// A save whose new files would be larger than those of one patch fails, and
+/// leaves every file as it was. The next save that fits works.
+#[test]
+fn a_save_past_the_limit_changes_nothing() {
+    let (dir, path) = home("Song.ron");
+    let folder = dir.path().join("Song.audio");
+    let mut store = AudioStore::default();
+    store.limits.files = 1;
+    let refused = store.save(song(&audio(0.1)), &path, Purpose::Save, write(&path));
+    assert!(matches!(refused, Err(PatchFileError::AudioTooLarge)));
+    assert!(!path.exists() && !folder.exists());
+
+    store.limits = Limits::default();
+    let first = audio(0.1);
+    save(&mut store, &song(&first), &path);
+    let saved = fs::read_to_string(&path).unwrap();
+    store.limits.files = 1;
+    let refused = store.save(song(&audio(0.9)), &path, Purpose::Save, write(&path));
+    assert!(matches!(refused, Err(PatchFileError::AudioTooLarge)));
+    assert_eq!(names(&folder), ["a-6-audio.1.flac"]);
+    assert_eq!(fs::read_to_string(&path).unwrap(), saved);
+    assert_eq!(samples(&open(&path).0, 6), first.channel(0));
+
+    store.limits = Limits::default();
+    let changed = audio(0.9);
+    save(&mut store, &song(&changed), &path);
+    assert_eq!(samples(&open(&path).0, 6), changed.channel(0));
+}
+
 /// A renamed patch still finds its audio, and its first save gives it a folder
 /// of its own. The old folder is left as it was. Save As does the same.
 #[test]
@@ -593,7 +608,7 @@ fn each_reason_is_the_real_one() {
     let full = LeftReason::Unwritten(AudioProblem::System(io::ErrorKind::StorageFull));
     for (reason, text) in [
         (LeftReason::TooLarge, "it is larger than 512 MB"),
-        (LeftReason::TooMuch, "this save would copy more than 1 GB"),
+        (LeftReason::TooMuch, "this save would copy more than 512 MB"),
         (LeftReason::Unnamed, "this version cannot rename it"),
         (full, "the disk is full"),
         (LeftReason::Unreadable(LoadError::NotAllowed), "it is not a plain file"),
@@ -1067,6 +1082,30 @@ fn a_recovery_copy_does_without() {
     delete_all(&path).unwrap();
 }
 
+/// A recovery copy never fails for its audio: it does without what would go past
+/// the limit of one patch, and has the rest.
+#[test]
+fn a_recovery_copy_does_without_what_goes_past_the_limit() {
+    let (dir, path) = home("patch.ron");
+    let folder = dir.path().join("patch.audio");
+    let first = audio(0.1);
+    let mut store = AudioStore::default();
+    let both = |store: &mut AudioStore| {
+        let modules = r#"modules: [(id: 6, kind: "test.data@1"), (id: 7, kind: "test.data@1")]"#;
+        let two = patch(modules, &[(6, &first), (7, &audio(0.9))]);
+        store.save(two, &path, Purpose::Recovery, write(&path)).unwrap()
+    };
+    assert_eq!(both(&mut store).unwritten, Vec::<String>::new());
+    let size = fs::metadata(folder.join("a-6-audio.1.flac")).unwrap().len();
+    delete_all(&path).unwrap();
+
+    let mut store = AudioStore::default();
+    store.limits.files = size;
+    assert_eq!(both(&mut store).unwritten, ["patch.audio/a-7-audio.0.flac"]);
+    assert_eq!(names(&folder), ["a-6-audio.1.flac"]);
+    assert!(path.exists());
+}
+
 /// A slot that is never saved has no file, and a name that is not allowed is
 /// never written.
 #[test]
@@ -1111,17 +1150,18 @@ fn the_engine_plays_what_was_saved() {
         output_safety: OutputSafety::Off,
         ..EngineConfig::default()
     };
-    let mut opened = load(&path).unwrap().prepare(registry(), config, None).unwrap();
+    let opened = load(&path).unwrap().prepare(registry(), config, None).unwrap();
     assert_eq!(pending(opened.parts.controller.graph()).len(), 1);
-    assert!(load_all(&mut opened.parts.controller, opened.patch).is_empty());
-    assert!(pending(opened.parts.controller.graph()).is_empty());
+    let (mut parts, texts) = open_with(&path, config);
+    assert!(texts.is_empty());
+    assert!(pending(parts.controller.graph()).is_empty());
     let (mut left, mut right) = ([0.0; 2_048], [0.0; 2_048]);
     for _ in 0..2 {
-        opened.parts.engine.process(&mut left, &mut right);
+        parts.engine.process(&mut left, &mut right);
     }
     // At position 0 the test module plays the first sample.
     assert_eq!(left[2_047], buffer.channel(0)[0]);
-    let value = opened.parts.controller.graph().node(ModuleId(6)).unwrap().data(0);
+    let value = parts.controller.graph().node(ModuleId(6)).unwrap().data(0);
     assert!(matches!(value, Some(SlotData::Buffer(_))));
 }
 
@@ -1250,6 +1290,30 @@ fn a_file_that_changed_is_not_copied() {
         let (bits, steps) = flac(&folder.join("a-6-audio.1.flac"));
         assert_eq!((bits, steps), (16, vec![vec![1, -2, 4]]));
     }
+}
+
+/// Audio that was counted by a file which is gone is encoded again. When the new file
+/// is larger than what the patch may have, the save fails, and nothing is left.
+#[test]
+fn a_lost_file_that_comes_out_too_large_fails_the_save() {
+    let (dir, path) = home("Song.ron");
+    let mut store = AudioStore::default();
+    let (opened, file, _) = opened_song(&mut store, &path, &[256, -512, 1024]);
+    fs::remove_file(&file).unwrap();
+    let copy = dir.path().join("Copy.ron");
+    save(&mut store, &opened, &copy);
+    let size = fs::metadata(dir.path().join("Copy.audio/a-6-audio.1.flac"))
+        .unwrap()
+        .len();
+
+    store.limits.files = size - 1;
+    let refused = store.save(opened.clone(), &path, Purpose::Save, write(&path));
+    assert!(matches!(refused, Err(PatchFileError::AudioTooLarge)), "{refused:?}");
+    assert!(!file.exists());
+    let other = dir.path().join("Other.ron");
+    let refused = store.save(opened, &other, Purpose::Save, write(&other));
+    assert!(matches!(refused, Err(PatchFileError::AudioTooLarge)), "{refused:?}");
+    assert!(!other.exists() && !dir.path().join("Other.audio").exists());
 }
 
 /// A file of which the slot keeps a part is encoded by Save As. A save to the

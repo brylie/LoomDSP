@@ -29,6 +29,7 @@ pub mod durable;
 mod midi_clock;
 mod midi_inputs;
 pub use midi_inputs::InputRegistry;
+pub mod opening;
 pub mod patch_file;
 mod record;
 mod stepped;

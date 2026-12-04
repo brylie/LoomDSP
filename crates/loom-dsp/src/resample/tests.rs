@@ -122,6 +122,25 @@ fn any_split_gives_the_same_samples() {
     }
 }
 
+/// The length that is known without a resampler is the length a resampler has.
+#[test]
+fn the_length_is_known_without_a_resampler() {
+    let rates = [8_000.0, 11_025.0, 44_100.0, 48_000.0, 48_001.0, 192_000.0, 384_000.0];
+    for from in rates {
+        for to in rates {
+            let resampler = Resampler::new(from, to);
+            for frames in [0, 1, 2, 7, 44_101, 86_400_000] {
+                let known = Resampler::output_frames_at(from, to, frames);
+                assert_eq!(
+                    known,
+                    resampler.output_frames(frames),
+                    "{frames} frames, {from} to {to}"
+                );
+            }
+        }
+    }
+}
+
 /// Empty input, one sample, and reading past the end are safe.
 #[test]
 fn short_input_is_safe() {

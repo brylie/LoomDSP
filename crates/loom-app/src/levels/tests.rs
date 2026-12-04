@@ -47,7 +47,7 @@ fn nested_app() -> App {
 /// Opens a nested test patch with recovered patch semantics.
 fn nested_app_from(ron: &str) -> App {
     let patch = Patch::from_ron(ron).unwrap();
-    let loaded = Loaded::read(
+    let loaded = Loaded::read_now(
         EngineConfig::default(),
         false,
         Source::Recovered(Box::new(patch)),
@@ -278,7 +278,7 @@ const FLAT: &str = r#"Patch(
 /// The app with `text` open, no audio.
 fn app_with(text: &str) -> App {
     let patch = Patch::from_ron(text).unwrap();
-    let loaded = Loaded::read(
+    let loaded = Loaded::read_now(
         EngineConfig::default(),
         false,
         Source::Recovered(Box::new(patch)),
@@ -805,7 +805,7 @@ fn a_direct_cable_replaces_a_record_from_an_unfed_port() {
     // And the file loads with that cable.
     let (reloaded, _) = {
         let patch = saved.clone();
-        let loaded = Loaded::read(
+        let loaded = Loaded::read_now(
             EngineConfig::default(),
             false,
             Source::Recovered(Box::new(patch)),

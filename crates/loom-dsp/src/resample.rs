@@ -94,6 +94,13 @@ impl Resampler {
         (input_frames as f64 / self.step).round() as usize
     }
 
+    /// What [`Resampler::output_frames`] gives from `from_hz` to `to_hz`, without
+    /// the work to make a resampler.
+    #[inline]
+    pub fn output_frames_at(from_hz: f64, to_hz: f64, input_frames: usize) -> usize {
+        (input_frames as f64 / (from_hz / to_hz)).round() as usize
+    }
+
     /// Writes the output frames from `first` on into `output`. The whole of one
     /// channel is in `input`, and it is silent before and after. Any split of
     /// the output into calls gives the same samples, so a caller can stop part

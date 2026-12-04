@@ -26,6 +26,8 @@ pub enum PatchFileError {
     /// The patch would make a file larger than [`MAX_PATCH_BYTES`], so it is not
     /// written.
     TooLargeToSave,
+    /// The patch's audio files would be larger than those of one patch.
+    AudioTooLarge,
     /// The patch's audio could not be written.
     Audio {
         /// The name of the audio folder.
@@ -49,6 +51,7 @@ impl fmt::Display for PatchFileError {
             Self::Patch(error) => error.to_string(),
             Self::TooLarge { path } => format!("{path}: the file is larger than 64 MB"),
             Self::TooLargeToSave => "its file would be larger than 64 MB".to_string(),
+            Self::AudioTooLarge => "its audio files would be larger than 512 MB".to_string(),
             Self::Audio { folder, reason } => format!("could not save audio to {folder}: {reason}"),
         };
         f.write_str(&loom_patch::data::name::visible(&text))
@@ -60,7 +63,7 @@ impl std::error::Error for PatchFileError {
         match self {
             Self::Io { source, .. } => Some(source),
             Self::Patch(error) => Some(error),
-            Self::TooLarge { .. } | Self::TooLargeToSave | Self::Audio { .. } => None,
+            Self::TooLarge { .. } | Self::TooLargeToSave | Self::AudioTooLarge | Self::Audio { .. } => None,
         }
     }
 }

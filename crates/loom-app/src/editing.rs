@@ -3,6 +3,7 @@
 
 use crate::{App, Message, RightTab, alerts, browser, clipboard, undo};
 use loom_core::{LoomError, ModuleId};
+use loom_host_desktop::audio_file::Amounts;
 use loom_ui_core::{Point, UiId};
 use std::collections::BTreeSet;
 
@@ -506,11 +507,8 @@ impl App {
                     self.session.edits.history.undone();
                 }
                 let done = format!("{verb}: {}", step.name());
-                // Audio that a file holds too: a save may not be able to copy it.
                 let short = left_out.is_some();
-                let left_out = left_out
-                    .and_then(|left_out| left_out.text())
-                    .map(|left_out| format!("{done}, {left_out}"));
+                let left_out = left_out.map(|left_out| format!("{done}, {}", left_out.text()));
                 let lost = match (left_out, step.lost_text(forward)) {
                     (Some(left_out), Some(lost)) => Some(format!("{left_out}. {lost}")),
                     (left_out, lost) => left_out.or(lost),
@@ -1072,7 +1070,11 @@ impl App {
             self.alerts.warn(format!("Cannot {verb}: {why}"));
             return;
         }
-        if let Some(why) = self.audio_overfills(&group.audio()) {
+        let controller = &self.session.controller;
+        let rate = controller.config().sample_rate;
+        let audio = group.audio(controller.registry(), &self.session.audio.store, rate);
+        let added = audio.iter().map(|place| place.audio.amounts());
+        if let Some(why) = self.added_audio_past(added.fold(Amounts::default(), Amounts::plus)) {
             self.alerts.warn(format!("Cannot {verb}: {why}"));
             return;
         }

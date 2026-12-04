@@ -15,8 +15,10 @@ mod render;
 use clap::{Parser, Subcommand};
 use loom_core::ModuleNames;
 use loom_core::{Controller, EngineConfig, EngineParts, MidiEvent, ModuleId, OutputSafety, Registry};
-use loom_host_desktop::patch_file::{FolderLibrary, load};
+use loom_host_desktop::opening::ReadPatch;
+use loom_host_desktop::patch_file::FolderLibrary;
 use loom_host_desktop::{AudioOptions, AudioOutput, StatsSnapshot};
+use loom_patch::data::name;
 use loom_patch::{Library, Patch, PreparedPatch};
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -240,11 +242,15 @@ fn main() -> ExitCode {
 /// Prepares the patch for all CLI playback paths and reports the chosen definitions.
 fn load_engine(path: &Path, config: EngineConfig, library: Option<&Path>) -> Result<PreparedPatch> {
     let library = library.map(|root| FolderLibrary { root: root.to_owned() });
-    let mut loaded = load(path)?.prepare(
-        loom_modules::registry(),
-        config,
-        library.as_ref().map(|folder| folder as &dyn Library),
-    )?;
+    let library = library.as_ref().map(|folder| folder as &dyn Library);
+    let registry = loom_modules::registry();
+    // No time limit: a pipe or a link is refused without waiting.
+    let looked = ReadPatch::file(path, library)?.look_now();
+    let opening = looked.open_now(&registry, config.sample_rate).map_err(|limit| {
+        let file = path.file_name().unwrap_or_default().to_string_lossy();
+        format!("Could not open {}: {}.", name::quoted(&file), limit.of_opened())
+    })?;
+    let (mut loaded, store) = opening.prepare(registry, config)?;
     for note in &loaded.notes {
         let level = match note.level() {
             loom_patch::LoadLevel::Warning => "warning",
@@ -252,7 +258,7 @@ fn load_engine(path: &Path, config: EngineConfig, library: Option<&Path>) -> Res
         };
         eprintln!("{level}: {note}");
     }
-    for text in loom_host_desktop::audio_file::load_all(&mut loaded.parts.controller, loaded.patch.clone()) {
+    for text in store.load_all(&mut loaded.parts.controller, &loaded.hierarchy) {
         eprintln!("warning: {text}");
     }
     Ok(loaded)

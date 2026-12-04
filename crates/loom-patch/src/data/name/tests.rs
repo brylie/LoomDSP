@@ -238,3 +238,12 @@ fn a_shown_name_hides_nothing() {
     // What is hidden does not count.
     assert_eq!(shown(&("\u{200b}".repeat(100) + "ab")), "ab");
 }
+
+/// A name in quotes ends where its quotes do: it has none inside.
+#[test]
+fn a_quoted_name_has_no_quote_inside() {
+    assert_eq!(quoted("Choir.ron"), "\"Choir.ron\"");
+    assert_eq!(quoted("a\" was opened. \"b"), "\"a' was opened. 'b\"");
+    assert_eq!(quoted("a\u{202e}b"), "\"ab\"");
+    assert_eq!(quoted(&"x".repeat(100)), format!("\"{}…\"", "x".repeat(80)));
+}
