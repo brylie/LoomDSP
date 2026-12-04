@@ -39,6 +39,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
 mod event;
+mod expose_hint;
 mod face_input;
 mod focus;
 mod frame;
@@ -56,6 +57,7 @@ mod typed_field;
 pub use map::{MapGraph, MapLine, MapLineKind, MapView};
 
 pub use event::{BrowserPlacement, CanvasEvent, ControlPart};
+pub use expose_hint::HINT_DELAY;
 pub use frame::FrameCache;
 pub use panel_edit::{EditEvent, EditGrab, EditItem, EditKind, PanelEdit, outline_dashes, panel_grip, panel_room};
 // What the widget's text drawing needs from the files below.
@@ -182,6 +184,11 @@ pub struct CanvasModel<'a> {
     /// What a panel shows of its items, and whether it is edited
     /// (panels.md, Edit).
     panel_edit: Option<&'a PanelEdit>,
+    /// The hover text's last line on a control a key-drag takes to the
+    /// panel, while the Panel pane is open: "Cmd-drag to the panel to
+    /// expose it." `None` while it is closed, which also turns off the hint
+    /// of a held key (panels.md, Expose by drag, How a player finds it).
+    expose_tip: Option<&'a str>,
 }
 
 /// Everything a [`CanvasModel`] gives the canvas to show, as one value a
@@ -228,6 +235,7 @@ pub struct DrawKey {
     reduced_motion: bool,
     panel_zoom: f32,
     panel_edit: Option<PanelEdit>,
+    expose_tip: Option<String>,
 }
 
 /// The view a framing uses in place of fitting the whole scene. See
@@ -518,6 +526,7 @@ impl<'a> CanvasModel<'a> {
             reduced_motion: false,
             panel_zoom: 1.0,
             panel_edit: None,
+            expose_tip: None,
         }
     }
 
@@ -565,6 +574,7 @@ impl<'a> CanvasModel<'a> {
             reduced_motion,
             panel_zoom,
             panel_edit,
+            expose_tip,
         } = self;
         DrawKey {
             scene: (scene.generation(), scene.overlay_generation()),
@@ -597,6 +607,7 @@ impl<'a> CanvasModel<'a> {
             reduced_motion: *reduced_motion,
             panel_zoom: *panel_zoom,
             panel_edit: panel_edit.cloned(),
+            expose_tip: expose_tip.map(str::to_string),
         }
     }
 
@@ -921,6 +932,16 @@ impl<'a> CanvasModel<'a> {
         self
     }
 
+    /// The hover text's last line on a control a key-drag takes to the
+    /// panel, while the Panel pane is open, or `None` while it is closed.
+    /// While it is set, the shortcut key held for half a second reports
+    /// [`CanvasEvent::ExposeHint`] (panels.md, Expose by drag, How a player
+    /// finds it).
+    pub fn expose_tip(mut self, tip: Option<&'a str>) -> Self {
+        self.expose_tip = tip;
+        self
+    }
+
     /// The zoom to show a panel scene at ([`Scene::panel`]). It does nothing
     /// on a patch's canvas, whose zoom is the player's.
     pub fn panel_zoom(mut self, zoom: f32) -> Self {
@@ -1006,6 +1027,7 @@ impl<'a> CanvasModel<'a> {
     ) {
         self.handle(state, event, pointer, bounds, now, out);
         self.sync_hover_text(state, now, out);
+        self.sync_expose_hint(state, now, out);
     }
 
     fn emit(&self, out: &mut Reaction, event: CanvasEvent) {
@@ -1417,6 +1439,8 @@ pub struct CanvasInput {
     pub(crate) faces: crate::budget::MovingFaces,
     /// The time of the last event, for a tick due at once.
     last_now: Option<Instant>,
+    /// The held shortcut key and the expose hint it shows (`expose_hint.rs`).
+    expose_hint: expose_hint::HintState,
 }
 
 /// The moment an event arrives in: where the pointer is, where the canvas
@@ -1624,7 +1648,8 @@ impl CanvasInput {
     }
 
     /// When the canvas next needs to wake with no input, if it does: the
-    /// earliest of an edit group closing and hover text appearing.
+    /// earliest of an edit group closing, hover text appearing, a moving
+    /// face's tick, and the hint of a held shortcut key.
     ///
     /// This is a fact of the state, so it can be asked at any time and
     /// gives the same answer until an event changes it. The driver wakes
@@ -1637,7 +1662,11 @@ impl CanvasInput {
         let faces = (!model.reduced_motion && self.faces.waiting(&model.moving_faces(self)))
             .then(|| self.faces.budget.next_tick().or(self.last_now))
             .flatten();
-        [edit_group, self.hover_text.due(), faces].into_iter().flatten().min()
+        let hint = self.expose_hint.due().filter(|_| model.expose_tip.is_some());
+        [edit_group, self.hover_text.due(), faces, hint]
+            .into_iter()
+            .flatten()
+            .min()
     }
 
     /// Notes the canvas's last frame: how long the shell measured it took

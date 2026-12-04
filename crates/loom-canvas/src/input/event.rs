@@ -152,6 +152,16 @@ pub enum CanvasEvent {
         /// that the drag was cancelled (panels.md, Expose by drag).
         escape: bool,
     },
+    /// What a drag with the shortcut key would take to the panel from
+    /// under the pointer: module ID and widget indices, as in
+    /// [`CanvasEvent::ExposeDrag`]. It is set once the key has been held
+    /// for half a second while the Panel pane is open
+    /// ([`CanvasModel::expose_tip`](crate::CanvasModel::expose_tip)), and
+    /// `None` again when the key is let go, the pointer leaves the control,
+    /// or a gesture starts. Sent only when it changes. The app shows the
+    /// grab pointer and the status line from it (panels.md, Expose by drag,
+    /// How a player finds it).
+    ExposeHint(Option<(u32, Vec<usize>)>),
     /// Delete modules.
     Delete(Vec<u32>),
     /// Set a control on a module's panel to a value, as a screen reader's

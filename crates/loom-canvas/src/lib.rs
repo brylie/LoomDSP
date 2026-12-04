@@ -67,9 +67,9 @@ pub use hover::{HOVER_DELAY, HoverTarget};
 pub use input::{
     BrowserPlacement, CanvasEvent, CanvasFocusPolicy, CanvasInput, CanvasList, CanvasModel, CanvasPointer, CanvasTyped,
     CanvasView, ControlPart, DEFAULT_ZOOM, Detail, DrawKey, EditEvent, EditGrab, EditGroupView, EditItem, EditKind,
-    FrameCache, LearnView, ListRequest, MapGraph, MapLine, MapLineKind, MapView, Moment, Opening, PanelEdit,
-    PointerDrag, READABLE_ZOOM, Steps, Still, StillDrag, TypedEdit, TypedRequest, ZOOM_STEP, detail, outline_dashes,
-    panel_grip, panel_room,
+    FrameCache, HINT_DELAY, LearnView, ListRequest, MapGraph, MapLine, MapLineKind, MapView, Moment, Opening,
+    PanelEdit, PointerDrag, READABLE_ZOOM, Steps, Still, StillDrag, TypedEdit, TypedRequest, ZOOM_STEP, detail,
+    outline_dashes, panel_grip, panel_room,
 };
 pub use reaction::Reaction;
 pub use record::{FrameRecord, RecordList};

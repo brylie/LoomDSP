@@ -64,6 +64,10 @@ pub(crate) struct Pane {
     /// A control or a display being dragged onto it from a tile
     /// (panels.md, Expose by drag).
     pub(crate) expose: Option<edit::expose::ExposeDrag>,
+    /// What a drag with the held shortcut key would take from under the
+    /// pointer on the canvas, as the canvas last reported it (panels.md,
+    /// Expose by drag, How a player finds it).
+    pub(crate) hint: Option<(u32, Vec<usize>)>,
     /// A line said as the app moved the keys to a control: the control and
     /// the line. The report of that one focus move shows no key help over
     /// the line, so the player sees it and a screen reader hears it.
@@ -80,6 +84,7 @@ impl Default for Pane {
             names: Vec::new(),
             edit: edit::Edit::default(),
             expose: None,
+            hint: None,
             said_with_focus: None,
         }
     }
@@ -351,6 +356,7 @@ impl App {
             | CanvasEvent::ExposeDrag { .. }
             | CanvasEvent::ExposeDrop { .. }
             | CanvasEvent::ExposeCancel { .. }
+            | CanvasEvent::ExposeHint(_)
             | CanvasEvent::Delete(_)
             | CanvasEvent::OpenBrowser { .. }
             | CanvasEvent::ProbeMenu { .. }

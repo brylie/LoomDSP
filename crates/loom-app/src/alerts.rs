@@ -172,6 +172,11 @@ pub struct Alerts {
     status: String,
     /// Temporary keyboard help. A warning or a later message takes precedence.
     pub(crate) canvas_hint: Option<CanvasHint>,
+    /// What a drag with the held shortcut key would do, such as "Drag to
+    /// the panel to expose Cutoff". It shows over the line while it is
+    /// set, never over a warning, and is not spoken (panels.md, Expose by
+    /// drag, How a player finds it). The app sets it after every update.
+    pub(crate) expose_hint: Option<String>,
     /// How the status line reads: info, a warning, or an error.
     severity: Severity,
     /// The problems kept on screen, one per cause, oldest first.
@@ -221,9 +226,13 @@ impl Alerts {
 
     /// The status line.
     pub fn status(&self) -> &str {
-        match self.canvas_hint {
-            Some(hint) if self.severity == Severity::Normal => hint.text(),
-            _ => &self.status,
+        if self.severity != Severity::Normal {
+            return &self.status;
+        }
+        match (&self.expose_hint, self.canvas_hint) {
+            (Some(hint), _) => hint,
+            (None, Some(hint)) => hint.text(),
+            (None, None) => &self.status,
         }
     }
 

@@ -23,8 +23,10 @@ use loom_patch::panel::Area;
 use loom_patch::{DesignedPanel, Hierarchy, ItemRef, ModulePath, PANEL_FULL, PanelItem};
 use loom_ui_core::Point;
 
+mod hint;
 mod marks;
 
+pub(crate) use hint::EXPOSE_TIP;
 use marks::Shown;
 pub(crate) use marks::{DropMarks, paint_drop};
 

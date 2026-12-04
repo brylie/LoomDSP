@@ -87,7 +87,7 @@ impl CanvasModel<'_> {
             // Modifiers still count, so Shift held while the pop-up closes
             // is known on the next click.
             if let Some(Event::Key(KeyEvent::ModifiersChanged(modifiers))) = event {
-                state.modifiers = *modifiers;
+                state.set_modifiers(*modifiers, now);
             }
             // A pop-up has the keys. Nothing may stay held or half dragged
             // behind it. This runs on any event, redraws too, because the
@@ -329,7 +329,7 @@ impl CanvasModel<'_> {
                 }
             }
             Event::Key(KeyEvent::ModifiersChanged(modifiers)) => {
-                state.modifiers = *modifiers;
+                state.set_modifiers(*modifiers, now);
             }
             Event::Key(KeyEvent::Pressed {
                 key,
@@ -918,7 +918,9 @@ impl CanvasModel<'_> {
             }
             Event::WindowUnfocused => {
                 // A key release never arrives if the window loses focus
-                // while Space or Enter is held. End every hold here.
+                // while Space or Enter is held. End every hold here, the
+                // shortcut key's hint too.
+                state.expose_hint.release();
                 self.release_pointer_hold(state, out);
                 self.release_every_key_hold(state, out);
                 self.end_gestures(state, out);

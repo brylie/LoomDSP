@@ -93,6 +93,8 @@ impl App {
                 self.drop_change(|app| app.expose_drop(module, widgets, at));
             }
             CanvasEvent::ExposeCancel { escape } => self.drop_change(|app| app.expose_cancel(escape)),
+            // The status line and the pointer follow it after the update.
+            CanvasEvent::ExposeHint(hint) => self.session.pane.hint = hint,
             CanvasEvent::HandleFocused(handle) => self.a11y.handle = handle,
             // The status line says once that faces are simplified, and the
             // note goes when the last steps back up, if it still shows

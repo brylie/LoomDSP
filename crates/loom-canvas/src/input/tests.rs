@@ -6426,3 +6426,144 @@ fn a_press_with_the_shortcut_key_moves_the_keys_as_a_plain_press_does() {
     assert!(state.focus.range_part().is_none(), "the grab ends");
     assert_eq!(state.focus.control(), Some((1, 1)), "the knob has the keys");
 }
+
+/// The hover line the app gives while the pane is open, for the hint
+/// tests.
+const TIP: &str = "Cmd-drag to the panel to expose it.";
+
+/// The hints a list of canvas events holds, in order.
+fn hints(events: &[CanvasEvent]) -> Vec<Option<(u32, Vec<usize>)>> {
+    events
+        .iter()
+        .filter_map(|event| match event {
+            CanvasEvent::ExposeHint(hint) => Some(hint.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Sends one event through [`CanvasInput::handle`], every step it runs,
+/// with the pointer at `at` in window pixels and the clock at `now`.
+/// Returns what the canvas reported.
+fn step(canvas: &CanvasModel<'_>, state: &mut CanvasInput, event: &Event, at: Point, now: Instant) -> Vec<CanvasEvent> {
+    state.handle(canvas, event, moment(Some(at), now)).events
+}
+
+/// The hint tests' start: the scene framed, the pointer resting on widget
+/// `widget` long enough for its hover text, so the only wait left is the
+/// key's. Returns the pointer in window pixels, and the time.
+fn rest_on(canvas: &CanvasModel<'_>, state: &mut CanvasInput, widget: usize) -> (Point, Instant) {
+    let start = Instant::now();
+    step(canvas, state, &Event::Redraw, Point::ORIGIN, start);
+    let at = state.camera.to_screen(widget_centre(canvas.scene, widget));
+    step(canvas, state, &moved(at), at, start);
+    let now = start + crate::hover::HOVER_DELAY;
+    step(canvas, state, &Event::Redraw, at, now);
+    (at, now)
+}
+
+/// Presses or lets go of the shortcut key at `now`, with the pointer at
+/// `at`. Returns what the canvas reported.
+fn shortcut(
+    canvas: &CanvasModel<'_>,
+    state: &mut CanvasInput,
+    held: bool,
+    at: Point,
+    now: Instant,
+) -> Vec<CanvasEvent> {
+    let keys = if held { shortcut_keys().0 } else { Modifiers::NONE };
+    step(canvas, state, &Event::Key(KeyEvent::ModifiersChanged(keys)), at, now)
+}
+
+/// The hint waits until the key has been held for half a second, then
+/// names the knob under the pointer. The canvas asks to wake at that time,
+/// so the hint shows with no pointer move (panels.md, Expose by drag, How a
+/// player finds it).
+#[test]
+fn the_held_key_names_the_control_after_half_a_second() {
+    let scene = expose_scene();
+    let none = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &none).expose_tip(Some(TIP));
+    let mut state = CanvasInput::default();
+    let (knob, now) = rest_on(&canvas, &mut state, 0);
+    assert_eq!(state.next_deadline(&canvas), None, "the hover text shows");
+    assert_eq!(hints(&shortcut(&canvas, &mut state, true, knob, now)), []);
+    assert_eq!(state.next_deadline(&canvas), Some(now + HINT_DELAY));
+    let early = step(&canvas, &mut state, &Event::Redraw, knob, now + HINT_DELAY / 2);
+    assert_eq!(hints(&early), []);
+    let due = step(&canvas, &mut state, &Event::Redraw, knob, now + HINT_DELAY);
+    assert_eq!(hints(&due), [Some((1, vec![0]))]);
+    assert_eq!(state.next_deadline(&canvas), None, "nothing more to wait for");
+    // Nothing new is reported while nothing changed.
+    let again = step(&canvas, &mut state, &Event::Redraw, knob, now + HINT_DELAY * 2);
+    assert_eq!(hints(&again), []);
+}
+
+/// With the pane closed the canvas gives no hint and never wakes for one.
+#[test]
+fn with_the_pane_closed_the_held_key_gives_no_hint() {
+    let scene = expose_scene();
+    let none = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &none);
+    let mut state = CanvasInput::default();
+    let (knob, now) = rest_on(&canvas, &mut state, 0);
+    shortcut(&canvas, &mut state, true, knob, now);
+    assert_eq!(state.next_deadline(&canvas), None);
+    let later = step(&canvas, &mut state, &Event::Redraw, knob, now + HINT_DELAY);
+    assert_eq!(hints(&later), []);
+}
+
+/// The hint follows the pointer from the knob to the light, and goes when
+/// the pointer leaves for the tile's body, when the key is let go, and
+/// when the window loses focus.
+#[test]
+fn the_hint_follows_the_pointer_and_goes_with_the_key() {
+    let scene = expose_scene();
+    let none = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &none).expose_tip(Some(TIP));
+    let mut state = CanvasInput::default();
+    let (knob, now) = rest_on(&canvas, &mut state, 0);
+    let light = state.camera.to_screen(widget_centre(&scene, 1));
+    let tile = scene.module(1).unwrap().bounds();
+    let empty = state
+        .camera
+        .to_screen(Point::new(tile.x + 2.0, tile.y + tile.height - 2.0));
+    shortcut(&canvas, &mut state, true, knob, now);
+    let at = now + HINT_DELAY;
+    step(&canvas, &mut state, &Event::Redraw, knob, at);
+    let to_light = step(&canvas, &mut state, &moved(light), light, at);
+    assert_eq!(hints(&to_light), [Some((1, vec![1]))]);
+    let off = step(&canvas, &mut state, &moved(empty), empty, at);
+    assert_eq!(hints(&off), [None]);
+    let back = step(&canvas, &mut state, &moved(knob), knob, at);
+    assert_eq!(hints(&back), [Some((1, vec![0]))]);
+    assert_eq!(hints(&shortcut(&canvas, &mut state, false, knob, at)), [None]);
+
+    // Held again, it waits again, and a lost window focus ends it.
+    shortcut(&canvas, &mut state, true, knob, at);
+    let shown = step(&canvas, &mut state, &Event::Redraw, knob, at + HINT_DELAY);
+    assert_eq!(hints(&shown), [Some((1, vec![0]))]);
+    let lost = step(&canvas, &mut state, &Event::WindowUnfocused, knob, at + HINT_DELAY);
+    assert_eq!(hints(&lost), [None]);
+    assert_eq!(state.next_deadline(&canvas), None);
+}
+
+/// A press with the key starts the drag, and the hint goes while it lasts:
+/// the ghost and the outline take over. It comes back once the drag ends
+/// with the key still held.
+#[test]
+fn the_hint_goes_while_the_key_drags() {
+    let scene = expose_scene();
+    let none = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &none).expose_tip(Some(TIP));
+    let mut state = CanvasInput::default();
+    let (knob, now) = rest_on(&canvas, &mut state, 0);
+    shortcut(&canvas, &mut state, true, knob, now);
+    let at = now + HINT_DELAY;
+    step(&canvas, &mut state, &Event::Redraw, knob, at);
+    let press = step(&canvas, &mut state, &click(PointerButton::Left), knob, at);
+    assert_eq!(hints(&press), [None]);
+    let release = Event::Pointer(PointerEvent::Released(PointerButton::Left));
+    let after = step(&canvas, &mut state, &release, knob, at);
+    assert_eq!(hints(&after), [Some((1, vec![0]))]);
+}

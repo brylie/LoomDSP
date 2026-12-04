@@ -1014,3 +1014,107 @@ fn the_outline_follows_the_pane_when_it_zooms_during_the_drag() {
     );
     drop_at(&mut ui, to);
 }
+
+/// Holds the shortcut key with the pointer on `at` until the hint is due,
+/// with no move, as the window's timer wakes the app (panels.md, Expose by
+/// drag, How a player finds it).
+fn hold_for_hint(ui: &mut Ui, at: Point) {
+    let _ = ui.move_to(at);
+    let _ = ui.hold(Modifiers::platform_shortcut());
+    let _ = ui.wake_after(loom_canvas::HINT_DELAY);
+}
+
+/// With the pane open, the key held half a second over a knob that is not
+/// exposed shows the grab hand and says how to expose it. Before that and
+/// after the key is let go, neither shows. A screen reader hears nothing
+/// of it.
+#[test]
+fn the_held_key_says_how_to_expose_a_knob() {
+    let mut ui = open(&patch(false));
+    let mut listener = Listener::starts(&mut ui);
+    let (knob, label) = free_knob(&mut ui);
+    let _ = ui.move_to(knob);
+    let before = status(&ui);
+    let _ = ui.hold(Modifiers::platform_shortcut());
+    let _ = ui.wake_after(loom_canvas::HINT_DELAY / 2);
+    assert_eq!(status(&ui), before, "the hint waits half a second");
+    assert_ne!(ui.runtime().cursor(), Some(Cursor::Grab));
+    let _ = ui.wake_after(loom_canvas::HINT_DELAY / 2);
+    let hint = format!("Drag to the panel to expose {label}");
+    assert_eq!(status(&ui), hint);
+    assert_eq!(ui.runtime().cursor(), Some(Cursor::Grab));
+    let heard = listener.hears(&mut ui);
+    assert!(!heard.contains(&hint), "{heard:?}");
+    let _ = ui.hold(Modifiers::NONE);
+    assert_eq!(status(&ui), before);
+    assert_ne!(ui.runtime().cursor(), Some(Cursor::Grab));
+}
+
+/// Over a knob that is exposed already, the hint says so.
+#[test]
+fn over_an_exposed_knob_the_hint_says_it_is_there() {
+    let mut ui = open(&patch(false));
+    let knob = exposed_knob(&mut ui, "Cutoff");
+    hold_for_hint(&mut ui, knob);
+    assert_eq!(status(&ui), ALREADY);
+    assert_eq!(ui.runtime().cursor(), Some(Cursor::Grab));
+}
+
+/// With the pane closed the held key gives no hint.
+#[test]
+fn with_the_pane_closed_the_held_key_gives_no_hint() {
+    let mut ui = Ui::with_app(app_of(&patch(false)));
+    ui.resize(1800.0, 900.0);
+    let _ = ui.redraw();
+    let (knob, _) = free_knob(&mut ui);
+    let _ = ui.move_to(knob);
+    let before = status(&ui);
+    let _ = ui.hold(Modifiers::platform_shortcut());
+    let _ = ui.wake_after(loom_canvas::HINT_DELAY);
+    assert_eq!(ui.app().session.pane.hint, None, "the canvas reports none");
+    assert_eq!(status(&ui), before);
+    assert_ne!(ui.runtime().cursor(), Some(Cursor::Grab));
+}
+
+/// The hint never replaces a warning.
+#[test]
+fn the_hint_never_replaces_a_warning() {
+    let mut ui = open(&patch(false));
+    let (knob, _) = free_knob(&mut ui);
+    ui.app_mut().alerts.warn("The device stopped");
+    hold_for_hint(&mut ui, knob);
+    assert_eq!(status(&ui), "The device stopped");
+}
+
+/// The words follow the patch while the key stays held: after a drop the
+/// knob is on the panel already, and after an Undo it can be exposed again,
+/// with no pointer move.
+#[test]
+fn the_hint_follows_an_undo_while_the_key_is_held() {
+    let mut ui = open(&patch(false));
+    let (knob, label) = free_knob(&mut ui);
+    hold_for_hint(&mut ui, knob);
+    assert_eq!(status(&ui), format!("Drag to the panel to expose {label}"));
+    // Dropped on the pane with the key still held, then back on the knob.
+    let cell = in_pane(&mut ui, (1.0, 1.0));
+    let _ = ui.drag(knob, cell, 8);
+    let _ = ui.redraw();
+    assert!(on_panel(&ui, &label).is_some(), "it is exposed");
+    let _ = ui.move_to(knob);
+    assert_eq!(status(&ui), format!("{label} is on the panel already"));
+    let _ = ui.tap(Key::Character('z'), Modifiers::platform_shortcut());
+    assert_eq!(on_panel(&ui, &label), None, "the Undo took it back");
+    assert_eq!(status(&ui), format!("Drag to the panel to expose {label}"));
+}
+
+/// A control that cannot be exposed gets no hint: its drag says why once
+/// it begins. A tile that is not there stands in for one here, since the
+/// test patch has no such control.
+#[test]
+fn a_control_that_cannot_be_exposed_gets_no_hint() {
+    let mut ui = open(&patch(false));
+    ui.app_mut().session.pane.hint = Some((999, vec![0]));
+    ui.app_mut().refresh_expose_hint();
+    assert_eq!(ui.app().alerts.expose_hint, None);
+    assert_ne!(ui.runtime().cursor(), Some(Cursor::Grab));
+}

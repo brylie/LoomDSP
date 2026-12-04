@@ -1,0 +1,52 @@
+//! The hint of a held shortcut key (panels.md, Expose by drag, How a player
+//! finds it). While the pane is open and the key has been held for half a
+//! second over a control or a display, the canvas reports what a drag with
+//! the key would take. The app shows the grab pointer and says on the
+//! status line what a drop would do. A control that cannot be exposed gets
+//! no hint: its drag says why once it begins.
+
+use super::Wanted;
+use crate::App;
+use loom_ui_core::Cursor;
+
+/// The hover text's last line on a control that a drag with the key takes
+/// to the panel, while the pane is open.
+pub(crate) const EXPOSE_TIP: &str = if cfg!(target_os = "macos") {
+    "Cmd-drag to the panel to expose it."
+} else {
+    "Ctrl-drag to the panel to expose it."
+};
+
+impl App {
+    /// Sets the status line's hint from what the canvas last reported,
+    /// with the words for the patch as it is now. Run after every update,
+    /// so an Undo while the key is held never leaves old words.
+    pub(crate) fn refresh_expose_hint(&mut self) {
+        let words = self.expose_hint_words();
+        if self.alerts.expose_hint != words {
+            self.alerts.expose_hint = words;
+        }
+    }
+
+    /// The grab hand while the hint shows, or `None` where the canvas
+    /// decides.
+    pub(crate) fn hint_cursor(&self) -> Option<Cursor> {
+        self.alerts.expose_hint.is_some().then_some(Cursor::Grab)
+    }
+
+    /// What the status line says while the key is held over a control:
+    /// "Drag to the panel to expose Cutoff", or "Cutoff is on the panel
+    /// already". `None` with no hint, with the pane closed, or for a control
+    /// that cannot be exposed.
+    fn expose_hint_words(&self) -> Option<String> {
+        let (module, widgets) = self.session.pane.hint.as_ref().filter(|_| self.pane_open)?;
+        match self.wanted(*module, widgets) {
+            Wanted::Cannot(_) => None,
+            Wanted::Already(names) => Some(format!("{} is on the panel already", names.first()?)),
+            Wanted::Expose { items, .. } => {
+                let labels: Vec<&str> = items.iter().map(|(_, label)| label.as_str()).collect();
+                Some(format!("Drag to the panel to expose {}", labels.join(" and ")))
+            }
+        }
+    }
+}
