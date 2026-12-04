@@ -630,7 +630,7 @@ fn a_missing_file_is_said_and_its_name_is_kept() {
     let mut app = app();
     app.replace(Source::File(&path));
     let _ = app.send(AppMessage::Tick);
-    let missing = "Missing audio for \"Test Data\": Song.audio/a-6-audio.1.flac";
+    let missing = "Missing audio for \"Test Data\": \"Song.audio/a-6-audio.1.flac\"";
     assert!(app.alerts.status().ends_with(missing), "{}", app.alerts.status());
     let row = ("Missing: a-6-audio.1.flac".to_string(), false);
     assert_eq!(rows(&mut app, ModuleId(6))[0], row);

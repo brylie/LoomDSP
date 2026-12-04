@@ -533,7 +533,7 @@ fn lost_files_are_said() {
     finish(&mut ui);
     assert_eq!(
         status(&ui),
-        format!("Saved Song.ron. {} was missing, so it was written again.", name(1))
+        format!("Saved Song.ron. \"{}\" was missing, so it was written again.", name(1))
     );
     assert_eq!(ui.app().alerts.severity(), alerts::Severity::Warning);
     assert_eq!(names(&folder), [name(1)]);
@@ -544,7 +544,7 @@ fn lost_files_are_said() {
     assert_eq!(
         status(&ui),
         format!(
-            "Saved Song.ron. Another program changed {}, so this patch keeps its audio in {}.",
+            "Saved Song.ron. Another program changed \"{}\", so this patch keeps its audio in \"{}\".",
             name(1),
             name(2)
         )
@@ -692,7 +692,7 @@ fn saves_to_the_library_go_in_order() {
     let (mut ui, held) = with_subpatch(&dir);
     let (first, second) = (dir.join("First.ron"), dir.join("Second.ron"));
     to_library(&mut ui, first.clone());
-    assert_eq!(status(&ui), "Saving Sampler");
+    assert_eq!(status(&ui), "Saving \"Sampler\"");
     let module = sampler(ui.app());
     load_held(&mut ui, &held, &dir, module, 0.5);
     to_library(&mut ui, second.clone());
@@ -775,7 +775,7 @@ fn quit_waits_for_the_library() {
     finish(&mut ui);
     to_library(&mut ui, dir.join("First.ron"));
     close(&mut ui);
-    assert_eq!(status(&ui), "Saving Sampler, then quitting");
+    assert_eq!(status(&ui), "Saving \"Sampler\", then quitting");
     assert!(!ui.exited());
     close(&mut ui);
     let model = ui.app().overlays.question.as_ref().unwrap().model();
@@ -784,12 +784,12 @@ fn quit_waits_for_the_library() {
     assert_eq!(model.buttons, ["cancel", "quit-anyway"]);
     assert_eq!((model.highlight, model.primary), ("cancel", "cancel"));
     answer(&mut ui, Answer::Cancel);
-    assert_eq!(status(&ui), "Saving Sampler");
+    assert_eq!(status(&ui), "Saving \"Sampler\"");
     // Escape is Cancel.
     close(&mut ui);
     close(&mut ui);
     ui.send(Message::Question(QuestionMessage::Escape));
-    assert_eq!(status(&ui), "Saving Sampler");
+    assert_eq!(status(&ui), "Saving \"Sampler\"");
     assert!(!ui.exited());
 
     close(&mut ui);

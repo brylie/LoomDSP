@@ -307,8 +307,8 @@ fn said_of_lost(saved: &Saved) -> Vec<String> {
         [] => None,
         [(old, new)] => Some(format!(
             "Another program changed {}, so this patch keeps its audio in {}.",
-            name::shown(old),
-            name::shown(new)
+            name::quoted(old),
+            name::quoted(new)
         )),
         several => Some(format!(
             "Another program changed {} audio files, so this patch keeps its audio in new files.",
@@ -317,7 +317,7 @@ fn said_of_lost(saved: &Saved) -> Vec<String> {
     };
     let missing = match saved.missing.as_slice() {
         [] => None,
-        [file] => Some(format!("{} was missing, so it was written again.", name::shown(file))),
+        [file] => Some(format!("{} was missing, so it was written again.", name::quoted(file))),
         several => Some(format!(
             "{} audio files were missing, so they were written again.",
             several.len()
@@ -636,7 +636,7 @@ impl App {
         let left = saved
             .left_behind
             .iter()
-            .map(|left| format!("{} was not copied: {}", name::shown(&left.file), left.reason));
+            .map(|left| format!("{} was not copied: {}", name::quoted(&left.file), left.reason));
         let left = left.collect::<Vec<String>>().join("; ");
         let mut said = if lost.is_empty() {
             long.to_string()
@@ -713,7 +713,7 @@ impl App {
         } else {
             ""
         };
-        let said = format!("Saving {}{then}", name::shown(&save.name));
+        let said = format!("Saving {}{then}", name::quoted(&save.name));
         self.announce_saving(said);
     }
 

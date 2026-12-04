@@ -587,9 +587,9 @@ pub fn missing_text(module: &str, file: &AudioFile, error: LoadError, is_opening
         "Missing audio"
     };
     format!(
-        "{what} for \"{}\": {}{reason}",
-        name::shown(module),
-        name::shown(&file.file)
+        "{what} for {}: {}{reason}",
+        name::quoted(module),
+        name::quoted(&file.file)
     )
 }
 

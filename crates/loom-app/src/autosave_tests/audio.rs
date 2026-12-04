@@ -224,7 +224,7 @@ fn a_copy_without_audio_never_costs_the_song_its_own() {
 
     let mut app = boot(&tmp, None, Choice::Restore);
     assert_eq!(frames(&app), None);
-    let missing = "Missing audio for \"Test Data\": Song.audio/a-6-audio.1.flac";
+    let missing = "Missing audio for \"Test Data\": \"Song.audio/a-6-audio.1.flac\"";
     assert!(app.alerts.status().contains(missing), "{}", app.alerts.status());
     assert!(app.save_now());
     assert_eq!(fs::read(&file).unwrap(), samples);
@@ -247,7 +247,7 @@ fn a_copy_without_new_audio_never_costs_the_song_its_own() {
         let _ = app.send(Message::Tick);
     });
     let mut app = boot(&tmp, None, Choice::Restore);
-    let missing = "Missing audio for \"Test Data\": patch.audio/a-6-audio.0.flac";
+    let missing = "Missing audio for \"Test Data\": \"patch.audio/a-6-audio.0.flac\"";
     assert!(app.alerts.status().contains(missing), "{}", app.alerts.status());
     assert!(app.save_now());
     assert_eq!(fs::read(&file).unwrap(), samples);
@@ -443,7 +443,7 @@ fn a_file_a_save_left_behind_keeps_its_folder() {
     assert!(app.write_to(tmp.join("Song.ron")));
     let path = tmp.join("Song.ron");
     let said = format!(
-        "saved {}. patch.audio/a-6-audio.1.flac was not copied: it is larger than 512 MB",
+        "saved {}. \"patch.audio/a-6-audio.1.flac\" was not copied: it is larger than 512 MB",
         path.display()
     );
     assert!(app.alerts.status().starts_with(&said), "{}", app.alerts.status());
@@ -547,7 +547,7 @@ fn a_save_that_leaves_audio_behind_deletes_nothing() {
 fn an_autosave_note_comes_after_a_save_s_warning() {
     let tmp = TempDir::new("recover-note");
     let mut app = boot(&tmp, None, Choice::NotNow);
-    let saved = "saved Song.ron. Song.audio/a.flac was not copied: it is larger than 512 MB";
+    let saved = "saved Song.ron. \"Song.audio/a.flac\" was not copied: it is larger than 512 MB";
     app.alerts.warn(saved);
     app.autosave_report(recovery::Report::Note(
         "Autosave could not copy Song.audio/a.flac.".to_string(),

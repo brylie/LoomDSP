@@ -444,11 +444,11 @@ fn reasons_are_plain() {
             LoadError::System(io::ErrorKind::NotFound),
             true
         ),
-        "Missing audio for \"Wavetable\": Song.audio/a-6-table.1.flac"
+        "Missing audio for \"Wavetable\": \"Song.audio/a-6-table.1.flac\""
     );
     assert_eq!(
         missing_text("Wavetable", &file, LoadError::Incomplete, true),
-        "Missing audio for \"Wavetable\": Song.audio/a-6-table.1.flac (the file is incomplete)"
+        "Missing audio for \"Wavetable\": \"Song.audio/a-6-table.1.flac\" (the file is incomplete)"
     );
     let changed = |is_opening| missing_text("Wavetable", &file, LoadError::Changed, is_opening);
     assert_eq!(

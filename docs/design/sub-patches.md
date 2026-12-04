@@ -113,7 +113,7 @@ Exposing follows [Panels: exposed controls](panels.md#exposed-controls-in-a-sub-
 - File > Open and the CLI with `--library` try the refreshed patch in its own engine. If the refreshed copies cannot play together or exceed the engine slot limit, another fresh engine loads the stored definitions and reports `The library's changes could not be used (reason), so the stored copies are used.` *Why:* rule 5, for a file edited by hand or by a newer build.
 - A refreshed copy drops a Transport or Scale and tuning module the library file has gained, as inserting does (rule 8). Its cables become ports on the tile, and the status bar says so.
 - The CLI without `--library` and crash recovery use the embedded definitions. The library link stays in the document for the next ordinary Open.
-- If the library file is missing or does not load, the stored copy is used, and the status bar says so. *Why:* a patch must always open, even on another computer.
+- If the library file is missing or does not load, the stored copy is used, and the status bar says so. So it is for the items of a patch that links [too many, or too large ones](module-data.md#the-look). *Why:* a patch must always open, even on another computer.
 - **Unlink** on the tile menu makes it a normal copy.
 - **Save to library** from a linked instance writes the file. No other tile in the open patch changes. Other linked tiles pick up the new file the next time the patch loads. *Why:* no action at a distance. An edit in one place never undoes a decision made in another.
 - The app does not watch library files while a patch is open. *Why:* a save in another window must not change the sound during a performance.

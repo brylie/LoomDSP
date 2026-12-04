@@ -21,7 +21,7 @@ fn a_missing_file_does_not_hide_a_load_warning() {
     let status = app.alerts.status().to_string();
     assert!(status.contains("Saving the patch loses it"), "{status}");
     assert!(
-        status.ends_with("Missing audio for \"Test Data 6\": Song.audio/a-6-audio.1.flac"),
+        status.ends_with("Missing audio for \"Test Data 6\": \"Song.audio/a-6-audio.1.flac\""),
         "{status}"
     );
     assert_eq!(app.alerts.severity(), Severity::Warning);
