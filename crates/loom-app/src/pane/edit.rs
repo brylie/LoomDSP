@@ -679,15 +679,21 @@ impl App {
         if edit.on {
             let focus = edit.focus.as_ref().filter(|_| self.view_has_focus(View::Pane));
             let focused = |item: &Item| focus == Some(&Stop::Item(item.part.clone()));
+            // While an item's menu is open, the item shows whose menu it is.
+            let menu = self.overlays.pane_menu().and_then(super::menu::PaneMenu::stop);
+            let asked = |item: &Item| menu == Some(Stop::Item(item.part.clone()));
             marks.items = (edit.items.iter())
-                .map(|item| EditItem {
-                    id: item.id.clone(),
-                    kind: item.kind(),
-                    bounds: item.bounds,
-                    texts: edit.texts_of(item).to_vec(),
-                    selected: edit.selected.contains(&item.part),
-                    focused: ring && focused(item),
-                    grows: item.grows,
+                .map(|item| {
+                    let selected = edit.selected.contains(&item.part);
+                    EditItem {
+                        id: item.id.clone(),
+                        kind: item.kind(),
+                        bounds: item.bounds,
+                        texts: edit.texts_of(item).to_vec(),
+                        selected: selected || asked(item),
+                        focused: ring && focused(item),
+                        grows: item.grows && selected,
+                    }
                 })
                 .collect();
             marks.texts.clone_from(&edit.texts.all);

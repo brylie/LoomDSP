@@ -260,6 +260,37 @@ fn every_reason_fits_the_room_of_the_note() {
     }
 }
 
+/// While an item's menu is open, by the pointer or by the keys, the item has
+/// the mark that a highlighted meter has, with no grip. The selection stays
+/// as it is, and the mark goes with the menu.
+#[test]
+fn an_items_menu_marks_its_item() {
+    let mut ui = arranged();
+    pick(&mut ui, "Voice one, label");
+    let marked = |ui: &Ui| -> Vec<(String, bool)> {
+        let shown = items(ui);
+        let marks = ui.app().session.pane.edit.marks().expect("the marks").clone();
+        let marks = marks.items.into_iter().filter(|item| item.selected);
+        let name = |id: &UiId| {
+            let item = shown.iter().find(|item| item.id == *id);
+            item.expect("an item").said.clone()
+        };
+        marks.map(|item| (name(&item.id), item.grows)).collect()
+    };
+    let label = ("Voice one, label".to_string(), false);
+    let scope = ("Wave, scope".to_string(), false);
+    assert_eq!(marked(&ui), std::slice::from_ref(&label));
+    menu_of(&mut ui, "Wave, scope");
+    assert_eq!(marked(&ui), [scope.clone(), label.clone()]);
+    assert_eq!(selected(&ui), ["Voice one, label"]);
+    tap(&mut ui, Key::Escape, Modifiers::NONE);
+    assert_eq!(marked(&ui), std::slice::from_ref(&label));
+    assert_eq!(focused(&mut ui), "Wave, scope");
+    tap(&mut ui, Key::F10, Modifiers::SHIFT);
+    assert!(ui.app().overlays.pane_menu().is_some());
+    assert_eq!(marked(&ui), [scope, label]);
+}
+
 /// Lines part the kinds of rows from each other.
 #[test]
 fn lines_part_the_rows_of_arrange() {
