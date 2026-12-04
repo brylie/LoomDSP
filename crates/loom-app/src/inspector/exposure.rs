@@ -227,12 +227,28 @@ impl App {
         if exposure.unexposes() {
             let module = exposure.rows.first().map_or(tile, |row| row.module);
             let indices: Vec<usize> = exposure.rows.iter().map(|row| row.index).collect();
+            // A control of the tile with the focus, found again by its name
+            // after the unexpose, since the widgets after the one that goes
+            // move up. The one that goes has none.
+            let focused = (self.a11y.focus_in(crate::canvas::View::Canvas))
+                .filter(|&(module, _)| own && module == tile)
+                .map(|(_, at)| at);
+            let graph = self.session.controller.graph();
+            let name = focused
+                .filter(|&at| at != widget)
+                .and_then(|at| crate::surface::widget_name(graph, &self.session.hierarchy, tile, at));
             self.unexpose_items(module, &indices);
             // Unexpose on the tile's own surface takes the control off the
             // tile. If it had the focus, the focus goes to the tile, which
-            // stays selected (panels.md, Canvas context menu).
-            if own && self.a11y.focus().is_some_and(|(module, _)| module == tile) {
-                self.a11y.request_control(None);
+            // stays selected (panels.md, Canvas context menu). Another
+            // control of the tile keeps it.
+            if let Some(at) = focused {
+                let graph = self.session.controller.graph();
+                let now =
+                    name.and_then(|name| crate::surface::find_control(graph, &self.session.hierarchy, tile, &name));
+                if now != Some(at) {
+                    self.a11y.request_control(now.map(|now| (tile, now)));
+                }
             }
             return;
         }

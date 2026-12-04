@@ -341,6 +341,37 @@ fn unexposing_the_focused_control_from_its_tile_leaves_the_focus_on_the_tile() {
     assert_eq!(ui.canvas_focused_control(), None, "nor does the canvas");
 }
 
+/// Unexpose on the tile's own surface, from the menu of another control
+/// of the tile, leaves the focus where it is: on the control after it,
+/// which is still on the tile (panels.md, Canvas context menu).
+#[test]
+fn unexposing_another_control_of_the_tile_keeps_the_focus() {
+    let patch = VOICE.replace(
+        "            ],\n        ),\n    },",
+        "            ],\n            exposed: [\n                Exposed(name: \"Step\", module: 1, param: \"step\"),\n                Exposed(name: \"Glide\", module: 1, param: \"glide\"),\n            ],\n        ),\n    },",
+    );
+    let mut ui = crate::ui_test::Ui::with_app(app_of(&patch));
+    let hierarchy = &ui.app().session.hierarchy;
+    let step = crate::surface::widget_named(hierarchy, ModuleId(VOICE_TILE), "Step").expect("Voice shows Step");
+    let glide = crate::surface::widget_named(hierarchy, ModuleId(VOICE_TILE), "Glide").expect("Voice shows Glide");
+    assert!(step.0 < glide.0, "Step comes before Glide");
+    let _ = focus_control(&mut ui, VOICE_TILE, glide.0);
+    open_menu(ui.app_mut(), VOICE_TILE, Some(step.0));
+    pick(ui.app_mut(), "Unexpose on Voice");
+    let _ = ui.redraw();
+    assert_eq!(exposed(ui.app()), ["Glide"], "Step is off the tile");
+    let glide = crate::surface::widget_named(&ui.app().session.hierarchy, ModuleId(VOICE_TILE), "Glide");
+    let glide = glide.expect("Voice still shows Glide").0;
+    assert_eq!(
+        ui.app().a11y.focus(),
+        Some((VOICE_TILE, glide)),
+        "Glide keeps the focus"
+    );
+    let ids = ui.app().a11y_widget_ids(&ui.app().ui_snapshot());
+    let node = ids.get(VOICE_TILE, glide).expect("Glide has a node").clone();
+    assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&node));
+}
+
 /// A Voice sub-patch inside a sub-patch also named Voice. The inner one
 /// exposes its filter's Cutoff, so the outer level shows a Voice tile with
 /// a Cutoff knob.
