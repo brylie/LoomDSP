@@ -64,6 +64,7 @@ How a patch holds one tuning and a set of scales, how pitch modules follow them 
 - The engine gives every module the active scale and the tuning through `ProcessContext`, as fixed-size tables (64 classes). No allocation on the audio thread (AGENTS.md rule 1).
 - A patch with no Scale and tuning module gives 12 equal divisions, every class in, root 0.
 - **The hidden cable.** The compiler orders every module that follows the patch scale after the Scale and tuning module, as if a cable joined them. *Why:* a key change must reach them on the same sample. A loop through that hidden cable is broken with a unit delay and reported, as any loop is ([ADR-0002](../adr/0002-graph-execution-and-feedback.md)).
+- **A module that reads the scale at moments of its own** gets the new scale from the switch's sample, and uses it at its next such moment. [Chord](p2-modules.md#chord-mt-note-02) and the [sequencer's pitch lanes](p2-modules.md#multi-lane-sequencer-mt-seq-01) use it when they next enter a step, and a switch on the same frame as a step entry uses the new scale. *Why:* a chord or a note that changes in the middle of its step sounds like a mistake.
 - **Scale awareness (TR-08).** A scale-aware module has a `scale` setting: 0 Patch (default) or 1 Own. Own uses a one-lane scale pattern and a `root` stored in the module, over the patch tuning. *Why the tuning is never the module's own:* every pitch module must agree on what a note is.
 
 ## Rules

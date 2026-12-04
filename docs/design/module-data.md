@@ -114,7 +114,7 @@ PatchModule(id: 8, kind: "loom.cycle.notes@1", data: {
 
 ### Chords
 
-A `Chords` lane holds at most one chord in each step. The lane stores a symbol. The [Chord module](p2-modules.md#chord-mt-note-02) (MT-NOTE-02) turns it into pitches when the patch plays, so a step written as a scale step follows a scale change ([polyphony: chords](polyphony.md#chords)).
+A `Chords` lane holds at most one entry in each step: a chord, or `Rest`, which is silence until the next entry, written `4: Rest`. The lane stores a symbol. The [Chord module](p2-modules.md#chord-mt-note-02) (MT-NOTE-02) turns it into pitches when the patch plays, so a step written as a scale step follows a scale change ([polyphony: chords](polyphony.md#chords)).
 
 | Field | Values |
 |---|---|
@@ -129,7 +129,7 @@ A `Chords` lane holds at most one chord in each step. The lane stores a symbol. 
 - **`scale3` is three notes of the active scale, every other one, from the root: its 1st, 3rd, and 5th scale note counted from there. `scale7` adds the 7th.** In C major, `Degree(5)` with `scale3` is G, B, and D, and with `scale7` it is G, B, D, and F. The count goes on into the next octave where the scale ends. [Chord](p2-modules.md#chord-mt-note-02) says how, also for a root that is not in the scale.
 - A degree past the end of the active scale counts on into the next octave ([Chord](p2-modules.md#chord-mt-note-02)).
 - **An inversion or a spread that is left out follows the Chord module's own setting** while the step plays. A value that is written, 0 too, replaces it. *Why:* a progression can fix the voicing of one step and leave the others to the knob.
-- **A shape or a name this build does not know** makes no sound, and is written back as it was. One message says how many when the patch opens, or when a paste, a library item, or a library part brings them in: `Chords "Chords": 2 chords are not known to this version and make no sound`. A name longer than 256 bytes keeps the whole entry as text.
+- **A shape or a name this build does not know** is played as an empty step, so the entry before it goes on, and is written back as it was. One message says how many when the patch opens, or when a paste, a library item, or a library part brings them in: `Chords "Chords": 2 chords are not known to this version and are played as empty steps`. A name longer than 256 bytes keeps the whole entry as text.
 - **Cut to fit:** lanes and steps as in a pattern. Degrees, inversions, and spreads are limited to their range.
 
 ### Notes
@@ -673,7 +673,7 @@ Recording:
 - A single-file bundle (zip) for patches with audio. Leaning: an "export as zip" command later, if players ask.
 - Converting data between kinds or between parts.
 - Editing audio (cut, fade, normalise). The waveform widget only sets markers.
-- The modules that read notes and chords, and their editors: the Note cycle ([#52](https://github.com/brylie/LoomDSP/issues/52)), and the Chord module and the Chord sequencer ([#679](https://github.com/brylie/LoomDSP/issues/679)).
+- The module that reads notes, and its editor: the Note cycle ([#52](https://github.com/brylie/LoomDSP/issues/52)). Chord and its picker are in [P2 modules](p2-modules.md#chord-mt-note-02).
 - How a module reads a curve between two points: the shape of a bend belongs to the curve widget and its readers ([#281](https://github.com/brylie/LoomDSP/issues/281)).
 
 ## Open points
