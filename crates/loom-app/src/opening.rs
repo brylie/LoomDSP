@@ -7,7 +7,7 @@ use crate::whole_audio::{LIMIT, check_now};
 use crate::{Source, files, layout, recovery};
 use loom_core::Registry;
 use loom_host_desktop::opening::{Consent, Opening, ReadPatch, Refused};
-use loom_patch::Library;
+use loom_patch::{Library, Patch};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -32,12 +32,7 @@ pub(crate) enum Read {
 impl Source<'_> {
     /// Reads it. A patch from a file follows `library`.
     pub(crate) fn read(self, library: &dyn Library, test_modules: bool) -> Result<Read, String> {
-        let of_patch = |patch| {
-            Read::Patch(Box::new(ReadFile {
-                patch: ReadPatch::patch(patch),
-                stamp: None,
-            }))
-        };
+        let of_patch = |patch| Read::Patch(Box::new(ReadFile::patch(patch)));
         Ok(match self {
             Self::Empty => Read::Ready(Start::Empty),
             Self::Generated(generate) => Read::Ready(Start::Generated(generate)),
@@ -62,6 +57,14 @@ impl ReadFile {
         let stamp = recovery::Stamp::of(path);
         let patch = ReadPatch::file(path, Some(library)).map_err(|error| error.to_string())?;
         Ok(Self { patch, stamp })
+    }
+
+    /// A patch of no file, which follows no library.
+    pub(crate) fn patch(patch: Patch) -> Self {
+        Self {
+            patch: ReadPatch::patch(patch),
+            stamp: None,
+        }
     }
 
     /// Whether the patch, or an item it links, names audio files.

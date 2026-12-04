@@ -5,7 +5,7 @@ use crate::audio_data::tests::{
 };
 use crate::dialogs::fake::{held_work, hold_work};
 use crate::files::fake;
-use crate::question::{Answer, Message as QuestionMessage};
+use crate::question::{AfterDiscard, Answer, Message as QuestionMessage};
 use crate::terminal;
 use crate::ui_test::Ui;
 use loom_canvas::CanvasEvent;
@@ -1045,8 +1045,13 @@ fn a_limit_is_for_its_own_check() {
     drop(held);
 }
 
+/// Whether the player is asked about unsaved changes before the open that waits.
+fn is_asked_last(app: &App) -> bool {
+    matches!(&app.checks.open, Some(open) if matches!(open.stage, Stage::Last(..)))
+}
+
 /// What a check found is good for the one question after it. A later open checks
-/// again, and so does one after any other look.
+/// again, and Cancel lets the patch go that could open.
 #[test]
 fn what_was_found_is_used_once() {
     let dir = library("whole-once");
@@ -1055,27 +1060,48 @@ fn what_was_found_is_used_once() {
     open(&mut app, &dir);
     edit(&mut app);
     assert!(app.run_held_work(0));
-    assert!(app.checks.opening.is_some(), "the question");
+    assert!(is_asked_last(&app), "the question");
     answer(&mut app, Answer::DontSave);
     assert!(is_open(&app, &dir));
-    assert!(app.checks.opening.is_none());
+    assert!(!app.checks.open_waits());
     while app.run_held_work(0) {}
 
     open(&mut app, &dir);
     edit(&mut app);
     assert!(app.run_held_work(0));
-    assert!(app.checks.opening.is_some());
-    app.after_discard(AfterDiscard::OpenDialog);
-    assert!(app.checks.opening.is_none(), "another question");
+    assert!(is_asked_last(&app));
     answer(&mut app, Answer::Cancel);
+    assert!(!app.checks.open_waits());
+    assert_eq!(app.alerts.status(), "\"Linked.ron\" was not opened.");
+    open(&mut app, &dir);
+    answer(&mut app, Answer::DontSave);
+    assert!(app.checks.open_waits(), "it is checked again");
+    drop(held);
+}
+
+/// A patch that could open goes when its question goes, whatever takes that away. Its
+/// question goes when the patch does.
+#[test]
+fn a_patch_that_could_open_goes_with_its_question() {
+    let dir = library("whole-no-question");
+    let mut app = empty_app(&dir);
+    let held = hold_work();
+    open(&mut app, &dir);
+    edit(&mut app);
+    assert!(app.run_held_work(0));
+    app.after_discard(AfterDiscard::New);
+    let _ = app.send(AppMessage::Tick);
+    assert!(!app.checks.open_waits(), "another question took its place");
+    answer(&mut app, Answer::Cancel);
+
     open(&mut app, &dir);
     answer(&mut app, Answer::DontSave);
     edit(&mut app);
-    assert!(app.run_held_work(0));
-    assert!(app.checks.opening.is_some());
-    let _ = app.send(AppMessage::Question(QuestionMessage::Answer(Answer::Cancel)));
-    insert(&mut app, &dir);
-    assert!(app.checks.opening.is_none(), "another check");
+    while app.run_held_work(0) {}
+    assert!(is_asked_last(&app));
+    app.checks.drop_open(None);
+    let _ = app.send(AppMessage::Tick);
+    assert!(app.overlays.question.is_none());
     drop(held);
 }
 
@@ -1109,10 +1135,7 @@ mod looking;
 /// the app runs.
 #[test]
 fn a_folder_is_the_same_however_it_is_written() {
-    let request = |path: &Path| Request::Open {
-        path: path.to_path_buf(),
-        next: AfterDiscard::OpenPath(path.to_path_buf()),
-    };
+    let request = |path: &Path| Request::Open(Opens::File(path.to_path_buf()));
     let relative = Path::new("songs/Song.ron");
     let absolute = std::path::absolute(relative).unwrap();
     assert_eq!(request(relative).folder(), request(&absolute).folder());

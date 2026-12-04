@@ -305,14 +305,12 @@ impl AudioStore {
         });
     }
 
-    /// As [`AudioStore::opened`], for a patch that a recovery copy of its own was
-    /// restored in place of. A later save cleans up nothing until
-    /// [`AudioStore::checked`] says what a check of that copy found. The files
-    /// count as they are now, so one that changes meanwhile is never deleted.
-    pub fn opened_unchecked(&mut self, patch: &Patch, path: &Path) {
-        let mut found = Self::default();
-        found.opened(patch, path);
-        self.unchecked = Some(found.owned);
+    /// The patch that `before` [opened](AudioStore::opened) is the one that a recovery
+    /// copy was restored in place of. A later save cleans up nothing until
+    /// [`AudioStore::checked`] says what a check of that copy found. The files count as
+    /// they were then, so one that changes meanwhile is never deleted.
+    pub fn opened_unchecked(&mut self, before: Self) {
+        self.unchecked = Some(before.owned);
     }
 
     /// Ends the wait of [`AudioStore::opened_unchecked`]. Only when `whole` may

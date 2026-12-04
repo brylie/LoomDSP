@@ -342,6 +342,13 @@ fn save_deletes_only_what_it_wrote() {
     assert!(names(&folder).contains(&"a-6-table.9.flac".to_string()));
 }
 
+/// What knows of the audio files that `patch` has at `path`, as they are now.
+fn before(patch: &Patch, path: &Path) -> AudioStore {
+    let mut store = AudioStore::default();
+    store.opened(patch, path);
+    store
+}
+
 /// After a restore nothing is deleted until its check ends, and then only files
 /// that were there at the restore, when the copy was whole.
 #[test]
@@ -352,7 +359,7 @@ fn a_restored_patch_cleans_up_after_its_check() {
         let saved = song(&audio(0.1));
         save(&mut AudioStore::default(), &saved, &path);
         let mut store = AudioStore::default();
-        store.opened_unchecked(&load(&path).unwrap(), &path);
+        store.opened_unchecked(before(&load(&path).unwrap(), &path));
         save(&mut store, &patch("modules: []", &[]), &path);
         assert!(file.exists(), "before the check");
         store.checked(whole);
@@ -468,7 +475,7 @@ fn a_save_counts_files_that_it_does_not_own() {
         if known {
             store.loaded(&first, &file, Stamp::at(&file), None);
         }
-        store.opened_unchecked(&patch(modules, &[]), &path);
+        store.opened_unchecked(before(&patch(modules, &[]), &path));
         let mut song = patch(modules, &[(6, &first), (7, &changed)]);
         if !known {
             let PatchData::Buffer(buffer) = song.modules[0].data.get_mut("audio").unwrap() else {

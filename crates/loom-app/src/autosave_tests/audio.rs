@@ -2,13 +2,13 @@
 //! recovery copy).
 
 use super::*;
-use crate::dialogs::fake::hold_work;
+use crate::dialogs::fake::{HeldWork, hold_work};
 use crate::recovery::tests::sessions;
 use loom_core::ModuleId;
 use std::path::Path;
 
 /// The app with the test modules, in `dir`'s recovery folder.
-fn boot(dir: &Path, patch: Option<PathBuf>, choice: Choice) -> App {
+pub(super) fn boot(dir: &Path, patch: Option<PathBuf>, choice: Choice) -> App {
     let args = Args {
         patch,
         recovery_dir: Some(dir.join("recovery")),
@@ -21,7 +21,7 @@ fn boot(dir: &Path, patch: Option<PathBuf>, choice: Choice) -> App {
 }
 
 /// A WAV file of 100 ms.
-fn kick(dir: &Path) -> PathBuf {
+pub(super) fn kick(dir: &Path) -> PathBuf {
     let path = dir.join("kick.wav");
     let audio = loom_analysis::Audio {
         sample_rate: 48_000,
@@ -32,7 +32,7 @@ fn kick(dir: &Path) -> PathBuf {
 }
 
 /// Adds module 6 with 100 ms of audio.
-fn add_audio(app: &mut App, dir: &Path) {
+pub(super) fn add_audio(app: &mut App, dir: &Path) {
     app.session
         .controller
         .add_module_with_id(ModuleId(6), "test.data")
@@ -44,7 +44,7 @@ fn add_audio(app: &mut App, dir: &Path) {
 }
 
 /// The length of module 6's audio.
-fn frames(app: &App) -> Option<usize> {
+pub(super) fn frames(app: &App) -> Option<usize> {
     let node = app.session.controller.graph().node(ModuleId(6))?;
     Some(node.data(0)?.buffer()?.frames())
 }
@@ -58,7 +58,7 @@ fn delete_module(app: &mut App) {
 }
 
 /// Waits for a copy that is not older than the patch. Returns its folder.
-fn keep(app: &mut App) -> PathBuf {
+pub(super) fn keep(app: &mut App) -> PathBuf {
     let dir = folder(app);
     let t0 = Instant::now();
     app.autosave(t0);
@@ -75,7 +75,7 @@ fn listing(dir: &Path) -> Vec<String> {
 }
 
 /// A song in a file, whose module 6 has audio.
-fn song(dir: &Path) -> PathBuf {
+pub(super) fn song(dir: &Path) -> PathBuf {
     let path = dir.join("Song.ron");
     let mut app = boot(dir, None, Choice::NotNow);
     add_audio(&mut app, dir);
@@ -284,7 +284,7 @@ fn a_whole_copy_may_clean_up() {
 
 /// A song whose crashed session took module 6 out, and has audio of its own in
 /// module 7. A whole copy may delete module 6's file.
-fn crash_with_audio(tmp: &Path) -> PathBuf {
+pub(super) fn crash_with_audio(tmp: &Path) -> PathBuf {
     let path = song(tmp);
     let mut app = boot(tmp, Some(path), Choice::NotNow);
     app.session
@@ -307,6 +307,7 @@ fn a_save_before_the_check_deletes_nothing() {
     let old = tmp.join("Song.audio/a-6-audio.1.flac");
     let held = hold_work();
     let mut app = boot(&tmp, None, Choice::Restore);
+    assert!(app.run_held_work(0), "the look");
     assert!(!app.save_now(), "its audio is copied first");
     assert!(app.run_held_work(held.len() - 1));
     assert!(app.alerts.status().starts_with("saved"), "{}", app.alerts.status());
@@ -326,6 +327,7 @@ fn a_copy_damaged_before_its_check_may_not_clean_up() {
     let old = tmp.join("Song.audio/a-6-audio.1.flac");
     let held = hold_work();
     let mut app = boot(&tmp, None, Choice::Restore);
+    assert!(app.run_held_work(0), "the look");
     fs::write(crashed.join("patch.audio/a-7-audio.1.flac"), "RIFF").unwrap();
     while app.run_held_work(0) {}
     drop(held);
@@ -343,6 +345,7 @@ fn a_file_changed_during_the_check_stays() {
     let old = tmp.join("Song.audio/a-6-audio.1.flac");
     let held = hold_work();
     let mut app = boot(&tmp, None, Choice::Restore);
+    assert!(app.run_held_work(0), "the look");
     fs::write(&old, "of another program").unwrap();
     while app.run_held_work(0) {}
     drop(held);
@@ -359,6 +362,7 @@ fn the_recovered_copy_stays_until_its_check_ends() {
     let crashed = crash_with_audio(&tmp);
     let held = hold_work();
     let mut app = boot(&tmp, None, Choice::Restore);
+    assert!(app.run_held_work(0), "the look");
     assert_eq!(held.len(), 2, "the check, and the audio of the slot");
     assert!(app.run_held_work(1));
     let node = app.session.controller.graph().node(ModuleId(7)).unwrap();
@@ -437,8 +441,9 @@ fn a_file_a_save_left_behind_keeps_its_folder() {
     drop(app);
     let file = crashed.join("patch.audio/a-6-audio.1.flac");
 
-    let mut app = restore_unloaded(&tmp);
+    let (mut app, load) = restore_unloaded(&tmp);
     too_large_to_copy(&file);
+    drop(load);
     keep(&mut app);
     assert!(app.write_to(tmp.join("Song.ron")));
     let path = tmp.join("Song.ron");
@@ -479,8 +484,9 @@ fn a_save_of_another_patch_keeps_the_only_copy() {
     drop(app);
     let file = crashed.join("patch.audio/a-6-audio.1.flac");
 
-    let mut app = restore_unloaded(&tmp);
+    let (mut app, load) = restore_unloaded(&tmp);
     too_large_to_copy(&file);
+    drop(load);
     keep(&mut app);
     assert!(app.write_to(tmp.join("Song.ron")));
     assert!(app.replace_with_empty_patch());
@@ -502,17 +508,20 @@ fn too_large_to_copy(file: &Path) {
     long.set_len((512 << 20) + 1).unwrap();
 }
 
-/// Restores the copy in `tmp`, and holds back the load of its audio.
-fn restore_unloaded(tmp: &Path) -> App {
+/// Restores the copy in `tmp`, and gives back what holds the load of its audio.
+fn restore_unloaded(tmp: &Path) -> (App, HeldWork) {
     let mut app = App::new(Args {
         recovery_dir: Some(tmp.join("recovery")),
         test_modules: true,
         ..tests::app_args()
     });
     let offer = app.recovery_offer.take().expect("a copy is offered");
+    let held = hold_work();
     app.recovery_answered(offer, Choice::Restore);
+    let _ = app.send(Message::Tick);
+    assert!(app.run_held_work(0), "the look");
     assert_eq!(frames(&app), None);
-    app
+    (app, held)
 }
 
 /// A Save that cannot bring audio along deletes nothing: the song's own
@@ -530,8 +539,9 @@ fn a_save_that_leaves_audio_behind_deletes_nothing() {
     drop(app);
 
     // A whole copy, whose audio goes bad before it is loaded.
-    let mut app = restore_unloaded(&tmp);
+    let (mut app, load) = restore_unloaded(&tmp);
     too_large_to_copy(&crashed.join("patch.audio/a-6-audio.1.flac"));
+    drop(load);
     assert!(app.save_now());
     assert!(
         app.alerts.status().contains("was not copied"),
@@ -568,12 +578,13 @@ fn restored_audio_is_copied_once() {
     drop(app);
 
     // The first copy is written before the audio is loaded.
-    let mut app = restore_unloaded(&tmp);
+    let (mut app, load) = restore_unloaded(&tmp);
     let dir = keep(&mut app);
     assert_eq!(frames(&app), None);
     let file = dir.join("patch.audio/a-6-audio.1.flac");
     let first = recovery::Stamp::of(&file).unwrap();
-    let _ = app.send(Message::Tick);
+    while app.run_held_work(0) {}
+    drop(load);
     assert_eq!(frames(&app), Some(4800), "{}", app.alerts.status());
     #[cfg(unix)]
     {

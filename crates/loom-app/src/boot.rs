@@ -200,15 +200,22 @@ impl App {
 
     /// Sets up a patch restored from a recovery copy (autosave.md, After a
     /// restore): marked unsaved, with its file only if that is unchanged.
-    pub(crate) fn restored(&mut self, state: recovery::FileState, orphan: recovery::Orphan, asked_for: &Source<'_>) {
+    /// `before` knows the audio files of that file as the player pressed Restore.
+    pub(crate) fn restored(
+        &mut self,
+        state: recovery::FileState,
+        orphan: recovery::Orphan,
+        asked_for: &Source<'_>,
+        before: Option<Box<AudioStore>>,
+    ) {
         // A save to the same file may delete what it no longer uses there, when
         // the copy has all of its audio. What it lacks may be in that file's folder only.
         let mut to_check = None;
-        if let recovery::FileState::Unchanged(path) = &state
+        if let recovery::FileState::Unchanged(_) = &state
             && let Some(files) = orphan.files_to_check()
-            && let Ok(patch) = crate::patch_file::load(path)
+            && let Some(before) = before
         {
-            self.session.audio.store.opened_unchecked(&patch, path);
+            self.session.audio.store.opened_unchecked(*before);
             to_check = Some(files);
         }
         self.session.document.restore(state);

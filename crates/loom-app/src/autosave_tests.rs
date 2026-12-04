@@ -4,6 +4,7 @@
 //! frees its lock.
 
 mod audio;
+mod restoring;
 
 use super::*;
 use crate::recovery::tests::sessions;

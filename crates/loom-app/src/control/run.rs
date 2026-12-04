@@ -410,7 +410,7 @@ impl App {
             }
             Command::Open { path, .. } => {
                 self.stop_save();
-                let opened = self.open_path(&path);
+                let opened = self.open_for_command(&path);
                 if self.checks.open_waits() {
                     return (Then::AfterCheck, sent);
                 }

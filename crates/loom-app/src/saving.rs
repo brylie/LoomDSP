@@ -207,6 +207,11 @@ impl Saves {
         self.patch.is_some()
     }
 
+    /// What goes on after the save of the patch that waits.
+    pub(crate) fn next(&self) -> Option<&AfterDiscard> {
+        self.patch.as_ref()?.next.as_ref()
+    }
+
     /// Whether a save to the library that waits will write the file at `path`.
     pub(crate) fn library_writes(&self, path: &Path) -> bool {
         self.library.iter().any(|save| may_be_same(&save.target.path, path))
@@ -285,6 +290,7 @@ fn then_what(next: &AfterDiscard) -> String {
         }
         AfterDiscard::Close => "quitting".to_string(),
         AfterDiscard::Example(_) => "opening an example".to_string(),
+        AfterDiscard::Open { name, .. } => format!("opening \"{name}\""),
     }
 }
 
@@ -298,6 +304,7 @@ fn not_done(next: &AfterDiscard) -> String {
         }
         AfterDiscard::Close => "LoomDSP did not quit.".to_string(),
         AfterDiscard::Example(_) => "The example was not opened.".to_string(),
+        AfterDiscard::Open { name, .. } => format!("\"{name}\" was not opened."),
     }
 }
 
@@ -517,8 +524,10 @@ impl App {
             Some(Ok(ready)) => {
                 // What is typed has no place to go to after these.
                 if goes.next.is_some() && !self.ready_to_save() {
-                    let not_done = goes.next.as_ref().map(not_done).unwrap_or_default();
-                    self.alerts.warn_after(&not_done);
+                    if let Some(next) = &goes.next {
+                        self.alerts.warn_after(&not_done(next));
+                        self.open_not_done(next);
+                    }
                     self.answer_saved(goes.calls, false);
                     return;
                 }
@@ -622,6 +631,7 @@ impl App {
         let mut message = format!("Could not save \"{}\": {why}", file_name(&goes.target.path));
         if let Some(next) = &goes.next {
             message = format!("{message} {}", not_done(next));
+            self.open_not_done(next);
         }
         self.show_error(&message);
         self.alerts.error(alerts::Cause::File, message);

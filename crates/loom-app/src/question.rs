@@ -29,6 +29,8 @@ pub enum AfterDiscard {
     Close,
     /// Open this patch from module help, as an untitled copy.
     Example(Box<Patch>),
+    /// Open the patch that waits for the answer, by its number and its name.
+    Open { id: u64, name: String },
 }
 
 /// One button of a question.
@@ -204,6 +206,15 @@ impl Question {
     /// What is being asked.
     pub fn kind(&self) -> &Kind {
         &self.kind
+    }
+
+    /// What goes on after the answer.
+    pub(crate) fn next(&self) -> Option<&AfterDiscard> {
+        match &self.kind {
+            Kind::Discard { next, .. } => Some(next),
+            Kind::Replace { next, .. } => next.as_ref(),
+            _ => None,
+        }
     }
 
     /// The target of the save that the answer allows.
