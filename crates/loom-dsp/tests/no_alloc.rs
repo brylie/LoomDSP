@@ -25,6 +25,8 @@ use loom_dsp::random::Rng;
 use loom_dsp::resample::Resampler;
 use loom_dsp::slew::Slew;
 use loom_dsp::voice::{Allocator, Mode as VoiceMode, Note, NoteId};
+use loom_dsp::wavetable::builtin::{Builtin, BuiltinBuilder};
+use loom_dsp::wavetable::levels::{ALL_SAMPLES, LevelBuilder, UPPER_SAMPLES};
 
 #[global_allocator]
 static ALLOCATOR: AllocDisabler = AllocDisabler;
@@ -160,6 +162,29 @@ fn transforms_never_allocate() {
         fft.forward(&mut data);
         fft.inverse(&mut data);
         dft.kept_bins(&frame, &mut bins);
+    });
+}
+
+/// The levels of a frame of 2,048, of one of 600 (the direct DFT), and of one
+/// of 4,096, and a frame of each built-in table, built into memory from `new`.
+#[test]
+fn wavetable_levels_never_allocate() {
+    let mut builders = [
+        LevelBuilder::new(2_048),
+        LevelBuilder::new(600),
+        LevelBuilder::new(4_096),
+    ];
+    let frames = [vec![0.5; 2_048], vec![0.5; 600], vec![0.5; 4_096]];
+    let mut upper = vec![0.0; UPPER_SAMPLES];
+    let mut all = vec![0.0; ALL_SAMPLES];
+    let mut builtins = BuiltinBuilder::new();
+    assert_no_alloc(|| {
+        builders[0].build(&frames[0], &mut upper);
+        builders[1].build(&frames[1], &mut all);
+        builders[2].build(&frames[2], &mut all);
+        for table in Builtin::ALL {
+            builtins.build(table, 1, &mut all);
+        }
     });
 }
 

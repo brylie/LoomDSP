@@ -4,7 +4,7 @@ What a wavetable is, why reading one fast makes tones that are not in the wave, 
 
 - **Kind:** explainer.
 - **Used by:** [wavetables specification](../design/wavetables.md), [ADR-0065](../adr/0065-wavetables-are-band-limited-by-levels-built-at-load.md).
-- **Code:** not built yet. The reader and the levels go in `loom-dsp`.
+- **Code:** the levels and the built-in tables are in `loom-dsp`, in its `wavetable` module. The reader is not built yet, and goes there too.
 
 ## For musicians
 
