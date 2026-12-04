@@ -220,7 +220,7 @@ fn a_copy_past_the_limits_is_refused() {
     assert_eq!(app.alerts.status(), format!("Cannot paste: {}", Limit::Places));
 }
 
-/// Text larger than any patch file is refused before it is read, and the patch is
+/// Text larger than any patch file is refused before it is parsed, and the patch is
 /// unchanged.
 #[test]
 fn a_paste_of_too_much_text_is_refused() {

@@ -588,8 +588,8 @@ fn a_file_that_nothing_names_stays_after_an_open() {
     let file = song.with_file_name("Song.audio").join("a-6-audio.1.flac");
     let mut again = super::app();
     for app in [&mut app, &mut again] {
-        app.replace(Source::Empty);
-        app.replace(Source::File(&song));
+        assert!(app.replace(Source::Empty), "{}", app.alerts.status());
+        assert!(app.replace(Source::File(&song)), "{}", app.alerts.status());
         assert!(app.write_to(song.clone()), "{}", app.alerts.status());
         assert!(file.is_file());
     }

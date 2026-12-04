@@ -290,20 +290,27 @@ fn a_patch_past_a_limit_is_refused() {
             loom.args(["--offline", "--seconds", "0.1"]);
         }
         let out = loom.output().unwrap();
-        (out.status.code(), String::from_utf8_lossy(&out.stderr).into_owned())
+        let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
+        (out.status.code(), text(&out.stdout), text(&out.stderr))
     };
     let refused = format!("Could not open \"big.ron\": {}.", Limit::Files.of_opened());
     for (size, is_past) in [(FILES, false), (FILES + 1, true)] {
         audio.set_len(size).unwrap();
         for command in ["check", "render", "stress"] {
-            let (code, text) = run(command);
+            let (code, _, text) = run(command);
             assert_eq!(text.contains(&refused), is_past, "{command}: {text}");
             if is_past {
                 assert_eq!(code, Some(1), "{command}");
             }
         }
     }
+    // At the limit each command gets to its own work.
     audio.set_len(FILES).unwrap();
-    let (code, text) = run("render");
+    let (code, out, text) = run("check");
+    assert_eq!(code, Some(1), "{text}");
+    assert!(out.contains("unknown module #7: future.effect@1"), "{out}{text}");
+    let (_, out, text) = run("stress");
+    assert!(out.contains("simulated:"), "{out}{text}");
+    let (code, _, text) = run("render");
     assert_eq!(code, Some(0), "{text}");
 }

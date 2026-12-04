@@ -40,7 +40,7 @@ fn there_is_one_count() {
         let entry = entry(rest);
         format!("(id: {id}, kind: \"test.data@1\", data: {{\"{slot}\": {entry}}})")
     };
-    let scaled = |id: i32| module(id, "audio", &format!(", scale: {}", 2.0_f32.powi(10 - id)));
+    let scaled = |id: i32| module(id, "audio", &format!(", scale: {}", 2.0_f32.powi(11 - id)));
     let in_part = format!(
         "(id: 1, kind: \"loom.struct.slot@1\", slot: Some(Slot(role: \"loom.role.source@1\", \
          held: {{Module(\"test.data@1\"): Held(data: {{\"audio\": {}}})}})))",

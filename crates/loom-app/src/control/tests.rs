@@ -2637,8 +2637,10 @@ fn the_socket_never_replaces_a_file() {
 #[test]
 fn a_path_near_the_limit_is_refused_cleanly() {
     let dir = socket_dir("near");
-    // A long folder and a short name: the folder of the bind adds about 15 bytes.
-    let room = 100 - dir.path().as_os_str().len() - 3;
+    // The path is 103 bytes, the most macOS takes (Linux takes 107). The private
+    // folder adds "/.l", the process number, "-", and the count: at least 6 bytes,
+    // so its path is past both, whatever the process number.
+    let room = 100 - dir.path().as_os_str().len();
     let deep = dir.join("d".repeat(room));
     std::fs::create_dir(&deep).unwrap();
     let path = deep.join("s");
