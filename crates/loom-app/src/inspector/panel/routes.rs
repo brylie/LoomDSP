@@ -100,10 +100,10 @@ impl App {
             if *id == at("range") {
                 // Full is first, then each range (Brylie, 2026-11-25).
                 return Some(Message::Inspector(match index.checked_sub(1) {
-                    Some(range) => super::super::Message::Range {
+                    Some(at) => super::super::Message::Range {
                         module,
                         index: index_of,
-                        range,
+                        range: *p.range.as_ref()?.places.get(at)?,
                     },
                     None => super::super::Message::FullRange {
                         module,

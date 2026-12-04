@@ -544,11 +544,39 @@ pub struct ValueField {
 /// (`docs/design/control-ranges.md`).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct RangeRow {
-    /// Each range's name, such as "-0.1 to 0.1", from the smallest up.
+    /// Each offered range's name, such as "-0.1 to 0.1", from the smallest
+    /// up.
     pub choices: Vec<String>,
-    /// Index of the selected range, or `None` for the parameter's full
+    /// The place of each of `choices` in the parameter's own list.
+    pub places: Vec<usize>,
+    /// Index into `choices` of the selected range, or `None` for the parameter's full
     /// range when no listed range held a loaded value.
     pub selected: Option<usize>,
+}
+
+/// The Range selector of parameter `index`: the ranges that hold what the
+/// surfaces around the module narrow it to, and the selected one
+/// (control-ranges.md, rule 11). The other parameter of a range widget
+/// shares the range, so its narrower one counts too.
+fn range_row(node: &loom_core::Node, index: usize) -> RangeRow {
+    let ranges = node.descriptor.params[index].options.ranges;
+    let selected = node.range(index);
+    let narrower: Vec<f32> = [Some(index), node.descriptor.range_partner(index)]
+        .into_iter()
+        .flatten()
+        .filter_map(|index| node.limit(index))
+        .flat_map(|limit| [limit.min, limit.max])
+        .collect();
+    let offered = |range: &loom_core::ParamRange| {
+        // A file can select one that does not hold it, and that one shows.
+        selected == Some(*range) || narrower.iter().all(|&end| range.contains(end))
+    };
+    let places: Vec<usize> = (0..ranges.len()).filter(|&at| offered(&ranges[at])).collect();
+    RangeRow {
+        choices: places.iter().map(|&at| ranges[at].to_string()).collect(),
+        selected: places.iter().position(|&at| selected == Some(ranges[at])),
+        places,
+    }
 }
 
 /// How a parameter row behaves.
@@ -880,12 +908,7 @@ impl App {
             "run" if clock => f32::from(crate::transport_running(&self.session.controller).unwrap_or(false)),
             _ => spec.effective_choice(stored),
         };
-        let range = spec.options.ranges.first().filter(|_| show_range).map(|_| RangeRow {
-            choices: spec.options.ranges.iter().map(ToString::to_string).collect(),
-            selected: node
-                .range(index)
-                .and_then(|r| spec.options.ranges.iter().position(|&o| o == r)),
-        });
+        let range = (show_range && !spec.options.ranges.is_empty()).then(|| range_row(node, index));
         // Hovering the label shows what the canvas hover text shows
         // (panels.md, Labels and hover text).
         let hover = loom_canvas::HoverText::new(spec.label, spec.description, spec.name);

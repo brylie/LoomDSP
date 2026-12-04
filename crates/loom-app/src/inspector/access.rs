@@ -383,11 +383,8 @@ fn param_row(module: u32, p: &ParamRow, own: Option<&ExposureRow>) -> Item {
             }
             if let Some(range) = &p.range {
                 let set = |at: usize| {
-                    (at < range.choices.len()).then_some(AppMessage::Inspector(Message::Range {
-                        module,
-                        index,
-                        range: at,
-                    }))
+                    let &range = range.places.get(at)?;
+                    Some(AppMessage::Inspector(Message::Range { module, index, range }))
                 };
                 parts.push(Item {
                     // "Full" is shown while no listed range holds the value;

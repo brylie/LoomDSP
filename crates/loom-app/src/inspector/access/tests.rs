@@ -108,6 +108,7 @@ fn a_range_steps_up_out_of_full() {
     let row = row_item(rows, 0, |p| {
         p.range = Some(super::super::RangeRow {
             choices: vec!["-0.1 to 0.1".into(), "-1 to 1".into()],
+            places: vec![0, 1],
             selected: None,
         });
     });

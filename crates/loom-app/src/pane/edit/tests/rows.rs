@@ -565,3 +565,100 @@ fn a_range_clears_an_outer_one() {
     ui.send(Message::Undo);
     assert_eq!((outer(&ui), range(&ui, "Attack")), (Some((1.0, 2.0)), None));
 }
+
+/// Two levels around the Low of a Clamp, whose High is not exposed. Both have
+/// the seven control ranges of Multiply, and share the one selected.
+const CLAMP: &str = r#"Patch(
+    version: 1,
+    metadata: Metadata(name: "Clamp"),
+    subpatches: {
+        "voice": SubPatch(
+            metadata: Metadata(name: "Voice"),
+            modules: [PatchModule(id: 1, kind: "loom.level.clamp@1")],
+            exposed: [Exposed(name: "Floor", module: 1, param: "low")],
+        ),
+    },
+    modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), position: Some((0.0, 0.0)))],
+    exposed: [Exposed(name: "Bottom", module: 1, param: "Floor")],
+)"#;
+
+/// The row of the Clamp's High in [`CLAMP`], with its Range list.
+fn high_row(ui: &mut Ui) -> crate::inspector::ParamRow {
+    // In Edit the inspector is the selected item's.
+    if ui.app().panel_edited() {
+        click_on(ui, &edit_id());
+    }
+    let session = &ui.app().session;
+    let clamp = session.hierarchy.id_at(&session.level, 1).expect("the Clamp");
+    ui.send(Message::Inspector(crate::inspector::Message::SelectModule(clamp.0)));
+    let _ = ui.redraw();
+    let crate::inspector::Inspector::Module(rows) = ui.app().inspector_model() else {
+        panic!("a module's rows");
+    };
+    assert!(rows.params[0].range.is_none(), "the surface gives Low's");
+    rows.params[1].clone()
+}
+
+/// What the Range list of the Clamp's High offers, and what is chosen.
+fn offered(ui: &mut Ui) -> (Vec<String>, Option<String>) {
+    let range = high_row(ui).range.expect("a Range list");
+    let chosen = range.selected.map(|at| range.choices[at].clone());
+    (range.choices, chosen)
+}
+
+/// While a narrower range is set, the Range list offers only the choices
+/// that hold it. The surface around the module and the front panel count, by
+/// the part they share. A choice selects the range it names. With the
+/// narrower ranges cleared, all choices are back (control-ranges.md, rule
+/// 11).
+#[test]
+fn the_range_list_offers_what_holds_a_narrower_range() {
+    let all = [
+        "-0.1 to 0.1",
+        "-1 to 1",
+        "0 to 1",
+        "-5 to 5",
+        "0 to 5",
+        "-10 to 10",
+        "0 to 10",
+    ];
+    let mut ui = open(CLAMP);
+    let set = |ui: &mut Ui, level: ModulePath, said: &str, low: &str, high: &str| {
+        ui.send(Message::OpenLevel(level));
+        let _ = ui.redraw();
+        if !ui.app().panel_edited() {
+            turn_on(ui);
+        }
+        pick(ui, said);
+        for (row, text) in [(Row::Low, low), (Row::High, high)] {
+            let id = field(ui, row);
+            ui.a11y_set_value(&id, text);
+        }
+    };
+    let (root, voice) = (ModulePath::root(), ModulePath::top(1));
+    go_inside(&mut ui, 1);
+    assert_eq!(offered(&mut ui).0, all);
+    // The front panel's, two levels out.
+    set(&mut ui, root.clone(), "Bottom, knob", "-7", "4");
+    go_inside(&mut ui, 1);
+    let (choices, chosen) = offered(&mut ui);
+    assert_eq!(choices, ["-10 to 10"]);
+    assert_eq!(chosen.as_deref(), Some("-10 to 10"));
+    // What it shares with the surface's: 0.5 to 4.
+    set(&mut ui, voice.clone(), "Floor, knob", "0.5", "9");
+    assert_eq!(offered(&mut ui).0, ["-5 to 5", "0 to 5", "-10 to 10", "0 to 10"]);
+    // A choice is the range it names, by a screen reader and by the pointer.
+    let list = crate::inspector::ids::part(&high_row(&mut ui).ui, "range");
+    ui.a11y_action(&list, Action::Increment);
+    let _ = ui.redraw();
+    assert_eq!(offered(&mut ui).1.as_deref(), Some("0 to 10"));
+    let at = ui.field(&list);
+    click(&mut ui, at);
+    let option = ui.text("0 to 5").expect("the open list's choice").center();
+    click(&mut ui, option);
+    assert_eq!(offered(&mut ui).1.as_deref(), Some("0 to 5"));
+    set(&mut ui, voice, "Floor, knob", "", "");
+    set(&mut ui, root, "Bottom, knob", "", "");
+    go_inside(&mut ui, 1);
+    assert_eq!(offered(&mut ui).0, all);
+}
