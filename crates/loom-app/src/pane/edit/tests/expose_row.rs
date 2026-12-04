@@ -236,9 +236,10 @@ fn focus_before(ui: &mut Ui) -> UiId {
 }
 
 /// A press and a release on a label with no move is no drag: nothing is
-/// exposed and nothing is said. The press moves no focus, and the click
-/// moves it as a click on any text of the inspector does: off the Panel
-/// button, to the canvas, which holds the keys for the selected tile.
+/// exposed and nothing is said. The click moves the focus off the Panel
+/// button, to the canvas, which holds the keys for the selected tile. That
+/// a click on a drag source moves the focus as one on plain text does is
+/// loom-ui's test, `a_click_on_the_source_moves_the_focus_as_a_plain_click`.
 #[test]
 fn a_click_on_a_label_is_no_drag() {
     let mut ui = open(&patch(false));
@@ -448,7 +449,8 @@ const WITH_SLOT: &str = r#"Patch(
 
 /// On a module's, a slot's, and a sub-patch tile's inspector, every row
 /// label whose Expose button is on and whose item is not exposed yet has a
-/// drag that would expose it: the label and the button never disagree.
+/// drag that starts with that row and would expose its item: the label and
+/// the button never disagree.
 #[test]
 fn every_label_with_an_expose_button_drags_its_item() {
     let cases: [(String, u32, &str); 4] = [
@@ -469,11 +471,19 @@ fn every_label_with_an_expose_button_drags_its_item() {
         };
         assert_eq!(shown, kind, "tile {module}");
         let free: Vec<_> = (crate::pane::edit::expose::labels(&mut model).into_iter())
-            .filter_map(|label| label.exposure.cloned())
-            .filter(|row| row.name.is_none() && row.off.is_none())
+            .filter_map(|label| Some((label.id, label.exposure.cloned()?)))
+            .filter(|(_, row)| row.name.is_none() && row.off.is_none())
             .collect();
         assert!(!free.is_empty(), "the {kind} {module} has a free row");
-        for row in free {
+        for (id, row) in free {
+            // The drag's own start finds the same row by the label's ID.
+            let start = ui
+                .app()
+                .row_dragged(&id, loom_ui::DragPhase::Start, Some(Point::new(0.0, 0.0)));
+            assert!(
+                matches!(&start, Some(Message::RowDrag(Some(found), ..)) if *found == row),
+                "the drag of {id} starts with its row"
+            );
             let wanted = ui.app().row_wanted(&row);
             assert!(
                 matches!(wanted, crate::pane::edit::expose::Wanted::Expose { .. }),
