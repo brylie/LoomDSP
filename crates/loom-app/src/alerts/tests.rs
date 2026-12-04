@@ -279,3 +279,24 @@ fn a_result_takes_the_place_of_progress() {
     assert_eq!(alerts.status(), "more");
     assert_eq!(alerts.kept()[0].text, "disk full");
 }
+
+/// A result spoken in the update that also gives the expose hint new words
+/// keeps the line, and is spoken. The hint shows again with new words in a
+/// later update (panels.md, Expose by drag, How a player finds it).
+#[test]
+fn a_result_spoken_with_new_hint_words_keeps_the_line() {
+    let mut alerts = Alerts::default();
+    alerts.set_expose_hint(Some("Drag to the panel to expose Tune".into()));
+    assert_eq!(alerts.status(), "Drag to the panel to expose Tune");
+    // One update: a spoken result, then the hint's new words at its end.
+    alerts.announce("Exposed");
+    alerts.set_expose_hint(Some("Tune is on the panel already".into()));
+    assert_eq!(alerts.status(), "Exposed", "the result keeps the line");
+    assert!(alerts.spoken().is_some(), "and is spoken");
+    // A later update with the same words leaves it.
+    alerts.set_expose_hint(Some("Tune is on the panel already".into()));
+    assert_eq!(alerts.status(), "Exposed");
+    // A later update with new words brings the hint back.
+    alerts.set_expose_hint(Some("Drag to the panel to expose Gain".into()));
+    assert_eq!(alerts.status(), "Drag to the panel to expose Gain");
+}

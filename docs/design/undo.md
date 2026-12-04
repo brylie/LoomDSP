@@ -48,7 +48,7 @@ The shortcuts work anywhere in the window, except while a text field or text box
 
 - **Selection.** The modules the step touched and that still exist become the selection. A module that the step removed leaves the selection. A step that touches no module directly (a cable, a mapping) keeps the selection as it was. *Why:* the user sees at once what changed, and the inspector follows it.
 - **View.** Pan and zoom do not change. The one exception: a step made on another level of a nested patch shows that level first, with its own camera ([sub-patches](sub-patches.md#undo-across-levels)). *Why:* moving the view on every undo is disorienting, and the selection already shows what changed; but the player must see the level a step changed.
-- **Status bar.** It names the step, for example **Undo: delete 3 modules**.
+- **Status bar.** It names the step, for example **Undo: delete 3 modules**. Undo and Redo say what they did, and a screen reader hears it. *Why:* what a player's command changed is a status message they wait for (WCAG 2.2, SC 4.1.3).
 
 ### Step names
 

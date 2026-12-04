@@ -1266,6 +1266,8 @@ fn new_words_bring_the_hint_back() {
     let (knob, _) = free_knob(&mut ui);
     hold_for_hint(&mut ui, knob);
     ui.app_mut().alerts.announce("Saved");
+    // The end of the update the result came in.
+    ui.app_mut().refresh_expose_hint();
     let _ = ui.redraw();
     assert_eq!(status(&ui), "Saved");
     let other = exposed_knob(&mut ui, "Cutoff");
@@ -1299,8 +1301,10 @@ fn the_same_words_do_not_bring_the_hint_back() {
 }
 
 /// The words follow the patch while the key stays held: after a drop the
-/// knob is on the panel already, and after an Undo it can be exposed again,
-/// with no pointer move.
+/// knob is on the panel already. An Undo with the key held keeps the line
+/// for its own words, which a screen reader hears, and a later move to
+/// another control brings the hint back (panels.md, Expose by drag, How a
+/// player finds it).
 #[test]
 fn the_hint_follows_an_undo_while_the_key_is_held() {
     let mut ui = open(&patch(false));
@@ -1314,9 +1318,16 @@ fn the_hint_follows_an_undo_while_the_key_is_held() {
     assert!(on_panel(&ui, &label).is_some(), "it is exposed");
     let _ = ui.move_to(knob);
     assert_eq!(status(&ui), format!("{label} is on the panel already"));
+    let mut listener = Listener::starts(&mut ui);
+    let _ = listener.hears(&mut ui);
     let _ = ui.tap(Key::Character('z'), Modifiers::platform_shortcut());
     assert_eq!(on_panel(&ui, &label), None, "the Undo took it back");
-    assert_eq!(status(&ui), format!("Drag to the panel to expose {label}"));
+    let undone = status(&ui);
+    assert!(undone.starts_with("Undo"), "the Undo's words keep the line: {undone}");
+    assert_eq!(listener.hears(&mut ui), [undone], "and are spoken");
+    let other = exposed_knob(&mut ui, "Cutoff");
+    let _ = ui.move_to(other);
+    assert_eq!(status(&ui), ALREADY, "a later move brings the hint back");
 }
 
 /// A control that cannot be exposed gets no hint: its drag says why once

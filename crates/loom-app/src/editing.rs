@@ -560,7 +560,9 @@ impl App {
                 match lost {
                     // Said also when the commit waits: nothing says it later.
                     Some(lost) => self.alerts.warn(lost),
-                    None if committed => self.alerts.say(done),
+                    // Spoken: what a player's command changed is a status
+                    // message they wait for (WCAG 2.2, SC 4.1.3).
+                    None if committed => self.alerts.announce(done),
                     None => {}
                 }
             }
