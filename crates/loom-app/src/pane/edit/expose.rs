@@ -387,22 +387,23 @@ impl App {
     }
 
     /// An item that is exposed already is not added again: its widget gets
-    /// the focus. In Play a display has none, so the line says where it is.
+    /// the focus, where it can have it, and the line says it is there. In
+    /// Play a display has no focus, so the line is all there is.
     fn show_exposed(&mut self, names: &[String]) {
         let Some(name) = names.first() else { return };
         let part = PanelPart::Widget(name.clone());
+        let line = format!("{name} is on the panel already");
         if self.panel_edited() {
             if self.session.pane.edit.item(&part).is_some() {
                 self.session.pane.edit.selected = [part.clone()].into();
                 self.focus_pane(Some(PaneStop::Edit(EditStop::Item(part))));
             }
-            return;
+        } else if let Some(control) = self.pane_control_named(name) {
+            self.focus_pane(Some(PaneStop::Control(control)));
+            // The key help that comes with the focus would hide the line.
+            self.session.pane.said_with_focus = Some((control, line.clone()));
         }
-        let control = self.pane_control_named(name);
-        match control {
-            Some(control) => self.focus_pane(Some(PaneStop::Control(control))),
-            None => self.alerts.announce(format!("{name} is on the panel already")),
-        }
+        self.alerts.announce(line);
     }
 
     /// The pane's control that shows the item `name`, while it takes the

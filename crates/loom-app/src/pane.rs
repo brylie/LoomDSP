@@ -64,6 +64,10 @@ pub(crate) struct Pane {
     /// A control or a display being dragged onto it from a tile
     /// (panels.md, Expose by drag).
     pub(crate) expose: Option<edit::expose::ExposeDrag>,
+    /// A line said as the app moved the keys to a control: the control and
+    /// the line. The report of that one focus move shows no key help over
+    /// the line, so the player sees it and a screen reader hears it.
+    pub(crate) said_with_focus: Option<((u32, usize), String)>,
 }
 
 impl Default for Pane {
@@ -76,6 +80,7 @@ impl Default for Pane {
             names: Vec::new(),
             edit: edit::Edit::default(),
             expose: None,
+            said_with_focus: None,
         }
     }
 }

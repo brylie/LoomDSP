@@ -287,11 +287,17 @@ fn closing_the_pane_ends_the_drag() {
     assert_eq!(on_panel(&ui, &label), None);
 }
 
+/// The line said when an item that is exposed already is dropped.
+const ALREADY: &str = "Cutoff is on the panel already";
+
 /// An item that is exposed already is not added again and does not move.
-/// In Play its control in the pane gets the keys.
+/// In Play its control in the pane gets the keys, and a screen reader
+/// hears once that it is there, each time. The key help comes back with
+/// the next control.
 #[test]
 fn an_exposed_knob_is_not_added_again() {
     let mut ui = open(&patch(false));
+    let mut listener = Listener::starts(&mut ui);
     let knob = exposed_knob(&mut ui, "Cutoff");
     let (place, steps_before) = (on_panel(&ui, "Cutoff"), steps(&ui));
     let to = in_pane(&mut ui, (1.0, 1.0));
@@ -300,6 +306,39 @@ fn an_exposed_knob_is_not_added_again() {
     assert_eq!(steps(&ui), steps_before);
     assert!(ui.app().view_has_focus(View::Pane), "the pane has the keys");
     assert_eq!(focused(&mut ui), "Cutoff");
+    assert_eq!(status(&ui), ALREADY);
+    let heard = listener.hears(&mut ui);
+    assert_eq!(heard.iter().filter(|said| *said == ALREADY).count(), 1, "{heard:?}");
+    // Dropped again while its control has the keys: said once more.
+    key_drag(&mut ui, knob, to);
+    assert_eq!(focused(&mut ui), "Cutoff");
+    assert_eq!(status(&ui), ALREADY);
+    let heard = listener.hears(&mut ui);
+    assert_eq!(heard.iter().filter(|said| *said == ALREADY).count(), 1, "{heard:?}");
+    // The next control has the key help again.
+    let _ = ui.tap(Key::Tab, Modifiers::NONE);
+    assert_ne!(focused(&mut ui), "Cutoff");
+    assert_eq!(status(&ui), "Arrows change, Enter types a value, Escape leaves");
+}
+
+/// In Edit an item that is exposed already is selected and focused, not
+/// added, and a screen reader hears once that it is there.
+#[test]
+fn in_edit_an_exposed_knob_is_selected_and_said() {
+    let mut ui = open(&with_panel(&patch(false), PANEL));
+    turn_on(&mut ui);
+    let mut listener = Listener::starts(&mut ui);
+    let knob = exposed_knob(&mut ui, "Cutoff");
+    let (place, steps_before) = (on_panel(&ui, "Cutoff"), steps(&ui));
+    let to = in_pane(&mut ui, (23.5, 9.5));
+    key_drag(&mut ui, knob, to);
+    assert_eq!(on_panel(&ui, "Cutoff"), place);
+    assert_eq!(steps(&ui), steps_before);
+    assert_eq!(selected(&ui), ["Cutoff, knob".to_string()]);
+    assert_eq!(focused(&mut ui), "Cutoff, knob");
+    assert_eq!(status(&ui), ALREADY);
+    let heard = listener.hears(&mut ui);
+    assert_eq!(heard.iter().filter(|said| *said == ALREADY).count(), 1, "{heard:?}");
 }
 
 /// A panel at its largest, with every cell taken, has no room: the drop is

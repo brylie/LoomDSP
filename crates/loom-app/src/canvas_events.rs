@@ -117,7 +117,10 @@ impl App {
                 // group (ui-layer.md, section 7, rule 6), and the tree
                 // reports the new focus.
                 self.reader_event(crate::edits::ReaderEvent::Close);
-                if let Some((id, index)) = control {
+                // The line said as the app moved the keys here stays.
+                let said = self.session.pane.said_with_focus.take();
+                let keeps = said.is_some_and(|(asked, line)| control == Some(asked) && self.alerts.status() == line);
+                if let Some((id, index)) = control.filter(|_| !keeps) {
                     let editable = !self.session.learn.is_on()
                         && self
                             .shown_tile(id)
