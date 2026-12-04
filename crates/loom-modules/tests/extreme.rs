@@ -222,12 +222,6 @@ const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         reason: "A 300 dB peak rings down through the 24 dB low cut. At the 40 Hz default its slowest pole falls 96 per second, too slow for the settling time.",
     },
     AllInputException {
-        module: "loom.gate.euclid",
-        inputs: Inputs::Default,
-        setting: Some(("source", 1.0)),
-        reason: "A huge clock is a real rising edge, so the pattern really moves. Busy inputs recover only because the clock and the reset get the same wave.",
-    },
-    AllInputException {
         module: "loom.logic.memory",
         inputs: Inputs::Default,
         setting: Some(("mode", 2.0)),
