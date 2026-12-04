@@ -1,7 +1,7 @@
 //! What a patch needs, and how the player reads it (module-data.md, The question).
 
 use crate::audio_file::{Amounts, Limits, memory_text, rate_text, size_text};
-use loom_patch::data::name::{quoted, shown};
+use loom_patch::data::name::quoted;
 
 /// What a patch needs, as the player is asked about it.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -113,7 +113,7 @@ impl Needs {
     pub fn not_open_yet(&self, name: &str) -> String {
         format!(
             "{} is not open yet: {}. Answer with open-anyway or cancel.",
-            shown(name),
+            quoted(name),
             self.reasons()
         )
     }

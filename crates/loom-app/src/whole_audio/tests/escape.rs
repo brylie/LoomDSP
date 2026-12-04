@@ -110,6 +110,53 @@ fn what_has_escape_comes_first() {
     }
 }
 
+/// The parts of the window that have the keys let them go first: each is left by the
+/// first Escape, and the next one cancels.
+#[test]
+fn each_part_is_left_first() {
+    let toolbar = |ui: &mut Ui| {
+        let button = crate::toolbar::toolbar_id().with("new");
+        ui.send(AppMessage::ToolbarFocus(Some(button)));
+    };
+    let inspector = |ui: &mut Ui| ui.focus(&crate::patch_info::tags_part());
+    let outline = |ui: &mut Ui| {
+        ui.tap(Key::Character('o'), Modifiers::NONE);
+    };
+    let pane = |ui: &mut Ui| {
+        ui.send(AppMessage::TogglePane);
+        let _ = ui.redraw();
+        ui.send(AppMessage::EnterPane { back: false });
+    };
+    type Enters<'a> = (&'a str, &'a dyn Fn(&mut Ui));
+    let each: [Enters<'_>; 4] = [
+        ("the toolbar", &toolbar),
+        ("the inspector", &inspector),
+        ("the outline", &outline),
+        ("the Panel pane", &pane),
+    ];
+    for (what, enter) in each {
+        let dir = library("escape-part");
+        let (mut ui, held) = waiting(&dir);
+        enter(&mut ui);
+        let _ = ui.redraw();
+        let focused = ui.runtime().focused().cloned();
+        assert!(focused.is_some(), "{what} has the keys");
+        let mut taps = 0;
+        while waits(&ui) && taps < 4 {
+            escape(&mut ui);
+            taps += 1;
+            assert!(
+                !waits(&ui) || ui.runtime().focused() != focused.as_ref() || taps < 2,
+                "{what}"
+            );
+        }
+        assert!(taps > 1, "{what} has the first");
+        assert!(!waits(&ui), "{what}");
+        assert_eq!(status(&ui), NOT_OPENED, "{what}");
+        drop(held);
+    }
+}
+
 /// A draft in a field goes first, also when the keys are elsewhere.
 #[test]
 fn a_draft_goes_first() {
@@ -233,6 +280,14 @@ fn an_open_after_a_save_goes_on() {
     ui.send(AppMessage::Question(QuestionMessage::Answer(Answer::Save)));
     assert!(ui.app().saves.next().is_some(), "{}", status(&ui));
     escape(&mut ui);
+    assert!(waits(&ui));
+    // An item that says that Escape drops it is dropped meanwhile.
+    ui.app_mut()
+        .insert_library_item(&outer(&dir), false, BrowserPlacement::Pointer(Point::new(0.0, 0.0)));
+    ui.send(AppMessage::Tick);
+    assert_eq!(status(&ui), r#"Checking "Outer". Press Escape to cancel."#);
+    escape(&mut ui);
+    assert_eq!(status(&ui), "\"Outer\" was not added.");
     assert!(waits(&ui));
     assert!(ui.run_held_work(0));
     while ui.run_held_work(0) {}

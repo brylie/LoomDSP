@@ -323,6 +323,21 @@ fn an_open_waits_for_a_question() {
     drop(held);
 }
 
+/// An open that is ready waits for the end of a drag.
+#[test]
+fn an_open_waits_for_a_drag() {
+    let dir = library("whole-open-drag");
+    let mut app = empty_app(&dir);
+    let held = hold_work();
+    open(&mut app, &dir);
+    let _ = app.send(AppMessage::Canvas(CanvasEvent::GestureStart));
+    assert!(app.run_held_work(0));
+    assert!(!is_open(&app, &dir));
+    let _ = app.send(AppMessage::Canvas(CanvasEvent::GestureEnd));
+    assert!(is_open(&app, &dir), "{}", app.alerts.status());
+    drop(held);
+}
+
 /// Opens, adds, and swaps that wait for a check that does not end go on after 30
 /// seconds. What was not read keeps the stored copy, with its message.
 #[test]
@@ -687,7 +702,7 @@ fn names_in_messages_hide_nothing() {
     let texts = ui.shown_texts(loom_ui::Layer::Panels);
     assert!(texts.iter().any(|(text, _)| text == checking), "{texts:?}");
     let reply = serde_json::to_string(&ui.app().ui_snapshot()).unwrap();
-    assert!(reply.contains(checking));
+    assert!(reply.contains(&serde_json::to_string(checking).unwrap()));
     // Once it is open, the title and the message have its name.
     while ui.run_held_work(0) {}
     drop(held);

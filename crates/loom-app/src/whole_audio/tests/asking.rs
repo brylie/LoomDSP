@@ -412,7 +412,7 @@ fn a_driven_run_starts_with_the_question() {
         let lines = terminal::fake::take();
         let line = lines.last().unwrap();
         assert!(
-            line.starts_with("loom-app: Own.ron is not open yet: it holds 70 MB"),
+            line.starts_with("loom-app: \"Own.ron\" is not open yet: it holds 70 MB"),
             "{line}"
         );
         assert!(line.ends_with("Answer with open-anyway or cancel."), "{line}");
@@ -420,5 +420,38 @@ fn a_driven_run_starts_with_the_question() {
         press(&mut ui, if yes { Answer::OpenAnyway } else { Answer::Cancel });
         let own = dir.join("Own.ron");
         assert_eq!(opened(&ui), yes.then_some(&*own));
+    }
+}
+
+/// The question does not come up during a drag. It comes up after it.
+#[test]
+fn the_question_waits_for_a_drag() {
+    let (_dir, own, mut ui) = large("asking-drag");
+    ui.send(AppMessage::Canvas(CanvasEvent::GestureStart));
+    ask(&mut ui, &own);
+    assert!(model(&ui).is_none(), "{}", title(&ui));
+    ui.send(AppMessage::Canvas(CanvasEvent::GestureEnd));
+    assert_eq!(title(&ui), ASKED);
+}
+
+/// After Cancel and after Escape, the focus is on the button where it was.
+#[test]
+fn the_focus_goes_back_to_a_button() {
+    for by_key in [false, true] {
+        let (_dir, own, mut ui) = large("asking-button");
+        let button = crate::toolbar::toolbar_id().with("new");
+        ui.send(AppMessage::ToolbarFocus(Some(button.clone())));
+        let _ = ui.redraw();
+        assert_eq!(ui.runtime().focused(), Some(&button));
+        ask(&mut ui, &own);
+        assert_ne!(ui.runtime().focused(), Some(&button));
+        if by_key {
+            ui.tap(Key::Escape, Modifiers::NONE);
+        } else {
+            press(&mut ui, Answer::Cancel);
+        }
+        let _ = ui.redraw();
+        assert_eq!(status(&ui), NOT_OPENED);
+        assert_eq!(ui.runtime().focused(), Some(&button));
     }
 }

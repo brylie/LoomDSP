@@ -66,7 +66,7 @@ fn the_terminal_hears_why() {
         );
         assert_eq!(
             needs.not_open_yet("big.ron"),
-            format!("big.ron is not open yet: {why}. Answer with open-anyway or cancel.")
+            format!("\"big.ron\" is not open yet: {why}. Answer with open-anyway or cancel.")
         );
     }
 }

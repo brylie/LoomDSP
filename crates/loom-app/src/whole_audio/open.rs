@@ -15,6 +15,7 @@ use loom_host_desktop::audio_file::Looks;
 use loom_host_desktop::audio_folder::{AudioStore, folder_of};
 use loom_host_desktop::opening::{Asked, Decision};
 use loom_patch::Patch;
+use loom_patch::data::name;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -70,7 +71,7 @@ impl Opens {
     pub(super) fn gone(&self) -> String {
         match self {
             Self::Copy { .. } => "The unsaved changes were not restored. They are kept for the next start".to_string(),
-            _ => format!("\"{}\" was not opened", loom_patch::data::name::shown(&self.name())),
+            _ => format!("{} was not opened", name::quoted(&self.name())),
         }
     }
 }
@@ -160,8 +161,9 @@ impl App {
     /// Goes on with the open that waits, as far as it can.
     pub(super) fn pump_open(&mut self) {
         loop {
-            // The question may be about the patch that would go.
-            if self.overlays.question.is_some() {
+            // The question may be about the patch that would go. Nothing comes up over a
+            // drag.
+            if self.overlays.question.is_some() || self.session.edits.gesture_open() {
                 return;
             }
             let Some(waiting) = self.checks.open.take_if(|waiting| waiting.is_ready()) else {
@@ -261,7 +263,8 @@ impl App {
     /// Goes on with the open of `next`: the player said yes to its large audio.
     pub(crate) fn open_anyway(&mut self, next: &AfterDiscard) {
         let AfterDiscard::Open { id, .. } = next else { return };
-        let Some(mut waiting) = self.checks.take_asked(*id) else {
+        let asks = |open: &mut Waiting| open.id == *id && matches!(open.stage, Stage::Asks(..));
+        let Some(mut waiting) = self.checks.open.take_if(asks) else {
             return;
         };
         let stage = std::mem::replace(&mut waiting.stage, Stage::Refused(super::TOO_LONG));
@@ -352,7 +355,7 @@ impl App {
         if let Some(id) = last {
             let name = self.checks.open.as_ref().map(|open| open.request.name());
             let name = name.unwrap_or_default();
-            self.add_warning(&format!("\"{name}\" was not opened."));
+            self.add_warning(&format!("{} was not opened.", name::quoted(&name)));
             self.open_not_done(&AfterDiscard::Open {
                 id,
                 name,

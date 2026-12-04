@@ -698,3 +698,15 @@ fn a_question_holds_presses_on_the_toolbar_and_the_canvas() {
     ui.release();
     assert_eq!(ui.app().ui_snapshot().selection, vec![module], "the tile selects now");
 }
+
+/// A name with a quote in it cannot read as a sentence of the title.
+#[test]
+fn names_in_the_title_stand_in_quotes() {
+    let next = AfterDiscard::Open {
+        id: 1,
+        name: "b\" before opening \"c".to_string(),
+        is_example: false,
+    };
+    let title = Question::discard("a\"".to_string(), next).model().title;
+    assert_eq!(title, "Save changes to \"a'\" before opening \"b' before opening 'c\"?");
+}

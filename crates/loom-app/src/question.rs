@@ -10,6 +10,7 @@
 use crate::files;
 use crate::saving::Target;
 use loom_patch::Patch;
+use loom_patch::data::name::quoted;
 use serde::Serialize;
 
 /// What to do once unsaved changes are dealt with.
@@ -253,9 +254,9 @@ impl Question {
             Kind::Discard { name, next } => (
                 match next {
                     AfterDiscard::Open { name: opens, .. } => {
-                        format!("Save changes to \"{name}\" before opening \"{opens}\"?")
+                        format!("Save changes to {} before opening {}?", quoted(name), quoted(opens))
                     }
-                    AfterDiscard::New | AfterDiscard::Close => format!("Save changes to \"{name}\"?"),
+                    AfterDiscard::New | AfterDiscard::Close => format!("Save changes to {}?", quoted(name)),
                 },
                 "Your changes will be lost if you do not save them.".to_string(),
             ),

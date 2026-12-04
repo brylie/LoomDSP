@@ -702,11 +702,9 @@ impl App {
     /// The player does not want what waits for a look or a check: the open, or else the
     /// item or part that was asked for last.
     pub(crate) fn cancel_waiting(&mut self) {
-        if self.checks.open.is_some() {
-            // One with a question, or with a save that it started, waits for that.
-            if let Some(open) = self.checks.open.take_if(|open| !open.is_asked()) {
-                self.open_cancelled(open);
-            }
+        // An open with a question, or with a save that it started, waits for that.
+        if let Some(open) = self.checks.open.take_if(|open| !open.is_asked()) {
+            self.open_cancelled(open);
         } else if let Some(mut part) = self.checks.parts.pop_back() {
             self.alerts.announce(part.request.cancelled());
             part.give_up(&mut self.checks.looks);

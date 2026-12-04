@@ -286,7 +286,7 @@ fn then_what(next: &AfterDiscard) -> String {
         AfterDiscard::New => "opening a new patch".to_string(),
         AfterDiscard::Close => "quitting".to_string(),
         AfterDiscard::Open { is_example: true, .. } => "opening an example".to_string(),
-        AfterDiscard::Open { name, .. } => format!("opening \"{name}\""),
+        AfterDiscard::Open { name, .. } => format!("opening {}", name::quoted(name)),
     }
 }
 
@@ -296,7 +296,7 @@ fn not_done(next: &AfterDiscard) -> String {
         AfterDiscard::New => "No new patch was opened.".to_string(),
         AfterDiscard::Close => "LoomDSP did not quit.".to_string(),
         AfterDiscard::Open { is_example: true, .. } => "The example was not opened.".to_string(),
-        AfterDiscard::Open { name, .. } => format!("\"{name}\" was not opened."),
+        AfterDiscard::Open { name, .. } => format!("{} was not opened.", name::quoted(name)),
     }
 }
 
