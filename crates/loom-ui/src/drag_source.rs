@@ -32,7 +32,12 @@ pub enum DragPhase {
     /// The pointer was let go: the drag ends where it is.
     End,
     /// Something ended the drag before the release: nothing should land.
-    Cancel,
+    /// `escape` is true when the player pressed Escape, which the app may
+    /// say; every other cause is no choice of theirs.
+    Cancel {
+        /// True for Escape.
+        escape: bool,
+    },
 }
 
 /// One report to the app: the source's UI ID, the phase, and the pointer.
@@ -105,17 +110,17 @@ impl DragSources {
     }
 
     /// Ends the press: Cancel, at the last point, when the drag had
-    /// started.
-    pub(crate) fn cancel(&mut self) -> Option<Dragged> {
+    /// started. `escape` says Escape ended it.
+    pub(crate) fn cancel(&mut self, escape: bool) -> Option<Dragged> {
         let held = self.held.take()?;
-        held.started.then_some((held.id, DragPhase::Cancel, held.at))
+        held.started.then_some((held.id, DragPhase::Cancel { escape }, held.at))
     }
 
     /// Cancels when the input layer `input` rose above the source's layer,
     /// as an overlay or a question that opens mid-drag does.
     pub(crate) fn cancel_below(&mut self, input: Layer) -> Option<Dragged> {
         if self.held.as_ref().is_some_and(|held| held.layer < input) {
-            return self.cancel();
+            return self.cancel(false);
         }
         None
     }
@@ -124,7 +129,7 @@ impl DragSources {
     /// whether a UI ID is.
     pub(crate) fn cancel_gone(&mut self, laid_out: impl Fn(&UiId) -> bool) -> Option<Dragged> {
         if self.held.as_ref().is_some_and(|held| !laid_out(&held.id)) {
-            return self.cancel();
+            return self.cancel(false);
         }
         None
     }

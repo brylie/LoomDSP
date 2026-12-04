@@ -6,7 +6,7 @@
 //! The geometry: one label, "Drag me", at the top left of a 400 by 200
 //! window.
 
-use crate::DragPhase::{Cancel, End, Move, Start};
+use crate::DragPhase::{self, End, Move, Start};
 use crate::element::Element;
 use crate::event::{DriverEvent, WindowEvent};
 use crate::headless::Harness;
@@ -45,8 +45,14 @@ fn move_to(harness: &mut Harness<Shown>, point: Point) {
     step(harness, pointer(PointerEvent::Moved, point));
 }
 
+/// A cancel by Escape.
+const ESCAPED: DragPhase = DragPhase::Cancel { escape: true };
+
+/// A cancel by anything else.
+const ENDED: DragPhase = DragPhase::Cancel { escape: false };
+
 /// The phases the app heard, in order.
-fn phases(harness: &Harness<Shown>) -> Vec<crate::DragPhase> {
+fn phases(harness: &Harness<Shown>) -> Vec<DragPhase> {
     harness.app().dragged.iter().map(|(_, phase, _)| *phase).collect()
 }
 
@@ -100,11 +106,11 @@ fn escape_cancels_the_drag() {
     let mut harness = showing(one);
     start(&mut harness);
     step(&mut harness, key(Key::Escape));
-    assert_eq!(phases(&harness), [Start, Cancel]);
+    assert_eq!(phases(&harness), [Start, ESCAPED]);
     assert_eq!(harness.app().dragged[1].2, Point::new(30.0, 4.0));
     assert!(harness.app().unclaimed.borrow().is_empty(), "the key is taken");
     release(&mut harness, Point::new(30.0, 4.0));
-    assert_eq!(phases(&harness), [Start, Cancel]);
+    assert_eq!(phases(&harness), [Start, ESCAPED]);
     assert!(harness.app().clicks.is_empty());
 }
 
@@ -124,7 +130,7 @@ fn a_lost_window_focus_cancels_the_drag() {
     let mut harness = showing(one);
     start(&mut harness);
     step(&mut harness, DriverEvent::Window(WindowEvent::Focused(false)));
-    assert_eq!(phases(&harness), [Start, Cancel]);
+    assert_eq!(phases(&harness), [Start, ENDED]);
 }
 
 /// A lost pointer cancels the drag.
@@ -133,7 +139,7 @@ fn a_lost_pointer_cancels_the_drag() {
     let mut harness = showing(one);
     start(&mut harness);
     step(&mut harness, pointer(PointerEvent::Lost, Point::new(30.0, 4.0)));
-    assert_eq!(phases(&harness), [Start, Cancel]);
+    assert_eq!(phases(&harness), [Start, ENDED]);
 }
 
 /// An overlay that opens mid-drag cancels it.
@@ -142,7 +148,7 @@ fn an_overlay_cancels_the_drag() {
     let mut harness = showing(one);
     start(&mut harness);
     harness.send(Message::Raise(Layer::Overlays));
-    assert_eq!(phases(&harness), [Start, Cancel]);
+    assert_eq!(phases(&harness), [Start, ENDED]);
 }
 
 /// A source that leaves the layout mid-drag cancels it.
@@ -154,7 +160,7 @@ fn a_source_that_leaves_cancels_the_drag() {
     // The next layout finds it gone; its cancel runs on the next turn.
     harness.lay_out(&mut Mono::default());
     step(&mut harness, pointer(PointerEvent::Moved, Point::new(40.0, 4.0)));
-    assert_eq!(phases(&harness), [Start, Cancel]);
+    assert_eq!(phases(&harness), [Start, ENDED]);
 }
 
 /// The app's pointer shape shows over the source, and anywhere while it

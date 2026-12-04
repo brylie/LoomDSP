@@ -2674,7 +2674,7 @@ impl<A: App> Runtime<A> {
         if self.pointer.drags.dragging().is_none() {
             return false;
         }
-        let cancelled = self.pointer.drags.cancel();
+        let cancelled = self.pointer.drags.cancel(true);
         self.panels().report_dragged(cancelled);
         true
     }
@@ -2693,7 +2693,7 @@ impl<A: App> Runtime<A> {
         let slid = ended.is_some();
         self.panels().report_slid(ended);
         // A drag from a drag source is cancelled (section 5, rule 20).
-        let cancelled = self.pointer.drags.cancel();
+        let cancelled = self.pointer.drags.cancel(false);
         self.panels().report_dragged(cancelled);
         self.panels().shown_pressed() != pressed || slid
     }

@@ -41,12 +41,13 @@ fn a_release_ends_the_drag_or_leaves_a_click() {
 fn a_cancel_reports_only_a_started_drag() {
     let mut drags = DragSources::default();
     drags.press(source(), Layer::Panels, Point::new(10.0, 10.0));
-    assert_eq!(drags.cancel(), None);
+    assert_eq!(drags.cancel(false), None);
     assert!(!drags.holds());
     drags.press(source(), Layer::Panels, Point::new(10.0, 10.0));
     let _ = drags.moved(Point::new(30.0, 10.0));
-    let cancel = drags.cancel();
-    assert_eq!(cancel, Some((source(), DragPhase::Cancel, Point::new(30.0, 10.0))));
+    let cancel = drags.cancel(true);
+    let escape = DragPhase::Cancel { escape: true };
+    assert_eq!(cancel, Some((source(), escape, Point::new(30.0, 10.0))));
 }
 
 /// The input layer rising above the source's layer cancels; at or below it
@@ -59,7 +60,10 @@ fn an_overlay_cancels_the_drag() {
     assert_eq!(drags.cancel_below(Layer::Panels), None);
     assert!(drags.holds());
     let cancel = drags.cancel_below(Layer::Overlays);
-    assert_eq!(cancel.map(|(_, phase, _)| phase), Some(DragPhase::Cancel));
+    assert_eq!(
+        cancel.map(|(_, phase, _)| phase),
+        Some(DragPhase::Cancel { escape: false })
+    );
 }
 
 /// A source that leaves the layout cancels; one still laid out does not.
@@ -70,5 +74,8 @@ fn a_source_that_leaves_cancels() {
     let _ = drags.moved(Point::new(30.0, 10.0));
     assert_eq!(drags.cancel_gone(|_| true), None);
     let cancel = drags.cancel_gone(|_| false);
-    assert_eq!(cancel.map(|(_, phase, _)| phase), Some(DragPhase::Cancel));
+    assert_eq!(
+        cancel.map(|(_, phase, _)| phase),
+        Some(DragPhase::Cancel { escape: false })
+    );
 }
