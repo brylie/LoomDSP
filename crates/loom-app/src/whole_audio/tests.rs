@@ -467,6 +467,7 @@ fn what_is_found_after_the_limit_is_not_used() {
 fn the_limit_takes_what_was_found() {
     let dir = library("whole-limit-list");
     let mut app = empty_app(&dir);
+    app.clock = crate::clock::Clock::stepped(Instant::now());
     let held = hold_work();
     open(&mut app, &dir);
     let checked = |app: &App| {
@@ -477,6 +478,7 @@ fn the_limit_takes_what_was_found() {
         }
     };
     let (id, found, stop) = checked(&app);
+    app.clock.advance(LIMIT);
     app.audio_check_limit(id);
     assert!(stop.load(Ordering::Relaxed));
     let file = "Sampler.audio/a-1-audio.1.flac";
@@ -1080,19 +1082,46 @@ fn nothing_goes_in_behind_a_question() {
     }
 }
 
+/// A look that ends just in time starts the check with 30 seconds of its own. The
+/// deadline of the look, handled in the same turn after it, does not end the check.
+#[test]
+fn a_late_deadline_does_not_end_the_next_stage() {
+    let dir = library("whole-limit-stale");
+    let mut app = empty_app(&dir);
+    app.clock = crate::clock::Clock::stepped(Instant::now());
+    let held = hold_work();
+    app.open_path(&dir.join("Linked.ron"));
+    let _ = app.send(AppMessage::Tick);
+    let id = app.checks.open.as_ref().unwrap().id;
+    app.clock.advance(LIMIT - Duration::from_millis(1));
+    look(&mut app);
+    let stop = stop_of(app.checks.open.as_ref());
+    app.clock.advance(Duration::from_millis(1));
+    let _ = app.send(AppMessage::AudioCheckLimit(id));
+    assert!(app.checks.open_waits());
+    assert!(!stop.load(Ordering::Relaxed), "the check goes on");
+    app.clock.advance(LIMIT);
+    let _ = app.send(AppMessage::AudioCheckLimit(id));
+    assert!(stop.load(Ordering::Relaxed), "its own limit ends it");
+    drop(held);
+}
+
 /// The end of the wait is for the request that it was set for.
 #[test]
 fn a_limit_is_for_its_own_check() {
     let dir = library("whole-limit-id");
     let mut app = empty_app(&dir);
+    app.clock = crate::clock::Clock::stepped(Instant::now());
     let held = hold_work();
     open(&mut app, &dir);
     let old = app.checks.open.as_ref().unwrap().id;
     app.open_path(&dir.join("Outer.ron"));
     let _ = app.send(AppMessage::Tick);
+    app.clock.advance(LIMIT);
     let _ = app.send(AppMessage::AudioCheckLimit(old));
     assert!(app.checks.open_waits(), "the newer one still waits");
     let new = app.checks.open.as_ref().unwrap().id;
+    app.clock.advance(LIMIT);
     let _ = app.send(AppMessage::AudioCheckLimit(new));
     assert!(!app.checks.open_waits());
     drop(held);

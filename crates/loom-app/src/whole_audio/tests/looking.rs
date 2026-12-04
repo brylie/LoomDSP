@@ -117,6 +117,23 @@ fn a_look_that_does_not_end_is_not_waited_for() {
     drop(held);
 }
 
+/// A look that ends after its 30 seconds is not used, also when its result is handled
+/// before the deadline that ends it.
+#[test]
+fn a_late_look_is_not_used() {
+    let (_dir, path, mut ui) = own("look-late");
+    let host = opened(&ui).map(Path::to_path_buf);
+    let held = hold_work();
+    ask(&mut ui, &path);
+    let newest = ui.app().checks.looks.newest().unwrap();
+    ui.app().clock.advance(LIMIT);
+    ui.deliver(AppMessage::AudioLooked(newest, Default::default()));
+    assert!(!ui.app().checks.open_waits());
+    assert_eq!(status(&ui), format!("Could not open \"Own.ron\": {TOO_LONG_SAID}"));
+    assert_eq!(opened(&ui), host.as_deref());
+    drop(held);
+}
+
 /// An item whose look took too long is read again when a save wrote meanwhile, as that
 /// may be what was read. A new version with no audio then goes in.
 #[test]

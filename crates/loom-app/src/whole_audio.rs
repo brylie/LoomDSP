@@ -523,12 +523,17 @@ impl App {
     /// The look `id` ended, and found `found`.
     pub(crate) fn audio_looked(&mut self, id: u64, found: audio_file::Looks) {
         self.checks.looks.ended(id);
+        let now = self.clock.now();
         for waiting in self.checks.waiting() {
             if !matches!(waiting.stage, Stage::Look { running: Some(look), .. } if look == id) {
                 continue;
             }
             let stage = std::mem::replace(&mut waiting.stage, Stage::Refused(TOO_LONG));
-            if let Stage::Look { read, .. } = stage {
+            // A result that came after its time is not used, also when it is handled
+            // before the deadline that ends it.
+            if let Stage::Look { read, .. } = stage
+                && now < waiting.since + LIMIT
+            {
                 waiting.stage = Stage::Looked(Box::new(read.patch.looked(found)), read.stamp);
             }
             break;
@@ -674,8 +679,12 @@ impl App {
 
     /// The time of what waits as `id` is over.
     pub(crate) fn audio_check_limit(&mut self, id: u64) {
+        let now = self.clock.now();
         let Checks { open, parts, looks, .. } = &mut self.checks;
-        if let Some(waiting) = open.iter_mut().chain(parts).find(|waiting| waiting.id == id) {
+        // A deadline of a stage that has ended and been followed by another, in the
+        // same turn, is not the deadline of that one.
+        let is_due = |waiting: &&mut Waiting| waiting.id == id && now >= waiting.since + LIMIT;
+        if let Some(waiting) = open.iter_mut().chain(parts).find(is_due) {
             waiting.time_over(looks);
         }
     }

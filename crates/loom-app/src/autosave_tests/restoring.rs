@@ -126,7 +126,7 @@ fn a_look_without_an_end_keeps_the_copy() {
     let tmp = TempDir::new("restoring-long");
     let crashed = crash(&tmp);
     let (mut app, held) = restoring(&tmp);
-    let limit = app.check_deadline().expect("the 30 seconds").message;
+    let limit = at_the_deadline(&mut app);
     let _ = app.send(limit);
     assert_eq!(
         restore_error(&app),

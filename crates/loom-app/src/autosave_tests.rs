@@ -28,6 +28,14 @@ impl Answer {
     }
 }
 
+/// The deadline of what waits for a look or a check, with the app's clock at it, so
+/// that it is due.
+fn at_the_deadline(app: &mut App) -> crate::Message {
+    let deadline = app.check_deadline().expect("the 30 seconds");
+    app.clock = crate::clock::Clock::stepped(deadline.at);
+    deadline.message
+}
+
 /// The error a failed restore shows in the window, which it also keeps in
 /// the status line.
 fn restore_error(app: &App) -> String {
