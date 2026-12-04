@@ -135,3 +135,29 @@ fn canvas_text_meets_wcag_minimum_contrast() {
         assert!(ratio >= crate::floors::TEXT_CONTRAST, "{name}: {ratio:.2}:1");
     }
 }
+
+/// The outline of the place a dragged control would take meets the mark
+/// floor on everything it can be drawn over: the pane and the panel, a
+/// frame (which has no fill of its own), a control's body, and the ghost's
+/// fill over the panel (visual-system.md, Selection and focus).
+#[test]
+fn the_drop_outline_reads_on_everything_under_it() {
+    let s = &DARK;
+    let under = s.surfaces.tile;
+    let ghost = s.ghost_fill();
+    let over = |c: f32, u: f32| c * ghost.a + u * (1.0 - ghost.a);
+    let ghost_on_tile = Color {
+        r: over(ghost.r, under.r),
+        g: over(ghost.g, under.g),
+        b: over(ghost.b, under.b),
+        a: 1.0,
+    };
+    for (name, fill) in [
+        ("the pane, the panel, and a frame", s.surfaces.tile),
+        ("a control's body", s.surfaces.control_body),
+        ("the ghost over the panel", ghost_on_tile),
+    ] {
+        let ratio = contrast_ratio(s.surfaces.control_edge, fill);
+        assert!(ratio >= crate::floors::MARK_CONTRAST, "{name}: {ratio:.2}:1");
+    }
+}

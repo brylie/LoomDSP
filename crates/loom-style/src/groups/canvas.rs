@@ -553,6 +553,15 @@ crate::group! {
         corner: Size,
         /// The room round the panel, for the marks of an item at its edge.
         margin: Spacing,
+        /// The solid outline of the place a dragged control would take on
+        /// the panel: its width.
+        drop: Stroke,
+        /// The two equal sides of the filled arrow on that outline's
+        /// top-left corner, which points into the place.
+        drop_arrow: Size,
+        /// The opacity of the dragged control's ghost: its fill, under its
+        /// dashed outline and its label.
+        ghost: Ratio,
     }
 }
 

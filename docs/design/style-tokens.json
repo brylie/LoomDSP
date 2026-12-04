@@ -2624,6 +2624,37 @@
             "kind": "spacing"
           }
         }
+      },
+      "drop": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The solid outline of the place a dragged control would take on the panel: its width.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "drop_arrow": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The two equal sides of the filled arrow on that outline's top-left corner, which points into the place.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "ghost": {
+        "$type": "number",
+        "$value": 0.6,
+        "$description": "The opacity of the dragged control's ghost: its fill, under its dashed outline and its label.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "ratio"
+          }
+        }
       }
     },
     "row_focus_radius": {
