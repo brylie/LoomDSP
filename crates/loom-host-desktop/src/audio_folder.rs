@@ -715,6 +715,15 @@ impl Saving<'_> {
     fn place_all(&mut self, patch: &mut Patch) -> Result<(), PatchFileError> {
         let mut result = Ok(());
         let mut placed = Vec::new();
+        if self.purpose == Purpose::Recovery {
+            // Files that are not in memory go along in any case. The audio in memory
+            // has the room that they leave.
+            patch.each_data(|_, _, entry| {
+                if !matches!(entry, PatchData::Buffer(buffer) if buffer.audio.is_some()) {
+                    self.files = self.files.saturating_add(self.named_size(entry));
+                }
+            });
+        }
         patch.each_data(|place, _: &PatchModule, entry| {
             if result.is_ok() {
                 result = self.place(place, entry).map(|here| placed.push(here));
@@ -774,18 +783,23 @@ impl Saving<'_> {
                     let known = known.map(|(_, files)| files.as_slice()).unwrap_or_default();
                     file = self.anywhere(known).or_else(|| self.anywhere(self.copies_of(entry)));
                 }
-                let here = file.is_some();
-                if let Some((_, name)) = file.as_deref().and_then(|file| name::split(file).ok()) {
-                    let path = self.folder.path().join(name);
-                    let size = self.store.on_disk(&audio, &path).map(|file| file.stamp.size());
-                    self.files = self.files.saturating_add(size.unwrap_or_default());
-                    if self.purpose == Purpose::Save {
-                        self.placed.push((place.clone(), path));
+                file = file.filter(|file| match name::split(file) {
+                    Ok((_, name)) => {
+                        let path = self.folder.path().join(name);
+                        let size = self.store.on_disk(&audio, &path).map(|file| file.stamp.size());
+                        let has_room = self.take_room(size.unwrap_or_default());
+                        if has_room && self.purpose == Purpose::Save {
+                            self.placed.push((place.clone(), path));
+                        }
+                        has_room
                     }
-                }
+                    Err(_) => true,
+                });
+                let here = file.is_some();
                 let file = file.unwrap_or_else(|| {
                     // A name without a folder of its own is the song's.
                     let named = entry.file().filter(|(_, base)| base.is_none());
+                    let named = named.filter(|(file, _)| self.take_room(self.song_size(&audio, file)));
                     let no_file = || format!("{}/{}", self.own, name::file_of(place, 0));
                     named.map_or_else(no_file, |(file, _)| file)
                 });
@@ -797,6 +811,38 @@ impl Saving<'_> {
             }
             _ => self.place_unread(place, entry),
         }
+    }
+
+    /// Counts a file of `size` bytes. False when a recovery copy has no room for it:
+    /// the copy does without what a patch cannot have.
+    fn take_room(&mut self, size: u64) -> bool {
+        let files = self.files.saturating_add(size);
+        let has_room = self.purpose == Purpose::Save || files <= self.store.limits.files;
+        if has_room {
+            self.files = files;
+        }
+        has_room
+    }
+
+    /// How many bytes the file has that `entry` names, when it is there.
+    fn named_size(&self, entry: &PatchData) -> u64 {
+        let size = || {
+            let (file, base) = entry.file()?;
+            let path = match base {
+                Some(base) => base.join(file),
+                None => self.folder.path().parent()?.join(file),
+            };
+            Some(Stamp::at(&path)?.size())
+        };
+        size().unwrap_or_default()
+    }
+
+    /// How many bytes the file `file` of the song has, which a recovery copy names for
+    /// `audio`.
+    fn song_size(&self, audio: &Buffer, file: &str) -> u64 {
+        let holders = self.store.encoded.files(audio.source());
+        let known = holders.iter().find(|holder| holder.path.ends_with(file));
+        known.map_or_else(|| self.store.size_of(audio), |holder| holder.digest.size())
     }
 
     /// The file among `known` that is at this place already.
@@ -963,7 +1009,7 @@ impl Saving<'_> {
                 Cut::Stopped => io::ErrorKind::Interrupted.into(),
             })?,
         };
-        // A recovery copy does without what a patch cannot have.
+        // As `take_room`, which counts it once it is written.
         let files = self.files.saturating_add(digest.size());
         if self.purpose == Purpose::Recovery && files > self.store.limits.files {
             return Err(AudioProblem::TooMuch);
@@ -985,11 +1031,19 @@ impl Saving<'_> {
             let Some((file, base)) = entry.file() else { return };
             let Ok((folder, name)) = name::split(&file) else { return };
             let path = self.folder.path().join(name);
+            let known = match entry {
+                PatchData::Buffer(buffer) => buffer.audio.as_ref(),
+                _ => None,
+            };
             let own = self.store.owned.get(&path).filter(|_| folder == self.own);
             let size = match (own, base) {
                 (Some(stamp), _) => stamp.size(),
                 (None, Some(base)) => self.store.looks.get(&base, &file).size(),
-                (None, None) => 0,
+                // After a restore, not all of its files are owned.
+                (None, None) => known.and_then(|audio| self.store.on_disk(audio, &path)).map_or_else(
+                    || Stamp::at(&path).map_or(0, |stamp| stamp.size()),
+                    |file| file.stamp.size(),
+                ),
             };
             files = files.saturating_add(size);
         });

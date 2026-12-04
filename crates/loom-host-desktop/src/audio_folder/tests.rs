@@ -440,6 +440,50 @@ fn a_save_past_the_limit_changes_nothing() {
     assert_eq!(samples(&open(&path).0, 6), changed.channel(0));
 }
 
+/// Files of the patch's own folder that the store does not own count with their true
+/// size, as after a restore whose check has not ended.
+#[test]
+fn a_save_counts_files_that_it_does_not_own() {
+    let (dir, path) = home("Song.ron");
+    let modules = r#"modules: [(id: 6, kind: "test.data@1"), (id: 7, kind: "test.data@1")]"#;
+    let (first, changed) = (audio(0.1), audio(0.9));
+    save(
+        &mut AudioStore::default(),
+        &patch(modules, &[(6, &first), (7, &first)]),
+        &path,
+    );
+    let file = dir.path().join("Song.audio/a-6-audio.1.flac");
+    let size = fs::metadata(&file).unwrap().len();
+    let audio_of = |known: bool| {
+        let mut store = AudioStore::default();
+        if known {
+            store.loaded(&first, &file, Stamp::at(&file), None);
+        }
+        store.opened_unchecked(&patch(modules, &[]), &path);
+        let mut song = patch(modules, &[(6, &first), (7, &changed)]);
+        if !known {
+            let PatchData::Buffer(buffer) = song.modules[0].data.get_mut("audio").unwrap() else {
+                panic!("it has audio");
+            };
+            buffer.audio = None;
+            buffer.file = "Song.audio/a-6-audio.1.flac".into();
+        }
+        (store, song)
+    };
+    for known in [true, false] {
+        let (mut store, song) = audio_of(known);
+        store.limits.files = 2 * size - 1;
+        let refused = store.save(song, &path, Purpose::Save, write(&path));
+        assert!(
+            matches!(refused, Err(PatchFileError::AudioTooLarge)),
+            "{known}: {refused:?}"
+        );
+        let (mut store, song) = audio_of(known);
+        store.limits.files = 2 * size;
+        store.save(song, &path, Purpose::Save, write(&path)).unwrap();
+    }
+}
+
 /// A renamed patch still finds its audio, and its first save gives it a folder
 /// of its own. The old folder is left as it was. Save As does the same.
 #[test]
@@ -1104,6 +1148,52 @@ fn a_recovery_copy_does_without_what_goes_past_the_limit() {
     assert_eq!(both(&mut store).unwritten, ["patch.audio/a-7-audio.0.flac"]);
     assert_eq!(names(&folder), ["a-6-audio.1.flac"]);
     assert!(path.exists());
+}
+
+/// The files that a recovery copy takes along unread count too, wherever they are in the
+/// patch, so a restore finds no more than a patch may have. Audio that gets no file names
+/// the song's only when that has room.
+#[test]
+fn a_recovery_copy_counts_what_it_copies_unread() {
+    let (dir, path) = home("Song.ron");
+    let two = r#"modules: [(id: 6, kind: "test.data@1"), (id: 7, kind: "test.data@1")]"#;
+    let first = audio(0.1);
+    save(
+        &mut AudioStore::default(),
+        &patch(two, &[(6, &first), (7, &audio(0.9))]),
+        &path,
+    );
+    let song_folder = dir.path().join("Song.audio");
+    let size = fs::metadata(song_folder.join(&names(&song_folder)[1])).unwrap().len();
+    let mut song = load(&path).unwrap();
+    let held = patch(two, &[(6, &first)]).modules[0].data.remove("audio").unwrap();
+    song.modules[0].data.insert("audio".into(), held);
+    let copy = dir.path().join("recovery/patch.ron");
+    let folder = dir.path().join("recovery/patch.audio");
+    fs::create_dir(dir.path().join("recovery")).unwrap();
+    let copied = |limit: u64, song: &Patch| {
+        let mut store = AudioStore::default();
+        store.limits.files = limit;
+        let saved = store
+            .save(song.clone(), &copy, Purpose::Recovery, write(&copy))
+            .unwrap();
+        assert_eq!(saved.left_behind, []);
+        let sizes = names(&folder)
+            .into_iter()
+            .map(|name| fs::metadata(folder.join(name)).unwrap().len());
+        let result = (saved.unwritten, sizes.sum::<u64>());
+        delete_all(&copy).unwrap();
+        result
+    };
+    assert_eq!(copied(2 * size, &song), (Vec::new(), 2 * size));
+    // The unread file goes along in any case, and the audio before it does without.
+    let none = "patch.audio/a-6-audio.0.flac".to_string();
+    assert_eq!(copied(2 * size - 1, &song), (vec![none.clone()], size));
+    let PatchData::Buffer(buffer) = song.modules[0].data.get_mut("audio").unwrap() else {
+        panic!("it has audio");
+    };
+    buffer.file = format!("Song.audio/{}", names(&song_folder)[0]);
+    assert_eq!(copied(2 * size - 1, &song), (vec![none], size));
 }
 
 /// A slot that is never saved has no file, and a name that is not allowed is
