@@ -38,7 +38,7 @@ How a user takes back and replays edits on the canvas, the inspector, and the pa
 | **Undo** and **Redo** buttons in the toolbar | The same. A button is disabled when there is nothing to do. Its hover text names the step (see [Step names](#step-names)). |
 | Make any new edit after undoing | The steps that could be redone are dropped. |
 | Press Undo or Redo during an Authors edit, an inspector slider edit, or a released arrow group | The edit becomes a step before the command runs. |
-| Press Undo or Redo with a text still typed in a field of a panel's label, frame, or widget (a widget's: Agreed, not built yet) | The text becomes a step first, so Undo takes it back alone, and stays on its level. Its hover text names it ("Undo: edit label", or "Undo: change range of Cutoff"). A text that is refused goes, with its reason, and no step is undone or redone ([panels](panels.md#edit)). |
+| Press Undo or Redo with a text still typed in a field of a panel's label, frame, or widget | The text becomes a step first, so Undo takes it back alone, and stays on its level. Its hover text names it ("Undo: edit label", or "Undo: change range of Cutoff"). A text that is refused goes, with its reason, and no step is undone or redone ([panels](panels.md#edit)). |
 | Press Undo or Redo during a drag or while holding an arrow key | The gesture must finish before the command can run. A drag or a held arrow in the Panel pane's Edit is finished by the command itself ([panels](panels.md#moving-and-resizing)). |
 | Open a patch, or start a new one | The history is cleared. |
 
@@ -68,7 +68,7 @@ A step is named by a verb and what it acted on, in the same words the user sees 
 | Change a curve, a pattern, or notes of a module | **change Envelope Shape**, with the slot's label ([module data](module-data.md#undo)) |
 | Paste a slot | **paste Filter** for a slot named Filter |
 | Edit a sub-patch's authors | **edit sub-patch authors** |
-| Expose, or a widget's rows, in the [panel editor](panels.md#edit) (Agreed, not built yet, except the first and the last) | **expose Cutoff**, **rename Cutoff**, **change range of Cutoff**, **change caption of Cutoff**, **change controller slot of Cutoff**, **show Cutoff as fader** |
+| Expose, or a widget's rows, in the [panel editor](panels.md#edit) (**change controller slot of Cutoff**: Agreed, not built yet) | **expose Cutoff**, **rename Cutoff**, **change range of Cutoff**, **change caption of Cutoff**, **change controller slot of Cutoff**, **show Cutoff as fader** |
 | Make or dissolve a sub-patch | **make sub-patch**, **dissolve Voice** ([sub-patches](sub-patches.md)) |
 | Move a sub-patch or port tile | **move Voice**, **move 2 tiles** |
 
@@ -89,9 +89,9 @@ The exact wording can change while building. Each step must have a name.
 | Pick a parameter's control range in the inspector ([control ranges](control-ranges.md)) | The new range, and the value it clamped, together. |
 | Pick a choice name in the inspector ([choice names](panels.md#choice-names)) | The pick, as one step. |
 | Expose or unexpose an item ([sub-patches](sub-patches.md#exposing)) | The expose, with the widget it adds to the panel; or the unexpose, with its re-exposures, its widgets, and the assignments that went with it. |
-| Rename an exposed item ([panels](panels.md#edit), Agreed, not built yet) | The rename, with every surface outside that follows. |
-| Change its range (Agreed, not built yet) | The range, the value it moved, a control range it selected, and an outer range it cleared. |
-| Change its caption, its widget, or its controller slot (Agreed, not built yet) | The change, with a slot that moved from another widget. |
+| Rename an exposed item ([panels](panels.md#edit)) | The rename, with every surface outside that follows. |
+| Change its range | The range, the value it moved, a control range it selected, and an outer range it cleared. |
+| Change its caption, its widget, or its controller slot (the slot: Agreed, not built yet) | The change, with a slot that moved from another widget. |
 | Add or remove a modulation assignment | The add or the remove. |
 | Change an assignment's depth, polarity, or on/off | One gesture, like a parameter change. |
 | Map a MIDI control by learning | The new mapping, **and** the parameter value the control change set, together. If the mapping replaced another mapping on the same parameter or the same control, undo brings the old one back. |

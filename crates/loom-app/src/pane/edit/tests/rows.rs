@@ -1,0 +1,503 @@
+//! The rows of a widget in the inspector: its caption, its narrower range,
+//! and its name.
+
+use super::*;
+use crate::inspector::Inspector;
+use crate::pane::edit::inspect::{ItemRows, Row};
+use crate::pane::tests::go_inside;
+use crate::ui_test::announced::Listener;
+use loom_core::ModuleId;
+use loom_patch::ModulePath;
+
+/// The rows the inspector shows.
+fn rows(ui: &Ui) -> ItemRows {
+    match ui.app().inspector_model() {
+        Inspector::PanelItem(rows) => rows,
+        other => panic!("no item: {other:?}"),
+    }
+}
+
+/// The UI ID of the field of `row`.
+fn field(ui: &Ui, row: Row) -> UiId {
+    rows(ui).field_id(row)
+}
+
+/// The text and the hint of `row`.
+fn text(ui: &Ui, row: Row) -> (String, String) {
+    let rows = rows(ui).fields.into_iter();
+    let mut found = rows.filter(|field| field.row == row);
+    let field = found.next().expect("the row");
+    (field.text, field.hint)
+}
+
+/// Why `row` is refused, as its field's description says it.
+fn refused(ui: &mut Ui, row: Row) -> Option<String> {
+    let id = field(ui, row);
+    let tree = ui.a11y_tree();
+    let node = tree.node_by_id(&id);
+    let reason = node.description().map(str::to_string);
+    reason.filter(|_| node.is_invalid())
+}
+
+/// Puts the keys in the field of `row` by a press, with its text selected.
+fn press(ui: &mut Ui, row: Row) {
+    let at = ui.field(&field(ui, row));
+    ui.move_to(at);
+    ui.press();
+    ui.release();
+    let _ = ui.redraw();
+    ui.tap(Key::Character('a'), Modifiers::platform_shortcut());
+}
+
+/// Types `typed` in `row` in place of what it has.
+fn type_in(ui: &mut Ui, row: Row, typed: &str) {
+    press(ui, row);
+    if typed.is_empty() {
+        tap(ui, Key::Backspace, Modifiers::NONE);
+    } else {
+        ui.typewrite(typed);
+    }
+    let _ = ui.redraw();
+}
+
+/// The panel of [`super::PANEL`] with `said` picked.
+fn picked(said: &str) -> Ui {
+    let mut ui = arranged();
+    pick(&mut ui, said);
+    ui
+}
+
+/// The front panel's item called `name`: its range.
+fn range(ui: &Ui, name: &str) -> Option<(f32, f32)> {
+    let session = &ui.app().session;
+    let item = session
+        .hierarchy
+        .item_range(session.controller.graph(), &session.level, name);
+    item.expect("an item with a range").range
+}
+
+/// The filter's cutoff.
+fn cutoff(ui: &Ui) -> f32 {
+    let graph = ui.app().session.controller.graph();
+    let filter = graph.node(ModuleId(2)).expect("the filter");
+    filter.params[filter.descriptor.param_index("cutoff").expect("its cutoff")]
+}
+
+/// A widget has the rows that apply to it, each with a field that is named,
+/// and 24 pixels high or more.
+#[test]
+fn a_widget_has_the_rows_that_apply() {
+    let mut ui = arranged();
+    let all = [Row::Caption, Row::Low, Row::High, Row::Name];
+    for (said, expected) in [
+        ("Cutoff, knob", &all[..]),
+        ("Gate, button", &[Row::Caption, Row::Name]),
+        ("Wave, scope", &[Row::Caption, Row::Name]),
+    ] {
+        pick(&mut ui, said);
+        let has: Vec<Row> = rows(&ui).fields.iter().map(|field| field.row).collect();
+        assert_eq!(has, expected, "{said}");
+        for row in has {
+            let id = field(&ui, row);
+            let size = ui.box_of(&id);
+            assert!(size.height >= 24.0, "{said}, {row:?}: {size:?}");
+            let tree = ui.a11y_tree();
+            let node = tree.node_by_id(&id);
+            assert_eq!(node.role(), Role::TextInput);
+            assert_eq!(node.name(), Some(row.label()));
+        }
+        assert!(ui.text("Name").is_some());
+    }
+    pick(&mut ui, "Cutoff, knob");
+    assert_eq!(text(&ui, Row::Caption), (String::new(), "Cutoff".to_string()));
+    assert_eq!(text(&ui, Row::Low), (String::new(), "20 Hz".to_string()));
+    assert_eq!(text(&ui, Row::Name), ("Cutoff".to_string(), String::new()));
+    let id = field(&ui, Row::High);
+    let tree = ui.a11y_tree();
+    assert_eq!(
+        tree.node_by_id(&id).description(),
+        Some("Cutoff's range is 20 Hz to 20.0 kHz here. Empty means that end.")
+    );
+    assert_eq!(
+        tree.node_by_id(&id).placeholder(),
+        Some(text(&ui, Row::High).1.as_str())
+    );
+}
+
+/// Enter on a widget goes to its caption. The caption is typed as one step,
+/// and an empty one, or one that is the name, is none.
+#[test]
+fn a_caption_is_typed() {
+    let mut ui = arranged();
+    tab_to(&mut ui, "Cutoff, knob");
+    tap(&mut ui, Key::Enter, Modifiers::NONE);
+    assert_eq!(ui.focused_field(), Some(field(&ui, Row::Caption)));
+    let before = steps(&ui);
+    ui.typewrite(" Bright ");
+    tap(&mut ui, Key::Enter, Modifiers::NONE);
+    assert_eq!(focused(&mut ui), "Bright, knob", "the item has the keys");
+    assert_eq!(
+        (steps(&ui), step_name(&ui)),
+        (before + 1, "change caption of Cutoff".into())
+    );
+    // The same caption is no step.
+    tap(&mut ui, Key::Enter, Modifiers::NONE);
+    ui.typewrite("Bright");
+    tap(&mut ui, Key::Enter, Modifiers::NONE);
+    assert_eq!(steps(&ui), before + 1);
+    // Escape drops what is typed.
+    tap(&mut ui, Key::Enter, Modifiers::NONE);
+    ui.typewrite("Dark");
+    tap(&mut ui, Key::Escape, Modifiers::NONE);
+    assert_eq!(focused(&mut ui), "Bright, knob");
+    assert_eq!(text(&ui, Row::Caption).0, "Bright");
+    for (none, count) in [("Cutoff", 2), ("Bright", 3), ("", 4)] {
+        type_in(&mut ui, Row::Caption, none);
+        tap(&mut ui, Key::Enter, Modifiers::NONE);
+        assert_eq!(steps(&ui), before + count);
+        let caption = if none == "Bright" { "Bright" } else { "" };
+        assert_eq!(text(&ui, Row::Caption).0, caption);
+    }
+    assert_eq!(focused(&mut ui), "Cutoff, knob");
+}
+
+/// A caption makes an automatic panel a designed one, and says so. A name and
+/// a range leave it automatic, and Reset keeps them.
+#[test]
+fn the_panel_and_the_item() {
+    let mut ui = derived();
+    let designed = |ui: &Ui| ui.app().session.hierarchy.panel_at(&ModulePath::root()).is_some();
+    pick(&mut ui, "Cutoff, knob");
+    for (row, typed) in [(Row::Low, "200"), (Row::Name, "Tone")] {
+        let id = field(&ui, row);
+        ui.a11y_set_value(&id, typed);
+        assert!(!designed(&ui), "{row:?}");
+    }
+    let id = field(&ui, Row::Caption);
+    ui.a11y_set_value(&id, "Bright");
+    assert!(designed(&ui));
+    assert_eq!(status(&ui), "Panel is now arranged by hand.");
+    ui.send(Message::PanelEdit(crate::pane::edit::Message::Command(
+        crate::pane::edit::menu::Command::Reset,
+    )));
+    let _ = ui.redraw();
+    assert!(!designed(&ui));
+    assert_eq!(selected(&ui), ["Tone, knob"], "no caption");
+    assert_eq!(range(&ui, "Tone"), Some((200.0, 20_000.0)));
+}
+
+/// A range is typed in two fields that share a draft, and is one step with
+/// the value it moves.
+#[test]
+fn a_range_is_typed() {
+    let mut ui = picked("Cutoff, knob");
+    let before = steps(&ui);
+    type_in(&mut ui, Row::Low, "2 kHz");
+    tap(&mut ui, Key::Tab, Modifiers::NONE);
+    assert_eq!(ui.focused_field(), Some(field(&ui, Row::High)));
+    assert_eq!(steps(&ui), before, "Tab between them takes nothing");
+    assert_eq!(text(&ui, Row::Low).0, "2 kHz");
+    ui.typewrite("4k");
+    tap(&mut ui, Key::Enter, Modifiers::NONE);
+    assert_eq!(focused(&mut ui), "Cutoff, knob");
+    assert_eq!(range(&ui, "Cutoff"), Some((2_000.0, 4_000.0)));
+    assert_eq!(status(&ui), "Cutoff: 2.0 kHz to 4.0 kHz. The value moved to 2.0 kHz.");
+    assert_eq!(
+        (steps(&ui), step_name(&ui)),
+        (before + 1, "change range of Cutoff".into())
+    );
+    assert_eq!(cutoff(&ui), 2_000.0);
+    // A range with the value in it leaves the value.
+    let id = field(&ui, Row::Low);
+    ui.a11y_set_value(&id, "");
+    assert_eq!(status(&ui), "Cutoff: 20 Hz to 4.0 kHz.");
+    let id = field(&ui, Row::High);
+    ui.a11y_set_value(&id, " ");
+    assert_eq!(status(&ui), "Cutoff: the full range.");
+    assert_eq!((range(&ui, "Cutoff"), steps(&ui)), (None, before + 3));
+    for _ in 0..3 {
+        ui.send(Message::Undo);
+    }
+    assert_eq!((range(&ui, "Cutoff"), cutoff(&ui)), (None, 1_000.0));
+    ui.send(Message::Redo);
+    assert_eq!((range(&ui, "Cutoff"), cutoff(&ui)), (Some((2_000.0, 4_000.0)), 2_000.0));
+}
+
+/// A text left as it was shown makes no step, though it is rounded. An end
+/// past the one it can have is moved to it, and the line says so.
+#[test]
+fn an_end_is_kept_or_moved() {
+    let mut ui = picked("Cutoff, knob");
+    let id = field(&ui, Row::Low);
+    ui.a11y_set_value(&id, "333.3333");
+    let exact = range(&ui, "Cutoff");
+    let (before, shown) = (steps(&ui), text(&ui, Row::Low).0);
+    type_in(&mut ui, Row::Low, &shown);
+    tap(&mut ui, Key::Enter, Modifiers::NONE);
+    assert_eq!((steps(&ui), range(&ui, "Cutoff")), (before, exact));
+    let id = field(&ui, Row::High);
+    ui.a11y_set_value(&id, "5000");
+    assert_eq!(
+        range(&ui, "Cutoff").expect("a range").0,
+        exact.expect("one").0,
+        "Low as it was"
+    );
+    ui.a11y_set_value(&id, "30 kHz");
+    assert_eq!(status(&ui), "Cutoff: 333 Hz to 20.0 kHz. High moved to 20.0 kHz.");
+    let before = steps(&ui);
+    ui.a11y_set_value(&id, "90k");
+    assert_eq!(
+        status(&ui),
+        "Cutoff: 333 Hz to 20.0 kHz. High moved to 20.0 kHz.",
+        "also with no step"
+    );
+    assert_eq!(steps(&ui), before);
+}
+
+/// Enter keeps a refused range, with its reason at both fields, and makes no
+/// step. Leaving drops both texts, and the line says why and what stays.
+/// Escape drops both with no word.
+#[test]
+fn a_range_is_refused() {
+    let mut ui = picked("Cutoff, knob");
+    const WHY: &str = "Low must be below High.";
+    let before = steps(&ui);
+    type_in(&mut ui, Row::Low, "500");
+    tap(&mut ui, Key::Tab, Modifiers::NONE);
+    ui.typewrite("500");
+    let _ = ui.redraw();
+    let mut reader = Listener::starts(&mut ui);
+    let said_before = status(&ui);
+    tap(&mut ui, Key::Enter, Modifiers::NONE);
+    assert_eq!(reader.hears(&mut ui), [format!("Warning: {WHY}")], "once");
+    assert_eq!(status(&ui), said_before);
+    assert_eq!(ui.focused_field(), Some(field(&ui, Row::High)));
+    for row in [Row::Low, Row::High] {
+        assert_eq!(refused(&mut ui, row).as_deref(), Some(WHY));
+        assert_eq!(text(&ui, row).0, "500");
+    }
+    // Typing takes the reason away.
+    ui.typewrite("0");
+    let _ = ui.redraw();
+    assert_eq!(refused(&mut ui, Row::High), None);
+    type_in(&mut ui, Row::High, "100");
+    tap(&mut ui, Key::Tab, Modifiers::NONE);
+    assert_eq!(ui.focused_field(), Some(field(&ui, Row::Name)), "the focus goes on");
+    assert_eq!(status(&ui), format!("{WHY} The full range stays."));
+    assert_eq!((text(&ui, Row::Low).0, text(&ui, Row::High).0), Default::default());
+    let id = field(&ui, Row::Low);
+    ui.a11y_set_value(&id, "200");
+    let id = field(&ui, Row::High);
+    ui.a11y_set_value(&id, "2000");
+    type_in(&mut ui, Row::Low, "abc");
+    tap(&mut ui, Key::Enter, Modifiers::NONE);
+    assert_eq!(refused(&mut ui, Row::High).as_deref(), Some("Type a number"));
+    pick(&mut ui, "Gate, button");
+    assert_eq!(status(&ui), "Type a number. The range stays 200 Hz to 2.0 kHz.");
+    pick(&mut ui, "Cutoff, knob");
+    let quiet = status(&ui);
+    type_in(&mut ui, Row::Low, "9000");
+    tap(&mut ui, Key::Tab, Modifiers::NONE);
+    ui.typewrite("8000");
+    tap(&mut ui, Key::Escape, Modifiers::NONE);
+    assert_eq!(focused(&mut ui), "Cutoff, knob");
+    assert_eq!(status(&ui), quiet);
+    assert_eq!(text(&ui, Row::Low).0, "200 Hz");
+    assert_eq!(steps(&ui), before + 2);
+}
+
+/// The Name row renames the item as one step. A refused name stays on Enter,
+/// and goes when it is left.
+#[test]
+fn a_name_is_typed() {
+    let mut ui = picked("Cutoff, knob");
+    let before = steps(&ui);
+    type_in(&mut ui, Row::Name, "Tone");
+    tap(&mut ui, Key::Enter, Modifiers::NONE);
+    assert_eq!(focused(&mut ui), "Tone, knob");
+    assert_eq!(status(&ui), "Cutoff is now called Tone.");
+    assert_eq!((steps(&ui), step_name(&ui)), (before + 1, "rename Cutoff".into()));
+    let long = "x".repeat(81);
+    for (bad, why) in [
+        ("Gate", "Gate is on the panel already."),
+        ("  ", "A name needs text. Kept \"Tone\"."),
+        (long.as_str(), "A name has at most 80 characters."),
+    ] {
+        type_in(&mut ui, Row::Name, bad);
+        tap(&mut ui, Key::Enter, Modifiers::NONE);
+        assert_eq!(ui.focused_field(), Some(field(&ui, Row::Name)));
+        assert_eq!(refused(&mut ui, Row::Name).as_deref(), Some(why));
+        assert_eq!(text(&ui, Row::Name).0, bad);
+        press(&mut ui, Row::Caption);
+        assert_eq!(status(&ui), why);
+        assert_eq!(text(&ui, Row::Name).0, "Tone");
+    }
+    assert_eq!(steps(&ui), before + 1);
+    assert!(
+        rows(&ui).fields[3]
+            .hover
+            .is_some_and(|hover| hover.starts_with("A name is what other levels"))
+    );
+}
+
+/// Tab from a changed Name goes on, Shift+Tab goes to the row before, and a
+/// press in Low lands in Low: the name is taken first.
+#[test]
+fn leaving_a_changed_name_goes_where_it_was_going() {
+    let mut ui = picked("Cutoff, knob");
+    type_in(&mut ui, Row::Name, "Tone");
+    tap(&mut ui, Key::Tab, Modifiers::SHIFT);
+    assert_eq!(ui.focused_field(), Some(field(&ui, Row::High)));
+    assert_eq!(selected(&ui), ["Tone, knob"]);
+    type_in(&mut ui, Row::Name, "Colour");
+    press(&mut ui, Row::Low);
+    assert_eq!(ui.focused_field(), Some(field(&ui, Row::Low)));
+    assert_eq!(selected(&ui), ["Colour, knob"]);
+    ui.typewrite("300");
+    tap(&mut ui, Key::Enter, Modifiers::NONE);
+    assert_eq!(range(&ui, "Colour"), Some((300.0, 20_000.0)));
+    // Tab goes past the last row, as it does with nothing typed.
+    press(&mut ui, Row::Name);
+    tap(&mut ui, Key::Tab, Modifiers::NONE);
+    let past = ui.app().focus.clone();
+    type_in(&mut ui, Row::Name, "Hue");
+    tap(&mut ui, Key::Tab, Modifiers::NONE);
+    assert_eq!(ui.app().focus, past);
+    assert_eq!(selected(&ui), ["Hue, knob"]);
+    // A caption and a range that are dropped leave the next row to go to.
+    type_in(&mut ui, Row::High, "1");
+    tap(&mut ui, Key::Tab, Modifiers::NONE);
+    assert_eq!(ui.focused_field(), Some(field(&ui, Row::Name)));
+}
+
+/// A screen reader sets each field, as one step each.
+#[test]
+fn a_screen_reader_sets_each_row() {
+    let mut ui = picked("Cutoff, knob");
+    for (row, typed, step) in [
+        (Row::Caption, "Bright", "change caption of Cutoff"),
+        (Row::Low, "200", "change range of Cutoff"),
+        (Row::High, "2000", "change range of Cutoff"),
+        (Row::Name, "Tone", "rename Cutoff"),
+    ] {
+        let before = steps(&ui);
+        let id = field(&ui, row);
+        ui.a11y_set_value(&id, typed);
+        assert_eq!((steps(&ui), step_name(&ui)), (before + 1, step.to_string()), "{row:?}");
+    }
+    let before = steps(&ui);
+    let id = field(&ui, Row::Low);
+    ui.a11y_set_value(&id, "3000");
+    assert_eq!(refused(&mut ui, Row::Low).as_deref(), Some("Low must be below High."));
+    assert_eq!(steps(&ui), before);
+}
+
+/// Undo with a range still typed takes it back alone, and its hover text
+/// names it. With a refused one no step is undone.
+#[test]
+fn undo_takes_a_typed_range_first() {
+    let mut ui = picked("Cutoff, knob");
+    let id = field(&ui, Row::Caption);
+    ui.a11y_set_value(&id, "Bright");
+    for low in ["200", "30000"] {
+        type_in(&mut ui, Row::Low, low);
+        let hint = ui.app().undo_hint();
+        assert_eq!(hint.as_deref(), Ok("Undo: change range of Cutoff"));
+        ui.send(Message::Undo);
+        let _ = ui.redraw();
+        assert_eq!(range(&ui, "Cutoff"), None);
+        assert_eq!(selected(&ui), ["Bright, knob"], "the caption stays");
+        let next = ui.app().session.edits.history.redo_step();
+        let next = next.map(|step| step.name().to_string());
+        assert_eq!(next.as_deref(), Some("change range of Cutoff"), "{low}");
+        assert_eq!(step_name(&ui), "change caption of Cutoff");
+    }
+    assert_eq!(status(&ui), "Low must be below High. The full range stays.");
+    type_in(&mut ui, Row::Name, "Tone");
+    assert_eq!(ui.app().undo_hint().as_deref(), Ok("Undo: rename Cutoff"));
+    ui.send(Message::Redo);
+    let _ = ui.redraw();
+    assert_eq!(selected(&ui), ["Bright, knob"]);
+    assert_eq!(step_name(&ui), "rename Cutoff", "a new edit leaves nothing to redo");
+}
+
+/// A select of two sub-patches, whose Member control the front panel shows.
+const SELECT: &str = r#"Patch(
+    version: 1,
+    metadata: Metadata(name: "Select"),
+    subpatches: {
+        "select": SubPatch(
+            metadata: Metadata(name: "Select"),
+            mode: Select,
+            members: [1, 2],
+            modules: [
+                PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("part")),
+                PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("other")),
+            ],
+        ),
+        "part": SubPatch(
+            metadata: Metadata(name: "Part"),
+            modules: [
+                PatchModule(id: 1, kind: "loom.math.constant@1"),
+                PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out")),
+            ],
+            cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
+        ),
+        "other": SubPatch(
+            metadata: Metadata(name: "Other"),
+            modules: [
+                PatchModule(id: 1, kind: "loom.math.constant@1"),
+                PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out")),
+            ],
+            cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
+        ),
+    },
+    modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("select"), position: Some((0.0, 0.0)))],
+    exposed: [Exposed(name: "Pick", module: 1, param: "member")],
+)"#;
+
+/// The Member control of a select has its caption and no range or name, and
+/// the same control exposed again on an outer surface has every row.
+#[test]
+fn the_member_control_has_its_caption() {
+    let mut ui = open(SELECT);
+    turn_on(&mut ui);
+    let has = |ui: &Ui| -> Vec<Row> { rows(ui).fields.iter().map(|field| field.row).collect() };
+    let find = |ui: &Ui, name: &str| said(ui).into_iter().find(|said| said.starts_with(name));
+    let pick_named = find(&ui, "Pick").expect("the outer one");
+    pick(&mut ui, &pick_named);
+    assert!(has(&ui).contains(&Row::Name));
+    go_inside(&mut ui, 1);
+    turn_on(&mut ui);
+    let member = find(&ui, "member").expect("the Member control");
+    pick(&mut ui, &member);
+    assert_eq!(has(&ui), [Row::Caption]);
+    let id = field(&ui, Row::Caption);
+    ui.a11y_set_value(&id, "Which");
+    assert!(find(&ui, "Which").is_some());
+}
+
+/// A range leaves nothing of an outer one, so that is cleared, and Undo
+/// brings both back.
+#[test]
+fn a_range_clears_an_outer_one() {
+    let text = patch(false).replace(
+        r#"Exposed(name: "Cutoff", module: 2, param: "cutoff"),"#,
+        r#"Exposed(name: "Cutoff", module: 2, param: "cutoff"),
+        Exposed(name: "Rise", module: 1, param: "Attack", range: Some((1.0, 2.0))),"#,
+    );
+    let mut ui = open(&text);
+    go_inside(&mut ui, 1);
+    turn_on(&mut ui);
+    pick(&mut ui, "Attack, knob");
+    let id = field(&ui, Row::High);
+    ui.a11y_set_value(&id, "0.5");
+    assert_eq!(
+        status(&ui),
+        "Attack: 0.001 s to 0.500 s. Rise: its range on the front panel is cleared."
+    );
+    let outer = |ui: &Ui| ui.app().session.hierarchy.surface_items(&ModulePath::root())[1].range;
+    assert_eq!(outer(&ui), None);
+    ui.send(Message::Undo);
+    assert_eq!((outer(&ui), range(&ui, "Attack")), (Some((1.0, 2.0)), None));
+}

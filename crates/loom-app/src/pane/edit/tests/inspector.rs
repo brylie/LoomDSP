@@ -5,10 +5,14 @@ use crate::inspector::{Inspector, panel::inspector_id};
 use crate::pane::edit::{frame_id, label_id, menu::Command};
 use crate::ui_test::announced::Listener;
 
-/// What the inspector shows: its heading, and its field's label and text.
+/// What the inspector shows: its heading, and its first field's label and
+/// text.
 fn rows(ui: &Ui) -> (String, Option<(&'static str, String)>) {
     match ui.app().inspector_model() {
-        Inspector::PanelItem(rows) => (rows.heading, rows.field.map(|row| (row.label, row.text))),
+        Inspector::PanelItem(rows) => {
+            let first = rows.fields.into_iter().next();
+            (rows.heading, first.map(|row| (row.label, row.text)))
+        }
         Inspector::PanelItems(words) => (words, None),
         _ => ("the canvas's".to_string(), None),
     }
@@ -23,14 +27,17 @@ fn field(ui: &mut Ui) -> UiId {
         .expect("a field")
 }
 
-/// Each kind of item has its heading, and a label and a frame their field. A
-/// widget has a line that says its exposed name, also where a caption hides
-/// it. Several are counted, every one of them.
+/// Each kind of item has its heading, and its fields. Several are counted,
+/// every one of them.
 #[test]
 fn headings_say_where_the_item_is() {
     let mut ui = arranged();
     for (name, heading, field) in [
-        ("Cutoff, knob", "Panel item: Cutoff (knob)", None),
+        (
+            "Cutoff, knob",
+            "Panel item: Cutoff (knob)",
+            Some(("Caption", String::new())),
+        ),
         (
             "Filter, frame",
             "Panel item: Filter (frame)",
@@ -51,13 +58,13 @@ fn headings_say_where_the_item_is() {
     let mut captioned = open(&with_panel(&patch(false), &captioned));
     turn_on(&mut captioned);
     pick(&mut captioned, "Bright, knob");
-    for line in ["Panel item: Bright (knob)", "Exposed as Cutoff"] {
-        assert!(captioned.text(line).is_some(), "{line} is drawn");
-        let tree = captioned.a11y_tree();
-        let parts = tree.parts_under(&inspector_id()).into_iter();
-        let mut words = parts.map(|id| tree.node_by_id(&id).value().map(str::to_string));
-        assert!(words.any(|said| said.as_deref() == Some(line)), "{line} is said");
-    }
+    assert_eq!(
+        rows(&captioned),
+        (
+            "Panel item: Bright (knob)".to_string(),
+            Some(("Caption", "Bright".to_string()))
+        )
+    );
     add(&mut ui, "Filter, frame");
     add(&mut ui, "Cutoff, knob");
     assert_eq!(rows(&ui).0, "Panel: 3 items selected", "a widget in its frame counts");

@@ -3,10 +3,10 @@
 //!
 //! Four fields hold a draft, text typed but not yet in the patch: an
 //! inspector value field, patch info's Tags field, a MIDI mapping's Low and
-//! High pair, and the text of a panel's label or the title of its frame. A
-//! save commits each one first, as Enter would, so the file holds what the
-//! user typed. A draft that cannot commit stops the save, and its field gets
-//! the focus with its reason. An open draft also counts as unsaved, so the
+//! High pair, and a field of an item of the panel that is edited. A save
+//! commits each one first, as Enter would, so the file holds what the user
+//! typed. A draft that cannot commit stops the save, and its field gets the
+//! focus with its reason. An open draft also counts as unsaved, so the
 //! title's mark and the unsaved-changes question agree.
 //!
 //! Commits happen only here, at a save. `App::finish_edits` never commits a

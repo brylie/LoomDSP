@@ -47,7 +47,6 @@ impl App {
     /// # Errors
     ///
     /// A name that cannot be given changes nothing.
-    #[cfg_attr(not(test), expect(dead_code, reason = "the Name row calls it"))]
     pub(super) fn rename_widget(&mut self, from: &str, typed: &str) -> Result<(), RenameRefusal> {
         self.close_slider_gesture();
         let session = &self.session;

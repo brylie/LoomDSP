@@ -20,10 +20,12 @@ pub(crate) fn items(model: &Inspector) -> Vec<Item> {
     match model {
         Inspector::Patch(rows) => vec![patch(rows)],
         Inspector::Several(_) | Inspector::PanelItems(_) => Vec::new(),
-        Inspector::PanelItem(rows) => match &rows.field {
-            Some(_) => vec![field(rows.field_id(), SetText::PanelText)],
-            None => Vec::new(),
-        },
+        Inspector::PanelItem(rows) => {
+            let rows_of = rows.fields.iter().map(|field| field.row);
+            rows_of
+                .map(|row| field(rows.field_id(row), SetText::PanelText(row)))
+                .collect()
+        }
         Inspector::Empty => Vec::new(),
         Inspector::Unknown(m) => {
             let panel = ids::panel(m.id);

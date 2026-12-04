@@ -14,7 +14,7 @@ use crate::edits::ARROW_GROUP;
 use crate::outline::count;
 use loom_canvas::EditGrab;
 use loom_patch::DesignedPanel;
-use loom_patch::arrange::{Arranged, Arranging, Change, ChangeNote, PanelPart, Way};
+use loom_patch::arrange::{Arranged, Arranging, Change, ChangeNote, PanelPart, Refusal, Way};
 use std::time::Instant;
 
 /// A change that is open: a drag, or an arrow key that is down.
@@ -235,15 +235,27 @@ impl App {
         change: &Change,
         text: impl FnOnce(&Self, &Arranged) -> String,
     ) -> Option<Arranged> {
-        self.close_slider_gesture();
-        let arranging = self.arranging()?;
-        let arranged = match arranging.change(parts, change) {
-            Ok(arranged) => arranged,
-            Err(refusal) => {
+        self.try_change_panel(name, parts, change, text)
+            .unwrap_or_else(|refusal| {
                 self.alerts.warn(refusal.to_string());
-                return None;
-            }
+                None
+            })
+    }
+
+    /// [`App::change_panel`], which gives the refusal back. `None` where
+    /// there is no panel.
+    pub(super) fn try_change_panel(
+        &mut self,
+        name: String,
+        parts: &[PanelPart],
+        change: &Change,
+        text: impl FnOnce(&Self, &Arranged) -> String,
+    ) -> Result<Option<Arranged>, Refusal> {
+        self.close_slider_gesture();
+        let Some(arranging) = self.arranging() else {
+            return Ok(None);
         };
+        let arranged = arranging.change(parts, change)?;
         let done = Done::of(&arranging, &arranged);
         let panel = arranging.to_save(&arranged);
         self.session.step_name = Some(name);
@@ -251,11 +263,11 @@ impl App {
         // Nothing is left for another step.
         self.session.step_name = None;
         let text = text(self, &arranged);
+        let text = done.map_or_else(|| text.clone(), |done| done.said(&text));
         if !text.is_empty() {
-            let text = done.map_or_else(|| text.clone(), |done| done.said(&text));
             self.say_with(&text, words);
         }
-        Some(arranged)
+        Ok(Some(arranged))
     }
 
     /// Takes the panel's design away, so that it is derived again.

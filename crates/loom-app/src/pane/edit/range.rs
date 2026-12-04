@@ -1,0 +1,251 @@
+//! A new narrower range for an exposed item, from the Low and High rows
+//! (panels.md, Edit, Low and High).
+
+use crate::App;
+use crate::param::{format, format_exact};
+use loom_core::{NotANumber, ParamSpec};
+use loom_patch::data::name::shown;
+use loom_patch::{ItemRange, RangeChange, RangeRefusal};
+
+/// What the Low and High rows show of an item.
+pub(super) struct WidgetRange {
+    item: ItemRange,
+    spec: ParamSpec,
+    /// Low's text. Empty where it is the end an empty field stands for.
+    pub(super) low: String,
+    /// High's text, as Low's is.
+    pub(super) high: String,
+    /// What an empty Low stands for.
+    pub(super) low_hint: String,
+    /// What an empty High stands for.
+    pub(super) high_hint: String,
+}
+
+impl WidgetRange {
+    /// What the rows show of `item`, whose parameter is `spec`.
+    fn new(item: ItemRange, spec: ParamSpec) -> Self {
+        let (low, high) = item.ends;
+        let text = |value: f32, empty: f32| {
+            if value == empty {
+                String::new()
+            } else {
+                field_text(&spec, value)
+            }
+        };
+        Self {
+            low: text(item.span().0, low),
+            high: text(item.span().1, high),
+            low_hint: field_text(&spec, low),
+            high_hint: field_text(&spec, high),
+            item,
+            spec,
+        }
+    }
+
+    /// What a screen reader hears of the fields of the item `name`.
+    pub(super) fn about(&self, name: &str) -> String {
+        let span = span_text(&self.spec, self.item.span());
+        format!("{}'s range is {span} here. Empty means that end.", shown(name))
+    }
+
+    /// The value that `text` in a field means, where the field shows `has`
+    /// for `value`. A text left as it was shown is the value itself, since
+    /// the text can be rounded. `None` for an empty one.
+    fn read(&self, text: &str, has: &str, value: f32) -> Result<Option<f32>, NotANumber> {
+        match text.trim() {
+            "" => Ok(None),
+            text if text == has => Ok(Some(value)),
+            text => self.spec.read_value_text(text).map(|value| Some(value + 0.0)),
+        }
+    }
+}
+
+/// `value` in a field: as a control shows it, or with more digits where that
+/// is another value.
+fn field_text(spec: &ParamSpec, value: f32) -> String {
+    let text = format(spec, value);
+    if spec.read_value_text(&text) == Ok(value) {
+        text
+    } else {
+        format_exact(spec, value)
+    }
+}
+
+/// `low` to `high`, in words.
+fn span_text(spec: &ParamSpec, (low, high): (f32, f32)) -> String {
+    format!("{} to {}", format(spec, low), format(spec, high))
+}
+
+/// Why the texts of Low and High are no range.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum RangeError {
+    /// Low's is no value.
+    Low(NotANumber),
+    /// High's is no value.
+    High(NotANumber),
+    /// The range is refused.
+    Refused(RangeRefusal),
+}
+
+impl RangeError {
+    /// True when High's text is to be put right.
+    pub(super) fn is_highs(self) -> bool {
+        matches!(self, Self::High(_))
+    }
+
+    /// The reason as a sentence.
+    pub(super) fn sentence(self) -> String {
+        let text = self.to_string();
+        if text.ends_with('.') { text } else { format!("{text}.") }
+    }
+}
+
+impl std::fmt::Display for RangeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Low(why) | Self::High(why) => why.fmt(f),
+            Self::Refused(why) => why.fmt(f),
+        }
+    }
+}
+
+impl App {
+    /// What Low and High show of the item `name` on the panel shown, where
+    /// it has a range.
+    pub(super) fn widget_range(&self, name: &str) -> Option<WidgetRange> {
+        let session = &self.session;
+        let graph = session.controller.graph();
+        let item = session.hierarchy.item_range(graph, &session.level, name)?;
+        let spec = *graph.node(item.module)?.descriptor.params.get(item.index)?;
+        Some(WidgetRange::new(item, spec))
+    }
+
+    /// What the line says of the range that the item `name` keeps.
+    pub(super) fn range_stays(&self, name: &str) -> String {
+        match self.widget_range(name) {
+            Some(range) if range.item.range.is_some() => {
+                format!("The range stays {}.", span_text(&range.spec, range.item.span()))
+            }
+            _ => "The full range stays.".to_string(),
+        }
+    }
+
+    /// Gives the item `name` the range that is typed, as one step of Undo.
+    pub(super) fn take_range(&mut self, name: &str, low: &str, high: &str) -> Result<(), RangeError> {
+        let range = self
+            .widget_range(name)
+            .ok_or(RangeError::Refused(RangeRefusal::NoRange))?;
+        let span = range.item.span();
+        let low = range.read(low, &range.low, span.0).map_err(RangeError::Low)?;
+        let high = range.read(high, &range.high, span.1).map_err(RangeError::High)?;
+        self.set_widget_range(name, &range.spec, low, high)
+            .map_err(RangeError::Refused)
+    }
+
+    /// Gives the item `name` the range `low` to `high`, as one step of Undo
+    /// with the value it moves, the control range it selects, and the outer
+    /// range it clears. The same range makes no step.
+    fn set_widget_range(
+        &mut self,
+        name: &str,
+        spec: &ParamSpec,
+        low: Option<f32>,
+        high: Option<f32>,
+    ) -> Result<(), RangeRefusal> {
+        self.close_slider_gesture();
+        let session = &self.session;
+        let (graph, level) = (session.controller.graph(), session.level.clone());
+        let mut tried = session.hierarchy.clone();
+        let change = tried.set_exposed_range(graph, &level, name, low, high)?;
+        let value = |app: &Self| {
+            let node = app.session.controller.graph().node(change.item.module);
+            node.and_then(|node| node.params.get(change.item.index).copied())
+        };
+        let before = value(self);
+        let mut cleared = Vec::new();
+        let mut words = None;
+        if change.changed {
+            // What came before, such as an undo, says nothing here.
+            let _ = tried.take_panel_notes();
+            self.session.step_name = Some(format!("change range of {}", shown(name)));
+            let mut done = false;
+            words = self.words_of(|app| {
+                app.edit(|app| {
+                    let was = app.hold_range(&change);
+                    done = app.change_hierarchy("change the range", |hierarchy, _| {
+                        *hierarchy = tried;
+                        Ok(())
+                    });
+                    if !done {
+                        app.give_back_range(&change, was);
+                        return;
+                    }
+                    cleared = app.session.hierarchy.take_cleared_ranges();
+                    app.commit();
+                    let graph = app.session.controller.graph();
+                    if let Some(value) = app.session.hierarchy.value_to_set(graph, &level, name) {
+                        app.set_param(change.item.module.0, change.item.index, value);
+                        app.refresh_values();
+                    }
+                });
+            });
+            self.session.step_name = None;
+            if !done {
+                if let Some((words, _)) = words {
+                    self.alerts.warn(words);
+                }
+                return Ok(());
+            }
+        }
+        let moved = value(self).filter(|now| Some(*now) != before);
+        let mut said = match change.item.range {
+            Some(range) => vec![format!("{}: {}.", shown(name), span_text(spec, range))],
+            None => vec![format!("{}: the full range.", shown(name))],
+        };
+        let ends = [
+            (change.low_moved, "Low", change.item.ends.0),
+            (change.high_moved, "High", change.item.ends.1),
+        ];
+        let ends = ends.into_iter().filter(|(moved, ..)| *moved);
+        said.extend(ends.map(|(_, end, to)| format!("{end} moved to {}.", format(spec, to))));
+        said.extend(moved.map(|value| format!("The value moved to {}.", format(spec, value))));
+        said.extend(cleared.into_iter().map(|cleared| {
+            if cleared.item == name {
+                format!("Its range on {} is cleared.", shown(&cleared.surface))
+            } else {
+                cleared.to_string()
+            }
+        }));
+        self.say_with(&said.join(" "), words);
+        Ok(())
+    }
+
+    /// Selects the control range that holds a new range, and gives back the
+    /// one there was.
+    fn hold_range(&mut self, change: &RangeChange) -> Option<loom_core::ParamRange> {
+        let (module, index) = (change.item.module, change.item.index);
+        let control = change.control?;
+        let node = self.session.controller.graph().node(module)?;
+        let (was, partner) = (node.range(index), node.descriptor.range_partner(index));
+        if let Err(e) = self.session.controller.set_range(module, index, control) {
+            self.alerts.warn(e.to_string());
+            return None;
+        }
+        for index in [Some(index), partner].into_iter().flatten() {
+            self.session.edits.touch(module.0, index);
+        }
+        was
+    }
+
+    /// Selects the control range `was` again, after a refused change.
+    fn give_back_range(&mut self, change: &RangeChange, was: Option<loom_core::ParamRange>) {
+        if let Some(was) = was
+            && let Err(e) = self
+                .session
+                .controller
+                .set_range(change.item.module, change.item.index, was)
+        {
+            self.alerts.warn(e.to_string());
+        }
+    }
+}

@@ -101,9 +101,8 @@ pub(crate) enum SetText {
     UnknownLabel(u32),
     /// A new tag for the patch.
     Tag,
-    /// The text of the panel's label, or the title of its frame, that is
-    /// selected in Edit.
-    PanelText,
+    /// The text of a row of the panel's item that is selected in Edit.
+    PanelText(crate::pane::edit::inspect::Row),
 }
 
 impl SetText {
@@ -162,9 +161,9 @@ impl SetText {
                 }),
                 Message::Inspector(Inspector::UnknownLabelApply { module: *module }),
             ],
-            Self::PanelText => {
+            Self::PanelText(row) => {
                 use crate::pane::edit::{Message as Edit, inspect::Field};
-                vec![Message::PanelEdit(Edit::Field(Field::Set(text)))]
+                vec![Message::PanelEdit(Edit::Field(*row, Field::Set(text)))]
             }
             Self::Tag => vec![
                 Message::PatchInfo(crate::patch_info::Message::TagDraft(text)),

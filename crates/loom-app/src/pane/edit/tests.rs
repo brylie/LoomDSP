@@ -19,6 +19,7 @@ mod panels;
 mod pointer;
 mod reader;
 mod rename;
+mod rows;
 mod values;
 mod work;
 

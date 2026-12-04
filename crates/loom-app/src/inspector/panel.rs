@@ -16,9 +16,10 @@
 use super::{Inspector, ids};
 use crate::App;
 use crate::matrix::Tab;
+use crate::pane::edit::inspect::{FieldRow, ItemRows, Row};
 use crate::patch_info::PatchRows;
 use crate::style::{self, Role as ButtonRole};
-use loom_ui::access::{Access, Action, Role};
+use loom_ui::access::{Access, Action, Role, States};
 use loom_ui::{Align, Element, Layer, Length, View};
 use loom_ui_core::{Color, Key, KeyEvent, UiId};
 
@@ -354,9 +355,9 @@ fn build(panel: &Panel) -> Element {
     scroll(content, Some(key.into()), &label)
 }
 
-/// An item of the panel in Edit: its heading, and the field of a label's
-/// text or of a frame's title (panels.md, The inspector in Edit).
-fn panel_item(rows: &crate::pane::edit::inspect::ItemRows, looks: Looks) -> Element {
+/// An item of the panel in Edit: its heading, and its rows (panels.md, The
+/// inspector in Edit).
+fn panel_item(rows: &ItemRows, looks: Looks) -> Element {
     let heading = Element::text(rows.heading.clone(), style::HEADING_TEXT)
         .colour(looks.text)
         .wrap()
@@ -364,35 +365,45 @@ fn panel_item(rows: &crate::pane::edit::inspect::ItemRows, looks: Looks) -> Elem
         .key("heading")
         .access(Access::label(rows.heading.clone()));
     let mut parts = vec![heading];
-    if let Some(line) = &rows.line {
-        parts.push(
-            Element::text(line.clone(), style::BODY_TEXT)
-                .colour(looks.quiet)
-                .wrap()
-                .width(Length::FILL)
-                .key("exposed_as")
-                .access(Access::label(line.clone())),
-        );
-    }
-    if let Some(row) = &rows.field {
+    for row in &rows.fields {
         parts.push(Element::text(row.label, style::BODY_TEXT).colour(looks.quiet));
-        let mut access = Access::new(Role::TextInput, row.label);
-        let mut text = Element::field(row.text.clone(), style::CONTROL_TEXT, style::CARET_MARGIN)
-            .padding(style::FIELD_PADDING)
-            .background(looks.field.fill)
-            .border(style::FIELD_BORDER, looks.field.border)
-            .radius(looks.field.radius)
-            .width(Length::FILL);
-        if let Some(reason) = &row.error {
-            access = access.description(reason.clone());
-            text = text.border(style::INVALID_BORDER, looks.danger);
-        }
-        parts.push(text.key("text").takes_first(ESCAPE).access(access));
-        if let Some(reason) = &row.error {
-            parts.push(rows::warning(reason, false, looks.danger).key("text_error"));
+        parts.push(item_field(row, looks));
+        // Low and High are refused together, so their reason is said once.
+        if let Some(reason) = row.error.as_ref().filter(|_| row.row != Row::Low) {
+            let key = format!("{}_error", row.row.key());
+            parts.push(rows::warning(reason, false, looks.danger).key(key));
         }
     }
     Element::column(parts).spacing(style::SPACE_GAP).width(Length::FILL)
+}
+
+/// The field of a row of an item.
+fn item_field(row: &FieldRow, looks: Looks) -> Element {
+    let mut access = Access::new(Role::TextInput, row.label);
+    if let Some(about) = row.error.as_ref().or(row.about.as_ref()) {
+        access = access.description(about.clone());
+    }
+    let mut border = (style::FIELD_BORDER, looks.field.border);
+    if row.error.is_some() {
+        border = (style::INVALID_BORDER, looks.danger);
+        access = access.states(States {
+            invalid: true,
+            ..States::default()
+        });
+    }
+    let mut field = Element::field(row.text.clone(), style::CONTROL_TEXT, style::CARET_MARGIN)
+        .padding(style::FIELD_PADDING)
+        .background(looks.field.fill)
+        .border(border.0, border.1)
+        .radius(looks.field.radius)
+        .width(Length::FILL);
+    if !row.hint.is_empty() {
+        field = field.placeholder(row.hint.clone(), looks.quiet);
+    }
+    if let Some(hover) = row.hover {
+        field = field.hover_text(hover);
+    }
+    field.key(row.row.key()).takes_first(ESCAPE).access(access)
 }
 
 /// The room around the column's content, in logical pixels: on the right,

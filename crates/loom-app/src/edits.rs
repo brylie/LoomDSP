@@ -303,7 +303,6 @@ impl Edits {
     }
 
     /// Notes that the edit in progress renamed this exposed item.
-    #[cfg_attr(not(test), expect(dead_code, reason = "the Name row calls it"))]
     pub(crate) fn note_renamed(&mut self, renamed: undo::Renamed) {
         self.renamed = Some(renamed);
     }

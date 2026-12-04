@@ -215,6 +215,16 @@ impl<'a> A11yNode<'a> {
         Some((self.raw().min_numeric_value()?, self.raw().max_numeric_value()?))
     }
 
+    /// What an empty field shows.
+    pub fn placeholder(&self) -> Option<&'a str> {
+        self.raw().placeholder()
+    }
+
+    /// True for a field whose text was refused.
+    pub fn is_invalid(&self) -> bool {
+        self.raw().invalid().is_some()
+    }
+
     /// Its description, which holds a value's unit and a hover text.
     pub fn description(&self) -> Option<&'a str> {
         self.raw().description()

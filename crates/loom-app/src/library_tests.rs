@@ -1388,6 +1388,52 @@ fn arranging_a_linked_tiles_panel_unlinks_it() {
     assert!(linked(&ui), "in one step");
 }
 
+/// A widget's caption, its range, and its name each unlink a linked tile, in
+/// the same step. A refused one does not.
+#[test]
+fn a_row_of_a_widget_unlinks_the_tile() {
+    use crate::pane::edit::inspect::{Field, Row};
+    for (row, typed, refused) in [
+        (Row::Caption, "Bright", None),
+        (Row::High, "0.5", Some("abc")),
+        (Row::Name, "Tone", Some(" ")),
+    ] {
+        let dir = library();
+        let mut ui = Ui::with_app(app_with(HOST, &dir.0));
+        ui.resize(1800.0, 900.0);
+        let tile = insert(&mut ui, "Voice", true);
+        let level = ui.app().session.hierarchy.path_of(ModuleId(tile));
+        ui.send(Message::TogglePane);
+        ui.send(Message::OpenLevel(level));
+        ui.send(Message::PanelEdit(crate::pane::edit::Message::Toggle));
+        ui.redraw();
+        let at = ui.pane_control("gain");
+        ui.move_to(at);
+        ui.press();
+        ui.release();
+        let linked = |ui: &Ui| ui.app().session.hierarchy.library_of(ModuleId(tile)).is_some();
+        let before = ui.app().session.edits.history.len();
+        let set = |ui: &mut Ui, text: &str| {
+            let field = Field::Set(text.to_string());
+            ui.send(Message::PanelEdit(crate::pane::edit::Message::Field(row, field)));
+        };
+        if let Some(refused) = refused {
+            set(&mut ui, refused);
+            assert!(linked(&ui), "{row:?}");
+        }
+        set(&mut ui, typed);
+        assert!(!linked(&ui), "{row:?}");
+        assert_eq!(ui.app().session.edits.history.len(), before + 1, "{row:?}");
+        let said = ui.app().ui_snapshot().status;
+        assert!(
+            said.ends_with("Voice is now a copy. It no longer follows the library."),
+            "{said}"
+        );
+        ui.send(Message::Undo);
+        assert!(linked(&ui), "{row:?}: in one step");
+    }
+}
+
 /// An arrow that was refused leaves the tile linked, and the press that joins
 /// its step and moves the item unlinks it in that one step.
 #[test]

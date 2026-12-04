@@ -400,21 +400,21 @@ impl App {
 
     /// The edit in progress that Undo and Redo close before they act, as
     /// hover text names it (`close_slider_gesture`).
-    fn edit_undo_closes(&self) -> Option<&'static str> {
+    fn edit_undo_closes(&self) -> Option<std::borrow::Cow<'static, str>> {
         let edits = &self.session.edits;
         if self.session.patch_info.part_authors_dirty() {
-            Some(crate::patch_info::EDIT_PART_AUTHORS)
+            Some(crate::patch_info::EDIT_PART_AUTHORS.into())
         } else if self.panel_change_made() {
-            Some("the panel edit")
+            Some("the panel edit".into())
         } else if let Some(step) = self.item_draft_step() {
-            Some(step)
+            Some(step.into())
         } else if edits.slider_gesture_open() {
-            Some("the slider edit")
+            Some("the slider edit".into())
         } else if matches!(edits.arrow_group(), crate::edits::ArrowGroup::Released { .. }) {
-            Some("the arrow key edit")
+            Some("the arrow key edit".into())
         } else if edits.reader_group() != crate::edits::ReaderGroup::Closed {
             // No key is held, so Undo never waits for this group.
-            Some("the screen reader edit")
+            Some("the screen reader edit".into())
         } else {
             None
         }
