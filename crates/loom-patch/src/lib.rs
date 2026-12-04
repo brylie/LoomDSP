@@ -63,9 +63,9 @@ pub mod flatten;
 pub use flatten::{Flat, FlatIds, FlatModule, ModulePath};
 pub mod hierarchy;
 pub use hierarchy::{
-    ClearedRange, Collapsed, Definition, Direction, Dissolved, End, FRONT_PANEL, Hierarchy, Inserted, Instance,
-    ItemIndex, ItemRange, LevelCable, Link, MAX_NAME, PANEL_FULL, Port, RangeChange, RangeRefusal, Removed,
-    RemovedParts, RenameRefusal, Stored, Tile, clean_name, shown_item,
+    Collapsed, Definition, Direction, Dissolved, End, FRONT_PANEL, Hierarchy, Inserted, Instance, ItemIndex, ItemRange,
+    LevelCable, Link, MAX_NAME, PANEL_FULL, Port, RangeChange, RangeRefusal, Removed, RemovedParts, RenameRefusal,
+    Stored, Tile, clean_name, shown_item,
 };
 pub mod library;
 pub use library::{IsWholeAudio, LeftOut, Library, LibraryError, NoLibrary, SCALE_MODULE, reachable_keys};

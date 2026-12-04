@@ -184,9 +184,9 @@ impl Hierarchy {
     /// every level's range on the way in, or `None` when no level narrows
     /// it. Clamping to each range in turn (as [`Hierarchy::exposed_value`]
     /// does) gives the same value as clamping to the overlap, so the
-    /// control and the saved value agree. Ranges that do not overlap, which
-    /// only a hand-written file can make, give the innermost one, because
-    /// its clamp is applied last.
+    /// control and the saved value agree. Ranges that do not overlap, as
+    /// another part in a slot can leave them, give the innermost one,
+    /// because its clamp is applied last.
     pub fn exposed_range(&self, instance: &ModulePath, exposed: &Exposed) -> Option<(f32, f32)> {
         fold_ranges(self.range_chain(instance, exposed))
     }

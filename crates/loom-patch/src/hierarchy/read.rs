@@ -19,7 +19,6 @@ impl Hierarchy {
         hierarchy.give_mark_keys();
         hierarchy.refresh_surfaces(graph);
         hierarchy.note_panels();
-        hierarchy.note_ranges_apart(graph);
         Ok(hierarchy)
     }
 
@@ -36,7 +35,6 @@ impl Hierarchy {
         hierarchy.give_mark_keys();
         hierarchy.refresh_surfaces(graph);
         hierarchy.note_panels();
-        hierarchy.note_ranges_apart(graph);
         Ok(hierarchy)
     }
 

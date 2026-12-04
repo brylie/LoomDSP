@@ -535,78 +535,6 @@ fn range_of(hierarchy: &Hierarchy, level: &ModulePath, name: &str) -> Option<(f3
     items.iter().find(|e| e.name == name).expect("an item").range
 }
 
-/// What was cleared, in words.
-fn cleared(hierarchy: &mut Hierarchy) -> Vec<String> {
-    let cleared = hierarchy.take_cleared_ranges();
-    cleared.iter().map(ToString::to_string).collect()
-}
-
-/// A range that leaves nothing of one further out clears that one, on every
-/// surface out, and no other. Undo brings both back, and Undo, Redo, and a
-/// save keep what they say.
-#[test]
-fn a_range_that_leaves_nothing_of_an_outer_one_clears_it() {
-    let (voice, filter) = (ModulePath::top(2), ModulePath::top(2).child(5));
-    let (mut parts, mut hierarchy) = nested();
-    set(
-        &mut parts,
-        &mut hierarchy,
-        &root(),
-        "Tone",
-        (Some(1000.0), Some(3000.0)),
-    );
-    set(
-        &mut parts,
-        &mut hierarchy,
-        &voice,
-        "cutoff",
-        (Some(500.0), Some(4000.0)),
-    );
-    assert!(cleared(&mut hierarchy).is_empty());
-    let before = settled(&mut hierarchy, &mut parts.controller);
-    let first = hierarchy.clone();
-    // It meets the Voice's, and not the front panel's.
-    set(
-        &mut parts,
-        &mut hierarchy,
-        &filter,
-        "cutoff",
-        (Some(200.0), Some(800.0)),
-    );
-    assert_eq!(
-        cleared(&mut hierarchy),
-        ["Tone: its range on the front panel is cleared."]
-    );
-    assert_eq!(range_of(&hierarchy, &root(), "Tone"), None);
-    assert_eq!(range_of(&hierarchy, &voice, "cutoff"), Some((500.0, 4000.0)));
-    assert_eq!(value(&parts, &hierarchy, &filter, "cutoff"), 800.0);
-    assert_eq!(
-        limit(&parts.controller, &hierarchy, FRONT_PANEL, 0),
-        Some((500.0, 800.0))
-    );
-    let after = settled(&mut hierarchy, &mut parts.controller);
-    let second = hierarchy.clone();
-    hierarchy = first;
-    let item = hierarchy
-        .item_range(parts.controller.graph(), &filter, "cutoff")
-        .unwrap();
-    parts.controller.set_param(item.module, item.index, 1000.0).unwrap();
-    assert_eq!(text(&settled(&mut hierarchy, &mut parts.controller)), text(&before));
-    hierarchy = second;
-    parts.controller.set_param(item.module, item.index, 800.0).unwrap();
-    assert_eq!(text(&settled(&mut hierarchy, &mut parts.controller)), text(&after));
-    assert!(cleared(&mut hierarchy).is_empty(), "said once");
-    // The Voice's goes now, and the front panel's was gone.
-    set(&mut parts, &mut hierarchy, &filter, "cutoff", (Some(50.0), Some(500.0)));
-    let voice_name = hierarchy.definition_at(&voice).unwrap().metadata.name.clone();
-    assert_eq!(
-        cleared(&mut hierarchy),
-        [format!("cutoff: its range on {voice_name} is cleared.")]
-    );
-    assert_eq!(range_of(&hierarchy, &voice, "cutoff"), None);
-    assert!(hierarchy.take_panel_notes().is_empty());
-}
-
 /// A file can hold ranges that never met. An edit elsewhere leaves them, and
 /// so does a rename on either surface.
 #[test]
@@ -623,12 +551,11 @@ fn ranges_that_never_met_stay() {
         hierarchy.sync(&mut parts.controller).unwrap();
     }
     assert_eq!(range_of(&hierarchy, &root(), "Shade"), Some((5000.0, 9000.0)));
-    assert!(cleared(&mut hierarchy).is_empty());
 }
 
 /// Undo, by [`Hierarchy::restore`], brings back ranges that never met, and
-/// what is known of them, so that the sync after it clears nothing. Redo, a
-/// save, and an open keep what they say.
+/// the sync after it keeps them. Redo, a save, and an open keep what they
+/// say.
 #[test]
 fn undo_brings_back_ranges_that_never_met() {
     let (parts_, hierarchy) = nested();
@@ -657,161 +584,83 @@ fn undo_brings_back_ranges_that_never_met() {
         hierarchy.restore(snapshot);
         parts.controller.set_param(item.module, item.index, plays).unwrap();
         hierarchy.sync(&mut parts.controller).unwrap();
-        assert!(cleared(&mut hierarchy).is_empty(), "{inner:?}");
         assert_eq!(range_of(&hierarchy, &root(), "Tone"), Some((5000.0, 9000.0)));
         assert_eq!(range_of(&hierarchy, &filter, "cutoff"), Some(inner));
         let written = settled(&mut hierarchy, &mut parts.controller);
         let (mut again, mut opened) = load(&written);
         assert_eq!(text(&settled(&mut opened, &mut again)), text(&written), "{inner:?}");
-        assert!(cleared(&mut opened).is_empty());
     }
 }
 
-/// A definition that is inserted, in the place of one that went, brings its
-/// ranges: the ones that never met stay.
+/// Removing members of a select leaves an outer range that has nothing left,
+/// also through a save and an open.
 #[test]
-fn a_definition_that_comes_in_keeps_its_ranges() {
-    let (parts_, hierarchy) = nested();
-    let file = written(&hierarchy, &parts_.controller, &Metadata::default());
-    let (mut parts, mut hierarchy) = parts(&file);
-    hierarchy.sync(&mut parts.controller).unwrap();
-    let mut inside = file.subpatches.clone();
-    inside.get_mut("voice").unwrap().exposed[0].range = Some((5000.0, 9000.0));
-    inside.get_mut("filter").unwrap().exposed[0].range = Some((200.0, 800.0));
-    let removed = hierarchy.remove(parts.controller.graph(), ModuleId(2));
-    // Its own key is free, so it takes that one again.
-    let voice = inside.remove("voice").unwrap();
-    let level = ModulePath::root();
-    let inserted = hierarchy
-        .insert_definition(&mut parts.controller, &level, voice, inside, None, None, Vec::new())
-        .unwrap();
-    hierarchy.sync_without(&mut parts.controller, &removed.modules).unwrap();
-    let path = hierarchy.path_of(inserted.instance);
-    assert_eq!(hierarchy.instances[&path].key, "voice");
-    assert_eq!(range_of(&hierarchy, &path, "cutoff"), Some((5000.0, 9000.0)));
-    assert!(cleared(&mut hierarchy).is_empty());
-}
-
-/// Removing members of a select, and swapping a slot's part, clear an outer
-/// range they leave nothing of. An empty slot leaves it.
-#[test]
-fn other_edits_clear_an_outer_range_too() {
-    let members = |count: u32| {
-        let ones: String = (1..=count)
-            .map(|id| format!(r#""one {id}": SubPatch(metadata: Metadata(name: "One")),"#))
-            .collect();
-        let modules: String = (1..=count)
-            .map(|id| format!(r#"PatchModule(id: {id}, kind: "loom.struct.subpatch@1", subpatch: Some("one {id}")),"#))
-            .collect();
-        let ids: Vec<String> = (1..=count).map(|id| id.to_string()).collect();
-        format!(
-            r#"Patch(version: 1, metadata: Metadata(name: "Front"), subpatches: {{
-                {ones}
-                "pick": SubPatch(metadata: Metadata(name: "Pick"), mode: Select, members: [{}], modules: [{modules}]),
-            }}, modules: [PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("pick"))],
-            exposed: [Exposed(name: "Choice", module: 7, param: "member", range: Some((RANGE)))])"#,
-            ids.join(", ")
-        )
-    };
-    for (range, left, stays) in [
-        ("3.0, 4.0", 2, false),
-        ("2.0, 4.0", 3, true),
-        ("1.0, 2.0", 1, true),
-        ("2.0, 3.0", 1, false),
-    ] {
-        let (mut parts, mut hierarchy) = parts(&Patch::from_ron(&members(4).replace("RANGE", range)).unwrap());
-        settled(&mut hierarchy, &mut parts.controller);
-        for member in left + 1..=4 {
-            let id = hierarchy.id_at(&ModulePath::top(7), member).unwrap();
-            let removed = hierarchy.remove(parts.controller.graph(), id);
-            hierarchy.sync_without(&mut parts.controller, &removed.modules).unwrap();
-        }
-        let said = hierarchy.take_panel_notes();
-        assert_eq!(
-            range_of(&hierarchy, &root(), "Choice").is_some(),
-            stays,
-            "{range}, {left}"
-        );
-        let expected: &[&str] = if stays {
-            &[]
-        } else {
-            &["Choice: its range on the front panel is cleared."]
-        };
-        assert_eq!(said, expected);
-    }
-
-    // The Comb is from 200 to 2000 Hz, and the Voice is above it.
-    let text = SLOT_FILE
-        .replace(
-            r#"Exposed(name: "cutoff", module: 3, param: "cutoff")"#,
-            r#"Exposed(name: "cutoff", module: 3, param: "cutoff", range: Some((200.0, 2000.0)))"#,
-        )
-        .replace(
-            r#"Exposed(name: "cutoff", module: 9, param: "cutoff")"#,
-            r#"Exposed(name: "cutoff", module: 9, param: "cutoff", range: Some((3000.0, 9000.0)))"#,
-        );
-    let layout = |_: u32| Layout::default();
-    let (mut parts, mut hierarchy) = parts(&Patch::from_ron(&text).unwrap());
-    let slot = hierarchy.id_at(&voice(), 9).unwrap();
-    hierarchy.swap_to_empty(&mut parts.controller, &layout, slot).unwrap();
-    hierarchy.sync(&mut parts.controller).unwrap();
-    assert_eq!(
-        range_of(&hierarchy, &voice(), "cutoff"),
-        Some((3000.0, 9000.0)),
-        "an empty slot"
-    );
-    hierarchy
-        .swap_to_held_subpatch(&mut parts.controller, &layout, slot, "comb")
-        .unwrap();
-    hierarchy.sync(&mut parts.controller).unwrap();
-    assert_eq!(cleared(&mut hierarchy), ["cutoff: its range on Voice is cleared."]);
-    assert_eq!(range_of(&hierarchy, &voice(), "cutoff"), None);
-}
-
-/// Ranges that never met stay while a slot's part goes and comes back: an
-/// empty slot has nothing to judge them by.
-#[test]
-fn an_empty_slot_keeps_what_is_known() {
-    let layout = |_: u32| Layout::default();
-    let text = comb_in_the_slot("Some((3000.0, 9000.0))");
-    let (mut parts, mut hierarchy) = parts(&Patch::from_ron(&text).unwrap());
+fn a_removed_member_clears_no_range() {
+    let text = r#"Patch(version: 1, metadata: Metadata(name: "Front"), subpatches: {
+        "one 1": SubPatch(metadata: Metadata(name: "One")),
+        "one 2": SubPatch(metadata: Metadata(name: "One")),
+        "one 3": SubPatch(metadata: Metadata(name: "One")),
+        "one 4": SubPatch(metadata: Metadata(name: "One")),
+        "pick": SubPatch(metadata: Metadata(name: "Pick"), mode: Select, members: [1, 2, 3, 4], modules: [
+            PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("one 1")),
+            PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("one 2")),
+            PatchModule(id: 3, kind: "loom.struct.subpatch@1", subpatch: Some("one 3")),
+            PatchModule(id: 4, kind: "loom.struct.subpatch@1", subpatch: Some("one 4")),
+        ]),
+    }, modules: [PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("pick"))],
+    exposed: [Exposed(name: "Choice", module: 7, param: "member", range: Some((3.0, 4.0)))])"#;
+    let (mut parts, mut hierarchy) = parts(&Patch::from_ron(text).unwrap());
     settled(&mut hierarchy, &mut parts.controller);
-    let slot = hierarchy.id_at(&voice(), 9).unwrap();
-    hierarchy.swap_to_empty(&mut parts.controller, &layout, slot).unwrap();
-    hierarchy.sync(&mut parts.controller).unwrap();
-    hierarchy
-        .swap_to_held_subpatch(&mut parts.controller, &layout, slot, "comb")
-        .unwrap();
-    hierarchy.sync(&mut parts.controller).unwrap();
-    assert!(cleared(&mut hierarchy).is_empty());
-    assert_eq!(range_of(&hierarchy, &voice(), "cutoff"), Some((3000.0, 9000.0)));
+    for member in [3, 4] {
+        let id = hierarchy.id_at(&ModulePath::top(7), member).unwrap();
+        let removed = hierarchy.remove(parts.controller.graph(), id);
+        hierarchy.sync_without(&mut parts.controller, &removed.modules).unwrap();
+    }
+    assert_eq!(range_of(&hierarchy, &root(), "Choice"), Some((3.0, 4.0)));
+    assert!(hierarchy.take_panel_notes().is_empty());
+    let (_, opened) = load(&settled(&mut hierarchy, &mut parts.controller));
+    assert_eq!(range_of(&opened, &root(), "Choice"), Some((3.0, 4.0)));
 }
 
-/// The same for a range that meets the one between it and the slot, and not
-/// the part's.
+/// A part that is swapped into a slot clears no range around it, and neither
+/// does an empty slot. While they do not meet, the part's range counts. The
+/// outer one counts again when the first part is back.
 #[test]
-fn an_empty_slot_keeps_what_is_known_two_levels_out() {
+fn a_swapped_part_clears_no_range() {
     let layout = |_: u32| Layout::default();
-    let text = comb_in_the_slot("Some((100.0, 9000.0))");
-    let (parts_, hierarchy) = parts(&Patch::from_ron(&text).unwrap());
-    let mut file = written(&hierarchy, &parts_.controller, &Metadata::default());
+    let text = SLOT_FILE.replace(
+        r#"Exposed(name: "cutoff", module: 3, param: "cutoff")"#,
+        r#"Exposed(name: "cutoff", module: 3, param: "cutoff", range: Some((200.0, 8000.0)))"#,
+    );
+    let mut file = Patch::from_ron(&text).unwrap();
     file.exposed = vec![Exposed {
         name: "Tone".into(),
         module: 2,
         item: ItemRef::param("cutoff"),
-        range: Some((3000.0, 9000.0)),
+        range: Some((10_000.0, 20_000.0)),
     }];
     let (mut parts, mut hierarchy) = parts(&file);
     settled(&mut hierarchy, &mut parts.controller);
+    let front = |parts: &EngineParts, hierarchy: &Hierarchy| limit(&parts.controller, hierarchy, FRONT_PANEL, 0);
     let slot = hierarchy.id_at(&voice(), 9).unwrap();
-    hierarchy.swap_to_empty(&mut parts.controller, &layout, slot).unwrap();
-    hierarchy.sync(&mut parts.controller).unwrap();
+    let first = front(&parts, &hierarchy);
+    assert_eq!(first, Some((10_000.0, 20_000.0)));
     hierarchy
         .swap_to_held_subpatch(&mut parts.controller, &layout, slot, "comb")
         .unwrap();
-    hierarchy.sync(&mut parts.controller).unwrap();
-    assert!(cleared(&mut hierarchy).is_empty());
-    assert_eq!(range_of(&hierarchy, &root(), "Tone"), Some((3000.0, 9000.0)));
+    let saved = settled(&mut hierarchy, &mut parts.controller);
+    assert_eq!(front(&parts, &hierarchy), Some((200.0, 8000.0)));
+    hierarchy.swap_to_empty(&mut parts.controller, &layout, slot).unwrap();
+    settled(&mut hierarchy, &mut parts.controller);
+    hierarchy
+        .swap_to_module(&mut parts.controller, &layout, slot, "loom.filter.ladder@1")
+        .unwrap();
+    settled(&mut hierarchy, &mut parts.controller);
+    assert_eq!(front(&parts, &hierarchy), first);
+    assert_eq!(range_of(&hierarchy, &root(), "Tone"), Some((10_000.0, 20_000.0)));
+    assert!(hierarchy.take_panel_notes().is_empty());
+    let (_, opened) = load(&saved);
+    assert_eq!(range_of(&opened, &root(), "Tone"), Some((10_000.0, 20_000.0)));
 }
 
 /// The value that a swap carries to a sub-patch is moved inside the range
