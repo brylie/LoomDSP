@@ -6261,3 +6261,151 @@ fn a_drop_outside_the_window_has_no_point() {
     };
     assert_eq!(events.into_iter().filter(is_expose).collect::<Vec<_>>(), [drag, drop]);
 }
+
+/// Every other way a drag is cut short cancels it once after it has
+/// begun, and says nothing before: a lost window focus, a lost pointer, a
+/// right-button press, and a pop-up that takes the keys. The release that
+/// may come after it drops nothing.
+#[test]
+fn every_way_a_drag_is_cut_short_cancels_once_after_it_has_begun() {
+    let (key, _) = shortcut_keys();
+    let scene = expose_scene();
+    let none = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &none);
+    let popup = CanvasModel::new(&scene, &none).focus_policy(CanvasFocusPolicy {
+        interactive: false,
+        ..CanvasFocusPolicy::default()
+    });
+    let knob = widget_centre(&scene, 0);
+    let away = Point::new(knob.x + 60.0, knob.y);
+    let enders = [
+        ("lost window focus", &canvas, Event::WindowUnfocused),
+        ("lost pointer", &canvas, Event::Pointer(PointerEvent::Lost)),
+        ("right button", &canvas, click(PointerButton::Right)),
+        ("pop-up", &popup, Event::Redraw),
+    ];
+    let release = Event::Pointer(PointerEvent::Released(PointerButton::Left));
+    for (name, model, ender) in &enders {
+        for (moves, cancelled) in [(true, vec![CanvasEvent::ExposeCancel]), (false, vec![])] {
+            let mut state = CanvasInput::default();
+            let _ = drive(&canvas, &mut state, &Event::Key(KeyEvent::ModifiersChanged(key)), knob);
+            let _ = drive(&canvas, &mut state, &click(PointerButton::Left), knob);
+            let at = if moves {
+                let _ = drive(&canvas, &mut state, &moved(away), away);
+                away
+            } else {
+                knob
+            };
+            let events = drive(model, &mut state, ender, at);
+            let exposes: Vec<_> = events.into_iter().filter(is_expose).collect();
+            assert_eq!(exposes, cancelled, "{name}, moved: {moves}");
+            let after = drive(&canvas, &mut state, &release, at);
+            assert!(!after.iter().any(is_expose), "{name}, moved: {moves}: {after:?}");
+        }
+    }
+}
+
+/// A read-only shape keeps its own press with the shortcut key: a drag on
+/// it exposes nothing (panels.md, Expose by drag).
+#[test]
+fn a_drag_with_the_shortcut_key_on_a_shape_exposes_nothing() {
+    let (key, _) = shortcut_keys();
+    let mut tile = module(1, 0.0);
+    tile.panel = PanelView {
+        width: 9,
+        height: 3,
+        widgets: vec![widget(WidgetViewKind::Shape { width: 6, signal: None }, 0)],
+        ..PanelView::default()
+    };
+    let scene = Scene::new(vec![tile], Vec::new());
+    let none = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &none);
+    let shape = widget_centre(&scene, 0);
+    let away = Point::new(shape.x + 60.0, shape.y);
+    let events = key_drag(&canvas, &mut CanvasInput::default(), key, shape, away);
+    assert!(!events.iter().any(is_expose), "{events:?}");
+}
+
+/// Two quick presses with the shortcut key on a knob reset nothing: each
+/// press is the start of an expose drag, never a double-click.
+#[test]
+fn two_quick_presses_with_the_shortcut_key_reset_nothing() {
+    let (key, _) = shortcut_keys();
+    let scene = expose_scene();
+    let none = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &none);
+    let knob = widget_centre(&scene, 0);
+    let mut state = CanvasInput::default();
+    let mut events = key_drag(&canvas, &mut state, key, knob, knob);
+    events.extend(key_drag(&canvas, &mut state, key, knob, knob));
+    assert!(
+        !events.iter().any(|e| matches!(e, CanvasEvent::ResetControl { .. })),
+        "{events:?}"
+    );
+}
+
+/// Only the left button's release ends the drag. A right button that was
+/// down before, let go during the drag, drops nothing.
+#[test]
+fn only_the_left_buttons_release_drops() {
+    let (key, _) = shortcut_keys();
+    let scene = expose_scene();
+    let none = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &none);
+    let knob = widget_centre(&scene, 0);
+    let away = Point::new(knob.x + 60.0, knob.y);
+    let mut state = CanvasInput::default();
+    let _ = drive(&canvas, &mut state, &Event::Key(KeyEvent::ModifiersChanged(key)), knob);
+    let _ = drive(&canvas, &mut state, &click(PointerButton::Left), knob);
+    let _ = drive(&canvas, &mut state, &moved(away), away);
+    let right = Event::Pointer(PointerEvent::Released(PointerButton::Right));
+    let early = drive(&canvas, &mut state, &right, away);
+    assert!(!early.iter().any(is_expose), "{early:?}");
+    let left = Event::Pointer(PointerEvent::Released(PointerButton::Left));
+    let dropped = drive(&canvas, &mut state, &left, away);
+    assert!(
+        dropped.iter().any(|e| matches!(e, CanvasEvent::ExposeDrop { .. })),
+        "{dropped:?}"
+    );
+}
+
+/// A press with the shortcut key and no drag leaves the keys where they
+/// are: a grab inside a widget stays (panels.md, Expose by drag).
+#[test]
+fn a_press_with_the_shortcut_key_keeps_a_grab() {
+    let (key, _) = shortcut_keys();
+    let mut tile = module(1, 0.0);
+    tile.panel = PanelView {
+        width: 12,
+        height: 3,
+        widgets: vec![
+            widget(
+                WidgetViewKind::Range {
+                    vertical: false,
+                    parts: Box::default(),
+                },
+                0,
+            ),
+            widget(WidgetViewKind::Knob { steps: 0 }, 6),
+        ],
+        ..PanelView::default()
+    };
+    let scene = Scene::new(vec![tile], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let canvas = CanvasModel::new(&scene, &selected);
+    let knob = widget_centre(&scene, 1);
+    let mut state = CanvasInput {
+        focus: FocusState::at(
+            1,
+            0,
+            false,
+            FocusMode::RangePart(RangePart {
+                part: 0,
+                grab: Some(RangeGrab::Band),
+            }),
+        ),
+        ..CanvasInput::default()
+    };
+    assert_eq!(key_drag(&canvas, &mut state, key, knob, knob), []);
+    assert!(state.focus.range_part().is_some(), "the grab stays");
+}

@@ -701,9 +701,15 @@ impl CanvasModel<'_> {
                 }
             }
             Event::Pointer(PointerEvent::Released(button)) => {
-                // The left button is what started the hold. Releasing another
-                // button, one that was already down, must not end it.
-                if *button != PointerButton::Left && matches!(state.interaction, Interaction::Holding { .. }) {
+                // The left button is what started a hold or an expose drag.
+                // Releasing another button, one that was already down, must
+                // not end it.
+                if *button != PointerButton::Left
+                    && matches!(
+                        state.interaction,
+                        Interaction::Holding { .. } | Interaction::Expose { .. }
+                    )
+                {
                     return;
                 }
                 // Only the right button's own release ends a right click. A
@@ -946,14 +952,11 @@ impl CanvasModel<'_> {
         }
         let shift = state.modifiers.shift;
         let hit = self.hit(state, world);
-        // A press ends the keyboard's inside of a composite widget and any
-        // grab (panel-widgets.md, rule 4).
-        state.focus.pressed();
-        state.focus_first = false;
         // With the shortcut key a control or a display is dragged to the
         // panel. This comes before a depth ring, a face handle, a
         // double-click, a button, and MIDI learn, and the press touches no
-        // value and selects nothing (panels.md, Expose by drag).
+        // value, selects nothing, and leaves the keys where they are
+        // (panels.md, Expose by drag).
         if state.modifiers.shortcut()
             && let Some((module, widgets)) = self.expose_target(state, &hit, world)
         {
@@ -965,6 +968,10 @@ impl CanvasModel<'_> {
             };
             return;
         }
+        // A press ends the keyboard's inside of a composite widget and any
+        // grab (panel-widgets.md, rule 4).
+        state.focus.pressed();
+        state.focus_first = false;
         // The ring of a modulated knob reaches a little past the knob's
         // cell, so it is found before the hit test's answer is used.
         if let Some((module, widget, part)) = self.depth_drag_at(state, &hit, world) {

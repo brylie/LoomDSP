@@ -621,3 +621,29 @@ fn a_right_press_on_a_meter_asks_for_its_menu() {
     let knob = pane.at(0);
     assert_eq!(pane.click(PointerButton::Right, knob), Vec::new());
 }
+
+/// The pane's own controls have no expose drag: a drag with the shortcut
+/// key there reports no expose event (panels.md, Expose by drag).
+#[test]
+fn the_panes_controls_have_no_expose_drag() {
+    let mut pane = Pane::new(ROOMY, 1.0);
+    let knob = pane.at(0);
+    let away = Point::new(knob.x + 60.0, knob.y);
+    let mut events = pane
+        .send(&Event::Key(KeyEvent::ModifiersChanged(shortcut())), Some(knob))
+        .events;
+    for (event, at) in [
+        (Event::Pointer(PointerEvent::Pressed(PointerButton::Left)), knob),
+        (Event::Pointer(PointerEvent::Moved), away),
+        (Event::Pointer(PointerEvent::Released(PointerButton::Left)), away),
+    ] {
+        events.extend(pane.send(&event, Some(at)).events);
+    }
+    assert!(
+        !events.iter().any(|event| matches!(
+            event,
+            CanvasEvent::ExposeDrag { .. } | CanvasEvent::ExposeDrop { .. } | CanvasEvent::ExposeCancel
+        )),
+        "{events:?}"
+    );
+}
