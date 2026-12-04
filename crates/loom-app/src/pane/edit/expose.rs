@@ -1,10 +1,12 @@
 //! Expose by drag (panels.md, Expose by drag): a control or a display
-//! dragged from a tile with the shortcut key onto the Panel pane is exposed
-//! and placed where it is dropped, as one step of Undo. It works in Play and
-//! in Edit, and a drop follows the editor's rules for a move, so it lives
-//! beside them.
+//! dragged from a tile with the shortcut key, or a row's label dragged from
+//! the inspector, onto the Panel pane is exposed and placed where it is
+//! dropped, as one step of Undo. It works in Play and in Edit, and a drop
+//! follows the editor's rules for a move, so it lives beside them.
 //!
-//! The canvas reports the drag ([`loom_canvas::CanvasEvent::ExposeDrag`]).
+//! The canvas reports a drag from a tile
+//! ([`loom_canvas::CanvasEvent::ExposeDrag`]), and the runtime one from a
+//! row's label (`row.rs`).
 //! Here the app keeps its own record of it, so a drop after a change the
 //! canvas does not know of (a closed pane, another level, another edit)
 //! does nothing. Where a drop lands is worked out on a copy of the
@@ -25,10 +27,12 @@ use loom_ui_core::Point;
 
 mod hint;
 mod marks;
+mod row;
 
 pub(crate) use hint::EXPOSE_TIP;
 use marks::Shown;
 pub(crate) use marks::{DropMarks, paint_drop};
+pub(crate) use row::ROW_TIP;
 
 /// Said when the pane is closed while a drag goes on.
 pub(crate) const OPEN_THE_PANEL: &str = "Open the panel to drop it there";
@@ -49,13 +53,24 @@ struct Began {
     scene: u64,
 }
 
+/// What an expose drag carries.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Source {
+    /// Widgets of a tile, dragged with the key: one, or two for a face
+    /// handle.
+    Widgets(Vec<usize>),
+    /// An inspector row, by its Expose button for the surface around it:
+    /// one item, as that button exposes.
+    Row(crate::inspector::ExposureRow),
+}
+
 /// An expose drag that the app follows.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ExposeDrag {
     /// The tile it came from.
     module: u32,
-    /// The widgets it carries: one, or two for a face handle.
-    widgets: Vec<usize>,
+    /// What it carries.
+    source: Source,
     /// The level shown as it began.
     level: ModulePath,
     /// The patch as it began.
@@ -93,6 +108,17 @@ enum Wanted {
     Already(Vec<String>),
     /// Why it cannot be exposed.
     Cannot(String),
+}
+
+/// What a drag's Expose buttons add up to, as they are read.
+#[derive(Debug, Default)]
+struct Wants {
+    /// The surface's level and the member there, once an item has one.
+    target: Option<(ModulePath, u32)>,
+    /// Each item to expose and what it is called.
+    items: Vec<(ItemRef, String)>,
+    /// The names of items exposed already.
+    already: Vec<String>,
 }
 
 /// Items exposed on a copy of the hierarchy, before they are placed.
@@ -133,7 +159,13 @@ struct Landing {
 impl App {
     /// The canvas reports a drag of `widgets` of tile `module` at `at`.
     pub(crate) fn expose_drag(&mut self, module: u32, widgets: Vec<usize>, at: Option<Point>) {
-        let same = |drag: &ExposeDrag| drag.module == module && drag.widgets == widgets;
+        self.expose_drag_from(module, Source::Widgets(widgets), at);
+    }
+
+    /// A drag of `source` from tile `module` is at `at`: it begins, or it
+    /// moves.
+    fn expose_drag_from(&mut self, module: u32, source: Source, at: Option<Point>) {
+        let same = |drag: &ExposeDrag| drag.module == module && drag.source == source;
         if let Some(drag) = self.session.pane.expose.as_mut().filter(|drag| same(drag)) {
             drag.at = at;
             self.show_drop();
@@ -143,13 +175,13 @@ impl App {
         // closed no drag starts.
         if !self.pane_open {
             self.alerts.announce(OPEN_THE_PANEL);
-        } else if let Wanted::Cannot(why) = self.wanted(module, &widgets) {
+        } else if let Wanted::Cannot(why) = self.wanted_from(module, &source) {
             self.alerts.warn(why);
         }
         let (began, level) = (self.began(), self.session.level.clone());
         self.session.pane.expose = Some(ExposeDrag {
             module,
-            widgets,
+            source,
             level,
             began,
             at,
@@ -205,14 +237,20 @@ impl App {
     /// The canvas reports a drop of `widgets` of tile `module` at `at`, a
     /// window point, or `None` outside the window.
     pub(crate) fn expose_drop(&mut self, module: u32, widgets: Vec<usize>, at: Option<Point>) {
+        self.expose_drop_from(module, &Source::Widgets(widgets), at);
+    }
+
+    /// A drop of `source` from tile `module` at `at`, a window point, or
+    /// `None` outside the window.
+    fn expose_drop_from(&mut self, module: u32, source: &Source, at: Option<Point>) {
         let Some(drag) = self.session.pane.expose.take() else {
             return;
         };
-        let ours = drag.module == module && drag.widgets == widgets;
+        let ours = drag.module == module && drag.source == *source;
         if !ours || !self.lands(&drag) {
             return;
         }
-        let wanted = self.wanted(module, &widgets);
+        let wanted = self.wanted_from(module, source);
         // Said as the drag began.
         if let Wanted::Cannot(_) = wanted {
             return;
@@ -234,12 +272,18 @@ impl App {
         }
     }
 
+    /// What a drop of `source` from tile `module` would expose.
+    fn wanted_from(&self, module: u32, source: &Source) -> Wanted {
+        match source {
+            Source::Widgets(widgets) => self.wanted(module, widgets),
+            Source::Row(row) => self.row_wanted(row),
+        }
+    }
+
     /// What a drop of `widgets` of tile `module` would expose: the items the
     /// canvas menu's Expose would, on the enclosing surface.
     fn wanted(&self, module: u32, widgets: &[usize]) -> Wanted {
-        let mut target = None;
-        let mut items = Vec::new();
-        let mut already = Vec::new();
+        let mut wants = Wants::default();
         for &widget in widgets {
             let exposures = self.widget_exposures(module, widget);
             let mut outer = exposures.into_iter().filter(|exposure| !exposure.own).peekable();
@@ -251,29 +295,47 @@ impl App {
                     return Wanted::Cannot(why.to_string());
                 }
                 for row in &exposure.rows {
-                    if let Some(name) = &row.name {
-                        already.push(name.clone());
-                        continue;
-                    }
-                    let found = match &row.display {
-                        Some(item) => self.display_target(row.module, item),
-                        None => self
-                            .exposure_target(row.module, row.index)
-                            .map(|(level, member, param, label)| (level, member, ItemRef::param(&param), label)),
-                    };
-                    let Some((level, member, item, label)) = found else {
+                    if !self.want_row(row, &mut wants) {
                         return Wanted::Cannot(self.cannot_words(module, widget));
-                    };
-                    target = Some((level, member));
-                    items.push((item, label));
+                    }
                 }
             }
         }
-        match target {
-            // Only the surface the pane shows can take the drop.
-            Some((level, _)) if level != self.session.level => Wanted::Cannot(self.cannot_words(module, widgets[0])),
-            Some((level, member)) => Wanted::Expose { level, member, items },
-            None => Wanted::Already(already),
+        self.wanted_of(wants, || self.cannot_words(module, widgets[0]))
+    }
+
+    /// Adds what the Expose button `row` puts on its surface to `wants`.
+    /// False when it has nowhere to go.
+    fn want_row(&self, row: &crate::inspector::ExposureRow, wants: &mut Wants) -> bool {
+        if let Some(name) = &row.name {
+            wants.already.push(name.clone());
+            return true;
+        }
+        let found = match &row.display {
+            Some(item) => self.display_target(row.module, item),
+            None => self
+                .exposure_target(row.module, row.index)
+                .map(|(level, member, param, label)| (level, member, ItemRef::param(&param), label)),
+        };
+        let Some((level, member, item, label)) = found else {
+            return false;
+        };
+        wants.target = Some((level, member));
+        wants.items.push((item, label));
+        true
+    }
+
+    /// What `wants` adds up to. Only the surface the pane shows can take
+    /// the drop; elsewhere it says `cannot`.
+    fn wanted_of(&self, wants: Wants, cannot: impl FnOnce() -> String) -> Wanted {
+        match wants.target {
+            Some((level, _)) if level != self.session.level => Wanted::Cannot(cannot()),
+            Some((level, member)) => Wanted::Expose {
+                level,
+                member,
+                items: wants.items,
+            },
+            None => Wanted::Already(wants.already),
         }
     }
 

@@ -85,7 +85,7 @@ impl App {
     /// nothing: the drag said why as it began.
     fn shown(&self, drag: &ExposeDrag) -> Option<Shown> {
         let cell = drag.at.and_then(|at| self.pane_cell(at));
-        match self.wanted(drag.module, &drag.widgets) {
+        match self.wanted_from(drag.module, &drag.source) {
             Wanted::Cannot(_) => None,
             Wanted::Already(names) => self.shown_exposed(&names, cell.is_some()),
             Wanted::Expose { level, member, items } => {

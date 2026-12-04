@@ -358,12 +358,8 @@ fn displays(rows: &[DisplayRow], looks: Looks) -> Option<Element> {
     for row in rows {
         let keys = row.ui.keys();
         let kind = keys[keys.len() - 2].clone();
-        let mut parts = vec![
-            Element::text(row.label.clone(), style::BODY_TEXT)
-                .colour(looks.text)
-                .key(super::super::ids::LABEL)
-                .hover_text(row.description.clone()),
-        ];
+        let drags = row.exposure.is_some();
+        let mut parts = vec![label(&row.label, row.description.clone(), drags, row.drag_tip, looks)];
         parts.extend(expose_line(row.own.as_ref(), row.exposure.as_ref(), looks));
         let element = col(parts)
             .spacing(style::SPACE_TIGHT)
@@ -406,6 +402,24 @@ fn expose_line(own: Option<&ExposureRow>, enclosing: Option<&ExposureRow>, looks
     })
 }
 
+/// A row's label with its hover text, keyed, as hover text needs. With
+/// an Expose button for the enclosing surface (`drags`) it is a drag
+/// source, whose drag exposes the row's item (panels.md, Expose by drag,
+/// From the inspector), and with `tip` its hover text ends with the drag's
+/// tip.
+fn label(text: &str, hover: String, drags: bool, tip: bool, looks: Looks) -> Element {
+    let hover = if tip {
+        format!("{hover}\n{}", crate::pane::edit::expose::ROW_TIP)
+    } else {
+        hover
+    };
+    let label = Element::text(text.to_string(), style::BODY_TEXT)
+        .colour(looks.text)
+        .key(super::super::ids::LABEL)
+        .hover_text(hover);
+    if drags { label.drag_source() } else { label }
+}
+
 /// The label line: the label, with the description and the patch name in
 /// hover text, the Expose buttons, the "not used" note, and the value
 /// field or the value as text.
@@ -414,13 +428,7 @@ fn head(label: &str, p: &ParamRow, own: Option<&ExposureRow>, looks: Looks) -> E
         Some(name) => format!("{}\n{name}", p.description),
         None => p.description.to_string(),
     };
-    // Keyed, as hover text needs.
-    let mut line = vec![
-        Element::text(label.to_string(), style::BODY_TEXT)
-            .colour(looks.text)
-            .key(super::super::ids::LABEL)
-            .hover_text(hover),
-    ];
+    let mut line = vec![self::label(label, hover, p.exposure.is_some(), p.drag_tip, looks)];
     line.push(Element::space(Length::FILL, Length::Shrink));
     if let Some(unused) = &p.unused {
         line.push(Element::text(unused.clone(), style::SMALL_TEXT).colour(looks.quiet));

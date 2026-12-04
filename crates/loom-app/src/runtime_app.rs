@@ -12,7 +12,7 @@
 use crate::canvas::{CANVAS, CanvasElement, View, canvas_id};
 use crate::{App, Message};
 use loom_ui::{Context, CustomKind, Deadline, Effects, WindowSpec};
-use loom_ui_core::{Event, Key, KeyEvent, UiId};
+use loom_ui_core::{Cursor, Event, Key, KeyEvent, Point, UiId};
 
 impl loom_ui::App for App {
     type Message = Message;
@@ -83,6 +83,17 @@ impl loom_ui::App for App {
     fn slid(&self, id: &UiId, position: f32, phase: loom_ui::SlidePhase) -> Option<Message> {
         self.inspector_slid(id, position, phase)
             .or_else(|| self.matrix_slid(id, position, phase))
+    }
+
+    /// A drag from a drag source: an inspector row's label, which exposes
+    /// its item on the panel (section 5, rule 20).
+    fn dragged(&self, id: &UiId, phase: loom_ui::DragPhase, at: Point) -> Option<Message> {
+        self.row_dragged(id, phase, at)
+    }
+
+    /// The pointer over a drag source, or during its drag.
+    fn drag_cursor(&self, id: &UiId, dragging: bool) -> Option<Cursor> {
+        self.row_drag_cursor(id, dragging)
     }
 
     /// A right press or a screen reader's ShowContextMenu on an element with

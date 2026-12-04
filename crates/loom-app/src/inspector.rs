@@ -228,6 +228,10 @@ pub struct DisplayRow {
     /// front panel.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exposure: Option<ExposureRow>,
+    /// True when the label's hover text ends with the drag tip, as on a
+    /// parameter's row.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub drag_tip: bool,
     /// The row's UI ID (`ids.rs`).
     #[serde(skip)]
     pub ui: UiId,
@@ -513,6 +517,11 @@ pub struct ParamRow {
     /// top level for the front panel.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exposure: Option<ExposureRow>,
+    /// True when the label's hover text ends with the drag tip: the pane is
+    /// open and a drag of the label would expose the row's item (panels.md,
+    /// Expose by drag, From the inspector).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub drag_tip: bool,
     /// The parameter as this row's control maps it: the module's selected
     /// range, or the range an enclosing surface exposes.
     #[serde(skip)]
@@ -1044,6 +1053,7 @@ impl App {
                     && (bound.clone().next().is_none() || bound.into_iter().any(|w| w.kind.takes_modulation()))
             },
             exposure,
+            drag_tip: false,
             spec: *spec,
             ui: ids::row(id, ids::Kind::Param, spec.name),
         })
@@ -1172,6 +1182,7 @@ impl App {
                     description: description.to_string(),
                     own: None,
                     exposure: Some(exposure),
+                    drag_tip: false,
                     ui: ids::display(parent, kind, &item.name),
                 })
             })
@@ -1255,6 +1266,7 @@ impl App {
                         off: None,
                     }),
                     exposure,
+                    drag_tip: false,
                     ui: ids::display(parent, ids::Kind::Exposed.key(), &exposed.name),
                 }
             })
@@ -1407,6 +1419,7 @@ impl App {
             }
             _ => {}
         }
+        self.set_row_tips(&mut model);
         model
     }
 

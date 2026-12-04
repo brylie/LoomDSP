@@ -920,6 +920,51 @@ fn a_slots_display_says_why_it_cannot_be_exposed() {
     assert_eq!(items(&ui), before, "a pointer's click exposes nothing");
 }
 
+/// A drag of the label of a slot's display says why it cannot be exposed
+/// once it begins, in its button's words, and its drop exposes nothing.
+/// Its label shows no drag tip.
+#[test]
+fn a_slots_display_dragged_says_why() {
+    let text = KIT
+        .replace("Exposed(name: \"Level\", module: 2, display: \"level\"),", "")
+        .replace("Exposed(name: \"Attack\", module: 2, param: \"attack\"),", "");
+    let (mut ui, envelope) = inside(&text, 2);
+    ui.resize(1800.0, 900.0);
+    crate::pane::tests::toggle(&mut ui);
+    ui.send(Message::MakeSlot {
+        module: envelope,
+        role: "loom.role.envelope".to_string(),
+    });
+    let slot = (ui.app().session.hierarchy.slot_of_part(ModuleId(envelope)))
+        .expect("a slot")
+        .0;
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![slot])));
+    let _ = ui.redraw();
+    let Inspector::Slot(rows) = ui.app().inspector_model() else {
+        panic!("a slot's inspector");
+    };
+    let row = rows.displays.first().expect("the envelope's light");
+    assert!(!row.drag_tip, "no tip on what cannot be exposed");
+    let label = ids::part(&row.ui, ids::LABEL);
+    let kit = at(ui.app(), &[1]);
+    let items = |ui: &Ui| ui.app().session.hierarchy.exposed_items(ModuleId(kit)).count();
+    let before = items(&ui);
+    ui.lay_out_panels();
+    let from = ui.runtime().bounds(&label).expect("the label").center();
+    let to = ui.pane().expect("the pane").bounds.center();
+    ui.move_to(from);
+    let _ = ui.press();
+    ui.move_to(loom_ui_core::Point::new((from.x + to.x) / 2.0, (from.y + to.y) / 2.0));
+    ui.move_to(to);
+    let _ = ui.redraw();
+    let reason = loom_patch::hierarchy::DISPLAY_IN_SLOT;
+    assert_eq!(ui.app().ui_snapshot().status, reason);
+    assert_eq!(ui.app().drop_marks(), Default::default(), "no ghost, no outline");
+    let _ = ui.release();
+    let _ = ui.redraw();
+    assert_eq!(items(&ui), before, "the drop exposes nothing");
+}
+
 /// An edit that puts something on a full panel is done, and the status line
 /// says that the panel grew. Expose on it is refused, and says why.
 #[test]

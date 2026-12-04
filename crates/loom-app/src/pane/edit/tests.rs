@@ -12,6 +12,7 @@ use loom_ui_core::{Key, Modifiers, Point, Rect, UiId};
 
 mod choices;
 mod expose;
+mod expose_row;
 mod focus;
 mod header;
 mod inspector;
