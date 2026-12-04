@@ -28,13 +28,16 @@ pub(crate) const NOT_ADDED: &str = "Not added to the panel";
 /// Said when a drag that began is cancelled.
 pub(crate) const CANCELLED: &str = "Expose cancelled";
 
-/// What the patch was as a drag began. Any edit since ends the drag.
+/// What the patch was as a drag began. A change to its modules, cables,
+/// tiles, levels, or panels since ends the drag. A value that moves does
+/// not, so this counts no undo steps: a turn of a knob is one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Began {
-    /// The undo history's count of changes.
-    steps: u64,
     /// The graph's count of structural edits.
     graph: u64,
+    /// The canvas scene's generation, which is new after every rebuild
+    /// and never after a value moves.
+    scene: u64,
 }
 
 /// An expose drag that the app follows.
@@ -127,8 +130,8 @@ impl App {
     /// The patch as it is now, to tell whether it changed during a drag.
     fn began(&self) -> Began {
         Began {
-            steps: self.session.edits.history.changes(),
             graph: self.session.controller.revision(),
+            scene: self.session.scene.generation(),
         }
     }
 

@@ -543,3 +543,64 @@ fn where_one_twin_is_exposed_only_the_other_is_added() {
         status(&ui)
     );
 }
+
+/// A value a screen reader sets during the drag is no change to the
+/// patch: the drop still exposes.
+#[test]
+fn a_value_set_by_a_screen_reader_during_the_drag_does_not_end_it() {
+    let mut ui = open(&patch(false));
+    let (knob, label) = free_knob(&mut ui);
+    let to = in_pane(&mut ui, (1.0, 1.0));
+    begin_drag(&mut ui, knob, to);
+    let resonance = crate::a11y::tree::tile_id(SVF).with("param").with("resonance");
+    ui.a11y_set_value(&resonance, 0.7);
+    let _ = ui.redraw();
+    let set = ui
+        .app()
+        .session
+        .controller
+        .graph()
+        .node(ModuleId(SVF))
+        .map(|node| node.params[1]);
+    assert_eq!(set, Some(0.7), "the value was set");
+    drop_at(&mut ui, to);
+    assert!(on_panel(&ui, &label).is_some(), "{label} is exposed: {}", status(&ui));
+}
+
+/// A value MIDI moves during the drag is no change to the patch: the drop
+/// still exposes.
+#[test]
+fn a_value_moved_by_midi_during_the_drag_does_not_end_it() {
+    let text = patch(false).replacen(
+        "    exposed: [\n        Exposed(name: \"Cutoff\"",
+        "    midi: [PatchMidiMapping(target: (2, \"resonance\"), channel: 0, controller: 71)],\n    exposed: [\n        Exposed(name: \"Cutoff\"",
+        1,
+    );
+    let mut ui = open(&text);
+    let (knob, label) = free_knob(&mut ui);
+    let to = in_pane(&mut ui, (1.0, 1.0));
+    let before = ui
+        .app()
+        .session
+        .controller
+        .graph()
+        .node(ModuleId(SVF))
+        .map(|node| node.params[1]);
+    begin_drag(&mut ui, knob, to);
+    let midi = ui.app().rig.midi.input.clone().expect("the idle engine's MIDI input");
+    let cc = loom_core::MidiEvent::from_bytes(0, &[0xB0, 71, 120]);
+    assert!(loom_host_desktop::send_midi(&midi, cc));
+    ui.app_mut().process(128);
+    ui.send(Message::Midi);
+    let _ = ui.redraw();
+    let after = ui
+        .app()
+        .session
+        .controller
+        .graph()
+        .node(ModuleId(SVF))
+        .map(|node| node.params[1]);
+    assert_ne!(after, before, "MIDI moved the value");
+    drop_at(&mut ui, to);
+    assert!(on_panel(&ui, &label).is_some(), "{label} is exposed: {}", status(&ui));
+}
