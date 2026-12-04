@@ -61,18 +61,7 @@ impl CanvasModel<'_> {
     ) {
         let over = pointer.is_some_and(|at| bounds.contains(at));
         let screen = relative(pointer, bounds);
-        let resized = state.size != bounds.size();
-        state.size = bounds.size();
-        let held = self.hold_panel(state, bounds.size());
-        if held {
-            out.redraw();
-        }
-        // A panel's host hears when its view moves or changes size, as when
-        // the host set another zoom and the pane grew with it, so what it
-        // places over the panel, such as an expose drag's outline, follows.
-        if held || (resized && self.is_panel()) {
-            self.emit(out, CanvasEvent::Camera(state.camera));
-        }
+        self.follow_view(state, bounds.size(), out);
 
         let keys_elsewhere = match event {
             Some(Event::Key(KeyEvent::Pressed { key, modifiers, .. })) => {

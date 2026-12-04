@@ -1126,7 +1126,24 @@ fn after_an_undo_during_the_drag_nothing_shows() {
 /// began on holds the pointer, and it is not over it.
 #[test]
 fn the_outline_follows_the_pane_when_it_zooms_during_the_drag() {
+    zoom_during_the_drag(false);
+}
+
+/// The same in Edit, which takes only some of the pane's events: the
+/// camera's is one of them.
+#[test]
+fn in_edit_the_outline_follows_the_pane_when_it_zooms_during_the_drag() {
+    zoom_during_the_drag(true);
+}
+
+/// Zooms during an expose drag, in Edit when `edit`, and lets go with no
+/// move: the outline is on the cells now under the pointer, and the drop
+/// lands on it.
+fn zoom_during_the_drag(edit: bool) {
     let mut ui = open(&with_panel(&patch(false), PANEL));
+    if edit {
+        turn_on(&mut ui);
+    }
     // A large window, so the Transport's tile is still on the canvas.
     ui.resize(4000.0, 1800.0);
     // At 100%, so one step in zooms the pane too: it holds at 100% while

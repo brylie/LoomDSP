@@ -50,6 +50,23 @@ impl CanvasModel<'_> {
         state.camera != before
     }
 
+    /// Takes the view's new `size` and keeps the camera at the panel's zoom
+    /// and in its area. A panel's host hears when its view moves or changes
+    /// size, as when the host set another zoom and the pane grew with it,
+    /// so what it places over the panel, such as an expose drag's outline,
+    /// follows. Edit and Play both start each event here.
+    pub(super) fn follow_view(&self, state: &mut CanvasInput, size: Size, out: &mut Reaction) {
+        let resized = state.size != size;
+        state.size = size;
+        let held = self.hold_panel(state, size);
+        if held {
+            out.redraw();
+        }
+        if held || (resized && self.is_panel()) {
+            self.emit(out, CanvasEvent::Camera(state.camera));
+        }
+    }
+
     /// Shows the panel from its top left corner, with the room round it.
     /// Returns false on a patch's canvas.
     pub(super) fn frame_panel(&self, state: &mut CanvasInput) -> bool {
