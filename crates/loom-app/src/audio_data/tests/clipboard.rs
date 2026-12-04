@@ -226,6 +226,20 @@ fn a_copy_past_the_limits_is_refused() {
     );
 }
 
+/// Text larger than any patch file is refused before it is read, and the patch is
+/// unchanged.
+#[test]
+fn a_paste_of_too_much_text_is_refused() {
+    let (mut app, _) = app_with_module();
+    let before = app.current_patch();
+    let most = loom_host_desktop::patch_file::MAX_PATCH_BYTES as usize;
+    let text = " ".repeat(most + 1);
+    app.paste(Point::new(0.0, 0.0), ClipboardText::Text(text));
+    let said = format!("Cannot paste: the text is larger than {} MB.", most >> 20);
+    assert_eq!(app.alerts.status(), said);
+    assert_eq!(app.current_patch(), before);
+}
+
 /// Audio that is not in memory, such as a file that did not load, has no place
 /// in a copy, which says so.
 #[test]

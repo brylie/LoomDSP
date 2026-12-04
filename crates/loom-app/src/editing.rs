@@ -1021,6 +1021,13 @@ impl App {
             }
             loom_ui::ClipboardText::Refused => return,
         };
+        // No patch file is larger, and parsing more would hold up the window.
+        let most = loom_host_desktop::patch_file::MAX_PATCH_BYTES;
+        if text.len() as u64 > most {
+            self.alerts
+                .warn(format!("Cannot paste: the text is larger than {} MB.", most >> 20));
+            return;
+        }
         let registry = self.session.controller.registry();
         match clipboard::Group::from_text(&text, registry, self.copied.audio.as_ref()) {
             Ok(group) => {

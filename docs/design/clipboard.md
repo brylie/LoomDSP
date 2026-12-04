@@ -138,6 +138,7 @@ Nothing is added, no undo step is made, and the status bar says why, in these ca
 | A parameter, port, module id, or sub-patch definition that the text refers to does not exist | **Cannot paste:** and the reason |
 | Only a patch-wide module (the Transport) was copied | **Cannot paste: only the Transport was copied, and a patch has one, at the top level** |
 | Not enough free module slots | **Cannot paste: the patch has room for N more modules** |
+| The text is larger than the largest patch file (64 MB, `MAX_PATCH_BYTES`) | **Cannot paste: the text is larger than 64 MB.** The text is not read. *Why:* reading that much would hold up the window, and no patch is that large |
 
 *Why the whole paste or nothing:* half a group, with some cables missing, is worse than none, and it would make a step that undo cannot describe. This is the same rule as undo ([undo](undo.md#rules), rule 10).
 
@@ -187,6 +188,7 @@ A write to the system clipboard can fail: another app may hold it, or there may 
 - [x] Paste of a whole patch file adds its modules and cables and ignores its MIDI mappings.
 - [x] Paste of hand-edited text with a changed parameter value uses the new value.
 - [x] Paste of text that is not a patch, of an unknown parameter on a known module, or of too many modules adds nothing, adds no undo step, and says why in the status bar.
+- [x] Paste of text larger than any patch file is refused before it is read (`audio_data/tests/clipboard.rs`: `a_paste_of_too_much_text_is_refused`).
 - [ ] Ctrl/Cmd+C, X, V, and D act on the text, not the patch, while the module browser's search field is open. (manual)
 - [ ] Copy, paste, and duplicate work while a panel control has focus. (manual)
 - [x] Paste and duplicate do not allocate or lock on the audio thread (`tests/no_alloc.rs` still passes).
