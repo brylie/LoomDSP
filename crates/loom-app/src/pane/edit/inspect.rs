@@ -33,7 +33,7 @@ pub(crate) enum Field {
 #[derive(Debug, Clone)]
 pub(crate) struct Draft {
     /// The item.
-    part: PanelPart,
+    pub(super) part: PanelPart,
     /// What is typed.
     text: String,
     /// Why a save refused it.

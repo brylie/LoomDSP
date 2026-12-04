@@ -211,6 +211,21 @@ impl ClipHolds {
         Some(moved)
     }
 
+    /// Notes that a display has a new name, so that [`ClipHolds::follow`]
+    /// finds it: the one called `from` on the surface of `tile` is called
+    /// `to`. Outside it, a display that shows that one as `member` of the
+    /// surface of `outer` still does.
+    pub fn rename(&mut self, tile: u32, outer: Option<(u32, u32)>, from: &str, to: &str) {
+        for (widget, ((module, item), name)) in &mut self.surfaces {
+            if widget.0 == tile && name == from {
+                *name = to.to_string();
+            }
+            if outer == Some((widget.0, *module)) && item.name == from {
+                item.name = to.to_string();
+            }
+        }
+    }
+
     /// Forgets the meters of modules `keep` returns false for, which are
     /// gone. [`ClipHolds::follow`] forgets a surface's.
     pub fn retain(&mut self, mut keep: impl FnMut(u32) -> bool) {

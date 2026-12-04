@@ -26,6 +26,7 @@ pub(crate) mod keys;
 pub(crate) mod menu;
 mod pointer;
 mod remove;
+pub(crate) mod rename;
 mod texts;
 
 /// What turning Edit on says.

@@ -248,6 +248,14 @@ impl Overlays {
         }
     }
 
+    /// The menu of the Panel pane that is open, to change what it is about.
+    pub fn pane_menu_mut(&mut self) -> Option<&mut crate::pane::menu::PaneMenu> {
+        match &mut self.panel {
+            Some(Overlay::Menu(ContextMenu::Pane(menu))) => Some(menu),
+            _ => None,
+        }
+    }
+
     /// Closes the tile menu, the cable picker, or a menu of the Panel pane,
     /// whichever is open.
     pub fn close_tile_menu(&mut self) {

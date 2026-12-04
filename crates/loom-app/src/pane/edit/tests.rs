@@ -18,6 +18,7 @@ mod menus;
 mod panels;
 mod pointer;
 mod reader;
+mod rename;
 mod values;
 mod work;
 

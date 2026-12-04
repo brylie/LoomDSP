@@ -213,6 +213,29 @@ impl Snapshot {
 
 type Pair<T> = (Option<T>, Option<T>);
 
+/// An exposed item that a step renamed. What the player has on it, such as
+/// the focus, goes by its name, so the app moves that along with the step.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Renamed {
+    /// The sub-patch on whose surface it is, or the root for the front panel.
+    pub level: ModulePath,
+    /// Its name before.
+    pub from: String,
+    /// Its name after.
+    pub to: String,
+}
+
+impl Renamed {
+    /// The name it has before the step runs, and the one it has then.
+    pub fn sides(&self, forward: bool) -> (&str, &str) {
+        if forward {
+            (&self.from, &self.to)
+        } else {
+            (&self.to, &self.from)
+        }
+    }
+}
+
 /// What a pair goes from and to: new values going forward (redo), old ones
 /// going back (undo).
 fn sides<T>(pair: &Pair<T>, forward: bool) -> (&Option<T>, &Option<T>) {
@@ -240,6 +263,8 @@ pub struct Step {
     /// The level the edit was made on, which undo and redo show
     /// (sub-patches.md, Undo across levels).
     level: ModulePath,
+    /// The exposed item that it renamed.
+    renamed: Option<Renamed>,
     /// The audio the step holds, each load once.
     audio: Vec<std::sync::Arc<Buffer>>,
     /// What was dropped for memory that the step needs.
@@ -256,6 +281,16 @@ impl Step {
     /// "paste Filter", in place of the name read from what changed.
     pub fn rename(&mut self, name: String) {
         self.name = name;
+    }
+
+    /// Says which exposed item the step renamed.
+    pub fn note_renamed(&mut self, renamed: Option<Renamed>) {
+        self.renamed = renamed;
+    }
+
+    /// The exposed item that the step renamed.
+    pub fn renamed(&self) -> Option<&Renamed> {
+        self.renamed.as_ref()
     }
 
     /// The tiles the step touched: modules whose state changed, instance
@@ -343,6 +378,7 @@ pub fn diff(before: &Snapshot, after: &Snapshot, touched: &BTreeSet<(u32, usize)
         layouts: BTreeMap::new(),
         moved: BTreeSet::new(),
         level: before.level.clone(),
+        renamed: None,
         audio: Vec::new(),
         lost: audio::Lost::default(),
     };
