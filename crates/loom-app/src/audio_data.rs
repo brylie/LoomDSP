@@ -576,7 +576,9 @@ impl App {
         let mut places = Vec::new();
         let mut known = HashSet::new();
         let slots: Vec<_> = slots_where(controller.graph(), |data, _| Silent::of(data).is_some()).collect();
-        for &(id, index) in &slots {
+        // A part that fades out of its slot is held by now, and counts there.
+        let leaving = session.hierarchy.fading_ids();
+        for &(id, index) in slots.iter().filter(|(id, _)| !leaving.contains(id)) {
             let Some(node) = controller.graph().node(id) else {
                 continue;
             };
@@ -633,8 +635,14 @@ impl App {
         let graph = self.session.controller.graph();
         let rate = self.session.controller.config().sample_rate;
         let silent = slots.iter().copied();
+        let leaving = self.session.hierarchy.fading_ids();
+        let before = &self.session.audio.silent;
         let silent: HashSet<_> = silent
             .filter(|&(id, index)| {
+                // A part that fades out of its slot is no place, and stays as it was.
+                if leaving.contains(&id) {
+                    return before.contains(&(id, index));
+                }
                 let spec = graph.node(id).map(|node| &node.descriptor.data[index]);
                 let place = spec.and_then(|spec| self.session.hierarchy.data_place(id, spec.name));
                 place.is_some_and(|place| count.silent.contains(&place))
