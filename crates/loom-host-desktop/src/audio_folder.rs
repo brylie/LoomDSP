@@ -33,6 +33,9 @@ mod work;
 use work::{Copied, Cut, Folder, Made, Planned, Task, Temp, Unread};
 pub use work::{Ready, Work, WorkError};
 
+// The app cannot reach these two limits today: a file that cannot be read as audio
+// counts its whole size against the limit of files, so a patch within its limits
+// never copies more. They stay as a safety net.
 /// Largest file copied as it is, because it could not be read as audio.
 const MAX_COPY: u64 = FILES;
 /// Most bytes copied as they are in one save.

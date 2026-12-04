@@ -53,6 +53,18 @@ fn a_place_counts_what_its_slot_keeps() {
     assert_eq!(takes(file(44_100, 1, 63), table), [1_000, 0, 0]);
 }
 
+/// A file that needs more memory than one file may take as it is read counts only the
+/// start that is read, as the load keeps only that start.
+#[test]
+fn one_file_counts_only_what_is_read_of_it() {
+    let stereo = slot(2, 1_800.0, None);
+    let long = file(48_000, 2, 1_800 * 48_000);
+    assert_eq!(takes(long, stereo)[1], crate::audio_file::MAX_LOAD_BYTES as u64);
+    let mono = slot(1, 1_800.0, None);
+    let long = file(48_000, 1, 1_800 * 48_000);
+    assert_eq!(takes(long, mono)[1], 1_800 * 48_000 * 4);
+}
+
 /// Converted audio counts as many frames as the converter makes.
 #[test]
 fn converted_audio_counts_what_is_made() {

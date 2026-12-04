@@ -484,7 +484,15 @@ fn a_draft_alone_makes_new_and_open_ask() {
             fake::answer_open(Some(other));
             ui.send(Message::File(ask));
             fake::answer_open(None);
-            assert!(ui.app().overlays.question.is_some(), "{kind:?}: {ask:?} asks");
+            let question = ui.app().overlays.question.as_ref();
+            let title = question.map(|question| question.model().title);
+            let title = title.unwrap_or_else(|| panic!("{kind:?}: {ask:?} asks"));
+            if ask == FileAction::Open {
+                assert!(
+                    title.contains("\"Other.ron\""),
+                    "{kind:?}: the file is chosen first: {title}"
+                );
+            }
             answer(&mut ui, Answer::Cancel);
             assert!(ui.app().has_draft(), "{kind:?}: {ask:?} keeps the draft");
             assert_eq!(file(&ui), mine, "{kind:?}: {ask:?} keeps the patch");

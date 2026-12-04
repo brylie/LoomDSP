@@ -369,6 +369,28 @@ fn a_file_that_does_not_say_its_length_is_counted() {
     assert_eq!(take(2.0, Some(16)), (4_096, vec!["kept the first 256 frames".into()]));
 }
 
+/// A chosen file counts as the FLAC file a save writes for it, not by its size on disk.
+/// A sine in a WAV file larger than the limit of files encodes to much less, and fits.
+#[test]
+fn a_chosen_file_counts_as_its_flac() {
+    // A WAV file of 32-bit samples takes 4 bytes a sample, so this is just over the limit.
+    let frames = (FILES / 4 + 48_000) as usize;
+    let sine = (0..frames).map(|frame| (frame as f32 * 440.0 * std::f32::consts::TAU / 48_000.0).sin() * 0.5);
+    let (_dir, path) = file(48_000, &[sine.collect()]);
+    assert!(fs::metadata(&path).unwrap().len() > FILES);
+    let load = Load {
+        room: Amounts {
+            files: FILES,
+            ..Amounts::ALL
+        },
+        ..load_for(slot(1, 60.0, None), 48_000.0)
+    };
+    let loaded = load_chosen(&path, &load).unwrap();
+    assert_eq!(loaded.buffer.frames(), frames);
+    let flac = loaded.encoded.unwrap().len() as u64;
+    assert!(flac > FILES / 10 && flac < FILES, "{flac} bytes");
+}
+
 /// A file that does not say how long it is is counted no further than the room that
 /// is left in the patch. One that just fits is not refused.
 #[test]

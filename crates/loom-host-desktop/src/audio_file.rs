@@ -288,19 +288,15 @@ impl Stamp {
 }
 
 /// Loads a file the player chose, and encodes its audio as the patch's own file
-/// will hold it. It may be reached through a link.
+/// will hold it. It may be reached through a link. It is encoded before it is
+/// converted, so a file past the room for files is refused before that work.
 ///
 /// # Errors
 ///
 /// [`LoadError`]. Nothing is kept.
 pub fn load_chosen(path: &Path, load: &Load<'_>) -> Result<Loaded, LoadError> {
     let file = open_regular(path, true)?;
-    let loaded = read_audio(&file, path, load, None)?;
-    let encoded = encode_at_most(loaded.buffer.source(), load.stop, load.room.files)?;
-    Ok(Loaded {
-        encoded: Some(Arc::new(encoded)),
-        ..loaded
-    })
+    read_audio(&file, path, load, None, Some(load.room.files))
 }
 
 /// Loads the file a patch names, when it is as a look `seen` it: audio of the
@@ -316,7 +312,7 @@ pub fn load_named(named: &AudioFile, seen: &Seen, load: &Load<'_>) -> Result<Loa
     };
     let base = named.base.as_deref().ok_or(LoadError::NotAllowed)?;
     let (path, file) = open_named(base, &named.file)?;
-    read_audio(&file, &path, load, Some((named.scale, expected)))
+    read_audio(&file, &path, load, Some((named.scale, expected)), None)
 }
 
 /// Opens the file `reference` names in `base`: a folder that is no link, with a
@@ -391,12 +387,14 @@ pub fn guarded<T>(what: &str, work: impl FnOnce() -> Result<T, LoadError>) -> Re
 }
 
 /// Reads `file` for a slot. A file a patch names has a scale, and is as it was
-/// seen.
+/// seen. With a `ceiling`, the audio is encoded as a patch file before it is
+/// converted, and refused when that file would be larger.
 fn read_audio(
     file: &File,
     path: &Path,
     load: &Load<'_>,
     named: Option<(Scale, FileFacts)>,
+    ceiling: Option<u64>,
 ) -> Result<Loaded, LoadError> {
     let facts_of_file = file.metadata()?;
     let scale = named.map(|(scale, _)| scale);
@@ -438,6 +436,8 @@ fn read_audio(
     if frames as u64 == in_file {
         reader.finish()?;
     }
+    let encoded = ceiling.map(|ceiling| encode_at_most(&audio, stop, ceiling));
+    let encoded = encoded.transpose()?.map(Arc::new);
     let buffer = Buffer::convert(Arc::new(audio), &load.limits, load.sample_rate, stop)?;
     let buffer = buffer.with_slices(load.slices.clone());
     let slices: BTreeSet<usize> = load.slices.iter().copied().collect();
@@ -460,7 +460,7 @@ fn read_audio(
         path: path.to_path_buf(),
         stamp: Stamp::of(&facts_of_file),
         changes,
-        encoded: None,
+        encoded,
         digest,
     })
 }
