@@ -991,7 +991,13 @@ fn the_outline_and_its_arrow_are_painted_over_the_ghost() {
     crate::pane::edit::expose::paint_drop(&marks, &mut recorder);
     let at = |find: &dyn Fn(&Painted) -> bool| recorder.painted.iter().position(find).expect("painted");
     let label_at = at(&|painted| painted.as_text() == Some(label.as_str()));
-    let outline_at = at(&|painted| matches!(painted, Painted::Quad(quad) if quad.border_width > 0.0));
+    let edged: Vec<usize> = (recorder.painted.iter().enumerate())
+        .filter(|(_, painted)| matches!(painted, Painted::Quad(quad) if quad.border_width > 0.0))
+        .map(|(at, _)| at)
+        .collect();
+    let [outline_ring_at, outline_at] = edged[..] else {
+        panic!("a ring and an outline: {:?}", recorder.painted)
+    };
     let icons: Vec<usize> = (recorder.painted.iter().enumerate())
         .filter(|(_, painted)| matches!(painted, Painted::Icon(_)))
         .map(|(at, _)| at)
@@ -1000,7 +1006,7 @@ fn the_outline_and_its_arrow_are_painted_over_the_ghost() {
         panic!("a ring and an arrow: {:?}", recorder.painted)
     };
     assert!(
-        label_at < outline_at && outline_at < ring_at && ring_at < arrow_at,
+        label_at < outline_ring_at && outline_ring_at < outline_at && outline_at < ring_at && ring_at < arrow_at,
         "{:?}",
         recorder.painted
     );
@@ -1020,6 +1026,21 @@ fn the_outline_and_its_arrow_are_painted_over_the_ghost() {
     assert_eq!(ring.stroke, style.canvas.panel_edit.drop_ring);
     assert_eq!((ring.icon.stroke, ring.icon.fill), (arrow.icon.fill, arrow.icon.fill));
     assert_ne!(ring.icon.fill, "", "the arrow is a filled shape");
+    // The outline's ring is in the panel's fill too, and shows half its
+    // width on each side of the outline: outside it and inside it.
+    let (Painted::Quad(outline_ring), Painted::Quad(outline)) =
+        (&recorder.painted[outline_ring_at], &recorder.painted[outline_at])
+    else {
+        unreachable!("found as quads")
+    };
+    assert_eq!(outline_ring.border, style.surfaces.tile);
+    assert_eq!(outline.rect, place);
+    let half = style.canvas.panel_edit.drop_ring / 2.0;
+    let outside = outline.rect.x - outline_ring.rect.x;
+    let inner = |quad: &loom_ui::paint::Quad| quad.rect.x + quad.border_width;
+    let inside = inner(outline_ring) - inner(outline);
+    assert_eq!((outside, inside), (half, half), "the ring shows on both sides");
+    assert_eq!(outline_ring.rect, outline.rect.expand(half));
     drop_at(&mut ui, to);
 }
 

@@ -251,8 +251,6 @@ pub fn json(style: &Style) -> String {
             .map(|(_, d)| description(d))
             .filter(|d| !d.is_empty())
     };
-    let colour = |path: &str| list.iter().find(|t| t.path == path).and_then(|t| t.value.colour());
-
     let mut w = Writer::new();
     w.raw(
         "$description",
@@ -321,7 +319,7 @@ pub fn json(style: &Style) -> String {
                     .on
                     .iter()
                     .filter_map(|(surface, floor)| {
-                        let ground = colour(surface)?;
+                        let ground = crate::uses::surface(style, &list, surface)?;
                         Some(format!(
                             "{{ \"surface\": {}, \"floor\": {}, \"contrast\": {:.2} }}",
                             string(surface),

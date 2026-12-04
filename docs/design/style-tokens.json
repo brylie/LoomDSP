@@ -402,7 +402,7 @@
         "org.loomdsp": {
           "kind": "colour",
           "use": "mark",
-          "checked_on": [{ "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 4.13 }, { "surface": "surfaces.control_body", "floor": "mark 3:1", "contrast": 3.26 }],
+          "checked_on": [{ "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 4.13 }, { "surface": "surfaces.control_body", "floor": "mark 3:1", "contrast": 3.26 }, { "surface": "made.ghost_on_tile", "floor": "mark 3:1", "contrast": 3.59 }],
           "nearest_role": { "role": "roles.light_off", "delta_e": 6.7, "vision": "tritanopia" }
         }
       }
@@ -2650,7 +2650,7 @@
       "drop_ring": {
         "$type": "dimension",
         "$value": { "value": 2, "unit": "px" },
-        "$description": "The ring in the panel's fill round that outline's arrow: the width of a line on the arrow's edge, under it, so half of it shows outside. The arrow then reads where it crosses another line in the outline's colour, such as the ghost's dashes.",
+        "$description": "The ring in the panel's fill round that outline and its arrow: the width of a line on their edges, under them, so half of it shows on each side of the outline and outside the arrow. They then read where they cross anything else, such as the ghost's dashes in the same colour.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "stroke",

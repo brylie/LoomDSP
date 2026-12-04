@@ -151,9 +151,18 @@ fn the_floors_read_the_exported_tokens() {
     for entry in crate::uses::COLOUR_USES {
         assert!(paths.iter().any(|p| p == entry.path), "{}", entry.path);
         for (surface, _) in entry.on {
-            assert!(paths.iter().any(|p| p == surface), "{surface}");
+            let made = crate::uses::MADE_SURFACES.iter().any(|(path, _)| path == surface);
+            assert!(made || paths.iter().any(|p| p == surface), "{surface}");
         }
     }
+    let file: serde_json::Value = serde_json::from_str(&json(&DARK)).unwrap();
+    let checked = &file["surfaces"]["control_edge"]["$extensions"][VENDOR]["checked_on"];
+    let on_ghost = checked
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|c| c["surface"] == "made.ghost_on_tile");
+    assert!(on_ghost.is_some(), "the made surface is in the file: {checked}");
     let mut dim = DARK;
     dim.roles.phase = dim.surfaces.tile;
     assert_ne!(json(&dim), json(&DARK), "the file moves");

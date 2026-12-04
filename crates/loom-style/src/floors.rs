@@ -377,8 +377,8 @@ fn uses_hold_where(style: &Style, keep: impl Fn(&crate::uses::ColourUse) -> bool
             continue;
         };
         for (surface, floor) in entry.on {
-            let Some(ground) = colour(surface) else {
-                broken.push(format!("{} on {surface}: no such colour token", entry.path));
+            let Some(ground) = crate::uses::surface(style, &list, surface) else {
+                broken.push(format!("{} on {surface}: no such surface", entry.path));
                 continue;
             };
             let ratio = contrast_ratio(fore, ground);

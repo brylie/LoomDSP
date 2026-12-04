@@ -165,6 +165,7 @@ Drop Quad(Quad { rect: Rect { x: 826.0, y: 224.5, width: 1.5, height: 5.0 }, fil
 Drop Quad(Quad { rect: Rect { x: 869.5, y: 224.5, width: 1.5, height: 5.0 }, fill: #888e9aff, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
 Drop text "Cutoff" style=TextStyle { size: 11.0, line_height: 1.3, weight: Regular, tabular: false } colour=#eceef2ff align=Center vertical=Center wrap=false
 Drop Begin(Rect { x: 797.0, y: 124.0, width: 362.0, height: 751.0 })
+Drop Quad(Quad { rect: Rect { x: 822.0, y: 180.5, width: 53.0, height: 53.0 }, fill: #00000000, border: #2b2e35ff, border_width: 3.0, radius: 0.0, angle: 0.0 })
 Drop Quad(Quad { rect: Rect { x: 823.0, y: 181.5, width: 51.0, height: 51.0 }, fill: #00000000, border: #888e9aff, border_width: 2.0, radius: 0.0, angle: 0.0 })
 Drop Icon(IconRun { icon: VectorIcon { stroke: "M16 0V16H0Z", fill: "M16 0V16H0Z" }, grid: 16.0, rect: Rect { x: 811.0, y: 169.5, width: 12.0, height: 12.0 }, stroke: 2.0, colour: #2b2e35ff, clip: Rect { x: 797.0, y: 124.0, width: 362.0, height: 751.0 } })
 Drop Icon(IconRun { icon: VectorIcon { stroke: "", fill: "M16 0V16H0Z" }, grid: 16.0, rect: Rect { x: 811.0, y: 169.5, width: 12.0, height: 12.0 }, stroke: 1.5, colour: #888e9aff, clip: Rect { x: 797.0, y: 124.0, width: 362.0, height: 751.0 } })

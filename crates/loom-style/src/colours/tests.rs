@@ -136,28 +136,21 @@ fn canvas_text_meets_wcag_minimum_contrast() {
     }
 }
 
-/// The outline of the place a dragged control would take, and its arrow in
-/// the same colour, meet the mark floor on everything they can be drawn over: the pane and the panel, a
-/// frame (which has no fill of its own), a control's body, and the ghost's
-/// fill over the panel (visual-system.md, Selection and focus).
+/// The ghost over the panel is the ghost's fill laid over the panel's fill
+/// at its alpha, as the window draws it, and it is opaque.
 #[test]
-fn the_drop_outline_reads_on_everything_under_it() {
+fn the_ghost_on_the_tile_is_its_fill_over_the_tile() {
     let s = &DARK;
     let under = s.surfaces.tile;
     let ghost = s.ghost_fill();
     let over = |c: f32, u: f32| c * ghost.a + u * (1.0 - ghost.a);
-    let ghost_on_tile = Color {
-        r: over(ghost.r, under.r),
-        g: over(ghost.g, under.g),
-        b: over(ghost.b, under.b),
-        a: 1.0,
-    };
-    for (name, fill) in [
-        ("the pane, the panel, and a frame", s.surfaces.tile),
-        ("a control's body", s.surfaces.control_body),
-        ("the ghost over the panel", ghost_on_tile),
+    let made = s.ghost_on_tile();
+    for (got, want) in [
+        (made.r, over(ghost.r, under.r)),
+        (made.g, over(ghost.g, under.g)),
+        (made.b, over(ghost.b, under.b)),
+        (made.a, 1.0),
     ] {
-        let ratio = contrast_ratio(s.surfaces.control_edge, fill);
-        assert!(ratio >= crate::floors::MARK_CONTRAST, "{name}: {ratio:.2}:1");
+        assert!((got - want).abs() < 1e-6, "{got} against {want}");
     }
 }

@@ -5,6 +5,10 @@
 //! export reports it. The floors' contrast checks iterate this table, so
 //! the figures the export gives are the figures CI checks.
 
+use crate::Style;
+use crate::export::Token;
+use loom_ui_core::Color;
+
 /// What a colour token is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Use {
@@ -90,6 +94,26 @@ pub struct ColourUse {
     pub on: &'static [(&'static str, Floor)],
 }
 
+/// The surfaces that are made from tokens, not tokens themselves, each
+/// with its path and the function that makes it. A made surface's path is
+/// `made.` and the function's name, so it never meets a token's path. The
+/// floors and the token export read a surface through [`surface`], so both
+/// see the same colour.
+pub const MADE_SURFACES: &[(&str, MakeSurface)] = &[("made.ghost_on_tile", Style::ghost_on_tile)];
+
+/// The function that makes a surface from a style's tokens.
+pub type MakeSurface = fn(&Style) -> Color;
+
+/// The colour of the surface at `path`: a token from `list`, the walk of
+/// `style`, or a surface made from them.
+pub fn surface(style: &Style, list: &[Token], path: &str) -> Option<Color> {
+    let token = list.iter().find(|t| t.path == path).and_then(|t| t.value.colour());
+    token.or_else(|| {
+        let made = MADE_SURFACES.iter().find(|(made, _)| *made == path);
+        made.map(|(_, make)| make(style))
+    })
+}
+
 /// A row of the table.
 const fn colour(path: &'static str, what: Use, on: &'static [(&'static str, Floor)]) -> ColourUse {
     ColourUse { path, what, on }
@@ -164,10 +188,17 @@ pub const COLOUR_USES: &[ColourUse] = &[
     colour("surfaces.control_body", Use::Fill, NONE),
     colour("surfaces.control_track", Use::Fill, NONE),
     // A box's edge and a list's down mark are read against the box too.
+    // The outline of the place a drag exposes onto, and its arrow, are read
+    // on the ghost over the panel: their ring in the panel's fill handles
+    // what else can be under them.
     colour(
         "surfaces.control_edge",
         Use::Mark,
-        &[("surfaces.tile", Floor::Mark), ("surfaces.control_body", Floor::Mark)],
+        &[
+            ("surfaces.tile", Floor::Mark),
+            ("surfaces.control_body", Floor::Mark),
+            ("made.ghost_on_tile", Floor::Mark),
+        ],
     ),
     colour(
         "surfaces.text",

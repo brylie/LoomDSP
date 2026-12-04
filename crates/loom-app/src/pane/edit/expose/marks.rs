@@ -238,14 +238,25 @@ pub(crate) fn paint_drop(marks: &DropMarks, painter: &mut dyn Painter) {
     }
     if let Some(place) = &marks.place {
         painter.begin_layer(place.clip);
-        painter.quad(Quad {
+        let outline = Quad {
             rect: place.rect,
             fill: Color::TRANSPARENT,
             border: edge,
             border_width: edit.drop,
             radius: 0.0,
             angle: 0.0,
+        };
+        // Its ring first: a line in the panel's fill under the outline,
+        // half of it showing on each side, so whatever is under the
+        // outline never touches it.
+        let half = edit.drop_ring / 2.0;
+        painter.quad(Quad {
+            rect: place.rect.expand(half),
+            border: style.surfaces.tile,
+            border_width: edit.drop + edit.drop_ring,
+            ..outline
         });
+        painter.quad(outline);
         let (stroke, fill) = style.icons.drop_arrow;
         let side = edit.drop_arrow;
         let arrow = IconRun {

@@ -23,19 +23,45 @@ fn every_colour_token_has_a_use() {
     assert_eq!(colours, table, "the walk's colours against the table");
 }
 
-/// Every surface an entry is checked on is a colour token.
+/// Every surface an entry is checked on is a colour token or a surface
+/// made from tokens, and a made surface's path is no token's.
 #[test]
-fn every_surface_is_a_colour_token() {
+fn every_surface_is_a_colour_token_or_made() {
     let list = tokens(&DARK);
     for entry in COLOUR_USES {
         for (surface, _) in entry.on {
+            let made = MADE_SURFACES.iter().any(|(path, _)| path == surface);
             assert!(
-                colour_of(&list, surface).is_some(),
-                "{}: no token {surface}",
+                colour_of(&list, surface).is_some() || made,
+                "{}: no surface {surface}",
                 entry.path
             );
         }
     }
+    for (path, make) in MADE_SURFACES {
+        assert!(list.iter().all(|t| t.path != *path), "{path} is a token's path");
+        assert_eq!(surface(&DARK, &list, path), Some(make(&DARK)), "{path}");
+    }
+}
+
+/// A copy whose ghost over the panel hides the drop outline fails the
+/// floors, and the line names the made surface: a control's body in white
+/// still holds the outline at 3:1, but the ghost's blend of it with the
+/// panel does not (visual-system.md, Selection and focus).
+#[test]
+fn a_ghost_that_hides_the_drop_outline_fails() {
+    let mut copy = DARK;
+    copy.surfaces.control_body = loom_ui_core::Color::WHITE;
+    let on_body = contrast_ratio(copy.surfaces.control_edge, copy.surfaces.control_body);
+    assert!(on_body >= crate::floors::MARK_CONTRAST, "{on_body:.2}:1");
+    let broken = crate::floors::uses_hold(&copy);
+    assert!(
+        broken
+            .iter()
+            .any(|b| b.starts_with("surfaces.control_edge on made.ghost_on_tile")),
+        "{broken:?}"
+    );
+    assert!(crate::floors::uses_hold(&DARK).is_empty());
 }
 
 /// Every colour meets its floor on every surface it is checked on, read
