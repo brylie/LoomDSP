@@ -12,7 +12,7 @@ use crate::event::{DriverEvent, WindowEvent};
 use crate::headless::Harness;
 use crate::layout::tests::{Mono, STYLE};
 use crate::view::Layer;
-use crate::window::scroll::tests::{Message, Shown, id, key, list_panel, pointer, showing, step, stop};
+use crate::window::scroll::tests::{Message, Shown, container, id, key, list_panel, pointer, showing, step, stop};
 use loom_ui_core::{Cursor, Event, Key, KeyEvent, Modifiers, Point, PointerButton, PointerEvent, UiId};
 
 /// The label's UI ID.
@@ -64,7 +64,8 @@ fn start(harness: &mut Harness<Shown>) {
 }
 
 /// A press and a release with a move short of the slop is a click, and no
-/// drag.
+/// drag. The click ends the press: a move after it, with no button down,
+/// starts nothing.
 #[test]
 fn a_press_with_no_drag_is_a_click() {
     let mut harness = showing(one);
@@ -72,6 +73,7 @@ fn a_press_with_no_drag_is_a_click() {
     move_to(&mut harness, Point::new(6.0, 5.0));
     release(&mut harness, Point::new(6.0, 5.0));
     assert_eq!(harness.app().clicks, [label()]);
+    move_to(&mut harness, Point::new(300.0, 150.0));
     assert!(harness.app().dragged.is_empty());
 }
 
@@ -257,19 +259,35 @@ fn the_cursor_is_the_apps() {
 /// A layout of the test window for a version.
 type Rows = fn(u32, Option<&UiId>) -> Vec<(UiId, Layer, Element)>;
 
-/// The same label as [`one`], with no drag source, to compare with.
-fn plain(_: u32, _: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
+/// The label, a drag source when `drags`, in a scroll container that is a
+/// focus stop, as a row's label is in the inspector, with a stop after it.
+fn boxed(drags: bool) -> Vec<(UiId, Layer, Element)> {
     let label = Element::text("Drag me", STYLE).key("label");
-    list_panel(Element::column([label, stop("after")]))
+    let label = if drags { label.drag_source() } else { label };
+    let filler = (0..8u32).map(|n| Element::text("Row", STYLE).key(n));
+    let rows = std::iter::once(label).chain(filler).collect();
+    list_panel(Element::column([container("box", 40.0, rows), stop("after")]))
+}
+
+/// [`boxed`] with the drag source.
+fn dragging_in_a_box(_: u32, _: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
+    boxed(true)
+}
+
+/// [`boxed`] with a plain label, to compare with.
+fn plain(_: u32, _: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
+    boxed(false)
 }
 
 /// The focus after a press, and after its release.
 type Focus = (Option<UiId>, Option<UiId>);
 
-/// The focus a Tab, a press on the label of `rows`, and its release leave,
-/// after the press and after the release.
+/// The focus a press on the label of `rows` and its release leave, after
+/// the press and after the release, with the focus on the stop after the
+/// box before them.
 fn focus_after_a_click(rows: Rows) -> Focus {
     let mut harness = showing(rows);
+    step(&mut harness, key(Key::Tab));
     step(&mut harness, key(Key::Tab));
     assert_eq!(harness.runtime().focused(), Some(&id("after")));
     press(&mut harness, ON);
@@ -285,8 +303,8 @@ fn focus_after_a_click(rows: Rows) -> Focus {
 #[test]
 fn a_click_on_the_source_moves_the_focus_as_a_plain_click() {
     let (_, plain) = focus_after_a_click(plain);
-    assert_ne!(plain, Some(id("after")), "a plain click moves the focus here");
-    let (pressed, clicked) = focus_after_a_click(one);
+    assert_eq!(plain, Some(id("box")), "a plain click moves the focus to the box");
+    let (pressed, clicked) = focus_after_a_click(dragging_in_a_box);
     assert_eq!(pressed, Some(id("after")), "the press moves none");
     assert_eq!(clicked, plain, "after a click");
     let mut harness = showing(one);
