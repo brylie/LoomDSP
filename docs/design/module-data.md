@@ -276,7 +276,7 @@ The words past a hard limit:
 | `it has audio in more than 4,096 places` | `the patch would have audio in more than 4,096 places` |
 | | `the patch's audio would need more than 1 GB of memory at 192 kHz. Choose a lower sample rate in Preferences` |
 
-- Each line for opening ends with `The current patch is unchanged.` A paste, a duplicate, a library item, and a library part have the words for adding, after the start they have for any refusal: `Cannot paste: ...`. [Undo](undo.md#audio-that-does-not-fit) puts them in brackets.
+- Each line for opening ends with `The current patch is unchanged.` A paste, a duplicate, a library item, a library part, and **Add member** of a layer or a select have the words for adding, after the start they have for any refusal: `Cannot paste: ...`, `Cannot add member: ...`. [Undo](undo.md#audio-that-does-not-fit) puts them in brackets.
 - *Why a load can be refused for the rate and a patch cannot:* the player who loads a file still has the old audio, and can choose. A shared patch must not open or fail by the sound card.
 
 #### One count

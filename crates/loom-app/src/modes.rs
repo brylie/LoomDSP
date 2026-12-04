@@ -155,12 +155,16 @@ impl App {
         else {
             return;
         };
-        let nested = file
-            .1
-            .values()
-            .map(|definition| loom_patch::data_len(&definition.modules));
-        let adds = loom_patch::data_len(&file.0.modules) + nested.sum::<usize>();
-        if let Some(why) = self.data_refusal(adds) {
+        let mut adds = loom_patch::Patch::new("");
+        adds.subpatches = file.1.clone();
+        // Its modules are those of the copy, and it keeps no other part of it.
+        adds.modules = file.0.modules.clone();
+        let controller = &self.session.controller;
+        let rate = controller.config().sample_rate;
+        let store = &self.session.audio.store;
+        let data_len = adds.data_len();
+        let audio = store.places_added(adds, controller.registry(), rate);
+        if let Some(why) = self.added_refusal(data_len, &audio) {
             self.alerts.warn(format!("Cannot add member: {why}"));
             return;
         }

@@ -15,12 +15,10 @@
 //! definition's and a module's are its descriptor's.
 
 use loom_canvas::GRID;
-use loom_core::{
-    AssignmentId, Controller, DataSlotSpec, Graph, ModuleId, ModuleNames, Polarity, Registry, RoleDescriptor,
-};
+use loom_core::{AssignmentId, Controller, Graph, ModuleId, ModuleNames, Polarity, Registry, RoleDescriptor};
 use loom_host_desktop::audio_file::Place;
 use loom_host_desktop::audio_folder::{AudioStore, EncodedAudio};
-use loom_patch::data::{DataPlace, PatchData};
+use loom_patch::data::PatchData;
 use loom_patch::{
     End, Hierarchy, INPUT_KIND, Layout, LoadWarning, ModulePath, OUTPUT_KIND, Patch, PatchCable, PatchError,
     PatchModulation, PatchModule, PatchPolarity, ResolveError, ResolveOptions, ResolvedModule, SUBPATCH_KIND, SubPatch,
@@ -432,29 +430,18 @@ impl Group {
     /// What the group adds to the audio of a patch, for an engine at `rate`.
     /// `store` knows how large the files are.
     pub fn audio(&self, registry: &Registry, store: &AudioStore, rate: f32) -> Vec<Place> {
-        // It has no place in the patch yet, and so no file of its own there.
-        let nowhere = DataPlace {
-            definition: Some(String::new()),
-            module: 0,
-            held: None,
-            slot: String::new(),
-        };
         let mut added = Vec::new();
         let mut patch = Patch::new("");
         for member in &self.members {
             if let Member::Module(module) = member {
                 for (spec, value) in module.descriptor.data.iter().zip(&module.data) {
                     let entry = PatchData::from_slot(value, spec);
-                    added.extend(entry.and_then(|entry| store.place(&nowhere, &entry, spec.buffer(), rate)));
+                    added.extend(entry.and_then(|entry| store.place_added(&entry, spec.buffer(), rate)));
                 }
             }
         }
         self.each_list(&mut |modules| patch.modules.extend_from_slice(modules));
-        patch.each_data(|place, module, entry| {
-            let known = registry.resolve(place.held.as_deref().unwrap_or(&module.kind)).ok();
-            let spec = known.and_then(|known| known.data.get(known.data_index(&place.slot)?));
-            added.extend(store.place(&nowhere, entry, spec.and_then(DataSlotSpec::buffer), rate));
-        });
+        added.extend(store.places_added(patch, registry, rate));
         added
     }
 

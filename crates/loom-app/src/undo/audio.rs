@@ -6,10 +6,9 @@
 //! sides, or 30 steps that hold it, count it once.
 
 use super::{History, ModuleState, Pair, Step};
-use loom_core::{
-    AudioFile, Buffer, BufferSpec, DataSlotSpec, Graph, ModuleDescriptor, ModuleId, RawData, Registry, SlotData,
-};
+use loom_core::{AudioFile, Buffer, BufferSpec, Graph, ModuleDescriptor, ModuleId, RawData, Registry, SlotData};
 use loom_host_desktop::audio_file::MB;
+use loom_host_desktop::audio_folder::audio_limits;
 use loom_patch::Hierarchy;
 use loom_patch::data::{DataPlace, PatchData};
 use loom_patch::hierarchy::HeldEntry;
@@ -202,9 +201,7 @@ impl Step {
             }
         }
         after.each_held_data(&mut |HeldEntry { place, kind, .. }, entry| {
-            let known = registry.resolve(kind).ok();
-            let spec = known.and_then(|known| known.data.get(known.data_index(&place.slot)?));
-            visit(place, entry, spec.and_then(DataSlotSpec::buffer));
+            visit(place, entry, audio_limits(registry, kind, &place.slot));
         });
     }
 

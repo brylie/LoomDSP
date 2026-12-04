@@ -1036,6 +1036,91 @@ fn every_copy_in_a_stack_shares_the_audio() {
     }
 }
 
+/// **Add member** copies the audio of the last member, so it is refused past each hard
+/// limit, and past the room for converted audio. Then nothing changes, and the patch
+/// saves and opens.
+#[test]
+fn a_member_that_does_not_fit_is_not_added() {
+    for case in 0..5 {
+        let dir = TempDir::new("audio-member");
+        let mut app = app_with_library(&sampler_host(false, 1), &dir.0);
+        let module = sampler(&app);
+        let _ = app.send(AppMessage::Mode(crate::modes::Message::SetMode {
+            tile: 2,
+            mode: loom_patch::Mode::Layer,
+        }));
+        let slow = dir.join("slow.wav");
+        write_wav(&slow, 2, 24_000, 24_000, 0.25);
+        load(&mut app, module, 0, &slow);
+        let add = |app: &mut App| app.send(AppMessage::Mode(crate::modes::Message::AddMember(2)));
+        let members = |app: &App| app.session.hierarchy.members_of(ModuleId(2)).len();
+        let _ = add(&mut app);
+        assert_eq!(members(&app), 2, "{}", app.alerts.status());
+
+        let now = app.audio_count().amounts;
+        assert_eq!(now.places, 2);
+        let room = app.session.audio.store.limits;
+        let (why, limits) = [
+            (
+                "the patch would hold more than 512 MB of audio",
+                Limits {
+                    files: now.files,
+                    ..room
+                },
+            ),
+            (
+                "the patch's audio would need more than 1 GB of memory",
+                Limits {
+                    originals: now.originals,
+                    ..room
+                },
+            ),
+            (
+                "the patch would hold more than 30 minutes of audio",
+                Limits {
+                    micros: now.micros,
+                    ..room
+                },
+            ),
+            (
+                "the patch would have audio in more than 4,096 places",
+                Limits {
+                    places: now.places,
+                    ..room
+                },
+            ),
+            (
+                "the patch's audio would need more than 1 GB of memory at 48 kHz. Choose a lower sample rate in Preferences",
+                Limits {
+                    converted: now.converted,
+                    ..room
+                },
+            ),
+        ][case];
+        app.session.audio.store.limits = limits;
+        let before = app.current_patch();
+        let steps = app.session.edits.history.len();
+        let _ = add(&mut app);
+        assert_eq!(app.alerts.status(), format!("Cannot add member: {why}"));
+        assert!(app.current_patch() == before);
+        assert_eq!(app.session.edits.history.len(), steps);
+
+        let song = dir.join("Song.ron");
+        assert!(app.write_to(song.clone()), "{}", app.alerts.status());
+        let mut opened = self::app();
+        opened.session.audio.store.limits = limits;
+        opened.open_path(&song);
+        let _ = opened.send(AppMessage::Tick);
+        assert_eq!(
+            opened.session.document.file(),
+            Some(&*song),
+            "{}",
+            opened.alerts.status()
+        );
+        assert_eq!(opened.audio_count().amounts, now);
+    }
+}
+
 /// Stack copies made after a load share its audio too, and Undo and Redo of
 /// that change keep it.
 #[test]

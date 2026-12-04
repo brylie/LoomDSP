@@ -14,7 +14,7 @@ use crate::audio_file::{
 };
 use crate::durable;
 use crate::patch_file::PatchFileError;
-use loom_core::{Buffer, BufferSpec, Controller, DataSlotSpec, Registry, Samples};
+use loom_core::{Buffer, BufferSpec, Controller, Registry, Samples};
 use loom_patch::data::{DataPlace, PatchData, name};
 use loom_patch::{Hierarchy, Layout, Patch, PatchModule};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -428,13 +428,33 @@ impl AudioStore {
         if patch.has_data() {
             patch.each_data(|place, module, entry| {
                 let kind = place.held.as_deref().unwrap_or(&module.kind);
-                let known = registry.resolve(kind).ok();
-                let spec = known.and_then(|known| known.data.get(known.data_index(&place.slot)?));
-                let limits = spec.and_then(DataSlotSpec::buffer);
-                places.extend(self.place(place, entry, limits, rate));
+                places.extend(self.place(place, entry, audio_limits(registry, kind, &place.slot), rate));
             });
         }
         places
+    }
+
+    /// The audio that the modules and the definitions of `patch` add to a patch. They
+    /// have no place in it yet, and so no files of their own there.
+    pub fn places_added(&self, mut patch: Patch, registry: &Registry, rate: f32) -> Vec<Place> {
+        let mut places = Vec::new();
+        patch.each_data(|place, module, entry| {
+            let kind = place.held.as_deref().unwrap_or(&module.kind);
+            let limits = audio_limits(registry, kind, &place.slot);
+            places.extend(self.place_added(entry, limits, rate));
+        });
+        places
+    }
+
+    /// The audio of one entry that is added to a patch, as [`Self::places_added`] has it.
+    pub fn place_added(&self, entry: &PatchData, limits: Option<&BufferSpec>, rate: f32) -> Option<Place> {
+        let nowhere = DataPlace {
+            definition: Some(String::new()),
+            module: 0,
+            held: None,
+            slot: String::new(),
+        };
+        self.place(&nowhere, entry, limits, rate)
     }
 
     /// The audio of `patch`, counted for an engine at `rate`.
@@ -1154,6 +1174,13 @@ impl Saving<'_> {
             !used.contains(&name.to_ascii_lowercase())
         });
     }
+}
+
+/// The limits of the data slot `slot` of a module of this `kind`, when it is one for
+/// audio that this build knows.
+pub fn audio_limits(registry: &Registry, kind: &str, slot: &str) -> Option<&'static BufferSpec> {
+    let known = registry.resolve(kind).ok()?;
+    known.data.get(known.data_index(slot)?)?.buffer()
 }
 
 /// Deletes the files in `folder` that are in `owned`, have a name this app
