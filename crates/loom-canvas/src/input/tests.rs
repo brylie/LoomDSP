@@ -6154,3 +6154,110 @@ fn a_value_that_changes_during_the_drag_does_not_end_it() {
     };
     assert_eq!(events, [drag, drop]);
 }
+
+/// The key comes before the depth ring: a drag with it on a modulated
+/// knob's ring exposes the knob and changes no depth (panels.md, Expose
+/// by drag).
+#[test]
+fn a_drag_with_the_shortcut_key_on_a_depth_ring_exposes_and_changes_no_depth() {
+    let (key, _) = shortcut_keys();
+    let (scene, values) = modulated_scene();
+    let none = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &none).values(&values);
+    let rect = scene.module(2).unwrap().widget_bounds(0).unwrap();
+    let centre = crate::controls::knob_centre(rect, &loom_style::DARK);
+    let ring = Point::new(centre.x, centre.y - loom_style::DARK.canvas.knob.range_radius);
+    let away = Point::new(ring.x, ring.y - 40.0);
+    let events = key_drag(&canvas, &mut CanvasInput::default(), key, ring, away);
+    assert!(
+        matches!(
+            events.first(),
+            Some(CanvasEvent::ExposeDrag { module: 2, widgets, .. }) if widgets == &[0]
+        ),
+        "{events:?}"
+    );
+    assert!(
+        !events
+            .iter()
+            .any(|e| matches!(e, CanvasEvent::DragDepth { .. } | CanvasEvent::GestureStart)),
+        "{events:?}"
+    );
+}
+
+/// The key comes before a button too: a drag with it on a button exposes
+/// the button and never presses it.
+#[test]
+fn a_drag_with_the_shortcut_key_on_a_button_never_presses_it() {
+    let (key, _) = shortcut_keys();
+    let scene = Scene::new(vec![button_module()], Vec::new());
+    let none = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &none);
+    let button = widget_centre(&scene, 0);
+    let away = Point::new(button.x + 60.0, button.y);
+    let events = key_drag(&canvas, &mut CanvasInput::default(), key, button, away);
+    assert!(
+        matches!(events.first(), Some(CanvasEvent::ExposeDrag { module: 1, .. })),
+        "{events:?}"
+    );
+    assert!(
+        !events.iter().any(|e| matches!(
+            e,
+            CanvasEvent::ButtonPressed { .. } | CanvasEvent::ButtonReleased { .. }
+        )),
+        "{events:?}"
+    );
+}
+
+/// A lost window focus cancels the drag once, and the release that may
+/// come after it drops nothing.
+#[test]
+fn a_lost_window_focus_cancels_the_drag() {
+    let (key, _) = shortcut_keys();
+    let scene = expose_scene();
+    let none = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &none);
+    let knob = widget_centre(&scene, 0);
+    let away = Point::new(knob.x + 60.0, knob.y);
+    let mut state = CanvasInput::default();
+    let _ = drive(&canvas, &mut state, &Event::Key(KeyEvent::ModifiersChanged(key)), knob);
+    let _ = drive(&canvas, &mut state, &click(PointerButton::Left), knob);
+    let _ = drive(&canvas, &mut state, &moved(away), away);
+    let events = drive(&canvas, &mut state, &Event::WindowUnfocused, away);
+    let cancels: Vec<_> = events.into_iter().filter(is_expose).collect();
+    assert_eq!(cancels, [CanvasEvent::ExposeCancel]);
+    let release = Event::Pointer(PointerEvent::Released(PointerButton::Left));
+    let after = drive(&canvas, &mut state, &release, away);
+    assert!(!after.iter().any(is_expose), "{after:?}");
+}
+
+/// Outside the window the drag goes on with no point, and a release there
+/// drops with no point, which the app reads as a drop outside the pane.
+#[test]
+fn a_drop_outside_the_window_has_no_point() {
+    let (key, _) = shortcut_keys();
+    let scene = expose_scene();
+    let none = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &none);
+    let knob = widget_centre(&scene, 0);
+    let away = Point::new(knob.x + 60.0, knob.y);
+    let outside = Point::new(-500.0, knob.y);
+    let mut state = CanvasInput::default();
+    let _ = drive(&canvas, &mut state, &Event::Key(KeyEvent::ModifiersChanged(key)), knob);
+    let _ = drive(&canvas, &mut state, &click(PointerButton::Left), knob);
+    let _ = drive(&canvas, &mut state, &moved(away), away);
+    let _ = drive(&canvas, &mut state, &Event::Pointer(PointerEvent::LeftWindow), away);
+    let mut events = drive(&canvas, &mut state, &moved(outside), outside);
+    let release = Event::Pointer(PointerEvent::Released(PointerButton::Left));
+    events.extend(drive(&canvas, &mut state, &release, outside));
+    let drag = CanvasEvent::ExposeDrag {
+        module: 1,
+        widgets: vec![0],
+        at: None,
+    };
+    let drop = CanvasEvent::ExposeDrop {
+        module: 1,
+        widgets: vec![0],
+        at: None,
+    };
+    assert_eq!(events.into_iter().filter(is_expose).collect::<Vec<_>>(), [drag, drop]);
+}
