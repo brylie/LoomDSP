@@ -10,6 +10,11 @@ use super::*;
 /// every frame drawn, and a panel can have 256 frames.
 const MOST_DASHES: f32 = 12.0;
 
+/// How far into the room round a text a line must reach to meet it, in
+/// screen pixels. The edge of a selected item ends exactly where the room
+/// round its own caption begins, and rounding must not make them meet.
+const MEETING: f32 = 0.1;
+
 impl CanvasModel<'_> {
     /// Adds the marks of the items in `visible` to `overlay`. None of them
     /// crosses a text.
@@ -20,7 +25,7 @@ impl CanvasModel<'_> {
         let zoom = state.camera.zoom;
         let px = 1.0 / zoom;
         let margin = tokens.margin * px;
-        let texts = Texts::of(edit, visible.expand(margin), tokens.clear * px);
+        let texts = Texts::of(edit, visible.expand(margin), tokens.clear * px, MEETING * px);
         let marked = |item: &EditItem| {
             let mark = item.mark(p, zoom);
             mark.expand(margin).intersects(visible).then_some(mark)
@@ -167,16 +172,23 @@ struct Texts {
     by_top: Vec<Rect>,
     /// The height of the highest.
     tallest: f32,
+    /// How far into one a mark must reach to meet it.
+    meeting: f32,
 }
 
 impl Texts {
-    /// The texts of `edit` in `visible`, with `clear` round each.
-    fn of(edit: &PanelEdit, visible: Rect, clear: f32) -> Self {
+    /// The texts of `edit` in `visible`, with `clear` round each. A mark
+    /// meets one where it is more than `meeting` inside that room.
+    fn of(edit: &PanelEdit, visible: Rect, clear: f32, meeting: f32) -> Self {
         let texts = edit.texts.iter().map(|text| text.expand(clear));
         let mut by_top: Vec<Rect> = texts.filter(|text| text.intersects(visible)).collect();
         by_top.sort_by(|a, b| a.y.total_cmp(&b.y));
         let tallest = by_top.iter().map(|text| text.height).fold(0.0, f32::max);
-        Self { by_top, tallest }
+        Self {
+            by_top,
+            tallest,
+            meeting,
+        }
     }
 
     /// The texts that `rect` meets.
@@ -184,7 +196,7 @@ impl Texts {
         let first = self.by_top.partition_point(|text| text.y < rect.y - self.tallest);
         let bottom = rect.y + rect.height;
         let on = self.by_top[first..].iter().take_while(move |text| text.y < bottom);
-        on.filter(move |text| text.intersects(rect))
+        on.filter(move |text| text.expand(-self.meeting).intersects(rect))
     }
 
     /// True when `rect` meets a text.

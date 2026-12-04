@@ -434,11 +434,14 @@ fn captioned(pane: &Pane, name: &str, x: f32) -> EditItem {
 
 #[test]
 /// A widget's outline goes round its caption too, 2 px or more clear of it,
-/// and so does its edge, with the squares outside the edge.
+/// and so does its edge, with the squares outside the edge. The edge is
+/// whole at every zoom, wherever the knob is.
 fn a_mark_goes_round_the_caption() {
-    for zoom in [1.0, 2.0] {
+    let zooms = [1.0, 1.1, 1.25, 1.5, 1.7, 2.0];
+    let places = [4.0, 5.0, 7.0, 11.0, 13.0];
+    for (zoom, place) in zooms.iter().flat_map(|zoom| places.map(|place| (*zoom, place))) {
         let mut pane = pane();
-        let mut knob = captioned(&pane, "knob", 4.0);
+        let mut knob = captioned(&pane, "knob", place);
         let text = knob.texts[0];
         let shapes = marks(&mut pane, &[knob.clone()], zoom);
         let around = shapes.iter().copied().reduce(Rect::union).expect("an outline");
@@ -449,7 +452,7 @@ fn a_mark_goes_round_the_caption() {
         assert!((around.width - text.width - 8.0 / zoom).abs() < 0.01);
         knob.selected = true;
         let shapes = marks(&mut pane, &[knob.clone()], zoom);
-        assert_eq!(shapes.len(), 5, "an edge and four squares");
+        assert_eq!(shapes.len(), 5, "an edge and four squares at {zoom}, {place}");
         assert!((shapes[0].x - around.x).abs() < 0.01 && (shapes[0].y - around.y).abs() < 0.01);
         let edge = shapes[0].expand(-0.01);
         assert!(shapes[1..].iter().all(|square| !square.intersects(edge)), "{shapes:?}");
@@ -474,7 +477,8 @@ fn no_mark_crosses_a_text() {
             let shapes = marks(&mut pane, &items, zoom);
             assert!(shapes.len() > 30, "{} shapes", shapes.len());
             let texts = items.iter().flat_map(|item| &item.texts);
-            for text in texts.map(|text| text.expand(2.0 / zoom - 0.01)) {
+            // A tenth of a pixel inside the room is not yet met.
+            for text in texts.map(|text| text.expand(1.89 / zoom)) {
                 // A whole ring is round a text or beside it.
                 let crosses = |shape: &&Rect| {
                     let inner = shape.expand(-2.0 / zoom);

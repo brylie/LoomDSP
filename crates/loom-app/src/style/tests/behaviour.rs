@@ -384,4 +384,9 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "MOST_DASHES",
         "the most dashes on one side of an outline, a limit on work: a rendering detail",
     ),
+    behaviour(
+        "crates/loom-canvas/src/input/panel_edit/marks.rs",
+        "MEETING",
+        "how far into a text's room a line must reach to meet it: a number tolerance",
+    ),
 ];
