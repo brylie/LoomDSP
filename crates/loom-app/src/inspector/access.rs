@@ -24,7 +24,9 @@ pub(crate) fn items(model: &Inspector) -> Vec<Item> {
         Inspector::Several(_) | Inspector::PanelItems(_) => Vec::new(),
         Inspector::PanelItem(rows) => {
             let item = |row: &ItemRow| match row {
-                ItemRow::Field(typed) => field(rows.row_id(typed.row), SetText::PanelText(typed.row)),
+                ItemRow::Field(typed) => {
+                    field(rows.row_id(typed.row), SetText::PanelText(rows.part.clone(), typed.row))
+                }
                 ItemRow::Choice(list) => {
                     let choose = |index: usize| AppMessage::PanelEdit(PanelEdit::Chose(list.row, index));
                     let (next, back) = list.beside();

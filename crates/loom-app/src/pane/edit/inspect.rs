@@ -90,8 +90,14 @@ pub(crate) enum Field {
     Committed,
     /// Escape.
     Dropped,
-    /// A screen reader set its text.
-    Set(String),
+    /// A screen reader set the text of this row of `part`. It goes to
+    /// `part`, though the selection moved before it arrived.
+    Set {
+        /// The item whose field the screen reader acted on.
+        part: PanelPart,
+        /// The text it set.
+        text: String,
+    },
 }
 
 /// What is typed, and in which row.
@@ -165,6 +171,9 @@ pub(crate) struct Draft {
 pub struct ItemRows {
     /// Its heading: "Panel item: Filter (frame)".
     pub heading: String,
+    /// The item, which a screen reader's text names.
+    #[serde(skip)]
+    pub part: PanelPart,
     /// Its rows, in order.
     pub rows: Vec<ItemRow>,
     /// The key of the item's rows in a UI ID. It never changes with the
@@ -292,6 +301,7 @@ impl App {
         }
         Some(Inspector::PanelItem(ItemRows {
             heading,
+            part: part.clone(),
             rows,
             key: edit.rows_key(part)?,
         }))
@@ -400,10 +410,7 @@ impl App {
     pub(super) fn edit_field(&mut self, row: Row, field: Field) {
         match field {
             Field::Edited(text) => self.type_in(row, text),
-            Field::Set(text) => {
-                self.type_in(row, text);
-                self.commit_field(true);
-            }
+            Field::Set { part, text } => self.set_field(&part, row, text),
             Field::Dropped => {
                 self.session.pane.edit.draft = None;
                 self.focus_edit(self.field_part().map(Stop::Item));
@@ -415,6 +422,28 @@ impl App {
                 }
             }
         }
+    }
+
+    /// Takes `text` in the field of `row` of `part`, as a screen reader set
+    /// it. Where `part` is no longer the one selected, what is typed there is
+    /// taken first, as leaving a field takes it, and `part` is selected
+    /// only while its text is taken. A refused text then goes, and the line
+    /// says why. For a `part` that is gone, nothing happens.
+    fn set_field(&mut self, part: &PanelPart, row: Row, text: String) {
+        if self.session.pane.edit.item(part).is_none() {
+            return;
+        }
+        if self.field_part().as_ref() == Some(part) {
+            self.type_in(row, text);
+            self.commit_field(true);
+            return;
+        }
+        self.commit_field(false);
+        let selected = std::mem::take(&mut self.session.pane.edit.selected);
+        self.session.pane.edit.selected = [part.clone()].into_iter().collect();
+        self.type_in(row, text);
+        self.commit_field(false);
+        self.session.pane.edit.selected = selected;
     }
 
     /// Keeps what is typed in `row`. What is typed in another row is taken

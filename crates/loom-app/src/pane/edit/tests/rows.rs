@@ -9,6 +9,7 @@ use crate::pane::tests::go_inside;
 use crate::ui_test::announced::Listener;
 use loom_core::ModuleId;
 use loom_patch::ModulePath;
+use loom_patch::arrange::PanelPart;
 
 /// The rows the inspector shows.
 fn rows(ui: &Ui) -> ItemRows {
@@ -440,6 +441,48 @@ fn a_caption_that_is_the_name_is_no_step() {
     type_in(&mut ui, Row::Caption, "Bright");
     let hint = ui.app().undo_hint();
     assert_eq!(hint.as_deref(), Ok("Undo: change caption of Cutoff"));
+}
+
+/// A screen reader's text goes to the widget whose field it acted on, though
+/// the selection moved before the text arrived. For a widget that is gone
+/// the text is dropped: no step, nothing said, and what is typed in the
+/// widget selected stays typed.
+#[test]
+fn a_screen_readers_text_goes_to_its_own_widget() {
+    use crate::pane::edit::Message as Edit;
+    let set = |name: &str, text: &str| {
+        let part = PanelPart::Widget(name.to_string());
+        Message::PanelEdit(Edit::Field(
+            Row::Caption,
+            Field::Set {
+                part,
+                text: text.into(),
+            },
+        ))
+    };
+    let mut ui = picked("Cutoff, knob");
+    pick(&mut ui, "Gate, button");
+    let before = steps(&ui);
+    ui.send(set("Cutoff", "Bright"));
+    let caption = |ui: &Ui, name: &str| {
+        let session = &ui.app().session;
+        let panel = session.hierarchy.panel_at(&session.level).expect("a panel");
+        panel.widget(name).expect("the widget").caption.clone()
+    };
+    assert_eq!(caption(&ui, "Cutoff").as_deref(), Some("Bright"));
+    assert_eq!(caption(&ui, "Gate"), None);
+    assert_eq!(selected(&ui), ["Gate, button"], "the selection stays");
+    assert_eq!(
+        (steps(&ui), step_name(&ui)),
+        (before + 1, "change caption of Cutoff".into())
+    );
+    // What is typed in the widget selected stays typed.
+    type_in(&mut ui, Row::Caption, "Dark");
+    let said = status(&ui);
+    ui.send(set("Gone", "Light"));
+    assert_eq!((steps(&ui), status(&ui)), (before + 1, said));
+    assert_eq!(text_of(&ui, Row::Caption), "Dark");
+    assert_eq!(caption(&ui, "Gate"), None);
 }
 
 /// Undo with a range still typed takes it back alone, and its hover text

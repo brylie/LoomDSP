@@ -1417,7 +1417,13 @@ fn a_row_of_a_widget_unlinks_the_tile() {
         let set = |ui: &mut Ui, text: &str| {
             ui.send(Message::PanelEdit(match row {
                 Row::ShowAs => crate::pane::edit::Message::Chose(row, 1),
-                _ => crate::pane::edit::Message::Field(row, Field::Set(text.to_string())),
+                _ => crate::pane::edit::Message::Field(
+                    row,
+                    Field::Set {
+                        part: gain(),
+                        text: text.into(),
+                    },
+                ),
             }));
         };
         if let Some(refused) = refused {
@@ -1465,7 +1471,10 @@ fn a_range_that_unlinks_the_tile_moves_the_value() {
     };
     let before = now(&ui);
     assert!(before.0 && before.2 > 0.25, "{before:?}");
-    let high = Field::Set("0.25".to_string());
+    let high = Field::Set {
+        part: gain(),
+        text: "0.25".into(),
+    };
     ui.send(Message::PanelEdit(crate::pane::edit::Message::Field(Row::High, high)));
     let (linked, range, value) = now(&ui);
     assert!(!linked);
@@ -1601,4 +1610,9 @@ fn a_held_arrow_refused_in_a_linked_panel_says_it_is_a_copy() {
     assert!(status.starts_with("No room to the right. gain, column"), "{status}");
     assert!(status.ends_with(&crate::levels::now_a_copy("Voice")), "{status}");
     assert_eq!(ui.app().session.hierarchy.library_of(ModuleId(voice)), None);
+}
+
+/// The panel widget of the Voice's gain, which a screen reader's text names.
+fn gain() -> loom_patch::arrange::PanelPart {
+    loom_patch::arrange::PanelPart::Widget("gain".into())
 }
