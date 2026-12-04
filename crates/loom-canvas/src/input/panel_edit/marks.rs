@@ -61,10 +61,10 @@ impl CanvasModel<'_> {
         }
         // A grip, then the ring, is over every item.
         if let Some((_, grip)) = self.item_grip(zoom) {
-            self.grip(state, grip, px, overlay);
+            self.grip(state, grip, px, &texts, overlay);
         }
         if let Some(grip) = self.panel_grip(zoom) {
-            self.grip(state, grip, px, overlay);
+            self.grip(state, grip, px, &texts, overlay);
             if edit.size_focused {
                 let reach = p.chrome.focus.gap * px;
                 let width = p.chrome.focus.width * px;
@@ -126,26 +126,20 @@ impl CanvasModel<'_> {
         }
     }
 
-    /// A grip: two strokes across its corner, and the hover outline while
-    /// the pointer is on it.
-    fn grip(&self, state: &CanvasInput, grip: Rect, px: f32, overlay: &mut Overlay) {
+    /// A grip: two strokes across its corner, cut where they meet one of
+    /// `texts`, and the hover outline while the pointer is on it.
+    fn grip(&self, state: &CanvasInput, grip: Rect, px: f32, texts: &Texts, overlay: &mut Overlay) {
         let p = self.style;
         let width = p.canvas.grip_width * px;
         let mark = grip.expand(-grip.width * 0.25);
         let (right, bottom) = (mark.x + mark.width, mark.y + mark.height);
         let middle = mark.center();
-        overlay.shapes.push(stroke(
-            Point::new(mark.x, bottom),
-            Point::new(right, mark.y),
-            width,
-            p.canvas.grip,
-        ));
-        overlay.shapes.push(stroke(
-            Point::new(middle.x, bottom),
-            Point::new(right, middle.y),
-            width,
-            p.canvas.grip,
-        ));
+        for (from, to) in [
+            (Point::new(mark.x, bottom), Point::new(right, mark.y)),
+            (Point::new(middle.x, bottom), Point::new(right, middle.y)),
+        ] {
+            texts.cut_stroke(from, to, width, p.canvas.grip, &mut overlay.shapes);
+        }
         if state.cursor.is_some_and(|world| grip.contains(world)) && state.panel_edit.press.is_none() {
             overlay.shapes.push(ring(
                 grip,
@@ -222,6 +216,28 @@ impl Texts {
         }
     }
 
+    /// Adds the stroke from `from` to `to` in `colour`, less the parts of it
+    /// that meet a text, as [`Texts::cut`] does for a line that runs across
+    /// or down.
+    fn cut_stroke(&self, from: Point, to: Point, width: f32, colour: Color, shapes: &mut Vec<Shape>) {
+        let mut texts: Vec<(f32, f32)> = (self.met(between(from, to)))
+            .filter_map(|text| along(from, to, *text))
+            .collect();
+        texts.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let point = |t: f32| from + (to - from) * t;
+        let mut add = |start: f32, stop: f32| {
+            if stop > start {
+                shapes.push(stroke(point(start), point(stop), width, colour));
+            }
+        };
+        let mut start = 0.0;
+        for (enter, leave) in texts {
+            add(start, enter);
+            start = f32::max(start, leave);
+        }
+        add(start, 1.0);
+    }
+
     /// Adds `line` in `colour`, less the parts of it that meet a text. It
     /// runs `across`, or down.
     fn cut(&self, line: Rect, across: bool, colour: Color, shapes: &mut Vec<Shape>) {
@@ -251,4 +267,26 @@ impl Texts {
         }
         add(from, end);
     }
+}
+
+/// Where the line from `from` to `to` is inside `rect`, as the part of it
+/// between two fractions of its length, or `None` where it misses.
+fn along(from: Point, to: Point, rect: Rect) -> Option<(f32, f32)> {
+    let delta = to - from;
+    let mut part = (0.0_f32, 1.0_f32);
+    let sides = [
+        (delta.x, from.x, rect.x, rect.x + rect.width),
+        (delta.y, from.y, rect.y, rect.y + rect.height),
+    ];
+    for (step, at, low, high) in sides {
+        if step == 0.0 {
+            if at < low || at > high {
+                return None;
+            }
+            continue;
+        }
+        let (a, b) = ((low - at) / step, (high - at) / step);
+        part = (part.0.max(a.min(b)), part.1.min(a.max(b)));
+    }
+    (part.0 < part.1).then_some(part)
 }

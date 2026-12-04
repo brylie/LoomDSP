@@ -503,6 +503,61 @@ fn no_mark_crosses_a_text() {
 }
 
 #[test]
+/// The grip of a frame that is selected crosses no text: a caption under
+/// its corner cuts its two strokes, as a text cuts an outline. Where no
+/// text is, the strokes are whole.
+fn a_grip_crosses_no_text() {
+    for zoom in [1.0, 2.0] {
+        let mut pane = pane();
+        let mut frame = item(&pane, "frame", EditKind::Frame, (0.0, 0.0, 10.0, 8.0));
+        (frame.selected, frame.grows) = (true, true);
+        let strokes = |pane: &mut Pane, items: &[EditItem]| {
+            marks(pane, items, zoom);
+            let model = CanvasModel::new(&pane.scene, &pane.selection)
+                .panel_zoom(zoom)
+                .panel_edit(pane.edit.as_ref());
+            let mut overlay = Overlay::default();
+            let all = Rect::new(Point::ORIGIN, Size::new(9000.0, 9000.0));
+            model.panel_edit_marks(&pane.state, all, &mut overlay);
+            let turned = overlay.shapes.into_iter().filter(|shape| shape.angle() != 0.0);
+            let ends = turned.map(|shape| {
+                let [x, y, width, height] = shape.rect();
+                let (centre, half) = (Point::new(x + width / 2.0, y + height / 2.0), width / 2.0);
+                let along = Vector::new(shape.angle().cos() * half, shape.angle().sin() * half);
+                (centre - along, centre + along)
+            });
+            ends.collect::<Vec<_>>()
+        };
+        let whole = strokes(&mut pane, std::slice::from_ref(&frame));
+        let b = frame.bounds;
+        let caption = Rect::new(
+            Point::new(b.x + b.width - 40.0, b.y + b.height - 14.0),
+            Size::new(40.0, 13.0),
+        );
+        let mut knob = item(&pane, "knob", EditKind::Widget, (6.0, 4.0, 4.0, 4.0));
+        knob.texts = vec![caption];
+        let cut = strokes(&mut pane, &[knob, frame.clone()]);
+        let length = |strokes: &[(Point, Point)]| {
+            strokes
+                .iter()
+                .map(|(a, b)| {
+                    let d = *b - *a;
+                    d.x.hypot(d.y)
+                })
+                .sum::<f32>()
+        };
+        assert!(length(&cut) < length(&whole), "the caption cuts the grip at {zoom}");
+        for (from, to) in cut {
+            for step in 0..=20 {
+                let t = step as f32 / 20.0;
+                let point = from + (to - from) * t;
+                assert!(!caption.contains(point), "{point:?} is on the caption at {zoom}");
+            }
+        }
+    }
+}
+
+#[test]
 /// A label's mark has 4 px on each side of its box, and its target is at
 /// least 24 px high.
 fn a_label_has_room_on_each_side() {
