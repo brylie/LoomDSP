@@ -139,7 +139,13 @@ impl Arranging {
             let most = i64::from(MAX_SIDE).max(least);
             size.max(least).saturating_add(by).clamp(least, most)
         };
-        panel.size = (size(panel.size.0, by.0, least.0), size(panel.size.1, by.1, least.1));
+        let shown = (panel.size.0.max(least.0), panel.size.1.max(least.1));
+        let drawn = (size(panel.size.0, by.0, least.0), size(panel.size.1, by.1, least.1));
+        // A panel saved smaller than it is shown keeps its saved size while
+        // what is shown does not change.
+        if drawn != shown {
+            panel.size = drawn;
+        }
     }
 
     /// Makes the panel one unit larger or smaller.

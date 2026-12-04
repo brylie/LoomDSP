@@ -166,3 +166,18 @@ fn the_panel_is_as_large_as_its_grip_was_drawn() {
     assert_eq!(grow(&small, Way::Right), (11, 3));
     assert_eq!(grow(&small, Way::Down), (10, 4));
 }
+
+/// A panel saved smaller than it is shown keeps its saved size when the
+/// grip is drawn smaller still: what is shown does not change, so nothing
+/// is changed. Drawn larger, it takes the new size.
+#[test]
+fn a_grip_that_cannot_shrink_the_panel_changes_nothing() {
+    let small = arranging(
+        &[("a", What::Knob)],
+        r#"Panel(size: (3, 3), widgets: [Widget(kind: Knob, at: (0, 0), bind: "a")])"#,
+    );
+    let drawn = |by| done(&small, &[], Change::ResizePanel(by)).panel;
+    assert_eq!(drawn((-1, 0)), *small.panel(), "shown at 10 by 3, it stays");
+    assert_eq!(drawn((-1, -1)), *small.panel());
+    assert_eq!(drawn((1, 0)).size, (11, 3));
+}
