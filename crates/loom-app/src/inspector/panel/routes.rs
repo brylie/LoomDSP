@@ -62,6 +62,9 @@ impl App {
         if !self.inspector_owns() {
             return None;
         }
+        if let Some(message) = self.item_chose(id, index) {
+            return Some(message);
+        }
         let model = self.inspector_model();
         if let Inspector::Slot(s) = &model
             && *id == ids::part(&ids::panel(s.id), "part")

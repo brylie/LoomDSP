@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::inspector::Inspector;
-use crate::pane::edit::inspect::{ItemRows, Row};
+use crate::pane::edit::inspect::{ItemRow, ItemRows, Row};
 use crate::pane::tests::go_inside;
 use crate::ui_test::announced::Listener;
 use loom_core::ModuleId;
@@ -19,15 +19,15 @@ fn rows(ui: &Ui) -> ItemRows {
 
 /// The UI ID of the field of `row`.
 fn field(ui: &Ui, row: Row) -> UiId {
-    rows(ui).field_id(row)
+    rows(ui).row_id(row)
 }
 
 /// The text and the hint of `row`.
 fn text(ui: &Ui, row: Row) -> (String, String) {
-    let rows = rows(ui).fields.into_iter();
-    let mut found = rows.filter(|field| field.row == row);
+    let rows = rows(ui);
+    let mut found = rows.fields().filter(|field| field.row == row);
     let field = found.next().expect("the row");
-    (field.text, field.hint)
+    (field.text.clone(), field.hint.clone())
 }
 
 /// Why `row` is refused, as its field's description says it.
@@ -88,14 +88,14 @@ fn cutoff(ui: &Ui) -> f32 {
 #[test]
 fn a_widget_has_the_rows_that_apply() {
     let mut ui = arranged();
-    let all = [Row::Caption, Row::Low, Row::High, Row::Name];
+    let all = [Row::Caption, Row::ShowAs, Row::Low, Row::High, Row::Slot, Row::Name];
     for (said, expected) in [
         ("Cutoff, knob", &all[..]),
-        ("Gate, button", &[Row::Caption, Row::Name]),
-        ("Wave, scope", &[Row::Caption, Row::Name]),
+        ("Gate, button", &[Row::Caption, Row::Slot, Row::Name]),
+        ("Wave, scope", &[Row::Caption, Row::ShowAs, Row::Name]),
     ] {
         pick(&mut ui, said);
-        let has: Vec<Row> = rows(&ui).fields.iter().map(|field| field.row).collect();
+        let has: Vec<Row> = rows(&ui).rows.iter().map(ItemRow::row).collect();
         assert_eq!(has, expected, "{said}");
         for row in has {
             let id = field(&ui, row);
@@ -103,7 +103,9 @@ fn a_widget_has_the_rows_that_apply() {
             assert!(size.height >= 24.0, "{said}, {row:?}: {size:?}");
             let tree = ui.a11y_tree();
             let node = tree.node_by_id(&id);
-            assert_eq!(node.role(), Role::TextInput);
+            let list = matches!(row, Row::ShowAs | Row::Slot);
+            let role = if list { Role::ComboBox } else { Role::TextInput };
+            assert_eq!(node.role(), role);
             assert_eq!(node.name(), Some(row.label()));
         }
         assert!(ui.text("Name").is_some());
@@ -282,7 +284,11 @@ fn a_range_is_refused() {
     assert_eq!(refused(&mut ui, Row::High), None);
     type_in(&mut ui, Row::High, "100");
     tap(&mut ui, Key::Tab, Modifiers::NONE);
-    assert_eq!(ui.focused_field(), Some(field(&ui, Row::Name)), "the focus goes on");
+    assert_eq!(
+        ui.runtime().focused(),
+        Some(&field(&ui, Row::Slot)),
+        "the focus goes on"
+    );
     assert_eq!(status(&ui), format!("{WHY} The full range stays."));
     assert_eq!((text(&ui, Row::Low).0, text(&ui, Row::High).0), Default::default());
     let id = field(&ui, Row::Low);
@@ -334,8 +340,9 @@ fn a_name_is_typed() {
     }
     assert_eq!(steps(&ui), before + 1);
     assert!(
-        rows(&ui).fields[3]
-            .hover
+        rows(&ui)
+            .fields()
+            .find_map(|field| field.hover)
             .is_some_and(|hover| hover.starts_with("A name is what other levels"))
     );
 }
@@ -347,7 +354,7 @@ fn leaving_a_changed_name_goes_where_it_was_going() {
     let mut ui = picked("Cutoff, knob");
     type_in(&mut ui, Row::Name, "Tone");
     tap(&mut ui, Key::Tab, Modifiers::SHIFT);
-    assert_eq!(ui.focused_field(), Some(field(&ui, Row::High)));
+    assert_eq!(ui.runtime().focused(), Some(&field(&ui, Row::Slot)));
     assert_eq!(selected(&ui), ["Tone, knob"]);
     type_in(&mut ui, Row::Name, "Colour");
     press(&mut ui, Row::Low);
@@ -367,7 +374,7 @@ fn leaving_a_changed_name_goes_where_it_was_going() {
     // A caption and a range that are dropped leave the next row to go to.
     type_in(&mut ui, Row::High, "1");
     tap(&mut ui, Key::Tab, Modifiers::NONE);
-    assert_eq!(ui.focused_field(), Some(field(&ui, Row::Name)));
+    assert_eq!(ui.runtime().focused(), Some(&field(&ui, Row::Slot)));
 }
 
 /// A screen reader sets each field, as one step each.
@@ -462,7 +469,7 @@ const SELECT: &str = r#"Patch(
 fn the_member_control_has_its_caption() {
     let mut ui = open(SELECT);
     turn_on(&mut ui);
-    let has = |ui: &Ui| -> Vec<Row> { rows(ui).fields.iter().map(|field| field.row).collect() };
+    let has = |ui: &Ui| -> Vec<Row> { rows(ui).rows.iter().map(ItemRow::row).collect() };
     let find = |ui: &Ui, name: &str| said(ui).into_iter().find(|said| said.starts_with(name));
     let pick_named = find(&ui, "Pick").expect("the outer one");
     pick(&mut ui, &pick_named);
@@ -471,7 +478,7 @@ fn the_member_control_has_its_caption() {
     turn_on(&mut ui);
     let member = find(&ui, "member").expect("the Member control");
     pick(&mut ui, &member);
-    assert_eq!(has(&ui), [Row::Caption]);
+    assert_eq!(has(&ui), [Row::Caption, Row::ShowAs]);
     let id = field(&ui, Row::Caption);
     ui.a11y_set_value(&id, "Which");
     assert!(find(&ui, "Which").is_some());

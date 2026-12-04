@@ -212,6 +212,26 @@ fn a_label_needs_text_and_a_frame_needs_no_title() {
     assert_eq!(done(&panel, &[], called(" ")).panel.frames[0].title, None);
 }
 
+/// A widget is fixed to a controller slot, and one that has it gives it up.
+#[test]
+fn a_slot_moves() {
+    let arranging = knobs(&[(0, 0), (3, 0)]);
+    let slots = |arranging: &Arranging| arranging.panel().widgets.iter().map(|w| w.slot).collect::<Vec<_>>();
+    let fix = |arranging: &Arranging, name: &str, slot| {
+        let change = Change::Slot(name.to_string(), slot);
+        let arranged = arranging.change(&[], &change).expect("a slot it can have");
+        Arranging::new(Some(arranged.panel()), arranging.items().to_vec())
+    };
+    let first = fix(&arranging, "a", Some(3));
+    assert_eq!(slots(&first), [Some(3), None]);
+    let moved = fix(&first, "b", Some(3));
+    assert_eq!(slots(&moved), [None, Some(3)]);
+    // Both can have none, and one that is gone takes nothing.
+    assert_eq!(slots(&fix(&moved, "a", None)), [None, Some(3)]);
+    assert_eq!(slots(&fix(&moved, "z", Some(3))), [None, Some(3)]);
+    assert_eq!(slots(&fix(&moved, "b", None)), [None, None]);
+}
+
 /// A widget's caption is changed, and taken away. One that is the item's name
 /// is none, and one that is the same as before changes nothing.
 #[test]

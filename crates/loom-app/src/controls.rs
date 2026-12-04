@@ -79,7 +79,7 @@ impl App {
             .graph()
             .node(ModuleId(module))
             .and_then(|node| node.descriptor.params.get(index))
-            .is_some_and(|spec| spec.is_transient() || spec.options.shapes_graph);
+            .is_some_and(|spec| !can_learn(spec));
         if transient {
             // A live gesture cannot be mapped (transient-params.md).
             self.alerts.warn(format!(
@@ -885,6 +885,12 @@ impl App {
         }
         self.refresh_values();
     }
+}
+
+/// True when MIDI can be learned to the parameter `spec`. It cannot to a live
+/// gesture (transient-params.md), or to one that changes the graph.
+pub(crate) fn can_learn(spec: &loom_core::ParamSpec) -> bool {
+    !spec.is_transient() && !spec.options.shapes_graph
 }
 
 /// The spec typed text is read with: the whole range of the parameter,

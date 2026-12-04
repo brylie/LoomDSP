@@ -11,6 +11,8 @@ use super::{
     ParamMode, ParamRow, SubPatchRows, UnknownLink, encoding_of, ids,
 };
 use crate::Message as AppMessage;
+use crate::pane::edit::Message as PanelEdit;
+use crate::pane::edit::inspect::ItemRow;
 use crate::panel_actions::{Item, SetNumber, SetText};
 use loom_core::{MidiEncoding, MidiMappingOptions, MidiMode};
 use loom_ui_core::UiId;
@@ -21,10 +23,18 @@ pub(crate) fn items(model: &Inspector) -> Vec<Item> {
         Inspector::Patch(rows) => vec![patch(rows)],
         Inspector::Several(_) | Inspector::PanelItems(_) => Vec::new(),
         Inspector::PanelItem(rows) => {
-            let rows_of = rows.fields.iter().map(|field| field.row);
-            rows_of
-                .map(|row| field(rows.field_id(row), SetText::PanelText(row)))
-                .collect()
+            let item = |row: &ItemRow| match row {
+                ItemRow::Field(typed) => field(rows.row_id(typed.row), SetText::PanelText(typed.row)),
+                ItemRow::Choice(list) => {
+                    let choose = |index: usize| AppMessage::PanelEdit(PanelEdit::Chose(list.row, index));
+                    let (next, back) = list.beside();
+                    Item {
+                        step: (next.map(choose), back.map(choose)),
+                        ..Item::new(rows.row_id(list.row))
+                    }
+                }
+            };
+            rows.rows.iter().map(item).collect()
         }
         Inspector::Empty => Vec::new(),
         Inspector::Unknown(m) => {

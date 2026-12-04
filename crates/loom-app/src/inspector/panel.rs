@@ -16,11 +16,11 @@
 use super::{Inspector, ids};
 use crate::App;
 use crate::matrix::Tab;
-use crate::pane::edit::inspect::{FieldRow, ItemRows, Row};
+use crate::pane::edit::inspect::{FieldRow, ItemRow, ItemRows, Row};
 use crate::patch_info::PatchRows;
 use crate::style::{self, Role as ButtonRole};
 use loom_ui::access::{Access, Action, Role, States};
-use loom_ui::{Align, Element, Layer, Length, View};
+use loom_ui::{Align, Element, Layer, Length, Select, SelectStyle, View};
 use loom_ui_core::{Color, Key, KeyEvent, UiId};
 
 /// The keys the tags take, as one toolbar stop, with Escape (the WAI-ARIA
@@ -308,7 +308,7 @@ fn build(panel: &Panel) -> Element {
         }
         Inspector::PanelItem(rows) => {
             let key = Some(rows.key.as_str().into());
-            return scroll(panel_item(rows, looks), key, &rows.heading);
+            return scroll(panel_item(rows, looks, panel.rows.select), key, &rows.heading);
         }
         Inspector::Port(port) => {
             let column = Element::column([
@@ -357,7 +357,7 @@ fn build(panel: &Panel) -> Element {
 
 /// An item of the panel in Edit: its heading, and its rows (panels.md, The
 /// inspector in Edit).
-fn panel_item(rows: &ItemRows, looks: Looks) -> Element {
+fn panel_item(rows: &ItemRows, looks: Looks, list_look: SelectStyle) -> Element {
     let heading = Element::text(rows.heading.clone(), style::HEADING_TEXT)
         .colour(looks.text)
         .wrap()
@@ -365,7 +365,21 @@ fn panel_item(rows: &ItemRows, looks: Looks) -> Element {
         .key("heading")
         .access(Access::label(rows.heading.clone()));
     let mut parts = vec![heading];
-    for row in &rows.fields {
+    for row in &rows.rows {
+        let row = match row {
+            ItemRow::Field(row) => row,
+            ItemRow::Choice(list) => {
+                parts.push(Element::text(list.label, style::BODY_TEXT).colour(looks.quiet));
+                let select = Select::new(list.label, list.options.clone(), list.chosen, list_look);
+                parts.push(
+                    Element::select(select)
+                        .key(list.row.key())
+                        .takes_first(ESCAPE)
+                        .width(Length::FILL),
+                );
+                continue;
+            }
+        };
         parts.push(Element::text(row.label, style::BODY_TEXT).colour(looks.quiet));
         parts.push(item_field(row, looks));
         // Low and High are refused together, so their reason is said once.

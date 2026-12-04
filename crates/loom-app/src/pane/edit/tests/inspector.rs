@@ -10,8 +10,8 @@ use crate::ui_test::announced::Listener;
 fn rows(ui: &Ui) -> (String, Option<(&'static str, String)>) {
     match ui.app().inspector_model() {
         Inspector::PanelItem(rows) => {
-            let first = rows.fields.into_iter().next();
-            (rows.heading, first.map(|row| (row.label, row.text)))
+            let first = rows.fields().next().map(|row| (row.label, row.text.clone()));
+            (rows.heading, first)
         }
         Inspector::PanelItems(words) => (words, None),
         _ => ("the canvas's".to_string(), None),

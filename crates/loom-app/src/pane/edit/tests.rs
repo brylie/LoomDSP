@@ -10,6 +10,7 @@ use crate::{CanvasEvent, Message};
 use accesskit::{Action, Role, Toggled};
 use loom_ui_core::{Key, Modifiers, Point, Rect, UiId};
 
+mod choices;
 mod focus;
 mod header;
 mod inspector;

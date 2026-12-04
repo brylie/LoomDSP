@@ -181,7 +181,7 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
 **The inspector in Edit** shows what was selected last, on the canvas or in the pane.
 
 - **One selected item** has a heading that says where it is, "Panel item: Filter (frame)". Under it a label has its **Text**, and a frame its **Title**.
-- **A widget has its rows too** (Show as and Controller slot: Agreed, not built yet): **Caption**, **Show as**, **Low** and **High**, on the front panel **Controller slot**, and **Name**, in this order. Enter on the widget goes to Caption. A row that does not apply is not there, and the help page says which widgets have which. *Why Name is last:* it is used the least and changes the most.
+- **A widget has its rows too**: **Caption**, **Show as**, **Low** and **High**, on the front panel **Controller slot**, and **Name**, in this order. Enter on the widget goes to Caption. A row that does not apply is not there, and the help page says which widgets have which. *Why Name is last:* it is used the least and changes the most.
   - **Caption** is the text under the widget on this panel. Empty, or the same as the name, means the name, and the empty field shows the name as its hint. After a rename, a caption that is the same as the name goes with it.
   - **Show as** is a select list with the choices of the [widget's menu](#an-items-menu).
   - **Low and High** are the [narrower range](sub-patches.md#exposing), for a parameter with no choice names that is not on or off. They are in the parameter's own unit, shown with it ("200 Hz"), and with more digits where the short text is another value ("1234 Hz"). They are never a percent. A whole number is rounded, then moved, then compared, as a typed value is rounded. An empty field is the end of the range a level further in gives, or of the full range where none does. It shows that end as its hint, and an empty field is never said to have moved. With both empty there is no narrower range. An item behind an empty slot or of an unknown module has no unit, so it has no Low and High.
@@ -192,7 +192,7 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
     - **After a new range** the line says "Cutoff: 200 Hz to 2.0 kHz.", and where the value was outside it, "The value moved to 2.0 kHz." too, as one message. The range and the value are one step of Undo. With no range any more it says "Cutoff: the full range."
     - **A range that leaves nothing of a range further out** clears that outer range, in the same step. The line says so: "Cutoff: 200 Hz to 500 Hz. Its range on the front panel is cleared." Ranges that still meet stay as they are, and the outer control spans what they share. Any edit that does this clears the outer range in the same step, such as a member that is removed or a part that is swapped, and the line of that edit says it.
     - **Modulation does not change:** a narrower range limits the value that is set, and modulation can go past it.
-  - **Controller slot** is a select list: Auto, or 1 to 16, for [device mappings](midi-learn.md#device-mappings-fr-midi-06). Each slot that a widget is pinned to names it: "3 (Drive)". A slot that another widget has moves here, and the line says "Slot 3 moved from Drive to Cutoff." in the same step. A display has no Controller slot. A parameter that MIDI cannot be learned to has no Controller slot.
+  - **Controller slot** is a select list: Auto, or 1 to 16, for [device mappings](midi-learn.md#device-mappings-fr-midi-06). Each slot that another widget is pinned to names it: "3 (Drive)". A slot that another widget has moves here, and the line says "Slot 3 moved from Drive to Cutoff." in the same step. A display has no Controller slot. A parameter that MIDI cannot be learned to has no Controller slot.
   - **Name** is the exposed name. Its hover text says "A name is what other levels and files call this control. It also shows as the caption while the caption is empty." A rename says "Cutoff is now called Tone."
     - **What a name is.** It is one line. Spaces at the ends are left out, a line break or a tab becomes a space, and spaces in a row become one. These are removed: other control characters, the bidirectional controls (U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069), and the marks with no width U+200B, U+2060, and U+FEFF. The zero-width joiner and non-joiner stay. *Why:* Persian, Indic scripts, and emoji need them. A name with nothing left to see is empty.
     - **Refused names.** An empty one: "A name needs text. Kept "Cutoff"." One that another item has: "Tone is on the panel already." Two names are the same when they match letter for letter. One typed with more than 80, counted as Unicode characters after the rule above: "A name has at most 80 characters."
@@ -210,7 +210,7 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
 
 ### Arranging
 
-**Status:** Implemented, except **Caption…** and **Controller slot…**. All of it is in Edit mode.
+**Status:** Implemented. All of it is in Edit mode.
 
 #### Selecting
 
@@ -340,9 +340,9 @@ Opened by a right-click, Alt+Enter, Shift+F10, the Menu key, or a screen reader'
 
 - **Every item:** last, **Add to selection**, or **Remove from selection** when it is selected, also when it is the only one. *Why:* a screen reader's Click selects one item alone, and it has no other way to select several. *Why last:* what the item itself can do comes first.
 - **An item in a selection of several** has **Group** and **Delete** for all of them, **Remove from selection** for itself, and nothing more. Group that cannot act is dimmed and says why: "Select a control", or "A frame cannot hold a frame".
-- **A widget:** **Show as**, **Reset clip** on a meter with a clip light, and **Unexpose**. **Caption…**, and on the front panel **Controller slot…**, come with the widget's inspector rows (Agreed, not built yet, and absent until then).
+- **A widget:** **Show as**, **Reset clip** on a meter with a clip light, **Caption…**, on the front panel **Controller slot…**, and **Unexpose**.
   - **Show as** is a group of radio items, one for each widget of the same group ([panel widgets](panel-widgets.md#the-baseline-set)), such as Knob, Fader, Horizontal fader, and Number. For a named choice it offers a segmented control for 2 to 4, radio buttons for 5, and a select list for any number; for on and off a toggle too. A module's own panel uses none of the rows of buttons ([Panel layout](#panel-layout), principle 6). The widget the module itself shows is always offered. The chosen one has the mark. The new widget has its own size, and keeps its corner where there is room, else it goes to the nearest free place. A widget with one choice has no group.
-  - **Caption…** and **Controller slot…** (Agreed, not built yet) go to the inspector's row ([Edit](#edit)). Controller slot… is there where its row is.
+  - **Caption…** and **Controller slot…** go to the inspector's row ([Edit](#edit)). Controller slot… is there where its row is.
 - **A label:** **Edit text…** and **Delete**.
 - **A frame:** **Rename…** and **Ungroup**.
 
@@ -453,7 +453,7 @@ panel: Some(Panel(
 - [ ] A range that leaves nothing of one further out clears it, says so, and Undo brings both back; after Undo, Redo, and a save and an open both are as they were.
 - [ ] A new range on an automatic panel leaves it automatic, and Reset keeps it. A new caption, widget, or slot makes it designed. Each row unlinks a linked tile, in the same step. The Member control has its rows and no others.
 - [ ] Low and High share one draft. A refused one stays on Enter. Leaving both drops it, and the line says why and which range stays. Undo with a Low and High still typed takes them back alone. With a refused pair, no step is undone or redone.
-- [ ] A slot that is taken moves in one step, and the list names the widget that has it.
+- [x] A slot that is taken moves in one step, and the list names the widget that has it (`a_controller_slot_is_picked`, `a_slot_moves`).
 - [x] Expose from the inspector places the widget at the first free place in reading order (`expose_and_unexpose_change_one_widget`, `the_first_free_place_is_in_reading_order`).
 - [x] In Play mode, turning a pane knob changes the parameter; in Edit mode, the same drag moves the knob and the value does not change. Nor does it by the wheel, a double-click, a typed digit, a held button, a learn click, or a screen reader's Increment, Decrement, and SetValue, for every kind of control (`a_knob_in_the_pane_turns_its_parameter`, `the_pointer_changes_no_value`, `keys_and_a_screen_reader_change_no_value`, `a_late_request_of_a_screen_reader_does_nothing`, `a_click_in_midi_learn_arms_nothing`).
 - [x] Moves and resizes snap to whole grid units; a drop onto another widget lands at the nearest free place, and the other stays (`a_drop_on_a_widget_takes_the_nearest_free_place`, `the_nearest_place_is_the_nearest_of_all`). A wide item grabbed at its right end lands at the place nearest to where it was drawn (`a_wide_item_lands_nearest_to_where_it_was_drawn`).

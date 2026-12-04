@@ -202,7 +202,7 @@ fn item_field(ui: &mut Ui, kind: &str, row: Row) -> UiId {
     ui.a11y_action(&item.id, accesskit::Action::Click);
     let _ = ui.redraw();
     match ui.app().inspector_model() {
-        Inspector::PanelItem(rows) => rows.field_id(row),
+        Inspector::PanelItem(rows) => rows.row_id(row),
         other => panic!("no item: {other:?}"),
     }
 }

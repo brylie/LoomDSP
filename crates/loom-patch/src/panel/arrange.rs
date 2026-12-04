@@ -67,6 +67,10 @@ pub enum Change {
     /// What the widget of this item is called on this panel. A text with
     /// nothing in it, or the item's name, is no caption.
     Caption(String, String),
+    /// The controller slot that the widget of this item is fixed to, 1 to
+    /// 16, or `None` for the one it is given. A widget that has the slot
+    /// gives it up.
+    Slot(String, Option<u8>),
     /// Adds a label.
     AddLabel,
     /// Adds a frame.
@@ -200,6 +204,7 @@ impl Arranging {
             }
             Change::ShowAs(name, kind) => self.show_as(name, *kind, &mut arranged.panel)?,
             Change::Caption(name, text) => arranged.panel.set_caption(name, text),
+            Change::Slot(name, slot) => arranged.panel.set_slot(name, *slot),
             Change::AddLabel => self.add_label(&mut arranged)?,
             Change::AddFrame => self.add_frame(&mut arranged)?,
             Change::Text(key, text) => arranged.panel.set_text(*key, text)?,
@@ -544,6 +549,21 @@ impl DesignedPanel {
         let caption = Some(text.trim()).filter(|text| !text.is_empty() && *text != name);
         if let Some(widget) = self.widgets.iter_mut().find(|w| w.bind == name) {
             widget.caption = caption.map(str::to_string);
+        }
+    }
+
+    /// Fixes the widget of the item `name` to a controller slot, or to none.
+    fn set_slot(&mut self, name: &str, slot: Option<u8>) {
+        if self.widget(name).is_none() {
+            return;
+        }
+        let slot = slot.map(i64::from);
+        for widget in &mut self.widgets {
+            if widget.bind == name {
+                widget.slot = slot;
+            } else if slot.is_some() && widget.slot == slot {
+                widget.slot = None;
+            }
         }
     }
 

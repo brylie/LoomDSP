@@ -1,6 +1,7 @@
 //! What the inspector shows of the items selected in the pane, and the text
 //! that is typed there (panels.md, Edit, The inspector in Edit).
 
+use super::choices::ChoiceRow;
 use super::{Message, Stop};
 use crate::App;
 use crate::inspector::Inspector;
@@ -21,7 +22,7 @@ const RENAME_FRAME: &str = "rename frame";
 const NAME_HINT: &str =
     "A name is what other levels and files call this control. It also shows as the caption while the caption is empty.";
 
-/// A row of an item that a text is typed in.
+/// A row of an item in the inspector.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub enum Row {
     /// What a label says.
@@ -30,10 +31,14 @@ pub enum Row {
     Title,
     /// What a widget is called on this panel.
     Caption,
+    /// The kind of widget.
+    ShowAs,
     /// The low end of a widget's narrower range.
     Low,
     /// The high end of it.
     High,
+    /// The controller slot of a widget of the front panel.
+    Slot,
     /// What a widget is exposed as.
     Name,
 }
@@ -45,8 +50,10 @@ impl Row {
             Self::Text => "Text",
             Self::Title => "Title",
             Self::Caption => "Caption",
+            Self::ShowAs => "Show as",
             Self::Low => "Low",
             Self::High => "High",
+            Self::Slot => "Controller slot",
             Self::Name => "Name",
         }
     }
@@ -65,8 +72,10 @@ impl Row {
         match self {
             Self::Text | Self::Title => "text",
             Self::Caption => "caption",
+            Self::ShowAs => "show_as",
             Self::Low => "low",
             Self::High => "high",
+            Self::Slot => "slot",
             Self::Name => "name",
         }
     }
@@ -147,11 +156,31 @@ pub struct ItemRows {
     /// Its heading: "Panel item: Filter (frame)".
     pub heading: String,
     /// Its rows, in order.
-    pub fields: Vec<FieldRow>,
+    pub rows: Vec<ItemRow>,
     /// The key of the item's rows in a UI ID. It never changes with the
     /// item's name or its place.
     #[serde(skip)]
     pub key: String,
+}
+
+/// A row of an item.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(untagged)]
+pub enum ItemRow {
+    /// A row that a text is typed in.
+    Field(FieldRow),
+    /// A row with a list to pick from.
+    Choice(ChoiceRow),
+}
+
+impl ItemRow {
+    /// Which row it is.
+    pub(crate) fn row(&self) -> Row {
+        match self {
+            Self::Field(field) => field.row,
+            Self::Choice(choice) => choice.row,
+        }
+    }
 }
 
 /// A row that a text is typed in.
@@ -176,19 +205,32 @@ pub struct FieldRow {
 }
 
 impl ItemRows {
-    /// The UI ID of the field of `row`.
-    pub(crate) fn field_id(&self, row: Row) -> UiId {
+    /// The UI ID of the field or the list of `row`.
+    pub(crate) fn row_id(&self, row: Row) -> UiId {
         row_id(&self.key, row)
     }
 
-    /// The row whose field is `id`.
+    /// The row whose field or list is `id`.
     pub(crate) fn row_at(&self, id: &UiId) -> Option<Row> {
-        let mut rows = self.fields.iter().map(|field| field.row);
-        rows.find(|row| self.field_id(*row) == *id)
+        let mut rows = self.rows.iter().map(ItemRow::row);
+        rows.find(|row| self.row_id(*row) == *id)
+    }
+
+    /// The rows that a text is typed in.
+    pub(crate) fn fields(&self) -> impl Iterator<Item = &FieldRow> {
+        fields(&self.rows)
     }
 }
 
-/// The UI ID of the field of `row`, in the rows called `key`.
+/// The rows of `rows` that a text is typed in.
+fn fields(rows: &[ItemRow]) -> impl Iterator<Item = &FieldRow> {
+    rows.iter().filter_map(|row| match row {
+        ItemRow::Field(field) => Some(field),
+        ItemRow::Choice(_) => None,
+    })
+}
+
+/// The UI ID of the field or the list of `row`, in the rows called `key`.
 fn row_id(key: &str, row: Row) -> UiId {
     crate::inspector::panel::inspector_id().with(key).with(row.key())
 }
@@ -196,7 +238,7 @@ fn row_id(key: &str, row: Row) -> UiId {
 impl super::Edit {
     /// The key of the rows of `part` in a UI ID. A widget's is a number it
     /// keeps when it is renamed, so a rename leaves the focus in its rows.
-    fn rows_key(&self, part: &PanelPart) -> Option<String> {
+    pub(super) fn rows_key(&self, part: &PanelPart) -> Option<String> {
         Some(match part {
             PanelPart::Widget(_) => format!("exposed-{}", self.item(part)?.row),
             PanelPart::Label(key) => format!("label-{}", key.number()),
@@ -223,9 +265,10 @@ impl App {
         } else {
             format!("Panel item: {} ({})", item.name, item.word)
         };
-        let mut fields = self.fields_of(part);
+        let mut rows = self.rows_of(part);
         if let Some(draft) = edit.draft.as_ref().filter(|draft| draft.part == *part) {
-            for field in &mut fields {
+            for row in &mut rows {
+                let ItemRow::Field(field) = row else { continue };
                 let Some(text) = draft.typed.of(field.row) else {
                     continue;
                 };
@@ -235,13 +278,13 @@ impl App {
         }
         Some(Inspector::PanelItem(ItemRows {
             heading,
-            fields,
+            rows,
             key: edit.rows_key(part)?,
         }))
     }
 
     /// The rows of `part`, with what it has.
-    fn fields_of(&self, part: &PanelPart) -> Vec<FieldRow> {
+    fn rows_of(&self, part: &PanelPart) -> Vec<ItemRow> {
         let field = |row: Row, text: &str| FieldRow {
             row,
             label: row.label(),
@@ -255,32 +298,36 @@ impl App {
         let text = edit.item(part).map_or("", |item| item.name.as_str());
         let name = match part {
             PanelPart::Widget(name) => name,
-            PanelPart::Label(_) => return vec![field(Row::Text, text)],
-            PanelPart::Frame(_) => return vec![field(Row::Title, text)],
+            PanelPart::Label(_) => return vec![ItemRow::Field(field(Row::Text, text))],
+            PanelPart::Frame(_) => return vec![ItemRow::Field(field(Row::Title, text))],
         };
-        let mut fields = vec![FieldRow {
+        let mut rows = vec![ItemRow::Field(FieldRow {
             hint: name.clone(),
             ..field(Row::Caption, &self.caption_of(name))
-        }];
+        })];
+        rows.extend(self.kind_row(part).map(ItemRow::Choice));
         if let Some(range) = self.widget_range(name) {
             let about = range.about(name);
             let ends = [
                 (Row::Low, &range.low, &range.low_hint),
                 (Row::High, &range.high, &range.high_hint),
             ];
-            fields.extend(ends.map(|(row, text, hint)| FieldRow {
-                hint: hint.clone(),
-                about: Some(about.clone()),
-                ..field(row, text)
+            rows.extend(ends.map(|(row, text, hint)| {
+                ItemRow::Field(FieldRow {
+                    hint: hint.clone(),
+                    about: Some(about.clone()),
+                    ..field(row, text)
+                })
             }));
         }
+        rows.extend(self.slot_row(part).map(ItemRow::Choice));
         if !self.is_member_control(name) {
-            fields.push(FieldRow {
+            rows.push(ItemRow::Field(FieldRow {
                 hover: Some(NAME_HINT),
                 ..field(Row::Name, name)
-            });
+            }));
         }
-        fields
+        rows
     }
 
     /// The caption of the widget of the item `name`. Empty where it has none,
@@ -301,7 +348,7 @@ impl App {
     }
 
     /// The one item whose rows the inspector shows.
-    fn field_part(&self) -> Option<PanelPart> {
+    pub(super) fn field_part(&self) -> Option<PanelPart> {
         let mut selected = self.session.pane.edit.selected.iter();
         match (selected.next(), selected.next()) {
             (Some(part), None) => Some(part.clone()),
@@ -310,7 +357,7 @@ impl App {
     }
 
     /// The rows of the one item selected.
-    fn item_rows(&self) -> Option<ItemRows> {
+    pub(super) fn item_rows(&self) -> Option<ItemRows> {
         match self.pane_inspector() {
             Some(Inspector::PanelItem(rows)) => Some(rows),
             _ => None,
@@ -329,7 +376,7 @@ impl App {
         Some(crate::Message::PanelEdit(Message::Field(row, field)))
     }
 
-    /// The message for Escape on one of the item's fields.
+    /// The message for Escape on one of the item's fields or lists.
     pub(crate) fn item_field_escape(&self, id: &UiId) -> Option<crate::Message> {
         let row = self.item_rows()?.row_at(id)?;
         Some(crate::Message::PanelEdit(Message::Field(row, Field::Dropped)))
@@ -360,7 +407,7 @@ impl App {
     /// first.
     fn type_in(&mut self, row: Row, text: String) {
         let Some(rows) = self.item_rows() else { return };
-        let field = |row: Row| rows.fields.iter().find(|field| field.row == row);
+        let field = |row: Row| rows.fields().find(|field| field.row == row);
         if field(row).is_none() {
             return;
         }
@@ -391,7 +438,7 @@ impl App {
     /// Takes the text that is being typed. False when it is refused: then a
     /// widget's text stays with its reason where `keep` is set, as on Enter,
     /// and otherwise it goes, and the line says why.
-    fn commit_field(&mut self, keep: bool) -> bool {
+    pub(super) fn commit_field(&mut self, keep: bool) -> bool {
         let Some(draft) = self.session.pane.edit.draft.take() else {
             return true;
         };
@@ -415,7 +462,7 @@ impl App {
 
     /// True when `draft` is not what its item has already.
     fn is_typed(&self, draft: &Draft) -> bool {
-        self.fields_of(&draft.part).iter().any(|field| {
+        fields(&self.rows_of(&draft.part)).any(|field| {
             let has = field.text.as_str();
             draft.typed.of(field.row).is_some_and(|text| match field.row {
                 // A name from a file can have spaces at its ends.
@@ -503,8 +550,8 @@ impl App {
         else {
             return Vec::new();
         };
-        let typed = rows.fields.iter().filter(|field| draft.typed.of(field.row).is_some());
-        typed.map(|field| rows.field_id(field.row)).collect()
+        let typed = rows.fields().filter(|field| draft.typed.of(field.row).is_some());
+        typed.map(|field| rows.row_id(field.row)).collect()
     }
 
     /// Takes the text before a save, as Enter would. One that is refused

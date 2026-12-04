@@ -44,8 +44,11 @@ pub(crate) enum Command {
     Unexpose,
     /// Removes the selection.
     Delete,
-    /// Goes to the field of the label's text, or of the frame's title.
+    /// Goes to the field of the label's text, of the frame's title, or of
+    /// the widget's caption.
     EditText,
+    /// Goes to the list of the widget's controller slot.
+    Slot,
     /// Adds a label.
     AddLabel,
     /// Adds a frame.
@@ -314,6 +317,11 @@ impl App {
                     self.menu_goes_to(part.clone(), Row::first(part));
                 }
             }
+            Command::Slot => {
+                if let [part] = parts.as_slice() {
+                    self.menu_goes_to(part.clone(), Row::Slot);
+                }
+            }
             Command::AddLabel => self.add_mark(&Change::AddLabel, "add label", "Label added. Type its text."),
             Command::AddFrame => self.add_mark(&Change::AddFrame, "add frame", "Frame added. Type its title."),
             // A command of one item: `item_command`.
@@ -374,7 +382,7 @@ impl App {
     }
 
     /// Shows the widget `part` as `kind`.
-    fn show_as(&mut self, part: &PanelPart, name: &str, kind: PanelKind) {
+    pub(super) fn show_as(&mut self, part: &PanelPart, name: &str, kind: PanelKind) {
         let called = self.parts_called(std::slice::from_ref(part));
         let word = kind_words(kind).1;
         let one = if kind == PanelKind::Radio { "" } else { "a " };
@@ -523,6 +531,10 @@ impl App {
                     let reset = crate::Message::PaneMenu(PaneMessage::ResetClip(name.clone()));
                     items.push(item(menu_id().with("reset-clip"), "Reset clip", reset));
                 }
+                items.push(command("caption", "Caption…", Command::EditText).with_key("Enter"));
+                if self.has_slot(name) {
+                    items.push(command("slot", "Controller slot…", Command::Slot));
+                }
                 items.push(command("unexpose", "Unexpose", Command::Unexpose).with_key("Delete"));
             }
             PanelPart::Label(_) => {
@@ -548,12 +560,6 @@ fn kind_items(part: &PanelPart, name: &str, arranging: &Arranging) -> Vec<MenuIt
         return Vec::new();
     };
     let now = loom_patch::panel::kinds::kind_of(&widget.shown(facts));
-    let kinds: Vec<PanelKind> = (KINDS.into_iter())
-        .filter(|kind| facts.shown_as(*kind).is_some())
-        .collect();
-    if kinds.len() < 2 {
-        return Vec::new();
-    }
     let row = |kind: PanelKind| {
         let sent = super::Message::OnItem(part.clone(), Command::ShowAs(kind));
         let id = menu_id().with(SHOW_AS).with(kind_key(kind));
@@ -562,7 +568,18 @@ fn kind_items(part: &PanelPart, name: &str, arranging: &Arranging) -> Vec<MenuIt
             ..item(id, kind_words(kind).0, message(sent))
         }
     };
-    kinds.into_iter().map(row).collect()
+    kinds(name, arranging).into_iter().map(row).collect()
+}
+
+/// What the widget of the item `name` can be shown as. Empty where there is
+/// one choice.
+pub(super) fn kinds(name: &str, arranging: &Arranging) -> Vec<PanelKind> {
+    let item = arranging.items().iter().find(|(item, _)| item == name);
+    let Some((_, facts)) = item else { return Vec::new() };
+    let kinds: Vec<PanelKind> = (KINDS.into_iter())
+        .filter(|kind| facts.shown_as(*kind).is_some())
+        .collect();
+    if kinds.len() < 2 { Vec::new() } else { kinds }
 }
 
 /// The key of the group of Show as.

@@ -68,7 +68,7 @@ A step is named by a verb and what it acted on, in the same words the user sees 
 | Change a curve, a pattern, or notes of a module | **change Envelope Shape**, with the slot's label ([module data](module-data.md#undo)) |
 | Paste a slot | **paste Filter** for a slot named Filter |
 | Edit a sub-patch's authors | **edit sub-patch authors** |
-| Expose, or a widget's rows, in the [panel editor](panels.md#edit) (**change controller slot of Cutoff**: Agreed, not built yet) | **expose Cutoff**, **rename Cutoff**, **change range of Cutoff**, **change caption of Cutoff**, **change controller slot of Cutoff**, **show Cutoff as fader** |
+| Expose, or a widget's rows, in the [panel editor](panels.md#edit) | **expose Cutoff**, **rename Cutoff**, **change range of Cutoff**, **change caption of Cutoff**, **change controller slot of Cutoff**, **show Cutoff as fader** |
 | Make or dissolve a sub-patch | **make sub-patch**, **dissolve Voice** ([sub-patches](sub-patches.md)) |
 | Move a sub-patch or port tile | **move Voice**, **move 2 tiles** |
 
@@ -91,7 +91,7 @@ The exact wording can change while building. Each step must have a name.
 | Expose or unexpose an item ([sub-patches](sub-patches.md#exposing)) | The expose, with the widget it adds to the panel; or the unexpose, with its re-exposures, its widgets, and the assignments that went with it. |
 | Rename an exposed item ([panels](panels.md#edit)) | The rename, with every surface outside that follows. |
 | Change its range | The range, the value it moved, a control range it selected, and an outer range it cleared. |
-| Change its caption, its widget, or its controller slot (the slot: Agreed, not built yet) | The change, with a slot that moved from another widget. |
+| Change its caption, its widget, or its controller slot | The change, with a slot that moved from another widget. |
 | Add or remove a modulation assignment | The add or the remove. |
 | Change an assignment's depth, polarity, or on/off | One gesture, like a parameter change. |
 | Map a MIDI control by learning | The new mapping, **and** the parameter value the control change set, together. If the mapping replaced another mapping on the same parameter or the same control, undo brings the old one back. |

@@ -13,6 +13,7 @@ use crate::alerts::Severity;
 use crate::canvas::View;
 use crate::snapshot::{EditItemShown, EditShown};
 use loom_canvas::{CanvasEvent, EditItem, EditKind, PanelEdit, WidgetViewKind};
+use loom_patch::PanelKind;
 use loom_patch::arrange::{PanelPart, PlacedPart};
 use loom_patch::panel::Area;
 use loom_ui::Effects;
@@ -22,6 +23,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 pub(crate) mod access;
 pub(crate) mod change;
+pub(crate) mod choices;
 pub(crate) mod inspect;
 pub(crate) mod keys;
 pub(crate) mod menu;
@@ -66,6 +68,8 @@ pub(crate) enum Message {
     Field(inspect::Row, inspect::Field),
     /// Goes to the row of an item that its menu names.
     GoTo(PanelPart, inspect::Row),
+    /// A choice in the inspector's list of a row of an item.
+    Chose(inspect::Row, usize),
     /// A click on Arrange, by the pointer or the keys, or a screen reader's.
     Arrange {
         /// A screen reader's.
@@ -117,6 +121,12 @@ pub(crate) struct Item {
     grows: bool,
     /// It is a meter with a clip light.
     pub(crate) clips: bool,
+    /// What a widget can be shown as. Empty where there is one choice.
+    kinds: Vec<PanelKind>,
+    /// What a widget is shown as.
+    kind: Option<PanelKind>,
+    /// The controller slot a widget is fixed to.
+    slot: Option<i64>,
 }
 
 impl Item {
@@ -405,6 +415,7 @@ impl App {
             Message::OpenArrange { by_key } => self.open_arrange(by_key),
             Message::Field(row, event) => self.edit_field(row, event),
             Message::GoTo(part, row) => self.go_to_row(&part, row),
+            Message::Chose(row, index) => self.edit_chose(row, index),
         }
     }
 
@@ -583,11 +594,15 @@ impl App {
             .collect();
         let shown = |placed: PlacedPart| {
             let mut widget = None;
+            let mut kinds = Vec::new();
+            let mut slot = None;
             let (bounds, word, grows, clips) = match &placed.part {
                 PanelPart::Widget(name) => {
                     let at = *shown_at.get(name.as_str())?;
                     let view = tile.panel.widgets.get(at)?;
                     widget = Some(at);
+                    kinds = menu::kinds(name, &arranging);
+                    slot = panel.widget(name).and_then(|widget| widget.slot);
                     (
                         tile.widget_bounds(at)?,
                         menu::kind_words(placed.kind?).1,
@@ -610,6 +625,9 @@ impl App {
                 widget,
                 grows,
                 clips,
+                kinds,
+                kind: placed.kind,
+                slot,
                 part: placed.part,
             })
         };

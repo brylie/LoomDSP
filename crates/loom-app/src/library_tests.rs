@@ -1397,6 +1397,7 @@ fn a_row_of_a_widget_unlinks_the_tile() {
         (Row::Caption, "Bright", None),
         (Row::High, "0.5", Some("abc")),
         (Row::Name, "Tone", Some(" ")),
+        (Row::ShowAs, "", None),
     ] {
         let dir = library();
         let mut ui = Ui::with_app(app_with(HOST, &dir.0));
@@ -1414,8 +1415,10 @@ fn a_row_of_a_widget_unlinks_the_tile() {
         let linked = |ui: &Ui| ui.app().session.hierarchy.library_of(ModuleId(tile)).is_some();
         let before = ui.app().session.edits.history.len();
         let set = |ui: &mut Ui, text: &str| {
-            let field = Field::Set(text.to_string());
-            ui.send(Message::PanelEdit(crate::pane::edit::Message::Field(row, field)));
+            ui.send(Message::PanelEdit(match row {
+                Row::ShowAs => crate::pane::edit::Message::Chose(row, 1),
+                _ => crate::pane::edit::Message::Field(row, Field::Set(text.to_string())),
+            }));
         };
         if let Some(refused) = refused {
             set(&mut ui, refused);

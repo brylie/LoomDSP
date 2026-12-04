@@ -25,7 +25,7 @@ fn shown(ui: &mut Ui) -> Vec<(String, bool, Option<String>)> {
 }
 
 /// The names of an open menu's items.
-fn names(ui: &mut Ui) -> Vec<String> {
+pub(super) fn names(ui: &mut Ui) -> Vec<String> {
     shown(ui).into_iter().map(|(name, ..)| name).collect()
 }
 
@@ -36,7 +36,7 @@ fn arrange(ui: &mut Ui) {
 }
 
 /// Opens the menu of the item `said` by a right-click.
-fn menu_of(ui: &mut Ui, said: &str) {
+pub(super) fn menu_of(ui: &mut Ui, said: &str) {
     let at = hold(ui, said);
     ui.move_to(at);
     let button = loom_ui_core::PointerButton::Right;
@@ -407,17 +407,16 @@ fn the_menu_of_each_kind_of_item() {
     let mut ui = arranged();
     pick(&mut ui, "Cutoff, knob");
     for (name, has) in [
-        ("Gate, button", vec!["Button", "Toggle", "Unexpose", "Add to selection"]),
+        (
+            "Gate, button",
+            vec!["Caption…", "Controller slot…", "Unexpose", "Add to selection"],
+        ),
         ("Voice one, label", vec!["Edit text…", "Delete", "Add to selection"]),
         ("Filter, frame", vec!["Rename…", "Ungroup", "Add to selection"]),
     ] {
         menu_of(&mut ui, name);
         let got = names(&mut ui);
-        if name.ends_with("button") {
-            assert_eq!(got, ["Unexpose", "Add to selection"], "{name}");
-        } else {
-            assert_eq!(got, has, "{name}");
-        }
+        assert_eq!(got, has, "{name}");
         assert_eq!(selected(&ui), ["Cutoff, knob"], "{name}: the selection stays");
         tap(&mut ui, Key::Escape, Modifiers::NONE);
         let id = id_of(&ui, name);
@@ -550,7 +549,8 @@ fn show_as_is_a_group_of_radios() {
     assert_eq!((now.0, now.1), (5, 2), "at its corner");
     // A momentary button can be nothing else: it has no group.
     menu_of(&mut ui, "Gate, button");
-    assert_eq!(names(&mut ui), ["Unexpose", "Add to selection"]);
+    let of_a_button = ["Caption…", "Controller slot…", "Unexpose", "Add to selection"];
+    assert_eq!(names(&mut ui), of_a_button);
 }
 
 /// A menu whose item goes closes, and so does one whose panel does.
