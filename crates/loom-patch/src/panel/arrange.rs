@@ -17,6 +17,7 @@ use super::{
     Area, DesignedPanel, ItemFacts, MAX_SIDE, MOST_MARKS, MarkKey, PanelFrame, PanelItem, PanelKind, PanelLabel,
     PanelRepair,
 };
+use crate::hierarchy::clean_name;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub use align::{Edge, Line};
@@ -529,26 +530,25 @@ impl DesignedPanel {
         }
     }
 
-    /// Sets what the label `key` says. It needs text.
+    /// Sets what the label `key` says, cleaned as a name is. It needs text.
     fn set_text(&mut self, key: MarkKey, text: &str) -> Result<(), Refusal> {
         let Some(label) = self.labels.iter_mut().find(|l| l.key == key) else {
             return Ok(());
         };
-        match text.trim() {
-            "" => Err(Refusal::LabelNeedsText(label.text.clone())),
-            text => {
-                label.text = text.to_string();
-                Ok(())
-            }
+        let text = clean_name(text);
+        if text.is_empty() {
+            return Err(Refusal::LabelNeedsText(label.text.clone()));
         }
+        label.text = text;
+        Ok(())
     }
 
     /// Sets what the widget of the item `name` is called here, or takes its
     /// caption away.
     fn set_caption(&mut self, name: &str, text: &str) {
-        let caption = Some(text.trim()).filter(|text| !text.is_empty() && *text != name);
+        let caption = Some(clean_name(text)).filter(|text| !text.is_empty() && *text != name);
         if let Some(widget) = self.widgets.iter_mut().find(|w| w.bind == name) {
-            widget.caption = caption.map(str::to_string);
+            widget.caption = caption;
         }
     }
 
@@ -570,7 +570,7 @@ impl DesignedPanel {
     /// Sets what the frame `key` is called, or takes its title away.
     fn set_title(&mut self, key: MarkKey, title: &str) {
         if let Some(frame) = self.frames.iter_mut().find(|f| f.key == key) {
-            frame.title = Some(title.trim().to_string()).filter(|title| !title.is_empty());
+            frame.title = Some(clean_name(title)).filter(|title| !title.is_empty());
         }
     }
 }

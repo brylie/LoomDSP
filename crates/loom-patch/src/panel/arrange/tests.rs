@@ -210,6 +210,16 @@ fn a_label_needs_text_and_a_frame_needs_no_title() {
         Some("Amp")
     );
     assert_eq!(done(&panel, &[], called(" ")).panel.frames[0].title, None);
+    // Both are one line, with nothing hidden, as a name is.
+    let pasted = " Big\n room\u{202e}  now\u{200b}";
+    assert_eq!(done(&panel, &[], says(pasted)).panel.labels[0].text, "Big room now");
+    let title = done(&panel, &[], called(pasted)).panel.frames[0].title.clone();
+    assert_eq!(title.as_deref(), Some("Big room now"));
+    assert_eq!(
+        refused(&panel, &[], says("\u{200b}")),
+        "A label needs text. Kept \"Reverb\"."
+    );
+    assert_eq!(done(&panel, &[], called("\u{200b}")).panel.frames[0].title, None);
 }
 
 /// A widget is fixed to a controller slot, and one that has it gives it up.
@@ -246,7 +256,9 @@ fn a_caption_is_changed() {
     assert_eq!(caption(&bright).as_deref(), Some("Bright"));
     assert_eq!(bright.panel().widget("b").expect("b").caption, None);
     let now = Arranging::new(Some(bright.panel()), arranging.items().to_vec());
-    for none in ["", "  ", "a", " a "] {
+    let pasted = captioned(&arranging, " Very\n bright\u{202e}");
+    assert_eq!(caption(&pasted).as_deref(), Some("Very bright"));
+    for none in ["", "  ", "a", " a ", "\u{200b}", "a\u{2060}"] {
         assert_eq!(caption(&captioned(&now, none)), None, "{none:?}");
         assert_eq!(captioned(&arranging, none).panel(), arranging.panel());
     }

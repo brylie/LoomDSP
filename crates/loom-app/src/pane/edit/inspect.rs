@@ -7,9 +7,9 @@ use crate::App;
 use crate::inspector::Inspector;
 use crate::matrix::Tab;
 use crate::outline::count;
-use loom_patch::Hierarchy;
 use loom_patch::arrange::{Change, PanelPart};
 use loom_patch::data::name::shown;
+use loom_patch::{Hierarchy, clean_name};
 use loom_ui::{Effects, FieldEvent};
 use loom_ui_core::UiId;
 use serde::Serialize;
@@ -506,7 +506,7 @@ impl App {
             Change::Title(..) => RENAME_FRAME,
             _ => EDIT_LABEL,
         };
-        let gone = matches!(&change, Change::Title(_, title) if title.trim().is_empty());
+        let gone = matches!(&change, Change::Title(_, title) if clean_name(title).is_empty());
         let said = if gone { "Title removed" } else { "" };
         let made = self.try_change_panel(step.to_string(), &[], &change, |_, _| said.to_string());
         made.map(drop).map_err(|refusal| Refusal {
