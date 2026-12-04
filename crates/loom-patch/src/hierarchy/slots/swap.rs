@@ -289,13 +289,15 @@ impl Hierarchy {
         controller.add_module_with_id(new_id, kind)?;
         let mut added = vec![new_id];
         if let Some(held) = &restore {
-            for (name, &value) in &held.params {
-                let _ = controller.set_param_named(new_id, name, value);
-            }
+            // Ranges before values, so a range never clamps a value the
+            // part held (control-ranges.md, rule 6).
             for (name, &(min, max)) in &held.ranges {
                 if let Some(index) = descriptor.param_index(name) {
                     let _ = controller.set_range(new_id, index, ParamRange::new(min, max));
                 }
+            }
+            for (name, &value) in &held.params {
+                let _ = controller.set_param_named(new_id, name, value);
             }
             // The new module is not in the engine yet, so its data needs no
             // room in the queue.

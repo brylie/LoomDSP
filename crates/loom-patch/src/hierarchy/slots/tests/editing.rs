@@ -723,3 +723,44 @@ fn a_swap_sets_each_fade_law_from_the_output_signal_type() {
     assert_eq!(fade_law_value(loom_dsp::blend::Law::EqualPower), 0.0);
     assert_eq!(fade_law_value(loom_dsp::blend::Law::Linear), 1.0);
 }
+
+/// A part that comes back keeps a value outside its default control
+/// range: the held range is set before the held value, so the value is
+/// not clamped first. A Random in a Modulator slot with High at 5 on the
+/// range -10 to 10 still has both after a swap to an LFO and back.
+#[test]
+fn a_part_that_comes_back_keeps_a_value_outside_its_default_range() {
+    let (mut controller, mut hierarchy) = load(&Patch::from_ron(SVF_VOICE).unwrap());
+    let lfo = inside(&hierarchy, 6);
+    let slot = hierarchy
+        .make_slot(controller.graph(), lfo, &roles::MODULATOR)
+        .unwrap()
+        .slot;
+    hierarchy.sync(&mut controller).unwrap();
+    controller.commit().unwrap();
+    let layout = |_: u32| Layout::default();
+    let swap = |controller: &mut Controller, hierarchy: &mut Hierarchy, kind: &str| {
+        let swapped = hierarchy.swap_to_module(controller, &layout, slot, kind).unwrap();
+        hierarchy.finish_fade(controller, slot);
+        hierarchy.sync(controller).unwrap();
+        controller.commit().unwrap();
+        swapped.part
+    };
+    let random = swap(&mut controller, &mut hierarchy, "loom.rand.random@1");
+    let high = controller
+        .graph()
+        .node(random)
+        .unwrap()
+        .descriptor
+        .param_index("high")
+        .unwrap();
+    let wide = loom_core::ParamRange::new(-10.0, 10.0);
+    controller.set_range(random, high, wide).unwrap();
+    controller.set_param_named(random, "high", 5.0).unwrap();
+    hierarchy.sync(&mut controller).unwrap();
+    controller.commit().unwrap();
+    swap(&mut controller, &mut hierarchy, "loom.mod.lfo@1");
+    let back = swap(&mut controller, &mut hierarchy, "loom.rand.random@1");
+    let node = controller.graph().node(back).unwrap();
+    assert_eq!((node.params[high], node.range(high)), (5.0, Some(wide)));
+}
