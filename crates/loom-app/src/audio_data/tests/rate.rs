@@ -591,6 +591,80 @@ fn audio_is_counted_when_some_changed() {
     assert_eq!(counts(&app), known, "there is no audio");
 }
 
+/// The audio of the only part that is held.
+fn held_audio(app: &App) -> Arc<Buffer> {
+    let mut audio = Vec::new();
+    app.session.hierarchy.each_held_entry(&mut |_, entry| {
+        if let PatchData::Buffer(held) = entry {
+            audio.extend(held.audio.clone());
+        }
+    });
+    assert_eq!(audio.len(), 1);
+    audio.remove(0)
+}
+
+/// The app at 44.1 kHz with a part in a slot that was swapped away, and its audio as it
+/// was converted: the app, the part, and its audio.
+fn held_at_another_rate(dir: &Path) -> (App, ModuleId, Arc<Buffer>) {
+    let (mut app, part, _) = playing_app(dir);
+    load(&mut app, part, 0, &kick(dir));
+    let jobs = at_rate(&mut app, 44_100);
+    run(&mut app, jobs);
+    let _ = app.send(AppMessage::MakeSlot {
+        module: part.0,
+        role: "loom.role.source".to_string(),
+    });
+    let slot = app.session.hierarchy.slot_of_part(part).unwrap();
+    swap_to(
+        &mut app,
+        slot,
+        crate::slots::SwapTarget::Module("loom.osc.sine@1".to_string()),
+    );
+    let held = held_audio(&app);
+    assert!(held.is_converted());
+    (app, part, held)
+}
+
+/// Undo of a change that has nothing to do with a held part leaves what was made of its
+/// audio, and the history has none of it.
+#[test]
+fn an_undo_leaves_what_a_held_part_has() {
+    let dir = TempDir::new("audio-rate-held-undo");
+    let (mut app, _, held) = held_at_another_rate(&dir);
+    let pair = ["loom.osc.sine", "loom.osc.saw"].map(|kind| app.session.new_module(kind).unwrap());
+    app.commit();
+    app.session.selection = pair.iter().map(|module| module.0).collect();
+    app.make_subpatch();
+    assert_eq!(app.current_patch().subpatches.len(), 1);
+    for forward in [false, true, false] {
+        if forward {
+            app.redo();
+        } else {
+            app.undo();
+        }
+        assert_eq!(app.current_patch().subpatches.len(), usize::from(forward));
+        assert!(Arc::ptr_eq(&held_audio(&app), &held));
+        let none = held_work(&mut app, AppMessage::Tick);
+        assert!(none.is_empty(), "there is nothing to convert");
+        app.session
+            .edits
+            .history
+            .each_audio(&mut |audio| assert!(!audio.is_converted()));
+    }
+}
+
+/// Undo of a swap plays the part that comes back at once, as it was converted.
+#[test]
+fn a_part_that_undo_brings_back_plays_at_once() {
+    let dir = TempDir::new("audio-rate-swap-undo");
+    let (mut app, part, held) = held_at_another_rate(&dir);
+    app.undo();
+    assert!(Arc::ptr_eq(&buffer(&app, part, 0).unwrap(), &held));
+    let none = held_work(&mut app, AppMessage::Tick);
+    assert!(none.is_empty(), "there is nothing to convert");
+    assert!(app.session.controller.audio_to_convert().is_empty());
+}
+
 /// A library with two parts: `Choir`, which nests the sub-patch `core` with a place for
 /// audio, and a part that is called `core` itself.
 fn parts_with_a_core(app: &mut App, dir: &Path) {
