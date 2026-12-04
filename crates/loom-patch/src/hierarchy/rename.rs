@@ -65,9 +65,10 @@ pub fn clean_name(text: &str) -> String {
     for c in text.chars() {
         match c {
             '\n' | '\r' | '\t' | '\u{2028}' | '\u{2029}' => name.push(' '),
-            '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' => {}
-            '\u{200b}' | '\u{2060}' | '\u{feff}' => {}
-            c if c.is_control() => {}
+            // The two joiners stay; every other mark no one sees goes,
+            // a soft hyphen too (`is_hidden`).
+            '\u{200c}' | '\u{200d}' => name.push(c),
+            c if is_hidden(c) => {}
             c => name.push(c),
         }
     }

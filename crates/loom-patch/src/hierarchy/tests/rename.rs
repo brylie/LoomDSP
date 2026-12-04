@@ -238,7 +238,8 @@ fn the_same_name_changes_nothing() {
     assert_eq!(hierarchy, before);
 }
 
-/// A name is one line with no hidden marks, and keeps the two joiners.
+/// A name is one line with no hidden marks, and keeps the two joiners: a
+/// Persian word keeps its zero-width non-joiner.
 #[test]
 fn a_name_is_cleaned() {
     for (typed, name) in [
@@ -249,6 +250,10 @@ fn a_name_is_cleaned() {
         ("a \u{200b} b", "a b"),
         ("ab\u{202e}cd\u{2069}", "abcd"),
         ("\u{feff}a\u{2060}b\u{7}", "ab"),
+        // A soft hyphen and the other marks no one sees go too, so
+        // "To\u{ad}ne" is "Tone" and meets the Tone already there.
+        ("To\u{ad}ne", "Tone"),
+        ("a\u{34f}b\u{61c}c", "abc"),
         ("می\u{200c}خواهم", "می\u{200c}خواهم"),
         ("👩\u{200d}🎤", "👩\u{200d}🎤"),
     ] {
