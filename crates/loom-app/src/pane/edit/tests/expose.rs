@@ -1222,6 +1222,62 @@ fn the_hint_never_replaces_a_warning() {
     assert_eq!(status(&ui), "The device stopped");
 }
 
+/// A result that is spoken while the key is held, such as a save the
+/// player waited for, takes the line from the hint, and a screen reader
+/// hears it there (panels.md, Expose by drag, How a player finds it).
+#[test]
+fn a_spoken_result_takes_the_line_from_the_hint() {
+    let mut ui = open(&patch(false));
+    let (knob, label) = free_knob(&mut ui);
+    hold_for_hint(&mut ui, knob);
+    assert_eq!(status(&ui), format!("Drag to the panel to expose {label}"));
+    let mut listener = Listener::starts(&mut ui);
+    let _ = listener.hears(&mut ui);
+    // What a save the player waited for says.
+    ui.app_mut().alerts.announce("Saved");
+    let _ = ui.redraw();
+    assert_eq!(status(&ui), "Saved", "on the line");
+    assert_eq!(listener.hears(&mut ui), ["Saved"], "in the node, spoken");
+    assert_eq!(ui.runtime().cursor(), Some(Cursor::Grab), "the key is still held");
+}
+
+/// After a spoken result, the hint comes back when the pointer is held over
+/// another control, whose hint has new words.
+#[test]
+fn new_words_bring_the_hint_back() {
+    let mut ui = open(&patch(false));
+    let (knob, _) = free_knob(&mut ui);
+    hold_for_hint(&mut ui, knob);
+    ui.app_mut().alerts.announce("Saved");
+    let _ = ui.redraw();
+    assert_eq!(status(&ui), "Saved");
+    let other = exposed_knob(&mut ui, "Cutoff");
+    hold_for_hint(&mut ui, other);
+    assert_eq!(status(&ui), ALREADY, "the new words show");
+}
+
+/// After a spoken result, the same words do not bring the hint back: a
+/// move on the same control, and time passing, leave the result. Holding
+/// the key anew does.
+#[test]
+fn the_same_words_do_not_bring_the_hint_back() {
+    let mut ui = open(&patch(false));
+    let (knob, label) = free_knob(&mut ui);
+    hold_for_hint(&mut ui, knob);
+    ui.app_mut().alerts.announce("Saved");
+    let _ = ui.redraw();
+    let _ = ui.move_to(Point::new(knob.x + 1.0, knob.y));
+    let _ = ui.wake_after(loom_canvas::HINT_DELAY);
+    assert_eq!(status(&ui), "Saved", "the same words stay under the result");
+    let _ = ui.hold(Modifiers::NONE);
+    hold_for_hint(&mut ui, Point::new(knob.x + 1.0, knob.y));
+    assert_eq!(
+        status(&ui),
+        format!("Drag to the panel to expose {label}"),
+        "a new hold brings it back"
+    );
+}
+
 /// The words follow the patch while the key stays held: after a drop the
 /// knob is on the panel already, and after an Undo it can be exposed again,
 /// with no pointer move.

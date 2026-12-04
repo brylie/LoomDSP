@@ -23,9 +23,7 @@ impl App {
     /// so an Undo while the key is held never leaves old words.
     pub(crate) fn refresh_expose_hint(&mut self) {
         let words = self.expose_hint_words();
-        if self.alerts.expose_hint != words {
-            self.alerts.expose_hint = words;
-        }
+        self.alerts.set_expose_hint(words);
     }
 
     /// True when a drag with the key from `widgets` of tile `module` would
