@@ -705,10 +705,14 @@ pub fn check(step: &Step, forward: bool, controller: &Controller, hierarchy: &Hi
         return Err(no_room_text(step, forward, controller, hierarchy));
     }
     if commands_needed(step, forward, &swapped, hierarchy) > controller.free_commands() {
-        return Err("the audio engine is still busy with earlier edits. Try again".to_string());
+        return Err(BUSY.to_string());
     }
     Ok(needed)
 }
+
+/// Why an edit or a step of Undo that must be whole is refused, where the
+/// engine's queue has no room for all of it.
+pub(crate) const BUSY: &str = "the audio engine is still busy with earlier edits. Try again";
 
 /// The most commands one side of a step sends before it is committed: one for
 /// each value or range it changes in a module that stays, and one for all of

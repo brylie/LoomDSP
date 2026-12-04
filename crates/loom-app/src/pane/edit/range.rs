@@ -3,7 +3,7 @@
 
 use crate::App;
 use crate::param::{format, format_exact};
-use loom_core::{NotANumber, ParamSpec};
+use loom_core::{LoomError, NotANumber, ParamRange, ParamSpec};
 use loom_patch::data::name::shown;
 use loom_patch::{ItemRange, RangeChange, RangeRefusal};
 
@@ -166,19 +166,34 @@ impl App {
         let before = value(self);
         let mut words = None;
         if change.changed {
+            if self.session.retry_commit.is_some()
+                || self.commands_for(&change) > self.session.controller.free_commands()
+            {
+                self.alerts
+                    .warn(format!("Cannot change the range: {}", crate::undo::BUSY));
+                return Ok(());
+            }
             // What came before, such as an undo, says nothing here.
             let _ = tried.take_panel_notes();
             self.session.step_name = Some(format!("change range of {}", shown(name)));
             let mut done = false;
             words = self.words_of(|app| {
                 app.edit(|app| {
-                    let was = app.hold_range(&change);
+                    let was = match app.hold_range(&change) {
+                        Ok(was) => was,
+                        Err(e) => {
+                            app.alerts.warn(format!("Cannot change the range: {e}"));
+                            return;
+                        }
+                    };
                     done = app.change_hierarchy("change the range", |hierarchy, _| {
                         *hierarchy = tried;
                         Ok(())
                     });
                     if !done {
-                        app.give_back_range(&change, was);
+                        if let Some(was) = was {
+                            app.give_back_range(&change, was, before);
+                        }
                         return;
                     }
                     app.commit();
@@ -220,31 +235,40 @@ impl App {
         Ok(())
     }
 
+    /// The most commands a new range sends: the value in every stack copy,
+    /// once for the range and once for a new control range, and the commit.
+    fn commands_for(&self, change: &RangeChange) -> usize {
+        let copies = self.session.hierarchy.copies_of(change.item.module).len();
+        (1 + copies) * (1 + usize::from(change.control.is_some())) + 1
+    }
+
     /// Selects the control range that holds a new range, and gives back the
-    /// one there was.
-    fn hold_range(&mut self, change: &RangeChange) -> Option<loom_core::ParamRange> {
+    /// one there was. `None` where the one selected holds it.
+    fn hold_range(&mut self, change: &RangeChange) -> Result<Option<ParamRange>, LoomError> {
         let (module, index) = (change.item.module, change.item.index);
-        let control = change.control?;
-        let node = self.session.controller.graph().node(module)?;
-        let (was, partner) = (node.range(index), node.descriptor.range_partner(index));
-        if let Err(e) = self.session.controller.set_range(module, index, control) {
-            self.alerts.warn(e.to_string());
-            return None;
-        }
+        let Some(control) = change.control else {
+            return Ok(None);
+        };
+        let node = self.session.controller.graph().node(module);
+        let was = node.and_then(|node| node.range(index));
+        let partner = node.and_then(|node| node.descriptor.range_partner(index));
+        self.session.controller.set_range(module, index, control)?;
         for index in [Some(index), partner].into_iter().flatten() {
             self.session.edits.touch(module.0, index);
         }
-        was
+        Ok(was)
     }
 
-    /// Selects the control range `was` again, after a refused change.
-    fn give_back_range(&mut self, change: &RangeChange, was: Option<loom_core::ParamRange>) {
-        if let Some(was) = was
-            && let Err(e) = self
-                .session
-                .controller
-                .set_range(change.item.module, change.item.index, was)
-        {
+    /// Selects the control range `was` again, with the value there was, after
+    /// a refused change.
+    fn give_back_range(&mut self, change: &RangeChange, was: ParamRange, value: Option<f32>) {
+        let (module, index) = (change.item.module, change.item.index);
+        let controller = &mut self.session.controller;
+        let back = controller.set_range(module, index, was).and_then(|()| {
+            let value = value.map(|value| controller.set_param(module, index, value));
+            value.transpose().map(|_| ())
+        });
+        if let Err(e) = back {
             self.alerts.warn(e.to_string());
         }
     }

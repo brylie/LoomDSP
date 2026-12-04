@@ -566,6 +566,197 @@ fn a_range_clears_an_outer_one() {
     assert_eq!((outer(&ui), range(&ui, "Attack")), (Some((1.0, 2.0)), None));
 }
 
+/// A voice of three copies, with a Multiply's gain on its surface.
+const GAINS: &str = r#"Patch(
+    version: 1,
+    metadata: Metadata(name: "Gains"),
+    subpatches: {
+        "voice": SubPatch(
+            metadata: Metadata(name: "Voice"), mode: Stack, copies: 3,
+            modules: [
+                PatchModule(id: 1, kind: "loom.math.mul@1"),
+                PatchModule(id: 2, kind: "loom.struct.output@1"),
+            ],
+            cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
+            exposed: [Exposed(name: "Amount", module: 1, param: "gain")],
+        ),
+    },
+    modules: [
+        PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), params: {"Amount": -0.5}),
+        PatchModule(id: 2, kind: "loom.io.audio-out@1"),
+    ],
+    cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
+)"#;
+
+/// The panel of [`GAINS`]'s voice in Edit, with the Amount picked, and a MIDI
+/// control on it when `mapped`.
+fn gains(mapped: bool) -> Ui {
+    let mut ui = open(GAINS);
+    go_inside(&mut ui, 1);
+    turn_on(&mut ui);
+    pick(&mut ui, "Amount, knob");
+    if mapped {
+        let item = item(&ui, "Amount");
+        let control = loom_core::MidiControl {
+            channel: 0,
+            controller: 20,
+        };
+        let app = ui.app_mut();
+        app.session
+            .controller
+            .map_midi(control, item.module, item.index)
+            .unwrap();
+        app.commit();
+    }
+    ui.app_mut().process(64);
+    ui
+}
+
+/// The item called `name` on the panel shown.
+fn item(ui: &Ui, name: &str) -> loom_patch::ItemRange {
+    let session = &ui.app().session;
+    let item = session
+        .hierarchy
+        .item_range(session.controller.graph(), &session.level, name);
+    item.expect("an item with a range")
+}
+
+/// What a range edit changes of the item `name`: its range, and the control
+/// range and the value of its parameter in every stack copy, and of the other
+/// one of its range widget.
+#[derive(Debug, Clone, PartialEq)]
+struct Held {
+    range: Option<(f32, f32)>,
+    controls: Vec<(f32, f32)>,
+    values: Vec<f32>,
+}
+
+/// What [`Held`] says of the item `name` now.
+fn held(ui: &Ui, name: &str) -> Held {
+    let item = item(ui, name);
+    let session = &ui.app().session;
+    let copies = session.hierarchy.copies_of(item.module).iter().map(|(copy, _)| *copy);
+    let nodes: Vec<_> = std::iter::once(item.module)
+        .chain(copies)
+        .map(|id| session.controller.graph().node(id).expect("a copy"))
+        .collect();
+    let partner = nodes[0].descriptor.range_partner(item.index);
+    let of = nodes.iter().flat_map(|node| {
+        [Some(item.index), partner]
+            .into_iter()
+            .flatten()
+            .map(move |at| (node, at))
+    });
+    let control = |(node, at): (&&loom_core::Node, usize)| {
+        let range = node.range(at).expect("a control range");
+        (range.min, range.max)
+    };
+    Held {
+        range: item.range,
+        controls: of.clone().map(control).collect(),
+        values: of.map(|(node, at)| node.params[at]).collect(),
+    }
+}
+
+/// The steps that Undo has.
+fn undo_step(ui: &Ui) -> Option<String> {
+    ui.app()
+        .session
+        .edits
+        .history
+        .undo_step()
+        .map(|step| step.name().to_string())
+}
+
+/// A range that the control range does not hold selects one that does, in
+/// every copy of a stack, in the step of the range and the value it moves.
+/// So it is with a MIDI control on it.
+#[test]
+fn a_range_selects_a_control_range() {
+    for mapped in [false, true] {
+        let mut ui = gains(mapped);
+        let before = held(&ui, "Amount");
+        assert_eq!(before.controls, [(-1.0, 1.0); 3]);
+        let first = undo_step(&ui);
+        let id = field(&ui, Row::High);
+        ui.a11y_set_value(&id, "4");
+        let wide = held(&ui, "Amount");
+        assert_eq!(wide.range, Some((-10.0, 4.0)));
+        assert_eq!(wide.controls, [(-10.0, 10.0); 3]);
+        let id = field(&ui, Row::Low);
+        ui.a11y_set_value(&id, "2");
+        let after = held(&ui, "Amount");
+        assert_eq!(after.range, Some((2.0, 4.0)), "{mapped}");
+        assert_eq!(after.values, [2.0; 3], "{mapped}");
+        ui.send(Message::Undo);
+        assert_eq!(held(&ui, "Amount"), wide, "{mapped}");
+        ui.send(Message::Undo);
+        assert_eq!(held(&ui, "Amount"), before, "{mapped}");
+        assert_eq!(undo_step(&ui), first);
+        ui.send(Message::Redo);
+        assert_eq!(held(&ui, "Amount"), wide, "{mapped}");
+        ui.send(Message::Redo);
+        assert_eq!(held(&ui, "Amount"), after, "{mapped}");
+    }
+}
+
+/// So it is in one edit, and on a range widget both parameters have it.
+#[test]
+fn a_range_selects_the_control_range_of_a_range_widget() {
+    let mut ui = open(CLAMP);
+    go_inside(&mut ui, 1);
+    turn_on(&mut ui);
+    pick(&mut ui, "Floor, knob");
+    let before = held(&ui, "Floor");
+    assert_eq!((before.controls.len(), before.range), (2, None));
+    assert_eq!(before.controls, [(-1.0, 1.0); 2]);
+    for (row, typed) in [(Row::Low, "2"), (Row::High, "4")] {
+        type_in(&mut ui, row, typed);
+    }
+    tap(&mut ui, Key::Enter, Modifiers::NONE);
+    let after = held(&ui, "Floor");
+    assert_eq!(after.range, Some((2.0, 4.0)));
+    assert_eq!(after.controls, [(-5.0, 5.0); 2]);
+    assert_eq!(after.values, [2.0, before.values[1]]);
+    ui.send(Message::Undo);
+    assert_eq!(held(&ui, "Floor"), before);
+    ui.send(Message::Redo);
+    assert_eq!(held(&ui, "Floor"), after);
+}
+
+/// A range that the engine's queue has no room for changes nothing: not the
+/// range, the control range, the value, or the steps. It is taken when there
+/// is room.
+#[test]
+fn a_range_with_no_room_in_the_queue_changes_nothing() {
+    let mut ui = gains(false);
+    let before = held(&ui, "Amount");
+    let first = undo_step(&ui);
+    // The range needs the value in three copies twice, and the commit.
+    for free in [0, 1, 6] {
+        ui.app_mut().process(64);
+        // A message would let the engine take what waits.
+        let app = ui.app_mut();
+        while app.session.controller.free_commands() > free {
+            app.session.controller.set_running(false).unwrap();
+        }
+        assert_eq!(app.take_range("Amount", "2", ""), Ok(()), "{free}");
+        assert_eq!(
+            ui.app().alerts.status(),
+            "Cannot change the range: the audio engine is still busy with earlier edits. Try again",
+            "{free}"
+        );
+        assert_eq!(held(&ui, "Amount"), before, "{free}");
+        assert_eq!(undo_step(&ui), first, "{free}");
+        assert!(ui.app().session.retry_commit.is_none(), "{free}");
+    }
+    ui.app_mut().process(64);
+    let id = field(&ui, Row::Low);
+    ui.a11y_set_value(&id, "2");
+    let after = held(&ui, "Amount");
+    assert_eq!((after.range, after.values), (Some((2.0, 10.0)), vec![2.0; 3]));
+}
+
 /// Two levels around the Low of a Clamp, whose High is not exposed. Both have
 /// the seven control ranges of Multiply, and share the one selected.
 const CLAMP: &str = r#"Patch(
