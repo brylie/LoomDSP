@@ -78,7 +78,7 @@ A file holds no mark that says how long its frames are, so the player says it. T
 
 - **The default** is One cycle for a file shorter than 2,048 samples, and 2,048 for any other.
 - **Only choices that hold at least one frame** of the file are in the list. One cycle is in the list for a file of 2 to 65,536 samples.
-- **A change** builds the table again from the original, and is one undo step: **set frame length of Wavetable**. *Why:* a wrong length plays an octave off, or a sub-octave, with nothing to warn. The player can hear that and fix it in one step.
+- **A change** builds the table again from the original, and is one undo step: **change frame length of Wavetable**. *Why:* a wrong length plays an octave off, or a sub-octave, with nothing to warn. The player can hear that and fix it in one step.
 - **The patch stores the length with the file:** `Buffer(file: "Song.audio/a-6-table.1.flac", frame_length: Some(1024))`. Loading uses that length, not one that the slot declares. When the patch names no length, it is 2,048. A length outside 2 to 65,536, or longer than the file, makes it a file that [cannot be read](module-data.md#the-look): the slot plays Basic, and its row says `Could not read`.
 - **The original is kept as it was loaded** ([ADR-0060](../adr/0060-loaded-audio-keeps-its-original.md)). Only the levels are made at 2,048 (rule 4).
 
@@ -90,15 +90,16 @@ A file holds no mark that says how long its frames are, so the player says it. T
 | A built-in table | `Harmonics, 64 frames` |
 | A file | `64 frames of 2,048, mono`, and the Frame length list |
 | A file whose levels are being built | `Building 64 frames` |
+| A built-in table this build does not know | `Unknown table "wobble": plays Basic` |
 
-- **A Table select list** offers Basic, Harmonics, and Pulse width. While a file is loaded, its first entry is `From file`. Choosing a built-in table replaces the file, and is one undo step: **choose table Harmonics for Wavetable**. *Why a list:* a player picks one of a few named tables ([select lists](panel-widgets.md#select-list)).
+- **A Table select list** offers Basic, Harmonics, and Pulse width. While a file is loaded, its first entry is `From file`. Choosing a built-in table replaces the file, and is one undo step: **change table of Wavetable**, in the phrasing of the other steps ([undo](undo.md)). *Why a list:* a player picks one of a few named tables ([select lists](panel-widgets.md#select-list)).
 - **The Load audio file button** works as for any buffer slot.
 
 ### In the patch file
 
 - A slot with Basic is at its default, and is not written.
 - A slot with another built-in table writes its name, and no file: `"table": Buffer(builtin: "harmonics")`. The names are `basic`, `harmonics`, and `pulse_width`. They are IDs, as a module's are.
-- A name that this build does not know keeps its text, as [data this build does not know](module-data.md#in-the-patch-file) does, and the slot plays Basic.
+- A name that this build does not know keeps its text, as [data this build does not know](module-data.md#in-the-patch-file) does, and the slot plays Basic. Its row says `Unknown table "wobble": plays Basic`, and choosing a table or loading a file replaces it.
 
 ## Rules
 
@@ -159,7 +160,7 @@ A file holds no mark that says how long its frames are, so the player says it. T
     | Harmonics, frame j | `Σ h = 1 to j+1 sin(2πhp) / h` |
     | Pulse width, frame j | `w = 1/2 - j × (1/2 - 1/32) / 63`; `Σ h (2(1 - cos 2πhw) / (πh)) sin 2πhp + (2 sin(2πhw) / (πh)) cos 2πhp` |
 
-22. **Basic is made when the app starts.** Harmonics and Pulse width are made the first time a slot names them, as a loaded table is (rule 13). *Why:* an empty slot must play at once, and the other two take about 13 MB that most patches never use.
+22. **Basic is made when the app starts.** Harmonics and Pulse width are made the first time a slot names them, as a loaded table is (rule 13): off the audio thread, and once for the app, so they count against memory once (rule 27). A host that does not run in real time makes every built-in table that the patch names before the first block (rule 15). *Why:* an empty slot must play at once, and the other two take about 13 MB that most patches never use.
 
 ### Output
 
@@ -213,7 +214,7 @@ A step is the part of a cycle that the phase moves in one sample. Aliasing is th
 - [ ] **A render** with a loaded table gives the same bits however long the build takes (`loom render`, twice, with the build slowed in one run).
 - [ ] **Memory:** a table of 256 frames of 2,048 counts 2.1 MB for its original and 23.2 MB for its levels. One of 256 frames of 1,024 counts 1.05 MB and 25.3 MB. Audio that would pass the limit for originals is refused when it is added, with the words for memory.
 - [ ] **Frame length:** a file of 1,500 samples loads as One cycle, and its list offers One cycle, 256, 512, and 1,024. A file of 64 × 1,024 samples loads as 32 frames of 2,048. Choosing 1,024 gives 64 frames, as one undo step, and the patch writes `frame_length: Some(1024)`.
-- [ ] **The patch file:** Basic is not written; Harmonics writes `Buffer(builtin: "harmonics")`; an unknown name keeps its text and plays Basic.
+- [ ] **The patch file:** Basic is not written; Harmonics writes `Buffer(builtin: "harmonics")`; an unknown name keeps its text, plays Basic, and its row says so.
 - [ ] **The LFO:** shape 5 shows Position and the frames view, and the other shapes hide them. `out90` reads a quarter cycle ahead. Synced to the bar phase, it follows the transport.
 
 ## Out of scope

@@ -65,6 +65,7 @@ A step is named by a verb and what it acted on, in the same words the user sees 
 | MIDI mapping | **learn CC 74**, **remove MIDI mapping**, **move MIDI mapping**, **change MIDI mapping** |
 | Cut, paste, duplicate | **cut Filter**, **paste 3 modules**, **duplicate Filter** ([copy, paste, and duplicate](clipboard.md)) |
 | Load audio into a slot of a module | **load audio file into Wavetable** ([module data](module-data.md#loading-audio-into-a-slot)) |
+| Choose a wavetable, or its frame length | **change table of Wavetable**, **change frame length of Wavetable** ([wavetables](wavetables.md#in-the-inspector)) |
 | Change a curve, a pattern, or notes of a module | **change Envelope Shape**, with the slot's label ([module data](module-data.md#undo)) |
 | Paste a slot | **paste Filter** for a slot named Filter |
 | Edit a sub-patch's authors | **edit sub-patch authors** |
