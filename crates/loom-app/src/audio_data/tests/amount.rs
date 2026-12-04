@@ -107,3 +107,21 @@ fn a_screen_reader_hears_the_amount() {
         ("Patch audio: 0.1 MB of 10 MB".to_string(), Some(what.to_string()))
     );
 }
+
+/// The line follows what is known of a file, not only edits: when a file's size
+/// becomes known with no change to the patch, as a save or an encoding learns it,
+/// the line says it after the next message.
+#[test]
+fn the_line_follows_what_is_known_of_a_file() {
+    let dir = TempDir::new("amount-known");
+    let (mut app, module) = app_with_module();
+    load(&mut app, module, 0, &kick(&dir));
+    let before = patch_line(&app);
+    let audio = buffer(&app, module, 0).unwrap();
+    let bytes = loom_host_desktop::audio_folder::Encoded::from(vec![0; 2_500_000]);
+    app.session.audio.store.encoded().put(audio.source(), Arc::new(bytes));
+    let _ = app.send(AppMessage::Tick);
+    assert_ne!(patch_line(&app), before);
+    assert_eq!(patch_line(&app).as_deref(), Some("Audio: 2.5 MB of 10 MB"));
+    assert_eq!(patch_line(&app), Some(format!("Audio: {}", counted(&app))));
+}

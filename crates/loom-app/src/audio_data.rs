@@ -210,9 +210,9 @@ pub(crate) struct Audio {
     silent: HashSet<(ModuleId, usize)>,
     /// What was counted last.
     counted: Option<Counted>,
-    /// The state of the patch, and the bytes of its audio files then, for the
-    /// amount line (module-data.md, Limits).
-    amount: Option<((u64, u64, u64), u64)>,
+    /// The audio of the patch, and the bytes of its files, for the amount line
+    /// (module-data.md, Limits).
+    amount: Option<(Audible, u64)>,
     /// How often the audio was counted, for tests.
     #[cfg(test)]
     counts: usize,
@@ -578,31 +578,46 @@ impl App {
 
     /// The patch's audio files against their limit, as `3 MB of 10 MB`: in steps
     /// of 0.1 MB, rounded up, and the limit in whole MB. With the bytes of the files.
-    /// As of the last message.
+    /// As of the last message, or counted now before the first.
     pub(crate) fn audio_amount(&self) -> (u64, String) {
-        let files = self.session.audio.amount.map_or(0, |(_, files)| files);
+        let files = match &self.session.audio.amount {
+            Some((_, files)) => *files,
+            None => self.audio_files(&self.audible()),
+        };
         let limit = self.session.audio.store.limits.files;
         (files, format!("{} of {}", amount_text(files), size_text(limit)))
     }
 
-    /// Counts the bytes of the patch's audio files when the patch changed, for the
-    /// amount line. It uses the last count when that is of the same audio, and counts
-    /// with nothing else, so a job that runs leaves it current.
+    /// Counts the bytes of the patch's audio files for the amount line, when its
+    /// places changed. A place holds the size of its file, so what a save or an
+    /// encoding learns of a file counts too, with no edit. It uses the last count
+    /// when that is of the same audio, and counts with nothing else, so a job that
+    /// runs leaves it current.
     fn keep_audio_amount(&mut self) {
-        let controller = &self.session.controller;
-        let state = (self.generation, controller.revision(), controller.data_revision());
-        if self.session.audio.amount.is_some_and(|(seen, _)| seen == state) {
+        let audible = self.audible();
+        if self
+            .session
+            .audio
+            .amount
+            .as_ref()
+            .is_some_and(|(seen, _)| *seen == audible)
+        {
             return;
         }
-        let audible = self.audible();
+        let files = self.audio_files(&audible);
+        self.session.audio.amount = Some((audible, files));
+    }
+
+    /// The bytes of the files of `audible`: from the last count when that is of the
+    /// same audio, and counted otherwise.
+    fn audio_files(&self, audible: &Audible) -> u64 {
         let limits = self.session.audio.store.limits;
         let known = self.session.audio.counted.as_ref();
-        let files = match known.filter(|known| known.audible == audible && known.limits == limits) {
+        match known.filter(|known| known.audible == *audible && known.limits == limits) {
             Some(known) => known.count.amounts.files,
             None if audible.places.is_empty() => 0,
-            None => Count::of(audible.places, &limits).amounts.files,
-        };
-        self.session.audio.amount = Some((state, files));
+            None => Count::of(audible.places.clone(), &limits).amounts.files,
+        }
     }
 
     /// The audio that this build plays, with its places as [`AudioStore::places`] has
