@@ -286,7 +286,7 @@ impl App {
                 self.set_midi_options(module, index, options);
                 return;
             }
-            Some((_, Err(reason))) => reason.to_string(),
+            Some((options, Err(reason))) => midi_range_reason(&options, reason),
             None => "Not a number".to_string(),
         };
         self.session.learn.set_range_draft(Some(learn::RangeDraft {
@@ -681,8 +681,15 @@ impl App {
         self.submit_midi_range(module, index);
         if let Some(draft) = self.session.learn.range_draft(param).cloned() {
             self.session.learn.set_range_draft(None);
-            let reason = draft.error.unwrap_or_else(|| "not a range".to_string());
-            self.alerts.warn(format!("The MIDI range was not changed: {reason}"));
+            let reason = draft.error.unwrap_or_else(|| "Not a range".to_string());
+            let reason = reason.trim_end_matches('.');
+            let graph = self.session.controller.graph();
+            let stays = graph.midi_mapping_of(ModuleId(module), index).map(|(_, mapping)| {
+                let options = mapping.options;
+                format!(" The range stays {} to {}.", options.low, options.high)
+            });
+            let stays = stays.unwrap_or_default();
+            self.alerts.warn(format!("{reason}.{stays}"));
         }
     }
 
@@ -884,6 +891,19 @@ impl App {
             Err(e) => self.alerts.warn(e.to_string()),
         }
         self.refresh_values();
+    }
+}
+
+/// Why the range of `options` is refused, in the words of a panel's Low and
+/// High where it has them, else `reason`.
+fn midi_range_reason(options: &MidiMappingOptions, reason: &str) -> String {
+    let inside = |end: f32| (0.0..=1.0).contains(&end);
+    if !inside(options.low) || !inside(options.high) {
+        "Low and High must be from 0 to 1.".to_string()
+    } else if options.low >= options.high {
+        "Low must be below High.".to_string()
+    } else {
+        reason.to_string()
     }
 }
 

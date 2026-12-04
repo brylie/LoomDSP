@@ -530,10 +530,9 @@ fn a_midi_range_draft_lives_only_in_the_pair_of_fields() {
     ui.tap(Key::Tab, none);
     assert!(!ui.app().session.learn.has_range_draft());
     assert_eq!(range(&ui), (0.2, 0.8), "the last good range stays");
-    assert!(
-        ui.app().alerts.status().contains("not changed"),
-        "{}",
-        ui.app().alerts.status()
+    assert_eq!(
+        ui.app().alerts.status(),
+        "Low must be below High. The range stays 0.2 to 0.8."
     );
 
     ui.send(Message::Inspector(crate::inspector::Message::SelectModule(module)));
@@ -609,10 +608,7 @@ fn mapping_options_rows_open_and_edit() {
         index: 0,
     }));
     ui.redraw();
-    assert!(
-        ui.text("Warning: the low end of its range must be below the high end")
-            .is_some()
-    );
+    assert!(ui.text("Warning: Low must be below High.").is_some());
     let options = |ui: &Ui| {
         ui.app()
             .session
@@ -695,6 +691,54 @@ fn mapping_options_rows_open_and_edit() {
     }));
     ui.redraw();
     assert!(ui.text("Encoding").is_none());
+}
+
+/// A range of a mapping that does not pass goes as its pair is left, and the
+/// line says why and what stays (midi-learn.md).
+#[test]
+fn leaving_a_refused_midi_range_says_what_stays() {
+    use crate::learn::Message as Learn;
+    for (low, high, why) in [
+        ("0.8", "0.2", "Low must be below High."),
+        ("0.5", "2", "Low and High must be from 0 to 1."),
+        ("nan", "0.2", "Low and High must be from 0 to 1."),
+        ("x", "0.2", "Not a number."),
+    ] {
+        let mut ui = Ui::open("subtractive.ron");
+        let id = loom_core::ModuleId(4);
+        let control = loom_core::MidiControl {
+            channel: 0,
+            controller: 21,
+        };
+        ui.app_mut().session.controller.map_midi(control, id, 0).unwrap();
+        ui.app_mut().commit();
+        ui.send(Message::Inspector(crate::inspector::Message::SelectModule(4)));
+        let options = loom_core::MidiMappingOptions {
+            low: 0.2,
+            high: 0.8,
+            ..loom_core::MidiMappingOptions::DEFAULT
+        };
+        ui.send(Message::Learn(Learn::MidiOptions {
+            module: 4,
+            index: 0,
+            options,
+        }));
+        ui.send(Message::Learn(Learn::MidiOptionsRows { module: 4, index: 0 }));
+        ui.send(Message::Learn(Learn::MidiRangeText {
+            module: 4,
+            index: 0,
+            low: low.to_string(),
+            high: high.to_string(),
+        }));
+        ui.send(Message::Learn(Learn::MidiOptionsRows { module: 4, index: 0 }));
+        assert_eq!(
+            ui.app().ui_snapshot().status,
+            format!("{why} The range stays 0.2 to 0.8.")
+        );
+        let graph = ui.app().session.controller.graph();
+        let (_, mapping) = graph.midi_mapping_of(id, 0).expect("a mapping");
+        assert_eq!((mapping.options.low, mapping.options.high), (0.2, 0.8));
+    }
 }
 
 /// Adds a module of `kind`, selects it, and draws the inspector.
