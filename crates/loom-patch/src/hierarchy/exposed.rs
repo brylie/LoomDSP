@@ -188,11 +188,15 @@ impl Hierarchy {
 
     /// The range a surface control for `exposed` spans: the overlap of
     /// every level's range on the way in, or `None` when no level narrows
-    /// it. Clamping to each range in turn (as [`Hierarchy::exposed_value`]
-    /// does) gives the same value as clamping to the overlap, so the
-    /// control and the saved value agree. Ranges that do not overlap, as
-    /// another part in a slot can leave them, give the innermost one,
-    /// because its clamp is applied last.
+    /// it. Where the ranges overlap, clamping to each in turn (as
+    /// [`Hierarchy::exposed_value`] does) gives the same value as clamping
+    /// to the overlap, so the control and the saved value agree. Ranges
+    /// that do not overlap, as another part in a slot can leave them, give
+    /// the innermost one. A value clamped in turn then lands on the end of
+    /// the innermost range nearest the outer ones, which clamping to this
+    /// span alone does not give: 400 through 1000 to 3000, then 200 to 800,
+    /// is 800. So a value to set is clamped with `clamp_through`, never to
+    /// this span.
     pub fn exposed_range(&self, instance: &ModulePath, exposed: &Exposed) -> Option<(f32, f32)> {
         fold_ranges(self.range_chain(instance, exposed))
     }
