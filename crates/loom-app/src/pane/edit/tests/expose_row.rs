@@ -410,6 +410,80 @@ fn with_random_and_meter() -> String {
     )
 }
 
+/// A drag of the row of one value of a range exposes that value alone,
+/// as the row's own Expose button does: Low lands on the panel, High does
+/// not.
+#[test]
+fn a_range_rows_drag_exposes_its_one_value() {
+    let mut ui = open(&with_random_and_meter());
+    select(&mut ui, RANDOM);
+    let Inspector::Module(rows) = ui.app().inspector_model() else {
+        panic!("a module's rows")
+    };
+    let low = (rows.params.iter())
+        .find(|p| p.label == "Low")
+        .map(|p| ids::part(&p.ui, ids::LABEL))
+        .expect("the Low row");
+    let from = centre(&mut ui, &low);
+    let to = in_pane(&mut ui, (1.0, 1.0));
+    row_drag(&mut ui, from, to);
+    assert!(on_panel(&ui, "Low").is_some(), "Low is on the panel");
+    assert_eq!(on_panel(&ui, "High"), None, "High is not");
+}
+
+/// A patch with a slot, 9, filled with a ladder filter, at the top level.
+const WITH_SLOT: &str = r#"Patch(
+    version: 1,
+    modules: [
+        PatchModule(id: 1, kind: "loom.osc.noise@1"),
+        PatchModule(id: 2, kind: "loom.filter.ladder@1"),
+        PatchModule(id: 3, kind: "loom.io.audio-out@1"),
+        PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(2)))),
+    ],
+    cables: [
+        PatchCable(from: (1, "out"), to: (9, "in")),
+        PatchCable(from: (9, "out"), to: (3, "in")),
+    ],
+)"#;
+
+/// On a module's, a slot's, and a sub-patch tile's inspector, every row
+/// label whose Expose button is on and whose item is not exposed yet has a
+/// drag that would expose it: the label and the button never disagree.
+#[test]
+fn every_label_with_an_expose_button_drags_its_item() {
+    let cases: [(String, u32, &str); 4] = [
+        (patch(false), BUTTON, "module"),
+        (with_random_and_meter(), RANDOM, "module"),
+        (WITH_SLOT.to_string(), 9, "slot"),
+        (patch(false), 1, "sub-patch"),
+    ];
+    for (text, module, kind) in cases {
+        let mut ui = open(&text);
+        select(&mut ui, module);
+        let mut model = ui.app().inspector_model();
+        let shown = match &model {
+            Inspector::Module(_) => "module",
+            Inspector::Slot(_) => "slot",
+            Inspector::SubPatch(_) => "sub-patch",
+            _ => "other",
+        };
+        assert_eq!(shown, kind, "tile {module}");
+        let free: Vec<_> = (crate::pane::edit::expose::labels(&mut model).into_iter())
+            .filter_map(|label| label.exposure.cloned())
+            .filter(|row| row.name.is_none() && row.off.is_none())
+            .collect();
+        assert!(!free.is_empty(), "the {kind} {module} has a free row");
+        for row in free {
+            let wanted = ui.app().row_wanted(&row);
+            assert!(
+                matches!(wanted, crate::pane::edit::expose::Wanted::Expose { .. }),
+                "the {kind} {module}, row {}: {wanted:?}",
+                row.index
+            );
+        }
+    }
+}
+
 /// Goes by Tab or Shift+Tab to the button `id` in the inspector, then
 /// presses Enter on it. The walk stays in the inspector: from outside it,
 /// Shift+Tab goes in from the Panel button after it, since a Tab through

@@ -32,9 +32,9 @@ mod row;
 pub(crate) use hint::EXPOSE_TIP;
 use marks::Shown;
 pub(crate) use marks::{DropMarks, paint_drop};
-#[cfg(test)]
-pub(crate) use row::CANNOT_DISPLAY;
 pub(crate) use row::ROW_TIP;
+#[cfg(test)]
+pub(crate) use row::{CANNOT_DISPLAY, labels};
 
 /// Said once a drag begins from a control with nowhere to go on the
 /// surface the pane shows.
