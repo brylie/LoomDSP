@@ -87,7 +87,7 @@ A file holds no mark that says how long its frames are, so the player says it. T
 | 256, 512, 1,024, 2,048, 4,096 | That many samples. The table plays the whole frames that fit, up to 256 of them. |
 
 - **The default** is One cycle when the file is shorter than 2,048 samples, or when it is not a whole number of frames of 2,048 and is at most 65,536 samples long. Otherwise it is 2,048. *Why:* a single cycle of 3,000 samples must not be cut into a frame whose end does not meet its start, and a table of 64 frames of 1,024 is also a whole number of frames of 2,048.
-- **The list** keeps the order of the table above, and offers only the choices that hold at least one frame of the file. A power of two that is the file's whole length is not offered, as One cycle is the same table. A patch that states the file's whole length shows One cycle.
+- **The list** keeps the order of the table above, and offers only the choices that hold at least one frame of the file. A power of two that is the file's whole length is not offered, as One cycle is the same table. A file whose frame length is its whole length shows One cycle, also a file of exactly 2,048 samples at the default.
 - **The original is kept whole,** up to 256 frames of 4,096 (1,048,576 samples), or the whole file for One cycle. It is counted and saved whole. Only the build of the levels cuts it to whole frames. *Why:* a later change of frame length needs the samples that the first length did not use, and the file it came from may be gone.
 - **A change** builds the levels again from the original, and is one undo step: **change frame length of Wavetable**. *Why:* a wrong length plays an octave off, or a sub-octave, with nothing to warn. The player can hear that and fix it in one step.
 
@@ -102,7 +102,7 @@ The Table row's words, which are also the slot node's value for a screen reader:
 | A file | `64 frames of 2,048, mono` |
 | A file whose levels are being built | `Building 64 frames` |
 | A file being read | `Loading`, as for [any slot](module-data.md#loading-audio-into-a-slot) |
-| A file that is missing, cannot be read, or has no room in memory | `Missing: a-6-table.1.flac`, `Could not read: a-6-table.1.flac` with its reason, or `Not loaded: a-6-table.1.flac`, as for any slot. The slot plays its default, Basic |
+| A file that is missing, cannot be read, or has no room in memory | `Missing: a-6-table.1.flac`, `Could not read: a-6-table.1.flac` with its reason, or `Not loaded: a-6-table.1.flac`, as for any slot. Reasons are such as `its frame length, 1,024, is longer than the file` and `its frame length, 300, is not one that this version reads`. The slot plays its default, Basic |
 | A built-in table this build does not know | `Unknown table "wobble": plays Basic` |
 
 - **The Table list** is a [select list](panel-widgets.md#select-list) with a fixed order: Basic, Harmonics, Pulse width, and last `From file`, which is in the list only while a file is loaded. `From file` is that label, not the file's name.
@@ -113,15 +113,17 @@ The Table row's words, which are also the slot node's value for a screen reader:
 
 | When | The status bar says | As |
 |---|---|---|
-| A file was loaded | `Loaded "pad.wav" into "Table": 32 frames of 2,048. Change Frame length if it sounds wrong.` | Spoken info |
+| A file was loaded | `Loaded "pad.wav" into "Table": 32 frames of 2,048. Change Frame length if it sounds wrong.` With One cycle: `Loaded "cycle.wav" into "Table": One cycle: 1 frame of 600. Change Frame length if it sounds wrong.` | Spoken info |
 | A file was loaded, and its end is not a whole frame | The same, then ` The last 952 samples are not played.` | Spoken info |
-| A build after a change of frame length or of table takes more than 250 ms | `Building the table of Wavetable`, then `Built the table of Wavetable` | Spoken info |
+| A build after a change of frame length or of table takes more than 250 ms | `Building "Table"`, then `Built "Table"` | Spoken info |
 | A stated frame length cannot be read | `Could not read "Song.audio/a-6-table.1.flac": its frame length, 1,024, is longer than the file. "Table" plays Basic.` | Warning |
-| A table would pass the memory limit | `Cannot change frame length: its levels need about 30 MB, and the patch's audio would need more than 1 GB of memory`. Each way in has its own start, such as `Could not load "pad.wav":` or `Cannot change table:` | Warning |
+| A table would pass the memory limit | For a change to 256 frames of 1,024, whose levels take 25.3 MB: `Cannot change frame length: its levels need about 30 MB, and the patch's audio would need more than 1 GB of memory`. Each way in has its own start, such as `Could not load "pad.wav":` or `Cannot change table:` | Warning |
 | A patch names an unknown built-in table | `Wavetable "Table": this version does not know the table "wobble". It plays Basic, and saving keeps the name.` | Warning |
 
 - **A load** has no build message of its own. Its row says `Loading` while the file is read, then `Building 64 frames` while the levels are built. The status bar says `Loading "pad.wav"` through both, then the Loaded message.
-- **A build stopped** by New, Open, or Quit says nothing, as the patch it served is gone.
+- **A build stopped** by New, Open, or Quit says nothing, as the patch it served is gone. **A build that another edit replaces** says nothing either: `Built` follows only the latest build.
+- **The count of frames** reads `1 frame` for one, and `frames` for more. The load message names the frame length as the Frame length list shows it, so a file of exactly 2,048 samples loads as `One cycle: 1 frame of 2,048`.
+- **Status messages about the slot name it by its label,** as the load does: `"Table"`. Undo steps keep the convention of [undo](undo.md), named after the module: **change table of Wavetable**, which on an LFO reads **change table of LFO**.
 - A build of 250 ms or less says nothing. *Why:* the old table plays meanwhile, and two messages for a change the player just made are noise for a screen reader.
 - A change of the row's words is not announced. The status bar carries what must be heard.
 - Memory is rounded up to ten MB and says `about`, as in [module data](module-data.md#limits).
@@ -150,8 +152,12 @@ It follows [UI layer](ui-layer.md), section 7, and [panel widgets](panel-widgets
 
 - **`BufferSpec` has an option, `wavetable`.** A slot with it holds a wavetable: a frame length for each file, levels, and the built-in tables. A slot in frames without it keeps the rules of [module data](module-data.md#data-slots). The slot's own `frame_length` is the default length for a new file.
 - **The frame length is a field of the audio,** on `Buffer`. `Buffer::misfit` and `Buffer::plays_at` use it, not the slot's.
-- **The levels live on the buffer value that goes to the engine.** *Why:* they then travel to the audio thread, and come back to be freed, with the audio they belong to.
+- **In a wavetable slot, `misfit` refuses only** empty audio, more than 1 channel, more than 1,048,576 samples, and fewer samples than one frame. It does not ask for whole frames, as only the build of the levels cuts to whole frames. A slot in frames without the option keeps the check for whole frames.
+- **The levels sit in their own `Arc`.** They are paired with the table only in the value that goes to the engine, so they travel to the audio thread, and come back to be freed, with the table they belong to. Places that share a build share the levels' `Arc`.
+- **The graph, the history, the last copy, and the clipboard hold the table alone:** the original, or the name of a built-in table. *Why:* levels held there would take about 11 times the memory that [undo](module-data.md#undo) counts. An undo or a paste builds the levels again, with the old table playing meanwhile (rule 14), and counts them as audio coming in (rule 28).
+- **A chosen built-in table is a slot value of its own,** `SlotData::Builtin`, which holds the table's name. `PatchData::from_slot` writes it as `Buffer(builtin: ...)`, and Basic, the default, not at all.
 - **`DataDefault` has a variant for a built-in table.** The registry refuses it on a slot that has no `wavetable` option.
+- **The registry checks the `wavetable` option:** the slot is mono, and its `frame_length` is set, to a power of two from 256 to 4,096.
 - **The written buffer's `file` is optional,** with `builtin` beside it.
 
 ## Rules
@@ -201,6 +207,8 @@ It follows [UI layer](ui-layer.md), section 7, and [panel widgets](panel-widgets
 13. **Levels are built when a table loads or changes,** never in `process`. They are built off the UI thread, one table at a time, and can be stopped, as the conversion of audio is ([module data](module-data.md#another-sample-rate)). Places that name the same file, with the same frame length, share one build and its memory. The count still counts the levels once for each place, as it counts all audio ([one count](module-data.md#one-count)).
 14. **While a new table's levels are built, the old table plays,** or Basic when there was none. When the new table reaches the engine, the module holds its last output and ramps from it to the new table over 5 ms, sample by sample, as a cable change does ([live patching](live-patching.md), rule 9).
     - The module sees the change itself, from the identity of the table it is given. That state is cleared by `reset` and taken over by `copy_state_from`.
+    - The first table after `reset` is taken with no ramp, as nothing fades before the engine has played its first block (live patching, rule 9).
+    - A swap during a ramp starts a new ramp from the output at that sample.
     - The module never keeps the old table past the swap, which hands it back at once.
     - It reads 16 samples for each sample of each output, during the ramp too. The LFO holds and ramps `out` and `out90` each on its own.
     - *Why:* a swap at any phase steps the wave and clicks. This departs from the rule that converted audio is [silent until converted](module-data.md#another-sample-rate), because a wavetable always has a table to play.
@@ -228,7 +236,7 @@ It follows [UI layer](ui-layer.md), section 7, and [panel widgets](panel-widgets
     | Harmonics, frame j | `Σ h = 1 to j+1 (-1)^(h+1) sin(2πhp) / h` |
     | Pulse width, frame j | `w = 1/2 - j × (1/2 - 1/32) / 63`; `Σ h (2(1 - cos 2πhw) / (πh)) sin 2πhp + (2 sin(2πhw) / (πh)) cos 2πhp` |
 
-22. **Basic is made when the app starts.** Harmonics and Pulse width are made the first time a slot names them, off the audio thread and once for the app, so they count against memory once (rule 27). A host that does not run in real time makes them before the first block (rule 15). *Why:* an empty slot must play at once, and the other two take about 12.6 MB that most patches never use.
+22. **Basic is made when the app starts.** Harmonics and Pulse width are made the first time a slot plays them, off the audio thread and once for the app, so they count against memory once (rule 27). A host that does not run in real time makes them before the first block (rule 15). *Why:* an empty slot must play at once, and the other two take about 12.6 MB that most patches never use.
 
 ### Output
 
@@ -239,8 +247,8 @@ It follows [UI layer](ui-layer.md), section 7, and [panel widgets](panel-widgets
 ### Memory
 
 26. **The levels count with the memory of the originals** ([one count](module-data.md#one-count)): for each frame, 11.06 frames of 2,048 samples at 4 bytes each, or 12.06 when the frame is not 2,048 long. A full table of 256 frames of 2,048 takes 23.2 MB of levels beside its 2.1 MB original. *Why with the originals:* the levels do not depend on the engine's rate. Counted there, audio past the limit is refused when it is added ([ADR-0064](../adr/0064-audio-in-a-patch-has-hard-limits.md)), and every patch within the limits still plays whole.
-27. **A built-in table counts its levels once,** however many places play it, Basic too, at 12.06 frames of 2,048 for each frame, as it has no stored original: about 0.4 MB for Basic, and 6.3 MB each for Harmonics and Pulse width. It counts no file and no place.
-28. **Edits that grow the levels are counted before they change the patch,** and refused past the limit with the words above: a change of frame length, a Table choice, and the first module of a patch that names a built-in table ([adding past a limit](module-data.md#adding-past-a-limit)).
+27. **A built-in table counts its levels once,** however many places play it, at 12.06 frames of 2,048 for each frame, as it has no stored original: about 0.4 MB for Basic, and 6.3 MB each for Harmonics and Pulse width. It counts no file and no place. Basic counts once a patch has any wavetable slot, also an LFO on shapes 0 to 4, as it is small and an empty slot plays it.
+28. **Edits that grow the levels are counted before they change the patch,** and refused past the limit with the words above: a change of frame length, a Table choice, the first place of a patch that plays Harmonics or Pulse width, and the first wavetable slot of a patch, for Basic ([adding past a limit](module-data.md#adding-past-a-limit)). An undo, a redo, and a paste count the levels they build in the same way, by the rules for each way in.
 
 ## Determinism
 
@@ -285,7 +293,7 @@ A step is the part of a cycle that the phase moves in one sample. Aliasing is th
 - [ ] **Resizing:** a band-limited frame of 256, 512, 1,024, and 4,096 samples, and one of 600, brought to 2,048, holds the same harmonics within 1e-6. A frame of 256 with energy at harmonic 128, its Nyquist bin, has none there once resized (more than 140 dB below its RMS). A frame of 2 samples, `[1, -1]`, becomes silence, and `[1, 0]` its mean, 0.5.
 - [ ] **The FFT** equals a direct DFT within 1e-9 in `f64`, for every power of two from 2 to 65,536, and gives the same bits on two runs. The direct DFT of a band-limited wave sampled at 65,535 points matches the FFT of the same wave sampled at 65,536 within 1e-6 for harmonics 0 to 1,023.
 - [ ] **The built-in tables:** every frame has nothing at harmonic 1,024, the samples of its level 0 peak at 1 within 1e-6, and it rises through its middle at phase 0. More than 64 samples from its jumps and corners, each frame of Basic and of Pulse width is within 4e-3 of its shape, once scaled. The last frame of Harmonics rises, as Basic's ramp does. The mean of every Pulse width frame is below 1e-9.
-- [ ] **A swap:** the new table starts from the held last output and reaches the new table's output after 5 ms, with no step larger than the wave's own. While its levels are built, the old table plays. `reset` clears the ramp, and `copy_state_from` takes it over.
+- [ ] **A swap:** the new table starts from the held last output and reaches the new table's output after 5 ms, with no step larger than the wave's own. While its levels are built, the old table plays. `reset` clears the ramp, and `copy_state_from` takes it over. The first table after `reset` plays at once, with no ramp. A swap during a ramp starts a new ramp from the output at that sample.
 - [ ] **A render** with a loaded table, and one with Harmonics, gives the same bits however long the build takes (`loom render`, twice, with the build slowed in one run).
 
 ### Frame length and memory
@@ -294,22 +302,24 @@ A step is the part of a cycle that the phase moves in one sample. Aliasing is th
 - [ ] **The defaults and the list:** a file of 1,500 samples loads as One cycle, and its list offers One cycle, 256, 512, and 1,024. A file of 1,024 samples offers One cycle, 256, and 512, not 1,024. A file of 64 × 1,024 samples loads as 32 frames of 2,048. Choosing 1,024 gives 64 frames, as one undo step, and the patch writes `frame_length: Some(1024)`.
 - [ ] **Stated lengths:** for a file of 3,000 samples, 300 and 8,192 cannot be read, and neither can 4,096, which is longer than the file. 3,000 is read as One cycle. A file that cannot be read plays Basic, with the warning.
 - [ ] **Memory:** a table of 256 frames of 2,048 counts 2.1 MB for its original and 23.2 MB for its levels. One of 256 frames of 1,024 counts 1.05 MB and 25.3 MB. Harmonics counts 6.3 MB once, for two places.
-- [ ] **Refusals:** past the memory limit, a load, a change of frame length, a Table choice, and a paste of a module that names Harmonics are refused with the words above, and change nothing.
+- [ ] **Refusals:** past the memory limit, a load, a change of frame length, a Table choice, and a paste of a module that plays Harmonics are refused with the words above, and change nothing. A patch with one LFO on shape 0 counts Basic, 0.4 MB.
 
 ### Patch file and inspector
 
 - [ ] **The patch file:** Basic is not written; Harmonics writes `Buffer(builtin: "harmonics")`; an unknown name keeps its text, plays Basic, and says so on the row and in the status bar; an entry with both `file` and `builtin`, or neither, is kept as text and plays Basic.
-- [ ] **The registry** refuses a built-in default on a slot that has no `wavetable` option.
+- [ ] **The registry** refuses a built-in default on a slot that has no `wavetable` option, and a `wavetable` option on a stereo slot, on a slot with no `frame_length`, and with a `frame_length` of 300 or of 8,192.
+- [ ] **`misfit` in a wavetable slot** takes a file of 3,000 samples at 256, and refuses empty audio, stereo audio, 1,048,577 samples, and 200 samples at 256. A slot in frames without the option still refuses 3,000 samples at 256.
+- [ ] **Undo memory:** after Table choices that replace ten full tables loaded from files, the history holds their originals and no levels, and stays within its 256 MB. Undo builds the levels again, with the old table playing meanwhile.
 - [ ] **The row's words** are as in the table above, for each state, and each is the slot node's value for a screen reader.
 - [ ] **The Table list** keeps its order, and has `From file` only while a file is loaded. Choosing Harmonics over a file, then undo, brings the file back.
-- [ ] **The words:** a load names the chosen length and the samples not played; a build of 250 ms or less says nothing; a longer build says its two messages; each failure is a warning.
+- [ ] **The words:** a load names the chosen length and the samples not played, and a file of 2,048 samples says `One cycle: 1 frame of 2,048`; a build of 250 ms or less says nothing; a longer build says its two messages; a build that a second change of frame length replaces says nothing, and only the second says `Built "Table"`; each failure is a warning.
 - [ ] **The LFO:** shape 5 shows Position, the frames view, and the Table row, and the other shapes hide them. `out90` reads a quarter cycle ahead. Synced to the bar phase, it follows the transport.
 
 ### Accessibility
 
 Each is tested through `ui.a11y_tree()` and `ui.a11y_action`, except the contrast, which the floors test checks.
 
-- [ ] The Table list and the Frame length list are combo boxes named `Table` and `Frame length`, with the values above, and each works by keyboard alone.
+- [ ] The Table list is a combo box named `Table`, whose value is `Basic` in an empty slot and `From file` with a file loaded. The Frame length list is a combo box named `Frame length`, whose value is `2,048 samples` for a table of 32 frames of 2,048 and `One cycle` for a file of 600 samples. Each works by keyboard alone.
 - [ ] The frames view reads `Table, 64 frames of 2,048, position 0.37, frame 24 of 64` from the base position, and a moving read position changes nothing that is announced.
 - [ ] The Position knob and the marker are one parameter node.
 - [ ] With reduced motion on, the position line steps every 250 ms.

@@ -61,6 +61,7 @@ Why decisions are kept apart from specifications: a decision record explains *wh
 | [UI redesign canvas, 2026-11-27](research/2026-11-ui-redesign.md) | A design canvas for module anatomy, faces, and signal colours, its two reviews, and the colours measured on the real tile |
 | [VCV collections against our catalogue, 2026-11-28](research/2026-11-vcv-collections-survey.md) | Eleven VCV Rack collections sorted into kinds of module, mapped to the catalogue, with 22 gaps |
 | [Living systems brainstorm, 2026-11-28](research/2026-11-living-systems-brainstorm.md) | Module ideas from physics, chaos, geometry, biology, and number theory, sorted by mechanism, with candidate traits |
+| [Wavetable aliasing, 2026-12-04](research/2026-12-wavetable-aliasing.md) | Aliasing and the loss in the top band, measured for each level spacing and length, behind ADR-0065 |
 
 ## Benchmarks
 

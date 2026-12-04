@@ -1,10 +1,15 @@
 # Wavetable aliasing: measurements
 
-Research snapshot, 2026-12-04. These are measurements of a model of the wavetable reader, made to choose the level spacing and lengths of [ADR-0065](../adr/0065-wavetables-are-band-limited-by-levels-built-at-load.md). The [wavetables specification](../design/wavetables.md) turns them into acceptance criteria, which test the code. This page is evidence, not a decision.
+- **Kind:** Research snapshot (measurements of a model of the wavetable reader). Non-normative.
+- **Date:** 2026-12-04.
+- **Related decisions:** [ADR-0065](../adr/0065-wavetables-are-band-limited-by-levels-built-at-load.md) (the level spacing and lengths these measurements chose), ADR-0018 (clean room).
+- **Related:** [Wavetables specification](../design/wavetables.md), which turns these numbers into acceptance criteria that test the code; [Wavetables explainer](../learn/wavetables.md).
+
+This page is evidence, not a decision.
 
 ## Method
 
-- **The model** is throwaway Python with no libraries, written for this study and not kept in the repository. It builds each level from a frame's harmonics by an inverse FFT, reads it with the Catmull-Rom cubic, and blends two levels as the specification's rule 10 says.
+- **The model** is throwaway Python with no libraries, written for this study and not kept in the repository. It builds each level from a frame's harmonics by an inverse FFT, reads it with the Catmull-Rom cubic, and blends two levels as the specification's level pick says.
 - **Two test frames** of 2,048 samples:
   - **saw:** harmonics 1 to 1,023 at `1/h`;
   - **flat:** harmonics 1 to 1,023 all equal, the hardest case.
@@ -91,7 +96,7 @@ Nothing in the file tells the reader, as 64 × 1,024 is a whole number of frames
 
 ## The built-in tables
 
-Each frame is the harmonic sum of rule 21 of the specification, with harmonics up to 1,023.
+Each frame is the harmonic sum that the specification's built-in formulas give, with harmonics up to 1,023.
 
 | Frame | Peak before scaling | RMS after scaling to peak 1, against a sine |
 |---|---|---|
