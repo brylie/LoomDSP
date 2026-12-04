@@ -321,6 +321,15 @@ impl App {
                 self.view_event(View::Pane, event);
             }
             CanvasEvent::Edit(event) => self.edit_event(event),
+            // The pane's camera moved, as its zoom follows the canvas's. The
+            // pointer may be over another cell now, so an expose drag works
+            // out its marks again, and the outline, the pointer, and the drop
+            // stay on one place (panels.md, Expose by drag).
+            CanvasEvent::Camera(_) => {
+                if self.session.pane.expose.is_some() {
+                    self.drop_change(Self::show_drop);
+                }
+            }
             CanvasEvent::MeterMenu { widget, at, .. } => self.open_meter_menu(widget, at),
             CanvasEvent::TabOut { .. }
             | CanvasEvent::ButtonPressed { .. }
@@ -361,7 +370,6 @@ impl App {
             | CanvasEvent::OpenBrowser { .. }
             | CanvasEvent::ProbeMenu { .. }
             | CanvasEvent::OpenTile(_)
-            | CanvasEvent::Camera(_)
             | CanvasEvent::TileMenu { .. }
             | CanvasEvent::Paste { .. }
             | CanvasEvent::ToggleRun

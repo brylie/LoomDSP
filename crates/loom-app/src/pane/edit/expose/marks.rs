@@ -71,7 +71,7 @@ pub(crate) struct Place {
 
 impl App {
     /// Works out again what the drag shows, after it began or moved.
-    pub(super) fn show_drop(&mut self) {
+    pub(crate) fn show_drop(&mut self) {
         let Some(drag) = self.session.pane.expose.as_ref() else {
             return;
         };
