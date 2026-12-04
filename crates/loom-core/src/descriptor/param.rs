@@ -134,7 +134,9 @@ pub struct ShownWhen {
 /// What an input plays with no cable, by the choice of a mode parameter
 /// (ADR-0066): a module whose mode picks the source of an input while the
 /// input is unplugged, such as an LFO that runs at its rate in Free mode.
+/// Build it with [`ParamSpec::unplugged`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Unplugged {
     /// The input's name.
     pub input: &'static str,
