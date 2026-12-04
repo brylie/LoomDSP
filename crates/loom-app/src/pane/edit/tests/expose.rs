@@ -152,6 +152,33 @@ fn a_knob_lands_where_it_is_dropped() {
     assert_eq!(status(&ui), format!("{label} added to the panel"));
 }
 
+/// At a zoom of 2 the knob still lands with its middle within half a cell
+/// of where it is dropped.
+#[test]
+fn a_knob_lands_where_it_is_dropped_at_twice_the_zoom() {
+    let mut ui = open(&with_panel(&patch(false), PANEL));
+    // A large window, so the Transport's tile is still on the canvas.
+    ui.resize(4000.0, 1800.0);
+    ui.zoom_canvas(2.0);
+    let zoom = ui.pane().expect("the pane").camera.zoom;
+    assert!((zoom - 2.0).abs() < 1e-3, "the pane is at {zoom}");
+    let (knob, label) = free_knob(&mut ui);
+    assert!(ui.canvas().bounds.contains(knob), "the knob is on the canvas");
+    let cell = (16.5, 4.5);
+    let to = in_pane(&mut ui, cell);
+    assert!(
+        ui.pane().expect("the pane").bounds.contains(to),
+        "{to:?} is in the pane"
+    );
+    key_drag(&mut ui, knob, to);
+    let (x, y, w, h) = on_panel(&ui, &label).expect("exposed");
+    let middle = (x as f32 + w as f32 / 2.0, y as f32 + h as f32 / 2.0);
+    assert!(
+        (middle.0 - cell.0).abs() <= 0.5 && (middle.1 - cell.1).abs() <= 0.5,
+        "{middle:?} is at {cell:?}"
+    );
+}
+
 /// In Edit the new widget is selected, and the line ends with its place.
 #[test]
 fn in_edit_the_new_widget_is_selected_and_its_place_said() {
