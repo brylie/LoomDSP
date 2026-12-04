@@ -420,6 +420,23 @@ fn a_screen_reader_sets_each_row() {
     assert_eq!(steps(&ui), before);
 }
 
+/// A caption that is the item's name, once cleaned, changes nothing, so
+/// Undo's hover text names the step before it. Another caption is a step.
+#[test]
+fn a_caption_that_is_the_name_is_no_step() {
+    let mut ui = picked("Cutoff, knob");
+    let id = field(&ui, Row::Low);
+    ui.a11y_set_value(&id, "200");
+    for name in ["Cutoff", " Cut\u{ad}off "] {
+        type_in(&mut ui, Row::Caption, name);
+        let hint = ui.app().undo_hint();
+        assert_eq!(hint.as_deref(), Ok("Undo: change range of Cutoff"), "{name:?}");
+    }
+    type_in(&mut ui, Row::Caption, "Bright");
+    let hint = ui.app().undo_hint();
+    assert_eq!(hint.as_deref(), Ok("Undo: change caption of Cutoff"));
+}
+
 /// Undo with a range still typed takes it back alone, and its hover text
 /// names it. With a refused one no step is undone.
 #[test]

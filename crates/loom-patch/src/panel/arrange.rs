@@ -546,7 +546,7 @@ impl DesignedPanel {
     /// Sets what the widget of the item `name` is called here, or takes its
     /// caption away.
     fn set_caption(&mut self, name: &str, text: &str) {
-        let caption = Some(clean_name(text)).filter(|text| !text.is_empty() && *text != name);
+        let caption = caption_for(name, text);
         if let Some(widget) = self.widgets.iter_mut().find(|w| w.bind == name) {
             widget.caption = caption;
         }
@@ -742,3 +742,11 @@ fn around(areas: impl IntoIterator<Item = Area>) -> Option<Area> {
 
 #[cfg(test)]
 mod tests;
+
+/// The caption that `text`, typed for the widget of the item `name`, gives:
+/// the text cleaned as a name, or none when that is empty or the name
+/// itself. The inspector asks it too, so its Undo hover text agrees with
+/// what a commit stores.
+pub fn caption_for(name: &str, text: &str) -> Option<String> {
+    Some(clean_name(text)).filter(|text| !text.is_empty() && *text != name)
+}

@@ -7,7 +7,7 @@ use crate::App;
 use crate::inspector::Inspector;
 use crate::matrix::Tab;
 use crate::outline::count;
-use loom_patch::arrange::{Change, PanelPart};
+use loom_patch::arrange::{Change, PanelPart, caption_for};
 use loom_patch::data::name::shown;
 use loom_patch::{Hierarchy, clean_name};
 use loom_ui::{Effects, FieldEvent};
@@ -465,11 +465,16 @@ impl App {
     fn is_typed(&self, draft: &Draft) -> bool {
         fields(&self.rows_of(&draft.part)).any(|field| {
             let has = field.text.as_str();
-            draft.typed.of(field.row).is_some_and(|text| match field.row {
-                // A name from a file can have spaces at its ends.
-                Row::Name => text != has,
-                _ => text.trim() != has,
-            })
+            draft
+                .typed
+                .of(field.row)
+                .is_some_and(|text| match (field.row, &draft.part) {
+                    // A name from a file can have spaces at its ends.
+                    (Row::Name, _) => text != has,
+                    // A caption is stored as `caption_for` cleans it.
+                    (Row::Caption, PanelPart::Widget(name)) => caption_for(name, text).unwrap_or_default() != has,
+                    _ => text.trim() != has,
+                })
         })
     }
 
