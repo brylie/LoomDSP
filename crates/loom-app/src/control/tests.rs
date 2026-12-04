@@ -2634,6 +2634,71 @@ fn socket_refuses_a_path_that_is_too_long() {
     assert!(!path.exists());
 }
 
+/// The socket has mode 0600 right after the bind, also with a umask that would leave it
+/// open to everyone, and the private folder it was bound in is gone (rule 15).
+#[cfg(unix)]
+#[test]
+fn the_socket_is_only_for_its_user() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = socket_dir("mode");
+    let path = dir.join("s");
+    // SAFETY: `umask` only sets the process's file mode mask and cannot fail. Other
+    // tests that make files meanwhile get looser modes for a moment, which they do not
+    // check. The old mask is put back below, also when the bind fails, as `bound` is
+    // only unwrapped after that, and nothing between the two calls can panic.
+    let old = unsafe { libc::umask(0) };
+    let bound = bind_private(&path);
+    // SAFETY: as above.
+    unsafe { libc::umask(old) };
+    let listener = bound.unwrap();
+    let mode = std::fs::symlink_metadata(&path).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o600);
+    let left: Vec<_> = std::fs::read_dir(dir.path())
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(left, [std::ffi::OsString::from("s")], "no private folder is left");
+    assert!(
+        std::os::unix::net::UnixStream::connect(&path).is_ok(),
+        "it listens at the path"
+    );
+    drop(listener);
+}
+
+/// A file at the path is kept, also when it is put there after `listen` looked, and
+/// the bind fails (rules 13 and 15).
+#[cfg(unix)]
+#[test]
+fn the_socket_never_replaces_a_file() {
+    let dir = socket_dir("kept");
+    let path = dir.join("s");
+    std::fs::write(&path, "precious").unwrap();
+    let error = bind_private(&path).unwrap_err();
+    assert_eq!(error.kind(), std::io::ErrorKind::AddrInUse);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "precious");
+    let left = std::fs::read_dir(dir.path()).unwrap().count();
+    assert_eq!(left, 1, "no private folder is left");
+}
+
+/// A path that fits a socket only without the private folder is refused before the
+/// folder is made, so nothing is left (rule 13).
+#[cfg(unix)]
+#[test]
+fn a_path_near_the_limit_is_refused_cleanly() {
+    let dir = socket_dir("near");
+    // A long folder and a short name: the folder of the bind adds about 15 bytes.
+    let room = 100 - dir.path().as_os_str().len() - 3;
+    let deep = dir.join("d".repeat(room));
+    std::fs::create_dir(&deep).unwrap();
+    let path = deep.join("s");
+    assert!(
+        std::os::unix::net::SocketAddr::from_pathname(&path).is_ok(),
+        "it fits alone"
+    );
+    assert!(bind_private(&path).is_err());
+    assert_eq!(std::fs::read_dir(&deep).unwrap().count(), 0, "no folder is left");
+}
+
 /// `open` on a file that does not load, and `save` where nothing can be
 /// written, answer with the status line that says why, change nothing,
 /// and open no dialog.

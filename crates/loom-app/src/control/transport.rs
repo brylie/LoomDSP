@@ -81,7 +81,6 @@ pub(super) type Outlet = crate::watcher::Outlet<Call>;
 #[cfg(unix)]
 pub(super) fn listen(path: &std::path::Path, outlet: &Outlet) {
     use std::os::unix::fs::FileTypeExt;
-    use std::os::unix::net::UnixListener;
     // A socket left by an earlier run is replaced; any other file is not.
     if let Ok(meta) = std::fs::symlink_metadata(path) {
         if meta.file_type().is_socket() {
@@ -91,7 +90,7 @@ pub(super) fn listen(path: &std::path::Path, outlet: &Outlet) {
             return;
         }
     }
-    let listener = match UnixListener::bind(path) {
+    let listener = match bind_private(path) {
         Ok(listener) => listener,
         Err(e) => {
             eprintln!("loom-app: control socket {}: {e}", path.display());
@@ -117,6 +116,61 @@ pub(super) fn listen(path: &std::path::Path, outlet: &Outlet) {
         }
     }
     remove_socket(path);
+}
+
+/// Binds a socket at `path` that only this user can connect to (rule 15). It is bound
+/// in a new folder that only this user can open, given mode 0600 there, and then linked
+/// to `path` in one step. So it has mode 0600 from the moment another user could reach
+/// it, whatever the umask, and the process's umask, which every thread shares, is not
+/// changed. A file at `path` is never replaced: the link fails instead (rule 13).
+#[cfg(unix)]
+pub(super) fn bind_private(path: &std::path::Path) -> std::io::Result<std::os::unix::net::UnixListener> {
+    use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+    use std::os::unix::net::{SocketAddr, UnixListener};
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    SocketAddr::from_pathname(path)?;
+    let parent = match path.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent,
+        _ => std::path::Path::new("."),
+    };
+    // A new folder: one that is there already is never used, as another user may have
+    // made it. The name is short, as a socket's path has a limit, and the path inside
+    // it is checked against that limit before the folder is made.
+    let mut made = None;
+    for _ in 0..100 {
+        let n = NEXT.fetch_add(1, Ordering::Relaxed);
+        let folder = parent.join(format!(".l{}-{n}", std::process::id()));
+        SocketAddr::from_pathname(folder.join("s"))?;
+        match std::fs::DirBuilder::new().mode(0o700).create(&folder) {
+            Ok(()) => {
+                made = Some(folder);
+                break;
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(e),
+        }
+    }
+    let folder = made.ok_or_else(|| std::io::Error::from(std::io::ErrorKind::AlreadyExists))?;
+    let inside = folder.join("s");
+    let bound = (|| {
+        // The umask can only take bits away from 0700, and this sets it exactly.
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o700))?;
+        let listener = UnixListener::bind(&inside)?;
+        std::fs::set_permissions(&inside, std::fs::Permissions::from_mode(0o600))?;
+        // A link, not a rename: a rename would replace a file put at `path` since
+        // `listen` looked there.
+        std::fs::hard_link(&inside, path).map_err(|e| match e.kind() {
+            std::io::ErrorKind::AlreadyExists => {
+                std::io::Error::new(std::io::ErrorKind::AddrInUse, "a file was put at that path meanwhile")
+            }
+            _ => e,
+        })?;
+        Ok(listener)
+    })();
+    let _ = std::fs::remove_file(&inside);
+    let _ = std::fs::remove_dir(&folder);
+    bound
 }
 
 #[cfg(not(unix))]
