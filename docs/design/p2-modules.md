@@ -3,12 +3,12 @@
 The ports, parameters, ranges, defaults, and behaviour of the M2 modules that bring no new engine rules, so each can be built from its catalogue entry without guessing.
 
 - **Kind:** living specification.
-- **Status:** Implemented for Random, Chance, Phase reset, Phase shift, reverse, warp, and mirror, Macro, Euclidean rhythm, Gate shaper, Selector, and Spectrum. Agreed, M3, for Pitch quantiser and Multi-lane sequencer (2026-11-01). Each of those sections is ready to build. Other M2 modules are added here as they are agreed.
+- **Status:** Implemented for Random, Chance, Phase reset, Phase shift, reverse, warp, and mirror, Macro, Euclidean rhythm, Gate shaper, Selector, and Spectrum. Agreed, M3, for Pitch quantiser and Multi-lane sequencer (2026-11-01), and for Chord (2026-12-05). Each of those sections is ready to build. Other M2 modules are added here as they are agreed.
 - **Decision behind it:** [ADR-0036](../adr/0036-a-seeded-route-keeps-both-sides-together.md) for Selector on a stereo cable. [ADR-0045](../adr/0045-a-seeded-value-of-a-voice-is-the-same-on-both-sides.md) for Voice spread's seed on a stereo voice (rule 1). Otherwise none. It follows [ADR-0007](../adr/0007-polymorphic-signal-model.md) (signals), [ADR-0014](../adr/0014-modulation-without-cables.md) (modulation without cables), [ADR-0016](../adr/0016-ports-and-parameters-carry-their-own-text.md) (port and parameter text), and [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room).
-- **Use case and requirements:** FR-LIB-01, FR-LIB-08, FR-LIB-12, FR-LIB-14, FR-LIB-19, FR-LIB-22, FR-LIB-29, FR-LIB-30, NFR-SND-04.
-- **Background:** [Phase and cycles](../learn/phase-and-cycles.md), [Repeatable randomness](../learn/repeatable-randomness.md), [Euclidean rhythms](../learn/euclidean-rhythms.md), [Triggers and gates](../learn/triggers-and-gates.md).
-- **Prior art:** none named. Every module is designed from its purpose. The Euclidean rhythm follows published theory: G. Toussaint, "The Euclidean Algorithm Generates Traditional Musical Rhythms", BRIDGES 2005, pages 47 to 56. The random streams are xorshift (G. Marsaglia, "Xorshift RNGs", 2003), started through the 32-bit finaliser of MurmurHash3 (A. Appleby).
-- **Issues:** [#304](https://github.com/brylie/LoomDSP/issues/304) (Random), [#305](https://github.com/brylie/LoomDSP/issues/305) (Chance), [#174](https://github.com/brylie/LoomDSP/issues/174) (Phase reset), [#306](https://github.com/brylie/LoomDSP/issues/306) (Euclidean rhythm), [#310](https://github.com/brylie/LoomDSP/issues/310) (Selector), [#111](https://github.com/brylie/LoomDSP/issues/111) (Phase shift and reverse), [#576](https://github.com/brylie/LoomDSP/issues/576) (Phase warp and mirror), [#78](https://github.com/brylie/LoomDSP/issues/78) (Macro), [#308](https://github.com/brylie/LoomDSP/issues/308) (Pitch quantiser), [#307](https://github.com/brylie/LoomDSP/issues/307) (Multi-lane sequencer), [#109](https://github.com/brylie/LoomDSP/issues/109) (Spectrum), [#521](https://github.com/brylie/LoomDSP/issues/521) (Gate shaper). Pitch modules follow [Scale and tuning](scale-and-tuning.md).
+- **Use case and requirements:** FR-LIB-01, FR-LIB-08, FR-LIB-12, FR-LIB-13, FR-LIB-14, FR-LIB-19, FR-LIB-22, FR-LIB-29, FR-LIB-30, NFR-SND-04.
+- **Background:** [Phase and cycles](../learn/phase-and-cycles.md), [Repeatable randomness](../learn/repeatable-randomness.md), [Euclidean rhythms](../learn/euclidean-rhythms.md), [Triggers and gates](../learn/triggers-and-gates.md), [Voices and polyphony](../learn/voices-and-polyphony.md).
+- **Prior art:** none named. Every module is designed from its purpose. The Euclidean rhythm follows published theory: G. Toussaint, "The Euclidean Algorithm Generates Traditional Musical Rhythms", BRIDGES 2005, pages 47 to 56. The random streams are xorshift (G. Marsaglia, "Xorshift RNGs", 2003), started through the 32-bit finaliser of MurmurHash3 (A. Appleby). Chord's shapes, inversions, and common tones between chords are standard tonal harmony: E. Aldwell and C. Schachter, *Harmony and Voice Leading*.
+- **Issues:** [#304](https://github.com/brylie/LoomDSP/issues/304) (Random), [#305](https://github.com/brylie/LoomDSP/issues/305) (Chance), [#174](https://github.com/brylie/LoomDSP/issues/174) (Phase reset), [#306](https://github.com/brylie/LoomDSP/issues/306) (Euclidean rhythm), [#310](https://github.com/brylie/LoomDSP/issues/310) (Selector), [#111](https://github.com/brylie/LoomDSP/issues/111) (Phase shift and reverse), [#576](https://github.com/brylie/LoomDSP/issues/576) (Phase warp and mirror), [#78](https://github.com/brylie/LoomDSP/issues/78) (Macro), [#308](https://github.com/brylie/LoomDSP/issues/308) (Pitch quantiser), [#307](https://github.com/brylie/LoomDSP/issues/307) (Multi-lane sequencer), [#679](https://github.com/brylie/LoomDSP/issues/679) (Chord), [#109](https://github.com/brylie/LoomDSP/issues/109) (Spectrum), [#521](https://github.com/brylie/LoomDSP/issues/521) (Gate shaper). Pitch modules follow [Scale and tuning](scale-and-tuning.md).
 - **Code:** `crates/loom-modules/src/rand.rs`, `phase.rs`, `ui.rs`, `gate.rs`, and `route.rs` for the modules built so far.
 
 ## Goal
@@ -283,6 +283,45 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 - **Repeat** (whole number 1 to 4, default 1): a gate step is split into that many equal parts, each with a gate for `length` of its part. Ignored on pitch and value lanes.
 - **Accent** (on or off, default off): `accent<i>` is high with the same timing as a gate on lane `i`, on accented steps that play. On pitch and value lanes it uses the timing a gate would have. *Why separate outputs:* gates stay plain gates, and accent can drive a level, a filter, or a second envelope.
 
+## Chord (MT-NOTE-02)
+
+`loom.note.chord`: plays a progression of chords from a lane of its own, as notes on its own voices. It is a source ([polyphony](polyphony.md#rules), rules 18 to 28), so it replaces Note input in front of a synth.
+
+| | |
+|---|---|
+| Inputs | `phase` (phase, default **bar phase**), `clock` (trigger, default 0), `reset` (trigger, default 0), `select` (default 0), `gate` (gate, default **play gate**), `velocity` (modulation, default 1), `level` (modulation, `Channels::Voices`, default 0) |
+| Outputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre` (`Channels::Voices`) |
+| Parameters | `read`: 0 Phase (default), 1 Clock, 2 Select. `division`: whole number 1 to 64, default 1 (Phase only). `steps`: whole number 1 to 64, default 4. `octave`: whole number −4 to 4, default 0. `inversion`: whole number 0 to 3, default 0. `spread`: whole number 0 to 3, default 0. `voices`: 1 to 16, default 8. `mode` ([polyphony](polyphony.md#rules), rule 20). `scale`: 0 Patch (default), 1 Own. `root`: whole number 0 to 63, default 0 (Own only) |
+| Data | `chords`: one [chord lane](module-data.md#chords) of up to 64 steps. `scale`: a one-lane gate pattern (Own only) |
+| Panel | A step grid (one chord row) for `chords`; a select list for `read`; knobs for `division`, `steps`, `inversion`, and `spread`; `voices` as a number and `mode` as a select list, as on [Voice assigner](polyphony.md#voice-assigner-mt-voice-04); a `gate` light. `octave`, `scale`, and `root` in the inspector. |
+
+**Settled:** Chord is a source first. It steps through its own lane, and the Chord sequencer (MT-SEQ-07) is a library item built on it (below). A mode that adds notes to incoming notes comes later. *Why a source first:* a chord is stored as a symbol so that a step written as a scale step can follow a key change ([polyphony: chords](polyphony.md#chords)), and only the module that holds the symbol can resolve it.
+
+**Reading** (`read` picks the source while `phase` is unplugged). A cable in `phase` drives the lane by the Phase rule whatever `read` says, and `clock`, `reset`, and `select` are then ignored ([#707](https://github.com/brylie/LoomDSP/issues/707#issuecomment-7402551671)). Otherwise the lane is read as one lane of the [multi-lane sequencer](#multi-lane-sequencer-mt-seq-01): Phase counts `division` steps per phase cycle, Clock waits for its first clock and then moves one step per clock, and Select plays step `floor(select × steps)`. With the defaults, one chord plays per bar and the lane repeats every 4 bars.
+
+- **Chord enters a step** each time its count moves in Phase and Clock modes, and each time its step number changes in Select mode. It also enters on the first frame in Phase and Select modes. *Why the count:* with `steps` 1, the one chord is entered again on every step, so a scale switch still reaches it.
+- **A chord sounds from its step until the next step that holds a chord.** An empty step goes on with the chord before it. Steps before the first chord, in the lane's first pass, are silent. *Why:* a progression is written as the chord changes, as on a chord chart, so four chords in eight steps last two steps each (UC10).
+- **On entering a step, the chord that sounds is resolved again,** and only the difference is sent: note-offs for the pitches that left, then note-ons for the pitches that arrived ([polyphony](polyphony.md#rules), rule 23). The same chord on two steps is held, not struck again. Edits to the lane, `octave`, `inversion`, and `spread` apply when a step is entered, never mid-step.
+- **A scale-step chord follows a scale switch at the next step it enters** ([polyphony](polyphony.md#a-chord-sequencer-into-the-same-synth-m3), item 5). A chord written by name does not change.
+- **`gate` decides when chords sound.** While it is low, no note sounds: its fall sends note-offs for every sounding note. Its rise sends note-ons for the whole chord of the current step. While it stays high, chord changes follow rule 23. With nothing in `gate` it reads the play gate, so stopping the transport releases the chord and starting it strikes the chord again. *Why an input:* a gate pattern from a Euclidean rhythm or a sequencer lane gives the chords a rhythm, and while the gate stays high, the shared notes still hold.
+- In Clock mode the module waits for its first clock, with no note, as the sequencer does. In Phase and Select modes, `reset` makes the current frame step 0.
+
+**Resolving a chord** into pitches. The fields are those of the [chord lane](module-data.md#chords). Each step is resolved on its own, with the tuning and the active scale of that moment ([scale and tuning](scale-and-tuning.md)).
+
+1. **The root.** `Name("C")` is the pitch class nearest to that note's 12-note pitch (C is 0 cents, C# 100 cents, up to B at 1100 cents). An exact tie picks the lower class, as in the [pitch quantiser](#pitch-quantiser-mt-pitch-02). `Degree(n)` is the `n`th note of the active scale counted up from the scale's root, the root being 1; past the scale's last note the count goes on in the next octave. A scale with no notes in counts as chromatic. The root is in octave `octave`, where octave 0 holds class 0 at pitch 0.0 (middle C in a 12-note tuning).
+2. **The shape.** An interval shape adds its semitones (`major` 0 4 7, and so on) as 100 cents each to the root. Each note then moves to the nearest class of the tuning, lower on a tie. An interval shape ignores the scale, so a major chord on the third degree of C major is E, G#, B. `scale3` is the root and the 3rd and 5th scale notes counted up from it, the root being the 1st; `scale7` adds the 7th. When the root is not in the scale, the count starts from the nearest scale note below the root, and the root keeps its own pitch.
+3. **Inversion.** The lowest `k` notes move up one period (an octave in a 12-note tuning), where `k` is the step's `inversion`, or the module's when the step leaves it out, at most one less than the chord's notes. C major with inversion 1 is E, G, C.
+4. **Spread.** The notes, lowest first and counted from 0, move up `floor(i × (s + 1) / n)` periods, where `i` is the note's place, `n` the chord's notes, and `s` the step's `octave_spread`, or the module's `spread` when the step leaves it out. C major with spread 1 is C, E, and G an octave up. *Why this formula:* the lowest note stays where it is, the chord covers `s` more periods, and the notes keep their order.
+5. **A pitch that is in the chord twice sounds once.** Note-ons go from the lowest pitch to the highest, so with `voices` 1 in Legato the highest note sounds. A shape or a name this build does not know makes no sound ([chord lane](module-data.md#chords)).
+
+**Voices and the other inputs:**
+
+- More notes than voices steal by `mode` (rule 25). The module runs as one instance, as Voice assigner does.
+- `level` is read per output voice, for Quietest (rule 20). Every other input is read from its first voice, so a polyphonic cable into `phase` or `gate` drives the whole module from voice 1.
+- `velocity` is read at each note-on, clamped to 0 to 1, and the voice keeps it until its next note (rule 24). `pressure` and `timbre` are always 0. *Why five outputs:* every source gives the same five (rule 28), so Chord replaces Note input cable for cable.
+
+**The Chord sequencer (MT-SEQ-07) is a library item,** not a module: one Chord with `steps` 8 and `division` 2, so eight steps are four bars, with a progression written by name: C `major`, A `minor`, F `major`, and G `7`, two steps each. Its sub-patch shows Chord's five outputs. The player can write any step as a scale step instead (UC10). *Why names:* a patch with no Scale and tuning module is chromatic, where `scale3` gives three notes a whole tone apart, so a progression of scale steps would sound wrong until the player adds one.
+
 ## Spectrum (MT-VIEW-03)
 
 `loom.display.spectrum`: shows the frequency content of a signal.
@@ -383,6 +422,18 @@ Multi-lane sequencer:
 - [ ] Repeat 3 gives three gates in the step; accent outputs follow accented steps only (test).
 - [ ] The pattern with attributes saves, reloads unchanged, and each edit is one undo step (test, with [module data](module-data.md)).
 
+Chord:
+
+- [ ] C major to A minor 7: C, E, and G keep their voices with their gates high, and A takes the voice free longest (test).
+- [ ] The same chord on two steps, and an empty step after a chord, send no note-off and no note-on (test).
+- [ ] `Degree(5)` with `scale7` follows a scale switch at the next step it enters, and a chord written by name does not change (test).
+- [ ] `scale3` from a root outside the scale, inversion 1, and spread 1 give the pitches the rules say, in 12 equal divisions and in 19 (unit tests).
+- [ ] A 4-note chord into 3 voices steals the oldest in Oldest mode (test).
+- [ ] A fall of `gate` releases every note, and its rise strikes the whole chord; stopping the transport with `gate` unplugged releases the chord (test).
+- [ ] A chord change allocates nothing (`no_alloc` test).
+- [ ] The output is the same at block sizes 1, 77, and 512 (reference test).
+- [ ] The Chord sequencer library item plays its four chords over four bars (test).
+
 Gate shaper:
 
 - [x] A one-sample trigger becomes a gate of the length, in whole samples, at 44.1, 48, and 96 kHz (test).
@@ -406,6 +457,7 @@ Gate shaper:
 - Distributions other than Uniform and Centred.
 - More than four lanes in Chance or the sequencer, or more than eight inputs in Selector.
 - Per-lane rate and direction in the sequencer (M3, FR-LIB-14).
+- Chord's mode that adds notes to incoming notes, and a chord shape from a control input. Both come later.
 - Smoothing the output phase of Phase warp. It delays the phase, and no use needs it. Its amount is smoothed.
 
 ## Open points

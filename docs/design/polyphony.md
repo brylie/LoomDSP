@@ -583,9 +583,9 @@ How it is built (technical design, 2026-11-15, [#787](https://github.com/brylie/
 
 ### A chord sequencer into the same synth (M3)
 
-Chord sequencer (MT-SEQ-07: sequencer lanes for root and shape, then Chord) replaces Note input. The synth is unchanged.
+Chord sequencer (MT-SEQ-07: a library item of one Chord, which holds its own chord lane, [P2 modules](p2-modules.md#chord-mt-note-02)) replaces Note input. The synth is unchanged.
 
-1. The Chord module is a source: it has `voices` (8) and `mode`, and a `Channels::Voices` output. On each step it reads the chord symbol, resolves it to pitches against the patch scale, and sends note-offs for the pitches that left and note-ons for the pitches that arrived (rule 23).
+1. The Chord module is a source: it has `voices` (8) and `mode`, and a `Channels::Voices` output. On each step it reads the chord symbol from its own lane, resolves it to pitches against the patch scale, and sends note-offs for the pitches that left and note-ons for the pitches that arrived (rule 23).
 2. C major to A minor 7: C, E, and G stay, since G is the seventh. Their voices keep their gates high and their envelopes do not restart. A arrives and takes the voice free longest.
 3. A 5-note chord into a count of 4 plays four notes; the fifth steals the oldest (rule 25).
 4. A Strum between Chord and the synth is a note effect: it reads the bundle on `Channels::Voices` inputs and re-sends each note-on later by its offset through the same allocator, so it is a source too.
@@ -695,7 +695,7 @@ Cost:
 - **Event cables.** Decided against in ADR-0038. A later ADR can add them beside bundles.
 - **SIMD across voices** (NFR-PERF-03). A later engine optimisation; the rules here do not change for it.
 - **Release velocity**, and per-note expression stored in clips (a later addition to [notes](module-data.md#notes)).
-- **The M3 sources:** the chord sequencer (MT-SEQ-07), the note cycle (MT-ARR-01), Chord, Strum, Arpeggiator, and the other note effects. They are followed above only to check the model. Each gets its ports and parameters in its own spec, on these rules.
+- **The M3 sources:** the note cycle (MT-ARR-01), Strum, Arpeggiator, and the other note effects. They are followed above only to check the model. Each gets its ports and parameters in its own spec, on these rules. Chord and the chord sequencer have theirs in [P2 modules](p2-modules.md#chord-mt-note-02).
 - **Recording notes** (OQ-15) and **launching cycles** ([arrangement](arrangement.md)).
 - **MIDI out** beyond the sketch above ([#510](https://github.com/brylie/LoomDSP/issues/510)).
 - **Retuning MIDI notes to the tuning** ([scale and tuning](scale-and-tuning.md#out-of-scope)).
