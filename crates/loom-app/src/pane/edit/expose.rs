@@ -112,7 +112,7 @@ impl App {
         // A drag begins: what stops it is said once, now. With the pane
         // closed no drag starts.
         if !self.pane_open {
-            self.alerts.say(OPEN_THE_PANEL);
+            self.alerts.announce(OPEN_THE_PANEL);
         } else if let Wanted::Cannot(why) = self.wanted(module, &widgets) {
             self.alerts.warn(why);
         }

@@ -195,11 +195,18 @@ fn with_the_pane_closed_the_line_says_to_open_it() {
     let mut ui = Ui::with_app(app_of(&patch(false)));
     ui.resize(1800.0, 900.0);
     let _ = ui.redraw();
+    let mut listener = Listener::starts(&mut ui);
     let (knob, label) = free_knob(&mut ui);
     let away = Point::new(knob.x + 200.0, knob.y);
     key_drag(&mut ui, knob, away);
     assert_eq!(on_panel(&ui, &label), None);
     assert_eq!(status(&ui), OPEN_THE_PANEL);
+    let heard = listener.hears(&mut ui);
+    assert_eq!(
+        heard.iter().filter(|said| *said == OPEN_THE_PANEL).count(),
+        1,
+        "{heard:?}"
+    );
 }
 
 /// Escape cancels the drag once it has begun, and a screen reader hears it

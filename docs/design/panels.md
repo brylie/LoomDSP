@@ -146,7 +146,7 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
   - **What is said** is what the button says ("Cutoff added to the panel", or "Cutoff is exposed on Voice"), then "Panel is now arranged by hand." and the unlink line where they apply, as one message. In Edit the new widget is selected and focused, and the message ends with its place. In Play the focus stays where it was, except for an item that is exposed already.
   - **A drop outside the pane,** or on its header, says "Not added to the panel." *Why:* a player who missed, or who cannot see the pane, should know.
   - **An item that is exposed already** is not added again. It does not move. The focus goes to its widget. In Play a display has no focus, and the line says "Level is on the panel already."
-  - **With the pane closed** no drag starts. Moving with the key held says "Open the panel to drop it there.", and does nothing to the value.
+  - **With the pane closed** no drag starts. Moving with the key held says "Open the panel to drop it there." once, and a screen reader hears it. It does nothing to the value.
   - **What cannot be exposed** says why once a drag has begun, in the words of its Expose button. A spectrum, a level history, and an XY scope have no such button: "A spectrum cannot be exposed."
   - **A widget of two values** (an XY pad, a range) exposes two items side by side, in one step, "expose X and Y". Both go, or neither, as one block. Where one is exposed already, only the other is added.
   - A face handle exposes what it drives: one item, or two side by side, as a widget of two values does.
