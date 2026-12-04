@@ -327,6 +327,16 @@ fn empty_inspector_and_f1_open_the_shortcuts() {
     );
 }
 
+/// The shortcuts page says that Escape cancels an open or an item that waits
+/// for its check (module-data.md, Escape).
+#[test]
+fn the_shortcuts_say_that_escape_cancels_a_check() {
+    let help = Help::shortcuts();
+    let line = "- While a patch or a library item is being checked, Escape cancels it, \
+                once nothing else takes the key.";
+    assert!(help.model.notes.contains(line), "{}", help.model.notes);
+}
+
 /// Help details read as words with units: no "unconnected:", no stray
 /// spaces, and lower-case signal kinds (#457).
 #[test]
