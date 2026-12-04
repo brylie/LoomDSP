@@ -3,6 +3,33 @@
 use crate::audio_file::{Amounts, Limits, memory_text, rate_text, size_text};
 use loom_patch::data::name::quoted;
 
+/// What opens, as the player knows it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Way {
+    /// A patch.
+    Open,
+    /// A recovery copy.
+    Restore,
+}
+
+impl Way {
+    /// `Open`, as a title begins.
+    fn verb(self) -> &'static str {
+        match self {
+            Self::Open => "Open",
+            Self::Restore => "Restore",
+        }
+    }
+
+    /// `Opening`, as a sentence begins.
+    fn doing(self) -> &'static str {
+        match self {
+            Self::Open => "Opening",
+            Self::Restore => "Restoring",
+        }
+    }
+}
+
 /// What a patch needs, as the player is asked about it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Needs {
@@ -35,27 +62,27 @@ impl Needs {
     }
 
     /// The title of the question about the patch `name`.
-    pub fn title(&self, name: &str) -> String {
+    pub fn title(&self, way: Way, name: &str) -> String {
         let name = quoted(name);
+        let verb = way.verb();
         match self.is_large() {
-            true => format!("Open {name} with large audio?"),
-            false => format!("Open {name} with some audio silent?"),
+            true => format!("{verb} {name} with large audio?"),
+            false => format!("{verb} {name} with some audio silent?"),
         }
     }
 
     /// The text of the question about the patch `name`. `replaced` is the open patch,
     /// when it has content.
-    pub fn question(&self, name: &str, replaced: Option<&str>) -> String {
+    pub fn question(&self, way: Way, name: &str, replaced: Option<&str>) -> String {
         let name = quoted(name);
         let files = size_text(self.amounts.files);
-        let memory = memory_text(self.amounts.memory());
+        let memory = self.memory();
         let mut sentences = Vec::new();
         if self.amounts.files > self.limits.ask_files {
             let usual = size_text(self.limits.ask_files);
-            sentences.push(format!(
-                "{name} holds {files} of audio. The usual limit is {usual}. It needs about {memory} of memory."
-            ));
-        } else if self.is_large() {
+            sentences.push(format!("{name} holds {files} of audio. The usual limit is {usual}."));
+            sentences.extend(memory.map(|memory| format!("It needs about {memory} of memory.")));
+        } else if let Some(memory) = memory.filter(|_| self.is_large()) {
             sentences.push(format!(
                 "{name} holds {files} of audio, but needs about {memory} of memory."
             ));
@@ -69,20 +96,29 @@ impl Needs {
             ));
         }
         if let Some(replaced) = replaced {
-            sentences.push(format!("Opening it replaces {}.", quoted(replaced)));
+            sentences.push(format!("{} it replaces {}.", way.doing(), quoted(replaced)));
         }
-        sentences.push("Open it only if you trust where it came from.".to_string());
+        sentences.push(format!("{} it only if you trust where it came from.", way.verb()));
         sentences.join(" ")
+    }
+
+    /// The memory that it needs, as `about` says it. `None` when that is none, as of a
+    /// file that this version cannot play.
+    fn memory(&self) -> Option<String> {
+        let bytes = self.amounts.memory();
+        (bytes > 0).then(|| memory_text(bytes))
     }
 
     /// Why it is asked about, in the words of a line in the terminal.
     pub(super) fn reasons(&self) -> String {
         let mut reasons = Vec::new();
         if self.is_large() {
+            let memory = self.memory();
+            let memory = memory.map(|memory| format!(" and needs about {memory} of memory"));
             reasons.push(format!(
-                "it holds {} of audio and needs about {} of memory",
+                "it holds {} of audio{}",
                 size_text(self.amounts.files),
-                memory_text(self.amounts.memory())
+                memory.unwrap_or_default()
             ));
         }
         if self.silent > 0 {

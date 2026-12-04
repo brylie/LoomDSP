@@ -316,6 +316,8 @@ pub(crate) enum Then {
     AfterCheck,
     /// Once the save of the patch has ended (`saving.rs`).
     AfterSave,
+    /// What the command started answers it.
+    Elsewhere,
 }
 
 /// An answer read from the app once a command's UI messages have run.

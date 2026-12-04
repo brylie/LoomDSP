@@ -94,7 +94,7 @@ fn a_tiny_file_can_be_large() {
     let needs = asked(decide(&[25 * MINUTE])).unwrap();
     assert_eq!(needs.amounts.files, 100_000);
     assert_eq!(needs.amounts.memory(), 25 * MINUTE * 4 + 25 * 44_100 * 60 * 4);
-    let text = needs.question("Song.ron", None);
+    let text = needs.question(Way::Open, "Song.ron", None);
     let first = "\"Song.ron\" holds 1 MB of audio, but needs about 560 MB of memory.";
     assert!(text.starts_with(first), "{text}");
     assert!(asked(decide(&[30 * MINUTE])).is_some());

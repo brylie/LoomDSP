@@ -20,7 +20,7 @@ fn big(name: &str) -> (TempDir, Args) {
 }
 
 /// What a run says that nobody answers.
-const REFUSED: &str = "Could not open \"big.ron\": it holds 70 MB of audio and needs about 0 MB of memory. \
+const REFUSED: &str = "Could not open \"big.ron\": it holds 70 MB of audio. \
                        Use --large-audio to open it.";
 
 /// A run that measures itself does not start with large audio, unless the command line

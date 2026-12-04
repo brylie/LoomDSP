@@ -9,7 +9,7 @@
 
 use crate::clipboard::Copied;
 use crate::control::Call;
-use crate::question::{AfterDiscard, Kind, Question};
+use crate::question::{AfterDiscard, Kind, Opened, Question};
 use crate::undo::History;
 use crate::whole_audio::Edits;
 use crate::{App, Message, alerts, files};
@@ -285,8 +285,11 @@ fn then_what(next: &AfterDiscard) -> String {
     match next {
         AfterDiscard::New => "opening a new patch".to_string(),
         AfterDiscard::Close => "quitting".to_string(),
-        AfterDiscard::Open { is_example: true, .. } => "opening an example".to_string(),
-        AfterDiscard::Open { name, .. } => format!("opening {}", name::quoted(name)),
+        AfterDiscard::Open { name, what, .. } => match what {
+            Opened::Patch => format!("opening {}", name::quoted(name)),
+            Opened::Example => "opening an example".to_string(),
+            Opened::Copy => "restoring the unsaved changes".to_string(),
+        },
     }
 }
 
@@ -295,8 +298,7 @@ fn not_done(next: &AfterDiscard) -> String {
     match next {
         AfterDiscard::New => "No new patch was opened.".to_string(),
         AfterDiscard::Close => "LoomDSP did not quit.".to_string(),
-        AfterDiscard::Open { is_example: true, .. } => "The example was not opened.".to_string(),
-        AfterDiscard::Open { name, .. } => format!("{} was not opened.", name::quoted(name)),
+        AfterDiscard::Open { name, what, .. } => what.not_opened(name),
     }
 }
 

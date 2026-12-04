@@ -1165,6 +1165,9 @@ fn the_open_command_answers_after_the_check() {
                 The current patch is unchanged.";
     assert_eq!(why, said);
     app.session.audio.store.limits = Default::default();
+    // The refusal is a question, as no channel is on in this test. An open
+    // is refused while a question is open, so the question is answered first.
+    run(&mut app, r#"{"cmd": "toolbar", "button": "ok"}"#).unwrap();
     std::fs::write(&path, "Patch(").unwrap();
 
     // An item that waits is not this command's. So one that fails answers at once.
@@ -1182,6 +1185,8 @@ fn the_open_command_answers_after_the_check() {
     let why = drawn(&mut app, &failed).unwrap_err();
     assert!(why.starts_with("Could not open the patch"), "{why}");
     while app.run_held_work(0) {}
+    // The error is a question, as no channel is on in this test.
+    run(&mut app, r#"{"cmd": "toolbar", "button": "ok"}"#).unwrap();
 
     // New takes its place too.
     std::fs::write(&path, crate::audio_data::tests::sampler_host(true, 1)).unwrap();
@@ -1288,49 +1293,155 @@ fn the_open_command_fails_during_a_drag() {
     assert_eq!(app.session.document.file(), Some(&*path));
 }
 
-/// A question of the player's does not stop a script that opens a patch with no audio: it
-/// could not answer the question before its command ends.
+/// A question of the player's refuses `open`, as it does other commands: the script must
+/// answer it first.
 #[test]
-fn the_open_command_does_not_wait_for_a_question() {
+fn the_open_command_fails_while_a_question_is_open() {
     let dir = TempDir::new("control-open-question");
-    let path = dir.join("Plain.ron");
-    std::fs::write(&path, "Patch(version: 1)").unwrap();
-    let line = serde_json::json!({ "cmd": "open", "path": path }).to_string();
-    let mut app = crate::audio_data::tests::app_with_module().0;
-    app.overlays.ask(crate::question::Question::discard(
-        "Mine".to_string(),
-        crate::question::AfterDiscard::New,
-    ));
-    let opened = start(&mut app, &line);
-    show_frames(&mut app);
-    assert!(opened.try_recv().unwrap().is_ok());
-    assert_eq!(app.session.document.file(), Some(&*path));
+    let plain = dir.join("Plain.ron");
+    std::fs::write(&plain, "Patch(version: 1)").unwrap();
+    let song = crate::audio_data::tests::saved_song(&dir, "Song.ron");
+    for path in [plain, song] {
+        let mut app = crate::audio_data::tests::app_with_module().0;
+        let question = crate::question::Question::discard("Mine".to_string(), crate::question::AfterDiscard::New);
+        let error = question_open_error(&question);
+        app.overlays.ask(question);
+        let refused = run(
+            &mut app,
+            &serde_json::json!({ "cmd": "open", "path": path }).to_string(),
+        );
+        assert_eq!(refused, Err(error));
+        assert!(!app.checks.open_waits());
+        run(&mut app, r#"{"cmd": "toolbar", "button": "cancel"}"#).unwrap();
+        let opened = start(
+            &mut app,
+            &serde_json::json!({ "cmd": "open", "path": path }).to_string(),
+        );
+        let _ = app.send(Message::Tick);
+        show_frames(&mut app);
+        let answer = opened.try_recv().unwrap().unwrap();
+        assert_eq!(answer, fields(serde_json::json!({ "opened": true })));
+        assert_eq!(app.session.document.file(), Some(&*path));
+    }
 }
 
-/// `open` of large audio answers once, when the question is there: not open. What is
-/// answered to the question answers nothing more.
+/// `open` of large audio answers when the question is there: not open, with the question.
+/// Then edits are refused. `open-anyway` answers once the patch is open, and `cancel`
+/// leaves the old patch.
 #[test]
 fn the_open_command_answers_with_the_question() {
-    use crate::question::{Answer as Pressed, Message as QuestionMessage};
     let dir = TempDir::new("control-open-asks");
     let path = crate::audio_data::tests::saved_song(&dir, "Song.ron");
     let line = serde_json::json!({ "cmd": "open", "path": path }).to_string();
     for yes in [false, true] {
-        let mut app = crate::audio_data::tests::app_with_module().0;
+        let (mut app, module) = crate::audio_data::tests::app_with_module();
         app.session.audio.store.limits.ask_files = 1;
+        let before = app.session.id;
         let asked = start(&mut app, &line);
         let _ = app.send(Message::Tick);
-        assert!(app.overlays.question.is_some(), "{}", app.alerts.status());
         show_frames(&mut app);
         let answer = asked.try_recv().unwrap().unwrap();
-        assert_eq!(answer, fields(serde_json::json!({ "opened": false })));
-        let pressed = if yes { Pressed::OpenAnyway } else { Pressed::Cancel };
-        let _ = app.send(Message::Question(QuestionMessage::Answer(pressed)));
-        let _ = app.send(Message::Tick);
-        show_frames(&mut app);
-        assert!(asked.try_recv().is_err(), "answered once");
+        assert_eq!(answer["opened"], serde_json::json!(false));
+        let question = &answer["question"];
+        assert_eq!(*question, serde_json::json!(app.ui_snapshot().question));
+        assert_eq!(question["title"], "Open \"Song.ron\" with large audio?");
+        assert_eq!(question["buttons"], serde_json::json!(["cancel", "open-anyway"]));
+        let remove = serde_json::json!({ "cmd": "remove", "modules": [module.0] }).to_string();
+        let refused = run(&mut app, &remove).unwrap_err();
+        assert!(refused.starts_with("a question is open"), "{refused}");
+
+        let button = if yes { "open-anyway" } else { "cancel" };
+        let pressed = start(
+            &mut app,
+            &serde_json::json!({ "cmd": "toolbar", "button": button }).to_string(),
+        );
         assert_eq!(app.session.document.file() == Some(&*path), yes);
+        assert_eq!(app.session.id != before, yes);
+        show_frames(&mut app);
+        let answer = pressed.try_recv().unwrap().unwrap();
+        let opened = yes.then(|| fields(serde_json::json!({ "opened": true })));
+        assert_eq!(answer, opened.unwrap_or_default());
+        assert!(asked.try_recv().is_err(), "answered once");
     }
+}
+
+/// `open-anyway` waits for the check of the linked items. It fails when the patch does not
+/// open then.
+#[test]
+fn open_anyway_answers_after_the_check() {
+    use crate::whole_audio::tests::{empty_app, library};
+    let dir = library("control-anyway-check");
+    let path = dir.join("Linked.ron");
+    let open = serde_json::json!({ "cmd": "open", "path": path }).to_string();
+    for cancelled in [false, true] {
+        let mut app = empty_app(&dir);
+        app.session.audio.store.limits.ask_files = 1;
+        let held = crate::dialogs::fake::hold_work();
+        let _asked = start(&mut app, &open);
+        assert!(app.run_held_work(0), "the look");
+        let pressed = start(&mut app, r#"{"cmd": "toolbar", "button": "open-anyway"}"#);
+        show_frames(&mut app);
+        assert!(pressed.try_recv().is_err(), "not yet");
+        if cancelled {
+            app.cancel_waiting();
+            assert_eq!(pressed.try_recv(), Ok(Err("the open was cancelled".to_string())));
+        } else {
+            assert!(app.run_held_work(0), "the check");
+            show_frames(&mut app);
+            let answer = pressed.try_recv().unwrap().unwrap();
+            assert_eq!(answer, fields(serde_json::json!({ "opened": true })));
+            assert_eq!(app.session.document.file(), Some(&*path));
+        }
+        drop(held);
+    }
+}
+
+/// `open-anyway` for a patch that the player opens answers with the question about unsaved
+/// changes, when that comes next.
+#[test]
+fn open_anyway_answers_with_the_last_question() {
+    let dir = TempDir::new("control-anyway-last");
+    let path = crate::audio_data::tests::saved_song(&dir, "Song.ron");
+    let (mut app, _) = crate::audio_data::tests::app_with_module();
+    app.session.audio.store.limits.ask_files = 1;
+    app.edit(|app| {
+        app.session.controller.add_module("loom.filter.svf").unwrap();
+        app.commit();
+    });
+    app.open_path(&path);
+    let _ = app.send(Message::Tick);
+    let pressed = start(&mut app, r#"{"cmd": "toolbar", "button": "open-anyway"}"#);
+    show_frames(&mut app);
+    let answer = pressed.try_recv().unwrap().unwrap();
+    assert_eq!(answer["opened"], serde_json::json!(false));
+    let title = "Save changes to \"Untitled\" before opening \"Song.ron\"?";
+    assert_eq!(answer["question"]["title"], title);
+}
+
+/// `open` and `open-anyway` wait longer for the app than other commands do, and each ends
+/// at its own limit.
+#[test]
+fn commands_that_open_wait_longer() {
+    let commands = [
+        (r#"{"cmd": "open", "path": "a.ron"}"#, 90),
+        (r#"{"cmd": "toolbar", "button": "open-anyway"}"#, 90),
+        (r#"{"cmd": "toolbar", "button": "cancel"}"#, 60),
+        (r#"{"cmd": "snapshot"}"#, 60),
+    ];
+    let (outlet, inlet) = crate::watcher::channel::<Call>(8);
+    let small = Waits {
+        open: Duration::from_millis(1),
+        other: Duration::from_secs(600),
+    };
+    for (line, seconds) in commands {
+        let command: Command = serde_json::from_str(line).unwrap();
+        assert_eq!(Waits::REAL.of(&command).as_secs(), seconds, "{line}");
+        if seconds == 90 {
+            let answer = send(command, &outlet, small);
+            assert_eq!(answer, Err("the app did not answer".to_string()), "{line}");
+        }
+    }
+    drop(inlet);
 }
 
 /// `new`, `open`, and `quit` stop a save that a button started, and leave nothing of

@@ -46,7 +46,31 @@ pub(super) fn remove_socket(path: &std::path::Path) {
 }
 
 /// How long a listener waits for the app to answer one command.
-pub(super) const ANSWER_TIMEOUT: Duration = Duration::from_secs(60);
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Waits {
+    /// For a command that opens a patch: a look and a check can take 30 s each.
+    pub(super) open: Duration,
+    /// For every other command.
+    pub(super) other: Duration,
+}
+
+impl Waits {
+    /// Those of a listener.
+    pub(super) const REAL: Self = Self {
+        open: Duration::from_secs(90),
+        other: Duration::from_secs(60),
+    };
+
+    /// That for `command`.
+    pub(super) fn of(&self, command: &Command) -> Duration {
+        let opens = match command {
+            Command::Open { .. } => true,
+            Command::Toolbar { button } => button == crate::question::Answer::OpenAnyway.name(),
+            _ => false,
+        };
+        if opens { self.open } else { self.other }
+    }
+}
 
 /// Where a listener hands each call: the outlet of the control channel's
 /// watcher, which wakes the loop through the runtime's waker (the event
@@ -149,7 +173,7 @@ pub(super) fn serve(input: impl BufRead, mut output: impl Write, outlet: &Outlet
         // its reply could not be written (stdout closed).
         if stop {
             EXIT_STATUS.store(COULD_NOT_RUN, std::sync::atomic::Ordering::Relaxed);
-            let _ = send(Command::Quit, outlet);
+            let _ = send(Command::Quit, outlet, Waits::REAL);
             return;
         }
         if write_failed {
@@ -178,7 +202,7 @@ pub(super) fn run_line(line: &str, outlet: &Outlet, env: Env) -> (Option<Value>,
         Ok(command) => command,
         Err(e) => return (id, Err(e.to_string()), vars, false),
     };
-    (id, send(command, outlet), vars, false)
+    (id, send(command, outlet, Waits::REAL), vars, false)
 }
 
 /// The control channel's watcher: runs the listener on the watcher's own
@@ -200,12 +224,13 @@ pub fn watch(listener: &Listener, outlet: Outlet) {
     }
 }
 
-/// Has the app run one command and waits for its answer.
-pub(super) fn send(command: Command, outlet: &Outlet) -> Answer {
+/// Has the app run one command and waits for its answer, as long as `waits` says.
+pub(super) fn send(command: Command, outlet: &Outlet, waits: Waits) -> Answer {
     if let Command::Wait { ms } = command {
         std::thread::sleep(Duration::from_millis(ms));
         return Ok(Map::new());
     }
+    let wait = waits.of(&command);
     let (sender, receiver) = std::sync::mpsc::channel();
     let call = Call {
         command,
@@ -215,6 +240,6 @@ pub(super) fn send(command: Command, outlet: &Outlet) -> Answer {
         return Err("the app closed".to_string());
     }
     receiver
-        .recv_timeout(ANSWER_TIMEOUT)
+        .recv_timeout(wait)
         .unwrap_or_else(|_| Err("the app did not answer".to_string()))
 }

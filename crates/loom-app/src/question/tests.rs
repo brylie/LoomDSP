@@ -705,7 +705,7 @@ fn names_in_the_title_stand_in_quotes() {
     let next = AfterDiscard::Open {
         id: 1,
         name: "b\" before opening \"c".to_string(),
-        is_example: false,
+        what: Opened::Patch,
     };
     let title = Question::discard("a\"".to_string(), next).model().title;
     assert_eq!(title, "Save changes to \"a'\" before opening \"b' before opening 'c\"?");

@@ -8,12 +8,12 @@ use super::{Checks, Request, Stage, Subject, Waiting};
 use crate::dialogs::RecoveryOffer;
 use crate::file_commands::NextOutput;
 use crate::opening::{ReadFile, Start};
-use crate::question::{AfterDiscard, Question};
+use crate::question::{AfterDiscard, Opened, Question};
 use crate::recovery::Stamp;
 use crate::{App, files, settings};
 use loom_host_desktop::audio_file::Looks;
 use loom_host_desktop::audio_folder::{AudioStore, folder_of};
-use loom_host_desktop::opening::{Asked, Decision};
+use loom_host_desktop::opening::{Asked, Decision, Way};
 use loom_patch::Patch;
 use loom_patch::data::name;
 use std::path::{Path, PathBuf};
@@ -58,6 +58,15 @@ impl Opens {
         }
     }
 
+    /// What it is, as messages name it.
+    pub(super) fn kind(&self) -> Opened {
+        match self {
+            Self::File(_) | Self::Dropped { .. } => Opened::Patch,
+            Self::Example(_) => Opened::Example,
+            Self::Copy { .. } => Opened::Copy,
+        }
+    }
+
     /// The folder where its audio is looked at.
     pub(super) fn folder(&self) -> PathBuf {
         match self {
@@ -94,7 +103,10 @@ impl Waiting {
         AfterDiscard::Open {
             id: self.id,
             name: self.request.name(),
-            is_example: matches!(self.request, Request::Open(Opens::Example(_))),
+            what: match &self.request {
+                Request::Open(what) => what.kind(),
+                _ => Opened::Patch,
+            },
         }
     }
 }
@@ -152,8 +164,7 @@ impl App {
         } else {
             let ReadFile { patch, stamp } = read;
             waiting.stage = Stage::Looked(Box::new(patch.looked(Looks::default())), stamp);
-            // A script cannot answer a question while its command waits.
-            if waiting.asks && self.overlays.question.is_some() {
+            if self.overlays.question.is_some() {
                 self.take_back_quit();
                 self.checks.open = Some(waiting);
             } else if self.open_goes_on(waiting) {
@@ -241,6 +252,9 @@ impl App {
         if waiting.asks && self.asks_before(&waiting) {
             let next = waiting.after_question();
             self.overlays.ask(Question::discard(self.patch_name(), next));
+            if let Some(call) = waiting.call.take() {
+                self.answer_asked(call);
+            }
             waiting.stage = Stage::Last(opening, stamp);
             self.checks.open = Some(waiting);
         } else {
@@ -255,7 +269,12 @@ impl App {
         let name = waiting.request.name();
         let replaced = self.has_content().then(|| self.patch_name());
         let needs = asked.needs();
-        let (title, text) = (needs.title(&name), needs.question(&name, replaced.as_deref()));
+        let way = match &waiting.request {
+            Request::Open(Opens::Copy { .. }) => Way::Restore,
+            _ => Way::Open,
+        };
+        let title = needs.title(way, &name);
+        let text = needs.question(way, &name, replaced.as_deref());
         self.overlays
             .ask(Question::large_audio(waiting.after_question(), title, text));
         if let Some(call) = waiting.call.take() {
@@ -370,15 +389,9 @@ impl App {
         if nexts.any(is_last) {
             return;
         }
-        if let Some(id) = last {
-            let name = self.checks.open.as_ref().map(|open| open.request.name());
-            let name = name.unwrap_or_default();
-            self.add_warning(&format!("{} was not opened.", name::quoted(&name)));
-            self.open_not_done(&AfterDiscard::Open {
-                id,
-                name,
-                is_example: false,
-            });
+        if let Some(waiting) = self.checks.open.take_if(|open| open.is_asked()) {
+            self.add_warning(&waiting.request.cancelled());
+            self.let_go(waiting);
         }
     }
 

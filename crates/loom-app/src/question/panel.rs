@@ -45,7 +45,7 @@ impl App {
             answers: question
                 .answers()
                 .iter()
-                .map(|answer| (answer.name(), answer.label(), answer.name() == model.primary))
+                .map(|answer| (answer.name(), question.label(*answer), answer.name() == model.primary))
                 .collect(),
             scrim: style::SCRIM,
             fill: crate::style::RAISED,

@@ -294,8 +294,7 @@ fn large_audio_needs_a_yes_on_the_command_line() {
         let out = loom.output().unwrap();
         (out.status.code(), String::from_utf8_lossy(&out.stderr).into_owned())
     };
-    let refused = "Could not open \"big.ron\": it holds 70 MB of audio and needs about 0 MB of memory. \
-                   Use --large-audio to open it.";
+    let refused = "Could not open \"big.ron\": it holds 70 MB of audio. Use --large-audio to open it.";
     for (size, is_large) in [(64_000_000, false), (70_000_000, true)] {
         audio.set_len(size).unwrap();
         for command in ["check", "render", "stress"] {

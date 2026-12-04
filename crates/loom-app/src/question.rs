@@ -19,14 +19,30 @@ pub enum AfterDiscard {
     /// Start an empty patch.
     New,
     /// Open the patch that waits for the answer, by its number and its name.
-    Open {
-        id: u64,
-        name: String,
-        /// Whether it is an example from module help.
-        is_example: bool,
-    },
+    Open { id: u64, name: String, what: Opened },
     /// Quit.
     Close,
+}
+
+/// What opens, as messages name it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Opened {
+    /// A patch file.
+    Patch,
+    /// An example from module help.
+    Example,
+    /// A recovery copy.
+    Copy,
+}
+
+impl Opened {
+    /// What is said of `name`, when the player does not open it or something stops that.
+    pub(crate) fn not_opened(self, name: &str) -> String {
+        match self {
+            Self::Patch | Self::Example => format!("{} was not opened.", quoted(name)),
+            Self::Copy => "The unsaved changes were not restored yet.".to_string(),
+        }
+    }
 }
 
 /// One button of a question.
@@ -243,6 +259,15 @@ impl Question {
         }
     }
 
+    /// The words on the button `answer`.
+    pub(crate) fn label(&self, answer: Answer) -> &'static str {
+        let restores = matches!(self.next(), Some(AfterDiscard::Open { what: Opened::Copy, .. }));
+        match answer {
+            Answer::OpenAnyway if restores => "Restore anyway",
+            answer => answer.label(),
+        }
+    }
+
     /// What is being asked, which is then the caller's to act on.
     pub fn into_kind(self) -> Kind {
         self.kind
@@ -253,8 +278,12 @@ impl Question {
         match &self.kind {
             Kind::Discard { name, next } => (
                 match next {
-                    AfterDiscard::Open { name: opens, .. } => {
-                        format!("Save changes to {} before opening {}?", quoted(name), quoted(opens))
+                    AfterDiscard::Open { name: opens, what, .. } => {
+                        let doing = match what {
+                            Opened::Patch | Opened::Example => "opening",
+                            Opened::Copy => "restoring",
+                        };
+                        format!("Save changes to {} before {doing} {}?", quoted(name), quoted(opens))
                     }
                     AfterDiscard::New | AfterDiscard::Close => format!("Save changes to {}?", quoted(name)),
                 },

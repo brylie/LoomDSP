@@ -178,7 +178,7 @@ fn escape_while_the_copy_waits_asks_again() {
         unreachable!("a key")
     };
     let _ = app.send(Message::Key(escape));
-    assert_eq!(app.alerts.status(), "\"Untitled\" was not opened.");
+    assert_eq!(app.alerts.status(), "The unsaved changes were not restored yet.");
     assert!(app.recovery_offer.is_some());
     assert!(!app.checks.open_waits());
     assert!(!is_offered(&tmp), "the copy is still locked");
@@ -216,7 +216,7 @@ fn an_edit_while_the_copy_waits_is_asked_about() {
     assert!(app.run_held_work(0));
     assert!(app.overlays.question.is_some());
     let _ = app.send(Message::Question(QuestionMessage::Answer(Pressed::Cancel)));
-    assert_eq!(app.alerts.status(), "\"Untitled\" was not opened.");
+    assert_eq!(app.alerts.status(), "The unsaved changes were not restored yet.");
     assert!(app.recovery_offer.is_some());
     let _ = app.send(Message::AskRecovery);
     drop(held);
@@ -237,13 +237,13 @@ fn a_copy_with_large_audio_asks() {
     let (mut app, held) = restoring(&tmp);
     let asked = |app: &App| {
         let question = app.overlays.question.as_ref().expect("it asks");
-        assert_eq!(question.model().title, "Open \"Untitled\" with large audio?");
+        assert_eq!(question.model().title, "Restore \"Untitled\" with large audio?");
     };
     while app.run_held_work(0) {}
     asked(&app);
     assert_eq!(frames(&app), None);
     let _ = app.send(Message::Question(QuestionMessage::Answer(Pressed::Cancel)));
-    assert_eq!(app.alerts.status(), "\"Untitled\" was not opened.");
+    assert_eq!(app.alerts.status(), "The unsaved changes were not restored yet.");
     assert!(app.recovery_offer.is_some(), "the recovery question comes again");
     assert!(!is_offered(&tmp), "and the copy is still locked");
 

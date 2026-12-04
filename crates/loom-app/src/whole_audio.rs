@@ -108,7 +108,7 @@ impl Request {
     fn cancelled(&self) -> String {
         let name = name::quoted(&self.name());
         match self {
-            Self::Open(_) => format!("{name} was not opened."),
+            Self::Open(what) => what.kind().not_opened(&self.name()),
             Self::Insert { .. } => format!("{name} was not added."),
             Self::Swap { .. } => format!("{name} was not put in."),
         }

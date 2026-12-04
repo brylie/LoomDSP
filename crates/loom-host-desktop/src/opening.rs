@@ -21,7 +21,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 mod needs;
-pub use needs::Needs;
+pub use needs::{Needs, Way};
 
 /// The words after `Could not open "Song.ron": ` for a look without an end.
 pub const TOO_LONG: &str = "checking its audio took too long";

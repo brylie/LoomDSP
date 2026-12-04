@@ -433,7 +433,7 @@ fn what_has_no_file_waits_too() {
             std::fs::write(dir.join("Song.audio"), "in the way").unwrap();
             finish(&mut ui);
             let said = failed(&mut ui);
-            assert!(said.ends_with("The example was not opened."), "{said}");
+            assert!(said.ends_with("\"Drone\" was not opened."), "{said}");
             assert!(ui.app().unsaved());
         } else {
             finish(&mut ui);
