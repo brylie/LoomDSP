@@ -9,6 +9,12 @@ use loom_ui_core::Point;
 /// A patch with one Level Meter, with its display on screen.
 fn with_meter() -> (Ui, u32) {
     let mut ui = Ui::open("sine.ron");
+    let meter = add_meter(&mut ui);
+    (ui, meter)
+}
+
+/// Adds a Level Meter to the open patch, in view, with its display on screen.
+fn add_meter(ui: &mut Ui) -> u32 {
     let meter = ui
         .app_mut()
         .session
@@ -20,8 +26,8 @@ fn with_meter() -> (Ui, u32) {
     ui.app_mut().session.positions.insert(meter, (0.0, 1200.0));
     ui.app_mut().commit();
     ui.centre_on(meter);
-    show(&mut ui, meter);
-    (ui, meter)
+    show(ui, meter);
+    meter
 }
 
 /// Tells the app that only this module's displays are on screen.
@@ -456,4 +462,55 @@ fn two_meters_on_one_output_keep_their_own_clips() {
     let holds = &ui.app().session.clip_holds;
     assert_eq!(holds.get(left), Hold::default());
     assert_eq!(holds.get(right), Hold::default(), "Reset clip resets both");
+}
+
+/// A lit clip light and its readout survive a change of audio device, which
+/// builds a new engine (panels.md, Clip light and peak hold, How long it
+/// lasts; #641).
+#[test]
+fn a_clip_survives_a_device_change() {
+    use crate::devices::fake::{self, Fake, Shared};
+    use crate::settings::{Change, Message as Prefs};
+    let fake = std::rc::Rc::new(Fake::new(&[fake::device("Fake A"), fake::device("Fake B")], &[]));
+    let args = crate::Args {
+        no_audio: false,
+        no_recovery: true,
+        ..crate::tests::app_args()
+    };
+    let mut ui = Ui::with_app(crate::App::boot_with(args, std::rc::Rc::new(Shared(fake))));
+    let meter = add_meter(&mut ui);
+    send_peak(&mut ui, meter, 1.5);
+    let lit = drawn(&ui, meter);
+    assert!(lit.0, "the light is on before the change");
+    let generation = ui.app().generation;
+    ui.app_mut().preferences(Prefs::Open);
+    ui.app_mut()
+        .preferences(Prefs::Audio(Change::Device(crate::preferences::DeviceChoice::Named(
+            "Fake B".into(),
+        ))));
+    assert_ne!(ui.app().generation, generation, "a new engine");
+    show(&mut ui, meter);
+    ui.redraw();
+    assert_eq!(drawn(&ui, meter), lit, "the light and the readout stay");
+}
+
+/// New and Open clear every clip light and readout: a meter added to the new
+/// patch starts dark, though it can have the lit meter's module ID (panels.md,
+/// Clip light and peak hold, How long it lasts; #641).
+#[test]
+fn new_and_open_clear_the_clip() {
+    let path = crate::ui_test::example_path("sine.ron");
+    for (what, source) in [("New", crate::Source::Empty), ("Open", crate::Source::File(&path))] {
+        let (mut ui, meter) = with_meter();
+        send_peak(&mut ui, meter, 1.5);
+        assert!(drawn(&ui, meter).0, "{what}: lit first");
+        assert!(ui.app_mut().replace(source), "{what}: replaced");
+        let again = add_meter(&mut ui);
+        ui.redraw();
+        assert_eq!(
+            drawn(&ui, again),
+            (false, "--".to_string()),
+            "{what}: a new meter starts dark"
+        );
+    }
 }
