@@ -3,14 +3,14 @@
 How a patch holds one tuning and a set of scales, how pitch modules follow them without cables, and how the patch changes key by itself.
 
 - **Kind:** living specification.
-- **Status:** Agreed, M3 (2026-11-01). The choices marked "Settled" were made with the maintainer. Nothing is built yet.
+- **Status:** Agreed, M3 (2026-11-01). The choices marked "Settled" were made with the maintainer. The tunings and scales are built in `loom-theory`; the module and the carrier are not.
 - **Decision behind it:** [ADR-0033](../adr/0033-one-scale-and-tuning-per-patch.md) (one scale and tuning per patch). Settles OQ-22.
 - **Use case and requirements:** FR-LIB-29, FR-SIG-05, FR-LIB-19. Trait TR-08 (scale awareness).
 - **Builds on:** [Module data](module-data.md) (the scales are a pattern slot), [Panel widgets: step grid](panel-widgets.md#step-grid) (the keys layout), [Clock and transport](clock.md) (the same pattern of patch-wide state).
 - **Background:** an explainer on equal divisions and just intonation belongs in `docs/learn/` with the first build.
 - **Prior art:** the Scala tuning file format (`.scl`) is a published, plain-text format used by many tools. We read it; we do not copy any tool's behaviour or tuning list.
 - **Issues:** [#309](https://github.com/brylie/LoomDSP/issues/309). Users: [#308](https://github.com/brylie/LoomDSP/issues/308) (Pitch quantiser), [#307](https://github.com/brylie/LoomDSP/issues/307) (Multi-lane sequencer).
-- **Code:** none yet.
+- **Code:** the tunings and scales are plain values in `crates/loom-theory` ([ADR-0067](../adr/0067-music-theory-lives-in-loom-theory.md)): `tuning.rs` and `scale.rs`. The module and the carrier are not built yet.
 
 ## Goal
 
@@ -75,7 +75,7 @@ How a patch holds one tuning and a set of scales, how pitch modules follow them 
 
 ## Acceptance criteria
 
-- [ ] Each built-in tuning gives the listed cents for each class, and pitch 0.0 is class 0 of octave 0 (unit tests).
+- [x] Each built-in tuning gives the listed cents for each class, and pitch 0.0 is class 0 of octave 0 (unit tests: `crates/loom-theory/src/tuning/tests.rs`).
 - [ ] A Scala file imports, saves in the patch, and reloads without the file; a broken file is refused with its line number (tests).
 - [ ] A `next` trigger switches the scale, and a quantiser later in the patch uses the new scale on the same sample, at block sizes 1, 77, and 512 (reference test).
 - [ ] A quantiser placed before the Scale module in the module list still switches on the same sample (test: the hidden cable orders them).

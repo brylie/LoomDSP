@@ -3,6 +3,7 @@ resolver = "3"
 members = [
     "crates/loom-rt",
     "crates/loom-dsp",
+    "crates/loom-theory",
     "crates/loom-codecs",
     "crates/loom-core",
     "crates/loom-midi",

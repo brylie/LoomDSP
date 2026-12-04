@@ -1,0 +1,25 @@
+# loom-theory
+
+Music theory from [LoomDSP](https://github.com/brylie/LoomDSP): tunings and scales. There are no ports, no graph, and no real-time host, and the crate has no dependencies. Not published yet, and the API can change until it is.
+
+A `Tuning` divides a period, usually the octave, into up to 64 pitch classes, each an offset in cents. A `Scale` is a root and the set of classes that are in. Both are plain `Copy` values of fixed size, so a host builds them on its control thread and reads them on its audio thread without allocating.
+
+Pitch uses LoomDSP's units: 0.1 per octave of 1,200 cents, and class 0 of octave 0 at pitch 0.0, which is middle C in a 12-note tuning.
+
+```rust
+use loom_theory::scale::Scale;
+use loom_theory::tuning::{BuiltIn, Tuning};
+
+// C major in 12 equal divisions of the octave.
+let tuning = BuiltIn::Equal12.tuning();
+let major = Scale::new(0, 0b1010_1011_0101);
+
+// The fifth step above the root is G, 700 cents up.
+let (class, octave) = major.step(4, tuning.count()).unwrap();
+assert_eq!((class, octave), (7, 0));
+assert!((tuning.pitch_of(class, octave) - 700.0 / 12_000.0).abs() < 1e-7);
+
+// The same scale in 19 equal divisions has the classes the bits name.
+let nineteen = Tuning::equal(19, 1_200.0).unwrap();
+assert_eq!(nineteen.count(), 19);
+```

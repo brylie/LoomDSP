@@ -1,0 +1,26 @@
+# What music theory must never touch (ADR-0067, with the rules ADR-0035 gives
+# loom-dsp). Clippy reads this file from the crate's own directory, so it
+# applies to this crate only. It has no way to ban a whole module, so each
+# entry names what a mistake would most likely use.
+disallowed-types = [
+    { path = "std::sync::Mutex", reason = "theory must not lock" },
+    { path = "std::sync::RwLock", reason = "theory must not lock" },
+    { path = "std::collections::HashMap", reason = "random hashing breaks determinism" },
+    { path = "std::collections::HashSet", reason = "random hashing breaks determinism" },
+    { path = "std::time::Instant", reason = "output must not depend on the clock" },
+    { path = "std::time::SystemTime", reason = "output must not depend on the clock" },
+    { path = "std::fs::File", reason = "theory does no I/O" },
+    { path = "std::net::TcpStream", reason = "theory does no I/O" },
+    { path = "std::net::TcpListener", reason = "theory does no I/O" },
+    { path = "std::net::UdpSocket", reason = "theory does no I/O" },
+    { path = "std::thread::Thread", reason = "theory has no threads, and WebAssembly has none" },
+]
+disallowed-methods = [
+    { path = "std::thread::spawn", reason = "theory has no threads, and WebAssembly has none" },
+    { path = "std::thread::sleep", reason = "theory must not wait" },
+    { path = "std::fs::read", reason = "theory does no I/O" },
+    { path = "std::fs::read_to_string", reason = "theory does no I/O" },
+    { path = "std::fs::write", reason = "theory does no I/O" },
+    { path = "std::env::var", reason = "output must not depend on the environment" },
+    { path = "std::env::var_os", reason = "output must not depend on the environment" },
+]

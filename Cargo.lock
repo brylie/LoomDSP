@@ -2200,6 +2200,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "loom-theory"
+version = "0.1.0"
+dependencies = [
+ "assert_no_alloc",
+]
+
+[[package]]
 name = "loom-ui"
 version = "0.1.0"
 dependencies = [

@@ -39,7 +39,7 @@ Coefficients are `Copy`, and their settings can be compared. So a wrapper keeps 
 
 ## What stays out
 
-Ports, parameter ranges, knob mapping, smoothing, panels, and display values stay in modules. So do `loom.phase.scale`, `wrap`, and `trigger`, and patching logic. The pitch scale, `WrapDetector`, `EdgeDetector`, and `trigger` stay in `loom-core`, because they describe LoomDSP's cables.
+Music theory, such as tunings, scales, and chords, lives in `loom-theory` under the same rules ([ADR-0067](../adr/0067-music-theory-lives-in-loom-theory.md)); Euclidean rhythms stay here. Ports, parameter ranges, knob mapping, smoothing, panels, and display values stay in modules. So do `loom.phase.scale`, `wrap`, and `trigger`, and patching logic. The pitch scale, `WrapDetector`, `EdgeDetector`, and `trigger` stay in `loom-core`, because they describe LoomDSP's cables.
 
 ## Guards
 

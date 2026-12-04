@@ -1,0 +1,18 @@
+[package]
+name = "loom-theory"
+description = "Music theory from LoomDSP: tunings and scales, with no ports, graph, or real-time host."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+readme = "README.md"
+keywords = ["audio", "music", "tuning", "scale", "theory"]
+categories = ["multimedia::audio"]
+
+[dev-dependencies]
+assert_no_alloc.workspace = true
+
+[lints]
+workspace = true

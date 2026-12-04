@@ -6,6 +6,7 @@ Status: **Draft** (2026-10-17). Open for discussion.
 
 - **Decision behind it:** [ADR-0017](../adr/0017-primitives-traits-and-abstractions.md) (primitives, traits, and open abstractions).
 - **How it was written:** [ADR-0018](../adr/0018-clean-room-module-development.md) (clean-room development).
+- **The theory the modules share:** the [theory catalogue](theory-catalogue.md), held in `loom-theory` ([ADR-0067](../adr/0067-music-theory-lives-in-loom-theory.md)).
 - **Evidence it rests on:** the [prior-art survey](../research/2026-10-prior-art-survey.md), a dated snapshot of 15 other environments. The [VCV collections survey](../research/2026-11-vcv-collections-survey.md) of 2026-11-28 checked the catalogue against eleven more collections. The sentences marked "Proposed" and the entries with the status Idea come from that survey's gap list, from a check against other environments' kinds of module, and from the [living systems brainstorm](../research/2026-11-living-systems-brainstorm.md).
 
 ## How to read it

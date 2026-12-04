@@ -19,3 +19,7 @@ Reson = "Reson"
 trak = "trak"
 # A crate name in a dependency tree (`writeable`, of ICU4X).
 writeable = "writeable"
+# Tuplets: a beat split into a number of equal parts it does not usually hold.
+tuplets = "tuplets"
+# The serial group of the theory catalogue's IDs, as in TH-SER-01.
+SER = "SER"

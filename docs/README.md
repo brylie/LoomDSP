@@ -42,6 +42,7 @@ Why decisions are kept apart from specifications: a decision record explains *wh
 | [Roadmap](product/roadmap.md) | Phases, scope per phase, and exit criteria |
 | [Open questions](product/open-questions.md) | Unresolved decisions and known risks |
 | [Module catalogue](product/module-catalogue.md) | Every planned module type, trait, and role, with stable IDs, phases, and requirements |
+| [Theory catalogue](product/theory-catalogue.md) | The music theory modules share in `loom-theory`, with stable IDs, from built to idea |
 | [Glossary](product/glossary.md) | Shared vocabulary |
 
 ## Architecture

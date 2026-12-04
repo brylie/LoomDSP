@@ -8,6 +8,7 @@ How LoomDSP's code fits together, for people who want to change it. Read [AGENTS
 flowchart BT
     rt[loom-rt<br/>real-time helpers]
     dsp[loom-dsp<br/>pure DSP algorithms]
+    theory[loom-theory<br/>tunings and scales]
     midi[loom-midi<br/>short messages and clock math]
     codecs[loom-codecs<br/>audio file formats]
     core[loom-core<br/>module API, graph,<br/>compiler, engine]
@@ -40,6 +41,7 @@ flowchart BT
 |---|---|---|
 | `loom-rt` | Small real-time helpers: denormal flushing, parameter smoothing. | No dependencies on the rest. |
 | `loom-dsp` | Pure DSP algorithms with no ports or graph (ADR-0035, [spec](../design/dsp-algorithms.md)). Modules wrap them. | No dependency that reaches users, no `unsafe`, and no allocation after `new`, each enforced by a check. Same real-time rules as `loom-core`. |
+| `loom-theory` | Music theory with no ports or graph: tunings and scales today, chords and voice leading as modules need them (ADR-0067, [theory catalogue](../product/theory-catalogue.md)). Plain values of fixed size, so a host builds them on its control thread and reads them on its audio thread. | The same checks as `loom-dsp`: no dependency that reaches users, no `unsafe`, no panics, and no allocation when read. Portable. |
 | `loom-midi` | Encodes and decodes short MIDI messages and measures clock intervals from caller-supplied timestamps ([MIDI clock](../design/clock.md#midi-clock)). | Portable, with no dependencies or device I/O. |
 | `loom-codecs` | Reads and writes audio file formats: FLAC, and reading WAV (ADR-0061, [spec](../design/audio-codecs.md)). Bytes in, samples out, one block at a time, and back. | Portable. No dependency that reaches users, no `unsafe`, and nothing that could panic, each enforced by a check. |
 | `loom-core` | The `Module` trait, the editable `Graph`, the compiler, the `Engine` that runs on the audio thread, and the `Controller` that edits it. `offline` plays an engine from a loop with MIDI events at set frames, for `loom render`, the app's runs without a device, and the render tests. | Portable: builds for WebAssembly. No threads, files, or audio APIs. |
