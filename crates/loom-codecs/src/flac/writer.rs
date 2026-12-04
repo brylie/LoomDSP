@@ -140,6 +140,12 @@ impl Writer {
         Ok(())
     }
 
+    /// The bytes of the blocks written so far. The whole stream is longer: it has the
+    /// metadata in front, and the samples that do not fill a block yet.
+    pub fn written(&self) -> usize {
+        self.frames.len()
+    }
+
     /// Ends the stream, and gives all of it.
     ///
     /// # Errors

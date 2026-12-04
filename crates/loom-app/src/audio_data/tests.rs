@@ -847,8 +847,8 @@ fn a_full_patch_refuses_more_audio() {
     load(&mut app, module, 0, &kick(&dir));
     let bytes = app.audio_count().amounts.files;
     let before = app.session.audio.store.limits;
-    // A second kick is as large as the first, and the patch has no room left for it.
-    let too_large = loom_host_desktop::audio_file::file_too_large(bytes, 0);
+    // The patch has no room left for a second kick, so its encoding stops at once.
+    let too_large = loom_host_desktop::audio_file::file_too_large(None, 0);
     let small = [
         (
             Limit::Length.to_string(),

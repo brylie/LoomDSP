@@ -6,7 +6,7 @@
 //! through a link; and never more of it than the slot and the patch have room
 //! for. Control or worker thread only.
 
-use crate::audio_folder::{Encoded, encode};
+use crate::audio_folder::{Encoded, encode_at_most};
 use loom_codecs::flac;
 use loom_core::{
     AudioFile, Buffer, BufferSpec, Cleaned, Controller, ConvertError, Graph, LoomError, ModuleId, Scale, SlotData,
@@ -67,8 +67,9 @@ pub enum LoadError {
     /// A file that the player loaded, and that is past the limit of files once it is
     /// encoded.
     TooLarge {
-        /// Its size as a patch file, in bytes.
-        encoded: u64,
+        /// Its size as a patch file, in bytes. None when encoding stopped as soon as
+        /// it was past the room.
+        encoded: Option<u64>,
         /// The room for files that is left in the patch, in bytes.
         room: u64,
     },
@@ -295,7 +296,7 @@ impl Stamp {
 pub fn load_chosen(path: &Path, load: &Load<'_>) -> Result<Loaded, LoadError> {
     let file = open_regular(path, true)?;
     let loaded = read_audio(&file, path, load, None)?;
-    let encoded = encode(loaded.buffer.source(), load.stop)?;
+    let encoded = encode_at_most(loaded.buffer.source(), load.stop, load.room.files)?;
     Ok(Loaded {
         encoded: Some(Arc::new(encoded)),
         ..loaded

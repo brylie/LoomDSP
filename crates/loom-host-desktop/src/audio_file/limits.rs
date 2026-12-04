@@ -142,11 +142,15 @@ fn memory_words(f: &mut fmt::Formatter<'_>, most: u64) -> fmt::Result {
 /// The words for a file that the player loaded, and that is past the limit of files
 /// once it is encoded: `as a patch file it is 70 MB, and the patch has room for 52 MB
 /// more. A patch can hold 64 MB of audio`. The room is rounded down, as a limit is
-/// counted, so the file never seems to fit.
-pub fn file_too_large(encoded: u64, room: u64) -> String {
+/// counted, so the file never seems to fit. When encoding stopped as soon as the file
+/// was past the room, its size is not known, and the words say `it is more than 52 MB`.
+pub fn file_too_large(encoded: Option<u64>, room: u64) -> String {
+    let size = match encoded {
+        Some(encoded) => size_text(encoded),
+        None => format!("more than {} MB", room / MB),
+    };
     format!(
-        "as a patch file it is {}, and the patch has room for {} MB more. A patch can hold {} of audio",
-        size_text(encoded),
+        "as a patch file it is {size}, and the patch has room for {} MB more. A patch can hold {} of audio",
         room / MB,
         size_text(FILES)
     )

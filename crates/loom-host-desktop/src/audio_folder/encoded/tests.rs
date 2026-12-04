@@ -86,6 +86,39 @@ fn encoding_stops_between_chunks() {
     assert_eq!(asked.get(), 4);
 }
 
+/// Encoding stops soon after the file passes its ceiling, not at the end of the audio.
+/// A file that ends at the ceiling is whole.
+#[test]
+fn encoding_stops_past_its_ceiling() {
+    let chunks = 64;
+    let noise = |frame: usize| ((frame as u32).wrapping_mul(2_654_435_761) >> 8) as f32 / 16_777_216.0 - 0.5;
+    let samples = (0..chunks * CHUNK_FRAMES).map(noise).collect();
+    let audio = Buffer::new(vec![samples], 48_000.0);
+    let whole = encode(audio.source(), &|| false).unwrap().len() as u64;
+    let asked = Cell::new(0);
+    let stop = || {
+        asked.set(asked.get() + 1);
+        false
+    };
+    let ceiling = whole / chunks as u64;
+    let error = encode_at_most(audio.source(), &stop, ceiling).unwrap_err();
+    let past = LoadError::TooLarge {
+        encoded: None,
+        room: ceiling,
+    };
+    assert_eq!(error, past);
+    assert!(asked.get() <= 3, "stopped after {} of {chunks} chunks", asked.get());
+    assert!(encode_at_most(audio.source(), &|| false, whole).is_ok());
+    let error = encode_at_most(audio.source(), &|| false, whole - 1).unwrap_err();
+    assert_eq!(
+        error,
+        LoadError::TooLarge {
+            encoded: None,
+            room: whole - 1
+        }
+    );
+}
+
 /// Audio with no samples is an error, and no panic.
 #[test]
 fn audio_with_no_samples_is_not_encoded() {

@@ -1151,7 +1151,10 @@ impl App {
             // The room is counted as the limit is: the files of every other place.
             Some(Limit::Files) => {
                 let room = store.limits.files.saturating_sub(beside);
-                return Err(LoadError::TooLarge { encoded, room });
+                return Err(LoadError::TooLarge {
+                    encoded: Some(encoded),
+                    room,
+                });
             }
             Some(limit) => return Err(LoadError::NoRoom(limit)),
             None => {}

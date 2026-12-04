@@ -155,6 +155,20 @@ impl EncodedAudio {
 /// [`LoadError::Stopped`], [`LoadError::Memory`], and [`LoadError::Failed`] for
 /// audio that FLAC cannot hold.
 pub(crate) fn encode(source: &Samples, stop: &dyn Fn() -> bool) -> Result<Encoded, LoadError> {
+    encode_at_most(source, stop, u64::MAX)
+}
+
+/// [`encode`], which gives up as soon as the file is larger than `ceiling` bytes. So a
+/// file that has no room in its patch is not encoded whole.
+///
+/// # Errors
+///
+/// Those of [`encode`], and [`LoadError::TooLarge`] past `ceiling`.
+pub(crate) fn encode_at_most(source: &Samples, stop: &dyn Fn() -> bool, ceiling: u64) -> Result<Encoded, LoadError> {
+    let too_large = LoadError::TooLarge {
+        encoded: None,
+        room: ceiling,
+    };
     let scale = source.scale();
     let steps = |sample: &f32| scale.to_steps(*sample);
     let channels: Vec<&[f32]> = (0..source.channels()).map(|index| source.channel(index)).collect();
@@ -191,7 +205,13 @@ pub(crate) fn encode(source: &Samples, stop: &dyn Fn() -> bool) -> Result<Encode
             .collect();
         let chunk: Vec<&[i32]> = chunk.iter().map(Vec::as_slice).collect();
         writer.write(&chunk).map_err(|_| LoadError::Failed)?;
+        if writer.written() as u64 > ceiling {
+            return Err(too_large);
+        }
     }
     let bytes = writer.finish().map_err(|_| LoadError::Failed)?;
+    if bytes.len() as u64 > ceiling {
+        return Err(too_large);
+    }
     Ok(bytes.into())
 }

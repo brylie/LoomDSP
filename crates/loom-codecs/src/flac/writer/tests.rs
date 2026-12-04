@@ -28,6 +28,23 @@ fn a_number_of_every_length() {
 }
 
 /// No more samples than a stream can count, and a refusal adds none.
+/// What is written so far grows with each block, and the whole stream is longer.
+#[test]
+fn written_counts_the_blocks_so_far() {
+    let format = Format {
+        sample_rate: 48_000,
+        channels: 1,
+        bits: 16,
+    };
+    let mut writer = Writer::new(format).unwrap();
+    assert_eq!(writer.written(), 0);
+    let samples: Vec<i32> = (0..20_000).map(|i| (i * 7_919) % 30_000 - 15_000).collect();
+    writer.write(&[&samples]).unwrap();
+    let written = writer.written();
+    assert!(written > 0);
+    assert!(writer.finish().unwrap().len() > written);
+}
+
 #[test]
 fn a_stream_has_an_end() {
     let format = Format {

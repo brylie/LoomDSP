@@ -111,8 +111,12 @@ fn the_words_are_those_of_the_spec() {
         "the patch would have audio in more than 4,096 places"
     );
     assert_eq!(
-        file_too_large(70 * MB, 52 * MB + 999_999),
+        file_too_large(Some(70 * MB), 52 * MB + 999_999),
         "as a patch file it is 70 MB, and the patch has room for 52 MB more. A patch can hold 64 MB of audio"
+    );
+    assert_eq!(
+        file_too_large(None, 52 * MB + 999_999),
+        "as a patch file it is more than 52 MB, and the patch has room for 52 MB more. A patch can hold 64 MB of audio"
     );
 }
 

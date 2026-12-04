@@ -25,7 +25,9 @@ use std::sync::{Arc, Weak};
 
 mod encoded;
 use encoded::Holder;
+#[cfg(test)]
 pub(crate) use encoded::encode;
+pub(crate) use encoded::encode_at_most;
 pub use encoded::{Encoded, EncodedAudio};
 mod work;
 use work::{Copied, Cut, Folder, Made, Planned, Task, Temp, Unread};
