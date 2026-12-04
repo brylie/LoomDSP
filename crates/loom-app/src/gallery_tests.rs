@@ -948,6 +948,28 @@ fn views() -> Vec<View> {
             },
         },
         View {
+            name: "panel-edit-rows",
+            shows: &["the rows of a widget, with a range that is refused"],
+            patch: Some("gallery-edit.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                use crate::pane::edit::inspect::Row;
+                edit_panel(g);
+                tab_to_item(g, "Cutoff, knob");
+                let _ = g.ui.tap(Key::Space, Modifiers::NONE);
+                let _ = g.ui.redraw();
+                for (row, text) in [(Row::Low, "200 Hz"), (Row::High, "2 kHz"), (Row::Low, "3 kHz")] {
+                    let crate::inspector::Inspector::PanelItem(rows) = g.ui.app().inspector_model() else {
+                        panic!("the widget's rows");
+                    };
+                    g.ui.a11y_set_value(&rows.row_id(row), text);
+                    let _ = g.ui.redraw();
+                }
+                record(g)
+            },
+        },
+        View {
             name: "panel-meter",
             shows: &["the meter that a highlighted menu item names"],
             patch: Some("gallery-edit.ron"),
@@ -1326,6 +1348,7 @@ fn the_gallery_holds_every_view_in_every_vision() {
         "a menu with items that are off",
         "a menu with a group of radio items",
         "the inspector of an item of a panel",
+        "the rows of a widget, with a range that is refused",
         "the meter that a highlighted menu item names",
     ];
     let views = views();

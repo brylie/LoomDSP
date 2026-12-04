@@ -898,7 +898,7 @@ Both are plain data and need no GPU, so they gate on every CI job, the same on e
   - `jacks`, `jacks-hover`, and `jacks-focus`;
   - `three-tiles`, `selection`, `selection-focus`, `cable`, `live-shape`, `inspector`, and `inspector-focus`;
   - `panel` and `panel-meter`, the pane in Play;
-  - `panel-edit`, `panel-edit-focus`, `panel-edit-several`, `panel-edit-arrange`, `panel-edit-menu`, and `panel-edit-label`, the pane in Edit.
+  - `panel-edit`, `panel-edit-focus`, `panel-edit-several`, `panel-edit-arrange`, `panel-edit-menu`, `panel-edit-label`, and `panel-edit-rows`, the pane in Edit.
 
   A test checks the list against everything this section asks for.
 - **A selected cable.** The app selects no cable yet: the canvas draws a selected cable's look when its model names one, and the `cable` view names one there.
