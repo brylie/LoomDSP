@@ -2610,6 +2610,26 @@ fn socket_serves_clients_and_cleans_up() {
     assert!(!path.exists(), "the socket is removed when the app closes");
 }
 
+/// A socket that answers belongs to an app that is running, and is left alone: `listen`
+/// returns, and that app keeps its socket (rule 13). One that does not answer is
+/// replaced (`socket_serves_clients_and_cleans_up`).
+#[cfg(unix)]
+#[test]
+fn a_live_socket_is_left_alone() {
+    let dir = socket_dir("live");
+    let path = dir.join("s");
+    let running = std::os::unix::net::UnixListener::bind(&path).unwrap();
+    let (outlet, _inlet) = crate::watcher::channel::<Call>(1);
+    listen(&path, &outlet);
+    let _ = running
+        .accept()
+        .expect("the check's connection reached the running app");
+    assert!(
+        std::os::unix::net::UnixStream::connect(&path).is_ok(),
+        "it still answers"
+    );
+}
+
 /// A regular file at the socket path is never touched (rule 13).
 #[cfg(unix)]
 #[test]
@@ -2642,11 +2662,14 @@ fn the_socket_is_only_for_its_user() {
     use std::os::unix::fs::PermissionsExt;
     let dir = socket_dir("mode");
     let path = dir.join("s");
-    // SAFETY: `umask` only sets the process's file mode mask and cannot fail. Other
-    // tests that make files meanwhile get looser modes for a moment, which they do not
-    // check. The old mask is put back below, also when the bind fails, as `bound` is
-    // only unwrapped after that, and nothing between the two calls can panic.
-    let old = unsafe { libc::umask(0) };
+    // The mask is the whole process's, so it is made loose only when this test has a
+    // process of its own, as under nextest. Elsewhere the test runs with the mask it has.
+    let alone = std::env::var("NEXTEST_EXECUTION_MODE").is_ok_and(|mode| mode == "process-per-test");
+    let loose = if alone { 0 } else { 0o022 };
+    // SAFETY: `umask` only sets the process's file mode mask and cannot fail. The old
+    // mask is put back below, also when the bind fails, as `bound` is only unwrapped
+    // after that, and nothing between the two calls can panic.
+    let old = unsafe { libc::umask(loose) };
     let bound = bind_private(&path);
     // SAFETY: as above.
     unsafe { libc::umask(old) };

@@ -81,9 +81,14 @@ pub(super) type Outlet = crate::watcher::Outlet<Call>;
 #[cfg(unix)]
 pub(super) fn listen(path: &std::path::Path, outlet: &Outlet) {
     use std::os::unix::fs::FileTypeExt;
-    // A socket left by an earlier run is replaced; any other file is not.
+    // A socket left by an earlier run is replaced; one that answers, and any other
+    // file, are not.
     if let Ok(meta) = std::fs::symlink_metadata(path) {
         if meta.file_type().is_socket() {
+            if std::os::unix::net::UnixStream::connect(path).is_ok() {
+                eprintln!("loom-app: control: Another app is listening at {}.", path.display());
+                return;
+            }
             remove_socket(path);
         } else {
             eprintln!("loom-app: control: {} exists and is not a socket", path.display());
