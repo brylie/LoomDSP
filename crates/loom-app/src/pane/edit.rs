@@ -60,8 +60,16 @@ pub(crate) enum Message {
     OnItem(PanelPart, menu::Command),
     /// What happened to the inspector's field of a label or a frame.
     Field(inspect::Field),
-    /// Open the Arrange menu.
-    OpenArrange,
+    /// A click on Arrange, by the pointer or the keys, or a screen reader's.
+    Arrange {
+        /// A screen reader's.
+        reader: bool,
+    },
+    /// Open the Arrange menu, with `by_key` from its first item.
+    OpenArrange {
+        /// The keys or a screen reader opened it.
+        by_key: bool,
+    },
 }
 
 /// What the panel's grip is called.
@@ -364,9 +372,22 @@ impl App {
             Message::ArrowUp(way) => self.edit_arrow_up(way),
             Message::Select(part) => self.select_for_reader(part),
             Message::OpenMenu(stop) => self.open_edit_menu(stop, None, true),
-            Message::Command(command) => self.edit_command(command),
+            Message::Command(command) => {
+                // A button of the header keeps the keys of a press, also
+                // where the command is refused.
+                let button = match command {
+                    menu::Command::AddLabel => Some(label_id()),
+                    menu::Command::AddFrame => Some(frame_id()),
+                    _ => None,
+                };
+                if let Some(button) = button {
+                    self.effect(Effects::focus_as_input(button));
+                }
+                self.edit_command(command);
+            }
             Message::OnItem(part, command) => self.item_command(&part, command),
-            Message::OpenArrange => self.open_arrange(),
+            Message::Arrange { reader } => self.press_arrange(reader),
+            Message::OpenArrange { by_key } => self.open_arrange(by_key),
             Message::Field(event) => self.edit_field(event),
         }
     }

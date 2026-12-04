@@ -167,6 +167,7 @@ fn a_screen_reader_sets_the_text() {
 }
 
 /// Label and Frame say what they refuse: no place, and one more than 256.
+/// The button keeps the keys of the press.
 #[test]
 fn the_palette_refuses() {
     let labels: String = (0..256)
@@ -179,6 +180,7 @@ fn the_palette_refuses() {
     click_on(&mut ui, &label_id());
     assert_eq!(status(&ui), "The panel has 256 labels, the most it can have.");
     assert_eq!(steps(&ui), before);
+    assert_eq!(focused(&mut ui), "Add label");
     let panel = r#"panel: Some(Panel(size: (64, 64), widgets: [],
         frames: [Frame(at: (0, 0), size: (64, 64), title: Some("All"))], labels: [])),)"#;
     let mut ui = open(&with_panel(&patch(false), panel));
@@ -194,6 +196,7 @@ fn the_palette_refuses() {
         "spoken once"
     );
     assert_eq!(steps(&ui), before);
+    assert_eq!(focused(&mut ui), "Add frame");
 }
 
 /// A click on Label goes to the field, as the keys do, and the Inspector tab

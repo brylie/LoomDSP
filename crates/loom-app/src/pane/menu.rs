@@ -272,8 +272,9 @@ impl App {
             .is_some_and(|focus| self.header_stops().contains(focus))
     }
 
-    /// The message for a click on a button of the header.
-    pub(crate) fn header_click(&self, id: &UiId) -> Option<crate::Message> {
+    /// The message for a click on a button of the header, with `reader` by a
+    /// screen reader.
+    pub(crate) fn header_click(&self, id: &UiId, reader: bool) -> Option<crate::Message> {
         use edit::Message as Edit;
         use edit::menu::Command;
         if !self.header_stops().contains(id) {
@@ -282,7 +283,7 @@ impl App {
         Some(if *id == more_id() {
             crate::Message::PaneMenu(Message::Open)
         } else if *id == edit::arrange_id() {
-            crate::Message::PanelEdit(Edit::OpenArrange)
+            crate::Message::PanelEdit(Edit::Arrange { reader })
         } else if *id == edit::label_id() {
             crate::Message::PanelEdit(Edit::Command(Command::AddLabel))
         } else if *id == edit::frame_id() {

@@ -619,7 +619,7 @@ impl crate::App {
             return self.bar_click(id);
         }
         if id.is_under(&crate::pane::surface_id()) {
-            return self.header_click(id);
+            return self.header_click(id, true);
         }
         self.tabs_click(id)
     }

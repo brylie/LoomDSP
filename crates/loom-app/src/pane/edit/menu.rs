@@ -208,10 +208,17 @@ impl App {
         self.session.pane.edit.selected.iter().cloned().collect()
     }
 
+    /// A click on Arrange gives it the keys, and then, on the next turn, the
+    /// menu opens over it, so a menu that closes gives them back to it.
+    pub(super) fn press_arrange(&mut self, reader: bool) {
+        let by_key = reader || self.window_now.by_key;
+        self.effect(loom_ui::Effects::focus_as_input(arrange_id()));
+        self.post(crate::Message::PanelEdit(super::Message::OpenArrange { by_key }));
+    }
+
     /// Opens the Arrange menu, from the keys on its first item.
-    pub(super) fn open_arrange(&mut self) {
+    pub(super) fn open_arrange(&mut self, by_key: bool) {
         let Some(tile) = self.pane_tile() else { return };
-        let by_key = self.focus.as_ref() == Some(&arrange_id());
         self.close_slider_gesture();
         let menu = PaneMenu::Arrange { tile };
         self.overlays.open(Overlay::Menu(ContextMenu::Pane(menu)));

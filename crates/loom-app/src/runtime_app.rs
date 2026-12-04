@@ -51,7 +51,7 @@ impl loom_ui::App for App {
             .or_else(|| self.chooser_click(id))
             .or_else(|| self.preferences_click(id))
             .or_else(|| self.menu_click(id))
-            .or_else(|| self.header_click(id))
+            .or_else(|| self.header_click(id, false))
             .or_else(|| self.browser_click(id))
             .or_else(|| self.patches_click(id))
             .or_else(|| self.inspector_click(id))

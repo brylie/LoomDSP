@@ -65,7 +65,7 @@ fn the_two_selections() {
     assert_eq!(selected(&ui), ["Cutoff, knob"], "nothing was selected there");
     // A tile that a command selects.
     ui.app_mut().session.selection = [2].into();
-    ui.send(Message::PanelEdit(super::super::Message::OpenArrange));
+    ui.send(Message::PanelEdit(super::super::Message::Arrange { reader: false }));
     let _ = ui.redraw();
     assert!(selected(&ui).is_empty());
 }
