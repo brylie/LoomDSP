@@ -186,16 +186,16 @@ pub(super) fn step<'a>(now: &Places<'a>, selected: &BTreeSet<Part>, way: Way, by
     let last = (side - moving.around.w, side - moving.around.h);
     // What is below the last row an edit can reach only goes up.
     let start = if way == Way::Up {
-        (x, y.min(last.1 + by))
+        (x, y.min(last.1.saturating_add(by)))
     } else {
         (x, y)
     };
     let (dx, dy) = way.times(1);
     let wanted = match way {
-        Way::Left if x > 0 => ((x - by).max(0), y),
-        Way::Right if x < last.0 => ((x + by).min(last.0), y),
-        Way::Up if y > 0 => (x, (start.1 - by).max(0)),
-        Way::Down if y < last.1 => (x, (y + by).min(last.1)),
+        Way::Left if x > 0 => (x.saturating_sub(by).max(0), y),
+        Way::Right if x < last.0 => (x.saturating_add(by).min(last.0), y),
+        Way::Up if y > 0 => (x, start.1.saturating_sub(by).max(0)),
+        Way::Down if y < last.1 => (x, y.saturating_add(by).min(last.1)),
         _ => return Err(Refusal::NoRoom(way)),
     };
     let beyond = (0..side).map(|far| (wanted.0 + far * dx, wanted.1 + far * dy));

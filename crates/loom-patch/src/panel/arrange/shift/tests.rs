@@ -290,3 +290,14 @@ fn a_very_long_drag_keeps_its_direction() {
     let drop = done(&panel, &[widget("k")], Change::Drag((4 * FAR, 2 * FAR))).panel;
     assert_eq!(at(&drop, "k"), (61, 55));
 }
+
+/// A step of any size stops at the edge, and never overflows.
+#[test]
+fn a_huge_step_stops_at_the_edge() {
+    let panel = knobs(&[(5, 5), (0, 0)]);
+    let step = |way| at(&done(&panel, &[widget("a")], Change::Step(way, i64::MAX)).panel, "a");
+    assert_eq!(step(Way::Right), (61, 5));
+    assert_eq!(step(Way::Down), (5, 61));
+    assert_eq!(step(Way::Left), (0, 5));
+    assert_eq!(step(Way::Up), (5, 0));
+}
