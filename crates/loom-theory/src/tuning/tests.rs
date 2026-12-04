@@ -32,8 +32,45 @@ fn the_built_in_equal_divisions_are_the_specified_ones() {
     assert_eq!(Tuning::default(), Tuning::EQUAL_12);
 }
 
-/// The just sets give the cents of their ratios, checked against values
-/// worked out by hand from `1200 × log2(ratio)`.
+/// The just sets hold the ratios the scale and tuning specification lists,
+/// written here as the specification writes them.
+#[test]
+fn the_just_sets_are_the_specified_ratios() {
+    let five = [
+        (1, 1),
+        (16, 15),
+        (9, 8),
+        (6, 5),
+        (5, 4),
+        (4, 3),
+        (45, 32),
+        (3, 2),
+        (8, 5),
+        (5, 3),
+        (9, 5),
+        (15, 8),
+    ];
+    let seven = [
+        (1, 1),
+        (15, 14),
+        (8, 7),
+        (7, 6),
+        (5, 4),
+        (4, 3),
+        (7, 5),
+        (3, 2),
+        (8, 5),
+        (5, 3),
+        (7, 4),
+        (15, 8),
+    ];
+    assert_eq!(JUST_5_LIMIT, five);
+    assert_eq!(JUST_7_LIMIT, seven);
+}
+
+/// The just sets give the cents of their ratios. The known values were
+/// worked out apart from this code, with Python's `math.log2`, as
+/// `1200 × log2(ratio)`.
 #[test]
 fn just_sets_give_the_cents_of_their_ratios() {
     let five = BuiltIn::Just5Limit.tuning();

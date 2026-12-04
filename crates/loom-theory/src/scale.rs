@@ -3,11 +3,10 @@
 //! A scale names classes of a tuning, not pitches, so the same scale can be
 //! read over any tuning. Its steps are its classes in order from the root
 //! upward, going round at the period: in C major, step 0 is C and step 7 is
-//! the C an octave up. Counting the steps of a scale from its root is the
-//! ordinary reading of scale degrees (E. Aldwell and C. Schachter, *Harmony
-//! and Voice Leading*), here made general to any number of classes, as for
-//! equal divisions in W. A. Sethares, *Tuning, Timbre, Spectrum, Scale*, 2nd
-//! edition, Springer, 2005.
+//! the C an octave up. This is the ordinary counting of scale degrees from
+//! the root, made general to any number of classes. It is built from first
+//! principles, and the tests check it by hand-worked cases in C major and
+//! A minor.
 
 use crate::MAX_CLASSES;
 

@@ -2,13 +2,20 @@
 //!
 //! A class is an offset in cents from class 0. A cent is one hundredth of a
 //! 12-note equal semitone, so an octave is 1,200 cents and a frequency ratio
-//! `r` is `1200 × log2(r)` cents (A. J. Ellis, appendix to H. Helmholtz,
-//! *On the Sensations of Tone*, 2nd English edition, 1885, which defines the
-//! cent). Equal divisions place class `k` of `n` at `k × period / n`. Just
-//! tunings place each class at the cents of a whole-number ratio; the two
-//! built-in sets are the 5-limit and 7-limit 12-note sets the scale and tuning
-//! specification lists (W. A. Sethares, *Tuning, Timbre, Spectrum, Scale*,
-//! 2nd edition, Springer, 2005, on just intonation and prime limits).
+//! `r` is `1200 × log2(r)` cents. Equal divisions place class `k` of `n` at
+//! `k × period / n`. Just tunings place each class at the cents of a
+//! whole-number ratio; the two built-in sets are the 5-limit and 7-limit
+//! 12-note sets the scale and tuning specification lists.
+//!
+//! Sources: both formulas are built from first principles, and the tests
+//! check them against values worked out apart from the code. The cent is
+//! A. J. Ellis's unit, from "On the Musical Scales of Various Nations",
+//! *Journal of the Society of Arts*, volume 33, 1885, pages 485 to 527 (a
+//! record of the article was checked; the text was not compared with the
+//! code). Background on equal
+//! divisions and just intonation: W. A. Sethares, *Tuning, Timbre, Spectrum,
+//! Scale*, 2nd edition, Springer, 2005, DOI 10.1007/b138848 (publisher record
+//! checked; not compared with the code).
 //!
 //! Class `k` in octave `o` has pitch `(o × period + cents_k) / 12000` in
 //! LoomDSP's units, 0.1 per octave of 1,200 cents (ADR-0007), so class 0 of
