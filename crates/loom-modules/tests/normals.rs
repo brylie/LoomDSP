@@ -40,6 +40,16 @@ const SWITCHED: &[(&str, &str, &str)] = &[
         "reset",
         "a cable takes over from the panel only while connected",
     ),
+    // A mode picks the source only while `phase` is unplugged; a cable
+    // always drives the module (ADR-0066). Their default is the bar
+    // phase, which the check below does not test, so they are listed for
+    // the record and for `every_mode_source_input_is_switched`.
+    ("loom.mod.lfo", "phase", "Free mode runs at the rate while unplugged"),
+    (
+        "loom.gate.euclid",
+        "phase",
+        "Clock mode steps on each clock while unplugged",
+    ),
 ];
 
 /// True when `input` of `module` is a switched input.
@@ -154,5 +164,23 @@ fn every_switched_input_exists() {
             descriptor.inputs.iter().any(|p| p.name == input),
             "{module} has an input `{input}` ({why})"
         );
+    }
+}
+
+/// Every input whose unplugged source a mode picks (ADR-0066) is listed as
+/// switched, so the list names every module that does it.
+#[test]
+fn every_mode_source_input_is_switched() {
+    for descriptor in loom_modules::registry().iter() {
+        for param in descriptor.params {
+            if let Some(unplugged) = param.options.unplugged {
+                assert!(
+                    switched(descriptor.id, unplugged.input),
+                    "{} `{}` is in SWITCHED",
+                    descriptor.id,
+                    unplugged.input
+                );
+            }
+        }
     }
 }

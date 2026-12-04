@@ -20,12 +20,12 @@ pub static LFO: ModuleDescriptor = ModuleDescriptor {
     name: "LFO",
     category: "Modulation",
     family: loom_core::Family::Modulation,
-    description: "A slow wave. Free mode runs at a rate in Hz; synced mode follows a phase, by default the bar phase.",
+    description: "A slow wave. Free mode runs at a rate in Hz; synced mode follows a phase, by default the bar phase. A cable in the phase input drives it in either mode.",
     inputs: &[PortSpec {
         name: "phase",
         label: "Phase",
         signal: SignalType::Phase,
-        description: "In synced mode, the phase to follow. Follows the bar phase while no cable is connected. Free mode ignores it.",
+        description: "The phase to follow. A cable here drives the LFO in either mode. With no cable, synced mode follows the bar phase.",
         default: PortDefault::BarPhase,
         range: loom_core::PortRange::Signal,
         channels: Channels::Downmix,
@@ -63,7 +63,7 @@ pub static LFO: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "sync",
             label: "Sync",
-            description: "Free: run at the rate. Synced: follow the phase input.",
+            description: "Free: run at the rate while the phase input has no cable. Synced: follow the phase input.",
             min: 0.0,
             max: 1.0,
             default: 0.0,
@@ -71,11 +71,12 @@ pub static LFO: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Free", "Synced"]),
+        .choices(&["Free", "Synced"])
+        .unplugged("phase", &["runs at the rate", ""]),
         ParamSpec {
             name: "rate",
             label: "Rate",
-            description: "How many waves per second in free mode.",
+            description: "How many waves per second in free mode, while the phase input has no cable.",
             min: 0.01,
             max: 50.0,
             default: 1.0,
@@ -88,7 +89,7 @@ pub static LFO: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "cycles",
             label: "Cycles",
-            description: "How many waves fit in one cycle of the phase input in synced mode.",
+            description: "How many waves fit in one cycle of the phase input, in synced mode or with a cable in it.",
             min: 1.0,
             max: 16.0,
             default: 1.0,
@@ -149,7 +150,8 @@ struct Lfo {
     /// The knob's exact rate. A settled LFO runs at this, not at a value that
     /// went through pitch and back, so depth 0 adds nothing (rule 9).
     rate_hz: f32,
-    /// The free-running phase.
+    /// The free-running phase. While the LFO follows a phase, it holds the
+    /// last phase used, so free running goes on from there (ADR-0066).
     phasor: Phasor,
 }
 
@@ -158,6 +160,7 @@ impl Lfo {
     const RATE: usize = LFO.param_index("rate").unwrap();
     const CYCLES: usize = LFO.param_index("cycles").unwrap();
     const SHAPE: usize = LFO.param_index("shape").unwrap();
+    const PHASE_IN: usize = LFO.input_index("phase").unwrap();
 
     fn new(config: &ModuleConfig) -> Self {
         let rate = &LFO.params[Self::RATE];
@@ -203,6 +206,9 @@ impl Module for Lfo {
             io.param(Self::CYCLES),
             io.param(Self::SHAPE),
         );
+        // A cable in `phase` drives the LFO in either mode (ADR-0066). A
+        // voice past a narrower cable counts as unplugged.
+        let cabled = !io.uses_default(Self::PHASE_IN);
         let ([phase_in], [out, out90, phase_out]) = io.split::<1, 3>();
         for i in 0..out.len() {
             // Modulated values count for this frame only, so removing an
@@ -217,11 +223,14 @@ impl Module for Lfo {
                 pitch::to_hz(gliding)
             };
             let rate = f64::from(rate_mod.at_or(i, base));
-            let p = if synced {
+            let p = if synced || cabled {
                 // `cycles` waves per input cycle. A whole number keeps the
                 // wave continuous where the input wraps.
                 let x = f64::from(phase_in[i]) * cycles;
-                if x.is_finite() { x - x.floor() } else { 0.0 }
+                let p = if x.is_finite() { x - x.floor() } else { 0.0 };
+                // Free running goes on from the last phase used, with no jump.
+                self.phasor.set(p);
+                self.phasor.phase()
             } else {
                 // The wave starts at phase 0, then the phase moves on.
                 let p = self.phasor.phase();

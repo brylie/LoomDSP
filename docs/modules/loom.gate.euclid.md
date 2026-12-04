@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-Spreads a number of hits as evenly as possible over a number of steps, driven by a phase or a clock.
+Spreads a number of hits as evenly as possible over a number of steps, driven by a phase or a clock. A cable in the phase input drives it in either mode.
 
 | | |
 |---|---|
@@ -15,9 +15,9 @@ Spreads a number of hits as evenly as possible over a number of steps, driven by
 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
-| **Phase** (`phase`) | phase | bar phase | One cycle plays the whole pattern, in Phase mode. With no cable, it follows the bar. |
-| **Clock** (`clock`) | gate | 0 | Each rising edge moves one step, in Clock mode. |
-| **Reset** (`reset`) | gate | 0 | A rising edge makes the next clock play the first step, in Clock mode. |
+| **Phase** (`phase`) | phase | bar phase | One cycle plays the whole pattern. A cable here drives it in either mode. With no cable, Phase mode follows the bar. |
+| **Clock** (`clock`) | gate | 0 | Each rising edge moves one step, in Clock mode while the phase input has no cable. |
+| **Reset** (`reset`) | gate | 0 | A rising edge makes the next clock play the first step, in Clock mode while the phase input has no cable. |
 
 ## Outputs
 
@@ -31,7 +31,7 @@ Spreads a number of hits as evenly as possible over a number of steps, driven by
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Source** (`source`) | Phase or Clock | Phase | Phase: the step comes from the phase. Clock: each clock moves one step. |
+| **Source** (`source`) | Phase or Clock | Phase | Phase: the step comes from the phase. Clock: each clock moves one step, while the phase input has no cable. |
 | **Steps** (`steps`) | 1 to 32, whole numbers | 16 | How many steps the pattern has. |
 | **Hits** (`hits`) | 0 to 32, whole numbers | 4 | How many of the steps are hits. Above the steps, every step is one. |
 | **Rotation** (`rotation`) | 0 to 31, whole numbers | 0 | How many steps later the pattern plays. |
@@ -83,7 +83,7 @@ Patch(
 
 ## Its face
 
-Euclidean Rhythm's face is a ring of steps: a hit is a filled yellow mark, a rest a hollow one, in order clockwise from the top. The step it is on is larger and white, with a yellow centre on a hit and a dark centre on a rest. In Phase mode the hand follows the phase input and the step is the one that phase falls in. In Clock mode the module counts clock pulses, so the step and the hand come from its own count. See [Reading a module face](../learn/reading-a-module-face.md).
+Euclidean Rhythm's face is a ring of steps: a hit is a filled yellow mark, a rest a hollow one, in order clockwise from the top. The step it is on is larger and white, with a yellow centre on a hit and a dark centre on a rest. In Phase mode the hand follows the phase input and the step is the one that phase falls in. In Clock mode with no cable in Phase, the module counts clock pulses, so the step and the hand come from its own count. A cable in Phase drives it in either mode. See [Reading a module face](../learn/reading-a-module-face.md).
 
 ## See also
 

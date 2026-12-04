@@ -105,6 +105,11 @@ pub struct ParamOptions {
     /// choice parameter holds one of the listed choices, or always when
     /// `None`. Set with [`ParamSpec::shown_when`]. ADR-0030.
     pub shown_when: Option<ShownWhen>,
+    /// What an input of the same module plays while nothing reaches it,
+    /// for each choice of this parameter, when a choice makes the module
+    /// play something other than the input's default. Set with
+    /// [`ParamSpec::unplugged`] (ADR-0066).
+    pub unplugged: Option<Unplugged>,
     /// What one arrow key press adds on a number widget, in the parameter's
     /// unit, for a value whose useful step is a whole unit, not 1% of its
     /// range. Shift is 10 times finer. Set with [`ParamSpec::key_step`]
@@ -124,6 +129,19 @@ pub struct ShownWhen {
     pub param: &'static str,
     /// The choices, by index from 0, under which the widget shows.
     pub choices: &'static [u32],
+}
+
+/// What an input plays with no cable, by the choice of a mode parameter
+/// (ADR-0066): a module whose mode picks the source of an input while the
+/// input is unplugged, such as an LFO that runs at its rate in Free mode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Unplugged {
+    /// The input's name.
+    pub input: &'static str,
+    /// For each choice, from the first: what the module plays with no
+    /// cable, in words that follow "Not connected, ", such as "runs at the
+    /// rate". Empty where the input reads its default.
+    pub plays: &'static [&'static str],
 }
 
 /// A span a control can cover: the values at the knob's minimum and maximum
@@ -170,6 +188,7 @@ impl ParamOptions {
         ranges: &[],
         default_range: None,
         shown_when: None,
+        unplugged: None,
         key_step: None,
         percent: false,
         transient: false,
@@ -424,6 +443,16 @@ impl ParamSpec {
     /// has no choice names, and a choice it does not have.
     pub const fn shown_when(mut self, param: &'static str, choices: &'static [u32]) -> Self {
         self.options.shown_when = Some(ShownWhen { param, choices });
+        self
+    }
+
+    /// Says what `input` plays while unplugged under each choice of this
+    /// parameter, one entry per choice, empty where the input reads its
+    /// default (ADR-0066). The inspector and the port's hover text show it.
+    /// The registry refuses an input the module does not have, a parameter
+    /// without choice names, and a count that does not match them.
+    pub const fn unplugged(mut self, input: &'static str, plays: &'static [&'static str]) -> Self {
+        self.options.unplugged = Some(Unplugged { input, plays });
         self
     }
 

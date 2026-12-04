@@ -111,6 +111,19 @@ fn each_phase_ring_says_its_line() {
         ..RingInputs::default()
     };
     assert!(line(&c, euclid, &rest).ends_with("step 6 of 16, a rest."));
+    // A phase cable drives it in Clock mode too (ADR-0066): the step
+    // comes from the phase, not the count.
+    let cabled = RingInputs {
+        input: Some((0.6, false)),
+        step: Some(5.0),
+        cabled: true,
+        ..RingInputs::default()
+    };
+    assert!(
+        line(&c, euclid, &cabled).ends_with("step 10 of 16, a rest."),
+        "{}",
+        line(&c, euclid, &cabled)
+    );
     c.set_param_named(euclid, "rotation", 3.0).unwrap();
     assert!(
         line(&c, euclid, &rest).contains("Clock source. Rotation 3. 4 hits"),

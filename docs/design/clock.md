@@ -82,10 +82,10 @@ A module can declare a **default** for any input. The default is used while noth
 - Connecting a cable replaces the default for that module. Removing the cable brings it back.
 - An input that is following the transport shows a small clock mark next to the port ([the mark](panels.md#clock-mark-on-transport-inputs)). *Why:* behaviour without a cable must still be visible.
 - The engine computes each transport signal once per block into a shared buffer, and points unconnected inputs at it. *Why:* hundreds of synced modules cost one buffer, not hundreds.
-- The default is part of the module's static descriptor. It does not change with the module's parameters. A module that uses an input only in some modes ignores it in the others. *Why:* the compiler binds inputs when the patch changes, not when a parameter moves, so binding stays off the audio thread.
+- The default is part of the module's static descriptor. It does not change with the module's parameters. A module whose mode picks another source, such as the LFO's Free mode, ignores the default in that mode; a cable in that input still drives the module in every mode ([ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md)). *Why:* the compiler binds inputs when the patch changes, not when a parameter moves, so binding stays off the audio thread.
 - `PortIo::is_connected` still reports cables only. An input that follows its default reports false. *Why:* a module can still tell whether the user patched something, for example to show it or to pick a different behaviour.
 
-Examples: the LFO's phase input in sync mode defaults to bar phase, with a rate parameter that scales it. Note Cycle and Audio Cycle default their bar phase input to the transport (FR-LIB-20). Phase Scale defaults its phase input to bar phase (see Phase Scale details).
+Examples: the LFO's phase input defaults to bar phase, which it follows in Synced mode, `cycles` waves to a bar. Note Cycle and Audio Cycle default their bar phase input to the transport (FR-LIB-20). Phase Scale defaults its phase input to bar phase (see Phase Scale details).
 
 ## Modules
 

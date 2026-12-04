@@ -20,7 +20,9 @@ pub use face::{
 pub use format::number_text;
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};
 pub use panel::{ButtonMode, MAX_SELECT_VALUES, Panel, Widget, WidgetKind};
-pub use param::{CountChoices, NotANumber, ParamMapper, ParamMapping, ParamOptions, ParamRange, ParamSpec, ShownWhen};
+pub use param::{
+    CountChoices, NotANumber, ParamMapper, ParamMapping, ParamOptions, ParamRange, ParamSpec, ShownWhen, Unplugged,
+};
 pub use port::{Channels, Polarity, PortDefault, PortRange, PortSpec};
 
 use crate::module::Module;
@@ -281,6 +283,27 @@ impl ModuleDescriptor {
         let value = self.effective_value(mode, values);
         let choice = (value - self.params[mode].min).round();
         when.choices.iter().any(|&c| c as f32 == choice)
+    }
+
+    /// What unconnected input `input` plays now, in words that follow
+    /// "Not connected, ": "reads bar phase" from the input's default, or the
+    /// words the current choice of a mode parameter gives, such as "runs at
+    /// the rate" (ADR-0066). It follows the stored values, not a
+    /// modulated mode.
+    pub fn unplugged_text(&self, input: usize, values: &[f32]) -> String {
+        let Some(spec) = self.inputs.get(input) else {
+            return String::new();
+        };
+        let plays = self.params.iter().enumerate().find_map(|(index, param)| {
+            let unplugged = param.options.unplugged.filter(|u| u.input == spec.name)?;
+            let choice = (self.effective_value(index, values) - param.min).round();
+            let plays = unplugged.plays.get(choice.max(0.0) as usize)?;
+            (!plays.is_empty()).then_some(*plays)
+        });
+        match plays {
+            Some(plays) => plays.to_string(),
+            None => format!("reads {}", spec.default.text()),
+        }
     }
 
     /// The value parameter `index` acts with: for a choice filtered by a voice

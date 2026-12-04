@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-A slow wave. Free mode runs at a rate in Hz; synced mode follows a phase, by default the bar phase.
+A slow wave. Free mode runs at a rate in Hz; synced mode follows a phase, by default the bar phase. A cable in the phase input drives it in either mode.
 
 | | |
 |---|---|
@@ -16,7 +16,7 @@ A slow wave. Free mode runs at a rate in Hz; synced mode follows a phase, by def
 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
-| **Phase** (`phase`) | phase | bar phase | In synced mode, the phase to follow. Follows the bar phase while no cable is connected. Free mode ignores it. |
+| **Phase** (`phase`) | phase | bar phase | The phase to follow. A cable here drives the LFO in either mode. With no cable, synced mode follows the bar phase. |
 
 ## Outputs
 
@@ -30,9 +30,9 @@ A slow wave. Free mode runs at a rate in Hz; synced mode follows a phase, by def
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Sync** (`sync`) | Free or Synced | Free | Free: run at the rate. Synced: follow the phase input. |
-| **Rate** (`rate`) | 0.01 to 50 Hz, logarithmic | 1 Hz | How many waves per second in free mode. |
-| **Cycles** (`cycles`) | 1 to 16, whole numbers | 1 | How many waves fit in one cycle of the phase input in synced mode. |
+| **Sync** (`sync`) | Free or Synced | Free | Free: run at the rate while the phase input has no cable. Synced: follow the phase input. |
+| **Rate** (`rate`) | 0.01 to 50 Hz, logarithmic | 1 Hz | How many waves per second in free mode, while the phase input has no cable. |
+| **Cycles** (`cycles`) | 1 to 16, whole numbers | 1 | How many waves fit in one cycle of the phase input, in synced mode or with a cable in it. |
 | **Shape** (`shape`) | Sine, Triangle, Ramp up, Ramp down, or Square | Sine | The wave: sine, triangle, ramp up, ramp down, or square. |
 
 ## Panel
@@ -51,7 +51,7 @@ A slow wave. Free mode runs at a rate in Hz; synced mode follows a phase, by def
 
 Use LFO for slow, repeating movement: vibrato on a pitch, tremolo on a level, or a sweep on a filter cutoff.
 
-In free mode it runs at Rate, in waves per second. In synced mode it follows a phase input, by default the bar phase, so its waves fit the tempo: Cycles sets how many waves fit in one cycle of the phase input. With Phase unconnected that is one bar; with a cable on Phase it is one cycle of that signal. Out +90 is the same wave a quarter cycle ahead.
+In free mode it runs at Rate, in waves per second. In synced mode it follows a phase input, by default the bar phase, so its waves fit the tempo: Cycles sets how many waves fit in one cycle of the phase input. With Phase unconnected that is one bar; with a cable on Phase it is one cycle of that signal. A cable on Phase drives the LFO in free mode too, Cycles included, and when you pull it the wave runs on at Rate from where it was. Out +90 is the same wave a quarter cycle ahead.
 
 ## Example patch
 

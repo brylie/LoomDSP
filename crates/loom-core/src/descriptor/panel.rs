@@ -989,6 +989,29 @@ impl ModuleDescriptor {
                     return problem("names a choice the parameter does not have");
                 }
             }
+            if let Some(unplugged) = param.options.unplugged {
+                let problem = |text: &str| {
+                    Err(format!(
+                        "parameter `{}`: unplugged `{}`: {text}",
+                        param.name, unplugged.input
+                    ))
+                };
+                if self.input_index(unplugged.input).is_none() {
+                    return problem("no such input");
+                }
+                if param.options.choices.len() != unplugged.plays.len() {
+                    return problem("needs one entry for each choice name");
+                }
+                if self
+                    .params
+                    .iter()
+                    .filter(|p| p.options.unplugged.is_some_and(|u| u.input == unplugged.input))
+                    .count()
+                    > 1
+                {
+                    return problem("another parameter already says what this input plays");
+                }
+            }
         }
         for param in self.params {
             if let Some(step) = param.options.key_step

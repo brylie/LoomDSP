@@ -1726,3 +1726,57 @@ fn the_title_starts_with_the_family_icon() {
     images(tree.node_by_id(&ids::panel(4)), &mut found);
     assert!(found.is_empty(), "{found:?}");
 }
+
+/// An unplugged phase input says what plays in the module's mode
+/// (ADR-0066): a free LFO runs at its rate, and a synced one reads the bar
+/// phase. The inspector and the port's hover text say the same.
+#[test]
+fn an_unplugged_input_says_what_its_mode_plays() {
+    let mut ui = Ui::open("subtractive.ron");
+    let lfo = {
+        let app = ui.app_mut();
+        let lfo = app.session.controller.add_module("loom.mod.lfo").unwrap();
+        app.session.positions.insert(lfo.0, (900.0, 600.0));
+        app.commit();
+        lfo
+    };
+    let said = |ui: &mut Ui| {
+        ui.send(Message::Canvas(CanvasEvent::Select(vec![lfo.0])));
+        ui.redraw();
+        let crate::inspector::Inspector::Module(rows) = ui.app().inspector_model() else {
+            panic!("the LFO's inspector");
+        };
+        let line = rows
+            .ports
+            .iter()
+            .find(|p| p.direction == "Input")
+            .unwrap()
+            .connects
+            .clone();
+        let hover = ui.app().session.scene.module(lfo.0).unwrap().inputs[0]
+            .hover
+            .connection
+            .clone();
+        (line, hover)
+    };
+    assert_eq!(
+        said(&mut ui),
+        (
+            "Not connected, runs at the rate.".to_string(),
+            Some("Phase input. Not connected, runs at the rate.".to_string())
+        )
+    );
+    ui.app_mut()
+        .session
+        .controller
+        .set_param_named(lfo, "sync", 1.0)
+        .unwrap();
+    ui.app_mut().commit();
+    assert_eq!(
+        said(&mut ui),
+        (
+            "Not connected, reads bar phase.".to_string(),
+            Some("Phase input. Not connected, reads bar phase.".to_string())
+        )
+    );
+}

@@ -1621,7 +1621,9 @@ impl App {
                         crate::outline::port_neighbours(&self.session.patch_map.structure, reference, true);
                     let patched = crate::outline::port_patched(&self.session.patch_map.structure, reference);
                     if !output && !patched {
-                        connects = format!("Not connected, reads {}", p.default.text());
+                        // What plays now: the normal, or what the mode
+                        // plays with no cable (ADR-0066).
+                        connects = format!("Not connected, {}", d.unplugged_text(port, &node.params));
                     }
                     connects.push('.');
                     PortRow {
