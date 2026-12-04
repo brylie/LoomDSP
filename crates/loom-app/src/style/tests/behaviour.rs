@@ -295,6 +295,11 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "how far a history's column overlaps the next, so no seam shows: a rendering detail",
     ),
     behaviour(
+        "crates/loom-ui/src/drag_source.rs",
+        "DRAG_SLOP",
+        "how far a press on a drag source may wander before it is a drag: hit slop",
+    ),
+    behaviour(
         "crates/loom-ui/src/paint/atlas.rs",
         "BINS",
         "the glyph atlas's subpixel positions: a rendering detail",
