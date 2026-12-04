@@ -801,6 +801,24 @@ impl App {
         self.insert_patch(builtin.patch(), None, builtin.name, Vec::new(), placement);
     }
 
+    /// Why `file` cannot go in as a sub-patch that is linked to `library`, when its data
+    /// or its links are the reason.
+    pub(crate) fn insert_refusal(&self, file: &loom_patch::Patch, library: Option<&str>) -> Option<String> {
+        // The open patch may be a library file itself: a link to it, or a
+        // file whose links reach it, would make it contain itself
+        // (sub-patches.md, Patch file).
+        if let Some(own) = self.own_library_path() {
+            let mut linked = file.subpatches.values().filter_map(|d| d.library.as_deref());
+            if library == Some(own.as_str()) || linked.any(|linked| linked == own) {
+                let error = loom_patch::PatchError::SubPatchLoop {
+                    path: vec![self.session.document.name().to_string(), file.metadata.name.clone()],
+                };
+                return Some(name::visible(&error.to_string()));
+            }
+        }
+        self.data_refusal(file.data_len()).map(str::to_string)
+    }
+
     /// Inserts `file` as a sub-patch with the chosen placement, linked to `library` when
     /// given, as one undo step; `notes` are what loading it said, and
     /// `shown` is the name a refusal uses.
@@ -815,24 +833,7 @@ impl App {
         let level = self.session.level.clone();
         let name = file.metadata.name.clone();
         let shown = name::shown(shown);
-        // The open patch may be a library file itself: a link to it, or a
-        // file whose links reach it, would make it contain itself
-        // (sub-patches.md, Patch file).
-        if let Some(own) = self.own_library_path()
-            && (library.as_deref() == Some(own.as_str())
-                || file
-                    .subpatches
-                    .values()
-                    .any(|d| d.library.as_deref() == Some(own.as_str())))
-        {
-            let error = loom_patch::PatchError::SubPatchLoop {
-                path: vec![self.session.document.name().to_string(), name],
-            };
-            self.alerts
-                .warn(name::visible(&format!("Cannot insert {shown}: {error}")));
-            return;
-        }
-        if let Some(why) = self.data_refusal(file.data_len()) {
+        if let Some(why) = self.insert_refusal(&file, library.as_deref()) {
             self.alerts.warn(format!("Cannot insert {shown}: {why}"));
             return;
         }

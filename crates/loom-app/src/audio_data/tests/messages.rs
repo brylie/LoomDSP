@@ -43,7 +43,7 @@ fn slice_points_left_out_are_said_on_open() {
     let opened = format!("opened {}", path.display());
     assert_eq!(
         app.alerts.status(),
-        format!("{opened}. Song.audio/a-6-audio.1.flac: 1 slice point was left out")
+        format!("{opened}. \"Song.audio/a-6-audio.1.flac\": 1 slice point was left out")
     );
     assert_eq!(app.alerts.severity(), Severity::Warning);
     assert_eq!(buffer(&app, ModuleId(6), 0).unwrap().source_slices(), [10]);
@@ -89,10 +89,13 @@ fn a_screen_reader_hears_a_load() {
     let mut numbers = Vec::new();
     for _ in 0..2 {
         let jobs = start_load(ui.app_mut(), module, 0, &kick(&dir));
-        assert_eq!(spoken(&mut ui).unwrap().0, "Loading kick.wav");
+        assert_eq!(spoken(&mut ui).unwrap().0, "Loading \"kick.wav\"");
         run(ui.app_mut(), jobs);
         let (text, number) = spoken(&mut ui).unwrap();
-        assert_eq!(text, "Loaded kick.wav into Test Data: 1.20 s, stereo, kept as 24 bits");
+        assert_eq!(
+            text,
+            "Loaded \"kick.wav\" into \"Test Data\": 1.20 s, stereo, kept as 24 bits"
+        );
         numbers.push(number);
     }
     assert_ne!(numbers[0], numbers[1], "the same words are spoken again");
@@ -150,14 +153,17 @@ fn a_failed_load_is_said_beside_the_next() {
     let waits = start_load(&mut app, module, 1, &kick(&dir));
     assert!(waits.is_empty(), "one at a time");
     run(&mut app, jobs);
-    let failed = "Could not load bad.wav: it is not an audio file LoomDSP can read; use FLAC, or WAV with 8 to 32 bits or 32-bit float";
+    let failed = "Could not load \"bad.wav\": it is not an audio file LoomDSP can read; use FLAC, or WAV with 8 to 32 bits or 32-bit float";
     let status = app.alerts.status().to_string();
-    assert!(status.starts_with(&format!("{failed}. Loaded kick.wav")), "{status}");
+    assert!(
+        status.starts_with(&format!("{failed}. Loaded \"kick.wav\"")),
+        "{status}"
+    );
     assert_eq!(app.alerts.severity(), Severity::Warning);
     // The next one on its own has the line to itself.
     load(&mut app, module, 1, &kick(&dir));
     assert!(
-        app.alerts.status().starts_with("Loaded kick.wav"),
+        app.alerts.status().starts_with("Loaded \"kick.wav\""),
         "{}",
         app.alerts.status()
     );

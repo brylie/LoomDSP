@@ -90,7 +90,7 @@ fn the_app_applies_the_limit() {
     let sentence = "Undo memory is full: \"load audio file into Test Data\" can no longer be undone";
     assert_eq!(
         app.alerts.status(),
-        format!("Loaded kick.wav into Test Data: 1.20 s, stereo, kept as 24 bits. {sentence}")
+        format!("Loaded \"kick.wav\" into \"Test Data\": 1.20 s, stereo, kept as 24 bits. {sentence}")
     );
     app.undo();
     let second = buffer(&app, module, 0).unwrap();
@@ -1002,7 +1002,7 @@ fn a_file_is_refused_when_an_undo_took_its_room() {
     run(&mut app, jobs);
     assert_eq!(
         app.alerts.status(),
-        "Could not load kick.wav: the patch would hold more than 30 minutes of audio"
+        "Could not load \"kick.wav\": the patch would hold more than 30 minutes of audio"
     );
     assert_eq!(buffer(&app, other, 0), None);
     assert!(buffer(&app, module, 0).is_some());

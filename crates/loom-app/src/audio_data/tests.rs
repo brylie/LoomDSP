@@ -157,7 +157,7 @@ fn a_load_is_one_step() {
     load(&mut app, module, 0, &kick(&dir));
     assert_eq!(
         app.alerts.status(),
-        "Loaded kick.wav into Test Data: 1.20 s, stereo, kept as 24 bits"
+        "Loaded \"kick.wav\" into \"Test Data\": 1.20 s, stereo, kept as 24 bits"
     );
     assert_eq!(undo_name(&app).unwrap(), "load audio file into Test Data");
     assert!(app.unsaved());
@@ -181,21 +181,21 @@ fn the_status_line_says_what_was_changed() {
     load(&mut app, module, 0, &long);
     assert_eq!(
         app.alerts.status(),
-        "Loaded long.wav into Test Data: kept the first 2.0 s of 3.0 s, kept as 24 bits"
+        "Loaded \"long.wav\" into \"Test Data\": kept the first 2.0 s of 3.0 s, kept as 24 bits"
     );
     let bad = dir.join("bad.wav");
     write_wav(&bad, 2, 48_000, 3, f32::NAN);
     load(&mut app, module, 0, &bad);
     assert_eq!(
         app.alerts.status(),
-        "Loaded bad.wav into Test Data: 0.00 s, stereo, 6 bad samples were silenced, kept as 24 bits"
+        "Loaded \"bad.wav\" into \"Test Data\": 0.00 s, stereo, 6 bad samples were silenced, kept as 24 bits"
     );
     let table = dir.join("table.wav");
     write_wav(&table, 2, 44_100, 40, 0.5);
     load(&mut app, module, 1, &table);
     assert_eq!(
         app.alerts.status(),
-        "Loaded table.wav into Test Data: 10 frames, mono, mixed to mono, kept as 24 bits"
+        "Loaded \"table.wav\" into \"Test Data\": 10 frames, mono, mixed to mono, kept as 24 bits"
     );
     assert_eq!(rows(&mut app, module)[1], ("10 frames, mono".to_string(), false));
 }
@@ -209,7 +209,7 @@ fn only_a_file_with_more_bits_is_kept_as_24() {
     let (mut app, module) = app_with_module();
     let flac = path.with_extension("audio").join("a-6-audio.1.flac");
     load(&mut app, module, 0, &flac);
-    let said = "Loaded a-6-audio.1.flac into Test Data: 1.20 s, stereo";
+    let said = "Loaded \"a-6-audio.1.flac\" into \"Test Data\": 1.20 s, stereo";
     assert_eq!(app.alerts.status(), said);
     load(&mut app, module, 0, &kick(&dir));
     assert!(app.alerts.status().ends_with(", kept as 24 bits"));
@@ -261,18 +261,18 @@ fn a_load_that_fails_changes_nothing() {
     load(&mut app, module, 0, &text);
     assert_eq!(
         app.alerts.status(),
-        "Could not load notes.wav: it is not an audio file LoomDSP can read; use FLAC, or WAV with 8 to 32 bits or 32-bit float"
+        "Could not load \"notes.wav\": it is not an audio file LoomDSP can read; use FLAC, or WAV with 8 to 32 bits or 32-bit float"
     );
     let short = dir.join("short.wav");
     write_wav(&short, 1, 48_000, 3, 0.5);
     load(&mut app, module, 1, &short);
     assert_eq!(
         app.alerts.status(),
-        "Could not load short.wav: it is shorter than one frame of 4 samples"
+        "Could not load \"short.wav\": it is shorter than one frame of 4 samples"
     );
     // A name cannot hide what the line says.
     load(&mut app, module, 0, &dir.join("a\u{202e}b.wav"));
-    assert_eq!(app.alerts.status(), "Could not load ab.wav: the file is missing");
+    assert_eq!(app.alerts.status(), "Could not load \"ab.wav\": the file is missing");
     assert_eq!(undo_name(&app), None);
     assert!(!app.unsaved());
     assert!(app.session.audio.is_idle());
@@ -285,7 +285,7 @@ fn edits_go_on_while_a_file_loads() {
     let dir = TempDir::new("audio-busy");
     let (mut app, module) = app_with_module();
     let jobs = start_load(&mut app, module, 0, &kick(&dir));
-    assert_eq!(app.alerts.status(), "Loading kick.wav");
+    assert_eq!(app.alerts.status(), "Loading \"kick.wav\"");
     assert_eq!(rows(&mut app, module)[0], ("Loading kick.wav".to_string(), true));
     fake::asked();
     load(&mut app, module, 0, &kick(&dir));
@@ -331,7 +331,10 @@ fn audio_for_a_deleted_module_is_dropped() {
         app.commit();
     });
     run(&mut app, jobs);
-    assert_eq!(app.alerts.status(), "kick.wav was not loaded: its module was deleted");
+    assert_eq!(
+        app.alerts.status(),
+        "\"kick.wav\" was not loaded: its module was deleted"
+    );
     assert_eq!(undo_name(&app).unwrap(), "delete Test Data");
 }
 
@@ -474,11 +477,11 @@ fn the_inspector_row_loads_audio() {
     assert_eq!(fake::asked(), []);
     ui.redraw();
     let first = spoken(&mut ui).expect("a press says what loads");
-    assert_eq!(first.0, "Loading snare.wav");
+    assert_eq!(first.0, "Loading \"snare.wav\"");
     ui.a11y_action(&button, accesskit::Action::Click);
     ui.redraw();
     let second = spoken(&mut ui).unwrap();
-    assert_eq!(second.0, "Loading snare.wav");
+    assert_eq!(second.0, "Loading \"snare.wav\"");
     assert_ne!(first.1, second.1, "a second press is spoken too");
 }
 
@@ -714,7 +717,7 @@ fn a_job_that_panics_does_not_stop_later_ones() {
     });
     let jobs = jobs.collect();
     run(&mut app, jobs);
-    assert_eq!(app.alerts.status(), "Could not load kick.wav: it could not be read");
+    assert_eq!(app.alerts.status(), "Could not load \"kick.wav\": it could not be read");
     load(&mut app, module, 0, &kick(&dir));
     assert!(buffer(&app, module, 0).is_some());
 }
@@ -867,7 +870,7 @@ fn a_full_patch_refuses_more_audio() {
     for (why, limits) in small {
         app.session.audio.store.limits = limits;
         load(&mut app, other, 0, &kick(&dir));
-        assert_eq!(app.alerts.status(), format!("Could not load kick.wav: {why}"));
+        assert_eq!(app.alerts.status(), format!("Could not load \"kick.wav\": {why}"));
         assert_eq!(buffer(&app, other, 0), None);
         load(&mut app, module, 0, &kick(&dir));
         assert!(app.alerts.status().starts_with("Loaded"), "{}", app.alerts.status());
@@ -891,7 +894,7 @@ fn a_patch_saved_at_its_limit_opens_whole() {
     }
     assert_eq!(
         app.alerts.status(),
-        "Could not load kick.wav: the patch would hold more than 30 minutes of audio"
+        "Could not load \"kick.wav\": the patch would hold more than 30 minutes of audio"
     );
     assert!(app.write_to(path.clone()), "{}", app.alerts.status());
     let files = app.audio_count().amounts.files;

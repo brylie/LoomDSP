@@ -226,7 +226,7 @@ fn a_held_part_keeps_its_room() {
     load(&mut app, earlier, 0, &kick(&dir));
     assert_eq!(
         app.alerts.status(),
-        "Could not load kick.wav: the patch's audio would need more than 1 GB of memory at 44.1 kHz. \
+        "Could not load \"kick.wav\": the patch's audio would need more than 1 GB of memory at 44.1 kHz. \
          Choose a lower sample rate in Preferences"
     );
     assert_eq!(buffer(&app, earlier, 0), None);
@@ -393,7 +393,7 @@ fn an_undo_silences_nothing_that_plays() {
     let other = dir.join("other.wav");
     write_wav(&other, 2, 48_000, 57_600, 0.5);
     load(&mut app, second, 0, &other);
-    assert!(app.alerts.status().starts_with("Could not load other.wav"));
+    assert!(app.alerts.status().starts_with("Could not load \"other.wav\""));
     app.session.audio.store.limits.converted = 1_000_000;
     load(&mut app, second, 0, &other);
     let audio = buffer(&app, second, 0).unwrap();

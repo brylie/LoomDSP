@@ -349,6 +349,7 @@ impl Audio {
                 (with_silent(text, true), false)
             }
             SlotData::File(file) => {
+                // A row sits under its own label, so its name has no quotes.
                 let name = file.file.rsplit('/').next().unwrap_or_default();
                 let text = match self.failure(file, limits) {
                     Some(failure) if failure.error.does_not_fit() => format!("Not loaded: {name}"),
@@ -459,7 +460,8 @@ impl App {
             return;
         }
         if let Some(chosen) = self.session.audio.chosen_for(module, index) {
-            self.alerts.announce(format!("Loading {}", chosen.name()));
+            self.alerts
+                .announce(format!("Loading {}", name::quoted(&chosen.name())));
             return;
         }
         if !self.control.is_empty() {
@@ -487,7 +489,7 @@ impl App {
         match self.session.controller.graph().node(module) {
             Some(node) if index < node.descriptor.data.len() => {
                 let chosen = chosen(node.descriptor);
-                let text = format!("Loading {}", chosen.name());
+                let text = format!("Loading {}", name::quoted(&chosen.name()));
                 if self.session.audio.in_a_row {
                     self.alerts.announce_after(&text);
                 } else {
@@ -501,7 +503,10 @@ impl App {
 
     /// Says that a file was not loaded, because its module is gone.
     fn say_module_gone(&mut self, path: &Path) {
-        let text = format!("{} was not loaded: its module was deleted", shown_name(path));
+        let text = format!(
+            "{} was not loaded: its module was deleted",
+            name::quoted(&shown_name(path))
+        );
         self.say_chosen(&text, true);
     }
 
@@ -1044,7 +1049,7 @@ impl App {
                     }
                 }
                 for text in loaded.changes.texts() {
-                    audio.notes.push(format!("{}: {text}", file.file));
+                    audio.notes.push(format!("{}: {text}", name::quoted(&file.file)));
                 }
                 // The patch is the one on disk as much as before.
                 let now = self.current_patch();
@@ -1079,7 +1084,7 @@ impl App {
         let loaded = match result.as_ref().map_err(|error| *error).and_then(fits) {
             Ok(loaded) => loaded,
             Err(error) => {
-                self.say_chosen(&format!("Could not load {file}: {error}"), true);
+                self.say_chosen(&format!("Could not load {}: {error}", name::quoted(&file)), true);
                 return Ok(());
             }
         };
@@ -1111,6 +1116,7 @@ impl App {
         if loaded.changes.to_24_bits {
             parts.push("kept as 24 bits".to_string());
         }
+        let (file, module) = (name::quoted(&file), name::quoted(&module));
         let text = format!("Loaded {file} into {module}: {}", parts.join(", "));
         self.say_chosen(&text, is_changed);
         Ok(())

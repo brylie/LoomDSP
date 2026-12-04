@@ -121,7 +121,7 @@ impl Request {
 
     /// What the player is told when what it is for is gone.
     fn gone(&self) -> String {
-        let name = self.name();
+        let name = name::quoted(&self.name());
         match self {
             Self::Open(what) => what.gone(),
             Self::Insert { .. } => format!("{name} was not added: the place for it is gone"),
@@ -345,8 +345,10 @@ impl Checks {
                 return;
             };
             if !matches!(&waiting.request, Request::Swap { part, .. } if Some(&**part) == newer) {
-                self.dropped
-                    .push(format!("{} was not put in: {why}", waiting.request.name()));
+                self.dropped.push(format!(
+                    "{} was not put in: {why}",
+                    name::quoted(&waiting.request.name())
+                ));
             }
             waiting.give_up(&mut self.looks);
         }

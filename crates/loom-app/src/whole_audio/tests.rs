@@ -581,7 +581,7 @@ fn an_added_item_goes_to_its_level() {
         assert!(app.run_held_work(0));
         assert!(app.session.level.is_root());
         if gone {
-            assert_eq!(app.alerts.status(), "Outer was not added: the place for it is gone");
+            assert_eq!(app.alerts.status(), "\"Outer\" was not added: the place for it is gone");
             assert_eq!(app.current_patch().subpatches.len(), 0);
         } else {
             assert!(app.alerts.status().starts_with("Inserted"), "{}", app.alerts.status());
@@ -634,7 +634,7 @@ fn a_part_waits_for_the_check_and_a_drag() {
         }
         assert!(app.run_held_work(0));
         if gone {
-            assert_eq!(app.alerts.status(), "Part was not put in: its slot is gone");
+            assert_eq!(app.alerts.status(), "\"Part\" was not put in: its slot is gone");
         } else {
             assert_eq!(app.current_patch().subpatches.len(), 0);
             let _ = app.send(AppMessage::Canvas(CanvasEvent::GestureEnd));
@@ -935,7 +935,7 @@ fn part(name: &str) -> SwapTarget {
 #[test]
 fn a_newer_choice_for_a_slot_wins() {
     let sine = || SwapTarget::Module("loom.osc.sine@1".to_string());
-    let dropped = "Part was not put in: another choice was made for its slot.";
+    let dropped = "\"Part\" was not put in: another choice was made for its slot.";
     for newer in [sine(), SwapTarget::Empty] {
         let (_dir, mut app) = slot_library("whole-newer-part");
         let held = hold_work();
@@ -992,7 +992,10 @@ fn a_newer_choice_for_a_slot_wins() {
     app.dissolve_slot(9);
     let _ = app.send(AppMessage::Tick);
     let status = app.alerts.status();
-    assert!(status.ends_with("Part was not put in: its slot is gone."), "{status}");
+    assert!(
+        status.ends_with("\"Part\" was not put in: its slot is gone."),
+        "{status}"
+    );
     assert!(app.checks.parts.is_empty());
     drop(held);
 }
@@ -1047,7 +1050,7 @@ fn what_goes_with_its_patch_is_said() {
     let _ = app.send(AppMessage::Tick);
     assert_eq!(
         app.alerts.status(),
-        "new patch. \"Linked.ron\" was not opened. Outer was not added: the place for it is gone."
+        "new patch. \"Linked.ron\" was not opened. \"Outer\" was not added: the place for it is gone."
     );
     assert!(!app.checks.open_waits() && app.checks.parts.is_empty());
     while app.run_held_work(0) {}
