@@ -1180,6 +1180,7 @@ fn a_long_name_of_an_item_is_cut() {
     assert!(status.chars().count() < 200, "{}", status.chars().count());
 }
 
+mod adding;
 mod asked_last;
 mod escape;
 mod looking;

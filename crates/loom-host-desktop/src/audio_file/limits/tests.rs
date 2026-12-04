@@ -11,8 +11,8 @@ fn amounts([files, originals, converted, micros, places]: [u64; 5]) -> Amounts {
     }
 }
 
-/// Each hard limit is past with one more than it allows, and only then. Converted
-/// audio is past none.
+/// Each hard limit is past with one more than it allows, and only then: the 4,097th
+/// place, too. Converted audio is past none.
 #[test]
 fn a_limit_is_past_with_one_more() {
     let limits = Limits::PATCH;
@@ -30,6 +30,7 @@ fn a_limit_is_past_with_one_more() {
     }
     assert_eq!(full.files, FILES);
     assert_eq!(full.micros, LENGTH);
+    assert_eq!(full.places, PLACES);
 }
 
 /// What is past a limit already may stay, and may become less.

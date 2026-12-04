@@ -194,6 +194,19 @@ fn a_copy_past_the_limits_is_refused() {
     assert_eq!(app.current_patch(), before);
     assert_eq!(undo_name(&app), step);
 
+    // No more files fit. A copy is written as a file of its own.
+    hold_at_most(&mut app, 60.0, u64::MAX);
+    let usual = app.session.audio.store.limits.files;
+    app.session.audio.store.limits.files = app.audio_count().amounts.files;
+    let full = loom_host_desktop::audio_file::Limit::Files;
+    app.paste(Point::new(0.0, 0.0), ClipboardText::Text(text.clone()));
+    assert_eq!(app.alerts.status(), format!("Cannot paste: {full}"));
+    app.duplicate();
+    assert_eq!(app.alerts.status(), format!("Cannot duplicate: {full}"));
+    assert_eq!(app.current_patch(), before);
+    assert_eq!(undo_name(&app), step);
+    app.session.audio.store.limits.files = usual;
+
     // Each place takes its memory, also one that shares audio.
     hold_at_most(&mut app, 60.0, 2 * bytes - 1);
     app.paste(Point::new(0.0, 0.0), ClipboardText::Text(text.clone()));
