@@ -930,6 +930,7 @@ fn the_outline_moves_in_whole_units_and_nothing_animates() {
     let redraws = ui.runtime().counts().redraws;
     ui.move_to(second);
     let after = ui.app().drop_marks();
+    assert!(before.place.is_some(), "the cell has an outline");
     assert_eq!(after.place, before.place, "one cell, one outline");
     assert_ne!(after.ghost, before.ghost, "the ghost follows the pointer");
     assert!(ui.runtime().counts().redraws > redraws, "the move asks for a frame");
