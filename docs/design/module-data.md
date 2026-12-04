@@ -337,7 +337,7 @@ Nothing is decoded for playing before step 6. Step 4 reads samples to see that a
 Escape cancels an open that waits for its look or for the [check of its linked items](#whole-files). It says `"Choir.ron" was not opened.`
 
 - **It is the last thing that an Escape does,** when nothing else took the key: an open panel, a menu, a field, a drag, a selection, MIDI learn, and the way up out of a sub-patch come first, each as it is without an open. One Escape does one thing. A key that is held down, and an Escape during a drag, cancel nothing. *Why:* one long press must not go up a level and then cancel.
-- **When no open waits,** Escape drops the library item or part that was asked for last: `"Choir" was not added.`, or `"Choir" was not put in.`
+- **When no open waits for a look or a check,** Escape drops the library item or part that was asked for last: `"Choir" was not added.`, or `"Choir" was not put in.`
 - **An open that waits for a save** which the player chose in [the last question](#before-a-patch-opens) is not cancelled, as the save is under way.
 - **A Quit that the open took back** does not come back.
 - The control channel's `open` that the player cancels fails: `the open was cancelled`.
@@ -382,7 +382,7 @@ Cancel, also in the question about unsaved changes, says `"Choir.ron" was not op
 - **`--large-audio` says yes to every question of a run with nobody to ask,** and passes no hard limit. It is read from the command line only. No patch, preference, environment variable, or control command can set it. With a window that a person or the control channel answers, it changes nothing.
 - **Without it:** `Could not open "big.ron": it holds 180 MB of audio and needs about 350 MB of memory. Use --large-audio to open it.` When only the rate is the reason: `Could not open "big.ron": 3 files would be silent at 192 kHz. Use --large-audio to open it without them.` For one: `1 file would be silent at 192 kHz. Use --large-audio to open it without it.` When both, the first words and `3 files would be silent at 192 kHz` are joined by `, and `.
 - **A run with the flag** writes to the terminal which modules are silent, in the words for [another sample rate](#another-sample-rate). *Why:* a render leaves audio out only when the person said so, and then says what.
-- **A run that the control channel drives,** with a patch at start, waits for the look before its window opens. With large audio, its first command finds an empty patch and the question, and the terminal says why: `big.ron is not open yet: it holds 180 MB of audio and needs about 350 MB of memory. Answer with open-anyway or cancel.` When only the rate is the reason, it has the words for that. A look that takes too long leaves it with an empty patch too. A run that measures itself, and any other with nobody to ask, ends with exit code 1.
+- **A run that the control channel drives,** with a patch at start, waits for the look before its window opens. With large audio, its first command finds an empty patch and the question, and the terminal says why: `"big.ron" is not open yet: it holds 180 MB of audio and needs about 350 MB of memory. Answer with open-anyway or cancel.` When only the rate is the reason, it has the words for that. A look that takes too long leaves it with an empty patch too. A run that measures itself, and any other with nobody to ask, ends with exit code 1.
 - A set list asks when the list is loaded, never between two songs ([#667](https://github.com/brylie/LoomDSP/issues/667)).
 
 #### What a patch can take
