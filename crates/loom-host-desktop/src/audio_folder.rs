@@ -793,8 +793,10 @@ impl Saving<'_> {
                 file = file.filter(|file| match name::split(file) {
                     Ok((_, name)) => {
                         let path = self.folder.path().join(name);
-                        let size = self.store.on_disk(&audio, &path).map(|file| file.stamp.size());
-                        let has_room = self.take_room(size.unwrap_or_default());
+                        // A copy made before for a recovery copy is known as a copy only.
+                        let copy = || self.copies_of(entry).iter().find(|copy| copy.path == path);
+                        let size = self.store.on_disk(&audio, &path).or_else(copy);
+                        let has_room = self.take_room(size.map_or(0, |file| file.stamp.size()));
                         if has_room && self.purpose == Purpose::Save {
                             self.placed.push((place.clone(), path));
                         }

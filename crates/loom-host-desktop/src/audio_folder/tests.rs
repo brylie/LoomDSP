@@ -1216,6 +1216,48 @@ fn a_recovery_copy_counts_what_it_copies_unread() {
     assert_eq!(copied(2 * size - 1, &song), (vec![none], size));
 }
 
+/// A recovery copy that names a copy it made before counts the size of that copy, as
+/// it counts every file it writes. So it never holds more than a patch may.
+#[test]
+fn a_recovery_copy_counts_a_copy_it_made_before() {
+    let (dir, path) = home("Song.ron");
+    let three =
+        r#"modules: [(id: 6, kind: "test.data@1"), (id: 7, kind: "test.data@1"), (id: 8, kind: "test.data@1")]"#;
+    let first = audio(0.1);
+    save(
+        &mut AudioStore::default(),
+        &patch(three, &[(6, &first), (7, &audio(0.5))]),
+        &path,
+    );
+    let mut song = load(&path).unwrap();
+    let copy = dir.path().join("recovery/patch.ron");
+    let folder = dir.path().join("recovery/patch.audio");
+    fs::create_dir(dir.path().join("recovery")).unwrap();
+    let mut store = AudioStore::default();
+    let saved = store
+        .save(song.clone(), &copy, Purpose::Recovery, write(&copy))
+        .unwrap();
+    assert_eq!(saved.unwritten, Vec::<String>::new());
+    let sizes: Vec<u64> = names(&folder)
+        .iter()
+        .map(|name| fs::metadata(folder.join(name)).unwrap().len())
+        .collect();
+    assert_eq!(sizes.len(), 2);
+    // Module 6 has its audio in memory now, and module 8 has new audio.
+    let PatchData::Buffer(buffer) = song.modules[0].data.get_mut("audio").unwrap() else {
+        panic!("it has audio");
+    };
+    buffer.audio = Some(Arc::clone(&first));
+    let new = patch(three, &[(8, &audio(0.9))]).modules[2]
+        .data
+        .remove("audio")
+        .unwrap();
+    song.modules[2].data.insert("audio".into(), new);
+    store.limits.files = sizes.iter().sum();
+    let saved = store.save(song, &copy, Purpose::Recovery, write(&copy)).unwrap();
+    assert_eq!(saved.unwritten, ["patch.audio/a-8-audio.0.flac"]);
+}
+
 /// A slot that is never saved has no file, and a name that is not allowed is
 /// never written.
 #[test]
