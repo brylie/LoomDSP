@@ -476,6 +476,11 @@ impl Custom<App> for CanvasElement {
     }
 
     fn cursor(&self, app: &App, moment: &Moment) -> Cursor {
+        // An expose drag holds the canvas's capture wherever the pointer
+        // goes, so the canvas gives the pointer over the pane too.
+        if let Some(cursor) = app.expose_cursor().filter(|_| self.view == View::Canvas) {
+            return cursor;
+        }
         let over = moment.pointer.is_some_and(|at| moment.bounds.contains(at));
         self.input.cursor(&app.view_model(self.view), over)
     }

@@ -258,7 +258,7 @@ fn icon_paths_use_only_lines_curves_and_arcs() {
             assert!(!stroke.is_empty() || !fill.is_empty(), "{path} draws something");
         }
     });
-    assert_eq!(seen, 11, "nine family icons and two triangles");
+    assert_eq!(seen, 12, "nine family icons, two triangles, and the drop arrow");
 }
 
 /// The icons are at least 3:1 on what they sit on: a family icon on the

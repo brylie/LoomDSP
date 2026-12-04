@@ -401,8 +401,11 @@ impl Ui {
         let Some(offscreen) = offscreen.get_or_insert_with(Offscreen::new).as_mut() else {
             return false;
         };
-        let (_, mut panels) = runtime.parts();
-        offscreen.window(&mut panels, text, size, scale, Some(clock)).is_some()
+        let (app, mut panels) = runtime.parts();
+        let drop = app.drop_marks();
+        offscreen
+            .window(&mut panels, text, size, scale, Some(clock), &drop)
+            .is_some()
     }
 
     /// The canvas element's input state and frame cache, for a test.
@@ -637,12 +640,15 @@ impl Ui {
                 ..
             } = self;
             let offscreen = offscreen.get_or_insert_with(Offscreen::new).as_mut();
-            let (_, mut panels) = runtime.parts();
+            let (app, mut panels) = runtime.parts();
+            let drop = app.drop_marks();
             match offscreen {
-                Some(offscreen) => offscreen.window(&mut panels, text, size, scale, None).and_then(|rgba| {
-                    let (width, height) = crate::offscreen::physical(size, scale);
-                    loom_ui::effect::Image::new(width, height, scale, rgba)
-                }),
+                Some(offscreen) => offscreen
+                    .window(&mut panels, text, size, scale, None, &drop)
+                    .and_then(|rgba| {
+                        let (width, height) = crate::offscreen::physical(size, scale);
+                        loom_ui::effect::Image::new(width, height, scale, rgba)
+                    }),
                 None => None,
             }
         };
@@ -932,8 +938,9 @@ impl Ui {
                 ..
             } = self;
             let offscreen = offscreen.get_or_insert_with(Offscreen::new).as_mut()?;
-            let (_, mut panels) = runtime.parts();
-            offscreen.window(&mut panels, text, size, scale, None)
+            let (app, mut panels) = runtime.parts();
+            let drop = app.drop_marks();
+            offscreen.window(&mut panels, text, size, scale, None, &drop)
         };
         self.fixed_text = fixed;
         self.lay_out_now();

@@ -418,8 +418,9 @@ pub fn run_window(args: &crate::Args, path: &Path) -> Result<(), String> {
 pub(crate) fn window_pixels(app: crate::App, offscreen: &mut Offscreen, logical: Size, scale: f32) -> Option<Vec<u8>> {
     let text = std::cell::RefCell::new(loom_ui::paint::Typesetter::new());
     let mut runtime = window_runtime(app, logical, scale, &text);
-    let (_, mut panels) = runtime.parts();
-    offscreen.window(&mut panels, &text, logical, scale, None)
+    let (app, mut panels) = runtime.parts();
+    let drop = app.drop_marks();
+    offscreen.window(&mut panels, &text, logical, scale, None, &drop)
 }
 
 /// `app` in a headless runtime with a window `logical` pixels at `scale`,

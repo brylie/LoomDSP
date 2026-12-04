@@ -27,6 +27,10 @@ crate::group! {
         warning: Icon,
         /// An error: the same triangle filled, its mark cut out.
         error: Icon,
+        /// The arrow on the outline of the place a dragged control would
+        /// take: a filled corner just outside the outline's top-left
+        /// corner, with its point on that corner, pointing in.
+        drop_arrow: Icon,
         /// The family icons' one colour.
         colour: Colour,
         /// The width of every icon's stroke, in logical pixels at any size.

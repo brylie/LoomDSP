@@ -19,8 +19,14 @@ use crate::pane::Stop as PaneStop;
 use loom_canvas::GRID;
 use loom_core::{ModuleId, WidgetKind};
 use loom_patch::arrange::{Change, PanelPart, Refusal};
-use loom_patch::{DesignedPanel, ItemRef, ModulePath, PANEL_FULL, PanelItem};
+use loom_patch::panel::Area;
+use loom_patch::{DesignedPanel, Hierarchy, ItemRef, ModulePath, PANEL_FULL, PanelItem};
 use loom_ui_core::Point;
+
+mod marks;
+
+use marks::Shown;
+pub(crate) use marks::{DropMarks, paint_drop};
 
 /// Said when the pane is closed while a drag goes on.
 pub(crate) const OPEN_THE_PANEL: &str = "Open the panel to drop it there";
@@ -57,6 +63,8 @@ pub(crate) struct ExposeDrag {
     /// True once something ended it that the canvas does not know of, such
     /// as a closed pane: it goes on to the release and drops nothing.
     ended: bool,
+    /// What it shows over the pane, worked out as the pointer moves.
+    shown: Option<Shown>,
 }
 
 impl ExposeDrag {
@@ -85,6 +93,22 @@ enum Wanted {
     Cannot(String),
 }
 
+/// Items exposed on a copy of the hierarchy, before they are placed.
+struct Exposed {
+    /// The surface's level.
+    level: ModulePath,
+    /// The member of that level the items are on.
+    member: u32,
+    /// Each item and what it is called.
+    items: Vec<(ItemRef, String)>,
+    /// The copy, with the items exposed where a new item goes.
+    copy: Hierarchy,
+    /// The items' widgets on it.
+    parts: Vec<PanelPart>,
+    /// The block their widgets make, in panel units.
+    block: Area,
+}
+
 /// Where a drop puts its items, worked out on a copy of the hierarchy.
 #[derive(Debug, Clone)]
 struct Landing {
@@ -98,6 +122,8 @@ struct Landing {
     panel: DesignedPanel,
     /// The items' widgets on it.
     parts: Vec<PanelPart>,
+    /// The block the items take on it, in panel units.
+    place: Area,
     /// What else the change did, for what is said.
     done: Done,
 }
@@ -108,6 +134,7 @@ impl App {
         let same = |drag: &ExposeDrag| drag.module == module && drag.widgets == widgets;
         if let Some(drag) = self.session.pane.expose.as_mut().filter(|drag| same(drag)) {
             drag.at = at;
+            self.show_drop();
             return;
         }
         // A drag begins: what stops it is said once, now. With the pane
@@ -125,7 +152,16 @@ impl App {
             began,
             at,
             ended: !self.pane_open,
+            shown: None,
         });
+        self.show_drop();
+    }
+
+    /// Whether a drop of `drag` can still land: nothing ended it, the pane
+    /// is open, and the level and the patch are as they were when it began.
+    /// The outline, the ghost, and the drop all ask this.
+    fn lands(&self, drag: &ExposeDrag) -> bool {
+        !drag.ended && self.pane_open && drag.level == self.session.level && drag.began == self.began()
     }
 
     /// The patch as it is now, to tell whether it changed during a drag.
@@ -171,8 +207,7 @@ impl App {
             return;
         };
         let ours = drag.module == module && drag.widgets == widgets;
-        let changed = drag.level != self.session.level || drag.began != self.began();
-        if !ours || drag.ended || !self.pane_open || changed {
+        if !ours || !self.lands(&drag) {
             return;
         }
         let wanted = self.wanted(module, &widgets);
@@ -185,7 +220,10 @@ impl App {
             return;
         };
         match wanted {
-            Wanted::Expose { level, member, items } => match self.landing(level, member, items, cell) {
+            Wanted::Expose { level, member, items } => match self
+                .exposed(level, member, items)
+                .and_then(|exposed| self.landing(exposed, cell))
+            {
                 Ok(landing) => self.land_exposed(landing),
                 Err(why) => self.alerts.warn(why),
             },
@@ -266,44 +304,59 @@ impl App {
         Some(((world.x - origin.x) / GRID, (world.y - origin.y) / GRID))
     }
 
-    /// Works out where `items` land with the centre of their block at
-    /// `cell`, on a copy of the hierarchy: nothing in the patch changes. The
-    /// place asked for is moved inside the panel first, and then the block
-    /// goes to the nearest free place, as a move does.
-    fn landing(
-        &self,
-        level: ModulePath,
-        member: u32,
-        items: Vec<(ItemRef, String)>,
-        cell: (f32, f32),
-    ) -> Result<Landing, String> {
+    /// Exposes `items` on a copy of the hierarchy, where a new item goes:
+    /// nothing in the patch changes.
+    fn exposed(&self, level: ModulePath, member: u32, items: Vec<(ItemRef, String)>) -> Result<Exposed, String> {
         let graph = self.session.controller.graph();
-        let before = (self.session.hierarchy.arranging(graph, &level)).map(|now| now.panel().size);
         let mut copy = self.session.hierarchy.clone();
         let mut parts = Vec::new();
         for (item, _) in &items {
             parts.push(PanelPart::Widget(copy.expose(graph, &level, member, item)?));
         }
         let arranging = copy.arranging(graph, &level).ok_or(PANEL_FULL)?;
-        let panel = arranging.panel();
         let areas: Vec<_> = (parts.iter())
-            .filter_map(|part| panel.area_of(part, arranging.items()))
+            .filter_map(|part| arranging.panel().area_of(part, arranging.items()))
             .collect();
         // An item with no place has no room on the panel.
         if areas.len() != parts.len() {
             return Err(PANEL_FULL.to_string());
         }
-        let left = areas.iter().map(|area| area.x).min().unwrap_or(0);
-        let top = areas.iter().map(|area| area.y).min().unwrap_or(0);
-        let width = areas.iter().map(|area| area.x + area.w).max().unwrap_or(0) - left;
-        let height = areas.iter().map(|area| area.y + area.h).max().unwrap_or(0) - top;
-        // The cast keeps the value: a panel has at most 64 units a side.
-        let corner = |at: f32, size: i64, side: i64| {
-            let wanted = (at - size as f32 / 2.0).round() as i64;
-            wanted.clamp(0, (side - size).max(0))
-        };
-        let x = corner(cell.0, width, panel.size.0);
-        let y = corner(cell.1, height, panel.size.1);
+        Ok(Exposed {
+            level,
+            member,
+            items,
+            copy,
+            parts,
+            block: block(&areas),
+        })
+    }
+
+    /// Works out where the items of `exposed` land with the centre of their
+    /// block at `cell`. The place asked for is moved inside the panel
+    /// first, and then the block goes to the nearest free place, as a move
+    /// does.
+    fn landing(&self, exposed: Exposed, cell: (f32, f32)) -> Result<Landing, String> {
+        let Exposed {
+            level,
+            member,
+            items,
+            copy,
+            parts,
+            block:
+                Area {
+                    x: left,
+                    y: top,
+                    w: width,
+                    h: height,
+                },
+        } = exposed;
+        let graph = self.session.controller.graph();
+        let before = (self.session.hierarchy.arranging(graph, &level)).map(|now| now.panel().size);
+        let arranging = copy.arranging(graph, &level).ok_or(PANEL_FULL)?;
+        let panel = arranging.panel();
+        let (x, y) = asked(cell, (width, height));
+        let x = x.clamp(0, (panel.size.0 - width).max(0));
+        let y = y.clamp(0, (panel.size.1 - height).max(0));
         let arranged =
             arranging
                 .change(&parts, &Change::Drag((x - left, y - top)))
@@ -322,10 +375,14 @@ impl App {
         if let Some(before) = before {
             panel.size = fitted(&panel, arranging.items(), before);
         }
+        let placed: Vec<_> = (parts.iter())
+            .filter_map(|part| panel.area_of(part, arranging.items()))
+            .collect();
         Ok(Landing {
             level,
             member,
             items,
+            place: block(&placed),
             panel,
             parts,
             done,
@@ -342,6 +399,7 @@ impl App {
             items,
             panel,
             parts,
+            place: _,
             done,
         } = landing;
         let surface = (!level.is_root())
@@ -419,6 +477,29 @@ impl App {
         let pane = &self.session.pane;
         let index = pane.names.iter().position(|shown| shown.as_deref() == Some(name))?;
         pane.controls().into_iter().find(|&(_, widget)| widget == index)
+    }
+}
+
+/// The corner a block `size` units across asks for with its centre at
+/// `cell`, before it is moved inside the panel. Two cells that ask for the
+/// same corner get the same place.
+fn asked(cell: (f32, f32), size: (i64, i64)) -> (i64, i64) {
+    // The cast keeps the value: a panel has at most 64 units a side.
+    let corner = |at: f32, side: i64| (at - side as f32 / 2.0).round() as i64;
+    (corner(cell.0, size.0), corner(cell.1, size.1))
+}
+
+/// The smallest area that holds every one of `areas`.
+fn block(areas: &[Area]) -> Area {
+    let left = areas.iter().map(|area| area.x).min().unwrap_or(0);
+    let top = areas.iter().map(|area| area.y).min().unwrap_or(0);
+    let right = areas.iter().map(|area| area.x + area.w).max().unwrap_or(0);
+    let bottom = areas.iter().map(|area| area.y + area.h).max().unwrap_or(0);
+    Area {
+        x: left,
+        y: top,
+        w: right - left,
+        h: bottom - top,
     }
 }
 

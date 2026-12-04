@@ -27,6 +27,7 @@ pub(crate) const ICONS: Icons = Icons {
         "M8 1.75L14.5 13.5H1.5Z",
         "M8 1.75L14.5 13.5H1.5ZM7.25 6A.75.75 0 0 1 8.75 6V9.5A.75.75 0 0 1 7.25 9.5ZM7.25 11.5A.75.75 0 0 1 8.75 11.5V11.75A.75.75 0 0 1 7.25 11.75Z",
     ),
+    drop_arrow: ("", "M16 0V16H0Z"),
     colour: hex(0xC5CBD3),
     stroke: 1.5,
     header: 16.0,

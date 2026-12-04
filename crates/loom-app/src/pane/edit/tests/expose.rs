@@ -2,11 +2,13 @@
 //! shortcut key onto the Panel pane (panels.md, Expose by drag).
 
 use super::*;
-use crate::pane::edit::expose::{CANCELLED, NOT_ADDED, OPEN_THE_PANEL};
+use crate::pane::edit::expose::{CANCELLED, DropMarks, NOT_ADDED, OPEN_THE_PANEL};
 use crate::ui_test::announced::Listener;
 use loom_core::ModuleId;
 use loom_patch::ModulePath;
 use loom_patch::arrange::PanelPart;
+use loom_ui::paint::testing::Painted;
+use loom_ui_core::Cursor;
 
 /// The SVF tile on the canvas: its Cutoff and Resonance are exposed.
 const SVF: u32 = 2;
@@ -781,4 +783,201 @@ fn a_play_drop_leaves_the_focus_on_the_dragged_control() {
     key_drag(&mut ui, knob, to);
     assert!(on_panel(&ui, &label).is_some(), "{label} is exposed");
     assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&tile_control_id(&ui, &label)));
+}
+
+/// The outline the drag shows, in panel units: column, row, width, and
+/// height. `None` while there is none.
+fn outlined(ui: &mut Ui) -> Option<(f32, f32, f32, f32)> {
+    let place = ui.app().drop_marks().place?;
+    let corner = in_pane(ui, (0.0, 0.0));
+    let unit = loom_canvas::GRID * ui.pane().expect("the pane").camera.zoom;
+    Some((
+        (place.rect.x - corner.x) / unit,
+        (place.rect.y - corner.y) / unit,
+        place.rect.width / unit,
+        place.rect.height / unit,
+    ))
+}
+
+/// `outlined`, rounded to whole units, after checking that each number is
+/// a whole unit already.
+fn whole(outline: (f32, f32, f32, f32)) -> (i64, i64, i64, i64) {
+    let (x, y, w, h) = outline;
+    for n in [x, y, w, h] {
+        assert!((n - n.round()).abs() < 1e-3, "{outline:?} is on whole units");
+    }
+    (x.round() as i64, y.round() as i64, w.round() as i64, h.round() as i64)
+}
+
+/// While a knob is dragged over the pane, the outline is on whole units
+/// and the ghost is at the pointer. After the drop the knob is exactly
+/// where the outline was, and nothing of the drag shows.
+#[test]
+fn the_outline_is_where_the_drop_lands() {
+    let mut ui = open(&with_panel(&patch(false), PANEL));
+    let (knob, label) = free_knob(&mut ui);
+    let to = in_pane(&mut ui, (23.5, 9.5));
+    begin_drag(&mut ui, knob, to);
+    let outline = whole(outlined(&mut ui).expect("an outline"));
+    let ghost = ui.app().drop_marks().ghost.expect("a ghost");
+    let middle = Point::new(
+        ghost.rect.x + ghost.rect.width / 2.0,
+        ghost.rect.y + ghost.rect.height / 2.0,
+    );
+    assert!(middle.distance(to) < 1e-3, "the ghost is at the pointer");
+    assert_eq!(ghost.label, label);
+    drop_at(&mut ui, to);
+    assert_eq!(on_panel(&ui, &label), Some(outline));
+    assert_eq!(ui.app().drop_marks(), DropMarks::default());
+}
+
+/// Two moves inside one cell give the same outline, and each move still
+/// asks for a frame, since the ghost follows the pointer. Time passing
+/// with no move changes nothing: no mark of the drag animates.
+#[test]
+fn the_outline_moves_in_whole_units_and_nothing_animates() {
+    let mut ui = open(&with_panel(&patch(false), PANEL));
+    let (knob, _) = free_knob(&mut ui);
+    let to = in_pane(&mut ui, (23.5, 9.5));
+    begin_drag(&mut ui, knob, to);
+    let unit = loom_canvas::GRID * ui.pane().expect("the pane").camera.zoom;
+    let ghost = ui.app().drop_marks().ghost.expect("a ghost").rect;
+    let size = (ghost.width / unit, ghost.height / unit);
+    // Both ask for the corner (20, 5).
+    let first = in_pane(&mut ui, (20.0 + size.0 / 2.0, 5.0 + size.1 / 2.0));
+    let second = in_pane(&mut ui, (20.3 + size.0 / 2.0, 5.3 + size.1 / 2.0));
+    ui.move_to(first);
+    let before = ui.app().drop_marks();
+    let redraws = ui.runtime().counts().redraws;
+    ui.move_to(second);
+    let after = ui.app().drop_marks();
+    assert_eq!(after.place, before.place, "one cell, one outline");
+    assert_ne!(after.ghost, before.ghost, "the ghost follows the pointer");
+    assert!(ui.runtime().counts().redraws > redraws, "the move asks for a frame");
+    ui.wait(std::time::Duration::from_secs(1));
+    let _ = ui.redraw();
+    assert_eq!(ui.app().drop_marks(), after, "nothing moves with time");
+    drop_at(&mut ui, second);
+}
+
+/// The ghost is the widget's size at the pane's zoom, and the outline's
+/// width is the same 2 pixels on screen at zoom 1 and zoom 2.
+#[test]
+fn the_ghost_follows_the_zoom_and_the_outline_does_not() {
+    let mut ui = open(&with_panel(&patch(false), PANEL));
+    // A large window, so the Transport's tile is still on the canvas.
+    ui.resize(4000.0, 1800.0);
+    let _ = ui.redraw();
+    let mut ghosts = Vec::new();
+    for zoom in [1.0, 2.0] {
+        ui.zoom_canvas(zoom);
+        let pane = ui.pane().expect("the pane").camera.zoom;
+        assert!((pane - zoom).abs() < 1e-3, "the pane is at {pane}");
+        let (knob, _) = free_knob(&mut ui);
+        let to = in_pane(&mut ui, (16.5, 4.5));
+        begin_drag(&mut ui, knob, to);
+        let marks = ui.app().drop_marks();
+        let mut recorder = loom_ui::paint::testing::Recorder::default();
+        crate::pane::edit::expose::paint_drop(&marks, &mut recorder);
+        let outline = (recorder.painted.iter())
+            .find_map(|painted| match painted {
+                Painted::Quad(quad) if quad.border_width > 0.0 => Some(quad.border_width),
+                _ => None,
+            })
+            .expect("the outline");
+        assert!((outline - 2.0).abs() <= 0.1, "{outline} px at zoom {zoom}");
+        ghosts.push(marks.ghost.expect("a ghost").rect.size());
+        let _ = ui.tap(Key::Escape, Modifiers::platform_shortcut());
+        ui.release();
+        let _ = ui.hold(Modifiers::NONE);
+        let _ = ui.redraw();
+    }
+    assert!((ghosts[1].width - 2.0 * ghosts[0].width).abs() < 1e-3, "{ghosts:?}");
+    assert!((ghosts[1].height - 2.0 * ghosts[0].height).abs() < 1e-3, "{ghosts:?}");
+}
+
+/// The ghost is painted first and the outline over it, so the ghost
+/// never hides the outline, and the arrow sits on the outline's top-left
+/// corner, outside it.
+#[test]
+fn the_outline_and_its_arrow_are_painted_over_the_ghost() {
+    let mut ui = open(&with_panel(&patch(false), PANEL));
+    let (knob, label) = free_knob(&mut ui);
+    // The ghost over its own place: the pointer in the place's middle.
+    let to = in_pane(&mut ui, (23.5, 9.5));
+    begin_drag(&mut ui, knob, to);
+    let marks = ui.app().drop_marks();
+    let place = marks.place.as_ref().expect("an outline").rect;
+    let mut recorder = loom_ui::paint::testing::Recorder::default();
+    crate::pane::edit::expose::paint_drop(&marks, &mut recorder);
+    let at = |find: &dyn Fn(&Painted) -> bool| recorder.painted.iter().position(find).expect("painted");
+    let label_at = at(&|painted| painted.as_text() == Some(label.as_str()));
+    let outline_at = at(&|painted| matches!(painted, Painted::Quad(quad) if quad.border_width > 0.0));
+    let arrow_at = at(&|painted| matches!(painted, Painted::Icon(_)));
+    assert!(label_at < outline_at && outline_at < arrow_at, "{:?}", recorder.painted);
+    let Painted::Icon(arrow) = &recorder.painted[arrow_at] else {
+        unreachable!("found as an icon")
+    };
+    assert_eq!(
+        (arrow.rect.x + arrow.rect.width, arrow.rect.y + arrow.rect.height),
+        (place.x, place.y),
+        "the arrow's point is on the corner"
+    );
+    drop_at(&mut ui, to);
+}
+
+/// Where nothing fits there is no outline, and over the pane the pointer
+/// is the not-allowed one. Off the pane it is the canvas's again.
+#[test]
+fn where_nothing_fits_there_is_no_outline_and_the_pointer_says_so() {
+    let full = r#"panel: Some(Panel(
+        size: (64, 64),
+        widgets: [Widget(kind: Scope, at: (0, 0), bind: "Wave", size: Some((64, 64)))],
+    )),
+)"#;
+    let mut ui = open(&with_panel(&patch(false), full));
+    ui.resize(3200.0, 900.0);
+    let _ = ui.redraw();
+    let (knob, _) = free_knob(&mut ui);
+    let to = in_pane(&mut ui, (2.0, 2.0));
+    begin_drag(&mut ui, knob, to);
+    assert_eq!(ui.app().drop_marks().place, None);
+    assert_eq!(ui.runtime().cursor(), Some(Cursor::NotAllowed));
+    ui.move_to(knob);
+    assert_ne!(ui.runtime().cursor(), Some(Cursor::NotAllowed));
+    drop_at(&mut ui, knob);
+}
+
+/// Over a knob that is exposed already, the outline is round its widget,
+/// where the drop puts the focus, and the pointer is not the not-allowed
+/// one.
+#[test]
+fn over_an_exposed_knob_the_outline_is_round_its_widget() {
+    let mut ui = open(&patch(false));
+    let knob = exposed_knob(&mut ui, "Cutoff");
+    let to = in_pane(&mut ui, (1.0, 1.0));
+    begin_drag(&mut ui, knob, to);
+    let outline = whole(outlined(&mut ui).expect("an outline"));
+    assert_eq!(Some(outline), on_panel(&ui, "Cutoff"));
+    assert_ne!(ui.runtime().cursor(), Some(Cursor::NotAllowed));
+    drop_at(&mut ui, to);
+}
+
+/// An Undo during the drag ends it: the outline and the ghost go at once,
+/// since the drop would place nothing.
+#[test]
+fn after_an_undo_during_the_drag_nothing_shows() {
+    let mut ui = open(&patch(false));
+    let (knob, label) = free_knob(&mut ui);
+    let to = in_pane(&mut ui, (1.0, 1.0));
+    key_drag(&mut ui, knob, to);
+    assert!(on_panel(&ui, &label).is_some());
+    ui.send(Message::Undo);
+    let _ = ui.redraw();
+    begin_drag(&mut ui, knob, to);
+    assert!(ui.app().drop_marks().place.is_some(), "an outline before the undo");
+    ui.send(Message::Redo);
+    let _ = ui.redraw();
+    assert_eq!(ui.app().drop_marks(), DropMarks::default());
+    drop_at(&mut ui, to);
 }

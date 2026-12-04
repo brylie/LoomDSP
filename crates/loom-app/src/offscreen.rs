@@ -57,6 +57,7 @@ impl Offscreen {
         size: Size,
         scale: f32,
         clock: Option<fn() -> std::time::Instant>,
+        drop: &crate::pane::edit::expose::DropMarks,
     ) -> Option<Vec<u8>> {
         let (texture, extent) = self.texture(physical(size, scale));
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
@@ -74,7 +75,7 @@ impl Offscreen {
             generation: 0,
             clock,
         };
-        self.painter.draw(panels, text, &target);
+        self.painter.draw(panels, text, &target, drop);
         read_back(&self.device, &self.queue, &texture, extent)
     }
 

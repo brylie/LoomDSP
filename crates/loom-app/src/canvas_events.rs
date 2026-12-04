@@ -86,9 +86,13 @@ impl App {
             }
             CanvasEvent::AssignCancel => self.session.gestures.cancel_drag(),
             // Expose by drag (panels.md; `pane/edit/expose.rs`).
-            CanvasEvent::ExposeDrag { module, widgets, at } => self.expose_drag(module, widgets, at),
-            CanvasEvent::ExposeDrop { module, widgets, at } => self.expose_drop(module, widgets, at),
-            CanvasEvent::ExposeCancel { escape } => self.expose_cancel(escape),
+            CanvasEvent::ExposeDrag { module, widgets, at } => {
+                self.drop_change(|app| app.expose_drag(module, widgets, at));
+            }
+            CanvasEvent::ExposeDrop { module, widgets, at } => {
+                self.drop_change(|app| app.expose_drop(module, widgets, at));
+            }
+            CanvasEvent::ExposeCancel { escape } => self.drop_change(|app| app.expose_cancel(escape)),
             CanvasEvent::HandleFocused(handle) => self.a11y.handle = handle,
             // The status line says once that faces are simplified, and the
             // note goes when the last steps back up, if it still shows

@@ -71,7 +71,8 @@ impl Layers<App> for AppLayers {
             self.painter = Some(WindowPainter::new(frame.device, frame.format, frame.generation));
         }
         let Some(painter) = self.painter.as_mut() else { return };
-        painter.draw(&mut parts.panels, &self.text, &target);
+        let drop = parts.app.drop_marks();
+        painter.draw(&mut parts.panels, &self.text, &target, &drop);
         self.drawn(frame.capture);
     }
 

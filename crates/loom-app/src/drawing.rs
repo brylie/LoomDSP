@@ -10,12 +10,14 @@
 //! 2. draws the Canvas and Panels layers in paint order, with the canvas,
 //!    a custom element, cut into its place by the frame plan, and the
 //!    cable dragged from a port drawn above the Panels layer;
-//! 3. draws the Overlays and Question layers over them.
+//! 3. draws an expose drag's ghost and outline over them, and the
+//!    Overlays and Question layers over those.
 //!
 //! Each renderer keeps the list it last prepared and its own glyph atlas,
 //! which is why there are two.
 
 use crate::App;
+use crate::pane::edit::expose::{DropMarks, paint_drop};
 use loom_ui::GpuFrame;
 use loom_ui::Panels;
 use loom_ui::paint::{ListPainter, PaintList, PaintRenderer, PanelStyle, Target, Typesetter};
@@ -78,8 +80,14 @@ impl WindowPainter {
     }
 
     /// Lays out `panels` with `text`, then draws one whole frame of them
-    /// into `target`.
-    pub(crate) fn draw(&mut self, panels: &mut Panels<'_, App>, text: &RefCell<Typesetter>, target: &FrameTarget<'_>) {
+    /// into `target`, with the marks of an expose drag above them.
+    pub(crate) fn draw(
+        &mut self,
+        panels: &mut Panels<'_, App>,
+        text: &RefCell<Typesetter>,
+        target: &FrameTarget<'_>,
+        drop: &DropMarks,
+    ) {
         text.borrow_mut().begin_frame();
         panels.lay_out(&mut *text.borrow_mut());
         let whole = Rect::new(Point::ORIGIN, target.size);
@@ -90,6 +98,9 @@ impl WindowPainter {
         }
         let plan = panels.frame_plan(&below);
         let mut above = PaintList::new(whole);
+        // An expose drag's ghost and outline go over every panel, the pane
+        // included, and under anything open over the window.
+        paint_drop(drop, &mut ListPainter::new(text, &mut above));
         for layer in [loom_ui::Layer::Overlays, loom_ui::Layer::Question] {
             panels.paint(layer, &mut ListPainter::new(text, &mut above), &style);
         }

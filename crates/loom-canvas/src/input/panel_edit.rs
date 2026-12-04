@@ -17,6 +17,8 @@ use loom_ui_core::UiId;
 
 mod marks;
 
+pub use marks::outline_dashes;
+
 /// What kind of item it is: what is drawn on top, and how a click reaches it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EditKind {

@@ -17,6 +17,17 @@ const MOST_DASHES: f32 = 12.0;
 /// round its own caption begins, and rounding must not make them meet.
 const MEETING: f32 = 0.1;
 
+/// The dashes on one side of a dashed outline `length` long, with `dash`
+/// and `gap` on screen: each dash's start along the side and its length.
+/// There are at most [`MOST_DASHES`], and they are stretched to fill the
+/// side exactly, so a longer side has longer dashes. The app's ghost of a
+/// dragged control uses it too, so its outline matches the items'.
+pub fn outline_dashes(length: f32, [dash, gap]: [f32; 2]) -> Vec<(f32, f32)> {
+    let count = ((length + gap) / (dash + gap)).floor().clamp(1.0, MOST_DASHES);
+    let piece = ((length - gap * (count - 1.0)) / count).max(0.0);
+    (0..count as usize).map(|n| (n as f32 * (piece + gap), piece)).collect()
+}
+
 impl CanvasModel<'_> {
     /// Adds the marks of the items in `visible` to `overlay`. None of them
     /// crosses a text.
@@ -105,12 +116,8 @@ impl CanvasModel<'_> {
         let tokens = &self.style.canvas.panel_edit;
         let colour = self.style.surfaces.control_edge;
         let width = tokens.outline * px;
-        let [dash, gap] = tokens.dash.map(|length| length * px);
-        let run = |length: f32| {
-            let count = ((length + gap) / (dash + gap)).floor().clamp(1.0, MOST_DASHES);
-            let piece = ((length - gap * (count - 1.0)) / count).max(0.0);
-            (0..count as usize).map(move |n| (n as f32 * (piece + gap), piece))
-        };
+        let dashes = tokens.dash.map(|length| length * px);
+        let run = |length: f32| outline_dashes(length, dashes);
         let [top, bottom, left, right] = sides(bounds, width);
         for (at, piece) in run(bounds.width) {
             for side in [top, bottom] {
