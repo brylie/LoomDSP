@@ -622,18 +622,25 @@ pub(crate) fn load_all(
     let mut texts = Vec::new();
     let mut loaded = Vec::new();
     let sample_rate = controller.config().sample_rate;
-    for mut pending in pending(controller.graph()) {
-        let first = pending.targets[0].0;
-        let node = controller.graph().node(first);
-        let module = node.map_or("", |n| n.label.as_deref().unwrap_or(n.descriptor.name));
-        let all = pending.targets.len();
-        pending.targets.retain(|&(id, index)| !is_silent(id, index));
-        if pending.targets.len() < all {
-            texts.push(silent_text(module, sample_rate));
+    let graph = controller.graph();
+    let label = |id| {
+        let node = graph.node(id);
+        node.map_or("", |n| n.label.as_deref().unwrap_or(n.descriptor.name))
+    };
+    for mut pending in pending(graph) {
+        // Each line names a module it is true of.
+        let (silent, playing) = pending
+            .targets
+            .iter()
+            .partition::<Vec<_>, _>(|&&(id, index)| is_silent(id, index));
+        if let Some(&(id, _)) = silent.first() {
+            texts.push(silent_text(label(id), sample_rate));
         }
-        if pending.targets.is_empty() {
+        pending.targets = playing;
+        let Some(&(first, _)) = pending.targets.first() else {
             continue;
-        }
+        };
+        let module = label(first);
         let load = Load {
             limits: pending.limits,
             sample_rate,

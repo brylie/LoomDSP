@@ -208,6 +208,35 @@ fn audio_without_room_is_silent() {
     assert_eq!((frames, texts), (vec![8_000, FULL, 8_000], vec![]));
 }
 
+/// When one file has room in some of its places and not in others, the line names a
+/// module that is silent.
+#[test]
+fn the_silent_line_names_a_silent_module() {
+    let home = Home::new();
+    home.audio("Song.audio/b.flac", 8_000);
+    let module = |id: u32, label: &str| {
+        format!(
+            "(id: {id}, kind: \"test.data@1\", label: Some(\"{label}\"), \
+             data: {{\"audio\": Buffer(file: \"Song.audio/b.flac\")}})"
+        )
+    };
+    let modules = [module(1, "One"), module(2, "Two"), module(3, "Three")];
+    home.patch("Song.ron", &format!("modules: [{}]", modules.join(", ")));
+    let limits = Limits {
+        // Two seconds at 16 kHz: two of the three places.
+        converted: 32_000 * 4,
+        ..Limits::PATCH
+    };
+    let opening = home.limited(limits).look_now().decide(&registry(), 16_000.0).unwrap();
+    let (frames, texts) = played(opening, 16_000.0);
+    assert_eq!(frames, [16_000, 16_000, 0]);
+    assert_eq!(texts.len(), 1);
+    assert!(
+        texts[0].starts_with("Could not convert the audio of \"Three\""),
+        "{texts:?}"
+    );
+}
+
 /// Another rate counts again, without reading a file.
 #[test]
 fn another_rate_counts_again_without_a_file() {
