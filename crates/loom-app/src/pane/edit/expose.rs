@@ -1,0 +1,392 @@
+//! Expose by drag (panels.md, Expose by drag): a control or a display
+//! dragged from a tile with the shortcut key onto the Panel pane is exposed
+//! and placed where it is dropped, as one step of Undo. It works in Play and
+//! in Edit, and a drop follows the editor's rules for a move, so it lives
+//! beside them.
+//!
+//! The canvas reports the drag ([`loom_canvas::CanvasEvent::ExposeDrag`]).
+//! Here the app keeps its own record of it, so a drop after a change the
+//! canvas does not know of (a closed pane, another level, another edit)
+//! does nothing. Where a drop lands is worked out on a copy of the
+//! hierarchy, so a refusal leaves the patch as it was. Its tests are in
+//! `pane/edit/tests/expose.rs`, beside Edit's.
+
+use super::Stop as EditStop;
+use super::change::{Done, joined};
+use crate::App;
+use crate::pane::Stop as PaneStop;
+use loom_canvas::GRID;
+use loom_core::{ModuleId, WidgetKind};
+use loom_patch::arrange::{Change, PanelPart, Refusal};
+use loom_patch::{DesignedPanel, ItemRef, ModulePath, PANEL_FULL};
+use loom_ui_core::Point;
+
+/// Said when the pane is closed while a drag goes on.
+pub(crate) const OPEN_THE_PANEL: &str = "Open the panel to drop it there";
+/// Said of a drop outside the pane, or on its header.
+pub(crate) const NOT_ADDED: &str = "Not added to the panel";
+/// Said when a drag that began is cancelled.
+pub(crate) const CANCELLED: &str = "Expose cancelled";
+
+/// What the patch was as a drag began. Any edit since ends the drag.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Began {
+    /// The undo history's count of changes.
+    steps: u64,
+    /// The graph's count of structural edits.
+    graph: u64,
+}
+
+/// An expose drag that the app follows.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct ExposeDrag {
+    /// The tile it came from.
+    module: u32,
+    /// The widgets it carries: one, or two for a face handle.
+    widgets: Vec<usize>,
+    /// The level shown as it began.
+    level: ModulePath,
+    /// The patch as it began.
+    began: Began,
+    /// Where the pointer is, in the window, or `None` outside it.
+    pub(crate) at: Option<Point>,
+    /// True once something ended it that the canvas does not know of, such
+    /// as a closed pane: it goes on to the release and drops nothing.
+    ended: bool,
+}
+
+/// What a drop of some widgets would expose.
+#[derive(Debug, Clone, PartialEq)]
+enum Wanted {
+    /// Items to expose on the surface at `level`, through `member`.
+    Expose {
+        /// The surface's level.
+        level: ModulePath,
+        /// The member of that level the items are on.
+        member: u32,
+        /// Each item and what it is called.
+        items: Vec<(ItemRef, String)>,
+    },
+    /// Every item is exposed already, under these names.
+    Already(Vec<String>),
+    /// Why it cannot be exposed.
+    Cannot(String),
+}
+
+/// Where a drop puts its items, worked out on a copy of the hierarchy.
+#[derive(Debug, Clone)]
+struct Landing {
+    /// The surface's level.
+    level: ModulePath,
+    /// The member of that level the items are on.
+    member: u32,
+    /// Each item and what it is called.
+    items: Vec<(ItemRef, String)>,
+    /// The panel with the items in their places.
+    panel: DesignedPanel,
+    /// The items' widgets on it.
+    parts: Vec<PanelPart>,
+    /// What else the change did, for what is said.
+    done: Done,
+}
+
+impl App {
+    /// The canvas reports a drag of `widgets` of tile `module` at `at`.
+    pub(crate) fn expose_drag(&mut self, module: u32, widgets: Vec<usize>, at: Option<Point>) {
+        let same = |drag: &ExposeDrag| drag.module == module && drag.widgets == widgets;
+        if let Some(drag) = self.session.pane.expose.as_mut().filter(|drag| same(drag)) {
+            drag.at = at;
+            return;
+        }
+        // A drag begins: what stops it is said once, now. With the pane
+        // closed no drag starts.
+        if !self.pane_open {
+            self.alerts.say(OPEN_THE_PANEL);
+        } else if let Wanted::Cannot(why) = self.wanted(module, &widgets) {
+            self.alerts.warn(why);
+        }
+        let (began, level) = (self.began(), self.session.level.clone());
+        self.session.pane.expose = Some(ExposeDrag {
+            module,
+            widgets,
+            level,
+            began,
+            at,
+            ended: !self.pane_open,
+        });
+    }
+
+    /// The patch as it is now, to tell whether it changed during a drag.
+    fn began(&self) -> Began {
+        Began {
+            steps: self.session.edits.history.changes(),
+            graph: self.session.controller.revision(),
+        }
+    }
+
+    /// The canvas reports that the drag ended with no drop.
+    pub(crate) fn expose_cancel(&mut self) {
+        let drag = self.session.pane.expose.take();
+        if drag.is_some_and(|drag| !drag.ended) {
+            self.alerts.say(CANCELLED);
+        }
+    }
+
+    /// Ends the drag with no word, as the pane closes: the release that
+    /// follows drops nothing.
+    pub(crate) fn end_expose_drag(&mut self) {
+        if let Some(drag) = &mut self.session.pane.expose {
+            drag.ended = true;
+        }
+    }
+
+    /// A new press on the canvas: a drag whose drop never came is over.
+    pub(crate) fn forget_expose_drag(&mut self) {
+        self.session.pane.expose = None;
+    }
+
+    /// The canvas reports a drop of `widgets` of tile `module` at `at`, a
+    /// window point, or `None` outside the window.
+    pub(crate) fn expose_drop(&mut self, module: u32, widgets: Vec<usize>, at: Option<Point>) {
+        let Some(drag) = self.session.pane.expose.take() else {
+            return;
+        };
+        let ours = drag.module == module && drag.widgets == widgets;
+        let changed = drag.level != self.session.level || drag.began != self.began();
+        if !ours || drag.ended || !self.pane_open || changed {
+            return;
+        }
+        let wanted = self.wanted(module, &widgets);
+        // Said as the drag began.
+        if let Wanted::Cannot(_) = wanted {
+            return;
+        }
+        let Some(cell) = at.and_then(|at| self.pane_cell(at)) else {
+            self.alerts.announce(NOT_ADDED);
+            return;
+        };
+        match wanted {
+            Wanted::Expose { level, member, items } => match self.landing(level, member, items, cell) {
+                Ok(landing) => self.land_exposed(landing),
+                Err(why) => self.alerts.warn(why),
+            },
+            Wanted::Already(names) => self.show_exposed(&names),
+            Wanted::Cannot(_) => {}
+        }
+    }
+
+    /// What a drop of `widgets` of tile `module` would expose: the items the
+    /// canvas menu's Expose would, on the enclosing surface.
+    fn wanted(&self, module: u32, widgets: &[usize]) -> Wanted {
+        let mut target = None;
+        let mut items = Vec::new();
+        let mut already = Vec::new();
+        for &widget in widgets {
+            let exposures = self.widget_exposures(module, widget);
+            let mut outer = exposures.into_iter().filter(|exposure| !exposure.own).peekable();
+            if outer.peek().is_none() {
+                return Wanted::Cannot(self.cannot_words(module, widget));
+            }
+            for exposure in outer {
+                if let Some(why) = exposure.off() {
+                    return Wanted::Cannot(why.to_string());
+                }
+                for row in &exposure.rows {
+                    if let Some(name) = &row.name {
+                        already.push(name.clone());
+                        continue;
+                    }
+                    let found = match &row.display {
+                        Some(item) => self.display_target(row.module, item),
+                        None => self
+                            .exposure_target(row.module, row.index)
+                            .map(|(level, member, param, label)| (level, member, ItemRef::param(&param), label)),
+                    };
+                    let Some((level, member, item, label)) = found else {
+                        return Wanted::Cannot(self.cannot_words(module, widget));
+                    };
+                    target = Some((level, member));
+                    items.push((item, label));
+                }
+            }
+        }
+        match target {
+            // Only the surface the pane shows can take the drop.
+            Some((level, _)) if level != self.session.level => Wanted::Cannot(self.cannot_words(module, widgets[0])),
+            Some((level, member)) => Wanted::Expose { level, member, items },
+            None => Wanted::Already(already),
+        }
+    }
+
+    /// Why widget `widget` of tile `module` has no Expose button.
+    fn cannot_words(&self, module: u32, widget: usize) -> String {
+        let node = self.session.controller.graph().node(ModuleId(module));
+        let kind = node
+            .and_then(|node| node.descriptor.panel.widgets.get(widget))
+            .map(|w| &w.kind);
+        let what = match kind {
+            Some(WidgetKind::Spectrum) => "A spectrum",
+            Some(WidgetKind::LevelHistory) => "A level history",
+            Some(WidgetKind::XyScope { .. }) => "An XY scope",
+            _ => "This control",
+        };
+        format!("{what} cannot be exposed")
+    }
+
+    /// The panel cell under window point `at`, in grid units with fractions,
+    /// or `None` where `at` is outside the pane's panel area.
+    fn pane_cell(&self, at: Point) -> Option<(f32, f32)> {
+        let view = self.window_now.pane.as_ref()?;
+        if !view.bounds.contains(at) {
+            return None;
+        }
+        let tile = self.session.pane.tile()?;
+        let screen = Point::new(at.x - view.bounds.x, at.y - view.bounds.y);
+        let world = view.camera.to_world(screen);
+        let origin = tile.panel_origin();
+        Some(((world.x - origin.x) / GRID, (world.y - origin.y) / GRID))
+    }
+
+    /// Works out where `items` land with the centre of their block at
+    /// `cell`, on a copy of the hierarchy: nothing in the patch changes. The
+    /// place asked for is moved inside the panel first, and then the block
+    /// goes to the nearest free place, as a move does.
+    fn landing(
+        &self,
+        level: ModulePath,
+        member: u32,
+        items: Vec<(ItemRef, String)>,
+        cell: (f32, f32),
+    ) -> Result<Landing, String> {
+        let graph = self.session.controller.graph();
+        let mut copy = self.session.hierarchy.clone();
+        let mut parts = Vec::new();
+        for (item, _) in &items {
+            parts.push(PanelPart::Widget(copy.expose(graph, &level, member, item)?));
+        }
+        let arranging = copy.arranging(graph, &level).ok_or(PANEL_FULL)?;
+        let panel = arranging.panel();
+        let areas: Vec<_> = (parts.iter())
+            .filter_map(|part| panel.area_of(part, arranging.items()))
+            .collect();
+        // An item with no place has no room on the panel.
+        if areas.len() != parts.len() {
+            return Err(PANEL_FULL.to_string());
+        }
+        let left = areas.iter().map(|area| area.x).min().unwrap_or(0);
+        let top = areas.iter().map(|area| area.y).min().unwrap_or(0);
+        let width = areas.iter().map(|area| area.x + area.w).max().unwrap_or(0) - left;
+        let height = areas.iter().map(|area| area.y + area.h).max().unwrap_or(0) - top;
+        // The cast keeps the value: a panel has at most 64 units a side.
+        let corner = |at: f32, size: i64, side: i64| {
+            let wanted = (at - size as f32 / 2.0).round() as i64;
+            wanted.clamp(0, (side - size).max(0))
+        };
+        let x = corner(cell.0, width, panel.size.0);
+        let y = corner(cell.1, height, panel.size.1);
+        let arranged =
+            arranging
+                .change(&parts, &Change::Drag((x - left, y - top)))
+                .map_err(|refusal| match refusal {
+                    Refusal::NoRoomThere => PANEL_FULL.to_string(),
+                    refusal => refusal.to_string(),
+                })?;
+        let names: Vec<String> = (parts.iter())
+            .filter_map(|part| match part {
+                PanelPart::Widget(name) => Some(name.clone()),
+                _ => None,
+            })
+            .collect();
+        let done = Done::of_drop(&arranging, &arranged, &names);
+        Ok(Landing {
+            level,
+            member,
+            items,
+            panel: arranged.panel().clone(),
+            parts,
+            done,
+        })
+    }
+
+    /// Exposes the items of `landing` and places them, as one step of Undo,
+    /// and says so in one message.
+    fn land_exposed(&mut self, landing: Landing) {
+        self.close_slider_gesture();
+        let Landing {
+            level,
+            member,
+            items,
+            panel,
+            parts,
+            done,
+        } = landing;
+        let surface = (!level.is_root())
+            .then(|| self.session.hierarchy.definition_at(&level))
+            .flatten()
+            .map(|definition| crate::inspector::surface_name(&definition.metadata.name));
+        let labels: Vec<&str> = items.iter().map(|(_, label)| label.as_str()).collect();
+        self.session.step_name = Some(format!("expose {}", labels.join(" and ")));
+        let mut names = Vec::new();
+        let mut landed = false;
+        let words = self.words_of(|app| {
+            app.edit(|app| {
+                landed = app.change_hierarchy("expose", |h, graph| {
+                    for (item, _) in &items {
+                        names.push(h.expose(graph, &level, member, item)?);
+                    }
+                    h.set_panel(&level, Some(panel));
+                    Ok(())
+                }) && app.commit();
+            });
+        });
+        self.session.step_name = None;
+        if !landed {
+            return;
+        }
+        self.refresh_pane();
+        let are = if names.len() > 1 { "are" } else { "is" };
+        let names = names.join(" and ");
+        let text = match surface {
+            Some(surface) => format!("{names} {are} exposed on {surface}"),
+            None => format!("{names} added to the panel"),
+        };
+        let mut text = done.said(&text);
+        // In Edit the new widgets are selected and have the keys, and the
+        // line ends with where they are. In Play the focus stays.
+        if self.panel_edited() {
+            self.session.pane.edit.selected = parts.iter().cloned().collect();
+            if let Some(first) = parts.first() {
+                self.focus_pane(Some(PaneStop::Edit(EditStop::Item(first.clone()))));
+            }
+            text = joined(&text, &self.place_text(&parts));
+        }
+        self.say_with(&text, words);
+    }
+
+    /// An item that is exposed already is not added again: its widget gets
+    /// the focus. In Play a display has none, so the line says where it is.
+    fn show_exposed(&mut self, names: &[String]) {
+        let Some(name) = names.first() else { return };
+        let part = PanelPart::Widget(name.clone());
+        if self.panel_edited() {
+            if self.session.pane.edit.item(&part).is_some() {
+                self.session.pane.edit.selected = [part.clone()].into();
+                self.focus_pane(Some(PaneStop::Edit(EditStop::Item(part))));
+            }
+            return;
+        }
+        let control = self.pane_control_named(name);
+        match control {
+            Some(control) => self.focus_pane(Some(PaneStop::Control(control))),
+            None => self.alerts.announce(format!("{name} is on the panel already")),
+        }
+    }
+
+    /// The pane's control that shows the item `name`, while it takes the
+    /// keys.
+    fn pane_control_named(&self, name: &str) -> Option<(u32, usize)> {
+        let pane = &self.session.pane;
+        let index = pane.names.iter().position(|shown| shown.as_deref() == Some(name))?;
+        pane.controls().into_iter().find(|&(_, widget)| widget == index)
+    }
+}

@@ -61,6 +61,9 @@ pub(crate) struct Pane {
     names: Vec<Option<String>>,
     /// Its Edit mode.
     pub(crate) edit: edit::Edit,
+    /// A control or a display being dragged onto it from a tile
+    /// (panels.md, Expose by drag).
+    pub(crate) expose: Option<edit::expose::ExposeDrag>,
 }
 
 impl Default for Pane {
@@ -72,6 +75,7 @@ impl Default for Pane {
             last: None,
             names: Vec::new(),
             edit: edit::Edit::default(),
+            expose: None,
         }
     }
 }
@@ -245,6 +249,8 @@ impl App {
     /// Closes the pane. What is held in it ends first, as its element goes
     /// with no word of its own, and what only it showed stops.
     fn close_pane(&mut self) {
+        // A closed pane ends a drag onto it (panels.md, Expose by drag).
+        self.end_expose_drag();
         self.leave_edit();
         self.release_view(View::Pane);
         if std::mem::take(&mut self.session.pane.gesture) {

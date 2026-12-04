@@ -115,6 +115,18 @@ impl Done {
         })
     }
 
+    /// What a drop that exposes `dropped` did: [`Done::of`], where a derived
+    /// panel is a designed one now even where nothing else moved, and the
+    /// dropped items are not counted as moved to fit (panels.md, Expose by
+    /// drag, One step of Undo).
+    pub(super) fn of_drop(arranging: &Arranging, arranged: &Arranged, dropped: &[String]) -> Self {
+        let mut done = Self::of(arranging, arranged).unwrap_or_default();
+        done.by_hand = arranging.was_derived();
+        let dropped = |name: &&String| dropped.contains(name);
+        done.moved = arranged.moved.iter().filter(|name| !dropped(name)).count();
+        done
+    }
+
     /// This, and then `more`.
     fn and(self, more: Self) -> Self {
         Self {
@@ -126,7 +138,7 @@ impl Done {
     }
 
     /// `text`, and what else there is to say.
-    fn said(&self, text: &str) -> String {
+    pub(super) fn said(&self, text: &str) -> String {
         let fit = (self.moved > 0).then(|| format!("{} moved to fit.", count(self.moved, "control")));
         let room = (self.no_room > 0).then(|| {
             let kept = if self.no_room == 1 { "It is" } else { "They are" };
@@ -145,7 +157,7 @@ impl Done {
 }
 
 /// `more` after `said`, as sentences.
-fn joined(said: &str, more: &str) -> String {
+pub(super) fn joined(said: &str, more: &str) -> String {
     let dot = if said.is_empty() || said.ends_with('.') {
         ""
     } else {

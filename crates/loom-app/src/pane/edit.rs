@@ -24,6 +24,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 pub(crate) mod access;
 pub(crate) mod change;
 pub(crate) mod choices;
+pub(crate) mod expose;
 pub(crate) mod inspect;
 pub(crate) mod keys;
 pub(crate) mod menu;

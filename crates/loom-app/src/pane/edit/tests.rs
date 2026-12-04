@@ -11,6 +11,7 @@ use accesskit::{Action, Role, Toggled};
 use loom_ui_core::{Key, Modifiers, Point, Rect, UiId};
 
 mod choices;
+mod expose;
 mod focus;
 mod header;
 mod inspector;

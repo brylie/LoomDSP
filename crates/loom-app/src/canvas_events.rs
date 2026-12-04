@@ -65,7 +65,9 @@ impl App {
     pub(crate) fn apply_canvas_event(&mut self, view: View, event: CanvasEvent) {
         match event {
             // The pane's own (`pane.rs`).
-            CanvasEvent::PointerDown | CanvasEvent::Edit(_) => {}
+            // A new press: a drag whose drop never came is over.
+            CanvasEvent::PointerDown => self.forget_expose_drag(),
+            CanvasEvent::Edit(_) => {}
             CanvasEvent::ReadFace { module, widget } => self.read_face(module, widget),
             CanvasEvent::TypedFieldChanged => {}
             CanvasEvent::AssignDrag { from, start, at, zoom } => {
@@ -85,10 +87,10 @@ impl App {
                 }
             }
             CanvasEvent::AssignCancel => self.session.gestures.cancel_drag(),
-            // Exposing by drag is Agreed and not built yet in the app
-            // (panels.md, Expose by drag): the canvas reports the drag, and
-            // nothing is exposed.
-            CanvasEvent::ExposeDrag { .. } | CanvasEvent::ExposeDrop { .. } | CanvasEvent::ExposeCancel => {}
+            // Expose by drag (panels.md; `pane/edit/expose.rs`).
+            CanvasEvent::ExposeDrag { module, widgets, at } => self.expose_drag(module, widgets, at),
+            CanvasEvent::ExposeDrop { module, widgets, at } => self.expose_drop(module, widgets, at),
+            CanvasEvent::ExposeCancel => self.expose_cancel(),
             CanvasEvent::HandleFocused(handle) => self.a11y.handle = handle,
             // The status line says once that faces are simplified, and the
             // note goes when the last steps back up, if it still shows
