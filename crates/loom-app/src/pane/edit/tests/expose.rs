@@ -1268,6 +1268,9 @@ fn the_same_words_do_not_bring_the_hint_back() {
     let _ = ui.redraw();
     let _ = ui.move_to(Point::new(knob.x + 1.0, knob.y));
     let _ = ui.wake_after(loom_canvas::HINT_DELAY);
+    // The words are worked out again after every update: the same ones.
+    ui.app_mut().refresh_expose_hint();
+    assert!(ui.app().alerts.expose_hint.is_some(), "the key is still held there");
     assert_eq!(status(&ui), "Saved", "the same words stay under the result");
     let _ = ui.hold(Modifiers::NONE);
     hold_for_hint(&mut ui, Point::new(knob.x + 1.0, knob.y));
