@@ -12,11 +12,11 @@ use crate::App;
 use crate::canvas::View;
 use crate::snapshot::{EditItemShown, EditShown};
 use loom_canvas::{CanvasEvent, EditItem, EditKind, PanelEdit, WidgetViewKind};
-use loom_patch::arrange::PanelPart;
+use loom_patch::arrange::{PanelPart, PlacedPart};
 use loom_patch::panel::Area;
 use loom_ui::Effects;
 use loom_ui_core::{Rect, UiId};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 pub(crate) mod access;
 pub(crate) mod change;
@@ -538,51 +538,43 @@ impl App {
         let (Some(tile), Some(arranging)) = (pane.tile(), arranging) else {
             return Vec::new();
         };
-        let (panel, items) = (arranging.panel(), arranging.items());
-        let title = |area: &Area, frame: bool| {
-            let frame = panel.frame_of(area).filter(|_| !frame)?;
-            Some(panel.frames[frame].title.clone().unwrap_or_default())
-        };
-        let shown = |part: PanelPart| {
-            let area = panel.area_of(&part, items)?;
-            let mut shown_as = None;
-            let (bounds, word, grows, clips) = match &part {
+        let panel = arranging.panel();
+        let shown_at: HashMap<&str, usize> = (pane.names.iter().enumerate())
+            .filter_map(|(at, name)| Some((name.as_deref()?, at)))
+            .collect();
+        let shown = |placed: PlacedPart| {
+            let mut widget = None;
+            let (bounds, word, grows, clips) = match &placed.part {
                 PanelPart::Widget(name) => {
-                    let at = pane.names.iter().position(|shown| shown.as_ref() == Some(name))?;
-                    let widget = tile.panel.widgets.get(at)?;
-                    let facts = items.iter().find(|(item, _)| item == name).map(|(_, facts)| facts)?;
-                    shown_as = Some(at);
-                    let kind = loom_patch::panel::kinds::kind_of(&panel.widget(name)?.shown(facts));
+                    let at = *shown_at.get(name.as_str())?;
+                    let view = tile.panel.widgets.get(at)?;
+                    widget = Some(at);
                     (
                         tile.widget_bounds(at)?,
-                        menu::kind_words(kind).1,
-                        grows(&widget.kind),
-                        super::menu::has_clip_light(widget),
+                        menu::kind_words(placed.kind?).1,
+                        grows(&view.kind),
+                        super::menu::has_clip_light(view),
                     )
                 }
-                PanelPart::Label(key) => {
-                    let at = panel.labels.iter().position(|label| label.key == *key)?;
-                    (tile.label_bounds(at)?, "label", false, false)
-                }
-                PanelPart::Frame(key) => {
-                    let at = panel.frames.iter().position(|frame| frame.key == *key)?;
-                    (tile.frame_bounds(at)?, "frame", true, false)
-                }
+                PanelPart::Label(_) => (tile.label_bounds(placed.at)?, "label", false, false),
+                PanelPart::Frame(_) => (tile.frame_bounds(placed.at)?, "frame", true, false),
             };
+            let frame = placed.frame.and_then(|frame| panel.frames.get(frame));
             Some(Item {
-                id: item_id(tile.id, &part),
-                name: panel.part_name(&part)?,
+                id: item_id(tile.id, &placed.part),
+                name: placed.name,
                 word,
-                within: title(&area, matches!(part, PanelPart::Frame(_))),
-                area,
+                within: frame.map(|frame| frame.title.clone().unwrap_or_default()),
+                area: placed.area,
                 bounds,
-                widget: shown_as,
+                widget,
                 grows,
                 clips,
-                part,
+                part: placed.part,
             })
         };
-        panel.parts(items).into_iter().filter_map(shown).collect()
+        let placed = panel.placed_parts(arranging.items());
+        placed.into_iter().filter_map(shown).collect()
     }
 
     /// Reads the panel's items again, after the panel changed. What is gone

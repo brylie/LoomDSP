@@ -8,7 +8,7 @@ use crate::menus::{MenuItem, MenuKind, MenuModel};
 use crate::overlays::{ContextMenu, Overlay};
 use crate::pane::menu::{Message as PaneMessage, PaneMenu, menu_id};
 use loom_patch::PanelKind;
-use loom_patch::arrange::{Arranging, Change, Edge, Line, PanelPart, Way};
+use loom_patch::arrange::{Arranging, Change, Edge, Line, PanelPart, PlacedPart, Way};
 use loom_ui_core::{Point, UiId};
 
 /// A command of Edit.
@@ -349,12 +349,10 @@ impl App {
             .filter(|(_, frame)| parts.contains(&PanelPart::Frame(frame.key)))
             .map(|(at, _)| at)
             .collect();
-        let held = |part: &PanelPart| {
-            let area = panel.area_of(part, items)?;
-            panel.frame_of(&area).filter(|frame| frames.contains(frame))
-        };
-        let first =
-            (panel.parts(items).into_iter()).find(|part| matches!(part, PanelPart::Widget(_)) && held(part).is_some());
+        let held = |placed: &PlacedPart| placed.frame.is_some_and(|frame| frames.contains(&frame));
+        let first = (panel.placed_parts(items).into_iter())
+            .find(|placed| matches!(placed.part, PanelPart::Widget(_)) && held(placed))
+            .map(|placed| placed.part);
         let removed = format!(
             "{} removed from the panel",
             crate::outline::count(frames.len(), "frame")

@@ -520,3 +520,33 @@ fn no_change_breaks_the_rules_of_a_panel() {
     }
     assert!(made > 1_000 && refused > 300, "{made} changes and {refused} refusals");
 }
+
+/// The list of every item with its place agrees with what each item is asked
+/// alone, and places the widgets once for all of them.
+#[test]
+fn every_item_is_placed_at_once() {
+    let panel = arranging(
+        &[("a", What::Knob), ("b", What::Knob), ("c", What::Meter)],
+        r#"Panel(size: (30, 12), widgets: [
+            Widget(kind: Knob, at: (0, 0), bind: "a", caption: Some("Cut")),
+            Widget(kind: Knob, at: (8, 1), bind: "b"),
+            Widget(kind: Meter, at: (20, 0), bind: "c"),
+        ], labels: [Label(at: (12, 2), text: "Hi")], frames: [Frame(at: (8, 0), size: (8, 6), title: Some("F"))])"#,
+    );
+    let (now, items) = (panel.panel(), panel.items());
+    let placed_before = super::super::order::PLACED.with(std::cell::Cell::get);
+    let placed = now.placed_parts(items);
+    let times = super::super::order::PLACED.with(std::cell::Cell::get) - placed_before;
+    assert_eq!(times, 1, "the widgets are placed once");
+    let parts: Vec<PanelPart> = placed.iter().map(|placed| placed.part.clone()).collect();
+    assert_eq!(parts, now.parts(items));
+    for placed in &placed {
+        assert_eq!(Some(placed.area), now.area_of(&placed.part, items));
+        assert_eq!(Some(&placed.name), now.part_name(&placed.part).as_ref());
+    }
+    let frames: Vec<Option<usize>> = placed.iter().map(|placed| placed.frame).collect();
+    assert_eq!(frames, [None, None, Some(0), Some(0), None], "{parts:?}");
+    let kinds: Vec<Option<PanelKind>> = placed.iter().map(|placed| placed.kind).collect();
+    let knob = Some(PanelKind::Knob);
+    assert_eq!(kinds, [knob, None, knob, None, Some(PanelKind::Meter)]);
+}

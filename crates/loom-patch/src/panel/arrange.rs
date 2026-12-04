@@ -10,6 +10,7 @@ mod resize;
 mod shift;
 
 use super::grid::Clear;
+use super::kinds::kind_of;
 use super::order::Part;
 use super::settle::{by_name, on_panel};
 use super::{
@@ -384,6 +385,37 @@ impl DesignedPanel {
         self.read_order(&widgets).into_iter().map(part).collect()
     }
 
+    /// Every item with where it is, in reading order. It places the widgets
+    /// once, however many items there are.
+    pub fn placed_parts(&self, items: &[PanelItem]) -> Vec<PlacedPart> {
+        let facts = by_name(items);
+        let widgets = self.placed(&facts);
+        let placed = |part| {
+            let area = self.part_area(part, &widgets);
+            let (part_of, at, kind) = match part {
+                Part::Widget(at) => {
+                    let widget = &self.widgets[at];
+                    let kind = facts.get(widget.bind.as_str()).map(|facts| widget.shown(facts));
+                    (PanelPart::Widget(widget.bind.clone()), at, kind)
+                }
+                Part::Label(at) => (PanelPart::Label(self.labels[at].key), at, None),
+                Part::Frame(at) => (PanelPart::Frame(self.frames[at].key), at, None),
+            };
+            PlacedPart {
+                part: part_of,
+                at,
+                area,
+                name: self.name_of(part),
+                frame: match part {
+                    Part::Frame(_) => None,
+                    Part::Widget(_) | Part::Label(_) => self.frame_of(&area),
+                },
+                kind: kind.map(|kind| kind_of(&kind)),
+            }
+        };
+        self.read_order(&widgets).into_iter().map(placed).collect()
+    }
+
     /// The rectangle of `part`.
     pub fn area_of(&self, part: &PanelPart, items: &[PanelItem]) -> Option<Area> {
         Some(self.part_area(self.find(part)?, &self.placed(&by_name(items))))
@@ -447,6 +479,25 @@ impl DesignedPanel {
             frame.title = Some(title.trim().to_string()).filter(|title| !title.is_empty());
         }
     }
+}
+
+/// An item of a panel, and where it is ([`DesignedPanel::placed_parts`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlacedPart {
+    /// What holds it.
+    pub part: PanelPart,
+    /// Its place in the panel's list of its sort: the widgets, the labels,
+    /// or the frames.
+    pub at: usize,
+    /// Its rectangle.
+    pub area: Area,
+    /// What the player calls it ([`DesignedPanel::part_name`]).
+    pub name: String,
+    /// The frame it is in, by its place in the list. A frame is in none.
+    pub frame: Option<usize>,
+    /// What a widget is shown as. `None` for a label, a frame, and a widget
+    /// with no item, which a settled panel never has.
+    pub kind: Option<PanelKind>,
 }
 
 /// Where everything on a panel is, to work out where it goes.
