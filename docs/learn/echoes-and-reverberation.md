@@ -34,7 +34,9 @@ This is why a finished delay puts its colour inside the loop and not after it.
 
 In a ping-pong delay the repeats bounce between the speakers. The sound enters one side, and each trip round the loop crosses to the other side, so the echoes go left, right, left.
 
-The Delay's Spread knob brings the crossing in gradually. At 0 each side echoes into itself, and at 100% every repeat crosses. Between the two it turns the pair of sides a little on every trip, as a rotation turns a point, rather than mixing them. A mix would pull both sides toward the middle and lose level there. A rotation keeps the level and the width at every setting. Its one cost is a sign: every second round trip comes back upside down, which nobody hears where the repeats do not overlap.
+The Delay's Spread knob brings the crossing in gradually. At 0 each side echoes into itself, and at 100% every repeat crosses. In between, each repeat is a blend of staying and crossing, so what differs between the two sides fades a little on every trip, and the repeats move toward the centre. Halfway, they sound like a mono delay.
+
+That is on purpose. Many rooms and phones play in mono, which adds the two sides together. A crossing that kept the full width in the middle would have to turn some repeats partly upside down on one side, and those repeats would cancel when the sides are added. Repeats that drift toward the centre never cancel.
 
 ## Mixing the echoes with the dry sound
 
