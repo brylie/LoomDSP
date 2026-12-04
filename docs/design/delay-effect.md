@@ -9,7 +9,7 @@ One finished delay module (`MT-DELAY-04`). It echoes a sound in six characters, 
 - **Background:** [Echoes and reverberation](../learn/echoes-and-reverberation.md), [Delays and interpolation](../learn/delays-and-interpolation.md).
 - **Prior art:** tape echoes, bucket-brigade echoes, and digital delays, named only to explain an idea. Each mode is designed from the sources under [Sources](#sources).
 - **Issues:** [#1026](https://github.com/brylie/LoomDSP/issues/1026).
-- **Code:** to come: `crates/loom-dsp/src/` (the loop parts below), `crates/loom-modules/src/fx/delay.rs`.
+- **Code:** `crates/loom-dsp/src/echo.rs` (the soft limit, the heads, the wobble), `crates/loom-dsp/src/delay.rs` (the buffer), `crates/loom-modules/src/fx/delay.rs` (the module).
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->
@@ -99,7 +99,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 10. **Tape and Analog glide.** The head's delay in samples follows the target through a one-pole smoother with a time constant of 250 ms in Tape and 100 ms in Analog, and snaps to the target when it is within 0.001 samples. The pitch bends while it moves. *Why:* a tape slowing down and a clocked chain with a new clock both bend the pitch ([Raffel and Smith 2010, section 4.1](#sources)). The tape's longer time is its inertia. Reverse takes a new time at its next half window (rule 22).
 11. **Clean and Diffuse offer `change`: Fade or Glide, Fade by default. Shimmer always fades.**
     - **Glide:** as rule 10, with a time constant of 100 ms, so the pitch bends.
-    - **Fade:** when no fade runs and the target differs from the head by 1 sample or more, a fade starts. A second head starts at the target, and the two crossfade with a raised cosine over `N = round(30 ms × f_s)` samples. The old head's level is `(1 + cos(π n / N)) / 2` at frame n of the fade, and the new head's is 1 minus that. While a fade runs, a new target waits until it ends. A moving time is therefore followed in steps of 30 ms. Glide follows it smoothly.
+    - **Fade:** when no fade runs and the head is not on the target, a fade starts: the target differs by 1 sample or more, or the head sits between samples after a glide or after Tape's mode. So a head at rest in Fade always sits on a whole sample. A second head starts at the target, and the two crossfade with a raised cosine over `N = round(30 ms × f_s)` samples. The old head's level is `(1 + cos(π n / N)) / 2` at frame n of the fade, and the new head's is 1 minus that. While a fade runs, a new target waits until it ends. A moving time is therefore followed in steps of 30 ms. Glide follows it smoothly.
     - **The cost of a fade is bounded.** Both heads sit on whole samples, so each reads a buffer sample exactly. One output step is at most the largest step in the buffer plus `sin(π / (2N))` times the difference between the two heads: at 48 kHz, 0.0011 times that difference, and at 44.1 kHz, 0.0012 times. With a buffer that holds a sine of peak A, the extra step is at most `2A × sin(π / (2N))`.
     - **Shimmer** fades its main head whatever `change` holds. `change` is hidden there and keeps its value.
 12. **There is no Jump.** *Departure:* the issue lists "jump". A head that jumps makes a click. Fade is a jump without the click, so a third choice would add only the click.

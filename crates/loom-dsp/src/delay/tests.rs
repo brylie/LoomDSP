@@ -126,3 +126,30 @@ fn a_delay_of_one_sample_gives_the_previous_input() {
         previous = x;
     }
 }
+
+/// A read before the write, at a whole number of samples, gives back the
+/// sample written that many frames ago, exactly.
+#[test]
+fn a_read_before_the_write_is_exact_at_whole_samples() {
+    let mut line = DelayLine::new(0.01, 48_000.0);
+    let mut out = Vec::new();
+    for n in 0..20 {
+        out.push(line.read(5.0));
+        line.write(if n == 0 { 0.75 } else { 0.0 });
+    }
+    assert_eq!(out[5], 0.75);
+    assert!(out.iter().enumerate().all(|(n, &x)| n == 5 || x == 0.0));
+}
+
+/// A read never comes closer than 2 samples, so it never touches the slot
+/// about to be written.
+#[test]
+fn a_read_before_the_write_is_at_least_two_samples_old() {
+    let mut line = DelayLine::new(0.01, 48_000.0);
+    line.write(1.0);
+    line.write(2.0);
+    // 2 samples back is the first write, whatever shorter delay is asked.
+    assert_eq!(line.read(0.0), 1.0);
+    assert_eq!(line.read(f64::NAN), 1.0);
+    assert_eq!(line.max_samples(), 480);
+}

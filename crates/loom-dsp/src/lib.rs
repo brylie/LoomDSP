@@ -18,6 +18,7 @@ pub mod blend;
 pub mod decibels;
 pub mod delay;
 pub mod dynamics;
+pub mod echo;
 pub mod envelope;
 pub mod euclid;
 pub mod fft;
