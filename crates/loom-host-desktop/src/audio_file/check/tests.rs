@@ -59,7 +59,7 @@ fn check(check: &mut AudioCheck, file: Vec<u8>, size: u64) -> (Result<(), LoadEr
         read: &read,
         panics: false,
     };
-    let found = check.read_all(file, size);
+    let found = check.read_all(file, size).map(drop);
     (found, read.get())
 }
 
@@ -232,7 +232,8 @@ fn a_panic_is_no_whole_file() {
         read: &read,
         panics: true,
     };
-    assert!(!check.guarded_check("Song.audio/a.flac", |check| check.read_all(file, 100)));
+    let found = check.guarded_check("Song.audio/a.flac", |check| check.read_all(file, 100));
+    assert!(found.is_none());
     let dir = folder(&flac(8_000, 8));
     assert!(check.is_whole(dir.path(), "Song.audio/a.flac"));
 }
@@ -274,4 +275,27 @@ fn a_file_that_changes_is_whole_no_more() {
     assert!(is_whole());
     fs::remove_file(&path).unwrap();
     assert!(!is_whole(), "gone");
+}
+
+/// What a look finds of a file that holds `bytes`.
+fn looked(bytes: &[u8]) -> Seen {
+    Seen::Audio(FileFacts::read_start(bytes, bytes.len() as u64).unwrap())
+}
+
+/// A file that the look saw with other facts than the check is not whole, even when
+/// the check found it whole and it has not changed since.
+#[test]
+fn a_file_swapped_before_the_check_is_not_whole() {
+    let dir = folder(&flac(9_000, 8));
+    let found = WholeAudio::default();
+    let mut check = AudioCheck::filling(found.clone(), || false);
+    assert!(check.is_whole(dir.path(), "Song.audio/a.flac"));
+    let then = looked(&flac(8_000, 8));
+    assert!(!found.is_whole_as(dir.path(), "Song.audio/a.flac", then));
+    let now = looked(&flac(9_000, 8));
+    assert!(found.is_whole_as(dir.path(), "Song.audio/a.flac", now));
+    assert!(
+        found.is_whole_still(dir.path(), "Song.audio/a.flac"),
+        "a restore has no look"
+    );
 }

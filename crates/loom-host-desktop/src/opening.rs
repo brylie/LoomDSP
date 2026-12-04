@@ -415,6 +415,8 @@ impl Library for Items {
 struct OpenLibrary<'a> {
     items: &'a Items,
     whole: Option<WholeAudio>,
+    /// What the look found, which a whole file must still say of itself.
+    looks: Rc<Looks>,
     /// Whether a file that no check has seen counts as whole.
     trusts: bool,
     /// Whether a file was asked about that no check has seen.
@@ -442,6 +444,7 @@ impl<'a> OpenLibrary<'a> {
         Some(Self {
             items: looked.read.items.as_ref()?,
             whole: whole.cloned(),
+            looks: Rc::new(looked.looks.clone()),
             trusts,
             unseen: Rc::default(),
             total: Rc::new(Cell::new(total)),
@@ -458,9 +461,11 @@ impl Library for OpenLibrary<'_> {
 
     fn audio_check(&self) -> Box<IsWholeAudio> {
         let (whole, trusts) = (self.whole.clone(), self.trusts);
-        let unseen = Rc::clone(&self.unseen);
+        let (unseen, looks) = (Rc::clone(&self.unseen), Rc::clone(&self.looks));
         Box::new(move |base, file| {
-            let found = whole.as_ref().map(|whole| whole.is_whole_still(base, file));
+            let found = whole
+                .as_ref()
+                .map(|whole| whole.is_whole_as(base, file, looks.get(base, file)));
             found.unwrap_or_else(|| {
                 unseen.set(true);
                 trusts

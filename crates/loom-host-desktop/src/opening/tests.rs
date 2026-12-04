@@ -328,6 +328,29 @@ fn items_are_checked_before_they_are_taken() {
     assert!(!opening.needs_check());
 }
 
+/// An item whose file was swapped between the look and the check is not taken, even
+/// when the new file is whole: what opens is loaded against the look, so the stored
+/// copy plays.
+#[test]
+fn an_item_swapped_before_the_check_keeps_the_stored_copy() {
+    let home = Home::new();
+    let copy = home.item("Choir", 8_000, 4_000);
+    home.linked(&[("Choir", copy)]);
+    let looked = home.read().look_now();
+    let opening = looked.decide(&registry(), RATE).unwrap();
+    assert!(opening.needs_check());
+    home.audio("lib/Choir.audio/a.flac", 9_000);
+    let found = WholeAudio::default();
+    opening
+        .check()
+        .run(AudioCheck::filling(found.clone(), || false), &registry());
+    assert_eq!(found.get(&home.path("lib"), "Choir.audio/a.flac"), Some(true));
+    let opening = opening.again(&registry(), RATE, Some(found)).unwrap();
+    let (frames, texts) = played(opening, RATE);
+    assert_eq!(frames, [4_000]);
+    assert!(texts[0].contains("is missing or damaged"), "{texts:?}");
+}
+
 /// A patch in which one item is taken and one is not can need more converted audio
 /// than the one with every item and the one with every stored copy. The check shows
 /// it, and what has no room is silent.

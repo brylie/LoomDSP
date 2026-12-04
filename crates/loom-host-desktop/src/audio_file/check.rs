@@ -2,14 +2,15 @@
 //! (`docs/design/module-data.md`, Whole files).
 
 use super::decode::{Formats, Reader, Stoppable};
-use super::{Amounts, Limit, Limits, LoadError, Stamp, check_claim, guarded, open_named};
+use super::{Amounts, FileFacts, Limit, Limits, LoadError, Seen, Stamp, check_claim, guarded, open_named};
 use std::collections::HashMap;
 use std::io::{BufReader, Read, Seek};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
-/// What was found of the files of a check, by folder and name.
-type Found = HashMap<(PathBuf, String), Option<Stamp>>;
+/// What was found of the files of a check, by folder and name: for a whole file,
+/// its stamp and what it said of itself as it was read.
+type Found = HashMap<(PathBuf, String), Option<(Stamp, FileFacts)>>;
 
 /// Which audio files a check found whole, and what they were then. The check fills
 /// it in as it goes, and another thread can read it meanwhile. A clone is the same
@@ -28,22 +29,32 @@ impl WholeAudio {
     /// there as it was then. This reads what the disk says of the file, and none of
     /// its audio.
     pub fn is_whole_still(&self, base: &Path, reference: &str) -> bool {
-        let Some(Some(then)) = self.found(base, reference) else {
+        let Some(Some((then, _))) = self.found(base, reference) else {
             return false;
         };
         let now = open_named(base, reference).and_then(|(_, file)| Ok(file.metadata()?));
         now.is_ok_and(|now| Stamp::of(&now) == Some(then))
     }
 
+    /// Whether the file `reference` names in `base` [is whole still](Self::is_whole_still),
+    /// and the check read in it what the look `seen` found. A file swapped between the
+    /// look and the check is not whole, as what opens is loaded against the look.
+    pub fn is_whole_as(&self, base: &Path, reference: &str, seen: Seen) -> bool {
+        let Some(Some((_, facts))) = self.found(base, reference) else {
+            return false;
+        };
+        seen == Seen::Audio(facts) && self.is_whole_still(base, reference)
+    }
+
     /// What was noted of a file.
-    fn found(&self, base: &Path, reference: &str) -> Option<Option<Stamp>> {
+    fn found(&self, base: &Path, reference: &str) -> Option<Option<(Stamp, FileFacts)>> {
         let name = (base.to_path_buf(), reference.to_string());
         let found = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         found.get(&name).copied()
     }
 
     /// Notes what was found: what a whole file was as it was read.
-    fn note(&self, base: &Path, reference: &str, whole: Option<Stamp>) {
+    fn note(&self, base: &Path, reference: &str, whole: Option<(Stamp, FileFacts)>) {
         let name = (base.to_path_buf(), reference.to_string());
         let mut found = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         found.insert(name, whole);
@@ -119,18 +130,24 @@ impl AudioCheck {
             stamp = Stamp::of(&facts);
             check.read_all(BufReader::new(file), facts.len())
         });
-        let whole = stamp.filter(|_| whole);
+        let whole = stamp.zip(whole);
         self.found.note(base, reference, whole);
         whole.is_some()
     }
 
-    /// Whether `work` finds the file `what` whole. A panic in it is a no.
-    fn guarded_check(&mut self, what: &str, work: impl FnOnce(&mut Self) -> Result<(), LoadError>) -> bool {
-        guarded(what, || work(self)).is_ok()
+    /// What `work` finds of the file `what`: what it says of itself when it is whole.
+    /// A panic in it is a no.
+    fn guarded_check(
+        &mut self,
+        what: &str,
+        work: impl FnOnce(&mut Self) -> Result<FileFacts, LoadError>,
+    ) -> Option<FileFacts> {
+        guarded(what, || work(self)).ok()
     }
 
-    /// Reads all of `source`, which has `size` bytes, if there is room for it.
-    fn read_all<R: Read + Seek>(&mut self, source: R, size: u64) -> Result<(), LoadError> {
+    /// Reads all of `source`, which has `size` bytes, if there is room for it, and
+    /// gives what it says of itself.
+    fn read_all<R: Read + Seek>(&mut self, source: R, size: u64) -> Result<FileFacts, LoadError> {
         let room = &mut self.room;
         let no_room = |limit| move || LoadError::NoRoom(limit);
         room.files = room.files.checked_sub(size).ok_or_else(no_room(Limit::Files))?;
@@ -142,7 +159,8 @@ impl AudioCheck {
         let memory = frames.saturating_mul((facts.channels * size_of::<f32>()) as u64);
         room.originals = room.originals.checked_sub(memory).ok_or_else(no_room(Limit::Memory))?;
         reader.count(frames, stop)?;
-        reader.finish()
+        reader.finish()?;
+        FileFacts::of(&facts, size).ok_or(LoadError::NoLength)
     }
 }
 
