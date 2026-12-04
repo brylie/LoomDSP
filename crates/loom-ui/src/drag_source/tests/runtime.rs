@@ -163,6 +163,21 @@ fn a_source_that_leaves_cancels_the_drag() {
     assert_eq!(phases(&harness), [Start, ENDED]);
 }
 
+/// The same when the window lays out through its panels, as a driver
+/// that draws does, not through the runtime.
+#[test]
+fn a_source_that_leaves_cancels_the_drag_in_a_drawn_layout() {
+    let mut harness = showing(one);
+    start(&mut harness);
+    harness.send(Message::Show(1));
+    {
+        let (_, mut panels) = harness.parts();
+        panels.lay_out(&mut Mono::default());
+    }
+    step(&mut harness, pointer(PointerEvent::Moved, Point::new(40.0, 4.0)));
+    assert_eq!(phases(&harness), [Start, ENDED]);
+}
+
 /// The app's pointer shape shows over the source, and anywhere while it
 /// drags; elsewhere the runtime asks for none.
 #[test]

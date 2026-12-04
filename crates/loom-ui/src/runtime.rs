@@ -453,13 +453,6 @@ impl<A: App> Runtime<A> {
         }
         // An element the app was told is hovered may have left the layout.
         self.panels().report_unhover();
-        // A drag source that left the layout ends its drag with a cancel
-        // (section 5, rule 20).
-        let window = &self.panels;
-        let cancelled = self.pointer.drags.cancel_gone(|id| window.is_laid_out(id));
-        if cancelled.is_some() {
-            self.panels().report_dragged(cancelled);
-        }
     }
 
     /// The element with keyboard focus, if any.

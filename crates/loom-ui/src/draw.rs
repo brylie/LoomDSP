@@ -149,6 +149,14 @@ impl<A: App> Panels<'_, A> {
         // it left, on the next turn, since a layout runs outside one.
         self.report_custom_left();
         self.send_custom_later();
+        // A drag source that left the layout ends its drag with a cancel
+        // (section 5, rule 20). Here, not in `Runtime::lay_out`, since a
+        // window's driver lays out through its panels.
+        let window = &*self.window;
+        let cancelled = self.pointer.drags.cancel_gone(|id| window.is_laid_out(id));
+        if cancelled.is_some() {
+            self.report_dragged(cancelled);
+        }
     }
 
     /// Tells the app of each root placed under an element that stopped
