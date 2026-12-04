@@ -199,7 +199,7 @@ impl Step {
         visit: EachEntry<'_>,
     ) {
         let swapped = super::swapped_ids(self, forward);
-        let mut after = match &self.hierarchy {
+        let after = match &self.hierarchy {
             Some((old, new)) => if forward { new } else { old }.clone(),
             None => hierarchy.clone(),
         };
@@ -234,7 +234,7 @@ impl Step {
                 each_entry_of(&after, id, want.descriptor, want.data.iter(), &want.raw_data, visit);
             }
         }
-        after.each_held_data(&mut |HeldEntry { place, kind, .. }, entry| {
+        after.each_held_entry(&mut |HeldEntry { place, kind, .. }, entry| {
             visit(place, entry, audio_limits(registry, kind, &place.slot));
         });
     }

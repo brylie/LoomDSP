@@ -590,3 +590,121 @@ fn audio_is_counted_when_some_changed() {
     let _ = app.send(AppMessage::Tick);
     assert_eq!(counts(&app), known, "there is no audio");
 }
+
+/// A library with two parts: `Choir`, which nests the sub-patch `core` with a place for
+/// audio, and a part that is called `core` itself.
+fn parts_with_a_core(app: &mut App, dir: &Path) {
+    let outputs = "PatchModule(id: 3, kind: \"loom.struct.output@1\", label: Some(\"out\"))";
+    let inside = format!(
+        "modules: [PatchModule(id: 1, kind: \"test.data@1\"), {outputs}], \
+                          cables: [PatchCable(from: (1, \"out\"), to: (3, \"in\"))]"
+    );
+    let choir = format!(
+        "Patch(version: 1, metadata: Metadata(name: \"Choir\"), roles: [\"loom.role.source@1\"], \
+         subpatches: {{\"core\": SubPatch(metadata: Metadata(name: \"core\"), {inside})}}, \
+         modules: [PatchModule(id: 2, kind: \"loom.struct.subpatch@1\", subpatch: Some(\"core\")), {outputs}], \
+         cables: [PatchCable(from: (2, \"out\"), to: (3, \"in\"))])"
+    );
+    let core =
+        format!("Patch(version: 1, metadata: Metadata(name: \"core\"), roles: [\"loom.role.source@1\"], {inside})");
+    let library = dir.join("library");
+    std::fs::create_dir_all(&library).unwrap();
+    std::fs::write(library.join("Choir.ron"), choir).unwrap();
+    std::fs::write(library.join("core.ron"), core).unwrap();
+    let mut preferences = app.rig.store.saved().clone();
+    preferences.library = Some(library);
+    app.rig.store.save(preferences).unwrap();
+    app.refresh_library_items();
+}
+
+/// A slot for a sound source.
+fn source_slot(app: &mut App) -> ModuleId {
+    let module = app.session.new_module("loom.osc.sine").unwrap();
+    app.commit();
+    let _ = app.send(AppMessage::MakeSlot {
+        module: module.0,
+        role: "loom.role.source".to_string(),
+    });
+    app.session.hierarchy.slot_of_part(module).unwrap()
+}
+
+/// Puts another part into a slot, and waits for its fade. The part.
+fn swap_to(app: &mut App, slot: ModuleId, to: crate::slots::SwapTarget) -> ModuleId {
+    let _ = app.send(AppMessage::SwapSlot { slot: slot.0, to });
+    app.finish_all_fades();
+    let _ = app.send(AppMessage::Tick);
+    app.session.hierarchy.part_of_slot(slot).unwrap()
+}
+
+/// The `test.data` in the `core` of a Choir.
+fn core_of(app: &App, choir: ModuleId) -> ModuleId {
+    let hierarchy = &app.session.hierarchy;
+    let core = hierarchy.path_of(choir).child(2);
+    hierarchy.id_at(&core, 1).unwrap()
+}
+
+/// What a held part nests never has the place of what plays, though both have the same
+/// key. So the one that has no room silences no other.
+#[test]
+fn a_held_part_silences_nothing_of_the_same_key() {
+    use crate::slots::SwapTarget;
+    let dir = TempDir::new("audio-rate-keys");
+    let (mut app, _, _) = playing_app(&dir);
+    parts_with_a_core(&mut app, &dir);
+    let slot = source_slot(&mut app);
+    let part = swap_to(&mut app, slot, SwapTarget::Library("Choir.ron".to_string()));
+    let held = core_of(&app, part);
+    load(&mut app, held, 0, &kick(&dir));
+    swap_to(&mut app, slot, SwapTarget::Module("loom.osc.sine@1".to_string()));
+    let items = crate::browser::library_items(&dir.join("library"));
+    let choir = items.iter().find(|item| item.name == "Choir").unwrap();
+    app.insert_library_item(choir, false, loom_ui_core::Point::new(0.0, 0.0).into());
+    let tile = ModuleId(*app.session.selection.first().unwrap());
+    let live = core_of(&app, tile);
+    load(&mut app, live, 0, &kick(&dir));
+    // Room for what is made of one of them.
+    app.session.audio.store.limits.converted = 500_000;
+    let jobs = at_rate(&mut app, 44_100);
+    run(&mut app, jobs);
+    let _ = app.send(AppMessage::Tick);
+    assert_eq!(played_rate(&app, live), 44_100.0);
+    assert_eq!(rows(&mut app, live)[0].0, "1.20 s, stereo");
+    assert!(!app.alerts.status().contains("Could not"), "{}", app.alerts.status());
+    let count = app.audio_count();
+    assert_eq!(app.session.audio.counted.as_ref().unwrap().count, count);
+    assert_eq!((count.silent.len(), count.amounts.places), (1, 2));
+    let place = app.session.hierarchy.data_place(live, "audio").unwrap();
+    assert!(!count.silent.contains(&place));
+}
+
+/// A held part whose key another held part nests is written too, and both come back.
+#[test]
+fn held_parts_with_one_key_are_both_saved() {
+    use crate::slots::SwapTarget;
+    let dir = TempDir::new("audio-rate-held-keys");
+    let (mut app, _, _) = playing_app(&dir);
+    parts_with_a_core(&mut app, &dir);
+    let slots = [source_slot(&mut app), source_slot(&mut app)];
+    for (slot, name) in slots.into_iter().zip(["Choir.ron", "core.ron"]) {
+        let part = swap_to(&mut app, slot, SwapTarget::Library(name.to_string()));
+        let module = match name {
+            "Choir.ron" => core_of(&app, part),
+            _ => app
+                .session
+                .hierarchy
+                .id_at(&app.session.hierarchy.path_of(part), 1)
+                .unwrap(),
+        };
+        load(&mut app, module, 0, &kick(&dir));
+        swap_to(&mut app, slot, SwapTarget::Module("loom.osc.sine@1".to_string()));
+    }
+    assert_eq!(app.audio_count().amounts.places, 2);
+    let patch = app.current_patch();
+    assert_eq!(patch.subpatches.len(), 3);
+    let path = dir.join("Song.ron");
+    assert!(app.write_to(path.clone()));
+    app.replace(Source::File(&path));
+    let _ = app.send(AppMessage::Tick);
+    assert_eq!(app.audio_count().amounts.places, 2);
+    assert_eq!(app.current_patch().subpatches.len(), 3);
+}

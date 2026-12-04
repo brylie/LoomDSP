@@ -1,5 +1,6 @@
 //! Writes the editor hierarchy back as a structured patch.
 
+use super::slots::HeldPart;
 use super::*;
 
 /// What stands behind the entries of the top level's surface.
@@ -271,21 +272,13 @@ impl Hierarchy {
             patch.subpatches.insert(instance.key.clone(), written);
         }
         // Definitions a slot holds but does not play, with what nests in
-        // them, rekeyed where a live definition took the key since.
-        for (key, definition) in self.definitions.iter() {
-            let Some(stored) = &definition.stored else { continue };
-            if patch.subpatches.contains_key(key) {
-                continue;
-            }
+        // them, rekeyed where another definition has the key.
+        for HeldPart { key, stored, renamed } in self.held_parts() {
             let mut root = stored.definition.clone();
             let mut nested = stored.nested.clone();
-            crate::library::rekey(&mut root, &mut nested, &mut Default::default(), |candidate| {
-                candidate == key || patch.subpatches.contains_key(candidate)
-            });
+            crate::library::rename_keys(&mut root, &mut nested, &renamed);
             patch.subpatches.insert(key.clone(), root);
-            for (nested_key, nested) in nested {
-                patch.subpatches.entry(nested_key).or_insert(nested);
-            }
+            patch.subpatches.append(&mut nested);
         }
         // The top level's surface, less what no longer stands behind it: an
         // entry names a top-level id, which is a flat id only while the

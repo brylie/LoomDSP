@@ -1077,6 +1077,17 @@ pub(crate) fn rekey(
     names: &mut FreeNames,
     taken: impl Fn(&str) -> bool,
 ) {
+    let renamed = new_keys(nested, names, taken);
+    rename_keys(root, nested, &renamed);
+}
+
+/// The new key of each definition in `nested` whose key `taken` reports: one that it
+/// does not report, and that no other entry has.
+pub(crate) fn new_keys(
+    nested: &BTreeMap<String, SubPatch>,
+    names: &mut FreeNames,
+    taken: impl Fn(&str) -> bool,
+) -> BTreeMap<String, String> {
     let mut renamed: BTreeMap<String, String> = BTreeMap::new();
     let mut new: BTreeSet<String> = BTreeSet::new();
     for key in nested.keys() {
@@ -1088,13 +1099,23 @@ pub(crate) fn rekey(
             renamed.insert(key.clone(), name);
         }
     }
+    renamed
+}
+
+/// Gives the definitions in `nested` the keys in `renamed`, and the references in
+/// `root` and in the nested definitions too.
+pub(crate) fn rename_keys(
+    root: &mut SubPatch,
+    nested: &mut BTreeMap<String, SubPatch>,
+    renamed: &BTreeMap<String, String>,
+) {
     if renamed.is_empty() {
         return;
     }
-    rename_module_keys(&mut root.modules, &renamed);
+    rename_module_keys(&mut root.modules, renamed);
     let table = std::mem::take(nested);
     for (key, mut definition) in table {
-        rename_module_keys(&mut definition.modules, &renamed);
+        rename_module_keys(&mut definition.modules, renamed);
         nested.insert(renamed.get(&key).cloned().unwrap_or(key), definition);
     }
 }

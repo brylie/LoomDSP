@@ -365,15 +365,28 @@ impl<'a> HeldEntry<'a> {
         }
     }
 
-    /// Calls `visit` with each data entry of the sub-patch `stored` as `key`.
-    fn each_stored(key: &String, stored: &mut StoredPart, visit: &mut dyn FnMut(&HeldEntry<'_>, &mut PatchData)) {
+    /// Calls `visit` with each data entry of the sub-patch `stored` as `key`. Its nested
+    /// definitions have the keys in `renamed`.
+    fn each_stored(
+        key: &String,
+        stored: &mut StoredPart,
+        renamed: &BTreeMap<String, String>,
+        visit: &mut dyn FnMut(&HeldEntry<'_>, &mut PatchData),
+    ) {
         let root = std::iter::once((key, &mut stored.definition));
         for (number, (name, inside)) in root.chain(&mut stored.nested).enumerate() {
             each_in(Some(name), &mut inside.modules, &mut |place, module, entry| {
+                let mut place = place.clone();
+                // It stays, whatever other definitions the patch has.
+                let id = format!("{key} {number} {place:?}");
+                if number > 0 {
+                    place.definition = place.definition.map(|key| renamed.get(&key).cloned().unwrap_or(key));
+                }
+                let kind = place.held.clone();
                 let at = HeldEntry {
-                    id: format!("{key} {number} {place:?}"),
-                    place: place.clone(),
-                    kind: place.held.as_deref().unwrap_or(&module.kind),
+                    id,
+                    place,
+                    kind: kind.as_deref().unwrap_or(&module.kind),
                 };
                 visit(&at, entry);
             });
@@ -381,10 +394,53 @@ impl<'a> HeldEntry<'a> {
     }
 }
 
+/// A sub-patch that a slot holds and does not play, as a patch has it.
+pub(super) struct HeldPart<'a> {
+    /// Its key.
+    pub key: &'a String,
+    /// It, with what nests in it.
+    pub stored: &'a StoredPart,
+    /// The new keys of the nested definitions whose key another definition has.
+    pub renamed: BTreeMap<String, String>,
+}
+
 impl Hierarchy {
-    /// [`Self::each_held_data`], of entries that are only read.
+    /// The sub-patches that slots hold and do not play, with the keys that a patch has
+    /// for them: no two definitions of a patch have one key.
+    pub(super) fn held_parts(&self) -> Vec<HeldPart<'_>> {
+        if self.definitions.values().all(|definition| definition.stored.is_none()) {
+            return Vec::new();
+        }
+        let leaving = self.leaving_paths();
+        let live = self.instances.iter().filter(|(path, _)| !leaving.covers(path));
+        let mut taken: BTreeSet<&str> = live.map(|(_, instance)| instance.key.as_str()).collect();
+        let held = self.definitions.iter().filter_map(|(key, definition)| {
+            let stored = definition.stored.as_deref()?;
+            (!taken.contains(key.as_str())).then_some((key, stored))
+        });
+        let held: Vec<_> = held.collect();
+        taken.extend(held.iter().map(|(key, _)| key.as_str()));
+        let mut taken: BTreeSet<String> = taken.into_iter().map(str::to_string).collect();
+        let mut names = crate::library::FreeNames::default();
+        let mut parts = Vec::new();
+        for (key, stored) in held {
+            let renamed = crate::library::new_keys(&stored.nested, &mut names, |key| taken.contains(key));
+            let keys = stored.nested.keys().map(|key| renamed.get(key).unwrap_or(key));
+            taken.extend(keys.cloned());
+            parts.push(HeldPart { key, stored, renamed });
+        }
+        parts
+    }
+
+    /// [`Self::each_held_data`], of entries that are only read, where a patch that is
+    /// written now has them.
     pub fn each_held_entry(&self, visit: &mut dyn FnMut(&HeldEntry<'_>, &PatchData)) {
+        let leaving = self.leaving_paths();
         for (path, slot) in &self.slots {
+            // What a sub-patch holds that leaves its slot is stored with it.
+            if leaving.covers(path) {
+                continue;
+            }
             let level = path.parent().unwrap_or_else(ModulePath::root);
             let definition = self.instances.get(&level).map(|instance| &instance.key);
             for (key, held) in &slot.held {
@@ -394,21 +450,21 @@ impl Hierarchy {
                 }
             }
         }
-        for (key, definition) in self.definitions.iter() {
-            let Some(stored) = &definition.stored else { continue };
+        for HeldPart { key, stored, renamed } in self.held_parts() {
             let inside = std::iter::once(&stored.definition).chain(stored.nested.values());
             if inside
                 .flat_map(|part| crate::data::entries_of(&part.modules))
                 .next()
                 .is_some()
             {
-                HeldEntry::each_stored(key, &mut stored.clone(), &mut |at, entry| visit(at, entry));
+                HeldEntry::each_stored(key, &mut stored.clone(), &renamed, &mut |at, entry| visit(at, entry));
             }
         }
     }
 
     /// Calls `visit` with every data entry of the parts slots hold and do not
-    /// play, and where it is: the graph has the rest of the patch's data.
+    /// play, and where it is: the graph has the rest of the patch's data. The place of
+    /// one in a nested definition has the key that the hierarchy has for it.
     pub fn each_held_data(&mut self, visit: &mut dyn FnMut(&HeldEntry<'_>, &mut PatchData)) {
         for (path, slot) in &mut self.slots {
             let level = path.parent().unwrap_or_else(ModulePath::root);
@@ -427,7 +483,7 @@ impl Hierarchy {
         }
         for (key, definition) in self.definitions.iter_mut() {
             let Some(stored) = &mut definition.stored else { continue };
-            HeldEntry::each_stored(key, stored, visit);
+            HeldEntry::each_stored(key, stored, &BTreeMap::new(), visit);
         }
     }
 }
