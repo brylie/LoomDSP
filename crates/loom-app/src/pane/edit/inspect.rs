@@ -99,12 +99,13 @@ pub(crate) enum Field {
 enum Typed {
     /// The text of a row with a draft of its own.
     One(Row, String),
-    /// The texts of Low and High.
+    /// The texts of Low and High. An end that is not typed in is `None`:
+    /// it shows, and is taken as, what the item has when the range is taken.
     Ends {
         /// Low's.
-        low: String,
+        low: Option<String>,
         /// High's.
-        high: String,
+        high: Option<String>,
     },
 }
 
@@ -121,9 +122,18 @@ impl Typed {
     fn of(&self, row: Row) -> Option<&str> {
         match (self, row) {
             (Self::One(of, text), _) => (*of == row).then_some(text),
-            (Self::Ends { low, .. }, Row::Low) => Some(low),
-            (Self::Ends { high, .. }, Row::High) => Some(high),
+            (Self::Ends { low, .. }, Row::Low) => low.as_deref(),
+            (Self::Ends { high, .. }, Row::High) => high.as_deref(),
             (Self::Ends { .. }, _) => None,
+        }
+    }
+
+    /// True when `row` is in this draft, typed in or not, as Low and High
+    /// share one.
+    fn holds(&self, row: Row) -> bool {
+        match self {
+            Self::One(of, _) => *of == row,
+            Self::Ends { .. } => matches!(row, Row::Low | Row::High),
         }
     }
 }
@@ -269,10 +279,13 @@ impl App {
         if let Some(draft) = edit.draft.as_ref().filter(|draft| draft.part == *part) {
             for row in &mut rows {
                 let ItemRow::Field(field) = row else { continue };
-                let Some(text) = draft.typed.of(field.row) else {
+                if !draft.typed.holds(field.row) {
                     continue;
-                };
-                field.text = text.to_string();
+                }
+                // An end not typed in shows what the item has now.
+                if let Some(text) = draft.typed.of(field.row) {
+                    field.text = text.to_string();
+                }
                 let refused = draft.refused.as_ref().filter(|(rows, _)| rows.contains(&field.row));
                 field.error = refused.map(|(_, reason)| reason.clone());
             }
@@ -412,22 +425,25 @@ impl App {
         if field(row).is_none() {
             return;
         }
-        let other = |row: Row| field(row).map(|field| field.text.clone()).unwrap_or_default();
+        let draft = self.session.pane.edit.draft.as_ref();
+        if draft.is_some_and(|draft| !draft.typed.holds(row)) {
+            self.commit_field(false);
+        }
+        // The other end keeps what is typed in it. One not typed in is read
+        // when the range is taken, so a change in between is not undone.
+        let draft = self.session.pane.edit.draft.as_ref();
+        let other = |row: Row| draft.and_then(|draft| draft.typed.of(row)).map(str::to_string);
         let typed = match row {
             Row::Low => Typed::Ends {
-                low: text,
+                low: Some(text),
                 high: other(Row::High),
             },
             Row::High => Typed::Ends {
                 low: other(Row::Low),
-                high: text,
+                high: Some(text),
             },
             _ => Typed::One(row, text),
         };
-        let draft = self.session.pane.edit.draft.as_ref();
-        if draft.is_some_and(|draft| draft.typed.of(row).is_none()) {
-            self.commit_field(false);
-        }
         let part = self.field_part();
         self.session.pane.edit.draft = part.map(|part| Draft {
             part,
@@ -486,7 +502,7 @@ impl App {
             PanelPart::Frame(key) => return self.take_mark(Change::Title(*key, draft.typed.one())),
         };
         match &draft.typed {
-            Typed::Ends { low, high } => self.take_range(name, low, high).map_err(|error| {
+            Typed::Ends { low, high } => self.take_range(name, low.as_deref(), high.as_deref()).map_err(|error| {
                 let left = format!("{} {}", error.sentence(), self.range_stays(name));
                 let reason = error.to_string();
                 Refusal {
@@ -559,7 +575,7 @@ impl App {
         else {
             return Vec::new();
         };
-        let typed = rows.fields().filter(|field| draft.typed.of(field.row).is_some());
+        let typed = rows.fields().filter(|field| draft.typed.holds(field.row));
         typed.map(|field| rows.row_id(field.row)).collect()
     }
 

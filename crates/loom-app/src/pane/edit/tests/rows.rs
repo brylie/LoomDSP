@@ -31,6 +31,11 @@ fn text(ui: &Ui, row: Row) -> (String, String) {
     (field.text.clone(), field.hint.clone())
 }
 
+/// The text of `row`.
+fn text_of(ui: &Ui, row: Row) -> String {
+    text(ui, row).0
+}
+
 /// Why `row` is refused, as its field's description says it.
 fn refused(ui: &mut Ui, row: Row) -> Option<String> {
     let id = field(ui, row);
@@ -604,6 +609,39 @@ fn a_range_clears_an_outer_one() {
     assert_eq!((outer(&ui), range(&ui, "Attack")), (Some((1.0, 2.0)), None));
 }
 
+/// An end that is not typed in is read when the range is taken, not when
+/// typing starts. So where the stored range changes in between, as a library
+/// swap can clear it, the untouched High takes what it shows then, here the
+/// item's own end, and stores no end of its own.
+#[test]
+fn an_untouched_end_is_read_when_the_range_is_taken() {
+    let text = patch(false).replace(
+        r#"Exposed(name: "Cutoff", module: 2, param: "cutoff"),"#,
+        r#"Exposed(name: "Cutoff", module: 2, param: "cutoff"),
+        Exposed(name: "Rise", module: 1, param: "Attack", range: Some((0.5, 2.0))),"#,
+    );
+    let mut ui = open(&text);
+    turn_on(&mut ui);
+    pick(&mut ui, "Rise, knob");
+    assert_ne!(text_of(&ui, Row::High), "", "High has an end of its own");
+    type_in(&mut ui, Row::Low, "1");
+    let session = &mut ui.app_mut().session;
+    let graph = session.controller.graph();
+    let cleared = session
+        .hierarchy
+        .set_exposed_range(graph, &ModulePath::root(), "Rise", None, None);
+    assert!(cleared.unwrap().changed);
+    assert_eq!(text_of(&ui, Row::High), "", "the High field shows the item's end now");
+    tap(&mut ui, Key::Enter, Modifiers::NONE);
+    let session = &ui.app().session;
+    let item = session
+        .hierarchy
+        .item_range(session.controller.graph(), &ModulePath::root(), "Rise");
+    let item = item.expect("Rise has a range");
+    assert_eq!(item.range, Some((1.0, item.ends.1)), "High is the item's own end");
+    assert_eq!(text_of(&ui, Row::High), "");
+}
+
 /// A voice of three copies, with a Multiply's gain on its surface.
 const GAINS: &str = r#"Patch(
     version: 1,
@@ -789,13 +827,17 @@ fn a_range_with_no_room_in_the_queue_changes_nothing() {
         for free in [0, 1, 4, 6] {
             fill_the_queue(&mut ui, free);
             let app = ui.app_mut();
-            assert_eq!(app.take_range("Amount", low, high), Err(RangeError::Busy), "{free}");
+            assert_eq!(
+                app.take_range("Amount", Some(low), Some(high)),
+                Err(RangeError::Busy),
+                "{free}"
+            );
             assert_eq!(held(&ui, "Amount"), before, "{free}");
             assert_eq!(undo_step(&ui), first, "{free}");
             assert!(ui.app().session.retry_commit.is_none(), "{free}");
         }
         fill_the_queue(&mut ui, 7);
-        assert_eq!(ui.app_mut().take_range("Amount", low, high), Ok(()));
+        assert_eq!(ui.app_mut().take_range("Amount", Some(low), Some(high)), Ok(()));
         let after = held(&ui, "Amount");
         assert_eq!((after.range, after.values), (Some(range), vec![range.0; 3]));
         assert_eq!(after.controls, [control; 3]);

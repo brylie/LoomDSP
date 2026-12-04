@@ -153,11 +153,13 @@ impl App {
     }
 
     /// Gives the item `name` the range that is typed, as one step of Undo.
-    pub(super) fn take_range(&mut self, name: &str, low: &str, high: &str) -> Result<(), RangeError> {
+    /// An end that is not typed in (`None`) is what its field shows now.
+    pub(super) fn take_range(&mut self, name: &str, low: Option<&str>, high: Option<&str>) -> Result<(), RangeError> {
         let range = self
             .widget_range(name)
             .ok_or(RangeError::Refused(RangeRefusal::NoRange))?;
         let span = range.item.span();
+        let (low, high) = (low.unwrap_or(&range.low), high.unwrap_or(&range.high));
         let (low, high) = match (
             range.read(low, &range.low, span.0),
             range.read(high, &range.high, span.1),
