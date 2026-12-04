@@ -626,6 +626,47 @@ fn ranges_that_never_met_stay() {
     assert!(cleared(&mut hierarchy).is_empty());
 }
 
+/// Undo, by [`Hierarchy::restore`], brings back ranges that never met, and
+/// what is known of them, so that the sync after it clears nothing. Redo, a
+/// save, and an open keep what they say.
+#[test]
+fn undo_brings_back_ranges_that_never_met() {
+    let (parts_, hierarchy) = nested();
+    let mut file = written(&hierarchy, &parts_.controller, &Metadata::default());
+    file.exposed[0].range = Some((5000.0, 9000.0));
+    file.subpatches.get_mut("filter").unwrap().exposed[0].range = Some((200.0, 800.0));
+    let (mut parts, mut hierarchy) = parts(&file);
+    let filter = ModulePath::top(2).child(5);
+    settled(&mut hierarchy, &mut parts.controller);
+    let first = hierarchy.clone();
+    // They meet now.
+    set(
+        &mut parts,
+        &mut hierarchy,
+        &filter,
+        "cutoff",
+        (Some(200.0), Some(8000.0)),
+    );
+    let second = hierarchy.clone();
+    assert_eq!(range_of(&hierarchy, &root(), "Tone"), Some((5000.0, 9000.0)));
+    let item = hierarchy
+        .item_range(parts.controller.graph(), &filter, "cutoff")
+        .unwrap();
+    let after = value(&parts, &hierarchy, &filter, "cutoff");
+    for (snapshot, inner, plays) in [(&first, (200.0, 800.0), 800.0), (&second, (200.0, 8000.0), after)] {
+        hierarchy.restore(snapshot);
+        parts.controller.set_param(item.module, item.index, plays).unwrap();
+        hierarchy.sync(&mut parts.controller).unwrap();
+        assert!(cleared(&mut hierarchy).is_empty(), "{inner:?}");
+        assert_eq!(range_of(&hierarchy, &root(), "Tone"), Some((5000.0, 9000.0)));
+        assert_eq!(range_of(&hierarchy, &filter, "cutoff"), Some(inner));
+        let written = settled(&mut hierarchy, &mut parts.controller);
+        let (mut again, mut opened) = load(&written);
+        assert_eq!(text(&settled(&mut opened, &mut again)), text(&written), "{inner:?}");
+        assert!(cleared(&mut opened).is_empty());
+    }
+}
+
 /// A definition that is inserted, in the place of one that went, brings its
 /// ranges: the ones that never met stay.
 #[test]

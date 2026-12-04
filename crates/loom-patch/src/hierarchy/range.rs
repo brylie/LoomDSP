@@ -23,7 +23,9 @@ pub struct ItemRange {
 /// A new range of an exposed item.
 ///
 /// The caller selects [`RangeChange::control`], syncs, commits, and then
-/// sets [`Hierarchy::value_to_set`]. *Why in this order:* until the commit's
+/// sets [`Hierarchy::value_to_set`]. A stack plays copies of the module: the
+/// control range reaches them with the sync, and the value needs setting on
+/// each. *Why in this order:* until the commit's
 /// schedule plays, a MIDI control still sweeps the old range, and it could
 /// put a value that was set before it outside the new one again.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -225,7 +227,9 @@ impl Hierarchy {
     /// The value to set on the item called `name` on the surface of `level`
     /// once its new range is committed: the nearest one inside its range and
     /// those of the surfaces around it. `None` when it is inside, and no MIDI
-    /// control can have moved it since.
+    /// control can have moved it since. The caller runs
+    /// [`loom_core::Controller::sync_midi`] first, so that the graph has the
+    /// value that plays, and sets the value on every copy of a stack.
     pub fn value_to_set(&self, graph: &Graph, level: &ModulePath, name: &str) -> Option<f32> {
         let item = self.item_range(graph, level, name)?;
         let now = graph.node(item.module)?.params[item.index];
