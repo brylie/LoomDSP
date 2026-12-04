@@ -958,9 +958,12 @@ fn the_ghost_follows_the_zoom_and_the_outline_does_not() {
         let marks = ui.app().drop_marks();
         let mut recorder = loom_ui::paint::testing::Recorder::default();
         crate::pane::edit::expose::paint_drop(&marks, &mut recorder);
+        // The outline is the edged quad in `control_edge`; its ring under it
+        // is in the panel's fill.
+        let edge = crate::canvas::canvas_style().surfaces.control_edge;
         let outline = (recorder.painted.iter())
             .find_map(|painted| match painted {
-                Painted::Quad(quad) if quad.border_width > 0.0 => Some(quad.border_width),
+                Painted::Quad(quad) if quad.border_width > 0.0 && quad.border == edge => Some(quad.border_width),
                 _ => None,
             })
             .expect("the outline");
