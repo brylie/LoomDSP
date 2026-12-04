@@ -30,12 +30,21 @@ pub enum Line {
     Vertical,
 }
 
+/// What Align puts on one line: two items at least.
+pub(super) fn to_align(now: &Places<'_>, selected: &BTreeSet<Part>) -> Result<Vec<super::Unit>, Refusal> {
+    let units = now.units(selected);
+    (units.len() >= 2).then_some(units).ok_or(Refusal::SelectTwo)
+}
+
+/// What Distribute spreads: three items at least.
+pub(super) fn to_distribute(now: &Places<'_>, selected: &BTreeSet<Part>) -> Result<Vec<super::Unit>, Refusal> {
+    let units = now.units(selected);
+    (units.len() >= 3).then_some(units).ok_or(Refusal::SelectThree)
+}
+
 /// The selected items with `edge` in common, the edge of them all.
 pub(super) fn align<'a>(now: &Places<'a>, selected: &BTreeSet<Part>, edge: Edge) -> Result<Places<'a>, Refusal> {
-    let units = now.units(selected);
-    if units.len() < 2 {
-        return Err(Refusal::SelectTwo);
-    }
+    let units = to_align(now, selected)?;
     let Some(all) = around(units.iter().map(|unit| unit.area)) else {
         return Err(Refusal::SelectTwo);
     };
@@ -65,10 +74,7 @@ pub(super) fn align<'a>(now: &Places<'a>, selected: &BTreeSet<Part>, edge: Edge)
 /// The selected items with equal gaps between them, to one unit. The first
 /// and the last stay, and the larger gaps come first.
 pub(super) fn distribute<'a>(now: &Places<'a>, selected: &BTreeSet<Part>, line: Line) -> Result<Places<'a>, Refusal> {
-    let mut units = now.units(selected);
-    if units.len() < 3 {
-        return Err(Refusal::SelectThree);
-    }
+    let mut units = to_distribute(now, selected)?;
     // Where a unit starts along the line, and how long it is.
     let along = |area: &super::Area| match line {
         Line::Horizontal => (area.x, area.w),

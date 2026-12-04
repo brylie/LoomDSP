@@ -140,6 +140,7 @@ pub(crate) const CHROME: Chrome = Chrome {
         browser_menu: 140.0,
         recent_width: 280.0,
         tile_menu_width: 208.0,
+        menu_note: 44.0,
         cable_menu_width: 270.0,
         cable_menu_height: 350.0,
         probe_menu_width: 140.0,

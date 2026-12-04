@@ -48,8 +48,13 @@ struct Item {
     position: usize,
     /// What it says.
     label: String,
-    /// A second, quiet line under it: a Recent file's folder.
-    second: Option<String>,
+    /// What a screen reader hears after its name: a Recent file's folder, or
+    /// why it is off.
+    description: Option<String>,
+    /// The description is a second, quiet line under it: in Recent.
+    second: bool,
+    /// A line over it parts it from the items before.
+    parted: bool,
     /// The key that does the same, at the right of the row.
     key: Option<String>,
     /// For one of a group of which one is chosen: whether it is that one.
@@ -81,9 +86,9 @@ pub(crate) struct Panel {
     /// list long enough to be cut to the window then scrolls (ui-layer.md,
     /// section 5, rule 13).
     scrolls: bool,
-    /// The items' second lines wrap: they are sentences, as in the Panel
-    /// pane's menus. Recent's are paths, one line each.
-    wraps: bool,
+    /// The note at its foot, which says more about the highlighted item or
+    /// is empty. `None` in a menu with no such words.
+    note: Option<String>,
     /// How wide it is.
     width: f32,
     /// Its fill.
@@ -125,7 +130,7 @@ impl App {
                 Some(PaneMenu::Arrange { .. }) => {
                     arranges = true;
                     (
-                        Some(Placement::Under(crate::pane::edit::arrange_id())),
+                        Some(Placement::Below(crate::pane::edit::arrange_id())),
                         crate::recent::LIST_WIDTH,
                     )
                 }
@@ -155,6 +160,11 @@ impl App {
                 .unwrap_or_default(),
             _ => Vec::new(),
         };
+        let of_pane = menu.kind == MenuKind::Pane;
+        let note = (of_pane && menu.items.iter().any(|item| item.description.is_some())).then(|| {
+            let item = menu.highlight.and_then(|at| menu.items.get(at));
+            item.and_then(|item| item.description.clone()).unwrap_or_default()
+        });
         let panel = Panel {
             items: menu
                 .items
@@ -164,7 +174,9 @@ impl App {
                     path: item.id.keys()[base.keys().len()..].to_vec(),
                     position: at,
                     label: item.label.clone(),
-                    second: item.description.clone(),
+                    description: item.description.clone(),
+                    second: !of_pane,
+                    parted: item.parted,
                     key: item.key.clone(),
                     checked: item.checked,
                     dim: missing.get(at).copied().unwrap_or(false),
@@ -175,7 +187,7 @@ impl App {
             heading: placement.is_none().then(|| menu.label.clone()),
             label: menu.label.clone(),
             scrolls,
-            wraps: menu.kind == MenuKind::Pane,
+            note,
             placement,
             width,
             fill: crate::style::PANEL_FILL,
@@ -318,6 +330,13 @@ fn build_contents(panel: &Panel) -> Element {
     } else {
         (rows(panel, &items, 0), MENU_PADDING, panel.width)
     };
+    let rows = match &panel.note {
+        Some(note) => vec![
+            Element::column(rows).width(Length::FILL).min_height(0.0),
+            foot(panel, note),
+        ],
+        None => rows,
+    };
     Element::column(rows)
         .padding(padding)
         .width(Length::Fixed(width))
@@ -327,6 +346,32 @@ fn build_contents(panel: &Panel) -> Element {
         .shadow(style::MENU_SHADOW)
         .placed(placement.clone())
         .closes_on_press_outside()
+}
+
+/// The line that parts some of a menu's items from others.
+fn parting() -> Element {
+    let line = Element::space(Length::FILL, Length::Fixed(style::RULE)).background(style::EDGE);
+    Element::column([line])
+        .padding(loom_ui::Padding::symmetric(style::SPACE_HAIR, 0.0))
+        .width(Length::FILL)
+}
+
+/// The note at a menu's foot, in the same place for every item. It keeps its
+/// room while it is empty, so that no item moves under the pointer. It gives
+/// no node: it is the description of the item it is about.
+fn foot(panel: &Panel, note: &str) -> Element {
+    let words = Element::text(note, style::BODY_TEXT)
+        .colour(crate::style::QUIET)
+        .wrap()
+        .width(Length::FILL);
+    let gutter = if panel.scrolls { style::scroll().ring } else { 0.0 };
+    let words = Element::column([words])
+        .padding(style::BUTTON_PADDING)
+        .min_height(style::PANELS.menu_note)
+        .width(Length::FILL);
+    Element::column([parting(), words])
+        .padding(loom_ui::Padding::symmetric(0.0, gutter))
+        .width(Length::FILL)
 }
 
 /// The cable picker: its heading, then its rows in a scroll keyed `list`,
@@ -410,6 +455,9 @@ fn rows(panel: &Panel, items: &[&Item], depth: usize) -> Vec<Element> {
     let mut at = 0;
     while at < items.len() {
         let item = items[at];
+        if item.parted {
+            out.push(parting());
+        }
         if item.path.len() == depth + 1 {
             out.push(row(panel, item, item.path[depth].clone()));
             at += 1;
@@ -491,10 +539,11 @@ fn row(panel: &Panel, item: &Item, key: IdKey) -> Element {
             ..loom_ui::access::States::default()
         });
     }
-    if let Some(second) = &item.second {
-        let words = Element::text(second.clone(), style::BODY_TEXT).colour(crate::style::QUIET);
-        lines.push(if panel.wraps { words.wrap() } else { words });
-        access = access.description(second.clone());
+    if let Some(words) = &item.description {
+        if item.second {
+            lines.push(Element::text(words.clone(), style::BODY_TEXT).colour(crate::style::QUIET));
+        }
+        access = access.description(words.clone());
     }
     let hovered = loom_ui::StateLook {
         background: Some(panel.hover),

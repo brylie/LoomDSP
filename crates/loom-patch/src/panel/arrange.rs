@@ -174,9 +174,7 @@ impl Arranging {
             Change::Distribute(line) => align::distribute(&now, &selected, *line)?.write(&mut arranged.panel),
             Change::Group => self.group(&now, &selected, &mut arranged)?,
             Change::Ungroup => {
-                if !selected.iter().any(|part| matches!(part, Part::Frame(_))) {
-                    return Err(Refusal::SelectFrame);
-                }
+                to_ungroup(&selected)?;
                 arranged.panel.remove(&selected, false);
             }
             Change::ShowAs(name, kind) => self.show_as(name, *kind, &mut arranged.panel)?,
@@ -186,6 +184,24 @@ impl Arranging {
             Change::Title(key, title) => arranged.panel.set_title(*key, title),
         }
         Ok(self.settled(arranged))
+    }
+
+    /// Why `change` cannot act on `selection`, for what is selected. It looks
+    /// at that alone and makes no panel, so a menu can ask it of every row.
+    /// What stands in the way is [`Arranging::change`]'s to say.
+    pub fn why_not(&self, selection: &[PanelPart], change: &Change) -> Option<Refusal> {
+        let selected = self.panel.found(selection);
+        let now = || Places::of(&self.panel, &self.items);
+        let able = match change {
+            Change::Drag(_) | Change::Step(..) if selected.is_empty() => Err(Refusal::SelectItem),
+            Change::Resize(_) | Change::Grow(_) => self.growing(&selected).map(drop),
+            Change::Align(_) => align::to_align(&now(), &selected).map(drop),
+            Change::Distribute(_) => align::to_distribute(&now(), &selected).map(drop),
+            Change::Group => group::to_group(&now(), &selected).map(drop),
+            Change::Ungroup => to_ungroup(&selected),
+            _ => Ok(()),
+        };
+        able.err()
     }
 
     /// The panel without the selected labels and frames. The widgets stay.
@@ -301,6 +317,12 @@ impl Arranging {
         arranged.added = Some(PanelPart::Frame(key));
         Ok(())
     }
+}
+
+/// What Ungroup takes away: a frame at least.
+fn to_ungroup(selected: &BTreeSet<Part>) -> Result<(), Refusal> {
+    let frame = selected.iter().any(|part| matches!(part, Part::Frame(_)));
+    frame.then_some(()).ok_or(Refusal::SelectFrame)
 }
 
 /// The size of a frame the palette adds.

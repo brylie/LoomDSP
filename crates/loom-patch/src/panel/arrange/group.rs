@@ -8,6 +8,16 @@ use super::{
 use crate::panel::order::Part;
 use std::collections::BTreeSet;
 
+/// The rectangle around what Group frames: a widget at least, and no frame.
+pub(super) fn to_group(now: &Places<'_>, selected: &BTreeSet<Part>) -> Result<Area, Refusal> {
+    if selected.iter().any(|part| matches!(part, Part::Frame(_))) {
+        return Err(Refusal::FrameInFrame);
+    }
+    let widgets = selected.iter().filter(|part| matches!(part, Part::Widget(_))).count();
+    let all = around(selected.iter().map(|part| now.area(*part))).filter(|_| widgets > 0);
+    all.ok_or(Refusal::SelectControl)
+}
+
 impl Arranging {
     /// Draws a frame around the selection, with a row for its title above. A
     /// selection at the top moves down for that.
@@ -17,12 +27,7 @@ impl Arranging {
         selected: &BTreeSet<Part>,
         arranged: &mut Arranged,
     ) -> Result<(), Refusal> {
-        if selected.iter().any(|part| matches!(part, Part::Frame(_))) {
-            return Err(Refusal::FrameInFrame);
-        }
-        let widgets = selected.iter().filter(|part| matches!(part, Part::Widget(_))).count();
-        let all = around(selected.iter().map(|part| now.area(*part))).filter(|_| widgets > 0);
-        let mut all = all.ok_or(Refusal::SelectControl)?;
+        let mut all = to_group(now, selected)?;
         if now.frames.len() >= MOST_MARKS {
             return Err(Refusal::MostFrames);
         }
@@ -50,6 +55,7 @@ impl Arranging {
             key,
         });
         arranged.added = Some(PanelPart::Frame(key));
+        let widgets = selected.iter().filter(|part| matches!(part, Part::Widget(_))).count();
         arranged.note = down.then_some(ChangeNote::MovedDown(widgets));
         Ok(())
     }

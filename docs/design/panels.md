@@ -269,30 +269,31 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
 
 #### The Arrange menu
 
-A menu button in the pane's second header row, as More is in the first, with the keys of every menu ([UI layer](ui-layer.md), section 6, rule 8).
+A menu button in the pane's second header row, as More is in the first, with the keys of every menu ([UI layer](ui-layer.md), section 6, rule 8). Each item is one line. Lines part its six groups: Align, Distribute, Move and size, Group and Ungroup, Reset, and Select.
 
 | Item | What it needs | Result |
 |---|---|---|
 | Align left, right, top, bottom, centre, middle | Two items | Each item takes the edge, or the centre, of them all. A centre between two units takes the one to the left, or above. Refused when widgets or frames would overlap, or a frame would take a widget in: "These would overlap. Align them one row at a time.", or "one column" for top, bottom, and middle |
 | Distribute horizontally, vertically | Three items | The items go in the order of their left edges, or of their top edges, and of equals in reading order. The first and the last stay, and the gaps between are equal, to one unit, with the larger gaps first. Refused when the gaps would add up to less than none: "Not enough room to distribute. Make the panel larger or select fewer." Refused too when a widget or a frame would overlap one, or a frame take one in: "Cutoff is in the way. Move it first." |
 | Move left, right, up, down | An item | As the arrow key |
-| Wider, Narrower, Taller, Shorter | One item that can grow, or no selection for the panel | As the Alt+arrow key. With no selection Wider says "Makes the panel wider", and the others likewise |
+| Wider, Narrower, Taller, Shorter | One item that can grow, or no selection for the panel | As the Alt+arrow key. With no selection Wider's note says "Makes the panel wider", and the others likewise |
 | Group | A widget, and no frame | Draws a [frame](#groups) around the selection |
 | Ungroup | A frame | Takes away the selected frames. Their widgets stay |
-| Reset to automatic layout | A designed panel | The panel is derived again, in one step of Undo. A second line in the item says "Removes frames, labels, captions, and chosen widgets", and on the front panel "and controller slots" too (Brylie, 2026-12-03). No question is asked. Dimmed on a derived panel: "The panel is already automatic." |
+| Reset to automatic layout | A designed panel | The panel is derived again, in one step of Undo. Its note says "Removes frames, labels, captions, and chosen widgets", and on the front panel "and controller slots" too (Brylie, 2026-12-03). No question is asked. Dimmed on a derived panel: "The panel is already automatic." |
 | Select all | An item, else "The panel has no items" | Selects all items, as Cmd+A or Ctrl+A |
-| Clear selection | A selection, else "Nothing is selected" | Nothing is selected |
+| Clear selection | A selection, else "Nothing selected" | Nothing is selected |
 
-- **An item that does not apply is dimmed and still a stop,** and its second line says why: "Select two or more items". A screen reader hears that it is off, and why as its description. *Why:* a menu that hides items hides what can be done.
+- **An item that does not apply is dimmed and still a stop.** The note at the menu's foot says why: "Select two or more items". A screen reader hears that the item is off, and why as its description. *Why:* a menu that hides items hides what can be done.
+- **The note** is the line at the foot of the menu, in the same place for every item. It is about the highlighted item, and it is empty for one that has nothing more to say. Its room stays, so no item moves. The pointer on an item highlights it, as a key does. *Why one place:* the same words under many rows make a menu too tall to read. An item's menu has the note too, where one of its items has words for it.
 - Each item shows its key, where it has one, as the platform calls it: "Option+Right" and "Cmd+A" on a Mac, "Alt+Right" and "Ctrl+A" elsewhere.
-- A menu taller than the window scrolls, and opens over what is above its button.
+- The menu opens below its button, over none of the header. One that is taller than the room there scrolls, and the note stays.
 - **Every drag has a way with no drag** (WCAG 2.2, SC 2.5.7): the arrows or Move, Alt+arrow or Wider and the others, Space or Shift-click for the rectangle.
 
 #### An item's menu
 
 Opened by a right-click, Alt+Enter, Shift+F10, the Menu key, or a screen reader's ShowContextMenu. Opening it, by any of these, leaves the selection as it is. A command of the menu other than Add to selection and Remove from selection selects its item alone first, unless the item is in a selection of several.
 
-- **Every item:** **Add to selection**, or **Remove from selection** when it is selected. *Why:* a screen reader's Click selects one item alone, and it has no other way to select several.
+- **Every item:** last, **Add to selection**, or **Remove from selection** when it is selected, also when it is the only one. *Why:* a screen reader's Click selects one item alone, and it has no other way to select several. *Why last:* what the item itself can do comes first.
 - **An item in a selection of several** has **Group** and **Delete** for all of them, **Remove from selection** for itself, and nothing more. Group that cannot act is dimmed and says why: "Select a control", or "A frame cannot hold a frame".
 - **A widget:** **Show as**, **Reset clip** on a meter with a clip light, and **Unexpose**. **Caption…**, and on the front panel **Controller slot…**, come with the widget's inspector rows (Agreed, not built yet, and absent until then).
   - **Show as** is a group of radio items, one for each widget of the same group ([panel widgets](panel-widgets.md#the-baseline-set)), such as Knob, Fader, Horizontal fader, and Number. For a named choice it offers a segmented control for 2 to 4, radio buttons for 5, and a select list for any number; for on and off a toggle too. A module's own panel uses none of the rows of buttons ([Panel layout](#panel-layout), principle 6). The widget the module itself shows is always offered. The chosen one has the mark. The new widget has its own size, and keeps its corner where there is room, else it goes to the nearest free place. A widget with one choice has no group.
@@ -407,7 +408,7 @@ panel: Some(Panel(
 - [x] Arranging a linked tile's panel unlinks it and says so, in one step; Escape, a refused arrow, and a new reading order alone do not (`arranging_a_linked_tiles_panel_unlinks_it`, `an_arrow_after_a_refused_one_unlinks_the_tile`).
 - [x] The palette adds a label and a frame with their text ready to type, and Escape in the field goes to the new item. Delete and Backspace on a mixed selection are one step (`the_palette_goes_to_the_field_and_back`, `delete_and_backspace`).
 - [x] Edit turns off on another level, a closed pane, New, and Open, and ends what is held. The line that is said when it is turned on says what the arrows do. The header, the toggle, and the outlines show it without colour (`edit_ends_with_the_pane_the_level_and_the_patch`, `turning_edit_on_or_off_ends_what_is_held`, `the_toggle_turns_edit_on_and_off`, `each_item_has_its_marks`, `the_three_marks_differ_in_shape`).
-- [x] Every item of the Arrange menu that does not apply is dimmed, is a stop, and says why (`arrange_says_why_an_item_is_off`).
+- [x] Every item of the Arrange menu that does not apply is dimmed, is a stop, and says why, once, at the menu's foot (`arrange_says_why_an_item_is_off`, `the_reason_shows_at_the_foot`). The menu opens below its button and scrolls, also in a short window and at 200%, and Escape gives the focus back (`arrange_scrolls_below_its_button`). Lines part its groups (`lines_part_the_rows_of_arrange`).
 - [x] Each command leaves the focus where the table says, and each result and refusal is said (`the_focus_after_group_and_ungroup`, `the_palette_goes_to_the_field_and_back`, `the_focus_after_delete`, `the_focus_after_the_item_goes_another_way`, `the_focus_after_a_menu`, `enter_goes_to_the_field_and_back`, `the_commands_of_arrange`, `each_message_is_spoken_once`).
 - [x] Every item, grip, and header button in Edit is at least 24 pixels, also a widget one unit large and at 200% zoom, where the header's rows take at most half of the pane. The three outlines meet the floors, and the gallery has an item that is selected and focused at once (`items_are_at_least_24_pixels`, `the_header_leaves_half_of_the_pane`, `a_grip_leaves_room_to_drag_the_item`, `the_marks_of_a_panels_items_read_on_it`).
 - [x] By a screen reader's actions alone: select two items, group them, align, and resize the panel (`actions_alone_arrange_the_panel`).

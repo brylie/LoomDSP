@@ -1,7 +1,10 @@
 //! The Arrange menu and the menus of items.
 
 use super::*;
-use crate::pane::{edit::arrange_id, menu::menu_id};
+use crate::pane::{
+    edit::{arrange_id, menu::arrange_list_id},
+    menu::menu_id,
+};
 
 /// What an open menu shows of its items: the name, whether it is on, and its
 /// second line.
@@ -66,7 +69,7 @@ fn arrange_says_why_an_item_is_off() {
         ("Group", "Select a control"),
         ("Ungroup", "Select a frame"),
         ("Reset to automatic layout", "The panel is already automatic."),
-        ("Clear selection", "Nothing is selected"),
+        ("Clear selection", "Nothing selected"),
     ] {
         assert_eq!(of(&items, name), (false, why.to_string()), "{name}");
     }
@@ -107,6 +110,99 @@ fn arrange_says_why_an_item_is_off() {
     assert_eq!(
         says,
         "Removes frames, labels, captions, chosen widgets, and controller slots"
+    );
+}
+
+/// The words that the open menu shows.
+fn words(ui: &mut Ui) -> Vec<String> {
+    let shown = ui.shown_texts(loom_ui::Layer::Overlays);
+    shown.into_iter().map(|(text, _)| text).collect()
+}
+
+/// Each row is one line. Why a row is off is shown once, at the menu's foot,
+/// for the row that the keys or the pointer are on, and nothing moves as it
+/// comes and goes.
+#[test]
+fn the_reason_shows_at_the_foot() {
+    let mut ui = derived();
+    ui.a11y_action(&arrange_id(), Action::Focus);
+    tap(&mut ui, Key::Enter, Modifiers::NONE);
+    let row = |ui: &mut Ui, key: &str| ui.box_of(&arrange_list_id().with(key));
+    let two = "Select two or more items".to_string();
+    let count = |ui: &mut Ui, what: &String| words(ui).iter().filter(|text| *text == what).count();
+    assert_eq!(count(&mut ui, &two), 1, "for the first row alone");
+    let heights: Vec<f32> = ["align-left", "move-up", "wider", "group"]
+        .map(|key| row(&mut ui, key).height)
+        .to_vec();
+    assert!(heights.windows(2).all(|two| two[0] == two[1]), "{heights:?}");
+    let before = row(&mut ui, "group");
+    let foot = ui.text(&two).expect("the note");
+    tap(&mut ui, Key::End, Modifiers::NONE);
+    assert_eq!(count(&mut ui, &two), 0);
+    let nothing = ui.text("Nothing selected").expect("the note");
+    assert_eq!((nothing.x, nothing.y), (foot.x, foot.y), "in one place");
+    // The pointer highlights a row too.
+    let at = row(&mut ui, "group").center();
+    ui.move_to(at);
+    let _ = ui.redraw();
+    assert_eq!(count(&mut ui, &"Select a control".to_string()), 1);
+    assert_eq!(focused(&mut ui), "Group");
+    assert_eq!(row(&mut ui, "group"), before, "and nothing moves");
+    // A row with no note leaves the place empty.
+    let at = row(&mut ui, "select-all").center();
+    ui.move_to(at);
+    let _ = ui.redraw();
+    assert_eq!(count(&mut ui, &"Select a control".to_string()), 0);
+    assert_eq!(row(&mut ui, "group"), before);
+}
+
+/// The menu opens below its button and over none of the header. One that is
+/// too tall for the window scrolls: the last row comes into view with the
+/// keys, also in a short window and at 200%. Escape gives the focus back.
+#[test]
+fn arrange_scrolls_below_its_button() {
+    for (size, scale) in [((1800.0, 900.0), 1.0), ((1800.0, 480.0), 1.0), ((1800.0, 900.0), 2.0)] {
+        let mut ui = arranged();
+        ui.resize(size.0 / scale, size.1 / scale);
+        let _ = ui.redraw();
+        ui.a11y_action(&arrange_id(), Action::Focus);
+        tap(&mut ui, Key::Enter, Modifiers::NONE);
+        let button = ui.box_of(&arrange_id());
+        let menu = ui.box_of(&menu_id());
+        assert_eq!(menu.y, button.y + button.height, "{size:?} {scale}");
+        assert!(menu.y + menu.height <= size.1 / scale, "{menu:?}");
+        tap(&mut ui, Key::End, Modifiers::NONE);
+        let _ = ui.redraw();
+        assert_eq!(focused(&mut ui), "Clear selection");
+        let last = ui.box_of(&arrange_list_id().with("clear"));
+        let list = ui.box_of(&arrange_list_id());
+        assert!(
+            last.y >= list.y && last.y + last.height <= list.y + list.height,
+            "{last:?} in {list:?}"
+        );
+        tap(&mut ui, Key::Escape, Modifiers::NONE);
+        assert_eq!(focused(&mut ui), "Arrange", "{size:?} {scale}");
+    }
+}
+
+/// Lines part the kinds of rows from each other.
+#[test]
+fn lines_part_the_rows_of_arrange() {
+    let mut ui = arranged();
+    arrange(&mut ui);
+    let items = ui.app().menu_model().expect("a menu").items;
+    let parted: Vec<_> = (items.iter().filter(|item| item.parted))
+        .map(|item| item.label.as_str())
+        .collect();
+    assert_eq!(
+        parted,
+        [
+            "Distribute horizontally",
+            "Move left",
+            "Group",
+            "Reset to automatic layout",
+            "Select all"
+        ]
     );
 }
 
@@ -200,15 +296,14 @@ fn the_menu_of_each_kind_of_item() {
     let mut ui = arranged();
     pick(&mut ui, "Cutoff, knob");
     for (name, has) in [
-        ("Gate, button", vec!["Add to selection", "Button", "Toggle", "Unexpose"]),
-        ("Voice one, label", vec!["Add to selection", "Edit text…", "Delete"]),
-        ("Filter, frame", vec!["Add to selection", "Rename…", "Ungroup"]),
+        ("Gate, button", vec!["Button", "Toggle", "Unexpose", "Add to selection"]),
+        ("Voice one, label", vec!["Edit text…", "Delete", "Add to selection"]),
+        ("Filter, frame", vec!["Rename…", "Ungroup", "Add to selection"]),
     ] {
         menu_of(&mut ui, name);
         let got = names(&mut ui);
         if name.ends_with("button") {
-            assert_eq!(got.first().map(String::as_str), Some("Add to selection"));
-            assert_eq!(got.last().map(String::as_str), Some("Unexpose"));
+            assert_eq!(got, ["Unexpose", "Add to selection"], "{name}");
         } else {
             assert_eq!(got, has, "{name}");
         }
@@ -221,7 +316,7 @@ fn the_menu_of_each_kind_of_item() {
         ui.a11y_action(&id, Action::Focus);
         tap(&mut ui, Key::F10, Modifiers::SHIFT);
         assert_eq!(names(&mut ui), got, "{name}: by its keys");
-        assert_eq!(focused(&mut ui), "Add to selection");
+        assert_eq!(focused(&mut ui), got[0]);
         tap(&mut ui, Key::Escape, Modifiers::NONE);
         assert_eq!(focused(&mut ui), name);
     }
@@ -240,7 +335,7 @@ fn an_items_menu_acts_on_its_item() {
     assert_eq!(status(&ui), "2 items selected");
     // In a selection of several, the menu is for all of them.
     menu_of(&mut ui, "Gate, button");
-    assert_eq!(names(&mut ui), ["Remove from selection", "Group", "Delete"]);
+    assert_eq!(names(&mut ui), ["Group", "Delete", "Remove from selection"]);
     ui.click_text("Delete");
     let _ = ui.redraw();
     assert_eq!(status(&ui), "2 controls removed from the panel");
@@ -313,7 +408,7 @@ fn show_as_is_a_group_of_radios() {
     assert_eq!((now.0, now.1), (5, 2), "at its corner");
     // A momentary button can be nothing else: it has no group.
     menu_of(&mut ui, "Gate, button");
-    assert_eq!(names(&mut ui), ["Add to selection", "Unexpose"]);
+    assert_eq!(names(&mut ui), ["Unexpose", "Add to selection"]);
 }
 
 /// A menu whose item goes closes, and so does one whose panel does.

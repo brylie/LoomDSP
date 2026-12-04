@@ -1163,12 +1163,14 @@ impl Ui {
 
     /// Where the text field of `part` is in the window, to click on it.
     pub(crate) fn field(&mut self, part: &loom_ui_core::UiId) -> Point {
+        self.box_of(part).center()
+    }
+
+    /// The box of `part` in the window.
+    pub(crate) fn box_of(&mut self, part: &loom_ui_core::UiId) -> Rect {
         self.lay_out_panels();
-        let at = self
-            .runtime()
-            .bounds(part)
-            .unwrap_or_else(|| panic!("no field `{part}` in the window"));
-        Point::new(at.x + at.width / 2.0, at.y + at.height / 2.0)
+        let at = self.runtime().bounds(part);
+        at.unwrap_or_else(|| panic!("no `{part}` in the window"))
     }
 
     /// Moves the pointer to a window point.

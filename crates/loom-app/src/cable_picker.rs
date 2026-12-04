@@ -67,6 +67,7 @@ impl App {
                 description: None,
                 key: None,
                 checked: None,
+                parted: false,
                 message: Some(Message::CablePort { start, port: None }),
             });
         }
@@ -92,6 +93,7 @@ impl App {
                         description: Some(direction.to_string()),
                         key: None,
                         checked: None,
+                        parted: false,
                         message: Some(Message::CablePort {
                             start,
                             port: Some(port),
@@ -111,6 +113,7 @@ impl App {
                 description: None,
                 key: None,
                 checked: None,
+                parted: false,
                 message: None,
             });
         }

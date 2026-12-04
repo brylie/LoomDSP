@@ -405,6 +405,7 @@ impl App {
             description: None,
             key: None,
             checked: None,
+            parted: false,
             message: Some(crate::Message::PaneMenu(Message::ResetClip(meter.item))),
         };
         let meters = self.pane_meters();

@@ -78,7 +78,7 @@ impl Arranging {
     }
 
     /// The one item selected, which can grow, and the least it can be.
-    fn growing(&self, selected: &BTreeSet<Part>) -> Result<(Part, (i64, i64)), Refusal> {
+    pub(super) fn growing(&self, selected: &BTreeSet<Part>) -> Result<(Part, (i64, i64)), Refusal> {
         let mut selected = selected.iter();
         let (Some(part), None) = (selected.next(), selected.next()) else {
             return Err(Refusal::SelectOne);

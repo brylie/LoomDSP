@@ -158,6 +158,9 @@ crate::group! {
         recent_width: Size,
         /// A tile's menu.
         tile_menu_width: Size,
+        /// The room for the note at a menu's foot: two lines and their
+        /// padding.
+        menu_note: Size,
         /// The cable picker.
         cable_menu_width: Size,
         /// The cable picker's tallest box.

@@ -40,6 +40,8 @@ pub(crate) struct MenuItem {
     pub key: Option<String>,
     /// For one of a group of which one is chosen: whether it is that one.
     pub checked: Option<bool>,
+    /// A line over it parts it from the items before.
+    pub parted: bool,
     /// What picking it sends, or `None` for an item that is turned off:
     /// it keeps the focus, as the APG keeps a disabled menu item
     /// focusable, and picks nothing (ui-layer.md, section 6, rule 2).
@@ -168,6 +170,7 @@ impl App {
                     description: None,
                     key: None,
                     checked: None,
+                    parted: false,
                     message: Some(message),
                 })
                 .collect();
@@ -195,6 +198,7 @@ impl App {
                 description: None,
                 key: None,
                 checked: None,
+                parted: false,
                 message: Some(Message::ProbeMenu(probe_menu::Message::Pick(probe))),
             })
             .collect();
@@ -221,6 +225,7 @@ impl App {
                 }),
                 key: None,
                 checked: None,
+                parted: false,
                 message: Some(Message::Recent(recent::Message::Pick(at))),
             })
             .collect();

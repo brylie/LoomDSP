@@ -464,10 +464,28 @@ fn no_change_breaks_the_rules_of_a_panel() {
             _ => Change::AddLabel,
         };
         let before = Places::of(arranging.panel(), &facts);
-        let Ok(arranged) = arranging.change(&selection, &change) else {
-            refused += 1;
-            continue;
+        let why_not = arranging.why_not(&selection, &change);
+        let arranged = match arranging.change(&selection, &change) {
+            Ok(arranged) => arranged,
+            Err(refusal) => {
+                // What a menu says of a selection is what the change says.
+                let of_selection = matches!(
+                    refusal,
+                    Refusal::SelectItem
+                        | Refusal::SelectTwo
+                        | Refusal::SelectThree
+                        | Refusal::SelectOne
+                        | Refusal::SelectControl
+                        | Refusal::SelectFrame
+                        | Refusal::FrameInFrame
+                        | Refusal::OneSize(_)
+                );
+                assert_eq!(why_not, of_selection.then_some(refusal), "{change:?}");
+                refused += 1;
+                continue;
+            }
         };
+        assert_eq!(why_not, None, "{change:?}");
         made += 1;
         let after = Places::of(&arranged.panel, &facts);
         for (index, area) in after.widgets.iter().enumerate() {

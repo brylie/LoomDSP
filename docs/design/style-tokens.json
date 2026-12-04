@@ -4154,6 +4154,16 @@
           }
         }
       },
+      "menu_note": {
+        "$type": "dimension",
+        "$value": { "value": 44, "unit": "px" },
+        "$description": "The room for the note at a menu's foot: two lines and their padding.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
       "cable_menu_width": {
         "$type": "dimension",
         "$value": { "value": 270, "unit": "px" },

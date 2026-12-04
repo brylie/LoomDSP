@@ -8,7 +8,7 @@ use crate::menus::{MenuItem, MenuKind, MenuModel};
 use crate::overlays::{ContextMenu, Overlay};
 use crate::pane::menu::{Message as PaneMessage, PaneMenu, menu_id};
 use loom_patch::PanelKind;
-use loom_patch::arrange::{Change, Edge, Line, PanelPart, Refusal, Way};
+use loom_patch::arrange::{Arranging, Change, Edge, Line, PanelPart, Way};
 use loom_ui_core::{Point, UiId};
 
 /// A command of Edit.
@@ -152,22 +152,6 @@ const LINES: [(&str, &str, Line); 2] = [
     ("distribute-vertically", "Distribute vertically", Line::Vertical),
 ];
 
-/// What a refusal says when it is about what is selected, which a menu shows
-/// before the command is tried.
-fn about_selection(refusal: &Refusal) -> bool {
-    matches!(
-        refusal,
-        Refusal::SelectItem
-            | Refusal::SelectTwo
-            | Refusal::SelectThree
-            | Refusal::SelectOne
-            | Refusal::SelectControl
-            | Refusal::SelectFrame
-            | Refusal::FrameInFrame
-            | Refusal::OneSize(_)
-    )
-}
-
 /// An item of one of the menus.
 fn item(id: UiId, label: impl Into<String>, message: crate::Message) -> MenuItem {
     MenuItem {
@@ -176,8 +160,19 @@ fn item(id: UiId, label: impl Into<String>, message: crate::Message) -> MenuItem
         description: None,
         key: None,
         checked: None,
+        parted: false,
         message: Some(message),
     }
+}
+
+/// `item`, with a line over it where it is the `first` of its kind.
+fn parted(first: bool, item: MenuItem) -> MenuItem {
+    MenuItem { parted: first, ..item }
+}
+
+/// Why `change` cannot act on `parts`, which are selected, in words.
+fn why_not(arranging: &Arranging, parts: &[PanelPart], change: &Change) -> Option<String> {
+    (arranging.why_not(parts, change)).map(|refusal| refusal.to_string())
 }
 
 /// A message of Edit, for the app.
@@ -387,12 +382,18 @@ impl App {
 
     /// The open menu of Edit, as plain data.
     pub(crate) fn edit_menu_model(&self, menu: &PaneMenu, highlight: Option<usize>) -> Option<MenuModel> {
+        // Once for the whole menu, as it reads every item of the panel.
+        let arranging = self.arranging()?;
         let (id, label, items) = match menu {
-            PaneMenu::Arrange { .. } => (menu_id(), "Arrange".to_string(), self.arrange_items()),
+            PaneMenu::Arrange { .. } => (menu_id(), "Arrange".to_string(), self.arrange_items(&arranging)),
             PaneMenu::Size { .. } => (menu_id(), "Panel size menu".to_string(), self.size_items()),
             PaneMenu::Item { part, .. } => {
                 let item = self.session.pane.edit.item(part)?;
-                (menu_id(), format!("{} menu", item.called()), self.item_items(part))
+                (
+                    menu_id(),
+                    format!("{} menu", item.called()),
+                    self.item_items(part, &arranging),
+                )
             }
             PaneMenu::More { .. } | PaneMenu::Meter { .. } => return None,
         };
@@ -405,36 +406,30 @@ impl App {
         })
     }
 
-    /// Why `change` cannot act on `parts`, when that is for what is selected.
-    fn needs(&self, parts: &[PanelPart], change: &Change) -> Option<String> {
-        let refusal = self.arranging()?.change(parts, change).err()?;
-        about_selection(&refusal).then(|| refusal.to_string())
-    }
-
     /// The items of the Arrange menu.
-    fn arrange_items(&self) -> Vec<MenuItem> {
+    fn arrange_items(&self, arranging: &Arranging) -> Vec<MenuItem> {
         let parts = self.selected_parts();
+        let needs = |change: &Change| why_not(arranging, &parts, change);
         let list = arrange_list_id();
         let command = |key: &str, label: &str, command: Command| {
             item(list.clone().with(key), label, message(super::Message::Command(command)))
         };
         let mut items = Vec::new();
         for (key, label, edge) in EDGES {
-            let why = self.needs(&parts, &Change::Align(edge));
+            let why = needs(&Change::Align(edge));
             items.push(command(key, label, Command::Align(edge)).off(why));
         }
         for (key, label, line) in LINES {
-            let why = self.needs(&parts, &Change::Distribute(line));
-            items.push(command(key, label, Command::Distribute(line)).off(why));
+            let why = needs(&Change::Distribute(line));
+            items.push(parted(
+                line == LINES[0].2,
+                command(key, label, Command::Distribute(line)).off(why),
+            ));
         }
-        let none = || parts.is_empty().then(|| Refusal::SelectItem.to_string());
         for way in MOVE {
             let (key, label) = (format!("move-{}", way_word(way)), format!("Move {}", way_word(way)));
-            items.push(
-                command(&key, &label, Command::Move(way))
-                    .off(none())
-                    .with_key(arrow_key(way)),
-            );
+            let row = command(&key, &label, Command::Move(way)).with_key(arrow_key(way));
+            items.push(parted(way == MOVE[0], row.off(needs(&Change::Step(way, 1)))));
         }
         for way in GROW {
             let (label, word) = grow_words(way);
@@ -442,30 +437,29 @@ impl App {
             if parts.is_empty() {
                 grow.description = Some(format!("Makes the panel {word}"));
             } else {
-                grow = grow.off(self.needs(&parts, &Change::Grow(way)));
+                grow = grow.off(needs(&Change::Grow(way)));
             }
             items.push(grow);
         }
-        items.push(command("group", "Group", Command::Group).off(self.needs(&parts, &Change::Group)));
-        items.push(command("ungroup", "Ungroup", Command::Ungroup).off(self.needs(&parts, &Change::Ungroup)));
+        let group = command("group", "Group", Command::Group).off(needs(&Change::Group));
+        items.push(parted(true, group));
+        items.push(command("ungroup", "Ungroup", Command::Ungroup).off(needs(&Change::Ungroup)));
         let mut reset = command("reset", "Reset to automatic layout", Command::Reset);
         reset.description = Some(if self.session.level.is_root() {
             "Removes frames, labels, captions, chosen widgets, and controller slots".to_string()
         } else {
             "Removes frames, labels, captions, and chosen widgets".to_string()
         });
-        let derived = self.arranging().is_none_or(|arranging| arranging.was_derived());
-        items.push(reset.off(derived.then(|| "The panel is already automatic.".to_string())));
+        let derived = arranging.was_derived();
+        let reset = reset.off(derived.then(|| "The panel is already automatic.".to_string()));
+        items.push(parted(true, reset));
         let empty = (self.session.pane.edit.items.is_empty()).then(|| "The panel has no items".to_string());
-        items.push(
-            command("select-all", "Select all", Command::SelectAll)
-                .off(empty)
-                .with_key(format!("{SHORTCUT}+A")),
-        );
+        let all = command("select-all", "Select all", Command::SelectAll).with_key(format!("{SHORTCUT}+A"));
+        items.push(parted(true, all.off(empty)));
         let clear = command("clear", "Clear selection", Command::ClearSelection);
         items.push(
             clear
-                .off(parts.is_empty().then(|| "Nothing is selected".to_string()))
+                .off(parts.is_empty().then(|| "Nothing selected".to_string()))
                 .with_key("Escape"),
         );
         items
@@ -482,7 +476,7 @@ impl App {
     }
 
     /// The items of the menu of `part`.
-    fn item_items(&self, part: &PanelPart) -> Vec<MenuItem> {
+    fn item_items(&self, part: &PanelPart, arranging: &Arranging) -> Vec<MenuItem> {
         let edit = &self.session.pane.edit;
         let command = |key: &str, label: &str, command: Command| {
             let sent = super::Message::OnItem(part.clone(), command);
@@ -496,17 +490,17 @@ impl App {
         };
         let toggle = command("toggle", toggle, Command::Toggle).with_key("Space");
         if selected && edit.selected.len() > 1 {
-            let why = self.needs(&self.selected_parts(), &Change::Group);
+            let why = why_not(arranging, &self.selected_parts(), &Change::Group);
             return vec![
-                toggle,
                 command("group", "Group", Command::Group).off(why),
                 command("delete", "Delete", Command::Delete).with_key("Delete"),
+                toggle,
             ];
         }
-        let mut items = vec![toggle];
+        let mut items = Vec::new();
         match part {
             PanelPart::Widget(name) => {
-                items.extend(self.kind_items(part, name));
+                items.extend(kind_items(part, name, arranging));
                 if edit.item(part).is_some_and(|item| item.clips) {
                     let reset = crate::Message::PaneMenu(PaneMessage::ResetClip(name.clone()));
                     items.push(item(menu_id().with("reset-clip"), "Reset clip", reset));
@@ -522,37 +516,35 @@ impl App {
                 items.push(command("ungroup", "Ungroup", Command::Ungroup));
             }
         }
+        items.push(toggle);
         items
     }
+}
 
-    /// The radio items of Show as, for a widget with more than one choice.
-    fn kind_items(&self, part: &PanelPart, name: &str) -> Vec<MenuItem> {
-        let Some(arranging) = self.arranging() else {
-            return Vec::new();
-        };
-        let facts = (arranging.items().iter())
-            .find(|(item, _)| item == name)
-            .map(|(_, facts)| facts);
-        let (Some(facts), Some(widget)) = (facts, arranging.panel().widget(name)) else {
-            return Vec::new();
-        };
-        let now = loom_patch::panel::kinds::kind_of(&widget.shown(facts));
-        let kinds: Vec<PanelKind> = (KINDS.into_iter())
-            .filter(|kind| facts.shown_as(*kind).is_some())
-            .collect();
-        if kinds.len() < 2 {
-            return Vec::new();
-        }
-        let row = |kind: PanelKind| {
-            let sent = super::Message::OnItem(part.clone(), Command::ShowAs(kind));
-            let id = menu_id().with(SHOW_AS).with(kind_key(kind));
-            MenuItem {
-                checked: Some(kind == now),
-                ..item(id, kind_words(kind).0, message(sent))
-            }
-        };
-        kinds.into_iter().map(row).collect()
+/// The radio items of Show as, for a widget with more than one choice.
+fn kind_items(part: &PanelPart, name: &str, arranging: &Arranging) -> Vec<MenuItem> {
+    let facts = (arranging.items().iter())
+        .find(|(item, _)| item == name)
+        .map(|(_, facts)| facts);
+    let (Some(facts), Some(widget)) = (facts, arranging.panel().widget(name)) else {
+        return Vec::new();
+    };
+    let now = loom_patch::panel::kinds::kind_of(&widget.shown(facts));
+    let kinds: Vec<PanelKind> = (KINDS.into_iter())
+        .filter(|kind| facts.shown_as(*kind).is_some())
+        .collect();
+    if kinds.len() < 2 {
+        return Vec::new();
     }
+    let row = |kind: PanelKind| {
+        let sent = super::Message::OnItem(part.clone(), Command::ShowAs(kind));
+        let id = menu_id().with(SHOW_AS).with(kind_key(kind));
+        MenuItem {
+            checked: Some(kind == now),
+            ..item(id, kind_words(kind).0, message(sent))
+        }
+    };
+    kinds.into_iter().map(row).collect()
 }
 
 /// The key of the group of Show as.
