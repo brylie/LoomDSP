@@ -641,10 +641,19 @@ fn ranges_that_never_met_stay() {
     let (mut parts, mut hierarchy) = parts(&file);
     let voice = ModulePath::top(2);
     hierarchy.sync(&mut parts.controller).unwrap();
-    for (level, from, to) in [(root(), "Tone", "Shade"), (voice, "cutoff", "Bite")] {
+    for (level, from, to) in [(root(), "Tone", "Shade"), (voice.clone(), "cutoff", "Bite")] {
         hierarchy.rename_item(&level, from, to);
         hierarchy.sync(&mut parts.controller).unwrap();
     }
+    // Both renames took effect: the Voice's item is Bite, and Shade now
+    // stands for it.
+    let names: Vec<_> = (hierarchy.surface_items(&voice).iter())
+        .map(|item| item.name.clone())
+        .collect();
+    assert_eq!(names, ["Bite"]);
+    let items = hierarchy.surface_items(&root());
+    let shade = items.iter().find(|item| item.name == "Shade").expect("Shade");
+    assert_eq!(shade.item, ItemRef::param("Bite"));
     assert_eq!(range_of(&hierarchy, &root(), "Shade"), Some((5000.0, 9000.0)));
 }
 
