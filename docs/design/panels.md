@@ -263,7 +263,7 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
 
 - **After a move** the status line says where the item is: "Cutoff, column 3, row 2, 4 of 7". The column and the row count from 1, and the last two numbers are its place in reading order. Several say "3 items, column 3, row 2", by the corner of them all. A held arrow says it once, when the key is let go.
 - **After a resize:** "Scope, 12 by 6".
-- **After a selection** by Space, Shift-click, a rectangle, or a menu: "3 items selected", or "Nothing selected".
+- **After a selection** by Space, Shift-click, a rectangle, or a menu: "3 items selected", or "Nothing selected". A plain click and Escape say it only where the line still shows the count before, so that it shows no old one.
 - **After a command:** Group says where the new frame is. Ungroup says "Ungrouped: 1 frame removed, its controls kept." Delete names each kind: "Removed from the panel: 1 control, 1 label, 1 frame." Show as says "Cutoff is now a fader." Reset to automatic layout says "Panel is automatic again."
 - **A refusal names what is in the way,** and what to do where that is not plain. It is a warning. The rest is ordinary info. Each is one message, spoken once ([UI layer](ui-layer.md), section 7, rule 33).
 - **A refusal calls a widget by its caption,** or by its exposed name where it has none, and a frame with no title "A frame": "A frame is in the way. Move it first."

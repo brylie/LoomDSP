@@ -28,6 +28,34 @@ fn clicks_select() {
     assert!(ui.app().view_has_focus(View::Pane));
 }
 
+/// The status line never keeps an old count: a click on an item, on an empty
+/// place, and Escape put the new one in its place. With another line there,
+/// they say nothing.
+#[test]
+fn the_line_keeps_no_old_count() {
+    let two = |ui: &mut Ui| {
+        pick(ui, "Cutoff, knob");
+        add(ui, "Gate, button");
+        assert_eq!(status(ui), "2 items selected");
+    };
+    let mut ui = arranged();
+    let line = status(&ui);
+    pick(&mut ui, "Filter, frame");
+    assert_eq!(status(&ui), line, "a click alone says nothing");
+    two(&mut ui);
+    pick(&mut ui, "Filter, frame");
+    assert_eq!(status(&ui), "1 item selected");
+    two(&mut ui);
+    tap(&mut ui, Key::Escape, Modifiers::NONE);
+    assert_eq!(status(&ui), "Nothing selected");
+    two(&mut ui);
+    let unit = unit(&mut ui);
+    let frame = place(&mut ui, "Filter, frame");
+    let empty = Point::new(frame.x + frame.width / 2.0, frame.y + frame.height + 3.0 * unit);
+    click(&mut ui, empty);
+    assert_eq!(status(&ui), "Nothing selected");
+}
+
 /// A drag on an empty place, which a frame's inside is, selects the items
 /// wholly inside the rectangle, and focuses the first of them.
 #[test]

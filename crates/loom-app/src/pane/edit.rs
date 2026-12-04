@@ -488,10 +488,21 @@ impl App {
 
     /// Selects `part` alone and focuses it.
     fn select_alone(&mut self, part: PanelPart) {
-        let edit = &mut self.session.pane.edit;
-        if edit.item(&part).is_some() {
-            edit.selected = [part.clone()].into();
-            edit.focus = Some(Stop::Item(part));
+        if self.session.pane.edit.item(&part).is_some() {
+            self.recounting(|edit| edit.selected = [part.clone()].into());
+            self.session.pane.edit.focus = Some(Stop::Item(part));
+        }
+    }
+
+    /// Changes the selection by `change`, which says nothing, unless the
+    /// status line still shows how many items there were: then it shows how
+    /// many there are.
+    fn recounting(&mut self, change: impl FnOnce(&mut Edit)) {
+        let before = self.selected_words();
+        let shown = self.alerts.status() == before;
+        change(&mut self.session.pane.edit);
+        if shown && self.selected_words() != before {
+            self.say_selected();
         }
     }
 
@@ -510,16 +521,21 @@ impl App {
 
     /// Selects nothing. The focus stays.
     fn clear_selected(&mut self) {
-        self.session.pane.edit.selected.clear();
+        self.recounting(|edit| edit.selected.clear());
+    }
+
+    /// How many items are selected, in words.
+    fn selected_words(&self) -> String {
+        match self.session.pane.edit.selected.len() {
+            0 => "Nothing selected".to_string(),
+            count => format!("{} selected", crate::outline::count(count, "item")),
+        }
     }
 
     /// Says how many items are selected.
     fn say_selected(&mut self) {
-        let count = self.session.pane.edit.selected.len();
-        self.alerts.announce(match count {
-            0 => "Nothing selected".to_string(),
-            count => format!("{} selected", crate::outline::count(count, "item")),
-        });
+        let words = self.selected_words();
+        self.alerts.announce(words);
     }
 
     /// A tile that came into the canvas's selection, by any command, leaves
