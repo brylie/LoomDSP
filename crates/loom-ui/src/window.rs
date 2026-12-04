@@ -493,7 +493,7 @@ impl Window {
             // layer was placed earlier in this pass.
             let anchor = match &placement {
                 crate::element::Placement::At(point) => Some(*point),
-                crate::element::Placement::Under(id) | crate::element::Placement::Below(id) => {
+                crate::element::Placement::Under(id) | crate::element::Placement::Below { under: id, .. } => {
                     self.bounds(id).map(|at| Point::new(at.x, at.y + at.height))
                 }
                 // Its corner waits for its size, just below.
@@ -508,7 +508,10 @@ impl Window {
                 continue;
             };
             let size = match &placement {
-                crate::element::Placement::Below(_) => Size::new(size.width, (size.height - anchor.y).max(0.0)),
+                crate::element::Placement::Below { above, gap, .. } => {
+                    let end = self.bounds(above).map_or(size.height, |at| at.y - gap);
+                    Size::new(size.width, (end - anchor.y).max(0.0))
+                }
                 _ => size,
             };
             self.compute(&root, size, text, &mut laid);
@@ -1041,11 +1044,9 @@ impl Window {
             .iter()
             .filter_map(|root| Some((root, self.records.get(root)?)))
             .filter_map(|(root, record)| match record.layout.placement() {
-                Some(crate::element::Placement::Under(anchor) | crate::element::Placement::Below(anchor))
-                    if !self.shows(anchor) =>
-                {
-                    Some(root.clone())
-                }
+                Some(
+                    crate::element::Placement::Under(anchor) | crate::element::Placement::Below { under: anchor, .. },
+                ) if !self.shows(anchor) => Some(root.clone()),
                 _ => None,
             })
             .collect()

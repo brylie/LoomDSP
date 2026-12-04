@@ -130,7 +130,11 @@ impl App {
                 Some(PaneMenu::Arrange { .. }) => {
                     arranges = true;
                     (
-                        Some(Placement::Below(crate::pane::edit::arrange_id())),
+                        Some(Placement::Below {
+                            under: crate::pane::edit::arrange_id(),
+                            above: crate::stats_bar::stats_id(),
+                            gap: crate::style::SPACE_ROW,
+                        }),
                         crate::recent::LIST_WIDTH,
                     )
                 }

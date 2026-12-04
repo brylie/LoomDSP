@@ -383,10 +383,18 @@ pub enum Placement {
     /// Under the element with this UI ID, in another panel, its left edge
     /// at that element's, read from the layout already made.
     Under(UiId),
-    /// As [`Placement::Under`], but never over the element: it is cut to the
-    /// room between the element and the window's bottom edge, so a scroll
-    /// container inside it shrinks and scrolls.
-    Below(UiId),
+    /// As [`Placement::Under`] an element, but never over it: it is cut to
+    /// the room down to `gap` above another, or to the window's bottom edge
+    /// when that one is not there, so a scroll container inside it shrinks
+    /// and scrolls.
+    Below {
+        /// The element it goes under.
+        under: UiId,
+        /// The element it stops above.
+        above: UiId,
+        /// The room left between the two, in logical pixels.
+        gap: f32,
+    },
     /// Centred in the window, for a panel that belongs to no one place.
     Centred,
 }

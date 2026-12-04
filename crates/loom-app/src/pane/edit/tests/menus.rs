@@ -170,7 +170,8 @@ fn arrange_scrolls_below_its_button() {
         let button = ui.box_of(&arrange_id());
         let menu = ui.box_of(&menu_id());
         assert_eq!(menu.y, button.y + button.height, "{size:?} {scale}");
-        assert!(menu.y + menu.height <= size.1 / scale, "{menu:?}");
+        let line = ui.box_of(&crate::stats_bar::stats_id());
+        assert!(menu.y + menu.height <= line.y - 8.0, "{menu:?} over {line:?}");
         tap(&mut ui, Key::End, Modifiers::NONE);
         let _ = ui.redraw();
         assert_eq!(focused(&mut ui), "Clear selection");
@@ -182,6 +183,79 @@ fn arrange_scrolls_below_its_button() {
         );
         tap(&mut ui, Key::Escape, Modifiers::NONE);
         assert_eq!(focused(&mut ui), "Arrange", "{size:?} {scale}");
+    }
+}
+
+/// The pointer on a row of Arrange highlights it, so the note at the foot is
+/// about it. The foot has room for the longest of them: no row moves, also
+/// where the menu scrolls.
+#[test]
+fn the_note_is_about_the_row_under_the_pointer() {
+    const LONGEST: &str = "Removes frames, labels, captions, chosen widgets, and controller slots";
+    for height in [900.0, 600.0] {
+        let mut ui = arranged();
+        ui.resize(1800.0, height);
+        let _ = ui.redraw();
+        arrange(&mut ui);
+        assert_eq!(ui.app().overlays.menu_highlight(), None);
+        assert_eq!(ui.text(LONGEST), None);
+        let boxes = |ui: &mut Ui| (ui.box_of(&menu_id()), ui.box_of(&arrange_list_id()));
+        let before = boxes(&mut ui);
+        let items = ui.app().menu_model().expect("a menu").items;
+        let mut told = Vec::new();
+        for (at, item) in items.iter().enumerate() {
+            let row = ui.box_of(&item.id);
+            if !before.1.contains(row.center()) {
+                continue;
+            }
+            ui.move_to(row.center());
+            let _ = ui.redraw();
+            assert_eq!(ui.app().overlays.menu_highlight(), Some(at), "{}", item.label);
+            assert_eq!(boxes(&mut ui), before, "{}", item.label);
+            assert_eq!(ui.box_of(&item.id), row, "{}", item.label);
+            if let Some(note) = &item.description {
+                assert!(ui.text(note).is_some(), "{note}");
+                told.push(note.as_str());
+            }
+        }
+        assert_eq!(told.contains(&LONGEST), height > 800.0, "{told:?}");
+        // The keys go to the rows that are out of view.
+        tap(&mut ui, Key::End, Modifiers::NONE);
+        for _ in 0..3 {
+            tap(&mut ui, Key::Up, Modifiers::NONE);
+            assert_eq!(boxes(&mut ui), before);
+        }
+    }
+}
+
+/// The room of the note holds two lines, and every reason takes two at most
+/// in the Arrange menu.
+#[test]
+fn every_reason_fits_the_room_of_the_note() {
+    use loom_patch::panel::arrange::Refusal;
+    let name = || "Filter envelope".to_string();
+    let reasons = [
+        Refusal::NoRoomThere,
+        Refusal::InTheWay(name()),
+        Refusal::CannotResize(name()),
+        Refusal::OneSize(name()),
+        Refusal::Smallest,
+        Refusal::OverlapInRows,
+        Refusal::OverlapInColumns,
+        Refusal::NotEnoughRoom,
+        Refusal::SelectOne,
+        Refusal::FrameInFrame,
+    ];
+    let mut text = loom_ui::paint::Typesetter::new();
+    let mut ui = arranged();
+    arrange(&mut ui);
+    let list = ui.box_of(&arrange_list_id());
+    let padding = crate::style::BUTTON_PADDING;
+    let room = list.width - 2.0 * crate::style::scroll().ring - padding.left - padding.right;
+    for reason in reasons {
+        let size = text.measure(&reason.to_string(), crate::style::BODY_TEXT, Some(room));
+        let needs = size.height + padding.top + padding.bottom;
+        assert!(needs <= crate::style::PANELS.menu_note, "{reason}: {needs}");
     }
 }
 

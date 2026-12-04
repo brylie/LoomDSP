@@ -829,21 +829,33 @@ fn label_bar(anchored: &bool) -> Element {
     }
 }
 
-/// A menu that is so tall where it can be, below the toolbar's label.
+/// A menu that is so tall where it can be, below the toolbar's label, and 8
+/// above the bar at the bottom.
 fn placed_below(tall: &u16) -> Element {
     let rows = Element::space(Length::Fixed(30.0), Length::Fixed(f32::from(*tall)));
-    Element::column([rows]).placed(crate::element::Placement::Below(
-        "toolbar/label".parse().expect("a UI ID"),
-    ))
+    Element::column([rows]).placed(crate::element::Placement::Below {
+        under: "toolbar/label".parse().expect("a UI ID"),
+        above: "bottom/bar".parse().expect("a UI ID"),
+        gap: 8.0,
+    })
+}
+
+/// A bar 20 high at the window's bottom edge, when it is there.
+fn bottom_bar(there: &bool) -> Element {
+    let bar = Element::space(Length::FILL, Length::Fixed(20.0)).key("bar");
+    let bar = there.then_some(bar);
+    Element::column([Element::space(Length::FILL, Length::FILL)].into_iter().chain(bar)).height(Length::FILL)
 }
 
 /// A root placed below an element never covers it: one with no room is cut
-/// to the room down to the window's bottom edge (section 5, rule 13).
+/// to the room down to the gap above the other element, or to the window's
+/// bottom edge where that one is not there (section 5, rule 13).
 #[test]
 fn a_root_placed_below_an_element_is_cut_to_the_room_there() {
-    for (tall, cut) in [(40, false), (500, true)] {
+    for (tall, cut, barred) in [(40, false, true), (500, true, true), (500, true, false)] {
         let mut view = View::new();
         view.panel_with(panel("toolbar"), Layer::Panels, true, label_bar);
+        view.panel_with(panel("bottom"), Layer::Panels, barred, bottom_bar);
         view.panel_with(panel("menu"), Layer::Overlays, tall, placed_below);
         let mut screen = Screen::new();
         screen.show_view(view);
@@ -851,7 +863,7 @@ fn a_root_placed_below_an_element_is_cut_to_the_room_there() {
         let label = screen.at("toolbar/label").expect("the label");
         let menu = screen.at("menu").expect("the menu");
         assert_eq!(menu.y, label.y + label.height, "{tall}");
-        let room = 200.0 - menu.y;
+        let room = if barred { 172.0 } else { 200.0 } - menu.y;
         assert_eq!(menu.height, if cut { room } else { 40.0 }, "{tall}");
     }
 }
