@@ -7,7 +7,7 @@
 //! window.
 
 use crate::DragPhase::{self, End, Move, Start};
-use crate::element::Element;
+use crate::element::{Element, Length};
 use crate::event::{DriverEvent, WindowEvent};
 use crate::headless::Harness;
 use crate::layout::tests::{Mono, STYLE};
@@ -312,6 +312,29 @@ fn a_click_on_the_source_moves_the_focus_as_a_plain_click() {
     start(&mut harness);
     release(&mut harness, Point::new(300.0, 150.0));
     assert_eq!(harness.runtime().focused(), Some(&id("after")), "after a drag");
+}
+
+/// [`one`] with an overlay beside the label, in the Overlays layer, while
+/// the input layer stays the lowest, so the overlay takes input too.
+fn with_an_overlay(version: u32, at: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
+    let mut rows = one(version, at);
+    let over = Element::row([Element::space(Length::Fixed(6.0), Length::Fixed(1.0)), stop("over")]);
+    rows.push((UiId::panel("over"), Layer::Overlays, over));
+    rows
+}
+
+/// A click whose release lands on an overlay, which takes it before the
+/// panels hear it, still ends the press: a move after it, with no button
+/// down, starts no drag.
+#[test]
+fn a_click_let_go_on_an_overlay_ends_the_press() {
+    let mut harness = showing(with_an_overlay);
+    press(&mut harness, ON);
+    release(&mut harness, Point::new(7.0, 4.0));
+    move_to(&mut harness, Point::new(300.0, 150.0));
+    assert!(harness.app().dragged.is_empty());
+    // The press itself was the source's: a press and a move there drags.
+    start(&mut harness);
 }
 
 /// The slop is in logical pixels: at a scale of 2, a move of 3 logical

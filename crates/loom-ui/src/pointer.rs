@@ -411,15 +411,17 @@ impl<A: App> Panels<'_, A> {
                 PointerEvent::Released(PointerButton::Left) => {
                     // A release with no drag is a click's: the focus moves
                     // as a press on a plain element moves it, which the
-                    // press held back (rule 20). It is the press's side
-                    // that hears it, as it heard the press.
+                    // press held back (rule 20). The first step that hears
+                    // the release ends the press, wherever it lands, and
+                    // looks for the stop on the press's own side, as the
+                    // press would have.
                     if let Some((from, layer)) = self.pointer.drags.pending_click() {
-                        if Side::of(layer) == side {
-                            let before = self.focus.id().cloned();
-                            self.focus_in(from, input.layer > Layer::Panels, keep);
-                            click_focus = self.focus.id() != before.as_ref();
-                            let _ = self.pointer.drags.released(Some(point));
-                        }
+                        let pressed = Side::of(layer);
+                        let before = self.focus.id().cloned();
+                        let on_press_side = |at: Layer| Side::of(at) == pressed && at >= input.layer;
+                        self.focus_in(from, input.layer > Layer::Panels, on_press_side);
+                        click_focus = self.focus.id() != before.as_ref();
+                        let _ = self.pointer.drags.released(Some(point));
                     } else if let Some(report) = self.pointer.drags.released(Some(point)) {
                         self.report_dragged(Some(report));
                         return Heard {
@@ -611,7 +613,8 @@ impl<A: App> Panels<'_, A> {
                 // the focus where it was (section 6, rule 3).
                 let modal = input.layer > Layer::Panels;
                 // A press on a drag source keeps the focus where it is: it
-                // may become a drag, and a drag moves no focus (rule 20).
+                // may become a drag, and a drag moves no focus. Its release
+                // moves it, when it was a click (rule 20).
                 let on_source = *button == PointerButton::Left
                     && self.pointer.modifiers == Modifiers::NONE
                     && at
