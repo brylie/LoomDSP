@@ -31,7 +31,7 @@ Each entry is one **capability**: a piece of theory that code can compute, check
 |---|---|---|---|---|---|
 | TH-PITCH-01 | Equal divisions | Divides an interval, usually the octave, into any number of equal steps, and gives the pitch of each step. | MT-PITCH-03, FR-LIB-29 | Built (`loom-theory`) | Textbook |
 | TH-PITCH-02 | Just ratios | Steps given as whole-number frequency ratios, such as 3/2 and 5/4, and their pitches. | MT-PITCH-03, FR-LIB-29 | Built (`loom-theory`) | Textbook |
-| TH-PITCH-03 | Cents | Converts between frequency ratios, cents, and LoomDSP's pitch units (0.1 per octave). | MT-PITCH-03, MT-PITCH-01 | Built (`loom-theory`) | Textbook |
+| TH-PITCH-03 | Cents | Converts a frequency ratio to cents, and cents to LoomDSP's pitch units (0.1 per octave). | MT-PITCH-03, MT-PITCH-01 | Built (`loom-theory`) | Textbook |
 | TH-PITCH-04 | Scale step pitch | The pitch of any step of a tuning, counted from a root, across octaves or other repeat intervals. | MT-PITCH-02, MT-SEQ-01, MT-NOTE-02 | Built (`loom-theory`) | Textbook |
 | TH-PITCH-05 | Scala scale files | Reads a `.scl` scale description from text into a tuning, with no file access. | MT-PITCH-03, FR-LIB-29 | Planned (batch G) | Standard |
 | TH-PITCH-06 | Scala keyboard maps | Reads a `.kbm` keyboard map: which key plays which step, and the reference key and pitch. | MT-PITCH-03 | Idea | Standard |
@@ -53,7 +53,7 @@ Each entry is one **capability**: a piece of theory that code can compute, check
 
 | ID | Capability | What it is | Used by | Status | Source |
 |---|---|---|---|---|---|
-| TH-SCALE-01 | Built-in scales | A table of named scales as sets of steps over a tuning, with a root. | MT-PITCH-03, TR-08 | Planned (batch G) | Textbook |
+| TH-SCALE-01 | Built-in scales | A table of named scales as sets of steps over a tuning, with a root. | MT-PITCH-03, TR-08 | Idea | Textbook |
 | TH-SCALE-02 | Modes | The scales made by starting one scale on each of its own steps. | MT-PITCH-03 | Idea | Textbook |
 | TH-SCALE-03 | Pitch-class sets | A set of pitch classes, its transpositions and inversions, and its prime form. | TH-SCALE-05, TH-SER-01 | Idea | Textbook |
 | TH-SCALE-04 | Scale relations | How two scales relate: shared notes, which one is a mode of the other, and the distance between them. | None yet | Idea | Textbook |
@@ -68,7 +68,7 @@ Each entry is one **capability**: a piece of theory that code can compute, check
 | TH-CHORD-03 | Quality, extensions, and alterations | Triad qualities, sevenths, ninths and beyond, and raised or lowered notes. | MT-NOTE-02 | Idea | Textbook |
 | TH-CHORD-04 | Inversions | Which chord note is lowest: root position, first inversion, and so on. | MT-NOTE-02 | Planned (batch G) | Textbook |
 | TH-CHORD-05 | Slash chords | A chord over a named bass note that may not belong to it. | MT-NOTE-02, UC10 | Idea | Textbook |
-| TH-CHORD-06 | Voicings | How a chord's notes are spread over octaves: close, open, drop voicings, and wide spreads. | MT-NOTE-02, MT-NOTE-03 | Planned (batch G) | Textbook |
+| TH-CHORD-06 | Voicings | How a chord's notes are spread over octaves: close, open, and wide spreads. | MT-NOTE-02, MT-NOTE-03 | Planned (batch G) | Textbook |
 | TH-CHORD-07 | Chord finder | Names the chord a group of notes makes, best match first. | UC10 | Idea | Paper |
 
 ## Harmony

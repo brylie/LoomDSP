@@ -1,9 +1,9 @@
 //! Scales: a root and the set of pitch classes that are in.
 //!
 //! A scale names classes of a tuning, not pitches, so the same scale can be
-//! read over any tuning. Its steps are its classes in order from the root
-//! upward, going round at the period: in C major, step 0 is C and step 7 is
-//! the C an octave up. This is the ordinary counting of scale degrees from
+//! read over any tuning. Its steps are its classes in order upward, going
+//! round at the period, from the first class in at or below the root: in C
+//! major, step 0 is C and step 7 is the C an octave up. This is the ordinary counting of scale degrees from
 //! the root, made general to any number of classes. It is built from first
 //! principles, and the tests check it by hand-worked cases in C major and
 //! A minor.
@@ -107,12 +107,18 @@ impl Scale {
     }
 
     /// Step `n` of the scale over a tuning of `count` classes, as a class and
-    /// an octave counted from the root's octave. Step 0 is the first class in
-    /// at or above the root, so it is the root when the root is in. Steps go
-    /// up from there and on into the next octave, and a negative `n` counts
-    /// down. A class below the root is reached going round, so it is in the
-    /// octave above: in A minor, step 2 is C in octave 1. An octave here is
-    /// one period of the tuning. `None` when no class is in.
+    /// an octave counted from the root's octave. An octave here is one period
+    /// of the tuning. `None` when no class is in.
+    ///
+    /// Step 0 is the first class in at or below the root, going round, so it
+    /// is the root when the root is in. A class above the root reached that
+    /// way is in octave −1: with root C# and only F and G in, step 0 is the G
+    /// below. Steps go up from step 0 and on into the next octave, and a
+    /// negative `n` counts down: in A minor, step 2 is C in octave 1, and
+    /// step −1 is the G below A, in octave 0. Every step is a class that is
+    /// in, so a root that is not in has no step of its own. The scale and
+    /// tuning specification states the rule, so the modules that count scale
+    /// steps agree.
     #[inline]
     pub fn step(self, n: i32, count: usize) -> Option<(usize, i32)> {
         let scale = self.fit(count);
@@ -122,17 +128,22 @@ impl Scale {
         }
         let count = count.min(MAX_CLASSES);
         let root = scale.root();
+        // Step 0: the first class in at or below the root, going round.
+        let (first, first_octave) = (0..count)
+            .map(|offset| (root + count - offset) % count)
+            .find(|&class| scale.contains(class))
+            .map(|class| (class, if class > root { -1 } else { 0 }))?;
         let wanted = n.rem_euclid(notes);
-        let octave = n.div_euclid(notes);
+        let octave = n.div_euclid(notes).saturating_add(first_octave);
         let mut seen = 0;
         for offset in 0..count {
-            let class = (root + offset) % count;
+            let class = (first + offset) % count;
             if !scale.contains(class) {
                 continue;
             }
             if seen == wanted {
-                let wrapped = i32::from(class < root);
-                return Some((class, octave + wrapped));
+                let wrapped = i32::from(class < first);
+                return Some((class, octave.saturating_add(wrapped)));
             }
             seen += 1;
         }

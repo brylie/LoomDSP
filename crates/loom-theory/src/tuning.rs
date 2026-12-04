@@ -30,7 +30,8 @@ pub const OCTAVE_CENTS: f64 = 1_200.0;
 const CENTS_PER_PITCH: f64 = 12_000.0;
 
 /// The cents of a frequency ratio: `1200 × log2(ratio)`. A ratio of 2 is
-/// 1,200 cents, and 3/2 is about 701.955.
+/// 1,200 cents, and 3/2 is about 701.955. A ratio of 0 gives −infinity, and
+/// a ratio below 0, or NaN, gives NaN.
 #[inline]
 pub fn cents(ratio: f64) -> f64 {
     OCTAVE_CENTS * ratio.log2()
@@ -63,10 +64,16 @@ impl Tuning {
     pub const EQUAL_12: Tuning = Tuning::equal_unchecked(12, OCTAVE_CENTS);
 
     /// `divisions` equal steps of `period_cents`. `None` unless `divisions` is
-    /// 1 to 64 and the period is finite and above 0.
+    /// 1 to 64, the period is finite and above 0, and every class is finite:
+    /// a period near the largest `f64` would make the top class infinite.
     #[inline]
     pub const fn equal(divisions: u8, period_cents: f64) -> Option<Tuning> {
         if divisions == 0 || divisions as usize > MAX_CLASSES || !period_is_valid(period_cents) {
+            return None;
+        }
+        // The classes multiply before they divide, so the largest product
+        // must be finite too.
+        if !(period_cents * (divisions - 1) as f64).is_finite() {
             return None;
         }
         Some(Tuning::equal_unchecked(divisions, period_cents))

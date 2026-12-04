@@ -35,13 +35,49 @@ fn a_class_below_the_root_is_reached_going_round() {
     assert_eq!(step12(a_minor, -1), (7, 0));
 }
 
-/// With the root not in the scale, step 0 is the first class in above it.
+/// With the root not in the scale, step 0 is the first class in at or below
+/// it, going round; a class above the root reached that way is in octave −1.
 #[test]
-fn a_root_out_of_the_scale_starts_at_the_next_class_in() {
+fn a_root_out_of_the_scale_starts_at_the_class_in_below_it() {
     let scale = Scale::from_classes(1, &MAJOR);
-    assert_eq!(step12(scale, 0), (2, 0));
-    assert_eq!(step12(scale, 6), (0, 1));
-    assert_eq!(step12(scale, -1), (0, 0));
+    assert_eq!(step12(scale, 0), (0, 0));
+    assert_eq!(step12(scale, 1), (2, 0));
+    assert_eq!(step12(scale, 6), (11, 0));
+    assert_eq!(step12(scale, -1), (11, -1));
+
+    let high = Scale::from_classes(1, &[5, 7]);
+    assert_eq!(step12(high, 0), (7, -1));
+    assert_eq!(step12(high, 1), (5, 0));
+    assert_eq!(step12(high, 2), (7, 0));
+}
+
+/// Chord's examples in its specification (P2 modules, Resolving a chord,
+/// item 3): in C major, Bb with `scale3` counts from A, giving C and E above
+/// Bb, and C# with `scale7` counts from C, giving E, G, and B. A chord's
+/// root is the count's root, and the root keeps its own pitch.
+#[test]
+fn chord_roots_outside_the_scale_count_from_the_note_below() {
+    let from_b_flat = Scale::from_classes(10, &MAJOR);
+    let steps: Vec<_> = [0, 2, 4].map(|n| step12(from_b_flat, n)).to_vec();
+    assert_eq!(steps, [(9, 0), (0, 1), (4, 1)], "A, then C and E above Bb");
+
+    let from_c_sharp = Scale::from_classes(1, &MAJOR);
+    let steps: Vec<_> = [0, 2, 4, 6].map(|n| step12(from_c_sharp, n)).to_vec();
+    assert_eq!(steps, [(0, 0), (4, 0), (7, 0), (11, 0)], "C, then E, G, and B");
+}
+
+/// A step number from a huge cable value never overflows the octave.
+#[test]
+fn the_octave_saturates_at_the_ends_of_i32() {
+    let one_above_the_root = Scale::from_classes(1, &[7]);
+    assert_eq!(one_above_the_root.step(i32::MIN, 12), Some((7, i32::MIN)));
+    assert_eq!(one_above_the_root.step(i32::MAX, 12), Some((7, i32::MAX - 1)));
+    let c_major = Scale::from_classes(0, &MAJOR);
+    assert_eq!(
+        c_major.step(i32::MAX, 12).map(|(class, _)| class),
+        Some(MAJOR[(i32::MAX % 7) as usize])
+    );
+    assert!(c_major.step(i32::MIN, 12).is_some());
 }
 
 /// The bits from the tuning's count up are ignored, the root is held under
@@ -54,8 +90,8 @@ fn a_scale_fits_its_tuning() {
     assert_eq!(wide.notes(12), 2);
     assert_eq!(wide.fit(12).root(), 11);
     assert_eq!(wide.fit(12).bits(), 0b1001);
-    // In 12 classes, the root reads as 11, so step 0 goes round to class 0.
-    assert_eq!(wide.step(0, 12), Some((0, 1)));
+    // In 12 classes, the root reads as 11, so step 0 is class 3 below it.
+    assert_eq!(wide.step(0, 12), Some((3, 0)));
 
     assert_eq!(Scale::new(0, 0).step(0, 12), None);
     assert_eq!(Scale::from_classes(0, &[13]).step(0, 12), None);

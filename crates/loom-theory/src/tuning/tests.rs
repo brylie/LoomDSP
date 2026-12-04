@@ -20,6 +20,11 @@ fn equal_divisions_give_the_listed_cents() {
         }
         assert_eq!(tuning.pitch_of(0, 0), 0.0);
     }
+    // Values worked out apart from this code, with Python, as 1200 × k / n.
+    let nineteen = BuiltIn::Equal19.tuning();
+    assert!((nineteen.classes()[11] - 694.736_842_105_263_1).abs() < CENTS_TOLERANCE);
+    let fifty_three = BuiltIn::Equal53.tuning();
+    assert!((fifty_three.classes()[31] - 701.886_792_452_830_2).abs() < CENTS_TOLERANCE);
 }
 
 /// The equal divisions are 5, 7, 12, 17, 19, 22, 24, 31, 41, and 53, and the
@@ -147,6 +152,9 @@ fn equal_refuses_what_it_cannot_hold() {
     assert!(Tuning::equal(12, -1_200.0).is_none());
     assert!(Tuning::equal(12, f64::NAN).is_none());
     assert!(Tuning::equal(12, f64::INFINITY).is_none());
+    assert!(Tuning::equal(12, 1e308).is_none(), "the top class would be infinite");
+    assert!(Tuning::equal(12, f64::MAX).is_none());
+    assert_eq!(Tuning::equal(1, f64::MAX).unwrap().classes(), [0.0]);
     assert_eq!(Tuning::equal(1, 1_200.0).unwrap().count(), 1);
     assert_eq!(Tuning::equal(64, 1_200.0).unwrap().count(), 64);
 }

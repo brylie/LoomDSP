@@ -7,7 +7,7 @@ How a patch holds one tuning and a set of scales, how pitch modules follow them 
 - **Decision behind it:** [ADR-0033](../adr/0033-one-scale-and-tuning-per-patch.md) (one scale and tuning per patch). Settles OQ-22.
 - **Use case and requirements:** FR-LIB-29, FR-SIG-05, FR-LIB-19. Trait TR-08 (scale awareness).
 - **Builds on:** [Module data](module-data.md) (the scales are a pattern slot), [Panel widgets: step grid](panel-widgets.md#step-grid) (the keys layout), [Clock and transport](clock.md) (the same pattern of patch-wide state).
-- **Background:** an explainer on equal divisions and just intonation belongs in `docs/learn/` with the first build.
+- **Background:** an explainer on equal divisions and just intonation belongs in `docs/learn/` with the Scale and tuning module.
 - **Prior art:** the Scala tuning file format (`.scl`) is a published, plain-text format used by many tools. We read it; we do not copy any tool's behaviour or tuning list.
 - **Issues:** [#309](https://github.com/brylie/LoomDSP/issues/309). Users: [#308](https://github.com/brylie/LoomDSP/issues/308) (Pitch quantiser), [#307](https://github.com/brylie/LoomDSP/issues/307) (Multi-lane sequencer).
 - **Code:** the tunings and scales are plain values in `crates/loom-theory` ([ADR-0067](../adr/0067-music-theory-lives-in-loom-theory.md)): `tuning.rs` and `scale.rs`. The module and the carrier are not built yet.
@@ -64,7 +64,8 @@ How a patch holds one tuning and a set of scales, how pitch modules follow them 
 - The engine gives every module the active scale and the tuning through `ProcessContext`, as fixed-size tables (64 classes). No allocation on the audio thread (AGENTS.md rule 1).
 - A patch with no Scale and tuning module gives 12 equal divisions, every class in, root 0.
 - **The hidden cable.** The compiler orders every module that follows the patch scale after the Scale and tuning module, as if a cable joined them. *Why:* a key change must reach them on the same sample. A loop through that hidden cable is broken with a unit delay and reported, as any loop is ([ADR-0002](../adr/0002-graph-execution-and-feedback.md)).
-- **Scale awareness (TR-08).** A scale-aware module has a `scale` setting: 0 Patch (default) or 1 Own. Own uses a one-lane scale pattern and a `root` stored in the module, over the patch tuning. *Why the tuning is never the module's own:* every pitch module must agree on what a note is.
+- **Counting scale steps.** A scale's steps are its classes in order upward. Step 0 is the first class in the scale at or below the root, going round, so it is the root when the root is in; a class above the root reached that way is in the octave below. Every module that counts scale steps uses this one rule ([ADR-0067](../adr/0067-music-theory-lives-in-loom-theory.md)): the pitch quantiser, the sequencer's pitch lanes, and Chord, which counts from a chord root outside the scale the same way. *Why at or below:* it matches Chord's count from the nearest scale note below, and the quantiser's lower class on a tie.
+- **Scale awareness (TR-08). A scale-aware module has a `scale` setting: 0 Patch (default) or 1 Own. Own uses a one-lane scale pattern and a `root` stored in the module, over the patch tuning. *Why the tuning is never the module's own:* every pitch module must agree on what a note is.
 
 ## Rules
 
