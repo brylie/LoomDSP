@@ -74,7 +74,7 @@ impl fmt::Display for Refusal {
             Self::Smallest => "Already at its smallest size.",
             Self::OverlapInRows => "These would overlap. Align them one row at a time.",
             Self::OverlapInColumns => "These would overlap. Align them one column at a time.",
-            Self::NotEnoughRoom => "Not enough room to distribute. Make the panel larger or select fewer.",
+            Self::NotEnoughRoom => "Not enough room to distribute. Move the first and last apart, or select fewer.",
             Self::SelectItem => "Select an item",
             Self::SelectTwo => "Select two or more items",
             Self::SelectThree => "Select three or more items",

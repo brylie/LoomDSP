@@ -158,7 +158,7 @@ fn distribute_refuses() {
     let tight = knobs(&[(0, 0), (1, 10), (4, 20)]);
     assert_eq!(
         spread(&tight, &["a", "b", "c"]),
-        "Not enough room to distribute. Make the panel larger or select fewer."
+        "Not enough room to distribute. Move the first and last apart, or select fewer."
     );
     assert_eq!(spread(&tight, &["a", "b"]), "Select three or more items");
     let blocked = knobs(&[(0, 0), (4, 0), (20, 0), (10, 1)]);
