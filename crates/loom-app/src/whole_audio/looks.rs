@@ -19,6 +19,8 @@ pub(super) enum Turn {
     Now,
     /// Another one is first.
     Later,
+    /// Only looks that were dropped are in its way, and may never end.
+    Behind,
     /// Too many have not ended, or one hangs where this one would read.
     Never,
 }
@@ -69,15 +71,20 @@ impl Looks {
             return Turn::Never;
         }
         let goes_on = |look: &&Look| look.state != State::Hangs;
-        if self.running.iter().filter(goes_on).any(|look| look.folder == folder) {
-            return Turn::Later;
+        let wait_for = |look: &Look| match look.state {
+            State::Dropped => Turn::Behind,
+            State::Wanted | State::Hangs => Turn::Later,
+        };
+        if let Some(first) = self.running.iter().filter(goes_on).find(|look| look.folder == folder) {
+            return wait_for(first);
         }
         if self.running.len() < MOST {
             return Turn::Now;
         }
-        match !is_open && self.running.iter().any(|look| goes_on(&look)) {
-            true => Turn::Later,
-            false => Turn::Never,
+        let mut go_on = self.running.iter().filter(goes_on).map(wait_for);
+        match go_on.next() {
+            Some(first) if !is_open => go_on.find(|&turn| turn == Turn::Later).unwrap_or(first),
+            _ => Turn::Never,
         }
     }
 
@@ -120,6 +127,20 @@ impl Looks {
         self.set(State::Hangs, |look| {
             look.folder == folder && look.state == State::Dropped
         });
+    }
+
+    /// The time of an item or a part of `folder` that was [`Turn::Behind`] is over: the
+    /// dropped looks in its way did not stop.
+    pub(super) fn waited_behind(&mut self, folder: &Path) {
+        if self
+            .running
+            .iter()
+            .any(|look| look.folder == folder && look.state == State::Dropped)
+        {
+            self.waited_for(folder);
+        } else {
+            self.set(State::Hangs, |look| look.state == State::Dropped);
+        }
     }
 
     /// Stops the looks that `are_it`, which are `state` then.

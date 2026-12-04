@@ -32,9 +32,14 @@ fn ask(ui: &mut Ui, path: &Path) {
 
 /// Adds the item `Sampler`, which has audio of its own. Its look is held.
 fn add(ui: &mut Ui, dir: &TempDir) {
+    add_from(ui, dir);
+}
+
+/// Adds the item `Sampler` in `folder`.
+fn add_from(ui: &mut Ui, folder: &Path) {
     close_question(ui);
     let item = browser::LibraryItem {
-        path: dir.join("Sampler.ron"),
+        path: folder.join("Sampler.ron"),
         library: "Sampler.ron".to_string(),
         name: "Sampler".to_string(),
         roles: Vec::new(),
@@ -239,6 +244,70 @@ fn a_fifth_look_does_not_start() {
     ask(&mut ui, &songs[4]);
     assert!(ui.run_held_work(3));
     assert_eq!(opened(&ui), Some(&*songs[4]));
+    drop(held);
+}
+
+/// An item behind a dropped look that does not end is refused after 30 seconds, and the
+/// next from that folder at once. An item of another folder then goes in.
+#[test]
+fn an_item_behind_a_dropped_look_is_refused() {
+    let dir = library("look-behind");
+    let good = library("look-behind-good");
+    let mut ui = Ui::with_app(empty_app(&dir));
+    let held = hold_work();
+    add(&mut ui, &dir);
+    ui.app_mut().after_discard(AfterDiscard::New);
+    ui.deliver(AppMessage::Tick);
+    let empty = items(&ui);
+    add(&mut ui, &dir);
+    assert_eq!(held.len(), 1, "it waits for the dropped look");
+    ui.wake_after(Duration::from_secs(10));
+    add_from(&mut ui, &good);
+    assert!(ui.run_held_work(1));
+    ui.wake_after(Duration::from_millis(19_900));
+    assert_eq!(ui.app().checks.parts.len(), 2, "{}", status(&ui));
+    ui.wake_after(Duration::from_millis(200));
+    assert!(ui.app().checks.parts.is_empty());
+    assert_eq!(items(&ui), empty + 1, "the one of the other folder");
+    add(&mut ui, &dir);
+    assert_eq!(status(&ui), format!("\"Sampler\" was not added: {HANGS}"));
+    end_look(&mut ui);
+    add(&mut ui, &dir);
+    run_all(&mut ui);
+    assert_eq!(items(&ui), empty + 2, "{}", status(&ui));
+    drop(held);
+}
+
+/// The same when four dropped looks do not end, in four other folders. They are counted
+/// from when the item waits for nothing else.
+#[test]
+fn an_item_behind_four_dropped_looks_is_refused() {
+    let dir = library("look-behind-four");
+    let songs: Vec<PathBuf> = (0..4)
+        .map(|number| {
+            let folder = dir.join(format!("{number}"));
+            std::fs::create_dir(&folder).unwrap();
+            saved_song(&folder, "Own.ron")
+        })
+        .collect();
+    let mut ui = Ui::with_app(empty_app(&dir));
+    let held = hold_work();
+    for song in &songs {
+        ask(&mut ui, song);
+    }
+    add(&mut ui, &dir);
+    ui.wake_after(Duration::from_secs(20));
+    assert_eq!(held.len(), 4);
+    ui.app_mut().checks.drop_open(None);
+    ui.deliver(AppMessage::Tick);
+    ui.wake_after(Duration::from_millis(29_900));
+    assert_eq!(ui.app().checks.parts.len(), 1, "{}", status(&ui));
+    ui.wake_after(Duration::from_millis(200));
+    assert_eq!(status(&ui), format!("\"Sampler\" was not added: {HANGS}"));
+    assert!(ui.run_held_work(0));
+    add(&mut ui, &dir);
+    assert!(ui.run_held_work(3));
+    assert_eq!(items(&ui), 1, "{}", status(&ui));
     drop(held);
 }
 

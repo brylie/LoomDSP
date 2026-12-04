@@ -44,7 +44,7 @@ fn one_look_runs_in_a_folder() {
     assert_eq!(item(&looks, "a"), Turn::Later);
     looks.drop(first.id);
     assert!(first.stop.load(Ordering::Relaxed));
-    assert_eq!(open(&looks, "a"), Turn::Later);
+    assert_eq!(open(&looks, "a"), Turn::Behind);
     looks.ended(first.id);
     assert_eq!(open(&looks, "a"), Turn::Now);
 }
@@ -85,7 +85,7 @@ fn a_dropped_look_that_does_not_end_hangs() {
     let dropped = start(&mut looks, "a");
     let wanted = start(&mut looks, "b");
     looks.drop(dropped.id);
-    assert_eq!(open(&looks, "a"), Turn::Later);
+    assert_eq!(open(&looks, "a"), Turn::Behind);
     looks.waited_for(Path::new("a"));
     assert_eq!(open(&looks, "a"), Turn::Never);
     // Not one that something still waits for.
@@ -105,4 +105,23 @@ fn an_item_waits_for_a_look_that_goes_on() {
         looks.time_over(look.id);
     }
     assert_eq!(item(&looks, "e"), Turn::Never, "all of them hang");
+}
+
+/// An item that only dropped looks are in the way of has a time. After it, those looks
+/// hang: the one in its folder, and else all of them when four run.
+#[test]
+fn dropped_looks_do_not_hold_an_item_for_ever() {
+    let mut looks = Looks::default();
+    let running: Vec<Started> = ["a", "b", "c", "d"].map(|folder| start(&mut looks, folder)).into();
+    for look in &running {
+        assert_eq!(item(&looks, "e"), Turn::Later);
+        looks.drop(look.id);
+    }
+    assert_eq!((item(&looks, "a"), item(&looks, "e")), (Turn::Behind, Turn::Behind));
+    looks.waited_behind(Path::new("a"));
+    assert_eq!((item(&looks, "a"), item(&looks, "b")), (Turn::Never, Turn::Behind));
+    looks.waited_behind(Path::new("e"));
+    assert_eq!((item(&looks, "b"), item(&looks, "e")), (Turn::Never, Turn::Never));
+    looks.ended(running[0].id);
+    assert_eq!((item(&looks, "b"), item(&looks, "e")), (Turn::Never, Turn::Now));
 }

@@ -134,6 +134,8 @@ enum Stage {
         read: Box<ReadFile>,
         named: Arc<Named>,
         running: Option<u64>,
+        /// Whether only dropped looks are in its way, which may never end.
+        behind: bool,
     },
     /// Its audio was looked at.
     Looked(Box<Looked>, Option<recovery::Stamp>),
@@ -157,7 +159,9 @@ impl Waiting {
     /// Whether its time runs.
     fn is_timed(&self) -> bool {
         match &self.stage {
-            Stage::Look { running, .. } => running.is_some() || matches!(self.request, Request::Open { .. }),
+            Stage::Look { running, behind, .. } => {
+                running.is_some() || *behind || matches!(self.request, Request::Open { .. })
+            }
             Stage::Check { ready, .. } => !ready,
             Stage::Looked(..) | Stage::Refused(_) => false,
         }
@@ -175,6 +179,15 @@ impl Waiting {
     /// Its time is over.
     fn time_over(&mut self, looks: &mut Looks) {
         match &mut self.stage {
+            // One that waited for its turn may be refused then, or have it.
+            Stage::Look {
+                running: None,
+                behind: behind @ true,
+                ..
+            } if !matches!(self.request, Request::Open { .. }) => {
+                looks.waited_behind(self.request.folder());
+                *behind = false;
+            }
             Stage::Look { running, .. } => {
                 match running {
                     Some(id) => looks.time_over(*id),
@@ -414,6 +427,7 @@ impl App {
                 named: Arc::new(read.patch.named()),
                 read,
                 running: None,
+                behind: false,
             },
             edits: self.edits_now(),
             saves: self.checks.saves,
@@ -439,14 +453,23 @@ impl App {
         for waiting in open.iter_mut().chain(parts) {
             let is_open = matches!(waiting.request, Request::Open { .. });
             let folder = waiting.request.folder().to_path_buf();
-            let Stage::Look { named, running, .. } = &mut waiting.stage else {
+            let Stage::Look {
+                named, running, behind, ..
+            } = &mut waiting.stage
+            else {
                 continue;
             };
             if running.is_some() {
                 continue;
             }
-            match looks.turn(&folder, named, is_open) {
-                Turn::Later => {}
+            let turn = looks.turn(&folder, named, is_open);
+            // The time of an open runs since it was asked for.
+            if turn == Turn::Behind && !*behind && !is_open {
+                waiting.since = now;
+            }
+            *behind = turn == Turn::Behind;
+            match turn {
+                Turn::Later | Turn::Behind => {}
                 Turn::Never => waiting.stage = Stage::Refused(HANGS),
                 Turn::Now => {
                     let started = looks.start(&folder, named);
