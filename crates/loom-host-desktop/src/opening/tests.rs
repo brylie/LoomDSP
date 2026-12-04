@@ -117,10 +117,10 @@ impl Home {
     }
 }
 
-/// The limits of every patch, but for the length.
-fn longest(frames: usize) -> Limits {
+/// The limits of every patch, but with memory for this many frames of mono audio.
+fn holding(frames: usize) -> Limits {
     Limits {
-        micros: frames as u64 * 125,
+        originals: frames as u64 * 4,
         ..Limits::PATCH
     }
 }
@@ -158,7 +158,6 @@ fn a_file_counts_for_each_place() {
     let count = amounts(home.read().look_now().decide(&registry(), RATE));
     let memory = 2 * FULL as u64 * 4;
     assert_eq!((count.files, count.originals, count.places), (2 * size, memory, 2));
-    assert_eq!(count.micros, 2 * FULL as u64 * 125);
 }
 
 /// A patch at each limit opens, and one past it does not. There is nothing to ask.
@@ -171,8 +170,7 @@ fn a_hard_limit_has_no_question() {
         let decided = home.limited(limits).look_now().decide(&registry(), RATE);
         decided.map(drop)
     };
-    assert_eq!(decide(longest(FULL)), Ok(()));
-    assert_eq!(decide(longest(FULL - 1)), Err(Limit::Length));
+    assert_eq!(decide(holding(FULL)), Ok(()));
     let of = |files, originals, places| Limits {
         files,
         originals,
@@ -261,7 +259,6 @@ fn a_linked_item_counts_as_the_larger() {
         let copy = home.item("Choir", own, stored);
         home.linked(&[("Choir", copy)]);
         let count = amounts(home.read().look_now().decide(&registry(), RATE));
-        assert_eq!(count.micros, 1_000_000);
         assert_eq!(count.originals, 32_000);
         assert_eq!(count.files, flac(8_000).len() as u64);
         assert_eq!(count.places, 1);
@@ -289,12 +286,12 @@ fn an_item_that_grew_keeps_the_stored_copy() {
         told.to_string(),
         "\"Bass\" in the library now has too much audio for this patch, so the patch keeps its own copy."
     );
-    assert_eq!(open(longest(20_000)), (vec![10_000, 10_000], 0));
-    assert_eq!(open(longest(19_999)), (vec![10_000, 4_000], 1));
-    assert_eq!(open(longest(8_000)), (vec![4_000, 4_000], 2));
+    assert_eq!(open(holding(20_000)), (vec![10_000, 10_000], 0));
+    assert_eq!(open(holding(19_999)), (vec![10_000, 4_000], 1));
+    assert_eq!(open(holding(8_000)), (vec![4_000, 4_000], 2));
     // The stored copies alone are past it.
-    let decided = home.limited(longest(7_999)).look_now().decide(&registry(), RATE);
-    assert_eq!(decided.map(drop), Err(Limit::Length));
+    let decided = home.limited(holding(7_999)).look_now().decide(&registry(), RATE);
+    assert_eq!(decided.map(drop), Err(Limit::Memory));
 }
 
 /// An item whose audio is not whole is not taken. The check runs once, on what was
@@ -347,7 +344,7 @@ fn a_mix_opens_with_what_has_room() {
     };
     let after = |damaged: &str| {
         let opening = home.limited(limits).look_now().decide(&registry(), 16_000.0).unwrap();
-        assert_eq!(opening.amounts.micros, 20_000 * 125);
+        assert_eq!(opening.amounts.originals, 20_000 * 4);
         let found = WholeAudio::default();
         fs::rename(home.path(damaged), home.path("away.flac")).unwrap();
         let check = AudioCheck::filling(found.clone(), || false);
@@ -399,17 +396,17 @@ fn a_nested_copy_that_two_use_counts_never_too_little() {
     );
     home.patch("Song.ron", &text);
     let count = amounts(home.read().look_now().decide(&registry(), RATE));
-    assert_eq!((count.micros, count.places), (18_000 * 125, 3));
+    assert_eq!((count.originals, count.places), (18_000 * 4, 3));
     let opening = home.read().look_now().open_now(&registry(), RATE).unwrap();
     assert_eq!(played(opening, RATE).0, [6_000, 6_000]);
 
     // One is taken. The other keeps the stored copy, with what is nested in it.
-    let opening = home.limited(longest(12_000)).look_now().open_now(&registry(), RATE);
+    let opening = home.limited(holding(12_000)).look_now().open_now(&registry(), RATE);
     let (frames, texts) = played(opening.unwrap(), RATE);
     assert_eq!(frames, [6_000, 6_000]);
     assert!(texts.iter().any(|text| text.contains("too much audio")), "{texts:?}");
     // With none of them it is as it was written, with one sub-patch in two tiles.
-    let opening = home.limited(longest(6_000)).look_now().open_now(&registry(), RATE);
+    let opening = home.limited(holding(6_000)).look_now().open_now(&registry(), RATE);
     let config = EngineConfig::with_sample_rate(RATE);
     let refused = opening.unwrap().prepare(registry(), config).map(drop);
     assert!(refused.unwrap_err().to_string().contains("shared"));
@@ -425,22 +422,22 @@ fn a_check_counts_again() {
     home.linked(&[("Alto", alto), ("Bass", bass)]);
     let after = |damaged: &str| {
         let opening = home
-            .limited(longest(17_000))
+            .limited(holding(17_000))
             .look_now()
             .decide(&registry(), RATE)
             .unwrap();
-        assert_eq!(opening.amounts.micros, 14_000 * 125);
+        assert_eq!(opening.amounts.originals, 14_000 * 4);
         let found = WholeAudio::default();
         fs::rename(home.path(damaged), home.path("away.flac")).unwrap();
         opening
             .check()
             .run(AudioCheck::filling(found.clone(), || false), &registry());
         fs::rename(home.path("away.flac"), home.path(damaged)).unwrap();
-        amounts(opening.again(&registry(), RATE, Some(found))).micros
+        amounts(opening.again(&registry(), RATE, Some(found))).originals
     };
     // Without the first item there is room for the second, which is larger.
-    assert_eq!(after("lib/Alto.audio/a.flac"), 16_000 * 125);
-    assert_eq!(after("lib/Bass.audio/a.flac"), 14_000 * 125);
+    assert_eq!(after("lib/Alto.audio/a.flac"), 16_000 * 4);
+    assert_eq!(after("lib/Bass.audio/a.flac"), 14_000 * 4);
 }
 
 /// What is added counts with the patch it goes into. All that it would convert counts,
@@ -452,26 +449,26 @@ fn what_is_added_counts_whole() {
     home.linked(&[("Choir", copy)]);
     let limits = Limits {
         converted: 1,
-        ..longest(12_000)
+        ..holding(12_000)
     };
     let looked = home.limited(limits).look_now();
     let empty = Amounts::default();
     let added = looked.added(&registry(), 16_000.0, empty, None);
     assert!(added.needs_check && added.notes.is_empty());
-    assert_eq!(added.amounts.micros, 1_000_000);
+    assert_eq!(added.amounts.originals, 32_000);
     assert_eq!(added.amounts.converted, 16_000 * 4);
     assert!(!added.looks.is_empty());
     // Beside a patch that has little room left, the stored copy comes.
     let beside = Amounts {
-        micros: 6_000 * 125,
+        originals: 6_000 * 4,
         ..empty
     };
     let added = looked.added(&registry(), 16_000.0, beside, None);
-    assert_eq!(added.amounts.micros, 500_000);
+    assert_eq!(added.amounts.originals, 16_000);
     assert_eq!(added.notes.len(), 1);
     // So it does when the check found nothing whole.
     let added = looked.added(&registry(), 16_000.0, empty, Some(&WholeAudio::default()));
-    assert_eq!((added.amounts.micros, added.needs_check), (500_000, false));
+    assert_eq!((added.amounts.originals, added.needs_check), (16_000, false));
     assert_eq!(added.patch.subpatches.len(), 1);
 }
 

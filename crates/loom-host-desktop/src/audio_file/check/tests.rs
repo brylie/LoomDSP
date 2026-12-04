@@ -1,5 +1,5 @@
 use super::*;
-use crate::audio_file::FILES;
+use crate::audio_file::{FILES, ORIGINALS};
 use loom_codecs::flac::{Format, Writer};
 use loom_test::TempDir;
 use std::cell::Cell;
@@ -96,22 +96,29 @@ fn only_a_whole_file_has_audio() {
     assert!(!check.is_whole(folder(&good).path(), "../a.flac"));
 }
 
-/// A file that states more than the 30 minutes a patch holds, at its own rate, or
-/// more than its bytes can hold, is refused before any of its frames is read.
+/// A file that states more audio than fits in memory, or more than its bytes can
+/// hold, is refused before any of its frames is read. There is no limit on length:
+/// the memory for originals refuses a small file that states hours.
 #[test]
 fn a_claim_past_the_room_is_not_read() {
-    // As many bytes as a patch can hold.
-    let size = FILES;
-    let just_the_start = |claim: u64, size: u64, refused: LoadError| {
+    let just_the_start = |claim: u64, size: Option<u64>, refused: LoadError| {
         let file = claiming(flac(8_000, 40_000), claim);
+        let size = size.unwrap_or(file.len() as u64);
         let (found, read) = check(&mut AudioCheck::default(), file.clone(), size);
         assert_eq!(found, Err(refused));
-        assert!(read <= 8_192 + 4 && file.len() > 60_000, "{read} bytes");
+        assert!(
+            read <= 8_192 + 4 && (60_000..100_000).contains(&file.len()),
+            "{read} bytes"
+        );
     };
-    just_the_start((1 << 36) - 1, size, LoadError::NoRoom(Limit::Length));
-    just_the_start(1_801 * 8_000, size, LoadError::NoRoom(Limit::Length));
-    just_the_start((1 << 36) - 1, 4_000, LoadError::Incomplete);
-    // At a high rate 30 minutes are more than fits in memory.
+    // A file of less than 100 kB that states almost 9 hours of mono at 8 kHz: one
+    // frame more than the memory for originals holds.
+    let hours = ORIGINALS / 4 + 1;
+    assert!(hours / 8_000 > 8 * 3_600);
+    just_the_start(hours, None, LoadError::NoRoom(Limit::Memory));
+    just_the_start((1 << 36) - 1, Some(4_000), LoadError::Incomplete);
+    // At a high rate, less than an hour is more than fits in memory.
+    let size = FILES;
     let file = claiming(flac(384_000, 40_000), 1_700 * 384_000);
     let (found, read) = check(&mut AudioCheck::default(), file, size);
     assert_eq!(found, Err(LoadError::NoRoom(Limit::Memory)));
@@ -126,14 +133,11 @@ fn a_claim_past_the_room_is_not_read() {
 fn the_files_share_one_room() {
     let file = flac(8_000, 8_000);
     let size = file.len() as u64;
-    let mut seconds = AudioCheck::default();
-    seconds.room.micros = 2_500_000;
     let mut memory = AudioCheck::default();
     memory.room.originals = 2 * 8_000 * 4 + 1;
     let mut bytes = AudioCheck::default();
     bytes.room.files = 2 * size + 1;
     for (room, refused) in [
-        (&mut seconds, LoadError::NoRoom(Limit::Length)),
         (&mut memory, LoadError::NoRoom(Limit::Memory)),
         (&mut bytes, LoadError::NoRoom(Limit::Files)),
     ] {
@@ -147,7 +151,7 @@ fn the_files_share_one_room() {
 fn a_file_is_read_once() {
     let dir = folder(&flac(8_000, 8_000));
     let mut check = AudioCheck::default();
-    check.room.micros = 1_000_000;
+    check.room.originals = 8_000 * 4;
     assert!(check.is_whole(dir.path(), "Song.audio/a.flac"));
     // It would be found missing if it were looked for again.
     fs::remove_file(dir.path().join("Song.audio/a.flac")).unwrap();

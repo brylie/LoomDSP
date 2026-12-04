@@ -379,12 +379,12 @@ fn too_much_audio_is_refused_after_the_look() {
     let own = saved_song(&dir, "Own.ron");
     let mut app = empty_app(&dir);
     edit(&mut app);
-    app.session.audio.store.limits.micros = 1_000_000;
+    app.session.audio.store.limits.originals = 1;
     let before = app.current_patch();
     app.open_path(&own);
     let _ = app.send(AppMessage::Tick);
-    let length = loom_host_desktop::audio_file::Limit::Length.of_opened();
-    let said = format!("Could not open \"Own.ron\": {length}. The current patch is unchanged.");
+    let memory = loom_host_desktop::audio_file::Limit::Memory.of_opened();
+    let said = format!("Could not open \"Own.ron\": {memory}. The current patch is unchanged.");
     assert_eq!(app.alerts.status(), said);
     let asked = app.overlays.question.as_ref().unwrap();
     assert_eq!(asked.answers(), [Answer::Ok], "unsaved changes are not asked about");
@@ -395,7 +395,7 @@ fn too_much_audio_is_refused_after_the_look() {
     assert_eq!(items(&ui), 0);
     let said = format!(
         "Cannot insert Sampler: {}",
-        loom_host_desktop::audio_file::Limit::Length
+        loom_host_desktop::audio_file::Limit::Memory
     );
     assert_eq!(status(&ui), said);
 }

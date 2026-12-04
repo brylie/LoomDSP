@@ -193,7 +193,7 @@ When a jump of the phase counts as a step or as a jump, where play starts, how n
 
 - Files are FLAC, mono or stereo as the slot holds, **at the audio's own sample rate**: the rate of the file it was loaded from. They have 16 bits when those hold every sample, and 24 when not. *Why:* a save loses nothing, whatever rate the engine runs at, the files are small, and most audio programs read them.
 - **Audio is encoded once, when it is loaded,** off the UI thread. The encoded bytes stay in memory until a save of the patch to its own file has written them, or the audio is gone. A save to the library and a recovery copy write them too, and let none go. The app keeps them beside the audio, for the patch, the history, the last copy, and the [recovery copy](autosave.md#audio-in-the-recovery-copy) together. *Why:* to encode 1 GB of audio takes about 10 seconds, and a save must not stop the window that long. [The scale](#bits-and-scale) stands in the patch.
-- **A save that has to write audio works off the UI thread** ([a save that waits](#a-save-that-waits)). One whose audio is all in the patch's own folder writes at once. *Why:* on a slow disk, 64 MB takes 3 seconds to write.
+- **A save that has to write audio works off the UI thread** ([a save that waits](#a-save-that-waits)). One whose audio is all in the patch's own folder writes at once. *Why:* on a slow disk, 10 MB takes half a second to write.
 - **Encoded bytes count with their audio** in the 256 MB of the [history](undo.md#memory) and of the [last copy](clipboard.md#audio).
 - **Save** writes every buffer that is not yet in the patch's own folder, and leaves the rest. So the first save of a renamed or copied patch gives it a folder of its own.
 - The order is: new audio, the patch, then the files the patch no longer uses are deleted. Every file is written under a temporary name, then renamed. A save waits until the new audio is on the disk before it writes the patch, and until the patch is before it deletes anything, so a power cut never leaves a patch without its audio. A disk that has no such wait, as some network ones, gives no such promise. A save that fails deletes the audio it wrote, and the earlier patch still has its audio.
@@ -202,7 +202,7 @@ When a jump of the phase counts as a step or as a jump, where play starts, how n
 - **Save As** writes a new folder for the new name. The old folder is left as it was.
 - **A link or another file in the folder's place** refuses the save before anything is written. The folder is checked by its path: before each file is made, when all are made, and before files are deleted. So a program that swaps the folder for a link between a check and what follows it sends those files elsewhere. *Why that is enough:* it needs the right to write beside the patch, and can then replace the audio anyway.
 - **A missing file** keeps its name in the patch. *Why:* a file that was only moved can be put back.
-- **A file that is there but cannot be read** stays where it is when the patch is saved in its place. When the patch goes to another folder, the file is copied byte for byte under a new name, up to the [limit of files](#limits) for one save. Each save counts from zero. When it cannot be copied, the patch keeps the name, and the status bar says which and why: `saved /home/ana/Copy.ron. "Song.audio/a.flac" was not copied: it is larger than 64 MB`. The other reasons are `this save would copy more than 64 MB`, `this version cannot rename it` (it is in text this build does not know), and why the file could not be read or the copy could not be written. This holds for unknown modules, unknown slots, and held parts too.
+- **A file that is there but cannot be read** stays where it is when the patch is saved in its place. When the patch goes to another folder, the file is copied byte for byte under a new name, up to the [limit of files](#limits) for one save. Each save counts from zero. When it cannot be copied, the patch keeps the name, and the status bar says which and why: `saved /home/ana/Copy.ron. "Song.audio/a.flac" was not copied: it is larger than 10 MB`. The other reasons are `this save would copy more than 10 MB`, `this version cannot rename it` (it is in text this build does not know), and why the file could not be read or the copy could not be written. This holds for unknown modules, unknown slots, and held parts too.
 - **A crash during a save** may leave audio files that no patch names, and a hidden file whose name is `.`, 16 hexadecimal digits, and `.tmp`. The patch's own temporary file, such as `.Song.ron.<number>.tmp`, may remain too. They are never deleted. *Why:* the next session did not write them and cannot tell them from the player's.
 - **A copy of a patch file, made in the file manager,** shares the first one's folder until its first save.
 - **A recovery copy** has the same folder beside it ([autosave](autosave.md#audio-in-the-recovery-copy)).
@@ -246,24 +246,24 @@ A save waits when it has to write an audio file. That is so after a load, for a 
 
 | Amount | Limit |
 |---|---|
-| Audio files of one patch | 64 MB |
+| Audio files of one patch | 10 MB |
 | Memory for originals | 1 GB |
 | Memory for converted audio, at the engine's rate | 1 GB. Audio that does not fit is [silent](#another-sample-rate) |
-| Length of all audio | 30 minutes |
 | Places with audio | 4,096 |
 
 - **This table is the one place that gives these numbers.** Each is one constant in the code (`audio_file/limits.rs` in `loom-host-desktop`), which the words and the tests use. Elsewhere, this specification names a limit, and numbers appear only inside example messages. *Why:* a limit can change in one small commit.
 - **The app never makes a patch past a limit.** Every way that audio comes in is counted before the patch changes, and refused when it would go past a limit ([adding past a limit](#adding-past-a-limit)). There is no question and no override. *Why:* a patch that the app makes must open on every computer. Settled with the maintainer on 2026-12-04.
 - **A patch file past a limit** was made outside the app, by hand or by another program. It is refused when it opens, as a safety net ([before a patch opens](#before-a-patch-opens)).
 - **Every patch within the limits opens,** on every computer and at every rate. Converted audio is the one amount that depends on the computer, as the engine runs at the rate of the audio device. Past its limit, audio is silent, and the status bar names the silent sounds. *Why not refused:* the same patch is valid on the next computer.
-- **Every patch within the limits plays whole** when its files and the engine are at 48 kHz or less. That is the highest common rate at which the length limit, in stereo, fits each memory limit. The constant `WHOLE_RATE` holds it, and a test checks it against the other limits.
+- **Every patch within the limits plays whole** when the engine runs at the rate of its audio or lower. Then the converted audio takes no more memory than the originals, and its limit is at least as large as theirs. A check when the code is built holds that. When the engine runs faster than the audio, the converted audio can pass its own limit. Then the sounds that do not fit are silent, and the status bar names them.
+- **There is no limit on length.** *Why:* length is not what runs out. A minute of stereo at 192 kHz takes four times the memory of a minute at 48 kHz, so the limits count memory. A small file that says it holds hours is refused by the memory for originals, before any of it is decoded.
 - **MB and GB** are 1,000,000 and 1,000,000,000 bytes for all audio: here, in the history, in the last copy, and for one file. The 64 MB of a patch's text and the 4 MB of data this version does not know are no audio, and count 1,048,576 bytes for each MB.
-- **An amount that the player reads** is rounded up to a whole MB, or to 0.1 GB from 1 GB. Memory is rounded up to ten MB, or to 0.1 GB from 1 GB, and says `about`. *Why up:* 64.2 MB must not read as 64 MB beside `A patch can hold 64 MB of audio`.
+- **An amount that the player reads** is rounded up to a whole MB, or to 0.1 GB from 1 GB. Memory is rounded up to ten MB, or to 0.1 GB from 1 GB, and says `about`. *Why up:* 10.2 MB must not read as 10 MB beside `A patch can hold 10 MB of audio`.
 - **Undo and redo leave out audio that does not fit.** One that would leave more than a limit, and more than there is now, brings back everything but the [audio that does not fit](undo.md#audio-that-does-not-fit). They are refused only when a step that names files, and holds no audio, would go past a limit: `Cannot undo delete Wavetable: ...` ([undo.md](undo.md#audio-that-does-not-fit)). *Why:* an undo mostly goes back to a patch that was within the limits. But it may not, when other audio was dropped for [memory](undo.md#memory) or a file took the room meanwhile.
 - **A patch that is already past a limit** can still take changes that do not make it grow past that limit. Only a change that adds to an amount that is past its limit is refused. *Why:* such a patch can only come from outside the app, and the player must still be able to remove audio from it.
 - **When the engine's rate rises while a patch is open,** audio that no longer fits is [silent](#another-sample-rate).
 - Audio that had no room is tried again once other audio leaves the patch. A second failure of the same audio is not said again.
-- **A save refuses audio in one case.** Audio that was counted by a file has to be encoded again, as another program changed or deleted that file or the slot keeps a part of it, and the new file is larger. When the patch's files are then past their limit: `Could not save "Song.ron": its audio files would be larger than 64 MB. Your changes are not saved. Remove some audio, then save again.` *Why:* what is saved must open again. Autosave goes on, so the recovery copy keeps the work in the same session. It [does without](autosave.md#audio-in-the-recovery-copy) audio that goes past the limit. A save never checks length or memory, as writing a file changes neither.
+- **A save refuses audio in one case.** Audio that was counted by a file has to be encoded again, as another program changed or deleted that file or the slot keeps a part of it, and the new file is larger. When the patch's files are then past their limit: `Could not save "Song.ron": its audio files would be larger than 10 MB. Your changes are not saved. Remove some audio, then save again.` *Why:* what is saved must open again. Autosave goes on, so the recovery copy keeps the work in the same session. It [does without](autosave.md#audio-in-the-recovery-copy) audio that goes past the limit. A save never checks memory, as writing a file does not change it.
 
 | Limit of one file or slot | Value | What happens past it |
 |---|---|---|
@@ -271,20 +271,19 @@ A save waits when it has to write an audio file. That is so after a load, for a 
 | Memory for one file as it is read | 512 MB | The start is kept, as above |
 | Size of one file | The limit of a patch's files | A patch cannot hold it |
 
-The length of one slot is a separate limit from the length of all of a patch's audio. A module declares its slot's length, up to 30 minutes (`MAX_BUFFER_SECONDS` in `loom-core`). A slot can be declared longer than a patch may hold, and then the patch limit is reached first.
+The length of one slot is its own limit. A module declares its slot's length, up to 30 minutes (`MAX_BUFFER_SECONDS` in `loom-core`). A patch has no limit on the length of all its audio: the memory limits count it.
 
 The words past a limit:
 
 | Opening: `Could not open "Song.ron":` and then | Adding: `Could not load "choir.wav":` and then |
 |---|---|
-| `it holds more than 64 MB of audio` | `the patch would hold more than 64 MB of audio` |
+| `it holds more than 10 MB of audio` | `the patch would hold more than 10 MB of audio` |
 | `its audio needs more than 1 GB of memory` | `the patch's audio would need more than 1 GB of memory` |
-| `it holds more than 30 minutes of audio` | `the patch would hold more than 30 minutes of audio` |
 | `it has audio in more than 4,096 places` | `the patch would have audio in more than 4,096 places` |
 | | `the patch's audio would need more than 1 GB of memory at 192 kHz. Choose a lower sample rate in Preferences` |
 
 - **Each line for opening** goes on with `, which this app never makes. The current patch is unchanged.` *Why:* the player learns that the file came from somewhere else.
-- **A file that the player loads** and that goes past the limit of files has its own words, as it is counted once it is encoded: `Could not load "choir.wav": as a patch file it is 70 MB, and the patch has room for 52 MB more. A patch can hold 64 MB of audio.` ([adding past a limit](#adding-past-a-limit)).
+- **A file that the player loads** and that goes past the limit of files has its own words, as it is counted once it is encoded: `Could not load "choir.wav": as a patch file it is 7 MB, and the patch has room for 5 MB more. A patch can hold 10 MB of audio.` ([adding past a limit](#adding-past-a-limit)).
 - A paste, a duplicate, a library item, a library part, and **Add member** of a layer or a select have the words for adding, after the start they have for any refusal: `Cannot paste: ...`, `Cannot add member: ...`. [Undo](undo.md#audio-that-does-not-fit) puts them in brackets.
 - *Why a load can be refused for the rate and a patch cannot:* the player who loads a file still has the old audio, and can choose. A shared patch must not open or fail by the sound card.
 
@@ -299,7 +298,6 @@ One piece of code counts, for a patch that opens, for what is added, and for the
   3. 3 bytes for each sample, 0.5% more, and 1,000 bytes.
 
   *Why these numbers:* the writer never makes a block longer than the plain samples ([audio codecs](audio-codecs.md)), at most 3 bytes each. In blocks of 4,096 samples, the rest is less than 0.2%, and the start of the file less than 1,000 bytes. A test holds it. *Why a save does not change the count:* it writes the bytes that were counted, or fewer than in 3.
-- **Length** counts once for each place too. It is what the slot keeps of the file, at the file's rate, so the engine's rate does not change it. Stereo counts once. Each length is rounded down to a whole microsecond, and these are added. *Why:* 30 minutes fit exactly, and one frame more does not.
 - **Memory** counts once for each place, also where places share it. It is the frames and channels that the slot keeps, with 4 bytes for each sample: once for the original, and once for what the engine plays, when that is not the same. What the engine plays has as many frames as the converter makes, so never fewer than are reserved. Audio that will be silent at this rate counts for its original only. *Why also where it is shared:* a save gives each place its own file, and two files share no memory when the patch opens again.
 - **Room for converted audio** goes first to the places whose audio is converted for this rate already, and then to the others. That is what plays now, and what a held part has ready to play. Each go in the order of the places, which is the order in which the patch lists its modules. A place that does not fit gets none, and takes no room, so a later and smaller one can still fit. **What plays keeps its room:** nothing falls silent because of an undo, a group, or an added sound. When a patch opens, nothing plays yet, so the order alone decides, and another sound can be the silent one. *Why:* the app is for the stage. A file counts as silent once, when any place of it is silent.
 - **Adding is refused** when what is added gets no room, or when it would take the room of audio that has room.
@@ -409,7 +407,7 @@ Every way that audio comes in is counted before the patch changes. When the patc
 | A restore | As [opening](#before-a-patch-opens) |
 | A higher rate of the engine | Not refused: audio that does not fit is [silent](#another-sample-rate) |
 
-- **A file that the player loads** is counted as a patch file, once it is encoded, as the limit counts the files that a save writes. *Why not its size on disk:* a WAV file is often about half its size once encoded as FLAC, so its size on disk cannot tell. The words name the room that is left, counted as the limit is: `Could not load "choir.wav": as a patch file it is 70 MB, and the patch has room for 52 MB more. A patch can hold 64 MB of audio.` Encoding stops as soon as the file is larger than that room, so a large file is never encoded whole only to be refused. Its size is then not known, and the words say `as a patch file it is more than 52 MB`. A file that goes past another limit has the words for adding in [the table](#limits).
+- **A file that the player loads** is counted as a patch file, once it is encoded, as the limit counts the files that a save writes. *Why not its size on disk:* a WAV file is often about half its size once encoded as FLAC, so its size on disk cannot tell. The words name the room that is left, counted as the limit is: `Could not load "choir.wav": as a patch file it is 7 MB, and the patch has room for 5 MB more. A patch can hold 10 MB of audio.` Encoding stops as soon as the file is larger than that room, so a large file is never encoded whole only to be refused. Its size is then not known, and the words say `as a patch file it is more than 5 MB`. A file that goes past another limit has the words for adding in [the table](#limits).
 - **Recording** ([#311](https://github.com/brylie/LoomDSP/issues/311), not built yet) sets the memory of what it records before it starts. That counts as added audio, so a recording never grows past a limit.
 - **Patch info** shows the size of the audio files ([patch metadata](patch-metadata.md#patch-info)).
 - **Larger audio** than a patch can hold is for the File streamer (MT-SAMPLE-08 in the [catalogue](../product/module-catalogue.md)), which plays from disk.
@@ -561,7 +559,7 @@ Audio from files:
 - [x] A name that could reach another folder is dropped with a message, and data this build does not know is written back unchanged, up to its limits (`loom-patch`, `data/tests.rs`).
 - [x] A file is read only from its folder, never through a link, and never from something that is no file (`a_named_file_stays_in_its_folder`).
 - [x] Samples that are not a number or are infinite become 0, on load and after resampling (`no_sample_is_unsafe`, and `data/buffer/tests.rs` in `loom-core`).
-- [x] A patch holds 30 minutes and 1 GB, and what it saves opens whole (`a_full_patch_refuses_audio`, `a_full_patch_refuses_more_audio`, `a_full_patch_comes_back_whole`, `a_patch_saved_at_its_limit_opens_whole`), also after undo and redo (`a_step_never_fills_the_patch_past_its_limit`, `a_step_brings_back_the_audio_that_fits`).
+- [x] A patch holds 10 MB of files and 1 GB of originals, and what it saves opens whole (`a_full_patch_refuses_audio`, `a_full_patch_refuses_more_audio`, `a_full_patch_comes_back_whole`, `a_patch_saved_at_its_limit_opens_whole`), also after undo and redo (`a_step_never_fills_the_patch_past_its_limit`, `a_step_brings_back_the_audio_that_fits`).
 - [x] Loading a file is one undo step; undo restores the earlier audio (`audio_data/tests.rs`: `a_load_is_one_step`).
 - [x] Another engine rate converts from the original, and back to the first rate gives the same samples (`audio_data/tests/rate.rs`).
 - [x] Undo memory for audio stays under 256 MB, and dropped steps say so (`audio_data/tests/undo.rs`).
@@ -605,7 +603,7 @@ Saving without stopping the window:
 
 Sizes and opening. Limits are values that a test makes small, also for the allocator:
 
-- [x] Each limit is one constant, and the words of every refusal come from it. Every patch within the limits plays whole up to `WHOLE_RATE`, and that is the highest common rate where it does (`audio_file/limits/tests.rs`: `each_limit_has_its_words`, `every_patch_plays_whole_up_to_the_whole_rate`; `audio_file/count/tests.rs`: `the_whole_length_plays_whole_up_to_the_whole_rate`).
+- [x] Each limit is one constant, and the words of every refusal come from it. Audio within the limits plays whole when the engine runs at its rate or lower, and past the memory for converted audio a sound is silent. A small file that says it holds hours is refused by memory before anything is decoded (`audio_file/limits/tests.rs`: `each_limit_has_its_words`; `audio_file/count/tests.rs`: `audio_within_the_limits_plays_whole_up_to_its_own_rate`; `audio_file/check/tests.rs`: `a_claim_past_the_room_is_not_read`; `opening/tests/large.rs`: `tiny_files_that_state_hours_are_refused_by_memory`).
 - [x] Nothing of a patch past a limit is decoded, nothing is asked, and the open patch plays on (`whole_audio/tests/refusing.rs`: `each_way_in_refuses`, `the_open_patch_plays_on`).
 - [x] [Every way in](#every-way-in) refuses a patch past a limit: Open, Recent, Your patches, an example, and a dropped file (`each_way_in_refuses`).
 - [x] A patch past a limit on the command line leaves an empty patch, and the status bar says why (`a_patch_at_the_start_is_refused`).

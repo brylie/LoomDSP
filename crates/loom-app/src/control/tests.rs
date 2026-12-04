@@ -1156,13 +1156,13 @@ fn the_open_command_answers_after_the_check() {
 
     // One with too much audio does not open.
     let open_loud = serde_json::json!({ "cmd": "open", "path": loud }).to_string();
-    app.session.audio.store.limits.micros = 1;
+    app.session.audio.store.limits.originals = 1;
     let refused = start(&mut app, &open_loud);
     assert!(refused.try_recv().is_err(), "not yet");
     while app.run_held_work(0) {}
     let why = drawn(&mut app, &refused).unwrap_err();
-    let length = loom_host_desktop::audio_file::Limit::Length.of_opened();
-    let said = format!("Could not open \"Loud.ron\": {length}. The current patch is unchanged.");
+    let memory = loom_host_desktop::audio_file::Limit::Memory.of_opened();
+    let said = format!("Could not open \"Loud.ron\": {memory}. The current patch is unchanged.");
     assert_eq!(why, said);
     app.session.audio.store.limits = Default::default();
     // The refusal is a question, as no channel is on in this test. An open

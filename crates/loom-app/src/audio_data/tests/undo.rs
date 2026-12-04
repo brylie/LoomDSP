@@ -422,10 +422,10 @@ fn a_step_never_fills_the_patch_past_its_limit() {
     assert_eq!(held.frames(), 57_600, "it keeps the long one");
 
     let step = "load audio file into Test Data 3";
-    for (seconds, bytes, limit) in [(2.0, usize::MAX, Limit::Length), (10.0, 2 * KICK - 1, Limit::Memory)] {
-        hold_at_most(&mut app, seconds, bytes as u64);
+    for bytes in [stereo_seconds(2.0), 2 * KICK as u64 - 1] {
+        hold_at_most(&mut app, bytes);
         app.redo();
-        let full = format!("Redo: {step}, without its audio ({limit})");
+        let full = format!("Redo: {step}, without its audio ({})", Limit::Memory);
         assert_eq!(app.alerts.status(), full);
         assert_eq!(buffer(&app, other, 0), None);
         assert!(app.session.edits.history.redo_step().is_none(), "the step was taken");
@@ -433,11 +433,11 @@ fn a_step_never_fills_the_patch_past_its_limit() {
         assert_eq!(app.alerts.status(), format!("Undo: {step}"));
     }
     // With room all of it comes back, and a step back needs none.
-    hold_at_most(&mut app, 2.4, 2 * KICK as u64);
+    hold_at_most(&mut app, 2 * KICK as u64);
     app.redo();
     assert!(Arc::ptr_eq(buffer(&app, module, 0).as_ref().unwrap(), &held));
     assert_eq!(buffer(&app, other, 0).unwrap().frames(), 57_600);
-    hold_at_most(&mut app, 0.1, 1);
+    hold_at_most(&mut app, 1);
     app.undo();
     assert_eq!(buffer(&app, other, 0), None);
 }
@@ -457,21 +457,21 @@ fn undo_brings_a_module_back_when_a_file_took_the_room() {
     app.session.edits.history.clear();
     let held = buffer(&app, ModuleId(6), 0).unwrap();
     delete(&mut app, ModuleId(6));
-    hold_at_most(&mut app, 2.0, u64::MAX);
+    hold_at_most(&mut app, stereo_seconds(2.0));
     // As a named file arrives: no edit.
     app.session
         .controller
         .set_data(other, 0, SlotData::Buffer(Arc::clone(&held)))
         .unwrap();
     app.undo();
-    let status = format!("Undo: delete Test Data, without its audio ({})", Limit::Length);
+    let status = format!("Undo: delete Test Data, without its audio ({})", Limit::Memory);
     assert_eq!(app.alerts.status(), status);
     let _ = app.send(AppMessage::Tick);
     assert_eq!(buffer(&app, ModuleId(6), 0), None);
     assert_eq!(app.audio_count().amounts.places, 1);
     assert_eq!(buffer(&app, other, 0), Some(Arc::clone(&held)));
     app.redo();
-    hold_at_most(&mut app, 10.0, u64::MAX);
+    hold_at_most(&mut app, stereo_seconds(10.0));
     app.undo();
     let back = buffer(&app, ModuleId(6), 0).expect("it comes back when there is room");
     assert!(back.same_source(&held));
@@ -497,7 +497,7 @@ fn deleted_beside_another(path: &Path) -> (App, ModuleId) {
 /// saved opens. With room again, redo and undo bring the audio back.
 #[test]
 fn a_patch_without_the_audio_of_an_undo_opens() {
-    for case in 0..4 {
+    for case in 0..3 {
         let dir = TempDir::new("undo-left-out-opens");
         let song = saved_song(&dir, "Song.ron");
         let (mut app, other) = deleted_beside_another(&song);
@@ -515,13 +515,6 @@ fn a_patch_without_the_audio_of_an_undo_opens() {
                 Limit::Memory,
                 Limits {
                     originals: now.originals,
-                    ..room
-                },
-            ),
-            (
-                Limit::Length,
-                Limits {
-                    micros: now.micros,
                     ..room
                 },
             ),
@@ -562,7 +555,7 @@ fn the_file_of_audio_that_undo_left_out_stays() {
     let dir = TempDir::new("undo-left-out-file");
     let song = saved_song(&dir, "Song.ron");
     let (mut app, _) = deleted_beside_another(&song);
-    hold_at_most(&mut app, 2.0, u64::MAX);
+    hold_at_most(&mut app, stereo_seconds(2.0));
     app.undo();
     assert_eq!(buffer(&app, ModuleId(6), 0), None);
     let file = song.with_file_name("Song.audio").join("a-6-audio.1.flac");
@@ -589,7 +582,7 @@ fn a_file_that_nothing_names_stays_after_an_open() {
     let dir = TempDir::new("undo-left-out-again");
     let song = saved_song(&dir, "Song.ron");
     let (mut app, _) = deleted_beside_another(&song);
-    hold_at_most(&mut app, 2.0, u64::MAX);
+    hold_at_most(&mut app, stereo_seconds(2.0));
     app.undo();
     assert!(app.write_to(song.clone()), "{}", app.alerts.status());
     let file = song.with_file_name("Song.audio").join("a-6-audio.1.flac");
@@ -622,10 +615,10 @@ fn a_step_brings_back_the_audio_that_fits() {
     app.session.edits.history.mark_saved();
     delete_all(&mut app, &modules);
     // Room for one kick and the short file.
-    hold_at_most(&mut app, 1.5, u64::MAX);
+    hold_at_most(&mut app, stereo_seconds(1.5));
     app.undo();
     let status = app.alerts.status().to_string();
-    let why = format!("without some of its audio ({})", Limit::Length);
+    let why = format!("without some of its audio ({})", Limit::Memory);
     assert!(status.starts_with("Undo: delete") && status.ends_with(&why), "{status}");
     let now = modules.map(|module| buffer(&app, module, 0));
     assert_eq!(now, [Some(Arc::clone(&held[0])), None, Some(Arc::clone(&held[2]))]);
@@ -636,7 +629,7 @@ fn a_step_brings_back_the_audio_that_fits() {
             .iter()
             .all(|&id| app.session.controller.graph().node(id).is_none())
     );
-    hold_at_most(&mut app, 10.0, u64::MAX);
+    hold_at_most(&mut app, stereo_seconds(10.0));
     app.undo();
     assert_eq!(modules.map(|module| buffer(&app, module, 0)), held.map(Some));
 }
@@ -651,14 +644,14 @@ fn a_patch_saved_without_its_audio_is_not_saved_with_it() {
     load(&mut app, module, 0, &kick(&dir));
     app.session.edits.history.clear();
     delete(&mut app, module);
-    hold_at_most(&mut app, 1.0, u64::MAX);
+    hold_at_most(&mut app, stereo_seconds(1.0));
     app.undo();
     assert_eq!(buffer(&app, module, 0), None);
     let song = dir.join("Song.ron");
     assert!(app.write_to(song), "{}", app.alerts.status());
     assert!(!app.unsaved(), "the file is the patch as it is");
     app.redo();
-    hold_at_most(&mut app, 10.0, u64::MAX);
+    hold_at_most(&mut app, stereo_seconds(10.0));
     app.undo();
     assert!(buffer(&app, module, 0).is_some());
     assert!(app.unsaved(), "the file has no audio");
@@ -699,7 +692,7 @@ fn each_slot_keeps_its_own_slice_points() {
             app.undo();
             app.undo();
         } else {
-            hold_at_most(&mut app, 1.0, u64::MAX);
+            hold_at_most(&mut app, stereo_seconds(1.0));
         }
         app.undo();
         if dropped {
@@ -713,7 +706,7 @@ fn each_slot_keeps_its_own_slice_points() {
             let status = app.alerts.status();
             assert!(status.contains(", without its audio ("), "{status}");
             app.redo();
-            hold_at_most(&mut app, 10.0, u64::MAX);
+            hold_at_most(&mut app, stereo_seconds(10.0));
             app.undo();
         }
         for _ in 0..4 {
@@ -758,7 +751,7 @@ fn a_held_part_keeps_the_audio_that_another_goes_without() {
     assert_ne!(second, first);
     assert_eq!(places_of(&app, &audio), 2, "both hold it");
     delete(&mut app, second);
-    hold_at_most(&mut app, 3.0, u64::MAX);
+    hold_at_most(&mut app, stereo_seconds(3.0));
     // As a named file arrives: no edit.
     app.session
         .controller
@@ -766,20 +759,20 @@ fn a_held_part_keeps_the_audio_that_another_goes_without() {
         .unwrap();
     app.undo();
     let status = app.alerts.status().to_string();
-    let why = format!(", without its audio ({})", Limit::Length);
+    let why = format!(", without its audio ({})", Limit::Memory);
     assert!(status.ends_with(&why), "{status}");
     assert_eq!(places_of(&app, &audio), 1);
     assert!(app.unsaved());
     // The step back and forth again finds room, and gives it to both.
     app.redo();
     assert_eq!(places_of(&app, &audio), 1, "the first still has it");
-    hold_at_most(&mut app, 10.0, u64::MAX);
+    hold_at_most(&mut app, stereo_seconds(10.0));
     app.undo();
     assert_eq!(places_of(&app, &audio), 2);
     app.redo();
-    hold_at_most(&mut app, 3.0, u64::MAX);
+    hold_at_most(&mut app, stereo_seconds(3.0));
     app.undo();
-    hold_at_most(&mut app, 10.0, u64::MAX);
+    hold_at_most(&mut app, stereo_seconds(10.0));
     for (slot, has) in [(first, true), (second, false)] {
         swap(&mut app, slot, "test.data@1");
         let part = app.session.hierarchy.part_of_slot(slot).unwrap();
@@ -804,11 +797,11 @@ fn shared_audio_comes_back_whole_or_not_at_all() {
     let modules = [first, second];
     delete_all(&mut app, &modules);
     // Room for one place.
-    hold_at_most(&mut app, 2.0, u64::MAX);
+    hold_at_most(&mut app, stereo_seconds(2.0));
     app.undo();
     assert_eq!(modules.map(|module| buffer(&app, module, 0)), [None, None]);
     app.redo();
-    hold_at_most(&mut app, 2.4, u64::MAX);
+    hold_at_most(&mut app, stereo_seconds(2.4));
     app.undo();
     let both = [Some(Arc::clone(&audio)), Some(audio)];
     assert_eq!(modules.map(|module| buffer(&app, module, 0)), both);
@@ -831,7 +824,7 @@ fn the_limit_that_is_named_is_the_one_in_the_way() {
     assert!(held.bytes() < KICK);
     app.session.edits.history.clear();
     delete_all(&mut app, &[first, second]);
-    hold_at_most(&mut app, 2.5, KICK as u64 - 1);
+    hold_at_most(&mut app, KICK as u64 - 1);
     app.undo();
     let status = app.alerts.status().to_string();
     let why = format!("without some of its audio ({})", Limit::Memory);
@@ -851,13 +844,13 @@ fn a_step_that_waits_says_what_it_leaves_out() {
     delete(&mut app, module);
     tape.step(64);
     tape.step(64);
-    hold_at_most(&mut app, 1.0, u64::MAX);
+    hold_at_most(&mut app, stereo_seconds(1.0));
     while app.session.controller.set_running(false).is_ok() {}
     app.undo();
     assert!(app.session.retry_commit.is_some(), "it waits");
     assert_eq!(
         app.alerts.status(),
-        format!("Undo: delete Test Data, without its audio ({})", Limit::Length)
+        format!("Undo: delete Test Data, without its audio ({})", Limit::Memory)
     );
     let waits = app
         .alerts
@@ -908,10 +901,10 @@ fn a_slot_that_keeps_its_audio_counts() {
         app.delete_modules(&others.map(|module| module.0));
     });
     // Room for one place of the short sound, and not for the long one.
-    hold_at_most(&mut app, 1.9, u64::MAX);
+    hold_at_most(&mut app, stereo_seconds(1.9));
     app.undo();
     let status = app.alerts.status().to_string();
-    let why = format!(", without its audio ({})", Limit::Length);
+    let why = format!(", without its audio ({})", Limit::Memory);
     assert!(status.starts_with("Undo: ") && status.ends_with(&why), "{status}");
     assert_eq!(places_of(&app, &audio), 1);
     assert!(
@@ -944,12 +937,12 @@ fn a_step_that_names_too_much_audio_is_refused() {
         !app.session.edits.history.undo_step().unwrap().holds_audio(),
         "memory dropped it"
     );
-    hold_at_most(&mut app, 2.0, u64::MAX);
+    hold_at_most(&mut app, stereo_seconds(2.0));
     app.undo();
-    let status = format!("Cannot undo delete Test Data: {}", Limit::Length);
+    let status = format!("Cannot undo delete Test Data: {}", Limit::Memory);
     assert_eq!(app.alerts.status(), status);
     assert!(app.session.controller.graph().node(ModuleId(6)).is_none());
-    hold_at_most(&mut app, 10.0, u64::MAX);
+    hold_at_most(&mut app, stereo_seconds(10.0));
     app.undo();
     let _ = app.send(AppMessage::Tick);
     assert!(buffer(&app, ModuleId(6), 0).is_some());
@@ -974,7 +967,7 @@ fn what_a_short_step_leaves_is_known_before() {
     let text = taken(&mut app, App::copy);
     let second = paste(&mut app, &text);
     delete_all(&mut app, &[second, others[0], others[1]]);
-    hold_at_most(&mut app, 1.5, u64::MAX);
+    hold_at_most(&mut app, stereo_seconds(1.5));
     let mut step = app.session.edits.history.undo_step().unwrap().clone();
     let left_out = app.leave_out_audio(&mut step, false).unwrap().unwrap();
     assert!(left_out.some);
@@ -983,7 +976,7 @@ fn what_a_short_step_leaves_is_known_before() {
     app.finish_all_fades();
     assert_eq!(said, places_now(&app));
     assert_eq!(said.len(), 2, "the part's sound and the short one");
-    assert_eq!(app.audio_count().amounts.micros, 1_400_000);
+    assert_eq!(app.audio_count().amounts.originals, stereo_seconds(1.4));
 }
 
 /// An undo may fill the patch while a file loads. The file is then refused
@@ -996,13 +989,13 @@ fn a_file_is_refused_when_an_undo_took_its_room() {
     app.commit();
     load(&mut app, module, 0, &kick(&dir));
     delete(&mut app, module);
-    hold_at_most(&mut app, 2.0, u64::MAX);
+    hold_at_most(&mut app, stereo_seconds(2.0));
     let jobs = start_load(&mut app, other, 0, &kick(&dir));
     app.undo();
     run(&mut app, jobs);
     assert_eq!(
         app.alerts.status(),
-        format!("Could not load \"kick.wav\": {}", Limit::Length)
+        format!("Could not load \"kick.wav\": {}", Limit::Memory)
     );
     assert_eq!(buffer(&app, other, 0), None);
     assert!(buffer(&app, module, 0).is_some());
@@ -1106,7 +1099,7 @@ fn a_step_without_its_audio_brings_the_front_panel_back() {
         app.delete_modules(&[2, 6]);
     });
     assert!(app.current_patch().exposed.is_empty());
-    hold_at_most(&mut app, 0.5, u64::MAX);
+    hold_at_most(&mut app, stereo_seconds(0.5));
     app.undo();
     let status = app.alerts.status();
     assert!(status.contains(", without its audio ("), "{status}");

@@ -1,13 +1,16 @@
 //! How much audio a patch has, when its files are strange (module-data.md, One count).
 
 use super::*;
-use crate::audio_file::{LENGTH, MICROS};
+use crate::audio_file::ORIGINALS;
 use loom_core::{
     BufferSpec, DataDefault, DataKind, DataSlotSpec, Family, Module, ModuleDescriptor, ModuleRole, Panel, PortIo,
     ProcessContext,
 };
 
-/// A module with a slot for 30 minutes of stereo audio, the most that a slot holds, and one for 10 seconds of mono.
+/// Seconds of the slot of [`LONG`]: 30 minutes, the most that a slot holds.
+const LONG_SECONDS: u64 = 1_800;
+
+/// A module with a slot for 30 minutes of stereo audio.
 static LONG: ModuleDescriptor = ModuleDescriptor {
     id: "test.long",
     version: 1,
@@ -32,7 +35,7 @@ const LONG_SLOT: DataSlotSpec = DataSlotSpec {
     description: "Audio for a test.",
     kind: DataKind::Buffer(BufferSpec {
         channels: 2,
-        max_seconds: 1_800.0,
+        max_seconds: LONG_SECONDS as f32,
         frame_length: None,
     }),
     saved: true,
@@ -86,18 +89,20 @@ fn long_song(frames: &[u64]) -> Home {
     home
 }
 
-/// A tiny file can state the whole length, and opens with the memory it needs. One
-/// frame more is refused, as hours are.
+/// A tiny file can state hours. It counts the memory of what its slot keeps, and two
+/// of them open. Three need more than the memory for originals, and are refused before
+/// any of them is decoded: no limit on length is needed.
 #[test]
-fn a_tiny_file_can_state_the_whole_length() {
-    // The whole length at the files' rate.
-    let whole = LENGTH * 48_000 / MICROS;
+fn tiny_files_that_state_hours_are_refused_by_memory() {
+    let hours = 3 * 3_600 * 48_000;
+    // What the slot keeps of each: 30 minutes of mono, 4 bytes a frame.
+    let kept = LONG_SECONDS * 48_000 * 4;
+    assert!(2 * kept <= ORIGINALS && 3 * kept > ORIGINALS);
     let decide = |frames: &[u64]| long_song(frames).read().look_now().decide(&with_long(), 44_100.0);
-    let count = amounts(decide(&[whole]));
-    assert_eq!(count.files, 100_000);
-    assert_eq!(count.originals, whole * 4);
-    assert_eq!(decide(&[whole, 1]).err(), Some(Limit::Length));
-    assert_eq!(decide(&[6 * whole, 6 * whole]).err(), Some(Limit::Length));
+    let count = amounts(decide(&[hours]));
+    assert_eq!((count.files, count.originals), (100_000, kept));
+    assert_eq!(amounts(decide(&[hours, hours])).originals, 2 * kept);
+    assert_eq!(decide(&[hours, hours, hours]).err(), Some(Limit::Memory));
 }
 
 /// A file that states no frames, or more than its bytes can hold, cannot be read, so it
@@ -107,9 +112,6 @@ fn a_wrong_number_of_frames_takes_no_memory() {
     for frames in [0, (1 << 36) - 1] {
         let home = long_song(&[frames]);
         let count = amounts(home.read().look_now().decide(&with_long(), RATE));
-        assert_eq!(
-            (count.files, count.memory(), count.micros, count.places),
-            (100_000, 0, 0, 1)
-        );
+        assert_eq!((count.files, count.memory(), count.places), (100_000, 0, 1));
     }
 }

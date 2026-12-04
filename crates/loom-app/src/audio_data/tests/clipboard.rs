@@ -185,8 +185,8 @@ fn a_copy_past_the_limits_is_refused() {
     let text = taken(&mut app, App::copy);
     let before = app.current_patch();
     let step = undo_name(&app);
-    hold_at_most(&mut app, 2.0, u64::MAX);
-    let full = Limit::Length;
+    hold_at_most(&mut app, stereo_seconds(2.0));
+    let full = Limit::Memory;
     app.paste(Point::new(0.0, 0.0), ClipboardText::Text(text.clone()));
     assert_eq!(app.alerts.status(), format!("Cannot paste: {full}"));
     app.duplicate();
@@ -195,7 +195,7 @@ fn a_copy_past_the_limits_is_refused() {
     assert_eq!(undo_name(&app), step);
 
     // No more files fit. A copy is written as a file of its own.
-    hold_at_most(&mut app, 60.0, u64::MAX);
+    hold_at_most(&mut app, stereo_seconds(60.0));
     let usual = app.session.audio.store.limits.files;
     app.session.audio.store.limits.files = app.audio_count().amounts.files;
     let full = Limit::Files;
@@ -208,10 +208,10 @@ fn a_copy_past_the_limits_is_refused() {
     app.session.audio.store.limits.files = usual;
 
     // Each place takes its memory, also one that shares audio.
-    hold_at_most(&mut app, 60.0, 2 * bytes - 1);
+    hold_at_most(&mut app, 2 * bytes - 1);
     app.paste(Point::new(0.0, 0.0), ClipboardText::Text(text.clone()));
     assert_eq!(app.alerts.status(), format!("Cannot paste: {}", Limit::Memory));
-    hold_at_most(&mut app, 60.0, 2 * bytes);
+    hold_at_most(&mut app, 2 * bytes);
     paste(&mut app, &text);
     assert_eq!(app.alerts.status(), "Pasted Test Data");
     assert!(app.replace(Source::Empty));
@@ -372,7 +372,7 @@ fn a_sub_patch_is_copied_with_its_audio() {
     let text = taken(&mut app, App::copy);
     paste(&mut app, &text);
     assert_eq!(with_audio(&app), 3);
-    hold_at_most(&mut app, 4.0, u64::MAX);
+    hold_at_most(&mut app, stereo_seconds(4.0));
     app.paste(Point::new(0.0, 0.0), ClipboardText::Text(text));
     assert!(
         app.alerts.status().starts_with("Cannot paste: "),

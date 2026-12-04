@@ -199,28 +199,14 @@ fn a_full_patch_refuses_audio() {
     let no_room = |limit| Err(LoadError::NoRoom(limit));
     let full = Amounts {
         originals: 32_000,
-        micros: 1_000_000,
         ..Amounts::ALL
     };
     assert_eq!(with(full, 8_000.0), Ok(()));
-    for (room, limit) in [
-        (
-            Amounts {
-                originals: 31_999,
-                ..full
-            },
-            Limit::Memory,
-        ),
-        (
-            Amounts {
-                micros: 999_999,
-                ..full
-            },
-            Limit::Length,
-        ),
-    ] {
-        assert_eq!(with(room, 8_000.0), no_room(limit));
-    }
+    let one_less = Amounts {
+        originals: 31_999,
+        ..full
+    };
+    assert_eq!(with(one_less, 8_000.0), no_room(Limit::Memory));
     // Audio at another rate also takes the room of what the engine plays.
     let converted = Amounts {
         converted: 192_000,
@@ -394,19 +380,17 @@ fn a_file_that_does_not_say_its_length_is_counted_up_to_the_room() {
     bytes[21] &= 0xf0;
     bytes[22..26].fill(0);
     fs::write(&path, bytes).unwrap();
-    let take = |micros: u64, originals: u64| {
+    let take = |originals: u64| {
         let mut load = load_for(slot(1, 2.0, None), 8_000.0);
         load.room = Amounts {
-            micros,
             originals,
             ..Amounts::ALL
         };
         load_chosen(&path, &load).map(|loaded| loaded.buffer.frames())
     };
-    assert_eq!(take(1_000_000, u64::MAX), Ok(8_000));
-    assert_eq!(take(999_999, u64::MAX), Err(LoadError::NoRoom(Limit::Length)));
-    assert_eq!(take(u64::MAX, 32_000), Ok(8_000));
-    assert_eq!(take(u64::MAX, 31_999), Err(LoadError::NoRoom(Limit::Memory)));
+    assert_eq!(take(u64::MAX), Ok(8_000));
+    assert_eq!(take(32_000), Ok(8_000));
+    assert_eq!(take(31_999), Err(LoadError::NoRoom(Limit::Memory)));
 }
 
 /// A file with more than two channels is refused, and so is one whose checksum

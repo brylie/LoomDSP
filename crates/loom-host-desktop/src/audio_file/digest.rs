@@ -14,8 +14,8 @@ mod tests;
 
 /// Bytes read at once.
 const CHUNK: usize = 1 << 16;
-/// The largest file that is digested. The audio of one load takes no more memory
-/// than this, and FLAC takes less.
+/// The largest file that is digested: the limit of a patch's files, as no file that a
+/// patch names can be larger. A larger file gets no digest, so it is never the same.
 const MOST: u64 = FILES;
 
 /// Bytes at the start of a file that say what a FLAC file holds.
@@ -173,9 +173,6 @@ impl Digesting {
     /// it. `None` when there is none: bytes were passed over, the file is larger
     /// than [`MOST`], it has another size by now, or it cannot be read.
     pub(super) fn finish(self, file: &File, size: u64, stop: &dyn Fn() -> bool) -> Result<Option<Digest>, LoadError> {
-        // MOST is the limit of a patch's files, as no file of a patch can be larger.
-        // When that limit is made smaller, a file larger than it gets no digest here,
-        // and its audio is counted by its estimate instead.
         if size > MOST {
             return Ok(None);
         }

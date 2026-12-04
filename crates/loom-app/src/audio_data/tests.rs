@@ -102,11 +102,14 @@ fn undo_name(app: &App) -> Option<String> {
     Some(app.session.edits.history.undo_step()?.name().to_string())
 }
 
-/// Sets how much audio the patch may hold: its length, and the memory for originals.
-pub(crate) fn hold_at_most(app: &mut App, seconds: f64, bytes: u64) {
-    let limits = &mut app.session.audio.store.limits;
-    limits.micros = (seconds * 1e6) as u64;
-    limits.originals = bytes;
+/// Sets how much memory the patch may take for its audio as it was loaded.
+pub(crate) fn hold_at_most(app: &mut App, bytes: u64) {
+    app.session.audio.store.limits.originals = bytes;
+}
+
+/// Bytes of memory that `seconds` of stereo audio at 48 kHz take, as the kick does.
+pub(crate) fn stereo_seconds(seconds: f64) -> u64 {
+    (seconds * 48_000.0) as u64 * 2 * 4
 }
 
 /// How many places of the patch hold `audio`.
@@ -828,7 +831,7 @@ fn a_patch_s_audio_is_counted_by_place() {
     load(&mut app, module, 0, &kick(&dir));
     let audio = buffer(&app, module, 0).unwrap();
     let one = app.audio_count().amounts;
-    assert_eq!((one.micros, one.originals, one.places), (1_200_000, 460_800, 1));
+    assert_eq!((one.originals, one.places), (460_800, 1));
     assert!(one.files > 0 && one.converted == 0);
     let other = app.session.controller.add_module("test.data").unwrap();
     let held = SlotData::Buffer(Arc::clone(&audio));
@@ -850,13 +853,6 @@ fn a_full_patch_refuses_more_audio() {
     // The patch has no room left for a second kick, so its encoding stops at once.
     let too_large = loom_host_desktop::audio_file::file_too_large(None, 0);
     let small = [
-        (
-            Limit::Length.to_string(),
-            Limits {
-                micros: 1_200_000,
-                ..before
-            },
-        ),
         (
             Limit::Memory.to_string(),
             Limits {
@@ -884,7 +880,7 @@ fn a_patch_saved_at_its_limit_opens_whole() {
     let dir = TempDir::new("audio-at-limit");
     let path = dir.join("Full.ron");
     let mut app = app();
-    hold_at_most(&mut app, 2.4, 2 * 460_800);
+    hold_at_most(&mut app, 2 * 460_800);
     let modules: Vec<ModuleId> = (0..3)
         .map(|_| app.session.controller.add_module("test.data").unwrap())
         .collect();
@@ -894,7 +890,7 @@ fn a_patch_saved_at_its_limit_opens_whole() {
     }
     assert_eq!(
         app.alerts.status(),
-        format!("Could not load \"kick.wav\": {}", Limit::Length)
+        format!("Could not load \"kick.wav\": {}", Limit::Memory)
     );
     assert!(app.write_to(path.clone()), "{}", app.alerts.status());
     let files = app.audio_count().amounts.files;
@@ -913,13 +909,6 @@ fn a_patch_saved_at_its_limit_opens_whole() {
     assert!(!warned, "{}", opened.alerts.status());
     assert_eq!(opened.audio_count(), app.audio_count());
     let small = [
-        (
-            Limit::Length,
-            Limits {
-                micros: 2_399_999,
-                ..limits
-            },
-        ),
         (
             Limit::Memory,
             Limits {
@@ -1058,7 +1047,7 @@ fn every_copy_in_a_stack_shares_the_audio() {
 /// saves and opens.
 #[test]
 fn a_member_that_does_not_fit_is_not_added() {
-    for case in 0..5 {
+    for case in 0..4 {
         let dir = TempDir::new("audio-member");
         let mut app = app_with_library(&sampler_host(false, 1), &dir.0);
         let module = sampler(&app);
@@ -1089,13 +1078,6 @@ fn a_member_that_does_not_fit_is_not_added() {
                 Limit::Memory,
                 Limits {
                     originals: now.originals,
-                    ..room
-                },
-            ),
-            (
-                Limit::Length,
-                Limits {
-                    micros: now.micros,
                     ..room
                 },
             ),

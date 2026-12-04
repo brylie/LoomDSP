@@ -9,25 +9,22 @@ use std::fmt;
 pub const MB: u64 = 1_000_000;
 /// A gigabyte of audio.
 pub const GB: u64 = 1_000 * MB;
-/// Microseconds in a second.
-pub const MICROS: u64 = 1_000_000;
 
 /// The most bytes of audio files in one patch, as a save writes them. No one file
 /// can be larger either.
-pub const FILES: u64 = 64 * MB;
-/// The most memory for audio as it was loaded.
+pub const FILES: u64 = 10 * MB;
+/// The most memory for audio as it was loaded. With the limit of files, it also
+/// refuses a small file that says it holds hours, before any of it is decoded.
 pub const ORIGINALS: u64 = GB;
 /// The most memory for audio converted to the engine's rate. Past it, audio is
 /// silent at that rate.
 pub const CONVERTED: u64 = GB;
-/// The most audio, in microseconds.
-pub const LENGTH: u64 = 30 * 60 * MICROS;
 /// The most places with audio.
 pub const PLACES: u64 = 4_096;
-/// The highest common rate, in Hz, at which every patch within the limits plays
-/// whole: its whole length, in stereo, fits each memory limit, for files and for the
-/// engine at this rate. A test checks it against the limits above.
-pub const WHOLE_RATE: u32 = 48_000;
+
+// The promise of the limits: audio that fits the memory for originals also fits the
+// memory for converted audio, when the engine runs at its rate or lower.
+const _: () = assert!(CONVERTED >= ORIGINALS);
 
 /// How much audio one patch holds. A test makes it small.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,8 +35,6 @@ pub struct Limits {
     pub originals: u64,
     /// Bytes of memory for audio converted to the engine's rate.
     pub converted: u64,
-    /// Microseconds of audio.
-    pub micros: u64,
     /// Places with audio.
     pub places: u64,
 }
@@ -50,7 +45,6 @@ impl Limits {
         files: FILES,
         originals: ORIGINALS,
         converted: CONVERTED,
-        micros: LENGTH,
         places: PLACES,
     };
 
@@ -65,7 +59,6 @@ impl Limits {
             files: self.files,
             originals: self.originals,
             converted: self.converted,
-            micros: self.micros,
             places: self.places,
         };
         most.beyond(*now)
@@ -85,8 +78,6 @@ pub enum Limit {
     Files,
     /// The memory for originals.
     Memory,
-    /// The length.
-    Length,
     /// The places.
     Places,
     /// The memory for audio converted to this rate, in Hz.
@@ -102,7 +93,6 @@ impl Limit {
             Self::Memory | Self::Rate(_) => {
                 format!("its audio needs more than {} of memory", memory_text(ORIGINALS))
             }
-            Self::Length => format!("it holds more than {} of audio", length_text(LENGTH)),
             Self::Places => format!("it has audio in more than {} places", count_text(PLACES)),
         };
         format!("{what}, which this app never makes")
@@ -115,7 +105,6 @@ impl fmt::Display for Limit {
         match self {
             Self::Files => write!(f, "the patch would hold more than {} of audio", size_text(FILES)),
             Self::Memory => memory_words(f, ORIGINALS),
-            Self::Length => write!(f, "the patch would hold more than {} of audio", length_text(LENGTH)),
             Self::Places => write!(
                 f,
                 "the patch would have audio in more than {} places",
@@ -140,10 +129,10 @@ fn memory_words(f: &mut fmt::Formatter<'_>, most: u64) -> fmt::Result {
 }
 
 /// The words for a file that the player loaded, and that is past the limit of files
-/// once it is encoded: `as a patch file it is 70 MB, and the patch has room for 52 MB
-/// more. A patch can hold 64 MB of audio`. The room is rounded down, as a limit is
+/// once it is encoded: `as a patch file it is 7 MB, and the patch has room for 5 MB
+/// more. A patch can hold 10 MB of audio`. The room is rounded down, as a limit is
 /// counted, so the file never seems to fit. When encoding stopped as soon as the file
-/// was past the room, its size is not known, and the words say `it is more than 52 MB`.
+/// was past the room, its size is not known, and the words say `it is more than 5 MB`.
 pub fn file_too_large(encoded: Option<u64>, room: u64) -> String {
     let size = match encoded {
         Some(encoded) => size_text(encoded),
@@ -154,16 +143,6 @@ pub fn file_too_large(encoded: Option<u64>, room: u64) -> String {
         room / MB,
         size_text(FILES)
     )
-}
-
-/// A length in whole minutes, as `30 minutes`, or seconds below a minute.
-pub fn length_text(micros: u64) -> String {
-    let seconds = micros / MICROS;
-    match seconds % 60 {
-        0 if seconds == 60 => "1 minute".to_string(),
-        0 if seconds > 0 => format!("{} minutes", seconds / 60),
-        _ => format!("{seconds} seconds"),
-    }
 }
 
 /// A count with a comma between thousands, as `4,096`.
@@ -214,8 +193,6 @@ pub struct Amounts {
     pub originals: u64,
     /// Bytes of memory for audio converted to the engine's rate.
     pub converted: u64,
-    /// Microseconds of audio.
-    pub micros: u64,
     /// Places with audio.
     pub places: u64,
 }
@@ -226,7 +203,6 @@ impl Amounts {
         files: u64::MAX,
         originals: u64::MAX,
         converted: u64::MAX,
-        micros: u64::MAX,
         places: u64::MAX,
     };
 
@@ -254,7 +230,6 @@ impl Amounts {
             files: join(self.files, other.files),
             originals: join(self.originals, other.originals),
             converted: join(self.converted, other.converted),
-            micros: join(self.micros, other.micros),
             places: join(self.places, other.places),
         }
     }
@@ -275,7 +250,6 @@ impl Amounts {
         let past = [
             (self.files, now.files, limits.files, Limit::Files),
             (self.originals, now.originals, limits.originals, Limit::Memory),
-            (self.micros, now.micros, limits.micros, Limit::Length),
             (self.places, now.places, limits.places, Limit::Places),
         ];
         let first = past.into_iter().find(|&(this, now, most, _)| this > most && this > now);

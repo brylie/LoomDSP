@@ -1,5 +1,5 @@
 use super::*;
-use crate::audio_file::{LENGTH, MICROS, ORIGINALS, WHOLE_RATE};
+use crate::audio_file::{CONVERTED, ORIGINALS};
 use crate::audio_folder::encode;
 use loom_patch::Patch;
 use loom_patch::data::PatchData;
@@ -25,33 +25,32 @@ fn file(rate: u32, channels: u8, frames: u64) -> Seen {
     })
 }
 
-/// What a file takes in a slot, in an engine at 48 kHz: file, original, converted,
-/// and microseconds.
-fn takes(seen: Seen, limits: BufferSpec) -> [u64; 4] {
+/// What a file takes in a slot, in an engine at 48 kHz: file, original, and converted.
+fn takes(seen: Seen, limits: BufferSpec) -> [u64; 3] {
     let audio = PlaceAudio::of_file(&seen, Some(&limits), 48_000.0);
-    [audio.file, audio.original, audio.converted, audio.micros]
+    [audio.file, audio.original, audio.converted]
 }
 
 /// A place counts what its slot keeps, and the whole file.
 #[test]
 fn a_place_counts_what_its_slot_keeps() {
     let stereo = slot(2, 600.0, None);
-    assert_eq!(takes(file(48_000, 2, 48_000), stereo), [1_000, 384_000, 0, 1_000_000]);
+    assert_eq!(takes(file(48_000, 2, 48_000), stereo), [1_000, 384_000, 0]);
     // Mixed to mono as it is read.
     let mono = slot(1, 600.0, None);
-    assert_eq!(takes(file(48_000, 2, 48_000), mono), [1_000, 192_000, 0, 1_000_000]);
+    assert_eq!(takes(file(48_000, 2, 48_000), mono), [1_000, 192_000, 0]);
     // Mono stays mono in a stereo slot.
-    assert_eq!(takes(file(48_000, 1, 48_000), stereo), [1_000, 192_000, 0, 1_000_000]);
+    assert_eq!(takes(file(48_000, 1, 48_000), stereo), [1_000, 192_000, 0]);
     // 25 minutes in a slot of 10 seconds.
     let short = slot(1, 10.0, None);
     let long = file(48_000, 1, 25 * 60 * 48_000);
-    assert_eq!(takes(long, short), [1_000, 480_000 * 4, 0, 10_000_000]);
+    assert_eq!(takes(long, short), [1_000, 480_000 * 4, 0]);
     // A slot with a frame length plays whole frames at their own rate.
     let table = slot(1, 10.0, Some(64));
     let frames = file(44_100, 1, 64 * 300);
     assert_eq!(takes(frames, table)[1..3], [256 * 64 * 4, 0]);
     // It cannot read less than one frame.
-    assert_eq!(takes(file(44_100, 1, 63), table), [1_000, 0, 0, 0]);
+    assert_eq!(takes(file(44_100, 1, 63), table), [1_000, 0, 0]);
 }
 
 /// Converted audio counts as many frames as the converter makes.
@@ -63,7 +62,7 @@ fn converted_audio_counts_what_is_made() {
             let buffer = Buffer::new(vec![vec![0.25; frames]], rate as f32);
             let made = Buffer::convert(Arc::clone(buffer.source()), &limits, 48_000.0, &|| false).unwrap();
             let held = made.bytes() - buffer.source().bytes();
-            let [_, original, converted, _] = takes(file(rate, 1, frames as u64), limits);
+            let [_, original, converted] = takes(file(rate, 1, frames as u64), limits);
             assert_eq!(original as usize, frames * 4);
             let wanted = if rate == 48_000 { 0 } else { held };
             assert_eq!(converted as usize, wanted, "{frames} frames at {rate}");
@@ -80,8 +79,8 @@ fn what_cannot_be_read_counts_its_size() {
         size: 70,
         why: LoadError::Incomplete,
     };
-    assert_eq!(takes(bad, limits), [70, 0, 0, 0]);
-    assert_eq!(takes(Seen::MISSING, limits), [0, 0, 0, 0]);
+    assert_eq!(takes(bad, limits), [70, 0, 0]);
+    assert_eq!(takes(Seen::MISSING, limits), [0, 0, 0]);
     let unknown = PlaceAudio::of_file(&file(48_000, 1, 48_000), None, 48_000.0);
     assert_eq!(
         unknown.amounts(),
@@ -91,16 +90,6 @@ fn what_cannot_be_read_counts_its_size() {
             ..Amounts::default()
         }
     );
-}
-
-/// Each length is rounded down to a whole microsecond.
-#[test]
-fn a_length_is_rounded_down() {
-    assert_eq!(micros(1, 48_000.0), 20);
-    assert_eq!(micros(44_100, 44_100.0), 1_000_000);
-    assert_eq!(micros(u64::MAX, 8_000.0), u64::MAX);
-    assert_eq!(micros(48_000 * 1_800, 48_000.0), 1_800_000_000);
-    assert_eq!(micros(48_000 * 1_800 + 1, 48_000.0), 1_800_000_020);
 }
 
 /// A patch with `test.data` modules of these numbers, and the place of each.
@@ -202,17 +191,17 @@ fn what_plays_keeps_its_room() {
     assert_eq!(count.amounts.converted, 90);
 }
 
-/// The promise that `WHOLE_RATE` holds, through the count itself. Two sounds share the
-/// whole length in stereo, since one file is cut at 512 MB as it is read. They have
-/// room in memory when their files and the engine are at that rate or lower. With the
-/// engine at the next common rate, 88.2 kHz, one of them is silent.
+/// The promise of the limits, through the count itself. Two sounds in stereo fill the
+/// memory for originals between them, since one file is cut at 512 MB as it is read.
+/// With the engine at their own rate or lower, both play whole. With the engine at
+/// twice their rate, their converted audio passes its own memory, and one is silent.
 #[test]
-fn the_whole_length_plays_whole_up_to_the_whole_rate() {
+fn audio_within_the_limits_plays_whole_up_to_its_own_rate() {
     let at = places(&[1, 2]);
-    let half = (LENGTH / MICROS / 2) as u32;
     let count = |file_rate: u32, engine_rate: u32| {
-        let seen = file(file_rate, 2, u64::from(half) * u64::from(file_rate));
-        let limits = slot(2, half as f32, None);
+        let frames = ORIGINALS / 2 / (2 * SAMPLE);
+        let seen = file(file_rate, 2, frames);
+        let limits = slot(2, (frames / u64::from(file_rate) + 1) as f32, None);
         let place = |index: usize| Place {
             place: at[index].clone(),
             sound: Sound::File(format!("{index}").into()),
@@ -221,14 +210,12 @@ fn the_whole_length_plays_whole_up_to_the_whole_rate() {
         };
         Count::of(vec![place(0), place(1)], &Limits::PATCH)
     };
-    for file_rate in [44_100, WHOLE_RATE] {
-        for engine_rate in [44_100, WHOLE_RATE] {
-            let count = count(file_rate, engine_rate);
-            assert!(count.silent.is_empty(), "{file_rate} Hz on {engine_rate} Hz");
-            assert!(count.amounts.originals <= ORIGINALS);
-            assert_eq!(count.amounts.micros, LENGTH);
-            assert_eq!(count.amounts.past(&Limits::PATCH), None);
-        }
+    for (file_rate, engine_rate) in [(48_000, 48_000), (48_000, 44_100), (96_000, 48_000)] {
+        let count = count(file_rate, engine_rate);
+        assert!(count.silent.is_empty(), "{file_rate} Hz on {engine_rate} Hz");
+        assert_eq!(count.amounts.originals, ORIGINALS);
+        assert!(count.amounts.converted <= CONVERTED);
+        assert_eq!(count.amounts.past(&Limits::PATCH), None);
     }
-    assert_eq!(count(WHOLE_RATE, 88_200).silent.len(), 1);
+    assert_eq!(count(48_000, 96_000).silent.len(), 1);
 }

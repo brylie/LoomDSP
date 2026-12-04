@@ -201,17 +201,18 @@ fn a_full_patch_comes_back_whole() {
         "modules: [(id: 1, kind: \"test.data@1\"), (id: 2, kind: \"test.data@1\"), (id: 3, kind: \"test.data@1\")]";
     let saved = patch(text, &[(1, &buffer), (2, &buffer), (3, &buffer)]);
     save(&mut AudioStore::default(), &saved, &path);
-    let decide = |micros: u64| {
+    // Bytes of memory for originals: 4 bytes a frame.
+    let decide = |originals: u64| {
         let mut read = ReadPatch::file(&path, None).unwrap();
-        read.limits.micros = micros;
+        read.limits.originals = originals;
         read.look_now().open_now(&registry(), 8_000.0)
     };
     assert_eq!(
-        decide(5_999_999).map(drop),
-        Err(crate::opening::Refused::Limit(Limit::Length))
+        decide(191_999).map(drop),
+        Err(crate::opening::Refused::Limit(Limit::Memory))
     );
     let config = EngineConfig::with_sample_rate(8_000.0);
-    let (mut opened, store) = decide(6_000_000).unwrap().prepare(registry(), config).unwrap();
+    let (mut opened, store) = decide(192_000).unwrap().prepare(registry(), config).unwrap();
     let texts = store.load_all(&mut opened.parts.controller, &opened.hierarchy);
     assert!(texts.is_empty(), "{texts:?}");
     for id in 1..=3 {
@@ -220,10 +221,10 @@ fn a_full_patch_comes_back_whole() {
     let more = Arc::new(Buffer::new(vec![vec![0.25; length - 1]], 8_000.0));
     let saved = patch(text, &[(1, &buffer), (2, &buffer), (3, &more)]);
     save(&mut AudioStore::default(), &saved, &path);
-    assert_eq!(decide(5_999_875).map(drop), Ok(()));
+    assert_eq!(decide(191_996).map(drop), Ok(()));
     assert_eq!(
-        decide(5_999_874).map(drop),
-        Err(crate::opening::Refused::Limit(Limit::Length))
+        decide(191_995).map(drop),
+        Err(crate::opening::Refused::Limit(Limit::Memory))
     );
 }
 

@@ -27,14 +27,14 @@ mod digest;
 mod limits;
 mod look;
 pub use check::{AudioCheck, WholeAudio};
-pub use count::{Count, Place, PlaceAudio, Sound, micros, most_encoded};
+pub use count::{Count, Place, PlaceAudio, Sound, most_encoded};
 use decode::{Facts, Formats, Reader, Stoppable};
 pub use digest::Digest;
 use digest::Digesting;
 pub(crate) use digest::{CopyError, Summing, copy_same};
 pub use limits::{
-    Amounts, CONVERTED, FILES, GB, LENGTH, Limit, Limits, MB, MICROS, ORIGINALS, PLACES, WHOLE_RATE, count_text,
-    file_too_large, length_text, memory_text, rate_text, size_text,
+    Amounts, CONVERTED, FILES, GB, Limit, Limits, MB, ORIGINALS, PLACES, count_text, file_too_large, memory_text,
+    rate_text, size_text,
 };
 pub use look::{FileFacts, Looks, Named, Reading, Seen};
 
@@ -508,13 +508,12 @@ fn frames_to_read(facts: &Facts, in_file: u64, limits: &BufferSpec) -> Result<(u
     Ok((whole * length_in, is_cut.then_some(Kept::Frames(whole as u64, of))))
 }
 
-/// The most frames that the room left can take, by its length and its memory for
-/// originals. It errs high by a frame, so a file that fits is never counted short.
+/// The most frames that the room left in memory for originals can take. It errs high
+/// by a frame, so a file that fits is never counted short.
 fn frames_with_room(facts: &Facts, load: &Load<'_>) -> u64 {
     let channels = facts.channels.min(load.limits.channels).max(1) as u64;
-    let length = u128::from(load.room.micros.saturating_add(1)) * u128::from(facts.sample_rate) / u128::from(MICROS);
     let memory = load.room.originals / (channels * size_of::<f32>() as u64);
-    u64::try_from(length).unwrap_or(u64::MAX).min(memory).saturating_add(1)
+    memory.saturating_add(1)
 }
 
 /// Checks that the patch has room for this much audio.
@@ -522,14 +521,9 @@ fn check_room(frames: usize, channels: usize, facts: &Facts, load: &Load<'_>) ->
     let rate = facts.sample_rate as f32;
     let takes = PlaceAudio::of_kept(0, frames, channels, rate, &load.limits, load.sample_rate);
     let Amounts {
-        originals,
-        converted,
-        micros,
-        ..
+        originals, converted, ..
     } = load.room;
-    let limit = if takes.micros > micros {
-        Limit::Length
-    } else if takes.original > originals {
+    let limit = if takes.original > originals {
         Limit::Memory
     } else if takes.converted > converted {
         Limit::Rate(load.sample_rate as u32)

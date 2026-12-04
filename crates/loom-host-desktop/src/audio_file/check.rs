@@ -2,7 +2,7 @@
 //! (`docs/design/module-data.md`, Whole files).
 
 use super::decode::{Formats, Reader, Stoppable};
-use super::{Amounts, Limit, Limits, LoadError, Stamp, check_claim, guarded, micros, open_named};
+use super::{Amounts, Limit, Limits, LoadError, Stamp, check_claim, guarded, open_named};
 use std::collections::HashMap;
 use std::io::{BufReader, Read, Seek};
 use std::path::{Path, PathBuf};
@@ -140,10 +140,7 @@ impl AudioCheck {
         check_claim(&facts, size)?;
         let frames = facts.frames.ok_or(LoadError::NoLength)?;
         let memory = frames.saturating_mul((facts.channels * size_of::<f32>()) as u64);
-        let micros = room.micros.checked_sub(micros(frames, facts.sample_rate as f32));
-        let micros = micros.ok_or_else(no_room(Limit::Length))?;
         room.originals = room.originals.checked_sub(memory).ok_or_else(no_room(Limit::Memory))?;
-        room.micros = micros;
         reader.count(frames, stop)?;
         reader.finish()
     }

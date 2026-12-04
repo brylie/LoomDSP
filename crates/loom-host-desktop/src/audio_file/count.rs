@@ -6,7 +6,7 @@
 //! sounds have room for converted audio does: what plays keeps its room. It reads no
 //! file.
 
-use super::limits::{Amounts, Limits, MICROS};
+use super::limits::{Amounts, Limits};
 use super::look::{FileFacts, Seen};
 use super::{LoadError, frames_to_read};
 use loom_core::{Buffer, BufferSpec};
@@ -26,8 +26,6 @@ pub struct PlaceAudio {
     pub original: u64,
     /// Bytes of memory that converting it would take.
     pub converted: u64,
-    /// Microseconds, rounded down.
-    pub micros: u64,
 }
 
 impl PlaceAudio {
@@ -47,7 +45,6 @@ impl PlaceAudio {
             file,
             original: (frames as u64).saturating_mul(frame),
             converted: (made as u64).saturating_mul(frame),
-            micros: micros(frames as u64, rate),
         }
     }
 
@@ -57,7 +54,6 @@ impl PlaceAudio {
             files: self.file,
             originals: self.original,
             converted: self.converted,
-            micros: self.micros,
             places: 1,
         }
     }
@@ -116,14 +112,6 @@ impl Keeps {
             channels: usize::from(facts.channels).min(limits.channels),
         })
     }
-}
-
-/// The length of `frames` frames at `rate`, in whole microseconds, rounded down.
-pub fn micros(frames: u64, rate: f32) -> u64 {
-    // Every rate that is read is a whole number.
-    let rate = (f64::from(rate).round() as u128).max(1);
-    let micros = u128::from(frames) * u128::from(MICROS) / rate;
-    u64::try_from(micros).unwrap_or(u64::MAX)
 }
 
 /// The most bytes that the file of audio in memory takes: what a place counts

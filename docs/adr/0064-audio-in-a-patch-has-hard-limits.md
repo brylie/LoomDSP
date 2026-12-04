@@ -37,7 +37,7 @@ A player on stage must never have to choose between a patch that may crash the a
 
 Options 3, 3, and 2.
 
-- **The limits are hard.** A patch has a limit for the size of its audio files, for its length, for the memory of its originals, and for its places with audio. The [specification](../design/module-data.md#limits) gives the values. Each is one constant in the code. There is no question and no override.
+- **The limits are hard.** A patch has a limit for the size of its audio files, for the memory of its originals, and for its places with audio. It has none for its length, as memory is what runs out. The [specification](../design/module-data.md#limits) gives the values. Each is one constant in the code. There is no question and no override.
 - **The app never makes a patch past a limit.** A file that the player loads, a paste, a duplicate, a library item, a library part, and Add member are counted before the patch changes, and refused past a limit. Undo and redo leave out the audio that does not fit.
 - **The app looks before it opens.** It reads the size and the header of each audio file that the patch names, and decodes nothing. A patch past a limit is refused, and the words say that this app never makes such a patch. The open patch plays on.
 - **What the look found is what opens.** A file whose size or header is not the same when it is loaded stays silent, and a reader stops at the stated count.
@@ -50,7 +50,7 @@ Options 3, 3, and 2.
 
 ## Consequences
 
-- **A patch that the app made always opens,** on every computer and at every rate. It plays whole up to a rate that the specification states, and past it some audio is silent, with a message.
+- **A patch that the app made always opens,** on every computer and at every rate. It plays whole when the engine runs at the rate of its audio or lower. At a higher rate some audio can be silent, with a message.
 - **Large audio has no place in a patch.** The File streamer (MT-SAMPLE-08) plays such audio from disk.
 - **One way to open a patch is left:** the code that swaps a patch in takes a value that only the look makes. A new way in cannot forget the limits.
 - **A limit can change in one small commit:** its constant, the line of the specification, and the values of its tests.
