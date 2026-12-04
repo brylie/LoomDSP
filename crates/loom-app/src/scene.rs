@@ -122,7 +122,7 @@ fn describe_connections(modules: &mut [ModuleView], cables: &[CableView], graph:
 
 /// Ends an input's connection line, "Connected" or "Not connected, ...",
 /// with what a cable that overrides the mode means (ADR-0066): a cabled
-/// input that drives the module whatever the mode is says so, and an
+/// input that drives the module in every mode says so, and an
 /// input such a cable leaves unused says that. With `stop`, each sentence
 /// ends in a full stop, as the hover text and the inspector write it;
 /// without, the line has none at its end, as the screen reader's

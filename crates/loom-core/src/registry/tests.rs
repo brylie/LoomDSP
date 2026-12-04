@@ -1412,7 +1412,8 @@ fn a_buffer_slot_says_how_many_frames_it_holds() {
 
 /// What a mode says an unplugged input plays (ADR-0066): an input the
 /// module has, a parameter with choice names, one entry per choice name,
-/// unused names the module has, and one parameter per input.
+/// unused names the module has, each only an input or only a parameter,
+/// and one parameter per input.
 /// `unplugged_text` follows the choice, and the input's default where the
 /// entry is empty; `cabled_text` and `cable_unused_text` say what a cable
 /// does.
@@ -1465,10 +1466,7 @@ fn checks_and_reads_what_an_unplugged_input_plays() {
         "a value past the last choice is the last choice"
     );
     assert_eq!(descriptor.unplugged_text(2, &[1.0]), "", "no such input");
-    assert_eq!(
-        descriptor.cabled_text(0),
-        Some("drives the module whatever the mode is")
-    );
+    assert_eq!(descriptor.cabled_text(0), Some("drives the module in every mode"));
     assert_eq!(descriptor.cabled_text(1), None, "no mode reads the clock");
     let unused = "Not used while a phase cable is connected";
     for name in ["mode", "rate", "clock"] {
@@ -1493,6 +1491,14 @@ fn checks_and_reads_what_an_unplugged_input_plays() {
         (
             with!(&[MODE.unplugged("phase", &["", "x"], &["nope"])]).1,
             "no input or parameter `nope`",
+        ),
+        (
+            with!(&[
+                MODE.unplugged("phase", &["", "x"], &["clock"]),
+                param("clock", 0.0, 1.0, 0.0, "")
+            ])
+            .1,
+            "`clock` is both an input and a parameter",
         ),
         (
             with!(&[

@@ -315,7 +315,7 @@ impl ModuleDescriptor {
         self.params
             .iter()
             .any(|p| p.options.unplugged.is_some_and(|u| u.input == spec.name))
-            .then_some("drives the module whatever the mode is")
+            .then_some("drives the module in every mode")
     }
 
     /// "Not used while a phase cable is connected" for the input or

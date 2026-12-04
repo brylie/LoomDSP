@@ -1782,7 +1782,7 @@ fn param_unused(ui: &mut Ui, id: u32, param: &str) -> (Option<String>, String) {
 }
 
 /// An unplugged phase input says what plays in the module's mode, and a
-/// cable says it drives the module whatever the mode is, while what the
+/// cable says it drives the module in every mode, while what the
 /// cable leaves unused says so (ADR-0066). The inspector, the port's
 /// hover text, and the screen reader say the same, and follow a plug and
 /// a pull.
@@ -1812,7 +1812,7 @@ fn a_phase_input_says_what_plays_with_and_without_a_cable() {
         .unwrap();
     ui.app_mut().commit();
     let (line, hover, spoken) = port_said(&mut ui, lfo.0, "phase");
-    let drives = ", drives the module whatever the mode is";
+    let drives = ", drives the module in every mode";
     assert!(line.ends_with(&format!("{drives}.")), "{line}");
     assert_eq!(hover, format!("Phase input. Connected{drives}."));
     assert!(spoken.ends_with(drives), "{spoken}");

@@ -1015,6 +1015,19 @@ impl ModuleDescriptor {
                         param.name, unplugged.input
                     ));
                 }
+                // A name the module uses for both an input and a parameter
+                // (Transport's `run`) would mark both "Not used", so it is
+                // refused rather than guessed.
+                if let Some(name) = unplugged
+                    .unused
+                    .iter()
+                    .find(|&&name| self.input_index(name).is_some() && self.param_index(name).is_some())
+                {
+                    return Err(format!(
+                        "parameter `{}`: unplugged `{}`: `{name}` is both an input and a parameter",
+                        param.name, unplugged.input
+                    ));
+                }
                 if self
                     .params
                     .iter()
