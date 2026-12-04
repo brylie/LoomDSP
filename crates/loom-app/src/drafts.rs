@@ -123,7 +123,7 @@ impl App {
             Some(left) => Err(Refused {
                 field,
                 label: "MIDI range".to_string(),
-                reason: left.error.clone().unwrap_or_else(|| "not a range".to_string()),
+                reason: left.error.clone().unwrap_or_else(|| "Not a range".to_string()),
             }),
         }
     }
