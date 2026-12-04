@@ -11,11 +11,12 @@
 use crate::{App, undo};
 use loom_core::{AudioFile, Buffer, BufferSpec, LoomError, ModuleDescriptor, ModuleId, Samples, SlotData};
 use loom_host_desktop::audio_file::{
-    self, Amounts, Count, Limit, Load, LoadError, Loaded, Place, Seen, Sound, rate_text,
+    self, Amounts, Count, Limit, Limits, Load, LoadError, Loaded, Place, Seen, Sound, rate_text,
 };
-use loom_host_desktop::audio_folder::AudioStore;
+use loom_host_desktop::audio_folder::{AudioStore, audio_limits};
 use loom_patch::data::name;
-use loom_patch::{DataPlace, PatchData};
+use loom_patch::hierarchy::HeldEntry;
+use loom_patch::{DataPlace, PatchBuffer, PatchData};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -205,11 +206,32 @@ pub(crate) struct Audio {
     limited: Option<(u64, u64, Option<String>)>,
     /// The slots whose audio has no room at the engine's rate.
     silent: HashSet<(ModuleId, usize)>,
+    /// What was counted last.
+    counted: Option<Counted>,
+    /// How often the audio was counted, for tests.
+    #[cfg(test)]
+    counts: usize,
     /// Audio that was said to be silent, with the rate.
     said_silent: Vec<(Silent, u32)>,
     /// How many bytes of audio only the undo history may hold. Always
     /// [`undo::AUDIO_LIMIT`], but tests make it small.
     undo_limit: usize,
+}
+
+/// The audio of the patch that this build plays.
+#[derive(Debug, Default, PartialEq)]
+struct Audible {
+    places: Vec<Place>,
+    /// The slots that have it, stack copies too.
+    slots: Vec<(ModuleId, usize)>,
+}
+
+/// Audio that was counted.
+#[derive(Debug)]
+struct Counted {
+    audible: Audible,
+    limits: Limits,
+    count: Count,
 }
 
 impl Audio {
@@ -515,17 +537,23 @@ impl App {
 
     /// Puts in the audio that arrived, and starts the next job.
     fn next_audio(&mut self) {
-        if self.session.audio.arrived.is_some() {
-            // An edit in progress keeps the patch to itself until it ends.
-            if self.session.edits.gesture_open()
-                || (self.session.audio.queue_full_at.is_some() && !self.audio_can_retry())
-            {
+        loop {
+            if self.session.audio.arrived.is_some() {
+                // An edit in progress keeps the patch to itself until it ends.
+                if self.session.edits.gesture_open()
+                    || (self.session.audio.queue_full_at.is_some() && !self.audio_can_retry())
+                {
+                    return;
+                }
+                self.put_in_audio();
+            }
+            if self.session.audio.job.is_none() && self.session.audio.arrived.is_none() {
+                self.start_audio_job();
+            }
+            // Audio that plays elsewhere needs no work.
+            if self.session.audio.arrived.is_none() || self.session.audio.queue_full_at.is_some() {
                 return;
             }
-            self.put_in_audio();
-        }
-        if self.session.audio.job.is_none() && self.session.audio.arrived.is_none() {
-            self.start_audio_job();
         }
     }
 
@@ -537,39 +565,154 @@ impl App {
         store.count(self.current_patch(), controller.registry(), rate)
     }
 
-    /// Counts the audio of the patch, notes the slots that are silent at the
-    /// engine's rate, and what to say of those that were not said.
-    fn count_audio(&mut self) -> Count {
-        let count = self.audio_count();
-        self.session.audio.silent.clear();
-        if count.silent.is_empty() {
-            return count;
-        }
-        let graph = self.session.controller.graph();
-        let rate = self.session.controller.config().sample_rate;
-        let silent = slots_where(graph, |data, _| Silent::of(data).is_some()).filter(|&(id, index)| {
-            let spec = graph.node(id).map(|node| &node.descriptor.data[index]);
-            let place = spec.and_then(|spec| self.session.hierarchy.data_place(id, spec.name));
-            place.is_some_and(|place| count.silent.contains(&place))
-        });
-        let silent: Vec<_> = silent.collect();
-        for &(id, index) in &silent {
-            let data = self
-                .session
-                .controller
-                .graph()
-                .node(id)
-                .and_then(|node| node.data(index));
-            let Some(sound) = data.and_then(Silent::of) else {
+    /// The audio that this build plays, with its places as [`AudioStore::places`] has
+    /// them, without writing the patch out.
+    fn audible(&self) -> Audible {
+        let session = &self.session;
+        let (controller, store) = (&session.controller, &session.audio.store);
+        let rate = controller.config().sample_rate;
+        let mut places = Vec::new();
+        let mut known = HashSet::new();
+        let slots: Vec<_> = slots_where(controller.graph(), |data, _| Silent::of(data).is_some()).collect();
+        for &(id, index) in &slots {
+            let Some(node) = controller.graph().node(id) else {
                 continue;
             };
-            if self.session.audio.note_silent(sound, rate) {
-                let text = audio_file::silent_text(&self.module_name(id), rate);
-                self.session.audio.notes.push(text);
+            let spec = &node.descriptor.data[index];
+            let entry = node.data(index).and_then(|data| PatchData::from_slot(data, spec));
+            // Stack copies are no place of their own.
+            let place = session.hierarchy.data_place(id, spec.name);
+            if let Some((entry, place)) = entry.zip(place)
+                && known.insert(place.clone())
+            {
+                places.extend(store.place(&place, &entry, spec.buffer(), rate));
             }
         }
-        self.session.audio.silent.extend(silent);
-        count
+        session.hierarchy.each_held_entry(&mut |at, entry| {
+            let limits = audio_limits(controller.registry(), at.kind, &at.place.slot);
+            if limits.is_some() {
+                places.extend(store.place(&at.place, entry, limits, rate));
+            }
+        });
+        Audible { places, slots }
+    }
+
+    /// Counts the memory that the audio of the patch needs, notes the slots that are
+    /// silent at the engine's rate, and what to say of those that were not said. What
+    /// did not change is not counted again.
+    fn count_audio(&mut self) -> u64 {
+        let audible = self.audible();
+        let limits = self.session.audio.store.limits;
+        let audio = &mut self.session.audio;
+        if audible.places.is_empty() {
+            audio.silent.clear();
+            audio.said_silent.clear();
+            audio.counted = None;
+            return 0;
+        }
+        let known = audio.counted.as_ref();
+        if let Some(known) = known.filter(|known| known.audible == audible && known.limits == limits) {
+            return known.count.amounts.memory();
+        }
+        #[cfg(test)]
+        {
+            audio.counts += 1;
+        }
+        let count = Count::of(audible.places.clone(), &limits);
+        self.note_silent_slots(&audible.slots, &count);
+        let memory = count.amounts.memory();
+        self.session.audio.counted = Some(Counted { audible, limits, count });
+        memory
+    }
+
+    /// Notes which of `slots` are silent by this count, and what to say of those that
+    /// were not said.
+    fn note_silent_slots(&mut self, slots: &[(ModuleId, usize)], count: &Count) {
+        let graph = self.session.controller.graph();
+        let rate = self.session.controller.config().sample_rate;
+        let silent = slots.iter().copied();
+        let silent: HashSet<_> = silent
+            .filter(|&(id, index)| {
+                let spec = graph.node(id).map(|node| &node.descriptor.data[index]);
+                let place = spec.and_then(|spec| self.session.hierarchy.data_place(id, spec.name));
+                place.is_some_and(|place| count.silent.contains(&place))
+            })
+            .collect();
+        let sound = |&(id, index): &(ModuleId, usize)| Silent::of(graph.node(id)?.data(index)?);
+        // One that left the patch is said again when it comes back.
+        let here: Vec<Silent> = slots.iter().filter_map(sound).collect();
+        let is_here = |silent: &Silent| here.iter().any(|known| known.is(silent));
+        let audio = &mut self.session.audio;
+        audio.said_silent.retain(|(silent, _)| is_here(silent));
+        let mut new = Vec::new();
+        for slot in &silent {
+            if let Some(sound) = sound(slot)
+                && audio.note_silent(sound, rate)
+            {
+                new.push(slot.0);
+            }
+        }
+        audio.silent = silent;
+        new.sort_unstable();
+        for id in new {
+            let text = audio_file::silent_text(&self.module_name(id), rate);
+            self.session.audio.notes.push(text);
+        }
+    }
+
+    /// Lets go of what was made of audio for a rate where it does not play: of a slot
+    /// with no room, and of a held part at another rate. So no more is in memory than
+    /// is counted. It changes no sound, and is no edit. False when the command queue
+    /// has no room for it.
+    fn let_go_of_converted(&mut self) -> bool {
+        let Some(Counted { count, .. }) = &self.session.audio.counted else {
+            return true;
+        };
+        let controller = &self.session.controller;
+        let rate = controller.config().sample_rate;
+        let graph = controller.graph();
+        let silent = self.session.audio.silent.iter();
+        let changes: Vec<_> = silent
+            .filter_map(|&(id, index)| {
+                let buffer = graph.node(id)?.data(index)?.buffer()?;
+                let bare = buffer.is_converted().then(|| Arc::new(buffer.unconverted()))?;
+                Some((id, index, SlotData::Buffer(bare)))
+            })
+            .collect();
+        let goes = |at: &HeldEntry<'_>, entry: &PatchData| {
+            let PatchData::Buffer(PatchBuffer { audio: Some(audio), .. }) = entry else {
+                return false;
+            };
+            let limits = audio_limits(controller.registry(), at.kind, &at.place.slot);
+            let plays = limits.is_some_and(|limits| audio.plays_at(limits, rate));
+            audio.is_converted() && (!plays || count.silent.contains(&at.place))
+        };
+        let mut held = HashSet::new();
+        self.session.hierarchy.each_held_entry(&mut |at, entry| {
+            if goes(at, entry) {
+                held.insert(at.id.clone());
+            }
+        });
+        if !held.is_empty() {
+            self.session.hierarchy.each_held_data(&mut |at, entry| {
+                if let PatchData::Buffer(PatchBuffer { audio: Some(audio), .. }) = entry
+                    && held.contains(&at.id)
+                {
+                    *audio = Arc::new(audio.unconverted());
+                }
+            });
+        }
+        if changes.is_empty() {
+            return true;
+        }
+        let before = self.command_drains();
+        match self.session.controller.set_data_all(changes) {
+            Err(LoomError::QueueFull) => {
+                self.session.audio.queue_full_at = Some(before);
+                false
+            }
+            _ => true,
+        }
     }
 
     /// Takes the audio that the patch has no room for out of a step that is
@@ -809,7 +952,10 @@ impl App {
                     .map(|(id, index)| {
                         let held = graph.node(id).and_then(|n| n.data(index)).and_then(SlotData::buffer);
                         let slices = held.map(|b| b.source_slices().to_vec()).unwrap_or_default();
-                        let buffer = Arc::new(loaded.buffer.with_slices(slices));
+                        let buffer = match loaded.buffer.source_slices() == slices {
+                            true => Arc::clone(&loaded.buffer),
+                            false => Arc::new(loaded.buffer.with_slices(slices)),
+                        };
                         (id, index, SlotData::Buffer(buffer))
                     })
                     .collect();
@@ -1002,7 +1148,11 @@ impl App {
         let controller = &self.session.controller;
         let state = (self.generation, controller.revision(), controller.data_revision());
         if self.session.audio.seen != Some(state) {
-            let memory = self.count_audio().amounts.memory();
+            let memory = self.count_audio();
+            self.session.audio.queue_full_at = None;
+            if !self.let_go_of_converted() {
+                return;
+            }
             if self.start_convert(memory) || self.start_named(memory) {
                 return;
             }
@@ -1058,17 +1208,33 @@ impl App {
             rate,
             memory,
         };
+        let made = |buffer| Loaded {
+            buffer,
+            path: PathBuf::new(),
+            stamp: None,
+            changes: audio_file::Changes::default(),
+            encoded: None,
+            digest: None,
+        };
+        // Another slot may play it.
+        let playing = slots_where(graph, |data, slot| {
+            let playing = data.buffer().filter(|playing| playing.same_source(&buffer));
+            *slot == limits && playing.is_some_and(|playing| playing.plays_at(slot, rate))
+        })
+        .next();
+        let playing = playing.and_then(|(id, index)| graph.node(id)?.data(index)?.buffer());
+        if let Some(playing) = playing.map(Arc::clone) {
+            self.session.audio.arrived = Some(Box::new(Arrived {
+                session: self.session.id,
+                job,
+                result: Ok(made(playing)),
+            }));
+            return true;
+        }
         self.say_converting(rate);
         self.start_job(job, move |stop| {
             let buffer = Buffer::convert(source, &limits, rate, stop)?;
-            Ok(Loaded {
-                buffer: Arc::new(buffer),
-                path: PathBuf::new(),
-                stamp: None,
-                changes: audio_file::Changes::default(),
-                encoded: None,
-                digest: None,
-            })
+            Ok(made(Arc::new(buffer)))
         });
         true
     }

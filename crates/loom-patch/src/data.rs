@@ -549,7 +549,7 @@ pub fn audio_of(modules: &[PatchModule]) -> impl Iterator<Item = &Arc<Buffer>> {
 }
 
 /// The data of `modules`, and of the parts their slots hold.
-fn entries_of(modules: &[PatchModule]) -> impl Iterator<Item = &PatchData> {
+pub(crate) fn entries_of(modules: &[PatchModule]) -> impl Iterator<Item = &PatchData> {
     modules.iter().flat_map(|module| {
         let held = module.slot.iter().flat_map(|slot| slot.held.values());
         module.data.values().chain(held.flat_map(|held| held.data.values()))

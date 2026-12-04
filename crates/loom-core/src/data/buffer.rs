@@ -233,11 +233,11 @@ pub struct Buffer {
 }
 
 /// Two buffers are equal when they share their audio and have the same slice
-/// points. Audio is never compared sample by sample: it can be hundreds of
-/// megabytes.
+/// points, whatever rate each is played at: a new rate is no other sound. Audio is
+/// never compared sample by sample: it can be hundreds of megabytes.
 impl PartialEq for Buffer {
     fn eq(&self, other: &Self) -> bool {
-        self.same_source(other) && Arc::ptr_eq(&self.played, &other.played) && self.source_slices == other.source_slices
+        self.same_source(other) && self.source_slices == other.source_slices
     }
 }
 
@@ -359,6 +359,18 @@ impl Buffer {
             slices: played.into(),
             ..self.clone()
         }
+    }
+
+    /// Whether what the engine reads is an allocation of its own, beside the audio as
+    /// it was loaded.
+    pub fn is_converted(&self) -> bool {
+        !Arc::ptr_eq(&self.source, &self.played)
+    }
+
+    /// This audio as it was loaded, without what was made of it for a rate.
+    #[must_use]
+    pub fn unconverted(&self) -> Self {
+        Self::of(Arc::clone(&self.source), Arc::clone(&self.source)).with_slices(self.source_slices.to_vec())
     }
 
     /// The audio as it was loaded, at its own rate: what a save writes.

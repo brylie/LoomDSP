@@ -403,6 +403,7 @@ impl AudioStore {
             place: place.clone(),
             sound: Sound::Memory(buffer.source_id()),
             audio: PlaceAudio::of_buffer(buffer, file, limits, rate),
+            plays: buffer.plays_at(limits, rate),
         }
     }
 
@@ -419,6 +420,7 @@ impl AudioStore {
             place: place.clone(),
             sound: Sound::File(base.join(reference)),
             audio: PlaceAudio::of_file(&self.looks.get(base, reference), limits, rate),
+            plays: false,
         }
     }
 

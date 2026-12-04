@@ -2,8 +2,9 @@
 //!
 //! It depends on the patch, on what is known of its files, and on the engine's
 //! rate. It does not depend on what is loaded by now, so the same patch counts
-//! the same when it opens, while it is open, and when it opens again. It reads
-//! no file.
+//! the same when it opens, while it is open, and when it opens again. Only which
+//! sounds have room for converted audio does: what plays keeps its room. It reads no
+//! file.
 
 use super::limits::{Amounts, Limits, MICROS};
 use super::look::{FileFacts, Seen};
@@ -154,6 +155,8 @@ pub struct Place {
     pub sound: Sound,
     /// What it takes.
     pub audio: PlaceAudio,
+    /// Whether it is in memory as the engine plays it.
+    pub plays: bool,
 }
 
 /// The audio of a patch, counted.
@@ -170,14 +173,18 @@ pub struct Count {
 }
 
 impl Count {
-    /// Counts `places`. The room for converted audio goes to the places in the
-    /// order in which a patch lists them: the top level, then each sub-patch by
-    /// its key, and there by the number of the module.
+    /// Counts `places`. The room for converted audio goes to the places that play
+    /// first, and then to the others. Each go in the order in which a patch lists them:
+    /// the top level, then each sub-patch by its key, and there by the number of the
+    /// module.
     pub fn of(mut places: Vec<Place>, limits: &Limits) -> Self {
-        places.sort_by(|one, other| one.place.cmp(&other.place));
+        places.sort_by(|one, other| (!one.plays, &one.place).cmp(&(!other.plays, &other.place)));
         let mut count = Self::default();
         let mut sounds = HashSet::new();
-        for Place { place, sound, audio } in places {
+        for Place {
+            place, sound, audio, ..
+        } in places
+        {
             let has_room = count.amounts.converted.saturating_add(audio.converted) <= limits.converted;
             if !has_room {
                 count.silent.insert(place);

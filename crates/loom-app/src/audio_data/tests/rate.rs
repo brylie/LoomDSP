@@ -60,11 +60,14 @@ fn another_rate_converts_the_audio() {
     assert_eq!(app.session.edits.history.len(), steps);
     assert!(app.session.edits.history.is_saved());
 
-    // The undo history has the converted audio, not the old copy of it.
+    // The undo history has the audio as it was loaded, and what is made of it goes.
     app.undo();
     assert_eq!(buffer(&app, module, 0), None);
     app.redo();
-    assert!(Arc::ptr_eq(&buffer(&app, module, 0).unwrap(), &converted));
+    let _ = app.send(AppMessage::Tick);
+    let again = buffer(&app, module, 0).unwrap();
+    assert_eq!((again.sample_rate(), again.frames()), (44_100.0, 52_920));
+    assert!(Arc::ptr_eq(again.source(), first.source()));
 
     let jobs = at_rate(&mut app, 48_000);
     run(&mut app, jobs);
@@ -299,8 +302,8 @@ fn a_paste_after_a_rate_change_is_converted() {
         "the original is shared"
     );
     assert!(app.session.controller.audio_to_convert().is_empty());
-    // It is the patch's own conversion, so each paste takes no more memory, also
-    // when the copied module is gone.
+    // It is the conversion that another module plays, so a paste takes no more memory,
+    // also when the copied module is gone.
     let played = buffer(&app, module, 0).unwrap();
     assert!(Arc::ptr_eq(&converted, &played));
     app.session.selection = [module.0].into();
@@ -308,5 +311,195 @@ fn a_paste_after_a_rate_change_is_converted() {
         app.delete_modules(&[module.0]);
     });
     let again = super::clipboard::paste(&mut app, &text);
+    let _ = app.send(AppMessage::Tick);
     assert!(Arc::ptr_eq(&buffer(&app, again, 0).unwrap(), &played));
+}
+
+/// Two modules at 44.1 kHz, with room for what is made of one of them. The first has
+/// audio that plays.
+fn room_for_one(dir: &Path) -> (App, ModuleId, ModuleId) {
+    let (mut app, first, _) = playing_app(dir);
+    let second = app.session.controller.add_module("test.data").unwrap();
+    app.commit();
+    let jobs = at_rate(&mut app, 44_100);
+    run(&mut app, jobs);
+    load(&mut app, first, 0, &kick(dir));
+    assert_eq!(played_rate(&app, first), 44_100.0);
+    app.session.audio.store.limits.converted = 500_000;
+    (app, first, second)
+}
+
+/// Puts the audio of `from` into `to`, as a file that the patch names arrives: no edit.
+fn arrive(app: &mut App, from: &Arc<Buffer>, to: ModuleId) {
+    let bare = SlotData::Buffer(Arc::new(from.unconverted()));
+    app.session.controller.set_data(to, 0, bare).unwrap();
+    let _ = app.send(AppMessage::Tick);
+}
+
+/// Bytes of memory that all converted audio takes: in the engine's graph, in held parts,
+/// in the history, and in the last copy.
+fn converted_bytes(app: &mut App) -> u64 {
+    let mut blocks = std::collections::HashMap::new();
+    let mut note = |audio: &Arc<Buffer>| {
+        if audio.is_converted() {
+            let of_one = audio.frames() * audio.channels() * size_of::<f32>();
+            blocks.insert(audio.channel(0).as_ptr(), of_one as u64);
+        }
+    };
+    for (_, node) in app.session.controller.graph().nodes() {
+        let data = (0..node.descriptor.data.len()).filter_map(|index| node.data(index));
+        data.filter_map(SlotData::buffer).for_each(&mut note);
+    }
+    let mut note_held = |_: &HeldEntry<'_>, entry: &PatchData| {
+        if let PatchData::Buffer(PatchBuffer { audio: Some(audio), .. }) = entry {
+            note(audio);
+        }
+    };
+    app.session.hierarchy.each_held_entry(&mut note_held);
+    app.session.edits.history.each_audio(&mut note);
+    let copied = app.copied.audio.iter().flat_map(|copied| copied.buffers());
+    copied.for_each(&mut note);
+    blocks.values().sum()
+}
+
+/// The memory, the rows, and the count that the app keeps say the same as a count of
+/// the patch made anew: `plays` plays, and `silent` does not.
+fn check_silent(app: &mut App, plays: ModuleId, silent: ModuleId) {
+    assert_eq!(played_rate(app, plays), 44_100.0);
+    // A file with no room is not read.
+    let rate = buffer(app, silent, 0).map(|audio| audio.sample_rate());
+    assert_ne!(rate, Some(44_100.0));
+    assert_eq!(rows(app, plays)[0].0, "1.20 s, stereo");
+    assert_eq!(rows(app, silent)[0].0, "1.20 s, stereo, silent at 44.1 kHz");
+    let count = app.audio_count();
+    assert_eq!(app.session.audio.counted.as_ref().unwrap().count, count);
+    assert_eq!((count.silent.len(), count.amounts.converted), (1, 423_360));
+    assert_eq!(converted_bytes(app), 423_360);
+}
+
+/// An undo brings a module back whose room other audio took meanwhile. What plays goes
+/// on, what comes back is silent, and the message names it, each time. It plays when
+/// there is room again.
+#[test]
+fn an_undo_silences_nothing_that_plays() {
+    let dir = TempDir::new("audio-rate-keeps");
+    let (mut app, first, second) = room_for_one(&dir);
+    app.session.selection = [first.0].into();
+    let _ = super::clipboard::taken(&mut app, App::copy);
+    let other = dir.join("other.wav");
+    write_wav(&other, 2, 48_000, 57_600, 0.5);
+    load(&mut app, second, 0, &other);
+    assert!(app.alerts.status().starts_with("Could not load other.wav"));
+    app.session.audio.store.limits.converted = 1_000_000;
+    load(&mut app, second, 0, &other);
+    let audio = buffer(&app, second, 0).unwrap();
+    app.session.controller.set_data(second, 0, SlotData::Empty).unwrap();
+    app.session.audio.store.limits.converted = 500_000;
+    for _ in 0..2 {
+        app.edit(|app| {
+            app.delete_modules(&[first.0]);
+        });
+        arrive(&mut app, &audio, second);
+        assert_eq!(played_rate(&app, second), 44_100.0);
+        app.undo();
+        let _ = app.send(AppMessage::Tick);
+        check_silent(&mut app, second, first);
+        let said = app.alerts.status().to_string();
+        assert!(
+            said.contains("Could not convert the audio of Test Data 2 for 44.1 kHz"),
+            "{said}"
+        );
+        app.session.controller.set_data(second, 0, SlotData::Empty).unwrap();
+        let _ = app.send(AppMessage::Tick);
+        assert_eq!(played_rate(&app, first), 44_100.0, "there is room again");
+    }
+}
+
+/// A sound that is made part of a sub-patch comes later in the patch, and still keeps
+/// its room. What is silent stays silent.
+#[test]
+fn a_group_silences_nothing_that_plays() {
+    let dir = TempDir::new("audio-rate-group");
+    let (mut app, first, second) = room_for_one(&dir);
+    let audio = buffer(&app, first, 0).unwrap();
+    arrive(&mut app, &audio, second);
+    check_silent(&mut app, first, second);
+    app.session.selection = [first.0].into();
+    app.make_subpatch();
+    let _ = app.send(AppMessage::Tick);
+    let inner = app.session.controller.graph().nodes();
+    let inner = inner.map(|(id, _)| id).find(|id| ![first, second].contains(id));
+    let inner = inner.filter(|id| buffer(&app, *id, 0).is_some()).unwrap_or(first);
+    let place = app.session.hierarchy.data_place(inner, "audio").unwrap();
+    assert!(place.definition.is_some(), "it is in a sub-patch");
+    check_silent(&mut app, inner, second);
+    app.undo();
+    let _ = app.send(AppMessage::Tick);
+    check_silent(&mut app, first, second);
+}
+
+/// When a patch opens, nothing plays, so the order in the patch decides which sound has
+/// room. A silent sound takes no more memory than it was counted with.
+#[test]
+fn the_order_decides_which_sound_of_an_opened_patch_plays() {
+    let dir = TempDir::new("audio-rate-order");
+    let (mut app, first, second) = room_for_one(&dir);
+    let audio = buffer(&app, first, 0).unwrap();
+    app.session.controller.set_data(first, 0, SlotData::Empty).unwrap();
+    let _ = app.send(AppMessage::Tick);
+    arrive(&mut app, &audio, second);
+    arrive(&mut app, &audio, first);
+    check_silent(&mut app, second, first);
+    let path = dir.join("Song.ron");
+    assert!(app.write_to(path.clone()));
+    app.replace(Source::File(&path));
+    app.session.audio.store.limits.converted = 500_000;
+    let _ = app.send(AppMessage::Tick);
+    check_silent(&mut app, first, second);
+}
+
+/// Audio is counted again only when some of it changed, and never when there is none.
+#[test]
+fn audio_is_counted_when_some_changed() {
+    let dir = TempDir::new("audio-rate-counts");
+    let (mut app, module, _) = playing_app(&dir);
+    let counts = |app: &App| app.session.audio.counts;
+    let curve = app.session.controller.add_module("test.sequence").unwrap();
+    app.commit();
+    let index = app
+        .session
+        .controller
+        .graph()
+        .node(curve)
+        .unwrap()
+        .descriptor
+        .data_index("curve")
+        .unwrap();
+    let drag = |app: &mut App, y: f32| {
+        app.set_module_data(curve, index, super::drawn::level(y)).unwrap();
+        let _ = app.send(AppMessage::Tick);
+    };
+    for step in 0..5 {
+        drag(&mut app, step as f32 / 10.0);
+    }
+    assert_eq!(counts(&app), 0, "there is no audio");
+    load(&mut app, module, 0, &kick(&dir));
+    let loaded = counts(&app);
+    assert!(loaded > 0);
+    for step in 0..5 {
+        drag(&mut app, step as f32 / 20.0);
+    }
+    assert_eq!(counts(&app), loaded, "no audio changed");
+    app.session.audio.store.limits.converted = 1;
+    drag(&mut app, 0.9);
+    assert_eq!(counts(&app), loaded + 1, "the limits changed");
+    let jobs = at_rate(&mut app, 44_100);
+    run(&mut app, jobs);
+    assert!(counts(&app) > loaded + 1, "the rate changed");
+    let known = counts(&app);
+    app.edit(|app| {
+        app.delete_modules(&[module.0]);
+    });
+    let _ = app.send(AppMessage::Tick);
+    assert_eq!(counts(&app), known, "there is no audio");
 }

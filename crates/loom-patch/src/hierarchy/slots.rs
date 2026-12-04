@@ -349,7 +349,64 @@ pub struct HeldEntry<'a> {
     pub kind: &'a str,
 }
 
+impl<'a> HeldEntry<'a> {
+    /// The entry `name` of a module of this `kind` that the slot at `path` holds, on a
+    /// level of `definition`.
+    fn in_slot(path: &ModulePath, definition: Option<&String>, kind: &'a str, name: &str) -> Self {
+        Self {
+            id: format!("{path:?} {kind:?} {name}"),
+            place: crate::DataPlace {
+                definition: definition.cloned(),
+                module: path.last(),
+                held: Some(kind.to_string()),
+                slot: name.to_string(),
+            },
+            kind,
+        }
+    }
+
+    /// Calls `visit` with each data entry of the sub-patch `stored` as `key`.
+    fn each_stored(key: &String, stored: &mut StoredPart, visit: &mut dyn FnMut(&HeldEntry<'_>, &mut PatchData)) {
+        let root = std::iter::once((key, &mut stored.definition));
+        for (number, (name, inside)) in root.chain(&mut stored.nested).enumerate() {
+            each_in(Some(name), &mut inside.modules, &mut |place, module, entry| {
+                let at = HeldEntry {
+                    id: format!("{key} {number} {place:?}"),
+                    place: place.clone(),
+                    kind: place.held.as_deref().unwrap_or(&module.kind),
+                };
+                visit(&at, entry);
+            });
+        }
+    }
+}
+
 impl Hierarchy {
+    /// [`Self::each_held_data`], of entries that are only read.
+    pub fn each_held_entry(&self, visit: &mut dyn FnMut(&HeldEntry<'_>, &PatchData)) {
+        for (path, slot) in &self.slots {
+            let level = path.parent().unwrap_or_else(ModulePath::root);
+            let definition = self.instances.get(&level).map(|instance| &instance.key);
+            for (key, held) in &slot.held {
+                let PartKey::Module(kind) = key else { continue };
+                for (name, entry) in &held.data {
+                    visit(&HeldEntry::in_slot(path, definition, kind, name), entry);
+                }
+            }
+        }
+        for (key, definition) in self.definitions.iter() {
+            let Some(stored) = &definition.stored else { continue };
+            let inside = std::iter::once(&stored.definition).chain(stored.nested.values());
+            if inside
+                .flat_map(|part| crate::data::entries_of(&part.modules))
+                .next()
+                .is_some()
+            {
+                HeldEntry::each_stored(key, &mut stored.clone(), &mut |at, entry| visit(at, entry));
+            }
+        }
+    }
+
     /// Calls `visit` with every data entry of the parts slots hold and do not
     /// play, and where it is: the graph has the rest of the patch's data.
     pub fn each_held_data(&mut self, visit: &mut dyn FnMut(&HeldEntry<'_>, &mut PatchData)) {
@@ -359,17 +416,7 @@ impl Hierarchy {
             for (key, held) in &mut slot.held {
                 let PartKey::Module(kind) = key else { continue };
                 for (name, entry) in &mut held.data {
-                    let at = HeldEntry {
-                        id: format!("{path:?} {key:?} {name}"),
-                        place: crate::DataPlace {
-                            definition: definition.clone(),
-                            module: path.last(),
-                            held: Some(kind.clone()),
-                            slot: name.clone(),
-                        },
-                        kind,
-                    };
-                    visit(&at, entry);
+                    visit(&HeldEntry::in_slot(path, definition.as_ref(), kind, name), entry);
                 }
             }
         }
@@ -380,17 +427,7 @@ impl Hierarchy {
         }
         for (key, definition) in self.definitions.iter_mut() {
             let Some(stored) = &mut definition.stored else { continue };
-            let root = std::iter::once((key, &mut stored.definition));
-            for (number, (name, inside)) in root.chain(&mut stored.nested).enumerate() {
-                each_in(Some(name), &mut inside.modules, &mut |place, module, entry| {
-                    let at = HeldEntry {
-                        id: format!("{key} {number} {place:?}"),
-                        place: place.clone(),
-                        kind: place.held.as_deref().unwrap_or(&module.kind),
-                    };
-                    visit(&at, entry);
-                });
-            }
+            HeldEntry::each_stored(key, stored, visit);
         }
     }
 }

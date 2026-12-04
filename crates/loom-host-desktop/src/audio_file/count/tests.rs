@@ -135,6 +135,7 @@ fn room_goes_in_the_order_of_the_places() {
                 converted,
                 ..PlaceAudio::default()
             },
+            plays: false,
         })
         .collect();
     // The order they are found in does not matter.
@@ -169,4 +170,33 @@ fn the_estimate_is_never_too_small() {
             assert!(file.len() as u64 <= most, "{frames} frames: {} > {most}", file.len());
         }
     }
+}
+
+/// What plays keeps its room, wherever it is. The rest goes in the order of the places.
+#[test]
+fn what_plays_keeps_its_room() {
+    let places = places(&[1, 2, 3, 4]);
+    let place = |at: usize, converted, plays| Place {
+        place: places[at].clone(),
+        sound: Sound::Memory(at),
+        audio: PlaceAudio {
+            converted,
+            ..PlaceAudio::default()
+        },
+        plays,
+    };
+    let limits = Limits {
+        converted: 100,
+        ..Limits::PATCH
+    };
+    let found = vec![
+        place(0, 60, false),
+        place(1, 30, false),
+        place(2, 20, false),
+        place(3, 60, true),
+    ];
+    let count = Count::of(found, &limits);
+    let silent: Vec<DataPlace> = count.silent.iter().cloned().collect();
+    assert_eq!(silent, [places[0].clone(), places[2].clone()]);
+    assert_eq!(count.amounts.converted, 90);
 }

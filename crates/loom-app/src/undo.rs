@@ -861,8 +861,11 @@ pub(crate) fn apply_fills(
                 let changes: Vec<(usize, f32)> = state.params.iter().copied().enumerate().collect();
                 controller.set_params(id, &changes)?;
                 controller.set_raw_data(id, state.raw_data.clone())?;
+                // What the part had while it was held stays, as it is converted.
+                let held = controller.graph().node(id).map(data_of).unwrap_or_default();
                 let data = state.data.iter().cloned().enumerate();
-                controller.set_data_all(data.map(|(index, data)| (id, index, data)).collect())?;
+                let changed = data.filter(|(index, value)| held.get(*index) != Some(value));
+                controller.set_data_all(changed.map(|(index, data)| (id, index, data)).collect())?;
             }
             None => {
                 // A sub-patch part: held whole in the live hierarchy, put

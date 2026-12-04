@@ -73,7 +73,11 @@ fn converting_keeps_the_original() {
     assert_eq!(back.channel(0), original.channel(0));
     assert_eq!(back.bytes(), 4_800 * 4);
     assert!(back.same_source(&lower));
-    assert_ne!(back, lower, "one is played at another rate");
+    assert_eq!(back, lower, "another rate is no other sound");
+    assert!(lower.is_converted() && !back.is_converted());
+    let bare = lower.unconverted();
+    assert_eq!((bare.bytes(), bare.sample_rate()), (4_800 * 4, 48_000.0));
+    assert!(!bare.is_converted() && bare.same_source(&lower));
 }
 
 /// A slot with a frame length takes the samples as they are.

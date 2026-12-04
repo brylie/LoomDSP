@@ -104,8 +104,14 @@ fn both<T>(pair: &mut Pair<T>) -> impl Iterator<Item = &mut T> {
 }
 
 impl Step {
-    /// Notes the audio the step holds, once it is complete.
+    /// Lets go of what was made of the step's audio for a rate, and notes the audio it
+    /// holds, once it is complete.
     pub(super) fn note_audio(&mut self) {
+        self.each_buffer(&mut |buffer| {
+            if buffer.is_converted() {
+                *buffer = Arc::new(buffer.unconverted());
+            }
+        });
         let mut audio: Vec<Arc<Buffer>> = Vec::new();
         self.each_buffer(&mut |buffer| {
             if !audio.contains(buffer) {
@@ -149,6 +155,34 @@ impl Step {
         let mut names = false;
         self.each_file(&mut |_, _| names = true);
         names || self.holds_audio()
+    }
+
+    /// Gives the held parts of the side the step goes to the audio that `hierarchy` has
+    /// in the same places now, as it is converted there.
+    pub fn keep_held(&mut self, forward: bool, hierarchy: &Hierarchy) {
+        let Some((before, after)) = &mut self.hierarchy else {
+            return;
+        };
+        let mut held = BTreeMap::new();
+        hierarchy.each_held_entry(&mut |at, entry| {
+            if let PatchData::Buffer(buffer) = entry
+                && let Some(audio) = buffer.audio.as_ref().filter(|audio| audio.is_converted())
+            {
+                held.insert(at.id.clone(), Arc::clone(audio));
+            }
+        });
+        if held.is_empty() {
+            return;
+        }
+        let side = if forward { after } else { before };
+        side.each_held_data(&mut |at, entry| {
+            if let PatchData::Buffer(buffer) = entry
+                && let Some(now) = held.get(&at.id)
+                && buffer.audio.as_ref() == Some(now)
+            {
+                buffer.audio = Some(Arc::clone(now));
+            }
+        });
     }
 
     /// Calls `visit` with each data entry of the patch as the step will leave it,
@@ -345,6 +379,14 @@ impl History {
         self.changes
     }
 
+    /// Calls `visit` with all the audio of all steps.
+    #[cfg(test)]
+    pub fn each_audio(&mut self, visit: &mut dyn FnMut(&Arc<Buffer>)) {
+        for step in &mut self.steps {
+            step.each_buffer(&mut |buffer| visit(buffer));
+        }
+    }
+
     /// True when a step holds audio.
     pub fn holds_audio(&self) -> bool {
         self.steps.iter().any(|step| !step.audio.is_empty())
@@ -363,7 +405,6 @@ impl History {
         encoded: EncodedSize<'_>,
         file_of: FileOf<'_>,
     ) -> Vec<String> {
-        self.share_with(live);
         let mut texts = Vec::new();
         while let Some(audio) = self.over(live, limit, encoded) {
             let file = file_of(&audio);
@@ -380,32 +421,6 @@ impl History {
             }
         }
         texts
-    }
-
-    /// Makes the steps share the patch's own handle on audio that both hold:
-    /// after a sample rate change theirs is for the old rate.
-    fn share_with(&mut self, live: &[Arc<Buffer>]) {
-        for step in &mut self.steps {
-            let mut changed = false;
-            let stale = |held: &Arc<Buffer>| {
-                live.iter()
-                    .find(|live| live.same_source(held) && !Arc::ptr_eq(live, held))
-                    .filter(|live| live.source_slices() == held.source_slices())
-                    .map(Arc::clone)
-            };
-            if !step.audio.iter().any(|held| stale(held).is_some()) {
-                continue;
-            }
-            step.each_buffer(&mut |held| {
-                if let Some(live) = stale(held) {
-                    *held = live;
-                    changed = true;
-                }
-            });
-            if changed {
-                step.note_audio();
-            }
-        }
     }
 
     /// The audio to drop next, if the steps hold more than `limit` bytes that
