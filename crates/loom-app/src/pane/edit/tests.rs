@@ -19,6 +19,7 @@ mod panels;
 mod pointer;
 mod reader;
 mod values;
+mod work;
 
 /// The Alt key held.
 const ALT: Modifiers = Modifiers {

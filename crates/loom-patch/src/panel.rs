@@ -25,6 +25,8 @@ mod keys;
 pub mod kinds;
 mod order;
 mod settle;
+#[cfg(any(test, feature = "test-follows"))]
+pub mod test_support;
 
 pub use flow::flow_places;
 pub use grid::Area;

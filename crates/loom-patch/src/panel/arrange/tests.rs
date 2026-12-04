@@ -534,10 +534,8 @@ fn every_item_is_placed_at_once() {
         ], labels: [Label(at: (12, 2), text: "Hi")], frames: [Frame(at: (8, 0), size: (8, 6), title: Some("F"))])"#,
     );
     let (now, items) = (panel.panel(), panel.items());
-    let placed_before = super::super::order::PLACED.with(std::cell::Cell::get);
-    let placed = now.placed_parts(items);
-    let times = super::super::order::PLACED.with(std::cell::Cell::get) - placed_before;
-    assert_eq!(times, 1, "the widgets are placed once");
+    let (placed, work) = super::super::test_support::work(|| now.placed_parts(items));
+    assert_eq!(work.placed, 1, "the widgets are placed once");
     let parts: Vec<PanelPart> = placed.iter().map(|placed| placed.part.clone()).collect();
     assert_eq!(parts, now.parts(items));
     for placed in &placed {

@@ -64,13 +64,6 @@ pub struct LabelPlace {
     pub frame: Option<usize>,
 }
 
-#[cfg(test)]
-thread_local! {
-    /// How often this thread placed a panel's widgets, for the tests that
-    /// bound it.
-    pub(super) static PLACED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
-
 impl DesignedPanel {
     /// The frame that `area` is inside: of those that hold it whole, the
     /// first by its place, not by the list's order.
@@ -137,8 +130,8 @@ impl DesignedPanel {
     /// The rectangle of every widget, one for each in turn. A widget with no
     /// item, which a settled panel never has, is one unit large.
     pub(super) fn placed(&self, facts: &BTreeMap<&str, &ItemFacts>) -> Vec<Area> {
-        #[cfg(test)]
-        PLACED.with(|placed| placed.set(placed.get() + 1));
+        #[cfg(any(test, feature = "test-follows"))]
+        super::test_support::place();
         let size = |w: &PanelWidget| facts.get(w.bind.as_str()).map_or((1, 1), |f| w.size_of(f));
         self.widgets.iter().map(|w| Area::new(w.at, size(w))).collect()
     }

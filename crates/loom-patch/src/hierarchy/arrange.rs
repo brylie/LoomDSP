@@ -24,6 +24,8 @@ impl Hierarchy {
         if !level.is_root() {
             self.instances.get(level)?;
         }
+        #[cfg(any(test, feature = "test-follows"))]
+        crate::panel::test_support::arranging();
         let items = self.item_facts_at(graph, level);
         Some(Arranging::new(self.panel_at(level), items))
     }
