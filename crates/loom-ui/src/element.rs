@@ -1228,7 +1228,9 @@ impl Element {
     /// the pointer until the release, and the app hears it through
     /// [`App::dragged`](crate::App::dragged) on the next turn. A press with
     /// no such move stays a click. It adds nothing to its node: the way
-    /// with no drag is the app's (WCAG 2.2, SC 2.5.7). It needs a key.
+    /// with no drag is the app's (WCAG 2.2, SC 2.5.7). It needs a key. On
+    /// an element that takes the press itself, a custom element, a slider,
+    /// or a select, it does nothing: the press is that element's.
     #[must_use]
     pub fn drag_source(mut self) -> Self {
         self.drag_source = true;

@@ -7,6 +7,7 @@
 //! window.
 
 use crate::DragPhase::{self, End, Move, Start};
+use crate::access::{Access, Action, Role, Value};
 use crate::element::{Element, Length};
 use crate::event::{DriverEvent, WindowEvent};
 use crate::headless::Harness;
@@ -335,6 +336,50 @@ fn a_click_let_go_on_an_overlay_ends_the_press() {
     assert!(harness.app().dragged.is_empty());
     // The press itself was the source's: a press and a move there drags.
     start(&mut harness);
+}
+
+/// A slider marked as a drag source, at the top left of the window.
+fn sliding(_: u32, _: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
+    let look = crate::SliderLook {
+        thumb: 14.0,
+        target: 24.0,
+        track: 4.0,
+        ghost: 10.0,
+        ghost_border: 1.5,
+    };
+    let slider = Element::slider(crate::Slider::new(0.5, look))
+        .key("label")
+        .width(Length::Fixed(200.0))
+        .focusable()
+        .access(
+            Access::new(Role::Slider, "Level")
+                .value(Value::Number {
+                    value: 0.5,
+                    min: 0.0,
+                    max: 1.0,
+                    step: None,
+                })
+                .action(Action::Increment),
+        )
+        .drag_source();
+    list_panel(Element::column([slider, stop("after")]))
+}
+
+/// A slider takes the press itself, so marking it a drag source does
+/// nothing: the press focuses it and drags its thumb, as on any slider,
+/// and no drag of a source starts.
+#[test]
+fn a_slider_is_no_drag_source() {
+    let mut harness = showing(sliding);
+    step(&mut harness, key(Key::Tab));
+    step(&mut harness, key(Key::Tab));
+    assert_eq!(harness.runtime().focused(), Some(&id("after")));
+    press(&mut harness, Point::new(100.0, 8.0));
+    assert_eq!(harness.runtime().focused(), Some(&label()), "the press focuses it");
+    move_to(&mut harness, Point::new(150.0, 8.0));
+    release(&mut harness, Point::new(150.0, 8.0));
+    assert!(!harness.app().slid.is_empty(), "the thumb moved");
+    assert!(harness.app().dragged.is_empty(), "no drag of a source");
 }
 
 /// The slop is in logical pixels: at a scale of 2, a move of 3 logical

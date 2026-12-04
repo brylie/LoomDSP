@@ -615,11 +615,17 @@ impl<A: App> Panels<'_, A> {
                 // A press on a drag source keeps the focus where it is: it
                 // may become a drag, and a drag moves no focus. Its release
                 // moves it, when it was a click (rule 20).
+                // One that takes the press itself, a custom element, a
+                // slider, or a select, is no drag source.
                 let on_source = *button == PointerButton::Left
                     && self.pointer.modifiers == Modifiers::NONE
-                    && at
-                        .as_ref()
-                        .is_some_and(|(_, id)| self.window.is_drag_source(id) && !self.is_turned_off(id));
+                    && custom.is_none()
+                    && at.as_ref().is_some_and(|(_, id)| {
+                        self.window.is_drag_source(id)
+                            && !self.is_turned_off(id)
+                            && self.window.slider_of(id).is_none()
+                            && self.window.select_of(id).is_none()
+                    });
                 if !on_source {
                     self.focus_in(point, modal, |layer| Side::of(layer) == side && layer >= input.layer);
                 }
