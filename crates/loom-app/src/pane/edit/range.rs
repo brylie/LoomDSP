@@ -90,7 +90,8 @@ pub(super) enum RangeError {
     Refused(RangeRefusal),
     /// The engine's queue has no room for all of it.
     Busy,
-    /// The engine or the hierarchy refused a part of it, as the line said.
+    /// The engine or the hierarchy refused a part of it, with the words the
+    /// status line shows.
     Failed(String),
 }
 
@@ -201,24 +202,28 @@ impl App {
             // What came before, such as an undo, says nothing here.
             let _ = tried.take_panel_notes();
             self.session.step_name = Some(format!("change range of {}", shown(name)));
-            let mut done = false;
+            // Why it failed, as the status line says it.
+            let mut failed = None;
             words = self.words_of(|app| {
                 app.edit(|app| {
                     let was = match app.hold_range(&change) {
                         Ok(was) => was,
                         Err(e) => {
-                            app.alerts.warn(format!("Cannot change the range: {e}"));
+                            let refusal = format!("Cannot change the range: {e}");
+                            app.alerts.warn(refusal.clone());
+                            failed = Some(refusal);
                             return;
                         }
                     };
-                    done = app.change_hierarchy("change the range", |hierarchy, _| {
+                    let changed = app.try_change_hierarchy("change the range", |hierarchy, _| {
                         *hierarchy = tried;
                         Ok(())
                     });
-                    if !done {
+                    if let Err(refusal) = changed {
                         if let Some(was) = was {
                             app.give_back_range(&change, was, before);
                         }
+                        failed = Some(refusal);
                         return;
                     }
                     app.commit();
@@ -230,8 +235,8 @@ impl App {
                 });
             });
             self.session.step_name = None;
-            if !done {
-                return Err(RangeError::Failed(self.alerts.status().to_string()));
+            if let Some(refusal) = failed {
+                return Err(RangeError::Failed(refusal));
             }
         }
         let moved = value(self).filter(|now| Some(*now) != before);

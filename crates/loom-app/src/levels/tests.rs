@@ -1913,3 +1913,16 @@ fn an_exposed_button_plays_and_saves_like_the_inner_button() {
         assert_eq!(ui.app().current_patch() == before, momentary);
     }
 }
+
+/// A refused change of the hierarchy gives back the words it put in the
+/// status line, so a field can show the same reason, and changes nothing.
+#[test]
+fn a_refused_hierarchy_change_returns_what_the_line_says() {
+    let mut app = nested_app();
+    let before = app.session.hierarchy.clone();
+    let refused = app.try_change_hierarchy("do it", |_, _| Err("it is not allowed".to_string()));
+    assert_eq!(refused, Err("Cannot do it: it is not allowed".to_string()));
+    assert_eq!(app.alerts.status(), "Cannot do it: it is not allowed");
+    assert_eq!(app.session.hierarchy, before);
+    assert_eq!(app.try_change_hierarchy("do it", |_, _| Ok(())), Ok(()));
+}

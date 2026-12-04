@@ -135,21 +135,30 @@ impl App {
         verb: &str,
         change: impl FnOnce(&mut Hierarchy, &loom_core::Graph) -> Result<(), String>,
     ) -> bool {
+        self.try_change_hierarchy(verb, change).is_ok()
+    }
+
+    /// [`App::change_hierarchy`], which also returns the refusal it put in
+    /// the status bar, for a caller that shows it in another place too.
+    pub(crate) fn try_change_hierarchy(
+        &mut self,
+        verb: &str,
+        change: impl FnOnce(&mut Hierarchy, &loom_core::Graph) -> Result<(), String>,
+    ) -> Result<(), String> {
         let mut candidate = self.session.hierarchy.clone();
-        if let Err(why) = change(&mut candidate, self.session.controller.graph()) {
-            self.alerts.warn(format!("Cannot {verb}: {why}"));
-            return false;
-        }
-        let renamed = match candidate.sync(&mut self.session.controller) {
+        let tried = change(&mut candidate, self.session.controller.graph())
+            .and_then(|()| candidate.sync(&mut self.session.controller).map_err(|e| e.to_string()));
+        let renamed = match tried {
             Ok(renamed) => renamed,
-            Err(e) => {
-                self.alerts.warn(format!("Cannot {verb}: {e}"));
-                return false;
+            Err(why) => {
+                let refusal = format!("Cannot {verb}: {why}");
+                self.alerts.warn(refusal.clone());
+                return Err(refusal);
             }
         };
         self.session.hierarchy = candidate;
         self.assignments_renumbered(&renamed);
-        true
+        Ok(())
     }
 
     /// After a sync gave assignments new ids: what keeps an id follows,
