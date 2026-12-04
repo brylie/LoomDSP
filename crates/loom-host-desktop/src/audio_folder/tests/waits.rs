@@ -212,7 +212,7 @@ fn a_file_with_a_new_time_is_read_by_the_work() {
     drop(handle);
     let ready = made(&mut store, &opened, &path).unwrap();
     assert_eq!(names(file.parent().unwrap()), ["a-6-audio.1.flac"]);
-    odd_file(&file, &[256, -512, 2048]);
+    change_file(&file, &[256, -512, 2048]);
     let again = work(&mut store, &opened, &path, ready).run(&never).unwrap();
     let saved = store.save_ready(opened, &path, again, write(&path)).unwrap();
     let both = ("a-6-audio.1.flac".to_string(), "a-6-audio.2.flac".to_string());
@@ -318,14 +318,14 @@ fn a_round_for_a_named_file_does_not_count() {
     let first = work(&mut store, &load(&path).unwrap(), &copy, Ready::default());
     assert!(first.counts());
     let ready = first.run(&never).unwrap();
-    odd_file(&file, &[256, -512, 2048]);
+    change_file(&file, &[256, -512, 2048]);
     let loaded = open_in(&mut store, &path);
     let next = work(&mut store, &loaded, &copy, ready);
     assert!(!next.counts());
     assert!(names(&dir.path().join("Copy.audio")).is_empty(), "the copy went");
     let ready = next.run(&never).unwrap();
     // Another load of the same file is a change.
-    odd_file(&file, &[256, -512, 4096]);
+    change_file(&file, &[256, -512, 4096]);
     let loaded = open_in(&mut store, &path);
     let next = work(&mut store, &loaded, &copy, ready);
     assert!(next.counts());

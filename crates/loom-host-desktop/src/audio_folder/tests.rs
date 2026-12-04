@@ -1172,6 +1172,19 @@ fn odd_file(path: &Path, steps: &[i32]) -> Vec<u8> {
     bytes
 }
 
+/// [`odd_file`] in place of the file at `path`, as by another program. Its time is an
+/// hour before that of the old file: two writes in one tick of the system's clock can
+/// have the same time.
+fn change_file(path: &Path, steps: &[i32]) -> Vec<u8> {
+    let time = fs::metadata(path).unwrap().modified().unwrap();
+    let bytes = odd_file(path, steps);
+    let handle = File::options().write(true).open(path).unwrap();
+    handle
+        .set_modified(time - std::time::Duration::from_secs(3600))
+        .unwrap();
+    bytes
+}
+
 /// A saved song with one audio file that only a copy would have the bytes of.
 /// The store has loaded it.
 fn opened_song(store: &mut AudioStore, path: &Path, steps: &[i32]) -> (Patch, PathBuf, Vec<u8>) {
@@ -1307,7 +1320,7 @@ fn a_changed_file_in_the_folder_stays() {
     let (_dir, path) = home("Song.ron");
     let mut store = AudioStore::default();
     let (opened, file, _) = opened_song(&mut store, &path, &[256, -512, 1024]);
-    let changed = odd_file(&file, &[256, -512, 2048]);
+    let changed = change_file(&file, &[256, -512, 2048]);
     save(&mut store, &opened, &path);
     assert_eq!(names(file.parent().unwrap()), ["a-6-audio.1.flac", "a-6-audio.2.flac"]);
     assert_eq!(fs::read(&file).unwrap(), changed);
