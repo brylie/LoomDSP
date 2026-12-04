@@ -21,7 +21,7 @@ fn follow(part: &mut PanelPart, from: &str, to: &str) {
 
 impl Edit {
     /// Keeps what is on the widget `from` on it, which is called `to` now.
-    fn follow_rename(&mut self, from: &str, to: &str) {
+    pub(super) fn follow_rename(&mut self, from: &str, to: &str) {
         let parts = std::mem::take(&mut self.selected).into_iter();
         let renamed = |mut part| {
             follow(&mut part, from, to);

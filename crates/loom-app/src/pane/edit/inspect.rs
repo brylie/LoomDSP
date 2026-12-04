@@ -428,7 +428,8 @@ impl App {
     /// it. Where `part` is no longer the one selected, what is typed there is
     /// taken first, as leaving a field takes it, and `part` is selected
     /// only while its text is taken. A refused text then goes, and the line
-    /// says why. For a `part` that is gone, nothing happens.
+    /// says why. A new name carries to the selection put back. For a `part`
+    /// that is gone, nothing happens.
     fn set_field(&mut self, part: &PanelPart, row: Row, text: String) {
         if self.session.pane.edit.item(part).is_none() {
             return;
@@ -443,7 +444,13 @@ impl App {
         self.session.pane.edit.selected = [part.clone()].into_iter().collect();
         self.type_in(row, text);
         self.commit_field(false);
-        self.session.pane.edit.selected = selected;
+        let now = std::mem::replace(&mut self.session.pane.edit.selected, selected);
+        // The rename moved only the selection it saw, the one item.
+        if let (PanelPart::Widget(from), Some(PanelPart::Widget(to))) = (part, now.first())
+            && from != to
+        {
+            self.session.pane.edit.follow_rename(from, to);
+        }
     }
 
     /// Keeps what is typed in `row`. What is typed in another row is taken

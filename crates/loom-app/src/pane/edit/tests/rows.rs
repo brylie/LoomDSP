@@ -485,6 +485,39 @@ fn a_screen_readers_text_goes_to_its_own_widget() {
     assert_eq!(caption(&ui, "Gate"), None);
 }
 
+/// A screen reader's new name for one of two selected items, sent from a
+/// tree made before the second was added, carries to the selection. The
+/// renamed item stays selected under its new name, whether it is the first
+/// of the two or the second.
+#[test]
+fn a_screen_readers_rename_carries_to_a_selection_of_two() {
+    use crate::pane::edit::Message as Edit;
+    let cases = [
+        ("Gate", "Tone, button", "Cutoff, knob"),
+        ("Cutoff", "Bright, knob", "Gate, button"),
+    ];
+    for (renamed, now_said, other) in cases {
+        let mut ui = picked("Cutoff, knob");
+        add(&mut ui, "Gate, button");
+        assert_eq!(selected(&ui).len(), 2, "two selected");
+        let new = now_said.split(',').next().unwrap_or_default();
+        ui.send(Message::PanelEdit(Edit::Field(
+            Row::Name,
+            Field::Set {
+                part: PanelPart::Widget(renamed.to_string()),
+                text: new.into(),
+            },
+        )));
+        let _ = ui.redraw();
+        assert_eq!(step_name(&ui), format!("rename {renamed}"));
+        let mut now = selected(&ui);
+        now.sort();
+        let mut want = vec![now_said.to_string(), other.to_string()];
+        want.sort();
+        assert_eq!(now, want, "{renamed}");
+    }
+}
+
 /// Undo with a range still typed takes it back alone, and its hover text
 /// names it. With a refused one no step is undone.
 #[test]
