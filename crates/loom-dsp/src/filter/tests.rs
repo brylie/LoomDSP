@@ -46,3 +46,33 @@ fn butterworth_dampings_are_the_pole_angles() {
         assert!((q - wanted).abs() < 1e-5, "{q} against {wanted}");
     }
 }
+
+/// The sum of the sizes of the impulse response of an 8th-order Butterworth
+/// low-pass, four SVF sections, at `share` of the sample rate, over 4096
+/// samples: its L1 norm, the most it can raise a signal's peak.
+fn eighth_order_l1(share: f32) -> f64 {
+    let rate = 48_000.0;
+    let coefficients = butterworth_dampings::<4>().map(|d| svf::Coefficients::new(share * rate, d, rate));
+    let mut sections = [svf::Svf::new(); 4];
+    (0..4096)
+        .map(|n| {
+            let mut y = if n == 0 { 1.0 } else { 0.0 };
+            for (section, &c) in sections.iter_mut().zip(&coefficients) {
+                y = section.tick(y, c).low;
+            }
+            f64::from(y.abs())
+        })
+        .sum()
+}
+
+/// The L1 norm of the 8th-order Butterworth low-pass is 2.00 at 0.225 f_s
+/// and 2.16 at 0.3 f_s, rounded up. The Delay's Shimmer bounds rest on these
+/// figures: a buffer of at most 2 through either filter and a 4-point read
+/// is at most 5.0 or 5.4 (delay-effect.md, rule 17).
+#[test]
+fn the_eighth_order_low_pass_raises_a_peak_by_at_most_its_l1_norm() {
+    let octave = eighth_order_l1(0.225);
+    let fifth = eighth_order_l1(0.3);
+    assert!((1.99..=2.00).contains(&octave), "{octave}");
+    assert!((2.15..=2.16).contains(&fifth), "{fifth}");
+}

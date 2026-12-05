@@ -22,6 +22,7 @@ use loom_dsp::loudness::LevelMatch;
 use loom_dsp::noise::{Colour, Noise};
 use loom_dsp::oscillator::{Pulse, Saw, SlowWave, Triangle};
 use loom_dsp::phase::{fraction, warp};
+use loom_dsp::pitch_shift::PitchShifter;
 use loom_dsp::random::Rng;
 use loom_dsp::resample::Resampler;
 use loom_dsp::shaper::Tanh;
@@ -359,6 +360,25 @@ fn echo_parts_never_allocate() {
         wobble.reset();
         reverser.start(64.0);
         shaper.reset();
+    });
+}
+
+/// A pitch shifter at each of Shimmer's ratios: its ticks, a copy, and a
+/// reset.
+#[test]
+fn the_pitch_shifter_never_allocates() {
+    let mut shifters = [2.0, 1.5, 0.5].map(|ratio| PitchShifter::new(ratio, 0.06, RATE));
+    let mut copies = [2.0, 1.5, 0.5].map(|ratio| PitchShifter::new(ratio, 0.06, RATE));
+    assert_no_alloc(|| {
+        for i in 0..FRAMES {
+            for shifter in &mut shifters {
+                shifter.tick(falling_peaks(i));
+            }
+        }
+        for (copy, shifter) in copies.iter_mut().zip(&shifters) {
+            assert!(copy.copy_from(shifter));
+            copy.reset();
+        }
     });
 }
 

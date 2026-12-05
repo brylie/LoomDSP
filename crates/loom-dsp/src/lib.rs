@@ -29,6 +29,7 @@ pub mod loudness;
 pub mod noise;
 pub mod oscillator;
 pub mod phase;
+pub mod pitch_shift;
 pub mod random;
 pub mod resample;
 pub mod shaper;
