@@ -1,0 +1,38 @@
+// The Chord sequencer (MT-SEQ-07), built into LoomDSP: one Chord module
+// with a progression written in its lane (docs/design/p2-modules.md, The
+// Chord sequencer). Eight steps at two per bar make four bars, and each
+// chord is inverted so it keeps the notes it shares with the one before.
+// The chords are written by name, so they sound right with no Scale and
+// Tuning module in the patch. examples/patches/chord-sequencer.ron holds
+// the same definition; a test keeps the two equal.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Chord sequencer",
+        description: "Plays C, A minor, F and G7 over four bars, each chord keeping the notes it shares with the one before, once you press play.",
+        authors: ["LoomDSP contributors"],
+        license: "CC0-1.0",
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "loom.note.chord@1", params: {"steps": 8.0, "division": 2.0}, data: {
+            "chords": Pattern(lanes: [Chords(chords: {
+                0: Chord(root: Name("C"), shape: "major", inversion: 2),
+                2: Chord(root: Name("A"), shape: "minor"),
+                4: Chord(root: Name("F"), shape: "major", inversion: 1),
+                6: Chord(root: Name("G"), shape: "7"),
+            })]),
+        }, position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("pitch"), position: Some((600.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.struct.output@1", label: Some("gate"), position: Some((600.0, 120.0))),
+        PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("velocity"), position: Some((600.0, 240.0))),
+        PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("pressure"), position: Some((600.0, 360.0))),
+        PatchModule(id: 6, kind: "loom.struct.output@1", label: Some("timbre"), position: Some((600.0, 480.0))),
+    ],
+    cables: [
+        PatchCable(from: (1, "pitch"), to: (2, "in")),
+        PatchCable(from: (1, "gate"), to: (3, "in")),
+        PatchCable(from: (1, "velocity"), to: (4, "in")),
+        PatchCable(from: (1, "pressure"), to: (5, "in")),
+        PatchCable(from: (1, "timbre"), to: (6, "in")),
+    ],
+)

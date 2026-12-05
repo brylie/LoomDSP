@@ -1,0 +1,81 @@
+// This patch plays on its own. If the transport is stopped, turn on Run.
+// The built-in Chord sequencer (MT-SEQ-07) plays C, A minor, F, and G7, one
+// chord a bar, into the 8-voice synth of polysynth.ron
+// (docs/design/polyphony.md, "A chord sequencer into the same synth").
+// Each chord keeps the notes it shares with the one before, so those
+// voices hold and only the new notes start their envelopes. Its
+// definition is the same as crates/loom-app/library/Chord sequencer.ron,
+// which a test checks.
+//
+// Open the Chord sequencer to see its Chord module. Try its Inversion and
+// Spread knobs, or set Voices to 2 to hear the oldest notes stolen.
+//
+// The synth plays 3 or 4 notes at a time, so the Amplifier's gain is 0.2,
+// twice the polysynth's: 4 voices x SVF peak gain 1.04 x 0.2 = 0.83, under
+// -1 dBFS (0.891).
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Chord sequencer",
+        license: "CC0-1.0",
+    ),
+    subpatches: {
+        "chord sequencer": SubPatch(
+            metadata: Metadata(
+                name: "Chord sequencer",
+                description: "Plays C, A minor, F and G7 over four bars, each chord keeping the notes it shares with the one before, once you press play.",
+                authors: ["LoomDSP contributors"],
+                license: "CC0-1.0",
+            ),
+            modules: [
+                PatchModule(id: 1, kind: "loom.note.chord@1", params: {"steps": 8.0, "division": 2.0}, data: {
+                    "chords": Pattern(lanes: [Chords(chords: {
+                        0: Chord(root: Name("C"), shape: "major", inversion: 2),
+                        2: Chord(root: Name("A"), shape: "minor"),
+                        4: Chord(root: Name("F"), shape: "major", inversion: 1),
+                        6: Chord(root: Name("G"), shape: "7"),
+                    })]),
+                }, position: Some((0.0, 0.0))),
+                PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("pitch"), position: Some((600.0, 0.0))),
+                PatchModule(id: 3, kind: "loom.struct.output@1", label: Some("gate"), position: Some((600.0, 120.0))),
+                PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("velocity"), position: Some((600.0, 240.0))),
+                PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("pressure"), position: Some((600.0, 360.0))),
+                PatchModule(id: 6, kind: "loom.struct.output@1", label: Some("timbre"), position: Some((600.0, 480.0))),
+            ],
+            cables: [
+                PatchCable(from: (1, "pitch"), to: (2, "in")),
+                PatchCable(from: (1, "gate"), to: (3, "in")),
+                PatchCable(from: (1, "velocity"), to: (4, "in")),
+                PatchCable(from: (1, "pressure"), to: (5, "in")),
+                PatchCable(from: (1, "timbre"), to: (6, "in")),
+            ],
+        ),
+    },
+    modules: [
+        PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("chord sequencer"), position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.voice.spread@1", params: {"amount": 0.0003, "mode": 2.0}, ranges: {"amount": (-0.01, 0.01)}, position: Some((360.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.phase.generator@1", position: Some((720.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.osc.saw@1", position: Some((1080.0, 0.0))),
+        PatchModule(id: 5, kind: "loom.mod.lfo@1", params: {"rate": 0.25}, position: Some((720.0, 360.0))),
+        PatchModule(id: 6, kind: "loom.math.mul@1", params: {"gain": 0.05}, ranges: {"gain": (-0.1, 0.1)}, position: Some((1080.0, 360.0))),
+        PatchModule(id: 7, kind: "loom.filter.svf@1", params: {"cutoff": 1200.0, "resonance": 0.4}, position: Some((1440.0, 0.0))),
+        PatchModule(id: 8, kind: "loom.env.envelope@1", params: {"attack": 0.25, "decay": 0.6, "sustain": 0.8, "release": 1.2}, position: Some((1440.0, 360.0))),
+        PatchModule(id: 9, kind: "loom.level.amp@1", params: {"gain": 0.2}, position: Some((1800.0, 0.0))),
+        PatchModule(id: 10, kind: "loom.voice.merge@1", position: Some((2160.0, 0.0))),
+        PatchModule(id: 11, kind: "loom.io.audio-out@1", position: Some((2520.0, 0.0))),
+        PatchModule(id: 12, kind: "loom.clock.transport@1", position: Some((0.0, 480.0))),
+    ],
+    cables: [
+        PatchCable(from: (1, "pitch"), to: (2, "in")),
+        PatchCable(from: (2, "out"), to: (3, "pitch")),
+        PatchCable(from: (3, "phase"), to: (4, "phase")),
+        PatchCable(from: (4, "out"), to: (7, "in")),
+        PatchCable(from: (5, "out"), to: (6, "a")),
+        PatchCable(from: (6, "out"), to: (7, "cutoff")),
+        PatchCable(from: (7, "lowpass"), to: (9, "in")),
+        PatchCable(from: (1, "gate"), to: (8, "gate")),
+        PatchCable(from: (8, "out"), to: (9, "level")),
+        PatchCable(from: (9, "out"), to: (10, "in")),
+        PatchCable(from: (10, "out"), to: (11, "in")),
+    ],
+)

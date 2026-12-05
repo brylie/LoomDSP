@@ -63,12 +63,12 @@ Each entry is one **capability**: a piece of theory that code can compute, check
 
 | ID | Capability | What it is | Used by | Status | Source |
 |---|---|---|---|---|---|
-| TH-CHORD-01 | Chord symbols | Reads a chord symbol, such as Am7 or C/G, into its root, quality, and added notes, and writes one back. | MT-NOTE-02, MT-SEQ-07, UC10 | Planned (batch G) | Textbook |
-| TH-CHORD-02 | Chord resolution | Turns a chord into the notes it holds, in a scale or as fixed intervals. | MT-NOTE-02, MT-SEQ-07 | Planned (batch G) | Textbook |
+| TH-CHORD-01 | Chord symbols | Reads a chord symbol, such as Am7 or C/G, into its root, quality, and added notes, and writes one back. | MT-NOTE-02, MT-SEQ-07, UC10 | Planned | Textbook |
+| TH-CHORD-02 | Chord resolution | Turns a chord into the notes it holds, in a scale or as fixed intervals. | MT-NOTE-02, MT-SEQ-07 | Built (`loom-theory`) | Textbook |
 | TH-CHORD-03 | Quality, extensions, and alterations | Triad qualities, sevenths, ninths and beyond, and raised or lowered notes. | MT-NOTE-02 | Idea | Textbook |
-| TH-CHORD-04 | Inversions | Which chord note is lowest: root position, first inversion, and so on. | MT-NOTE-02 | Planned (batch G) | Textbook |
+| TH-CHORD-04 | Inversions | Which chord note is lowest: root position, first inversion, and so on. | MT-NOTE-02 | Built (`loom-theory`) | Textbook |
 | TH-CHORD-05 | Slash chords | A chord over a named bass note that may not belong to it. | MT-NOTE-02, UC10 | Idea | Textbook |
-| TH-CHORD-06 | Voicings | How a chord's notes are spread over octaves: close, open, and wide spreads. | MT-NOTE-02, MT-NOTE-03 | Planned (batch G) | Textbook |
+| TH-CHORD-06 | Voicings | How a chord's notes are spread over octaves: close, open, and wide spreads. | MT-NOTE-02, MT-NOTE-03 | Built (`loom-theory`) | Textbook |
 | TH-CHORD-07 | Chord finder | Names the chord a group of notes makes, best match first. | UC10 | Idea | Paper |
 
 ## Harmony
@@ -93,7 +93,7 @@ Each entry is one **capability**: a piece of theory that code can compute, check
 
 | ID | Capability | What it is | Used by | Status | Source |
 |---|---|---|---|---|---|
-| TH-VL-01 | Nearest voicing | Moves each voice to the nearest note of the next chord, so common notes stay and the others move least. | MT-NOTE-02 (polyphony rule 23) | Planned (batch G) | Textbook |
+| TH-VL-01 | Nearest voicing | Moves each voice to the nearest note of the next chord, so common notes stay and the others move least. | MT-NOTE-02 (polyphony rule 23) | Planned | Textbook |
 | TH-VL-02 | Voice leader | Voices a whole progression smoothly, with each voice kept in its range. | MT-SEQ-07, MT-NOTE-02 | Idea | Paper |
 | TH-VL-03 | Parsimonious moves | Moves between chords that change as few notes as possible, by as little as possible. | TH-HARM-07 | Idea | Paper |
 | TH-VL-04 | Voice ranges | The range of each voice, such as bass or soprano, and checks that a voice stays in it. | TH-VL-02, TH-CPT-01 | Idea | Textbook |

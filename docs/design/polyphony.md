@@ -606,6 +606,15 @@ Chord sequencer (MT-SEQ-07: a library item of one Chord, which holds its own cho
 4. A Strum between Chord and the synth is a note effect: it reads the bundle on `Channels::Voices` inputs and re-sends each note-on later by its offset through the same allocator, so it is a source too.
 5. The last step written as a scale step: when a trigger switches the scale, the next step resolves to the new scale's pitches. Steps written by name with a fixed shape do not change.
 
+#### Notes from building: Chord
+
+Chord (`loom.note.chord`) is the first source that plays more than one note from data of its own. It checks the model of [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md) against a real use.
+
+- **The model held.** Rule 23 works as written over one allocator: on each step Chord takes the difference between the pitches it holds and the new chord's, and sends only that. A pitch the two chords share keeps its voice and its gate. Nothing in the allocator had to change; Chord shares Voice assigner's output ports and its `voices` and `mode` parameters.
+- **A note is its pitch.** Chord keys each note on the bits of its resolved pitch, so two chord notes that land on one pitch merge into one note, and a note that moves with a tuning change is a new note at the next step.
+- **A stolen pitch needs care.** When a chord has more notes than voices, a held pitch can lose its voice. Chord still holds it, so the next step does not strike it again, and it sounds at the next `gate` rise ([P2 modules](p2-modules.md#voices-and-the-other-inputs)).
+- **A gate edge on the step's frame needs an order.** On one frame, the step entry chooses the chord and the gate edge sends the notes, so a rise strikes only the new chord and a fall sends no note-on ([P2 modules](p2-modules.md#reading)).
+
 ### A note cycle with overlapping notes (M3)
 
 A polyphonic Note cycle (MT-ARR-01, `voices` 8) into the synth.
