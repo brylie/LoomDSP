@@ -122,6 +122,52 @@ impl GridView {
             origin.y + GRID + lane as f32 * side,
         )
     }
+
+    /// The square of step `step` in lane `lane`, the cell and its inset, on a
+    /// grid whose top left corner is at `origin`.
+    pub fn cell_rect(&self, origin: Point, lane: usize, step: usize) -> Rect {
+        let side = f32::from(CELL_UNITS) * GRID;
+        let start = self.lane_origin(origin, lane);
+        Rect::new(Point::new(start.x + step as f32 * side, start.y), Size::new(side, side))
+    }
+
+    /// The drawn cell whose square holds `point`, as (lane, step), on a grid
+    /// whose top left corner is at `origin` and that shows `data`. `None` on
+    /// the column of lane names, the marker row, the rows under the lanes,
+    /// and past a lane's drawn steps, where no cell is drawn.
+    pub fn cell_at(&self, origin: Point, data: &GridData, point: Point) -> Option<(usize, usize)> {
+        let side = f32::from(CELL_UNITS) * GRID;
+        let start = self.lane_origin(origin, 0);
+        let (x, y) = ((point.x - start.x) / side, (point.y - start.y) / side);
+        if x < 0.0 || y < 0.0 {
+            return None;
+        }
+        let (lane, step) = (y as usize, x as usize);
+        let drawn = data.lanes.get(lane)?.len().min(usize::from(self.across));
+        (lane < self.lanes.len() && step < drawn).then_some((lane, step))
+    }
+
+    /// The step of lane `lane` under `x`, clamped to its drawn steps, for a
+    /// drag that runs along a lane: the pointer may be past either end, or
+    /// on another lane, and the drag still stays in its lane. `None` when the
+    /// lane draws no step.
+    pub fn step_along(&self, origin: Point, data: &GridData, lane: usize, x: f32) -> Option<usize> {
+        let side = f32::from(CELL_UNITS) * GRID;
+        let drawn = data.lanes.get(lane)?.len().min(usize::from(self.across));
+        let last = drawn.checked_sub(1)?;
+        let along = ((x - self.lane_origin(origin, lane).x) / side).floor();
+        Some(if along < 0.0 { 0 } else { (along as usize).min(last) })
+    }
+
+    /// The value the height `y` stands for in lane `lane`: 1 at the top of a
+    /// cell's inside and 0 at its bottom, `inset` in from its square, and
+    /// clamped there, so drawing above or below the lane gives its ends.
+    pub fn value_at(&self, origin: Point, lane: usize, y: f32, inset: f32) -> f32 {
+        let side = f32::from(CELL_UNITS) * GRID;
+        let top = self.lane_origin(origin, lane).y + inset;
+        let height = (side - 2.0 * inset).max(f32::EPSILON);
+        (1.0 - (y - top) / height).clamp(0.0, 1.0)
+    }
 }
 
 /// One cell of a step grid.

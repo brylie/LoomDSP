@@ -383,3 +383,72 @@ fn a_focus_move_keeps_the_grids_above_the_header_step() {
         "the focused tile draws"
     );
 }
+
+/// A press finds the drawn cell under it by its square, and none on the
+/// column of lane names, the marker row, past a lane's drawn steps, or
+/// past the steps drawn across.
+#[test]
+fn a_cell_is_found_by_its_square_and_only_where_drawn() {
+    let view = grid();
+    let origin = Point::new(10.0, 20.0);
+    let side = f32::from(CELL_UNITS) * GRID;
+    let centre = |lane: usize, step: usize| view.cell_rect(origin, lane, step).center();
+    let data = data(true);
+    assert_eq!(view.cell_at(origin, &data, centre(0, 0)), Some((0, 0)));
+    assert_eq!(view.cell_at(origin, &data, centre(0, 2)), Some((0, 2)));
+    assert_eq!(view.cell_at(origin, &data, centre(1, 1)), Some((1, 1)));
+    assert_eq!(
+        view.cell_at(origin, &data, centre(1, 2)),
+        None,
+        "past the lane's drawn steps"
+    );
+    let name = Point::new(origin.x + 1.0, centre(0, 0).y);
+    assert_eq!(view.cell_at(origin, &data, name), None, "the column of lane names");
+    let marker = Point::new(centre(0, 0).x, origin.y + GRID * 0.5);
+    assert_eq!(view.cell_at(origin, &data, marker), None, "the marker row");
+    let below = Point::new(centre(1, 0).x, centre(1, 0).y + side);
+    assert_eq!(view.cell_at(origin, &data, below), None, "under the lanes");
+    let long = GridData {
+        lanes: vec![vec![on(); 8], vec![at(0.5); 8]],
+    };
+    assert_eq!(view.cell_at(origin, &long, centre(0, 3)), Some((0, 3)));
+    assert_eq!(
+        view.cell_at(origin, &long, centre(0, 4)),
+        None,
+        "past the steps drawn across"
+    );
+    // The square's edge belongs to the cell whose square starts there.
+    let square = view.cell_rect(origin, 0, 1);
+    let edge = Point::new(square.x, square.y);
+    assert_eq!(view.cell_at(origin, &long, edge), Some((0, 1)));
+}
+
+/// A drag along a lane finds its step by the pointer's x alone, clamped to
+/// the lane's drawn steps, and a height stands for a value from the top of
+/// a cell's inside to its bottom.
+#[test]
+fn a_drag_along_a_lane_stays_in_its_steps() {
+    let view = grid();
+    let origin = Point::new(0.0, 0.0);
+    let data = data(true);
+    let x = |lane: usize, step: usize| view.cell_rect(origin, lane, step).center().x;
+    assert_eq!(view.step_along(origin, &data, 0, x(0, 2)), Some(2));
+    assert_eq!(view.step_along(origin, &data, 0, -100.0), Some(0), "left of the lane");
+    assert_eq!(
+        view.step_along(origin, &data, 0, 1000.0),
+        Some(2),
+        "past its last drawn step"
+    );
+    assert_eq!(view.step_along(origin, &data, 1, 1000.0), Some(1));
+    let empty = GridData {
+        lanes: vec![vec![], vec![]],
+    };
+    assert_eq!(view.step_along(origin, &empty, 0, x(0, 0)), None);
+    let cell = view.cell_rect(origin, 1, 0);
+    let inset = DARK.canvas.controls.cell_inset;
+    assert_eq!(view.value_at(origin, 1, cell.y + inset, inset), 1.0);
+    assert_eq!(view.value_at(origin, 1, cell.y + cell.height - inset, inset), 0.0);
+    assert!((view.value_at(origin, 1, cell.center().y, inset) - 0.5).abs() < 1e-6);
+    assert_eq!(view.value_at(origin, 1, cell.y - 50.0, inset), 1.0, "above the lane");
+    assert_eq!(view.value_at(origin, 1, cell.y + 500.0, inset), 0.0, "below the lane");
+}
