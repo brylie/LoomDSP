@@ -395,6 +395,7 @@ const VIEWS: &[View] = &[
             module: 4,
             at: Point::new(100.0, 100.0),
             area: loom_ui_core::Rect::new(Point::ORIGIN, loom_ui_core::Size::new(800.0, 600.0)),
+            cell: None,
             by_key: false,
         }));
         ui

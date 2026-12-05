@@ -410,11 +410,13 @@ impl App {
                 widget,
                 at,
                 area,
+                cell,
                 by_key,
             } => {
                 self.overlays.open(Overlay::Menu(ContextMenu::Tile {
                     module,
                     widget,
+                    cell,
                     at: Point::new(
                         at.x.min(area.x + area.width - 140.0).max(area.x),
                         at.y.min(area.y + area.height - 36.0).max(area.y),

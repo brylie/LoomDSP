@@ -13,6 +13,7 @@ fn a_new_panel_takes_the_place_of_the_open_one() {
     overlays.open(recent());
     overlays.open(Overlay::Menu(ContextMenu::Tile {
         widget: None,
+        cell: None,
         module: 1,
         at: Point::ORIGIN,
     }));

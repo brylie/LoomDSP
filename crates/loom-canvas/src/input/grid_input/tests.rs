@@ -590,3 +590,43 @@ fn a_cell_says_what_a_press_does() {
     let pressed = event(&mut state, PointerEvent::Pressed(PointerButton::Left), at);
     assert_eq!(pressed, [None], "a press shows its value instead");
 }
+
+/// A right-click on a cell opens the tile's menu for the grid and the
+/// cell; on a chord cell, which a press never changes, for the grid alone.
+#[test]
+fn a_right_click_on_a_cell_opens_its_menu() {
+    let (scene, views, selected) = (scene(), views(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let now = Instant::now();
+    let menu = |lane, step| {
+        let mut state = state();
+        let at = cell(&canvas, lane, step, Vector::ZERO);
+        pointer(&canvas, &mut state, PointerEvent::Moved, at, now);
+        let mut events = pointer(
+            &canvas,
+            &mut state,
+            PointerEvent::Pressed(PointerButton::Right),
+            at,
+            now,
+        );
+        events.extend(pointer(
+            &canvas,
+            &mut state,
+            PointerEvent::Released(PointerButton::Right),
+            at,
+            now,
+        ));
+        events.into_iter().find_map(|event| match event {
+            CanvasEvent::TileMenu {
+                module: TILE,
+                widget,
+                cell,
+                ..
+            } => Some((widget, cell)),
+            _ => None,
+        })
+    };
+    assert_eq!(menu(BOTH, 2), Some((Some(GRID_WIDGET), Some((BOTH, 2)))));
+    assert_eq!(menu(GATE, 0), Some((Some(GRID_WIDGET), Some((GATE, 0)))));
+    assert_eq!(menu(CHORD, 1), Some((Some(GRID_WIDGET), None)));
+}

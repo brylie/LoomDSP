@@ -427,6 +427,14 @@ enum Message {
     ShowModuleHelp(u32),
     /// Reset every clip light and peak hold on a module, from the inspector.
     ResetClip(u32),
+    /// Reset a step grid's cell to its default, from the cell's menu: the
+    /// tile, the grid's widget index, the lane, and the step.
+    GridReset {
+        tile: u32,
+        widget: usize,
+        lane: usize,
+        step: usize,
+    },
     /// Reset a Divide's two counts, from the inspector's Reset counts or a
     /// double-click on its face (module-faces.md, Divide near zero).
     ResetCounts(u32),
@@ -1017,6 +1025,7 @@ impl Message {
             | Self::ShowShortcuts
             | Self::ShowModuleHelp(_)
             | Self::ResetClip(_)
+            | Self::GridReset { .. }
             | Self::ResetCounts(_)
             | Self::CloseHelp
             | Self::HelpExample
@@ -2799,6 +2808,15 @@ impl App {
                 for (meter, _) in meters {
                     self.reset_clip(meter, true);
                 }
+            }
+            Message::GridReset {
+                tile,
+                widget,
+                lane,
+                step,
+            } => {
+                self.overlays.close_tile_menu();
+                self.grid_edit(tile, widget, &loom_canvas::GridEdit::Reset { lane, step }, false);
             }
             Message::ResetCounts(id) => self.reset_counts(id),
             Message::OpenLevel(level) => self.show_level(&level),

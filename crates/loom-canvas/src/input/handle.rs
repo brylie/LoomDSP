@@ -1454,6 +1454,7 @@ impl CanvasModel<'_> {
                 widget: control.map(|(_, widget)| widget),
                 at: Point::new(bounds.x + corner.x, bounds.y + corner.y),
                 area: bounds,
+                cell: None,
                 by_key: true,
             },
         );
@@ -1510,6 +1511,29 @@ impl CanvasModel<'_> {
                         widget: Some(widget),
                         at: Point::new(bounds.x + screen.x, bounds.y + screen.y),
                         area: bounds,
+                        cell: None,
+                        by_key: false,
+                    },
+                );
+                return;
+            }
+            // On a step grid, the menu is for the grid, and for the cell
+            // under the pointer unless it is a chord, which a press never
+            // changes.
+            Hit::Grid { module, widget, cell } => {
+                let cell = cell.filter(|&(lane, _)| {
+                    self.grid_parts(module, widget)
+                        .and_then(|(view, ..)| view.lanes.get(lane))
+                        .is_some_and(|lane| lane.form != crate::LaneForm::Chords)
+                });
+                self.emit(
+                    out,
+                    CanvasEvent::TileMenu {
+                        module,
+                        widget: Some(widget),
+                        at: Point::new(bounds.x + screen.x, bounds.y + screen.y),
+                        area: bounds,
+                        cell,
                         by_key: false,
                     },
                 );
@@ -1523,6 +1547,7 @@ impl CanvasModel<'_> {
                         widget: self.scene.widget_under(module, world, self.steps(state)),
                         at: Point::new(bounds.x + screen.x, bounds.y + screen.y),
                         area: bounds,
+                        cell: None,
                         by_key: false,
                     },
                 );

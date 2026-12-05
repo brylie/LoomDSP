@@ -953,6 +953,7 @@ impl crate::App {
                 widget,
                 at: loom_ui_core::Point::new(view.bounds.x + corner.x, view.bounds.y + corner.y),
                 area: view.bounds,
+                cell: None,
                 by_key: true,
             };
             self.reader_event(ReaderEvent::Close);

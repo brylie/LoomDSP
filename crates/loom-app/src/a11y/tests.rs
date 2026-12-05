@@ -2639,6 +2639,7 @@ fn with_each_panel() -> Vec<(crate::input_owner::InputOwner, crate::ui_test::Ui)
             app.overlays.open(Overlay::Menu(ContextMenu::Tile {
                 module,
                 widget: None,
+                cell: None,
                 at,
             }))
         }),
@@ -3665,6 +3666,7 @@ fn with_each_small_overlay() -> Vec<(&'static str, crate::ui_test::Ui)> {
                 app.overlays.open(Overlay::Menu(ContextMenu::Tile {
                     module: 4,
                     widget: None,
+                    cell: None,
                     at,
                 }))
             }),
@@ -3924,6 +3926,7 @@ fn only_the_overlay_that_owns_the_input_is_reported() {
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
     ui.app_mut().overlays.open(Overlay::Menu(ContextMenu::Tile {
         widget: None,
+        cell: None,
         module: 4,
         at: Point::new(300.0, 300.0),
     }));
@@ -4026,6 +4029,7 @@ fn a_menu_opened_by_key_starts_on_its_first_item() {
             module: 4,
             at: Point::new(100.0, 100.0),
             area: Rect::new(Point::new(0.0, 0.0), Size::new(800.0, 600.0)),
+            cell: None,
             by_key,
         }));
         let _ = ui.redraw();
@@ -5393,6 +5397,7 @@ fn tab_under_the_tile_menu_moves_no_focus_below_it() {
         module: 4,
         at: Point::new(100.0, 100.0),
         area: Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
+        cell: None,
         by_key: false,
     }));
     ui.redraw();

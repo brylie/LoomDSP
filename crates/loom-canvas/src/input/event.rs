@@ -337,6 +337,11 @@ pub enum CanvasEvent {
         at: Point,
         /// Canvas area for positioning the menu.
         area: Rect,
+        /// The step grid cell under the pointer, as (lane, step), when the
+        /// widget is a step grid: the menu then has the cell's own items
+        /// first. `None` elsewhere, and on a chord cell, which has none
+        /// (panel-widgets.md, Step grid, Context menu).
+        cell: Option<(usize, usize)>,
         /// True when a key asked for it: the menu then opens on its first
         /// item, as a menu opened from the keyboard does.
         by_key: bool,

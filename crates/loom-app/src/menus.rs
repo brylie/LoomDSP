@@ -149,6 +149,9 @@ pub(crate) fn is_menu_key(event: &KeyEvent) -> bool {
         )
 }
 
+/// The item on a step grid cell's menu that resets the cell.
+pub(crate) const RESET_CELL: &str = "Reset to default";
+
 impl App {
     /// The open menu, if one is open.
     pub(crate) fn menu_model(&self) -> Option<MenuModel> {
@@ -192,6 +195,24 @@ impl App {
                     }
                 })
                 .collect();
+            // On a step grid's cell, its Reset to default comes first
+            // (panel-widgets.md, Step grid, Context menu).
+            if let Some(((lane, step), widget)) = self.overlays.tile_menu_cell().zip(widget) {
+                items.push(MenuItem {
+                    id: id.clone().with("reset_cell"),
+                    label: RESET_CELL.to_string(),
+                    description: None,
+                    key: None,
+                    checked: None,
+                    parted: false,
+                    message: Some(Message::GridReset {
+                        tile: module,
+                        widget,
+                        lane,
+                        step,
+                    }),
+                });
+            }
             let first = items.len();
             items.extend(
                 self.tile_menu_items(module)

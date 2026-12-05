@@ -17,6 +17,7 @@ const GRID: usize = 0;
 const BOTH: usize = 0;
 const GATE: usize = 1;
 const VALUE: usize = 2;
+const CHORD: usize = 3;
 /// The double-click window the canvas reports with a click's release.
 const WINDOW: Duration = Duration::from_millis(400);
 
@@ -676,6 +677,56 @@ fn the_status_line_says_what_a_press_does() {
     let away = ui.canvas().to_window(loom_ui_core::Point::new(-500.0, -500.0));
     ui.move_to(away);
     assert_ne!(ui.app().alerts.status(), loom_canvas::BOTH_HINT);
+}
+
+/// Right-clicks the window at `at`.
+fn right_click(ui: &mut crate::ui_test::Ui, at: loom_ui_core::Point) {
+    use loom_ui_core::{PointerButton, PointerEvent};
+    ui.move_to(at);
+    ui.step(&[crate::ui_test::Input::pointer(PointerEvent::Pressed(
+        PointerButton::Right,
+    ))]);
+    ui.step(&[crate::ui_test::Input::pointer(PointerEvent::Released(
+        PointerButton::Right,
+    ))]);
+    let _ = ui.redraw();
+}
+
+/// A right-click on a cell opens the tile's menu with Reset to default
+/// first, then a line and the tile's items. The item resets the cell as
+/// one step, in learn mode too. A chord cell's menu has the tile's items
+/// only (panel-widgets.md, Step grid, Context menu).
+#[test]
+fn a_cell_s_menu_resets_it() {
+    let text = r#"Patch(version: 1, modules: [
+        PatchModule(id: 1, kind: "test.sequence@1"),
+        PatchModule(id: 2, kind: "loom.clock.transport@1", position: Some((0.0, 900.0))),
+    ])"#;
+    let mut ui = crate::ui_test::Ui::with_app(crate::tests::app_with_text(text));
+    ui.centre_on(1);
+    ui.zoom_canvas(1.0);
+    let at = cell_point(&mut ui, 1, GATE, 2);
+    ui.move_to(at);
+    ui.press();
+    ui.release();
+    ui.wait(WINDOW);
+    let _ = ui.redraw();
+    assert!(pattern(ui.app(), ModuleId(1)).step(GATE, 2).on);
+    assert_eq!(ui.app().session.edits.history.len(), 1);
+    ui.send(Message::Learn(crate::learn::Message::Toggle));
+    right_click(&mut ui, at);
+    let menu = ui.app().menu_model().expect("the tile menu");
+    assert_eq!(menu.items[0].label, crate::menus::RESET_CELL);
+    assert!(menu.items[1].parted, "a line before the tile's items");
+    ui.send(menu.items[0].message.clone().expect("it acts"));
+    assert!(!pattern(ui.app(), ModuleId(1)).step(GATE, 2).on, "reset");
+    assert_eq!(ui.app().session.edits.history.len(), 2, "one step");
+    assert!(ui.app().overlays.tile_menu().is_none(), "the menu closed");
+    let chord = cell_point(&mut ui, 1, CHORD, 2);
+    right_click(&mut ui, chord);
+    let menu = ui.app().menu_model().expect("the tile menu");
+    assert!(menu.items.iter().all(|item| item.label != crate::menus::RESET_CELL));
+    assert!(!menu.items[0].parted);
 }
 
 /// Holds a click's step on a pattern that waits for room, as a refused

@@ -53,6 +53,7 @@ fn open_menu(app: &mut App, module: u32, widget: Option<usize>) {
         widget,
         at: Point::new(100.0, 100.0),
         area,
+        cell: None,
         by_key: true,
     }));
 }
