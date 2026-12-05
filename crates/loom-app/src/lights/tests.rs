@@ -17,6 +17,27 @@ fn only_visible_changes_are_sent() {
     assert_eq!(changed(&first, &[-3.0, 7.0], &ranges), None);
 }
 
+/// A light whose display names its values is measured by the name's index,
+/// so a change between two values the light draws dark, such as from Off (0)
+/// to "Waiting for play" (−1), is sent, and its words change.
+#[test]
+fn a_named_value_changes_by_its_index() {
+    const NAMES: &[&str] = &["Lane is empty", "Waiting for play", "Off", "On"];
+    let ranges = [Some(DisplayRange {
+        min: -2.0,
+        max: 1.0,
+        unit: "",
+        format: loom_core::DisplayFormat::Choices(NAMES),
+    })];
+    let first = changed(&[None], &[0.0], &ranges).expect("the first reading is sent");
+    assert_eq!(first, vec![Some(2)]);
+    assert_eq!(changed(&first, &[-1.0], &ranges), Some(vec![Some(1)]));
+    assert_eq!(changed(&first, &[-2.0], &ranges), Some(vec![Some(0)]));
+    assert_eq!(changed(&first, &[0.0], &ranges), None);
+    // Both negative values draw dark, as Off does.
+    assert_eq!((level(-2.0), level(-1.0), level(0.0)), (0, 0, 0));
+}
+
 /// A meter on a display value moves within its own range, so a value below 0
 /// is a visible change. Clamped to 0..1, every such value would read the same.
 #[test]
