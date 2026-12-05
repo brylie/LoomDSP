@@ -288,8 +288,9 @@ fn headless_snapshot_shows_right_only_stereo_activity() {
         .controller
         .set_param_named(source, "value", 0.00005)
         .unwrap();
-    // Silent after two quiet reads 200 ms apart, as on the live path (#424):
-    // 500 ms of the quiet value is past them.
+    // Silent at most 432 ms after the signal stops, after two quiet peak
+    // reads 208 ms apart, as on the live path (#424): 500 ms of the quiet
+    // value is past them.
     app.run_engine(24_000);
     let quiet = app.ui_snapshot();
     assert!(!quiet.tiles.iter().find(|tile| tile.id == join.0).unwrap().outputs[0].carrying);
@@ -374,9 +375,9 @@ fn a_clip_in_the_lead_in_lights_the_meter() {
 }
 
 /// The patch both paths of [`the_headless_run_shows_what_the_live_path_shows`]
-/// play: a sine into a Scope (a triggered trace), a quiet constant below
-/// -80 dB into a Meter, and two loud constants into Meters of their own,
-/// which the test turns off at different times.
+/// play: a sine into a Scope (a triggered trace) and a Spectrum, a quiet
+/// constant below -80 dB into a Meter, and two loud constants into Meters
+/// of their own, which the test turns off at different times.
 struct Parity {
     app: App,
     /// The constant below -80 dB.
@@ -394,6 +395,8 @@ fn parity_patch() -> Parity {
     let sine = c.add_module("loom.osc.sine").unwrap();
     let scope = c.add_module("loom.display.scope").unwrap();
     c.connect_named(sine, "out", scope, "in").unwrap();
+    let spectrum = c.add_module("loom.display.spectrum").unwrap();
+    c.connect_named(sine, "out", spectrum, "in").unwrap();
     let mut metered = |value: f32| {
         let constant = c.add_module("loom.math.constant").unwrap();
         c.set_param_named(constant, "value", value).unwrap();
@@ -416,9 +419,14 @@ fn parity_patch() -> Parity {
 type TileShown = (u32, Vec<bool>, Vec<bool>, Vec<Option<TraceShown>>);
 
 /// What both paths must agree on: each tile's port activity and the traces
-/// its widgets draw. Meter readouts are left out: the live path smooths
-/// levels over time, and a headless run shows the last 100 ms instead.
+/// its widgets draw, with each trace's bounds and level rounded to a
+/// thousandth. *Why rounded:* the live path sends a trace only when it moved
+/// by more than the player can see, so a last change smaller than that stays
+/// unsent, while a headless run shows the trace as it stands. Meter readouts
+/// are left out: the live path smooths levels over time, and a headless run
+/// shows the last 100 ms instead.
 fn activity_and_traces(app: &App) -> Vec<TileShown> {
+    let round = |value: f32| (value * 1000.0).round() / 1000.0;
     app.ui_snapshot()
         .tiles
         .into_iter()
@@ -427,7 +435,17 @@ fn activity_and_traces(app: &App) -> Vec<TileShown> {
                 tile.id,
                 tile.inputs.iter().map(|port| port.carrying).collect(),
                 tile.outputs.iter().map(|port| port.carrying).collect(),
-                tile.widgets.iter().map(|widget| widget.trace).collect(),
+                tile.widgets
+                    .iter()
+                    .map(|widget| {
+                        widget.trace.map(|trace| TraceShown {
+                            low: round(trace.low),
+                            high: round(trace.high),
+                            level: round(trace.level),
+                            ..trace
+                        })
+                    })
+                    .collect(),
             )
         })
         .collect()
@@ -476,16 +494,17 @@ fn play_live(
 }
 
 /// A headless run and the live path share one telemetry reducer (#424), so
-/// the same second of audio shows the same scope trace and the same port
-/// activity on both: a sine's triggered trace, a quiet signal that never
-/// carries, a signal that stops 500 ms before the end and has gone silent,
-/// and one that stops 150 ms before the end, which still carries because a
-/// port goes silent only after two quiet reads 200 ms apart.
+/// a 1.5 s run, with a lead-in before its last second, shows the same
+/// traces and the same port activity on both: a sine's triggered trace and
+/// its spectrum, a quiet signal that never carries, a signal that stops
+/// 500 ms before the end and has gone silent, and one that stops 150 ms
+/// before the end, which still carries because a port goes silent only
+/// after two quiet activity reads 208 ms apart.
 #[test]
 fn the_headless_run_shows_what_the_live_path_shows() {
-    /// Three slices of the run: the early constant stops at 0.5 s, the late
-    /// one at 0.85 s, and the run ends at 1 s.
-    const SLICES: [usize; 3] = [24_000, 16_800, 7_200];
+    /// Three slices of the run: the early constant stops at 1 s, the late
+    /// one at 1.35 s, and the run ends at 1.5 s.
+    const SLICES: [usize; 3] = [48_000, 16_800, 7_200];
     let total = SLICES.iter().sum();
     // What each slice turns off before it plays.
     let stops = |p: &Parity| [None, Some(p.early), Some(p.late)];
@@ -521,10 +540,50 @@ fn the_headless_run_shows_what_the_live_path_shows() {
     assert_eq!(outputs(headless.quiet), &[false], "below -80 dB, never carrying");
     assert_eq!(outputs(headless.early), &[false], "stopped 500 ms ago, silent");
     assert_eq!(outputs(headless.late), &[true], "stopped 150 ms ago, still carrying");
-    let trace = shown
+    let traces: Vec<TraceShown> = shown
         .iter()
         .flat_map(|tile| &tile.3)
-        .find_map(|trace| *trace)
-        .expect("a scope trace");
-    assert!(trace.points > 100 && trace.high > trace.low);
+        .filter_map(|trace| *trace)
+        .collect();
+    assert_eq!(traces.len(), 2, "the scope and the spectrum: {traces:?}");
+    assert!(
+        traces.iter().all(|trace| trace.points > 10 && trace.high > trace.low),
+        "{traces:?}"
+    );
+}
+
+/// A second headless run on the same app replaces every picture: a
+/// Spectrum that showed a sine in the first run shows nothing once its
+/// input is silent, although the second run's watcher never saw the sine
+/// (#424).
+#[test]
+fn a_second_run_replaces_the_first_runs_pictures() {
+    let mut app = crate::tests::app();
+    let c = &mut app.session.controller;
+    let sine = c.add_module("loom.osc.sine").unwrap();
+    let level = c.add_module("loom.math.mul").unwrap();
+    let spectrum = c.add_module("loom.display.spectrum").unwrap();
+    c.connect_named(sine, "out", level, "a").unwrap();
+    c.connect_named(level, "out", spectrum, "in").unwrap();
+    assert!(app.commit());
+    let trace = |app: &App| {
+        app.ui_snapshot()
+            .tiles
+            .into_iter()
+            .find(|tile| tile.id == spectrum.0)
+            .unwrap()
+            .widgets
+            .iter()
+            .find_map(|widget| widget.trace)
+            .expect("the spectrum's trace")
+    };
+    app.run_engine(48_000);
+    let loud = trace(&app);
+    assert!(loud.high > loud.low, "the sine shows: {loud:?}");
+
+    app.session.controller.set_param_named(level, "gain", 0.0).unwrap();
+    app.run_engine(48_000);
+    let quiet = trace(&app);
+    assert_ne!(quiet, loud, "the first run's picture is gone");
+    assert_eq!(quiet.high, quiet.low, "a silent input shows a flat spectrum: {quiet:?}");
 }

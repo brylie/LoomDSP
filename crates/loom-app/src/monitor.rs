@@ -420,9 +420,57 @@ impl Watcher {
         self.peaks.note(&watch.peak_resets, readings);
     }
 
-    /// Whether the port `probe` is carrying a signal now.
-    pub fn carrying(&self, probe: ProbeId) -> bool {
-        self.activity.get(&probe).is_some_and(|a| a.carrying)
+    /// Puts every watched picture into `update` as it stands now, changed
+    /// or not: each scope, level history, spectrum, and XY trace, and each
+    /// port's activity. A display that got no telemetry gets an empty
+    /// picture. A headless run ends with this, because the screen may still
+    /// hold an older run's picture that this watcher never saw (#424).
+    pub fn show_all(&mut self, watch: &WatchList, sample_rate: f32, update: &mut Update) {
+        update.traces = watch
+            .scopes
+            .iter()
+            .map(|(&probe, want)| {
+                let scope = self.scopes.entry(probe).or_insert_with(|| ScopeTrace::new(sample_rate));
+                scope.update(want.window, want.trigger, want.slope);
+                (probe, scope.canvas_trace(watch.full_traces))
+            })
+            .collect();
+        update.histories = watch
+            .histories
+            .iter()
+            .map(|(&probe, want)| {
+                let history = self
+                    .histories
+                    .entry(probe)
+                    .or_insert_with(|| LevelHistory::new(want.settings, sample_rate));
+                (probe, history.trace())
+            })
+            .collect();
+        update.spectra = watch
+            .spectra
+            .iter()
+            .map(|(&probe, want)| {
+                let spectrum = self
+                    .spectra
+                    .entry(probe)
+                    .or_insert_with(|| SpectrumAnalyser::new(sample_rate));
+                (probe, spectrum.trace(want.settings.tilt, want.settings.hold))
+            })
+            .collect();
+        update.xy = watch
+            .xy
+            .iter()
+            .map(|(&probe, want)| {
+                let xy = self.xy.entry(probe).or_insert_with(|| XyTrace::new(sample_rate));
+                let s = want.settings;
+                (probe, xy.trace(s.frames, s.range, s.rotate, watch.full_traces))
+            })
+            .collect();
+        update.activity = watch
+            .activity
+            .iter()
+            .map(|&probe| (probe, self.activity.get(&probe).is_some_and(|a| a.carrying)))
+            .collect();
     }
 
     /// While motion is reduced, keeps `update`'s traces back until a second
