@@ -57,7 +57,7 @@ pub use controls::{
     segment_target,
 };
 pub use data_view::{
-    CELL_UNITS, DataViews, GridCell, GridData, GridLaneView, GridView, LABEL_UNITS, LaneForm, length_words,
+    CELL_UNITS, DataViews, GridCell, GridData, GridLaneView, GridView, LABEL_UNITS, LaneForm, LengthMark, length_words,
 };
 pub use draft::{DraftSubmit, TypedDraft};
 pub use face::number_line::{End, LineLive, LineMark, LinePicture, MarkKind, RulerView, Tick};

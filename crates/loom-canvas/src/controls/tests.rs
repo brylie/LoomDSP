@@ -1622,3 +1622,46 @@ fn a_spoken_line_is_a_live_value() {
     assert_eq!(values.live_generation(), live, "the same line moves nothing");
     assert_eq!(values.spoken(4), None);
 }
+
+/// A length mark's words are built only when the mark changes: the same
+/// mark on the next tick builds none and moves nothing, a new value
+/// playing builds new words and moves the live generation, a mark whose
+/// words read the same moves nothing, and clearing the mark moves it once.
+#[test]
+fn a_length_mark_builds_its_words_only_when_it_changes() {
+    let mut values = PanelValues::new();
+    let mark = crate::LengthMark {
+        length: 12,
+        now: None,
+        most: 16,
+        knob: Some("Length"),
+    };
+    values.set_grid_mark(3, 1, 0, Some(mark));
+    assert_eq!(values.mark_words_built, 1);
+    assert_eq!(
+        values.grid_mark(3, 1, 0),
+        Some("Length: 12 steps. The most is 16. Set it with the Length knob.")
+    );
+    let live = values.live_generation();
+    values.set_grid_mark(3, 1, 0, Some(mark));
+    assert_eq!(values.mark_words_built, 1, "the same mark builds no words");
+    assert_eq!(values.live_generation(), live);
+    let playing = crate::LengthMark { now: Some(10), ..mark };
+    values.set_grid_mark(3, 1, 0, Some(playing));
+    assert_eq!(values.mark_words_built, 2);
+    assert_ne!(values.live_generation(), live, "new words are a live change");
+    assert!(values.grid_mark(3, 1, 0).unwrap().contains(", now 10"));
+    // The value playing back at the length says what no value says.
+    let live = values.live_generation();
+    values.set_grid_mark(3, 1, 0, Some(crate::LengthMark { now: None, ..mark }));
+    let live_again = values.live_generation();
+    assert_ne!(live_again, live);
+    values.set_grid_mark(3, 1, 0, Some(crate::LengthMark { now: Some(12), ..mark }));
+    assert_eq!(values.live_generation(), live_again, "the same words move nothing");
+    values.set_grid_mark(3, 1, 0, None);
+    assert_eq!(values.grid_mark(3, 1, 0), None);
+    let cleared = values.live_generation();
+    assert_ne!(cleared, live_again);
+    values.set_grid_mark(3, 1, 0, None);
+    assert_eq!(values.live_generation(), cleared, "nothing to clear moves nothing");
+}

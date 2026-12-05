@@ -189,7 +189,7 @@ pub(crate) fn fill_marks(values: &mut loom_canvas::PanelValues, controller: &Con
             };
             let tile = crate::surface::drawn_tile(hierarchy, id.0);
             for (lane, shown) in spec.lanes.iter().enumerate() {
-                let words = shown.length.and_then(|name| {
+                let mark = shown.length.and_then(|name| {
                     let p = d.param_index(name)?;
                     let steps = |value: f32| (value.round().max(1.0) as usize).min(slot.steps);
                     let length = steps(*node.params.get(p)?);
@@ -206,9 +206,14 @@ pub(crate) fn fill_marks(values: &mut loom_canvas::PanelValues, controller: &Con
                         .iter()
                         .any(|w| w.kind.has_range() && w.binds(name))
                         .then_some(d.params[p].label);
-                    Some(loom_canvas::length_words(length, now, slot.steps, knob))
+                    Some(loom_canvas::LengthMark {
+                        length,
+                        now,
+                        most: slot.steps,
+                        knob,
+                    })
                 });
-                values.set_grid_mark(tile, index, lane, words);
+                values.set_grid_mark(tile, index, lane, mark);
             }
         }
     }

@@ -199,6 +199,28 @@ impl GridView {
     }
 }
 
+/// What a lane's length mark says, as plain values: the app gives these
+/// on every light tick, and [`crate::PanelValues::set_grid_mark`] builds
+/// the words only when they change.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LengthMark {
+    /// The length the grid draws: the length parameter's base value.
+    pub length: usize,
+    /// The value playing, while a modulation moves the length.
+    pub now: Option<usize>,
+    /// The most steps the slot holds.
+    pub most: usize,
+    /// The label of the knob that sets the length, if the panel has one.
+    pub knob: Option<&'static str>,
+}
+
+impl LengthMark {
+    /// The mark's words, as [`length_words`] gives them.
+    pub fn words(&self) -> String {
+        length_words(self.length, self.now, self.most, self.knob)
+    }
+}
+
 /// The words of a lane's length mark (panel-widgets.md, Step grid, Length
 /// mark): "Length: 12 steps, now 10. The most is 16. Set it with the Length
 /// knob." `now` is the value playing, given only while it differs from the

@@ -541,9 +541,18 @@ fn a_lane_name_and_a_length_mark_hover() {
         )
     );
     let mut values = PanelValues::new();
-    values.set_grid_mark(TILE, GRID_WIDGET, GATE, Some("Length: 3 steps, now 2.".into()));
+    let mark = crate::LengthMark {
+        length: 3,
+        now: Some(2),
+        most: 16,
+        knob: None,
+    };
+    values.set_grid_mark(TILE, GRID_WIDGET, GATE, Some(mark));
     let canvas = canvas.values(&values);
-    assert_eq!(hover_words(&canvas, gap).unwrap().1.unwrap(), "Length: 3 steps, now 2.");
+    assert_eq!(
+        hover_words(&canvas, gap).unwrap().1.unwrap(),
+        "Length: 3 steps, now 2. The most is 16."
+    );
 }
 
 /// The hints the canvas reported among `events`.

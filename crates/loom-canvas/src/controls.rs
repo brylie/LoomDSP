@@ -215,8 +215,13 @@ pub struct PanelValues {
     /// widget, lane): the length, the value playing while it is modulated,
     /// and the knob that sets it. A live value, as a face's words are, so a
     /// modulated length rebuilds no grid (panel-widgets.md, Step grid,
-    /// Length mark).
-    grid_marks: HashMap<(u32, usize, usize), String>,
+    /// Length mark). Each keeps the mark its words were built from, so a
+    /// tick that changes nothing builds no words.
+    grid_marks: HashMap<(u32, usize, usize), (crate::LengthMark, String)>,
+    /// How many times a length mark's words were built, for a test that
+    /// a tick with nothing new builds none.
+    #[cfg(test)]
+    mark_words_built: usize,
     /// Each module's spoken line, the words its own panel forms for a
     /// screen reader (canvas-accessibility.md, rule 19). It reads display
     /// values, so it is a live value.
@@ -253,6 +258,8 @@ impl PanelValues {
             bands: HashMap::new(),
             face_texts: HashMap::new(),
             grid_marks: HashMap::new(),
+            #[cfg(test)]
+            mark_words_built: 0,
             spoken: HashMap::new(),
             line_live: HashMap::new(),
             ring_live: HashMap::new(),
@@ -328,25 +335,47 @@ impl PanelValues {
         }
     }
 
-    /// Sets or clears the words of lane `lane`'s length mark on the grid at
-    /// widget `widget`, as a live value: the live generation moves only if
-    /// the words changed.
-    pub fn set_grid_mark(&mut self, module: u32, widget: usize, lane: usize, words: Option<String>) {
+    /// Sets or clears lane `lane`'s length mark on the grid at widget
+    /// `widget`, as a live value. The words are built only when the mark
+    /// changed, and the live generation moves only when the words did.
+    pub fn set_grid_mark(&mut self, module: u32, widget: usize, lane: usize, mark: Option<crate::LengthMark>) {
         let key = (module, widget, lane);
-        if self.grid_marks.get(&key) == words.as_ref() {
+        let Some(mark) = mark else {
+            if self.grid_marks.remove(&key).is_some() {
+                self.live = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
+            }
+            return;
+        };
+        let old = self.grid_marks.get_mut(&key);
+        if old.as_ref().is_some_and(|(kept, _)| *kept == mark) {
             return;
         }
-        match words {
-            Some(words) => self.grid_marks.insert(key, words),
-            None => self.grid_marks.remove(&key),
-        };
-        self.live = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
+        let words = mark.words();
+        #[cfg(test)]
+        {
+            self.mark_words_built += 1;
+        }
+        match old {
+            // A mark that says the same, such as a value playing that is
+            // the length again, keeps its words and moves nothing.
+            Some((kept, old_words)) if *old_words == words => *kept = mark,
+            Some(entry) => {
+                *entry = (mark, words);
+                self.live = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
+            }
+            None => {
+                self.grid_marks.insert(key, (mark, words));
+                self.live = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
+            }
+        }
     }
 
     /// The words of lane `lane`'s length mark on the grid at widget
     /// `widget`, if the app gave them.
     pub fn grid_mark(&self, module: u32, widget: usize, lane: usize) -> Option<&str> {
-        self.grid_marks.get(&(module, widget, lane)).map(String::as_str)
+        self.grid_marks
+            .get(&(module, widget, lane))
+            .map(|(_, words)| words.as_str())
     }
 
     /// Sets a module's spoken line, as a live value: the live generation
