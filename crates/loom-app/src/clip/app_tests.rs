@@ -494,9 +494,9 @@ fn a_clip_survives_a_device_change() {
     assert_eq!(drawn(&ui, meter), lit, "the light and the readout stay");
 }
 
-/// New and Open clear every clip light and readout: a meter added to the new
-/// patch starts dark, though it can have the lit meter's module ID (panels.md,
-/// Clip light and peak hold, How long it lasts; #641).
+/// New and Open clear every clip light and readout: the lit meter's hold is
+/// gone, and a meter added to the new patch starts dark (panels.md, Clip
+/// light and peak hold, How long it lasts; #641).
 #[test]
 fn new_and_open_clear_the_clip() {
     let path = crate::ui_test::example_path("sine.ron");
@@ -505,6 +505,11 @@ fn new_and_open_clear_the_clip() {
         send_peak(&mut ui, meter, 1.5);
         assert!(drawn(&ui, meter).0, "{what}: lit first");
         assert!(ui.app_mut().replace(source), "{what}: replaced");
+        assert_eq!(
+            ui.app().session.clip_holds.get((meter, 0)),
+            Hold::default(),
+            "{what}: the old hold is gone"
+        );
         let again = add_meter(&mut ui);
         ui.redraw();
         assert_eq!(
