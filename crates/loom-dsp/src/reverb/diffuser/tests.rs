@@ -35,5 +35,13 @@ fn copy_and_reset() {
     a.reset();
     assert_eq!(a, Diffuser::new([100, 150, 200, 300]));
     assert!(!a.copy_from(&Diffuser::new([100, 150, 200, 301])));
+    // The same total in another order is refused too, before any stage is
+    // copied, so `a` keeps its own memory.
+    let mut played = Diffuser::new([100, 150, 300, 200]);
+    for n in 0..500 {
+        played.tick((n as f32 * 0.1).sin(), &[63.0, 101.0, 158.0, 154.0], 0.6);
+    }
+    assert!(!a.copy_from(&played));
+    assert_eq!(a, Diffuser::new([100, 150, 200, 300]));
     assert_eq!(a.heap_bytes(), (100 + 150 + 200 + 300 + 16) * 4);
 }

@@ -29,14 +29,17 @@ impl Diffuser {
         self.stages.iter_mut().for_each(Allpass::reset);
     }
 
-    /// Takes over `other`'s memory, with no allocation. False when the two
-    /// were made with different lengths.
+    /// Takes over `other`'s memory, with no allocation. False, with nothing
+    /// changed, when any stage was made with a different length: every stage
+    /// is compared before the first is copied.
     #[inline]
     pub fn copy_from(&mut self, other: &Self) -> bool {
-        if self.heap_bytes() != other.heap_bytes() {
-            return false;
-        }
-        self.stages.iter_mut().zip(&other.stages).all(|(a, b)| a.copy_from(b))
+        let fits = self
+            .stages
+            .iter()
+            .zip(&other.stages)
+            .all(|(a, b)| a.heap_bytes() == b.heap_bytes());
+        fits && self.stages.iter_mut().zip(&other.stages).all(|(a, b)| a.copy_from(b))
     }
 
     /// The bytes the stages hold on the heap.

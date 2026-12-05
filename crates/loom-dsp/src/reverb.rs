@@ -158,10 +158,14 @@ pub struct Absorber {
 
 impl Absorber {
     /// An absorber for `sample_rate`, which must be above 10 kHz so that
-    /// 5 kHz is below half of it.
+    /// 5 kHz is below half of it. A debug build asserts it.
     #[inline]
     #[must_use]
     pub fn new(sample_rate: f64) -> Self {
+        debug_assert!(
+            sample_rate > 2.0 * DAMPING_HZ,
+            "sample rate {sample_rate} Hz is not above 10 kHz"
+        );
         Self {
             sample_rate,
             at_damping_hz: (PI * DAMPING_HZ / sample_rate).tan(),

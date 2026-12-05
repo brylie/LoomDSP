@@ -208,7 +208,7 @@ fn full_damping_makes_highs_fade_ten_times_faster() {
 
 /// Full-scale stereo noise for 60 s at decay 60 s, output +24 dB, and mix 1,
 /// in every mode, with Size held and with Size swept by a 0.5 Hz sine from 0
-/// to 100%: every output sample is finite and within rule 16's bound for its
+/// to 100% through the input and the tail: every output sample is finite and within rule 16's bound for its
 /// mode. After the input stops, the tail falls 60 dB within the decay plus
 /// 10%, by the slope of its energy decay curve from 1 s after the stop, once
 /// the soft limit has let go of the lines.
@@ -229,7 +229,7 @@ fn the_output_is_bounded_and_the_tail_falls_at_the_longest_decay() {
                 .param("mix", 1.0)
                 .stereo_input("in", [stopping(1), stopping(2)]);
             if swept {
-                for step in 0..(playing * 100.0) as usize {
+                for step in 0..((playing + falling) * 100.0) as usize {
                     let seconds = step as f64 / 100.0;
                     let size = 50.0 - 50.0 * (core::f64::consts::TAU * 0.5 * seconds).cos();
                     harness = harness.param_at(seconds, "size", size as f32);

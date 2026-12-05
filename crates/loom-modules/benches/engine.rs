@@ -30,7 +30,7 @@
 //! `fx-delay/none` is the same graph with no Delay, so subtracting it gives
 //! the Delay's own cost. The `fx-reverb` group does the same for the Reverb,
 //! with `moving` (Size turned on every block), `assigned` (an LFO on Size),
-//! and `changing` (a new mode every 40 blocks), and `fx-reverb-worst` prints
+//! and `changing` (a new mode every 107 ms, 40 blocks at 48 kHz), and `fx-reverb-worst` prints
 //! `changing`'s mean time a sample and its worst block at 48 and 192 kHz,
 //! each against that rate's own cap.
 //!
@@ -377,9 +377,9 @@ struct Player {
     parts: EngineParts,
     /// The module and parameter whose knob turns on every block.
     turns: Option<(ModuleId, usize)>,
-    /// The module and parameter that steps through [`FLIP_MODES`] every
-    /// [`FLIP_BLOCKS`] blocks.
-    flips: Option<(ModuleId, usize)>,
+    /// The module and parameter that steps through [`FLIP_MODES`], and the
+    /// blocks between steps.
+    flips: Option<(ModuleId, usize, u32)>,
     block: u32,
     left: [f32; BLOCK],
     right: [f32; BLOCK],
@@ -398,9 +398,9 @@ impl Player {
     }
 
     /// This player, with `param` of `module` stepping through
-    /// [`FLIP_MODES`].
-    fn flipping(mut self, module: ModuleId, param: usize) -> Self {
-        self.flips = Some((module, param));
+    /// [`FLIP_MODES`] every `every` blocks.
+    fn flipping(mut self, module: ModuleId, param: usize, every: u32) -> Self {
+        self.flips = Some((module, param, every));
         self
     }
 
@@ -410,10 +410,10 @@ impl Player {
         if let Some((module, param)) = self.turns {
             turn_knob(&mut self.parts, module, param, self.block);
         }
-        if let Some((module, param)) = self.flips
-            && self.block.is_multiple_of(FLIP_BLOCKS)
+        if let Some((module, param, every)) = self.flips
+            && self.block.is_multiple_of(every)
         {
-            let mode = FLIP_MODES[(self.block / FLIP_BLOCKS) as usize % FLIP_MODES.len()];
+            let mode = FLIP_MODES[(self.block / every) as usize % FLIP_MODES.len()];
             self.parts.controller.set_param(module, param, mode).unwrap();
         }
         self.parts.engine.process(&mut self.left, &mut self.right);
@@ -481,9 +481,16 @@ fn effect_on_noise(kind: &str, mode: Option<f32>, config: EngineConfig) -> (Engi
     (parts, id)
 }
 
-/// How many blocks a flipping case plays between mode changes: long enough
-/// for each 50 ms crossfade to end, so a fade's end is timed too.
+/// How many blocks a flipping case plays between mode changes at 48 kHz:
+/// about 107 ms, long enough for each 50 ms crossfade to end, so a fade's end
+/// is timed too. [`flip_blocks`] scales it to other rates.
 const FLIP_BLOCKS: u32 = 40;
+
+/// [`FLIP_BLOCKS`] at `rate`, so the time between mode changes stays the
+/// same and each 50 ms crossfade ends before the next change.
+fn flip_blocks(rate: f32) -> u32 {
+    (FLIP_BLOCKS as f32 * rate / 48_000.0).ceil() as u32
+}
 
 /// The modes a flipping Reverb steps through: Hall, Plate, Hall, Room, so
 /// every change is from or to the longest lines.
@@ -540,7 +547,7 @@ fn reverb_cases() -> Vec<Case> {
         name: "fx-reverb/changing".to_string(),
         make: Box::new(|| {
             let (parts, reverb) = effect_on_noise("loom.fx.reverb", Some(1.0), EngineConfig::default());
-            Player::new(parts, None).flipping(reverb, reverb_param("mode"))
+            Player::new(parts, None).flipping(reverb, reverb_param("mode"), FLIP_BLOCKS)
         }),
     };
     core::iter::once(none)
@@ -562,11 +569,12 @@ fn reverb_changing_worst() {
     }
     for rate in [48_000.0f32, 192_000.0] {
         let (parts, reverb) = effect_on_noise("loom.fx.reverb", Some(1.0), EngineConfig::with_sample_rate(rate));
-        let mut player = Player::new(parts, None).flipping(reverb, reverb_param("mode"));
+        let every = flip_blocks(rate);
+        let mut player = Player::new(parts, None).flipping(reverb, reverb_param("mode"), every);
         for _ in 0..WARM_UP_BLOCKS {
             player.play();
         }
-        let blocks = 20 * FLIP_BLOCKS as usize;
+        let blocks = 20 * every as usize;
         let mut times = Vec::with_capacity(blocks);
         for _ in 0..blocks {
             let started = Instant::now();

@@ -191,9 +191,11 @@ impl Fdn {
     /// odd ones. `inline_share` is the in-line all-passes' share, from 0 (left
     /// out) to 1: each takes √s on its input and on its output, so with the
     /// rest passed straight it acts as `(1 - s) + s × A` (rule 14). Returns
-    /// the late part of each side.
+    /// the late part of each side. A debug build asserts that `inline_share`
+    /// is in 0 to 1.
     #[inline]
     pub fn tick(&mut self, input: [f32; 2], settings: &Settings, inline_share: f32) -> [f32; 2] {
+        debug_assert!((0.0..=1.0).contains(&inline_share), "inline share {inline_share}");
         let root = inline_share.sqrt();
         let rest = 1.0 - inline_share;
         let mut absorbed = [0.0; LINES];

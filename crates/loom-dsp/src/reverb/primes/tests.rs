@@ -26,6 +26,15 @@ fn past_the_limit_is_the_largest_known_prime() {
     assert_eq!(table.next_free(97, |_| false), 89);
 }
 
+/// A table with fewer free primes than the lines need asserts in a debug
+/// build, where a release build would give a prime twice.
+#[cfg(debug_assertions)]
+#[test]
+#[should_panic(expected = "no free prime")]
+fn too_small_a_table_asserts() {
+    let _ = PrimeTable::new(3).distinct(&[3.0; LINES], &[]);
+}
+
 /// Equal targets move to the next prime up, and taken primes are skipped.
 #[test]
 fn distinct_primes_skip_what_is_used() {

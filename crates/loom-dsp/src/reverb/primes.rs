@@ -77,19 +77,25 @@ impl PrimeTable {
 
     /// The smallest prime above `n` for which `used` is false. When none is
     /// left up to the limit, the largest prime below `n` that is free.
+    ///
+    /// The table must hold a free prime: one more than `used` covers. When it
+    /// holds none, a debug build asserts, and a release build returns 2,
+    /// which is used, so the caller's lengths are no longer distinct.
     #[inline]
     #[must_use]
     pub fn next_free(&self, n: usize, used: impl Fn(usize) -> bool) -> usize {
         let free = |p: usize| self.is_prime(p) && !used(p);
-        (n + 1..=self.limit)
+        let found = (n + 1..=self.limit)
             .find(|&p| free(p))
-            .or_else(|| (2..n.min(self.limit + 1)).rev().find(|&p| free(p)))
-            .unwrap_or(2)
+            .or_else(|| (2..n.min(self.limit + 1)).rev().find(|&p| free(p)));
+        debug_assert!(found.is_some(), "no free prime up to {}", self.limit);
+        found.unwrap_or(2)
     }
 
     /// Eight distinct primes, each the nearest to its target in samples, that
     /// `taken` does not hold either. A result already used moves to the next
-    /// free prime above it (rule 7).
+    /// free prime above it (rule 7). The table must hold at least eight
+    /// primes more than `taken` does, or [`Self::next_free`] runs out.
     #[inline]
     #[must_use]
     pub fn distinct(&self, targets: &[f64; LINES], taken: &[usize]) -> [usize; LINES] {
