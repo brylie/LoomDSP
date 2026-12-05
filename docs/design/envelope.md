@@ -31,11 +31,12 @@ How the Envelope (`loom.env.envelope`) turns a gate into a level: its modes, its
 | `release` | 0.0005 to 10 s, logarithmic | 0.3 | ADSR, AR |
 | `mode` | 0 ADSR, 1 AD, 2 AR | ADSR | every mode |
 | `curve` | -1 to 1 | 0 | every mode |
-| `delay` | 0 to 5 s, linear | 0 | every mode |
-| `hold` | 0 to 5 s, linear | 0 | ADSR, AD |
+| `delay` | 0 to 5 s, linear, with ranges 0 to 0.1 s, 0 to 1 s, and 0 to 5 s | 0 | every mode |
+| `hold` | 0 to 5 s, linear, with ranges 0 to 0.1 s, 0 to 1 s, and 0 to 5 s | 0 | ADSR, AD |
 | `loop` | off or on | off | ADSR, AD |
 
 - `delay` and `hold` are linear, so 0 is on the knob. *Why:* 0, no delay and no hold, is the common setting, and a logarithmic knob cannot reach it.
+- Each has a range switch ([control ranges](control-ranges.md)): 0 to 0.1 s, 0 to 1 s (the default range), and 0 to 5 s. 0 is on every range. *Why:* on a linear 0 to 5 s knob the useful holds of a drum, 1 to 30 ms, would get less than one percent of the travel; the short range gives them the whole knob (navigator, #1073 build round 1, ruling 8).
 - Times are not smoothed. A stage reads its time on every frame, so a modulated time takes effect at once.
 - The new parameters come after the M1 ones, and `AR` after `AD`, so the index of every M1 parameter and choice stays as it was.
 - `roles::ENVELOPE` is unchanged: `attack` and `release` are required, `decay` and `sustain` optional.
@@ -52,10 +53,10 @@ How the Envelope (`loom.env.envelope`) turns a gate into a level: its modes, its
 The stages run in this order: delay, attack, hold, decay, sustain, release.
 
 - **Delay.** A rising gate starts it. The level holds where it was, and the attack starts when the delay has run.
-  - If a release is running when the gate rises, the release goes on falling through the delay, sample for sample as if the gate had not risen, and the attack starts from the level it has reached. *Why:* a held level would stop the fall in mid-air, and a jump to 0 would click (navigator, D3 plan r1).
-  - A gate that falls again during that delay, in ADSR or AR, lets the same release go on: it does not start again.
-  - From any other stage, the level holds.
-  - A new rising gate during the delay starts the delay again. A release it carries goes on.
+  - If a decay or a release is running when the gate rises, it goes on falling through the delay, sample for sample as if the gate had not risen, towards the end it had, and the attack starts from the level it has reached. A fall that reaches its end holds there for the rest of the delay. *Why:* a held level would stop the fall in mid-air, and a jump to its end would click (navigator, D3 plan r1; #1073 build round 1, ruling 6).
+  - A gate that falls again during a delay that carries a release, in ADSR or AR, lets the same release go on: it does not start again.
+  - From any other stage (idle, an attack, a hold, a sustain), the level holds.
+  - A new rising gate during the delay starts the delay again. A fall it carries goes on.
   - The gate going low during the delay releases from the present level in ADSR and AR. In AD it changes nothing.
 - **Attack.** Rises from the level it starts at to 1, over the full `attack` time.
 - **Hold.** After the attack reaches 1, the level stays at 1 for `hold`, then the decay starts. In ADSR, the gate going low during the hold releases. In AD the hold runs on. AR has no hold.
@@ -73,7 +74,7 @@ Delay and hold count whole frames: `N` is `delay` (or `hold`) times the sample r
 - The attack reaches 1 on frame `a`. The level is 1 on frames `a + 1` to `a + N`, and the decay's first step lands on frame `a + N + 1`. With `N` of 0 that is frame `a + 1`, as with no hold.
 - A stage compares the frames it has spent with `N` on every frame, so a modulated delay or hold takes effect at once, and one that falls below the frames already spent ends the stage on that frame.
 
-*Why:* with both at 0, every stage lands on the frame it did before delay and hold came, so an M1 patch sounds the same, sample for sample.
+*Why:* with both at 0, every stage lands on the frame it did before delay and hold came, so an M1 patch at a curve of 0 and above sounds the same, sample for sample.
 
 ### Retrigger
 
@@ -84,12 +85,19 @@ A rising gate during the attack, the hold, the decay, the sustain, or the releas
 - While the gate is high, the end of the decay starts the attack again, from the level the decay reached. The hold repeats; the delay does not.
 - In AD the envelope cycles from 0 to 1 and back to 0. When the gate goes low, the cycle running finishes, and the envelope stops at 0.
 - In ADSR it cycles between `sustain` and 1. The gate going low releases.
+- Each timed stage takes whole frames, and the progress can add one frame where a time is not a whole number of frames, so a looped cycle can run up to two frames longer than its stage times add up to. A loop drifts against a clock; it is not a tempo-locked LFO.
 - Loop applies only at the end of a decay. Switched on during a sustain, it takes effect at the next note. *Why:* the sustain has no end to loop from; starting an attack the moment the switch moves would be a new rule of its own.
 - AR has no decay, so the loop does not apply. Its stored value stays, and applies again when the mode goes back to ADSR or AD.
 
 ## Curve
 
-Each timed stage has progress `x` from 0 to 1 over its time. The shaping power is `k = 2^(3 curve)`, from 1/8 to 8. A rising stage is `1 - (1 - x)^k` and a falling stage is `(1 - x)^k`, between its start and end levels. At curve 0 every stage is linear. Above 0 is a fast start with a slow tail, as on analogue envelopes, and below 0 a slow start. Delay, hold, and sustain are flat, so the curve does not touch them. *Why:* one number gives the plucked and the swelling shapes.
+Each timed stage has progress `x` from 0 to 1 over its time. The shaping power is `k = 2^(3 curve)`, from 1/8 to 8, between its start and end levels:
+
+- At curve 0 and above (`k` of 1 or more), a rising stage is `1 - (1 - x)^k` and a falling stage is `(1 - x)^k`: a fast start with a slow tail, as on analogue envelopes.
+- Below curve 0 (`k` below 1), a rising stage is `x^(1/k)` and a falling stage is `1 - x^(1/k)`: a slow start, the mirror of the shape above 0.
+- At curve 0 every stage is linear. Delay, hold, and sustain are flat, so the curve does not touch them.
+
+*Why:* one number gives the plucked and the swelling shapes. *Why the mirror below 0:* `(1 - x)^k` with `k` below 1 turns vertical at the end of a stage, so the last frame jumped by a quarter to a half of the stage's span, a click that Loop repeats on every cycle. The mirror's slope is never steeper than `1/k`, so no stage ends with a jump (navigator, #1073 build round 1, ruling 7). This changed the M1 shape below curve 0.
 
 ## Changing the mode
 
@@ -110,7 +118,7 @@ What each stage does when the mode changes to the one in the column. "Goes on" m
 |---|---|---|---|---|
 | Idle | either | goes on | goes on | goes on |
 | Delay | high | goes on | goes on | goes on, then attack, then held 1 |
-| Delay | low (AD only) | goes on, then attack and decay, then release | goes on | releases |
+| Delay | low (AD only) | goes on, then attack, hold, and decay, then release | goes on | releases |
 | Attack | high | goes on | goes on | goes on, then held 1 |
 | Attack | low (AD only) | goes on, then decay, then release | goes on | releases |
 | Hold | high | goes on | goes on | goes on, then held 1 |
@@ -121,7 +129,7 @@ What each stage does when the mode changes to the one in the column. "Goes on" m
 | Held 1 (AR) | high | decays to `sustain` | decays to 0 | |
 | Release | either | goes on | goes on | goes on |
 
-- A delay that carries a running release, switched to a mode that releases, lets the same release go on.
+- A delay that carries a running release, switched to a mode that releases, lets the same release go on. A delay that carries a decay keeps its end through a mode change, so the level never jumps.
 - *Why "restarts" in a decay:* the decay's end depends on the mode, so keeping the old start and progress would make a click. The decay starts again from the present level towards its new end, over the decay time.
 
 ### A modulated mode
@@ -131,13 +139,14 @@ A modulated `mode` rounds to the nearest choice and is held inside 0 to 2. An as
 ## Panel
 
 - The shape preview first, 18 units wide, with the Level light at the end of its row.
-- Then a row with the Mode list and the Loop toggle, with a free row under it, so the Loop caption under its switch keeps clear of the knobs' focus rings. The tile is 21 units wide and 11 tall.
+- Then a row with the Mode list at the left and the Loop toggle at the right end, under the Level light, with a free row under it, so the Loop caption under its switch keeps clear of the knobs' focus rings. The tile is 21 units wide and 11 tall. *Why at the right end:* under the preview, the "Shape" caption read as Loop's own (D3b look review).
 - Then the seven knobs, in the order the stages run: Delay, Attack, Hold, Decay, Sustain, Release, and Curve last. *Why:* a player reads the envelope from left to right as it plays.
 - A knob the mode does not use is hidden, and the others close up ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)); the inspector says "Not used in" the mode.
 
 ### The preview
 
 - It draws one cycle in the order the stages run: delay at 0, attack, hold at 1, decay, the sustain's plateau, and release, each only where the mode has it. AD has no plateau or release; AR has no hold or decay, and its plateau is at 1.
+- In ADSR with Loop on, the plateau's place shows the cycle the loop repeats: a rise from `sustain` to 1, the hold, and a fall back to `sustain`. *Why:* a looping ADSR never sits at the sustain level while the gate is held, and the cycle shows the loop's range.
 - Timed stages, the delay, and the hold use their times, each at least 12 percent of the total time or 30 ms, whichever is longer, so a short stage stays visible. The plateau is one fifth of the total time.
 - A loop draws as one cycle. *Why:* a gate's length is not known, so how many cycles it plays is not known either.
 - A knob that the mode hides does not change the drawing.
@@ -146,26 +155,28 @@ A modulated `mode` rounds to the nearest choice and is held inside 0 to 2. An as
 
 The source fixes the order of the six stages, and the meaning of a delay (a wait between the gate rising and the attack) and a hold (a time at full level between the attack and the decay). It is not followed in these ways:
 
-- Each stage takes its set time from any start level. In the source, a decay and a release are rates for a full-scale change.
-- A retrigger starts from the present level. In the source, the delay is at zero.
-- A delay holds the present level, or carries a running release. In the source, the envelope is at zero during the delay.
+- Each stage takes its set time from any start level. In the source, a decay and a release are times for a 100% change (generators 36 and 38).
+- A retrigger starts from the present level. In the source, a key-on starts the delay with the envelope at zero (section 9.1.7); it describes no retrigger from a running level.
+- A delay holds the present level, or carries a running decay or release. In the source, the envelope is at zero during the delay.
 - AD ignores the gate going low. In the source, a key-off always enters the release.
 - The loop is our own.
 - AR and AHD are subsets of the six stages, not modes of the source.
-- Attack, decay, and release are bent by one `curve`. The source defines its own fixed shapes in decibels.
+- Attack, decay, and release are bent by one `curve`. In the source, the volume envelope's attack is linear in amplitude (generator 34), and its decay and release are linear in decibels (generators 36 and 38).
+- `sustain` is a level from 0 to 1. In the source, it is a decrease below the peak, in centibels of attenuation (generator 37).
 
 ## Acceptance criteria
 
-- [x] With no delay, no hold, and no loop, the envelope gives the same samples as the M1 envelope, bit for bit, through random gates, retriggers, resets, and changes between ADSR and AD, at three curves (`loom-dsp` test), and `envelope.wav` and `envelope_ad.wav` do not move.
-- [x] A delay and a hold of 0, 1, and 480 frames land the attack's and the decay's first steps on the frames the frame rules give.
-- [x] A release goes on through a delay sample for sample, also when the gate falls again during the delay.
+- [x] With no delay, no hold, and no loop, the envelope gives the same samples as the M1 envelope, bit for bit, through random gates, retriggers, resets, and changes between ADSR and AD, at three curves of 0 and above (`loom-dsp` test), and `envelope.wav` does not move. `envelope_ad.wav`, at curve -0.3, moved once, with the new shape below curve 0.
+- [x] A delay and a hold of 0, 1, and 480 frames land the attack's and the decay's first steps on the frames the frame rules give. At 44.1 kHz, 10.4 frames take 10 and 10.6 take 11, and a time set below the frames already spent ends the stage on that frame.
+- [x] A release goes on through a delay sample for sample, also when the gate falls again during the delay. AD's decay goes on through a delay sample for sample, and a level that is not falling holds for the delay's frames.
 - [x] A retrigger during a delay starts it again; the gate falling during a delay releases in ADSR and AR and does nothing in AD; the gate falling during a hold releases in ADSR and does nothing in AD.
 - [x] AR rises to 1, holds it, and releases, whatever `hold`, `decay`, `sustain`, and `loop` say.
-- [x] AD with loop cycles while the gate is high, with the hold and without the delay, and finishes its cycle when the gate falls; ADSR with loop cycles between `sustain` and 1.
-- [x] Every cell of the mode-change table is free of clicks: no step larger than one frame of the steepest stage, at block sizes 1, 77, and 512.
+- [x] AD with loop cycles while the gate is high, with the hold and without the delay, with a hold at 1 in every cycle, and finishes its cycle as a held gate would when the gate falls during an attack; ADSR with loop cycles between `sustain` and 1.
+- [x] Every one of the 44 cells of the mode-change table leads to the stage the table gives, goes on as it was where the table says so, settles where the new mode holds while the gate is high, and is free of clicks: no step larger than one frame of the steepest stage, at block sizes 1, 77, and 512.
+- [x] At curve -1 and 1, in every mode and with loop on, no frame steps further than the curve's steepest slope allows.
 - [x] A modulated `mode` reaches AD and AR, and a modulated `loop` turns the loop on.
 - [x] Reference renders at block sizes 1, 77, and 512: all six stages with a release carried through a delay (`envelope_dahdsr`), AR with a retrigger in the release (`envelope_ar`), and AD with loop and retriggers in a delay, a hold, and a looped cycle (`envelope_loop`).
-- [x] The preview draws the delay and the hold, AR's plateau at 1, and is not changed by a hidden knob.
+- [x] The preview draws the delay and the hold, AR's plateau at 1, and an ADSR loop's cycle in place of the plateau, and is not changed by a hidden knob.
 
 ## Out of scope
 

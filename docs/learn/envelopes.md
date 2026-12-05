@@ -39,7 +39,7 @@ So the attack starts from where the level is, and rises to 1. That raises a seco
 
 The same idea runs through the rest:
 
-- A delay that starts during a release lets the release go on falling, instead of freezing it in mid-air, and the attack starts from wherever it has fallen to.
+- A delay that starts during a decay or a release lets it go on falling, instead of freezing it in mid-air, and the attack starts from wherever it has fallen to.
 - A change of mode while the envelope plays starts the stage again from the present level, towards the new end, so the level never jumps.
 
 ## A looping envelope is a shaped LFO
@@ -57,6 +57,8 @@ So a looping envelope gives a tremolo or a filter wobble that begins with each n
 
 - The Envelope has three modes, ADSR, AD, and AR, with a delay, a hold, a loop, and one curve that bends every timed stage ([Envelope specification](../design/envelope.md)).
 - Delay and hold are counted in whole samples, and a time of 0 takes none, so an envelope with neither sounds exactly as it did before they existed.
+- A delay that starts while the level is falling, in a decay or a release, lets the fall go on, so a retrigger never freezes the level in mid-air.
+- Below 0, the curve is the mirror of the shape above 0, a slow start whose slope stays finite at the end, so no stage ends with a jump, and a loop repeats no click.
 - An Envelope used as a voice's envelope fills the Envelope role: its attack and release are what a voice needs.
 
 ## Further reading
