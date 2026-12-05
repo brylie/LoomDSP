@@ -1411,3 +1411,23 @@ fn a_refresh_of_many_links_takes_few_steps() {
         }
     }
 }
+
+/// A built-in table written with other spacing or a comment is the same
+/// file: the text a library file was read from is not part of its fingerprint.
+#[test]
+fn a_builtin_table_s_text_is_not_a_change() {
+    let with = |text: &str| {
+        let mut definition = SubPatch::new("Voice");
+        let mut module = PatchModule::new(6, "test.data@1");
+        module.data = BTreeMap::from([("audio".to_string(), PatchData::from_text(text))]);
+        definition.modules = vec![module];
+        fingerprint(&definition, &BTreeMap::new())
+    };
+    let plain = with(r#"Buffer(builtin: "harmonics")"#);
+    assert_eq!(with(r#"Buffer( builtin: "harmonics" /* x */ )"#), plain);
+    assert_ne!(
+        with(r#"Buffer(builtin: "pulse_width")"#),
+        plain,
+        "another table is a change"
+    );
+}

@@ -102,7 +102,12 @@ impl PartialEq for PatchData {
             ) => (table, saved) == (other_table, other_saved),
             (Self::Raw(one), Self::Raw(two)) => one == two,
             (Self::Refused(one), Self::Refused(two)) => one == two,
-            _ => false,
+            // One arm for each variant, so a new one must say how it compares.
+            (Self::Buffer(_), _)
+            | (Self::Inline(_), _)
+            | (Self::Builtin { .. }, _)
+            | (Self::Raw(_), _)
+            | (Self::Refused(_), _) => false,
         }
     }
 }

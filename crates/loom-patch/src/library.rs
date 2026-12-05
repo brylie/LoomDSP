@@ -1079,7 +1079,8 @@ pub(crate) fn fingerprint(root: &SubPatch, table: &BTreeMap<String, SubPatch>) -
         match entry {
             PatchData::Buffer(buffer) => buffer.text = None,
             PatchData::Inline(inline) => inline.forget_text(),
-            PatchData::Raw(_) | PatchData::Builtin { .. } | PatchData::Refused(_) => {}
+            PatchData::Builtin { text, .. } => *text = None,
+            PatchData::Raw(_) | PatchData::Refused(_) => {}
         }
     });
     file.to_ron().unwrap_or_default()
