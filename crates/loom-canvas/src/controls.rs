@@ -1614,8 +1614,8 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
         | WidgetViewKind::XyScope
         | WidgetViewKind::Shape { .. }
         | WidgetViewKind::Note { .. } => (rect.expand(plain.gap), plain.radius),
-        // A step grid is a focus stop: the ring goes round all of it, and
-        // the focused cell has a ring of its own inside (`grid_keys.rs`).
+        // A step grid is a focus stop, but the overlay places its ring in
+        // screen pixels, wholly outside it (`overlay.rs`).
         WidgetViewKind::Grid(_) => (rect.expand(plain.gap), plain.radius),
         // Inside its own area, so it never covers a port row or a control
         // (module-faces.md, A face as a focus stop). The overlay keeps the

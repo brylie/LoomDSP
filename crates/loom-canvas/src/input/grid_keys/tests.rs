@@ -779,3 +779,31 @@ fn a_press_ends_the_inside() {
     }
     assert_eq!(on(&state), None);
 }
+
+/// The ring round a focused grid stands wholly outside it, its inner edge
+/// the focus gap away, at 100% and at 68%, so it never crosses a lane name
+/// or a cell.
+#[test]
+fn the_grid_s_ring_stands_outside_it() {
+    let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let style = canvas.style;
+    let rect = scene.module(TILE).unwrap().widget_bounds(GRID_WIDGET).unwrap();
+    for zoom in [1.0_f32, 0.68] {
+        let mut state = focused();
+        state.camera.zoom = zoom;
+        let focus = style.roles.focus;
+        let target = Shape::new(Rect::default(), 0.0, focus, focus, 0.0).border();
+        let overlay = canvas.overlay(&state, &LinesCache::default());
+        let ring = overlay
+            .shapes
+            .iter()
+            .find(|shape| shape.border() == target)
+            .expect("the ring");
+        let [x, y, width, _] = ring.rect();
+        let inner_left = x + ring.border_width();
+        let gap = (rect.x - inner_left) * zoom;
+        assert!((gap - style.chrome.focus.gap).abs() < 1e-3, "{zoom}: {gap}");
+        assert!(y < rect.y && x + width > rect.x + rect.width);
+    }
+}

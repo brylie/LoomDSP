@@ -409,7 +409,16 @@ impl CanvasModel<'_> {
             // takes the ring round it, as a control does.
             && (view.is_control() || matches!(view.kind, WidgetViewKind::Grid(_)))
         {
-            let (ring, radius) = focus_ring(&view.kind, rect, self.style);
+            let (ring, radius) = match view.kind {
+                // A step grid's lane names and cells reach its edges, so its
+                // ring stands wholly outside it, with the focus gap between,
+                // in screen pixels as a tile's ring does.
+                WidgetViewKind::Grid(_) => {
+                    let reach = (p.chrome.focus.gap + p.chrome.focus.width) * px;
+                    (rect.expand(reach), p.canvas.controls.focus_plain.radius + reach)
+                }
+                _ => focus_ring(&view.kind, rect, self.style),
+            };
             overlay
                 .shapes
                 .push(marks::ring(ring, radius, p.chrome.focus.width * px, p.roles.focus));
