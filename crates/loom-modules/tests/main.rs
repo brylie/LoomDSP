@@ -14,6 +14,7 @@ mod audio_input;
 mod cable_fade;
 mod clock_logic;
 mod copy_state;
+mod delay_effect;
 mod dynamics_eq_crossover;
 mod effect_chain;
 mod engine;

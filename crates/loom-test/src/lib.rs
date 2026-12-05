@@ -330,6 +330,30 @@ impl Harness {
         self.bundle_signals(name, width, voices.into_iter().flatten().collect())
     }
 
+    /// Connects a left and a right signal to a `Stereo` input. The render then
+    /// gives every `Stereo` output both sides: read the right one with
+    /// [`Render::voice_output`] at voice 0, side 1.
+    pub fn stereo_input(mut self, name: &str, sides: [Signal; 2]) -> Self {
+        let port = self.descriptor.input_index(name).expect("stereo input exists");
+        assert_eq!(self.descriptor.inputs[port].channels, loom_core::Channels::Stereo);
+        self.inputs[port] = None;
+        let width = loom_core::Width { voices: 1, sides: 2 };
+        self.bundle_inputs.insert(port, (width, sides.into_iter().collect()));
+        self
+    }
+
+    /// True when the module runs with bundle-aware IO: it has a Voices port,
+    /// or a test connected a bundle or a stereo pair.
+    fn bundled(&self) -> bool {
+        !self.bundle_inputs.is_empty()
+            || self
+                .descriptor
+                .inputs
+                .iter()
+                .chain(self.descriptor.outputs)
+                .any(|port| port.channels == loom_core::Channels::Voices)
+    }
+
     /// Validates and stores a bundle's signals in voice/side order.
     fn bundle_signals(mut self, name: &str, width: loom_core::Width, signals: Vec<Signal>) -> Self {
         assert!((1..=16).contains(&width.voices));
@@ -371,12 +395,7 @@ impl Harness {
                 }
             }
         }
-        let bundle_aware = self
-            .descriptor
-            .inputs
-            .iter()
-            .chain(self.descriptor.outputs)
-            .any(|port| port.channels == loom_core::Channels::Voices);
+        let bundle_aware = self.bundled();
         let sides = self
             .descriptor
             .inputs
@@ -744,12 +763,7 @@ impl Harness {
         let transport = self.transport_spans();
         let params = self.scheduled_params();
         let frames = span.end;
-        let bundle_aware = self
-            .descriptor
-            .inputs
-            .iter()
-            .chain(self.descriptor.outputs)
-            .any(|port| port.channels == loom_core::Channels::Voices);
+        let bundle_aware = self.bundled();
         let normals: Vec<_> = if bundle_aware {
             self.descriptor
                 .inputs
@@ -797,13 +811,7 @@ impl Harness {
             );
             midi_config.begin_block(&block_midi);
             let block_inputs: Vec<&[f32]> = inputs.iter().map(|input| &input[start..end]).collect();
-            if self
-                .descriptor
-                .inputs
-                .iter()
-                .chain(self.descriptor.outputs)
-                .any(|port| port.channels == loom_core::Channels::Voices)
-            {
+            if bundle_aware {
                 let maximum = self.output_layout(None);
                 let active = self.output_layout(Some(start));
                 let mut wanted = vec![false; maximum.channels()];

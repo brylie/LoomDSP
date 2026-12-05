@@ -571,7 +571,11 @@ fn a_result_preview_is_one_joined_line() {
         width: 9,
         height: 6,
         widgets: vec![WidgetView {
-            kind: WidgetViewKind::Shape { width: 9, signal: None },
+            kind: WidgetViewKind::Shape {
+                width: 9,
+                signal: None,
+                decorative: false,
+            },
             x: 0,
             y: 0,
             label: "Shape".into(),
@@ -633,6 +637,7 @@ fn a_preview_line_takes_its_outputs_signal_colour() {
             kind: WidgetViewKind::Shape {
                 width: 9,
                 signal: Some(loom_style::SignalRole::Modulation),
+                decorative: false,
             },
             x: 0,
             y: 0,
@@ -1384,6 +1389,7 @@ fn one_preview(shape: Vec<f32>, live_shape: Vec<f32>) -> (Scene, PanelValues) {
             kind: WidgetViewKind::Shape {
                 width: 9,
                 signal: Some(loom_style::SignalRole::Modulation),
+                decorative: false,
             },
             x: 0,
             y: 0,

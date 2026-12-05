@@ -130,6 +130,10 @@ fn panels_follow_the_spec() {
                 ("loom.gate.shaper", "length_mode"),
                 ("loom.gate.shaper", "delay_mode"),
                 ("loom.gate.shaper", "retrigger"),
+                ("loom.fx.delay", "mode"),
+                ("loom.fx.delay", "time_mode"),
+                ("loom.fx.delay", "time_note"),
+                ("loom.fx.delay", "change"),
             ];
             if non_knob.contains(&(descriptor.id, param.name)) {
                 assert!(

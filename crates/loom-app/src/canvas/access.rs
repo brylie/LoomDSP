@@ -162,6 +162,13 @@ fn panel_nodes(
             continue;
         };
         let detail = ids.detail(tile.id, index);
+        // A shape that is decoration only says nothing (delay-effect.md, Panel).
+        if matches!(
+            detail.map(|detail| &detail.kind),
+            Some(WidgetViewKind::Shape { decorative: true, .. })
+        ) {
+            continue;
+        }
         let bounds = widget.bounds.map_or(Rect::new(corner, Size::ZERO), window);
         // The typed value field takes the control's place while open
         // (section 7, rule 10), unless a panel covers the canvas.

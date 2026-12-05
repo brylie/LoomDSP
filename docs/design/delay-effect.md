@@ -28,7 +28,7 @@ One finished delay module (`MT-DELAY-04`). It echoes a sound in six characters, 
 |---|---|
 | Inputs | `in` (audio, `Stereo`, default 0) |
 | Outputs | `out` (audio, `Stereo`) |
-| Display values | `time`: the time the main head is moving to now, in seconds, after notes, the tempo, and the limits ([Time](#time)). `held`: 1 while that time is held at a limit, else 0 |
+| Display values | `time_now`: the time the main head is moving to now, in seconds, after notes, the tempo, and the limits ([Time](#time)). `held`: 1 while that time is held at a limit, else 0. It is not named `time`, so a control command or a search for `time` finds the Time knob, not the readout |
 | Parameters | See the table below |
 | Panel | See [Panel](#panel) |
 
@@ -233,7 +233,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 - **The shape preview** is the existing `Widget::shape`. It draws the repeats as a decaying row of peaks for the time, the feedback, and the taps. It is decoration only, and it is hidden from the accessibility tree.
 - **The readout** is a `Readout` of width 6 whose text the module forms from the display values and the parameters, a new optional text function on the widget, added in B2 as `Shape` has its sampler.
   - Seconds: "375 ms". Notes: "1/8 dotted, 375 ms".
-  - Held: "held at 8 s", or "1 bar, held at 8 s" in Notes. The figure is the `time` display value, so it is the real limit: 8 s, 4 s in Reverse, or the floor in Diffuse and Shimmer, such as "held at 16 ms".
+  - Held: "held at 8 s", or "1 bar, held at 8 s" in Notes. The figure is the `time_now` display value, so it is the real limit: 8 s, 4 s in Reverse, or the floor in Diffuse and Shimmer, such as "held at 16 ms".
   - The readout is a node in the accessibility tree, with its text as its value, and its value is sent at most every 250 ms, as every live value is ([ui-layer, section 7](ui-layer.md#7-the-accessibility-tree)).
 - **Until the face is built,** the tile's description in the accessibility tree carries the face's spoken line ([below](#the-taps-face-built-later)) after its neighbours ([canvas accessibility, rule 19](canvas-accessibility.md)), so a screen-reader player hears the repeats from B2 on.
 - **The face is "none yet".** The Delay takes the **Taps** archetype ([module faces, The archetypes](module-faces.md#the-archetypes)), which is built in its own pull request (B6). Until then the preview stands in its place. The face's answers are written here now, so it is built to them.
@@ -246,7 +246,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
   - The name is the module, the face, and the mode.
   - The time is said as the readout shows it, with "held at" when it is held: "Delay, Clean. Held at 8 s, 1 bar."
   - With more than one tap, the count follows the time: "375 ms, 4 taps."
-  - The repeats are those whose level from feedback alone is above -60 dB: `1 + floor(log(0.001) / log(feedback))`. Feedback is said in percent.
+  - The repeats are those whose level from feedback alone is above -60 dB: `ceil(log(0.001) / log(feedback))`, at least 1. A repeat exactly at -60 dB is not above it, so at 10% the count is 3. Feedback is said in percent.
   - At 0% the line says "Feedback 0%, no repeats."
   - At 100% it says "repeats hold" in Clean and Diffuse with Tone flat, and "repeats fade slowly" in the other modes.
   - Reverse and Shimmer say no count: "Delay, Shimmer, octave up. 375 ms. Feedback 50%."
@@ -258,7 +258,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 ## Acceptance criteria
 
 - [ ] Registers as `loom.fx.delay` in `ALL`, passes `panels_follow_the_spec`, `parameters_in_hz_and_seconds_are_logarithmic`, and the named-choice test, and builds for `wasm32-unknown-unknown`. (test)
-- [ ] Clean, feedback 0, mix 100%, a time of a whole number of samples: an impulse comes out once, at exactly the time in samples, with value 1. (unit test)
+- [ ] Clean, feedback 0, mix 1, a time of a whole number of samples: an impulse of 0.5, the soft limit's knee, comes out once, at exactly the time in samples, with value 0.5. A louder impulse comes out bent by the soft limit (rule 15). (unit test)
 - [ ] Clean, feedback 50%, Tone 0, spread 0, a whole-sample time, input below -6 dBFS: each repeat is exactly 0.5 times the last. (unit test)
 - [ ] Feedback 100%, Tone 0, Spread 0, whole-sample time: in Clean a burst at -7 dBFS, and in Diffuse a 10 ms burst at -40 dBFS, still has its level after 60 s, within 0.1 dB, and no buffer value passes 0.5. (unit test)
 - [ ] Feedback 100%, full-scale stereo noise for 60 s, every mode, 4 taps where shown, output +24 dB: every output sample is finite and within rule 17's bound for its mode, and no buffer sample is above 1 in size. (unit test)

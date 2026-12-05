@@ -465,7 +465,12 @@ impl Widget {
         sample: fn(&[f32], f32, f32) -> f32,
     ) -> Self {
         Self {
-            kind: WidgetKind::Shape { width, label, sample },
+            kind: WidgetKind::Shape {
+                width,
+                label,
+                sample,
+                decorative: false,
+            },
             x,
             y,
             bind: output,
@@ -474,6 +479,16 @@ impl Widget {
             width: None,
             beside_knobs: false,
         }
+    }
+
+    /// The same shape preview, as decoration only: the accessibility tree
+    /// leaves it out (delay-effect.md, Panel). Any other widget is returned
+    /// as it is.
+    pub const fn decoration(mut self) -> Self {
+        if let WidgetKind::Shape { ref mut decorative, .. } = self.kind {
+            *decorative = true;
+        }
+        self
     }
 
     /// A large button for whole-number parameters from 0 to 1.
@@ -679,6 +694,10 @@ pub enum WidgetKind {
         /// Pure sampler: parameter values, horizontal position, and sample rate
         /// to a vertical position.
         sample: fn(&[f32], f32, f32) -> f32,
+        /// True when the shape is decoration only: the accessibility tree
+        /// leaves it out, because the controls and the tile's spoken line
+        /// already say what it draws. Set with [`Widget::decoration`].
+        decorative: bool,
     },
     /// A square with a point, for two parameters at once (panel-widgets.md,
     /// XY pad). The widget's `bind` is the horizontal parameter.
@@ -831,12 +850,18 @@ impl PartialEq for WidgetKind {
             // stable identities for a shape sampler across codegen units.
             (
                 Self::Shape {
-                    width: a, label: al, ..
+                    width: a,
+                    label: al,
+                    decorative: ad,
+                    ..
                 },
                 Self::Shape {
-                    width: b, label: bl, ..
+                    width: b,
+                    label: bl,
+                    decorative: bd,
+                    ..
                 },
-            ) => a == b && al == bl,
+            ) => a == b && al == bl && ad == bd,
             (Self::Button { mode: am, hold: ah }, Self::Button { mode: bm, hold: bh }) => am == bm && ah == bh,
             (
                 Self::Face {

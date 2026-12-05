@@ -262,8 +262,9 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 WidgetKind::Face { face, width, height } => {
                     WidgetViewKind::Face(Box::new(crate::faces::view(d, face, width, height, values)))
                 }
-                WidgetKind::Shape { width, .. } => WidgetViewKind::Shape {
+                WidgetKind::Shape { width, decorative, .. } => WidgetViewKind::Shape {
                     width,
+                    decorative,
                     signal: d
                         .outputs
                         .iter()

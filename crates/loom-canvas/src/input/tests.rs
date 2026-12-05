@@ -6391,7 +6391,14 @@ fn a_drag_with_the_shortcut_key_on_a_shape_exposes_nothing() {
     tile.panel = PanelView {
         width: 9,
         height: 3,
-        widgets: vec![widget(WidgetViewKind::Shape { width: 6, signal: None }, 0)],
+        widgets: vec![widget(
+            WidgetViewKind::Shape {
+                width: 6,
+                signal: None,
+                decorative: false,
+            },
+            0,
+        )],
         ..PanelView::default()
     };
     let scene = Scene::new(vec![tile], Vec::new());

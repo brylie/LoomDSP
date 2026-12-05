@@ -3,7 +3,7 @@
 
 mod waiting;
 
-use crate::clock::{RATE_NAMES, rate_beats, rate_index};
+use crate::clock::{RATE_NAMES, rate_index, rate_seconds};
 use loom_core::signal::{EdgeDetector, GateReader, trigger};
 use loom_core::{
     DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
@@ -267,7 +267,7 @@ impl Shaper {
     /// the position moves: that is 0 while the transport is stopped, and a gate
     /// must still have a length then.
     fn note_seconds(transport: &TransportInfo, rate: usize) -> f64 {
-        rate_beats(rate, transport.beats_per_bar()) * 60.0 / transport.tempo()
+        rate_seconds(rate, transport.tempo(), transport.beats_per_bar())
     }
 
     /// The length of a gate whose input rises now, in samples. `None` when the

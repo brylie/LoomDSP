@@ -19,6 +19,7 @@ pub mod dynamics;
 pub mod env;
 pub mod eq;
 pub mod filter;
+pub mod fx;
 pub mod gate;
 pub mod io;
 pub mod level;
@@ -64,6 +65,7 @@ pub static ALL: &[&ModuleDescriptor] = &[
     &filter::CROSSOVER,
     &eq::EQ,
     &dynamics::DYNAMICS,
+    &fx::delay::DELAY,
     &env::ENVELOPE,
     &math::ADD,
     &math::MUL,
