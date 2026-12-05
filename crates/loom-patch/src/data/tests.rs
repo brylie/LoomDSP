@@ -606,6 +606,48 @@ fn audio_put_back_keeps_its_frame_length() {
     }
 }
 
+/// Audio that states no frame length of its own, in a slot whose entry
+/// states one, keeps the entry's through a paste: only the entry knows the
+/// slot's, and a paste into a place with no entry must not read it as 2,048.
+#[test]
+fn audio_with_no_frame_length_keeps_the_entry_length_through_a_paste() {
+    let (mut parts, _) = load(&patch_with(""));
+    let id = loom_core::ModuleId(6);
+    let index = parts
+        .controller
+        .graph()
+        .node(id)
+        .unwrap()
+        .descriptor
+        .data_index("wavetable")
+        .unwrap();
+    let audio = Buffer::new(vec![vec![0.5; 4_096]], 48_000.0).with_frame_length(None);
+    parts
+        .controller
+        .set_data(id, index, SlotData::Buffer(Arc::new(audio)))
+        .unwrap();
+    let mut patch = Patch::from_graph("", parts.controller.graph());
+    // As a slot of 256 samples writes audio that states none.
+    patch.each_data(|_, _, entry| {
+        if let PatchData::Buffer(buffer) = entry {
+            buffer.frame_length = Some(256);
+        }
+    });
+    let audio = patch.loaded_audio();
+    assert_eq!(audio.len(), 1);
+    assert_eq!(audio[0].audio.frame_length(), None);
+    let mut pasted = Patch::from_ron(&patch.to_ron().unwrap()).unwrap();
+    assert!(pasted.put_loaded_audio(&audio));
+    pasted.each_data(|place, _, entry| {
+        entry.set_file(&format!("Song.audio/{}", name::file_of(place, 1)));
+    });
+    let text = pasted.to_ron().unwrap();
+    assert!(
+        text.contains("a-6-wavetable.1.flac\", frame_length: Some(256))"),
+        "{text}"
+    );
+}
+
 /// A wavetable file whose audio is not loaded is written back as the patch
 /// wrote it, on every save: one that states no frame length still states none,
 /// as it reads as 2,048 (wavetables.md, In the patch file).

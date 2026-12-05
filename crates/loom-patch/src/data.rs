@@ -687,6 +687,10 @@ pub struct LoadedAudio {
     pub kind: String,
     /// The audio.
     pub audio: Arc<Buffer>,
+    /// The frame length its entry states, as the patch writes it for the
+    /// slot. Audio that states none of its own takes the slot's, which only
+    /// the entry knows.
+    pub frame_length: Option<u32>,
     /// Whether the slot is written with a patch.
     pub saved: bool,
 }
@@ -798,6 +802,7 @@ impl Patch {
         self.each_data(|place, module, entry| {
             if let PatchData::Buffer(PatchBuffer {
                 audio: Some(audio),
+                frame_length,
                 saved,
                 ..
             }) = entry
@@ -806,6 +811,7 @@ impl Patch {
                     place: place.clone(),
                     kind: module.kind.clone(),
                     audio: Arc::clone(audio),
+                    frame_length: *frame_length,
                     saved: *saved,
                 });
             }
@@ -822,6 +828,7 @@ impl Patch {
             place,
             kind,
             audio,
+            frame_length,
             saved,
         } in audio
         {
@@ -845,11 +852,12 @@ impl Patch {
                 None => Some(&mut module.data),
             };
             let Some(data) = data else { continue };
-            // The frame length the entry states, or else the audio's own,
-            // left out at 2,048 as a wavetable slot writes it.
+            // The frame length the entry here states, or else the one the
+            // copied entry stated. The module is of the same kind, so that is
+            // what this slot writes for this audio.
             let frame_length = match data.get(&place.slot) {
                 Some(PatchData::Buffer(entry)) => entry.frame_length,
-                _ => audio.frame_length().filter(|&length| length != WAVETABLE_FRAME),
+                _ => *frame_length,
             };
             let buffer = PatchBuffer {
                 frame_length,
