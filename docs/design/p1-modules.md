@@ -8,7 +8,7 @@ The ports, parameters, ranges, defaults, and behaviour of the M1 modules that br
 - **Use case and requirements:** UC1, FR-LIB-01, FR-LIB-03, FR-LIB-04, FR-LIB-05, FR-LIB-07, FR-MIDI-01, FR-SIG-04.
 - **Background:** [Phase and cycles](../learn/phase-and-cycles.md), [How a ladder filter sings](../learn/ladder-filter.md).
 - **Prior art:** none named. Every module is designed from its purpose and from published theory (textbooks and papers), cited where it matters.
-- **Issues:** [#303](https://github.com/brylie/LoomDSP/issues/303) (Constant), [#173](https://github.com/brylie/LoomDSP/issues/173) (Phase wrap and fold), [#39](https://github.com/brylie/LoomDSP/issues/39) (Compare, Logic, Memory), [#38](https://github.com/brylie/LoomDSP/issues/38) (Mixer, Crossfade, Clamp, Scale), [#37](https://github.com/brylie/LoomDSP/issues/37) (Sample and hold, Slew), [#36](https://github.com/brylie/LoomDSP/issues/36) (LFO), [#35](https://github.com/brylie/LoomDSP/issues/35) (Envelope AD), [#34](https://github.com/brylie/LoomDSP/issues/34) (Ladder low-pass), [#33](https://github.com/brylie/LoomDSP/issues/33) (One-pole), [#30](https://github.com/brylie/LoomDSP/issues/30) (Controller input).
+- **Issues:** [#303](https://github.com/brylie/LoomDSP/issues/303) (Constant), [#173](https://github.com/brylie/LoomDSP/issues/173) (Phase wrap and fold), [#39](https://github.com/brylie/LoomDSP/issues/39) (Compare, Logic, Memory), [#38](https://github.com/brylie/LoomDSP/issues/38) (Mixer, Crossfade, Clamp, Scale), [#1027](https://github.com/brylie/LoomDSP/issues/1027) (Compare's other modes, Remap), [#37](https://github.com/brylie/LoomDSP/issues/37) (Sample and hold, Slew), [#36](https://github.com/brylie/LoomDSP/issues/36) (LFO), [#35](https://github.com/brylie/LoomDSP/issues/35) (Envelope AD), [#34](https://github.com/brylie/LoomDSP/issues/34) (Ladder low-pass), [#33](https://github.com/brylie/LoomDSP/issues/33) (One-pole), [#30](https://github.com/brylie/LoomDSP/issues/30) (Controller input).
 - **Code:** `crates/loom-modules/src`.
 
 Modules in the clock family (Transport, Clock, Phase Scale) are in [clock.md](clock.md#modules).
@@ -69,12 +69,27 @@ Gate inputs go high above 0.2 and low again below 0.1 ([ADR-0068](../adr/0068-ga
 |---|---|
 | Inputs | `a` (default 0), `b` (default 0) |
 | Output | `gate` |
-| Parameters | `mode`: 0 Above (default), 1 Below. `hysteresis`: 0 to 1, default 0 |
-| Panel | A select list for `mode`, a knob |
+| Parameters | `mode`: 0 Above (default), 1 Below, 2 Equal, 3 Window, 4 Rises, 5 Falls. `hysteresis`: 0 to 1, default 0. `width`: 0.00001 to 10, default 0.1, shown in Window only |
+| Panel | A select list for `mode`, a knob for `hysteresis`, and a knob for `width` |
 
-- Above: `gate` is high while `a > b`. Below: high while `a < b`. Equal gives low in both modes.
-- **Hysteresis** is a dead band around `b`: once high, the gate stays high until `a` falls `hysteresis` below `b` (Above), or rises that far above it (Below). *Why:* a noisy signal near the threshold would otherwise chatter.
-- Other modes (window, equal, edges) come later ([catalogue](../product/module-catalogue.md)).
+| Mode | `gate` |
+|---|---|
+| Above | High while `a` is above `b`. |
+| Below | High while `a` is below `b`. |
+| Equal | High while `a` is within 0.00001 of `b`. |
+| Window | High while `a` is within `width` of `b`: `b` is the centre, and `width` is the half-width. |
+| Rises | One pulse, one sample long, on the frame where `a` crosses above `b`. |
+| Falls | One pulse, one sample long, on the frame where `a` crosses below `b`. |
+
+- **Four tests run on every frame, in every mode:** Above, Below, Equal, and Window. Each keeps its own state with its own hysteresis. The level modes output their own test. Rises fires on the frame where the Above test goes high, and Falls on the frame where the Below test goes high, so both fire at `b` and are ready again once `a` is back across the band. *Why:* a mode switch then never looks like an edge, and a noisy crossing gives one pulse, not a burst.
+- **Hysteresis** widens a test once it is high, so a noisy signal near the threshold does not chatter. Above stays high until `a` falls `hysteresis` below `b`; Below until `a` rises that far above `b`. Equal and Window stay high until `a` is more than their band plus `hysteresis` from `b`, on either side.
+- **Equal** has a fixed band of 0.00001 (a tenth of a millivolt at 1.0 = 10 V). *Why:* it is far below a cent of pitch (0.1 / 1200, about 0.00008), and far above the rounding of an `f32` up to about 10, so a step read back from a Counter's phase equals the value typed into a knob. Above about 128, the steps of an `f32` are wider than the band, so Equal there is exact equality.
+- **Window's** `width` is at least 0.00001, so a window is never narrower than Equal.
+- **After a reset, the first frame sets all four tests and fires nothing.** *Why:* a Compare patched in while `a` is already above `b` must not fire a stray pulse. This differs from `signal::EdgeDetector`, which fires when its input is high on its first frame.
+- A modulated `mode` is rounded to the nearest choice and held inside 0 to 5. An assignment's depth is a share of the whole range, so it reaches all six choices.
+- The output keeps the name `gate` in every mode, and its description names both behaviours.
+- Proposed, not built: a soft threshold that a signal below it sometimes passes ([catalogue](../product/module-catalogue.md)).
+- Background: [triggers and gates](../learn/triggers-and-gates.md#windows-and-crossings). Source: P. Horowitz and W. Hill, *The Art of Electronics*, 3rd ed., Cambridge University Press, 2015, the chapter on comparators (hysteresis and the window comparator).
 
 ### Logic `loom.logic.logic`
 
@@ -162,7 +177,23 @@ What the inputs mean depends on the mode:
 | Parameters | `factor`: −1 to 1, default 1. `offset`: −10 to 10 (offers the control ranges), default 0 |
 
 - `out = in × factor + offset`. A factor of −1 inverts. Bipolar to unipolar is factor 0.5 with offset 0.5.
-- **Range to range mapping is not built in M1.** It would be a separate module (`remap`), with four range ends, if the need appears. *Why:* factor and offset cover the M1 jobs, and a tile with four range knobs is a different tile.
+- Mapping one range onto another is Remap, below. Scale's description says so, and the module browser searches descriptions, so "range" and "map" find Remap.
+
+### Remap `loom.level.remap`
+
+| | |
+|---|---|
+| Input | `in` |
+| Output | `out` |
+| Parameters | `in_low`, `in_high`, `out_low`, `out_high`: each −10 to 10, offering the control ranges, smoothed over 5 ms. Defaults −1, 1, 0, 1 |
+| Panel | Its number line face, with the four knobs under it |
+
+- **The map** takes `in_low` to `out_low` and `in_high` to `out_high`, in a straight line: `out = out_low + ((in − in_low) × (out_high − out_low)) / (in_high − in_low)`. With the defaults (minus 1 to 1 onto 0 to 1) it turns a bipolar signal into a unipolar one. *Why a module of its own:* Scale's factor stays between minus 1 and 1, so it cannot map minus 1 to 1 onto 0 to 10, and four range ends are a different tile from a factor and an offset.
+- **Crossed ends flip the signal.** `out_low` above `out_high`, or `in_low` above `in_high`, inverts the map.
+- **No clipping.** An input outside the input range maps past the output range. Clamp limits a signal, and cables are never clipped (ADR-0007).
+- **An input range of zero width** (`in_low` equals `in_high`) gives `out_low` for every finite input. Close to zero width, the map is very steep, and a result that overflows holds at the largest finite value of its sign (rule 7). So when a smoothed `in_low` slides across `in_high`, a finite input gives a finite output on every frame.
+- **The product is taken before the division**, so finite inputs never give NaN, even at a width too small for a normal `f32`. A non-finite input follows IEEE rules: NaN gives NaN, and an infinite input gives an infinity of the map's sign, or NaN where the map is flat (`out_low` equals `out_high`, or zero width).
+- **Its face** is a number line with two rulers: the input's from `in_low` to `in_high` above, and the output's from `out_low` to `out_high` below, with a dot on each and a line between them ([module faces](module-faces.md#the-number-line)). The face has no handles: each ruler is drawn from the knobs, so a handle on a ruler end would move its own ruler under the pointer.
 
 ## Sample and Hold, and Slew (MT-RAND-02, MT-LEVEL-04)
 
@@ -296,6 +327,8 @@ Every module also needs the checklist items in rule 6 above. The module-specific
 - [ ] Level Constant at 0 dB outputs 1.0 and at −6 dB outputs 0.5012; Pitch Constant at 12 semitones outputs 0.1. Existing `loom.math.constant` patches sound the same.
 - [ ] Phase Wrap and Fold give the values in the rules for −0.25, 0, 0.25, 1, 1.25, and 2, and 0 for NaN and infinity.
 - [ ] Compare hysteresis does not chatter on a signal with noise smaller than the band. Logic ignores unconnected inputs. Memory edges land on the same frame at block sizes 1, 77, and 512, and reset wins a tie.
+- [ ] Compare's Equal, Window, Rises, and Falls each follow a modulated `mode`; Rises and Falls fire once per crossing of a noisy ramp, at `b`; a mode switch with steady inputs and the first frame after a reset fire nothing; Equal holds a Counter's step 0.7 equal to a typed 0.7.
+- [ ] Remap maps its defaults from −1 to 1 onto 0 to 1; crossed ends invert; a zero-width input range gives `out_low`; a smoothed `in_low` sliding across `in_high`, and a width too small for a normal `f32`, give only finite output from a finite input; a non-finite input follows the rules above.
 - [ ] Mixer mute fades over 5 ms. Crossfade equal power gives 0.7071 of each side at mix 0.5, linear gives 0.5. Clamp swaps crossed limits and turns NaN into a value inside the limits. Scale inverts at factor −1.
 - [ ] Sample and Hold captures on the same frame at all three block sizes. Slew takes `time` seconds to rise by 1.0, and a new module starts at its input.
 - [ ] A synced LFO with nothing connected wraps with the bar phase at block sizes 1, 77, and 512.
@@ -307,7 +340,7 @@ Every module also needs the checklist items in rule 6 above. The module-specific
 
 ## Out of scope
 
-- Compare modes other than Above and Below; the Memory N-state latch; Mixer pan; Scale range-to-range; Constant ratio; LFO shape source, retrigger, and spread; AR and looping envelopes; ladder oversampling; per-note expression.
+- Mixer pan; Constant ratio; LFO shape source, retrigger, and spread; AR and looping envelopes; ladder oversampling; per-note expression.
 
 ## Open points
 
