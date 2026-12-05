@@ -9,7 +9,7 @@ How a wavetable is held, made ready, and read without aliasing, by the Wavetable
 - **Builds on:** [Oscillators](oscillators.md) (the phase rules), [Module data](module-data.md) (buffer slots, files, limits, undo), [LFO](p1-modules.md#lfo-mt-mod-01), [Panel widgets: Waveform](panel-widgets.md#waveform) (the frames view), [Live patching](live-patching.md) (rule 9, the ramp), [UI layer](ui-layer.md) (section 7, the accessibility tree).
 - **Background:** [Wavetables](../learn/wavetables.md) explains what a wavetable is, why reading one fast aliases, and how levels stop it. [Phase and cycles](../learn/phase-and-cycles.md) explains the phase. The measurements behind the numbers here are in the research snapshot [Wavetable aliasing](../research/2026-12-wavetable-aliasing.md).
 - **Prior art:** many hardware and software synthesizers read single cycles from a table and move a position through several of them. Tables of 256 frames of 2,048 samples are a common size in today's tools. We take that convention, not any tool's design, names, or tables.
-- **Issues:** [#1027](https://github.com/brylie/LoomDSP/issues/1027) (the wavetable shape of MT-SRC-01 and MT-MOD-01). The frames view is [#315](https://github.com/brylie/LoomDSP/issues/315).
+- **Issues:** [#1027](https://github.com/brylie/LoomDSP/issues/1027) (the wavetable shape of MT-SRC-01 and MT-MOD-01). The frames view is [#288](https://github.com/brylie/LoomDSP/issues/288).
 - **Code:** the FFT and the direct DFT are `crates/loom-dsp/src/fft.rs`; the levels, the built-in tables' frames, and the reader are `crates/loom-dsp/src/wavetable/`, with the cubic in `crates/loom-dsp/src/interpolate.rs`. Not built: the module in `crates/loom-modules/src/osc.rs`, beside the other oscillators; the LFO shape in `lfo.rs`.
 
 ## Goal
@@ -40,7 +40,7 @@ How a wavetable is held, made ready, and read without aliasing, by the Wavetable
 |---|---|---|---|
 | `table` | Table | buffer, mono, a wavetable | The wavetable. With nothing loaded, it plays the built-in table **Basic**. |
 
-- **The panel** shows the Waveform widget with its frames ([#315](https://github.com/brylie/LoomDSP/issues/315)), bound to `table` with `position` as its marker, then Tune, Octave, and Position.
+- **The panel** shows the Waveform widget with its frames ([#288](https://github.com/brylie/LoomDSP/issues/288)), bound to `table` with `position` as its marker, then Tune, Octave, and Position.
 - **A display value,** `position`, gives the frame that is read now, from 0 to 1, with modulation. The frames view draws it as the thin line on its strip.
 - **`position` is smoothed over 5 ms,** the default for a parameter ([P1 modules](p1-modules.md), rule 3). The time is set with `ParamSpec::smooth`, so modulation is added unsmoothed ([modulation](modulation.md), rule 7). The module implements `param_glide` for it, so the first assignment on `position` does not step.
 
