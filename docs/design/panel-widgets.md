@@ -67,7 +67,7 @@ Widgets are grouped by the **kind of value** they show or edit, not by the modul
 | | Level history | An output | Yes | M2 |
 | | Spectrum | An output | Yes | M2 |
 | Shapes and data | Curve | Curve data, or a shape the module computes from its parameters | Read-only shape preview only | M3 |
-| | Step grid | Pattern data. Drawn as rows, a ring, or keys | No | M3 |
+| | Step grid | Pattern data. Drawn as rows, a ring, or keys | Rows drawn, on the test modules | M3 |
 | | Waveform | Buffer data, with markers bound to parameters. Whole, or as the frames of a wavetable | No | M3 |
 | Faces | Face | Parameters through its handles, display values, and the module's own pure functions ([Face](#face)) | Yes | M2.5 |
 | Static | Label | Text written in the panel | On a sub-patch's panel | M3 |
@@ -461,9 +461,14 @@ One widget draws and edits every curve: envelope shapes, transfer curves, drawn 
 
 ### Step grid
 
+**Status:** Agreed. Implemented on `test.sequence`: the binding and its registry checks, and the rows layout's cells and lane names (`GridSpec`, `loom-canvas/src/data_view.rs`, `loom-app/src/data_widgets.rs`). The playing step, the pointer, the keyboard, scrolling, the screen reader's text, the other layouts, and step attributes are Agreed and not built yet.
+
 Rows of steps. Each row (lane) holds gates or values. A column shows the playing step.
 
 - **Binds to:** a module data slot of the pattern kind. Or, read-only, to a pattern the module computes from its parameters, such as a Euclidean rhythm from its hits, steps, and rotation.
+- **Declared as:** `Widget::grid(x, y, slot, &GridSpec)`. The spec names each lane of the slot in order, with its label, and optionally a whole-number length parameter and a playing-step display value, and says how many steps it draws across, from 1 to 16 and no more than the slot holds. The registry refuses a grid on a slot that is not a pattern, a second grid on one slot, lanes that do not match the slot's, a lane with no label, a length that is not a whole-number parameter from 1 up to the slot's steps, and a playing step that is not a display value of the module or is a trigger. A grid binds no parameter or display, so a slot may share its name with either.
+- **Cells:** a gate cell that is on is filled with the value colour, and one that is off is an outline. A value cell is an outline with a bar as high as its value. A lane of both draws the bar filled when the gate is on and hollow when it is off. A chord lane's cell is filled when the step holds a chord; chords are edited elsewhere ([module data](module-data.md#chords)). A lane with a length parameter draws as many steps as the parameter's base value; the steps past it keep their data. *Why the base value:* cells are data, and a length that moves under modulation would move them under the pointer (rule 3).
+- **Lane names:** a grid of more than one lane has a column 3 units wide to the left of its lanes, with each lane's name, cut at the end with "…" when it is too long; the hover text gives the whole name. A click in the column does nothing. A grid of one lane has no column: the tile's title names it. *Why the names show:* touch and keyboard users cannot hover, and a label must be visible where input is asked for (WCAG 2.2, SC 3.3.2); step sequencers show their lane names for the same reason. A grid has no caption of its own, and its hover text is its slot's.
 - **Lanes:** a gate lane has cells that are on or off. A value lane has cells drawn as bars from 0 to 1. The module maps values to what they mean, such as pitch through the scale, or level.
 - **Playing step:** from a display value. The column has an outline and a filled marker above it. *Why both:* colour alone is not enough (rule 8).
 - **Pointer:**
@@ -473,7 +478,7 @@ Rows of steps. Each row (lane) holds gates or values. A column shows the playing
   - Double-click a cell resets it to the lane's default.
 - **Keyboard (rule 4):** Enter goes inside. Arrows move between cells. Space flips a gate cell. On a value cell, Space or Enter grabs it, Up and Down change it, and Enter or Escape lets go.
 - **Modulation:** cells are data and are not modulated (rule 3).
-- **Size (starting size):** one grid unit per step, two per lane, plus a row for the step marker. Lanes longer than the tile scroll sideways, or show in the [larger view](#larger-view).
+- **Size:** two grid units per step and per lane, so a cell is a 24 px target with room around it at 100% zoom, plus a row for the step marker, the lane names' column on a grid of more than one lane, and a row for a scrollbar when the slot holds more steps than the grid draws across. A grid of 4 lanes and 16 steps is 35 by 9 units. Lanes longer than the tile scroll sideways, or show in the [larger view](#larger-view). *Why two units a step:* one unit is 15 px, smaller than the 24 px target WCAG 2.2 asks for (SC 2.5.8).
 - **Layouts.** The panel picks one. Gestures, keyboard, screen reader text, and data are the same in every layout. *Why:* ADR-0024 gives each data kind one editor. A layout changes where the cells are drawn, not how they work.
   - **Rows** (the default): as above.
   - **Ring:** the cells of a lane go around a circle, clockwise from the top. Up to 4 lanes draw as rings inside each other, the first lane outermost. Each ring marks its own playing step: the cell is outlined, with a filled dot on the ring's outer edge. *Why:* lanes of different lengths (polymetric patterns, M3) are on different steps at the same time. If the module also publishes a phase display value, a thin hand from the centre shows it, so a slow cycle visibly moves between steps. Left and Right move around a ring. Up and Down move between rings. *Why a ring:* a rhythm is a cycle. On a ring, the evenness of a Euclidean pattern and the turn of a rotation show at once.
