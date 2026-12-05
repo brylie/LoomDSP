@@ -22,8 +22,9 @@ pub(crate) enum SetNumber {
         module: u32,
         /// The parameter's index on it.
         index: usize,
-        /// The parameter as its control maps it.
-        spec: ParamSpec,
+        /// The parameter as its control maps it, boxed because it is far
+        /// larger than the other variants.
+        spec: Box<ParamSpec>,
     },
     /// A modulation assignment's depth, in percent from -100 to 100, as
     /// the panel says it.

@@ -13,6 +13,7 @@ use loom_dsp::delay::{Allpass, DelayLine};
 use loom_dsp::dynamics::{self, Dynamics};
 use loom_dsp::envelope::{Envelope, Settings, power};
 use loom_dsp::euclid::Pattern;
+use loom_dsp::fft::{Complex, Dft, Fft};
 use loom_dsp::filter::dc_blocker::DcBlocker;
 use loom_dsp::filter::{crossover, eq, ladder, one_pole, svf};
 use loom_dsp::limiter::{self, Limiter, Mode};
@@ -144,6 +145,21 @@ fn phases_never_allocate() {
             warp::skew(phase, 1.0);
             warp::mirror(phase);
         }
+    });
+}
+
+/// Both transforms of the FFT, and the direct DFT of an odd length, work in
+/// place in memory from `new`.
+#[test]
+fn transforms_never_allocate() {
+    let (fft, dft) = (Fft::new(1_024), Dft::new(600));
+    let mut data = [Complex::new(0.5, 0.0); 1_024];
+    let mut bins = [Complex::default(); 300];
+    let frame = [0.25; 600];
+    assert_no_alloc(|| {
+        fft.forward(&mut data);
+        fft.inverse(&mut data);
+        dft.kept_bins(&frame, &mut bins);
     });
 }
 

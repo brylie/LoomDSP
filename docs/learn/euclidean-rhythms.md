@@ -58,6 +58,8 @@ Many hardware sequencers work this way, and the cost is the same as theirs. A re
 
 Phase mode has no wait, because a phase always knows the step. A pattern that starts on a hit fires on the first frame.
 
+A cable in `phase` always wins: it drives the module by its phase in either mode, and Clock mode's clock counts only while `phase` is unplugged. Plugging the cable in is a change from Clock to Phase, so the module moves to the phase's step. Pulling it out is a change back, so the module stays on that step until the next clock, with no wait. *Why:* a patched jack always does something, and a phase follows the same rule on every module ([normals](normals.md#inputs-that-switch)).
+
 ## Why knobs wait for the next step
 
 The pattern for a step is taken when the step is entered. So turning `hits` while a long gate plays cannot cut it in half. The change is heard at the next step, which on a stage is what you want: a knob should change what comes next, not what is sounding.

@@ -32,14 +32,26 @@ fn module(params: &[(usize, f32)]) -> Box<dyn Module> {
     m
 }
 
-/// `module` over the inputs, in one block.
+/// `module` over the inputs, in one block, with no cable in `phase`: it
+/// reads `phase` as the engine fills its default, the bar phase.
 fn process(m: &mut dyn Module, phase: &[f32], clock: &[f32], reset: &[f32]) -> Outputs {
+    process_with(m, false, phase, clock, reset)
+}
+
+/// `module` over the inputs, in one block, with a cable in `phase`.
+fn process_cabled(m: &mut dyn Module, phase: &[f32], clock: &[f32], reset: &[f32]) -> Outputs {
+    process_with(m, true, phase, clock, reset)
+}
+
+/// `module` over the inputs, in one block, with or without a cable in
+/// `phase`; `clock` and `reset` have cables.
+fn process_with(m: &mut dyn Module, cabled: bool, phase: &[f32], clock: &[f32], reset: &[f32]) -> Outputs {
     let (mut trigger, mut gate, mut accent) = (vec![0.0; phase.len()], vec![0.0; phase.len()], vec![0.0; phase.len()]);
     run(
         m,
         48_000.0,
         &[phase, clock, reset],
-        &[true, true, true],
+        &[cabled, true, true],
         &mut [&mut trigger, &mut gate, &mut accent],
         &[],
     );
@@ -282,7 +294,8 @@ fn lowering_the_steps_wraps_the_next_clock() {
     assert_eq!(Outputs::high(&out.accent), [9]);
 }
 
-/// In Clock mode the phase is ignored, and in Phase mode the clock and reset are.
+/// In Clock mode an unplugged phase is ignored, and in Phase mode the clock
+/// and reset are.
 #[test]
 fn each_source_ignores_the_other() {
     let frames = 40;
@@ -327,4 +340,45 @@ fn a_copy_and_a_reset_keep_the_wait() {
     copy.reset();
     let out = process(copy.as_mut(), &silent, &[1.0, 0.0], &silent);
     assert_eq!(Outputs::high(&out.accent), [0], "the next clock is step 0 again");
+}
+
+/// A cable in `phase` drives the module in Clock mode, as in Phase mode,
+/// and the clock and reset are ignored (ADR-0066).
+#[test]
+fn a_phase_cable_drives_clock_mode() {
+    let frames = 40;
+    let (clock, silent) = (clock_pulses(frames, 5), vec![0.0; frames]);
+    let mut by_phase = module(&[(Euclid::STEPS, 4.0), (Euclid::HITS, 4.0)]);
+    let want = process_cabled(by_phase.as_mut(), &ramp(frames, 1.0), &silent, &silent);
+    let mut by_clock = clocked(4.0, 4.0, 0.0);
+    let out = process_cabled(by_clock.as_mut(), &ramp(frames, 1.0), &clock, &clock);
+    assert_eq!(Outputs::high(&out.trigger), [0, 10, 20, 30]);
+    assert_eq!(out.trigger, want.trigger);
+    assert_eq!(out.gate, want.gate);
+    assert_eq!(out.accent, want.accent);
+}
+
+/// Plugging a phase cable into Clock mode enters the phase's step, as a
+/// change from Clock to Phase does; pulling it stays on that step until the
+/// next clock, as a change back does (p2-modules.md, Changing the source).
+#[test]
+fn plugging_and_pulling_follow_the_source_rules() {
+    let mut m = clocked(4.0, 4.0, 0.0);
+    let silent = [0.0; 2];
+    let step = |m: &dyn Module| {
+        let mut values = [0.0; 4];
+        m.displays(&mut values);
+        values[0]
+    };
+    process(m.as_mut(), &silent, &[1.0, 0.0], &silent);
+    assert_eq!(step(m.as_ref()), 1.0, "the first clock plays step 1");
+    let out = process_cabled(m.as_mut(), &[0.6, 0.6], &silent, &silent);
+    assert_eq!(Outputs::high(&out.trigger), [0], "plugged: phase 0.6 is the third step");
+    assert_eq!(step(m.as_ref()), 3.0);
+    let out = process(m.as_mut(), &[0.1, 0.1], &silent, &silent);
+    assert!(Outputs::high(&out.trigger).is_empty(), "pulled: it waits for a clock");
+    assert_eq!(step(m.as_ref()), 3.0, "and stays on the third step");
+    let out = process(m.as_mut(), &[0.1, 0.1], &[1.0, 0.0], &silent);
+    assert_eq!(Outputs::high(&out.trigger), [0]);
+    assert_eq!(step(m.as_ref()), 4.0, "the clock moves on from there");
 }

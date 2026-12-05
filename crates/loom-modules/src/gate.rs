@@ -47,22 +47,26 @@ pub static EUCLID: ModuleDescriptor = ModuleDescriptor {
     name: "Euclidean Rhythm",
     category: "Gate",
     family: loom_core::Family::TimeAndRhythm,
-    description: "Spreads a number of hits as evenly as possible over a number of steps, driven by a phase or a clock.",
+    description: "Spreads a number of hits as evenly as possible over a number of steps, driven by a phase or a clock. A cable in the phase input drives it in either mode.",
     inputs: &[
         PortSpec {
             name: "phase",
             label: "Phase",
             signal: SignalType::Phase,
-            description: "One cycle plays the whole pattern, in Phase mode. With no cable, it follows the bar.",
+            description: "One cycle plays the whole pattern. A cable here drives it in either mode. With no cable, Phase mode follows the bar.",
             default: PortDefault::BarPhase,
             range: loom_core::PortRange::Signal,
             channels: Channels::Downmix,
         },
-        gate_input("clock", "Clock", "Each rising edge moves one step, in Clock mode."),
+        gate_input(
+            "clock",
+            "Clock",
+            "Each rising edge moves one step, in Clock mode while the phase input has no cable.",
+        ),
         gate_input(
             "reset",
             "Reset",
-            "A rising edge makes the next clock play the first step, in Clock mode.",
+            "A rising edge makes the next clock play the first step, in Clock mode while the phase input has no cable.",
         ),
     ],
     outputs: &[
@@ -74,7 +78,7 @@ pub static EUCLID: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "source",
             label: "Source",
-            description: "Phase: the step comes from the phase. Clock: each clock moves one step.",
+            description: "Phase: the step comes from the phase. Clock: each clock moves one step, while the phase input has no cable.",
             min: 0.0,
             max: 1.0,
             default: 0.0,
@@ -82,7 +86,8 @@ pub static EUCLID: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Phase", "Clock"]),
+        .choices(&["Phase", "Clock"])
+        .unplugged("phase", &["", "steps on each clock"], &["clock", "reset"]),
         ParamSpec {
             name: "steps",
             label: "Steps",
@@ -206,6 +211,7 @@ impl Euclid {
     const STEPS: usize = EUCLID.param_index("steps").unwrap();
     const HITS: usize = EUCLID.param_index("hits").unwrap();
     const ROTATION: usize = EUCLID.param_index("rotation").unwrap();
+    const PHASE_IN: usize = EUCLID.input_index("phase").unwrap();
 
     /// A module with every parameter at its default, before its first step.
     fn new() -> Self {
@@ -240,9 +246,13 @@ impl Module for Euclid {
         let steps = io.param(Self::STEPS);
         let hits = io.param(Self::HITS);
         let rotation = io.param(Self::ROTATION);
+        // A cable in `phase` drives the module in either mode (ADR-0066). A
+        // voice past a narrower cable counts as unplugged. Plugging and
+        // pulling follow the rules for changing the source.
+        let cabled = !io.uses_default(Self::PHASE_IN);
         let ([phase, clock, reset], [trigger_out, gate_out, accent_out]) = io.split::<3, 3>();
         for i in 0..phase.len() {
-            let clocked = source.map_or(i, self.source, |v| v >= 0.5);
+            let clocked = !cabled && source.map_or(i, self.source, |v| v >= 0.5);
             let steps = steps.map_or(i, self.steps, count).clamp(1, 32);
             // The detectors see every frame, so a change of source is no event.
             let clock_rose = self.clock.rising(clock[i]);

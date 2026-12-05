@@ -17,7 +17,7 @@ Each entry is a **module type**, not a module ID. A type says what a module does
 - **Catalogue IDs** look like `MT-FILTER-02` (MT for "module type"). They are stable, like requirement IDs: if an entry is dropped, mark it **Withdrawn** instead of reusing the ID. Issues say "Implements MT-FILTER-02", so the link survives renames.
 - **Primitive** entries are modules with one job. **Abstraction** entries are open patches made from primitives (FR-LIB-24): they work as one module, and you can open and change them.
 - **Traits** are shared options, listed by name. They are defined in [Traits](#traits).
-- **Phase** follows the use case the type unblocks: M1 for the subtractive tutorial (UC1), M2 for sub-patches and polyphony, M3 for panels and live play (UC2, UC3), self-arranging sets, sequencing chords and note clips (UC8, UC10), and the rest of the catalogue. A phase is not a design: before a module is built, its behaviour is agreed ([Ready to build](../design/README.md#ready-to-build)) and its tile is designed ([checklist](../design/visual-system.md#checklist-for-a-new-module)).
+- **Phase** follows the use case the type unblocks: M1 for the subtractive tutorial (UC1), M2 for sub-patches and polyphony, M3 for panels and live play (UC2, UC3), self-arranging sets, sequencing chords and note clips (UC8, UC10), and the rest of the catalogue, M3.5 for studio processing (pitch, spectral, convolution, and dynamics), and M4 for sharing and OSC. A phase is not a design: before a module is built, its behaviour is agreed ([Ready to build](../design/README.md#ready-to-build)) and its tile is designed ([checklist](../design/visual-system.md#checklist-for-a-new-module)).
 - **Req.** links to the requirement that covers the type, or says **New** when no requirement covers it yet.
 - **Status** is **Built** (with its module IDs), **Built in part** (some of the described behaviour is built; the status names what is missing), **Specified** (in a design specification), **Planned**, or **Idea**. An idea is named and described but not yet designed, and nothing is promised, even though it has a phase. It becomes Planned when backlog refinement has settled its design.
 - **Proposed:** a sentence that starts with "Proposed:" is a suggested addition to an entry. It is not specified and not built, and it does not change the entry's status. Backlog refinement decides whether it stays.
@@ -216,7 +216,7 @@ All random modules take a seed, so a patch sounds the same each time it loads (N
 | MT-PITCH-01 | Pitch math | Moves a pitch by octaves, semitones, scale steps, or a frequency ratio; sums several pitches; or spreads a pair around one pitch. Proposed: keeping a pitch inside a chosen register, by moving it in octaves or by scaling. | Scale awareness | M3 | FR-LIB-13 | Planned |
 | MT-PITCH-02 | Pitch quantiser | Snaps a pitch signal to the nearest note of a scale, or of the notes being held. A slowly wandering value sampled on a clock and quantised makes a melody that stays in key. Working name on the design canvas: Quantizer. Proposed: a mode that holds a level until the input has moved far enough, then jumps, and sends a trigger whose size is the jump. | Scale awareness | M3 | FR-LIB-29 | Specified ([M2 modules](../design/p2-modules.md)) |
 | MT-PITCH-03 | Scale and tuning | Sets the patch-wide scale and tuning (equal divisions, just ratios, imported tuning files) that pitch modules follow. Can be changed live by a trigger. | | M3 | FR-LIB-29 | Specified ([scale and tuning](../design/scale-and-tuning.md)) |
-| MT-PITCH-04 | Pitch tracker | Estimates the pitch of incoming audio. Proposed: a rough, cheap estimate from zero crossings as a first mode. | | M3 | New | Planned |
+| MT-PITCH-04 | Pitch tracker | Estimates the pitch of incoming audio. Proposed: a rough, cheap estimate from zero crossings as a first mode. | | M3.5 | New | Planned |
 
 ## Sequencers and generators
 
@@ -226,9 +226,9 @@ All random modules take a seed, so a patch sounds the same each time it loads (N
 | MT-SEQ-02 | Parameter sequencer | Each step sets its own group of parameter values elsewhere in the patch. | Timebase | M3 | FR-LIB-12 | Planned |
 | MT-SEQ-03 | Piano roll | Part of the Note cycle (MT-ARR-01), which has the same stored notes and the same tile ([#681](https://github.com/brylie/LoomDSP/issues/681)). The piano roll is that module's editor. | | M3 | New | Withdrawn |
 | MT-SEQ-04 | Generator | Makes melodies or rhythms from a chosen algorithm: random notes in a scale, a random walk, a looping pattern that slowly mutates (for gates and values alone, the Shift register MT-LOGIC-06 does this), or rule systems such as L-systems. Markov chains (MT-SEQ-10) and cellular automata (MT-SEQ-09) are types of their own. | Seed, Scale awareness, Timebase | M3 | FR-LIB-28 | Planned |
-| MT-SEQ-05 | Note file player | Plays a stored note file in step with the transport. | Timebase | M3 | New | Planned |
-| MT-SEQ-06 | Style generator (abstraction) | A bass line, chord part, or drum part from a seed and a style setting, built from a generator and sequencer lanes. | Seed | M3 | FR-LIB-28 | Planned |
-| MT-SEQ-07 | Chord sequencer (abstraction) | Steps through a progression of chords and plays every note of each. A step names its chord (C major, A minor 7) or a step of the patch scale (the fourth chord), with a voicing: inversion and octave spread. Built from a sequencer's pitch and value lanes and a Chord module. | Timebase, Scale awareness | M3 | New | Planned |
+| MT-SEQ-05 | Note file player | Plays a stored note file in step with the transport. | Timebase | M3.5 | New | Planned |
+| MT-SEQ-06 | Style generator (abstraction) | A bass line, chord part, or drum part from a seed and a style setting, built from a generator and sequencer lanes. | Seed | M3.5 | FR-LIB-28 | Planned |
+| MT-SEQ-07 | Chord sequencer (library item) | Steps through a progression of chords and plays every note of each. A step names its chord (C major, A minor 7) or a step of the patch scale (the fourth chord), with a voicing: inversion and octave spread. A library item of one Chord module (MT-NOTE-02), with a progression written. | Timebase, Scale awareness | M3 | New | Specified ([P2 modules](../design/p2-modules.md#chord-mt-note-02)) |
 | MT-SEQ-08 | Fugue | Plays one stored phrase with several playheads. Each has its own direction (forward, backward, or back and forth), rate, and transposition, so one subject becomes a canon, read backward or at half speed. One pitch and gate output per playhead. | Timebase, Scale awareness | M3 | New | Planned |
 | MT-SEQ-09 | Automaton | Grows a row of steps from the last one by a rule over each step and its two neighbours, one row per bar or clock, and plays the newest row as gates. Some rules give order, some look random, some build structures. | Seed, Timebase | M3 | New | Planned |
 | MT-SEQ-10 | Markov | Picks each next note from a table of chances for what follows the current note, so a melody keeps its character but never quite repeats. | Seed, Scale awareness, Timebase | M3 | New | Planned |
@@ -241,12 +241,12 @@ All random modules take a seed, so a patch sounds the same each time it loads (N
 
 ## Note effects
 
-Notes travel as per-voice signals ([ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md)): a gate, a pitch, a velocity, and expression, one value per voice in a polyphonic bundle. Every type here takes and gives notes in that form, and allocates voices with the shared allocator ([polyphony](../design/polyphony.md#allocation)).
+Notes travel as per-voice signals ([ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md)): a gate, a pitch, a velocity, and expression, one value per voice in a polyphonic bundle. Every type here gives notes in that form, and every one but Chord, a source, takes them too. Each allocates voices with the shared allocator ([polyphony](../design/polyphony.md#allocation)).
 
 | ID | Type | What it does | Traits | Phase | Req. | Status |
 |---|---|---|---|---|---|---|
 | MT-NOTE-01 | Arpeggiator | Plays held notes one at a time in a pattern. | Timebase, Seed | M3 | FR-LIB-13 | Planned |
-| MT-NOTE-02 | Chord | Adds notes at set intervals, or scale steps, to each incoming note. The chord shape can also come from a control input, so a sequencer can change it on every step. | Scale awareness | M3 | FR-LIB-13 | Planned |
+| MT-NOTE-02 | Chord | A source first: plays a progression of chords from a lane of its own, as notes on several voices. Each step holds a chord written by name or as a step of the patch scale, with a voicing. Later, a mode that adds notes at set intervals, or scale steps, to each incoming note, with the shape from a control input. | Timebase, Scale awareness | M3 | FR-LIB-13 | Specified ([P2 modules](../design/p2-modules.md#chord-mt-note-02)) |
 | MT-NOTE-03 | Strum | Spreads the notes of a chord in time. | | M3 | FR-LIB-13 | Planned |
 | MT-NOTE-04 | Note repeat | Repeats notes: as fading echoes, at a steady rate while held, or speeding up or slowing down like a bouncing ball. It repeats the notes it is given; Bounce (MT-MOD-05) makes the triggers and a height value itself. | Timebase, Scale awareness | M3 | FR-LIB-13 | Planned |
 | MT-NOTE-05 | Note variation | Small random changes to timing, velocity, and pitch, and a chance that a note plays at all. | Seed, Scale awareness | M3 | FR-LIB-13 | Planned |
@@ -260,40 +260,40 @@ Notes travel as per-voice signals ([ADR-0038](../adr/0038-notes-travel-as-per-vo
 | MT-DELAY-01 | One-sample delay | Delays by exactly one sample, to close feedback loops. | | M0 | FR-LIB-06 | Built (`loom.time.delay1`) |
 | MT-DELAY-02 | Delay line | An interpolated delay with a modulated time, for building effects and models. | Quality | M1 to M3 | FR-LIB-06 | Built in part (`loom.time.delay`: fixed Catmull-Rom cubic interpolation; Quality selector waits for TR-06; [delay](../design/delay.md)) |
 | MT-DELAY-03 | All-pass | A delay line with feedback and feed-forward that passes every frequency at equal level, for building reverbs and diffusers. | Quality | M1 to M3 | FR-LIB-06 | Built in part (`loom.time.allpass`: fixed Catmull-Rom cubic interpolation; Quality selector waits for TR-06; [delay](../design/delay.md)) |
-| MT-DELAY-04 | Delay | A finished delay with several taps, feedback, filtering, ping-pong, and time in seconds or notes. Planned modes are Clean, Tape, Analog, Diffuse, Reverse, and Shimmer. Where the mode does not decide it, there is a choice of how the delay reacts when its time changes (pitch glide, crossfade, or jump). | Timebase, Character, Mix and output | M3 | FR-LIB-15 | Planned |
+| MT-DELAY-04 | Delay | A finished delay with several taps, feedback, filtering, ping-pong, and time in seconds or notes. Planned modes are Clean, Tape, Analog, Diffuse, Reverse, and Shimmer. Where the mode does not decide it, there is a choice of how the delay reacts when its time changes: a pitch glide or a crossfade. | Timebase, Character, Mix and output | M3 | FR-LIB-15 | Specified ([delay](../design/delay-effect.md)) |
 | MT-DELAY-05 | Modulated delay | Short delays moved by an LFO. Planned modes are Chorus, Ensemble, Flanger, Through-zero flanger, Vibrato, and Doubler. | Spread, Mix and output | M3 | FR-LIB-09 | Planned |
-| MT-FX-01 | Reverb | A reverb from a network of delays and diffusers. Planned modes are Room, Hall, Plate, Spring, Shimmer, and Cloud. | Character, Mix and output | M3 | FR-LIB-09 | Planned |
+| MT-FX-01 | Reverb | A reverb from a network of delays and diffusers. Planned modes are Room, Hall, Plate, Spring, Shimmer, and Cloud. | Character, Mix and output | M3 | FR-LIB-09 | Specified ([reverb](../design/reverb.md)) |
 | MT-FX-02 | Phaser | Swept all-pass stages that move notches through the sound. | Mix and output | M3 | FR-LIB-15 | Planned |
 | MT-FX-03 | Tremolo and auto-pan (abstraction) | An LFO moving level or stereo position. Planned modes are Tremolo, Harmonic tremolo, and Auto-pan. | | M3 | FR-LIB-15 | Planned |
 | MT-FX-04 | Buffer repeat | Captures a short slice of the input and repeats it, with reverse and a tape-stop slowdown. A live performance tool. | Timebase, Mix and output | M3 | New | Planned |
-| MT-FX-05 | Frequency shifter | Moves every partial up or down by a fixed number of hertz. | Mix and output | M3 | FR-LIB-15 | Planned |
-| MT-FX-06 | Pitch shifter | Changes pitch without changing length. | Quality, Mix and output | M3 | FR-LIB-15 | Planned |
-| MT-FX-07 | Varispeed | Changes playback speed and pitch together, with tape-style wobble. | Mix and output | M3 | New | Planned |
-| MT-FX-08 | Freeze | Holds the current sound as an endless texture. | Mix and output | M3 | New | Planned |
-| MT-FX-09 | Convolution | Applies a recorded impulse response, for real spaces and unusual filters. | Mix and output | M3 | New | Planned |
-| MT-FX-10 | Spatialiser | Moves a sound around a stereo or multichannel field. | | M3 | New | Planned |
-| MT-FX-11 | Rotary speaker (abstraction) | The pitch wobble, level change, and filtering of a spinning speaker. | | M3 | New | Planned |
-| MT-FX-12 | Amp and cabinet (abstraction) | Amplifier-style drive followed by speaker colouring. | | M3 | New | Planned |
+| MT-FX-05 | Frequency shifter | Moves every partial up or down by a fixed number of hertz. | Mix and output | M3.5 | FR-LIB-15 | Planned |
+| MT-FX-06 | Pitch shifter | Changes pitch without changing length. | Quality, Mix and output | M3.5 | FR-LIB-15 | Planned |
+| MT-FX-07 | Varispeed | Changes playback speed and pitch together, with tape-style wobble. | Mix and output | M3.5 | New | Planned |
+| MT-FX-08 | Freeze | Holds the current sound as an endless texture. | Mix and output | M3.5 | New | Planned |
+| MT-FX-09 | Convolution | Applies a recorded impulse response, for real spaces and unusual filters. | Mix and output | M3.5 | New | Planned |
+| MT-FX-10 | Spatialiser | Moves a sound around a stereo or multichannel field. | | M3.5 | New | Planned |
+| MT-FX-11 | Rotary speaker (abstraction) | The pitch wobble, level change, and filtering of a spinning speaker. | | M3.5 | New | Planned |
+| MT-FX-12 | Amp and cabinet (abstraction) | Amplifier-style drive followed by speaker colouring. | | M3.5 | New | Planned |
 | MT-FX-13 | Exciter (abstraction) | Adds brightness by shaping the high part of a signal and mixing it back in. | Mix and output | M3 | New | Idea |
 | MT-FX-14 | Drive | A finished effect for overdrive, distortion, fuzz, tube, tape, and warm saturation, in one Mode list, with filters before and after and automatic level match. | Character, Quality, Mix and output | M3 | FR-LIB-09 | Planned |
 | MT-FX-15 | Envelope filter (abstraction) | A filter that opens with how loud you play (auto-wah), or by a pedal (wah). | | M3 | New | Planned |
-| MT-FX-16 | Harmoniser (abstraction) | Adds pitch-shifted voices that follow the patch scale. | Scale awareness | M3 | New | Planned |
-| MT-FX-17 | Pitch correction | Moves a sung or played pitch to the nearest note of the scale, softly or hard. Needs the pitch tracker (MT-PITCH-04). | Scale awareness | M3 | New | Planned |
+| MT-FX-16 | Harmoniser (abstraction) | Adds pitch-shifted voices that follow the patch scale. | Scale awareness | M3.5 | New | Planned |
+| MT-FX-17 | Pitch correction | Moves a sung or played pitch to the nearest note of the scale, softly or hard. Needs the pitch tracker (MT-PITCH-04). | Scale awareness | M3.5 | New | Planned |
 
 ## Dynamics, EQ, and spectral
 
 | ID | Type | What it does | Traits | Phase | Req. | Status |
 |---|---|---|---|---|---|---|
 | MT-DYN-01 | Dynamics | Compresses, limits, gates, expands, or ducks, with a sidechain input that can come from another signal. Proposed: Limit with lookahead, and a filter on the detector. | Sidechain, Mix and output | M2 | FR-LIB-09 | Built (`loom.dyn.dynamics`); the proposed parts are not built |
-| MT-DYN-02 | Transient shaper | Raises or lowers the attack and sustain of hits. | Mix and output | M3 | FR-LIB-15 | Planned |
-| MT-DYN-03 | Multiband dynamics (abstraction) | A crossover with a dynamics slot on each band. | | M3 | FR-LIB-15 | Planned |
-| MT-DYN-04 | De-esser (abstraction) | Turns down sharp "s" sounds only. Dynamics with a filter on its detector. | | M3 | New | Planned |
-| MT-DYN-05 | Level split | Splits a sound into quiet and loud parts that add back to the input. | | M3 | New | Planned |
+| MT-DYN-02 | Transient shaper | Raises or lowers the attack and sustain of hits. | Mix and output | M3.5 | FR-LIB-15 | Planned |
+| MT-DYN-03 | Multiband dynamics (abstraction) | A crossover with a dynamics slot on each band. | | M3.5 | FR-LIB-15 | Planned |
+| MT-DYN-04 | De-esser (abstraction) | Turns down sharp "s" sounds only. Dynamics with a filter on its detector. | | M3.5 | New | Planned |
+| MT-DYN-05 | Level split | Splits a sound into quiet and loud parts that add back to the input. | | M3.5 | New | Planned |
 | MT-EQ-01 | EQ | A bell, two shelves, and two cuts. Presets give a one-knob tilt and a three-band cut. | | M2 to M3 | FR-LIB-15 | Built in part (`loom.eq.eq`: no presets yet) |
-| MT-SPEC-01 | Spectral filter | Filters and reshapes sound in the frequency domain. | Quality, Mix and output | M3 | FR-LIB-10 | Planned |
-| MT-SPEC-02 | Spectral freeze and blur | Holds or smears spectral frames over time. | Mix and output | M3 | FR-LIB-10 | Planned |
-| MT-SPEC-03 | Spectral split | Separates tonal from noisy parts, or attacks from sustain. | | M3 | FR-LIB-15 | Planned |
-| MT-SPEC-04 | Vocoder (abstraction) | Puts the spectrum of one signal onto another, with two filter banks and envelope followers. | Sidechain | M3 | New | Planned |
+| MT-SPEC-01 | Spectral filter | Filters and reshapes sound in the frequency domain. | Quality, Mix and output | M3.5 | FR-LIB-10 | Planned |
+| MT-SPEC-02 | Spectral freeze and blur | Holds or smears spectral frames over time. | Mix and output | M3.5 | FR-LIB-10 | Planned |
+| MT-SPEC-03 | Spectral split | Separates tonal from noisy parts, or attacks from sustain. | | M3.5 | FR-LIB-15 | Planned |
+| MT-SPEC-04 | Vocoder (abstraction) | Puts the spectrum of one signal onto another, with two filter banks and envelope followers. | Sidechain | M3.5 | New | Planned |
 
 ## Displays and controls
 
@@ -303,7 +303,7 @@ Notes travel as per-voice signals ([ADR-0038](../adr/0038-notes-travel-as-per-vo
 | MT-VIEW-02 | Level meter | Shows peak and average level, and the level over the last seconds. | | M1 | FR-LIB-17 | Built (`loom.display.meter`) |
 | MT-VIEW-03 | Spectrum | Shows the frequency content of a signal. | | M2 | FR-LIB-17 | Built (`loom.display.spectrum`, [M2 modules](../design/p2-modules.md#spectrum-mt-view-03)) |
 | MT-VIEW-04 | Note monitor | Shows incoming notes and controller values, for checking a setup. | | M3 | New | Planned |
-| MT-VIEW-05 | Tuner | Shows the pitch of a signal against the nearest note. | | M3 | New | Planned |
+| MT-VIEW-05 | Tuner | Shows the pitch of a signal against the nearest note. | | M3.5 | New | Planned |
 | MT-VIEW-06 | Response analyser | Sends a swept sine through any chain and shows the level that comes back at each frequency, so the real response of a patch can be seen. | | M3 | New | Idea |
 | MT-UI-01 | Button | A large button that outputs a toggle or momentary gate. | | M1 | FR-LIB-27 | Built (`loom.ui.button`) |
 | MT-UI-02 | Macro | A knob or slider whose value is a signal. One macro can drive many parameters through modulation assignments. | Smoothing | M2 | FR-LIB-12 | Built (`loom.ui.macro`) |
@@ -329,7 +329,7 @@ Notes travel as per-voice signals ([ADR-0038](../adr/0038-notes-travel-as-per-vo
 | MT-ARR-08 | Canon looper (abstraction) | Plays several copies of a live loop, each delayed or at a different speed. | | M3 | New | Planned |
 | MT-STATE-01 | Scene | Stores the state of chosen modules and recalls it on a trigger, with an optional morph time. | | M3 | FR-LIB-23 | Planned |
 | MT-STATE-02 | Scene morph | Places stored scenes on a line or a 2D surface and blends them by position. | | M3 | FR-LIB-23, FR-PERF-03 (presets, M4) | Planned |
-| MT-MULTI-01 | Split processors (abstraction) | A family of four built-in patches. Each splits a sound, has an effect slot on each part, and adds the parts again. The splits are by frequency, left and right, mid and side, and quiet and loud. Proposed: a fifth split, attack and sustain, which waits for MT-SPEC-03. | | M3 | FR-ENCAP-08 | Planned |
+| MT-MULTI-01 | Split processors (abstraction) | A family of four built-in patches. Each splits a sound, has an effect slot on each part, and adds the parts again. The splits are by frequency, left and right, mid and side, and quiet and loud. Proposed: a fifth split, attack and sustain, which waits for MT-SPEC-03. | | M3.5 | FR-ENCAP-08 | Planned |
 
 ## Physical systems
 
@@ -416,7 +416,7 @@ Patterns from the counting numbers and the primes.
 | MT-IO-06 | Note output | Builds outgoing notes from gate, pitch, and velocity signals. | | M3 | FR-MIDI-04 | Planned |
 | MT-IO-07 | Controller output | Sends a signal out as a MIDI controller value. | | M3 | FR-MIDI-04 | Planned |
 | MT-IO-08 | Key state | Reports whether a given key is held, or how many keys are held. | | M3 | New | Planned |
-| MT-IO-09 | OSC input and output | Receives or sends values over Open Sound Control. | | M3 | FR-MIDI-05 | Planned |
+| MT-IO-09 | OSC input and output | Receives or sends values over Open Sound Control. | | M4 | FR-MIDI-05 | Planned |
 | MT-IO-10 | Hardware CV | Exchanges DC-coupled control voltages with modular hardware through an audio interface. | | M3 | New | Planned |
 
 ---

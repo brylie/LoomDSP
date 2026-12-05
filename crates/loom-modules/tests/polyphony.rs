@@ -769,6 +769,34 @@ fn narrower_phase_bundles_pad_with_own_phase() {
     assert!(own.iter().any(|value| value.abs() > 0.5), "voice 5 runs its own phase");
 }
 
+/// A phase cable drives Euclidean Rhythm in Clock mode voice by voice: a
+/// voice past a narrower phase cable counts as unplugged and waits for its
+/// clock (ADR-0066).
+#[test]
+fn a_voice_past_a_narrower_phase_cable_keeps_its_mode() {
+    let mut parts = engine();
+    let c = &mut parts.controller;
+    let phases = c.add_module("test.voices").unwrap();
+    let clocks = c.add_module("test.voices").unwrap();
+    let euclid = c.add_module("loom.gate.euclid").unwrap();
+    let split = c.add_module("loom.voice.split").unwrap();
+    let out = c.add_module("loom.io.audio-out").unwrap();
+    c.set_param_named(phases, "voices", 4.0).unwrap();
+    // The middle of 16 steps: step 9, a hit of 4 in 16.
+    c.set_param_named(phases, "value", 0.5).unwrap();
+    c.set_param_named(clocks, "voices", 8.0).unwrap();
+    c.set_param_named(clocks, "value", 0.0).unwrap();
+    c.set_param_named(euclid, "source", 1.0).unwrap();
+    c.connect_named(phases, "out", euclid, "phase").unwrap();
+    c.connect_named(clocks, "out", euclid, "clock").unwrap();
+    c.connect_named(euclid, "gate", split, "in").unwrap();
+    c.connect_named(split, "out1", out, "in").unwrap();
+    c.commit().unwrap();
+    assert_eq!(render(&mut parts), [1.0; 512], "voice 1 follows its phase cable");
+    parts.controller.set_param_named(split, "first", 5.0).unwrap();
+    assert_eq!(render(&mut parts), [0.0; 512], "voice 5 waits for a clock");
+}
+
 /// A phase chain whose individual copies can be read without summing them.
 fn phase_engine() -> (EngineParts, loom_core::ModuleId, loom_core::ModuleId) {
     let mut registry = Registry::new();

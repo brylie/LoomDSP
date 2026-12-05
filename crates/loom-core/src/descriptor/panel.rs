@@ -989,6 +989,55 @@ impl ModuleDescriptor {
                     return problem("names a choice the parameter does not have");
                 }
             }
+            if let Some(unplugged) = param.options.unplugged {
+                let problem = |text: &str| {
+                    Err(format!(
+                        "parameter `{}`: unplugged `{}`: {text}",
+                        param.name, unplugged.input
+                    ))
+                };
+                if self.input_index(unplugged.input).is_none() {
+                    return problem("no such input");
+                }
+                if param.options.choices.is_empty() {
+                    return problem("needs a parameter with choice names");
+                }
+                if param.options.choices.len() != unplugged.plays.len() {
+                    return problem("needs one entry for each choice name");
+                }
+                if let Some(name) = unplugged
+                    .unused
+                    .iter()
+                    .find(|&&name| self.input_index(name).is_none() && self.param_index(name).is_none())
+                {
+                    return Err(format!(
+                        "parameter `{}`: unplugged `{}`: no input or parameter `{name}`",
+                        param.name, unplugged.input
+                    ));
+                }
+                // A name the module uses for both an input and a parameter
+                // (Transport's `run`) would mark both "Not used", so it is
+                // refused rather than guessed.
+                if let Some(name) = unplugged
+                    .unused
+                    .iter()
+                    .find(|&&name| self.input_index(name).is_some() && self.param_index(name).is_some())
+                {
+                    return Err(format!(
+                        "parameter `{}`: unplugged `{}`: `{name}` is both an input and a parameter",
+                        param.name, unplugged.input
+                    ));
+                }
+                if self
+                    .params
+                    .iter()
+                    .filter(|p| p.options.unplugged.is_some_and(|u| u.input == unplugged.input))
+                    .count()
+                    > 1
+                {
+                    return problem("another parameter already says what this input plays");
+                }
+            }
         }
         for param in self.params {
             if let Some(step) = param.options.key_step

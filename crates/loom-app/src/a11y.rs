@@ -307,12 +307,25 @@ impl crate::App {
                             .with(name);
                         let mut description = crate::outline::port_neighbours(structure, reference, true);
                         if !output
-                            && description == "Not connected"
-                            && let Some(spec) = graph
+                            && let Some(node) = graph
                                 .node(ModuleId(tile.id))
-                                .and_then(|n| n.descriptor.inputs.get(index))
+                                .filter(|n| index < n.descriptor.inputs.len())
                         {
-                            description.push_str(&format!(", {}", spec.default.text()));
+                            let plugged = description != "Not connected";
+                            if !plugged {
+                                // What plays now (ADR-0066).
+                                description
+                                    .push_str(&format!(", {}", node.descriptor.unplugged_text(index, &node.params)));
+                            }
+                            let port = (ModuleId(tile.id), index);
+                            crate::scene::add_cable_words(
+                                &mut description,
+                                node.descriptor,
+                                graph,
+                                port,
+                                plugged,
+                                false,
+                            );
                         }
                         let controls = structure
                             .cables
