@@ -307,8 +307,9 @@ fn cell_shapes(form: LaneForm, cell: GridCell, inner: Rect, style: &Style) -> Ve
     let controls = &style.canvas.controls;
     let (value, edge) = (style.roles.value, style.surfaces.control_edge);
     let frame = |fill: Color, border: Color| Shape::new(inner, controls.cell_radius, fill, border, controls.edge);
+    // A bar is never taller than its cell, whatever the style asks.
     let bar = |fill: Color, border: Color, least: f32| {
-        let height = (inner.height * cell.value.clamp(0.0, 1.0)).max(least);
+        let height = (inner.height * cell.value.clamp(0.0, 1.0)).max(least).min(inner.height);
         let top = inner.y + inner.height - height;
         let rect = Rect::new(Point::new(inner.x, top), Size::new(inner.width, height));
         Shape::new(rect, controls.cell_radius, fill, border, controls.edge)
@@ -317,13 +318,18 @@ fn cell_shapes(form: LaneForm, cell: GridCell, inner: Rect, style: &Style) -> Ve
     match form {
         LaneForm::Gates | LaneForm::Chords if cell.on => vec![frame(value, value)],
         LaneForm::Gates | LaneForm::Chords => vec![frame(empty, edge)],
-        LaneForm::Values if cell.value > 0.0 => vec![frame(empty, edge), bar(value, value, 0.0)],
+        // A value that is set shows: its bar is at least an edge line high.
+        LaneForm::Values if cell.value > 0.0 => vec![frame(empty, edge), bar(value, value, controls.edge)],
         LaneForm::Values => vec![frame(empty, edge)],
         // An on gate is a filled bar, at least a strip high, so a gate on at
         // value 0 still shows filled. An off gate keeps its value as a
-        // hollow bar. The gate differs by shape, not by colour alone.
+        // hollow bar at least two strips high, so its inside shows: an off
+        // gate at a low value never reads as the filled strip of an on gate
+        // at 0. The gate differs by shape, not by colour alone.
         LaneForm::Both if cell.on => vec![frame(empty, edge), bar(value, value, controls.cell_strip)],
-        LaneForm::Both if cell.value > 0.0 => vec![frame(empty, edge), bar(empty, value, 0.0)],
+        LaneForm::Both if cell.value > 0.0 => {
+            vec![frame(empty, edge), bar(empty, value, 2.0 * controls.cell_strip)]
+        }
         LaneForm::Both => vec![frame(empty, edge)],
     }
 }

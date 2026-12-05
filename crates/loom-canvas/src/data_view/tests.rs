@@ -121,8 +121,9 @@ fn the_generation_moves_only_with_the_data() {
 }
 
 /// Each form draws its cell so that its state shows by shape, not by
-/// colour alone: a filled box, an empty frame, a bar, a hollow bar for an
-/// off gate's value, and a filled strip for an on gate with no value.
+/// colour alone: a filled box, an empty frame, a bar at least an edge line
+/// high, a hollow bar at least two strips high for an off gate's value, and
+/// a filled strip for an on gate with no value.
 #[test]
 fn each_form_draws_its_cell_by_shape() {
     let style = &DARK;
@@ -136,6 +137,11 @@ fn each_form_draws_its_cell_by_shape() {
     let strip = style.canvas.controls.cell_strip;
     let base = Rect::new(Point::new(10.0, 40.0 - strip), Size::new(20.0, strip));
     let strip = |fill, border| Shape::new(base, radius, fill, border, width);
+    let rise = |height: f32, fill| {
+        let rect = Rect::new(Point::new(10.0, 40.0 - height), Size::new(20.0, height));
+        Shape::new(rect, radius, fill, value, width)
+    };
+    let (line, hollow) = (width, 2.0 * style.canvas.controls.cell_strip);
     let cases = [
         (LaneForm::Gates, on(), vec![frame(value, value)]),
         (LaneForm::Gates, at(0.5), vec![frame(none, edge)]),
@@ -143,6 +149,7 @@ fn each_form_draws_its_cell_by_shape() {
         (LaneForm::Chords, at(0.0), vec![frame(none, edge)]),
         (LaneForm::Values, at(0.5), vec![frame(none, edge), bar(value, value)]),
         (LaneForm::Values, at(0.0), vec![frame(none, edge)]),
+        (LaneForm::Values, at(0.01), vec![frame(none, edge), rise(line, value)]),
         (LaneForm::Both, half_on, vec![frame(none, edge), bar(value, value)]),
         (LaneForm::Both, at(0.5), vec![frame(none, edge), bar(none, value)]),
         (LaneForm::Both, on(), vec![frame(none, edge), strip(value, value)]),
@@ -152,6 +159,7 @@ fn each_form_draws_its_cell_by_shape() {
             vec![frame(none, edge), strip(value, value)],
         ),
         (LaneForm::Both, at(0.0), vec![frame(none, edge)]),
+        (LaneForm::Both, at(0.15), vec![frame(none, edge), rise(hollow, none)]),
     ];
     for (form, cell, shapes) in cases {
         assert!(
@@ -162,6 +170,47 @@ fn each_form_draws_its_cell_by_shape() {
     // A value past 1 draws a full bar, no taller.
     let full = cell_shapes(LaneForm::Values, at(3.0), inner, style);
     assert!(same(&full[1..], &[Shape::new(inner, radius, value, value, width)]));
+}
+
+/// An off gate at a low value and an on gate at 0 differ in shape, not by
+/// fill alone: the hollow bar is twice the strip's height, so its inside
+/// shows, and at the Reduced step the two still differ by 2 px or more.
+#[test]
+fn an_off_gate_at_a_low_value_is_not_an_on_gate_at_0() {
+    let style = &DARK;
+    let inner = Rect::new(Point::new(0.0, 0.0), Size::new(27.0, 27.0));
+    let strip = style.canvas.controls.cell_strip;
+    let (value, none, radius, width) = (
+        style.roles.value,
+        Color::TRANSPARENT,
+        style.canvas.controls.cell_radius,
+        style.canvas.controls.edge,
+    );
+    let rise = |height: f32, fill| {
+        let rect = Rect::new(Point::new(0.0, 27.0 - height), Size::new(27.0, height));
+        Shape::new(rect, radius, fill, value, width)
+    };
+    let on_at_0 = cell_shapes(LaneForm::Both, on(), inner, style);
+    let off_low = cell_shapes(LaneForm::Both, at(0.15), inner, style);
+    assert!(same(&on_at_0[1..], &[rise(strip, value)]));
+    assert!(same(&off_low[1..], &[rise(2.0 * strip, none)]));
+    let zoom = style.detail_zooms().reduced;
+    assert!(strip * zoom >= 2.0, "the hollow bar is 2 px taller or more at {zoom}");
+}
+
+/// A bar stays in its cell, whatever strip a style asks for.
+#[test]
+fn a_bar_is_never_taller_than_its_cell() {
+    let inner = Rect::new(Point::new(0.0, 10.0), Size::new(20.0, 20.0));
+    let mut tall = DARK.clone();
+    tall.canvas.controls.cell_strip = 100.0;
+    let controls = &tall.canvas.controls;
+    let value = tall.roles.value;
+    for (cell, fill) in [(on(), value), (at(0.15), Color::TRANSPARENT)] {
+        let full = Shape::new(inner, controls.cell_radius, fill, value, controls.edge);
+        let shapes = cell_shapes(LaneForm::Both, cell, inner, &tall);
+        assert!(same(&shapes[1..], &[full]), "{cell:?}");
+    }
 }
 
 /// A lane draws only its drawn steps, and no more than fit across: the
