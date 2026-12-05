@@ -10,7 +10,12 @@ How a player loads a recording into a module and plays it: looped by a phase, or
 - **Background:** [Playing recorded audio](../learn/playing-recorded-audio.md) explains reading by phase, why a loop on a clock changes pitch, why the seam clicks and what a crossfade does, and why a recording played faster aliases. [Audio in a patch](../learn/audio-in-patches.md) explains where the audio is kept.
 - **Prior art:** hardware and software samplers play a recording from a start to an end, loop it with a crossfade, and start it from a key or a trigger. Some modular systems drive a sampler from a phase input, so a clock's phase plays it in time. We take these conventions, not any product's design, names, or panel.
 - **Issues:** [#836](https://github.com/brylie/LoomDSP/issues/836). The waveform on the tile is [#288](https://github.com/brylie/LoomDSP/issues/288). Recording into a buffer is [#311](https://github.com/brylie/LoomDSP/issues/311). The rights of each audio file are A4b.
-- **Code:** not built yet. The module goes in `crates/loom-modules/src/sample.rs`; the read, the seam, the fades, and the one-shot in `crates/loom-dsp/src/sample_read.rs`, beside the delay line's 4-point cubic in `delay.rs`, which it shares.
+- **Code:** not built yet. The build:
+  - the module, in `crates/loom-modules/src/sample.rs`; the read, the seam, the fades, and the one-shot in `crates/loom-dsp/src/sample_read.rs`, beside the delay line's 4-point cubic in `delay.rs`, which it shares;
+  - in `loom-patch`, `Written::Buffer` and `PatchBuffer` with `file` made optional, and `name`, `channels`, and `kept`;
+  - the per-place Keep flag, the controller's edit that turns it, and its place in the count;
+  - in the registry, the checks for a slot that widens and for the Keep switch;
+  - in `loom-core`'s compile, width inference that reads a slot's `channels` (ADR-0070).
 
 ## Goal
 
@@ -40,7 +45,7 @@ The inputs follow [stereo](stereo.md) rule 4: none is `PerChannel`, so a stereo 
 | `mode` | Loop, One shot | Loop | its choice | What the reader plays while `phase` is unplugged (below). A select list. |
 | `start` | 0 to 1 | 0 | `25%` | Where the read starts, as a share of the recording. |
 | `end` | 0 to 1 | 1 | `75%` | Where the read ends. |
-| `crossfade` | 0 to 100 ms | 10 ms | `10 ms` | In Loop, the fade across the seam. In One shot, the fade out before `end`. Its description follows `mode` (Words): a new `ParamSpec` field gives a description for each choice of a select list, and the help page lists both. |
+| `crossfade` | 0 to 100 ms | 10 ms | `10 ms` | In Loop, the fade across the seam. In One shot, the fade out before `end`. Its one description covers both modes (Words). |
 | `tune` | -48 to 48 semitones | 0 | `+3 st` | As on an oscillator. |
 | `octave` | -10 to 10 octaves | 0 | `-1 oct` | As on an oscillator. |
 | `level` | Off, then -60 to +6 dB | 0 dB | `-12 dB`, `Off` | The output level. The knob's lowest place is Off, silence, shown and spoken as `Off`. |
@@ -63,7 +68,7 @@ The panel shows them in that order, under the waveform.
 | `pitch` | Its own phase, faster or slower: at pitch 0.1 an octave higher and twice as fast. |
 | `phase` | The cable. `pitch`, `tune`, `octave`, `trigger`, and `mode` do nothing, as on an oscillator. A Clock's bar phase plays the loop once per bar, so it follows the tempo, and its pitch follows too. |
 
-- The read place is $p = s + \varphi L$, in samples, where $s$ is `start`'s place, $e$ is `end`'s, and $L = \max(e - s,\ 1)$ is the loop's length (rules 4 and 6). It is read between samples by the 4-point cubic (rule 8).
+- The read place is $p = s + \varphi L$, in samples, where $s$ is the lower of the two markers' places, $e$ is `end`'s, and $L = \max(e - s,\ 1)$ is the loop's length (rules 4 and 6). With the markers in order, $s$ is `start`'s place. It is read between samples by the 4-point cubic (rule 8).
 - The own phase rises at a step of $2^{10v} / L$ per sample, where $v$ is `pitch + tune / 120 + octave / 10`. So the read moves $2^{10v}$ samples each sample, whatever the markers. At $v = 0$ the recording plays at its own speed, whatever the engine's rate, because the slot holds the audio converted to that rate ([module data](module-data.md#another-sample-rate)).
 - A trigger starts the own phase again from 0, and the old read fades out (rule 12). With a phase cable, a trigger does nothing.
 - These are switched inputs ([ADR-0043](../adr/0043-unpatched-means-normalled.md), [ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md)): `mode` says, for each choice, what the unplugged `phase` plays (`ParamSpec::unplugged`), and the module tells a cable from the default with `io.uses_default`. The normals test lists the reader.
@@ -107,10 +112,9 @@ Over the last `crossfade` of each cycle, or the first, the reader plays two plac
 | The `audio` row, a missing file | Missing: drums.wav. Press Load audio file to choose it again. |
 | The `audio` row, a file that cannot be read | Could not read: drums.wav (its reason). Press Load audio file to choose another. |
 | Keep with patch, its description | Saves the audio with the patch. Turn it off for audio you may not share: the patch then keeps the reader's settings and the file's name, and the audio is not saved. You can turn it on again before you save. |
-| The status bar, on opening a patch with a reader whose audio is not kept | Buffer Reader "Loop": its audio is not kept with this patch. Load it again to hear it. For several: 3 Buffer Readers keep no audio with this patch. Load their audio again to hear them. |
+| The status bar, on opening a patch with a reader whose audio is not kept | Buffer Reader "Loop": its audio "drums.wav" is not kept with this patch. Load it again to hear it. With no name, it leaves out the name. For several: 3 Buffer Readers keep no audio with this patch. Load their audio again to hear them. |
 | The status bar, when Load audio file or Clear audio changes the width | Buffer Reader is now stereo. / Buffer Reader is now mono. |
-| `crossfade`, its description, in Loop | Fade across the loop seam. |
-| `crossfade`, its description, in One shot | Fade out before the end. |
+| `crossfade`, its description | Loop: fade across the loop seam. One shot: fade out before the end. |
 | The `phase` port, unplugged, in Loop | Not connected, runs at its own speed, looped. |
 | The `phase` port, unplugged, in One shot | Not connected, plays once from each trigger. |
 | The `phase` port, with a cable | Drives the module in every mode. |
@@ -118,7 +122,7 @@ Over the last `crossfade` of each cycle, or the first, the reader plays two plac
 | Spoken on the waveform, in Loop | Buffer Reader audio, drum loop, 2.0 seconds, stereo. Loop from 25% to 75%. |
 | Spoken on the waveform, in One shot | Buffer Reader audio, snare, 0.4 seconds, mono. Plays once from 0% to 100%. |
 | Spoken on the waveform, empty | Buffer Reader audio, empty. |
-| Spoken on the waveform, Keep with patch off and no audio | Buffer Reader audio, not kept with the patch. |
+| Spoken on the waveform, Keep with patch off and no audio | Buffer Reader audio, not kept with the patch: drums.wav. With no name: Buffer Reader audio, not kept with the patch. |
 | Spoken on the waveform, `start` not below `end` | Loop is empty: start is not below end. |
 
 - "Buffer Reader" in these words is the module's name as its tile shows it, and "Loop" the tile's own name.
@@ -133,9 +137,9 @@ The tile shows the slot's audio on a Waveform ([panel widgets](panel-widgets.md#
 - **Two markers,** `start` and `end`, bound to those parameters. Each has a twin, the parameter's own knob on the same panel, so a keyboard and a screen reader reach each value in one place with typing (panel widgets, rule 10). When `start` is not below `end`, both markers draw in the warning role.
 - **A playhead,** from the `playhead` display value. Hidden while it reads -1.
 - **The crossfade as a band,** where the fade is (rule 9): at the end of the loop, or at its start. In One shot, at the end of the play. With no fade, or a `crossfade` of 0 ms, no band.
-- **Empty,** the waveform draws a flat line with the row's words, and hides the markers and the playhead. **With Keep with patch off and no audio,** it shows the short line `Not kept with the patch`, so a silent reader says why without being selected.
+- **Empty,** the waveform draws a flat line with the row's words, and hides the markers and the playhead. **With Keep with patch off and no audio,** it shows the line `Not kept with the patch: drums.wav`, or `Not kept with the patch` with no name, so a silent reader says why without being selected.
 - No loop points apart from `start` and `end`, and no slice points.
-- **Until the Waveform is built** ([#288](https://github.com/brylie/LoomDSP/issues/288)), the tile shows the file's name and length in its place, and the empty and unkept lines above.
+- **Until the Waveform is built** ([#288](https://github.com/brylie/LoomDSP/issues/288)), the tile shows the file's name, length, and channels in its place, as `drums.wav, 2.0 s, stereo`, and the empty and unkept lines above.
 
 ### Channels
 
@@ -161,10 +165,12 @@ PatchModule(id: 5, kind: "loom.sample.reader@1", data: {"audio": Buffer(kept: fa
 
 ### Reading
 
-3. **The own phase follows the oscillator rules 2 to 6** ([oscillators](oscillators.md#rules)): a cable replaces it, it holds while a cable is connected, the knobs are read every sample with no smoothing, a wild pitch runs it at its largest step and the read comes back with a normal pitch, and a reset starts it from 0. It is a `Phasor`, as on every module with an own phase ([ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md)), read as `f64` with `Phasor::phase` and moved with `advance` (its `tick` gives `f32`, rule 7). Its step is limited to `MAX_STEP`, 0.49 of the loop per sample. Oscillator rule 1 does not hold: the reader's step is $2^{10v} / L$, not a Phase module's, so it does not use the shared `PitchedPhase`. *Why:* the same rules everywhere a phase runs.
+3. **The own phase follows the oscillator rules 2 to 6** ([oscillators](oscillators.md#rules)): a cable replaces it, it holds while a cable is connected, the knobs are read every sample with no smoothing, a wild pitch runs it at its largest step and the read comes back with a normal pitch, and a reset starts it from 0. It is a `Phasor`, read as `f64` with `Phasor::phase` and moved with `advance` (its `tick` gives `f32`, rule 7). Its step is limited to `MAX_STEP`, 0.49 of the loop per sample. Oscillator rule 1 does not hold: the reader's step is $2^{10v} / L$, not a Phase module's. *Why:* the same rules everywhere a phase runs.
+
+   **A departure from [ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md), checklist item 2,** which asks every module with an own phase to run the shared code in `own_phase.rs` and write no second phasor. The reader runs its own `Phasor`. *Why:* item 2 exists so an own phase matches a Phase module in front, bit for bit, and a step of $2^{10v} / L$ cannot match one; the shared `PitchedPhase` and `split` step by a frequency in Hz. The reader still reuses `PITCH_PORT`, `PHASE_PORT`, `TUNE_PARAM`, and `OCTAVE_PARAM` from `own_phase.rs`, and tells a cable from the own phase with `io.uses_default`, as `split` does. `own_phase.rs` still checks it (rule 22).
 4. **The markers are whole samples, smoothed over 10 ms.** `start`'s target is $\mathrm{round}(\mathtt{start} \cdot N)$ and `end`'s is $\mathrm{round}(\mathtt{end} \cdot N)$, where $N$ is the slot's frames; $s$ and $e$ follow their targets over 10 ms, read every sample. A target that moves by more than 10 ms of the recording in one sample ($\mathrm{rate} / 100$ samples) is not smoothed: the marker jumps to it. *Why whole:* at pitch 0 the read then starts on a whole sample and moves one sample each sample, so it stays on whole samples to within `f64` rounding (rule 7), where the cubic's loss of treble, largest halfway between samples, is negligible. *Why the jump:* smoothing a large move would sweep the read through the recording, a scratch of up to 90 times the speed; a jump with a fade (rule 12) is quieter.
 5. **A marker move keeps the read where it is.** With the own phase, each sample where $s$ or $e$ changed, the phase is set again so that $p$ stays put: $\varphi' = (p - s') / L'$. $p$ moves only when it is now outside the loop: in Loop it wraps into it; in One shot, a $p$ past `end` ends the play, and one before `start` goes to `start`. Each such move, and each marker jump (rule 4), with the own phase or a cable, fades from the old read to the new (rule 12). With a phase cable, a smoothed marker move sweeps the read, as a phase-driven read means. *Why:* a phase that stays a share of the loop would move the read with every marker, and the player would hear a scratch.
-6. **`start` stays below `end`.** When the two knobs cross or meet, $L$ is 1: the loop is the one sample at the lower of the two. The module holds this in code, and the knobs move freely. The waveform and a screen reader say so (Words). An empty slot has $N = 0$ and plays silence. *Why:* a range that is empty or upside down must still play something defined, and a knob that refuses to move is worse.
+6. **`start` stays below `end`.** When the two knobs cross or meet, $L$ is 1: the loop is the one sample at the lower of the two, as $s$ is the lower marker's place in the read, the rebase (rule 5), and the seam (rule 9). It stays continuous as smoothed markers cross. The module holds this in code, and the knobs move freely. The waveform and a screen reader say so (Words). An empty slot has $N = 0$ and plays silence. *Why:* a range that is empty or upside down must still play something defined, and a knob that refuses to move is worse.
 7. **The read place is `f64`.** $p$, $s$, $e$, and the own phase are `f64`, so a read 60 s into a recording at 192 kHz is still exact to far below a sample. A phase cable is `f32`: its read place is exact to $2^{-24} L$, which is 0.17 samples at 60 s and 48 kHz, and 0.69 at 192 kHz. A long recording driven by a cable gets that much jitter, heard as faint noise on a pure tone; the own phase has none. *Why:* an `f32` place resolves only a quarter sample 60 s in.
 8. **Between samples, Catmull-Rom,** the 4-point cubic Hermite with central-difference slopes, as `loom-dsp`'s delay line reads ([`delay.rs`](../../crates/loom-dsp/src/delay.rs), [delays and interpolation](../learn/delays-and-interpolation.md)). It reads one sample before the place and two after. Which samples:
    - **With a fade, or away from the seam,** each read takes its real neighbours in the recording, and 0 past either end of it.
@@ -179,7 +185,7 @@ PatchModule(id: 5, kind: "loom.sample.reader@1", data: {"audio": Buffer(kept: fa
    2. **The side** is chosen again only while $\varphi$ is in neither side's window: $\varphi \ge F_a / L$ and $\varphi < 1 - F_b / L$. It is the side with the longer fade, and before `start` when they are equal. A reset and a trigger choose it at once. *Why:* a side that changes in the middle of a fade steps the output.
    3. $F$ is the chosen side's fade, worked out again each sample, so it follows the smoothed markers with no step. Below one sample there is no fade, and the loop wraps hard.
    4. **Before `start`:** where $u = e - p < F$, with $t = 1 - u / F$, the output is $\cos(\tfrac{\pi}{2} t)\,R(p) + \sin(\tfrac{\pi}{2} t)\,R(p - L)$.
-   5. **After `end`:** where $u = p - s < F$ and the read has wrapped since it started, with $t = u / F$, the output is $\cos(\tfrac{\pi}{2} t)\,R(p + L) + \sin(\tfrac{\pi}{2} t)\,R(p)$. A read that has not wrapped yet plays $R(p)$ there: the first pass is not faded in.
+   5. **After `end`:** where $u = p - s < F$ and the read has wrapped since it started, with $t = u / F$, the output is $\cos(\tfrac{\pi}{2} t)\,R(p + L) + \sin(\tfrac{\pi}{2} t)\,R(p)$. A read that has not wrapped yet plays $R(p)$ there: the first pass is not faded in. A falling read's first wrap, from `start` back round to `end`, before it has wrapped forward, would step from the audio at `start` to the fade at `end`: it is a jump, and fades as rule 12 says, while the old read goes on below `start` into the real audio there.
    6. Everywhere else, the output is $R(p)$.
 
    $R$ is the read of rule 8. A wrap is a step of $\varphi$ across 1, either way, as the phase helpers in `loom-dsp` find it. A reset, a trigger, and a new phase cable start a read that has not wrapped. *Why the room on one side:* the audio that leads into `start`, or follows `end`, is what makes the seam continue the same sound. *Why a hard wrap with no room:* a fade into silence takes the attack off a loop's downbeat at every pass.
@@ -187,11 +193,11 @@ PatchModule(id: 5, kind: "loom.sample.reader@1", data: {"audio": Buffer(kept: fa
 11. **The fade's length is recording time.** `crossfade` is a length of the recording, $C = \mathtt{crossfade} \cdot \mathrm{rate}$ samples at the engine's rate, smoothed over 10 ms like the markers. Played an octave up, a 10 ms fade passes in 5 ms. *Why:* the seam is a place in the recording, so a phase cable and the own phase place it alike, at any pitch.
 12. **Restarts and jumps fade the old read out over 5 ms.** The old read fades with the weight $w = \tfrac{1}{2}(1 + \cos \pi t)$, for $t$ from 0 to 1 over 5 ms of output. It goes on at its own place and step, and keeps the markers, the fade, and the side it had when it began to fade, so the jump that started the fade does not move it too.
     - **A trigger** that restarts a sounding read starts the new read at full level, so a hit keeps its attack. *Why:* a fade on the new read would soften every hit after the first.
-    - **A marker** that jumps (rule 4), or moves the own phase's read outside the loop (rule 5), fades the new read in with $1 - w$ while the old fades out. *Why:* both reads play the same sound, often at the same place, so a new read at full level would add the two and double the level for a moment.
+    - **A marker** that jumps (rule 4), or moves the own phase's read outside the loop (rule 5), fades the new read in with $1 - w$ while the old fades out: a complementary crossfade, whose weights add to 1. *Why:* both reads play the same sound, often at the same place, so they are alike, and alike signals cross with equal gain (rule 10); a new read at full level would add the two and double the level for a moment. Only a trigger starts a new sound, whose attack must stay whole.
 
     The reader holds at most two fading reads; one more drops the older, which ends at once with a step of the weight it had left. *Why:* a jump in the read clicks. *Why two:* the state stays fixed in size, and a third restart within 5 ms is rare.
 13. **A phase cable's own jumps are not faded.** A cable that jumps, as a clock that resets, jumps the read, and that can click, as on an oscillator. [Live patching](live-patching.md) rule 9 fades a change of the patch, not a cable's signal. Because the output is a function of $\varphi$ (rule 9):
-    - A falling cable plays the loop backward, smoothly through the seam. "Reading backwards" in Out of scope means the own phase.
+    - A falling cable plays the loop backward, smoothly through the seam. Its first wrap down, on the side after `end`, fades as a jump (rule 9). "Reading backwards" in Out of scope means the own phase.
     - A cable that holds still reads one place: a constant, at the value of the sample there. A cable that holds at 1 reads the place of 0, as a phase wraps, so it holds the sample at `start`.
 14. **The output is the read times `level`.** `level` is smoothed over 10 ms, and Off is silence. The output is not clipped, as on any module (ADR-0007); a recording that is louder than 1 stays louder.
 
@@ -204,7 +210,7 @@ PatchModule(id: 5, kind: "loom.sample.reader@1", data: {"audio": Buffer(kept: fa
     - In an instrument's Source slot, a voice bundle runs the reader once per voice, and each voice is stereo inside as the slot says ([polyphony](polyphony.md), rule 4). Each voice has its own phase, fades, and playhead, and all share the slot's audio; the count counts the place once. The playhead shows voice 1 ([polyphony](polyphony.md), rule 9).
 16. **The slot holds up to 60 seconds and 1 or 2 channels.** The checks of a load run in this order, as for every buffer slot ([module data](module-data.md#loading-audio-into-a-slot)):
     1. **Whether the file can be read:** its format, its channels, and its rate. A file with more than 2 channels cannot be read: `Could not load "drums.wav": it has 6 channels; use mono or stereo`.
-    2. **The slot's length.** A longer file keeps its first 60 s, and the status bar says so: `kept the first 60.0 s of 95.0 s` ([limits](module-data.md#limits)).
+    2. **The slot's length.** A longer file keeps its first 60 s, and the status bar says so as a warning, so a screen reader hears it: `Loaded "drums.wav" into "Buffer Reader": 60.00 s, stereo, kept the first 60.0 s of 95.0 s` ([limits](module-data.md#limits)). These are the words every buffer slot uses ([loading audio](module-data.md#loading-audio-into-a-slot)).
     3. **The patch's limits,** which refuse, with the words of [adding past a limit](module-data.md#adding-past-a-limit). A minute of stereo at 48 kHz is about 17 MB before FLAC, so a patch's audio files may refuse a long file that the slot would keep.
 
     A refused load changes nothing: the old audio stays, and it is no undo step. Longer recordings are for the File streamer (MT-SAMPLE-08). *Why:* the slot's length is the module's own limit, as for every buffer slot; ADR-0064's limits count bytes and memory, not length.
@@ -221,14 +227,14 @@ PatchModule(id: 5, kind: "loom.sample.reader@1", data: {"audio": Buffer(kept: fa
 ### Tests
 
 20. **The reference harness checks the reader** at block sizes 1, 77, and 512 ([module test harness](module-test-harness.md)), in Loop with no cable, with a phase cable, and with a pitch cable, and in One shot with triggers, one of them while a play sounds and one within 5 ms of two others.
-21. **The seam check.** For a loop with a fade, cut where the recording jumps, at pitch 0, the step from one output sample to the next, through the seam and the fade, holds $|\Delta y| \le \sqrt{2}\,D + \frac{\pi \sqrt{2}}{2F}\,A + 10^{-6}$. $D$ is the largest step of the recording, and $A$ its largest absolute sample, within one fade's length of `start` and of `end`; $F$ is the fade in samples.
-    - **The fixture** is a 440 Hz tone at 0.5 plus seeded white noise at 0.01, 34 dB below it, so the tone is well above $1/(4\,\mathtt{crossfade})$ for a 10 ms fade and the noise adds little to $D$. The loop is cut where the tone's phases on the two sides of the seam are opposite.
+21. **The seam check.** For a loop with a fade, cut where the recording jumps, at pitch 0, the step from one output sample to the next, through the seam and the fade, holds $|\Delta y| \le \sqrt{2}\,D + \frac{\pi}{F}\,A + 10^{-6}$. $D$ is the largest step of the recording, and $A$ its largest absolute sample, within one fade's length of `start` and of `end`; $F$ is the fade in samples.
+    - **The fixture** is a 440 Hz tone at 0.5 plus seeded uniform noise with a peak of 0.001, 54 dB below it, so the tone is well above $1/(4\,\mathtt{crossfade})$ for a 10 ms fade and the noise adds at most 0.002 to $D$. The loop is cut at the tone's opposite peaks: the last sample of the loop near +0.5 and the first near -0.5, so a hard wrap steps by about 1.0.
     - **The cases:** audio before `start`, audio after `end`, and a short room on one side. Each at block sizes 1, 77, and 512.
     - **A control:** the same cut with `crossfade` at 0 breaks the bound worked out for a 10 ms fade, so the check can fail.
     - **A hard wrap** has no fade and no bound: with the default markers, the output across the wrap is the recording read as a cycle, sample for sample.
 
-    *Why this bound:* the step of $c\,a + s\,b$ is at most $(|c| + |s|)\,D \le \sqrt{2}\,D$ from the audio, plus $A(|\Delta c| + |\Delta s|) \le A\,\pi\sqrt{2} / (2F)$ from the fade's own slope. A click is many times larger.
-22. **The shared module tests reach the reader.** `own_phase.rs`, `normals.rs`, `param_glide.rs`, `reset.rs`, `copy_state.rs`, and `no_alloc.rs` walk the test modules too, while the reader is one of them (rule 18). Each gives a module with an audio slot a buffer made in code before it runs: one second of seeded noise plus a 440 Hz tone, mono and stereo, at the engine's rate. `copy_state.rs` uses the stereo buffer, as a stereo cable cannot widen the reader. A walk that meets an audio slot with no buffer fails, so no test skips the reader without a word.
+    *Why this bound:* the step of $c\,a + s\,b$ is at most $(|c| + |s|)\,D \le \sqrt{2}\,D$ from the audio, plus $A(|\Delta c| + |\Delta s|)$ from the fade's own slope. The slope gives $\pi\sqrt{2} / (2F)$, and one sample's step adds up to $(\pi / 2F)^2$ more, so $\pi / F$ covers both. A click is many times larger: the control steps by about 1.0, against a bound of about 0.05.
+22. **The shared module tests reach the reader.** While the reader is a test module (rule 18), `own_phase.rs`, `normals.rs`, `param_glide.rs`, `reset.rs`, `copy_state.rs`, and `no_alloc.rs` each add it by its ID, `loom.sample.reader`, to the modules they walk; they do not walk the other test modules. Each gives a module with an audio slot a buffer made in code before it runs: one second of seeded noise plus a 440 Hz tone, mono and stereo, at the engine's rate. `copy_state.rs` uses the stereo buffer, as a stereo cable cannot widen the reader. A walk that meets an audio slot with no buffer fails, so no test skips the reader without a word.
 
 ## Acceptance criteria
 
@@ -242,7 +248,7 @@ PatchModule(id: 5, kind: "loom.sample.reader@1", data: {"audio": Buffer(kept: fa
 - [ ] A file over 60 s keeps its first 60 s with the status line, one with 6 channels cannot be read, and a refused load keeps the old audio (rule 16).
 - [ ] Save and reopen: the same audio plays. Keep with patch off: no audio is written by a save, a recovery copy, or a save to the library; the reopened slot is empty, names the file, says so in the row, on the tile, and in the status bar, and keeps the markers and the width. Turning Keep on past the patch's files limit is refused (rule 17).
 - [ ] A missing file and an unreadable one say so in the inspector with what to do, and Load audio file fixes them; an empty slot says so in the row, on the tile, and to a screen reader (Words).
-- [ ] The waveform shows the two markers with knob twins, the playhead, and the crossfade band, and crossed markers in the warning role (The waveform). Until [#288](https://github.com/brylie/LoomDSP/issues/288) lands, the tile shows the file's name and length in its place.
+- [ ] The waveform shows the two markers with knob twins, the playhead, and the crossfade band, and crossed markers in the warning role (The waveform). Until [#288](https://github.com/brylie/LoomDSP/issues/288) lands, the tile shows `drums.wav, 2.0 s, stereo` in its place.
 - [ ] No allocation in `process`, and the tests of rule 22 pass with the reader in them.
 - [ ] A search for "sampler" and one for "sample" find the reader (The module). Waits for A4b.
 - [ ] The reader has a help page from `loom modules --markdown`. Waits for A4b.

@@ -4,7 +4,7 @@
 - **Date:** 2026-12-05
 - **Related requirements:** FR-SIG-07, FR-LIB-15, FR-LIB-19
 - **Specification:** [Stereo cables](../design/stereo.md) (rules 2, 5, 6, 8, and 10), [Buffer Reader](../design/buffer-reader.md) (rule 15), [Module data](../design/module-data.md) (In the patch file)
-- **Refines:** [ADR-0020](0020-inferred-channel-count.md), in its Decision: "A cable is stereo only when a module that declares a stereo output feeds it, directly or through modules that pass stereo on." A slot that widens is a third way a cable becomes stereo. Everything else in ADR-0020 still holds.
+- **Refines:** [ADR-0020](0020-inferred-channel-count.md), in its Decision: "Widths are inferred at compile time, on the control thread, and never stored in a patch. A cable is stereo only when a module that declares a stereo output feeds it, directly or through modules that pass stereo on." A slot that widens is a third way a cable becomes stereo, and its channel count is stored in the patch as the slot's data. Cable widths are still inferred and never stored. Everything else in ADR-0020 still holds.
 - **Decided by:** the navigator, for the maintainer, as ADR-0068 was.
 
 ## Context
