@@ -76,11 +76,12 @@ impl PrimeTable {
     }
 
     /// The smallest prime above `n` for which `used` is false. When none is
-    /// left up to the limit, the largest prime below `n` that is free.
+    /// left up to the limit, the largest prime below `n` that is free. `n`
+    /// itself is never a result, so it counts as used.
     ///
-    /// The table must hold a free prime: one more than `used` covers. When it
-    /// holds none, a debug build asserts, and a release build returns 2,
-    /// which is used, so the caller's lengths are no longer distinct.
+    /// The table must hold a free prime other than `n`. When it holds none, a
+    /// debug build asserts, and a release build returns 2, which may be used,
+    /// so the caller's lengths are no longer distinct.
     #[inline]
     #[must_use]
     pub fn next_free(&self, n: usize, used: impl Fn(usize) -> bool) -> usize {
