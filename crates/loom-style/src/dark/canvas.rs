@@ -175,6 +175,7 @@ pub(crate) const CANVAS: Canvas = Canvas {
         fader_bar_away: 9.75,
         cell_inset: 1.5,
         cell_radius: 2.5,
+        cell_strip: 4.0,
     },
     tile: Tile {
         grid: 15.0,

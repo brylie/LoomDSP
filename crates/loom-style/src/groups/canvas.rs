@@ -446,6 +446,10 @@ crate::group! {
         cell_inset: Spacing,
         /// The corner of a step grid's cell.
         cell_radius: Radius,
+        /// The least height of the filled bar in a cell whose gate is on, in
+        /// a lane of gates and values: an on gate with no value still shows
+        /// a filled shape, not only a frame of another colour (SC 1.4.1).
+        cell_strip: Size,
     }
 }
 

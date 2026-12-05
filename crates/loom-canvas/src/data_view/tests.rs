@@ -121,8 +121,8 @@ fn the_generation_moves_only_with_the_data() {
 }
 
 /// Each form draws its cell so that its state shows by shape, not by
-/// colour alone: a filled box, an empty frame, a bar, and a hollow bar for
-/// an off gate's value.
+/// colour alone: a filled box, an empty frame, a bar, a hollow bar for an
+/// off gate's value, and a filled strip for an on gate with no value.
 #[test]
 fn each_form_draws_its_cell_by_shape() {
     let style = &DARK;
@@ -133,6 +133,9 @@ fn each_form_draws_its_cell_by_shape() {
     let half = Rect::new(Point::new(10.0, 30.0), Size::new(20.0, 10.0));
     let bar = |fill, border| Shape::new(half, radius, fill, border, width);
     let half_on = GridCell { on: true, value: 0.5 };
+    let strip = style.canvas.controls.cell_strip;
+    let base = Rect::new(Point::new(10.0, 40.0 - strip), Size::new(20.0, strip));
+    let strip = |fill, border| Shape::new(base, radius, fill, border, width);
     let cases = [
         (LaneForm::Gates, on(), vec![frame(value, value)]),
         (LaneForm::Gates, at(0.5), vec![frame(none, edge)]),
@@ -142,7 +145,12 @@ fn each_form_draws_its_cell_by_shape() {
         (LaneForm::Values, at(0.0), vec![frame(none, edge)]),
         (LaneForm::Both, half_on, vec![frame(none, edge), bar(value, value)]),
         (LaneForm::Both, at(0.5), vec![frame(none, edge), bar(none, value)]),
-        (LaneForm::Both, on(), vec![frame(none, value)]),
+        (LaneForm::Both, on(), vec![frame(none, edge), strip(value, value)]),
+        (
+            LaneForm::Both,
+            GridCell { on: true, value: 0.01 },
+            vec![frame(none, edge), strip(value, value)],
+        ),
         (LaneForm::Both, at(0.0), vec![frame(none, edge)]),
     ];
     for (form, cell, shapes) in cases {
