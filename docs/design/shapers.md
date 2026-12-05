@@ -9,7 +9,7 @@ Four modules that add harmonics and grit: the Shaper (`MT-SHAPE-01`), the Bit Re
 - **Background:** not written yet: an explainer on distortion and aliasing, and one on ring modulation ([Help pages and explainers](#help-pages-and-explainers)). The figures come from the research snapshot [Shapers: aliasing, level, and match figures](../research/2026-12-06-shaper-aliasing-and-match.md), with its script.
 - **Prior art:** guitar pedals, tape machines, early digital samplers, and ring modulators, named only to explain an idea. Each module is designed from its purpose and the sources under [Sources](#sources).
 - **Issues:** [#991](https://github.com/brylie/LoomDSP/issues/991). Related: [#767](https://github.com/brylie/LoomDSP/issues/767) (empty Shaper slots), [#281](https://github.com/brylie/LoomDSP/issues/281) (curve editor), [#538](https://github.com/brylie/LoomDSP/issues/538) (latency), [#951](https://github.com/brylie/LoomDSP/issues/951) (faces).
-- **Code:** not built yet. The curves, their antiderivatives, and the method go in `crates/loom-dsp/src/shaper.rs`, replacing `loom_dsp::shaper::Tanh`, which the Delay's Tape mode uses today. The modules go in `crates/loom-modules/src/shape.rs` and `crates/loom-modules/src/fx/drive.rs`.
+- **Code:** not built yet. The curves, their antiderivatives, and the method go in `crates/loom-dsp/src/shaper.rs`, replacing `loom_dsp::shaper::Tanh`, which the Delay's Tape mode uses today. The match table goes in `crates/loom-dsp/src/shaper/match_table.rs`. The modules go in `crates/loom-modules/src/distort.rs` (the Shaper, the Bit Reducer, and Drive) and `crates/loom-modules/src/fx/ring.rs`, as their IDs follow their categories ([M1 modules, rule 1](p1-modules.md#rules-for-all-modules-here)).
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->
@@ -32,16 +32,16 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply.
 ### Aliasing
 
 7. **Every Shaper curve uses first-order antiderivative anti-aliasing** (Parker, Zavalishin, and Le Bivic 2016, eq. 9 and eq. 10). It runs in `f64`.
-   - **The output:** `y_n = (F(u_n) - F(u_(n-1))) / (u_n - u_(n-1))`, where `F` is the curve's antiderivative and `u` the curve's input. When the two inputs are within 10⁻⁵ of each other, it is `f((u_n + u_(n-1)) / 2)`. The memory is the last input `u`. `F` of it is computed again whenever `F` changes ([rule 11](#shaper-rules)).
+   - **The output:** `y_n = (F(u_n) - F(u_(n-1))) / (u_n - u_(n-1))`, where `F` is the curve's antiderivative and `u` the curve's input. When the two inputs are within 10⁻⁵ of each other, it is `f((u_n + u_(n-1)) / 2)`. The memory is the last input. `F` of it is computed again whenever `F` changes ([rule 11](#shaper-rules)). After `new` and `reset`, the memory takes the first input it sees, so the first frame gives `f` of that input.
    - **The clamp:** the result is limited to the curve's whole range, with one min and one max: -1 to 1 for Saturate, Soft clip, Hard clip, Fold, and an odd Harmonic; 0 to 1 for Rectify and Half rectify; 0 to 2 for Harmonic 2 and 6; and -2 to 0 for Harmonic 4 and 8. In exact arithmetic the result is the mean of `f` over the line between the two inputs, so it already lies there. *Why:* near 2⁵³ a one-step change of a huge input makes the division lose its digits, and an unclamped Rectify or Harmonic 3 then gives 2 where 1 is the most.
    - **What it gives** (the research snapshot, finding 4): at +12 dB of drive the method cuts the folded power by 4.6 to 18 dB for every curve, with 1 kHz and 5 kHz sines at amplitude 0.5 at 48 kHz. At +36 dB, the top of the Shaper's range, it cuts it by 7 to 17.5 dB, except Fold at 5 kHz, where it gains nothing and the folded power is above the harmonics. For example, Hard clip at +12 dB with a 1 kHz sine: -47.3 dB plain, -54.4 dB with the method. Saturate at +24 dB with a 5 kHz sine: -13.5 dB plain, -19.6 dB with it. Fold, Rectify, and the even Harmonics alias heavily above +24 dB on a bright input, whatever the method.
    - **What it costs:** half a sample of delay, and a treble loss at low levels, where the method is the average of two samples: `cos(π f / f_s)`. At 48 kHz that is -0.47 dB at 5 kHz, -2.0 dB at 10 kHz, and -5.1 dB at 15 kHz. At 96 kHz, -0.47 dB at 10 kHz. It costs one more evaluation of `F` per sample.
-   - *Why this and not oversampling:* oversampling cuts much more aliasing on the gentle curves. Twice the rate with ideal filters gives Hard clip at +12 dB with a 1 kHz sine -62.3 dB, and four times -75.0 dB. But it needs filters, and linear-phase ones at 2× add about 34 samples of latency at 48 kHz, 0.7 ms, for the filters up and down together (Kaiser's length estimate for 90 dB, with the band from 20 to 28 kHz at 96 kHz). Minimum-phase filters add a few samples that vary with frequency, which still comb-filter against a parallel dry path. Rule 1 rules out both until #538. The Quality trait (TR-06) adds oversampling after #538.
+   - *Why this and not oversampling:* oversampling cuts much more aliasing on the gentle curves. Twice the rate with ideal filters gives Hard clip at +12 dB with a 1 kHz sine -62.3 dB, and four times -75.0 dB. But it needs filters, and linear-phase ones at 2× add about 34 samples of latency at 48 kHz, 0.7 ms, for the filters up and down together (Kaiser's length estimate for 90 dB, with the band from 20 to 28 kHz at 96 kHz). Minimum-phase filters add a few samples that vary with frequency, which still comb-filter against a parallel dry path. Rule 1 rules out both until #538. Oversampling, the Quality trait (TR-06), is not built yet: it waits for #538.
    - **The Bit Reducer and the Ring Modulator use no anti-aliasing.** In the Bit Reducer the folded images are the sound. In the Ring Modulator, products alias only when `f_in + f_mod` passes half the sample rate ([rule 33](#ring-modulator-rules)).
 
 ## Shaper (MT-SHAPE-01)
 
-`loom.shape.shaper`, name "Shaper", category Distortion, family Filters and effects. Description: "Bends a signal through a curve to add harmonics."
+`loom.distort.shaper`, name "Shaper", category Distortion, family Filters and effects. Description: "Bends a signal through a curve to add harmonics."
 
 | | |
 |---|---|
@@ -76,7 +76,7 @@ A curve's **corners** are where `f` has a kink: ±1 for Hard clip, Harmonic, and
 | `bias` | Bias | -1 to 1 | 0 | Linear. Added after the drive gain, before the curve, so the curve is used off centre | All |
 | `harmonic` | Harmonic | 2 to 8 | 3 | Integer. Description: "Which harmonic a full-scale sine becomes. One clean harmonic needs a full-scale sine and Drive at 0." | Harmonic |
 | `tone` | Tone | -1 to 1 | 0 | Linear. The shared Tone ([rule 6](#rules-for-all-four)), with its value text | All |
-| `match` | Match | 0 Off, 1 On | On | Toggle. Level match ([rule 12](#shaper-rules)). Description: "Turns the result to the loudness of the input, so you compare the sound and not the level. Keeps a -6 dB sine at the same level. A quiet signal can still get louder." | All |
+| `match` | Match | 0 Off, 1 On | On | Toggle. Level match ([rule 12](#shaper-rules)). Description: "Turns the result to the loudness of the input, so you compare the sound and not the level. Keeps a -6 dB sine at the same level. A quiet signal can still get louder. A full-scale signal comes out quieter." | All |
 | `mix` | Mix | 0 to 1 | 1 | Linear blend ([rule 13](#shaper-rules)). No unit, as the Shaper and Effect roles' `mix` | All |
 | `output` | Output | -24 to 24 dB | 0 dB | | All |
 
@@ -87,15 +87,15 @@ A curve's **corners** are where `f` has a kink: ±1 for Hard clip, Harmonic, and
 For each sample:
 
 1. **Drive:** `u = g × in + bias`, with the smoothed gain and bias.
-2. **Curve:** `w = f(u) - f(bias)`, with `f(u)` by the antiderivative method ([rule 7](#aliasing)) and `f(bias)` of the smoothed bias.
-3. **DC blocker:** a first-order high-pass at 5 Hz, `filter::DcBlocker`, as the output safety's ([output safety, rule 5](output-safety.md#rules)).
-4. **Tone:** the shared Tone.
-5. **Match:** times the match gain `m` ([rule 12](#shaper-rules)), or 1 with `match` off.
+2. **Curve:** `w = A_f(u) - A_f(bias)`, where `A_f` is the antiderivative method ([rule 7](#aliasing)) applied to each sequence, `u` and the smoothed bias, each with its own memory.
+3. **Match:** times the match gain `m` ([rule 12](#shaper-rules)), which moves to 1 with `match` off. During a curve change each side of the fade has its own `m` ([rule 11](#shaper-rules)).
+4. **DC blocker:** a first-order high-pass at 5 Hz, `filter::DcBlocker`, as the output safety's ([output safety, rule 5](output-safety.md#rules)).
+5. **Tone:** the shared Tone.
 6. **Out:** `out = output × ((1 - mix) × in + mix × wet)`.
 
 ### Shaper rules
 
-8. **Silence in gives silence out, at every bias and for every curve.** Step 2 subtracts `f(bias)`, so with no input `w` is exactly 0. Harmonic also subtracts `T_n(0)` inside `f`, so each curve's `f(0)` is 0. *Why:* a shaper on a silent channel must stay silent, and bias is for shifting the harmonics, not for adding an offset. A bias change or a bias modulated at audio rate is then not heard on a silent input.
+8. **Silence in gives silence out, at every bias and for every curve.** With no input, `u` is the bias, so step 2 computes the same values in the same order twice, and `w` is exactly 0, while the bias moves and on the first frame after `reset` too. With a still bias, `A_f(bias)` is exactly `f(bias)`, so it costs one more evaluation of `F` per frame only while the bias moves. Harmonic also subtracts `T_n(0)` inside `f`, so each curve's `f(0)` is 0. *Why:* a shaper on a silent channel must stay silent, and bias is for shifting the harmonics, not for adding an offset. Subtracting plain `f(bias)` would not do: the method is half a sample late, so a moving bias would leak, at -30 dB for a bias on a 1 kHz sine.
    - **An even curve makes a DC part that follows the level.** A rectified sine at full scale has a mean of 2/π, and T2 of one has a mean of 1. The DC blocker removes it with its 32 ms time constant, so a loud note that starts at once is heard with a soft thump. *Why it stays:* it is what an even curve does to a signal, and a faster blocker would cut real bass.
    - **The blocker also acts on control signals.** The Shaper is for audio. To shape an LFO or an envelope, use Remap or Math.
 9. **Fold reflects at ±1.** With `v = (u + 1) mod 4`, `f` is `v - 1` for `v < 2` and `3 - v` above. Its antiderivative is periodic, with no drift: `G(v) = v²/2 - v` for `v < 2`, and `3(v - 2) - (v² - 4)/2` above. *Why reflection:* it is what fold means in Phase Wrap and Fold (MT-PHASE-08), so one word keeps one meaning. *Why the antiderivative is periodic:* each period of `f` has a mean of 0, so `F` never grows with `u`, and stays exact for a large drive.
@@ -104,14 +104,14 @@ For each sample:
     - **The small-signal gain is not 1.** An odd `T_n` has slope `±n` at 0: T3 is `4x³ - 3x`, so a quiet signal comes out 3 times louder and inverted. An even `T_n` has slope 0 there.
     - **The antiderivative:** within the clip, `F(x) = ∫T_n - T_n(0) x`, with `∫T_n = (T_(n+1) / (n + 1) - T_(n-1) / (n - 1)) / 2` for `n ≥ 2`. The `T_n(0) x` term is the subtraction of rule 8. Beyond the clip, `f` is the constant `T_n(±1) - T_n(0)`, so `F` grows in a straight line from its value at ±1.
     - **Why 2 to 8:** a higher `n` puts the harmonic above half the sample rate for ordinary notes: the 16th harmonic of a 2 kHz tone is 32 kHz.
-11. **A change of curve is a crossfade over 10 ms.** A change of `curve`, of `harmonic`, or of the Drawn data while Drawn plays changes `F`, so each is a curve change.
-    - Both curves run during the fade, each with its own memory, the last input `u`. When `F` changes, `F` of that memory is computed again with the new `F`. *Why:* a cached `F(u_(n-1))` from the old curve, divided by a small step, makes a spike of 100 or more.
-    - The fade is linear: the gains sum to 1. `blend::MemberFade` gains a linear law for this. *Why linear:* two curves of one input are correlated, so their amplitudes add, and an equal-power fade would bulge by up to 3 dB.
-    - One fade runs at a time. A change during a fade waits until the fade ends, and then a new fade starts toward the latest value, as `MemberFade` does today.
+11. **A change of curve is a crossfade over 10 ms.** A change of `curve`, of `harmonic` while Harmonic plays, or of the Drawn data while Drawn plays changes `F`, so each is a curve change. In the other curves `harmonic` changes nothing.
+    - Both curves run during the fade, each with its own memories and its own match gain: the fade is of `m_A × w_A` and `m_B × w_B`. When `F` changes, `F` of each memory is computed again with the new `F`. *Why:* a cached `F(u_(n-1))` from the old curve, divided by a small step, makes a spike of 100 or more. And a match gain read from the new row at once would multiply the old curve by it: from Saturate to Rectify at drive 1 that is a jump of 21.7 dB.
+    - The fade is linear: the gains sum to 1. It is `blend::MemberFade` with `Law::Linear`. *Why linear:* two curves of one input are correlated, so their amplitudes add, and an equal-power fade would bulge by up to 3 dB.
+    - A change back to the curve fading out turns the fade around from where it is. A change to a third value during a fade waits until the fade ends, and then a new fade starts toward the latest value. That is how `MemberFade` behaves.
 12. **Match is static: a gain read from a table, not measured from the signal.**
     - **The gain:** `m = R(x) / R(f(g x + bias) - f(bias) - mean)`, where `x` is a sine at amplitude 0.5 (-6 dBFS) and `R` is its RMS level over one cycle. So a -6 dBFS sine keeps its level as the drive and the curve change.
-    - **The table** holds `m` for each curve and each `harmonic` at bias 0, at 257 even steps of `drive`, each from 4,096 points of one cycle. The audio reads it with a straight line between steps. It is generated once and checked in as data, with a test that it is current: `LOOM_UPDATE_MATCH=1` writes it, as the style-token export is written. Nothing is computed in `new`. `m` is limited to ±24 dB, as Dynamics' match is.
-    - **Turning Match on or off** moves the gain with `loom_rt::Smoothed` over 10 ms, as Dynamics' Match is smoothed.
+    - **The table** holds `m` for each curve and each `harmonic` at bias 0, at 257 even steps of `drive`, each from 4,096 points of one cycle. The audio reads it with a straight line between steps. It is generated once and checked in as a Rust `const` table in `crates/loom-dsp/src/shaper/match_table.rs`, in dB rounded to 1e-6 dB, with Drive's rows ([rule 38](#drive-rules)) beside the Shaper's. `LOOM_UPDATE_MATCH=1` writes it, as the style-token export is written. A test builds it again and compares within 1e-5 dB, because the platform's maths differ in the last bits. Nothing is computed in `new`. `m` is limited to ±24 dB, as Dynamics' match is.
+    - **Turning Match on or off** moves the gain with `loom_rt::Smoothed`, as Dynamics does, over 10 ms here (Dynamics uses 5 ms).
     - **What it holds** (the research snapshot, findings 5 and 6). At 100 Hz, a -6 dBFS sine keeps its level within 0.5 dB over the whole drive range for Saturate, Soft clip, Hard clip, Fold, Rectify, and Half rectify, and within 2 dB for every Harmonic. At 1 kHz it holds within 0.5 dB for Saturate, Soft clip, Hard clip, and Half rectify. The level holds for a low tone. On a bright curve at high drive a high tone comes out quieter, because the method removes what would fold back: at 1 kHz, up to 6 dB for Fold, Rectify, and the even Harmonics.
     - **At other input levels** it does not hold. With match on, through the plain curve:
 
@@ -133,8 +133,8 @@ For each sample:
     - Its antiderivative is summed segment by segment. How a bent segment is read is the curve widget's to define, so #281 is asked for a bend whose integral has a closed form.
     - Its match row is built on the control thread when its data is set, and sent with the data. The audio thread never builds it.
     - The curve editor takes the shape preview's place, at (0, 0), 11 × 5, in a shared place with the preview, each shown by `curve` ([panels, A shared place](panels.md#a-shared-place)). `Widget::shape` takes a plain function and cannot read a data slot, so the preview of Drawn needs a widget change.
-15. **Bounds.** The method's result lies in the curve's range ([rule 7](#aliasing)), so `|f| ≤ 1`, and 2 for an even Harmonic, for any input. Then `|w| ≤ |f| + |f(bias)|`, at most 2 with `bias` from -1 to 1, and 4 for an even Harmonic. The DC blocker's output is at most twice its input, Tone's at most 2.5 times (the sum of the absolute values of its impulse response, at Q 0.707), and `m` at most 16. So `|wet| ≤ 160`, and 320 for an even Harmonic.
-16. **`reset` clears the method's memory, the filters, and the crossfade, and snaps every smoother.** `param_glide` gives each smoothed parameter its time, and `copy_state_from` takes over every running state.
+15. **Bounds.** Both terms of step 2 lie in the curve's range, from `lo` to `hi` ([rule 7](#aliasing)), for any input and any bias. So `w` lies between `lo - hi` and `hi - lo`, and `|w| ≤ hi - lo`: 2, and 1 for Rectify and Half rectify. `m` is at most 16, the DC blocker's output at most twice its input, and Tone's at most 2.5 times (the sum of the absolute values of its impulse response, at Q 0.707). So `|wet| ≤ 160` for every curve.
+16. **`reset` clears the method's memories, the filters, and the crossfade, and snaps every smoother.** `param_glide` gives each smoothed parameter its time, and `copy_state_from` takes over every running state.
 
 ### Shaper panel
 
@@ -159,13 +159,13 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 - **Knobs are 4 units apart,** one unit between them, as Ladder's are, so "Harmonic" fits between its neighbours. Dynamics packs its knobs 3 apart. The Shaper's captions are longer.
 - **In every curve but Harmonic,** the second row closes up and centres: Mix at (2, 11) and Output at (6, 11). The tile keeps its 11 × 14 size, and no hole is left (rule 5 of panel layout).
 - **Curve is 8 wide** so its longest name, "Half rectify", shows whole. If it does not fit, the panel widens and the spec changes, never the name.
-- **The shape preview** is `Widget::shape`, drawn from the curve function. Across, the input `in` runs from -1 to 1. Up, `w` for that input at the current `drive` and `bias` runs from -1 to 1: the curve before Tone and Match. The drawing is clipped at ±1, so an even Harmonic, which reaches 2, and T3 near 0, with slope 3, run off its edges. Turning Drive up shows more of the curve, and so shows the clip that spoils one clean harmonic. It is decoration only, and it is hidden from the accessibility tree. Its line takes the audio role's colour, as Dynamics' curve does.
+- **The shape preview** is `Widget::shape`, drawn from the curve function. Across, the input `in` runs from -1 to 1. Up, `w` for that input at the current `drive` and `bias` runs from -1 to 1: the curve before Match, the DC blocker, and Tone. The drawing is clipped at ±1, so an even Harmonic, which reaches 2, and T3 near 0, with slope 3, run off its edges. Turning Drive up shows more of the curve, and so shows the clip that spoils one clean harmonic. It is decoration only, and it is hidden from the accessibility tree. Its line takes the audio role's colour, as Dynamics' curve does.
 - **The face is "none yet".** The Shaper takes the Transfer curve archetype ([module faces](module-faces.md#the-archetypes)), built in [#951](https://github.com/brylie/LoomDSP/issues/951). Until then the tile's description carries the spoken line after its neighbours ([canvas accessibility, rule 19](canvas-accessibility.md)), as the Delay's does.
 - **Spoken line:** "Shaper, Saturate. Drive +9 dB, bias 0, mix 100%." In Harmonic it names the harmonic: "Shaper, Harmonic 3. Drive 0 dB, bias 0, mix 100%." With Match off it ends ", match off", because the level then changes with the drive.
 
 ## Bit Reducer (MT-SHAPE-02)
 
-`loom.shape.reducer`, name "Bit Reducer", category Distortion, family Filters and effects. Description: "Lowers the bit depth and the sample rate for digital grit, like a bit crusher."
+`loom.distort.reducer`, name "Bit Reducer", category Distortion, family Filters and effects. Description: "Lowers the bit depth and the sample rate for digital grit, like a bit crusher."
 
 | | |
 |---|---|
@@ -176,11 +176,11 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 
 | Parameter | Label | Range | Default | Mapping and notes |
 |---|---|---|---|---|
-| `bits` | Bits | 1 to 24 | 8 | Linear, not whole: the step is `q = 2^(1 - bits)`, so a turn of the knob moves smoothly. Description: "How many bits each sample keeps. At 1 bit, anything quieter than half scale is silent." |
+| `bits` | Bits | 1 to 24 | 8 | Linear, not whole: the step is `q = 2^(1 - bits)`, so a turn of the knob moves smoothly. Value text in whole bits: "8 bits". Description: "How many bits each sample keeps. At 1 bit, anything quieter than half scale is silent." |
 | `rate` | Rate | 20 Hz to 96 kHz | 8 kHz | Logarithmic. At or above the sample rate, every sample is taken |
 | `jitter` | Jitter | 0 to 100% | 0% | Linear |
-| `dither` | Dither | 0 Off, 1 On | Off | Toggle |
-| `smooth` | Smooth | 0 Off, 1 On | Off | Toggle |
+| `dither` | Dither | 0 Off, 1 On | Off | Toggle. Description: "Adds steady noise so rounding does not follow the signal. Silent input then gives hiss." |
+| `smooth` | Smooth | 0 Off, 1 On | Off | Toggle. Description: "Softens the steps of the hold." |
 | `mix` | Mix | 0 to 1 | 1 | Linear blend |
 | `output` | Output | -24 to 24 dB | 0 dB | |
 
@@ -194,8 +194,8 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 19. **Bits round to the nearest step.** `y = q × round(x / q)`. Silence stays silence. Values beyond ±1 are rounded too and not clipped. At 1 bit, `q` is 1, so the levels are -1, 0, and 1, and anything quieter than half scale is silent. *Why round, not floor:* rounding has a step at 0, so silence gives 0 and a quiet signal does not gain an offset. *Why no clip:* cables are never clipped; a Shaper before it clips when that is wanted.
 20. **Jitter moves each hold's length.** At each taken sample, the jitter factor for the next hold is drawn once: the hold length is drawn uniform from `1 - 0.5 × jitter` to `1 + 0.5 × jitter` times the nominal length, so `k = 1 / (1 + 0.5 × jitter × r)`, with `r` uniform from -1 to 1. At 100% a hold lasts between half and one and a half times its nominal length, and the mean rate holds.
 21. **Dither adds triangular noise before rounding,** the sum of two uniform values from `-q/2` to `q/2`, drawn once per taken sample, so a hold stays flat. *Why:* it turns the distortion of rounding into a steady noise that does not follow the signal. With it on, silence comes out as noise at the step size.
-22. **Jitter and dither have seeds that mix in the channel and the voice,** as Noise does ([stereo, rule 15](stereo.md#rules)). There is no Seed parameter, as the catalogue gives no Seed trait. *Why:* the same noise on both sides is mono in disguise. With jitter on, the holds of the two sides fall at different times, which widens the image. Two runs of a patch are still identical.
-23. **Smooth puts a low-pass after the hold.** A 12 dB/octave Butterworth low-pass (`filter::svf`, Q 0.707) at `0.45 × rate`, held between 20 Hz and `0.45 × f_s`. It moves only when the cutoff moves by more than 0.1%. Turning Smooth on or off crossfades the filtered and plain signals over 10 ms. Turning Dither on or off switches at once: the noise it adds or takes away is at most one step. *Why:* it removes the steps of the hold, so the sound is duller and closer to an early sampler's.
+22. **Jitter and dither have seeds that mix in the channel and the voice,** as Noise does ([stereo, rule 15](stereo.md#rules)). There is no Seed parameter, as the catalogue gives no Seed trait. *Why:* the same noise on both sides is mono in disguise. With jitter on, the holds of the two sides fall at different times, which widens the image. Two runs of a patch are still identical. The seed is set as Noise sets its own: the stream restarts when `ctx.voice()` or `ctx.channel()` first differs from the one it was seeded for.
+23. **Smooth puts a low-pass after the hold.** A 12 dB/octave Butterworth low-pass (`filter::svf`, Q 0.707) at `0.45 × rate`, held between 20 Hz and `0.45 × f_s`. It follows the nominal rate, not each hold's jittered one, so its settings do not jump at every hold. It runs while Smooth is off, so turning it on fades from a live state. It moves only when the cutoff moves by more than 0.1%. Turning Smooth on or off crossfades the filtered and plain signals over 10 ms. Turning Dither on or off switches at once: the noise it adds or takes away is at most one step. *Why:* it removes the steps of the hold, so the sound is duller and closer to an early sampler's.
 24. **The folded images are the sound,** so no anti-aliasing is used ([rule 7](#aliasing)).
 25. **`reset` sets the phase to 1, so the next frame is taken,** restarts both random streams from their seeds, and clears the filter and the crossfade.
 26. **Spoken line:** "Bit Reducer. 8 bits at 8 kHz, jitter 0%, mix 100%." With Dither or Smooth on, it names them before the mix: "Bit Reducer. 8 bits at 8 kHz, jitter 0%, dither, smooth, mix 100%." The face is "none yet": it takes the Time trace archetype, with the stepped output over the input. The tile's description carries the line after its neighbours.
@@ -219,7 +219,7 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 
 ## Ring Modulator (MT-SHAPE-03)
 
-`loom.shape.ring`, name "Ring Modulator", category Effects, family Filters and effects. Description: "Multiplies the input by a second signal, from tremolo to metallic ring tones."
+`loom.fx.ring`, name "Ring Modulator", category Effects, family Filters and effects. Description: "Multiplies the input by a second signal, from tremolo to metallic ring tones."
 
 | | |
 |---|---|
@@ -231,7 +231,7 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 | Parameter | Label | Range | Default | Mapping and notes |
 |---|---|---|---|---|
 | `mix` | Mix | 0 to 1 | 1 | Linear. 0 is the input alone, 0.5 amplitude modulation, 1 ring modulation. Value text: "Dry" at 0, "AM" from 0.48 to 0.52, "Ring" at 1, and "70% ring" between. A double-click resets it to 1 |
-| `frequency` | Frequency | 0.1 Hz to 20 kHz | 100 Hz | Logarithmic. The own sine's frequency. Description: "The frequency of the module's own sine. Not used while a cable is in Modulator." Shown always ([rule 31](#ring-modulator-rules)) |
+| `frequency` | Frequency | 0.1 Hz to 20 kHz | 100 Hz | Logarithmic. The own sine's frequency. Description: "The frequency of the module's own sine." Shown always ([rule 31](#ring-modulator-rules)) |
 
 ### Ring Modulator rules
 
@@ -243,14 +243,15 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 28. **`mod` is a switched input** (ADR-0043, rule 3). When nothing reaches it, `m` is the module's own sine, `oscillator::sine` of a `phase::Phasor` in `f64` that grows by `frequency / f_s` each frame. The module asks `io.uses_default` on `mod`, as Dynamics does for its sidechain, so a voice past a narrower bundle also gets the own sine. When a cable reaches it, the cable is `m`.
     - **The switch fades over 5 ms in the module.** When `uses_default` changes, `m` moves in a straight line from the old source to the new one over 5 ms, with both running. The own sine keeps running while a cable is in, so it is ready. *Why its own fade:* the engine's fade on a cable change ([live patching, rule 9](live-patching.md#rules)) moves the input's value from the cable to the port's default, 0. The module would then step from that ramp to the own sine.
     - **The first call after `new` and `reset`** takes its source with no fade, so a patch that loads with a cable in `mod` does not fade in from the own sine. Live patching has no fade on the first schedule either.
-    - **The words:** the inspector and the hover say "Not connected, plays its own sine." for `mod`, and Frequency's description says it is not used while a cable is in Modulator. `ParamSpec::unplugged` is keyed by a mode's choices (ADR-0066), and this module has no mode, so a descriptor change lets an input with no mode declare what it plays unplugged and which parameters a cable leaves unused. `ModuleDescriptor::unplugged_text` reads it before falling back to "reads 0".
+    - **The words:** unplugged, the inspector and the hover say "Not connected, plays its own sine." for `mod`. With a cable they say "Connected, replaces the own sine.", and Frequency says "Not used while a modulator cable is connected", the sentence other modules' unused controls already give.
+    - **The descriptor change:** `ParamSpec::unplugged` is keyed by a mode's choices (ADR-0066), and the registry refuses it on a parameter with no choice names. This module has no mode. So an input's `PortSpec` gains its own optional declaration: what the input plays unplugged ("plays its own sine"), what a cable does ("replaces the own sine"), and which parameters a cable leaves unused (`frequency`). `unplugged_text`, `cabled_text`, and `cable_unused_text` read it before the mode's, and the registry checks that every name it lists exists and that no input declares both.
     - The registry-wide normals test lists `mod` with its reason, and [Normals](../learn/normals.md), "Inputs that switch", lists it. *Why:* the catalogue asks for a ring modulator that works with one cable, and a slow sine on it is tremolo. *Why not an own-phase `phase` input:* the registry refuses `PortDefault::OwnPhase` on any input that is not a phase, and nothing else here reads a phase. A cable from an oscillator is the way to follow a note.
 29. **The own sine's phase starts at 0** at `new` and `reset`, in each copy. So two runs are identical. A voice's copy does not restart on a note: it runs freely, as an oscillator does.
 30. **No output knob.** With the own sine the output is never louder than the input.
-31. **`frequency` stays shown with a cable in `mod`.** A panel cannot hide a control by a cable's presence (ADR-0030 hides only by a mode). Its description and the unplugged words say it is not used.
+31. **`frequency` stays shown with a cable in `mod`.** A panel cannot hide a control by a cable's presence (ADR-0030 hides only by a mode). The inspector, the hover, and the spoken line say it is not used.
 32. **Bound:** `|out| ≤ |in| × (|1 - mix| + mix × |m|)`. With the own sine it is at most `|in|`.
 33. **No anti-aliasing.** A product of two signals has the sum of their frequencies. If `f_in + f_mod` passes `f_s / 2`, it folds back. With the own sine at 1 kHz at 48 kHz, only input content above 23 kHz folds. *Why:* the fix is oversampling, which waits for #538 ([rule 1](#rules-for-all-four)).
-34. **Spoken line:** "Ring Modulator, ring. Own sine 100 Hz." The first word after the name is the mix's value text in lower case: "dry", "AM", "ring", or "70% ring". With a cable in `mod`: "Ring Modulator, AM. Modulated by a cable." The face is "none yet": it takes the Time trace archetype, as Multiply does. The tile's description carries the line after its neighbours.
+34. **Spoken line:** "Ring Modulator, ring mix. Own sine 100 Hz." The words after the name are the mix's value text in lower case, then "mix": "AM mix", "ring mix", or "70% ring mix". At mix 0 the line is "Ring Modulator, dry mix.", with no own sine, which is not heard there. With a cable in `mod`: "Ring Modulator, AM mix. Modulated by a cable. Frequency not used." The face is "none yet": it takes the Time trace archetype, as Multiply does. The tile's description carries the line after its neighbours.
 
 ### Ring Modulator panel
 
@@ -266,7 +267,7 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 
 ## Drive (MT-FX-14)
 
-`loom.fx.drive`, name "Drive", category Distortion, family Filters and effects. Description: "A finished overdrive, distortion, or saturation, chosen by one Mode list."
+`loom.distort.drive`, name "Drive", category Distortion, family Filters and effects. Description: "A finished overdrive, distortion, or saturation, chosen by one Mode list."
 
 A filter before, a curve, filters after, and level match, set by one Mode list. It is a module of its own that reuses the Shaper's curves, method, and DC blocker from `loom-dsp`. Its structure, low-order filters around a static curve, is the usual one for a drive (Yeh, Abel, and Smith 2007, sections 1 and 6).
 
@@ -294,11 +295,11 @@ For each sample:
 1. **Low cut:** `filter::eq::Section`, a low cut at `lowcut`, Q 0.707.
 2. **Before the curve:** the mode's filter before, if it has one.
 3. **Drive:** `u = g × v + b`, where `v` is the filtered input, `g` the drive gain, and `b` the mode's bias.
-4. **Curve:** `w = f(u) - f(b)`, by the method ([rule 7](#aliasing)).
-5. **DC blocker:** the Shaper's, at 5 Hz.
-6. **After the curve:** the mode's filters after, in the order listed.
-7. **Tone:** the shared Tone.
-8. **Match:** times `m` from the mode's row, or 1 with `match` off.
+4. **Curve:** `w = A_f(u) - A_f(b)`, as the Shaper's step 2. With the mode's bias still, `A_f(b)` is `f(b)`.
+5. **Match:** times `m` from the mode's row, which moves to 1 with `match` off. During a mode change each chain has its own `m`.
+6. **DC blocker:** the Shaper's, at 5 Hz.
+7. **After the curve:** the mode's filters after, in the order listed.
+8. **Tone:** the shared Tone.
 9. **Out:** `out = output × ((1 - mix) × in + mix × wet)`.
 
 ### Modes
@@ -316,10 +317,10 @@ Gentle to harsh. Each mode is a curve, a bias, the most drive, and a fixed voici
 
 ### Drive rules
 
-35. **A bias leaves no DC.** Step 4 subtracts `f(b)`, so silence in gives exact zeros out in every mode. The DC blocker removes the DC that an off-centre curve makes from a signal. *Why a bias in Warm, Tube, and Fuzz:* an off-centre curve clips one side of the wave first, which adds even harmonics. *What it leaves out:* a real tube's bias moves under load. A fixed bias is a simplification and fine for a voicing name.
+35. **A bias leaves no DC.** Step 4 subtracts the method's result for the bias, so silence in gives exact zeros out in every mode, the first frame after `reset` included. The DC blocker removes the DC that an off-centre curve makes from a signal. *Why a bias in Warm, Tube, and Fuzz:* an off-centre curve clips one side of the wave first, which adds even harmonics. *What it leaves out:* a real tube's bias moves under load. A fixed bias is a simplification and fine for a voicing name.
 36. **Tape's cut shelf is the exact inverse of its boost:** the same shelf with the opposite gain. *Why:* treble is raised before the curve and lowered after it by the same amount, so loud treble saturates first, and a quiet signal passes flat. This is the idea of pre-emphasis.
-37. **A change of mode is a crossfade over 10 ms.** Both whole chains, steps 1 to 6, run during the fade, linear as the Shaper's is ([rule 11](#shaper-rules)). The incoming chain's filters start from rest, and its memory starts at its own first `u`. A change during a fade waits, then fades to the latest mode.
-38. **Match has a row per mode,** built as the Shaper's ([rule 12](#shaper-rules)) at the mode's bias, range, and curve, with `f(b)` subtracted, and with the gain of Low cut at its default and the filter before at 1 kHz counted in `g`. The filters after are not counted, so a dark mode is a little quieter. The research snapshot (finding 8) keeps a 1 kHz sine at -6 dBFS within 0.51 dB in every mode at the defaults.
+37. **A change of mode is a crossfade over 10 ms.** Low cut, step 1, is the same in every mode, so the chains share it. Steps 2 to 7 run for each chain during the fade, each with its own `m`, and the fade is linear, as the Shaper's is ([rule 11](#shaper-rules)). The incoming chain's filters start from rest, and its memories start at their own first inputs. A change back turns the fade around, and a change to a third mode waits, then fades to the latest mode.
+38. **Match has a row per mode,** in the Shaper's table file, built as the Shaper's rows ([rule 12](#shaper-rules)) at the mode's bias, range, and curve, with `f(b)` subtracted, and with the gain of Low cut at its default and the filter before at 1 kHz counted in `g`. The filters after are not counted, so a dark mode is a little quieter. The research snapshot (finding 8) keeps a 1 kHz sine at -6 dBFS within 0.51 dB in every mode at the defaults.
 39. **Bound:** every mode's curve gives `|f| ≤ 1`, and its bias at most `|f(b)| ≤ 0.3`, so `|w| ≤ 1.3`. Then as the Shaper's ([rule 15](#shaper-rules)), times the filters after, whose impulse responses sum to at most 1.2 in absolute value. So `|wet| ≤ 125`.
 40. **Spoken line:** "Drive, Overdrive. Drive +12 dB, low cut 30 Hz, mix 100%." With Match off it ends ", match off". The face is "none yet": it takes the Transfer curve archetype, as the Shaper does. The tile's description carries the line after its neighbours.
 
@@ -357,11 +358,11 @@ The answers to the [checklist for a new module](visual-system.md#checklist-for-a
 ## Help pages and explainers
 
 - **Help pages:** one for each module in `docs/modules/`, from `mise run help-pages`, with notes below the marker:
-  - **Shaper:** what each curve sounds like; the full-scale rule for Harmonic; why Match is on by default, where Dynamics' is off; the table of [rule 12](#shaper-rules) at other levels, and that an oscillator straight in comes out 5 to 6 dB quieter; that a high tone through a bright curve at high drive comes out quieter; the treble loss of [rule 7](#aliasing), and that Mix below 1 lessens it; that Fold, Rectify, and the even Harmonics alias heavily above +24 dB on a bright input; and that control signals are shaped with Remap or Math.
+  - **Shaper:** what each curve sounds like; the full-scale rule for Harmonic, and that the bell example sets Drive to 0; why Match is on by default, where Dynamics' is off; the table of [rule 12](#shaper-rules) at other levels, and that an oscillator straight in comes out 5 to 6 dB quieter, about 4 dB at the default drive with Saturate; that a high tone through a bright curve at high drive comes out quieter; the treble loss of [rule 7](#aliasing), and that Mix below 1 lessens it; that Fold, Rectify, and the even Harmonics alias heavily above +24 dB on a bright input; and that control signals are shaped with Remap or Math.
   - **Bit Reducer:** that aliasing is its sound, what Dither and Smooth do, and the 1-bit rule.
   - **Ring Modulator:** the AM point at the middle of Mix, and that a cable in Modulator replaces the own sine.
-  - **Drive:** what each mode sounds like, and that its voicings came from theory and listening.
-- **Example patches:** one per module: a saturated bass (Shaper), a crushed drum loop (Bit Reducer), a bell from a ring-modulated sine (Ring Modulator), and an overdriven lead (Drive).
+  - **Drive:** what each mode sounds like, and that its voicings are starting values from theory, to be tuned by listening.
+- **Example patches:** one per module: a saturated bass, and a bell from a full-scale sine through the Shaper at Harmonic 3 with Drive at 0, as the Goal has it (Shaper); a crushed drum loop (Bit Reducer); a pad with a slow own sine for tremolo and a fast one for a metallic ring (Ring Modulator); and an overdriven lead (Drive).
 - **Explainer, "Distortion and aliasing"** (`docs/learn/distortion-and-aliasing.md`, not written yet): why a curve makes harmonics, odd and even harmonics and symmetry, why harmonics above half the sample rate fold back, the antiderivative method and oversampling with this spec's numbers, Chebyshev curves, and bit and rate reduction with dither.
 - **Explainer, "Ring and amplitude modulation"** (`docs/learn/ring-modulation.md`, not written yet): sum and difference frequencies, why ring modulation removes the input's own pitch, and how amplitude modulation keeps it.
 - Both are linked from this spec's header and from the code.
@@ -378,11 +379,11 @@ The questions raised while this spec was drafted, and what was decided.
 | The drive range | 0 to 1, unitless for the role, +36 dB on the Shaper, with value text in dB. |
 | Match | Static, from a checked-in table, on by default, at -6 dBFS, with the promise of [rule 12](#shaper-rules). |
 | Harmonic | Drive stays live in Harmonic; the description and the preview show why one clean harmonic needs Drive at 0. |
-| Drawn | Built after #281, as the eighth curve, with its slot declared then. #281 is asked for a bend whose integral has a closed form. |
+| Drawn | Not built yet: waits for #281. It is the eighth curve, with its slot. #281 is asked for a bend whose integral has a closed form. |
 | Bit Reducer | Smooth is an on and off toggle; the output is not clipped; jitter and dither seeds mix in the channel and the voice. |
 | Faces | None yet; the archetypes of [the checklist](#the-new-module-checklist). |
 | Ring Modulator | `mod` is switched, with its own fade and words; the control is `mix`, filling the Effect role; no `phase` input. |
-| Names and category | The IDs and names of this spec; a new category, Distortion, for the Shaper, the Bit Reducer, and Drive; the Ring Modulator in Effects. |
+| Names and category | The names of this spec; a new category, Distortion, for the Shaper, the Bit Reducer, and Drive; the Ring Modulator in Effects. IDs follow the category: `loom.distort.shaper`, `loom.distort.reducer`, `loom.distort.drive`, and `loom.fx.ring`. |
 | Drive's modes | Six modes, gentle to harsh, as starting values to be tuned by listening. |
 | Docs | Two explainers, and the simulation as a dated research snapshot with its script. |
 | Panels | The grids and siblings of each panel table; no preview on the Bit Reducer; an 8-wide Curve list. |
@@ -394,32 +395,33 @@ The questions raised while this spec was drafted, and what was decided.
 - [ ] Each module registers in `ALL`, passes `panels_follow_the_spec`, `parameters_in_hz_and_seconds_are_logarithmic`, and the named-choice test, fills its roles, and builds for `wasm32-unknown-unknown`. (test)
 - [ ] Each panel matches its table: every widget at its place and size, and the rows that close up land where the spec says. (registry test on the descriptor)
 - [ ] Every curve name, mode name, and value text fits its widget without a cut word, at the widest values. (test)
+- [ ] Value text: Drive in dB on the Shaper and in each Drive mode, Tone's "Dark", "Flat", and "Thin", Bits in whole bits, and the Ring Modulator's Mix as "Dry", "AM", "Ring", and "70% ring". (unit test)
 - [ ] Each spoken line matches its sentence exactly, in each variant this spec gives. The shape preview is not in the accessibility tree, and each tile's description holds its spoken line after its neighbours. (unit test)
 - [ ] A parameter hidden in a mode is still listed in the inspector with its reason. (unit test)
 - [ ] One reference render per curve and per mode, and one for each of the Bit Reducer and the Ring Modulator, identical at block sizes 1, 77, and 512. (test)
 - [ ] `tests/no_alloc.rs`: every module, while every parameter changes, allocates nothing. (test)
 - [ ] `param_glide`, `copy_state_from`, and the normals tests pass for each module. (test)
 - [ ] The Delay's reference renders are bit-identical after Tone and the curves move into `loom-dsp`, or the rewritten ones are listed in the pull request. (test)
-- [ ] Silence: zeros in give exact zeros out from the Shaper for every curve at every bias, from Drive in every mode, from the Bit Reducer with dither off, and from the Ring Modulator. (unit test)
+- [ ] Silence: zeros in give exact zeros out from the Shaper for every curve at every bias, including a bias swept, or assigned to a 1 kHz sine, and the first frame after `reset`; from Drive in every mode, the first frame after `reset` included; from the Bit Reducer with dither off; and from the Ring Modulator. (unit test)
 - [ ] For each build pull request, the module's sheet and its sibling's sheet are drawn at the head sent for review and judged in the picture review ([module view](../dev/module-view.md)). (check)
 - [ ] A help page for each, the catalogue status, and the example patches. (checks)
 
 **The curves and the method**
 
 - [ ] `F' = f`: by central differences with a step of 1e-6 in `f64`, at 1000 points from -8 to 8 that are at least two steps from any corner, within 1e-6 for every curve and every `harmonic`. (unit test)
-- [ ] Corners: for input pairs either side of every corner, with gaps from 1e-4 to 1, `(F(b) - F(a)) / (b - a)` lies within the range of `f` on `[a, b]`, within 1e-9. (unit test)
+- [ ] Corners: for input pairs either side of every corner, Fold's from -63 to 63, with gaps from 1e-4 to 1, `(F(b) - F(a)) / (b - a)` lies within the range of `f` on `[a, b]`, within 1e-9. (unit test)
 - [ ] Slow input: a 20 Hz sine at amplitude 0.5 and +12 dB, through the method, is within 1e-3 of `f` at the midpoint of the two inputs for every curve, and within 2e-3 for Harmonic 7 and 8. (unit test)
-- [ ] Less aliasing: with sines at 1 kHz and 5 kHz, amplitude 0.5, at 48 kHz, the folded-back power is at least 4.5 dB below the plain curve's for Saturate at +24 dB and for Soft clip, Hard clip, and Fold at +12 dB. (unit test)
-- [ ] Harmonic: a cosine at amplitude 1, Drive 0, at 100 Hz and 48 kHz, gives its `n`th harmonic with every other component at least 60 dB down, DC aside, for `n` from 2 to 8. The test notes the margin: the worst is about 73 dB, for T8. (unit test)
+- [ ] Less aliasing: with sines at 1 kHz and 5 kHz, amplitude 0.5, at 48 kHz, the folded-back power is at least 4.5 dB below the plain curve's for Saturate at +24 dB and for Soft clip, Hard clip, and Fold at +12 dB. The test notes the margin: the least is 5.0 dB, Saturate at +24 dB with a 1 kHz sine. (unit test)
+- [ ] Harmonic: a cosine at amplitude 1, Drive 0, at 100 Hz and 48 kHz, measured after 1 s, gives its `n`th harmonic with every other component at least 60 dB down, DC aside, for `n` from 2 to 8. The test notes the margin: the worst is about 73 dB, for T8. (unit test)
 - [ ] Bounded: full-scale noise for 10 s at drive 1, `output` +24 dB, every curve and mode; and an input of 1e15 held while the drive sweeps from 0 to 1: every sample is finite, and `w` and `wet` are within the bounds of rules 15 and 39. (unit test)
 
 **Shaper and Drive**
 
-- [ ] Curve changes: `harmonic` stepped every 10 ms, and every 64 frames, under a sine; and `curve` and `mode` changed while a sine plays. Every output stays within the bounds, and no step is larger than the larger step of the two curves alone, plus 1/480 of the largest difference between their outputs. (unit test)
-- [ ] Match: with `match` on, a sine at -6 dBFS keeps its RMS level over the whole drive range, at 100 Hz within 0.5 dB for Saturate, Soft clip, Hard clip, Fold, Rectify, and Half rectify and within 2 dB for every Harmonic, and at 1 kHz within 0.5 dB for Saturate, Soft clip, Hard clip, and Half rectify. For Drive at the defaults (Low cut 30 Hz, Tone 0), a 1 kHz sine at -6 dBFS keeps it within 1 dB in every mode. (unit test)
-- [ ] The match table is current: generating it again gives the checked-in data. (test)
-- [ ] Turning Match on or off while a sine plays moves the gain by at most 1/90 of the change in any frame: `Smoothed` over 10 ms first moves about 1/96 of it. (unit test)
-- [ ] The Shaper's defaults: a -6 dBFS sine at 1 kHz keeps its level within 0.5 dB and gains a third harmonic above -60 dB. (unit test)
+- [ ] Curve changes, at 48 kHz, with Match on and measured at `out`: `harmonic` stepped every 10 ms, and every 64 frames, under a sine; `curve` and `mode` changed while a sine plays; and among the cases Saturate to Rectify at drive 1, and Harmonic 3 to 4 at drive 1. Every output stays within the bounds, and no step is larger than the larger step of the two curves alone, each with its own match, plus 1/480 of the largest difference between their outputs. (unit test)
+- [ ] Match: with `match` on, a sine at -6 dBFS, measured after 1 s, keeps its RMS level over the whole drive range, at 100 Hz within 0.5 dB for Saturate, Soft clip, Hard clip, Fold, Rectify, and Half rectify and within 2 dB for every Harmonic, and at 1 kHz within 0.5 dB for Saturate, Soft clip, Hard clip, and Half rectify. For Drive at the defaults (Low cut 30 Hz, Tone 0), a 1 kHz sine at -6 dBFS keeps it within 1 dB in every mode. (unit test)
+- [ ] The match table is current: generating it again gives the checked-in data within 1e-5 dB. (test)
+- [ ] Turning Match on or off while a sine plays, at 48 kHz, moves the gain by at most 1/90 of the change in any frame: `Smoothed` over 10 ms first moves `1 - e^(-5/480)`, about 1/96, of it. (unit test)
+- [ ] The Shaper's defaults: a -6 dBFS sine at 1 kHz, measured after 1 s, keeps its level within 0.5 dB and gains a third harmonic above -60 dB. (unit test)
 - [ ] Tape: a quiet sine through its shelves alone, boost then cut, comes out within 1e-5 of the input. (unit test)
 
 **Bit Reducer**
@@ -433,8 +435,8 @@ The questions raised while this spec was drafted, and what was decided.
 
 - [ ] With sines at 300 Hz in and 1 kHz on `mod`: mix 1 gives 700 Hz and 1.3 kHz with every other component at least 80 dB down; mix 0.5 gives 300 Hz at -6 dB and the sidebands at -12 dB, within 0.1 dB; mix 0 gives the input exactly. (unit test)
 - [ ] With only `in` patched, the module makes sound: `m` is the own sine. A voice past a narrower `mod` bundle plays the own sine. (unit test)
-- [ ] Plugging and pulling a cable on `mod` while a note plays gives no step larger than the product's own largest step. A patch that loads with a cable in `mod` starts with no fade. (unit test)
-- [ ] The inspector says "Not connected, plays its own sine." for `mod`, and that Frequency is not used while a cable is in Modulator. [Normals](../learn/normals.md) lists `mod` under "Inputs that switch", and the normals test lists it with its reason. (test and check)
+- [ ] Plugging and pulling a cable on `mod` while a note plays, at 48 kHz, gives no step larger than the larger of the two products' own largest steps, plus 1/240 of the largest difference between the two products. A patch that loads with a cable in `mod` starts with no fade. (unit test)
+- [ ] The inspector says "Not connected, plays its own sine." for an unplugged `mod`, "Connected, replaces the own sine." with a cable, and "Not used while a modulator cable is connected" for Frequency then. The registry refuses a port declaration that names a parameter the module lacks. [Normals](../learn/normals.md) lists `mod` under "Inputs that switch", and the normals test lists it with its reason. (test and check)
 
 ## Out of scope
 
