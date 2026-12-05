@@ -429,6 +429,35 @@ fn tapes_loss_with_its_average_is_6_db_down_at_6_khz() {
     }
 }
 
+/// At 8 kHz the loss's cutoff is held at 0.45 f_s and its damping at
+/// `sqrt(2)`, so one pass of Tape has no peak: from 200 Hz up, each level is
+/// at most the one below it, and none is above 0 dB (rule 20). With the full
+/// make-up the Q was 3.2, and 3.6 kHz came out 2.2 dB above 3.24 kHz.
+#[test]
+fn tapes_loss_has_no_peak_at_8_khz() {
+    let rate = 8_000.0_f32;
+    let level = |hz: f32| {
+        let step = core::f32::consts::TAU * hz / rate;
+        let sine = move || Signal::from_fn(move |frame| 0.01 * (frame as f32 * step).sin());
+        let render = both(plain(2.0).sample_rate(rate), sine(), sine())
+            .param("mode", 1.0)
+            .param("wobble", 0.0)
+            .param("time", 0.1)
+            .render();
+        let settled = (0.5 * rate) as usize;
+        20.0 * (rms(&side(&render, 0)[settled..]) / (0.01 / core::f32::consts::SQRT_2)).log10()
+    };
+    let mut last = f32::INFINITY;
+    for hz in [
+        200.0, 500.0, 1_000.0, 2_000.0, 2_500.0, 3_000.0, 3_240.0, 3_400.0, 3_600.0, 3_800.0,
+    ] {
+        let got = level(hz);
+        assert!(got < 0.01, "{hz} Hz: {got} dB");
+        assert!(got < last + 0.02, "{hz} Hz: {got} dB, above the {last} dB below it");
+        last = got;
+    }
+}
+
 /// At 0% diffusion, Diffuse's first echo is one impulse at exactly the
 /// time. At 100% it is smeared: no one sample holds much of its energy.
 #[test]
@@ -547,10 +576,12 @@ fn notes_follow_the_tempo() {
 }
 
 /// Every mode gives the same output at block sizes 1, 77, and 512, while
-/// knobs move.
+/// knobs move and through a change to the next mode, so the blend runs
+/// too (rule 28).
 #[test]
 fn every_mode_is_block_size_invariant() {
     for mode in MODES {
+        let next = (mode + 1.0) % 3.0;
         let burst = Signal::from_fn(|frame| {
             if frame % 7_000 < 600 {
                 (frame as f32 * 0.05).sin() * 0.6
@@ -568,6 +599,7 @@ fn every_mode_is_block_size_invariant() {
             .param("spread", 40.0)
             .param_at(0.3, "time", 0.051)
             .param_at(0.4, "tone", -0.5)
+            .param_at(0.5, "mode", next)
             .param_at(0.6, "change", 1.0)
             .param_at(0.7, "time", 0.13)
             .check_block_sizes();
@@ -608,43 +640,63 @@ fn a_mode_change_keeps_the_echoes() {
     }
 }
 
-/// A mode change, even into Diffuse with a loud signal playing, adds no step
-/// to the echoes: the incoming stage takes the loop's input at its share, so
-/// its cleared all-passes start from silence. A second change while the
+/// A mode change, into or out of Diffuse with a loud signal playing, adds no
+/// step to the echoes: each stage takes the square root of its share on its
+/// input and on its output, so a cleared stage starts from silence and a
+/// ringing one goes out silent. A second change while the
 /// blend runs goes on from the blend's level: back to where it came from
 /// with no step at all, or on to a third mode with only the smaller share's
 /// small step (rule 28).
 #[test]
 fn a_mode_change_mid_blend_does_not_step() {
+    // The sine's own largest step, 0.0045, and the fade's slope across two
+    // colours 1.8 apart.
+    const LEAVING_DIFFUSE: f32 = 0.0045 + 1.8 * core::f32::consts::PI / (2.0 * 1440.0);
     // A slow, loud sine still playing through both changes, where the modes'
     // colours differ by about 0.2, so a step in the written colour stands
     // well above the sine's own steps of 0.0045.
-    let sine = || {
-        Signal::from_fn(|frame| {
-            if frame < 14_400 {
-                let envelope = 0.5 - 0.5 * (frame as f32 * core::f32::consts::TAU / 14_400.0).cos();
-                (frame as f32 * 0.005).sin() * 0.9 * envelope
-            } else {
-                0.0
-            }
-        })
+    let x = |frame: usize| {
+        if frame < 14_400 {
+            let envelope = 0.5 - 0.5 * (frame as f32 * core::f32::consts::TAU / 14_400.0).cos();
+            (frame as f32 * 0.005).sin() * 0.9 * envelope
+        } else {
+            0.0
+        }
+    };
+    let sine = || Signal::from_fn(x);
+    // A third mode drops the stage with the smaller share at once, so the
+    // step is about that share of the input at that frame. The bound adds
+    // the sine's own step and 0.01 for the dropped stage's filters.
+    let third = |at: f64| {
+        let n = ((at - 0.15) * f64::from(RATE)).round() as f32;
+        let level = 0.5 - 0.5 * (core::f32::consts::PI * n / 1440.0).cos();
+        let dropped = if 2.0 * n < 1440.0 { level } else { 1.0 - level };
+        0.0045 + dropped * x((at * f64::from(RATE)) as usize).abs() + 0.01
     };
     let cases = [
         // One change: into Diffuse, and into Tape.
-        (2.0, 2.0, 0.155, 0.005),
-        (1.0, 1.0, 0.155, 0.005),
-        // Back to Clean while the blend to Tape runs.
-        (1.0, 0.0, 0.155, 0.005),
+        (0.0, 2.0, 2.0, 0.155, 0.005),
+        (0.0, 1.0, 1.0, 0.155, 0.005),
+        // Out of Diffuse, whose all-passes still ring when the blend ends.
+        // Diffuse's echo is out of phase with the others' at this sine, so
+        // the 30 ms fade between them adds its own slope: at most their
+        // difference, 1.8, times the raised cosine's steepest step,
+        // pi / (2 x 1440). Without the square roots this stepped by 0.45.
+        (2.0, 0.0, 0.0, 0.155, LEAVING_DIFFUSE),
+        (2.0, 1.0, 1.0, 0.155, LEAVING_DIFFUSE),
+        // Back to Clean while the blend to Tape runs, and to Diffuse.
+        (0.0, 1.0, 0.0, 0.155, 0.005),
+        (0.0, 2.0, 0.0, 0.155, 0.005),
         // On to Diffuse while the blend to Tape runs, early and late in it.
-        (1.0, 2.0, 0.155, 0.02),
-        (1.0, 2.0, 0.17, 0.02),
+        (0.0, 1.0, 2.0, 0.155, third(0.155)),
+        (0.0, 1.0, 2.0, 0.17, third(0.17)),
     ];
-    for (first, second, at, most) in cases {
+    for (start, first, second, at, most) in cases {
         let render = Harness::new(&DELAY)
             .sample_rate(RATE)
             .seconds(0.6)
             .input("in", sine())
-            .param("mode", 0.0)
+            .param("mode", start)
             .param("time", 0.1)
             .param("feedback", 0.0)
             .param("mix", 1.0)
@@ -653,7 +705,7 @@ fn a_mode_change_mid_blend_does_not_step() {
             .render();
         let left = side(&render, 0);
         let worst = left.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0f32, f32::max);
-        assert!(worst < most, "0 to {first} to {second} at {at} s: step {worst}");
+        assert!(worst < most, "{start} to {first} to {second} at {at} s: step {worst}");
     }
 }
 

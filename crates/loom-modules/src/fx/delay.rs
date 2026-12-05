@@ -85,8 +85,14 @@ const TAPE_LOSS_DAMPING: f32 = 2.0;
 /// filter's Q is raised by its inverse, and the two together are 6 dB down
 /// at the cutoff, as a Q of 0.5 alone is (delay-effect.md, rule 20). The
 /// low-pass of a Svf passes `1 / damping` at its cutoff.
+///
+/// The damping is never below `sqrt(2)`, Q 0.707, the most a 12 dB/octave
+/// low-pass takes with no peak. Below 24 kHz the full make-up would need
+/// more, and at 8 and 11.025 kHz, where the cutoff is held at 0.45 f_s, it
+/// would raise the Q to 3.2 and lift the saturation's harmonics near the
+/// cutoff by about 7 dB.
 fn tape_loss_damping(hz: f32, sample_rate: f32) -> f32 {
-    TAPE_LOSS_DAMPING * (core::f32::consts::PI * hz / sample_rate).cos()
+    (TAPE_LOSS_DAMPING * (core::f32::consts::PI * hz / sample_rate).cos()).max(core::f32::consts::SQRT_2)
 }
 /// Tape's high-pass, Hz.
 const TAPE_RUMBLE_HZ: f32 = 40.0;
@@ -426,7 +432,9 @@ fn spoken_line(read: &PanelRead<'_>) -> String {
     let echoes = if shown <= 0.0 {
         "1 echo".to_string()
     } else if shown >= 100.0 {
-        let holds = mode as u32 != TAPE && params[Delay::TONE] == 0.0;
+        // They hold only at exactly 100%, as Tone is "Flat" only at exactly
+        // 0: at 99.6% the figure says 100, but the repeats still fade.
+        let holds = feedback == 100.0 && mode as u32 != TAPE && params[Delay::TONE] == 0.0;
         if holds { "repeats hold" } else { "repeats fade slowly" }.to_string()
     } else {
         // Counting the first echo as k = 0, echo k is at share^k, above -60 dB
@@ -907,13 +915,17 @@ impl Module for Delay {
                 }
                 let pre = input[s] + back;
                 let (side, memory) = (&mut self.sides[s], &mut self.memory[s]);
-                // During a blend each stage takes the loop's input at its own
-                // share, so a cleared stage starts from silence, never at full
-                // level, and a blend that turns or goes on has no step.
+                // During a blend each stage takes the square root of its share
+                // on its input and again on its output (rule 28). A cleared
+                // stage so starts from silence, never at full level; a stage
+                // going out is silent on its last frame, ringing or not; and a
+                // blend that turns or goes on has no step. A linear stage
+                // passes its share in all, so Clean stays exact.
                 let coloured = match fading {
                     Some((from, _, _, level)) => {
-                        Self::colour(colour, side, memory, mode, level * pre, &frame)
-                            + Self::colour(colour, side, memory, from, (1.0 - level) * pre, &frame)
+                        let (into, out_of) = (level.sqrt(), (1.0 - level).sqrt());
+                        into * Self::colour(colour, side, memory, mode, into * pre, &frame)
+                            + out_of * Self::colour(colour, side, memory, from, out_of * pre, &frame)
                     }
                     None => Self::colour(colour, side, memory, mode, pre, &frame),
                 };

@@ -202,6 +202,10 @@ fn the_spoken_line_says_what_the_echoes_do() {
     assert!(spoken_line(&read(&[0.3, 0.0], &tiny)).ends_with("Feedback 0%, 1 echo."));
     let nearly = params(&[(Delay::MODE, 1.0), (Delay::FEEDBACK, 99.6)]);
     assert!(spoken_line(&read(&[0.3, 0.0], &nearly)).ends_with("Feedback 100%, repeats fade slowly."));
+    // Clean at 99.6% with Tone flat fades too, by 0.035 dB a pass: only
+    // exactly 100% holds.
+    let clean = params(&[(Delay::FEEDBACK, 99.6), (Delay::TONE, 0.0)]);
+    assert!(spoken_line(&read(&[0.3, 0.0], &clean)).ends_with("Feedback 100%, repeats fade slowly."));
 }
 
 /// In Notes at 20 BPM, "1 bar" is 12 s, so it is held at 8 s with `held` 1;
