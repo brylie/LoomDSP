@@ -1093,7 +1093,9 @@ impl ControlGeometry {
                         lines.extend(live_line(plot, live, style));
                     }
                     // A note is text only: its caption is the whole widget.
-                    WidgetViewKind::Note { .. } => {}
+                    // A step grid's cells are in a buffer of their own
+                    // (`data_view.rs`).
+                    WidgetViewKind::Note { .. } | WidgetViewKind::Grid(_) => {}
                     WidgetViewKind::Face(face) => {
                         let value = values.get(module.id, index).and_then(|v| v.face.as_ref());
                         let bands: Vec<[f32; 2]> = face
@@ -1554,7 +1556,8 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
         | WidgetViewKind::Spectrum
         | WidgetViewKind::XyScope
         | WidgetViewKind::Shape { .. }
-        | WidgetViewKind::Note { .. } => (rect.expand(plain.gap), plain.radius),
+        | WidgetViewKind::Note { .. }
+        | WidgetViewKind::Grid(_) => (rect.expand(plain.gap), plain.radius),
         // Inside its own area, so it never covers a port row or a control
         // (module-faces.md, A face as a focus stop). The overlay keeps the
         // inset in screen pixels.

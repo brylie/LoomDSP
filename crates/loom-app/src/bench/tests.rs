@@ -14,6 +14,7 @@ fn a_line_is_key_value_pairs() {
             overlay_uploads: 0,
             trace_builds: 3,
             trace_uploads: 3,
+            data_builds: 1,
             text_uploads: 4,
             glyph_rasters: 50,
             glyph_skips: 0,

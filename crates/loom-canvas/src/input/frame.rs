@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::controls::{ControlGeometry, PanelValues};
+use crate::data_view::{DataGeometry, Pictures};
 use crate::gpu::{BuildKey, CanvasFrame, Geometry};
 use crate::trace::TraceGeometry;
 use loom_ui::paint::{ListPainter, PaintList, Typesetter};
@@ -17,6 +18,9 @@ pub struct FrameCache {
     geometry: RefCell<Option<Arc<Geometry>>>,
     controls: RefCell<Option<Arc<ControlGeometry>>>,
     traces: RefCell<Option<Arc<TraceGeometry>>>,
+    /// The step grids' cells, and each grid's last picture.
+    data: RefCell<Option<Arc<DataGeometry>>>,
+    pictures: Pictures,
     lines: LinesCache,
     /// The units the last frame built: the instances and segments it
     /// rebuilt, not those it kept from an earlier frame, for the frame
@@ -112,6 +116,24 @@ impl CanvasInput {
             }
         });
 
+        // Step grids: built from their data, apart from the controls, so a
+        // knob turn rebuilds no grid and a new pattern rebuilds no control.
+        let data = model.data.filter(|_| any).map(|views| {
+            let key = BuildKey::new(model.scene.generation(), views.generation(), steps, model.style_key);
+            let mut kept = cache.data.borrow_mut();
+            match kept.as_ref() {
+                Some(d) if d.key == key => d.clone(),
+                _ => {
+                    let mut geometry = DataGeometry::build(model.scene, views, steps, model.styled(), &cache.pictures);
+                    geometry.key = key;
+                    let geometry = Arc::new(geometry);
+                    built += geometry.shapes.len();
+                    *kept = Some(geometry.clone());
+                    geometry
+                }
+            }
+        });
+
         // A title too small to draw leaves a bar in its place, but on the
         // focused tile, which draws at Full.
         let titles = camera.zoom < DARK.detail_zooms().title;
@@ -125,6 +147,7 @@ impl CanvasInput {
             geometry,
             controls,
             traces,
+            data,
             overlay,
             bars,
             camera,

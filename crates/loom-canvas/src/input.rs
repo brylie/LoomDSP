@@ -129,6 +129,8 @@ pub struct CanvasModel<'a> {
     focused_port: Option<PortRef>,
     pub(crate) values: Option<&'a PanelValues>,
     pub(crate) traces: Option<&'a ScopeTraces>,
+    /// What the step grids show (`data_view.rs`).
+    pub(crate) data: Option<&'a crate::DataViews>,
     /// The newest pictures of the moving faces, as the app hands them
     /// over: a store apart from `traces`, whose changes move no key, so a
     /// picture the frame budget holds back costs no rebuild (`budget.rs`).
@@ -213,6 +215,8 @@ pub struct DrawKey {
     focused_port: Option<PortRef>,
     values: Option<u64>,
     traces: Option<u64>,
+    /// What the step grids show.
+    data: Option<u64>,
     /// The faces' live words and marks, read only while motion is reduced,
     /// when each comes as the app steps it. Otherwise the frame budget's
     /// tick asks for the frame that draws them, so they draw on the shared
@@ -504,6 +508,7 @@ impl<'a> CanvasModel<'a> {
             focused_port: None,
             values: None,
             traces: None,
+            data: None,
             newest: None,
             activity: Vec::new(),
             style: &loom_style::DARK,
@@ -551,6 +556,7 @@ impl<'a> CanvasModel<'a> {
             focused_port,
             values,
             traces,
+            data,
             // A new picture there is drawn only from the frame budget's
             // tick, which asks for its own frame.
             newest: _,
@@ -592,6 +598,7 @@ impl<'a> CanvasModel<'a> {
             focused_port: *focused_port,
             values: values.map(PanelValues::generation),
             traces: traces.map(ScopeTraces::generation),
+            data: data.map(crate::DataViews::generation),
             marks: values.filter(|_| *reduced_motion).map(PanelValues::marks_generation),
             activity: activity.clone(),
             style: (*style).clone(),
@@ -800,6 +807,14 @@ impl<'a> CanvasModel<'a> {
     /// trace). They have their own GPU buffer: a new trace uploads only it.
     pub fn traces(mut self, traces: &'a ScopeTraces) -> Self {
         self.traces = Some(traces);
+        self
+    }
+
+    /// Sets what the step grids show (panel-widgets.md, Step grid). Their
+    /// pictures have their own GPU buffer: new data rebuilds only the grid
+    /// that changed, and no control.
+    pub fn data(mut self, data: &'a crate::DataViews) -> Self {
+        self.data = Some(data);
         self
     }
 
@@ -1385,7 +1400,7 @@ pub struct CanvasInput {
     typed_key: u64,
     /// The last list request acted on, `None` before the first.
     list_key: Option<u64>,
-    camera: Camera,
+    pub(crate) camera: Camera,
     /// The canvas size at the last event, for key handling that needs it.
     size: Size,
     framed_key: Option<u64>,

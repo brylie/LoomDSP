@@ -2219,6 +2219,26 @@
             "kind": "spacing"
           }
         }
+      },
+      "cell_inset": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The room between a step grid's cell and its neighbours, on each side (panel-widgets.md, Step grid).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "cell_radius": {
+        "$type": "dimension",
+        "$value": { "value": 2.5, "unit": "px" },
+        "$description": "The corner of a step grid's cell.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
       }
     },
     "clock_mark": {

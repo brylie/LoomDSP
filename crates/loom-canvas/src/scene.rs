@@ -267,6 +267,10 @@ pub enum WidgetViewKind {
     /// A module face (module-faces.md): not a control, but a focus stop,
     /// and its handles are hit targets.
     Face(Box<crate::face::FaceView>),
+    /// A step grid on a pattern slot (panel-widgets.md, Step grid): not a
+    /// control. Its cells are drawn from [`crate::DataViews`], in a buffer
+    /// of their own.
+    Grid(Box<crate::GridView>),
     /// A line of text with no control under it, as an empty slot's note:
     /// its label is the text. Not a control, never focused or hit
     /// (sub-patches.md, Empty slots).
@@ -394,6 +398,7 @@ impl WidgetView {
             WidgetViewKind::Segmented { width, .. } => (*width, 2),
             WidgetViewKind::Note { width } => (*width, 1),
             WidgetViewKind::Face(face) => (face.width, face.height),
+            WidgetViewKind::Grid(grid) => grid.size(),
         }
     }
 
@@ -430,6 +435,7 @@ impl WidgetView {
                     | WidgetViewKind::Shape { .. }
                     | WidgetViewKind::Note { .. }
                     | WidgetViewKind::Face(_)
+                    | WidgetViewKind::Grid(_)
             )
     }
 

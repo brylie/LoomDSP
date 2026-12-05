@@ -656,6 +656,7 @@ fn kind_name(kind: &WidgetViewKind) -> &'static str {
         WidgetViewKind::Shape { .. } => "shape",
         WidgetViewKind::Button => "button",
         WidgetViewKind::Face(_) => "face",
+        WidgetViewKind::Grid(_) => "step_grid",
     }
 }
 

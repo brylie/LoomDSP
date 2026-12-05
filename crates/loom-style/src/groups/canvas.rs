@@ -441,6 +441,11 @@ crate::group! {
         /// How far a fader's modulation bar sits from the centre of its
         /// track: clear of the handle.
         fader_bar_away: Spacing,
+        /// The room between a step grid's cell and its neighbours, on each
+        /// side (panel-widgets.md, Step grid).
+        cell_inset: Spacing,
+        /// The corner of a step grid's cell.
+        cell_radius: Radius,
     }
 }
 
