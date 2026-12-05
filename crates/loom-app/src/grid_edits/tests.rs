@@ -780,7 +780,8 @@ fn a_playing_engine_wakes_a_waiting_pattern() {
 }
 
 /// An idle engine drains at the end of each turn, and the turn retries a
-/// pattern that waited, so it never stays waiting.
+/// pattern that waited, so it never stays waiting: the press's flip is in
+/// before the pointer lets go.
 #[test]
 fn an_idle_engine_takes_a_waiting_pattern_in_the_same_turn() {
     let mut app = crate::tests::app_with_engine(EngineConfig {
@@ -789,11 +790,38 @@ fn an_idle_engine_takes_a_waiting_pattern_in_the_same_turn() {
     });
     let module = app.session.controller.add_module("test.sequence").unwrap();
     assert!(app.commit());
+    press(&mut app, cell(module, GATE, 2), false);
+    // Each turn ends with a drain, so the queue is filled after the press.
     fill_queue(&mut app);
-    click_gate(&mut app, module, 2, false);
+    let flip = GridEdit::Set {
+        lane: GATE,
+        steps: 2..=2,
+        on: true,
+    };
+    let _ = grid_edit(&mut app, module, flip, false);
     assert!(pattern(&app, module).step(GATE, 2).on);
     assert!(!app.session.grid.waiting());
+    release(&mut app, module, false);
     assert!(!busy(&app));
+}
+
+/// Escape on a press that changed nothing sends nothing, so a full queue
+/// leaves nothing waiting and says nothing.
+#[test]
+fn escape_after_no_change_sends_nothing() {
+    let (mut app, module, _tape) = sequence_app(4);
+    fill_queue(&mut app);
+    press(&mut app, cell(module, VALUE, 1), false);
+    let _ = canvas(
+        &mut app,
+        CanvasEvent::GridCancel {
+            module: module.0,
+            widget: GRID,
+        },
+    );
+    assert!(!app.session.grid.waiting());
+    assert!(!busy(&app));
+    assert_eq!(app.session.edits.history.len(), 0);
 }
 
 /// No shipped module has a step grid yet: a grid takes only the pointer
