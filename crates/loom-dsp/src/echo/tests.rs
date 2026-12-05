@@ -24,6 +24,39 @@ fn the_soft_limit_is_exact_below_the_knee_and_bounded_above() {
     }
 }
 
+/// `bend` with the soft limit's knee and ceiling is the soft limit, and with
+/// a lower ceiling it is exact up to its knee, rises the whole way, and never
+/// passes the ceiling.
+#[test]
+fn bend_is_the_soft_limit_for_any_ceiling() {
+    for i in -4000..4000 {
+        let x = i as f32 * 0.001;
+        assert_eq!(bend(x, KNEE, CEILING).to_bits(), soft_limit(x).to_bits());
+    }
+    let mut last = -2.0;
+    for i in -40_000..40_000 {
+        let x = i as f32 * 1e-4;
+        let y = bend(x, 1.0, 1.5);
+        if x.abs() <= 1.0 {
+            assert_eq!(y, x);
+        }
+        assert!(y.abs() <= 1.5 && y >= last, "{x} -> {y}");
+        last = y;
+    }
+    assert_eq!(bend(f32::NAN, 1.0, 1.5), 0.0);
+}
+
+/// The wow and the flutter apart add up to the whole offset.
+#[test]
+fn the_wobble_parts_add_up() {
+    let (mut whole, mut parts) = (Wobble::new(7, 0.25, 48_000.0), Wobble::new(7, 0.25, 48_000.0));
+    for _ in 0..100_000 {
+        let (wow, flutter) = parts.tick_parts();
+        assert_eq!(whole.tick(), wow + flutter);
+        assert!(wow.abs() <= 0.003 && flutter.abs() <= 0.000_05);
+    }
+}
+
 /// A sample that is not finite is written as 0, so it cannot circulate
 /// (delay-effect.md, rule 16).
 #[test]

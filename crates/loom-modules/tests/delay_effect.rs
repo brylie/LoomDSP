@@ -14,7 +14,7 @@ use loom_test::{Harness, Render, Signal};
 const RATE: f32 = 48_000.0;
 
 /// Clean, Tape, and Diffuse, by number.
-const MODES: [f32; 3] = [0.0, 1.0, 2.0];
+const MODES: [f32; 4] = [0.0, 1.0, 2.0, 3.0];
 
 /// A one-sample impulse of `size` at frame 0.
 fn impulse(size: f32) -> Signal {
@@ -174,9 +174,9 @@ fn the_output_is_bounded_at_full_feedback() {
     let theta = 0.3 * core::f32::consts::FRAC_PI_2;
     for mode in MODES {
         // Every buffer sample is at most 2, and 4 taps' levels sum to 2.5.
-        // Clean and Diffuse settle on whole samples; Tape reads between
-        // them, up to 1.25 times (rule 17).
-        let wet = if mode == 1.0 { 6.25 } else { 5.0 };
+        // Clean and Diffuse settle on whole samples; Tape and Analog read
+        // between them as they wobble, up to 1.25 times (rule 17).
+        let wet = if mode == 1.0 || mode == 3.0 { 6.25 } else { 5.0 };
         let render = both(plain(60.0), noise(1), noise(2))
             .param("mode", mode)
             .param("taps", 4.0)
@@ -237,7 +237,14 @@ fn a_tail_falls_as_feedback_predicts() {
         };
         let share = from(3) / from(1);
         let wanted = 0.7_f32.powi(4);
-        let least = if mode == 1.0 { 0.65 } else { 0.95 };
+        // Analog's loop low-pass sits at 1.5 kHz at this time, at the
+        // burst's 1.53 kHz, so each pass about halves its power: about 0.26
+        // of the prediction after two passes.
+        let least = match mode as u32 {
+            1 => 0.65,
+            3 => 0.2,
+            _ => 0.95,
+        };
         assert!(
             (least * wanted..=1.1 * wanted).contains(&share),
             "mode {mode}: third echo {share}"
@@ -515,7 +522,7 @@ fn an_offset_cannot_climb_in_the_loop() {
 fn each_mode_glides_at_its_own_pace() {
     let change = 24_000usize;
     let (from, to) = (0.1_f64, 0.12_f64);
-    for (mode, seconds) in [(0.0_f32, 0.1_f64), (1.0, 0.25)] {
+    for (mode, seconds) in [(0.0_f32, 0.1_f64), (1.0, 0.25), (3.0, 0.1)] {
         let click = || Signal::from_fn(move |frame| if frame == change { 0.5 } else { 0.0 });
         let render = both(plain(1.0), click(), click())
             .param("mode", mode)
@@ -583,7 +590,7 @@ fn notes_follow_the_tempo() {
 #[test]
 fn every_mode_is_block_size_invariant() {
     for mode in MODES {
-        let next = (mode + 1.0) % 3.0;
+        let next = (mode + 1.0) % MODES.len() as f32;
         let burst = Signal::from_fn(|frame| {
             if frame % 7_000 < 600 {
                 (frame as f32 * 0.05).sin() * 0.6
@@ -844,4 +851,127 @@ fn leaving_tape_with_taps_does_not_step() {
     let worst = left.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0f32, f32::max);
     // The sine's own step is 0.0045, and 4 taps' levels sum to 2.5.
     assert!(worst < 2.5 * 0.0045 + 0.005, "step {worst}");
+}
+
+/// The level of one frequency in a signal, by correlation over `signal`,
+/// which should hold whole periods: the amplitude of a sine at `hz`.
+fn level_at(signal: &[f32], hz: f32, rate: f32) -> f32 {
+    let w = core::f64::consts::TAU * f64::from(hz) / f64::from(rate);
+    let (mut re, mut im) = (0.0f64, 0.0f64);
+    for (n, &x) in signal.iter().enumerate() {
+        re += f64::from(x) * (w * n as f64).cos();
+        im += f64::from(x) * (w * n as f64).sin();
+    }
+    (2.0 * (re * re + im * im).sqrt() / signal.len() as f64) as f32
+}
+
+/// One pass of Analog at a quiet level, in dB, at `hz` and `time`.
+fn analog_pass_db(hz: f32, time: f32, rate: f32) -> f32 {
+    let step = core::f32::consts::TAU * hz / rate;
+    let sine = move || Signal::from_fn(move |frame| 0.01 * (frame as f32 * step).sin());
+    let render = both(plain(time as f64 + 1.0).sample_rate(rate), sine(), sine())
+        .param("mode", 3.0)
+        .param("wobble", 0.0)
+        .param("time", time)
+        .render();
+    let start = ((time + 0.5) * rate) as usize;
+    let settled = &side(&render, 0)[start..start + rate as usize / 2];
+    20.0 * (rms(settled) / (0.01 / core::f32::consts::SQRT_2)).log10()
+}
+
+/// Analog's loop low-pass is a 4th-order Butterworth at a third of the
+/// clock, so one pass is 3 dB down there: at 0.1 s the clock is 20.48 kHz
+/// and the cutoff 6.83 kHz; at 1 s it is held at 1.5 kHz. A longer time is
+/// darker (rule 21).
+#[test]
+fn analogs_cutoff_follows_its_clock() {
+    for (time, cutoff) in [(0.1_f32, 4096.0 / 0.6), (1.0, 1_500.0)] {
+        let got = analog_pass_db(cutoff, time, RATE);
+        assert!((got + 3.01).abs() < 0.2, "{time} s at {cutoff} Hz: {got} dB");
+    }
+    let short = analog_pass_db(4_000.0, 0.1, RATE);
+    let long = analog_pass_db(4_000.0, 1.0, RATE);
+    assert!(long < short - 20.0, "4 kHz: {short} dB at 0.1 s, {long} dB at 1 s");
+}
+
+/// At 8 kHz the cutoff is held at 0.45 f_s, and one pass has no peak: from
+/// 1 kHz up each level is at most the one below it, and none is above 0 dB.
+#[test]
+fn analog_has_no_peak_at_8_khz() {
+    let mut last = f32::INFINITY;
+    for hz in [200.0, 500.0, 1_000.0, 2_000.0, 3_000.0, 3_400.0, 3_600.0, 3_800.0] {
+        let got = analog_pass_db(hz, 0.01, 8_000.0);
+        assert!(got < 0.01, "{hz} Hz: {got} dB");
+        // Below 1 kHz the input's DC blocker and the 20 Hz high-pass still
+        // take a few hundredths of a dB, so the level rises there.
+        if hz >= 1_000.0 {
+            assert!(got < last + 0.02, "{hz} Hz: {got} dB, above the {last} dB below it");
+        }
+        last = got;
+    }
+}
+
+/// A full-scale 200 Hz sine's first echo has Analog's 4% distortion, its
+/// harmonics well below the cutoff: within 3.6% to 4.2% (rule 21).
+#[test]
+fn analogs_first_echo_is_four_percent_rough() {
+    let step = core::f32::consts::TAU * 200.0 / RATE;
+    let sine = move || Signal::from_fn(move |frame| (frame as f32 * step).sin());
+    let render = both(plain(1.6), sine(), sine())
+        .param("mode", 3.0)
+        .param("wobble", 0.0)
+        .param("time", 0.375)
+        .render();
+    // 200 periods of 240 frames, from 0.5 s.
+    let echo = &side(&render, 0)[24_000..72_000];
+    let fundamental = level_at(echo, 200.0, RATE);
+    let thd = (2..8)
+        .map(|k| (level_at(echo, 200.0 * k as f32, RATE) / fundamental).powi(2))
+        .sum::<f32>()
+        .sqrt();
+    assert!((0.036..=0.042).contains(&thd), "THD {thd}");
+}
+
+/// The even term makes a little DC on every pass, and the loop's 20 Hz
+/// high-pass takes it out: a held tone with no DC of its own, at 100%
+/// feedback for 10 s, keeps its DC under 0.001 (rule 21).
+#[test]
+fn analog_holds_no_dc_at_full_feedback() {
+    let tone = || {
+        Signal::from_fn(|frame| {
+            if frame < 9_600 {
+                let envelope = 0.5 - 0.5 * (frame as f32 * core::f32::consts::TAU / 9_600.0).cos();
+                (frame as f32 * core::f32::consts::TAU * 300.0 / RATE).sin() * 0.9 * envelope
+            } else {
+                0.0
+            }
+        })
+    };
+    let render = both(plain(10.0), tone(), tone())
+        .param("mode", 3.0)
+        .param("time", 0.1)
+        .param("feedback", 100.0)
+        .render();
+    let left = side(&render, 0);
+    for second in 1..10 {
+        let window = &left[second * 48_000..(second + 1) * 48_000];
+        let dc = window.iter().map(|&x| f64::from(x)).sum::<f64>() / window.len() as f64;
+        assert!(dc.abs() < 0.001, "second {second}: DC {dc}");
+    }
+}
+
+/// Analog resets, copies its state, and recovers from bad samples.
+#[test]
+fn analog_resets_and_copies() {
+    let harness = Harness::new(&DELAY)
+        .sample_rate(RATE)
+        .seconds(0.6)
+        .input("in", Signal::from_fn(|frame| (frame as f32 * 0.05).sin() * 0.5))
+        .param("mode", 3.0)
+        .param("feedback", 70.0)
+        .param("time", 0.05)
+        .param("taps", 2.0);
+    harness.check_reset();
+    harness.check_copy_state_repeatable(9_000);
+    harness.check_non_finite_recovery();
 }

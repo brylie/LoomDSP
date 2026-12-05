@@ -1,7 +1,7 @@
 //! The parts of an echo's loop: the soft limit on every write, the heads that
 //! move to a new time by a crossfade or a glide, and a tape's slow wobble.
 //!
-//! Spec: `docs/design/delay-effect.md`, rules 9 to 11, 15, and 20.
+//! Spec: `docs/design/delay-effect.md`, rules 9 to 11, 15, 20, 21, and 26.
 //! Explainer: `docs/learn/echoes-and-reverberation.md`.
 //!
 //! Sources:
@@ -35,16 +35,26 @@ pub const CEILING: f32 = 2.0;
 /// 0, so it cannot circulate (delay-effect.md, rules 15 and 16).
 #[inline]
 pub fn soft_limit(x: f32) -> f32 {
+    bend(x, KNEE, CEILING)
+}
+
+/// The soft limit's shape for any `knee` and `ceiling` above it: exactly
+/// linear up to `knee`, then `knee + (ceiling - knee) × tanh((|x| - knee) /
+/// (ceiling - knee))`, with the sign of x. Its slope is 1 at the knee, so it
+/// has no corner, and it never passes `ceiling`. A sample that is not finite
+/// comes out as 0 (delay-effect.md, rules 15 and 21).
+#[inline]
+pub fn bend(x: f32, knee: f32, ceiling: f32) -> f32 {
     if !x.is_finite() {
         return 0.0;
     }
     let size = x.abs();
-    if size <= KNEE {
+    if size <= knee {
         // A branch, not the formula: the formula is not exact below the knee.
         x
     } else {
-        let bent = KNEE + (CEILING - KNEE) * ((size - KNEE) / (CEILING - KNEE)).tanh();
-        bent.min(CEILING).copysign(x)
+        let bent = knee + (ceiling - knee) * ((size - knee) / (ceiling - knee)).tanh();
+        bent.min(ceiling).copysign(x)
     }
 }
 
@@ -449,9 +459,18 @@ impl Wobble {
     /// [`WOBBLE_MOST`] in size.
     #[inline]
     pub fn tick(&mut self) -> f64 {
+        let (wow, flutter) = self.tick_parts();
+        wow + flutter
+    }
+
+    /// The wow and the flutter now, in seconds, apart, then one frame on.
+    /// The wow is at most 3 ms in size and the flutter 0.05 ms. A clocked
+    /// chain's slow drift is the wow alone (delay-effect.md, rule 21).
+    #[inline]
+    pub fn tick_parts(&mut self) -> (f64, f64) {
         let joined = self.from + (self.to - self.from) * (1.0 - (PI * self.along).cos()) / 2.0;
-        let offset =
-            WOW_SECONDS * (TAU * self.wow).sin() + WOW_SECONDS * joined + FLUTTER_SECONDS * (TAU * self.flutter).sin();
+        let wow = WOW_SECONDS * (TAU * self.wow).sin() + WOW_SECONDS * joined;
+        let flutter = FLUTTER_SECONDS * (TAU * self.flutter).sin();
         self.wow = wrap(self.wow + WOW_HZ * self.step);
         self.flutter = wrap(self.flutter + FLUTTER_HZ * self.step);
         self.along += self.step;
@@ -460,7 +479,7 @@ impl Wobble {
             self.from = self.to;
             self.to = self.draw();
         }
-        offset
+        (wow, flutter)
     }
 }
 

@@ -164,3 +164,11 @@ fn the_preview_shows_the_taps() {
     // The second repeat is half the first.
     assert!((at(1.25) - 0.45).abs() < 1e-6);
 }
+
+/// Analog loses treble on every pass, so at 100% its repeats fade slowly,
+/// as Tape's do.
+#[test]
+fn analog_at_full_feedback_fades_slowly() {
+    let analog = params(&[(Delay::MODE, 3.0), (Delay::FEEDBACK, 100.0)]);
+    assert!(spoken_line(&read(&[0.3, 0.0], &analog)).ends_with("Feedback 100%, repeats fade slowly."));
+}

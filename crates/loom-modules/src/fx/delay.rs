@@ -38,21 +38,23 @@ const DOTTED_EIGHTH: f32 = 10.0;
 
 /// The modes, in the order they are built, so a later mode never moves an
 /// earlier one (delay-effect.md, Modes).
-const MODES: &[&str] = &["Clean", "Tape", "Diffuse"];
+const MODES: &[&str] = &["Clean", "Tape", "Diffuse", "Analog"];
 /// The mode numbers.
 const CLEAN: u32 = 0;
 /// Tape.
 const TAPE: u32 = 1;
 /// Diffuse.
 const DIFFUSE: u32 = 2;
-/// The modes that show Wobble.
-const WOBBLES: &[u32] = &[TAPE];
+/// Analog.
+const ANALOG: u32 = 3;
+/// The modes that show Wobble, and whose read it moves.
+const WOBBLES: &[u32] = &[TAPE, ANALOG];
 /// The modes that show Diffusion.
 const DIFFUSES: &[u32] = &[DIFFUSE];
 /// The modes that offer a choice of how a new time is reached.
 const CHANGES: &[u32] = &[CLEAN, DIFFUSE];
 /// The modes that play several taps (rule 26).
-const TAPPED: &[u32] = &[CLEAN, TAPE, DIFFUSE];
+const TAPPED: &[u32] = &[CLEAN, TAPE, DIFFUSE, ANALOG];
 /// Time mode Seconds.
 const SECONDS: &[u32] = &[0];
 /// Time mode Notes.
@@ -66,6 +68,8 @@ const HEADROOM_SECONDS: f64 = 0.004;
 const GLIDE_SECONDS: f64 = 0.1;
 /// Tape's glide: its inertia (rule 10).
 const TAPE_GLIDE_SECONDS: f64 = 0.25;
+/// Analog's read moves by this share of Tape's wow, with no flutter (rule 21).
+const ANALOG_WOW: f64 = 0.5;
 /// Wobble's depth reaches full at this time, so it never reaches the floor
 /// at short times (rule 20).
 const WOBBLE_FULL_SECONDS: f64 = 0.030;
@@ -339,6 +343,9 @@ struct Side {
     shaper: shaper::Tanh,
     /// Takes the offset out of the loop's input (rule 14).
     dc: DcBlocker,
+    /// Analog's two low-pass sections and its 20 Hz high-pass (rule 21).
+    chain_filters: [svf::Svf; 2],
+    chain_rumble: one_pole::OnePole,
     /// Diffuse's all-pass lengths, prime numbers of samples.
     lengths: [usize; 4],
     /// Their sum: how much sooner Diffuse reads.
@@ -382,6 +389,9 @@ struct Delay {
     /// How much wobble reaches the read, gliding as the tape does.
     wobble_amount: Smoothed,
     last_tone: f32,
+    /// Analog's loop cutoff now, in Hz: its filters' settings change only
+    /// when the clock moves it by more than 0.1% (rule 21).
+    chain_hz: f32,
     tone_coefficients: svf::Coefficients,
     /// The time the echoes are moving to, in seconds, and whether it is held.
     shown_time: f32,
@@ -426,6 +436,8 @@ impl Delay {
                 rumble: one_pole::OnePole::new(),
                 shaper: shaper::Tanh::new(),
                 dc: DcBlocker::new(DC_CUTOFF_HZ, sample_rate),
+                chain_filters: [svf::Svf::new(); 2],
+                chain_rumble: one_pole::OnePole::new(),
                 lengths,
                 chain: lengths.iter().sum::<usize>() as f64,
             }
@@ -458,6 +470,7 @@ impl Delay {
             output: smoothed(Self::OUTPUT),
             wobble_amount: Smoothed::new(0.0, sample_rate, TAPE_GLIDE_SECONDS as f32),
             last_tone: f32::NAN,
+            chain_hz: f32::NAN,
             tone_coefficients: svf::Coefficients::new(1_000.0, TONE_DAMPING, sample_rate),
             shown_time: params[Self::TIME].default,
             held: false,
@@ -503,7 +516,7 @@ impl Delay {
     /// over 30 ms (rule 28). A change during a blend goes on from the blend's
     /// level, so it does not step. Leaving Tape keeps the head where its wobble put
     /// it, so the read does not jump.
-    fn change_mode(&mut self, to: u32, wobble_offset: [f64; 2]) {
+    fn change_mode(&mut self, to: u32, wobble_offsets: Offsets) {
         let from = self.mode;
         let length = self.sides[0].heads.fade_length();
         self.leaving = match self.leaving {
@@ -525,14 +538,27 @@ impl Delay {
                 Some((from, 0))
             }
         };
-        if from == TAPE {
-            for (side, offset) in self.sides.iter_mut().zip(wobble_offset) {
+        if WOBBLES.contains(&from) {
+            let offsets = if from == TAPE {
+                wobble_offsets.tape
+            } else {
+                wobble_offsets.analog
+            };
+            for (side, offset) in self.sides.iter_mut().zip(offsets) {
                 side.heads.settle_moved(offset);
             }
             self.wobble_amount.reset(0.0);
         }
         self.mode = to;
     }
+}
+
+/// Where each side's wobble moves the read now, in samples, in Tape and in
+/// Analog.
+#[derive(Clone, Copy)]
+struct Offsets {
+    tape: [f64; 2],
+    analog: [f64; 2],
 }
 
 /// A feedback product below this is 0, so a fading tail never ends in
@@ -573,6 +599,8 @@ impl Module for Delay {
         self.wobble_amount = other.wobble_amount;
         self.shown_time = other.shown_time;
         self.held = other.held;
+        self.colour = other.colour;
+        self.chain_hz = other.chain_hz;
         true
     }
 
@@ -598,7 +626,6 @@ impl Module for Delay {
         let frames = left_in.len();
         let [left_out, right_out] = io.stereo_output(Self::OUT);
         let most_read = (MOST_SECONDS + HEADROOM_SECONDS) * self.rate;
-        let colour = self.colour;
         for i in 0..frames {
             // Settings for this frame.
             let mode = Self::mode_of(mode_p.at_or(i, self.mode_value));
@@ -638,7 +665,7 @@ impl Module for Delay {
                 heads.delay() / heads.moving_to().count as f64
             };
             let depth = ((glided / self.rate) / WOBBLE_FULL_SECONDS).min(1.0) as f32;
-            let wanted = if mode == TAPE { wobble * depth } else { 0.0 };
+            let wanted = if WOBBLES.contains(&mode) { wobble * depth } else { 0.0 };
             if self.settle {
                 self.wobble_amount.reset(wanted);
             } else {
@@ -646,13 +673,20 @@ impl Module for Delay {
             }
             // Each side's wobble moves on every frame, so it is the same at
             // any block size.
-            let wobble_offsets = [self.sides[0].wobble.tick(), self.sides[1].wobble.tick()];
+            let parts = [self.sides[0].wobble.tick_parts(), self.sides[1].wobble.tick_parts()];
             let amount = f64::from(self.wobble_amount.tick().min(depth));
-            let offsets = wobble_offsets.map(|offset| offset * amount * self.rate);
+            // Tape moves by the wow and the flutter, Analog by half the wow
+            // (rules 20 and 21), in samples.
+            let offsets = Offsets {
+                tape: parts.map(|(wow, flutter)| (wow + flutter) * amount * self.rate),
+                analog: parts.map(|(wow, _)| ANALOG_WOW * wow * amount * self.rate),
+            };
 
             if mode != self.mode {
                 self.change_mode(mode, offsets);
             }
+            self.follow_the_clock(total);
+            let colour = self.colour;
             if tone != self.last_tone {
                 self.last_tone = tone;
                 self.tone_coefficients = self.tone_coefficients(tone);
@@ -670,7 +704,7 @@ impl Module for Delay {
             // read, is a fade whatever this says (rule 28).
             let how = if mode == TAPE {
                 Move::Glide(TAPE_GLIDE_SECONDS)
-            } else if glide {
+            } else if mode == ANALOG || glide {
                 Move::Glide(GLIDE_SECONDS)
             } else {
                 Move::Fade
@@ -693,7 +727,11 @@ impl Module for Delay {
                 }
                 let now = side.heads.tick(target, how);
                 let line = &self.memory[s].line;
-                let offset = if mode == TAPE { offsets[s] } else { 0.0 };
+                let offset = match mode {
+                    TAPE => offsets.tape[s],
+                    ANALOG => offsets.analog[s],
+                    _ => 0.0,
+                };
                 let read = |delay: f64| line.read((delay + offset).clamp(2.0, most_read));
                 let play = |taps: &echo::Taps| {
                     let count = taps.count;
@@ -822,9 +860,12 @@ impl Module for Delay {
             side.rumble.reset();
             side.shaper.reset();
             side.dc.reset();
+            side.chain_filters.iter_mut().for_each(svf::Svf::reset);
+            side.chain_rumble.reset();
         }
         self.mode = Self::mode_of(self.mode_value);
         self.leaving = None;
+        self.chain_hz = f32::NAN;
         self.settle = true;
         for smoothed in [
             &mut self.feedback,

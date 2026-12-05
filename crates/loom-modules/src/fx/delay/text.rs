@@ -2,7 +2,7 @@
 //! aloud, the readout, the spoken line, and the repeats preview
 //! (delay-effect.md, Panel and The Taps face).
 
-use super::{Delay, MODES, NOTE_NAMES, NOTES_FROM, TAPE, TAPPED};
+use super::{CLEAN, DIFFUSE, Delay, MODES, NOTE_NAMES, NOTES_FROM, TAPPED};
 use crate::clock::rate_seconds;
 use loom_core::PanelRead;
 use loom_dsp::echo::MOST_TAPS;
@@ -119,7 +119,8 @@ pub(super) fn spoken_line(read: &PanelRead<'_>) -> String {
     } else if shown >= 100.0 {
         // They hold only at exactly 100%, as Tone is "Flat" only at exactly
         // 0: at 99.6% the figure says 100, but the repeats still fade.
-        let holds = feedback == 100.0 && mode as u32 != TAPE && params[Delay::TONE] == 0.0;
+        // Only Clean and Diffuse pass every repeat whole (rule 16).
+        let holds = feedback == 100.0 && [CLEAN, DIFFUSE].contains(&(mode as u32)) && params[Delay::TONE] == 0.0;
         if holds { "repeats hold" } else { "repeats fade slowly" }.to_string()
     } else {
         // Counting the first echo as k = 0, echo k is at share^k, above -60 dB

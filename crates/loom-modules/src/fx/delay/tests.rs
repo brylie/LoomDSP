@@ -136,3 +136,46 @@ fn diffuse_holds_a_short_time_at_its_floor() {
     let clean = [(Delay::TAPS, 4.0), (Delay::TIME, 0.0001)];
     assert_eq!(displays_after(&clean, 120.0, 64), [8.0 / RATE, 1.0]);
 }
+
+/// `frames` of `input` through `delay` at 120 BPM: its output.
+fn play(delay: &mut Delay, input: &[f32]) -> Vec<f32> {
+    let settings = TransportSettings {
+        tempo: 120.0,
+        time_signature: TimeSignature::FOUR_FOUR,
+        running: false,
+    };
+    let mut out = vec![0.0; input.len()];
+    run_with_transport(
+        delay,
+        RATE,
+        TransportInfo::new(RATE, settings, 0.0),
+        &[input],
+        &[true],
+        &mut [&mut out],
+        &[],
+    );
+    out
+}
+
+/// A copy taken while Analog's time glides, so its cutoff moves, plays on
+/// exactly as the original: the cutoff and its filters' settings are state
+/// (rule 30).
+#[test]
+fn analog_copies_while_its_clock_moves() {
+    let input: Vec<f32> = (0..4_800).map(|n| (n as f32 * 0.05).sin() * 0.5).collect();
+    let changes = [(Delay::MODE, 3.0), (Delay::FEEDBACK, 70.0), (Delay::TIME, 0.05)];
+    let mut first = delay_with(&changes, 4_800);
+    play(&mut first, &input);
+    first.set_param(Delay::TIME, 0.2);
+    play(&mut first, &input);
+    let mut copy = delay_with(&changes, 4_800);
+    copy.set_param(Delay::TIME, 0.2);
+    assert!(copy.copy_state_from(&first));
+    assert_eq!(copy.chain_hz, first.chain_hz);
+    for _ in 0..4 {
+        let (a, b) = (play(&mut first, &input), play(&mut copy, &input));
+        assert!(a.iter().zip(&b).all(|(x, y)| x.to_bits() == y.to_bits()));
+    }
+    // The clock moved while they played.
+    assert!(first.chain_hz < 6_000.0, "{}", first.chain_hz);
+}
