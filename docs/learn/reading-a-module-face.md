@@ -72,7 +72,7 @@ Phase, Clock, Transport, the phase modules, Phase Trigger, and Euclidean Rhythm 
 
 The Delay, the Delay Line, and the All-Pass take a **taps** face, designed in [module faces](../design/module-faces.md#the-taps-face) and built with [#951](https://github.com/brylie/LoomDSP/issues/951). A delay changes when a sound arrives, not which frequencies pass, so its face draws time: a stem for each echo, placed at the time it comes back, and as tall as it is loud. The time axis is logarithmic, as the Time knob is, so 1 ms, 10 ms, 100 ms, and 1 s are evenly spaced.
 
-- **The All-Pass** passes every frequency at the same level, so a response curve would be a flat line. Its face shows when its echoes arrive instead: one stem at once, below the axis, then echoes that fade by its gain.
+- **The All-Pass** passes every frequency at the same level, so a response curve would be a flat line. Its face shows when its echoes arrive instead. With a positive gain, one stem comes at once, below the axis, then echoes above it that fade by the gain. With a negative gain, the first stem stands above the axis, and the echoes alternate above and below it, the first above. At a gain of 0 it is a plain delay: one stem at the time.
 - **Many echoes** crowd toward the right end of a log axis, so stems that would touch merge into one dashed falling line through their tops. The spoken line still counts every echo above minus 60 dB.
 
 ## Reading it without the picture
