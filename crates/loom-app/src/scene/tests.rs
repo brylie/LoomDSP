@@ -367,12 +367,17 @@ fn no_radio_or_segmented_option_is_cut() {
 
 /// Every built-in select list's choices fit its closed box, so the current
 /// choice is never cut (panels.md, Panel layout, principle 8). The room and
-/// the size are the ones the tile draws the choice with.
+/// the size are the ones the tile draws the choice with. Each select is
+/// checked in every combination of mode values that shows it, so one shown
+/// only in another mode, such as the Delay's Interval, is checked too.
 #[test]
 fn every_select_choice_fits_its_box() {
     let mut checked = 0;
-    for d in loom_modules::registry().iter() {
-        let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
+    let mut interval = false;
+    for (d, values) in loom_modules::registry()
+        .iter()
+        .flat_map(|d| mode_values(d).into_iter().map(move |values| (d, values)))
+    {
         let tile = tile_of(d, &values);
         for (index, w) in d.panel.widgets.iter().enumerate() {
             if w.kind != WidgetKind::Select || tile.panel.widgets[index].hidden {
@@ -386,6 +391,7 @@ fn every_select_choice_fits_its_box() {
                 }
             });
             let (room, size) = drawn.unwrap_or_else(|| panic!("{}.{}: no value text", d.id, w.bind()));
+            interval |= (d.id, w.bind()) == ("loom.fx.delay", "interval");
             for choice in param.options.choices {
                 checked += 1;
                 let shown = loom_canvas::fit_label(choice, room, size);
@@ -394,6 +400,7 @@ fn every_select_choice_fits_its_box() {
         }
     }
     assert!(checked > 60, "{checked} choices");
+    assert!(interval, "the Delay's Interval was checked in Shimmer");
 }
 
 /// How far a line's letters reach above the middle of the line, below it

@@ -2,7 +2,7 @@
 //! aloud, the readout, the spoken line, and the repeats preview
 //! (delay-effect.md, Panel and The Taps face).
 
-use super::{CLEAN, DIFFUSE, Delay, MODES, NOTE_NAMES, NOTES_FROM, REVERSE, TAPPED};
+use super::{CLEAN, DIFFUSE, Delay, INTERVALS, MODES, NOTE_NAMES, NOTES_FROM, REVERSE, SHIMMER, TAPPED};
 use crate::clock::rate_seconds;
 use loom_core::PanelRead;
 use loom_dsp::echo::MOST_TAPS;
@@ -113,12 +113,19 @@ pub(super) fn spoken_line(read: &PanelRead<'_>) -> String {
     let feedback = params[Delay::FEEDBACK].clamp(0.0, 100.0);
     let shown = feedback.round();
     let share = f64::from(feedback) / 100.0;
-    // Reverse's repeats are not copies at fixed levels, so it says no count.
-    // At exactly 100% it says they fade slowly, as the other modes that
-    // lose a little on each pass do.
+    // Reverse's and Shimmer's repeats are not copies at fixed levels, so
+    // they say no count. At exactly 100% they say the repeats fade slowly,
+    // as the other modes that lose a little on each pass do. Shimmer says
+    // its interval after its name: "Shimmer, octave up".
     if UNCOUNTED.contains(&(mode as u32)) {
         let slowly = if feedback == 100.0 { ", repeats fade slowly" } else { "" };
-        return format!("Delay, {}. {time}. Feedback {shown}%{slowly}.", MODES[mode]);
+        let name = if mode as u32 == SHIMMER {
+            let interval = Delay::interval_of(params[Delay::INTERVAL]) as usize;
+            format!("{}, {}", MODES[mode], INTERVALS[interval].to_lowercase())
+        } else {
+            MODES[mode].to_string()
+        };
+        return format!("Delay, {name}. {time}. Feedback {shown}%{slowly}.");
     }
     // The ends follow the percent said, so the words and the figure agree.
     let echoes = if shown <= 0.0 {
@@ -141,7 +148,7 @@ pub(super) fn spoken_line(read: &PanelRead<'_>) -> String {
 
 /// The modes whose spoken line counts no echoes (delay-effect.md, The Taps
 /// face).
-const UNCOUNTED: &[u32] = &[REVERSE];
+const UNCOUNTED: &[u32] = &[REVERSE, SHIMMER];
 
 /// The number of taps that play: `taps` in the modes that show it, else 1
 /// (rule 26).

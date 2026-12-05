@@ -1,7 +1,7 @@
 //! The colour stages: what each mode does to the write on every pass
 //! (delay-effect.md, rules 19 to 22).
 
-use super::{ANALOG, DIFFUSE, Delay, Frame, Memory, REVERSE, Side, TAPE};
+use super::{ANALOG, DIFFUSE, Delay, Frame, Memory, REVERSE, SHIMMER, Side, TAPE};
 use loom_dsp::delay::Allpass;
 use loom_dsp::echo;
 use loom_dsp::filter::{butterworth_dampings, one_pole, svf};
@@ -55,8 +55,11 @@ pub(super) struct Colour {
     rumble: one_pole::Coefficients,
     /// Analog's two low-pass sections at the cutoff now.
     chain: [svf::Coefficients; 2],
-    /// The 20 Hz high-pass of Analog's and Reverse's loops.
+    /// The 20 Hz high-pass of Analog's, Reverse's, and Shimmer's loops.
     loop_rumble: one_pole::Coefficients,
+    /// Shimmer's 8th-order low-passes before Octave up and Fifth up, four
+    /// sections each (rule 24).
+    pub(super) low_passes: [[svf::Coefficients; 4]; 2],
 }
 
 impl Colour {
@@ -69,6 +72,10 @@ impl Colour {
             rumble: one_pole::Coefficients::new(TAPE_RUMBLE_HZ, sample_rate),
             chain: Self::chain(CHAIN_LOWEST_HZ, sample_rate),
             loop_rumble: one_pole::Coefficients::new(LOOP_RUMBLE_HZ, sample_rate),
+            low_passes: super::shimmer::LOW_PASS_SHARES.map(|share| {
+                butterworth_dampings::<4>()
+                    .map(|damping| svf::Coefficients::new(share * sample_rate, damping, sample_rate))
+            }),
         }
     }
 
@@ -100,6 +107,7 @@ impl Delay {
                 side.chain_rumble.tick(echo::roughness(low), colour.loop_rumble).high
             }
             REVERSE => side.reverse_rumble.tick(x, colour.loop_rumble).high,
+            SHIMMER => side.shimmer_rumble.tick(x, colour.loop_rumble).high,
             DIFFUSE => {
                 let mut y = x;
                 for (diffuser, &length) in memory.diffusers.iter_mut().zip(&side.lengths) {
@@ -126,6 +134,7 @@ impl Delay {
                     side.chain_rumble.reset();
                 }
                 REVERSE => side.reverse_rumble.reset(),
+                SHIMMER => side.shimmer_rumble.reset(),
                 _ => {}
             }
         }

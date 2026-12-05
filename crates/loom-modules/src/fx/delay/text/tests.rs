@@ -216,3 +216,42 @@ fn reverse_says_no_count() {
     assert_eq!(readout_text(&read(&[4.0, 1.0], &half)), "held at 4 s");
     assert_eq!(readout_text(&read(&[0.02, 1.0], &half)), "held at 20 ms");
 }
+
+/// Shimmer says no count, and says its interval in lower case after its
+/// name: "Delay, Shimmer, octave up. 375 ms. Feedback 50%.". Held at its
+/// floor, the spoken line says "Held at 30 ms" and the readout "held at
+/// 30 ms".
+#[test]
+fn shimmer_says_its_interval() {
+    let at_100_bpm = |displays: &[f32], params: &[f32]| {
+        spoken_line(&PanelRead {
+            displays,
+            params,
+            tempo: 100.0,
+            beats_per_bar: 4.0,
+        })
+    };
+    let half = params(&[(Delay::MODE, 5.0), (Delay::FEEDBACK, 50.0)]);
+    assert_eq!(
+        at_100_bpm(&[0.375, 0.0], &half),
+        "Delay, Shimmer, octave up. 375 ms. Feedback 50%."
+    );
+    let floor = 1443.0 / 48_000.0;
+    assert_eq!(
+        at_100_bpm(&[floor, 1.0], &half),
+        "Delay, Shimmer, octave up. Held at 30 ms. Feedback 50%."
+    );
+    assert_eq!(readout_text(&read(&[floor, 1.0], &half)), "held at 30 ms");
+    for (interval, name) in [(1.0, "fifth up"), (2.0, "octave down")] {
+        let moved = params(&[(Delay::MODE, 5.0), (Delay::FEEDBACK, 50.0), (Delay::INTERVAL, interval)]);
+        assert_eq!(
+            at_100_bpm(&[0.375, 0.0], &moved),
+            format!("Delay, Shimmer, {name}. 375 ms. Feedback 50%.")
+        );
+    }
+    let full = params(&[(Delay::MODE, 5.0), (Delay::FEEDBACK, 100.0)]);
+    assert_eq!(
+        at_100_bpm(&[0.375, 0.0], &full),
+        "Delay, Shimmer, octave up. 375 ms. Feedback 100%, repeats fade slowly."
+    );
+}

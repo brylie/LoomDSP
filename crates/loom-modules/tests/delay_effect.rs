@@ -13,10 +13,14 @@ use loom_test::{Harness, Render, Signal};
 
 const RATE: f32 = 48_000.0;
 
-/// Clean, Tape, Diffuse, Analog, and Reverse, by number.
-const MODES: [f32; 5] = [0.0, 1.0, 2.0, 3.0, 4.0];
+/// Clean, Tape, Diffuse, Analog, Reverse, and Shimmer, by number.
+const MODES: [f32; 6] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0];
 /// Reverse, by number.
 const REVERSE: f32 = 4.0;
+/// Shimmer, by number.
+const SHIMMER: f32 = 5.0;
+/// Shimmer's intervals by number, with their ratios (rule 23).
+const INTERVALS: [(f32, f64); 3] = [(0.0, 2.0), (1.0, 1.5), (2.0, 0.5)];
 
 /// A one-sample impulse of `size` at frame 0.
 fn impulse(size: f32) -> Signal {
@@ -174,18 +178,29 @@ fn the_output_is_bounded_at_full_feedback() {
     };
     let gain = 10f32.powf(24.0 / 20.0);
     let theta = 0.3 * core::f32::consts::FRAC_PI_2;
-    for mode in MODES {
+    let cases = MODES
+        .iter()
+        .filter(|&&mode| mode != SHIMMER)
+        .map(|&mode| (mode, 0.0))
+        .chain(INTERVALS.iter().map(|&(interval, _)| (SHIMMER, interval)));
+    for (mode, interval) in cases {
         // Every buffer sample is at most 2, and 4 taps' levels sum to 2.5.
         // Clean and Diffuse settle on whole samples; Tape and Analog read
         // between them as they wobble, up to 1.25 times. Reverse's two heads
-        // sum to 1 on whole samples, one tap (rule 17).
-        let wet = match mode as u32 {
-            1 | 3 => 6.25,
-            4 => 2.5,
+        // sum to 1 on whole samples, one tap. Shimmer's main head reads whole
+        // samples, its low-pass raises a peak by at most its L1 norm, 2.00
+        // before Octave up and 2.16 before Fifth up, and its shifter's 4-point
+        // reads by at most 1.25 (rule 17).
+        let wet = match (mode as u32, interval as u32) {
+            (1 | 3, _) => 6.25,
+            (4, _) | (5, 2) => 2.5,
+            (5, 0) => 5.0,
+            (5, _) => 5.4,
             _ => 5.0,
         };
         let render = both(plain(60.0), noise(1), noise(2))
             .param("mode", mode)
+            .param("interval", interval)
             .param("taps", 4.0)
             .param("feedback", 100.0)
             .param("mix", 0.3)
@@ -197,7 +212,7 @@ fn the_output_is_bounded_at_full_feedback() {
                 assert!(y.is_finite());
                 assert!(
                     y.abs() <= gain * (theta.cos() + wet * theta.sin()) * 1.0001,
-                    "mode {mode}: {y}"
+                    "mode {mode}, interval {interval}: {y}"
                 );
             }
         }
@@ -237,9 +252,10 @@ fn a_tail_falls_as_feedback_predicts() {
         let peak = left[..first + 480].iter().fold(0.0f32, |top, x| top.max(x.abs()));
         let tail = left[start..].iter().fold(0.0f32, |top, x| top.max(x.abs()));
         assert!(tail <= peak * 0.001, "mode {mode}: tail {tail} against {peak}");
-        // Reverse's echoes are windowed pieces played backward, not copies at
-        // fixed levels, so only the fall applies.
-        if mode == REVERSE {
+        // Reverse's echoes are windowed pieces played backward, and
+        // Shimmer's are moved in pitch, not copies at fixed levels, so only
+        // the fall applies.
+        if mode == REVERSE || mode == SHIMMER {
             continue;
         }
         // Nor faster: the energy from the third echo on is 0.7⁴ of the energy
@@ -625,7 +641,9 @@ fn every_mode_is_block_size_invariant() {
             .param("taps", 3.0)
             .param_at(0.45, "taps", 2.0)
             .param_at(0.5, "mode", next)
+            .param_at(0.55, "interval", 2.0)
             .param_at(0.6, "change", 1.0)
+            .param_at(0.65, "interval", 1.0)
             .param_at(0.7, "time", 0.13)
             .check_block_sizes();
     }
@@ -1151,15 +1169,26 @@ fn reverse_at_full_feedback_fades_very_slowly() {
         .param("time", 1.0)
         .param("feedback", 100.0)
         .render();
-    check_slow_tail(side(&render, 0), 2.5, 3.0, "Reverse");
+    check_slow_tail(side(&render, 0), 2.5, 3.0, Low::NeverRises, "Reverse");
+}
+
+/// How the energy below 20 Hz may move in a tail at 100% feedback.
+#[derive(Clone, Copy)]
+enum Low {
+    /// Never above its own first value.
+    NeverRises,
+    /// In every second, at least this many dB under the first second's
+    /// level: Octave down hands its energy down an octave each pass, so all
+    /// of it passes below 20 Hz on its way out.
+    Under(f32),
 }
 
 /// The checks of a tail at 100% feedback after a burst, from 2 s on: every
 /// sample finite and within `wet`, no second louder than the first, within
 /// 1%, the last second at least `fall_db` under it, DC below
 /// 0.001 there, and what lies below 20 Hz at least 40 dB under the first
-/// second's level in the last second and never above its own first value.
-fn check_slow_tail(signal: &[f32], wet: f32, fall_db: f32, case: &str) {
+/// second's level in the last second, and moving as `low` says.
+fn check_slow_tail(signal: &[f32], wet: f32, fall_db: f32, low_rule: Low, case: &str) {
     assert!(
         signal.iter().all(|y| y.is_finite() && y.abs() <= wet),
         "{case}: out of bounds"
@@ -1184,7 +1213,19 @@ fn check_slow_tail(signal: &[f32], wet: f32, fall_db: f32, case: &str) {
     let low_db = 20.0 * (first / low.last().unwrap()).log10();
     assert!(low_db >= 40.0, "{case}: below 20 Hz only {low_db} dB under");
     for (k, &level) in low.iter().enumerate() {
-        assert!(level <= low[0] * 1.001, "{case}: below 20 Hz rose in second {}", k + 2);
+        match low_rule {
+            Low::NeverRises => {
+                assert!(level <= low[0] * 1.001, "{case}: below 20 Hz rose in second {}", k + 2);
+            }
+            Low::Under(db) => {
+                let under = 20.0 * (first / level).log10();
+                assert!(
+                    under >= db,
+                    "{case}: below 20 Hz only {under} dB under in second {}",
+                    k + 2
+                );
+            }
+        }
     }
 }
 
@@ -1241,4 +1282,192 @@ fn a_change_into_or_out_of_reverse_does_not_step() {
             "{start} to {first}, then {then:?}: step {worst}, bound {bound}"
         );
     }
+}
+
+/// The frequency of the strongest bin of `signal`, Hann-windowed.
+fn strongest_hz(signal: &[f32]) -> f64 {
+    use loom_dsp::fft::{Complex, Fft};
+    let n = signal.len() as f64;
+    let mut data: Vec<Complex> = signal
+        .iter()
+        .enumerate()
+        .map(|(i, &x)| {
+            let hann = 0.5 - 0.5 * (core::f64::consts::TAU * i as f64 / n).cos();
+            Complex::new(f64::from(x) * hann, 0.0)
+        })
+        .collect();
+    Fft::new(signal.len()).forward(&mut data);
+    let (bin, _) = data[..signal.len() / 2]
+        .iter()
+        .enumerate()
+        .map(|(k, c)| (k, c.re.hypot(c.im)))
+        .fold((0, 0.0), |best, now| if now.1 > best.1 { now } else { best });
+    bin as f64 * f64::from(RATE) / n
+}
+
+/// The shifters' window at 48 kHz, in samples: 60 ms of line less 2
+/// (rule 25).
+const WINDOW: f64 = 2878.0;
+
+/// A steady 440 Hz sine comes back moved by the interval in the first
+/// repeat. The shifter's two heads give lines `2 |1 - r| f_s / W` apart
+/// around it, and the strongest is the one nearest r × 440 Hz: 873.7 Hz for
+/// Octave up, 656.9 Hz for Fifth up, 223.2 Hz for Octave down. The FFT is
+/// 0.68 s long, so the lines resolve. That each head reads at exactly r
+/// times the speed is `loom-dsp`'s test (delay-effect.md, criterion 21).
+#[test]
+fn shimmer_moves_a_sine_by_the_interval() {
+    let sine = || {
+        Signal::from_fn(|frame| (core::f64::consts::TAU * 440.0 * frame as f64 / f64::from(RATE)).sin() as f32 * 0.5)
+    };
+    for (interval, ratio) in INTERVALS {
+        let render = both(plain(1.8), sine(), sine())
+            .param("mode", SHIMMER)
+            .param("interval", interval)
+            .param("time", 0.5)
+            .render();
+        let peak = strongest_hz(&side(&render, 0)[48_000..48_000 + 32_768]);
+        let spacing = 2.0 * (1.0 - ratio).abs() * f64::from(RATE) / WINDOW;
+        let line = 440.0 + ((440.0 * ratio - 440.0) / spacing).round() * spacing;
+        assert!(
+            (peak - line).abs() < spacing / 4.0,
+            "interval {interval}: strongest at {peak} Hz, the line nearest {} Hz is {line} Hz",
+            440.0 * ratio
+        );
+    }
+}
+
+/// The shifters are warm on their own sources, so a change of interval
+/// meets no history another interval wrote. Octave down to Octave up, with
+/// a sine at 0.4 f_s playing and feedback 0: after the 30 ms blend, Octave
+/// up's low-pass has cut the sine before its shifter, so the fold at 0.2 f_s,
+/// twice 0.4 f_s less the sample rate, is at least 45 dB under the sine
+/// (delay-effect.md, rule 23).
+#[test]
+fn a_new_interval_folds_nothing_back() {
+    let hz = 0.4 * RATE;
+    let sine = move || Signal::from_fn(move |frame| (core::f32::consts::TAU * 0.4 * frame as f32).sin() * 0.5);
+    let render = both(plain(1.2), sine(), sine())
+        .param("mode", SHIMMER)
+        .param("interval", 2.0)
+        .param("time", 0.2)
+        .param_at(0.6, "interval", 0.0)
+        .render();
+    let after = &side(&render, 0)[(0.64 * RATE) as usize..(0.64 * RATE) as usize + 24_000];
+    let fold = level_at(after, 0.5 * hz, RATE);
+    let db = 20.0 * (0.5 / fold).log10();
+    assert!(db >= 45.0, "the fold is {db} dB under the sine");
+}
+
+/// Shimmer's output stays within its rule 17 bound. After Tape, the main
+/// head still reads between samples until its fade ends, and the warm
+/// shifters keep 60 ms of those reads, so for about 90 ms Fifth up can reach
+/// 2 × 1.25 × 2.16 × 1.25 = 6.75: the overall bound. With full-scale noise
+/// at 100% feedback, Tape to Shimmer at Fifth up stays within it.
+#[test]
+fn leaving_tape_for_shimmer_stays_within_its_bound() {
+    let render = both(plain(4.0), noise_burst(3, 4.0, 1.0), noise_burst(4, 4.0, 1.0))
+        .param("mode", 1.0)
+        .param("interval", 1.0)
+        .param("feedback", 100.0)
+        .param("wobble", 100.0)
+        .param("spread", 50.0)
+        .param_at(2.0, "mode", SHIMMER)
+        .render();
+    for s in 0..2 {
+        let worst = side(&render, s).iter().fold(0.0f32, |top, y| top.max(y.abs()));
+        assert!(worst <= 6.75, "side {s}: {worst}");
+    }
+}
+
+/// The largest output step for the slow loud sine of [`mode_change_step`],
+/// played in Shimmer at `interval`, with the interval changed to `then` at
+/// 0.15 s.
+fn interval_change_step(interval: f32, then: f32) -> f32 {
+    let x = |frame: usize| {
+        if frame < 14_400 {
+            let envelope = 0.5 - 0.5 * (frame as f32 * core::f32::consts::TAU / 14_400.0).cos();
+            (frame as f32 * 0.005).sin() * 0.9 * envelope
+        } else {
+            0.0
+        }
+    };
+    let render = both(plain(0.6), Signal::from_fn(x), Signal::from_fn(x))
+        .param("mode", SHIMMER)
+        .param("interval", interval)
+        .param("time", 0.1)
+        .param_at(0.15, "interval", then)
+        .render();
+    worst_step(side(&render, 0), 0.0)
+}
+
+/// The Fade bound for Shimmer with the slow sine of [`mode_change_step`]:
+/// the sine moved up an octave steps twice as far as the sine, 0.009, plus
+/// the 30 ms blend's steepest step across two reads up to 1.8 apart, plus
+/// the shifter's own splices, and 0.005 for the colour stages (rules 11, 23,
+/// and 28).
+fn shimmer_bound() -> f32 {
+    let blend = (core::f32::consts::PI / (2.0 * 1440.0)).sin() * 1.8;
+    0.009 + blend + 0.005
+}
+
+/// Entering and leaving Shimmer crossfades the two reads, and a new interval
+/// crossfades the warm shifters' outputs, each over 30 ms, so with a loud
+/// sine playing nothing steps beyond the Fade bound. A change back within
+/// 30 ms turns the blend round (rules 23 and 28).
+#[test]
+fn a_change_into_out_of_or_within_shimmer_does_not_step() {
+    let bound = shimmer_bound();
+    for (start, first, then) in [
+        (0.0, SHIMMER, None),
+        (SHIMMER, 0.0, None),
+        (1.0, SHIMMER, None),
+        (SHIMMER, REVERSE, None),
+        (0.0, SHIMMER, Some((0.16, 0.0))),
+    ] {
+        let worst = mode_change_step(start, first, then);
+        assert!(
+            worst <= bound,
+            "{start} to {first}, then {then:?}: step {worst}, bound {bound}"
+        );
+    }
+    for (interval, then) in [(2.0, 0.0), (1.0, 0.0), (0.0, 2.0)] {
+        let worst = interval_change_step(interval, then);
+        assert!(
+            worst <= bound,
+            "interval {interval} to {then}: step {worst}, bound {bound}"
+        );
+    }
+}
+
+/// A third mode within 15 ms drops the read with the smaller share at once.
+/// Clean to Reverse, then Shimmer 15 ms later, where the share is one half:
+/// the wet signal steps by at most half the difference between the two
+/// reads, each at most the sine's 0.9 here, plus the Fade bound (rule 28).
+#[test]
+fn a_third_mode_within_15_ms_steps_by_at_most_half_the_reads() {
+    let worst = mode_change_step(0.0, REVERSE, Some((0.165, SHIMMER)));
+    let bound = 0.5 * (0.9 + 0.9) + shimmer_bound();
+    assert!(worst <= bound, "step {worst}, bound {bound}");
+}
+
+/// At 100% feedback, Octave down hands each repeat's energy down an octave,
+/// and its 20 Hz high-pass takes out what falls below 20 Hz. After a 0.2 s
+/// burst at Time 1 s the tail is bounded, never grows past its first second,
+/// falls at least 3 dB in 57 s (to silence, measured), and holds no DC. What
+/// falls below 20 Hz rises for a few seconds as the energy passes through
+/// it, about 4 times its first value, but stays at least 15 dB under the
+/// first second's level (18.8 dB measured) and is 40 dB under at the end
+/// (delay-effect.md, rules 14 and 24). Each pass moves the energy down an
+/// octave, so it must pass through the band below 20 Hz on its way out:
+/// the check catches a build-up there, not that passage.
+#[test]
+fn octave_down_at_full_feedback_fades_and_holds_no_rumble() {
+    let render = both(plain(60.0), noise_burst(7, 0.2, 0.5), noise_burst(7, 0.2, 0.5))
+        .param("mode", SHIMMER)
+        .param("interval", 2.0)
+        .param("time", 1.0)
+        .param("feedback", 100.0)
+        .render();
+    check_slow_tail(side(&render, 0), 2.5, 3.0, Low::Under(15.0), "Octave down");
 }

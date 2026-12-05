@@ -1,4 +1,4 @@
-//! Delay (MT-DELAY-04): echoes in time with the music or in seconds, in five
+//! Delay (MT-DELAY-04): echoes in time with the music or in seconds, in six
 //! characters, with up to four taps, that bounce between the sides.
 //!
 //! Spec: `docs/design/delay-effect.md`. Explainer:
@@ -7,7 +7,8 @@
 //!
 //! Each side's loop reads its buffer before it writes. What it reads is the
 //! wet signal and, crossed by Spread, the repeat that feeds back. Most modes
-//! read with the main heads; Reverse reads with two heads that run backward. The write is
+//! read with the main heads; Reverse reads with two heads that run backward,
+//! and Shimmer passes the main head's read through a pitch shifter. The write is
 //! the loop's input plus the feedback, through the mode's colour stage, then
 //! Tone, then the soft limit, so every buffer sample is at most 2 in size.
 
@@ -23,9 +24,11 @@ use loom_dsp::delay::{Allpass, DelayLine};
 use loom_dsp::echo::{self, Heads, Move, Reverser, Target, Wobble};
 use loom_dsp::filter::dc_blocker::DcBlocker;
 use loom_dsp::filter::{one_pole, svf};
+use loom_dsp::pitch_shift::PitchShifter;
 use loom_dsp::shaper;
 use loom_rt::Smoothed;
 
+use blend::Blend;
 use colour::Colour;
 use text::{readout_text, repeats_preview, spoken_line};
 
@@ -39,7 +42,7 @@ const DOTTED_EIGHTH: f32 = 10.0;
 
 /// The modes, in the order they are built, so a later mode never moves an
 /// earlier one (delay-effect.md, Modes).
-const MODES: &[&str] = &["Clean", "Tape", "Diffuse", "Analog", "Reverse"];
+const MODES: &[&str] = &["Clean", "Tape", "Diffuse", "Analog", "Reverse", "Shimmer"];
 /// The mode numbers.
 const CLEAN: u32 = 0;
 /// Tape.
@@ -50,6 +53,12 @@ const DIFFUSE: u32 = 2;
 const ANALOG: u32 = 3;
 /// Reverse.
 const REVERSE: u32 = 4;
+/// Shimmer.
+const SHIMMER: u32 = 5;
+/// The modes that show Interval.
+const SHIMMERS: &[u32] = &[SHIMMER];
+/// Shimmer's intervals, in the order of their ratios (rule 23).
+const INTERVALS: &[&str] = &["Octave up", "Fifth up", "Octave down"];
 /// The modes that show Wobble, and whose read it moves.
 const WOBBLES: &[u32] = &[TAPE, ANALOG];
 /// The modes that show Diffusion.
@@ -163,7 +172,7 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
     name: "Delay",
     category: "Effects",
     family: loom_core::Family::FiltersAndEffects,
-    description: "Echoes a sound in time with the music or in seconds, clean, like a tape, smeared into a wash, dark and rough like a chain of storage cells, or backward, and bounces the repeats between the sides.",
+    description: "Echoes a sound in time with the music or in seconds, clean, like a tape, smeared into a wash, dark and rough like a chain of storage cells, backward, or moved in pitch, and bounces the repeats between the sides.",
     inputs: &[stereo_port("in", "In", "The sound to echo.", Channels::Stereo)],
     outputs: &[stereo_port(
         "out",
@@ -243,6 +252,14 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
             0.0,
         )
         .shown_when("mode", CHANGES),
+        choice(
+            "interval",
+            "Interval",
+            "How far each repeat moves in pitch: an octave up, a fifth up, or an octave down.",
+            INTERVALS,
+            0.0,
+        )
+        .shown_when("mode", SHIMMERS),
         ParamSpec {
             name: "taps",
             label: "Taps",
@@ -296,6 +313,9 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
             Widget::select(6, 6, "time_mode"),
             Widget::select(12, 6, "time_note"),
             Widget::select(18, 6, "change"),
+            // Change's place: the two never show together (panels.md, A
+            // shared place).
+            Widget::select(18, 6, "interval"),
             Widget::knob(1, 8, "time"),
             Widget::knob(6, 8, "feedback"),
             Widget::knob(11, 8, "tone"),
@@ -335,11 +355,15 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
     roles: &[FillsRole::of(&roles::EFFECT)],
 };
 
-/// The parts of one side that hold memory: its buffer and Diffuse's
-/// all-passes. Copied with `copy_from`, which never allocates.
+/// The parts of one side that hold memory: its buffer, Diffuse's
+/// all-passes, and Shimmer's shifters. Copied with `copy_from`, which never
+/// allocates.
 struct Memory {
     line: DelayLine,
     diffusers: [Allpass; 4],
+    /// Shimmer's three shifters, Octave up, Fifth up, and Octave down, each
+    /// kept warm on its own source in every mode (rules 23 and 24).
+    shifters: [PitchShifter; 3],
 }
 
 /// The small running state of one side's loop.
@@ -359,6 +383,11 @@ struct Side {
     chain_rumble: one_pole::OnePole,
     /// Reverse's 20 Hz high-pass (rule 22).
     reverse_rumble: one_pole::OnePole,
+    /// Shimmer's 20 Hz high-pass, its colour stage (rule 24).
+    shimmer_rumble: one_pole::OnePole,
+    /// Shimmer's two 8th-order low-passes on the main head's read, before
+    /// Octave up and Fifth up. They run in every mode (rule 24).
+    low_passes: [[svf::Svf; 4]; 2],
     /// Diffuse's all-pass lengths, prime numbers of samples.
     lengths: [usize; 4],
     /// Their sum: how much sooner Diffuse reads.
@@ -384,9 +413,14 @@ struct Delay {
     /// Reverse is heard.
     reverser: Reverser,
     /// The mode playing now, and the one it fades from while a mode change
-    /// runs, with the frames into that fade.
-    mode: u32,
-    leaving: Option<(u32, u32)>,
+    /// runs (rule 28).
+    modes: Blend,
+    /// Shimmer's interval now, and the one it fades from while an interval
+    /// change runs (rule 23).
+    intervals: Blend,
+    /// How much sooner Shimmer's main head reads: the shifters' mean delay,
+    /// rounded to a whole sample (rule 23).
+    shimmer_shift: f64,
     /// True after a reset: the heads go straight to the first time.
     settle: bool,
     mode_value: f32,
@@ -394,6 +428,7 @@ struct Delay {
     time: f32,
     time_note: f32,
     change: f32,
+    interval: f32,
     taps: f32,
     feedback: Smoothed,
     tone: Smoothed,
@@ -426,6 +461,7 @@ impl Delay {
     const WOBBLE: usize = DELAY.param_index("wobble").unwrap();
     const DIFFUSION: usize = DELAY.param_index("diffusion").unwrap();
     const CHANGE: usize = DELAY.param_index("change").unwrap();
+    const INTERVAL: usize = DELAY.param_index("interval").unwrap();
     const TAPS: usize = DELAY.param_index("taps").unwrap();
     const SPREAD: usize = DELAY.param_index("spread").unwrap();
     const MIX: usize = DELAY.param_index("mix").unwrap();
@@ -455,6 +491,8 @@ impl Delay {
                 chain_filters: [svf::Svf::new(); 2],
                 chain_rumble: one_pole::OnePole::new(),
                 reverse_rumble: one_pole::OnePole::new(),
+                shimmer_rumble: one_pole::OnePole::new(),
+                low_passes: [[svf::Svf::new(); 4]; 2],
                 lengths,
                 chain: lengths.iter().sum::<usize>() as f64,
             }
@@ -462,22 +500,30 @@ impl Delay {
         let memory = || Memory {
             line: DelayLine::new((MOST_SECONDS + HEADROOM_SECONDS) as f32, sample_rate),
             diffusers: core::array::from_fn(|_| Allpass::new(0.01, sample_rate)),
+            shifters: shimmer::RATIOS.map(|ratio| PitchShifter::new(ratio, shimmer::WINDOW_SECONDS, sample_rate)),
         };
+        let memory = [memory(), memory()];
+        // The same window for every ratio, so one mean serves them all. Where
+        // the window is odd, as at 22.05 kHz, the mean falls halfway between
+        // samples, and rounding puts the echo half a sample early.
+        let shimmer_shift = memory[0].shifters[0].mean().round();
         Self {
             rate,
             sample_rate,
-            memory: [memory(), memory()],
+            memory,
             sides: [side(0), side(1)],
             colour: Colour::new(sample_rate),
             reverser: Reverser::new(default_delay),
-            mode: CLEAN,
-            leaving: None,
+            modes: Blend::new(CLEAN),
+            intervals: Blend::new(0),
+            shimmer_shift,
             settle: true,
             mode_value: params[Self::MODE].default,
             time_mode: params[Self::TIME_MODE].default,
             time: params[Self::TIME].default,
             time_note: params[Self::TIME_NOTE].default,
             change: params[Self::CHANGE].default,
+            interval: params[Self::INTERVAL].default,
             taps: params[Self::TAPS].default,
             feedback: smoothed(Self::FEEDBACK),
             tone: smoothed(Self::TONE),
@@ -500,11 +546,17 @@ impl Delay {
         (value.round().max(0.0) as u32).min(MODES.len() as u32 - 1)
     }
 
+    /// The interval for a parameter value: a modulated one rounds to the
+    /// nearest choice and is held to the list.
+    fn interval_of(value: f32) -> u32 {
+        (value.round().max(0.0) as u32).min(INTERVALS.len() as u32 - 1)
+    }
+
     /// True while Reverse is heard: it is the mode, or a blend fades it out.
     /// Its heads run only then, so a change back within 30 ms finds them
     /// where they were (rule 28).
     fn reverse_heard(&self) -> bool {
-        self.mode == REVERSE || matches!(self.leaving, Some((REVERSE, _)))
+        self.modes.now() == REVERSE || self.modes.leaving() == Some(REVERSE)
     }
 
     /// Tone's filter settings for a tone value (rule 18): a low-pass from
@@ -526,6 +578,7 @@ impl Delay {
         let floor = match mode {
             DIFFUSE => self.sides[1].chain + 2.0,
             REVERSE => (REVERSE_LEAST_SECONDS * self.rate).round(),
+            SHIMMER => self.shimmer_shift + 2.0,
             _ => 2.0,
         } * taps as f64;
         let most = if mode == REVERSE {
@@ -549,28 +602,13 @@ impl Delay {
     /// a running fade go on, so the read does not jump. Says whether it did:
     /// the wobble then starts again from 0, on this frame too.
     fn change_mode(&mut self, to: u32, parts: [(f64, f64); 2], amount: f32) -> bool {
-        let from = self.mode;
+        let from = self.modes.now();
         let length = self.sides[0].heads.fade_length();
-        self.leaving = match self.leaving {
-            // Back to the mode that was fading out: the blend turns round from
-            // where it is, and that stage keeps its state, so nothing steps.
-            Some((before, n)) if before == to => Some((from, length.saturating_sub(n))),
-            // A third mode while a blend runs: the stage with the larger share
-            // now goes out, and the blend goes on from that share.
-            Some((before, n)) if 2 * n < length => {
-                self.clear_colour(to);
-                Some((before, n))
-            }
-            Some((_, n)) => {
-                self.clear_colour(to);
-                Some((from, length.saturating_sub(n)))
-            }
-            None => {
-                self.clear_colour(to);
-                Some((from, 0))
-            }
-        };
-        self.mode = to;
+        // Back to the mode that was fading out, its stage keeps its state, so
+        // nothing steps. Any other mode comes in with a cleared stage.
+        if self.modes.change(to, length) {
+            self.clear_colour(to);
+        }
         if !WOBBLES.contains(&from) {
             return false;
         }
@@ -617,12 +655,18 @@ enum Path {
     Heads,
     /// Reverse's two heads (rule 22).
     Reverse,
+    /// The main head through Shimmer's shifter (rule 23).
+    Shimmer,
 }
 
 /// How `mode` reads the buffer. A change between two modes that read the
 /// same way needs no blend of reads.
 fn path_of(mode: u32) -> Path {
-    if mode == REVERSE { Path::Reverse } else { Path::Heads }
+    match mode {
+        REVERSE => Path::Reverse,
+        SHIMMER => Path::Shimmer,
+        _ => Path::Heads,
+    }
 }
 
 /// A feedback product below this is 0, so a fading tail never ends in
@@ -648,10 +692,15 @@ impl Module for Delay {
                     return false;
                 }
             }
+            for (a, b) in mine.shifters.iter_mut().zip(&theirs.shifters) {
+                if !a.copy_from(b) {
+                    return false;
+                }
+            }
         }
         self.sides = other.sides;
-        self.mode = other.mode;
-        self.leaving = other.leaving;
+        self.modes = other.modes;
+        self.intervals = other.intervals;
         self.settle = other.settle;
         self.feedback = other.feedback;
         self.tone = other.tone;
@@ -684,7 +733,7 @@ impl Module for Delay {
             io.param(Self::DIFFUSION),
         );
         let (spread_p, mix_p, output_p) = (io.param(Self::SPREAD), io.param(Self::MIX), io.param(Self::OUTPUT));
-        let taps_p = io.param(Self::TAPS);
+        let (taps_p, interval_p) = (io.param(Self::TAPS), io.param(Self::INTERVAL));
         let transport = ctx.transport();
         let (tempo, beats_per_bar) = (transport.tempo(), transport.beats_per_bar());
         let [left_in, right_in] = io.stereo_input(Self::IN);
@@ -742,7 +791,7 @@ impl Module for Delay {
             let parts = [self.sides[0].wobble.tick_parts(), self.sides[1].wobble.tick_parts()];
             let mut amount = self.wobble_amount.tick();
             let reversing = self.reverse_heard();
-            if mode != self.mode && self.change_mode(mode, parts, amount) {
+            if mode != self.modes.now() && self.change_mode(mode, parts, amount) {
                 // The taps now sit where the old mode's wobble put them.
                 amount = 0.0;
             }
@@ -779,11 +828,14 @@ impl Module for Delay {
 
             // The blend between the mode and the one it leaves, with the
             // incoming mode's share.
-            let fading = self.leaving.map(|(from, n)| {
-                let length = self.sides[0].heads.fade_length();
-                let level = (0.5 - 0.5 * (core::f64::consts::PI * f64::from(n) / f64::from(length)).cos()) as f32;
-                (from, n, length, level)
-            });
+            let length = self.sides[0].heads.fade_length();
+            let fading = self.modes.level(length);
+            // An interval change crossfades the warm shifters' outputs, by
+            // the mode blend's rules (rule 23).
+            self.intervals
+                .change(Self::interval_of(interval_p.at_or(i, self.interval)), length);
+            let (interval, shifting) = (self.intervals.now() as usize, self.intervals.level(length));
+            let shimmer_shift = self.shimmer_shift;
             // Reverse's heads, one frame on, while Reverse is heard.
             let reversed = self
                 .reverse_heard()
@@ -799,13 +851,18 @@ impl Module for Delay {
                 let target = Target {
                     time: total,
                     taps,
-                    shift: if mode == DIFFUSE { side.chain } else { 0.0 },
+                    shift: match mode {
+                        DIFFUSE => side.chain,
+                        SHIMMER => shimmer_shift,
+                        _ => 0.0,
+                    },
                 };
                 if self.settle {
                     side.heads.settle(target);
                 }
                 let now = side.heads.tick(target, how);
-                let line = &self.memory[s].line;
+                let memory = &mut self.memory[s];
+                let line = &memory.line;
                 let (part, rate) = (parts[s], self.rate);
                 let play = |taps: &echo::Taps| {
                     let offset = set_offset(mode, part, amount, taps, rate);
@@ -835,15 +892,32 @@ impl Module for Delay {
                     let x = now.levels[0] * line.read(now.delays[0]) + now.levels[1] * line.read(now.delays[1]);
                     (x, x)
                 });
+                // Shimmer's shifters, warm in every mode, on the last tap the
+                // main heads read (rules 23 and 24).
+                let shifted = shimmer::shift(&colour, side, &mut memory.shifters, heads_read.1);
+                // Shimmer's read: the shifter for the interval, one tap, so
+                // the wet signal is also the repeat.
+                let shimmer_read = {
+                    let new = shifted[interval];
+                    let x = match shifting {
+                        Some((from, level)) => {
+                            let old = shifted[from as usize];
+                            old + level * (new - old)
+                        }
+                        None => new,
+                    };
+                    (x, x)
+                };
                 let read = |path: Path| match (path, reverse_read) {
                     (Path::Reverse, Some(read)) => read,
+                    (Path::Shimmer, _) => shimmer_read,
                     _ => heads_read,
                 };
                 // A change between modes that read another way crossfades the
                 // two reads with shares that sum to 1, the colour blend's law
                 // (rule 28).
                 (wet[s], last[s]) = match fading {
-                    Some((from, _, _, level)) if path_of(from) != path_of(mode) => {
+                    Some((from, level)) if path_of(from) != path_of(mode) => {
                         let ((new, new_last), (old, old_last)) = (read(path_of(mode)), read(path_of(from)));
                         (old + level * (new - old), old_last + level * (new_last - old_last))
                     }
@@ -877,7 +951,7 @@ impl Module for Delay {
                 // blend that turns or goes on has no step. A linear stage
                 // passes its share in all, so Clean stays exact.
                 let coloured = match fading {
-                    Some((from, _, _, level)) => {
+                    Some((from, level)) => {
                         let (into, out_of) = (level.sqrt(), (1.0 - level).sqrt());
                         into * Self::colour(colour, side, memory, mode, into * pre, &frame)
                             + out_of * Self::colour(colour, side, memory, from, out_of * pre, &frame)
@@ -892,10 +966,8 @@ impl Module for Delay {
                 let written = echo::soft_limit(toned);
                 memory.line.write(if written.is_finite() { written } else { 0.0 });
             }
-            self.leaving = match fading {
-                Some((from, n, length, _)) if n < length => Some((from, n + 1)),
-                _ => None,
-            };
+            self.modes.advance(length);
+            self.intervals.advance(length);
 
             // Equal power, exact at both ends (rule 2).
             let dry_gain = ((1.0 - mix) * core::f32::consts::FRAC_PI_2).sin();
@@ -912,6 +984,7 @@ impl Module for Delay {
             Self::TIME => self.time = value,
             Self::TIME_NOTE => self.time_note = value,
             Self::CHANGE => self.change = value,
+            Self::INTERVAL => self.interval = value,
             Self::TAPS => self.taps = value,
             Self::FEEDBACK => self.feedback.set_target(value),
             Self::TONE => self.tone.set_target(value),
@@ -943,6 +1016,7 @@ impl Module for Delay {
         for memory in &mut self.memory {
             memory.line.reset();
             memory.diffusers.iter_mut().for_each(Allpass::reset);
+            memory.shifters.iter_mut().for_each(PitchShifter::reset);
         }
         for side in &mut self.sides {
             side.wobble.reset();
@@ -954,9 +1028,11 @@ impl Module for Delay {
             side.chain_filters.iter_mut().for_each(svf::Svf::reset);
             side.chain_rumble.reset();
             side.reverse_rumble.reset();
+            side.shimmer_rumble.reset();
+            side.low_passes.iter_mut().flatten().for_each(svf::Svf::reset);
         }
-        self.mode = Self::mode_of(self.mode_value);
-        self.leaving = None;
+        self.modes = Blend::new(Self::mode_of(self.mode_value));
+        self.intervals = Blend::new(Self::interval_of(self.interval));
         self.chain_hz = f32::NAN;
         self.settle = true;
         for smoothed in [
@@ -980,7 +1056,9 @@ impl Module for Delay {
     }
 }
 
+mod blend;
 mod colour;
+mod shimmer;
 mod text;
 
 #[cfg(test)]

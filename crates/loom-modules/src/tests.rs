@@ -135,6 +135,7 @@ fn panels_follow_the_spec() {
                 ("loom.fx.delay", "time_mode"),
                 ("loom.fx.delay", "time_note"),
                 ("loom.fx.delay", "change"),
+                ("loom.fx.delay", "interval"),
             ];
             if non_knob.contains(&(descriptor.id, param.name)) {
                 assert!(
