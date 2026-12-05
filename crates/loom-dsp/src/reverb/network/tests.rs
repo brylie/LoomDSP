@@ -1,0 +1,223 @@
+use super::super::{Absorber, INPUT_GAIN};
+use super::*;
+use crate::random::Rng;
+
+/// Prime line lengths, as the network uses, with no modulation.
+const LENGTHS: [usize; LINES] = [401, 449, 503, 557, 613, 673, 739, 811];
+
+/// Settings for `LENGTHS` at absorption `absorption` on every line.
+fn settings(absorption: &Absorption) -> Settings {
+    let mut settings = Settings::new();
+    for line in 0..LINES {
+        settings.lengths[line] = LENGTHS[line] as f64;
+        settings.set_absorption(line, absorption);
+    }
+    settings
+}
+
+/// A network sized for `LENGTHS`, with room for modulation.
+fn network() -> Fdn {
+    Fdn::new(LENGTHS.map(|n| n + 64), [64; LINES])
+}
+
+/// The energy every line holds: the samples at ages 1 to its length, which
+/// are the ones it reads next.
+fn energy(fdn: &Fdn) -> f64 {
+    fdn.lines
+        .iter()
+        .zip(LENGTHS)
+        .map(|(line, length)| {
+            let newest = f64::from(line.newest()).powi(2);
+            newest
+                + (2..=length)
+                    .map(|age| f64::from(line.read(age as f64)).powi(2))
+                    .sum::<f64>()
+        })
+        .sum()
+}
+
+/// With a gain of 1 and no low-pass, the network is lossless: an impulse's
+/// energy stays in the lines, to `f32` rounding, because the matrix is
+/// orthogonal (rule 5).
+#[test]
+fn a_lossless_network_keeps_its_energy() {
+    let mut fdn = network();
+    let settings = settings(&Absorption {
+        gain: 1.0,
+        integrator_gain: None,
+    });
+    fdn.tick([0.01, 0.0], &settings, 0.0);
+    let first = energy(&fdn);
+    assert!((first / (4.0 * 0.01f64.powi(2)) - 1.0).abs() < 1e-6, "{first}");
+    for _ in 0..20_000 {
+        fdn.tick([0.0, 0.0], &settings, 0.0);
+    }
+    let last = energy(&fdn);
+    assert!((last / first - 1.0).abs() < 1e-4, "{first} became {last}");
+}
+
+/// With the absorption for a decay, the energy in the lines falls 60 dB in
+/// that decay, within 2%.
+#[test]
+fn the_energy_falls_60_db_in_the_decay() {
+    let rate = 48_000.0;
+    let decay = 0.5;
+    let mut fdn = network();
+    let absorber = Absorber::new(rate);
+    let mut settings = Settings::new();
+    for line in 0..LINES {
+        settings.lengths[line] = LENGTHS[line] as f64;
+        settings.set_absorption(line, &absorber.absorption(LENGTHS[line] as f64, decay, 0.0));
+    }
+    let mut noise = Rng::new(1);
+    for _ in 0..2000 {
+        let input = [noise.draw() - 0.5, noise.draw() - 0.5].map(|x| x * INPUT_GAIN);
+        fdn.tick(input, &settings, 0.0);
+    }
+    let start = energy(&fdn);
+    let frames = (decay * rate) as usize;
+    for _ in 0..frames {
+        fdn.tick([0.0, 0.0], &settings, 0.0);
+    }
+    let fallen = 10.0 * (energy(&fdn) / start).log10();
+    assert!((fallen + 60.0).abs() < 60.0 * 0.02, "fell {fallen} dB in {decay} s");
+}
+
+/// A huge or non-finite input never puts more than 2 into a line, and the
+/// network plays on normally once the input is normal again (rules 15, 16).
+#[test]
+fn lines_stay_within_the_ceiling_and_recover() {
+    let mut fdn = network();
+    let settings = settings(&Absorption {
+        gain: 0.9,
+        integrator_gain: Some(0.5),
+    });
+    let mut noise = Rng::new(9);
+    for n in 0..20_000 {
+        let input = match n % 1000 {
+            0 => [f32::NAN, f32::INFINITY],
+            1 => [f32::MAX, -f32::MAX],
+            _ => [(noise.draw() - 0.5) * 1e6, (noise.draw() - 0.5) * 1e6],
+        };
+        let late = fdn.tick(input, &settings, 0.0);
+        assert!(late.iter().all(|x| x.is_finite()), "frame {n}: {late:?}");
+        for line in 0..LINES {
+            assert!(
+                fdn.newest(line).abs() <= 2.0,
+                "frame {n}, line {line}: {}",
+                fdn.newest(line)
+            );
+        }
+    }
+    let mut quiet = 0.0f32;
+    for _ in 0..200_000 {
+        let late = fdn.tick([0.0, 0.0], &settings, 0.0);
+        quiet = late[0].abs().max(late[1].abs());
+    }
+    assert!(quiet < 1e-3, "the tail falls once the input stops: {quiet}");
+}
+
+/// The in-line all-passes are left out at share 0, so the network plays
+/// exactly as one without them. At full share in a lossless network they keep
+/// every frequency's level, so the tail neither dies nor grows.
+#[test]
+fn the_inline_stage_is_left_out_at_0_and_lossless_at_1() {
+    let mut settings = settings(&Absorption {
+        gain: 1.0,
+        integrator_gain: None,
+    });
+    settings.inline_lengths = [31.0, 37.0, 41.0, 43.0, 47.0, 53.0, 59.0, 61.0];
+    settings.inline_gain = 0.5;
+    let mut plain = network();
+    let mut with_stage = network();
+    for n in 0..5000 {
+        let input = [(n as f32 * 0.01).sin() * 0.01, 0.0];
+        assert_eq!(
+            plain.tick(input, &settings, 0.0),
+            with_stage.tick(input, &settings, 0.0)
+        );
+    }
+    let mut fdn = network();
+    fdn.tick([0.01, 0.01], &settings, 1.0);
+    let window = |fdn: &mut Fdn| {
+        (0..48_000)
+            .map(|_| f64::from(fdn.tick([0.0, 0.0], &settings, 1.0)[0]).powi(2))
+            .sum::<f64>()
+    };
+    let early = window(&mut fdn);
+    for _ in 0..10 {
+        window(&mut fdn);
+    }
+    let late = window(&mut fdn);
+    let change = 10.0 * (late / early).log10();
+    assert!(change.abs() < 3.0, "the power moved {change} dB");
+}
+
+/// The modulation's sines keep their radius over a long run and start a
+/// line's cycle at i/8.
+#[test]
+fn the_sines_keep_their_radius() {
+    let mut fdn = network();
+    let mut settings = settings(&Absorption {
+        gain: 0.5,
+        integrator_gain: None,
+    });
+    for line in 0..LINES {
+        settings.set_rate(line, 0.3 + line as f64 * 0.1, 48_000.0);
+    }
+    settings.depth = 24.0;
+    let (cos, sin) = fdn.sines[2];
+    assert!(
+        cos.abs() < 1e-12 && (sin - 1.0).abs() < 1e-12,
+        "a quarter cycle: {cos}, {sin}"
+    );
+    for _ in 0..1_000_000 {
+        fdn.tick([0.0, 0.0], &settings, 0.0);
+    }
+    for (cos, sin) in fdn.sines {
+        assert!((cos.hypot(sin) - 1.0).abs() < 1e-9, "radius {}", cos.hypot(sin));
+    }
+}
+
+/// A copy plays on bit for bit as the original, a reset is a new network,
+/// and a network of other lengths refuses a copy.
+#[test]
+fn copy_and_reset() {
+    let mut settings = settings(&Absorption {
+        gain: 0.9,
+        integrator_gain: Some(0.3),
+    });
+    for line in 0..LINES {
+        settings.set_rate(line, 0.5, 48_000.0);
+    }
+    settings.depth = 8.0;
+    let mut a = network();
+    for n in 0..3000 {
+        a.tick([(n as f32 * 0.05).sin() * 0.03, 0.01], &settings, 0.0);
+    }
+    let mut b = network();
+    assert!(b.copy_from(&a));
+    for _ in 0..3000 {
+        let (x, y) = (a.tick([0.0, 0.0], &settings, 0.0), b.tick([0.0, 0.0], &settings, 0.0));
+        assert_eq!(x.map(f32::to_bits), y.map(f32::to_bits));
+    }
+    a.reset();
+    assert_eq!(a, network());
+    assert!(!a.copy_from(&Fdn::new(LENGTHS, [64; LINES])));
+    let bytes: usize = LENGTHS.iter().map(|n| (n + 64 + 4) * 4).sum::<usize>() + LINES * (64 + 4) * 4;
+    assert_eq!(a.heap_bytes(), bytes);
+}
+
+/// The gain read back is the one set, the matrix's 1/√2 taken out.
+#[test]
+fn the_gain_reads_back() {
+    let mut settings = Settings::default();
+    settings.set_absorption(
+        3,
+        &Absorption {
+            gain: 0.75,
+            integrator_gain: None,
+        },
+    );
+    assert!((settings.gain(3) - 0.75).abs() < 1e-7);
+}

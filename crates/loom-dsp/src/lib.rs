@@ -32,6 +32,7 @@ pub mod phase;
 pub mod pitch_shift;
 pub mod random;
 pub mod resample;
+pub mod reverb;
 pub mod shaper;
 pub mod slew;
 pub mod voice;

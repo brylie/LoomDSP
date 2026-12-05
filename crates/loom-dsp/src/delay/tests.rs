@@ -153,3 +153,21 @@ fn a_read_before_the_write_is_at_least_two_samples_old() {
     assert_eq!(line.read(f64::NAN), 1.0);
     assert_eq!(line.max_samples(), 480);
 }
+
+/// A line sized in samples reads up to exactly that many, `newest` gives the
+/// last write, and the heap holds the samples and the four guard samples.
+#[test]
+fn a_line_sized_in_samples_reads_its_newest_and_counts_its_bytes() {
+    let mut line = DelayLine::with_samples(31);
+    assert_eq!(line.max_samples(), 31);
+    assert_eq!(line.heap_bytes(), (31 + 4) * 4);
+    line.write(0.5);
+    assert_eq!(line.newest(), 0.5);
+    for _ in 0..30 {
+        line.write(0.0);
+    }
+    assert_eq!(line.newest(), 0.0);
+    // The first write is now 31 samples behind the next one.
+    assert_eq!(line.read(31.0), 0.5);
+    assert_eq!(Allpass::with_samples(31).heap_bytes(), (31 + 4) * 4);
+}
