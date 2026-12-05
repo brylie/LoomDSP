@@ -16,9 +16,11 @@ end.
 
 from pathlib import Path
 
-# Grid spacing on the canvas, in canvas units.
-COLUMN = 320.0
-ROW = 480.0
+# Grid spacing on the canvas, in canvas units. A tile's place is snapped to
+# the canvas grid, so every position is a whole number of grid steps.
+COLUMN = 400.0
+ROW = 600.0
+GRID = 15.0
 
 HEADER = """\
 // Layered polysynth (benchmark): the second reference patch of NFR-PERF-01
@@ -110,13 +112,18 @@ class Patch:
                 fields.append(
                     "ranges: {" + ", ".join(f'"{k}": ({number(a)}, {number(b)})' for k, (a, b) in ranges.items()) + "}"
                 )
-            fields.append(f"position: Some(({number(column * COLUMN)}, {number(row * ROW)}))")
+            fields.append(f"position: Some(({number(snap(column * COLUMN))}, {number(snap(row * ROW))}))")
             lines.append("        PatchModule(" + ", ".join(fields) + "),")
         lines += ["    ],", "    cables: ["]
         for source, output, target, port in self.cables:
             lines.append(f'        PatchCable(from: ({source}, "{output}"), to: ({target}, "{port}")),')
         lines += ["    ],", ")"]
         return "\n".join(lines) + "\n"
+
+
+def snap(value):
+    """`value` rounded to the nearest multiple of the canvas grid."""
+    return round(value / GRID) * GRID
 
 
 def number(value):
