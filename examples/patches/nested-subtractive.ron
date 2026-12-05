@@ -39,9 +39,9 @@ Patch(
                 PatchModule(id: 2, kind: "loom.struct.input@1", label: Some("gate")),
                 PatchModule(id: 4, kind: "loom.osc.saw@1"),
                 PatchModule(id: 5, kind: "loom.struct.subpatch@1", subpatch: Some("filter")),
-                // Amplitude envelope and VCA.
+                // Amplitude envelope and an Amplifier as the VCA.
                 PatchModule(id: 6, kind: "loom.env.envelope@1", params: {"attack": 0.005, "release": 0.4}),
-                PatchModule(id: 7, kind: "loom.math.mul@1", params: {"gain": 0.3}),
+                PatchModule(id: 7, kind: "loom.level.amp@1", params: {"gain": 0.3}),
                 PatchModule(id: 8, kind: "loom.struct.output@1", label: Some("out")),
                 PatchModule(id: 9, kind: "loom.struct.output@1", label: Some("filter")),
             ],
@@ -50,8 +50,8 @@ Patch(
                 PatchCable(from: (4, "out"), to: (5, "in")),
                 PatchCable(from: (2, "out"), to: (5, "gate")),
                 PatchCable(from: (2, "out"), to: (6, "gate")),
-                PatchCable(from: (5, "out"), to: (7, "a")),
-                PatchCable(from: (6, "out"), to: (7, "b")),
+                PatchCable(from: (5, "out"), to: (7, "in")),
+                PatchCable(from: (6, "out"), to: (7, "level")),
                 PatchCable(from: (7, "out"), to: (8, "in")),
                 PatchCable(from: (5, "out"), to: (9, "in")),
             ],

@@ -1320,7 +1320,7 @@ fn examples_open_readably_and_frame_inside_the_canvas() {
 }
 
 /// Tab walks the tiles by visual row: Transport, under the tall MIDI Note,
-/// starts the third row, which Envelope 7, Multiply 8, and Audio Out end.
+/// starts the third row, which Envelope 7, Amplifier, and Audio Out end.
 /// Walking back visits the same rows.
 /// Past either end, the walk leaves the canvas: Tab for the right column's
 /// tab list, Shift+Tab for the top run's last stop (ui-layer.md, section

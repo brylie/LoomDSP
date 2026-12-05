@@ -420,7 +420,7 @@ fn delay_and_allpass_never_allocate_while_sweeping_parameters_and_inputs() {
     let voice = c
         .graph()
         .nodes()
-        .find(|(_, node)| node.descriptor.id == "loom.math.mul")
+        .find(|(_, node)| node.descriptor.id == "loom.level.amp")
         .map(|(id, _)| id)
         .expect("sine.ron has a VCA");
     let out = c
@@ -478,7 +478,7 @@ fn the_delay_never_allocates_while_the_tempo_moves() {
     let voice = c
         .graph()
         .nodes()
-        .find(|(_, node)| node.descriptor.id == "loom.math.mul")
+        .find(|(_, node)| node.descriptor.id == "loom.level.amp")
         .map(|(id, _)| id)
         .expect("sine.ron has a VCA");
     let out = c
@@ -532,7 +532,7 @@ fn the_reverb_never_allocates_while_its_knobs_move() {
     let voice = c
         .graph()
         .nodes()
-        .find(|(_, node)| node.descriptor.id == "loom.math.mul")
+        .find(|(_, node)| node.descriptor.id == "loom.level.amp")
         .map(|(id, _)| id)
         .expect("sine.ron has a VCA");
     let out = c

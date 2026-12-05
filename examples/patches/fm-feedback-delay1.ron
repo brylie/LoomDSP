@@ -15,7 +15,8 @@ Patch(
         // Feedback amount, in pitch units.
         PatchModule(id: 5, kind: "loom.math.mul@1", params: {"gain": 0.08}),
         PatchModule(id: 6, kind: "loom.env.envelope@1"),
-        PatchModule(id: 7, kind: "loom.math.mul@1", params: {"gain": 0.3}),
+        // The VCA: an Amplifier at a gain of 0.3, about -10.5 dB.
+        PatchModule(id: 7, kind: "loom.level.amp@1", params: {"gain": 0.3}),
         PatchModule(id: 8, kind: "loom.io.audio-out@1"),
         PatchModule(id: 9, kind: "loom.time.delay1@1"),
         // The patch transport: 120 BPM, 4/4, running.
@@ -28,8 +29,8 @@ Patch(
         PatchCable(from: (2, "out"), to: (4, "pitch")),
         PatchCable(from: (4, "out"), to: (5, "a")),
         PatchCable(from: (1, "gate"), to: (6, "gate")),
-        PatchCable(from: (4, "out"), to: (7, "a")),
-        PatchCable(from: (6, "out"), to: (7, "b")),
+        PatchCable(from: (4, "out"), to: (7, "in")),
+        PatchCable(from: (6, "out"), to: (7, "level")),
         PatchCable(from: (7, "out"), to: (8, "in")),
     ],
 )
