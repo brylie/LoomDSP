@@ -454,8 +454,18 @@ impl<'a> PortIo<'a> {
         }
     }
 
+    /// True when data slot `index` holds its default: the slot was never set,
+    /// or was set to a value equal to the default. A slot at its default
+    /// holds nothing, so a module whose default is not empty, such as a
+    /// pattern with every cell on, asks this before reading the slot.
+    #[inline]
+    pub fn data_is_default(&self, index: usize) -> bool {
+        matches!(self.data.get(index), None | Some(crate::SlotData::Empty))
+    }
+
     /// The pattern in data slot `index`, lent as [`Self::buffer`] is. A slot at
-    /// its default gives that default.
+    /// its default gives an empty pattern; a module whose default is not
+    /// empty asks [`Self::data_is_default`] first.
     #[inline]
     pub fn pattern(&self, index: usize) -> &'a crate::Pattern {
         static EMPTY: crate::Pattern = crate::Pattern::empty();

@@ -1,0 +1,161 @@
+//! Snapping a pitch to the nearest note of a scale.
+//!
+//! A note is a class of the tuning in an octave, where an octave is one
+//! period. Every comparison is made in cents, in `f64`: a pitch in LoomDSP's
+//! units becomes cents as `f64::from(pitch) × 12000`, which is exact, since
+//! a 24-bit mantissa times 12000 fits in an `f64`. A note's pitch comes only
+//! from [`Tuning::pitch_of`], so every module that snaps gets the same bits
+//! (p2-modules.md, Pitch quantiser, Numbers; Chord, rule 2).
+//!
+//! The nearest note of `x` lies between the highest note at or below `x`
+//! and the lowest note above it. Within one octave, the search also looks
+//! at the highest note of the octave below and the lowest of the octave
+//! above, so a pitch just under a period finds the next octave's first note.
+//! An exact tie picks the lower note. The octave of `x` is
+//! `floor(x / period)`, so a pitch below class 0 is in the octave below.
+//! Octaves saturate at the ends of `i32`, as [`Scale::step`] does, so no
+//! input panics.
+
+use crate::scale::Scale;
+use crate::tuning::Tuning;
+
+/// Cents in one unit of LoomDSP pitch: 0.1 is an octave of 1,200 cents.
+const CENTS_PER_PITCH: f64 = 12_000.0;
+
+/// A pitch in LoomDSP's units as cents from pitch 0.0, exactly.
+#[inline]
+pub fn cents_of_pitch(pitch: f32) -> f64 {
+    f64::from(pitch) * CENTS_PER_PITCH
+}
+
+/// One note: a class of a tuning in an octave, an octave being one period.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Note {
+    /// The class, from 0 to the tuning's count less 1.
+    pub class: usize,
+    /// The octave, counted from the octave of pitch 0.0.
+    pub octave: i32,
+}
+
+impl Note {
+    /// The note's cents from pitch 0.0 in `tuning`.
+    #[inline]
+    pub fn cents(self, tuning: &Tuning) -> f64 {
+        tuning.cents_of(self.class, self.octave)
+    }
+
+    /// The note's pitch in `tuning`, from [`Tuning::pitch_of`].
+    #[inline]
+    pub fn pitch(self, tuning: &Tuning) -> f32 {
+        tuning.pitch_of(self.class, self.octave)
+    }
+}
+
+/// The note of `scale` nearest to `cents` in `tuning`, the lower one on an
+/// exact tie. `None` when the scale has no class of the tuning in, or
+/// `cents` is not finite. The scale is fitted to the tuning first, so a cell
+/// past the tuning's last class never counts.
+#[inline]
+pub fn nearest(tuning: &Tuning, scale: Scale, cents: f64) -> Option<Note> {
+    let scale = scale.fit(tuning.count());
+    if scale.bits() == 0 || !cents.is_finite() {
+        return None;
+    }
+    // `as` saturates, so a huge `cents` gives the last octave.
+    let octave = (cents / tuning.period_cents()).floor() as i32;
+    let lower = highest_at_or_below(tuning, scale, octave, cents);
+    let upper = lowest_above(tuning, scale, octave, cents);
+    Some(match (lower, upper) {
+        (Some(lower), Some(upper)) => {
+            if cents - lower.cents(tuning) <= upper.cents(tuning) - cents {
+                lower
+            } else {
+                upper
+            }
+        }
+        (Some(note), None) | (None, Some(note)) => note,
+        // A scale with a class in always has a note in some octave; this
+        // is only reached when both octaves saturate past every note.
+        (None, None) => highest_in(scale, tuning.count(), octave)?,
+    })
+}
+
+/// The next note of `scale` below `note`, in the same octave or the one
+/// below. `None` when the scale has no class of the tuning in. With one
+/// class in, it is that class an octave down.
+#[inline]
+pub fn below(tuning: &Tuning, scale: Scale, note: Note) -> Option<Note> {
+    let count = tuning.count();
+    let scale = scale.fit(count);
+    (0..note.class.min(count))
+        .rev()
+        .find(|&class| scale.contains(class))
+        .map(|class| Note {
+            class,
+            octave: note.octave,
+        })
+        .or_else(|| highest_in(scale, count, note.octave.saturating_sub(1)))
+}
+
+/// The next note of `scale` above `note`, in the same octave or the one
+/// above. `None` when the scale has no class of the tuning in. With one
+/// class in, it is that class an octave up.
+#[inline]
+pub fn above(tuning: &Tuning, scale: Scale, note: Note) -> Option<Note> {
+    let count = tuning.count();
+    let scale = scale.fit(count);
+    (note.class.saturating_add(1)..count)
+        .find(|&class| scale.contains(class))
+        .map(|class| Note {
+            class,
+            octave: note.octave,
+        })
+        .or_else(|| lowest_in(scale, count, note.octave.saturating_add(1)))
+}
+
+/// True when `note`'s class is in `scale` over `tuning`.
+#[inline]
+pub fn contains(tuning: &Tuning, scale: Scale, note: Note) -> bool {
+    note.class < tuning.count() && scale.fit(tuning.count()).contains(note.class)
+}
+
+/// The highest note of `scale` in `octave` at or below `cents`, or the
+/// highest of the octave below.
+fn highest_at_or_below(tuning: &Tuning, scale: Scale, octave: i32, cents: f64) -> Option<Note> {
+    let count = tuning.count();
+    (0..count)
+        .rev()
+        .filter(|&class| scale.contains(class))
+        .map(|class| Note { class, octave })
+        .find(|note| note.cents(tuning) <= cents)
+        .or_else(|| highest_in(scale, count, octave.saturating_sub(1)))
+}
+
+/// The lowest note of `scale` in `octave` above `cents`, or the lowest of
+/// the octave above.
+fn lowest_above(tuning: &Tuning, scale: Scale, octave: i32, cents: f64) -> Option<Note> {
+    let count = tuning.count();
+    (0..count)
+        .filter(|&class| scale.contains(class))
+        .map(|class| Note { class, octave })
+        .find(|note| note.cents(tuning) > cents)
+        .or_else(|| lowest_in(scale, count, octave.saturating_add(1)))
+}
+
+/// The highest class of `scale` in `octave`.
+fn highest_in(scale: Scale, count: usize, octave: i32) -> Option<Note> {
+    (0..count)
+        .rev()
+        .find(|&class| scale.contains(class))
+        .map(|class| Note { class, octave })
+}
+
+/// The lowest class of `scale` in `octave`.
+fn lowest_in(scale: Scale, count: usize, octave: i32) -> Option<Note> {
+    (0..count)
+        .find(|&class| scale.contains(class))
+        .map(|class| Note { class, octave })
+}
+
+#[cfg(test)]
+mod tests;

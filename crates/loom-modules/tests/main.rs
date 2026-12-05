@@ -40,6 +40,7 @@ mod panic;
 mod param_glide;
 mod patches;
 mod polyphonic_midi;
+mod quantise;
 mod ranges;
 mod reference;
 mod reset;

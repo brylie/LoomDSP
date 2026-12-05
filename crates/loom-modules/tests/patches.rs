@@ -124,6 +124,8 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         // 1.2 s holds the chord for half a second and three echoes 0.3 s
         // apart, each an octave above the last.
         Some("shimmer-pad") => (57_600, &SLOW_CHORD),
+        // 0.8 s includes the first note and the walk's first step, at 0.625 s.
+        Some("wandering-in-key") => (38_400, &[]),
         _ => (DEFAULT_FRAMES, &[NOTE]),
     }
 }

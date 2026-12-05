@@ -1480,10 +1480,10 @@ fn notes_never_allocate() {
     assert!(made_room > 500, "{made_room}");
 }
 
-/// A key change on a bar trigger, a follower reading the new scale on the
-/// same sample, and a data edit that swaps the patch's scale tables never
-/// allocate on the audio thread (scale-and-tuning.md, acceptance criterion
-/// 9).
+/// A key change on a bar trigger, a follower and two pitch quantisers reading
+/// the new scale on the same sample, and a data edit that swaps the patch's
+/// scale tables never allocate on the audio thread (scale-and-tuning.md,
+/// acceptance criterion 9).
 #[test]
 fn switching_scales_never_allocates() {
     let mut registry = loom_core::Registry::new();
@@ -1504,7 +1504,24 @@ fn switching_scales_never_allocates() {
     c.set_param_named(scale, "scales", 8.0).unwrap();
     c.set_param_named(scale, "root2", 7.0).unwrap();
     c.connect_named(bar, "trigger", scale, "next").unwrap();
-    c.connect_named(follower, "root", out, "in").unwrap();
+    // A quantiser following the patch scale, and one on its own scale in On
+    // trigger mode, both snapping the follower's root.
+    let quantiser = c.add_module("loom.pitch.quantise").unwrap();
+    let own = c.add_module("loom.pitch.quantise").unwrap();
+    c.set_param_named(own, "scale", 1.0).unwrap();
+    c.set_param_named(own, "mode", 1.0).unwrap();
+    c.connect_named(follower, "root", quantiser, "in").unwrap();
+    c.connect_named(follower, "root", own, "in").unwrap();
+    c.connect_named(bar, "trigger", own, "trigger").unwrap();
+    c.connect_named(quantiser, "out", out, "in").unwrap();
+    c.add_probe(
+        OutputRef {
+            module: own,
+            port: loom_modules::pitch::QUANTISE.output_index("out").unwrap(),
+        },
+        ProbeKind::Meter,
+    )
+    .unwrap();
     c.add_probe(
         OutputRef {
             module: scale,

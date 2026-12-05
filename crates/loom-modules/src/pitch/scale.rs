@@ -16,19 +16,7 @@ use loom_core::{
     ProcessContext, ScaleTables, SignalType, SlotData, Widget,
 };
 
-/// Most classes a tuning has, and so the cells of one scale lane.
-const CLASSES: usize = loom_theory::MAX_CLASSES;
-
-/// Every class, for a scale lane's default: every class in.
-const EVERY_CLASS: [usize; CLASSES] = {
-    let mut classes = [0; CLASSES];
-    let mut i = 0;
-    while i < CLASSES {
-        classes[i] = i;
-        i += 1;
-    }
-    classes
-};
+use super::{CLASSES, EVERY_CLASS};
 
 /// Every lane of the `scales` slot starts chromatic.
 static EVERY_LANE: [&[usize]; MAX_SCALES] = [&EVERY_CLASS; MAX_SCALES];

@@ -146,7 +146,13 @@ impl Run {
 
     /// True when this run only has to stay finite ([`HOLDS_UNTIL_NEXT_TRIGGER`]).
     fn holds(&self) -> bool {
-        !self.busy && HOLDS_UNTIL_NEXT_TRIGGER.contains(&self.descriptor.id)
+        !self.busy && HOLDS_UNTIL_NEXT_TRIGGER.iter().any(|entry| self.held_by(entry))
+    }
+
+    /// True when `entry` of [`HOLDS_UNTIL_NEXT_TRIGGER`] names this run's
+    /// module and setting.
+    fn held_by(&self, (id, setting): &(&str, Option<(&str, f32)>)) -> bool {
+        *id == self.descriptor.id && setting.is_none_or(|(name, value)| self.value_of(name) == value)
     }
 
     /// The run, for a failure message.
@@ -246,6 +252,13 @@ const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     },
     // On default inputs it only has to stay finite (`HOLDS_UNTIL_NEXT_TRIGGER`).
     AllInputException {
+        module: "loom.pitch.quantise",
+        inputs: Inputs::Busy,
+        setting: Some(("mode", 1.0)),
+        reason: "In On trigger mode, a huge trigger captures the huge input as a note, and holds it until the next trigger (sample and hold).",
+    },
+    // On default inputs it only has to stay finite (`HOLDS_UNTIL_NEXT_TRIGGER`).
+    AllInputException {
         module: "loom.rand.sample-hold",
         inputs: Inputs::Busy,
         setting: Some(("mode", 0.0)),
@@ -269,9 +282,15 @@ fn all_input_excused(run: &Run) -> bool {
 /// input to replace it. On port defaults, a trigger rises once, as the hold
 /// starts, and never again, so Sample and Hold rightly holds what it took, and
 /// Voice assigner's released voice holds its note's pitch (polyphony spec, rule
-/// 24). On busy inputs the next trigger or note replaces it, so it stays bounded
-/// there.
-const HOLDS_UNTIL_NEXT_TRIGGER: &[&str] = &["loom.rand.sample-hold", "loom.voice.assign"];
+/// 24). The Pitch quantiser in On trigger mode holds the note it snapped. On
+/// busy inputs the next trigger or note replaces it, so it stays bounded there.
+/// Each entry names the setting it is about, as in [`AllInputException`];
+/// `None` is any setting.
+const HOLDS_UNTIL_NEXT_TRIGGER: &[(&str, Option<(&str, f32)>)] = &[
+    ("loom.rand.sample-hold", None),
+    ("loom.voice.assign", None),
+    ("loom.pitch.quantise", Some(("mode", 1.0))),
+];
 
 /// A harness for `descriptor`, on a transport that plays if `running`, with the
 /// check's slow signal on every input if `busy`.
@@ -451,20 +470,28 @@ fn every_all_input_exception_is_needed() {
     assert!(unneeded.is_empty(), "{}", unneeded.join("\n"));
 }
 
-/// Each module that keeps the huge value on port defaults still does, so
-/// [`HOLDS_UNTIL_NEXT_TRIGGER`] cannot go stale.
+/// Each module that keeps the huge value on port defaults still does, in
+/// every run its entry names, so [`HOLDS_UNTIL_NEXT_TRIGGER`] cannot go
+/// stale.
 #[test]
 fn every_held_value_exception_is_needed() {
-    for id in HOLDS_UNTIL_NEXT_TRIGGER {
+    for entry in HOLDS_UNTIL_NEXT_TRIGGER {
+        let id = entry.0;
         let descriptor = ALL
             .iter()
-            .find(|descriptor| descriptor.id == *id)
+            .find(|descriptor| descriptor.id == id)
             .unwrap_or_else(|| panic!("{id} is not a module"));
-        for running in [false, true] {
-            let harness = harness(descriptor, running, false);
+        let held: Vec<Run> = [false, true]
+            .into_iter()
+            .flat_map(|running| Run::each(descriptor, running, false))
+            .filter(|run| run.held_by(entry))
+            .collect();
+        assert!(!held.is_empty(), "{id} holds in no run");
+        for run in held {
             assert!(
-                failure(id, || harness.check_extreme_stays_bounded_all()).is_some(),
-                "{id} returns to a normal size with every input huge, so it needs no exception"
+                failure(id, || run.harness().check_extreme_stays_bounded_all()).is_some(),
+                "{id}, {}: returns to a normal size with every input huge, so it needs no exception",
+                run.what()
             );
         }
     }

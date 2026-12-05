@@ -3,7 +3,7 @@
 The ports, parameters, ranges, defaults, and behaviour of the M2 modules that bring no new engine rules, so each can be built from its catalogue entry without guessing.
 
 - **Kind:** living specification.
-- **Status:** Implemented for Random, Chance, Phase reset, Phase shift, reverse, warp, and mirror, Macro, Euclidean rhythm, Gate shaper, Selector, and Spectrum. Agreed, M3, for Pitch quantiser and Multi-lane sequencer (2026-11-01), and for Chord (2026-12-05). Each of those sections is ready to build. Other M2 modules are added here as they are agreed.
+- **Status:** Implemented for Random, Chance, Phase reset, Phase shift, reverse, warp, and mirror, Macro, Euclidean rhythm, Gate shaper, Selector, and Spectrum, and Pitch quantiser (its Own scale has no keys grid yet). Agreed, M3, for Multi-lane sequencer (2026-11-01), and for Chord (2026-12-05). Each of those sections is ready to build. Other M2 modules are added here as they are agreed.
 - **Decision behind it:** [ADR-0036](../adr/0036-a-seeded-route-keeps-both-sides-together.md) for Selector on a stereo cable. [ADR-0045](../adr/0045-a-seeded-value-of-a-voice-is-the-same-on-both-sides.md) for Voice spread's seed on a stereo voice (rule 1). Otherwise none. It follows [ADR-0007](../adr/0007-polymorphic-signal-model.md) (signals), [ADR-0014](../adr/0014-modulation-without-cables.md) (modulation without cables), [ADR-0016](../adr/0016-ports-and-parameters-carry-their-own-text.md) (port and parameter text), and [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room).
 - **Use case and requirements:** FR-LIB-01, FR-LIB-08, FR-LIB-12, FR-LIB-13, FR-LIB-14, FR-LIB-19, FR-LIB-22, FR-LIB-29, FR-LIB-30, NFR-SND-04.
 - **Background:** [Phase and cycles](../learn/phase-and-cycles.md), [Repeatable randomness](../learn/repeatable-randomness.md), [Euclidean rhythms](../learn/euclidean-rhythms.md), [Triggers and gates](../learn/triggers-and-gates.md), [Voices and polyphony](../learn/voices-and-polyphony.md).
@@ -240,12 +240,19 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 | Inputs | `in` (pitch, default 0), `trigger` (trigger, default 0) |
 | Outputs | `out` (pitch), `changed` (trigger) |
 | Parameters | `mode`: 0 Continuous (default), 1 On trigger. `scale`: 0 Patch (default), 1 Own ([TR-08](scale-and-tuning.md#following-the-scale)). `root`: whole number 0 to 63, default 0 (Own only) |
-| Data | `scale`: a one-lane gate pattern, one cell per pitch class (Own only) |
-| Panel | Select lists for `mode` and `scale`. With Own, a step grid in the keys layout for the scale, with the playing note as the playing cell. |
+| Data | `scale`: a one-lane gate pattern, one cell per pitch class (Own only). A slot never set has every class in. |
+| Panel | Select lists for `mode` and `scale`; `root` in the inspector. With Own, a step grid in the keys layout for the scale, with the playing note as the playing cell; the [step grid](panel-widgets.md#step-grid) is not built yet, so Own's scale is set only in a patch file. |
 
 - **Snapping:** `out` is the note of the scale nearest to `in` in pitch, in any octave of the tuning ([scale and tuning](scale-and-tuning.md#tunings)). A scale with no notes in gives `out = in`.
-- **Hysteresis:** to move from the current note to a neighbour, `in` must pass the midpoint between them by 10% of the gap. *Why:* a slow or noisy input near a midpoint never flickers between two notes. On the first frame, an exact tie picks the lower note.
-- **Mode** is a setting, not chosen by a cable on `trigger`. Continuous: `out` follows `in` all the time. On trigger: `in` is snapped and held on each rising edge of `trigger` (rule 3).
+- **Numbers.** `in` becomes cents as `f64::from(in) × 12000`, which is exact, and every comparison (the nearest note, a tie, the hysteresis thresholds) is made in those cents against the tuning's classes. `out` is the note's pitch as the tuning gives it, so every module that snaps to a note gets the same value. *Why:* in 32 bits, a pitch such as 0.05 rounds onto the midpoint between F and G and picks the wrong one.
+- **Hysteresis:** to move from the current note to a neighbour, `in` must pass the midpoint between them by 10% of the gap. Each side uses its own gap, so in a just tuning the thresholds below and above a note differ. *Why:* a slow or noisy input near a midpoint never flickers between two notes. A jump past several notes goes straight to the nearest one.
+- **The first frame** after a reset (a load, Panic, or a new voice copy) snaps `in` to the nearest note, the lower one on an exact tie, and fires no `changed`. *Why:* a reset never makes a sound by itself.
+- **A key change** (Continuous): if the held note is no longer in the scale, the next frame snaps afresh, as on the first frame, and fires `changed` if the note differs. If it is still in, it stays the current note, and hysteresis goes on against its new neighbours, so it can still move on that frame. Holding D with `in` at 290 cents, C major to C minor moves the note to Eb, because the threshold up is now 260 cents, not 320.
+- **A tuning change** forgets the note: the next snap is a first-frame snap, and it fires `changed` if the pitch differs. *Why:* a note is a class of the tuning, and class 7 is 700 cents in 12 equal but about 442 cents in 19 equal.
+- **An empty scale** (no class in): `out = in`, and `changed` stays low. The current note is forgotten, so the first note once the scale has notes again is a first-frame snap, and it fires `changed`. For Own, a slot never set has every class in; a lane with every cell off is empty.
+- **Input that is not a number:** a NaN or infinite `in` holds `out` and fires no `changed`; before the first note, `out = in`. A huge finite `in` still gives a note.
+- **`root` does not move the notes.** Scale cells name classes of the tuning, so `root` only says where Own's scale starts counting steps.
+- **Mode** is a setting, not chosen by a cable on `trigger`. Continuous: `out` follows `in` all the time. On trigger: sample and hold. On each rising edge of `trigger` (rule 3), `in` is snapped to the nearest note, the lower one on a tie, with no hysteresis, and held. Before the first edge, `out` is the first frame's snap. Between edges nothing moves, a key or tuning change included; an edge on the sample the scale changes uses the new scale.
 - **`changed`** is a one-sample trigger whenever `out` moves to another note, including after a key change. *Why:* it can fire an envelope, so a quantiser plays notes by itself.
 - Snapping to the notes being held is not in this version. Held notes arrive as per-voice gates and pitches ([polyphony](polyphony.md), ADR-0038), so a later version can read them from a polyphonic input.
 
@@ -452,10 +459,10 @@ Macro:
 
 Pitch quantiser:
 
-- [ ] In C major, every output is a scale note. A pitch rising from C moves to D only after it passes the C to D midpoint by 10% of the gap, and falling back moves to C only after passing the midpoint by 10% the other way (unit tests).
-- [ ] A slow ramp across one octave in C major gives exactly 7 `changed` triggers (test).
-- [ ] On trigger mode holds between rising edges (test).
-- [ ] Output is the same at block sizes 1, 77, and 512 (reference test).
+- [x] In C major, every output is a scale note. A pitch rising from C moves to D only after it passes the C to D midpoint by 10% of the gap, and falling back moves to C only after passing the midpoint by 10% the other way (unit tests: `every_output_is_a_scale_note_and_moves_past_the_margin` in `crates/loom-modules/src/pitch/quantise/tests.rs`).
+- [x] A slow ramp across one octave in C major gives exactly 7 `changed` triggers after the first frame, which fires none (test: `a_ramp_over_one_octave_gives_seven_changes_after_the_first_frame`).
+- [x] On trigger mode holds between rising edges (tests: `on_trigger_samples_and_holds`, and `each_voice_holds_on_its_own_edges` in `crates/loom-modules/tests/quantise.rs`).
+- [x] Output is the same at block sizes 1, 77, and 512 (reference tests: `pitch_quantise` and `pitch_quantise_on_trigger` in `crates/loom-modules/tests/reference.rs`).
 
 Multi-lane sequencer:
 

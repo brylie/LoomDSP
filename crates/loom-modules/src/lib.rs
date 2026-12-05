@@ -100,6 +100,7 @@ pub static ALL: &[&ModuleDescriptor] = &[
     &clock::CLOCK,
     &transport::TRANSPORT,
     &pitch::SCALE,
+    &pitch::QUANTISE,
     &gate::EUCLID,
     &gate::SHAPER,
     &logic::DIVIDE,

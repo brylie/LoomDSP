@@ -15,6 +15,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
 pub mod scale;
+pub mod snap;
 pub mod tuning;
 
 mod static_checks;

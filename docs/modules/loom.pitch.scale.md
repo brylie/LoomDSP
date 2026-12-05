@@ -58,7 +58,7 @@ Holds the patch's tuning and up to eight scales, and switches the active scale o
 
 A patch has one Scale and Tuning module. It holds the patch's tuning and up to eight scales, and says which scale is active. Modules that follow the patch scale read it without cables, on the same sample it changes.
 
-Today, no module follows the patch scale yet, and every scale holds all the notes of the tuning. What you can use now is the Root output, and Tuning, which sets the steps for the whole patch. Modules that follow the scale, and a keys grid to edit each scale, are coming.
+The [Pitch Quantiser](loom.pitch.quantise.md) follows the patch scale. A new scale holds all the notes of the tuning. The keys grid to edit each scale is not built yet, so the notes of each scale are set in the patch file, as in the [Wandering in Key](../../examples/patches/wandering-in-key.ron) example.
 
 - **Tuning** sets how the octave is divided for the whole patch: 12 equal steps, another number of equal steps, or a just set. See [Equal divisions and just intonation](../learn/equal-divisions-and-just-intonation.md).
 - **Step** mode: each trigger on **Next** moves to the next scale, and **Reset** goes back to the first. A reset and a next on the same sample give the first scale.
@@ -69,7 +69,7 @@ Today, no module follows the patch scale yet, and every scale holds all the note
 
 ## Example patch
 
-Changes key every bar: the Transport's bar trigger steps between two scales, rooted on C and on G, and a sine plays the root on each beat. It uses only the Root output, since no module follows the scale yet.
+Changes key every bar: the Transport's bar trigger steps between two scales, rooted on C and on G, and a sine plays the root on each beat. It uses only the Root output. For a melody that follows the scale, see the Pitch Quantiser.
 
 The bar trigger also fires on the first beat, which alone would step to scale 2 at once. So the Transport's **Playing** gate goes to **Reset**: it rises on that same sample, and a reset wins over a next, so bar 1 plays scale 1, on C. Each time the transport starts again, the patch goes back to C.
 
@@ -102,3 +102,4 @@ Patch(
 - [Scale and tuning](../design/scale-and-tuning.md)
 - [Equal divisions and just intonation](../learn/equal-divisions-and-just-intonation.md)
 - [Transport](loom.clock.transport.md)
+- [Pitch Quantiser](loom.pitch.quantise.md)

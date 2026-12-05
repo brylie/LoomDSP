@@ -986,6 +986,7 @@ fn every_dsp_module_has_a_reference_test() {
         &clock::CLOCK,
         &transport::TRANSPORT,
         &pitch::SCALE,
+        &pitch::QUANTISE,
         &display::SPECTRUM,
         &display::XY,
         &structure::INPUT,
@@ -1401,4 +1402,44 @@ fn crossover() {
 #[test]
 fn audio_in_silent_without_a_device() {
     Harness::new(&io::AUDIO_IN).seconds(0.02).check(reference!("audio_in"));
+}
+
+/// C major over 12 equal, as the patch's only scale.
+fn c_major_tables() -> loom_core::ScaleTables {
+    let major = loom_core::scale::Scale::from_classes(0, &[0, 2, 4, 5, 7, 9, 11]);
+    loom_core::ScaleTables {
+        tuning: loom_core::scale::Tuning::EQUAL_12,
+        scales: loom_core::scale::ScaleSet::new(&[major]).unwrap(),
+    }
+}
+
+/// Reference render for `loom.pitch.quantise`: a slow wave over two octaves
+/// around middle C snapped to C major, with hysteresis, and its `changed`
+/// pulses.
+#[test]
+fn pitch_quantise() {
+    Harness::new(&pitch::QUANTISE)
+        .frames(4_800)
+        .scale_tables(c_major_tables())
+        .input(
+            "in",
+            Signal::from_fn(|frame| 0.1 * (std::f32::consts::TAU * frame as f32 / 4_800.0).sin()),
+        )
+        .check(reference!("pitch_quantise"));
+}
+
+/// Reference render for `loom.pitch.quantise` in On trigger mode: the same
+/// wave, sampled and held every 300 frames.
+#[test]
+fn pitch_quantise_on_trigger() {
+    Harness::new(&pitch::QUANTISE)
+        .frames(4_800)
+        .scale_tables(c_major_tables())
+        .param("mode", 1.0)
+        .input(
+            "in",
+            Signal::from_fn(|frame| 0.1 * (std::f32::consts::TAU * frame as f32 / 4_800.0).sin()),
+        )
+        .input("trigger", Signal::from_fn(|frame| trigger(frame % 300 < 10)))
+        .check(reference!("pitch_quantise_on_trigger"));
 }

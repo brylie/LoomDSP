@@ -69,7 +69,7 @@ How a patch holds one tuning and a set of scales, how pitch modules follow them 
 - **A loop through the follow edge** is broken with a one-sample delay and reported, as any loop is ([ADR-0002](../adr/0002-graph-execution-and-feedback.md)). The delay goes on a cable or an assignment in the loop, never on the follow edge. Every such loop has one, because the edge only leaves the Scale and Tuning module, and only a cable, or an assignment to `mode`, reaches it. The status line adds "1 loop through the patch scale" (or "N loops through the patch scale") to its count of loops, and the patch map's loop says "Runs through the patch scale, which no cable shows".
 - **More than one Scale and Tuning module.** A file with two still loads. The one with the lowest module ID gives the patch its tables and its follow edges, as the lowest-ID Transport does, and the status bar warns, naming the used one by its tile's caption, since a player cannot see module IDs: `This patch has 2 Scale and Tuning modules. Only Scale and Tuning 3 is used.` A module that is not used still runs on the used one's tables, so its `root`, `changed`, and `scale` outputs follow the used one's tuning and roots, with its own active scale.
 - **Counting scale steps.** A scale's steps are its classes in order upward. Step 0 is the first class in the scale at or below the root, going round, so it is the root when the root is in; a class above the root reached that way is in the octave below. Every module that counts scale steps uses this one rule ([ADR-0067](../adr/0067-music-theory-lives-in-loom-theory.md)): the pitch quantiser, the sequencer's pitch lanes, and Chord, which counts from a chord root outside the scale the same way. *Why at or below:* it matches Chord's count from the nearest scale note below, and the quantiser's lower class on a tie.
-- **A module that reads the scale at moments of its own** gets the new scale from the switch's sample, and uses it at its next such moment. [Chord](p2-modules.md#chord-mt-note-02) and the [sequencer's pitch lanes](p2-modules.md#multi-lane-sequencer-mt-seq-01) use it when they next enter a step, and a switch on the same frame as a step entry uses the new scale. *Why:* a chord or a note that changes in the middle of its step sounds like a mistake.
+- **A module that reads the scale at moments of its own** gets the new scale from the switch's sample, and uses it at its next such moment. [Chord](p2-modules.md#chord-mt-note-02) and the [sequencer's pitch lanes](p2-modules.md#multi-lane-sequencer-mt-seq-01) use it when they next enter a step, and a switch on the same frame as a step entry uses the new scale. The [pitch quantiser](p2-modules.md#pitch-quantiser-mt-pitch-02) in On trigger mode uses it at its next trigger, and a trigger on the switch's frame uses the new scale. *Why:* a chord or a note that changes in the middle of its step sounds like a mistake.
 - **Scale awareness (TR-08).** A scale-aware module has a `scale` setting: 0 Patch (default) or 1 Own. Own uses a one-lane scale pattern and a `root` stored in the module, over the patch tuning. *Why the tuning is never the module's own:* every pitch module must agree on what a note is.
 
 ## Rules
@@ -83,13 +83,13 @@ How a patch holds one tuning and a set of scales, how pitch modules follow them 
 
 - [x] Each built-in tuning gives the listed cents for each class, and pitch 0.0 is class 0 of octave 0 (unit tests: `crates/loom-theory/src/tuning/tests.rs`).
 - [ ] A Scala file imports, saves in the patch, and reloads without the file; a broken file is refused with its line number (tests).
-- [ ] A `next` trigger switches the scale, and a quantiser later in the patch uses the new scale on the same sample, at block sizes 1, 77, and 512 (reference test).
-- [ ] A quantiser placed before the Scale module in the module list still switches on the same sample (test: the follow edge orders them).
+- [x] A `next` trigger switches the scale, and a quantiser later in the patch uses the new scale on the same sample, at block sizes 1, 77, and 512 (engine test: `a_key_change_reaches_the_quantiser_on_the_trigger_sample` in `crates/loom-modules/tests/quantise.rs`).
+- [x] A quantiser placed before the Scale module in the module list still switches on the same sample (the same test, with the quantiser's ID first: the follow edge orders them).
 - [ ] A second Scale and Tuning module is refused (test).
 - [ ] Adding a Scale and Tuning module inside a sub-patch is refused, even when the patch has none; pasting a group that holds one inside a sub-patch adds the rest without it (tests).
-- [ ] A patch without the module quantises to 12 equal divisions, chromatic (test).
-- [ ] A module set to Own ignores a patch key change, but follows a patch tuning change (test).
-- [x] Switching scales does not allocate on the audio thread (`no_alloc` test: `switching_scales_never_allocates` in `crates/loom-modules/tests/no_alloc.rs`).
+- [x] A patch without the module quantises to 12 equal divisions, chromatic (test: `with_no_scale_module_the_quantiser_is_chromatic_in_12_equal`).
+- [x] A module set to Own ignores a patch key change, but follows a patch tuning change (test: `own_ignores_the_key_but_follows_the_tuning`).
+- [x] Switching scales does not allocate on the audio thread, with a follower and two pitch quantisers reading it (`no_alloc` test: `switching_scales_never_allocates` in `crates/loom-modules/tests/no_alloc.rs`).
 
 ## Out of scope
 
