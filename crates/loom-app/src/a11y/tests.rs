@@ -5043,6 +5043,26 @@ fn a_delay_tile_says_its_spoken_line_after_its_neighbours() {
     );
 }
 
+/// The Reverb's tile, whose face is not built yet either, says its spoken
+/// line after its neighbours, and its decorative Tail preview is no node
+/// (reverb.md, Panel).
+#[test]
+fn a_reverb_tile_says_its_spoken_line_after_its_neighbours() {
+    let mut ui = crate::ui_test::Ui::open("hall-pluck.ron");
+    let tree_update = ui.a11y_update();
+    let reverb = ui.node_of(&tile_id(9));
+    let words = node(&tree_update, reverb).description().unwrap().to_string();
+    let spoken = "Reverb, Hall. Decay 3.5 s, pre-delay 30 ms, size 70%.";
+    assert!(words.ends_with(spoken), "{words}");
+    let line = words.find(spoken).expect("the spoken line is in the description");
+    assert!(line > 0, "the neighbours come first: {words}");
+    assert!(words[..line].contains("Amplifier"), "{words}");
+    assert!(
+        !tree_update.nodes.iter().any(|(_, n)| n.label() == Some("Tail")),
+        "the decorative preview is no node"
+    );
+}
+
 /// Sends the lights on screen as the light thread reads them now, draws,
 /// and waits out the 250 ms a live value waits for its build: the display
 /// values reach the panel values only this way.
