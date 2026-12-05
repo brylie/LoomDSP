@@ -199,8 +199,10 @@ struct Activity {
 }
 
 /// Telemetry turned into what the UI draws, and what it last sent, so only
-/// changes are sent. The thread runs one; `--frames` runs one on the UI
-/// thread. Plain data with the time passed in, so tests drive it.
+/// changes are sent. The telemetry thread runs one, and a headless run
+/// (`--frames`, `App::run_engine`) runs one with the time its frames set,
+/// so both follow the same rules (#424). Plain data with the time passed
+/// in, so tests drive it.
 #[derive(Default)]
 pub struct Watcher {
     levels: Levels,
@@ -410,6 +412,17 @@ impl Watcher {
             .filter(|(probe, a)| self.shown_activity.get(probe).copied().unwrap_or(false) != a.carrying)
             .map(|(&probe, a)| (probe, a.carrying))
             .collect()
+    }
+
+    /// Notes the clip peaks in `readings` and nothing else: what a headless
+    /// run plays before the last second, which its traces do not show.
+    pub fn note_peaks(&mut self, watch: &WatchList, readings: &[MeterReading]) {
+        self.peaks.note(&watch.peak_resets, readings);
+    }
+
+    /// Whether the port `probe` is carrying a signal now.
+    pub fn carrying(&self, probe: ProbeId) -> bool {
+        self.activity.get(&probe).is_some_and(|a| a.carrying)
     }
 
     /// While motion is reduced, keeps `update`'s traces back until a second
