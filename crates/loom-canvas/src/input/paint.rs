@@ -577,7 +577,7 @@ impl CanvasModel<'_> {
                             Some(WidgetViewKind::Button)
                         ) =>
                     {
-                        let on = self.position(module.id, widget) > 0.5;
+                        let on = self.position(module.id, widget) >= 0.5;
                         (
                             label_px,
                             if on {

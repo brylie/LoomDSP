@@ -257,9 +257,9 @@ struct Transport {
     /// Whether `run` had a cable in the last call. While it has, the input
     /// decides and the Run parameter is not sent.
     run_connected: bool,
-    /// The run gate's level at the last frame, while connected, or `None`
-    /// before its first reading.
-    run_gate: Option<bool>,
+    /// Whether the run input has been read since its cable was connected.
+    /// Its first reading always decides; after that, only a change does.
+    run_seen: bool,
     /// Reads the run input with the gate thresholds (ADR-0068).
     run_reader: GateReader,
     /// What the inputs found, waiting for the next grid step.
@@ -286,7 +286,7 @@ impl Transport {
             run_edited: true,
             reset_pressed: false,
             run_connected: false,
-            run_gate: None,
+            run_seen: false,
             run_reader: GateReader::new(),
             pending_run: None,
             pending_reset: false,
@@ -326,7 +326,7 @@ impl Module for Transport {
         let reset_connected = io.is_connected(RESET_IN);
         if !run_connected {
             // On the next connection the gate decides at once.
-            self.run_gate = None;
+            self.run_seen = false;
             self.run_reader.reset();
         }
         self.run_connected = run_connected;
@@ -334,9 +334,10 @@ impl Module for Transport {
             io.split::<2, 6>();
         for i in 0..bar_phase.len() {
             if run_connected {
+                let was_high = self.run_reader.is_high();
                 let high = self.run_reader.read(run_in[i]);
-                if self.run_gate != Some(high) {
-                    self.run_gate = Some(high);
+                if !self.run_seen || high != was_high {
+                    self.run_seen = true;
                     self.pending_run = Some(high);
                 }
             }
@@ -425,7 +426,9 @@ impl Module for Transport {
 
     fn reset(&mut self) {
         // A panic keeps the transport (panic.md). Only the edge detectors
-        // and the light start fresh.
+        // and the light start fresh. The run input's reader is kept on
+        // purpose: reset low, a held run gate between 0.1 and 0.2 would read
+        // low on the next frame and stop the transport (ADR-0068).
         self.reset_in.reset();
         self.bar.reset();
         self.beat.reset();

@@ -1,14 +1,7 @@
 use super::waiting::CAPACITY;
 use super::*;
-use loom_core::testing::{run, run_with_transport};
+use loom_core::testing::{output_high, run, run_with_transport};
 use loom_core::{TimeSignature, TransportSettings};
-
-/// Whether a gate output is high. A module's own gate outputs are exactly 0
-/// or 1, so a midpoint reads them; a gate input is read with
-/// `GateReader` instead (ADR-0068).
-fn output_high(value: f32) -> bool {
-    value > 0.5
-}
 
 /// One sample is a millisecond, so times in seconds are easy to read.
 const RATE: f32 = 1_000.0;

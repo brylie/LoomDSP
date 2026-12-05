@@ -80,7 +80,7 @@ Two thresholds stop it. Once the input is high, a dip to 0.15 or 0.12 does not t
 
 The gap costs one bit of state for each input, which the module keeps from one sample to the next. So the result is the same at any block size, and a patch stays deterministic.
 
-*Why the low threshold is 0.1 and not lower:* a common suggestion for modular gear is to fall back below about 0.1 V (0.01 here). A wider gap rejects more noise from a slow source that never quite reaches zero, such as a unipolar LFO with a small offset ([ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md)).
+*Why the low threshold is 0.1 and not lower:* a common suggestion for modular gear is to fall back below about 0.1 V (0.01 here). That wider gap rejects more noise, but some slow sources never get that low. A unipolar LFO with a small offset, or an envelope that decays to a floor, may bottom out at 0.05: with a low threshold of 0.01 its gate would never close. 0.1 closes it, and gives up a little noise rejection for that ([ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md)).
 
 ### On and off parameters are not gates
 
