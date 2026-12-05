@@ -90,6 +90,7 @@ fn views() -> DataViews {
                 ],
                 vec![cell(true, 0.0), cell(false, 0.0), cell(false, 0.0), cell(false, 0.0)],
             ],
+            ..GridData::default()
         },
     );
     views
@@ -470,4 +471,77 @@ fn escape_cancels_a_drag() {
         }]
     );
     assert!(grid_events(release(&canvas, &mut state, at, now)).is_empty());
+}
+
+/// What the hover text says over a step grid's part at `at`, with the
+/// canvas's data, as the pointer resting there finds it.
+fn hover_words(canvas: &CanvasModel<'_>, at: Point) -> Option<(String, Option<String>, HoverTarget)> {
+    let mut state = state();
+    state.hover = Some(canvas.hit(&state, at));
+    state.cursor = Some(at);
+    let target = canvas.hover_target(&state)?;
+    let (label, _, value, _) = canvas.hover_content(&state, target)?;
+    Some((label.to_owned(), value.map(String::from), target))
+}
+
+/// A cell hovers with its lane, its step, and what it holds: a gate's
+/// state, a value, both, or a chord in the words the app wrote.
+#[test]
+fn a_cell_hovers_with_what_it_holds() {
+    let scene = scene();
+    let selected = BTreeSet::new();
+    let mut data = views().grid(TILE, GRID_WIDGET).unwrap().clone();
+    data.chords = vec![vec![], vec![], vec![], vec![Some("C major".into()), None, None, None]];
+    let mut views = DataViews::default();
+    views.set(TILE, GRID_WIDGET, data);
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let at = |lane, step| cell(&canvas, lane, step, Vector::ZERO);
+    let words = |lane, step| {
+        let (label, value, _) = hover_words(&canvas, at(lane, step)).unwrap();
+        format!("{label}: {}", value.unwrap())
+    };
+    assert_eq!(words(GATE, 0), "Gate: Step 1 of 4, on");
+    assert_eq!(words(GATE, 1), "Gate: Step 2 of 4, off");
+    assert_eq!(words(VALUE, 2), "Level: Step 3 of 4, 0.50");
+    assert_eq!(words(BOTH, 0), "Accent: Step 1 of 4, on, 0.25");
+    assert_eq!(words(CHORD, 0), "Chord: Step 1 of 4, C major");
+    assert_eq!(words(CHORD, 1), "Chord: Step 2 of 4, no chord");
+    assert_eq!(
+        hover_words(&canvas, at(GATE, 3)).unwrap().2,
+        HoverTarget::Cell(TILE, GRID_WIDGET, GATE, 3)
+    );
+}
+
+/// A lane's name in the column hovers as the lane, and the gap after a
+/// short lane's last cell hovers with the length mark's words: the app's,
+/// or the length and the most without them.
+#[test]
+fn a_lane_name_and_a_length_mark_hover() {
+    let scene = scene();
+    let selected = BTreeSet::new();
+    let mut data = views().grid(TILE, GRID_WIDGET).unwrap().clone();
+    data.lanes[GATE].truncate(3);
+    data.steps = vec![16, 4, 4, 4];
+    let mut views = DataViews::default();
+    views.set(TILE, GRID_WIDGET, data);
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let (view, origin, data) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
+    let name = view.name_rect(origin, VALUE).center();
+    let gap = view.mark_rect(origin, data, GATE).unwrap().center();
+    assert_eq!(
+        hover_words(&canvas, name).unwrap(),
+        ("Level".to_owned(), None, HoverTarget::Lane(TILE, GRID_WIDGET, VALUE))
+    );
+    assert_eq!(
+        hover_words(&canvas, gap).unwrap(),
+        (
+            "Gate".to_owned(),
+            Some("Length: 3 steps. The most is 16.".to_owned()),
+            HoverTarget::Mark(TILE, GRID_WIDGET, GATE)
+        )
+    );
+    let mut values = PanelValues::new();
+    values.set_grid_mark(TILE, GRID_WIDGET, GATE, Some("Length: 3 steps, now 2.".into()));
+    let canvas = canvas.values(&values);
+    assert_eq!(hover_words(&canvas, gap).unwrap().1.unwrap(), "Length: 3 steps, now 2.");
 }

@@ -147,6 +147,35 @@ impl GridView {
         (lane < self.lanes.len() && step < drawn).then_some((lane, step))
     }
 
+    /// The gap after lane `lane`'s last drawn cell, to the right edge of the
+    /// cells, on a grid whose top left corner is at `origin`: where its
+    /// length mark is drawn and hovers. `None` for a lane that draws every
+    /// step of its slot, or as many steps as fit across, as it has no mark
+    /// (panel-widgets.md, Step grid, Length mark).
+    pub fn mark_rect(&self, origin: Point, data: &GridData, lane: usize) -> Option<Rect> {
+        let side = f32::from(CELL_UNITS) * GRID;
+        let drawn = data.lanes.get(lane)?.len();
+        let across = usize::from(self.across);
+        if lane >= self.lanes.len() || drawn >= *data.steps.get(lane)? || drawn >= across {
+            return None;
+        }
+        let start = self.lane_origin(origin, lane);
+        let left = start.x + drawn as f32 * side;
+        Some(Rect::new(
+            Point::new(left, start.y),
+            Size::new((across - drawn) as f32 * side, side),
+        ))
+    }
+
+    /// The lane whose length mark's gap holds `point`, on a grid whose top
+    /// left corner is at `origin` and that shows `data`.
+    pub fn mark_at(&self, origin: Point, data: &GridData, point: Point) -> Option<usize> {
+        (0..self.lanes.len()).find(|&lane| {
+            self.mark_rect(origin, data, lane)
+                .is_some_and(|gap| gap.contains(point))
+        })
+    }
+
     /// The step of lane `lane` under `x`, clamped to its drawn steps, for a
     /// drag that runs along a lane: the pointer may be past either end, or
     /// on another lane, and the drag still stays in its lane. `None` when the
@@ -170,6 +199,23 @@ impl GridView {
     }
 }
 
+/// The words of a lane's length mark (panel-widgets.md, Step grid, Length
+/// mark): "Length: 12 steps, now 10. The most is 16. Set it with the Length
+/// knob." `now` is the value playing, given only while it differs from the
+/// length the grid draws, and `knob` the label of the knob that sets it.
+pub fn length_words(length: usize, now: Option<usize>, most: usize, knob: Option<&str>) -> String {
+    let steps = if length == 1 { "step" } else { "steps" };
+    let mut words = format!("Length: {length} {steps}");
+    if let Some(now) = now.filter(|&now| now != length) {
+        words.push_str(&format!(", now {now}"));
+    }
+    words.push_str(&format!(". The most is {most}."));
+    if let Some(knob) = knob {
+        words.push_str(&format!(" Set it with the {knob} knob."));
+    }
+    words
+}
+
 /// One cell of a step grid.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GridCell {
@@ -186,6 +232,13 @@ pub struct GridCell {
 pub struct GridData {
     /// Each lane's drawn cells, from its first step.
     pub lanes: Vec<Vec<GridCell>>,
+    /// Each lane's steps in its slot: the most its length can draw. A lane
+    /// that draws fewer has a length mark after its last drawn cell.
+    pub steps: Vec<usize>,
+    /// Each chord lane's chords in words, one for each drawn step, `None`
+    /// where the step holds no chord; empty for a lane of another kind.
+    /// The app writes them, so the hover text builds none.
+    pub chords: Vec<Vec<Option<String>>>,
 }
 
 /// The data of every step grid in a scene, by module and widget index, as
@@ -355,6 +408,16 @@ fn grid_picture(view: &GridView, data: &GridData, rect: Rect, style: &Style) -> 
                 Size::new(side - 2.0 * inset, side - 2.0 * inset),
             );
             shapes.extend(cell_shapes(form, *cell, inner, style));
+        }
+        // The length mark: an upright line just past the last drawn cell,
+        // as tall as a cell's inside, 3:1 on the tile (`Floor::Mark`).
+        if let Some(gap) = view.mark_rect(Point::new(rect.x, rect.y), data, lane) {
+            let line = Rect::new(
+                Point::new(gap.x + inset, gap.y + inset),
+                Size::new(controls.edge, side - 2.0 * inset),
+            );
+            let edge = style.surfaces.control_edge;
+            shapes.push(Shape::new(line, 0.0, edge, edge, 0.0));
         }
     }
     shapes

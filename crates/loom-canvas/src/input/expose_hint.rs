@@ -79,7 +79,12 @@ impl CanvasModel<'_> {
                 module,
                 self.key_drags(module, widget).then_some(widget).into_iter().collect(),
             ),
-            HoverTarget::Port(_) | HoverTarget::Title(_) | HoverTarget::Grip(_) | HoverTarget::Lane(..) => {
+            HoverTarget::Port(_)
+            | HoverTarget::Title(_)
+            | HoverTarget::Grip(_)
+            | HoverTarget::Lane(..)
+            | HoverTarget::Cell(..)
+            | HoverTarget::Mark(..) => {
                 return None;
             }
         };

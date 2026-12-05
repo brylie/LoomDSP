@@ -622,8 +622,9 @@ fn focus_text_goes_when_the_keys_leave_the_canvas() {
 }
 
 /// Resting the pointer on a lane's name in a step grid's column shows the
-/// lane's whole name, which the column cuts, and its slot's text; on the
-/// cells it shows the slot's text alone (panel-widgets.md, Step grid).
+/// lane's whole name, which the column cuts, and its slot's text; on a
+/// cell it shows the cell's lane, step, and what it holds (panel-widgets.md,
+/// Step grid, Hover text).
 #[test]
 fn a_lane_name_shows_its_whole_name_on_hover() {
     let mut ui = Ui::open("subtractive.ron");
@@ -650,24 +651,37 @@ fn a_lane_name_shows_its_whole_name_on_hover() {
             Point::new(cell.x + 10.0, cell.y + 10.0),
         )
     };
-    let mut rest_on = |world: Point| {
+    /// Rests the pointer at `world` until hover text shows, and what it
+    /// is about.
+    fn rest_on(ui: &mut Ui, world: Point) -> Option<loom_canvas::HoverTarget> {
         let at = ui.canvas().to_window(world);
         let _ = ui.move_to(at);
         let _ = ui.redraw();
         let _ = ui.wake_after(loom_canvas::HOVER_DELAY + std::time::Duration::from_millis(10));
-        canvas_input(&ui, CanvasInput::hover_text_shown)
-    };
-    assert_eq!(rest_on(cells), Some(loom_canvas::HoverTarget::Control(id, 0)));
-    assert_eq!(rest_on(name), Some(loom_canvas::HoverTarget::Lane(id, 0, 0)));
-    let texts: Vec<String> = ui
-        .view_text(super::View::Canvas, &[])
-        .expect("the canvas")
-        .into_iter()
-        .filter_map(|painted| match painted {
-            loom_ui::paint::testing::Painted::Text { text, .. } => Some(text),
-            _ => None,
-        })
-        .collect();
+        canvas_input(ui, CanvasInput::hover_text_shown)
+    }
+    /// Every text the canvas painted.
+    fn painted(ui: &mut Ui) -> Vec<String> {
+        ui.view_text(super::View::Canvas, &[])
+            .expect("the canvas")
+            .into_iter()
+            .filter_map(|painted| match painted {
+                loom_ui::paint::testing::Painted::Text { text, .. } => Some(text),
+                _ => None,
+            })
+            .collect()
+    }
+    assert_eq!(
+        rest_on(&mut ui, cells),
+        Some(loom_canvas::HoverTarget::Cell(id, 0, 0, 0))
+    );
+    let words = painted(&mut ui);
+    assert!(
+        words.iter().any(|text| text == "Step 1 of 16, off, 0.00"),
+        "the cell's words: {words:?}"
+    );
+    assert_eq!(rest_on(&mut ui, name), Some(loom_canvas::HoverTarget::Lane(id, 0, 0)));
+    let texts = painted(&mut ui);
     assert!(
         texts.iter().any(|text| text == "Gate and value"),
         "the whole name: {texts:?}"

@@ -867,7 +867,9 @@ impl CanvasModel<'_> {
             | HoverTarget::Title(_)
             | HoverTarget::Handle(..)
             | HoverTarget::Grip(_)
-            | HoverTarget::Lane(..) => None,
+            | HoverTarget::Lane(..)
+            | HoverTarget::Cell(..)
+            | HoverTarget::Mark(..) => None,
         };
         let inner = crate::hover::text_width(bounds.width, self.style);
         // Each line is measured wrapped at word boundaries, then painted

@@ -211,6 +211,12 @@ pub struct PanelValues {
     /// while audio plays, so a live value apart from the face's picture
     /// (module-faces.md, rule 2).
     face_texts: HashMap<(u32, usize), String>,
+    /// The words of each step grid lane's length mark, keyed by (module,
+    /// widget, lane): the length, the value playing while it is modulated,
+    /// and the knob that sets it. A live value, as a face's words are, so a
+    /// modulated length rebuilds no grid (panel-widgets.md, Step grid,
+    /// Length mark).
+    grid_marks: HashMap<(u32, usize, usize), String>,
     /// Each module's spoken line, the words its own panel forms for a
     /// screen reader (canvas-accessibility.md, rule 19). It reads display
     /// values, so it is a live value.
@@ -246,6 +252,7 @@ impl PanelValues {
             values: HashMap::new(),
             bands: HashMap::new(),
             face_texts: HashMap::new(),
+            grid_marks: HashMap::new(),
             spoken: HashMap::new(),
             line_live: HashMap::new(),
             ring_live: HashMap::new(),
@@ -319,6 +326,27 @@ impl PanelValues {
             self.live = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
             self.marks += 1;
         }
+    }
+
+    /// Sets or clears the words of lane `lane`'s length mark on the grid at
+    /// widget `widget`, as a live value: the live generation moves only if
+    /// the words changed.
+    pub fn set_grid_mark(&mut self, module: u32, widget: usize, lane: usize, words: Option<String>) {
+        let key = (module, widget, lane);
+        if self.grid_marks.get(&key) == words.as_ref() {
+            return;
+        }
+        match words {
+            Some(words) => self.grid_marks.insert(key, words),
+            None => self.grid_marks.remove(&key),
+        };
+        self.live = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// The words of lane `lane`'s length mark on the grid at widget
+    /// `widget`, if the app gave them.
+    pub fn grid_mark(&self, module: u32, widget: usize, lane: usize) -> Option<&str> {
+        self.grid_marks.get(&(module, widget, lane)).map(String::as_str)
     }
 
     /// Sets a module's spoken line, as a live value: the live generation

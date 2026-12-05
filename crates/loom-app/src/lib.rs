@@ -22,6 +22,7 @@ mod builtin;
 mod cable_picker;
 mod canvas;
 mod canvas_events;
+mod chord_words;
 mod chrome;
 mod clip;
 mod clipboard;
@@ -1552,6 +1553,11 @@ impl App {
             &self.session.controller,
             &self.session.hierarchy,
             self.session.grid.newest_any(),
+        );
+        crate::data_widgets::fill_marks(
+            &mut self.session.values,
+            &self.session.controller,
+            &self.session.hierarchy,
         );
         self.refresh_measured_texts();
         // A scope's window or trigger may have changed.

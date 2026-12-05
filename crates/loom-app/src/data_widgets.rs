@@ -112,17 +112,37 @@ pub(crate) fn grid_data(node: &Node, widget: &Widget, spec: &GridSpec, newest: O
             &*default
         }
     };
+    let length = |shown: &loom_core::GridLane| {
+        shown
+            .length
+            .and_then(|name| d.param_index(name))
+            .and_then(|p| node.params.get(p))
+            .map_or(slot.steps, |&value| (value.round().max(1.0) as usize).min(slot.steps))
+    };
+    // A chord lane's chords in words, for the hover text.
+    let chords = spec
+        .lanes
+        .iter()
+        .zip(slot.lanes)
+        .enumerate()
+        .map(|(lane, (shown, kind))| match kind {
+            LaneKind::Chords => (0..length(shown))
+                .map(|step| {
+                    pattern
+                        .chord(lane, step)
+                        .map(|chord| crate::chord_words::chord_words(&chord))
+                })
+                .collect(),
+            _ => Vec::new(),
+        })
+        .collect();
     let lanes = spec
         .lanes
         .iter()
         .zip(slot.lanes)
         .enumerate()
         .map(|(lane, (shown, kind))| {
-            let length = shown
-                .length
-                .and_then(|name| d.param_index(name))
-                .and_then(|p| node.params.get(p))
-                .map_or(slot.steps, |&value| (value.round().max(1.0) as usize).min(slot.steps));
+            let length = length(shown);
             (0..length)
                 .map(|step| match kind {
                     LaneKind::Chords => GridCell {
@@ -140,7 +160,58 @@ pub(crate) fn grid_data(node: &Node, widget: &Widget, spec: &GridSpec, newest: O
                 .collect()
         })
         .collect();
-    GridData { lanes }
+    GridData {
+        steps: vec![slot.steps; spec.lanes.len().min(slot.lanes.len())],
+        lanes,
+        chords,
+    }
+}
+
+/// Writes the words of every step grid lane's length mark into `values`,
+/// under the tile that draws the grid, and clears a lane's that has no
+/// mark: the length the grid draws, the value playing while a modulation
+/// moves it, the most the slot holds, and the knob that sets it
+/// (panel-widgets.md, Step grid, Length mark). They are a live value, so a
+/// modulated length rebuilds no grid; the hover text reads them.
+pub(crate) fn fill_marks(values: &mut loom_canvas::PanelValues, controller: &Controller, hierarchy: &Hierarchy) {
+    for (id, node) in controller.graph().nodes() {
+        let d = node.descriptor;
+        for (index, widget) in d.panel.widgets.iter().enumerate() {
+            let loom_core::WidgetKind::Grid { spec } = widget.kind else {
+                continue;
+            };
+            let Some(DataKind::Pattern(slot)) = widget
+                .data_slot()
+                .and_then(|name| d.data_index(name))
+                .map(|i| d.data[i].kind)
+            else {
+                continue;
+            };
+            let tile = crate::surface::drawn_tile(hierarchy, id.0);
+            for (lane, shown) in spec.lanes.iter().enumerate() {
+                let words = shown.length.and_then(|name| {
+                    let p = d.param_index(name)?;
+                    let steps = |value: f32| (value.round().max(1.0) as usize).min(slot.steps);
+                    let length = steps(*node.params.get(p)?);
+                    if length >= slot.steps || length >= usize::from(spec.across) {
+                        return None;
+                    }
+                    // The live value is a position on the parameter's range.
+                    let now = controller
+                        .modulated(id, p)
+                        .and_then(|position| Some(steps(node.control_spec(p)?.denormalize(position))));
+                    let knob = d
+                        .panel
+                        .widgets
+                        .iter()
+                        .any(|w| w.kind.has_range() && w.binds(name))
+                        .then_some(d.params[p].label);
+                    Some(loom_canvas::length_words(length, now, slot.steps, knob))
+                });
+                values.set_grid_mark(tile, index, lane, words);
+            }
+        }
+    }
 }
 
 /// What a step grid's cells are worked out from: the module, its slot's

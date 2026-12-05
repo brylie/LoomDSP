@@ -436,7 +436,11 @@ fn a_lane_name_hovers_whatever_its_slots_text() {
     let none = BTreeSet::new();
     let canvas = CanvasModel::new(&scene, &none);
     let state = CanvasInput {
-        hover: Some(Hit::Module(1)),
+        hover: Some(Hit::Grid {
+            module: 1,
+            widget: 0,
+            cell: None,
+        }),
         cursor: Some(name),
         ..CanvasInput::default()
     };

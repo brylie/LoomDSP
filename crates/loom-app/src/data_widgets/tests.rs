@@ -102,6 +102,12 @@ fn the_cells_are_the_pattern() {
     assert_eq!(data.lanes[2][5], GridCell { on: false, value: 0.75 });
     assert_eq!(data.lanes[1][2], GridCell { on: false, value: 0.0 });
     assert!(data.lanes[3][1].on && !data.lanes[3][0].on, "the chord");
+    // The chord lane carries its chords in words, for the hover text; the
+    // other lanes carry none. Each lane says how many steps its slot holds.
+    assert_eq!(data.chords[3][1].as_deref(), Some("C major"));
+    assert_eq!(data.chords[3][0], None);
+    assert!(data.chords[..3].iter().all(Vec::is_empty));
+    assert_eq!(data.steps, [16; 4]);
 }
 
 /// A lane with a length parameter draws as many steps as its base value
@@ -243,6 +249,42 @@ fn a_modulated_length_draws_its_base_value() {
     let (scale, _, _) = grid("scale");
     let drawn = app.session.data_widgets.views().grid(sequence.0, scale).unwrap().lanes[0].len();
     assert_eq!(drawn as f32, base, "the base value, not the live one");
+    // The length mark's words give the value playing, and moving it
+    // rebuilds no grid: the words are a live value.
+    let builds = app.session.data_widgets.builds();
+    let words = |app: &crate::App| app.session.values.grid_mark(sequence.0, scale, 0).map(str::to_owned);
+    let first = words(app).expect("a short lane has a mark");
+    let mut moved = false;
+    for _ in 0..20 {
+        app.process(480);
+        app.refresh_values();
+        moved |= words(app).as_ref() != Some(&first);
+    }
+    assert!(moved, "the words follow the live value: {first}");
+    assert!(first.contains(", now "), "{first}");
+    assert_eq!(app.session.data_widgets.builds(), builds, "no grid rebuilt");
+}
+
+/// A lane drawn shorter than its slot has a length mark, whose words name
+/// the length, the most, and the knob that sets it; at its full length the
+/// lane has no mark and no words.
+#[test]
+fn a_short_lane_s_mark_names_its_knob() {
+    let (mut controller, module) = sequence();
+    let hierarchy = Hierarchy::default();
+    let mut values = loom_canvas::PanelValues::new();
+    let (scale, _, _) = grid("scale");
+    let (pattern, _, _) = grid("pattern");
+    fill_marks(&mut values, &controller, &hierarchy);
+    assert_eq!(
+        values.grid_mark(module.0, scale, 0),
+        Some("Length: 12 steps. The most is 16. Set it with the Length knob.")
+    );
+    assert_eq!(values.grid_mark(module.0, pattern, 0), None, "no length parameter");
+    let length = SEQUENCE.param_index("length").unwrap();
+    controller.set_param(module, length, 16.0).unwrap();
+    fill_marks(&mut values, &controller, &hierarchy);
+    assert_eq!(values.grid_mark(module.0, scale, 0), None, "the full length");
 }
 
 /// A step grid on a slot that shares its name with a display value, as
