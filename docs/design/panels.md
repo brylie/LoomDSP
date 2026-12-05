@@ -722,8 +722,18 @@ A built-in panel gives a widget a size of its own where the kind's own size woul
 - A wider fader's track stays in the middle of its cell. A toggle or a light of 3 rows has its switch or lamp at the knob's dial and its caption at the knob's caption. Its press takes the whole cell.
 - Only a built-in panel gives these sizes. A [saved panel](#saved-format) does not hold them: it saves a size only for a widget that can grow, so a fader, a toggle, or a light on a sub-patch's panel has its kind's own size, and so it has on a derived panel. *Why:* there the player places each widget, and one that stands beside a knob can be moved.
 
-- **The registry refuses a panel that does not fit its module:** a binding to a parameter or display value the module does not have, a toggle, radio, or button on a parameter that does not match it (radio buttons need choice names), a button whose mode is missing, out of range, or the same parameter, a widget outside the panel, or two widgets that overlap. *Why:* a third-party module gets the same checks as a built-in one, at registration, not as a broken tile later.
+- **The registry refuses a panel that does not fit its module:** a binding to a parameter or display value the module does not have, a toggle, radio, or button on a parameter that does not match it (radio buttons need choice names), a button whose mode is missing, out of range, or the same parameter, a widget outside the panel, or two widgets that overlap, unless they [share a place](#a-shared-place). *Why:* a third-party module gets the same checks as a built-in one, at registration, not as a broken tile later.
 - **Built-in panels:** a knob for every parameter except the noise seed, MIDI Note's channel and bend range, and Button's `mode`, which stay in the inspector. Button's `on` is the button, not a knob. MIDI Note and Voice Assigner each have a light for their gate, and Envelope a light for its level. Clock Divide has a [trigger light](#lights-for-one-sample-triggers) on its output; Phase Trigger's face has a lamp that reads the same trigger, in place of a light ([module faces](module-faces.md#the-phase-ring-as-built)).
+
+#### A shared place
+
+**Status:** Implemented. Code: `ModuleDescriptor::never_shown_together` in `loom-core/src/descriptor/panel.rs`, `close_up` in `loom-app/src/scene.rs`.
+
+- Two widgets may stand on the same grid cells when they never show together: both show only under choices of one parameter, and no choice shows both. The Delay's Change (Clean and Diffuse) and Interval (Shimmer) share one place in their row.
+- A control's condition is its parameter's `shown_when`. A display's condition is its own.
+- The registry checks the rule pair by pair. Two widgets that overlap are refused when either has no condition, when their conditions name different parameters, or when one choice shows both.
+- A row that closes up keeps the smallest gap between widgets that stand apart. Two widgets in one place leave no gap, so they never close a spaced row up to touching.
+- *Why:* a mode that swaps one control for another keeps it where the hand expects it, and the panel is no wider than the mode that needs the most room. *Why pair by pair:* a widget shown in two modes can share with two others, each shown in one of them.
 
 ### Display values ([#69](https://github.com/brylie/LoomDSP/issues/69))
 
@@ -803,6 +813,7 @@ A built-in panel gives a widget a size of its own where the kind's own size woul
 
 - [x] Every built-in module declares a panel. A test checks that every widget binds to something its module has, fits inside the panel, and overlaps no other widget.
 - [x] The registry refuses each kind of bad panel listed above, with a message that names the widget.
+- [x] Two widgets share a place only when they never show together, and the registry refuses any other overlap (`two_widgets_share_a_place_only_when_never_shown_together`). For every combination of mode values, no two widgets the panel shows overlap, and no tile text is cut (`no_two_shown_widgets_overlap_for_any_mode_values`, `no_built_in_tile_text_is_cut_or_overlaps`). A shared place keeps its row's spacing when the row closes up (`a_shared_place_keeps_the_rows_spacing`).
 
 #69, display values:
 

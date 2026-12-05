@@ -1010,6 +1010,28 @@ impl ModuleDescriptor {
         when.choices.iter().any(|&c| c as f32 == choice)
     }
 
+    /// The condition under which `widget` shows: its parameter's
+    /// `shown_when` for a control, and its own for a display. `None` shows
+    /// always.
+    pub fn widget_condition(&self, widget: &Widget) -> Option<ShownWhen> {
+        if widget.is_control() {
+            self.param_index(widget.bind)
+                .and_then(|index| self.params[index].options.shown_when)
+        } else {
+            widget.shown_when
+        }
+    }
+
+    /// True when `a` and `b` never show together, so they may share a place
+    /// on the panel (panels.md, A shared place): both show only under
+    /// choices of one parameter, and no choice shows both.
+    pub fn never_shown_together(&self, a: &Widget, b: &Widget) -> bool {
+        match (self.widget_condition(a), self.widget_condition(b)) {
+            (Some(a), Some(b)) => a.param == b.param && !a.choices.iter().any(|c| b.choices.contains(c)),
+            _ => false,
+        }
+    }
+
     /// The face on this module's panel, with its widget index, if it has one
     /// (module-faces.md, A face as a panel widget: the descriptor names its
     /// face in its panel, so there is no second field to keep in step).
@@ -1067,7 +1089,7 @@ impl ModuleDescriptor {
 
     /// Checks the display values, the choice names, the ranges, and the panel: every widget binds to
     /// something this module has, fits its binding, lies inside the panel,
-    /// and overlaps no other widget. The registry runs this check.
+    /// and overlaps no widget it can show with. The registry runs this check.
     pub fn check_panel(&self) -> Result<(), String> {
         if self.displays.len() > MAX_DISPLAYS {
             return Err(format!("more than {MAX_DISPLAYS} display values"));
@@ -1357,7 +1379,7 @@ impl ModuleDescriptor {
                 let (x, y, w, h) = (u16::from(widget.x), u16::from(widget.y), u16::from(w), u16::from(h));
                 let (ox, oy, ow, oh) = (u16::from(other.x), u16::from(other.y), u16::from(ow), u16::from(oh));
                 let apart = x >= ox + ow || ox >= x + w || y >= oy + oh || oy >= y + h;
-                if !apart {
+                if !apart && !self.never_shown_together(widget, other) {
                     let other = if other.face_spec().is_some() {
                         "face"
                     } else {

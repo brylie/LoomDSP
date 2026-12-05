@@ -5,6 +5,67 @@ fn panel_view(d: &ModuleDescriptor) -> PanelView {
     super::panel_view(d, &d.params.iter().map(|param| param.default).collect::<Vec<_>>())
 }
 
+/// Every combination of the values of the parameters that some `shown_when`
+/// names, each with the other parameters at their defaults: 6 × 2 for the
+/// Delay, its mode and its time mode.
+fn mode_values(d: &ModuleDescriptor) -> Vec<Vec<f32>> {
+    let named = d
+        .params
+        .iter()
+        .filter_map(|p| p.options.shown_when)
+        .chain(d.panel.widgets.iter().filter_map(|w| w.shown_when))
+        .filter_map(|when| d.param_index(when.param));
+    let mut modes: Vec<usize> = named.collect();
+    modes.sort_unstable();
+    modes.dedup();
+    let mut all = vec![d.params.iter().map(|p| p.default).collect::<Vec<f32>>()];
+    for mode in modes {
+        let (min, max) = (d.params[mode].min, d.params[mode].max);
+        all = all
+            .into_iter()
+            .flat_map(|values| {
+                (0..=(max - min).round() as u32).map(move |step| {
+                    let mut values = values.clone();
+                    values[mode] = min + step as f32;
+                    values
+                })
+            })
+            .collect();
+    }
+    all
+}
+
+/// For every combination of mode values, no two widgets the panel shows
+/// overlap: a shared place holds one widget at a time (panels.md, A shared
+/// place), and closing up never pushes one onto another.
+#[test]
+fn no_two_shown_widgets_overlap_for_any_mode_values() {
+    let mut problems = Vec::new();
+    let mut combinations = 0;
+    for d in loom_modules::registry().iter() {
+        for values in mode_values(d) {
+            combinations += 1;
+            let panel = panel_for(d, &values);
+            let shown: Vec<&WidgetView> = panel.widgets.iter().filter(|w| !w.hidden).collect();
+            for (i, a) in shown.iter().enumerate() {
+                let (aw, ah) = a.size();
+                for b in &shown[..i] {
+                    let (bw, bh) = b.size();
+                    let apart = a.x >= b.x + bw || b.x >= a.x + aw || a.y >= b.y + bh || b.y >= a.y + ah;
+                    if !apart {
+                        problems.push(format!("{} at {values:?}: {} overlaps {}", d.id, a.label, b.label));
+                    }
+                }
+                if a.x + aw > panel.width || a.y + ah > panel.height {
+                    problems.push(format!("{} at {values:?}: {} is outside", d.id, a.label));
+                }
+            }
+        }
+    }
+    assert!(problems.is_empty(), "{problems:#?}");
+    assert!(combinations > loom_modules::registry().iter().count(), "{combinations}");
+}
+
 /// Stereo cable widths appear on both ports and clear after disconnection.
 #[test]
 fn stereo_cable_hover_follows_the_compile_report() {
@@ -940,7 +1001,10 @@ fn a_filled_slot_shows_its_parts_icon() {
 fn no_built_in_tile_text_is_cut_or_overlaps() {
     let registry = loom_modules::registry();
     let mut problems = Vec::new();
-    for d in registry.iter() {
+    for (d, values) in registry
+        .iter()
+        .flat_map(|d| mode_values(d).into_iter().map(move |values| (d, values)))
+    {
         let module = ModuleView {
             size: None,
             unknown: false,
@@ -960,12 +1024,12 @@ fn no_built_in_tile_text_is_cut_or_overlaps() {
                 .iter()
                 .map(|spec| port_view(spec, loom_core::Width::MONO))
                 .collect(),
-            panel: panel_view(d),
+            panel: panel_for(d, &values),
         };
         let mut boxes: Vec<(String, loom_ui_core::Rect)> = Vec::new();
         loom_canvas::for_each_tile_text(&module, &loom_style::DARK, |item| {
             if item.content.ends_with('…') {
-                problems.push(format!("{}: {} is cut", d.id, item.content));
+                problems.push(format!("{} at {values:?}: {} is cut", d.id, item.content));
             }
             let text = item.bounds();
             // At least one unit apart side by side, so two labels never
@@ -980,7 +1044,7 @@ fn no_built_in_tile_text_is_cut_or_overlaps() {
                     .intersection(*b)
                     .is_some_and(|i| i.width > 0.01 && i.height > 0.01)
                 {
-                    problems.push(format!("{}: {} touches {other}", d.id, item.content));
+                    problems.push(format!("{} at {values:?}: {} touches {other}", d.id, item.content));
                 }
             }
             boxes.push((item.content.to_string(), text));
@@ -1003,7 +1067,10 @@ fn no_built_in_tile_text_is_cut_or_overlaps() {
                     .intersection(*bounds)
                     .is_some_and(|i| i.width > 0.01 && i.height > 0.01)
                 {
-                    problems.push(format!("{}: the value for {} overlaps {name}", d.id, widget.label));
+                    problems.push(format!(
+                        "{} at {values:?}: the value for {} overlaps {name}",
+                        d.id, widget.label
+                    ));
                 }
             }
         });
@@ -1277,6 +1344,35 @@ fn a_row_closes_up_keeping_its_spacing() {
     let x = |i: usize| panel.widgets[i].x;
     assert_eq!((x(1) - x(0), x(3) - x(1)), (4, 4), "1 unit kept between the knobs");
     assert_eq!(x(6) - x(4), 3, "touching knobs stay touching");
+}
+
+/// Two widgets that share a place leave no gap between them, so they do not
+/// close a spaced row up to touching: the row keeps the 1 unit it had
+/// (panels.md, A shared place).
+#[test]
+fn a_shared_place_keeps_the_rows_spacing() {
+    let knob = |x, label: &str| WidgetView {
+        kind: WidgetViewKind::Knob { steps: 0 },
+        x,
+        y: 0,
+        label: label.into(),
+        hover: HoverText::default(),
+        hidden: false,
+        exposed: false,
+        inert: false,
+        given_size: None,
+        takes_modulation: true,
+    };
+    // Change and Interval share the place at 5.
+    let mut panel = PanelView {
+        width: 13,
+        height: 3,
+        widgets: vec![knob(1, "Time"), knob(5, "Change"), knob(5, "Interval"), knob(9, "Mix")],
+        ..PanelView::default()
+    };
+    close_up(&mut panel, &[false, true, false, false]);
+    let x = |i: usize| panel.widgets[i].x;
+    assert_eq!((x(2) - x(0), x(3) - x(2)), (4, 4), "1 unit kept between the knobs");
 }
 
 /// The inspector keeps a hidden parameter and says which choice does

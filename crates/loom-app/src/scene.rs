@@ -490,14 +490,17 @@ pub fn close_up(panel: &mut PanelView, hidden: &[bool]) {
             .unwrap_or(0);
         // The smallest gap the panel left between two widgets of the row is
         // kept between the widgets that stay, so a caption that used it is
-        // not cut. Touching widgets keep touching.
+        // not cut. Touching widgets keep touching. Two widgets that share a
+        // place (panels.md, A shared place) leave no gap, so only pairs
+        // that stand apart count.
         let mut placed = all.clone();
         placed.sort_by_key(|&i| panel.widgets[i].x);
         let gap = placed
-            .windows(2)
-            .map(|pair| {
-                let (a, b) = (&panel.widgets[pair[0]], &panel.widgets[pair[1]]);
-                b.x.saturating_sub(a.x + a.size().0)
+            .iter()
+            .flat_map(|&a| placed.iter().map(move |&b| (a, b)))
+            .filter_map(|(a, b)| {
+                let (a, b) = (&panel.widgets[a], &panel.widgets[b]);
+                (b.x >= a.x + a.size().0).then(|| b.x - (a.x + a.size().0))
             })
             .min()
             .unwrap_or(0);

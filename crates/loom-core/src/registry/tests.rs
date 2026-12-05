@@ -994,6 +994,91 @@ fn refuses_bad_mode_conditions_and_segmented_controls() {
     }
 }
 
+/// Two widgets may share a place only when they never show together: both
+/// show only under choices of one parameter, and no choice shows both
+/// (panels.md, A shared place). A control's condition is its parameter's
+/// `shown_when`, and a display's is its own.
+#[test]
+fn two_widgets_share_a_place_only_when_never_shown_together() {
+    macro_rules! with {
+        ($widgets:expr) => {{
+            static DESCRIPTOR: ModuleDescriptor = ModuleDescriptor {
+                id: "test.shared",
+                version: 1,
+                name: "Shared",
+                category: "Test",
+                family: crate::Family::Interface,
+                description: "",
+                inputs: &[],
+                outputs: &[],
+                params: &[
+                    param("mode", 0.0, 2.0, 0.0, "").integer().choices(&["A", "B", "C"]),
+                    param("other", 0.0, 2.0, 0.0, "").integer().choices(&["A", "B", "C"]),
+                    param("depth", 0.0, 1.0, 0.0, "").shown_when("mode", &[1]),
+                    param("rate", 0.0, 1.0, 0.0, "").shown_when("mode", &[2]),
+                    param("tone", 0.0, 1.0, 0.0, "").shown_when("mode", &[0, 2]),
+                    param("width", 0.0, 1.0, 0.0, "").shown_when("mode", &[1, 2]),
+                    param("level", 0.0, 1.0, 0.0, ""),
+                    param("spread", 0.0, 1.0, 0.0, "").shown_when("other", &[2]),
+                ],
+                role: ModuleRole::Dsp(|_| unreachable!("never created")),
+                panel: crate::Panel::new(6, 3, $widgets),
+                displays: &[display("busy")],
+                data: &[],
+                roles: &[],
+            };
+            Registry::new().register(&DESCRIPTOR).map_err(|error| error.to_string())
+        }};
+    }
+    // Shown under no choice in common: they may share.
+    assert_eq!(
+        with!(&[crate::Widget::knob(0, 0, "depth"), crate::Widget::knob(0, 0, "rate")]),
+        Ok(())
+    );
+    assert_eq!(
+        with!(&[crate::Widget::knob(0, 0, "depth"), crate::Widget::knob(0, 0, "tone")]),
+        Ok(())
+    );
+    assert_eq!(
+        with!(&[
+            crate::Widget::knob(0, 0, "depth"),
+            crate::Widget::light(0, 0, "busy").shown_when("mode", &[0, 2])
+        ]),
+        Ok(())
+    );
+    // Shown together under some choice, always, or by another parameter:
+    // refused.
+    let refused = [
+        (
+            with!(&[crate::Widget::knob(0, 0, "depth"), crate::Widget::knob(0, 0, "width")]),
+            "`width` (Knob): overlaps `depth`",
+        ),
+        (
+            with!(&[crate::Widget::knob(0, 0, "depth"), crate::Widget::knob(0, 0, "level")]),
+            "`level` (Knob): overlaps `depth`",
+        ),
+        (
+            with!(&[crate::Widget::knob(0, 0, "depth"), crate::Widget::knob(0, 0, "spread")]),
+            "`spread` (Knob): overlaps `depth`",
+        ),
+        (
+            with!(&[
+                crate::Widget::knob(0, 0, "depth"),
+                crate::Widget::light(0, 0, "busy").shown_when("mode", &[1])
+            ]),
+            "`busy` (Light): overlaps `depth`",
+        ),
+        (
+            with!(&[crate::Widget::knob(0, 0, "depth"), crate::Widget::light(0, 0, "busy")]),
+            "`busy` (Light): overlaps `depth`",
+        ),
+    ];
+    for (result, expected) in refused {
+        let error = result.unwrap_err();
+        assert!(error.contains(expected), "{error}");
+    }
+}
+
 /// A module that declares a role it does not fit is refused, naming the
 /// parameter (FR-SDK-08, sub-patches.md Roles). One that fits registers
 /// its role too.
