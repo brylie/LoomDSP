@@ -1,14 +1,16 @@
 //! The parts of an echo's loop: the soft limit on every write, the heads that
-//! move to a new time by a crossfade or a glide, and a tape's slow wobble.
+//! move to a new time by a crossfade or a glide, a tape's slow wobble, and
+//! the two heads that read backward.
 //!
-//! Spec: `docs/design/delay-effect.md`, rules 9 to 11, 15, 20, 21, and 26.
+//! Spec: `docs/design/delay-effect.md`, rules 9 to 11, 15, 20 to 22, and 26.
 //! Explainer: `docs/learn/echoes-and-reverberation.md`.
 //!
 //! Sources:
 //!
 //! - J. Dattorro, "Effect Design, Part 2: Delay-Line Modulation and Chorus",
 //!   J. Audio Eng. Soc. 45(10), 1997, section 6.2.12: a splice crossfaded with
-//!   a raised cosine has no click.
+//!   a raised cosine has no click; section 4.4.3: a head whose delay grows by
+//!   2 a sample reads backward at the speed of the write.
 //! - J. Chowdhury, "Real-Time Physical Modelling for Analog Tape Machines",
 //!   DAFx-19, 2019, section 4.4: wow and flutter as a delay line moved in time.
 //!
@@ -528,6 +530,133 @@ impl Wobble {
             self.to = self.draw();
         }
         (wow, flutter)
+    }
+}
+
+/// The delay a reversed head starts at: 2 samples, the nearest a 4-point
+/// read may come to the write (delay-effect.md, rule 8).
+pub const REVERSE_START: f64 = 2.0;
+
+/// Where Reverse's two heads read on one frame, in samples, and their levels,
+/// which sum to 1.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ReverserNow {
+    /// Each head's delay, a whole number of samples.
+    pub delays: [f64; 2],
+    /// Each head's level.
+    pub levels: [f32; 2],
+}
+
+/// Reverse's two heads and the window clock they share (delay-effect.md,
+/// rule 22).
+///
+/// - The clock runs in halves of H samples, `H = round(W / 2)`, at least 1,
+///   for the window W. It reads W only at a half's start, so a new window
+///   takes effect at the next half and every restart falls on a frame.
+/// - Within a half, the phase `u = n / H` runs from 0 toward 1. The rising
+///   head's level is `sin²(π u / 2)`, and the falling head's is 1 minus it,
+///   so the levels sum to 1 with one sine a frame.
+/// - A head restarts at the start of its rising half, where its level is 0.
+///   Its delay starts at 2 samples and grows by 2 a frame, so it reads
+///   backward through the buffer at the speed of the write (Dattorro 1997,
+///   Part 2, section 4.4.3, a pitch ratio of -1), on whole samples, exactly.
+/// - Over its two halves a head's level is a Hann window, the raised-cosine
+///   splice of Dattorro 1997, Part 2, section 6.2.12, so no restart clicks.
+/// - A head born in a half of `H_1` and falling in one of `H_2` ends below
+///   `2 + 2(H_1 + H_2)`, so a window of at most 4 s reads within 8 s.
+///
+/// [`start`](Self::start) puts the falling head at `2 + 2H`, as if it had
+/// already lived one half, so the first frame is a full-level read.
+///
+/// ```
+/// use loom_dsp::echo::Reverser;
+///
+/// let mut reverser = Reverser::new(8.0);
+/// let first = reverser.tick(8.0);
+/// assert_eq!(first.delays, [2.0, 10.0]);
+/// assert_eq!(first.levels, [0.0, 1.0]);
+/// let next = reverser.tick(8.0);
+/// assert_eq!(next.delays, [4.0, 12.0]);
+/// assert_eq!(next.levels[0] + next.levels[1], 1.0);
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Reverser {
+    /// The half now, in whole samples, at least 1.
+    half: u32,
+    /// Frames into this half, from 0 to `half - 1`.
+    n: u32,
+    /// Each head's delay, in samples.
+    delays: [f64; 2],
+    /// The head whose level rises in this half.
+    rising: usize,
+}
+
+impl Reverser {
+    /// A Reverser started for the window `window`, in samples.
+    #[inline]
+    pub fn new(window: f64) -> Self {
+        let mut reverser = Self {
+            half: 1,
+            n: 0,
+            delays: [REVERSE_START; 2],
+            rising: 0,
+        };
+        reverser.start(window);
+        reverser
+    }
+
+    /// The half for a window of `window` samples: `round(W / 2)`, at least 1.
+    /// A window that is not a number gives 1.
+    #[inline]
+    fn half_of(window: f64) -> u32 {
+        let half = (window / 2.0).round();
+        if half >= 1.0 {
+            half.min(f64::from(u32::MAX)) as u32
+        } else {
+            1
+        }
+    }
+
+    /// Starts again for the window `window`, in samples: head 0 rises from
+    /// 2 samples at level 0, and head 1 falls from `2 + 2H` at level 1.
+    #[inline]
+    pub fn start(&mut self, window: f64) {
+        self.half = Self::half_of(window);
+        self.n = 0;
+        self.rising = 0;
+        self.delays = [REVERSE_START, REVERSE_START + 2.0 * f64::from(self.half)];
+    }
+
+    /// The half now, in samples.
+    #[inline]
+    pub fn half(&self) -> u32 {
+        self.half
+    }
+
+    /// The heads and levels for this frame, then one frame on. At the end
+    /// of a half the heads swap roles, the falling one restarts at 2
+    /// samples, and the clock reads `window` for the next half.
+    #[inline]
+    pub fn tick(&mut self, window: f64) -> ReverserNow {
+        let u = f64::from(self.n) / f64::from(self.half);
+        let sine = (0.5 * PI * u).sin() as f32;
+        let rising = sine * sine;
+        let mut levels = [0.0; 2];
+        levels[self.rising] = rising;
+        levels[1 - self.rising] = 1.0 - rising;
+        let now = ReverserNow {
+            delays: self.delays,
+            levels,
+        };
+        self.delays = self.delays.map(|delay| delay + 2.0);
+        self.n += 1;
+        if self.n >= self.half {
+            self.n = 0;
+            self.rising = 1 - self.rising;
+            self.delays[self.rising] = REVERSE_START;
+            self.half = Self::half_of(window);
+        }
+        now
     }
 }
 

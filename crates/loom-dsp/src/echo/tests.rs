@@ -426,3 +426,116 @@ fn the_roughness_gives_4_percent_on_a_full_scale_sine() {
     assert!((thd - 0.04).abs() < 0.002, "THD {thd}");
     assert!((second - third).abs() < 0.001, "second {second}, third {third}");
 }
+
+/// Plays a Reverser for `frames` frames with the window `window(frame)`, and
+/// checks every frame: the levels sum to 1, each delay is a whole number of
+/// samples within `[2, 2 + 2(H_old + H_new)]`, and a head's delay grows by
+/// exactly 2 a frame except where it restarts at 2 (rule 22).
+fn check_reverser(window: impl Fn(usize) -> f64, frames: usize) {
+    let mut reverser = Reverser::new(window(0));
+    // The halves the falling and the rising head were born in. On entry the
+    // falling head counts as born in a half of the same length.
+    let mut halves = [reverser.half(); 2];
+    let mut last: Option<ReverserNow> = None;
+    for frame in 0..frames {
+        // The half this frame belongs to.
+        let current = reverser.half();
+        let now = reverser.tick(window(frame));
+        if frame > 0 && now.delays.contains(&REVERSE_START) {
+            halves = [halves[1], current];
+        }
+        let sum = now.levels[0] + now.levels[1];
+        assert!((sum - 1.0).abs() <= f32::EPSILON, "frame {frame}: levels sum to {sum}");
+        assert!(now.levels.iter().all(|l| (0.0..=1.0).contains(l)));
+        let most = REVERSE_START + 2.0 * f64::from(halves[0] + halves[1]);
+        for (head, &delay) in now.delays.iter().enumerate() {
+            assert_eq!(delay, delay.round(), "frame {frame}: head {head} between samples");
+            assert!(
+                (REVERSE_START..most).contains(&delay),
+                "frame {frame}: head {head} at {delay}, past {most}"
+            );
+            if let Some(last) = last {
+                let step = delay - last.delays[head];
+                assert!(
+                    step == 2.0 || delay == REVERSE_START,
+                    "frame {frame}: head {head} stepped by {step}"
+                );
+            }
+        }
+        last = Some(now);
+    }
+}
+
+/// The levels sum to 1 on every frame and the heads stay within the buffer,
+/// with a steady window and with a window that changes at every point of a
+/// half, longer and shorter (rule 22).
+#[test]
+fn the_reverser_levels_sum_to_1_and_its_heads_stay_inside() {
+    check_reverser(|_| 960.0, 10_000);
+    check_reverser(|_| 7.0, 1_000);
+    check_reverser(|frame| if (frame / 37) % 2 == 0 { 200.0 } else { 1_300.0 }, 20_000);
+    check_reverser(|frame| 50.0 + (frame % 997) as f64, 20_000);
+    // A window of less than 2 samples still gives a half of 1.
+    check_reverser(|frame| (frame % 3) as f64, 100);
+}
+
+/// A new window waits for the next half: the half length changes only on a
+/// frame where a head restarts (rule 22).
+#[test]
+fn a_new_window_waits_for_the_next_half() {
+    let mut reverser = Reverser::new(100.0);
+    assert_eq!(reverser.half(), 50);
+    for _ in 0..10 {
+        reverser.tick(100.0);
+    }
+    // Asked for 40 frames into the half: the half is still 50 until it ends.
+    for frame in 10..50 {
+        let now = reverser.tick(400.0);
+        assert_eq!(reverser.half(), if frame < 49 { 50 } else { 200 }, "frame {frame}");
+        assert!(now.delays.iter().all(|&d| d != REVERSE_START) || frame == 0);
+    }
+    // The next frame is a restart.
+    let now = reverser.tick(400.0);
+    assert!(now.delays.contains(&REVERSE_START));
+    assert_eq!(
+        now.levels[now.delays.iter().position(|&d| d == REVERSE_START).unwrap()],
+        0.0
+    );
+}
+
+/// On start, the rising head is at 2 samples with level 0 and the falling
+/// one at `2 + 2H` with level 1, as if it had lived one half (rule 22).
+#[test]
+fn a_started_reverser_reads_at_full_level() {
+    for window in [2.0, 9.0, 480.0, 192_000.0] {
+        let mut reverser = Reverser::new(1.0);
+        reverser.start(window);
+        let half = (window / 2.0).round();
+        let now = reverser.tick(window);
+        assert_eq!(now.delays, [REVERSE_START, REVERSE_START + 2.0 * half], "{window}");
+        assert_eq!(now.levels, [0.0, 1.0], "{window}");
+    }
+}
+
+/// With a steady window, each head's level over its life of two halves is a
+/// Hann window, `sin²(π k / 2H)`, the raised-cosine splice (Dattorro 1997,
+/// Part 2, section 6.2.12).
+#[test]
+fn a_reversed_head_lives_inside_a_hann_window() {
+    let half = 24_u32;
+    let mut reverser = Reverser::new(f64::from(2 * half));
+    // Skip the entry's first half, so head 0 is followed from its birth.
+    let levels: Vec<f32> = (0..4 * half)
+        .map(|_| reverser.tick(f64::from(2 * half)).levels[0])
+        .collect();
+    for k in 0..2 * half {
+        let hann = (core::f64::consts::PI * f64::from(k) / f64::from(2 * half))
+            .sin()
+            .powi(2);
+        let level = f64::from(levels[(2 * half + k) as usize]);
+        assert!(
+            (level - hann).abs() < 1e-6,
+            "frame {k} of its life: {level}, Hann {hann}"
+        );
+    }
+}
