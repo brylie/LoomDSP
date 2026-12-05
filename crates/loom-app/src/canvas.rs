@@ -882,7 +882,7 @@ impl App {
             .display_scale(self.window_scale)
             .reduced_motion(self.motion_reduced())
             .values(&self.session.values)
-            .data(&self.session.data_views)
+            .data(self.session.data_widgets.views())
             .traces(&self.session.traces)
             .newest(&self.session.face_traces)
             .frame_key(self.frame_key)

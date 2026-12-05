@@ -119,26 +119,112 @@ fn a_lane_is_as_long_as_its_length() {
 }
 
 /// The views hold every grid in the graph, by module and widget index; the
-/// same data again moves no generation, and a grid whose module is gone is
+/// same graph again works out no cells and moves no generation, a length
+/// that moves works out its grid again, and a grid whose module is gone is
 /// forgotten.
 #[test]
 fn the_views_follow_the_graph() {
     let (mut controller, module) = sequence();
-    let mut views = DataViews::default();
-    refresh(&mut views, &controller);
+    let mut widgets = DataWidgets::new(&controller);
     let (pattern, _, _) = grid("pattern");
     let (scale, _, _) = grid("scale");
-    assert!(views.grid(module.0, pattern).is_some() && views.grid(module.0, scale).is_some());
-    let generation = views.generation();
-    refresh(&mut views, &controller);
-    assert_eq!(views.generation(), generation, "nothing changed");
+    let views = |widgets: &DataWidgets, widget| widgets.views().grid(module.0, widget).cloned();
+    assert!(views(&widgets, pattern).is_some() && views(&widgets, scale).is_some());
+    let (generation, builds) = (widgets.views().generation(), widgets.builds());
+    widgets.refresh(&controller);
+    assert_eq!(widgets.views().generation(), generation, "nothing changed");
+    assert_eq!(widgets.builds(), builds, "no cells worked out");
     let length = SEQUENCE.param_index("length").unwrap();
     controller.set_param(module, length, 4.0).unwrap();
-    refresh(&mut views, &controller);
-    assert_eq!(views.grid(module.0, scale).unwrap().lanes[0].len(), 4);
-    assert_ne!(views.generation(), generation);
+    widgets.refresh(&controller);
+    assert_eq!(views(&widgets, scale).unwrap().lanes[0].len(), 4);
+    assert_eq!(widgets.builds(), builds + 1, "only the grid with the length");
+    assert_ne!(widgets.views().generation(), generation);
     controller.remove_module(module).unwrap();
     controller.commit().unwrap();
-    refresh(&mut views, &controller);
-    assert!(views.grid(module.0, scale).is_none(), "forgotten");
+    widgets.refresh(&controller);
+    assert!(views(&widgets, scale).is_none(), "forgotten");
+}
+
+/// New data in a slot works its grid out again, and only its grid.
+#[test]
+fn new_data_works_its_grid_out_again() {
+    let (mut controller, module) = sequence();
+    let mut widgets = DataWidgets::new(&controller);
+    let builds = widgets.builds();
+    let slot = SEQUENCE.data_index("pattern").unwrap();
+    let pattern = Pattern::empty()
+        .with_step(
+            1,
+            0,
+            Step {
+                on: true,
+                ..Step::DEFAULT
+            },
+        )
+        .unwrap();
+    controller
+        .set_data_all(vec![(module, slot, SlotData::Pattern(Arc::new(pattern)))])
+        .unwrap();
+    widgets.refresh(&controller);
+    assert_eq!(widgets.builds(), builds + 1);
+    let (index, _, _) = grid("pattern");
+    assert!(widgets.views().grid(module.0, index).unwrap().lanes[1][0].on);
+}
+
+/// The app's meter and light ticks and a knob turn on another module refresh
+/// the panel values many times a second, and work out no grid's cells.
+#[test]
+fn a_tick_or_another_knob_works_out_no_cells() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    let app = ui.app_mut();
+    let (other, _) = app
+        .session
+        .controller
+        .graph()
+        .nodes()
+        .find(|(_, node)| !node.descriptor.params.is_empty())
+        .map(|(id, node)| (id, node.descriptor.id))
+        .expect("a module with a parameter");
+    let sequence = app.session.controller.add_module("test.sequence").unwrap();
+    app.commit();
+    assert!(app.session.data_widgets.views().grid(sequence.0, 0).is_some());
+    let builds = app.session.data_widgets.builds();
+    app.send(crate::Message::Lights(Vec::new().into()));
+    app.send(crate::Message::Meters(Vec::new()));
+    app.session.controller.set_param(other, 0, 0.5).unwrap();
+    app.refresh_values();
+    assert_eq!(app.session.data_widgets.builds(), builds);
+}
+
+/// A lane's drawn length is its length parameter's base value: an
+/// assignment that moves the live value moves no cells.
+#[test]
+fn a_modulated_length_draws_its_base_value() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    let app = ui.app_mut();
+    let c = &mut app.session.controller;
+    let sequence = c.add_module("test.sequence").unwrap();
+    let phase = c.add_module("loom.phase.generator").unwrap();
+    let sine = c.add_module("loom.osc.sine").unwrap();
+    c.connect_named(phase, "phase", sine, "phase").unwrap();
+    c.add_assignment_named(sine, "out", sequence, "length", 1.0).unwrap();
+    app.commit();
+    app.process(4_800);
+    let length = SEQUENCE.param_index("length").unwrap();
+    let base = app.session.controller.graph().node(sequence).unwrap().params[length];
+    let live = app
+        .session
+        .controller
+        .modulated(sequence, length)
+        .expect("a live value");
+    let at_base = (base - 1.0) / 15.0;
+    assert!(
+        (live - at_base).abs() > 0.01,
+        "the live value moved: {live} from {at_base}"
+    );
+    app.refresh_values();
+    let (scale, _, _) = grid("scale");
+    let drawn = app.session.data_widgets.views().grid(sequence.0, scale).unwrap().lanes[0].len();
+    assert_eq!(drawn as f32, base, "the base value, not the live one");
 }

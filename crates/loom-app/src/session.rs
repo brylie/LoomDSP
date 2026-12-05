@@ -115,7 +115,7 @@ pub(crate) struct PatchSession {
     pub(crate) values: PanelValues,
     /// The cells of every step grid, apart from the scene and the values,
     /// so a grid's picture builds again only when its data changes.
-    pub(crate) data_views: loom_canvas::DataViews,
+    pub(crate) data_widgets: crate::data_widgets::DataWidgets,
     /// Last brightness of each light, by module and widget.
     pub(crate) lights: BTreeMap<lights::Light, f32>,
     /// While motion is reduced, each face's range over the last second, by
@@ -289,8 +289,7 @@ impl PatchSession {
         let mode_key = scene::mode_key(&controller);
         let mut values = PanelValues::new();
         scene::update_panel_values(&mut values, &controller, &hierarchy, &BTreeMap::new());
-        let mut data_views = loom_canvas::DataViews::default();
-        crate::data_widgets::refresh(&mut data_views, &controller);
+        let data_widgets = crate::data_widgets::DataWidgets::new(&controller);
         // The loaded patch may already have a cable on run, before any
         // commit of the app's own (#413 review).
         let run_driven = run_is_driven(&controller);
@@ -325,7 +324,7 @@ impl PatchSession {
             outline: crate::outline::State::default(),
             mode_key,
             values,
-            data_views,
+            data_widgets,
             lights: BTreeMap::new(),
             face_ranges: BTreeMap::new(),
             band_rings: std::collections::HashMap::new(),

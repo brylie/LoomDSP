@@ -2,13 +2,15 @@
 //! grid): a step grid's lanes from the descriptor, and its cells from the
 //! node's pattern, for the canvas's [`DataViews`].
 //!
-//! The canvas keeps each grid's picture until its data changes, so the app
-//! works the data out on every refresh and hands it over; only a grid whose
-//! cells differ builds again.
+//! A refresh runs on every meter and light tick and every knob turn, so the
+//! app works a grid's cells out again only when what they come from moved:
+//! its slot's pattern or a length parameter's base value. The canvas then
+//! keeps each grid's picture until those cells change.
 
 use loom_canvas::{DataViews, GridCell, GridData, GridLaneView, GridView, LaneForm};
 use loom_core::{Controller, DataKind, GridSpec, LaneKind, ModuleDescriptor, Node, Pattern, SlotData, Widget};
-use std::collections::BTreeSet;
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 #[cfg(test)]
 mod tests;
@@ -107,18 +109,107 @@ pub(crate) fn grid_data(node: &Node, widget: &Widget, spec: &GridSpec) -> GridDa
     GridData { lanes }
 }
 
-/// Gives `views` the cells of every step grid in the graph, by module and
-/// widget index, and forgets the grids that are gone. Only a grid whose
-/// cells changed moves the views' generation.
-pub(crate) fn refresh(views: &mut DataViews, controller: &Controller) {
-    let mut seen = BTreeSet::new();
-    for (id, node) in controller.graph().nodes() {
-        for (index, widget) in node.descriptor.panel.widgets.iter().enumerate() {
-            if let loom_core::WidgetKind::Grid { spec } = widget.kind {
-                views.set(id.0, index, grid_data(node, widget, spec));
-                seen.insert((id.0, index));
-            }
+/// What a step grid's cells are worked out from: the module's kind, its
+/// slot's pattern, held so that it is never freed while kept, or none at
+/// the slot's default, and each lane's length parameter's base value.
+#[derive(Debug, Clone)]
+struct GridSource {
+    kind: &'static str,
+    pattern: Option<Arc<Pattern>>,
+    lengths: Vec<Option<u32>>,
+}
+
+impl PartialEq for GridSource {
+    fn eq(&self, other: &Self) -> bool {
+        let same_pattern = match (&self.pattern, &other.pattern) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            (None, None) => true,
+            _ => false,
+        };
+        self.kind == other.kind && same_pattern && self.lengths == other.lengths
+    }
+}
+
+impl GridSource {
+    /// What the step grid `widget`, `spec`, of `node` comes from now.
+    fn of(node: &Node, widget: &Widget, spec: &GridSpec) -> Self {
+        let d = node.descriptor;
+        let pattern = match widget
+            .data_slot()
+            .and_then(|name| d.data_index(name))
+            .and_then(|i| node.data(i))
+        {
+            Some(SlotData::Pattern(pattern)) => Some(pattern.clone()),
+            _ => None,
+        };
+        let lengths = spec
+            .lanes
+            .iter()
+            .map(|lane| {
+                let p = lane.length.and_then(|name| d.param_index(name))?;
+                node.params.get(p).map(|value| value.to_bits())
+            })
+            .collect();
+        Self {
+            kind: d.id,
+            pattern,
+            lengths,
         }
     }
-    views.retain(|module, widget| seen.contains(&(module, widget)));
+}
+
+/// The cells of every step grid, for the canvas, and what each grid's cells
+/// were worked out from.
+#[derive(Debug, Default)]
+pub(crate) struct DataWidgets {
+    views: DataViews,
+    sources: HashMap<(u32, usize), GridSource>,
+    /// How many times a grid's cells were worked out, for tests.
+    builds: u64,
+}
+
+impl DataWidgets {
+    /// The data widgets of the graph `controller` holds.
+    pub(crate) fn new(controller: &Controller) -> Self {
+        let mut widgets = Self::default();
+        widgets.refresh(controller);
+        widgets
+    }
+
+    /// The cells of every step grid, for the canvas.
+    pub(crate) fn views(&self) -> &DataViews {
+        &self.views
+    }
+
+    /// How many times a grid's cells were worked out.
+    #[cfg(test)]
+    pub(crate) fn builds(&self) -> u64 {
+        self.builds
+    }
+
+    /// Gives the views the cells of every step grid in the graph whose
+    /// pattern or length moved, by module and widget index, and forgets the
+    /// grids that are gone. A grid whose cells came out the same moves no
+    /// generation.
+    pub(crate) fn refresh(&mut self, controller: &Controller) {
+        let mut seen = HashSet::new();
+        for (id, node) in controller.graph().nodes() {
+            for (index, widget) in node.descriptor.panel.widgets.iter().enumerate() {
+                let loom_core::WidgetKind::Grid { spec } = widget.kind else {
+                    continue;
+                };
+                let key = (id.0, index);
+                seen.insert(key);
+                let source = GridSource::of(node, widget, spec);
+                if self.sources.get(&key) == Some(&source) {
+                    continue;
+                }
+                self.builds += 1;
+                self.views.set(id.0, index, grid_data(node, widget, spec));
+                self.sources.insert(key, source);
+            }
+        }
+        self.views.retain(|module, widget| seen.contains(&(module, widget)));
+        self.sources.retain(|key, _| seen.contains(key));
+    }
 }
