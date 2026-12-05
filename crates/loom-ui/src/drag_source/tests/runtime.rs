@@ -415,6 +415,17 @@ fn a_select_is_no_drag_source() {
     assert!(harness.app().dragged.is_empty(), "no drag of a source");
 }
 
+/// A slider or a select marked as a drag source shows no drag pointer
+/// when hovered, since its press is its own and starts no drag.
+#[test]
+fn a_part_that_takes_its_press_shows_no_drag_pointer() {
+    for (rows, at) in [(sliding as Rows, Point::new(100.0, 8.0)), (choosing, ON)] {
+        let mut harness = showing(rows);
+        move_to(&mut harness, at);
+        assert_eq!(harness.runtime().cursor(), None);
+    }
+}
+
 /// The slop is in logical pixels: at a scale of 2, a move of 3 logical
 /// pixels is still a click's, and one of 5 starts the drag.
 #[test]

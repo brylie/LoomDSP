@@ -29,10 +29,11 @@
 //! [`App::slid`] ([`crate::slider`]).
 
 use crate::app::{App, InputState};
+use crate::custom::Customs;
 use crate::draw::Panels;
 use crate::hit::Hit;
 use crate::view::Layer;
-use crate::window::ThumbDrag;
+use crate::window::{ThumbDrag, Window};
 use loom_ui_core::{Event, Modifiers, Point, PointerButton, PointerEvent, ScrollDelta, UiId};
 use std::time::Instant;
 
@@ -228,9 +229,7 @@ impl<A: App> Panels<'_, A> {
     /// button, which a click does nothing on, though it may be a focus stop
     /// ([`Element::focusable_while_off`](crate::Element::focusable_while_off)).
     fn is_turned_off(&self, id: &UiId) -> bool {
-        self.window
-            .access_of(id)
-            .is_some_and(|access| access.acts_on_a_click() && access.is_disabled())
+        turned_off(self.window, id)
     }
 
     /// True when the element with UI ID `id` is a button, a switch, a
@@ -619,13 +618,9 @@ impl<A: App> Panels<'_, A> {
                 // slider, or a select, is no drag source.
                 let on_source = *button == PointerButton::Left
                     && self.pointer.modifiers == Modifiers::NONE
-                    && custom.is_none()
-                    && at.as_ref().is_some_and(|(_, id)| {
-                        self.window.is_drag_source(id)
-                            && !self.is_turned_off(id)
-                            && self.window.slider_of(id).is_none()
-                            && self.window.select_of(id).is_none()
-                    });
+                    && at
+                        .as_ref()
+                        .is_some_and(|(_, id)| drags_from(self.window, self.customs, id));
                 if !on_source {
                     self.focus_in(point, modal, |layer| Side::of(layer) == side && layer >= input.layer);
                 }
@@ -824,6 +819,26 @@ impl<A: App> Panels<'_, A> {
         self.focus.set(to);
         self.focus.ring = false;
     }
+}
+
+/// True when the element with UI ID `id` is a turned-off menu item or
+/// button: see [`Panels::is_turned_off`].
+fn turned_off(window: &Window, id: &UiId) -> bool {
+    window
+        .access_of(id)
+        .is_some_and(|access| access.acts_on_a_click() && access.is_disabled())
+}
+
+/// True when a plain left press on `id` may start its drag, and its hover
+/// may show the app's drag pointer (section 5, rule 20): a drag source that
+/// is not turned off and takes no press of its own, as a custom element, a
+/// slider, or a select does.
+pub(crate) fn drags_from<A: App>(window: &Window, customs: &Customs<A>, id: &UiId) -> bool {
+    window.is_drag_source(id)
+        && !turned_off(window, id)
+        && !customs.is_custom(id)
+        && window.slider_of(id).is_none()
+        && window.select_of(id).is_none()
 }
 
 #[cfg(test)]

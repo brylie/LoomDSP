@@ -323,7 +323,7 @@ impl<A: App> Runtime<A> {
             return self.app.drag_cursor(id, true);
         }
         if let Some((_, id)) = &self.pointer.hovered
-            && self.panels.is_drag_source(id)
+            && crate::pointer::drags_from(&self.panels, &self.customs, id)
             && let Some(cursor) = self.app.drag_cursor(id, false)
         {
             return Some(cursor);
