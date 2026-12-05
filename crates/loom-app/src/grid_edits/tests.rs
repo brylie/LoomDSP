@@ -1072,3 +1072,65 @@ fn a_commit_failing_another_way_clears_the_busy_line() {
     app.commit_failed(&other, app.command_drains());
     assert!(!busy(&app));
 }
+
+/// Escape on the second press of a double-click, while the first click's
+/// pattern still waits for room, brings back the first click, which the
+/// cells showed, not the slot as the engine has it; the click is sent once
+/// there is room, and is one step.
+#[test]
+fn escape_on_a_second_press_keeps_a_waiting_click() {
+    let (mut app, module, tape) = sequence_app(4);
+    fill_queue(&mut app);
+    click_gate(&mut app, module, 2, false);
+    assert!(drawn_on(&app, module, GATE, 2));
+    press(&mut app, cell(module, GATE, 2), true);
+    let _ = grid_edit(&mut app, module, GridEdit::Reset { lane: GATE, step: 2 }, false);
+    assert!(!drawn_on(&app, module, GATE, 2), "the reset shows");
+    let cancel = CanvasEvent::GridCancel {
+        module: module.0,
+        widget: GRID,
+    };
+    let _ = canvas(&mut app, cancel);
+    assert!(drawn_on(&app, module, GATE, 2), "the click shows again");
+    assert!(app.session.grid.waiting(), "and waits");
+    tape.step(64);
+    let _ = app.send(Message::RetryCommit(app.generation));
+    assert!(pattern(&app, module).step(GATE, 2).on);
+    assert_eq!(app.session.edits.history.len(), 1);
+    assert_eq!(app.session.edits.click_group(), ClickGroup::Closed);
+}
+
+/// Escape after a drag reached the engine puts the old pattern back, and
+/// with no room for it, it waits as any pattern does. Another action tries
+/// it once more and then gives it up: the drag's pattern stays, as the
+/// engine has it, the status line says the change was not made, and the
+/// drag is a step of its own, so Undo can take it back (panel-widgets.md,
+/// Step grid, Pointer).
+#[test]
+fn an_escape_given_up_leaves_the_drag_as_a_step() {
+    let (mut app, module, _tape) = sequence_app(4);
+    press(&mut app, cell(module, GATE, 1), false);
+    let paint = GridEdit::Set {
+        lane: GATE,
+        steps: 1..=4,
+        on: true,
+    };
+    let _ = grid_edit(&mut app, module, paint, true);
+    let _ = app.send(Message::SendGrid);
+    assert!(pattern(&app, module).step(GATE, 3).on, "the drag reached the engine");
+    fill_queue(&mut app);
+    let cancel = CanvasEvent::GridCancel {
+        module: module.0,
+        widget: GRID,
+    };
+    let _ = canvas(&mut app, cancel);
+    assert!(app.session.grid.waiting(), "the old pattern waits");
+    assert!(!drawn_on(&app, module, GATE, 3), "and shows");
+    app.edit(|app| {
+        app.session.controller.set_label(module, Some("Seq".into()));
+    });
+    assert_eq!(app.alerts.status(), NOT_MADE);
+    assert!(pattern(&app, module).step(GATE, 3).on, "the drag stays");
+    assert!(drawn_on(&app, module, GATE, 3), "and shows");
+    assert_eq!(app.session.edits.history.len(), 2, "the drag, then the label");
+}

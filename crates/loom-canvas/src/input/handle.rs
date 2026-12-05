@@ -220,6 +220,13 @@ impl CanvasModel<'_> {
                 }
                 let new_level = state.level_key != Some(self.level_key);
                 if (new_frame || new_level) && bounds.width > 0.0 {
+                    // A grid's press held on a patch's canvas ends as a drag
+                    // cut off, so no edit reaches a module of the new patch
+                    // or level with the same ID. A panel's ends in
+                    // `leave_panel`.
+                    if !self.is_panel() && matches!(state.interaction, Interaction::Grid { .. }) {
+                        self.end_gestures(state, out);
+                    }
                     self.leave_panel(state, new_frame, out);
                     // A new patch frames as always. A new level takes the
                     // camera it had, and frames on its first visit.
@@ -496,6 +503,7 @@ impl CanvasModel<'_> {
             // on a control the player has left.
             Event::Pointer(PointerEvent::Pressed(_)) if !over => {
                 state.focus.clear();
+                state.last_grid_click = None;
             }
             Event::Pointer(PointerEvent::Pressed(button)) if over => {
                 let Some(screen) = screen else { return };
@@ -508,6 +516,12 @@ impl CanvasModel<'_> {
                 self.end_gestures(state, out);
                 self.end_edit_group(out, false);
                 let world = state.camera.to_world(screen);
+                // A press anywhere but on a grid's cell ends a click's
+                // double-click window: only a second press with nothing
+                // between is a double-click. A press on a grid reads it.
+                if *button != PointerButton::Left {
+                    state.last_grid_click = None;
+                }
                 match button {
                     // A panel alone has no drag of the view, and only its
                     // meters have a menu.
@@ -751,7 +765,7 @@ impl CanvasModel<'_> {
                 if *button != PointerButton::Left
                     && matches!(
                         state.interaction,
-                        Interaction::Holding { .. } | Interaction::Expose { .. }
+                        Interaction::Holding { .. } | Interaction::Expose { .. } | Interaction::Grid { .. }
                     )
                 {
                     return;
@@ -1019,6 +1033,9 @@ impl CanvasModel<'_> {
         }
         let shift = state.modifiers.shift;
         let hit = self.hit(state, world);
+        if !matches!(hit, Hit::Grid { .. }) {
+            state.last_grid_click = None;
+        }
         // With the shortcut key a control or a display is dragged to the
         // panel. This comes before a depth ring, a face handle, a
         // double-click, a button, and MIDI learn, and the press touches no

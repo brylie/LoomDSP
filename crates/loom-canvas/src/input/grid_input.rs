@@ -134,7 +134,9 @@ impl CanvasModel<'_> {
     /// gesture, where the value shows instead, or while a pop-up has the
     /// keys.
     pub(super) fn sync_grid_hint(&self, state: &mut CanvasInput, out: &mut Reaction) {
-        let idle = matches!(state.interaction, Interaction::Idle) && !state.focus.has_overlay();
+        let idle = self.focus_policy.interactive
+            && matches!(state.interaction, Interaction::Idle)
+            && !state.focus.has_overlay();
         let hint = match state.hover {
             Some(Hit::Grid {
                 module,
@@ -296,8 +298,16 @@ impl CanvasModel<'_> {
                 moving: true,
             });
         };
+        // A step the drag reached may be past the lane's end now, if its
+        // length moved during the drag: the run never goes past the cells
+        // the lane draws.
+        let drawn = data.lanes.get(lane).map_or(0, Vec::len).min(usize::from(view.across));
+        let Some(end) = drawn.checked_sub(1) else {
+            return;
+        };
         match drag {
             GridDrag::Paint { on, last } => {
+                *last = (*last).min(end);
                 if let Some(now) = view.step_along(origin, data, lane, world.x)
                     && now != *last
                 {
@@ -328,6 +338,7 @@ impl CanvasModel<'_> {
                 }
             }
             GridDrag::Draw { last } => {
+                last.0 = last.0.min(end);
                 let Some(now) = view.step_along(origin, data, lane, world.x) else {
                     return;
                 };

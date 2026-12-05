@@ -148,7 +148,7 @@ impl CanvasModel<'_> {
             // a cell gives what it holds; the gap with a lane's length mark
             // gives the length; elsewhere the grid has its own text. A port
             // label painted over it hovers as the port.
-            Some(Hit::Grid { module, widget, cell }) => state.cursor.and_then(|world| {
+            Some(Hit::Grid { module, widget, .. }) => state.cursor.and_then(|world| {
                 let label = tile_text::port_label_at(self.scene, self.style, world).map(HoverTarget::Port);
                 let tile = self.scene.module(module);
                 let name = tile.and_then(|m| {
@@ -157,10 +157,15 @@ impl CanvasModel<'_> {
                     };
                     view.name_at(m.widget_bounds(widget)?.position(), world)
                 });
+                let parts = self.grid_parts(module, widget);
                 let mark = || {
-                    let (view, origin, data) = self.grid_parts(module, widget)?;
+                    let (view, origin, data) = parts?;
                     view.mark_at(origin, data, world)
                 };
+                // The hit was found before the lane's length may have
+                // moved, so the cell is found again in what the grid draws
+                // now: a cell past the new end is the length mark's gap.
+                let cell = parts.and_then(|(view, origin, data)| view.cell_at(origin, data, world));
                 let part = match cell {
                     Some((lane, step)) => Some(HoverTarget::Cell(module, widget, lane, step)),
                     None => name

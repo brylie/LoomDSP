@@ -277,12 +277,29 @@ impl App {
         let data = node.and_then(|node| node.data(slot)).cloned();
         let name = node.map(|node| node.descriptor.data[slot].name);
         let raw = node.zip(name).and_then(|(node, name)| node.raw_data.get(name).cloned());
-        self.session.grid.start = data.map(|data| Start {
-            module,
-            slot,
-            data,
-            raw,
-        });
+        // A press that joins a click whose pattern still waits finds that
+        // pattern, which the cells show, so Escape brings back the click:
+        // the slot differs from it, so it is sent again.
+        let waiting = self
+            .session
+            .grid
+            .unsent
+            .as_ref()
+            .filter(|unsent| (unsent.module, unsent.slot) == (module, slot));
+        self.session.grid.start = match waiting {
+            Some(unsent) => Some(Start {
+                module,
+                slot,
+                data: unsent.value.clone(),
+                raw: unsent.raw.clone(),
+            }),
+            None => data.map(|data| Start {
+                module,
+                slot,
+                data,
+                raw,
+            }),
+        };
     }
 
     /// An edit of a step grid's pattern. One made while the pointer moves
