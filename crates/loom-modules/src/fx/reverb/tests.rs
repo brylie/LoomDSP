@@ -191,29 +191,51 @@ fn the_network_holds_no_dc() {
     }
 }
 
-/// A size change glides each line with a 200 ms time constant: after 200 ms
-/// a line has 1/e of the way left, within 1%, and once settled it sits
-/// exactly on its prime (rule 13).
+/// A size change glides each line through two one-poles in series, each
+/// of 140 ms (rule 13):
+/// - it starts from rest: on the first frame of Size 0 to 100% in Hall, no
+///   read moves by more than 0.001 samples, so the pitch never steps;
+/// - its fastest read speed is the critically damped peak, the distance
+///   over e × τ, within 1%: about 0.24 samples a sample for the longest
+///   line;
+/// - after 140 ms, (1 + 1) / e of the way is left, within 1%;
+/// - once settled, each line sits exactly on its prime.
 #[test]
-fn size_glides_with_a_200_ms_time_constant() {
+fn size_glides_critically_damped() {
     let mut reverb = reverb_at(RATE, &[(Reverb::SIZE, 0.0)]);
     let silence = vec![0.0; 64];
     play(&mut reverb, &silence, &silence);
     let from = reverb.state.lines_now;
     reverb.set_param(Reverb::SIZE, 100.0);
-    let glide = vec![0.0; (0.2 * RATE) as usize];
-    play(&mut reverb, &glide, &glide);
+    let tau = (GLIDE_SECONDS * f64::from(RATE)) as usize;
+    let mut speeds = vec![[0.0f64; LINES]];
+    let mut last = from;
+    let glide = vec![0.0; tau];
+    play_with(&mut reverb, &glide, &glide, 1, |reverb| {
+        let now = reverb.state.lines_now;
+        speeds.push(core::array::from_fn(|line| (now[line] - last[line]).abs()));
+        last = now;
+    });
     let to = reverb.state.line_targets;
     for line in 0..LINES {
+        let first = speeds[1][line];
+        assert!(first < 0.001, "line {line}: {first} samples on the first frame");
+        let fastest = speeds.iter().map(|speed| speed[line]).fold(0.0, f64::max);
+        let peak = (to[line] - from[line]).abs() / (core::f64::consts::E * tau as f64);
+        assert!(
+            (fastest / peak - 1.0).abs() < 0.01,
+            "line {line}: fastest {fastest}, peak {peak}"
+        );
         let left = (to[line] - reverb.state.lines_now[line]) / (to[line] - from[line]);
         assert!(
-            (left - (-1.0f64).exp()).abs() < 0.01,
+            (left - 2.0 * (-1.0f64).exp()).abs() < 0.01,
             "line {line}: {left} of the way left"
         );
     }
     let settle = vec![0.0; (10.0 * RATE) as usize];
     play(&mut reverb, &settle, &settle);
     assert_eq!(reverb.state.lines_now, reverb.state.line_targets);
+    assert_eq!(reverb.state.lines_mid, reverb.state.line_targets);
 }
 
 /// At rest nothing glides, and the absorption is not worked out again: the
@@ -240,40 +262,119 @@ fn above_8_khz(signal: &[f32]) -> Vec<f32> {
         .collect()
 }
 
+/// The 220 Hz sine at 0.5 the mode-change tests play, on both sides.
+fn sine_220(frames: usize) -> Vec<f32> {
+    (0..frames)
+        .map(|n| 0.5 * (n as f32 * 220.0 / RATE * core::f32::consts::TAU).sin())
+        .collect()
+}
+
+/// `input` on both sides through a Reverb at mix 1 that starts in `mode`
+/// and changes to each `(frame, mode)` in turn.
+fn play_changes(mode: f32, input: &[f32], changes: &[(usize, f32)]) -> [Vec<f32>; 2] {
+    let mut reverb = reverb_at(RATE, &[(Reverb::MODE, mode), (Reverb::MIX, 1.0)]);
+    let mut out = [Vec::new(), Vec::new()];
+    let mut start = 0;
+    for &(frame, next) in changes.iter().chain(&[(input.len(), mode)]) {
+        let part = play(&mut reverb, &input[start..frame], &input[start..frame]);
+        for (side, played) in out.iter_mut().zip(part) {
+            side.extend(played);
+        }
+        reverb.set_param(Reverb::MODE, next);
+        start = frame;
+    }
+    out
+}
+
+/// The largest absolute value in `signal`.
+fn peak(signal: &[f32]) -> f32 {
+    signal.iter().fold(0.0f32, |p, x| p.max(x.abs()))
+}
+
+/// The ceiling above 8 kHz that a mode change stays below: -60 dBFS.
+const CLICK_CEILING: f32 = 1e-3;
+
 /// A mode change glides the lengths to the new mode's and crossfades the
 /// early taps over 50 ms, so it adds no click (rule 14). A click is broad,
 /// so it shows above 8 kHz, where the 220 Hz sine and its reverb have almost
 /// nothing, even while the glide bends their pitch and level. There the
 /// change stays below -60 dBFS, where a step of 0.01 in the held output
-/// would pass it several times over. What does reach the band is the bend
-/// in the output's slope where the one-pole glide starts at its fastest,
-/// about -70 dBFS from Hall, the mode with the longest lines.
+/// would pass it several times over. The glide starts from rest, so the
+/// output's slope never bends at once either.
 #[test]
 fn a_mode_change_does_not_click() {
-    let frames = (3.0 * RATE) as usize;
-    let half = frames / 2;
-    let input: Vec<f32> = (0..frames)
-        .map(|n| 0.5 * (n as f32 * 220.0 / RATE * core::f32::consts::TAU).sin())
-        .collect();
-    let peak = |signal: &[f32]| signal.iter().fold(0.0f32, |p, x| p.max(x.abs()));
+    let input = sine_220((3.0 * RATE) as usize);
+    let half = input.len() / 2;
     let window = half - 4800..half + (0.5 * RATE) as usize;
-    let ceiling = 1e-3;
 
-    let mut stepped = play(&mut reverb_at(RATE, &[(Reverb::MIX, 1.0)]), &input, &input)[0].clone();
+    let mut stepped = play_changes(1.0, &input, &[])[0].clone();
     stepped[half..].iter_mut().for_each(|x| *x += 0.01);
     let step = peak(&above_8_khz(&stepped)[window.clone()]);
-    assert!(step > 3.0 * ceiling, "a step of 0.01 shows only {step} above 8 kHz");
+    assert!(
+        step > 3.0 * CLICK_CEILING,
+        "a step of 0.01 shows only {step} above 8 kHz"
+    );
 
     for (from, to) in [(1.0, 0.0), (0.0, 2.0), (2.0, 1.0), (1.0, 2.0), (2.0, 0.0), (0.0, 1.0)] {
-        let mut changing = reverb_at(RATE, &[(Reverb::MODE, from), (Reverb::MIX, 1.0)]);
-        let mut out = play(&mut changing, &input[..half], &input[..half]);
-        changing.set_param(Reverb::MODE, to);
-        let second = play(&mut changing, &input[half..], &input[half..]);
-        for (side, signal) in out.iter_mut().enumerate() {
-            signal.extend_from_slice(&second[side]);
+        for (side, signal) in play_changes(from, &input, &[(half, to)]).iter().enumerate() {
             let change = peak(&above_8_khz(signal)[window.clone()]);
-            assert!(change < ceiling, "{from} to {to}, side {side}: {change} above 8 kHz");
+            assert!(
+                change < CLICK_CEILING,
+                "{from} to {to}, side {side}: {change} above 8 kHz"
+            );
         }
+    }
+}
+
+/// A change back while the early taps' blend runs turns the blend round
+/// from where it is, and the lengths turn round from where they are, so
+/// Hall to Room and back to Hall 20 ms later stays below the click ceiling
+/// (rule 14).
+#[test]
+fn a_change_back_mid_blend_does_not_click() {
+    let input = sine_220((3.0 * RATE) as usize);
+    let half = input.len() / 2;
+    let back = half + (0.02 * RATE) as usize;
+    let window = half - 4800..half + (0.5 * RATE) as usize;
+    for (side, signal) in play_changes(1.0, &input, &[(half, 0.0), (back, 1.0)])
+        .iter()
+        .enumerate()
+    {
+        let change = peak(&above_8_khz(signal)[window.clone()]);
+        assert!(change < CLICK_CEILING, "side {side}: {change} above 8 kHz");
+    }
+}
+
+/// A change to a third mode while the blend runs keeps the taps with the
+/// larger share and drops the others at once (rule 14). Room to Hall, then
+/// Plate 10 ms later, drops Hall's taps at their share then,
+/// `(1 - cos(π × 480 / 2400)) / 2`, about 0.095. The output can step by at
+/// most that share of Hall's early part: 0.5 times the sum of Hall's tap
+/// levels at size 70%, times 1.25, the most a read rises above its points
+/// (rule 16), times the sine's 0.5. The bound adds the sine's own largest
+/// step, raised a third for the pitch the lengths bend while they glide.
+#[test]
+fn a_third_mode_mid_blend_steps_by_at_most_the_dropped_share() {
+    let input = sine_220((3.0 * RATE) as usize);
+    let half = input.len() / 2;
+    let third = half + (0.01 * RATE) as usize;
+    let step = |signal: &[f32]| signal.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0f32, f32::max);
+    let into_blend = third - half;
+    let dropped =
+        0.5 - 0.5 * (core::f64::consts::PI * into_blend as f64 / (EARLY_FADE_SECONDS * f64::from(RATE))).cos();
+    let scale = 0.25 + 0.75 * 0.7;
+    let early_most = |side: usize| {
+        let taps = *reverb_at(RATE, &[]).state.reflections[1][side].taps();
+        let levels: f32 = (0..taps.count()).map(|i| tap_level(taps.seconds(i) * scale)).sum();
+        EARLY_LEVEL * levels * 1.25 * 0.5
+    };
+    let held = play_changes(0.0, &input, &[]);
+    let changed = play_changes(0.0, &input, &[(half, 1.0), (third, 2.0)]);
+    for side in 0..2 {
+        let own = step(&held[side][half - 4800..half]);
+        let bound = own * 4.0 / 3.0 + dropped as f32 * early_most(side);
+        let worst = step(&changed[side][third - 4800..third + 4800]);
+        assert!(worst <= bound, "side {side}: a step of {worst} against {bound}");
     }
 }
 

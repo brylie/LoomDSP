@@ -139,6 +139,22 @@ fn the_tail_at_250_hz_falls_in_the_decay() {
     }
 }
 
+/// Hall at decay 2.8 s with the default modulation, 25%, still falls 60 dB
+/// at 250 Hz in the decay within 10%: the moving lengths leave the decay
+/// alone (rule 12).
+#[test]
+fn modulation_leaves_the_decay_alone() {
+    let render = impulse_response(1.0, 2.8, &[("modulation", 25.0)]);
+    for side_index in 0..2 {
+        let low = band(side(&render, side_index), 250.0, 1.0);
+        let measured = decay_time(&low, deepest(2.8));
+        assert!(
+            (measured / 2.8 - 1.0).abs() < 0.1,
+            "side {side_index}: {measured} s at 250 Hz"
+        );
+    }
+}
+
 /// The decay of `mode` at `hz` with `changes` set: a sine at `hz` played
 /// for 1.5 s and faded out over 50 ms, so only the network's modes near `hz`
 /// ring on, then the tail in the third of an octave around `hz`, from 100 ms
@@ -190,10 +206,12 @@ fn full_damping_makes_highs_fade_ten_times_faster() {
     }
 }
 
-/// Full-scale stereo noise for 60 s at decay 60 s and output +24 dB, in every
-/// mode, with Size held and with Size swept by a 0.5 Hz sine from 0 to 100%:
-/// every output sample is finite and within rule 16's bound for its mode.
-/// After the input stops, the tail falls 60 dB within the decay plus 10%.
+/// Full-scale stereo noise for 60 s at decay 60 s, output +24 dB, and mix 1,
+/// in every mode, with Size held and with Size swept by a 0.5 Hz sine from 0
+/// to 100%: every output sample is finite and within rule 16's bound for its
+/// mode. After the input stops, the tail falls 60 dB within the decay plus
+/// 10%, by the slope of its energy decay curve from 1 s after the stop, once
+/// the soft limit has let go of the lines.
 #[test]
 fn the_output_is_bounded_and_the_tail_falls_at_the_longest_decay() {
     let (playing, falling) = (60.0, 66.0);
@@ -208,6 +226,7 @@ fn the_output_is_bounded_and_the_tail_falls_at_the_longest_decay() {
                 .param("mode", mode)
                 .param("decay", 60.0)
                 .param("output", 24.0)
+                .param("mix", 1.0)
                 .stereo_input("in", [stopping(1), stopping(2)]);
             if swept {
                 for step in 0..(playing * 100.0) as usize {
@@ -217,8 +236,8 @@ fn the_output_is_bounded_and_the_tail_falls_at_the_longest_decay() {
                 }
             }
             let render = harness.render();
-            let theta = 0.25 * core::f32::consts::FRAC_PI_2;
-            let bound = 10f32.powf(24.0 / 20.0) * (theta.cos() + LARGEST_WET[mode as usize] * theta.sin());
+            // At mix 1 the dry part is gone: cos(π/2) is 0 in f32 to 4e-8.
+            let bound = 10f32.powf(24.0 / 20.0) * (4e-8 + LARGEST_WET[mode as usize]);
             for side_index in 0..2 {
                 let signal = side(&render, side_index);
                 for (frame, &x) in signal.iter().enumerate() {
@@ -227,14 +246,10 @@ fn the_output_is_bounded_and_the_tail_falls_at_the_longest_decay() {
                         "{name}, swept {swept}, side {side_index}, frame {frame}: {x} against {bound}"
                     );
                 }
-                let window = (0.1 * RATE) as usize;
-                let before = rms(&signal[stop - window..stop]);
-                let at = stop + (1.1 * 60.0 * f64::from(RATE)) as usize;
-                let after = rms(&signal[at - window..at]);
-                let fallen = 20.0 * (after / before).log10();
+                let measured = decay_time(&signal[stop + RATE as usize..], -35.0);
                 assert!(
-                    fallen < -60.0,
-                    "{name}, swept {swept}, side {side_index}: fell {fallen} dB in 66 s"
+                    measured < 66.0,
+                    "{name}, swept {swept}, side {side_index}: the tail falls 60 dB in {measured} s"
                 );
             }
         }

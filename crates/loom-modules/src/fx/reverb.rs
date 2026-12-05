@@ -82,9 +82,11 @@ const RIGHT_SEED: u32 = 0x9E37_79B9;
 const RIGHT_LONGER: f64 = 1.07;
 /// The longest pre-delay, in seconds.
 const MOST_PREDELAY: f32 = 0.25;
-/// The time constant of the length, size, and mode glides, in seconds
-/// (rules 13 and 14).
-const GLIDE_SECONDS: f64 = 0.2;
+/// The time constant of each of the two one-poles in series that glide the
+/// lengths on a size or mode change, in seconds (rules 13 and 14). Two in
+/// series start from rest, so the pitch never steps, and settle to within 1%
+/// in about 0.93 s, as one pole of 200 ms does.
+const GLIDE_SECONDS: f64 = 0.14;
 /// A gliding length closer than this to its target, in samples, snaps to it
 /// (rule 13).
 const SNAP: f64 = 1e-6;
@@ -277,15 +279,20 @@ struct State {
     /// Each line's prime target and gliding length, in samples.
     line_targets: [f64; LINES],
     lines_now: [f64; LINES],
+    /// The first of the two one-poles each gliding value runs through.
+    lines_mid: [f64; LINES],
     /// Each side's input all-pass targets and gliding lengths, in samples.
     diffuser_targets: [[f64; STAGES]; 2],
     diffusers_now: [[f64; STAGES]; 2],
+    diffusers_mid: [[f64; STAGES]; 2],
     /// The early taps' scale, `0.25 + 0.75 × size`, and where it has got to.
     scale_target: f64,
     scale_now: f64,
+    scale_mid: f64,
     /// The mode's modulation peak, in seconds, and where it has got to.
     depth_target: f64,
     depth_now: f64,
+    depth_mid: f64,
     /// Each mode's early reflections, for each side, at the scale now.
     reflections: [[EarlyReflections; 2]; 3],
     /// What the network reads and how it filters.
@@ -309,7 +316,7 @@ struct State {
 /// Runtime state for `loom.fx.reverb`.
 pub(crate) struct Reverb {
     rate: f64,
-    /// The one-pole coefficient of a 200 ms time constant.
+    /// The coefficient of each of the glide's two one-poles.
     glide: f64,
     /// The early reflections' crossfade, in frames.
     early_frames: u32,
@@ -388,12 +395,16 @@ impl Reverb {
                 size: f32::NAN,
                 line_targets: [2.0; LINES],
                 lines_now: [2.0; LINES],
+                lines_mid: [2.0; LINES],
                 diffuser_targets: [[2.0; STAGES]; 2],
                 diffusers_now: [[2.0; STAGES]; 2],
+                diffusers_mid: [[2.0; STAGES]; 2],
                 scale_target: 1.0,
                 scale_now: 1.0,
+                scale_mid: 1.0,
                 depth_target: 0.0,
                 depth_now: 0.0,
+                depth_mid: 0.0,
                 reflections,
                 settings: Settings::new(),
                 last_decay: f32::NAN,
@@ -449,33 +460,42 @@ impl Reverb {
         state.depth_target = shape.depth;
     }
 
-    /// Moves every glide one frame toward its target, or onto it when
-    /// settling. True when a length or the taps' scale moved.
+    /// Moves every glide one frame toward its target, through two one-poles
+    /// in series, or onto it when settling. True when a length or the taps'
+    /// scale moved.
     fn glide(&mut self) -> bool {
         let state = &mut self.state;
         let keep = if state.settle { 0.0 } else { self.glide };
-        let step = |now: &mut f64, target: f64| {
-            if *now == target {
+        let step = |mid: &mut f64, now: &mut f64, target: f64| {
+            if *now == target && *mid == target {
                 return false;
             }
-            *now = target + (*now - target) * keep;
-            if (*now - target).abs() < SNAP {
+            *mid = target + (*mid - target) * keep;
+            *now = *mid + (*now - *mid) * keep;
+            if (*now - target).abs() < SNAP && (*mid - target).abs() < SNAP {
+                *mid = target;
                 *now = target;
             }
             true
         };
         let mut moved = false;
-        for (now, &target) in state.lines_now.iter_mut().zip(&state.line_targets) {
-            moved |= step(now, target);
+        for ((mid, now), &target) in state
+            .lines_mid
+            .iter_mut()
+            .zip(&mut state.lines_now)
+            .zip(&state.line_targets)
+        {
+            moved |= step(mid, now, target);
         }
-        for (nows, targets) in state.diffusers_now.iter_mut().zip(&state.diffuser_targets) {
-            for (now, &target) in nows.iter_mut().zip(targets) {
-                moved |= step(now, target);
+        let diffusers = state.diffusers_mid.iter_mut().zip(&mut state.diffusers_now);
+        for ((mids, nows), targets) in diffusers.zip(&state.diffuser_targets) {
+            for ((mid, now), &target) in mids.iter_mut().zip(nows).zip(targets) {
+                moved |= step(mid, now, target);
             }
         }
-        moved |= step(&mut state.scale_now, state.scale_target);
+        moved |= step(&mut state.scale_mid, &mut state.scale_now, state.scale_target);
         // The depth is no length: it changes no filter and no tap.
-        step(&mut state.depth_now, state.depth_target);
+        step(&mut state.depth_mid, &mut state.depth_now, state.depth_target);
         moved
     }
 
@@ -620,7 +640,7 @@ impl Module for Reverb {
                 let taps = match blend {
                     Some((from, share)) => {
                         let old = state.reflections[from as usize][side].read(line, after);
-                        old + share * (taps - old)
+                        (1.0 - share) * old + share * taps
                     }
                     None => taps,
                 };

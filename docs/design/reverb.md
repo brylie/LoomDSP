@@ -47,7 +47,7 @@ One reverb module (`MT-FX-01`) with six characters: a room, a hall, a plate, a c
 | Parameter | Label | Range | Default | Mapping and notes | Shown in |
 |---|---|---|---|---|---|
 | `mode` | Mode | the six modes above | Hall | Choice | All |
-| `size` | Size | 0 to 100% | 70% | Linear. Not smoothed as a value, as the Delay's Time is not: the lengths it sets glide, with a 200 ms time constant ([rule 13](#changes-while-it-plays)) | All |
+| `size` | Size | 0 to 100% | 70% | Linear. Not smoothed as a value, as the Delay's Time is not: the lengths it sets glide ([rule 13](#changes-while-it-plays)) | All |
 | `decay` | Decay | 0.1 to 60 s | 2.8 s | Logarithmic, smoothed 50 ms on its 0 to 1 position, the curve the engine glides on ([modulation, rule 9](modulation.md#rules)). The time for the tail to fall 60 dB at low frequencies | All |
 | `predelay` | Pre-delay | 0 to 250 ms | 20 ms | Linear, smoothed 50 ms, read between samples. Exempt by name from `parameters_in_hz_and_seconds_are_logarithmic`, as Gate Shaper's delay is: it starts at 0, and a logarithmic range needs a minimum above 0 | All |
 | `diffusion` | Diffusion | 0 to 100% | 70% | Linear, smoothed 10 ms | All but Spring |
@@ -149,16 +149,17 @@ For each side:
 
 ### Changes while it plays
 
-13. **Size glides.** The line lengths, Cloud's in-line all-pass lengths, and the reflection times follow `size` through a one-pole smoother with a 200 ms time constant, and the pitch bends a little while they move.
+13. **Size glides.** The line lengths, Cloud's in-line all-pass lengths, and the reflection times follow `size` through two one-pole smoothers in series, each with a 140 ms time constant: a critically damped glide that settles within 1% in about 0.93 s. The pitch bends a little while they move, smoothly, from no bend at the start of the move.
+    - *Why two in series:* one one-pole moves fastest on its first frame, so its bend starts as a step, which a sine shows as a kink in its slope. Two in series start from rest, and the fastest step is `ΔL / (e × 0.14 s × f_s)` samples a sample, a third of the way in.
     - The smoother moves the length itself, read between samples. The rounding to a prime applies to the target only, never to each frame, so a gliding length passes smoothly through the numbers between primes.
     - A length snaps to its target once it is within 10⁻⁶ samples. The absorption filters are worked out again only while a value they use moves, from the gliding length without its modulation, so a settled network spends nothing on them.
     - The input all-passes do not follow size: their lengths are the mode's character (rule 9). They glide between modes (rule 14).
     - `size` itself is not smoothed, so `param_glide` reports no glide for it, as for the Delay's Time.
     - *Why:* a jump would click, and a short bend is the expected sound of a turned size knob.
 14. **A mode change among the network's modes glides too.**
-    - The line lengths, the input all-pass lengths, the filters, and the modulation depth move to the new mode's values with the same 200 ms time constant as size.
+    - The line lengths, the input all-pass lengths, the filters, and the modulation depth move to the new mode's values through the same glide as size (rule 13).
     - **The parts that come and go are stages:** the early reflections and Cloud's in-line all-passes. Each runs on a share s that moves from 0 to 1, or back, with a raised cosine over 50 ms.
-    - **The blend law is the Delay's** ([delay, rule 28](delay-effect.md#mode-changes-seeds-and-state)): a stage takes √s on its input and √s on its output, so a linear stage passes s in all. Cloud's in-line all-pass A then acts as `(1 - s) + s × A`, whose gain is at most 1, so rule 16's bound holds through the blend. The early reflections are reads of the pre-delay line with no memory of their own, so the old and new taps blend as `s × new + (1 - s) × old`.
+    - **The blend law is the Delay's** ([delay, rule 28](delay-effect.md#mode-changes-seeds-and-state)): a stage takes √s on its input and √s on its output, so a linear stage passes s in all. Cloud's in-line all-pass A then acts as `(1 - s) + s × A`, whose gain is at most 1, so rule 16's bound holds through the blend. The early reflections are reads of the pre-delay line with no memory of their own, so the old and new taps blend as `(1 - s) × old + s × new`.
     - **A stage that comes in is reset first.** A change back during a blend runs the same blend back from where it is, with no step and no reset. A change to a third mode keeps the stage with the larger share, as the Delay does. A stage is reset again only once its share has reached 0.
     - So the tail plays on through the change.
     - Changing to or from Spring fades the old structure's output out over 50 ms, and the new one starts empty. *Why:* running both structures at once during a change would double the cost.
@@ -258,8 +259,8 @@ For each side:
 
 - [x] Registers as `loom.fx.reverb` in `ALL`, passes `panels_follow_the_spec`, `parameters_in_hz_and_seconds_are_logarithmic` (with `predelay` named in its exemptions), and the named-choice test, and builds for `wasm32-unknown-unknown`. (test)
 - [x] The matrix is orthogonal: `QᵀQ = I` within 1e-6. The two output rows are orthogonal. (unit test)
-- [ ] Decay: for each B4 mode at decays of 0.5, 2.8, and 20 s, with modulation 0, and Cloud also at diffusion 100%, whose in-line all-passes lengthen each pass, the impulse response's energy decay, measured in the octave band at 250 Hz, falls 60 dB in the decay time within 10%. Cloud's worst case is pinned: 0.5 s, diffusion 100%, size 100%, at 44.1 kHz. (unit test)
-- [ ] Damping: at damping 100%, size 70%, decay 2.8 s, and modulation 0, every B4 mode, measured in third-octave bands: the decay at 5 kHz is a tenth of the decay at 250 Hz within 15%, and the decay at 250 Hz is within 10% of 2.8 s. (unit test)
+- [ ] Decay: for each B4 mode at decays of 0.5, 2.8, and 20 s, with modulation 0, and Cloud also at diffusion 100%, whose in-line all-passes lengthen each pass, the impulse response's energy decay, measured in the octave band at 250 Hz, falls 60 dB in the decay time within 10%. Hall at 2.8 s with modulation 25% does too, so the moving lengths do not change the decay. Cloud's worst case is pinned: 0.5 s, diffusion 100%, size 100%, at 44.1 kHz. (unit test)
+- [ ] Damping: at damping 100%, size 70%, decay 2.8 s, and modulation 0, every B4 mode, measured from a tone burst at the band's centre, in a third-octave band, because an impulse also rings the slower frequencies beside the band, which outlast it: the decay at 5 kHz is a tenth of the decay at 250 Hz within 15%, and the decay at 250 Hz is within 10% of 2.8 s. (unit test)
 - [x] Absorption: over the grid of rule 11, the filter's gain is below 1 at every frequency, its 250 Hz decay is within 1% of `decay`, its 5 kHz decay within 5% of the target where f_c is not held, and f_c is never below 1 kHz. (unit test)
 - [ ] Headroom: full-scale stereo noise at size 70% and decay 2.8 s, every B4 mode: no line holds a sample above 0.5, half the knee, so the limit never bends. (unit test)
 - [ ] Bounded: full-scale stereo noise for 60 s at decay 60 s and output +24 dB, every mode: every output sample is finite and within rule 16's bound for its mode, and no line holds a sample larger than 2. The same with `size` swept by a 0.5 Hz sine from 0 to 100% throughout. After the input stops, the tail falls 60 dB within the decay plus 10%, and in Shimmer within twice the decay. (unit test)
