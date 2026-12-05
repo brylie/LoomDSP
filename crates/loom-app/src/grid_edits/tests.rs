@@ -818,7 +818,7 @@ fn set_value_types_a_cell_s_value_as_one_step() {
             module.parse().unwrap(),
             name
         ),
-        Ok(crate::targets::Part::Display(1, GRID)),
+        Ok(crate::targets::Part::Data(1, GRID)),
         "its target is a name that finds the grid again: {}",
         shown.target
     );

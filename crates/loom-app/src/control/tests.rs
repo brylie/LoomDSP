@@ -1644,6 +1644,24 @@ fn pointer_of(ui: &mut crate::ui_test::Ui) -> Value {
     run_ui(ui, r#"{"cmd": "snapshot"}"#).unwrap()["snapshot"]["pointer"].clone()
 }
 
+/// A script hovers a step grid by its slot's name, and the snapshot names
+/// what is under the pointer with a name that finds the grid again: the
+/// Rows grid's slot is `length`, as its knob's parameter is, so it is
+/// `data:length` (control-channel.md, rule 10).
+#[test]
+fn a_script_hovers_a_step_grid_by_its_slot() {
+    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "test.sequence@1")])"#;
+    let mut ui = crate::ui_test::Ui::with_app(crate::tests::app_with_text(text));
+    ui.app_mut().pointer = crate::pointer::Pointer::new(true);
+    ui.centre_on(1);
+    ui.zoom_canvas(1.0);
+    run_ui(&mut ui, r#"{"cmd": "hover", "target": "1:data:length"}"#).unwrap();
+    assert_eq!(
+        pointer_of(&mut ui)["hover"],
+        json!({"kind": "display", "target": "1:data:length"})
+    );
+}
+
 /// #251: hover an output, pin its badge, press Escape. The snapshot
 /// shows each step, and the reply gives the pointer position.
 #[test]
@@ -2186,7 +2204,7 @@ fn pointer_commands_refuse_what_they_cannot_aim_at() {
     assert!(error.contains("not in the window yet"), "{error}");
     let error = run_ui(&mut ui, r#"{"cmd": "hover", "target": "4:nonsense"}"#).unwrap_err();
     assert!(
-        error.contains("no control, port, light, or meter `nonsense`"),
+        error.contains("no control, port, light, meter, or data widget `nonsense`"),
         "{error}"
     );
     let error = run_ui(&mut ui, r#"{"cmd": "hover", "target": "3:badge:out"}"#).unwrap_err();

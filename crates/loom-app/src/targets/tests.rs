@@ -50,7 +50,7 @@ fn names_find_parameters_ports_then_lights_and_meters() {
 
     let error = find(graph, h, env, "nonsense").unwrap_err();
     assert!(
-        error.contains("no control, port, light, or meter `nonsense`"),
+        error.contains("no control, port, light, meter, or data widget `nonsense`"),
         "{error}"
     );
     let error = find(graph, h, env, "display:attack").unwrap_err();
@@ -87,6 +87,8 @@ fn every_part_of_every_module_round_trips_through_its_name() {
         for (index, widget) in descriptor.panel.widgets.iter().enumerate() {
             parts.push(if widget.is_control() {
                 Part::Control(id, index)
+            } else if widget.data_slot().is_some() {
+                Part::Data(id, index)
             } else {
                 Part::Display(id, index)
             });
@@ -111,6 +113,42 @@ fn every_part_of_every_module_round_trips_through_its_name() {
             assert_eq!(find(graph, h, id, rest), Ok(part), "{}: {text}", descriptor.id);
         }
     }
+}
+
+/// A data widget is found by its slot's name, after everything else, and
+/// `data:` finds a data widget only. `test.sequence`'s Rows slot is named
+/// `length`, as its parameter is, so it takes `data:`; its `pattern` slot's
+/// name is its own. Every widget's name finds it again.
+#[test]
+fn a_data_widget_shares_its_name_and_round_trips() {
+    let mut app = crate::App::new(crate::tests::app_args());
+    let seq = app.session.controller.add_module("test.sequence").unwrap().0;
+    let graph = app.session.controller.graph();
+    let h = &app.session.hierarchy;
+    let widgets = loom_modules::test_modules::SEQUENCE.panel.widgets;
+    let grid = |slot: &str| widgets.iter().position(|w| w.data_slot() == Some(slot)).unwrap();
+    let rows = Part::Data(seq, grid("length"));
+    assert!(
+        matches!(find(graph, h, seq, "length"), Ok(Part::Control(..))),
+        "the parameter comes first"
+    );
+    assert_eq!(find(graph, h, seq, "data:length"), Ok(rows));
+    assert_eq!(name(graph, h, rows), Some(format!("{seq}:data:length")));
+    let pattern = Part::Data(seq, grid("pattern"));
+    assert_eq!(find(graph, h, seq, "pattern"), Ok(pattern), "a name of its own");
+    assert_eq!(name(graph, h, pattern), Some(format!("{seq}:pattern")));
+    for (index, widget) in widgets.iter().enumerate() {
+        let part = if widget.is_control() {
+            Part::Control(seq, index)
+        } else {
+            Part::Data(seq, index)
+        };
+        let text = name(graph, h, part).expect("a name");
+        let (_, rest) = text.split_once(':').unwrap();
+        assert_eq!(find(graph, h, seq, rest), Ok(part), "{text}");
+    }
+    let error = find(graph, h, seq, "data:position").unwrap_err();
+    assert!(error.contains("no data widget `position`"), "{error}");
 }
 
 /// The prefixes, and what the lookup refuses.

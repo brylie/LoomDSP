@@ -200,6 +200,34 @@ pub fn widget_name(graph: &Graph, hierarchy: &Hierarchy, tile: u32, widget: usiz
     }
 }
 
+/// The name of the data slot that widget `widget` of tile `tile` shows,
+/// such as a step grid's pattern slot: on a module tile or a slot's tile,
+/// whose part draws it. A sub-patch tile exposes no data slot, so it has
+/// none.
+pub fn data_slot_name(graph: &Graph, hierarchy: &Hierarchy, tile: u32, widget: usize) -> Option<&'static str> {
+    let tile = part_tile(hierarchy, tile);
+    graph
+        .node(ModuleId(tile))?
+        .descriptor
+        .panel
+        .widgets
+        .get(widget)?
+        .data_slot()
+}
+
+/// The widget index of the data widget that shows the slot `name` on tile
+/// `tile`, as [`data_slot_name`] finds it.
+pub fn find_data(graph: &Graph, hierarchy: &Hierarchy, tile: u32, name: &str) -> Option<usize> {
+    let tile = part_tile(hierarchy, tile);
+    graph
+        .node(ModuleId(tile))?
+        .descriptor
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.data_slot() == Some(name))
+}
+
 /// The exposed item widget `widget` of the sub-patch tile `instance` shows.
 fn widget_item(hierarchy: &Hierarchy, instance: ModuleId, widget: usize) -> Option<&Exposed> {
     hierarchy.exposed_item(instance, item_of(hierarchy, instance, WidgetIndex(widget))?)

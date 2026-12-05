@@ -619,7 +619,7 @@ fn pick_up(controller: &mut Controller, target: &Named) -> Result<(PortRef, bool
     }
 }
 
-/// The world point of a named control, port, light, or meter's centre,
+/// The world point of a named control, port, light, meter, or data widget's centre,
 /// looked up in the order of rule 10 (`crate::targets`).
 /// The world point `pointer` names: itself, or the centre of what a
 /// MODULE:NAME finds. For `--center` on a measured run as on an image.
