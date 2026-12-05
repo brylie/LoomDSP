@@ -7,9 +7,40 @@ impl CanvasModel<'_> {
     /// text). It asks for a frame only when the text appears or hides, so
     /// it never draws while nothing changes. When waiting text is due is
     /// reported by [`CanvasInput::next_deadline`].
-    pub(super) fn sync_hover_text(&self, state: &mut CanvasInput, now: Instant, out: &mut Reaction) {
-        let target = self.hover_target(state);
+    ///
+    /// Shown text stays while the pointer moves onto it: while the pointer
+    /// is on its box, on its target, or on the strip between them, it is
+    /// kept through every event, a redraw too, by the runtime's rule for
+    /// panels (ui-layer.md, section 5, rule 11; WCAG 2.2, SC 1.4.13). A Tab
+    /// press still shows the focused control's text, since the latest input
+    /// wins. `pointer`, in the host's logical pixels, is the event's;
+    /// `bounds` is the canvas's place.
+    pub(super) fn sync_hover_text(
+        &self,
+        state: &mut CanvasInput,
+        pointer: Option<Point>,
+        bounds: Rect,
+        now: Instant,
+        out: &mut Reaction,
+    ) {
+        let choice = self.hover_choice(state);
+        let target = choice.map(|(target, _)| target);
+        let tabbed = state.focus_first && choice.is_some_and(|(_, from_pointer)| !from_pointer);
+        let kept = !tabbed
+            && self.is_idle(state)
+            && state.hover_text.shown().is_some_and(|shown| {
+                target != Some(shown)
+                    && pointer
+                        .zip(self.hover_anchor(state, shown, self.panel_view(bounds)))
+                        .is_some_and(|(at, anchor)| state.hover_text.keeps(at, anchor))
+            });
+        if kept {
+            return;
+        }
         let mut changed = state.hover_text.rest(target, now);
+        if let Some((_, from_pointer)) = choice {
+            state.hover_text.set_from_pointer(from_pointer);
+        }
         // Text that comes due asks for a frame, whatever woke the canvas: a
         // redraw is the host's sync with the app, not a frame being drawn,
         // so an idle patch would never show it otherwise.
@@ -19,21 +50,48 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// True when hover text may show: no overlay is open and no gesture
+    /// runs.
+    fn is_idle(&self, state: &CanvasInput) -> bool {
+        !state.focus.has_overlay() && matches!(state.interaction, Interaction::Idle)
+    }
+
+    /// Where the hover text's target is now, in the host's logical pixels,
+    /// on a canvas whose view is at `view`: the anchor painting places the
+    /// box by. `None` when the target is gone.
+    pub(super) fn hover_anchor(&self, state: &CanvasInput, target: HoverTarget, view: Rect) -> Option<Rect> {
+        let (_, _, _, world) = self.hover_content(state, target)?;
+        Some(anchor_on_screen(state, world, view))
+    }
+
     /// What hover text would be about now: the port or control under the
     /// pointer, or else the control focused with Tab. Right after a Tab
     /// press, the focused control comes first, until the pointer moves.
     /// Nothing during a drag.
     pub(super) fn hover_target(&self, state: &CanvasInput) -> Option<HoverTarget> {
-        if state.focus.has_overlay() || !matches!(state.interaction, Interaction::Idle) {
+        self.hover_choice(state).map(|(target, _)| target)
+    }
+
+    /// The hover target, as [`CanvasModel::hover_target`] chooses it, and
+    /// true when the pointer chose it, false when keyboard focus did.
+    fn hover_choice(&self, state: &CanvasInput) -> Option<(HoverTarget, bool)> {
+        if !self.is_idle(state) {
             return None;
         }
         let focused = state.focus.tab_control().and_then(|(module, widget)| {
             let selected = self.selection.len() == 1 && self.selection.contains(&module);
             (selected && self.is_control(module, widget)).then_some(HoverTarget::Control(module, widget))
         });
+        let by_focus = focused.map(|target| (target, false));
         if state.focus_first && focused.is_some() {
-            return focused;
+            return by_focus;
         }
+        self.pointer_target(state).map(|target| (target, true)).or(by_focus)
+    }
+
+    /// The port, control, or other part under the pointer that has hover
+    /// text, if any.
+    fn pointer_target(&self, state: &CanvasInput) -> Option<HoverTarget> {
         // The resize grip, where a press would take it: the same test as
         // the press and the cursor, so a control in the grip's corner keeps
         // its own hover text.
@@ -62,34 +120,31 @@ impl CanvasModel<'_> {
             // is the module. Its hover text still shows. A port's label, or
             // the bar standing in for it, hovers like the port (panels.md,
             // Hover text).
-            Some(Hit::Module(id)) => state
-                .cursor
-                .and_then(|world| {
-                    // A light or meter is not drawn at the header-and-jacks
-                    // step, but on the focused tile, so it shows no hover
-                    // text there, as it takes no press (handle.rs).
-                    let display = self
-                        .scene
-                        .module(id)
-                        .filter(|_| self.steps(state).of(id) != Detail::HeaderAndJacks)
-                        .and_then(|m| m.display_at(world))
-                        .filter(|&widget| self.has_hover_text(state, id, widget))
-                        .map(|widget| HoverTarget::Control(id, widget));
-                    // The header names the module's family (ADR-0029).
-                    let title = self
-                        .scene
-                        .module(id)
-                        .filter(|m| world.y < m.bounds().y + HEADER)
-                        .map(|_| HoverTarget::Title(id));
-                    // Text is drawn above every tile, so a port label that
-                    // shows over this tile's header hovers before the title.
-                    tile_text::port_label_at(self.scene, self.style, world)
-                        .map(HoverTarget::Port)
-                        .or(display)
-                        .or(title)
-                })
-                .or(focused),
-            _ => focused,
+            Some(Hit::Module(id)) => state.cursor.and_then(|world| {
+                // A light or meter is not drawn at the header-and-jacks
+                // step, but on the focused tile, so it shows no hover
+                // text there, as it takes no press (handle.rs).
+                let display = self
+                    .scene
+                    .module(id)
+                    .filter(|_| self.steps(state).of(id) != Detail::HeaderAndJacks)
+                    .and_then(|m| m.display_at(world))
+                    .filter(|&widget| self.has_hover_text(state, id, widget))
+                    .map(|widget| HoverTarget::Control(id, widget));
+                // The header names the module's family (ADR-0029).
+                let title = self
+                    .scene
+                    .module(id)
+                    .filter(|m| world.y < m.bounds().y + HEADER)
+                    .map(|_| HoverTarget::Title(id));
+                // Text is drawn above every tile, so a port label that
+                // shows over this tile's header hovers before the title.
+                tile_text::port_label_at(self.scene, self.style, world)
+                    .map(HoverTarget::Port)
+                    .or(display)
+                    .or(title)
+            }),
+            _ => None,
         }
     }
 
@@ -301,4 +356,15 @@ impl CanvasModel<'_> {
             }
         }
     }
+}
+
+/// The place of `world`, a hover target's rectangle on the canvas, in the
+/// host's logical pixels on a canvas whose view is at `view`: what the
+/// hover text's box is placed by and what the pointer keeps it by.
+pub(super) fn anchor_on_screen(state: &CanvasInput, world: Rect, view: Rect) -> Rect {
+    let corner = state.camera.to_screen(world.position());
+    Rect::new(
+        Point::new(view.x + corner.x, view.y + corner.y),
+        world.size() * state.camera.zoom,
+    )
 }

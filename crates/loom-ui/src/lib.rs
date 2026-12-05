@@ -119,7 +119,7 @@ pub use element::{
 pub use event::{AccessEvent, DriverEvent, Graphics, Ime, Motion, WindowEvent, WindowState};
 pub use field::FieldEvent;
 pub use focus::{AccessNodes, FocusStep, RingStyle};
-pub use hint::HintStyle;
+pub use hint::{HintStyle, hint_keeps};
 pub use hit::Hit;
 pub use layout::Layout;
 pub use pointer::Heard;

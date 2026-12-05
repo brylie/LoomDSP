@@ -978,13 +978,14 @@ impl CanvasModel<'_> {
             height + 2.0 * self.style.canvas.hover.padding,
         );
 
-        let zoom = state.camera.zoom;
-        let corner = state.camera.to_screen(world.position());
-        let anchor = Rect::new(
-            Point::new(bounds.x + corner.x, bounds.y + corner.y),
-            world.size() * zoom,
-        );
+        let anchor = super::hover_text::anchor_on_screen(state, world, bounds);
         let at = crate::hover::place(size, anchor, bounds, self.style);
+        // The pointer keeps the text by where it is drawn.
+        state.hover_text.painted(crate::hover::Painted {
+            target,
+            text_box: Rect::new(at, size),
+            anchor,
+        });
         painter.begin_layer(bounds);
         painter.quad(Quad {
             angle: 0.0,

@@ -6,6 +6,7 @@
 use crate::scene::PortRef;
 use loom_style::Style;
 use loom_ui_core::{Point, Rect, Size};
+use std::cell::Cell;
 use std::time::{Duration, Instant};
 
 /// How long the pointer or keyboard focus must rest on one port or control
@@ -46,13 +47,36 @@ pub(crate) static GRIP_HOVER: crate::scene::HoverText = crate::scene::HoverText 
     connection: None,
 };
 
+/// Where shown hover text was last painted, in the host's logical pixels:
+/// its target, its box, and its target's place then. The pointer keeps the
+/// text by these (panels.md, Hover text; ui-layer.md, section 5, rule 11).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Painted {
+    /// What the text is about.
+    pub target: HoverTarget,
+    /// The text's box.
+    pub text_box: Rect,
+    /// The place of its port, control, or other part when it was painted.
+    pub anchor: Rect,
+}
+
 /// Times hover text: it shows once the same target has rested for
-/// [`HOVER_DELAY`], and hides at once when the target changes.
+/// [`HOVER_DELAY`], and hides at once when the target changes, except
+/// while the pointer moves onto the text ([`HoverTimer::keeps`]).
 #[derive(Debug, Default)]
 pub struct HoverTimer {
     /// The current target, and when it started resting.
     target: Option<(HoverTarget, Instant)>,
     shown: bool,
+    /// True when Escape hid the text: it stays hidden until the target
+    /// changes (ui-layer.md, section 5, rule 11).
+    dismissed: bool,
+    /// True when the pointer chose the target, false when keyboard focus
+    /// did. Text shown for the focus keeps nothing.
+    from_pointer: bool,
+    /// Where the text was last painted. Painting records it, so a `Cell`:
+    /// painting reads the state and changes nothing else.
+    painted: Cell<Option<Painted>>,
 }
 
 impl HoverTimer {
@@ -64,7 +88,14 @@ impl HoverTimer {
             return false;
         }
         self.target = target.map(|target| (target, now));
-        std::mem::take(&mut self.shown)
+        self.dismissed = false;
+        self.hide()
+    }
+
+    /// Notes whether the pointer chose the current target, rather than
+    /// keyboard focus.
+    pub fn set_from_pointer(&mut self, from_pointer: bool) {
+        self.from_pointer = from_pointer;
     }
 
     /// Hides the text and starts the wait again on the same target, for a
@@ -73,14 +104,52 @@ impl HoverTimer {
         if let Some((_, since)) = &mut self.target {
             *since = now;
         }
+        self.hide()
+    }
+
+    /// Hides the shown text for Escape. It stays hidden until the target
+    /// changes, even while the same target's text would show again
+    /// (ui-layer.md, section 5, rule 11). Returns true if text was shown.
+    pub fn dismiss(&mut self) -> bool {
+        let shown = self.hide();
+        self.dismissed |= shown;
+        shown
+    }
+
+    /// Hides the text and forgets where it was painted. Returns true if it
+    /// was shown.
+    fn hide(&mut self) -> bool {
+        self.painted.set(None);
         std::mem::take(&mut self.shown)
     }
 
+    /// Records where the shown text was painted.
+    pub fn painted(&self, painted: Painted) {
+        self.painted.set(Some(painted));
+    }
+
+    /// True when the pointer at `point` keeps the shown text, whatever is
+    /// under it now: the text was shown for the pointer, and the point is
+    /// on its box, on its target, or on the strip between them
+    /// ([`loom_ui::hint_keeps`], the runtime's rule for panels). `anchor`
+    /// is the target's place now. If it moved since the text was painted,
+    /// the box is not where it was drawn, so nothing keeps it.
+    pub fn keeps(&self, point: Point, anchor: Rect) -> bool {
+        let Some(painted) = self.painted.get() else {
+            return false;
+        };
+        self.from_pointer
+            && self.shown() == Some(painted.target)
+            && painted.anchor == anchor
+            && loom_ui::hint_keeps(point, painted.text_box, anchor)
+    }
+
     /// When the waiting text is due, or `None` if nothing is waiting. A
-    /// shown text is not waiting, so it asks for no more frames.
+    /// shown or dismissed text is not waiting, so it asks for no more
+    /// frames.
     pub fn due(&self) -> Option<Instant> {
         match self.target {
-            Some((_, since)) if !self.shown => Some(since + HOVER_DELAY),
+            Some((_, since)) if !self.shown && !self.dismissed => Some(since + HOVER_DELAY),
             _ => None,
         }
     }

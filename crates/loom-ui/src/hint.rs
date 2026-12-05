@@ -193,8 +193,18 @@ pub(crate) fn place(
 impl Shown {
     /// The box, the current anchor, and the narrow strip linking them keep the hint.
     pub(crate) fn keeps(&self, point: Point, anchor: Rect) -> bool {
-        self.rect.contains(point) || anchor.contains(point) || strip(self.rect, anchor).contains(point)
+        hint_keeps(point, self.rect, anchor)
     }
+}
+
+/// True when a pointer at `point` keeps hover text open: it is on the text's
+/// box `text_box`, on its element `anchor`, or on the strip between the two
+/// where they line up (section 5, rule 11; WCAG 2.2, SC 1.4.13, Hoverable).
+/// All three are in the same coordinates. *Why one function:* the runtime's
+/// panels and the patch canvas keep their hover text by the same rule, so
+/// the two cannot drift apart.
+pub fn hint_keeps(point: Point, text_box: Rect, anchor: Rect) -> bool {
+    text_box.contains(point) || anchor.contains(point) || strip(text_box, anchor).contains(point)
 }
 
 /// The strip between the box `hint` and its element `anchor`, one above

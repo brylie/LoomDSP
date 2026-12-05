@@ -922,9 +922,13 @@ A user zooms in on Clock Divide. The knob says "Division", not `n`. They rest th
 
 ### Hover text
 
-- **When it shows.** After the pointer rests on a port or a control for 500 ms, every time. It hides as soon as the pointer leaves, a drag starts, or the canvas pans or zooms. *Why the delay:* while wiring, the pointer passes over many ports. Text that flashed up under every one would get in the way. 500 ms is what most desktop apps use.
+- **When it shows.** After the pointer rests on a port or a control for 500 ms, every time. It hides as soon as the pointer leaves both the part and its text, a drag starts, or the canvas pans or zooms. *Why the delay:* while wiring, the pointer passes over many ports. Text that flashed up under every one would get in the way. 500 ms is what most desktop apps use.
 - **During a drag it does not show.** That covers dragging a cable, a knob, or a tile. *Why:* the knob label already shows the value while it is dragged, and a cable drag needs a clear view of the target ports.
-- **Keyboard focus shows it too.** When Tab moves focus to a control, its hover text shows after the same delay, and hides when focus moves on or Escape clears it. Right after a Tab press, the focused control's text wins over a port or control under a resting pointer, until the pointer moves. *Why:* the last thing the user did decides what they want to read. *Why:* keyboard users need the same help as mouse users (NFR-UX-01).
+- **Keyboard focus shows it too.** When Tab moves focus to a control, its hover text shows after the same delay, and hides when focus moves on. Right after a Tab press, the focused control's text wins over a port or control under a resting pointer, until the pointer moves. *Why:* the last thing the user did decides what they want to read. *Why:* keyboard users need the same help as mouse users (NFR-UX-01).
+- **It stays while the pointer moves onto it, and Escape dismisses it,** by the runtime's rule for panels ([UI layer](ui-layer.md), section 5, rule 11; WCAG 2.2, SC 1.4.13). Both keep text by one function, `loom_ui::hint_keeps`, so the two cannot drift apart. *Why:* text wider than a narrow port, or a long description, must be readable without the text going as the pointer reaches it. On the canvas this means:
+  - The pointer keeps the text while it is on the text's box, on its port or control, or on the strip between them. The box may cover other ports, controls, or a tile's header, and the text stays over them. Text shown for keyboard focus keeps nothing.
+  - The box is kept where it was last painted. If its port or control has moved since then, the pointer keeps nothing and the text hides.
+  - Escape works as rule 11 says. So on a control focused with Tab, the first Escape hides the text and the second leaves the control, and a cable drag, which shows no text, is cancelled by the first.
 - **What it shows.** The label on the first line, in normal text colour. A meter or a scope that draws no caption has its name there, and a face the name of its module, so no display has an empty first line (`every_display_has_a_first_line_of_hover_text`). The description below it, in dim text, wrapped. The name last, dimmed, if it differs from the label (see above).
 - **Size and place.** Fixed screen size, 12 px text, at most 260 px wide, whatever the zoom. On a canvas narrower than that, the box narrows to fit and the text wraps. It sits above the port or control, or below it when there is no room above, and always inside the canvas. *Why fixed size:* at the header-and-jacks step tile text is not drawn, and at the Reduced step it is small; the hover text is exactly what the user needs there, so it must stay readable.
 - **A port's label hovers like the port.** Resting the pointer on a port's label, or on the bar that stands for it, shows the port's hover text. Pressing a label still selects or drags the tile, as before. *Why:* a cut label is what makes the user want the full text, so the label is where they point ([#92](https://github.com/brylie/LoomDSP/issues/92)).
@@ -947,12 +951,14 @@ A user zooms in on Clock Divide. The knob says "Division", not `n`. They rest th
 
 - [x] Port labels, control captions, and meter captions show labels. A test builds the scene for Clock Divide and finds "Division", not `n`.
 - [x] Inspector rows show labels, and hovering one shows its description, and its name when it differs (`a_row_label_shows_its_hover_text`).
-- [x] Resting the pointer on a port or control for 500 ms shows its label, description, and (when it differs) name. Leaving hides it at once.
+- [x] Resting the pointer on a port or control for 500 ms shows its label, description, and (when it differs) name. Leaving both the part and its text hides it at once.
 - [x] Resting on a port's label shows the port's hover text. Resting on empty tile space shows none.
 - [x] No hover text shows during a cable, knob, or tile drag.
 - [x] A control focused with Tab shows its hover text after the delay.
 - [x] Hover text stays inside the canvas for a port at each edge of the window.
 - [x] With hover text shown and nothing changing, hover text asks for no frames (`HoverTimer` tests).
+- [x] Hover text stays while the pointer moves onto its box or the strip to it, even over another part, and hides when the pointer leaves both; a port of another tile switches to that port's text; a moved target keeps nothing (`moving_onto_hover_text_keeps_it_and_leaving_both_hides_it`, `moving_onto_another_target_switches_to_its_text`, `a_target_that_moved_since_painting_keeps_no_text`, and the `HoverTimer` tests).
+- [x] Escape hides hover text and does nothing else, and it stays hidden until the target changes. On a focused control the second Escape leaves the control, and with no text showing Escape still cancels a cable drag (`escape_hides_hover_text_until_the_target_changes`, `on_a_focused_control_escape_hides_the_text_first`, `escape_still_cancels_a_wire_drag`).
 - [ ] Manual: with Measure on, the frame rate with hover text shown matches the rate without it. (The stats bar still redraws twice a second, see above.)
 - [ ] Manual, on the reference laptop: hover text is readable at the Full and Reduced steps and farther out, and does not get in the way while wiring.
 

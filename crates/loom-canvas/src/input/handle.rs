@@ -112,6 +112,17 @@ impl CanvasModel<'_> {
         let Some(event) = event else {
             return;
         };
+        // Escape hides hover text that shows, and does nothing else: the
+        // pointer, the focus, and the selection stay. With no text showing
+        // it goes where it went before (ui-layer.md, section 5, rule 11;
+        // WCAG 2.2, SC 1.4.13, Dismissible).
+        if matches!(event, Event::Key(KeyEvent::Pressed { key: Key::Escape, modifiers, .. }) if !modifiers.shortcut())
+            && state.hover_text.dismiss()
+        {
+            out.redraw();
+            out.take();
+            return;
+        }
         if matches!(event, Event::Key(KeyEvent::Pressed { key: Key::Tab, modifiers, .. }) if modifiers.control) {
             return;
         }

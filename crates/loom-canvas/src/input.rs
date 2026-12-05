@@ -1047,7 +1047,7 @@ impl<'a> CanvasModel<'a> {
         out: &mut Reaction,
     ) {
         self.handle(state, event, pointer, bounds, now, out);
-        self.sync_hover_text(state, now, out);
+        self.sync_hover_text(state, pointer, bounds, now, out);
         self.sync_expose_hint(state, now, out);
     }
 

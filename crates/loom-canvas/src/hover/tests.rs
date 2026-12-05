@@ -123,3 +123,69 @@ fn hover_text_sits_above_and_goes_below_near_the_top() {
         20.0 + loom_style::DARK.canvas.hover.gap
     );
 }
+
+/// Shown text for `target`, painted with its box above `anchor`, as the
+/// pointer (`from_pointer`) or keyboard focus chose it.
+fn painted_timer(target: HoverTarget, anchor: Rect, from_pointer: bool) -> (HoverTimer, Rect) {
+    let start = Instant::now();
+    let mut timer = HoverTimer::default();
+    timer.rest(Some(target), start);
+    timer.set_from_pointer(from_pointer);
+    timer.tick(start + HOVER_DELAY);
+    let text_box = Rect::new(Point::new(anchor.x - 40.0, anchor.y - 50.0), Size::new(120.0, 40.0));
+    timer.painted(Painted {
+        target,
+        text_box,
+        anchor,
+    });
+    (timer, text_box)
+}
+
+/// The pointer keeps text by the runtime's rule: on the box, on its
+/// target, or on the strip between them; nowhere else.
+#[test]
+fn the_pointer_keeps_text_on_its_box_its_target_and_the_strip() {
+    let anchor = Rect::new(Point::new(100.0, 100.0), Size::new(20.0, 20.0));
+    let (timer, text_box) = painted_timer(KNOB, anchor, true);
+    assert!(timer.keeps(text_box.center(), anchor));
+    assert!(timer.keeps(anchor.center(), anchor));
+    assert!(timer.keeps(Point::new(110.0, 95.0), anchor), "the strip");
+    assert!(!timer.keeps(Point::new(130.0, 95.0), anchor), "beside the strip");
+    assert!(!timer.keeps(Point::new(400.0, 400.0), anchor));
+}
+
+/// Text shown for keyboard focus keeps nothing, and neither does a box
+/// whose target has moved since it was painted, or a hidden text.
+#[test]
+fn focus_text_a_moved_target_and_hidden_text_keep_nothing() {
+    let anchor = Rect::new(Point::new(100.0, 100.0), Size::new(20.0, 20.0));
+    let (timer, text_box) = painted_timer(KNOB, anchor, false);
+    assert!(!timer.keeps(text_box.center(), anchor), "shown for the focus");
+
+    let (mut timer, text_box) = painted_timer(KNOB, anchor, true);
+    let moved = Rect::new(Point::new(300.0, 100.0), anchor.size());
+    assert!(!timer.keeps(text_box.center(), moved), "the target moved");
+    timer.restart(Instant::now());
+    assert!(!timer.keeps(text_box.center(), anchor), "hidden for a pan");
+}
+
+/// Escape hides the text, which then waits for nothing until the target
+/// changes; a new target waits and shows as usual.
+#[test]
+fn a_dismissed_text_stays_hidden_until_the_target_changes() {
+    let start = Instant::now();
+    let mut timer = HoverTimer::default();
+    assert!(!timer.dismiss(), "nothing shown, nothing to dismiss");
+    timer.rest(Some(KNOB), start);
+    assert!(!timer.dismiss(), "only shown text is dismissed");
+    timer.tick(start + HOVER_DELAY);
+    assert!(timer.dismiss());
+    assert_eq!(timer.shown(), None);
+    assert_eq!(timer.due(), None);
+    let later = start + HOVER_DELAY * 4;
+    assert!(!timer.rest(Some(KNOB), later));
+    assert!(!timer.tick(later));
+    assert!(!timer.rest(Some(PORT), later));
+    assert!(timer.tick(later + HOVER_DELAY));
+    assert_eq!(timer.shown(), Some(PORT));
+}
