@@ -1,5 +1,5 @@
 use super::*;
-use loom_core::testing::run;
+use loom_core::testing::{output_high, run};
 use loom_dsp::phase::{LAST, fraction};
 
 /// The step that is high on each frame, counted from 1, or 0 for none, at
@@ -17,7 +17,7 @@ fn read(module: &mut StepSelect, phase: &[f32], enable: &[f32]) -> Vec<usize> {
     run(module, 48_000.0, &[phase, enable], &[true, true], &mut outputs, &[]);
     (0..phase.len())
         .map(|i| {
-            let high: Vec<usize> = (0..STEPS_MAX).filter(|&n| gate_is_high(gates[n][i])).collect();
+            let high: Vec<usize> = (0..STEPS_MAX).filter(|&n| output_high(gates[n][i])).collect();
             assert!(high.len() <= 1, "frame {i}: {high:?}");
             high.first().map_or(0, |n| n + 1)
         })

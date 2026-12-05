@@ -1,11 +1,11 @@
 # Triggers and gates
 
-What a gate and a trigger are, why a LoomDSP trigger lasts exactly one sample, why inputs count rising edges, and why a 1 ms pulse was rejected. For musicians and developers who wire events between modules.
+What a gate and a trigger are, why an input switches at two thresholds, why a LoomDSP trigger lasts exactly one sample, why inputs count rising edges, and why a 1 ms pulse was rejected. For musicians and developers who wire events between modules.
 
 - **Kind:** explainer.
-- **Used by:** [ADR-0007](../adr/0007-polymorphic-signal-model.md#triggers) (signal model), [clock and transport specification](../design/clock.md), [arrangement specification](../design/arrangement.md).
+- **Used by:** [ADR-0007](../adr/0007-polymorphic-signal-model.md#triggers) (signal model), [ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md) (the two thresholds), [port ranges](../design/port-ranges.md), [clock and transport specification](../design/clock.md), [arrangement specification](../design/arrangement.md).
 - **Related:** [Phase and cycles](phase-and-cycles.md), which makes triggers from wraps.
-- **Code:** `loom_core::signal::trigger`, `loom_core::signal::EdgeDetector`, `loom_core::signal::gate_is_high`.
+- **Code:** `loom_core::signal::trigger`, `loom_core::signal::EdgeDetector`, `loom_core::signal::GateReader`.
 
 ## Gates and triggers
 
@@ -15,9 +15,15 @@ A **trigger** is an event. It says "now": a loop ended, a bar began, a clock tic
 
 Both travel on the same kind of cable, a yellow gate cable. A trigger has no type of its own. It is a gate that happens to be very short ([ADR-0007](../adr/0007-polymorphic-signal-model.md#triggers)). So any gate can be used as a trigger, and any trigger can open a gate.
 
-## Rule 1: high means above 0.5
+## Rule 1: high above 0.2, low below 0.1
 
-An input reads a value as high when it is **above 0.5**. A value of exactly 0.5 is low. Outputs send exactly 1.0 or 0.0. Under the "1.0 = 10 V" model, 0.5 is 5 V, which is well clear of the 0 V and 10 V a gate normally sends. A slow ramp through the threshold flips the input once, at one sample.
+An input goes high when its value rises **above 0.2**, and goes low again only when it falls **below 0.1**. In between, it stays as it was. Outputs send exactly 1.0 or 0.0. Under the "1.0 = 10 V" model, that is high above 2 V and low below 1 V.
+
+| Input | 0.0 | 0.15 | 0.25 | 0.15 | 0.05 | 0.15 |
+|---|---|---|---|---|---|---|
+| Reads | low | low | **high** | **high** | low | low |
+
+So a gate of 10 V (1.0) and a gate of 5 V (0.5) are both high, and 0 V is low. NaN reads low. *Why 0.2 to rise:* many sources send a gate at about half scale, and a rule of "above 0.5" read a 5 V gate as low, so notes went missing. 0.2 is well clear of 0 V, so a quiet signal near zero does not open a gate by accident.
 
 ## Rule 2: a trigger is one sample long
 
@@ -66,9 +72,19 @@ Two things to know when you stretch a pulse:
 
 When a module starts, there is no sample before it. LoomDSP counts the one before the first as **low**. An input that is high from the very first sample fires once, on sample 0. *Why:* the transport's bar trigger fires on the first sample of bar 1. If the first sample did not count, a patch that starts at the beginning of a bar would miss bar 1. After `Module::reset` the input counts as low again.
 
-## No hysteresis
+## Why two thresholds
 
-Some hardware uses two thresholds: a higher one to turn on and a lower one to turn off. This stops a noisy signal that hovers near one threshold from firing many times. LoomDSP uses one threshold, 0.5, for every on/off input. One number is easier to explain, and since signals in a patch are exact numbers and not noisy voltages, chattering is a rare case. A patch is deterministic either way.
+With one threshold, a signal that hovers near it crosses it again and again. Take a slow LFO used as a gate, or an envelope with a little noise on it: each wobble across the line is a new rising edge, and a counter or a sequencer moves on many steps where you meant one. This is called **chatter**.
+
+Two thresholds stop it. Once the input is high, a dip to 0.15 or 0.12 does not turn it off; it must fall below 0.1 first. Once it is low, a bump to 0.15 does not turn it on; it must rise above 0.2. A slow ramp from 0 up to 0.3 and back switches once on the way up, at 0.2, and once on the way down, at 0.1. Electronics calls this **hysteresis**, and a circuit that does it a Schmitt trigger.
+
+The gap costs one bit of state for each input, which the module keeps from one sample to the next. So the result is the same at any block size, and a patch stays deterministic.
+
+*Why the low threshold is 0.1 and not lower:* a common suggestion for modular gear is to fall back below about 0.1 V (0.01 here). That wider gap rejects more noise, but some slow sources never get that low. A unipolar LFO with a small offset, or an envelope that decays to a floor, may bottom out at 0.05: with a low threshold of 0.01 its gate would never close. 0.1 closes it, and gives up a little noise rejection for that ([ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md)).
+
+### On and off parameters are not gates
+
+A toggle or a switch parameter, such as a mute, is on at 0.5 and above, whatever moves it: the knob or a modulation assignment. It has one midpoint and no hysteresis. *Why:* the two thresholds are about voltages on a cable. A parameter's value sits in its own range, and its midpoint is where a switch flips. To drive a switch from a cable with the gate rule, patch the cable to a gate input.
 
 ## In LoomDSP
 
@@ -76,8 +92,8 @@ Some hardware uses two thresholds: a higher one to turn on and a lower one to tu
 |---|---|
 | `signal::trigger(fired)` | Gives 1.0 for the sample of the event, 0.0 otherwise. Every trigger output uses it. |
 | `signal::EdgeDetector` | Finds rising edges on an input. Keep one in the module, call `rising` once per sample. Its state carries over between blocks, so the result does not depend on block size ([block-size invariance](block-size-invariance.md)). |
-| `signal::gate_is_high` | The 0.5 test, for inputs that need a level and not an edge. |
+| `signal::GateReader` | Reads a gate input with the two thresholds: high above `GATE_HIGH` (0.2), low below `GATE_LOW` (0.1). Keep one per input, call `read` once per sample. `EdgeDetector` holds one, and its `is_high` gives the same level its edges come from. |
 
 ## Further reading
 
-- [VCV Rack voltage standards](https://vcvrack.com/manual/VoltageStandards), on how gates and triggers are sent and read in a modular system.
+- [VCV Rack voltage standards](https://vcvrack.com/manual/VoltageStandards), on how gates and triggers are sent and read in a modular system, including the two thresholds of a Schmitt trigger.

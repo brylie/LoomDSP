@@ -141,7 +141,8 @@ struct LayoutTile {
 /// sinks go in the last one. Each column is as wide as its widest tile
 /// (even tiles that already have a position count), so a wide panel
 /// never overlaps the next column. Within a column, tiles are sorted by the
-/// average height of their placed sources, and each one lines up with its
+/// average height of their placed sources, then, on a tie, of the targets
+/// a first pass gave them, and each one lines up with its
 /// main source (the one feeding its first connected input) when there is
 /// room. New tiles go below the level's tiles that already have positions,
 /// so nothing overlaps.
@@ -183,29 +184,78 @@ fn place(tiles: &BTreeMap<u32, LayoutTile>, mut sources: Sources, positions: &mu
         .iter()
         .filter_map(|(id, tile)| positions.get(id).map(|p| p.1 + tile.size.height + GAP))
         .fold(0.0, f32::max);
-    for (column, ids) in by_column.into_iter().enumerate() {
-        // Rule 4: near the tiles that feed it. Tiles with no placed source
-        // come last, by ID.
-        let mut keyed: Vec<(Option<f32>, u32)> = ids
-            .into_iter()
-            .map(|id| (mean_source_y(&sources[&id], positions), id))
-            .collect();
-        keyed.sort_by(|(a, a_id), (b, b_id)| match (a, b) {
-            (Some(a), Some(b)) => a.total_cmp(b).then(a_id.cmp(b_id)),
-            (Some(_), None) => Ordering::Less,
-            (None, Some(_)) => Ordering::Greater,
-            (None, None) => a_id.cmp(b_id),
-        });
-        let mut next_y = top;
-        for (_, id) in keyed {
-            // Rule 5: level with the main source, or lower if a tile above
-            // is in the way.
-            let main = sources[&id].iter().find_map(|(_, s)| positions.get(s)).map(|p| p.1);
-            let y = main.map_or(next_y, |y| y.max(next_y));
-            positions.insert(id, (starts[column], y));
-            next_y = y + tiles[&id].size.height + GAP;
+    let fill = |positions: &mut BTreeMap<u32, (f32, f32)>, targets: &BTreeMap<u32, f32>| {
+        for (column, ids) in by_column.iter().enumerate() {
+            // Rule 4: near the tiles that feed it, then, among tiles that
+            // tie, near the tiles it feeds. Tiles with no placed source
+            // come last.
+            let mut keyed: Vec<(Option<f32>, Option<f32>, u32)> = ids
+                .iter()
+                .map(|&id| (mean_source_y(&sources[&id], positions), targets.get(&id).copied(), id))
+                .collect();
+            keyed.sort_by(|(a, a_to, a_id), (b, b_to, b_id)| {
+                by_height(*a, *b).then(by_height(*a_to, *b_to)).then(a_id.cmp(b_id))
+            });
+            let mut next_y = top;
+            for (_, _, id) in keyed {
+                // Rule 5: level with the main source, or lower if a tile
+                // above is in the way.
+                let main = sources[&id].iter().find_map(|(_, s)| positions.get(s)).map(|p| p.1);
+                let y = main.map_or(next_y, |y| y.max(next_y));
+                positions.insert(id, (starts[column], y));
+                next_y = y + tiles[&id].size.height + GAP;
+            }
+        }
+    };
+    // A first pass places every new tile by its sources alone. Where two
+    // tiles of a column tie, a second pass orders them by the average
+    // height their targets had in the first pass (rule 4).
+    fill(positions, &BTreeMap::new());
+    let targets = mean_target_ys(&sources, positions, by_column.iter().flatten().copied());
+    for id in by_column.iter().flatten() {
+        positions.remove(id);
+    }
+    fill(positions, &targets);
+}
+
+/// Orders two average heights: the one nearer the top first, and a
+/// missing one last.
+fn by_height(a: Option<f32>, b: Option<f32>) -> Ordering {
+    match (a, b) {
+        (Some(a), Some(b)) => a.total_cmp(&b),
+        (Some(_), None) => Ordering::Less,
+        (None, Some(_)) => Ordering::Greater,
+        (None, None) => Ordering::Equal,
+    }
+}
+
+/// The average top of each tile's targets that have a position, for the
+/// tiles in `ids` that feed at least one. A target is a tile with a cable
+/// from the tile.
+fn mean_target_ys(
+    sources: &Sources,
+    positions: &BTreeMap<u32, (f32, f32)>,
+    ids: impl Iterator<Item = u32>,
+) -> BTreeMap<u32, f32> {
+    let mut sums: BTreeMap<u32, (f32, usize)> = ids.map(|id| (id, (0.0, 0))).collect();
+    for (target, list) in sources {
+        let Some(&(_, y)) = positions.get(target) else {
+            continue;
+        };
+        let mut seen: Vec<u32> = list.iter().map(|(_, s)| *s).collect();
+        seen.sort_unstable();
+        seen.dedup();
+        for source in seen {
+            if let Some((sum, n)) = sums.get_mut(&source) {
+                *sum += y;
+                *n += 1;
+            }
         }
     }
+    sums.into_iter()
+        .filter(|(_, (_, n))| *n > 0)
+        .map(|(id, (sum, n))| (id, sum / n as f32))
+        .collect()
 }
 
 /// The column of every module: one right of its furthest-right source,

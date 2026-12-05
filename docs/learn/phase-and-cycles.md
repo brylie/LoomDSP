@@ -175,7 +175,7 @@ So it needs a steady clock. Add swing after the phase, not before it.
 
 ## Triggers, in short
 
-The event that marks the end of a cycle is a **trigger**. In LoomDSP a trigger output is high for exactly one sample, and trigger inputs count rising edges (a sample above 0.5 after one at or below it). *Why one sample:* two triggers close together never merge, so a counter never misses one. See [ADR-0007](../adr/0007-polymorphic-signal-model.md#triggers).
+The event that marks the end of a cycle is a **trigger**. In LoomDSP a trigger output is high for exactly one sample, and trigger inputs count rising edges (a sample where the input goes high, above 0.2, after a low one; [triggers and gates](triggers-and-gates.md)). *Why one sample:* two triggers close together never merge, so a counter never misses one. See [ADR-0007](../adr/0007-polymorphic-signal-model.md#triggers).
 
 ## In LoomDSP
 

@@ -1,6 +1,6 @@
 use super::waiting::CAPACITY;
 use super::*;
-use loom_core::testing::{run, run_with_transport};
+use loom_core::testing::{output_high, run, run_with_transport};
 use loom_core::{TimeSignature, TransportSettings};
 
 /// One sample is a millisecond, so times in seconds are easy to read.
@@ -47,7 +47,7 @@ fn spans(frames: usize, high: &[(usize, usize)]) -> Vec<f32> {
 
 /// The frames where `gate` is high, one sample each.
 fn fired(out: &[f32]) -> Vec<usize> {
-    (0..out.len()).filter(|&i| gate_is_high(out[i])).collect()
+    (0..out.len()).filter(|&i| output_high(out[i])).collect()
 }
 
 /// Plays in blocks of `block`. `change` runs before the frame it is given, so
@@ -81,8 +81,8 @@ fn play_with(
     }
     let mut gates = Vec::new();
     for (i, &x) in outs[0].iter().enumerate() {
-        let before = i > 0 && gate_is_high(outs[0][i - 1]);
-        match (before, gate_is_high(x)) {
+        let before = i > 0 && output_high(outs[0][i - 1]);
+        match (before, output_high(x)) {
             (false, true) => gates.push((i, frames)),
             (true, false) => gates.last_mut().unwrap().1 = i,
             _ => {}

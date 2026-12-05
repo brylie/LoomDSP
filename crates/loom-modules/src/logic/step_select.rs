@@ -1,7 +1,7 @@
 //! Step Select (MT-LOGIC-05): one gate high at a time, chosen by a phase
 //! (docs/design/arrangement.md, Step Select details).
 
-use loom_core::signal::{gate_is_high, trigger};
+use loom_core::signal::{GateReader, trigger};
 use loom_core::{
     Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel,
     ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
@@ -123,6 +123,8 @@ struct StepSelect {
     step: usize,
     /// The step that is high now, if one is.
     high: Option<usize>,
+    /// Reads the enable input with the gate thresholds (ADR-0068).
+    enable: GateReader,
 }
 
 impl StepSelect {
@@ -133,6 +135,7 @@ impl StepSelect {
             steps: 4,
             step: 0,
             high: None,
+            enable: GateReader::new(),
         }
     }
 
@@ -161,7 +164,7 @@ impl Module for StepSelect {
             }
             // A held step can be past the end when the steps have dropped.
             let step = self.step.min(steps - 1);
-            self.high = gate_is_high(enable[i]).then_some(step);
+            self.high = self.enable.read(enable[i]).then_some(step);
             for (n, gate) in gates.iter_mut().enumerate() {
                 gate[i] = trigger(self.high == Some(n));
             }
@@ -181,6 +184,7 @@ impl Module for StepSelect {
     fn reset(&mut self) {
         self.step = 0;
         self.high = None;
+        self.enable.reset();
     }
 }
 

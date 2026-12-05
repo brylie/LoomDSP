@@ -853,7 +853,39 @@ impl ButtonMode {
     }
 }
 
+/// The one rule for a modulation drop: true when a control of `kind` bound to
+/// `spec` takes a dropped output as an assignment. The kind must take one
+/// ([`WidgetKind::takes_modulation`]) and the parameter must be one modulation
+/// can target ([`ParamSpec::takes_modulation`]). A tile's control, a designed
+/// surface's control, the inspector's rows, the matrix's Add list, and the
+/// module sheet all build on it (modulation.md, Making an assignment, Which
+/// rows accept a drop).
+pub const fn control_takes_modulation(kind: &WidgetKind, spec: &ParamSpec) -> bool {
+    kind.takes_modulation() && spec.takes_modulation()
+}
+
 impl ModuleDescriptor {
+    /// True when dropping an output on `widget` on the tile makes a modulation
+    /// assignment: every parameter it binds takes one with its kind
+    /// ([`control_takes_modulation`]). An XY pad or a range takes one only when
+    /// both of its parameters do, so the order of the descriptor's parameters
+    /// never decides. The canvas asks this through the app.
+    pub fn widget_takes_modulation(&self, widget: &Widget) -> bool {
+        let mut bound = self.params.iter().filter(|spec| widget.binds(spec.name)).peekable();
+        bound.peek().is_some() && bound.all(|spec| control_takes_modulation(&widget.kind, spec))
+    }
+
+    /// True when a drop on `spec`'s inspector row, or a pick in the matrix's
+    /// Add list, makes a modulation assignment: a parameter modulation can
+    /// target, and either no widget on the tile binds it, or at least one
+    /// that binds it takes a drop with it ([`control_takes_modulation`]). So a
+    /// parameter shown only as a button takes none, and one not on the tile
+    /// takes one.
+    pub fn param_takes_modulation(&self, spec: &ParamSpec) -> bool {
+        let mut bound = self.panel.widgets.iter().filter(|w| w.binds(spec.name)).peekable();
+        spec.takes_modulation() && (bound.peek().is_none() || bound.any(|w| control_takes_modulation(&w.kind, spec)))
+    }
+
     /// Width and height of `widget` in grid units ([`WidgetKind::size`]).
     pub fn widget_size(&self, widget: &Widget) -> (u8, u8) {
         let choices = self

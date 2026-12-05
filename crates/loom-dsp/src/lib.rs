@@ -22,6 +22,7 @@ pub mod envelope;
 pub mod euclid;
 pub mod fft;
 pub mod filter;
+pub mod interpolate;
 pub mod limiter;
 pub mod loudness;
 pub mod noise;
@@ -31,6 +32,7 @@ pub mod random;
 pub mod resample;
 pub mod slew;
 pub mod voice;
+pub mod wavetable;
 
 mod static_checks;
 /// The most a signal can be when it enters filters in series: 300 dB, far above

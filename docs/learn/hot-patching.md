@@ -66,7 +66,7 @@ When a cable into an input is plugged, pulled, or moved, the input holds the las
 
 *Why some changes do not ramp:* a ramp mixes a held value into the new signal for 5 ms. If the new signal is already continuous with the old one, that mix is a short dip, which is worse than nothing. So nothing ramps when the compiler only moves a delay (rule 5), when a source turns stereo (rule 6), or when the editor only rearranges cables around a mixer it adds, such as the Swap fade at the start and the end of a slot swap. When a mixer arrives or leaves with a real change of signal (a stack going from 1 copy to 2, Layer to Select), the player hears the ordinary 5 ms hold and ramp, not a crossfade, so a short dip on a sustained sound is intended.
 
-*Why gates, triggers, and phases switch:* a ramped gate crosses its 0.5 threshold late and fires late, and a ramped phase passes through values that look like wraps.
+*Why gates, triggers, and phases switch:* a ramped gate crosses its 0.2 threshold late and fires late, and a ramped phase passes through values that look like wraps.
 
 ### A phase jump fades downstream
 

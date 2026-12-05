@@ -4,7 +4,7 @@
 //! Inputs count rising edges, and trigger outputs are high for one sample
 //! (ADR-0007), so a logic module never misses or merges a trigger.
 
-use loom_core::signal::{EdgeDetector, gate_is_high, trigger};
+use loom_core::signal::{EdgeDetector, GateReader, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
     ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
@@ -371,18 +371,27 @@ pub static LOGIC: ModuleDescriptor = ModuleDescriptor {
         }
         .integer(),
     ],
-    role: ModuleRole::Dsp(|_| Box::new(Logic { op: 0, invert: false })),
+    role: ModuleRole::Dsp(|_| {
+        Box::new(Logic {
+            op: 0,
+            invert: false,
+            gates: [GateReader::new(); 4],
+        })
+    }),
     panel: Panel::new(9, 2, &[Widget::select(0, 0, "op"), Widget::toggle(6, 0, "invert")]),
     displays: &[],
     data: &[],
     roles: &[],
 };
 
-/// State for `loom.logic.logic`: the operation and the invert flag. The
-/// result is computed fresh each frame, so there is nothing else to keep.
+/// State for `loom.logic.logic`: the operation, the invert flag, and one
+/// gate reader per input, which keeps each input's level between the two
+/// gate thresholds (ADR-0068).
+#[derive(Clone)]
 struct Logic {
     op: u8,
     invert: bool,
+    gates: [GateReader; 4],
 }
 
 impl Logic {
@@ -391,6 +400,11 @@ impl Logic {
 }
 
 impl Module for Logic {
+    /// Takes the running state of another instance (ADR-0022).
+    fn copy_state_from(&mut self, other: &dyn Module) -> bool {
+        loom_core::copy_state(self, other)
+    }
+
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let connected: [bool; 4] = std::array::from_fn(|n| io.is_connected(n));
         let (op_mod, invert_mod) = (io.param(Self::OP), io.param(Self::INVERT));
@@ -403,9 +417,12 @@ impl Module for Logic {
             let mut count = 0;
             let mut high = 0;
             for n in 0..4 {
+                // Every reader sees every frame, so a cable plugged in later
+                // starts from a known state.
+                let is_high = self.gates[n].read(inputs[n][i]);
                 if connected[n] {
                     count += 1;
-                    high += usize::from(gate_is_high(inputs[n][i]));
+                    high += usize::from(is_high);
                 }
             }
             // With no cable at all the result is low before `invert`.
@@ -425,6 +442,10 @@ impl Module for Logic {
             Self::INVERT => self.invert = value >= 0.5,
             _ => {}
         }
+    }
+
+    fn reset(&mut self) {
+        self.gates = [GateReader::new(); 4];
     }
 }
 
@@ -523,7 +544,7 @@ impl Module for Memory {
                 0 | 1 if rise_b => self.out = false, // reset wins a tie
                 0 if rise_a => self.out = true,
                 1 if rise_a => self.out.toggle(),
-                2 if rise_b => self.out = gate_is_high(a[i]),
+                2 if rise_b => self.out = self.edge_a.is_high(),
                 _ => {}
             }
             *out = trigger(self.out);

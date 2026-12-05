@@ -752,7 +752,7 @@ impl ControlGeometry {
                         }
                     }
                     WidgetViewKind::Toggle => {
-                        let on = position > 0.5;
+                        let on = position >= 0.5;
                         let track = toggle_track(rect, style);
                         let fill = if on {
                             style.roles.value
@@ -859,7 +859,7 @@ impl ControlGeometry {
                         ));
                     }
                     WidgetViewKind::Button => {
-                        let on = position > 0.5;
+                        let on = position >= 0.5;
                         let fill = if on {
                             style.roles.value
                         } else {

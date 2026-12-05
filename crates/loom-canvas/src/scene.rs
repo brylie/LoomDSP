@@ -342,6 +342,13 @@ pub struct WidgetView {
     /// The size a module's own panel gave a widget, or a designed panel gave
     /// one that can grow, in grid units, or `None` for its kind's own.
     pub given_size: Option<(u8, u8)>,
+    /// True when a dropped output makes a modulation assignment on it. The
+    /// app sets it from the descriptor's rule
+    /// (`loom_core::control_takes_modulation`), the one the inspector and
+    /// the matrix use, since the canvas does not see descriptors (#431).
+    /// The canvas also asks [`Scene::is_live_control`], which refuses a drop
+    /// on a schedule edit's control on its own.
+    pub takes_modulation: bool,
 }
 
 /// A shape preview's height in grid units.
@@ -463,22 +470,11 @@ impl WidgetView {
         }
     }
 
-    /// True for controls that take a dropped output as a modulation
-    /// assignment: knobs, toggles, radio buttons, and select lists (`docs/design/modulation.md`,
+    /// True for a control that takes a dropped output as a modulation
+    /// assignment ([`WidgetView::takes_modulation`]; `docs/design/modulation.md`,
     /// Making an assignment).
     pub fn accepts_modulation(&self) -> bool {
-        matches!(
-            self.kind,
-            WidgetViewKind::Knob { .. }
-                | WidgetViewKind::Fader { .. }
-                | WidgetViewKind::XyPad { .. }
-                | WidgetViewKind::Range { .. }
-                | WidgetViewKind::Number { .. }
-                | WidgetViewKind::Toggle
-                | WidgetViewKind::Radio { .. }
-                | WidgetViewKind::Select { .. }
-                | WidgetViewKind::Segmented { .. }
-        )
+        self.takes_modulation
     }
 }
 
@@ -1653,4 +1649,4 @@ pub fn snap(point: Point) -> Point {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

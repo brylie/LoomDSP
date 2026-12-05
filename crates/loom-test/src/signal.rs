@@ -39,8 +39,8 @@ impl Signal {
     }
 
     /// A 50 Hz wave from -0.75 to 0.75, for `Harness::check_non_finite_recovery`.
-    /// On a gate input it crosses the 0.5 threshold, at 48 kHz on frames 112,
-    /// 1072, and 2032.
+    /// On a gate input it rises above the 0.2 threshold (ADR-0068), at 48 kHz on
+    /// frames 42, 1002, and 1962.
     ///
     /// The second rise falls inside the check's bad frames, so a module that
     /// stores an input on a trigger on another input sees the bad value. The
@@ -54,8 +54,8 @@ impl Signal {
     }
 
     /// A 2 Hz wave from -0.75 to 0.75, for `Harness::check_extreme_recovery`. On
-    /// a gate input it crosses the 0.5 threshold, at 48 kHz on frames 2788 and
-    /// 26788.
+    /// a gate input it rises above the 0.2 threshold (ADR-0068), at 48 kHz on
+    /// frames 1032 and 25032.
     ///
     /// It is slow on purpose. The next rising edge overwrites bad state that
     /// the first one captured, so it must come after the comparison. At an

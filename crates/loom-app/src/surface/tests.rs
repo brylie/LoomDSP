@@ -249,6 +249,7 @@ fn a_surface_wraps_at_twelve_units() {
         exposed: false,
         inert: false,
         given_size: None,
+        takes_modulation: true,
     };
     let panel = flow_layout((0..5).map(|i| knob(&i.to_string())).collect());
     let places: Vec<(u8, u8)> = panel.widgets.iter().map(|w| (w.x, w.y)).collect();
@@ -566,6 +567,22 @@ fn an_exposed_voice_count_cannot_take_modulation() {
         .any(|item| item.module == target.module && item.param == target.index)
     );
     assert!(!app.session.scene.is_live_control(1, 0));
+}
+
+/// A surface control for Note input's voice count takes no dropped output,
+/// though its kind takes one elsewhere: the surface asks the inner
+/// parameter by the one rule, as the module's own tile does (#431).
+#[test]
+fn an_exposed_note_voice_count_takes_no_drop() {
+    let app = voices_app_kind("loom.midi.note");
+    let tile = app.session.scene.module(1).unwrap();
+    let widget = &tile.panel.widgets[0];
+    assert_eq!(widget.label, "Voices");
+    let note = loom_modules::registry().resolve("loom.midi.note").unwrap();
+    let inside = note.panel.widgets.iter().find(|w| w.binds("voices")).unwrap();
+    assert!(inside.kind.takes_modulation(), "the kind alone would take one");
+    assert!(!widget.takes_modulation);
+    assert!(!widget.accepts_modulation());
 }
 
 /// Sub-patch output hovers retain their description and expose the compiled stereo bundle width.
@@ -889,6 +906,7 @@ fn a_drawn_widget_is_as_large_as_its_place() {
             exposed: false,
             inert: false,
             given_size: None,
+            takes_modulation: kind.takes_modulation(),
         };
         assert_eq!(view.size(), kind.size(names.len()), "{kind:?}");
     }
@@ -913,6 +931,7 @@ fn a_drawn_widget_is_as_large_as_its_place() {
             exposed: false,
             inert: false,
             given_size: None,
+            takes_modulation: false,
         };
         assert_eq!(view.size(), kind.size(0), "{kind:?}");
     }

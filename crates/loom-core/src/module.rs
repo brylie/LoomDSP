@@ -749,6 +749,13 @@ impl Param<'_> {
 pub mod testing {
     use super::*;
 
+    /// Whether a module's own gate or trigger output is high. Such an output
+    /// is exactly 0 or 1, so its midpoint reads it; a gate input is read
+    /// with [`crate::signal::GateReader`] instead (ADR-0068).
+    pub fn output_high(value: f32) -> bool {
+        value >= 0.5
+    }
+
     /// Runs `module.process` once over the given buffers, with the transport
     /// stopped at position 0.
     ///

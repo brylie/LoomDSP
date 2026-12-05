@@ -302,6 +302,7 @@ pub(super) fn key(name: &str) -> Result<Key, String> {
         "end" => Key::End,
         "pageup" => Key::PageUp,
         "pagedown" => Key::PageDown,
+        "f1" => Key::F1,
         "f2" => Key::F2,
         "f6" => Key::F6,
         _ if name.chars().count() == 1 => {

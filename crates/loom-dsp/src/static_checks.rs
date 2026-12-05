@@ -5,7 +5,7 @@
 
 use crate::{
     blend, delay, dynamics, envelope, euclid, fft, filter, limiter, loudness, noise, oscillator, phase, random,
-    resample, slew, voice,
+    resample, slew, voice, wavetable,
 };
 
 const fn is_send<T: Send>() {}
@@ -38,6 +38,9 @@ const _: () = {
     is_send::<resample::Resampler>();
     is_send::<slew::Slew>();
     is_send::<voice::Allocator>();
+    is_send::<wavetable::builtin::BuiltinBuilder>();
+    is_send::<wavetable::levels::LevelBuilder>();
+    is_send::<wavetable::reader::Reader>();
 
     is_copy::<dynamics::Coefficients>();
     is_copy::<envelope::Settings>();
@@ -52,4 +55,7 @@ const _: () = {
     is_copy::<random::Rng>();
     is_copy::<voice::Note>();
     is_copy::<voice::Voice>();
+    is_copy::<wavetable::builtin::Builtin>();
+    is_copy::<wavetable::levels::Level>();
+    is_copy::<wavetable::reader::Reader>();
 };

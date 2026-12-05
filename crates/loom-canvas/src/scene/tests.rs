@@ -38,6 +38,7 @@ fn knob(x: u8, y: u8) -> WidgetView {
         exposed: false,
         inert: false,
         given_size: None,
+        takes_modulation: true,
     }
 }
 
@@ -47,6 +48,7 @@ fn knob(x: u8, y: u8) -> WidgetView {
 #[test]
 fn a_meter_does_not_grow_over_a_widget() {
     let widget = |kind, x, y| WidgetView {
+        takes_modulation: crate::scene::tests::takes_modulation(&kind),
         kind,
         x,
         y,
@@ -144,6 +146,7 @@ fn a_growing_scope_moves_the_controls_below_it_down() {
                 exposed: false,
                 inert: false,
                 given_size: None,
+                takes_modulation: false,
             },
             knob(0, 8),
         ],
@@ -187,6 +190,7 @@ fn growable_tiles_use_saved_dimensions() {
                 exposed: false,
                 inert: false,
                 given_size: None,
+                takes_modulation: false,
             },
         ],
         ..PanelView::default()
@@ -269,6 +273,7 @@ fn controls_take_the_press_and_lights_do_not() {
                 exposed: false,
                 inert: false,
                 given_size: None,
+                takes_modulation: false,
             },
         ],
         ..PanelView::default()
@@ -529,6 +534,7 @@ fn tile_with(kind: WidgetViewKind, width: u8, height: u8) -> ModuleView {
         width,
         height,
         widgets: vec![WidgetView {
+            takes_modulation: crate::scene::tests::takes_modulation(&kind),
             kind,
             x: 0,
             y: 0,
@@ -610,6 +616,7 @@ fn a_widget_below_any_trace_display_moves_down() {
             exposed: false,
             inert: false,
             given_size: None,
+            takes_modulation: true,
         });
         tile.size = Some((40, 40));
         let display = tile.widget_bounds(0).unwrap();
@@ -633,6 +640,7 @@ fn stacked_displays_never_cover_each_other() {
         exposed: false,
         inert: false,
         given_size: None,
+        takes_modulation: false,
     });
     tile.size = Some((40, 60));
     let upper = tile.widget_bounds(0).unwrap();
@@ -646,6 +654,7 @@ fn stacked_displays_never_cover_each_other() {
 /// A shown widget of `kind` at (`x`, `y`) in grid units.
 fn placed(kind: WidgetViewKind, x: u8, y: u8) -> WidgetView {
     WidgetView {
+        takes_modulation: crate::scene::tests::takes_modulation(&kind),
         kind,
         x,
         y,
@@ -915,6 +924,7 @@ fn a_growing_xy_scope_moves_what_is_below_it() {
         exposed: false,
         inert: false,
         given_size: None,
+        takes_modulation: true,
     });
     let before = tile.widget_bounds(1).unwrap().y;
     tile.size = Some((40, 40));
@@ -1116,6 +1126,7 @@ fn a_designed_panel_does_not_grow() {
             exposed: false,
             inert: false,
             given_size: Some((14, 7)),
+            takes_modulation: false,
         }],
         labels: vec![LabelView {
             x: 2,
@@ -1183,4 +1194,49 @@ fn every_tile_ends_its_padding_under_its_panel() {
         seen.insert((above * 10.0) as i32);
     }
     assert!(seen.len() > 1, "the room varies with the rows");
+}
+
+/// What a widget of `kind` built by hand in a test says about a dropped
+/// output. It mirrors `loom_core::WidgetKind::takes_modulation` and is not
+/// the rule: the app sets the field from the descriptor, and tests here have
+/// none.
+pub(crate) fn takes_modulation(kind: &WidgetViewKind) -> bool {
+    matches!(
+        kind,
+        WidgetViewKind::Knob { .. }
+            | WidgetViewKind::Fader { .. }
+            | WidgetViewKind::XyPad { .. }
+            | WidgetViewKind::Range { .. }
+            | WidgetViewKind::Number { .. }
+            | WidgetViewKind::Toggle
+            | WidgetViewKind::Radio { .. }
+            | WidgetViewKind::Select { .. }
+            | WidgetViewKind::Segmented { .. }
+    )
+}
+
+/// The canvas keeps no list of its own: a widget takes a drop exactly when the
+/// app said so, whatever its kind (#431).
+#[test]
+fn a_drop_follows_what_the_app_set() {
+    let widget = |kind| WidgetView {
+        takes_modulation: takes_modulation(&kind),
+        kind,
+        x: 0,
+        y: 0,
+        label: String::new(),
+        hover: HoverText::default(),
+        hidden: false,
+        exposed: false,
+        inert: false,
+        given_size: None,
+    };
+    let mut knob = widget(WidgetViewKind::Knob { steps: 0 });
+    assert!(knob.accepts_modulation());
+    knob.takes_modulation = false;
+    assert!(!knob.accepts_modulation(), "a schedule edit's knob, say");
+    let mut light = widget(WidgetViewKind::Light);
+    assert!(!light.accepts_modulation());
+    light.takes_modulation = true;
+    assert!(light.accepts_modulation());
 }

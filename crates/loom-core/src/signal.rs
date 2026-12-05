@@ -15,7 +15,8 @@ pub enum SignalType {
     Pitch,
     /// A ramp from 0.0 to 1.0 that wraps.
     Phase,
-    /// On/off. Values above 0.5 are high.
+    /// On/off. An input goes high when it rises above 0.2 and low when it
+    /// falls below 0.1 ([`GateReader`], ADR-0068).
     Gate,
 }
 
@@ -32,8 +33,14 @@ impl SignalType {
     }
 }
 
-/// Gate threshold. Any value above this counts as "high".
-pub const GATE_THRESHOLD: f32 = 0.5;
+/// A gate input goes high when its value rises above this (ADR-0068): 2 V
+/// under the "1.0 = 10 V" model, so a 5 V gate (0.5) is high.
+pub const GATE_HIGH: f32 = 0.2;
+
+/// A high gate input goes low when its value falls below this (ADR-0068): 1 V.
+/// Between the two thresholds an input keeps its state, so a slow or noisy
+/// signal near a threshold switches once, not many times.
+pub const GATE_LOW: f32 = 0.1;
 
 /// Holds `value` at the largest finite value of its sign. A module uses it on
 /// the result of its own arithmetic on finite inputs, because a product or sum
@@ -45,10 +52,49 @@ pub fn hold_finite(value: f32) -> f32 {
     value.clamp(-f32::MAX, f32::MAX)
 }
 
-/// Returns true when a gate value is high.
-#[inline]
-pub fn gate_is_high(value: f32) -> bool {
-    value > GATE_THRESHOLD
+/// Reads a gate input with hysteresis (ADR-0068): high once the value rises
+/// above [`GATE_HIGH`], low again once it falls below [`GATE_LOW`]. Between
+/// the two it keeps its state. NaN reads low in either state, the safe side.
+///
+/// Keep one in the module for each input and each copy, and call
+/// [`GateReader::read`] once per frame, in order. The state carries over
+/// between calls to `process`, so the result does not depend on block size.
+/// A new reader is low. `docs/learn/triggers-and-gates.md` explains why a
+/// gate needs two thresholds.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct GateReader {
+    high: bool,
+}
+
+impl GateReader {
+    /// A reader whose state is low.
+    pub const fn new() -> Self {
+        Self { high: false }
+    }
+
+    /// Takes the next frame's value and returns whether the gate is high.
+    #[inline]
+    pub fn read(&mut self, value: f32) -> bool {
+        // Written so NaN fails the rise and passes the fall.
+        self.high = if self.high {
+            value >= GATE_LOW
+        } else {
+            value > GATE_HIGH
+        };
+        self.high
+    }
+
+    /// Whether the last frame read was high.
+    #[inline]
+    pub fn is_high(&self) -> bool {
+        self.high
+    }
+
+    /// Sets the state low, as in a new reader. Call it from `Module::reset`.
+    #[inline]
+    pub fn reset(&mut self) {
+        self.high = false;
+    }
 }
 
 /// The value of a trigger output for one frame: 1.0 on the frame the
@@ -62,40 +108,48 @@ pub fn trigger(fired: bool) -> f32 {
     if fired { 1.0 } else { 0.0 }
 }
 
-/// Finds triggers on an input: rising edges, where a high frame (above 0.5)
-/// follows a low one (ADR-0007). Any gate works as a trigger this way.
+/// Finds triggers on an input: rising edges, where a high frame follows a
+/// low one, read with a [`GateReader`] (ADR-0007, ADR-0068). Any gate works
+/// as a trigger this way.
 ///
 /// Keep one in the module and call [`EdgeDetector::rising`] once per frame,
 /// in order. The state carries over between calls to `process`, so the
 /// result does not depend on block size.
 ///
 /// A new detector counts as low, so an input that is high from the first
-/// frame fires on that frame. There is no hysteresis.
+/// frame fires on that frame. A module that needs the input's level as well
+/// as its edges reads [`EdgeDetector::is_high`], so the two always agree.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct EdgeDetector {
-    was_high: bool,
+    gate: GateReader,
 }
 
 impl EdgeDetector {
     /// A detector whose previous frame counts as low.
     pub const fn new() -> Self {
-        Self { was_high: false }
+        Self {
+            gate: GateReader::new(),
+        }
     }
 
     /// Takes the next frame's value. True when it is a rising edge.
     #[inline]
     pub fn rising(&mut self, value: f32) -> bool {
-        let high = gate_is_high(value);
-        let rising = high && !self.was_high;
-        self.was_high = high;
-        rising
+        let was_high = self.gate.is_high();
+        self.gate.read(value) && !was_high
+    }
+
+    /// Whether the last frame read was high.
+    #[inline]
+    pub fn is_high(&self) -> bool {
+        self.gate.is_high()
     }
 
     /// Forgets the previous frame, as in a new detector. Call it from
     /// `Module::reset`.
     #[inline]
     pub fn reset(&mut self) {
-        self.was_high = false;
+        self.gate.reset();
     }
 }
 

@@ -590,7 +590,7 @@ impl Module for Sum {
 /// A module that keeps a NaN in its state fails, naming the input, the
 /// value, and the output.
 #[test]
-#[should_panic(expected = "test.sum: after NaN on input `in` (frames 1068 to 1075), output `out` is still NaN")]
+#[should_panic(expected = "test.sum: after NaN on input `in` (frames 998 to 1005), output `out` is still NaN")]
 fn a_module_that_keeps_a_non_finite_input_fails() {
     Harness::new(&SUM).frames(2_000).check_non_finite_recovery();
 }
@@ -605,7 +605,7 @@ fn a_module_without_state_recovers() {
 
 /// The render must be long enough to show recovery.
 #[test]
-#[should_panic(expected = "but the non-finite check needs more than 1556")]
+#[should_panic(expected = "but the non-finite check needs more than 1486")]
 fn a_short_render_cannot_show_recovery() {
     Harness::new(&ECHO).frames(1_000).check_non_finite_recovery();
 }
@@ -613,7 +613,7 @@ fn a_short_render_cannot_show_recovery() {
 /// The recovery window is 10 ms at any sample rate, so a render at 96 kHz
 /// needs 960 recovery frames, not 480.
 #[test]
-#[should_panic(expected = "but the non-finite check needs more than 2036")]
+#[should_panic(expected = "but the non-finite check needs more than 1966")]
 fn the_recovery_window_scales_with_the_sample_rate() {
     Harness::new(&ECHO)
         .sample_rate(96_000.0)
@@ -804,7 +804,7 @@ fn the_copy_check_runs_at_block_size_one() {
 struct PhaseOffset {
     wraps: bool,
     offset: f32,
-    high: bool,
+    reset: loom_core::signal::EdgeDetector,
 }
 
 impl Module for PhaseOffset {
@@ -812,10 +812,9 @@ impl Module for PhaseOffset {
         let ([phase, reset], [out]) = io.split::<2, 1>();
         for ((out, &phase), &reset) in out.iter_mut().zip(phase).zip(reset) {
             let phase = if self.wraps { phase - phase.floor() } else { phase };
-            if reset > 0.5 && !self.high {
+            if self.reset.rising(reset) {
                 self.offset = phase;
             }
-            self.high = reset > 0.5;
             let x = phase - self.offset;
             *out = x - x.floor();
         }
@@ -839,7 +838,7 @@ macro_rules! phase_offset {
                 Box::new(PhaseOffset {
                     wraps: $wraps,
                     offset: 0.0,
-                    high: false,
+                    reset: loom_core::signal::EdgeDetector::new(),
                 })
             }),
             panel: loom_core::Panel::EMPTY,
@@ -941,17 +940,16 @@ impl Module for Silent {
 struct Capture {
     guarded: bool,
     held: f32,
-    high: bool,
+    trigger: loom_core::signal::EdgeDetector,
 }
 
 impl Module for Capture {
     fn process(&mut self, _: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let ([input, trigger], [out]) = io.split::<2, 1>();
         for ((out, &input), &trigger) in out.iter_mut().zip(input).zip(trigger) {
-            if trigger > 0.5 && !self.high && (!self.guarded || input.is_finite()) {
+            if self.trigger.rising(trigger) && (!self.guarded || input.is_finite()) {
                 self.held = input;
             }
-            self.high = trigger > 0.5;
             *out = self.held;
         }
     }
@@ -977,7 +975,7 @@ macro_rules! capture {
                 Box::new(Capture {
                     guarded: $guarded,
                     held: 0.0,
-                    high: false,
+                    trigger: loom_core::signal::EdgeDetector::new(),
                 })
             }),
             panel: loom_core::Panel::EMPTY,
@@ -1104,11 +1102,12 @@ fn the_all_input_check_passes_a_module_with_no_inputs() {
         .check_extreme_recovery_all();
 }
 
-/// A harness that stores a huge input on one edge, and never again.
+/// A harness that stores a huge input on one edge, and never again. The
+/// edge, at 25 ms (frame 1200), falls inside the hold of the extreme value.
 fn capture_once() -> Harness {
     Harness::new(&UNGUARDED_CAPTURE)
         .frames(EXTREME_RENDER)
-        .input("trigger", Signal::gate(0.06, 0.07))
+        .input("trigger", Signal::gate(0.025, 0.03))
 }
 
 /// A value held for good stays finite, so the finite level passes it. That level
@@ -1296,14 +1295,18 @@ fn a_stop_holds_the_position() {
 const _: () = assert!(BAD_START <= BAD_EDGE && BAD_EDGE < BAD_START + BAD_FRAMES);
 const _: () = assert!(BAD_START + BAD_FRAMES + 480 < BAD_NEXT_EDGE);
 
+/// The frames where a gate input reading `wave` rises, as a module reads it
+/// (ADR-0068).
+fn rises(wave: &[f32]) -> Vec<usize> {
+    let mut detector = loom_core::signal::EdgeDetector::new();
+    (0..wave.len()).filter(|&i| detector.rising(wave[i])).collect()
+}
+
 /// The wave must rise inside the bad frames, and rise again after the recovery.
 #[test]
 fn the_non_finite_timing_covers_the_edges() {
     let wave = Signal::non_finite_busy().render(BAD_NEXT_EDGE + 1, DEFAULT_SAMPLE_RATE);
-    let edges: Vec<usize> = (1..wave.len())
-        .filter(|&i| wave[i] > 0.5 && wave[i - 1] <= 0.5)
-        .collect();
-    assert_eq!(edges, [112, BAD_EDGE, BAD_NEXT_EDGE]);
+    assert_eq!(rises(&wave), [42, BAD_EDGE, BAD_NEXT_EDGE]);
 }
 
 // The settling time ends before the next edge, or nothing is compared.
@@ -1314,12 +1317,10 @@ const _: () = assert!(EXTREME_START + EXTREME_FRAMES + EXTREME_SETTLE < EXTREME_
 #[test]
 fn the_extreme_timing_covers_the_edges() {
     let wave = Signal::extreme_busy().render(EXTREME_RENDER, DEFAULT_SAMPLE_RATE);
-    let edges: Vec<usize> = (1..wave.len())
-        .filter(|&i| wave[i] > 0.5 && wave[i - 1] <= 0.5)
-        .collect();
+    let edges = rises(&wave);
     assert_eq!(edges.len(), 2, "{edges:?}");
     assert!((EXTREME_START..EXTREME_FLIP).contains(&edges[0]), "{edges:?}");
-    assert!(wave[EXTREME_START] <= 0.5);
+    assert!(wave[EXTREME_START] <= loom_core::signal::GATE_HIGH);
     assert_eq!(edges[1], EXTREME_NEXT_EDGE);
 }
 

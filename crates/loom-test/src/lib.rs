@@ -56,7 +56,7 @@ pub const DEFAULT_TOLERANCE: f32 = 1e-5;
 /// First frame of the non-finite input in
 /// [`Harness::check_non_finite_recovery`]. The module runs normally before
 /// it, so it has state to lose. The bad frames cover [`BAD_EDGE`].
-pub const BAD_START: usize = 1_068;
+pub const BAD_START: usize = 998;
 
 /// How many frames the non-finite input lasts in
 /// [`Harness::check_non_finite_recovery`].
@@ -65,12 +65,12 @@ pub const BAD_FRAMES: usize = 8;
 /// The rising edge of [`Signal::non_finite_busy`] inside the bad frames. A
 /// module that stores an input on a trigger on another input takes the bad
 /// value here.
-pub const BAD_EDGE: usize = 1_072;
+pub const BAD_EDGE: usize = 1_002;
 
 /// The next rising edge of [`Signal::non_finite_busy`]. It overwrites bad state
 /// that [`BAD_EDGE`] captured, so the recovery time must end before it, or the
 /// check would pass a module that kept the bad value until then.
-pub const BAD_NEXT_EDGE: usize = 2_032;
+pub const BAD_NEXT_EDGE: usize = 1_962;
 
 /// Time a module may take to give finite output again after the
 /// non-finite input ends, in [`Harness::check_non_finite_recovery`], in
@@ -81,7 +81,7 @@ pub const RECOVERY_SECONDS: f64 = 0.010;
 /// Frame where [`Harness::check_extreme_recovery`] starts to hold the extreme
 /// value. It holds across the first rising edge of [`Signal::extreme_busy`], so
 /// state captured on a trigger sees the value.
-pub const EXTREME_START: usize = 2_300;
+pub const EXTREME_START: usize = 544;
 
 /// How long [`Harness::check_extreme_recovery`] holds the extreme value, in
 /// frames.
@@ -90,7 +90,7 @@ pub const EXTREME_FRAMES: usize = 960;
 /// Frame where one pass of [`Harness::check_extreme_recovery`] flips the sign,
 /// after the first rising edge. Subtracting a new huge value from a stored one
 /// of the other sign overflows, which holding one sign never shows.
-pub const EXTREME_FLIP: usize = 2_900;
+pub const EXTREME_FLIP: usize = 1_144;
 
 /// Frames from the end of the hold until output must match a clean render, in
 /// [`Harness::check_extreme_recovery`]. A huge value takes time to leave a slow
@@ -100,7 +100,7 @@ pub const EXTREME_SETTLE: usize = 12_000;
 /// The second rising edge of [`Signal::extreme_busy`]. That edge overwrites bad
 /// state captured on the first one, so the comparison must end here, or it
 /// would pass a module that kept the bad value until then.
-pub const EXTREME_NEXT_EDGE: usize = 26_788;
+pub const EXTREME_NEXT_EDGE: usize = 25_032;
 
 /// The shortest render for [`Harness::check_extreme_recovery`]: two periods of
 /// [`Signal::extreme_busy`].

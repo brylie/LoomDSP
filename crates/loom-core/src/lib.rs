@@ -59,7 +59,7 @@ pub use descriptor::{
     Magnitude, MissingText, ModuleConfig, ModuleDescriptor, ModuleRole, NotANumber, Panel, ParamMapper, ParamMapping,
     ParamOptions, ParamRange, ParamSpec, PatternSpec, Polarity, PortDefault, PortRange, PortSpec, RingForm, Ruler,
     RulerUnit, ShownWhen, SpecKind, StepPattern, Undocumented, Unplugged, Widget, WidgetKind, assert_documented,
-    number_text,
+    control_takes_modulation, number_text,
 };
 pub use display::{DisplayReader, DisplaySource, TriggerFlag};
 pub use engine::{Engine, EngineConfig, EngineStats, RestartFadeSender};
