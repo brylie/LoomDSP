@@ -634,7 +634,7 @@ A one-step gesture on a cable or an output places a scope or a level meter next 
 
 ### Canvas context menu
 
-**Status:** Agreed, M3 ([#330](https://github.com/brylie/LoomDSP/issues/330), 2026-11-01). It grows the probe menu above into the one canvas menu.
+**Status:** Agreed, M3.5 ([#330](https://github.com/brylie/LoomDSP/issues/330), 2026-11-01). It grows the probe menu above into the one canvas menu. The row for a control or a display is Implemented in M3 ([#1036](https://github.com/brylie/LoomDSP/pull/1036)).
 
 A right-click opens a menu for what is under the pointer. Right-clicking a tile that is not selected selects it first.
 

@@ -131,6 +131,17 @@ impl Phasor {
         self.phase -= self.phase.floor();
     }
 
+    /// Sets the phase, wrapped to 0 to 1. A phase that is not finite gives
+    /// 0, so a bad value never reaches the state.
+    #[inline]
+    pub fn set(&mut self, phase: f64) {
+        self.phase = if phase.is_finite() { phase - phase.floor() } else { 0.0 };
+        // `x - floor(x)` rounds up to 1 for a tiny negative `x`.
+        if self.phase >= 1.0 {
+            self.phase = 0.0;
+        }
+    }
+
     /// Back to phase 0.
     #[inline]
     pub fn reset(&mut self) {

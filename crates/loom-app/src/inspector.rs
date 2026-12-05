@@ -1001,20 +1001,33 @@ impl App {
                 assignments: self.assignment_rows(names, id, index),
             }
         };
-        let unused = (!d.is_shown(index, &node.params)).then(|| {
-            let mode = spec.options.shown_when.and_then(|w| d.param_index(w.param));
-            match mode.map(|m| (&d.params[m], d.effective_value(m, &node.params))) {
-                Some((mode, value)) => match mode.choice_name(value) {
-                    Some(choice) => format!("Not used in {choice}"),
-                    // An on and off switch, such as Scope's Auto.
-                    None => format!(
-                        "Not used while {} is {}",
-                        mode.label,
-                        if value > 0.5 { "on" } else { "off" }
-                    ),
-                },
-                None => "Not used in this mode".to_string(),
-            }
+        // A cable that overrides the mode leaves the mode, and what it
+        // names, unused (ADR-0066).
+        let cabled = |input| {
+            graph
+                .source_of(loom_core::InputRef {
+                    module: ModuleId(id),
+                    port: input,
+                })
+                .is_some()
+        };
+        let by_cable = d.cable_unused_text(d.params[index].name, cabled);
+        let unused = by_cable.or_else(|| {
+            (!d.is_shown(index, &node.params)).then(|| {
+                let mode = spec.options.shown_when.and_then(|w| d.param_index(w.param));
+                match mode.map(|m| (&d.params[m], d.effective_value(m, &node.params))) {
+                    Some((mode, value)) => match mode.choice_name(value) {
+                        Some(choice) => format!("Not used in {choice}"),
+                        // An on and off switch, such as Scope's Auto.
+                        None => format!(
+                            "Not used while {} is {}",
+                            mode.label,
+                            if value > 0.5 { "on" } else { "off" }
+                        ),
+                    },
+                    None => "Not used in this mode".to_string(),
+                }
+            })
         });
         // The field keeps the value's precision for typing.
         let shown = param::format_exact(spec, value);
@@ -1635,9 +1648,15 @@ impl App {
                         crate::outline::port_neighbours(&self.session.patch_map.structure, reference, true);
                     let patched = crate::outline::port_patched(&self.session.patch_map.structure, reference);
                     if !output && !patched {
-                        connects = format!("Not connected, reads {}", p.default.text());
+                        // What plays now: the normal, or what the mode
+                        // plays with no cable (ADR-0066).
+                        connects = format!("Not connected, {}", d.unplugged_text(port, &node.params));
                     }
-                    connects.push('.');
+                    if !output {
+                        crate::scene::add_cable_words(&mut connects, d, graph, (ModuleId(id), port), patched, true);
+                    } else {
+                        connects.push('.');
+                    }
                     PortRow {
                         direction: if output { "Output" } else { "Input" },
                         label: p.label,

@@ -6,7 +6,8 @@ Priorities: **Must**, **Should**, **Could**, **Won't (now)**. Phases refer to th
 - M1 Desktop patcher and live basics
 - M2 Encapsulation and polyphony
 - M2.5 Design system (one style definition, applied to the app and the built modules)
-- M3 Living systems (ready for the stage, then loopers, groups, logic, scenes, sequencers, and the module catalogue)
+- M3 Living systems (a module baseline first, ready for the stage, then loopers, groups, logic, scenes, sequencers, and the module catalogue)
+- M3.5 Studio and polish (studio processing modules, readable and findable patches, and measuring)
 - M4 Sharing and ecosystem
 - Later: not scheduled. Plugin and standalone export, and the web target. Revisit after M3.
 
@@ -67,7 +68,7 @@ See ADR-0007 for the full signal model.
 | FR-MOD-07 | A modulation matrix lists every assignment in a patch or sub-patch, editable by mouse and keyboard. | Must | M1 | One place to see and fix all routing, including routing without cables. |
 | FR-MOD-08 | Modulation depth is applied in the control's 0 to 1 range, using the parameter's own linear, logarithmic, or decibel mapping. | Must | M1 | Depth means the same on every control, and the arc shows what the engine does. |
 | FR-MOD-09 | Wide linear parameters, such as Multiply's gain, offer a choice of ranges (for example -0.1 to 0.1 or 0 to 10). The player picks one per module in the inspector. Controls and modulation work inside it, and patches save it. | Should | M1 | One knob over -10 to 10 is too coarse for fine jobs such as FM depth. A smaller range makes the knob precise and safe ([control ranges](../design/control-ranges.md)). |
-| FR-MOD-10 | A parameter that offers ranges can suggest the range that fits what its module's output feeds. The player applies it with one click. Ranges and values never change automatically when cables change. | Could | M3 | Helps the player pick a safe range, without making a patch's sound depend on what is connected ([port ranges](../design/port-ranges.md)). |
+| FR-MOD-10 | A parameter that offers ranges can suggest the range that fits what its module's output feeds. The player applies it with one click. Ranges and values never change automatically when cables change. | Could | M3.5 | Helps the player pick a safe range, without making a patch's sound depend on what is connected ([port ranges](../design/port-ranges.md)). |
 
 ## 5. Module library (`LIB`)
 
@@ -84,7 +85,7 @@ The first library should be small and composable. Phase 1 needs enough to build 
 | FR-LIB-07 | I/O: audio in/out, MIDI note/CC/pitch bend, transport and clock (tempo, position; see FR-LIB-25 to 27). | Must | M1 | Connects the patch to the outside world. |
 | FR-LIB-08 | Sequencing: step sequencer, Euclidean generator. (Clock Divide is FR-LIB-27.) | Should | M2 to M3 | Common in performance patches. Built in M2: the Euclidean rhythm. The step sequencer is M3 (#307). |
 | FR-LIB-09 | Effects: reverb, chorus, distortion/waveshaper, compressor. | Should | M2 to M3 | Users expect usable effects out of the box. Built in M2: the compressor (Dynamics). Reverb, chorus, and the waveshaper are M3. |
-| FR-LIB-10 | Spectral: FFT-based modules. | Could | M3 | Higher complexity and latency. |
+| FR-LIB-10 | Spectral: FFT-based modules. | Could | M3.5 | Higher complexity and latency. |
 | FR-LIB-11 | Every built-in module has a help page with a short description, port list, and example patch. | Must | M1 | Discoverability is essential for learners. |
 
 ### Library scope: everything is a module (ADR-0011)
@@ -96,7 +97,7 @@ LoomDSP is a grid for building living musical systems: patches that play, evolve
 | FR-LIB-12 | Modulators as modules, covering these families: audio-driven (envelope follower, audio-rate), envelopes (ADSR, AHDSR, drawn multi-segment curves, ramps), interface (macros, buttons, XY and vector pads), LFOs (tempo-synced, drawn curves, random, wavetable), modifiers (math, quantise, sample and hold, curve shaping), note-driven (expressions, note counter, keytracking, per-pitch-class), and sequence (step, per-step parameter sequences, multi-stage loops). | Must | M2 to M3 | Modulation and randomness are how living systems move. As modules, every modulator connects like anything else. |
 | FR-LIB-13 | Note and MIDI effects as modules: arpeggiator, strum, echo, harmonise, humanise, randomise, latch, note length, note repeats, quantise, transpose and transpose maps, velocity curve, multi-note, and novel ones such as bouncing-ball and stepwise generators. | Should | M3 | Note effects are central to generative and live work. Notes travel as per-voice signals (OQ-16, ADR-0038, [polyphony](../design/polyphony.md)). |
 | FR-LIB-14 | Sequencers as modules, including polymetric multi-output step sequencers: several lanes of different lengths, rates, and directions in one module, each lane with its own pitch, gate, and modulation outputs. Patterns are stored as module data. Lanes of different lengths come in M3 with MT-SEQ-01; rates and directions in M3. | Must | M3 | Polymetric sequencing is a core way to build evolving patterns. Several outputs per module let one sequencer drive notes and modulation at once. |
-| FR-LIB-15 | Device-style processors as modules: EQ, dynamics (compressor, limiter, gate, transient control), reverb, delays, modulation effects (chorus, flanger, phaser, tremolo), distortion, filters (comb, resonator bank), pitch and frequency shifting, spectral splitting, sampler, granular. | Should | M2 to M3 | Users expect finished-sounding tools, not only primitives. Some are built from primitives, others as optimised single modules. |
+| FR-LIB-15 | Device-style processors as modules: EQ, dynamics (compressor, limiter, gate, transient control), reverb, delays, modulation effects (chorus, flanger, phaser, tremolo), distortion, filters (comb, resonator bank), pitch and frequency shifting, spectral splitting, sampler, granular. | Should | M2 to M3.5 | Users expect finished-sounding tools, not only primitives. Some are built from primitives, others as optimised single modules. Transient control, multiband dynamics, pitch and frequency shifting, and spectral splitting are M3.5 ([#1011](https://github.com/brylie/LoomDSP/issues/1011), [#1013](https://github.com/brylie/LoomDSP/issues/1013), [#1014](https://github.com/brylie/LoomDSP/issues/1014)); the rest are M2 to M3. |
 | FR-LIB-16 | Modulation curves that run over bars or sections, built on the M1 transport and clock modules (FR-LIB-25 to 27), so patches can shape themselves over time. There is no arranger timeline. | Must | M3 | Arrangement happens inside the grid (ADR-0011). In plugins, the host transport drives the clock. |
 | FR-LIB-17 | Display modules: oscilloscope, spectrum, level meter, XY scope, value readout, drawn live inside the module on the canvas. | Should | M1 to M2 | Seeing signals is part of patching. Bitwig's Grid shows small live displays inside modules. |
 | FR-LIB-18 | A module declares its panel as data: controls bound to parameters, and displays (scope, light, step grid, Euclidean ring, envelope shape, looper waveform) fed by engine telemetry, display values, or module data. Uses the same widgets and format as front panels (ADR-0013). | Must | M1 | Rich module views are what make the grid feel like an instrument. Infrastructure first (M1), individual views follow their modules. |
@@ -155,7 +156,7 @@ LoomDSP is a grid for building living musical systems: patches that play, evolve
 | FR-VIS-02 | A scope module, plus a one-step "Add scope" on any cable or output that places one already connected. | Must | M1 | Core debugging tool. As a module it saves with the patch and can go on a front panel (ADR-0013). |
 | FR-VIS-03 | Spectrum analyser and level meter modules. | Should | M1 (level meter), M2 (spectrum) | Common sound design need. |
 | FR-VIS-04 | Visual data reaches the UI without blocking the audio thread and without allocation. | Must | M1 | See NFR-RT-01. |
-| FR-VIS-05 | The app estimates the range each port receives or sends, from cables, parameters, and nominal ranges, and shows it in the inspector. It warns about likely mistakes, such as a gate input that never goes above 0.5, without blocking anything. | Could | M3 | Shows what a cable carries without a scope, and teaches why a patch misbehaves ([port ranges](../design/port-ranges.md)). |
+| FR-VIS-05 | The app estimates the range each port receives or sends, from cables, parameters, and nominal ranges, and shows it in the inspector. It warns about likely mistakes, such as a gate input that never goes above 0.5, without blocking anything. | Could | M3.5 | Shows what a cable carries without a scope, and teaches why a patch misbehaves ([port ranges](../design/port-ranges.md)). |
 
 ## 9. Front panels (`PANEL`)
 
@@ -196,7 +197,7 @@ Live performance is the top priority after the core patcher works.
 | FR-MIDI-02 | MIDI learn for any parameter: touch a control, move a knob, done. | Must | M1 | Fast controller mapping is central to live use. |
 | FR-MIDI-03 | MPE support. | Should | M2 | Expressive controllers are common among the target audience. |
 | FR-MIDI-04 | Send MIDI out from a patch (notes, CC, clock). | Should | M2 to M3 | Live rigs drive other gear from sequencers. Built in M2: clock out. Notes and controllers are M3 (#510). |
-| FR-MIDI-05 | OSC input. | Could | M3 | Common in live coding and installation work. |
+| FR-MIDI-05 | OSC input. | Could | M4 | Common in live coding and installation work. |
 | FR-MIDI-06 | Controller mappings are saved per device, separate from patches, and restored when the device connects. | Must | M3 | The same controller is used across many patches. Remapping every time is slow. |
 | FR-MIDI-07 | Sync tempo to incoming MIDI clock, and send MIDI clock. | Should | M2 | Playing with drum machines and other performers. |
 | FR-MIDI-08 | MIDI devices can connect and disconnect while the app runs, without a restart. | Must | M1 | Cables get unplugged on stage. |

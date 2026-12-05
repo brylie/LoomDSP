@@ -4,8 +4,8 @@
 //! the build here.
 
 use crate::{
-    blend, delay, dynamics, envelope, euclid, filter, limiter, loudness, noise, oscillator, phase, random, resample,
-    slew, voice,
+    blend, delay, dynamics, envelope, euclid, fft, filter, limiter, loudness, noise, oscillator, phase, random,
+    resample, slew, voice,
 };
 
 const fn is_send<T: Send>() {}
@@ -18,6 +18,8 @@ const _: () = {
     is_send::<dynamics::Dynamics>();
     is_send::<envelope::Envelope>();
     is_send::<euclid::Pattern>();
+    is_send::<fft::Dft>();
+    is_send::<fft::Fft>();
     is_send::<filter::crossover::Crossover>();
     is_send::<filter::dc_blocker::DcBlocker>();
     is_send::<filter::eq::Cut>();
@@ -40,6 +42,7 @@ const _: () = {
     is_copy::<dynamics::Coefficients>();
     is_copy::<envelope::Settings>();
     is_copy::<euclid::Pattern>();
+    is_copy::<fft::Complex>();
     is_copy::<filter::crossover::Coefficients>();
     is_copy::<filter::eq::Coefficients>();
     is_copy::<filter::eq::CutCoefficients>();

@@ -428,7 +428,11 @@ fn value_control(module: u32, p: &ParamRow, position: f32, step: f32, control: &
             let down = (step * (steps - 1.0)).max(0.0);
             Item {
                 step: ((up != position).then(|| to(up)), (down != position).then(|| to(down))),
-                set_number: Some(SetNumber::Param { module, index, spec }),
+                set_number: Some(SetNumber::Param {
+                    module,
+                    index,
+                    spec: Box::new(spec),
+                }),
                 groups: true,
                 ..Item::new(id)
             }

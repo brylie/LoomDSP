@@ -1756,3 +1756,164 @@ fn a_row_label_shows_its_hover_text() {
         .join("\n");
     assert!(said.contains(description), "{said:?} says {description:?}");
 }
+
+/// What an input of module `id` says, by name, in the three places that
+/// say it (ADR-0066): the inspector's port line, the port's hover text,
+/// and the screen reader's description of the port. Selects the module.
+fn port_said(ui: &mut Ui, id: u32, input: &str) -> (String, String, String) {
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![id])));
+    ui.redraw();
+    let (index, label) = {
+        let graph = ui.app().session.controller.graph();
+        let d = graph.node(loom_core::ModuleId(id)).unwrap().descriptor;
+        let index = d.input_index(input).unwrap();
+        (index, d.inputs[index].label)
+    };
+    let crate::inspector::Inspector::Module(rows) = ui.app().inspector_model() else {
+        panic!("module {id}'s inspector");
+    };
+    let line = rows
+        .ports
+        .iter()
+        .filter(|p| p.direction == "Input")
+        .find(|p| p.label == label)
+        .unwrap()
+        .connects
+        .clone();
+    let hover = ui.app().session.scene.module(id).unwrap().inputs[index]
+        .hover
+        .connection
+        .clone()
+        .unwrap();
+    let port = crate::a11y::tree::tile_id(id).with("input").with(input);
+    let spoken = ui.a11y_tree().node_by_id(&port).description().unwrap().to_string();
+    (line, hover, spoken)
+}
+
+/// What parameter `param` of the selected module `id` says it is not used
+/// for, shown on its inspector row and spoken in the row's name.
+fn param_unused(ui: &mut Ui, id: u32, param: &str) -> (Option<String>, String) {
+    let crate::inspector::Inspector::Module(rows) = ui.app().inspector_model() else {
+        panic!("module {id}'s inspector");
+    };
+    let index = {
+        let graph = ui.app().session.controller.graph();
+        graph
+            .node(loom_core::ModuleId(id))
+            .unwrap()
+            .descriptor
+            .param_index(param)
+            .unwrap()
+    };
+    let shown = rows.params.iter().find(|p| p.index == index).unwrap().unused.clone();
+    let node = crate::inspector::ids::row(id, crate::inspector::ids::Kind::Param, param);
+    let spoken = ui.a11y_tree().node_by_id(&node).name().unwrap().to_string();
+    (shown, spoken)
+}
+
+/// An unplugged phase input says what plays in the module's mode, and a
+/// cable says it drives the module in every mode, while what the
+/// cable leaves unused says so (ADR-0066). The inspector, the port's
+/// hover text, and the screen reader say the same, and follow a plug and
+/// a pull.
+#[test]
+fn a_phase_input_says_what_plays_with_and_without_a_cable() {
+    let mut ui = Ui::open("subtractive.ron");
+    let (lfo, clock) = {
+        let app = ui.app_mut();
+        let lfo = app.session.controller.add_module("loom.mod.lfo").unwrap();
+        let clock = app.session.controller.add_module("loom.clock.clock").unwrap();
+        app.session.positions.insert(lfo.0, (900.0, 600.0));
+        app.session.positions.insert(clock.0, (600.0, 600.0));
+        app.commit();
+        (lfo, clock)
+    };
+    let free = "Not connected, runs at its own rate";
+    assert_eq!(
+        port_said(&mut ui, lfo.0, "phase"),
+        (format!("{free}."), format!("Phase input. {free}."), free.to_string())
+    );
+    assert_eq!(param_unused(&mut ui, lfo.0, "sync"), (None, "Sync".to_string()));
+
+    ui.app_mut()
+        .session
+        .controller
+        .connect_named(clock, "phase", lfo, "phase")
+        .unwrap();
+    ui.app_mut().commit();
+    let (line, hover, spoken) = port_said(&mut ui, lfo.0, "phase");
+    let drives = ", drives the module in every mode";
+    assert!(line.ends_with(&format!("{drives}.")), "{line}");
+    assert_eq!(hover, format!("Phase input. Connected{drives}."));
+    assert!(spoken.ends_with(drives), "{spoken}");
+    let unused = "Not used while a phase cable is connected";
+    for param in ["sync", "rate"] {
+        let (shown, spoken) = param_unused(&mut ui, lfo.0, param);
+        assert_eq!(shown.as_deref(), Some(unused), "{param}");
+        assert!(spoken.ends_with(&format!(", {unused}")), "{spoken}");
+    }
+    assert_eq!(param_unused(&mut ui, lfo.0, "shape").0, None, "the shape still acts");
+
+    let cable = ui
+        .app()
+        .session
+        .controller
+        .graph()
+        .source_of(loom_core::InputRef { module: lfo, port: 0 });
+    assert!(cable.is_some());
+    ui.app_mut()
+        .session
+        .controller
+        .disconnect(loom_core::InputRef { module: lfo, port: 0 })
+        .unwrap();
+    ui.app_mut().commit();
+    assert_eq!(port_said(&mut ui, lfo.0, "phase").1, format!("Phase input. {free}."));
+    assert_eq!(param_unused(&mut ui, lfo.0, "sync").0, None, "the pull");
+}
+
+/// Euclidean rhythm's ports follow its Source as it is set on the tile,
+/// which rebuilds no panel (`mode_key`), and a phase cable leaves its
+/// clock and reset unused (ADR-0066).
+#[test]
+fn euclids_ports_follow_its_source_and_a_phase_cable() {
+    let mut ui = Ui::open("subtractive.ron");
+    let (euclid, clock) = {
+        let app = ui.app_mut();
+        let euclid = app.session.controller.add_module("loom.gate.euclid").unwrap();
+        let clock = app.session.controller.add_module("loom.clock.clock").unwrap();
+        app.session.positions.insert(euclid.0, (900.0, 600.0));
+        app.session.positions.insert(clock.0, (600.0, 600.0));
+        app.commit();
+        (euclid, clock)
+    };
+    let source = {
+        let graph = ui.app().session.controller.graph();
+        graph.node(euclid).unwrap().descriptor.param_index("source").unwrap()
+    };
+    assert_eq!(
+        port_said(&mut ui, euclid.0, "phase").1,
+        "Phase input. Not connected, reads bar phase."
+    );
+    ui.app_mut().set_param(euclid.0, source, 1.0);
+    ui.redraw();
+    let steps = "Not connected, steps on each clock";
+    assert_eq!(
+        port_said(&mut ui, euclid.0, "phase"),
+        (format!("{steps}."), format!("Phase input. {steps}."), steps.to_string())
+    );
+
+    ui.app_mut()
+        .session
+        .controller
+        .connect_named(clock, "phase", euclid, "phase")
+        .unwrap();
+    ui.app_mut().commit();
+    let unused = "Not used while a phase cable is connected";
+    for input in ["clock", "reset"] {
+        let (line, hover, spoken) = port_said(&mut ui, euclid.0, input);
+        assert!(line.ends_with(&format!(". {unused}.")), "{line}");
+        assert!(hover.ends_with(&format!(". {unused}.")), "{hover}");
+        assert!(spoken.ends_with(&format!(". {unused}")), "{spoken}");
+    }
+    assert_eq!(param_unused(&mut ui, euclid.0, "source").0.as_deref(), Some(unused));
+}

@@ -91,7 +91,7 @@ Some older ADRs use `Refines` where a sentence stopped holding, such as ADR-0041
 | [0039](0039-editor-keeps-the-hierarchy-as-an-overlay.md) | The editor keeps the sub-patch hierarchy as an overlay on the flat graph | Accepted |
 | [0040](0040-stack-copies-and-mode-modules-are-implied.md) | Stack copies and the modules a mode adds are implied by the flattener | Accepted |
 | [0041](0041-own-ui-layer.md) | Our own UI layer on winit, wgpu, and AccessKit | Accepted |
-| [0042](0042-unpatched-phase-inputs-are-wired-for-the-player.md) | Unpatched phase inputs are wired for the player | Accepted |
+| [0042](0042-unpatched-phase-inputs-are-wired-for-the-player.md) | Unpatched phase inputs are wired for the player (a sentence of Prior art superseded by ADR-0066) | Accepted |
 | [0043](0043-unpatched-means-normalled.md) | Unpatched means normalled | Accepted |
 | [0044](0044-swap-fades-are-transient-at-every-copy.md) | Swap fades are transient at every copy | Accepted |
 | [0045](0045-a-seeded-value-of-a-voice-is-the-same-on-both-sides.md) | A seeded value that belongs to a voice is the same on both of its sides | Accepted |
@@ -115,3 +115,4 @@ Some older ADRs use `Refines` where a sentence stopped holding, such as ADR-0041
 | [0063](0063-audio-in-a-patch-is-flac.md) | Audio in a patch is FLAC, 16 or 24 bits for now | Accepted |
 | [0064](0064-audio-in-a-patch-has-hard-limits.md) | Audio in a patch has hard limits | Accepted |
 | [0065](0065-wavetables-are-band-limited-by-levels-built-at-load.md) | Wavetables are band-limited by levels built at load | Accepted |
+| [0066](0066-a-patched-phase-cable-always-wins.md) | A patched phase cable always wins | Accepted |
