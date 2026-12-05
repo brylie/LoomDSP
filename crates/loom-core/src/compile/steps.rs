@@ -61,6 +61,10 @@ pub(super) fn successors(layout: &Layout, compiled: &[CompiledAssignment]) -> (V
     let assignments = compiled
         .iter()
         .map(|assignment| (layout.index(assignment.source.module), assignment.target_node));
+    // The follow edges order every follower after the Scale and Tuning
+    // module. Liveness walks these edges too, so a Scale module with no
+    // display value would stay scheduled while a live module follows it.
+    // Today its display value makes it a root anyway (scale-and-tuning.md).
     for (u, v) in cables.chain(assignments).chain(layout.follow_edges()) {
         succ[u].push(v);
         if u == v {

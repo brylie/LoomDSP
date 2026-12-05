@@ -156,8 +156,7 @@ fn a_loop_through_the_follow_edge_and_an_assignment_delays_each_once() {
 }
 
 /// A cable from a follower set to Own into the Scale and Tuning module makes
-/// no loop at all, and the Scale and Tuning module is scheduled with no cable
-/// of its own.
+/// no loop at all.
 #[test]
 fn only_a_patch_follower_makes_a_follow_edge() {
     let mut parts = engine();
@@ -174,10 +173,13 @@ fn only_a_patch_follower_makes_a_follow_edge() {
         "an Own follower adds no edge: {:?}",
         report.loops
     );
+}
 
-    // A Scale and Tuning module with no cables stays scheduled whether a
-    // follower is set to Patch or Own: its tile shows the active scale, a
-    // display value (FR-GRAPH-09).
+/// A Scale and Tuning module with no cables stays scheduled whether a
+/// follower is set to Patch or Own: its tile shows the active scale, a
+/// display value (FR-GRAPH-09).
+#[test]
+fn the_scale_module_is_always_scheduled() {
     let mut parts = engine();
     let c = &mut parts.controller;
     let scale = c.add_module("loom.pitch.scale").unwrap();
