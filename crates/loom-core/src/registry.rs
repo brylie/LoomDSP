@@ -226,10 +226,11 @@ impl Registry {
                 || !param.options.shapes_graph
                 || param.min != 0.0
                 || param.max != 1.0
+                || param.default != 0.0
                 || param.options.choices != ["Patch", "Own"]
             {
                 return Err(invalid(&format!(
-                    "parameter `{}`: a scale setting must be a graph-shaping whole number with the choices Patch and Own",
+                    "parameter `{}`: a scale setting must be a graph-shaping whole number with the choices Patch and Own, Patch by default",
                     param.name
                 )));
             }

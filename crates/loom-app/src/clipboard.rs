@@ -531,9 +531,9 @@ impl Group {
             })
             .collect();
         if kept.is_empty() {
-            let verb = if left_out.len() == 1 { "was" } else { "were" };
+            let each = if left_out.len() == 1 { "one" } else { "one of each" };
             return Err(format!(
-                "only the {} {verb} copied, and a patch has one, at the top level",
+                "the copy held only the {}. A patch has {each}, at the top level.",
                 left_out.join(" and the ")
             ));
         }

@@ -136,7 +136,7 @@ Nothing is added, no undo step is made, and the status bar says why, in these ca
 | The clipboard holds no text, or text that is not a patch | **The clipboard holds no LoomDSP modules** |
 | The patch format version is newer than this build | The same message as Open gives |
 | A parameter, port, module id, or sub-patch definition that the text refers to does not exist | **Cannot paste:** and the reason |
-| Only a patch-wide module (the Transport) was copied | **Cannot paste: only the Transport was copied, and a patch has one, at the top level** |
+| Only patch-wide modules were copied | **Cannot paste: the copy held only the Transport. A patch has one, at the top level.** With both: **Cannot paste: the copy held only the Transport and the Scale and Tuning module. A patch has one of each, at the top level.** |
 | Not enough free module slots | **Cannot paste: the patch has room for N more modules** |
 | The text is larger than the largest patch file (64 MB, `MAX_PATCH_BYTES`) | **Cannot paste: the text is larger than 64 MB.** The text is not parsed. *Why:* parsing that much would hold up the window, and no patch is that large |
 

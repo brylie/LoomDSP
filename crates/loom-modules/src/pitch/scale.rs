@@ -11,8 +11,9 @@
 use loom_core::scale::{BuiltIn, MAX_SCALES, Scale, ScaleSet};
 use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
-    Channels, DataDefault, DataKind, DataSlotSpec, LaneKind, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PatternSpec, PortDefault, PortIo, PortSpec, ProcessContext, ScaleTables, SignalType, SlotData, Widget,
+    Channels, DataDefault, DataKind, DataSlotSpec, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, LaneKind,
+    Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PatternSpec, PortDefault, PortIo, PortSpec,
+    ProcessContext, ScaleTables, SignalType, SlotData, Widget,
 };
 
 /// Most classes a tuning has, and so the cells of one scale lane.
@@ -55,7 +56,7 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
     name: "Scale and Tuning",
     category: "Pitch",
     family: loom_core::Family::NotesAndPitch,
-    description: "Holds the patch's tuning and up to eight scales, and switches the active scale on a trigger. Pitch modules set to follow the patch scale use it on the same sample.",
+    description: "Holds the patch's tuning and up to eight scales, and switches the active scale on a trigger. Pitch modules that follow the patch scale use the new scale on the same sample.",
     inputs: &[
         PortSpec {
             name: "next",
@@ -79,7 +80,7 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             name: "reset",
             label: "Reset",
             signal: SignalType::Gate,
-            description: "In Step mode, a rising edge goes back to the first scale.",
+            description: "In Step mode, a rising edge goes back to the first scale, even if Next rises on the same sample.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::Downmix,
@@ -99,7 +100,7 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             name: "changed",
             label: "Changed",
             signal: SignalType::Gate,
-            description: "Fires on the sample the active scale changes.",
+            description: "Gives a one-sample pulse when the active scale changes.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::PerChannel,
@@ -108,7 +109,7 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             name: "scale",
             label: "Scale",
             signal: SignalType::Modulation,
-            description: "The active scale as a whole number: 0 for the first, up to 7 for the eighth.",
+            description: "The active scale as a whole number, from 0 for the first up to 7 for the eighth (scale 1 gives 0).",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Span(0.0, 7.0),
             channels: Channels::PerChannel,
@@ -118,7 +119,7 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "tuning",
             label: "Tuning",
-            description: "How the octave is divided: into equal steps, or by the ratios of a just set.",
+            description: "How the octave is divided. Equal steps, or a just set: ratios of small whole numbers, pure in one key (5-limit or 7-limit).",
             min: 0.0,
             max: (BuiltIn::ALL.len() - 1) as f32,
             default: 2.0,
@@ -165,30 +166,74 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
         }
         .integer()
         .shapes_graph(),
-        root("root1", "Root 1", "The root of scale 1, as a step of the tuning from 0."),
-        root("root2", "Root 2", "The root of scale 2, as a step of the tuning from 0."),
-        root("root3", "Root 3", "The root of scale 3, as a step of the tuning from 0."),
-        root("root4", "Root 4", "The root of scale 4, as a step of the tuning from 0."),
-        root("root5", "Root 5", "The root of scale 5, as a step of the tuning from 0."),
-        root("root6", "Root 6", "The root of scale 6, as a step of the tuning from 0."),
-        root("root7", "Root 7", "The root of scale 7, as a step of the tuning from 0."),
-        root("root8", "Root 8", "The root of scale 8, as a step of the tuning from 0."),
+        root(
+            "root1",
+            "Root 1",
+            "The first note of scale 1, as a number of steps up from the tuning's first note. In 12 equal, 0 is C and 7 is G. A number past the last step is held to the last step.",
+        ),
+        root(
+            "root2",
+            "Root 2",
+            "The first note of scale 2, as a number of steps up from the tuning's first note. In 12 equal, 0 is C and 7 is G. A number past the last step is held to the last step.",
+        ),
+        root(
+            "root3",
+            "Root 3",
+            "The first note of scale 3, as a number of steps up from the tuning's first note. In 12 equal, 0 is C and 7 is G. A number past the last step is held to the last step.",
+        ),
+        root(
+            "root4",
+            "Root 4",
+            "The first note of scale 4, as a number of steps up from the tuning's first note. In 12 equal, 0 is C and 7 is G. A number past the last step is held to the last step.",
+        ),
+        root(
+            "root5",
+            "Root 5",
+            "The first note of scale 5, as a number of steps up from the tuning's first note. In 12 equal, 0 is C and 7 is G. A number past the last step is held to the last step.",
+        ),
+        root(
+            "root6",
+            "Root 6",
+            "The first note of scale 6, as a number of steps up from the tuning's first note. In 12 equal, 0 is C and 7 is G. A number past the last step is held to the last step.",
+        ),
+        root(
+            "root7",
+            "Root 7",
+            "The first note of scale 7, as a number of steps up from the tuning's first note. In 12 equal, 0 is C and 7 is G. A number past the last step is held to the last step.",
+        ),
+        root(
+            "root8",
+            "Root 8",
+            "The first note of scale 8, as a number of steps up from the tuning's first note. In 12 equal, 0 is C and 7 is G. A number past the last step is held to the last step.",
+        ),
     ],
     role: ModuleRole::Dsp(|_| Box::new(ScaleModule::new())),
     panel: Panel::new(
         9,
-        5,
+        7,
         &[
             Widget::select(0, 0, "tuning").wide(9),
             Widget::select(0, 2, "mode"),
-            Widget::knob(6, 2, "scales"),
+            Widget::readout(6, 2, 3, "active"),
+            Widget::knob(3, 4, "scales"),
         ],
     ),
-    displays: &[],
+    displays: &[DisplaySpec {
+        name: "active",
+        label: "Scale",
+        description: "The active scale, from 1 to 8.",
+        kind: DisplayKind::Level,
+        range: DisplayRange {
+            min: 1.0,
+            max: MAX_SCALES as f32,
+            unit: "",
+            format: DisplayFormat::Number { decimals: 0 },
+        },
+    }],
     data: &[DataSlotSpec {
         name: "scales",
-        label: "Scales",
-        description: "The eight scales, one lane each, with one cell per step of the tuning. A cell that is on puts that step in the scale.",
+        label: "Scale notes",
+        description: "The eight scales, one lane each, with one cell per step of the tuning. A cell that is on puts that step in the scale. Every scale starts with every note on.",
         kind: DataKind::Pattern(PatternSpec {
             lanes: &[LaneKind::Gates; MAX_SCALES],
             steps: CLASSES,
@@ -214,7 +259,17 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
 const TUNING: usize = SCALE.param_index("tuning").unwrap();
 const MODE: usize = SCALE.param_index("mode").unwrap();
 const SCALES: usize = SCALE.param_index("scales").unwrap();
-const ROOT1: usize = SCALE.param_index("root1").unwrap();
+/// The root of each scale, `root1` to `root8`, each looked up by name.
+const ROOTS: [usize; MAX_SCALES] = [
+    SCALE.param_index("root1").unwrap(),
+    SCALE.param_index("root2").unwrap(),
+    SCALE.param_index("root3").unwrap(),
+    SCALE.param_index("root4").unwrap(),
+    SCALE.param_index("root5").unwrap(),
+    SCALE.param_index("root6").unwrap(),
+    SCALE.param_index("root7").unwrap(),
+    SCALE.param_index("root8").unwrap(),
+];
 
 /// The `scales` data slot.
 const SCALES_DATA: usize = SCALE.data_index("scales").unwrap();
@@ -247,7 +302,7 @@ pub(crate) fn tables(params: &[f32], data: &[SlotData]) -> ScaleTables {
             let on = pattern.is_none_or(|pattern| pattern.step(lane, class).on);
             bits | (u64::from(on) << class)
         });
-        let root = whole(param(ROOT1 + lane), tuning.count() - 1);
+        let root = whole(param(ROOTS[lane]), tuning.count() - 1);
         *scale = Scale::new(root as u8, classes).fit(tuning.count());
     }
     ScaleTables {
@@ -320,6 +375,11 @@ impl Module for ScaleModule {
             changed[i] = trigger(self.active != before);
             scale[i] = self.active as f32;
         }
+    }
+
+    /// The active scale, counted from 1 as the panel names the scales.
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = (self.active + 1) as f32;
     }
 
     fn set_param(&mut self, index: usize, value: f32) {

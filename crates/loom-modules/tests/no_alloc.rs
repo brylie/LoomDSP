@@ -1505,8 +1505,14 @@ fn switching_scales_never_allocates() {
     c.set_param_named(scale, "root2", 7.0).unwrap();
     c.connect_named(bar, "trigger", scale, "next").unwrap();
     c.connect_named(follower, "root", out, "in").unwrap();
-    c.add_probe(OutputRef { module: scale, port: 2 }, ProbeKind::Scope)
-        .unwrap();
+    c.add_probe(
+        OutputRef {
+            module: scale,
+            port: loom_modules::pitch::SCALE.output_index("scale").unwrap(),
+        },
+        ProbeKind::Scope,
+    )
+    .unwrap();
     c.commit().unwrap();
     let mut left = [0.0; 512];
     let mut right = [0.0; 512];

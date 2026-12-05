@@ -239,7 +239,10 @@ impl Harness {
     /// The patch's tuning and scales the module reads, for the whole render.
     /// Default: 12 equal divisions, one chromatic scale (scale-and-tuning.md,
     /// rule 4). The active scale is the first. A Scale and Tuning module
-    /// ignores this and makes its own, from its parameters and data.
+    /// ignores this and makes its own, from its parameters and data. The
+    /// tables are built once, from the values set before the render: a
+    /// [`Harness::param_at`] change to a parameter that shapes them does not
+    /// reach them, where the engine would recompile.
     pub fn scale_tables(mut self, tables: loom_core::ScaleTables) -> Self {
         self.scale_tables = tables;
         self

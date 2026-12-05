@@ -95,8 +95,8 @@ fn transport_role_validates_its_run_gate() {
 }
 
 /// A Patch or Own scale setting (TR-08): the plain one registers, and one
-/// that is not a graph-shaping Patch or Own choice, or a second one, is
-/// refused.
+/// that is not a graph-shaping Patch or Own choice, Patch by default, or a
+/// second one, is refused.
 #[test]
 fn a_scale_setting_is_one_graph_shaping_patch_or_own() {
     const SETTING: crate::ParamSpec = param("scale", 0.0, 1.0, 0.0, "")
@@ -148,12 +148,22 @@ fn a_scale_setting_is_one_graph_shaping_patch_or_own() {
             .choices(&["Own", "Patch"])],
         ..GOOD
     };
+    static OWN_FIRST: ModuleDescriptor = ModuleDescriptor {
+        id: "test.own-first",
+        params: &[param("scale", 0.0, 1.0, 1.0, "")
+            .integer()
+            .shapes_graph()
+            .patch_scale()
+            .choices(&["Patch", "Own"])],
+        ..GOOD
+    };
     let mut registry = Registry::new();
     registry.register(&GOOD).unwrap();
     for (descriptor, words) in [
         (&TWO, "at most one"),
         (&NOT_GRAPH, "graph-shaping whole number"),
         (&OTHER_NAMES, "Patch and Own"),
+        (&OWN_FIRST, "Patch by default"),
     ] {
         let error = registry.register(descriptor).unwrap_err();
         assert!(error.to_string().contains(words), "{}: {error}", descriptor.id);

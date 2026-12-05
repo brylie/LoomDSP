@@ -337,8 +337,8 @@ fn a_library_item_is_inserted_as_a_copy() {
 
 /// Inserting a file that has a Transport and a Scale and Tuning module
 /// drops both, turns their cables into ports on the tile, and says so in
-/// the status bar; the patch still has its one Transport (sub-patches.md,
-/// Library; rule 8).
+/// the status bar; the patch still has its one Transport and no Scale and
+/// Tuning module (sub-patches.md, Library; rule 8).
 #[test]
 fn inserting_a_file_with_patch_wide_modules_leaves_them_out_with_a_note() {
     let dir = library();
@@ -364,6 +364,11 @@ fn inserting_a_file_with_patch_wide_modules_leaves_them_out_with_a_note() {
     assert!(
         graph.nodes().all(|(_, n)| n.unknown.is_none()),
         "no placeholder for the scale module inside"
+    );
+    assert_eq!(
+        graph.nodes().filter(|(_, n)| n.descriptor.role.is_scale()).count(),
+        0,
+        "the file's Scale and Tuning module stays out, at any level"
     );
     assert!(app.current_patch().subpatches["arp"].library.is_none());
 }

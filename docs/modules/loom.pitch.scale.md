@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-Holds the patch's tuning and up to eight scales, and switches the active scale on a trigger. Pitch modules set to follow the patch scale use it on the same sample.
+Holds the patch's tuning and up to eight scales, and switches the active scale on a trigger. Pitch modules that follow the patch scale use the new scale on the same sample.
 
 | | |
 |---|---|
@@ -17,38 +17,39 @@ Holds the patch's tuning and up to eight scales, and switches the active scale o
 |---|---|---|---|
 | **Next** (`next`) | gate | 0 | In Step mode, each rising edge moves to the next scale, and after the last back to the first. |
 | **Select** (`select`) | modulation | 0 | In Select mode, picks the scale: 0 to 1 spans the scales from the first to the last. |
-| **Reset** (`reset`) | gate | 0 | In Step mode, a rising edge goes back to the first scale. |
+| **Reset** (`reset`) | gate | 0 | In Step mode, a rising edge goes back to the first scale, even if Next rises on the same sample. |
 
 ## Outputs
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
 | **Root** (`root`) | pitch | bipolar | The pitch of the active scale's root in the octave from middle C up. |
-| **Changed** (`changed`) | gate | unipolar | Fires on the sample the active scale changes. |
-| **Scale** (`scale`) | modulation | unipolar | The active scale as a whole number: 0 for the first, up to 7 for the eighth. |
+| **Changed** (`changed`) | gate | unipolar | Gives a one-sample pulse when the active scale changes. |
+| **Scale** (`scale`) | modulation | unipolar | The active scale as a whole number, from 0 for the first up to 7 for the eighth (scale 1 gives 0). |
 
 ## Parameters
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Tuning** (`tuning`) | 5 equal, 7 equal, 12 equal, 17 equal, 19 equal, 22 equal, 24 equal, 31 equal, 41 equal, 53 equal, Just 5-limit, or Just 7-limit | 12 equal | How the octave is divided: into equal steps, or by the ratios of a just set. |
+| **Tuning** (`tuning`) | 5 equal, 7 equal, 12 equal, 17 equal, 19 equal, 22 equal, 24 equal, 31 equal, 41 equal, 53 equal, Just 5-limit, or Just 7-limit | 12 equal | How the octave is divided. Equal steps, or a just set: ratios of small whole numbers, pure in one key (5-limit or 7-limit). |
 | **Mode** (`mode`) | Step or Select | Step | Step: each trigger on Next moves to the next scale. Select: the Select input picks the scale. |
 | **Scales** (`scales`) | 1 to 8, whole numbers | 1 | How many of the eight stored scales the module switches between. |
-| **Root 1** (`root1`) | 0 to 63, whole numbers | 0 | The root of scale 1, as a step of the tuning from 0. |
-| **Root 2** (`root2`) | 0 to 63, whole numbers | 0 | The root of scale 2, as a step of the tuning from 0. |
-| **Root 3** (`root3`) | 0 to 63, whole numbers | 0 | The root of scale 3, as a step of the tuning from 0. |
-| **Root 4** (`root4`) | 0 to 63, whole numbers | 0 | The root of scale 4, as a step of the tuning from 0. |
-| **Root 5** (`root5`) | 0 to 63, whole numbers | 0 | The root of scale 5, as a step of the tuning from 0. |
-| **Root 6** (`root6`) | 0 to 63, whole numbers | 0 | The root of scale 6, as a step of the tuning from 0. |
-| **Root 7** (`root7`) | 0 to 63, whole numbers | 0 | The root of scale 7, as a step of the tuning from 0. |
-| **Root 8** (`root8`) | 0 to 63, whole numbers | 0 | The root of scale 8, as a step of the tuning from 0. |
+| **Root 1** (`root1`) | 0 to 63, whole numbers | 0 | The first note of scale 1, as a number of steps up from the tuning's first note. In 12 equal, 0 is C and 7 is G. A number past the last step is held to the last step. |
+| **Root 2** (`root2`) | 0 to 63, whole numbers | 0 | The first note of scale 2, as a number of steps up from the tuning's first note. In 12 equal, 0 is C and 7 is G. A number past the last step is held to the last step. |
+| **Root 3** (`root3`) | 0 to 63, whole numbers | 0 | The first note of scale 3, as a number of steps up from the tuning's first note. In 12 equal, 0 is C and 7 is G. A number past the last step is held to the last step. |
+| **Root 4** (`root4`) | 0 to 63, whole numbers | 0 | The first note of scale 4, as a number of steps up from the tuning's first note. In 12 equal, 0 is C and 7 is G. A number past the last step is held to the last step. |
+| **Root 5** (`root5`) | 0 to 63, whole numbers | 0 | The first note of scale 5, as a number of steps up from the tuning's first note. In 12 equal, 0 is C and 7 is G. A number past the last step is held to the last step. |
+| **Root 6** (`root6`) | 0 to 63, whole numbers | 0 | The first note of scale 6, as a number of steps up from the tuning's first note. In 12 equal, 0 is C and 7 is G. A number past the last step is held to the last step. |
+| **Root 7** (`root7`) | 0 to 63, whole numbers | 0 | The first note of scale 7, as a number of steps up from the tuning's first note. In 12 equal, 0 is C and 7 is G. A number past the last step is held to the last step. |
+| **Root 8** (`root8`) | 0 to 63, whole numbers | 0 | The first note of scale 8, as a number of steps up from the tuning's first note. In 12 equal, 0 is C and 7 is G. A number past the last step is held to the last step. |
 
 ## Panel
 
-9 by 5 grid units.
+9 by 7 grid units.
 
 - Select: **Tuning** (`tuning`)
 - Select: **Mode** (`mode`)
+- Readout: **Scale** (`active`): The active scale, from 1 to 8.
 - Knob: **Scales** (`scales`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
@@ -57,15 +58,18 @@ Holds the patch's tuning and up to eight scales, and switches the active scale o
 
 A patch has one Scale and Tuning module. It holds the patch's tuning and up to eight scales, and says which scale is active. Modules that follow the patch scale read it without cables, on the same sample it changes.
 
+Today, no module follows the patch scale yet, and every scale holds all the notes of the tuning. What you can use now is the Root output, and Tuning, which sets the steps for the whole patch. Modules that follow the scale, and a keys grid to edit each scale, are coming.
+
 - **Tuning** sets how the octave is divided for the whole patch: 12 equal steps, another number of equal steps, or a just set. See [Equal divisions and just intonation](../learn/equal-divisions-and-just-intonation.md).
 - **Step** mode: each trigger on **Next** moves to the next scale, and **Reset** goes back to the first. A reset and a next on the same sample give the first scale.
-- **Select** mode: the **Select** input picks the scale, from the first at 0 to the last near 1.
-- **Root** gives the active root as a pitch, so a drone or a bass can follow the key. **Changed** fires when the scale changes.
-- The module runs as one voice: a bundle on **Next** gives one active scale.
+- **Select** mode: the **Select** input picks the scale. The range 0 to 1 is split into equal parts, one for each scale.
+- **Root** gives the active root as a pitch, so a drone or a bass can follow the key. **Changed** fires when the scale changes. The tile shows the active scale, from 1.
+- Changing the Tuning keeps the root numbers, so 7 is G in 12 equal but another pitch in 19 equal.
+- A cable with several voices on **Next** still gives one scale for the whole patch.
 
 ## Example patch
 
-Changes key every bar: the Transport's bar trigger steps between two scales, rooted on C and on G, and a sine plays the root on each beat.
+Changes key every bar: the Transport's bar trigger steps between two scales, rooted on C and on G, and a sine plays the root on each beat. It uses only the Root output, since no module follows the scale yet.
 
 ```ron
 Patch(

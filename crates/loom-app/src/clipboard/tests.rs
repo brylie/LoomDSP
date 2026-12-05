@@ -308,12 +308,12 @@ fn paste_refuses_text_it_cannot_add_whole() {
     let transport = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.clock.transport@1")])"#;
     assert_eq!(
         refuse(transport),
-        "Cannot paste: only the Transport was copied, and a patch has one, at the top level"
+        "Cannot paste: the copy held only the Transport. A patch has one, at the top level."
     );
     let both = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.clock.transport@1"), PatchModule(id: 2, kind: "loom.pitch.scale@1")])"#;
     assert_eq!(
         refuse(both),
-        "Cannot paste: only the Transport and the Scale and Tuning module were copied, and a patch has one, at the top level"
+        "Cannot paste: the copy held only the Transport and the Scale and Tuning module. A patch has one of each, at the top level."
     );
     assert!(refuse("Patch(version: 99, modules: [(id: 1, kind: \"loom.osc.sine\")])").contains("newer"));
     let unknown = refuse("Patch(version: 1, modules: [(id: 1, kind: \"loom.none.such\")])");

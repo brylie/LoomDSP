@@ -46,6 +46,7 @@ The crate also has the one folder guard for tests, `TempDir`: a fresh folder, re
 | `.data(name, value)` | empty | Gives a [data slot](module-data.md) a value for the whole render. |
 | `.midi(events)` | none | MIDI events. Each event's `frame` counts from the start of the render. |
 | `.transport(settings)` | stopped, 120 BPM, 4/4 | The transport the module sees, starting at position 0. |
+| `.scale_tables(tables)` | 12 equal, one chromatic scale | The patch's tuning and scales the module reads ([scale and tuning](scale-and-tuning.md)), with the first scale active. A Scale and Tuning module makes its own tables from its parameters and data, as the compiler does. The tables are built once, before the render, so a `.param_at` change to a parameter that shapes them does not reach them. |
 | `.param_at(seconds, name, value)` | none | Changes a parameter during the render. See [Changes during a render](#changes-during-a-render). |
 | `.transport_at(seconds, settings)` | none | Changes the transport during the render. See [Changes during a render](#changes-during-a-render). |
 | `.voice(i, count)` | voice 1 of 1 | Runs the module as voice `i` of `count`, both counted from 1, as the engine runs one copy for each voice of a bundle. `count` is 1 to 16. A value outside that, or `i` above `count`, panics. |

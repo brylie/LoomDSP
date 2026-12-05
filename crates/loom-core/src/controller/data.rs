@@ -76,12 +76,8 @@ impl Controller {
     /// it. A module the engine does not hold yet brings its tables with the
     /// next schedule (scale-and-tuning.md).
     fn scale_tables_after(&self, changes: &[(ModuleId, usize, SlotData)]) -> Option<crate::ScaleTables> {
-        // The lowest ID wins, as the compiler picks it.
-        let (&id, node) = self
-            .graph
-            .nodes
-            .iter()
-            .find(|(_, node)| node.descriptor.role.is_scale())?;
+        let id = self.graph.scale_module()?;
+        let node = &self.graph.nodes[&id];
         let (_, build) = node.descriptor.role.scale()?;
         if !changes.iter().any(|(module, _, _)| *module == id) || node.slot.is_none_or(|slot| self.slots.is_fresh(slot))
         {

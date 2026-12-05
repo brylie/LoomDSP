@@ -2041,27 +2041,31 @@ impl App {
                 if through_scale == 0 {
                     String::new()
                 } else {
-                    format!(", {through_scale} through the patch scale")
+                    format!(
+                        ", {through_scale} {} through the patch scale",
+                        if through_scale == 1 { "loop" } else { "loops" }
+                    )
                 },
             ),
         }
     }
 
     /// The status bar's warning when the patch has more than one Scale and
-    /// tuning module: the one with the lowest ID is used
+    /// Tuning module. It names the one that is used, the lowest ID, by its
+    /// tile's caption, since a player cannot see module IDs
     /// (scale-and-tuning.md).
     pub(crate) fn unused_scales_text(&self) -> Option<String> {
-        let unused = &self.session.controller.last_report().unused_scales;
-        let ids: Vec<String> = unused.iter().map(|id| id.0.to_string()).collect();
-        let (last, rest) = ids.split_last()?;
-        let named = if rest.is_empty() {
-            format!("module {last} is")
-        } else {
-            format!("modules {} and {last} are", rest.join(", "))
-        };
+        let unused = self.session.controller.last_report().unused_scales.len();
+        if unused == 0 {
+            return None;
+        }
+        let graph = self.session.controller.graph();
+        let used = graph.scale_module()?;
+        let names = modulation::Names::new(graph, &self.session.hierarchy);
         Some(format!(
-            "This patch has {} Scale and Tuning modules; {named} not used.",
-            ids.len() + 1
+            "This patch has {} Scale and Tuning modules. Only {} is used.",
+            unused + 1,
+            names.module(used)
         ))
     }
 

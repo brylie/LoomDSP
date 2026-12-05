@@ -299,6 +299,16 @@ pub struct Graph {
 }
 
 impl Graph {
+    /// The Scale and Tuning module that gives the patch its tables: the one
+    /// with the lowest ID, as for the Transport. Any other is not used
+    /// (`docs/design/scale-and-tuning.md`, More than one).
+    pub fn scale_module(&self) -> Option<ModuleId> {
+        self.nodes
+            .iter()
+            .find(|(_, node)| node.descriptor.role.is_scale())
+            .map(|(&id, _)| id)
+    }
+
     /// The parameters that follow the mapping on `module`'s parameter
     /// `param`, or none.
     pub fn midi_followers(&self, module: ModuleId, param: usize) -> &[(ModuleId, usize)] {

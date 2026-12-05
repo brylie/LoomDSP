@@ -483,23 +483,27 @@ impl<'l, 'a> LoopOrder<'l, 'a> {
             .collect()
     }
 
-    /// The remaining member with the fewest unresolved inputs, lowest index
-    /// on ties. Only a member with a pending cable to delay counts, so a
-    /// follower that waits only on its follow edge is never picked and the
-    /// loop always moves on. With assignments left, only members on a
-    /// cable-only cycle.
+    /// The remaining member to break next: one that does not wait on a
+    /// follow edge first, then the fewest unresolved inputs, then the lowest
+    /// index. A follower still waiting on its follow edge would not be
+    /// released by delaying its cables, so it comes last. The preference is a
+    /// sort key, not a filter, so a member is always found. A member that
+    /// does not wait on a follow edge always has a pending cable: assignments
+    /// are left to the other branch, and the Scale and Tuning module waits
+    /// only on cables while it has not run. With assignments left, only
+    /// members on a cable-only cycle.
     fn fewest_inputs(&self, assignments_left: bool) -> usize {
         self.remaining()
-            .filter(|&v| {
-                if assignments_left {
-                    self.cable_cycle_at(v)
-                } else {
-                    self.incoming(v)
-                        .any(|(dep, from)| dep.is_cable() && self.pending(dep, *from))
-                }
-            })
-            .min_by_key(|&v| (self.indegree[&v], v))
+            .filter(|&v| !assignments_left || self.cable_cycle_at(v))
+            .min_by_key(|&v| (self.has_pending_follow(v), self.indegree[&v], v))
             .expect("remaining member")
+    }
+
+    /// True when `v` still waits on its follow edge from the Scale and
+    /// Tuning module.
+    fn has_pending_follow(&self, v: usize) -> bool {
+        self.incoming(v)
+            .any(|(dep, from)| matches!(dep, Dep::Follow(_)) && self.pending(dep, *from))
     }
 
     /// The pending cables into `v` to delay. With assignments left, only

@@ -202,7 +202,7 @@ impl<'a> Layout<'a> {
     /// channel of every stereo output.
     fn new(graph: &'a Graph, buffers: &mut Buffers) -> Self {
         let ids: Vec<ModuleId> = graph.nodes.keys().copied().collect();
-        let index_of = ids.iter().enumerate().map(|(i, id)| (*id, i)).collect();
+        let index_of: BTreeMap<ModuleId, usize> = ids.iter().enumerate().map(|(i, id)| (*id, i)).collect();
         let nodes: Vec<&Node> = graph.nodes.values().collect();
         // Stereo widths (ADR-0020). A copied DSP module runs a second
         // operation on its copy's slot, which the controller allocated.
@@ -239,10 +239,10 @@ impl<'a> Layout<'a> {
             .values()
             .any(|width| width.voices > 1)
             .then(|| buffers.add());
-        // The lowest ID wins, as for the Transport. The report names the
-        // others, which are not used.
-        let scale = nodes.iter().enumerate().find_map(|(v, node)| {
-            let (output, tables) = node.descriptor.role.scale()?;
+        // The report names the others, which are not used.
+        let scale = graph.scale_module().and_then(|id| {
+            let v = index_of[&id];
+            let (output, tables) = nodes[v].descriptor.role.scale()?;
             let followers = (0..nodes.len())
                 .filter(|&f| f != v && nodes[f].follows_patch_scale())
                 .collect();

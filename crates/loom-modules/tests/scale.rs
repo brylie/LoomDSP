@@ -77,7 +77,7 @@ fn follow(block: usize, follower_first: bool, from_scale: bool) -> Vec<f32> {
 /// Acceptance criteria 3 and 4, at carrier level: a `next` trigger switches
 /// the scale, and a follower uses the new scale on the same sample at block
 /// sizes 1, 77, and 512, whether its ID is below or above the Scale and
-/// tuning module's (the follow edge orders them).
+/// Tuning module's (the follow edge orders them).
 #[test]
 fn a_key_change_reaches_a_follower_on_the_trigger_sample() {
     for follower_first in [true, false] {
@@ -155,9 +155,9 @@ fn a_loop_through_the_follow_edge_and_an_assignment_delays_each_once() {
     assert_eq!(feedback.inserted_assignment_delays, vec![id]);
 }
 
-/// A loop elsewhere in the patch is not reported as running through the
-/// follow edge, and a cable from a follower set to Own into the Scale and
-/// tuning module makes no loop at all.
+/// A cable from a follower set to Own into the Scale and Tuning module makes
+/// no loop at all, and the Scale and Tuning module is scheduled with no cable
+/// of its own.
 #[test]
 fn only_a_patch_follower_makes_a_follow_edge() {
     let mut parts = engine();
@@ -175,8 +175,9 @@ fn only_a_patch_follower_makes_a_follow_edge() {
         report.loops
     );
 
-    // A Scale and Tuning module with no cables stays scheduled while a live
-    // follower is set to Patch, and is left out once it is set to Own.
+    // A Scale and Tuning module with no cables stays scheduled whether a
+    // follower is set to Patch or Own: its tile shows the active scale, a
+    // display value (FR-GRAPH-09).
     let mut parts = engine();
     let c = &mut parts.controller;
     let scale = c.add_module("loom.pitch.scale").unwrap();
@@ -187,7 +188,7 @@ fn only_a_patch_follower_makes_a_follow_edge() {
     assert!(!report.skipped.contains(&scale));
     c.set_param_named(follower, "scale", 1.0).unwrap();
     let report = c.commit().unwrap().clone();
-    assert!(report.skipped.contains(&scale));
+    assert!(!report.skipped.contains(&scale));
 }
 
 /// Two Scale and Tuning modules: the one with the lowest ID gives the
@@ -320,4 +321,137 @@ fn a_scales_edit_reaches_the_tables_in_the_same_block() {
     );
     let after = render(&mut parts, 64, 64, &[]).0;
     assert!(after.iter().all(|&x| (x - 0.07).abs() < 1e-6), "{:?}", &after[..4]);
+}
+
+/// The loop breaker first picks a member that does not wait on a follow
+/// edge: delaying the cables into a follower that still waits on its follow
+/// edge would not let it run. With a follower Q, a module A, and the Scale
+/// and Tuning module S, joined by the follow edge S to Q and the cables A to
+/// Q, Q to S, A to S, Q to A, and S to A, the loop takes three delays and
+/// none on A to Q.
+#[test]
+fn the_loop_breaker_picks_a_member_that_does_not_wait_on_a_follow_edge() {
+    let mut parts = engine();
+    let c = &mut parts.controller;
+    let q = c.add_module("test.follow").unwrap();
+    let a = c.add_module("loom.math.add").unwrap();
+    let s = c.add_module("loom.pitch.scale").unwrap();
+    let out = c.add_module("loom.io.audio-out").unwrap();
+    c.connect_named(a, "out", q, "in").unwrap();
+    c.connect_named(q, "root", s, "next").unwrap();
+    c.connect_named(a, "out", s, "select").unwrap();
+    c.connect_named(q, "root", a, "a").unwrap();
+    c.connect_named(s, "root", a, "b").unwrap();
+    c.connect_named(q, "root", out, "in").unwrap();
+    let report = c.commit().unwrap().clone();
+    assert_eq!(report.loops.len(), 1);
+    let feedback = &report.loops[0];
+    assert!(feedback.through_follow);
+    assert_eq!(feedback.inserted_delays.len(), 3, "{:?}", feedback.inserted_delays);
+    assert!(
+        !feedback
+            .inserted_delays
+            .iter()
+            .any(|&(from, to)| from.module == a && to.module == q),
+        "no delay on A to Q: {:?}",
+        feedback.inserted_delays
+    );
+}
+
+/// Renders a follower in a loop with the Scale and Tuning module: the
+/// follower's `root` goes back into the module's `reset`, and its values,
+/// all under 0.5, never trigger it. A bar trigger steps the scale. The
+/// output is the Scale module's `root` or the follower's.
+fn follow_in_a_loop(block: usize, follower_first: bool, from_scale: bool) -> Vec<f32> {
+    let mut parts = engine();
+    let early = follower_first.then(|| parts.controller.add_module("test.follow").unwrap());
+    let scale = two_keys(&mut parts);
+    let c = &mut parts.controller;
+    let follower = early.unwrap_or_else(|| c.add_module("test.follow").unwrap());
+    let out = c.add_module("loom.io.audio-out").unwrap();
+    c.connect_named(follower, "root", scale, "reset").unwrap();
+    let (heard, kept) = if from_scale {
+        (scale, follower)
+    } else {
+        (follower, scale)
+    };
+    c.connect_named(heard, "root", out, "in").unwrap();
+    let root = OutputRef {
+        module: kept,
+        port: c.graph().node(kept).unwrap().descriptor.output_index("root").unwrap(),
+    };
+    c.add_probe(root, loom_core::ProbeKind::Meter).unwrap();
+    let report = c.commit().unwrap().clone();
+    assert_eq!(report.loops.len(), 1);
+    assert!(report.loops[0].through_follow);
+    render(&mut parts, 1_200, block, &[]).0
+}
+
+/// Inside a loop, a follower runs one frame at a time after the Scale and
+/// Tuning module and reads the active scale of that frame, not the first
+/// frame of the block: its root equals the module's across the key changes,
+/// at block sizes 1, 77, and 512, in both ID orders.
+#[test]
+fn a_follower_in_a_loop_reads_the_scale_of_each_frame() {
+    for follower_first in [true, false] {
+        let scale = follow_in_a_loop(1, follower_first, true);
+        let changes = scale.windows(2).filter(|pair| pair[0] != pair[1]).count();
+        assert!(changes >= 2, "at least two key changes: {changes}");
+        for block in [1, 77, 512] {
+            let follower = follow_in_a_loop(block, follower_first, false);
+            assert_eq!(follower, scale, "block {block}, follower first: {follower_first}");
+        }
+    }
+}
+
+/// A loop that does not pass through the follow edge is not reported as
+/// running through it, even when a follower is in it.
+#[test]
+fn a_loop_beside_the_follow_edge_is_not_through_it() {
+    let mut parts = engine();
+    two_keys(&mut parts);
+    let c = &mut parts.controller;
+    let follower = c.add_module("test.follow").unwrap();
+    let add = c.add_module("loom.math.add").unwrap();
+    let out = c.add_module("loom.io.audio-out").unwrap();
+    c.connect_named(follower, "root", add, "a").unwrap();
+    c.connect_named(add, "out", follower, "in").unwrap();
+    c.connect_named(follower, "root", out, "in").unwrap();
+    let report = c.commit().unwrap().clone();
+    assert_eq!(report.loops.len(), 1, "{:?}", report.loops);
+    assert!(!report.loops[0].through_follow);
+}
+
+/// A data edit to a Scale and Tuning module that is not used, because one
+/// with a lower ID is, leaves the patch's tables and the follower as they
+/// are.
+#[test]
+fn a_data_edit_to_an_unused_scale_module_changes_nothing() {
+    let mut parts = engine();
+    let c = &mut parts.controller;
+    let _used = c.add_module("loom.pitch.scale").unwrap();
+    let unused = c.add_module("loom.pitch.scale").unwrap();
+    let follower = c.add_module("test.follow").unwrap();
+    let mul = c.add_module("loom.math.mul").unwrap();
+    let out = c.add_module("loom.io.audio-out").unwrap();
+    c.set_param_named(mul, "gain", 0.01).unwrap();
+    c.connect_named(follower, "notes", mul, "a").unwrap();
+    c.connect_named(mul, "out", out, "in").unwrap();
+    c.commit().unwrap();
+    let before = render(&mut parts, 64, 64, &[]).0;
+    assert!(before[SETTLED..].iter().all(|&x| (x - 0.12).abs() < 1e-6));
+    let steps = (0..12)
+        .map(|class| Step {
+            on: class % 2 == 0,
+            ..Step::DEFAULT
+        })
+        .collect();
+    let (pattern, _) = Pattern::new(vec![Lane::Steps(steps)], Vec::new());
+    let index = loom_modules::pitch::SCALE.data_index("scales").unwrap();
+    parts
+        .controller
+        .set_data(unused, index, SlotData::Pattern(Arc::new(pattern)))
+        .unwrap();
+    let after = render(&mut parts, 64, 64, &[]).0;
+    assert!(after.iter().all(|&x| (x - 0.12).abs() < 1e-6), "{:?}", &after[..4]);
 }

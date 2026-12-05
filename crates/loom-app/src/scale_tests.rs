@@ -27,11 +27,11 @@ fn the_status_line_names_the_follow_loop_and_the_unused_scale() {
     let loops = app.loops_text();
     assert_eq!(
         loops,
-        "1 feedback loop, 1 automatic 1-sample delay (dashed), 1 through the patch scale"
+        "1 feedback loop, 1 automatic 1-sample delay (dashed), 1 loop through the patch scale"
     );
     assert_eq!(
         app.unused_scales_text().as_deref(),
-        Some("This patch has 2 Scale and Tuning modules; module 4 is not used.")
+        Some("This patch has 2 Scale and Tuning modules. Only Scale and Tuning 1 is used.")
     );
 }
 

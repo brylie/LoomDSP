@@ -57,8 +57,8 @@ fn the_tuning_choices_follow_the_built_ins() {
 fn lanes_and_roots_make_the_scales() {
     let mut params = defaults();
     params[SCALES] = 2.0;
-    params[ROOT1] = 9.0;
-    params[ROOT1 + 1] = 40.0;
+    params[ROOTS[0]] = 9.0;
+    params[ROOTS[1]] = 40.0;
     let data = [lanes(&[&[0, 2, 4, 5, 7, 9, 11], &[1, 3], &[0]])];
     let made = tables(&params, &data);
     assert_eq!(made.scales.count(), 2);
@@ -86,7 +86,7 @@ fn values_out_of_range_still_give_tables() {
     let mut params = defaults();
     params[TUNING] = f32::NAN;
     params[SCALES] = 99.0;
-    params[ROOT1] = -3.0;
+    params[ROOTS[0]] = -3.0;
     let made = tables(&params, &[SlotData::Empty]);
     assert_eq!(made.tuning, BuiltIn::Equal5.tuning());
     assert_eq!(made.scales.count(), MAX_SCALES);
@@ -147,6 +147,31 @@ fn step_moves_on_each_trigger_and_wraps() {
     assert_eq!(root[6], tables.tuning.pitch_of(2, 0));
 }
 
+/// The tile's readout shows the active scale counted from 1, as the panel
+/// names the scales, while the `scale` output counts from 0.
+#[test]
+fn the_readout_counts_the_active_scale_from_one() {
+    let tables = rooted(3);
+    let mut module = ScaleModule::new();
+    let mut shown = [0.0; 1];
+    module.displays(&mut shown);
+    assert_eq!(shown, [1.0]);
+    let next = high(4, &[1, 3]);
+    let mut outputs = [vec![0.0; 4], vec![0.0; 4], vec![0.0; 4]];
+    let [root, changed, scale] = &mut outputs;
+    let ctx = ProcessContext::new(48_000.0, 4, &[]).with_scale(&tables, &[]);
+    loom_core::testing::run_with_context(
+        &mut module,
+        &ctx,
+        &[&next, &[0.0; 4], &[0.0; 4]],
+        &[true, true, true],
+        &mut [root, changed, scale],
+    );
+    module.displays(&mut shown);
+    assert_eq!(outputs[2][3], 2.0);
+    assert_eq!(shown, [3.0]);
+}
+
 /// `reset` goes back to scale 1, and wins over a `next` on the same frame.
 #[test]
 fn reset_goes_back_to_the_first_scale_and_wins() {
@@ -173,4 +198,26 @@ fn one_scale_never_changes() {
     let [_, changed, scale] = play(&rooted(1), 0.0, &high(6, &[0, 2, 4]), &[0.0; 6], &[0.0; 6]);
     assert!(scale.iter().all(|&x| x == 0.0));
     assert!(changed.iter().all(|&x| x == 0.0));
+}
+
+/// The tables are rebuilt only when the graph is compiled or the data
+/// changes, so they must read only parameters that recompile. Each other
+/// parameter, at its minimum and its maximum, leaves them as they are.
+#[test]
+fn only_graph_shaping_parameters_change_the_tables() {
+    let data = [lanes(&[&[0, 2, 4, 5, 7, 9, 11], &[0, 3, 7]])];
+    let mut params = defaults();
+    params[SCALES] = 2.0;
+    params[ROOTS[1]] = 7.0;
+    let before = tables(&params, &data);
+    for (index, spec) in SCALE.params.iter().enumerate() {
+        if spec.options.shapes_graph {
+            continue;
+        }
+        for value in [spec.min, spec.max] {
+            let mut moved = params.clone();
+            moved[index] = value;
+            assert_eq!(tables(&moved, &data), before, "{} at {value}", spec.name);
+        }
+    }
 }
