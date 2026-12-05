@@ -807,7 +807,7 @@ fn set_value_types_a_cell_s_value_as_one_step() {
     let shown = ui.app().ui_snapshot().typed_field.expect("the snapshot has the field");
     assert_eq!(
         (shown.cell, shown.reason.as_deref()),
-        (Some([VALUE, 3]), Some("Type a number"))
+        (Some([VALUE, 3]), Some("Type a number from 0 to 1."))
     );
     let (module, name) = shown.target.split_once(':').expect("a module and a name");
     let app = ui.app();

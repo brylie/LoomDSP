@@ -123,7 +123,7 @@ pub(super) fn starts_a_number(text: &str) -> bool {
 
 /// Why text typed on a step grid's cell is not a value: the words a
 /// parameter's field shows (panel-widgets.md, Typing a value).
-pub const CELL_NOT_A_NUMBER: &str = "Type a number";
+pub const CELL_NOT_A_NUMBER: &str = "Type a number from 0 to 1.";
 
 /// The value text typed on a step grid's cell sets: a number from 0 to 1,
 /// with a comma read as a decimal point, rounded to 1% and kept from 0 to 1

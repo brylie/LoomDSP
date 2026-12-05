@@ -857,7 +857,7 @@ impl GridNodes<'_> {
             // slider (ui-layer.md, section 7, rule 4).
             LaneForm::Values => slider(value),
             LaneForm::Both => {
-                let gate = if cell.on { "On" } else { "Off" };
+                let gate = if cell.on { "on" } else { "off" };
                 slider(sentences(&[format!("{gate}, {value}"), BOTH_CELL_TEXT.to_owned()])).action(Action::Click)
             }
             LaneForm::Chords => {

@@ -142,7 +142,7 @@ fn a_step_grid_is_a_group_of_lanes_and_cells() {
     assert_eq!(both.number(), Some(0.75));
     assert_eq!(
         both.description(),
-        Some("On, 0.75. Press to turn the gate on or off."),
+        Some("on, 0.75. Press to turn the gate on or off."),
         "the gate first"
     );
     assert!(both.offers(Action::Click) && both.offers(Action::Increment));
