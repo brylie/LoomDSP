@@ -43,7 +43,7 @@ const NEAREST: f64 = 2.0;
 /// - A's level is `sin²(π (d - 2) / W)`, and B's is 1 minus that, which is
 ///   B's own `sin²` because it sits W/2 away. So each head's level comes
 ///   from its own place, it is near 0 on the frame it wraps (at most
-///   `sin²(π |1 - r| / W)`), and the two always sum to 1.
+///   `sin²(π |1 - r| / W)`, within f32 rounding), and the two always sum to 1.
 /// - It reads, then writes, so a head at d reads the input of d frames ago,
 ///   and the level-weighted mean delay is exactly `2 + W / 2` ([`mean`](Self::mean)).
 /// - A steady tone comes out as lines `2 |1 - r| f_s / W` apart around

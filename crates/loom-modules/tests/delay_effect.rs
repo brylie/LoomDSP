@@ -1073,6 +1073,29 @@ fn analog_resets_and_copies() {
     harness.check_non_finite_recovery();
 }
 
+/// Reverse and Shimmer reset, copy their state, and recover from bad
+/// samples. The copy is taken at 9000 frames, in the middle of a half of
+/// Reverse's window clock (halves of 1200 frames), and must play on bit for
+/// bit as the original, so a Reverser that was not copied fails. A copy
+/// inside Shimmer's interval blend is in the module's unit tests, since the
+/// harness cannot replay a scheduled change.
+#[test]
+fn reverse_and_shimmer_reset_and_copy() {
+    for mode in [REVERSE, SHIMMER] {
+        let harness = Harness::new(&DELAY)
+            .sample_rate(RATE)
+            .seconds(0.6)
+            .input("in", Signal::from_fn(|frame| (frame as f32 * 0.03).sin() * 0.5))
+            .param("mode", mode)
+            .param("feedback", 70.0)
+            .param("time", 0.05);
+        harness.check_reset();
+        assert!(harness.check_copy_state(9_000), "mode {mode}");
+        harness.check_copy_state_repeatable(9_000);
+        harness.check_non_finite_recovery();
+    }
+}
+
 /// Seeded white noise from -`size` to `size` for the first `seconds`, then
 /// silence.
 fn noise_burst(seed: u32, seconds: f32, size: f32) -> Signal {
@@ -1405,10 +1428,13 @@ fn interval_change_step(interval: f32, then: f32) -> f32 {
 /// the sine moved up an octave steps twice as far as the sine, 0.009, plus
 /// the 30 ms blend's steepest step across two reads up to 1.8 apart, plus
 /// the shifter's own splices, and 0.005 for the colour stages (rules 11, 23,
-/// and 28).
+/// and 28). A splice moves a head's level by at most `π |1 - r| / W` a
+/// frame, at most π / 2878 at Octave up, across two head reads up to 1.8
+/// apart: about 0.002 (rule 25).
 fn shimmer_bound() -> f32 {
     let blend = (core::f32::consts::PI / (2.0 * 1440.0)).sin() * 1.8;
-    0.009 + blend + 0.005
+    let splice = core::f32::consts::PI / 2878.0 * 1.8;
+    0.009 + blend + splice + 0.005
 }
 
 /// Entering and leaving Shimmer crossfades the two reads, and a new interval
@@ -1440,15 +1466,38 @@ fn a_change_into_out_of_or_within_shimmer_does_not_step() {
     }
 }
 
-/// A third mode within 15 ms drops the read with the smaller share at once.
-/// Clean to Reverse, then Shimmer 15 ms later, where the share is one half:
-/// the wet signal steps by at most half the difference between the two
-/// reads, each at most the sine's 0.9 here, plus the Fade bound (rule 28).
+/// A third mode within 15 ms drops the read with the smaller share at once,
+/// and the third mode takes its place at that share. Clean to Reverse at
+/// 0.15 s, then Shimmer: the wet signal steps by at most the dropped share l
+/// times the difference between the two reads, each at most the sine's 0.9
+/// here, plus the Fade bound (rule 28).
+///
+/// - 8 ms in, at Time 30 ms, where the reads are loud: Reverse has l ≈ 0.17.
+///   A blend that dropped Clean's larger share instead steps by 0.56
+///   (measured), over the bound of 0.32.
+/// - 15 ms in, at Time 0.1 s: the tie, l = 0.5.
 #[test]
 fn a_third_mode_within_15_ms_steps_by_at_most_half_the_reads() {
+    let share = |frames: f32| 0.5 - 0.5 * (core::f32::consts::PI * frames / 1440.0).cos();
+    let x = |frame: usize| {
+        if frame < 14_400 {
+            let envelope = 0.5 - 0.5 * (frame as f32 * core::f32::consts::TAU / 14_400.0).cos();
+            (frame as f32 * 0.005).sin() * 0.9 * envelope
+        } else {
+            0.0
+        }
+    };
+    let render = both(plain(0.6), Signal::from_fn(x), Signal::from_fn(x))
+        .param("time", 0.03)
+        .param_at(0.15, "mode", REVERSE)
+        .param_at(0.15 + 384.0 / f64::from(RATE), "mode", SHIMMER)
+        .render();
+    let worst = worst_step(side(&render, 0), 0.0);
+    let bound = share(384.0) * (0.9 + 0.9) + shimmer_bound();
+    assert!(worst <= bound, "8 ms in: step {worst}, bound {bound}");
     let worst = mode_change_step(0.0, REVERSE, Some((0.165, SHIMMER)));
-    let bound = 0.5 * (0.9 + 0.9) + shimmer_bound();
-    assert!(worst <= bound, "step {worst}, bound {bound}");
+    let bound = share(720.0) * (0.9 + 0.9) + shimmer_bound();
+    assert!(worst <= bound, "15 ms in: step {worst}, bound {bound}");
 }
 
 /// At 100% feedback, Octave down hands each repeat's energy down an octave,

@@ -112,7 +112,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
     - **The loop's input is AC-coupled.** Each side's input passes a DC blocker, the output safety's one-pole high-pass at 5 Hz ([output safety](output-safety.md)), before Spread and the write. The dry path is not blocked. Clean's echoes are exact copies of the blocked input, not of the input itself. *Why:* the loop adds what it gets on every pass, so an offset grows by `1 / (1 - feedback)`: tenfold at 90%. A pulse wave at 10% width has an offset of 80% of its peak, and at 90% feedback its echoes would climb past the knee and be bent. A sound has no use for its offset in an echo.
 15. **A soft limit sits on every write.** It is exactly linear up to 1 (0 dBFS). Above that it bends smoothly toward 2 and never passes it: `y = sign(x) × (1 + tanh(|x| - 1))`. Its slope is 1 at 1, so the bend has no corner. *Why:* Clean repeats stay exact at every level a signal is meant to have, while a loop at 100% with a loud input can never run away.
 16. **A non-finite sample is written as 0**, by the soft limit itself, as in the Delay Line, and the feedback product is flushed to 0 below 10⁻²⁰ ([delay, rules 4 and 9](delay.md#rules)). *Why:* a bad sample must not circulate, and a fading tail must not end in denormals.
-17. **The output is bounded.** Every buffer sample is at most 2 in size (rule 15). A 4-point read can rise above its points by up to 1.25 times (the sum of the sizes of its weights, which is largest halfway between samples). The taps' levels sum to at most 2.5 (rule 26). So `|wet| ≤ 6.25` in every mode but Shimmer, where G is `output` as a gain. By mode, the largest wet value is:
+17. **The output is bounded.** Every buffer sample is at most 2 in size (rule 15). A 4-point read can rise above its points by up to 1.25 times (the sum of the sizes of its weights, which is largest halfway between samples). The taps' levels sum to at most 2.5 (rule 26). So `|wet| ≤ 6.25` in every mode but Shimmer. By mode, the largest wet value is:
 
     | Mode | Largest wet | Why |
     |---|---|---|
@@ -123,7 +123,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
     | Shimmer, Fifth up | 5.4 | as Octave up, with the 0.3 f_s low-pass's L1 norm, 2.16: 2 × 2.16 × 1.25 |
     | Shimmer, Octave down | 2.5 | no low-pass: 2 × 1.25 |
 
-    The Shimmer rows assume a main head on whole samples. After Tape, Analog, or a Glide, the main head still reads between samples until its fade ends, and the warm shifters keep 60 ms of those reads, so for about 90 ms Fifth up can reach 2 × 1.25 × 2.16 × 1.25 = 6.75. **So the overall bound is 6.75:** `|out| ≤ G × (|in| × cos(θ) + 6.75 × sin(θ))`. During a mode or interval blend the shares sum to 1, so the largest wet value is the larger of the two rows.
+    The Shimmer rows assume a main head on whole samples. After Tape, Analog, or a Glide, the main head still reads between samples until its fade ends, and the warm shifters keep 60 ms of those reads, so for about 90 ms Fifth up can reach 2 × 1.25 × 2.16 × 1.25 = 6.75. **So the overall bound is 6.75:** `|out| ≤ G × (|in| × cos(θ) + 6.75 × sin(θ))`, where G is `output` as a gain. During a mode or interval blend the shares sum to 1, so the largest wet value is the larger of the two rows.
 
     These bounds are reached only by a loop pushed past 0 dBFS. The engine's output safety then limits what reaches the speakers ([output safety](output-safety.md)).
 
@@ -208,7 +208,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 25. **The pitch shifter is a plain algorithm in `loom-dsp`:**
     - It has its own small buffer of 60 ms, and two heads over a window W of that buffer's longest delay less 2 samples: 2878 samples at 48 kHz. Its ratio is fixed.
     - Each head's delay d moves by `(1 - ratio)` samples per sample (Dattorro 1997, Part 2, section 4.4.3) and wraps inside `[2, 2 + W)`. The second head stays W/2 from the first.
-    - The first head's level is `sin²(π (d - 2) / W)`, and the second's is 1 minus that, its own `sin²` because it sits half a window away. So the levels sum to 1, and a head's level on the frame it wraps is at most `sin²(π |1 - r| / W)`, about 10⁻⁶.
+    - The first head's level is `sin²(π (d - 2) / W)`, and the second's is 1 minus that, its own `sin²` because it sits half a window away. So the levels sum to 1, and a head's level on the frame it wraps is at most `sin²(π |1 - r| / W)` within f32 rounding, about 10⁻⁶.
     - It reads, then writes, so its mean delay is exactly `2 + W / 2` samples.
     - *Limit:* a steady tone comes out as lines `2 |1 - r| f_s / W` apart: 33.4 Hz for Octave up, and 16.7 Hz for Fifth up and Octave down. The strongest line is the one nearest r times the tone.
     - A shorter window flutters more, and a longer one smears more. 60 ms is the middle choice.

@@ -237,6 +237,28 @@ fn analog_copies_while_its_clock_moves() {
     assert!(first.chain_hz < 6_000.0, "{}", first.chain_hz);
 }
 
+/// A copy taken inside Shimmer's interval blend, 360 frames into its 1440,
+/// plays on exactly as the original: the blend and the warm shifters are
+/// state (rule 30).
+#[test]
+fn shimmer_copies_inside_its_interval_blend() {
+    let input: Vec<f32> = (0..4_800).map(|n| (n as f32 * 0.03).sin() * 0.5).collect();
+    let changes = [(Delay::MODE, 5.0), (Delay::FEEDBACK, 70.0), (Delay::TIME, 0.05)];
+    let mut first = delay_with(&changes, 4_800);
+    play(&mut first, &input);
+    first.set_param(Delay::INTERVAL, 1.0);
+    play(&mut first, &input[..360]);
+    assert_eq!(first.intervals.leaving(), Some(0), "the blend runs");
+    let mut copy = delay_with(&changes, 4_800);
+    copy.set_param(Delay::INTERVAL, 1.0);
+    assert!(copy.copy_state_from(&first));
+    assert_eq!(copy.intervals, first.intervals);
+    for _ in 0..3 {
+        let (a, b) = (play(&mut first, &input), play(&mut copy, &input));
+        assert!(a.iter().zip(&b).all(|(x, y)| x.to_bits() == y.to_bits()));
+    }
+}
+
 /// Reverse holds its window between 20 ms and 4 s, with `held` 1 at either
 /// limit (rules 8 and 22).
 #[test]
@@ -418,6 +440,7 @@ fn the_help_page_says_what_shimmer_does() {
     for words in [
         "The repeats climb once per pass and get darker as the low-pass cuts them. Octave up is darker than Fifth up, by design. The echo is a little soft.",
         "A new Interval shifts the next repeat. Repeats already in the loop keep their pitch and fade away.",
+        "At 100% feedback the repeats fade slowly, as the low-pass and the shifter keep a little loss on each pass.",
     ] {
         assert!(HELP_PAGE.contains(words), "the help page lacks: {words}");
     }

@@ -27,6 +27,8 @@
 //!
 //! The `fx-delay` group runs the Delay on stereo noise, one case for each of its
 //! modes (delay-effect.md). Work that runs in every mode shows in `fx-delay/clean`.
+//! `fx-delay/none` is the same graph with no Delay, so subtracting it gives
+//! the Delay's own cost.
 //!
 //! The `modes` group measures sub-patch modes (sub-patches.md, Open
 //! points): one voice alone, then eight as a select, a layer, and a stack.
@@ -424,7 +426,9 @@ impl Case {
 
 /// A Delay (`loom.fx.delay`) in mode number `mode`, at its other defaults, on
 /// stereo noise: two Noises with their own seeds, joined, so the sides differ.
-fn delay_on_noise(mode: f32) -> EngineParts {
+/// With no mode, the join goes straight to the audio out: the same graph with
+/// no Delay.
+fn delay_on_noise(mode: Option<f32>) -> EngineParts {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
     let c = &mut parts.controller;
     let join = c.add_module("loom.mix.join").unwrap();
@@ -433,18 +437,23 @@ fn delay_on_noise(mode: f32) -> EngineParts {
         c.set_param_named(noise, "seed", seed).unwrap();
         c.connect_named(noise, "out", join, side).unwrap();
     }
-    let delay = c.add_module("loom.fx.delay").unwrap();
-    c.set_param_named(delay, "mode", mode).unwrap();
-    c.connect_named(join, "out", delay, "in").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(delay, "out", out, "in").unwrap();
+    if let Some(mode) = mode {
+        let delay = c.add_module("loom.fx.delay").unwrap();
+        c.set_param_named(delay, "mode", mode).unwrap();
+        c.connect_named(join, "out", delay, "in").unwrap();
+        c.connect_named(delay, "out", out, "in").unwrap();
+    } else {
+        c.connect_named(join, "out", out, "in").unwrap();
+    }
     c.commit().unwrap();
     parts
 }
 
 /// One `fx-delay/<mode>` case for each of the Delay's modes, named from its
-/// descriptor, so a new mode is timed too. They show what each mode costs, and
-/// what work that runs in every mode adds to Clean.
+/// descriptor, so a new mode is timed too, after `fx-delay/none`, the graph
+/// with no Delay. They show what each mode costs, and what work that runs in
+/// every mode adds to Clean.
 fn delay_cases() -> Vec<Case> {
     let spec = loom_modules::registry()
         .get("loom.fx.delay")
@@ -453,11 +462,12 @@ fn delay_cases() -> Vec<Case> {
         .iter()
         .find(|p| p.name == "mode")
         .expect("the Delay has a mode");
-    (0..=spec.max as u32)
-        .map(|mode| {
-            let name = spec.choice_name(mode as f32).expect("a named mode").to_lowercase();
-            Case::new(&format!("fx-delay/{name}"), move || delay_on_noise(mode as f32))
-        })
+    let modes = (0..=spec.max as u32).map(|mode| {
+        let name = spec.choice_name(mode as f32).expect("a named mode").to_lowercase();
+        Case::new(&format!("fx-delay/{name}"), move || delay_on_noise(Some(mode as f32)))
+    });
+    core::iter::once(Case::new("fx-delay/none", || delay_on_noise(None)))
+        .chain(modes)
         .collect()
 }
 

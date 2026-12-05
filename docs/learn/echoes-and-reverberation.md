@@ -45,7 +45,7 @@ A delay line keeps the last few seconds of sound, so it can be read in any order
 
 A jump in the middle of a sound would click. So two heads take turns, a new one starting every half stretch, and each one fades in and out with a raised cosine. Each head is silent where it jumps, and the two levels always add up to 1, so one head is heard while the other moves.
 
-With feedback, each repeat is turned round again: the first echo plays backward, the second forward, the third backward. How far the tail fades depends on what was played. A long sound keeps more of its level than a short one, because more of it repeats every stretch, and both heads read that part alike.
+With feedback, each repeat is turned round again: the first echo plays backward, the second forward, the third backward. At 100% feedback the two heads always read one stretch apart, so the loop is a comb. Some pitches repeat at full level and the ones between fade. The tail fades very slowly and settles into a buzz, a clearer one at short times. A long sound keeps more of its level than a short one.
 
 ## Moving the pitch with two heads
 

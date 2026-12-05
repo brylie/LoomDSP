@@ -48,12 +48,15 @@ fn each_head_moves_by_exactly_1_minus_r() {
 }
 
 /// The levels sum to 1, and a head's level on the frames either side of its
-/// wrap is at most `sin²(π |1 - r| / W)`, about 1.2·10⁻⁶ at an octave up:
-/// a wrap is never heard.
+/// wrap is at most `sin²(π |1 - r| / W)` within f32 rounding, about
+/// 1.2·10⁻⁶ at an octave up at 48 kHz: a wrap is never heard. The level is
+/// an f32, whose step near 1 is far coarser than the bound's own error, so
+/// the check allows one `f32::EPSILON`; it runs at 44.1 kHz too, where the
+/// window is not a multiple of the step.
 #[test]
 fn a_head_is_silent_where_it_wraps() {
-    for ratio in RATIOS {
-        let mut shifter = PitchShifter::new(ratio, WINDOW, RATE);
+    for (ratio, rate) in RATIOS.into_iter().flat_map(|ratio| [(ratio, RATE), (ratio, 44_100.0)]) {
+        let mut shifter = PitchShifter::new(ratio, WINDOW, rate);
         let bound = (core::f64::consts::PI * (1.0 - ratio).abs() / shifter.window())
             .sin()
             .powi(2) as f32;
@@ -62,13 +65,13 @@ fn a_head_is_silent_where_it_wraps() {
         for frame in 0..20_000 {
             shifter.tick(0.0);
             let (delays, levels) = (shifter.delays(), shifter.levels());
-            assert_eq!(levels[0] + levels[1], 1.0, "ratio {ratio}, frame {frame}");
+            assert_eq!(levels[0] + levels[1], 1.0, "ratio {ratio} at {rate} Hz, frame {frame}");
             for head in 0..2 {
                 if (delays[head] - last_delays[head]).abs() > 1.0 {
                     wraps += 1;
                     assert!(
-                        last_levels[head] <= bound + 1e-9 && levels[head] <= bound + 1e-9,
-                        "ratio {ratio}, frame {frame}, head {head}: levels {} and {}, bound {bound}",
+                        last_levels[head] <= bound + f32::EPSILON && levels[head] <= bound + f32::EPSILON,
+                        "ratio {ratio} at {rate} Hz, frame {frame}, head {head}: levels {} and {}, bound {bound}",
                         last_levels[head],
                         levels[head]
                     );
@@ -76,8 +79,8 @@ fn a_head_is_silent_where_it_wraps() {
             }
             (last_delays, last_levels) = (delays, levels);
         }
-        assert!(wraps > 4, "ratio {ratio}: {wraps} wraps");
-        assert!(bound < 1.3e-6, "{bound}");
+        assert!(wraps > 4, "ratio {ratio} at {rate} Hz: {wraps} wraps");
+        assert!(bound < 1.5e-6, "{bound}");
     }
 }
 

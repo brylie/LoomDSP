@@ -4,7 +4,7 @@
 // itself and fades.
 //
 // The Delay is in Shimmer mode with Interval at Octave up. Try Fifth up for
-// a brighter, slower climb, or Octave down for echoes that sink. Turn
+// a smaller, brighter step, or Octave down for echoes that sink. Turn
 // Feedback down for fewer steps, or up for a longer tail. Tone darkens the
 // steps further, and Spread moves them from side to side.
 Patch(

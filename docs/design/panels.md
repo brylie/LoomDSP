@@ -811,7 +811,7 @@ A built-in panel gives a widget a size of its own where the kind's own size woul
 
 #67, panel declarations:
 
-- [x] Every built-in module declares a panel. A test checks that every widget binds to something its module has, fits inside the panel, and overlaps no other widget.
+- [x] Every built-in module declares a panel. A test checks that every widget binds to something its module has, fits inside the panel, and overlaps no other widget it can show with ([A shared place](#a-shared-place)).
 - [x] The registry refuses each kind of bad panel listed above, with a message that names the widget.
 - [x] Two widgets share a place only when they never show together, and the registry refuses any other overlap (`two_widgets_share_a_place_only_when_never_shown_together`). For every combination of mode values, no two widgets the panel shows overlap, and no tile text is cut (`no_two_shown_widgets_overlap_for_any_mode_values`, `no_built_in_tile_text_is_cut_or_overlaps`). A shared place keeps its row's spacing when the row closes up (`a_shared_place_keeps_the_rows_spacing`).
 
