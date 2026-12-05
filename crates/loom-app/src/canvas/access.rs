@@ -659,6 +659,29 @@ pub(crate) const BOTH_CELL_TEXT: &str = "Press to turn the gate on or off.";
 /// What a grabbed cell says before the keys that change it.
 const GRABBED: &str = "Grabbed.";
 
+/// What a screen reader hears when Enter or Space grabs a cell's value.
+pub(crate) const GRAB_SAID: &str = "Grabbed. Up and Down change it.";
+
+/// What a screen reader hears when Enter or Escape lets a cell's value go.
+pub(crate) const LET_GO_SAID: &str = "Let go.";
+
+/// What the status line announces as the keys' cell moves from `before`
+/// to `after`: a grab, or a let-go on the same cell. Nothing when the keys
+/// move to another cell or leave the grid, since the reader then says
+/// where the focus went.
+pub(crate) fn grab_said(
+    before: Option<loom_canvas::FocusedCell>,
+    after: Option<loom_canvas::FocusedCell>,
+) -> Option<&'static str> {
+    let (before, after) = (before?, after?);
+    let same = (before.lane, before.step) == (after.lane, after.step);
+    match (before.grab, after.grab) {
+        (false, true) => Some(GRAB_SAID),
+        (true, false) if same => Some(LET_GO_SAID),
+        _ => None,
+    }
+}
+
 /// The most steps on that a gate lane lists one by one; above it, a count.
 const LISTED_STEPS: usize = 8;
 

@@ -315,6 +315,41 @@ fn focus_on_a_cell_puts_the_keys_inside_on_it() {
     );
 }
 
+/// A grab and a let-go are announced, once each, as numbered polite
+/// messages: a reader says no change of description. A grab's steps, and a
+/// move to another cell, say nothing.
+#[test]
+fn a_grab_and_a_let_go_are_announced() {
+    use crate::canvas::access::{GRAB_SAID, LET_GO_SAID};
+    let mut ui = sequence(filled());
+    let mut listener = Listener::starts(&mut ui);
+    ui.a11y_action(&cell(VALUE, 5), Action::Focus);
+    let _ = listener.hears(&mut ui);
+    let tap = |ui: &mut Ui, key: Key| {
+        let _ = ui.key_down(key, false);
+        let _ = ui.key_up(key);
+    };
+    tap(&mut ui, Key::Enter);
+    assert_eq!(listener.hears(&mut ui), [GRAB_SAID]);
+    assert_eq!(ui.app().alerts.status(), GRAB_SAID, "the line shows what is said");
+    tap(&mut ui, Key::Up);
+    assert_eq!(listener.hears(&mut ui), Vec::<String>::new(), "a step says nothing");
+    tap(&mut ui, Key::Enter);
+    assert_eq!(listener.hears(&mut ui), [LET_GO_SAID]);
+    tap(&mut ui, Key::Enter);
+    assert_eq!(listener.hears(&mut ui), [GRAB_SAID], "a second grab is heard again");
+    tap(&mut ui, Key::Escape);
+    assert_eq!(listener.hears(&mut ui), [LET_GO_SAID], "Escape lets go too");
+    tap(&mut ui, Key::Left);
+    assert_eq!(listener.hears(&mut ui), Vec::<String>::new(), "a move says nothing");
+    let said = ui
+        .a11y_tree()
+        .node_by_id(&cell(VALUE, 4))
+        .description()
+        .map(str::to_owned);
+    assert_eq!(said.as_deref(), Some("0.00"), "the description is kept as it was");
+}
+
 /// The menu key on a focused cell opens that cell's menu, with its items
 /// first, as a right-click on it does; so does a screen reader's
 /// ShowContextMenu on the cell. A gate cell's menu starts with its Reset,

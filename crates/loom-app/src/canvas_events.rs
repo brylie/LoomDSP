@@ -97,7 +97,15 @@ impl App {
             CanvasEvent::ExposeHint(hint) => self.session.pane.hint = hint,
             CanvasEvent::GridHint(hint) => self.session.grid.hint = hint,
             CanvasEvent::HandleFocused(handle) => self.a11y.handle = handle,
-            CanvasEvent::CellFocused(cell) => self.a11y.cell = cell,
+            CanvasEvent::CellFocused(cell) => {
+                // A grab and its let-go on the same cell are spoken, since a
+                // reader says no change of description (ui-layer.md,
+                // section 7, rule 33; WCAG 2.2, SC 4.1.3).
+                if let Some(said) = crate::canvas::access::grab_said(self.a11y.cell, cell) {
+                    self.alerts.announce(said);
+                }
+                self.a11y.cell = cell;
+            }
             // The status line says once that faces are simplified, and the
             // note goes when the last steps back up, if it still shows
             // (module-faces.md, rule 5).

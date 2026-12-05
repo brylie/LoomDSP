@@ -88,3 +88,18 @@ fn a_one_lane_grid_says_its_lane_first() {
     two.lanes.push(two.lanes[0].clone());
     assert_eq!(grid_description("Rhythm", &two, Some(&cells)), "Enter goes inside.");
 }
+
+/// A grab is said, and a let-go only on the same cell: a lane made shorter
+/// under a grab lets go and moves the keys, and the reader then says the
+/// new cell. A move, and leaving the grid, say nothing.
+#[test]
+fn a_grab_is_said_and_a_let_go_only_on_its_cell() {
+    use loom_canvas::FocusedCell;
+    let at = |step, grab| Some(FocusedCell { lane: 0, step, grab });
+    assert_eq!(grab_said(at(3, false), at(3, true)), Some(GRAB_SAID));
+    assert_eq!(grab_said(at(3, true), at(3, false)), Some(LET_GO_SAID));
+    assert_eq!(grab_said(at(3, true), at(1, false)), None, "a shorter lane");
+    assert_eq!(grab_said(at(3, false), at(4, false)), None, "a move");
+    assert_eq!(grab_said(at(3, true), None), None, "Tab leaves");
+    assert_eq!(grab_said(None, at(3, false)), None, "Enter goes inside");
+}
