@@ -330,7 +330,7 @@ fn pattern() -> SlotData {
     let pattern = Pattern::empty().with_step(0, 0, step).unwrap();
     let pattern = pattern.with_step(1, 0, gate).unwrap();
     let pattern = pattern.with_step(2, 0, value).unwrap();
-    SlotData::Pattern(Arc::new(pattern.with_chord(3, 0, Some(chord)).unwrap()))
+    SlotData::Pattern(Arc::new(pattern.with_chord(3, 0, Some(chord.into())).unwrap()))
 }
 
 /// `test.sequence` into the audio output from `port`, committed.

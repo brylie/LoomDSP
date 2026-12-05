@@ -80,6 +80,7 @@ pub static ALL: &[&ModuleDescriptor] = &[
     &level::CONSTANT,
     &level::CLAMP,
     &level::SCALE,
+    &level::REMAP,
     &mix::MIXER,
     &mix::CROSSFADE,
     &mix::JOIN,

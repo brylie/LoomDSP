@@ -43,7 +43,9 @@ pub(super) fn chord(step: usize) -> SlotData {
         inversion: Some(1),
         octave_spread: None,
     };
-    SlotData::Pattern(Arc::new(Pattern::empty().with_chord(3, step, Some(chord)).unwrap()))
+    SlotData::Pattern(Arc::new(
+        Pattern::empty().with_chord(3, step, Some(chord.into())).unwrap(),
+    ))
 }
 
 /// A clip with one note, at `start`.

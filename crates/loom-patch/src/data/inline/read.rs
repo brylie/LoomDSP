@@ -3,7 +3,8 @@
 
 use super::MAX_NAME;
 use loom_core::{
-    Chord, ChordRoot, ChordShape, Curve, CurvePoint, Cut, Lane, Note, NoteName, Notes, Pattern, SlotData, Step,
+    Chord, ChordEntry, ChordRoot, ChordShape, Curve, CurvePoint, Cut, Lane, Note, NoteName, Notes, Pattern, SlotData,
+    Step,
 };
 use serde::Deserialize;
 use serde::de::{Deserializer, Error, MapAccess, SeqAccess, Visitor};
@@ -69,28 +70,38 @@ pub(super) enum WrittenLane {
         #[serde(default)]
         accent: Marks,
     },
-    /// Chords.
+    /// Chords and Rests.
     Chords {
         #[serde(default)]
-        chords: Cells<WrittenChord>,
+        chords: Cells<WrittenEntry>,
     },
 }
 
-/// A chord of a lane.
+/// One entry of a chord lane: a chord or a Rest. A new kind of entry is a new
+/// variant.
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields, rename = "Chord")]
-pub(super) struct WrittenChord {
-    root: WrittenRoot,
-    shape: Name,
-    #[serde(default, deserialize_with = "given")]
-    inversion: Option<Whole>,
-    #[serde(default, deserialize_with = "given")]
-    octave_spread: Option<Whole>,
+#[serde(deny_unknown_fields)]
+pub(super) enum WrittenEntry {
+    /// A chord.
+    Chord {
+        /// The note the shape starts from.
+        root: WrittenRoot,
+        /// The shape's name.
+        shape: Name,
+        /// How many of the lowest notes move up, when given.
+        #[serde(default, deserialize_with = "given")]
+        inversion: Option<Whole>,
+        /// Over how many more octaves the notes spread, when given.
+        #[serde(default, deserialize_with = "given")]
+        octave_spread: Option<Whole>,
+    },
+    /// Silence until the next entry.
+    Rest,
 }
 
 /// The root of a chord. A new kind of root is a new variant.
 #[derive(Deserialize)]
-enum WrittenRoot {
+pub(super) enum WrittenRoot {
     /// A note's name.
     Name(Name),
     /// A step of the scale.
@@ -163,43 +174,50 @@ impl WrittenLane {
             }
             Self::Chords { mut chords } => {
                 cut.steps += chords.past.len();
-                let mut step = |index: usize| Some(chords.list.remove(&index)?.chord(names, cut));
+                let mut step = |index: usize| Some(chords.list.remove(&index)?.entry(names, cut));
                 Lane::Chords((0..Pattern::MAX_STEPS).map(&mut step).collect())
             }
         }
     }
 }
 
-impl WrittenChord {
-    /// The chord. Names this build does not know go to `names`.
-    fn chord(self, names: &mut Vec<String>, cut: &mut Cut) -> Chord {
+impl WrittenEntry {
+    /// The entry. Names this build does not know go to `names`.
+    fn entry(self, names: &mut Vec<String>, cut: &mut Cut) -> ChordEntry {
+        let Self::Chord {
+            root,
+            shape,
+            inversion,
+            octave_spread,
+        } = self
+        else {
+            return ChordEntry::Rest;
+        };
         // At most two for each of 512 steps.
         let mut unknown = |name: Name| {
             names.push(name.0);
             (names.len() - 1) as u16
         };
-        let root = match self.root {
+        let root = match root {
             WrittenRoot::Name(name) => match NoteName::parse(&name.0) {
                 Some(known) => ChordRoot::Name(known),
                 None => ChordRoot::Unknown(unknown(name)),
             },
             WrittenRoot::Degree(degree) => ChordRoot::Degree(degree.limited(1, ChordRoot::MAX_DEGREE, cut)),
         };
-        let shape = match ChordShape::parse(&self.shape.0) {
+        let shape = match ChordShape::parse(&shape.0) {
             Some(known) => known,
-            None => ChordShape::Unknown(unknown(self.shape)),
+            None => ChordShape::Unknown(unknown(shape)),
         };
         // A chord of a shape this build does not know keeps any inversion a
         // byte holds.
         let most = shape.notes().map_or(u8::MAX, |notes| notes as u8 - 1);
-        Chord {
+        ChordEntry::Chord(Chord {
             root,
             shape,
-            inversion: self.inversion.map(|inversion| inversion.limited(0, most, cut)),
-            octave_spread: self
-                .octave_spread
-                .map(|spread| spread.limited(0, Chord::MAX_SPREAD, cut)),
-        }
+            inversion: inversion.map(|inversion| inversion.limited(0, most, cut)),
+            octave_spread: octave_spread.map(|spread| spread.limited(0, Chord::MAX_SPREAD, cut)),
+        })
     }
 }
 

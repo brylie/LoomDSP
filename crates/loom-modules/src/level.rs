@@ -428,7 +428,7 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
     name: "Scale",
     category: "Level",
     family: loom_core::Family::LevelAndRouting,
-    description: "Multiplies a signal by a factor and adds an offset. A factor of -1 inverts it; factor 0.5 with offset 0.5 turns bipolar into unipolar.",
+    description: "Multiplies a signal by a factor and adds an offset; to map one range onto another, use Remap.",
     inputs: &[PortSpec {
         name: "in",
         label: "In",
@@ -561,6 +561,212 @@ impl Module for Scale {
         }
     }
 }
+
+/// One of Remap's four range ends: −10 to 10, offering the control ranges,
+/// smoothed over 5 ms (p1-modules.md, Remap).
+const fn range_end(name: &'static str, label: &'static str, description: &'static str, default: f32) -> ParamSpec {
+    ParamSpec {
+        name,
+        label,
+        description,
+        min: -10.0,
+        max: 10.0,
+        default,
+        unit: "",
+        options: ParamOptions::DEFAULT,
+    }
+    .ranges(crate::math::WIDE_RANGES, crate::math::DEFAULT_RANGE)
+    .smooth(0.005)
+}
+
+/// `loom.level.remap` (MT-LEVEL-03): maps one range onto another.
+pub static REMAP: ModuleDescriptor = ModuleDescriptor {
+    id: "loom.level.remap",
+    version: 1,
+    name: "Remap",
+    category: "Level",
+    family: loom_core::Family::LevelAndRouting,
+    description: "Maps a range of input values onto a range of output values; with the defaults it turns bipolar into unipolar.",
+    inputs: &[PortSpec {
+        name: "in",
+        label: "In",
+        signal: SignalType::Modulation,
+        description: "The signal to map.",
+        default: PortDefault::Value(0.0),
+        range: loom_core::PortRange::Signal,
+        channels: Channels::PerChannel,
+    }],
+    outputs: &[PortSpec {
+        name: "out",
+        label: "Out",
+        signal: SignalType::Modulation,
+        description: "The input mapped onto the output range, in a straight line; it is not limited to that range.",
+        default: PortDefault::Value(0.0),
+        range: loom_core::PortRange::Signal,
+        channels: Channels::PerChannel,
+    }],
+    params: &[
+        range_end("in_low", "In low", "The input value that gives Out low.", -1.0),
+        range_end("in_high", "In high", "The input value that gives Out high.", 1.0),
+        range_end(
+            "out_low",
+            "Out low",
+            "What the output is when the input is at In low.",
+            0.0,
+        ),
+        range_end(
+            "out_high",
+            "Out high",
+            "What the output is when the input is at In high; put it below Out low to flip the signal.",
+            1.0,
+        ),
+    ],
+    role: ModuleRole::Dsp(|config| Box::new(Remap::new(config.sample_rate))),
+    panel: Panel::new(
+        REMAP_COLUMNS,
+        TWO_LINE_ROWS + 3,
+        &[
+            Widget::face(0, 0, REMAP_COLUMNS, TWO_LINE_ROWS, &REMAP_FACE),
+            Widget::knob(0, TWO_LINE_ROWS, "in_low"),
+            Widget::knob(3, TWO_LINE_ROWS, "in_high"),
+            Widget::knob(6, TWO_LINE_ROWS, "out_low"),
+            Widget::knob(9, TWO_LINE_ROWS, "out_high"),
+        ],
+    ),
+    displays: &[],
+    data: &[],
+    roles: &[],
+};
+
+/// Remap's width in grid units: four knobs in a row.
+const REMAP_COLUMNS: u8 = 12;
+
+/// Remap's face: two rulers, each on its own range ends, the input above
+/// and the output below (module-faces.md, G26). It has no handles: the
+/// rulers are drawn from the four knobs.
+static REMAP_FACE: FaceSpec = line_face(
+    &[],
+    LineForm::Remap {
+        input: "in",
+        output: "out",
+    },
+);
+
+/// The map of `x` from `in_low`..`in_high` onto `out_low`..`out_high`
+/// (p1-modules.md, Remap). The product comes before the division, so finite
+/// values never give NaN; a finite result that overflows holds at the
+/// largest finite value (ADR-0037), and a zero-width input range gives
+/// `out_low`. A non-finite `x` follows IEEE rules.
+pub(crate) fn remap(x: f32, in_low: f32, in_high: f32, out_low: f32, out_high: f32) -> f32 {
+    let width = in_high - in_low;
+    if !x.is_finite() {
+        // IEEE rules: NaN stays NaN, and an infinity times a flat map is NaN.
+        let slope = if width == 0.0 {
+            0.0
+        } else {
+            (out_high - out_low) / width
+        };
+        return out_low + (x - in_low) * slope;
+    }
+    if width == 0.0 {
+        return out_low;
+    }
+    hold_finite(out_low + ((x - in_low) * (out_high - out_low)) / width)
+}
+
+/// State for `loom.level.remap`: its four smoothed range ends.
+#[derive(Clone)]
+struct Remap {
+    in_low: Smoothed,
+    in_high: Smoothed,
+    out_low: Smoothed,
+    out_high: Smoothed,
+}
+
+impl Remap {
+    const IN_LOW: usize = REMAP.param_index("in_low").unwrap();
+    const IN_HIGH: usize = REMAP.param_index("in_high").unwrap();
+    const OUT_LOW: usize = REMAP.param_index("out_low").unwrap();
+    const OUT_HIGH: usize = REMAP.param_index("out_high").unwrap();
+
+    /// A Remap at its defaults.
+    fn new(sample_rate: f32) -> Self {
+        let end = |index: usize| {
+            let spec = &REMAP.params[index];
+            Smoothed::new(spec.default, sample_rate, spec.options.smooth_seconds)
+        };
+        Self {
+            in_low: end(Self::IN_LOW),
+            in_high: end(Self::IN_HIGH),
+            out_low: end(Self::OUT_LOW),
+            out_high: end(Self::OUT_HIGH),
+        }
+    }
+
+    /// The smoothed end for parameter `index`, if it is one.
+    fn end(&self, index: usize) -> Option<&Smoothed> {
+        match index {
+            Self::IN_LOW => Some(&self.in_low),
+            Self::IN_HIGH => Some(&self.in_high),
+            Self::OUT_LOW => Some(&self.out_low),
+            Self::OUT_HIGH => Some(&self.out_high),
+            _ => None,
+        }
+    }
+}
+
+impl Module for Remap {
+    /// Takes the running state of another instance (ADR-0022).
+    fn copy_state_from(&mut self, other: &dyn Module) -> bool {
+        loom_core::copy_state(self, other)
+    }
+
+    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        let (in_low, in_high) = (io.param(Self::IN_LOW), io.param(Self::IN_HIGH));
+        let (out_low, out_high) = (io.param(Self::OUT_LOW), io.param(Self::OUT_HIGH));
+        let ([input], [out]) = io.split::<1, 1>();
+        for (i, (out, &x)) in out.iter_mut().zip(input).enumerate() {
+            // Every smoother ticks on every frame, so an assignment that
+            // ends hands back to a knob that has kept moving.
+            let ends = [
+                in_low.at_or(i, self.in_low.tick()),
+                in_high.at_or(i, self.in_high.tick()),
+                out_low.at_or(i, self.out_low.tick()),
+                out_high.at_or(i, self.out_high.tick()),
+            ];
+            *out = remap(x, ends[0], ends[1], ends[2], ends[3]);
+        }
+    }
+
+    fn set_param(&mut self, index: usize, value: f32) {
+        match index {
+            Self::IN_LOW => self.in_low.set_target(value),
+            Self::IN_HIGH => self.in_high.set_target(value),
+            Self::OUT_LOW => self.out_low.set_target(value),
+            Self::OUT_HIGH => self.out_high.set_target(value),
+            _ => {}
+        }
+    }
+
+    fn param_glide(&self, index: usize) -> Option<f32> {
+        self.end(index).and_then(Smoothed::gliding)
+    }
+
+    fn reset(&mut self) {
+        for smoothed in [
+            &mut self.in_low,
+            &mut self.in_high,
+            &mut self.out_low,
+            &mut self.out_high,
+        ] {
+            let target = smoothed.target();
+            smoothed.reset(target);
+        }
+    }
+}
+
+#[cfg(test)]
+mod remap_tests;
 
 /// `loom.level.slew` (MT-LEVEL-04): limits how fast a signal can change.
 pub static SLEW: ModuleDescriptor = ModuleDescriptor {

@@ -92,6 +92,40 @@ fn curves_and_patterns_survive_the_file() {
     assert_eq!(again.to_ron().unwrap(), text);
 }
 
+/// A Rest comes back through a patch file as `Rest`, beside chords written as
+/// they always were, and an empty step stays empty: the three are apart.
+#[test]
+fn a_rest_survives_the_file() {
+    let lane = "Chords(chords: {0: Chord(root: Name(\"C\"), shape: \"major\"), 2: Rest, 5: Chord(root: Degree(4), shape: \"scale3\")})";
+    let entries = format!("\"pattern\": Pattern(lanes: [Steps(), Steps(), Steps(), {lane}])");
+    let text = written(&entries);
+    assert!(text.contains(lane), "{text}");
+    assert_eq!(
+        through_the_graph(&Patch::from_ron(&text).unwrap()).to_ron().unwrap(),
+        text
+    );
+    assert_eq!(messages(&entries), [""; 0]);
+    let read = pattern(&entries);
+    assert_eq!(read.chord(3, 2), Some(loom_core::ChordEntry::Rest));
+    assert_eq!(read.chord(3, 1), None, "an empty step");
+    assert!(matches!(read.chord(3, 0), Some(loom_core::ChordEntry::Chord(_))));
+}
+
+/// More than one unknown chord is counted in one message.
+#[test]
+fn unknown_chords_are_counted() {
+    let chord = |step| format!("{step}: Chord(root: Name(\"H\"), shape: \"power\")");
+    let entries = format!(
+        "\"pattern\": Pattern(lanes: [Steps(), Steps(), Steps(), Chords(chords: {{{}, 4: Rest, {}}})])",
+        chord(1),
+        chord(3)
+    );
+    assert_eq!(
+        messages(&entries),
+        ["Test Sequence \"Steps\": 2 chords are not known to this version and are played as Continue steps"]
+    );
+}
+
 /// A slot at its default is not written, whether the file says it or the player
 /// draws it again, and neither are fields and steps at theirs.
 #[test]
@@ -344,6 +378,12 @@ fn unknown_shapes_are_kept_as_text() {
             "Pattern(lanes: [Steps(), Steps(), Steps(), Chords(chords: {{0: Chord(root: Degree(1), shape: \"{long}\")}})])"
         ),
         format!("Curve(markers: {{\"{long}\": 0}})"),
+        // A chord with a field this build does not know, and entries of a
+        // kind it does not know, keep the whole value as text.
+        "Pattern(lanes: [Steps(), Steps(), Steps(), Chords(chords: {0: Chord(root: Degree(1), shape: \"6\", strum: 1)})])"
+            .to_string(),
+        "Pattern(lanes: [Steps(), Steps(), Steps(), Chords(chords: {0: Hold})])".to_string(),
+        "Pattern(lanes: [Steps(), Steps(), Steps(), Chords(chords: {0: Rest(1)})])".to_string(),
     ] {
         assert!(matches!(PatchData::from_text(&text), PatchData::Raw(_)), "{text}");
         let entries = format!("\"pattern\": {text}");
@@ -428,19 +468,20 @@ fn unknown_chords_stay() {
     assert!(written(&entries).contains(chord));
     assert_eq!(
         messages(&entries),
-        ["Test Sequence \"Steps\": 1 chord is not known to this version and makes no sound"]
+        ["Test Sequence \"Steps\": 1 chord is not known to this version and is played as a Continue step"]
     );
     // Also when the same pattern is cut.
     assert_eq!(
         messages(&entries.replacen("Steps()", "Steps(on: [16])", 1)),
         ["Test Sequence \"Steps\": 1 step was left out; \
-          Test Sequence \"Steps\": 1 chord is not known to this version and makes no sound. \
+          Test Sequence \"Steps\": 1 chord is not known to this version and is played as a Continue step. \
           Saving the patch loses what did not fit."]
     );
     let known = "Chord(root: Name(\"Cb\"), shape: \"scale7\")";
     assert_eq!(messages(&entries.replace(chord, known)), [""; 0]);
-    let chord = pattern(&entries).chord(3, 3).unwrap();
-    assert_eq!(chord.shape.notes(), None);
+    let entry = pattern(&entries).chord(3, 3).unwrap();
+    assert!(entry.is_unknown());
+    assert_eq!(entry.chord().unwrap().shape.notes(), None);
 }
 
 /// A module this build does not have, and a slot it does not have, get their

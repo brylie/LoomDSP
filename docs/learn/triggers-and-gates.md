@@ -86,6 +86,17 @@ The gap costs one bit of state for each input, which the module keeps from one s
 
 A toggle or a switch parameter, such as a mute, is on at 0.5 and above, whatever moves it: the knob or a modulation assignment. It has one midpoint and no hysteresis. *Why:* the two thresholds are about voltages on a cable. A parameter's value sits in its own range, and its midpoint is where a switch flips. To drive a switch from a cable with the gate rule, patch the cable to a gate input.
 
+## Windows and crossings
+
+A gate input asks one question: is this signal high? Compare asks the same question about any signal against any threshold, B, and it can ask it in a few ways.
+
+- **Above or below.** The plain test, with hysteresis as above: once A is past B, it must come back by the hysteresis amount before the gate falls. The threshold is B, not 0.2, and the band is a knob.
+- **Equal.** Two continuous signals are almost never exactly equal, so "equal" means "within a tiny band": 0.00001 either side. That is far below a cent of pitch and far above the rounding of a number up to about 10, so a step counted by a Counter equals the same step typed into a knob.
+- **Inside a window.** High while A is within a set distance of B, the window's half-width. Electronics builds this from two comparators, one for each edge of the window, joined by an And. A window gate tells you "the level is about right": an envelope in its sustain, a pitch near a target, an LFO near its middle.
+- **Crossing.** Rises gives one pulse when A goes above B, and Falls one pulse when A goes below B. Each is an edge of an Above or a Below test, so the hysteresis still stops a noisy crossing from giving a burst of pulses. A crossing is an event, so these modes give triggers, one sample long, not gates.
+
+The first sample matters here too. A Compare that starts while A is already above B has seen no crossing, so it fires nothing. That is the one place it differs from an edge detector, which fires when its input is high on its first sample: an edge detector reads a gate that may have been raised to start something, while a comparison that happens to be true has not crossed anything.
+
 ## In LoomDSP
 
 | Piece | What it does |

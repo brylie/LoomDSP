@@ -718,7 +718,7 @@ fn sequence_grid(g: &mut Gallery, zoom: f32) -> u32 {
     let pattern = cells
         .into_iter()
         .try_fold(Pattern::empty(), |p, (lane, at, s)| p.with_step(lane, at, s))
-        .and_then(|p| p.with_chord(3, 1, Some(chord)))
+        .and_then(|p| p.with_chord(3, 1, Some(chord.into())))
         .expect("a pattern that fits the slot");
     let slot = loom_modules::test_modules::SEQUENCE
         .data_index("pattern")

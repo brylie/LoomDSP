@@ -933,6 +933,7 @@ fn every_dsp_module_has_a_reference_test() {
         &level::CONSTANT,
         &level::CLAMP,
         &level::SCALE,
+        &level::REMAP,
         &mix::MIXER,
         &mix::CROSSFADE,
         &mix::JOIN,
@@ -1088,6 +1089,25 @@ fn scale() {
         .check(reference!("scale"));
 }
 
+/// Reference render for `loom.level.remap`: a sine from minus 1 to 1 onto 2
+/// down to minus 2, a crossed output range that inverts it. In high starts
+/// at 0.5 and moves to 1 halfway through, so the render also checks its
+/// smoothing at every block size.
+#[test]
+fn remap() {
+    Harness::new(&level::REMAP)
+        .seconds(0.02)
+        .input(
+            "in",
+            Signal::from_fn(|frame| (frame as f32 / 480.0 * std::f32::consts::TAU).sin()),
+        )
+        .param("out_low", 2.0)
+        .param("out_high", -2.0)
+        .param("in_high", 0.5)
+        .param_at(0.01, "in_high", 1.0)
+        .check(reference!("remap"));
+}
+
 /// Reference render for `loom.mix.mixer`: three inputs, one muted.
 #[test]
 fn mixer() {
@@ -1136,6 +1156,46 @@ fn compare() {
         .input("b", Signal::constant(0.5))
         .param("hysteresis", 0.1)
         .check(reference!("compare"));
+}
+
+/// A slow triangle from 0 to 1 and back, every 960 frames, with a wobble of
+/// 0.02 that flips every frame, so it crosses 0.5 many times on each pass.
+fn noisy_triangle() -> Signal {
+    Signal::from_fn(|frame| {
+        let at = (frame % 960) as f32 / 480.0;
+        let triangle = if at < 1.0 { at } else { 2.0 - at };
+        triangle + if frame % 2 == 0 { 0.02 } else { -0.02 }
+    })
+}
+
+/// Reference render for `loom.logic.compare` in Window: a ramp against a
+/// window of half-width 0.2 around 0.5, with hysteresis.
+#[test]
+fn compare_window() {
+    Harness::new(&logic::COMPARE)
+        .seconds(0.02)
+        .input("a", ramp())
+        .input("b", Signal::constant(0.5))
+        .param("mode", 3.0)
+        .param("width", 0.2)
+        .param("hysteresis", 0.05)
+        .check(reference!("compare_window"));
+}
+
+/// Reference render for `loom.logic.compare` in Rises and in Falls: a noisy
+/// triangle against 0.5 with a hysteresis wider than the noise gives one
+/// pulse per crossing, at 0.5.
+#[test]
+fn compare_edges() {
+    for (mode, name) in [(4.0, reference!("compare_rises")), (5.0, reference!("compare_falls"))] {
+        Harness::new(&logic::COMPARE)
+            .seconds(0.06)
+            .input("a", noisy_triangle())
+            .input("b", Signal::constant(0.5))
+            .param("mode", mode)
+            .param("hysteresis", 0.1)
+            .check(name);
+    }
 }
 
 /// Reference render for `loom.logic.logic`: Xor of two gates, inverted.

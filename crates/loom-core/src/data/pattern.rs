@@ -5,7 +5,7 @@ use super::Cut;
 use crate::descriptor::{LaneKind, PatternSpec};
 
 mod chord;
-pub use chord::{Chord, ChordRoot, ChordShape, NoteName};
+pub use chord::{Chord, ChordEntry, ChordRoot, ChordShape, NoteName};
 
 /// One step of a lane that is not a chord lane.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -58,8 +58,9 @@ impl Default for Step {
 pub enum Lane {
     /// Gates and values. The module says which of them play.
     Steps(Vec<Step>),
-    /// At most one chord in each step.
-    Chords(Vec<Option<Chord>>),
+    /// At most one entry in each step: a chord or a Rest. `None` is an empty
+    /// step, which goes on with the entry before it.
+    Chords(Vec<Option<ChordEntry>>),
 }
 
 impl Lane {
@@ -162,7 +163,7 @@ impl Pattern {
                 Lane::Steps(steps) => steps.iter_mut().for_each(|step| *step = step.limited(&mut cut)),
                 Lane::Chords(chords) => {
                     let set = chords.iter_mut().flatten();
-                    set.for_each(|chord| *chord = chord.limited(&mut cut));
+                    set.for_each(|entry| *entry = entry.limited(&mut cut));
                 }
             }
         }
@@ -196,9 +197,10 @@ impl Pattern {
         }
     }
 
-    /// The chord in step `step` of lane `lane`.
+    /// The entry in step `step` of lane `lane`: a chord or a Rest. `None` for
+    /// an empty step.
     #[inline]
-    pub fn chord(&self, lane: usize, step: usize) -> Option<Chord> {
+    pub fn chord(&self, lane: usize, step: usize) -> Option<ChordEntry> {
         match self.lanes.get(lane) {
             Some(Lane::Chords(chords)) => *chords.get(step)?,
             _ => None,
@@ -238,11 +240,11 @@ impl Pattern {
         })
     }
 
-    /// This pattern with another chord, or none, in a step. `None` when there
-    /// is no such step, or the lane holds gates or values. A root or a shape
-    /// this build does not know must be one this pattern holds. Control thread
-    /// only, as it allocates.
-    pub fn with_chord(&self, lane: usize, step: usize, chord: Option<Chord>) -> Option<Self> {
+    /// This pattern with another entry, a chord or a Rest, or none, in a step.
+    /// `None` when there is no such step, or the lane holds gates or values.
+    /// A root or a shape this build does not know must be one this pattern
+    /// holds. Control thread only, as it allocates.
+    pub fn with_chord(&self, lane: usize, step: usize, chord: Option<ChordEntry>) -> Option<Self> {
         self.with(lane, step, |lane| {
             if lane.is_empty() {
                 *lane = Lane::Chords(Vec::new());
@@ -250,7 +252,7 @@ impl Pattern {
             let Lane::Chords(chords) = lane else { return false };
             let count = chords.len().max(step + 1);
             chords.resize(count, None);
-            chords[step] = chord.map(|chord| chord.limited(&mut Cut::default()));
+            chords[step] = chord.map(|entry| entry.limited(&mut Cut::default()));
             true
         })
     }
@@ -277,8 +279,8 @@ impl Pattern {
         let mut names: Vec<String> = Vec::new();
         for lane in &mut self.lanes {
             let Lane::Chords(chords) = lane else { continue };
-            for chord in chords.iter_mut().flatten() {
-                for number in chord.unknown_names() {
+            for entry in chords.iter_mut().flatten() {
+                for number in entry.unknown_names() {
                     let name = self.names.get(usize::from(*number)).cloned().unwrap_or_default();
                     let place = names.iter().position(|known| *known == name);
                     let place = place.unwrap_or_else(|| {

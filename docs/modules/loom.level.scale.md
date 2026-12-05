@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-Multiplies a signal by a factor and adds an offset. A factor of -1 inverts it; factor 0.5 with offset 0.5 turns bipolar into unipolar.
+Multiplies a signal by a factor and adds an offset; to map one range onto another, use Remap.
 
 | | |
 |---|---|
@@ -42,7 +42,7 @@ Multiplies a signal by a factor and adds an offset. A factor of -1 inverts it; f
 
 ## When to use it
 
-Use Scale to fit a signal to the range another module expects. Factor multiplies the signal and Offset adds to it.
+Use Scale to fit a signal to the range another module expects. Factor multiplies the signal and Offset adds to it. When you know the ends of the range you have and the range you want, [Remap](loom.level.remap.md) takes the four ends instead.
 
 A factor of -1 turns a signal upside down. A factor of 0.5 with an offset of 0.5 turns a signal from -1 to 1 into one from 0 to 1.
 
@@ -74,4 +74,5 @@ Patch(
 
 - [Modulation without cables](../learn/modulation-without-cables.md)
 - [Clamp](loom.level.clamp.md)
+- [Remap](loom.level.remap.md)
 - [Reading a module face](../learn/reading-a-module-face.md)

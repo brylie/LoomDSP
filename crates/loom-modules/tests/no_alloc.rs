@@ -1462,7 +1462,7 @@ fn curves_and_patterns_never_allocate() {
             Lane::Steps(steps),
             Lane::Steps(Vec::new()),
             Lane::Steps(Vec::new()),
-            Lane::Chords(vec![Some(chord); 16]),
+            Lane::Chords(vec![Some(chord.into()); 16]),
         ];
         let (pattern, _) = Pattern::new(lanes, vec!["H".into(), "power".into()]);
         set(&mut parts, "pattern", SlotData::Pattern(Arc::new(pattern)));

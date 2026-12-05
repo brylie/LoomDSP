@@ -178,6 +178,11 @@ fn each_number_line_says_its_line() {
         line(&c, id, &[0.4], 0.3, None),
         "Scale number line. Factor 0.50, offset 0.10. In 0.40, out 0.30."
     );
+    let id = add(&mut c, "loom.level.remap", &[]);
+    assert_eq!(
+        line(&c, id, &[0.4], 0.7, None),
+        "Remap number line. In low minus 1.00, in high 1.00, out low 0.00, out high 1.00. In 0.40, out 0.70."
+    );
     let id = add(&mut c, "loom.math.convert", &[("mode", 2.0)]);
     assert_eq!(
         line(&c, id, &[0.1], 523.25, None),
@@ -188,6 +193,34 @@ fn each_number_line_says_its_line() {
         line(&c, id, &[1.37], 0.63, None),
         "Phase Wrap and Fold number line, Fold mode. In 1.37, output phase 0.63."
     );
+}
+
+/// Remap's rulers run between its own ends, the input's above and the
+/// output's below, so an input and its image sit at the same place along
+/// them; crossed ends draw a ruler backwards, and it has no handles
+/// (module-faces.md, G26).
+#[test]
+fn remaps_rulers_are_its_own_range_ends() {
+    let mut c = controller();
+    let id = add(
+        &mut c,
+        "loom.level.remap",
+        &[("in_low", -0.5), ("in_high", 0.5), ("out_low", 1.0), ("out_high", 0.0)],
+    );
+    let node = c.graph().node(id).unwrap();
+    let form = form_of(&c, id);
+    let rulers = rulers(&form, node);
+    assert_eq!(rulers.len(), 2);
+    assert_eq!(rulers[0].range, [-0.5, 0.5]);
+    assert_eq!(rulers[1].range, [1.0, 0.0], "crossed ends draw the ruler backwards");
+    let input = 0.25;
+    // Out low, 1, plus the input's share of the input range, 0.75, times
+    // the output range's span, which is minus 1.
+    let (share, span) = (0.75, -1.0);
+    let output = 1.0 + share * span;
+    assert_eq!(place(&rulers[0], input).0, place(&rulers[1], output).0);
+    let (_, handles) = picture(node.descriptor, node.descriptor.face().unwrap().1, &form, node);
+    assert!(handles.is_empty());
 }
 
 /// A face says "minus" for a negative number and never "minus 0.00".
