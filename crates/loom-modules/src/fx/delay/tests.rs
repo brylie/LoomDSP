@@ -127,4 +127,12 @@ fn diffuse_holds_a_short_time_at_its_floor() {
     assert!((time - (right as f32 + 2.0) / RATE).abs() < 1e-7, "{time}");
     // Clean holds the same time at 2 samples only where it is shorter.
     assert_eq!(displays_after(&[(Delay::TIME, 0.001)], 120.0, 64), [0.001, 0.0]);
+    // With 4 taps the floor is four times as long, so the first tap still
+    // reads 2 samples behind the write (rule 26).
+    let four = [(Delay::MODE, 2.0), (Delay::TAPS, 4.0), (Delay::TIME, 0.010)];
+    let [time, held] = displays_after(&four, 120.0, 64);
+    assert_eq!(held, 1.0);
+    assert!((time - 4.0 * (right as f32 + 2.0) / RATE).abs() < 1e-7, "{time}");
+    let clean = [(Delay::TAPS, 4.0), (Delay::TIME, 0.0001)];
+    assert_eq!(displays_after(&clean, 120.0, 64), [8.0 / RATE, 1.0]);
 }

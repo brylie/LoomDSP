@@ -152,7 +152,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
     - **Wobble moves the read, never the time.** The head's delay is the glided delay plus `wobble × depth × (wow + flutter)`, where:
       - **Wow** is `1.5 ms × sin(2π × 0.4 Hz × t)` plus `1.5 ms × r(t)`. r(t) is a seeded random value in [-1, 1], drawn once a second and joined to the next by a raised cosine, `r_k + (r_(k+1) - r_k) × (1 - cos(π u)) / 2` for u from 0 to 1 over the second.
       - **Flutter** is `0.05 ms × sin(2π × 6 Hz × t)`.
-      - **depth** is `min(1, T / 30 ms)` for the glided time T, so the wobble never reaches the 2-sample floor at short times.
+      - **depth** is `min(1, T / (N × 30 ms))` for the glided time T and N taps, the first tap's time over 30 ms, so the wobble never reaches the 2-sample floor at short times.
       - **The amount glides** to `wobble × depth` over 250 ms, so turning Wobble or entering Tape does not step the pitch. When the heads settle at once (a load, a reset, a mode change into Tape), the amount starts at `wobble × depth` for the time they settle on. At every frame the amount used is at most `depth`, so a time that shortens while the amount glides still never reaches the floor.
       - The offset is at most 3.05 ms. Its pitch change, the offset's slope, is at most 0.38% from the wow's sine, 0.47% from r(t), and 0.19% from the flutter: about 1% at 100% wobble.
       - The read is clamped between 2 samples and 8 s plus 4 ms, inside the buffer's headroom (rule 7).
@@ -200,7 +200,10 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 
 26. **`taps` = N splits the time into N taps.**
     - Tap k reads at `k × T / N`, rounded to a whole sample, and is heard at level `(N - k + 1) / N`, so the taps' levels sum to `(N + 1) / 2`.
-    - All taps move together: in Fade every tap gets its second head at once and they share one crossfade, and in Glide they share one smoother.
+    - All taps move together. In Fade every tap gets its second head at once and they share one crossfade. In Glide every tap moves toward `k × T / N` by the same one-pole share, all scaled alike so that no tap moves more than 0.5 samples per sample (rule 10), so the taps keep their ratios and arrive together. When they arrive, an inner tap left between samples fades to its whole sample over the shared 30 ms, so taps at rest always read the buffer exactly. *Why:* rounding it there at once would jump it by up to half a sample, a click on high frequencies.
+    - **A change of `taps` is a Fade**, in Glide too: the new taps start on the second heads at their new times and levels, and both sets crossfade over the shared 30 ms raised cosine. While a fade runs, a new count waits, as a new time does.
+    - **The shortest time is the mode's floor times N** (rule 8), so the first tap still reads at the floor: with 4 taps, 8 samples in Clean, and four times the right chain plus 2 in Diffuse.
+    - Tape's wobble moves every tap by the same offset, and its depth comes from the first tap's time, `T / N` (rule 20).
     - The last tap, at T, is the one that feeds back, **at full level**: the loop takes its read before the `1 / N` it is heard at. So the repeats keep their level from `feedback` alone, whatever N is.
     - With one tap the module is a plain delay.
     - Reverse and Shimmer play one tap, and `taps` is hidden there.
@@ -270,7 +273,8 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 - [x] Feedback 100%, Tone 0, Spread 0, whole-sample time: in Clean a burst at -7 dBFS, and in Diffuse a 10 ms burst at -40 dBFS, still has its level after 60 s, within 0.1 dB, and no buffer value passes 1. (unit test)
 - [ ] Feedback 100%, full-scale stereo noise for 60 s, every mode, 4 taps where shown, output +24 dB: every output sample is finite and within rule 17's bound for its mode, and no buffer sample is above 2 in size. (unit test)
 - [x] Feedback below 100%, every mode: after the input stops, the tail falls 60 dB within the time feedback alone predicts, plus 1 s, and not much faster: the energy after four echoes is still at least 0.65 of what feedback alone predicts in Tape, and 0.95 in Clean and Diffuse. (unit test)
-- [ ] Notes mode: at 120 BPM, "1/8 dotted" is 0.375 s, and at 20 BPM "1 bar" is held at 8 s with `held` 1. Diffuse with 4 taps and time 10 ms holds at four times its floor with `held` 1. (unit test)
+- [x] Notes mode: at 120 BPM, "1/8 dotted" is 0.375 s, and at 20 BPM "1 bar" is held at 8 s with `held` 1. Diffuse with 4 taps and time 10 ms holds at four times its floor with `held` 1. (unit test)
+- [x] Taps: with 4 taps an impulse comes out at T/4, T/2, 3T/4, and T at levels 1, 3/4, 1/2, and 1/4, and the next repeat keeps the feedback's level. A change of `taps` crossfades within the Fade bound. In Glide, inner taps reach their whole samples with no click on a 10 kHz sine. Leaving Tape with 4 taps does not step. (unit test)
 - [x] Fade: a new time starts a 30 ms raised-cosine crossfade whenever the head is not at rest on the target (rule 11), and the echo lands at the new time to the sample. With the buffer holding a sine of peak A, no wet step is larger than the sine's largest step plus `2A × sin(π / (2N))`, at 44.1 and 48 kHz. Glide: on the module, the echo follows a one-pole smoother of 100 ms in Clean, or 250 ms in Tape, and a jump from 375 ms to 8 s never plays backward. (unit test)
 - [x] Tape: at 100% wobble, the read's offset is never more than 3.05 ms, its slope never more than 1.1%, and the read never closer than 2 samples, at times from 1 ms to 8 s. On the module, at 1 ms, 3 ms, and 8 s, the offset stays within `depth × 3.05 ms` from the first frame. (unit test)
 - [x] Spread 100%: an impulse on the left gives repeats on the left, right, left, right, each in one side only and each positive. Spread 50%, Clean: every repeat after the first is the same on both sides. (unit test)

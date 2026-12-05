@@ -2,9 +2,10 @@
 //! aloud, the readout, the spoken line, and the repeats preview
 //! (delay-effect.md, Panel and The Taps face).
 
-use super::{Delay, MODES, NOTE_NAMES, NOTES_FROM, TAPE};
+use super::{Delay, MODES, NOTE_NAMES, NOTES_FROM, TAPE, TAPPED};
 use crate::clock::rate_seconds;
 use loom_core::PanelRead;
+use loom_dsp::echo::MOST_TAPS;
 
 /// A time as the readout and the spoken line say it: whole milliseconds
 /// from 10 ms, one decimal below, and seconds with up to two decimals from
@@ -105,6 +106,10 @@ pub(super) fn spoken_line(read: &PanelRead<'_>) -> String {
         (false, Some(note)) => format!("{time}, {}", note_words(note)),
         (false, None) => time,
     };
+    let time = match taps(params) {
+        1 => time,
+        count => format!("{time}, {count} taps"),
+    };
     let feedback = params[Delay::FEEDBACK].clamp(0.0, 100.0);
     let shown = feedback.round();
     let share = f64::from(feedback) / 100.0;
@@ -126,20 +131,38 @@ pub(super) fn spoken_line(read: &PanelRead<'_>) -> String {
     format!("Delay, {}. {time}. Feedback {shown}%, {echoes}.", MODES[mode])
 }
 
-/// The shape preview: a row of peaks, each the last times the feedback, so
-/// the repeats fade as they do. It is decoration: the controls and the
-/// spoken line say the same in words.
+/// The number of taps that play: `taps` in the modes that show it, else 1
+/// (rule 26).
+fn taps(params: &[f32]) -> usize {
+    let mode = params[Delay::MODE].round().max(0.0) as u32;
+    if TAPPED.contains(&mode) {
+        params[Delay::TAPS].round().clamp(1.0, MOST_TAPS as f32) as usize
+    } else {
+        1
+    }
+}
+
+/// The shape preview: a row of repeats, each the last times the feedback,
+/// so the repeats fade as they do, with the taps inside each repeat at their
+/// levels. It is decoration: the controls and the spoken line say the same
+/// in words.
 pub(super) fn repeats_preview(params: &[f32], x: f32, _sample_rate: f32) -> f32 {
     const PEAKS: usize = 7;
     const HALF_WIDTH: f32 = 0.03;
     let feedback = (params[Delay::FEEDBACK] / 100.0).clamp(0.0, 1.0);
+    let count = taps(params);
+    let half_width = HALF_WIDTH / count as f32;
     let mut level = 0.9;
     let mut y: f32 = 0.0;
-    for k in 1..=PEAKS {
-        let place = k as f32 / (PEAKS + 1) as f32;
-        let near = 1.0 - (x - place).abs() / HALF_WIDTH;
-        if near > 0.0 {
-            y = y.max(level * near);
+    for repeat in 0..PEAKS {
+        for k in 1..=count {
+            // Tap k of the repeat, at its share of the time and its level.
+            let place = (repeat as f32 + k as f32 / count as f32) / (PEAKS + 1) as f32;
+            let tap = level * (count - k + 1) as f32 / count as f32;
+            let near = 1.0 - (x - place).abs() / half_width;
+            if near > 0.0 {
+                y = y.max(tap * near);
+            }
         }
         level *= feedback;
     }

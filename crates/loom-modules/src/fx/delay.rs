@@ -51,6 +51,8 @@ const WOBBLES: &[u32] = &[TAPE];
 const DIFFUSES: &[u32] = &[DIFFUSE];
 /// The modes that offer a choice of how a new time is reached.
 const CHANGES: &[u32] = &[CLEAN, DIFFUSE];
+/// The modes that play several taps (rule 26).
+const TAPPED: &[u32] = &[CLEAN, TAPE, DIFFUSE];
 /// Time mode Seconds.
 const SECONDS: &[u32] = &[0];
 /// Time mode Notes.
@@ -228,6 +230,18 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
             0.0,
         )
         .shown_when("mode", CHANGES),
+        ParamSpec {
+            name: "taps",
+            label: "Taps",
+            description: "How many echoes each repeat holds, spaced evenly across the time and each quieter than the last.",
+            min: 1.0,
+            max: 4.0,
+            default: 1.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .integer()
+        .shown_when("mode", TAPPED),
         percent(
             "spread",
             "Spread",
@@ -274,6 +288,7 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
             Widget::knob(11, 8, "tone"),
             Widget::knob(16, 8, "wobble"),
             Widget::knob(21, 8, "diffusion"),
+            Widget::knob(1, 11, "taps"),
             Widget::knob(6, 11, "spread"),
             Widget::knob(11, 11, "mix"),
             Widget::knob(16, 11, "output"),
@@ -356,6 +371,7 @@ struct Delay {
     time: f32,
     time_note: f32,
     change: f32,
+    taps: f32,
     feedback: Smoothed,
     tone: Smoothed,
     wobble: Smoothed,
@@ -384,6 +400,7 @@ impl Delay {
     const WOBBLE: usize = DELAY.param_index("wobble").unwrap();
     const DIFFUSION: usize = DELAY.param_index("diffusion").unwrap();
     const CHANGE: usize = DELAY.param_index("change").unwrap();
+    const TAPS: usize = DELAY.param_index("taps").unwrap();
     const SPREAD: usize = DELAY.param_index("spread").unwrap();
     const MIX: usize = DELAY.param_index("mix").unwrap();
     const OUTPUT: usize = DELAY.param_index("output").unwrap();
@@ -431,6 +448,7 @@ impl Delay {
             time: params[Self::TIME].default,
             time_note: params[Self::TIME_NOTE].default,
             change: params[Self::CHANGE].default,
+            taps: params[Self::TAPS].default,
             feedback: smoothed(Self::FEEDBACK),
             tone: smoothed(Self::TONE),
             wobble: smoothed(Self::WOBBLE),
@@ -462,15 +480,16 @@ impl Delay {
         svf::Coefficients::new(hz.min(0.45 * self.sample_rate), TONE_DAMPING, self.sample_rate)
     }
 
-    /// The time the echoes move to, in whole samples, the shortest time the
-    /// mode allows, and whether a limit holds it (rules 5 to 9).
-    fn target(&self, seconds: f64, mode: u32) -> (f64, bool) {
+    /// The time the echoes move to, in whole samples, and whether a limit
+    /// holds it (rules 5 to 9). The shortest time is the mode's floor times
+    /// the taps, so the first tap still reads at the floor (rule 26).
+    fn target(&self, seconds: f64, mode: u32, taps: usize) -> (f64, bool) {
         let requested = (seconds * self.rate).round();
         let floor = if mode == DIFFUSE {
             self.sides[1].chain + 2.0
         } else {
             2.0
-        };
+        } * taps as f64;
         let most = (MOST_SECONDS * self.rate).round();
         let total = if requested.is_nan() {
             floor
@@ -572,6 +591,7 @@ impl Module for Delay {
             io.param(Self::DIFFUSION),
         );
         let (spread_p, mix_p, output_p) = (io.param(Self::SPREAD), io.param(Self::MIX), io.param(Self::OUTPUT));
+        let taps_p = io.param(Self::TAPS);
         let transport = ctx.transport();
         let (tempo, beats_per_bar) = (transport.tempo(), transport.beats_per_bar());
         let [left_in, right_in] = io.stereo_input(Self::IN);
@@ -590,6 +610,11 @@ impl Module for Delay {
                 f64::from(time_p.at_or(i, self.time))
             };
             let glide = change_p.at_or(i, self.change) >= 0.5;
+            let taps = if TAPPED.contains(&mode) {
+                (taps_p.at_or(i, self.taps).round().clamp(1.0, echo::MOST_TAPS as f32)) as usize
+            } else {
+                1
+            };
             let feedback = (feedback_p.at_or(i, self.feedback.tick()) / 100.0).clamp(0.0, 1.0);
             let tone = tone_p.at_or(i, self.tone.tick()).clamp(-1.0, 1.0);
             let wobble = (wobble_p.at_or(i, self.wobble.tick()) / 100.0).clamp(0.0, 1.0);
@@ -599,15 +624,18 @@ impl Module for Delay {
             let gain = loom_dsp::decibels::db_to_gain(output_p.at_or(i, self.output.tick()));
 
             // The time the heads move to.
-            let (total, held) = self.target(seconds, mode);
+            let (total, held) = self.target(seconds, mode, taps);
 
             // Tape's wobble reaches full depth at 30 ms (rule 20). Its amount
             // glides over 250 ms but never passes the depth, and on the frame
             // the heads settle it starts at the depth for that time.
+            // Its depth is set by the first tap's time, T / N, so no tap
+            // reads closer than the floor (rule 26).
             let glided = if self.settle {
-                total
+                total / taps as f64
             } else {
-                self.sides[0].heads.delay()
+                let heads = &self.sides[0].heads;
+                heads.delay() / heads.moving_to().count as f64
             };
             let depth = ((glided / self.rate) / WOBBLE_FULL_SECONDS).min(1.0) as f32;
             let wanted = if mode == TAPE { wobble * depth } else { 0.0 };
@@ -648,13 +676,16 @@ impl Module for Delay {
                 Move::Fade
             };
 
-            // Read both sides before either writes.
+            // Read both sides before either writes. The wet signal is every
+            // tap at its level; the loop takes the last tap at full level
+            // (rule 26).
             let mut wet = [0.0f32; 2];
+            let mut last = [0.0f32; 2];
             for s in 0..2 {
                 let side = &mut self.sides[s];
                 let target = Target {
                     time: total,
-                    taps: 1,
+                    taps,
                     shift: if mode == DIFFUSE { side.chain } else { 0.0 },
                 };
                 if self.settle {
@@ -664,11 +695,25 @@ impl Module for Delay {
                 let line = &self.memory[s].line;
                 let offset = if mode == TAPE { offsets[s] } else { 0.0 };
                 let read = |delay: f64| line.read((delay + offset).clamp(2.0, most_read));
-                wet[s] = if now.level == 0.0 {
-                    read(now.old.last())
+                let play = |taps: &echo::Taps| {
+                    let count = taps.count;
+                    // -0.0 adds nothing, even to -0.0, so one tap is its read.
+                    let mut sum = -0.0;
+                    let mut fed = 0.0;
+                    for (k, &delay) in taps.used().iter().enumerate() {
+                        fed = read(delay);
+                        sum += (count - k) as f32 / count as f32 * fed;
+                    }
+                    (sum, fed)
+                };
+                (wet[s], last[s]) = if now.level == 0.0 {
+                    play(&now.old)
                 } else {
-                    let (old, new) = (read(now.old.last()), read(now.new.last()));
-                    old + now.level * (new - old)
+                    let ((old, old_last), (new, new_last)) = (play(&now.old), play(&now.new));
+                    (
+                        old + now.level * (new - old),
+                        old_last + now.level * (new_last - old_last),
+                    )
                 };
             }
             self.settle = false;
@@ -681,8 +726,8 @@ impl Module for Delay {
                 (1.0 - spread) * ac[1],
             ];
             let crossed = [
-                (1.0 - spread) * wet[0] + spread * wet[1],
-                (1.0 - spread) * wet[1] + spread * wet[0],
+                (1.0 - spread) * last[0] + spread * last[1],
+                (1.0 - spread) * last[1] + spread * last[0],
             ];
             let fading = self.leaving.map(|(from, n)| {
                 let length = self.sides[0].heads.fade_length();
@@ -738,6 +783,7 @@ impl Module for Delay {
             Self::TIME => self.time = value,
             Self::TIME_NOTE => self.time_note = value,
             Self::CHANGE => self.change = value,
+            Self::TAPS => self.taps = value,
             Self::FEEDBACK => self.feedback.set_target(value),
             Self::TONE => self.tone.set_target(value),
             Self::WOBBLE => self.wobble.set_target(value),

@@ -131,3 +131,36 @@ fn the_preview_fades_with_the_feedback() {
     assert!((second - 0.45).abs() < 1e-6);
     assert_eq!(repeats_preview(&half, 0.0, RATE), 0.0);
 }
+
+/// With more than one tap the spoken line says the count after the time,
+/// in the modes that play taps (delay-effect.md, The Taps face).
+#[test]
+fn the_spoken_line_counts_the_taps() {
+    let four = params(&[(Delay::TAPS, 4.0)]);
+    assert_eq!(
+        spoken_line(&read(&[0.375, 0.0], &four)),
+        "Delay, Clean. 375 ms, a dotted eighth, 4 taps. Feedback 40%, 8 echoes above minus 60 dB."
+    );
+    let notes = params(&[
+        (Delay::TAPS, 2.0),
+        (Delay::TIME_MODE, 1.0),
+        (Delay::TIME_NOTE, note("1 bar")),
+    ]);
+    assert!(spoken_line(&read(&[8.0, 1.0], &notes)).contains("Held at 8 s, 1 bar, 2 taps."));
+    let one = params(&[(Delay::TAPS, 1.0)]);
+    assert!(!spoken_line(&read(&[0.375, 0.0], &one)).contains("tap"));
+}
+
+/// The preview shows each tap inside a repeat at its level: 4 taps put the
+/// first at a quarter of the repeat's place, at full level, and the last
+/// at the repeat's place, at a quarter.
+#[test]
+fn the_preview_shows_the_taps() {
+    let four = params(&[(Delay::FEEDBACK, 50.0), (Delay::TAPS, 4.0)]);
+    let at = |place: f32| repeats_preview(&four, place / 8.0, RATE);
+    assert!((at(0.25) - 0.9).abs() < 1e-6);
+    assert!((at(0.5) - 0.675).abs() < 1e-6);
+    assert!((at(1.0) - 0.225).abs() < 1e-6);
+    // The second repeat is half the first.
+    assert!((at(1.25) - 0.45).abs() < 1e-6);
+}

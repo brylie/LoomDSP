@@ -37,6 +37,7 @@ Echoes a sound in time with the music or in seconds, clean, like a tape, or smea
 | **Wobble** (`wobble`) | 0 to 100 % | 30 % | How much the tape's speed drifts, bending the repeats' pitch. |
 | **Diffusion** (`diffusion`) | 0 to 100 % | 60 % | How much each pass smears the repeats. |
 | **Change** (`change`) | Fade or Glide | Fade | How the echoes move to a new time: a crossfade, or a glide that bends the pitch. |
+| **Taps** (`taps`) | 1 to 4, whole numbers | 1 | How many echoes each repeat holds, spaced evenly across the time and each quieter than the last. |
 | **Spread** (`spread`) | 0 to 100 % | 0 % | 0% keeps each side alone; 100% bounces the repeats from side to side. |
 | **Mix** (`mix`) | 0 to 1 | 0.3 | 0 is the sound alone, and 1 is the echoes alone, at equal power. |
 | **Output** (`output`) | -24 to 24 dB | 0 dB | The level after the mix. |
@@ -56,6 +57,7 @@ Echoes a sound in time with the music or in seconds, clean, like a tape, or smea
 - Knob: **Tone** (`tone`)
 - Knob: **Wobble** (`wobble`)
 - Knob: **Diffusion** (`diffusion`)
+- Knob: **Taps** (`taps`)
 - Knob: **Spread** (`spread`)
 - Knob: **Mix** (`mix`)
 - Knob: **Output** (`output`)
@@ -70,6 +72,7 @@ The Delay records what it hears and plays it back a moment later. Feedback sends
 - **Time.** In Seconds, Time sets the gap from 1 ms to 8 s. In Notes, the gap is a note at the tempo, so the echoes stay on the beat when the tempo changes. A time longer than 8 s, or shorter than a mode allows, is held at the limit, and the readout says "held at".
 - **Turning Time while it plays.** With Change at Fade, the default in Clean and Diffuse, a turning time knob is followed in 30 ms crossfades, so it moves in small steps with no pitch bend. With Glide, and always in Tape, the echoes slide to the new time and the pitch bends while they move, like a tape machine changing speed.
 - **Feedback at 100%.** Clean and Diffuse with Tone at Flat hold their repeats for as long as you like. Tape, and any Tone other than Flat, fade slowly. Every repeat passes a soft limit, so the loop never runs away, however loud the input.
+- **Taps.** With more than one tap, each repeat holds that many echoes, spaced evenly across the time and each quieter than the last, for a short rhythm inside every repeat. Only the last tap feeds back, so Feedback sets the same tail at any number of taps. With more taps the shortest time is longer, so the first tap still has room.
 - **Tone.** Left of the middle darkens the repeats, right thins them. The change builds up on each pass.
 - **Spread.** At 0 each side echoes itself. At 100% each repeat moves to the other side, so they bounce left and right.
 - **Mix.** 0 is the sound alone, 1 the echoes alone. The mix keeps the loudness even across the knob.
