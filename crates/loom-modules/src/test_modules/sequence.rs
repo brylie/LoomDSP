@@ -19,13 +19,15 @@ const STEPS: usize = 16;
 /// | `pattern` | a lane of gates and values with attributes, a gate lane, a value lane, and a chord lane |
 /// | `scale` | a gate lane with no attributes, and the first 3 steps on in a new module |
 /// | `clip` | notes |
+/// | `rows` | eight gate lanes, the most a grid draws, for measuring |
 ///
 /// `position`, from 0 to 1, picks a point and a step. `out` is the sum of
 /// the two curves' points there, and of the `hold` point. `steps` is the first
 /// three lanes' step in `pattern` as one number, and the step in `scale`.
 /// `chord` is the chord there as one number.
 ///
-/// Its panel has a step grid on each pattern slot. `length`, which nothing
+/// Its panel has a step grid on each pattern slot; `rows`' grid is 8 lanes
+/// by 16 steps, the largest a grid is drawn. `length`, which nothing
 /// else reads, says how many steps of `scale` its grid draws. The display
 /// value `pattern` is the step `position` picks, as the first lane of
 /// `pattern` plays it; it shares its name with the slot, as a display may.
@@ -75,7 +77,7 @@ pub static SEQUENCE: ModuleDescriptor = ModuleDescriptor {
     }
     .integer()],
     role: ModuleRole::Dsp(|_| Box::new(Sequence::default())),
-    panel: Panel::new(37, 13, &WIDGETS),
+    panel: Panel::new(37, 30, &WIDGETS),
     displays: &DISPLAYS,
     data: &[
         slot(
@@ -127,17 +129,31 @@ pub static SEQUENCE: ModuleDescriptor = ModuleDescriptor {
             )
         },
         slot("clip", DataKind::Notes, DataDefault::Empty),
+        DataSlotSpec {
+            label: "Rows",
+            ..slot(
+                "rows",
+                DataKind::Pattern(PatternSpec {
+                    lanes: &[LaneKind::Gates; 8],
+                    steps: STEPS,
+                    attributes: false,
+                }),
+                DataDefault::Empty,
+            )
+        },
     ],
     roles: &[FillsRole::of(&roles::SOURCE)],
 };
 
 /// The step grids of [`SEQUENCE`]: `pattern`'s four lanes, named in a
-/// column, and `scale`'s one lane, as long as `length` says, with its knob.
-/// A unit of room on each side keeps the cells and names off the tile's edges.
-static WIDGETS: [Widget; 3] = [
+/// column, `scale`'s one lane, as long as `length` says, with its knob, and
+/// `rows`' eight lanes under them. A unit of room on each side keeps the
+/// cells and names off the tile's edges.
+static WIDGETS: [Widget; 4] = [
     Widget::grid(1, 0, "pattern", &PATTERN_GRID),
     Widget::grid(1, 9, "scale", &SCALE_GRID),
     Widget::knob(33, 9, "length"),
+    Widget::grid(1, 13, "rows", &ROWS_GRID),
 ];
 
 /// The display values of [`SEQUENCE`]: the step `pattern` plays.
@@ -169,6 +185,22 @@ static PATTERN_GRID: GridSpec = GridSpec {
 /// The grid of `scale`.
 static SCALE_GRID: GridSpec = GridSpec {
     lanes: &[GridLane::new("Scale").length("length")],
+    across: STEPS as u8,
+};
+
+/// The grid of `rows`: eight gate lanes of 16 steps, the most a grid
+/// draws, so a test can measure the largest grid's nodes.
+static ROWS_GRID: GridSpec = GridSpec {
+    lanes: &[
+        GridLane::new("Row 1"),
+        GridLane::new("Row 2"),
+        GridLane::new("Row 3"),
+        GridLane::new("Row 4"),
+        GridLane::new("Row 5"),
+        GridLane::new("Row 6"),
+        GridLane::new("Row 7"),
+        GridLane::new("Row 8"),
+    ],
     across: STEPS as u8,
 };
 
