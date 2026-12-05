@@ -265,7 +265,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
   - Held: "held at 8 s", or "1 bar, held at 8 s" in Notes. The figure is the `time_now` display value, so it is the real limit: 8 s, 4 s in Reverse, or the floor in Diffuse and Shimmer, such as "held at 16 ms".
   - The readout is a node in the accessibility tree, with its text as its value, and its value is sent at most every 250 ms, as every live value is ([ui-layer, section 7](ui-layer.md#7-the-accessibility-tree)).
 - **Until the face is built,** the tile's description in the accessibility tree carries the face's spoken line ([below](#the-taps-face-built-later)) after its neighbours ([canvas accessibility, rule 19](canvas-accessibility.md)), so a screen-reader player hears the repeats from B2 on.
-- **The face is "none yet".** The Delay takes the **Taps** archetype ([module faces, The archetypes](module-faces.md#the-archetypes)), which is built in its own pull request (B6). Until then the preview stands in its place. The face's answers are written here now, so it is built to them.
+- **The face is "none yet".** The Delay takes the **Taps** archetype ([module faces, The archetypes](module-faces.md#the-archetypes)), which [#951](https://github.com/brylie/LoomDSP/issues/951) builds first, in its own pull request. Until then the preview stands in its place. The face's answers are written here now, so it is built to them.
 
 ### The Taps face (built later)
 
@@ -282,6 +282,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
   - In Seconds the note name is given only when the time is within 1% of a note at the tempo.
   - The line is read on focus and on change. It reads the display values from the same reading as the readout, so the two always agree, and it changes as a live value does, at most every 250 ms ([ui-layer, section 7](ui-layer.md#7-the-accessibility-tree)).
   - A Delay in a slot says its line on the slot's tile, which draws its panel.
+- **How it is drawn** (Proposed with #951): the axis, the stem places with taps, the stem limit, the handles' stems, and the band are in [module faces, The taps face](module-faces.md#the-taps-face). There, stem k of repeat r sits at `r × T + k × T / N` at `feedback^r × (N - k + 1) / N`, because the tap at T feeds back at full level (rule 26). The Time handle sits on the stem at T, and the Feedback handle on the first stem of the second repeat, which hides in Reverse and Shimmer. Note as a handle's twin is module faces' open point 17.
 - **Reduced motion:** nothing moves. There is no playhead, so nothing changes.
 - **Tokens:** the audio role colour, the existing face dim for the faded stems, and orange handles. No new token is expected. If one is needed, the face's pull request names it, with its kind and the 3:1 floor.
 
@@ -315,7 +316,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 
 ## Out of scope
 
-- **The Taps face** is built in its own pull request (B6). Until then the panel shows the shape preview, and the tile's description carries the spoken line.
+- **The Taps face** is built with [#951](https://github.com/brylie/LoomDSP/issues/951), in its own pull request. Until then the panel shows the shape preview, and the tile's description carries the spoken line.
 - **Tape hysteresis** (rule 20) and **compander noise** (rule 21).
 - **Self-oscillation above 100% feedback.** This module holds at 100% and goes no further.
 - **Per-tap levels, times, and pans.** `taps` gives a fixed rhythm.

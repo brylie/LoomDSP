@@ -28,6 +28,7 @@ Two time-domain building blocks (`MT-DELAY-02` and `MT-DELAY-03`) for echoes, ch
 - **Category:** `Time`
 - **Description:** `"Interpolated delay line. The time input adds seconds to the time knob."`
 - **Panel:** `3 × 3` grid units, with one knob for `time` at `(0, 0)`.
+- **Face** (Proposed with #951): the taps face, one stem at the time, with the Time handle, and a band to the time it uses when a cable reaches Time ([module faces, The taps face](module-faces.md#the-taps-face), open point 18). The panel grows to hold the face above the knob. It publishes `time_now`, the time in seconds after the Time input.
 
 | Port | Direction | Label | Signal type | Polarity | Channels | Default | Description |
 |---|---|---|---|---|---|---|---|
@@ -45,6 +46,7 @@ Two time-domain building blocks (`MT-DELAY-02` and `MT-DELAY-03`) for echoes, ch
 - **Category:** `Time`
 - **Description:** `"Delay-line all-pass filter. Passes all frequencies at equal steady-state level while smearing phase, for reverbs and diffusers."`
 - **Panel:** `6 × 3` grid units, with knobs for `time` at `(0, 0)` and `gain` at `(3, 0)`.
+- **Face** (Proposed with #951): the taps face, its impulse response as stems, with the Time handle; Gain stays a knob ([module faces, The taps face](module-faces.md#the-taps-face), open point 18). The panel grows to hold the face above the knobs. It publishes `time_now`, as the Delay Line does.
 
 | Port | Direction | Label | Signal type | Polarity | Channels | Default | Description |
 |---|---|---|---|---|---|---|---|
@@ -179,7 +181,7 @@ Ignoring the filter, a string tuned to A3 ($f_0 = 220\text{ Hz}$) at $f_s = 48\,
 
 ## Open points
 
-None.
+- **The face** (#951): what the Delay Line and the All-Pass draw and say is [module faces' open point 18](module-faces.md#open-points).
 
 ## References
 

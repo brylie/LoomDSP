@@ -245,7 +245,7 @@ For each side:
 - **Rows close up.** A hidden control's row closes up and is centred again (ADR-0030). Each row holds at most three controls, and at least one in every mode (Mode; Size, Decay, and Pre-delay; Damping and Modulation; Mix and Output), so no row ever empties. The tile is as wide as three knobs, and its height is the same in every mode. In Shimmer mode every control shows: Mode and Interval, then three full rows.
 - **The shape preview** is the existing `Widget::shape`. It draws the tail's level in dB over time: the pre-delay gap, then a falling line that reaches -60 dB at the decay. It is decoration only, and it is hidden from the accessibility tree.
 - **Until the face is built,** the tile's description carries the face's spoken line ([below](#the-taps-face-for-the-reverb-built-later)), as the Delay's does ([delay, Panel](delay-effect.md#panel)).
-- **The face is "none yet".** The Reverb takes the **Taps** archetype, which is built in its own pull request (B6). B1 adds the Reverb to the archetype's list in [module faces](module-faces.md#the-archetypes).
+- **The face is "none yet".** The Reverb takes the **Taps** archetype, which [#951](https://github.com/brylie/LoomDSP/issues/951) builds after the Delay's, in its own pull request. B1 adds the Reverb to the archetype's list in [module faces](module-faces.md#the-archetypes).
 
 ### The Taps face for the Reverb (built later)
 
@@ -282,7 +282,7 @@ For each side:
 ## Out of scope
 
 - **Freeze** is MT-FX-08, #1014.
-- **The Taps face** is built in its own pull request (B6).
+- **The Taps face** is built with [#951](https://github.com/brylie/LoomDSP/issues/951), after the Delay's, in its own pull request.
 - **A tonal correction filter** (rule 11).
 - **Pre-delay in notes.** It is in seconds only.
 - **A Width control.** Both sides always spread fully.
