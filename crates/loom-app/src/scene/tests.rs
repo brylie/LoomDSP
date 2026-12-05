@@ -1262,30 +1262,53 @@ fn the_eq_curve_uses_the_engines_sample_rate() {
     assert!((difference - 7.1).abs() < 0.5, "{difference} dB apart at 20 kHz");
 }
 
-/// Envelope in AD mode hides Sustain and Release: the tile keeps its
-/// size, and Attack, Decay, and Curve close up, centred in their row
-/// (ADR-0030). In ADSR mode all five show where they were declared.
+/// Envelope in AD mode hides Sustain and Release, and in AR Hold, Decay,
+/// Sustain, and Loop: the tile keeps its size, and the knobs left close
+/// up, centred in their row (ADR-0030). In ADSR mode all of them show
+/// where they were declared.
 #[test]
 fn a_mode_hides_the_controls_it_does_not_use() {
     let d = &loom_modules::env::ENVELOPE;
     let mut values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
     let adsr = panel_for(d, &values);
     assert!(adsr.widgets.iter().all(|w| !w.hidden));
+    let knob_row = |panel: &PanelView| -> (Vec<String>, Vec<u8>) {
+        let shown: Vec<_> = panel.widgets.iter().filter(|w| w.y == 8 && !w.hidden).collect();
+        (
+            shown.iter().map(|w| w.label.clone()).collect(),
+            shown.iter().map(|w| w.x).collect(),
+        )
+    };
+    let hidden = |panel: &PanelView| -> Vec<String> {
+        panel
+            .widgets
+            .iter()
+            .filter(|w| w.hidden)
+            .map(|w| w.label.clone())
+            .collect()
+    };
+
     values[d.param_index("mode").unwrap()] = 1.0;
     let ad = panel_for(d, &values);
     assert_eq!((ad.width, ad.height), (adsr.width, adsr.height), "same size");
-    let shown: Vec<_> = ad.widgets.iter().filter(|w| w.y == 7 && !w.hidden).collect();
-    let labels: Vec<_> = shown.iter().map(|w| w.label.as_str()).collect();
-    assert_eq!(labels, ["Attack", "Decay", "Curve"]);
-    // Nine units of knobs, centred in the row's fifteen.
-    assert_eq!(shown.iter().map(|w| w.x).collect::<Vec<_>>(), [3, 6, 9]);
-    let hidden: Vec<_> = ad
-        .widgets
-        .iter()
-        .filter(|w| w.hidden)
-        .map(|w| w.label.as_str())
-        .collect();
-    assert_eq!(hidden, ["Sustain", "Release"]);
+    // Fifteen units of knobs, centred in the row's twenty-one.
+    assert_eq!(
+        knob_row(&ad),
+        (
+            ["Delay", "Attack", "Hold", "Decay", "Curve"].map(String::from).to_vec(),
+            vec![3, 6, 9, 12, 15]
+        )
+    );
+    assert_eq!(hidden(&ad), ["Sustain", "Release"]);
+
+    values[d.param_index("mode").unwrap()] = 2.0;
+    let ar = panel_for(d, &values);
+    assert_eq!((ar.width, ar.height), (adsr.width, adsr.height), "same size");
+    assert_eq!(
+        knob_row(&ar).0,
+        ["Delay", "Attack", "Release", "Curve"].map(String::from).to_vec()
+    );
+    assert_eq!(hidden(&ar), ["Loop", "Hold", "Decay", "Sustain"]);
 }
 
 /// Rows that only hidden widgets used are removed, so the panel gets
