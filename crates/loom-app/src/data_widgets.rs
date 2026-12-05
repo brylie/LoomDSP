@@ -85,64 +85,85 @@ fn newest_of<'a>(newest: Newest<'a>, module: u32, index: usize) -> Option<&'a Ar
         .map(|(_, _, pattern)| pattern)
 }
 
-/// What the step grid `widget`, `spec`, of `node` shows now: each lane's
-/// cells up to its drawn length. A lane with a length parameter is as long
-/// as the parameter's base value, from 1 to the steps its slot holds; a
-/// modulated length moves no cells. `newest` is a press's pattern that the
-/// engine does not have yet, which the grid shows at once.
-pub(crate) fn grid_data(node: &Node, widget: &Widget, spec: &GridSpec, newest: Option<&Arc<Pattern>>) -> GridData {
-    let d = node.descriptor;
-    let Some(index) = widget.data_slot().and_then(|name| d.data_index(name)) else {
-        return GridData::default();
-    };
-    let DataKind::Pattern(slot) = d.data[index].kind else {
-        return GridData::default();
-    };
-    // A slot at its default holds nothing, and plays its default: the grid
-    // shows what plays.
-    let default;
-    let shown = shown_pattern(node, index, newest);
-    let pattern = match &shown {
-        Some(pattern) => &**pattern,
-        None => {
-            default = match SlotData::played_default(&d.data[index]) {
+/// The pattern a step grid shows, its slot's lane kinds and steps, and
+/// each lane's drawn length: what its cells and its chord words come from.
+struct Shown {
+    pattern: Arc<Pattern>,
+    kinds: &'static [LaneKind],
+    steps: usize,
+    lengths: Vec<usize>,
+}
+
+impl Shown {
+    /// What the step grid `widget`, `spec`, of `node` shows now. A lane
+    /// with a length parameter is as long as the parameter's base value,
+    /// from 1 to the steps its slot holds; a modulated length moves no
+    /// cells. `newest` is a press's pattern that the engine does not have
+    /// yet, which the grid shows at once. `None` for a grid on no pattern.
+    fn of(node: &Node, widget: &Widget, spec: &GridSpec, newest: Option<&Arc<Pattern>>) -> Option<Self> {
+        let d = node.descriptor;
+        let index = widget.data_slot().and_then(|name| d.data_index(name))?;
+        let DataKind::Pattern(slot) = d.data[index].kind else {
+            return None;
+        };
+        // A slot at its default holds nothing, and plays its default: the
+        // grid shows what plays.
+        let pattern =
+            shown_pattern(node, index, newest).unwrap_or_else(|| match SlotData::played_default(&d.data[index]) {
                 SlotData::Pattern(pattern) => pattern,
-                _ => std::sync::Arc::new(Pattern::empty()),
-            };
-            &*default
-        }
-    };
-    let length = |shown: &loom_core::GridLane| {
-        shown
-            .length
-            .and_then(|name| d.param_index(name))
-            .and_then(|p| node.params.get(p))
-            .map_or(slot.steps, |&value| (value.round().max(1.0) as usize).min(slot.steps))
-    };
-    // A chord lane's chords in words, for the hover text.
-    let chords = spec
-        .lanes
-        .iter()
-        .zip(slot.lanes)
-        .enumerate()
-        .map(|(lane, (shown, kind))| match kind {
-            LaneKind::Chords => (0..length(shown))
-                .map(|step| {
-                    pattern
-                        .chord(lane, step)
-                        .map(|chord| crate::chord_words::chord_words(&chord))
-                })
-                .collect(),
-            _ => Vec::new(),
+                _ => Arc::new(Pattern::empty()),
+            });
+        let lengths = spec
+            .lanes
+            .iter()
+            .map(|shown| {
+                shown
+                    .length
+                    .and_then(|name| d.param_index(name))
+                    .and_then(|p| node.params.get(p))
+                    .map_or(slot.steps, |&value| (value.round().max(1.0) as usize).min(slot.steps))
+            })
+            .collect();
+        Some(Self {
+            pattern,
+            kinds: slot.lanes,
+            steps: slot.steps,
+            lengths,
         })
-        .collect();
-    let lanes = spec
-        .lanes
+    }
+
+    /// Each chord lane's chords in `words`, one for each drawn step, `None`
+    /// where the step holds no chord; empty for a lane of another kind.
+    fn chords(&self, words: fn(&loom_core::Chord) -> String) -> Vec<Vec<Option<String>>> {
+        self.lengths
+            .iter()
+            .zip(self.kinds)
+            .enumerate()
+            .map(|(lane, (&length, kind))| match kind {
+                LaneKind::Chords => (0..length)
+                    .map(|step| self.pattern.chord(lane, step).map(|chord| words(&chord)))
+                    .collect(),
+                _ => Vec::new(),
+            })
+            .collect()
+    }
+}
+
+/// What the step grid `widget`, `spec`, of `node` shows now: each lane's
+/// cells up to its drawn length ([`Shown::of`]), and its chords in words
+/// for the hover text. `newest` is a press's pattern that the engine does
+/// not have yet, which the grid shows at once.
+pub(crate) fn grid_data(node: &Node, widget: &Widget, spec: &GridSpec, newest: Option<&Arc<Pattern>>) -> GridData {
+    let Some(shown) = Shown::of(node, widget, spec, newest) else {
+        return GridData::default();
+    };
+    let pattern = &shown.pattern;
+    let lanes = shown
+        .lengths
         .iter()
-        .zip(slot.lanes)
+        .zip(shown.kinds)
         .enumerate()
-        .map(|(lane, (shown, kind))| {
-            let length = length(shown);
+        .map(|(lane, (&length, kind))| {
             (0..length)
                 .map(|step| match kind {
                     LaneKind::Chords => GridCell {
@@ -161,10 +182,22 @@ pub(crate) fn grid_data(node: &Node, widget: &Widget, spec: &GridSpec, newest: O
         })
         .collect();
     GridData {
-        steps: vec![slot.steps; spec.lanes.len().min(slot.lanes.len())],
+        steps: vec![shown.steps; shown.lengths.len().min(shown.kinds.len())],
         lanes,
-        chords,
+        chords: shown.chords(crate::chord_words::chord_words),
     }
+}
+
+/// The chords of the step grid `widget`, `spec`, of `node` as a screen
+/// reader says them ("B flat major"), laid out as [`GridData::chords`].
+fn spoken_chords(
+    node: &Node,
+    widget: &Widget,
+    spec: &GridSpec,
+    newest: Option<&Arc<Pattern>>,
+) -> Vec<Vec<Option<String>>> {
+    Shown::of(node, widget, spec, newest)
+        .map_or_else(Vec::new, |shown| shown.chords(crate::chord_words::spoken_chord_words))
 }
 
 /// Writes the words of every step grid lane's length mark into `values`,
@@ -273,6 +306,9 @@ impl GridSource {
 #[derive(Debug, Default)]
 pub(crate) struct DataWidgets {
     views: DataViews,
+    /// Each grid's chords as a screen reader says them, laid out as its
+    /// view's chords.
+    spoken: HashMap<(u32, usize), Vec<Vec<Option<String>>>>,
     sources: HashMap<(u32, usize), GridSource>,
     /// How many times a grid's cells were worked out, for tests.
     builds: u64,
@@ -290,6 +326,13 @@ impl DataWidgets {
     /// The cells of every step grid, for the canvas.
     pub(crate) fn views(&self) -> &DataViews {
         &self.views
+    }
+
+    /// The chords of the grid `widget` on `tile` as a screen reader says
+    /// them, laid out as its view's chords: empty for a grid with no chord
+    /// lane.
+    pub(crate) fn spoken(&self, tile: u32, widget: usize) -> &[Vec<Option<String>>] {
+        self.spoken.get(&(tile, widget)).map_or(&[], Vec::as_slice)
     }
 
     /// How many times a grid's cells were worked out.
@@ -323,10 +366,12 @@ impl DataWidgets {
                 let slot = widget.data_slot().and_then(|name| node.descriptor.data_index(name));
                 let newest = slot.and_then(|slot| newest_of(newest, id.0, slot));
                 self.views.set(tile, index, grid_data(node, widget, spec, newest));
+                self.spoken.insert(key, spoken_chords(node, widget, spec, newest));
                 self.sources.insert(key, source);
             }
         }
         self.views.retain(|module, widget| seen.contains(&(module, widget)));
+        self.spoken.retain(|key, _| seen.contains(key));
         self.sources.retain(|key, _| seen.contains(key));
     }
 }

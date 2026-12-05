@@ -302,6 +302,15 @@ impl CanvasModel<'_> {
                                         .focus
                                         .set_face_handle(Some(super::focus::FaceFocus { handle, grab: false }));
                                 }
+                                // A Focus on a cell of a step grid puts
+                                // the keys inside on that cell.
+                                if let Some((lane, step)) = self.focus_cell {
+                                    state.focus.set_grid_cell(Some(super::focus::GridFocus {
+                                        lane,
+                                        step,
+                                        grab: false,
+                                    }));
+                                }
                                 // Asked for from outside, as a key moves
                                 // it: the camera shows it.
                                 state.keyed = true;
@@ -1463,7 +1472,20 @@ impl CanvasModel<'_> {
         let Some(tile) = module.and_then(|module| self.scene.module(module)) else {
             return false;
         };
-        let corner = state.camera.to_screen(tile.position);
+        // Inside a step grid, the menu is the focused cell's, at the cell,
+        // as a right-click on it gives; a chord cell has no items of its
+        // own (panel-widgets.md, Step grid, Context menu).
+        let cell = control
+            .zip(state.focus.grid_cell())
+            .and_then(|((module, widget), cell)| {
+                let form = self.lane_form(module, widget, cell.lane)?;
+                let (view, origin, _) = self.grid_parts(module, widget)?;
+                (form != crate::LaneForm::Chords)
+                    .then(|| ((cell.lane, cell.step), view.cell_rect(origin, cell.lane, cell.step)))
+            });
+        let corner = state
+            .camera
+            .to_screen(cell.map_or(tile.position, |(_, rect)| rect.position()));
         self.emit(
             out,
             CanvasEvent::TileMenu {
@@ -1471,7 +1493,7 @@ impl CanvasModel<'_> {
                 widget: control.map(|(_, widget)| widget),
                 at: Point::new(bounds.x + corner.x, bounds.y + corner.y),
                 area: bounds,
-                cell: None,
+                cell: cell.map(|(cell, _)| cell),
                 by_key: true,
             },
         );

@@ -62,7 +62,7 @@ pub use event::{BrowserPlacement, CanvasEvent, ControlPart, FocusedCell, GridEdi
 pub use expose_hint::HINT_DELAY;
 pub use frame::FrameCache;
 pub use grid_input::{BOTH_HINT, CHORD_HINT, GATE_HINT, VALUE_HINT};
-pub use grid_keys::{BOTH_KEYS_HINT, GATE_KEYS_HINT, GRAB_HINT, VALUE_KEYS_HINT};
+pub use grid_keys::{BOTH_KEYS_HINT, GATE_KEYS_HINT, GRAB_HINT, VALUE_KEYS_HINT, grid_value_step};
 pub use panel_edit::{EditEvent, EditGrab, EditItem, EditKind, PanelEdit, outline_dashes, panel_grip, panel_room};
 // What the widget's text drawing needs from the files below.
 pub(crate) use overlay::learned_label;
@@ -154,6 +154,10 @@ pub struct CanvasModel<'a> {
     /// screen reader's Focus on a handle's slider (module-faces.md, A face
     /// as a focus stop).
     focus_handle: Option<usize>,
+    /// The cell a focus request puts the keys on inside a step grid, as
+    /// lane and step: a screen reader's Focus on a cell (panel-widgets.md,
+    /// Step grid, Screen reader).
+    focus_cell: Option<(usize, usize)>,
     focus_request: (u64, Option<(u32, usize)>),
     /// The level shown, and its camera when the app has one. See
     /// [`CanvasModel::level`].
@@ -522,6 +526,7 @@ impl<'a> CanvasModel<'a> {
             browser_key: 0,
             focus_request: (0, None),
             focus_handle: None,
+            focus_cell: None,
             level_key: 0,
             level_camera: None,
             animate: false,
@@ -572,6 +577,7 @@ impl<'a> CanvasModel<'a> {
             browser_key,
             focus_request,
             focus_handle: _,
+            focus_cell: _,
             level_key,
             level_camera,
             animate,
@@ -944,6 +950,13 @@ impl<'a> CanvasModel<'a> {
     /// The handle the focus request picks, when its control is a face.
     pub fn focus_handle(mut self, handle: Option<usize>) -> Self {
         self.focus_handle = handle;
+        self
+    }
+
+    /// The cell the focus request puts the keys on, as lane and step, when
+    /// its control is a step grid: the keyboard is then inside the grid.
+    pub fn focus_cell(mut self, cell: Option<(usize, usize)>) -> Self {
+        self.focus_cell = cell;
         self
     }
 

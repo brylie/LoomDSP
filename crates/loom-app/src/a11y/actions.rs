@@ -9,7 +9,7 @@ use crate::Message;
 use crate::canvas::View;
 use crate::snapshot::UiSnapshot;
 use accesskit::Action;
-use loom_canvas::{CanvasEvent, ControlPart, WidgetViewKind, arrow_step};
+use loom_canvas::{CanvasEvent, ControlPart, GridEdit, LaneForm, WidgetViewKind, arrow_step, grid_value_step};
 use loom_ui_core::UiId;
 
 /// A screen reader's request on a part of the canvas or of the Panel pane,
@@ -55,6 +55,12 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
     let Some(detail) = ids.detail(module, index) else {
         return Vec::new();
     };
+    match piece {
+        Piece::Cell { lane, step } => return cell_events(module, index, detail, lane, step, request),
+        // A lane's group only holds its cells.
+        Piece::Lane(_) => return Vec::new(),
+        _ => {}
+    }
     let main = widget.position;
     let second = widget.second.as_ref().map_or(0.0, |second| second.position);
     let set = |part: ControlPart, position: f32| {
@@ -215,6 +221,64 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
     }
 }
 
+/// The events for a screen reader's request on the cell `(lane, step)` of
+/// the step grid at `widget`: the same [`GridEdit`]s the keys send, each
+/// sent at once (panel-widgets.md, Step grid, Screen reader). A Click flips
+/// a gate cell's gate and a both cell's gate; Increment and Decrement step a
+/// value 1%, as an arrow on a grabbed cell does, and SetValue sets it, kept
+/// from 0 to 1. A chord cell takes none, and a value at its end sends
+/// nothing.
+fn cell_events(
+    module: u32,
+    widget: usize,
+    detail: &super::tree::Detail,
+    lane: usize,
+    step: usize,
+    request: CanvasRequest<'_>,
+) -> Vec<CanvasEvent> {
+    let (WidgetViewKind::Grid(view), Some(cells)) = (&detail.kind, &detail.grid) else {
+        return Vec::new();
+    };
+    let (Some(lane_view), Some(cell)) = (
+        view.lanes.get(lane),
+        cells.data.lanes.get(lane).and_then(|cells| cells.get(step)),
+    ) else {
+        return Vec::new();
+    };
+    let values = matches!(lane_view.form, LaneForm::Values | LaneForm::Both);
+    let gate = matches!(lane_view.form, LaneForm::Gates | LaneForm::Both);
+    let edit = match request.action {
+        Action::Click if gate => GridEdit::Set {
+            lane,
+            steps: step..=step,
+            on: !cell.on,
+        },
+        Action::Increment | Action::Decrement if values => {
+            let value = grid_value_step(cell.value, request.action == Action::Increment);
+            if value == cell.value {
+                return Vec::new();
+            }
+            GridEdit::Value { lane, step, value }
+        }
+        // NaN has no place in a cell, and clamping would pass it on.
+        Action::SetValue if values => match request.number.filter(|number| !number.is_nan()) {
+            Some(number) => GridEdit::Value {
+                lane,
+                step,
+                value: (number as f32).clamp(0.0, 1.0),
+            },
+            None => return Vec::new(),
+        },
+        _ => return Vec::new(),
+    };
+    vec![CanvasEvent::GridEdit {
+        module,
+        widget,
+        edit,
+        moving: false,
+    }]
+}
+
 /// The control a screen reader's Focus request names: its module and panel
 /// index. `None` for a tile, for a widget that only shows a value, for one
 /// that is hidden, and for a node that is gone. Focus on one value of an XY
@@ -244,6 +308,15 @@ pub(crate) fn select_target(snapshot: &UiSnapshot, ids: &WidgetIds, id: &UiId) -
         .and_then(|tile| tile.widgets.get(widget))
         .is_some_and(|shown| !shown.hidden && shown.inert.is_none());
     (shown && piece == Piece::Whole && is_select(ids, module, widget)).then_some((module, widget))
+}
+
+/// The cell of a step grid a screen reader's Focus on `id` puts the keys
+/// on, as lane and step, or `None` for any other node.
+pub(crate) fn focus_cell(ids: &WidgetIds, id: &UiId) -> Option<(usize, usize)> {
+    match ids.find_piece(id)? {
+        (_, _, Piece::Cell { lane, step }) => Some((lane, step)),
+        _ => None,
+    }
 }
 
 /// The handle of a face a screen reader's Focus on `id` picks: the handle

@@ -13,6 +13,7 @@ use loom_canvas::{CanvasEvent, ControlPart};
 use loom_core::ModuleNames as _;
 
 mod announced;
+mod grid;
 mod tab_walk;
 
 /// An app with one filter, its module ID, and the panel index of its Cutoff knob.
@@ -646,6 +647,7 @@ fn a_widget_without_a_detail_or_a_parameter() {
             reading: None,
             limit: None,
             resets_clip: false,
+            grid: None,
         },
     );
     assert_eq!(tree::piece_id(&id, &kind, tree::Piece::Whole), id);

@@ -74,7 +74,7 @@ pub use input::{
     EditGrab, EditGroupView, EditItem, EditKind, FocusedCell, FrameCache, GATE_HINT, GATE_KEYS_HINT, GRAB_HINT,
     GridEdit, HINT_DELAY, LearnView, ListRequest, MapGraph, MapLine, MapLineKind, MapView, Moment, Opening, PanelEdit,
     PointerDrag, READABLE_ZOOM, Steps, Still, StillDrag, TypedEdit, TypedRequest, VALUE_HINT, VALUE_KEYS_HINT,
-    ZOOM_STEP, detail, outline_dashes, panel_grip, panel_room,
+    ZOOM_STEP, detail, grid_value_step, outline_dashes, panel_grip, panel_room,
 };
 pub use reaction::Reaction;
 pub use record::{FrameRecord, RecordList};

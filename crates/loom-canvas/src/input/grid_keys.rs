@@ -29,6 +29,14 @@ const FINE_STEP: f32 = 0.001;
 /// What Page Up and Page Down add during a grab: 10%.
 const PAGE_STEP: f32 = 0.1;
 
+/// A cell's value one step up or down: 1%, as an arrow moves a grabbed
+/// value, stopped at 0 and 1. A screen reader's Increment and Decrement on
+/// a cell take this step, so the reader and the keys cannot differ.
+pub fn grid_value_step(value: f32, up: bool) -> f32 {
+    let by = if up { VALUE_STEP } else { -VALUE_STEP };
+    (value + by).clamp(0.0, 1.0)
+}
+
 impl CanvasModel<'_> {
     /// How many cells lane `lane` of the grid at `widget` draws: its
     /// length, and no more than the grid draws across. 0 before the app
