@@ -47,9 +47,9 @@ One reverb module (`MT-FX-01`) with six characters: a room, a hall, a plate, a c
 | Parameter | Label | Range | Default | Mapping and notes | Shown in |
 |---|---|---|---|---|---|
 | `mode` | Mode | the six modes above | Hall | Choice | All |
-| `size` | Size | 0 to 100% | 70% | Linear, glides over 200 ms ([rule 13](#changes-while-it-plays)) | All |
-| `decay` | Decay | 0.1 to 60 s | 2.8 s | Logarithmic. The time for the tail to fall 60 dB at low frequencies | All |
-| `predelay` | Pre-delay | 0 to 250 ms | 20 ms | Linear, glides over 50 ms. Exempt by name from `parameters_in_hz_and_seconds_are_logarithmic`, as Gate Shaper's delay is: it starts at 0, and a logarithmic range needs a minimum above 0 | All |
+| `size` | Size | 0 to 100% | 70% | Linear. Not smoothed as a value, as the Delay's Time is not: the lengths it sets glide, with a 200 ms time constant ([rule 13](#changes-while-it-plays)) | All |
+| `decay` | Decay | 0.1 to 60 s | 2.8 s | Logarithmic, smoothed 50 ms on its 0 to 1 position, the curve the engine glides on ([modulation, rule 9](modulation.md#rules)). The time for the tail to fall 60 dB at low frequencies | All |
+| `predelay` | Pre-delay | 0 to 250 ms | 20 ms | Linear, smoothed 50 ms, read between samples. Exempt by name from `parameters_in_hz_and_seconds_are_logarithmic`, as Gate Shaper's delay is: it starts at 0, and a logarithmic range needs a minimum above 0 | All |
 | `diffusion` | Diffusion | 0 to 100% | 70% | Linear, smoothed 10 ms | All but Spring |
 | `damping` | Damping | 0 to 100% | 40% | Linear, smoothed 10 ms. How much faster high sounds fade | All |
 | `modulation` | Modulation | 0 to 100% | 25% | Linear, smoothed 10 ms | All |
@@ -66,9 +66,9 @@ The four modes of B4 use every control but Interval and Shimmer. ADR-0030 hides 
 
 For each side:
 
-1. **Pre-delay:** a delay line of up to 250 ms.
+1. **Pre-delay:** a delay line of up to 250 ms. Each sample written into it is guarded ([rule 16](#safety)).
 2. **Early reflections,** in Room, Hall, and Shimmer: a tapped delay line read after the pre-delay ([rule 8](#structure)).
-3. **Input diffusion:** four Schroeder all-passes per side ([rule 6](#structure)).
+3. **Input diffusion:** the pre-delayed input, scaled by 1/32 and passed through a DC blocker, goes through four Schroeder all-passes per side ([rules 5 and 6](#structure)). The diffusers take the pre-delayed input in parallel with the early reflections, not their sum, so the network is fed the same way in every mode.
 4. **Late reverberation:** an eight-line feedback delay network fed by both sides ([rule 5](#structure)).
 5. **Out:** wet is the early reflections plus the late part. `out = output × (cos(θ) × in + sin(θ) × wet)`, with θ = mix × π/2.
 
@@ -89,7 +89,8 @@ For each side:
      - It is orthogonal, because both factors are, so it keeps energy exactly. Every loss is then set by the filters.
      - Each `A_4` costs 7 additions and one multiply by 1/2, and `H_2` costs 8 additions: 22 additions in all. The 1/√2 is folded into the absorption gains.
      - *Why not the 8 × 8 Householder:* its diagonal dominates for N above 4, so the network drifts toward eight separate combs ([JOS, Householder feedback matrix](#sources)). The product keeps every line feeding every other at equal strength.
-   - **The input:** the left side's diffused signal enters lines 0, 2, 4, and 6, and the right side's enters 1, 3, 5, and 7, each at gain 1/32. *Why so small:* the lines then run 24 dB below a network fed at 1/2, which shares each side's power evenly among its four lines, so they stay below the soft limit's knee ([rule 15](#safety)). The output scales back up.
+   - **The input:** the left side's diffused signal enters lines 0, 2, 4, and 6, and the right side's enters 1, 3, 5, and 7, each at gain 1/32. *Why so small:* the lines then run 24 dB below a network fed at 1/2, which shares each side's power evenly among its four lines, so they stay below the soft limit's knee ([rule 15](#safety)). The output scales back up. The 1/32 is applied before the diffusers, which is the same linear result, so the all-passes never hold a value near the input's guard ([rule 16](#safety)).
+   - **The input is AC-coupled.** Each side's network input passes a DC blocker, the output safety's 5 Hz one-pole high-pass ([output safety](output-safety.md)), as the Delay's loop input does ([delay, rule 14](delay-effect.md#feedback-and-safety)). *Why:* the network keeps what it gets over the whole decay, so at a long decay an offset builds up toward the soft limit, and nothing else in the network removes it. The early reflections are not blocked: they are plain copies of the input, so an offset in them stays at the input's level and never builds.
    - **The output:** the late part of each side sums the eight line reads, taken before Cloud's in-line all-passes (rule 10), with the signs of one row of the 8 × 8 Hadamard matrix, scaled by 16/√8. The input's 1/32 and this 16 cancel to the level of a network fed at 1/2 and read at 1/√8. The sign for line j in row r is `(-1)` to the number of bits that r and j share. The left side uses row 1 (+, -, +, -, +, -, +, -) and the right side row 2 (+, +, -, -, +, +, -, -). The rows are orthogonal, so the two sides are uncorrelated.
    - **Plate** uses this network too, with its own lengths and diffusion.
    - *Why one network:* decay and damping are exact targets in it, whatever the lengths, so every mode is set by the same few numbers and tested once. Spring's sound comes from dispersion, which the network does not make, so Spring has its own structure ([rule 17](#spring-b5)).
@@ -104,7 +105,8 @@ For each side:
    - *About density:* JOS gives a mode-density guide, a total delay of at least `0.15 × T60 × f_s` samples. The network meets it at the default Hall decay: Hall's eight lines at 70% size total about 0.46 s, and 2.8 s needs 0.42 s. Long decays rely on modulation to break up the ringing, as Dattorro finds it does ([rule 12](#decay-damping-and-modulation)). He also notes that the guide is not a hard rule.
 8. **Early reflections** are a tapped delay line read after the pre-delay (JOS, early reflections).
    - The taps come from a fixed seed. Their times are spread over the mode's span, scaled by `0.25 + 0.75 × size`. Their levels fall as `1 / (1 + t / 20 ms)`, with seeded signs.
-   - The right side's taps come from another seed, so the sides differ.
+   - **The taps are stratified:** the span is cut into n equal slots, and each tap lies at a seeded place inside its own slot. So taps never clump, and they cover the span.
+   - The right side's taps come from another seed, the left's plus a fixed offset (rule 19), so the sides differ.
    - The early part's level in the wet signal is 0.5.
    - Room has 8 taps over 2 to 35 ms, and Hall and Shimmer have 12 taps over 8 to 80 ms.
    - Plate and Cloud have none. *Why:* a plate gives dense echoes at once, with no separate reflections (Dattorro 1997, Part 1, section 1.2), and a cloud is meant to blur them.
@@ -123,7 +125,7 @@ For each side:
 
    These numbers are the spec's own. They come from the rules above and from listening, not from any product or paper.
 10. **Cloud differs from Hall at any Decay**, not only by its longer lines:
-    - **All-passes in the lines.** Each of Cloud's eight lines has one Schroeder all-pass inside the loop, after the line's read. The late output takes the line's read before this all-pass, so its bound (rule 16) holds: an all-pass keeps the level but can double a peak. Their lengths run from 3 to 11 ms in the same geometric steps as the lines, scaled by size and rounded to primes that differ from every other length. Their gain is `0.5 × diffusion`. They keep every frequency's level, so the network keeps its energy, and each pass smears the tail once more, so it thickens into a wash with no audible repeat. *Why:* diffusers inside the recirculating part of a reverberator remove the pattern of the recirculation (Dattorro 1997, Part 1, section 1.3.2). The absorption of rule 11 is set for the line's length plus its all-pass's length.
+    - **All-passes in the lines.** Each of Cloud's eight lines has one Schroeder all-pass inside the loop, after the line's read. The late output takes the line's read before this all-pass, so its bound (rule 16) holds: an all-pass keeps the level but can double a peak. Their lengths run from 3 to 11 ms in the same geometric steps as the lines, scaled by size and rounded to primes that differ from every other length. Their gain is `0.5 × diffusion`. They keep every frequency's level, so the network keeps its energy, and each pass smears the tail once more, so it thickens into a wash with no audible repeat. *Why:* diffusers inside the recirculating part of a reverberator remove the pattern of the recirculation (Dattorro 1997, Part 1, section 1.3.2). The absorption of rule 11 is set for the line's length plus its all-pass's length. The in-line all-pass's delay varies with frequency around its length, so Cloud's decay at 250 Hz is within about 5%.
     - **Slower, deeper modulation**, by the mode table: the tail drifts rather than shimmers.
     - **Longer input diffusion:** its four input all-passes are about four times Hall's, so an attack enters as a soft swell.
 
@@ -134,23 +136,30 @@ For each side:
     - **The damping target:** at 5 kHz the decay is `T60_high = decay × (1 - 0.9 × damping)`. So high sounds fade up to ten times faster. The filter's gain at 5 kHz, relative to g′, is `ρ = 10^(-3 M / f_s × (1 / T60_high - 1 / decay))`.
     - **The filter** is g′ times a 12 dB/octave Butterworth low-pass (an SVF, Q 1/√2). Its cutoff f_c is set so its gain at 5 kHz is exactly ρ. For the SVF's bilinear form, `|H(f)|² = 1 / (1 + (tan(π f / f_s) / tan(π f_c / f_s))⁴)`, so `tan(π f_c / f_s) = tan(π × 5 kHz / f_s) / (1 / ρ² - 1)^(1/4)`.
     - **At damping 0,** ρ is 1 and the low-pass is left out, so the filter is exactly g′.
+    - **Damping leaving 0 is continuous.** As ρ nears 1, the cutoff rises without bound and the low-pass nears a plain pass. The SVF's integrator gain, `tan(π f_c / f_s)`, is held at 10⁴ or below. The term `1 / ρ² - 1` is worked out in 64-bit floating point as `exp_m1(6 ln(10) × M / f_s × (1 / T60_high - 1 / decay))`, so it keeps its precision when ρ is near 1.
     - **f_c is held at 1 kHz or above.** Where a shorter 5 kHz decay would need a lower cutoff, damping goes no further, and the 5 kHz decay is longer than the target. This happens only for long lines at short decays: at 70% size and damping 100%, Room reaches the target from a decay of 0.46 s, Plate from 0.70 s, Hall from 1.8 s, and Cloud from 2.7 s.
-    - **What it gives:** the low-pass's gain is at most 1 at every frequency, so the filter's gain is at most g′ < 1. At 250 Hz, two octaves below the lowest cutoff, it loses less than 0.02 dB. Checked over every mode, size from 0 to 100%, decay from 0.1 to 60 s, damping from 0 to 100%, and rates from 44.1 to 192 kHz, counting each pass as the line's length plus the filter's delay at that frequency: the decay at 250 Hz is within 0.1% of `decay`, and where f_c is not held, the 5 kHz decay is within 3% of its target.
+    - **What it gives:** the low-pass's gain is at most 1 at every frequency, so the filter's gain is at most g′ < 1. At 250 Hz, two octaves below the lowest cutoff, it loses less than 0.02 dB. Checked over every mode, size from 0 to 100%, decay from 0.1 to 60 s, damping from 0 to 100%, and rates from 44.1 to 192 kHz, counting each pass as the line's length plus the filter's delay at that frequency, and Cloud's in-line all-pass as its length: the decay at 250 Hz is within 0.1% of `decay`, and where f_c is not held, the 5 kHz decay is within 3% of its target.
     - *Why second order:* a first-order filter is too gentle. At Hall's defaults and damping 100%, the 5 kHz target needs about 18 dB more loss per pass than 250 Hz, and the best one-pole, one-zero filter that reaches it also cuts 250 Hz, which shortens the low decay by 22%. A second-order low-pass reaches the same target and leaves 250 Hz alone.
     - *Why 5 kHz and not half the sample rate:* a target at half the sample rate would make the same patch sound different at 44.1 and 96 kHz.
     - There is no tonal correction filter. *Why:* the darkening of the tail is what damping is for.
 12. **Modulation moves each line's read point with a slow sine.** The rates are spread evenly over the mode's range (rule 9), with fixed phases spread round the cycle, and the depth is `modulation` times the mode's depth, at its peak. Reads use the Catmull-Rom read of [delay](delay.md).
+    - Line i, shortest first, runs at `r_min + (r_max - r_min) × i / 7` and starts at `i / 8` of a cycle.
+    - On a mode change the depth glides with the lengths (rule 14). Each line's rate changes at once and its phase runs on, so the read never jumps.
     - *Why:* a slow pitch change of a fraction of a millisecond breaks up the ringing of a fixed network (Dattorro 1997, Part 1, section 1.3.7). There it is on the order of 1 Hz, with a peak of about 8 samples at about 29.8 kHz. The sines are fixed, so the output is bit-identical (hard rule 3).
 
 ### Changes while it plays
 
-13. **Size glides.** The line lengths, the all-pass lengths, and the reflection times follow `size` through a one-pole smoother with a 200 ms time constant, and the pitch bends a little while they move.
+13. **Size glides.** The line lengths, Cloud's in-line all-pass lengths, and the reflection times follow `size` through a one-pole smoother with a 200 ms time constant, and the pitch bends a little while they move.
     - The smoother moves the length itself, read between samples. The rounding to a prime applies to the target only, never to each frame, so a gliding length passes smoothly through the numbers between primes.
+    - A length snaps to its target once it is within 10⁻⁶ samples. The absorption filters are worked out again only while a value they use moves, from the gliding length without its modulation, so a settled network spends nothing on them.
+    - The input all-passes do not follow size: their lengths are the mode's character (rule 9). They glide between modes (rule 14).
+    - `size` itself is not smoothed, so `param_glide` reports no glide for it, as for the Delay's Time.
     - *Why:* a jump would click, and a short bend is the expected sound of a turned size knob.
 14. **A mode change among the network's modes glides too.**
-    - The lengths and filters move to the new mode's values over 200 ms, as size does.
-    - The early reflections crossfade over 50 ms.
-    - A stage that comes in, such as Cloud's line all-passes, is reset first, then crossfaded in over 50 ms. A stage that goes out is crossfaded out the same way.
+    - The line lengths, the input all-pass lengths, the filters, and the modulation depth move to the new mode's values with the same 200 ms time constant as size.
+    - **The parts that come and go are stages:** the early reflections and Cloud's in-line all-passes. Each runs on a share s that moves from 0 to 1, or back, with a raised cosine over 50 ms.
+    - **The blend law is the Delay's** ([delay, rule 28](delay-effect.md#mode-changes-seeds-and-state)): a stage takes √s on its input and √s on its output, so a linear stage passes s in all. Cloud's in-line all-pass A then acts as `(1 - s) + s × A`, whose gain is at most 1, so rule 16's bound holds through the blend. The early reflections are reads of the pre-delay line with no memory of their own, so the old and new taps blend as `s × new + (1 - s) × old`.
+    - **A stage that comes in is reset first.** A change back during a blend runs the same blend back from where it is, with no step and no reset. A change to a third mode keeps the stage with the larger share, as the Delay does. A stage is reset again only once its share has reached 0.
     - So the tail plays on through the change.
     - Changing to or from Spring fades the old structure's output out over 50 ms, and the new one starts empty. *Why:* running both structures at once during a change would double the cost.
 
@@ -162,6 +171,7 @@ For each side:
 16. **The network cannot grow, and its output is bounded.**
     - The matrix is orthogonal, so it keeps energy. Every absorption filter's gain is at most g′ < 1 at every frequency, the all-passes keep the level, and the limit only makes a value smaller. So the tail always falls once the input stops.
     - A non-finite sample is written as 0, and products below 10⁻²⁰ flush to 0 ([delay, rule 9](delay.md#rules)).
+    - **The input is guarded** before it is written into the pre-delay: a non-finite sample becomes 0, and a finite one is held within ±10¹⁵, the guard every filter's input has ([dsp algorithms](dsp-algorithms.md)). The wet sum and `out` are held within the range of a finite `f32`, so a huge input never turns into infinity on the way out. A normal signal never reaches either bound, so neither is clipping.
     - **The bound:** a line holds at most 2 (rule 15), and a 4-point read rises above its points by at most 1.25 times. The late part sums eight reads at 16/√8, so `|late| ≤ 2 × 1.25 × 8 × 16 / √8 ≈ 113.1`. This is the worst case, a network filled to the limit; at the default settings the late part is within about 4 dB of the input's level. The early part is a sum of taps of the input, each at most 1 in level, read between samples while size moves, so `|early| ≤ 0.5 × 1.25 × n × max|in|` for n taps. For full-scale input, the largest wet value is:
 
       | Mode | Largest wet |
@@ -240,7 +250,7 @@ For each side:
 
 - **Draws:** the pre-delay as a gap on a time axis. Then, in Room, Hall, and Shimmer, the early reflections as stems. Then the late part as a falling envelope that reaches -60 dB at the decay. The envelope is drawn in the audio role's colour, and the stems with the existing face dim.
 - **Handles:** one at the -60 dB point, which moves along x (twin: Decay), and one at the end of the gap (twin: Pre-delay). Their keys are the twins'.
-- **Spoken line, written first:** "Reverb, Hall. Decay 2.8 s, pre-delay 20 ms, size 70%." In Shimmer it adds the interval and the amount: "Reverb, Shimmer, octave up 30%. Decay 2.8 s, pre-delay 20 ms, size 70%." It is read on focus and on change.
+- **Spoken line, written first:** "Reverb, Hall. Decay 2.8 s, pre-delay 20 ms, size 70%." Times are said as the Delay's readout says them: whole milliseconds from 10 ms, one decimal below, and seconds with up to two decimals from 1 s ([delay, Panel](delay-effect.md#panel)). Size is a whole percent. In Shimmer it adds the interval and the amount: "Reverb, Shimmer, octave up 30%. Decay 2.8 s, pre-delay 20 ms, size 70%." It is read on focus and on change.
 - **Reduced motion:** nothing moves, so nothing changes.
 - **Tokens:** the audio role colour, the existing face dim, and orange handles. No new token is expected.
 
@@ -248,13 +258,16 @@ For each side:
 
 - [ ] Registers as `loom.fx.reverb` in `ALL`, passes `panels_follow_the_spec`, `parameters_in_hz_and_seconds_are_logarithmic` (with `predelay` named in its exemptions), and the named-choice test, and builds for `wasm32-unknown-unknown`. (test)
 - [ ] The matrix is orthogonal: `QᵀQ = I` within 1e-6. The two output rows are orthogonal. (unit test)
-- [ ] Decay: for each B4 mode at decays of 0.5, 2.8, and 20 s, and Cloud also at diffusion 100%, whose in-line all-passes lengthen each pass, the impulse response's energy decay, measured in the octave band at 250 Hz, falls 60 dB in the decay time within 10%. (unit test)
-- [ ] Damping: at damping 100%, size 70%, and decay 2.8 s, every B4 mode, measured in third-octave bands: the decay at 5 kHz is a tenth of the decay at 250 Hz within 15%, and the decay at 250 Hz is within 10% of 2.8 s. (unit test)
+- [ ] Decay: for each B4 mode at decays of 0.5, 2.8, and 20 s, with modulation 0, and Cloud also at diffusion 100%, whose in-line all-passes lengthen each pass, the impulse response's energy decay, measured in the octave band at 250 Hz, falls 60 dB in the decay time within 10%. Cloud's worst case is pinned: 0.5 s, diffusion 100%, size 100%, at 44.1 kHz. (unit test)
+- [ ] Damping: at damping 100%, size 70%, decay 2.8 s, and modulation 0, every B4 mode, measured in third-octave bands: the decay at 5 kHz is a tenth of the decay at 250 Hz within 15%, and the decay at 250 Hz is within 10% of 2.8 s. (unit test)
 - [ ] Absorption: over the grid of rule 11, the filter's gain is below 1 at every frequency, its 250 Hz decay is within 1% of `decay`, its 5 kHz decay within 5% of the target where f_c is not held, and f_c is never below 1 kHz. (unit test)
 - [ ] Headroom: full-scale stereo noise at size 70% and decay 2.8 s, every B4 mode: no line holds a sample above 0.5, half the knee, so the limit never bends. (unit test)
 - [ ] Bounded: full-scale stereo noise for 60 s at decay 60 s and output +24 dB, every mode: every output sample is finite and within rule 16's bound for its mode, and no line holds a sample larger than 2. The same with `size` swept by a 0.5 Hz sine from 0 to 100% throughout. After the input stops, the tail falls 60 dB within the decay plus 10%, and in Shimmer within twice the decay. (unit test)
 - [ ] Shimmer decay: at 70% size, damping 0, and shimmer 100%, at each interval and at decays of 0.3, 1, 3, and 10 s, the tail after an impulse falls 60 dB within 2.5 times the decay below 1 s, and within twice the decay from 1 s up (rule 18). (unit test)
-- [ ] Mono input gives a stereo output whose two sides correlate below 0.5. (unit test)
+- [ ] Mono input at mix 1 gives a stereo output whose two sides correlate below 0.5. (unit test)
+- [ ] DC: a DC offset held at the input of Hall at decay 60 s does not build up in the network: the late part's DC stays below 0.001 (rule 5). (unit test)
+- [ ] Extreme input: NaN, infinity, and huge finite input in every mode give finite output, and the module recovers once the input is normal again, with no exception for finiteness (rule 16). (test)
+- [ ] Memory: the bytes allocated at `new` at 192 kHz stay under 2,000,000 (rule 22). (unit test)
 - [ ] Equal-power mix, as for the Delay. (unit test)
 - [ ] Line lengths are distinct primes at 44.1, 48, 96, and 192 kHz, at size 0 and 100%. (unit test)
 - [ ] One reference render per mode, identical at block sizes 1, 77, and 512. (test)
