@@ -306,6 +306,36 @@ fn voice_merge() {
         .check(reference!("voice_merge"));
 }
 
+/// Voice merge with Gate hand-off set to Retrigger, on the same voices and
+/// mode steps as `voice_merge`: each hand-off between held voices drops
+/// `gate` for one sample (#804).
+#[test]
+fn voice_merge_retrigger() {
+    Harness::new(&loom_modules::voice::MERGE)
+        .reference_outputs(&["out", "gate"])
+        .seconds(0.1)
+        .param("handoff", 1.0)
+        .bundle_input(
+            "in",
+            (0..8)
+                .map(|voice| {
+                    Signal::from_fn(move |frame| (voice as f32 + 1.0) * 0.05 + (frame as f32 * 0.001).sin() * 0.01)
+                })
+                .collect(),
+        )
+        .bundle_input(
+            "gate",
+            (0..8)
+                .map(|voice| Signal::from_fn(move |frame| if (frame / 120 + voice) % 3 == 0 { 1.0 } else { 0.0 }))
+                .collect(),
+        )
+        .param_at(0.02, "mode", 1.0)
+        .param_at(0.04, "mode", 2.0)
+        .param_at(0.06, "mode", 3.0)
+        .param_at(0.08, "mode", 4.0)
+        .check(reference!("voice_merge_retrigger"));
+}
+
 /// Voice assigner: a mono pitch and gate step through 6 notes into 8 voices,
 /// so each note's release overlaps the next on another voice.
 #[test]

@@ -1386,6 +1386,34 @@ fn merge_reselects_only_when_a_width_edit_removes_its_choice() {
     }
 }
 
+/// Retrigger on Voice merge: when a count edit removes the chosen voice and
+/// another held voice takes over, `gate` is 0 for the first frame of the new
+/// width and then high again. Legato stays high (#804).
+#[test]
+fn removing_the_chosen_voice_hands_off_in_retrigger() {
+    for handoff in [0.0, 1.0] {
+        let mut parts = engine();
+        let c = &mut parts.controller;
+        let source = c.add_module("test.voices").unwrap();
+        let merge = c.add_module("loom.voice.merge").unwrap();
+        let out = c.add_module("loom.io.audio-out").unwrap();
+        c.set_param_named(source, "voices", 3.0).unwrap();
+        c.set_param_named(merge, "mode", 4.0).unwrap();
+        c.set_param_named(merge, "handoff", handoff).unwrap();
+        c.connect_named(source, "out", merge, "in").unwrap();
+        c.connect_named(merge, "gate", out, "in").unwrap();
+        c.commit().unwrap();
+        // Every gate reads its normal of 1, so Highest holds voice 3.
+        assert_eq!(render(&mut parts), [1.0; 512]);
+        parts.controller.set_param_named(source, "voices", 2.0).unwrap();
+        let (mut left, mut right) = ([0.0; 512], [0.0; 512]);
+        parts.engine.process(&mut left, &mut right);
+        let expected = if handoff == 1.0 { 0.0 } else { 1.0 };
+        assert_eq!(left[0], expected, "handoff {handoff}");
+        assert!(left[1..].iter().all(|v| *v == 1.0), "handoff {handoff}");
+    }
+}
+
 /// The polysynth example's voice chain, by module ID: MIDI Note, Voice
 /// Spread, Phase, Saw, SVF, Envelope, and Amplifier.
 const POLYSYNTH_VOICE_CHAIN: [u32; 7] = [1, 2, 3, 4, 7, 8, 9];

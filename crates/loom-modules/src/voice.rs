@@ -118,20 +118,35 @@ pub static MERGE: ModuleDescriptor = ModuleDescriptor {
             channels: Channels::PerChannel,
         },
     ],
-    params: &[ParamSpec {
-        name: "mode",
-        label: "Mode",
-        description: "Sum or average all voices, or select the last, lowest, or highest playing voice.",
-        min: 0.0,
-        max: 4.0,
-        default: 0.0,
-        unit: "",
-        options: ParamOptions::DEFAULT,
-    }
-    .integer()
-    .choices(&["Sum", "Average", "Last", "Lowest", "Highest"])],
+    params: &[
+        ParamSpec {
+            name: "mode",
+            label: "Mode",
+            description: "Sum or average all voices, or select the last, lowest, or highest playing voice.",
+            min: 0.0,
+            max: 4.0,
+            default: 0.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .integer()
+        .choices(&["Sum", "Average", "Last", "Lowest", "Highest"]),
+        ParamSpec {
+            name: "handoff",
+            label: "Gate hand-off",
+            description: "When the selected voice changes between held voices: keep the gate high, or drop it for one sample so an envelope starts again.",
+            min: 0.0,
+            max: 1.0,
+            default: 0.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .integer()
+        .choices(&["Legato", "Retrigger"])
+        .shown_when("mode", &[2, 3, 4]),
+    ],
     role: ModuleRole::Dsp(|_| Box::new(Merge::default())),
-    panel: Panel::new(6, 2, &[Widget::select(0, 0, "mode")]),
+    panel: Panel::new(6, 4, &[Widget::select(0, 0, "mode"), Widget::select(0, 2, "handoff")]),
     displays: &[],
     data: &[],
     roles: &[],
@@ -147,6 +162,13 @@ struct Merge {
     selected: usize,
     mode: usize,
     previous_mode: Option<usize>,
+    /// The `handoff` choice as last set: 0 Legato, 1 Retrigger.
+    handoff: usize,
+    /// In Retrigger and a selection mode, the voice chosen on the frame
+    /// before and whether its gate was high then. `None` until a frame in
+    /// those settings establishes it: after a reset, from Sum or Average,
+    /// and in Legato (polyphony.md, Retrigger on a voice hand-off).
+    previous_choice: Option<(usize, bool)>,
 }
 
 impl Merge {
@@ -155,6 +177,7 @@ impl Merge {
     const OUT: usize = MERGE.output_index("out").unwrap();
     const GATE_OUT: usize = MERGE.output_index("gate").unwrap();
     const MODE: usize = MERGE.param_index("mode").unwrap();
+    const HANDOFF: usize = MERGE.param_index("handoff").unwrap();
 
     /// True when `candidate` should replace `previous` in Lowest (mode 3) or
     /// Highest (mode 4). A non-finite value never wins over a finite one
@@ -186,6 +209,7 @@ impl Module for Merge {
         let voices = io.input_width(Self::IN).voices;
         let sides = io.output_width(Self::OUT).sides;
         let mode = io.param(Self::MODE);
+        let handoff = io.param(Self::HANDOFF);
         let selected_removed = self.selected >= voices;
         self.selected = self.selected.min(voices - 1);
         // Removed voices have no gate history if the bundle later grows again.
@@ -193,6 +217,7 @@ impl Module for Merge {
         self.order[voices..].fill(0);
         for frame in 0..io.frames() {
             let mode = mode.map_or(frame, self.mode, |value| value.round().clamp(0.0, 4.0) as usize);
+            let retrigger = handoff.map_or(frame, self.handoff, |value| value.round().clamp(0.0, 1.0) as usize) == 1;
             let mut edge = (frame == 0 && selected_removed) || self.previous_mode != Some(mode);
             self.previous_mode = Some(mode);
             // Simultaneous rises share an age, so ties retain the lowest index.
@@ -237,9 +262,20 @@ impl Module for Merge {
                 };
                 io.voice_output(Self::OUT, 0, side)[frame] = value;
             }
-            // The selection above is already made for this frame, so a hand-off
-            // between held voices has no low sample.
-            let gate = if mode <= 1 {
+            // The selection above is already made for this frame, so in
+            // Legato a hand-off between held voices has no low sample. In
+            // Retrigger, a move from a voice that was high on the frame before
+            // to another high voice writes exactly 0 for this one frame, while
+            // `out` already carries the new voice.
+            let choice = (mode >= 2 && retrigger).then(|| (self.selected, self.gates[self.selected].is_high()));
+            let handed_off = matches!(
+                (self.previous_choice, choice),
+                (Some((before, true)), Some((now, true))) if before != now
+            );
+            self.previous_choice = choice;
+            let gate = if handed_off {
+                0.0
+            } else if mode <= 1 {
                 (1..voices).fold(Self::gate(io, 0, frame), |high, voice| {
                     high.max(Self::gate(io, voice, frame))
                 })
@@ -255,12 +291,15 @@ impl Module for Merge {
     fn set_param(&mut self, index: usize, value: f32) {
         if index == Self::MODE {
             self.mode = value.round().clamp(0.0, 4.0) as usize;
+        } else if index == Self::HANDOFF {
+            self.handoff = value.round().clamp(0.0, 1.0) as usize;
         }
     }
 
     fn reset(&mut self) {
         *self = Self {
             mode: self.mode,
+            handoff: self.handoff,
             ..Self::default()
         };
     }
