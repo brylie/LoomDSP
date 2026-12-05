@@ -221,6 +221,8 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         holds,
         // Rebuilt from the new patch, as the scene is.
         values: _,
+        // Rebuilt from the new patch, as the values are.
+        data_views: _,
         lights,
         face_ranges,
         band_rings,

@@ -1,9 +1,9 @@
 //! `test.sequence`: reads curves, patterns, and notes.
 
 use loom_core::{
-    Channels, ChordRoot, CurvePoint, CurveSpec, DataDefault, DataKind, DataSlotSpec, FillsRole, LaneKind, Module,
-    ModuleDescriptor, ModuleRole, NoteEvent, NotePlayer, Panel, PatternSpec, PortDefault, PortIo, PortSpec,
-    ProcessContext, SignalType, roles,
+    Channels, ChordRoot, CurvePoint, CurveSpec, DataDefault, DataKind, DataSlotSpec, FillsRole, GridLane, GridSpec,
+    LaneKind, Module, ModuleDescriptor, ModuleRole, NoteEvent, NotePlayer, Panel, ParamOptions, ParamSpec, PatternSpec,
+    PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, roles,
 };
 
 /// Steps in each pattern slot of [`SEQUENCE`].
@@ -23,6 +23,9 @@ const STEPS: usize = 16;
 /// the two curves' points there, and of the `hold` point. `steps` is the first
 /// three lanes' step in `pattern` as one number, and the step in `scale`.
 /// `chord` is the chord there as one number.
+///
+/// Its panel has a step grid on each pattern slot. `length`, which nothing
+/// else reads, says how many steps of `scale` its grid draws.
 ///
 /// `beat` goes through `clip`, in a loop of 4 beats. `notes` is the events on each
 /// frame as one number, with 4 bits for each: a note's number and 1 for a start,
@@ -57,9 +60,19 @@ pub static SEQUENCE: ModuleDescriptor = ModuleDescriptor {
         },
     ],
     outputs: &[output("out"), output("steps"), output("chord"), output("notes")],
-    params: &[],
+    params: &[ParamSpec {
+        name: "length",
+        label: "Length",
+        description: "How many steps of the scale the grid draws.",
+        min: 1.0,
+        max: STEPS as f32,
+        default: 12.0,
+        unit: "",
+        options: ParamOptions::DEFAULT,
+    }
+    .integer()],
     role: ModuleRole::Dsp(|_| Box::new(Sequence::default())),
-    panel: Panel::EMPTY,
+    panel: Panel::new(35, 12, &WIDGETS),
     displays: &[],
     data: &[
         slot(
@@ -105,6 +118,32 @@ pub static SEQUENCE: ModuleDescriptor = ModuleDescriptor {
         slot("clip", DataKind::Notes, DataDefault::Empty),
     ],
     roles: &[FillsRole::of(&roles::SOURCE)],
+};
+
+/// The step grids of [`SEQUENCE`]: `pattern`'s four lanes, named in a
+/// column, and `scale`'s one lane, as long as `length` says, with its knob.
+static WIDGETS: [Widget; 3] = [
+    Widget::grid(0, 0, "pattern", &PATTERN_GRID),
+    Widget::grid(0, 9, "scale", &SCALE_GRID),
+    Widget::knob(32, 9, "length"),
+];
+
+/// The grid of `pattern`. The first lane's name is longer than its column,
+/// so it is cut.
+static PATTERN_GRID: GridSpec = GridSpec {
+    lanes: &[
+        GridLane::new("Gate and value"),
+        GridLane::new("Gate"),
+        GridLane::new("Value"),
+        GridLane::new("Chord"),
+    ],
+    across: STEPS as u8,
+};
+
+/// The grid of `scale`.
+static SCALE_GRID: GridSpec = GridSpec {
+    lanes: &[GridLane::new("Scale").length("length")],
+    across: STEPS as u8,
 };
 
 /// An output of [`SEQUENCE`].

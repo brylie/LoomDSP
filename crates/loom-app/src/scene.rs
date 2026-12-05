@@ -288,6 +288,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                         .find(|port| port.name == w.bind())
                         .map(|port| signal_role(port.signal)),
                 },
+                WidgetKind::Grid { spec } => WidgetViewKind::Grid(Box::new(crate::data_widgets::grid_view(d, w, spec))),
                 kind if w.is_control() => {
                     let spec = d.param_index(w.bind()).and_then(|index| d.control_spec(index, values));
                     crate::surface::view_kind(kind, spec.as_ref())
@@ -304,6 +305,14 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 let output = d.outputs.iter().find(|p| p.name == w.bind());
                 output.map_or((label, HoverText::default()), |p| {
                     (label, HoverText::new(label, p.description, p.name))
+                })
+            } else if let Some(slot) = w.data_slot() {
+                // A data widget has no caption: a step grid names its lanes
+                // in a column, or the tile's title names its one lane. Its
+                // hover text is its slot's.
+                let slot = d.data.iter().find(|s| s.name == slot);
+                slot.map_or(("", HoverText::default()), |s| {
+                    ("", HoverText::new(s.label, s.description, s.name).titled(s.label))
                 })
             } else if let Some(face) = w.face_spec() {
                 // A face says how to use what only the pointer can do there,
@@ -1156,6 +1165,10 @@ pub fn update_panel_values_dragging(
     for (id, node) in controller.graph().nodes() {
         let d = node.descriptor;
         for (index, w) in d.panel.widgets.iter().enumerate() {
+            // A data widget's cells are the data views', not panel values.
+            if w.data_slot().is_some() {
+                continue;
+            }
             // A display's reading is a live value; a control's value and
             // a shape are not.
             let mut display = false;

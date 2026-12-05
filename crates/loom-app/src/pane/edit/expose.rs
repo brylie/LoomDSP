@@ -355,6 +355,7 @@ impl App {
             Some(WidgetKind::Spectrum) => "A spectrum",
             Some(WidgetKind::LevelHistory) => "A level history",
             Some(WidgetKind::XyScope { .. }) => "An XY scope",
+            Some(WidgetKind::Grid { .. }) => "A step grid",
             _ => return CANNOT_CONTROL.to_string(),
         };
         format!("{what} cannot be exposed")

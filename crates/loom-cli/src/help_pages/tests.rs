@@ -215,3 +215,13 @@ fn role_help_lists_ports_and_modules_with_reciprocal_links() {
     let filter = registry.resolve("loom.filter.svf@1").unwrap();
     assert!(page(filter).contains("[Filter](loom.role.filter.md)"));
 }
+
+/// A step grid reads as its slot and its lanes, in order.
+#[test]
+fn a_step_grid_names_its_slot_and_lanes() {
+    let d = &loom_modules::test_modules::SEQUENCE;
+    assert_eq!(
+        widget(d, &d.panel.widgets[0]),
+        "Step grid: **pattern** (`pattern`), lanes Gate and value, Gate, Value, Chord"
+    );
+}

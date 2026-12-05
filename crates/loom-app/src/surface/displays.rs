@@ -55,7 +55,7 @@ pub fn tile_displays<'a>(
                         .widgets
                         .iter()
                         .enumerate()
-                        .filter(|(_, w)| !w.is_control())
+                        .filter(|(_, w)| !w.is_control() && w.data_slot().is_none())
                         .map(move |(index, &widget)| TileDisplay {
                             key: (tile, index),
                             module: id,
@@ -71,8 +71,8 @@ pub fn tile_displays<'a>(
         })
 }
 
-/// The display at `widget` on `tile`, or `None` for a control and for a
-/// widget that is no more.
+/// The display at `widget` on `tile`, or `None` for a control, a data
+/// widget, and a widget that is no more.
 pub fn tile_display<'a>(
     graph: &'a Graph,
     hierarchy: &'a Hierarchy,
@@ -83,7 +83,7 @@ pub fn tile_display<'a>(
     match graph.node(id) {
         Some(node) => {
             let shown = *node.descriptor.panel.widgets.get(widget)?;
-            (!shown.is_control()).then_some(TileDisplay {
+            (!shown.is_control() && shown.data_slot().is_none()).then_some(TileDisplay {
                 key: (tile, widget),
                 module: id,
                 node,

@@ -468,6 +468,16 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
             format!("XY scope: {} across, {} up", output(w.bind()), output(y))
         }
         WidgetKind::Shape { label, .. } => format!("Shape preview: {} (read-only)", name(label, w.bind())),
+        // A step grid: its slot, and its lanes in order.
+        WidgetKind::Grid { spec } => {
+            let slot = d
+                .data
+                .iter()
+                .find(|s| s.name == w.bind())
+                .map_or_else(|| format!("`{}`", w.bind()), |s| name(s.label, s.name));
+            let lanes: Vec<&str> = spec.lanes.iter().map(|lane| lane.label).collect();
+            format!("Step grid: {slot}, lanes {}", cell(&lanes.join(", ")))
+        }
         // A face: its kind, and what its handles move or what it measures
         // (module-faces.md).
         WidgetKind::Face { face, .. } => {

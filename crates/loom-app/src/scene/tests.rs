@@ -2238,3 +2238,21 @@ fn tiles_and_inspector_rows_take_the_same_drops() {
         "every module's rows were checked: {checked} rows, {seen} of {modules} modules"
     );
 }
+
+/// A step grid draws as a grid, with no caption: its hover text is its
+/// slot's, titled, since it draws no label (panel-widgets.md, Step grid).
+#[test]
+fn a_step_grid_is_drawn_with_its_slots_hover_text() {
+    let d = &loom_modules::test_modules::SEQUENCE;
+    let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
+    let tile = tile_of(d, &values);
+    let grid = &tile.panel.widgets[0];
+    let WidgetViewKind::Grid(view) = &grid.kind else {
+        panic!("a grid: {:?}", grid.kind)
+    };
+    assert_eq!(view.lanes.len(), 4);
+    assert_eq!(grid.label, "");
+    assert_eq!(grid.hover.title, "pattern");
+    assert_eq!(grid.hover.description, "Data for a test.");
+    assert!(!grid.is_control());
+}
