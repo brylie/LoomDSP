@@ -229,7 +229,9 @@ impl App {
             SlotData::Pattern(pattern) => Some(pattern),
             _ => None,
         };
-        let default = pattern_of(SlotData::played_default(&node.descriptor.data[slot]))?;
+        // A slot whose default is empty plays an empty pattern.
+        let default = pattern_of(SlotData::played_default(&node.descriptor.data[slot]))
+            .unwrap_or_else(|| Arc::new(Pattern::empty()));
         let pattern = match self.session.grid.newest(module, slot) {
             Some(newest) => newest.clone(),
             None => node
@@ -325,7 +327,9 @@ impl App {
         if bare {
             let waiting = self.session.grid.waiting();
             self.click_event(ClickEvent::Release { hold: None, waiting });
+            self.refresh_engine_busy();
         }
+        self.refresh_grids();
     }
 
     /// The press on a step grid let go: the newest pattern is sent, and
@@ -336,6 +340,17 @@ impl App {
         let hold = (!moved).then(|| self.clock.now() + hold_for);
         let waiting = self.session.grid.waiting();
         self.click_event(ClickEvent::Release { hold, waiting });
+        // A value that waits says so at once once the pointer is up.
+        self.refresh_engine_busy();
+    }
+
+    /// Gives the step grids the patterns they show now: the newest one at
+    /// once, before the engine has it.
+    fn refresh_grids(&mut self) {
+        let session = &mut self.session;
+        session
+            .data_widgets
+            .refresh(&session.controller, &session.hierarchy, session.grid.newest_any());
     }
 
     /// Escape during a press on a step grid: the slot goes back to what the
@@ -451,6 +466,7 @@ impl App {
             }
         }
         self.refresh_engine_busy();
+        self.refresh_grids();
     }
 
     /// Sends what a step grid's press left before another action runs, the

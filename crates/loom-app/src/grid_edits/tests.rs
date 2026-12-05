@@ -1,1 +1,816 @@
-//! Tests for a step grid's edits.
+//! Tests for a step grid's edits: what each edit makes of the pattern, the
+//! undo step a press holds, the sends, and the waits for room
+//! (panel-widgets.md, Step grid, Pointer; undo.md, Gestures).
+
+use super::*;
+use crate::Message;
+use crate::edits::ArrowEvent;
+use loom_canvas::CanvasEvent;
+use loom_core::{EngineConfig, create_engine};
+use std::collections::BTreeMap;
+
+/// The slot of `test.sequence` that its first grid shows.
+const PATTERN: usize = 2;
+/// The grid of that slot: the first widget.
+const GRID: usize = 0;
+/// Its lanes: both a gate and a value, a gate, a value, and chords.
+const BOTH: usize = 0;
+const GATE: usize = 1;
+const VALUE: usize = 2;
+/// The double-click window the canvas reports with a click's release.
+const WINDOW: Duration = Duration::from_millis(400);
+
+/// A pattern with steps set on lane `lane`.
+fn pattern_with(lane: usize, steps: &[(usize, Step)]) -> Pattern {
+    let lanes = (0..4)
+        .map(|l| loom_core::Lane::Steps(if l == lane { vec![Step::DEFAULT; 16] } else { Vec::new() }))
+        .collect();
+    let (base, _) = Pattern::new(lanes, Vec::new());
+    base.with_steps(lane, steps).unwrap()
+}
+
+/// An edit on a gate sets each step of the run and leaves the rest of each
+/// step alone; one that changes nothing makes no pattern.
+#[test]
+fn a_set_changes_each_step_of_its_run() {
+    let accented = Step {
+        accent: true,
+        ..Step::DEFAULT
+    };
+    let pattern = pattern_with(GATE, &[(3, accented)]);
+    let set = GridEdit::Set {
+        lane: GATE,
+        steps: 2..=4,
+        on: true,
+    };
+    let painted = edited(&pattern, &Pattern::empty(), &set).unwrap();
+    assert!((2..=4).all(|step| painted.step(GATE, step).on));
+    assert!(painted.step(GATE, 3).accent, "the rest of the step stays");
+    assert!(!painted.step(GATE, 5).on);
+    assert!(edited(&painted, &Pattern::empty(), &set).is_none(), "painted again");
+}
+
+/// A value edit sets the value alone, kept between 0 and 1.
+#[test]
+fn a_value_is_kept_in_range() {
+    let pattern = pattern_with(VALUE, &[]);
+    let value = |value| GridEdit::Value {
+        lane: VALUE,
+        step: 1,
+        value,
+    };
+    let edited_to = |value| {
+        edited(
+            &pattern,
+            &Pattern::empty(),
+            &GridEdit::Value {
+                lane: VALUE,
+                step: 1,
+                value,
+            },
+        )
+    };
+    assert_eq!(edited_to(0.25).unwrap().step(VALUE, 1).value, 0.25);
+    assert_eq!(edited_to(1.5).unwrap().step(VALUE, 1).value, 1.0);
+    assert!(edited(&pattern, &Pattern::empty(), &value(0.0)).is_none(), "no change");
+}
+
+/// An Alt-draw sets the steps between its ends on a straight line, so a
+/// fast move leaves no gap, whichever way it goes.
+#[test]
+fn a_draw_fills_the_steps_between_its_ends() {
+    let pattern = pattern_with(VALUE, &[]);
+    for (from, to) in [((2, 0.0), (6, 1.0)), ((6, 1.0), (2, 0.0))] {
+        let draw = GridEdit::Draw { lane: VALUE, from, to };
+        let drawn = edited(&pattern, &Pattern::empty(), &draw).unwrap();
+        let values: Vec<f32> = (2..=6).map(|step| drawn.step(VALUE, step).value).collect();
+        assert_eq!(values, [0.0, 0.25, 0.5, 0.75, 1.0]);
+    }
+}
+
+/// A reset gives the step its default's gate and value, and keeps its
+/// chance, repeat, and accent.
+#[test]
+fn a_reset_keeps_what_the_cell_does_not_show() {
+    let set = Step {
+        on: true,
+        value: 0.8,
+        chance: 0.5,
+        repeat: 3,
+        accent: true,
+    };
+    let pattern = pattern_with(BOTH, &[(4, set)]);
+    let default = pattern_with(
+        BOTH,
+        &[(
+            4,
+            Step {
+                value: 0.2,
+                ..Step::DEFAULT
+            },
+        )],
+    );
+    let reset = edited(&pattern, &default, &GridEdit::Reset { lane: BOTH, step: 4 }).unwrap();
+    assert_eq!(
+        reset.step(BOTH, 4),
+        Step {
+            on: false,
+            value: 0.2,
+            ..set
+        }
+    );
+}
+
+/// The app with one `test.sequence`, on a stepped clock, in an engine with
+/// room for `capacity` commands that plays only when the tape steps.
+fn sequence_app(capacity: usize) -> (App, ModuleId, loom_host_desktop::Tape) {
+    let config = EngineConfig {
+        command_capacity: capacity,
+        ..EngineConfig::default()
+    };
+    let mut app = crate::tests::app_with_engine(config);
+    app.clock = crate::clock::Clock::stepped(Instant::now());
+    let mut parts = create_engine(crate::registry(true), config);
+    let module = parts.controller.add_module("test.sequence").unwrap();
+    parts.controller.commit().unwrap();
+    parts.engine.process(&mut [0.0; 64], &mut [0.0; 64]);
+    let tape = crate::tests::start_stepped_engine(&mut app, parts);
+    (app, module, tape)
+}
+
+/// The cell `step` of lane `lane` of `module`'s first grid.
+fn cell(module: ModuleId, lane: usize, step: usize) -> GridCell {
+    GridCell {
+        tile: module.0,
+        widget: GRID,
+        lane,
+        step,
+    }
+}
+
+/// Sends a canvas event, and returns the effects the app left unrun.
+fn canvas(app: &mut App, event: CanvasEvent) -> loom_ui::Effects<Message> {
+    app.send(Message::Canvas(event))
+}
+
+/// A press on `cell`, as the canvas reports it.
+fn press(app: &mut App, cell: GridCell, again: bool) {
+    let _ = canvas(
+        app,
+        CanvasEvent::GridPress {
+            module: cell.tile,
+            widget: cell.widget,
+            lane: cell.lane,
+            step: cell.step,
+            again,
+        },
+    );
+}
+
+/// An edit of the grid of `module`; returns the effects left unrun.
+fn grid_edit(app: &mut App, module: ModuleId, edit: GridEdit, moving: bool) -> loom_ui::Effects<Message> {
+    canvas(
+        app,
+        CanvasEvent::GridEdit {
+            module: module.0,
+            widget: GRID,
+            edit,
+            moving,
+        },
+    )
+}
+
+/// The release of a press on the grid of `module`.
+fn release(app: &mut App, module: ModuleId, moved: bool) {
+    let _ = canvas(
+        app,
+        CanvasEvent::GridRelease {
+            module: module.0,
+            widget: GRID,
+            moved,
+            hold_for: WINDOW,
+        },
+    );
+}
+
+/// A click that flips gate step `step`: a press, its flip, and the release.
+fn click_gate(app: &mut App, module: ModuleId, step: usize, again: bool) {
+    press(app, cell(module, GATE, step), again);
+    let edit = if again {
+        GridEdit::Reset { lane: GATE, step }
+    } else {
+        let on = !pattern(app, module).step(GATE, step).on;
+        GridEdit::Set {
+            lane: GATE,
+            steps: step..=step,
+            on,
+        }
+    };
+    let _ = grid_edit(app, module, edit, false);
+    release(app, module, false);
+}
+
+/// The click window's end, as the canvas reports its deadline.
+fn window_ends(app: &mut App) {
+    app.clock.advance(WINDOW);
+    let at = app.clock.now();
+    let _ = canvas(app, CanvasEvent::EditGroupDue { at });
+}
+
+/// The pattern the graph holds for `module`'s pattern slot: its own, or
+/// the default it plays.
+fn pattern(app: &App, module: ModuleId) -> Arc<Pattern> {
+    let node = app.session.controller.graph().node(module).unwrap();
+    match node.data(PATTERN) {
+        Some(SlotData::Pattern(pattern)) => pattern.clone(),
+        _ => Arc::new(Pattern::empty()),
+    }
+}
+
+/// True when the effects ask for a send after the next frame.
+fn asks_send(effects: loom_ui::Effects<Message>) -> bool {
+    effects
+        .into_iter()
+        .any(|effect| matches!(effect, loom_ui::Effect::AfterDraw(Message::SendGrid)))
+}
+
+/// Fills the engine's command queue.
+fn fill_queue(app: &mut App) {
+    while app.session.controller.set_running(false).is_ok() {}
+}
+
+/// True while the status line keeps the busy warning.
+fn busy(app: &App) -> bool {
+    app.alerts.kept().iter().any(|kept| kept.text == ENGINE_BUSY)
+}
+
+/// A click sends its flip at once and holds its step for the double-click
+/// window: Undo then sends and takes back the flip, and the window's end
+/// records it as one step (undo.md, Gestures).
+#[test]
+fn a_click_holds_its_step_through_the_window() {
+    let (mut app, module, _tape) = sequence_app(64);
+    click_gate(&mut app, module, 2, false);
+    assert!(pattern(&app, module).step(GATE, 2).on, "sent at release");
+    assert_eq!(app.session.edits.history.len(), 0, "the step is open");
+    assert_eq!(app.undo_hint().unwrap(), "Undo: the step grid edit");
+    window_ends(&mut app);
+    assert_eq!(app.session.edits.history.len(), 1);
+    // Undo inside the window takes the flip back too.
+    click_gate(&mut app, module, 5, false);
+    app.undo();
+    assert!(!pattern(&app, module).step(GATE, 5).on);
+    assert!(pattern(&app, module).step(GATE, 2).on);
+    assert_eq!(app.session.edits.history.len(), 2);
+}
+
+/// A double-click on a cell is one step: the flip, then the reset. On a
+/// cell at its default the two cancel out, and no step is left.
+#[test]
+fn a_double_click_is_one_step() {
+    let (mut app, module, _tape) = sequence_app(64);
+    click_gate(&mut app, module, 3, false);
+    click_gate(&mut app, module, 3, true);
+    assert_eq!(app.session.edits.history.len(), 0, "back where it began");
+    assert_eq!(
+        app.session.edits.click_group(),
+        ClickGroup::Closed,
+        "the release ends it"
+    );
+    // A cell turned on in a step of its own: the double-click turns it off
+    // and resets it, one step.
+    click_gate(&mut app, module, 3, false);
+    window_ends(&mut app);
+    click_gate(&mut app, module, 3, false);
+    click_gate(&mut app, module, 3, true);
+    assert_eq!(app.session.edits.history.len(), 2);
+    assert!(!pattern(&app, module).step(GATE, 3).on, "reset");
+    app.undo();
+    assert!(pattern(&app, module).step(GATE, 3).on, "one undo takes both");
+}
+
+/// A click on one cell, then on another inside the window, is two steps.
+#[test]
+fn a_click_on_another_cell_is_a_step_of_its_own() {
+    let (mut app, module, _tape) = sequence_app(64);
+    click_gate(&mut app, module, 3, false);
+    click_gate(&mut app, module, 4, false);
+    window_ends(&mut app);
+    assert_eq!(app.session.edits.history.len(), 2);
+}
+
+/// An inspector slider moved inside a click's window ends the click's step
+/// first, so the slider's drag is one step of its own.
+#[test]
+fn a_slider_inside_the_window_is_its_own_step() {
+    let (mut app, module, _tape) = sequence_app(64);
+    let length = app
+        .session
+        .controller
+        .graph()
+        .node(module)
+        .unwrap()
+        .descriptor
+        .param_index("length")
+        .unwrap();
+    click_gate(&mut app, module, 3, false);
+    app.start_slider_edit();
+    app.set_param(module.0, length, 8.0);
+    app.set_param(module.0, length, 9.0);
+    app.close_slider_gesture();
+    assert_eq!(app.session.edits.history.len(), 2);
+    app.undo();
+    assert!(pattern(&app, module).step(GATE, 3).on, "the slider's step alone");
+}
+
+/// While the pointer is down, Undo waits, as during a knob's drag.
+#[test]
+fn undo_waits_during_a_drag() {
+    let (mut app, module, _tape) = sequence_app(64);
+    press(&mut app, cell(module, VALUE, 1), false);
+    assert_eq!(app.undo_hint(), Err(crate::editing::HistoryBlock::EditOpen));
+    release(&mut app, module, true);
+    assert!(app.undo_hint().is_err(), "nothing changed, so no step");
+    assert_eq!(app.session.edits.history.len(), 0);
+}
+
+/// A drag sends its newest pattern once per frame, after the frame: the
+/// grid draws each move at once.
+#[test]
+fn a_drag_sends_once_per_frame() {
+    let (mut app, module, _tape) = sequence_app(64);
+    press(&mut app, cell(module, VALUE, 1), false);
+    let drains = app.session.controller.stats().clone();
+    let value = |value| GridEdit::Value {
+        lane: VALUE,
+        step: 1,
+        value,
+    };
+    assert!(asks_send(grid_edit(&mut app, module, value(0.25), true)));
+    assert!(
+        !asks_send(grid_edit(&mut app, module, value(0.5), true)),
+        "once a frame"
+    );
+    assert_eq!(pattern(&app, module).step(VALUE, 1).value, 0.0, "not sent yet");
+    let shown = app.session.data_widgets.views().grid(module.0, GRID).unwrap();
+    assert_eq!(shown.lanes[VALUE][1].value, 0.5, "drawn at once");
+    let _ = app.send(Message::SendGrid);
+    assert_eq!(pattern(&app, module).step(VALUE, 1).value, 0.5);
+    assert!(
+        asks_send(grid_edit(&mut app, module, value(0.75), true)),
+        "the next frame"
+    );
+    release(&mut app, module, true);
+    assert_eq!(pattern(&app, module).step(VALUE, 1).value, 0.75, "sent at release");
+    assert_eq!(app.session.edits.history.len(), 1);
+    let _ = drains;
+}
+
+/// Escape during a drag puts the slot back as the press found it, with
+/// the text from a newer build, and records no step.
+#[test]
+fn escape_puts_the_slot_back() {
+    let (mut app, module, _tape) = sequence_app(64);
+    let raw = loom_core::RawData::default();
+    let entries = BTreeMap::from([("pattern".to_string(), raw.clone())]);
+    app.session.controller.set_raw_data(module, entries).unwrap();
+    press(&mut app, cell(module, GATE, 1), false);
+    let paint = GridEdit::Set {
+        lane: GATE,
+        steps: 1..=4,
+        on: true,
+    };
+    let _ = grid_edit(&mut app, module, paint, true);
+    let _ = app.send(Message::SendGrid);
+    fn node(app: &App, module: ModuleId) -> &loom_core::Node {
+        app.session.controller.graph().node(module).unwrap()
+    }
+    assert!(node(&app, module).raw_data.is_empty(), "a send takes the old text away");
+    let _ = canvas(
+        &mut app,
+        CanvasEvent::GridCancel {
+            module: module.0,
+            widget: GRID,
+        },
+    );
+    assert_eq!(node(&app, module).data(PATTERN), Some(&SlotData::Empty));
+    assert_eq!(node(&app, module).raw_data.get("pattern"), Some(&raw));
+    assert_eq!(app.session.edits.history.len(), 0);
+}
+
+/// An edit's send takes the slot's text from a newer build away, and Undo
+/// brings it back.
+#[test]
+fn undo_brings_the_old_text_back() {
+    let (mut app, module, _tape) = sequence_app(64);
+    let entries = BTreeMap::from([("pattern".to_string(), loom_core::RawData::default())]);
+    app.session.controller.set_raw_data(module, entries.clone()).unwrap();
+    click_gate(&mut app, module, 0, false);
+    window_ends(&mut app);
+    let raw = |app: &App| app.session.controller.graph().node(module).unwrap().raw_data.clone();
+    assert!(raw(&app).is_empty());
+    app.undo();
+    assert_eq!(raw(&app), entries);
+}
+
+/// An edit with no press, as a menu item makes, is sent at once as one
+/// step.
+#[test]
+fn an_edit_with_no_press_is_one_step() {
+    let (mut app, module, _tape) = sequence_app(64);
+    let flip = GridEdit::Set {
+        lane: GATE,
+        steps: 6..=6,
+        on: true,
+    };
+    assert!(!asks_send(grid_edit(&mut app, module, flip, false)));
+    assert!(pattern(&app, module).step(GATE, 6).on);
+    assert_eq!(app.session.edits.history.len(), 1);
+    assert_eq!(app.session.edits.click_group(), ClickGroup::Closed);
+}
+
+/// A slot at its default edits from the default it plays: flipping one
+/// scale step keeps the others on.
+#[test]
+fn an_edit_starts_from_the_played_default() {
+    let (mut app, module, _tape) = sequence_app(64);
+    let _ = canvas(
+        &mut app,
+        CanvasEvent::GridEdit {
+            module: module.0,
+            widget: 1,
+            edit: GridEdit::Set {
+                lane: 0,
+                steps: 5..=5,
+                on: true,
+            },
+            moving: false,
+        },
+    );
+    let node = app.session.controller.graph().node(module).unwrap();
+    let Some(SlotData::Pattern(scale)) = node.data(3) else {
+        panic!("the scale slot holds the edit");
+    };
+    let on: Vec<usize> = (0..16).filter(|&step| scale.step(0, step).on).collect();
+    assert_eq!(on, [0, 1, 2, 5]);
+}
+
+/// A click whose pattern finds no room holds its step and says the engine
+/// is busy; Undo names the step. Once the engine makes room, the retry
+/// sends it, the step ends, and the line clears.
+#[test]
+fn a_click_waits_for_room() {
+    let (mut app, module, tape) = sequence_app(4);
+    fill_queue(&mut app);
+    click_gate(&mut app, module, 2, false);
+    assert!(!pattern(&app, module).step(GATE, 2).on, "not sent");
+    assert!(busy(&app), "said at once after a release");
+    window_ends(&mut app);
+    assert!(
+        matches!(app.session.edits.click_group(), ClickGroup::Held { due: None, .. }),
+        "the value holds the step"
+    );
+    assert_eq!(app.undo_hint().unwrap(), "Undo: the step grid edit");
+    app.retry_waiting_sends();
+    assert!(app.session.grid.waiting(), "no retry before the engine drains");
+    tape.step(64);
+    let _ = app.send(Message::RetryCommit(app.generation));
+    assert!(pattern(&app, module).step(GATE, 2).on);
+    assert_eq!(app.session.edits.history.len(), 1);
+    assert_eq!(app.session.edits.click_group(), ClickGroup::Closed);
+    assert!(!busy(&app));
+}
+
+/// Another edit while a click's pattern waits tries it once more, then
+/// gives it up and says so; the other edit is a step of its own.
+#[test]
+fn another_edit_gives_up_a_waiting_pattern() {
+    let (mut app, module, _tape) = sequence_app(4);
+    fill_queue(&mut app);
+    click_gate(&mut app, module, 2, false);
+    app.edit(|app| {
+        app.session.controller.set_label(module, Some("Seq".into()));
+    });
+    assert_eq!(app.alerts.status(), NOT_MADE);
+    assert!(!busy(&app));
+    assert!(!pattern(&app, module).step(GATE, 2).on);
+    assert_eq!(app.session.edits.click_group(), ClickGroup::Closed);
+    assert_eq!(app.session.edits.history.len(), 1, "the label's step alone");
+}
+
+/// During a drag, a refusal of one frame says nothing; one that lasts
+/// 250 ms says the engine is busy.
+#[test]
+fn a_drag_says_it_waits_only_after_a_while() {
+    let (mut app, module, _tape) = sequence_app(4);
+    press(&mut app, cell(module, VALUE, 1), false);
+    fill_queue(&mut app);
+    let value = GridEdit::Value {
+        lane: VALUE,
+        step: 1,
+        value: 0.5,
+    };
+    let _ = grid_edit(&mut app, module, value, true);
+    let _ = app.send(Message::SendGrid);
+    assert!(app.session.grid.waiting());
+    assert!(!busy(&app), "one frame says nothing");
+    assert_eq!(app.grid_group_due(), Some(app.clock.now() + LIVE_BUSY_AFTER));
+    app.clock.advance(LIVE_BUSY_AFTER);
+    let at = app.clock.now();
+    let _ = canvas(&mut app, CanvasEvent::EditGroupDue { at });
+    assert!(busy(&app));
+    assert_eq!(app.undo_hint(), Err(crate::editing::HistoryBlock::EditOpen));
+}
+
+/// An edit inside a held arrow key's step waits inside that step: Undo
+/// stays disabled while the key is down, and the step's end tries the
+/// value once more.
+#[test]
+fn a_value_waiting_inside_a_key_s_step_keeps_undo_waiting() {
+    let (mut app, module, _tape) = sequence_app(4);
+    let now = app.clock.now();
+    app.arrow_event(ArrowEvent::Step(now));
+    fill_queue(&mut app);
+    let value = GridEdit::Value {
+        lane: VALUE,
+        step: 1,
+        value: 0.5,
+    };
+    let _ = grid_edit(&mut app, module, value, false);
+    assert!(app.session.grid.waiting());
+    assert_eq!(app.session.edits.click_group(), ClickGroup::Closed);
+    assert_eq!(app.undo_hint(), Err(crate::editing::HistoryBlock::EditOpen));
+    assert!(busy(&app));
+    app.arrow_event(ArrowEvent::End);
+    assert_eq!(app.alerts.status(), NOT_MADE);
+    assert!(!app.session.grid.waiting());
+}
+
+/// The busy line stays while either the graph's commit or a pattern
+/// waits, and clears when neither does.
+#[test]
+fn the_busy_line_is_shared_by_both_waits() {
+    let (mut app, module, tape) = sequence_app(4);
+    fill_queue(&mut app);
+    click_gate(&mut app, module, 2, false);
+    app.commit_failed(&LoomError::QueueFull, app.command_drains());
+    assert_eq!(
+        app.alerts
+            .kept()
+            .iter()
+            .filter(|kept| kept.cause == Cause::EngineBusy)
+            .count(),
+        1,
+        "one line for both"
+    );
+    // The commit goes through while the pattern still waits.
+    app.session.retry_commit = None;
+    app.refresh_engine_busy();
+    assert!(busy(&app), "the pattern still waits");
+    // The pattern goes through while a commit waits.
+    app.commit_failed(&LoomError::QueueFull, app.command_drains());
+    tape.step(64);
+    app.session.retry_commit.as_mut().unwrap().before = app.command_drains();
+    app.retry_waiting_sends();
+    assert!(!app.session.grid.waiting());
+    assert!(busy(&app), "the commit still waits");
+    app.session.retry_commit = None;
+    app.refresh_engine_busy();
+    assert!(!busy(&app));
+}
+
+/// New drops what waits, and its line.
+#[test]
+fn new_clears_the_busy_line() {
+    // New keeps a playing device, and the stepped one cannot be reopened,
+    // so this engine is idle; an idle engine drains at the end of each
+    // turn, so the wait is set up by hand.
+    let mut app = crate::tests::app_with_engine(EngineConfig::default());
+    let module = app.session.controller.add_module("test.sequence").unwrap();
+    assert!(app.commit());
+    app.session.grid.unsent = Some(Unsent {
+        refused: Some((app.command_drains(), app.clock.now())),
+        ..Unsent::edit(module, PATTERN, Arc::new(Pattern::empty()))
+    });
+    app.refresh_engine_busy();
+    assert!(busy(&app));
+    assert!(app.replace(crate::Source::Empty));
+    assert!(!busy(&app));
+    assert!(!app.session.grid.waiting());
+}
+
+/// The window point of cell `step` of lane `lane` of `module`'s first grid.
+fn cell_point(ui: &mut crate::ui_test::Ui, module: u32, lane: usize, step: usize) -> loom_ui_core::Point {
+    let tile = ui.app().session.scene.module(module).expect("the tile is drawn");
+    let rect = tile.widget_bounds(GRID).expect("the grid is placed");
+    let loom_canvas::WidgetViewKind::Grid(view) = &tile.panel.widgets[GRID].kind else {
+        panic!("the first widget is a grid");
+    };
+    let centre = view
+        .cell_rect(loom_ui_core::Point::new(rect.x, rect.y), lane, step)
+        .center();
+    ui.canvas().to_window(centre)
+}
+
+/// Through the window's own events, a double-click on a gate cell is one
+/// step, and a click on another cell inside the window starts a second:
+/// what the canvas reports before the second press (the press itself, the
+/// end of an edit group, the tile's selection) does not end the first
+/// press's step.
+#[test]
+fn the_window_s_double_click_is_one_step() {
+    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "test.sequence@1")])"#;
+    let mut ui = crate::ui_test::Ui::with_app(crate::tests::app_with_text(text));
+    ui.centre_on(1);
+    ui.zoom_canvas(1.0);
+    let on = |ui: &crate::ui_test::Ui, step| pattern(ui.app(), ModuleId(1)).step(GATE, step).on;
+    let click = |ui: &mut crate::ui_test::Ui, step| {
+        let at = cell_point(ui, 1, GATE, step);
+        ui.move_to(at);
+        ui.press();
+        ui.release();
+    };
+    // A first click turns step 2 on, as a step of its own.
+    click(&mut ui, 2);
+    assert!(on(&ui, 2));
+    ui.wake_after(WINDOW);
+    let _ = ui.redraw();
+    assert_eq!(ui.app().session.edits.history.len(), 1);
+    // A double-click turns it off and resets it: one step.
+    click(&mut ui, 2);
+    ui.wait(Duration::from_millis(100));
+    click(&mut ui, 2);
+    assert!(!on(&ui, 2));
+    assert_eq!(ui.app().session.edits.history.len(), 2);
+    assert_eq!(ui.app().session.edits.click_group(), ClickGroup::Closed);
+    // A click on step 4, then on step 5 inside the window: two steps.
+    ui.wait(WINDOW);
+    click(&mut ui, 4);
+    ui.wait(Duration::from_millis(100));
+    click(&mut ui, 5);
+    ui.wake_after(WINDOW);
+    let _ = ui.redraw();
+    assert!(on(&ui, 4) && on(&ui, 5));
+    assert_eq!(ui.app().session.edits.history.len(), 4);
+}
+
+/// Holds a click's step on a pattern that waits for room, as a refused
+/// click leaves it: the step open, the value kept, and the busy line.
+fn hold_waiting(app: &mut App, module: ModuleId, step: usize) {
+    let pattern = pattern_with(
+        GATE,
+        &[(
+            step,
+            Step {
+                on: true,
+                ..Step::DEFAULT
+            },
+        )],
+    );
+    app.session.edits.start_gesture();
+    app.begin_edit_unsettled();
+    app.session.edits.set_click_group(ClickGroup::Held {
+        cell: cell(module, GATE, step),
+        due: None,
+    });
+    app.session.grid.unsent = Some(Unsent {
+        refused: Some((app.command_drains(), app.clock.now())),
+        ..Unsent::edit(module, PATTERN, Arc::new(pattern))
+    });
+    app.refresh_engine_busy();
+    assert!(busy(app));
+}
+
+/// A device change puts a new engine in place. A pattern that waited is
+/// sent to it at once, its step ends, and the busy line clears.
+#[test]
+fn a_new_engine_takes_a_waiting_pattern() {
+    let dir = loom_test::TempDir::new("grid-swap");
+    let fake = crate::devices::fake::Fake::new(
+        &[
+            crate::devices::fake::device("Fake A"),
+            crate::devices::fake::device("Fake B"),
+        ],
+        &[],
+    );
+    let fake = std::rc::Rc::new(fake);
+    let mut app = crate::settings::tests::start(crate::settings::tests::args(&dir), &fake);
+    let module = app.session.controller.add_module("test.sequence").unwrap();
+    assert!(app.commit());
+    hold_waiting(&mut app, module, 2);
+    let generation = app.generation;
+    app.preferences(crate::settings::Message::Open);
+    app.preferences(crate::settings::Message::Audio(crate::settings::Change::Device(
+        crate::preferences::DeviceChoice::Named("Fake B".into()),
+    )));
+    assert_ne!(app.generation, generation, "a new engine");
+    assert!(pattern(&app, module).step(GATE, 2).on);
+    assert!(!app.session.grid.waiting());
+    assert_eq!(app.session.edits.click_group(), ClickGroup::Closed);
+    assert_eq!(app.session.edits.history.len(), 1);
+    assert!(!busy(&app));
+}
+
+/// What a new engine does to the busy line: a pattern that still finds no
+/// room keeps it; a commit that waited alone goes with the old engine, and
+/// the line clears.
+#[test]
+fn after_a_new_engine_the_line_says_what_still_waits() {
+    let (mut app, module, _tape) = sequence_app(4);
+    fill_queue(&mut app);
+    hold_waiting(&mut app, module, 2);
+    app.session.retry_commit = None;
+    app.grid_after_swap();
+    assert!(app.session.grid.waiting());
+    assert!(busy(&app), "the pattern still waits");
+    // Only a commit waits.
+    app.settle_grid();
+    app.commit_failed(&LoomError::QueueFull, app.command_drains());
+    assert!(busy(&app));
+    app.session.retry_commit = None;
+    app.grid_after_swap();
+    assert!(!busy(&app));
+}
+
+/// A grid's release and Escape reach the app while a question is open, so
+/// a press cut off as the question opens still ends its step.
+#[test]
+fn a_grid_s_release_lands_behind_a_question() {
+    let release = Message::Canvas(CanvasEvent::GridRelease {
+        module: 1,
+        widget: 0,
+        moved: true,
+        hold_for: WINDOW,
+    });
+    let cancel = Message::Pane(CanvasEvent::GridCancel { module: 1, widget: 0 });
+    assert!(release.allowed_during_question() && cancel.allowed_during_question());
+    assert!(Message::SendGrid.allowed_during_question());
+    let press = Message::Canvas(CanvasEvent::GridPress {
+        module: 1,
+        widget: 0,
+        lane: 0,
+        step: 0,
+        again: false,
+    });
+    assert!(!press.allowed_during_question());
+}
+
+/// On a playing device, the watcher wakes the app once the engine drains,
+/// also when only a pattern waits: the retry sends it, the step ends, and
+/// the line clears.
+#[test]
+fn a_playing_engine_wakes_a_waiting_pattern() {
+    let (mut app, module, tape) = sequence_app(4);
+    fill_queue(&mut app);
+    click_gate(&mut app, module, 2, false);
+    assert!(app.session.grid.waiting() && app.session.retry_commit.is_none());
+    let (sender, messages) = std::sync::mpsc::channel();
+    let waker = loom_ui::Waker::new(sender, Arc::new(|| {}));
+    app.watching = true;
+    app.sync_watchers(&waker);
+    tape.step(64);
+    crate::tests::take_watcher_message(&mut app, &messages, |message| {
+        matches!(message, Message::RetryCommit(_))
+    });
+    assert!(pattern(&app, module).step(GATE, 2).on);
+    assert!(!app.session.grid.waiting());
+    assert!(!busy(&app));
+    window_ends(&mut app);
+    assert_eq!(app.session.edits.history.len(), 1);
+}
+
+/// An idle engine drains at the end of each turn, and the turn retries a
+/// pattern that waited, so it never stays waiting.
+#[test]
+fn an_idle_engine_takes_a_waiting_pattern_in_the_same_turn() {
+    let mut app = crate::tests::app_with_engine(EngineConfig {
+        command_capacity: 4,
+        ..EngineConfig::default()
+    });
+    let module = app.session.controller.add_module("test.sequence").unwrap();
+    assert!(app.commit());
+    fill_queue(&mut app);
+    click_gate(&mut app, module, 2, false);
+    assert!(pattern(&app, module).step(GATE, 2).on);
+    assert!(!app.session.grid.waiting());
+    assert!(!busy(&app));
+}
+
+/// No shipped module has a step grid yet: a grid takes only the pointer
+/// until its keys and screen reader nodes are built, so only the `test.`
+/// modules may have one.
+#[test]
+fn no_shipped_module_binds_a_grid_yet() {
+    let registry = loom_modules::registry();
+    let with_grids: Vec<&str> = registry
+        .iter()
+        .filter(|d| {
+            d.panel
+                .widgets
+                .iter()
+                .any(|w| matches!(w.kind, loom_core::WidgetKind::Grid { .. }))
+        })
+        .map(|d| d.id)
+        .collect();
+    assert!(with_grids.is_empty(), "{with_grids:?}");
+}

@@ -277,7 +277,11 @@ pub(crate) fn start_stepped_engine(app: &mut App, parts: loom_core::EngineParts)
 }
 
 /// Drives a watcher message through the app, releasing other watcher outlets.
-fn take_watcher_message(app: &mut App, messages: &std::sync::mpsc::Receiver<Message>, want: impl Fn(&Message) -> bool) {
+pub(crate) fn take_watcher_message(
+    app: &mut App,
+    messages: &std::sync::mpsc::Receiver<Message>,
+    want: impl Fn(&Message) -> bool,
+) {
     let deadline = std::time::Instant::now() + Duration::from_secs(5);
     loop {
         let remaining = deadline.saturating_duration_since(std::time::Instant::now());
