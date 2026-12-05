@@ -1539,7 +1539,9 @@ impl App {
             &self.session.hierarchy,
             self.session.learn.ghosts().shown(),
         );
-        self.session.data_widgets.refresh(&self.session.controller);
+        self.session
+            .data_widgets
+            .refresh(&self.session.controller, &self.session.hierarchy);
         self.refresh_measured_texts();
         // A scope's window or trigger may have changed.
         self.publish_watch();

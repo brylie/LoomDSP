@@ -9,6 +9,7 @@
 
 use loom_canvas::{DataViews, GridCell, GridData, GridLaneView, GridView, LaneForm};
 use loom_core::{Controller, DataKind, GridSpec, LaneKind, ModuleDescriptor, Node, Pattern, SlotData, Widget};
+use loom_patch::Hierarchy;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -174,10 +175,11 @@ pub(crate) struct DataWidgets {
 }
 
 impl DataWidgets {
-    /// The data widgets of the graph `controller` holds.
-    pub(crate) fn new(controller: &Controller) -> Self {
+    /// The data widgets of the graph `controller` holds, laid out in
+    /// `hierarchy`.
+    pub(crate) fn new(controller: &Controller, hierarchy: &Hierarchy) -> Self {
         let mut widgets = Self::default();
-        widgets.refresh(controller);
+        widgets.refresh(controller, hierarchy);
         widgets
     }
 
@@ -193,24 +195,27 @@ impl DataWidgets {
     }
 
     /// Gives the views the cells of every step grid in the graph whose
-    /// pattern or length moved, by module and widget index, and forgets the
-    /// grids that are gone. A grid whose cells came out the same moves no
-    /// generation.
-    pub(crate) fn refresh(&mut self, controller: &Controller) {
+    /// pattern or length moved, and forgets the grids that are gone. A grid
+    /// whose cells came out the same moves no generation. Each grid is kept
+    /// by the tile that draws it and its widget index: a slot's part is
+    /// drawn on its slot's tile, under the slot's ID (sub-patches.md,
+    /// Slots).
+    pub(crate) fn refresh(&mut self, controller: &Controller, hierarchy: &Hierarchy) {
         let mut seen = HashSet::new();
         for (id, node) in controller.graph().nodes() {
             for (index, widget) in node.descriptor.panel.widgets.iter().enumerate() {
                 let loom_core::WidgetKind::Grid { spec } = widget.kind else {
                     continue;
                 };
-                let key = (id.0, index);
+                let tile = crate::surface::drawn_tile(hierarchy, id.0);
+                let key = (tile, index);
                 seen.insert(key);
                 let source = GridSource::of(node, widget, spec);
                 if self.sources.get(&key) == Some(&source) {
                     continue;
                 }
                 self.builds += 1;
-                self.views.set(id.0, index, grid_data(node, widget, spec));
+                self.views.set(tile, index, grid_data(node, widget, spec));
                 self.sources.insert(key, source);
             }
         }
