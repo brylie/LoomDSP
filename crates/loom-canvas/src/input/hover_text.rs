@@ -121,11 +121,12 @@ impl CanvasModel<'_> {
                 // A light or meter is not drawn at the header-and-jacks
                 // step, but on the focused tile, so it shows no hover
                 // text there, as it takes no press (handle.rs).
-                let display = self
+                let under = self
                     .scene
                     .module(id)
                     .filter(|_| self.steps(state).of(id) != Detail::HeaderAndJacks)
-                    .and_then(|m| m.display_at(world))
+                    .and_then(|m| m.display_at(world));
+                let display = under
                     .filter(|&widget| self.has_hover_text(state, id, widget))
                     .map(|widget| HoverTarget::Control(id, widget));
                 // The header names the module's family (ADR-0029).
@@ -137,11 +138,9 @@ impl CanvasModel<'_> {
                 // Text is drawn above every tile, so a port label that
                 // shows over this tile's header hovers before the title.
                 // A lane's name in a step grid's column gives its whole
-                // name, which the column may cut.
-                let lane = display.and_then(|target| {
-                    let HoverTarget::Control(_, widget) = target else {
-                        return None;
-                    };
+                // name, which the column may cut, whatever text the
+                // grid's slot has.
+                let lane = under.and_then(|widget| {
                     let module = self.scene.module(id)?;
                     let WidgetViewKind::Grid(grid) = &module.panel.widgets.get(widget)?.kind else {
                         return None;

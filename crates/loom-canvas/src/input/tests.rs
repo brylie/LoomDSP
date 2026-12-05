@@ -408,6 +408,41 @@ fn a_port_label_over_a_header_hovers_as_the_port() {
     assert_eq!(canvas.hover_target(&state), Some(HoverTarget::Port(port)));
 }
 
+/// A lane's name in a step grid's column hovers with its whole name, also
+/// when the grid's slot has no text of its own.
+#[test]
+fn a_lane_name_hovers_whatever_its_slots_text() {
+    use crate::{GridLaneView, GridView, LaneForm};
+    let lane = |label: &str| GridLaneView {
+        label: label.into(),
+        form: LaneForm::Gates,
+    };
+    let grid = GridView {
+        lanes: vec![lane("A lane with a long name"), lane("B")],
+        across: 4,
+        scrolls: false,
+    };
+    let mut m = module(1, 0.0);
+    m.panel = PanelView {
+        width: 11,
+        height: 5,
+        widgets: vec![widget(WidgetViewKind::Grid(Box::new(grid.clone())), 0)],
+        ..PanelView::default()
+    };
+    assert!(m.panel.widgets[0].hover.description.is_empty(), "no text of its own");
+    let origin = m.widget_bounds(0).unwrap().position();
+    let name = grid.name_rect(origin, 0).center();
+    let scene = Scene::new(vec![m], Vec::new());
+    let none = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &none);
+    let state = CanvasInput {
+        hover: Some(Hit::Module(1)),
+        cursor: Some(name),
+        ..CanvasInput::default()
+    };
+    assert_eq!(canvas.hover_target(&state), Some(HoverTarget::Lane(1, 0, 0)));
+}
+
 /// A port label is painted over a light, so its hover wins there.
 #[test]
 fn a_port_label_over_a_light_hovers_as_the_port() {
