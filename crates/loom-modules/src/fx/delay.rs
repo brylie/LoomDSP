@@ -12,6 +12,7 @@
 
 use crate::clock::{RATE_NAMES, rate_index, rate_seconds};
 use crate::mix::stereo_port;
+use loom_core::safety::DC_CUTOFF_HZ;
 use loom_core::{
     Centred, Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole,
     Panel, PanelRead, ParamOptions, ParamSpec, PortIo, ProcessContext, Widget,
@@ -19,7 +20,9 @@ use loom_core::{
 use loom_core::{FillsRole, roles};
 use loom_dsp::delay::{Allpass, DelayLine};
 use loom_dsp::echo::{self, Heads, Move, Wobble};
+use loom_dsp::filter::dc_blocker::DcBlocker;
 use loom_dsp::filter::{one_pole, svf};
+use loom_dsp::shaper;
 use loom_rt::Smoothed;
 
 /// The note lengths, from "1 bar" down: the Clock's list from its seventh
@@ -70,10 +73,21 @@ const RIGHT_LONGER: f64 = 1.07;
 /// The all-pass gain at 100% diffusion.
 const MOST_DIFFUSION: f32 = 0.7;
 
-/// Tape's loss low-pass, Hz, and its damping (Q 0.5).
+/// Tape's loss low-pass, Hz.
 const TAPE_LOSS_HZ: f32 = 6_000.0;
-/// Q 0.5.
+/// The loss's damping with nothing else in the loop: Q 0.5, so 6 dB down
+/// at its cutoff.
 const TAPE_LOSS_DAMPING: f32 = 2.0;
+
+/// The loss low-pass's damping at `sample_rate`, for a cutoff of `hz`.
+/// The saturation's two-sample average is part of the loss: at low levels
+/// it passes `cos(π f / f_s)` at f (Parker et al. 2016, section 4), so the
+/// filter's Q is raised by its inverse, and the two together are 6 dB down
+/// at the cutoff, as a Q of 0.5 alone is (delay-effect.md, rule 20). The
+/// low-pass of a Svf passes `1 / damping` at its cutoff.
+fn tape_loss_damping(hz: f32, sample_rate: f32) -> f32 {
+    TAPE_LOSS_DAMPING * (core::f32::consts::PI * hz / sample_rate).cos()
+}
 /// Tape's high-pass, Hz.
 const TAPE_RUMBLE_HZ: f32 = 40.0;
 
@@ -284,7 +298,7 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
     displays: &[
         DisplaySpec {
             name: "time_now",
-            label: "Time",
+            label: "Echo time",
             description: "The time the echoes are moving to now, after notes, the tempo, and the limits.",
             kind: DisplayKind::Level,
             range: DisplayRange {
@@ -388,7 +402,7 @@ fn matching_note(seconds: f64, tempo: f64, beats_per_bar: f64) -> Option<&'stati
 
 /// The tile's spoken line, until its face is built (delay-effect.md, The
 /// Taps face): "Delay, Tape. 375 ms, a dotted eighth. Feedback 50%, 10
-/// repeats above minus 60 dB."
+/// echoes above minus 60 dB."
 fn spoken_line(read: &PanelRead<'_>) -> String {
     let params = read.params;
     let mode = (params[Delay::MODE].round().max(0.0) as usize).min(MODES.len() - 1);
@@ -406,24 +420,22 @@ fn spoken_line(read: &PanelRead<'_>) -> String {
         (false, None) => time,
     };
     let feedback = params[Delay::FEEDBACK].clamp(0.0, 100.0);
+    let shown = feedback.round();
     let share = f64::from(feedback) / 100.0;
-    let repeats = if share <= 0.0 {
-        "no repeats".to_string()
-    } else if share >= 1.0 {
+    // The ends follow the percent said, so the words and the figure agree.
+    let echoes = if shown <= 0.0 {
+        "1 echo".to_string()
+    } else if shown >= 100.0 {
         let holds = mode as u32 != TAPE && params[Delay::TONE] == 0.0;
         if holds { "repeats hold" } else { "repeats fade slowly" }.to_string()
     } else {
-        // Repeat k is at share^k, above -60 dB while k < ln(0.001) / ln(share).
-        // A repeat exactly at -60 dB is not above it.
+        // Counting the first echo as k = 0, echo k is at share^k, above -60 dB
+        // while k < ln(0.001) / ln(share). One exactly at -60 dB is not above it.
         let count = ((0.001_f64.ln() / share.ln() - 1e-9).ceil() as u32).max(1);
-        let noun = if count == 1 { "repeat" } else { "repeats" };
+        let noun = if count == 1 { "echo" } else { "echoes" };
         format!("{count} {noun} above minus 60 dB")
     };
-    format!(
-        "Delay, {}. {time}. Feedback {}%, {repeats}.",
-        MODES[mode],
-        feedback.round()
-    )
+    format!("Delay, {}. {time}. Feedback {shown}%, {echoes}.", MODES[mode])
 }
 
 /// The shape preview: a row of peaks, each the last times the feedback, so
@@ -461,6 +473,10 @@ struct Side {
     tone: svf::Svf,
     loss: svf::Svf,
     rumble: one_pole::OnePole,
+    /// Tape's saturation, with less aliasing.
+    shaper: shaper::Tanh,
+    /// Takes the offset out of the loop's input (rule 14).
+    dc: DcBlocker,
     /// Diffuse's all-pass lengths, prime numbers of samples.
     lengths: [usize; 4],
     /// Their sum: how much sooner Diffuse reads.
@@ -554,6 +570,8 @@ impl Delay {
                 tone: svf::Svf::new(),
                 loss: svf::Svf::new(),
                 rumble: one_pole::OnePole::new(),
+                shaper: shaper::Tanh::new(),
+                dc: DcBlocker::new(DC_CUTOFF_HZ, sample_rate),
                 lengths,
                 chain: lengths.iter().sum::<usize>() as f64,
             }
@@ -569,7 +587,11 @@ impl Delay {
             memory: [memory(), memory()],
             sides: [side(0), side(1)],
             colour: Colour {
-                loss: svf::Coefficients::new(nyquist_safe(TAPE_LOSS_HZ), TAPE_LOSS_DAMPING, sample_rate),
+                loss: svf::Coefficients::new(
+                    nyquist_safe(TAPE_LOSS_HZ),
+                    tape_loss_damping(nyquist_safe(TAPE_LOSS_HZ), sample_rate),
+                    sample_rate,
+                ),
                 rumble: one_pole::Coefficients::new(TAPE_RUMBLE_HZ, sample_rate),
             },
             mode: CLEAN,
@@ -634,7 +656,7 @@ impl Delay {
     fn colour(colour: Colour, side: &mut Side, memory: &mut Memory, mode: u32, x: f32, frame: &Frame) -> f32 {
         match mode {
             TAPE => {
-                let lost = side.loss.tick(x.tanh(), colour.loss).low;
+                let lost = side.loss.tick(side.shaper.tick(x), colour.loss).low;
                 side.rumble.tick(lost, colour.rumble).high
             }
             DIFFUSE => {
@@ -653,6 +675,7 @@ impl Delay {
         for (side, memory) in self.sides.iter_mut().zip(&mut self.memory) {
             match mode {
                 TAPE => {
+                    side.shaper.reset();
                     side.loss.reset();
                     side.rumble.reset();
                 }
@@ -663,12 +686,31 @@ impl Delay {
     }
 
     /// Moves to a new mode: the incoming colour stage is cleared and fades in
-    /// over 30 ms (rule 28). Leaving Tape keeps the head where its wobble put
+    /// over 30 ms (rule 28). A change during a blend goes on from the blend's
+    /// level, so it does not step. Leaving Tape keeps the head where its wobble put
     /// it, so the read does not jump.
     fn change_mode(&mut self, to: u32, wobble_offset: [f64; 2]) {
         let from = self.mode;
-        self.clear_colour(to);
-        self.leaving = Some((from, 0));
+        let length = self.sides[0].heads.fade_length();
+        self.leaving = match self.leaving {
+            // Back to the mode that was fading out: the blend turns round from
+            // where it is, and that stage keeps its state, so nothing steps.
+            Some((before, n)) if before == to => Some((from, length.saturating_sub(n))),
+            // A third mode while a blend runs: the stage with the larger share
+            // now goes out, and the blend goes on from that share.
+            Some((before, n)) if 2 * n < length => {
+                self.clear_colour(to);
+                Some((before, n))
+            }
+            Some((_, n)) => {
+                self.clear_colour(to);
+                Some((from, length.saturating_sub(n)))
+            }
+            None => {
+                self.clear_colour(to);
+                Some((from, 0))
+            }
+        };
         if from == TAPE {
             for (side, offset) in self.sides.iter_mut().zip(wobble_offset) {
                 side.heads.settle(side.heads.delay() + offset);
@@ -765,10 +807,28 @@ impl Module for Delay {
             let mix = mix_p.at_or(i, self.mix.tick()).clamp(0.0, 1.0);
             let gain = loom_dsp::decibels::db_to_gain(output_p.at_or(i, self.output.tick()));
 
+            // The time the heads move to.
+            let (total, held) = self.target(seconds, mode);
+
+            // Tape's wobble reaches full depth at 30 ms (rule 20). Its amount
+            // glides over 250 ms but never passes the depth, and on the frame
+            // the heads settle it starts at the depth for that time.
+            let glided = if self.settle {
+                total
+            } else {
+                self.sides[0].heads.delay()
+            };
+            let depth = ((glided / self.rate) / WOBBLE_FULL_SECONDS).min(1.0) as f32;
+            let wanted = if mode == TAPE { wobble * depth } else { 0.0 };
+            if self.settle {
+                self.wobble_amount.reset(wanted);
+            } else {
+                self.wobble_amount.set_target(wanted);
+            }
             // Each side's wobble moves on every frame, so it is the same at
             // any block size.
             let wobble_offsets = [self.sides[0].wobble.tick(), self.sides[1].wobble.tick()];
-            let amount = f64::from(self.wobble_amount.tick());
+            let amount = f64::from(self.wobble_amount.tick().min(depth));
             let offsets = wobble_offsets.map(|offset| offset * amount * self.rate);
 
             if mode != self.mode {
@@ -784,8 +844,7 @@ impl Module for Delay {
                 diffusion_gain: MOST_DIFFUSION * diffusion,
             };
 
-            // The time, and how the heads move to it.
-            let (total, held) = self.target(seconds, mode);
+            // How the heads move to the time.
             self.shown_time = (total / self.rate) as f32;
             self.held = held;
             let how = if self.refade {
@@ -824,17 +883,13 @@ impl Module for Delay {
             if self.refade && started {
                 self.refade = false;
             }
-            // Tape's wobble reaches full depth at 30 ms (rule 20).
-            let glided = self.sides[0].heads.delay() / self.rate;
-            let depth = (glided / WOBBLE_FULL_SECONDS).min(1.0);
-            let wanted = if mode == TAPE { wobble * depth as f32 } else { 0.0 };
-            self.wobble_amount.set_target(wanted);
-
             // The loop's input and the crossed repeats (rule 27).
             let x = [loom_dsp::guard(left_in[i]), loom_dsp::guard(right_in[i])];
+            // The loop takes the input with its offset removed (rule 14).
+            let ac = [self.sides[0].dc.tick(x[0]), self.sides[1].dc.tick(x[1])];
             let input = [
-                (1.0 - spread) * x[0] + spread * (x[0] + x[1]) * 0.5,
-                (1.0 - spread) * x[1],
+                (1.0 - spread) * ac[0] + spread * (ac[0] + ac[1]) * 0.5,
+                (1.0 - spread) * ac[1],
             ];
             let crossed = [
                 (1.0 - spread) * wet[0] + spread * wet[1],
@@ -852,11 +907,16 @@ impl Module for Delay {
                 }
                 let pre = input[s] + back;
                 let (side, memory) = (&mut self.sides[s], &mut self.memory[s]);
-                let mut coloured = Self::colour(colour, side, memory, mode, pre, &frame);
-                if let Some((from, _, _, level)) = fading {
-                    let old = Self::colour(colour, side, memory, from, pre, &frame);
-                    coloured = old + level * (coloured - old);
-                }
+                // During a blend each stage takes the loop's input at its own
+                // share, so a cleared stage starts from silence, never at full
+                // level, and a blend that turns or goes on has no step.
+                let coloured = match fading {
+                    Some((from, _, _, level)) => {
+                        Self::colour(colour, side, memory, mode, level * pre, &frame)
+                            + Self::colour(colour, side, memory, from, (1.0 - level) * pre, &frame)
+                    }
+                    None => Self::colour(colour, side, memory, mode, pre, &frame),
+                };
                 // Tone: exactly the input at 0, blended in over the first 5%.
                 let filtered = side.tone.tick(coloured, frame.tone_coefficients);
                 let toned = if frame.tone < 0.0 { filtered.low } else { filtered.high };
@@ -921,6 +981,8 @@ impl Module for Delay {
             side.tone.reset();
             side.loss.reset();
             side.rumble.reset();
+            side.shaper.reset();
+            side.dc.reset();
         }
         self.mode = Self::mode_of(self.mode_value);
         self.leaving = None;
@@ -937,12 +999,8 @@ impl Module for Delay {
         ] {
             smoothed.reset(smoothed.target());
         }
-        let amount = if self.mode == TAPE {
-            self.wobble.target() / 100.0
-        } else {
-            0.0
-        };
-        self.wobble_amount.reset(amount.clamp(0.0, 1.0));
+        // The first frame sets the wobble's amount for the time it settles on.
+        self.wobble_amount.reset(0.0);
     }
 
     fn displays(&self, values: &mut [f32]) {

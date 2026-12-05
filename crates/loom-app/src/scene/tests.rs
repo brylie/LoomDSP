@@ -185,6 +185,7 @@ fn dragging_an_off_assignment_keeps_the_live_dot() {
         &parts.controller,
         &Hierarchy::flat(),
         &BTreeMap::new(),
+        &TextValues::new(),
         &ClipHolds::default(),
         Some(off),
         None,

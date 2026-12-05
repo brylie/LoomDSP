@@ -1,19 +1,19 @@
 use super::*;
 
-/// The soft limit is exact up to the knee, never passes 1, keeps the sign,
-/// and has no corner at the knee.
+/// The soft limit is exact up to the knee, never passes the ceiling, keeps
+/// the sign, and has no corner at the knee.
 #[test]
 fn the_soft_limit_is_exact_below_the_knee_and_bounded_above() {
-    for x in [0.0, 0.1, -0.3, 0.5, -0.5] {
+    for x in [0.0, 0.1, -0.3, 0.5, -0.5, 0.99, 1.0, -1.0] {
         assert_eq!(soft_limit(x), x);
     }
-    for x in [0.6_f32, 1.0, 3.0, 1e6, f32::MAX] {
+    for x in [1.1_f32, 1.5, 3.0, 1e6, f32::MAX] {
         let y = soft_limit(x);
-        assert!(y > KNEE && y <= 1.0, "{x} -> {y}");
+        assert!(y > KNEE && y <= CEILING, "{x} -> {y}");
         assert_eq!(soft_limit(-x), -y);
     }
     // The slope just above the knee is 1, as just below.
-    let above = (soft_limit(0.5 + 1e-3) - 0.5) / 1e-3;
+    let above = (soft_limit(1.0 + 1e-3) - 1.0) / 1e-3;
     assert!((above - 1.0).abs() < 1e-3, "slope {above}");
     // It rises the whole way.
     let mut last = 0.0;
@@ -21,6 +21,15 @@ fn the_soft_limit_is_exact_below_the_knee_and_bounded_above() {
         let y = soft_limit(i as f32 * 0.01);
         assert!(y >= last);
         last = y;
+    }
+}
+
+/// A sample that is not finite is written as 0, so it cannot circulate
+/// (delay-effect.md, rule 16).
+#[test]
+fn the_soft_limit_writes_a_non_finite_sample_as_zero() {
+    for x in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+        assert_eq!(soft_limit(x), 0.0, "{x}");
     }
 }
 
@@ -85,6 +94,33 @@ fn a_glide_follows_a_one_pole_smoother() {
             heads.tick(1000.0, Move::Glide(seconds));
         }
         assert_eq!(heads.delay(), 1000.0);
+    }
+}
+
+/// A long glide moves the delay at most half a sample per sample, so the
+/// read never stops or runs backward, and it still arrives.
+#[test]
+fn a_glide_moves_at_most_half_a_sample_per_sample() {
+    let rate = 48_000.0;
+    let target = 8.0 * f64::from(rate);
+    let mut heads = Heads::new(0.375 * f64::from(rate), rate);
+    let mut last = heads.delay();
+    let mut frames = 0;
+    while heads.delay() != target {
+        let now = heads.tick(target, Move::Glide(0.1));
+        let moved = now.old - last;
+        assert!(moved > 0.0 && moved <= MOST_GLIDE, "frame {frames}: moved {moved}");
+        last = now.old;
+        frames += 1;
+        assert!(frames < 20 * 48_000, "never arrived");
+    }
+    // 7.625 s of delay at half a sample per sample takes at least 15.25 s.
+    assert!(frames as f64 >= (target - 0.375 * f64::from(rate)) / MOST_GLIDE);
+    // And back down: the read never moves faster than 1.5 times.
+    while heads.delay() != 100.0 {
+        let now = heads.tick(100.0, Move::Glide(0.1));
+        assert!(last - now.old <= MOST_GLIDE);
+        last = now.old;
     }
 }
 

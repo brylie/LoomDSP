@@ -860,12 +860,11 @@ impl App {
     }
 
     /// The spoken line a module's panel forms itself, if it has one
-    /// (canvas-accessibility.md, rule 19).
-    fn spoken_line(&self, module: loom_core::ModuleId) -> Option<String> {
-        let controller = &self.session.controller;
-        let node = controller.graph().node(module)?;
-        let line = node.descriptor.panel.spoken?;
-        Some(crate::scene::panel_text(controller, module, node, line, |_| None))
+    /// (canvas-accessibility.md, rule 19), as the last refresh of the panel
+    /// values stored it. A slot's tile says its part's line.
+    fn spoken_line(&self, tile: loom_core::ModuleId) -> Option<String> {
+        let module = self.session.hierarchy.part_of_slot(tile).unwrap_or(tile);
+        self.session.values.spoken(module.0).map(str::to_owned)
     }
 
     /// The tile `m` as the window shows it.

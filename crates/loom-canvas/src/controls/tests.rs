@@ -1606,3 +1606,19 @@ fn a_cut_does_not_move_with_the_zoom() {
         assert_eq!(lines(zoom), lines(1.0), "{zoom}");
     }
 }
+
+/// A spoken line is a live value: a new line moves the live generation and
+/// not the steady one, and the same line again moves nothing.
+#[test]
+fn a_spoken_line_is_a_live_value() {
+    let mut values = PanelValues::new();
+    let (live, steady) = (values.live_generation(), values.steady_generation());
+    values.set_spoken(3, "Delay, Clean. 375 ms.".into());
+    assert_ne!(values.live_generation(), live, "a new line is a live change");
+    assert_eq!(values.steady_generation(), steady, "and no steady one");
+    assert_eq!(values.spoken(3), Some("Delay, Clean. 375 ms."));
+    let live = values.live_generation();
+    values.set_spoken(3, "Delay, Clean. 375 ms.".into());
+    assert_eq!(values.live_generation(), live, "the same line moves nothing");
+    assert_eq!(values.spoken(4), None);
+}

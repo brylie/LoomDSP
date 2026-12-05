@@ -48,6 +48,24 @@ pub const FADE: Duration = Duration::from_millis(120);
 /// than one display value (module-faces.md, A face as a panel widget).
 pub type Light = (u32, usize, usize);
 
+/// The widget index under which a module's own texts read its display
+/// values: a readout's own text and the tile's spoken line (panels.md,
+/// Readout; canvas-accessibility.md, rule 19). The read is the display's
+/// index. No widget has this index, so these readings draw nothing; both
+/// texts read every display value from them, one reading of the table.
+pub const TEXTS: usize = usize::MAX;
+
+/// Whether a module forms text of its own from its display values: a
+/// readout with its own text, or a spoken line.
+pub fn forms_text(descriptor: &ModuleDescriptor) -> bool {
+    descriptor.panel.spoken.is_some()
+        || descriptor
+            .panel
+            .widgets
+            .iter()
+            .any(|widget| matches!(widget.kind, WidgetKind::Readout { text: Some(_), .. }))
+}
+
 /// One light on screen, and where its value lives.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Entry {

@@ -11,6 +11,7 @@ use assert_no_alloc::{AllocDisabler, assert_no_alloc};
 use loom_dsp::blend::{self, MemberFade};
 use loom_dsp::delay::{Allpass, DelayLine};
 use loom_dsp::dynamics::{self, Dynamics};
+use loom_dsp::echo::{Heads, Move, Wobble, soft_limit};
 use loom_dsp::envelope::{Envelope, Settings, power};
 use loom_dsp::euclid::Pattern;
 use loom_dsp::fft::{Complex, Dft, Fft};
@@ -23,6 +24,7 @@ use loom_dsp::oscillator::{Pulse, Saw, SlowWave, Triangle};
 use loom_dsp::phase::{fraction, warp};
 use loom_dsp::random::Rng;
 use loom_dsp::resample::Resampler;
+use loom_dsp::shaper::Tanh;
 use loom_dsp::slew::Slew;
 use loom_dsp::voice::{Allocator, Mode as VoiceMode, Note, NoteId};
 use loom_dsp::wavetable::builtin::{Builtin, BuiltinBuilder};
@@ -326,6 +328,27 @@ fn delays_never_allocate() {
         assert!(allpass.copy_from(&other_allpass));
         delay.reset();
         allpass.reset();
+    });
+}
+
+/// An echo's loop parts: the heads in both moves, the wobble, the soft
+/// limit, and the antialiased tanh.
+#[test]
+fn echo_parts_never_allocate() {
+    let mut heads = Heads::new(100.0, RATE);
+    let mut wobble = Wobble::new(1, 0.25, RATE);
+    let mut shaper = Tanh::new();
+    assert_no_alloc(|| {
+        for i in 0..FRAMES {
+            let target = if i < FRAMES / 2 { 300.0 } else { 40.0 };
+            let how = if i % 3 == 0 { Move::Fade } else { Move::Glide(0.1) };
+            heads.tick(target, how);
+            wobble.tick();
+            shaper.tick(soft_limit(falling_peaks(i) * 3.0));
+        }
+        heads.settle(10.0);
+        wobble.reset();
+        shaper.reset();
     });
 }
 

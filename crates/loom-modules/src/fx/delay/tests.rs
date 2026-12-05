@@ -29,17 +29,21 @@ fn read<'a>(displays: &'a [f32], params: &'a [f32]) -> PanelRead<'a> {
     }
 }
 
-/// A Delay with `changes` set, run for `frames` at `tempo`, and its two
-/// display values after.
-fn displays_after(changes: &[(usize, f32)], tempo: f64, frames: usize) -> [f32; 2] {
+/// A Delay with `changes` set, and reset, at [`RATE`].
+fn delay_with(changes: &[(usize, f32)], max_block: usize) -> Delay {
     let mut delay = Delay::new(&ModuleConfig {
         sample_rate: RATE,
-        max_block: frames,
+        max_block,
     });
     for (index, value) in params(changes).into_iter().enumerate() {
         delay.set_param(index, value);
     }
     delay.reset();
+    delay
+}
+
+/// Runs a Delay on `frames` of silence at `tempo`.
+fn run(delay: &mut Delay, tempo: f64, frames: usize) {
     let settings = TransportSettings {
         tempo,
         time_signature: TimeSignature::FOUR_FOUR,
@@ -48,7 +52,7 @@ fn displays_after(changes: &[(usize, f32)], tempo: f64, frames: usize) -> [f32; 
     let silence = vec![0.0; frames];
     let mut out = vec![0.0; frames];
     run_with_transport(
-        &mut delay,
+        delay,
         RATE,
         TransportInfo::new(RATE, settings, 0.0),
         &[&silence],
@@ -56,9 +60,49 @@ fn displays_after(changes: &[(usize, f32)], tempo: f64, frames: usize) -> [f32; 
         &mut [&mut out],
         &[],
     );
+}
+
+/// A Delay with `changes` set, run for `frames` at `tempo`, and its two
+/// display values after.
+fn displays_after(changes: &[(usize, f32)], tempo: f64, frames: usize) -> [f32; 2] {
+    let mut delay = delay_with(changes, frames);
+    run(&mut delay, tempo, frames);
     let mut values = [0.0; 2];
     delay.displays(&mut values);
     values
+}
+
+/// Tape at 100% wobble: from the first frame after a reset, the wobble's
+/// amount stays within rule 20's depth for the time, so the read is never
+/// closer than 2 samples and never past the buffer, at 1 ms, 3 ms, and 8 s.
+#[test]
+fn tapes_read_stays_inside_its_floor_and_the_buffer() {
+    let rate = f64::from(RATE);
+    let most = (MOST_SECONDS + HEADROOM_SECONDS) * rate;
+    for seconds in [0.001_f32, 0.003, 8.0] {
+        let mut delay = delay_with(
+            &[(Delay::MODE, 1.0), (Delay::WOBBLE, 100.0), (Delay::TIME, seconds)],
+            64,
+        );
+        let depth = (f64::from(seconds) / WOBBLE_FULL_SECONDS).min(1.0);
+        // Frame by frame at first, then in blocks, past the 250 ms glide.
+        for step in 0..(480 + 400) {
+            run(&mut delay, 120.0, if step < 480 { 1 } else { 64 });
+            let amount = f64::from(delay.wobble_amount.current());
+            assert!(
+                amount <= depth + 1e-6,
+                "{seconds} s, step {step}: amount {amount}, depth {depth}"
+            );
+            let reach = amount * echo::WOBBLE_MOST * rate;
+            let head = delay.sides[0].heads.delay();
+            assert!(
+                head - reach >= 2.0,
+                "{seconds} s, step {step}: read {} samples back",
+                head - reach
+            );
+            assert!(head + reach <= most, "{seconds} s, step {step}: read past the buffer");
+        }
+    }
 }
 
 /// Times read as whole milliseconds from 10 ms, one decimal below, and
@@ -127,13 +171,13 @@ fn the_spoken_line_says_what_the_echoes_do() {
     ]);
     assert_eq!(
         spoken_line(&read(&[0.375, 0.0], &tape)),
-        "Delay, Tape. 375 ms, a dotted eighth. Feedback 50%, 10 repeats above minus 60 dB."
+        "Delay, Tape. 375 ms, a dotted eighth. Feedback 50%, 10 echoes above minus 60 dB."
     );
     // In Seconds, a time on a note at the tempo is named too.
     let seconds = params(&[(Delay::FEEDBACK, 0.0)]);
     assert_eq!(
         spoken_line(&read(&[0.375, 0.0], &seconds)),
-        "Delay, Clean. 375 ms, a dotted eighth. Feedback 0%, no repeats."
+        "Delay, Clean. 375 ms, a dotted eighth. Feedback 0%, 1 echo."
     );
     let held = params(&[
         (Delay::TIME_MODE, 1.0),
@@ -149,12 +193,15 @@ fn the_spoken_line_says_what_the_echoes_do() {
     assert!(spoken_line(&read(&[0.3, 0.0], &fading)).ends_with("Feedback 100%, repeats fade slowly."));
     let dark = params(&[(Delay::FEEDBACK, 100.0), (Delay::TONE, -0.2)]);
     assert!(spoken_line(&read(&[0.3, 0.0], &dark)).ends_with("repeats fade slowly."));
-    // At 10%, the repeats are 0, -20, and -40 dB; the fourth is at -60 dB,
+    // At 10%, the echoes are at 0, -20, and -40 dB; the fourth is at -60 dB,
     // not above it.
     let tenth = params(&[(Delay::FEEDBACK, 10.0)]);
-    assert!(spoken_line(&read(&[0.3, 0.0], &tenth)).ends_with("Feedback 10%, 3 repeats above minus 60 dB."));
-    let one = params(&[(Delay::FEEDBACK, 0.05)]);
-    assert!(spoken_line(&read(&[0.3, 0.0], &one)).ends_with("1 repeat above minus 60 dB."));
+    assert!(spoken_line(&read(&[0.3, 0.0], &tenth)).ends_with("Feedback 10%, 3 echoes above minus 60 dB."));
+    // The ends follow the percent said: 0.05% is said as 0%, and 99.6% as 100%.
+    let tiny = params(&[(Delay::FEEDBACK, 0.05)]);
+    assert!(spoken_line(&read(&[0.3, 0.0], &tiny)).ends_with("Feedback 0%, 1 echo."));
+    let nearly = params(&[(Delay::MODE, 1.0), (Delay::FEEDBACK, 99.6)]);
+    assert!(spoken_line(&read(&[0.3, 0.0], &nearly)).ends_with("Feedback 100%, repeats fade slowly."));
 }
 
 /// In Notes at 20 BPM, "1 bar" is 12 s, so it is held at 8 s with `held` 1;

@@ -440,7 +440,8 @@ fn tone() -> ParamSpec {
 }
 
 /// A centred value reads as its side's word and the share of the way to
-/// that end, and 0 as the centre (delay-effect.md, rule 18).
+/// that end, at least 1%, and only exactly 0 as the centre
+/// (delay-effect.md, rule 18).
 #[test]
 fn centred_words_follow_the_value() {
     let spec = tone();
@@ -449,8 +450,11 @@ fn centred_words_follow_the_value() {
     assert_eq!(spec.value_text(0.4), "Thin 40%");
     assert_eq!(spec.value_text(-1.0), "Dark 100%");
     assert_eq!(spec.value_text(1.0), "Thin 100%");
-    // A share that rounds to 0% reads as the centre, never "Dark 0%".
-    assert_eq!(spec.value_text(-0.004), "Flat");
+    // Only exactly 0 is the centre: a share that rounds to 0% reads 1%,
+    // never "Flat" or "Dark 0%", since the module treats it as a turn.
+    assert_eq!(spec.value_text(-0.004), "Dark 1%");
+    assert_eq!(spec.value_text(0.004), "Thin 1%");
+    assert_eq!(spec.value_text(-0.0), "Flat");
     assert_eq!(spec.default_text(), "Flat");
     assert_eq!(spec.range_text(), "Dark 100% to Thin 100%");
 }

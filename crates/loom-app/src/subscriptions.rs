@@ -18,22 +18,62 @@ type Wanted = (
     bool,
 );
 
+/// The display values a module's own texts read, under [`lights::TEXTS`]:
+/// every level value, compared as a readout is, exactly, at most every
+/// 100 ms. None for a module with no text of its own. A trigger reads 0 in
+/// them, because reading one takes it.
+fn text_lights(id: u32, d: &loom_core::ModuleDescriptor) -> Vec<Wanted> {
+    if !lights::forms_text(d) {
+        return Vec::new();
+    }
+    d.displays
+        .iter()
+        .enumerate()
+        .take(loom_core::MAX_DISPLAYS)
+        .filter(|(_, spec)| spec.kind == loom_core::DisplayKind::Level)
+        .map(|(index, spec)| {
+            (
+                (id, lights::TEXTS, index),
+                (ModuleId(id), index),
+                None,
+                Some(spec.range),
+                false,
+            )
+        })
+        .collect()
+}
+
 /// The lights, readouts, and meters on display values on the surface of the
 /// sub-patch tile `tile`, each reading the inner module's value
 /// (`docs/design/panels.md`, Exposed controls in a sub-patch).
+/// A readout there with its own text reads the inner module's display
+/// values, as on its own tile.
 fn surface_lights(graph: &loom_core::Graph, hierarchy: &loom_patch::Hierarchy, tile: u32) -> Vec<Wanted> {
     crate::surface::tile_displays(graph, hierarchy, &[tile])
-        .filter_map(|display| {
-            let (value, _) = display.value()?;
+        .flat_map(|display| {
+            let Some((value, _)) = display.value() else {
+                return Vec::new();
+            };
             let d = display.node.descriptor;
             let (tile, widget) = display.key;
-            Some((
+            let own_text = matches!(
+                display.widget.kind,
+                loom_core::WidgetKind::Readout { text: Some(_), .. }
+            );
+            let texts = if own_text {
+                text_lights(display.module.0, d)
+            } else {
+                Vec::new()
+            };
+            std::iter::once((
                 (tile, widget, 0),
                 (display.module, value),
                 lights::range(d, &display.widget),
                 lights::readout(d, &display.widget),
                 false,
             ))
+            .chain(texts)
+            .collect()
         })
         .collect()
 }
@@ -45,7 +85,7 @@ impl App {
         let graph = self.session.controller.graph();
         let hierarchy = &self.session.hierarchy;
         let reduced = self.motion_reduced();
-        let lights: Vec<lights::Entry> = self
+        let mut lights: Vec<lights::Entry> = self
             .visible_owners()
             .into_iter()
             .flat_map(|id| {
@@ -92,8 +132,17 @@ impl App {
                         .into_iter()
                         .collect()
                 });
-                lights.collect()
+                lights.chain(text_lights(id, d)).collect()
             })
+            // A spoken line is for the accessibility tree and the outline,
+            // not the screen, so a module with one has its text values
+            // watched wherever its tile is (canvas-accessibility.md, rule 19).
+            .chain(
+                graph
+                    .nodes()
+                    .filter(|(_, node)| node.descriptor.panel.spoken.is_some())
+                    .flat_map(|(id, node)| text_lights(id.0, node.descriptor)),
+            )
             .filter_map(|(light, (module, display), range, readout, face)| {
                 let source = self.session.controller.display_source(module, display)?;
                 Some(lights::Entry {
@@ -106,6 +155,10 @@ impl App {
                 })
             })
             .collect();
+        // A module's text values are wanted once, however many of its
+        // readouts show on screen.
+        let mut seen = std::collections::BTreeSet::new();
+        lights.retain(|entry| seen.insert(entry.light));
         (!lights.is_empty()).then(|| lights::OnScreen {
             reader: self.session.controller.display_reader(),
             lights,

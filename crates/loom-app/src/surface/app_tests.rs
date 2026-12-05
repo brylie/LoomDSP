@@ -292,6 +292,26 @@ fn a_surface_readout_shows_the_inner_number() {
     assert!(!inside.text.is_empty());
 }
 
+/// A readout on a surface keeps the module's own text: the Delay's echo
+/// time reads as on its own tile, from the same display values
+/// (panel-widgets.md, Readout).
+#[test]
+fn a_surface_readout_keeps_its_own_text() {
+    let text = KIT
+        .replace("loom.display.meter@1", "loom.fx.delay@1")
+        .replace("PatchCable(from: (1, \"out\"), to: (3, \"in\")),", "")
+        .replace(
+            "output: \"out\"),\n                Exposed(name: \"Attack\"",
+            "display: \"time_now\"),\n                Exposed(name: \"Attack\"",
+        );
+    let mut app = app_of(&text);
+    app.run_engine(4_800);
+    let kit = at(&app, &[1]);
+    let outside = shown(&app, kit, "Meter");
+    assert_eq!(outside.text, "375 ms");
+    assert_eq!(outside.position, 0.375);
+}
+
 /// Displays through two levels, and in a stack, show the innermost module's
 /// value; a stack shows its copy 0.
 #[test]

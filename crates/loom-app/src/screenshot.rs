@@ -354,6 +354,7 @@ pub fn run(args: &crate::Args, path: &Path) -> Result<(), String> {
         &loaded.controller,
         &loaded.hierarchy,
         &BTreeMap::new(),
+        &crate::scene::TextValues::new(),
         &crate::clip::ClipHolds::default(),
         shown.dragging,
         None,

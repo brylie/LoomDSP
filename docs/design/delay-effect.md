@@ -70,7 +70,7 @@ A shown condition names one choice parameter, as ADR-0030 allows. Hidden control
 
 For each side, every frame:
 
-1. **Loop input.** `spread` moves the loop's input from each side alone toward the mono sum entering the left side ([Spread](#spread-and-ping-pong)).
+1. **Loop input.** Each side's input passes a DC blocker (rule 14), then `spread` moves the loop's input from each side alone toward the mono sum entering the left side ([Spread](#spread-and-ping-pong)). The dry path is not blocked.
 2. **Write.** The loop input plus `feedback` times the crossed repeat goes through the mode's colour stage, then Tone, then the soft limit, and is written to the buffer.
 3. **Read.** The main head reads the buffer `time` ago with the 4-point Catmull-Rom read of [delay](delay.md). Reverse reads with two heads that run backward (rule 22). Shimmer passes the main head's read through the pitch shifter (rule 23).
 4. **Out.** `out = output × (cos(θ) × in + sin(θ) × wet)`, with θ = mix × π/2, where `wet` is the read (the sum of the taps, rule 26).
@@ -96,7 +96,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 ### Time changes
 
 9. **The target is a whole number of samples.** The time after notes, the tempo, and the limits is rounded to the nearest sample. Every head moves toward that target by the mode's rule: Glide, Fade, or a window (rules 10 and 11). *Why:* a head that comes to rest on a whole sample reads the buffer exactly, so Clean's repeats are exact copies (rule 14).
-10. **Tape and Analog glide.** The head's delay in samples follows the target through a one-pole smoother with a time constant of 250 ms in Tape and 100 ms in Analog, and snaps to the target when it is within 0.001 samples. The pitch bends while it moves. *Why:* a tape slowing down and a clocked chain with a new clock both bend the pitch ([Raffel and Smith 2010, section 4.1](#sources)). The tape's longer time is its inertia. Reverse takes a new time at its next half window (rule 22).
+10. **Tape and Analog glide.** The head's delay in samples follows the target through a one-pole smoother with a time constant of 250 ms in Tape and 100 ms in Analog, and snaps to the target when it is within 0.001 samples. The pitch bends while it moves. **A step is at most 0.5 samples per sample**, so the pitch stays between 0.5 and 1.5 times and the read never runs backward through the buffer. So a long jump glides for a long time: 1 ms to 8 s takes about 16 s. Fade is the way to jump (rule 11). *Why:* a one-pole step is a share of the distance, so across seconds it would move the read faster than the write, and the echo would play backward. *Why:* a tape slowing down and a clocked chain with a new clock both bend the pitch ([Raffel and Smith 2010, section 4.1](#sources)). The tape's longer time is its inertia. Reverse takes a new time at its next half window (rule 22).
 11. **Clean and Diffuse offer `change`: Fade or Glide, Fade by default. Shimmer always fades.**
     - **Glide:** as rule 10, with a time constant of 100 ms, so the pitch bends.
     - **Fade:** when no fade runs and the head is not on the target, a fade starts: the target differs by 1 sample or more, or the head sits between samples after a glide or after Tape's mode. So a head at rest in Fade always sits on a whole sample. A second head starts at the target, and the two crossfade with a raised cosine over `N = round(30 ms × f_s)` samples. The old head's level is `(1 + cos(π n / N)) / 2` at frame n of the fade, and the new head's is 1 minus that. While a fade runs, a new target waits until it ends. A moving time is therefore followed in steps of 30 ms. Glide follows it smoothly.
@@ -107,17 +107,20 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 
 ### Feedback and safety
 
-14. **Feedback is 0 to 100%. At 100%, Clean and Diffuse with Tone at 0 hold their repeats while every value stays below the soft limit's knee** (0.5, rule 15), with Spread at 0 or 100%. Between those, the difference between the sides fades (rule 27). There is no setting above 100%. Clean's settled head reads whole samples, and Diffuse's all-passes keep every frequency's level, so neither loop loses anything. Diffuse's all-passes keep the level but not the peaks: one section's impulse response sums to `1 + 2g` in size, 1.84 at the default diffusion, so a loud burst can rise past the knee in the loop and lose a little on each pass there. Every other mode, and Clean or Diffuse with Tone not 0, loses a little on each pass, so its repeats fade at 100%: Tape and Analog through their filters, Reverse and Shimmer through their crossfaded heads and Shimmer's low-pass. A head that is gliding reads between samples and loses a little treble while it moves.
-15. **A soft limit sits on every write.** It is exactly linear up to 0.5 (-6 dBFS). Above that it bends smoothly toward 1 and never passes it: `y = sign(x) × (0.5 + 0.5 × tanh((|x| - 0.5) / 0.5))`. Its slope is 1 at 0.5, so the bend has no corner. *Why:* Clean repeats stay exact at normal levels, while a loop at 100% with a loud input can never run away.
-16. **A non-finite sample is written as 0**, as in the Delay Line, and the feedback product is flushed to 0 below 10⁻²⁰ ([delay, rules 4 and 9](delay.md#rules)). *Why:* a bad sample must not circulate, and a fading tail must not end in denormals.
-17. **The output is bounded.** Every buffer sample is at most 1 in size (rule 15). A 4-point read can rise above its points by up to 1.25 times (the sum of the sizes of its weights, which is largest halfway between samples). The taps' levels sum to at most 2.5 (rule 26). So `|wet| ≤ 3.125`, and `|out| ≤ G × (|in| × cos(θ) + 3.125 × sin(θ))`, where G is `output` as a gain. By mode, the largest wet value is:
+14. **Feedback is 0 to 100%. At 100%, Clean and Diffuse with Tone at 0 hold their repeats while every value stays below 0 dBFS, the soft limit's knee** (rule 15), with Spread at 0 or 100%. Between those, the difference between the sides fades (rule 27). There is no setting above 100%. Clean's settled head reads whole samples, and Diffuse's all-passes keep every frequency's level, so neither loop loses anything. Diffuse's all-passes keep the level but not the peaks: one section's impulse response sums to `1 + 2g` in size, 1.84 at the default diffusion, so a loud burst can rise past the knee in the loop and lose a little on each pass there. Every other mode, and Clean or Diffuse with Tone not 0, loses a little on each pass, so its repeats fade at 100%: Tape and Analog through their filters, Reverse and Shimmer through their crossfaded heads and Shimmer's low-pass. A head that is gliding reads between samples and loses a little treble while it moves.
+    - **The loop's input is AC-coupled.** Each side's input passes a DC blocker, the output safety's one-pole high-pass at 5 Hz ([output safety](output-safety.md)), before Spread and the write. The dry path is not blocked. Clean's echoes are exact copies of the blocked input, not of the input itself. *Why:* the loop adds what it gets on every pass, so an offset grows by `1 / (1 - feedback)`: tenfold at 90%. A pulse wave at 10% width has an offset of 80% of its peak, and at 90% feedback its echoes would climb past the knee and be bent. A sound has no use for its offset in an echo.
+15. **A soft limit sits on every write.** It is exactly linear up to 1 (0 dBFS). Above that it bends smoothly toward 2 and never passes it: `y = sign(x) × (1 + tanh(|x| - 1))`. Its slope is 1 at 1, so the bend has no corner. *Why:* Clean repeats stay exact at every level a signal is meant to have, while a loop at 100% with a loud input can never run away.
+16. **A non-finite sample is written as 0**, by the soft limit itself, as in the Delay Line, and the feedback product is flushed to 0 below 10⁻²⁰ ([delay, rules 4 and 9](delay.md#rules)). *Why:* a bad sample must not circulate, and a fading tail must not end in denormals.
+17. **The output is bounded.** Every buffer sample is at most 2 in size (rule 15). A 4-point read can rise above its points by up to 1.25 times (the sum of the sizes of its weights, which is largest halfway between samples). The taps' levels sum to at most 2.5 (rule 26). So `|wet| ≤ 6.25`, and `|out| ≤ G × (|in| × cos(θ) + 6.25 × sin(θ))`, where G is `output` as a gain. By mode, the largest wet value is:
 
     | Mode | Largest wet | Why |
     |---|---|---|
-    | Clean, Diffuse in Fade | 2.5 | heads on whole samples, 4 taps |
-    | Clean, Diffuse in Glide, Tape, Analog | 3.125 | reads between samples, 4 taps |
-    | Reverse | 1.25 | two heads whose levels sum to 1, one tap |
-    | Shimmer | 1.25 | the main head reads whole samples, the shifter's two heads sum to 1, one tap |
+    | Clean, Diffuse in Fade | 5 | heads on whole samples, 4 taps |
+    | Clean, Diffuse in Glide, Tape, Analog | 6.25 | reads between samples, 4 taps |
+    | Reverse | 2.5 | two heads whose levels sum to 1, one tap |
+    | Shimmer | 2.5 | the main head reads whole samples, the shifter's two heads sum to 1, one tap |
+
+    These bounds are reached only by a loop pushed past 0 dBFS. The engine's output safety then limits what reaches the speakers ([output safety](output-safety.md)).
 
 ### Tone
 
@@ -130,26 +133,27 @@ The colour stage sits on the write, so the first echo is already coloured, each 
       - **the pointer:** a double-click resets the knob to Flat, as on every one-number control ([panel widgets, shared rules](panel-widgets.md#shared-rules));
       - **the keyboard:** with the knob focused, typing 0 opens its value field holding 0, and Enter sets Flat ([panel widgets, typing a value](panel-widgets.md#typing-a-value)). The project has no separate reset key for a control; this is its keyboard path to a value.
     - A control that comes to rest at the middle's place also gives exactly 0, as every default does ([ui-layer, section 7, rule 5](ui-layer.md#7-the-accessibility-tree)).
-    - **Value text** reads "Dark 40%" at -0.4, "Flat" at 0, and "Thin 40%" at 0.4, the share of the way to each end. A typed number still works: -0.4 gives Dark 40%. This is a new value-text option in `loom-core`, a pair of words for a value that has a centre, added in B2 and used by the help pages too.
+    - **Value text** reads "Dark 40%" at -0.4, "Flat" at 0, and "Thin 40%" at 0.4, the share of the way to each end. Only exactly 0 reads "Flat". Any other value reads at least 1%, so -0.004 reads "Dark 1%", because the filter already blends in (above) and the repeats no longer hold at 100%. A typed number still works: -0.4 gives Dark 40%. It is a value-text option in `loom-core`, a pair of words for a value that has a centre, and the help pages use it too.
 
 ### Diffuse
 
 19. **Diffuse puts a chain of four Schroeder all-passes in its colour stage.**
     - Their lengths are 1.9, 2.9, 4.3, and 6.1 ms, each rounded to the nearest prime number of samples. The primes differ, so the lengths are mutually prime.
     - Their gain is 0.7 × diffusion.
-    - The read is shortened by the chain's length, so the echo still comes at `time`.
+    - The read is shortened by the chain's length, so the echo is centred on `time`: the chain smears it around that time, and its direct part, the all-passes' first output, arrives early by the chain's length.
     - The right side's lengths are 7% longer, rounded to their own primes, so the two sides decorrelate. Both sides share one time, so **the shortest time in Diffuse is the right chain's length plus 2 samples, about 16 ms, times the number of taps**: tap 1 must still read at least 2 samples behind the write. At 48 kHz that is 16.3 ms with one tap and 65 ms with four.
     - *Why:* each pass smears every repeat once more, so the echoes turn into a wash. Schroeder sections are flat in level ([JOS, Schroeder all-pass sections](#sources)). JOS calls 0.7 a typical gain. Dattorro (1997, Part 1, section 1.3.1) finds the best diffusion nearer 0.5 than 1, and gains near 1 buzz, so 0.7 is the top.
 
 ### Tape
 
 20. **Tape puts a saturation and a loss filter in its colour stage, and moves the read head with a wobble.**
-    - **Saturation:** `tanh`, at unity gain for small signals, before the soft limit.
-    - **Loss:** a 12 dB/octave low-pass at 6 kHz (Q 0.5) and a 6 dB/octave high-pass at 40 Hz. *Why:* playback loses high frequencies more as they rise, and faster at a lower tape speed (Chowdhury 2019, eq. 13). The paper's full loss model is far darker than an echo wants, because a real machine corrects part of it with playback equalisation. So the spec fixes a filter that follows its trend, tuned by listening.
+    - **Saturation:** `tanh`, at unity gain for small signals, before the soft limit, with first-order antiderivative anti-aliasing. Each output is `(F(x_n) - F(x_(n-1))) / (x_n - x_(n-1))` with `F(x) = ln cosh(x)`, the integral of `tanh`, and `tanh((x_n + x_(n-1)) / 2)` when the two inputs are within 10⁻⁵ of each other (Parker et al. 2016, eq. 9, eq. 10, and eq. 20). `ln cosh` is computed as `|x| + ln(1 + e^(-2|x|)) - ln 2`, so it never overflows. At low levels the stage is the average of two samples (section 4 of the paper): a delay of half a sample on each pass, which the time does not correct, and a treble loss that the loss filter counts as its own (below). *Why:* `tanh` makes harmonics with no upper limit, and those above half the sample rate fold back as tones that are not in the music. The anti-aliased form folds back far less at the cost of one more `ln` and `exp` a sample.
+    - **Loss:** a 12 dB/octave low-pass at 6 kHz and a 6 dB/octave high-pass at 40 Hz. **The saturation's two-sample average is part of the loss.** It passes `cos(π f / f_s)` at f: at 48 kHz, -0.69 dB at 6 kHz, -2 dB at 10 kHz, and -6 dB at 16 kHz. So the low-pass's Q is `0.5 / cos(π × 6 kHz / f_s)`, 0.541 at 48 kHz, and the two together are 6 dB down at 6 kHz on each pass at every rate, as a Q of 0.5 alone would be. Above 6 kHz they fall a little faster than the low-pass alone. *Why:* playback loses high frequencies more as they rise, and faster at a lower tape speed (Chowdhury 2019, eq. 13). The paper's full loss model is far darker than an echo wants, because a real machine corrects part of it with playback equalisation. So the spec fixes a filter that follows its trend, tuned by listening.
     - **Wobble moves the read, never the time.** The head's delay is the glided delay plus `wobble × depth × (wow + flutter)`, where:
       - **Wow** is `1.5 ms × sin(2π × 0.4 Hz × t)` plus `1.5 ms × r(t)`. r(t) is a seeded random value in [-1, 1], drawn once a second and joined to the next by a raised cosine, `r_k + (r_(k+1) - r_k) × (1 - cos(π u)) / 2` for u from 0 to 1 over the second.
       - **Flutter** is `0.05 ms × sin(2π × 6 Hz × t)`.
       - **depth** is `min(1, T / 30 ms)` for the glided time T, so the wobble never reaches the 2-sample floor at short times.
+      - **The amount glides** to `wobble × depth` over 250 ms, so turning Wobble or entering Tape does not step the pitch. When the heads settle at once (a load, a reset, a mode change into Tape), the amount starts at `wobble × depth` for the time they settle on. At every frame the amount used is at most `depth`, so a time that shortens while the amount glides still never reaches the floor.
       - The offset is at most 3.05 ms. Its pitch change, the offset's slope, is at most 0.38% from the wow's sine, 0.47% from r(t), and 0.19% from the flutter: about 1% at 100% wobble.
       - The read is clamped between 2 samples and 8 s plus 4 ms, inside the buffer's headroom (rule 7).
     - *Why:* small changes in a motor's speed make the pitch drift, and a delay line moved in time models them (Chowdhury 2019, section 4.4). A bounded offset is used, not a speed that drifts, because a drifting speed adds up to a random walk with no bound. The depth is set for character, well beyond a tape machine in good order.
@@ -215,7 +219,8 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 ### Mode changes, seeds, and state
 
 28. **A mode change keeps the buffer.**
-    - The incoming colour stage is reset first, then crossfaded with the outgoing one over 30 ms with a raised cosine. The repeats already in the buffer take the new colour on their next pass.
+    - The incoming colour stage is reset first, then crossfaded with the outgoing one over 30 ms with a raised cosine. Each stage is fed its share of the input, not the whole of it, and its output is summed: so a stage that starts from rest meets a signal that rises from 0 with its level, and a stage with memory, such as Diffuse's all-passes, does not step. The repeats already in the buffer take the new colour on their next pass.
+    - **A second change within the 30 ms goes on from the level now.** A change back to the mode being left runs the same blend back, with no step and no reset. A change to a third mode keeps the stage with the larger share, and the new mode, reset, takes the other's place at the same level.
     - A change in where the head reads, such as Diffuse's shorter read or Shimmer's 30 ms, is a Fade (rule 11).
     - Moving into or out of Reverse or Shimmer crossfades the old read path with the new one over 30 ms.
     - *Why:* the echo keeps playing through a change, as a performer expects.
@@ -231,7 +236,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 - **Second knob row:** Taps (Clean, Tape, Diffuse, Analog), Spread, Mix, Output.
 - **Rows close up.** A hidden control's row closes up and is centred again (ADR-0030). Each row holds at most four controls, and at least two in every mode and time mode (Mode and Time mode; Feedback and Tone; Spread, Mix, and Output), so no row ever empties. The tile is as wide as four controls, and its height is the same in every mode.
 - **The shape preview** is the existing `Widget::shape`. It draws the repeats as a decaying row of peaks for the time, the feedback, and the taps. It is decoration only, and it is hidden from the accessibility tree.
-- **The readout** is a `Readout` of width 12 whose text the module forms from the display values and the parameters, a new optional text function on the widget, added in B2 as `Shape` has its sampler.
+- **The readout** is a `Readout` of width 12 whose text the module forms from the display values and the parameters, an optional text function on the widget, as `Shape` has its sampler. The `time_now` display's label is "Echo time", so the readout and the Time knob differ by name in the accessibility tree. A readout exposed on a sub-patch's surface keeps this text.
   - Seconds: "375 ms". Notes: "1/8 dotted, 375 ms".
   - A time is whole milliseconds from 10 ms ("16 ms"), one decimal below ("1.4 ms"), and seconds with up to two decimals from 1 s ("1.5 s", "8 s"). The spoken line says it the same way.
   - Held: "held at 8 s", or "1 bar, held at 8 s" in Notes. The figure is the `time_now` display value, so it is the real limit: 8 s, 4 s in Reverse, or the floor in Diffuse and Shimmer, such as "held at 16 ms".
@@ -243,34 +248,39 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 
 - **Draws:** stems along a time axis in ms and in beats. The first stem is at the time, and faded stems follow for the repeats, each at its level from feedback. With taps, the stems inside each repeat show too. Stems are drawn in the audio role's colour. Reverse and Shimmer draw only the first stem, because their repeats are not copies at fixed levels.
 - **Handles:** the first stem moves along x (twin: Time, or Note in Notes mode, where it steps through the notes). The second stem moves along y (twin: Feedback). A focused handle moves as an arrow on its twin does, and Shift is finer ([module faces, rule 1](module-faces.md#rules)).
-- **Spoken line, written first:** "Delay, Tape. 375 ms, a dotted eighth. Feedback 50%, 10 repeats above minus 60 dB."
+- **Spoken line, written first:** "Delay, Tape. 375 ms, a dotted eighth. Feedback 50%, 10 echoes above minus 60 dB."
   - The name is the module, the face, and the mode.
   - The time is said as the readout shows it, with "held at" when it is held: "Delay, Clean. Held at 8 s, 1 bar."
   - With more than one tap, the count follows the time: "375 ms, 4 taps."
-  - The repeats are those whose level from feedback alone is above -60 dB: `ceil(log(0.001) / log(feedback))`, at least 1. A repeat exactly at -60 dB is not above it, so at 10% the count is 3. Feedback is said in percent.
-  - At 0% the line says "Feedback 0%, no repeats."
+  - The echoes are counted from the first, which is at full level, and are those whose level from feedback alone is above -60 dB: `ceil(log(0.001) / log(feedback))`, at least 1. An echo exactly at -60 dB is not above it, so at 10% the count is 3: the first echo, one at -20 dB, and one at -40 dB. Feedback is said in percent.
+  - At 0% the line says "Feedback 0%, 1 echo." The percent said is rounded first, and the words follow it, so a feedback that reads 0% always says 1 echo.
   - At 100% it says "repeats hold" in Clean and Diffuse with Tone flat, and "repeats fade slowly" in the other modes.
   - Reverse and Shimmer say no count: "Delay, Shimmer, octave up. 375 ms. Feedback 50%."
   - In Seconds the note name is given only when the time is within 1% of a note at the tempo.
-  - The line is read on focus and on change.
+  - The line is read on focus and on change. It reads the display values from the same reading as the readout, so the two always agree, and it changes as a live value does, at most every 250 ms ([ui-layer, section 7](ui-layer.md#7-the-accessibility-tree)).
+  - A Delay in a slot says its line on the slot's tile, which draws its panel.
 - **Reduced motion:** nothing moves. There is no playhead, so nothing changes.
 - **Tokens:** the audio role colour, the existing face dim for the faded stems, and orange handles. No new token is expected. If one is needed, the face's pull request names it, with its kind and the 3:1 floor.
 
 ## Acceptance criteria
 
 - [x] Registers as `loom.fx.delay` in `ALL`, passes `panels_follow_the_spec`, `parameters_in_hz_and_seconds_are_logarithmic`, and the named-choice test, and builds for `wasm32-unknown-unknown`. (test)
-- [x] Clean, feedback 0, mix 1, a time of a whole number of samples: an impulse of 0.5, the soft limit's knee, comes out once, at exactly the time in samples, with value 0.5. A louder impulse comes out bent by the soft limit (rule 15). (unit test)
-- [x] Clean, feedback 50%, Tone 0, spread 0, a whole-sample time, input below -6 dBFS: each repeat is exactly 0.5 times the last. (unit test)
-- [x] Feedback 100%, Tone 0, Spread 0, whole-sample time: in Clean a burst at -7 dBFS, and in Diffuse a 10 ms burst at -40 dBFS, still has its level after 60 s, within 0.1 dB, and no buffer value passes 0.5. (unit test)
-- [ ] Feedback 100%, full-scale stereo noise for 60 s, every mode, 4 taps where shown, output +24 dB: every output sample is finite and within rule 17's bound for its mode, and no buffer sample is above 1 in size. (unit test)
-- [x] Feedback below 100%, every mode: after the input stops, the tail falls 60 dB within the time feedback alone predicts, plus 1 s. (unit test)
+- [x] Clean, feedback 0, mix 1, a time of a whole number of samples: an impulse of 1, the soft limit's knee, comes out once, at exactly the time in samples, with value 1 after the loop's DC blocker: every sample of the echo equals the blocked impulse (rule 14). An impulse of 1.5 comes out as the soft limit of the blocked one (rule 15). (unit test)
+- [x] Clean, feedback 50%, Tone 0, spread 0, a whole-sample time, input below 0 dBFS: each output sample is exactly the blocked input one time ago plus 0.5 times the output one time ago. (unit test)
+- [x] Feedback 100%, Tone 0, Spread 0, whole-sample time: in Clean a burst at -7 dBFS, and in Diffuse a 10 ms burst at -40 dBFS, still has its level after 60 s, within 0.1 dB, and no buffer value passes 1. (unit test)
+- [ ] Feedback 100%, full-scale stereo noise for 60 s, every mode, 4 taps where shown, output +24 dB: every output sample is finite and within rule 17's bound for its mode, and no buffer sample is above 2 in size. (unit test)
+- [x] Feedback below 100%, every mode: after the input stops, the tail falls 60 dB within the time feedback alone predicts, plus 1 s, and not much faster: the energy after four echoes is still at least 0.65 of what feedback alone predicts in Tape, and 0.95 in Clean and Diffuse. (unit test)
 - [ ] Notes mode: at 120 BPM, "1/8 dotted" is 0.375 s, and at 20 BPM "1 bar" is held at 8 s with `held` 1. Diffuse with 4 taps and time 10 ms holds at four times its floor with `held` 1. (unit test)
-- [x] Fade: a target 1 sample or more away starts a 30 ms raised-cosine crossfade, and a closer one does not. With the buffer holding a sine of peak A, no wet step is larger than the sine's largest step plus `2A × sin(π / (2N))`, at 44.1 and 48 kHz. Glide: the delay follows a one-pole smoother of 100 ms, or 250 ms in Tape. (unit test)
-- [x] Tape: at 100% wobble, the read's offset is never more than 3.05 ms, its slope never more than 1.1%, and the read never closer than 2 samples, at times from 1 ms to 8 s. (unit test)
+- [x] Fade: a new time starts a 30 ms raised-cosine crossfade whenever the head is not at rest on the target (rule 11), and the echo lands at the new time to the sample. With the buffer holding a sine of peak A, no wet step is larger than the sine's largest step plus `2A × sin(π / (2N))`, at 44.1 and 48 kHz. Glide: on the module, the echo follows a one-pole smoother of 100 ms in Clean, or 250 ms in Tape, and a jump from 375 ms to 8 s never plays backward. (unit test)
+- [x] Tape: at 100% wobble, the read's offset is never more than 3.05 ms, its slope never more than 1.1%, and the read never closer than 2 samples, at times from 1 ms to 8 s. On the module, at 1 ms, 3 ms, and 8 s, the offset stays within `depth × 3.05 ms` from the first frame. (unit test)
 - [x] Spread 100%: an impulse on the left gives repeats on the left, right, left, right, each in one side only and each positive. Spread 50%, Clean: every repeat after the first is the same on both sides. (unit test)
 - [x] Equal-power mix: with uncorrelated dry and wet at equal power, the output power at mix 0.5 is within 0.1 dB of the power at 0 and at 1. (unit test)
-- [x] Mono input: both sides of `out` are equal at spread 0 in Clean. (unit test)
-- [x] Tone's value text is "Dark 40%" at -0.4, "Flat" at 0, and "Thin 40%" at 0.4. The readout reads "1/8 dotted, 375 ms" at 120 BPM in Notes and "held at 8 s" when held. The shape preview is not in the accessibility tree, and the tile's description holds the spoken line after its neighbours. (unit test)
+- [x] Mono input: a mono cable into `in`, through the engine, gives equal sides of `out` at spread 0 in Clean. (unit test)
+- [x] A pulse wave at 10% width and 90% feedback, for 10 s, never reaches the knee: the loop's DC blocker keeps its offset out (rule 14). (unit test)
+- [x] Tone at -1 and +1 filters each pass by the SVF's own magnitude response, within 0.1 dB. Diffuse at 100% diffusion smears an echo over many samples, and at 0% gives one impulse. (unit test)
+- [x] A mode change that comes back, or goes on to a third mode, within 30 ms gives no step in the output, with a loud input running. (unit test)
+- [x] Tape's saturation folds back at least 10 dB less than a plain `tanh` for a full-scale 10 kHz sine at 48 kHz. Tape's loss per pass, the average included, is 6 dB down at 6 kHz, within 0.1 dB, at 44.1 and 48 kHz. (unit test)
+- [x] Tone's value text is "Dark 40%" at -0.4, "Flat" at 0 only, "Dark 1%" at -0.004, and "Thin 40%" at 0.4. The readout reads "1/8 dotted, 375 ms" at 120 BPM in Notes and "held at 8 s" when held, also on a sub-patch's surface. The shape preview is not in the accessibility tree, and the tile's description holds the spoken line after its neighbours, also for a Delay in a slot. The line changes only with a new reading of the display values. (unit test)
 - [x] One reference render per mode in `crates/loom-modules/tests/reference.rs`, identical at block sizes 1, 77, and 512. (test)
 - [x] `tests/no_alloc.rs`: every mode, while the mode, time, time mode, tempo, and every knob change, allocates nothing. (test)
 - [x] `param_glide`, `copy_state_from`, and the normals tests pass for the module. (test)
@@ -295,3 +305,4 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 3. J. Dattorro, "Effect Design, Part 2: Delay-Line Modulation and Chorus", *J. Audio Eng. Soc.*, vol. 45, no. 10, pp. 764-788, Oct. 1997. Section 4.4.3, constant pitch change, with its note on reading backward. Section 6.2.12, the splicer and its raised-cosine crossfade.
 4. C. Raffel and J. Smith, "Practical Modeling of Bucket-Brigade Device Circuits", *Proc. 13th Int. Conf. Digital Audio Effects (DAFx-10)*, Graz, 2010. Sections 2.1 (delay and clock), 2.2 (filters), 3 (compander), 4.1 (a changing clock), and 4.4 (distortion).
 5. J. Chowdhury, "Real-Time Physical Modelling for Analog Tape Machines", *Proc. 22nd Int. Conf. Digital Audio Effects (DAFx-19)*, Birmingham, 2019. Eq. 13 (playback losses), section 3.2 (hysteresis), and section 4.4 (wow and flutter).
+6. J. D. Parker, V. Zavalishin, and E. Le Bivic, "Reducing the Aliasing of Nonlinear Waveshaping Using Continuous-Time Convolution", *Proc. 19th Int. Conf. Digital Audio Effects (DAFx-16)*, Brno, 2016. Eq. 9 (first-order antiderivative anti-aliasing), section 2.3 and eq. 10 (the case of nearly equal inputs), section 4 (its half-sample delay), and section 5.1 with eq. 20 (`tanh` and `ln cosh`).

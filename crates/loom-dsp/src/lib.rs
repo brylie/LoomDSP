@@ -31,6 +31,7 @@ pub mod oscillator;
 pub mod phase;
 pub mod random;
 pub mod resample;
+pub mod shaper;
 pub mod slew;
 pub mod voice;
 pub mod wavetable;

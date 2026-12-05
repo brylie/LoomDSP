@@ -15,29 +15,36 @@
 //! ```
 //! use loom_dsp::echo::soft_limit;
 //!
-//! // Exact below the knee, and never past 1 above it.
-//! assert_eq!(soft_limit(0.25), 0.25);
-//! assert!(soft_limit(40.0) <= 1.0);
+//! // Exact up to the knee, and never past 2 above it.
+//! assert_eq!(soft_limit(0.75), 0.75);
+//! assert!(soft_limit(40.0) <= 2.0);
 //! ```
 
 use crate::random::Rng;
 use core::f64::consts::{PI, TAU};
 
-/// Where the soft limit starts to bend: 0.5, -6 dBFS.
-pub const KNEE: f32 = 0.5;
+/// Where the soft limit starts to bend: 1, 0 dBFS.
+pub const KNEE: f32 = 1.0;
 
-/// Exactly linear up to [`KNEE`], then bends smoothly toward 1 and never
-/// passes it: `sign(x) × (0.5 + 0.5 × tanh((|x| - 0.5) / 0.5))`. Its slope is
-/// 1 at the knee, so the bend has no corner (delay-effect.md, rule 15).
+/// The size the soft limit never passes: 2.
+pub const CEILING: f32 = 2.0;
+
+/// Exactly linear up to [`KNEE`], then bends smoothly toward [`CEILING`] and
+/// never passes it: `sign(x) × (1 + tanh(|x| - 1))`. Its slope is 1 at the
+/// knee, so the bend has no corner. A sample that is not finite comes out as
+/// 0, so it cannot circulate (delay-effect.md, rules 15 and 16).
 #[inline]
 pub fn soft_limit(x: f32) -> f32 {
+    if !x.is_finite() {
+        return 0.0;
+    }
     let size = x.abs();
     if size <= KNEE {
         // A branch, not the formula: the formula is not exact below the knee.
         x
     } else {
-        let bent = KNEE + (1.0 - KNEE) * ((size - KNEE) / (1.0 - KNEE)).tanh();
-        bent.min(1.0).copysign(x)
+        let bent = KNEE + (CEILING - KNEE) * ((size - KNEE) / (CEILING - KNEE)).tanh();
+        bent.min(CEILING).copysign(x)
     }
 }
 
@@ -47,6 +54,11 @@ pub const FADE_SECONDS: f64 = 0.030;
 /// A glide is within this many samples of its target when it snaps there.
 const SNAP: f64 = 0.001;
 
+/// The most a glide moves the delay in one sample: half a sample. So the
+/// read never stops or runs backward, and the pitch stays between 0.5 and
+/// 1.5 times (delay-effect.md, rule 10).
+pub const MOST_GLIDE: f64 = 0.5;
+
 /// How a head moves to a new time.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Move {
@@ -54,7 +66,8 @@ pub enum Move {
     /// raised cosine over [`FADE_SECONDS`].
     Fade,
     /// The head's delay follows the new time through a one-pole smoother,
-    /// with this time constant in seconds. The pitch bends while it moves.
+    /// with this time constant in seconds, moving at most [`MOST_GLIDE`]
+    /// samples per sample. The pitch bends while it moves.
     Glide(f64),
 }
 
@@ -134,8 +147,8 @@ impl Heads {
     ///   waits until then.
     /// - In [`Move::Fade`], a fade starts when the head is not exactly on the
     ///   target: 1 sample or more away, or between samples after a glide.
-    /// - In [`Move::Glide`], the head moves a step toward the target, and
-    ///   snaps to it within 0.001 samples.
+    /// - In [`Move::Glide`], the head moves a one-pole step toward the target,
+    ///   at most [`MOST_GLIDE`] samples, and snaps to it within 0.001 samples.
     #[inline]
     pub fn tick(&mut self, target: f64, how: Move) -> HeadsNow {
         if self.fading.is_none() {
@@ -147,8 +160,8 @@ impl Heads {
                     }
                 }
                 Move::Glide(seconds) => {
-                    let step = 1.0 - (-1.0 / (seconds * self.sample_rate)).exp();
-                    self.old += (target - self.old) * step;
+                    let share = 1.0 - (-1.0 / (seconds * self.sample_rate)).exp();
+                    self.old += ((target - self.old) * share).clamp(-MOST_GLIDE, MOST_GLIDE);
                     if (target - self.old).abs() < SNAP {
                         self.old = target;
                     }

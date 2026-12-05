@@ -229,6 +229,14 @@ pub fn moves(
     move |widget| moved.get(&widget).copied().unwrap_or(Some(widget))
 }
 
+/// The own text of the module's readout bound to `display`, if it has one.
+fn own_readout_text(d: &loom_core::ModuleDescriptor, display: &str) -> Option<loom_core::PanelText> {
+    d.panel.widgets.iter().find_map(|widget| match widget.kind {
+        WidgetKind::Readout { text: Some(text), .. } if widget.bind() == display => Some(text),
+        _ => None,
+    })
+}
+
 /// The display widget `index` of the sub-patch tile `instance` shows `item`
 /// with, or `None` for a control and for a module this build does not have.
 pub fn surface_display<'a>(
@@ -248,7 +256,12 @@ pub fn surface_display<'a>(
     };
     let widget = match hierarchy.shown_kind(graph, instance, item) {
         WidgetKind::Light => Widget::light(0, 0, name),
-        WidgetKind::Readout { width, .. } => Widget::readout(0, 0, width, name),
+        // A readout keeps the module's own text, as on its own tile
+        // (panel-widgets.md, Readout).
+        WidgetKind::Readout { width, .. } => match own_readout_text(d, name) {
+            Some(text) => Widget::readout_text(0, 0, width, name, text),
+            None => Widget::readout(0, 0, width, name),
+        },
         WidgetKind::Meter => Widget::meter(0, 0, name),
         WidgetKind::Scope => Widget::scope(0, 0, name),
         _ => return None,

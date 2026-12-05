@@ -46,7 +46,7 @@ Echoes a sound in time with the music or in seconds, clean, like a tape, or smea
 24 by 14 grid units.
 
 - Shape preview: **Repeats** (`out`) (read-only)
-- Readout: **Time** (`time_now`): The time the echoes are moving to now, after notes, the tempo, and the limits.
+- Readout: **Echo time** (`time_now`): The time the echoes are moving to now, after notes, the tempo, and the limits.
 - Select: **Mode** (`mode`)
 - Select: **Time mode** (`time_mode`)
 - Select: **Note** (`time_note`)

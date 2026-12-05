@@ -23,6 +23,23 @@ pub(crate) use live_positions::{HeldPositions, LiveSource};
 /// Light and meter values by module and widget, including the right meter side.
 pub type ShownValues = BTreeMap<(u32, usize), (f32, f32, Option<(f32, f32)>)>;
 
+/// The display values a module's own texts read, by module: its readouts'
+/// own text and its spoken line, from one reading of the light thread's
+/// (`lights::TEXTS`). A module not in it reads 0 for each, as before its
+/// first reading.
+pub type TextValues = BTreeMap<u32, [f32; loom_core::MAX_DISPLAYS]>;
+
+/// The text values among the lights the light thread last sent.
+pub fn text_values(lights: &BTreeMap<crate::lights::Light, f32>) -> TextValues {
+    let mut texts = TextValues::new();
+    for (&(module, widget, read), &value) in lights {
+        if widget == crate::lights::TEXTS && read < loom_core::MAX_DISPLAYS {
+            texts.entry(module).or_default()[read] = value;
+        }
+    }
+    texts
+}
+
 /// Each face's lowest and highest reading over the last second, in Hz, by
 /// module, widget, and the index of the handle parameter it moves, while
 /// motion is reduced (module-faces.md, The band).
@@ -599,6 +616,7 @@ pub fn update_panel_values(
         controller,
         hierarchy,
         shown,
+        &TextValues::new(),
         &ClipHolds::default(),
         None,
         None,
@@ -1112,13 +1130,16 @@ pub fn update_face_bands(
 /// knob's arc shows only `dragging`, the assignment being changed, so the
 /// user sees what moves (`docs/design/modulation.md`, Arc drag). `reduced`
 /// holds the faces' ranges over the last second while motion is reduced.
-/// Live positions come from `source`.
+/// Live positions come from `source`. A readout's own text and a module's
+/// spoken line read their display values from `texts`, so the words a
+/// screen reader is given change only with the live generation.
 #[allow(clippy::too_many_arguments)]
 pub fn update_panel_values_dragging(
     values: &mut PanelValues,
     controller: &Controller,
     hierarchy: &Hierarchy,
     shown: &ShownValues,
+    texts: &TextValues,
     holds: &ClipHolds,
     dragging: Option<loom_core::AssignmentId>,
     reduced: Option<&FaceRanges>,
@@ -1239,7 +1260,7 @@ pub fn update_panel_values_dragging(
                             node,
                             widget: *w,
                         };
-                        display_value(&shown_as, controller, shown, holds)
+                        display_value(&shown_as, controller, shown, texts, holds)
                     }
                 }
             };
@@ -1254,6 +1275,11 @@ pub fn update_panel_values_dragging(
             }
             set(values, id.0, index, value);
         }
+        // The spoken line, from the same text values as the readout
+        // (canvas-accessibility.md, rule 19).
+        if let Some(line) = d.panel.spoken {
+            values.set_spoken(id.0, panel_text(controller, node, line, texts.get(&id.0)));
+        }
     }
     crate::surface::surface_values(
         values,
@@ -1262,6 +1288,7 @@ pub fn update_panel_values_dragging(
         &reaches,
         dragged.as_ref(),
         shown,
+        texts,
         holds,
         source,
     );
@@ -1269,18 +1296,21 @@ pub fn update_panel_values_dragging(
 
 /// What a light, readout, meter, or scope shows, on a module's tile or on a
 /// sub-patch's surface: the reading kept for it, and its own clip light.
+/// A readout's own text reads the module's display values from `texts`.
 pub fn display_value(
     display: &crate::surface::TileDisplay<'_>,
     controller: &Controller,
     shown: &ShownValues,
+    texts: &TextValues,
     holds: &ClipHolds,
 ) -> WidgetValue {
     let (d, w) = (display.node.descriptor, &display.widget);
     let (stored, peak, right) = shown.get(&display.key).copied().unwrap_or_default();
     if let WidgetKind::Readout { text: Some(text), .. } = w.kind {
+        // A readout's own text (panel-widgets.md, Readout).
         return WidgetValue {
             position: stored,
-            text: own_readout_text(display, controller, stored, text),
+            text: panel_text(controller, display.node, text, texts.get(&display.module.0)),
             ..WidgetValue::default()
         };
     }
@@ -1369,43 +1399,19 @@ fn meter_reading(
     })
 }
 
-/// A readout's own text (panel-widgets.md, Readout): the module's display
-/// values, with the bound one as the light thread last sent it, and its
-/// parameters. A trigger reads 0, because reading one takes it.
-fn own_readout_text(
-    display: &crate::surface::TileDisplay<'_>,
-    controller: &Controller,
-    stored: f32,
-    text: loom_core::PanelText,
-) -> String {
-    let bound = display.widget.bind();
-    panel_text(controller, display.module, display.node, text, |name| {
-        (name == bound).then_some(stored)
-    })
-}
-
 /// What a module's own [`loom_core::PanelText`] says now: its display
-/// values, each read from the controller unless `known` gives it, its
-/// parameters, and the tempo and time signature. A trigger reads 0, because
-/// reading one takes it.
+/// values as `stored` holds them (0 for each before the first reading), its
+/// parameters, and the tempo and time signature. It reads no display value
+/// from the engine, so the text changes only when `stored` does. A trigger
+/// reads 0, because reading one takes it.
 pub(crate) fn panel_text(
     controller: &Controller,
-    module: ModuleId,
     node: &loom_core::Node,
     text: loom_core::PanelText,
-    known: impl Fn(&str) -> Option<f32>,
+    stored: Option<&[f32; loom_core::MAX_DISPLAYS]>,
 ) -> String {
     let d = node.descriptor;
-    let mut values = [0.0; loom_core::MAX_DISPLAYS];
-    for (index, spec) in d.displays.iter().enumerate().take(values.len()) {
-        values[index] = known(spec.name).unwrap_or_else(|| {
-            if spec.kind == DisplayKind::Level {
-                controller.display(module, index).unwrap_or(0.0)
-            } else {
-                0.0
-            }
-        });
-    }
+    let values = stored.copied().unwrap_or_default();
     let transport = controller.transport();
     let tempo = controller
         .follows_midi_clock()

@@ -78,7 +78,7 @@ const EXCEPTIONS: &[(&str, &str, &str)] = &[
 
 /// Why the Delay keeps a huge peak: at its turned-up feedback of 100% the loop
 /// holds what it is given (delay-effect.md, rule 14).
-const DELAY_HOLDS: &str = "A huge input is a real peak. The soft limit writes it at 1, and at 100% feedback the loop rightly holds its echoes.";
+const DELAY_HOLDS: &str = "A huge input is a real peak. The soft limit writes it below 2, and the loop rightly keeps its echoes past the end of the check: they fall slowly at the default 40% feedback and 375 ms, and hold at 100%.";
 
 /// True for an input that swings a delay time up to nearly a second, which
 /// rightly keeps the huge value in the line past the end of the check.

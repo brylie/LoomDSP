@@ -380,23 +380,20 @@ impl ParamSpec {
 
     /// A centred parameter's value in words: "Dark 40%", "Flat", or
     /// "Thin 40%", the share of the way from 0 to that side's end, in
-    /// whole percents. A value whose share rounds to 0% reads as the centre.
+    /// whole percents. Only exactly 0 reads as the centre: any other value
+    /// reads at least 1%, because it is not the centre, and the module
+    /// treats it as a turn (delay-effect.md, rule 18).
     fn centred_text(&self, centred: &Centred, value: f32) -> String {
         let (word, end) = if value < 0.0 {
             (centred.below, self.min)
         } else {
             (centred.above, self.max)
         };
-        let share = if end == 0.0 {
-            0.0
-        } else {
-            (f64::from(value) / f64::from(end) * 100.0).round()
-        };
-        if share == 0.0 {
-            centred.centre.to_string()
-        } else {
-            format!("{word} {share}%")
+        if value == 0.0 || end == 0.0 {
+            return centred.centre.to_string();
         }
+        let share = (f64::from(value) / f64::from(end) * 100.0).round().max(1.0);
+        format!("{word} {share}%")
     }
 
     /// A value of this parameter with its unit, such as "1000 Hz", for help
