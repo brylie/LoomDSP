@@ -105,9 +105,12 @@ pub static AUDIO_IN: ModuleDescriptor = ModuleDescriptor {
             min: 0.0,
             max: 4.0,
             default: 1.0,
+            // A fixed level trim, so it reads in decibels (modulation.md,
+            // Parameter mapping). The value stays a linear gain.
             unit: "",
             options: loom_core::ParamOptions::DEFAULT,
         }
+        .decibels()
         .smooth(0.005),
         loom_core::ParamSpec {
             name: "mute",
@@ -124,7 +127,11 @@ pub static AUDIO_IN: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| {
         Box::new(AudioIn {
             pair: 1,
-            gain: loom_rt::Smoothed::new(1.0, config.sample_rate, 0.005),
+            gain: loom_rt::Smoothed::new(
+                AUDIO_IN.params[AudioIn::GAIN].default,
+                config.sample_rate,
+                AUDIO_IN.params[AudioIn::GAIN].options.smooth_seconds,
+            ),
             open: loom_rt::Smoothed::new(1.0, config.sample_rate, 0.005),
             mute: false,
             active: false,

@@ -28,7 +28,7 @@ Scales a signal by a control signal, with a linear or exponential response.
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Gain** (`gain`) | 0 to 2 | 1 | A fixed amount the output is multiplied by. |
+| **Gain** (`gain`) | −∞ to +6.0 dB | 0.0 dB | A fixed amount the output is multiplied by. |
 | **Response** (`response`) | Linear or Exponential | Linear | How the level maps to loudness: linear, or exponential over 60 dB. |
 
 ## Panel

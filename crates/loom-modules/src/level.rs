@@ -58,9 +58,13 @@ pub static AMP: ModuleDescriptor = ModuleDescriptor {
             min: 0.0,
             max: 2.0,
             default: 1.0,
+            // A fixed level trim, so it reads in decibels, as the Mixer's
+            // levels do (modulation.md, Parameter mapping). The value stays
+            // a linear gain, so the unit stays empty.
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+        .decibels()
         .smooth(0.005),
         ParamSpec {
             name: "response",

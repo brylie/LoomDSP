@@ -234,7 +234,7 @@ The matrix shows the assignments of the current patch level only. Assignments in
 
 ## Parameter mapping
 
-**Status:** Agreed ([#66](https://github.com/brylie/LoomDSP/issues/66)). The decibel mapping is Agreed, M2 ([#99](https://github.com/brylie/LoomDSP/issues/99), 2026-11-01).
+**Status:** Agreed ([#66](https://github.com/brylie/LoomDSP/issues/66)). The decibel mapping is Agreed, M2 ([#99](https://github.com/brylie/LoomDSP/issues/99), 2026-11-01). Amplifier gain and Audio In gain in decibels: Agreed ([#646](https://github.com/brylie/LoomDSP/issues/646), 2026-12-05).
 
 Every parameter maps between its value and its control's position, from 0 to 1. Rules 2 and 3 use this mapping.
 
@@ -251,8 +251,9 @@ Every parameter maps between its value and its control's position, from 0 to 1. 
 - **The decibel mapping stores a linear gain** (settled). Patches and modules see the same gain as before; only how the control turns and what it shows change. The value text is in dB ("−6.0 dB", "−∞ dB"), and a typed "-6 dB" sets the gain 0.501 ([typing a value](panel-widgets.md#typing-a-value)). A plain typed number is in dB too, so "0" means 0 dB. "-inf" and "−∞" set 0. A gain below the floor stays exactly as stored or typed and shows its real dB, with the control at the bottom. *Why:* gain modules keep multiplying, saved patches keep their numbers, and `normalize` and `denormalize` stay the one path.
 - **The registry refuses impossible decibel mappings:** a minimum other than 0, a maximum of 0 or less, a whole-number parameter, or [control ranges](control-ranges.md) on it.
 - **The Mixer's `level1` to `level4` use the decibel mapping:** 0 to 2, shown as −∞ to +6.0 dB. Their default, 1, is 0 dB.
+- **Amplifier `gain` and Audio In `gain` use the decibel mapping too.** The Amplifier's is 0 to 2, shown as −∞ to +6.0 dB, and Audio In's is 0 to 4, shown as −∞ to +12.0 dB. Both default to 1, 0 dB, which sits at about 91% of the Amplifier's travel and 83% of Audio In's. *Why:* both are fixed level trims, set by ear, like a Mixer level. Multiply's `gain` and the All-pass's `gain` stay linear: they go below 0, and Multiply also scales control signals, where equal steps should be equal amounts.
 - **Stepped values are choice names.** A whole-number parameter with choice names ([panels](panels.md#choice-names)) already gives named steps, shown as a segmented control, radio buttons, or a select list. A module whose steps are numbers, such as filter slopes of 6, 12, 18, and 24 dB, names them and maps the index itself. *Why no new mapping:* an index with names covers every case FR-PANEL-04 asks for, and patches stay stable if the numbers are renamed.
-- **Built-in parameters in Hz or seconds are logarithmic:** the filter cutoff and the envelope's attack, decay, and release times. The Mixer's levels are in decibels. All others are linear.
+- **Built-in parameters in Hz or seconds are logarithmic:** the filter cutoff and the envelope's attack, decay, and release times. The Mixer's levels, Amplifier gain, and Audio In gain are in decibels. All others are linear.
 - **The mapping is not saved in patch files.** Patches store values, not positions. *Why:* changing a parameter's mapping later never changes how a saved patch sounds, unless a modulation assignment or the engine's glide moves that parameter, because those work in position.
 
 ### Acceptance criteria: parameter mapping
@@ -268,6 +269,7 @@ Every parameter maps between its value and its control's position, from 0 to 1. 
 - [x] Decibels: `denormalize(0)` is 0; `normalize(1.0)` on a 0 to 2 level is the position of 0 dB; `denormalize(normalize(v))` returns `v` within 1e-4 dB for gains above the floor (unit tests).
 - [x] The registry refuses a decibel mapping with a minimum above 0, on a whole number, or with control ranges (test).
 - [x] The Mixer's levels read "+0.0 dB" at their default and "−∞ dB" at 0 on the tile; the value field and the help page read "0.0 dB" (test).
+- [x] Amplifier gain and Audio In gain read "0.0 dB" at a gain of 1 and "−∞ dB" at 0 (`level_trims_read_in_decibels`).
 
 ### Out of scope
 
