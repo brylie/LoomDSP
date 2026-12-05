@@ -14,14 +14,19 @@ const SET: Step = Step {
     ..Step::DEFAULT
 };
 
-/// C major.
-fn c_major() -> Chord {
+/// C major, as a chord.
+fn c_major_chord() -> Chord {
     Chord {
         root: ChordRoot::Name(NoteName::parse("C").unwrap()),
         shape: ChordShape::Major,
         inversion: None,
         octave_spread: None,
     }
+}
+
+/// C major, as a lane's entry.
+fn c_major() -> ChordEntry {
+    ChordEntry::Chord(c_major_chord())
 }
 
 /// The pattern of `lanes`, with nothing cut.
@@ -182,12 +187,15 @@ fn unknown_names_stay_with_their_chords() {
     let chord = |root, shape| Chord {
         root: ChordRoot::Unknown(root),
         shape: ChordShape::Unknown(shape),
-        ..c_major()
+        ..c_major_chord()
     };
     let names = ["unused", "H", "power"].map(String::from).to_vec();
-    let (pattern, _) = Pattern::new(vec![Lane::Chords(vec![Some(chord(1, 2)), Some(chord(2, 2))])], names);
+    let (pattern, _) = Pattern::new(
+        vec![Lane::Chords(vec![Some(chord(1, 2).into()), Some(chord(2, 2).into())])],
+        names,
+    );
     let held = |pattern: &Pattern, step| {
-        let chord = pattern.chord(0, step).unwrap();
+        let chord = pattern.chord(0, step).and_then(ChordEntry::chord).unwrap();
         let (ChordRoot::Unknown(root), ChordShape::Unknown(shape)) = (chord.root, chord.shape) else {
             panic!("{chord:?}");
         };
@@ -200,6 +208,21 @@ fn unknown_names_stay_with_their_chords() {
     assert_eq!(held(&less, 1), ("power".into(), "power".into()));
     assert_eq!(less.names, ["power"]);
     assert_eq!(less.name(7), "", "a number no name has");
+}
+
+/// A Rest is an entry of its own, apart from an empty step: it is kept, and
+/// a lane of only empty steps after it is trimmed.
+#[test]
+fn a_rest_is_kept_apart_from_an_empty_step() {
+    let rest = Pattern::empty().with_chord(0, 2, Some(ChordEntry::Rest)).unwrap();
+    assert_eq!(rest.chord(0, 2), Some(ChordEntry::Rest));
+    assert_eq!(rest.chord(0, 1), None, "an empty step before it");
+    assert_eq!(rest.chord(0, 3), None, "an empty step after it");
+    assert_eq!(rest.lanes(), [Lane::Chords(vec![None, None, Some(ChordEntry::Rest)])]);
+    let cleared = rest.with_chord(0, 2, None).unwrap();
+    assert_eq!(cleared, Pattern::empty(), "clearing the Rest leaves nothing");
+    assert!(!ChordEntry::Rest.is_unknown());
+    assert!(!c_major().is_unknown());
 }
 
 /// A default lists the steps that are on.

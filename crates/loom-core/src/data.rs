@@ -26,7 +26,7 @@ pub use buffer::{Buffer, Cleaned, ConvertError, Samples};
 pub use curve::{Curve, CurvePoint};
 pub use cut::Cut;
 pub use notes::{Note, NoteEvent, NotePlayer, Notes, Playing};
-pub use pattern::{Chord, ChordRoot, ChordShape, Lane, NoteName, Pattern, Step};
+pub use pattern::{Chord, ChordEntry, ChordRoot, ChordShape, Lane, NoteName, Pattern, Step};
 pub use scale::Scale;
 pub use wavetable::{Levels, Wavetable, builtin_levels, cache_builtin};
 

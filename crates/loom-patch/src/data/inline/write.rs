@@ -1,7 +1,7 @@
 //! Writing inline data. The text has one line for each lane of a pattern and for
 //! each note, so a changed one is one changed line.
 
-use loom_core::{Chord, ChordRoot, Curve, Lane, Note, Notes, Pattern, SlotData, Step};
+use loom_core::{Chord, ChordEntry, ChordRoot, Curve, Lane, Note, Notes, Pattern, SlotData, Step};
 use std::fmt::Write;
 
 /// What a line inside an entry starts with.
@@ -106,9 +106,13 @@ fn steps_text(steps: &[Step]) -> String {
 }
 
 /// A lane of chords of `pattern`.
-fn chords_text(pattern: &Pattern, chords: &[Option<Chord>]) -> String {
+fn chords_text(pattern: &Pattern, chords: &[Option<ChordEntry>]) -> String {
+    let entry_text = |entry: ChordEntry| match entry {
+        ChordEntry::Chord(chord) => chord_text(pattern, &chord),
+        ChordEntry::Rest => "Rest".to_string(),
+    };
     let set = chords.iter().enumerate();
-    let set = set.filter_map(|(index, chord)| Some(format!("{index}: {}", chord_text(pattern, &(*chord)?))));
+    let set = set.filter_map(|(index, entry)| Some(format!("{index}: {}", entry_text((*entry)?))));
     format!("Chords(chords: {{{}}})", list(set))
 }
 

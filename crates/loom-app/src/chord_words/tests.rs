@@ -61,9 +61,17 @@ fn the_voicing_comes_last() {
     assert_eq!(chord_words(&voiced), "A minor");
 }
 
-/// A name this build does not know says so, as the chord is silent.
+/// A name this build does not know says so: the step plays as a Continue step.
 #[test]
 fn an_unknown_chord_says_so() {
     assert_eq!(chord_words(&chord(ChordRoot::Unknown(3), ChordShape::Major)), UNKNOWN);
     assert_eq!(chord_words(&chord(named("C"), ChordShape::Unknown(1))), UNKNOWN);
+}
+
+/// A Rest says "Rest", and a chord entry says its chord's words.
+#[test]
+fn an_entry_reads_as_its_chord_or_rest() {
+    assert_eq!(entry_words(&ChordEntry::Rest), "Rest");
+    let c = chord(named("C"), ChordShape::Major);
+    assert_eq!(entry_words(&ChordEntry::Chord(c)), chord_words(&c));
 }

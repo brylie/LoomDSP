@@ -89,7 +89,7 @@ fn the_cells_are_the_pattern() {
     let pattern = Pattern::empty()
         .with_step(0, 2, set)
         .and_then(|p| p.with_step(2, 5, Step { on: false, ..set }))
-        .and_then(|p| p.with_chord(3, 1, Some(c_major())))
+        .and_then(|p| p.with_chord(3, 1, Some(c_major().into())))
         .unwrap();
     let slot = SEQUENCE.data_index("pattern").unwrap();
     controller

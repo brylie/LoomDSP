@@ -119,7 +119,7 @@ pub(crate) fn grid_data(node: &Node, widget: &Widget, spec: &GridSpec, newest: O
             .and_then(|p| node.params.get(p))
             .map_or(slot.steps, |&value| (value.round().max(1.0) as usize).min(slot.steps))
     };
-    // A chord lane's chords in words, for the hover text.
+    // A chord lane's entries in words, for the hover text.
     let chords = spec
         .lanes
         .iter()
@@ -130,7 +130,7 @@ pub(crate) fn grid_data(node: &Node, widget: &Widget, spec: &GridSpec, newest: O
                 .map(|step| {
                     pattern
                         .chord(lane, step)
-                        .map(|chord| crate::chord_words::chord_words(&chord))
+                        .map(|entry| crate::chord_words::entry_words(&entry))
                 })
                 .collect(),
             _ => Vec::new(),
