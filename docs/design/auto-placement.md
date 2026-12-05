@@ -40,7 +40,7 @@ Auto layout places every tile a level shows, structural tiles included, by the s
 - [x] A tile is placed next to its source rather than above an unrelated tile (rule 4).
 - [x] Two tiles fed by the same source are ordered by the tiles they feed, so their cables do not cross (rule 4; `tiles_that_tie_follow_their_targets`; #398).
 - [x] Targets never reorder tiles whose sources differ in height (rule 4; `targets_never_override_sources`; #398).
-- [x] A tile with no cable out goes below the tiles that feed others in its column, even with the lower ID, so an unconnected Transport leaves Note input's chain on the top row; in the modulation example, the amp envelope sits above the filter envelope, whose only target is an assignment (rule 4; `a_tile_with_no_target_goes_last`, `the_amp_envelope_sits_beside_its_multiply`; #398).
+- [x] Among tiles that tie on their sources, a tile with no cable out goes below the ones that feed others, even with the lower ID, so an unconnected Transport leaves Note input's chain on the top row; in the modulation example, the amp envelope sits above the filter envelope, whose only target is an assignment (rule 4; `a_tile_with_no_target_goes_last`, `the_amp_envelope_sits_beside_its_multiply`; #398).
 - [x] No overlaps and grid positions for every example patch and for a generated patch (rule 6).
 - [x] Inside a sub-patch with no saved positions, the Patch inputs start the flow, the Patch output ends it, the slots sit by flow, and no two tiles overlap, at every level (`a_level_places_its_port_tiles_and_slots_by_flow`, `no_tracked_patch_has_overlapping_tiles`; #945).
 
