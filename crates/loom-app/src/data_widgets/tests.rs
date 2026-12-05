@@ -228,3 +228,30 @@ fn a_modulated_length_draws_its_base_value() {
     let drawn = app.session.data_widgets.views().grid(sequence.0, scale).unwrap().lanes[0].len();
     assert_eq!(drawn as f32, base, "the base value, not the live one");
 }
+
+/// A step grid on a slot that shares its name with a display value, as
+/// `test.sequence`'s `pattern` does, is no display: it is no tile display,
+/// and no light watches that value for it.
+#[test]
+fn a_grid_is_no_display_of_its_slots_name() {
+    assert!(SEQUENCE.display_index("pattern").is_some(), "the shared name");
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    let id = ui.app_mut().session.controller.add_module("test.sequence").unwrap().0;
+    ui.app_mut().session.positions.insert(id, (600.0, 0.0));
+    ui.app_mut().commit();
+    let (pattern, _, _) = grid("pattern");
+    let app = ui.app();
+    let (graph, hierarchy) = (app.session.controller.graph(), &app.session.hierarchy);
+    assert!(crate::surface::tile_display(graph, hierarchy, id, pattern).is_none());
+    let tiles = [id];
+    assert!(crate::surface::tile_displays(graph, hierarchy, &tiles).all(|shown| shown.key != (id, pattern)));
+    ui.send(crate::Message::Canvas(loom_canvas::CanvasEvent::VisibleDisplays(vec![
+        id,
+    ])));
+    let _ = ui.redraw();
+    let lights = ui.app().watched_lights().map(|watch| watch.lights).unwrap_or_default();
+    assert!(
+        lights.iter().all(|entry| entry.light != (id, pattern, 0)),
+        "no light on the grid"
+    );
+}

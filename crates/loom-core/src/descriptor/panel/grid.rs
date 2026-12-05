@@ -143,6 +143,11 @@ impl ModuleDescriptor {
         let DataKind::Pattern(pattern) = slot.kind else {
             return Err("a step grid needs a pattern slot");
         };
+        // Its lane names say what it is; a one-lane grid's name is its
+        // caption (panel-widgets.md, Step grid, Lane names).
+        if widgets[index].caption.is_some() {
+            return Err("a step grid has no caption of its own: its lane names name it");
+        }
         if widgets[..index].iter().any(|w| w.data_slot() == Some(slot_name)) {
             return Err("a slot has one step grid on a panel");
         }

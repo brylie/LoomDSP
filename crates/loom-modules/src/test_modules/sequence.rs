@@ -1,9 +1,10 @@
 //! `test.sequence`: reads curves, patterns, and notes.
 
 use loom_core::{
-    Channels, ChordRoot, CurvePoint, CurveSpec, DataDefault, DataKind, DataSlotSpec, FillsRole, GridLane, GridSpec,
-    LaneKind, Module, ModuleDescriptor, ModuleRole, NoteEvent, NotePlayer, Panel, ParamOptions, ParamSpec, PatternSpec,
-    PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, roles,
+    Channels, ChordRoot, CurvePoint, CurveSpec, DataDefault, DataKind, DataSlotSpec, DisplayFormat, DisplayKind,
+    DisplayRange, DisplaySpec, FillsRole, GridLane, GridSpec, LaneKind, Module, ModuleDescriptor, ModuleRole,
+    NoteEvent, NotePlayer, Panel, ParamOptions, ParamSpec, PatternSpec, PortDefault, PortIo, PortSpec, ProcessContext,
+    SignalType, Widget, roles,
 };
 
 /// Steps in each pattern slot of [`SEQUENCE`].
@@ -25,7 +26,9 @@ const STEPS: usize = 16;
 /// `chord` is the chord there as one number.
 ///
 /// Its panel has a step grid on each pattern slot. `length`, which nothing
-/// else reads, says how many steps of `scale` its grid draws.
+/// else reads, says how many steps of `scale` its grid draws. The display
+/// value `pattern` is the step `position` picks, as the first lane of
+/// `pattern` plays it; it shares its name with the slot, as a display may.
 ///
 /// `beat` goes through `clip`, in a loop of 4 beats. `notes` is the events on each
 /// frame as one number, with 4 bits for each: a note's number and 1 for a start,
@@ -73,7 +76,7 @@ pub static SEQUENCE: ModuleDescriptor = ModuleDescriptor {
     .integer()],
     role: ModuleRole::Dsp(|_| Box::new(Sequence::default())),
     panel: Panel::new(37, 12, &WIDGETS),
-    displays: &[],
+    displays: &DISPLAYS,
     data: &[
         slot(
             "curve",
@@ -129,11 +132,25 @@ static WIDGETS: [Widget; 3] = [
     Widget::knob(33, 9, "length"),
 ];
 
+/// The display values of [`SEQUENCE`]: the step `pattern` plays.
+static DISPLAYS: [DisplaySpec; 1] = [DisplaySpec {
+    name: "pattern",
+    label: "Playing step",
+    description: "The step the first lane of the pattern plays, counted from 0.",
+    kind: DisplayKind::Level,
+    range: DisplayRange {
+        min: 0.0,
+        max: (STEPS - 1) as f32,
+        unit: "",
+        format: DisplayFormat::Number { decimals: 0 },
+    },
+}];
+
 /// The grid of `pattern`. The first lane's name is longer than its column,
-/// so it is cut.
+/// so it is cut, and it plays the step of the display value `pattern`.
 static PATTERN_GRID: GridSpec = GridSpec {
     lanes: &[
-        GridLane::new("Gate and value"),
+        GridLane::new("Gate and value").playing("pattern"),
         GridLane::new("Gate"),
         GridLane::new("Value"),
         GridLane::new("Chord"),
@@ -179,6 +196,8 @@ const LOOP: f64 = 4.0;
 #[derive(Debug, Default)]
 struct Sequence {
     player: NotePlayer,
+    /// The step the last frame read, for the display value `pattern`.
+    step: usize,
 }
 
 impl Sequence {
@@ -243,11 +262,17 @@ impl Module for Sequence {
                 plays
             });
             io.output(Self::NOTES_OUT)[frame] = events as f32;
+            self.step = step;
         }
+    }
+
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = self.step as f32;
     }
 
     fn reset(&mut self) {
         self.player.reset();
+        self.step = 0;
     }
 
     fn copy_state_from(&mut self, other: &dyn Module) -> bool {
@@ -255,6 +280,7 @@ impl Module for Sequence {
             return false;
         };
         self.player.clone_from(&other.player);
+        self.step = other.step;
         true
     }
 }

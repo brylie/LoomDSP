@@ -36,11 +36,13 @@ static SLOTS: [DataSlotSpec; 2] = [
     },
 ];
 
-/// A parameter that shares its name with the pattern slot, and a length.
-static PARAMS: [ParamSpec; 3] = [
+/// A parameter that shares its name with the pattern slot, a length, one
+/// too long, and one that is not a whole number.
+static PARAMS: [ParamSpec; 4] = [
     param("scale", 0.0, 4.0, 0.0, "").integer(),
     param("steps", 1.0, 32.0, 16.0, "").integer(),
     param("long", 1.0, 64.0, 16.0, "").integer(),
+    param("half", 1.0, 32.0, 16.0, ""),
 ];
 
 /// A playing step and a trigger.
@@ -154,7 +156,7 @@ fn the_registry_refuses_each_bad_grid() {
     let on = |slot, spec| panel(vec![Widget::grid(0, 0, slot, spec)]);
     let kick = GridLane::new("Kick");
     let level = GridLane::new("Level");
-    let cases: [(&'static [Widget], &str); 13] = [
+    let cases: [(&'static [Widget], &str); 15] = [
         (on("steps", &GOOD), "no such data slot"),
         (on("curve", &GOOD), "needs a pattern slot"),
         (
@@ -184,6 +186,11 @@ fn the_registry_refuses_each_bad_grid() {
         ),
         (on("scale", lanes(vec![kick.length("long"), level])), "a lane's length"),
         (on("scale", lanes(vec![kick.length("scale"), level])), "a lane's length"),
+        (on("scale", lanes(vec![kick.length("half"), level])), "a lane's length"),
+        (
+            panel(vec![Widget::grid(0, 0, "scale", &GOOD).captioned("Steps")]),
+            "no caption of its own",
+        ),
         (
             on("scale", lanes(vec![kick.playing("nothing"), level])),
             "a display value of this module",
