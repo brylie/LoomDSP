@@ -91,15 +91,7 @@ impl DelayLine {
     fn read_catmull_rom(&self, delay_samples: f64) -> f32 {
         let k = delay_samples.floor() as usize;
         let t = (delay_samples - k as f64) as f32;
-        let y_m1 = self.at(k - 1);
-        let y0 = self.at(k);
-        let y1 = self.at(k + 1);
-        let y2 = self.at(k + 2);
-        let c0 = y0;
-        let c1 = 0.5 * (y1 - y_m1);
-        let c2 = y_m1 - 2.5 * y0 + 2.0 * y1 - 0.5 * y2;
-        let c3 = 0.5 * (y2 - y_m1) + 1.5 * (y0 - y1);
-        ((c3 * t + c2) * t + c1) * t + c0
+        crate::interpolate::catmull_rom(self.at(k - 1), self.at(k), self.at(k + 1), self.at(k + 2), t)
     }
 
     /// Steps the write index forward by one sample, wrapping at the end of the
