@@ -104,8 +104,8 @@ impl Library for BTreeMap<String, Patch> {
 /// ports made from its cables (sub-patches.md, Library).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LeftOut {
-    /// The module's kind id without its version: `loom.clock.transport` or
-    /// `loom.pitch.scale`.
+    /// Which patch-wide module it was, by its role: `loom.clock.transport` or
+    /// `loom.pitch.scale`, whatever the module's own ID and version.
     pub kind: String,
     /// The names of the ports made from its cables, inputs then outputs.
     pub ports: Vec<String>,
@@ -250,8 +250,15 @@ impl SubPatch {
                     output_for(&assignment.source, &mut definition, &mut made);
                 }
             }
+            // By role, so a Scale and Tuning module with another ID is
+            // still named as one.
+            let kind = if registry.is_scale_kind(&module.kind) {
+                SCALE_MODULE
+            } else {
+                loom_core::TRANSPORT_MODULE
+            };
             left_out.push(LeftOut {
-                kind: module.kind.split('@').next().unwrap_or(&module.kind).to_string(),
+                kind: kind.to_string(),
                 ports: made,
             });
         }

@@ -73,6 +73,14 @@ fn every_patch_loads_with_exactly_one_transport() {
     let error = versions.load_into(&mut parts.controller).unwrap_err();
     assert!(matches!(error, PatchError::TwoTransports { first: 2, second: 7 }));
 
+    // A Transport at a version this build does not know loads as a
+    // placeholder, and a working Transport is added beside it.
+    let newer = Patch::from_ron(r#"Patch(version: 1, modules: [(id: 2, kind: "loom.clock.transport@2")])"#).unwrap();
+    let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
+    let notes = newer.load_into(&mut parts.controller).unwrap();
+    assert!(notes.contains(&LoadWarning::TransportAdded { module: 3 }), "{notes:?}");
+    assert_eq!(parts.controller.transport_module(), Some(ModuleId(3)));
+
     let (mut c, notes) = load_text(SIMPLE);
     assert!(notes.is_empty());
     let transport = ModuleId(5);

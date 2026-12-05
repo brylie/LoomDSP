@@ -213,6 +213,39 @@ fn the_scale_module_stays_outside() {
     assert_eq!(cables(&controller), before);
 }
 
+/// A Scale and Tuning module at a version this build does not know loads as
+/// a placeholder, and still stays outside a collapse, since flattening
+/// refuses one inside a sub-patch at any version.
+#[test]
+fn a_scale_module_of_another_version_stays_outside() {
+    let text = r#"Patch(
+        version: 1,
+        modules: [
+            PatchModule(id: 1, kind: "loom.pitch.scale@2"),
+            PatchModule(id: 2, kind: "loom.osc.sine@1"),
+            PatchModule(id: 3, kind: "loom.io.audio-out@1"),
+        ],
+        cables: [
+            PatchCable(from: (1, "root"), to: (2, "pitch")),
+            PatchCable(from: (2, "out"), to: (3, "in")),
+        ],
+    )"#;
+    let (mut controller, mut hierarchy) = load_text(text);
+    assert!(controller.graph().node(ModuleId(1)).unwrap().unknown.is_some());
+    assert_eq!(
+        hierarchy
+            .collapse(controller.graph(), &ModulePath::root(), &[1])
+            .unwrap_err(),
+        NOTHING_TO_COLLAPSE
+    );
+    let made = hierarchy
+        .collapse(controller.graph(), &ModulePath::root(), &[1, 2])
+        .unwrap();
+    assert_eq!(made.members, vec![ModuleId(2)]);
+    assert_eq!(hierarchy.level_of(ModuleId(1)), ModulePath::root());
+    hierarchy.sync(&mut controller).unwrap();
+}
+
 /// A sub-patch can hold a sub-patch: collapsing an instance with a module
 /// keeps the inner one, and the file flattens back to the same cables.
 #[test]

@@ -13,6 +13,10 @@ impl Hierarchy {
             graph.node(id).is_some_and(|node| {
                 node.descriptor.role.is_transport()
                     || node.descriptor.role.is_scale()
+                    || node
+                        .unknown
+                        .as_ref()
+                        .is_some_and(|unknown| is_patch_wide_id(&unknown.kind))
                     || (level.is_root()
                         && (node.descriptor.kind() == INPUT_KIND || node.descriptor.kind() == OUTPUT_KIND))
             })
@@ -579,4 +583,13 @@ impl Hierarchy {
             removed,
         })
     }
+}
+
+/// True when a placeholder's original `kind`, at a version this build does
+/// not know, is the Transport or the Scale and Tuning module. It stays
+/// outside a collapse too, since flattening refuses either inside a
+/// sub-patch at any version.
+fn is_patch_wide_id(kind: &str) -> bool {
+    let id = kind.split('@').next().unwrap_or(kind);
+    id == loom_core::TRANSPORT_MODULE || id == loom_core::SCALE_MODULE
 }

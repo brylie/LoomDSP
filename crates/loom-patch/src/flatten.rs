@@ -540,7 +540,19 @@ impl Patch {
             midi: inner.midi,
             limits: inner.limits,
             warnings,
-            transport: transports.first().map(|&id| ModuleId(id)),
+            // A Transport at a version this build does not know loads as a
+            // placeholder, so it does not count as the patch's Transport:
+            // the loader adds a working one beside it.
+            transport: self
+                .modules
+                .iter()
+                .find(|m| {
+                    loom_core::ModuleKind::parse(&m.kind)
+                        .ok()
+                        .and_then(|kind| crate::level::known_module(registry, &kind))
+                        .is_some_and(|descriptor| descriptor.role.is_transport())
+                })
+                .map(|m| ModuleId(m.id)),
             followers: inner.followers,
             copies: inner.copies,
             added: inner.added,
