@@ -680,3 +680,43 @@ fn a_pressed_cell_of_both_shows_until_it_is_a_drag() {
         assert!(pressed_fill(&canvas, &state).is_none(), "lane {lane}");
     }
 }
+
+/// Whether one pointer event at `at` asked for a redraw.
+fn redraws(canvas: &CanvasModel<'_>, state: &mut CanvasInput, event: PointerEvent, at: Point, now: Instant) -> bool {
+    let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
+    let mut out = Reaction::default();
+    canvas.handle(state, Some(&Event::Pointer(event)), Some(at), bounds, now, &mut out);
+    out.redraw
+}
+
+/// Each change of the pressed fill asks for a frame: the press that shows
+/// it, the move past the click slop that ends it, and a release that never
+/// moved (every release redraws). The overlay is built per frame, so
+/// without the frame the fill would stay or never show.
+#[test]
+fn the_pressed_fill_asks_for_a_frame_when_it_changes() {
+    let (scene, views, selected) = (scene(), views(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let now = Instant::now();
+    let at = cell(&canvas, BOTH, 1, Vector::ZERO);
+    let left = PointerButton::Left;
+    let mut state = state();
+    pointer(&canvas, &mut state, PointerEvent::Moved, at, now);
+    assert!(
+        redraws(&canvas, &mut state, PointerEvent::Pressed(left), at, now),
+        "the press"
+    );
+    // Past the slop and still on the cell, so the hover does not change.
+    let away = at + Vector::new(0.0, -6.0);
+    assert!(
+        redraws(&canvas, &mut state, PointerEvent::Moved, away, now),
+        "past the slop"
+    );
+    let later = now + Duration::from_secs(2);
+    let mut state = self::state();
+    press(&canvas, &mut state, at, later);
+    assert!(
+        redraws(&canvas, &mut state, PointerEvent::Released(left), at, later),
+        "a click's release"
+    );
+}

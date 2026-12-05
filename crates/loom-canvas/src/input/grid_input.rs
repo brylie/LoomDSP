@@ -364,8 +364,6 @@ impl CanvasModel<'_> {
         if let GridDrag::Both { on, .. } = drag
             && !moved
         {
-            // Its pressed fill ends with the press.
-            out.redraw();
             self.emit(
                 out,
                 CanvasEvent::GridEdit {
