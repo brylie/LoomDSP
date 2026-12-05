@@ -1297,7 +1297,7 @@ impl ModuleDescriptor {
                     return Err(name("a face needs a width and a height"));
                 }
                 self.check_face(i, face).map_err(|problem| name(&problem))?;
-            } else if let WidgetKind::Readout { width, .. } = widget.kind {
+            } else if let WidgetKind::Readout { width, text } = widget.kind {
                 let Some(display) = self.displays.iter().find(|display| display.name == widget.bind) else {
                     return Err(name("a readout needs a display value"));
                 };
@@ -1305,8 +1305,11 @@ impl ModuleDescriptor {
                 if display.kind == DisplayKind::Trigger {
                     return Err(name("a readout cannot show a trigger, because reading one takes it"));
                 }
-                if width != 3 && width != 6 {
-                    return Err(name("a readout is 3 or 6 grid units wide"));
+                // Text a module forms itself may join several values, so it
+                // may take a wider box (panel-widgets.md, Readout).
+                let wide = text.is_some() && width == 12;
+                if width != 3 && width != 6 && !wide {
+                    return Err(name("a readout is 3 or 6 grid units wide, or 12 with its own text"));
                 }
             } else if self.meter_display(widget).is_some() {
                 // A meter on a display value (panel-widgets.md).

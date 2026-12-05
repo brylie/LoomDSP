@@ -1,0 +1,38 @@
+// This patch plays on its own. If the transport is stopped, turn on Run.
+// Clock plucks a filtered saw every half note at 96 BPM, and the Delay
+// answers each pluck a dotted eighth later, so the echoes fall between the
+// plucks and make a rhythm of their own.
+//
+// The Delay is in Tape mode: each repeat is a little darker than the last,
+// and Wobble bends its pitch slowly, as a worn tape machine does. Time is
+// in Notes, so it follows the tempo: change the Transport's tempo and the
+// echoes stay on the beat. Turn Feedback up for a longer tail, Tone left for
+// darker repeats, and Spread up to bounce them from side to side. Try Clean
+// for exact copies, or Diffuse to soften each repeat into a wash.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Tape Echo",
+        description: "A plucked saw answered by a tempo-synced tape echo.",
+        tags: ["delay", "tape", "tempo"],
+        license: "CC0-1.0",
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "loom.clock.transport@1", params: {"tempo": 96.0}, position: Some((-525.0, 300.0))),
+        PatchModule(id: 2, kind: "loom.clock.clock@1", params: {"rate": 9.0}, position: Some((-525.0, -360.0))),
+        PatchModule(id: 3, kind: "loom.env.envelope@1", params: {"attack": 0.003, "curve": 0.45, "decay": 0.2, "mode": 1.0}, position: Some((-180.0, -360.0))),
+        PatchModule(id: 4, kind: "loom.osc.saw@1", params: {"octave": -1.0}, position: Some((-525.0, -60.0))),
+        PatchModule(id: 5, kind: "loom.filter.svf@1", params: {"cutoff": 1800.0, "resonance": 0.3}, position: Some((-180.0, -60.0))),
+        PatchModule(id: 6, kind: "loom.level.amp@1", params: {"gain": 0.35}, position: Some((150.0, -90.0))),
+        PatchModule(id: 7, kind: "loom.fx.delay@1", params: {"mode": 1.0, "time_mode": 1.0, "time_note": 10.0, "feedback": 55.0, "tone": -0.25, "wobble": 60.0, "spread": 70.0, "mix": 0.4}, position: Some((480.0, -90.0))),
+        PatchModule(id: 8, kind: "loom.io.audio-out@1", position: Some((960.0, 300.0))),
+    ],
+    cables: [
+        PatchCable(from: (2, "trigger"), to: (3, "gate")),
+        PatchCable(from: (4, "out"), to: (5, "in")),
+        PatchCable(from: (5, "lowpass"), to: (6, "in")),
+        PatchCable(from: (3, "out"), to: (6, "level")),
+        PatchCable(from: (6, "out"), to: (7, "in")),
+        PatchCable(from: (7, "out"), to: (8, "in")),
+    ],
+)

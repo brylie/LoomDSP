@@ -467,6 +467,58 @@ fn delay_and_allpass_never_allocate_while_sweeping_parameters_and_inputs() {
     }
 }
 
+/// The stereo Delay never allocates while its mode, time, time mode, note,
+/// and every knob change, and while the tempo moves a time in Notes
+/// (delay-effect.md, acceptance). The shared sweep above never moves the
+/// tempo.
+#[test]
+fn the_delay_never_allocates_while_the_tempo_moves() {
+    let mut parts = load("sine.ron");
+    let c = &mut parts.controller;
+    let voice = c
+        .graph()
+        .nodes()
+        .find(|(_, node)| node.descriptor.id == "loom.math.mul")
+        .map(|(id, _)| id)
+        .expect("sine.ron has a VCA");
+    let out = c
+        .graph()
+        .nodes()
+        .find(|(_, node)| node.descriptor.id == "loom.io.audio-out")
+        .map(|(id, _)| id)
+        .expect("sine.ron has an audio-out");
+    let delay = c.add_module("loom.fx.delay").unwrap();
+    c.connect_named(voice, "out", delay, "in").unwrap();
+    c.connect_named(delay, "out", out, "in").unwrap();
+    c.set_param_named(delay, "feedback", 90.0).unwrap();
+    c.commit().unwrap();
+
+    let mut left = vec![0.0; 1024];
+    let mut right = vec![0.0; 1024];
+    parts.midi.send(MidiEvent::note_on(0, 0, 60, 100));
+    for i in 0..180usize {
+        // Control thread: allocation allowed here.
+        let c = &mut parts.controller;
+        c.set_param_named(delay, "mode", (i / 60) as f32).unwrap();
+        c.set_param_named(delay, "time_mode", (i / 30 % 2) as f32).unwrap();
+        c.set_param_named(delay, "time_note", (i % 17) as f32).unwrap();
+        c.set_param_named(delay, "change", (i / 15 % 2) as f32).unwrap();
+        c.set_param_named(delay, "time", 0.001 + (i % 9) as f32 * 0.9).unwrap();
+        c.set_param_named(delay, "tone", (i % 5) as f32 * 0.5 - 1.0).unwrap();
+        c.set_param_named(delay, "wobble", (i % 3) as f32 * 50.0).unwrap();
+        c.set_param_named(delay, "diffusion", (i % 4) as f32 * 33.0).unwrap();
+        c.set_param_named(delay, "spread", (i % 6) as f32 * 20.0).unwrap();
+        c.set_param_named(delay, "mix", (i % 7) as f32 / 6.0).unwrap();
+        c.set_tempo(20.0 + (i % 11) as f64 * 25.0).unwrap();
+        c.commit().unwrap();
+
+        let frames = [1, 32, 77, 128, 1024][i % 5];
+        assert_no_alloc(|| {
+            parts.engine.process(&mut left[..frames], &mut right[..frames]);
+        });
+    }
+}
+
 /// Voice assigner at 8 voices and `unison` 2, fed by an 8-voice Note input,
 /// with more notes than voices so stealing runs, and a count edit from 8 to
 /// 4, never allocates on the audio thread. The shared suite runs it only at

@@ -231,8 +231,9 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 - **Second knob row:** Taps (Clean, Tape, Diffuse, Analog), Spread, Mix, Output.
 - **Rows close up.** A hidden control's row closes up and is centred again (ADR-0030). Each row holds at most four controls, and at least two in every mode and time mode (Mode and Time mode; Feedback and Tone; Spread, Mix, and Output), so no row ever empties. The tile is as wide as four controls, and its height is the same in every mode.
 - **The shape preview** is the existing `Widget::shape`. It draws the repeats as a decaying row of peaks for the time, the feedback, and the taps. It is decoration only, and it is hidden from the accessibility tree.
-- **The readout** is a `Readout` of width 6 whose text the module forms from the display values and the parameters, a new optional text function on the widget, added in B2 as `Shape` has its sampler.
+- **The readout** is a `Readout` of width 12 whose text the module forms from the display values and the parameters, a new optional text function on the widget, added in B2 as `Shape` has its sampler.
   - Seconds: "375 ms". Notes: "1/8 dotted, 375 ms".
+  - A time is whole milliseconds from 10 ms ("16 ms"), one decimal below ("1.4 ms"), and seconds with up to two decimals from 1 s ("1.5 s", "8 s"). The spoken line says it the same way.
   - Held: "held at 8 s", or "1 bar, held at 8 s" in Notes. The figure is the `time_now` display value, so it is the real limit: 8 s, 4 s in Reverse, or the floor in Diffuse and Shimmer, such as "held at 16 ms".
   - The readout is a node in the accessibility tree, with its text as its value, and its value is sent at most every 250 ms, as every live value is ([ui-layer, section 7](ui-layer.md#7-the-accessibility-tree)).
 - **Until the face is built,** the tile's description in the accessibility tree carries the face's spoken line ([below](#the-taps-face-built-later)) after its neighbours ([canvas accessibility, rule 19](canvas-accessibility.md)), so a screen-reader player hears the repeats from B2 on.
@@ -257,26 +258,26 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 
 ## Acceptance criteria
 
-- [ ] Registers as `loom.fx.delay` in `ALL`, passes `panels_follow_the_spec`, `parameters_in_hz_and_seconds_are_logarithmic`, and the named-choice test, and builds for `wasm32-unknown-unknown`. (test)
-- [ ] Clean, feedback 0, mix 1, a time of a whole number of samples: an impulse of 0.5, the soft limit's knee, comes out once, at exactly the time in samples, with value 0.5. A louder impulse comes out bent by the soft limit (rule 15). (unit test)
-- [ ] Clean, feedback 50%, Tone 0, spread 0, a whole-sample time, input below -6 dBFS: each repeat is exactly 0.5 times the last. (unit test)
-- [ ] Feedback 100%, Tone 0, Spread 0, whole-sample time: in Clean a burst at -7 dBFS, and in Diffuse a 10 ms burst at -40 dBFS, still has its level after 60 s, within 0.1 dB, and no buffer value passes 0.5. (unit test)
+- [x] Registers as `loom.fx.delay` in `ALL`, passes `panels_follow_the_spec`, `parameters_in_hz_and_seconds_are_logarithmic`, and the named-choice test, and builds for `wasm32-unknown-unknown`. (test)
+- [x] Clean, feedback 0, mix 1, a time of a whole number of samples: an impulse of 0.5, the soft limit's knee, comes out once, at exactly the time in samples, with value 0.5. A louder impulse comes out bent by the soft limit (rule 15). (unit test)
+- [x] Clean, feedback 50%, Tone 0, spread 0, a whole-sample time, input below -6 dBFS: each repeat is exactly 0.5 times the last. (unit test)
+- [x] Feedback 100%, Tone 0, Spread 0, whole-sample time: in Clean a burst at -7 dBFS, and in Diffuse a 10 ms burst at -40 dBFS, still has its level after 60 s, within 0.1 dB, and no buffer value passes 0.5. (unit test)
 - [ ] Feedback 100%, full-scale stereo noise for 60 s, every mode, 4 taps where shown, output +24 dB: every output sample is finite and within rule 17's bound for its mode, and no buffer sample is above 1 in size. (unit test)
-- [ ] Feedback below 100%, every mode: after the input stops, the tail falls 60 dB within the time feedback alone predicts, plus 1 s. (unit test)
+- [x] Feedback below 100%, every mode: after the input stops, the tail falls 60 dB within the time feedback alone predicts, plus 1 s. (unit test)
 - [ ] Notes mode: at 120 BPM, "1/8 dotted" is 0.375 s, and at 20 BPM "1 bar" is held at 8 s with `held` 1. Diffuse with 4 taps and time 10 ms holds at four times its floor with `held` 1. (unit test)
-- [ ] Fade: a target 1 sample or more away starts a 30 ms raised-cosine crossfade, and a closer one does not. With the buffer holding a sine of peak A, no wet step is larger than the sine's largest step plus `2A × sin(π / (2N))`, at 44.1 and 48 kHz. Glide: the delay follows a one-pole smoother of 100 ms, or 250 ms in Tape. (unit test)
-- [ ] Tape: at 100% wobble, the read's offset is never more than 3.05 ms, its slope never more than 1.1%, and the read never closer than 2 samples, at times from 1 ms to 8 s. (unit test)
-- [ ] Spread 100%: an impulse on the left gives repeats on the left, right, left, right, each in one side only and each positive. Spread 50%, Clean: every repeat after the first is the same on both sides. (unit test)
-- [ ] Equal-power mix: with uncorrelated dry and wet at equal power, the output power at mix 0.5 is within 0.1 dB of the power at 0 and at 1. (unit test)
-- [ ] Mono input: both sides of `out` are equal at spread 0 in Clean. (unit test)
-- [ ] Tone's value text is "Dark 40%" at -0.4, "Flat" at 0, and "Thin 40%" at 0.4. The readout reads "1/8 dotted, 375 ms" at 120 BPM in Notes and "held at 8 s" when held. The shape preview is not in the accessibility tree, and the tile's description holds the spoken line after its neighbours. (unit test)
-- [ ] One reference render per mode in `crates/loom-modules/tests/reference.rs`, identical at block sizes 1, 77, and 512. (test)
-- [ ] `tests/no_alloc.rs`: every mode, while the mode, time, time mode, tempo, and every knob change, allocates nothing. (test)
-- [ ] `param_glide`, `copy_state_from`, and the normals tests pass for the module. (test)
+- [x] Fade: a target 1 sample or more away starts a 30 ms raised-cosine crossfade, and a closer one does not. With the buffer holding a sine of peak A, no wet step is larger than the sine's largest step plus `2A × sin(π / (2N))`, at 44.1 and 48 kHz. Glide: the delay follows a one-pole smoother of 100 ms, or 250 ms in Tape. (unit test)
+- [x] Tape: at 100% wobble, the read's offset is never more than 3.05 ms, its slope never more than 1.1%, and the read never closer than 2 samples, at times from 1 ms to 8 s. (unit test)
+- [x] Spread 100%: an impulse on the left gives repeats on the left, right, left, right, each in one side only and each positive. Spread 50%, Clean: every repeat after the first is the same on both sides. (unit test)
+- [x] Equal-power mix: with uncorrelated dry and wet at equal power, the output power at mix 0.5 is within 0.1 dB of the power at 0 and at 1. (unit test)
+- [x] Mono input: both sides of `out` are equal at spread 0 in Clean. (unit test)
+- [x] Tone's value text is "Dark 40%" at -0.4, "Flat" at 0, and "Thin 40%" at 0.4. The readout reads "1/8 dotted, 375 ms" at 120 BPM in Notes and "held at 8 s" when held. The shape preview is not in the accessibility tree, and the tile's description holds the spoken line after its neighbours. (unit test)
+- [x] One reference render per mode in `crates/loom-modules/tests/reference.rs`, identical at block sizes 1, 77, and 512. (test)
+- [x] `tests/no_alloc.rs`: every mode, while the mode, time, time mode, tempo, and every knob change, allocates nothing. (test)
+- [x] `param_glide`, `copy_state_from`, and the normals tests pass for the module. (test)
 - [ ] Analog (B3): a longer time is darker. The loop's low-pass is at `f_clock / 3`, held between 1.5 and 16 kHz. (unit test)
 - [ ] Reverse (B3): a rising ramp comes out falling, windowed, and the two head levels sum to 1 at every frame, also across a change of time. (unit test)
 - [ ] Shimmer (B3): a sine at 440 Hz comes back at 880 Hz, within 1 Hz, in the first repeat for Octave up. For Octave up, a sine at 0.45 × f_s is at least 45 dB down where it enters the shifter. (unit test)
-- [ ] A help page in `docs/modules/`, a module sheet looked at before review, the catalogue status, and one example patch per build pull request. The help page says that Clean's default Fade follows a turning time knob in 30 ms steps, while Glide and Tape bend the pitch. (checks)
+- [x] A help page in `docs/modules/`, a module sheet looked at before review, the catalogue status, and one example patch per build pull request. The help page says that Clean's default Fade follows a turning time knob in 30 ms steps, while Glide and Tape bend the pitch. (checks)
 
 ## Out of scope
 

@@ -77,6 +77,7 @@ Patch(
         PatchModule(id: 69, kind: "loom.gate.shaper@1", position: Some((1200.0, 4200.0))),
         PatchModule(id: 70, kind: "loom.phase.warp@1", position: Some((1605.0, 4200.0))),
         PatchModule(id: 71, kind: "loom.phase.mirror@1", position: Some((1995.0, 4200.0))),
+        PatchModule(id: 72, kind: "loom.fx.delay@1", position: Some((0.0, 4800.0))),
         PatchModule(id: 99, kind: "loom.clock.transport@1", position: Some((2400.0, 0.0))),
     ],
     cables: [],

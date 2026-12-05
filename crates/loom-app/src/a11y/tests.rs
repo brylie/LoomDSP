@@ -5015,6 +5015,30 @@ fn canvas_ports_and_tiles_report_the_outline_connections() {
     assert!(node(&tree_update, multiply).controls().is_empty());
 }
 
+/// A module whose face is not built yet says its spoken line after its
+/// neighbours, and a decorative shape preview is no node (delay-effect.md,
+/// Panel; canvas-accessibility.md, rule 19).
+#[test]
+fn a_delay_tile_says_its_spoken_line_after_its_neighbours() {
+    let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
+    ui.app_mut().process(4_800);
+    let _ = ui.redraw();
+    let tree_update = ui.a11y_update();
+    let delay = ui.node_of(&tile_id(7));
+    let words = node(&tree_update, delay).description().unwrap().to_string();
+    let spoken = ", a dotted eighth. Feedback 55%, 12 repeats above minus 60 dB.";
+    assert!(words.ends_with(spoken), "{words}");
+    let line = words
+        .find("Delay, Tape.")
+        .expect("the spoken line is in the description");
+    assert!(line > 0, "the neighbours come first: {words}");
+    assert!(words[..line].contains("Amplifier"), "{words}");
+    assert!(
+        !tree_update.nodes.iter().any(|(_, n)| n.label() == Some("Repeats")),
+        "the decorative preview is no node"
+    );
+}
+
 /// The runtime's nodes keep their IDs through every tree built from one
 /// reading of them. A build drops each ID it was not asked for, and the
 /// runtime's are numbered only when its nodes are read, so a second build
