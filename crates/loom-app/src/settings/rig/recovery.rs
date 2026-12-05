@@ -18,24 +18,30 @@ pub struct LostAudio {
     pub attempts: u32,
     /// When the last poll / reopen attempt occurred.
     pub last_attempt: std::time::Instant,
-    /// The error message if the last reopen attempt failed.
-    pub last_error: Option<String>,
+    /// Why the last reopen attempt failed, if it did.
+    pub last_error: Option<ReopenError>,
+}
+
+/// Why one attempt to reopen a lost device failed (#622).
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum ReopenError {
+    /// The device could not be opened.
+    Open(String),
+    /// It opened, but audio did not restart on it.
+    Restart(super::output::RestartError),
+}
+
+impl ReopenError {
+    /// The cause alone, for "could not reopen" in the status line.
+    pub(crate) fn reason(&self) -> &str {
+        match self {
+            Self::Open(reason) => reason.strip_suffix('.').unwrap_or(reason),
+            Self::Restart(error) => error.reason(),
+        }
+    }
 }
 
 impl App {
-    /// Extracts the underlying reason from an audio restart error message for
-    /// reporting in the status bar.
-    pub(crate) fn unwrap_reopen_error(raw: &str) -> &str {
-        let mut s = raw;
-        if let Some(rest) = s.strip_prefix("Could not use \"")
-            && let Some(idx) = rest.find("\": ")
-        {
-            s = &rest[idx + 3..];
-        }
-        let without_suffix = s.strip_suffix(". Audio is off.").unwrap_or(s);
-        without_suffix.strip_suffix('.').unwrap_or(without_suffix)
-    }
-
     /// Stops audio immediately without fading out. Used when the audio device
     /// was lost or disconnected (device-changes.md, Audio device loss).
     pub(crate) fn stop_audio_immediate(&mut self) {
@@ -244,18 +250,20 @@ impl App {
                                 }
                                 Err(e) => {
                                     lost.attempts += 1;
-                                    lost.last_error = Some(e);
+                                    lost.last_error = Some(ReopenError::Restart(e));
                                 }
                             },
                             Err(e) => {
                                 lost.attempts += 1;
-                                lost.last_error = Some(e);
+                                lost.last_error = Some(ReopenError::Open(e));
                             }
                         }
                     }
                     if lost.attempts >= 10 {
-                        let raw = lost.last_error.as_deref().unwrap_or("could not reopen device");
-                        let reason = Self::unwrap_reopen_error(raw);
+                        let reason = lost
+                            .last_error
+                            .as_ref()
+                            .map_or("could not reopen device", ReopenError::reason);
                         let message = format!(
                             "Audio: could not reopen \"{}\": {reason}. Choose a device in Preferences.",
                             lost.device
@@ -283,17 +291,19 @@ impl App {
                             }
                             Err(e) => {
                                 lost.attempts += 1;
-                                lost.last_error = Some(e);
+                                lost.last_error = Some(ReopenError::Restart(e));
                             }
                         },
                         Err(e) => {
                             lost.attempts += 1;
-                            lost.last_error = Some(e);
+                            lost.last_error = Some(ReopenError::Open(e));
                         }
                     }
                     if lost.attempts >= 10 {
-                        let raw = lost.last_error.as_deref().unwrap_or("could not start stream");
-                        let reason = Self::unwrap_reopen_error(raw);
+                        let reason = lost
+                            .last_error
+                            .as_ref()
+                            .map_or("could not start stream", ReopenError::reason);
                         let message = format!(
                             "Audio: could not reopen \"{}\": {reason}. Choose a device in Preferences.",
                             lost.device

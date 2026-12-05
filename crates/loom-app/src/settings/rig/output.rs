@@ -9,6 +9,53 @@ use loom_core::{Engine, EngineConfig, EngineParts, OutputSafety};
 use loom_host_desktop::{AudioOutput, Outputs, Recorder, RunningAudio, STOP_LIMIT};
 use std::borrow::Cow;
 
+/// Why [`App::restart_audio`] failed (preferences.md, Restarting audio).
+/// Its `Display` gives the status line's words, and [`RestartError::reason`]
+/// the cause alone, for a message that names the device another way (#622).
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum RestartError {
+    /// The engine could not be rebuilt at the new rate, before the old
+    /// stream stopped, so the audio is unchanged.
+    Rebuild(String),
+    /// The new stream did not start.
+    Start {
+        /// The device that did not start.
+        device: String,
+        /// What the stream said.
+        reason: String,
+        /// The device that plays again, when the old one could be restored.
+        still_playing: Option<String>,
+    },
+}
+
+impl RestartError {
+    /// The cause alone, with no device name and no final full stop.
+    pub(crate) fn reason(&self) -> &str {
+        let reason = match self {
+            Self::Rebuild(reason) | Self::Start { reason, .. } => reason,
+        };
+        reason.strip_suffix('.').unwrap_or(reason)
+    }
+}
+
+impl std::fmt::Display for RestartError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Rebuild(reason) => write!(f, "Could not restart audio: {reason}. The audio is unchanged."),
+            Self::Start {
+                device,
+                reason,
+                still_playing: Some(old),
+            } => write!(f, "Could not use \"{device}\": {reason}. Still playing on \"{old}\"."),
+            Self::Start {
+                device,
+                reason,
+                still_playing: None,
+            } => write!(f, "Could not use \"{device}\": {reason}. Audio is off."),
+        }
+    }
+}
+
 /// Audio output state that survives replacing the stream.
 #[derive(Default)]
 pub(crate) struct OutputSession {
@@ -289,8 +336,9 @@ impl App {
                 }
             };
             if let Err(e) = self.restart_audio(output) {
-                self.audio_failed(&change, &e);
-                self.alerts.warn(e);
+                let error = e.to_string();
+                self.audio_failed(&change, &error);
+                self.alerts.warn(error);
                 return;
             }
             self.audio_back();
@@ -438,11 +486,11 @@ impl App {
     /// stops, nothing changes. If the new stream then fails to start, the
     /// old device plays again, so a failed change leaves sound playing
     /// (Rule D5).
-    pub(in crate::settings) fn restart_audio(&mut self, output: AudioOutput) -> Result<(), String> {
+    pub(in crate::settings) fn restart_audio(&mut self, output: AudioOutput) -> Result<(), RestartError> {
         self.finish_edits();
         let parts = self
             .rebuilt_engine(output.sample_rate() as f32)
-            .map_err(|e| format!("Could not restart audio: {e}. The audio is unchanged."))?;
+            .map_err(|e| RestartError::Rebuild(e.to_string()))?;
         let previous = self.rig.output.playing.clone();
         self.stop_audio();
         let device = output.name().to_string();
@@ -452,14 +500,10 @@ impl App {
         };
         // Back to the device that played before, as it was.
         let restored = self.restore_output(previous.as_ref()).ok();
-        Err(match (restored, previous) {
-            (Some(()), Some(old)) => {
-                format!(
-                    "Could not use \"{device}\": {error}. Still playing on \"{}\".",
-                    old.device
-                )
-            }
-            _ => format!("Could not use \"{device}\": {error}. Audio is off."),
+        Err(RestartError::Start {
+            device,
+            reason: error,
+            still_playing: restored.and(previous).map(|old| old.device),
         })
     }
 

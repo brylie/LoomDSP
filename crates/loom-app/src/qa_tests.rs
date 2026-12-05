@@ -1093,7 +1093,9 @@ fn lost_system_default_records_open_error() {
     assert!(!run.app.session.engine.stream.is_playing());
     let lost = run.app.rig.output.lost_audio.as_ref().unwrap();
     assert_eq!(lost.attempts, 1);
-    assert_eq!(lost.last_error.as_deref(), Some("the device is busy"));
+    let error = lost.last_error.as_ref().expect("the attempt failed");
+    assert!(matches!(error, crate::settings::ReopenError::Open(_)), "{error:?}");
+    assert_eq!(error.reason(), "the device is busy");
 }
 
 /// Changing device in preferences while lost keeps lost_audio if the replacement fails to start.

@@ -13,6 +13,8 @@ mod rig;
 
 pub(crate) use model::{Model, Part, Picks};
 pub(crate) use panel::{author_part, preferences_id};
+#[cfg(test)]
+pub(crate) use rig::{ReopenError, RestartError};
 pub use rig::{Rig, RigLibrary, open_output, open_store};
 
 /// A message for the Preferences window.

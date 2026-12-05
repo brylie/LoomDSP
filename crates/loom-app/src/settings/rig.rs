@@ -12,7 +12,11 @@ mod recovery;
 
 use midi::MidiRig;
 use output::OutputSession;
+#[cfg(test)]
+pub(crate) use output::RestartError;
 pub use output::open_output;
+#[cfg(test)]
+pub(crate) use recovery::ReopenError;
 
 /// The library the rig reads linked sub-patches from (`Rig::library`). It says
 /// of no audio that it is whole: the app checks that off the UI thread

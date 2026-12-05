@@ -1488,28 +1488,45 @@ fn shift_with_the_preferences_shortcut_is_not_preferences() {
     assert!(ui.app().overlays.preferences().is_some(), "and Shift does not close it");
 }
 
-/// unwrap_reopen_error strips the restart wrapper while preserving raw reasons.
+/// A failed restart's status line keeps its words, and its reason is the
+/// cause alone, with no device name or full stop, for "could not reopen"
+/// (#622).
 #[test]
-fn unwrap_reopen_error_normalizes_various_formats() {
+fn a_restart_error_gives_the_status_words_and_the_cause() {
+    use crate::settings::{ReopenError, RestartError};
+    let off = RestartError::Start {
+        device: "Fake B".into(),
+        reason: "the stream did not start".into(),
+        still_playing: None,
+    };
     assert_eq!(
-        App::unwrap_reopen_error("Could not use \"Fake B\": the stream did not start. Audio is off."),
-        "the stream did not start"
+        off.to_string(),
+        "Could not use \"Fake B\": the stream did not start. Audio is off."
     );
+    assert_eq!(off.reason(), "the stream did not start");
+    let back = RestartError::Start {
+        device: "Fake B".into(),
+        reason: "the device is busy".into(),
+        still_playing: Some("Fake A".into()),
+    };
     assert_eq!(
-        App::unwrap_reopen_error("Could not use \"Fake A\": the device is busy. Audio is off."),
-        "the device is busy"
+        back.to_string(),
+        "Could not use \"Fake B\": the device is busy. Still playing on \"Fake A\"."
     );
+    assert_eq!(back.reason(), "the device is busy");
+    let rebuild = RestartError::Rebuild("the patch has a cycle".into());
     assert_eq!(
-        App::unwrap_reopen_error("the stream did not start."),
-        "the stream did not start"
+        rebuild.to_string(),
+        "Could not restart audio: the patch has a cycle. The audio is unchanged."
     );
+    assert_eq!(ReopenError::Restart(rebuild).reason(), "the patch has a cycle");
     assert_eq!(
-        App::unwrap_reopen_error("the stream did not start"),
-        "the stream did not start"
-    );
-    assert_eq!(
-        App::unwrap_reopen_error("no audio output device found"),
+        ReopenError::Open("no audio output device found".into()).reason(),
         "no audio output device found"
+    );
+    assert_eq!(
+        ReopenError::Open("the device is busy.".into()).reason(),
+        "the device is busy"
     );
 }
 
