@@ -1,6 +1,6 @@
 //! Envelopes (FR-LIB-04, MT-ENV-01).
 //!
-//! Spec: `docs/design/p1-modules.md`, Envelope AD mode.
+//! Spec: `docs/design/envelope.md`.
 
 use loom_core::signal::GateReader;
 use loom_core::{
@@ -8,22 +8,23 @@ use loom_core::{
     ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
 };
 use loom_core::{FillsRole, roles};
-use loom_dsp::envelope::{self, Settings, fall, power};
+use loom_dsp::envelope::{self, Mode, Settings, fall, power};
 
-/// `loom.env.envelope`: an envelope with an ADSR mode that follows a gate
-/// and an AD mode that runs once from a gate or a trigger.
+/// `loom.env.envelope`: an envelope with an ADSR mode that follows a gate,
+/// an AD mode that runs once from a gate or a trigger, and an AR mode that
+/// holds 1 while the gate is high, with a delay, a hold, and a loop.
 pub static ENVELOPE: ModuleDescriptor = ModuleDescriptor {
     id: "loom.env.envelope",
     version: 1,
     name: "Envelope",
     category: "Envelope",
     family: loom_core::Family::Modulation,
-    description: "A level from 0 to 1 that rises and falls when a gate starts it. ADSR holds while the gate is high; AD runs once, so a trigger also starts it.",
+    description: "A level from 0 to 1 that a gate starts: ADSR and AR follow the gate and AD runs once, so a trigger also starts it, with an optional delay, hold, and loop.",
     inputs: &[PortSpec {
         name: "gate",
         label: "Gate",
         signal: SignalType::Gate,
-        description: "Going high starts the envelope. In ADSR mode, going low releases it.",
+        description: "Going high starts the envelope; in ADSR and AR, going low releases it.",
         default: PortDefault::Value(0.0),
         range: loom_core::PortRange::Signal,
         channels: Channels::Downmix,
@@ -59,22 +60,23 @@ pub static ENVELOPE: ModuleDescriptor = ModuleDescriptor {
             unit: "s",
             options: ParamOptions::DEFAULT,
         }
-        .logarithmic(),
+        .logarithmic()
+        .shown_when("mode", &[ADSR, AD]),
         ParamSpec {
             name: "sustain",
             label: "Sustain",
-            description: "The level held while the gate stays high. AD mode ignores it.",
+            description: "The level the decay falls to and holds while the gate stays high, in ADSR.",
             min: 0.0,
             max: 1.0,
             default: 0.7,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
-        .shown_when("mode", &[0]),
+        .shown_when("mode", &[ADSR]),
         ParamSpec {
             name: "release",
             label: "Release",
-            description: "Time to fall to 0 after the gate goes low. AD mode ignores it.",
+            description: "Time to fall to 0 after the gate goes low, in ADSR and AR.",
             min: 0.0005,
             max: 10.0,
             default: 0.3,
@@ -82,19 +84,19 @@ pub static ENVELOPE: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .logarithmic()
-        .shown_when("mode", &[0]),
+        .shown_when("mode", &[ADSR, AR]),
         ParamSpec {
             name: "mode",
             label: "Mode",
-            description: "ADSR follows the gate. AD rises and falls once, whatever the gate does next.",
+            description: "ADSR follows the gate; AD rises and falls once; AR rises while the gate is held and falls when it is released.",
             min: 0.0,
-            max: 1.0,
+            max: 2.0,
             default: 0.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["ADSR", "AD"]),
+        .choices(&["ADSR", "AD", "AR"]),
         ParamSpec {
             name: "curve",
             label: "Curve",
@@ -105,25 +107,66 @@ pub static ENVELOPE: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         },
+        // Linear, so 0 is on the knob (envelope.md, Parameters).
+        ParamSpec {
+            name: "delay",
+            label: "Delay",
+            description: "Time to wait after the gate goes high before the attack starts.",
+            min: 0.0,
+            max: 5.0,
+            default: 0.0,
+            unit: "s",
+            options: ParamOptions::DEFAULT,
+        },
+        ParamSpec {
+            name: "hold",
+            label: "Hold",
+            description: "Time to stay at the top after the attack, before the decay.",
+            min: 0.0,
+            max: 5.0,
+            default: 0.0,
+            unit: "s",
+            options: ParamOptions::DEFAULT,
+        }
+        .shown_when("mode", &[ADSR, AD]),
+        ParamSpec {
+            name: "loop",
+            label: "Loop",
+            description: "While the gate is held, the envelope repeats its attack and decay.",
+            min: 0.0,
+            max: 1.0,
+            default: 0.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .integer()
+        .shown_when("mode", &[ADSR, AD]),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Envelope::new(config))),
     panel: Panel::new(
-        15,
-        10,
+        21,
+        11,
         &[
             // The Level light sits beside the contour whose level it shows,
             // at the end of the shape's row, and the shape leaves it room;
             // above the Curve knob it read as one control with it
             // (panel-widgets.md, Read-only shape preview; panels.md, Panel
             // layout, rule 4).
-            Widget::shape(0, 0, 12, "out", "Shape", |params, x, _| envelope_preview(params, x)),
-            Widget::light(12, 0, "level"),
+            Widget::shape(0, 0, 18, "out", "Shape", |params, x, _| envelope_preview(params, x)),
+            Widget::light(18, 0, "level"),
             Widget::select(0, 5, "mode"),
-            Widget::knob(0, 7, "attack"),
-            Widget::knob(3, 7, "decay"),
-            Widget::knob(6, 7, "sustain"),
-            Widget::knob(9, 7, "release"),
-            Widget::knob(12, 7, "curve"),
+            // The knobs start a row lower than the select needs, so the
+            // Loop caption under its switch keeps clear of the Hold knob's
+            // focus ring.
+            Widget::toggle(6, 5, "loop"),
+            // The times in the order the stages run (envelope.md, Panel).
+            Widget::knob(0, 8, "delay"),
+            Widget::knob(3, 8, "attack"),
+            Widget::knob(6, 8, "hold"),
+            Widget::knob(9, 8, "decay"),
+            Widget::knob(12, 8, "sustain"),
+            Widget::knob(15, 8, "release"),
+            Widget::knob(18, 8, "curve"),
         ],
     ),
     displays: &[DisplaySpec {
@@ -137,8 +180,16 @@ pub static ENVELOPE: ModuleDescriptor = ModuleDescriptor {
     roles: &[FillsRole::of(&roles::ENVELOPE)],
 };
 
-/// The envelope's schematic result for the tile preview. Each timed stage
-/// has a minimum schematic width so a short attack remains visible at tile size.
+/// The mode choices, as `shown_when` lists them.
+const ADSR: u32 = 0;
+const AD: u32 = 1;
+const AR: u32 = 2;
+
+/// The envelope's schematic result for the tile preview, in the order the
+/// stages run: delay, attack, hold, decay, the sustain's plateau, and
+/// release, each drawn only where the mode has it. Each timed stage has a
+/// minimum schematic width so a short attack remains visible at tile size.
+/// A loop is drawn as one cycle.
 fn envelope_preview(params: &[f32], x: f32) -> f32 {
     if x <= 0.0 || x >= 1.0 {
         return 0.0;
@@ -147,40 +198,41 @@ fn envelope_preview(params: &[f32], x: f32) -> f32 {
         return 0.0;
     }
     let value = |index: usize| params[index];
-    let (attack, decay, sustain) = (
-        value(Envelope::ATTACK),
-        value(Envelope::DECAY),
-        value(Envelope::SUSTAIN),
-    );
-    let (release, mode, curve) = (value(Envelope::RELEASE), value(Envelope::MODE), value(Envelope::CURVE));
-    let ad = mode >= 0.5;
-    // AD never releases, so its stored Release must not change the view.
-    let timed_total = attack + decay + if ad { 0.0 } else { release };
-    let hold = if ad { 0.0 } else { timed_total * 0.2 };
-    let durations = if ad {
-        [attack, decay, 0.0, 0.0]
-    } else {
-        [attack, decay, hold, release]
-    };
+    let mode = Mode::from_index(value(Envelope::MODE));
+    let (ad, ar) = (mode == Mode::Ad, mode == Mode::Ar);
+    let (delay, attack) = (value(Envelope::DELAY), value(Envelope::ATTACK));
+    // AR has no hold or decay, and AD never releases, so a hidden knob's
+    // stored value does not change the view.
+    let hold = if ar { 0.0 } else { value(Envelope::HOLD) };
+    let decay = if ar { 0.0 } else { value(Envelope::DECAY) };
+    let release = if ad { 0.0 } else { value(Envelope::RELEASE) };
+    let top = if ar { 1.0 } else { value(Envelope::SUSTAIN) };
+    let timed_total = delay + attack + hold + decay + release;
+    let plateau = if ad { 0.0 } else { timed_total * 0.2 };
+    let end = if ad { 0.0 } else { top };
+    // Each stage: its time, the level it starts and ends at, and whether
+    // it is a timed stage that the curve bends.
+    let stages = [
+        (delay, 0.0, 0.0, false),
+        (attack, 0.0, 1.0, true),
+        (hold, 1.0, 1.0, false),
+        (decay, 1.0, end, true),
+        (plateau, end, end, false),
+        (release, end, 0.0, true),
+    ];
     let minimum = (timed_total * 0.12).max(0.03);
-    let weights = durations.map(|time| if time > 0.0 { time.max(minimum) } else { 0.0 });
+    let weights = stages.map(|(time, ..)| if time > 0.0 { time.max(minimum) } else { 0.0 });
     let total: f32 = weights.iter().sum();
     let mut at = x.clamp(0.0, 1.0) * total;
-    let bend = power(curve);
-    if at <= weights[0] {
-        return 1.0 - fall(at / weights[0], bend);
+    let bend = power(value(Envelope::CURVE));
+    for ((_, from, to, timed), weight) in stages.into_iter().zip(weights) {
+        if weight > 0.0 && at <= weight {
+            let progress = if timed { fall(at / weight, bend) } else { 1.0 };
+            return to + (from - to) * progress;
+        }
+        at -= weight;
     }
-    at -= weights[0];
-    let target = if ad { 0.0 } else { sustain };
-    if at <= weights[1] {
-        return target + (1.0 - target) * fall(at / weights[1], bend);
-    }
-    at -= weights[1];
-    if at <= weights[2] {
-        return target;
-    }
-    at -= weights[2];
-    target * fall(at / weights[3].max(f32::EPSILON), bend)
+    0.0
 }
 
 #[cfg(test)]
@@ -198,8 +250,11 @@ struct Envelope {
     decay: f32,
     sustain: f32,
     release: f32,
-    ad: bool,
+    mode: Mode,
     curve: f32,
+    delay: f32,
+    hold: f32,
+    looping: bool,
 }
 
 impl Envelope {
@@ -209,6 +264,9 @@ impl Envelope {
     const RELEASE: usize = ENVELOPE.param_index("release").unwrap();
     const MODE: usize = ENVELOPE.param_index("mode").unwrap();
     const CURVE: usize = ENVELOPE.param_index("curve").unwrap();
+    const DELAY: usize = ENVELOPE.param_index("delay").unwrap();
+    const HOLD: usize = ENVELOPE.param_index("hold").unwrap();
+    const LOOP: usize = ENVELOPE.param_index("loop").unwrap();
 
     /// An idle envelope with the default parameters.
     fn new(config: &ModuleConfig) -> Self {
@@ -219,8 +277,11 @@ impl Envelope {
             decay: 0.2,
             sustain: 0.7,
             release: 0.3,
-            ad: false,
+            mode: Mode::Adsr,
             curve: 0.0,
+            delay: 0.0,
+            hold: 0.0,
+            looping: false,
         }
     }
 }
@@ -238,23 +299,34 @@ impl Module for Envelope {
         let release = io.param(Self::RELEASE);
         let mode = io.param(Self::MODE);
         let curve = io.param(Self::CURVE);
+        let delay = io.param(Self::DELAY);
+        let hold = io.param(Self::HOLD);
+        let looping = io.param(Self::LOOP);
         let ([gate], [out]) = io.split::<1, 1>();
         for (i, (out, &g)) in out.iter_mut().zip(gate).enumerate() {
             let attack = attack.at_or(i, self.attack);
             let decay = decay.at_or(i, self.decay);
             let sustain = sustain.at_or(i, self.sustain).clamp(0.0, 1.0);
             let release = release.at_or(i, self.release);
-            let ad = mode.map_or(i, self.ad, |v| v >= 0.5);
+            // A modulated mode rounds to the nearest choice.
+            let mode = mode.map_or(i, self.mode, Mode::from_index);
             let k = power(curve.at_or(i, self.curve));
+            // A modulated time below 0 counts as 0.
+            let delay = delay.at_or(i, self.delay).max(0.0);
+            let hold = hold.at_or(i, self.hold).max(0.0);
+            let looping = looping.map_or(i, self.looping, |v| v >= 0.5);
 
             *out = self.envelope.tick(
                 self.gate.read(g),
                 Settings {
+                    delay,
                     attack,
+                    hold,
                     decay,
                     sustain,
                     release,
-                    ad,
+                    mode,
+                    looping,
                     power: k,
                 },
             );
@@ -267,8 +339,11 @@ impl Module for Envelope {
             Self::DECAY => self.decay = value,
             Self::SUSTAIN => self.sustain = value,
             Self::RELEASE => self.release = value,
-            Self::MODE => self.ad = value >= 0.5,
+            Self::MODE => self.mode = Mode::from_index(value),
             Self::CURVE => self.curve = value,
+            Self::DELAY => self.delay = value,
+            Self::HOLD => self.hold = value,
+            Self::LOOP => self.looping = value >= 0.5,
             _ => {}
         }
     }

@@ -1,18 +1,26 @@
-//! An ADSR and AD envelope, with a bend on every stage.
+//! An envelope with delay, attack, hold, decay, sustain, and release, in
+//! three modes (ADSR, AD, AR), an optional loop, and a bend on every timed
+//! stage.
 //!
-//! Each stage runs for its set time, whatever level it starts from, so a
-//! retrigger does not click and still takes the full attack time. Built from
-//! first principles.
+//! Each timed stage runs for its set time, whatever level it starts from,
+//! so a retrigger does not click and still takes the full attack time. The
+//! order of the six stages follows the SoundFont 2.04 envelope model
+//! (E-mu Systems, *SoundFont Technical Specification*, version 2.04, 2006,
+//! section 9.1.7); the rest is built from first principles. Spec:
+//! `docs/design/envelope.md`.
 //!
 //! ```
-//! use loom_dsp::envelope::{Envelope, Settings, power};
+//! use loom_dsp::envelope::{Envelope, Mode, Settings, power};
 //!
 //! let settings = Settings {
+//!     delay: 0.0,
 //!     attack: 0.01,
+//!     hold: 0.0,
 //!     decay: 0.1,
 //!     sustain: 0.5,
 //!     release: 0.2,
-//!     ad: false,
+//!     mode: Mode::Adsr,
+//!     looping: false,
 //!     power: power(0.0),
 //! };
 //! let mut envelope = Envelope::new(48_000.0);
@@ -35,34 +43,80 @@ pub fn fall(x: f32, k: f32) -> f32 {
     if k == 1.0 { rest } else { rest.powf(k) }
 }
 
+/// What the envelope does with the gate.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Mode {
+    /// Follows the gate: attack, hold, and decay to the sustain level, which
+    /// it holds while the gate is high, then releases when it falls.
+    #[default]
+    Adsr,
+    /// A one-shot: attack, hold, and decay to 0, whatever the gate does
+    /// after it rises.
+    Ad,
+    /// Rises to 1 while the gate is high, holds 1, and releases when the
+    /// gate falls. Hold, decay, sustain, and loop do not apply.
+    Ar,
+}
+
+impl Mode {
+    /// The mode for a choice index: 0 ADSR, 1 AD, 2 AR. A value between two
+    /// choices rounds to the nearer one, and one outside them is held at
+    /// the nearer end.
+    #[inline]
+    pub fn from_index(value: f32) -> Self {
+        let index = value.round();
+        if index >= 2.0 {
+            Self::Ar
+        } else if index >= 1.0 {
+            Self::Ad
+        } else {
+            Self::Adsr
+        }
+    }
+}
+
 /// Where the envelope is.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Stage {
     /// At 0, waiting for a rising gate.
     Idle,
+    /// Waiting before the attack: the level holds, or a release that was
+    /// running when the gate rose goes on falling.
+    Delay,
     /// Rising from the level it started at to 1.
     Attack,
+    /// Staying at 1 after the attack (ADSR and AD).
+    Hold,
     /// Falling from 1 to the sustain level (ADSR) or to 0 (AD).
     Decay,
-    /// Holding the sustain level while the gate is high (ADSR only).
+    /// Holding the sustain level (ADSR), or 1 (AR), while the gate is high.
     Sustain,
-    /// Falling from the level it started at to 0 (ADSR only).
+    /// Falling from the level it started at to 0.
     Release,
 }
 
 /// The envelope's settings for one sample.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Settings {
+    /// Delay time in seconds: the wait between a rising gate and the
+    /// attack, counted in whole frames.
+    pub delay: f32,
     /// Attack time in seconds.
     pub attack: f32,
+    /// Hold time in seconds: how long the level stays at 1 after the
+    /// attack, counted in whole frames.
+    pub hold: f32,
     /// Decay time in seconds.
     pub decay: f32,
     /// Sustain level, 0 to 1.
     pub sustain: f32,
     /// Release time in seconds.
     pub release: f32,
-    /// True for AD: no sustain or release, so it runs to the end once started.
-    pub ad: bool,
+    /// What the envelope does with the gate.
+    pub mode: Mode,
+    /// While the gate is high, the end of the decay starts the attack again
+    /// (ADSR and AD).
+    pub looping: bool,
     /// The bend, from [`power`].
     pub power: f32,
 }
@@ -74,15 +128,20 @@ pub struct Envelope {
     stage: Stage,
     /// The output level.
     level: f32,
-    /// The level when the current stage started.
+    /// The level when the current timed stage started.
     start: f32,
-    /// Progress through the current stage, from 0 to 1. Kept in `f64`, so
-    /// a 10 s stage at a high sample rate still ends on time.
+    /// Progress through the current timed stage, from 0 to 1. Kept in
+    /// `f64`, so a 10 s stage at a high sample rate still ends on time.
     progress: f64,
+    /// Frames spent in the current delay or hold.
+    elapsed: u64,
+    /// Whether the current delay began during a release, which goes on
+    /// falling until the attack starts.
+    releasing: bool,
     gate_was_high: bool,
-    /// Whether the current decay falls to 0 (AD) rather than to the
-    /// sustain level, so a mode change mid-decay can restart it.
-    decay_ad: bool,
+    /// The mode the current decay or sustain belongs to, so a mode change
+    /// can move its end without a jump.
+    held_mode: Mode,
 }
 
 impl Envelope {
@@ -95,8 +154,10 @@ impl Envelope {
             level: 0.0,
             start: 0.0,
             progress: 0.0,
+            elapsed: 0,
+            releasing: false,
             gate_was_high: false,
-            decay_ad: false,
+            held_mode: Mode::Adsr,
         }
     }
 
@@ -107,8 +168,10 @@ impl Envelope {
         self.level = 0.0;
         self.start = 0.0;
         self.progress = 0.0;
+        self.elapsed = 0;
+        self.releasing = false;
         self.gate_was_high = false;
-        self.decay_ad = false;
+        self.held_mode = Mode::Adsr;
     }
 
     /// The output level.
@@ -123,6 +186,35 @@ impl Envelope {
         self.stage = stage;
         self.start = self.level;
         self.progress = 0.0;
+        self.elapsed = 0;
+        self.releasing = false;
+    }
+
+    /// Starts the decay towards the end `mode` gives it.
+    #[inline]
+    fn enter_decay(&mut self, mode: Mode) {
+        self.enter(Stage::Decay);
+        self.held_mode = mode;
+    }
+
+    /// Holds `level` for as long as the gate is high: the sustain of
+    /// `mode`.
+    #[inline]
+    fn enter_sustain(&mut self, mode: Mode) {
+        self.enter(Stage::Sustain);
+        self.held_mode = mode;
+    }
+
+    /// Releases from the present level, or lets a release that a delay
+    /// carries go on as it was.
+    #[inline]
+    fn release(&mut self) {
+        if self.stage == Stage::Delay && self.releasing {
+            self.stage = Stage::Release;
+            self.releasing = false;
+        } else {
+            self.enter(Stage::Release);
+        }
     }
 
     /// Moves the progress on by one frame of a stage that lasts `seconds`,
@@ -134,84 +226,173 @@ impl Envelope {
         self.progress as f32
     }
 
+    /// `seconds` in whole frames, rounded: a delay or hold of 0 takes no
+    /// frame.
+    #[inline]
+    fn whole_frames(&self, seconds: f32) -> u64 {
+        // A cast from a negative or NaN float saturates at 0.
+        (f64::from(seconds) * self.sample_rate).round() as u64
+    }
+
+    /// One frame of the release: falls from where it started to 0, then
+    /// idles. Returns true when it has ended.
+    #[inline]
+    fn release_step(&mut self, release: f32, k: f32) -> bool {
+        let x = self.advance(release);
+        self.level = self.start * fall(x, k);
+        if x >= 1.0 {
+            self.level = 0.0;
+            return true;
+        }
+        false
+    }
+
     /// Processes one sample and returns the level.
     #[inline]
     pub fn tick(&mut self, gate: bool, settings: Settings) -> f32 {
         let Settings {
+            delay,
             attack,
+            hold,
             decay,
             sustain,
             release,
-            ad,
+            mode,
+            looping,
             power: k,
         } = settings;
         debug_assert!((0.0..=1.0).contains(&sustain), "sustain {sustain}");
         debug_assert!(
-            attack >= 0.0 && decay >= 0.0 && release >= 0.0,
-            "times {attack}, {decay}, {release}"
+            delay >= 0.0 && attack >= 0.0 && hold >= 0.0 && decay >= 0.0 && release >= 0.0,
+            "times {delay}, {attack}, {hold}, {decay}, {release}"
         );
+        let delay_frames = self.whole_frames(delay);
         if gate && !self.gate_was_high {
             // Retrigger from the current level: no click. The attack
             // still takes the full attack time.
-            self.enter(Stage::Attack);
-        } else if !gate && self.gate_was_high && !ad && self.stage != Stage::Idle {
-            self.enter(Stage::Release);
+            if delay_frames == 0 {
+                self.enter(Stage::Attack);
+            } else {
+                // A release that is running goes on falling through the
+                // delay; any other level holds.
+                let releasing = self.stage == Stage::Release || (self.stage == Stage::Delay && self.releasing);
+                self.stage = Stage::Delay;
+                self.elapsed = 0;
+                self.releasing = releasing;
+            }
+        } else if !gate && self.gate_was_high && mode != Mode::Ad && self.stage != Stage::Idle {
+            self.release();
         }
         self.gate_was_high = gate;
-        // AD has no sustain. A switch to AD while holding falls to 0.
-        if ad && self.stage == Stage::Sustain {
-            self.enter(Stage::Decay);
-            self.decay_ad = true;
-        }
-        // A mode change mid-decay moves the decay's end. Restart the
-        // stage from the current level, so the output does not jump.
-        // With the gate already low, ADSR goes on to the release.
-        if self.stage == Stage::Decay && self.decay_ad != ad {
-            self.enter(if ad || gate { Stage::Decay } else { Stage::Release });
-            self.decay_ad = ad;
-        }
+        self.change_mode(gate, mode);
 
-        match self.stage {
-            Stage::Idle => self.level = 0.0,
-            Stage::Attack => {
-                let x = self.advance(attack);
-                self.level = self.start + (1.0 - self.start) * (1.0 - fall(x, k));
-                if x >= 1.0 {
-                    self.level = 1.0;
-                    self.enter(Stage::Decay);
-                    self.decay_ad = ad;
+        // A delay or hold that has run its frames hands over to the next
+        // stage on the same frame, so a time of 0 takes no frame.
+        loop {
+            match self.stage {
+                Stage::Idle => self.level = 0.0,
+                Stage::Delay => {
+                    if self.elapsed >= delay_frames {
+                        self.enter(Stage::Attack);
+                        continue;
+                    }
+                    self.elapsed += 1;
+                    if self.releasing && self.release_step(release, k) {
+                        // The release ended: the level stays at 0 for the
+                        // rest of the delay.
+                        self.releasing = false;
+                    }
                 }
-            }
-            Stage::Decay => {
-                let x = self.advance(decay);
-                let end = if ad { 0.0 } else { sustain };
-                self.level = end + (self.start - end) * fall(x, k);
-                if x >= 1.0 {
-                    self.level = end;
-                    if ad {
+                Stage::Attack => {
+                    let x = self.advance(attack);
+                    self.level = self.start + (1.0 - self.start) * (1.0 - fall(x, k));
+                    if x >= 1.0 {
+                        self.level = 1.0;
+                        match mode {
+                            Mode::Ar => self.enter_sustain(Mode::Ar),
+                            _ if self.whole_frames(hold) > 0 => self.enter(Stage::Hold),
+                            _ => self.enter_decay(mode),
+                        }
+                    }
+                }
+                Stage::Hold => {
+                    if self.elapsed >= self.whole_frames(hold) {
+                        match mode {
+                            Mode::Ar => self.enter_sustain(Mode::Ar),
+                            _ => self.enter_decay(mode),
+                        }
+                        continue;
+                    }
+                    self.elapsed += 1;
+                    self.level = 1.0;
+                }
+                Stage::Decay => {
+                    let x = self.advance(decay);
+                    let end = if mode == Mode::Ad { 0.0 } else { sustain };
+                    self.level = end + (self.start - end) * fall(x, k);
+                    if x >= 1.0 {
+                        self.level = end;
+                        if gate && looping {
+                            // Loop: the attack starts again from here. Hold
+                            // repeats; the delay does not.
+                            self.enter(Stage::Attack);
+                        } else if mode == Mode::Ad {
+                            self.stage = Stage::Idle;
+                        } else if gate {
+                            self.enter_sustain(mode);
+                        } else {
+                            // The gate fell while the mode was AD, so no
+                            // falling edge will come: release from here.
+                            self.enter(Stage::Release);
+                        }
+                    }
+                }
+                Stage::Sustain => {
+                    self.level = if self.held_mode == Mode::Ar { 1.0 } else { sustain };
+                }
+                Stage::Release => {
+                    if self.release_step(release, k) {
                         self.stage = Stage::Idle;
-                    } else if gate {
-                        self.stage = Stage::Sustain;
-                    } else {
-                        // The gate fell while the mode was AD, so no
-                        // falling edge will come: release from here.
-                        self.enter(Stage::Release);
                     }
                 }
             }
-            Stage::Sustain => self.level = sustain,
-            Stage::Release => {
-                let x = self.advance(release);
-                self.level = self.start * fall(x, k);
-                if x >= 1.0 {
-                    self.level = 0.0;
-                    self.stage = Stage::Idle;
-                }
-            }
+            break;
         }
         self.level
+    }
+
+    /// Applies a change of mode to the stage running now, without moving
+    /// the level (docs/design/envelope.md, Changing the mode).
+    #[inline]
+    fn change_mode(&mut self, gate: bool, mode: Mode) {
+        match self.stage {
+            Stage::Sustain if self.held_mode != mode => match mode {
+                // AD has no sustain: fall to 0 from here.
+                Mode::Ad => self.enter_decay(Mode::Ad),
+                // From AR's held 1, decay to the sustain level.
+                Mode::Adsr if gate => self.enter_decay(Mode::Adsr),
+                // From ADSR's sustain, rise to AR's held 1.
+                Mode::Ar if gate => self.enter(Stage::Attack),
+                _ => self.release(),
+            },
+            Stage::Decay if self.held_mode != mode => match mode {
+                Mode::Ar if gate => self.enter(Stage::Attack),
+                Mode::Ar => self.release(),
+                // The decay's end moved: restart it from here, towards the
+                // new end. With the gate already low, ADSR goes on to the
+                // release.
+                Mode::Ad => self.enter_decay(Mode::Ad),
+                Mode::Adsr if gate => self.enter_decay(Mode::Adsr),
+                Mode::Adsr => self.enter(Stage::Release),
+            },
+            Stage::Delay | Stage::Attack | Stage::Hold if mode == Mode::Ar && !gate => self.release(),
+            _ => {}
+        }
     }
 }
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod m1_tests;

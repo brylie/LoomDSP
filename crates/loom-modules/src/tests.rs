@@ -150,6 +150,7 @@ fn panels_follow_the_spec() {
                 ("loom.pitch.scale", "mode"),
                 ("loom.pitch.quantise", "mode"),
                 ("loom.pitch.quantise", "scale"),
+                ("loom.env.envelope", "loop"),
             ];
             if non_knob.contains(&(descriptor.id, param.name)) {
                 assert!(
@@ -267,12 +268,15 @@ fn parameters_in_hz_and_seconds_are_logarithmic() {
                 assert_eq!(param.options.mapping, ParamMapping::Linear);
                 continue;
             }
-            // Random's glide, Selector's fade, and Gate Shaper's delay start at
-            // 0 (instant), for the same reason.
+            // Random's glide, Selector's fade, Gate Shaper's delay, and the
+            // Envelope's delay and hold start at 0 (instant), for the same
+            // reason.
             if [
                 ("loom.rand.random", "glide"),
                 ("loom.route.selector", "fade"),
                 ("loom.gate.shaper", "delay"),
+                ("loom.env.envelope", "delay"),
+                ("loom.env.envelope", "hold"),
             ]
             .contains(&(descriptor.id, param.name))
             {
@@ -393,7 +397,7 @@ fn module_text_follows_the_rules() {
 fn choice_ranges_read_as_names() {
     let env = crate::registry().resolve("loom.env.envelope").unwrap();
     let mode = env.params.iter().find(|p| p.name == "mode").unwrap();
-    assert_eq!(mode.range_text(), "ADSR or AD");
+    assert_eq!(mode.range_text(), "ADSR, AD, or AR");
     assert_eq!(mode.default_text(), "ADSR");
     let lfo = crate::registry().resolve("loom.mod.lfo").unwrap();
     let shape = lfo.params.iter().find(|p| p.name == "shape").unwrap();

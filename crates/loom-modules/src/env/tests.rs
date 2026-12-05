@@ -215,3 +215,93 @@ fn display_follows_the_level() {
     assert_eq!(out[1_999], 0.0, "released");
     assert_eq!(display[0], 0.0);
 }
+
+/// Plays `gate` in blocks of `block` frames, with `mode` set to `to` at
+/// frame `switch`, which always falls on a block boundary.
+fn play_switching(params: &[(&str, f32)], gate: &[f32], switch: usize, to: f32, block: usize) -> Vec<f32> {
+    let mut env = make(params);
+    let mode = ENVELOPE.param_index("mode").unwrap();
+    let mut out = Vec::with_capacity(gate.len());
+    for (from, until) in [(0, switch), (switch, gate.len())] {
+        if from == switch {
+            env.set_param(mode, to);
+        }
+        for chunk in gate[from..until].chunks(block) {
+            out.extend(play(env.as_mut(), chunk));
+        }
+    }
+    out
+}
+
+/// Switching between ADSR, AD, and AR in every stage (delay, attack, hold,
+/// decay, sustain, release), with the gate high and low, gives the same
+/// output at block sizes 1, 77, and 512 and never steps more than one frame
+/// of the steepest stage (envelope.md, Changing the mode).
+#[test]
+fn every_mode_change_is_click_free_at_every_block_size() {
+    // 1 kHz: delay 20, attack 40, hold 20, decay 40, release 40 frames. The
+    // gate is high for 300 frames, so the sustain lasts from 120 to 300.
+    let params = [
+        ("delay", 0.02),
+        ("attack", 0.04),
+        ("hold", 0.02),
+        ("decay", 0.04),
+        ("sustain", 0.5),
+        ("release", 0.04),
+    ];
+    let gate: Vec<f32> = (0..600).map(|i| if i < 300 { 1.0 } else { 0.0 }).collect();
+    let steepest = 1.0 / 40.0 + 1e-6;
+    // A frame in each stage: delay, attack, hold, decay, sustain, release,
+    // and idle.
+    let switches = [10, 40, 70, 100, 200, 320, 500];
+    for from in [0.0, 1.0, 2.0] {
+        for to in [0.0, 1.0, 2.0] {
+            if from == to {
+                continue;
+            }
+            let mut settings = params.to_vec();
+            settings.push(("mode", from));
+            for switch in switches {
+                let one = play_switching(&settings, &gate, switch, to, 1);
+                for block in [77, 512] {
+                    assert_eq!(
+                        play_switching(&settings, &gate, switch, to, block),
+                        one,
+                        "mode {from} to {to} at frame {switch}, block {block}"
+                    );
+                }
+                for (frame, pair) in one.windows(2).enumerate() {
+                    assert!(
+                        (pair[1] - pair[0]).abs() <= steepest,
+                        "mode {from} to {to} at frame {switch}: {} to {} on frame {}",
+                        pair[0],
+                        pair[1],
+                        frame + 1
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// AR holds 1 while the gate is high, then releases; its hidden decay,
+/// sustain, hold, and loop change nothing.
+#[test]
+fn ar_holds_1_while_the_gate_is_high() {
+    let gate: Vec<f32> = (0..300).map(|i| if i < 200 { 1.0 } else { 0.0 }).collect();
+    let mut env = make(&[("mode", 2.0), ("attack", 0.01), ("release", 0.05)]);
+    let out = play(env.as_mut(), &gate);
+    assert!(out[20..200].iter().all(|&v| v == 1.0));
+    assert!(out[199] > out[230] && out[230] > 0.0);
+    assert_eq!(out[299], 0.0);
+    let mut other = make(&[
+        ("mode", 2.0),
+        ("attack", 0.01),
+        ("release", 0.05),
+        ("decay", 1.0),
+        ("sustain", 0.1),
+        ("hold", 0.5),
+        ("loop", 1.0),
+    ]);
+    assert_eq!(play(other.as_mut(), &gate), out);
+}
