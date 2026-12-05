@@ -93,6 +93,9 @@ pub(crate) struct GridSend {
     start: Option<Start>,
     /// True once a send after the next frame is asked for.
     frame_asked: bool,
+    /// What the status line says over the cell under the pointer, as the
+    /// canvas last reported it (panel-widgets.md, Step grid, Status line).
+    pub(crate) hint: Option<&'static str>,
 }
 
 impl GridSend {

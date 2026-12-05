@@ -654,6 +654,30 @@ fn the_window_s_double_click_is_one_step() {
     assert_eq!(ui.app().session.edits.history.len(), 4);
 }
 
+/// Over a cell the status line says what a press there does, and the
+/// pointer stays the canvas's own; off the cells the line goes back.
+#[test]
+fn the_status_line_says_what_a_press_does() {
+    // With a transport, the status line has no note of one added.
+    let text = r#"Patch(version: 1, modules: [
+        PatchModule(id: 1, kind: "test.sequence@1"),
+        PatchModule(id: 2, kind: "loom.clock.transport@1", position: Some((0.0, 900.0))),
+    ])"#;
+    let mut ui = crate::ui_test::Ui::with_app(crate::tests::app_with_text(text));
+    ui.centre_on(1);
+    ui.zoom_canvas(1.0);
+    let at = cell_point(&mut ui, 1, GATE, 3);
+    ui.move_to(at);
+    assert_eq!(ui.app().alerts.status(), loom_canvas::GATE_HINT);
+    assert_eq!(ui.app().hint_cursor(), None, "no grab hand");
+    let at = cell_point(&mut ui, 1, BOTH, 3);
+    ui.move_to(at);
+    assert_eq!(ui.app().alerts.status(), loom_canvas::BOTH_HINT);
+    let away = ui.canvas().to_window(loom_ui_core::Point::new(-500.0, -500.0));
+    ui.move_to(away);
+    assert_ne!(ui.app().alerts.status(), loom_canvas::BOTH_HINT);
+}
+
 /// Holds a click's step on a pattern that waits for room, as a refused
 /// click leaves it: the step open, the value kept, and the busy line.
 fn hold_waiting(app: &mut App, module: ModuleId, step: usize) {

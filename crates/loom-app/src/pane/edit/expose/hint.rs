@@ -22,7 +22,11 @@ impl App {
     /// with the words for the patch as it is now. Run after every update,
     /// so an Undo while the key is held never leaves old words.
     pub(crate) fn refresh_expose_hint(&mut self) {
-        let words = self.expose_hint_words();
+        // A step grid's cell says what a press there does, unless the key
+        // is held for a drag to the panel.
+        let words = self
+            .expose_hint_words()
+            .or_else(|| self.session.grid.hint.map(str::to_owned));
         self.alerts.set_expose_hint(words);
     }
 
@@ -36,10 +40,11 @@ impl App {
         matches!(self.wanted(module, widgets), Wanted::Expose { .. })
     }
 
-    /// The grab hand while the hint shows, or `None` where the canvas
-    /// decides.
+    /// The grab hand while the expose hint shows, or `None` where the
+    /// canvas decides. A step grid's hint shares the status line, not the
+    /// hand.
     pub(crate) fn hint_cursor(&self) -> Option<Cursor> {
-        self.alerts.expose_hint.is_some().then_some(Cursor::Grab)
+        self.expose_hint_words().is_some().then_some(Cursor::Grab)
     }
 
     /// What the status line says while the key is held over a control:

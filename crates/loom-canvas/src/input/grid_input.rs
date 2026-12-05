@@ -9,6 +9,16 @@ use crate::data_view::{GridData, GridView, LaneForm};
 use crate::scene::WidgetViewKind;
 use event::GridEdit;
 
+/// What the status line says over a gate cell (panel-widgets.md, Step
+/// grid, Status line).
+pub const GATE_HINT: &str = "Click to flip. Drag to paint a run.";
+/// What the status line says over a value cell.
+pub const VALUE_HINT: &str = "Drag up or down to change. Alt-drag to draw. Double-click to reset.";
+/// What the status line says over a cell of both lanes.
+pub const BOTH_HINT: &str = "Click to flip. Drag up or down to change the value. Alt-drag to draw.";
+/// What the status line says over a chord cell, which takes no press.
+pub const CHORD_HINT: &str = "Chords are set by the module.";
+
 /// How a press on a step grid's cell goes on while the pointer is down.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum GridDrag {
@@ -80,6 +90,38 @@ impl CanvasModel<'_> {
         let rect = tile.widget_bounds(widget)?;
         let data = self.data?.grid(module, widget)?;
         Some((view, Point::new(rect.x, rect.y), data))
+    }
+
+    /// Reports what the status line says over the step grid cell under the
+    /// pointer, when it changed: what a press there does. Nothing during a
+    /// gesture, where the value shows instead, or while a pop-up has the
+    /// keys.
+    pub(super) fn sync_grid_hint(&self, state: &mut CanvasInput, out: &mut Reaction) {
+        let idle = matches!(state.interaction, Interaction::Idle) && !state.focus.has_overlay();
+        let hint = match state.hover {
+            Some(Hit::Grid {
+                module,
+                widget,
+                cell: Some((lane, _)),
+            }) if idle => self
+                .scene
+                .module(module)
+                .and_then(|tile| match &tile.panel.widgets.get(widget)?.kind {
+                    WidgetViewKind::Grid(view) => Some(view.lanes.get(lane)?.form),
+                    _ => None,
+                })
+                .map(|form| match form {
+                    LaneForm::Gates => GATE_HINT,
+                    LaneForm::Values => VALUE_HINT,
+                    LaneForm::Both => BOTH_HINT,
+                    LaneForm::Chords => CHORD_HINT,
+                }),
+            _ => None,
+        };
+        if state.grid_hint != hint {
+            state.grid_hint = hint;
+            out.emit(CanvasEvent::GridHint(hint));
+        }
     }
 
     /// A press on a step grid. It selects the tile and never moves it. On a

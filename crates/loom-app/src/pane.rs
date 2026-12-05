@@ -367,6 +367,7 @@ impl App {
             | CanvasEvent::ExposeDrop { .. }
             | CanvasEvent::ExposeCancel { .. }
             | CanvasEvent::ExposeHint(_)
+            | CanvasEvent::GridHint(_)
             | CanvasEvent::Delete(_)
             | CanvasEvent::OpenBrowser { .. }
             | CanvasEvent::ProbeMenu { .. }

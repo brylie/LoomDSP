@@ -162,6 +162,11 @@ pub enum CanvasEvent {
     /// grab pointer and the status line from it (panels.md, Expose by drag,
     /// How a player finds it).
     ExposeHint(Option<(u32, Vec<usize>)>),
+    /// What the status line says over the step grid cell under the
+    /// pointer: what a press there does, by its lane, or `None` off a cell
+    /// and during a gesture. Sent only when it changes (panel-widgets.md,
+    /// Step grid, Status line).
+    GridHint(Option<&'static str>),
     /// Delete modules.
     Delete(Vec<u32>),
     /// Set a control on a module's panel to a value, as a screen reader's

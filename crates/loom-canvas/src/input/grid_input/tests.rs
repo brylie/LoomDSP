@@ -545,3 +545,48 @@ fn a_lane_name_and_a_length_mark_hover() {
     let canvas = canvas.values(&values);
     assert_eq!(hover_words(&canvas, gap).unwrap().1.unwrap(), "Length: 3 steps, now 2.");
 }
+
+/// The hints the canvas reported among `events`.
+fn hints(events: &[CanvasEvent]) -> Vec<Option<&'static str>> {
+    events
+        .iter()
+        .filter_map(|event| match event {
+            CanvasEvent::GridHint(hint) => Some(*hint),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Over a cell the canvas reports what a press there does, by its lane,
+/// once for each change; off the cells, and while a press is held, it
+/// reports none.
+#[test]
+fn a_cell_says_what_a_press_does() {
+    let (scene, views, selected) = (scene(), views(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = state();
+    let now = Instant::now();
+    // As the host sends it: the event, then the steps after every event.
+    let event = |state: &mut CanvasInput, event: PointerEvent, at: Point| {
+        let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
+        let mut out = Reaction::default();
+        canvas.on_event(state, Some(&Event::Pointer(event)), Some(at), bounds, now, &mut out);
+        hints(&out.events)
+    };
+    let over = |state: &mut CanvasInput, lane, step| {
+        let at = cell(&canvas, lane, step, Vector::ZERO);
+        event(state, PointerEvent::Moved, at)
+    };
+    assert_eq!(over(&mut state, GATE, 0), [Some(GATE_HINT)]);
+    assert_eq!(over(&mut state, GATE, 1), [], "the same words are not reported again");
+    assert_eq!(over(&mut state, VALUE, 0), [Some(VALUE_HINT)]);
+    assert_eq!(over(&mut state, BOTH, 2), [Some(BOTH_HINT)]);
+    assert_eq!(over(&mut state, CHORD, 3), [Some(CHORD_HINT)]);
+    let (view, origin, _) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
+    let name = view.name_rect(origin, GATE).center();
+    assert_eq!(event(&mut state, PointerEvent::Moved, name), [None]);
+    assert_eq!(over(&mut state, GATE, 0), [Some(GATE_HINT)]);
+    let at = cell(&canvas, GATE, 0, Vector::ZERO);
+    let pressed = event(&mut state, PointerEvent::Pressed(PointerButton::Left), at);
+    assert_eq!(pressed, [None], "a press shows its value instead");
+}

@@ -60,6 +60,7 @@ pub use map::{MapGraph, MapLine, MapLineKind, MapView};
 pub use event::{BrowserPlacement, CanvasEvent, ControlPart, GridEdit};
 pub use expose_hint::HINT_DELAY;
 pub use frame::FrameCache;
+pub use grid_input::{BOTH_HINT, CHORD_HINT, GATE_HINT, VALUE_HINT};
 pub use panel_edit::{EditEvent, EditGrab, EditItem, EditKind, PanelEdit, outline_dashes, panel_grip, panel_room};
 // What the widget's text drawing needs from the files below.
 pub(crate) use overlay::learned_label;
@@ -1074,6 +1075,7 @@ impl<'a> CanvasModel<'a> {
         self.handle(state, event, pointer, bounds, now, out);
         self.sync_hover_text(state, now, out);
         self.sync_expose_hint(state, now, out);
+        self.sync_grid_hint(state, out);
     }
 
     fn emit(&self, out: &mut Reaction, event: CanvasEvent) {
@@ -1532,6 +1534,9 @@ pub struct CanvasInput {
     last_now: Option<Instant>,
     /// The held shortcut key and the expose hint it shows (`expose_hint.rs`).
     expose_hint: expose_hint::HintState,
+    /// What the status line says over the step grid cell under the
+    /// pointer, as last reported (`grid_input.rs`).
+    grid_hint: Option<&'static str>,
 }
 
 /// The moment an event arrives in: where the pointer is, where the canvas
