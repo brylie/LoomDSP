@@ -17,13 +17,14 @@ Levels are measured in **decibels** (dB), a scale of ratios: every 20 dB down is
 
 At g = 1 each repeat is as loud as the last, so the echoes never fade. Add new sound while it holds, and the old repeats and the new pile up. In a perfect loop the level would grow without end.
 
-A limit in the loop stops that. The Delay's limit is exactly straight up to half of full scale and bends smoothly above it, so normal echoes pass untouched and only a loop that has filled up is held back. A hard clip would also hold the level, but it adds harsh harmonics every time round. The smooth bend adds only a little, and only to the loudest parts.
+A limit in the loop stops that. The Delay's limit is exactly straight up to full scale and bends smoothly above it, so normal echoes pass untouched and only a loop that has filled up is held back. A hard clip would also hold the level, but it adds harsh harmonics every time round. The smooth bend adds only a little, and only to the loudest parts.
 
 ## Character comes from what happens on each trip
 
 Anything inside the loop happens again on every repeat:
 
 - **A low-pass** makes each echo darker than the last, as tape and old analog echoes do.
+- **A clocked chain** of storage cells, as in old analog echoes, passes the sound one cell on at each tick of a clock. A longer time needs a slower clock, and a chain sampled at that clock cannot carry anything above half of it, so its filters must sit lower. That is why such an echo gets darker as its time gets longer, and why the Delay's Analog mode ties its low-pass to the clock.
 - **A slight curve** (saturation) rounds the loud parts a little more each time.
 - **A slowly moving read point** bends the pitch, like a tape whose speed wanders. Musicians call the slow part wow and the fast part flutter.
 - **An all-pass filter** lets every frequency through at the same level and changes only when each one arrives. So a sharp click, where all frequencies arrive at once, is smeared into a short burst. Each trip smears it more, and the echoes melt into a wash.
@@ -78,3 +79,4 @@ A spring tank sends sound along a coiled wire, and the wire carries low and high
 
 - J. O. Smith III, *Physical Audio Signal Processing*, CCRMA, online: the chapter on artificial reverberation, free to read.
 - J. Dattorro, "Effect Design, Part 1: Reverberator and Other Filters" and "Part 2: Delay-Line Modulation and Chorus", *J. Audio Eng. Soc.*, vol. 45, 1997.
+- C. Raffel and J. Smith, "Practical Modeling of Bucket-Brigade Device Circuits", *Proc. DAFx-10*, Graz, 2010: how a clocked chain of storage cells delays, filters, and colours a sound.

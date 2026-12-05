@@ -13,7 +13,7 @@ use loom_test::{Harness, Render, Signal};
 
 const RATE: f32 = 48_000.0;
 
-/// Clean, Tape, and Diffuse, by number.
+/// Clean, Tape, Diffuse, and Analog, by number.
 const MODES: [f32; 4] = [0.0, 1.0, 2.0, 3.0];
 
 /// A one-sample impulse of `size` at frame 0.

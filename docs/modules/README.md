@@ -20,7 +20,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 |---|---|---|
 | [All-Pass](loom.time.allpass.md) | `loom.time.allpass` | A delay-based filter that passes every frequency at the same level but smears their timing. Chains of them build reverbs and diffusers. |
 | [Crossover](loom.filter.crossover.md) | `loom.filter.crossover` | Splits a signal into two or three frequency bands that sum to a flat level. |
-| [Delay](loom.fx.delay.md) | `loom.fx.delay` | Echoes a sound in time with the music or in seconds, clean, like a tape, or smeared into a wash, and bounces the repeats between the sides. |
+| [Delay](loom.fx.delay.md) | `loom.fx.delay` | Echoes a sound in time with the music or in seconds, clean, like a tape, smeared into a wash, or dark and rough like a chain of storage cells, and bounces the repeats between the sides. |
 | [Delay Line](loom.time.delay.md) | `loom.time.delay` | Plays its input back after a set time, for echoes, chorus, and feedback. The time input adds seconds to the time knob. |
 | [Dynamics](loom.dyn.dynamics.md) | `loom.dyn.dynamics` | Compresses, limits, expands, gates, or ducks a signal, with a sidechain that can come from another signal. |
 | [EQ](loom.eq.eq.md) | `loom.eq.eq` | Shapes the balance of frequencies with two cuts, two shelves, and a mid band. |

@@ -1,5 +1,5 @@
 //! The colour stages: what each mode does to the write on every pass
-//! (delay-effect.md, rules 19 and 20).
+//! (delay-effect.md, rules 19 to 21).
 
 use super::{ANALOG, DIFFUSE, Delay, Frame, Memory, Side, TAPE};
 use loom_dsp::delay::Allpass;
@@ -78,7 +78,7 @@ impl Colour {
 }
 
 impl Delay {
-    /// One side's colour stage for `mode` (rules 19 and 20).
+    /// One side's colour stage for `mode` (rules 19 to 21).
     pub(super) fn colour(
         colour: Colour,
         side: &mut Side,

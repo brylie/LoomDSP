@@ -1,5 +1,5 @@
-//! Delay (MT-DELAY-04): echoes in time with the music or in seconds, in three
-//! characters, that bounce between the sides.
+//! Delay (MT-DELAY-04): echoes in time with the music or in seconds, in four
+//! characters, with up to four taps, that bounce between the sides.
 //!
 //! Spec: `docs/design/delay-effect.md`. Explainer:
 //! `docs/learn/echoes-and-reverberation.md`. The loop's parts are plain
@@ -154,7 +154,7 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
     name: "Delay",
     category: "Effects",
     family: loom_core::Family::FiltersAndEffects,
-    description: "Echoes a sound in time with the music or in seconds, clean, like a tape, or smeared into a wash, and bounces the repeats between the sides.",
+    description: "Echoes a sound in time with the music or in seconds, clean, like a tape, smeared into a wash, or dark and rough like a chain of storage cells, and bounces the repeats between the sides.",
     inputs: &[stereo_port("in", "In", "The sound to echo.", Channels::Stereo)],
     outputs: &[stereo_port(
         "out",
@@ -213,7 +213,7 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
         percent(
             "wobble",
             "Wobble",
-            "How much the tape's speed drifts, bending the repeats' pitch.",
+            "How much the speed drifts, bending the repeats' pitch.",
             30.0,
             0.01,
         )

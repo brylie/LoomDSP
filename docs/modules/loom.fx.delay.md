@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-Echoes a sound in time with the music or in seconds, clean, like a tape, or smeared into a wash, and bounces the repeats between the sides.
+Echoes a sound in time with the music or in seconds, clean, like a tape, smeared into a wash, or dark and rough like a chain of storage cells, and bounces the repeats between the sides.
 
 | | |
 |---|---|
@@ -34,7 +34,7 @@ Echoes a sound in time with the music or in seconds, clean, like a tape, or smea
 | **Note** (`time_note`) | 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1/8 dotted | How long until the first echo, as a note at the tempo. |
 | **Feedback** (`feedback`) | 0 to 100 % | 40 % | How much of each repeat comes back as the next. |
 | **Tone** (`tone`) | Dark 100% to Thin 100% | Flat | Darkens the repeats below the middle and thins them above it, more on each pass. |
-| **Wobble** (`wobble`) | 0 to 100 % | 30 % | How much the tape's speed drifts, bending the repeats' pitch. |
+| **Wobble** (`wobble`) | 0 to 100 % | 30 % | How much the speed drifts, bending the repeats' pitch. |
 | **Diffusion** (`diffusion`) | 0 to 100 % | 60 % | How much each pass smears the repeats. |
 | **Change** (`change`) | Fade or Glide | Fade | How the echoes move to a new time: a crossfade, or a glide that bends the pitch. |
 | **Taps** (`taps`) | 1 to 4, whole numbers | 1 | How many echoes each repeat holds, spaced evenly across the time and each quieter than the last. |
