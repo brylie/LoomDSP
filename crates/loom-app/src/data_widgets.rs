@@ -132,16 +132,16 @@ impl Shown {
         })
     }
 
-    /// Each chord lane's chords in `words`, one for each drawn step, `None`
-    /// where the step holds no chord; empty for a lane of another kind.
-    fn chords(&self, words: fn(&loom_core::Chord) -> String) -> Vec<Vec<Option<String>>> {
+    /// Each chord lane's entries in `words`, one for each drawn step, `None`
+    /// where the step holds no entry; empty for a lane of another kind.
+    fn chords(&self, words: fn(&loom_core::ChordEntry) -> String) -> Vec<Vec<Option<String>>> {
         self.lengths
             .iter()
             .zip(self.kinds)
             .enumerate()
             .map(|(lane, (&length, kind))| match kind {
                 LaneKind::Chords => (0..length)
-                    .map(|step| self.pattern.chord(lane, step).map(|chord| words(&chord)))
+                    .map(|step| self.pattern.chord(lane, step).map(|entry| words(&entry)))
                     .collect(),
                 _ => Vec::new(),
             })
@@ -184,7 +184,7 @@ pub(crate) fn grid_data(node: &Node, widget: &Widget, spec: &GridSpec, newest: O
     GridData {
         steps: vec![shown.steps; shown.lengths.len().min(shown.kinds.len())],
         lanes,
-        chords: shown.chords(crate::chord_words::chord_words),
+        chords: shown.chords(crate::chord_words::entry_words),
     }
 }
 
@@ -197,7 +197,7 @@ fn spoken_chords(
     newest: Option<&Arc<Pattern>>,
 ) -> Vec<Vec<Option<String>>> {
     Shown::of(node, widget, spec, newest)
-        .map_or_else(Vec::new, |shown| shown.chords(crate::chord_words::spoken_chord_words))
+        .map_or_else(Vec::new, |shown| shown.chords(crate::chord_words::spoken_entry_words))
 }
 
 /// Writes the words of every step grid lane's length mark into `values`,

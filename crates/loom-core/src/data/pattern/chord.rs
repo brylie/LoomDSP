@@ -19,6 +19,55 @@ pub struct Chord {
     pub octave_spread: Option<u8>,
 }
 
+/// What one step of a chord lane holds. An empty step, `None` in the lane,
+/// goes on with the entry before it (`docs/design/module-data.md`, Chords).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChordEntry {
+    /// A chord.
+    Chord(Chord),
+    /// Silence until the next entry.
+    Rest,
+}
+
+impl ChordEntry {
+    /// The chord, or `None` for a Rest.
+    pub fn chord(self) -> Option<Chord> {
+        match self {
+            Self::Chord(chord) => Some(chord),
+            Self::Rest => None,
+        }
+    }
+
+    /// True when it holds a root or a shape this build does not know, so it
+    /// plays as a Continue step.
+    pub fn is_unknown(self) -> bool {
+        self.chord().is_some_and(Chord::is_unknown)
+    }
+
+    /// The entry with every number in its range.
+    pub(super) fn limited(self, cut: &mut Cut) -> Self {
+        match self {
+            Self::Chord(chord) => Self::Chord(chord.limited(cut)),
+            Self::Rest => Self::Rest,
+        }
+    }
+
+    /// The numbers of the names it holds that this build does not know.
+    pub(super) fn unknown_names(&mut self) -> impl Iterator<Item = &mut u16> {
+        let chord = match self {
+            Self::Chord(chord) => Some(chord),
+            Self::Rest => None,
+        };
+        chord.into_iter().flat_map(Chord::unknown_names)
+    }
+}
+
+impl From<Chord> for ChordEntry {
+    fn from(chord: Chord) -> Self {
+        Self::Chord(chord)
+    }
+}
+
 /// The root of a [`Chord`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ChordRoot {
@@ -27,7 +76,7 @@ pub enum ChordRoot {
     /// A step of the patch scale, from 1 to [`ChordRoot::MAX_DEGREE`].
     Degree(u8),
     /// A name this build does not know: [`Pattern::name`](super::Pattern::name).
-    /// The chord is silent.
+    /// The step plays as a Continue step: the entry before it goes on.
     Unknown(u16),
 }
 
@@ -113,7 +162,7 @@ pub enum ChordShape {
     /// Four notes of the patch scale, every other one from the root.
     Scale7,
     /// A name this build does not know: [`Pattern::name`](super::Pattern::name).
-    /// The chord is silent.
+    /// The step plays as a Continue step: the entry before it goes on.
     Unknown(u16),
 }
 
@@ -174,6 +223,11 @@ impl ChordShape {
 impl Chord {
     /// Most octaves a chord is spread over.
     pub const MAX_SPREAD: u8 = 3;
+
+    /// True when its root or its shape is a name this build does not know.
+    pub fn is_unknown(self) -> bool {
+        matches!(self.root, ChordRoot::Unknown(_)) || matches!(self.shape, ChordShape::Unknown(_))
+    }
 
     /// The chord with every number in its range. The inversion of a shape this
     /// build does not know is kept as it is.

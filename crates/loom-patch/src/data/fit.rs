@@ -3,7 +3,7 @@
 
 use super::{DataPlace, PatchData, name};
 use crate::{Patch, PatchModule};
-use loom_core::{ChordRoot, ChordShape, Cut, DataKind, DataSlotSpec, Lane, Registry, SlotData};
+use loom_core::{Cut, DataKind, DataSlotSpec, Lane, Registry, SlotData};
 use std::fmt;
 
 /// What one slot did not get as the file has it.
@@ -52,8 +52,13 @@ impl fmt::Display for DataIssue {
         }
         match self.problem {
             Problem::Cut(cut) => write!(f, ": {cut}"),
-            Problem::Chords(1) => f.write_str(": 1 chord is not known to this version and makes no sound"),
-            Problem::Chords(count) => write!(f, ": {count} chords are not known to this version and make no sound"),
+            Problem::Chords(1) => {
+                f.write_str(": 1 chord is not known to this version and is played as a Continue step")
+            }
+            Problem::Chords(count) => write!(
+                f,
+                ": {count} chords are not known to this version and are played as Continue steps"
+            ),
             Problem::Scale => f.write_str(": the scale of its audio is not valid, so it plays at scale 1"),
             Problem::NotShown { audio: false } => {
                 f.write_str(": this version cannot show it, and drawing here replaces it")
@@ -76,10 +81,7 @@ fn unknown_chords(value: &SlotData) -> usize {
         Lane::Chords(chords) => &chords[..],
         Lane::Steps(_) => &[],
     });
-    let unknown = chords
-        .flatten()
-        .filter(|chord| matches!(chord.root, ChordRoot::Unknown(_)) || matches!(chord.shape, ChordShape::Unknown(_)));
-    unknown.count()
+    chords.flatten().filter(|entry| entry.is_unknown()).count()
 }
 
 /// Cuts one entry to its slot, `spec` when the module has it, and says what is

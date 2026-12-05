@@ -281,11 +281,14 @@ impl Module for Sequence {
             let scale = f32::from(u8::from(scale.step(0, step).on));
             io.output(Self::STEPS_OUT)[frame] = one(0) + one(1) * 100.0 + one(2) * 10_000.0 + scale * 0.125;
 
-            io.output(Self::CHORD_OUT)[frame] = pattern.chord(3, step).map_or(0.0, |chord| {
+            io.output(Self::CHORD_OUT)[frame] = pattern.chord(3, step).map_or(0.0, |entry| {
+                // A Rest reads -1, apart from an empty step's 0.
+                let Some(chord) = entry.chord() else { return -1.0 };
                 let root = match chord.root {
                     ChordRoot::Name(name) => f32::from(name.class()),
                     ChordRoot::Degree(degree) => f32::from(degree) * 100.0,
-                    // A chord this build does not know is silent.
+                    // A chord this build does not know reads 0, as an empty
+                    // step does: it plays as a Continue step.
                     ChordRoot::Unknown(_) => return 0.0,
                 };
                 let Some(notes) = chord.shape.notes() else { return 0.0 };

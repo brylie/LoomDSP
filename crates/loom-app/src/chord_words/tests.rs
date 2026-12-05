@@ -61,7 +61,7 @@ fn the_voicing_comes_last() {
     assert_eq!(chord_words(&voiced), "A minor");
 }
 
-/// A name this build does not know says so, as the chord is silent.
+/// A name this build does not know says so: the step plays as a Continue step.
 #[test]
 fn an_unknown_chord_says_so() {
     assert_eq!(chord_words(&chord(ChordRoot::Unknown(3), ChordShape::Major)), UNKNOWN);
@@ -93,4 +93,16 @@ fn a_spoken_chord_says_its_sign_as_a_word() {
         spoken_chord_words(&chord(ChordRoot::Unknown(3), ChordShape::Major)),
         UNKNOWN
     );
+}
+
+/// A Rest says "Rest", and a chord entry says its chord's words, written
+/// for the hover and spoken for a screen reader.
+#[test]
+fn an_entry_reads_as_its_chord_or_rest() {
+    assert_eq!(entry_words(&ChordEntry::Rest), "Rest");
+    let c = chord(named("C"), ChordShape::Major);
+    assert_eq!(entry_words(&ChordEntry::Chord(c)), chord_words(&c));
+    assert_eq!(spoken_entry_words(&ChordEntry::Rest), "Rest");
+    let b_flat = chord(named("Bb"), ChordShape::Major);
+    assert_eq!(spoken_entry_words(&ChordEntry::Chord(b_flat)), "B flat major");
 }

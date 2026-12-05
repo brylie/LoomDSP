@@ -4,11 +4,32 @@
 //! and a screen reader hears it spoken ("B flat"), since a reader may say
 //! "Bb" as one word or as two letters.
 
-use loom_core::{Chord, ChordRoot, ChordShape, NoteName};
+use loom_core::{Chord, ChordEntry, ChordRoot, ChordShape, NoteName};
+
+/// The words for one entry of a chord lane: a chord's words, or "Rest".
+pub(crate) fn entry_words(entry: &ChordEntry) -> String {
+    match entry {
+        ChordEntry::Chord(chord) => chord_words(chord),
+        ChordEntry::Rest => REST.to_owned(),
+    }
+}
+
+/// The words a screen reader says for one entry of a chord lane: a chord's
+/// [`spoken_chord_words`], or "Rest".
+pub(crate) fn spoken_entry_words(entry: &ChordEntry) -> String {
+    match entry {
+        ChordEntry::Chord(chord) => spoken_chord_words(chord),
+        ChordEntry::Rest => REST.to_owned(),
+    }
+}
+
+/// What a Rest says (p2-modules.md, The chord picker).
+pub(crate) const REST: &str = "Rest";
 
 /// The words for `chord`: "C major", "Bb dominant 7, first inversion",
 /// "degree 5, chord of 4 scale notes, spread 2 octaves". A root or a shape
-/// this build does not know gives "unknown chord", as the chord is silent.
+/// this build does not know gives "unknown chord": the step plays as a
+/// Continue step.
 pub(crate) fn chord_words(chord: &Chord) -> String {
     words(chord, |name| name.to_string())
 }

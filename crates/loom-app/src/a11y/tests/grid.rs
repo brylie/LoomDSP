@@ -73,7 +73,7 @@ fn filled() -> Pattern {
         .and_then(|p| p.with_step(GATE, 0, on(0.0)))
         .and_then(|p| p.with_step(GATE, 4, on(0.0)))
         .and_then(|p| p.with_step(VALUE, 5, Step { on: false, ..on(0.5) }))
-        .and_then(|p| p.with_chord(CHORD, 1, Some(b_flat)))
+        .and_then(|p| p.with_chord(CHORD, 1, Some(b_flat.into())))
         .unwrap()
 }
 
@@ -172,6 +172,21 @@ fn a_chord_cell_is_spoken_with_its_lane_and_step() {
         Some("Chord, step 2 of 16")
     );
     assert!(listener.is_read_only("B flat major"));
+}
+
+/// A Rest on a chord lane is read as "Rest", by its cell's own name.
+#[test]
+fn a_rest_is_spoken_with_its_lane_and_step() {
+    let rest = filled()
+        .with_chord(CHORD, 4, Some(loom_core::ChordEntry::Rest))
+        .unwrap();
+    let mut ui = sequence(rest);
+    let tree = ui.a11y_tree();
+    let cell = tree.node_by_id(&cell(CHORD, 4));
+    assert_eq!(cell.role(), Role::TextInput);
+    assert_eq!(cell.value(), Some("Rest"));
+    let listener = Listener::starts(&mut ui);
+    assert_eq!(listener.name_of_value("Rest").as_deref(), Some("Chord, step 5 of 16"));
 }
 
 /// A grid of one lane is one group, named by its caption, its lane's name:
