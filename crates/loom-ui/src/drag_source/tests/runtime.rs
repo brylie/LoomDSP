@@ -349,18 +349,21 @@ fn a_click_moves_the_focus_to_what_the_press_found() {
 }
 
 /// [`dragging_in_a_box`] in version 0; in version 1 the box is gone and
-/// the label stands alone, so the source stays but the stop its click
-/// found has left.
+/// a label of the same key stands alone, outside it, so the source the
+/// press found and the stop its click found have both left. A stop
+/// before it takes a focus that falls back from the box (section 6,
+/// rule 4), so a focus sent to the box shows.
 fn unboxed(version: u32, focus: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
     if version == 0 {
         return dragging_in_a_box(version, focus);
     }
     let label = Element::text("Drag me", STYLE).key("label").drag_source();
-    list_panel(Element::column([label, stop("after")]))
+    list_panel(Element::column([stop("before"), label, stop("after")]))
 }
 
 /// A click whose stop has left the layout by its release moves no focus:
-/// the focus stays where it was, and never goes to a stop no longer there.
+/// the stop holds the source, so the layout that removes it ends the
+/// press, and the focus stays where it was.
 #[test]
 fn a_click_whose_stop_left_moves_no_focus() {
     let mut harness = showing(unboxed);
