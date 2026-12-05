@@ -444,8 +444,9 @@ pub fn default_panel_size(d: &ModuleDescriptor) -> (u8, u8) {
 }
 
 /// Hides the marked widgets and closes the panel up around them, keeping
-/// its width (ADR-0030). A row that loses a widget closes its gap and is
-/// centred again in the space the row had. Grid rows that only hidden
+/// its width (ADR-0030). A row that loses a widget closes its gap, keeps
+/// the smallest spacing it had between its widgets, and is centred again in
+/// the space the row had. Grid rows that only hidden
 /// widgets used are removed, so the panel gets shorter.
 pub fn close_up(panel: &mut PanelView, hidden: &[bool]) {
     for (widget, &h) in panel.widgets.iter_mut().zip(hidden) {
@@ -470,13 +471,27 @@ pub fn close_up(panel: &mut PanelView, hidden: &[bool]) {
             .map(|&i| panel.widgets[i].x + panel.widgets[i].size().0)
             .max()
             .unwrap_or(0);
-        let mut shown: Vec<usize> = all.into_iter().filter(|&i| !panel.widgets[i].hidden).collect();
-        shown.sort_by_key(|&i| panel.widgets[i].x);
-        let used: u8 = shown.iter().map(|&i| panel.widgets[i].size().0).sum();
+        // The smallest gap the panel left between two widgets of the row is
+        // kept between the widgets that stay, so a caption that used it is
+        // not cut. Touching widgets keep touching.
+        let mut placed = all.clone();
+        placed.sort_by_key(|&i| panel.widgets[i].x);
+        let gap = placed
+            .windows(2)
+            .map(|pair| {
+                let (a, b) = (&panel.widgets[pair[0]], &panel.widgets[pair[1]]);
+                b.x.saturating_sub(a.x + a.size().0)
+            })
+            .min()
+            .unwrap_or(0);
+        let shown: Vec<usize> = placed.into_iter().filter(|&i| !panel.widgets[i].hidden).collect();
+        let widths: u8 = shown.iter().map(|&i| panel.widgets[i].size().0).sum();
+        let gaps = gap.saturating_mul(u8::try_from(shown.len().saturating_sub(1)).unwrap_or(u8::MAX));
+        let used = widths.saturating_add(gaps);
         let mut x = start + (end - start - used.min(end - start)) / 2;
         for i in shown {
             panel.widgets[i].x = x;
-            x += panel.widgets[i].size().0;
+            x += panel.widgets[i].size().0 + gap;
         }
     }
     // Remove grid rows that no shown widget covers but a hidden one did.
