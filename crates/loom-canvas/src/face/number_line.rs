@@ -493,14 +493,21 @@ fn label_gap() -> f32 {
     crate::tile_text::LABEL_SIZE * 0.5
 }
 
-/// The tick labels that show: all of them, but an inner one that would
-/// come closer than a label gap to the "voice 1" label at `voice`
-/// (navigator, #947 Checkpoint B: "voice 1 0" read as "voice 10"). An end
-/// label, the range, always shows.
+/// The tick labels that show: all of them, but
+///
+/// - an inner one that would come closer than a label gap to the "voice 1"
+///   label at `voice` (navigator, #947 Checkpoint B: "voice 1 0" read as
+///   "voice 10"); an end label, the range, never gives way to it;
+/// - any one, an end label too, that a dot of `marks` or the link from the
+///   input's dot covers: its centre within one label width of the dot's,
+///   or of where the link crosses its row, or a ring closer than a label
+///   gap to its box. The dot's place stands for it
+///   (D3a look review, navigator, 2026-12-06).
 pub fn shown_tick_labels<'a>(
     layout: &'a FaceLayout,
     picture: &'a LinePicture,
     voice: Option<Point>,
+    marks: &'a [LineMark],
 ) -> impl Iterator<Item = (&'a str, Point)> + 'a {
     let size = crate::tile_text::LABEL_SIZE;
     let half = crate::scene::text_width(VOICE_ONE, size) * 0.5;
@@ -511,7 +518,43 @@ pub fn shown_tick_labels<'a>(
                 (anchor.y - voice.y).abs() >= size || apart >= label_gap()
             })
         })
+        .filter(move |(text, anchor, _)| {
+            let width = crate::scene::text_width(text, size);
+            !covers(layout, picture, marks, *anchor, width)
+        })
         .map(|(text, anchor, _)| (text, anchor))
+}
+
+/// Whether a dot of `marks`, or a link's line, lies on the tick label
+/// `width` wide centred at `anchor`: in its row, its centre within one
+/// label width of the label's, or the output's ring closer than a label
+/// gap to the label's box.
+fn covers(layout: &FaceLayout, picture: &LinePicture, marks: &[LineMark], anchor: Point, width: f32) -> bool {
+    let size = crate::tile_text::LABEL_SIZE;
+    // One label width, or a label gap clear of the output's ring: a short
+    // end label such as "1" moves in from the end by more than its width.
+    let reach = width.max(width * 0.5 + LINE.output_dot * 0.5 + label_gap());
+    let near = |x: f32, row: f32| (anchor.y - row).abs() < size && (anchor.x - x).abs() < reach;
+    marks.iter().filter(|mark| mark.at.is_finite()).any(|mark| {
+        let at = point(layout, picture, usize::from(mark.ruler), mark.at);
+        match mark.kind {
+            MarkKind::Dot => near(at.x, label_row(at)),
+            MarkKind::Link { from } if from.is_finite() => {
+                // The input's end, and where the line crosses the row of
+                // labels under the input's ruler.
+                let start = point(layout, picture, 0, from);
+                let row = label_row(start);
+                let crossing = if at.y > start.y {
+                    let along = ((row - start.y) / (at.y - start.y)).clamp(0.0, 1.0);
+                    start.x + (at.x - start.x) * along
+                } else {
+                    start.x
+                };
+                near(start.x, row) || near(crossing, row)
+            }
+            _ => false,
+        }
+    })
 }
 
 /// The lowest a still mark of the plot may reach: the end of the lowest
@@ -565,16 +608,21 @@ fn labels<'a>(layout: &'a FaceLayout, picture: &'a LinePicture) -> impl Iterator
             point(layout, picture, index, 0.0).x,
             point(layout, picture, index, 1.0).x,
         );
-        ruler
-            .ticks
+        let ticks = &ruler.ticks;
+        ticks
             .iter()
-            .filter(|tick| !tick.label.is_empty())
-            .map(move |tick| {
+            .enumerate()
+            .filter(|(_, tick)| !tick.label.is_empty())
+            // A ruler whose two ends are one value says it once (D3a look
+            // review, navigator, 2026-12-06).
+            .filter(|(n, tick)| !ticks[..*n].iter().any(|before| before.label == tick.label))
+            .map(move |(n, tick)| {
                 let at = point(layout, picture, index, tick.at);
                 let half = crate::scene::text_width(&tick.label, crate::tile_text::LABEL_SIZE) * 0.5;
                 // Room at each end for a link line or an end arrow there.
                 let inset = LINE.arrow_width;
-                let x = if right - left > 2.0 * (half + inset) {
+                let once = ticks[n + 1..].iter().any(|after| after.label == tick.label);
+                let x = if !once && right - left > 2.0 * (half + inset) {
                     at.x.clamp(left + half + inset, right - half - inset)
                 } else {
                     (left + right) * 0.5
