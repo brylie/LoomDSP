@@ -219,8 +219,12 @@ impl Controller {
             None => None,
         };
         self.graph.nodes.insert(id, Node::new(descriptor, slot));
-        // A built-in table whose levels are built plays at once.
+        // A built-in table whose levels are built plays at once. The place
+        // is noted first, and the instance plays what was noted, so the
+        // cache of built-in tables is read once: a build that ends between
+        // two reads would leave the instance silent and its place unlisted.
         self.note_tables(id, false);
+        self.play_noted_tables(id);
         self.next_id = self.next_id.max(id.0 + 1);
         self.mark_dirty();
         Ok(())

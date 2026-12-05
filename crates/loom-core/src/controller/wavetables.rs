@@ -244,6 +244,24 @@ impl Controller {
             .collect()
     }
 
+    /// Gives the instance of `module` that is still held for its first
+    /// commit the value noted for each of its wavetable places.
+    pub(super) fn play_noted_tables(&mut self, module: ModuleId) {
+        let Some(slot) = self.graph.nodes[&module].slot else {
+            return;
+        };
+        let noted: Vec<(usize, SlotData)> = self
+            .tables
+            .range((module, 0)..=(module, usize::MAX))
+            .map(|(&(_, index), playing)| (index, playing.value.clone()))
+            .collect();
+        if let Some(fresh) = self.slots.fresh_mut(slot) {
+            for (index, value) in noted {
+                fresh.data[index] = value;
+            }
+        }
+    }
+
     /// Notes what each wavetable place of `module` plays. A place whose
     /// levels are built is noted as playing them, so
     /// [`Self::levels_to_build`] does not list it. With `replace` false, a
