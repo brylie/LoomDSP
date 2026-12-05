@@ -74,12 +74,19 @@ impl GridSpec {
         if self.lanes.len() > 1 { LABEL_UNITS } else { 0 }
     }
 
+    /// Rows under the cells for the caption: one on a grid of one lane,
+    /// whose lane's name is its caption, as a knob's sits under the knob.
+    pub const fn caption_rows(&self) -> u8 {
+        if self.lanes.len() == 1 { 1 } else { 0 }
+    }
+
     /// Width and height in grid units, with no scrollbar: the column of
-    /// lane names, two units a step across, two a lane, and one row above
-    /// for the playing step's marker.
+    /// lane names, two units a step across, two a lane, one row above for
+    /// the playing step's marker, and the caption's row of a one-lane grid.
     pub const fn size(&self) -> (u8, u8) {
         let lanes = self.lanes.len() as u8;
-        (self.label_units() + CELL_UNITS * self.across, CELL_UNITS * lanes + 1)
+        let height = CELL_UNITS * lanes + 1 + self.caption_rows();
+        (self.label_units() + CELL_UNITS * self.across, height)
     }
 }
 

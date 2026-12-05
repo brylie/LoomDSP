@@ -2239,8 +2239,9 @@ fn tiles_and_inspector_rows_take_the_same_drops() {
     );
 }
 
-/// A step grid draws as a grid, with no caption: its hover text is its
-/// slot's, titled, since it draws no label (panel-widgets.md, Step grid).
+/// A step grid of more than one lane draws as a grid with no caption: its
+/// hover text is its slot's, titled, since it draws no label. A grid of one
+/// lane has its lane's name as its caption (panel-widgets.md, Step grid).
 #[test]
 fn a_step_grid_is_drawn_with_its_slots_hover_text() {
     let d = &loom_modules::test_modules::SEQUENCE;
@@ -2255,6 +2256,10 @@ fn a_step_grid_is_drawn_with_its_slots_hover_text() {
     assert_eq!(grid.hover.title, "Steps");
     assert_eq!(grid.hover.description, "Data for a test.");
     assert!(!grid.is_control());
+    // A grid of one lane has its lane's name as its caption.
+    let scale = &tile.panel.widgets[1];
+    assert!(matches!(scale.kind, WidgetViewKind::Grid(_)));
+    assert_eq!(scale.label, "Scale");
 }
 
 /// A step grid has no panel value: its cells are the data views', so the

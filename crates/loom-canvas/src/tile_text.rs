@@ -580,10 +580,12 @@ fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
         WidgetViewKind::Number { .. } | WidgetViewKind::Readout { .. } | WidgetViewKind::Select { .. } => {
             rect.y + GRID * 0.5 - style.canvas.controls.box_caption_lift
         }
+        // A step grid of one lane has its lane's name as its caption, in its
+        // last row; one of more lanes names them in a column and has none.
+        WidgetViewKind::Grid(_) => rect.y + rect.height - GRID * 0.5,
         // A note's text is its caption, in its one row. A face has no
-        // caption: its words are its own (module-faces.md). Nor has a step
-        // grid: it names its lanes in a column of its own.
-        WidgetViewKind::Note { .. } | WidgetViewKind::Face(_) | WidgetViewKind::Grid(_) => rect.center_y(),
+        // caption: its words are its own (module-faces.md).
+        WidgetViewKind::Note { .. } | WidgetViewKind::Face(_) => rect.center_y(),
     }
 }
 

@@ -307,12 +307,16 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     (label, HoverText::new(label, p.description, p.name))
                 })
             } else if let Some(slot) = w.data_slot() {
-                // A data widget has no caption: a step grid names its lanes
-                // in a column, or the tile's title names its one lane. Its
-                // hover text is its slot's.
+                // A step grid of one lane has its lane's name as its
+                // caption; one of more lanes names them in a column and has
+                // none. Its hover text is its slot's.
+                let caption = match w.kind {
+                    WidgetKind::Grid { spec } if spec.lanes.len() == 1 => spec.lanes[0].label,
+                    _ => "",
+                };
                 let slot = d.data.iter().find(|s| s.name == slot);
-                slot.map_or(("", HoverText::default()), |s| {
-                    ("", HoverText::new(s.label, s.description, s.name).titled(s.label))
+                slot.map_or((caption, HoverText::default()), |s| {
+                    (caption, HoverText::new(s.label, s.description, s.name).titled(s.label))
                 })
             } else if let Some(face) = w.face_spec() {
                 // A face says how to use what only the pointer can do there,

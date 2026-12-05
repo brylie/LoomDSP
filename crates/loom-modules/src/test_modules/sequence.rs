@@ -75,7 +75,7 @@ pub static SEQUENCE: ModuleDescriptor = ModuleDescriptor {
     }
     .integer()],
     role: ModuleRole::Dsp(|_| Box::new(Sequence::default())),
-    panel: Panel::new(37, 12, &WIDGETS),
+    panel: Panel::new(37, 13, &WIDGETS),
     displays: &DISPLAYS,
     data: &[
         slot(

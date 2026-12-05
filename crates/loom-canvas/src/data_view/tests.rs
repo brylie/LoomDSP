@@ -95,7 +95,7 @@ fn a_grid_is_two_units_a_step_and_a_lane() {
         lanes: vec![lane("Kick", LaneForm::Gates)],
         ..grid()
     };
-    assert_eq!(alone.size(), (8, 3), "one lane has no column");
+    assert_eq!(alone.size(), (8, 4), "one lane: no column, and a caption row");
     let module = tile(1, 0.0, grid());
     assert_eq!(module.panel.widgets[1].size(), (LABEL_UNITS + 8, 5));
     assert!(!module.panel.widgets[1].is_control());

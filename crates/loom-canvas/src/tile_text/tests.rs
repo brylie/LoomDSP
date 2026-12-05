@@ -535,3 +535,20 @@ fn a_grid_names_its_lanes_in_a_column() {
             .any(|item| matches!(item.kind, TextKind::Option(..)))
     );
 }
+
+/// A grid of one lane has its lane's name as its caption, centred in the
+/// row under its cells, as a knob's caption sits under the knob.
+#[test]
+fn a_grid_of_one_lane_has_its_caption_under_its_cells() {
+    let mut alone = grid_of(&["Scale"]);
+    alone.panel.widgets[0].label = "Scale".into();
+    let rect = alone.widget_bounds(0).unwrap();
+    let caption = items(&alone)
+        .into_iter()
+        .find(|item| item.kind == TextKind::Caption(0))
+        .expect("a caption");
+    assert_eq!(caption.content, "Scale");
+    let cells_end = rect.y + GRID + 2.0 * GRID;
+    assert_eq!(caption.anchor.y, cells_end + GRID * 0.5, "in the row under the cells");
+    assert_eq!(rect.y + rect.height, cells_end + GRID, "the grid's last row");
+}

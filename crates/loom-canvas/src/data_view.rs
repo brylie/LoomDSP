@@ -65,18 +65,19 @@ pub struct GridView {
 
 impl GridView {
     /// Grid units of the column of lane names: [`LABEL_UNITS`] with more
-    /// than one lane. A grid of one lane has none, since the tile's caption
-    /// names it.
+    /// than one lane. A grid of one lane has none: its lane's name is its
+    /// caption, in a row under its cells.
     pub fn label_units(&self) -> u8 {
         if self.lanes.len() > 1 { LABEL_UNITS } else { 0 }
     }
 
     /// Width and height in grid units: the column of lane names, two a step
-    /// and a lane, a row above for the playing step's marker, and one below
-    /// for a scrollbar.
+    /// and a lane, a row above for the playing step's marker, one below for
+    /// a scrollbar, and the caption's row under a grid of one lane.
     pub fn size(&self) -> (u8, u8) {
         let lanes = u8::try_from(self.lanes.len()).unwrap_or(u8::MAX);
-        let height = CELL_UNITS * lanes + 1 + u8::from(self.scrolls);
+        let caption = u8::from(self.lanes.len() == 1);
+        let height = CELL_UNITS * lanes + 1 + u8::from(self.scrolls) + caption;
         (self.label_units() + CELL_UNITS * self.across, height)
     }
 

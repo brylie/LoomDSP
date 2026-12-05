@@ -117,14 +117,14 @@ fn a_grid_is_two_units_a_step_and_a_lane() {
     static ON_SHORT: [Widget; 1] = [Widget::grid(0, 0, "short", &ALL)];
     let short = ModuleDescriptor {
         data: &SHORT,
-        panel: Panel::new(8, 3, &ON_SHORT),
+        panel: Panel::new(8, 4, &ON_SHORT),
         ..NAMED
     };
     assert!(short.check_panel().is_ok(), "{:?}", short.check_panel());
     assert_eq!((ALL.label_units(), GOOD.label_units()), (0, LABEL_UNITS));
     assert_eq!(GOOD.size(), (35, 5));
     assert_eq!(WidgetKind::Grid { spec: &GOOD }.size(0), (35, 5));
-    assert_eq!(short.widget_size(&ON_SHORT[0]), (8, 3));
+    assert_eq!(short.widget_size(&ON_SHORT[0]), (8, 4), "a caption row under one lane");
     assert!(!short.grid_scrolls(&ON_SHORT[0]));
     static PANEL: [Widget; 1] = [Widget::grid(0, 0, "scale", &GOOD)];
     let long = module(&PANEL);
