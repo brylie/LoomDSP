@@ -314,10 +314,10 @@ impl App {
             && let Some(next) = edited(&pattern, &default, edit)
         {
             let refused = self.session.grid.unsent.as_ref().and_then(|unsent| unsent.refused);
-            self.session.grid.unsent = Some(Unsent {
+            self.set_unsent(Some(Unsent {
                 refused,
                 ..Unsent::edit(module, slot, Arc::new(next))
-            });
+            }));
             if moving {
                 if !self.session.grid.frame_asked {
                     self.session.grid.frame_asked = true;
@@ -332,7 +332,6 @@ impl App {
             self.click_event(ClickEvent::Release { hold: None, waiting });
             self.refresh_engine_busy();
         }
-        self.refresh_grids();
     }
 
     /// The press on a step grid let go: the newest pattern is sent, and
@@ -345,6 +344,16 @@ impl App {
         self.click_event(ClickEvent::Release { hold, waiting });
         // A value that waits says so at once once the pointer is up.
         self.refresh_engine_busy();
+    }
+
+    /// Sets the pattern that waits to be sent, or clears it, and gives the
+    /// step grids what they show now, so a pattern given up or put back is
+    /// never left drawn. Returns the one it replaced. Every change of
+    /// `unsent` goes through here.
+    fn set_unsent(&mut self, unsent: Option<Unsent>) -> Option<Unsent> {
+        let old = std::mem::replace(&mut self.session.grid.unsent, unsent);
+        self.refresh_grids();
+        old
     }
 
     /// Gives the step grids the patterns they show now: the newest one at
@@ -360,7 +369,7 @@ impl App {
     /// press found, and the step records nothing.
     pub(crate) fn grid_cancel(&mut self) {
         if let Some(start) = self.session.grid.start.take() {
-            let refused = self.session.grid.unsent.take().and_then(|unsent| unsent.refused);
+            let refused = self.set_unsent(None).and_then(|unsent| unsent.refused);
             let node = self.session.controller.graph().node(start.module);
             let name = node.map(|node| node.descriptor.data[start.slot].name);
             let unchanged = node.zip(name).is_some_and(|(node, name)| {
@@ -372,14 +381,14 @@ impl App {
                     SlotData::Pattern(pattern) => pattern.clone(),
                     _ => default,
                 };
-                self.session.grid.unsent = Some(Unsent {
+                self.set_unsent(Some(Unsent {
                     module: start.module,
                     slot: start.slot,
                     pattern,
                     value: start.data,
                     raw: start.raw,
                     refused,
-                });
+                }));
                 self.send_grid();
             }
             self.refresh_engine_busy();
@@ -451,7 +460,7 @@ impl App {
         });
         match result {
             Ok(()) => {
-                self.session.grid.unsent = None;
+                self.set_unsent(None);
                 // A step held only by this value can end now.
                 if unsent.refused.is_some() {
                     self.click_event(ClickEvent::Sent);
@@ -464,12 +473,16 @@ impl App {
                 }
             }
             Err(error) => {
-                self.session.grid.unsent = None;
+                self.set_unsent(None);
                 self.alerts.warn(error.to_string());
+                // Nothing is left to wait for, so a step held only by this
+                // value ends too.
+                if unsent.refused.is_some() {
+                    self.click_event(ClickEvent::Sent);
+                }
             }
         }
         self.refresh_engine_busy();
-        self.refresh_grids();
     }
 
     /// Sends what a step grid's press left before another action runs, the
@@ -552,7 +565,7 @@ impl App {
             return;
         }
         self.send_grid();
-        if self.session.grid.unsent.take().is_some() {
+        if self.set_unsent(None).is_some() {
             self.alerts.announce(NOT_MADE);
             self.refresh_engine_busy();
         }

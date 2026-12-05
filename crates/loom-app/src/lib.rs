@@ -2816,6 +2816,9 @@ impl App {
                 step,
             } => {
                 self.overlays.close_tile_menu();
+                // A menu item is a new action: it ends a step an inspector
+                // slider left open, so the reset is a step of its own.
+                self.close_slider_gesture();
                 self.grid_edit(tile, widget, &loom_canvas::GridEdit::Reset { lane, step }, false);
             }
             Message::ResetCounts(id) => self.reset_counts(id),

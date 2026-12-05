@@ -245,6 +245,12 @@ fn busy(app: &App) -> bool {
     app.alerts.kept().iter().any(|kept| kept.text == ENGINE_BUSY)
 }
 
+/// Whether `module`'s first grid draws the gate of `step` in `lane` on.
+fn drawn_on(app: &App, module: ModuleId, lane: usize, step: usize) -> bool {
+    let grid = app.session.data_widgets.views().grid(module.0, GRID).expect("the grid");
+    grid.lanes[lane][step].on
+}
+
 /// A click sends its flip at once and holds its step for the double-click
 /// window: Undo then sends and takes back the flip, and the window's end
 /// records it as one step (undo.md, Gestures).
@@ -341,7 +347,7 @@ fn undo_waits_during_a_drag() {
 fn a_drag_sends_once_per_frame() {
     let (mut app, module, _tape) = sequence_app(64);
     press(&mut app, cell(module, VALUE, 1), false);
-    let drains = app.session.controller.stats().clone();
+    let free = app.session.controller.free_commands();
     let value = |value| GridEdit::Value {
         lane: VALUE,
         step: 1,
@@ -353,10 +359,12 @@ fn a_drag_sends_once_per_frame() {
         "once a frame"
     );
     assert_eq!(pattern(&app, module).step(VALUE, 1).value, 0.0, "not sent yet");
+    assert_eq!(app.session.controller.free_commands(), free, "nothing queued");
     let shown = app.session.data_widgets.views().grid(module.0, GRID).unwrap();
     assert_eq!(shown.lanes[VALUE][1].value, 0.5, "drawn at once");
     let _ = app.send(Message::SendGrid);
     assert_eq!(pattern(&app, module).step(VALUE, 1).value, 0.5);
+    assert_eq!(app.session.controller.free_commands(), free - 1, "one send a frame");
     assert!(
         asks_send(grid_edit(&mut app, module, value(0.75), true)),
         "the next frame"
@@ -364,7 +372,6 @@ fn a_drag_sends_once_per_frame() {
     release(&mut app, module, true);
     assert_eq!(pattern(&app, module).step(VALUE, 1).value, 0.75, "sent at release");
     assert_eq!(app.session.edits.history.len(), 1);
-    let _ = drains;
 }
 
 /// Escape during a drag puts the slot back as the press found it, with
@@ -495,6 +502,7 @@ fn another_edit_gives_up_a_waiting_pattern() {
     assert_eq!(app.alerts.status(), NOT_MADE);
     assert!(!busy(&app));
     assert!(!pattern(&app, module).step(GATE, 2).on);
+    assert!(!drawn_on(&app, module, GATE, 2), "the grid shows what plays");
     assert_eq!(app.session.edits.click_group(), ClickGroup::Closed);
     assert_eq!(app.session.edits.history.len(), 1, "the label's step alone");
 }
@@ -900,8 +908,9 @@ fn escape_after_no_change_sends_nothing() {
 }
 
 /// No shipped module has a step grid yet: a grid takes only the pointer
-/// until its keys and screen reader nodes are built, so only the `test.`
-/// modules may have one.
+/// until its keys, its screen reader nodes, and "Set value…" are built, so
+/// only the `test.` modules may have one. All three land in the commit
+/// that removes this test.
 #[test]
 fn no_shipped_module_binds_a_grid_yet() {
     let registry = loom_modules::registry();
@@ -936,7 +945,83 @@ fn save_tries_a_waiting_pattern_once_more() {
         assert!(!app.session.grid.waiting(), "room {room}");
         assert_eq!(app.session.edits.click_group(), ClickGroup::Closed, "room {room}");
         assert_eq!(pattern(&app, module).step(GATE, 2).on, room);
+        assert_eq!(drawn_on(&app, module, GATE, 2), room, "the grid shows what plays");
         assert_eq!(app.alerts.status() == NOT_MADE, !room);
         assert!(!busy(&app), "room {room}");
     }
+}
+
+/// Escape on a paint whose frame was not sent yet puts the cells back as
+/// drawn, not only in the patch: the grid never shows a pattern that the
+/// engine does not play.
+#[test]
+fn escape_before_the_first_frame_draws_the_cells_back() {
+    let (mut app, module, _tape) = sequence_app(64);
+    press(&mut app, cell(module, GATE, 1), false);
+    let paint = GridEdit::Set {
+        lane: GATE,
+        steps: 1..=3,
+        on: true,
+    };
+    let _ = grid_edit(&mut app, module, paint, true);
+    assert!(drawn_on(&app, module, GATE, 2), "drawn at once");
+    assert!(!pattern(&app, module).step(GATE, 2).on, "not sent yet");
+    let _ = canvas(
+        &mut app,
+        CanvasEvent::GridCancel {
+            module: module.0,
+            widget: GRID,
+        },
+    );
+    assert!(!drawn_on(&app, module, GATE, 2), "drawn back");
+    assert!(!pattern(&app, module).step(GATE, 2).on);
+    assert_eq!(app.session.edits.history.len(), 0);
+}
+
+/// A cell's menu reset is an action of its own: it ends a step an
+/// inspector slider left open, so Undo takes back the reset alone.
+#[test]
+fn a_menu_reset_ends_an_open_slider_step() {
+    let (mut app, module, _tape) = sequence_app(64);
+    let length = app
+        .session
+        .controller
+        .graph()
+        .node(module)
+        .unwrap()
+        .descriptor
+        .param_index("length")
+        .unwrap();
+    click_gate(&mut app, module, 3, false);
+    window_ends(&mut app);
+    app.start_slider_edit();
+    app.set_param(module.0, length, 8.0);
+    let _ = app.send(Message::GridReset {
+        tile: module.0,
+        widget: GRID,
+        lane: GATE,
+        step: 3,
+    });
+    assert!(!pattern(&app, module).step(GATE, 3).on, "reset");
+    assert_eq!(app.session.edits.history.len(), 3, "the click, the slider, the reset");
+    app.undo();
+    assert!(pattern(&app, module).step(GATE, 3).on, "the reset alone");
+}
+
+/// A held step whose waiting pattern fails for a reason other than a full
+/// queue ends: the pattern is dropped, the error said, and nothing is left
+/// to wait for, so Undo no longer names the grid.
+#[test]
+fn a_held_step_ends_when_its_pattern_fails_another_way() {
+    let (mut app, module, tape) = sequence_app(4);
+    fill_queue(&mut app);
+    hold_waiting(&mut app, module, 2);
+    assert!(matches!(app.session.edits.click_group(), ClickGroup::Held { .. }));
+    // A slot the module does not have: the send fails as no data slot.
+    app.session.grid.unsent.as_mut().expect("waiting").slot = 99;
+    tape.step(64);
+    app.retry_waiting_sends();
+    assert!(!app.session.grid.waiting());
+    assert_eq!(app.session.edits.click_group(), ClickGroup::Closed);
+    assert!(!busy(&app));
 }
