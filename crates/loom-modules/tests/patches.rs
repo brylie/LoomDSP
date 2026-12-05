@@ -208,6 +208,17 @@ fn shimmer_pad_peaks_below_minus_1_dbfs() {
     assert!(peak > 0.1, "the pad sounds: peak {peak}");
 }
 
+/// Phase Mod's output, with the output safety stage off, peaks below
+/// -1 dBFS, so what a player hears is the patch, not the limiter
+/// (oscillators.md, Phase modulation).
+#[test]
+fn phase_mod_peaks_below_minus_1_dbfs() {
+    let output = play(&patch_path("phase-mod.ron"), 256);
+    let peak = output.iter().flatten().fold(0.0f32, |top, s| top.max(s.abs()));
+    assert!(peak < 10f32.powf(-1.0 / 20.0), "peak {peak}");
+    assert!(peak > 0.1, "the pair sounds: peak {peak}");
+}
+
 /// Every reference belongs to an example patch, so a removed or renamed
 /// patch leaves no stale file behind.
 #[test]
