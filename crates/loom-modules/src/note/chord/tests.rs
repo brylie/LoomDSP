@@ -110,3 +110,17 @@ fn the_descriptor_helpers_build_what_chord_declares() {
     assert_eq!(ChordPlayer::port_default(ChordPlayer::VELOCITY_IN), 1.0);
     assert_eq!(ChordPlayer::port_default(ChordPlayer::SELECT_IN), 0.0);
 }
+
+/// Chord's outputs are Voice assigner's, port for port, and its pressure and
+/// timbre say they are always 0.
+#[test]
+fn the_outputs_match_voice_assigner_and_say_what_chord_sends() {
+    let assigner = &crate::voice::ASSIGN;
+    let names = |d: &loom_core::ModuleDescriptor| d.outputs.iter().map(|o| (o.name, o.label)).collect::<Vec<_>>();
+    assert_eq!(names(&CHORD), names(assigner));
+    for (chord, theirs) in CHORD.outputs.iter().zip(assigner.outputs).take(3) {
+        assert_eq!(chord.description, theirs.description);
+    }
+    assert_eq!(CHORD.outputs[3].description, "Always 0. Chord does not send pressure.");
+    assert_eq!(CHORD.outputs[4].description, "Always 0. Chord does not send timbre.");
+}

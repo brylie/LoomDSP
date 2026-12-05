@@ -85,6 +85,31 @@ const fn whole(
     .integer()
 }
 
+/// Chord's outputs: Voice assigner's pitch, gate, and velocity, and its
+/// pressure and timbre with words of their own, because Chord always sends 0
+/// on both.
+const CHORD_OUTPUTS: [PortSpec; 5] = [
+    VOICE_OUTPUTS[0],
+    VOICE_OUTPUTS[1],
+    VOICE_OUTPUTS[2],
+    assign_port(
+        "pressure",
+        "Pressure",
+        "Always 0. Chord does not send pressure.",
+        SignalType::Modulation,
+        0.0,
+        PortRange::Span(0.0, 1.0),
+    ),
+    assign_port(
+        "timbre",
+        "Timbre",
+        "Always 0. Chord does not send timbre.",
+        SignalType::Modulation,
+        0.0,
+        PortRange::Span(0.0, 1.0),
+    ),
+];
+
 /// `loom.note.chord` (MT-NOTE-02): plays a progression of chords from its
 /// own lane, as notes on several voices.
 pub static CHORD: ModuleDescriptor = ModuleDescriptor {
@@ -152,7 +177,7 @@ pub static CHORD: ModuleDescriptor = ModuleDescriptor {
             PortRange::Signal,
         ),
     ],
-    outputs: &VOICE_OUTPUTS,
+    outputs: &CHORD_OUTPUTS,
     params: &[
         whole(
             "read",
@@ -222,18 +247,18 @@ pub static CHORD: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|_| Box::new(ChordPlayer::new())),
     panel: Panel::new(
-        15,
-        7,
+        18,
+        5,
         &[
             Widget::select(0, 0, "read"),
             Widget::select(6, 0, "mode"),
-            Widget::light(12, 0, "gate"),
-            Widget::number(6, 2, "voices").wide(6),
-            Widget::knob(0, 4, "division"),
-            Widget::knob(3, 4, "steps"),
-            Widget::knob(6, 4, "octave"),
-            Widget::knob(9, 4, "inversion"),
-            Widget::knob(12, 4, "spread"),
+            Widget::number(12, 0, "voices").wide(6),
+            Widget::knob(0, 2, "division"),
+            Widget::knob(3, 2, "steps"),
+            Widget::knob(6, 2, "octave"),
+            Widget::knob(9, 2, "inversion"),
+            Widget::knob(12, 2, "spread"),
+            Widget::light(15, 2, "gate").beside_knobs(),
         ],
     ),
     displays: &[

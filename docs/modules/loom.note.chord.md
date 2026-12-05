@@ -30,8 +30,8 @@ Plays a progression of chords from its own lane, as notes on several voices.
 | **Pitch** (`pitch`) | pitch | bipolar | The pitch of this voice's note. 0 is middle C. |
 | **Gate** (`gate`) | gate | unipolar | High while this voice holds a note. |
 | **Velocity** (`velocity`) | modulation | unipolar | The velocity of this voice's note, from 0 to 1. |
-| **Pressure** (`pressure`) | modulation | unipolar | The pressure of this voice's note, from 0 to 1. |
-| **Timbre** (`timbre`) | modulation | unipolar | The timbre of this voice's note, from 0 to 1. |
+| **Pressure** (`pressure`) | modulation | unipolar | Always 0. Chord does not send pressure. |
+| **Timbre** (`timbre`) | modulation | unipolar | Always 0. Chord does not send timbre. |
 
 ## Parameters
 
@@ -50,17 +50,17 @@ Plays a progression of chords from its own lane, as notes on several voices.
 
 ## Panel
 
-15 by 7 grid units.
+18 by 5 grid units.
 
 - Select: **Source** (`read`)
 - Select: **Mode** (`mode`)
-- Light: **Gate** (`gate`): Lit while a note is held.
 - Number: **Voices** (`voices`)
 - Knob: **Division** (`division`)
 - Knob: **Steps** (`steps`)
 - Knob: **Octave** (`octave`)
 - Knob: **Inversion** (`inversion`)
 - Knob: **Spread** (`spread`)
+- Light: **Gate** (`gate`): Lit while a note is held.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
