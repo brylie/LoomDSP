@@ -507,6 +507,50 @@ fn another_edit_gives_up_a_waiting_pattern() {
     assert_eq!(app.session.edits.history.len(), 1, "the label's step alone");
 }
 
+/// Sends a canvas event as one update of a turn, and sets the status
+/// line's hint at its end, as the runtime's update does.
+fn canvas_update(app: &mut App, event: CanvasEvent) {
+    let _ = canvas(app, event);
+    app.refresh_expose_hint();
+}
+
+/// A refusal said when a key's step gives up a waiting value keeps the
+/// line, and is spoken, through the next moves of the keys: only the
+/// grid's own words give the line back to the keys' hint (ui-layer.md,
+/// section 7, rule 33; WCAG 2.2, SC 4.1.3). An edit that gives up a
+/// waiting pattern while the queue is still full waits itself, so the busy
+/// warning takes the line there.
+#[test]
+fn a_refusal_keeps_the_line_through_the_moves_after_it() {
+    let (mut app, module, _tape) = sequence_app(4);
+    app.session.grid.hint = Some(loom_canvas::VALUE_KEYS_HINT);
+    let at = |step| loom_canvas::FocusedCell {
+        lane: VALUE,
+        step,
+        grab: false,
+    };
+    canvas_update(&mut app, CanvasEvent::CellFocused(Some(at(1))));
+    assert_eq!(app.alerts.status(), loom_canvas::VALUE_KEYS_HINT);
+    let now = app.clock.now();
+    app.arrow_event(ArrowEvent::Step(now));
+    fill_queue(&mut app);
+    let value = GridEdit::Value {
+        lane: VALUE,
+        step: 1,
+        value: 0.5,
+    };
+    let _ = grid_edit(&mut app, module, value, false);
+    app.arrow_event(ArrowEvent::End);
+    app.refresh_expose_hint();
+    assert_eq!(app.alerts.status(), NOT_MADE);
+    // The next moves of the keys, each an update of its own.
+    for step in [2, 3] {
+        canvas_update(&mut app, CanvasEvent::CellFocused(Some(at(step))));
+        assert_eq!(app.alerts.status(), NOT_MADE, "a move keeps it");
+        assert!(app.alerts.spoken().is_some(), "and it is spoken");
+    }
+}
+
 /// During a drag, a refusal of one frame says nothing; one that lasts
 /// 250 ms says the engine is busy.
 #[test]
@@ -737,6 +781,165 @@ fn a_cell_s_menu_resets_it() {
     assert!(!menu.items[0].parted);
 }
 
+/// A value or both cell's menu has "Set value…" first, then "Reset to
+/// default"; a gate cell's has the reset alone. "Set value…" opens the
+/// typed field on the cell with its value selected, in learn mode too; the
+/// number typed is rounded to 1% and kept from 0 to 1, and Enter sets it as
+/// one step and leaves the keys inside on the cell, which the screen
+/// reader then has in focus. The snapshot names the field's grid and cell
+/// and checks its text as the cell does, and a screen reader's text goes
+/// into it as typed keys do (panel-widgets.md, Step grid, Context menu).
+#[test]
+fn set_value_types_a_cell_s_value_as_one_step() {
+    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "test.sequence@1")])"#;
+    let mut ui = crate::ui_test::Ui::with_app(crate::tests::app_with_text(text));
+    ui.app_mut().pointer = crate::pointer::Pointer::new(true);
+    ui.centre_on(1);
+    ui.zoom_canvas(1.0);
+    ui.send(Message::Learn(crate::learn::Message::Toggle));
+    let gate = cell_point(&mut ui, 1, GATE, 2);
+    right_click(&mut ui, gate);
+    let menu = ui.app().menu_model().expect("the tile menu");
+    assert_eq!(
+        menu.items[0].label,
+        crate::menus::RESET_CELL,
+        "a gate has no Set value…"
+    );
+    ui.send(Message::CloseTileMenu);
+
+    let grid_id = crate::a11y::tree::tile_id(1).with("grid").with("pattern");
+    let lane_id = grid_id.clone().with("lane").with(VALUE as u64);
+    let cell_id = lane_id.clone().with(3_u64);
+    let _ = ui.a11y_tree();
+    let cell_node = ui.node_of(&cell_id);
+    let value = cell_point(&mut ui, 1, VALUE, 3);
+    right_click(&mut ui, value);
+    let menu = ui.app().menu_model().expect("the tile menu");
+    let labels: Vec<_> = menu.items.iter().take(2).map(|item| item.label.as_str()).collect();
+    assert_eq!(labels, [crate::menus::SET_CELL, crate::menus::RESET_CELL]);
+    assert!(menu.items[2].parted, "a line before the tile's items");
+    ui.send(menu.items[0].message.clone().expect("it acts"));
+    assert!(ui.app().overlays.tile_menu().is_none(), "the menu closed");
+    let _ = ui.redraw();
+    let field = ui.app().a11y.typed.clone().expect("the field is open");
+    assert_eq!(field.cell, Some((VALUE, 3)));
+    assert_eq!(
+        (field.text.as_str(), field.anchor, field.caret),
+        ("0.00", 0, 4),
+        "its value, selected"
+    );
+    // The field takes only its cell's place: the grid, its lanes, and its
+    // other cells stay (the APG grid pattern's edit mode).
+    let tree = ui.a11y_tree();
+    let node = tree.node_by_id(&cell_id.clone().with("field"));
+    assert_eq!(node.name(), Some("Value, step 4 of 16 value"), "named for its cell");
+    assert!(node.is_focused(), "the field has the focus");
+    let lane: Vec<_> = tree
+        .node_by_id(&lane_id)
+        .children()
+        .iter()
+        .filter_map(|child| child.ui_id().cloned())
+        .collect();
+    assert_eq!(lane.len(), 16, "its lane keeps every step");
+    assert_eq!(lane[3], cell_id.clone().with("field"), "in its cell's place");
+    assert_eq!(lane[2], lane_id.clone().with(2_u64));
+    assert_eq!(tree.node_by_id(&grid_id).children().len(), 4, "every lane stays");
+
+    // The snapshot checks the text as the cell does.
+    let _ = ui.typewrite("x");
+    let _ = ui.redraw();
+    let shown = ui.app().ui_snapshot().typed_field.expect("the snapshot has the field");
+    assert_eq!(
+        (shown.cell, shown.reason.as_deref()),
+        (Some([VALUE, 3]), Some("Type a number from 0 to 1."))
+    );
+    let (module, name) = shown.target.split_once(':').expect("a module and a name");
+    let app = ui.app();
+    assert_eq!(
+        crate::targets::find(
+            app.session.controller.graph(),
+            &app.session.hierarchy,
+            module.parse().unwrap(),
+            name
+        ),
+        Ok(crate::targets::Part::Data(1, GRID)),
+        "its target is a name that finds the grid again: {}",
+        shown.target
+    );
+    let _ = ui.key_down(loom_ui_core::Key::Backspace, false);
+    let _ = ui.key_up(loom_ui_core::Key::Backspace);
+    let before = ui.app().session.edits.history.len();
+    let _ = ui.typewrite("0,456");
+    let _ = ui.redraw();
+    let shown = ui.app().ui_snapshot().typed_field.expect("the snapshot has the field");
+    assert_eq!((shown.text.as_str(), shown.reason), ("0,456", None), "a number is fine");
+    let _ = ui.key_down(loom_ui_core::Key::Enter, false);
+    let _ = ui.key_up(loom_ui_core::Key::Enter);
+    let _ = ui.redraw();
+    assert_eq!(
+        pattern(ui.app(), ModuleId(1)).step(VALUE, 3).value,
+        0.46,
+        "rounded to 1%"
+    );
+    assert_eq!(ui.app().session.edits.history.len(), before + 1, "one step");
+    assert!(ui.app().a11y.typed.is_none(), "the field closed");
+    assert_eq!(
+        ui.a11y_tree().focused().ui_id(),
+        Some(&cell_id),
+        "the keys are inside on the cell"
+    );
+    assert_eq!(ui.node_of(&cell_id), cell_node, "the same node as before the edit");
+
+    // A both cell takes a number past 1 as 1.
+    let both = cell_point(&mut ui, 1, BOTH, 5);
+    right_click(&mut ui, both);
+    let menu = ui.app().menu_model().expect("the tile menu");
+    ui.send(menu.items[0].message.clone().expect("it acts"));
+    let _ = ui.redraw();
+    let _ = ui.typewrite("7");
+    let _ = ui.key_down(loom_ui_core::Key::Enter, false);
+    let _ = ui.key_up(loom_ui_core::Key::Enter);
+    assert_eq!(pattern(ui.app(), ModuleId(1)).step(BOTH, 5).value, 1.0, "kept at 1");
+    assert_eq!(ui.app().session.edits.history.len(), before + 2);
+
+    // A screen reader's text goes into the cell's field, as typed keys do,
+    // and is checked as the cell checks it.
+    let value = cell_point(&mut ui, 1, VALUE, 7);
+    right_click(&mut ui, value);
+    let menu = ui.app().menu_model().expect("the tile menu");
+    ui.send(menu.items[0].message.clone().expect("it acts"));
+    let _ = ui.redraw();
+    let field_id = grid_id
+        .clone()
+        .with("lane")
+        .with(VALUE as u64)
+        .with(7_u64)
+        .with("field");
+    ui.a11y_replace_selection(&field_id, "0.2");
+    let _ = ui.redraw();
+    let shown = ui.app().ui_snapshot().typed_field.expect("the field is open");
+    assert_eq!(
+        (shown.text.as_str(), shown.reason, shown.cell),
+        ("0.2", None, Some([VALUE, 7]))
+    );
+    let _ = ui.key_down(loom_ui_core::Key::Enter, false);
+    let _ = ui.key_up(loom_ui_core::Key::Enter);
+    assert_eq!(pattern(ui.app(), ModuleId(1)).step(VALUE, 7).value, 0.2);
+    assert_eq!(ui.app().session.edits.history.len(), before + 3);
+
+    // A screen reader's Focus on a cell afterwards opens no field.
+    let other = crate::a11y::tree::tile_id(1)
+        .with("grid")
+        .with("pattern")
+        .with("lane")
+        .with(VALUE as u64)
+        .with(6_u64);
+    ui.a11y_action(&other, accesskit::Action::Focus);
+    let _ = ui.redraw();
+    assert!(ui.app().a11y.typed.is_none(), "a Focus is not Set value…");
+    assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&other));
+}
+
 /// Holds a click's step on a pattern that waits for room, as a refused
 /// click leaves it: the step open, the value kept, and the busy line.
 fn hold_waiting(app: &mut App, module: ModuleId, step: usize) {
@@ -907,24 +1110,20 @@ fn escape_after_no_change_sends_nothing() {
     assert_eq!(app.session.edits.history.len(), 0);
 }
 
-/// No shipped module has a step grid yet: a grid takes only the pointer
-/// until its keys, its screen reader nodes, and "Set value…" are built, so
-/// only the `test.` modules may have one. All three land in the commit
-/// that removes this test.
+/// No shipped module has a step grid that scrolls yet: a slot with more
+/// steps than its grid draws across. Until scrolling is built, the steps
+/// past the grid's edge have no cell, so neither the keys nor a screen
+/// reader could reach them; only the `test.` modules may have one. The
+/// change that builds scrolling removes this test.
 #[test]
-fn no_shipped_module_binds_a_grid_yet() {
+fn no_shipped_module_binds_a_grid_that_scrolls_yet() {
     let registry = loom_modules::registry();
-    let with_grids: Vec<&str> = registry
+    let scrolling: Vec<&str> = registry
         .iter()
-        .filter(|d| {
-            d.panel
-                .widgets
-                .iter()
-                .any(|w| matches!(w.kind, loom_core::WidgetKind::Grid { .. }))
-        })
+        .filter(|d| d.panel.widgets.iter().any(|w| d.grid_scrolls(w)))
         .map(|d| d.id)
         .collect();
-    assert!(with_grids.is_empty(), "{with_grids:?}");
+    assert!(scrolling.is_empty(), "{scrolling:?}");
 }
 
 /// Save first tries a waiting pattern once more: with room it is sent and
@@ -1071,4 +1270,118 @@ fn a_commit_failing_another_way_clears_the_busy_line() {
     };
     app.commit_failed(&other, app.command_drains());
     assert!(!busy(&app));
+}
+
+/// Escape on the second press of a double-click, while the first click's
+/// pattern still waits for room, brings back the first click, which the
+/// cells showed, not the slot as the engine has it; the click is sent once
+/// there is room, and is one step.
+#[test]
+fn escape_on_a_second_press_keeps_a_waiting_click() {
+    let (mut app, module, tape) = sequence_app(4);
+    fill_queue(&mut app);
+    click_gate(&mut app, module, 2, false);
+    assert!(drawn_on(&app, module, GATE, 2));
+    press(&mut app, cell(module, GATE, 2), true);
+    let _ = grid_edit(&mut app, module, GridEdit::Reset { lane: GATE, step: 2 }, false);
+    assert!(!drawn_on(&app, module, GATE, 2), "the reset shows");
+    let cancel = CanvasEvent::GridCancel {
+        module: module.0,
+        widget: GRID,
+    };
+    let _ = canvas(&mut app, cancel);
+    assert!(drawn_on(&app, module, GATE, 2), "the click shows again");
+    assert!(app.session.grid.waiting(), "and waits");
+    tape.step(64);
+    let _ = app.send(Message::RetryCommit(app.generation));
+    assert!(pattern(&app, module).step(GATE, 2).on);
+    assert_eq!(app.session.edits.history.len(), 1);
+    assert_eq!(app.session.edits.click_group(), ClickGroup::Closed);
+}
+
+/// Escape after a drag reached the engine puts the old pattern back, and
+/// with no room for it, it waits as any pattern does. Another action tries
+/// it once more and then gives it up: the drag's pattern stays, as the
+/// engine has it, the status line says the change was not made, and the
+/// drag is a step of its own, so Undo can take it back (panel-widgets.md,
+/// Step grid, Pointer).
+#[test]
+fn an_escape_given_up_leaves_the_drag_as_a_step() {
+    let (mut app, module, _tape) = sequence_app(4);
+    press(&mut app, cell(module, GATE, 1), false);
+    let paint = GridEdit::Set {
+        lane: GATE,
+        steps: 1..=4,
+        on: true,
+    };
+    let _ = grid_edit(&mut app, module, paint, true);
+    let _ = app.send(Message::SendGrid);
+    assert!(pattern(&app, module).step(GATE, 3).on, "the drag reached the engine");
+    fill_queue(&mut app);
+    let cancel = CanvasEvent::GridCancel {
+        module: module.0,
+        widget: GRID,
+    };
+    let _ = canvas(&mut app, cancel);
+    assert!(app.session.grid.waiting(), "the old pattern waits");
+    assert!(!drawn_on(&app, module, GATE, 3), "and shows");
+    app.edit(|app| {
+        app.session.controller.set_label(module, Some("Seq".into()));
+    });
+    assert_eq!(app.alerts.status(), NOT_MADE);
+    assert!(pattern(&app, module).step(GATE, 3).on, "the drag stays");
+    assert!(drawn_on(&app, module, GATE, 3), "and shows");
+    assert_eq!(app.session.edits.history.len(), 2, "the drag, then the label");
+}
+
+/// Through the window's keys: Enter focuses the grid and Enter goes
+/// inside. A flip with Space is a step of its own, so flips on two cells
+/// are two steps; a held Space flips once. A grabbed value's arrow presses,
+/// repeats too, make one step that ends when Enter lets go, and Delete
+/// resets the cell as one more (panel-widgets.md, Step grid, Keyboard).
+#[test]
+fn the_keys_edit_cells_one_step_each() {
+    use loom_ui_core::Key;
+    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "test.sequence@1")])"#;
+    let mut ui = crate::ui_test::Ui::with_app(crate::tests::app_with_text(text));
+    ui.centre_on(1);
+    ui.zoom_canvas(1.0);
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![1])));
+    let _ = ui.redraw();
+    let tap = |ui: &mut crate::ui_test::Ui, key: Key| {
+        let _ = ui.key_down(key, false);
+        let _ = ui.key_up(key);
+    };
+    let steps = |ui: &crate::ui_test::Ui| ui.app().session.edits.history.len();
+    let step = |ui: &crate::ui_test::Ui, lane, step| pattern(ui.app(), ModuleId(1)).step(lane, step);
+    tap(&mut ui, Key::Enter);
+    tap(&mut ui, Key::Enter);
+    tap(&mut ui, Key::Down);
+    let before = (step(&ui, GATE, 0).on, step(&ui, GATE, 1).on);
+    let _ = ui.key_down(Key::Space, false);
+    let _ = ui.key_down(Key::Space, true);
+    let _ = ui.key_up(Key::Space);
+    assert_eq!(step(&ui, GATE, 0).on, !before.0, "a held Space flips once");
+    assert_eq!(steps(&ui), 1);
+    tap(&mut ui, Key::Right);
+    tap(&mut ui, Key::Space);
+    assert_eq!(step(&ui, GATE, 1).on, !before.1);
+    assert_eq!(steps(&ui), 2, "two cells, two steps");
+    tap(&mut ui, Key::Down);
+    let value = step(&ui, VALUE, 1).value;
+    tap(&mut ui, Key::Space);
+    let _ = ui.key_down(Key::Up, false);
+    let _ = ui.key_down(Key::Up, true);
+    let _ = ui.key_down(Key::Up, true);
+    let _ = ui.key_up(Key::Up);
+    assert!((step(&ui, VALUE, 1).value - (value + 0.03)).abs() < 1e-4);
+    tap(&mut ui, Key::Enter);
+    assert_eq!(steps(&ui), 3, "the grab's presses are one step");
+    tap(&mut ui, Key::Delete);
+    assert_eq!(steps(&ui), 4);
+    assert_eq!(step(&ui, VALUE, 1).value, value, "Delete resets");
+    assert!(
+        ui.app().session.controller.graph().node(ModuleId(1)).is_some(),
+        "the module stays"
+    );
 }

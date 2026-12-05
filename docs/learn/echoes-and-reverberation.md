@@ -83,6 +83,14 @@ Three choices make it sound smooth:
 
 Before the network, a few all-passes in a row smear the input. A drum hit then enters as a soft cloud instead of a sharp click, and the network does not send the click round as a clear repeat.
 
+## The first echoes tell the size of a space
+
+Before the dense tail, a few separate echoes arrive: the first bounces off the nearest walls, the floor, and the ceiling. They come within a few tens of milliseconds, and the ear reads the size of the room from their timing. Close together, they say a small room. Spread out, they say a large hall.
+
+The Reverb's Room and Hall modes play these **early reflections** from a tapped delay line: copies of the input, read at set times and each a little quieter the later it comes ([JOS, Early Reflections](https://ccrma.stanford.edu/~jos/pasp/Early_Reflections.html)). Room's come within about 35 ms, and Hall's spread out to about 80 ms. Size stretches them with the network. A plate is a sheet of metal, not a room, so it has no walls to make these first echoes: Plate mode has none, and its sound is dense from the start.
+
+**Pre-delay** is the gap before all of this. In a large hall, the sound reaches you straight from the player well before the first wall answers, and that gap is part of how large the hall feels. A longer pre-delay also keeps the start of a voice or a drum hit clear, in front of its reverb.
+
 ## What a decay time means
 
 A reverb's **decay**, often written T60, is the time the tail takes to fall by 60 dB, from loud to about inaudible. A small room might be under a second, and a cathedral several seconds.

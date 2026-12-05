@@ -156,6 +156,8 @@ struct FocusKey {
     control: Option<(u32, usize)>,
     /// The handle picked inside a focused face: its slider is the part.
     handle: Option<usize>,
+    /// The cell the keys are on inside a focused step grid.
+    cell: Option<loom_canvas::FocusedCell>,
     port: Option<loom_canvas::PortRef>,
     /// The part of a panel in Edit.
     edited: Option<UiId>,
@@ -200,6 +202,7 @@ impl CanvasElement {
             selection: app.view_selection(self.view).iter().copied().collect(),
             control: app.view_focus(self.view),
             handle: app.a11y.handle,
+            cell: app.a11y.cell,
             port: app.session.outline.focus_port,
             edited: self.edited_part(app),
             typed,
@@ -583,8 +586,9 @@ impl Custom<App> for CanvasElement {
     }
 
     /// What the canvas's nodes read beyond live values, as one number:
-    /// whether nodes are wanted, the generations of the scene and the patch
-    /// map, where the canvas looks, its open value field or choice list, and
+    /// whether nodes are wanted, the generations of the scene, the patch
+    /// map, and the step grids' cells, the focused cell, where the canvas
+    /// looks, its open value field or choice list, and
     /// whether a panel covers it. A change builds the nodes at once. A debug build
     /// checks that nodes built with the same numbers are the same
     /// (`loom-ui`'s `build_custom_nodes`).
@@ -599,6 +603,13 @@ impl Custom<App> for CanvasElement {
             // sent at once.
             app.session.values.steady_generation().hash(&mut hash);
             app.session.patch_map.generation.hash(&mut hash);
+            // A step grid's cells, and the cell the keys are on with its
+            // grab, which its node says.
+            app.session.data_widgets.views().generation().hash(&mut hash);
+            app.a11y
+                .cell
+                .map(|cell| (cell.lane, cell.step, cell.grab))
+                .hash(&mut hash);
             app.map_view().is_some().hash(&mut hash);
             app.pointer_reaches_window().hash(&mut hash);
             app.session.pane.edit.version().hash(&mut hash);
@@ -889,6 +900,8 @@ impl App {
             .focus_policy(policy)
             .focus_request(focus_key, focus)
             .focus_handle(self.a11y.focus_handle)
+            .focus_cell(self.a11y.focus_cell)
+            .focus_typing(self.a11y.focus_typing)
             .edit_group(self.edit_group_in(view))
             .typed_check(|module, widget, text| self.typed_check(module, widget, text))
             .report_typed(self.a11y.is_active())

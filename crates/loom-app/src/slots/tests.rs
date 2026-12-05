@@ -1334,3 +1334,49 @@ fn slot_steps_in_a_row_come_back() {
         }
     }
 }
+
+/// A step grid drawn on a slot's tile is its part's: Set value… opens on
+/// its cell, and the snapshot's target names the grid on the slot's tile
+/// with a name that finds it again (control-channel.md, rule 10).
+#[test]
+fn set_value_on_a_slot_s_grid_names_it_on_the_slot_s_tile() {
+    let text = r#"Patch(version: 1, modules: [
+        (id: 2, kind: "test.sequence@1"),
+        (id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.source@1", part: Some(2)))),
+    ])"#;
+    let mut ui = crate::ui_test::Ui::with_app(app_with(text));
+    ui.app_mut().pointer = crate::pointer::Pointer::new(true);
+    ui.centre_on(9);
+    ui.zoom_canvas(1.0);
+    let widgets = loom_modules::test_modules::SEQUENCE.panel.widgets;
+    let grid = widgets.iter().position(|w| w.data_slot() == Some("pattern")).unwrap();
+    // A right-click on the value lane's fourth cell, then its Set value….
+    let tile = ui.app().session.scene.module(9).expect("the slot's tile is drawn");
+    let rect = tile.widget_bounds(grid).expect("the grid is placed");
+    let loom_canvas::WidgetViewKind::Grid(view) = &tile.panel.widgets[grid].kind else {
+        panic!("a step grid");
+    };
+    let cell = view.cell_rect(loom_ui_core::Point::new(rect.x, rect.y), 2, 3).center();
+    let at = ui.canvas().to_window(cell);
+    ui.move_to(at);
+    for event in [
+        loom_ui_core::PointerEvent::Pressed(loom_ui_core::PointerButton::Right),
+        loom_ui_core::PointerEvent::Released(loom_ui_core::PointerButton::Right),
+    ] {
+        ui.step(&[crate::ui_test::Input::pointer(event)]);
+    }
+    let _ = ui.redraw();
+    let menu = ui.app().menu_model().expect("the cell's menu");
+    assert_eq!(menu.items[0].label, crate::menus::SET_CELL);
+    ui.send(menu.items[0].message.clone().expect("it acts"));
+    let _ = ui.redraw();
+    let shown = ui.app().ui_snapshot().typed_field.expect("the cell's field is open");
+    assert_eq!(shown.cell, Some([2, 3]));
+    assert_eq!(shown.target, "9:pattern", "the slot's tile, by the slot's name");
+    let app = ui.app();
+    let graph = app.session.controller.graph();
+    let found = crate::targets::find(graph, &app.session.hierarchy, 9, "pattern");
+    assert_eq!(found, Ok(crate::targets::Part::Data(9, grid)));
+    let found = crate::targets::find(graph, &app.session.hierarchy, 9, "data:pattern");
+    assert_eq!(found, Ok(crate::targets::Part::Data(9, grid)));
+}

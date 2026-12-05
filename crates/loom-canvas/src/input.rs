@@ -44,6 +44,7 @@ mod face_input;
 mod focus;
 mod frame;
 mod grid_input;
+mod grid_keys;
 mod handle;
 mod hover_text;
 mod map;
@@ -57,14 +58,16 @@ mod select_popup;
 mod typed_field;
 pub use map::{MapGraph, MapLine, MapLineKind, MapView};
 
-pub use event::{BrowserPlacement, CanvasEvent, ControlPart, GridEdit};
+pub use event::{BrowserPlacement, CanvasEvent, ControlPart, FocusedCell, GridEdit};
 pub use expose_hint::HINT_DELAY;
 pub use frame::FrameCache;
 pub use grid_input::{BOTH_HINT, CHORD_HINT, GATE_HINT, VALUE_HINT};
+pub use grid_keys::{BOTH_KEYS_HINT, GATE_KEYS_HINT, GRAB_HINT, VALUE_KEYS_HINT, grid_value_step};
 pub use panel_edit::{EditEvent, EditGrab, EditItem, EditKind, PanelEdit, outline_dashes, panel_grip, panel_room};
 // What the widget's text drawing needs from the files below.
 pub(crate) use overlay::learned_label;
 pub(crate) use typed_field::{FIELD_HEIGHT_PX, FIELD_PADDING_PX, FIELD_TEXT_PX, FIELD_WIDTH_PX, typed_reason_bounds};
+pub use typed_field::{cell_value, cell_value_text};
 
 /// Two presses on the same control within this time reset it.
 const DOUBLE_CLICK: Duration = Duration::from_millis(400);
@@ -152,6 +155,14 @@ pub struct CanvasModel<'a> {
     /// screen reader's Focus on a handle's slider (module-faces.md, A face
     /// as a focus stop).
     focus_handle: Option<usize>,
+    /// The cell a focus request puts the keys on inside a step grid, as
+    /// lane and step: a screen reader's Focus on a cell (panel-widgets.md,
+    /// Step grid, Screen reader).
+    focus_cell: Option<(usize, usize)>,
+    /// True when the focus request opens the typed field on its cell:
+    /// the cell menu's "Set value…" (panel-widgets.md, Step grid, Context
+    /// menu).
+    focus_typing: bool,
     focus_request: (u64, Option<(u32, usize)>),
     /// The level shown, and its camera when the app has one. See
     /// [`CanvasModel::level`].
@@ -367,6 +378,9 @@ pub struct CanvasTyped {
     pub anchor: usize,
     /// The field's bounds in the window, in logical pixels.
     pub bounds: Rect,
+    /// The step grid's cell the field sets, as lane and step, or `None`
+    /// on a one-number control.
+    pub cell: Option<(usize, usize)>,
 }
 
 /// A text operation on the open canvas value editor.
@@ -520,6 +534,8 @@ impl<'a> CanvasModel<'a> {
             browser_key: 0,
             focus_request: (0, None),
             focus_handle: None,
+            focus_cell: None,
+            focus_typing: false,
             level_key: 0,
             level_camera: None,
             animate: false,
@@ -570,6 +586,8 @@ impl<'a> CanvasModel<'a> {
             browser_key,
             focus_request,
             focus_handle: _,
+            focus_cell: _,
+            focus_typing: _,
             level_key,
             level_camera,
             animate,
@@ -942,6 +960,20 @@ impl<'a> CanvasModel<'a> {
     /// The handle the focus request picks, when its control is a face.
     pub fn focus_handle(mut self, handle: Option<usize>) -> Self {
         self.focus_handle = handle;
+        self
+    }
+
+    /// The cell the focus request puts the keys on, as lane and step, when
+    /// its control is a step grid: the keyboard is then inside the grid.
+    pub fn focus_cell(mut self, cell: Option<(usize, usize)>) -> Self {
+        self.focus_cell = cell;
+        self
+    }
+
+    /// True when the focus request's cell opens the typed field on it, a
+    /// value or both cell only: the cell menu's "Set value…".
+    pub fn focus_typing(mut self, typing: bool) -> Self {
+        self.focus_typing = typing;
         self
     }
 
@@ -1535,8 +1567,12 @@ pub struct CanvasInput {
     /// The held shortcut key and the expose hint it shows (`expose_hint.rs`).
     expose_hint: expose_hint::HintState,
     /// What the status line says over the step grid cell under the
-    /// pointer, as last reported (`grid_input.rs`).
+    /// pointer, or on the focused cell, as last reported (`grid_input.rs`).
     grid_hint: Option<&'static str>,
+    /// The step grid cell the keyboard was on last: the module, the grid,
+    /// the lane, and the step. Enter goes back inside there
+    /// (`grid_keys.rs`).
+    grid_last: Option<(u32, usize, usize, usize)>,
 }
 
 /// The moment an event arrives in: where the pointer is, where the canvas
@@ -1645,6 +1681,7 @@ impl CanvasInput {
         }
         let before = self.focus.control();
         let handle_before = self.focus.face_handle().map(|face| face.handle);
+        let cell_before = self.focus.grid_cell();
         let typed = model.report_typed.then(|| self.focus.typed().cloned()).flatten();
         model.on_event(self, event, moment.pointer, moment.bounds, moment.now, &mut out);
         match event {
@@ -1658,13 +1695,24 @@ impl CanvasInput {
         // Whatever moved the focus, the app hears of it once, here.
         let after = self.focus.control();
         let handle_after = self.focus.face_handle().map(|face| face.handle);
+        let cell_after = self.focus.grid_cell();
+        let cell = cell_after.map(|cell| FocusedCell {
+            lane: cell.lane,
+            step: cell.step,
+            grab: cell.grab,
+        });
         if after != before {
             out.emit(CanvasEvent::FocusChanged(after));
             if handle_after.is_some() {
                 out.emit(CanvasEvent::HandleFocused(handle_after));
             }
+            if cell.is_some() {
+                out.emit(CanvasEvent::CellFocused(cell));
+            }
         } else if handle_after != handle_before {
             out.emit(CanvasEvent::HandleFocused(handle_after));
+        } else if cell_after != cell_before {
+            out.emit(CanvasEvent::CellFocused(cell));
         } else if model.report_typed && typed.as_ref() != self.focus.typed() {
             out.emit(CanvasEvent::TypedFieldChanged);
         }
@@ -1885,6 +1933,7 @@ impl CanvasInput {
             caret: field.caret,
             anchor: field.anchor,
             bounds: Rect::new(Point::new(canvas.x + bounds.x, canvas.y + bounds.y), bounds.size()),
+            cell: field.cell,
         })
     }
 

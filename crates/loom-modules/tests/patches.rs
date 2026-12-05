@@ -132,6 +132,9 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         // changes, one a bar, are checked by the library item's test in
         // `tests/chord.rs`, not by this render.
         Some("chord-sequencer") => (38_400, &[]),
+        // 1.2 s holds the first pluck and the hall ringing under the walk's
+        // second step, a beat (0.6 s at 100 BPM) later.
+        Some("hall-pluck") => (57_600, &[]),
         _ => (DEFAULT_FRAMES, &[NOTE]),
     }
 }

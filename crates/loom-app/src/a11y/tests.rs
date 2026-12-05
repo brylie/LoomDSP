@@ -13,6 +13,7 @@ use loom_canvas::{CanvasEvent, ControlPart};
 use loom_core::ModuleNames as _;
 
 mod announced;
+mod grid;
 mod tab_walk;
 
 /// An app with one filter, its module ID, and the panel index of its Cutoff knob.
@@ -646,6 +647,7 @@ fn a_widget_without_a_detail_or_a_parameter() {
             reading: None,
             limit: None,
             resets_clip: false,
+            grid: None,
         },
     );
     assert_eq!(tree::piece_id(&id, &kind, tree::Piece::Whole), id);
@@ -5039,6 +5041,26 @@ fn a_delay_tile_says_its_spoken_line_after_its_neighbours() {
     assert!(words[..line].contains("Amplifier"), "{words}");
     assert!(
         !tree_update.nodes.iter().any(|(_, n)| n.label() == Some("Repeats")),
+        "the decorative preview is no node"
+    );
+}
+
+/// The Reverb's tile, whose face is not built yet either, says its spoken
+/// line after its neighbours, and its decorative Tail preview is no node
+/// (reverb.md, Panel).
+#[test]
+fn a_reverb_tile_says_its_spoken_line_after_its_neighbours() {
+    let mut ui = crate::ui_test::Ui::open("hall-pluck.ron");
+    let tree_update = ui.a11y_update();
+    let reverb = ui.node_of(&tile_id(9));
+    let words = node(&tree_update, reverb).description().unwrap().to_string();
+    let spoken = "Reverb, Hall. Decay 3.5 s, pre-delay 30 ms, size 70%.";
+    assert!(words.ends_with(spoken), "{words}");
+    let line = words.find(spoken).expect("the spoken line is in the description");
+    assert!(line > 0, "the neighbours come first: {words}");
+    assert!(words[..line].contains("Amplifier"), "{words}");
+    assert!(
+        !tree_update.nodes.iter().any(|(_, n)| n.label() == Some("Tail")),
         "the decorative preview is no node"
     );
 }

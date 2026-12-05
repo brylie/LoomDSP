@@ -1,0 +1,727 @@
+//! Reverb (MT-FX-01): places a sound in a space, a small room, a large hall,
+//! or a bright, dense plate.
+//!
+//! Spec: `docs/design/reverb.md`. Explainer:
+//! `docs/learn/echoes-and-reverberation.md`. The network's parts are plain
+//! algorithms in [`loom_dsp::reverb`].
+//!
+//! Each side's input is guarded and written into its pre-delay line. The
+//! early reflections are taps on that line after the pre-delay, and the
+//! pre-delayed input, scaled by 1/32 and AC-coupled, passes four all-passes
+//! into the network. The wet signal is the early part plus the network's late
+//! part, mixed with the dry signal at equal power.
+
+use crate::fx::blend::Blend;
+use crate::mix::stereo_port;
+use crate::time::TimeKnob;
+use loom_core::safety::DC_CUTOFF_HZ;
+use loom_core::signal::hold_finite;
+use loom_core::{
+    Channels, FillsRole, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortIo,
+    ProcessContext, Widget, roles,
+};
+use loom_dsp::delay::DelayLine;
+use loom_dsp::filter::dc_blocker::DcBlocker;
+use loom_dsp::reverb::{
+    Absorber, Diffuser, EarlyReflections, Fdn, INPUT_GAIN, LINES, PrimeTable, STAGES, Settings, Taps, geometric,
+};
+use loom_rt::Smoothed;
+use text::{spoken_line, tail_preview};
+
+/// The modes, saved by number in the order they are built (rule 9).
+const MODES: &[&str] = &["Room", "Hall", "Plate"];
+/// Hall, the default.
+const HALL: f32 = 1.0;
+
+/// One mode's numbers (rule 9). Times are in seconds at full size.
+struct Shape {
+    /// The shortest and the longest line.
+    lines: (f64, f64),
+    /// The input all-passes' lengths, the left side's. The right side's are
+    /// 7% longer (rule 6).
+    diffusers: [f64; STAGES],
+    /// How many early taps, and the span they cover.
+    taps: (usize, f64, f64),
+    /// The lowest and the highest modulation rate, in Hz.
+    rates: (f64, f64),
+    /// The modulation's peak at 100%.
+    depth: f64,
+}
+
+/// Room, Hall, and Plate (rule 9).
+const SHAPES: [Shape; 3] = [
+    Shape {
+        lines: (0.009, 0.031),
+        diffusers: [0.0013, 0.0021, 0.0033, 0.0053],
+        taps: (8, 0.002, 0.035),
+        rates: (0.3, 1.3),
+        depth: 0.0005,
+    },
+    Shape {
+        lines: (0.040, 0.120),
+        diffusers: [0.0013, 0.0021, 0.0033, 0.0053],
+        taps: (12, 0.008, 0.080),
+        rates: (0.3, 1.3),
+        depth: 0.0005,
+    },
+    Shape {
+        lines: (0.007, 0.048),
+        diffusers: [0.0017, 0.0029, 0.0047, 0.0071],
+        taps: (0, 0.0, 0.0),
+        rates: (0.3, 1.3),
+        depth: 0.0005,
+    },
+];
+
+/// The left side's tap seeds, one per mode. The right side's is the left's
+/// plus [`RIGHT_SEED`] (rule 19).
+const TAP_SEEDS: [u32; 3] = [0x524F_4F4D, 0x4841_4C4C, 0x504C_4154];
+/// What the right side adds to a seed (rule 19).
+const RIGHT_SEED: u32 = 0x9E37_79B9;
+/// How much longer the right side's input all-passes are (rule 6).
+const RIGHT_LONGER: f64 = 1.07;
+/// The longest pre-delay, in seconds.
+const MOST_PREDELAY: f32 = 0.25;
+/// The time constant of each of the two one-poles in series that glide the
+/// lengths on a size or mode change, in seconds (rules 13 and 14). Two in
+/// series start from rest, so the pitch never steps, and settle to within 1%
+/// in about 0.93 s, as one pole of 200 ms does.
+const GLIDE_SECONDS: f64 = 0.14;
+/// A gliding length closer than this to its target, in samples, snaps to it
+/// (rule 13).
+const SNAP: f64 = 1e-6;
+/// The early reflections' crossfade on a mode change, in seconds (rule 14).
+const EARLY_FADE_SECONDS: f64 = 0.05;
+/// The early part's level in the wet signal (rule 8).
+const EARLY_LEVEL: f32 = 0.5;
+/// The input all-passes' gain at full diffusion (rule 6).
+const MOST_DIFFUSER_GAIN: f32 = 0.7;
+/// Room for a line's read past its longest prime target, in samples.
+const LINE_MARGIN: usize = 16;
+
+/// A percent parameter from 0 to 100, smoothed over `smooth` seconds.
+const fn percent(
+    name: &'static str,
+    label: &'static str,
+    description: &'static str,
+    default: f32,
+    smooth: f32,
+) -> ParamSpec {
+    ParamSpec {
+        name,
+        label,
+        description,
+        min: 0.0,
+        max: 100.0,
+        default,
+        unit: "%",
+        options: ParamOptions::DEFAULT,
+    }
+    .smooth(smooth)
+}
+
+/// `loom.fx.reverb`: the reverb.
+pub static REVERB: ModuleDescriptor = ModuleDescriptor {
+    id: "loom.fx.reverb",
+    version: 1,
+    name: "Reverb",
+    category: "Effects",
+    family: loom_core::Family::FiltersAndEffects,
+    description: "Places a sound in a space: a small room, a large hall, or a bright, dense plate.",
+    inputs: &[stereo_port(
+        "in",
+        "In",
+        "The sound to place in the space.",
+        Channels::Stereo,
+    )],
+    outputs: &[stereo_port(
+        "out",
+        "Out",
+        "The sound and its reverb, mixed.",
+        Channels::Stereo,
+    )],
+    params: &[
+        ParamSpec {
+            name: "mode",
+            label: "Mode",
+            description: "The character of the reverb.",
+            min: 0.0,
+            max: (MODES.len() - 1) as f32,
+            default: HALL,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .integer()
+        .choices(MODES),
+        ParamSpec {
+            name: "size",
+            label: "Size",
+            description: "How large the space is; while you move it, the tail bends a little in pitch.",
+            min: 0.0,
+            max: 100.0,
+            default: 70.0,
+            unit: "%",
+            options: ParamOptions::DEFAULT,
+        },
+        ParamSpec {
+            name: "decay",
+            label: "Decay",
+            description: "How long the tail lasts: the time for low sounds to fall by 60 dB.",
+            min: 0.1,
+            max: 60.0,
+            default: 2.8,
+            unit: "s",
+            options: ParamOptions::DEFAULT,
+        }
+        .logarithmic()
+        .smooth(0.05),
+        ParamSpec {
+            name: "predelay",
+            label: "Pre-delay",
+            description: "The gap between the sound and the start of its reverb.",
+            min: 0.0,
+            max: MOST_PREDELAY,
+            default: 0.02,
+            unit: "s",
+            options: ParamOptions::DEFAULT,
+        }
+        .smooth(0.05),
+        percent(
+            "diffusion",
+            "Diffusion",
+            "How much sharp attacks are smeared into a smooth, dense wash.",
+            70.0,
+            0.01,
+        ),
+        percent(
+            "damping",
+            "Damping",
+            "How much faster high sounds fade than low ones.",
+            40.0,
+            0.01,
+        ),
+        percent(
+            "modulation",
+            "Modulation",
+            "How much the space slowly moves, which breaks up ringing tones.",
+            25.0,
+            0.01,
+        ),
+        ParamSpec {
+            name: "mix",
+            label: "Mix",
+            description: "0 is the sound alone, and 1 is the reverb alone, at equal power.",
+            min: 0.0,
+            max: 1.0,
+            default: 0.25,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .smooth(0.01),
+        ParamSpec {
+            name: "output",
+            label: "Output",
+            description: "The level after the mix.",
+            min: -24.0,
+            max: 24.0,
+            default: 0.0,
+            unit: "dB",
+            options: ParamOptions::DEFAULT,
+        }
+        .smooth(0.01),
+    ],
+    role: ModuleRole::Dsp(|config| Box::new(Reverb::new(config))),
+    // As wide as three knobs, 5 units apart, with a unit's margin each side.
+    panel: Panel::new(
+        15,
+        17,
+        &[
+            Widget::shape(0, 0, 15, "out", "Tail", tail_preview).decoration(),
+            Widget::select(4, 6, "mode").wide(7),
+            Widget::knob(1, 8, "size"),
+            Widget::knob(6, 8, "decay"),
+            Widget::knob(11, 8, "predelay"),
+            Widget::knob(1, 11, "diffusion"),
+            Widget::knob(6, 11, "damping"),
+            Widget::knob(11, 11, "modulation"),
+            // Centred, as the row is when Shimmer, the first in it, hides.
+            Widget::knob(3, 14, "mix"),
+            Widget::knob(8, 14, "output"),
+        ],
+    )
+    .spoken(spoken_line),
+    displays: &[],
+    data: &[],
+    roles: &[FillsRole::of(&roles::EFFECT)],
+};
+
+/// What holds memory: each side's pre-delay line, which the early taps also
+/// read, each side's diffuser, and the network. Copied with `copy_from`,
+/// which never allocates.
+struct Memory {
+    lines: [DelayLine; 2],
+    diffusers: [Diffuser; 2],
+    fdn: Fdn,
+}
+
+/// The small running state, copied whole by `copy_state_from`.
+#[derive(Clone, Copy)]
+struct State {
+    /// True until the first frame after `new` or `reset`, which puts every
+    /// glide on its target.
+    settle: bool,
+    /// The mode playing now.
+    mode: u32,
+    /// The early reflections' blend from one mode's taps to another's.
+    early: Blend,
+    /// The size the targets were worked out for, or NaN to work them out.
+    size: f32,
+    /// Each line's prime target and gliding length, in samples.
+    line_targets: [f64; LINES],
+    lines_now: [f64; LINES],
+    /// The first of the two one-poles each gliding value runs through.
+    lines_mid: [f64; LINES],
+    /// Each side's input all-pass targets and gliding lengths, in samples.
+    diffuser_targets: [[f64; STAGES]; 2],
+    diffusers_now: [[f64; STAGES]; 2],
+    diffusers_mid: [[f64; STAGES]; 2],
+    /// The early taps' scale, `0.25 + 0.75 × size`, and where it has got to.
+    scale_target: f64,
+    scale_now: f64,
+    scale_mid: f64,
+    /// The mode's modulation peak, in seconds, and where it has got to.
+    depth_target: f64,
+    depth_now: f64,
+    depth_mid: f64,
+    /// Each mode's early reflections, for each side, at the scale now.
+    reflections: [[EarlyReflections; 2]; 3],
+    /// What the network reads and how it filters.
+    settings: Settings,
+    /// The decay and damping the absorption was worked out for.
+    last_decay: f32,
+    last_damping: f32,
+    /// Each side's DC blocker on the network's input (rule 5).
+    dc: [DcBlocker; 2],
+    mode_value: f32,
+    size_value: f32,
+    decay: TimeKnob,
+    predelay: Smoothed,
+    diffusion: Smoothed,
+    damping: Smoothed,
+    modulation: Smoothed,
+    mix: Smoothed,
+    output: Smoothed,
+}
+
+/// Runtime state for `loom.fx.reverb`.
+pub(crate) struct Reverb {
+    rate: f64,
+    /// The coefficient of each of the glide's two one-poles.
+    glide: f64,
+    /// The early reflections' crossfade, in frames.
+    early_frames: u32,
+    primes: PrimeTable,
+    absorber: Absorber,
+    memory: Memory,
+    state: State,
+}
+
+impl Reverb {
+    const IN: usize = REVERB.input_index("in").unwrap();
+    const OUT: usize = REVERB.output_index("out").unwrap();
+    const MODE: usize = REVERB.param_index("mode").unwrap();
+    const SIZE: usize = REVERB.param_index("size").unwrap();
+    const DECAY: usize = REVERB.param_index("decay").unwrap();
+    const PREDELAY: usize = REVERB.param_index("predelay").unwrap();
+    const DIFFUSION: usize = REVERB.param_index("diffusion").unwrap();
+    const DAMPING: usize = REVERB.param_index("damping").unwrap();
+    const MODULATION: usize = REVERB.param_index("modulation").unwrap();
+    const MIX: usize = REVERB.param_index("mix").unwrap();
+    const OUTPUT: usize = REVERB.param_index("output").unwrap();
+
+    /// Allocates every line for its longest length in any mode, so nothing
+    /// is allocated later (rule 22).
+    fn new(config: &ModuleConfig) -> Self {
+        let sample_rate = config.sample_rate;
+        let rate = f64::from(sample_rate);
+        let params = REVERB.params;
+        let longest_line = SHAPES.iter().map(|shape| shape.lines.1).fold(0.0, f64::max);
+        let longest_diffuser = SHAPES.iter().flat_map(|shape| shape.diffusers).fold(0.0, f64::max);
+        let primes = PrimeTable::new((longest_line.max(longest_diffuser * RIGHT_LONGER) * rate).ceil() as usize + 1024);
+        // Each line and stage is sized from its prime target at full size in
+        // the mode that needs most, plus the modulation's peak (rule 22).
+        let most_depth = SHAPES.iter().map(|shape| shape.depth).fold(0.0, f64::max);
+        let depth_samples = (most_depth * rate).ceil() as usize;
+        let mut longest = [0; LINES];
+        let mut stages = [0; STAGES];
+        for shape in &SHAPES {
+            let full = primes.distinct(&geometric(shape.lines.0 * rate, shape.lines.1 * rate), &[]);
+            for (most, length) in longest.iter_mut().zip(full) {
+                *most = (*most).max(length + depth_samples + LINE_MARGIN);
+            }
+            for (most, seconds) in stages.iter_mut().zip(shape.diffusers) {
+                let length = primes.nearest((seconds * RIGHT_LONGER * rate).round() as usize);
+                *most = (*most).max(length + LINE_MARGIN);
+            }
+        }
+        let longest_tap = SHAPES.iter().map(|shape| shape.taps.2).fold(0.0, f64::max);
+        let pre_delay = ((f64::from(MOST_PREDELAY) + longest_tap) * rate).ceil() as usize + LINE_MARGIN;
+        let reflections = core::array::from_fn(|mode| {
+            let shape = &SHAPES[mode];
+            core::array::from_fn(|side| {
+                let seed = TAP_SEEDS[mode].wrapping_add(if side == 0 { 0 } else { RIGHT_SEED });
+                let taps = Taps::stratified(seed, shape.taps.0, shape.taps.1, shape.taps.2);
+                EarlyReflections::new(taps, 1.0, rate)
+            })
+        });
+        let smoothed =
+            |index: usize| Smoothed::new(params[index].default, sample_rate, params[index].options.smooth_seconds);
+        let mode = Self::mode_of(params[Self::MODE].default);
+        let mut reverb = Self {
+            rate,
+            glide: (-1.0 / (GLIDE_SECONDS * rate)).exp(),
+            early_frames: (EARLY_FADE_SECONDS * rate).round() as u32,
+            primes,
+            absorber: Absorber::new(rate),
+            memory: Memory {
+                lines: [DelayLine::with_samples(pre_delay), DelayLine::with_samples(pre_delay)],
+                diffusers: [Diffuser::new(stages), Diffuser::new(stages)],
+                fdn: Fdn::new(longest, [2; LINES]),
+            },
+            state: State {
+                settle: true,
+                mode,
+                early: Blend::new(mode),
+                size: f32::NAN,
+                line_targets: [2.0; LINES],
+                lines_now: [2.0; LINES],
+                lines_mid: [2.0; LINES],
+                diffuser_targets: [[2.0; STAGES]; 2],
+                diffusers_now: [[2.0; STAGES]; 2],
+                diffusers_mid: [[2.0; STAGES]; 2],
+                scale_target: 1.0,
+                scale_now: 1.0,
+                scale_mid: 1.0,
+                depth_target: 0.0,
+                depth_now: 0.0,
+                depth_mid: 0.0,
+                reflections,
+                settings: Settings::new(),
+                last_decay: f32::NAN,
+                last_damping: f32::NAN,
+                dc: [DcBlocker::new(DC_CUTOFF_HZ, sample_rate); 2],
+                mode_value: params[Self::MODE].default,
+                size_value: params[Self::SIZE].default,
+                decay: TimeKnob::new(&params[Self::DECAY], sample_rate),
+                predelay: smoothed(Self::PREDELAY),
+                diffusion: smoothed(Self::DIFFUSION),
+                damping: smoothed(Self::DAMPING),
+                modulation: smoothed(Self::MODULATION),
+                mix: smoothed(Self::MIX),
+                output: smoothed(Self::OUTPUT),
+            },
+        };
+        reverb.set_rates(mode);
+        reverb
+    }
+
+    /// The mode a parameter value names.
+    fn mode_of(value: f32) -> u32 {
+        (value.round().max(0.0) as u32).min(MODES.len() as u32 - 1)
+    }
+
+    /// Sets each line's modulation rate for `mode`: line i, shortest first,
+    /// at `r_min + (r_max - r_min) × i / 7`. Each phase runs on (rule 12).
+    fn set_rates(&mut self, mode: u32) {
+        let (low, high) = SHAPES[mode as usize].rates;
+        for line in 0..LINES {
+            let hz = low + (high - low) * line as f64 / (LINES - 1) as f64;
+            self.state.settings.set_rate(line, hz, self.rate);
+        }
+    }
+
+    /// Works out the targets for `mode` at `size` percent: the lines' prime
+    /// lengths, the input all-passes', the early taps' scale, and the
+    /// modulation's peak (rules 6, 7, 8, and 13).
+    fn set_targets(&mut self, mode: u32, size: f32) {
+        let shape = &SHAPES[mode as usize];
+        let scale = 0.25 + 0.75 * f64::from((size / 100.0).clamp(0.0, 1.0));
+        let rate = self.rate;
+        let lines = geometric(shape.lines.0 * rate * scale, shape.lines.1 * rate * scale);
+        let state = &mut self.state;
+        state.line_targets = self.primes.distinct(&lines, &[]).map(|length| length as f64);
+        for (side, targets) in state.diffuser_targets.iter_mut().enumerate() {
+            let longer = if side == 0 { 1.0 } else { RIGHT_LONGER };
+            for (target, seconds) in targets.iter_mut().zip(shape.diffusers) {
+                *target = self.primes.nearest((seconds * longer * rate).round() as usize) as f64;
+            }
+        }
+        state.scale_target = scale;
+        state.depth_target = shape.depth;
+    }
+
+    /// Moves every glide one frame toward its target, through two one-poles
+    /// in series, or onto it when settling. True when a length or the taps'
+    /// scale moved.
+    fn glide(&mut self) -> bool {
+        let state = &mut self.state;
+        let keep = if state.settle { 0.0 } else { self.glide };
+        let step = |mid: &mut f64, now: &mut f64, target: f64| {
+            if *now == target && *mid == target {
+                return false;
+            }
+            *mid = target + (*mid - target) * keep;
+            *now = *mid + (*now - *mid) * keep;
+            if (*now - target).abs() < SNAP && (*mid - target).abs() < SNAP {
+                *mid = target;
+                *now = target;
+            }
+            true
+        };
+        let mut moved = false;
+        for ((mid, now), &target) in state
+            .lines_mid
+            .iter_mut()
+            .zip(&mut state.lines_now)
+            .zip(&state.line_targets)
+        {
+            moved |= step(mid, now, target);
+        }
+        let diffusers = state.diffusers_mid.iter_mut().zip(&mut state.diffusers_now);
+        for ((mids, nows), targets) in diffusers.zip(&state.diffuser_targets) {
+            for ((mid, now), &target) in mids.iter_mut().zip(nows).zip(targets) {
+                moved |= step(mid, now, target);
+            }
+        }
+        moved |= step(&mut state.scale_mid, &mut state.scale_now, state.scale_target);
+        // The depth is no length: it changes no filter and no tap.
+        step(&mut state.depth_mid, &mut state.depth_now, state.depth_target);
+        moved
+    }
+
+    /// Places the early taps of the modes heard now at the scale now.
+    fn place_taps(&mut self) {
+        let state = &mut self.state;
+        let modes = [Some(state.early.now()), state.early.leaving()];
+        for mode in modes.into_iter().flatten() {
+            for reflections in &mut state.reflections[mode as usize] {
+                reflections.set_scale(state.scale_now, self.rate);
+            }
+        }
+    }
+
+    /// Works out every line's absorption for the lengths, decay, and damping
+    /// now (rule 11). The lengths are the gliding ones without modulation.
+    fn absorb(&mut self, decay: f32, damping: f32) {
+        let state = &mut self.state;
+        for line in 0..LINES {
+            let absorption = self
+                .absorber
+                .absorption(state.lines_now[line], f64::from(decay), f64::from(damping));
+            state.settings.set_absorption(line, &absorption);
+        }
+        state.settings.lengths = state.lines_now;
+        state.last_decay = decay;
+        state.last_damping = damping;
+    }
+}
+
+impl Module for Reverb {
+    /// Takes over another Reverb's lines and every running state (rule 20).
+    /// The lines are copied into this one's, so nothing is allocated.
+    fn copy_state_from(&mut self, other: &dyn Module) -> bool {
+        let Some(other) = other.as_any().downcast_ref::<Self>() else {
+            return false;
+        };
+        if self.rate != other.rate {
+            return false;
+        }
+        let memory = &mut self.memory;
+        let copied = memory
+            .lines
+            .iter_mut()
+            .zip(&other.memory.lines)
+            .all(|(a, b)| a.copy_from(b))
+            && memory
+                .diffusers
+                .iter_mut()
+                .zip(&other.memory.diffusers)
+                .all(|(a, b)| a.copy_from(b))
+            && memory.fdn.copy_from(&other.memory.fdn);
+        if copied {
+            self.state = other.state;
+        }
+        copied
+    }
+
+    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        let (mode_p, size_p, decay_p, predelay_p) = (
+            io.param(Self::MODE),
+            io.param(Self::SIZE),
+            io.param(Self::DECAY),
+            io.param(Self::PREDELAY),
+        );
+        let (diffusion_p, damping_p, modulation_p) = (
+            io.param(Self::DIFFUSION),
+            io.param(Self::DAMPING),
+            io.param(Self::MODULATION),
+        );
+        let (mix_p, output_p) = (io.param(Self::MIX), io.param(Self::OUTPUT));
+        let [left_in, right_in] = io.stereo_input(Self::IN);
+        let frames = left_in.len();
+        let [left_out, right_out] = io.stereo_output(Self::OUT);
+        for i in 0..frames {
+            // Settings for this frame. Every smoother steps on every frame,
+            // so the output is the same at any block size (rule 21).
+            let state = &mut self.state;
+            let mode = Self::mode_of(mode_p.at_or(i, state.mode_value));
+            let size = size_p.at_or(i, state.size_value);
+            let decay = decay_p.at_or(i, state.decay.tick()).clamp(0.1, 60.0);
+            let predelay = predelay_p.at_or(i, state.predelay.tick()).clamp(0.0, MOST_PREDELAY);
+            let diffusion = (diffusion_p.at_or(i, state.diffusion.tick()) / 100.0).clamp(0.0, 1.0);
+            let damping = (damping_p.at_or(i, state.damping.tick()) / 100.0).clamp(0.0, 1.0);
+            let modulation = (modulation_p.at_or(i, state.modulation.tick()) / 100.0).clamp(0.0, 1.0);
+            let mix = mix_p.at_or(i, state.mix.tick()).clamp(0.0, 1.0);
+            let gain = loom_dsp::decibels::db_to_gain(output_p.at_or(i, state.output.tick()));
+
+            // A new mode: its rates at once, its lengths glide, and its
+            // early taps crossfade in (rules 12 and 14).
+            let new_mode = mode != state.mode;
+            if new_mode {
+                if !state.settle {
+                    state.early.change(mode, self.early_frames);
+                } else {
+                    state.early = Blend::new(mode);
+                }
+                state.mode = mode;
+                state.size = f32::NAN;
+                self.set_rates(mode);
+            }
+            if size != self.state.size {
+                self.set_targets(mode, size);
+                self.state.size = size;
+            }
+            let settling = self.state.settle;
+            let moved = self.glide();
+            if moved || new_mode || settling {
+                self.place_taps();
+            }
+            let state = &self.state;
+            if moved || settling || decay != state.last_decay || damping != state.last_damping {
+                self.absorb(decay, damping);
+            }
+            let state = &mut self.state;
+            state.settle = false;
+            state.settings.depth = f64::from(modulation) * state.depth_now * self.rate;
+
+            // Each side: the guarded input into the pre-delay, the early taps
+            // after it, and the pre-delayed input, scaled and AC-coupled,
+            // through the diffuser (rules 5, 6, 8, and 16).
+            let x = [loom_dsp::guard(left_in[i]), loom_dsp::guard(right_in[i])];
+            let delay = f64::from(predelay) * self.rate;
+            let diffuser_gain = MOST_DIFFUSER_GAIN * diffusion;
+            let blend = state.early.level(self.early_frames);
+            let now = state.early.now() as usize;
+            let mut early = [0.0; 2];
+            let mut fed = [0.0; 2];
+            for side in 0..2 {
+                let line = &mut self.memory.lines[side];
+                line.write(x[side]);
+                // Below one sample, the read blends the input with the sample
+                // before it, so a pre-delay of 0 has no delay.
+                let pre = if delay < 1.0 {
+                    let d = delay as f32;
+                    (1.0 - d) * x[side] + d * line.read(2.0)
+                } else {
+                    line.read(delay + 1.0)
+                };
+                let after = delay + 1.0;
+                let taps = state.reflections[now][side].read(line, after);
+                let taps = match blend {
+                    Some((from, share)) => {
+                        let old = state.reflections[from as usize][side].read(line, after);
+                        (1.0 - share) * old + share * taps
+                    }
+                    None => taps,
+                };
+                early[side] = EARLY_LEVEL * taps;
+                let coupled = state.dc[side].tick(INPUT_GAIN * pre);
+                fed[side] = self.memory.diffusers[side].tick(coupled, &state.diffusers_now[side], diffuser_gain);
+            }
+            state.early.advance(self.early_frames);
+            let late = self.memory.fdn.tick(fed, &state.settings, 0.0);
+
+            // Equal power, exact at both ends (rule 2).
+            let dry_gain = ((1.0 - mix) * core::f32::consts::FRAC_PI_2).sin();
+            let wet_gain = (mix * core::f32::consts::FRAC_PI_2).sin();
+            let wet = [hold_finite(early[0] + late[0]), hold_finite(early[1] + late[1])];
+            left_out[i] = hold_finite(gain * (dry_gain * x[0] + wet_gain * wet[0]));
+            right_out[i] = hold_finite(gain * (dry_gain * x[1] + wet_gain * wet[1]));
+        }
+    }
+
+    fn set_param(&mut self, index: usize, value: f32) {
+        let state = &mut self.state;
+        match index {
+            Self::MODE => state.mode_value = value,
+            Self::SIZE => state.size_value = value,
+            Self::DECAY => state.decay.set_target(value),
+            Self::PREDELAY => state.predelay.set_target(value),
+            Self::DIFFUSION => state.diffusion.set_target(value),
+            Self::DAMPING => state.damping.set_target(value),
+            Self::MODULATION => state.modulation.set_target(value),
+            Self::MIX => state.mix.set_target(value),
+            Self::OUTPUT => state.output.set_target(value),
+            _ => {}
+        }
+    }
+
+    /// Size is not smoothed as a value, so it reports no glide, as the
+    /// Delay's Time does (rule 13).
+    fn param_glide(&self, index: usize) -> Option<f32> {
+        let state = &self.state;
+        match index {
+            Self::DECAY => state.decay.gliding(),
+            Self::PREDELAY => state.predelay.gliding(),
+            Self::DIFFUSION => state.diffusion.gliding(),
+            Self::DAMPING => state.damping.gliding(),
+            Self::MODULATION => state.modulation.gliding(),
+            Self::MIX => state.mix.gliding(),
+            Self::OUTPUT => state.output.gliding(),
+            _ => None,
+        }
+    }
+
+    /// Clears every line and filter and snaps every smoother (rule 20). The
+    /// glides go to their targets on the next frame.
+    fn reset(&mut self) {
+        let memory = &mut self.memory;
+        memory.lines.iter_mut().for_each(DelayLine::reset);
+        memory.diffusers.iter_mut().for_each(Diffuser::reset);
+        memory.fdn.reset();
+        let state = &mut self.state;
+        state.dc.iter_mut().for_each(DcBlocker::reset);
+        state.mode = Self::mode_of(state.mode_value);
+        state.early = Blend::new(state.mode);
+        state.size = f32::NAN;
+        state.settle = true;
+        state.decay.settle();
+        for smoothed in [
+            &mut state.predelay,
+            &mut state.diffusion,
+            &mut state.damping,
+            &mut state.modulation,
+            &mut state.mix,
+            &mut state.output,
+        ] {
+            smoothed.reset(smoothed.target());
+        }
+        let mode = state.mode;
+        self.set_rates(mode);
+    }
+}
+
+mod text;
+
+#[cfg(test)]
+mod tests;

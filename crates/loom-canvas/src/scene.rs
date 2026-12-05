@@ -461,11 +461,12 @@ impl WidgetView {
         }
     }
 
-    /// True for a widget the keyboard can land on: a control, or a face,
-    /// which is a focus stop though it is no control (module-faces.md, A
-    /// face as a focus stop).
+    /// True for a widget the keyboard can land on: a control, or a face or
+    /// a step grid, which are focus stops though they are no controls
+    /// (module-faces.md, A face as a focus stop; panel-widgets.md, Step
+    /// grid, Keyboard).
     pub fn is_focus_stop(&self) -> bool {
-        !self.hidden && (self.is_control() || self.face().is_some())
+        !self.hidden && (self.is_control() || self.face().is_some() || matches!(self.kind, WidgetViewKind::Grid(_)))
     }
 
     /// The whole-number steps of a one-number control (panel-widgets.md, One

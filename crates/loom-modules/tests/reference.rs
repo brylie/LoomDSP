@@ -978,6 +978,7 @@ fn every_dsp_module_has_a_reference_test() {
         &mix::SPLIT,
         &dynamics::DYNAMICS,
         &fx::delay::DELAY,
+        &fx::reverb::REVERB,
         &eq::EQ,
         &filter::CROSSOVER,
         &io::AUDIO_IN,
@@ -1447,6 +1448,54 @@ fn delay_effect() {
             .param("mix", 0.5)
             .check(path);
     }
+}
+
+/// A stereo burst through a Reverb, at a short decay so the render holds its
+/// early taps and the start of its tail. `changes` sets parameters partway.
+fn reverb_burst(mode: f32, changes: &[(f64, &str, f32)]) -> Harness {
+    let burst = |rate: f32| {
+        Signal::from_fn(move |frame| {
+            if frame < 2_400 {
+                0.4 * (frame as f32 * rate).sin()
+            } else {
+                0.0
+            }
+        })
+    };
+    let mut harness = Harness::new(&fx::reverb::REVERB)
+        .seconds(0.3)
+        .stereo_input("in", [burst(0.05), burst(0.07)])
+        .param("mode", mode)
+        .param("decay", 0.6)
+        .param("predelay", 0.01)
+        .param("damping", 50.0)
+        .param("modulation", 50.0)
+        .param("mix", 0.5);
+    for &(seconds, name, value) in changes {
+        harness = harness.param_at(seconds, name, value);
+    }
+    harness
+}
+
+/// Every Reverb mode built so far: its taps, diffusers, lines, absorption,
+/// and modulation all take part.
+#[test]
+fn reverb() {
+    for (mode, path) in [
+        (0.0, reference!("reverb_room")),
+        (1.0, reference!("reverb_hall")),
+        (2.0, reference!("reverb_plate")),
+    ] {
+        reverb_burst(mode, &[]).check(path);
+    }
+}
+
+/// A Reverb changing mode and size while its tail rings: the lengths glide
+/// and the early taps crossfade, at every block size alike.
+#[test]
+fn reverb_changes() {
+    reverb_burst(1.0, &[(0.08, "mode", 2.0), (0.12, "size", 30.0), (0.2, "mode", 0.0)])
+        .check(reference!("reverb_changes"));
 }
 
 /// Dynamics with a sidechain, RMS detection, level match, and a parallel mix.

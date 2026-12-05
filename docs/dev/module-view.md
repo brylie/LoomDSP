@@ -50,3 +50,13 @@ Check these by hand in the live view:
 - **Keyboard:** Tab reaches the tile, Enter goes inside, and Tab walks its controls in reading order. Arrows change each one, and Escape leaves.
 - **Screen reader:** each control and port has a clear name and value. **S** speaks the face. The sheet's header has the same line for the default values, or "Spoken: none" when the module has no face.
 - **Motion:** faces and lights move smoothly, and calm down when you turn on Reduced motion in Preferences.
+
+## Asking for a review of its look
+
+A pull request that adds a module or changes how one looks gets a review of its look. The reviewer judges the module from its pictures, not only from its descriptor (the [ux-review skill](../../.claude/skills/ux-review/SKILL.md), "Review one module's look"). The reviewer's checkout may not be at your commit, so you draw the pictures:
+
+```sh
+.claude/skills/ux-review/scripts/module-pictures.sh OUT_DIR loom.fx.reverb loom.fx.delay
+```
+
+This draws the module's sheet, a driven window, and the sheet of a sibling to compare with. Pick the built module nearest in kind and layout as the sibling. Draw the pictures at the exact commit you ask to have reviewed, and look at them yourself first, as above. Then give the reviewer the folder. If a later commit changes the look, draw them again.

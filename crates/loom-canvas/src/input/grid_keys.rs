@@ -1,0 +1,351 @@
+//! A step grid's keys (panel-widgets.md, Step grid, Keyboard), as the
+//! WAI-ARIA APG's grid pattern gives them: Enter goes inside, one cell holds
+//! the focus at a time, and Tab leaves. The arrows, Home, End, and the Page
+//! keys move between cells and stop at the ends. Space and Enter flip a gate
+//! or grab a value, and Delete resets the cell. The canvas sends the same
+//! [`GridEdit`] a press sends; the app edits the pattern and owns the undo
+//! step.
+
+use super::focus::GridFocus;
+use super::panel_input::KeyPress;
+use super::*;
+use crate::data_view::LaneForm;
+use event::GridEdit;
+
+/// What the status line says on a focused gate cell (panel-widgets.md,
+/// Step grid, Status line).
+pub const GATE_KEYS_HINT: &str = "Space or Enter flips. Delete resets.";
+/// What the status line says on a focused value cell.
+pub const VALUE_KEYS_HINT: &str = "Enter to change. Delete resets.";
+/// What the status line says on a focused cell of both lanes.
+pub const BOTH_KEYS_HINT: &str = "Space flips. Enter to change the value. Delete resets.";
+/// What the status line says while a value cell is grabbed.
+pub const GRAB_HINT: &str = "Up and Down change it. Page Up and Page Down by 10%. Enter or Escape lets go.";
+
+/// What an arrow adds to a grabbed value: 1%.
+pub(crate) const VALUE_STEP: f32 = 0.01;
+/// What an arrow adds with Shift held: 0.1%.
+const FINE_STEP: f32 = 0.001;
+/// What Page Up and Page Down add during a grab: 10%.
+const PAGE_STEP: f32 = 0.1;
+
+/// A cell's value one step up or down: 1%, as an arrow moves a grabbed
+/// value, stopped at 0 and 1. A screen reader's Increment and Decrement on
+/// a cell take this step, so the reader and the keys cannot differ.
+pub fn grid_value_step(value: f32, up: bool) -> f32 {
+    let by = if up { VALUE_STEP } else { -VALUE_STEP };
+    (value + by).clamp(0.0, 1.0)
+}
+
+impl CanvasModel<'_> {
+    /// How many cells lane `lane` of the grid at `widget` draws: its
+    /// length, and no more than the grid draws across. 0 before the app
+    /// has given the grid's data, or for a lane it does not have.
+    pub(super) fn grid_drawn(&self, module: u32, widget: usize, lane: usize) -> usize {
+        self.grid_parts(module, widget)
+            .and_then(|(view, _, data)| Some(data.lanes.get(lane)?.len().min(usize::from(view.across))))
+            .unwrap_or(0)
+    }
+
+    /// The form of lane `lane` of the grid at `widget`.
+    pub(super) fn lane_form(&self, module: u32, widget: usize, lane: usize) -> Option<LaneForm> {
+        let (view, _, _) = self.grid_parts(module, widget)?;
+        Some(view.lanes.get(lane)?.form)
+    }
+
+    /// The cell at `(lane, step)`, with the step brought inside what the
+    /// lane draws, so a move between lanes of two lengths lands on a drawn
+    /// cell. `None` for a lane that draws none.
+    fn drawn_cell(&self, module: u32, widget: usize, lane: usize, step: usize) -> Option<GridFocus> {
+        let drawn = self.grid_drawn(module, widget, lane);
+        (drawn > 0).then(|| GridFocus {
+            lane,
+            step: step.min(drawn - 1),
+            grab: false,
+        })
+    }
+
+    /// A key on a focused step grid. True if the grid used it.
+    ///
+    /// Outside, Enter goes inside, and the arrows are taken and do nothing,
+    /// so they never move the tile. Inside, the grid
+    /// takes the keys it acts on and also `+`, `=`, and G, so a key meant
+    /// for a cell never reaches the canvas; Tab leaves and goes on to the
+    /// panel's Tab, and Escape lets go of a grab, then leaves. Alt and the
+    /// command keys go on, except Ctrl+Home and Ctrl+End (Cmd on a Mac).
+    /// The keys work in learn mode too, where they arm nothing.
+    pub(super) fn grid_keys(
+        &self,
+        state: &mut CanvasInput,
+        press: KeyPress<'_>,
+        now: Instant,
+        out: &mut Reaction,
+    ) -> bool {
+        let KeyPress {
+            key, modifiers, repeat, ..
+        } = press;
+        let Some((module, widget)) = state.focus.control() else {
+            return false;
+        };
+        let Some((view, _, data)) = self.grid_parts(module, widget) else {
+            return false;
+        };
+        let lanes = view.lanes.len();
+        let command = modifiers.shortcut();
+        if modifiers.alt {
+            return false;
+        }
+        let Some(cell) = state.focus.grid_cell() else {
+            return match *key {
+                Key::Enter if !command => {
+                    if !repeat {
+                        self.enter_grid(state, module, widget);
+                    }
+                    true
+                }
+                // An arrow on the grid never moves the tile. Space goes on,
+                // where a focused widget keeps it from Run.
+                Key::Up | Key::Down | Key::Left | Key::Right if !command => true,
+                _ => false,
+            };
+        };
+        let Some(form) = self.lane_form(module, widget, cell.lane) else {
+            return false;
+        };
+        let held = data
+            .lanes
+            .get(cell.lane)
+            .and_then(|cells| cells.get(cell.step))
+            .copied();
+        let go = |state: &mut CanvasInput, out: &mut Reaction, next: Option<GridFocus>| {
+            if let Some(next) = next
+                && (next.lane, next.step) != (cell.lane, cell.step)
+            {
+                // Edits on two cells are two undo steps.
+                self.end_edit_group(out, true);
+                state.focus.set_grid_cell(Some(next));
+                state.grid_last = Some((module, widget, next.lane, next.step));
+            }
+        };
+        let edit = |out: &mut Reaction, edit: GridEdit| {
+            self.emit(
+                out,
+                CanvasEvent::GridEdit {
+                    module,
+                    widget,
+                    edit,
+                    moving: false,
+                },
+            );
+        };
+        let (lane, step) = (cell.lane, cell.step);
+        match *key {
+            Key::Tab => {
+                state.focus.set_grid_cell(None);
+                false
+            }
+            Key::Escape if command => false,
+            Key::Escape => {
+                if cell.grab {
+                    self.end_edit_group(out, true);
+                    state.focus.set_grid_cell(Some(GridFocus { grab: false, ..cell }));
+                } else {
+                    state.focus.set_grid_cell(None);
+                }
+                true
+            }
+            Key::Enter if command => false,
+            named @ (Key::Up | Key::Down | Key::Left | Key::Right) if !command => {
+                if cell.grab {
+                    let up = matches!(named, Key::Up | Key::Right);
+                    let size = if modifiers.shift { FINE_STEP } else { VALUE_STEP };
+                    let by = if up { size } else { -size };
+                    self.step_value((module, widget), cell, held.map(|c| c.value), by, now, out);
+                } else {
+                    let next = match named {
+                        Key::Up => lane
+                            .checked_sub(1)
+                            .and_then(|lane| self.drawn_cell(module, widget, lane, step)),
+                        Key::Down => (lane + 1 < lanes)
+                            .then(|| self.drawn_cell(module, widget, lane + 1, step))
+                            .flatten(),
+                        Key::Left => step
+                            .checked_sub(1)
+                            .and_then(|step| self.drawn_cell(module, widget, lane, step)),
+                        _ => self.drawn_cell(module, widget, lane, step + 1),
+                    };
+                    go(state, out, next);
+                }
+                true
+            }
+            named @ (Key::Home | Key::End) => {
+                if !cell.grab {
+                    let next = match (named, command) {
+                        (Key::Home, false) => self.drawn_cell(module, widget, lane, 0),
+                        (Key::Home, true) => self.drawn_cell(module, widget, 0, 0),
+                        (_, false) => self.drawn_cell(module, widget, lane, usize::MAX),
+                        (_, true) => self.drawn_cell(module, widget, lanes - 1, usize::MAX),
+                    };
+                    go(state, out, next);
+                }
+                true
+            }
+            named @ (Key::PageUp | Key::PageDown) if !command => {
+                let up = named == Key::PageUp;
+                if cell.grab {
+                    let size = if up { PAGE_STEP } else { -PAGE_STEP };
+                    self.step_value((module, widget), cell, held.map(|c| c.value), size, now, out);
+                } else {
+                    let target = if up { 0 } else { lanes - 1 };
+                    go(state, out, self.drawn_cell(module, widget, target, step));
+                }
+                true
+            }
+            Key::Space | Key::Enter if !command => {
+                // Space and Enter act once per press: their repeats are
+                // taken and do nothing.
+                if repeat || form == LaneForm::Chords {
+                    return true;
+                }
+                if cell.grab {
+                    if *key == Key::Enter {
+                        self.end_edit_group(out, true);
+                        state.focus.set_grid_cell(Some(GridFocus { grab: false, ..cell }));
+                    }
+                    return true;
+                }
+                // Space has one meaning on a cell: it flips a gate where
+                // there is one, and grabs a value cell. Enter flips a gate
+                // cell and grabs a value.
+                let flips = match form {
+                    LaneForm::Gates => true,
+                    LaneForm::Both => *key == Key::Space,
+                    LaneForm::Values | LaneForm::Chords => false,
+                };
+                if flips {
+                    if let Some(held) = held {
+                        self.end_edit_group(out, true);
+                        edit(
+                            out,
+                            GridEdit::Set {
+                                lane,
+                                steps: step..=step,
+                                on: !held.on,
+                            },
+                        );
+                    }
+                } else {
+                    self.end_edit_group(out, true);
+                    state.focus.set_grid_cell(Some(GridFocus { grab: true, ..cell }));
+                }
+                true
+            }
+            Key::Delete | Key::Backspace if !command => {
+                if !repeat && form != LaneForm::Chords {
+                    self.end_edit_group(out, true);
+                    edit(out, GridEdit::Reset { lane, step });
+                }
+                true
+            }
+            // Taken while inside, so they never reach the canvas.
+            Key::Character(c) if !command && matches!(c.to_ascii_lowercase(), '+' | '=' | 'g') => true,
+            _ => false,
+        }
+    }
+
+    /// Goes inside the focused grid, on the cell the keyboard was on last,
+    /// or else the first, and shows the focus.
+    fn enter_grid(&self, state: &mut CanvasInput, module: u32, widget: usize) {
+        let (lane, step) = state
+            .grid_last
+            .filter(|(m, w, ..)| (*m, *w) == (module, widget))
+            .map_or((0, 0), |(_, _, lane, step)| (lane, step));
+        let lanes = self
+            .grid_parts(module, widget)
+            .map_or(0, |(view, _, _)| view.lanes.len());
+        let Some(cell) = (lanes > 0)
+            .then(|| self.drawn_cell(module, widget, lane.min(lanes - 1), step))
+            .flatten()
+        else {
+            return;
+        };
+        state.focus.set(module, widget, true);
+        state.focus.set_grid_cell(Some(cell));
+        state.grid_last = Some((module, widget, cell.lane, cell.step));
+    }
+
+    /// Changes a grabbed cell's value by `by`, from 0 to 1, as an arrow
+    /// does on a knob: every press joins the arrow group, which makes one
+    /// undo step, and a value at its end sends nothing.
+    fn step_value(
+        &self,
+        (module, widget): (u32, usize),
+        cell: GridFocus,
+        value: Option<f32>,
+        by: f32,
+        now: Instant,
+        out: &mut Reaction,
+    ) {
+        let Some(value) = value else {
+            return;
+        };
+        self.arrow_step(now, out);
+        let next = (value + by).clamp(0.0, 1.0);
+        if next != value {
+            self.emit(
+                out,
+                CanvasEvent::GridEdit {
+                    module,
+                    widget,
+                    edit: GridEdit::Value {
+                        lane: cell.lane,
+                        step: cell.step,
+                        value: next,
+                    },
+                    moving: false,
+                },
+            );
+        }
+    }
+
+    /// The focused cell's ring, inside a step grid: its outer edge on the
+    /// cell's bound, `part_focus_ring_width` screen pixels wide and twice
+    /// that during a grab, with a band of tile colour one screen pixel wide
+    /// inside it, over the cell's frame. So the ring touches only tile
+    /// colour, on both sides, whatever the cell holds, and a grab shows by
+    /// width, not colour (panel-widgets.md, Step grid, Keyboard). `px` is
+    /// one screen pixel in world units. `None` before the grid has data.
+    pub(super) fn cell_focus(&self, module: u32, widget: usize, cell: GridFocus, px: f32) -> Option<[Shape; 2]> {
+        let (view, origin, _) = self.grid_parts(module, widget)?;
+        let bound = view.cell_rect(origin, cell.lane, cell.step);
+        let p = self.style;
+        let controls = &p.canvas.controls;
+        let width = p.canvas.part_focus_ring_width * px * if cell.grab { 2.0 } else { 1.0 };
+        let radius = controls.cell_radius + controls.cell_inset;
+        let inner = bound.expand(-width);
+        let tile = p.surfaces.tile;
+        Some([
+            super::overlay::marks::ring(inner, (radius - width).max(0.0), px, tile),
+            super::overlay::marks::ring(bound, radius, width, p.canvas.part_focus_ring),
+        ])
+    }
+
+    /// What the status line says for the focused cell, inside a step grid:
+    /// what its keys do, or how a grab changes it. `None` outside a grid.
+    pub(super) fn focused_grid_hint(&self, state: &CanvasInput) -> Option<&'static str> {
+        let cell = state.focus.grid_cell()?;
+        let (module, widget) = state.focus.control()?;
+        if cell.grab {
+            return Some(GRAB_HINT);
+        }
+        Some(match self.lane_form(module, widget, cell.lane)? {
+            LaneForm::Gates => GATE_KEYS_HINT,
+            LaneForm::Values => VALUE_KEYS_HINT,
+            LaneForm::Both => BOTH_KEYS_HINT,
+            LaneForm::Chords => super::grid_input::CHORD_HINT,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests;

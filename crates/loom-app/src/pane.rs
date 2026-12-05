@@ -320,6 +320,9 @@ impl App {
                 self.session.pane.last = control.or(self.session.pane.last);
                 self.view_event(View::Pane, event);
             }
+            // The cell the keys are on in a step grid, for the screen
+            // reader, as on the canvas.
+            CanvasEvent::CellFocused(_) => self.view_event(View::Pane, event),
             CanvasEvent::Edit(event) => self.edit_event(event),
             // The pane's camera moved, as its zoom follows the canvas's. The
             // pointer may be over another cell now, so an expose drag works

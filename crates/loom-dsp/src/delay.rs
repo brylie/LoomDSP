@@ -41,6 +41,19 @@ impl DelayLine {
         }
     }
 
+    /// Allocates a zeroed buffer for delays up to `max_samples` (at least 2),
+    /// plus the same four guard samples as [`DelayLine::new`]. For a caller
+    /// that sizes a line in samples, such as a prime length.
+    #[inline]
+    pub fn with_samples(max_samples: usize) -> Self {
+        let max_samples = max_samples.max(2);
+        Self {
+            samples: vec![0.0; max_samples + 4].into_boxed_slice(),
+            write: 0,
+            max_samples,
+        }
+    }
+
     /// Copies `other` into this buffer, with no allocation. False when the
     /// two have different lengths.
     #[inline]
@@ -110,6 +123,19 @@ impl DelayLine {
         self.max_samples
     }
 
+    /// The sample written last, exactly. A test reads a line's peaks with it,
+    /// with nothing added to the write.
+    #[inline]
+    pub fn newest(&self) -> f32 {
+        self.at(1)
+    }
+
+    /// The bytes the buffer holds on the heap.
+    #[inline]
+    pub fn heap_bytes(&self) -> usize {
+        core::mem::size_of_val(&*self.samples)
+    }
+
     /// Reads `raw_samples` behind the next write, clamped to
     /// `[2.0, max_samples]`, with no write. For a loop that reads before it
     /// writes: the newest sample a 4-point read may use is then 1 sample old,
@@ -163,11 +189,26 @@ impl Allpass {
         }
     }
 
+    /// Allocates memory for delays up to `max_samples`, as
+    /// [`DelayLine::with_samples`] does.
+    #[inline]
+    pub fn with_samples(max_samples: usize) -> Self {
+        Self {
+            line: DelayLine::with_samples(max_samples),
+        }
+    }
+
     /// Copies `other` into this one, with no allocation. False when the two
     /// have different lengths.
     #[inline]
     pub fn copy_from(&mut self, other: &Self) -> bool {
         self.line.copy_from(&other.line)
+    }
+
+    /// The bytes the memory holds on the heap.
+    #[inline]
+    pub fn heap_bytes(&self) -> usize {
+        self.line.heap_bytes()
     }
 
     /// Clears the memory.

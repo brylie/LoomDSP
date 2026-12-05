@@ -1,13 +1,24 @@
 //! A chord in words, as a step grid's hover text gives it
 //! (panel-widgets.md, Step grid, Hover text): the root, the shape, then the
-//! inversion and the spread. A written name prints as it is written ("Bb").
+//! inversion and the spread. A written name prints as it is written ("Bb"),
+//! and a screen reader hears it spoken ("B flat"), since a reader may say
+//! "Bb" as one word or as two letters.
 
-use loom_core::{Chord, ChordEntry, ChordRoot, ChordShape};
+use loom_core::{Chord, ChordEntry, ChordRoot, ChordShape, NoteName};
 
 /// The words for one entry of a chord lane: a chord's words, or "Rest".
 pub(crate) fn entry_words(entry: &ChordEntry) -> String {
     match entry {
         ChordEntry::Chord(chord) => chord_words(chord),
+        ChordEntry::Rest => REST.to_owned(),
+    }
+}
+
+/// The words a screen reader says for one entry of a chord lane: a chord's
+/// [`spoken_chord_words`], or "Rest".
+pub(crate) fn spoken_entry_words(entry: &ChordEntry) -> String {
+    match entry {
+        ChordEntry::Chord(chord) => spoken_chord_words(chord),
         ChordEntry::Rest => REST.to_owned(),
     }
 }
@@ -20,8 +31,32 @@ pub(crate) const REST: &str = "Rest";
 /// this build does not know gives "unknown chord": the step plays as a
 /// Continue step.
 pub(crate) fn chord_words(chord: &Chord) -> String {
+    words(chord, |name| name.to_string())
+}
+
+/// The words a screen reader says for `chord`: [`chord_words`] with the
+/// root's sign said as a word, "B flat major" for "Bb major" and "F sharp
+/// minor" for "F# minor" (panel-widgets.md, Step grid, Screen reader).
+pub(crate) fn spoken_chord_words(chord: &Chord) -> String {
+    words(chord, spoken_name)
+}
+
+/// A note's name as it is said: the letter, then "sharp" or "flat".
+fn spoken_name(name: NoteName) -> String {
+    let written = name.to_string();
+    let mut letters = written.chars();
+    let letter = letters.next().map(String::from).unwrap_or_default();
+    match letters.as_str() {
+        "#" => format!("{letter} sharp"),
+        "b" => format!("{letter} flat"),
+        _ => letter,
+    }
+}
+
+/// The words for `chord`, with a named root as `root` gives it.
+fn words(chord: &Chord, root: impl Fn(NoteName) -> String) -> String {
     let root = match chord.root {
-        ChordRoot::Name(name) => name.to_string(),
+        ChordRoot::Name(name) => root(name),
         ChordRoot::Degree(degree) => format!("degree {degree}"),
         ChordRoot::Unknown(_) => return UNKNOWN.to_owned(),
     };

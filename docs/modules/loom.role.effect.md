@@ -31,5 +31,6 @@ ID `loom.role.effect` · Version 1
 - [Delay Line](loom.time.delay.md)
 - [Dynamics](loom.dyn.dynamics.md)
 - [EQ](loom.eq.eq.md)
+- [Reverb](loom.fx.reverb.md)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

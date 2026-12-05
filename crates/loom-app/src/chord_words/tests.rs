@@ -68,10 +68,41 @@ fn an_unknown_chord_says_so() {
     assert_eq!(chord_words(&chord(named("C"), ChordShape::Unknown(1))), UNKNOWN);
 }
 
-/// A Rest says "Rest", and a chord entry says its chord's words.
+/// A screen reader hears the root's sign as a word, and the rest as the
+/// hover text gives it.
+#[test]
+fn a_spoken_chord_says_its_sign_as_a_word() {
+    assert_eq!(
+        spoken_chord_words(&chord(named("Bb"), ChordShape::Seventh)),
+        "B flat dominant 7"
+    );
+    assert_eq!(
+        spoken_chord_words(&chord(named("F#"), ChordShape::Minor)),
+        "F sharp minor"
+    );
+    assert_eq!(spoken_chord_words(&chord(named("C"), ChordShape::Major)), "C major");
+    assert_eq!(
+        spoken_chord_words(&chord(named("Eb"), ChordShape::Scale3)),
+        "E flat, chord of 3 scale notes"
+    );
+    assert_eq!(
+        spoken_chord_words(&chord(ChordRoot::Degree(5), ChordShape::Major)),
+        "degree 5, major"
+    );
+    assert_eq!(
+        spoken_chord_words(&chord(ChordRoot::Unknown(3), ChordShape::Major)),
+        UNKNOWN
+    );
+}
+
+/// A Rest says "Rest", and a chord entry says its chord's words, written
+/// for the hover and spoken for a screen reader.
 #[test]
 fn an_entry_reads_as_its_chord_or_rest() {
     assert_eq!(entry_words(&ChordEntry::Rest), "Rest");
     let c = chord(named("C"), ChordShape::Major);
     assert_eq!(entry_words(&ChordEntry::Chord(c)), chord_words(&c));
+    assert_eq!(spoken_entry_words(&ChordEntry::Rest), "Rest");
+    let b_flat = chord(named("Bb"), ChordShape::Major);
+    assert_eq!(spoken_entry_words(&ChordEntry::Chord(b_flat)), "B flat major");
 }

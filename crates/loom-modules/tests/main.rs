@@ -45,6 +45,7 @@ mod quantise;
 mod ranges;
 mod reference;
 mod reset;
+mod reverb;
 mod scale;
 mod selector_stereo;
 mod slots;
