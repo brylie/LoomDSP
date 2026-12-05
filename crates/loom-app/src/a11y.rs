@@ -1060,10 +1060,7 @@ impl crate::App {
         use loom_ui::AccessValue;
         use loom_ui::access::Action;
         let Some(typed) = &self.a11y.typed else { return false };
-        let Some(control) = ids.get(typed.module, typed.widget) else {
-            return false;
-        };
-        if *id != control.clone().with("field") {
+        if tree::typed_field_id(ids, typed).as_ref() != Some(id) {
             return false;
         }
         // A place in characters, as the screen reader gives it, as a byte

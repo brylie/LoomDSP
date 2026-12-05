@@ -172,23 +172,17 @@ fn panel_nodes(
         }
         let bounds = widget.bounds.map_or(Rect::new(corner, Size::ZERO), window);
         // The typed value field takes the control's place while open
-        // (section 7, rule 10), unless a panel covers the canvas.
-        if let Some(typed) = typed.filter(|typed| !ids.is_covered() && (typed.module, typed.widget) == (tile.id, index))
-        {
+        // (section 7, rule 10), unless a panel covers the canvas. A step
+        // grid's cell field takes only its cell's place, below.
+        let typed = typed.filter(|typed| !ids.is_covered() && (typed.module, typed.widget) == (tile.id, index));
+        if let Some(typed) = typed.filter(|typed| typed.cell.is_none()) {
             let name = detail.map_or(widget.label.as_str(), |detail| &detail.name);
-            // A step grid's cell field is named for its cell.
-            let name = match (typed.cell, detail.map(|detail| &detail.kind)) {
-                (Some((lane, step)), Some(WidgetViewKind::Grid(view))) => view
-                    .lanes
-                    .get(lane)
-                    .map_or_else(|| name.to_string(), |lane| format!("{}, step {}", lane.label, step + 1)),
-                _ => name.to_string(),
-            };
-            let field = Access::new(Role::TextInput, format!("{name} value"))
-                .value(Value::Text(typed.text.clone()))
-                .action(Action::SetTextSelection)
-                .action(Action::ReplaceSelectedText);
-            let built = add(nodes, &widget_id.clone().with("field"), field, typed.bounds);
+            let built = add(
+                nodes,
+                &widget_id.clone().with("field"),
+                typed_access(name, typed),
+                typed.bounds,
+            );
             built
                 .text_field(typed.text.clone(), typed.anchor, typed.caret)
                 .stands_in_for(inside(widget_id));
@@ -238,6 +232,7 @@ fn panel_nodes(
                 focused,
                 focusable: control,
                 menu,
+                field: typed,
             };
             grid.add(nodes, window, bounds);
             continue;
@@ -291,6 +286,20 @@ fn panel_nodes(
         }
     }
     designed.add_before(tile.widgets.len(), nodes, window);
+}
+
+/// A step grid cell's name: its lane, its step, and the lane's drawn
+/// length, "Pitch, step 3 of 16".
+fn cell_name(lane: &str, step: usize, drawn: usize) -> String {
+    format!("{lane}, step {} of {drawn}", step + 1)
+}
+
+/// The open value field's node, named for what it sets: "Cutoff value".
+fn typed_access(name: &str, typed: &CanvasTyped) -> Access {
+    Access::new(Role::TextInput, format!("{name} value"))
+        .value(Value::Text(typed.text.clone()))
+        .action(Action::SetTextSelection)
+        .action(Action::ReplaceSelectedText)
 }
 
 /// Adds the node of the part with UI ID `id`, under its view's, and
@@ -716,6 +725,10 @@ struct GridNodes<'a> {
     /// True when a cell with items of its own offers ShowContextMenu,
     /// which opens its menu as a right-click does: not in the Panel pane.
     menu: bool,
+    /// The open value field over this grid, which takes the place of the
+    /// cell it sets while the grid, its lanes, and its other cells stay
+    /// (the APG grid pattern's edit mode).
+    field: Option<&'a CanvasTyped>,
 }
 
 impl GridNodes<'_> {
@@ -757,6 +770,19 @@ impl GridNodes<'_> {
                 let place = self
                     .origin
                     .map_or(bounds, |origin| window(world(self.view.cell_rect(origin, lane, step))));
+                let id = piece_id(self.id, self.kind, Piece::Cell { lane, step });
+                if let Some(typed) = self.field.filter(|typed| typed.cell == Some((lane, step))) {
+                    let name = cell_name(&lane_view.label, step, drawn);
+                    add(
+                        nodes,
+                        &id.clone().with("field"),
+                        typed_access(&name, typed),
+                        typed.bounds,
+                    )
+                    .text_field(typed.text.clone(), typed.anchor, typed.caret)
+                    .stands_in_for(inside(&id));
+                    continue;
+                }
                 let grab = self
                     .focused
                     .is_some_and(|cell| (cell.lane, cell.step) == (lane, step) && cell.grab);
@@ -764,7 +790,6 @@ impl GridNodes<'_> {
                 if self.menu && lane_view.form != LaneForm::Chords {
                     access = access.action(Action::ShowContextMenu);
                 }
-                let id = piece_id(self.id, self.kind, Piece::Cell { lane, step });
                 let built = add(nodes, &id, access, place);
                 if self.focusable {
                     built.focusable();
@@ -780,7 +805,7 @@ impl GridNodes<'_> {
     /// chord. A grabbed cell says so, with the keys that change it.
     fn cell_access(&self, lane: usize, step: usize, drawn: usize, grab: bool) -> Access {
         let lane_view = &self.view.lanes[lane];
-        let name = format!("{}, step {} of {drawn}", lane_view.label, step + 1);
+        let name = cell_name(&lane_view.label, step, drawn);
         let cell = self.cells.data.lanes[lane][step];
         let slider = |text: String| {
             let said = if grab {

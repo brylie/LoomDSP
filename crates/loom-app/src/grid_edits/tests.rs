@@ -763,6 +763,11 @@ fn set_value_types_a_cell_s_value_as_one_step() {
     );
     ui.send(Message::CloseTileMenu);
 
+    let grid_id = crate::a11y::tree::tile_id(1).with("grid").with("pattern");
+    let lane_id = grid_id.clone().with("lane").with(VALUE as u64);
+    let cell_id = lane_id.clone().with(3_u64);
+    let _ = ui.a11y_tree();
+    let cell_node = ui.node_of(&cell_id);
     let value = cell_point(&mut ui, 1, VALUE, 3);
     right_click(&mut ui, value);
     let menu = ui.app().menu_model().expect("the tile menu");
@@ -779,10 +784,22 @@ fn set_value_types_a_cell_s_value_as_one_step() {
         ("0.00", 0, 4),
         "its value, selected"
     );
-    let grid_id = crate::a11y::tree::tile_id(1).with("grid").with("pattern");
+    // The field takes only its cell's place: the grid, its lanes, and its
+    // other cells stay (the APG grid pattern's edit mode).
     let tree = ui.a11y_tree();
-    let node = tree.node_by_id(&grid_id.clone().with("field"));
-    assert_eq!(node.name(), Some("Value, step 4 value"), "named for its cell");
+    let node = tree.node_by_id(&cell_id.clone().with("field"));
+    assert_eq!(node.name(), Some("Value, step 4 of 16 value"), "named for its cell");
+    assert!(node.is_focused(), "the field has the focus");
+    let lane: Vec<_> = tree
+        .node_by_id(&lane_id)
+        .children()
+        .iter()
+        .filter_map(|child| child.ui_id().cloned())
+        .collect();
+    assert_eq!(lane.len(), 16, "its lane keeps every step");
+    assert_eq!(lane[3], cell_id.clone().with("field"), "in its cell's place");
+    assert_eq!(lane[2], lane_id.clone().with(2_u64));
+    assert_eq!(tree.node_by_id(&grid_id).children().len(), 4, "every lane stays");
 
     // The snapshot checks the text as the cell does.
     let _ = ui.typewrite("x");
@@ -822,12 +839,12 @@ fn set_value_types_a_cell_s_value_as_one_step() {
     );
     assert_eq!(ui.app().session.edits.history.len(), before + 1, "one step");
     assert!(ui.app().a11y.typed.is_none(), "the field closed");
-    let cell_id = grid_id.with("lane").with(VALUE as u64).with(3_u64);
     assert_eq!(
         ui.a11y_tree().focused().ui_id(),
         Some(&cell_id),
         "the keys are inside on the cell"
     );
+    assert_eq!(ui.node_of(&cell_id), cell_node, "the same node as before the edit");
 
     // A both cell takes a number past 1 as 1.
     let both = cell_point(&mut ui, 1, BOTH, 5);
@@ -848,7 +865,12 @@ fn set_value_types_a_cell_s_value_as_one_step() {
     let menu = ui.app().menu_model().expect("the tile menu");
     ui.send(menu.items[0].message.clone().expect("it acts"));
     let _ = ui.redraw();
-    let field_id = crate::a11y::tree::tile_id(1).with("grid").with("pattern").with("field");
+    let field_id = grid_id
+        .clone()
+        .with("lane")
+        .with(VALUE as u64)
+        .with(7_u64)
+        .with("field");
     ui.a11y_replace_selection(&field_id, "0.2");
     let _ = ui.redraw();
     let shown = ui.app().ui_snapshot().typed_field.expect("the field is open");

@@ -267,6 +267,19 @@ pub(crate) fn list_id(widget: &UiId) -> UiId {
 }
 
 /// The ID of one piece of a widget.
+/// The UI ID of the canvas's open value field: `field` under the control
+/// it is over, or under the step grid's cell it sets, since a cell's field
+/// takes only that cell's place (panel-widgets.md, Step grid). None when
+/// the control has no node.
+pub(crate) fn typed_field_id(ids: &WidgetIds, typed: &loom_canvas::CanvasTyped) -> Option<UiId> {
+    let control = ids.get(typed.module, typed.widget)?;
+    let at = match (typed.cell, ids.detail(typed.module, typed.widget)) {
+        (Some((lane, step)), Some(detail)) => piece_id(control, &detail.kind, Piece::Cell { lane, step }),
+        _ => control.clone(),
+    };
+    Some(at.with("field"))
+}
+
 pub(crate) fn piece_id(widget: &UiId, kind: &WidgetViewKind, piece: Piece) -> UiId {
     // A handle's axis is keyed by its parameter's name:
     // `canvas/<module>/face/<parameter>`.
@@ -473,9 +486,9 @@ pub(crate) fn canvas_focus(
             .filter(|shown| !shown.hidden && shown.kind != "note")
     };
     if let Some(typed) = typed
-        && let Some(control) = ids.get(typed.module, typed.widget)
+        && let Some(field) = typed_field_id(ids, typed)
     {
-        return Some(control.clone().with("field"));
+        return Some(field);
     }
     // A face with a handle picked: that handle's first axis's slider.
     if let Some((module, widget)) = ids.focus
