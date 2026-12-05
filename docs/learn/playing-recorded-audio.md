@@ -5,7 +5,7 @@ How a module plays a recording from a phase, why a loop that follows the clock c
 - **Kind:** explainer.
 - **Used by:** the Buffer Reader's specification ([#836](https://github.com/brylie/LoomDSP/issues/836)).
 - **Related:** [Audio in a patch](audio-in-patches.md), [Phase and cycles](phase-and-cycles.md), [Delays and interpolation](delays-and-interpolation.md), [Wavetables](wavetables.md), [Hot patching](hot-patching.md).
-- **Code:** not built yet. The interpolation is the one the delay line uses, in `delay.rs` in `loom-dsp`.
+- **Code:** the read, the seam, and the fades are `SampleRead`, in `sample_read.rs` in `loom-dsp`. Its interpolation is the one the delay line uses, `interpolate::catmull_rom`. The module is not built yet.
 
 ## For musicians
 
