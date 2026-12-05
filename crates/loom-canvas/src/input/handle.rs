@@ -43,7 +43,11 @@ impl CanvasModel<'_> {
         if still.hover_text {
             // Start the wait in the past, so the text is due now and shows
             // in the first frame. One frame cannot wait for the delay.
-            state.hover_text.rest(self.hover_target(&state), now);
+            let choice = self.hover_choice(&state);
+            state.hover_text.rest(choice.map(|(target, _)| target), now);
+            state
+                .hover_text
+                .set_from_pointer(choice.is_some_and(|(_, from_pointer)| from_pointer));
             state.hover_text.tick(now + crate::hover::HOVER_DELAY);
         }
         state
@@ -533,6 +537,12 @@ impl CanvasModel<'_> {
                     }
                     return;
                 };
+                // A move onto shown hover text, or on the way to it, keeps
+                // the hover on the text's target (ui-layer.md, section 5,
+                // rule 11).
+                if self.keeps_hover_text(state, pointer, bounds) {
+                    return;
+                }
                 let world = state.camera.to_world(screen);
                 state.cursor = Some(world);
                 let hover = over.then(|| self.hit(state, world));

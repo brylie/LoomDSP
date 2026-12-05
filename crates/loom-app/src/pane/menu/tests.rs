@@ -69,6 +69,10 @@ fn open(knob: bool) -> Ui {
     let mut ui = Ui::with_app(app_of(&PATCH.replace("KNOB", knob)));
     let _ = ui.redraw();
     toggle(&mut ui);
+    // Off the Panel button, so its hover text takes no Escape here
+    // (ui-layer.md, section 5, rule 11).
+    let canvas = ui.canvas().bounds;
+    ui.move_to(Point::new(canvas.x + 8.0, canvas.y + 8.0));
     for meter in meters(&ui) {
         clip(ui.app_mut(), meter);
     }

@@ -931,13 +931,14 @@ fn moving_onto_hover_text_keeps_it_and_leaving_both_hides_it() {
         (text_box.y + text_box.height).midpoint(anchor.y)
     };
     let strip = world(Point::new(x, y));
-    assert_eq!(model.hover_target(&input), Some(HoverTarget::Control(1, 0)));
+    // The move leaves the hover on the knob, as the runtime's does: its
+    // ring and its cursor stay, not those of what is under the box.
+    let ring = input.hover;
+    let cursor = model.hover_interaction(&input);
+    assert_eq!(ring, Some(Hit::Widget { module: 1, widget: 0 }));
     send(&model, &mut input, moved(), strip);
-    assert_ne!(
-        model.hover_target(&input),
-        Some(HoverTarget::Control(1, 0)),
-        "off the knob"
-    );
+    assert_eq!(input.hover, ring, "the ring stays on the knob");
+    assert_eq!(model.hover_interaction(&input), cursor, "and so does the cursor");
     assert_eq!(
         input.hover_text_shown(),
         Some(HoverTarget::Control(1, 0)),
@@ -965,6 +966,7 @@ fn moving_onto_hover_text_keeps_it_and_leaving_both_hides_it() {
         Point::new(text_box.x + text_box.width - 1.0, text_box.y + text_box.height - 1.0),
     ] {
         send(&model, &mut input, moved(), world(at));
+        assert_eq!(input.hover, ring, "{at:?}");
         assert_eq!(input.hover_text_shown(), Some(HoverTarget::Control(1, 0)), "{at:?}");
     }
     // Back on the knob it stays, and off both it goes at once.
@@ -1184,4 +1186,143 @@ fn in_learn_mode_the_first_escape_hides_the_text() {
     assert_eq!(input.hover_text_shown(), None);
     let out = send_at(&model, &mut input, escape(), centre, Instant::now());
     assert!(!out.taken, "the second Escape goes on to the app: {out:?}");
+}
+
+/// A point inside the box `text_box` where the scene under it has `want`,
+/// in world coordinates.
+fn box_point_over(scene: &Scene, text_box: Rect, want: impl Fn(Hit) -> bool) -> Point {
+    let steps = 12;
+    (1..steps)
+        .flat_map(|i| (1..steps).map(move |j| (i, j)))
+        .map(|(i, j)| {
+            world(Point::new(
+                text_box.x + text_box.width * i as f32 / steps as f32,
+                text_box.y + text_box.height * j as f32 / steps as f32,
+            ))
+        })
+        .find(|&p| want(scene.hit(p, 8.0)))
+        .expect("a point of the box over that")
+}
+
+/// Escape on text the pointer keeps over the tile's header hides it, and
+/// it stays hidden: the hover stayed on the knob, so the header's own
+/// text does not show 500 ms later.
+#[test]
+fn escape_on_a_kept_box_shows_nothing_later() {
+    let scene = scene(vec![widget(WidgetViewKind::Knob { steps: 0 }, "gain")]);
+    let none = BTreeSet::new();
+    let model = CanvasModel::new(&scene, &none);
+    let (mut input, text_box) = knob_text_shown(&model, &scene);
+    let header = box_point_over(&scene, text_box, |hit| hit == Hit::Module(1));
+    let now = Instant::now();
+    send_at(&model, &mut input, moved(), header, now);
+    assert_eq!(input.hover_text_shown(), Some(HoverTarget::Control(1, 0)));
+    send_at(&model, &mut input, escape(), header, now);
+    assert_eq!(input.hover_text_shown(), None);
+    let later = now + crate::hover::HOVER_DELAY * 2;
+    send_at(&model, &mut input, Event::Redraw, header, later);
+    assert_eq!(input.hover_text_shown(), None, "nothing shows later");
+    assert_eq!(input.next_deadline(&model), None, "nothing waits");
+}
+
+/// The pointer's text on a knob that also has the keyboard focus, from a
+/// Tab some time ago, is still the pointer's: crossing the strip to the
+/// box keeps it.
+#[test]
+fn text_on_a_focused_knob_is_kept_on_the_way_to_it() {
+    let scene = scene(vec![widget(WidgetViewKind::Knob { steps: 0 }, "gain")]);
+    let selected = BTreeSet::from([1]);
+    let model = CanvasModel::new(&scene, &selected);
+    let (mut input, text_box) = knob_text_shown(&model, &scene);
+    input.focus = focus::FocusState::at(1, 0, true, focus::FocusMode::Browse);
+    input.focus_first = false;
+    let knob = scene.module(1).unwrap().widget_bounds(0).unwrap();
+    let above = text_box.y < BOUNDS.y + knob.y;
+    let strip_y = if above {
+        (text_box.y + text_box.height).midpoint(BOUNDS.y + knob.y)
+    } else {
+        (BOUNDS.y + knob.y + knob.height).midpoint(text_box.y)
+    };
+    let strip = world(Point::new(BOUNDS.x + knob.center_x(), strip_y));
+    send(&model, &mut input, moved(), strip);
+    send(&model, &mut input, moved(), world(text_box.center()));
+    assert_eq!(input.hover_text_shown(), Some(HoverTarget::Control(1, 0)));
+}
+
+/// A press on the box goes to what is under it, as on panels (ui-layer.md,
+/// section 5, rule 11): here the tile, which starts to move, and the text
+/// hides for the drag.
+#[test]
+fn a_press_on_the_box_reaches_the_part_under_it() {
+    let scene = scene(vec![widget(WidgetViewKind::Knob { steps: 0 }, "gain")]);
+    let none = BTreeSet::new();
+    let model = CanvasModel::new(&scene, &none);
+    let (mut input, text_box) = knob_text_shown(&model, &scene);
+    let on_tile = box_point_over(&scene, text_box, |hit| hit == Hit::Module(1));
+    send(&model, &mut input, moved(), on_tile);
+    assert_eq!(input.hover, Some(Hit::Widget { module: 1, widget: 0 }), "kept");
+    send(
+        &model,
+        &mut input,
+        Event::Pointer(PointerEvent::Pressed(PointerButton::Left)),
+        on_tile,
+    );
+    assert!(
+        matches!(input.interaction, Interaction::Moving { .. }),
+        "{:?}",
+        input.interaction
+    );
+    assert_eq!(input.hover_text_shown(), None);
+}
+
+/// The wheel on the box moves the view, so the text hides, as anywhere.
+#[test]
+fn the_wheel_on_the_box_hides_the_text() {
+    let scene = scene(vec![widget(WidgetViewKind::Knob { steps: 0 }, "gain")]);
+    let none = BTreeSet::new();
+    let model = CanvasModel::new(&scene, &none);
+    let (mut input, text_box) = knob_text_shown(&model, &scene);
+    let on_box = world(text_box.center());
+    send(&model, &mut input, moved(), on_box);
+    assert_eq!(input.hover_text_shown(), Some(HoverTarget::Control(1, 0)));
+    let wheel = Event::Pointer(PointerEvent::Scrolled(loom_ui_core::ScrollDelta::Lines {
+        x: 0.0,
+        y: 1.0,
+    }));
+    send(&model, &mut input, wheel, on_box);
+    assert_eq!(input.hover_text_shown(), None);
+}
+
+/// The keep holds only inside the canvas's view: a jack at the view's edge
+/// reaches past it, and the pointer leaving onto the inspector over that
+/// hidden part hides its text.
+#[test]
+fn leaving_the_canvas_over_a_jacks_hidden_part_hides_its_text() {
+    let scene = scene_at(
+        vec![widget(WidgetViewKind::Knob { steps: 0 }, "gain")],
+        Point::new(0.0, 40.0),
+    );
+    let none = BTreeSet::new();
+    let model = CanvasModel::new(&scene, &none);
+    let port = PortRef {
+        module: 1,
+        output: false,
+        index: 0,
+    };
+    let at = scene.port_position(port).unwrap();
+    let mut input = still(
+        &model,
+        Still {
+            pointer: Some(at),
+            hover_text: true,
+            ..Still::default()
+        },
+    );
+    assert_eq!(input.hover_text_shown(), Some(HoverTarget::Port(port)));
+    let _ = hover_box(&model, &input);
+    let outside = Point::new(BOUNDS.x - 1.0, BOUNDS.y + at.y);
+    let anchor = model.hover_anchor(&input, HoverTarget::Port(port), BOUNDS).unwrap();
+    assert!(anchor.contains(outside), "the jack reaches past the view: {anchor:?}");
+    send(&model, &mut input, moved(), world(outside));
+    assert_eq!(input.hover_text_shown(), None);
 }

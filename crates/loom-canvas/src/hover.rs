@@ -116,6 +116,11 @@ impl HoverTimer {
         shown
     }
 
+    /// True while the shown text was shown for the pointer, not the focus.
+    pub fn shown_for_pointer(&self) -> bool {
+        self.from_pointer && self.shown().is_some()
+    }
+
     /// Hides the text and forgets where it was painted. Returns true if it
     /// was shown.
     fn hide(&mut self) -> bool {

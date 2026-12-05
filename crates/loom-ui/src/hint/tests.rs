@@ -625,3 +625,187 @@ fn a_move_on_the_kept_source_is_the_latest_input() {
     harness.lay_out(&mut Mono::default());
     assert_eq!(showing(&harness).as_deref(), Some("bar/b"));
 }
+
+/// What the field app hears.
+#[derive(Debug, Clone, PartialEq)]
+enum EditMsg {
+    /// Focus this element, as the keyboard would.
+    Focus(UiId),
+    /// The element that takes Escape first took it: the edit's cancel, or
+    /// the menu's close.
+    Escaped(UiId),
+    /// A click.
+    Clicked(UiId),
+}
+
+/// A panel with an edit that takes Escape first around a field with
+/// hover text, a button with hover text, and a menu that takes Escape
+/// first around an item.
+#[derive(Default)]
+struct Edit {
+    heard: Vec<EditMsg>,
+}
+
+impl App for Edit {
+    fn hint_style(&self) -> crate::HintStyle {
+        crate::app::tests::hint_style()
+    }
+
+    type Message = EditMsg;
+
+    fn update(&mut self, message: EditMsg, _cx: &Context<'_, EditMsg>) -> Effects<EditMsg> {
+        let effects = match &message {
+            EditMsg::Focus(id) => Effects::focus_as_input(id.clone()),
+            EditMsg::Escaped(_) | EditMsg::Clicked(_) => Effects::none(),
+        };
+        self.heard.push(message);
+        effects
+    }
+
+    fn view(&self, view: &mut View) {
+        view.panel_with(UiId::panel("bar"), Layer::Panels, (), |_| {
+            let field = Element::field(String::new(), STYLE, 0.0)
+                .key("field")
+                .width(Length::Fixed(80.0))
+                .access(Access::new(Role::TextInput, "Name"))
+                .hover_text("Its name");
+            let edit = Element::row([field]).key("edit").takes_first([Key::Escape]);
+            let item = Element::text("item", STYLE)
+                .key("item")
+                .focusable()
+                .access(Access::new(Role::MenuItem, "Item").action(Action::Click));
+            let menu = Element::row([item])
+                .key("menu")
+                .takes_first([Key::Escape])
+                .access(Access::new(Role::Menu, "Menu"));
+            Element::column([
+                Element::space(Length::Shrink, Length::FILL),
+                Element::row([edit, button("b", Some("Second")), menu]),
+            ])
+            .width(Length::FILL)
+            .height(Length::FILL)
+        });
+    }
+
+    fn window(&self) -> WindowSpec {
+        WindowSpec::default()
+    }
+
+    fn input(&self) -> InputState {
+        InputState {
+            layer: Layer::Canvas,
+            ..InputState::default()
+        }
+    }
+
+    fn clicked(&self, id: &UiId) -> Option<EditMsg> {
+        Some(EditMsg::Clicked(id.clone()))
+    }
+
+    fn panel_key(&self, id: &UiId, key: &KeyEvent) -> Option<EditMsg> {
+        matches!(key, KeyEvent::Pressed { key: Key::Escape, .. }).then(|| EditMsg::Escaped(id.clone()))
+    }
+}
+
+/// The field app in a 300 by 200 window, laid out.
+fn edit_harness() -> Harness<Edit> {
+    let window = WindowState::new(Size::new(300.0, 200.0));
+    let mut harness = Harness::new(Edit::default(), window, Instant::now());
+    harness.lay_out(&mut Mono::default());
+    harness
+}
+
+/// Runs `event` in the field app, then lays out.
+fn edit_step(harness: &mut Harness<Edit>, event: DriverEvent) {
+    harness.step(event);
+    harness.lay_out(&mut Mono::default());
+}
+
+/// The element whose hover text shows in the field app.
+fn edit_showing(harness: &Harness<Edit>) -> Option<String> {
+    harness.runtime().hover_text().map(|(id, _)| id.to_string())
+}
+
+/// What took Escape first in the field app.
+fn escaped(harness: &Harness<Edit>) -> Vec<String> {
+    harness
+        .app()
+        .heard
+        .iter()
+        .filter_map(|message| match message {
+            EditMsg::Escaped(id) => Some(id.to_string()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The field, in its edit.
+fn field_id() -> UiId {
+    UiId::panel("bar").with("edit").with("field")
+}
+
+/// With a field focused inside an element that takes Escape first, and
+/// the pointer's hover text showing on another element, Escape hides the
+/// text and does nothing else: the edit is not cancelled, and the field
+/// keeps the focus (section 5, rule 11; section 6, rule 6).
+#[test]
+fn escape_hides_pointer_text_before_a_field_that_takes_it_first() {
+    let mut harness = edit_harness();
+    edit_step(&mut harness, key(Key::Tab, false));
+    assert_eq!(harness.runtime().focused(), Some(&field_id()));
+    assert_eq!(edit_showing(&harness).as_deref(), Some("bar/edit/field"));
+    edit_step(&mut harness, at(100.0, ROW, PointerEvent::Moved));
+    assert_eq!(
+        edit_showing(&harness).as_deref(),
+        Some("bar/b"),
+        "the pointer moved last"
+    );
+    edit_step(&mut harness, key(Key::Escape, false));
+    assert_eq!(edit_showing(&harness), None, "hidden");
+    assert!(escaped(&harness).is_empty(), "no cancel: {:?}", harness.app().heard);
+    assert_eq!(harness.runtime().focused(), Some(&field_id()));
+    edit_step(&mut harness, key(Key::Escape, false));
+    assert_eq!(escaped(&harness), ["bar/edit"], "the next Escape cancels");
+}
+
+/// The focused field's own hover text, shown for the focus or for the
+/// pointer, costs no second Escape: the element that takes Escape first
+/// gets it, and the text hides in the same press.
+#[test]
+fn escape_on_a_fields_own_text_cancels_and_hides_it() {
+    let mut harness = edit_harness();
+    edit_step(&mut harness, key(Key::Tab, false));
+    assert_eq!(harness.runtime().focused(), Some(&field_id()));
+    assert_eq!(
+        edit_showing(&harness).as_deref(),
+        Some("bar/edit/field"),
+        "for the focus"
+    );
+    edit_step(&mut harness, key(Key::Escape, false));
+    assert_eq!(escaped(&harness), ["bar/edit"]);
+    assert_eq!(edit_showing(&harness), None);
+
+    let mut harness = edit_harness();
+    harness.send(EditMsg::Focus(field_id()));
+    edit_step(&mut harness, at(20.0, ROW, PointerEvent::Moved));
+    assert_eq!(
+        edit_showing(&harness).as_deref(),
+        Some("bar/edit/field"),
+        "for the pointer"
+    );
+    edit_step(&mut harness, key(Key::Escape, false));
+    assert_eq!(escaped(&harness), ["bar/edit"]);
+    assert_eq!(edit_showing(&harness), None);
+}
+
+/// A menu that takes Escape first closes at once, even while the
+/// pointer's hover text shows on another element.
+#[test]
+fn a_menu_closes_on_the_first_escape() {
+    let mut harness = edit_harness();
+    harness.send(EditMsg::Focus(UiId::panel("bar").with("menu").with("item")));
+    edit_step(&mut harness, at(100.0, ROW, PointerEvent::Moved));
+    assert_eq!(edit_showing(&harness).as_deref(), Some("bar/b"));
+    edit_step(&mut harness, key(Key::Escape, false));
+    assert_eq!(escaped(&harness), ["bar/menu"]);
+}

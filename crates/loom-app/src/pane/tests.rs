@@ -714,7 +714,9 @@ fn ctrl_tab_goes_through_the_pane() {
 }
 
 /// Escape on a control goes to the pane, and on the pane to the canvas, as
-/// it was. The pane stays open.
+/// it was. The pane stays open. The pointer still rests on the Panel
+/// button, so the first Escape only hides that button's hover text
+/// (ui-layer.md, section 5, rule 11).
 #[test]
 fn escape_leaves_the_pane_step_by_step() {
     let mut ui = open();
@@ -722,6 +724,10 @@ fn escape_leaves_the_pane_step_by_step() {
     let _ = ui.redraw();
     into_panel(&mut ui);
     assert_eq!(focused(&mut ui), "Cutoff");
+    assert_eq!(ui.runtime().hover_text().map(|(id, _)| id.clone()), Some(button_id()));
+    tap(&mut ui, Key::Escape, Modifiers::NONE);
+    assert_eq!(ui.runtime().hover_text(), None, "the pointer's text hides");
+    assert_eq!(focused(&mut ui), "Cutoff", "and nothing else happens");
     tap(&mut ui, Key::Escape, Modifiers::NONE);
     assert_eq!(ui.runtime().focused(), Some(&controls_id()));
     assert_eq!(focused(&mut ui), "Controls", "the pane itself");

@@ -110,6 +110,26 @@ pub trait Custom<A: App>: Any {
         false
     }
 
+    /// Hides the hover text it shows for the pointer, for an Escape: the
+    /// runtime asks after its own hover text, before the key goes to the
+    /// focus, so Escape hides it whatever has the focus (section 5, rule 11;
+    /// WCAG 2.2, SC 1.4.13). Text it shows for the focus is its own to hide
+    /// when it hears the Escape. Returns true when it hid some: the key is
+    /// then taken and goes no further. By default it shows none.
+    fn dismiss_hint(&mut self, app: &A) -> bool {
+        let _ = app;
+        false
+    }
+
+    /// True while, with the runtime's focus on it, a popup of its own holds
+    /// the keys, such as an open choice list: Escape then goes to it at
+    /// once and hides no hover text first, as an open select or a menu of
+    /// the runtime's takes it (section 5, rule 11). False by default.
+    fn closes_on_escape(&self, app: &A) -> bool {
+        let _ = app;
+        false
+    }
+
     /// True while it draws a focus of its own, around the part inside it
     /// that has the focus, so the runtime draws no ring around the whole
     /// element. While it draws none, as with no part to focus, the runtime
@@ -587,6 +607,20 @@ impl<A: App> Customs<A> {
         state.event(app, event, moment, &mut out)
     }
 
+    /// Asks every element that `takes` to hide the hover text it shows, for
+    /// an Escape ([`Custom::dismiss_hint`]). True when any hid some.
+    pub(crate) fn dismiss_hints(&mut self, app: &A, takes: impl Fn(&UiId) -> bool) -> bool {
+        let mut hid = false;
+        for (id, hosted) in &mut self.elements {
+            if takes(id)
+                && let Some(state) = hosted.state.as_deref_mut()
+            {
+                hid |= state.dismiss_hint(app);
+            }
+        }
+        hid
+    }
+
     /// The custom element `id` is inside, other than itself: the one whose
     /// part it names.
     pub(crate) fn owner_of(&self, id: &UiId) -> Option<&UiId> {
@@ -613,6 +647,12 @@ impl<A: App> Customs<A> {
     /// ([`Custom::draws_own_focus`]).
     pub(crate) fn draws_own_focus(&self, app: &A, id: &UiId) -> bool {
         self.state(id).is_some_and(|state| state.draws_own_focus(app))
+    }
+
+    /// True when the element `id` has a popup that Escape closes at once
+    /// ([`Custom::closes_on_escape`]).
+    pub(crate) fn closes_on_escape(&self, app: &A, id: &UiId) -> bool {
+        self.state(id).is_some_and(|state| state.closes_on_escape(app))
     }
 
     /// The focused part's UI ID, when the runtime's focus is on the element

@@ -6,38 +6,13 @@ impl CanvasModel<'_> {
     /// Updates hover text after an event (panels.md, Labels and hover
     /// text). It asks for a frame only when the text appears or hides, so
     /// it never draws while nothing changes. When waiting text is due is
-    /// reported by [`CanvasInput::next_deadline`].
-    ///
-    /// Shown text stays while the pointer moves onto it: while the pointer
-    /// is on its box, on its target, or on the strip between them, it is
-    /// kept through every event, a redraw too, by the runtime's rule for
-    /// panels (ui-layer.md, section 5, rule 11; WCAG 2.2, SC 1.4.13). A Tab
-    /// press still shows the focused control's text, since the latest input
-    /// wins. `pointer`, in the host's logical pixels, is the event's;
-    /// `bounds` is the canvas's place.
-    pub(super) fn sync_hover_text(
-        &self,
-        state: &mut CanvasInput,
-        pointer: Option<Point>,
-        bounds: Rect,
-        now: Instant,
-        out: &mut Reaction,
-    ) {
+    /// reported by [`CanvasInput::next_deadline`]. While the pointer keeps
+    /// the text, its move leaves the hover where it was
+    /// ([`CanvasModel::keeps_hover_text`]), so the target here stays the
+    /// text's own.
+    pub(super) fn sync_hover_text(&self, state: &mut CanvasInput, now: Instant, out: &mut Reaction) {
         let choice = self.hover_choice(state);
-        let target = choice.map(|(target, _)| target);
-        let tabbed = state.focus_first && choice.is_some_and(|(_, from_pointer)| !from_pointer);
-        let kept = !tabbed
-            && self.is_idle(state)
-            && state.hover_text.shown().is_some_and(|shown| {
-                target != Some(shown)
-                    && pointer
-                        .zip(self.hover_anchor(state, shown, self.panel_view(bounds)))
-                        .is_some_and(|(at, anchor)| state.hover_text.keeps(at, anchor))
-            });
-        if kept {
-            return;
-        }
-        let mut changed = state.hover_text.rest(target, now);
+        let mut changed = state.hover_text.rest(choice.map(|(target, _)| target), now);
         if let Some((_, from_pointer)) = choice {
             state.hover_text.set_from_pointer(from_pointer);
         }
@@ -48,6 +23,27 @@ impl CanvasModel<'_> {
         if changed {
             out.redraw();
         }
+    }
+
+    /// True when a pointer move to `pointer`, in the host's logical pixels,
+    /// keeps the shown hover text, by the runtime's rule for panels
+    /// (ui-layer.md, section 5, rule 11; WCAG 2.2, SC 1.4.13): the canvas
+    /// is idle, the text was shown for the pointer, and the pointer is in
+    /// the canvas's view, on the text's box, on its target, or on the strip
+    /// between them. Such a move leaves the hover, the ring, and the cursor
+    /// on the text's target, as the runtime's `keeps_hint` does. A press
+    /// or the wheel there still finds what is under the pointer.
+    pub(super) fn keeps_hover_text(&self, state: &CanvasInput, pointer: Option<Point>, bounds: Rect) -> bool {
+        let view = self.panel_view(bounds);
+        let Some(at) = pointer.filter(|at| view.contains(*at)) else {
+            return false;
+        };
+        self.is_idle(state)
+            && state
+                .hover_text
+                .shown()
+                .and_then(|shown| self.hover_anchor(state, shown, view))
+                .is_some_and(|anchor| state.hover_text.keeps(at, anchor))
     }
 
     /// True when hover text may show: no overlay is open and no gesture
@@ -68,13 +64,14 @@ impl CanvasModel<'_> {
     /// pointer, or else the control focused with Tab. Right after a Tab
     /// press, the focused control comes first, until the pointer moves.
     /// Nothing during a drag.
+    #[cfg(test)]
     pub(super) fn hover_target(&self, state: &CanvasInput) -> Option<HoverTarget> {
         self.hover_choice(state).map(|(target, _)| target)
     }
 
     /// The hover target, as [`CanvasModel::hover_target`] chooses it, and
     /// true when the pointer chose it, false when keyboard focus did.
-    fn hover_choice(&self, state: &CanvasInput) -> Option<(HoverTarget, bool)> {
+    pub(super) fn hover_choice(&self, state: &CanvasInput) -> Option<(HoverTarget, bool)> {
         if !self.is_idle(state) {
             return None;
         }

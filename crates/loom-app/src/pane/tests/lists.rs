@@ -164,6 +164,26 @@ fn a_choice_list_in_the_pane_opens_for_a_screen_reader() {
     assert_eq!(value(&ui, 6, "colour"), 0.0, "one undo step");
 }
 
+/// An open choice list in the pane closes on the first Escape, though the
+/// pointer rests on the Panel button with its hover text showing: the
+/// list is a popup that takes Escape at once, as an open select of the
+/// runtime's does (ui-layer.md, section 5, rule 11).
+#[test]
+fn an_open_choice_list_closes_before_pointer_text_hides() {
+    let (mut ui, id) = with_choices();
+    ui.a11y_action(&id, Action::Focus);
+    let at = ui.field(&crate::pane::button_id());
+    ui.move_to(at);
+    let _ = ui.redraw();
+    tap(&mut ui, Key::Space, Modifiers::NONE);
+    assert!(is_open(&mut ui, &id));
+    let shown = ui.runtime().hover_text().map(|(source, _)| source.clone());
+    assert_eq!(shown, Some(crate::pane::button_id()), "the Panel button's text shows");
+    tap(&mut ui, Key::Escape, Modifiers::NONE);
+    assert!(!is_open(&mut ui, &id), "closed by the first Escape");
+    assert_eq!(focused(&mut ui), "Colour");
+}
+
 /// Keys in a choice list of the pane: Space opens it, the arrows move the
 /// highlight a screen reader hears, Escape chooses nothing and keeps the
 /// keys in the pane, and Enter chooses. A press on a row picks it, where

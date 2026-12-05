@@ -510,3 +510,37 @@ fn a_press_in_the_inspector_takes_the_keys_from_a_canvas_control() {
         "nothing replayed: {again:?}"
     );
 }
+
+/// Escape hides the canvas's hover text even while an inspector field has
+/// the keys, as it hides a panel's: the runtime asks the canvas before the
+/// key goes to the focus (ui-layer.md, section 5, rule 11; WCAG 2.2,
+/// SC 1.4.13). The field keeps its focus and its typed text, since that
+/// Escape went no further.
+#[test]
+fn escape_hides_canvas_hover_text_while_a_field_has_the_keys() {
+    use loom_ui_core::{Key, Modifiers};
+    let mut ui = Ui::open("subtractive.ron");
+    let _ = ui.redraw();
+    ui.send(Message::Inspector(crate::inspector::Message::SelectModule(4)));
+    let _ = ui.redraw();
+    let field = ui.value_field(4, 0);
+    let _ = ui.move_to(field);
+    let _ = ui.press();
+    let _ = ui.release();
+    let _ = ui.typewrite("12");
+    let focused = ui.focused_field().expect("the value field has the keys");
+
+    let cutoff = ui.control(4, "cutoff");
+    let _ = ui.move_to(cutoff);
+    let _ = ui.wake_after(loom_canvas::HOVER_DELAY + std::time::Duration::from_millis(10));
+    assert!(
+        canvas_input(&ui, CanvasInput::hover_text_shown).is_some(),
+        "the text shows"
+    );
+
+    let _ = ui.tap(Key::Escape, Modifiers::NONE);
+    assert_eq!(canvas_input(&ui, CanvasInput::hover_text_shown), None, "Escape hid it");
+    assert_eq!(ui.focused_field(), Some(focused), "the field keeps the keys");
+    let draft = ui.app().session.value_draft.as_ref().expect("the draft stays");
+    assert_eq!(draft.draft.text, "12");
+}

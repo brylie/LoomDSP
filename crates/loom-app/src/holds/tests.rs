@@ -30,7 +30,10 @@ fn hold_in_pane(ui: &mut Ui, key: Key) {
 fn a_key_held_in_the_pane_lets_go_as_the_keys_leave() {
     let ways: [Way; 5] = [
         ("Escape", |ui| {
-            for _ in 0..2 {
+            // The first hides the Panel button's hover text, where the
+            // pointer rests (ui-layer.md, section 5, rule 11); the next two
+            // leave the control and then the pane.
+            for _ in 0..3 {
                 let _ = ui.tap(Key::Escape, Modifiers::NONE);
                 let _ = ui.redraw();
             }

@@ -379,6 +379,18 @@ fn canvas_moment(moment: &Moment) -> loom_canvas::Moment {
 }
 
 impl Custom<App> for CanvasElement {
+    /// Escape hides the canvas's hover text whatever has the focus, as the
+    /// runtime hides a panel's (ui-layer.md, section 5, rule 11).
+    fn dismiss_hint(&mut self, _app: &App) -> bool {
+        self.input.dismiss_hover_text()
+    }
+
+    /// An open choice list closes on the first Escape, as an open select of
+    /// the runtime's does, even while hover text shows elsewhere.
+    fn closes_on_escape(&self, _app: &App) -> bool {
+        self.input.list_open()
+    }
+
     fn event(&mut self, app: &App, event: &CustomEvent, moment: &Moment, out: &mut Out<'_, Message>) -> Used {
         let model = app.view_model(self.view);
         let at = canvas_moment(moment);
