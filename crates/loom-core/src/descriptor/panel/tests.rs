@@ -883,7 +883,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             vertical: false,
         },
         WidgetKind::Light,
-        WidgetKind::Readout { width: 3 },
+        WidgetKind::Readout { width: 3, text: None },
         WidgetKind::Meter,
         WidgetKind::Scope,
         WidgetKind::LevelHistory,
@@ -893,6 +893,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             width: 6,
             label: "Shape",
             sample,
+            decorative: false,
         },
         WidgetKind::Button {
             mode: "mode",

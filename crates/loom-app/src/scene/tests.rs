@@ -1256,6 +1256,7 @@ fn a_row_closes_up_keeping_its_spacing() {
         exposed: false,
         inert: false,
         given_size: None,
+        takes_modulation: true,
     };
     // A row of four knobs 1 unit apart, and one of three touching.
     let mut panel = PanelView {
