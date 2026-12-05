@@ -2256,3 +2256,23 @@ fn a_step_grid_is_drawn_with_its_slots_hover_text() {
     assert_eq!(grid.hover.description, "Data for a test.");
     assert!(!grid.is_control());
 }
+
+/// A step grid has no panel value: its cells are the data views', so the
+/// values table holds the length knob beside it and nothing for the grid.
+#[test]
+fn a_step_grid_has_no_panel_value() {
+    let parts = loom_core::create_engine(crate::registry(true), loom_core::EngineConfig::default());
+    let mut controller = parts.controller;
+    let module = controller.add_module("test.sequence").unwrap();
+    controller.commit().unwrap();
+    let mut values = PanelValues::new();
+    update_panel_values(&mut values, &controller, &Hierarchy::flat(), &BTreeMap::new());
+    let widgets = loom_modules::test_modules::SEQUENCE.panel.widgets;
+    let knob = widgets.iter().position(|w| w.binds("length")).unwrap();
+    assert!(values.get(module.0, knob).is_some(), "the knob");
+    for (index, widget) in widgets.iter().enumerate() {
+        if widget.data_slot().is_some() {
+            assert!(values.get(module.0, index).is_none(), "grid {index}");
+        }
+    }
+}
