@@ -60,6 +60,19 @@ fn every_patch_loads_with_exactly_one_transport() {
     let message = error.to_string();
     assert!(message.contains('2') && message.contains('7'), "{message}");
 
+    // The version is not looked at: a Transport from another build is
+    // still a second Transport.
+    let versions = Patch::from_ron(
+        r#"Patch(version: 1, modules: [
+                (id: 2, kind: "loom.clock.transport@1"),
+                (id: 7, kind: "loom.clock.transport@2"),
+            ])"#,
+    )
+    .unwrap();
+    let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
+    let error = versions.load_into(&mut parts.controller).unwrap_err();
+    assert!(matches!(error, PatchError::TwoTransports { first: 2, second: 7 }));
+
     let (mut c, notes) = load_text(SIMPLE);
     assert!(notes.is_empty());
     let transport = ModuleId(5);

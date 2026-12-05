@@ -895,7 +895,7 @@ impl Group {
     }
 
     /// The patch-wide modules a paste of this group leaves out, for the
-    /// status bar: `The Transport was left out: it lives at the top level.`
+    /// status bar: `The Transport was left out: a patch has one, at the top level.`
     /// Empty when the text had none.
     fn left_out_note(&self) -> Option<String> {
         if self.left_out.is_empty() {
