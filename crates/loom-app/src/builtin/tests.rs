@@ -72,7 +72,7 @@ fn the_synth_voice_exposes_its_surface_in_order() {
 /// on the front panel). Its `level` is the Amplifier's gain, which reads in
 /// decibels whatever its range (#646).
 #[test]
-fn the_synth_voices_narrow_ranges_read_as_percents() {
+fn the_synth_voices_surface_reads_percent_and_decibels() {
     let mut ui = crate::ui_test::Ui::open("synth-voice.ron");
     let _ = ui.redraw();
     let snapshot = ui.app().ui_snapshot();

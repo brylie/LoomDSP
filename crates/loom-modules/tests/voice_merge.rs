@@ -489,3 +489,49 @@ fn a_stereo_hand_off_drops_both_gate_sides() {
     }
     assert_eq!(render.output("out")[200], 2.0);
 }
+
+/// A hand-off needs the old voice to be high on the frame before. In Last,
+/// voice 1 is released at 200 and voice 2 rises at 300: the choice moves
+/// from a low voice to a high one, so Retrigger writes no low frame there and
+/// renders bit for bit as Legato does.
+#[test]
+fn a_move_from_a_released_voice_is_not_a_hand_off() {
+    let render = |handoff: f32| {
+        Harness::new(&MERGE)
+            .frames(512)
+            .param("mode", 2.0)
+            .param("handoff", handoff)
+            .bundle_input("in", vec![Signal::constant(1.0), Signal::constant(2.0)])
+            .bundle_input(
+                "gate",
+                vec![
+                    Signal::from_fn(|f| if (100..200).contains(&f) { 1.0 } else { 0.0 }),
+                    Signal::from_fn(|f| if (300..400).contains(&f) { 1.0 } else { 0.0 }),
+                ],
+            )
+            .check_block_sizes()
+    };
+    let retrigger = render(1.0);
+    assert_eq!(retrigger.output("gate")[300], 1.0);
+    assert_eq!(retrigger.output("out")[300], 2.0);
+    assert_eq!(retrigger.outputs(), render(0.0).outputs());
+}
+
+/// `reset()` forgets the last choice, so the first frame after it only
+/// establishes one (a stale choice of voice 2 would write 0 at frame 0), and
+/// a copy taken on the hand-off frame drops the gate as the running instance
+/// does.
+#[test]
+fn reset_and_copy_keep_the_hand_off_rule() {
+    let rise = |at: usize| Signal::from_fn(move |f| if f >= at { 1.0 } else { 0.0 });
+    let harness = Harness::new(&MERGE)
+        .frames(512)
+        .param("mode", 2.0)
+        .param("handoff", 1.0)
+        .bundle_input("in", vec![Signal::constant(1.0), Signal::constant(2.0)])
+        .bundle_input("gate", vec![Signal::constant(1.0), rise(100)]);
+    let render = harness.check_block_sizes();
+    assert_eq!(render.output("gate")[100], 0.0);
+    harness.check_reset();
+    assert!(harness.check_copy_state(100));
+}

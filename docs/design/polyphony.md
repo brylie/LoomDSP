@@ -244,7 +244,7 @@ The [rules for M2 modules](p2-modules.md#rules-for-all-modules-here) apply.
 - **The `gate` output** lets a patch play the voice `out` follows, with its own envelope ([#793](https://github.com/brylie/LoomDSP/issues/793)):
   - In **Last**, **Lowest**, and **Highest** it carries the `gate` input of the chosen voice. When the choice moves from one held voice to another (the lowest key is released while others are held), it stays high and does not retrigger, unless **Gate hand-off** is Retrigger (below). When every voice is low, it is low, and `out` keeps the last choice, as above. *Why legato:* this is what Note input does at one voice in its default mode, so a bass line taken from a chord plays like one played on a mono keyboard.
   - In **Sum** and **Average** it is the largest `gate` value among the voices, so it is high while any voice plays. *Why:* no single voice is chosen, and "any voice playing" is what a gate after a sum means.
-  - With the `gate` input unconnected, every voice reads its normal of 1, so the output is 1 in every mode.
+  - With the `gate` input unconnected, every voice reads its normal of 1, so the output is 1 in every mode, except for the one low frame of a Retrigger hand-off (a mode change, or a count edit that removes the chosen voice).
   - A one-voice bundle passes its gate through.
   - The value is passed as it arrives, not turned into 0 or 1: the module does not judge a gate, as it does not judge `in`. A stereo voice's two gate sides combine by maximum, as for the selection.
 - **A value that is not a number, or is infinite,** never wins Lowest or Highest over a finite one ([#794](https://github.com/brylie/LoomDSP/issues/794)). A playing voice whose `in` is NaN or infinite (on either side, for a stereo voice) ranks below every playing voice with a finite value, wherever it sits in the bundle. When every playing voice is non-finite, the tie rule below picks the lowest voice index, and its value passes through unchanged, because cables are never cleaned ([ADR-0007](../adr/0007-polymorphic-signal-model.md)); if it reaches Audio Out, the engine's output stage turns it into 0. Sum, Average, and Last do not compare values, so they do not change. *Why:* one broken voice should not hold the choice while other voices carry real notes.
@@ -281,9 +281,9 @@ The `handoff` parameter, labelled **Gate hand-off**, is a choice of **Legato** (
 - **A hand-off** is a frame where the chosen voice changes from one whose gate was high on the frame before to another whose gate is high now: the chosen key is released while others are held, a new voice wins (a newer key in Last, a higher one in Highest), the mode changes between Last, Lowest, and Highest, or a count edit removes the chosen voice.
 - **In Retrigger, a hand-off writes exactly 0 to both sides of `gate` for that one frame,** and `out` carries the new voice on that same frame. From the next frame `gate` passes the chosen voice's gate again, unless another hand-off follows. *Why one sample:* a trigger input counts rising edges, so one low sample is enough for an envelope to start again ([triggers and gates](../learn/triggers-and-gates.md), rule 3), and a longer low would cut the note. *Why `out` moves at once:* the new pitch is ready when the envelope starts, with no frame at the old one.
 - **Establishing the choice is not a hand-off.** Entering Last, Lowest, or Highest from Sum or Average, switching Retrigger on, and the first frame after a reset only note the chosen voice. *Why:* in each of these there was no held choice that the player heard, so there is nothing to restart.
-- **In Legato** the gate stays high through a hand-off, as above. Sum, Average, a one-voice bundle, and a release to silence behave the same in both choices.
+- **In Legato** the gate stays high through a hand-off, as above. Sum, Average, a one-voice bundle, and a release to silence behave the same in both choices. A count edit that removes the chosen voice is a hand-off, so Retrigger gives one low frame there.
 - Gates are read with the gate thresholds ([ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md)), and a stereo voice's two gate sides combine by maximum.
-- **State.** The module keeps the voice chosen on the frame before and whether its gate was high, only while Retrigger is on in a selection mode. `reset` clears it, and `copy_state_from` copies it with the rest, so the result is the same at every block size.
+- **State.** The module keeps the voice chosen on the frame before and whether its gate was high, only while Retrigger is on in a selection mode. `reset` clears it, and `copy_state_from` copies it with the rest, so a copy that takes over continues the same.
 
 **Acceptance:**
 
@@ -292,6 +292,8 @@ The `handoff` parameter, labelled **Gate hand-off**, is a choice of **Legato** (
 - [x] Entering Highest from Sum, switching Retrigger on, and the first frame after a reset move the choice with no low frame (test).
 - [x] A change between selection modes that moves the choice, and hand-offs on two frames in a row, each give one low frame (test).
 - [x] A stereo hand-off writes 0 on both sides of `gate` (test).
+- [x] A move from a released voice to a new held one is not a hand-off: Retrigger renders as Legato does (test).
+- [x] After a render and `reset`, the first frame only establishes the choice, and a copy taken on the hand-off frame drops the gate as the running instance does (`check_reset`, `check_copy_state`).
 - [x] A count edit that removes the chosen voice gives one low frame in Retrigger and none in Legato (engine test).
 - [x] The help page names the choice and says when to use each.
 
