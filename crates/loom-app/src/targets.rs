@@ -153,10 +153,20 @@ pub fn find(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -> Re
             descriptor.name
         ));
     }
+    // A data widget, such as a step grid, binds no parameter or display:
+    // it is found by its slot's name, last, since a slot may share its name
+    // with either (control-channel.md, rule 10).
+    let data = |name: &str| {
+        widgets
+            .iter()
+            .position(|w| w.data_slot() == Some(name))
+            .map(|index| Part::Display(module, index))
+    };
     param(name)
         .or_else(|| port(name, true))
         .or_else(|| port(name, false))
         .or_else(|| display(name))
+        .or_else(|| data(name))
         .ok_or_else(|| {
             format!(
                 "module {module} ({}) has no control, port, light, or meter `{name}`",

@@ -1,15 +1,41 @@
 //! A chord in words, as a step grid's hover text gives it
 //! (panel-widgets.md, Step grid, Hover text): the root, the shape, then the
-//! inversion and the spread. A written name prints as it is written ("Bb").
+//! inversion and the spread. A written name prints as it is written ("Bb"),
+//! and a screen reader hears it spoken ("B flat"), since a reader may say
+//! "Bb" as one word or as two letters.
 
-use loom_core::{Chord, ChordRoot, ChordShape};
+use loom_core::{Chord, ChordRoot, ChordShape, NoteName};
 
 /// The words for `chord`: "C major", "Bb dominant 7, first inversion",
 /// "degree 5, chord of 4 scale notes, spread 2 octaves". A root or a shape
 /// this build does not know gives "unknown chord", as the chord is silent.
 pub(crate) fn chord_words(chord: &Chord) -> String {
+    words(chord, |name| name.to_string())
+}
+
+/// The words a screen reader says for `chord`: [`chord_words`] with the
+/// root's sign said as a word, "B flat major" for "Bb major" and "F sharp
+/// minor" for "F# minor" (panel-widgets.md, Step grid, Screen reader).
+pub(crate) fn spoken_chord_words(chord: &Chord) -> String {
+    words(chord, spoken_name)
+}
+
+/// A note's name as it is said: the letter, then "sharp" or "flat".
+fn spoken_name(name: NoteName) -> String {
+    let written = name.to_string();
+    let mut letters = written.chars();
+    let letter = letters.next().map(String::from).unwrap_or_default();
+    match letters.as_str() {
+        "#" => format!("{letter} sharp"),
+        "b" => format!("{letter} flat"),
+        _ => letter,
+    }
+}
+
+/// The words for `chord`, with a named root as `root` gives it.
+fn words(chord: &Chord, root: impl Fn(NoteName) -> String) -> String {
     let root = match chord.root {
-        ChordRoot::Name(name) => name.to_string(),
+        ChordRoot::Name(name) => root(name),
         ChordRoot::Degree(degree) => format!("degree {degree}"),
         ChordRoot::Unknown(_) => return UNKNOWN.to_owned(),
     };

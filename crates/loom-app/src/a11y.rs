@@ -92,8 +92,17 @@ pub(crate) struct Access {
     /// The handle a focus request picks inside a face: a screen reader's
     /// Focus on a handle's slider.
     pub(crate) focus_handle: Option<usize>,
+    /// The cell of a step grid the last focus request puts the keys on, as
+    /// lane and step.
+    pub(crate) focus_cell: Option<(usize, usize)>,
+    /// True when the last focus request opens the typed field on its cell:
+    /// the cell menu's "Set value…".
+    pub(crate) focus_typing: bool,
     /// The handle picked inside the focused face, as the canvas last said.
     pub(crate) handle: Option<usize>,
+    /// The cell the keyboard is on inside the focused step grid, as the
+    /// canvas last said.
+    pub(crate) cell: Option<loom_canvas::FocusedCell>,
     /// Where the canvas is, with its camera, as of the last update: where a
     /// tile's menu opens when a screen reader asks for it.
     pub(crate) canvas: Option<loom_canvas::CanvasView>,
@@ -133,6 +142,8 @@ impl Access {
         self.focus = None;
         self.focus_request.2 = None;
         self.focus_handle = None;
+        self.focus_cell = None;
+        self.focus_typing = false;
         self.handle = None;
         self.typed = None;
         self.typed_request.1 = None;
@@ -402,11 +413,13 @@ impl crate::App {
             // drawn, so the kind agrees with the names `locate` takes.
             let control = crate::surface::is_control(graph, hierarchy, tile.id, index)
                 || crate::surface::is_inert(hierarchy, tile.id, index);
-            let face = node
-                .and_then(|node| node.descriptor.panel.widgets.get(index))
-                .is_some_and(|w| w.face_spec().is_some());
+            let described = node.and_then(|node| node.descriptor.panel.widgets.get(index));
+            let face = described.is_some_and(|w| w.face_spec().is_some());
+            let grid = described.is_some_and(|w| matches!(w.kind, loom_core::WidgetKind::Grid { .. }));
             let kind = if face {
                 tree::WidgetKey::Face
+            } else if grid {
+                tree::WidgetKey::Grid
             } else if !control {
                 tree::WidgetKey::Display(crate::surface::display_word(graph, hierarchy, tile.id, index))
             } else if node.is_some() {
@@ -420,6 +433,7 @@ impl crate::App {
         if let Some((module, widget)) = self.a11y.focus().filter(|(module, _)| *module == tile.id) {
             ids.set_focus(module, widget);
             ids.focus_handle = self.a11y.handle;
+            ids.focus_cell = self.a11y.cell;
         }
         // What each widget is: its kind from the scene its view draws, and
         // its range from the parameter the control moves.
@@ -469,6 +483,14 @@ impl crate::App {
                         crate::surface::WidgetIndex(index),
                     ),
                     resets_clip: self.meter_takes_click(tile.id, view),
+                    // A step grid's cells, as the canvas draws them.
+                    grid: matches!(view.kind, loom_canvas::WidgetViewKind::Grid(_)).then(|| {
+                        let widgets = &self.session.data_widgets;
+                        tree::GridCells {
+                            data: widgets.views().grid(tile.id, index).cloned().unwrap_or_default(),
+                            spoken: widgets.spoken(tile.id, index).to_vec(),
+                        }
+                    }),
                 },
             );
         }
@@ -827,7 +849,8 @@ impl crate::App {
             // It changes nothing in the patch, and Focus on a tile does
             // nothing (ui-layer.md, section 7, rules 9 and 20).
             if let Some(control) = actions::focus_target(&snapshot, &ids, target) {
-                self.focus_canvas_control(control, actions::focus_handle(&ids, target));
+                let inside = (actions::focus_handle(&ids, target), actions::focus_cell(&ids, target));
+                self.focus_canvas_control(control, inside);
             }
             return Vec::new();
         }
@@ -843,11 +866,14 @@ impl crate::App {
     }
 
     /// Moves the keyboard focus to `control` in the view that shows it, and
-    /// to `handle` inside its face, for a screen reader.
-    fn focus_canvas_control(&mut self, control: (u32, usize), handle: Option<usize>) {
+    /// inside it to a face's handle or a step grid's cell, as lane and
+    /// step, for a screen reader.
+    fn focus_canvas_control(&mut self, control: (u32, usize), (handle, cell): (Option<usize>, Option<(usize, usize)>)) {
         let view = self.view_of_tile(control.0);
         self.a11y.focus_request = (self.a11y.focus_request.0 + 1, view, Some(control));
         self.a11y.focus_handle = handle;
+        self.a11y.focus_cell = cell;
+        self.a11y.focus_typing = false;
         self.effect(loom_ui::Effects::redraw());
         // The keys go with the focus, by the path a press on the canvas
         // takes: the matrix lets go of them, and a text field that has them
@@ -863,6 +889,16 @@ impl crate::App {
         if !self.view_has_focus(view) {
             self.effect(loom_ui::Effects::focus(view.id()));
         }
+    }
+
+    /// Opens the typed field on cell `cell`, as lane and step, of the step
+    /// grid `control`, with the keys inside the grid on that cell: the
+    /// cell menu's "Set value…" (panel-widgets.md, Step grid, Context
+    /// menu). The focus goes to the canvas as a screen reader's Focus on
+    /// the cell takes it.
+    pub(crate) fn type_on_cell(&mut self, control: (u32, usize), cell: (usize, usize)) {
+        self.focus_canvas_control(control, (None, Some(cell)));
+        self.a11y.focus_typing = true;
     }
 
     /// Opens or closes a control's choice list for a screen reader's Expand or
@@ -881,7 +917,7 @@ impl crate::App {
         };
         self.reader_event(crate::edits::ReaderEvent::Close);
         if open {
-            self.focus_canvas_control(control, None);
+            self.focus_canvas_control(control, (None, None));
         }
         self.a11y.request_list(control, open);
         self.effect(loom_ui::Effects::redraw());
@@ -935,10 +971,16 @@ impl crate::App {
         // a display it opens the same menu for that widget (panels.md,
         // Canvas context menu).
         if action == accesskit::Action::ShowContextMenu {
-            let (module, widget) = match tree::tile_of(id) {
-                Some(module) => (module, None),
-                None => match ids.find(id) {
-                    Some((module, widget)) => (module, Some(widget)),
+            // On a step grid's cell, the menu has the cell's items first, as
+            // a right-click on it gives (panel-widgets.md, Step grid, Context
+            // menu). A chord cell offers no menu.
+            let (module, widget, cell) = match tree::tile_of(id) {
+                Some(module) => (module, None, None),
+                None => match ids.find_piece(id) {
+                    Some((module, widget, tree::Piece::Whole)) => (module, Some(widget), None),
+                    Some((module, widget, tree::Piece::Cell { lane, step })) => {
+                        (module, Some(widget), Some((lane, step)))
+                    }
                     _ => return Vec::new(),
                 },
             };
@@ -953,7 +995,7 @@ impl crate::App {
                 widget,
                 at: loom_ui_core::Point::new(view.bounds.x + corner.x, view.bounds.y + corner.y),
                 area: view.bounds,
-                cell: None,
+                cell,
                 by_key: true,
             };
             self.reader_event(ReaderEvent::Close);

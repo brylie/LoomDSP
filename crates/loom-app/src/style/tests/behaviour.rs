@@ -394,4 +394,20 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "MEETING",
         "how far into a text's room a line must reach to meet it: a number tolerance",
     ),
+    // #287: a step grid's keys.
+    behaviour(
+        "crates/loom-canvas/src/input/grid_keys.rs",
+        "VALUE_STEP",
+        "what an arrow adds to a grabbed cell's value: a gesture",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/input/grid_keys.rs",
+        "FINE_STEP",
+        "what a fine arrow adds to a grabbed cell's value: a gesture",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/input/grid_keys.rs",
+        "PAGE_STEP",
+        "what Page Up and Page Down add to a grabbed cell's value: a gesture",
+    ),
 ];

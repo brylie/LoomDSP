@@ -59,6 +59,21 @@ pub(super) enum FocusMode {
     /// or a press picked a handle (module-faces.md, A face as a focus
     /// stop). A face with one handle, browsed, moves it with the arrows.
     Face(FaceFocus),
+    /// The keyboard is inside a step grid, on one cell (panel-widgets.md,
+    /// Step grid, Keyboard).
+    Grid(GridFocus),
+}
+
+/// The cell of a step grid the keyboard is on, inside it, and whether the
+/// arrows change its value (a grab) or move between cells.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct GridFocus {
+    /// The lane, top first.
+    pub(super) lane: usize,
+    /// The step, from the lane's first.
+    pub(super) step: usize,
+    /// True while a grab lets the arrows change a value cell.
+    pub(super) grab: bool,
 }
 
 /// The handle of a face the keyboard or a press picked, and whether the
@@ -162,6 +177,25 @@ impl FocusState {
         }
     }
 
+    /// The cell the keyboard is on, inside a step grid.
+    pub(super) fn grid_cell(&self) -> Option<GridFocus> {
+        match self.mode() {
+            Some(FocusMode::Grid(cell)) => Some(*cell),
+            _ => None,
+        }
+    }
+
+    /// Goes inside the focused step grid on this cell, or with `None`
+    /// leaves it. Nothing changes with no focus, or with a list or field
+    /// open.
+    pub(super) fn set_grid_cell(&mut self, cell: Option<GridFocus>) {
+        if let Self::Control(c) = self
+            && matches!(c.mode, FocusMode::Browse | FocusMode::Grid(_))
+        {
+            c.mode = cell.map_or(FocusMode::Browse, FocusMode::Grid);
+        }
+    }
+
     /// The picked part, while the keyboard is inside a range.
     pub(super) fn range_part(&self) -> Option<RangePart> {
         match self.mode() {
@@ -238,14 +272,24 @@ impl FocusState {
         }
     }
 
-    /// Takes the open field out, leaving the control browsed. Put it back
-    /// with [`FocusState::open_typing`] to keep it open.
+    /// Takes the open field out, leaving the control browsed, or a step
+    /// grid's cell field's keys inside on its cell. Put it back with
+    /// [`FocusState::open_typing`] to keep it open.
     pub(super) fn take_typing(&mut self) -> Option<TypedField> {
         let Self::Control(c) = self else {
             return None;
         };
         match std::mem::replace(&mut c.mode, FocusMode::Browse) {
-            FocusMode::Typing(field) => Some(field),
+            FocusMode::Typing(field) => {
+                if let Some((lane, step)) = field.cell {
+                    c.mode = FocusMode::Grid(GridFocus {
+                        lane,
+                        step,
+                        grab: false,
+                    });
+                }
+                Some(field)
+            }
             other => {
                 c.mode = other;
                 None
@@ -280,12 +324,29 @@ impl CanvasModel<'_> {
     ///   pick a wrong value.
     /// - A typed field closes, with no change, when its control has gone or
     ///   been hidden, its module is no longer the one selected, or MIDI
-    ///   learn starts.
+    ///   learn starts. A step grid's cell field stays open in learn mode,
+    ///   as the grid's keys work there, and closes onto its cell when the
+    ///   lane no longer draws it; the rule for inside the grid then
+    ///   applies.
+    /// - Inside a step grid ends when the grid has gone or been hidden, its
+    ///   module is no longer the one selected, or its lane draws no cell. A
+    ///   cell past a lane made shorter moves to the lane's last drawn cell,
+    ///   and lets go of its grab.
     pub(super) fn reconcile_focus(&self, state: &mut CanvasInput) {
         let height = state.size.height;
         let FocusState::Control(focused) = &mut state.focus else {
             return;
         };
+        if let FocusMode::Typing(field) = &focused.mode
+            && let Some((lane, step)) = field.cell
+            && step >= self.grid_drawn(focused.module, focused.widget, lane)
+        {
+            focused.mode = FocusMode::Grid(GridFocus {
+                lane,
+                step,
+                grab: false,
+            });
+        }
         let widget = self
             .scene
             .module(focused.module)
@@ -298,15 +359,35 @@ impl CanvasModel<'_> {
                 selected && widget.is_some_and(|widget| matches!(widget.kind, WidgetViewKind::Range { .. }))
             }
             FocusMode::Popup(_) => widget.is_some_and(|widget| matches!(widget.kind, WidgetViewKind::Select { .. })),
+            FocusMode::Typing(field) if field.cell.is_some() => {
+                selected && widget.is_some_and(|widget| matches!(widget.kind, WidgetViewKind::Grid(_)))
+            }
             FocusMode::Typing(_) => {
                 self.learn.is_none() && selected && widget.is_some_and(|widget| widget.number_steps().is_some())
             }
             // A handle a mode hides hands its focus to the face
             // (module-faces.md, A face as a focus stop).
             FocusMode::Face(face) => selected && self.handle_shown(focused.module, focused.widget, face.handle),
+            // A cell stays inside while its grid shows on the selected tile,
+            // in learn mode too: a lane made shorter moves it below.
+            FocusMode::Grid(cell) => {
+                selected
+                    && widget.is_some_and(|widget| matches!(widget.kind, WidgetViewKind::Grid(_)))
+                    && self.grid_drawn(focused.module, focused.widget, cell.lane) > 0
+            }
         };
         if !fits {
             focused.mode = FocusMode::Browse;
+        }
+        // A lane made shorter by an edit or an undo ends a grab on a cell it
+        // no longer draws, and the keyboard moves to its last drawn cell
+        // (panel-widgets.md, Step grid, Keyboard).
+        if let FocusMode::Grid(cell) = &mut focused.mode {
+            let drawn = self.grid_drawn(focused.module, focused.widget, cell.lane);
+            if cell.step >= drawn {
+                cell.step = drawn - 1;
+                cell.grab = false;
+            }
         }
         if let FocusMode::Popup(popup) = &mut focused.mode {
             let count = self

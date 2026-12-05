@@ -67,3 +67,30 @@ fn an_unknown_chord_says_so() {
     assert_eq!(chord_words(&chord(ChordRoot::Unknown(3), ChordShape::Major)), UNKNOWN);
     assert_eq!(chord_words(&chord(named("C"), ChordShape::Unknown(1))), UNKNOWN);
 }
+
+/// A screen reader hears the root's sign as a word, and the rest as the
+/// hover text gives it.
+#[test]
+fn a_spoken_chord_says_its_sign_as_a_word() {
+    assert_eq!(
+        spoken_chord_words(&chord(named("Bb"), ChordShape::Seventh)),
+        "B flat dominant 7"
+    );
+    assert_eq!(
+        spoken_chord_words(&chord(named("F#"), ChordShape::Minor)),
+        "F sharp minor"
+    );
+    assert_eq!(spoken_chord_words(&chord(named("C"), ChordShape::Major)), "C major");
+    assert_eq!(
+        spoken_chord_words(&chord(named("Eb"), ChordShape::Scale3)),
+        "E flat, chord of 3 scale notes"
+    );
+    assert_eq!(
+        spoken_chord_words(&chord(ChordRoot::Degree(5), ChordShape::Major)),
+        "degree 5, major"
+    );
+    assert_eq!(
+        spoken_chord_words(&chord(ChordRoot::Unknown(3), ChordShape::Major)),
+        UNKNOWN
+    );
+}

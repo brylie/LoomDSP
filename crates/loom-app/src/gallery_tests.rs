@@ -679,6 +679,21 @@ fn pressed_cell(g: &mut Gallery, step: usize, zoom: f32) -> Recording {
     record(g)
 }
 
+/// [`step_grid`] at `zoom`, with its tile selected and the keyboard inside
+/// its pattern's grid: Enter twice, then `keys`. The focused cell's ring,
+/// and its band, show (panel-widgets.md, Step grid, Keyboard).
+fn focused_cell(g: &mut Gallery, keys: &[loom_ui_core::Key], zoom: f32) -> Recording {
+    use loom_ui_core::Key;
+    let id = sequence_grid(g, zoom);
+    g.ui.send(crate::Message::Canvas(crate::CanvasEvent::Select(vec![id])));
+    for key in [Key::Enter, Key::Enter].iter().chain(keys) {
+        let _ = g.ui.key_down(*key, false);
+        let _ = g.ui.key_up(*key);
+    }
+    let _ = g.ui.redraw();
+    record(g)
+}
+
 /// Adds `test.sequence` with [`step_grid`]'s pattern, and looks at it at
 /// `zoom`. Its module ID.
 fn sequence_grid(g: &mut Gallery, zoom: f32) -> u32 {
@@ -1171,6 +1186,70 @@ fn views() -> Vec<View> {
             test_modules: true,
             reduced: false,
             build: |g| pressed_cell(g, 4, DARK.detail_zooms().reduced),
+        },
+        View {
+            name: "step-grid-focus",
+            shows: &["the keyboard on a cell of gates and values, on at 0.75: the ring and its tile band"],
+            patch: None,
+            test_modules: true,
+            reduced: false,
+            build: |g| focused_cell(g, &[], 1.0),
+        },
+        View {
+            name: "step-grid-focus-gate",
+            shows: &["the keyboard on an on gate cell"],
+            patch: None,
+            test_modules: true,
+            reduced: false,
+            build: |g| {
+                use loom_ui_core::Key;
+                focused_cell(g, &[Key::Down], 1.0)
+            },
+        },
+        View {
+            name: "step-grid-focus-grab",
+            shows: &["a grabbed value cell at 1.0: the ring twice as wide, its band over the bar's edge"],
+            patch: None,
+            test_modules: true,
+            reduced: false,
+            build: |g| {
+                use loom_ui_core::Key;
+                focused_cell(g, &[Key::Down, Key::Down, Key::Right, Key::Space], 1.0)
+            },
+        },
+        View {
+            name: "step-grid-focus-reduced",
+            shows: &["the keyboard on a cell of gates and values, on at 0.75, at the Reduced step's edge"],
+            patch: None,
+            test_modules: true,
+            reduced: false,
+            build: |g| focused_cell(g, &[], DARK.detail_zooms().reduced),
+        },
+        View {
+            name: "step-grid-focus-gate-reduced",
+            shows: &["the keyboard on an on gate cell, at the Reduced step's edge"],
+            patch: None,
+            test_modules: true,
+            reduced: false,
+            build: |g| {
+                use loom_ui_core::Key;
+                focused_cell(g, &[Key::Down], DARK.detail_zooms().reduced)
+            },
+        },
+        View {
+            name: "step-grid-focus-grab-reduced",
+            shows: &["a grabbed value cell at 1.0, at the Reduced step's edge"],
+            patch: None,
+            test_modules: true,
+            reduced: false,
+            build: |g| {
+                use loom_ui_core::Key;
+                focused_cell(
+                    g,
+                    &[Key::Down, Key::Down, Key::Right, Key::Space],
+                    DARK.detail_zooms().reduced,
+                )
+            },
         },
         View {
             name: "panel-row-drag",

@@ -758,3 +758,190 @@ fn a_press_selects_the_tile_never_moves_it_and_arms_nothing() {
         }
     }
 }
+
+/// A pop-up that takes the keys clears the cell's hint once, and it does
+/// not come back while the pop-up has them (panel-widgets.md, Step grid,
+/// Status line).
+#[test]
+fn a_pop_up_clears_the_cell_hint() {
+    let (scene, views, selected) = (scene(), views(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let blocked = CanvasModel::new(&scene, &selected)
+        .data(&views)
+        .focus_policy(CanvasFocusPolicy {
+            interactive: false,
+            ..CanvasFocusPolicy::default()
+        });
+    let mut state = state();
+    let now = Instant::now();
+    let at = cell(&canvas, GATE, 0, Vector::ZERO);
+    let event = |canvas: &CanvasModel<'_>, state: &mut CanvasInput, event: Event| {
+        let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
+        let mut out = Reaction::default();
+        canvas.on_event(state, Some(&event), Some(at), bounds, now, &mut out);
+        hints(&out.events)
+    };
+    assert_eq!(
+        event(&canvas, &mut state, Event::Pointer(PointerEvent::Moved)),
+        [Some(GATE_HINT)]
+    );
+    assert_eq!(event(&blocked, &mut state, Event::Redraw), [None]);
+    assert_eq!(event(&blocked, &mut state, Event::Redraw), [], "it stays clear");
+    assert_eq!(event(&canvas, &mut state, Event::Redraw), [Some(GATE_HINT)]);
+}
+
+/// A press on anything between two clicks on a cell, a knob or a right
+/// click, ends the double-click: the second press is a click of its own.
+#[test]
+fn a_press_between_two_clicks_is_no_double_click() {
+    let (scene, views, selected) = (scene(), views(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let now = Instant::now();
+    let soon = now + DOUBLE_CLICK / 2;
+    let at = cell(&canvas, VALUE, 1, STILL);
+    let knob = scene.module(TILE).unwrap().widget_bounds(0).unwrap().center();
+    for button in [PointerButton::Left, PointerButton::Right] {
+        let mut state = state();
+        press(&canvas, &mut state, at, now);
+        release(&canvas, &mut state, at, now);
+        let between = if button == PointerButton::Left { knob } else { at };
+        pointer(&canvas, &mut state, PointerEvent::Moved, between, now);
+        pointer(&canvas, &mut state, PointerEvent::Pressed(button), between, now);
+        pointer(&canvas, &mut state, PointerEvent::Released(button), between, now);
+        let second = grid_events(press(&canvas, &mut state, at, soon));
+        assert_eq!(second, [pressed(VALUE, 1, false)], "{button:?}");
+    }
+}
+
+/// Only the left button's release ends a press on a grid: another button
+/// let go meanwhile leaves it held, and a cell of both flips at the left
+/// button's release.
+#[test]
+fn another_button_s_release_leaves_a_grid_press_held() {
+    let (scene, views, selected) = (scene(), views(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let now = Instant::now();
+    let mut state = state();
+    let at = cell(&canvas, BOTH, 1, STILL);
+    press(&canvas, &mut state, at, now);
+    let right = pointer(
+        &canvas,
+        &mut state,
+        PointerEvent::Released(PointerButton::Right),
+        at,
+        now,
+    );
+    assert_eq!(grid_events(right), []);
+    assert!(matches!(state.interaction, Interaction::Grid { .. }));
+    assert_eq!(
+        grid_events(release(&canvas, &mut state, at, now)),
+        [
+            edit(
+                GridEdit::Set {
+                    lane: BOTH,
+                    steps: 1..=1,
+                    on: true
+                },
+                false
+            ),
+            released(false)
+        ]
+    );
+}
+
+/// A press held on a patch's canvas while another patch opens ends as a
+/// drag cut off, so a move after it edits nothing in the new patch, whose
+/// modules may have the same IDs.
+#[test]
+fn a_new_patch_ends_a_held_grid_press() {
+    let (scene, views, selected) = (scene(), views(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let now = Instant::now();
+    let mut state = CanvasInput {
+        framed_key: Some(0),
+        level_key: Some(0),
+        ..state()
+    };
+    let at = cell(&canvas, VALUE, 1, STILL);
+    press(&canvas, &mut state, at, now);
+    let next = CanvasModel::new(&scene, &selected).data(&views).frame_key(1);
+    let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
+    let mut out = Reaction::default();
+    next.handle(&mut state, Some(&Event::Redraw), Some(at), bounds, now, &mut out);
+    assert_eq!(grid_events(out.events), [released(true)]);
+    assert!(matches!(state.interaction, Interaction::Idle));
+    let moved = drag(&next, &mut state, at + Vector::new(0.0, -100.0), now);
+    assert_eq!(grid_events(moved), []);
+}
+
+/// A lane made shorter during a drag keeps the drag inside what it draws
+/// now: a paint's run and a draw's line start at the lane's new last step,
+/// never at a step it hides.
+#[test]
+fn a_drag_stays_inside_a_lane_made_shorter() {
+    let (scene, selected) = (scene(), BTreeSet::new());
+    let full = views();
+    let mut data = full.grid(TILE, GRID_WIDGET).unwrap().clone();
+    data.lanes[GATE].truncate(2);
+    data.lanes[VALUE].truncate(2);
+    let mut short = DataViews::default();
+    short.set(TILE, GRID_WIDGET, data);
+    let canvas = CanvasModel::new(&scene, &selected).data(&full);
+    let shorter = CanvasModel::new(&scene, &selected).data(&short);
+    let now = Instant::now();
+    let mut state = state();
+    press(&canvas, &mut state, cell(&canvas, GATE, 3, STILL), now);
+    let painted = drag(&shorter, &mut state, cell(&canvas, GATE, 0, STILL), now);
+    assert_eq!(
+        grid_events(painted),
+        [edit(
+            GridEdit::Set {
+                lane: GATE,
+                steps: 0..=1,
+                on: true
+            },
+            true
+        )]
+    );
+    release(&shorter, &mut state, cell(&canvas, GATE, 0, STILL), now);
+    let mut state = self::state();
+    state.modifiers.alt = true;
+    press(&canvas, &mut state, cell(&canvas, VALUE, 3, STILL), now);
+    let drawn = grid_events(drag(&shorter, &mut state, cell(&canvas, VALUE, 0, STILL), now));
+    let [
+        CanvasEvent::GridEdit {
+            edit: GridEdit::Draw { from, to, .. },
+            ..
+        },
+    ] = &drawn[..]
+    else {
+        panic!("one draw: {drawn:?}");
+    };
+    assert_eq!((from.0, to.0), (1, 0));
+}
+
+/// A cell the pointer rests on that a shorter lane no longer draws hovers
+/// as what is there now, the length mark's gap, not as the old cell.
+#[test]
+fn a_cell_a_shorter_lane_hides_hovers_as_its_mark() {
+    let (scene, selected) = (scene(), BTreeSet::new());
+    let full = views();
+    let canvas = CanvasModel::new(&scene, &selected).data(&full);
+    let at = cell(&canvas, GATE, 3, Vector::ZERO);
+    let mut state = state();
+    state.hover = Some(canvas.hit(&state, at));
+    state.cursor = Some(at);
+    assert_eq!(
+        canvas.hover_target(&state),
+        Some(HoverTarget::Cell(TILE, GRID_WIDGET, GATE, 3))
+    );
+    let mut data = full.grid(TILE, GRID_WIDGET).unwrap().clone();
+    data.lanes[GATE].truncate(3);
+    data.steps = vec![16, 4, 4, 4];
+    let mut short = DataViews::default();
+    short.set(TILE, GRID_WIDGET, data);
+    let shorter = CanvasModel::new(&scene, &selected).data(&short);
+    let target = shorter.hover_target(&state);
+    assert_eq!(target, Some(HoverTarget::Mark(TILE, GRID_WIDGET, GATE)));
+    assert!(shorter.hover_content(&state, target.unwrap()).is_some());
+}

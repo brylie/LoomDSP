@@ -16,7 +16,7 @@ use crate::App;
 use crate::alerts::Cause;
 use crate::edits::{ClickEvent, ClickGroup, GridCell};
 use loom_canvas::GridEdit;
-use loom_core::{DataKind, LoomError, ModuleId, Pattern, RawData, SlotData, Step};
+use loom_core::{DataKind, LaneKind, LoomError, ModuleId, Pattern, RawData, SlotData, Step};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -223,6 +223,16 @@ impl App {
         matches!(d.data[slot].kind, DataKind::Pattern(_)).then_some((module, slot))
     }
 
+    /// What lane `lane` of the step grid `widget` on `tile` holds.
+    pub(crate) fn grid_lane_kind(&self, tile: u32, widget: usize, lane: usize) -> Option<LaneKind> {
+        let (module, slot) = self.grid_slot(tile, widget)?;
+        let node = self.session.controller.graph().node(module)?;
+        match node.descriptor.data[slot].kind {
+            DataKind::Pattern(pattern) => pattern.lanes.get(lane).copied(),
+            _ => None,
+        }
+    }
+
     /// The pattern of `module`'s slot `slot` as the grid shows it: the
     /// newest one, or the slot's own, or the default it plays when it holds
     /// none. Also the default, which a reset reads.
@@ -277,12 +287,29 @@ impl App {
         let data = node.and_then(|node| node.data(slot)).cloned();
         let name = node.map(|node| node.descriptor.data[slot].name);
         let raw = node.zip(name).and_then(|(node, name)| node.raw_data.get(name).cloned());
-        self.session.grid.start = data.map(|data| Start {
-            module,
-            slot,
-            data,
-            raw,
-        });
+        // A press that joins a click whose pattern still waits finds that
+        // pattern, which the cells show, so Escape brings back the click:
+        // the slot differs from it, so it is sent again.
+        let waiting = self
+            .session
+            .grid
+            .unsent
+            .as_ref()
+            .filter(|unsent| (unsent.module, unsent.slot) == (module, slot));
+        self.session.grid.start = match waiting {
+            Some(unsent) => Some(Start {
+                module,
+                slot,
+                data: unsent.value.clone(),
+                raw: unsent.raw.clone(),
+            }),
+            None => data.map(|data| Start {
+                module,
+                slot,
+                data,
+                raw,
+            }),
+        };
     }
 
     /// An edit of a step grid's pattern. One made while the pointer moves

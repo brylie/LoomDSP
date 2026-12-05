@@ -391,6 +391,12 @@ pub enum CanvasEvent {
     /// reports the handle's slider as the focused part (module-faces.md,
     /// Its accessibility nodes).
     HandleFocused(Option<usize>),
+    /// The cell the keyboard is on inside the focused step grid changed,
+    /// or a grab on it began or ended, or the keyboard left the grid's
+    /// inside; sent after `FocusChanged` when both change. The tree reports
+    /// the cell as the focused part, with the grab in its description
+    /// (panel-widgets.md, Step grid, Screen reader).
+    CellFocused(Option<FocusedCell>),
     /// The frame budget stepped the first moving face down, or the last
     /// one back up: true while any face is simplified, so the app's status
     /// line says so (module-faces.md, rule 5).
@@ -529,4 +535,17 @@ pub enum GridEdit {
         /// The step.
         step: usize,
     },
+}
+
+/// The cell the keyboard is on inside a step grid, as the app hears of it:
+/// the lane and the step, counted from 0, and true while a grab lets the
+/// arrows change its value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FocusedCell {
+    /// The lane, top first.
+    pub lane: usize,
+    /// The step, from the lane's first.
+    pub step: usize,
+    /// True while the cell's value is grabbed.
+    pub grab: bool,
 }

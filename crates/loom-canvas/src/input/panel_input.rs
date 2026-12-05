@@ -626,6 +626,11 @@ impl CanvasModel<'_> {
             out.take();
             return true;
         }
+        if self.grid_keys(state, press, now, out) {
+            out.redraw();
+            out.take();
+            return true;
+        }
         // Ctrl+Enter (Cmd+Enter on macOS) and a command-modified Escape are
         // the app's: they open and leave a sub-patch (sub-patches.md).
         let command = modifiers.shortcut();

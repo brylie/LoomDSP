@@ -18,11 +18,12 @@
 //! by the canvas's clip.
 
 use super::{View, canvas_id};
-use crate::a11y::tree::{Detail, Piece, WidgetIds, list_id, piece_id, pieces, tile_id};
+use crate::a11y::tree::{Detail, GridCells, Piece, WidgetIds, list_id, piece_id, pieces, tile_id};
 use crate::clip::Hold;
 use crate::snapshot::{Rect as WorldRect, UiSnapshot, Widget};
 use loom_canvas::{
-    CanvasList, CanvasTyped, CanvasView, ControlPart, WidgetViewKind, arrow_share, option_bounds, part_bounds,
+    CanvasList, CanvasTyped, CanvasView, ControlPart, FocusedCell, GridView, LaneForm, WidgetViewKind, arrow_share,
+    option_bounds, part_bounds,
 };
 use loom_core::ParamSpec;
 use loom_ui::CustomNodes;
@@ -175,6 +176,14 @@ fn panel_nodes(
         if let Some(typed) = typed.filter(|typed| !ids.is_covered() && (typed.module, typed.widget) == (tile.id, index))
         {
             let name = detail.map_or(widget.label.as_str(), |detail| &detail.name);
+            // A step grid's cell field is named for its cell.
+            let name = match (typed.cell, detail.map(|detail| &detail.kind)) {
+                (Some((lane, step)), Some(WidgetViewKind::Grid(view))) => view
+                    .lanes
+                    .get(lane)
+                    .map_or_else(|| name.to_string(), |lane| format!("{}, step {}", lane.label, step + 1)),
+                _ => name.to_string(),
+            };
             let field = Access::new(Role::TextInput, format!("{name} value"))
                 .value(Value::Text(typed.text.clone()))
                 .action(Action::SetTextSelection)
@@ -216,6 +225,23 @@ fn panel_nodes(
         }
         designed.hold(index, built);
         let Some(detail) = detail else { continue };
+        if let (WidgetViewKind::Grid(view), Some(cells)) = (&detail.kind, &detail.grid) {
+            let focused = ids
+                .focus_cell
+                .filter(|_| ids.focus_of() == Some((tile.id, index)) && control);
+            let grid = GridNodes {
+                id: widget_id,
+                kind: &detail.kind,
+                view,
+                cells,
+                origin: widget.bounds.map(|rect| Point::new(rect.x, rect.y)),
+                focused,
+                focusable: control,
+                menu,
+            };
+            grid.add(nodes, window, bounds);
+            continue;
+        }
         if let WidgetViewKind::Select { options } = &detail.kind {
             if let Some(open) = open {
                 add_list(widget_id, &detail.name, options, open, &designed, index, nodes);
@@ -491,6 +517,12 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
                 .description(widget.text.clone())
                 .live();
         }
+        // A step grid is a group of groups, not a grid: its lanes and
+        // cells are inside it (`GridNodes`; panel-widgets.md, Step grid,
+        // Screen reader).
+        WidgetViewKind::Grid(view) => {
+            return grid_access(&detail.name, view, detail.grid.as_ref());
+        }
         WidgetViewKind::Knob { .. } | WidgetViewKind::Fader { .. } | WidgetViewKind::Number { .. } => {
             slider(detail.name.clone(), &detail.kind, detail.main.as_ref(), widget.position)
         }
@@ -579,6 +611,220 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
     }
 }
 
+/// A step grid's own node: a group named by its caption or its slot's
+/// label, whose description says that Enter goes inside. A grid of one lane
+/// has no lane group, so its description gives the lane's summary first,
+/// and the lane's name before that when the group is named by the slot's
+/// label (panel-widgets.md, Step grid, Screen reader).
+fn grid_access(name: &str, view: &GridView, cells: Option<&GridCells>) -> Access {
+    let access = Access::new(Role::Group, name).description(grid_description(name, view, cells));
+    // A grid of one lane holds its cells itself, so it says how many.
+    match (view.lanes.len(), cells) {
+        (1, Some(cells)) => access.size_of_set(cells.drawn(view.across, 0)),
+        _ => access,
+    }
+}
+
+/// The description of the step grid named `name`: for a grid of one lane,
+/// the lane's name when `name` is not it, and the lane's summary; then that
+/// Enter goes inside.
+fn grid_description(name: &str, view: &GridView, cells: Option<&GridCells>) -> String {
+    let mut words = Vec::new();
+    if let ([lane], Some(cells)) = (view.lanes.as_slice(), cells) {
+        if lane.label != name {
+            words.push(lane.label.clone());
+        }
+        words.push(lane_summary(lane.form, cells, view.across, 0));
+    }
+    words.push(GRID_INSIDE.to_owned());
+    sentences(&words)
+}
+
+/// What a step grid's description ends with: how to reach its cells.
+pub(crate) const GRID_INSIDE: &str = "Enter goes inside.";
+
+/// What a cell of both lanes says it does beside its value: its Click
+/// flips the gate.
+pub(crate) const BOTH_CELL_TEXT: &str = "Press to turn the gate on or off.";
+
+/// What a grabbed cell says before the keys that change it.
+const GRABBED: &str = "Grabbed.";
+
+/// The most steps on that a gate lane lists one by one; above it, a count.
+const LISTED_STEPS: usize = 8;
+
+/// `words` as sentences: each ends with a full stop, one space apart.
+fn sentences(words: &[String]) -> String {
+    words
+        .iter()
+        .map(|said| {
+            if said.ends_with('.') {
+                said.clone()
+            } else {
+                format!("{said}.")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// A lane's summary, out of the steps it draws: a gate lane's steps that
+/// are on ("Steps on: 1, 5 of 16"), or how many above 8 ("12 of 64 steps
+/// on"); a value, both, or chord lane's count of steps with a value above
+/// 0 or a chord ("Values set on 7 of 16 steps").
+fn lane_summary(form: LaneForm, cells: &GridCells, across: u8, lane: usize) -> String {
+    let drawn = cells.drawn(across, lane);
+    let shown = cells.data.lanes.get(lane).map_or(&[][..], |cells| &cells[..drawn]);
+    match form {
+        LaneForm::Gates => {
+            let on: Vec<usize> = (0..drawn).filter(|&step| shown[step].on).collect();
+            if on.is_empty() || on.len() > LISTED_STEPS {
+                format!("{} of {drawn} steps on", on.len())
+            } else {
+                let steps: Vec<String> = on.iter().map(|step| (step + 1).to_string()).collect();
+                format!("Steps on: {} of {drawn}", steps.join(", "))
+            }
+        }
+        LaneForm::Values | LaneForm::Both => {
+            let set = shown.iter().filter(|cell| cell.value > 0.0).count();
+            format!("Values set on {set} of {drawn} steps")
+        }
+        LaneForm::Chords => {
+            let set = shown.iter().filter(|cell| cell.on).count();
+            format!("Chords set on {set} of {drawn} steps")
+        }
+    }
+}
+
+/// A step grid's lanes and cells, as nodes inside its own: a group per lane
+/// when it has more than one, and a node per drawn cell.
+struct GridNodes<'a> {
+    /// The grid's UI ID.
+    id: &'a UiId,
+    /// The grid as the canvas draws it, which names its pieces.
+    kind: &'a WidgetViewKind,
+    /// Its lanes' names and forms, and the steps it draws across.
+    view: &'a GridView,
+    /// Its cells.
+    cells: &'a GridCells,
+    /// The grid's top left corner in the world, where it is drawn.
+    origin: Option<Point>,
+    /// The cell the keys are on, while the grid has the focus.
+    focused: Option<FocusedCell>,
+    /// True when the grid can hold the focus, and so can its cells.
+    focusable: bool,
+    /// True when a cell with items of its own offers ShowContextMenu,
+    /// which opens its menu as a right-click does: not in the Panel pane.
+    menu: bool,
+}
+
+impl GridNodes<'_> {
+    /// Adds the lanes and the cells, in reading order: each lane's group,
+    /// then its cells. `window` places a world rectangle in the window, and
+    /// `bounds` is the grid's, for a grid with no place.
+    fn add(&self, nodes: &mut CustomNodes, window: &dyn Fn(WorldRect) -> Rect, bounds: Rect) {
+        let side = f32::from(loom_canvas::CELL_UNITS) * loom_canvas::GRID;
+        let world = |rect: Rect| WorldRect {
+            x: rect.x,
+            y: rect.y,
+            width: rect.width,
+            height: rect.height,
+        };
+        let one_lane = self.view.lanes.len() == 1;
+        for (lane, lane_view) in self.view.lanes.iter().enumerate() {
+            let drawn = self.cells.drawn(self.view.across, lane);
+            // A grid of one lane is its lane's group: its cells sit in the
+            // grid's node, which says its summary.
+            if !one_lane {
+                let row = self.origin.map_or(bounds, |origin| {
+                    let start = self.view.lane_origin(origin, lane);
+                    window(world(Rect::new(
+                        Point::new(origin.x, start.y),
+                        Size::new(start.x - origin.x + drawn as f32 * side, side),
+                    )))
+                });
+                let group = Access::new(Role::Group, lane_view.label.clone())
+                    .description(sentences(&[lane_summary(
+                        lane_view.form,
+                        self.cells,
+                        self.view.across,
+                        lane,
+                    )]))
+                    .size_of_set(drawn);
+                add(nodes, &piece_id(self.id, self.kind, Piece::Lane(lane)), group, row);
+            }
+            for step in 0..drawn {
+                let place = self
+                    .origin
+                    .map_or(bounds, |origin| window(world(self.view.cell_rect(origin, lane, step))));
+                let grab = self
+                    .focused
+                    .is_some_and(|cell| (cell.lane, cell.step) == (lane, step) && cell.grab);
+                let mut access = self.cell_access(lane, step, drawn, grab).position_in_set(step);
+                if self.menu && lane_view.form != LaneForm::Chords {
+                    access = access.action(Action::ShowContextMenu);
+                }
+                let id = piece_id(self.id, self.kind, Piece::Cell { lane, step });
+                let built = add(nodes, &id, access, place);
+                if self.focusable {
+                    built.focusable();
+                }
+            }
+        }
+    }
+
+    /// One cell's node, named with its lane and its place: a gate cell is
+    /// a switch, a value cell a slider from 0 to 1 in steps of 1%, a cell
+    /// of both lanes a slider that says its gate first and flips it on a
+    /// Click, and a chord cell a label that says its chord. A grabbed cell
+    /// says so, with the keys that change it.
+    fn cell_access(&self, lane: usize, step: usize, drawn: usize, grab: bool) -> Access {
+        let lane_view = &self.view.lanes[lane];
+        let name = format!("{}, step {} of {drawn}", lane_view.label, step + 1);
+        let cell = self.cells.data.lanes[lane][step];
+        let slider = |text: String| {
+            let said = if grab {
+                sentences(&[text, GRABBED.to_owned(), loom_canvas::GRAB_HINT.to_owned()])
+            } else {
+                text
+            };
+            Access::new(Role::Slider, name.clone())
+                .value(Value::Number {
+                    value: crate::param::decimal(cell.value),
+                    min: 0.0,
+                    max: 1.0,
+                    step: Some(0.01),
+                })
+                .action(Action::Increment)
+                .action(Action::Decrement)
+                .action(Action::SetValue)
+                .description(said)
+        };
+        let value = loom_canvas::cell_value_text(cell.value);
+        match lane_view.form {
+            LaneForm::Gates => Access::new(Role::Switch, name)
+                .value(Value::On(cell.on))
+                .action(Action::Click),
+            // The value's text goes in the description, as for every
+            // slider (ui-layer.md, section 7, rule 4).
+            LaneForm::Values => slider(value),
+            LaneForm::Both => {
+                let gate = if cell.on { "On" } else { "Off" };
+                slider(sentences(&[format!("{gate}, {value}"), BOTH_CELL_TEXT.to_owned()])).action(Action::Click)
+            }
+            LaneForm::Chords => {
+                let words = self
+                    .cells
+                    .spoken
+                    .get(lane)
+                    .and_then(|chords| chords.get(step)?.clone())
+                    .unwrap_or_else(|| "no chord".to_owned());
+                Access::new(Role::Label, name).value(Value::Text(words))
+            }
+        }
+    }
+}
+
 /// A select's node, with its list open or closed: a combo box that offers
 /// Collapse or Expand, and while open controls its list, with the
 /// highlighted option as its active descendant (ui-layer.md, section 7,
@@ -662,8 +908,9 @@ fn piece_access(widget: &Widget, detail: &Detail, piece: Piece) -> Access {
                 None => access,
             }
         }
-        // Built by `canvas_nodes` from the twin it moves.
-        Piece::Axis(_) => Access::label(detail.name.clone()),
+        // Built by `canvas_nodes` from the twin it moves, and a grid's
+        // lanes and cells by `GridNodes`.
+        Piece::Axis(_) | Piece::Lane(_) | Piece::Cell { .. } => Access::label(detail.name.clone()),
         Piece::Second => {
             let second = widget.second.as_ref();
             let position = second.map_or(0.0, |second| second.position);
@@ -684,7 +931,7 @@ fn piece_access(widget: &Widget, detail: &Detail, piece: Piece) -> Access {
 fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect) -> Option<WorldRect> {
     let core = Rect::new(Point::new(rect.x, rect.y), Size::new(rect.width, rect.height));
     let found = match piece {
-        Piece::Whole | Piece::Axis(_) => None,
+        Piece::Whole | Piece::Axis(_) | Piece::Lane(_) | Piece::Cell { .. } => None,
         Piece::Option(index) => option_bounds(&detail.kind, core, index, crate::canvas::canvas_style()),
         Piece::Main => part_bounds(
             &detail.kind,
@@ -711,6 +958,9 @@ fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect)
         height: found.height,
     })
 }
+
+#[cfg(test)]
+mod tests;
 
 #[cfg(test)]
 impl crate::App {
