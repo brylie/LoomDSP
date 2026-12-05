@@ -23,7 +23,7 @@ Patch(
         "chord sequencer": SubPatch(
             metadata: Metadata(
                 name: "Chord sequencer",
-                description: "Plays C, A minor, F and G7 over four bars, each chord keeping the notes it shares with the one before, once you press play.",
+                description: "Plays C, A minor, F and G7 over four bars, each chord keeping the notes it shares with the one before, while the transport runs.",
                 authors: ["LoomDSP contributors"],
                 license: "CC0-1.0",
             ),

@@ -544,6 +544,31 @@ fn with_reduced_motion_a_brightness_light_steps_every_250_ms() {
     assert!(full.len() > 30, "full motion moves with the envelope: {}", full.len());
 }
 
+/// With reduced motion on, a light whose display names its values is drawn
+/// at its brightness, so it steps every 250 ms too: a gate that goes from Off
+/// to On and back within one step never shows.
+#[test]
+fn with_reduced_motion_a_named_light_steps_every_250_ms() {
+    const NAMES: &[&str] = &["Lane is empty", "Waiting for play", "Off", "On"];
+    let (_app, lights) = lights_on_screen();
+    let named = Entry {
+        range: Some(DisplayRange {
+            min: -2.0,
+            max: 1.0,
+            unit: "",
+            format: DisplayFormat::Choices(NAMES),
+        }),
+        ..lights.levels[0]
+    };
+    // On from 99 ms to 165 ms, then Off.
+    let blink = |frame: u32| vec![if (3..5).contains(&frame) { 1.0 } else { 0.0 }];
+    let times = changes(&[reduced(named)], named.light, blink, 20);
+    assert_eq!(times, vec![(0, 0.0)], "the blink falls inside one step");
+    // Full motion shows it.
+    let full = changes(&[named], named.light, blink, 20);
+    assert_eq!(full, vec![(0, 0.0), (99, 1.0), (165, 0.0)]);
+}
+
 /// A meter keeps its ballistics with reduced motion on: its bar follows the
 /// level, which is information, not decoration.
 #[test]

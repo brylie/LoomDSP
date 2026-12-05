@@ -170,6 +170,24 @@ fn a_degree_counts_with_the_shared_rule() {
     assert_eq!(empty.as_slice(), expected(&t, &[(2, 0), (6, 0), (9, 0)]));
 }
 
+/// A degree's interval shape adds to its class's own cents, not to a 12-note
+/// pitch near it. In 19 equal divisions, class 4 is 252.6 cents; a major
+/// triad on it is 252.6, 652.6, and 952.6 cents, the classes 4, 10, and 15.
+/// From the nearest semitone, 300 cents, it would be classes 5, 11, and 16.
+#[test]
+fn a_degree_adds_its_intervals_to_its_class() {
+    let t = Tuning::equal(19, 1_200.0).unwrap();
+    let scale = Scale::from_classes(0, &[0, 4, 10]);
+    let pitches = resolve(
+        Root::Degree(2),
+        Shape::Intervals(intervals::MAJOR),
+        Voicing::default(),
+        &t,
+        scale,
+    );
+    assert_eq!(pitches.as_slice(), expected(&t, &[(4, 0), (10, 0), (15, 0)]));
+}
+
 /// `octave` moves every note by whole periods of the tuning, which need not
 /// be 1,200 cents.
 #[test]

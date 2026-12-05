@@ -88,3 +88,25 @@ fn every_source_but_chord_starts_at_one_voice() {
         }
     }
 }
+
+/// The descriptor's helpers, run here as well as when the descriptor is
+/// built: `input` makes a `Downmix` input, `whole` a whole-number
+/// parameter, and `port_default` reads an input's fixed default.
+#[test]
+fn the_descriptor_helpers_build_what_chord_declares() {
+    use loom_core::{PortDefault, PortRange, SignalType};
+    let velocity = super::input(
+        "velocity",
+        "Velocity",
+        "The velocity of each new note, read when it starts.",
+        SignalType::Modulation,
+        PortDefault::Value(1.0),
+        PortRange::Span(0.0, 1.0),
+    );
+    let declared = &CHORD.inputs[ChordPlayer::VELOCITY_IN];
+    assert_eq!(format!("{velocity:?}"), format!("{declared:?}"));
+    let steps = super::whole("steps", "Steps", "How many steps the lane plays.", 1.0, 64.0, 4.0);
+    assert_eq!(steps, CHORD.params[ChordPlayer::STEPS]);
+    assert_eq!(ChordPlayer::port_default(ChordPlayer::VELOCITY_IN), 1.0);
+    assert_eq!(ChordPlayer::port_default(ChordPlayer::SELECT_IN), 0.0);
+}

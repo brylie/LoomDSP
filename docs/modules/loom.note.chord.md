@@ -38,7 +38,7 @@ Plays a progression of chords from its own lane, as notes on several voices.
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Source** (`read`) | Phase, Clock, or Select | Phase | Where the step comes from: the phase, each clock, or the Select input, with a phase cable overriding all three. |
-| **Division** (`division`) | 1 to 64, whole numbers | 1 | Steps per phase cycle. |
+| **Division** (`division`) | 1 to 64, whole numbers | 1 | Steps per phase cycle, used in Phase mode or with a phase cable. |
 | **Steps** (`steps`) | 1 to 64, whole numbers | 4 | How many steps the lane plays. |
 | **Octave** (`octave`) | -4 to 4, whole numbers | 0 | Moves every chord up or down by this many octaves. |
 | **Inversion** (`inversion`) | 0 to 3, whole numbers | 0 | How many of the lowest notes move up an octave, for steps set to Module setting. |
@@ -68,9 +68,9 @@ Plays a progression of chords from its own lane, as notes on several voices.
 
 Put it in front of a synth in place of MIDI Note, and it plays a progression of chords on its own voices. It is a source: each step it works out the chord's notes, and sends note-offs only for the notes that left and note-ons only for the notes that arrived. A note two chords share keeps its voice, and its envelope does not start again.
 
-- **The lane** holds one entry per step: a chord, or a Rest. An empty step goes on with the entry before it, so four chords in eight steps need only four entries. A Rest plays nothing until the next chord. The step grid and the chord picker are not built yet, so the lane is written in the patch file.
+- **The lane** holds one entry per step: a chord, or a Rest. An empty step goes on with the entry before it, so four chords in eight steps need only four entries. A Rest plays nothing until the next chord. The step grid and the chord picker are not built yet, so a new Chord has an empty lane and is silent; the Chord sequencer in the browser has a progression written.
 - **A chord** is a root and a shape. The root is a note name (C, F#, Bb) or a step of the scale. A name stays where it is when the scale changes; a scale step follows the scale from the next step it plays.
-- **Source**: Phase follows the bar with no cable in **Phase**, and **Division** sets the steps per bar. Clock moves one step per clock. Select plays the step the **Select** input points at. A cable in **Phase** drives the lane in every mode.
+- **Source**: Phase follows the bar when nothing is in the **Phase** input, and **Division** sets the steps per bar. Clock moves one step per clock. Select plays the step the **Select** input points at. A cable in **Phase** drives the lane in every mode.
 - **Gate**: with no cable, it follows play, so stopping the transport releases the chord. With a cable, a rise strikes the chord of the step and a fall releases it.
 - **Inversion** and **Spread** voice every step that has no voicing of its own. Inversion moves the lowest notes up an octave; Spread opens the chord over more octaves. **Octave** moves every chord.
 - **Voices** defaults to 8. With fewer voices than notes, a note is stolen by **Mode**. A stolen note stays silent until the next gate, or until it leaves the chord and comes back.

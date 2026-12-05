@@ -1147,7 +1147,8 @@ fn meters_and_lights_show_labels_and_descriptions() {
     assert_eq!(fired.label, "Fired");
 }
 
-/// The value line of a light's or meter's hover text.
+/// The value line of a light's or meter's hover text. A light whose value
+/// has names says the name; any other level light says its value.
 #[test]
 fn lights_and_meters_say_their_value() {
     let envelope = &loom_modules::env::ENVELOPE;
@@ -1177,6 +1178,17 @@ fn lights_and_meters_say_their_value() {
     );
     // A control has no value line here: its text is the parameter value.
     assert_eq!(display_text(divide, &divide.panel.widgets[0], 0.5, None), "");
+    // A light whose value has names says the name (panels.md, Lights).
+    let chord = &loom_modules::note::CHORD;
+    let gate = chord.panel.widgets.iter().find(|widget| widget.binds("gate")).unwrap();
+    let words: Vec<String> = [-2.0, -1.0, 0.0, 1.0]
+        .into_iter()
+        .map(|value| display_text(chord, gate, value, None))
+        .collect();
+    assert_eq!(
+        words,
+        ["Gate: Lane is empty", "Gate: Waiting for play", "Gate: Off", "Gate: On"]
+    );
 }
 
 /// A choice widget reads its names from the parameter (panels.md,

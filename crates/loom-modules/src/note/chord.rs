@@ -168,7 +168,7 @@ pub static CHORD: ModuleDescriptor = ModuleDescriptor {
             &["", "steps on each clock", "plays the step the select input picks"],
             &["clock", "select"],
         ),
-        whole("division", "Division", "Steps per phase cycle.", 1.0, 64.0, 1.0),
+        whole("division", "Division", "Steps per phase cycle, used in Phase mode or with a phase cable.", 1.0, 64.0, 1.0),
         whole("steps", "Steps", "How many steps the lane plays.", 1.0, 64.0, 4.0),
         whole(
             "octave",
@@ -278,7 +278,7 @@ pub static CHORD: ModuleDescriptor = ModuleDescriptor {
         DataSlotSpec {
             name: "scale",
             label: "Scale notes",
-            description: "The module's own scale, used when Scale is Own, where each cell that is on puts that step of the tuning in, starting with every note on.",
+            description: "The module's own scale, used when Scale is Own, with one cell per step of the tuning and every note on to start.",
             kind: DataKind::Pattern(PatternSpec {
                 lanes: &[LaneKind::Gates],
                 steps: CLASSES,
@@ -314,15 +314,23 @@ struct ChordPlayer {
     /// The pitches Chord sent a note-on for and no note-off since, stolen
     /// ones included.
     held: [Option<f32>; MAX_NOTES],
-    /// The parameters, as set.
+    /// `read`: where the step comes from while `phase` has no cable.
     read: Source,
+    /// `division`: steps per phase cycle.
     division: u32,
+    /// `steps`: how many steps the lane plays.
     steps: u32,
+    /// `octave`: whole periods every chord moves.
     octave: i8,
+    /// `inversion`: the module's inversion, for steps with none of their own.
     inversion: u8,
+    /// `spread`: the module's spread, for steps with none of their own.
     spread: u8,
+    /// `mode`: how notes steal voices (polyphony, rule 20).
     mode: usize,
+    /// `scale`: true for the module's own scale, false for the patch's.
     own: bool,
+    /// `root`: the class the own scale starts on.
     root: u8,
     /// The `gate` display's value.
     light: f32,
@@ -441,7 +449,7 @@ impl ChordPlayer {
             pitches[len] = *pitch;
             len += 1;
         }
-        pitches[..len].sort_by(|a, b| b.total_cmp(a));
+        pitches[..len].sort_unstable_by(|a, b| b.total_cmp(a));
         (pitches, len)
     }
 
@@ -501,7 +509,7 @@ impl Module for ChordPlayer {
         let pattern = io.pattern(Self::CHORDS_DATA);
         let own_bits = self.own.then(|| Self::own_bits(io));
         let level_patched = !io.uses_default(Self::LEVEL_IN);
-        let cabled = io.is_connected(Self::PHASE_IN);
+        let cabled = !io.uses_default(Self::PHASE_IN);
         let [read, division, steps, octave, inversion, spread, mode, root] = [
             Self::READ,
             Self::DIVISION,
@@ -598,7 +606,7 @@ impl Module for ChordPlayer {
         // The light: the lane being empty wins, then waiting for play.
         self.light = if Self::entry_at(pattern, 0, steps_now).is_none() {
             GATE_EMPTY
-        } else if !io.is_connected(Self::GATE_IN) && !transport.playing() {
+        } else if io.uses_default(Self::GATE_IN) && !transport.playing() {
             GATE_WAITING
         } else if self.allocator.voices().iter().any(|voice| voice.gate) {
             1.0

@@ -184,7 +184,7 @@ pub fn resolve(root: Root, shape: Shape, voicing: Voicing, tuning: &Tuning, scal
             pitches.len += 1;
         }
     }
-    pitches.pitches[..pitches.len].sort_by(|a, b| b.total_cmp(a));
+    pitches.pitches[..pitches.len].sort_unstable_by(|a, b| b.total_cmp(a));
     pitches
 }
 
@@ -240,7 +240,7 @@ fn notes_of(root: Root, shape: Shape, tuning: &Tuning, scale: Scale, notes: &mut
 
 /// Sorts `notes` from the lowest, by cents.
 fn sort_up(notes: &mut [Note], tuning: &Tuning) {
-    notes.sort_by(|a, b| a.cents(tuning).total_cmp(&b.cents(tuning)));
+    notes.sort_unstable_by(|a, b| a.cents(tuning).total_cmp(&b.cents(tuning)));
 }
 
 /// Moves `note` by whole periods into −0.5 to 0.5 of pitch, compared in

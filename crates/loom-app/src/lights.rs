@@ -244,7 +244,12 @@ impl Tracker {
             } else {
                 reading
             };
-            let brightness = entry.range.is_none() && entry.readout.is_none();
+            // A light that names its values is still drawn at its brightness,
+            // so reduced motion steps it as any other light.
+            let brightness = entry.readout.is_none()
+                && entry
+                    .range
+                    .is_none_or(|range| matches!(range.format, DisplayFormat::Choices(_)));
             let mut value = match entry.source.kind() {
                 DisplayKind::Trigger if entry.reduced => kept.lit.brightness(reading, now),
                 DisplayKind::Trigger => kept.fade.brightness(reading, now),

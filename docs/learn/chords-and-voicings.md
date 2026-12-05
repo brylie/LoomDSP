@@ -41,6 +41,8 @@ A synth has a fixed number of voices. A seventh chord into three voices has one 
 
 A stolen note sounds again at the next gate, or when it leaves the chord and comes back. It does not come back on its own when a voice is free. If it did, a note the player never struck again would start in the middle of a step, and it would sound like a mistake.
 
+With one voice in Legato, the voice goes back to a held note when the sounding one leaves, as a mono keyboard does.
+
 ## Rest and an empty step
 
 A chord lane has two ways to say nothing new. A Rest plays nothing until the next chord, and empty steps after it stay silent. An empty step after a chord goes on with that chord.
@@ -52,4 +54,4 @@ So four chords in eight steps need only four entries, as on a chord chart: write
 - E. Aldwell, C. Schachter, A. Cadwallader, *Harmony and Voice Leading*, 5th edition, Cengage, 2019. Triad and seventh-chord qualities, inversion, close and open position, and keeping common tones.
 - S. Kostka, D. Payne, B. Almén, *Tonal Harmony*, 8th edition, McGraw-Hill, 2018. Chapter 3, "Introduction to Triads and Seventh Chords": inversions and chord symbols.
 
-The spread formula, the snap to the nearest note in a tuning without 12 notes, and the fold into the pitch range are LoomDSP's own; the [spec](../design/p2-modules.md#resolving-a-chord) gives them.
+The spread formula, the snap to the nearest note in a tuning without 12 notes, the count from the scale note below a root that is not in the scale, the fold into the pitch range, and the merge of notes that land on one pitch are LoomDSP's own; the [spec](../design/p2-modules.md#resolving-a-chord) gives them.

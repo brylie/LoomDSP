@@ -13,7 +13,7 @@ Each entry is one **capability**: a piece of theory that code can compute, check
 
 - **IDs** look like `TH-CHORD-03` (TH for "theory"). They are stable, like module type IDs: if an entry is dropped, mark it **Withdrawn** instead of reusing the ID.
 - **Used by** names the module types (`MT-`), use cases (`UC`), or requirements (`FR-`) that would call it. "None yet" means the theory is listed for later.
-- **Status** is **Built** (with the crate that holds it), **Planned (batch G)** (being built for M3's scale, quantiser, sequencer, and Chord), or **Idea** (named, not designed, nothing promised).
+- **Status** is **Built** (with the crate that holds it), **Planned (batch G)** (being built for M3's scale, quantiser, sequencer, and Chord), **Planned** (promised, with no batch yet), or **Idea** (named, not designed, nothing promised).
 - **Source** is the kind of work the entry rests on: a **textbook** (harmony, counterpoint, tuning, or set theory texts), a **paper**, or a **standard** (such as the MIDI Tuning Standard). A pull request that builds an entry cites the specific work it used.
 - Entries hold no design. Its specification is written when an entry is built.
 
