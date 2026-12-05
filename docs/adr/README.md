@@ -91,7 +91,7 @@ Some older ADRs use `Refines` where a sentence stopped holding, such as ADR-0041
 | [0039](0039-editor-keeps-the-hierarchy-as-an-overlay.md) | The editor keeps the sub-patch hierarchy as an overlay on the flat graph | Accepted |
 | [0040](0040-stack-copies-and-mode-modules-are-implied.md) | Stack copies and the modules a mode adds are implied by the flattener | Accepted |
 | [0041](0041-own-ui-layer.md) | Our own UI layer on winit, wgpu, and AccessKit | Accepted |
-| [0042](0042-unpatched-phase-inputs-are-wired-for-the-player.md) | Unpatched phase inputs are wired for the player (a sentence of Prior art superseded by ADR-0066) | Accepted |
+| [0042](0042-unpatched-phase-inputs-are-wired-for-the-player.md) | Unpatched phase inputs are wired for the player (a sentence of Prior art superseded by ADR-0066; a sentence of the Decision superseded by ADR-0071) | Accepted |
 | [0043](0043-unpatched-means-normalled.md) | Unpatched means normalled | Accepted |
 | [0044](0044-swap-fades-are-transient-at-every-copy.md) | Swap fades are transient at every copy | Accepted |
 | [0045](0045-a-seeded-value-of-a-voice-is-the-same-on-both-sides.md) | A seeded value that belongs to a voice is the same on both of its sides | Accepted |
@@ -120,3 +120,4 @@ Some older ADRs use `Refines` where a sentence stopped holding, such as ADR-0041
 | [0068](0068-gate-inputs-switch-with-hysteresis.md) | Gate inputs switch with hysteresis | Accepted |
 | [0069](0069-a-buffer-reader-owns-its-audio.md) | A buffer reader owns its audio | Accepted |
 | [0070](0070-a-module-can-widen-by-its-audio.md) | A module can widen by its audio | Accepted |
+| [0071](0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md) | Phase modulation in cycles, added after the phase is chosen | Accepted |
