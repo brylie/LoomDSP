@@ -65,7 +65,7 @@ A subtler rule is **which free voice to take** when there is one. Taking the voi
 
 ## Why a stolen note is one sample late
 
-A voice's gate is high while its note is held. An envelope restarts on a **rising edge**: a sample above 0.5 after one at or below it ([triggers and gates](triggers-and-gates.md)). When a voice is stolen, its gate is already high. If the new note simply set the pitch, the envelope would never notice, and the new note would start mid-decay at the old note's level.
+A voice's gate is high while its note is held. An envelope restarts on a **rising edge**: a sample where the gate goes high after a low one ([triggers and gates](triggers-and-gates.md)). When a voice is stolen, its gate is already high. If the new note simply set the pitch, the envelope would never notice, and the new note would start mid-decay at the old note's level.
 
 So the stolen voice's gate goes low for exactly one sample, then high again. That sample cannot be in the past: the engine has already written it. It has to be the note's own frame, and the note sounds from the next one. One sample at 48 kHz is 21 microseconds, far below anything a player can hear, and it is the same at every block size, which is what matters ([block-size invariance](block-size-invariance.md)). A note that lands on a free voice has no such delay.
 

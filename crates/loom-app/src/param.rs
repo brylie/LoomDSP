@@ -52,6 +52,11 @@ const MAX_DIGITS: usize = 6;
 /// on a span under 0.1 shows 4 decimals; otherwise the value's size picks
 /// them, as it always has (control-ranges.md, Showing the value).
 pub fn format(spec: &ParamSpec, value: f32) -> String {
+    // A value with a centre reads in its words, "Dark 40%" (delay-effect.md,
+    // rule 18). The value field still holds the number, so typing edits it.
+    if spec.options.centred.is_some() {
+        return spec.value_text(value);
+    }
     // A frequency has one format wherever it shows, a knob's or a face's
     // (module-faces.md, rule 8; G8, G17).
     if spec.unit == "Hz" && spec.options.choices.is_empty() {

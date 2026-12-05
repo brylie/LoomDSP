@@ -104,6 +104,31 @@ impl DelayLine {
         }
     }
 
+    /// The longest delay a read can take, in samples.
+    #[inline]
+    pub fn max_samples(&self) -> usize {
+        self.max_samples
+    }
+
+    /// Reads `raw_samples` behind the next write, clamped to
+    /// `[2.0, max_samples]`, with no write. For a loop that reads before it
+    /// writes: the newest sample a 4-point read may use is then 1 sample old,
+    /// so the shortest delay is 2 ([`Allpass`] uses the same floor). A whole
+    /// number of samples reads that sample exactly.
+    #[inline]
+    pub fn read(&self, raw_samples: f64) -> f32 {
+        self.read_catmull_rom(self.clamp_delay(raw_samples, 2.0))
+    }
+
+    /// Writes `input` as the newest sample and advances. `input` must be
+    /// finite, or a bad sample comes out again one delay time later.
+    #[inline]
+    pub fn write(&mut self, input: f32) {
+        debug_assert!(input.is_finite(), "input {input}");
+        self.samples[self.write] = input;
+        self.advance();
+    }
+
     /// One sample: writes `input` at age 0, reads at `raw_samples` clamped to
     /// `[1.0, max_samples]`, and advances. `input` must be finite, or a bad
     /// sample comes out again one delay time later.

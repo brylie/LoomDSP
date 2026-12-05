@@ -1,7 +1,7 @@
 //! Random and stepped sources (FR-LIB-01).
 
 use crate::math::{DEFAULT_RANGE, WIDE_RANGES};
-use loom_core::signal::{EdgeDetector, gate_is_high};
+use loom_core::signal::EdgeDetector;
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
     PortSpec, ProcessContext, SignalType, Widget,
@@ -659,7 +659,7 @@ impl Module for Chance {
                 if lane.edge.rising(input) {
                     let chance = chances[n].at_or(i, self.chances[n]);
                     lane.route = if lane.rng.draw() < chance { Route::A } else { Route::B };
-                } else if !gate_is_high(input) {
+                } else if !lane.edge.is_high() {
                     lane.route = Route::Off;
                 }
                 a[n][i] = if lane.route == Route::A { input } else { 0.0 };
@@ -776,7 +776,7 @@ impl Module for SampleHold {
             let track = mode_mod.map_or(i, self.track, |v| v >= 0.5);
             // The detector sees every frame, so a mode change is no event.
             let rising = self.edge.rising(trigger[i]);
-            let take = if track { gate_is_high(trigger[i]) } else { rising };
+            let take = if track { self.edge.is_high() } else { rising };
             if take && input[i].is_finite() {
                 self.held = input[i];
             }

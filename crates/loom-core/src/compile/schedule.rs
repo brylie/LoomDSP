@@ -34,7 +34,8 @@ pub(crate) struct ModuleOp {
 pub(crate) enum DownmixKind {
     /// `(left + right) / 2`, for audio, modulation, and pitch.
     Mean,
-    /// `max(left, right)`, for gates: high when either side is high.
+    /// `max(left, right)`, for gates: high when either side is high, and a
+    /// gate open on one side keeps its full level, 1.0 and not the mean's 0.5.
     Max,
     /// The mean the shorter way round the circle, for phases.
     Phase,

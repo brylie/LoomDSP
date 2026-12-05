@@ -1468,7 +1468,7 @@ impl App {
             .session
             .lights
             .iter()
-            .filter(|((_, _, read), _)| *read == 0)
+            .filter(|((_, widget, read), _)| *read == 0 && *widget != lights::TEXTS)
             .map(|(&(module, widget, _), &level)| ((module, widget), (level, 0.0, None)))
             .collect();
         let tiles = self.display_tiles();
@@ -1517,6 +1517,7 @@ impl App {
             &self.session.controller,
             &self.session.hierarchy,
             &shown,
+            &scene::text_values(&self.session.lights),
             &self.session.clip_holds,
             dragging,
             reduced.then_some(&self.session.face_ranges),

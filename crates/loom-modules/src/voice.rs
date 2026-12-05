@@ -4,7 +4,7 @@
 mod tests;
 
 use crate::rand::{VOICE_SPREAD_STREAM, seed_from, seed_param, stream};
-use loom_core::signal::hold_finite;
+use loom_core::signal::{GateReader, hold_finite};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
     ParamOptions, ParamRange, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
@@ -118,20 +118,35 @@ pub static MERGE: ModuleDescriptor = ModuleDescriptor {
             channels: Channels::PerChannel,
         },
     ],
-    params: &[ParamSpec {
-        name: "mode",
-        label: "Mode",
-        description: "Sum or average all voices, or select the last, lowest, or highest playing voice.",
-        min: 0.0,
-        max: 4.0,
-        default: 0.0,
-        unit: "",
-        options: ParamOptions::DEFAULT,
-    }
-    .integer()
-    .choices(&["Sum", "Average", "Last", "Lowest", "Highest"])],
+    params: &[
+        ParamSpec {
+            name: "mode",
+            label: "Mode",
+            description: "Sum or average all voices, or select the last, lowest, or highest playing voice.",
+            min: 0.0,
+            max: 4.0,
+            default: 0.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .integer()
+        .choices(&["Sum", "Average", "Last", "Lowest", "Highest"]),
+        ParamSpec {
+            name: "handoff",
+            label: "Gate hand-off",
+            description: "When the selected voice changes between held voices: keep the gate high, or drop it for one sample so an envelope starts again.",
+            min: 0.0,
+            max: 1.0,
+            default: 0.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .integer()
+        .choices(&["Legato", "Retrigger"])
+        .shown_when("mode", &[2, 3, 4]),
+    ],
     role: ModuleRole::Dsp(|_| Box::new(Merge::default())),
-    panel: Panel::new(6, 2, &[Widget::select(0, 0, "mode")]),
+    panel: Panel::new(6, 4, &[Widget::select(0, 0, "mode"), Widget::select(0, 2, "handoff")]),
     displays: &[],
     data: &[],
     roles: &[],
@@ -140,12 +155,20 @@ pub static MERGE: ModuleDescriptor = ModuleDescriptor {
 /// Gate history and the selection held between edges.
 #[derive(Clone, Default)]
 struct Merge {
-    high: [bool; 16],
+    /// Each input voice's gate, read with the gate thresholds (ADR-0068).
+    gates: [GateReader; 16],
     order: [u64; 16],
     clock: u64,
     selected: usize,
     mode: usize,
     previous_mode: Option<usize>,
+    /// The `handoff` choice as last set: 0 Legato, 1 Retrigger.
+    handoff: usize,
+    /// In Retrigger and a selection mode, the voice chosen on the frame
+    /// before and whether its gate was high then. `None` until a frame in
+    /// those settings establishes it: after a reset, from Sum or Average,
+    /// and in Legato (polyphony.md, Retrigger on a voice hand-off).
+    previous_choice: Option<(usize, bool)>,
 }
 
 impl Merge {
@@ -154,6 +177,7 @@ impl Merge {
     const OUT: usize = MERGE.output_index("out").unwrap();
     const GATE_OUT: usize = MERGE.output_index("gate").unwrap();
     const MODE: usize = MERGE.param_index("mode").unwrap();
+    const HANDOFF: usize = MERGE.param_index("handoff").unwrap();
 
     /// True when `candidate` should replace `previous` in Lowest (mode 3) or
     /// Highest (mode 4). A non-finite value never wins over a finite one
@@ -185,22 +209,24 @@ impl Module for Merge {
         let voices = io.input_width(Self::IN).voices;
         let sides = io.output_width(Self::OUT).sides;
         let mode = io.param(Self::MODE);
+        let handoff = io.param(Self::HANDOFF);
         let selected_removed = self.selected >= voices;
         self.selected = self.selected.min(voices - 1);
         // Removed voices have no gate history if the bundle later grows again.
-        self.high[voices..].fill(false);
+        self.gates[voices..].fill(GateReader::new());
         self.order[voices..].fill(0);
         for frame in 0..io.frames() {
             let mode = mode.map_or(frame, self.mode, |value| value.round().clamp(0.0, 4.0) as usize);
+            let retrigger = handoff.map_or(frame, self.handoff, |value| value.round().clamp(0.0, 1.0) as usize) == 1;
             let mut edge = (frame == 0 && selected_removed) || self.previous_mode != Some(mode);
             self.previous_mode = Some(mode);
             // Simultaneous rises share an age, so ties retain the lowest index.
             self.clock = self.clock.wrapping_add(1);
             for voice in 0..voices {
-                let high = Self::gate(io, voice, frame) > 0.5;
-                if high != self.high[voice] {
+                let was_high = self.gates[voice].is_high();
+                let high = self.gates[voice].read(Self::gate(io, voice, frame));
+                if high != was_high {
                     edge = true;
-                    self.high[voice] = high;
                     if high {
                         self.order[voice] = self.clock;
                     }
@@ -209,7 +235,7 @@ impl Module for Merge {
             if edge && mode >= 2 {
                 let mut picked = None;
                 for voice in 0..voices {
-                    if !self.high[voice] {
+                    if !self.gates[voice].is_high() {
                         continue;
                     }
                     let wins = picked.is_none_or(|previous| match mode {
@@ -236,9 +262,20 @@ impl Module for Merge {
                 };
                 io.voice_output(Self::OUT, 0, side)[frame] = value;
             }
-            // The selection above is already made for this frame, so a hand-off
-            // between held voices has no low sample.
-            let gate = if mode <= 1 {
+            // The selection above is already made for this frame, so in
+            // Legato a hand-off between held voices has no low sample. In
+            // Retrigger, a move from a voice that was high on the frame before
+            // to another high voice writes exactly 0 for this one frame, while
+            // `out` already carries the new voice.
+            let choice = (mode >= 2 && retrigger).then(|| (self.selected, self.gates[self.selected].is_high()));
+            let handed_off = matches!(
+                (self.previous_choice, choice),
+                (Some((before, true)), Some((now, true))) if before != now
+            );
+            self.previous_choice = choice;
+            let gate = if handed_off {
+                0.0
+            } else if mode <= 1 {
                 (1..voices).fold(Self::gate(io, 0, frame), |high, voice| {
                     high.max(Self::gate(io, voice, frame))
                 })
@@ -254,12 +291,15 @@ impl Module for Merge {
     fn set_param(&mut self, index: usize, value: f32) {
         if index == Self::MODE {
             self.mode = value.round().clamp(0.0, 4.0) as usize;
+        } else if index == Self::HANDOFF {
+            self.handoff = value.round().clamp(0.0, 1.0) as usize;
         }
     }
 
     fn reset(&mut self) {
         *self = Self {
             mode: self.mode,
+            handoff: self.handoff,
             ..Self::default()
         };
     }
@@ -849,8 +889,9 @@ struct Values {
 #[derive(Clone)]
 struct Assign {
     allocator: loom_dsp::voice::Allocator,
-    /// Whether each input voice's gate was high on the last frame.
-    high: [bool; loom_dsp::voice::MAX_VOICES],
+    /// Each input voice's gate, read with the gate thresholds (ADR-0068):
+    /// whether it was high on the last frame.
+    gates: [GateReader; loom_dsp::voice::MAX_VOICES],
     /// Each input voice's latest finite values, held after its note-off.
     last: [Values; loom_dsp::voice::MAX_VOICES],
     mode: usize,
@@ -861,7 +902,7 @@ impl Default for Assign {
     fn default() -> Self {
         Self {
             allocator: loom_dsp::voice::Allocator::default(),
-            high: [false; loom_dsp::voice::MAX_VOICES],
+            gates: [GateReader::new(); loom_dsp::voice::MAX_VOICES],
             last: [Self::DEFAULTS; loom_dsp::voice::MAX_VOICES],
             mode: ASSIGN.params[Self::MODE].default as usize,
             unison: ASSIGN.params[Self::UNISON].default as usize,
@@ -968,16 +1009,17 @@ impl Module for Assign {
             if frame == 0 {
                 // Input voices a narrower cable dropped release their notes.
                 for voice in inputs..MAX_VOICES {
-                    falls[voice] = std::mem::take(&mut self.high[voice]);
+                    falls[voice] = self.gates[voice].is_high();
+                    self.gates[voice].reset();
                 }
             }
             for voice in 0..inputs {
                 let gate =
                     io.voice_input(Self::GATE_IN, voice, 0)[frame].max(io.voice_input(Self::GATE_IN, voice, 1)[frame]);
-                let high = loom_core::signal::gate_is_high(gate);
-                rises[voice] = high && !self.high[voice];
-                falls[voice] = !high && self.high[voice];
-                self.high[voice] = high;
+                let was_high = self.gates[voice].is_high();
+                let high = self.gates[voice].read(gate);
+                rises[voice] = high && !was_high;
+                falls[voice] = !high && was_high;
                 let values = &mut self.last[voice];
                 for (port, value) in [
                     (Self::PITCH_IN, &mut values.pitch),
@@ -999,7 +1041,7 @@ impl Module for Assign {
                 self.allocator.note_on(self.note(voice));
             }
             // A stolen note's voice is no longer held, so this changes nothing there.
-            for voice in (0..inputs).filter(|&v| self.high[v]) {
+            for voice in (0..inputs).filter(|&v| self.gates[v].is_high()) {
                 self.allocator.update_note(self.note(voice));
             }
             for (voice, state) in self.allocator.voices().iter().enumerate() {
@@ -1023,7 +1065,7 @@ impl Module for Assign {
 
     fn reset(&mut self) {
         self.allocator.reset();
-        self.high = [false; loom_dsp::voice::MAX_VOICES];
+        self.gates = [GateReader::new(); loom_dsp::voice::MAX_VOICES];
         self.last = [Self::DEFAULTS; loom_dsp::voice::MAX_VOICES];
     }
 

@@ -30,6 +30,8 @@ The engine could look at the samples and ask "are left and right the same?". Tha
 
 The patch itself already holds the answer. If a stereo source feeds a filter, the filter's output is stereo, whatever the samples are. So the engine works out every cable's width once, on the control thread, when the patch changes. Then the audio thread just runs the plan.
 
+A recording is the one source whose width is in its data. A Buffer Reader that holds a stereo loop is stereo, and the patch writes down how many channels the loop has. So the width is known before the audio has loaded, or when the file is missing, and opening a patch never changes it. Only loading or clearing the audio does ([ADR-0070](../adr/0070-a-module-can-widen-by-its-audio.md)).
+
 ## Why most modules run as copies
 
 A filter does not care about stereo. Filtering the left side and filtering the right side are two separate jobs that happen to use the same knob settings. So the engine runs two copies of the filter, one per side, each with its own memory of past samples. The module's code is the same mono code it always was.
@@ -74,15 +76,15 @@ This is not a bug in the downmix. It is what happens when any stereo signal with
 
 The mean is right for a level: audio, an LFO, an envelope. Pitch works too, because the mean of two pitches is the pitch halfway between them. Two other signal types break it.
 
-**Gates.** A gate is high above 0.5. Take a gate that is open on the left side only:
+**Gates.** A gate input goes high above 0.2 ([triggers and gates](triggers-and-gates.md)). Take a gate that is open on the left side only:
 
 | Left | Right | Mean | Maximum |
 |---|---|---|---|
-| 1.0 | 0.0 | 0.5 (reads low) | 1.0 (high) |
+| 1.0 | 0.0 | 0.5 (high, at half level) | 1.0 (high) |
 | 1.0 | 1.0 | 1.0 | 1.0 |
 | 0.0 | 0.0 | 0.0 | 0.0 |
 
-The mean lands exactly on the threshold, and 0.5 is not above 0.5, so the gate is lost. The maximum keeps the gate open when either side is open, which is what a player expects. So a gate input downmixes with the maximum. It works for triggers too: a trigger on either side comes through.
+The mean still reads as high, but at half the gate's level. A module that passes the gate on, or uses it as a level, such as a gate into an amplifier, gets half of what was sent. The maximum keeps the gate open when either side is open, at its full level, which is what a player expects. So a gate input downmixes with the maximum. It works for triggers too: a trigger on either side comes through.
 
 **Phases.** A phase runs from 0 up to 1 and then wraps, so 0.9 and 0.1 are close together on the circle, 0.2 apart across the wrap:
 

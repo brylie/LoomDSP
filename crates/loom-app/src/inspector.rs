@@ -1013,7 +1013,7 @@ impl App {
                         None => format!(
                             "Not used while {} is {}",
                             mode.label,
-                            if value > 0.5 { "on" } else { "off" }
+                            if value >= 0.5 { "on" } else { "off" }
                         ),
                     },
                     None => "Not used in this mode".to_string(),

@@ -47,8 +47,9 @@ During the control ranges discussion ([#122](https://github.com/brylie/LoomDSP/i
 | Modulation | -1 to 1 | Unipolar sources (envelopes) declare 0 to 1. |
 | Pitch | -0.5 to 0.5 | Ten octaves around middle C, about 8 Hz to 8.4 kHz. ADR-0007 gives the scale; this span is agreed in [#144](https://github.com/brylie/LoomDSP/issues/144). |
 | Phase | 0 to 1 | Inputs wrap any value (FR-SIG-04). |
-| Gate | 0 to 1 | High above 0.5. |
+| Gate | 0 to 1 | An input goes high above 0.2 and low again below 0.1 ([ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md)). |
 
+- **On and off parameters are not gates.** A switch parameter is on at 0.5 and above, whatever moves it, a knob or a modulation assignment, with one midpoint and no hysteresis. *Why:* the two gate thresholds are about voltages on a cable; a parameter's midpoint is where its switch flips. To drive a switch from a cable with the gate rule, patch the cable to a gate input ([ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md)).
 - A port that differs writes `PortRange::Span(min, max)`. Examples: an envelope output, `Span(0.0, 1.0)`; a future module with a 0 to 5 output, `Span(0.0, 5.0)`.
 - On an output, the range says what the port usually sends. On an input, it says what the input is designed for (its expected range).
 - Port hover text and the inspector show the nominal range next to the description, for example "Usually 0 to 1."
@@ -114,8 +115,8 @@ pub type RangeFn = fn(
 
 | Input type | Warning when | Text (draft) |
 |---|---|---|
-| Gate | received max ≤ 0.5 | "Probably never goes high: receives about 0 to 0.3." |
-| Gate | received min > 0.5 | "Always high: receives about 0.8 to 1." |
+| Gate | received max ≤ 0.2 | "Probably never goes high: receives about 0 to 0.15." |
+| Gate | received min ≥ 0.1 | "Never goes low once high: receives about 0.3 to 1." |
 | Pitch, Audio, Modulation | received span is more than 4 times the expected span, or the two do not overlap | "Receives up to 0 to 10. Expects -0.5 to 0.5. That is 100 octaves of pitch." |
 | Phase | never | Phase inputs wrap any value. |
 

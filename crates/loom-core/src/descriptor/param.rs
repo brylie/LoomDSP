@@ -120,6 +120,24 @@ pub struct ParamOptions {
     /// [`ParamSpec::as_share`], on a surface control with a narrower range
     /// (panels.md, Values on the front panel).
     pub percent: bool,
+    /// Words for a value with a centre at 0, such as Tone's "Dark", "Flat",
+    /// and "Thin", or `None`. Set with [`ParamSpec::centred`].
+    pub centred: Option<&'static Centred>,
+}
+
+/// The words for a parameter whose range runs from a negative end through
+/// 0 to a positive end, each side meaning something of its own. A value
+/// reads as the word for its side and the share of the way to that end,
+/// "Dark 40%", and 0 reads as the centre's word, "Flat"
+/// (delay-effect.md, rule 18).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Centred {
+    /// The word below 0, such as "Dark".
+    pub below: &'static str,
+    /// The word at 0, such as "Flat".
+    pub centre: &'static str,
+    /// The word above 0, such as "Thin".
+    pub above: &'static str,
 }
 
 /// A condition on one choice parameter of the same module (ADR-0030).
@@ -197,6 +215,7 @@ impl ParamOptions {
         unplugged: None,
         key_step: None,
         percent: false,
+        centred: None,
         transient: false,
     };
 }
@@ -307,6 +326,9 @@ impl ParamSpec {
         }
         let bad = NotANumber;
         let text = text.trim().replace(',', ".").to_lowercase();
+        if let Some(centred) = self.options.centred {
+            return self.read_centred(centred, &text).ok_or(bad);
+        }
         let unit = self.unit.to_lowercase();
         let number = match text.strip_suffix(unit.as_str()) {
             Some(rest) if !unit.is_empty() => rest.trim_end(),
@@ -330,10 +352,56 @@ impl ParamSpec {
         if value.is_finite() { Ok(value) } else { Err(bad) }
     }
 
+    /// A typed value of a centred parameter: a plain number, the centre's
+    /// word, or a side's word with a share of the way to its end, such as
+    /// "dark 40%" or "thin 40". `text` is trimmed and in lower case.
+    fn read_centred(&self, centred: &Centred, text: &str) -> Option<f32> {
+        if text == centred.centre.to_lowercase() {
+            return Some(0.0);
+        }
+        let share = |rest: &str| -> Option<f32> {
+            let rest = rest.trim();
+            let digits = rest.strip_suffix('%').unwrap_or(rest).trim_end();
+            digits
+                .parse::<f32>()
+                .ok()
+                .filter(|share| share.is_finite())
+                .map(|share| share / 100.0)
+        };
+        let value = if let Some(rest) = text.strip_prefix(centred.below.to_lowercase().as_str()) {
+            -share(rest)? * self.min.abs()
+        } else if let Some(rest) = text.strip_prefix(centred.above.to_lowercase().as_str()) {
+            share(rest)? * self.max.abs()
+        } else {
+            text.parse::<f32>().ok()?
+        };
+        value.is_finite().then_some(value)
+    }
+
+    /// A centred parameter's value in words: "Dark 40%", "Flat", or
+    /// "Thin 40%", the share of the way from 0 to that side's end, in
+    /// whole percents. Only exactly 0 reads as the centre: any other value
+    /// reads at least 1%, because it is not the centre, and the module
+    /// treats it as a turn (delay-effect.md, rule 18).
+    fn centred_text(&self, centred: &Centred, value: f32) -> String {
+        let (word, end) = if value < 0.0 {
+            (centred.below, self.min)
+        } else {
+            (centred.above, self.max)
+        };
+        if value == 0.0 || end == 0.0 {
+            return centred.centre.to_string();
+        }
+        let share = (f64::from(value) / f64::from(end) * 100.0).round().max(1.0);
+        format!("{word} {share}%")
+    }
+
     /// A value of this parameter with its unit, such as "1000 Hz", for help
     /// text. The in-app help and the generated pages share it.
     pub fn value_text(&self, value: f32) -> String {
-        if self.options.percent {
+        if let Some(centred) = self.options.centred {
+            self.centred_text(centred, value)
+        } else if self.options.percent {
             let share = f64::from(value - self.min) / f64::from(self.max - self.min) * 100.0;
             // Adding zero turns -0.0 into 0.0, so it never reads "-0%".
             format!("{}%", share.round() + 0.0)
@@ -354,6 +422,8 @@ impl ParamSpec {
         let mut text = if self.options.choices.is_empty() {
             let lowest = if matches!(self.options.mapping, ParamMapping::Decibels { .. }) {
                 "−∞".to_string()
+            } else if self.options.centred.is_some() {
+                self.value_text(self.min)
             } else {
                 number_text(self.min)
             };
@@ -386,6 +456,14 @@ impl ParamSpec {
             Some(name) => (*name).to_string(),
             None => self.value_text(self.default),
         }
+    }
+
+    /// Reads the parameter in words around a centre at 0, such as "Dark 40%",
+    /// "Flat", and "Thin 40%" ([`Centred`]). The registry refuses it on a
+    /// parameter whose range does not run from below 0 to above it.
+    pub const fn centred(mut self, words: &'static Centred) -> Self {
+        self.options.centred = Some(words);
+        self
     }
 
     /// Marks the parameter as a whole number.
@@ -609,13 +687,29 @@ impl ParamSpec {
     }
 
     /// Checks the choice names: only on a whole-number parameter, one per
-    /// value, and none empty. The registry runs this check.
+    /// value, and none empty. Checks centred words too: only on a range from
+    /// below 0 to above it, with no names, and no word empty. The registry
+    /// runs this check.
     pub fn check_choices(&self) -> Result<(), String> {
+        let problem = |text: &str| Err(format!("parameter `{}`: {text}", self.name));
+        if let Some(centred) = self.options.centred {
+            if !(self.min < 0.0 && self.max > 0.0) {
+                return problem("centred words need a range from below 0 to above it");
+            }
+            if !self.options.choices.is_empty() {
+                return problem("a parameter has choice names or centred words, not both");
+            }
+            if [centred.below, centred.centre, centred.above]
+                .iter()
+                .any(|word| is_blank(word))
+            {
+                return problem("a centred word is empty");
+            }
+        }
         let names = self.options.choices;
         if names.is_empty() {
             return Ok(());
         }
-        let problem = |text: &str| Err(format!("parameter `{}`: {text}", self.name));
         if !self.options.integer {
             return problem("choice names need a whole-number parameter");
         }

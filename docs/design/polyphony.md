@@ -38,7 +38,7 @@ What the player sees.
 | Patches an LFO (mono) into the filter cutoff of a polyphonic chain | Every voice gets the same LFO. Nothing to set. |
 | Patches Voice spread after the bundle into the oscillator's detune | Each voice gets its own offset from the one knob. |
 | Cables a polyphonic chain straight into Audio Out | The voices are summed. A Voice merge gives other choices: average, last, lowest, highest. |
-| Patches the pitch bundle into a Voice merge set to Lowest, and the gate bundle into its `gate` | One pitch from a chord: the lowest held key. When that key is released, the next lowest held key takes over. When every key is up, the pitch stays on the last note, so a release after it does not jump. Voice merge's `gate` output goes to the bass envelope: it is high while the chosen key is held, stays high when the next lowest key takes over, and falls when every key is up. So the bass plays legato, as Note input does at one voice. |
+| Patches the pitch bundle into a Voice merge set to Lowest, and the gate bundle into its `gate` | One pitch from a chord: the lowest held key. When that key is released, the next lowest held key takes over. When every key is up, the pitch stays on the last note, so a release after it does not jump. Voice merge's `gate` output goes to the bass envelope: it is high while the chosen key is held, stays high when the next lowest key takes over, and falls when every key is up. So the bass plays legato, as Note input does at one voice. With **Gate hand-off** set to Retrigger, the gate drops for one sample when the next key takes over, so the bass envelope starts again. |
 | Patches a mono sequencer's pitch and gate into a Voice assigner at 8 voices | Each new step takes its own voice, so the release tails of earlier steps keep ringing under the new one. |
 | Sets **Unison** to 2 on a Voice assigner and patches Voice spread after it to detune | Each key takes two voices, detuned from each other. |
 | Sets Voices from 8 to 4 while playing | Voices 1 to 4 keep sounding. Notes on voices 5 to 8 stop at the swap. |
@@ -235,16 +235,16 @@ The [rules for M2 modules](p2-modules.md#rules-for-all-modules-here) apply.
 |---|---|
 | Inputs | `in` (any type, `Channels::Voices`), `gate` (gate, `Channels::Voices`, default 1): which voices are playing, for the Last, Lowest, and Highest modes. |
 | Outputs | `out` (one voice; stereo if `in` is stereo), `gate` (gate, one voice; stereo with two equal sides when `in` is stereo): whether the voice `out` follows is playing; in Sum and Average, whether any voice is. Its description: "High while the voice Out follows is playing. In Sum and Average, while any voice plays." |
-| Parameters | `mode`: Sum (default), Average, Last, Lowest, Highest |
-| Panel | A select list for `mode`. |
+| Parameters | `mode`: Sum (default), Average, Last, Lowest, Highest. `handoff`, labelled **Gate hand-off**: Legato (default), Retrigger; shown in Last, Lowest, and Highest. |
+| Panel | A select list for `mode`, and below it a select list for `handoff` (6 by 4). |
 
 - **Sum** adds the voices. **Average** divides the sum by the voice count. *Why both:* a sum is right for audio, and an average is right for a modulation signal that should stay in range.
 - **Last**, **Lowest**, and **Highest** pass one voice through: the voice whose gate rose most recently, or the playing voice with the lowest or highest `in` value. With `gate` unconnected its default of 1 makes every voice count as playing, and Last passes voice 1 until a gate edge arrives. The chosen voice changes only on a gate edge, so the output does not jump between voices while they sustain. *Why `in` and not pitch:* the module does not know what `in` is; the player patches the pitch bundle to get the lowest note.
 - A one-voice `in` passes through unchanged in every mode.
 - **The `gate` output** lets a patch play the voice `out` follows, with its own envelope ([#793](https://github.com/brylie/LoomDSP/issues/793)):
-  - In **Last**, **Lowest**, and **Highest** it carries the `gate` input of the chosen voice. When the choice moves from one held voice to another (the lowest key is released while others are held), it stays high and does not retrigger. When every voice is low, it is low, and `out` keeps the last choice, as above. *Why legato:* this is what Note input does at one voice in its default mode, so a bass line taken from a chord plays like one played on a mono keyboard.
+  - In **Last**, **Lowest**, and **Highest** it carries the `gate` input of the chosen voice. When the choice moves from one held voice to another (the lowest key is released while others are held), it stays high and does not retrigger, unless **Gate hand-off** is Retrigger (below). When every voice is low, it is low, and `out` keeps the last choice, as above. *Why legato:* this is what Note input does at one voice in its default mode, so a bass line taken from a chord plays like one played on a mono keyboard.
   - In **Sum** and **Average** it is the largest `gate` value among the voices, so it is high while any voice plays. *Why:* no single voice is chosen, and "any voice playing" is what a gate after a sum means.
-  - With the `gate` input unconnected, every voice reads its normal of 1, so the output is 1 in every mode.
+  - With the `gate` input unconnected, every voice reads its normal of 1, so the output is 1 in every mode, except for the one low frame of a Retrigger hand-off (a mode change, or a count edit that removes the chosen voice).
   - A one-voice bundle passes its gate through.
   - The value is passed as it arrives, not turned into 0 or 1: the module does not judge a gate, as it does not judge `in`. A stereo voice's two gate sides combine by maximum, as for the selection.
 - **A value that is not a number, or is infinite,** never wins Lowest or Highest over a finite one ([#794](https://github.com/brylie/LoomDSP/issues/794)). A playing voice whose `in` is NaN or infinite (on either side, for a stereo voice) ranks below every playing voice with a finite value, wherever it sits in the bundle. When every playing voice is non-finite, the tie rule below picks the lowest voice index, and its value passes through unchanged, because cables are never cleaned ([ADR-0007](../adr/0007-polymorphic-signal-model.md)); if it reaches Audio Out, the engine's output stage turns it into 0. Sum, Average, and Last do not compare values, so they do not change. *Why:* one broken voice should not hold the choice while other voices carry real notes.
@@ -274,13 +274,28 @@ How the `gate` output and the non-finite ranking are built (technical design, 20
 
 #### Retrigger on a voice hand-off
 
-**Status:** Draft ([#804](https://github.com/brylie/LoomDSP/issues/804)).
+**Status:** Agreed ([#804](https://github.com/brylie/LoomDSP/issues/804), 2026-12-05, decided by the navigator session for Brylie).
 
-Add a **Gate hand-off** choice with **Legato** as the default and **Retrigger** as the alternative. Show the choice in Last, Lowest, and Highest. With Retrigger, if the previously chosen voice was high on the preceding frame and a different high voice is chosen now, send the new value on `out` immediately and write exactly zero to both sides of `gate` for that frame. On the next frame, pass the gate value of the chosen voice as usual unless another hand-off occurs. The one-sample low lets a sample-rate edge detector hear the next rise without delaying pitch. Gates use the existing threshold and stereo maximum.
+The `handoff` parameter, labelled **Gate hand-off**, is a choice of **Legato** (the default) or **Retrigger**. It shows in Last, Lowest, and Highest, and hides in Sum and Average, where it does nothing.
 
-Entering a selection mode from Sum or Average, enabling Retrigger, and the first frame after a reset establish the previous choice without emitting a hand-off. Once established, a hand-off caused by an edge, a change between selection modes, or removal of the selected voice follows the same rule. Sum, Average, one-voice passthrough, and releases to silence retain their existing gate behavior; a drop from several voices to one can still retrigger on the swap frame if the chosen voice changes.
+- **A hand-off** is a frame where the chosen voice changes from one whose gate was high on the frame before to another whose gate is high now: the chosen key is released while others are held, a new voice wins (a newer key in Last, a higher one in Highest), the mode changes between Last, Lowest, and Highest, or a count edit removes the chosen voice.
+- **In Retrigger, a hand-off writes exactly 0 to both sides of `gate` for that one frame,** and `out` carries the new voice on that same frame. From the next frame `gate` passes the chosen voice's gate again, unless another hand-off follows. *Why one sample:* a trigger input counts rising edges, so one low sample is enough for an envelope to start again ([triggers and gates](../learn/triggers-and-gates.md), rule 3), and a longer low would cut the note. *Why `out` moves at once:* the new pitch is ready when the envelope starts, with no frame at the old one.
+- **Establishing the choice is not a hand-off.** Entering Last, Lowest, or Highest from Sum or Average, switching Retrigger on, and the first frame after a reset only note the chosen voice. *Why:* in each of these there was no held choice that the player heard, so there is nothing to restart.
+- **In Legato** the gate stays high through a hand-off, as above. Sum, Average, a one-voice bundle, and a release to silence behave the same in both choices. A count edit that removes the chosen voice is a hand-off, so Retrigger gives one low frame there.
+- Gates are read with the gate thresholds ([ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md)), and a stereo voice's two gate sides combine by maximum.
+- **State.** The module keeps the voice chosen on the frame before and whether its gate was high, only while Retrigger is on in a selection mode. `reset` clears it, and `copy_state_from` copies it with the rest, so a copy that takes over continues the same.
 
-**Acceptance:** at block sizes 1, 77, and 512, hold two voices, then release the selected voice and check the new value and exact one-frame low in all three selection modes. Legato keeps the original gate. Cover a new higher-priority voice, a narrowing bundle, switching in from an aggregate mode, reset and copy, stereo gates, and consecutive hand-offs. Verify the regenerated help names the choice and explains the timing.
+**Acceptance:**
+
+- [x] In Retrigger, holding two voices and handing off gives exactly one frame of `gate` at 0, with `out` new on that frame: in Last and Highest when a new voice wins, in Lowest when the chosen voice is released (test at block sizes 1, 77, and 512).
+- [x] Legato never drops the gate on the same hand-offs, and Sum and Average ignore the choice (test).
+- [x] Entering Highest from Sum, switching Retrigger on, and the first frame after a reset move the choice with no low frame (test).
+- [x] A change between selection modes that moves the choice, and hand-offs on two frames in a row, each give one low frame (test).
+- [x] A stereo hand-off writes 0 on both sides of `gate` (test).
+- [x] A move from a released voice to a new held one is not a hand-off: Retrigger renders as Legato does (test).
+- [x] After a render and `reset`, the first frame only establishes the choice, and a copy taken on the hand-off frame drops the gate as the running instance does (`check_reset`, `check_copy_state`).
+- [x] A count edit that removes the chosen voice gives one low frame in Retrigger and none in Legato (engine test).
+- [x] The help page names the choice and says when to use each.
 
 ### Voice split (MT-VOICE-02)
 
@@ -422,7 +437,7 @@ How it is built (technical design, 2026-11-15, [#676](https://github.com/brylie/
 - **Each frame,** in this order:
   1. Read `mode` and `unison` (modulated or stored), and call `configure(capacity, mode, unison)`.
   2. Read `level` for output voices `0..capacity` into a `[f32; 16]`, and call `begin_frame(Some(&levels[..capacity]))` when `level` reads a cable (`!io.uses_default(LEVEL_IN)`, as Note input does), else `begin_frame(None)`, so Quietest acts as Oldest. A mono `level` cable gives every output voice the same level, so Quietest then ties and falls back to Oldest by the allocator's tie rule. A narrower `level` bundle pads its missing voices with the default 0, which reads as quietest.
-  3. Read each input voice's gate for `v` in `0..n`, high when `signal::gate_is_high` (above 0.5; NaN is low). Compare with `high[v]` to find the falls and the rises. On the first frame of a call, every `v` from `n` to 15 whose `high[v]` is set is a fall too, so when `n` shrinks (a narrower or removed cable on any of the five note inputs), the notes of the input voices it drops are released, not held for ever.
+  3. Read each input voice's gate for `v` in `0..n`, with one `signal::GateReader` per input voice (high above 0.2, low again below 0.1; NaN is low; [ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md)). Compare with its state on the frame before to find the falls and the rises. On the first frame of a call, every `v` from `n` to 15 whose reader is high is a fall too, and its reader is set low, so when `n` shrinks (a narrower or removed cable on any of the five note inputs), the notes of the input voices it drops are released, not held for ever.
   4. Call `note_off(NoteId(v))` for every fall, in rising `v`.
   5. Call `note_on` for every rise, in rising `v`, with the input voice's values on this frame.
   6. Call `update_note` for every input voice whose gate is high, with its values on this frame. The allocator changes only voices that still hold that note, so a stolen note's input changes nothing (see "A stolen note stays silent" above).
@@ -702,7 +717,6 @@ Cost:
 - **A voice count on a patch or sub-patch.** FR-VOICE-01 is met by the count on the source (rule 12).
 - **A playable keyboard** (MT-UI-04): a source like Note input, specified with its widget.
 - **A voice's MIDI channel as a signal.** Note input does not output it; MT-NOTE-07's routing by channel is specified with that module (M3).
-- **A retrigger on Voice merge's `gate` when its choice moves between held voices.** Legato is the default a player expects from a mono line; a retrigger option can come later as a choice, without changing this one.
 
 ## Allocator interface (implemented, #673)
 

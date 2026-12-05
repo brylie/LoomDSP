@@ -317,6 +317,12 @@ pub struct Tile {
     /// Empty slots). Left out for other tiles.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// The spoken line of a module whose face is not built yet but whose
+    /// spec writes the line, such as the Delay's "Delay, Tape. 375 ms, a
+    /// dotted eighth. …". A screen reader hears it after the neighbours
+    /// (canvas-accessibility.md, rule 19). Left out for other tiles.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub spoken: Option<String>,
     /// How many voices the module runs as, when more than one: its header
     /// shows POLY, and a screen reader hears "N voices" (visual-system.md,
     /// Module anatomy). Left out for one voice.
@@ -853,6 +859,14 @@ impl App {
         self.snapshot_models(self.right_tab == crate::matrix::Tab::Outline || self.a11y.is_active())
     }
 
+    /// The spoken line a module's panel forms itself, if it has one
+    /// (canvas-accessibility.md, rule 19), as the last refresh of the panel
+    /// values stored it. A slot's tile says its part's line.
+    fn spoken_line(&self, tile: loom_core::ModuleId) -> Option<String> {
+        let module = self.session.hierarchy.part_of_slot(tile).unwrap_or(tile);
+        self.session.values.spoken(module.0).map(str::to_owned)
+    }
+
     /// The tile `m` as the window shows it.
     pub(crate) fn tile_shown(&self, m: &loom_canvas::ModuleView) -> Tile {
         let reduced = self.motion_reduced();
@@ -873,6 +887,7 @@ impl App {
                 .hierarchy
                 .slot(loom_core::ModuleId(m.id))
                 .map(|_| m.hover.description.clone()),
+            spoken: self.spoken_line(loom_core::ModuleId(m.id)),
             voices: m.is_poly().then_some(m.voices),
             bounds: m.bounds().into(),
             inputs: m

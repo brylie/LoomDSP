@@ -16,6 +16,7 @@ pub fn surface_values(
     reaches: &BTreeMap<(ModuleId, usize), Vec<Reach>>,
     dragged: Option<&((ModuleId, usize), Reach)>,
     shown: &crate::scene::ShownValues,
+    texts: &crate::scene::TextValues,
     holds: &crate::clip::ClipHolds,
     source: &mut crate::scene::LiveSource<'_>,
 ) {
@@ -24,7 +25,7 @@ pub fn surface_values(
         let slot = hierarchy.slot_of_part(instance);
         for (WidgetIndex(index), item) in surface_widgets(hierarchy, instance) {
             if let Some(display) = surface_display(graph, hierarchy, instance, WidgetIndex(index), item) {
-                let value = crate::scene::display_value(&display, shown, holds);
+                let value = crate::scene::display_value(&display, controller, shown, texts, holds);
                 for tile in slot.into_iter().chain([instance]) {
                     values.set_live(tile.0, index, value.clone());
                 }

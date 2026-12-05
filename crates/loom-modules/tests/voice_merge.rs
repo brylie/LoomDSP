@@ -323,3 +323,215 @@ fn a_stereo_input_gives_equal_gate_sides() {
     assert_eq!(render.voice_output("gate", 0, 0)[100], 1.0);
     assert_eq!(render.voice_output("gate", 0, 0)[300], 0.0);
 }
+
+/// `handed_off` with the Gate hand-off choice set: 0 Legato, 1 Retrigger.
+fn handed_off_with(mode: f32, handoff: f32) -> loom_test::Render {
+    Harness::new(&MERGE)
+        .frames(1024)
+        .param("mode", mode)
+        .param("handoff", handoff)
+        .bundle_input("in", vec![Signal::constant(1.0), Signal::constant(2.0)])
+        .bundle_input(
+            "gate",
+            vec![
+                Signal::from_fn(|f| if (100..400).contains(&f) { 1.0 } else { 0.0 }),
+                Signal::from_fn(|f| if (300..600).contains(&f) { 1.0 } else { 0.0 }),
+            ],
+        )
+        .check_block_sizes()
+}
+
+/// The frames from 100 to 600 where `gate` is not 1.
+fn low_frames(render: &loom_test::Render) -> Vec<usize> {
+    (100..600).filter(|&f| render.output("gate")[f] != 1.0).collect()
+}
+
+/// In Retrigger, a hand-off between held voices writes exactly 0 to `gate`
+/// for one sample, and `out` takes the new voice on that same sample (#804).
+/// Last and Highest hand off when voice 2 rises (a new voice that wins),
+/// Lowest when voice 1 is released.
+#[test]
+fn retrigger_drops_the_gate_for_one_sample_on_a_hand_off() {
+    for (mode, frame) in [(2.0, 300), (3.0, 400), (4.0, 300)] {
+        let render = handed_off_with(mode, 1.0);
+        assert_eq!(low_frames(&render), [frame], "mode {mode}");
+        assert_eq!(render.output("gate")[frame], 0.0, "mode {mode}");
+        assert_eq!(render.output("out")[frame - 1], 1.0, "mode {mode}");
+        assert_eq!(render.output("out")[frame], 2.0, "mode {mode}");
+    }
+}
+
+/// Legato, the default, keeps the gate high through the same hand-offs, and
+/// Sum and Average ignore the choice.
+#[test]
+fn legato_and_the_aggregate_modes_never_drop_the_gate() {
+    for mode in [2.0, 3.0, 4.0] {
+        assert_eq!(low_frames(&handed_off_with(mode, 0.0)), [], "mode {mode}");
+    }
+    for mode in [0.0, 1.0] {
+        assert_eq!(low_frames(&handed_off_with(mode, 1.0)), [], "mode {mode}");
+    }
+}
+
+/// Entering a selection mode from Sum, switching Retrigger on, and the first
+/// frame after a reset only establish the choice: none of them drops the
+/// gate, even when the choice moves on that frame. A later hand-off does.
+#[test]
+fn establishing_the_choice_is_not_a_hand_off() {
+    let gates = || {
+        vec![
+            Signal::from_fn(|f| if (100..400).contains(&f) { 1.0 } else { 0.0 }),
+            Signal::from_fn(|f| if (300..600).contains(&f) { 1.0 } else { 0.0 }),
+        ]
+    };
+    let values = || vec![Signal::constant(1.0), Signal::constant(2.0)];
+    // From Sum into Highest at frame 350 moves the choice to voice 2.
+    let from_sum = Harness::new(&MERGE)
+        .frames(1024)
+        .param("handoff", 1.0)
+        .bundle_input("in", values())
+        .bundle_input("gate", gates())
+        .param_at(350.0 / 48000.0, "mode", 4.0)
+        .check_block_sizes();
+    assert_eq!(from_sum.output("out")[350], 2.0);
+    assert_eq!(low_frames(&from_sum), []);
+    // Retrigger switched on at frame 300, where Last moves to voice 2.
+    let switched_on = Harness::new(&MERGE)
+        .frames(1024)
+        .param("mode", 2.0)
+        .bundle_input("in", values())
+        .bundle_input("gate", gates())
+        .param_at(300.0 / 48000.0, "handoff", 1.0)
+        .check_block_sizes();
+    assert_eq!(switched_on.output("out")[300], 2.0);
+    assert_eq!(low_frames(&switched_on), []);
+    // Both voices held from frame 0: Highest moves from voice 1 to voice 2
+    // on the first frame, with no low sample.
+    let first_frame = Harness::new(&MERGE)
+        .frames(256)
+        .param("mode", 4.0)
+        .param("handoff", 1.0)
+        .bundle_input("in", values())
+        .check_block_sizes();
+    assert_eq!(first_frame.output("out")[0], 2.0);
+    assert!(first_frame.output("gate").iter().all(|v| *v == 1.0));
+}
+
+/// A change between selection modes that moves the choice is a hand-off.
+#[test]
+fn a_change_between_selection_modes_hands_off() {
+    let render = Harness::new(&MERGE)
+        .frames(1024)
+        .param("mode", 3.0)
+        .param("handoff", 1.0)
+        .bundle_input("in", vec![Signal::constant(1.0), Signal::constant(2.0)])
+        .param_at(200.0 / 48000.0, "mode", 4.0)
+        .check_block_sizes();
+    let gate = render.output("gate");
+    assert_eq!((0..1024).filter(|&f| gate[f] != 1.0).collect::<Vec<_>>(), [200]);
+    assert_eq!(render.output("out")[200], 2.0);
+}
+
+/// Hand-offs on two frames in a row give two low samples, each with the new
+/// voice on `out`.
+#[test]
+fn consecutive_hand_offs_each_drop_the_gate() {
+    let rise = |at: usize| Signal::from_fn(move |f| if f >= at { 1.0 } else { 0.0 });
+    let render = Harness::new(&MERGE)
+        .frames(512)
+        .param("mode", 2.0)
+        .param("handoff", 1.0)
+        .bundle_input(
+            "in",
+            vec![Signal::constant(1.0), Signal::constant(2.0), Signal::constant(3.0)],
+        )
+        .bundle_input("gate", vec![rise(100), rise(200), rise(201)])
+        .check_block_sizes();
+    let gate = render.output("gate");
+    assert_eq!((100..512).filter(|&f| gate[f] != 1.0).collect::<Vec<_>>(), [200, 201]);
+    assert_eq!(render.output("out")[200], 2.0);
+    assert_eq!(render.output("out")[201], 3.0);
+}
+
+/// Stereo gates: a voice is high when either side is, and a hand-off writes
+/// 0 on both sides of `gate`.
+#[test]
+fn a_stereo_hand_off_drops_both_gate_sides() {
+    let render = Harness::new(&MERGE)
+        .frames(512)
+        .param("mode", 3.0)
+        .param("handoff", 1.0)
+        .stereo_bundle_input(
+            "in",
+            vec![
+                [Signal::constant(1.0), Signal::constant(1.0)],
+                [Signal::constant(2.0), Signal::constant(2.0)],
+            ],
+        )
+        .stereo_bundle_input(
+            "gate",
+            vec![
+                [
+                    Signal::from_fn(|f| if f < 200 { 1.0 } else { 0.0 }),
+                    Signal::constant(0.0),
+                ],
+                [Signal::constant(0.0), Signal::constant(1.0)],
+            ],
+        )
+        .check_block_sizes();
+    for side in 0..2 {
+        let gate = render.voice_output("gate", 0, side);
+        assert_eq!(
+            (0..512).filter(|&f| gate[f] != 1.0).collect::<Vec<_>>(),
+            [200],
+            "side {side}"
+        );
+    }
+    assert_eq!(render.output("out")[200], 2.0);
+}
+
+/// A hand-off needs the old voice to be high on the frame before. In Last,
+/// voice 1 is released at 200 and voice 2 rises at 300: the choice moves
+/// from a low voice to a high one, so Retrigger writes no low frame there and
+/// renders bit for bit as Legato does.
+#[test]
+fn a_move_from_a_released_voice_is_not_a_hand_off() {
+    let render = |handoff: f32| {
+        Harness::new(&MERGE)
+            .frames(512)
+            .param("mode", 2.0)
+            .param("handoff", handoff)
+            .bundle_input("in", vec![Signal::constant(1.0), Signal::constant(2.0)])
+            .bundle_input(
+                "gate",
+                vec![
+                    Signal::from_fn(|f| if (100..200).contains(&f) { 1.0 } else { 0.0 }),
+                    Signal::from_fn(|f| if (300..400).contains(&f) { 1.0 } else { 0.0 }),
+                ],
+            )
+            .check_block_sizes()
+    };
+    let retrigger = render(1.0);
+    assert_eq!(retrigger.output("gate")[300], 1.0);
+    assert_eq!(retrigger.output("out")[300], 2.0);
+    assert_eq!(retrigger.outputs(), render(0.0).outputs());
+}
+
+/// `reset()` forgets the last choice, so the first frame after it only
+/// establishes one (a stale choice of voice 2 would write 0 at frame 0), and
+/// a copy taken on the hand-off frame drops the gate as the running instance
+/// does.
+#[test]
+fn reset_and_copy_keep_the_hand_off_rule() {
+    let rise = |at: usize| Signal::from_fn(move |f| if f >= at { 1.0 } else { 0.0 });
+    let harness = Harness::new(&MERGE)
+        .frames(512)
+        .param("mode", 2.0)
+        .param("handoff", 1.0)
+        .bundle_input("in", vec![Signal::constant(1.0), Signal::constant(2.0)])
+        .bundle_input("gate", vec![Signal::constant(1.0), rise(100)]);
+    let render = harness.check_block_sizes();
+    assert_eq!(render.output("gate")[100], 0.0);
+    harness.check_reset();
+    assert!(harness.check_copy_state(100));
+}

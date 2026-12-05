@@ -89,6 +89,10 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         Some("broken-pulse") => (38_400, &[]),
         // 0.7 s includes the dry pluck and two returns from the 278 ms delay.
         Some("tidal-echo") => (33_600, &[]),
+        // 1 s includes the first pluck and its first two echoes, a dotted
+        // eighth (0.47 s at 96 BPM) apart. The next pluck, a half note
+        // later, comes at 1.25 s.
+        Some("tape-echo") => (48_000, &[]),
         _ => (DEFAULT_FRAMES, &[NOTE]),
     }
 }

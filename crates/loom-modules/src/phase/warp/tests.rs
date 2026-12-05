@@ -1,7 +1,6 @@
 use super::*;
 use crate::phase::{PHASE_TRIGGER, REVERSE};
-use loom_core::signal::gate_is_high;
-use loom_core::testing::run;
+use loom_core::testing::{output_high, run};
 use loom_dsp::phase::LAST;
 
 /// Runs a module of `descriptor` over `phase` in one block, with its parameters
@@ -38,7 +37,7 @@ fn ramp(frames: usize, cycles: usize) -> Vec<f32> {
 /// The frames where Phase Trigger fires on `phase`.
 fn fires(phase: &[f32]) -> Vec<usize> {
     let out = process(&PHASE_TRIGGER, &[], phase);
-    (0..out.len()).filter(|&i| gate_is_high(out[i])).collect()
+    (0..out.len()).filter(|&i| output_high(out[i])).collect()
 }
 
 /// Each choice plays its own curve, by the theory of loom-dsp.

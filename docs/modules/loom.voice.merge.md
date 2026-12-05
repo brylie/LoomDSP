@@ -30,12 +30,14 @@ Sums or averages voices, or follows one voice selected by its gate.
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Mode** (`mode`) | Sum, Average, Last, Lowest, or Highest | Sum | Sum or average all voices, or select the last, lowest, or highest playing voice. |
+| **Gate hand-off** (`handoff`) | Legato or Retrigger | Legato | When the selected voice changes between held voices: keep the gate high, or drop it for one sample so an envelope starts again. |
 
 ## Panel
 
-6 by 2 grid units.
+6 by 4 grid units.
 
 - Select: **Mode** (`mode`)
+- Select: **Gate hand-off** (`handoff`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
@@ -43,13 +45,13 @@ Sums or averages voices, or follows one voice selected by its gate.
 
 Use Voice merge where a bundle should become one signal. Sum adds the voices for audio. Average divides their sum by their count for modulation. Last, Lowest, and Highest follow one playing voice. A gate edge updates the selection; moving signals between edges cannot switch it. Switching into Last, Lowest, or Highest selects an active voice immediately. If a count edit removes the selected voice, an active surviving voice takes over. With no gates playing, the last selection stays. A stereo voice keeps both sides together.
 
-The **Gate** output says whether the voice Out follows is playing. In Last, Lowest, and Highest it carries that voice's gate. When the choice moves from one held voice to another, it stays high and does not retrigger. When every voice stops, it falls, and Out keeps the last choice. In Sum and Average it is high while any voice plays. With nothing patched to the Gate input, every voice counts as playing, so the output is 1.
+The **Gate** output says whether the voice Out follows is playing. In Last, Lowest, and Highest it carries that voice's gate. When the choice moves from one held voice to another, what it does depends on **Gate hand-off**. In Legato, the default, it stays high, so the line plays legato and an envelope carries on. In Retrigger, it drops to 0 for one sample, while Out already has the new voice, so an envelope starts again. Use Legato for a smooth mono line and Retrigger when each change of note should be played anew, such as a plucked bass. When every voice stops, it falls, and Out keeps the last choice. In Sum and Average it is high while any voice plays. With nothing patched to the Gate input, every voice counts as playing, so the output is 1, except for the one low sample of a Retrigger hand-off (a mode change, or a count edit that removes the chosen voice).
 
 A voice whose In value is not a number, or is infinite, never wins Lowest or Highest over a voice with a real value. If every playing voice is broken, the lowest playing voice is chosen and its value passes through.
 
 ## A bass line from the lowest note
 
-Take the lowest note of a chord as a mono bass. Patch MIDI Note's `pitch` bundle to Voice merge's In and its `gate` bundle to Voice merge's Gate, and set Mode to Lowest. Out is the lowest held pitch, and the Gate output plays one envelope for the bass. Releasing the lowest key hands the bass to the next lowest without a new attack, as on a mono keyboard.
+Take the lowest note of a chord as a mono bass. Patch MIDI Note's `pitch` bundle to Voice merge's In and its `gate` bundle to Voice merge's Gate, and set Mode to Lowest. Out is the lowest held pitch, and the Gate output plays one envelope for the bass. Releasing the lowest key hands the bass to the next lowest without a new attack, as on a mono keyboard. Set Gate hand-off to Retrigger to give that next note an attack of its own.
 
 ## Example patch
 

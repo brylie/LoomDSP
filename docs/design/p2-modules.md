@@ -21,7 +21,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 1. **Random modules are seeded** (TR-07). A `seed` parameter, a whole number from 1 to 65535, default 1, is kept in the inspector, as on Noise. The same seed gives the same output on every load and at every block size (NFR-SND-04). A right-hand stereo copy mixes its channel into the seed, as Noise does ([stereo](stereo.md), rule 27). Selector and Voice spread are the exceptions (see [Selector](#selector-mt-route-01), and [Voice spread](polyphony.md#voice-spread-mt-voice-03), [ADR-0045](../adr/0045-a-seeded-value-of-a-voice-is-the-same-on-both-sides.md)). *Why:* a patch varies while it plays, but sounds the same each time it loads.
 2. **A `reset` trigger restarts the random sequence from the seed.** A reset and a trigger on the same frame act in that order: reset first, so the trigger gets the first value of the sequence. *Why:* a bar or phrase clock on `reset` makes a random phrase repeat every N bars. Voice spread ([polyphony](polyphony.md#voice-spread-mt-voice-03)) has no `reset`: its offsets are one draw per voice, not a sequence, so there is nothing to restart.
-3. **Triggers count rising edges** ([OQ-19](../product/open-questions.md#resolved)): above 0.5 after a frame at or below it. The first frame counts as following a low one.
+3. **Triggers count rising edges** ([OQ-19](../product/open-questions.md#resolved)): a frame where the input goes high (above 0.2) after a low one; it goes low again below 0.1 ([ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md)). The first frame counts as following a low one.
 
 ## Random (MT-RAND-01)
 
@@ -57,7 +57,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 | Panel | Four knobs, `chance1` to `chance4`. `seed` in the inspector only. |
 
 - **The choice is made on the rising edge.** A draw `r` from 0 up to (not including) 1 sends the lane to A when `r < chance`, and to B otherwise. So a chance of 0 never picks A, and 1 always does. Use only A for a probability gate.
-- **The chosen output follows the input** (settled). From the rising edge until the input falls to 0.5 or below, the chosen output carries the input's value; the other output is 0. *Why:* a trigger stays a trigger and a gate keeps its length, so Chance works on clocks and on note gates alike.
+- **The chosen output follows the input** (settled). From the rising edge until the input goes low (below 0.1, [ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md)), the chosen output carries the input's value; the other output is 0. *Why:* a trigger stays a trigger and a gate keeps its length, so Chance works on clocks and on note gates alike.
 - **A lane with no cable on its trigger follows the lane above,** through `is_connected`. Lane 1 with no cable gets nothing. Each lane still makes its own choice. *Why:* one clock into lane 1 feeds all four, each with its own chance.
 - **One seed, one stream per lane.** Each lane's generator starts from the seed mixed with the lane number. *Why:* the choices of one lane depend only on its own triggers, so patching another lane never changes them.
 - **Modulation** of a chance is through assignments (ADR-0014), not extra inputs.

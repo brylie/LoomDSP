@@ -1213,3 +1213,22 @@ fn noise_follows_a_modulated_colour() {
     };
     assert_eq!(modulated, brown);
 }
+
+/// An on and off parameter is not a gate (ADR-0068): Mixer's mute,
+/// modulated by 0.49, stays open, and modulated by 0.5 it mutes, though a
+/// gate input would read both as high.
+#[test]
+fn a_modulated_switch_flips_at_its_midpoint() {
+    let level = |depth: f32| {
+        let mut parts = engine();
+        let c = &mut parts.controller;
+        let source = module(c, "test.linear", "level", 1.0);
+        let signal = module(c, "test.linear", "level", 0.25);
+        let mixer = c.add_module("loom.mix.mixer").unwrap();
+        c.connect_named(signal, "out", mixer, "in1").unwrap();
+        c.add_assignment_named(source, "out", mixer, "mute1", depth).unwrap();
+        *capture(&mut parts, mixer, 4_800, 64).last().unwrap()
+    };
+    assert!(level(0.49) > 0.0, "0.49 leaves the input open");
+    assert_eq!(level(0.5), 0.0, "0.5 mutes it");
+}

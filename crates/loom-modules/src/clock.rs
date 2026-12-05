@@ -179,6 +179,13 @@ pub(crate) fn rate_beats(index: usize, beats_per_bar: f64) -> f64 {
     }
 }
 
+/// The length of rate `index` in seconds, at `tempo` beats per minute: from
+/// the tempo and not from how fast the position moves, which is 0 while the
+/// transport is stopped, so a length still holds then.
+pub(crate) fn rate_seconds(index: usize, tempo: f64, beats_per_bar: f64) -> f64 {
+    rate_beats(index, beats_per_bar) * 60.0 / tempo
+}
+
 /// A rate parameter value as an index into [`RATE_NAMES`]. NaN gives 0.
 pub(crate) fn rate_index(value: f32) -> usize {
     (value.round().max(0.0) as usize).min(RATE_NAMES.len() - 1)

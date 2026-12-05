@@ -61,7 +61,7 @@ One module, `loom.phase.wrap`, with a `mode`. *Why one:* both bring any number i
 
 ## Gate logic (MT-LOGIC-01 to 03)
 
-Gates are high above 0.5 ([ADR-0007](../adr/0007-polymorphic-signal-model.md)). Outputs are exactly 0.0 or 1.0.
+Gate inputs go high above 0.2 and low again below 0.1 ([ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md)). Outputs are exactly 0.0 or 1.0.
 
 ### Compare `loom.logic.compare`
 

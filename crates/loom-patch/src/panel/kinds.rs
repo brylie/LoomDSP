@@ -117,7 +117,7 @@ impl ItemFacts {
             PanelKind::Light => WidgetKind::Light,
             PanelKind::Readout => match self.own {
                 WidgetKind::Readout { .. } => self.own,
-                _ => WidgetKind::Readout { width: 3 },
+                _ => WidgetKind::Readout { width: 3, text: None },
             },
             PanelKind::Meter => WidgetKind::Meter,
             PanelKind::Scope => WidgetKind::Scope,

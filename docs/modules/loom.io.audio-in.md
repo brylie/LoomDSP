@@ -26,7 +26,7 @@ None.
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Pair** (`pair`) | 1-2, 3-4, 5-6, or 7-8 | 1-2 | The input channel pair to read. |
-| **Gain** (`gain`) | 0 to 4 | 1 | Scales the input level. |
+| **Gain** (`gain`) | −∞ to +12.0 dB | 0.0 dB | Scales the input level. |
 | **Mute** (`mute`) | 0 to 1, whole numbers | 0 | Fades the input to silence. |
 
 ## Panel

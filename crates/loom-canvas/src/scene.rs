@@ -258,6 +258,9 @@ pub enum WidgetViewKind {
         /// takes; `None` when no output is bound, and the line is dim text
         /// (panel-widgets.md, Read-only shape preview).
         signal: Option<SignalRole>,
+        /// True when it is decoration only, which the accessibility tree
+        /// leaves out.
+        decorative: bool,
     },
     /// A large button. Its gesture depends on the mode stored with its value.
     Button,

@@ -5015,6 +5015,126 @@ fn canvas_ports_and_tiles_report_the_outline_connections() {
     assert!(node(&tree_update, multiply).controls().is_empty());
 }
 
+/// A module whose face is not built yet says its spoken line after its
+/// neighbours, and a decorative shape preview is no node (delay-effect.md,
+/// Panel; canvas-accessibility.md, rule 19).
+#[test]
+fn a_delay_tile_says_its_spoken_line_after_its_neighbours() {
+    let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
+    ui.app_mut().process(4_800);
+    pump_lights(&mut ui);
+    let tree_update = ui.a11y_update();
+    let delay = ui.node_of(&tile_id(7));
+    let words = node(&tree_update, delay).description().unwrap().to_string();
+    let spoken = ", a dotted eighth. Feedback 55%, 12 echoes above minus 60 dB.";
+    assert!(words.ends_with(spoken), "{words}");
+    let line = words
+        .find("Delay, Tape.")
+        .expect("the spoken line is in the description");
+    assert!(line > 0, "the neighbours come first: {words}");
+    assert!(words[..line].contains("Amplifier"), "{words}");
+    assert!(
+        !tree_update.nodes.iter().any(|(_, n)| n.label() == Some("Repeats")),
+        "the decorative preview is no node"
+    );
+}
+
+/// Sends the lights on screen as the light thread reads them now, draws,
+/// and waits out the 250 ms a live value waits for its build: the display
+/// values reach the panel values only this way.
+fn pump_lights(ui: &mut crate::ui_test::Ui) {
+    if let Some(watch) = ui.app().watched_lights() {
+        ui.send(Message::Lights(watch.read()));
+    }
+    let _ = ui.redraw();
+    let _ = ui.wake_after(loom_ui::LIVE_INTERVAL);
+}
+
+/// The Delay tile's description in the tree built now.
+fn delay_words(ui: &mut crate::ui_test::Ui, tile: u32) -> String {
+    let tree_update = ui.a11y_update();
+    let delay = ui.node_of(&tile_id(tile));
+    node(&tree_update, delay).description().unwrap().to_string()
+}
+
+/// The spoken line reads its display values from the light thread's
+/// reading, as the readout does, and is kept with the panel values: the
+/// engine moving them between two builds changes no node, so a debug
+/// build's check that the nodes follow their version holds, and the new
+/// time arrives with the next reading (canvas-accessibility.md, rule 19;
+/// ui-layer.md, section 7, rule 7).
+#[test]
+fn the_delays_spoken_line_changes_with_the_light_reading() {
+    let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
+    ui.reader_starts();
+    ui.app_mut().process(4_800);
+    pump_lights(&mut ui);
+    let before = delay_words(&mut ui, 7);
+    assert!(before.contains("469 ms, a dotted eighth."), "{before}");
+    let note = ui
+        .app()
+        .session
+        .controller
+        .graph()
+        .node(loom_core::ModuleId(7))
+        .and_then(|node| node.descriptor.param_index("time_note"))
+        .expect("the Delay's note");
+    // "1/4", a quarter note: 625 ms at 96 BPM.
+    ui.app_mut().set_param(7, note, 6.0);
+    let _ = ui.redraw();
+    // The engine moves its display values, and no reading has come yet. A
+    // build now checks that the nodes still follow their version.
+    ui.app_mut().process(4_800);
+    let _ = ui.redraw();
+    let _ = ui.wake_after(loom_ui::LIVE_INTERVAL);
+    let waiting = delay_words(&mut ui, 7);
+    assert!(
+        waiting.contains("469 ms, a quarter"),
+        "the stored time stays: {waiting}"
+    );
+    pump_lights(&mut ui);
+    let after = delay_words(&mut ui, 7);
+    assert!(after.contains("625 ms, a quarter."), "{after}");
+}
+
+/// A Delay whose tile is off screen still says its spoken line with its
+/// time: the line is for the tree and the outline, so its display values
+/// are watched wherever the tile is (canvas-accessibility.md, rule 19).
+#[test]
+fn a_delay_off_screen_says_its_time() {
+    let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
+    ui.send(Message::Canvas(CanvasEvent::VisibleDisplays(Vec::new())));
+    ui.app_mut().process(4_800);
+    pump_lights(&mut ui);
+    let words = delay_words(&mut ui, 7);
+    assert!(words.contains("Delay, Tape. 469 ms, a dotted eighth."), "{words}");
+}
+
+/// A Delay in an Effect slot says its spoken line on the slot's tile, which
+/// draws its panel (canvas-accessibility.md, rule 19).
+#[test]
+fn a_delay_in_a_slot_says_its_spoken_line() {
+    let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
+    ui.send(Message::MakeSlot {
+        module: 7,
+        role: "loom.role.effect".to_string(),
+    });
+    let slot = ui
+        .app()
+        .session
+        .hierarchy
+        .slot_of_part(loom_core::ModuleId(7))
+        .expect("the Delay is a part now")
+        .0;
+    ui.app_mut().process(4_800);
+    pump_lights(&mut ui);
+    let words = delay_words(&mut ui, slot);
+    assert!(
+        words.contains("Delay, Tape. 469 ms, a dotted eighth. Feedback 55%, 12 echoes above minus 60 dB."),
+        "{words}"
+    );
+}
+
 /// The runtime's nodes keep their IDs through every tree built from one
 /// reading of them. A build drops each ID it was not asked for, and the
 /// runtime's are numbered only when its nodes are read, so a second build

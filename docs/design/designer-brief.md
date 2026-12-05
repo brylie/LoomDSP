@@ -35,7 +35,7 @@ There are five signal types, and every cable is a 32-bit float at the sample rat
 | Audio | Sound | dB, waveforms | circle |
 | Modulation | Envelopes, LFOs, levels, macros | the parameter's units | diamond |
 | Pitch | 0.1 per octave, 0.0 is middle C | note names and Hz | pill |
-| Gate | High above 0.5. A trigger is a one-sample pulse on a Gate port | on and off; a lamp | square |
+| Gate | High above 0.2, low again below 0.1. A trigger is a one-sample pulse on a Gate port | on and off; a lamp | square |
 | Phase | 0 to 1, wrapping | a ring with a hand | ring with a hand |
 
 Explainers: [pitch](../learn/pitch.md), [triggers and gates](../learn/triggers-and-gates.md), [phase and cycles](../learn/phase-and-cycles.md), [normals](../learn/normals.md) (what an unpatched input reads).

@@ -23,6 +23,23 @@ pub(crate) use live_positions::{HeldPositions, LiveSource};
 /// Light and meter values by module and widget, including the right meter side.
 pub type ShownValues = BTreeMap<(u32, usize), (f32, f32, Option<(f32, f32)>)>;
 
+/// The display values a module's own texts read, by module: its readouts'
+/// own text and its spoken line, from one reading of the light thread's
+/// (`lights::TEXTS`). A module not in it reads 0 for each, as before its
+/// first reading.
+pub type TextValues = BTreeMap<u32, [f32; loom_core::MAX_DISPLAYS]>;
+
+/// The text values among the lights the light thread last sent.
+pub fn text_values(lights: &BTreeMap<crate::lights::Light, f32>) -> TextValues {
+    let mut texts = TextValues::new();
+    for (&(module, widget, read), &value) in lights {
+        if widget == crate::lights::TEXTS && read < loom_core::MAX_DISPLAYS {
+            texts.entry(module).or_default()[read] = value;
+        }
+    }
+    texts
+}
+
 /// Each face's lowest and highest reading over the last second, in Hz, by
 /// module, widget, and the index of the handle parameter it moves, while
 /// motion is reduced (module-faces.md, The band).
@@ -252,7 +269,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     zero: d.meter_display(w).map_or(0.0, |display| display.range.zero()),
                     clips: d.meter_display(w).is_none(),
                 },
-                WidgetKind::Readout { width } => WidgetViewKind::Readout { width },
+                WidgetKind::Readout { width, .. } => WidgetViewKind::Readout { width },
                 WidgetKind::Scope => WidgetViewKind::Scope {
                     signal: declared_signal(d, w.bind()),
                 },
@@ -262,8 +279,9 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 WidgetKind::Face { face, width, height } => {
                     WidgetViewKind::Face(Box::new(crate::faces::view(d, face, width, height, values)))
                 }
-                WidgetKind::Shape { width, .. } => WidgetViewKind::Shape {
+                WidgetKind::Shape { width, decorative, .. } => WidgetViewKind::Shape {
                     width,
+                    decorative,
                     signal: d
                         .outputs
                         .iter()
@@ -443,8 +461,9 @@ pub fn default_panel_size(d: &ModuleDescriptor) -> (u8, u8) {
 }
 
 /// Hides the marked widgets and closes the panel up around them, keeping
-/// its width (ADR-0030). A row that loses a widget closes its gap and is
-/// centred again in the space the row had. Grid rows that only hidden
+/// its width (ADR-0030). A row that loses a widget closes its gap, keeps
+/// the smallest spacing it had between its widgets, and is centred again in
+/// the space the row had. Grid rows that only hidden
 /// widgets used are removed, so the panel gets shorter.
 pub fn close_up(panel: &mut PanelView, hidden: &[bool]) {
     for (widget, &h) in panel.widgets.iter_mut().zip(hidden) {
@@ -469,13 +488,27 @@ pub fn close_up(panel: &mut PanelView, hidden: &[bool]) {
             .map(|&i| panel.widgets[i].x + panel.widgets[i].size().0)
             .max()
             .unwrap_or(0);
-        let mut shown: Vec<usize> = all.into_iter().filter(|&i| !panel.widgets[i].hidden).collect();
-        shown.sort_by_key(|&i| panel.widgets[i].x);
-        let used: u8 = shown.iter().map(|&i| panel.widgets[i].size().0).sum();
+        // The smallest gap the panel left between two widgets of the row is
+        // kept between the widgets that stay, so a caption that used it is
+        // not cut. Touching widgets keep touching.
+        let mut placed = all.clone();
+        placed.sort_by_key(|&i| panel.widgets[i].x);
+        let gap = placed
+            .windows(2)
+            .map(|pair| {
+                let (a, b) = (&panel.widgets[pair[0]], &panel.widgets[pair[1]]);
+                b.x.saturating_sub(a.x + a.size().0)
+            })
+            .min()
+            .unwrap_or(0);
+        let shown: Vec<usize> = placed.into_iter().filter(|&i| !panel.widgets[i].hidden).collect();
+        let widths: u8 = shown.iter().map(|&i| panel.widgets[i].size().0).sum();
+        let gaps = gap.saturating_mul(u8::try_from(shown.len().saturating_sub(1)).unwrap_or(u8::MAX));
+        let used = widths.saturating_add(gaps);
         let mut x = start + (end - start - used.min(end - start)) / 2;
         for i in shown {
             panel.widgets[i].x = x;
-            x += panel.widgets[i].size().0;
+            x += panel.widgets[i].size().0 + gap;
         }
     }
     // Remove grid rows that no shown widget covers but a hidden one did.
@@ -583,6 +616,7 @@ pub fn update_panel_values(
         controller,
         hierarchy,
         shown,
+        &TextValues::new(),
         &ClipHolds::default(),
         None,
         None,
@@ -1096,13 +1130,16 @@ pub fn update_face_bands(
 /// knob's arc shows only `dragging`, the assignment being changed, so the
 /// user sees what moves (`docs/design/modulation.md`, Arc drag). `reduced`
 /// holds the faces' ranges over the last second while motion is reduced.
-/// Live positions come from `source`.
+/// Live positions come from `source`. A readout's own text and a module's
+/// spoken line read their display values from `texts`, so the words a
+/// screen reader is given change only with the live generation.
 #[allow(clippy::too_many_arguments)]
 pub fn update_panel_values_dragging(
     values: &mut PanelValues,
     controller: &Controller,
     hierarchy: &Hierarchy,
     shown: &ShownValues,
+    texts: &TextValues,
     holds: &ClipHolds,
     dragging: Option<loom_core::AssignmentId>,
     reduced: Option<&FaceRanges>,
@@ -1223,7 +1260,7 @@ pub fn update_panel_values_dragging(
                             node,
                             widget: *w,
                         };
-                        display_value(&shown_as, shown, holds)
+                        display_value(&shown_as, controller, shown, texts, holds)
                     }
                 }
             };
@@ -1238,6 +1275,11 @@ pub fn update_panel_values_dragging(
             }
             set(values, id.0, index, value);
         }
+        // The spoken line, from the same text values as the readout
+        // (canvas-accessibility.md, rule 19).
+        if let Some(line) = d.panel.spoken {
+            values.set_spoken(id.0, panel_text(controller, node, line, texts.get(&id.0)));
+        }
     }
     crate::surface::surface_values(
         values,
@@ -1246,6 +1288,7 @@ pub fn update_panel_values_dragging(
         &reaches,
         dragged.as_ref(),
         shown,
+        texts,
         holds,
         source,
     );
@@ -1253,9 +1296,24 @@ pub fn update_panel_values_dragging(
 
 /// What a light, readout, meter, or scope shows, on a module's tile or on a
 /// sub-patch's surface: the reading kept for it, and its own clip light.
-pub fn display_value(display: &crate::surface::TileDisplay<'_>, shown: &ShownValues, holds: &ClipHolds) -> WidgetValue {
+/// A readout's own text reads the module's display values from `texts`.
+pub fn display_value(
+    display: &crate::surface::TileDisplay<'_>,
+    controller: &Controller,
+    shown: &ShownValues,
+    texts: &TextValues,
+    holds: &ClipHolds,
+) -> WidgetValue {
     let (d, w) = (display.node.descriptor, &display.widget);
     let (stored, peak, right) = shown.get(&display.key).copied().unwrap_or_default();
+    if let WidgetKind::Readout { text: Some(text), .. } = w.kind {
+        // A readout's own text (panel-widgets.md, Readout).
+        return WidgetValue {
+            position: stored,
+            text: panel_text(controller, display.node, text, texts.get(&display.module.0)),
+            ..WidgetValue::default()
+        };
+    }
     // A display value arrives as stored. A meter draws its place in the
     // range (panel-widgets.md), and its text says the value, even past the
     // end of the range.
@@ -1338,6 +1396,33 @@ fn meter_reading(
         value: shown_number(crate::live::position_db(stored)),
         min: crate::live::position_db(0.0),
         max: crate::live::position_db(1.0),
+    })
+}
+
+/// What a module's own [`loom_core::PanelText`] says now: its display
+/// values as `stored` holds them (0 for each before the first reading), its
+/// parameters, and the tempo and time signature. It reads no display value
+/// from the engine, so the text changes only when `stored` does. A trigger
+/// reads 0, because reading one takes it.
+pub(crate) fn panel_text(
+    controller: &Controller,
+    node: &loom_core::Node,
+    text: loom_core::PanelText,
+    stored: Option<&[f32; loom_core::MAX_DISPLAYS]>,
+) -> String {
+    let d = node.descriptor;
+    let values = stored.copied().unwrap_or_default();
+    let transport = controller.transport();
+    let tempo = controller
+        .follows_midi_clock()
+        .then(|| controller.rendered_tempo())
+        .flatten()
+        .unwrap_or(transport.tempo);
+    text(&loom_core::PanelRead {
+        displays: &values[..d.displays.len().min(values.len())],
+        params: &node.params,
+        tempo,
+        beats_per_bar: transport.time_signature.beats_per_bar(),
     })
 }
 

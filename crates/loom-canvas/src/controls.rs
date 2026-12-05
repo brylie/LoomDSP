@@ -211,6 +211,10 @@ pub struct PanelValues {
     /// while audio plays, so a live value apart from the face's picture
     /// (module-faces.md, rule 2).
     face_texts: HashMap<(u32, usize), String>,
+    /// Each module's spoken line, the words its own panel forms for a
+    /// screen reader (canvas-accessibility.md, rule 19). It reads display
+    /// values, so it is a live value.
+    spoken: HashMap<u32, String>,
     /// Each number line's live marks: its dots and arrows from probes.
     /// The overlay draws them every frame, so a change moves no generation
     /// and rebuilds no control (module-faces.md, Drawing).
@@ -242,6 +246,7 @@ impl PanelValues {
             values: HashMap::new(),
             bands: HashMap::new(),
             face_texts: HashMap::new(),
+            spoken: HashMap::new(),
             line_live: HashMap::new(),
             ring_live: HashMap::new(),
             marks: 0,
@@ -316,6 +321,17 @@ impl PanelValues {
         }
     }
 
+    /// Sets a module's spoken line, as a live value: the live generation
+    /// moves only if the words changed, so a screen reader gets them at
+    /// most every 250 ms (ui-layer.md, section 7, rule 7). Nothing on the
+    /// canvas draws them.
+    pub fn set_spoken(&mut self, module: u32, line: String) {
+        if self.spoken.get(&module) != Some(&line) {
+            self.spoken.insert(module, line);
+            self.live = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
     /// Sets what a number line shows live. Gives whether it changed, so the
     /// caller asks for a frame only then. No generation moves: the overlay
     /// and the paint list read it on every frame.
@@ -369,6 +385,11 @@ impl PanelValues {
     /// A face's description, if set.
     pub fn face_text(&self, module: u32, widget: usize) -> Option<&str> {
         self.face_texts.get(&(module, widget)).map(String::as_str)
+    }
+
+    /// A module's spoken line, as last set.
+    pub fn spoken(&self, module: u32) -> Option<&str> {
+        self.spoken.get(&module).map(String::as_str)
     }
 
     /// A face's band for `read`, if it has one. It allocates nothing, so a
@@ -752,7 +773,7 @@ impl ControlGeometry {
                         }
                     }
                     WidgetViewKind::Toggle => {
-                        let on = position > 0.5;
+                        let on = position >= 0.5;
                         let track = toggle_track(rect, style);
                         let fill = if on {
                             style.roles.value
@@ -859,7 +880,7 @@ impl ControlGeometry {
                         ));
                     }
                     WidgetViewKind::Button => {
-                        let on = position > 0.5;
+                        let on = position >= 0.5;
                         let fill = if on {
                             style.roles.value
                         } else {

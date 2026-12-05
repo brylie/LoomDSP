@@ -92,6 +92,7 @@ fn panels_follow_the_spec() {
                 ("loom.midi.note", "mode"),
                 ("loom.voice.assign", "mode"),
                 ("loom.voice.merge", "mode"),
+                ("loom.voice.merge", "handoff"),
                 ("loom.voice.spread", "mode"),
                 ("loom.io.audio-in", "pair"),
                 ("loom.io.audio-in", "mute"),
@@ -130,6 +131,10 @@ fn panels_follow_the_spec() {
                 ("loom.gate.shaper", "length_mode"),
                 ("loom.gate.shaper", "delay_mode"),
                 ("loom.gate.shaper", "retrigger"),
+                ("loom.fx.delay", "mode"),
+                ("loom.fx.delay", "time_mode"),
+                ("loom.fx.delay", "time_note"),
+                ("loom.fx.delay", "change"),
             ];
             if non_knob.contains(&(descriptor.id, param.name)) {
                 assert!(
@@ -222,6 +227,19 @@ fn panels_follow_the_spec() {
     }
 }
 
+/// Amplifier gain and Audio In gain are level trims, so a player reads
+/// them in decibels: unity gain is 0 dB and silence is minus infinity
+/// (#646, modulation.md, Parameter mapping).
+#[test]
+fn level_trims_read_in_decibels() {
+    for (descriptor, name) in [(&crate::level::AMP, "gain"), (&crate::io::AUDIO_IN, "gain")] {
+        let param = &descriptor.params[descriptor.param_index(name).unwrap()];
+        assert_eq!(param.value_text(1.0), "0.0 dB", "{}.{name}", descriptor.id);
+        assert_eq!(param.value_text(0.0), "−∞ dB", "{}.{name}", descriptor.id);
+        assert_eq!(param.default_text(), "0.0 dB", "{}.{name}", descriptor.id);
+    }
+}
+
 #[test]
 fn parameters_in_hz_and_seconds_are_logarithmic() {
     use loom_core::ParamMapping;
@@ -246,9 +264,11 @@ fn parameters_in_hz_and_seconds_are_logarithmic() {
                 assert_eq!(param.options.mapping, ParamMapping::Linear);
                 continue;
             }
-            // The Mixer's levels read in decibels (modulation.md, Parameter
-            // mapping).
-            if descriptor.id == "loom.mix.mixer" && param.name.starts_with("level") {
+            // The Mixer's levels, Amplifier gain, and Audio In gain read in
+            // decibels (modulation.md, Parameter mapping).
+            let trim =
+                [("loom.level.amp", "gain"), ("loom.io.audio-in", "gain")].contains(&(descriptor.id, param.name));
+            if trim || descriptor.id == "loom.mix.mixer" && param.name.starts_with("level") {
                 assert_eq!(param.options.mapping, ParamMapping::Decibels { floor: -60.0 });
                 continue;
             }

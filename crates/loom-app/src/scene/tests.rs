@@ -185,6 +185,7 @@ fn dragging_an_off_assignment_keeps_the_live_dot() {
         &parts.controller,
         &Hierarchy::flat(),
         &BTreeMap::new(),
+        &TextValues::new(),
         &ClipHolds::default(),
         Some(off),
         None,
@@ -1238,6 +1239,44 @@ fn hiding_a_whole_row_shortens_the_panel() {
     close_up(&mut panel, &[false, true, true, false]);
     assert_eq!((panel.width, panel.height), (6, 6));
     assert_eq!((panel.widgets[3].x, panel.widgets[3].y), (0, 3), "D moved up");
+}
+
+/// A row that loses a widget keeps the spacing it had between its widgets,
+/// so a long caption keeps the room beside it; touching widgets stay
+/// touching.
+#[test]
+fn a_row_closes_up_keeping_its_spacing() {
+    let knob = |x, y| WidgetView {
+        kind: WidgetViewKind::Knob { steps: 0 },
+        x,
+        y,
+        label: "Feedback".into(),
+        hover: HoverText::default(),
+        hidden: false,
+        exposed: false,
+        inert: false,
+        given_size: None,
+        takes_modulation: true,
+    };
+    // A row of four knobs 1 unit apart, and one of three touching.
+    let mut panel = PanelView {
+        width: 16,
+        height: 6,
+        widgets: vec![
+            knob(1, 0),
+            knob(5, 0),
+            knob(9, 0),
+            knob(13, 0),
+            knob(0, 3),
+            knob(3, 3),
+            knob(6, 3),
+        ],
+        ..PanelView::default()
+    };
+    close_up(&mut panel, &[false, false, true, false, false, true, false]);
+    let x = |i: usize| panel.widgets[i].x;
+    assert_eq!((x(1) - x(0), x(3) - x(1)), (4, 4), "1 unit kept between the knobs");
+    assert_eq!(x(6) - x(4), 3, "touching knobs stay touching");
 }
 
 /// The inspector keeps a hidden parameter and says which choice does

@@ -87,12 +87,18 @@ pub(crate) fn canvas_nodes(
         // A tile that runs as more than one voice says how many, as its
         // header's POLY shows (visual-system.md, Module anatomy).
         let voices = tile.voices.map(|voices| format!("{voices} voices."));
-        let description = [voices.as_ref(), neighbours.or(tile.description.as_ref())]
-            .into_iter()
-            .flatten()
-            .map(String::as_str)
-            .collect::<Vec<_>>()
-            .join(" ");
+        // A module whose face is not built yet says its spoken line after
+        // its neighbours (canvas-accessibility.md, rule 19).
+        let description = [
+            voices.as_ref(),
+            neighbours.or(tile.description.as_ref()),
+            tile.spoken.as_ref(),
+        ]
+        .into_iter()
+        .flatten()
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .join(" ");
         if !description.is_empty() {
             node = node.description(description);
         }
@@ -156,6 +162,13 @@ fn panel_nodes(
             continue;
         };
         let detail = ids.detail(tile.id, index);
+        // A shape that is decoration only says nothing (delay-effect.md, Panel).
+        if matches!(
+            detail.map(|detail| &detail.kind),
+            Some(WidgetViewKind::Shape { decorative: true, .. })
+        ) {
+            continue;
+        }
         let bounds = widget.bounds.map_or(Rect::new(corner, Size::ZERO), window);
         // The typed value field takes the control's place while open
         // (section 7, rule 10), unless a panel covers the canvas.

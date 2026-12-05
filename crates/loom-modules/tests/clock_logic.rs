@@ -4,7 +4,8 @@
 //! trigger comes.
 
 use loom_core::audio_input::input_ring;
-use loom_core::signal::{EdgeDetector, gate_is_high, trigger};
+use loom_core::signal::{EdgeDetector, trigger};
+use loom_core::testing::output_high;
 use loom_core::{Controller, EngineConfig, ModuleId, ProbeKind, create_engine};
 
 /// The block sizes every test here runs at.
@@ -238,7 +239,7 @@ fn two_parts_take_turns() {
             assert_eq!(&spans(&out[loop_]), expected, "loop {loop_}, block {block}");
         }
         for (frame, _) in input.iter().enumerate() {
-            let high = out.iter().filter(|gate| gate_is_high(gate[frame])).count();
+            let high = out.iter().filter(|gate| output_high(gate[frame])).count();
             assert_eq!(high, 1, "frame {frame}, block {block}");
         }
     }

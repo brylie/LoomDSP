@@ -8,7 +8,7 @@
 use loom_core::signal::trigger;
 use loom_core::{MidiEvent, TransportSettings};
 use loom_modules::{
-    ALL, clock, display, dynamics, env, eq, filter, gate, io, level, lfo, logic, math, midi, mix, osc, phase, rand,
+    ALL, clock, display, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, midi, mix, osc, phase, rand,
     route, structure, time, transport, ui,
 };
 use loom_test::{Harness, Signal, reference};
@@ -304,6 +304,36 @@ fn voice_merge() {
         .param_at(0.06, "mode", 3.0)
         .param_at(0.08, "mode", 4.0)
         .check(reference!("voice_merge"));
+}
+
+/// Voice merge with Gate hand-off set to Retrigger, on the same voices and
+/// mode steps as `voice_merge`: each hand-off between held voices drops
+/// `gate` for one sample (#804).
+#[test]
+fn voice_merge_retrigger() {
+    Harness::new(&loom_modules::voice::MERGE)
+        .reference_outputs(&["out", "gate"])
+        .seconds(0.1)
+        .param("handoff", 1.0)
+        .bundle_input(
+            "in",
+            (0..8)
+                .map(|voice| {
+                    Signal::from_fn(move |frame| (voice as f32 + 1.0) * 0.05 + (frame as f32 * 0.001).sin() * 0.01)
+                })
+                .collect(),
+        )
+        .bundle_input(
+            "gate",
+            (0..8)
+                .map(|voice| Signal::from_fn(move |frame| if (frame / 120 + voice) % 3 == 0 { 1.0 } else { 0.0 }))
+                .collect(),
+        )
+        .param_at(0.02, "mode", 1.0)
+        .param_at(0.04, "mode", 2.0)
+        .param_at(0.06, "mode", 3.0)
+        .param_at(0.08, "mode", 4.0)
+        .check(reference!("voice_merge_retrigger"));
 }
 
 /// Voice assigner: a mono pitch and gate step through 6 notes into 8 voices,
@@ -908,6 +938,7 @@ fn every_dsp_module_has_a_reference_test() {
         &mix::JOIN,
         &mix::SPLIT,
         &dynamics::DYNAMICS,
+        &fx::delay::DELAY,
         &eq::EQ,
         &filter::CROSSOVER,
         &io::AUDIO_IN,
@@ -1257,6 +1288,37 @@ fn dynamics() {
             .param("threshold", -12.0)
             .param("attack", 0.001)
             .param("release", 0.01)
+            .check(path);
+    }
+}
+
+/// Every Delay mode built so far: a stereo burst, echoed at 50 ms with
+/// feedback, a dark Tone, and Spread, so the loop's parts all take part.
+#[test]
+fn delay_effect() {
+    for (mode, path) in [
+        (0.0, reference!("delay_effect_clean")),
+        (1.0, reference!("delay_effect_tape")),
+        (2.0, reference!("delay_effect_diffuse")),
+    ] {
+        let burst = |rate: f32| {
+            Signal::from_fn(move |frame| {
+                if frame < 2_400 {
+                    0.4 * (frame as f32 * rate).sin()
+                } else {
+                    0.0
+                }
+            })
+        };
+        Harness::new(&fx::delay::DELAY)
+            .seconds(0.25)
+            .stereo_input("in", [burst(0.05), burst(0.07)])
+            .param("mode", mode)
+            .param("time", 0.05)
+            .param("feedback", 60.0)
+            .param("tone", -0.3)
+            .param("spread", 40.0)
+            .param("mix", 0.5)
             .check(path);
     }
 }

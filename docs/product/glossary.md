@@ -24,7 +24,7 @@
 | **Front panel** | The panel of a patch or sub-patch: the controls and displays that hide its wiring. A sub-patch's front panel is also what its tile shows in the parent patch. |
 | **Grid** | LoomDSP's patch canvas, where every feature is a module. Named after the idea in Bitwig Studio's Grid. |
 | **Hold note** | A toolbar button that plays one note, for testing a patch without a MIDI keyboard. |
-| **Gate** | A signal used as on/off. Values above 0.5 are high. |
+| **Gate** | A signal used as on/off. An input goes high above 0.2 and low again below 0.1 (ADR-0068). |
 | **Group** | A set of loopers or other playable modules that take turns according to their next action. |
 | **Inspector** | The side panel that shows every parameter of the selected module, for exact values and settings that do not fit on the tile. |
 | **Level of detail** | Drawing less when zoomed out: tiles drop their text and live views, so large patches stay readable and fast. |

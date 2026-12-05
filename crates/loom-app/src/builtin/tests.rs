@@ -67,11 +67,12 @@ fn the_synth_voice_exposes_its_surface_in_order() {
     assert_eq!(names, ["effect 1 mix", "effect 2 mix", "effect 3 mix"]);
 }
 
-/// The Synth voice's two controls with a narrower range read as a percent of
-/// it, on its tile and to a screen reader (panels.md, Values on the front
-/// panel).
+/// The Synth voice's `env mod`, a linear share with a narrower range, reads
+/// as a percent of it, on its tile and to a screen reader (panels.md, Values
+/// on the front panel). Its `level` is the Amplifier's gain, which reads in
+/// decibels whatever its range (#646).
 #[test]
-fn the_synth_voices_narrow_ranges_read_as_percents() {
+fn the_synth_voices_surface_reads_percent_and_decibels() {
     let mut ui = crate::ui_test::Ui::open("synth-voice.ron");
     let _ = ui.redraw();
     let snapshot = ui.app().ui_snapshot();
@@ -81,7 +82,7 @@ fn the_synth_voices_narrow_ranges_read_as_percents() {
         widget.expect("on the tile").text.clone()
     };
     assert!(text("env mod").ends_with('%'), "{}", text("env mod"));
-    assert!(text("level").ends_with('%'), "{}", text("level"));
+    assert!(text("level").ends_with(" dB"), "{}", text("level"));
     assert!(!text("fine tune").ends_with('%'), "{}", text("fine tune"));
     let tree = ui.a11y_tree();
     let voice = tree.node_by_id(&crate::a11y::tree::tile_id(2));

@@ -334,17 +334,22 @@ fn a_readout_needs_a_level_display_and_a_known_width() {
     static MISSING: [Widget; 1] = [Widget::readout(0, 0, 3, "nothing")];
     static TRIGGER: [Widget; 1] = [Widget::readout(0, 0, 3, "hit")];
     static WIDTH: [Widget; 1] = [Widget::readout(0, 0, 4, "level")];
+    // 12 units is only for a readout whose module forms its text.
+    static WIDE: [Widget; 1] = [Widget::readout(0, 0, 12, "level")];
+    static WIDE_TEXT: [Widget; 1] = [Widget::readout_text(0, 0, 12, "level", |_| String::new())];
     let descriptor = |widgets| ModuleDescriptor {
         displays: &LEVEL,
-        panel: Panel::new(6, 4, widgets),
+        panel: Panel::new(12, 4, widgets),
         ..NAMED
     };
     assert!(descriptor(&GOOD).check_panel().is_ok());
+    assert!(descriptor(&WIDE_TEXT).check_panel().is_ok());
     assert!(!GOOD[0].is_control(), "a readout is a display");
     for (widgets, why) in [
         (&MISSING[..], "needs a display value"),
         (&TRIGGER[..], "cannot show a trigger"),
         (&WIDTH[..], "3 or 6"),
+        (&WIDE[..], "or 12 with its own text"),
     ] {
         let error = descriptor(widgets).check_panel().unwrap_err();
         assert!(error.contains(why) && error.contains("Readout"), "{error}");
@@ -878,7 +883,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             vertical: false,
         },
         WidgetKind::Light,
-        WidgetKind::Readout { width: 3 },
+        WidgetKind::Readout { width: 3, text: None },
         WidgetKind::Meter,
         WidgetKind::Scope,
         WidgetKind::LevelHistory,
@@ -888,6 +893,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             width: 6,
             label: "Shape",
             sample,
+            decorative: false,
         },
         WidgetKind::Button {
             mode: "mode",
