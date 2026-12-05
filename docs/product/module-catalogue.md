@@ -466,10 +466,10 @@ A role is a contract: a set of port names and core parameter names that a module
 |---|---|---|---|---|
 | Sound source `loom.role.source` | `pitch` (pitch, optional), `phase` (phase, optional) | `out` (audio) | `level` (optional), `tune` (st, optional), `octave` (oct, optional) | Sine, Saw, Pulse, Triangle, Noise. Later: Buffer reader, Grain engine, String model |
 | Filter `loom.role.filter` | `in` (audio), `cutoff` (pitch, optional) | `out` (audio) | `cutoff` (Hz), `resonance` (optional), `drive` (optional) | SVF, One-pole, Ladder. Later: Comb filter, Formant filter |
-| Shaper `loom.role.shaper` | `in` (audio) | `out` (audio) | `drive`, `mix` (optional) | Later: Shaper, Bit and rate reducer |
+| Shaper `loom.role.shaper` | `in` (audio) | `out` (audio) | `drive`, `mix` (optional) | Later: Shaper, Drive |
 | Envelope `loom.role.envelope` | `gate` (gate) | `out` (modulation) | `attack` (s), `release` (s), `decay` (s, optional), `sustain` (optional) | Envelope. Later: Segment envelope, Function generator |
 | Modulator `loom.role.modulator` | none | `out` (modulation) | `rate` (Hz, optional), `amount` (optional) | LFO, Random. Later: Curve reader |
-| Effect `loom.role.effect` | `in` (audio) | `out` (audio) | `mix` (optional) | Delay line, All-pass, Dynamics, EQ. Later: Reverb, Modulated delay |
+| Effect `loom.role.effect` | `in` (audio) | `out` (audio) | `mix` (optional) | Delay line, All-pass, Dynamics, EQ. Later: Reverb, Modulated delay, Bit and rate reducer, Ring and amplitude modulator, Drive |
 | Voice `loom.role.voice` | `pitch` (pitch), `gate` (gate), `velocity` (modulation, optional) | `out` (audio) | `level` (optional) | User sub-patches. Later: Synth voice, Drum voice, Sampler |
 
 Sound source takes a pitch, and a phase that replaces the source's own: an oscillator plays at its pitch with no phase cable, and any phase can drive it ([oscillators](../design/oscillators.md)). Both are optional, because Noise has neither. Voice takes the per-voice signals of ADR-0038 in place of a "note in". Most core parameters are optional because the built-in modules do not all have them; `level` and `amount` have no built-in part yet.
