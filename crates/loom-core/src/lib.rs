@@ -55,14 +55,14 @@ pub use data::{
     NoteEvent, NoteName, NotePlayer, Notes, Pattern, Playing, RawData, Samples, Scale, SlotData, Step,
 };
 pub use descriptor::{
-    BufferSpec, ButtonMode, Centred, Channels, CountChoices, CurveSpec, DataDefault, DataKind, DataSlotSpec,
-    DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Family, GridLane, GridSpec,
-    Handle, LABEL_UNITS, LaneKind, LineForm, LineValue, MAX_ACROSS, MAX_BUFFER_SECONDS, MAX_DATA_SLOTS, MAX_DISPLAYS,
-    MAX_MARKERS, MAX_SELECT_VALUES, MAX_TABLE_FRAMES, MAX_WAVETABLE_SAMPLES, Magnitude, MissingText, ModuleConfig,
-    ModuleDescriptor, ModuleRole, NotANumber, Panel, PanelRead, PanelText, ParamMapper, ParamMapping, ParamOptions,
-    ParamRange, ParamSpec, PatternSpec, Polarity, PortDefault, PortRange, PortSpec, RingForm, Ruler, RulerUnit,
-    ShownWhen, SpecKind, StepPattern, Undocumented, Unplugged, Widget, WidgetKind, assert_documented,
-    control_takes_modulation, number_text,
+    BufferSpec, ButtonMode, CELL_UNITS, Centred, Channels, CountChoices, CurveSpec, DataDefault, DataKind,
+    DataSlotSpec, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Family,
+    GridLane, GridSpec, Handle, LABEL_UNITS, LaneKind, LineForm, LineValue, MAX_ACROSS, MAX_BUFFER_SECONDS,
+    MAX_DATA_SLOTS, MAX_DISPLAYS, MAX_MARKERS, MAX_SELECT_VALUES, MAX_TABLE_FRAMES, MAX_WAVETABLE_SAMPLES, Magnitude,
+    MissingText, ModuleConfig, ModuleDescriptor, ModuleRole, NotANumber, Panel, PanelRead, PanelText, ParamMapper,
+    ParamMapping, ParamOptions, ParamRange, ParamSpec, PatternSpec, Polarity, PortDefault, PortRange, PortSpec,
+    RingForm, Ruler, RulerUnit, ShownWhen, SpecKind, StepPattern, Undocumented, Unplugged, Widget, WidgetKind,
+    assert_documented, control_takes_modulation, number_text,
 };
 pub use display::{DisplayReader, DisplaySource, TriggerFlag};
 pub use engine::{Engine, EngineConfig, EngineStats, RestartFadeSender};

@@ -15,6 +15,14 @@ use std::sync::Arc;
 #[cfg(test)]
 mod tests;
 
+// The canvas draws a step grid at the size the panel description gives it,
+// so the two must agree on its units: the canvas takes plain data and does
+// not depend on loom-core, so each has its own constants.
+const _: () = assert!(
+    loom_canvas::CELL_UNITS == loom_core::CELL_UNITS && loom_canvas::LABEL_UNITS == loom_core::LABEL_UNITS,
+    "the canvas and the panel description size a step grid alike"
+);
+
 /// What a lane of kind `kind` draws.
 fn form(kind: LaneKind) -> LaneForm {
     match kind {

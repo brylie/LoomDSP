@@ -6,7 +6,7 @@ use super::{
 };
 
 mod grid;
-pub use grid::{GridLane, GridSpec, LABEL_UNITS, MAX_ACROSS};
+pub use grid::{CELL_UNITS, GridLane, GridSpec, LABEL_UNITS, MAX_ACROSS};
 
 /// Most values a select list can offer. A list this long still scrolls and
 /// types ahead in reasonable time, and a larger range belongs on a number.
