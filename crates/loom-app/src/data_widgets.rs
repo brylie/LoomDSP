@@ -109,12 +109,13 @@ pub(crate) fn grid_data(node: &Node, widget: &Widget, spec: &GridSpec) -> GridDa
     GridData { lanes }
 }
 
-/// What a step grid's cells are worked out from: the module's kind, its
-/// slot's pattern, held so that it is never freed while kept, or none at
-/// the slot's default, and each lane's length parameter's base value.
+/// What a step grid's cells are worked out from: its slot's pattern, held
+/// so that it is never freed while kept, or none at the slot's default, and
+/// each lane's length parameter's base value. A module keeps its kind for
+/// as long as its ID lives, and New and Open start new widgets, so the
+/// module's kind needs no place here.
 #[derive(Debug, Clone)]
 struct GridSource {
-    kind: &'static str,
     pattern: Option<Arc<Pattern>>,
     lengths: Vec<Option<u32>>,
 }
@@ -126,7 +127,7 @@ impl PartialEq for GridSource {
             (None, None) => true,
             _ => false,
         };
-        self.kind == other.kind && same_pattern && self.lengths == other.lengths
+        same_pattern && self.lengths == other.lengths
     }
 }
 
@@ -150,11 +151,7 @@ impl GridSource {
                 node.params.get(p).map(|value| value.to_bits())
             })
             .collect();
-        Self {
-            kind: d.id,
-            pattern,
-            lengths,
-        }
+        Self { pattern, lengths }
     }
 }
 
