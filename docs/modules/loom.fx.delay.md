@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-Echoes a sound in time with the music or in seconds, clean, like a tape, smeared into a wash, or dark and rough like a chain of storage cells, and bounces the repeats between the sides.
+Echoes a sound in time with the music or in seconds, clean, like a tape, smeared into a wash, dark and rough like a chain of storage cells, or backward, and bounces the repeats between the sides.
 
 | | |
 |---|---|
@@ -28,7 +28,7 @@ Echoes a sound in time with the music or in seconds, clean, like a tape, smeared
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Mode** (`mode`) | Clean, Tape, Diffuse, or Analog | Clean | What each repeat does to the sound. |
+| **Mode** (`mode`) | Clean, Tape, Diffuse, Analog, or Reverse | Clean | What each repeat does to the sound. |
 | **Time mode** (`time_mode`) | Seconds or Notes | Seconds | Whether the time is set in seconds or as a note at the tempo. |
 | **Time** (`time`) | 0.001 to 8 s, logarithmic | 0.375 s | How long until the first echo. |
 | **Note** (`time_note`) | 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1/8 dotted | How long until the first echo, as a note at the tempo. |
@@ -68,10 +68,11 @@ Echoes a sound in time with the music or in seconds, clean, like a tape, smeared
 
 The Delay records what it hears and plays it back a moment later. Feedback sends each echo round again, a little quieter, so one sound becomes a row of repeats. The [design](../design/delay-effect.md) has every rule, and [Echoes and reverberation](../learn/echoes-and-reverberation.md) explains the ideas.
 
-- **Modes.** Clean repeats the sound exactly. Tape darkens each repeat a little more, loses the lowest lows, and bends the pitch slowly with Wobble, as a worn tape machine does. Diffuse runs each repeat through four short all-pass filters, so the repeats soften into a wash while keeping their level. Analog darkens and roughens each repeat as a chain of storage cells does, more so at long times, and drifts the pitch gently.
-- **Time.** In Seconds, Time sets the gap from 1 ms to 8 s. In Notes, the gap is a note at the tempo, so the echoes stay on the beat when the tempo changes. A time longer than 8 s, or shorter than a mode allows, is held at the limit, and the readout says "held at".
+- **Modes.** Clean repeats the sound exactly. Tape darkens each repeat a little more, loses the lowest lows, and bends the pitch slowly with Wobble, as a worn tape machine does. Diffuse runs each repeat through four short all-pass filters, so the repeats soften into a wash while keeping their level. Analog darkens and roughens each repeat as a chain of storage cells does, more so at long times, and drifts the pitch gently. Reverse plays each echo backward.
+- **Time.** In Seconds, Time sets the gap from 1 ms to 8 s. In Notes, the gap is a note at the tempo, so the echoes stay on the beat when the tempo changes. A time longer than 8 s, or than 4 s in Reverse, or shorter than a mode allows, is held at the limit, and the readout says "held at".
 - **Turning Time while it plays.** With Change at Fade, the default in Clean and Diffuse, a turning time knob is followed in 30 ms crossfades, so it moves in small steps with no pitch bend. With Glide, and always in Tape and Analog, the echoes slide to the new time and the pitch bends while they move, like a tape machine changing speed.
 - **Feedback at 100%.** Clean and Diffuse with Tone at Flat hold their repeats for as long as you like. Tape, Analog, and any Tone other than Flat, fade slowly. Every repeat passes a soft limit, so the loop never runs away, however loud the input.
+- **Reverse.** Reverse plays one echo and has no wobble. Taps, Change and Wobble come back when you leave Reverse, with the values you set. Time sets the length of each backward piece, from 20 ms to 4 s. Reverse swells at each splice. At very short times it turns into a buzz. At 100% feedback Reverse fades very slowly and settles into a buzz. Try this: Play short notes. Set Time to 1 s and Mix to 50%. Each note's echo swells into the note.
 - **Taps.** With more than one tap, each repeat holds that many echoes, spaced evenly across the time and each quieter than the last, for a short rhythm inside every repeat. Only the last tap feeds back, so Feedback sets the same tail at any number of taps. With more taps the shortest time is longer, so the first tap still has room.
 - **Tone.** Left of the middle darkens the repeats, right thins them. The change builds up on each pass.
 - **Spread.** At 0 each side echoes itself. At 100% each repeat moves to the other side, so they bounce left and right.

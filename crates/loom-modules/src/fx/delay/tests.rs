@@ -236,3 +236,58 @@ fn analog_copies_while_its_clock_moves() {
     // The clock moved while they played.
     assert!(first.chain_hz < 6_000.0, "{}", first.chain_hz);
 }
+
+/// Reverse holds its window between 20 ms and 4 s, with `held` 1 at either
+/// limit (rules 8 and 22).
+#[test]
+fn reverse_holds_its_window_between_20_ms_and_4_s() {
+    assert_eq!(
+        displays_after(&[(Delay::MODE, 4.0), (Delay::TIME, 6.0)], 120.0, 64),
+        [4.0, 1.0]
+    );
+    assert_eq!(
+        displays_after(&[(Delay::MODE, 4.0), (Delay::TIME, 0.005)], 120.0, 64),
+        [0.02, 1.0]
+    );
+    assert_eq!(
+        displays_after(&[(Delay::MODE, 4.0), (Delay::TIME, 1.0)], 120.0, 64),
+        [1.0, 0.0]
+    );
+    // Taps left at 4 do not lengthen Reverse's floor: it plays one tap.
+    let taps = [(Delay::MODE, 4.0), (Delay::TIME, 0.03), (Delay::TAPS, 4.0)];
+    assert_eq!(displays_after(&taps, 120.0, 64), [0.03, 0.0]);
+}
+
+/// Change reaches only the modes that show it: Reverse left on Glide still
+/// moves its main heads by Fade, so they sit on whole samples when Reverse
+/// is left (rule 11).
+#[test]
+fn change_does_not_reach_reverse() {
+    let mut delay = delay_with(&[(Delay::MODE, 4.0), (Delay::CHANGE, 1.0), (Delay::TIME, 0.1)], 64);
+    run(&mut delay, 120.0, 64);
+    delay.set_param(Delay::TIME, 0.2);
+    // Within one 30 ms fade the heads are at their target, on a whole sample.
+    for _ in 0..30 {
+        run(&mut delay, 120.0, 64);
+    }
+    let heads = delay.sides[0].heads.moving_to();
+    assert_eq!(heads.last(), 0.2 * f64::from(RATE));
+    assert_eq!(delay.sides[0].heads.delay(), 0.2 * f64::from(RATE));
+}
+
+/// The Delay's help page, whose hand-written notes these tests pin.
+const HELP_PAGE: &str = include_str!("../../../../../docs/modules/loom.fx.delay.md");
+
+/// The help page says, word for word, what a player meets in Reverse: what
+/// it hides, its swell and buzz, its tail at 100%, and a way to try it.
+#[test]
+fn the_help_page_says_what_reverse_does() {
+    for words in [
+        "Reverse plays one echo and has no wobble. Taps, Change and Wobble come back when you leave Reverse, with the values you set.",
+        "Reverse swells at each splice. At very short times it turns into a buzz.",
+        "At 100% feedback Reverse fades very slowly and settles into a buzz.",
+        "Play short notes. Set Time to 1 s and Mix to 50%. Each note's echo swells into the note.",
+    ] {
+        assert!(HELP_PAGE.contains(words), "the help page lacks: {words}");
+    }
+}

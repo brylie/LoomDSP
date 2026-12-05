@@ -13,8 +13,10 @@ use loom_test::{Harness, Render, Signal};
 
 const RATE: f32 = 48_000.0;
 
-/// Clean, Tape, Diffuse, and Analog, by number.
-const MODES: [f32; 4] = [0.0, 1.0, 2.0, 3.0];
+/// Clean, Tape, Diffuse, Analog, and Reverse, by number.
+const MODES: [f32; 5] = [0.0, 1.0, 2.0, 3.0, 4.0];
+/// Reverse, by number.
+const REVERSE: f32 = 4.0;
 
 /// A one-sample impulse of `size` at frame 0.
 fn impulse(size: f32) -> Signal {
@@ -175,8 +177,13 @@ fn the_output_is_bounded_at_full_feedback() {
     for mode in MODES {
         // Every buffer sample is at most 2, and 4 taps' levels sum to 2.5.
         // Clean and Diffuse settle on whole samples; Tape and Analog read
-        // between them as they wobble, up to 1.25 times (rule 17).
-        let wet = if mode == 1.0 || mode == 3.0 { 6.25 } else { 5.0 };
+        // between them as they wobble, up to 1.25 times. Reverse's two heads
+        // sum to 1 on whole samples, one tap (rule 17).
+        let wet = match mode as u32 {
+            1 | 3 => 6.25,
+            4 => 2.5,
+            _ => 5.0,
+        };
         let render = both(plain(60.0), noise(1), noise(2))
             .param("mode", mode)
             .param("taps", 4.0)
@@ -230,6 +237,11 @@ fn a_tail_falls_as_feedback_predicts() {
         let peak = left[..first + 480].iter().fold(0.0f32, |top, x| top.max(x.abs()));
         let tail = left[start..].iter().fold(0.0f32, |top, x| top.max(x.abs()));
         assert!(tail <= peak * 0.001, "mode {mode}: tail {tail} against {peak}");
+        // Reverse's echoes are windowed pieces played backward, not copies at
+        // fixed levels, so only the fall applies.
+        if mode == REVERSE {
+            continue;
+        }
         // Nor faster: the energy from the third echo on is 0.7⁴ of the energy
         // from the first on, two passes less. Each sum starts half a time
         // before its echo and runs to the end, so Diffuse's smearing does not
@@ -1041,4 +1053,192 @@ fn analog_resets_and_copies() {
     harness.check_reset();
     harness.check_copy_state_repeatable(9_000);
     harness.check_non_finite_recovery();
+}
+
+/// Seeded white noise from -`size` to `size` for the first `seconds`, then
+/// silence.
+fn noise_burst(seed: u32, seconds: f32, size: f32) -> Signal {
+    let end = (seconds * RATE) as usize;
+    Signal::from_fn(move |frame| {
+        if frame >= end {
+            return 0.0;
+        }
+        let mut x = (frame as u32).wrapping_mul(0x9E37_79B9) ^ seed;
+        x ^= x >> 15;
+        x = x.wrapping_mul(0x85EB_CA6B);
+        x ^= x >> 13;
+        ((x as f32 / u32::MAX as f32) * 2.0 - 1.0) * size
+    })
+}
+
+/// The RMS of each whole second of `signal`.
+fn rms_by_second(signal: &[f32]) -> Vec<f32> {
+    signal
+        .as_chunks::<{ RATE as usize }>()
+        .0
+        .iter()
+        .map(|c| rms(c))
+        .collect()
+}
+
+/// `signal` through a 4th-order Butterworth low-pass at 20 Hz: what lies
+/// below 20 Hz.
+fn below_20_hz(signal: &[f32]) -> Vec<f32> {
+    let sections = loom_dsp::filter::butterworth_dampings::<2>().map(|d| svf::Coefficients::new(20.0, d, RATE));
+    let mut filters = [svf::Svf::new(); 2];
+    signal
+        .iter()
+        .map(|&x| {
+            let low = filters[0].tick(x, sections[0]).low;
+            filters[1].tick(low, sections[1]).low
+        })
+        .collect()
+}
+
+/// A rising sawtooth at 100 Hz comes out falling: each head reads backward
+/// through the buffer, so between the saw's jumps nearly every step of the
+/// echo is down, where Clean's are up. It holds from the first window of a
+/// Delay created in Reverse. Until 1.5 windows in, a head still reads back
+/// to before the input began, so from then on the echo has no gap: no 10 ms
+/// stretch falls below half the median level (delay-effect.md, rule 22,
+/// criterion 20).
+#[test]
+fn reverse_plays_a_rising_ramp_falling() {
+    let saw = || Signal::from_fn(|frame| (frame % 480) as f32 / 480.0 - 0.5);
+    let share_down = |mode: f32| {
+        let render = both(plain(1.0), saw(), saw())
+            .param("mode", mode)
+            .param("time", 0.2)
+            .render();
+        let left = side(&render, 0)[(0.21 * RATE) as usize..].to_vec();
+        let small: Vec<f32> = left
+            .windows(2)
+            .map(|w| w[1] - w[0])
+            .filter(|step| step.abs() < 0.01)
+            .collect();
+        let down = small.iter().filter(|&&step| step < 0.0).count() as f32 / small.len() as f32;
+        (down, left)
+    };
+    let (forward, _) = share_down(0.0);
+    assert!(forward < 0.05, "Clean: {forward} of its steps fall");
+    let (backward, left) = share_down(REVERSE);
+    assert!(backward > 0.95, "Reverse: {backward} of its steps fall");
+    // A head reads back to before the input began until 1.5 windows in, so
+    // the level is whole from 0.3 s.
+    let mut levels: Vec<f32> = left[(0.09 * RATE) as usize..]
+        .as_chunks::<480>()
+        .0
+        .iter()
+        .map(|c| rms(c))
+        .collect();
+    levels.sort_by(f32::total_cmp);
+    let (least, median) = (levels[0], levels[levels.len() / 2]);
+    assert!(least > 0.5 * median, "a gap: {least} against {median}");
+}
+
+/// At 100% feedback Reverse nearly holds, as Clean does: its two heads read
+/// one window apart, so whatever repeats every window passes whole, and only
+/// what lies between those frequencies fades. After a 0.2 s noise burst at
+/// Time 1 s, the tail is bounded, never grows past its first second, and is
+/// at least 3 dB down 57 s later (5.0 dB measured). A longer burst fills
+/// the loop with more of what repeats every window, so it fades less: 1.2 dB
+/// after a 2 s burst. Its 20 Hz high-pass keeps DC and the lowest lows from
+/// building up (delay-effect.md, rules 14 and 22).
+#[test]
+fn reverse_at_full_feedback_fades_very_slowly() {
+    let render = both(plain(60.0), noise_burst(7, 0.2, 0.5), noise_burst(7, 0.2, 0.5))
+        .param("mode", REVERSE)
+        .param("time", 1.0)
+        .param("feedback", 100.0)
+        .render();
+    check_slow_tail(side(&render, 0), 2.5, 3.0, "Reverse");
+}
+
+/// The checks of a tail at 100% feedback after a burst, from 2 s on: every
+/// sample finite and within `wet`, no second louder than the first, within
+/// 1%, the last second at least `fall_db` under it, DC below
+/// 0.001 there, and what lies below 20 Hz at least 40 dB under the first
+/// second's level in the last second and never above its own first value.
+fn check_slow_tail(signal: &[f32], wet: f32, fall_db: f32, case: &str) {
+    assert!(
+        signal.iter().all(|y| y.is_finite() && y.abs() <= wet),
+        "{case}: out of bounds"
+    );
+    let tail = &signal[(2.0 * RATE) as usize..];
+    let levels = rms_by_second(tail);
+    let first = levels[0];
+    for (k, &level) in levels.iter().enumerate() {
+        assert!(
+            level <= first * 1.01,
+            "{case}: second {} rose to {level} from {first}",
+            k + 2
+        );
+    }
+    let last = *levels.last().unwrap();
+    let fall = 20.0 * (first / last).log10();
+    assert!(fall >= fall_db, "{case}: fell {fall} dB");
+    let end = &tail[tail.len() - RATE as usize..];
+    let dc = end.iter().sum::<f32>() / end.len() as f32;
+    assert!(dc.abs() < 0.001, "{case}: DC {dc}");
+    let low = rms_by_second(&below_20_hz(tail));
+    let low_db = 20.0 * (first / low.last().unwrap()).log10();
+    assert!(low_db >= 40.0, "{case}: below 20 Hz only {low_db} dB under");
+    for (k, &level) in low.iter().enumerate() {
+        assert!(level <= low[0] * 1.001, "{case}: below 20 Hz rose in second {}", k + 2);
+    }
+}
+
+/// The largest output step for a slow loud sine with the mode changed at
+/// 0.15 s, and again at `at` seconds if given: feedback 0, every echo heard.
+fn mode_change_step(start: f32, first: f32, then: Option<(f64, f32)>) -> f32 {
+    let x = |frame: usize| {
+        if frame < 14_400 {
+            let envelope = 0.5 - 0.5 * (frame as f32 * core::f32::consts::TAU / 14_400.0).cos();
+            (frame as f32 * 0.005).sin() * 0.9 * envelope
+        } else {
+            0.0
+        }
+    };
+    let mut harness = both(plain(0.6), Signal::from_fn(x), Signal::from_fn(x))
+        .param("mode", start)
+        .param("time", 0.1)
+        .param_at(0.15, "mode", first);
+    if let Some((at, second)) = then {
+        harness = harness.param_at(at, "mode", second);
+    }
+    let render = harness.render();
+    worst_step(side(&render, 0), 0.0)
+}
+
+/// The Fade bound for a change of read path with the slow sine of
+/// [`mode_change_step`] in the buffer: its own step, 0.0045, plus the 30 ms
+/// blend's steepest step across two reads up to 1.8 apart, plus Reverse's
+/// splice at Time 0.1 s, and 0.005 for the colour stages (rules 11 and 28).
+fn path_bound() -> f32 {
+    let blend = (core::f32::consts::PI / (2.0 * 1440.0)).sin() * 1.8;
+    let splice = (core::f32::consts::PI / (2.0 * 2400.0)).sin() * 1.8;
+    0.0045 + blend + splice + 0.005
+}
+
+/// A change into or out of Reverse crossfades the two reads over 30 ms, so
+/// with a loud sine playing it adds no step beyond the Fade bound. A change
+/// back within 30 ms finds Reverse's heads where they were, so it does not
+/// step either (rule 28).
+#[test]
+fn a_change_into_or_out_of_reverse_does_not_step() {
+    let bound = path_bound();
+    for (start, first, then) in [
+        (0.0, REVERSE, None),
+        (REVERSE, 0.0, None),
+        (2.0, REVERSE, None),
+        (REVERSE, 1.0, None),
+        (REVERSE, 0.0, Some((0.16, REVERSE))),
+        (0.0, REVERSE, Some((0.16, 0.0))),
+    ] {
+        let worst = mode_change_step(start, first, then);
+        assert!(
+            worst <= bound,
+            "{start} to {first}, then {then:?}: step {worst}, bound {bound}"
+        );
+    }
 }

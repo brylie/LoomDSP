@@ -1,4 +1,4 @@
-//! Delay (MT-DELAY-04): echoes in time with the music or in seconds, in four
+//! Delay (MT-DELAY-04): echoes in time with the music or in seconds, in five
 //! characters, with up to four taps, that bounce between the sides.
 //!
 //! Spec: `docs/design/delay-effect.md`. Explainer:
@@ -6,7 +6,8 @@
 //! algorithms in [`loom_dsp::echo`] and [`loom_dsp::delay`].
 //!
 //! Each side's loop reads its buffer before it writes. What it reads is the
-//! wet signal and, crossed by Spread, the repeat that feeds back. The write is
+//! wet signal and, crossed by Spread, the repeat that feeds back. Most modes
+//! read with the main heads; Reverse reads with two heads that run backward. The write is
 //! the loop's input plus the feedback, through the mode's colour stage, then
 //! Tone, then the soft limit, so every buffer sample is at most 2 in size.
 
@@ -19,7 +20,7 @@ use loom_core::{
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::delay::{Allpass, DelayLine};
-use loom_dsp::echo::{self, Heads, Move, Target, Wobble};
+use loom_dsp::echo::{self, Heads, Move, Reverser, Target, Wobble};
 use loom_dsp::filter::dc_blocker::DcBlocker;
 use loom_dsp::filter::{one_pole, svf};
 use loom_dsp::shaper;
@@ -38,7 +39,7 @@ const DOTTED_EIGHTH: f32 = 10.0;
 
 /// The modes, in the order they are built, so a later mode never moves an
 /// earlier one (delay-effect.md, Modes).
-const MODES: &[&str] = &["Clean", "Tape", "Diffuse", "Analog"];
+const MODES: &[&str] = &["Clean", "Tape", "Diffuse", "Analog", "Reverse"];
 /// The mode numbers.
 const CLEAN: u32 = 0;
 /// Tape.
@@ -47,6 +48,8 @@ const TAPE: u32 = 1;
 const DIFFUSE: u32 = 2;
 /// Analog.
 const ANALOG: u32 = 3;
+/// Reverse.
+const REVERSE: u32 = 4;
 /// The modes that show Wobble, and whose read it moves.
 const WOBBLES: &[u32] = &[TAPE, ANALOG];
 /// The modes that show Diffusion.
@@ -62,6 +65,12 @@ const NOTES: &[u32] = &[1];
 
 /// The longest time, in seconds (delay-effect.md, rule 6).
 const MOST_SECONDS: f64 = 8.0;
+/// Reverse's longest window: a head reads back across up to two of them, and
+/// the buffer holds 8 s (rule 22).
+const REVERSE_MOST_SECONDS: f64 = 4.0;
+/// Reverse's shortest window: below it the splices come so fast that the
+/// echo is a buzz (rule 8).
+const REVERSE_LEAST_SECONDS: f64 = 0.020;
 /// Room past the longest time for Tape's wobble, in seconds (rule 7).
 const HEADROOM_SECONDS: f64 = 0.004;
 /// The glide's time constant in Clean and Diffuse, in seconds (rule 11).
@@ -154,7 +163,7 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
     name: "Delay",
     category: "Effects",
     family: loom_core::Family::FiltersAndEffects,
-    description: "Echoes a sound in time with the music or in seconds, clean, like a tape, smeared into a wash, or dark and rough like a chain of storage cells, and bounces the repeats between the sides.",
+    description: "Echoes a sound in time with the music or in seconds, clean, like a tape, smeared into a wash, dark and rough like a chain of storage cells, or backward, and bounces the repeats between the sides.",
     inputs: &[stereo_port("in", "In", "The sound to echo.", Channels::Stereo)],
     outputs: &[stereo_port(
         "out",
@@ -348,6 +357,8 @@ struct Side {
     /// Analog's two low-pass sections and its 20 Hz high-pass (rule 21).
     chain_filters: [svf::Svf; 2],
     chain_rumble: one_pole::OnePole,
+    /// Reverse's 20 Hz high-pass (rule 22).
+    reverse_rumble: one_pole::OnePole,
     /// Diffuse's all-pass lengths, prime numbers of samples.
     lengths: [usize; 4],
     /// Their sum: how much sooner Diffuse reads.
@@ -369,6 +380,9 @@ struct Delay {
     memory: [Memory; 2],
     sides: [Side; 2],
     colour: Colour,
+    /// Reverse's two heads, the same on both sides (rule 22). They run while
+    /// Reverse is heard.
+    reverser: Reverser,
     /// The mode playing now, and the one it fades from while a mode change
     /// runs, with the frames into that fade.
     mode: u32,
@@ -440,6 +454,7 @@ impl Delay {
                 dc: DcBlocker::new(DC_CUTOFF_HZ, sample_rate),
                 chain_filters: [svf::Svf::new(); 2],
                 chain_rumble: one_pole::OnePole::new(),
+                reverse_rumble: one_pole::OnePole::new(),
                 lengths,
                 chain: lengths.iter().sum::<usize>() as f64,
             }
@@ -454,6 +469,7 @@ impl Delay {
             memory: [memory(), memory()],
             sides: [side(0), side(1)],
             colour: Colour::new(sample_rate),
+            reverser: Reverser::new(default_delay),
             mode: CLEAN,
             leaving: None,
             settle: true,
@@ -484,6 +500,13 @@ impl Delay {
         (value.round().max(0.0) as u32).min(MODES.len() as u32 - 1)
     }
 
+    /// True while Reverse is heard: it is the mode, or a blend fades it out.
+    /// Its heads run only then, so a change back within 30 ms finds them
+    /// where they were (rule 28).
+    fn reverse_heard(&self) -> bool {
+        self.mode == REVERSE || matches!(self.leaving, Some((REVERSE, _)))
+    }
+
     /// Tone's filter settings for a tone value (rule 18): a low-pass from
     /// 20 kHz to 1 kHz below 0, a high-pass from 20 Hz to 1 kHz above it.
     fn tone_coefficients(&self, tone: f32) -> svf::Coefficients {
@@ -500,12 +523,17 @@ impl Delay {
     /// the taps, so the first tap still reads at the floor (rule 26).
     fn target(&self, seconds: f64, mode: u32, taps: usize) -> (f64, bool) {
         let requested = (seconds * self.rate).round();
-        let floor = if mode == DIFFUSE {
-            self.sides[1].chain + 2.0
-        } else {
-            2.0
+        let floor = match mode {
+            DIFFUSE => self.sides[1].chain + 2.0,
+            REVERSE => (REVERSE_LEAST_SECONDS * self.rate).round(),
+            _ => 2.0,
         } * taps as f64;
-        let most = (MOST_SECONDS * self.rate).round();
+        let most = if mode == REVERSE {
+            REVERSE_MOST_SECONDS
+        } else {
+            MOST_SECONDS
+        };
+        let most = (most * self.rate).round();
         let total = if requested.is_nan() {
             floor
         } else {
@@ -582,6 +610,21 @@ fn set_offset(mode: u32, part: (f64, f64), amount: f32, taps: &echo::Taps, rate:
     wobble_offset(mode, part, f64::from(amount.min(depth)), rate)
 }
 
+/// How a mode reads the buffer.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Path {
+    /// The main heads, with their taps.
+    Heads,
+    /// Reverse's two heads (rule 22).
+    Reverse,
+}
+
+/// How `mode` reads the buffer. A change between two modes that read the
+/// same way needs no blend of reads.
+fn path_of(mode: u32) -> Path {
+    if mode == REVERSE { Path::Reverse } else { Path::Heads }
+}
+
 /// A feedback product below this is 0, so a fading tail never ends in
 /// denormals (rule 16).
 const FLUSH: f32 = 1e-20;
@@ -621,6 +664,7 @@ impl Module for Delay {
         self.shown_time = other.shown_time;
         self.held = other.held;
         self.colour = other.colour;
+        self.reverser = other.reverser;
         self.chain_hz = other.chain_hz;
         true
     }
@@ -657,7 +701,9 @@ impl Module for Delay {
             } else {
                 f64::from(time_p.at_or(i, self.time))
             };
-            let glide = change_p.at_or(i, self.change) >= 0.5;
+            // Only the modes that show Change take it, so a Glide left set
+            // never reaches Reverse (rule 11).
+            let glide = CHANGES.contains(&mode) && change_p.at_or(i, self.change) >= 0.5;
             let taps = if TAPPED.contains(&mode) {
                 (taps_p.at_or(i, self.taps).round().clamp(1.0, echo::MOST_TAPS as f32)) as usize
             } else {
@@ -695,9 +741,16 @@ impl Module for Delay {
             // any block size.
             let parts = [self.sides[0].wobble.tick_parts(), self.sides[1].wobble.tick_parts()];
             let mut amount = self.wobble_amount.tick();
+            let reversing = self.reverse_heard();
             if mode != self.mode && self.change_mode(mode, parts, amount) {
                 // The taps now sit where the old mode's wobble put them.
                 amount = 0.0;
+            }
+            // Reverse's heads start only from silence: on entry from no
+            // share, or on the frame the heads settle after a load or a
+            // reset (rule 22).
+            if mode == REVERSE && (self.settle || !reversing) {
+                self.reverser.start(self.target(seconds, REVERSE, 1).0);
             }
             self.follow_the_clock(total);
             let colour = self.colour;
@@ -723,6 +776,18 @@ impl Module for Delay {
             } else {
                 Move::Fade
             };
+
+            // The blend between the mode and the one it leaves, with the
+            // incoming mode's share.
+            let fading = self.leaving.map(|(from, n)| {
+                let length = self.sides[0].heads.fade_length();
+                let level = (0.5 - 0.5 * (core::f64::consts::PI * f64::from(n) / f64::from(length)).cos()) as f32;
+                (from, n, length, level)
+            });
+            // Reverse's heads, one frame on, while Reverse is heard.
+            let reversed = self
+                .reverse_heard()
+                .then(|| self.reverser.tick(self.target(seconds, REVERSE, 1).0));
 
             // Read both sides before either writes. The wet signal is every
             // tap at its level; the loop takes the last tap at full level
@@ -755,7 +820,7 @@ impl Module for Delay {
                     }
                     (sum, fed)
                 };
-                (wet[s], last[s]) = if now.level == 0.0 {
+                let heads_read = if now.level == 0.0 {
                     play(&now.old)
                 } else {
                     let ((old, old_last), (new, new_last)) = (play(&now.old), play(&now.new));
@@ -763,6 +828,26 @@ impl Module for Delay {
                         old + now.level * (new - old),
                         old_last + now.level * (new_last - old_last),
                     )
+                };
+                // Reverse's read: both heads at their levels, one tap, so the
+                // wet signal is also the repeat.
+                let reverse_read = reversed.map(|now| {
+                    let x = now.levels[0] * line.read(now.delays[0]) + now.levels[1] * line.read(now.delays[1]);
+                    (x, x)
+                });
+                let read = |path: Path| match (path, reverse_read) {
+                    (Path::Reverse, Some(read)) => read,
+                    _ => heads_read,
+                };
+                // A change between modes that read another way crossfades the
+                // two reads with shares that sum to 1, the colour blend's law
+                // (rule 28).
+                (wet[s], last[s]) = match fading {
+                    Some((from, _, _, level)) if path_of(from) != path_of(mode) => {
+                        let ((new, new_last), (old, old_last)) = (read(path_of(mode)), read(path_of(from)));
+                        (old + level * (new - old), old_last + level * (new_last - old_last))
+                    }
+                    _ => read(path_of(mode)),
                 };
             }
             self.settle = false;
@@ -778,11 +863,6 @@ impl Module for Delay {
                 (1.0 - spread) * last[0] + spread * last[1],
                 (1.0 - spread) * last[1] + spread * last[0],
             ];
-            let fading = self.leaving.map(|(from, n)| {
-                let length = self.sides[0].heads.fade_length();
-                let level = (0.5 - 0.5 * (core::f64::consts::PI * f64::from(n) / f64::from(length)).cos()) as f32;
-                (from, n, length, level)
-            });
             for s in 0..2 {
                 let mut back = feedback * crossed[s];
                 if back.abs() < FLUSH {
@@ -873,6 +953,7 @@ impl Module for Delay {
             side.dc.reset();
             side.chain_filters.iter_mut().for_each(svf::Svf::reset);
             side.chain_rumble.reset();
+            side.reverse_rumble.reset();
         }
         self.mode = Self::mode_of(self.mode_value);
         self.leaving = None;

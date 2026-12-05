@@ -172,3 +172,47 @@ fn analog_at_full_feedback_fades_slowly() {
     let analog = params(&[(Delay::MODE, 3.0), (Delay::FEEDBACK, 100.0)]);
     assert!(spoken_line(&read(&[0.3, 0.0], &analog)).ends_with("Feedback 100%, repeats fade slowly."));
 }
+
+/// Reverse says no count: "Delay, Reverse. 375 ms. Feedback 50%.", with
+/// "Held at" when held, and "repeats fade slowly" at exactly 100% only. In
+/// Seconds a time on a note at the tempo is named, as in every mode.
+#[test]
+fn reverse_says_no_count() {
+    let at_100_bpm = |displays: &[f32], params: &[f32]| {
+        spoken_line(&PanelRead {
+            displays,
+            params,
+            tempo: 100.0,
+            beats_per_bar: 4.0,
+        })
+    };
+    let half = params(&[(Delay::MODE, 4.0), (Delay::FEEDBACK, 50.0)]);
+    assert_eq!(
+        at_100_bpm(&[0.375, 0.0], &half),
+        "Delay, Reverse. 375 ms. Feedback 50%."
+    );
+    assert_eq!(
+        at_100_bpm(&[4.0, 1.0], &half),
+        "Delay, Reverse. Held at 4 s. Feedback 50%."
+    );
+    assert_eq!(
+        spoken_line(&read(&[0.375, 0.0], &half)),
+        "Delay, Reverse. 375 ms, a dotted eighth. Feedback 50%."
+    );
+    let full = params(&[(Delay::MODE, 4.0), (Delay::FEEDBACK, 100.0)]);
+    assert_eq!(
+        at_100_bpm(&[0.375, 0.0], &full),
+        "Delay, Reverse. 375 ms. Feedback 100%, repeats fade slowly."
+    );
+    let nearly = params(&[(Delay::MODE, 4.0), (Delay::FEEDBACK, 99.6)]);
+    assert_eq!(
+        at_100_bpm(&[0.375, 0.0], &nearly),
+        "Delay, Reverse. 375 ms. Feedback 100%."
+    );
+    // Taps are hidden in Reverse, so a count left set says nothing.
+    let taps = params(&[(Delay::MODE, 4.0), (Delay::FEEDBACK, 50.0), (Delay::TAPS, 3.0)]);
+    assert!(!at_100_bpm(&[0.375, 0.0], &taps).contains("tap"));
+    // The readout says the hold in lower case.
+    assert_eq!(readout_text(&read(&[4.0, 1.0], &half)), "held at 4 s");
+    assert_eq!(readout_text(&read(&[0.02, 1.0], &half)), "held at 20 ms");
+}

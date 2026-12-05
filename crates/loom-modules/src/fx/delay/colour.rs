@@ -1,7 +1,7 @@
 //! The colour stages: what each mode does to the write on every pass
-//! (delay-effect.md, rules 19 to 21).
+//! (delay-effect.md, rules 19 to 22).
 
-use super::{ANALOG, DIFFUSE, Delay, Frame, Memory, Side, TAPE};
+use super::{ANALOG, DIFFUSE, Delay, Frame, Memory, REVERSE, Side, TAPE};
 use loom_dsp::delay::Allpass;
 use loom_dsp::echo;
 use loom_dsp::filter::{butterworth_dampings, one_pole, svf};
@@ -36,9 +36,10 @@ const CELLS: f64 = 4096.0;
 const CHAIN_LOWEST_HZ: f32 = 1_500.0;
 /// And at or below this, or 0.45 f_s if that is lower.
 const CHAIN_HIGHEST_HZ: f32 = 16_000.0;
-/// Analog's high-pass in the loop, which takes out the DC its even term
-/// makes, in Hz.
-const CHAIN_RUMBLE_HZ: f32 = 20.0;
+/// The high-pass in Analog's and Reverse's loops, in Hz. Analog's takes out
+/// the DC its even term makes; Reverse plays DC and the lowest lows at a
+/// gain of 1, so a loop at full feedback would hold them (rule 22).
+const LOOP_RUMBLE_HZ: f32 = 20.0;
 /// Analog's loop cutoff for the time `seconds`: a third of the clock
 /// `f_clock = N / (2T)`, held between 1.5 kHz and the lower of 16 kHz and
 /// 0.45 f_s (rule 21).
@@ -54,7 +55,8 @@ pub(super) struct Colour {
     rumble: one_pole::Coefficients,
     /// Analog's two low-pass sections at the cutoff now.
     chain: [svf::Coefficients; 2],
-    chain_rumble: one_pole::Coefficients,
+    /// The 20 Hz high-pass of Analog's and Reverse's loops.
+    loop_rumble: one_pole::Coefficients,
 }
 
 impl Colour {
@@ -66,7 +68,7 @@ impl Colour {
             loss: svf::Coefficients::new(cutoff, tape_loss_damping(cutoff, sample_rate), sample_rate),
             rumble: one_pole::Coefficients::new(TAPE_RUMBLE_HZ, sample_rate),
             chain: Self::chain(CHAIN_LOWEST_HZ, sample_rate),
-            chain_rumble: one_pole::Coefficients::new(CHAIN_RUMBLE_HZ, sample_rate),
+            loop_rumble: one_pole::Coefficients::new(LOOP_RUMBLE_HZ, sample_rate),
         }
     }
 
@@ -95,8 +97,9 @@ impl Delay {
             ANALOG => {
                 let low = side.chain_filters[0].tick(x, colour.chain[0]).low;
                 let low = side.chain_filters[1].tick(low, colour.chain[1]).low;
-                side.chain_rumble.tick(echo::roughness(low), colour.chain_rumble).high
+                side.chain_rumble.tick(echo::roughness(low), colour.loop_rumble).high
             }
+            REVERSE => side.reverse_rumble.tick(x, colour.loop_rumble).high,
             DIFFUSE => {
                 let mut y = x;
                 for (diffuser, &length) in memory.diffusers.iter_mut().zip(&side.lengths) {
@@ -122,6 +125,7 @@ impl Delay {
                     side.chain_filters.iter_mut().for_each(svf::Svf::reset);
                     side.chain_rumble.reset();
                 }
+                REVERSE => side.reverse_rumble.reset(),
                 _ => {}
             }
         }
