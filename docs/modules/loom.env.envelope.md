@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-A level from 0 to 1 that rises and falls when a gate starts it. ADSR holds while the gate is high; AD runs once, so a trigger also starts it.
+A level from 0 to 1 that a gate starts: ADSR and AR follow the gate and AD runs once, so a trigger also starts it, with an optional delay, hold, and loop.
 
 | | |
 |---|---|
@@ -16,7 +16,7 @@ A level from 0 to 1 that rises and falls when a gate starts it. ADSR holds while
 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
-| **Gate** (`gate`) | gate | 0 | Going high starts the envelope. In ADSR mode, going low releases it. |
+| **Gate** (`gate`) | gate | 0 | Going high starts the envelope; in ADSR and AR, going low releases it. |
 
 ## Outputs
 
@@ -30,19 +30,25 @@ A level from 0 to 1 that rises and falls when a gate starts it. ADSR holds while
 |---|---|---|---|
 | **Attack** (`attack`) | 0.0005 to 10 s, logarithmic | 0.01 s | Time to rise to 1 after the gate goes high. |
 | **Decay** (`decay`) | 0.0005 to 10 s, logarithmic | 0.2 s | Time to fall from 1 to the sustain level, or to 0 in AD mode. |
-| **Sustain** (`sustain`) | 0 to 1 | 0.7 | The level held while the gate stays high. AD mode ignores it. |
-| **Release** (`release`) | 0.0005 to 10 s, logarithmic | 0.3 s | Time to fall to 0 after the gate goes low. AD mode ignores it. |
-| **Mode** (`mode`) | ADSR or AD | ADSR | ADSR follows the gate. AD rises and falls once, whatever the gate does next. |
+| **Sustain** (`sustain`) | 0 to 1 | 0.7 | The level the decay falls to and holds while the gate stays high, in ADSR. |
+| **Release** (`release`) | 0.0005 to 10 s, logarithmic | 0.3 s | Time to fall to 0 after the gate goes low, in ADSR and AR. |
+| **Mode** (`mode`) | ADSR, AD, or AR | ADSR | ADSR follows the gate; AD rises and falls once; AR rises while the gate is held and falls when it is released. |
 | **Curve** (`curve`) | -1 to 1 | 0 | Bends every stage. 0 is straight, above 0 starts fast with a slow tail, below 0 starts slow. |
+| **Delay** (`delay`) | 0 to 5 s | 0 s | Time to wait after the gate goes high before the attack starts. |
+| **Hold** (`hold`) | 0 to 5 s | 0 s | Time to stay at the top after the attack, before the decay. |
+| **Loop** (`loop`) | 0 to 1, whole numbers | 0 | While the gate is held, the envelope repeats its attack and decay. |
 
 ## Panel
 
-15 by 10 grid units.
+21 by 11 grid units.
 
 - Shape preview: **Shape** (`out`) (read-only)
 - Light: **Level** (`level`): The envelope's level, from dark at 0 to full at 1.
 - Select: **Mode** (`mode`)
+- Toggle: **Loop** (`loop`)
+- Knob: **Delay** (`delay`)
 - Knob: **Attack** (`attack`)
+- Knob: **Hold** (`hold`)
 - Knob: **Decay** (`decay`)
 - Knob: **Sustain** (`sustain`)
 - Knob: **Release** (`release`)
@@ -52,7 +58,9 @@ A level from 0 to 1 that rises and falls when a gate starts it. ADSR holds while
 
 ## When to use it
 
-Use Envelope to shape volume, filter cutoff, or modulation depth over time. In ADSR mode it starts when a gate goes high, holds the sustain level, and releases when the gate goes low. In AD mode it rises and falls once, so a one-sample trigger from a clock or sequencer plays a whole pluck.
+Use Envelope to shape volume, filter cutoff, or modulation depth over time. In ADSR mode it starts when a gate goes high, holds the sustain level, and releases when the gate goes low. In AD mode it rises and falls once, so a one-sample trigger from a clock or sequencer plays a whole pluck. In AR mode it rises while the gate is held, stays at 1, and falls when the gate goes low, like an organ key.
+
+Delay waits after the gate goes high before the attack starts, so a second layer can swell in after the first. Hold stays at 1 for a time after the attack, so a hit punches before it falls. Both are 0 by default, and at 0 they take no time at all. Turn Loop on and the envelope repeats its attack and decay while the gate is held: a shaped LFO that starts with each note. See [Envelopes](../learn/envelopes.md) for why.
 
 Curve bends every stage. At 0 the stages are straight lines. Turn it up for a fast start and a slow tail, like a plucked string or a classic analogue envelope. Turn it down for slow swells. A new gate in the middle of a stage starts the attack again from the current level, so it never clicks.
 

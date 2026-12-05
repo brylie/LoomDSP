@@ -247,18 +247,9 @@ What the inputs mean depends on the mode:
 - A free LFO starts at phase 0. Its output is the same at any block size: the phase is advanced one sample at a time in `f64`.
 - The shape source trait and retrigger from the catalogue are not built in M1.
 
-## Envelope AD mode (MT-ENV-01)
+## Envelope (MT-ENV-01)
 
-The ADSR becomes the catalogue's Envelope: `loom.env.adsr` is renamed `loom.env.envelope` (early alpha allows it; every patch, test, and reference render is updated in the same pull request).
-
-- **New parameters:** `mode`: 0 ADSR (default), 1 AD. `curve`: −1 to 1, default 0.
-- **AD mode:** a rising gate starts the attack, the attack runs to 1, the decay then runs from 1 to 0, and the output stays at 0. The gate going low changes nothing. `sustain` and `release` are ignored. *Why:* AD is a one-shot, so it works from a trigger as well as a gate (a trigger is a one-sample gate).
-- **Retrigger.** A rising gate during attack or decay (or during the release of ADSR) starts a new attack from the current level up to 1. The attack time is the full `attack` time. *Why:* no click, and the time stays the knob's value.
-- **Changing `mode` while playing** never makes the output jump. While the ADSR holds its sustain, a switch to AD starts the decay to 0 from the current level. A switch partway through a decay restarts the decay from the current level towards the new end: 0 for AD, `sustain` for ADSR. If the gate is already low when ADSR comes back, it goes to the release instead, also when the switch came during the attack and the decay has just ended. *Why:* the decay's end level depends on the mode, so keeping the old start and progress would make a click.
-- **Curve.** Each stage has progress `x` from 0 to 1 over its time. The shaping power is `k = 2^(3 × curve)`, from 1/8 to 8. A rising stage is `1 − (1 − x)^k` and a falling stage is `(1 − x)^k`, between its start and end levels. At curve 0 every stage is linear. Positive curve is a fast start with a slow tail, as on analogue envelopes. Negative is a slow start. *Why:* one number gives the plucked and the swelling shapes.
-- **This changes the sound of the ADSR** (today: linear attack, exponential decay). The reference renders and examples change in the same pull request, and the description lists it.
-- Block sizes 1, 77, and 512 give identical output, with a retrigger in the middle of an attack and another in the middle of a decay.
-- AR, delay and hold, looping, and the character trait are out of scope.
+The Envelope, `loom.env.envelope`, has its own specification: [Envelope](envelope.md). It covers its three modes (ADSR, AD, and AR), its six stages with delay and hold, its loop, its curve, and what happens when the mode changes while it plays.
 
 ## Filters (MT-FILTER-02, MT-FILTER-03)
 
@@ -334,13 +325,13 @@ Every module also needs the checklist items in rule 6 above. The module-specific
 - [ ] A synced LFO with nothing connected wraps with the bar phase at block sizes 1, 77, and 512.
 - [x] A free LFO with no cable ignores the bar phase; a cable on `phase` drives it as in Synced mode, `cycles` included; pulling the cable, or switching from Synced to Free, runs on from the last phase used (`free_lfo_ignores_an_unplugged_phase_and_block_size`, `a_phase_cable_drives_a_free_lfo`, `a_pulled_cable_runs_on_from_the_last_phase`).
 - [x] An unplugged `phase` says "runs at its own rate" in Free mode; a cabled one says it drives the module, and `sync` and `rate` say they are not used; a pull takes the words back. The inspector, the hover text, and the screen reader say the same (`a_phase_input_says_what_plays_with_and_without_a_cable`).
-- [x] Envelope AD mode measures the attack and decay times, retriggers in attack and in decay without a click, and matches at all three block sizes.
+- [x] Envelope AD mode measures the attack and decay times, retriggers in attack and in decay without a click, and matches at all three block sizes. The Envelope's other criteria are in [its specification](envelope.md#acceptance-criteria).
 - [x] The one-pole outputs are 3 dB down at their cutoff. The ladder is about 12, 18, and 24 dB per octave steeper above the cutoff for each `slope`. At resonance 1, the 24 dB slope self-oscillates at the cutoff and the 18 dB slope at about 1.7 times it. The 18 dB check uses cutoffs below about 0.29 times the sample rate, because above that 1.7 times the cutoff is past Nyquist and the oscillation cannot appear. The 12 dB slope does not self-oscillate (its peak is about 4 dB above its own DC gain with feedback, not above unity). It stays finite at any input, and a `slope` change while playing is click-free and does not burst into oscillation.
 - [x] Controller input lands CC, bend, and aftertouch events on the sample of their offset at block sizes 1, 77, and 512.
 
 ## Out of scope
 
-- Mixer pan; Constant ratio; LFO shape source, retrigger, and spread; AR and looping envelopes; ladder oversampling; per-note expression.
+- Mixer pan; Constant ratio; LFO shape source, retrigger, and spread; ladder oversampling; per-note expression.
 
 ## Open points
 
