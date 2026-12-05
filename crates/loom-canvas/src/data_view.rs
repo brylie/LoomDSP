@@ -7,7 +7,7 @@
 //! and a grid that changes never rebuilds the controls.
 
 use crate::gpu::BuildKey;
-use crate::scene::{GRID, Scene, WidgetViewKind};
+use crate::scene::{GRID, Scene, WidgetViewKind, next_generation};
 use crate::stats::{Counter, count};
 use loom_style::Style;
 use loom_ui::paint::Shape;
@@ -144,10 +144,22 @@ pub struct GridData {
 
 /// The data of every step grid in a scene, by module and widget index, as
 /// the app last gave it.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct DataViews {
     grids: HashMap<(u32, usize), Arc<GridData>>,
+    /// Drawn from the scene's counter, so no two stores, and no two states
+    /// of one store, share a generation: a store put in another's place is
+    /// never taken for it.
     generation: u64,
+}
+
+impl Default for DataViews {
+    fn default() -> Self {
+        Self {
+            grids: HashMap::new(),
+            generation: next_generation(),
+        }
+    }
 }
 
 impl DataViews {
@@ -159,7 +171,7 @@ impl DataViews {
             return false;
         }
         self.grids.insert((module, widget), Arc::new(data));
-        self.generation += 1;
+        self.generation = next_generation();
         true
     }
 
@@ -169,7 +181,7 @@ impl DataViews {
         let before = self.grids.len();
         self.grids.retain(|&(module, widget), _| keep(module, widget));
         if self.grids.len() != before {
-            self.generation += 1;
+            self.generation = next_generation();
         }
     }
 

@@ -120,6 +120,20 @@ fn the_generation_moves_only_with_the_data() {
     assert!(views.grid(1, 1).is_none());
 }
 
+/// Two stores never share a generation, even with the same data, so a
+/// store put in another's place is never taken for it.
+#[test]
+fn no_two_stores_share_a_generation() {
+    let (mut first, mut second) = (DataViews::default(), DataViews::default());
+    assert_ne!(first.generation(), second.generation(), "new");
+    first.set(1, 1, data(true));
+    assert_ne!(first.generation(), second.generation(), "one moved");
+    second.set(1, 1, data(true));
+    assert_ne!(first.generation(), second.generation(), "the same data");
+    first.retain(|_, _| false);
+    assert_ne!(first.generation(), second.generation(), "one forgot");
+}
+
 /// Each form draws its cell so that its state shows by shape, not by
 /// colour alone: a filled box, an empty frame, a bar at least an edge line
 /// high, a hollow bar at least two strips high for an off gate's value, and
