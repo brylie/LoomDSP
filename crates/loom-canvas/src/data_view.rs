@@ -96,7 +96,7 @@ impl GridView {
     pub fn name_at(&self, origin: Point, point: Point) -> Option<usize> {
         (0..self.lanes.len()).find(|&lane| {
             let rect = self.name_rect(origin, lane);
-            rect.width > 0.0 && rect.contains(point)
+            rect.contains(point)
         })
     }
 
