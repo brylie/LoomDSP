@@ -292,10 +292,12 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
             Widget::knob(11, 8, "tone"),
             Widget::knob(16, 8, "wobble"),
             Widget::knob(21, 8, "diffusion"),
-            Widget::knob(1, 11, "taps"),
-            Widget::knob(6, 11, "spread"),
-            Widget::knob(11, 11, "mix"),
-            Widget::knob(16, 11, "output"),
+            // Where the first row is centred when it closes up, so the two
+            // rows' columns line up in the modes that show four knobs.
+            Widget::knob(3, 11, "taps"),
+            Widget::knob(8, 11, "spread"),
+            Widget::knob(13, 11, "mix"),
+            Widget::knob(18, 11, "output"),
         ],
     )
     .spoken(spoken_line),
