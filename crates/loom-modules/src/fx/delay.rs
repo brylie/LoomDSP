@@ -28,7 +28,7 @@ use loom_dsp::pitch_shift::PitchShifter;
 use loom_dsp::shaper;
 use loom_rt::Smoothed;
 
-use blend::Blend;
+use super::blend::Blend;
 use colour::Colour;
 use text::{readout_text, repeats_preview, spoken_line};
 
@@ -1056,7 +1056,6 @@ impl Module for Delay {
     }
 }
 
-mod blend;
 mod colour;
 mod shimmer;
 mod text;
