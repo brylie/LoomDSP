@@ -142,9 +142,13 @@ impl PitchedPhase {
         let octave = octave.map_or(i, self.octave, f32::round);
         let offset = tune.at_or(i, self.tune) * pitch::PER_SEMITONE + octave * pitch::PER_OCTAVE;
         // A high pitch overflows `to_hz` to infinity, and `step_for` limits
-        // that, so a patch recovers when the pitch comes back (#121).
-        self.phasor
-            .tick(Phasor::step_for(pitch::to_hz(pitch_in + offset), self.sample_rate))
+        // that, so a patch recovers when the pitch comes back (#121). A
+        // pitch that is not a number runs at the same largest step, not at
+        // the step of 0 `step_for` gives NaN, so the phase keeps moving
+        // (oscillators.md, rule 5).
+        let hz = pitch::to_hz(pitch_in + offset);
+        let hz = if hz.is_nan() { f32::INFINITY } else { hz };
+        self.phasor.tick(Phasor::step_for(hz, self.sample_rate))
     }
 
     /// Sets the tune knob, in semitones.
