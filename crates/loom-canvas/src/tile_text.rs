@@ -299,14 +299,14 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
         if let WidgetViewKind::Grid(view) = &widget.kind {
             // Each lane's name, in the column left of its cells, cut with
             // "…" to fit it: the app gives the whole name as hover text.
-            let width = f32::from(view.label_units()) * GRID - GAP;
+            let width = view.name_width();
             if width > 0.0 {
                 for lane in 0..view.lanes.len() {
                     let start = view.lane_origin(Point::new(rect.x, rect.y), lane);
                     let centre = start.y + f32::from(crate::CELL_UNITS) * GRID / 2.0;
                     f(TextItem {
                         kind: TextKind::Option(index, lane),
-                        content: fit_label(&view.lanes[lane].label, width, LABEL_SIZE),
+                        content: view.lane_name(lane),
                         anchor: Point::new(rect.x, centre),
                         align: Align::Left,
                         size: LABEL_SIZE,
@@ -542,7 +542,7 @@ fn panel_boxes(module: &ModuleView, style: &Style) -> Vec<PanelBox> {
 }
 
 /// Space kept between a label that grew and what is beside it.
-const GAP: f32 = DARK.chrome.space.small;
+pub(crate) const GAP: f32 = DARK.chrome.space.small;
 
 /// Where a radio option's text starts: past its dot and a little room.
 fn radio_text_start(centre: Point, style: &Style) -> f32 {

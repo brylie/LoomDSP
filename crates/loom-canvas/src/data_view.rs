@@ -81,6 +81,18 @@ impl GridView {
         (self.label_units() + CELL_UNITS * self.across, height)
     }
 
+    /// The room for a lane's name in the column, in canvas units: none on a
+    /// grid with no column.
+    pub fn name_width(&self) -> f32 {
+        (f32::from(self.label_units()) * GRID - crate::tile_text::GAP).max(0.0)
+    }
+
+    /// Lane `lane`'s name as the column shows it: whole when it fits, else
+    /// cut with "…", as a safety net. The hover text gives it whole.
+    pub fn lane_name(&self, lane: usize) -> std::borrow::Cow<'_, str> {
+        crate::fit_label(&self.lanes[lane].label, self.name_width(), crate::tile_text::LABEL_SIZE)
+    }
+
     /// The box of lane `lane`'s name in the column of lane names, on a grid
     /// whose top left corner is at `origin`.
     pub fn name_rect(&self, origin: Point, lane: usize) -> Rect {

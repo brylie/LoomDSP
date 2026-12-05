@@ -255,3 +255,46 @@ fn a_grid_is_no_display_of_its_slots_name() {
         "no light on the grid"
     );
 }
+
+/// Each step grid of every module `registry` holds, with its canvas view.
+fn every_grid(registry: &loom_core::Registry) -> Vec<(&'static str, GridView)> {
+    registry
+        .iter()
+        .flat_map(|d| {
+            d.panel.widgets.iter().filter_map(move |w| match w.kind {
+                loom_core::WidgetKind::Grid { spec } => Some((d.id, grid_view(d, w, spec))),
+                _ => None,
+            })
+        })
+        .collect()
+}
+
+/// Every lane name of a shipped module's step grid fits its column at the
+/// tile's text size, so no shipped module cuts one: "…" is only a safety
+/// net (panel-widgets.md, Step grid, Lane names).
+#[test]
+fn every_shipped_lane_name_fits_its_column() {
+    for (module, view) in every_grid(&loom_modules::registry()) {
+        for (lane, shown) in view.lanes.iter().enumerate() {
+            assert_eq!(view.lane_name(lane), shown.label.as_str(), "{module}: cut");
+        }
+    }
+}
+
+/// No two lanes of one grid read alike in the column, even where a name is
+/// cut, on any module, the test modules too: `test.sequence` cuts its first
+/// lane's name beside a lane whose name starts the same.
+#[test]
+fn no_two_lanes_of_a_grid_read_alike() {
+    let grids = every_grid(&crate::registry(true));
+    assert!(
+        grids
+            .iter()
+            .any(|(_, view)| (0..view.lanes.len()).any(|lane| view.lane_name(lane) != view.lanes[lane].label)),
+        "a grid with a cut name is checked"
+    );
+    for (module, view) in grids.iter().filter(|(_, view)| view.label_units() > 0) {
+        let shown: std::collections::HashSet<_> = (0..view.lanes.len()).map(|lane| view.lane_name(lane)).collect();
+        assert_eq!(shown.len(), view.lanes.len(), "{module}: two lanes read alike");
+    }
+}
