@@ -23,6 +23,10 @@ mod tests;
 /// at 100% zoom, so a cell is a 24 px target with room around it.
 pub const CELL_UNITS: u8 = 2;
 
+/// Grid units of the column of lane names to the left of the lanes, on a
+/// grid with more than one lane, as the panel description has it.
+pub const LABEL_UNITS: u8 = 3;
+
 /// What one lane of a step grid holds, from its slot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LaneForm {
@@ -40,7 +44,8 @@ pub enum LaneForm {
 /// One lane of a step grid, as the panel declares it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GridLaneView {
-    /// What the lane is, for hover text and a screen reader.
+    /// What the lane is: its name in the column of lane names, and for
+    /// hover text and a screen reader.
     pub label: String,
     /// What it holds.
     pub form: LaneForm,
@@ -59,12 +64,30 @@ pub struct GridView {
 }
 
 impl GridView {
-    /// Width and height in grid units: two a step and a lane, a row above
-    /// for the playing step's marker, and one below for a scrollbar.
+    /// Grid units of the column of lane names: [`LABEL_UNITS`] with more
+    /// than one lane. A grid of one lane has none, since the tile's caption
+    /// names it.
+    pub fn label_units(&self) -> u8 {
+        if self.lanes.len() > 1 { LABEL_UNITS } else { 0 }
+    }
+
+    /// Width and height in grid units: the column of lane names, two a step
+    /// and a lane, a row above for the playing step's marker, and one below
+    /// for a scrollbar.
     pub fn size(&self) -> (u8, u8) {
         let lanes = u8::try_from(self.lanes.len()).unwrap_or(u8::MAX);
         let height = CELL_UNITS * lanes + 1 + u8::from(self.scrolls);
-        (CELL_UNITS * self.across, height)
+        (self.label_units() + CELL_UNITS * self.across, height)
+    }
+
+    /// Where lane `lane`'s cells start, from the grid's top left corner at
+    /// `origin`: right of the column of lane names, under the marker row.
+    pub fn lane_origin(&self, origin: Point, lane: usize) -> Point {
+        let side = f32::from(CELL_UNITS) * GRID;
+        Point::new(
+            origin.x + f32::from(self.label_units()) * GRID,
+            origin.y + GRID + lane as f32 * side,
+        )
     }
 }
 
@@ -216,9 +239,9 @@ impl DataGeometry {
     }
 }
 
-/// The cells of one grid at `rect`: the lanes under the marker row, each
-/// cell a rounded box inset from its square, and nothing past a lane's
-/// drawn steps or past what fits across.
+/// The cells of one grid at `rect`: the lanes under the marker row and right
+/// of the column of lane names, each cell a rounded box inset from its
+/// square, and nothing past a lane's drawn steps or past what fits across.
 fn grid_picture(view: &GridView, data: &GridData, rect: Rect, style: &Style) -> Vec<Shape> {
     count(Counter::DataBuilds);
     let controls = &style.canvas.controls;
@@ -226,9 +249,10 @@ fn grid_picture(view: &GridView, data: &GridData, rect: Rect, style: &Style) -> 
     let inset = controls.cell_inset;
     let mut shapes = Vec::new();
     for (lane, (form, cells)) in view.lanes.iter().map(|l| l.form).zip(&data.lanes).enumerate() {
-        let top = rect.y + GRID + lane as f32 * side;
+        let start = view.lane_origin(Point::new(rect.x, rect.y), lane);
+        let top = start.y;
         for (step, cell) in cells.iter().take(usize::from(view.across)).enumerate() {
-            let left = rect.x + step as f32 * side;
+            let left = start.x + step as f32 * side;
             let inner = Rect::new(
                 Point::new(left + inset, top + inset),
                 Size::new(side - 2.0 * inset, side - 2.0 * inset),

@@ -476,3 +476,62 @@ fn a_designed_panels_labels_and_titles_have_their_room() {
     let caption = wide(&module);
     assert!(caption.x + caption.width <= taken.x + 1e-3, "{caption:?} {taken:?}");
 }
+
+/// A step grid of `names`, one gate lane for each, 4 steps across, on a
+/// panel of its own.
+fn grid_of(names: &[&str]) -> ModuleView {
+    let lanes = names
+        .iter()
+        .map(|name| crate::GridLaneView {
+            label: (*name).into(),
+            form: crate::LaneForm::Gates,
+        })
+        .collect();
+    let view = crate::GridView {
+        lanes,
+        across: 4,
+        scrolls: false,
+    };
+    let mut module = module();
+    module.panel = PanelView {
+        width: 11,
+        height: 5,
+        widgets: vec![widget(WidgetViewKind::Grid(Box::new(view)), 0, 0, "")],
+        ..PanelView::default()
+    };
+    module
+}
+
+/// A grid of more than one lane names each in a column left of its cells,
+/// level with its lane and cut with "…" to fit; a grid of one lane has no
+/// column, since its caption names it.
+#[test]
+fn a_grid_names_its_lanes_in_a_column() {
+    let module = grid_of(&["Kick", "Open hi-hat with a long tail"]);
+    let rect = module.widget_bounds(0).unwrap();
+    let names: Vec<_> = items(&module)
+        .into_iter()
+        .filter(|item| matches!(item.kind, TextKind::Option(0, _)))
+        .collect();
+    assert_eq!(names.len(), 2);
+    assert_eq!(names[0].content, "Kick");
+    assert!(names[1].content.ends_with('…'), "{} is cut", names[1].content);
+    let column = f32::from(crate::data_view::LABEL_UNITS) * GRID;
+    for (lane, item) in names.iter().enumerate() {
+        assert_eq!(item.kind, TextKind::Option(0, lane));
+        let text = item.bounds();
+        assert!(
+            text.x >= rect.x && text.x + text.width <= rect.x + column,
+            "{} stays in the column",
+            item.content
+        );
+        let cells = rect.y + GRID + lane as f32 * 2.0 * GRID;
+        assert_eq!(item.anchor.y, cells + GRID, "level with its lane");
+    }
+    let alone = grid_of(&["Kick"]);
+    assert!(
+        !items(&alone)
+            .iter()
+            .any(|item| matches!(item.kind, TextKind::Option(..)))
+    );
+}

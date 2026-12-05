@@ -70,13 +70,13 @@ static GOOD: GridSpec = GridSpec {
     across: 16,
 };
 
-/// A module with `widgets` on a panel 32 units wide.
+/// A module with `widgets` on a panel 35 units wide.
 fn module(widgets: &'static [Widget]) -> ModuleDescriptor {
     ModuleDescriptor {
         params: &PARAMS,
         displays: &DISPLAYS,
         data: &SLOTS,
-        panel: Panel::new(32, 9, widgets),
+        panel: Panel::new(35, 9, widgets),
         ..NAMED
     }
 }
@@ -102,8 +102,9 @@ fn a_grid_binds_its_slot_and_no_parameter() {
     assert_ne!(grid.kind, WidgetKind::Knob);
 }
 
-/// Two units a step and a lane, a marker row above, and a scrollbar row below
-/// only when the slot holds more steps than the grid draws across.
+/// Two units a step and a lane, a marker row above, a column of lane names
+/// only with more than one lane, and a scrollbar row below only when the
+/// slot holds more steps than the grid draws across.
 #[test]
 fn a_grid_is_two_units_a_step_and_a_lane() {
     static ALL: GridSpec = GridSpec {
@@ -118,14 +119,15 @@ fn a_grid_is_two_units_a_step_and_a_lane() {
         ..NAMED
     };
     assert!(short.check_panel().is_ok(), "{:?}", short.check_panel());
-    assert_eq!(GOOD.size(), (32, 5));
-    assert_eq!(WidgetKind::Grid { spec: &GOOD }.size(0), (32, 5));
+    assert_eq!((ALL.label_units(), GOOD.label_units()), (0, LABEL_UNITS));
+    assert_eq!(GOOD.size(), (35, 5));
+    assert_eq!(WidgetKind::Grid { spec: &GOOD }.size(0), (35, 5));
     assert_eq!(short.widget_size(&ON_SHORT[0]), (8, 3));
     assert!(!short.grid_scrolls(&ON_SHORT[0]));
     static PANEL: [Widget; 1] = [Widget::grid(0, 0, "scale", &GOOD)];
     let long = module(&PANEL);
     assert!(long.grid_scrolls(&PANEL[0]));
-    assert_eq!(long.widget_size(&PANEL[0]), (32, 6));
+    assert_eq!(long.widget_size(&PANEL[0]), (35, 6));
     assert!(!long.grid_scrolls(&Widget::knob(0, 0, "scale")));
 }
 

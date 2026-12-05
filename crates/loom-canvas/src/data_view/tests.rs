@@ -52,7 +52,7 @@ fn tile(id: u32, x: f32, grid: GridView) -> ModuleView {
         inputs: vec![],
         outputs: vec![],
         panel: PanelView {
-            width: 8,
+            width: 11,
             height: 8,
             widgets: vec![
                 widget(WidgetViewKind::Knob { steps: 0 }, 0),
@@ -81,18 +81,23 @@ fn data(first: bool) -> GridData {
     }
 }
 
-/// Two units a step and a lane, a marker row, and a scrollbar row only
-/// when it scrolls.
+/// Two units a step and a lane, a marker row, a column of lane names only
+/// with more than one lane, and a scrollbar row only when it scrolls.
 #[test]
 fn a_grid_is_two_units_a_step_and_a_lane() {
-    assert_eq!(grid().size(), (8, 5));
+    assert_eq!(grid().size(), (LABEL_UNITS + 8, 5));
     let scrolling = GridView {
         scrolls: true,
         ..grid()
     };
-    assert_eq!(scrolling.size(), (8, 6));
+    assert_eq!(scrolling.size(), (LABEL_UNITS + 8, 6));
+    let alone = GridView {
+        lanes: vec![lane("Kick", LaneForm::Gates)],
+        ..grid()
+    };
+    assert_eq!(alone.size(), (8, 3), "one lane has no column");
     let module = tile(1, 0.0, grid());
-    assert_eq!(module.panel.widgets[1].size(), (8, 5));
+    assert_eq!(module.panel.widgets[1].size(), (LABEL_UNITS + 8, 5));
     assert!(!module.panel.widgets[1].is_control());
 }
 
@@ -156,16 +161,18 @@ fn each_form_draws_its_cell_by_shape() {
 /// each value above 0 and nothing for the off gates.
 #[test]
 fn a_lane_draws_its_drawn_steps_only() {
-    let rect = Rect::new(Point::new(0.0, 0.0), Size::new(8.0 * GRID, 5.0 * GRID));
+    let rect = Rect::new(Point::new(0.0, 0.0), Size::new(11.0 * GRID, 5.0 * GRID));
     let shapes = grid_picture(&grid(), &data(true), rect, &DARK);
     assert_eq!(shapes.len(), 3 + 2 + 2);
     let narrow = GridView { across: 1, ..grid() };
     assert_eq!(grid_picture(&narrow, &data(true), rect, &DARK).len(), 1 + 2);
-    // The first cell sits under the marker row, inset on each side.
+    // The first cell sits under the marker row and right of the column of
+    // lane names, inset on each side.
     let inset = DARK.canvas.controls.cell_inset;
     let side = f32::from(CELL_UNITS) * GRID;
+    let names = f32::from(LABEL_UNITS) * GRID;
     let first = Rect::new(
-        Point::new(inset, GRID + inset),
+        Point::new(names + inset, GRID + inset),
         Size::new(side - 2.0 * inset, side - 2.0 * inset),
     );
     let style = &DARK;

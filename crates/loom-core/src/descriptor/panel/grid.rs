@@ -8,6 +8,11 @@ use crate::descriptor::{DataKind, DisplayKind, ModuleDescriptor};
 /// grid units a step, 16 steps are 480 px at 100% zoom.
 pub const MAX_ACROSS: u8 = 16;
 
+/// Width in grid units of the column of lane names to the left of the
+/// lanes, on a grid with more than one lane. A grid of one lane has none:
+/// the tile's caption names it.
+pub const LABEL_UNITS: u8 = 3;
+
 /// What a step grid shows of its pattern slot. The widget's `bind` names
 /// the slot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,11 +64,18 @@ impl GridLane {
 }
 
 impl GridSpec {
-    /// Width and height in grid units, with no scrollbar: two units a step
-    /// across, two a lane, and one row above for the playing step's marker.
+    /// Width in grid units of the column of lane names: [`LABEL_UNITS`]
+    /// with more than one lane, else none.
+    pub const fn label_units(&self) -> u8 {
+        if self.lanes.len() > 1 { LABEL_UNITS } else { 0 }
+    }
+
+    /// Width and height in grid units, with no scrollbar: the column of
+    /// lane names, two units a step across, two a lane, and one row above
+    /// for the playing step's marker.
     pub const fn size(&self) -> (u8, u8) {
         let lanes = self.lanes.len() as u8;
-        (2 * self.across, 2 * lanes + 1)
+        (self.label_units() + 2 * self.across, 2 * lanes + 1)
     }
 }
 

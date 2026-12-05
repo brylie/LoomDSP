@@ -37,7 +37,8 @@ pub enum TextKind {
     Port(PortRef),
     /// The caption of a panel widget, by index.
     Caption(usize),
-    /// Option `.1` of the radio group at widget index `.0`.
+    /// Option `.1` of the radio group or segmented switch at widget index
+    /// `.0`, or the name of lane `.1` of the step grid there.
     Option(usize, usize),
     /// The live text in the box of the widget at this index: a number, or a
     /// select list's choice. The content is only a stand-in for the bar drawn
@@ -293,6 +294,25 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
                     size: LABEL_SIZE,
                     width,
                 });
+            }
+        }
+        if let WidgetViewKind::Grid(view) = &widget.kind {
+            // Each lane's name, in the column left of its cells, cut with
+            // "…" to fit it: the app gives the whole name as hover text.
+            let width = f32::from(view.label_units()) * GRID - GAP;
+            if width > 0.0 {
+                for lane in 0..view.lanes.len() {
+                    let start = view.lane_origin(Point::new(rect.x, rect.y), lane);
+                    let centre = start.y + f32::from(crate::CELL_UNITS) * GRID / 2.0;
+                    f(TextItem {
+                        kind: TextKind::Option(index, lane),
+                        content: fit_label(&view.lanes[lane].label, width, LABEL_SIZE),
+                        anchor: Point::new(rect.x, centre),
+                        align: Align::Left,
+                        size: LABEL_SIZE,
+                        width,
+                    });
+                }
             }
         }
         if let WidgetViewKind::Radio { options } = &widget.kind {
