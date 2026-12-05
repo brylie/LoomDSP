@@ -417,13 +417,13 @@ impl<A: App> Panels<'_, A> {
                     // press would have.
                     // The stop was found when the press went down, so a
                     // layout that moved under the still pointer, as a
-                    // scroll by the wheel does, changes nothing. A stop
-                    // that has left since takes no focus.
+                    // scroll by the wheel does, changes nothing. The stop
+                    // holds the source, or is it, so it cannot leave while
+                    // the press waits: a source that leaves the layout ends
+                    // its press there (`DragSources::cancel_gone`).
                     if let Some(focus) = self.pointer.drags.pending_click() {
                         let before = self.focus.id().cloned();
-                        if let Some(to) = focus
-                            && to.as_ref().is_none_or(|id| self.window.bounds(id).is_some())
-                        {
+                        if let Some(to) = focus {
                             self.focus_to(to);
                         }
                         click_focus = self.focus.id() != before.as_ref();
