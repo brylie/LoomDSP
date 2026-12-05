@@ -5,24 +5,24 @@ Why a sine that modulates its own pitch is a clean, bright tone at low depth and
 - **Kind:** explainer.
 - **Used by:** [control ranges specification](../design/control-ranges.md), the example patch `examples/patches/fm-feedback.ron`.
 - **Related:** [Feedback loops and the unit delay](feedback-loops.md), [ADR-0002](../adr/0002-graph-execution-and-feedback.md), [ADR-0007](../adr/0007-polymorphic-signal-model.md), [Pitch at 0.1 per octave](pitch.md), [Phase modulation and FM](phase-modulation.md).
-- **Code:** `loom.osc.sine` (its own phase comes from the same code as `loom.phase.generator`), `loom.math.mul`.
+- **Code:** `loom.osc.sine` (its own phase comes from the same code as `loom.phase.generator`), `loom.level.scale`.
 
 ## The patch
 
-In `fm-feedback.ron` the output of a sine goes through Multiply and back into the same sine's pitch. The sine runs its own phase from that pitch, so the loop changes how fast its own phase turns. The Multiply gain is the **feedback depth**.
+In `fm-feedback.ron` the output of a sine goes through Scale and back into the same sine's pitch. The sine runs its own phase from that pitch, so the loop changes how fast its own phase turns. Scale's factor is the **feedback depth**.
 
 ```
 note pitch ---> Add ---> Sine ---> out
                  ^        |
                  |        v
-                 +--- Multiply (depth)
+                 +--- Scale (depth)
 ```
 
 At a depth of 0.08 it sounds like a sine with a brighter edge. At 1 it is rough. At 3 it is noise. Nothing is broken. Four ideas explain it.
 
 ## 1. Pitch is exponential, so a small number is a big swing
 
-Pitch on a cable is 0.1 per octave ([pitch explainer](pitch.md)). The sine's output swings between -1 and 1, so after Multiply the pitch moves by plus or minus the depth:
+Pitch on a cable is 0.1 per octave ([pitch explainer](pitch.md)). The sine's output swings between -1 and 1, so after Scale the pitch moves by plus or minus the depth:
 
 | Depth | Pitch swing | Octaves each way |
 |---|---|---|
@@ -77,7 +77,7 @@ To build phase feedback in LoomDSP, patch the sine's output through Scale into i
 
 ## What to do about it
 
-- **Use a small depth, or a smaller knob range.** [Control ranges](../design/control-ranges.md) lets Multiply be fine at the bottom: a range of -0.1 to 0.1 puts the useful part of the knob under your fingers.
+- **Use a small depth, or a smaller knob range.** [Control ranges](../design/control-ranges.md) lets the feedback Scale be fine at the bottom: a range of -0.1 to 0.1 puts the useful part of the knob under your fingers.
 - **Treat high depth as a noise source.** It is a valid sound. It is not a bug.
 - **To hear what the loop does, render it.** `loom render` at depths 0.08, 0.3, 1, and 3 shows the change: in a 0.7 s render of the example, the signal crosses zero about 490 times a second at 0.08 and about 29 000 times a second at 3.
 
