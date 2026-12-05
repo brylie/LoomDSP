@@ -84,9 +84,21 @@ impl GridSpec {
     /// lane names, two units a step across, two a lane, one row above for
     /// the playing step's marker, and the caption's row of a one-lane grid.
     pub const fn size(&self) -> (u8, u8) {
-        let lanes = self.lanes.len() as u8;
-        let height = CELL_UNITS * lanes + 1 + self.caption_rows();
-        (self.label_units() + CELL_UNITS * self.across, height)
+        // Saturates, so a grid too big for any panel is refused by the
+        // panel's bounds check, never wrapped or overflowed.
+        let lanes = if self.lanes.len() > u8::MAX as usize {
+            u8::MAX
+        } else {
+            self.lanes.len() as u8
+        };
+        let height = CELL_UNITS
+            .saturating_mul(lanes)
+            .saturating_add(1)
+            .saturating_add(self.caption_rows());
+        let width = self
+            .label_units()
+            .saturating_add(CELL_UNITS.saturating_mul(self.across));
+        (width, height)
     }
 }
 
@@ -147,6 +159,11 @@ impl ModuleDescriptor {
         let Some(slot) = self.data_index(slot_name).map(|i| &self.data[i]) else {
             return Err("no such data slot");
         };
+        // Checked before the slot, since the panel sizes the grid by it
+        // whatever the slot holds.
+        if spec.across == 0 || spec.across > MAX_ACROSS {
+            return Err("a step grid draws 1 to 16 steps across, and no more than its slot holds");
+        }
         // A slot that makes no sense is the slot check's to report.
         if slot.problem().is_some() {
             return Ok(());
@@ -165,7 +182,7 @@ impl ModuleDescriptor {
         if spec.lanes.len() != pattern.lanes.len() {
             return Err("a step grid names each lane of its slot, in order");
         }
-        if spec.across == 0 || spec.across > MAX_ACROSS || usize::from(spec.across) > pattern.steps {
+        if usize::from(spec.across) > pattern.steps {
             return Err("a step grid draws 1 to 16 steps across, and no more than its slot holds");
         }
         for lane in spec.lanes {

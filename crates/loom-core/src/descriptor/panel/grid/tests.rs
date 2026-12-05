@@ -236,3 +236,45 @@ fn a_bad_slot_is_the_slot_checks_to_name() {
     assert!(module.check_panel().is_ok(), "{:?}", module.check_panel());
     assert!(EMPTY[0].problem().is_some());
 }
+
+/// A grid far too big is refused, never sized into an overflow, also on a
+/// slot that makes no sense, which the grid check leaves to the slot check.
+#[test]
+fn a_grid_too_big_is_refused_not_overflowed() {
+    static EMPTY: [DataSlotSpec; 1] = [pattern("empty", &[], 16)];
+    let wide = ModuleDescriptor {
+        data: &EMPTY,
+        panel: Panel::new(32, 9, panel(vec![Widget::grid(0, 0, "empty", lanes_of_one(200))])),
+        ..NAMED
+    };
+    let error = wide.check_panel().unwrap_err();
+    assert!(error.contains("1 to 16 steps across"), "{error}");
+    static MANY: [GridLane; 200] = [GridLane::new("A"); 200];
+    let tall = ModuleDescriptor {
+        data: &EMPTY,
+        panel: Panel::new(
+            32,
+            9,
+            panel(vec![Widget::grid(
+                0,
+                0,
+                "empty",
+                kept(GridSpec {
+                    lanes: &MANY,
+                    across: 16,
+                }),
+            )]),
+        ),
+        ..NAMED
+    };
+    assert!(tall.check_panel().is_err());
+    assert_eq!(
+        kept(GridSpec {
+            lanes: &MANY,
+            across: 16
+        })
+        .size()
+        .1,
+        u8::MAX
+    );
+}
