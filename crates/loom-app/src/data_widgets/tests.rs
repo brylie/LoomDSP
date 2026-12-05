@@ -220,8 +220,8 @@ fn a_modulated_length_draws_its_base_value() {
         .expect("a live value");
     let at_base = (base - 1.0) / 15.0;
     assert!(
-        (live - at_base).abs() > 0.01,
-        "the live value moved: {live} from {at_base}"
+        (live - at_base).abs() > 1.0 / 15.0,
+        "the live value moved a whole step or more: {live} from {at_base}"
     );
     app.refresh_values();
     let (scale, _, _) = grid("scale");
@@ -269,16 +269,38 @@ fn every_grid(registry: &loom_core::Registry) -> Vec<(&'static str, GridView)> {
         .collect()
 }
 
+/// Each lane name of a step grid in `registry` that its column cuts, with
+/// its module. A grid of one lane has no column: its name is its caption.
+fn cut_lane_names(registry: &loom_core::Registry) -> Vec<(&'static str, String)> {
+    every_grid(registry)
+        .into_iter()
+        .filter(|(_, view)| view.label_units() > 0)
+        .flat_map(|(module, view)| {
+            (0..view.lanes.len())
+                .filter(|&lane| view.lane_name(lane) != view.lanes[lane].label)
+                .map(|lane| (module, view.lanes[lane].label.clone()))
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
 /// Every lane name of a shipped module's step grid fits its column at the
 /// tile's text size, so no shipped module cuts one: "…" is only a safety
-/// net (panel-widgets.md, Step grid, Lane names).
+/// net (panel-widgets.md, Step grid, Lane names). No shipped module has a
+/// step grid yet, so today it checks the test below's control only.
 #[test]
 fn every_shipped_lane_name_fits_its_column() {
-    for (module, view) in every_grid(&loom_modules::registry()) {
-        for (lane, shown) in view.lanes.iter().enumerate() {
-            assert_eq!(view.lane_name(lane), shown.label.as_str(), "{module}: cut");
-        }
-    }
+    assert_eq!(cut_lane_names(&loom_modules::registry()), []);
+}
+
+/// The fit check finds a cut name: over the test modules too, it finds
+/// exactly the one `test.sequence` cuts on purpose.
+#[test]
+fn the_fit_check_finds_a_cut_lane_name() {
+    assert_eq!(
+        cut_lane_names(&crate::registry(true)),
+        [("test.sequence", "Gate and value".to_owned())]
+    );
 }
 
 /// No two lanes of one grid read alike in the column, even where a name is
