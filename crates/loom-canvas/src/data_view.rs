@@ -296,7 +296,7 @@ fn cell_shapes(form: LaneForm, cell: GridCell, inner: Rect, style: &Style) -> Ve
     let (value, edge) = (style.roles.value, style.surfaces.control_edge);
     let frame = |fill: Color, border: Color| Shape::new(inner, controls.cell_radius, fill, border, controls.edge);
     let bar = |fill: Color, border: Color, least: f32| {
-        let height = (inner.height * cell.value.clamp(0.0, 1.0)).max(least).min(inner.height);
+        let height = (inner.height * cell.value.clamp(0.0, 1.0)).max(least);
         let top = inner.y + inner.height - height;
         let rect = Rect::new(Point::new(inner.x, top), Size::new(inner.width, height));
         Shape::new(rect, controls.cell_radius, fill, border, controls.edge)
