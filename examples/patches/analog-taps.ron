@@ -1,0 +1,38 @@
+// This patch plays on its own. If the transport is stopped, turn on Run.
+// Clock plucks a filtered saw every half note at 110 BPM, and the Delay
+// answers each pluck with three taps spread across a quarter note, so every
+// repeat is a little triplet that fades as it goes.
+//
+// The Delay is in Analog mode: each repeat is darker and a little rougher
+// than the last, as in a long chain of storage cells, and Wobble lets the
+// pitch drift slowly. Time is in Notes, so the taps follow the tempo. Set
+// Taps to 1 for a plain echo, or 4 for sixteenth notes. A longer time is
+// darker in Analog; try 1/8 for brighter, faster repeats. Turn Feedback up
+// for a longer tail, and Spread up to bounce the repeats from side to side.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Analog Taps",
+        description: "A plucked saw answered by a three-tap analog echo.",
+        tags: ["delay", "analog", "taps", "tempo"],
+        license: "CC0-1.0",
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "loom.clock.transport@1", params: {"tempo": 110.0}, position: Some((-525.0, 300.0))),
+        PatchModule(id: 2, kind: "loom.clock.clock@1", params: {"rate": 9.0}, position: Some((-525.0, -360.0))),
+        PatchModule(id: 3, kind: "loom.env.envelope@1", params: {"attack": 0.002, "curve": 0.5, "decay": 0.12, "mode": 1.0}, position: Some((-180.0, -360.0))),
+        PatchModule(id: 4, kind: "loom.osc.saw@1", params: {"octave": 0.0}, position: Some((-525.0, -60.0))),
+        PatchModule(id: 5, kind: "loom.filter.svf@1", params: {"cutoff": 3200.0, "resonance": 0.25}, position: Some((-180.0, -60.0))),
+        PatchModule(id: 6, kind: "loom.level.amp@1", params: {"gain": 0.35}, position: Some((150.0, -90.0))),
+        PatchModule(id: 7, kind: "loom.fx.delay@1", params: {"mode": 3.0, "time_mode": 1.0, "time_note": 6.0, "taps": 3.0, "feedback": 50.0, "wobble": 40.0, "spread": 40.0, "mix": 0.45}, position: Some((480.0, -90.0))),
+        PatchModule(id: 8, kind: "loom.io.audio-out@1", position: Some((960.0, 300.0))),
+    ],
+    cables: [
+        PatchCable(from: (2, "trigger"), to: (3, "gate")),
+        PatchCable(from: (4, "out"), to: (5, "in")),
+        PatchCable(from: (5, "lowpass"), to: (6, "in")),
+        PatchCable(from: (3, "out"), to: (6, "level")),
+        PatchCable(from: (6, "out"), to: (7, "in")),
+        PatchCable(from: (7, "out"), to: (8, "in")),
+    ],
+)

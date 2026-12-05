@@ -93,6 +93,9 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         // eighth (0.47 s at 96 BPM) apart. The next pluck, a half note
         // later, comes at 1.25 s.
         Some("tape-echo") => (48_000, &[]),
+        // 1 s includes the first pluck, its three taps across a quarter
+        // note (0.55 s at 110 BPM), and the first two taps of its repeat.
+        Some("analog-taps") => (48_000, &[]),
         _ => (DEFAULT_FRAMES, &[NOTE]),
     }
 }
