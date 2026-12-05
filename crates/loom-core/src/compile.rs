@@ -94,7 +94,7 @@ pub struct FeedbackLoop {
 pub struct CompileReport {
     /// Number of modules in the graph, including skipped ones.
     pub modules: usize,
-    /// Scale and tuning modules the patch does not use, because one with a
+    /// Scale and Tuning modules the patch does not use, because one with a
     /// lower ID gives the patch its tables (scale-and-tuning.md). Sorted.
     pub unused_scales: Vec<ModuleId>,
     /// Modules left out of the schedule, because no path leads from them to
@@ -179,12 +179,12 @@ struct Layout<'a> {
     voice_buf: BTreeMap<(OutputRef, usize), usize>,
     /// Silence for a modulation source narrower than its target, only in poly graphs.
     padding_zero: Option<usize>,
-    /// The patch's Scale and tuning module, the one with the lowest ID, and
+    /// The patch's Scale and Tuning module, the one with the lowest ID, and
     /// the modules that follow it (scale-and-tuning.md).
     scale: Option<ScaleSource>,
 }
 
-/// The Scale and tuning module the compiler uses, and its followers.
+/// The Scale and Tuning module the compiler uses, and its followers.
 struct ScaleSource {
     /// Its index in the layout.
     v: usize,
@@ -193,7 +193,7 @@ struct ScaleSource {
     /// Builds the patch's tables from it.
     tables: crate::ScaleTablesFn,
     /// The modules whose scale setting is Patch, by index. Each has a follow
-    /// edge from the Scale and tuning module.
+    /// edge from the Scale and Tuning module.
     followers: Vec<usize>,
 }
 
@@ -268,7 +268,7 @@ impl<'a> Layout<'a> {
         }
     }
 
-    /// The follow edges, from the Scale and tuning module to each follower.
+    /// The follow edges, from the Scale and Tuning module to each follower.
     fn follow_edges(&self) -> impl Iterator<Item = (usize, usize)> + '_ {
         self.scale
             .iter()

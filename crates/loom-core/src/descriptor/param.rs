@@ -125,7 +125,7 @@ pub struct ParamOptions {
     pub centred: Option<&'static Centred>,
     /// True for a module's TR-08 `scale` setting: 0 Patch follows the patch's
     /// active scale, 1 Own uses the module's own. While it is Patch, the
-    /// compiler runs the module after the Scale and tuning module (the
+    /// compiler runs the module after the Scale and Tuning module (the
     /// follow edge). Set with [`ParamSpec::patch_scale`].
     pub patch_scale: bool,
 }

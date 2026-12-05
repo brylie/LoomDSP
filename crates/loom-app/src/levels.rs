@@ -772,7 +772,7 @@ impl App {
     /// Inserts a library item as a new sub-patch tile with the chosen placement, as a copy
     /// or linked, and selects it, as one undo step (sub-patches.md,
     /// Library). The file's own linked sub-patches are refreshed first. A
-    /// Transport or Scale and tuning module in the file is left out, its
+    /// Transport or Scale and Tuning module in the file is left out, its
     /// cables become ports, and the status bar says so (rule 8).
     pub(crate) fn insert_library_item(
         &mut self,

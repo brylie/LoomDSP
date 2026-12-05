@@ -1,4 +1,4 @@
-//! The patch's Scale and tuning module and the follow edge
+//! The patch's Scale and Tuning module and the follow edge
 //! (`docs/design/scale-and-tuning.md`). `test.follow` stands in for the
 //! pitch quantiser: it writes the root and the note count of the scale it
 //! reads on each frame.
@@ -37,7 +37,7 @@ fn engine() -> EngineParts {
     parts
 }
 
-/// A Scale and tuning module with two scales, rooted on C and G, stepped by
+/// A Scale and Tuning module with two scales, rooted on C and G, stepped by
 /// a bar trigger.
 fn two_keys(parts: &mut EngineParts) -> ModuleId {
     let c = &mut parts.controller;
@@ -49,7 +49,7 @@ fn two_keys(parts: &mut EngineParts) -> ModuleId {
     scale
 }
 
-/// Renders `frames` frames of a patch with one Scale and tuning module and
+/// Renders `frames` frames of a patch with one Scale and Tuning module and
 /// one follower, sending `output` of one of them to the audio output.
 /// `follower_first` gives the follower the lower ID.
 fn follow(block: usize, follower_first: bool, from_scale: bool) -> Vec<f32> {
@@ -175,7 +175,7 @@ fn only_a_patch_follower_makes_a_follow_edge() {
         report.loops
     );
 
-    // A Scale and tuning module with no cables stays scheduled while a live
+    // A Scale and Tuning module with no cables stays scheduled while a live
     // follower is set to Patch, and is left out once it is set to Own.
     let mut parts = engine();
     let c = &mut parts.controller;
@@ -190,7 +190,7 @@ fn only_a_patch_follower_makes_a_follow_edge() {
     assert!(report.skipped.contains(&scale));
 }
 
-/// Two Scale and tuning modules: the one with the lowest ID gives the
+/// Two Scale and Tuning modules: the one with the lowest ID gives the
 /// patch its tables, and the report names the other as not used.
 #[test]
 fn the_lowest_scale_module_wins() {
@@ -214,7 +214,7 @@ fn the_lowest_scale_module_wins() {
     assert!(parts.controller.commit().unwrap().unused_scales.is_empty());
 }
 
-/// The Scale and tuning module runs as one voice: a 4-voice trigger into
+/// The Scale and Tuning module runs as one voice: a 4-voice trigger into
 /// `next` gives one `scale` buffer, read from voice 0.
 #[test]
 fn a_poly_next_gives_one_scale_buffer() {
@@ -236,7 +236,7 @@ fn a_poly_next_gives_one_scale_buffer() {
     assert!(!report.runs_per_channel(scale));
 }
 
-/// Acceptance criterion 7, at carrier level: with no Scale and tuning
+/// Acceptance criterion 7, at carrier level: with no Scale and Tuning
 /// module, a follower reads 12 equal divisions, every class in, root 0.
 #[test]
 fn no_scale_module_gives_twelve_equal_divisions_chromatic() {

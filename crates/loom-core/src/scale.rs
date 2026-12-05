@@ -2,7 +2,7 @@
 //! (`docs/design/scale-and-tuning.md`, Following the scale).
 //!
 //! The values come from `loom-theory` (ADR-0067). The compiler builds one
-//! [`ScaleTables`] from the patch's Scale and tuning module on the control
+//! [`ScaleTables`] from the patch's Scale and Tuning module on the control
 //! thread, and the engine lends it to every module through
 //! [`ProcessContext`](crate::ProcessContext), with the active scale's index
 //! for each frame. Reading them never allocates.
@@ -23,7 +23,7 @@ pub struct ScaleTables {
 }
 
 impl ScaleTables {
-    /// What a patch with no Scale and tuning module plays: 12 equal
+    /// What a patch with no Scale and Tuning module plays: 12 equal
     /// divisions, every class in, root 0 (rule 4).
     pub const DEFAULT: ScaleTables = ScaleTables {
         tuning: Tuning::EQUAL_12,
@@ -70,7 +70,7 @@ pub struct ScaleView<'a> {
     pub scale: &'a Scale,
 }
 
-/// Builds a Scale and tuning module's tables from its parameter values and
+/// Builds a Scale and Tuning module's tables from its parameter values and
 /// its data, one value per slot. Declared by the module, called by the
 /// compiler and the controller on the control thread.
 pub type ScaleTablesFn = fn(params: &[f32], data: &[SlotData]) -> ScaleTables;

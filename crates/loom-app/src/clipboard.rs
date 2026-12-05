@@ -517,16 +517,24 @@ impl Group {
         let left_out: Vec<String> = dropped
             .iter()
             .map(|m| {
-                registry
-                    .resolve(&m.kind)
-                    .map_or_else(|_| m.kind.clone(), |d| d.name.to_string())
+                // "the Transport", "the Scale and Tuning module".
+                registry.resolve(&m.kind).map_or_else(
+                    |_| m.kind.clone(),
+                    |d| {
+                        if d.role.is_scale() {
+                            format!("{} module", d.name)
+                        } else {
+                            d.name.to_string()
+                        }
+                    },
+                )
             })
             .collect();
         if kept.is_empty() {
             let verb = if left_out.len() == 1 { "was" } else { "were" };
             return Err(format!(
                 "only the {} {verb} copied, and a patch has one, at the top level",
-                left_out.join(" and ")
+                left_out.join(" and the ")
             ));
         }
         let mut members = Vec::with_capacity(kept.len());
@@ -893,7 +901,7 @@ impl Group {
         if self.left_out.is_empty() {
             return None;
         }
-        let names = self.left_out.join(" and ");
+        let names = self.left_out.join(" and the ");
         let verb = if self.left_out.len() == 1 { "was" } else { "were" };
         Some(format!(
             "The {names} {verb} left out: a patch has one, at the top level."

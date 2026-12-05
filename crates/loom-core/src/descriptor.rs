@@ -56,7 +56,7 @@ pub enum ModuleRole {
         /// The gate input that can override the Run parameter.
         run_input: usize,
     },
-    /// The patch's Scale and tuning module, backed by a DSP module
+    /// The patch's Scale and Tuning module, backed by a DSP module
     /// (`docs/design/scale-and-tuning.md`). The compiler builds the patch's
     /// tables from it, and runs every module that follows the patch scale
     /// after it (the follow edge, ADR-0033).
@@ -102,12 +102,12 @@ impl ModuleRole {
         matches!(self, Self::Transport { .. })
     }
 
-    /// Whether this role is the patch's Scale and tuning module.
+    /// Whether this role is the patch's Scale and Tuning module.
     pub const fn is_scale(self) -> bool {
         matches!(self, Self::Scale { .. })
     }
 
-    /// The Scale and tuning module's active-scale output and its tables
+    /// The Scale and Tuning module's active-scale output and its tables
     /// builder, when this is that role.
     pub const fn scale(self) -> Option<(usize, crate::ScaleTablesFn)> {
         match self {

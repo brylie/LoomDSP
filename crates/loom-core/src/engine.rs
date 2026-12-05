@@ -168,7 +168,7 @@ pub(crate) enum Command {
     SwapData {
         /// The new values, by slot and index.
         swaps: Box<[crate::data::SlotSwap]>,
-        /// New tables for the patch's Scale and tuning module, when the data
+        /// New tables for the patch's Scale and Tuning module, when the data
         /// is its own, swapped in the same buffer.
         tables: Option<Box<crate::ScaleTables>>,
     },
@@ -1011,7 +1011,7 @@ impl Engine {
                 std::mem::swap(value, &mut swap.data);
             }
         }
-        // The Scale and tuning module's new tables, in the same buffer as
+        // The Scale and Tuning module's new tables, in the same buffer as
         // its data (scale-and-tuning.md). The old ones go back in the same
         // garbage item, so one command makes at most one.
         if let Some(tables) = &mut tables {
@@ -1392,11 +1392,11 @@ impl Engine {
                     input_channels,
                     data: &[],
                     active_scale: if op.follows_scale && !active_scale.is_null() {
-                        // SAFETY: the buffer is the Scale and tuning
+                        // SAFETY: the buffer is the Scale and Tuning
                         // module's output or the zero buffer, `max_block`
                         // floats long, and `offset + len <= frames <=
                         // max_block`. Only a follower reads it, and the
-                        // follow edge runs the Scale and tuning module before
+                        // follow edge runs the Scale and Tuning module before
                         // every follower, in a block or in a loop's sample,
                         // so nothing writes it while this slice lives.
                         unsafe { std::slice::from_raw_parts(active_scale.add(offset), len) }

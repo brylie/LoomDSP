@@ -238,7 +238,8 @@ impl Harness {
 
     /// The patch's tuning and scales the module reads, for the whole render.
     /// Default: 12 equal divisions, one chromatic scale (scale-and-tuning.md,
-    /// rule 4). The active scale is the first.
+    /// rule 4). The active scale is the first. A Scale and Tuning module
+    /// ignores this and makes its own, from its parameters and data.
     pub fn scale_tables(mut self, tables: loom_core::ScaleTables) -> Self {
         self.scale_tables = tables;
         self
@@ -677,6 +678,21 @@ impl Harness {
         module
     }
 
+    /// The tuning and scales the render gives its module. A Scale and Tuning
+    /// module gets the tables its own parameters and data make, as the
+    /// compiler gives the patch; any other module gets
+    /// [`Harness::scale_tables`].
+    fn tables(&self) -> loom_core::ScaleTables {
+        let Some((_, tables)) = self.descriptor.role.scale() else {
+            return self.scale_tables;
+        };
+        let mut values: Vec<f32> = self.descriptor.params.iter().map(|param| param.default).collect();
+        for &(index, value) in &self.params {
+            values[index] = value;
+        }
+        tables(&values, &self.data)
+    }
+
     /// Checks that `reset()` returns a module to its start (module test
     /// harness, Reset returns a module to its start). It renders a new
     /// instance, calls `reset()`, renders again with the same inputs, MIDI, and
@@ -774,6 +790,7 @@ impl Harness {
     ) {
         let transport = self.transport_spans();
         let params = self.scheduled_params();
+        let tables = self.tables();
         let frames = span.end;
         let bundle_aware = self.bundled();
         let normals: Vec<_> = if bundle_aware {
@@ -846,7 +863,7 @@ impl Harness {
                     .with_voice(self.voice, self.voice_count)
                     .with_channel(self.channel)
                     .with_data(&self.data)
-                    .with_scale(&self.scale_tables, &[])
+                    .with_scale(&tables, &[])
                     .with_midi_config(&midi_config);
                 let block_normals: Vec<_> = normals.iter().map(|normal| &normal[start..end]).collect();
                 testing::run_bundles_with_normals(
@@ -867,7 +884,7 @@ impl Harness {
                     .with_voice(self.voice, self.voice_count)
                     .with_channel(self.channel)
                     .with_data(&self.data)
-                    .with_scale(&self.scale_tables, &[]);
+                    .with_scale(&tables, &[]);
                 testing::run_with_context(module, &ctx, &block_inputs, connected, &mut block_outputs);
             }
             start = end;

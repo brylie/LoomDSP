@@ -5,7 +5,9 @@
 
 use super::MODULE;
 use loom_core::{MidiEvent, ModuleDescriptor, ModuleRole, PortSpec, SignalType};
-use loom_modules::{clock::CLOCK, display, lfo::LFO, math, midi, osc, rand::RANDOM, transport::TRANSPORT, ui};
+use loom_modules::{
+    clock::CLOCK, display, lfo::LFO, math, midi, osc, pitch::SCALE, rand::RANDOM, transport::TRANSPORT, ui,
+};
 use loom_patch::{Patch, PatchCable, PatchModule};
 
 /// How far the Transport, the sources, and the Scopes stand from the module,
@@ -74,12 +76,16 @@ pub(crate) fn midi(descriptor: &ModuleDescriptor) -> Option<MidiEvent> {
     }
 }
 
-/// The values a driven module gets because it has no input to drive.
+/// The values a driven module gets because it has no input to drive, or
+/// because what it holds as it comes never changes.
 fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
     if descriptor.id == ui::BUTTON.id {
         &[("on", 1.0)]
     } else if descriptor.id == ui::MACRO.id {
         &[("value", MACRO_VALUE)]
+    } else if descriptor.id == SCALE.id {
+        // Four scales on different roots, so each step moves every output.
+        &[("scales", 4.0), ("root2", 7.0), ("root3", 5.0), ("root4", 2.0)]
     } else {
         &[]
     }

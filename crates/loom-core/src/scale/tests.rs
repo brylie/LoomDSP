@@ -33,7 +33,7 @@ fn a_view_past_the_last_scale_shows_the_last() {
     assert_eq!(t.view(5).scale.root(), 1);
 }
 
-/// With no Scale and tuning module, a patch plays 12 equal divisions, every
+/// With no Scale and Tuning module, a patch plays 12 equal divisions, every
 /// class in, root 0 (rule 4).
 #[test]
 fn the_default_is_twelve_equal_divisions_chromatic() {

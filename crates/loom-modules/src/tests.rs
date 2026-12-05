@@ -32,6 +32,16 @@ fn panels_follow_the_spec() {
         ("loom.display.meter", "window"),
         ("loom.display.spectrum", "tilt"),
         ("loom.display.spectrum", "hold"),
+        // The roots are marked on the keys grid (scale-and-tuning.md), which
+        // is not built yet; until then they are set in the inspector.
+        ("loom.pitch.scale", "root1"),
+        ("loom.pitch.scale", "root2"),
+        ("loom.pitch.scale", "root3"),
+        ("loom.pitch.scale", "root4"),
+        ("loom.pitch.scale", "root5"),
+        ("loom.pitch.scale", "root6"),
+        ("loom.pitch.scale", "root7"),
+        ("loom.pitch.scale", "root8"),
     ];
     for descriptor in super::ALL {
         // The modules the editor and the flattener add have no panel: they
@@ -136,6 +146,8 @@ fn panels_follow_the_spec() {
                 ("loom.fx.delay", "time_note"),
                 ("loom.fx.delay", "change"),
                 ("loom.fx.delay", "interval"),
+                ("loom.pitch.scale", "tuning"),
+                ("loom.pitch.scale", "mode"),
             ];
             if non_knob.contains(&(descriptor.id, param.name)) {
                 assert!(

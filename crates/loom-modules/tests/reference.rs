@@ -8,8 +8,8 @@
 use loom_core::signal::trigger;
 use loom_core::{MidiEvent, TransportSettings};
 use loom_modules::{
-    ALL, clock, display, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, midi, mix, osc, phase, rand,
-    route, structure, time, transport, ui,
+    ALL, clock, display, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, midi, mix, osc, phase,
+    pitch, rand, route, structure, time, transport, ui,
 };
 use loom_test::{Harness, Signal, reference};
 
@@ -985,6 +985,7 @@ fn every_dsp_module_has_a_reference_test() {
         &time::ALLPASS,
         &clock::CLOCK,
         &transport::TRANSPORT,
+        &pitch::SCALE,
         &display::SPECTRUM,
         &display::XY,
         &structure::INPUT,
@@ -1024,6 +1025,28 @@ fn phase_fold() {
         .input("in", Signal::from_fn(|frame| frame as f32 / 240.0 - 1.0))
         .param("mode", 1.0)
         .check(reference!("phase_fold"));
+}
+
+/// Reference render for `loom.pitch.scale`: four scales on different roots,
+/// stepped by `next`, with one reset, and one reset on the same frame as a
+/// next, which gives the first scale.
+#[test]
+fn pitch_scale() {
+    Harness::new(&pitch::SCALE)
+        .frames(2_400)
+        .param("scales", 4.0)
+        .param("root2", 7.0)
+        .param("root3", 5.0)
+        .param("root4", 2.0)
+        .input(
+            "next",
+            Signal::from_fn(|frame| trigger(frame >= 100 && frame % 200 < 10)),
+        )
+        .input(
+            "reset",
+            Signal::from_fn(|frame| trigger([1_050, 2_000].contains(&frame))),
+        )
+        .check(reference!("pitch_scale"));
 }
 
 /// Reference render for `loom.pitch.constant`.

@@ -72,7 +72,7 @@ impl Controller {
     }
 
     /// The patch's new scale tables when `changes` edit the data of the
-    /// Scale and tuning module the patch uses, and the engine already runs
+    /// Scale and Tuning module the patch uses, and the engine already runs
     /// it. A module the engine does not hold yet brings its tables with the
     /// next schedule (scale-and-tuning.md).
     fn scale_tables_after(&self, changes: &[(ModuleId, usize, SlotData)]) -> Option<crate::ScaleTables> {

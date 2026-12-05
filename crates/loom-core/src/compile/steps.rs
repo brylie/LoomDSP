@@ -20,7 +20,7 @@ pub(super) enum StepSpec {
 }
 
 /// An edge inside a feedback loop. Assignment edges are broken before cables.
-/// A follow edge, from the Scale and tuning module to a module that follows
+/// A follow edge, from the Scale and Tuning module to a module that follows
 /// the patch scale, is never broken: the delay goes on a cable or an
 /// assignment in the loop (scale-and-tuning.md).
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

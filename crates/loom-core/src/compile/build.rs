@@ -297,7 +297,7 @@ impl<'l, 'a> Builder<'l, 'a> {
     }
 
     /// The patch's scale tables and the buffer that holds the active scale
-    /// (scale-and-tuning.md). With no Scale and tuning module, the default
+    /// (scale-and-tuning.md). With no Scale and Tuning module, the default
     /// tables and the zero buffer, so every follower reads scale 1.
     fn add_scale(&mut self) {
         let (tables, active) = match &self.layout.scale {

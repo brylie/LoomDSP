@@ -215,7 +215,7 @@ impl<'a> ProcessContext<'a> {
 
     /// The patch's active scale at frame `i` of this call, over the patch
     /// tuning. A module follows it when its `scale` setting is Patch: the
-    /// compiler then runs it after the Scale and tuning module, so a key
+    /// compiler then runs it after the Scale and Tuning module, so a key
     /// change reaches it on the trigger's sample (the follow edge). Any
     /// other module reads the first scale.
     #[inline]
@@ -234,7 +234,7 @@ impl<'a> ProcessContext<'a> {
         }
     }
 
-    /// Every stored scale of the patch, for the Scale and tuning module
+    /// Every stored scale of the patch, for the Scale and Tuning module
     /// itself.
     #[inline]
     pub fn scale_tables(&self) -> &'a crate::ScaleTables {

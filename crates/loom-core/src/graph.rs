@@ -195,7 +195,7 @@ impl crate::ModuleNames for Node {
 impl Node {
     /// True when the module follows the patch's active scale: its Patch or
     /// Own setting (TR-08) is Patch. The compiler then runs it after the
-    /// Scale and tuning module (the follow edge, scale-and-tuning.md).
+    /// Scale and Tuning module (the follow edge, scale-and-tuning.md).
     pub fn follows_patch_scale(&self) -> bool {
         self.descriptor
             .params

@@ -29,7 +29,7 @@ pub struct Scale {
 }
 
 impl Scale {
-    /// Every class in, root 0: what a new Scale and tuning module holds.
+    /// Every class in, root 0: what a new Scale and Tuning module holds.
     pub const CHROMATIC: Scale = Scale {
         root: 0,
         classes: u64::MAX,

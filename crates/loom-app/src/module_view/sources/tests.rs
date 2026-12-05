@@ -54,6 +54,11 @@ const STEADY: &[(&str, &str, &str)] = &[
     ("loom.midi.note", "velocity", "one note, held"),
     ("loom.ui.button", "gate", "on throughout"),
     ("loom.ui.macro", "out", "one value throughout"),
+    (
+        "test.follow",
+        "notes",
+        "no Scale and Tuning module: 12 notes throughout",
+    ),
     ("test.log", "out", "a mirror of its parameter"),
 ];
 

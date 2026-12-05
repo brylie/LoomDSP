@@ -379,10 +379,10 @@ pub(crate) struct Schedule {
     /// this schedule has ended (`EngineStats::cable_fades_settled`).
     pub generation: u64,
     /// The patch's tuning and scales (scale-and-tuning.md). A data edit to
-    /// the Scale and tuning module swaps them in place, and the old ones go
+    /// the Scale and Tuning module swaps them in place, and the old ones go
     /// back to the control thread.
     pub scale_tables: Box<crate::ScaleTables>,
-    /// The active scale for each frame: the Scale and tuning module's
+    /// The active scale for each frame: the Scale and Tuning module's
     /// `scale` output buffer, or the zero buffer. Null in an empty schedule,
     /// which has no module to read it.
     pub active_scale: *const f32,

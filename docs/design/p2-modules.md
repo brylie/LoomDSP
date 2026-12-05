@@ -366,7 +366,7 @@ The Chord sequencer is a library item, not a module: one Chord with `steps` 8 an
 | 5 and 6 | F `major`, inversion 1 | A4 C5 F5 | A4, C5 |
 | 7 and 8 | G `7` | G4 B4 D5 F5 | F5 |
 
-Its sub-patch shows Chord's five outputs. The player can write any step as a scale step instead (UC10). *Why names:* a patch with no Scale and tuning module is chromatic, where `scale3` gives three notes a whole tone apart, so a progression of scale steps would sound wrong until the player adds one.
+Its sub-patch shows Chord's five outputs. The player can write any step as a scale step instead (UC10). *Why names:* a patch with no Scale and Tuning module is chromatic, where `scale3` gives three notes a whole tone apart, so a progression of scale steps would sound wrong until the player adds one.
 
 ## Spectrum (MT-VIEW-03)
 

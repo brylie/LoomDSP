@@ -312,6 +312,10 @@ impl PatchMap {
                     }
                 }
             }
+            // The follow edge has no cable on the canvas (scale-and-tuning.md).
+            if group.through_follow {
+                delays.push("Runs through the patch scale, which no cable shows".to_string());
+            }
             structure.loops.push(Loop {
                 members,
                 delays: delays.join(". "),

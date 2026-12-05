@@ -1479,3 +1479,55 @@ fn notes_never_allocate() {
     assert!(events > 6_000, "{events}");
     assert!(made_room > 500, "{made_room}");
 }
+
+/// A key change on a bar trigger, a follower reading the new scale on the
+/// same sample, and a data edit that swaps the patch's scale tables never
+/// allocate on the audio thread (scale-and-tuning.md, acceptance criterion
+/// 9).
+#[test]
+fn switching_scales_never_allocates() {
+    let mut registry = loom_core::Registry::new();
+    loom_modules::register_all(&mut registry).unwrap();
+    loom_modules::test_modules::register(&mut registry).unwrap();
+    let mut parts = create_engine(
+        std::sync::Arc::new(registry),
+        EngineConfig::with_sample_rate(SAMPLE_RATE),
+    );
+    let c = &mut parts.controller;
+    c.set_time_signature(TimeSignature::new(1, 4)).unwrap();
+    c.set_tempo(300.0).unwrap();
+    c.set_running(true).unwrap();
+    let scale = c.add_module("loom.pitch.scale").unwrap();
+    let bar = c.add_module("loom.phase.trigger").unwrap();
+    let follower = c.add_module("test.follow").unwrap();
+    let out = c.add_module("loom.io.audio-out").unwrap();
+    c.set_param_named(scale, "scales", 8.0).unwrap();
+    c.set_param_named(scale, "root2", 7.0).unwrap();
+    c.connect_named(bar, "trigger", scale, "next").unwrap();
+    c.connect_named(follower, "root", out, "in").unwrap();
+    c.add_probe(OutputRef { module: scale, port: 2 }, ProbeKind::Scope)
+        .unwrap();
+    c.commit().unwrap();
+    let mut left = [0.0; 512];
+    let mut right = [0.0; 512];
+    for _ in 0..64 {
+        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+        parts.controller.collect_garbage();
+    }
+    let index = loom_modules::pitch::SCALE.data_index("scales").unwrap();
+    let steps = (0..12)
+        .map(|class| loom_core::Step {
+            on: [0, 2, 4, 5, 7, 9, 11].contains(&class),
+            ..loom_core::Step::DEFAULT
+        })
+        .collect();
+    let (pattern, _) = loom_core::Pattern::new(vec![loom_core::Lane::Steps(steps)], Vec::new());
+    parts
+        .controller
+        .set_data(scale, index, loom_core::SlotData::Pattern(std::sync::Arc::new(pattern)))
+        .unwrap();
+    for _ in 0..64 {
+        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+        parts.controller.collect_garbage();
+    }
+}

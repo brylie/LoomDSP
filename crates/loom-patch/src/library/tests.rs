@@ -7,7 +7,7 @@ fn registry() -> std::sync::Arc<Registry> {
     loom_modules::registry()
 }
 
-/// A library item with a Transport and a Scale and tuning module: the
+/// A library item with a Transport and a Scale and Tuning module: the
 /// Transport's beat phase drives two sines, a multiply drives the
 /// Transport's `run`, and the scale module's pitch feeds a phase
 /// generator. The Transport's tempo is also modulated from inside.
@@ -132,7 +132,7 @@ fn of_kind<'a>(definition: &'a SubPatch, kind: &str) -> Vec<&'a PatchModule> {
     definition.modules.iter().filter(|m| m.kind == kind).collect()
 }
 
-/// A file with a Transport and a Scale and tuning module becomes a
+/// A file with a Transport and a Scale and Tuning module becomes a
 /// definition without them: each cable from one is a Patch input named
 /// after the inner input it fed, shared by the two sines, each cable into
 /// one is a Patch output, an assignment from one exposes its target, an
@@ -213,7 +213,7 @@ fn from_patch_leaves_patch_wide_modules_out_and_turns_their_cables_into_ports() 
     assert_eq!(left_out[1].kind, SCALE_MODULE);
     assert_eq!(
         left_out[1].warning("Arp").to_string(),
-        "Arp: its Scale and tuning was left out; connect its pitch ports."
+        "Arp: its Scale and Tuning was left out; connect its pitch ports."
     );
     // The definition flattens: a patch with one instance of it loads.
     let mut nested = Patch::new("Test");
@@ -646,7 +646,7 @@ fn a_link_loop_keeps_the_stored_copy_with_a_note_naming_the_loop() {
     loads(&linked);
 }
 
-/// The Transport and the Scale and tuning module are patch-wide at any
+/// The Transport and the Scale and Tuning module are patch-wide at any
 /// version; nothing else is.
 #[test]
 fn patch_wide_kinds() {

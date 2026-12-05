@@ -181,7 +181,7 @@ pub enum LoadWarning {
         /// Why the refreshed patch does not load.
         reason: String,
     },
-    /// A patch-wide module (the Transport, or the Scale and tuning module)
+    /// A patch-wide module (the Transport, or the Scale and Tuning module)
     /// in a file inserted or refreshed as a sub-patch was left out, and its
     /// cables became ports on the tile (sub-patches.md, rule 8).
     PatchWideLeftOut {

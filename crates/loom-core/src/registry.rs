@@ -234,12 +234,12 @@ impl Registry {
                 )));
             }
             if descriptor.role.is_scale() {
-                return Err(invalid("the Scale and tuning module cannot follow the patch scale"));
+                return Err(invalid("the Scale and Tuning module cannot follow the patch scale"));
             }
         }
         if let Some((output, _)) = descriptor.role.scale() {
             if self.iter().any(|other| other.role.is_scale()) {
-                return Err(invalid("only one Scale and tuning type can be registered"));
+                return Err(invalid("only one Scale and Tuning type can be registered"));
             }
             // It runs as one (width.rs), so a PerChannel output is mono.
             if descriptor
@@ -248,7 +248,7 @@ impl Registry {
                 .is_none_or(|port| port.channels != Channels::PerChannel)
             {
                 return Err(invalid(
-                    "the Scale and tuning module needs a PerChannel active-scale output at the declared index",
+                    "the Scale and Tuning module needs a PerChannel active-scale output at the declared index",
                 ));
             }
             if descriptor
@@ -258,7 +258,7 @@ impl Registry {
                 .any(|port| matches!(port.channels, Channels::Voices | Channels::Stereo))
             {
                 return Err(invalid(
-                    "the Scale and tuning module cannot have Voices or Stereo ports",
+                    "the Scale and Tuning module cannot have Voices or Stereo ports",
                 ));
             }
         }

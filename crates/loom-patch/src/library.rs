@@ -4,7 +4,7 @@
 //! A library item is an ordinary patch file. Made into a sub-patch
 //! definition ([`SubPatch::from_patch`]), its Patch inputs and outputs are
 //! the ports, its `exposed` list is the surface, and its patch-wide modules
-//! (the Transport, the Scale and tuning module) are left out, each of their
+//! (the Transport, the Scale and Tuning module) are left out, each of their
 //! cables turned into a port, as if they had been outside when the
 //! sub-patch was collapsed (rule 8). The other way, [`Patch::from_definition`]
 //! writes a definition as a file, for Save to library.
@@ -27,10 +27,10 @@ use loom_core::Registry;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-/// The Scale and tuning module's id (`docs/design/scale-and-tuning.md`,
+/// The Scale and Tuning module's id (`docs/design/scale-and-tuning.md`,
 /// MT-PITCH-03). A patch-wide module like the Transport: it lives only at
-/// the top level (sub-patches.md, rule 8). Named here before the module is
-/// built, so a file that holds one is already left out of a sub-patch.
+/// the top level (sub-patches.md, rule 8). Named here because this crate
+/// leaves it out of a sub-patch made from a file, with no registry at hand.
 pub const SCALE_MODULE: &str = "loom.pitch.scale";
 
 /// The canvas grid, in world units, as `loom_canvas::GRID`: the ports made
@@ -122,7 +122,7 @@ impl LeftOut {
     /// `Arp: its Transport was left out; connect its clock ports.`
     pub fn warning(&self, name: &str) -> LoadWarning {
         let (module, carries) = if self.kind == SCALE_MODULE {
-            ("Scale and tuning", "pitch")
+            ("Scale and Tuning", "pitch")
         } else {
             ("Transport", "clock")
         };
@@ -135,7 +135,7 @@ impl LeftOut {
 }
 
 /// True for a module kind that lives only at the top level of a patch: the
-/// Transport and the Scale and tuning module (rule 8). The version is not
+/// Transport and the Scale and Tuning module (rule 8). The version is not
 /// looked at, so a file from another build is still handled.
 pub fn is_patch_wide(registry: &Registry, kind: &str) -> bool {
     let id = kind.split('@').next().unwrap_or(kind);

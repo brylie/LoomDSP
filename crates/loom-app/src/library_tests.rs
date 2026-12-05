@@ -34,7 +34,7 @@ const VOICE_FILE: &str = r#"Patch(
     exposed: [Exposed(name: "gain", module: 4, param: "gain")],
 )"#;
 
-/// [`VOICE_FILE`] with a Transport driving the sine and a Scale and tuning
+/// [`VOICE_FILE`] with a Transport driving the sine and a Scale and Tuning
 /// module feeding the phase generator, as a file saved from a top-level
 /// patch would have them.
 const ARP_FILE: &str = r#"Patch(
@@ -335,7 +335,7 @@ fn a_library_item_is_inserted_as_a_copy() {
     assert_eq!(ui.app().session.controller.graph().nodes().count(), 3);
 }
 
-/// Inserting a file that has a Transport and a Scale and tuning module
+/// Inserting a file that has a Transport and a Scale and Tuning module
 /// drops both, turns their cables into ports on the tile, and says so in
 /// the status bar; the patch still has its one Transport (sub-patches.md,
 /// Library; rule 8).
@@ -348,7 +348,7 @@ fn inserting_a_file_with_patch_wide_modules_leaves_them_out_with_a_note() {
     let app = ui.app();
     assert_eq!(
         app.ui_snapshot().status,
-        "Inserted Arp. Arp: its Transport was left out; connect its clock ports.; Arp: its Scale and tuning was left out; connect its pitch ports."
+        "Inserted Arp. Arp: its Transport was left out; connect its clock ports.; Arp: its Scale and Tuning was left out; connect its pitch ports."
     );
     let tile = app.ui_snapshot().tiles.into_iter().find(|t| t.id == arp).unwrap();
     assert_eq!(
@@ -876,12 +876,11 @@ fn duplicate_and_cut_carry_a_sub_patch_tile_and_paste_leaves_the_transport_out()
     );
 }
 
-/// A placeholder for the Scale and tuning module, which this build does
-/// not have yet, is patch-wide too: copy leaves it out, duplicate makes no
-/// second one, and cut leaves it where it is, since the clipboard did not
-/// take it (sub-patches.md, rule 8; clipboard.md, rule 6).
+/// The Scale and Tuning module is patch-wide too: copy leaves it out,
+/// duplicate makes no second one, and cut leaves it where it is, since the
+/// clipboard did not take it (sub-patches.md, rule 8; clipboard.md, rule 6).
 #[test]
-fn a_scale_placeholder_stays_out_of_copies_and_stays_put_on_cut() {
+fn a_scale_module_stays_out_of_copies_and_stays_put_on_cut() {
     let dir = library();
     let text = r#"Patch(
         version: 1,
@@ -900,8 +899,8 @@ fn a_scale_placeholder_stays_out_of_copies_and_stays_put_on_cut() {
             .node(ModuleId(2))
             .unwrap()
             .unknown
-            .is_some(),
-        "the scale module loads as a placeholder"
+            .is_none(),
+        "the scale module loads as itself"
     );
     app.session.selection = [1, 2, 3].into_iter().collect();
     let text = app.copy().expect("the sine copies");
@@ -924,7 +923,7 @@ fn a_scale_placeholder_stays_out_of_copies_and_stays_put_on_cut() {
     assert!(app.session.controller.graph().node(ModuleId(1)).is_none());
     assert!(
         app.session.controller.graph().node(ModuleId(2)).is_some(),
-        "the placeholder stays"
+        "the scale module stays"
     );
     assert!(
         app.session.controller.graph().node(ModuleId(3)).is_some(),

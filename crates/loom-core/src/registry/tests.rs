@@ -160,7 +160,7 @@ fn a_scale_setting_is_one_graph_shaping_patch_or_own() {
     }
 }
 
-/// The Scale and tuning role needs a PerChannel active-scale output at its
+/// The Scale and Tuning role needs a PerChannel active-scale output at its
 /// declared index, has no Voices or Stereo port, and is registered once.
 #[test]
 fn the_scale_role_checks_its_output_and_is_registered_once() {
@@ -173,7 +173,7 @@ fn the_scale_role_checks_its_output_and_is_registered_once() {
         name: "Scale",
         category: "Test",
         family: crate::Family::NotesAndPitch,
-        description: "A test Scale and tuning module.",
+        description: "A test Scale and Tuning module.",
         inputs: &[port("next", crate::SignalType::Gate)],
         outputs: &[
             port("root", crate::SignalType::Pitch),
@@ -215,7 +215,7 @@ fn the_scale_role_checks_its_output_and_is_registered_once() {
     }
     registry.register(&SCALE).unwrap();
     let error = registry.register(&SECOND).unwrap_err();
-    assert!(error.to_string().contains("only one Scale and tuning type"), "{error}");
+    assert!(error.to_string().contains("only one Scale and Tuning type"), "{error}");
 }
 
 #[test]

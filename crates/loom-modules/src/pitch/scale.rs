@@ -1,4 +1,4 @@
-//! Scale and tuning (MT-PITCH-03): the patch's one tuning and up to eight
+//! Scale and Tuning (MT-PITCH-03): the patch's one tuning and up to eight
 //! scales, and which scale is active (`docs/design/scale-and-tuning.md`).
 //!
 //! The module chooses the active scale on each frame and gives its index on
@@ -52,7 +52,7 @@ const fn root(name: &'static str, label: &'static str, description: &'static str
 static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
     id: "loom.pitch.scale",
     version: 1,
-    name: "Scale and tuning",
+    name: "Scale and Tuning",
     category: "Pitch",
     family: loom_core::Family::NotesAndPitch,
     description: "Holds the patch's tuning and up to eight scales, and switches the active scale on a trigger. Pitch modules set to follow the patch scale use it on the same sample.",
@@ -177,11 +177,11 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(ScaleModule::new())),
     panel: Panel::new(
         9,
-        4,
+        5,
         &[
-            Widget::select(0, 0, "tuning"),
+            Widget::select(0, 0, "tuning").wide(9),
             Widget::select(0, 2, "mode"),
-            Widget::knob(6, 0, "scales"),
+            Widget::knob(6, 2, "scales"),
         ],
     ),
     displays: &[],
