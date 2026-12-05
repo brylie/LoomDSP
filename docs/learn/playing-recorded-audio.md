@@ -57,19 +57,19 @@ A crossfade hides the seam by playing both sides of it for a short time. Over th
 
 Two curves are common.
 
-- **Equal gain:** the two weights add to 1, as in $(1 - w)\,a + w\,b$. When the two sides are alike, as two places in one steady recording usually are, they add in step, and the level stays even.
-- **Equal power:** the weights are $\cos$ and $\sin$ of a quarter turn, so their squares add to 1. When the two sides are unlike, they add as power, not in step, and equal gain would dip by up to 3 dB in the middle. Equal power keeps the level even there, but on two alike sides it swells by up to 3 dB.
+- **Equal gain:** the weights add to 1, as in $(1 - w)\,a + w\,b$. When the two sides are alike, moving in step, the level stays even.
+- **Equal power:** the weights are $\cos$ and $\sin$ of a quarter turn, so their squares add to 1. When the two sides are unlike, they add as power, not in step: equal gain would dip by about 3 dB in the middle, and equal power keeps the level even.
 
-Most loops are cut from one recording, so equal gain is the usual default for a loop. LoomDSP's other crossfades, such as a [swap in a slot](abstraction.md), join two different sounds, and use equal power for that reason.
+The two sides of a loop seam are two different moments of a recording. In a drum loop or a pad they are rarely in step: a hit is starting on one side and ringing out on the other, and the phases of a held note do not match. So the Buffer Reader uses equal power. On the rare seam where the two sides are alike, such as a steady tone cut at whole cycles, equal power swells by up to 3 dB in the middle of the fade, which is gentle. Equal gain on unlike sides dips by as much, and a dip at every loop is easy to hear as a pulse. Equal power for unlike signals and equal gain for alike ones are rules of thumb; a fade can also be matched to how alike the two sides really are (Fink, Holters, and Zölzer, 2016).
 
-A crossfade needs audio before $s$. A loop that starts at the very beginning of a recording has none. Then the reader fades the tail out and the head in over the same time, so the level dips at the seam instead of clicking.
+A crossfade needs audio on the far side of the seam. When there is enough before $s$, the fade is at the end of the loop, as above. When the loop starts at the very beginning of the recording, the reader can use the audio after $e$ instead, at the start of the loop. When the loop is the whole recording, there is neither: the reader fades the tail out and the head in over the same time, so the level dips at the seam instead of clicking.
 
 A crossfade cannot be longer than half the loop. Otherwise the fade into the start would begin before the last fade has ended, and the loop would fade over itself.
 
 ## Things to know when you make a loop
 
 - **Cut on the beat.** A loop whose length is a whole number of beats stays with a clock. One cut a few milliseconds long or short drifts by that much every cycle, and the clock pulls its pitch to fit.
-- **Leave some audio before the start.** It gives the crossfade something to fade in.
+- **Leave some audio before the start, or after the end.** It gives the crossfade something to fade in.
 - **Short fades for drums, longer for pads.** A 10 ms fade hides a click without smearing a drum hit. A sustained sound can take a fade of 50 ms or more, which also hides a slow change in tone across the seam.
 - **Watch the treble when you go up.** See above.
 
@@ -87,3 +87,4 @@ A crossfade cannot be longer than half the loop. Otherwise the fade into the sta
 - Udo Zölzer (editor), *DAFX: Digital Audio Effects*, 2nd edition, Wiley, 2011: interpolation and sample-rate conversion.
 - Curtis Roads, *The Computer Music Tutorial*, MIT Press, 1996: sampling, looping, and loop crossfades.
 - Olli Niemitalo, *Polynomial Interpolators for High-Quality Resampling of Oversampled Audio*, 2001: the 4-point cubic and its error.
+- Marco Fink, Martin Holters, and Udo Zölzer, "Signal-Matched Power-Complementary Cross-Fading and Dry-Wet Mixing", *Proceedings of the 19th International Conference on Digital Audio Effects (DAFx-16)*, 2016: when equal-power and equal-gain fades fit, and a fade matched to the signals.

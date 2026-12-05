@@ -117,3 +117,4 @@ Some older ADRs use `Refines` where a sentence stopped holding, such as ADR-0041
 | [0065](0065-wavetables-are-band-limited-by-levels-built-at-load.md) | Wavetables are band-limited by levels built at load | Accepted |
 | [0066](0066-a-patched-phase-cable-always-wins.md) | A patched phase cable always wins | Accepted |
 | [0068](0068-gate-inputs-switch-with-hysteresis.md) | Gate inputs switch with hysteresis | Accepted |
+| [0069](0069-a-buffer-reader-owns-its-audio.md) | A buffer reader owns its audio | Accepted |

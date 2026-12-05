@@ -44,6 +44,7 @@ LoomDSP is also a way to learn modular sound design, for musicians and for the p
 | [Reduced motion](reduced-motion.md) | Who it is for, why it stills motion without hiding a value, why 250 ms, why a trigger light holds, why the band is a range, why a snapshot says its age, and why the sound never changes. |
 | [Audio in a patch](audio-in-patches.md) | Why audio sits in a folder beside the patch, what its 24 bits can hold, why it keeps the sample rate of its file, why a wavetable is never resampled, why a save never writes over audio, and why undo can run out of it. |
 | [Wavetables](wavetables.md) | What a wavetable and its frames are, why reading one fast aliases, how levels with fewer harmonics stop it, why the top of the band dips, why the frame length must be chosen, and what to know when you make a table. |
+| [Playing recorded audio](playing-recorded-audio.md) | How a reader plays a recording from a phase, why a loop on a clock changes pitch, why the seam clicks and what an equal-power crossfade does, and why a recording played faster can sound harsh. |
 | [Notes and chords in a patch](notes-and-chords.md) | Why a clip is a list of notes and not small steps, why ends come before starts, how a note is held across the loop point, why no note is left on, and why a chord is a symbol. |
 | [How FLAC works](how-flac-works.md) | How a sound takes less space and comes back exactly, what a predictor, a residual, and a Rice code are, why noise does not shrink and silence does, and why a file from a stranger needs so many checks. |
 
