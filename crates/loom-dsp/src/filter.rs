@@ -49,3 +49,35 @@ pub fn warped(at_hz: f32, g: f32, sample_rate: f32) -> f32 {
 pub fn to_db(magnitude: f32) -> f32 {
     20.0 * magnitude.max(1e-12).log10()
 }
+
+/// The dampings, `1 / Q`, of the `S` second-order sections of a Butterworth
+/// low-pass or high-pass of order `2S`, from the highest Q to the lowest. Two
+/// sections in series at one cutoff with these dampings are a 4th-order
+/// Butterworth, four an 8th-order one, and so on: flat in the pass band and
+/// 3 dB down at the cutoff.
+///
+/// The poles of an order-N Butterworth sit on the unit circle at angles
+/// `θ_k = (2k + 1) π / (2N)` from the imaginary axis (J. O. Smith III,
+/// *Introduction to Digital Filters with Audio Applications*, "Butterworth
+/// Lowpass Poles and Zeros"). The pair `-sin θ ± j cos θ` gives the section
+/// `s² + 2 sin θ s + 1`, so its damping is `2 sin θ`.
+///
+/// ```
+/// use loom_dsp::filter::butterworth_dampings;
+///
+/// // A 4th-order Butterworth: Q 1.3066, then Q 0.5412.
+/// let [first, second] = butterworth_dampings::<2>();
+/// assert!((1.0 / first - 1.306_563).abs() < 1e-5);
+/// assert!((1.0 / second - 0.541_196).abs() < 1e-5);
+/// ```
+#[inline]
+pub fn butterworth_dampings<const S: usize>() -> [f32; S] {
+    let order = (2 * S) as f64;
+    core::array::from_fn(|k| {
+        let theta = (2 * k + 1) as f64 * core::f64::consts::PI / (2.0 * order);
+        (2.0 * theta.sin()) as f32
+    })
+}
+
+#[cfg(test)]
+mod tests;

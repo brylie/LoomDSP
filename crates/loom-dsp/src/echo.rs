@@ -58,6 +58,37 @@ pub fn bend(x: f32, knee: f32, ceiling: f32) -> f32 {
     }
 }
 
+/// The roughness's input passes [`bend`] with this ceiling, inside the range
+/// where its polynomial rises.
+const ROUGH_CEILING: f32 = 1.5;
+/// Each of the second and third harmonics of the roughness on a full-scale
+/// sine, as a share of the fundamental: 4% / √2, so the two give 4%.
+const ROUGH_HARMONIC: f32 = 0.028_284_272;
+/// The fundamental of `u + a u² + b u³` on a full-scale sine is `1 + 3b/4`.
+/// With `b = -4 h f` it is `f = 1 / (1 + 3h)`.
+const ROUGH_FUNDAMENTAL: f32 = 1.0 / (1.0 + 3.0 * ROUGH_HARMONIC);
+/// The second-order term: its harmonic is `a / 2` of a full-scale sine.
+const ROUGH_A: f32 = 2.0 * ROUGH_HARMONIC * ROUGH_FUNDAMENTAL;
+/// The third-order term: its harmonic is `-b / 4` of a full-scale sine.
+const ROUGH_B: f32 = -4.0 * ROUGH_HARMONIC * ROUGH_FUNDAMENTAL;
+
+/// The mild distortion of a long clocked chain of storage cells:
+/// `p(u) = u + a u² + b u³` with `u = bend(x, 1, 1.5)`, so a full-scale sine
+/// gets 2.83% of each of the second and third harmonics, 4% in all. Raffel
+/// and Smith measure about 1% for every 1,024 stages, so 4% for 4,096 (C.
+/// Raffel and J. Smith, "Practical Modeling of Bucket-Brigade Device
+/// Circuits", DAFx-10, 2010, section 4.4; delay-effect.md, rule 21).
+///
+/// `bend` is exact below 1 in size, so the 4% holds at full scale, and it
+/// keeps any input, however large, within 1.5, inside the range where p
+/// rises, about -1.63 to 1.96. So a louder input never comes out quieter.
+/// The even term makes a little DC, which a high-pass after it takes out.
+#[inline]
+pub fn roughness(x: f32) -> f32 {
+    let u = bend(x, 1.0, ROUGH_CEILING);
+    u + ROUGH_A * u * u + ROUGH_B * u * u * u
+}
+
 /// The length of a crossfade between two heads: 30 ms.
 pub const FADE_SECONDS: f64 = 0.030;
 

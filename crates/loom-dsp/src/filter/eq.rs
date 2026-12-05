@@ -27,8 +27,13 @@ use super::svf::{self, Svf};
 /// The Q of a section with no peak or dip: a second-order Butterworth.
 pub const BUTTERWORTH_Q: f32 = std::f32::consts::FRAC_1_SQRT_2;
 
-/// The two Qs of a fourth-order Butterworth, as two sections in series.
-const FOURTH_ORDER_Q: [f32; 2] = [0.541_196_1, 1.306_563];
+/// The two Qs of a fourth-order Butterworth, as two sections in series, the
+/// lower first.
+#[inline]
+fn fourth_order_q() -> [f32; 2] {
+    let [high, low] = super::butterworth_dampings::<2>().map(|damping| 1.0 / damping);
+    [low, high]
+}
 
 /// What one section does. `q` must be above 0, and `hz` above 0 and below half
 /// of the sample rate.
@@ -266,7 +271,7 @@ impl CutSide {
     pub fn analogue_gain_db(self, hz: f32, slope: CutSlope, at_hz: f32) -> f32 {
         match slope {
             CutSlope::Db12 => self.shape(hz, BUTTERWORTH_Q).analogue_gain_db(at_hz),
-            CutSlope::Db24 => FOURTH_ORDER_Q
+            CutSlope::Db24 => fourth_order_q()
                 .iter()
                 .map(|&q| self.shape(hz, q).analogue_gain_db(at_hz))
                 .sum(),
@@ -278,7 +283,7 @@ impl CutSide {
     pub fn gain_db(self, hz: f32, slope: CutSlope, at_hz: f32, sample_rate: f32) -> f32 {
         match slope {
             CutSlope::Db12 => self.shape(hz, BUTTERWORTH_Q).gain_db(at_hz, sample_rate),
-            CutSlope::Db24 => FOURTH_ORDER_Q
+            CutSlope::Db24 => fourth_order_q()
                 .iter()
                 .map(|&q| self.shape(hz, q).gain_db(at_hz, sample_rate))
                 .sum(),
@@ -300,7 +305,7 @@ impl CutCoefficients {
         let stage = |q| Coefficients::new(side.shape(hz, q), sample_rate);
         Self {
             db12: stage(BUTTERWORTH_Q),
-            db24: FOURTH_ORDER_Q.map(stage),
+            db24: fourth_order_q().map(stage),
         }
     }
 }

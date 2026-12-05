@@ -384,3 +384,45 @@ fn nearest_primes() {
     assert_eq!(nearest_prime(97), 97);
     assert_eq!(nearest_prime(293), 293);
 }
+
+/// The roughness rises over every input: `bend` keeps any input inside the
+/// range where its polynomial rises, so a louder input never comes out
+/// quieter, from -2 to 2 in steps of 10⁻⁴ and out to ±10 and ±1000
+/// (delay-effect.md, rule 21).
+#[test]
+fn the_roughness_rises_everywhere() {
+    let inputs = [-1000.0, -10.0]
+        .into_iter()
+        .chain((-20_000..=20_000).map(|i| i as f32 * 1e-4))
+        .chain([10.0, 1000.0]);
+    let mut last = f32::NEG_INFINITY;
+    for x in inputs {
+        let y = roughness(x);
+        assert!(y >= last, "at {x}: {y} below {last}");
+        last = y;
+    }
+}
+
+/// A full-scale sine through the roughness alone gets 4% distortion, within
+/// 0.2%, split evenly between the second and third harmonics.
+#[test]
+fn the_roughness_gives_4_percent_on_a_full_scale_sine() {
+    const N: usize = 4096;
+    let y: Vec<f64> = (0..N)
+        .map(|n| f64::from(roughness((core::f64::consts::TAU * n as f64 / N as f64).sin() as f32)))
+        .collect();
+    let harmonic = |k: usize| {
+        let (mut re, mut im) = (0.0, 0.0);
+        for (n, &v) in y.iter().enumerate() {
+            let phase = core::f64::consts::TAU * (k * n) as f64 / N as f64;
+            re += v * phase.cos();
+            im += v * phase.sin();
+        }
+        2.0 * (re * re + im * im).sqrt() / N as f64
+    };
+    let fundamental = harmonic(1);
+    let (second, third) = (harmonic(2) / fundamental, harmonic(3) / fundamental);
+    let thd = (2..10).map(|k| (harmonic(k) / fundamental).powi(2)).sum::<f64>().sqrt();
+    assert!((thd - 0.04).abs() < 0.002, "THD {thd}");
+    assert!((second - third).abs() < 0.001, "second {second}, third {third}");
+}
