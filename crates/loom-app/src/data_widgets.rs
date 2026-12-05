@@ -118,13 +118,15 @@ pub(crate) fn grid_data(node: &Node, widget: &Widget, spec: &GridSpec) -> GridDa
     GridData { lanes }
 }
 
-/// What a step grid's cells are worked out from: its slot's pattern, held
-/// so that it is never freed while kept, or none at the slot's default, and
-/// each lane's length parameter's base value. A module keeps its kind for
-/// as long as its ID lives, and New and Open start new widgets, so the
-/// module's kind needs no place here.
+/// What a step grid's cells are worked out from: the module, its slot's
+/// pattern, held so that it is never freed while kept, or none at the
+/// slot's default, and each lane's length parameter's base value. A grid
+/// is kept by the tile that draws it, and a slot's tile keeps its ID when
+/// the slot takes another part, so the source names the module: two parts
+/// at their defaults would otherwise compare equal.
 #[derive(Debug, Clone)]
 struct GridSource {
+    module: u32,
     pattern: Option<Arc<Pattern>>,
     lengths: Vec<Option<u32>>,
 }
@@ -136,13 +138,14 @@ impl PartialEq for GridSource {
             (None, None) => true,
             _ => false,
         };
-        same_pattern && self.lengths == other.lengths
+        self.module == other.module && same_pattern && self.lengths == other.lengths
     }
 }
 
 impl GridSource {
-    /// What the step grid `widget`, `spec`, of `node` comes from now.
-    fn of(node: &Node, widget: &Widget, spec: &GridSpec) -> Self {
+    /// What the step grid `widget`, `spec`, of `node`, module `module`,
+    /// comes from now.
+    fn of(module: u32, node: &Node, widget: &Widget, spec: &GridSpec) -> Self {
         let d = node.descriptor;
         let pattern = match widget
             .data_slot()
@@ -160,7 +163,11 @@ impl GridSource {
                 node.params.get(p).map(|value| value.to_bits())
             })
             .collect();
-        Self { pattern, lengths }
+        Self {
+            module,
+            pattern,
+            lengths,
+        }
     }
 }
 
@@ -210,7 +217,7 @@ impl DataWidgets {
                 let tile = crate::surface::drawn_tile(hierarchy, id.0);
                 let key = (tile, index);
                 seen.insert(key);
-                let source = GridSource::of(node, widget, spec);
+                let source = GridSource::of(id.0, node, widget, spec);
                 if self.sources.get(&key) == Some(&source) {
                     continue;
                 }

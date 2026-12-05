@@ -146,6 +146,21 @@ fn the_views_follow_the_graph() {
     assert!(views(&widgets, scale).is_none(), "forgotten");
 }
 
+/// Two modules at their defaults give two sources, though their patterns
+/// and lengths are the same: a slot's tile keeps its ID when the slot takes
+/// another part, so a source that did not name its module would keep the
+/// old part's cells.
+#[test]
+fn two_modules_at_their_defaults_are_two_sources() {
+    let (mut controller, first) = sequence();
+    let second = controller.add_module("test.sequence").unwrap();
+    controller.commit().unwrap();
+    let (_, widget, spec) = grid("scale");
+    let source = |module: ModuleId| GridSource::of(module.0, controller.graph().node(module).unwrap(), widget, spec);
+    assert_eq!(source(first), source(first), "the same module, the same source");
+    assert_ne!(source(first), source(second));
+}
+
 /// New data in a slot works its grid out again, and only its grid.
 #[test]
 fn new_data_works_its_grid_out_again() {
