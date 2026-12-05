@@ -1,0 +1,142 @@
+"""Tests for scripts/rename_modules.py (ADR-0073)."""
+
+import io
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import rename_modules
+
+MAPPING = {
+    "categories": [
+        {"name": "Filter", "slug": "filter", "family": "FiltersAndEffects"},
+        {"name": "Effect", "slug": "fx", "family": "FiltersAndEffects"},
+        {"name": "Route", "slug": "route", "family": "LevelAndRouting"},
+    ],
+    "ids": {
+        "loom.time.delay": "loom.fx.delay-line",
+        "loom.time.delay1": "loom.route.delay1",
+        "loom.eq.eq": "loom.filter.eq",
+    },
+    "allowed_prefixes": {"role": ""},
+    "text_extensions": ["rs", "ron", "md"],
+    "frozen": {"docs/adr/": ""},
+    "needs_approval": {"AGENTS.md": ""},
+    "test_paths": ["/tests/", "/tests.rs"],
+}
+
+
+def read_file(path):
+    """Reads a test file's text and closes it."""
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+class Mapping(unittest.TestCase):
+    def test_the_shipped_mapping_is_sound(self):
+        self.assertEqual(rename_modules.check_mapping(rename_modules.load_mapping()), [])
+
+    def test_a_chain_is_refused(self):
+        bad = dict(MAPPING, ids={"loom.a.x": "loom.fx.y", "loom.fx.y": "loom.fx.z"})
+        self.assertTrue(any("chain" in p for p in rename_modules.check_mapping(bad)))
+
+    def test_a_prefix_outside_the_table_is_refused(self):
+        bad = dict(MAPPING, ids={"loom.a.x": "loom.nope.x"})
+        self.assertTrue(any("not a category slug" in p for p in rename_modules.check_mapping(bad)))
+
+    def test_an_underscore_in_a_new_id_is_refused(self):
+        bad = dict(MAPPING, ids={"loom.a.x": "loom.fx.two_words"})
+        self.assertTrue(any("hyphens" in p for p in rename_modules.check_mapping(bad)))
+
+
+class Replace(unittest.TestCase):
+    def test_whole_ids_only(self):
+        text = 'kind: "loom.time.delay@1", "loom.time.delay1@1", loom.time.delayed, [x](loom.eq.eq.md)'
+        new, n = rename_modules.replace_ids(text, MAPPING["ids"])
+        self.assertEqual(
+            new,
+            'kind: "loom.fx.delay-line@1", "loom.route.delay1@1", loom.time.delayed, [x](loom.filter.eq.md)',
+        )
+        self.assertEqual(n, 3)
+
+    def test_a_second_run_changes_nothing(self):
+        once, _ = rename_modules.replace_ids("loom.time.delay loom.eq.eq", MAPPING["ids"])
+        twice, n = rename_modules.replace_ids(once, MAPPING["ids"])
+        self.assertEqual((twice, n), (once, 0))
+
+
+class Categories(unittest.TestCase):
+    def test_a_descriptor_takes_its_slugs_category(self):
+        text = 'id: "loom.fx.delay-line",\n    version: 1,\n    name: "Delay Line",\n    category: "Time",\n'
+        new, n = rename_modules.set_categories(text, MAPPING)
+        self.assertIn('category: "Effect",', new)
+        self.assertEqual(n, 1)
+
+    def test_a_descriptor_with_a_constant_id_is_left_alone(self):
+        text = "id: SUM_MODULE,\n    category: \"Structure\",\n"
+        self.assertEqual(rename_modules.set_categories(text, MAPPING), (text, 0))
+
+
+class Guard(unittest.TestCase):
+    def test_an_unknown_prefix_is_reported_outside_tests(self):
+        text = "see loom.cycle.notes and loom.role.filter and loom.fx.delay"
+        self.assertEqual(
+            rename_modules.unknown_prefixes(text, "docs/design/x.md", MAPPING),
+            ["docs/design/x.md:1: loom.cycle.notes"],
+        )
+
+    def test_fake_ids_in_tests_are_allowed(self):
+        self.assertEqual(rename_modules.unknown_prefixes("loom.none.such", "crates/a/tests/b.rs", MAPPING), [])
+
+
+class Run(unittest.TestCase):
+    """The whole run on a small git repository."""
+
+    def make_repo(self, files):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = tmp.name
+        subprocess.check_call(["git", "init", "-q", root])
+        for path, text in files.items():
+            full = os.path.join(root, path)
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            with open(full, "w", encoding="utf-8") as f:
+                f.write(text)
+        subprocess.check_call(["git", "add", "-A"], cwd=root)
+        return root
+
+    def test_apply_moves_pages_rewrites_text_and_skips_frozen_files(self):
+        root = self.make_repo(
+            {
+                "docs/modules/loom.eq.eq.md": "# EQ\nSee [Delay Line](loom.time.delay.md).\n",
+                "docs/adr/0001-x.md": "loom.eq.eq stays\n",
+                "AGENTS.md": "loom.eq.eq waits\n",
+                "examples/a.ron": 'kind: "loom.eq.eq@1"\n',
+            }
+        )
+        out = io.StringIO()
+        self.assertEqual(rename_modules.run(True, MAPPING, root, out), 0, out.getvalue())
+        read = lambda p: read_file(os.path.join(root, p))
+        self.assertFalse(os.path.exists(os.path.join(root, "docs/modules/loom.eq.eq.md")))
+        self.assertIn("(loom.fx.delay-line.md)", read("docs/modules/loom.filter.eq.md"))
+        self.assertEqual(read("docs/adr/0001-x.md"), "loom.eq.eq stays\n")
+        self.assertEqual(read("AGENTS.md"), "loom.eq.eq waits\n")
+        self.assertEqual(read("examples/a.ron"), 'kind: "loom.filter.eq@1"\n')
+        self.assertIn("needs approval, not written: AGENTS.md", out.getvalue())
+        again = io.StringIO()
+        self.assertEqual(rename_modules.run(True, MAPPING, root, again), 0)
+        self.assertIn("0 help pages to move, 0 IDs and 0 categories", again.getvalue())
+
+    def test_a_dry_run_writes_nothing_and_fails_on_an_unknown_prefix(self):
+        root = self.make_repo({"docs/a.md": "loom.eq.eq and loom.cycle.notes\n"})
+        out = io.StringIO()
+        self.assertEqual(rename_modules.run(False, MAPPING, root, out), 1)
+        self.assertEqual(read_file(os.path.join(root, "docs/a.md")), "loom.eq.eq and loom.cycle.notes\n")
+        self.assertIn("unknown prefix: docs/a.md:1: loom.cycle.notes", out.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
