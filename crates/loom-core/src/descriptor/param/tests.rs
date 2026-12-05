@@ -400,3 +400,22 @@ fn a_read_value_is_as_typed() {
         assert_eq!(CUTOFF.read_value_text(text), Err(NotANumber), "{text}");
     }
 }
+
+/// `unplugged` sets what an input plays with no cable and the names a
+/// cable leaves unused, and changes nothing else. Built at run time, so the
+/// builder is measured too: the descriptors call it only in `static`s.
+#[test]
+fn unplugged_says_what_an_input_plays_and_what_a_cable_leaves_unused() {
+    let base = std::hint::black_box(param("mode", 0.0, 1.0, 0.0, "").integer().choices(&["Free", "Synced"]));
+    let spec = base.unplugged("phase", &["runs at its own rate", ""], &["rate"]);
+    assert_eq!(
+        spec.options.unplugged,
+        Some(Unplugged {
+            input: "phase",
+            plays: &["runs at its own rate", ""],
+            unused: &["rate"],
+        })
+    );
+    assert_eq!(base.options.unplugged, None);
+    assert_eq!(spec.options.choices, base.options.choices);
+}

@@ -173,7 +173,7 @@ Ignoring the filter, a string tuned to A3 ($f_0 = 220\text{ Hz}$) at $f_s = 48\,
 - **A frequency-based all-pass filter (`MT-FILTER-12`)** tuned by pitch for building phasers (`MT-FX-02`). Added to the module catalogue as a separate M3 entry.
 - **A `Quality` selector parameter (`TR-06`).** Waits for a library-wide design for the `Quality` trait across oscillators, delays, and samplers.
 - **A pitch input (`SignalType::Pitch`) for tuned delay lines.** Planned for string models and comb filters (`MT-FILTER-05`, `MT-SRC-10`).
-- **Multi-tap, feedback, filtering, ping-pong, tempo sync, and time-change modes (`MT-DELAY-04`).** Planned for M3.
+- **Multi-tap, feedback, filtering, ping-pong, tempo sync, and time-change modes (`MT-DELAY-04`).** In the finished [Delay](delay-effect.md).
 - **Patch-wide memory limits (`NFR-SEC-02`).** A per-module cap does not stop a patch from adding many delays; a patch-level memory budget belongs in its own specification and issue.
 - **`Module::copy_state_from` (`ADR-0022`, [#229](https://github.com/brylie/LoomDSP/issues/229)).** Tracked in #229 and #23 alongside stereo copies.
 

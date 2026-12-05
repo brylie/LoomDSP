@@ -3,14 +3,14 @@
 How a wavetable is held, made ready, and read without aliasing, by the Wavetable oscillator and by the LFO's Wavetable shape.
 
 - **Kind:** living specification.
-- **Status:** Agreed, 2026-12-04. Not built.
+- **Status:** Agreed, 2026-12-04. Built in part: the FFT and the direct DFT of rule 9. Every criterion left unticked is not built yet.
 - **Decision behind it:** [ADR-0065](../adr/0065-wavetables-are-band-limited-by-levels-built-at-load.md) (band-limited levels built at load). It builds on [ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md) (the own phase), [ADR-0032](../adr/0032-module-data-in-typed-slots.md) and [ADR-0060](../adr/0060-loaded-audio-keeps-its-original.md) (audio in typed slots, which keeps its original), [ADR-0064](../adr/0064-audio-in-a-patch-has-hard-limits.md) (hard limits), and [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (pure algorithms).
 - **Use case and requirements:** FR-LIB-02 (the wavetable reader), FR-LIB-04 (the LFO), FR-LIB-19 (module data). Catalogue entries [MT-SRC-01 and MT-MOD-01](../product/module-catalogue.md), the "wavetable" choice of trait TR-01 (shape source).
 - **Builds on:** [Oscillators](oscillators.md) (the phase rules), [Module data](module-data.md) (buffer slots, files, limits, undo), [LFO](p1-modules.md#lfo-mt-mod-01), [Panel widgets: Waveform](panel-widgets.md#waveform) (the frames view), [Live patching](live-patching.md) (rule 9, the ramp), [UI layer](ui-layer.md) (section 7, the accessibility tree).
 - **Background:** [Wavetables](../learn/wavetables.md) explains what a wavetable is, why reading one fast aliases, and how levels stop it. [Phase and cycles](../learn/phase-and-cycles.md) explains the phase. The measurements behind the numbers here are in the research snapshot [Wavetable aliasing](../research/2026-12-wavetable-aliasing.md).
 - **Prior art:** many hardware and software synthesizers read single cycles from a table and move a position through several of them. Tables of 256 frames of 2,048 samples are a common size in today's tools. We take that convention, not any tool's design, names, or tables.
 - **Issues:** [#1027](https://github.com/brylie/LoomDSP/issues/1027) (the wavetable shape of MT-SRC-01 and MT-MOD-01). The frames view is [#315](https://github.com/brylie/LoomDSP/issues/315).
-- **Code:** not built. The FFT, the level builder, and the reader belong in `loom-dsp`; the module in `crates/loom-modules/src/osc.rs`, beside the other oscillators; the LFO shape in `lfo.rs`.
+- **Code:** the FFT and the direct DFT are `crates/loom-dsp/src/fft.rs`. Not built: the level builder and the reader belong in `loom-dsp`; the module in `crates/loom-modules/src/osc.rs`, beside the other oscillators; the LFO shape in `lfo.rs`.
 
 ## Goal
 
@@ -49,7 +49,7 @@ How a wavetable is held, made ready, and read without aliasing, by the Wavetable
 The LFO's `shape` gains a sixth choice, 5 Wavetable, after Square.
 
 - With it come a `table` slot and a `position` knob, as on the oscillator, with the same smoothing. The slot keeps its table when another shape is chosen.
-- The LFO's phase stays its own: Free or Synced, with bar phase as the input's default. It has no own phase in the sense of ADR-0042.
+- The LFO's phase stays its own: Free or Synced while `phase` is unplugged, with bar phase as the input's default. A cable drives it in either mode ([ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md)). It has no own phase in the sense of ADR-0042.
 - `out90` reads the same table at `fract(p + 0.25)`, as for the other shapes.
 - It uses the same reader and the same level pick as the oscillator. At LFO rates that is level 0 almost always, so the table plays as stored. From about 17 Hz at 48 kHz it blends in level 1, and at 50 Hz it reads levels 3 and 4.
 - A loaded table plays as stored, so it can pass 1. The built-in tables peak at 1 at level 0, which is what an LFO reads.
@@ -292,7 +292,7 @@ A step is the part of a cycle that the phase moves in one sample. Aliasing is th
 
 - [ ] **Levels:** each level of a random frame holds exactly its harmonics: those above its top are more than 140 dB below the frame's RMS, those below it are within 1e-6 of the frame's, and its mean equals the frame's.
 - [ ] **Resizing:** a band-limited frame of 256, 512, 1,024, and 4,096 samples, and one of 600, brought to 2,048, holds the same harmonics within 1e-6. A frame of 256 with energy at harmonic 128, its Nyquist bin, has none there once resized (more than 140 dB below its RMS). A frame of 2 samples, `[1, -1]`, becomes silence, and `[1, 0]` its mean, 0.5.
-- [ ] **The FFT** equals a direct DFT within 1e-9 in `f64`, for every power of two from 2 to 65,536, and gives the same bits on two runs. The direct DFT of a band-limited wave sampled at 65,535 points matches the FFT of the same wave sampled at 65,536 within 1e-6 for harmonics 0 to 1,023.
+- [x] **The FFT** equals a direct DFT within 1e-9 in `f64`, for every power of two from 2 to 65,536, and gives the same bits on two runs. The direct DFT of a band-limited wave sampled at 65,535 points matches the FFT of the same wave sampled at 65,536 within 1e-6 for harmonics 0 to 1,023.
 - [ ] **The built-in tables:** every frame has nothing at harmonic 1,024, the samples of its level 0 peak at 1 within 1e-6, and it rises through its middle at phase 0. More than 64 samples from its jumps and corners, each frame of Basic and of Pulse width is within 4e-3 of its shape, once scaled. The last frame of Harmonics rises, as Basic's ramp does. The mean of every Pulse width frame is below 1e-9.
 - [ ] **A swap:** the output starts from the held last output and reaches the new table's output after 5 ms. Each sample mixes the held value and the new table by a weight that grows by the same amount each sample, from 0 to 1. A swap from a table of constant 1 to one of constant -1 moves in a straight line, in steps of 2 divided by the samples in 5 ms. While its levels are built, the old table plays. `reset` clears the ramp, and `copy_state_from` takes it over. The first table after `reset` plays at once, with no ramp. A swap during a ramp starts a new ramp from the output at that sample.
 - [ ] **A render** with a loaded table, and one with Harmonics, gives the same bits however long the build takes (`loom render`, twice, with the build slowed in one run).
