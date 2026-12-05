@@ -630,3 +630,53 @@ fn a_right_click_on_a_cell_opens_its_menu() {
     assert_eq!(menu(GATE, 0), Some((Some(GRID_WIDGET), Some((GATE, 0)))));
     assert_eq!(menu(CHORD, 1), Some((Some(GRID_WIDGET), None)));
 }
+
+/// The pressed fill's boxes, as [x, y, width, height], when the overlay
+/// draws them.
+fn pressed_fill(canvas: &CanvasModel<'_>, state: &CanvasInput) -> Option<[[f32; 4]; 2]> {
+    let [band, fill] = canvas.pressed_fill(state, 1.0)?;
+    let drawn = canvas.overlay(state, &crate::input::LinesCache::default()).shapes;
+    let boxes = [band.rect(), fill.rect()];
+    assert!(
+        boxes.iter().all(|b| drawn.iter().any(|shape| shape.rect() == *b)),
+        "the overlay draws them"
+    );
+    Some(boxes)
+}
+
+/// A cell of both lanes shows that it is pressed while the press may still
+/// be a click: a fill a strip high at the top of its inside, over a band
+/// of tile colour one screen pixel high. It stays within the click slop,
+/// ends past it and at the release, and a gate or value cell has none
+/// (panel-widgets.md, Step grid, Pointer).
+#[test]
+fn a_pressed_cell_of_both_shows_until_it_is_a_drag() {
+    let (scene, views, selected) = (scene(), views(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let now = Instant::now();
+    let controls = &canvas.style.canvas.controls;
+    let mut state = state();
+    let at = cell(&canvas, BOTH, 1, Vector::ZERO);
+    press(&canvas, &mut state, at, now);
+    let [band, fill] = pressed_fill(&canvas, &state).expect("pressed");
+    let (view, origin, _) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
+    let inner = view.cell_rect(origin, BOTH, 1).expand(-controls.cell_inset);
+    let strip = controls.cell_strip;
+    assert_eq!(fill, [inner.x, inner.y, inner.width, strip], "a strip high at the top");
+    assert_eq!(band, [inner.x, inner.y + strip, inner.width, 1.0], "one pixel under it");
+    drag(&canvas, &mut state, at + Vector::new(0.0, 2.0), now);
+    assert!(pressed_fill(&canvas, &state).is_some(), "within the slop");
+    drag(&canvas, &mut state, at + Vector::new(0.0, -20.0), now);
+    assert!(pressed_fill(&canvas, &state).is_none(), "a drag shows the true bar");
+    release(&canvas, &mut state, at, now);
+    let later = now + Duration::from_secs(2);
+    let mut state = self::state();
+    press(&canvas, &mut state, at, later);
+    release(&canvas, &mut state, at, later);
+    assert!(pressed_fill(&canvas, &state).is_none(), "gone at the release");
+    for lane in [GATE, VALUE] {
+        let mut state = self::state();
+        press(&canvas, &mut state, cell(&canvas, lane, 1, Vector::ZERO), now);
+        assert!(pressed_fill(&canvas, &state).is_none(), "lane {lane}");
+    }
+}

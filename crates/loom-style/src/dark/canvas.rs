@@ -176,6 +176,7 @@ pub(crate) const CANVAS: Canvas = Canvas {
         cell_inset: 1.5,
         cell_radius: 2.5,
         cell_strip: 4.0,
+        cell_pressed: hex(0x777D88),
     },
     tile: Tile {
         grid: 15.0,

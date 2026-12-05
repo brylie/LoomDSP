@@ -236,6 +236,9 @@ pub const COLOUR_USES: &[ColourUse] = &[
         Use::Mark,
         &[("surfaces.tile", Floor::Mark), ("surfaces.face_well", Floor::Mark)],
     ),
+    // A pressed cell's fill sits on the tile, kept off the bar by a band
+    // of tile colour.
+    colour("canvas.controls.cell_pressed", Use::Mark, ON_TILE),
     colour("canvas.tile.shadow.colour", Use::Shade, NONE),
     colour("chrome.panel_fill", Use::Surface, NONE),
     colour(

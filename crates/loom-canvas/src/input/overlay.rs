@@ -224,6 +224,10 @@ impl CanvasModel<'_> {
                 p.canvas.grip,
             ));
         }
+        // A cell of both lanes, pressed, while the press may be a click.
+        if let Some(pressed) = self.pressed_fill(state, px) {
+            overlay.shapes.extend(pressed);
+        }
         // The grip under the pointer, where a press would take it, takes
         // the hover outline other operable parts take: `control_edge`, its
         // width in screen pixels, round the mark (visual-system.md, Module

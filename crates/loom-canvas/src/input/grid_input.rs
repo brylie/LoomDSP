@@ -92,6 +92,43 @@ impl CanvasModel<'_> {
         Some((view, Point::new(rect.x, rect.y), data))
     }
 
+    /// The pressed look of a cell of both lanes while its press may still
+    /// be a click: a fill in `cell_pressed`, a strip high at the top of the
+    /// cell's inside, over a band of tile colour one screen pixel high, so
+    /// the fill never touches the bar. Where the bar reaches higher, the two
+    /// cover its top. `px` is one screen pixel in world units. None once
+    /// the pointer passed the click slop, so a value drag shows the true
+    /// bar (panel-widgets.md, Step grid, Pointer).
+    pub(super) fn pressed_fill(&self, state: &CanvasInput, px: f32) -> Option<[Shape; 2]> {
+        let Interaction::Grid {
+            module,
+            widget,
+            lane,
+            step,
+            moved: false,
+            drag: GridDrag::Both { .. },
+            ..
+        } = &state.interaction
+        else {
+            return None;
+        };
+        let (view, origin, _) = self.grid_parts(*module, *widget)?;
+        let controls = &self.style.canvas.controls;
+        let inner = view.cell_rect(origin, *lane, *step).expand(-controls.cell_inset);
+        let strip = controls.cell_strip.min(inner.height);
+        let tile = self.style.surfaces.tile;
+        let band = Rect::new(
+            Point::new(inner.x, inner.y + strip),
+            Size::new(inner.width, px.min(inner.height - strip).max(0.0)),
+        );
+        let fill = Rect::new(inner.position(), Size::new(inner.width, strip));
+        let radius = controls.cell_radius.min(strip * 0.5);
+        Some([
+            Shape::new(band, 0.0, tile, tile, 0.0),
+            Shape::new(fill, radius, controls.cell_pressed, controls.cell_pressed, 0.0),
+        ])
+    }
+
     /// Reports what the status line says over the step grid cell under the
     /// pointer, when it changed: what a press there does. Nothing during a
     /// gesture, where the value shows instead, or while a pop-up has the
@@ -245,6 +282,8 @@ impl CanvasModel<'_> {
         let (module, widget, lane, step) = (*module, *widget, *lane, *step);
         if !*moved && start.distance(screen) > CLICK_SLOP {
             *moved = true;
+            // A pressed cell's fill ends here.
+            out.redraw();
         }
         let Some((view, origin, data)) = self.grid_parts(module, widget) else {
             return;
@@ -325,6 +364,8 @@ impl CanvasModel<'_> {
         if let GridDrag::Both { on, .. } = drag
             && !moved
         {
+            // Its pressed fill ends with the press.
+            out.redraw();
             self.emit(
                 out,
                 CanvasEvent::GridEdit {

@@ -2249,6 +2249,19 @@
             "kind": "size"
           }
         }
+      },
+      "cell_pressed": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.4667, 0.4902, 0.5333], "alpha": 1.0000, "hex": "#777d88" },
+        "$description": "The fill at the top of a cell of both lanes while it is pressed and the press may still be a click, a strip high, over a band of tile colour: 3:1 on the tile, a grey no value bar is taken for (panel-widgets.md, Step grid, Pointer).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "colour",
+            "use": "mark",
+            "checked_on": [{ "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 3.28 }],
+            "nearest_role": { "role": "roles.light_off", "delta_e": 0.0, "vision": "normal" }
+          }
+        }
       }
     },
     "clock_mark": {

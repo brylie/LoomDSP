@@ -450,6 +450,11 @@ crate::group! {
         /// a lane of gates and values: an on gate with no value still shows
         /// a filled shape, not only a frame of another colour (SC 1.4.1).
         cell_strip: Size,
+        /// The fill at the top of a cell of both lanes while it is pressed
+        /// and the press may still be a click, a strip high, over a band of
+        /// tile colour: 3:1 on the tile, a grey no value bar is taken for
+        /// (panel-widgets.md, Step grid, Pointer).
+        cell_pressed: Colour,
     }
 }
 

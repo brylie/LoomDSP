@@ -655,6 +655,33 @@ fn detail(g: &mut Gallery, zoom: f32) -> Recording {
 /// and off gates; values, one of them tiny; and a chord. Its one-lane grid
 /// shows its default and its caption.
 fn step_grid(g: &mut Gallery, zoom: f32) -> Recording {
+    sequence_grid(g, zoom);
+    record(g)
+}
+
+/// [`step_grid`] at 100%, with the lane of gates and values pressed on
+/// `step`, before the press is a click or a drag: the cell's pressed fill
+/// over its bar (panel-widgets.md, Step grid, Pointer).
+fn pressed_cell(g: &mut Gallery, step: usize) -> Recording {
+    let id = sequence_grid(g, 1.0);
+    let at = {
+        let tile = g.ui.app().session.scene.module(id).expect("the tile");
+        let rect = tile.widget_bounds(0).expect("the grid");
+        let loom_canvas::WidgetViewKind::Grid(view) = &tile.panel.widgets[0].kind else {
+            panic!("the pattern's grid");
+        };
+        view.cell_rect(Point::new(rect.x, rect.y), 0, step).center()
+    };
+    let at = g.ui.canvas().to_window(at);
+    g.ui.move_to(at);
+    g.ui.press();
+    let _ = g.ui.redraw();
+    record(g)
+}
+
+/// Adds `test.sequence` with [`step_grid`]'s pattern, and looks at it at
+/// `zoom`. Its module ID.
+fn sequence_grid(g: &mut Gallery, zoom: f32) -> u32 {
     use loom_core::{Chord, ChordRoot, ChordShape, NoteName, Pattern, SlotData, Step};
     let app = g.ui.app_mut();
     let id = app
@@ -681,6 +708,7 @@ fn step_grid(g: &mut Gallery, zoom: f32) -> Recording {
         (0, 1, step(false, 0.5)),
         (0, 2, step(true, 0.0)),
         (0, 3, step(false, 0.15)),
+        (0, 4, step(true, 0.3)),
         (1, 0, step(true, 0.0)),
         (1, 2, step(true, 0.0)),
         (2, 0, step(false, 0.25)),
@@ -701,7 +729,7 @@ fn step_grid(g: &mut Gallery, zoom: f32) -> Recording {
         .expect("the pattern");
     app.refresh_values();
     look(g, Point::new(580.0, -20.0), zoom);
-    record(g)
+    id.0
 }
 
 /// Focuses the tile `id` by key, as Tab and a screen reader's Focus do.
@@ -1111,6 +1139,22 @@ fn views() -> Vec<View> {
             test_modules: true,
             reduced: false,
             build: |g| step_grid(g, DARK.detail_zooms().reduced),
+        },
+        View {
+            name: "step-grid-pressed",
+            shows: &["a pressed cell of gates and values on at 0.75: the fill and its band clear of the bar"],
+            patch: None,
+            test_modules: true,
+            reduced: false,
+            build: |g| pressed_cell(g, 0),
+        },
+        View {
+            name: "step-grid-pressed-low",
+            shows: &["a pressed cell of gates and values on at 0.3"],
+            patch: None,
+            test_modules: true,
+            reduced: false,
+            build: |g| pressed_cell(g, 4),
         },
         View {
             name: "panel-row-drag",
