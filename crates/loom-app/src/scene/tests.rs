@@ -2252,7 +2252,7 @@ fn a_step_grid_is_drawn_with_its_slots_hover_text() {
     };
     assert_eq!(view.lanes.len(), 4);
     assert_eq!(grid.label, "");
-    assert_eq!(grid.hover.title, "pattern");
+    assert_eq!(grid.hover.title, "Steps");
     assert_eq!(grid.hover.description, "Data for a test.");
     assert!(!grid.is_control());
 }

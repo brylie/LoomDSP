@@ -6143,3 +6143,26 @@ fn a_poly_tile_says_its_voices() {
     let description = tree.node_by_id(&tile_id(poly.0)).description().unwrap_or_default();
     assert!(description.starts_with(&format!("{} voices.", poly.1)), "{description}");
 }
+
+/// A step grid draws no caption, so a screen reader hears it named by its
+/// slot's label, as its hover text's title is, never by the slot's ID.
+#[test]
+fn a_step_grid_is_named_by_its_slots_label() {
+    let mut app = crate::tests::app();
+    let id = app.session.controller.add_module("test.sequence").unwrap().0;
+    app.commit();
+    let descriptor = &loom_modules::test_modules::SEQUENCE;
+    let index = descriptor
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.data_slot() == Some("scale"))
+        .unwrap();
+    let slot = &descriptor.data[descriptor.data_index("scale").unwrap()];
+    assert_ne!(slot.label, slot.name, "a label that differs from the ID");
+    let snapshot = app.ui_snapshot();
+    let ids = app.a11y_widget_ids(&snapshot);
+    let update = canvas_update(&mut app, &snapshot, &ids);
+    let found = node(&update, bare_widget_node(&app, id, index));
+    assert_eq!(found.label(), Some(slot.label));
+}

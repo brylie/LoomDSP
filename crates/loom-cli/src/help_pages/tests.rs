@@ -222,6 +222,6 @@ fn a_step_grid_names_its_slot_and_lanes() {
     let d = &loom_modules::test_modules::SEQUENCE;
     assert_eq!(
         widget(d, &d.panel.widgets[0]),
-        "Step grid: **pattern** (`pattern`), lanes Gate and value, Gate, Value, Chord"
+        "Step grid: **Steps** (`pattern`), lanes Gate and value, Gate, Value, Chord"
     );
 }

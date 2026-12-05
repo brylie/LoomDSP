@@ -100,24 +100,32 @@ pub static SEQUENCE: ModuleDescriptor = ModuleDescriptor {
                 CurvePoint::new(1.0, 0.0),
             ]),
         ),
-        slot(
-            "pattern",
-            DataKind::Pattern(PatternSpec {
-                lanes: &[LaneKind::Both, LaneKind::Gates, LaneKind::Values, LaneKind::Chords],
-                steps: STEPS,
-                attributes: true,
-            }),
-            DataDefault::Empty,
-        ),
-        slot(
-            "scale",
-            DataKind::Pattern(PatternSpec {
-                lanes: &[LaneKind::Gates],
-                steps: STEPS,
-                attributes: false,
-            }),
-            DataDefault::Gates(&[&[0, 1, 2]]),
-        ),
+        // The step grids' slots have labels apart from their IDs, so a
+        // test can tell which one a name came from.
+        DataSlotSpec {
+            label: "Steps",
+            ..slot(
+                "pattern",
+                DataKind::Pattern(PatternSpec {
+                    lanes: &[LaneKind::Both, LaneKind::Gates, LaneKind::Values, LaneKind::Chords],
+                    steps: STEPS,
+                    attributes: true,
+                }),
+                DataDefault::Empty,
+            )
+        },
+        DataSlotSpec {
+            label: "Scale notes",
+            ..slot(
+                "scale",
+                DataKind::Pattern(PatternSpec {
+                    lanes: &[LaneKind::Gates],
+                    steps: STEPS,
+                    attributes: false,
+                }),
+                DataDefault::Gates(&[&[0, 1, 2]]),
+            )
+        },
         slot("clip", DataKind::Notes, DataDefault::Empty),
     ],
     roles: &[FillsRole::of(&roles::SOURCE)],

@@ -425,10 +425,14 @@ impl crate::App {
         // its range from the parameter the control moves.
         let views = view.map(|view| view.panel.widgets.as_slice());
         for (index, view) in views.unwrap_or_default().iter().enumerate() {
-            let name = if view.label.is_empty() {
-                crate::surface::widget_name(graph, hierarchy, tile.id, index).unwrap_or_default()
-            } else {
+            let name = if !view.label.is_empty() {
                 view.label.clone()
+            } else if matches!(view.kind, loom_canvas::WidgetViewKind::Grid(_)) {
+                // A step grid draws no caption: its slot's label names it,
+                // as its hover text's title does, never the slot's ID.
+                view.hover.title.clone()
+            } else {
+                crate::surface::widget_name(graph, hierarchy, tile.id, index).unwrap_or_default()
             };
             let of = |part| {
                 let target = crate::surface::control_target(
