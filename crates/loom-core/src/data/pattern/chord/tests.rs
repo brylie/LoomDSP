@@ -82,3 +82,21 @@ fn numbers_are_limited() {
     assert_eq!(limited.root, ChordRoot::Degree(64));
     assert_eq!((limited.inversion, limited.octave_spread), (Some(9), None));
 }
+
+/// Every shape this build knows maps to music theory's shape with the same
+/// notes, so the interval tables exist once; an unknown name maps to none.
+#[test]
+fn every_known_shape_maps_to_theory() {
+    for &(shape, name, _) in &ChordShape::KNOWN {
+        let theory = shape.theory().unwrap_or_else(|| panic!("{name}"));
+        match theory {
+            Shape::Intervals(semitones) => assert_eq!(semitones, shape.semitones(), "{name}"),
+            Shape::ScaleStack { notes } => assert_eq!(Some(usize::from(notes)), shape.notes(), "{name}"),
+        }
+    }
+    assert_eq!(ChordShape::Unknown(0).theory(), None);
+    let bb = ChordRoot::Name(NoteName::parse("Bb").unwrap());
+    assert_eq!(bb.theory(), Some(Root::Name { semitone: 10 }));
+    assert_eq!(ChordRoot::Degree(5).theory(), Some(Root::Degree(5)));
+    assert_eq!(ChordRoot::Unknown(0).theory(), None);
+}

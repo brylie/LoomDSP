@@ -10,6 +10,7 @@
 #![cfg(debug_assertions)]
 
 use assert_no_alloc::{AllocDisabler, assert_no_alloc};
+use loom_theory::chord::{self, Root, Shape, Voicing};
 use loom_theory::scale::{Scale, ScaleSet};
 use loom_theory::tuning::{BuiltIn, JUST_5_LIMIT, Tuning, cents, pitch_of_cents};
 
@@ -44,6 +45,34 @@ fn tunings_and_scales_never_allocate() {
             total += tuning.pitch_of(tuning.count() - 1, 2);
         }
         total += pitch_of_cents(cents(1.5));
+    });
+    assert!(total.is_finite());
+}
+
+/// Resolving a chord of every shape, voiced every way, allocates nothing.
+#[test]
+fn chords_never_allocate() {
+    let major = Scale::from_classes(0, &[0, 2, 4, 5, 7, 9, 11]);
+    let tuning = BuiltIn::Equal12.tuning();
+    let mut total = 0.0f32;
+    assert_no_alloc(|| {
+        let shapes = chord::intervals::ALL.map(Shape::Intervals);
+        let stacks = [Shape::ScaleStack { notes: 3 }, Shape::ScaleStack { notes: 4 }];
+        for shape in shapes.into_iter().chain(stacks) {
+            for root in [Root::Name { semitone: 10 }, Root::Degree(5)] {
+                for spread in 0..4 {
+                    let voicing = Voicing {
+                        octave: 1,
+                        inversion: 1,
+                        spread,
+                    };
+                    total += chord::resolve(root, shape, voicing, &tuning, major)
+                        .as_slice()
+                        .iter()
+                        .sum::<f32>();
+                }
+            }
+        }
     });
     assert!(total.is_finite());
 }
