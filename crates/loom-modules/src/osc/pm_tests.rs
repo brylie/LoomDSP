@@ -123,3 +123,267 @@ fn unplugged_pm_changes_no_bit() {
         );
     }
 }
+
+/// The first output of `descriptor` over `frames` frames, with the named
+/// inputs on cables and every other input at its default, as the engine
+/// fills it: a `Value` reads its value, and anything else reads zeros.
+fn process(
+    descriptor: &ModuleDescriptor,
+    params: &[(&str, f32)],
+    cables: &[(&str, &[f32])],
+    frames: usize,
+) -> Vec<f32> {
+    let mut module = create(descriptor, params, frames);
+    let defaults: Vec<Vec<f32>> = descriptor
+        .inputs
+        .iter()
+        .map(|port| match port.default {
+            PortDefault::Value(v) => vec![v; frames],
+            _ => vec![0.0; frames],
+        })
+        .collect();
+    let mut inputs: Vec<&[f32]> = defaults.iter().map(Vec::as_slice).collect();
+    let mut connected = vec![false; descriptor.inputs.len()];
+    for &(name, signal) in cables {
+        let index = descriptor.input_index(name).expect("known input");
+        assert_eq!(signal.len(), frames, "{name}: length");
+        inputs[index] = signal;
+        connected[index] = true;
+    }
+    let mut out = vec![0.0; frames];
+    run(module.as_mut(), RATE, &inputs, &connected, &mut [&mut out], &[]);
+    out
+}
+
+/// The pitch of `hz`, at 0.1 per octave from middle C.
+fn pitch_of(hz: f32) -> f32 {
+    (hz / 261.625_57).log2() / 10.0
+}
+
+/// Phase Scale at `multiply` on `phase`.
+fn scaled(phase: &[f32], multiply: f32) -> Vec<f32> {
+    process(
+        &crate::phase::SCALE,
+        &[("multiply", multiply)],
+        &[("phase", phase)],
+        phase.len(),
+    )
+}
+
+/// Phase Reverse on `phase`.
+fn reversed(phase: &[f32]) -> Vec<f32> {
+    process(&crate::phase::REVERSE, &[], &[("phase", phase)], phase.len())
+}
+
+/// Multiply's `a` input at its `gain` knob, with `b` at its default of 1.
+fn multiplied(signal: &[f32], gain: f32) -> Vec<f32> {
+    process(&crate::math::MUL, &[("gain", gain)], &[("a", signal)], signal.len())
+}
+
+/// The sign of `pm`, with fixed numbers: on its own phase a Sine reads
+/// phase 0 at frame 0, so `pm` 0.25 reads the top of the wave and -0.25
+/// the bottom (rule 11).
+#[test]
+fn a_quarter_cycle_of_pm_reads_the_top_and_the_bottom() {
+    let pitch = vec![0.0; 8];
+    let up = render(&SINE, &pitch, None, Some(&[0.25; 8]));
+    let down = render(&SINE, &pitch, None, Some(&[-0.25; 8]));
+    assert!(up[0] > 0.9999, "pm 0.25 at frame 0: {}", up[0]);
+    assert!(down[0] < -0.9999, "pm -0.25 at frame 0: {}", down[0]);
+}
+
+/// Each oscillator on its own phase with a moving `pm` equals Phase, then
+/// Phase Shift with `pm` at its `offset` input, then the same shape on a
+/// cable, bit for bit: `pm` is Phase Shift's sum, and the edges are
+/// smoothed from the same step (rules 12 and 14).
+#[test]
+fn pm_is_a_phase_shift_in_front_bit_for_bit() {
+    let pitch = gliding_pitch();
+    let pm: Vec<f32> = (0..FRAMES)
+        .map(|i| {
+            let t = i as f32 / RATE;
+            0.4 * (std::f32::consts::TAU * 330.0 * t).sin() + 0.3 * t - 0.1
+        })
+        .collect();
+    let shifted = process(
+        &crate::phase::SHIFT,
+        &[],
+        &[("phase", &phase_of(&pitch)), ("offset", &pm)],
+        FRAMES,
+    );
+    for descriptor in OSCILLATORS {
+        assert_bits(
+            descriptor.id,
+            &render(descriptor, &pitch, None, Some(&pm)),
+            &render(descriptor, &pitch, Some(&shifted), None),
+        );
+    }
+}
+
+/// The band limit follows the speed the wave is really read at, forward
+/// and backward. At 220 Hz, Saw, Pulse, and Triangle on their own phase
+/// with `pm` from Phase Scale ×2 read at three times the pitch, and match
+/// the shape on Phase Scale ×3. With `pm` from Phase Scale ×4 reversed
+/// they read at minus three times, and match the shape on Phase Scale ×3
+/// reversed (rule 14).
+#[test]
+fn edges_are_smoothed_at_the_net_speed() {
+    let pitch = vec![pitch_of(220.0); FRAMES];
+    let phase = phase_of(&pitch);
+    let forward_pm = scaled(&phase, 2.0);
+    let forward = scaled(&phase, 3.0);
+    let backward_pm = reversed(&scaled(&phase, 4.0));
+    let backward = reversed(&scaled(&phase, 3.0));
+    for descriptor in [&SAW, &PULSE, &TRIANGLE] {
+        for (name, pm, cable) in [
+            ("forward", &forward_pm, &forward),
+            ("backward", &backward_pm, &backward),
+        ] {
+            let got = render(descriptor, &pitch, None, Some(pm));
+            let want = render(descriptor, &pitch, Some(cable), None);
+            let (worst, at) = got
+                .iter()
+                .zip(&want)
+                .enumerate()
+                .map(|(i, (g, w))| ((g - w).abs(), i))
+                .fold((0.0f32, 0), |a, b| if b.0 > a.0 { b } else { a });
+            assert!(worst < 1e-4, "{} {name}: {worst} at frame {at}", descriptor.id);
+        }
+    }
+}
+
+/// The Bessel function of the first kind, J_k(x), from its power series.
+fn bessel_j(k: u32, x: f64) -> f64 {
+    let half = x / 2.0;
+    let mut term = half.powi(k as i32) / (1..=k).map(f64::from).product::<f64>();
+    let mut sum = term;
+    for m in 1..40 {
+        term *= -(half * half) / (f64::from(m) * f64::from(m + k));
+        sum += term;
+    }
+    sum
+}
+
+/// The level of the line at `bin` of a window that holds whole periods:
+/// 2|X|/N.
+fn line(signal: &[f32], bin: usize) -> f64 {
+    let n = signal.len() as f64;
+    let (mut re, mut im) = (0.0, 0.0);
+    for (i, &y) in signal.iter().enumerate() {
+        let angle = std::f64::consts::TAU * bin as f64 * i as f64 / n;
+        re += f64::from(y) * angle.cos();
+        im -= f64::from(y) * angle.sin();
+    }
+    2.0 * (re * re + im * im).sqrt() / n
+}
+
+/// A Sine keeps its pitch under phase modulation: its lines sit at the
+/// carrier plus and minus whole multiples of the modulator, at the Bessel
+/// levels of the index. The carrier (1,200 Hz) and the modulator (300 Hz)
+/// run on exact phase cables computed from integers, with a `pm` peak of
+/// 0.1, an index of 0.2π (rule 13).
+#[test]
+fn a_sine_under_pm_has_bessel_sidebands() {
+    const PERIOD: usize = 160;
+    let frames = PERIOD * 10;
+    let exact = |k: usize| -> Vec<f32> { (0..frames).map(|n| ((n * k) % PERIOD) as f32 / PERIOD as f32).collect() };
+    let pitch = vec![0.0; frames];
+    let modulator = render(&SINE, &pitch, Some(&exact(1)), None);
+    let pm = multiplied(&modulator, 0.1);
+    let carrier = render(&SINE, &pitch, Some(&exact(4)), Some(&pm));
+    // 1,200 Hz is bin 40 of 1,600 frames, and 300 Hz is bin 10.
+    let index = std::f64::consts::TAU * 0.1;
+    for (k, bins) in [(0, vec![40]), (1, vec![30, 50]), (2, vec![20, 60])] {
+        let want = bessel_j(k, index).abs();
+        for bin in bins {
+            let got = line(&carrier, bin);
+            assert!(
+                (got - want).abs() < 0.01 * want,
+                "J{k} at bin {bin}: {got} against {want}"
+            );
+        }
+    }
+    assert!((bessel_j(0, index) - 0.904).abs() < 1e-3);
+    assert!((bessel_j(1, index) - 0.299).abs() < 1e-3);
+    assert!((bessel_j(2, index) - 0.048).abs() < 1e-3);
+}
+
+/// The modulator of the periodicity test: a `pm` peak of 0.3 at four times
+/// the carrier, from the carrier's Phase through Phase Scale ×4, a Sine,
+/// and Multiply.
+fn modulator_at_four_times(pitch: &[f32]) -> Vec<f32> {
+    let four = scaled(&phase_of(pitch), 4.0);
+    multiplied(&render(&SINE, pitch, Some(&four), None), 0.3)
+}
+
+/// The pitch holds under deep PM: at 48 kHz, a Sine at 300 Hz with a `pm`
+/// peak of 0.3 at 1,200 Hz repeats every 160 samples. The same modulator
+/// into `pitch` does not (rule 13).
+#[test]
+fn pm_keeps_the_period() {
+    const PERIOD: usize = 160;
+    let pitch = vec![pitch_of(300.0); FRAMES];
+    let modulator = modulator_at_four_times(&pitch);
+    let modulated = render(&SINE, &pitch, None, Some(&modulator));
+    for n in PERIOD..FRAMES {
+        let step = (modulated[n] - modulated[n - PERIOD]).abs();
+        assert!(step < 1e-4, "frame {n}: {step} from the period before");
+    }
+    let wobbled: Vec<f32> = pitch.iter().zip(&modulator).map(|(p, m)| p + m).collect();
+    let fm = render(&SINE, &wobbled, None, None);
+    assert!(
+        (PERIOD..FRAMES).any(|n| (fm[n] - fm[n - PERIOD]).abs() > 0.1),
+        "into pitch, the period breaks"
+    );
+}
+
+/// Upward zero crossings between frames `from` and `to`.
+fn upward_crossings(signal: &[f32], from: usize, to: usize) -> usize {
+    (from..to).filter(|&n| signal[n - 1] < 0.0 && signal[n] >= 0.0).count()
+}
+
+/// A DC `pm` turns the wave and leaves its pitch: a Sine at 300 Hz with
+/// `pm` 0.3 crosses zero upward as often, over whole cycles counted from
+/// off frame 0, as with no `pm` (rule 11).
+#[test]
+fn a_dc_pm_keeps_the_count_of_cycles() {
+    const PERIOD: usize = 160;
+    let pitch = vec![pitch_of(300.0); FRAMES];
+    let (from, to) = (PERIOD / 2, PERIOD / 2 + PERIOD * 25);
+    let plain = render(&SINE, &pitch, None, None);
+    let turned = render(&SINE, &pitch, None, Some(&vec![0.3; FRAMES]));
+    assert_eq!(upward_crossings(&plain, from, to), 25);
+    assert_eq!(upward_crossings(&turned, from, to), 25);
+}
+
+/// A Sine on a phase cable that is not finite reads phase 0, whatever its
+/// `pm`, so it plays 0. A `pm` of NaN, then infinity, then 1e30 adds
+/// nothing the wave cannot hold: the output stays finite, and the wave
+/// plays on afterwards as if nothing came (rule 15).
+#[test]
+fn values_that_are_not_finite() {
+    let pitch = vec![0.0; FRAMES];
+    for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+        let out = render(&SINE, &pitch, Some(&vec![bad; FRAMES]), Some(&vec![0.25; FRAMES]));
+        assert!(out.iter().all(|&v| v == 0.0), "a phase cable of {bad}");
+    }
+    let pm: Vec<f32> = (0..FRAMES)
+        .map(|i| match i {
+            1_000..1_100 => f32::NAN,
+            1_100..1_200 => f32::INFINITY,
+            1_200..1_300 => 1.0e30,
+            _ => 0.0,
+        })
+        .collect();
+    let pitch = gliding_pitch();
+    for descriptor in OSCILLATORS {
+        let out = render(descriptor, &pitch, None, Some(&pm));
+        assert!(out.iter().all(|v| v.is_finite()), "{}: finite", descriptor.id);
+        let plain = render(descriptor, &pitch, None, None);
+        assert_bits(
+            &format!("{} after the bad values", descriptor.id),
+            &out[1_304..],
+            &plain[1_304..],
+        );
+    }
+}

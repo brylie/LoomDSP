@@ -2224,3 +2224,45 @@ fn a_phase_bundle_replugged_to_mono_fades_the_voices_out() {
         }
     }
 }
+
+/// Oscillators, rule 16: pulling a `pm` cable that carries 0.25 from a Sine
+/// at middle C ramps the read position back over 5 ms, so the wave does
+/// not jump. The pull lands on frame 39,424, a whole number of buffers at
+/// every block size, where a skipped ramp would jump by about 1.4. From the
+/// step across the pull, for 5 ms and more, the largest step stays below
+/// twice a plain Sine's largest step at that pitch.
+#[test]
+fn pulling_a_pm_cable_ramps_the_read_back() {
+    const AT: usize = 39_424;
+    let frames = AT + 2 * fade_length();
+    let plain = {
+        let mut parts = engine();
+        let c = &mut parts.controller;
+        let sine = c.add_module("loom.osc.sine").unwrap();
+        let audio = c.add_module("loom.io.audio-out").unwrap();
+        c.connect_named(sine, "out", audio, "in").unwrap();
+        c.commit().unwrap();
+        render_changing(&mut parts, frames, AT, 512, |_| {})
+    };
+    let limit = 2.0 * largest_step(&plain);
+    for block in BLOCKS {
+        let mut parts = engine();
+        let quarter = constant(&mut parts, 0.25);
+        let c = &mut parts.controller;
+        let sine = c.add_module("loom.osc.sine").unwrap();
+        let audio = c.add_module("loom.io.audio-out").unwrap();
+        c.connect_named(sine, "out", audio, "in").unwrap();
+        c.connect_named(quarter, "out", sine, "pm").unwrap();
+        c.commit().unwrap();
+        let input = c.input_ref(sine, "pm").unwrap();
+        let out = render_changing(&mut parts, frames, AT, block, |parts| {
+            parts.controller.disconnect(input).unwrap();
+        });
+        assert_eq!(parts.controller.last_report().cable_fades, 1, "block {block}");
+        let would_jump = (plain[AT] - out[AT - 1]).abs();
+        assert!(would_jump > 0.5, "the test would see a skipped ramp: {would_jump}");
+        let across = largest_step(&out[AT - 1..AT + fade_length() + 1]);
+        assert!(across < limit, "block {block}: {across} against {limit}");
+        assert_eq!(out[frames - 1], plain[frames - 1], "the ramp ends on the plain Sine");
+    }
+}

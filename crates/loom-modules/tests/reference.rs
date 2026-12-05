@@ -83,6 +83,31 @@ fn oscillators_at_pitch() {
     }
 }
 
+/// Reference renders for the four oscillators with phase modulation: an
+/// octave below middle C on the own phase, with `pm` a sine of 0.5 cycle
+/// at the same pitch. Its peak speed is more than the pitch, so the read
+/// runs backward for part of each cycle (`docs/design/oscillators.md`,
+/// Phase modulation).
+#[test]
+fn oscillators_with_pm() {
+    let hz = 261.625_57 / 2.0;
+    for (descriptor, name) in [
+        (&osc::SINE, reference!("sine_with_pm")),
+        (&osc::SAW, reference!("saw_with_pm")),
+        (&osc::PULSE, reference!("pulse_with_pm")),
+        (&osc::TRIANGLE, reference!("triangle_with_pm")),
+    ] {
+        Harness::new(descriptor)
+            .seconds(0.05)
+            .input("pitch", Signal::constant(-0.1))
+            .input(
+                "pm",
+                Signal::from_fn(move |frame| 0.5 * (std::f32::consts::TAU * hz * frame as f32 / 48_000.0).sin()),
+            )
+            .check(name);
+    }
+}
+
 #[test]
 fn noise() {
     Harness::new(&osc::NOISE)

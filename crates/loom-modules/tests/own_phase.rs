@@ -29,10 +29,19 @@ fn own_phase_modules() -> Vec<(&'static ModuleDescriptor, usize)> {
 }
 
 /// The first output of `descriptor` over [`FRAMES`] frames, with `phase_in`
-/// on a cable of zeros when `cabled`. A `Value` input reads its value, and
-/// any other input reads zeros: what an own phase feeds, and what bar phase,
-/// beat phase, and the play gate read on the stopped transport `run` uses.
+/// on a cable of zeros when `cabled`.
 fn render(descriptor: &ModuleDescriptor, phase_in: usize, cabled: bool) -> Vec<f32> {
+    let zeros = [0.0; FRAMES];
+    let cables: &[(usize, &[f32])] = if cabled { &[(phase_in, &zeros)] } else { &[] };
+    render_with(descriptor, cables)
+}
+
+/// The first output of `descriptor` over [`FRAMES`] frames, with each
+/// `(input, signal)` of `cables` on a cable. Every other input has none: a
+/// `Value` input reads its value, and any other input reads zeros, what an
+/// own phase feeds, and what bar phase, beat phase, and the play gate read
+/// on the stopped transport `run` uses.
+fn render_with(descriptor: &ModuleDescriptor, cables: &[(usize, &[f32])]) -> Vec<f32> {
     let Some(create) = descriptor.role.factory() else {
         unreachable!("filtered to DSP modules")
     };
@@ -49,8 +58,12 @@ fn render(descriptor: &ModuleDescriptor, phase_in: usize, cabled: bool) -> Vec<f
             _ => vec![0.0; FRAMES],
         })
         .collect();
-    let connected: Vec<bool> = (0..descriptor.inputs.len()).map(|i| cabled && i == phase_in).collect();
-    let inputs: Vec<&[f32]> = inputs.iter().map(Vec::as_slice).collect();
+    let mut inputs: Vec<&[f32]> = inputs.iter().map(Vec::as_slice).collect();
+    let mut connected = vec![false; descriptor.inputs.len()];
+    for &(input, signal) in cables {
+        inputs[input] = signal;
+        connected[input] = true;
+    }
     let mut outputs: Vec<Vec<f32>> = descriptor.outputs.iter().map(|_| vec![0.0; FRAMES]).collect();
     let mut outputs: Vec<&mut [f32]> = outputs.iter_mut().map(Vec::as_mut_slice).collect();
     run(module.as_mut(), RATE, &inputs, &connected, &mut outputs, &[]);
@@ -79,6 +92,40 @@ fn every_own_phase_module_runs_its_own_phase() {
                 "{}: a cable of zeros plays the same as no cable, so the own phase never runs",
                 descriptor.id
             ));
+        }
+    }
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
+
+/// Every module that declares a `pm` input has it at input 2, where the
+/// shared own-phase code binds it, and it moves the wave: a constant 0.25
+/// changes the output, and no cable plays the same as a cable of zeros
+/// ([ADR-0071](../../../docs/adr/0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md)).
+#[test]
+fn every_pm_input_is_input_2_and_moves_the_wave() {
+    let modules: Vec<&ModuleDescriptor> = loom_modules::registry()
+        .iter()
+        .filter(|d| d.role.factory().is_some() && d.input_index("pm").is_some())
+        .collect();
+    assert!(modules.len() >= 4, "the four oscillators take pm");
+    let zeros = [0.0; FRAMES];
+    let quarter = [0.25; FRAMES];
+    let mut failed = Vec::new();
+    for descriptor in modules {
+        let pm = descriptor.input_index("pm").unwrap_or_default();
+        if pm != 2 {
+            failed.push(format!("{}: pm is input {pm}, not 2", descriptor.id));
+            continue;
+        }
+        let unplugged = render_with(descriptor, &[]);
+        if render_with(descriptor, &[(pm, &zeros)]) != unplugged {
+            failed.push(format!(
+                "{}: a cable of zeros plays differently from no cable",
+                descriptor.id
+            ));
+        }
+        if render_with(descriptor, &[(pm, &quarter)]) == unplugged {
+            failed.push(format!("{}: pm 0.25 changes nothing", descriptor.id));
         }
     }
     assert!(failed.is_empty(), "{}", failed.join("\n"));
