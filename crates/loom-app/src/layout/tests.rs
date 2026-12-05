@@ -215,6 +215,55 @@ fn targets_never_override_sources() {
     assert!(p[&from_upper.0].1 < p[&from_lower.0].1, "the sources decide: {p:?}");
 }
 
+/// A tile with no cable out goes below the tiles that feed others in its
+/// column, even with the lower ID: a Transport with no cables does not
+/// push Note input's chain off the top row (rule 4).
+#[test]
+fn a_tile_with_no_target_goes_last() {
+    let mut parts = engine();
+    let c = &mut parts.controller;
+    let transport = c.add_module("loom.clock.transport").unwrap();
+    let note = c.add_module("loom.midi.note").unwrap();
+    let phase = c.add_module("loom.phase.generator").unwrap();
+    let saw = c.add_module("loom.osc.saw").unwrap();
+    c.connect_named(note, "pitch", phase, "pitch").unwrap();
+    c.connect_named(phase, "phase", saw, "phase").unwrap();
+    c.commit().unwrap();
+    let p = place(c);
+    assert!(transport.0 < note.0);
+    assert_eq!(p[&note.0].1, 0.0, "the chain holds the top row: {p:?}");
+    assert_eq!(p[&saw.0].1, 0.0, "{p:?}");
+    assert!(p[&transport.0].1 > p[&note.0].1, "{p:?}");
+}
+
+/// In the modulation example placed afresh, the amp envelope, cabled to the final Multiply, sits above the filter
+/// envelope, whose only target is an assignment, not a cable (rule 4,
+/// #398's own case).
+#[test]
+fn the_amp_envelope_sits_beside_its_multiply() {
+    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/modulation.ron");
+    let mut parts = engine();
+    crate::patch_file::load(&path)
+        .unwrap()
+        .load_into(&mut parts.controller)
+        .unwrap();
+    let graph = parts.controller.graph();
+    let envelopes: Vec<ModuleId> = graph
+        .nodes()
+        .filter(|(_, node)| node.descriptor.id == "loom.env.envelope")
+        .map(|(id, _)| id)
+        .collect();
+    let cabled = |id: &ModuleId| graph.cables().any(|(from, _)| from.module == *id);
+    let amp = *envelopes.iter().find(|id| cabled(id)).unwrap();
+    let filter = *envelopes.iter().find(|id| !cabled(id)).unwrap();
+    assert!(
+        amp.0 > filter.0,
+        "the amp envelope has the higher ID, so ID order alone puts it below"
+    );
+    let p = place(&parts.controller);
+    assert!(p[&amp.0].1 < p[&filter.0].1, "{p:?}");
+}
+
 /// Modules that already have a position keep it, and new ones go
 /// below them.
 #[test]
