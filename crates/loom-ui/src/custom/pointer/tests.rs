@@ -43,6 +43,8 @@ enum Message {
     Knob,
     /// The label was clicked.
     Clicked,
+    /// Mark the pad as a drag source too.
+    Source,
 }
 
 /// The pad's state: what it heard, and how many messages the app had
@@ -124,6 +126,8 @@ struct Drags {
     pad: bool,
     /// Whether a knob shows under the pad's UI ID instead.
     knob: bool,
+    /// Whether the pad is marked as a drag source too.
+    source: bool,
     /// Every message, in the order the app handled them.
     log: Vec<Message>,
 }
@@ -162,6 +166,10 @@ impl App for Drags {
                 self.knob = true;
                 Effects::none()
             }
+            Message::Source => {
+                self.source = true;
+                Effects::none()
+            }
             _ => Effects::none(),
         };
         self.log.push(message);
@@ -172,16 +180,15 @@ impl App for Drags {
         view.panel_with(
             UiId::panel("main"),
             Layer::Panels,
-            (self.pad, self.knob),
-            |&(pad, knob)| {
+            (self.pad, self.knob, self.source),
+            |&(pad, knob, source)| {
                 let mut children = Vec::new();
                 if pad {
-                    children.push(
-                        Element::custom(if knob { KNOB } else { PAD })
-                            .key("pad")
-                            .width(Length::Fixed(200.0))
-                            .height(Length::Fixed(100.0)),
-                    );
+                    let custom = Element::custom(if knob { KNOB } else { PAD })
+                        .key("pad")
+                        .width(Length::Fixed(200.0))
+                        .height(Length::Fixed(100.0));
+                    children.push(if source { custom.drag_source() } else { custom });
                 }
                 children.push(Element::space(Length::Fixed(200.0), Length::Fixed(50.0)).key("label"));
                 children.push(
@@ -231,6 +238,7 @@ fn harness() -> Harness<Drags> {
         overlay: false,
         pad: true,
         knob: false,
+        source: false,
         log: Vec::new(),
     };
     let window = WindowState::new(Size::new(400.0, 200.0));
@@ -681,4 +689,33 @@ fn a_drag_keeps_its_cursor_wherever_the_pointer_goes() {
     }
     step(&mut harness, 50.0, 155.0, PointerEvent::Released(PointerButton::Left));
     assert_eq!(harness.runtime().cursor(), Some(Cursor::Text));
+}
+
+/// The focus after a click in the field, then a left press on the pad,
+/// with the pad marked as a drag source or not.
+fn focus_after_pressing_the_pad(source: bool) -> Option<UiId> {
+    let mut harness = harness();
+    if source {
+        send(&mut harness, Message::Source);
+    }
+    step(&mut harness, 50.0, 160.0, PointerEvent::Pressed(PointerButton::Left));
+    step(&mut harness, 50.0, 160.0, PointerEvent::Released(PointerButton::Left));
+    assert_eq!(harness.runtime().focused(), Some(&UiId::panel("main").with("name")));
+    press_pad(&mut harness);
+    assert!(log(&harness).contains(&Message::Began), "the pad heard the press");
+    harness.runtime().focused().cloned()
+}
+
+/// A custom element takes the press itself, so marking it a drag source
+/// does nothing: its press moves the focus as it would on any custom
+/// element (ui-layer.md, section 5, rule 20).
+#[test]
+fn a_custom_element_is_no_drag_source() {
+    let plain = focus_after_pressing_the_pad(false);
+    assert_ne!(
+        plain,
+        Some(UiId::panel("main").with("name")),
+        "the press moves the focus"
+    );
+    assert_eq!(focus_after_pressing_the_pad(true), plain);
 }

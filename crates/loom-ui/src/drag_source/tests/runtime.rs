@@ -392,6 +392,29 @@ fn a_slider_is_no_drag_source() {
     assert!(harness.app().dragged.is_empty(), "no drag of a source");
 }
 
+/// A select marked as a drag source, at the top left of the window.
+fn choosing(_: u32, _: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
+    let options = vec!["One".to_string(), "Two".to_string()];
+    let select = crate::select::Select::new("Choice", options, Some(0), crate::select::tests::SELECT);
+    let select = Element::select(select).key("label").drag_source();
+    list_panel(Element::column([select, stop("after")]))
+}
+
+/// A select takes the press itself, so marking it a drag source does
+/// nothing: the press opens its list, as on any select, and a move after
+/// it starts no drag of a source.
+#[test]
+fn a_select_is_no_drag_source() {
+    let mut harness = showing(choosing);
+    press(&mut harness, ON);
+    assert!(
+        harness.runtime().select_highlight().is_some(),
+        "the press opened the list"
+    );
+    move_to(&mut harness, Point::new(60.0, 4.0));
+    assert!(harness.app().dragged.is_empty(), "no drag of a source");
+}
+
 /// The slop is in logical pixels: at a scale of 2, a move of 3 logical
 /// pixels is still a click's, and one of 5 starts the drag.
 #[test]
