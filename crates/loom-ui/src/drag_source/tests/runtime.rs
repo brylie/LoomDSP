@@ -348,6 +348,32 @@ fn a_click_moves_the_focus_to_what_the_press_found() {
     assert_eq!(harness.runtime().focused().cloned(), plain, "not the stop above");
 }
 
+/// [`dragging_in_a_box`] in version 0; in version 1 the box is gone and
+/// the label stands alone, so the source stays but the stop its click
+/// found has left.
+fn unboxed(version: u32, focus: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
+    if version == 0 {
+        return dragging_in_a_box(version, focus);
+    }
+    let label = Element::text("Drag me", STYLE).key("label").drag_source();
+    list_panel(Element::column([label, stop("after")]))
+}
+
+/// A click whose stop has left the layout by its release moves no focus:
+/// the focus stays where it was, and never goes to a stop no longer there.
+#[test]
+fn a_click_whose_stop_left_moves_no_focus() {
+    let mut harness = showing(unboxed);
+    harness.send(Message::Focus(id("after")));
+    harness.lay_out(&mut Mono::default());
+    press(&mut harness, ON);
+    harness.send(Message::Show(1));
+    harness.lay_out(&mut Mono::default());
+    release(&mut harness, ON);
+    assert!(harness.app().dragged.is_empty(), "no drag");
+    assert_eq!(harness.runtime().focused(), Some(&id("after")));
+}
+
 /// An overlay beside the label, in the Overlays layer, while the input
 /// layer stays the lowest, so the overlay takes input too.
 fn overlay() -> (UiId, Layer, Element) {
