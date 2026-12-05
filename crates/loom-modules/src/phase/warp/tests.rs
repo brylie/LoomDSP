@@ -1,8 +1,14 @@
 use super::*;
 use crate::phase::{PHASE_TRIGGER, REVERSE};
-use loom_core::signal::gate_is_high;
 use loom_core::testing::run;
 use loom_dsp::phase::LAST;
+
+/// Whether a gate output is high. A module's own gate outputs are exactly 0
+/// or 1, so a midpoint reads them; a gate input is read with
+/// `GateReader` instead (ADR-0068).
+fn output_high(value: f32) -> bool {
+    value > 0.5
+}
 
 /// Runs a module of `descriptor` over `phase` in one block, with its parameters
 /// at `params`, and returns its output.
@@ -38,7 +44,7 @@ fn ramp(frames: usize, cycles: usize) -> Vec<f32> {
 /// The frames where Phase Trigger fires on `phase`.
 fn fires(phase: &[f32]) -> Vec<usize> {
     let out = process(&PHASE_TRIGGER, &[], phase);
-    (0..out.len()).filter(|&i| gate_is_high(out[i])).collect()
+    (0..out.len()).filter(|&i| output_high(out[i])).collect()
 }
 
 /// Each choice plays its own curve, by the theory of loom-dsp.

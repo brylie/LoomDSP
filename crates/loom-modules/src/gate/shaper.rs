@@ -4,7 +4,7 @@
 mod waiting;
 
 use crate::clock::{RATE_NAMES, rate_beats, rate_index};
-use loom_core::signal::{EdgeDetector, gate_is_high, trigger};
+use loom_core::signal::{EdgeDetector, GateReader, trigger};
 use loom_core::{
     DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
     ParamSpec, PortIo, ProcessContext, TransportInfo, TriggerFlag, Widget,
@@ -216,7 +216,8 @@ struct Shaper {
     delay_note: f32,
     /// Samples since the module started.
     now: u64,
-    was_high: bool,
+    /// Reads the gate input with the gate thresholds (ADR-0068).
+    gate: GateReader,
     reset_in: EdgeDetector,
     /// The frame of the last rise whose gate still waits for its fall.
     open: Option<u64>,
@@ -247,7 +248,7 @@ impl Shaper {
             length: SHAPER.params[Self::LENGTH].default,
             delay: SHAPER.params[Self::DELAY].default,
             now: 0,
-            was_high: false,
+            gate: GateReader::new(),
             reset_in: EdgeDetector::new(),
             open: None,
             playing: None,
@@ -342,9 +343,9 @@ impl Module for Shaper {
                 self.open = None;
                 self.waiting.clear();
             }
-            let high = gate_is_high(gate_in[i]);
-            let (rose, fell) = (high && !self.was_high, !high && self.was_high);
-            self.was_high = high;
+            let was_high = self.gate.is_high();
+            let high = self.gate.read(gate_in[i]);
+            let (rose, fell) = (high && !was_high, !high && was_high);
             // The fall first: a gate with no delay ends on this frame.
             if fell {
                 self.close();
@@ -412,7 +413,7 @@ impl Module for Shaper {
 
     fn reset(&mut self) {
         self.now = 0;
-        self.was_high = false;
+        self.gate.reset();
         self.reset_in.reset();
         self.open = None;
         self.playing = None;

@@ -56,7 +56,7 @@ Some older ADRs use `Refines` where a sentence stopped holding, such as ADR-0041
 | [0004](0004-export-as-runtime-plus-patch-data.md) | Export plugins as a prebuilt runtime plus patch data | Deferred |
 | [0005](0005-rust-end-to-end.md) | Rust end to end | Accepted |
 | [0006](0006-dependency-and-licence-policy.md) | Dependency and licence policy | Accepted |
-| [0007](0007-polymorphic-signal-model.md) | Polymorphic signal model | Accepted |
+| [0007](0007-polymorphic-signal-model.md) | Polymorphic signal model (the 0.5 gate threshold and "No hysteresis" superseded by ADR-0068) | Accepted |
 | [0008](0008-patch-format-ron.md) | Patch format in RON | Accepted |
 | [0009](0009-ui-stack-iced.md) | UI stack: Iced (canvas decided in ADR-0010) | Superseded by ADR-0041 |
 | [0010](0010-own-patch-canvas.md) | Our own patch canvas, built as an Iced widget | Accepted |
@@ -115,3 +115,4 @@ Some older ADRs use `Refines` where a sentence stopped holding, such as ADR-0041
 | [0063](0063-audio-in-a-patch-is-flac.md) | Audio in a patch is FLAC, 16 or 24 bits for now | Accepted |
 | [0064](0064-audio-in-a-patch-has-hard-limits.md) | Audio in a patch has hard limits | Accepted |
 | [0065](0065-wavetables-are-band-limited-by-levels-built-at-load.md) | Wavetables are band-limited by levels built at load | Accepted |
+| [0068](0068-gate-inputs-switch-with-hysteresis.md) | Gate inputs switch with hysteresis | Accepted |

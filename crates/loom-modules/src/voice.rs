@@ -4,7 +4,7 @@
 mod tests;
 
 use crate::rand::{VOICE_SPREAD_STREAM, seed_from, seed_param, stream};
-use loom_core::signal::hold_finite;
+use loom_core::signal::{GateReader, hold_finite};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
     ParamOptions, ParamRange, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
@@ -140,7 +140,8 @@ pub static MERGE: ModuleDescriptor = ModuleDescriptor {
 /// Gate history and the selection held between edges.
 #[derive(Clone, Default)]
 struct Merge {
-    high: [bool; 16],
+    /// Each input voice's gate, read with the gate thresholds (ADR-0068).
+    gates: [GateReader; 16],
     order: [u64; 16],
     clock: u64,
     selected: usize,
@@ -188,7 +189,7 @@ impl Module for Merge {
         let selected_removed = self.selected >= voices;
         self.selected = self.selected.min(voices - 1);
         // Removed voices have no gate history if the bundle later grows again.
-        self.high[voices..].fill(false);
+        self.gates[voices..].fill(GateReader::new());
         self.order[voices..].fill(0);
         for frame in 0..io.frames() {
             let mode = mode.map_or(frame, self.mode, |value| value.round().clamp(0.0, 4.0) as usize);
@@ -197,10 +198,10 @@ impl Module for Merge {
             // Simultaneous rises share an age, so ties retain the lowest index.
             self.clock = self.clock.wrapping_add(1);
             for voice in 0..voices {
-                let high = Self::gate(io, voice, frame) > 0.5;
-                if high != self.high[voice] {
+                let was_high = self.gates[voice].is_high();
+                let high = self.gates[voice].read(Self::gate(io, voice, frame));
+                if high != was_high {
                     edge = true;
-                    self.high[voice] = high;
                     if high {
                         self.order[voice] = self.clock;
                     }
@@ -209,7 +210,7 @@ impl Module for Merge {
             if edge && mode >= 2 {
                 let mut picked = None;
                 for voice in 0..voices {
-                    if !self.high[voice] {
+                    if !self.gates[voice].is_high() {
                         continue;
                     }
                     let wins = picked.is_none_or(|previous| match mode {
@@ -849,8 +850,9 @@ struct Values {
 #[derive(Clone)]
 struct Assign {
     allocator: loom_dsp::voice::Allocator,
-    /// Whether each input voice's gate was high on the last frame.
-    high: [bool; loom_dsp::voice::MAX_VOICES],
+    /// Each input voice's gate, read with the gate thresholds (ADR-0068):
+    /// whether it was high on the last frame.
+    gates: [GateReader; loom_dsp::voice::MAX_VOICES],
     /// Each input voice's latest finite values, held after its note-off.
     last: [Values; loom_dsp::voice::MAX_VOICES],
     mode: usize,
@@ -861,7 +863,7 @@ impl Default for Assign {
     fn default() -> Self {
         Self {
             allocator: loom_dsp::voice::Allocator::default(),
-            high: [false; loom_dsp::voice::MAX_VOICES],
+            gates: [GateReader::new(); loom_dsp::voice::MAX_VOICES],
             last: [Self::DEFAULTS; loom_dsp::voice::MAX_VOICES],
             mode: ASSIGN.params[Self::MODE].default as usize,
             unison: ASSIGN.params[Self::UNISON].default as usize,
@@ -968,16 +970,17 @@ impl Module for Assign {
             if frame == 0 {
                 // Input voices a narrower cable dropped release their notes.
                 for voice in inputs..MAX_VOICES {
-                    falls[voice] = std::mem::take(&mut self.high[voice]);
+                    falls[voice] = self.gates[voice].is_high();
+                    self.gates[voice].reset();
                 }
             }
             for voice in 0..inputs {
                 let gate =
                     io.voice_input(Self::GATE_IN, voice, 0)[frame].max(io.voice_input(Self::GATE_IN, voice, 1)[frame]);
-                let high = loom_core::signal::gate_is_high(gate);
-                rises[voice] = high && !self.high[voice];
-                falls[voice] = !high && self.high[voice];
-                self.high[voice] = high;
+                let was_high = self.gates[voice].is_high();
+                let high = self.gates[voice].read(gate);
+                rises[voice] = high && !was_high;
+                falls[voice] = !high && was_high;
                 let values = &mut self.last[voice];
                 for (port, value) in [
                     (Self::PITCH_IN, &mut values.pitch),
@@ -999,7 +1002,7 @@ impl Module for Assign {
                 self.allocator.note_on(self.note(voice));
             }
             // A stolen note's voice is no longer held, so this changes nothing there.
-            for voice in (0..inputs).filter(|&v| self.high[v]) {
+            for voice in (0..inputs).filter(|&v| self.gates[v].is_high()) {
                 self.allocator.update_note(self.note(voice));
             }
             for (voice, state) in self.allocator.voices().iter().enumerate() {
@@ -1023,7 +1026,7 @@ impl Module for Assign {
 
     fn reset(&mut self) {
         self.allocator.reset();
-        self.high = [false; loom_dsp::voice::MAX_VOICES];
+        self.gates = [GateReader::new(); loom_dsp::voice::MAX_VOICES];
         self.last = [Self::DEFAULTS; loom_dsp::voice::MAX_VOICES];
     }
 

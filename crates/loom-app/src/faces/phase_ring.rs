@@ -75,7 +75,9 @@ pub(crate) fn inputs_now(
         readings.lasts.get(&loom_core::OutputRef { module: id, port }).copied()
     };
     let output = form.output().and_then(own);
-    let running = form.running().and_then(own).map(loom_core::signal::gate_is_high);
+    // The running output is the module's own 0 or 1, not a cable to read
+    // with the gate thresholds, so it is a plain flag like the other lights.
+    let running = form.running().and_then(own).map(|v| v >= 0.5);
     let face = d.panel.widgets.get(widget).and_then(|w| w.face_spec());
     let read = |name: &str| {
         let index = face?.reads.iter().position(|r| *r == name)?;

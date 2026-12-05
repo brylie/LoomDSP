@@ -83,7 +83,7 @@ Signals flow from left to right. Each port's colour shows its signal type, and i
 | Audio | Cyan | Circle | -1 to 1 |
 | Modulation | Periwinkle | Diamond | -1 to 1, or 0 to 1 |
 | Pitch | Orange | Pill | 0.1 per octave, 0 is middle C |
-| Gate | Yellow | Square | High above 0.5 |
+| Gate | Yellow | Square | High above 0.2, low again below 0.1 |
 | Phase | Violet | Ring with a hand | 0 to 1, wrapping |
 
 Any output can connect to any input. The colour, shape, and range help you choose a match. The signal rules are in [ADR-0007](../adr/0007-polymorphic-signal-model.md).

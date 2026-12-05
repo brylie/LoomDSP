@@ -11,7 +11,7 @@
 //! Spec: `docs/design/clock.md`, Controls live on the Transport module,
 //! Starting and stopping, and the Transport row of Modules.
 
-use loom_core::signal::{EdgeDetector, WrapDetector, gate_is_high, trigger};
+use loom_core::signal::{EdgeDetector, GateReader, WrapDetector, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
     ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TRANSPORT_MODULE, TimeSignature,
@@ -257,8 +257,11 @@ struct Transport {
     /// Whether `run` had a cable in the last call. While it has, the input
     /// decides and the Run parameter is not sent.
     run_connected: bool,
-    /// The run gate's level at the last frame, while connected.
+    /// The run gate's level at the last frame, while connected, or `None`
+    /// before its first reading.
     run_gate: Option<bool>,
+    /// Reads the run input with the gate thresholds (ADR-0068).
+    run_reader: GateReader,
     /// What the inputs found, waiting for the next grid step.
     pending_run: Option<bool>,
     pending_reset: bool,
@@ -284,6 +287,7 @@ impl Transport {
             reset_pressed: false,
             run_connected: false,
             run_gate: None,
+            run_reader: GateReader::new(),
             pending_run: None,
             pending_reset: false,
             reset_in: EdgeDetector::new(),
@@ -323,13 +327,14 @@ impl Module for Transport {
         if !run_connected {
             // On the next connection the gate decides at once.
             self.run_gate = None;
+            self.run_reader.reset();
         }
         self.run_connected = run_connected;
         let ([run_in, reset_in], [bar_phase, beat_phase, playing_out, bar_out, beat_out, jump_out]) =
             io.split::<2, 6>();
         for i in 0..bar_phase.len() {
             if run_connected {
-                let high = gate_is_high(run_in[i]);
+                let high = self.run_reader.read(run_in[i]);
                 if self.run_gate != Some(high) {
                     self.run_gate = Some(high);
                     self.pending_run = Some(high);

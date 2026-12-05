@@ -4,8 +4,15 @@
 //! trigger comes.
 
 use loom_core::audio_input::input_ring;
-use loom_core::signal::{EdgeDetector, gate_is_high, trigger};
+use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{Controller, EngineConfig, ModuleId, ProbeKind, create_engine};
+
+/// Whether a gate output is high. A module's own gate outputs are exactly 0
+/// or 1, so a midpoint reads them; a gate input is read with
+/// `GateReader` instead (ADR-0068).
+fn output_high(value: f32) -> bool {
+    value > 0.5
+}
 
 /// The block sizes every test here runs at.
 const BLOCKS: [usize; 3] = [1, 77, 512];
@@ -238,7 +245,7 @@ fn two_parts_take_turns() {
             assert_eq!(&spans(&out[loop_]), expected, "loop {loop_}, block {block}");
         }
         for (frame, _) in input.iter().enumerate() {
-            let high = out.iter().filter(|gate| gate_is_high(gate[frame])).count();
+            let high = out.iter().filter(|gate| output_high(gate[frame])).count();
             assert_eq!(high, 1, "frame {frame}, block {block}");
         }
     }

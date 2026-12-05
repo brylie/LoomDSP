@@ -20,6 +20,7 @@ mod engine;
 mod extreme;
 mod faces;
 mod first_values;
+mod gate_thresholds;
 mod hot_patch;
 mod live_changes;
 mod midi_inputs;

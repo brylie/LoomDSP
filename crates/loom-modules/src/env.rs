@@ -2,7 +2,7 @@
 //!
 //! Spec: `docs/design/p1-modules.md`, Envelope AD mode.
 
-use loom_core::signal::gate_is_high;
+use loom_core::signal::GateReader;
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
     ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
@@ -190,6 +190,8 @@ mod preview_tests;
 #[derive(Clone)]
 struct Envelope {
     envelope: envelope::Envelope,
+    /// Reads the gate input with the gate thresholds (ADR-0068).
+    gate: GateReader,
     /// The knob values. Modulated values live only for one frame, so these
     /// keep the base and removing an assignment returns to it.
     attack: f32,
@@ -212,6 +214,7 @@ impl Envelope {
     fn new(config: &ModuleConfig) -> Self {
         Self {
             envelope: envelope::Envelope::new(config.sample_rate),
+            gate: GateReader::new(),
             attack: 0.01,
             decay: 0.2,
             sustain: 0.7,
@@ -245,7 +248,7 @@ impl Module for Envelope {
             let k = power(curve.at_or(i, self.curve));
 
             *out = self.envelope.tick(
-                gate_is_high(g),
+                self.gate.read(g),
                 Settings {
                     attack,
                     decay,
@@ -272,6 +275,7 @@ impl Module for Envelope {
 
     fn reset(&mut self) {
         self.envelope.reset();
+        self.gate.reset();
     }
 
     fn displays(&self, values: &mut [f32]) {
