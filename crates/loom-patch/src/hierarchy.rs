@@ -70,9 +70,11 @@ use surfaces::{Stamped, Surfaces};
 /// number ("Sub-patch 2").
 pub const DEFAULT_NAME: &str = "Sub-patch";
 
-/// The status bar text when only the Transport, or nothing, is selected
+/// The status bar text when only patch-wide modules, the Transport and the
+/// Scale and Tuning module, or nothing, are selected
 /// (Collapsing, point 6).
-pub const NOTHING_TO_COLLAPSE: &str = "Select modules to make a sub-patch: the Transport stays at the top level";
+pub const NOTHING_TO_COLLAPSE: &str =
+    "Select modules to make a sub-patch: the Transport and the Scale and Tuning module stay at the top level";
 
 /// One end of a cable at one level: the id of a module, instance, or port
 /// in that level, and a port name.

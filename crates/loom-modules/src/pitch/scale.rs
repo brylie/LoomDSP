@@ -39,7 +39,7 @@ const fn root(name: &'static str, label: &'static str, description: &'static str
 
 /// The layout of `loom.pitch.scale`, without its role.
 static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.pitch.scale",
+    id: loom_core::SCALE_MODULE,
     version: 1,
     name: "Scale and Tuning",
     category: "Pitch",

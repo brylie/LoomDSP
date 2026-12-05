@@ -178,6 +178,41 @@ fn the_transport_and_top_level_ports_stay_outside() {
     assert_eq!(cables(&controller), before);
 }
 
+/// The Scale and Tuning module counts as outside, as the Transport does: its
+/// cable into the selection becomes a port, and selecting only it is
+/// refused with the message (Collapsing, point 6; rule 8).
+#[test]
+fn the_scale_module_stays_outside() {
+    let text = r#"Patch(
+        version: 1,
+        modules: [
+            PatchModule(id: 1, kind: "loom.pitch.scale@1"),
+            PatchModule(id: 2, kind: "loom.osc.sine@1"),
+            PatchModule(id: 3, kind: "loom.io.audio-out@1"),
+        ],
+        cables: [
+            PatchCable(from: (1, "root"), to: (2, "pitch")),
+            PatchCable(from: (2, "out"), to: (3, "in")),
+        ],
+    )"#;
+    let (mut controller, mut hierarchy) = load_text(text);
+    assert_eq!(
+        hierarchy
+            .collapse(controller.graph(), &ModulePath::root(), &[1])
+            .unwrap_err(),
+        NOTHING_TO_COLLAPSE
+    );
+    let made = hierarchy
+        .collapse(controller.graph(), &ModulePath::root(), &[1, 2])
+        .unwrap();
+    assert_eq!(made.members, vec![ModuleId(2)]);
+    assert_eq!(made.inputs.len(), 1, "the Scale and Tuning module's cable");
+    assert_eq!(hierarchy.level_of(ModuleId(1)), ModulePath::root());
+    let before = cables(&controller);
+    hierarchy.sync(&mut controller).unwrap();
+    assert_eq!(cables(&controller), before);
+}
+
 /// A sub-patch can hold a sub-patch: collapsing an instance with a module
 /// keeps the inner one, and the file flattens back to the same cables.
 #[test]

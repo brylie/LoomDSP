@@ -81,7 +81,7 @@ pub use panic::PanicTrigger;
 pub use registry::{ModuleKind, Registry, RegistryNote};
 pub use role::{FillsRole, ParamKind, RoleDescriptor, RoleMismatch, RoleParam, RolePort, THRU_IN, THRU_OUT, roles};
 pub use safety::OutputSafety;
-pub use scale::{ScaleTables, ScaleTablesFn, ScaleView};
+pub use scale::{SCALE_MODULE, ScaleTables, ScaleTablesFn, ScaleView};
 pub use signal::SignalType;
 pub use telemetry::{
     MeterReading, PAIR_CHUNK, PairChunk, ProbeId, ProbeKind, ProbeTarget, SCOPE_CHUNK, ScopeChunk, Telemetry,

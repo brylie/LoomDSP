@@ -23,15 +23,9 @@ use crate::{
     DataIssue, Exposed, INPUT_KIND, ItemKind, ItemRef, LoadWarning, OUTPUT_KIND, Patch, PatchCable, PatchData,
     PatchModule, SubPatch, unique_name,
 };
-use loom_core::Registry;
+use loom_core::{Registry, SCALE_MODULE};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
-
-/// The Scale and Tuning module's id (`docs/design/scale-and-tuning.md`,
-/// MT-PITCH-03). A patch-wide module like the Transport: it lives only at
-/// the top level (sub-patches.md, rule 8). Named here because this crate
-/// leaves it out of a sub-patch made from a file, with no registry at hand.
-pub const SCALE_MODULE: &str = "loom.pitch.scale";
 
 /// The canvas grid, in world units, as `loom_canvas::GRID`: the ports made
 /// from a dropped module's cables are placed on it. Repeated here because
@@ -138,8 +132,7 @@ impl LeftOut {
 /// Transport and the Scale and Tuning module (rule 8). The version is not
 /// looked at, so a file from another build is still handled.
 pub fn is_patch_wide(registry: &Registry, kind: &str) -> bool {
-    let id = kind.split('@').next().unwrap_or(kind);
-    id == SCALE_MODULE || registry.is_transport_kind(id)
+    registry.is_scale_kind(kind) || registry.is_transport_kind(kind)
 }
 
 impl SubPatch {

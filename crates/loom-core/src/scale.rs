@@ -12,6 +12,12 @@ pub use loom_theory::tuning::{BuiltIn, Tuning};
 
 use crate::SlotData;
 
+/// Module ID of the Scale and Tuning module, the patch's one source of its
+/// tuning and scales (`docs/design/scale-and-tuning.md`). A patch has one, at
+/// the top level, as it has one Transport
+/// ([`TRANSPORT_MODULE`](crate::TRANSPORT_MODULE)).
+pub const SCALE_MODULE: &str = "loom.pitch.scale";
+
 /// The patch's tuning and its one to eight scales: fixed-size values, so the
 /// audio thread reads them without allocating.
 #[derive(Clone, Copy, Debug, PartialEq)]

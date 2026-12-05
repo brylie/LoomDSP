@@ -49,18 +49,6 @@ impl Controller {
             .map(|(&id, _)| id)
     }
 
-    /// The patch's Scale and Tuning module with the lowest ID, the one that
-    /// gives the patch its tables, if it has one
-    /// (`docs/design/scale-and-tuning.md`).
-    pub fn scale_module(&self) -> Option<ModuleId> {
-        self.graph
-            .nodes
-            .iter()
-            .filter(|(_, node)| node.descriptor.role.is_scale())
-            .map(|(&id, _)| id)
-            .min()
-    }
-
     /// Starts a new engine with the same edited graph at another configuration.
     /// Module, assignment, and mapping IDs are kept. Module state starts
     /// fresh, transient parameters return to their defaults, and the
