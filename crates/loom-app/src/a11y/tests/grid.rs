@@ -300,9 +300,10 @@ fn focus_on_a_cell_puts_the_keys_inside_on_it() {
     );
 }
 
-/// The menu key on a focused cell opens that cell's menu, with its Reset
+/// The menu key on a focused cell opens that cell's menu, with its items
 /// first, as a right-click on it does; so does a screen reader's
-/// ShowContextMenu on the cell.
+/// ShowContextMenu on the cell. A gate cell's menu starts with its Reset,
+/// a both cell's with Set value… and then its Reset.
 #[test]
 fn a_cell_s_menu_opens_from_the_keys_and_the_reader() {
     let mut ui = sequence(filled());
@@ -316,8 +317,13 @@ fn a_cell_s_menu_opens_from_the_keys_and_the_reader() {
     assert!(!step(&ui, GATE, 4).on, "the focused cell reset");
     ui.a11y_action(&cell(BOTH, 2), Action::ShowContextMenu);
     let menu = ui.app().menu_model().expect("the tile menu");
-    assert_eq!(menu.items[0].label, crate::menus::RESET_CELL);
-    ui.send(menu.items[0].message.clone().expect("it acts"));
+    assert_eq!(
+        menu.items[0].label,
+        crate::menus::SET_CELL,
+        "a both cell's menu sets its value"
+    );
+    assert_eq!(menu.items[1].label, crate::menus::RESET_CELL);
+    ui.send(menu.items[1].message.clone().expect("it acts"));
     assert!(!step(&ui, BOTH, 2).on, "the cell the reader named reset");
     ui.send(Message::Canvas(CanvasEvent::Select(vec![1])));
 }

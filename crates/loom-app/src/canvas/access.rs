@@ -176,6 +176,14 @@ fn panel_nodes(
         if let Some(typed) = typed.filter(|typed| !ids.is_covered() && (typed.module, typed.widget) == (tile.id, index))
         {
             let name = detail.map_or(widget.label.as_str(), |detail| &detail.name);
+            // A step grid's cell field is named for its cell.
+            let name = match (typed.cell, detail.map(|detail| &detail.kind)) {
+                (Some((lane, step)), Some(WidgetViewKind::Grid(view))) => view
+                    .lanes
+                    .get(lane)
+                    .map_or_else(|| name.to_string(), |lane| format!("{}, step {}", lane.label, step + 1)),
+                _ => name.to_string(),
+            };
             let field = Access::new(Role::TextInput, format!("{name} value"))
                 .value(Value::Text(typed.text.clone()))
                 .action(Action::SetTextSelection)
@@ -792,7 +800,7 @@ impl GridNodes<'_> {
                 .action(Action::SetValue)
                 .description(said)
         };
-        let value = format!("{:.2}", cell.value);
+        let value = loom_canvas::cell_value_text(cell.value);
         match lane_view.form {
             LaneForm::Gates => Access::new(Role::Switch, name)
                 .value(Value::On(cell.on))

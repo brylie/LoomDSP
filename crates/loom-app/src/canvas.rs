@@ -901,6 +901,7 @@ impl App {
             .focus_request(focus_key, focus)
             .focus_handle(self.a11y.focus_handle)
             .focus_cell(self.a11y.focus_cell)
+            .focus_typing(self.a11y.focus_typing)
             .edit_group(self.edit_group_in(view))
             .typed_check(|module, widget, text| self.typed_check(module, widget, text))
             .report_typed(self.a11y.is_active())

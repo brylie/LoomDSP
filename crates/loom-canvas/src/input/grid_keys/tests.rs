@@ -20,6 +20,11 @@ const CHORD: usize = 3;
 /// A tile with a knob, then a grid of a gate, a value, a both, and a chord
 /// lane, 4 steps across.
 fn scene() -> Scene {
+    scene_hiding(false)
+}
+
+/// [`scene`], with the grid hidden by a mode if `hidden`.
+fn scene_hiding(hidden: bool) -> Scene {
     let widget = |kind, y| WidgetView {
         kind,
         x: 0,
@@ -46,7 +51,7 @@ fn scene() -> Scene {
         across: 4,
         scrolls: false,
     };
-    let tile = ModuleView {
+    let mut tile = ModuleView {
         size: None,
         unknown: false,
         voices: 1,
@@ -67,6 +72,7 @@ fn scene() -> Scene {
             ..PanelView::default()
         },
     };
+    tile.panel.widgets[GRID_WIDGET].hidden = hidden;
     Scene::new(vec![tile], Vec::new())
 }
 
@@ -249,7 +255,7 @@ fn a_lane_made_shorter_moves_the_focus_to_its_last_cell() {
         press(&canvas, &mut state, Key::Space, Modifiers::NONE);
         assert_eq!(on(&state), Some((VALUE, 3, true)));
     }
-    let short = views([4, 2, 4, 4]);
+    let short = self::views([4, 2, 4, 4]);
     let canvas = CanvasModel::new(&scene, &selected).data(&short);
     let out = send(&canvas, &mut state, Key::Up, Modifiers::NONE, false);
     assert!(edits(&out).is_empty(), "the grab ended before the key");
@@ -806,4 +812,212 @@ fn the_grid_s_ring_stands_outside_it() {
         assert!((gap - style.chrome.focus.gap).abs() < 1e-3, "{zoom}: {gap}");
         assert!(y < rect.y && x + width > rect.x + rect.width);
     }
+}
+
+/// Sends one redraw to a model, and what the canvas answered.
+fn redraw(canvas: &CanvasModel<'_>, state: &mut CanvasInput) -> Reaction {
+    let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
+    let mut out = Reaction::default();
+    canvas.handle(state, Some(&Event::Redraw), None, bounds, Instant::now(), &mut out);
+    out
+}
+
+/// The cell menu's "Set value…" on cell `(lane, step)`, as the app asks
+/// for it: a focus request on the grid with the cell and the field. The
+/// first request only notes its key, so a second one acts.
+fn set_value(scene: &Scene, views: &DataViews, state: &mut CanvasInput, (lane, step): (usize, usize)) {
+    let selected = BTreeSet::from([TILE]);
+    for key in [1, 2] {
+        let canvas = CanvasModel::new(scene, &selected)
+            .data(views)
+            .focus_request(key, Some((TILE, GRID_WIDGET)))
+            .focus_cell(Some((lane, step)))
+            .focus_typing(true);
+        let _ = redraw(&canvas, state);
+    }
+}
+
+/// Types `text` into the canvas, a key press per character.
+fn type_text(canvas: &CanvasModel<'_>, state: &mut CanvasInput, text: &str) {
+    let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
+    for c in text.chars() {
+        let typed = c.to_string();
+        let event = Event::Key(KeyEvent::Pressed {
+            key: Key::Character(c),
+            modifiers: Modifiers::NONE,
+            text: Some(typed.as_str().into()),
+            repeat: false,
+            code: loom_ui_core::Code::Other,
+        });
+        let mut out = Reaction::default();
+        canvas.handle(state, Some(&event), None, bounds, Instant::now(), &mut out);
+    }
+}
+
+/// What a test reads of the open field: its text, its anchor and caret,
+/// and its cell.
+type Field = (String, usize, usize, Option<(usize, usize)>);
+
+/// The open field's text, selection, and cell.
+fn field(state: &CanvasInput) -> Option<Field> {
+    state
+        .focus
+        .typed()
+        .map(|field| (field.draft.text.clone(), field.anchor, field.caret, field.cell))
+}
+
+/// "Set value…" on a value or both cell opens the typed field over the
+/// cell, holding its value with two decimals, selected, with the keys
+/// inside the grid on it. A gate cell, a chord cell, and a step the lane
+/// does not draw get the keys on the cell and no field.
+#[test]
+fn set_value_opens_a_field_on_a_value_or_both_cell() {
+    let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
+    let mut state = CanvasInput::default();
+    set_value(&scene, &views, &mut state, (VALUE, 2));
+    assert_eq!(field(&state), Some(("0.50".into(), 0, 4, Some((VALUE, 2)))));
+    let (view, origin, _) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
+    let cell = view.cell_rect(origin, VALUE, 2);
+    let shown = canvas.typed_field_bounds(&state, bounds).expect("the field is placed");
+    let centre = state.camera.to_screen(cell.center());
+    assert!(
+        (shown.center().x - centre.x).abs() < 1e-3 && (shown.center().y - centre.y).abs() < 1e-3,
+        "the field is centred on its cell: {shown:?} {cell:?}"
+    );
+
+    let mut state = CanvasInput::default();
+    set_value(&scene, &views, &mut state, (BOTH, 1));
+    assert_eq!(field(&state), Some(("0.25".into(), 0, 4, Some((BOTH, 1)))));
+
+    for (lane, step) in [(GATE, 1), (CHORD, 0)] {
+        let mut state = CanvasInput::default();
+        set_value(&scene, &views, &mut state, (lane, step));
+        assert_eq!(field(&state), None, "lane {lane}");
+        assert_eq!(on(&state), Some((lane, step, false)), "lane {lane}");
+    }
+    let short = self::views([4, 2, 4, 4]);
+    let mut state = CanvasInput::default();
+    set_value(&scene, &short, &mut state, (VALUE, 3));
+    assert_eq!(field(&state), None, "a step the lane does not draw has no field");
+}
+
+/// Enter on a cell's field sets the typed number, with a comma read as a
+/// decimal point, rounded to 1% and kept from 0 to 1, as one step: the edit
+/// group ends first. The field closes and the keys stay inside on the cell.
+/// Text that is not a number keeps the field open with its reason, and
+/// Enter on the text it opened with changes nothing.
+#[test]
+fn enter_on_a_cell_s_field_sets_its_value_as_one_step() {
+    let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    for (typed, value) in [("0,333", 0.33), ("-1", 0.0), ("2", 1.0), (" .5 ", 0.5)] {
+        let mut state = CanvasInput::default();
+        set_value(&scene, &views, &mut state, (VALUE, 2));
+        type_text(&canvas, &mut state, typed);
+        let out = press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+        assert_eq!(
+            edits(&out),
+            [GridEdit::Value {
+                lane: VALUE,
+                step: 2,
+                value
+            }],
+            "{typed}"
+        );
+        let group = out.events.iter().position(|e| *e == CanvasEvent::EditGroupEnd);
+        let edit = out
+            .events
+            .iter()
+            .position(|e| matches!(e, CanvasEvent::GridEdit { .. }));
+        assert!(group < edit && group.is_some(), "the group ends first: {typed}");
+        assert_eq!(field(&state), None, "{typed}");
+        assert_eq!(on(&state), Some((VALUE, 2, false)), "{typed}");
+    }
+
+    for bad in ["abc", "nan", "inf"] {
+        let mut state = CanvasInput::default();
+        set_value(&scene, &views, &mut state, (VALUE, 2));
+        type_text(&canvas, &mut state, bad);
+        let out = press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+        assert!(edits(&out).is_empty(), "{bad}");
+        assert_eq!(
+            state.focus.typed().unwrap().draft.error(),
+            Some(super::super::typed_field::CELL_NOT_A_NUMBER),
+            "{bad}"
+        );
+    }
+
+    let mut state = CanvasInput::default();
+    set_value(&scene, &views, &mut state, (VALUE, 2));
+    let out = press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    assert!(edits(&out).is_empty(), "the text it opened with changes nothing");
+    assert_eq!((field(&state), on(&state)), (None, Some((VALUE, 2, false))));
+}
+
+/// Escape closes a cell's field with no change, onto its cell, and a second
+/// Escape leaves the inside. Tab closes it and leaves the grid as Tab does.
+#[test]
+fn escape_and_tab_close_a_cell_s_field() {
+    let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = CanvasInput::default();
+    set_value(&scene, &views, &mut state, (BOTH, 3));
+    type_text(&canvas, &mut state, "0.9");
+    let out = press(&canvas, &mut state, Key::Escape, Modifiers::NONE);
+    assert!(edits(&out).is_empty());
+    assert_eq!((field(&state), on(&state)), (None, Some((BOTH, 3, false))));
+    let _ = press(&canvas, &mut state, Key::Escape, Modifiers::NONE);
+    assert_eq!(on(&state), None);
+    assert_eq!(state.focus.control(), Some((TILE, GRID_WIDGET)));
+
+    let mut state = CanvasInput::default();
+    set_value(&scene, &views, &mut state, (BOTH, 3));
+    let _ = press(&canvas, &mut state, Key::Tab, Modifiers::NONE);
+    assert_eq!((field(&state), on(&state)), (None, None));
+}
+
+/// `canvas` with the focus request [`set_value`] made last.
+fn made(canvas: CanvasModel<'_>) -> CanvasModel<'_> {
+    canvas.focus_request(2, Some((TILE, GRID_WIDGET)))
+}
+
+/// A cell's field stays open in learn mode, as the grid's keys work there.
+/// A lane made shorter under it closes it onto the lane's last drawn cell,
+/// and a tile no longer selected closes it and the inside. Each model keeps
+/// the request [`set_value`] made, so it asks for nothing new.
+#[test]
+fn a_cell_s_field_stays_in_learn_mode_and_closes_when_its_cell_goes() {
+    let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
+    let learn = LearnView::default();
+    let mut state = CanvasInput::default();
+    set_value(&scene, &views, &mut state, (VALUE, 3));
+    let canvas = made(CanvasModel::new(&scene, &selected).data(&views).learn(Some(&learn)));
+    let _ = redraw(&canvas, &mut state);
+    assert_eq!(
+        field(&state).map(|field| field.3),
+        Some(Some((VALUE, 3))),
+        "open in learn mode"
+    );
+
+    let short = self::views([4, 2, 4, 4]);
+    let canvas = made(CanvasModel::new(&scene, &selected).data(&short));
+    let _ = redraw(&canvas, &mut state);
+    assert_eq!((field(&state), on(&state)), (None, Some((VALUE, 1, false))));
+
+    let mut state = CanvasInput::default();
+    set_value(&scene, &views, &mut state, (VALUE, 3));
+    let none = BTreeSet::new();
+    let canvas = made(CanvasModel::new(&scene, &none).data(&views));
+    let _ = redraw(&canvas, &mut state);
+    assert_eq!((field(&state), on(&state)), (None, None));
+
+    // A grid hidden by a mode closes the field and the inside.
+    let mut state = CanvasInput::default();
+    set_value(&scene, &views, &mut state, (VALUE, 3));
+    let hidden = scene_hiding(true);
+    let canvas = made(CanvasModel::new(&hidden, &selected).data(&views));
+    let _ = redraw(&canvas, &mut state);
+    assert_eq!((field(&state), on(&state)), (None, None));
 }

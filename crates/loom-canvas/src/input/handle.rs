@@ -310,6 +310,11 @@ impl CanvasModel<'_> {
                                         step,
                                         grab: false,
                                     }));
+                                    // The cell menu's "Set value…" opens
+                                    // the field on it.
+                                    if self.focus_typing {
+                                        self.open_cell_field(state, (module, widget), (lane, step));
+                                    }
                                 }
                                 // Asked for from outside, as a key moves
                                 // it: the camera shows it.

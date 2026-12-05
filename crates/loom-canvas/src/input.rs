@@ -67,6 +67,7 @@ pub use panel_edit::{EditEvent, EditGrab, EditItem, EditKind, PanelEdit, outline
 // What the widget's text drawing needs from the files below.
 pub(crate) use overlay::learned_label;
 pub(crate) use typed_field::{FIELD_HEIGHT_PX, FIELD_PADDING_PX, FIELD_TEXT_PX, FIELD_WIDTH_PX, typed_reason_bounds};
+pub use typed_field::{cell_value, cell_value_text};
 
 /// Two presses on the same control within this time reset it.
 const DOUBLE_CLICK: Duration = Duration::from_millis(400);
@@ -158,6 +159,10 @@ pub struct CanvasModel<'a> {
     /// lane and step: a screen reader's Focus on a cell (panel-widgets.md,
     /// Step grid, Screen reader).
     focus_cell: Option<(usize, usize)>,
+    /// True when the focus request opens the typed field on its cell:
+    /// the cell menu's "Set value…" (panel-widgets.md, Step grid, Context
+    /// menu).
+    focus_typing: bool,
     focus_request: (u64, Option<(u32, usize)>),
     /// The level shown, and its camera when the app has one. See
     /// [`CanvasModel::level`].
@@ -373,6 +378,9 @@ pub struct CanvasTyped {
     pub anchor: usize,
     /// The field's bounds in the window, in logical pixels.
     pub bounds: Rect,
+    /// The step grid's cell the field sets, as lane and step, or `None`
+    /// on a one-number control.
+    pub cell: Option<(usize, usize)>,
 }
 
 /// A text operation on the open canvas value editor.
@@ -527,6 +535,7 @@ impl<'a> CanvasModel<'a> {
             focus_request: (0, None),
             focus_handle: None,
             focus_cell: None,
+            focus_typing: false,
             level_key: 0,
             level_camera: None,
             animate: false,
@@ -578,6 +587,7 @@ impl<'a> CanvasModel<'a> {
             focus_request,
             focus_handle: _,
             focus_cell: _,
+            focus_typing: _,
             level_key,
             level_camera,
             animate,
@@ -957,6 +967,13 @@ impl<'a> CanvasModel<'a> {
     /// its control is a step grid: the keyboard is then inside the grid.
     pub fn focus_cell(mut self, cell: Option<(usize, usize)>) -> Self {
         self.focus_cell = cell;
+        self
+    }
+
+    /// True when the focus request's cell opens the typed field on it, a
+    /// value or both cell only: the cell menu's "Set value…".
+    pub fn focus_typing(mut self, typing: bool) -> Self {
+        self.focus_typing = typing;
         self
     }
 
@@ -1916,6 +1933,7 @@ impl CanvasInput {
             caret: field.caret,
             anchor: field.anchor,
             bounds: Rect::new(Point::new(canvas.x + bounds.x, canvas.y + bounds.y), bounds.size()),
+            cell: field.cell,
         })
     }
 

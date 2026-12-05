@@ -95,6 +95,9 @@ pub(crate) struct Access {
     /// The cell of a step grid the last focus request puts the keys on, as
     /// lane and step.
     pub(crate) focus_cell: Option<(usize, usize)>,
+    /// True when the last focus request opens the typed field on its cell:
+    /// the cell menu's "Set value…".
+    pub(crate) focus_typing: bool,
     /// The handle picked inside the focused face, as the canvas last said.
     pub(crate) handle: Option<usize>,
     /// The cell the keyboard is on inside the focused step grid, as the
@@ -140,6 +143,7 @@ impl Access {
         self.focus_request.2 = None;
         self.focus_handle = None;
         self.focus_cell = None;
+        self.focus_typing = false;
         self.handle = None;
         self.typed = None;
         self.typed_request.1 = None;
@@ -869,6 +873,7 @@ impl crate::App {
         self.a11y.focus_request = (self.a11y.focus_request.0 + 1, view, Some(control));
         self.a11y.focus_handle = handle;
         self.a11y.focus_cell = cell;
+        self.a11y.focus_typing = false;
         self.effect(loom_ui::Effects::redraw());
         // The keys go with the focus, by the path a press on the canvas
         // takes: the matrix lets go of them, and a text field that has them
@@ -884,6 +889,16 @@ impl crate::App {
         if !self.view_has_focus(view) {
             self.effect(loom_ui::Effects::focus(view.id()));
         }
+    }
+
+    /// Opens the typed field on cell `cell`, as lane and step, of the step
+    /// grid `control`, with the keys inside the grid on that cell: the
+    /// cell menu's "Set value…" (panel-widgets.md, Step grid, Context
+    /// menu). The focus goes to the canvas as a screen reader's Focus on
+    /// the cell takes it.
+    pub(crate) fn type_on_cell(&mut self, control: (u32, usize), cell: (usize, usize)) {
+        self.focus_canvas_control(control, (None, Some(cell)));
+        self.a11y.focus_typing = true;
     }
 
     /// Opens or closes a control's choice list for a screen reader's Expand or

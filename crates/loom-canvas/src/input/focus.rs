@@ -272,14 +272,24 @@ impl FocusState {
         }
     }
 
-    /// Takes the open field out, leaving the control browsed. Put it back
-    /// with [`FocusState::open_typing`] to keep it open.
+    /// Takes the open field out, leaving the control browsed, or a step
+    /// grid's cell field's keys inside on its cell. Put it back with
+    /// [`FocusState::open_typing`] to keep it open.
     pub(super) fn take_typing(&mut self) -> Option<TypedField> {
         let Self::Control(c) = self else {
             return None;
         };
         match std::mem::replace(&mut c.mode, FocusMode::Browse) {
-            FocusMode::Typing(field) => Some(field),
+            FocusMode::Typing(field) => {
+                if let Some((lane, step)) = field.cell {
+                    c.mode = FocusMode::Grid(GridFocus {
+                        lane,
+                        step,
+                        grab: false,
+                    });
+                }
+                Some(field)
+            }
             other => {
                 c.mode = other;
                 None
@@ -314,7 +324,10 @@ impl CanvasModel<'_> {
     ///   pick a wrong value.
     /// - A typed field closes, with no change, when its control has gone or
     ///   been hidden, its module is no longer the one selected, or MIDI
-    ///   learn starts.
+    ///   learn starts. A step grid's cell field stays open in learn mode,
+    ///   as the grid's keys work there, and closes onto its cell when the
+    ///   lane no longer draws it; the rule for inside the grid then
+    ///   applies.
     /// - Inside a step grid ends when the grid has gone or been hidden, its
     ///   module is no longer the one selected, or its lane draws no cell. A
     ///   cell past a lane made shorter moves to the lane's last drawn cell,
@@ -324,6 +337,16 @@ impl CanvasModel<'_> {
         let FocusState::Control(focused) = &mut state.focus else {
             return;
         };
+        if let FocusMode::Typing(field) = &focused.mode
+            && let Some((lane, step)) = field.cell
+            && step >= self.grid_drawn(focused.module, focused.widget, lane)
+        {
+            focused.mode = FocusMode::Grid(GridFocus {
+                lane,
+                step,
+                grab: false,
+            });
+        }
         let widget = self
             .scene
             .module(focused.module)
@@ -336,6 +359,9 @@ impl CanvasModel<'_> {
                 selected && widget.is_some_and(|widget| matches!(widget.kind, WidgetViewKind::Range { .. }))
             }
             FocusMode::Popup(_) => widget.is_some_and(|widget| matches!(widget.kind, WidgetViewKind::Select { .. })),
+            FocusMode::Typing(field) if field.cell.is_some() => {
+                selected && widget.is_some_and(|widget| matches!(widget.kind, WidgetViewKind::Grid(_)))
+            }
             FocusMode::Typing(_) => {
                 self.learn.is_none() && selected && widget.is_some_and(|widget| widget.number_steps().is_some())
             }

@@ -16,7 +16,7 @@ use crate::App;
 use crate::alerts::Cause;
 use crate::edits::{ClickEvent, ClickGroup, GridCell};
 use loom_canvas::GridEdit;
-use loom_core::{DataKind, LoomError, ModuleId, Pattern, RawData, SlotData, Step};
+use loom_core::{DataKind, LaneKind, LoomError, ModuleId, Pattern, RawData, SlotData, Step};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -221,6 +221,16 @@ impl App {
             .data_slot()
             .and_then(|name| d.data_index(name))?;
         matches!(d.data[slot].kind, DataKind::Pattern(_)).then_some((module, slot))
+    }
+
+    /// What lane `lane` of the step grid `widget` on `tile` holds.
+    pub(crate) fn grid_lane_kind(&self, tile: u32, widget: usize, lane: usize) -> Option<LaneKind> {
+        let (module, slot) = self.grid_slot(tile, widget)?;
+        let node = self.session.controller.graph().node(module)?;
+        match node.descriptor.data[slot].kind {
+            DataKind::Pattern(pattern) => pattern.lanes.get(lane).copied(),
+            _ => None,
+        }
     }
 
     /// The pattern of `module`'s slot `slot` as the grid shows it: the

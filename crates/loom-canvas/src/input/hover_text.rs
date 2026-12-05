@@ -413,7 +413,7 @@ impl CanvasModel<'_> {
                 let lane_view = view.lanes.get(lane)?;
                 let cells = data.lanes.get(lane)?;
                 let cell = cells.get(step)?;
-                let value = format!("{:.2}", cell.value);
+                let value = super::cell_value_text(cell.value);
                 let gate = if cell.on { "on" } else { "off" };
                 let holds = match lane_view.form {
                     LaneForm::Gates => gate.to_owned(),
