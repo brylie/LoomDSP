@@ -399,3 +399,19 @@ fn a_run_says_what_is_silent() {
     let silent = "warning: Could not convert the audio of \"Test Data\" for 192 kHz";
     assert!(lines.iter().any(|line| line.starts_with(silent)), "{lines:?}");
 }
+
+/// A loaded patch has the levels of every wavetable built before it plays,
+/// so a render plays the chosen table from the first frame (wavetables.md,
+/// rule 15). No other test here builds Pulse width.
+#[test]
+fn a_loaded_patch_has_its_wavetables_built() {
+    let temp = TempDir::new("cli-wavetable");
+    let path = temp.path().join("table.ron");
+    let module = r#"(id: 1, kind: "test.data@1", data: {"wavetable": Buffer(builtin: "pulse_width")})"#;
+    std::fs::write(&path, format!("Patch(version: 1, modules: [{module}])")).unwrap();
+    let mut registry = loom_modules::registry();
+    let modules = Arc::get_mut(&mut registry).unwrap();
+    loom_modules::test_modules::register(modules).unwrap();
+    let (loaded, _) = load_with(registry, &source(&path), EngineConfig::default()).unwrap();
+    assert!(loaded.parts.controller.levels_to_build().is_empty());
+}

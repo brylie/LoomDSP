@@ -562,8 +562,9 @@ impl Controller {
             module.set_param(index, value);
         }
         node.copy_slots.insert(key, slot);
-        // Every copy reads the same allocations (module-data.md, Copies).
-        let data = self.engine_data(id);
+        // Every copy reads the same allocations as the module's other
+        // instances (module-data.md, Copies).
+        let data = self.copy_data(id);
         (
             slot,
             Fresh {

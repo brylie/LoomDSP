@@ -276,6 +276,9 @@ fn load_with(
     let mut lines: Vec<String> = notes.collect();
     let texts = store.load_all(&mut loaded.parts.controller, &loaded.hierarchy);
     lines.extend(texts.iter().map(|text| format!("warning: {text}")));
+    // Before any audio: every wavetable plays its own table from the first
+    // frame (wavetables.md, rule 15).
+    loaded.parts.controller.build_levels_now()?;
     Ok((loaded, lines))
 }
 

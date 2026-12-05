@@ -59,6 +59,12 @@ impl TableKey {
         }
     }
 
+    /// The key of what a slot with `spec` holds, if it is a wavetable slot,
+    /// or `None` for any other slot.
+    pub fn for_slot(data: &SlotData, spec: &crate::DataSlotSpec) -> Option<Self> {
+        is_wavetable(spec).then(|| Self::of(data, spec))
+    }
+
     /// Builds the levels of this table. A built-in table is built once for
     /// the process, and later calls share that build. Slow: never on the
     /// audio thread, and `stop` is asked before each frame of audio whether
@@ -79,9 +85,12 @@ impl TableKey {
 /// from.
 #[derive(Debug, Clone)]
 pub(super) struct Playing {
-    /// The table.
-    key: TableKey,
-    /// The engine value: a [`SlotData::Wavetable`].
+    /// The table, or `None` when the place plays no levels yet: it was
+    /// added before its built-in table was built, and plays its slot's
+    /// default as it was then.
+    key: Option<TableKey>,
+    /// The engine value: a [`SlotData::Wavetable`], or what the slot's
+    /// default was for a place with no key.
     value: SlotData,
 }
 
@@ -117,7 +126,11 @@ impl Controller {
                     continue;
                 }
                 let key = TableKey::of(data, spec);
-                if self.tables.get(&(id, index)).is_some_and(|playing| playing.key == key) {
+                if self
+                    .tables
+                    .get(&(id, index))
+                    .is_some_and(|playing| playing.key.as_ref() == Some(&key))
+                {
                     continue;
                 }
                 if !keys.contains(&key) {
@@ -186,7 +199,7 @@ impl Controller {
             key => self
                 .tables
                 .values()
-                .find(|playing| playing.key == key)
+                .find(|playing| playing.key.as_ref() == Some(&key))
                 .map(|playing| playing.value.clone()),
         }
     }
@@ -210,29 +223,59 @@ impl Controller {
         (0..count).map(|index| self.engine_value(module, index)).collect()
     }
 
-    /// Notes each wavetable place of `module` whose levels are built as
-    /// playing them, so [`Self::levels_to_build`] does not list it. With
-    /// `replace` false, a place already noted keeps its note: a new engine
-    /// adds each module at its defaults before it takes the old engine's
-    /// tables.
+    /// The module data of a new copy of `module`, such as a voice or a
+    /// stereo side. A copy plays what the module's other instances play: a
+    /// wavetable place plays the table noted for it, or its built-in table
+    /// when none is noted, and is not noted again. So the place stays listed
+    /// until [`Self::set_levels`] swaps every instance, and a copy never plays
+    /// another table than its module (rule 14).
+    pub(super) fn copy_data(&self, module: ModuleId) -> Box<[SlotData]> {
+        let node = &self.graph.nodes[&module];
+        let specs = node.descriptor.data.iter().enumerate();
+        specs
+            .map(|(index, spec)| {
+                if !is_wavetable(spec) {
+                    return self.engine_value(module, index);
+                }
+                self.tables
+                    .get(&(module, index))
+                    .map_or_else(|| SlotData::played_default(spec), |playing| playing.value.clone())
+            })
+            .collect()
+    }
+
+    /// Notes what each wavetable place of `module` plays. A place whose
+    /// levels are built is noted as playing them, so
+    /// [`Self::levels_to_build`] does not list it. With `replace` false, a
+    /// place already noted keeps its note: a new engine adds each module at
+    /// its defaults before it takes the old engine's tables. A place with
+    /// no levels and no note is noted with no key, as playing its slot's
+    /// default as it is now, so a later copy plays that too, even once the
+    /// built-in table is built.
     pub(super) fn note_tables(&mut self, module: ModuleId, replace: bool) {
+        use std::collections::btree_map::Entry;
         let node = &self.graph.nodes[&module];
         let mut found = Vec::new();
         for (index, (data, spec)) in node.data.iter().zip(node.descriptor.data).enumerate() {
-            if let Some(key) = table_key(data, spec)
-                && let Some(value) = self.played(module, index, data)
-            {
-                found.push((index, Playing { key, value }));
-            }
+            let Some(key) = TableKey::for_slot(data, spec) else {
+                continue;
+            };
+            let playing = match self.played(module, index, data) {
+                Some(value) => Playing { key: Some(key), value },
+                None => Playing {
+                    key: None,
+                    value: SlotData::played_default(spec),
+                },
+            };
+            found.push((index, playing));
         }
         for (index, playing) in found {
-            let entry = self.tables.entry((module, index));
-            match entry {
-                std::collections::btree_map::Entry::Occupied(mut held) if replace => {
+            match self.tables.entry((module, index)) {
+                Entry::Occupied(mut held) if replace && playing.key.is_some() => {
                     held.insert(playing);
                 }
-                std::collections::btree_map::Entry::Occupied(_) => {}
-                std::collections::btree_map::Entry::Vacant(free) => {
+                Entry::Occupied(_) => {}
+                Entry::Vacant(free) => {
                     free.insert(playing);
                 }
             }
@@ -273,7 +316,7 @@ impl Controller {
             }
             if let Some(key) = value.key {
                 let playing = Playing {
-                    key,
+                    key: Some(key),
                     value: value.value,
                 };
                 self.tables.insert((value.module, value.index), playing);
@@ -286,10 +329,4 @@ impl Controller {
 /// Whether a slot with `spec` holds a wavetable.
 fn is_wavetable(spec: &crate::DataSlotSpec) -> bool {
     matches!(spec.kind, DataKind::Buffer(limits) if limits.wavetable)
-}
-
-/// The key of what a wavetable slot with `spec` holds, or `None` for any
-/// other slot.
-pub(super) fn table_key(data: &SlotData, spec: &crate::DataSlotSpec) -> Option<TableKey> {
-    is_wavetable(spec).then(|| TableKey::of(data, spec))
 }

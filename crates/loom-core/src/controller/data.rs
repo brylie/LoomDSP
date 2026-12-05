@@ -1,6 +1,6 @@
 //! Module data: one group of [`Controller`]'s methods.
 
-use super::wavetables::{EngineValue, table_key};
+use super::wavetables::{EngineValue, TableKey};
 use super::*;
 use crate::data::{RawData, SlotData};
 use crate::descriptor::{BufferSpec, DataKind};
@@ -57,7 +57,7 @@ impl Controller {
                     module: *module,
                     index: *index,
                     value,
-                    key: table_key(data, spec),
+                    key: TableKey::for_slot(data, spec),
                 })
             })
             .collect();

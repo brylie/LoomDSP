@@ -56,13 +56,18 @@ fn table(value: f32, frames: usize) -> Arc<Buffer> {
     Arc::new(Buffer::new(vec![vec![value; frames * 2_048]], 48_000.0))
 }
 
-/// The last sample of `frames` frames, in blocks of 256.
+/// The last sample of the left side of `frames` frames, in blocks of 256.
 fn play(parts: &mut EngineParts, frames: usize) -> f32 {
+    sides(parts, frames).0
+}
+
+/// The last sample of both sides of `frames` frames, in blocks of 256.
+fn sides(parts: &mut EngineParts, frames: usize) -> (f32, f32) {
     let (mut left, mut right) = (vec![0.0; frames], vec![0.0; frames]);
     for (l, r) in left.chunks_mut(256).zip(right.chunks_mut(256)) {
         parts.engine.process(l, r);
     }
-    left[frames - 1]
+    (left[frames - 1], right[frames - 1])
 }
 
 /// Rule 14: a new table's levels are built apart, and until they are set the
@@ -215,26 +220,46 @@ fn a_builtin_table_is_built_once_for_every_place() {
 
 /// A place is asked for until its levels reach it. Levels built into the
 /// process's cache but never handed to the place, as when the command queue
-/// was full, leave the old table playing and the table still listed.
+/// was full, leave the old table playing and the table still listed. A copy
+/// made meanwhile, here a stereo side, plays what its module plays, and both
+/// sides change together. Pulse width is built by no other test in this
+/// binary, so its cache starts empty under any test runner.
 #[test]
 fn a_builtin_table_is_asked_for_until_it_plays() {
     let mut parts = engine(EngineConfig::default());
     let reader = add_reader(&mut parts);
     let basic = play(&mut parts, SETTLE);
-    let cold = builtin_levels(Builtin::Harmonics).is_none();
+    assert!(builtin_levels(Builtin::PulseWidth).is_none(), "nothing else builds it");
     let c = &mut parts.controller;
-    c.set_data(reader, slot(), SlotData::Builtin(Builtin::Harmonics))
+    c.set_data(reader, slot(), SlotData::Builtin(Builtin::PulseWidth))
         .unwrap();
-    if cold {
-        let key = TableKey::Builtin(Builtin::Harmonics);
-        assert_eq!(c.levels_to_build(), std::slice::from_ref(&key));
-        key.build(&|| false).unwrap();
-        assert_eq!(c.levels_to_build(), [key], "still asked for");
-        assert_eq!(play(&mut parts, 512), basic, "the old table plays");
-        parts.controller.build_levels_now().unwrap();
-    }
+    let key = TableKey::Builtin(Builtin::PulseWidth);
+    assert_eq!(c.levels_to_build(), std::slice::from_ref(&key));
+    key.build(&|| false).unwrap();
+    assert_eq!(c.levels_to_build(), std::slice::from_ref(&key), "still asked for");
+    assert_eq!(play(&mut parts, 512), basic, "the old table plays");
+
+    // A stereo cable into the position makes a right-side copy.
+    let c = &mut parts.controller;
+    let position = c.add_module("loom.math.constant").unwrap();
+    let join = c.add_module("loom.mix.join").unwrap();
+    c.set_param_named(position, "value", POSITION).unwrap();
+    c.connect_named(position, "out", join, "left").unwrap();
+    c.connect_named(position, "out", join, "right").unwrap();
+    c.connect_named(join, "out", reader, "position").unwrap();
+    c.commit().unwrap();
+    assert_eq!(c.levels_to_build(), [key], "the copy does not take the place's table");
+    assert_eq!(
+        sides(&mut parts, SETTLE),
+        (basic, basic),
+        "both sides play the old table"
+    );
+
+    parts.controller.build_levels_now().unwrap();
     assert!(parts.controller.levels_to_build().is_empty());
-    assert_ne!(play(&mut parts, 512), basic);
+    let (left, right) = sides(&mut parts, 512);
+    assert_ne!(left, basic);
+    assert_eq!(left, right, "both sides play pulse width");
 }
 
 /// The engine's value is never put in the graph.
@@ -248,4 +273,56 @@ fn a_table_with_its_levels_is_refused() {
         levels,
     )));
     assert!(parts.controller.set_data(reader, slot(), value).is_err());
+}
+
+/// The module harness builds a wavetable slot's levels itself, as a render
+/// does, so what it plays never depends on what the process built before:
+/// the slot's own table, and a table it is given.
+#[test]
+fn the_harness_builds_the_levels() {
+    let harness = || {
+        loom_test::Harness::new(&test_modules::DATA)
+            .frames(SETTLE)
+            .input("position", loom_test::Signal::constant(POSITION))
+    };
+    let basic = harness().render();
+    let harmonics = harness()
+        .data("wavetable", SlotData::Builtin(Builtin::Harmonics))
+        .render();
+    let (basic, harmonics) = (basic.output("table")[0], harmonics.output("table")[0]);
+    assert!(
+        basic.abs() > 0.1 && (harmonics - basic).abs() > 0.1,
+        "{basic} then {harmonics}"
+    );
+}
+
+/// A place added before its built-in table was built plays the slot's
+/// default as it was then. A copy made after the table is built plays that
+/// too, so the two sides never differ, and both change when the levels are
+/// set. Under a runner that shares one process, Basic may be built before
+/// the test starts: then both sides play it at once, and the claim holds
+/// the same.
+#[test]
+fn a_copy_plays_what_its_module_plays_before_any_build() {
+    let mut parts = engine(EngineConfig::default());
+    let c = &mut parts.controller;
+    let reader = c.add_module("test.data").unwrap();
+    let position = c.add_module("loom.math.constant").unwrap();
+    let join = c.add_module("loom.mix.join").unwrap();
+    let out = c.add_module("loom.io.audio-out").unwrap();
+    c.set_param_named(position, "value", POSITION).unwrap();
+    c.connect_named(position, "out", join, "left").unwrap();
+    c.connect_named(position, "out", join, "right").unwrap();
+    c.connect_named(join, "out", reader, "position").unwrap();
+    c.connect_named(reader, "table", out, "in").unwrap();
+    TableKey::Builtin(Builtin::Basic).build(&|| false).unwrap();
+    c.commit().unwrap();
+    let (left, right) = sides(&mut parts, SETTLE);
+    assert_eq!(left, right, "the copy plays what its module plays");
+
+    parts.controller.build_levels_now().unwrap();
+    assert!(parts.controller.levels_to_build().is_empty());
+    let (left, right) = sides(&mut parts, 512);
+    assert!(left.abs() > 0.1, "Basic plays: {left}");
+    assert_eq!(left, right);
 }

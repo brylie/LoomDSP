@@ -214,7 +214,7 @@ impl Harness {
             data: descriptor
                 .data
                 .iter()
-                .map(loom_core::SlotData::played_default)
+                .map(|spec| played_now(loom_core::SlotData::played_default(spec), spec))
                 .collect(),
             midi: Vec::new(),
             transport: TransportSettings {
@@ -437,14 +437,15 @@ impl Harness {
     }
 
     /// Gives data slot `name` a value, for the whole render. The harness does
-    /// not check that the value fits the slot, as the `Controller` does.
+    /// not check that the value fits the slot, as the `Controller` does. A
+    /// wavetable slot's levels are built here.
     #[track_caller]
     pub fn data(mut self, name: &str, value: loom_core::SlotData) -> Self {
         let index = self
             .descriptor
             .data_index(name)
             .unwrap_or_else(|| panic!("{}: no data slot `{name}`", self.descriptor.id));
-        self.data[index] = value;
+        self.data[index] = played_now(value, &self.descriptor.data[index]);
         self
     }
 
@@ -1260,6 +1261,27 @@ impl Harness {
             reference::compare(&channels, path, self.tolerance);
         }
     }
+}
+
+/// What the engine plays for `value` in a slot with `spec`. A wavetable
+/// slot's levels are built now, as `Controller::build_levels_now` builds
+/// them for a render, so a render never depends on what this process built
+/// before (`docs/design/wavetables.md`, rule 15). A value that already has
+/// its levels, and any other slot's value, is kept as it is.
+fn played_now(value: loom_core::SlotData, spec: &loom_core::DataSlotSpec) -> loom_core::SlotData {
+    use loom_core::{SlotData, TableKey, Wavetable};
+    if matches!(value, SlotData::Wavetable(_)) {
+        return value;
+    }
+    let Some(key) = TableKey::for_slot(&value, spec) else {
+        return value;
+    };
+    let levels = key.build(&|| false).expect("the levels of a table in a render");
+    let table = match key {
+        TableKey::Builtin(table) => SlotData::Builtin(table),
+        TableKey::Audio { .. } => value,
+    };
+    SlotData::Wavetable(std::sync::Arc::new(Wavetable::new(table, levels)))
 }
 
 /// What an unconnected input reads, for the whole render. Computed from the
