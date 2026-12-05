@@ -110,7 +110,10 @@ fn a_step_grid_is_a_group_of_lanes_and_cells() {
     assert_eq!(lane(GATE).description(), Some("Steps on: 1, 5 of 16."));
     assert_eq!(lane(VALUE).description(), Some("Values set on 1 of 16 steps."));
     assert_eq!(lane(BOTH).description(), Some("Values set on 1 of 16 steps."));
-    assert_eq!(lane(CHORD).description(), Some("Chords set on 1 of 16 steps."));
+    assert_eq!(
+        lane(CHORD).description(),
+        Some("Chords set on 1, rests on 0 of 16 steps.")
+    );
     assert_eq!(lane(GATE).size_of_set(), Some(16));
     assert_eq!(lane(GATE).children().len(), 16, "a node per drawn step");
 
@@ -174,7 +177,8 @@ fn a_chord_cell_is_spoken_with_its_lane_and_step() {
     assert!(listener.is_read_only("B flat major"));
 }
 
-/// A Rest on a chord lane is read as "Rest", by its cell's own name.
+/// A Rest on a chord lane is read as "Rest", by its cell's own name. It is
+/// not filled, and its lane counts it as a rest, never as a chord.
 #[test]
 fn a_rest_is_spoken_with_its_lane_and_step() {
     let rest = filled()
@@ -187,6 +191,12 @@ fn a_rest_is_spoken_with_its_lane_and_step() {
     assert_eq!(cell.value(), Some("Rest"));
     let listener = Listener::starts(&mut ui);
     assert_eq!(listener.name_of_value("Rest").as_deref(), Some("Chord, step 5 of 16"));
+    let lane = tree.node_by_id(&grid("pattern").with("lane").with(CHORD as u64));
+    assert_eq!(lane.description(), Some("Chords set on 1, rests on 1 of 16 steps."));
+    let views = ui.app().session.data_widgets.views();
+    let shown = &views.grid(1, 0).expect("the grid").lanes[CHORD];
+    assert!(shown[1].on, "a chord is filled");
+    assert!(!shown[4].on, "a Rest is not");
 }
 
 /// A grid of one lane is one group, named by its caption, its lane's name:

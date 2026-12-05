@@ -266,7 +266,6 @@ pub(crate) fn list_id(widget: &UiId) -> UiId {
     widget.clone().with("list")
 }
 
-/// The ID of one piece of a widget.
 /// The UI ID of the canvas's open value field: `field` under the control
 /// it is over, or under the step grid's cell it sets, since a cell's field
 /// takes only that cell's place (panel-widgets.md, Step grid). None when
@@ -280,6 +279,7 @@ pub(crate) fn typed_field_id(ids: &WidgetIds, typed: &loom_canvas::CanvasTyped) 
     Some(at.with("field"))
 }
 
+/// The ID of one piece of a widget.
 pub(crate) fn piece_id(widget: &UiId, kind: &WidgetViewKind, piece: Piece) -> UiId {
     // A handle's axis is keyed by its parameter's name:
     // `canvas/<module>/face/<parameter>`.

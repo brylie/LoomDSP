@@ -727,7 +727,15 @@ fn lane_summary(form: LaneForm, cells: &GridCells, across: u8, lane: usize) -> S
         }
         LaneForm::Chords => {
             let set = shown.iter().filter(|cell| cell.on).count();
-            format!("Chords set on {set} of {drawn} steps")
+            // An entry that is not a chord is a Rest.
+            let spoken = cells
+                .spoken
+                .get(lane)
+                .map_or(&[][..], |words| &words[..drawn.min(words.len())]);
+            let rests = (spoken.iter().zip(shown))
+                .filter(|(words, cell)| words.is_some() && !cell.on)
+                .count();
+            format!("Chords set on {set}, rests on {rests} of {drawn} steps")
         }
     }
 }

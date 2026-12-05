@@ -121,8 +121,9 @@ pub(super) fn starts_a_number(text: &str) -> bool {
         .is_some_and(|c| c.is_ascii_digit() || matches!(c, '-' | '.' | ','))
 }
 
-/// Why text typed on a step grid's cell is not a value: the words a
-/// parameter's field shows (panel-widgets.md, Typing a value).
+/// Why text typed on a step grid's cell is not a value. It names the cell's
+/// range, where a parameter's field says "Type a number" (panel-widgets.md,
+/// Step grid, Context menu).
 pub const CELL_NOT_A_NUMBER: &str = "Type a number from 0 to 1.";
 
 /// The value text typed on a step grid's cell sets: a number from 0 to 1,

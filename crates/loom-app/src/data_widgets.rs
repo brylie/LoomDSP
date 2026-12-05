@@ -166,8 +166,10 @@ pub(crate) fn grid_data(node: &Node, widget: &Widget, spec: &GridSpec, newest: O
         .map(|(lane, (&length, kind))| {
             (0..length)
                 .map(|step| match kind {
+                    // A Rest is not filled, so it never reads as a chord
+                    // (panel-widgets.md, Step grid, Chord lanes).
                     LaneKind::Chords => GridCell {
-                        on: pattern.chord(lane, step).is_some(),
+                        on: matches!(pattern.chord(lane, step), Some(loom_core::ChordEntry::Chord(_))),
                         value: 0.0,
                     },
                     _ => {

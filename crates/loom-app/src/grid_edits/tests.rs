@@ -507,6 +507,50 @@ fn another_edit_gives_up_a_waiting_pattern() {
     assert_eq!(app.session.edits.history.len(), 1, "the label's step alone");
 }
 
+/// Sends a canvas event as one update of a turn, and sets the status
+/// line's hint at its end, as the runtime's update does.
+fn canvas_update(app: &mut App, event: CanvasEvent) {
+    let _ = canvas(app, event);
+    app.refresh_expose_hint();
+}
+
+/// A refusal said when a key's step gives up a waiting value keeps the
+/// line, and is spoken, through the next moves of the keys: only the
+/// grid's own words give the line back to the keys' hint (ui-layer.md,
+/// section 7, rule 33; WCAG 2.2, SC 4.1.3). An edit that gives up a
+/// waiting pattern while the queue is still full waits itself, so the busy
+/// warning takes the line there.
+#[test]
+fn a_refusal_keeps_the_line_through_the_moves_after_it() {
+    let (mut app, module, _tape) = sequence_app(4);
+    app.session.grid.hint = Some(loom_canvas::VALUE_KEYS_HINT);
+    let at = |step| loom_canvas::FocusedCell {
+        lane: VALUE,
+        step,
+        grab: false,
+    };
+    canvas_update(&mut app, CanvasEvent::CellFocused(Some(at(1))));
+    assert_eq!(app.alerts.status(), loom_canvas::VALUE_KEYS_HINT);
+    let now = app.clock.now();
+    app.arrow_event(ArrowEvent::Step(now));
+    fill_queue(&mut app);
+    let value = GridEdit::Value {
+        lane: VALUE,
+        step: 1,
+        value: 0.5,
+    };
+    let _ = grid_edit(&mut app, module, value, false);
+    app.arrow_event(ArrowEvent::End);
+    app.refresh_expose_hint();
+    assert_eq!(app.alerts.status(), NOT_MADE);
+    // The next moves of the keys, each an update of its own.
+    for step in [2, 3] {
+        canvas_update(&mut app, CanvasEvent::CellFocused(Some(at(step))));
+        assert_eq!(app.alerts.status(), NOT_MADE, "a move keeps it");
+        assert!(app.alerts.spoken().is_some(), "and it is spoken");
+    }
+}
+
 /// During a drag, a refusal of one frame says nothing; one that lasts
 /// 250 ms says the engine is busy.
 #[test]

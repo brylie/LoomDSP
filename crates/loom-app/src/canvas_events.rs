@@ -104,10 +104,12 @@ impl App {
                 // The canvas reports a cell only when it or its grab
                 // changed. A move of the keys that says nothing gives the
                 // line back to the keys' hint, also when its words are the
-                // same as before "Let go.".
-                match crate::canvas::access::grab_said(self.a11y.cell, cell) {
+                // same as before "Let go.", but only from the grid's own
+                // words: a refusal keeps the line.
+                use crate::canvas::access::{LET_GO_SAID, grab_said, grab_words};
+                match grab_said(self.a11y.cell, cell) {
                     Some(said) => self.alerts.announce(said),
-                    None => self.alerts.uncover_hint(),
+                    None => self.alerts.uncover_hint_from(&[LET_GO_SAID, &grab_words()]),
                 }
                 self.a11y.cell = cell;
             }

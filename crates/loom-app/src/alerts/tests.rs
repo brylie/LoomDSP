@@ -290,10 +290,36 @@ fn uncover_gives_the_line_back_to_a_hint_of_the_same_words() {
     alerts.set_expose_hint(Some("Enter to change. Delete resets.".into()));
     assert_eq!(alerts.status(), "Let go.");
     // The next update: a move to another cell with the same hint.
-    alerts.uncover_hint();
+    alerts.uncover_hint_from(&["Let go."]);
     alerts.set_expose_hint(Some("Enter to change. Delete resets.".into()));
     assert_eq!(alerts.status(), "Enter to change. Delete resets.");
     assert_eq!(alerts.spoken(), None, "a hint is not spoken");
+}
+
+/// An uncover lifts the cover only from the grid's own words: a refusal
+/// spoken in a later update keeps the line and is spoken, also when a cell
+/// move in the same update or the next asks for the hint back.
+#[test]
+fn uncover_keeps_a_result_that_is_not_the_grid_s_own_words() {
+    let hint = || Some("Enter to change. Delete resets.".to_owned());
+    let mut alerts = Alerts::default();
+    alerts.set_expose_hint(hint());
+    alerts.announce("Let go.");
+    alerts.set_expose_hint(hint());
+    // A later update: a refusal, then a cell report in the same update.
+    alerts.announce(crate::grid_edits::NOT_MADE);
+    alerts.uncover_hint_from(&["Let go."]);
+    alerts.set_expose_hint(hint());
+    assert_eq!(alerts.status(), crate::grid_edits::NOT_MADE);
+    assert!(alerts.spoken().is_some(), "the refusal is spoken");
+    // The next update: a move to another cell.
+    alerts.uncover_hint_from(&["Let go."]);
+    alerts.set_expose_hint(hint());
+    assert_eq!(
+        alerts.status(),
+        crate::grid_edits::NOT_MADE,
+        "the refusal keeps the line"
+    );
 }
 
 /// A result spoken in the update that also gives the expose hint new words
