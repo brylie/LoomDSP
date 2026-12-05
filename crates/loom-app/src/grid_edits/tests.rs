@@ -1025,3 +1025,50 @@ fn a_held_step_ends_when_its_pattern_fails_another_way() {
     assert_eq!(app.session.edits.click_group(), ClickGroup::Closed);
     assert!(!busy(&app));
 }
+
+/// A device lost while a pattern waits leaves the app an idle engine in
+/// place of the old one, with no action before it: the pattern is sent to
+/// the idle engine at once, as to one that plays.
+#[test]
+fn an_idle_engine_after_a_lost_device_takes_a_waiting_pattern() {
+    let dir = loom_test::TempDir::new("grid-idle-swap");
+    let fake = crate::devices::fake::Fake::new(
+        &[
+            crate::devices::fake::device("Fake A"),
+            crate::devices::fake::device("Fake B"),
+        ],
+        &[],
+    );
+    let fake = std::rc::Rc::new(fake);
+    let mut app = crate::settings::tests::start(crate::settings::tests::args(&dir), &fake);
+    let module = app.session.controller.add_module("test.sequence").unwrap();
+    assert!(app.commit());
+    fill_queue(&mut app);
+    hold_waiting(&mut app, module, 2);
+    // No device is left to open, so the idle engine stays.
+    fake.remove_device("Fake A");
+    fake.remove_device("Fake B");
+    let generation = app.generation;
+    app.handle_audio_loss("the device went away");
+    assert_ne!(app.generation, generation, "a new engine");
+    assert!(!app.session.engine.stream.is_playing(), "nothing plays");
+    assert!(pattern(&app, module).step(GATE, 2).on);
+    assert!(!app.session.grid.waiting());
+    assert_eq!(app.session.edits.click_group(), ClickGroup::Closed);
+    assert!(!busy(&app));
+}
+
+/// A commit that fails for a reason other than a full queue waits no
+/// more, so the busy line it showed clears.
+#[test]
+fn a_commit_failing_another_way_clears_the_busy_line() {
+    let (mut app, _module, _tape) = sequence_app(4);
+    app.commit_failed(&LoomError::QueueFull, app.command_drains());
+    assert!(busy(&app));
+    let other = LoomError::NoSuchData {
+        module: loom_core::ModuleId(99),
+        index: 0,
+    };
+    app.commit_failed(&other, app.command_drains());
+    assert!(!busy(&app));
+}
