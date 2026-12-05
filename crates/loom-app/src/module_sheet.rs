@@ -580,20 +580,20 @@ fn with_values(module: &'static ModuleDescriptor, values: &[(usize, f32)]) -> Pa
     patch
 }
 
-/// The module with an LFO on every parameter whose control takes modulation.
-/// A parameter that shapes the graph never does. `None` when no control does.
+/// The module with an LFO on every parameter whose control takes modulation
+/// ([`loom_core::control_takes_modulation`]). `None` when no control does.
 fn modulated(module: &'static ModuleDescriptor) -> Option<Patch> {
     let targets: BTreeSet<&'static str> = module
-        .panel
-        .widgets
+        .params
         .iter()
-        .filter(|widget| widget.kind.takes_modulation())
-        .flat_map(|widget| widget.params())
-        .filter(|name| {
+        .filter(|spec| {
             module
-                .param_index(name)
-                .is_some_and(|index| !module.params[index].options.shapes_graph)
+                .panel
+                .widgets
+                .iter()
+                .any(|widget| widget.binds(spec.name) && loom_core::control_takes_modulation(&widget.kind, spec))
         })
+        .map(|spec| spec.name)
         .collect();
     if targets.is_empty() {
         return None;

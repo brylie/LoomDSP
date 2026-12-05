@@ -2136,47 +2136,58 @@ fn every_display_has_a_first_line_of_hover_text() {
     );
 }
 
-/// On every built-in and test module, a tile control takes a dropped output
-/// exactly when the descriptor's rule says so, and an inspector row takes one
-/// exactly when a control for it on the tile does. So a new widget kind or a
-/// schedule edit cannot make a tile and the inspector disagree (#431,
-/// modulation.md, Which rows accept a drop).
+/// For every registered module and every test module, the inspector's rows
+/// and the tile's controls take the same drops, each read from what the app
+/// builds: a row with a control on the tile takes one exactly when one of
+/// those controls does, and a row with none takes one when its parameter
+/// does. So reverting either path, or a new widget kind or schedule edit,
+/// makes a tile and the inspector disagree here (#431, modulation.md, Which
+/// rows accept a drop).
 #[test]
 fn tiles_and_inspector_rows_take_the_same_drops() {
+    let mut args = crate::tests::app_args();
+    args.test_modules = true;
+    let mut app = crate::App::new(args);
     let registry = loom_modules::registry();
     let mut checked = 0;
+    let mut seen = 0;
     for d in registry.iter().chain(loom_modules::test_modules::ALL.iter().copied()) {
-        let view = panel_view(d);
-        assert_eq!(view.widgets.len(), d.panel.widgets.len(), "{}", d.id);
-        for (shown, widget) in view.widgets.iter().zip(d.panel.widgets) {
-            assert_eq!(
-                shown.accepts_modulation(),
-                d.widget_takes_modulation(widget),
-                "{}: {:?} bound to {}",
-                d.id,
-                widget.kind,
-                widget.bind()
-            );
+        let before = app.session.selection.clone();
+        app.add_module(d, Point::new(0.0, 0.0));
+        let mut selected = app.session.selection.iter().copied();
+        let (Some(id), None) = (selected.next(), selected.next()) else {
+            continue;
+        };
+        if app.session.selection == before {
+            continue;
         }
-        for spec in d.params {
-            let on_tile: Vec<bool> = view
+        let crate::inspector::Inspector::Module(model) = app.inspector_model() else {
+            continue;
+        };
+        let tile = &app.session.scene.module(id).unwrap().panel;
+        assert_eq!(tile.widgets.len(), d.panel.widgets.len(), "{}", d.id);
+        seen += 1;
+        for row in &model.params {
+            let spec = &d.params[row.index];
+            let on_tile: Vec<bool> = tile
                 .widgets
                 .iter()
                 .zip(d.panel.widgets)
                 .filter(|(_, widget)| widget.binds(spec.name))
                 .map(|(shown, _)| shown.accepts_modulation())
                 .collect();
-            if !on_tile.is_empty() {
-                assert_eq!(
-                    d.param_takes_modulation(spec),
-                    on_tile.contains(&true),
-                    "{}: {}",
-                    d.id,
-                    spec.name
-                );
-                checked += 1;
-            }
+            let expected = if on_tile.is_empty() {
+                spec.takes_modulation()
+            } else {
+                on_tile.contains(&true)
+            };
+            assert_eq!(row.accepts_drop, expected, "{}: {} ({on_tile:?})", d.id, spec.name);
+            checked += 1;
         }
     }
-    assert!(checked > 100, "every module's controls were checked, {checked}");
+    let modules = registry.iter().count() + loom_modules::test_modules::ALL.len();
+    assert!(
+        seen + 2 >= modules && checked > 150,
+        "every module's rows were checked: {checked} rows, {seen} of {modules} modules"
+    );
 }

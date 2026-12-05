@@ -1197,9 +1197,9 @@ fn every_tile_ends_its_padding_under_its_panel() {
 }
 
 /// What a widget of `kind` built by hand in a test says about a dropped
-/// output: true for the control kinds the app's rule lets take one
-/// (`loom_core::WidgetKind::takes_modulation`). The app sets the field from
-/// the descriptor; tests here have none.
+/// output. It mirrors `loom_core::WidgetKind::takes_modulation` and is not
+/// the rule: the app sets the field from the descriptor, and tests here have
+/// none.
 pub(crate) fn takes_modulation(kind: &WidgetViewKind) -> bool {
     matches!(
         kind,

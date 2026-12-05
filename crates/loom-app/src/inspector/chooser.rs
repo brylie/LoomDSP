@@ -231,9 +231,6 @@ impl App {
         let params: Vec<ParamOption> = rows
             .into_iter()
             .filter(|(_, _, row)| row.accepts_drop && matches!(row.mode, ParamMode::Edit { .. }))
-            // A second guard on what the chooser lists, in case the drop
-            // rule ever lets a graph-shaping row take an assignment.
-            .filter(|(_, _, row)| !row.spec.options.shapes_graph)
             .map(|(module, label, row)| ParamOption {
                 label,
                 key: row.ui.keys().last().map(ToString::to_string).unwrap_or_default(),

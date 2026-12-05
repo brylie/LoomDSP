@@ -344,8 +344,10 @@ pub struct WidgetView {
     pub given_size: Option<(u8, u8)>,
     /// True when a dropped output makes a modulation assignment on it. The
     /// app sets it from the descriptor's rule
-    /// (`ModuleDescriptor::widget_takes_modulation`), the one the inspector
-    /// uses, since the canvas does not see descriptors (#431).
+    /// (`loom_core::control_takes_modulation`), the one the inspector and
+    /// the matrix use, since the canvas does not see descriptors (#431).
+    /// The canvas also asks [`Scene::is_live_control`], which refuses a drop
+    /// on a schedule edit's control on its own.
     pub takes_modulation: bool,
 }
 

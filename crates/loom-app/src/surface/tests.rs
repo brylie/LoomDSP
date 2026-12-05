@@ -569,6 +569,22 @@ fn an_exposed_voice_count_cannot_take_modulation() {
     assert!(!app.session.scene.is_live_control(1, 0));
 }
 
+/// A surface control for Note input's voice count takes no dropped output,
+/// though its kind takes one elsewhere: the surface asks the inner
+/// parameter by the one rule, as the module's own tile does (#431).
+#[test]
+fn an_exposed_note_voice_count_takes_no_drop() {
+    let app = voices_app_kind("loom.midi.note");
+    let tile = app.session.scene.module(1).unwrap();
+    let widget = &tile.panel.widgets[0];
+    assert_eq!(widget.label, "Voices");
+    let note = loom_modules::registry().resolve("loom.midi.note").unwrap();
+    let inside = note.panel.widgets.iter().find(|w| w.binds("voices")).unwrap();
+    assert!(inside.kind.takes_modulation(), "the kind alone would take one");
+    assert!(!widget.takes_modulation);
+    assert!(!widget.accepts_modulation());
+}
+
 /// Sub-patch output hovers retain their description and expose the compiled stereo bundle width.
 #[test]
 fn sub_patch_outputs_show_the_underlying_bundle_width() {

@@ -1124,3 +1124,39 @@ fn undoing_an_add_keeps_the_focus_in_the_grid() {
     let _ = ui.redraw();
     assert_eq!(on(&ui), before, "the next undo works");
 }
+
+/// The matrix's Add list offers exactly the parameters an inspector row
+/// takes a drop on, the one rule (`param_takes_modulation`), so a
+/// parameter with no control on its tile is offered too, and a schedule
+/// edit, a transient parameter, or a button-only one is not
+/// (modulation.md, slice 3, Add; #431).
+#[test]
+fn add_offers_what_an_inspector_drop_takes() {
+    let mut args = crate::tests::app_args();
+    args.test_modules = true;
+    let mut app = crate::App::new(args);
+    for d in loom_modules::registry().iter() {
+        app.add_module(d, loom_ui_core::Point::new(0.0, 0.0));
+    }
+    let graph = app.session.controller.graph();
+    let offered: std::collections::BTreeSet<(ModuleId, usize)> =
+        targets(graph, &app.session.hierarchy, &app.session.level)
+            .iter()
+            .map(|pick| (pick.module, pick.param))
+            .collect();
+    let mut off_tile = 0;
+    let mut refused = 0;
+    for (id, node) in graph.nodes() {
+        let d = node.descriptor;
+        for (index, spec) in d.params.iter().enumerate() {
+            let takes = d.param_takes_modulation(spec);
+            assert_eq!(offered.contains(&(id, index)), takes, "{}: {}", d.id, spec.name);
+            if takes && !d.panel.widgets.iter().any(|w| w.binds(spec.name)) {
+                off_tile += 1;
+            }
+            refused += usize::from(!takes);
+        }
+    }
+    assert!(off_tile > 0, "a parameter with no control on its tile is offered");
+    assert!(refused > 0, "some parameters are not offered");
+}

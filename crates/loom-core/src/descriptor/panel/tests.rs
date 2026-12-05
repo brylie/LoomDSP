@@ -900,8 +900,8 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
 
 /// The tile's rule and the inspector's rule, from one place: a control that
 /// takes a drop, bound to a parameter modulation can target. A schedule edit
-/// takes none on either; a button-only parameter takes none; one not on the
-/// tile takes one in the inspector; and a parameter bound by several widgets
+/// takes none on either, and so does a transient one; a button-only
+/// parameter takes none; one not on the tile takes one in the inspector; and a parameter bound by several widgets
 /// takes one there when at least one of them does (#431, modulation.md,
 /// Which rows accept a drop).
 #[test]
@@ -948,9 +948,19 @@ fn the_tile_and_the_inspector_share_one_drop_rule() {
     assert!(row(&alone, "drive"));
     assert!(!row(&alone, "voices"), "a schedule edit");
     assert!(!row(&alone, "on"), "shown only as a button");
+    assert!(!row(&alone, "hold"), "a transient one, though not on the tile");
     assert!(row(&alone, "spare"), "not on the tile");
     let shared = descriptor(&SHARED);
     assert!(row(&shared, "on"), "a knob beside the button takes it");
     assert!(shared.widget_takes_modulation(&shared.panel.widgets[1]));
     assert!(!shared.widget_takes_modulation(&shared.panel.widgets[0]));
+    // A two-number control takes a drop only when both halves do, in either
+    // order, so the order of the descriptor's parameters never decides.
+    static PADS: [Widget; 2] = [
+        Widget::xy_pad(0, 0, "drive", "voices", "Pad"),
+        Widget::xy_pad(3, 0, "voices", "drive", "Pad"),
+    ];
+    let pads = descriptor(&PADS);
+    assert!(!pads.widget_takes_modulation(&pads.panel.widgets[0]));
+    assert!(!pads.widget_takes_modulation(&pads.panel.widgets[1]));
 }

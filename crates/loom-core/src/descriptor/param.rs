@@ -233,9 +233,11 @@ impl ParamSpec {
 
     /// True for a parameter a modulation assignment can target: every one
     /// but a schedule edit ([`ParamSpec::shapes_graph`]), which only a
-    /// recompile changes (modulation.md, Making an assignment).
+    /// recompile changes (modulation.md, Making an assignment), and a
+    /// transient one ([`ParamSpec::transient`]), a live gesture the patch
+    /// does not save (transient-params.md).
     pub const fn takes_modulation(&self) -> bool {
-        !self.options.shapes_graph
+        !self.options.shapes_graph && !self.options.transient
     }
     /// How many values a whole-number parameter can take: its names, or the
     /// numbers in its range.

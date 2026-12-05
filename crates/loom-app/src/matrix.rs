@@ -362,7 +362,9 @@ fn source_picks(
     picks
 }
 
-/// Parameters with a knob, list, toggle, or other control, in module order.
+/// Parameters a modulation assignment can target, by the same rule as a drop
+/// on an inspector row ([`loom_core::ModuleDescriptor::param_takes_modulation`]),
+/// so a parameter with no control on its tile is offered too. In module order.
 fn target_picks(graph: &Graph, names: &modulation::Names<'_>, level: &loom_patch::ModulePath) -> Vec<TargetPick> {
     graph
         .nodes()
@@ -372,15 +374,7 @@ fn target_picks(graph: &Graph, names: &modulation::Names<'_>, level: &loom_patch
                 .iter()
                 .enumerate()
                 .filter_map(move |(param, spec)| {
-                    let eligible = !spec.options.transient
-                        && !spec.options.shapes_graph
-                        && node
-                            .descriptor
-                            .panel
-                            .widgets
-                            .iter()
-                            .any(|w| w.binds(spec.name) && w.kind.takes_modulation());
-                    if !eligible {
+                    if !node.descriptor.param_takes_modulation(spec) {
                         return None;
                     }
                     let label = if names.on_level(module, level) {
