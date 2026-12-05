@@ -69,7 +69,7 @@ Gate inputs go high above 0.2 and low again below 0.1 ([ADR-0068](../adr/0068-ga
 |---|---|
 | Inputs | `a` (default 0), `b` (default 0) |
 | Output | `gate` |
-| Parameters | `mode`: 0 Above (default), 1 Below, 2 Equal, 3 Window, 4 Rises, 5 Falls. `hysteresis`: 0 to 1, default 0. `width`: 0.00001 to 10, default 0.1, shown in Window only |
+| Parameters | `mode`: 0 Above (default), 1 Below, 2 Equal, 3 Window, 4 Rises, 5 Falls. `hysteresis`: 0 to 1, default 0. `width`: 0 to 10, default 0.1, with control ranges 0 to 0.1, 0 to 1 (the default), and 0 to 10, shown in Window only |
 | Panel | A select list for `mode`, a knob for `hysteresis`, and a knob for `width` |
 
 | Mode | `gate` |
@@ -84,11 +84,11 @@ Gate inputs go high above 0.2 and low again below 0.1 ([ADR-0068](../adr/0068-ga
 - **Four tests run on every frame, in every mode:** Above, Below, Equal, and Window. Each keeps its own state with its own hysteresis. The level modes output their own test. Rises fires on the frame where the Above test goes high, and Falls on the frame where the Below test goes high, so both fire at `b` and are ready again once `a` is back across the band. *Why:* a mode switch then never looks like an edge, and a noisy crossing gives one pulse, not a burst.
 - **Hysteresis** widens a test once it is high, so a noisy signal near the threshold does not chatter. Above stays high until `a` falls `hysteresis` below `b`; Below until `a` rises that far above `b`. Equal and Window stay high until `a` is more than their band plus `hysteresis` from `b`, on either side.
 - **Equal** has a fixed band of 0.00001 (a tenth of a millivolt at 1.0 = 10 V). *Why:* it is far below a cent of pitch (0.1 / 1200, about 0.00008), and far above the rounding of an `f32` up to about 10, so a step read back from a Counter's phase equals the value typed into a knob. Above about 128, the steps of an `f32` are wider than the band, so Equal there is exact equality.
-- **Window's** `width` is at least 0.00001, so a window is never narrower than Equal.
+- **Window's** `width`: a width below 0.00001 counts as 0.00001, so a window is never narrower than Equal. Its knob is linear, with range switches for fine and wide windows ([control ranges](control-ranges.md)).
 - **After a reset, the first frame sets all four tests and fires nothing.** *Why:* a Compare patched in while `a` is already above `b` must not fire a stray pulse. This differs from `signal::EdgeDetector`, which fires when its input is high on its first frame.
 - A modulated `mode` is rounded to the nearest choice and held inside 0 to 5. An assignment's depth is a share of the whole range, so it reaches all six choices.
 - The output keeps the name `gate` in every mode, and its description names both behaviours.
-- Proposed, not built: a soft threshold that a signal below it sometimes passes ([catalogue](../product/module-catalogue.md)).
+- Out of scope: a soft threshold that a signal below it sometimes passes. It is an idea in the [catalogue](../product/module-catalogue.md), not part of this module.
 - Background: [triggers and gates](../learn/triggers-and-gates.md#windows-and-crossings). Source: P. Horowitz and W. Hill, *The Art of Electronics*, 3rd ed., Cambridge University Press, 2015, the chapter on comparators (hysteresis and the window comparator).
 
 ### Logic `loom.logic.logic`

@@ -214,7 +214,10 @@ fn remaps_rulers_are_its_own_range_ends() {
     assert_eq!(rulers[0].range, [-0.5, 0.5]);
     assert_eq!(rulers[1].range, [1.0, 0.0], "crossed ends draw the ruler backwards");
     let input = 0.25;
-    let output = loom_modules::level::remap(input, -0.5, 0.5, 1.0, 0.0);
+    // Out low, 1, plus the input's share of the input range, 0.75, times
+    // the output range's span, which is minus 1.
+    let (share, span) = (0.75, -1.0);
+    let output = 1.0 + share * span;
     assert_eq!(place(&rulers[0], input).0, place(&rulers[1], output).0);
     let (_, handles) = picture(node.descriptor, node.descriptor.face().unwrap().1, &form, node);
     assert!(handles.is_empty());

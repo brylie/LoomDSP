@@ -657,7 +657,7 @@ static REMAP_FACE: FaceSpec = line_face(
 /// values never give NaN; a finite result that overflows holds at the
 /// largest finite value (ADR-0037), and a zero-width input range gives
 /// `out_low`. A non-finite `x` follows IEEE rules.
-pub fn remap(x: f32, in_low: f32, in_high: f32, out_low: f32, out_high: f32) -> f32 {
+pub(crate) fn remap(x: f32, in_low: f32, in_high: f32, out_low: f32, out_high: f32) -> f32 {
     let width = in_high - in_low;
     if !x.is_finite() {
         // IEEE rules: NaN stays NaN, and an infinity times a flat map is NaN.

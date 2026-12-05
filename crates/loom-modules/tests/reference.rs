@@ -1089,8 +1089,9 @@ fn scale() {
 }
 
 /// Reference render for `loom.level.remap`: a sine from minus 1 to 1 onto 2
-/// down to minus 2, a crossed output range that inverts and doubles it,
-/// while the input range's high end moves.
+/// down to minus 2, a crossed output range that inverts it. In high starts
+/// at 0.5 and moves to 1 halfway through, so the render also checks its
+/// smoothing at every block size.
 #[test]
 fn remap() {
     Harness::new(&level::REMAP)
@@ -1102,6 +1103,7 @@ fn remap() {
         .param("out_low", 2.0)
         .param("out_high", -2.0)
         .param("in_high", 0.5)
+        .param_at(0.01, "in_high", 1.0)
         .check(reference!("remap"));
 }
 

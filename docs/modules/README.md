@@ -73,7 +73,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | Module | ID | Description |
 |---|---|---|
 | [Add](loom.math.add.md) | `loom.math.add` | Adds two signals and an offset. |
-| [Compare](loom.logic.compare.md) | `loom.logic.compare` | Makes a gate from two signals: high while A is above, below, equal to, or near B, or one short pulse when A crosses B. Hysteresis keeps a noisy signal from chattering. |
+| [Compare](loom.logic.compare.md) | `loom.logic.compare` | Compares signals A and B: a gate while A is above, below, equal to, or near B, or one short pulse when A crosses B, with hysteresis to stop chatter. |
 | [Constant](loom.math.constant.md) | `loom.math.constant` | Outputs a constant value. Useful for pitch offsets, gates, and testing. |
 | [Convert](loom.math.convert.md) | `loom.math.convert` | Converts between decibels and level, and between pitch and frequency in Hz. |
 | [Divide](loom.math.div.md) | `loom.math.div` | Divides signal A by signal B. Outputs 0 while B is near zero. |

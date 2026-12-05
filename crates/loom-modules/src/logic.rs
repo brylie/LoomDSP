@@ -7,7 +7,7 @@
 use loom_core::signal::{EdgeDetector, GateReader, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
+    ParamRange, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
 };
 
 mod counter;
@@ -192,6 +192,15 @@ impl Module for Divide {
 /// (p1-modules.md, Compare). It is also the narrowest window.
 pub(crate) const EQUAL_BAND: f32 = 1e-5;
 
+/// The control ranges of Compare's `width`: fine, normal, and wide windows
+/// (control-ranges.md). A half-width is in signal units, so the knob is
+/// linear in each.
+const WIDTH_RANGES: &[ParamRange] = &[
+    ParamRange::new(0.0, 0.1),
+    ParamRange::new(0.0, 1.0),
+    ParamRange::new(0.0, 10.0),
+];
+
 /// `loom.logic.compare` (MT-LOGIC-01): a gate, or a pulse, from comparing
 /// two signals.
 pub static COMPARE: ModuleDescriptor = ModuleDescriptor {
@@ -200,7 +209,7 @@ pub static COMPARE: ModuleDescriptor = ModuleDescriptor {
     name: "Compare",
     category: "Logic",
     family: loom_core::Family::LogicAndMath,
-    description: "Makes a gate from two signals: high while A is above, below, equal to, or near B, or one short pulse when A crosses B. Hysteresis keeps a noisy signal from chattering.",
+    description: "Compares signals A and B: a gate while A is above, below, equal to, or near B, or one short pulse when A crosses B, with hysteresis to stop chatter.",
     inputs: &[
         PortSpec {
             name: "a",
@@ -246,7 +255,7 @@ pub static COMPARE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "hysteresis",
             label: "Hysteresis",
-            description: "A dead band: once a test is true, A must go this much further back past its edge to end it.",
+            description: "A dead band against chatter: once a test is true, A must move this far back past its edge to end it, so Rises and Falls give one pulse per crossing.",
             min: 0.0,
             max: 1.0,
             default: 0.0,
@@ -257,12 +266,13 @@ pub static COMPARE: ModuleDescriptor = ModuleDescriptor {
             name: "width",
             label: "Width",
             description: "How far A may be from B and still be inside the window: the half-width, so the window is B plus or minus this.",
-            min: EQUAL_BAND,
+            min: 0.0,
             max: 10.0,
             default: 0.1,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+        .ranges(WIDTH_RANGES, ParamRange::new(0.0, 1.0))
         .shown_when("mode", &[Compare::WINDOW_MODE as u32]),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Compare::new())),

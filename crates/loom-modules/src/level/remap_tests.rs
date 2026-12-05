@@ -79,3 +79,41 @@ fn in_low_sliding_across_in_high_gives_only_finite_output() {
         assert!(out.iter().all(|v| v.is_finite()), "towards {target}");
     }
 }
+
+/// A new value on any of the four ends glides to its target, and an index
+/// that is not an end has no glide and changes nothing.
+#[test]
+fn each_end_glides_and_other_indices_are_ignored() {
+    for index in [Remap::IN_LOW, Remap::IN_HIGH, Remap::OUT_LOW, Remap::OUT_HIGH] {
+        let mut module = Remap::new(48_000.0);
+        assert_eq!(module.param_glide(index), None, "end {index} at rest");
+        module.set_param(index, 0.25);
+        assert!(module.param_glide(index).is_some(), "end {index} gliding");
+        module.reset();
+        assert_eq!(module.param_glide(index), None, "end {index} after a reset");
+    }
+    let mut module = Remap::new(48_000.0);
+    module.set_param(REMAP.params.len(), 5.0);
+    assert_eq!(module.param_glide(REMAP.params.len()), None);
+    let input = [0.0_f32; 4];
+    let mut out = [0.0_f32; 4];
+    run(&mut module, 48_000.0, &[&input], &[true], &mut [&mut out], &[]);
+    assert_eq!(out, [0.5; 4], "the defaults still map 0 to 0.5");
+}
+
+/// A copy takes over the running ends of another Remap, mid-glide
+/// (ADR-0022).
+#[test]
+fn a_copy_takes_over_the_running_ends() {
+    let mut source = Remap::new(48_000.0);
+    source.set_param(Remap::OUT_HIGH, -1.0);
+    let input = [1.0_f32; 64];
+    let mut out = [0.0_f32; 64];
+    run(&mut source, 48_000.0, &[&input], &[true], &mut [&mut out], &[]);
+    let mut copy = Remap::new(48_000.0);
+    assert!(copy.copy_state_from(&source));
+    let (mut a, mut b) = ([0.0_f32; 64], [0.0_f32; 64]);
+    run(&mut source, 48_000.0, &[&input], &[true], &mut [&mut a], &[]);
+    run(&mut copy, 48_000.0, &[&input], &[true], &mut [&mut b], &[]);
+    assert_eq!(a, b);
+}

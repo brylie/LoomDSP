@@ -149,3 +149,22 @@ fn a_mode_past_the_list_is_falls() {
     module.set_param(Compare::MODE, 9.0);
     assert_eq!(module.mode, Compare::LAST_MODE);
 }
+
+/// Each mode constant names the choice the descriptor gives it, so the
+/// code's modes and the list the player picks from cannot drift apart.
+#[test]
+fn the_mode_constants_name_their_choices() {
+    let choices = COMPARE.params[Compare::MODE].options.choices;
+    let constants = [
+        (Compare::ABOVE_MODE, "Above"),
+        (Compare::BELOW_MODE, "Below"),
+        (Compare::EQUAL_MODE, "Equal"),
+        (Compare::WINDOW_MODE, "Window"),
+        (Compare::RISES_MODE, "Rises"),
+        (Compare::LAST_MODE, "Falls"),
+    ];
+    assert_eq!(choices.len(), constants.len());
+    for (mode, name) in constants {
+        assert_eq!(choices[usize::from(mode)], name);
+    }
+}

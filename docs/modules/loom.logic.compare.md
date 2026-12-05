@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-Makes a gate from two signals: high while A is above, below, equal to, or near B, or one short pulse when A crosses B. Hysteresis keeps a noisy signal from chattering.
+Compares signals A and B: a gate while A is above, below, equal to, or near B, or one short pulse when A crosses B, with hysteresis to stop chatter.
 
 | | |
 |---|---|
@@ -29,8 +29,8 @@ Makes a gate from two signals: high while A is above, below, equal to, or near B
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Mode** (`mode`) | Above, Below, Equal, Window, Rises, or Falls | Above | Above, Below, Equal, or Window give a gate while the test is true; Rises and Falls give one short pulse when A crosses B. |
-| **Hysteresis** (`hysteresis`) | 0 to 1 | 0 | A dead band: once a test is true, A must go this much further back past its edge to end it. |
-| **Width** (`width`) | 0.00001 to 10 | 0.1 | How far A may be from B and still be inside the window: the half-width, so the window is B plus or minus this. |
+| **Hysteresis** (`hysteresis`) | 0 to 1 | 0 | A dead band against chatter: once a test is true, A must move this far back past its edge to end it, so Rises and Falls give one pulse per crossing. |
+| **Width** (`width`) | 0 to 10. Control ranges 0 to 0.1, 0 to 1, 0 to 10 (default 0 to 1) | 0.1 | How far A may be from B and still be inside the window: the half-width, so the window is B plus or minus this. |
 
 ## Panel
 
@@ -47,8 +47,8 @@ Makes a gate from two signals: high while A is above, below, equal to, or near B
 Use Compare to turn a changing signal into a gate. Leave B unconnected to compare with 0.
 
 - **Above** and **Below** are high while A is above B, or below it.
-- **Equal** is high while A and B are the same value, within a hair, so a step that a Counter makes and the same value typed into a knob still match.
-- **Window** is high while A is within Width of B: B is the centre, and the window reaches Width to each side.
+- **Equal** is high while A and B are the same value, within 0.00001, so a step that a Counter makes and the same value typed into a knob still match.
+- **Window** is high while A is within Width of B: B is the centre, and the window reaches Width to each side. Width's range switch picks a fine window (0 to 0.1), a normal one (0 to 1), or a wide one (0 to 10).
 - **Rises** gives one short pulse when A crosses above B, and **Falls** one when A crosses below B. Use them to start an envelope at a crossing, not for as long as the signal stays past B.
 
 Hysteresis adds a small dead band, so a noisy signal near the threshold does not flicker the gate on and off. In Rises and Falls it means one pulse for each crossing, however noisy the signal.
