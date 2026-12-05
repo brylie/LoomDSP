@@ -120,10 +120,10 @@ fn decay_at(absorption: &Absorption, length: f64, hz: f64, sample_rate: f64) -> 
     -3.0 * (length + delay) / (sample_rate * gain.log10())
 }
 
-/// The absorption over the grid of rule 11, on line lengths from the
-/// shortest any mode has (Room's 9 ms at size 0, 2.25 ms) to Cloud's longest
-/// pass: the gain is below 1 at every frequency through the
-/// `f32` SVF, the 250 Hz decay is within 1% of `decay`, the 5 kHz decay within
+/// The absorption over the grid of rule 11, on passes from 1.7 ms, below the
+/// shortest any mode has (Plate's 7 ms at size 0, 1.75 ms, which a prime may
+/// round down a little), to Cloud's longest: the gain is below 1 at every
+/// frequency through the `f32` SVF, the 250 Hz decay is within 1% of `decay`, the 5 kHz decay within
 /// 5% of its target where the cutoff is not held, and the cutoff is never
 /// below 1 kHz.
 #[test]
@@ -132,7 +132,7 @@ fn absorption_meets_its_targets_over_the_grid() {
     for sample_rate in [44_100.0, 48_000.0, 96_000.0, 192_000.0] {
         let absorber = Absorber::new(sample_rate);
         let lowest = (core::f64::consts::PI * LOWEST_CUTOFF_HZ / sample_rate).tan();
-        for milliseconds in [2.25, 3.0, 5.0, 20.0, 60.0, 120.0, 191.0] {
+        for milliseconds in [1.7, 1.75, 2.0, 2.25, 3.0, 5.0, 20.0, 60.0, 120.0, 191.0] {
             let length = milliseconds * 1e-3 * sample_rate;
             for decay in [0.1, 0.3, 1.0, 2.8, 10.0, 60.0] {
                 for damping in [0.0, 0.01, 0.1, 0.25, 0.5, 0.75, 1.0] {

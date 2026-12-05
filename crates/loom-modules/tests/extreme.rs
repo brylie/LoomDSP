@@ -35,6 +35,7 @@ const EXCEPTIONS: &[(&str, &str, &str)] = &[
         "A huge gate is a real rising edge, so the envelope really plays.",
     ),
     ("loom.fx.delay", "in", DELAY_HOLDS),
+    ("loom.fx.reverb", "in", REVERB_HOLDS),
     (
         "loom.voice.assign",
         "gate",
@@ -78,6 +79,8 @@ const EXCEPTIONS: &[(&str, &str, &str)] = &[
 
 /// Why the Delay keeps a huge peak: at its turned-up feedback of 100% the loop
 /// holds what it is given (delay-effect.md, rule 14).
+const REVERB_HOLDS: &str = "A huge input is a real peak. The guard holds it to a finite level, the soft limit writes it below 2, and the tail rightly rings past the end of the check at the default 2.8 s decay.";
+
 const DELAY_HOLDS: &str = "A huge input is a real peak. The soft limit writes it below 2, and the loop rightly keeps its echoes past the end of the check: they fall slowly at the default 40% feedback and 375 ms, and hold at 100%.";
 
 /// True for an input that swings a delay time up to nearly a second, which
@@ -225,6 +228,12 @@ const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         inputs: Inputs::Any,
         setting: None,
         reason: DELAY_HOLDS,
+    },
+    AllInputException {
+        module: "loom.fx.reverb",
+        inputs: Inputs::Busy,
+        setting: None,
+        reason: REVERB_HOLDS,
     },
     AllInputException {
         module: "loom.env.envelope",

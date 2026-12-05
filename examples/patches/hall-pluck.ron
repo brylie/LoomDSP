@@ -1,0 +1,47 @@
+// This patch plays on its own. If the transport is stopped, turn on Run.
+// Random walks a little on each beat, and the Pitch Quantiser snaps it to a
+// minor pentatonic scale, so every note fits with the others. Each new note
+// plucks a filtered saw, and the Reverb places the plucks in a hall.
+//
+// The Reverb is in Hall mode with a 3.5 s decay, so each pluck rings on
+// under the next ones. Pre-delay keeps the start of each pluck clear in
+// front of the hall. Try Room for a small, close space, or Plate for a
+// bright shine with no early reflections. Turn Decay down for a dry room,
+// or up for a long wash, and raise Damping for a darker, softer tail.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Hall Pluck",
+        description: "A plucked line in a hall.",
+        tags: ["reverb", "hall", "generative"],
+        license: "CC0-1.0",
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "loom.clock.transport@1", params: {"tempo": 100.0}, position: Some((-600.0, 300.0))),
+        PatchModule(id: 2, kind: "loom.pitch.scale@1", data: {
+            "scales": Pattern(lanes: [
+                Steps(on: [0, 3, 5, 7, 10]),
+            ]),
+        }, position: Some((-600.0, -330.0))),
+        PatchModule(id: 3, kind: "loom.rand.random@1", params: {"high": 0.15, "low": 0.0, "mode": 1.0, "step": 0.4}, position: Some((-180.0, 270.0))),
+        PatchModule(id: 4, kind: "loom.pitch.quantise@1", position: Some((-150.0, -60.0))),
+        PatchModule(id: 5, kind: "loom.env.envelope@1", params: {"attack": 0.002, "curve": 0.45, "decay": 0.18, "mode": 1.0}, position: Some((240.0, -360.0))),
+        PatchModule(id: 6, kind: "loom.osc.saw@1", position: Some((210.0, -30.0))),
+        PatchModule(id: 7, kind: "loom.filter.svf@1", params: {"cutoff": 2200.0, "resonance": 0.25}, position: Some((540.0, -60.0))),
+        PatchModule(id: 8, kind: "loom.level.amp@1", params: {"gain": 0.35}, position: Some((870.0, -240.0))),
+        PatchModule(id: 9, kind: "loom.fx.reverb@1", params: {"mode": 1.0, "decay": 3.5, "predelay": 0.03, "damping": 45.0, "mix": 0.35}, position: Some((1200.0, -240.0))),
+        PatchModule(id: 10, kind: "loom.io.audio-out@1", position: Some((1650.0, 240.0))),
+    ],
+    cables: [
+        PatchCable(from: (1, "beat"), to: (3, "trigger")),
+        PatchCable(from: (1, "jump"), to: (3, "reset")),
+        PatchCable(from: (3, "out"), to: (4, "in")),
+        PatchCable(from: (4, "out"), to: (6, "pitch")),
+        PatchCable(from: (4, "changed"), to: (5, "gate")),
+        PatchCable(from: (6, "out"), to: (7, "in")),
+        PatchCable(from: (7, "lowpass"), to: (8, "in")),
+        PatchCable(from: (5, "out"), to: (8, "level")),
+        PatchCable(from: (8, "out"), to: (9, "in")),
+        PatchCable(from: (9, "out"), to: (10, "in")),
+    ],
+)

@@ -1,0 +1,285 @@
+//! Acceptance tests of the Reverb (`loom.fx.reverb`), through the module API
+//! (`docs/design/reverb.md`, Acceptance criteria). The network's parts have
+//! their own tests in `loom-dsp` (`reverb`), and the module's running state
+//! its unit tests.
+
+use loom_dsp::filter::svf::{Coefficients, Svf};
+use loom_modules::fx::reverb::REVERB;
+use loom_test::{Harness, Render, Signal};
+
+const RATE: f32 = 48_000.0;
+
+/// Room, Hall, and Plate, by number, with their names.
+const MODES: [(f32, &str); 3] = [(0.0, "Room"), (1.0, "Hall"), (2.0, "Plate")];
+
+/// Rule 16's largest wet value for full-scale input, by mode number.
+const LARGEST_WET: [f32; 3] = [118.1, 120.6, 113.1];
+
+/// A one-sample impulse of `size` at frame 0.
+fn impulse(size: f32) -> Signal {
+    Signal::from_fn(move |frame| if frame == 0 { size } else { 0.0 })
+}
+
+/// White noise from `seed` at level `level` at frame `frame`: a hash of the
+/// frame, so any frame can be asked for.
+fn noise_at(seed: u32, level: f32, frame: usize) -> f32 {
+    let mut x = (frame as u32).wrapping_mul(0x9E37_79B9) ^ seed.wrapping_mul(0x85EB_CA6B);
+    x ^= x >> 16;
+    x = x.wrapping_mul(0x7FEB_352D);
+    x ^= x >> 15;
+    ((x as f32 / u32::MAX as f32) * 2.0 - 1.0) * level
+}
+
+/// White noise from `seed` at level `level`.
+fn noise(seed: u32, level: f32) -> Signal {
+    Signal::from_fn(move |frame| noise_at(seed, level, frame))
+}
+
+/// A Reverb in `mode` with only the wet part heard, no pre-delay, and no
+/// modulation, so a decay can be measured.
+fn wet(mode: f32, seconds: f64) -> Harness {
+    Harness::new(&REVERB)
+        .sample_rate(RATE)
+        .seconds(seconds)
+        .param("mode", mode)
+        .param("predelay", 0.0)
+        .param("modulation", 0.0)
+        .param("mix", 1.0)
+}
+
+/// One side of `out`.
+fn side(render: &Render, side: usize) -> &[f32] {
+    render.voice_output("out", 0, side)
+}
+
+/// The root mean square of `signal`.
+fn rms(signal: &[f32]) -> f64 {
+    (signal.iter().map(|&x| f64::from(x).powi(2)).sum::<f64>() / signal.len() as f64).sqrt()
+}
+
+/// `signal` through a fourth-order band-pass at `hz`, two state-variable
+/// sections of damping `damping` each. Damping 1.0 gives about an octave,
+/// and 0.33 about a third of an octave.
+fn band(signal: &[f32], hz: f32, damping: f32) -> Vec<f32> {
+    let coefficients = Coefficients::new(hz, damping, RATE);
+    let mut sections = [Svf::new(), Svf::new()];
+    signal
+        .iter()
+        .map(|&x| sections.iter_mut().fold(x, |x, svf| svf.tick(x, coefficients).band))
+        .collect()
+}
+
+/// The decay time of `signal` in seconds: Schroeder's backward integral of
+/// its energy, with a line fitted by least squares over the stretch from
+/// 5 dB below its start to `deepest` dB, scaled to 60 dB.
+fn decay_time(signal: &[f32], deepest: f64) -> f64 {
+    let mut remaining = 0.0f64;
+    let mut curve: Vec<f64> = signal
+        .iter()
+        .rev()
+        .map(|&x| {
+            remaining += f64::from(x).powi(2);
+            remaining
+        })
+        .collect();
+    curve.reverse();
+    let total = curve[0];
+    let points: Vec<(f64, f64)> = curve
+        .iter()
+        .enumerate()
+        .map(|(n, &energy)| (n as f64 / f64::from(RATE), 10.0 * (energy / total).log10()))
+        .filter(|&(_, db)| (deepest..=-5.0).contains(&db))
+        .collect();
+    let count = points.len() as f64;
+    let (mean_t, mean_db) = points
+        .iter()
+        .fold((0.0, 0.0), |(t, db), &(pt, pdb)| (t + pt / count, db + pdb / count));
+    let (covariance, variance) = points.iter().fold((0.0, 0.0), |(c, v), &(t, db)| {
+        (c + (t - mean_t) * (db - mean_db), v + (t - mean_t).powi(2))
+    });
+    -60.0 / (covariance / variance)
+}
+
+/// The impulse response of `mode` at `decay`, long enough to measure: a
+/// tail of 1.5 times the decay, held to 10 s for the longest.
+fn impulse_response(mode: f32, decay: f32, changes: &[(&str, f32)]) -> Render {
+    let seconds = (1.5 * f64::from(decay)).min(10.0);
+    let mut harness = wet(mode, seconds).param("decay", decay);
+    for &(name, value) in changes {
+        harness = harness.param(name, value);
+    }
+    harness.stereo_input("in", [impulse(1.0), impulse(1.0)]).render()
+}
+
+/// How deep a tail of `decay` can be measured in a render of
+/// [`impulse_response`]: to 35 dB down, or half the fall the render holds,
+/// so the cut-off end of the integral bends the curve by under 0.3 dB.
+fn deepest(decay: f32) -> f64 {
+    let seconds = (1.5 * f64::from(decay)).min(10.0);
+    (-60.0 * seconds / f64::from(decay) / 2.0).max(-35.0)
+}
+
+/// For each mode at decays of 0.5, 2.8, and 20 s, with modulation 0, the
+/// impulse response's energy in the octave at 250 Hz falls 60 dB in the
+/// decay within 10% (rule 11).
+#[test]
+fn the_tail_at_250_hz_falls_in_the_decay() {
+    for (mode, name) in MODES {
+        for decay in [0.5, 2.8, 20.0] {
+            let render = impulse_response(mode, decay, &[]);
+            for side_index in 0..2 {
+                let low = band(side(&render, side_index), 250.0, 1.0);
+                let measured = decay_time(&low, deepest(decay));
+                assert!(
+                    (measured / f64::from(decay) - 1.0).abs() < 0.1,
+                    "{name}, {decay} s, side {side_index}: {measured} s at 250 Hz"
+                );
+            }
+        }
+    }
+}
+
+/// The decay of `mode` at `hz` with `changes` set: a sine at `hz` played
+/// for 1.5 s and faded out over 50 ms, so only the network's modes near `hz`
+/// ring on, then the tail in the third of an octave around `hz`, from 100 ms
+/// after the burst, once the early taps have passed. A tail
+/// excited by an impulse holds every frequency, and in one band the slower
+/// ones beside it outlast the band's own once it has fallen 20 dB.
+fn burst_decay(mode: f32, hz: f32, changes: &[(&str, f32)]) -> f64 {
+    let (playing, fade) = (1.5, 0.05);
+    let end = ((playing + fade) * f64::from(RATE)) as usize;
+    let burst = || {
+        Signal::from_fn(move |frame| {
+            let t = frame as f64 / f64::from(RATE);
+            let level = if t < playing {
+                1.0
+            } else if t < playing + fade {
+                0.5 + 0.5 * (core::f64::consts::PI * (t - playing) / fade).cos()
+            } else {
+                0.0
+            };
+            (0.5 * level * (core::f64::consts::TAU * f64::from(hz) * t).sin()) as f32
+        })
+    };
+    let mut harness = wet(mode, playing + fade + 2.5).param("decay", 2.8);
+    for &(name, value) in changes {
+        harness = harness.param(name, value);
+    }
+    let render = harness.stereo_input("in", [burst(), burst()]).render();
+    let tail = band(side(&render, 0), hz, 0.33);
+    // The early taps play copies of the burst for up to 80 ms after it
+    // stops, and then end: their fall is not the tail's.
+    let late = end + (0.1 * RATE) as usize;
+    decay_time(&tail[late..], -35.0)
+}
+
+/// At damping 100%, size 70%, decay 2.8 s, and modulation 0, measured in
+/// third-octave bands: the decay at 5 kHz is a tenth of the decay at 250 Hz
+/// within 15%, and the decay at 250 Hz is within 10% of 2.8 s (rule 11).
+#[test]
+fn full_damping_makes_highs_fade_ten_times_faster() {
+    let changes = [("damping", 100.0), ("size", 70.0)];
+    for (mode, name) in MODES {
+        let low = burst_decay(mode, 250.0, &changes);
+        let high = burst_decay(mode, 5_000.0, &changes);
+        assert!((low / 2.8 - 1.0).abs() < 0.1, "{name}: {low} s at 250 Hz");
+        assert!(
+            (high / low / 0.1 - 1.0).abs() < 0.15,
+            "{name}: {high} s at 5 kHz against {low} s at 250 Hz"
+        );
+    }
+}
+
+/// Full-scale stereo noise for 60 s at decay 60 s and output +24 dB, in every
+/// mode, with Size held and with Size swept by a 0.5 Hz sine from 0 to 100%:
+/// every output sample is finite and within rule 16's bound for its mode.
+/// After the input stops, the tail falls 60 dB within the decay plus 10%.
+#[test]
+fn the_output_is_bounded_and_the_tail_falls_at_the_longest_decay() {
+    let (playing, falling) = (60.0, 66.0);
+    let stop = (playing * f64::from(RATE)) as usize;
+    let stopping =
+        |seed: u32| Signal::from_fn(move |frame| if frame < stop { noise_at(seed, 1.0, frame) } else { 0.0 });
+    for (mode, name) in MODES {
+        for swept in [false, true] {
+            let mut harness = Harness::new(&REVERB)
+                .sample_rate(RATE)
+                .seconds(playing + falling)
+                .param("mode", mode)
+                .param("decay", 60.0)
+                .param("output", 24.0)
+                .stereo_input("in", [stopping(1), stopping(2)]);
+            if swept {
+                for step in 0..(playing * 100.0) as usize {
+                    let seconds = step as f64 / 100.0;
+                    let size = 50.0 - 50.0 * (core::f64::consts::TAU * 0.5 * seconds).cos();
+                    harness = harness.param_at(seconds, "size", size as f32);
+                }
+            }
+            let render = harness.render();
+            let theta = 0.25 * core::f32::consts::FRAC_PI_2;
+            let bound = 10f32.powf(24.0 / 20.0) * (theta.cos() + LARGEST_WET[mode as usize] * theta.sin());
+            for side_index in 0..2 {
+                let signal = side(&render, side_index);
+                for (frame, &x) in signal.iter().enumerate() {
+                    assert!(
+                        x.is_finite() && x.abs() <= bound,
+                        "{name}, swept {swept}, side {side_index}, frame {frame}: {x} against {bound}"
+                    );
+                }
+                let window = (0.1 * RATE) as usize;
+                let before = rms(&signal[stop - window..stop]);
+                let at = stop + (1.1 * 60.0 * f64::from(RATE)) as usize;
+                let after = rms(&signal[at - window..at]);
+                let fallen = 20.0 * (after / before).log10();
+                assert!(
+                    fallen < -60.0,
+                    "{name}, swept {swept}, side {side_index}: fell {fallen} dB in 66 s"
+                );
+            }
+        }
+    }
+}
+
+/// A mono input at mix 1 gives a stereo output whose two sides correlate
+/// below 0.5, in every mode (rule 5). A mono cable reads on both sides, so
+/// the same noise on both is a mono input.
+#[test]
+fn a_mono_input_spreads_across_both_sides() {
+    for (mode, name) in MODES {
+        let render = Harness::new(&REVERB)
+            .sample_rate(RATE)
+            .seconds(2.0)
+            .param("mode", mode)
+            .param("mix", 1.0)
+            .stereo_input("in", [noise(3, 0.5), noise(3, 0.5)])
+            .render();
+        let start = RATE as usize / 2;
+        let (left, right) = (&side(&render, 0)[start..], &side(&render, 1)[start..]);
+        let dot = |a: &[f32], b: &[f32]| a.iter().zip(b).map(|(&x, &y)| f64::from(x) * f64::from(y)).sum::<f64>();
+        let correlation = dot(left, right) / (dot(left, left) * dot(right, right)).sqrt();
+        assert!(correlation.abs() < 0.5, "{name}: the sides correlate {correlation}");
+    }
+}
+
+/// The mix is equal power: at mix 0.5 the output's power is the mean of the
+/// dry and the wet, within 0.2 dB, because the reverb is uncorrelated with
+/// the sound now (rule 2).
+#[test]
+fn the_mix_is_equal_power() {
+    for (mode, name) in MODES {
+        let power = |mix: f32| {
+            let render = Harness::new(&REVERB)
+                .sample_rate(RATE)
+                .seconds(4.0)
+                .param("mode", mode)
+                .param("mix", mix)
+                .stereo_input("in", [noise(4, 0.3), noise(5, 0.3)])
+                .render();
+            rms(&side(&render, 0)[RATE as usize * 2..]).powi(2)
+        };
+        let (dry, half, wet) = (power(0.0), power(0.5), power(1.0));
+        let db = 10.0 * (half / ((dry + wet) / 2.0)).log10();
+        assert!(db.abs() < 0.2, "{name}: {db} dB from the mean of dry and wet");
+    }
+}

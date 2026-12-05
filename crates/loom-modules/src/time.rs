@@ -139,11 +139,12 @@ pub static ALLPASS: ModuleDescriptor = ModuleDescriptor {
     roles: &[FillsRole::of(&roles::EFFECT)],
 };
 
-/// A logarithmic time knob. It glides in its 0 to 1 position, as the engine's
-/// fill does, and at rest it is the knob's exact value, not one that went through
-/// the position and back (modulation.md, rule 9).
+/// A logarithmic time knob, shared with the Reverb's Decay. It glides in its
+/// 0 to 1 position, as the engine's fill does, and at rest it is the knob's
+/// exact value, not one that went through the position and back
+/// (modulation.md, rule 9).
 #[derive(Clone, Copy)]
-struct TimeKnob {
+pub(crate) struct TimeKnob {
     /// The position, smoothed.
     position: Smoothed,
     /// The knob's exact value.
@@ -153,7 +154,7 @@ struct TimeKnob {
 
 impl TimeKnob {
     /// A knob at rest on its default.
-    fn new(spec: &ParamSpec, sample_rate: f32) -> Self {
+    pub(crate) fn new(spec: &ParamSpec, sample_rate: f32) -> Self {
         Self {
             position: Smoothed::new(spec.normalize(spec.default), sample_rate, spec.options.smooth_seconds),
             seconds: spec.default,
@@ -163,7 +164,7 @@ impl TimeKnob {
 
     /// Advances one sample and returns the time in seconds.
     #[inline]
-    fn tick(&mut self) -> f32 {
+    pub(crate) fn tick(&mut self) -> f32 {
         let position = self.position.tick();
         if position == self.position.target() {
             self.seconds
@@ -173,20 +174,20 @@ impl TimeKnob {
     }
 
     /// Sets the time to glide to.
-    fn set_target(&mut self, seconds: f32) {
+    pub(crate) fn set_target(&mut self, seconds: f32) {
         self.position.set_target(self.mapper.spec().normalize(seconds));
         self.seconds = seconds;
     }
 
     /// The time it is gliding through, or `None` at rest.
-    fn gliding(&self) -> Option<f32> {
+    pub(crate) fn gliding(&self) -> Option<f32> {
         self.position
             .gliding()
             .map(|position| self.mapper.denormalize(position))
     }
 
     /// Jumps to the time it glides to.
-    fn settle(&mut self) {
+    pub(crate) fn settle(&mut self) {
         self.position.reset(self.position.target());
     }
 }

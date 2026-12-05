@@ -172,6 +172,13 @@ impl Fdn {
             + self.inline.iter().map(Allpass::heap_bytes).sum::<usize>()
     }
 
+    /// The longest delay line `line` can read, in samples.
+    #[inline]
+    #[must_use]
+    pub fn longest(&self, line: usize) -> usize {
+        self.lines[line].max_samples()
+    }
+
     /// The sample written last into line `line`.
     #[inline]
     #[must_use]

@@ -9,7 +9,7 @@ One reverb module (`MT-FX-01`) with six characters: a room, a hall, a plate, a c
 - **Background:** [Echoes and reverberation](../learn/echoes-and-reverberation.md).
 - **Prior art:** rooms, halls, plates, and spring tanks, named only to explain an idea. Each mode is designed from the sources under [Sources](#sources).
 - **Issues:** [#1000](https://github.com/brylie/LoomDSP/issues/1000).
-- **Code:** to come: `crates/loom-dsp/src/` (the network, the diffusers, the spring chain), `crates/loom-modules/src/fx/reverb.rs`.
+- **Code:** `crates/loom-dsp/src/reverb.rs` and its folder (the network, the diffusers, the early taps, the prime table), `crates/loom-modules/src/fx/reverb.rs` and its folder (the module, its spoken line, and its preview). The spring chain is to come.
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->

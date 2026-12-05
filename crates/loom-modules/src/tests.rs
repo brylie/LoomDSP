@@ -146,6 +146,7 @@ fn panels_follow_the_spec() {
                 ("loom.fx.delay", "time_note"),
                 ("loom.fx.delay", "change"),
                 ("loom.fx.delay", "interval"),
+                ("loom.fx.reverb", "mode"),
                 ("loom.pitch.scale", "tuning"),
                 ("loom.pitch.scale", "mode"),
                 ("loom.pitch.quantise", "mode"),
@@ -267,12 +268,13 @@ fn parameters_in_hz_and_seconds_are_logarithmic() {
                 assert_eq!(param.options.mapping, ParamMapping::Linear);
                 continue;
             }
-            // Random's glide, Selector's fade, and Gate Shaper's delay start at
-            // 0 (instant), for the same reason.
+            // Random's glide, Selector's fade, Gate Shaper's delay, and
+            // Reverb's pre-delay start at 0 (instant), for the same reason.
             if [
                 ("loom.rand.random", "glide"),
                 ("loom.route.selector", "fade"),
                 ("loom.gate.shaper", "delay"),
+                ("loom.fx.reverb", "predelay"),
             ]
             .contains(&(descriptor.id, param.name))
             {
