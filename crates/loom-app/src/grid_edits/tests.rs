@@ -917,3 +917,26 @@ fn no_shipped_module_binds_a_grid_yet() {
         .collect();
     assert!(with_grids.is_empty(), "{with_grids:?}");
 }
+
+/// Save first tries a waiting pattern once more: with room it is sent and
+/// saved, and with none it is given up and the line says so, so the file
+/// never holds a pattern the engine does not play (panel-widgets.md, Step
+/// grid, A busy engine).
+#[test]
+fn save_tries_a_waiting_pattern_once_more() {
+    for room in [true, false] {
+        let (mut app, module, tape) = sequence_app(4);
+        fill_queue(&mut app);
+        click_gate(&mut app, module, 2, false);
+        assert!(app.session.grid.waiting(), "room {room}");
+        if room {
+            tape.step(64);
+        }
+        let _ = app.save();
+        assert!(!app.session.grid.waiting(), "room {room}");
+        assert_eq!(app.session.edits.click_group(), ClickGroup::Closed, "room {room}");
+        assert_eq!(pattern(&app, module).step(GATE, 2).on, room);
+        assert_eq!(app.alerts.status() == NOT_MADE, !room);
+        assert!(!busy(&app), "room {room}");
+    }
+}

@@ -720,3 +720,32 @@ fn the_pressed_fill_asks_for_a_frame_when_it_changes() {
         "a click's release"
     );
 }
+
+/// A press on a grid selects its tile and never moves it, on a cell that
+/// takes the press and on one that does not. In learn mode a press acts as
+/// usual and arms nothing (panel-widgets.md, Step grid, Pointer).
+#[test]
+fn a_press_selects_the_tile_never_moves_it_and_arms_nothing() {
+    let (scene, views, selected) = (scene(), views(), BTreeSet::new());
+    let learn = crate::input::LearnView::default();
+    for learning in [None, Some(&learn)] {
+        let canvas = CanvasModel::new(&scene, &selected).data(&views).learn(learning);
+        let now = Instant::now();
+        for (lane, takes) in [(GATE, true), (CHORD, false)] {
+            let mut state = state();
+            let at = cell(&canvas, lane, 1, STILL);
+            let mut events = press(&canvas, &mut state, at, now);
+            events.extend(drag(&canvas, &mut state, at + Vector::new(60.0, 60.0), now));
+            events.extend(release(&canvas, &mut state, at + Vector::new(60.0, 60.0), now));
+            let case = format!("lane {lane}, learning {}", learning.is_some());
+            assert!(events.contains(&CanvasEvent::Select(vec![TILE])), "{case}");
+            assert_eq!(events.contains(&pressed(lane, 1, false)), takes, "{case}");
+            assert!(
+                !events
+                    .iter()
+                    .any(|event| matches!(event, CanvasEvent::Move { .. } | CanvasEvent::Learn { .. })),
+                "{case}: {events:?}"
+            );
+        }
+    }
+}
