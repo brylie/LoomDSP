@@ -1138,9 +1138,12 @@ fn a_written_out_panel_is_what_was_shown() {
     let registry = crate::registry(true);
     let mut definition = loom_patch::SubPatch::new("All");
     let mut kinds = std::collections::BTreeSet::new();
-    // The transport and the structure's own modules cannot be inside.
-    let inside =
-        |id: &str| !id.starts_with("loom.struct.") && id != "loom.clock.transport" && id != "loom.io.audio-out";
+    // The patch-wide modules and the structure's own modules cannot be
+    // inside.
+    let inside = |id: &str| {
+        !id.starts_with("loom.struct.")
+            && !matches!(id, "loom.clock.transport" | "loom.pitch.scale" | "loom.io.audio-out")
+    };
     for descriptor in registry.iter().filter(|d| inside(d.id)) {
         let member = u32::try_from(definition.modules.len()).unwrap() + 1;
         let mut items: Vec<ItemRef> = descriptor.params.iter().map(|p| ItemRef::param(p.name)).collect();

@@ -625,7 +625,7 @@ Points the [Library](#library) and [Linked library items](#linked-library-items)
 - **A linked tile looks like any other.** Nothing on the canvas marks a link; the tile menu's Unlink says it. A mark can come with the panel editor if players ask.
 - **A loop is also refused at Save to library and at Insert:** a sub-patch that holds a linked tile of the very file being written would make that file contain itself, and so would inserting, into a library file opened on its own, a link to that file or to a file whose links reach it. A loop met while loading is not refused: the stored copy plays, with a note (rule 5).
 - **Saving over a former library file does not re-link the tile.** An edited copy saved back over the file it came from stays a copy; Insert linked is the one way to link (settled with the maintainer on 2026-11-08).
-- **The Scale and Tuning module is patch-wide** (`loom.pitch.scale`, [scale and tuning](scale-and-tuning.md)): `loom-patch` names its kind beside the Transport's, so a file that holds one is left out of a sub-patch.
+- **The Scale and Tuning module is patch-wide in `loom-patch`** (`SCALE_MODULE`, `loom.pitch.scale`, [scale and tuning](scale-and-tuning.md)), so a file that holds one is left out of a sub-patch made from it, and a sub-patch definition that holds one does not load, as one with a Transport does not.
 - The definition keeps the authors a library item came with, and Save to library writes them. The selected sub-patch's inspector edits that list, and patch info shows [credit for parts](patch-metadata.md#credit-for-parts).
 
 ### Notes from building: slots

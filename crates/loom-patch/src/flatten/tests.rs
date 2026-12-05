@@ -626,6 +626,10 @@ fn every_mistake_is_refused_by_name() {
             r#"in sub-patch "Def": module 2 is a Transport, and a sub-patch cannot hold one"#,
         ),
         (
+            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.pitch.scale@1")]"#, ""),
+            r#"in sub-patch "Def": module 2 is the Scale and Tuning module, and a sub-patch cannot hold one"#,
+        ),
+        (
             wrap(r#"modules: [PatchModule(id: 2, kind: "loom.struct.input@1"), PatchModule(id: 3, kind: "loom.math.mul@1")], modulation: [PatchModulation(source: (2, "out"), target: (3, "gain"), depth: 0.5)]"#, ""),
             r#"in sub-patch "Def": module 2 is a Patch input, and an assignment cannot start at a port"#,
         ),

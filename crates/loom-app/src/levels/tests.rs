@@ -1926,3 +1926,53 @@ fn a_refused_hierarchy_change_returns_what_the_line_says() {
     assert_eq!(app.session.hierarchy, before);
     assert_eq!(app.try_change_hierarchy("do it", |_, _| Ok(())), Ok(()));
 }
+
+/// The Scale and Tuning module is refused inside a sub-patch even when the
+/// patch has none, a paste inside a sub-patch adds the rest without it, and
+/// a second one is refused at the top level (scale-and-tuning.md, One per
+/// patch; sub-patches.md, rule 8).
+#[test]
+fn the_scale_module_is_one_per_patch_and_lives_at_the_top_level() {
+    let mut app = nested_app();
+    let scale = app
+        .modules
+        .iter()
+        .copied()
+        .find(|d| d.id == "loom.pitch.scale")
+        .unwrap();
+    let scales = |app: &App| {
+        app.session
+            .controller
+            .graph()
+            .nodes()
+            .filter(|(_, n)| n.descriptor.role.is_scale())
+            .count()
+    };
+    app.show_level(&voice());
+    app.add_module(scale, Point::new(0.0, 400.0));
+    assert_eq!(app.ui_snapshot().status, super::NO_SCALE_INSIDE);
+    assert_eq!(scales(&app), 0);
+
+    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.osc.sine@1"), PatchModule(id: 2, kind: "loom.pitch.scale@1")], cables: [PatchCable(from: (2, "root"), to: (1, "pitch"))])"#;
+    let before = app.session.controller.graph().nodes().count();
+    app.paste(Point::ORIGIN, loom_ui::ClipboardText::Text(text.to_string()));
+    assert_eq!(
+        app.session.controller.graph().nodes().count(),
+        before + 1,
+        "the sine only"
+    );
+    assert_eq!(scales(&app), 0);
+    assert_eq!(
+        app.ui_snapshot().status,
+        "Pasted Sine. The Scale and Tuning module was left out: a patch has one, at the top level."
+    );
+
+    app.show_level(&ModulePath::root());
+    app.paste(Point::ORIGIN, loom_ui::ClipboardText::Text(text.to_string()));
+    assert_eq!(scales(&app), 0, "a paste never adds one, at the top level either");
+    app.add_module(scale, Point::new(0.0, 600.0));
+    assert_eq!(scales(&app), 1, "the first is added at the top level");
+    app.add_module(scale, Point::new(300.0, 600.0));
+    assert_eq!(app.ui_snapshot().status, super::ONE_SCALE);
+    assert_eq!(scales(&app), 1);
+}

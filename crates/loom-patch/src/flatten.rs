@@ -817,6 +817,9 @@ fn flatten_level(
             if !top && is_transport(ctx.registry, &module.kind) {
                 return Err(PatchError::TransportInSubPatch { module: module.id });
             }
+            if !top && ctx.registry.is_scale_kind(&module.kind) {
+                return Err(PatchError::ScaleInSubPatch { module: module.id });
+            }
             let mut warnings = Vec::new();
             let mut resolved = level
                 .resolve_module(module, ctx.registry, ResolveOptions::FILE, &mut warnings)

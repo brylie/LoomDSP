@@ -441,6 +441,13 @@ impl Registry {
         })
     }
 
+    /// Identifies the Scale and Tuning module by its registered role,
+    /// regardless of the file version (`docs/design/scale-and-tuning.md`).
+    pub fn is_scale_kind(&self, kind: &str) -> bool {
+        let id = kind.split('@').next().unwrap_or(kind);
+        self.get(id).is_some_and(|descriptor| descriptor.role.is_scale())
+    }
+
     /// The modules that declare the role `role_id`, sorted by id, internal
     /// ones left out: what a slot's Swap menu lists.
     pub fn parts_of(&self, role_id: &str) -> Vec<&'static ModuleDescriptor> {

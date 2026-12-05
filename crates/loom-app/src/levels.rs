@@ -16,6 +16,14 @@ use std::collections::BTreeSet;
 /// (sub-patches.md, rule 8).
 pub(crate) const NO_TRANSPORT_INSIDE: &str = "A sub-patch cannot hold the Transport: it lives at the top level";
 
+/// The status bar text when a second Scale and Tuning module is added
+/// (`docs/design/scale-and-tuning.md`, One per patch).
+pub(crate) const ONE_SCALE: &str = "A patch has one Scale and Tuning module.";
+
+/// The status bar text when the Scale and Tuning module is added inside a
+/// sub-patch, even when the patch has none (sub-patches.md, rule 8).
+pub(crate) const NO_SCALE_INSIDE: &str = "The Scale and Tuning module lives at the top level.";
+
 /// The status bar text when a modulation would cross a sub-patch boundary
 /// (sub-patches.md, rule 4).
 pub(crate) const NO_MODULATION_ACROSS: &str =
@@ -464,13 +472,24 @@ impl App {
     }
 
     /// True when a module of `kind` cannot be added at the shown level, with
-    /// the reason: the Transport inside a sub-patch (rule 8).
+    /// the reason: the Transport or the Scale and Tuning module inside a
+    /// sub-patch (rule 8), or a second Scale and Tuning module
+    /// (scale-and-tuning.md, One per patch). The second refusal is here,
+    /// not in the controller, because a file with two still loads.
     pub(crate) fn refuses_kind(&self, kind: &str) -> Option<String> {
         if let Some(why) = self.session.hierarchy.level_refusal(&self.session.level) {
             return Some(why);
         }
-        (!self.session.level.is_root() && self.session.controller.registry().is_transport_kind(kind))
-            .then(|| NO_TRANSPORT_INSIDE.to_string())
+        let controller = &self.session.controller;
+        let root = self.session.level.is_root();
+        if controller.registry().is_scale_kind(kind) {
+            return if !root {
+                Some(NO_SCALE_INSIDE.to_string())
+            } else {
+                controller.scale_module().map(|_| ONE_SCALE.to_string())
+            };
+        }
+        (!root && controller.registry().is_transport_kind(kind)).then(|| NO_TRANSPORT_INSIDE.to_string())
     }
 
     /// Inside a sub-patch, a Patch input or output from the browser is a

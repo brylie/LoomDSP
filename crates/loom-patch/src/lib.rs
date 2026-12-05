@@ -474,6 +474,13 @@ pub enum PatchError {
         /// The module's ID in the definition.
         module: u32,
     },
+    /// The Scale and Tuning module inside a sub-patch definition. A patch has
+    /// one, at the top level (`docs/design/sub-patches.md`, rule 8).
+    #[error("module {module} is the Scale and Tuning module, and a sub-patch cannot hold one")]
+    ScaleInSubPatch {
+        /// The module's ID in the definition.
+        module: u32,
+    },
     /// A modulation assignment whose source is a Patch input's `out`.
     /// Collapsing never makes one; expose the parameter instead.
     #[error("module {module} is a Patch input, and an assignment cannot start at a port")]

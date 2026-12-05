@@ -3,7 +3,7 @@
 How a patch holds one tuning and a set of scales, how pitch modules follow them without cables, and how the patch changes key by itself.
 
 - **Kind:** living specification.
-- **Status:** Agreed, M3 (2026-11-01). The choices marked "Settled" were made with the maintainer. Built: the tunings and scales (`loom-theory`), the Scale and Tuning module with its built-in tunings, and the follow edge. Not built yet: the keys grid, Scala import, and the one-per-patch refusals.
+- **Status:** Agreed, M3 (2026-11-01). The choices marked "Settled" were made with the maintainer. Built: the tunings and scales (`loom-theory`), the Scale and Tuning module with its built-in tunings, the follow edge, and the one-per-patch refusals. Not built yet: the keys grid and Scala import.
 - **Decision behind it:** [ADR-0033](../adr/0033-one-scale-and-tuning-per-patch.md) (one scale and tuning per patch). Settles OQ-22.
 - **Use case and requirements:** FR-LIB-29, FR-SIG-05, FR-LIB-19. Trait TR-08 (scale awareness).
 - **Builds on:** [Module data](module-data.md) (the scales are a pattern slot), [Panel widgets: step grid](panel-widgets.md#step-grid) (the keys layout), [Clock and transport](clock.md) (the same pattern of patch-wide state).
@@ -46,7 +46,7 @@ How a patch holds one tuning and a set of scales, how pitch modules follow them 
 |---|---|
 | Inputs | `next` (trigger, default 0), `select` (default 0), `reset` (trigger, default 0) |
 | Outputs | `root` (pitch of the active root in octave 0), `changed` (trigger when the active scale changes), `scale` (the active scale as a whole number, 0 for the first, up to 7) |
-| Parameters | `tuning`: a choice of the built-in tunings, named "5 equal" to "53 equal", "Just 5-limit", and "Just 7-limit" (default "12 equal"), and "Imported" (shown only when one is). `mode`: 0 Step (default), 1 Select. `scales`: whole number 1 to 8, default 1. `root1` to `root8`: whole number 0 to 63, default 0, clamped to the tuning's classes. `tuning`, `scales`, and the roots change the patch's tables, so an edit recompiles, and modulation and MIDI cannot target them |
+| Parameters | `tuning`: a choice of the built-in tunings, named "5 equal" to "53 equal", "Just 5-limit", and "Just 7-limit" (default "12 equal"), and "Imported", which reads "Imported (none)" until a tuning is imported, so the list keeps its length. `mode`: 0 Step (default), 1 Select. `scales`: whole number 1 to 8, default 1. `root1` to `root8`: whole number 0 to 63, default 0, clamped to the tuning's classes. `tuning`, `scales`, and the roots change the patch's tables, so an edit recompiles, and modulation and MIDI cannot target them |
 | Data | `scales`: a pattern slot of 8 gate lanes, one cell per pitch class; every cell of every lane starts on. `tuning`: the imported tuning, when there is one |
 | Panel | A select list for `tuning`; a step grid in the keys layout showing the active scale, with its root marked; a select list for `mode`; a knob for `scales`; a readout of the active scale, from 1 (the display value `active`). The [larger view](panel-widgets.md#larger-view) shows every stored scale as a row. |
 
@@ -59,7 +59,7 @@ How a patch holds one tuning and a set of scales, how pitch modules follow them 
 - The module runs as one voice: it reads voice 0 of each input, and a bundle on `next` gives one active scale.
 - **A change applies on the trigger's sample.** *Why:* the patch chooses the moment. A bar trigger from the Transport changes key on the bar; a Chance in front makes it "sometimes".
 - Changing the tuning or editing a scale is an edit, applied at a buffer boundary and covered by undo, like any module data. A data edit to the scales reaches the engine's tables in the same buffer as the slot itself.
-- **One per patch, at the top level.** Adding a second is refused: `A patch has one Scale and Tuning module.` Adding one inside a sub-patch is refused, even when the patch has none: `The Scale and Tuning module lives at the top level.` A paste leaves it out when the patch already has one, or when pasting inside a sub-patch; the rest of the paste goes ahead. At the top level, its cables connect to the patch's own Scale and Tuning module, and the copied tuning and scales are ignored, as a paste does with the Transport ([clipboard](clipboard.md), rule 6). Inside a sub-patch, its cables are dropped, since a cable cannot reach the top level ([sub-patches, rule 4](sub-patches.md#rules)), and the status bar says so. Collapse leaves it outside, and inserting a file drops it ([sub-patches, rule 8](sub-patches.md#rules)). *Why:* "patch-wide" must mean one answer.
+- **One per patch, at the top level.** Adding a second is refused: `A patch has one Scale and Tuning module.` Adding one inside a sub-patch is refused, even when the patch has none: `The Scale and Tuning module lives at the top level.` A file with one inside a sub-patch definition does not load, as one with a Transport there does not. A paste never adds one, as it never adds the Transport ([clipboard](clipboard.md), rule 6): copy and duplicate leave it out, and pasted text that holds one leaves it out with its cables, the rest of the paste goes ahead, and the status bar says so: `The Scale and Tuning module was left out: a patch has one, at the top level.` The same applies inside a sub-patch ([sub-patches, rule 8](sub-patches.md#rules)). Collapse leaves it outside, and inserting a file drops it and turns its cables into ports. *Why:* "patch-wide" must mean one answer. The second refusal is made where a module is added, not when a patch loads, so a file with two still loads (below).
 
 ## Following the scale
 
@@ -85,8 +85,8 @@ How a patch holds one tuning and a set of scales, how pitch modules follow them 
 - [ ] A Scala file imports, saves in the patch, and reloads without the file; a broken file is refused with its line number (tests).
 - [x] A `next` trigger switches the scale, and a quantiser later in the patch uses the new scale on the same sample, at block sizes 1, 77, and 512 (engine test: `a_key_change_reaches_the_quantiser_on_the_trigger_sample` in `crates/loom-modules/tests/quantise.rs`).
 - [x] A quantiser placed before the Scale module in the module list still switches on the same sample (the same test, with the quantiser's ID first: the follow edge orders them).
-- [ ] A second Scale and Tuning module is refused (test).
-- [ ] Adding a Scale and Tuning module inside a sub-patch is refused, even when the patch has none; pasting a group that holds one inside a sub-patch adds the rest without it (tests).
+- [x] A second Scale and Tuning module is refused (test: `the_scale_module_is_one_per_patch_and_lives_at_the_top_level` in `crates/loom-app/src/levels/tests.rs`).
+- [x] Adding a Scale and Tuning module inside a sub-patch is refused, even when the patch has none; pasting a group that holds one inside a sub-patch adds the rest without it (tests). Same test; a file with one inside a sub-patch definition is refused (`crates/loom-patch/src/flatten/tests.rs`).
 - [x] A patch without the module quantises to 12 equal divisions, chromatic (test: `with_no_scale_module_the_quantiser_is_chromatic_in_12_equal`).
 - [x] A module set to Own ignores a patch key change, but follows a patch tuning change (test: `own_ignores_the_key_but_follows_the_tuning`).
 - [x] Switching scales does not allocate on the audio thread, with a follower and two pitch quantisers reading it (`no_alloc` test: `switching_scales_never_allocates` in `crates/loom-modules/tests/no_alloc.rs`).
