@@ -1,5 +1,5 @@
 //! The Pitch Quantiser in a patch: it follows the Scale and Tuning module on
-//! the trigger's sample, falls back to 12 equal chromatic with none, keeps
+//! the trigger's sample, in both modes, falls back to 12 equal chromatic with none, keeps
 //! its own scale over the patch tuning, reads its own scale through the
 //! controller's data path, and runs one copy per voice
 //! (`docs/design/p2-modules.md`, Pitch quantiser; `docs/design/scale-and-tuning.md`).
@@ -64,8 +64,8 @@ fn lanes(on: &[&[usize]]) -> SlotData {
 }
 
 /// A Scale and Tuning module switching between C major and C minor on each
-/// bar.
-fn major_and_minor(parts: &mut EngineParts) -> ModuleId {
+/// bar. Gives the Scale module and the bar trigger.
+fn major_and_minor(parts: &mut EngineParts) -> (ModuleId, ModuleId) {
     let c = &mut parts.controller;
     let scale = c.add_module("loom.pitch.scale").unwrap();
     let bar = c.add_module("loom.phase.trigger").unwrap();
@@ -73,7 +73,7 @@ fn major_and_minor(parts: &mut EngineParts) -> ModuleId {
     c.set_data(scale, SCALE.data_index("scales").unwrap(), lanes(&[&MAJOR, &MINOR]))
         .unwrap();
     c.connect_named(bar, "trigger", scale, "next").unwrap();
-    scale
+    (scale, bar)
 }
 
 /// A constant at `cents` into a quantiser.
@@ -87,14 +87,20 @@ fn fed(parts: &mut EngineParts, quantiser: ModuleId, cents: f64) {
 /// Renders a patch with the key changing on each bar and a quantiser
 /// holding 390 cents, sending the Scale module's `scale` output, or the
 /// quantiser's `out`, to the audio output. `quantiser_first` gives the
-/// quantiser the lower ID.
-fn key_changes(block: usize, quantiser_first: bool, from_scale: bool) -> Vec<f32> {
+/// quantiser the lower ID. With `on_trigger`, the quantiser is in On trigger
+/// mode and the bar trigger that switches the key also reaches its
+/// `trigger`.
+fn key_changes(block: usize, quantiser_first: bool, on_trigger: bool, from_scale: bool) -> Vec<f32> {
     let mut parts = engine();
     let early = quantiser_first.then(|| parts.controller.add_module("loom.pitch.quantise").unwrap());
-    let scale = major_and_minor(&mut parts);
+    let (scale, bar) = major_and_minor(&mut parts);
     let quantiser = early.unwrap_or_else(|| parts.controller.add_module("loom.pitch.quantise").unwrap());
     fed(&mut parts, quantiser, 390.0);
     let c = &mut parts.controller;
+    if on_trigger {
+        c.set_param_named(quantiser, "mode", 1.0).unwrap();
+        c.connect_named(bar, "trigger", quantiser, "trigger").unwrap();
+    }
     let out = c.add_module("loom.io.audio-out").unwrap();
     if from_scale {
         c.connect_named(scale, "scale", out, "in").unwrap();
@@ -117,10 +123,36 @@ fn key_changes(block: usize, quantiser_first: bool, from_scale: bool) -> Vec<f32
 #[test]
 fn a_key_change_reaches_the_quantiser_on_the_trigger_sample() {
     for quantiser_first in [true, false] {
-        let scale = key_changes(1, quantiser_first, true);
+        let scale = key_changes(1, quantiser_first, false, true);
         assert!(scale.contains(&0.0) && scale.contains(&1.0), "{scale:?}");
         for block in [1, 77, 512] {
-            let snapped = key_changes(block, quantiser_first, false);
+            let snapped = key_changes(block, quantiser_first, false, false);
+            for frame in SETTLED..snapped.len() {
+                let expected = if scale[frame] == 0.0 { note12(4) } else { note12(3) };
+                assert_eq!(
+                    snapped[frame], expected,
+                    "frame {frame}, block {block}, quantiser first: {quantiser_first}"
+                );
+            }
+        }
+    }
+}
+
+/// In On trigger mode, an edge on the sample the key changes uses the new
+/// scale (scale-and-tuning.md, a module that reads the scale at moments of
+/// its own), at block sizes 1, 77, and 512, whichever module has the lower
+/// ID. The bar trigger feeds both the Scale module's `next` and the
+/// quantiser's `trigger`, so each edge takes E or Eb as the new key says and
+/// holds it to the next. The check starts once the output's cable has faded
+/// in, and covers at least two more key changes.
+#[test]
+fn an_edge_on_the_key_change_sample_uses_the_new_scale() {
+    for quantiser_first in [true, false] {
+        let scale = key_changes(1, quantiser_first, true, true);
+        let changes = (SETTLED..scale.len()).filter(|&i| scale[i] != scale[i - 1]).count();
+        assert!(changes >= 2, "{changes}");
+        for block in [1, 77, 512] {
+            let snapped = key_changes(block, quantiser_first, true, false);
             for frame in SETTLED..snapped.len() {
                 let expected = if scale[frame] == 0.0 { note12(4) } else { note12(3) };
                 assert_eq!(
@@ -136,7 +168,7 @@ fn a_key_change_reaches_the_quantiser_on_the_trigger_sample() {
 /// optional Scale and Tuning module, and gives its output.
 fn snapped(cents: f64, with_scale: bool, setup: impl FnOnce(&mut EngineParts, ModuleId, Option<ModuleId>)) -> Vec<f32> {
     let mut parts = engine();
-    let scale = with_scale.then(|| major_and_minor(&mut parts));
+    let scale = with_scale.then(|| major_and_minor(&mut parts).0);
     let quantiser = parts.controller.add_module("loom.pitch.quantise").unwrap();
     fed(&mut parts, quantiser, cents);
     let out = parts.controller.add_module("loom.io.audio-out").unwrap();
@@ -161,7 +193,7 @@ fn with_no_scale_module_the_quantiser_is_chromatic_in_12_equal() {
 #[test]
 fn own_ignores_the_key_but_follows_the_tuning() {
     let mut parts = engine();
-    let scale = major_and_minor(&mut parts);
+    let (scale, _) = major_and_minor(&mut parts);
     let quantiser = parts.controller.add_module("loom.pitch.quantise").unwrap();
     fed(&mut parts, quantiser, 390.0);
     let c = &mut parts.controller;
@@ -208,29 +240,39 @@ fn an_all_off_own_lane_set_through_the_controller_passes_the_input() {
     );
 }
 
-/// Renders voice `voice` of a quantiser in On trigger mode whose `trigger`
-/// is a two-voice bundle: voice 1 fires on each bar, and voice 2, held high
-/// from the start, never fires. Its input, a 1 Hz LFO, is one
-/// voice, so every copy reads it.
-fn per_voice(voice: usize, block: usize) -> Vec<f32> {
+/// Renders voice `voice` of a quantiser whose `in` is a two-voice bundle:
+/// a 1 Hz LFO on voice 1, and the same LFO 120 cents higher on voice 2. In
+/// On trigger mode (`on_trigger`), its `trigger` is a two-voice bundle too:
+/// voice 1 fires on each bar, and voice 2, held high from the start, never
+/// fires. In Continuous mode the LFO is replaced by 40 cents, so voice 1
+/// sits at 40 cents and voice 2 at 160.
+fn per_voice(voice: usize, block: usize, on_trigger: bool) -> Vec<f32> {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let bar = c.add_module("loom.phase.trigger").unwrap();
-    let lfo = c.add_module("loom.mod.lfo").unwrap();
-    let gates = c.add_module("test.voices").unwrap();
-    c.set_param_named(gates, "voices", 2.0).unwrap();
-    c.set_param_named(gates, "value", 0.0).unwrap();
-    c.connect_named(bar, "trigger", gates, "in").unwrap();
-    // Series lifts voice 2 by 1, so it is high from the start and never
-    // rises again; voice 1 keeps the bar triggers.
-    let spread = c.add_module("loom.voice.spread").unwrap();
-    c.set_param_named(spread, "mode", 1.0).unwrap();
-    c.set_param_named(spread, "amount", 1.0).unwrap();
-    c.connect_named(gates, "out", spread, "in").unwrap();
+    let pitches = c.add_module("test.voices").unwrap();
+    c.set_param_named(pitches, "voices", 2.0).unwrap();
     let quantiser = c.add_module("loom.pitch.quantise").unwrap();
-    c.set_param_named(quantiser, "mode", 1.0).unwrap();
-    c.connect_named(lfo, "out", quantiser, "in").unwrap();
-    c.connect_named(spread, "out", quantiser, "trigger").unwrap();
+    c.connect_named(pitches, "out", quantiser, "in").unwrap();
+    if on_trigger {
+        c.set_param_named(pitches, "value", 0.0).unwrap();
+        let lfo = c.add_module("loom.mod.lfo").unwrap();
+        c.connect_named(lfo, "out", pitches, "in").unwrap();
+        let bar = c.add_module("loom.phase.trigger").unwrap();
+        let gates = c.add_module("test.voices").unwrap();
+        c.set_param_named(gates, "voices", 2.0).unwrap();
+        c.set_param_named(gates, "value", 0.0).unwrap();
+        c.connect_named(bar, "trigger", gates, "in").unwrap();
+        // Series lifts voice 2 by 1, so it is high from the start and never
+        // rises again; voice 1 keeps the bar triggers.
+        let spread = c.add_module("loom.voice.spread").unwrap();
+        c.set_param_named(spread, "mode", 1.0).unwrap();
+        c.set_param_named(spread, "amount", 1.0).unwrap();
+        c.connect_named(gates, "out", spread, "in").unwrap();
+        c.set_param_named(quantiser, "mode", 1.0).unwrap();
+        c.connect_named(spread, "out", quantiser, "trigger").unwrap();
+    } else {
+        c.set_param_named(pitches, "value", pitch(40.0)).unwrap();
+    }
     let split = c.add_module("loom.voice.split").unwrap();
     c.set_param_named(split, "first", (voice + 1) as f32).unwrap();
     c.connect_named(quantiser, "out", split, "in").unwrap();
@@ -240,25 +282,37 @@ fn per_voice(voice: usize, block: usize) -> Vec<f32> {
     render(&mut parts, 1_200, block, &[]).0
 }
 
-/// A bundle on `trigger` runs one copy per voice (polyphony, rules 4 and
-/// 7): each voice holds the input on its own edges, at block sizes 1, 77,
-/// and 512. Voice 1 moves only on bar triggers, about 333 frames apart;
-/// voice 2 has no edge and holds its first frame's note throughout.
+/// A bundle on `in` and on `trigger` runs one copy per voice (polyphony,
+/// rules 4 and 7), at block sizes 1, 77, and 512. Each voice reads its own
+/// `in`: in Continuous mode, 40 cents gives C on voice 1 and 160 cents gives
+/// D on voice 2, where one shared instance would give one note. Each voice
+/// holds on its own edges: in On trigger mode, voice 1 moves only on bar
+/// triggers, about 333 frames apart, and voice 2 has no edge and holds its
+/// first frame's note throughout.
 #[test]
 fn each_voice_holds_on_its_own_edges() {
-    let first = per_voice(0, 1);
-    let second = per_voice(1, 1);
-    for block in [77, 512] {
-        assert_eq!(per_voice(0, block), first, "voice 1, block {block}");
-        assert_eq!(per_voice(1, block), second, "voice 2, block {block}");
+    for block in [1, 77, 512] {
+        let c = per_voice(0, block, false);
+        let d = per_voice(1, block, false);
+        assert!(c[SETTLED..].iter().all(|&x| x == note12(0)), "voice 1, block {block}");
+        assert!(d[SETTLED..].iter().all(|&x| x == note12(2)), "voice 2, block {block}");
     }
+    let first = per_voice(0, 1, true);
+    let second = per_voice(1, 1, true);
+    for block in [77, 512] {
+        assert_eq!(per_voice(0, block, true), first, "voice 1, block {block}");
+        assert_eq!(per_voice(1, block, true), second, "voice 2, block {block}");
+    }
+    // The output's cable fades in over the first frames.
+    let second = &second[SETTLED..];
     assert!(second.iter().all(|&x| x == second[0]), "{second:?}");
+    let first = &first[SETTLED..];
     let moves: Vec<usize> = (1..first.len()).filter(|&i| first[i] != first[i - 1]).collect();
     assert!(moves.len() >= 2, "{moves:?}");
     assert!(moves.windows(2).all(|pair| pair[1] - pair[0] >= 300), "{moves:?}");
     assert!(first.iter().any(|&x| x != second[0]));
     let tuning = Tuning::EQUAL_12;
-    for x in first.iter().chain(&second) {
+    for x in first.iter().chain(second) {
         let cents = f64::from(*x) * 12_000.0;
         let class = (cents / 100.0).round();
         assert_eq!(

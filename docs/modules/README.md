@@ -65,7 +65,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | Module | ID | Description |
 |---|---|---|
 | [Pitch Constant](loom.pitch.constant.md) | `loom.pitch.constant` | Outputs a fixed pitch, set in semitones from middle C. |
-| [Pitch Quantiser](loom.pitch.quantise.md) | `loom.pitch.quantise` | Snaps a pitch to the nearest note of a scale: the patch scale, or its own. It holds a note until the input is clearly nearer another, and gives a pulse when the note changes. |
+| [Pitch Quantiser](loom.pitch.quantise.md) | `loom.pitch.quantise` | Snaps a pitch to the nearest note of a scale, and pulses when the note changes. |
 | [Scale and Tuning](loom.pitch.scale.md) | `loom.pitch.scale` | Holds the patch's tuning and up to eight scales, and switches the active scale on a trigger. Pitch modules that follow the patch scale use the new scale on the same sample. |
 
 ## Logic and math

@@ -112,6 +112,32 @@ fn neighbours_wrap_and_keep_their_own_gaps() {
     assert!((f.cents(&just) - e.cents(&just) - 111.73).abs() < 0.01);
 }
 
+/// A period other than the octave: 13 equal steps of the 3/1 tritave,
+/// about 1901.96 cents. Every class round-trips through an `f32` pitch, a
+/// pitch just under the period finds class 0 of the next period, one just
+/// under 0 finds class 12 of the period below, and the neighbours wrap.
+#[test]
+fn a_tritave_tuning_snaps_and_wraps_by_its_own_period() {
+    let tritave = Tuning::equal(13, crate::tuning::cents(3.0)).unwrap();
+    let period = tritave.period_cents();
+    assert!((period - 1901.955).abs() < 0.001, "{period}");
+    for octave in -3..=3 {
+        for class in 0..13 {
+            let cents = cents_of_pitch(tritave.pitch_of(class, octave));
+            assert_eq!(
+                nearest(&tritave, Scale::CHROMATIC, cents),
+                Some(note(class, octave)),
+                "class {class} octave {octave}"
+            );
+        }
+    }
+    assert_eq!(nearest(&tritave, Scale::CHROMATIC, period - 1.0), Some(note(0, 1)));
+    assert_eq!(nearest(&tritave, Scale::CHROMATIC, -1.0), Some(note(0, 0)));
+    assert_eq!(nearest(&tritave, Scale::CHROMATIC, -100.0), Some(note(12, -1)));
+    assert_eq!(below(&tritave, Scale::CHROMATIC, note(0, 0)), Some(note(12, -1)));
+    assert_eq!(above(&tritave, Scale::CHROMATIC, note(12, 0)), Some(note(0, 1)));
+}
+
 /// A scale with no class of the tuning in has no note: neither an empty one
 /// nor one whose only cells lie past the tuning's last class.
 #[test]

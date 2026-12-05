@@ -1,8 +1,8 @@
 # loom-theory
 
-Music theory from [LoomDSP](https://github.com/brylie/LoomDSP): tunings and scales. There are no ports, no graph, and no real-time host, and the crate has no dependencies. Not published yet, and the API can change until it is.
+Music theory from [LoomDSP](https://github.com/brylie/LoomDSP): tunings, scales, and snapping a pitch to a scale. There are no ports, no graph, and no real-time host, and the crate has no dependencies. Not published yet, and the API can change until it is.
 
-A `Tuning` divides a period, usually the octave, into up to 64 pitch classes, each an offset in cents. A `Scale` is a root and the set of classes that are in. Both are plain `Copy` values of fixed size, so a host builds them on its control thread and reads them on its audio thread without allocating.
+A `Tuning` divides a period, usually the octave, into up to 64 pitch classes, each an offset in cents. A `Scale` is a root and the set of classes that are in. `snap::nearest` finds the note of a scale nearest a pitch, the lower one on a tie, and `snap::below` and `snap::above` give a note's neighbours in the scale. Both are plain `Copy` values of fixed size, so a host builds them on its control thread and reads them on its audio thread without allocating.
 
 Pitch uses LoomDSP's units: 0.1 per octave of 1,200 cents, and class 0 of octave 0 at pitch 0.0, which is middle C in a 12-note tuning.
 
@@ -22,4 +22,9 @@ assert!((tuning.pitch_of(class, octave) - 700.0 / 12_000.0).abs() < 1e-7);
 // The same scale in 19 equal divisions has the classes the bits name.
 let nineteen = Tuning::equal(19, 1_200.0).unwrap();
 assert_eq!(nineteen.count(), 19);
+
+// 390 cents snaps to E, the nearest note of C major.
+use loom_theory::snap::{self, Note};
+let e = snap::nearest(&tuning, major, 390.0).unwrap();
+assert_eq!(e, Note { class: 4, octave: 0 });
 ```

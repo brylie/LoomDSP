@@ -1,14 +1,15 @@
 // This patch plays on its own. If the transport is stopped, turn on Run.
 // Random walks a little on each beat and glides to its new value. The Pitch
 // Quantiser snaps the glide to the patch scale, so notes fall where the
-// glide crosses into a new note, not on the beat. Each new note fires
+// input crosses into a new note, not on the beat. Each new note fires
 // Changed, which plays the AD envelope.
 //
 // The Scale and Tuning module holds two scales: C major, then C minor. The
 // bar trigger steps between them, so every other bar the third, sixth, and
 // seventh drop. The Transport's Playing gate goes to Reset, so bar 1 is
 // always C major. Jump restarts the walk from its seed.
-// Try Step and Glide on Random, and On trigger mode on the quantiser.
+// Try Step and Glide on Random, and On trigger mode on the quantiser (cable
+// Transport Beat to Trigger first).
 Patch(
     version: 1,
     metadata: Metadata(

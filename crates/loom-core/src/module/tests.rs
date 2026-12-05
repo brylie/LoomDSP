@@ -235,19 +235,3 @@ fn run_with_context_refuses_a_buffer_of_another_length() {
     let ctx = ProcessContext::new(48_000.0, 5, &midi);
     report(|module, outputs| testing::run_with_context(module, &ctx, &[], &[], outputs));
 }
-
-/// A slot never set and a slot holding `Empty` are at their default; a slot
-/// holding a pattern, even one with no lanes, is not, and lends that pattern.
-#[test]
-fn data_is_default_tells_an_empty_slot_from_an_empty_pattern() {
-    let data = [
-        crate::SlotData::Empty,
-        crate::SlotData::Pattern(std::sync::Arc::new(crate::Pattern::empty())),
-    ];
-    // SAFETY: no ports, so no buffers to outlive `io`.
-    let io = unsafe { PortIo::new(&[], &[], &[], &[], &[], 0, 0, 1) }.with_data(&data);
-    assert!(io.data_is_default(0));
-    assert!(!io.data_is_default(1));
-    assert!(io.data_is_default(2), "a slot past the module's data is never set");
-    assert!(io.pattern(1).lanes().is_empty());
-}

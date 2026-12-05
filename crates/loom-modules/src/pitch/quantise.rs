@@ -28,7 +28,7 @@ pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
     name: "Pitch Quantiser",
     category: "Pitch",
     family: loom_core::Family::NotesAndPitch,
-    description: "Snaps a pitch to the nearest note of a scale: the patch scale, or its own. It holds a note until the input is clearly nearer another, and gives a pulse when the note changes.",
+    description: "Snaps a pitch to the nearest note of a scale, and pulses when the note changes.",
     inputs: &[
         PortSpec {
             name: "in",
@@ -43,7 +43,7 @@ pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
             name: "trigger",
             label: "Trigger",
             signal: SignalType::Gate,
-            description: "In On trigger mode, each rising edge snaps the input and holds it.",
+            description: "Used in On trigger mode only: each rising edge snaps the input and holds the note until the next edge.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::Downmix,
@@ -54,7 +54,7 @@ pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
             name: "out",
             label: "Out",
             signal: SignalType::Pitch,
-            description: "The snapped pitch, a note of the scale. With no note in the scale, the input as it is.",
+            description: "The snapped note, held until the input is clearly nearer another, or the input unchanged when the scale has no notes.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::PerChannel,
@@ -73,7 +73,7 @@ pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "mode",
             label: "Mode",
-            description: "Continuous: the output follows the input. On trigger: the input is snapped and held on each trigger.",
+            description: "Continuous: the output follows the input, snapped. On trigger: the output holds a note and changes only on a trigger.",
             min: 0.0,
             max: 1.0,
             default: 0.0,
@@ -85,7 +85,7 @@ pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "scale",
             label: "Scale",
-            description: "Patch follows the patch's active scale. Own uses this module's own scale, over the patch tuning.",
+            description: "Patch: the notes follow the patch's scale. Own: this module's own notes, over the patch tuning, with every note on until you edit them.",
             min: 0.0,
             max: 1.0,
             default: 0.0,
@@ -96,17 +96,6 @@ pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
         .shapes_graph()
         .patch_scale()
         .choices(&["Patch", "Own"]),
-        ParamSpec {
-            name: "root",
-            label: "Root",
-            description: "Where the module's own scale starts counting, as a step of the tuning. It does not move the notes.",
-            min: 0.0,
-            max: (CLASSES - 1) as f32,
-            default: 0.0,
-            unit: "",
-            options: ParamOptions::DEFAULT,
-        }
-        .integer(),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Quantiser::new())),
     panel: Panel::new(6, 4, &[Widget::select(0, 0, "mode"), Widget::select(0, 2, "scale")]),
@@ -129,7 +118,6 @@ pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
 /// Parameter indices.
 const MODE: usize = QUANTISE.param_index("mode").unwrap();
 const SCALE: usize = QUANTISE.param_index("scale").unwrap();
-const ROOT: usize = QUANTISE.param_index("root").unwrap();
 
 /// The `scale` data slot.
 const SCALE_DATA: usize = QUANTISE.data_index("scale").unwrap();
@@ -170,8 +158,6 @@ struct Quantiser {
     on_trigger: bool,
     /// Own scale, rather than the patch's.
     own: bool,
-    /// The own scale's root.
-    root: u8,
     trigger_in: EdgeDetector,
     /// The note held, if any.
     note: Option<Note>,
@@ -194,7 +180,6 @@ impl Quantiser {
         Self {
             on_trigger: false,
             own: false,
-            root: 0,
             trigger_in: EdgeDetector::new(),
             note: None,
             band: (f64::NEG_INFINITY, f64::INFINITY),
@@ -206,18 +191,16 @@ impl Quantiser {
         }
     }
 
-    /// The module's own scale for this call, from its data and root. A slot
-    /// at its default has every class in; a missing lane has none.
-    fn own_scale(&self, io: &PortIo<'_>, count: usize) -> Scale {
-        let root = self.root.min((count - 1) as u8);
-        if io.data_is_default(SCALE_DATA) {
-            return Scale::new(root, u64::MAX).fit(count);
-        }
+    /// The module's own scale for this call, from its data: a cell that is
+    /// on puts its class in. The engine lends the slot's default, every class
+    /// on, until the slot is edited. The scale counts no steps, so its root
+    /// is 0.
+    fn own_scale(io: &PortIo<'_>, count: usize) -> Scale {
         let pattern = io.pattern(SCALE_DATA);
         let bits = (0..CLASSES).fold(0u64, |bits, class| {
             bits | (u64::from(pattern.step(0, class).on) << class)
         });
-        Scale::new(root, bits).fit(count)
+        Scale::new(0, bits).fit(count)
     }
 
     /// Holds `note` and its band in `scale`, and says whether `changed`
@@ -244,7 +227,7 @@ impl Quantiser {
     /// hysteresis: the first frame, a trigger, a re-snap. With no note in the
     /// scale, the output is the input and the note is forgotten. An input
     /// that is not a number holds the output, or passes through before the
-    /// first note.
+    /// first note. With an empty scale, the input passes, a NaN included.
     fn snap(&mut self, x: f32, tuning: &Tuning, scale: Scale) -> bool {
         if scale.fit(tuning.count()).bits() == 0 {
             self.forget(Pending::Fire);
@@ -313,7 +296,7 @@ impl Module for Quantiser {
         }
         self.tuning = Some(tuning);
         let count = tuning.count();
-        let own = self.own.then(|| self.own_scale(io, count));
+        let own = self.own.then(|| Self::own_scale(io, count));
         let mode = io.param(MODE);
         let ([input, trigger_in], [out, changed]) = io.split::<2, 2>();
         for i in 0..out.len() {
@@ -322,7 +305,11 @@ impl Module for Quantiser {
             // The edge is read on every frame, so a mode change finds it in
             // step.
             let edge = self.trigger_in.rising(trigger_in[i]);
-            let fired = if !self.started || (on_trigger && edge) {
+            // In On trigger mode, until the first finite frame gives a note
+            // after a reset, each frame snaps afresh, so a first frame that
+            // is not a number is not held until the first edge.
+            let waiting = on_trigger && self.note.is_none() && self.pending == Pending::Quiet;
+            let fired = if !self.started || (on_trigger && edge) || waiting {
                 self.snap(input[i], &tuning, scale)
             } else if on_trigger {
                 false
@@ -342,15 +329,14 @@ impl Module for Quantiser {
         match index {
             MODE => self.on_trigger = value >= 0.5,
             SCALE => self.own = value >= 0.5,
-            ROOT => self.root = value.round().clamp(0.0, (CLASSES - 1) as f32) as u8,
             _ => {}
         }
     }
 
     fn reset(&mut self) {
-        let (on_trigger, own, root) = (self.on_trigger, self.own, self.root);
+        let (on_trigger, own) = (self.on_trigger, self.own);
         *self = Self::new();
-        (self.on_trigger, self.own, self.root) = (on_trigger, own, root);
+        (self.on_trigger, self.own) = (on_trigger, own);
     }
 }
 

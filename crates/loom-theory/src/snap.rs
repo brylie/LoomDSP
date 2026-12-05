@@ -63,20 +63,14 @@ pub fn nearest(tuning: &Tuning, scale: Scale, cents: f64) -> Option<Note> {
     }
     // `as` saturates, so a huge `cents` gives the last octave.
     let octave = (cents / tuning.period_cents()).floor() as i32;
-    let lower = highest_at_or_below(tuning, scale, octave, cents);
-    let upper = lowest_above(tuning, scale, octave, cents);
-    Some(match (lower, upper) {
-        (Some(lower), Some(upper)) => {
-            if cents - lower.cents(tuning) <= upper.cents(tuning) - cents {
-                lower
-            } else {
-                upper
-            }
-        }
-        (Some(note), None) | (None, Some(note)) => note,
-        // A scale with a class in always has a note in some octave; this
-        // is only reached when both octaves saturate past every note.
-        (None, None) => highest_in(scale, tuning.count(), octave)?,
+    // With a class in, each search finds a note: in its octave or, failing
+    // that, the next one.
+    let lower = highest_at_or_below(tuning, scale, octave, cents)?;
+    let upper = lowest_above(tuning, scale, octave, cents)?;
+    Some(if cents - lower.cents(tuning) <= upper.cents(tuning) - cents {
+        lower
+    } else {
+        upper
     })
 }
 

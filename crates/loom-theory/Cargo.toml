@@ -1,6 +1,6 @@
 [package]
 name = "loom-theory"
-description = "Music theory from LoomDSP: tunings and scales, with no ports, graph, or real-time host."
+description = "Music theory from LoomDSP: tunings, scales, and snapping a pitch to a scale, with no ports, graph, or real-time host."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
