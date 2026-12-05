@@ -52,7 +52,7 @@ The modulator, `I·sin βt`, sits inside the sine, added to the carrier's phase.
 
 In LoomDSP, `pm` is in cycles, like every phase: 1 is one whole cycle. A sine modulator of peak A moves the read position up to A cycles each way.
 
-The **modulation index** β is the same swing in radians, the unit of Chowning's formula: β = 2π·A. A full-scale sine, from -1 to 1, gives β = 2π ≈ 6.3, which is very deep. There is no depth knob on the oscillator, so scale the modulator first with Multiply, or with an Amplifier that an envelope drives.
+The **modulation index** β is the same swing in radians, the unit of Chowning's formula: β = 2π·A. A full-scale sine, from -1 to 1, gives β = 2π ≈ 6.3, which is very deep. There is no depth knob on the oscillator, so scale the modulator first with Scale, or with an Amplifier that an envelope drives.
 
 | `pm` peak | Index (radians) | What you hear, on a sine with a sine modulator at an audio rate |
 |---|---|---|
@@ -99,11 +99,11 @@ One case can click once. A Phase output wraps from 1 back to 0, which is no jump
 
 ## Two patches
 
-**A ratio-locked pair** (`examples/patches/phase-mod.ron`). One Phase runs at the note's pitch. It drives the carrier Sine's `phase` directly, and the modulator Sine's `phase` through Phase Scale ×2, so the modulator runs at exactly twice the carrier. The modulator goes through a Multiply, labelled "PM depth", into the carrier's `pm`. Turn PM depth up for a brighter tone: 0.1 is mellow and reed-like, 0.3 bright, 1 harsh.
+**A ratio-locked pair** (`examples/patches/phase-mod.ron`). One Phase runs at the note's pitch. It drives the carrier Sine's `phase` directly, and the modulator Sine's `phase` through Phase Scale ×2, so the modulator runs at exactly twice the carrier. The modulator goes through a Scale, labelled "PM depth", into the carrier's `pm`. Turn PM depth up for a brighter tone: 0.1 is mellow and reed-like, 0.3 bright, 1 harsh.
 
 *Why Phase Scale:* two oscillators tuned an octave apart are only close to 2:1, because a pitch of 0.1 cannot be held exactly in an `f32`. They drift apart very slowly. Phase Scale is exact. This is also why `pm` adds to a phase cable, not only to the oscillator's own phase.
 
-**Feedback.** Patch a Sine's output through a Multiply into its own `pm`. The compiler puts a one-sample delay in the loop ([feedback loops](feedback-loops.md)). The tone grows brighter as the depth rises, and rough at high depth, but it stays far tamer than feedback through `pitch` ([feedback FM](feedback-fm.md)).
+**Feedback.** Patch a Sine's output through a Scale into its own `pm`. The compiler puts a one-sample delay in the loop ([feedback loops](feedback-loops.md)). The tone grows brighter as the depth rises, and rough at high depth, but it stays far tamer than feedback through `pitch` ([feedback FM](feedback-fm.md)).
 
 ## In LoomDSP
 

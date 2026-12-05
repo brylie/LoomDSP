@@ -33,7 +33,7 @@ The reasons:
 - **It gives linear FM's sounds.** Frequency is the rate of change of phase, so phase modulation by a signal is linear FM by that signal's rate of change. It already runs through zero.
 - **It works with a phase cable.** Ratio-locked voices, one Phase through Phase Scale into several oscillators, need it there.
 - **One meaning for adding to a phase.** Phase Shift and `pm` share one function.
-- **No knob.** `pitch` and `phase` have no attenuator either. Multiply, or an Amplifier that an envelope drives, scales the depth and lets it move.
+- **No knob.** `pitch` and `phase` have no attenuator either. Scale, or an Amplifier that an envelope drives, sets the depth and lets it move.
 
 ## Consequences
 

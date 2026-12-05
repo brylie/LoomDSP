@@ -175,9 +175,14 @@ fn reversed(phase: &[f32]) -> Vec<f32> {
     process(&crate::phase::REVERSE, &[], &[("phase", phase)], phase.len())
 }
 
-/// Multiply's `a` input at its `gain` knob, with `b` at its default of 1.
-fn multiplied(signal: &[f32], gain: f32) -> Vec<f32> {
-    process(&crate::math::MUL, &[("gain", gain)], &[("a", signal)], signal.len())
+/// Scale's input at its `factor` knob, with its offset at 0.
+fn level_scaled(signal: &[f32], factor: f32) -> Vec<f32> {
+    process(
+        &crate::level::SCALE,
+        &[("factor", factor)],
+        &[("in", signal)],
+        signal.len(),
+    )
 }
 
 /// The sign of `pm`, with fixed numbers: on its own phase a Sine reads
@@ -289,7 +294,7 @@ fn a_sine_under_pm_has_bessel_sidebands() {
     let exact = |k: usize| -> Vec<f32> { (0..frames).map(|n| ((n * k) % PERIOD) as f32 / PERIOD as f32).collect() };
     let pitch = vec![0.0; frames];
     let modulator = render(&SINE, &pitch, Some(&exact(1)), None);
-    let pm = multiplied(&modulator, 0.1);
+    let pm = level_scaled(&modulator, 0.1);
     let carrier = render(&SINE, &pitch, Some(&exact(4)), Some(&pm));
     // 1,200 Hz is bin 40 of 1,600 frames, and 300 Hz is bin 10.
     let index = std::f64::consts::TAU * 0.1;
@@ -310,10 +315,10 @@ fn a_sine_under_pm_has_bessel_sidebands() {
 
 /// The modulator of the periodicity test: a `pm` peak of 0.3 at four times
 /// the carrier, from the carrier's Phase through Phase Scale ×4, a Sine,
-/// and Multiply.
+/// and Scale.
 fn modulator_at_four_times(pitch: &[f32]) -> Vec<f32> {
     let four = scaled(&phase_of(pitch), 4.0);
-    multiplied(&render(&SINE, pitch, Some(&four), None), 0.3)
+    level_scaled(&render(&SINE, pitch, Some(&four), None), 0.3)
 }
 
 /// The pitch holds under deep PM: at 48 kHz, a Sine at 300 Hz with a `pm`

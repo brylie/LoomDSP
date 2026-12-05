@@ -19,10 +19,10 @@ Patch(
         // The modulator, at twice the carrier.
         PatchModule(id: 4, kind: "loom.osc.sine@1", label: Some("Modulator"), position: Some((810.0, 300.0))),
         // The depth, in cycles: the modulator's peak becomes the pm peak.
-        PatchModule(id: 5, kind: "loom.math.mul@1", label: Some("PM depth"), params: {"gain": 0.1}, ranges: {"gain": (0.0, 1.0)}, position: Some((1215.0, 300.0))),
+        PatchModule(id: 5, kind: "loom.level.scale@1", label: Some("PM depth"), params: {"factor": 0.1}, ranges: {"factor": (0.0, 1.0)}, position: Some((1215.0, 300.0))),
         PatchModule(id: 6, kind: "loom.osc.sine@1", label: Some("Carrier"), position: Some((1620.0, 0.0))),
         PatchModule(id: 7, kind: "loom.env.envelope@1", position: Some((1620.0, 450.0))),
-        PatchModule(id: 8, kind: "loom.math.mul@1", label: Some("Level"), params: {"gain": 0.5}, position: Some((2025.0, 0.0))),
+        PatchModule(id: 8, kind: "loom.level.amp@1", label: Some("Level"), params: {"gain": 0.5}, position: Some((2025.0, 0.0))),
         PatchModule(id: 9, kind: "loom.io.audio-out@1", position: Some((2430.0, 0.0))),
         // The patch transport: 120 BPM, 4/4, running.
         PatchModule(id: 10, kind: "loom.clock.transport@1", position: Some((0.0, 450.0))),
@@ -32,11 +32,11 @@ Patch(
         PatchCable(from: (2, "phase"), to: (6, "phase")),
         PatchCable(from: (2, "phase"), to: (3, "phase")),
         PatchCable(from: (3, "phase"), to: (4, "phase")),
-        PatchCable(from: (4, "out"), to: (5, "a")),
+        PatchCable(from: (4, "out"), to: (5, "in")),
         PatchCable(from: (5, "out"), to: (6, "pm")),
         PatchCable(from: (1, "gate"), to: (7, "gate")),
-        PatchCable(from: (6, "out"), to: (8, "a")),
-        PatchCable(from: (7, "out"), to: (8, "b")),
+        PatchCable(from: (6, "out"), to: (8, "in")),
+        PatchCable(from: (7, "out"), to: (8, "level")),
         PatchCable(from: (8, "out"), to: (9, "in")),
     ],
 )
