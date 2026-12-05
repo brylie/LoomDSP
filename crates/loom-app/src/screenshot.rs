@@ -331,6 +331,13 @@ fn shown(
 /// Loads the patch the way the app does, draws the canvas, and writes the
 /// PNG.
 pub fn run(args: &crate::Args, path: &Path) -> Result<(), String> {
+    let (physical, pixels) = canvas_pixels(args)?;
+    write_png(path, physical, &pixels)
+}
+
+/// The canvas of `args`'s patch, drawn as [`run`] draws it: its size in
+/// physical pixels, and its RGBA pixels, row by row.
+fn canvas_pixels(args: &crate::Args) -> Result<(Physical, Vec<u8>), String> {
     let config = loom_core::EngineConfig::with_sample_rate(48_000.0);
     // A headless run reads no preferences, so it has no library folder:
     // linked sub-patches draw from their stored copies.
@@ -361,10 +368,29 @@ pub fn run(args: &crate::Args, path: &Path) -> Result<(), String> {
         &crate::faces::FaceReadings::default(),
         &mut crate::scene::LiveSource::Now,
     );
+    // Step grids, scales, and the other data widgets draw from the data
+    // the patch holds, as on the window's canvas.
+    let data = crate::data_widgets::DataWidgets::new(&loaded.controller, &loaded.hierarchy);
     let physical = physical_size(logical, options.scale)?;
     let selection = shown.selected.into_iter().collect();
-    let pixels = render(&scene, &values, &selection, shown.still, physical, options.scale)?;
-    write_png(path, physical, &pixels)
+    let drawn = Drawn {
+        values: &values,
+        data: data.views(),
+        selection: &selection,
+    };
+    let pixels = render(&scene, &drawn, shown.still, physical, options.scale)?;
+    Ok((physical, pixels))
+}
+
+/// What a canvas image draws over its scene: the panel controls' values,
+/// the data widgets' data, and the selected tiles.
+pub struct Drawn<'a> {
+    /// The panel controls' values.
+    pub values: &'a PanelValues,
+    /// What each data widget shows, such as a step grid's cells.
+    pub data: &'a loom_canvas::DataViews,
+    /// The selected tiles.
+    pub selection: &'a BTreeSet<u32>,
 }
 
 /// `loom-app --screenshot-window`: builds the app as `--dump-ui` does, with
@@ -699,18 +725,12 @@ fn depth_assignment(
 
 /// Draws the canvas offscreen and returns its pixels, RGBA, row by row.
 /// `size` is in physical pixels.
-pub fn render(
-    scene: &Scene,
-    values: &PanelValues,
-    selection: &BTreeSet<u32>,
-    still: Still,
-    size: Physical,
-    scale: f32,
-) -> Result<Vec<u8>, String> {
+pub fn render(scene: &Scene, drawn: &Drawn<'_>, still: Still, size: Physical, scale: f32) -> Result<Vec<u8>, String> {
     let mut offscreen = Offscreen::new().ok_or(NO_GPU)?;
     let style = crate::canvas::canvas_style();
-    let model = CanvasModel::new(scene, selection)
-        .values(values)
+    let model = CanvasModel::new(scene, drawn.selection)
+        .values(drawn.values)
+        .data(drawn.data)
         .style(style)
         .still(still);
     // The canvas's own state, started from the still frame, as the element
