@@ -153,7 +153,7 @@ impl Taps {
     }
 
     /// Where tap k of `target` glides to: `k × T / N` exactly, less the
-    /// shift, so the taps keep their ratios while they move.
+    /// shift, so the taps converge to their ratios while they move.
     #[inline]
     fn glide_to(target: Target, k: usize) -> f64 {
         let count = target.count();
