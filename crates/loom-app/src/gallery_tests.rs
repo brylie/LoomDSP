@@ -659,11 +659,11 @@ fn step_grid(g: &mut Gallery, zoom: f32) -> Recording {
     record(g)
 }
 
-/// [`step_grid`] at 100%, with the lane of gates and values pressed on
+/// [`step_grid`] at `zoom`, with the lane of gates and values pressed on
 /// `step`, before the press is a click or a drag: the cell's pressed fill
 /// over its bar (panel-widgets.md, Step grid, Pointer).
-fn pressed_cell(g: &mut Gallery, step: usize) -> Recording {
-    let id = sequence_grid(g, 1.0);
+fn pressed_cell(g: &mut Gallery, step: usize, zoom: f32) -> Recording {
+    let id = sequence_grid(g, zoom);
     let at = {
         let tile = g.ui.app().session.scene.module(id).expect("the tile");
         let rect = tile.widget_bounds(0).expect("the grid");
@@ -1146,7 +1146,7 @@ fn views() -> Vec<View> {
             patch: None,
             test_modules: true,
             reduced: false,
-            build: |g| pressed_cell(g, 0),
+            build: |g| pressed_cell(g, 0, 1.0),
         },
         View {
             name: "step-grid-pressed-low",
@@ -1154,7 +1154,23 @@ fn views() -> Vec<View> {
             patch: None,
             test_modules: true,
             reduced: false,
-            build: |g| pressed_cell(g, 4),
+            build: |g| pressed_cell(g, 4, 1.0),
+        },
+        View {
+            name: "step-grid-pressed-reduced",
+            shows: &["a pressed cell of gates and values on at 0.75, at the Reduced step's edge"],
+            patch: None,
+            test_modules: true,
+            reduced: false,
+            build: |g| pressed_cell(g, 0, DARK.detail_zooms().reduced),
+        },
+        View {
+            name: "step-grid-pressed-low-reduced",
+            shows: &["a pressed cell of gates and values on at 0.3, at the Reduced step's edge"],
+            patch: None,
+            test_modules: true,
+            reduced: false,
+            build: |g| pressed_cell(g, 4, DARK.detail_zooms().reduced),
         },
         View {
             name: "panel-row-drag",
