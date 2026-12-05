@@ -55,7 +55,7 @@ How a patch holds one tuning and a set of scales, how pitch modules follow them 
 - A new module has scale 1 = every class in (chromatic), root 0.
 - **A scale lane with every cell off holds no notes.** A lane the stored pattern does not have reads as off, as a missing pattern lane does ([module data](module-data.md)); an empty `scales` slot means every class of every scale is in. A module that follows the scale decides what it plays when the scale holds no notes.
 - **Step:** each `next` trigger moves to the next scale, wrapping after `scales`. **Select:** the active scale is `floor(select × scales)`, clamped. Mode is a setting, not chosen by a cable ([M1 modules](p1-modules.md#sample-and-hold-loomrandsample-hold)).
-- `reset` goes back to scale 1. A `reset` and a `next` on the same sample give scale 1, so a patch that sends both on its first beat starts in scale 1.
+- `reset` goes back to scale 1. A `reset` and a `next` on the same sample give scale 1, so a patch that sends both on its first beat starts in scale 1. The Transport's bar trigger fires on the first playing frame too, so a patch that steps on `bar` cables the Transport's `playing` gate to `reset`: it rises on that frame, and the patch starts in scale 1 each time the transport starts.
 - The module runs as one voice: it reads voice 0 of each input, and a bundle on `next` gives one active scale.
 - **A change applies on the trigger's sample.** *Why:* the patch chooses the moment. A bar trigger from the Transport changes key on the bar; a Chance in front makes it "sometimes".
 - Changing the tuning or editing a scale is an edit, applied at a buffer boundary and covered by undo, like any module data. A data edit to the scales reaches the engine's tables in the same buffer as the slot itself.

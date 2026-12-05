@@ -71,6 +71,8 @@ Today, no module follows the patch scale yet, and every scale holds all the note
 
 Changes key every bar: the Transport's bar trigger steps between two scales, rooted on C and on G, and a sine plays the root on each beat. It uses only the Root output, since no module follows the scale yet.
 
+The bar trigger also fires on the first beat, which alone would step to scale 2 at once. So the Transport's **Playing** gate goes to **Reset**: it rises on that same sample, and a reset wins over a next, so bar 1 plays scale 1, on C. Each time the transport starts again, the patch goes back to C.
+
 ```ron
 Patch(
     version: 1,
@@ -85,6 +87,7 @@ Patch(
     ],
     cables: [
         PatchCable(from: (1, "bar"), to: (2, "next")),
+        PatchCable(from: (1, "playing"), to: (2, "reset")),
         PatchCable(from: (2, "root"), to: (3, "pitch")),
         PatchCable(from: (1, "beat"), to: (4, "gate")),
         PatchCable(from: (3, "out"), to: (5, "in")),
