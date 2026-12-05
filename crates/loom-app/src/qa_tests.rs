@@ -915,6 +915,61 @@ fn a_device_back_at_another_rate_keeps_the_recording_message() {
     assert!(run.app.alerts.kept().is_empty(), "sound is back");
 }
 
+/// The System default is lost during a recording and the new default runs
+/// at another sample rate: the switch ends the recording, and the status bar
+/// keeps "The recording stopped" before "Now playing on" (audio-qa.md,
+/// rule 6; #601).
+#[test]
+fn a_lost_system_default_at_another_rate_keeps_the_recording_message() {
+    let slow = OutputInfo {
+        default_rate: 44_100,
+        ..fake::device("Fake B")
+    };
+    let mut run = Setup {
+        record: Some("run.wav"),
+        devices: vec![fake::device("Fake A"), slow],
+        ..Setup::new("lost-default-record", PatchFrom::Example("sine.ron"))
+    }
+    .start();
+
+    run.host.remove_device("Fake A");
+    run.app.check_audio(Instant::now());
+
+    assert_eq!(run.app.rig.output.playing.as_ref().unwrap().rate, 44_100);
+    assert!(run.app.rig.output.recorder.is_none(), "the recording ended");
+    let status = run.app.alerts.status();
+    assert!(status.contains("The recording stopped"), "{status}");
+    assert!(status.ends_with("Now playing on \"Fake B\"."), "{status}");
+}
+
+/// The System default is lost with no other device, and a device at another
+/// sample rate appears later: the retry ends the recording, and the status
+/// bar keeps "The recording stopped" before "Now playing on" (#601).
+#[test]
+fn a_lost_system_default_back_at_another_rate_keeps_the_recording_message() {
+    let mut run = Setup {
+        record: Some("run.wav"),
+        ..Setup::new("lost-default-back-record", PatchFrom::Example("sine.ron"))
+    }
+    .start();
+    run.host.remove_device("Fake A");
+    run.host.remove_device("Fake B");
+    run.app.check_audio(Instant::now());
+    assert!(run.app.rig.output.lost_audio.is_some(), "nothing to switch to");
+
+    run.host.add_device(OutputInfo {
+        default_rate: 44_100,
+        ..fake::device("USB DAC")
+    });
+    run.app.check_audio(Instant::now() + Duration::from_secs(2));
+
+    assert_eq!(run.app.rig.output.playing.as_ref().unwrap().rate, 44_100);
+    assert!(run.app.rig.output.recorder.is_none(), "the recording ended");
+    let status = run.app.alerts.status();
+    assert!(status.contains("The recording stopped"), "{status}");
+    assert!(status.ends_with("Now playing on \"USB DAC\"."), "{status}");
+}
+
 /// A dead stream error does not cause a second rebuild for the same loss (Rule 3).
 #[test]
 fn a_dead_stream_error_does_not_rebuild_twice() {

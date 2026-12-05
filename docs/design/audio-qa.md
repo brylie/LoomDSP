@@ -266,6 +266,7 @@ Each is a `loom-app` test that uses the stepped output, through `App::new` and `
 - [x] A device at another sample rate that fails to start does not end the recording: the old device plays again, and its stream goes into the same file.
 - [x] A device that changes its own sample rate while a recording runs ends the recording, and the status bar keeps "The recording stopped" before the rate-change line (`an_external_rate_change_keeps_the_recording_message`, #601).
 - [x] A lost device that comes back at another sample rate while a recording runs ends the recording, and the status bar keeps "The recording stopped" before "is back" (`a_device_back_at_another_rate_keeps_the_recording_message`, #601).
+- [x] A lost System default whose replacement runs at another sample rate, at once or when a device appears later, ends the recording, and the status bar keeps "The recording stopped" before "Now playing on" (`a_lost_system_default_at_another_rate_keeps_the_recording_message`, `a_lost_system_default_back_at_another_rate_keeps_the_recording_message`, #601).
 - [x] The `--record` help text says when the recording ends. Standard WAV holds up to about 3 hours of stereo float audio at 48 kHz. Use the device capture on either side of a rate change to check what the device played. Longer recording formats belong with in-app recording ([#503](https://github.com/brylie/LoomDSP/issues/503)).
 
 ### `loom analyze`
