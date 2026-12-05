@@ -856,7 +856,7 @@ fn a_step_that_waits_says_what_it_leaves_out() {
         .alerts
         .kept()
         .iter()
-        .any(|kept| kept.text.contains("waiting for room"));
+        .any(|kept| kept.text == crate::grid_edits::ENGINE_BUSY);
     assert!(waits, "the wait stays on screen");
 }
 

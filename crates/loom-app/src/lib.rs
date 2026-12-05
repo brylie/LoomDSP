@@ -46,6 +46,7 @@ mod files;
 #[cfg(test)]
 mod gallery_tests;
 mod gestures;
+mod grid_edits;
 mod help;
 mod history;
 mod holds;
@@ -505,6 +506,9 @@ enum Message {
     StartWatching,
     /// A watched engine drained the queue after staging a graph edit.
     RetryCommit(u64),
+    /// A frame was drawn during a drag on a step grid: the newest pattern
+    /// goes to the engine (`grid_edits.rs`).
+    SendGrid,
     /// Follows a control command's UI messages in the queue: they have run,
     /// so its answer can be read (`control/run.rs`).
     ControlReply,
@@ -939,6 +943,9 @@ impl Message {
             | Self::ControlReply
             | Self::StartWatching
             | Self::RetryCommit(_)
+            // It sends what a drag already changed, and the drag's end
+            // lands as the question opens.
+            | Self::SendGrid
             | Self::WindowRescaled
             | Self::SystemMotion
             | Self::ToolbarMeasured(_)
@@ -991,6 +998,8 @@ impl Message {
                 event,
                 CanvasEvent::ButtonReleased { .. }
                     | CanvasEvent::GestureEnd
+                    | CanvasEvent::GridRelease { .. }
+                    | CanvasEvent::GridCancel { .. }
                     | CanvasEvent::EditGroupEnd
                     | CanvasEvent::AssignCancel
                     | CanvasEvent::ExposeCancel { .. }
@@ -1539,9 +1548,11 @@ impl App {
             &self.session.hierarchy,
             self.session.learn.ghosts().shown(),
         );
-        self.session
-            .data_widgets
-            .refresh(&self.session.controller, &self.session.hierarchy);
+        self.session.data_widgets.refresh(
+            &self.session.controller,
+            &self.session.hierarchy,
+            self.session.grid.newest_any(),
+        );
         self.refresh_measured_texts();
         // A scope's window or trigger may have changed.
         self.publish_watch();
@@ -2352,9 +2363,10 @@ impl App {
             Message::StartWatching => self.watching = true,
             Message::RetryCommit(generation) => {
                 if generation == self.generation {
-                    self.retry_staged_commit();
+                    self.retry_waiting_sends();
                 }
             }
+            Message::SendGrid => self.send_grid(),
             Message::Matrix(event) => self.matrix_message(event),
             Message::ControlFrame(now) => self.control_frame(now),
             Message::FieldPasteRefused => {
@@ -2473,13 +2485,8 @@ impl App {
         }
         self.drain_idle_engine();
         // An idle engine drains commands here, so no watcher is needed.
-        while self.session.engine.stream.idle_mut().is_some()
-            && self
-                .session
-                .retry_commit
-                .is_some_and(|retry| self.command_drains() != retry.before)
-        {
-            self.retry_staged_commit();
+        while self.session.engine.stream.idle_mut().is_some() && self.room_may_be_free() {
+            self.retry_waiting_sends();
             self.drain_idle_engine();
         }
         self.pump_saves();
@@ -2739,6 +2746,7 @@ impl App {
             | Message::ControlReply
             | Message::StartWatching
             | Message::RetryCommit(_)
+            | Message::SendGrid
             | Message::ControlFrame(_)
             | Message::FieldPasteRefused
             | Message::FieldCopyRefused

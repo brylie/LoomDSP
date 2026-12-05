@@ -534,6 +534,8 @@ impl App {
         // `sample`, which would measure a module of the new patch.
         self.control_pending = control::end_samples(std::mem::take(&mut self.control_pending));
         self.settle_session(first_midi, true, recording_stopped, fresh, repaired);
+        // Nothing of the old patch waits for the engine now.
+        self.refresh_engine_busy();
         self.run_files.copy_if_example(&mut self.session.document);
         self.run_files.another_patch();
         // The file that could not be read or written no longer matters.

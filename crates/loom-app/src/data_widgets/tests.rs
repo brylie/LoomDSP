@@ -33,7 +33,7 @@ fn grid(slot: &str) -> (usize, &'static Widget, &'static GridSpec) {
 /// What the grid on `slot` of `module` shows now.
 fn shown(controller: &Controller, module: ModuleId, slot: &str) -> GridData {
     let (_, widget, spec) = grid(slot);
-    grid_data(controller.graph().node(module).unwrap(), widget, spec)
+    grid_data(controller.graph().node(module).unwrap(), widget, spec, None)
 }
 
 /// C major.
@@ -131,18 +131,18 @@ fn the_views_follow_the_graph() {
     let views = |widgets: &DataWidgets, widget| widgets.views().grid(module.0, widget).cloned();
     assert!(views(&widgets, pattern).is_some() && views(&widgets, scale).is_some());
     let (generation, builds) = (widgets.views().generation(), widgets.builds());
-    widgets.refresh(&controller, &Hierarchy::default());
+    widgets.refresh(&controller, &Hierarchy::default(), None);
     assert_eq!(widgets.views().generation(), generation, "nothing changed");
     assert_eq!(widgets.builds(), builds, "no cells worked out");
     let length = SEQUENCE.param_index("length").unwrap();
     controller.set_param(module, length, 4.0).unwrap();
-    widgets.refresh(&controller, &Hierarchy::default());
+    widgets.refresh(&controller, &Hierarchy::default(), None);
     assert_eq!(views(&widgets, scale).unwrap().lanes[0].len(), 4);
     assert_eq!(widgets.builds(), builds + 1, "only the grid with the length");
     assert_ne!(widgets.views().generation(), generation);
     controller.remove_module(module).unwrap();
     controller.commit().unwrap();
-    widgets.refresh(&controller, &Hierarchy::default());
+    widgets.refresh(&controller, &Hierarchy::default(), None);
     assert!(views(&widgets, scale).is_none(), "forgotten");
 }
 
@@ -156,7 +156,8 @@ fn two_modules_at_their_defaults_are_two_sources() {
     let second = controller.add_module("test.sequence").unwrap();
     controller.commit().unwrap();
     let (_, widget, spec) = grid("scale");
-    let source = |module: ModuleId| GridSource::of(module.0, controller.graph().node(module).unwrap(), widget, spec);
+    let source =
+        |module: ModuleId| GridSource::of(module.0, controller.graph().node(module).unwrap(), widget, spec, None);
     assert_eq!(source(first), source(first), "the same module, the same source");
     assert_ne!(source(first), source(second));
 }
@@ -181,7 +182,7 @@ fn new_data_works_its_grid_out_again() {
     controller
         .set_data_all(vec![(module, slot, SlotData::Pattern(Arc::new(pattern)))])
         .unwrap();
-    widgets.refresh(&controller, &Hierarchy::default());
+    widgets.refresh(&controller, &Hierarchy::default(), None);
     assert_eq!(widgets.builds(), builds + 1);
     let (index, _, _) = grid("pattern");
     assert!(widgets.views().grid(module.0, index).unwrap().lanes[1][0].on);

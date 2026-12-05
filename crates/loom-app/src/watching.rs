@@ -177,7 +177,7 @@ impl App {
         let generation = self.generation;
         // Audio that waits for room in the queue goes after any message
         // (`audio_data.rs`), so the same wake-up serves both.
-        let waits_for_room = self.session.retry_commit.map(|retry| retry.before);
+        let waits_for_room = self.waits_for_room();
         let commit = waits_for_room
             .or(self.session.audio.queue_full_at)
             .map(|before| (generation, before));

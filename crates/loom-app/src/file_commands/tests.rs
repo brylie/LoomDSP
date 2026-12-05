@@ -26,6 +26,10 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
 
     // What goes with the patch.
     app.session.retry_commit = Some(crate::session::CommitRetry { before: 0, edit: true });
+    app.session.grid.unsent = Some(crate::grid_edits::Unsent {
+        refused: Some((0, Instant::now())),
+        ..crate::grid_edits::Unsent::edit(added, 0, Arc::new(loom_core::Pattern::empty()))
+    });
     app.session.positions.insert(added.0, (1.0, 2.0));
     app.session.unknown_positions.insert(99, (None, (0.0, 0.0)));
     app.session.sizes.insert(added.0, (4, 4));
@@ -195,6 +199,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         cameras,
         level_key,
         retry_commit,
+        grid,
         // Goes with the old patch, so a late answer acts on nothing.
         clipboard_write,
         clipboard_writes: _,
@@ -268,6 +273,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     assert!(pane.scene.modules().is_empty(), "the pane is closed");
     assert!(holds.is_empty());
     assert!(retry_commit.is_none());
+    assert!(grid.unsent.is_none() && !grid.waiting());
     assert!(clipboard_write.is_none());
     assert!(!positions.contains_key(&added.0));
     assert!(unknown_positions.is_empty());

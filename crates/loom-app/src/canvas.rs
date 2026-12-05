@@ -903,6 +903,13 @@ impl App {
     fn edit_group_in(&self, view: View) -> loom_canvas::EditGroupView {
         use crate::edits::ArrowGroup;
         use loom_canvas::EditGroupView;
+        // A step grid's click waits for a second press, and a drag's wait
+        // for room for the moment the status line says so. The pointer, not
+        // the keys, made it, so the view that drew the grid wakes for it
+        // whichever view has the keys; waking both does no harm.
+        if let Some(due) = self.grid_group_due() {
+            return EditGroupView::Open { due };
+        }
         if (view == View::Pane) != self.view_has_focus(View::Pane) {
             return EditGroupView::Closed;
         }

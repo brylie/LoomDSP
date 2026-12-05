@@ -171,8 +171,16 @@ impl App {
 
     /// Starts recording an edit: keeps the patch as it is now. Does nothing
     /// if one is already open, so a gesture's first call is the one that
-    /// counts.
+    /// counts. What a step grid's press left is settled first, so it is not
+    /// part of this edit (`grid_edits.rs`).
     pub(crate) fn begin_edit(&mut self) {
+        self.settle_grid();
+        self.begin_edit_unsettled();
+    }
+
+    /// [`App::begin_edit`] without settling a step grid's press: for the
+    /// grid's own sends, which are part of its step.
+    pub(crate) fn begin_edit_unsettled(&mut self) {
         self.close_part_authors_edit();
         if self.session.linked_before.is_none() {
             self.session.linked_before = Some(self.linked_fingerprints());
@@ -255,8 +263,11 @@ impl App {
         }
     }
 
-    /// Closes the open gesture and records it.
+    /// Closes the open gesture and records it. A step grid's value that
+    /// waits for room is tried once first, so the step records it, and
+    /// given up if it still finds none.
     pub(crate) fn end_gesture(&mut self) {
+        self.settle_grid_value();
         self.session.patch_map.reorder(&self.session.scene);
         let step_name = if self.session.patch_info.end_part_authors_edit() {
             Some(crate::patch_info::EDIT_PART_AUTHORS.to_string())
@@ -281,7 +292,14 @@ impl App {
     /// Runs one edit as one undo step, unless a gesture is open: then the
     /// gesture's end makes the step (undo.md, rule 1 and 2).
     pub(crate) fn edit(&mut self, change: impl FnOnce(&mut Self)) {
-        self.begin_edit();
+        self.settle_grid();
+        self.edit_unsettled(change);
+    }
+
+    /// [`App::edit`] without settling a step grid's press first: the one
+    /// edit a step grid's own send makes, inside its step.
+    pub(crate) fn edit_unsettled(&mut self, change: impl FnOnce(&mut Self)) {
+        self.begin_edit_unsettled();
         // What came before, such as an undo, says nothing here.
         let _ = self.session.hierarchy.take_panel_notes();
         let before = self.alerts.status().to_string();
@@ -310,14 +328,18 @@ impl App {
 
     /// Opens and starts recording a slider gesture on its first change.
     pub(crate) fn start_slider_edit(&mut self) {
+        self.settle_grid();
         self.close_part_authors_edit();
         self.close_pending_arrow_group();
         self.session.edits.start_slider_gesture();
         self.begin_edit();
     }
 
-    /// Closes groups that another action can finish before it runs.
+    /// Closes groups that another action can finish before it runs: the
+    /// hub that every action outside an open gesture passes. A step grid's
+    /// press is settled first.
     pub(crate) fn close_slider_gesture(&mut self) {
+        self.settle_grid();
         self.end_panel_change();
         self.close_part_authors_edit();
         if self.session.edits.slider_gesture_open() {
@@ -416,6 +438,11 @@ impl App {
         } else if edits.reader_group() != crate::edits::ReaderGroup::Closed {
             // No key is held, so Undo never waits for this group.
             Some("the screen reader edit".into())
+        } else if matches!(edits.click_group(), crate::edits::ClickGroup::Held { .. }) {
+            // The pointer is up: Undo sends what waits, ends the step, and
+            // takes it back. While the pointer is down it waits, as for a
+            // knob's drag.
+            Some("the step grid edit".into())
         } else {
             None
         }
@@ -784,6 +811,7 @@ impl App {
             Ok(_) => {
                 self.session.retry_commit = None;
                 self.alerts.clear(alerts::Cause::Commit);
+                self.refresh_engine_busy();
                 self.report();
                 self.session.edits.committed(true);
                 true
@@ -811,12 +839,13 @@ impl App {
     pub(crate) fn commit_maintenance(&mut self) {
         let before = self.command_drains();
         let edit = self.session.retry_commit.is_some_and(|retry| retry.edit);
-        match self.session.controller.commit() {
+        let result = self.session.controller.commit().map(|_| ());
+        match result {
             Err(LoomError::QueueFull) => self.stage_commit(before, edit),
             result => {
                 // Leave any pending player edit for the edit commit path to settle.
                 if !edit && self.session.retry_commit.take().is_some() {
-                    self.alerts.clear(alerts::Cause::Commit);
+                    self.refresh_engine_busy();
                 }
                 if let Err(error) = result {
                     self.alerts.warn(error.to_string());
@@ -840,23 +869,11 @@ impl App {
         }
     }
 
-    /// Waits for a callback and keeps one warning about the queued work.
+    /// Waits for a callback and keeps the one warning that the engine is
+    /// busy, which a step grid's waiting pattern shares.
     fn stage_commit(&mut self, before: u64, edit: bool) {
         self.session.retry_commit = Some(crate::session::CommitRetry { before, edit });
-        let staged = self.session.controller.staged_modules();
-        let message = match staged {
-            0 => "Waiting for room in the audio command queue".to_string(),
-            1 => "1 module waiting for room in the audio command queue".to_string(),
-            n => format!("{n} modules waiting for room in the audio command queue"),
-        };
-        let already_shown = self
-            .alerts
-            .kept()
-            .iter()
-            .any(|problem| problem.cause == alerts::Cause::Commit && problem.text == message);
-        if !already_shown {
-            self.alerts.warn_kept(alerts::Cause::Commit, message);
-        }
+        self.refresh_engine_busy();
     }
 
     /// A staged edit stays in the history. A failure that cannot retry
@@ -867,6 +884,7 @@ impl App {
             return;
         }
         self.session.retry_commit = None;
+        self.refresh_engine_busy();
         self.alerts.error(alerts::Cause::Commit, error.to_string());
         let history = &self.session.edits.history;
         if history.undo_step().is_some() || history.redo_step().is_some() {

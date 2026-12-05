@@ -62,11 +62,35 @@ pub(crate) fn grid_view(d: &ModuleDescriptor, widget: &Widget, spec: &GridSpec) 
     }
 }
 
+/// The pattern a step grid on slot `index` of `node` shows: `newest`, a
+/// press's pattern that the engine does not have yet, if there is one, or
+/// the slot's own. `None` at the slot's default.
+fn shown_pattern(node: &Node, index: usize, newest: Option<&Arc<Pattern>>) -> Option<Arc<Pattern>> {
+    match (newest, node.data(index)) {
+        (Some(newest), _) => Some(newest.clone()),
+        (None, Some(SlotData::Pattern(pattern))) => Some(pattern.clone()),
+        _ => None,
+    }
+}
+
+/// The newest pattern of one slot, while the engine does not have it: the
+/// module, the slot, and the pattern.
+pub(crate) type Newest<'a> = Option<(loom_core::ModuleId, usize, &'a Arc<Pattern>)>;
+
+/// The newest pattern for slot `index` of module `module`, if `newest` is
+/// of that slot.
+fn newest_of<'a>(newest: Newest<'a>, module: u32, index: usize) -> Option<&'a Arc<Pattern>> {
+    newest
+        .filter(|&(id, slot, _)| id.0 == module && slot == index)
+        .map(|(_, _, pattern)| pattern)
+}
+
 /// What the step grid `widget`, `spec`, of `node` shows now: each lane's
 /// cells up to its drawn length. A lane with a length parameter is as long
 /// as the parameter's base value, from 1 to the steps its slot holds; a
-/// modulated length moves no cells.
-pub(crate) fn grid_data(node: &Node, widget: &Widget, spec: &GridSpec) -> GridData {
+/// modulated length moves no cells. `newest` is a press's pattern that the
+/// engine does not have yet, which the grid shows at once.
+pub(crate) fn grid_data(node: &Node, widget: &Widget, spec: &GridSpec, newest: Option<&Arc<Pattern>>) -> GridData {
     let d = node.descriptor;
     let Some(index) = widget.data_slot().and_then(|name| d.data_index(name)) else {
         return GridData::default();
@@ -77,9 +101,10 @@ pub(crate) fn grid_data(node: &Node, widget: &Widget, spec: &GridSpec) -> GridDa
     // A slot at its default holds nothing, and plays its default: the grid
     // shows what plays.
     let default;
-    let pattern = match node.data(index) {
-        Some(SlotData::Pattern(pattern)) => &**pattern,
-        _ => {
+    let shown = shown_pattern(node, index, newest);
+    let pattern = match &shown {
+        Some(pattern) => &**pattern,
+        None => {
             default = match SlotData::played_default(&d.data[index]) {
                 SlotData::Pattern(pattern) => pattern,
                 _ => std::sync::Arc::new(Pattern::empty()),
@@ -144,17 +169,13 @@ impl PartialEq for GridSource {
 
 impl GridSource {
     /// What the step grid `widget`, `spec`, of `node`, module `module`,
-    /// comes from now.
-    fn of(module: u32, node: &Node, widget: &Widget, spec: &GridSpec) -> Self {
+    /// comes from now. `newest` is as for [`grid_data`].
+    fn of(module: u32, node: &Node, widget: &Widget, spec: &GridSpec, newest: Newest<'_>) -> Self {
         let d = node.descriptor;
-        let pattern = match widget
+        let pattern = widget
             .data_slot()
             .and_then(|name| d.data_index(name))
-            .and_then(|i| node.data(i))
-        {
-            Some(SlotData::Pattern(pattern)) => Some(pattern.clone()),
-            _ => None,
-        };
+            .and_then(|i| shown_pattern(node, i, newest_of(newest, module, i)));
         let lengths = spec
             .lanes
             .iter()
@@ -186,7 +207,7 @@ impl DataWidgets {
     /// `hierarchy`.
     pub(crate) fn new(controller: &Controller, hierarchy: &Hierarchy) -> Self {
         let mut widgets = Self::default();
-        widgets.refresh(controller, hierarchy);
+        widgets.refresh(controller, hierarchy, None);
         widgets
     }
 
@@ -206,8 +227,9 @@ impl DataWidgets {
     /// whose cells came out the same moves no generation. Each grid is kept
     /// by the tile that draws it and its widget index: a slot's part is
     /// drawn on its slot's tile, under the slot's ID (sub-patches.md,
-    /// Slots).
-    pub(crate) fn refresh(&mut self, controller: &Controller, hierarchy: &Hierarchy) {
+    /// Slots). `newest` is a press's pattern that the engine does not have
+    /// yet, which its grid shows at once.
+    pub(crate) fn refresh(&mut self, controller: &Controller, hierarchy: &Hierarchy, newest: Newest<'_>) {
         let mut seen = HashSet::new();
         for (id, node) in controller.graph().nodes() {
             for (index, widget) in node.descriptor.panel.widgets.iter().enumerate() {
@@ -217,12 +239,14 @@ impl DataWidgets {
                 let tile = crate::surface::drawn_tile(hierarchy, id.0);
                 let key = (tile, index);
                 seen.insert(key);
-                let source = GridSource::of(id.0, node, widget, spec);
+                let source = GridSource::of(id.0, node, widget, spec, newest);
                 if self.sources.get(&key) == Some(&source) {
                     continue;
                 }
                 self.builds += 1;
-                self.views.set(tile, index, grid_data(node, widget, spec));
+                let slot = widget.data_slot().and_then(|name| node.descriptor.data_index(name));
+                let newest = slot.and_then(|slot| newest_of(newest, id.0, slot));
+                self.views.set(tile, index, grid_data(node, widget, spec, newest));
                 self.sources.insert(key, source);
             }
         }

@@ -193,6 +193,136 @@ impl ReaderGroup {
     }
 }
 
+/// A step grid's cell, as the canvas names it: the tile that draws the
+/// grid, the grid's widget index, the lane, and the step.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct GridCell {
+    /// The tile that draws the grid: a slot's tile for a slot's part.
+    pub(crate) tile: u32,
+    /// The grid's widget index on that tile.
+    pub(crate) widget: usize,
+    /// The lane, from the top.
+    pub(crate) lane: usize,
+    /// The step, from the left.
+    pub(crate) step: usize,
+}
+
+/// The undo step of a press on a step grid's cell (undo.md, Gestures). The
+/// press opens a gesture. After a click it stays open for the double-click
+/// window, so a second press on the same cell resets it in the same step;
+/// after a drag it ends at release. A value the audio engine had no room
+/// for keeps it open until the value is sent. The app owns it, with the
+/// gesture it opens, beside [`ArrowGroup`]: an open group always has an
+/// open gesture.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum ClickGroup {
+    /// No press holds a step.
+    #[default]
+    Closed,
+    /// The pointer is down on `cell`. `joined` is true for the second press
+    /// of a double-click, which joined the first press's step.
+    Pressed {
+        /// The pressed cell.
+        cell: GridCell,
+        /// True when the press joined the step of the click before it.
+        joined: bool,
+    },
+    /// The pointer came up and the step stays open: until `due` after a
+    /// click, and while a value waits for room in the engine's queue.
+    Held {
+        /// The clicked cell.
+        cell: GridCell,
+        /// When the double-click window ends, or `None` once it has ended
+        /// and only a waiting value holds the step.
+        due: Option<Instant>,
+    },
+}
+
+/// What happens to a step grid's click group.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ClickEvent {
+    /// A press on `cell`. `again` is the canvas's word that it is the
+    /// second press of a double-click on that cell.
+    Press {
+        /// The pressed cell.
+        cell: GridCell,
+        /// True for the second press of a double-click.
+        again: bool,
+    },
+    /// The pointer came up, or Escape cut the gesture. `hold` is when the
+    /// double-click window ends after a click, `None` after a drag or a
+    /// cut. `waiting` is true while a value waits for room.
+    Release {
+        /// When the double-click window ends, after a click.
+        hold: Option<Instant>,
+        /// True while a value waits for room in the engine's queue.
+        waiting: bool,
+    },
+    /// A wake at `at` passed the deadline the group gave.
+    Due {
+        /// The time of the wake.
+        at: Instant,
+        /// True while a value waits for room in the engine's queue.
+        waiting: bool,
+    },
+    /// The value that waited reached the engine.
+    Sent,
+    /// Another action runs: the app ends a held step first. A press still
+    /// down keeps its step.
+    Close,
+}
+
+impl ClickGroup {
+    /// The group after `event`, and what the app does with the gesture.
+    /// A pure function, so every transition is tested without a clock.
+    ///
+    /// A press that starts a step says [`ArrowEffect::Start`] also when a
+    /// step is held: the app closes the held step through its settle hub
+    /// before it opens the new one, so the hub is the one place a held step
+    /// ends before another action.
+    pub(crate) fn on(self, event: ClickEvent) -> (Self, ArrowEffect) {
+        use ArrowEffect as Do;
+        use ClickEvent as E;
+        match (self, event) {
+            // The canvas measured the window, so a wake that has not come
+            // yet does not shorten it.
+            (
+                Self::Held {
+                    cell: held,
+                    due: Some(_),
+                },
+                E::Press { cell, again: true },
+            ) if held == cell => (Self::Pressed { cell, joined: true }, Do::Nothing),
+            (_, E::Press { cell, .. }) => (Self::Pressed { cell, joined: false }, Do::Start),
+            (Self::Pressed { cell, joined }, E::Release { hold, waiting }) => match hold.filter(|_| !joined) {
+                Some(due) => (Self::Held { cell, due: Some(due) }, Do::Nothing),
+                None if waiting => (Self::Held { cell, due: None }, Do::Nothing),
+                None => (Self::Closed, Do::End),
+            },
+            (Self::Held { cell, due: Some(due) }, E::Due { at, waiting }) if at >= due => {
+                if waiting {
+                    (Self::Held { cell, due: None }, Do::Nothing)
+                } else {
+                    (Self::Closed, Do::End)
+                }
+            }
+            (Self::Held { due: None, .. }, E::Sent) => (Self::Closed, Do::End),
+            (Self::Held { .. }, E::Close) => (Self::Closed, Do::End),
+            (group, _) => (group, Do::Nothing),
+        }
+    }
+
+    /// When the group next needs a wake to end itself: the end of the
+    /// double-click window. `None` otherwise, so nothing wakes the app for
+    /// it at rest.
+    pub(crate) fn due(self) -> Option<Instant> {
+        match self {
+            Self::Held { due, .. } => due,
+            _ => None,
+        }
+    }
+}
+
 /// Records edits as undo steps.
 #[derive(Default)]
 pub(crate) struct Edits {
@@ -219,6 +349,8 @@ pub(crate) struct Edits {
     arrow: ArrowGroup,
     /// The undo group of a screen reader's edits.
     reader: ReaderGroup,
+    /// The undo step of a press on a step grid's cell.
+    click: ClickGroup,
 }
 
 impl Edits {
@@ -240,6 +372,17 @@ impl Edits {
     /// The undo group of a screen reader's edits.
     pub(crate) fn reader_group(&self) -> ReaderGroup {
         self.reader
+    }
+
+    /// The undo step of a press on a step grid's cell.
+    pub(crate) fn click_group(&self) -> ClickGroup {
+        self.click
+    }
+
+    /// Sets the click group, after the app has applied the effect of an
+    /// event. See [`ClickGroup::on`].
+    pub(crate) fn set_click_group(&mut self, group: ClickGroup) {
+        self.click = group;
     }
 
     /// Sets the screen reader's group, after the app has applied the effect
@@ -334,6 +477,7 @@ impl Edits {
         // close a gesture that is not the group's.
         self.arrow = ArrowGroup::Closed;
         self.reader = ReaderGroup::Closed;
+        self.click = ClickGroup::Closed;
         self.record(name, now);
         self.back_on(uncommitted);
     }

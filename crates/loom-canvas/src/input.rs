@@ -43,6 +43,7 @@ mod expose_hint;
 mod face_input;
 mod focus;
 mod frame;
+mod grid_input;
 mod handle;
 mod hover_text;
 mod map;
@@ -56,7 +57,7 @@ mod select_popup;
 mod typed_field;
 pub use map::{MapGraph, MapLine, MapLineKind, MapView};
 
-pub use event::{BrowserPlacement, CanvasEvent, ControlPart};
+pub use event::{BrowserPlacement, CanvasEvent, ControlPart, GridEdit};
 pub use expose_hint::HINT_DELAY;
 pub use frame::FrameCache;
 pub use panel_edit::{EditEvent, EditGrab, EditItem, EditKind, PanelEdit, outline_dashes, panel_grip, panel_room};
@@ -458,6 +459,7 @@ impl PointerDrag {
             Interaction::Moving { ids, .. } => Self::Move(ids.clone()),
             Interaction::Resizing { module, .. } => Self::Resize(*module),
             Interaction::Turning { module, widget, .. }
+            | Interaction::Grid { module, widget, .. }
             | Interaction::Pad { module, widget, .. }
             | Interaction::Handle { module, widget, .. }
             | Interaction::Range { module, widget, .. } => Self::Knob(*module, *widget),
@@ -643,6 +645,14 @@ impl<'a> CanvasModel<'a> {
             && let Some((widget, handle)) = self.handle_at(module, world)
         {
             return Hit::Handle { module, widget, handle };
+        }
+        // A step grid is drawn, and so takes the pointer, where a tile draws
+        // its controls.
+        if let Hit::Module(module) = hit
+            && self.steps(state).of(module) != Detail::HeaderAndJacks
+            && let Some((widget, cell)) = self.grid_at(module, world)
+        {
+            return Hit::Grid { module, widget, cell };
         }
         hit
     }
@@ -1098,6 +1108,20 @@ impl<'a> CanvasModel<'a> {
         ) {
             self.emit(out, CanvasEvent::AssignCancel);
         }
+        if let Interaction::Grid { module, widget, .. } = state.interaction {
+            // A drag cut off ends as a drag: nothing flips, and no click is
+            // held for a double-click.
+            state.interaction = Interaction::Idle;
+            self.emit(
+                out,
+                CanvasEvent::GridRelease {
+                    module,
+                    widget,
+                    moved: true,
+                    hold_for: DOUBLE_CLICK,
+                },
+            );
+        }
         if matches!(
             state.interaction,
             Interaction::Moving { .. }
@@ -1244,6 +1268,23 @@ enum Interaction {
         current: Size,
         minimum: Size,
     },
+    /// A step grid's cell is pressed: the grid's gesture, from the press to
+    /// the release (panel-widgets.md, Step grid, Pointer).
+    Grid {
+        module: u32,
+        /// The grid's index in the module's panel widgets.
+        widget: usize,
+        /// The pressed cell's lane and step.
+        lane: usize,
+        step: usize,
+        /// Where the press was, on screen.
+        start: Point,
+        /// True once the pointer has gone past the click slop: a drag, not
+        /// a click.
+        moved: bool,
+        /// What the drag does.
+        drag: grid_input::GridDrag,
+    },
     /// A face's handle is dragged: each axis, `along` then `across`, moves
     /// its knob twin's position through the knob's throw
     /// (module-faces.md, How a handle moves).
@@ -1363,6 +1404,13 @@ impl Interaction {
             Self::Turning { drag, .. } | Self::Depth { drag, .. } | Self::Range { drag, .. } => drag_cursor(drag),
             Self::Scrolling { .. } => Cursor::Default,
             Self::Holding { .. } => Cursor::Pointer,
+            // A value's drag goes up and down, as a fader's; painting and
+            // drawing follow the pointer across the cells.
+            Self::Grid { drag, moved, .. } => match drag {
+                grid_input::GridDrag::Value { drag, .. } => drag_cursor(drag),
+                grid_input::GridDrag::Both { drag, .. } if *moved => drag_cursor(drag),
+                _ => Cursor::Pointer,
+            },
             Self::Pad { .. } | Self::Handle { .. } | Self::Wiring { .. } | Self::Selecting { .. } => Cursor::Crosshair,
             Self::Idle => return None,
         })
@@ -1440,6 +1488,9 @@ pub struct CanvasInput {
     /// module, the face, and the handle, so two presses on two handles of
     /// one face are no double-click.
     last_handle_click: Option<(Instant, u32, usize, usize)>,
+    /// The last click on a step grid's cell, so a second press on it can be
+    /// a double-click.
+    last_grid_click: Option<grid_input::GridClick>,
     /// The last press on empty canvas, in screen coordinates, for
     /// double-click.
     last_empty_click: Option<(Instant, Point)>,

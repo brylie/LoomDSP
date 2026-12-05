@@ -58,6 +58,9 @@ pub(crate) struct PatchSession {
     pub(crate) level_key: u64,
     /// A full command queue left graph work for a later commit.
     pub(crate) retry_commit: Option<CommitRetry>,
+    /// A step grid's edit in progress: its newest pattern, while the engine
+    /// does not have it, and the slot as the press found it.
+    pub(crate) grid: crate::grid_edits::GridSend,
     /// The copy or cut waiting for the clipboard's answer
     /// (`clipboard_write.rs`). It goes with the session, so an answer that
     /// comes after New or Open finds nothing to act on.
@@ -301,6 +304,7 @@ impl PatchSession {
             cameras: BTreeMap::new(),
             level_key: 0,
             retry_commit: None,
+            grid: crate::grid_edits::GridSend::default(),
             clipboard_write: None,
             clipboard_writes: 0,
             positions,

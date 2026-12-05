@@ -347,6 +347,8 @@ pub(super) fn takes(event: &CanvasEvent) -> bool {
         CanvasEvent::PointerDown
             | CanvasEvent::Edit(_)
             | CanvasEvent::GestureEnd
+            | CanvasEvent::GridRelease { .. }
+            | CanvasEvent::GridCancel { .. }
             | CanvasEvent::ButtonReleased { .. }
             | CanvasEvent::EditGroupEnd
             | CanvasEvent::EditGroupDue { .. }

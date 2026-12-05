@@ -332,3 +332,160 @@ fn a_reader_group_closes_and_a_closed_one_is_quiet() {
     }
     assert_eq!(ReaderGroup::Closed.due(), None);
 }
+
+/// A cell of the first grid on tile 1.
+fn cell(step: usize) -> GridCell {
+    GridCell {
+        tile: 1,
+        widget: 0,
+        lane: 0,
+        step,
+    }
+}
+
+/// A click holds its step for the double-click window, and the window's
+/// end closes it.
+#[test]
+fn a_click_holds_its_step_until_the_window_ends() {
+    let t = Instant::now();
+    let ms = Duration::from_millis;
+    let (group, effect) = ClickGroup::Closed.on(ClickEvent::Press {
+        cell: cell(2),
+        again: false,
+    });
+    assert_eq!(effect, ArrowEffect::Start);
+    let (group, effect) = group.on(ClickEvent::Release {
+        hold: Some(t + ms(400)),
+        waiting: false,
+    });
+    assert_eq!(effect, ArrowEffect::Nothing);
+    assert_eq!(group.due(), Some(t + ms(400)));
+    let early = group.on(ClickEvent::Due {
+        at: t + ms(399),
+        waiting: false,
+    });
+    assert_eq!(early, (group, ArrowEffect::Nothing));
+    let late = group.on(ClickEvent::Due {
+        at: t + ms(400),
+        waiting: false,
+    });
+    assert_eq!(late, (ClickGroup::Closed, ArrowEffect::End));
+}
+
+/// The second press of a double-click joins the click's step, and its
+/// release ends the step without another window.
+#[test]
+fn a_double_click_is_one_step() {
+    let t = Instant::now();
+    let held = ClickGroup::Held {
+        cell: cell(2),
+        due: Some(t),
+    };
+    let (group, effect) = held.on(ClickEvent::Press {
+        cell: cell(2),
+        again: true,
+    });
+    assert_eq!(effect, ArrowEffect::Nothing);
+    assert_eq!(
+        group,
+        ClickGroup::Pressed {
+            cell: cell(2),
+            joined: true
+        }
+    );
+    let released = group.on(ClickEvent::Release {
+        hold: Some(t),
+        waiting: false,
+    });
+    assert_eq!(released, (ClickGroup::Closed, ArrowEffect::End));
+}
+
+/// A press on another cell, or one the canvas does not call a second
+/// press, starts a step of its own.
+#[test]
+fn a_press_elsewhere_starts_a_new_step() {
+    let held = ClickGroup::Held {
+        cell: cell(2),
+        due: Some(Instant::now()),
+    };
+    for (pressed, again) in [(cell(3), true), (cell(2), false)] {
+        let (group, effect) = held.on(ClickEvent::Press { cell: pressed, again });
+        assert_eq!(effect, ArrowEffect::Start);
+        assert_eq!(
+            group,
+            ClickGroup::Pressed {
+                cell: pressed,
+                joined: false
+            }
+        );
+    }
+    // A step held only by a waiting value has no window to join.
+    let waiting = ClickGroup::Held {
+        cell: cell(2),
+        due: None,
+    };
+    let (_, effect) = waiting.on(ClickEvent::Press {
+        cell: cell(2),
+        again: true,
+    });
+    assert_eq!(effect, ArrowEffect::Start);
+}
+
+/// A drag ends its step at release, and a value that waits for room holds
+/// it until the value is sent.
+#[test]
+fn a_waiting_value_holds_the_step_until_it_is_sent() {
+    let pressed = ClickGroup::Pressed {
+        cell: cell(0),
+        joined: false,
+    };
+    let dragged = pressed.on(ClickEvent::Release {
+        hold: None,
+        waiting: false,
+    });
+    assert_eq!(dragged, (ClickGroup::Closed, ArrowEffect::End));
+    let (group, effect) = pressed.on(ClickEvent::Release {
+        hold: None,
+        waiting: true,
+    });
+    assert_eq!(effect, ArrowEffect::Nothing);
+    assert_eq!(
+        group,
+        ClickGroup::Held {
+            cell: cell(0),
+            due: None
+        }
+    );
+    assert_eq!(group.due(), None, "no wake while only a value waits");
+    assert_eq!(group.on(ClickEvent::Sent), (ClickGroup::Closed, ArrowEffect::End));
+    // The window's end while the value waits keeps the step.
+    let t = Instant::now();
+    let windowed = ClickGroup::Held {
+        cell: cell(0),
+        due: Some(t),
+    };
+    let due = windowed.on(ClickEvent::Due { at: t, waiting: true });
+    assert_eq!(due, (group, ArrowEffect::Nothing));
+    // A value sent inside the window leaves the window open.
+    assert_eq!(windowed.on(ClickEvent::Sent), (windowed, ArrowEffect::Nothing));
+}
+
+/// Another action ends a held step first, but a press still down keeps
+/// its step.
+#[test]
+fn another_action_closes_a_held_step_but_not_a_press() {
+    let held = ClickGroup::Held {
+        cell: cell(0),
+        due: Some(Instant::now()),
+    };
+    assert_eq!(held.on(ClickEvent::Close), (ClickGroup::Closed, ArrowEffect::End));
+    let pressed = ClickGroup::Pressed {
+        cell: cell(0),
+        joined: false,
+    };
+    assert_eq!(pressed.on(ClickEvent::Close), (pressed, ArrowEffect::Nothing));
+    assert_eq!(
+        ClickGroup::Closed.on(ClickEvent::Close),
+        (ClickGroup::Closed, ArrowEffect::Nothing)
+    );
+}

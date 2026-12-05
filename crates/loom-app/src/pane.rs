@@ -308,11 +308,11 @@ impl App {
                     self.effect(Effects::focus_as_input(controls_id()));
                 }
             }
-            CanvasEvent::GestureStart => {
+            CanvasEvent::GestureStart | CanvasEvent::GridPress { .. } => {
                 self.session.pane.gesture = true;
                 self.view_event(View::Pane, event);
             }
-            CanvasEvent::GestureEnd => {
+            CanvasEvent::GestureEnd | CanvasEvent::GridRelease { .. } | CanvasEvent::GridCancel { .. } => {
                 self.session.pane.gesture = false;
                 self.view_event(View::Pane, event);
             }
@@ -336,6 +336,7 @@ impl App {
             | CanvasEvent::ButtonReleased { .. }
             | CanvasEvent::SetControl { .. }
             | CanvasEvent::SetValue { .. }
+            | CanvasEvent::GridEdit { .. }
             | CanvasEvent::TypedValue { .. }
             | CanvasEvent::TypedFieldChanged
             | CanvasEvent::ButtonArrow { .. }

@@ -421,4 +421,102 @@ pub enum CanvasEvent {
         /// The redraw's time.
         at: Instant,
     },
+    /// A press on a step grid's cell: the grid's gesture starts, in place of
+    /// [`CanvasEvent::GestureStart`]. The app decides with it whether the
+    /// press joins the step a click on the same cell left open
+    /// (`docs/design/undo.md`, Gestures).
+    GridPress {
+        /// Module ID: the tile the grid is drawn on.
+        module: u32,
+        /// The grid's index in the module's panel widgets.
+        widget: usize,
+        /// The pressed cell's lane, from the top.
+        lane: usize,
+        /// The pressed cell's step, from the first.
+        step: usize,
+        /// True when this is the second press of a double-click: the same
+        /// cell, close to the first press, within the double-click time of
+        /// its release. The canvas alone keeps that time and that slop.
+        again: bool,
+    },
+    /// An edit of a step grid's cells (panel-widgets.md, Step grid).
+    GridEdit {
+        /// Module ID: the tile the grid is drawn on.
+        module: u32,
+        /// The grid's index in the module's panel widgets.
+        widget: usize,
+        /// What changes.
+        edit: GridEdit,
+        /// True for a move of a drag after its press: the app sends those
+        /// at most once a frame. A press, a release, a key, and a reset
+        /// are sent at once.
+        moving: bool,
+    },
+    /// The press on a step grid let go: the grid's gesture ends, in place of
+    /// [`CanvasEvent::GestureEnd`]. Also sent when the drag is cut off, as
+    /// a drag that moved.
+    GridRelease {
+        /// Module ID: the tile the grid is drawn on.
+        module: u32,
+        /// The grid's index in the module's panel widgets.
+        widget: usize,
+        /// True when the pointer went past the click slop: a drag. A
+        /// click's step is held open for `hold_for`, so a second press on
+        /// the same cell joins it.
+        moved: bool,
+        /// How long a click's step stays open for a double-click.
+        hold_for: Duration,
+    },
+    /// Escape during a drag on a step grid: the cells go back to what they
+    /// were at the press, and the gesture ends with no step.
+    GridCancel {
+        /// Module ID: the tile the grid is drawn on.
+        module: u32,
+        /// The grid's index in the module's panel widgets.
+        widget: usize,
+    },
+}
+
+/// One edit of a step grid's cells. Steps and lanes count from 0, as the
+/// grid draws them.
+#[derive(Debug, Clone, PartialEq)]
+pub enum GridEdit {
+    /// The gate of each step in `steps` goes `on`: a click's flip, or the
+    /// run of cells a paint passed.
+    Set {
+        /// The lane.
+        lane: usize,
+        /// The steps, a run along the lane.
+        steps: std::ops::RangeInclusive<usize>,
+        /// What each gate becomes.
+        on: bool,
+    },
+    /// One step's value, from 0 to 1.
+    Value {
+        /// The lane.
+        lane: usize,
+        /// The step.
+        step: usize,
+        /// The value.
+        value: f32,
+    },
+    /// A drawn run: the steps from `from`'s to `to`'s, either way along
+    /// the lane, take values in a straight line between the two, so a fast
+    /// move leaves no gap.
+    Draw {
+        /// The lane.
+        lane: usize,
+        /// Where the run starts: its step and value.
+        from: (usize, f32),
+        /// Where the run ends: its step and value.
+        to: (usize, f32),
+    },
+    /// The step goes back to the slot's default step: its gate and value
+    /// only.
+    Reset {
+        /// The lane.
+        lane: usize,
+        /// The step.
+        step: usize,
+    },
 }

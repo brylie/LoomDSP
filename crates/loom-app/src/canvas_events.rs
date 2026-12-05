@@ -141,6 +141,33 @@ impl App {
                     self.hint_at_the_pane();
                 }
             }
+            // A step grid's press is a step of its own, held through the
+            // double-click window (`grid_edits.rs`). Its release does not
+            // end the step: the click group's end does, after it sends the
+            // last value.
+            CanvasEvent::GridPress {
+                module,
+                widget,
+                lane,
+                step,
+                again,
+            } => self.grid_press(
+                crate::edits::GridCell {
+                    tile: module,
+                    widget,
+                    lane,
+                    step,
+                },
+                again,
+            ),
+            CanvasEvent::GridEdit {
+                module,
+                widget,
+                edit,
+                moving,
+            } => self.grid_edit(module, widget, &edit, moving),
+            CanvasEvent::GridRelease { moved, hold_for, .. } => self.grid_release(moved, hold_for),
+            CanvasEvent::GridCancel { .. } => self.grid_cancel(),
             CanvasEvent::GestureStart => {
                 // An arrow key still held in another view has a step of its
                 // own.
@@ -170,6 +197,10 @@ impl App {
             CanvasEvent::EditGroupDue { at } => {
                 self.reader_event(crate::edits::ReaderEvent::Due(at));
                 self.arrow_event(ArrowEvent::Due(at));
+                let waiting = self.session.grid.waiting();
+                self.click_event(crate::edits::ClickEvent::Due { at, waiting });
+                // A drag's wait shows once it has lasted long enough.
+                self.refresh_engine_busy();
             }
             CanvasEvent::Select(ids) => {
                 self.session.outline.focus_port = None;

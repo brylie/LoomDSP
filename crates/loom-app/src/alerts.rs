@@ -59,8 +59,12 @@ pub enum Cause {
     /// have better things to do than free disk space. Clears when autosave
     /// works again.
     Autosave,
-    /// A staged or refused commit. Clears when the graph reaches the engine.
+    /// A refused commit. Clears when the graph reaches the engine.
     Commit,
+    /// A change waits for room in the audio engine's queue: the graph's
+    /// commit or a step grid's pattern. One cause for both, so the two
+    /// never show at once. Clears when neither waits.
+    EngineBusy,
     /// The window's graphics device was lost. A kept warning with no
     /// dismiss button: it clears when a new device draws its first frame
     /// (ui-layer.md, section 2, rule 12).

@@ -1,0 +1,473 @@
+//! Tests for a step grid's pointer input (panel-widgets.md, Step grid,
+//! Pointer).
+
+use super::*;
+use crate::DataViews;
+use crate::camera::Camera;
+use crate::data_view::{GridCell, GridLaneView};
+use crate::scene::{HoverText, ModuleView, PanelView, WidgetView};
+
+/// The tile's ID.
+const TILE: u32 = 1;
+/// The grid's widget index: a knob comes first.
+const GRID_WIDGET: usize = 1;
+/// The lanes, top first.
+const GATE: usize = 0;
+const VALUE: usize = 1;
+const BOTH: usize = 2;
+const CHORD: usize = 3;
+
+/// A tile with a knob, then a grid of a gate, a value, a both, and a chord
+/// lane, 4 steps across.
+fn scene() -> Scene {
+    let widget = |kind, y| WidgetView {
+        kind,
+        x: 0,
+        y,
+        label: String::new(),
+        hover: HoverText::default(),
+        hidden: false,
+        exposed: false,
+        inert: false,
+        given_size: None,
+        takes_modulation: false,
+    };
+    let lane = |label: &str, form| GridLaneView {
+        label: label.into(),
+        form,
+    };
+    let grid = GridView {
+        lanes: vec![
+            lane("Gate", LaneForm::Gates),
+            lane("Level", LaneForm::Values),
+            lane("Accent", LaneForm::Both),
+            lane("Chord", LaneForm::Chords),
+        ],
+        across: 4,
+        scrolls: false,
+    };
+    let tile = ModuleView {
+        size: None,
+        unknown: false,
+        voices: 1,
+        id: TILE,
+        title: "Steps".into(),
+        hover: HoverText::default(),
+        icon: None,
+        position: Point::ORIGIN,
+        inputs: vec![],
+        outputs: vec![],
+        panel: PanelView {
+            width: 11,
+            height: 12,
+            widgets: vec![
+                widget(WidgetViewKind::Knob { steps: 0 }, 0),
+                widget(WidgetViewKind::Grid(Box::new(grid)), 3),
+            ],
+            ..PanelView::default()
+        },
+    };
+    Scene::new(vec![tile], Vec::new())
+}
+
+/// The grid's cells: 4 steps a lane, the first gate on, values at 0.5,
+/// the both lane's first gate on at 0.25, and a chord on the first step.
+fn views() -> DataViews {
+    let cell = |on, value| GridCell { on, value };
+    let mut views = DataViews::default();
+    views.set(
+        TILE,
+        GRID_WIDGET,
+        GridData {
+            lanes: vec![
+                vec![cell(true, 0.0), cell(false, 0.0), cell(false, 0.0), cell(false, 0.0)],
+                vec![cell(false, 0.5); 4],
+                vec![
+                    cell(true, 0.25),
+                    cell(false, 0.25),
+                    cell(false, 0.25),
+                    cell(false, 0.25),
+                ],
+                vec![cell(true, 0.0), cell(false, 0.0), cell(false, 0.0), cell(false, 0.0)],
+            ],
+        },
+    );
+    views
+}
+
+/// A state at zoom 1, so a screen point is the world point.
+fn state() -> CanvasInput {
+    CanvasInput {
+        camera: Camera {
+            origin: Point::ORIGIN,
+            zoom: 1.0,
+        },
+        ..CanvasInput::default()
+    }
+}
+
+/// The screen point at the centre of a cell, moved by `by`.
+fn cell(canvas: &CanvasModel<'_>, lane: usize, step: usize, by: Vector) -> Point {
+    let (view, origin, _) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
+    view.cell_rect(origin, lane, step).center() + by
+}
+
+/// Sends one pointer event at `at`, and what the canvas reported.
+fn pointer(
+    canvas: &CanvasModel<'_>,
+    state: &mut CanvasInput,
+    event: PointerEvent,
+    at: Point,
+    now: Instant,
+) -> Vec<CanvasEvent> {
+    let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
+    let mut out = Reaction::default();
+    canvas.handle(state, Some(&Event::Pointer(event)), Some(at), bounds, now, &mut out);
+    out.events
+}
+
+/// A press at `at`: the pointer moves there first.
+fn press(canvas: &CanvasModel<'_>, state: &mut CanvasInput, at: Point, now: Instant) -> Vec<CanvasEvent> {
+    pointer(canvas, state, PointerEvent::Moved, at, now);
+    pointer(canvas, state, PointerEvent::Pressed(PointerButton::Left), at, now)
+}
+
+/// A move to `at` with the button held.
+fn drag(canvas: &CanvasModel<'_>, state: &mut CanvasInput, at: Point, now: Instant) -> Vec<CanvasEvent> {
+    pointer(canvas, state, PointerEvent::Moved, at, now)
+}
+
+/// A release at `at`.
+fn release(canvas: &CanvasModel<'_>, state: &mut CanvasInput, at: Point, now: Instant) -> Vec<CanvasEvent> {
+    pointer(canvas, state, PointerEvent::Released(PointerButton::Left), at, now)
+}
+
+/// Only the grid's own events, in order.
+fn grid_events(events: Vec<CanvasEvent>) -> Vec<CanvasEvent> {
+    events
+        .into_iter()
+        .filter(|event| {
+            matches!(
+                event,
+                CanvasEvent::GridPress { .. }
+                    | CanvasEvent::GridEdit { .. }
+                    | CanvasEvent::GridRelease { .. }
+                    | CanvasEvent::GridCancel { .. }
+                    | CanvasEvent::GestureStart
+                    | CanvasEvent::GestureEnd
+                    | CanvasEvent::Move { .. }
+            )
+        })
+        .collect()
+}
+
+fn pressed(lane: usize, step: usize, again: bool) -> CanvasEvent {
+    CanvasEvent::GridPress {
+        module: TILE,
+        widget: GRID_WIDGET,
+        lane,
+        step,
+        again,
+    }
+}
+
+fn edit(edit: GridEdit, moving: bool) -> CanvasEvent {
+    CanvasEvent::GridEdit {
+        module: TILE,
+        widget: GRID_WIDGET,
+        edit,
+        moving,
+    }
+}
+
+fn released(moved: bool) -> CanvasEvent {
+    CanvasEvent::GridRelease {
+        module: TILE,
+        widget: GRID_WIDGET,
+        moved,
+        hold_for: DOUBLE_CLICK,
+    }
+}
+
+const STILL: Vector = Vector::new(0.0, 0.0);
+
+/// A press on a gate cell flips it at once, a drag paints each cell it
+/// passes with that state, a fast drag leaves no gap, and the drag stays
+/// in its lane.
+#[test]
+fn a_gate_flips_on_press_and_a_drag_paints_a_run() {
+    let (scene, views, selected) = (scene(), views(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = state();
+    let now = Instant::now();
+    let first = press(&canvas, &mut state, cell(&canvas, GATE, 1, STILL), now);
+    assert_eq!(
+        grid_events(first),
+        [
+            pressed(GATE, 1, false),
+            edit(
+                GridEdit::Set {
+                    lane: GATE,
+                    steps: 1..=1,
+                    on: true
+                },
+                false
+            ),
+        ]
+    );
+    // Straight to the last step, below the lane: the steps between fill in.
+    let to = cell(&canvas, VALUE, 3, STILL);
+    assert_eq!(
+        grid_events(drag(&canvas, &mut state, to, now)),
+        [edit(
+            GridEdit::Set {
+                lane: GATE,
+                steps: 1..=3,
+                on: true
+            },
+            true
+        )]
+    );
+    assert!(grid_events(drag(&canvas, &mut state, to + Vector::new(1.0, 0.0), now)).is_empty());
+    let back = cell(&canvas, GATE, 0, STILL);
+    assert_eq!(
+        grid_events(drag(&canvas, &mut state, back, now)),
+        [edit(
+            GridEdit::Set {
+                lane: GATE,
+                steps: 0..=3,
+                on: true
+            },
+            true
+        )]
+    );
+    assert_eq!(grid_events(release(&canvas, &mut state, back, now)), [released(true)]);
+}
+
+/// A press on a value cell changes nothing; the drag changes the value
+/// relatively, 200 px for the range, Shift ten times finer, and stays on its
+/// cell.
+#[test]
+fn a_value_drag_is_relative_and_stays_on_its_cell() {
+    let (scene, views, selected) = (scene(), views(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = state();
+    let now = Instant::now();
+    let at = cell(&canvas, VALUE, 2, STILL);
+    assert_eq!(
+        grid_events(press(&canvas, &mut state, at, now)),
+        [pressed(VALUE, 2, false)]
+    );
+    let value = |value| {
+        edit(
+            GridEdit::Value {
+                lane: VALUE,
+                step: 2,
+                value,
+            },
+            true,
+        )
+    };
+    let up = at + Vector::new(40.0, -40.0);
+    assert_eq!(grid_events(drag(&canvas, &mut state, up, now)), [value(0.7)]);
+    state.modifiers.shift = true;
+    let finer = up + Vector::new(0.0, -100.0);
+    assert_eq!(grid_events(drag(&canvas, &mut state, finer, now)), [value(0.75)]);
+    assert_eq!(grid_events(release(&canvas, &mut state, finer, now)), [released(true)]);
+}
+
+/// With Alt, a press draws the cell at the pointer's height, and a drag
+/// draws a straight line between where it was and where it is, either way
+/// along the lane.
+#[test]
+fn alt_draws_a_line_across_the_lane() {
+    let (scene, views, selected) = (scene(), views(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = state();
+    state.modifiers.alt = true;
+    let now = Instant::now();
+    let (view, origin, _) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
+    let inset = canvas.style.canvas.controls.cell_inset;
+    let height = |at: Point| view.value_at(origin, BOTH, at.y, inset);
+    let start = cell(&canvas, BOTH, 3, Vector::new(0.0, -6.0));
+    assert_eq!(
+        grid_events(press(&canvas, &mut state, start, now)),
+        [
+            pressed(BOTH, 3, false),
+            edit(
+                GridEdit::Value {
+                    lane: BOTH,
+                    step: 3,
+                    value: height(start)
+                },
+                false
+            ),
+        ]
+    );
+    let end = cell(&canvas, BOTH, 0, Vector::new(0.0, 8.0));
+    assert_eq!(
+        grid_events(drag(&canvas, &mut state, end, now)),
+        [edit(
+            GridEdit::Draw {
+                lane: BOTH,
+                from: (3, height(start)),
+                to: (0, height(end)),
+            },
+            true
+        )]
+    );
+    // Alt on a gate lane flips, as a plain press does.
+    let mut state = self::state();
+    state.modifiers.alt = true;
+    let gate = grid_events(press(&canvas, &mut state, cell(&canvas, GATE, 2, STILL), now));
+    assert!(matches!(
+        gate[1],
+        CanvasEvent::GridEdit {
+            edit: GridEdit::Set { .. },
+            ..
+        }
+    ));
+}
+
+/// A cell of both lanes flips its gate at release, inside the gesture, only
+/// when the pointer stayed within the click slop; a drag past it changes
+/// only the value, counted from where it left the slop.
+#[test]
+fn a_cell_of_both_lanes_flips_on_release_and_drags_its_value() {
+    let (scene, views, selected) = (scene(), views(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let now = Instant::now();
+    let mut state = state();
+    let at = cell(&canvas, BOTH, 0, STILL);
+    assert_eq!(
+        grid_events(press(&canvas, &mut state, at, now)),
+        [pressed(BOTH, 0, false)]
+    );
+    let near = at + Vector::new(0.0, -CLICK_SLOP);
+    assert!(
+        grid_events(drag(&canvas, &mut state, near, now)).is_empty(),
+        "within the slop"
+    );
+    assert_eq!(
+        grid_events(release(&canvas, &mut state, near, now)),
+        [
+            edit(
+                GridEdit::Set {
+                    lane: BOTH,
+                    steps: 0..=0,
+                    on: false
+                },
+                false
+            ),
+            released(false),
+        ]
+    );
+    let mut state = self::state();
+    press(&canvas, &mut state, at, now);
+    drag(&canvas, &mut state, near, now);
+    let up = near + Vector::new(0.0, -50.0);
+    assert_eq!(
+        grid_events(drag(&canvas, &mut state, up, now)),
+        [edit(
+            GridEdit::Value {
+                lane: BOTH,
+                step: 0,
+                value: 0.5
+            },
+            true
+        )]
+    );
+    assert_eq!(grid_events(release(&canvas, &mut state, up, now)), [released(true)]);
+}
+
+/// A second press on a clicked cell, near the first and within the
+/// double-click time of its release, resets it; a press on the next cell,
+/// or after the time, is a new click.
+#[test]
+fn a_second_press_on_the_same_cell_resets_it() {
+    let (scene, views, selected) = (scene(), views(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let now = Instant::now();
+    let soon = now + DOUBLE_CLICK / 2;
+    let at = cell(&canvas, VALUE, 1, STILL);
+    let click = |state: &mut CanvasInput, at, when| {
+        let events = grid_events(press(&canvas, state, at, when));
+        release(&canvas, state, at, when);
+        events
+    };
+    let mut state = state();
+    click(&mut state, at, now);
+    assert_eq!(
+        click(&mut state, at + Vector::new(DOUBLE_CLICK_SLOP, 0.0), soon),
+        [
+            pressed(VALUE, 1, true),
+            edit(GridEdit::Reset { lane: VALUE, step: 1 }, false)
+        ]
+    );
+    assert_eq!(
+        click(&mut state, at, soon),
+        [pressed(VALUE, 1, false)],
+        "a reset's release holds no click"
+    );
+    let mut state = self::state();
+    click(&mut state, at, now);
+    assert_eq!(
+        click(&mut state, cell(&canvas, VALUE, 2, STILL), soon),
+        [pressed(VALUE, 2, false)]
+    );
+    let mut state = self::state();
+    click(&mut state, at, now);
+    assert_eq!(click(&mut state, at, now + DOUBLE_CLICK), [pressed(VALUE, 1, false)]);
+    let mut state = self::state();
+    click(&mut state, at, now);
+    let far = at + Vector::new(DOUBLE_CLICK_SLOP + 1.0, 0.0);
+    assert_eq!(click(&mut state, far, soon), [pressed(VALUE, 1, false)]);
+}
+
+/// A chord cell, the column of lane names, and the room past the steps take
+/// a press and do nothing, and a drag from them never moves the tile.
+#[test]
+fn a_press_on_a_chord_or_off_the_cells_does_nothing() {
+    let (scene, views, selected) = (scene(), views(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let now = Instant::now();
+    let (view, origin, _) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
+    let names = view.name_rect(origin, GATE).center();
+    for at in [cell(&canvas, CHORD, 0, STILL), names] {
+        let mut state = state();
+        let mut events = press(&canvas, &mut state, at, now);
+        events.extend(drag(&canvas, &mut state, at + Vector::new(60.0, 60.0), now));
+        events.extend(release(&canvas, &mut state, at + Vector::new(60.0, 60.0), now));
+        assert_eq!(grid_events(events), [], "{at:?}");
+    }
+}
+
+/// Escape during a drag cancels it: the canvas says so, and sends no
+/// release.
+#[test]
+fn escape_cancels_a_drag() {
+    let (scene, views, selected) = (scene(), views(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let now = Instant::now();
+    let mut state = state();
+    let at = cell(&canvas, GATE, 1, STILL);
+    press(&canvas, &mut state, at, now);
+    let escape = Event::Key(KeyEvent::Pressed {
+        key: Key::Escape,
+        modifiers: Modifiers::NONE,
+        text: None,
+        repeat: false,
+        code: loom_ui_core::Code::Other,
+    });
+    let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
+    let mut out = Reaction::default();
+    canvas.handle(&mut state, Some(&escape), Some(at), bounds, now, &mut out);
+    assert_eq!(
+        out.events,
+        [CanvasEvent::GridCancel {
+            module: TILE,
+            widget: GRID_WIDGET
+        }]
+    );
+    assert!(grid_events(release(&canvas, &mut state, at, now)).is_empty());
+}

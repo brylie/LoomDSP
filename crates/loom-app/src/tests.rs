@@ -49,7 +49,7 @@ fn a_staged_paste_says_which_panels_were_put_right() {
         app.alerts.status(),
         "Pasted Amp. Amp: its panel was put right: \"gain\" was added."
     );
-    assert_eq!(app.alerts.top_kept().unwrap().cause, alerts::Cause::Commit);
+    assert_eq!(app.alerts.top_kept().unwrap().cause, alerts::Cause::EngineBusy);
     let _ = app.send(Message::WindowRescaled);
     assert!(app.session.retry_commit.is_none());
 }
@@ -69,7 +69,7 @@ fn a_staged_paste_says_what_was_left_out() {
         let text = format!("Patch(version: 1, modules: [{module}, {}])", modules.join(", "));
         app.paste(Point::ORIGIN, loom_ui::ClipboardText::Text(text));
         assert!(app.session.retry_commit.is_some(), "the paste waits");
-        assert_eq!(app.alerts.top_kept().unwrap().cause, alerts::Cause::Commit);
+        assert_eq!(app.alerts.top_kept().unwrap().cause, alerts::Cause::EngineBusy);
         app.alerts.status().to_string()
     };
     assert_eq!(
@@ -92,7 +92,7 @@ fn a_commit_that_cannot_retry_is_kept_until_the_next_commit() {
     app.commit_failed(&LoomError::QueueFull, 0);
     assert!(app.session.retry_commit.is_some());
     assert_eq!(app.alerts.severity(), alerts::Severity::Warning);
-    assert_eq!(app.alerts.top_kept().unwrap().cause, alerts::Cause::Commit);
+    assert_eq!(app.alerts.top_kept().unwrap().cause, alerts::Cause::EngineBusy);
     app.commit_failed(&LoomError::TooManyModules(4), 0);
     assert!(app.session.retry_commit.is_none());
     assert_eq!(app.alerts.severity(), alerts::Severity::Alarm);
@@ -167,7 +167,7 @@ fn the_playing_engine_wakes_a_staged_commit_and_keeps_undo() {
         app.alerts
             .kept()
             .iter()
-            .all(|problem| problem.cause != alerts::Cause::Commit)
+            .all(|problem| problem.cause != alerts::Cause::EngineBusy)
     );
 
     app.undo();

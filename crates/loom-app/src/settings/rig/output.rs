@@ -580,6 +580,7 @@ impl App {
             }
             Err(error) => self.alerts.error(crate::alerts::Cause::Commit, error.to_string()),
         }
+        self.grid_after_swap();
         // The new engine needs the panic trigger and the open MIDI inputs,
         // as in `play`, so panic and held-note release still work.
         self.send_panic_trigger();
@@ -615,6 +616,7 @@ impl App {
         self.session.controller = controller;
         self.session.retry_commit = None;
         self.alerts.clear(crate::alerts::Cause::Commit);
+        self.grid_after_swap();
         self.send_panic_trigger();
         self.connect_midi(false, false);
         self.session.engine.monitor =

@@ -1550,6 +1550,18 @@ pub enum Hit {
         /// The handle's index in the face's handles.
         handle: usize,
     },
+    /// A step grid, ahead of the tile under it: a press there never moves
+    /// the tile (panel-widgets.md, Step grid).
+    Grid {
+        /// Module ID.
+        module: u32,
+        /// The grid's index in the module's panel widgets.
+        widget: usize,
+        /// The drawn cell under the point, as (lane, step), or `None` on
+        /// the grid's other parts: its column of lane names, its marker
+        /// row, and the room past a lane's drawn steps.
+        cell: Option<(usize, usize)>,
+    },
     /// A control on a module's panel.
     Widget {
         /// Module ID.
