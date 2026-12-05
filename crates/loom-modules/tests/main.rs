@@ -12,6 +12,7 @@ mod common;
 
 mod audio_input;
 mod cable_fade;
+mod chord;
 mod clock_logic;
 mod copy_state;
 mod delay_effect;

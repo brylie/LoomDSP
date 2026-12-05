@@ -1554,3 +1554,66 @@ fn switching_scales_never_allocates() {
         parts.controller.collect_garbage();
     }
 }
+
+/// Chord with a filled lane, stepping 64 times a bar while a Scale and
+/// Tuning module switches key on every bar, never allocates on the audio
+/// thread: not on a chord change, not on a scale-step chord, not on a Rest,
+/// and not when the lane is edited while it plays (p2-modules.md, Chord,
+/// criterion on allocation).
+#[test]
+fn chord_changes_never_allocate() {
+    use loom_core::{Chord, ChordEntry, ChordRoot, ChordShape, Lane, NoteName, Pattern, SlotData};
+    use std::sync::Arc;
+    let chord = |root: ChordRoot, shape: &str, inversion: Option<u8>| {
+        ChordEntry::Chord(Chord {
+            root,
+            shape: ChordShape::parse(shape).unwrap(),
+            inversion,
+            octave_spread: Some(1),
+        })
+    };
+    let name = |text: &str| ChordRoot::Name(NoteName::parse(text).unwrap());
+    let lane = |round: u8| {
+        let steps = vec![
+            Some(chord(name("C"), "major", Some(2))),
+            Some(chord(name("A"), "minor", None)),
+            Some(chord(ChordRoot::Degree(5 + round % 3), "scale7", None)),
+            Some(ChordEntry::Rest),
+            None,
+            Some(chord(name("G"), "7", Some(round % 4))),
+        ];
+        SlotData::Pattern(Arc::new(Pattern::new(vec![Lane::Chords(steps)], Vec::new()).0))
+    };
+    let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
+    let c = &mut parts.controller;
+    c.set_time_signature(TimeSignature::new(1, 4)).unwrap();
+    c.set_tempo(300.0).unwrap();
+    c.set_running(true).unwrap();
+    let scale = c.add_module("loom.pitch.scale").unwrap();
+    c.set_param_named(scale, "scales", 3.0).unwrap();
+    let bar = c.add_module("loom.phase.trigger").unwrap();
+    c.connect_named(bar, "trigger", scale, "next").unwrap();
+    let player = c.add_module("loom.note.chord").unwrap();
+    c.set_param_named(player, "division", 64.0).unwrap();
+    c.set_param_named(player, "steps", 6.0).unwrap();
+    c.set_param_named(player, "voices", 3.0).unwrap();
+    let index = loom_modules::note::CHORD.data_index("chords").unwrap();
+    c.set_data(player, index, lane(0)).unwrap();
+    let merge = c.add_module("loom.voice.merge").unwrap();
+    let out = c.add_module("loom.io.audio-out").unwrap();
+    c.connect_named(player, "pitch", merge, "in").unwrap();
+    c.connect_named(player, "gate", merge, "gate").unwrap();
+    c.connect_named(merge, "out", out, "in").unwrap();
+    c.commit().unwrap();
+    let mut left = vec![0.0; 512];
+    let mut right = vec![0.0; 512];
+    for i in 0..48usize {
+        if i % 8 == 4 {
+            // Control thread: an edit while the lane plays.
+            parts.controller.set_data(player, index, lane(i as u8)).unwrap();
+        }
+        parts.controller.collect_garbage();
+        let frames = [1, 77, 128, 512][i % 4];
+        assert_no_alloc(|| parts.engine.process(&mut left[..frames], &mut right[..frames]));
+    }
+}

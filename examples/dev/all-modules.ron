@@ -80,6 +80,7 @@ Patch(
         PatchModule(id: 72, kind: "loom.fx.delay@1", position: Some((0.0, 4800.0))),
         PatchModule(id: 73, kind: "loom.pitch.scale@1", position: Some((2400.0, 4200.0))),
         PatchModule(id: 74, kind: "loom.pitch.quantise@1", position: Some((900.0, 4800.0))),
+        PatchModule(id: 75, kind: "loom.note.chord@1", position: Some((1500.0, 4800.0))),
         PatchModule(id: 99, kind: "loom.clock.transport@1", position: Some((2400.0, 0.0))),
     ],
     cables: [],

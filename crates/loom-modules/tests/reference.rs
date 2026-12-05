@@ -354,6 +354,44 @@ fn voice_assign() {
         .check(reference!("voice_assign"));
 }
 
+/// Reference render for `loom.note.chord`: four chords in Clock mode, one
+/// every 1,200 frames, the library item's progression, on 8 voices in
+/// Oldest. The gate falls and rises again in the third chord, and the
+/// velocity rises at each step.
+#[test]
+fn note_chord() {
+    use loom_core::{Chord, ChordEntry, ChordRoot, ChordShape, Lane, NoteName, Pattern, SlotData};
+    let chord = |root: &str, shape: &str, inversion: Option<u8>| {
+        Some(ChordEntry::Chord(Chord {
+            root: ChordRoot::Name(NoteName::parse(root).unwrap()),
+            shape: ChordShape::parse(shape).unwrap(),
+            inversion,
+            octave_spread: None,
+        }))
+    };
+    let steps = vec![
+        chord("C", "major", Some(2)),
+        chord("A", "minor", None),
+        chord("F", "major", Some(1)),
+        chord("G", "7", None),
+    ];
+    let lane = SlotData::Pattern(std::sync::Arc::new(
+        Pattern::new(vec![Lane::Chords(steps)], Vec::new()).0,
+    ));
+    Harness::new(&loom_modules::note::CHORD)
+        .reference_outputs(&["pitch", "gate", "velocity"])
+        .seconds(0.1)
+        .data("chords", lane)
+        .param("read", 1.0)
+        .input("clock", Signal::from_fn(|frame| trigger(frame % 1_200 == 0)))
+        .input(
+            "gate",
+            Signal::from_fn(|frame| if (3_000..3_300).contains(&frame) { 0.0 } else { 1.0 }),
+        )
+        .input("velocity", Signal::from_fn(|frame| 0.5 + (frame / 1_200) as f32 * 0.1))
+        .check(reference!("note_chord"));
+}
+
 /// Voice split on an 8-voice bundle of tones, one pitch per voice. `first`
 /// steps from 1 to 3 to 8, so the outputs move to later voices, and the ones
 /// past voice 8 hold the default.
@@ -965,6 +1003,7 @@ fn every_dsp_module_has_a_reference_test() {
         &loom_modules::voice::SPLIT,
         &loom_modules::voice::SPREAD,
         &loom_modules::voice::ASSIGN,
+        &loom_modules::note::CHORD,
         &midi::CONTROLLER_IN,
         &display::METER,
         &display::SCOPE,
