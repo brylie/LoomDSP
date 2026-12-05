@@ -97,6 +97,7 @@ impl App {
             CanvasEvent::ExposeHint(hint) => self.session.pane.hint = hint,
             CanvasEvent::GridHint(hint) => self.session.grid.hint = hint,
             CanvasEvent::HandleFocused(handle) => self.a11y.handle = handle,
+            CanvasEvent::CellFocused(cell) => self.a11y.cell = cell,
             // The status line says once that faces are simplified, and the
             // note goes when the last steps back up, if it still shows
             // (module-faces.md, rule 5).
@@ -113,8 +114,10 @@ impl App {
                 if !self.a11y.set_focus(view, control) {
                     return;
                 }
-                // A handle picked in the new focus follows as its own event.
+                // A handle or a cell picked in the new focus follows as its
+                // own event.
                 self.a11y.handle = None;
+                self.a11y.cell = None;
                 if control.is_some() {
                     self.session.outline.focus_port = None;
                 }

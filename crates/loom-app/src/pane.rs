@@ -377,6 +377,7 @@ impl App {
             | CanvasEvent::ToggleRun
             | CanvasEvent::ReadFace { .. }
             | CanvasEvent::HandleFocused(_)
+            | CanvasEvent::CellFocused(_)
             | CanvasEvent::FaceDoubleClicked { .. }
             | CanvasEvent::FacesSimplified(_) => {}
         }

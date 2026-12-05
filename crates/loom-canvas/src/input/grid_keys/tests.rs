@@ -1,0 +1,781 @@
+//! Tests for a step grid's keys (panel-widgets.md, Step grid, Keyboard).
+
+use super::*;
+use crate::DataViews;
+use crate::camera::Camera;
+use crate::data_view::{GridCell, GridData, GridLaneView, GridView};
+use crate::scene::{HoverText, ModuleView, PanelView, WidgetView};
+use crate::{FocusedCell, LearnView};
+
+/// The tile's ID.
+const TILE: u32 = 1;
+/// The grid's widget index: a knob comes first.
+const GRID_WIDGET: usize = 1;
+/// The lanes, top first.
+const GATE: usize = 0;
+const VALUE: usize = 1;
+const BOTH: usize = 2;
+const CHORD: usize = 3;
+
+/// A tile with a knob, then a grid of a gate, a value, a both, and a chord
+/// lane, 4 steps across.
+fn scene() -> Scene {
+    let widget = |kind, y| WidgetView {
+        kind,
+        x: 0,
+        y,
+        label: String::new(),
+        hover: HoverText::default(),
+        hidden: false,
+        exposed: false,
+        inert: false,
+        given_size: None,
+        takes_modulation: false,
+    };
+    let lane = |label: &str, form| GridLaneView {
+        label: label.into(),
+        form,
+    };
+    let grid = GridView {
+        lanes: vec![
+            lane("Gate", LaneForm::Gates),
+            lane("Level", LaneForm::Values),
+            lane("Accent", LaneForm::Both),
+            lane("Chord", LaneForm::Chords),
+        ],
+        across: 4,
+        scrolls: false,
+    };
+    let tile = ModuleView {
+        size: None,
+        unknown: false,
+        voices: 1,
+        id: TILE,
+        title: "Steps".into(),
+        hover: HoverText::default(),
+        icon: None,
+        position: Point::ORIGIN,
+        inputs: vec![],
+        outputs: vec![],
+        panel: PanelView {
+            width: 11,
+            height: 12,
+            widgets: vec![
+                widget(WidgetViewKind::Knob { steps: 0 }, 0),
+                widget(WidgetViewKind::Grid(Box::new(grid)), 3),
+            ],
+            ..PanelView::default()
+        },
+    };
+    Scene::new(vec![tile], Vec::new())
+}
+
+/// The grid's cells, `lengths` drawn in each lane: the first gate on,
+/// values at 0.5, the both lane's first gate on at 0.25, and a chord on the
+/// first step.
+fn views(lengths: [usize; 4]) -> DataViews {
+    let cell = |on, value| GridCell { on, value };
+    let lane = |length: usize, first: GridCell, rest: GridCell| {
+        (0..length)
+            .map(|step| if step == 0 { first } else { rest })
+            .collect::<Vec<_>>()
+    };
+    let mut views = DataViews::default();
+    views.set(
+        TILE,
+        GRID_WIDGET,
+        GridData {
+            lanes: vec![
+                lane(lengths[0], cell(true, 0.0), cell(false, 0.0)),
+                lane(lengths[1], cell(false, 0.5), cell(false, 0.5)),
+                lane(lengths[2], cell(true, 0.25), cell(false, 0.25)),
+                lane(lengths[3], cell(true, 0.0), cell(false, 0.0)),
+            ],
+            ..GridData::default()
+        },
+    );
+    views
+}
+
+/// Every lane at its full 4 steps.
+const FULL: [usize; 4] = [4; 4];
+
+/// A state at zoom 1, with the grid focused from the keyboard, outside.
+fn focused() -> CanvasInput {
+    let mut state = CanvasInput {
+        camera: Camera {
+            origin: Point::ORIGIN,
+            zoom: 1.0,
+        },
+        ..CanvasInput::default()
+    };
+    state.focus.set(TILE, GRID_WIDGET, true);
+    state
+}
+
+/// A key press, with the repeat flag.
+fn key_event(key: Key, modifiers: Modifiers, repeat: bool) -> Event {
+    Event::Key(KeyEvent::Pressed {
+        key,
+        modifiers,
+        text: None,
+        repeat,
+        code: loom_ui_core::Code::Other,
+    })
+}
+
+/// Sends a key, and what the canvas answered.
+fn press(canvas: &CanvasModel<'_>, state: &mut CanvasInput, key: Key, modifiers: Modifiers) -> Reaction {
+    send(canvas, state, key, modifiers, false)
+}
+
+/// Sends a key, a repeat if `repeat`, and what the canvas answered.
+fn send(canvas: &CanvasModel<'_>, state: &mut CanvasInput, key: Key, modifiers: Modifiers, repeat: bool) -> Reaction {
+    let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
+    let mut out = Reaction::default();
+    let event = key_event(key, modifiers, repeat);
+    canvas.handle(
+        state,
+        Some(&event),
+        Some(Point::new(700.0, 500.0)),
+        bounds,
+        Instant::now(),
+        &mut out,
+    );
+    out
+}
+
+/// The cell the keyboard is on, as (lane, step, grab).
+fn on(state: &CanvasInput) -> Option<(usize, usize, bool)> {
+    state.focus.grid_cell().map(|cell| (cell.lane, cell.step, cell.grab))
+}
+
+/// Only the grid's edits, in order.
+fn edits(out: &Reaction) -> Vec<GridEdit> {
+    out.events
+        .iter()
+        .filter_map(|event| match event {
+            CanvasEvent::GridEdit {
+                module: TILE,
+                widget: GRID_WIDGET,
+                edit,
+                moving: false,
+            } => Some(edit.clone()),
+            CanvasEvent::GridEdit { .. } => panic!("an edit with the wrong grid or moving: {event:?}"),
+            _ => None,
+        })
+        .collect()
+}
+
+/// True if the canvas ended the edit group.
+fn ends_group(out: &Reaction) -> bool {
+    out.events.contains(&CanvasEvent::EditGroupEnd)
+}
+
+/// The grid is a focus stop after the knob, though it is no control, so
+/// learn mode arms nothing on it.
+#[test]
+fn the_grid_is_a_focus_stop() {
+    let scene = scene();
+    let panel = &scene.module(TILE).unwrap().panel;
+    assert_eq!(super::super::panel_input::focusable(panel), [0, GRID_WIDGET]);
+    assert!(!panel.widgets[GRID_WIDGET].is_control());
+}
+
+/// Enter goes inside on the first cell. The arrows move a step or a lane
+/// and stop at the ends, Home and End go to a lane's ends, Ctrl or Cmd
+/// with them to the grid's first and last cell, and Page Up and Page Down
+/// to the first and last lane in the same step.
+#[test]
+fn the_keys_move_between_cells_and_stop_at_the_ends() {
+    let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = focused();
+    let out = press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    assert!(out.taken);
+    assert_eq!(on(&state), Some((GATE, 0, false)));
+    let command = Modifiers::platform_shortcut();
+    for (key, modifiers, expected) in [
+        (Key::Left, Modifiers::NONE, (GATE, 0)),
+        (Key::Up, Modifiers::NONE, (GATE, 0)),
+        (Key::Right, Modifiers::NONE, (GATE, 1)),
+        (Key::Right, Modifiers::SHIFT, (GATE, 2)),
+        (Key::Down, Modifiers::NONE, (VALUE, 2)),
+        (Key::End, Modifiers::NONE, (VALUE, 3)),
+        (Key::Right, Modifiers::NONE, (VALUE, 3)),
+        (Key::Home, Modifiers::NONE, (VALUE, 0)),
+        (Key::PageDown, Modifiers::NONE, (CHORD, 0)),
+        (Key::Down, Modifiers::NONE, (CHORD, 0)),
+        (Key::End, command, (CHORD, 3)),
+        (Key::PageUp, Modifiers::NONE, (GATE, 3)),
+        (Key::Home, command, (GATE, 0)),
+    ] {
+        let out = press(&canvas, &mut state, key, modifiers);
+        assert!(out.taken, "{key:?}");
+        assert_eq!(
+            on(&state).map(|(lane, step, _)| (lane, step)),
+            Some(expected),
+            "{key:?}"
+        );
+        assert!(edits(&out).is_empty(), "{key:?}");
+    }
+}
+
+/// A move to a lane that draws fewer steps lands on its last drawn cell.
+#[test]
+fn a_move_to_a_shorter_lane_lands_on_its_last_cell() {
+    let (scene, views, selected) = (scene(), views([4, 2, 4, 4]), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = focused();
+    press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    press(&canvas, &mut state, Key::End, Modifiers::NONE);
+    press(&canvas, &mut state, Key::Down, Modifiers::NONE);
+    assert_eq!(on(&state), Some((VALUE, 1, false)));
+    press(&canvas, &mut state, Key::Down, Modifiers::NONE);
+    assert_eq!(on(&state), Some((BOTH, 1, false)), "the step stays where it landed");
+}
+
+/// A lane made shorter under the focused cell ends its grab and moves the
+/// keyboard to the lane's last drawn cell.
+#[test]
+fn a_lane_made_shorter_moves_the_focus_to_its_last_cell() {
+    let (scene, full, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
+    let mut state = focused();
+    {
+        let canvas = CanvasModel::new(&scene, &selected).data(&full);
+        press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+        press(&canvas, &mut state, Key::Down, Modifiers::NONE);
+        press(&canvas, &mut state, Key::End, Modifiers::NONE);
+        press(&canvas, &mut state, Key::Space, Modifiers::NONE);
+        assert_eq!(on(&state), Some((VALUE, 3, true)));
+    }
+    let short = views([4, 2, 4, 4]);
+    let canvas = CanvasModel::new(&scene, &selected).data(&short);
+    let out = send(&canvas, &mut state, Key::Up, Modifiers::NONE, false);
+    assert!(edits(&out).is_empty(), "the grab ended before the key");
+    assert_eq!(on(&state), Some((GATE, 1, false)));
+}
+
+/// Space and Enter flip a gate cell, once per press: their repeats are
+/// taken and do nothing. Each flip ends the edit group first, so it is a
+/// step of its own.
+#[test]
+fn space_or_enter_flips_a_gate_once_per_press() {
+    let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = focused();
+    press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    for key in [Key::Space, Key::Enter] {
+        let out = press(&canvas, &mut state, key, Modifiers::NONE);
+        assert!(ends_group(&out));
+        assert_eq!(
+            edits(&out),
+            [GridEdit::Set {
+                lane: GATE,
+                steps: 0..=0,
+                on: false,
+            }],
+            "{key:?}"
+        );
+        let held = send(&canvas, &mut state, key, Modifiers::NONE, true);
+        assert!(held.taken);
+        assert!(edits(&held).is_empty(), "{key:?} repeats");
+        assert!(!held.events.contains(&CanvasEvent::ToggleRun));
+    }
+    assert_eq!(on(&state), Some((GATE, 0, false)), "a gate cell is never grabbed");
+}
+
+/// On a value cell, Space or Enter grabs it. Up and Right raise it by 1%,
+/// Shift by 0.1%, Down and Left lower it, Page Up and Page Down by 10%, each
+/// an arrow step of one group; an arrow never moves the focus during a
+/// grab. Enter or Escape lets go and ends the group, and then the arrows
+/// move again.
+#[test]
+fn a_grabbed_value_steps_with_the_arrows_and_the_page_keys() {
+    let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    for (grab, release) in [(Key::Space, Key::Enter), (Key::Enter, Key::Escape)] {
+        let mut state = focused();
+        press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+        press(&canvas, &mut state, Key::Down, Modifiers::NONE);
+        press(&canvas, &mut state, Key::Right, Modifiers::NONE);
+        let out = press(&canvas, &mut state, grab, Modifiers::NONE);
+        assert!(edits(&out).is_empty(), "a grab changes nothing");
+        assert_eq!(on(&state), Some((VALUE, 1, true)));
+        for (key, modifiers, value) in [
+            (Key::Up, Modifiers::NONE, 0.51),
+            (Key::Right, Modifiers::NONE, 0.51),
+            (Key::Up, Modifiers::SHIFT, 0.501),
+            (Key::Down, Modifiers::NONE, 0.49),
+            (Key::Left, Modifiers::NONE, 0.49),
+            (Key::PageUp, Modifiers::NONE, 0.6),
+            (Key::PageDown, Modifiers::NONE, 0.4),
+        ] {
+            let out = press(&canvas, &mut state, key, modifiers);
+            assert!(
+                out.events
+                    .iter()
+                    .any(|event| matches!(event, CanvasEvent::ArrowStep { .. })),
+                "{key:?}"
+            );
+            let [
+                GridEdit::Value {
+                    lane,
+                    step,
+                    value: sent,
+                },
+            ] = edits(&out)[..]
+            else {
+                panic!("{key:?}: {:?}", edits(&out));
+            };
+            assert_eq!((lane, step), (VALUE, 1));
+            assert!((sent - value).abs() < 1e-6, "{key:?}: {sent}");
+            assert_eq!(on(&state), Some((VALUE, 1, true)), "{key:?} moves no focus");
+        }
+        // Home and End are taken and do nothing during a grab.
+        let out = press(&canvas, &mut state, Key::Home, Modifiers::NONE);
+        assert!(out.taken && edits(&out).is_empty());
+        let out = press(&canvas, &mut state, release, Modifiers::NONE);
+        assert!(ends_group(&out), "{release:?}");
+        assert_eq!(on(&state), Some((VALUE, 1, false)), "{release:?} lets go");
+        press(&canvas, &mut state, Key::Right, Modifiers::NONE);
+        assert_eq!(on(&state), Some((VALUE, 2, false)));
+    }
+}
+
+/// A grabbed value stops at 0 and 1, and an arrow past an end sends
+/// nothing.
+#[test]
+fn a_grabbed_value_stops_at_its_ends() {
+    let (scene, selected) = (scene(), BTreeSet::from([TILE]));
+    let mut views = views(FULL);
+    let mut data = views.grid(TILE, GRID_WIDGET).unwrap().clone();
+    data.lanes[VALUE][0].value = 0.995;
+    data.lanes[VALUE][1].value = 1.0;
+    views.set(TILE, GRID_WIDGET, data);
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = focused();
+    press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    press(&canvas, &mut state, Key::Down, Modifiers::NONE);
+    press(&canvas, &mut state, Key::Space, Modifiers::NONE);
+    let out = press(&canvas, &mut state, Key::Up, Modifiers::NONE);
+    assert_eq!(
+        edits(&out),
+        [GridEdit::Value {
+            lane: VALUE,
+            step: 0,
+            value: 1.0
+        }]
+    );
+    press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    press(&canvas, &mut state, Key::Right, Modifiers::NONE);
+    press(&canvas, &mut state, Key::Space, Modifiers::NONE);
+    assert!(edits(&press(&canvas, &mut state, Key::Up, Modifiers::NONE)).is_empty());
+}
+
+/// On a cell of both lanes, Space flips the gate and Enter grabs the
+/// value: Space has one meaning on a cell.
+#[test]
+fn on_a_cell_of_both_space_flips_and_enter_grabs() {
+    let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = focused();
+    press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    press(&canvas, &mut state, Key::PageDown, Modifiers::NONE);
+    press(&canvas, &mut state, Key::Up, Modifiers::NONE);
+    assert_eq!(on(&state), Some((BOTH, 0, false)));
+    let out = press(&canvas, &mut state, Key::Space, Modifiers::NONE);
+    assert_eq!(
+        edits(&out),
+        [GridEdit::Set {
+            lane: BOTH,
+            steps: 0..=0,
+            on: false
+        }]
+    );
+    assert_eq!(on(&state), Some((BOTH, 0, false)));
+    let out = press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    assert!(edits(&out).is_empty());
+    assert_eq!(on(&state), Some((BOTH, 0, true)));
+    let out = press(&canvas, &mut state, Key::Space, Modifiers::NONE);
+    assert!(out.taken && edits(&out).is_empty(), "Space during a grab does nothing");
+    let out = press(&canvas, &mut state, Key::Up, Modifiers::NONE);
+    assert!(matches!(
+        edits(&out)[..],
+        [GridEdit::Value {
+            lane: BOTH,
+            step: 0,
+            ..
+        }]
+    ));
+}
+
+/// Delete and Backspace reset a cell, once per press, as its own step. A
+/// chord cell takes Space, Enter, and Delete and does nothing with them.
+#[test]
+fn delete_resets_a_cell_and_a_chord_cell_takes_the_keys() {
+    let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = focused();
+    press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    press(&canvas, &mut state, Key::Right, Modifiers::NONE);
+    for key in [Key::Delete, Key::Backspace] {
+        let out = press(&canvas, &mut state, key, Modifiers::NONE);
+        assert!(ends_group(&out));
+        assert_eq!(edits(&out), [GridEdit::Reset { lane: GATE, step: 1 }], "{key:?}");
+        assert!(!out.events.iter().any(|event| matches!(event, CanvasEvent::Delete(_))));
+        assert!(edits(&send(&canvas, &mut state, key, Modifiers::NONE, true)).is_empty());
+    }
+    press(&canvas, &mut state, Key::PageDown, Modifiers::NONE);
+    assert_eq!(on(&state), Some((CHORD, 1, false)));
+    for key in [Key::Space, Key::Enter, Key::Delete, Key::Backspace] {
+        let out = press(&canvas, &mut state, key, Modifiers::NONE);
+        assert!(out.taken, "{key:?}");
+        assert!(edits(&out).is_empty(), "{key:?}");
+        assert_eq!(on(&state), Some((CHORD, 1, false)), "{key:?}");
+    }
+}
+
+/// Inside, the grid takes `+`, `=`, and G, so they never reach the canvas.
+/// With a command key they go on.
+#[test]
+fn inside_the_grid_takes_plus_equals_and_g() {
+    let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = focused();
+    press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    for c in ['+', '=', 'g', 'G'] {
+        let out = press(&canvas, &mut state, Key::Character(c), Modifiers::NONE);
+        assert!(out.taken, "{c}");
+        assert!(
+            out.events.iter().all(|event| *event == CanvasEvent::EditGroupEnd),
+            "{c}"
+        );
+    }
+    let out = press(&canvas, &mut state, Key::Character('='), Modifiers::platform_shortcut());
+    assert!(
+        out.events.iter().any(|event| matches!(event, CanvasEvent::Camera(_))),
+        "Cmd+= zooms"
+    );
+}
+
+/// Escape lets go of a grab, then leaves the inside, then leaves the grid:
+/// one level each press.
+#[test]
+fn escape_goes_out_one_level_a_press() {
+    let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = focused();
+    press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    press(&canvas, &mut state, Key::Down, Modifiers::NONE);
+    press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    assert_eq!(on(&state), Some((VALUE, 0, true)));
+    press(&canvas, &mut state, Key::Escape, Modifiers::NONE);
+    assert_eq!(on(&state), Some((VALUE, 0, false)));
+    press(&canvas, &mut state, Key::Escape, Modifiers::NONE);
+    assert_eq!(on(&state), None);
+    assert_eq!(state.focus.control(), Some((TILE, GRID_WIDGET)));
+    press(&canvas, &mut state, Key::Escape, Modifiers::NONE);
+    assert_eq!(state.focus.control(), None);
+}
+
+/// Tab leaves the inside and goes on as the panel's Tab does, and Enter
+/// goes back inside on the cell the keyboard left.
+#[test]
+fn tab_leaves_and_enter_comes_back_to_the_same_cell() {
+    let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = focused();
+    press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    press(&canvas, &mut state, Key::PageDown, Modifiers::NONE);
+    press(&canvas, &mut state, Key::End, Modifiers::NONE);
+    press(&canvas, &mut state, Key::Tab, Modifiers::SHIFT);
+    assert_eq!(
+        state.focus.control(),
+        Some((TILE, 0)),
+        "Shift+Tab goes back to the knob"
+    );
+    assert_eq!(on(&state), None);
+    press(&canvas, &mut state, Key::Tab, Modifiers::NONE);
+    assert_eq!(state.focus.control(), Some((TILE, GRID_WIDGET)));
+    assert_eq!(on(&state), None, "Tab lands outside");
+    press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    assert_eq!(on(&state), Some((CHORD, 3, false)));
+}
+
+/// Outside, Space and the arrows are taken and do nothing: they never
+/// toggle Run or move the tile.
+#[test]
+fn outside_space_and_the_arrows_do_nothing() {
+    let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = focused();
+    for key in [Key::Space, Key::Up, Key::Down, Key::Left, Key::Right] {
+        let out = press(&canvas, &mut state, key, Modifiers::NONE);
+        assert!(out.taken, "{key:?}");
+        assert!(
+            !out.events
+                .iter()
+                .any(|event| matches!(event, CanvasEvent::ToggleRun | CanvasEvent::Move { .. })),
+            "{key:?}: {:?}",
+            out.events
+        );
+        assert_eq!(on(&state), None, "{key:?}");
+    }
+}
+
+/// A move to another cell ends the edit group, so edits on two cells are
+/// two undo steps; a key that finds no cell to move to ends nothing.
+#[test]
+fn a_move_to_another_cell_ends_the_group() {
+    let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = focused();
+    press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    assert!(!ends_group(&press(&canvas, &mut state, Key::Left, Modifiers::NONE)));
+    assert!(ends_group(&press(&canvas, &mut state, Key::Right, Modifiers::NONE)));
+}
+
+/// The canvas tells the app the cell the keyboard is on and its grab, and
+/// when it leaves the inside.
+#[test]
+fn the_app_hears_the_focused_cell() {
+    let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = focused();
+    let model = |state: &mut CanvasInput, key| {
+        let moment = Moment {
+            pointer: None,
+            bounds: Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
+            now: Instant::now(),
+        };
+        state
+            .handle(&canvas, &key_event(key, Modifiers::NONE, false), moment)
+            .events
+            .into_iter()
+            .filter(|event| matches!(event, CanvasEvent::CellFocused(_)))
+            .collect::<Vec<_>>()
+    };
+    let cell = |lane, step, grab| CanvasEvent::CellFocused(Some(FocusedCell { lane, step, grab }));
+    assert_eq!(model(&mut state, Key::Enter), [cell(GATE, 0, false)]);
+    assert_eq!(model(&mut state, Key::Down), [cell(VALUE, 0, false)]);
+    assert_eq!(model(&mut state, Key::Space), [cell(VALUE, 0, true)]);
+    assert_eq!(model(&mut state, Key::Up), []);
+    assert_eq!(model(&mut state, Key::Escape), [cell(VALUE, 0, false)]);
+    assert_eq!(model(&mut state, Key::Escape), [CanvasEvent::CellFocused(None)]);
+}
+
+/// The status line says what the focused cell's keys do, before what the
+/// pointer's cell does, and how a grab changes the value.
+#[test]
+fn the_status_line_says_what_the_keys_do() {
+    let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = focused();
+    let hint = |state: &mut CanvasInput, key| {
+        let moment = Moment {
+            pointer: None,
+            bounds: Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
+            now: Instant::now(),
+        };
+        state
+            .handle(&canvas, &key_event(key, Modifiers::NONE, false), moment)
+            .events
+            .into_iter()
+            .find_map(|event| match event {
+                CanvasEvent::GridHint(hint) => Some(hint),
+                _ => None,
+            })
+    };
+    assert_eq!(hint(&mut state, Key::Enter), Some(Some(GATE_KEYS_HINT)));
+    assert_eq!(hint(&mut state, Key::Down), Some(Some(VALUE_KEYS_HINT)));
+    assert_eq!(hint(&mut state, Key::Space), Some(Some(GRAB_HINT)));
+    assert_eq!(hint(&mut state, Key::Enter), Some(Some(VALUE_KEYS_HINT)));
+    assert_eq!(hint(&mut state, Key::Down), Some(Some(BOTH_KEYS_HINT)));
+    assert_eq!(
+        hint(&mut state, Key::Down),
+        Some(Some(super::super::grid_input::CHORD_HINT))
+    );
+    assert_eq!(hint(&mut state, Key::Escape), Some(None));
+}
+
+/// The focus's hover text is the focused cell's, with its lane's whole
+/// name.
+#[test]
+fn the_focused_cell_has_the_focus_s_hover_text() {
+    let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = focused();
+    press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    press(&canvas, &mut state, Key::Down, Modifiers::NONE);
+    press(&canvas, &mut state, Key::Right, Modifiers::NONE);
+    state.focus_first = true;
+    assert_eq!(
+        canvas.hover_target(&state),
+        Some(HoverTarget::Cell(TILE, GRID_WIDGET, VALUE, 1))
+    );
+}
+
+/// In learn mode the keys act as usual and arm nothing.
+#[test]
+fn in_learn_mode_the_keys_act_and_arm_nothing() {
+    let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
+    let learn = LearnView::default();
+    let canvas = CanvasModel::new(&scene, &selected).data(&views).learn(Some(&learn));
+    let mut state = focused();
+    press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    let out = press(&canvas, &mut state, Key::Space, Modifiers::NONE);
+    assert!(
+        !out.events
+            .iter()
+            .any(|event| matches!(event, CanvasEvent::Learn { .. }))
+    );
+    assert_eq!(edits(&out).len(), 1);
+}
+
+/// The focused cell's ring, at 100% and at the Reduced step's 68%,
+/// focused and grabbed: its outer edge is the cell's bound, so tile shows
+/// outside it for at least one screen pixel before the neighbour's frame;
+/// a tile band one screen pixel wide lies just inside it, so the light ring
+/// touches only tile; and the cell's inside keeps the room the plan gives
+/// (25 and 22 px of 30 at 100%, 15.4 and 12.4 px of 20.4 at 68%).
+#[test]
+fn the_cell_ring_touches_only_tile() {
+    let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let style = canvas.style;
+    let (view, origin, _) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
+    let inset = style.canvas.controls.cell_inset;
+    for (zoom, focused, grabbed) in [(1.0_f32, 25.0, 22.0), (0.68, 15.4, 12.4)] {
+        let px = 1.0 / zoom;
+        for (grab, left) in [(false, focused), (true, grabbed)] {
+            let cell = GridFocus {
+                lane: VALUE,
+                step: 1,
+                grab,
+            };
+            let [band, ring] = canvas.cell_focus(TILE, GRID_WIDGET, cell, px).unwrap();
+            let bound = view.cell_rect(origin, VALUE, 1);
+            let width = style.canvas.part_focus_ring_width * px * if grab { 2.0 } else { 1.0 };
+            assert_eq!(ring.rect(), [bound.x, bound.y, bound.width, bound.height]);
+            assert!((ring.border_width() - width).abs() < 1e-5);
+            assert_eq!(
+                ring.border(),
+                Shape::new(
+                    bound,
+                    0.0,
+                    style.canvas.part_focus_ring,
+                    style.canvas.part_focus_ring,
+                    0.0
+                )
+                .border()
+            );
+            let inner = bound.expand(-width);
+            assert_eq!(
+                band.rect(),
+                [inner.x, inner.y, inner.width, inner.height],
+                "{zoom} {grab}"
+            );
+            assert!((band.border_width() - px).abs() < 1e-5);
+            assert_eq!(
+                band.border(),
+                Shape::new(bound, 0.0, style.surfaces.tile, style.surfaces.tile, 0.0).border()
+            );
+            // The neighbour's frame starts `inset` past the bound.
+            let neighbour = view.cell_rect(origin, VALUE, 2).expand(-inset);
+            assert!((neighbour.x - (bound.x + bound.width)) * zoom >= 1.0, "{zoom}");
+            let room = (bound.width - 2.0 * (width + px)) * zoom;
+            assert!((room - left).abs() < 0.01, "{zoom} {grab}: {room}");
+        }
+    }
+}
+
+/// A grid focused from the keyboard has the focus ring round it, and
+/// Enter adds the cell's ring inside.
+#[test]
+fn the_cell_ring_shows_inside_only() {
+    let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = focused();
+    let ring = canvas.style.canvas.part_focus_ring;
+    let count = |state: &CanvasInput| {
+        let target = Shape::new(Rect::default(), 0.0, ring, ring, 0.0).border();
+        canvas
+            .overlay(state, &LinesCache::default())
+            .shapes
+            .iter()
+            .filter(|shape| shape.border() == target)
+            .count()
+    };
+    let widget_rings = |state: &CanvasInput| {
+        let focus = canvas.style.roles.focus;
+        let target = Shape::new(Rect::default(), 0.0, focus, focus, 0.0).border();
+        canvas
+            .overlay(state, &LinesCache::default())
+            .shapes
+            .iter()
+            .filter(|shape| shape.border() == target)
+            .count()
+    };
+    let outside = count(&state);
+    let mut unfocused = focused();
+    unfocused.focus.clear();
+    assert_eq!(
+        widget_rings(&state),
+        widget_rings(&unfocused) + 1,
+        "the ring round the grid"
+    );
+    press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    assert_eq!(count(&state), outside + 1);
+}
+
+/// Enter goes back to the cell the keyboard left on this grid only: a
+/// cell left on another grid gives the first cell.
+#[test]
+fn enter_comes_back_only_to_this_grid_s_cell() {
+    let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = focused();
+    state.grid_last = Some((TILE, GRID_WIDGET + 1, BOTH, 2));
+    press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    assert_eq!(on(&state), Some((GATE, 0, false)));
+}
+
+/// Alt goes on to the tile: inside, Alt with an arrow moves no cell.
+#[test]
+fn alt_goes_on_to_the_tile() {
+    let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = focused();
+    press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    press(&canvas, &mut state, Key::Right, Modifiers::ALT);
+    assert_eq!(on(&state), Some((GATE, 0, false)));
+}
+
+/// A pointer press on the tile ends the keyboard's inside: the press takes
+/// the focus (panel-widgets.md, rule 4).
+#[test]
+fn a_press_ends_the_inside() {
+    let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = focused();
+    press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
+    let header = Point::new(20.0, 5.0);
+    for event in [
+        PointerEvent::Moved,
+        PointerEvent::Pressed(PointerButton::Left),
+        PointerEvent::Released(PointerButton::Left),
+    ] {
+        let mut out = Reaction::default();
+        canvas.handle(
+            &mut state,
+            Some(&Event::Pointer(event)),
+            Some(header),
+            bounds,
+            Instant::now(),
+            &mut out,
+        );
+    }
+    assert_eq!(on(&state), None);
+}

@@ -1134,3 +1134,55 @@ fn an_escape_given_up_leaves_the_drag_as_a_step() {
     assert!(drawn_on(&app, module, GATE, 3), "and shows");
     assert_eq!(app.session.edits.history.len(), 2, "the drag, then the label");
 }
+
+/// Through the window's keys: Enter focuses the grid and Enter goes
+/// inside. A flip with Space is a step of its own, so flips on two cells
+/// are two steps; a held Space flips once. A grabbed value's arrow presses,
+/// repeats too, make one step that ends when Enter lets go, and Delete
+/// resets the cell as one more (panel-widgets.md, Step grid, Keyboard).
+#[test]
+fn the_keys_edit_cells_one_step_each() {
+    use loom_ui_core::Key;
+    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "test.sequence@1")])"#;
+    let mut ui = crate::ui_test::Ui::with_app(crate::tests::app_with_text(text));
+    ui.centre_on(1);
+    ui.zoom_canvas(1.0);
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![1])));
+    let _ = ui.redraw();
+    let tap = |ui: &mut crate::ui_test::Ui, key: Key| {
+        let _ = ui.key_down(key, false);
+        let _ = ui.key_up(key);
+    };
+    let steps = |ui: &crate::ui_test::Ui| ui.app().session.edits.history.len();
+    let step = |ui: &crate::ui_test::Ui, lane, step| pattern(ui.app(), ModuleId(1)).step(lane, step);
+    tap(&mut ui, Key::Enter);
+    tap(&mut ui, Key::Enter);
+    tap(&mut ui, Key::Down);
+    let before = (step(&ui, GATE, 0).on, step(&ui, GATE, 1).on);
+    let _ = ui.key_down(Key::Space, false);
+    let _ = ui.key_down(Key::Space, true);
+    let _ = ui.key_up(Key::Space);
+    assert_eq!(step(&ui, GATE, 0).on, !before.0, "a held Space flips once");
+    assert_eq!(steps(&ui), 1);
+    tap(&mut ui, Key::Right);
+    tap(&mut ui, Key::Space);
+    assert_eq!(step(&ui, GATE, 1).on, !before.1);
+    assert_eq!(steps(&ui), 2, "two cells, two steps");
+    tap(&mut ui, Key::Down);
+    let value = step(&ui, VALUE, 1).value;
+    tap(&mut ui, Key::Space);
+    let _ = ui.key_down(Key::Up, false);
+    let _ = ui.key_down(Key::Up, true);
+    let _ = ui.key_down(Key::Up, true);
+    let _ = ui.key_up(Key::Up);
+    assert!((step(&ui, VALUE, 1).value - (value + 0.03)).abs() < 1e-4);
+    tap(&mut ui, Key::Enter);
+    assert_eq!(steps(&ui), 3, "the grab's presses are one step");
+    tap(&mut ui, Key::Delete);
+    assert_eq!(steps(&ui), 4);
+    assert_eq!(step(&ui, VALUE, 1).value, value, "Delete resets");
+    assert!(
+        ui.app().session.controller.graph().node(ModuleId(1)).is_some(),
+        "the module stays"
+    );
+}

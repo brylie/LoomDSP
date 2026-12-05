@@ -44,6 +44,7 @@ mod face_input;
 mod focus;
 mod frame;
 mod grid_input;
+mod grid_keys;
 mod handle;
 mod hover_text;
 mod map;
@@ -57,10 +58,11 @@ mod select_popup;
 mod typed_field;
 pub use map::{MapGraph, MapLine, MapLineKind, MapView};
 
-pub use event::{BrowserPlacement, CanvasEvent, ControlPart, GridEdit};
+pub use event::{BrowserPlacement, CanvasEvent, ControlPart, FocusedCell, GridEdit};
 pub use expose_hint::HINT_DELAY;
 pub use frame::FrameCache;
 pub use grid_input::{BOTH_HINT, CHORD_HINT, GATE_HINT, VALUE_HINT};
+pub use grid_keys::{BOTH_KEYS_HINT, GATE_KEYS_HINT, GRAB_HINT, VALUE_KEYS_HINT};
 pub use panel_edit::{EditEvent, EditGrab, EditItem, EditKind, PanelEdit, outline_dashes, panel_grip, panel_room};
 // What the widget's text drawing needs from the files below.
 pub(crate) use overlay::learned_label;
@@ -1535,8 +1537,12 @@ pub struct CanvasInput {
     /// The held shortcut key and the expose hint it shows (`expose_hint.rs`).
     expose_hint: expose_hint::HintState,
     /// What the status line says over the step grid cell under the
-    /// pointer, as last reported (`grid_input.rs`).
+    /// pointer, or on the focused cell, as last reported (`grid_input.rs`).
     grid_hint: Option<&'static str>,
+    /// The step grid cell the keyboard was on last: the module, the grid,
+    /// the lane, and the step. Enter goes back inside there
+    /// (`grid_keys.rs`).
+    grid_last: Option<(u32, usize, usize, usize)>,
 }
 
 /// The moment an event arrives in: where the pointer is, where the canvas
@@ -1645,6 +1651,7 @@ impl CanvasInput {
         }
         let before = self.focus.control();
         let handle_before = self.focus.face_handle().map(|face| face.handle);
+        let cell_before = self.focus.grid_cell();
         let typed = model.report_typed.then(|| self.focus.typed().cloned()).flatten();
         model.on_event(self, event, moment.pointer, moment.bounds, moment.now, &mut out);
         match event {
@@ -1658,13 +1665,24 @@ impl CanvasInput {
         // Whatever moved the focus, the app hears of it once, here.
         let after = self.focus.control();
         let handle_after = self.focus.face_handle().map(|face| face.handle);
+        let cell_after = self.focus.grid_cell();
+        let cell = cell_after.map(|cell| FocusedCell {
+            lane: cell.lane,
+            step: cell.step,
+            grab: cell.grab,
+        });
         if after != before {
             out.emit(CanvasEvent::FocusChanged(after));
             if handle_after.is_some() {
                 out.emit(CanvasEvent::HandleFocused(handle_after));
             }
+            if cell.is_some() {
+                out.emit(CanvasEvent::CellFocused(cell));
+            }
         } else if handle_after != handle_before {
             out.emit(CanvasEvent::HandleFocused(handle_after));
+        } else if cell_after != cell_before {
+            out.emit(CanvasEvent::CellFocused(cell));
         } else if model.report_typed && typed.as_ref() != self.focus.typed() {
             out.emit(CanvasEvent::TypedFieldChanged);
         }

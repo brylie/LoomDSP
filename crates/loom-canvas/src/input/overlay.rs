@@ -405,8 +405,9 @@ impl CanvasModel<'_> {
             && let (Some(rect), Some(view)) = (m.widget_bounds(widget), m.panel.widgets.get(widget))
             // A control that went inert under the focus, such as one bound
             // to a slot whose part was just removed, gets no ring. A face
-            // draws its own (`face_marks`).
-            && view.is_control()
+            // draws its own (`face_marks`). A step grid is no control but
+            // takes the ring round it, as a control does.
+            && (view.is_control() || matches!(view.kind, WidgetViewKind::Grid(_)))
         {
             let (ring, radius) = focus_ring(&view.kind, rect, self.style);
             overlay
@@ -434,6 +435,11 @@ impl CanvasModel<'_> {
                     width,
                     p.canvas.part_focus_ring,
                 ));
+            }
+            if let Some(cell) = state.focus.grid_cell() {
+                overlay
+                    .shapes
+                    .extend(self.cell_focus(module, widget, cell, px).into_iter().flatten());
             }
         }
         match &state.interaction {

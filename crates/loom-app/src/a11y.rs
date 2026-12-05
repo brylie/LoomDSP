@@ -94,6 +94,9 @@ pub(crate) struct Access {
     pub(crate) focus_handle: Option<usize>,
     /// The handle picked inside the focused face, as the canvas last said.
     pub(crate) handle: Option<usize>,
+    /// The cell the keyboard is on inside the focused step grid, as the
+    /// canvas last said.
+    pub(crate) cell: Option<loom_canvas::FocusedCell>,
     /// Where the canvas is, with its camera, as of the last update: where a
     /// tile's menu opens when a screen reader asks for it.
     pub(crate) canvas: Option<loom_canvas::CanvasView>,

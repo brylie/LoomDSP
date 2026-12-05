@@ -156,6 +156,8 @@ struct FocusKey {
     control: Option<(u32, usize)>,
     /// The handle picked inside a focused face: its slider is the part.
     handle: Option<usize>,
+    /// The cell the keys are on inside a focused step grid.
+    cell: Option<loom_canvas::FocusedCell>,
     port: Option<loom_canvas::PortRef>,
     /// The part of a panel in Edit.
     edited: Option<UiId>,
@@ -200,6 +202,7 @@ impl CanvasElement {
             selection: app.view_selection(self.view).iter().copied().collect(),
             control: app.view_focus(self.view),
             handle: app.a11y.handle,
+            cell: app.a11y.cell,
             port: app.session.outline.focus_port,
             edited: self.edited_part(app),
             typed,

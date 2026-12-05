@@ -78,7 +78,17 @@ impl CanvasModel<'_> {
         }
         let focused = state.focus.tab_control().and_then(|(module, widget)| {
             let selected = self.selection.len() == 1 && self.selection.contains(&module);
-            (selected && self.is_control(module, widget)).then_some(HoverTarget::Control(module, widget))
+            if !selected {
+                return None;
+            }
+            // Inside a step grid, the focused cell's text shows, with its
+            // lane's whole name (panel-widgets.md, Step grid, Lane names).
+            if let Some(cell) = state.focus.grid_cell() {
+                return Some(HoverTarget::Cell(module, widget, cell.lane, cell.step));
+            }
+            let grid = matches!(self.widget_kind(module, widget), Some(WidgetViewKind::Grid(_)));
+            (self.is_control(module, widget) || grid && self.has_hover_text(state, module, widget))
+                .then_some(HoverTarget::Control(module, widget))
         });
         let by_focus = focused.map(|target| (target, false));
         if state.focus_first && focused.is_some() {
