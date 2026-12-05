@@ -487,7 +487,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     }
     assert_eq!(faces[0], 6, "SVF, One-Pole, Ladder, EQ, Crossover, and Spectrum");
     assert_eq!(
-        faces[1], 11,
+        faces[1], 12,
         "the number lines of module-faces.md's table, Phase Wrap and Fold with them"
     );
 }

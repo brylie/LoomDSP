@@ -187,14 +187,20 @@ impl Module for Divide {
     }
 }
 
-/// `loom.logic.compare` (MT-LOGIC-01): a gate from comparing two signals.
+/// The band of Compare's Equal mode, either side of B: far below a cent of
+/// pitch, far above the rounding of an `f32` up to about 10
+/// (p1-modules.md, Compare). It is also the narrowest window.
+pub(crate) const EQUAL_BAND: f32 = 1e-5;
+
+/// `loom.logic.compare` (MT-LOGIC-01): a gate, or a pulse, from comparing
+/// two signals.
 pub static COMPARE: ModuleDescriptor = ModuleDescriptor {
     id: "loom.logic.compare",
     version: 1,
     name: "Compare",
     category: "Logic",
     family: loom_core::Family::LogicAndMath,
-    description: "Makes a gate from two signals: high while A is above B, or while A is below B. Hysteresis keeps a noisy signal from chattering.",
+    description: "Makes a gate from two signals: high while A is above, below, equal to, or near B, or one short pulse when A crosses B. Hysteresis keeps a noisy signal from chattering.",
     inputs: &[
         PortSpec {
             name: "a",
@@ -209,7 +215,7 @@ pub static COMPARE: ModuleDescriptor = ModuleDescriptor {
             name: "b",
             label: "B",
             signal: SignalType::Modulation,
-            description: "The threshold A is compared with.",
+            description: "The threshold A is compared with, or the window's centre.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::Downmix,
@@ -219,7 +225,7 @@ pub static COMPARE: ModuleDescriptor = ModuleDescriptor {
         name: "gate",
         label: "Gate",
         signal: SignalType::Gate,
-        description: "High while the comparison holds. Equal values count as low.",
+        description: "High while the test is true; in Rises and Falls it gives one short pulse instead, when A crosses B.",
         default: PortDefault::Value(0.0),
         range: loom_core::PortRange::Signal,
         channels: Channels::PerChannel,
@@ -228,51 +234,121 @@ pub static COMPARE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "mode",
             label: "Mode",
-            description: "Above: high while A is above B. Below: high while A is below B.",
+            description: "Above, Below, Equal, or Window give a gate while the test is true; Rises and Falls give one short pulse when A crosses B.",
             min: 0.0,
-            max: 1.0,
+            max: 5.0,
             default: 0.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Above", "Below"]),
+        .choices(&["Above", "Below", "Equal", "Window", "Rises", "Falls"]),
         ParamSpec {
             name: "hysteresis",
             label: "Hysteresis",
-            description: "A dead band around B. Once the gate is high, A must go this far past B the other way to end it.",
+            description: "A dead band: once a test is true, A must go this much further back past its edge to end it.",
             min: 0.0,
             max: 1.0,
             default: 0.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         },
+        ParamSpec {
+            name: "width",
+            label: "Width",
+            description: "How far A may be from B and still be inside the window: the half-width, so the window is B plus or minus this.",
+            min: EQUAL_BAND,
+            max: 10.0,
+            default: 0.1,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .shown_when("mode", &[Compare::WINDOW_MODE as u32]),
     ],
-    role: ModuleRole::Dsp(|_| {
-        Box::new(Compare {
-            below: false,
-            hysteresis: 0.0,
-            high: false,
-        })
-    }),
-    panel: Panel::new(9, 3, &[Widget::select(0, 0, "mode"), Widget::knob(6, 0, "hysteresis")]),
+    role: ModuleRole::Dsp(|_| Box::new(Compare::new())),
+    panel: Panel::new(
+        12,
+        3,
+        &[
+            Widget::select(0, 0, "mode"),
+            Widget::knob(6, 0, "hysteresis"),
+            Widget::knob(9, 0, "width"),
+        ],
+    ),
     displays: &[],
     data: &[],
     roles: &[],
 };
 
-/// State for `loom.logic.compare`: the mode, the dead band, and whether the
-/// gate is high now (the hysteresis needs it).
+/// State for `loom.logic.compare`: the settings, and the four tests, each
+/// with its own hysteresis, kept on every frame in every mode, so a mode
+/// switch never looks like an edge (p1-modules.md, Compare).
 #[derive(Clone)]
 struct Compare {
-    below: bool,
+    mode: u8,
     hysteresis: f32,
-    high: bool,
+    width: f32,
+    above: bool,
+    below: bool,
+    equal: bool,
+    window: bool,
+    /// False until the first frame after a reset has set the tests: that
+    /// frame fires nothing, unlike `EdgeDetector`.
+    started: bool,
 }
 
 impl Compare {
     const MODE: usize = COMPARE.param_index("mode").unwrap();
     const HYSTERESIS: usize = COMPARE.param_index("hysteresis").unwrap();
+    const WIDTH: usize = COMPARE.param_index("width").unwrap();
+    /// The modes, as their choice values.
+    const ABOVE_MODE: u8 = 0;
+    const BELOW_MODE: u8 = 1;
+    const EQUAL_MODE: u8 = 2;
+    const WINDOW_MODE: u8 = 3;
+    const RISES_MODE: u8 = 4;
+    /// The last choice, Falls.
+    const LAST_MODE: u8 = 5;
+
+    /// A new Compare in Above, with every test low.
+    fn new() -> Self {
+        Self {
+            mode: Self::ABOVE_MODE,
+            hysteresis: 0.0,
+            width: 0.1,
+            above: false,
+            below: false,
+            equal: false,
+            window: false,
+            started: false,
+        }
+    }
+
+    /// Runs the four tests on one frame and gives the output for `mode`.
+    fn step(&mut self, mode: u8, a: f32, b: f32, hysteresis: f32, width: f32) -> bool {
+        // Each test, once true, holds until A is `hysteresis` further back
+        // past its edge.
+        let grow = |held: bool| if held { hysteresis } else { 0.0 };
+        let above = a > b - grow(self.above);
+        let below = a < b + grow(self.below);
+        let distance = (a - b).abs();
+        let equal = distance <= EQUAL_BAND + grow(self.equal);
+        let window = distance <= width + grow(self.window);
+        // Rises and Falls are the rising edges of Above and Below, so both
+        // fire at B. The first frame after a reset only sets the tests.
+        let rises = self.started && above && !self.above;
+        let falls = self.started && below && !self.below;
+        (self.above, self.below, self.equal, self.window) = (above, below, equal, window);
+        self.started = true;
+        match mode {
+            Self::ABOVE_MODE => above,
+            Self::BELOW_MODE => below,
+            Self::EQUAL_MODE => equal,
+            Self::WINDOW_MODE => window,
+            Self::RISES_MODE => rises,
+            _ => falls,
+        }
+    }
 }
 
 impl Module for Compare {
@@ -282,31 +358,30 @@ impl Module for Compare {
     }
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let (mode_mod, hysteresis_mod) = (io.param(Self::MODE), io.param(Self::HYSTERESIS));
+        let mode_mod = io.param(Self::MODE);
+        let (hysteresis_mod, width_mod) = (io.param(Self::HYSTERESIS), io.param(Self::WIDTH));
         let ([a, b], [gate]) = io.split::<2, 1>();
         for (i, gate) in gate.iter_mut().enumerate() {
-            let below = mode_mod.map_or(i, self.below, |v| v >= 0.5);
+            // A modulated mode is the nearest choice, inside the list.
+            let mode = mode_mod.map_or(i, self.mode, |v| v.round().clamp(0.0, f32::from(Self::LAST_MODE)) as u8);
             let hysteresis = hysteresis_mod.at_or(i, self.hysteresis).max(0.0);
-            // Flip the sign for Below, and it is the Above test.
-            let (a, b) = if below { (-a[i], -b[i]) } else { (a[i], b[i]) };
-            // Once high, the gate stays high until A falls `hysteresis`
-            // below B. A noisy signal near B cannot chatter inside the band.
-            let threshold = if self.high { b - hysteresis } else { b };
-            self.high = a > threshold;
-            *gate = trigger(self.high);
+            let width = width_mod.at_or(i, self.width).max(EQUAL_BAND);
+            *gate = trigger(self.step(mode, a[i], b[i], hysteresis, width));
         }
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
         match index {
-            Self::MODE => self.below = value >= 0.5,
+            Self::MODE => self.mode = (value as u8).min(Self::LAST_MODE),
             Self::HYSTERESIS => self.hysteresis = value,
+            Self::WIDTH => self.width = value,
             _ => {}
         }
     }
 
     fn reset(&mut self) {
-        self.high = false;
+        (self.above, self.below, self.equal, self.window) = (false, false, false, false);
+        self.started = false;
     }
 }
 
@@ -573,3 +648,6 @@ mod tests;
 
 #[cfg(test)]
 mod gate_tests;
+
+#[cfg(test)]
+mod compare_tests;
