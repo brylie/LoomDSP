@@ -881,6 +881,40 @@ fn an_external_rate_change_keeps_the_recording_message() {
     assert!(status.contains("sample rate changed to 96000 Hz"), "{status}");
 }
 
+/// A named device lost during a recording that comes back at another
+/// sample rate ends the recording, and the status bar keeps "The recording
+/// stopped" before "is back" (audio-qa.md, rule 6; #601).
+#[test]
+fn a_device_back_at_another_rate_keeps_the_recording_message() {
+    let mut run = Setup {
+        record: Some("run.wav"),
+        preferences: Some("Preferences(version: 1, audio: (device: Named(\"Fake B\")))"),
+        ..Setup::new("lost-back-record", PatchFrom::Example("sine.ron"))
+    }
+    .start();
+    run.play(0.2);
+    // The watch notes the callbacks played so far, so the next check sees
+    // them stop.
+    run.app.check_audio(Instant::now());
+    run.host.remove_device("Fake B");
+    run.app.check_audio(Instant::now());
+    assert!(!run.app.session.engine.stream.is_playing(), "Fake B is lost");
+    assert!(run.app.rig.output.recorder.is_some(), "nothing new has played yet");
+
+    run.host.add_device(OutputInfo {
+        default_rate: 44_100,
+        ..fake::device("Fake B")
+    });
+    run.app.check_audio(Instant::now() + Duration::from_secs(1));
+
+    assert_eq!(run.app.rig.output.playing.as_ref().unwrap().rate, 44_100);
+    assert!(run.app.rig.output.recorder.is_none(), "the recording ended");
+    let status = run.app.alerts.status();
+    assert!(status.contains("The recording stopped"), "{status}");
+    assert!(status.ends_with("Audio: \"Fake B\" is back."), "{status}");
+    assert!(run.app.alerts.kept().is_empty(), "sound is back");
+}
+
 /// A dead stream error does not cause a second rebuild for the same loss (Rule 3).
 #[test]
 fn a_dead_stream_error_does_not_rebuild_twice() {
