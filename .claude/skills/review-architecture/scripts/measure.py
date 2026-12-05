@@ -28,7 +28,7 @@ import tempfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
-PORTABLE_CRATES = ("loom-rt", "loom-dsp", "loom-codecs", "loom-core", "loom-modules", "loom-patch")
+PORTABLE_CRATES = ("loom-rt", "loom-dsp", "loom-codecs", "loom-core", "loom-modules", "loom-patch", "loom-theory")
 PORTABLE_CALLS = re.compile(
     r"\bstd::(fs|process|thread|net|env)\b|\bstd::time::(Instant|SystemTime)\b|\bInstant::now\b"
 )
