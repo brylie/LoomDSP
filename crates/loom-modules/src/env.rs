@@ -5,7 +5,7 @@
 use loom_core::signal::GateReader;
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    ParamOptions, ParamRange, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::envelope::{self, Mode, Settings, fall, power};
@@ -107,7 +107,8 @@ pub static ENVELOPE: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         },
-        // Linear, so 0 is on the knob (envelope.md, Parameters).
+        // Linear, so 0 is on the knob, with a range switch, so short times
+        // get the knob's travel (envelope.md, Parameters).
         ParamSpec {
             name: "delay",
             label: "Delay",
@@ -117,7 +118,8 @@ pub static ENVELOPE: ModuleDescriptor = ModuleDescriptor {
             default: 0.0,
             unit: "s",
             options: ParamOptions::DEFAULT,
-        },
+        }
+        .ranges(TIME_RANGES, ParamRange::new(0.0, 1.0)),
         ParamSpec {
             name: "hold",
             label: "Hold",
@@ -128,6 +130,7 @@ pub static ENVELOPE: ModuleDescriptor = ModuleDescriptor {
             unit: "s",
             options: ParamOptions::DEFAULT,
         }
+        .ranges(TIME_RANGES, ParamRange::new(0.0, 1.0))
         .shown_when("mode", &[ADSR, AD]),
         ParamSpec {
             name: "loop",
@@ -155,10 +158,11 @@ pub static ENVELOPE: ModuleDescriptor = ModuleDescriptor {
             Widget::shape(0, 0, 18, "out", "Shape", |params, x, _| envelope_preview(params, x)),
             Widget::light(18, 0, "level"),
             Widget::select(0, 5, "mode"),
-            // The knobs start a row lower than the select needs, so the
-            // Loop caption under its switch keeps clear of the Hold knob's
-            // focus ring.
-            Widget::toggle(6, 5, "loop"),
+            // Loop at the right end of the Mode row, under the Level light,
+            // clear of the Shape caption (D3b look review). The knobs start
+            // a row lower than the select needs, so the Loop caption under
+            // its switch keeps clear of the Curve knob's focus ring.
+            Widget::toggle(18, 5, "loop"),
             // The times in the order the stages run (envelope.md, Panel).
             Widget::knob(0, 8, "delay"),
             Widget::knob(3, 8, "attack"),
@@ -185,11 +189,22 @@ const ADSR: u32 = 0;
 const AD: u32 = 1;
 const AR: u32 = 2;
 
+/// The ranges of Delay and Hold: 0 to 0.1 s for the short holds a drum
+/// wants, 0 to 1 s, the default, and 0 to 5 s. 0 is on every one
+/// (envelope.md, Parameters).
+const TIME_RANGES: &[ParamRange] = &[
+    ParamRange::new(0.0, 0.1),
+    ParamRange::new(0.0, 1.0),
+    ParamRange::new(0.0, 5.0),
+];
+
 /// The envelope's schematic result for the tile preview, in the order the
 /// stages run: delay, attack, hold, decay, the sustain's plateau, and
 /// release, each drawn only where the mode has it. Each timed stage has a
 /// minimum schematic width so a short attack remains visible at tile size.
-/// A loop is drawn as one cycle.
+/// A loop is drawn as one cycle; in ADSR the plateau's place shows the
+/// cycle the loop repeats instead, a rise from the sustain level to 1, the
+/// hold, and a fall back.
 fn envelope_preview(params: &[f32], x: f32) -> f32 {
     if x <= 0.0 || x >= 1.0 {
         return 0.0;
@@ -208,7 +223,10 @@ fn envelope_preview(params: &[f32], x: f32) -> f32 {
     let release = if ad { 0.0 } else { value(Envelope::RELEASE) };
     let top = if ar { 1.0 } else { value(Envelope::SUSTAIN) };
     let timed_total = delay + attack + hold + decay + release;
-    let plateau = if ad { 0.0 } else { timed_total * 0.2 };
+    // An ADSR loop never sits at the sustain level while the gate is held.
+    let looped = mode == Mode::Adsr && value(Envelope::LOOP) >= 0.5;
+    let plateau = if ad || looped { 0.0 } else { timed_total * 0.2 };
+    let again = |time: f32| if looped { time } else { 0.0 };
     let end = if ad { 0.0 } else { top };
     // Each stage: its time, the level it starts and ends at, and whether
     // it is a timed stage that the curve bends.
@@ -218,6 +236,9 @@ fn envelope_preview(params: &[f32], x: f32) -> f32 {
         (hold, 1.0, 1.0, false),
         (decay, 1.0, end, true),
         (plateau, end, end, false),
+        (again(attack), end, 1.0, true),
+        (again(hold), 1.0, 1.0, false),
+        (again(decay), 1.0, end, true),
         (release, end, 0.0, true),
     ];
     let minimum = (timed_total * 0.12).max(0.03);

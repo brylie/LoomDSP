@@ -788,8 +788,7 @@ fn the_caption_of_a_box_stands_over_it() {
 /// The rows that are not centred, each with its reason: they keep the columns
 /// of the row over them, or centring would make two captions touch. Module
 /// and row.
-const ROWS_OFF_CENTRE: [(&str, u8); 5] = [
-    ("loom.env.envelope", 5), // Mode: centred, its caption would touch Shape.
+const ROWS_OFF_CENTRE: [(&str, u8); 4] = [
     ("loom.io.audio-in", 2),  // Gain under the list, Mute under the light.
     ("loom.midi.note", 2),    // Voices under Mode, beside the light.
     ("loom.voice.assign", 2), // Voices under Mode, beside the light.
