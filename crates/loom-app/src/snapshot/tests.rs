@@ -375,25 +375,40 @@ fn a_clip_in_the_lead_in_lights_the_meter() {
 
 /// The patch both paths of [`the_headless_run_shows_what_the_live_path_shows`]
 /// play: a sine into a Scope (a triggered trace), a quiet constant below
-/// -80 dB into a Meter, and a loud constant into a second Meter, which the
-/// test turns off 150 ms before the end. Returns the app, the quiet
-/// constant, and the loud one.
-fn parity_patch() -> (App, loom_core::ModuleId, loom_core::ModuleId) {
+/// -80 dB into a Meter, and two loud constants into Meters of their own,
+/// which the test turns off at different times.
+struct Parity {
+    app: App,
+    /// The constant below -80 dB.
+    quiet: loom_core::ModuleId,
+    /// A constant of 0.5 the test turns off 500 ms before the end.
+    early: loom_core::ModuleId,
+    /// A constant of 0.5 the test turns off 150 ms before the end.
+    late: loom_core::ModuleId,
+}
+
+/// Builds the [`Parity`] patch.
+fn parity_patch() -> Parity {
     let mut app = crate::tests::app();
     let c = &mut app.session.controller;
     let sine = c.add_module("loom.osc.sine").unwrap();
     let scope = c.add_module("loom.display.scope").unwrap();
     c.connect_named(sine, "out", scope, "in").unwrap();
-    let quiet = c.add_module("loom.math.constant").unwrap();
-    c.set_param_named(quiet, "value", 0.00005).unwrap();
-    let quiet_meter = c.add_module("loom.display.meter").unwrap();
-    c.connect_named(quiet, "out", quiet_meter, "in").unwrap();
-    let loud = c.add_module("loom.math.constant").unwrap();
-    c.set_param_named(loud, "value", 0.5).unwrap();
-    let loud_meter = c.add_module("loom.display.meter").unwrap();
-    c.connect_named(loud, "out", loud_meter, "in").unwrap();
+    let mut metered = |value: f32| {
+        let constant = c.add_module("loom.math.constant").unwrap();
+        c.set_param_named(constant, "value", value).unwrap();
+        let meter = c.add_module("loom.display.meter").unwrap();
+        c.connect_named(constant, "out", meter, "in").unwrap();
+        constant
+    };
+    let (quiet, early, late) = (metered(0.00005), metered(0.5), metered(0.5));
     assert!(app.commit());
-    (app, quiet, loud)
+    Parity {
+        app,
+        quiet,
+        early,
+        late,
+    }
 }
 
 /// One tile's part of [`activity_and_traces`]: its ID, its inputs' and
@@ -463,37 +478,49 @@ fn play_live(
 /// A headless run and the live path share one telemetry reducer (#424), so
 /// the same second of audio shows the same scope trace and the same port
 /// activity on both: a sine's triggered trace, a quiet signal that never
-/// carries, and a signal that stops 150 ms before the end, which still
-/// carries on both because a port goes silent only after two quiet reads
-/// 200 ms apart.
+/// carries, a signal that stops 500 ms before the end and has gone silent,
+/// and one that stops 150 ms before the end, which still carries because a
+/// port goes silent only after two quiet reads 200 ms apart.
 #[test]
 fn the_headless_run_shows_what_the_live_path_shows() {
-    const BEFORE: usize = 40_800;
-    const AFTER: usize = 7_200;
+    /// Three slices of the run: the early constant stops at 0.5 s, the late
+    /// one at 0.85 s, and the run ends at 1 s.
+    const SLICES: [usize; 3] = [24_000, 16_800, 7_200];
+    let total = SLICES.iter().sum();
+    // What each slice turns off before it plays.
+    let stops = |p: &Parity| [None, Some(p.early), Some(p.late)];
+    let stop = |app: &mut App, module: Option<loom_core::ModuleId>| {
+        if let Some(module) = module {
+            app.session.controller.set_param_named(module, "value", 0.0).unwrap();
+        }
+    };
 
-    let (mut headless, quiet, loud) = parity_patch();
-    let mut run = headless.start_run(BEFORE + AFTER);
-    headless.run_slice(&mut run, BEFORE);
-    headless.session.controller.set_param_named(loud, "value", 0.0).unwrap();
-    headless.run_slice(&mut run, AFTER);
-    headless.finish_run(run);
+    let mut headless = parity_patch();
+    let mut run = headless.app.start_run(total);
+    for (frames, module) in SLICES.into_iter().zip(stops(&headless)) {
+        stop(&mut headless.app, module);
+        headless.app.run_slice(&mut run, frames);
+    }
+    headless.app.finish_run(run);
 
-    let (mut live, _, _) = parity_patch();
-    live.session.seen.canvas.displays = live.display_tiles();
-    live.sync_probes();
+    let mut live = parity_patch();
+    live.app.session.seen.canvas.displays = live.app.display_tiles();
+    live.app.sync_probes();
     let mut watcher = crate::monitor::Watcher::default();
     let start = std::time::Instant::now();
     let mut played = 0;
-    play_live(&mut live, &mut watcher, start, &mut played, BEFORE);
-    live.session.controller.set_param_named(loud, "value", 0.0).unwrap();
-    play_live(&mut live, &mut watcher, start, &mut played, AFTER);
-    live.show_live();
+    for (frames, module) in SLICES.into_iter().zip(stops(&live)) {
+        stop(&mut live.app, module);
+        play_live(&mut live.app, &mut watcher, start, &mut played, frames);
+    }
+    live.app.show_live();
 
-    let shown = activity_and_traces(&headless);
-    assert_eq!(shown, activity_and_traces(&live));
+    let shown = activity_and_traces(&headless.app);
+    assert_eq!(shown, activity_and_traces(&live.app));
     let outputs = |id: loom_core::ModuleId| &shown.iter().find(|tile| tile.0 == id.0).unwrap().2;
-    assert_eq!(outputs(loud), &[true], "stopped 150 ms ago, still carrying");
-    assert_eq!(outputs(quiet), &[false], "below -80 dB, never carrying");
+    assert_eq!(outputs(headless.quiet), &[false], "below -80 dB, never carrying");
+    assert_eq!(outputs(headless.early), &[false], "stopped 500 ms ago, silent");
+    assert_eq!(outputs(headless.late), &[true], "stopped 150 ms ago, still carrying");
     let trace = shown
         .iter()
         .flat_map(|tile| &tile.3)
