@@ -177,6 +177,39 @@ enum Written {
     },
 }
 
+/// Which of a written buffer's fields that belong to a file are there,
+/// whatever their values. A built-in table's entry holds its name alone:
+/// with any of them, even at its default, it is not an entry this build
+/// can read (`docs/design/wavetables.md`, In the patch file).
+#[derive(Deserialize)]
+enum FileFields {
+    Buffer {
+        #[serde(default, deserialize_with = "is_there")]
+        frame_length: bool,
+        #[serde(default, deserialize_with = "is_there")]
+        slices: bool,
+        #[serde(default, deserialize_with = "is_there")]
+        scale: bool,
+    },
+}
+
+impl FileFields {
+    /// Whether none of the fields is there.
+    fn none(&self) -> bool {
+        let Self::Buffer {
+            frame_length,
+            slices,
+            scale,
+        } = self;
+        !(frame_length | slices | scale)
+    }
+}
+
+/// True for a field that is there, whatever it holds.
+fn is_there<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error> {
+    serde::de::IgnoredAny::deserialize(deserializer).map(|_| true)
+}
+
 /// Text that is there or not, written as the text alone: `file: "a.flac"`,
 /// not `file: Some("a.flac")`.
 mod plain_text {
@@ -289,7 +322,7 @@ impl PatchData {
         let file = match (file, builtin) {
             (Some(file), None) => file,
             (None, Some(id)) => {
-                let plain = frame_length.is_none() && slices.is_empty() && is_full_scale(&scale);
+                let plain = parse::<FileFields>(&raw.text).is_some_and(|fields| fields.none());
                 return plain
                     .then(|| Builtin::from_id(&id))
                     .flatten()
@@ -812,7 +845,14 @@ impl Patch {
                 None => Some(&mut module.data),
             };
             let Some(data) = data else { continue };
+            // The frame length the entry states, or else the audio's own,
+            // left out at 2,048 as a wavetable slot writes it.
+            let frame_length = match data.get(&place.slot) {
+                Some(PatchData::Buffer(entry)) => entry.frame_length,
+                _ => audio.frame_length().filter(|&length| length != WAVETABLE_FRAME),
+            };
             let buffer = PatchBuffer {
+                frame_length,
                 slices: audio.source_slices().to_vec(),
                 audio: Some(Arc::clone(audio)),
                 saved: *saved,

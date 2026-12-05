@@ -174,6 +174,20 @@ fn a_load_is_one_step() {
     assert!(Arc::ptr_eq(&buffer(&app, module, 0).unwrap(), &audio));
 }
 
+/// A wavetable's row counts frames of its own length, not the slot's.
+#[test]
+fn a_wavetable_row_counts_its_own_frames() {
+    let (mut app, module) = app_with_module();
+    let slot = loom_modules::test_modules::DATA.data_index("wavetable").unwrap();
+    let audio = Buffer::new(vec![vec![0.5; 4_096]], 48_000.0).with_frame_length(Some(1_024));
+    app.session
+        .controller
+        .set_data(module, slot, SlotData::Buffer(Arc::new(audio)))
+        .unwrap();
+    let rows = rows(&mut app, module);
+    assert!(rows.contains(&("4 frames, mono".to_string(), false)), "{rows:?}");
+}
+
 /// What was changed on the way in is said: a cut, a mix to mono, and samples
 /// that are not safe to play.
 #[test]

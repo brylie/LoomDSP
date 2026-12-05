@@ -505,6 +505,9 @@ fn an_entry_this_build_cannot_read_is_kept() {
         ("wavetable", r#"Buffer(builtin: "saw")"#),
         ("wavetable", r#"Buffer(builtin: "harmonics", slices: [4])"#),
         ("wavetable", r#"Buffer(builtin: "harmonics", frame_length: Some(1024))"#),
+        ("wavetable", r#"Buffer(builtin: "harmonics", slices: [])"#),
+        ("wavetable", r#"Buffer(builtin: "harmonics", scale: 1.0)"#),
+        ("wavetable", r#"Buffer(builtin: "harmonics", frame_length: None)"#),
         ("audio", r#"Buffer(builtin: "harmonics")"#),
     ] {
         let entry = format!("\"{slot}\": {text}");
@@ -565,6 +568,42 @@ fn a_wavetable_writes_its_frame_length() {
         file(r#""wavetable": Buffer(file: "Song.audio/a.flac", frame_length: Some(600))"#),
         Some(600)
     );
+}
+
+/// Audio put back into a patch read from text, as a paste does, keeps its
+/// frame length: the one its entry states, or its own when the text has no
+/// entry, as audio with no file yet has none. 2,048 is left out.
+#[test]
+fn audio_put_back_keeps_its_frame_length() {
+    for (frame_length, written) in [
+        (Some(1_024), "a-6-wavetable.1.flac\", frame_length: Some(1024))"),
+        (Some(2_048), "a-6-wavetable.1.flac\")"),
+    ] {
+        let (mut parts, _) = load(&patch_with(""));
+        let id = loom_core::ModuleId(6);
+        let index = parts
+            .controller
+            .graph()
+            .node(id)
+            .unwrap()
+            .descriptor
+            .data_index("wavetable")
+            .unwrap();
+        let audio = Buffer::new(vec![vec![0.5; 4_096]], 48_000.0).with_frame_length(frame_length);
+        parts
+            .controller
+            .set_data(id, index, SlotData::Buffer(Arc::new(audio)))
+            .unwrap();
+        let mut patch = Patch::from_graph("", parts.controller.graph());
+        let audio = patch.loaded_audio();
+        let mut pasted = Patch::from_ron(&patch.to_ron().unwrap()).unwrap();
+        assert!(pasted.put_loaded_audio(&audio));
+        pasted.each_data(|place, _, entry| {
+            entry.set_file(&format!("Song.audio/{}", name::file_of(place, 1)));
+        });
+        let text = pasted.to_ron().unwrap();
+        assert!(text.contains(written), "{text}");
+    }
 }
 
 /// A wavetable file whose audio is not loaded is written back as the patch
