@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-05
 - **Related requirements:** FR-LIB-15, FR-LIB-19, FR-LIB-20
-- **Related decisions:** [ADR-0032](0032-module-data-in-typed-slots.md) (module data lives in typed slots), [ADR-0060](0060-loaded-audio-keeps-its-original.md) (loaded audio keeps its original), [ADR-0064](0064-audio-in-a-patch-has-hard-limits.md) (audio in a patch has hard limits)
+- **Related decisions:** [ADR-0032](0032-module-data-in-typed-slots.md) (module data lives in typed slots), [ADR-0060](0060-loaded-audio-keeps-its-original.md) (loaded audio keeps its original), [ADR-0064](0064-audio-in-a-patch-has-hard-limits.md) (audio in a patch has hard limits), [ADR-0070](0070-a-module-can-widen-by-its-audio.md) (a module can widen by its audio)
 - **Specification:** [Buffer Reader](../design/buffer-reader.md), [Module data](../design/module-data.md)
 
 ## Context
@@ -29,5 +29,5 @@ Option 1, now.
 ## Consequences
 
 - A player hears a loaded sound with one module, and the reader needs no new engine path.
-- Two readers of one sound each load it. Their memory is shared, so this costs a step in the inspector, not memory.
+- Two readers of one sound each load it. Their memory is shared while the patch is open, but each place counts the file once against the patch's audio files, as each has its own file when the patch is saved ([one count](../design/module-data.md#one-count)). So two readers of a 6 MB loop count 12 MB against a 10 MB limit.
 - When recording comes, a reader may gain a way to name a Buffer module. Its own slot stays, so patches made before then still open.

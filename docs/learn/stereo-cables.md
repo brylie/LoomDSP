@@ -30,6 +30,8 @@ The engine could look at the samples and ask "are left and right the same?". Tha
 
 The patch itself already holds the answer. If a stereo source feeds a filter, the filter's output is stereo, whatever the samples are. So the engine works out every cable's width once, on the control thread, when the patch changes. Then the audio thread just runs the plan.
 
+A recording is the one source whose width is in its data. A Buffer Reader that holds a stereo loop is stereo, and the patch writes down how many channels the loop has. So the width is known before the audio has loaded, or when the file is missing, and opening a patch never changes it. Only loading or clearing the audio does ([ADR-0070](../adr/0070-a-module-can-widen-by-its-audio.md)).
+
 ## Why most modules run as copies
 
 A filter does not care about stereo. Filtering the left side and filtering the right side are two separate jobs that happen to use the same knob settings. So the engine runs two copies of the filter, one per side, each with its own memory of past samples. The module's code is the same mono code it always was.
