@@ -344,3 +344,41 @@ fn a_lane_name_is_found_in_its_row_of_the_column() {
     };
     assert_eq!(alone.name_at(origin, in_row(0.0)), None, "no column");
 }
+
+/// Above the header-and-jacks step a focus move or reduced motion keeps
+/// the grids' geometry, so nothing builds or uploads. At that step the
+/// focused tile alone draws its grids, so a focus move there counts.
+#[test]
+fn a_focus_move_keeps_the_grids_above_the_header_step() {
+    let scene = Scene::new(vec![tile(1, 0.0, grid()), tile(2, 400.0, grid())], vec![]);
+    let none = BTreeSet::new();
+    let mut views = DataViews::default();
+    views.set(1, 1, data(true));
+    views.set(2, 1, data(true));
+    let mut state = CanvasInput::default();
+    let cache = FrameCache::default();
+    let size = Size::new(800.0, 600.0);
+    let geometry = |state: &mut CanvasInput, focus: Option<u32>, reduced: bool| {
+        let model = CanvasModel::new(&scene, &none)
+            .data(&views)
+            .focused_tile(focus)
+            .reduced_motion(reduced);
+        state.frame(&model, size, &cache).data.expect("grids drawn")
+    };
+    state.camera.zoom = 0.75;
+    let first = geometry(&mut state, Some(1), false);
+    assert!(
+        Arc::ptr_eq(&first, &geometry(&mut state, Some(2), false)),
+        "a focus move"
+    );
+    assert!(
+        Arc::ptr_eq(&first, &geometry(&mut state, Some(2), true)),
+        "reduced motion"
+    );
+    state.camera.zoom = 0.5;
+    let one = geometry(&mut state, Some(1), false);
+    assert!(
+        !Arc::ptr_eq(&one, &geometry(&mut state, Some(2), false)),
+        "the focused tile draws"
+    );
+}

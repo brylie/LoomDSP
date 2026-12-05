@@ -1990,6 +1990,22 @@ impl Steps {
             Self::default()
         }
     }
+
+    /// These steps as the step grids see them. A grid draws the same at
+    /// Full and Reduced, and motion does not change it, so above the
+    /// header-and-jacks step every tile draws its grids and a focus move
+    /// builds and uploads nothing. At that step only the tile at Full draws
+    /// one, so the focus counts there.
+    pub fn for_grids(self) -> Self {
+        if self.zoom == Detail::HeaderAndJacks {
+            Self {
+                reduced_motion: false,
+                ..self
+            }
+        } else {
+            Self::default()
+        }
+    }
 }
 
 /// Modules with a light or meter on screen, at a step where they are drawn:

@@ -119,6 +119,7 @@ impl CanvasInput {
         // Step grids: built from their data, apart from the controls, so a
         // knob turn rebuilds no grid and a new pattern rebuilds no control.
         let data = model.data.filter(|_| any).map(|views| {
+            let steps = steps.for_grids();
             let key = BuildKey::new(model.scene.generation(), views.generation(), steps, model.style_key);
             let mut kept = cache.data.borrow_mut();
             match kept.as_ref() {
