@@ -8,7 +8,7 @@
 //! Each side's loop reads its buffer before it writes. What it reads is the
 //! wet signal and, crossed by Spread, the repeat that feeds back. The write is
 //! the loop's input plus the feedback, through the mode's colour stage, then
-//! Tone, then the soft limit, so every buffer sample is at most 1 in size.
+//! Tone, then the soft limit, so every buffer sample is at most 2 in size.
 
 use crate::clock::{RATE_NAMES, rate_index, rate_seconds};
 use crate::mix::stereo_port;
