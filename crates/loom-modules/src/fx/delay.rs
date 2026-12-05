@@ -19,7 +19,7 @@ use loom_core::{
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::delay::{Allpass, DelayLine};
-use loom_dsp::echo::{self, Heads, Move, Wobble};
+use loom_dsp::echo::{self, Heads, Move, Target, Wobble};
 use loom_dsp::filter::dc_blocker::DcBlocker;
 use loom_dsp::filter::{one_pole, svf};
 use loom_dsp::shaper;
@@ -349,9 +349,6 @@ struct Delay {
     /// runs, with the frames into that fade.
     mode: u32,
     leaving: Option<(u32, u32)>,
-    /// True after a change of where the head reads (Diffuse in or out), until
-    /// the heads have started to fade there.
-    refade: bool,
     /// True after a reset: the heads go straight to the first time.
     settle: bool,
     mode_value: f32,
@@ -428,7 +425,6 @@ impl Delay {
             colour: Colour::new(sample_rate),
             mode: CLEAN,
             leaving: None,
-            refade: false,
             settle: true,
             mode_value: params[Self::MODE].default,
             time_mode: params[Self::TIME_MODE].default,
@@ -512,12 +508,9 @@ impl Delay {
         };
         if from == TAPE {
             for (side, offset) in self.sides.iter_mut().zip(wobble_offset) {
-                side.heads.settle(side.heads.delay() + offset);
+                side.heads.settle_moved(offset);
             }
             self.wobble_amount.reset(0.0);
-        }
-        if from == DIFFUSE || to == DIFFUSE {
-            self.refade = true;
         }
         self.mode = to;
     }
@@ -550,7 +543,6 @@ impl Module for Delay {
         self.sides = other.sides;
         self.mode = other.mode;
         self.leaving = other.leaving;
-        self.refade = other.refade;
         self.settle = other.settle;
         self.feedback = other.feedback;
         self.tone = other.tone;
@@ -646,9 +638,9 @@ impl Module for Delay {
             // How the heads move to the time.
             self.shown_time = (total / self.rate) as f32;
             self.held = held;
-            let how = if self.refade {
-                Move::Fade
-            } else if mode == TAPE {
+            // A change of where the heads read, such as Diffuse's shorter
+            // read, is a fade whatever this says (rule 28).
+            let how = if mode == TAPE {
                 Move::Glide(TAPE_GLIDE_SECONDS)
             } else if glide {
                 Move::Glide(GLIDE_SECONDS)
@@ -658,30 +650,28 @@ impl Module for Delay {
 
             // Read both sides before either writes.
             let mut wet = [0.0f32; 2];
-            let mut started = true;
             for s in 0..2 {
                 let side = &mut self.sides[s];
-                let shift = if mode == DIFFUSE { side.chain } else { 0.0 };
-                let target = total - shift;
+                let target = Target {
+                    time: total,
+                    taps: 1,
+                    shift: if mode == DIFFUSE { side.chain } else { 0.0 },
+                };
                 if self.settle {
                     side.heads.settle(target);
                 }
                 let now = side.heads.tick(target, how);
-                started &= side.heads.is_fading() || side.heads.delay() == target;
                 let line = &self.memory[s].line;
                 let offset = if mode == TAPE { offsets[s] } else { 0.0 };
                 let read = |delay: f64| line.read((delay + offset).clamp(2.0, most_read));
                 wet[s] = if now.level == 0.0 {
-                    read(now.old)
+                    read(now.old.last())
                 } else {
-                    let (old, new) = (read(now.old), read(now.new));
+                    let (old, new) = (read(now.old.last()), read(now.new.last()));
                     old + now.level * (new - old)
                 };
             }
             self.settle = false;
-            if self.refade && started {
-                self.refade = false;
-            }
             // The loop's input and the crossed repeats (rule 27).
             let x = [loom_dsp::guard(left_in[i]), loom_dsp::guard(right_in[i])];
             // The loop takes the input with its offset removed (rule 14).
@@ -789,7 +779,6 @@ impl Module for Delay {
         }
         self.mode = Self::mode_of(self.mode_value);
         self.leaving = None;
-        self.refade = false;
         self.settle = true;
         for smoothed in [
             &mut self.feedback,

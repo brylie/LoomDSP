@@ -11,7 +11,7 @@ use assert_no_alloc::{AllocDisabler, assert_no_alloc};
 use loom_dsp::blend::{self, MemberFade};
 use loom_dsp::delay::{Allpass, DelayLine};
 use loom_dsp::dynamics::{self, Dynamics};
-use loom_dsp::echo::{Heads, Move, Wobble, soft_limit};
+use loom_dsp::echo::{Heads, MOST_TAPS, Move, Target, Wobble, soft_limit};
 use loom_dsp::envelope::{Envelope, Settings, power};
 use loom_dsp::euclid::Pattern;
 use loom_dsp::fft::{Complex, Dft, Fft};
@@ -331,8 +331,8 @@ fn delays_never_allocate() {
     });
 }
 
-/// An echo's loop parts: the heads in both moves, the wobble, the soft
-/// limit, and the antialiased tanh.
+/// An echo's loop parts: the heads in both moves with a changing number of
+/// taps, the wobble, the soft limit, and the antialiased tanh.
 #[test]
 fn echo_parts_never_allocate() {
     let mut heads = Heads::new(100.0, RATE);
@@ -342,11 +342,17 @@ fn echo_parts_never_allocate() {
         for i in 0..FRAMES {
             let target = if i < FRAMES / 2 { 300.0 } else { 40.0 };
             let how = if i % 3 == 0 { Move::Fade } else { Move::Glide(0.1) };
+            let target = Target {
+                time: target,
+                taps: 1 + (i / 700) % MOST_TAPS,
+                shift: if i % 2_000 < 1_000 { 0.0 } else { 7.0 },
+            };
             heads.tick(target, how);
             wobble.tick();
             shaper.tick(soft_limit(falling_peaks(i) * 3.0));
         }
-        heads.settle(10.0);
+        heads.settle(Target::one(10.0));
+        heads.settle_moved(0.5);
         wobble.reset();
         shaper.reset();
     });

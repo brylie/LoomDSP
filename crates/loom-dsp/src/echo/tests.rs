@@ -43,20 +43,20 @@ fn a_fade_crossfades_with_a_raised_cosine() {
         let length = heads.fade_length();
         assert_eq!(length, (0.030 * f64::from(rate)).round() as u32);
         // At rest on the target: nothing moves.
-        assert_eq!(heads.tick(100.0, Move::Fade).level, 0.0);
-        let first = heads.tick(250.0, Move::Fade);
-        assert_eq!((first.old, first.new, first.level), (100.0, 250.0, 0.0));
+        assert_eq!(heads.tick(Target::one(100.0), Move::Fade).level, 0.0);
+        let first = heads.tick(Target::one(250.0), Move::Fade);
+        assert_eq!((first.old.last(), first.new.last(), first.level), (100.0, 250.0, 0.0));
         for n in 1..=length {
             // A new target waits until the fade ends.
-            let now = heads.tick(900.0, Move::Fade);
+            let now = heads.tick(Target::one(900.0), Move::Fade);
             let expected = 0.5 - 0.5 * (PI * f64::from(n) / f64::from(length)).cos();
             assert!((f64::from(now.level) - expected).abs() < 1e-6);
-            assert_eq!((now.old, now.new), (100.0, 250.0));
+            assert_eq!((now.old.last(), now.new.last()), (100.0, 250.0));
         }
         assert!(!heads.is_fading());
         assert_eq!(heads.delay(), 250.0);
         // The waiting target starts the next fade.
-        assert_eq!(heads.tick(900.0, Move::Fade).new, 900.0);
+        assert_eq!(heads.tick(Target::one(900.0), Move::Fade).new.last(), 900.0);
     }
 }
 
@@ -65,9 +65,9 @@ fn a_fade_crossfades_with_a_raised_cosine() {
 #[test]
 fn a_head_between_samples_fades_to_the_target() {
     let mut heads = Heads::new(100.4, 48_000.0);
-    let now = heads.tick(100.0, Move::Fade);
+    let now = heads.tick(Target::one(100.0), Move::Fade);
     assert!(heads.is_fading());
-    assert_eq!(now.new, 100.0);
+    assert_eq!(now.new.last(), 100.0);
 }
 
 /// A glide follows a one-pole smoother with the given time constant and
@@ -78,20 +78,17 @@ fn a_glide_follows_a_one_pole_smoother() {
     for seconds in [0.1, 0.25] {
         let mut heads = Heads::new(0.0, rate);
         let frames = (seconds * f64::from(rate)) as usize;
-        let mut last = HeadsNow {
-            old: 0.0,
-            new: 0.0,
-            level: 0.0,
-        };
+        let mut last = 0.0;
         for _ in 0..frames {
-            last = heads.tick(1000.0, Move::Glide(seconds));
-            assert_eq!(last.level, 0.0);
+            let now = heads.tick(Target::one(1000.0), Move::Glide(seconds));
+            assert_eq!(now.level, 0.0);
+            last = now.old.last();
         }
         // After one time constant, 1 - 1/e of the way.
         let expected = 1000.0 * (1.0 - (-1.0_f64).exp());
-        assert!((last.old - expected).abs() < 0.1, "{} vs {expected}", last.old);
+        assert!((last - expected).abs() < 0.1, "{last} vs {expected}");
         for _ in 0..frames * 20 {
-            heads.tick(1000.0, Move::Glide(seconds));
+            heads.tick(Target::one(1000.0), Move::Glide(seconds));
         }
         assert_eq!(heads.delay(), 1000.0);
     }
@@ -107,10 +104,10 @@ fn a_glide_moves_at_most_half_a_sample_per_sample() {
     let mut last = heads.delay();
     let mut frames = 0;
     while heads.delay() != target {
-        let now = heads.tick(target, Move::Glide(0.1));
-        let moved = now.old - last;
+        let now = heads.tick(Target::one(target), Move::Glide(0.1));
+        let moved = now.old.last() - last;
         assert!(moved > 0.0 && moved <= MOST_GLIDE, "frame {frames}: moved {moved}");
-        last = now.old;
+        last = now.old.last();
         frames += 1;
         assert!(frames < 20 * 48_000, "never arrived");
     }
@@ -118,10 +115,139 @@ fn a_glide_moves_at_most_half_a_sample_per_sample() {
     assert!(frames as f64 >= (target - 0.375 * f64::from(rate)) / MOST_GLIDE);
     // And back down: the read never moves faster than 1.5 times.
     while heads.delay() != 100.0 {
-        let now = heads.tick(100.0, Move::Glide(0.1));
-        assert!(last - now.old <= MOST_GLIDE);
+        let now = heads.tick(Target::one(100.0), Move::Glide(0.1));
+        assert!(last - now.old.last() <= MOST_GLIDE);
+        last = now.old.last();
+    }
+}
+
+/// `taps` taps of time `time` and no shift.
+fn taps(time: f64, taps: usize) -> Target {
+    Target { time, taps, shift: 0.0 }
+}
+
+/// Tap k of N sits on `round(k × T / N)`, less the shift, and the last tap
+/// on T itself (delay-effect.md, rule 26).
+#[test]
+fn taps_sit_on_whole_samples_at_their_share_of_the_time() {
+    let mut heads = Heads::new(0.0, 48_000.0);
+    heads.settle(taps(1000.0, 3));
+    assert_eq!(heads.moving_to().used(), &[333.0, 667.0, 1000.0]);
+    heads.settle(Target {
+        time: 1000.0,
+        taps: 4,
+        shift: 10.0,
+    });
+    assert_eq!(heads.moving_to().used(), &[240.0, 490.0, 740.0, 990.0]);
+    // Out of range counts are held between 1 and 4.
+    heads.settle(taps(1000.0, 9));
+    assert_eq!(heads.moving_to().count, MOST_TAPS);
+    heads.settle(taps(1000.0, 0));
+    assert_eq!(heads.moving_to().used(), &[1000.0]);
+}
+
+/// A new number of taps always starts a fade, in Glide too, and every tap
+/// of both sets shares it. A count that changes while it runs waits for its
+/// end, as a new time does (rule 26).
+#[test]
+fn a_new_number_of_taps_fades_and_waits() {
+    for how in [Move::Fade, Move::Glide(0.1)] {
+        let mut heads = Heads::new(1200.0, 48_000.0);
+        let first = heads.tick(taps(1200.0, 4), how);
+        assert!(heads.is_fading());
+        assert_eq!(first.old.used(), &[1200.0]);
+        assert_eq!(first.new.used(), &[300.0, 600.0, 900.0, 1200.0]);
+        for _ in 0..heads.fade_length() {
+            let now = heads.tick(taps(1200.0, 2), how);
+            assert_eq!(now.new.count, 4);
+        }
+        assert!(!heads.is_fading());
+        let next = heads.tick(taps(1200.0, 2), how);
+        assert_eq!(next.new.used(), &[600.0, 1200.0]);
+        assert_eq!(next.old.count, 4);
+    }
+}
+
+/// A new shift, such as Diffuse's shorter read, starts a fade in Glide too
+/// (rule 28).
+#[test]
+fn a_new_shift_fades_in_glide_too() {
+    let mut heads = Heads::new(1200.0, 48_000.0);
+    let now = heads.tick(
+        Target {
+            time: 1200.0,
+            taps: 1,
+            shift: 50.0,
+        },
+        Move::Glide(0.25),
+    );
+    assert!(heads.is_fading());
+    assert_eq!(now.new.used(), &[1150.0]);
+}
+
+/// A capped glide of 4 taps moves no tap more than half a sample a frame,
+/// and keeps every tap at its share of the last on every frame, to 1e-9.
+/// Where it ends, inner taps between samples fade to their whole samples.
+#[test]
+fn a_capped_glide_of_four_taps_keeps_their_ratios() {
+    let rate = 48_000.0;
+    let mut heads = Heads::new(0.0, rate);
+    heads.settle(taps(4000.0, 4));
+    // 100000.5, 200001, and 300001.5 are between samples at the end.
+    let target = taps(400_002.0, 4);
+    let mut last = heads.moving_to();
+    let mut frames = 0;
+    loop {
+        let now = heads.tick(target, Move::Glide(0.1));
+        if heads.is_fading() {
+            break;
+        }
+        for k in 0..4 {
+            let moved = now.old.delays[k] - last.delays[k];
+            assert!(
+                (0.0..=MOST_GLIDE).contains(&moved),
+                "frame {frames}, tap {k}: moved {moved}"
+            );
+            let ratio = now.old.delays[k] / now.old.last();
+            assert!(
+                (ratio - (k + 1) as f64 / 4.0).abs() < 1e-9,
+                "frame {frames}, tap {k}: {ratio}"
+            );
+        }
+        last = now.old;
+        frames += 1;
+        assert!(frames < 60 * 48_000, "never arrived");
+    }
+    assert!(heads.is_fading(), "the inner taps fade to whole samples");
+    for _ in 0..=heads.fade_length() {
+        heads.tick(target, Move::Glide(0.1));
+    }
+    assert!(!heads.is_fading());
+    assert_eq!(heads.moving_to().used(), &[100_001.0, 200_001.0, 300_002.0, 400_002.0]);
+    // At rest on whole samples, nothing moves.
+    let now = heads.tick(target, Move::Glide(0.1));
+    assert_eq!(now.level, 0.0);
+    assert!(!heads.is_fading());
+}
+
+/// Taps moved off their ratios, as when a wobble stops, glide back to them
+/// with no tap moving more than half a sample a frame.
+#[test]
+fn moved_taps_glide_back_to_their_ratios() {
+    let mut heads = Heads::new(0.0, 48_000.0);
+    heads.settle(taps(4000.0, 4));
+    heads.settle_moved(37.3);
+    assert_eq!(heads.moving_to().used(), &[1037.3, 2037.3, 3037.3, 4037.3]);
+    let mut last = heads.moving_to();
+    for _ in 0..96_000 {
+        let now = heads.tick(taps(4000.0, 4), Move::Glide(0.1));
+        assert!(!heads.is_fading());
+        for k in 0..4 {
+            assert!((now.old.delays[k] - last.delays[k]).abs() <= MOST_GLIDE);
+        }
         last = now.old;
     }
+    assert_eq!(heads.moving_to().used(), &[1000.0, 2000.0, 3000.0, 4000.0]);
 }
 
 /// The wobble's offset stays within 3.05 ms, and its slope, the pitch change,
