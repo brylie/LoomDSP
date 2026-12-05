@@ -177,6 +177,16 @@ pub enum LineForm {
         /// arrow starts.
         scaled: LineValue,
     },
+    /// Two rulers, input above and output below, each on its own range:
+    /// the input's from the `in_low` parameter to `in_high`, the output's from
+    /// `out_low` to `out_high`, so a value and its image sit at the same place
+    /// along them (Remap; module-faces.md, G26). It has no handles.
+    Remap {
+        /// The input.
+        input: &'static str,
+        /// The output.
+        output: &'static str,
+    },
     /// Two rulers in two units, input above and output below; the output
     /// ruler is the input ruler's image under `map`, so its spacing shows
     /// the conversion (Convert; module-faces.md, G26).
@@ -210,6 +220,7 @@ impl LineForm {
             Self::Walk { a, b, .. } | Self::Quotient { a, b, .. } => vec![a, b],
             Self::Limits { input, .. }
             | Self::Scale { input, .. }
+            | Self::Remap { input, .. }
             | Self::Convert { input, .. }
             | Self::Wrap { input, .. } => vec![input],
             Self::Constant { .. } => Vec::new(),
@@ -224,6 +235,7 @@ impl LineForm {
             | Self::Limits { output, .. }
             | Self::Constant { output, .. }
             | Self::Scale { output, .. }
+            | Self::Remap { output, .. }
             | Self::Convert { output, .. }
             | Self::Wrap { output, .. } => output,
         }

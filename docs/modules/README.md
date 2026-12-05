@@ -74,7 +74,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | Module | ID | Description |
 |---|---|---|
 | [Add](loom.math.add.md) | `loom.math.add` | Adds two signals and an offset. |
-| [Compare](loom.logic.compare.md) | `loom.logic.compare` | Makes a gate from two signals: high while A is above B, or while A is below B. Hysteresis keeps a noisy signal from chattering. |
+| [Compare](loom.logic.compare.md) | `loom.logic.compare` | Compares signals A and B: a gate while A is above, below, equal to, or near B, or one short pulse when A crosses B, with hysteresis to stop chatter. |
 | [Constant](loom.math.constant.md) | `loom.math.constant` | Outputs a constant value. Useful for pitch offsets, gates, and testing. |
 | [Convert](loom.math.convert.md) | `loom.math.convert` | Converts between decibels and level, and between pitch and frequency in Hz. |
 | [Divide](loom.math.div.md) | `loom.math.div` | Divides signal A by signal B. Outputs 0 while B is near zero. |
@@ -94,7 +94,8 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Join](loom.mix.join.md) | `loom.mix.join` | Combines two signals into a stereo cable. |
 | [Level Constant](loom.level.constant.md) | `loom.level.constant` | Outputs a fixed level, set in decibels. 0 dB is a factor of 1. |
 | [Mixer](loom.mix.mixer.md) | `loom.mix.mixer` | Adds four signals, each with its own level and mute. Two mixers in a row make a bigger mix. |
-| [Scale](loom.level.scale.md) | `loom.level.scale` | Multiplies a signal by a factor and adds an offset. A factor of -1 inverts it; factor 0.5 with offset 0.5 turns bipolar into unipolar. |
+| [Remap](loom.level.remap.md) | `loom.level.remap` | Maps a range of input values onto a range of output values; with the defaults it turns bipolar into unipolar. |
+| [Scale](loom.level.scale.md) | `loom.level.scale` | Multiplies a signal by a factor and adds an offset; to map one range onto another, use Remap. |
 | [Selector](loom.route.selector.md) | `loom.route.selector` | Picks one of up to eight inputs: the next on a trigger, the one a value points at, or one at random. |
 | [Slew](loom.level.slew.md) | `loom.level.slew` | Limits how fast a signal can rise and fall. Times are per 1.0 of change, so a glide takes the same time on any signal. |
 | [Split](loom.mix.split.md) | `loom.mix.split` | Separates a stereo cable into its two sides. |

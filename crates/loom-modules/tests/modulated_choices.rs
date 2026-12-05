@@ -106,24 +106,72 @@ fn mixer_follows_a_modulated_mute() {
     assert!(left[959] < 0.01, "and ends silent: {}", left[959]);
 }
 
-/// Compare at A = 0.2 against B = 0.5 is low in Above; modulated to Below
-/// it is high.
-#[test]
-fn compare_follows_a_modulated_mode() {
+/// A Compare in Above (its base) with A from one source and B from another,
+/// its `mode` moved by an assignment of `depth` from a source of 1. A depth
+/// is a share of the whole range, 0 to 5, so a depth of 0.2 is one choice.
+/// Returns the engine, the A source, and the module.
+fn modulated_compare(a: f32, b: f32, depth: f32) -> (EngineParts, ModuleId) {
     let mut parts = engine();
-    let a = source(&mut parts.controller, 0.2);
-    let b = source(&mut parts.controller, 0.5);
+    let a = source(&mut parts.controller, a);
+    let b = source(&mut parts.controller, b);
     let amount = source(&mut parts.controller, 1.0);
-    let compare = parts.controller.add_module("loom.logic.compare").unwrap();
+    let compare = module(&mut parts.controller, "loom.logic.compare", "width", 0.1);
     parts.controller.connect_named(a, "out", compare, "a").unwrap();
     parts.controller.connect_named(b, "out", compare, "b").unwrap();
     parts
         .controller
-        .add_assignment_named(amount, "out", compare, "mode", 1.0)
+        .add_assignment_named(amount, "out", compare, "mode", depth)
         .unwrap();
     listen(&mut parts.controller, compare, "gate");
     parts.controller.commit().unwrap();
+    (parts, a)
+}
+
+/// Compare at A = 0.2 against B = 0.5 is low in Above; modulated one choice
+/// up (0 + 0.2 of 5 = 1), Below, it is high.
+#[test]
+fn compare_follows_a_modulated_mode() {
+    let (mut parts, _) = modulated_compare(0.2, 0.5, 0.2);
     assert_eq!(render(&mut parts, 16)[8], 1.0);
+}
+
+/// Modulated two choices up (0.4 of 5 = 2), Equal: A equal to B is high.
+#[test]
+fn compare_follows_a_modulated_mode_to_equal() {
+    let (mut parts, _) = modulated_compare(0.5, 0.5, 0.4);
+    assert_eq!(render(&mut parts, 16)[8], 1.0);
+}
+
+/// Modulated three choices up (0.6 of 5 = 3), Window: A 0.05 from B, in a
+/// window of half-width 0.1, is high. Above would be low.
+#[test]
+fn compare_follows_a_modulated_mode_to_window() {
+    let (mut parts, _) = modulated_compare(0.45, 0.5, 0.6);
+    assert_eq!(render(&mut parts, 16)[8], 1.0);
+}
+
+/// Modulated to Rises (0.8 of 5 = 4) and Falls (1.0 of 5 = 5): A moves
+/// across B once, and the mode's crossing gives one pulse, the other none.
+#[test]
+fn compare_follows_a_modulated_mode_to_rises_and_falls() {
+    for (depth, from, to) in [(0.8, 0.2, 0.8), (1.0, 0.8, 0.2)] {
+        let (mut parts, a) = modulated_compare(from, 0.5, depth);
+        assert!(
+            render(&mut parts, 64).iter().all(|&v| v == 0.0),
+            "depth {depth}: no crossing yet"
+        );
+        parts.controller.set_param_named(a, "level", to).unwrap();
+        parts.controller.commit().unwrap();
+        let out = render(&mut parts, 64);
+        assert_eq!(out.iter().filter(|&&v| v == 1.0).count(), 1, "depth {depth}: one pulse");
+        // Back across B: the other direction gives nothing in this mode.
+        parts.controller.set_param_named(a, "level", from).unwrap();
+        parts.controller.commit().unwrap();
+        assert!(
+            render(&mut parts, 64).iter().all(|&v| v == 0.0),
+            "depth {depth}: no pulse back"
+        );
+    }
 }
 
 /// One high input into And is high. Modulating `invert` on makes it low.

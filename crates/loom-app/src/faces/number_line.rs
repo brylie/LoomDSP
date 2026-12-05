@@ -92,6 +92,15 @@ fn unit_of(port: &PortSpec) -> RulerUnit {
     }
 }
 
+/// Remap's four range ends, by parameter name: the input ruler's two ends,
+/// then the output ruler's (module-faces.md, G26).
+const REMAP_ENDS: [&str; 4] = ["in_low", "in_high", "out_low", "out_high"];
+
+/// The value of parameter `name` of `node`, or 0 if it has none.
+fn param_value(node: &Node, name: &str) -> f32 {
+    node.descriptor.param_index(name).map_or(0.0, |i| node.params[i])
+}
+
 /// `range` widened to include `other`.
 fn widen([low, high]: [f32; 2], [a, b]: [f32; 2]) -> [f32; 2] {
     [low.min(a.min(b)), high.max(a.max(b))]
@@ -148,6 +157,14 @@ pub(crate) fn rulers(form: &LineForm, node: &Node) -> Vec<Ruler> {
         LineForm::Scale { input, .. } => {
             let ruler = port_ruler(node, input, &[]);
             vec![ruler, ruler]
+        }
+        LineForm::Remap { input, .. } => {
+            let unit = port(node.descriptor, input).map_or(RulerUnit::Value, unit_of);
+            let ends = |low: &str, high: &str| Ruler {
+                range: [param_value(node, low), param_value(node, high)],
+                unit,
+            };
+            vec![ends(REMAP_ENDS[0], REMAP_ENDS[1]), ends(REMAP_ENDS[2], REMAP_ENDS[3])]
         }
         LineForm::Convert { rulers, map, .. } => {
             let (input, unit) = rulers(params);
@@ -441,7 +458,9 @@ pub(crate) fn marks(d: &ModuleDescriptor, form: &LineForm, node: &Node, now: &Li
                 marks.push(mark(0, MarkKind::Dot, v, role_of(d, name), false, false));
             }
         }
-        LineForm::Scale { input: name, .. } | LineForm::Convert { input: name, .. } => {
+        LineForm::Scale { input: name, .. }
+        | LineForm::Remap { input: name, .. }
+        | LineForm::Convert { input: name, .. } => {
             if let Some(v) = input(0) {
                 marks.push(mark(0, MarkKind::Dot, v, role_of(d, name), false, false));
             }
@@ -543,8 +562,9 @@ pub(crate) fn said_count(count: f32, capped: bool) -> String {
     }
 }
 
-/// The settings a number line says on focus, as sentences: Clamp's limits
-/// and Scale's factor and offset (module-faces.md, the spoken lines).
+/// The settings a number line says on focus, as sentences: Clamp's limits,
+/// Scale's factor and offset, and Remap's four ends (module-faces.md, the
+/// spoken lines).
 pub(crate) fn settings(d: &ModuleDescriptor, form: &LineForm, node: &Node) -> Vec<String> {
     let words = |names: &[&str]| -> Vec<String> {
         names
@@ -565,6 +585,7 @@ pub(crate) fn settings(d: &ModuleDescriptor, form: &LineForm, node: &Node) -> Ve
     let list = match form {
         LineForm::Limits { .. } => words(&["low", "high"]),
         LineForm::Scale { .. } => words(&["factor", "offset"]),
+        LineForm::Remap { .. } => words(&REMAP_ENDS),
         _ => Vec::new(),
     };
     if list.is_empty() {
@@ -613,7 +634,7 @@ pub(crate) fn live_words(d: &ModuleDescriptor, form: &LineForm, node: &Node, now
                 ));
             }
         }
-        LineForm::Limits { .. } | LineForm::Scale { .. } => {
+        LineForm::Limits { .. } | LineForm::Scale { .. } | LineForm::Remap { .. } => {
             if let (Some(i), Some(out)) = (input(0), now.output) {
                 words.push(format!("In {}, out {}.", v(i), v(out)));
             }

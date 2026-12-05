@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-Makes a gate from two signals: high while A is above B, or while A is below B. Hysteresis keeps a noisy signal from chattering.
+Compares signals A and B: a gate while A is above, below, equal to, or near B, or one short pulse when A crosses B, with hysteresis to stop chatter.
 
 | | |
 |---|---|
@@ -16,35 +16,42 @@ Makes a gate from two signals: high while A is above B, or while A is below B. H
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
 | **A** (`a`) | modulation | 0 | The signal to test. |
-| **B** (`b`) | modulation | 0 | The threshold A is compared with. |
+| **B** (`b`) | modulation | 0 | The threshold A is compared with, or the window's centre. |
 
 ## Outputs
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
-| **Gate** (`gate`) | gate | unipolar | High while the comparison holds. Equal values count as low. |
+| **Gate** (`gate`) | gate | unipolar | High while the test is true; in Rises and Falls it gives one short pulse instead, when A crosses B. |
 
 ## Parameters
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Mode** (`mode`) | Above or Below | Above | Above: high while A is above B. Below: high while A is below B. |
-| **Hysteresis** (`hysteresis`) | 0 to 1 | 0 | A dead band around B. Once the gate is high, A must go this far past B the other way to end it. |
+| **Mode** (`mode`) | Above, Below, Equal, Window, Rises, or Falls | Above | Above, Below, Equal, or Window give a gate while the test is true; Rises and Falls give one short pulse when A crosses B. |
+| **Hysteresis** (`hysteresis`) | 0 to 1 | 0 | A dead band against chatter: once a test is true, A must move this far back past its edge to end it, so Rises and Falls give one pulse per crossing. |
+| **Width** (`width`) | 0 to 10. Control ranges 0 to 0.1, 0 to 1, 0 to 10 (default 0 to 1) | 0.1 | How far A may be from B and still be inside the window: the half-width, so the window is B plus or minus this. |
 
 ## Panel
 
-9 by 3 grid units.
+12 by 3 grid units.
 
 - Select: **Mode** (`mode`)
 - Knob: **Hysteresis** (`hysteresis`)
+- Knob: **Width** (`width`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
 ## When to use it
 
-Use Compare to turn a changing signal into a gate: high while A is above B, or while A is below B. Leave B unconnected to compare with 0.
+Use Compare to turn a changing signal into a gate. Leave B unconnected to compare with 0.
 
-Hysteresis adds a small dead band, so a noisy signal near the threshold does not flicker the gate on and off.
+- **Above** and **Below** are high while A is above B, or below it.
+- **Equal** is high while A and B are the same value, within 0.00001, so a step that a Counter makes and the same value typed into a knob still match.
+- **Window** is high while A is within Width of B: B is the centre, and the window reaches Width to each side. Width's range switch picks a fine window (0 to 0.1), a normal one (0 to 1), or a wide one (0 to 10).
+- **Rises** gives one short pulse when A crosses above B, and **Falls** one when A crosses below B. Use them to start an envelope at a crossing, not for as long as the signal stays past B.
+
+Hysteresis adds a small dead band, so a noisy signal near the threshold does not flicker the gate on and off. In Rises and Falls it means one pulse for each crossing, however noisy the signal.
 
 ## Example patch
 
