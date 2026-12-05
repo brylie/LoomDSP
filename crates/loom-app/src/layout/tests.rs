@@ -236,9 +236,9 @@ fn a_tile_with_no_target_goes_last() {
     assert!(p[&transport.0].1 > p[&note.0].1, "{p:?}");
 }
 
-/// In the modulation example placed afresh, the amp envelope, cabled to the final Multiply, sits above the filter
-/// envelope, whose only target is an assignment, not a cable (rule 4,
-/// #398's own case).
+/// In the modulation example placed afresh, the amp envelope, cabled to the
+/// final Multiply, sits above the filter envelope, whose only target is an
+/// assignment, not a cable (rule 4, #398's own case).
 #[test]
 fn the_amp_envelope_sits_beside_its_multiply() {
     let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/modulation.ron");

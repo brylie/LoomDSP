@@ -901,9 +901,9 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
 /// The tile's rule and the inspector's rule, from one place: a control that
 /// takes a drop, bound to a parameter modulation can target. A schedule edit
 /// takes none on either, and so does a transient one; a button-only
-/// parameter takes none; one not on the tile takes one in the inspector; and a parameter bound by several widgets
-/// takes one there when at least one of them does (#431, modulation.md,
-/// Which rows accept a drop).
+/// parameter takes none; one not on the tile takes one in the inspector; and
+/// a parameter bound by several widgets takes one there when at least one of
+/// them does (#431, modulation.md, Which rows accept a drop).
 #[test]
 fn the_tile_and_the_inspector_share_one_drop_rule() {
     static PARAMS: [ParamSpec; 6] = [

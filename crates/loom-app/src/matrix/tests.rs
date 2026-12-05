@@ -1135,7 +1135,8 @@ fn add_offers_what_an_inspector_drop_takes() {
     let mut args = crate::tests::app_args();
     args.test_modules = true;
     let mut app = crate::App::new(args);
-    for d in loom_modules::registry().iter() {
+    let registry = loom_modules::registry();
+    for d in registry.iter().chain(loom_modules::test_modules::ALL.iter().copied()) {
         app.add_module(d, loom_ui_core::Point::new(0.0, 0.0));
     }
     let graph = app.session.controller.graph();

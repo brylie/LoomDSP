@@ -2154,13 +2154,21 @@ fn tiles_and_inspector_rows_take_the_same_drops() {
     for d in registry.iter().chain(loom_modules::test_modules::ALL.iter().copied()) {
         let before = app.session.selection.clone();
         app.add_module(d, Point::new(0.0, 0.0));
+        if app.session.selection == before {
+            // Refused, as a second Transport is: select the patch's own.
+            let (id, _) = app
+                .session
+                .controller
+                .graph()
+                .nodes()
+                .find(|(_, node)| node.descriptor.id == d.id)
+                .unwrap_or_else(|| panic!("{} was refused and the patch has none", d.id));
+            app.session.selection = BTreeSet::from([id.0]);
+        }
         let mut selected = app.session.selection.iter().copied();
         let (Some(id), None) = (selected.next(), selected.next()) else {
-            continue;
+            panic!("{}: one module selected", d.id);
         };
-        if app.session.selection == before {
-            continue;
-        }
         let crate::inspector::Inspector::Module(model) = app.inspector_model() else {
             continue;
         };
@@ -2187,7 +2195,7 @@ fn tiles_and_inspector_rows_take_the_same_drops() {
     }
     let modules = registry.iter().count() + loom_modules::test_modules::ALL.len();
     assert!(
-        seen + 2 >= modules && checked > 150,
+        seen == modules && checked > 150,
         "every module's rows were checked: {checked} rows, {seen} of {modules} modules"
     );
 }
