@@ -1,6 +1,6 @@
 ---
 name: ux-review
-description: Review the LoomDSP desktop app as its users meet it, by running it and looking at it, and report findings on accessibility, usability, functionality, consistency, convention, gestalt, and aesthetics, with evidence and a direction for each. Use whenever the user runs /ux-review, or asks for a UX, UI, design, accessibility, or look-and-feel review or audit, asks "how does this look?", "is this usable?", "does this feel right?", or wants a new view, a changed panel, or a UI pull request judged as a user would meet it, even if they don't say "UX". Accepts a view or feature, a persona, a branch or pull request, or the whole app. Not for correctness review of code (code-review) or for plans not yet built (review-plan).
+description: Review the LoomDSP desktop app as its users meet it, by running it and looking at it, and report findings on accessibility, usability, functionality, consistency, convention, gestalt, and aesthetics, with evidence and a direction for each. Use whenever the user runs /ux-review, or asks for a UX, UI, design, accessibility, or look-and-feel review or audit, asks "how does this look?", "is this usable?", "does this feel right?", or wants a new view, a changed panel, a module's look in all its states, or a UI pull request judged as a user would meet it, even if they don't say "UX". Accepts a view or feature, a persona, a branch or pull request, or the whole app. Not for correctness review of code (code-review) or for plans not yet built (review-plan).
 argument-hint: "[view, feature, persona, PR, or \"whole app\"]"
 ---
 
@@ -17,6 +17,7 @@ $ARGUMENTS
 Use the narrowest scope that fits:
 
 - **A view, feature, or persona named above:** review that, and the path a user takes to reach it.
+- **A module, or a pull request that adds a module or changes how one looks:** review its look in all its states, as [Review one module's look](#review-one-modules-look) says. A module review may also be given a folder of pictures the driver drew. Review those pictures and draw no new ones, because your checkout may not be at the pull request's commit.
 - **A branch or pull request:** review what its UI changes do to a user, and compare with `main` where the change is visual. Check how the new thing fits beside its neighbours, because a change can be fine alone and still break consistency.
 - **Nothing named:** the current branch if it changes `crates/loom-app`, `crates/loom-canvas`, or a panel in a descriptor. Otherwise the whole app.
 
@@ -66,6 +67,41 @@ cargo run --release -p loom-app -- --module loom.filter.svf --module-sheet OUT_D
 ```
 
 One picture shows the module close up, at each zoom, with focus and hover text, at its lowest and highest values, modulated, with test signals, with reduced motion, and in three kinds of colour vision. It needs a GPU and opens no window. [Looking at one module](../../../docs/dev/module-view.md) says what to look for, and what only the live app shows. A sheet is large, so crop a cell to judge its text.
+
+### Review one module's look
+
+A module is judged on its look in every state, not only from its descriptor. Form, function, affordances, gestalt, consistency, layout, and aesthetics all count. A module can pass every test and still look unfinished beside the built modules.
+
+**The pictures.** Use the folder you were given. If you were given none, draw the pictures with the bundled script, from the repository root:
+
+```sh
+.claude/skills/ux-review/scripts/module-pictures.sh OUT_DIR MODULE_ID [SIBLING_ID]
+```
+
+The script writes these files:
+
+- `MODULE_ID.png`, the sheet. It shows the module close up, at each zoom, and with the keys or the pointer on each part. It also shows every control at its minimum, maximum, and widest text, one cell for each value of each mode, modulated, driven, with reduced motion, and in three colour visions.
+- `MODULE_ID-driven.png`, the window with test signals running into each input.
+- `SIBLING_ID.png`, the sheet of the nearest built module, to compare with. For example, the Delay for the Reverb, or Clamp for Remap. Choose the sibling yourself if none was named, and say which one you chose.
+
+Open every picture. A sheet is large, so crop a cell to judge its text.
+
+**What to judge.** Cite the picture and the cell for each finding:
+
+- **Form and layout:** alignment to the grid, even spacing, centring, rows that close up evenly, no hole where a mode hides a control, and a sensible reading order.
+- **Gestalt:** related controls group by nearness and alignment, separate groups read as separate, and face, controls, and ports form one whole.
+- **Affordances:** what can be turned, dragged, clicked, or plugged looks like it. A handle looks draggable, and a read-only part does not look editable.
+- **Function:** the driven cell, the extremes, and the modulated cell show what the module does, with each dot on its arc.
+- **Consistency:** the same words, units, control kinds, sizes, and placement as the sibling, and as [the visual system](../../../docs/design/visual-system.md), [panels](../../../docs/design/panels.md), and [panel widgets](../../../docs/design/panel-widgets.md).
+- **Aesthetics:** balance, density, visual weight, and calm. It looks finished next to the sibling.
+- **Text:** no word is cut, touches another, or leaves its box, at the widest values and in the focused cell.
+- **Accessibility in the pictures:** the focus is seen at a glance, and the meaning holds in each colour vision and with reduced motion.
+
+[Looking at one module](../../../docs/dev/module-view.md) has the same list from the driver's side. A picture cannot show the keyboard walk, the screen reader, or motion. Check those in the live view (`--module MODULE_ID --drive --fake-audio`) when your checkout is at the right commit. Otherwise, list them under Limits as checks for the live app.
+
+Each finding gives its severity, the picture and the cell, and the exact fix: a value, a word, or a grid position.
+
+### Drive the app yourself
 
 For anything the tour misses, drive the app yourself through the [control channel](../../../docs/design/control-channel.md): write a JSON-lines script and pass it with `--control-script`, or use `--control SOCKET`. Always pass `--fake-audio`, `--no-recovery`, and `--preferences FILE`, so the run touches no real device, autosave copy, or setting. For close-ups, use `--screenshot FILE --zoom 2 --scale 2 --focus MODULE:PARAM`, with `--hover-text` for hover text, or `--wire` and `--pointer` for a cable being dragged. AGENTS.md lists more. A `screenshot` with `rect` or `target` saves one area, which costs far less to read than a whole window. A montage saves more, but is too small to judge text.
 
