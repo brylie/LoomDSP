@@ -1,6 +1,6 @@
 # Echoes and reverberation
 
-How a delay with feedback becomes an echo, why an echo loop needs a limit, how repeats cross the sides, how the effect is mixed with the dry sound, how many delays feeding each other become a reverb, what a decay time means, and why the high sounds fade inside the loop.
+How a delay with feedback becomes an echo, why an echo loop needs a limit, how repeats cross the sides, how a delay plays its echoes backward or at another pitch, how the effect is mixed with the dry sound, how many delays feeding each other become a reverb, what a decay time means, and why the high sounds fade inside the loop.
 
 - **Used by:** [Delay spec](../design/delay-effect.md), [Reverb spec](../design/reverb.md), [Module catalogue](../product/module-catalogue.md) (`MT-DELAY-04`, `MT-FX-01`).
 - **Before this:** [Delays and interpolation](delays-and-interpolation.md), which explains the delay line itself.
@@ -38,6 +38,30 @@ In a ping-pong delay the repeats bounce between the speakers. The sound enters o
 The Delay's Spread knob brings the crossing in gradually. At 0 each side echoes into itself, and at 100% every repeat crosses. In between, each repeat is a blend of staying and crossing, so what differs between the two sides fades a little on every trip, and the repeats move toward the centre. Halfway, they sound like a mono delay.
 
 That is on purpose. Many rooms and phones play in mono, which adds the two sides together. A crossing that kept the full width in the middle would have to turn some repeats partly upside down on one side, and those repeats would cancel when the sides are added. Repeats that drift toward the centre never cancel.
+
+## Playing echoes backward
+
+A delay line keeps the last few seconds of sound, so it can be read in any order. The Delay's Reverse mode reads it backward. A head starts at the newest sound and moves back through the buffer as time goes on, so a stretch as long as the Time comes out end first. When the head has gone back that far, it must jump to the newest sound again.
+
+A jump in the middle of a sound would click. So two heads take turns, a new one starting every half stretch, and each one fades in and out with a raised cosine. Each head is silent where it jumps, and the two levels always add up to 1, so one head is heard while the other moves.
+
+With feedback, each repeat is turned round again: the first echo plays backward, the second forward, the third backward. How far the tail fades depends on what was played. A long sound keeps more of its level than a short one, because more of it repeats every stretch, and both heads read that part alike.
+
+## Moving the pitch with two heads
+
+A read point that moves changes the pitch, as a tape played faster sounds higher. If the delay grows shorter by 1 sample on every sample, the head moves at twice the speed of the sound being written, and everything comes out an octave up. If it shortens by half a sample, the pitch rises by a fifth (a ratio of 1.5). If it grows by half a sample, the head moves at half speed, an octave down.
+
+The delay cannot shorten for ever. When the head reaches the newest sound, it must jump back. A pitch shifter uses the same two heads as Reverse, inside a short window (60 ms in the Delay): each head's level comes from its place in the window, so it is silent where it jumps. The window must be long enough to hold a cycle of a low note, and short enough that the echo does not smear.
+
+The Delay's Shimmer mode puts a pitch shifter in the loop, so every repeat moves by the interval again. A chord climbs an octave on each trip and fades as it rises.
+
+## Why the low-pass comes before an upward shift
+
+A digital signal can only hold frequencies up to half its sample rate, the **Nyquist limit**. A shift up an octave doubles every frequency. A tone at 30% of the sample rate becomes 60%, above that limit, and it **folds** back down to 40%. The folded tone was never in the music and is out of tune with it. In a loop it is shifted and folds again on the next trip.
+
+Once a tone has folded, it sits among the wanted ones, and no filter can take it out. So the filter must come first. Before Octave up the Delay cuts everything above 22.5% of the sample rate, and before Fifth up everything above 30%: 45% divided by the ratio, so that after the shift nothing comes near the limit. These are steep 8th-order low-passes, so the cut is deep by the time a tone could fold.
+
+A shift down halves every frequency, so nothing folds and Octave down needs no low-pass. Instead, each trip moves the lowest sounds further down, below hearing, where they only fill the loop. A 20 Hz high-pass in Shimmer's loop removes them.
 
 ## Mixing the echoes with the dry sound
 

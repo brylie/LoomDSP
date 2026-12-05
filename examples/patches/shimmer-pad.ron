@@ -1,0 +1,39 @@
+// Play slow chords on a MIDI keyboard, or click Hold note to hear one voice.
+// Hold each chord for a moment and let it go: the echoes climb an octave on
+// every pass and grow darker, so the chord rises into a soft shimmer above
+// itself and fades.
+//
+// The Delay is in Shimmer mode with Interval at Octave up. Try Fifth up for
+// a brighter, slower climb, or Octave down for echoes that sink. Turn
+// Feedback down for fewer steps, or up for a longer tail. Tone darkens the
+// steps further, and Spread moves them from side to side.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Shimmer Pad",
+        description: "A soft four-voice pad whose echoes climb an octave on every pass.",
+        tags: ["delay", "shimmer", "pad", "polyphony", "midi"],
+        license: "CC0-1.0",
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "loom.clock.transport@1", position: Some((-525.0, 300.0))),
+        PatchModule(id: 2, kind: "loom.midi.note@1", params: {"mode": 0.0, "voices": 4.0}, position: Some((-510.0, -285.0))),
+        PatchModule(id: 3, kind: "loom.osc.saw@1", position: Some((-165.0, -360.0))),
+        PatchModule(id: 4, kind: "loom.env.envelope@1", params: {"attack": 0.15, "decay": 0.4, "release": 0.6, "sustain": 0.8}, position: Some((-195.0, -90.0))),
+        PatchModule(id: 5, kind: "loom.filter.svf@1", params: {"cutoff": 900.0, "resonance": 0.1}, position: Some((120.0, -360.0))),
+        PatchModule(id: 6, kind: "loom.level.amp@1", params: {"gain": 0.12}, position: Some((480.0, -225.0))),
+        PatchModule(id: 7, kind: "loom.voice.merge@1", position: Some((285.0, 0.0))),
+        PatchModule(id: 8, kind: "loom.fx.delay@1", params: {"mode": 5.0, "interval": 0.0, "time": 0.3, "feedback": 70.0, "spread": 50.0, "mix": 0.45}, position: Some((600.0, 0.0))),
+        PatchModule(id: 9, kind: "loom.io.audio-out@1", position: Some((960.0, 330.0))),
+    ],
+    cables: [
+        PatchCable(from: (2, "pitch"), to: (3, "pitch")),
+        PatchCable(from: (2, "gate"), to: (4, "gate")),
+        PatchCable(from: (3, "out"), to: (5, "in")),
+        PatchCable(from: (5, "lowpass"), to: (6, "in")),
+        PatchCable(from: (4, "out"), to: (6, "level")),
+        PatchCable(from: (6, "out"), to: (7, "in")),
+        PatchCable(from: (7, "out"), to: (8, "in")),
+        PatchCable(from: (8, "out"), to: (9, "in")),
+    ],
+)

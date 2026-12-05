@@ -57,6 +57,31 @@ const CHORD: [Note; 4] = [
     },
 ];
 
+/// The slow chord Shimmer Pad plays: the same four notes held for half a
+/// second, so the pad swells and its first echoes climb while it holds.
+const SLOW_CHORD: [Note; 4] = [
+    Note {
+        note: 60,
+        on: 240,
+        off: 24_000,
+    },
+    Note {
+        note: 64,
+        on: 243,
+        off: 24_000,
+    },
+    Note {
+        note: 67,
+        on: 247,
+        off: 24_000,
+    },
+    Note {
+        note: 71,
+        on: 251,
+        off: 24_000,
+    },
+];
+
 /// Host buffer sizes the render is played in. 1 is the smallest a host
 /// can ask for, 77 does not divide the engine's block, and 1,000 is larger
 /// than it, so the engine splits each buffer.
@@ -96,6 +121,9 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         // 1 s includes the first pluck, its three taps across a quarter
         // note (0.55 s at 110 BPM), and the first two taps of its repeat.
         Some("analog-taps") => (48_000, &[]),
+        // 1.2 s holds the chord for half a second and three echoes 0.3 s
+        // apart, each an octave above the last.
+        Some("shimmer-pad") => (57_600, &SLOW_CHORD),
         _ => (DEFAULT_FRAMES, &[NOTE]),
     }
 }
@@ -160,6 +188,17 @@ fn every_example_patch_matches_its_reference() {
             TOLERANCE,
         );
     }
+}
+
+/// Shimmer Pad's output, with the output safety stage off, peaks below
+/// -1 dBFS, so what a player hears is the patch, not the limiter
+/// (delay-effect.md, the example patch).
+#[test]
+fn shimmer_pad_peaks_below_minus_1_dbfs() {
+    let output = play(&patch_path("shimmer-pad.ron"), 256);
+    let peak = output.iter().flatten().fold(0.0f32, |top, s| top.max(s.abs()));
+    assert!(peak < 10f32.powf(-1.0 / 20.0), "peak {peak}");
+    assert!(peak > 0.1, "the pad sounds: peak {peak}");
 }
 
 /// Every reference belongs to an example patch, so a removed or renamed
