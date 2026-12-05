@@ -68,6 +68,13 @@ Phase, Clock, Transport, the phase modules, Phase Trigger, and Euclidean Rhythm 
 - **Where two phases meet.** Phase Scale at 3 over 2 runs three cycles while its input runs two, so both are at 0 together every 2 input cycles: every 2 bars on the bar phase. Its spoken line says so.
 - **With reduced motion,** a ring the transport drives moves once per beat, so it ticks like a clock's second hand on the beat instead of sweeping. A ring whose cycle is a beat or shorter would seem to stand still that way, so it steps every 250 ms, as every other ring does.
 
+## The taps face: when a sound comes back
+
+The Delay, the Delay Line, and the All-Pass take a **taps** face, designed in [module faces](../design/module-faces.md#the-taps-face) and built with [#951](https://github.com/brylie/LoomDSP/issues/951). A delay changes when a sound arrives, not which frequencies pass, so its face draws time: a stem for each echo, placed at the time it comes back, and as tall as it is loud. The time axis is logarithmic, as the Time knob is, so 1 ms, 10 ms, 100 ms, and 1 s are evenly spaced.
+
+- **The All-Pass** passes every frequency at the same level, so a response curve would be a flat line. Its face shows when its echoes arrive instead: one stem at once, below the axis, then echoes that fade by its gain.
+- **Many echoes** crowd toward the right end of a log axis, so stems that would touch merge into one dashed falling line through their tops. The spoken line still counts every echo above minus 60 dB.
+
 ## Reading it without the picture
 
 The picture is one way in. The same facts are words: a screen reader reads the face's name ("SVF response curve") and then its description, the responses, the settings, and what moves the cutoff. **S** on a focused face puts the whole state in the status line, once per press, so it is spoken without talking over the music. Each handle is a slider that moves exactly as its knob does ([Reading a patch by ear](reading-a-patch-by-ear.md)).
