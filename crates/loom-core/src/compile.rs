@@ -83,6 +83,10 @@ pub struct FeedbackLoop {
     pub inserted_delays: Vec<(OutputRef, InputRef)>,
     /// Modulation assignments where the compiler inserted a one-sample delay.
     pub inserted_assignment_delays: Vec<AssignmentId>,
+    /// True when the loop runs through the follow edge from the Scale and
+    /// tuning module to a module that follows the patch scale, which no
+    /// cable on the canvas shows (scale-and-tuning.md).
+    pub through_follow: bool,
 }
 
 /// What the compiler found.
@@ -90,6 +94,9 @@ pub struct FeedbackLoop {
 pub struct CompileReport {
     /// Number of modules in the graph, including skipped ones.
     pub modules: usize,
+    /// Scale and tuning modules the patch does not use, because one with a
+    /// lower ID gives the patch its tables (scale-and-tuning.md). Sorted.
+    pub unused_scales: Vec<ModuleId>,
     /// Modules left out of the schedule, because no path leads from them to
     /// something the user hears or sees (FR-GRAPH-09). Sorted by ID.
     pub skipped: BTreeSet<ModuleId>,
@@ -172,6 +179,22 @@ struct Layout<'a> {
     voice_buf: BTreeMap<(OutputRef, usize), usize>,
     /// Silence for a modulation source narrower than its target, only in poly graphs.
     padding_zero: Option<usize>,
+    /// The patch's Scale and tuning module, the one with the lowest ID, and
+    /// the modules that follow it (scale-and-tuning.md).
+    scale: Option<ScaleSource>,
+}
+
+/// The Scale and tuning module the compiler uses, and its followers.
+struct ScaleSource {
+    /// Its index in the layout.
+    v: usize,
+    /// Its active-scale output.
+    output: usize,
+    /// Builds the patch's tables from it.
+    tables: crate::ScaleTablesFn,
+    /// The modules whose scale setting is Patch, by index. Each has a follow
+    /// edge from the Scale and tuning module.
+    followers: Vec<usize>,
 }
 
 impl<'a> Layout<'a> {
@@ -216,6 +239,20 @@ impl<'a> Layout<'a> {
             .values()
             .any(|width| width.voices > 1)
             .then(|| buffers.add());
+        // The lowest ID wins, as for the Transport. The report names the
+        // others, which are not used.
+        let scale = nodes.iter().enumerate().find_map(|(v, node)| {
+            let (output, tables) = node.descriptor.role.scale()?;
+            let followers = (0..nodes.len())
+                .filter(|&f| f != v && nodes[f].follows_patch_scale())
+                .collect();
+            Some(ScaleSource {
+                v,
+                output,
+                tables,
+                followers,
+            })
+        });
         Self {
             graph,
             ids,
@@ -227,7 +264,15 @@ impl<'a> Layout<'a> {
             right_buf,
             voice_buf,
             padding_zero,
+            scale,
         }
+    }
+
+    /// The follow edges, from the Scale and tuning module to each follower.
+    fn follow_edges(&self) -> impl Iterator<Item = (usize, usize)> + '_ {
+        self.scale
+            .iter()
+            .flat_map(|scale| scale.followers.iter().map(move |&f| (scale.v, f)))
     }
 
     /// The index of a module in the graph.
@@ -386,6 +431,10 @@ pub(crate) fn compile_with_fades(
 
     let mut report = CompileReport {
         modules: layout.ids.len(),
+        unused_scales: (0..layout.ids.len())
+            .filter(|&v| layout.nodes[v].descriptor.role.is_scale() && layout.scale.as_ref().is_some_and(|s| s.v != v))
+            .map(|v| layout.ids[v])
+            .collect(),
         skipped: (0..layout.ids.len())
             .filter(|&v| !live[v])
             .map(|v| layout.ids[v])

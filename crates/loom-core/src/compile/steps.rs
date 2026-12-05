@@ -20,10 +20,15 @@ pub(super) enum StepSpec {
 }
 
 /// An edge inside a feedback loop. Assignment edges are broken before cables.
+/// A follow edge, from the Scale and tuning module to a module that follows
+/// the patch scale, is never broken: the delay goes on a cable or an
+/// assignment in the loop (scale-and-tuning.md).
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Dep {
     Cable(InputRef),
     Assignment(AssignmentId),
+    /// Into the follower at this index.
+    Follow(usize),
 }
 
 impl Dep {
@@ -34,10 +39,16 @@ impl Dep {
     fn is_assignment(&self) -> bool {
         matches!(self, Self::Assignment(_))
     }
+
+    /// True for an edge only a cable delay can break a cycle through: a
+    /// cable, or a follow edge, which is never broken.
+    fn needs_cable_delay(&self) -> bool {
+        matches!(self, Self::Cable(_) | Self::Follow(_))
+    }
 }
 
-/// Each module's successors over cables and assignments, sorted, and whether
-/// the module feeds itself.
+/// Each module's successors over cables, assignments, and follow edges,
+/// sorted, and whether the module feeds itself.
 pub(super) fn successors(layout: &Layout, compiled: &[CompiledAssignment]) -> (Vec<Vec<usize>>, Vec<bool>) {
     let n = layout.ids.len();
     let mut succ: Vec<Vec<usize>> = vec![Vec::new(); n];
@@ -50,7 +61,7 @@ pub(super) fn successors(layout: &Layout, compiled: &[CompiledAssignment]) -> (V
     let assignments = compiled
         .iter()
         .map(|assignment| (layout.index(assignment.source.module), assignment.target_node));
-    for (u, v) in cables.chain(assignments) {
+    for (u, v) in cables.chain(assignments).chain(layout.follow_edges()) {
         succ[u].push(v);
         if u == v {
             self_loop[u] = true;
@@ -156,7 +167,9 @@ impl Plan {
             return;
         }
         match role {
-            ModuleRole::Dsp(_) | ModuleRole::Transport { .. } => self.steps.push(StepSpec::Module(v)),
+            ModuleRole::Dsp(_) | ModuleRole::Transport { .. } | ModuleRole::Scale { .. } => {
+                self.steps.push(StepSpec::Module(v))
+            }
             ModuleRole::UnitDelay => {
                 for ch in 0..layout.channels(v) {
                     let tap = self.push_tap(user_tap(layout, v, ch));
@@ -184,7 +197,7 @@ impl Plan {
         let mut members = BTreeSet::new();
         for &v in scc {
             match layout.nodes[v].descriptor.role {
-                ModuleRole::Dsp(_) | ModuleRole::Transport { .. } => {
+                ModuleRole::Dsp(_) | ModuleRole::Transport { .. } | ModuleRole::Scale { .. } => {
                     members.insert(v);
                 }
                 ModuleRole::UnitDelay => {
@@ -258,12 +271,15 @@ impl Plan {
 
         let mut modules: Vec<ModuleId> = scc.iter().map(|&v| layout.ids[v]).collect();
         modules.sort_unstable();
+        // Every edge between two members of one SCC lies on a cycle.
+        let through_follow = layout.follow_edges().any(|(u, f)| scc.contains(&u) && scc.contains(&f));
         run_order.extend(order.ordered.iter().map(|&v| layout.ids[v]));
         self.loops.push(FeedbackLoop {
             modules,
             run_order,
             inserted_delays: inserted,
             inserted_assignment_delays: inserted_assignments,
+            through_follow,
         });
         if is_live {
             self.steps.push(StepSpec::Loop {
@@ -338,6 +354,15 @@ impl<'l, 'a> LoopOrder<'l, 'a> {
                 assignment.target_node,
             );
         }
+        if let Some(scale) = &layout.scale {
+            let from = OutputRef {
+                module: layout.ids[scale.v],
+                port: scale.output,
+            };
+            for &f in &scale.followers {
+                order.add_edge(Dep::Follow(f), from, f);
+            }
+        }
         order.ready = order
             .indegree
             .iter()
@@ -403,14 +428,14 @@ impl<'l, 'a> LoopOrder<'l, 'a> {
         self.remaining().any(|v| self.has_pending_assignment(v))
     }
 
-    /// True when `from` reaches `to` over cables that are not yet broken,
-    /// through modules that have not run yet.
+    /// True when `from` reaches `to` over cables that are not yet broken
+    /// and follow edges, through modules that have not run yet.
     fn cable_reaches(&self, from: usize, to: usize) -> bool {
         let mut seen = BTreeSet::from([from]);
         let mut stack = vec![from];
         while let Some(u) = stack.pop() {
             for (dep, w) in self.outgoing.get(&u).into_iter().flatten() {
-                if !dep.is_cable() || self.broken.contains(dep) || self.done.contains(w) {
+                if !dep.needs_cable_delay() || self.broken.contains(dep) || self.done.contains(w) {
                     continue;
                 }
                 if *w == to {
@@ -425,7 +450,7 @@ impl<'l, 'a> LoopOrder<'l, 'a> {
     }
 
     /// True for an unbroken cable into `v` that lies on a cycle of cables
-    /// only. Only a cable delay can break such a cycle.
+    /// and follow edges only. Only a cable delay can break such a cycle.
     fn on_cable_cycle(&self, v: usize, dep: &Dep, from: OutputRef) -> bool {
         let u = self.layout.index(from.module);
         dep.is_cable() && self.pending(dep, from) && (u == v || self.cable_reaches(v, u))
@@ -459,10 +484,20 @@ impl<'l, 'a> LoopOrder<'l, 'a> {
     }
 
     /// The remaining member with the fewest unresolved inputs, lowest index
-    /// on ties. With assignments left, only members on a cable-only cycle.
+    /// on ties. Only a member with a pending cable to delay counts, so a
+    /// follower that waits only on its follow edge is never picked and the
+    /// loop always moves on. With assignments left, only members on a
+    /// cable-only cycle.
     fn fewest_inputs(&self, assignments_left: bool) -> usize {
         self.remaining()
-            .filter(|&v| !assignments_left || self.cable_cycle_at(v))
+            .filter(|&v| {
+                if assignments_left {
+                    self.cable_cycle_at(v)
+                } else {
+                    self.incoming(v)
+                        .any(|(dep, from)| dep.is_cable() && self.pending(dep, *from))
+                }
+            })
             .min_by_key(|&v| (self.indegree[&v], v))
             .expect("remaining member")
     }
@@ -480,7 +515,7 @@ impl<'l, 'a> LoopOrder<'l, 'a> {
             })
             .filter_map(|&(dep, from)| match dep {
                 Dep::Cable(input) => Some((input, from)),
-                Dep::Assignment(_) => None,
+                Dep::Assignment(_) | Dep::Follow(_) => None,
             })
             .collect()
     }

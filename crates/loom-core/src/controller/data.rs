@@ -61,13 +61,37 @@ impl Controller {
                 })
             })
             .collect();
-        self.send_engine_values(values)?;
+        let tables = self.scale_tables_after(&changes).map(Box::new);
+        self.send_engine_values(values, tables)?;
         for (module, index, data) in changes {
             let node = self.graph.nodes.get_mut(&module).expect("checked above");
             node.data[index] = data;
             self.data_revision = self.data_revision.wrapping_add(1);
         }
         Ok(())
+    }
+
+    /// The patch's new scale tables when `changes` edit the data of the
+    /// Scale and tuning module the patch uses, and the engine already runs
+    /// it. A module the engine does not hold yet brings its tables with the
+    /// next schedule (scale-and-tuning.md).
+    fn scale_tables_after(&self, changes: &[(ModuleId, usize, SlotData)]) -> Option<crate::ScaleTables> {
+        // The lowest ID wins, as the compiler picks it.
+        let (&id, node) = self
+            .graph
+            .nodes
+            .iter()
+            .find(|(_, node)| node.descriptor.role.is_scale())?;
+        let (_, build) = node.descriptor.role.scale()?;
+        if !changes.iter().any(|(module, _, _)| *module == id) || node.slot.is_none_or(|slot| self.slots.is_fresh(slot))
+        {
+            return None;
+        }
+        let mut data = node.data.clone();
+        for (_, index, value) in changes.iter().filter(|(module, _, _)| *module == id) {
+            data[*index] = value.clone();
+        }
+        Some(build(&node.params, &data))
     }
 
     /// How many more commands the engine's queue has room for now.

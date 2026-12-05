@@ -39,6 +39,7 @@ mod panic;
 mod registry;
 pub mod role;
 pub mod safety;
+pub mod scale;
 pub mod signal;
 mod telemetry;
 pub mod transport;
@@ -80,6 +81,7 @@ pub use panic::PanicTrigger;
 pub use registry::{ModuleKind, Registry, RegistryNote};
 pub use role::{FillsRole, ParamKind, RoleDescriptor, RoleMismatch, RoleParam, RolePort, THRU_IN, THRU_OUT, roles};
 pub use safety::OutputSafety;
+pub use scale::{ScaleTables, ScaleTablesFn, ScaleView};
 pub use signal::SignalType;
 pub use telemetry::{
     MeterReading, PAIR_CHUNK, PairChunk, ProbeId, ProbeKind, ProbeTarget, SCOPE_CHUNK, ScopeChunk, Telemetry,

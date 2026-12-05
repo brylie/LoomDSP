@@ -175,6 +175,8 @@ pub struct Harness {
     /// Which copy of the module runs, from [`Harness::channel`]: 0 for the
     /// left copy, 1 for the right.
     channel: usize,
+    /// The patch's tuning and scales, from [`Harness::scale_tables`].
+    scale_tables: loom_core::ScaleTables,
 }
 
 /// The transport from one frame of a render until the next change.
@@ -230,7 +232,16 @@ impl Harness {
             voice: 1,
             voice_count: 1,
             channel: 0,
+            scale_tables: loom_core::ScaleTables::DEFAULT,
         }
+    }
+
+    /// The patch's tuning and scales the module reads, for the whole render.
+    /// Default: 12 equal divisions, one chromatic scale (scale-and-tuning.md,
+    /// rule 4). The active scale is the first.
+    pub fn scale_tables(mut self, tables: loom_core::ScaleTables) -> Self {
+        self.scale_tables = tables;
+        self
     }
 
     /// Sample rate of the render and of its reference file. Default 48 000.
@@ -835,6 +846,7 @@ impl Harness {
                     .with_voice(self.voice, self.voice_count)
                     .with_channel(self.channel)
                     .with_data(&self.data)
+                    .with_scale(&self.scale_tables, &[])
                     .with_midi_config(&midi_config);
                 let block_normals: Vec<_> = normals.iter().map(|normal| &normal[start..end]).collect();
                 testing::run_bundles_with_normals(
@@ -854,7 +866,8 @@ impl Harness {
                     .with_transport(transport_at_frame(&transport, start))
                     .with_voice(self.voice, self.voice_count)
                     .with_channel(self.channel)
-                    .with_data(&self.data);
+                    .with_data(&self.data)
+                    .with_scale(&self.scale_tables, &[]);
                 testing::run_with_context(module, &ctx, &block_inputs, connected, &mut block_outputs);
             }
             start = end;

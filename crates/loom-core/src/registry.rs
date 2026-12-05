@@ -1,6 +1,6 @@
 //! The set of module types available to patches.
 
-use crate::descriptor::{Channels, ModuleDescriptor, ModuleRole, ParamMapping, PortDefault};
+use crate::descriptor::{Channels, ModuleDescriptor, ModuleRole, ParamMapping, ParamSpec, PortDefault};
 use crate::error::LoomError;
 use crate::role::RoleDescriptor;
 use std::collections::{BTreeMap, BTreeSet};
@@ -214,6 +214,54 @@ impl Registry {
             return Err(invalid("a module with a Stereo port needs Downmix or Stereo inputs"));
         }
         descriptor.check_panel().map_err(|reason| invalid(&reason))?;
+        // Scale awareness (TR-08, scale-and-tuning.md): one Patch or Own
+        // setting, which recompiles when flipped, so only Patch adds the
+        // follow edge.
+        let scale_settings: Vec<&ParamSpec> = descriptor.params.iter().filter(|p| p.options.patch_scale).collect();
+        if scale_settings.len() > 1 {
+            return Err(invalid("a module has at most one Patch or Own scale setting"));
+        }
+        if let Some(param) = scale_settings.first() {
+            if !param.options.integer
+                || !param.options.shapes_graph
+                || param.min != 0.0
+                || param.max != 1.0
+                || param.options.choices != ["Patch", "Own"]
+            {
+                return Err(invalid(&format!(
+                    "parameter `{}`: a scale setting must be a graph-shaping whole number with the choices Patch and Own",
+                    param.name
+                )));
+            }
+            if descriptor.role.is_scale() {
+                return Err(invalid("the Scale and tuning module cannot follow the patch scale"));
+            }
+        }
+        if let Some((output, _)) = descriptor.role.scale() {
+            if self.iter().any(|other| other.role.is_scale()) {
+                return Err(invalid("only one Scale and tuning type can be registered"));
+            }
+            // It runs as one (width.rs), so a PerChannel output is mono.
+            if descriptor
+                .outputs
+                .get(output)
+                .is_none_or(|port| port.channels != Channels::PerChannel)
+            {
+                return Err(invalid(
+                    "the Scale and tuning module needs a PerChannel active-scale output at the declared index",
+                ));
+            }
+            if descriptor
+                .inputs
+                .iter()
+                .chain(descriptor.outputs)
+                .any(|port| matches!(port.channels, Channels::Voices | Channels::Stereo))
+            {
+                return Err(invalid(
+                    "the Scale and tuning module cannot have Voices or Stereo ports",
+                ));
+            }
+        }
         if let Some(run_input) = descriptor.role.transport_run_input() {
             if self.transport().is_some() {
                 return Err(invalid("only one Transport type can be registered"));

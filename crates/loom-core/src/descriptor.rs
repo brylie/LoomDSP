@@ -56,6 +56,19 @@ pub enum ModuleRole {
         /// The gate input that can override the Run parameter.
         run_input: usize,
     },
+    /// The patch's Scale and tuning module, backed by a DSP module
+    /// (`docs/design/scale-and-tuning.md`). The compiler builds the patch's
+    /// tables from it, and runs every module that follows the patch scale
+    /// after it (the follow edge, ADR-0033).
+    Scale {
+        /// Creates the module.
+        create: ModuleFactory,
+        /// The output that gives the active scale's index for each frame,
+        /// from 0. It never carries more than one voice.
+        output: usize,
+        /// Builds the patch's tables from the module's parameters and data.
+        tables: crate::ScaleTablesFn,
+    },
     /// A one-sample delay, handled by the engine itself. It can break
     /// feedback loops without adding extra delay (ADR-0002).
     /// Must have exactly one input and one output, and no parameters or
@@ -71,7 +84,7 @@ impl ModuleRole {
     /// The factory for a role implemented by a module instance.
     pub const fn factory(self) -> Option<ModuleFactory> {
         match self {
-            Self::Dsp(create) | Self::Transport { create, .. } => Some(create),
+            Self::Dsp(create) | Self::Transport { create, .. } | Self::Scale { create, .. } => Some(create),
             Self::UnitDelay | Self::AudioOutput => None,
         }
     }
@@ -88,6 +101,20 @@ impl ModuleRole {
     pub const fn is_transport(self) -> bool {
         matches!(self, Self::Transport { .. })
     }
+
+    /// Whether this role is the patch's Scale and tuning module.
+    pub const fn is_scale(self) -> bool {
+        matches!(self, Self::Scale { .. })
+    }
+
+    /// The Scale and tuning module's active-scale output and its tables
+    /// builder, when this is that role.
+    pub const fn scale(self) -> Option<(usize, crate::ScaleTablesFn)> {
+        match self {
+            Self::Scale { output, tables, .. } => Some((output, tables)),
+            _ => None,
+        }
+    }
 }
 
 impl std::fmt::Debug for ModuleRole {
@@ -95,6 +122,7 @@ impl std::fmt::Debug for ModuleRole {
         match self {
             ModuleRole::Dsp(_) => f.write_str("Dsp"),
             ModuleRole::Transport { .. } => f.write_str("Transport"),
+            ModuleRole::Scale { .. } => f.write_str("Scale"),
             ModuleRole::UnitDelay => f.write_str("UnitDelay"),
             ModuleRole::AudioOutput => f.write_str("AudioOutput"),
         }

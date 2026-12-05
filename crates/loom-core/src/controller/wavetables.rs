@@ -168,7 +168,7 @@ impl Controller {
             }
         }
         self.collect_garbage();
-        self.send_engine_values(values)
+        self.send_engine_values(values, None)
     }
 
     /// Builds the levels of every table that needs them, and plays them, for
@@ -303,11 +303,17 @@ impl Controller {
     /// Sends each value to every instance of its module: a swap to the ones
     /// the engine has, all in one command, and the data of the ones still
     /// waiting to be sent. A wavetable value becomes what its place plays.
+    /// New scale `tables` for the patch's Scale and Tuning module go in the
+    /// same command, so they change in the same buffer.
     ///
     /// # Errors
     ///
     /// Nothing changes when the command queue is full.
-    pub(super) fn send_engine_values(&mut self, values: Vec<EngineValue>) -> Result<(), LoomError> {
+    pub(super) fn send_engine_values(
+        &mut self,
+        values: Vec<EngineValue>,
+        tables: Option<Box<crate::ScaleTables>>,
+    ) -> Result<(), LoomError> {
         let mut swaps = Vec::new();
         for value in &values {
             let node = &self.graph.nodes[&value.module];
@@ -322,8 +328,11 @@ impl Controller {
                     }),
             );
         }
-        if !swaps.is_empty() {
-            self.send(Command::SwapData(swaps.into_boxed_slice()))?;
+        if !swaps.is_empty() || tables.is_some() {
+            self.send(Command::SwapData {
+                swaps: swaps.into_boxed_slice(),
+                tables,
+            })?;
         }
         for value in values {
             let node = &self.graph.nodes[&value.module];

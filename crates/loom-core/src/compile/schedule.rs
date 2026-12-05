@@ -27,6 +27,10 @@ pub(crate) struct ModuleOp {
     /// Range into [`Schedule::cable_fades`], run just before the module
     /// (live patching spec, rule 9).
     pub cable_fades: (u32, u32),
+    /// True when the module follows the patch scale, so it reads
+    /// [`Schedule::active_scale`]. The follow edge runs it after the Scale
+    /// and tuning module (scale-and-tuning.md).
+    pub follows_scale: bool,
 }
 
 /// How a downmix makes one channel from two (stereo spec, rule 11).
@@ -374,6 +378,14 @@ pub(crate) struct Schedule {
     /// Set by the controller. The engine publishes it once every fade of
     /// this schedule has ended (`EngineStats::cable_fades_settled`).
     pub generation: u64,
+    /// The patch's tuning and scales (scale-and-tuning.md). A data edit to
+    /// the Scale and tuning module swaps them in place, and the old ones go
+    /// back to the control thread.
+    pub scale_tables: Box<crate::ScaleTables>,
+    /// The active scale for each frame: the Scale and tuning module's
+    /// `scale` output buffer, or the zero buffer. Null in an empty schedule,
+    /// which has no module to read it.
+    pub active_scale: *const f32,
 }
 
 // SAFETY: the raw pointers only point into buffers owned by this schedule,
@@ -420,6 +432,8 @@ impl Schedule {
             output_fades: (0, 0),
             reads: Vec::new(),
             generation: 0,
+            scale_tables: Box::new(crate::ScaleTables::DEFAULT),
+            active_scale: std::ptr::null(),
         }
     }
 

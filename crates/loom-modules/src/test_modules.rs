@@ -16,6 +16,8 @@
 //! - [`DATA`] (`test.data`) reads its data slots, so a test can hear what the
 //!   engine lends a module.
 //! - [`SEQUENCE`] (`test.sequence`) reads its curves and patterns.
+//! - [`FOLLOW`] (`test.follow`) follows the patch scale, or its own, and
+//!   writes the root it reads: the pitch quantiser's stand-in.
 
 use loom_core::{
     BufferSpec, Channels, DataDefault, DataKind, DataSlotSpec, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec,
@@ -24,12 +26,14 @@ use loom_core::{
 };
 use loom_rt::Smoothed;
 
+mod follow;
 mod sequence;
+pub use follow::FOLLOW;
 pub use sequence::SEQUENCE;
 
 /// Every test module.
 pub static ALL: &[&ModuleDescriptor] = &[
-    &PANEL, &READOUT, &LINEAR, &LOG, &STEPS, &SMOOTH, &VOICES, &SHAPE, &DATA, &SEQUENCE,
+    &PANEL, &READOUT, &LINEAR, &LOG, &STEPS, &SMOOTH, &VOICES, &SHAPE, &DATA, &SEQUENCE, &FOLLOW,
 ];
 
 /// A bundle source and consumer for compiler, harness, and UI tests.

@@ -165,7 +165,13 @@ pub(crate) enum Command {
     /// Puts new data in module instances. The engine swaps each value in
     /// place and returns the same box, so the old values are freed on the
     /// control thread. All of one command's values change in one buffer.
-    SwapData(Box<[crate::data::SlotSwap]>),
+    SwapData {
+        /// The new values, by slot and index.
+        swaps: Box<[crate::data::SlotSwap]>,
+        /// New tables for the patch's Scale and tuning module, when the data
+        /// is its own, swapped in the same buffer.
+        tables: Option<Box<crate::ScaleTables>>,
+    },
     SetParam {
         slot: usize,
         index: usize,
@@ -211,7 +217,10 @@ pub(crate) enum Garbage {
         #[expect(dead_code, reason = "dropped on the control thread")] Option<Box<dyn Module>>,
         #[expect(dead_code, reason = "dropped on the control thread")] Box<[crate::SlotData]>,
     ),
-    Data(#[expect(dead_code, reason = "dropped on the control thread")] Box<[crate::data::SlotSwap]>),
+    Data(
+        #[expect(dead_code, reason = "dropped on the control thread")] Box<[crate::data::SlotSwap]>,
+        #[expect(dead_code, reason = "dropped on the control thread")] Option<Box<crate::ScaleTables>>,
+    ),
     Schedule(#[expect(dead_code, reason = "dropped on the control thread")] Box<Schedule>),
     HeldSet(#[expect(dead_code, reason = "dropped on the control thread")] Box<HeldSet>),
     Input(#[expect(dead_code, reason = "dropped on the control thread")] crate::audio_input::InputReader),
@@ -879,7 +888,7 @@ impl Engine {
                     self.seed_midi_maps();
                     self.stats.schedule_swaps.fetch_add(1, Ordering::Relaxed);
                 }
-                Command::SwapData(swaps) => self.swap_data(swaps),
+                Command::SwapData { swaps, tables } => self.swap_data(swaps, tables),
                 Command::SetParam {
                     slot,
                     index,
@@ -994,7 +1003,7 @@ impl Engine {
     }
 
     /// Puts new data in module instances and hands the old values back.
-    fn swap_data(&mut self, mut swaps: Box<[crate::data::SlotSwap]>) {
+    fn swap_data(&mut self, mut swaps: Box<[crate::data::SlotSwap]>, mut tables: Option<Box<crate::ScaleTables>>) {
         for swap in &mut swaps {
             // Both indices were checked when the command was made. A value
             // for an instance that is gone stays in the box.
@@ -1002,7 +1011,13 @@ impl Engine {
                 std::mem::swap(value, &mut swap.data);
             }
         }
-        self.discard(Garbage::Data(swaps));
+        // The Scale and tuning module's new tables, in the same buffer as
+        // its data (scale-and-tuning.md). The old ones go back in the same
+        // garbage item, so one command makes at most one.
+        if let Some(tables) = &mut tables {
+            std::mem::swap(&mut self.schedule.scale_tables, tables);
+        }
+        self.discard(Garbage::Data(swaps, tables));
     }
 
     /// Hands memory back to the control thread for freeing.
@@ -1312,8 +1327,12 @@ impl Engine {
             bundle_ports,
             cable_fades,
             output_fades,
+            scale_tables,
+            active_scale,
             ..
         } = &mut *self.schedule;
+        let scale_tables: &crate::ScaleTables = scale_tables;
+        let active_scale: *const f32 = *active_scale;
 
         // Transport signals first, once per block, for every input that
         // follows them. Each sample's value comes from the anchor, so it is
@@ -1372,6 +1391,19 @@ impl Engine {
                     },
                     input_channels,
                     data: &[],
+                    active_scale: if op.follows_scale && !active_scale.is_null() {
+                        // SAFETY: the buffer is the Scale and tuning
+                        // module's output or the zero buffer, `max_block`
+                        // floats long, and `offset + len <= frames <=
+                        // max_block`. Only a follower reads it, and the
+                        // follow edge runs the Scale and tuning module before
+                        // every follower, in a block or in a loop's sample,
+                        // so nothing writes it while this slice lives.
+                        unsafe { std::slice::from_raw_parts(active_scale.add(offset), len) }
+                    } else {
+                        &[]
+                    },
+                    scale_tables,
                 };
                 // SAFETY: the compiler gives every output its own buffer of
                 // `max_block` floats. Inputs point at other modules' outputs,

@@ -31,6 +31,7 @@ pub mod mix;
 pub mod osc;
 mod own_phase;
 pub mod phase;
+pub mod pitch;
 pub mod rand;
 pub mod route;
 pub mod structure;
@@ -98,6 +99,7 @@ pub static ALL: &[&ModuleDescriptor] = &[
     &display::XY,
     &clock::CLOCK,
     &transport::TRANSPORT,
+    &pitch::SCALE,
     &gate::EUCLID,
     &gate::SHAPER,
     &logic::DIVIDE,

@@ -1,0 +1,79 @@
+//! The patch's tuning and scales, as modules read them
+//! (`docs/design/scale-and-tuning.md`, Following the scale).
+//!
+//! The values come from `loom-theory` (ADR-0067). The compiler builds one
+//! [`ScaleTables`] from the patch's Scale and tuning module on the control
+//! thread, and the engine lends it to every module through
+//! [`ProcessContext`](crate::ProcessContext), with the active scale's index
+//! for each frame. Reading them never allocates.
+
+pub use loom_theory::scale::{MAX_SCALES, Scale, ScaleSet};
+pub use loom_theory::tuning::{BuiltIn, Tuning};
+
+use crate::SlotData;
+
+/// The patch's tuning and its one to eight scales: fixed-size values, so the
+/// audio thread reads them without allocating.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ScaleTables {
+    /// How the period is divided.
+    pub tuning: Tuning,
+    /// The stored scales, of which one is active at a time.
+    pub scales: ScaleSet,
+}
+
+impl ScaleTables {
+    /// What a patch with no Scale and tuning module plays: 12 equal
+    /// divisions, every class in, root 0 (rule 4).
+    pub const DEFAULT: ScaleTables = ScaleTables {
+        tuning: Tuning::EQUAL_12,
+        scales: ScaleSet::CHROMATIC,
+    };
+
+    /// The scale an active-scale value names: its whole part, from 0, held
+    /// to the stored scales. NaN and values below 0 give the first scale.
+    /// A value past the last gives the last, since a change to the number of
+    /// scales and its new tables may land on different blocks.
+    #[inline]
+    pub fn index(&self, value: f32) -> usize {
+        if value.is_nan() || value < 1.0 {
+            return 0;
+        }
+        (value as usize).min(self.scales.count() - 1)
+    }
+
+    /// Scale `index` over the tuning, held to the stored scales.
+    #[inline]
+    pub fn view(&self, index: usize) -> ScaleView<'_> {
+        let scales = self.scales.scales();
+        ScaleView {
+            tuning: &self.tuning,
+            scale: &scales[index.min(scales.len() - 1)],
+        }
+    }
+}
+
+impl Default for ScaleTables {
+    /// [`ScaleTables::DEFAULT`].
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
+/// One scale over the patch tuning, borrowed for one frame.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ScaleView<'a> {
+    /// The patch tuning. A module never has its own (scale-and-tuning.md,
+    /// Scale awareness).
+    pub tuning: &'a Tuning,
+    /// The scale: the patch's active one, or the module's own.
+    pub scale: &'a Scale,
+}
+
+/// Builds a Scale and tuning module's tables from its parameter values and
+/// its data, one value per slot. Declared by the module, called by the
+/// compiler and the controller on the control thread.
+pub type ScaleTablesFn = fn(params: &[f32], data: &[SlotData]) -> ScaleTables;
+
+#[cfg(test)]
+mod tests;

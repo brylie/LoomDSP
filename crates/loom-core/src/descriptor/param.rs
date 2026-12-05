@@ -123,6 +123,11 @@ pub struct ParamOptions {
     /// Words for a value with a centre at 0, such as Tone's "Dark", "Flat",
     /// and "Thin", or `None`. Set with [`ParamSpec::centred`].
     pub centred: Option<&'static Centred>,
+    /// True for a module's TR-08 `scale` setting: 0 Patch follows the patch's
+    /// active scale, 1 Own uses the module's own. While it is Patch, the
+    /// compiler runs the module after the Scale and tuning module (the
+    /// follow edge). Set with [`ParamSpec::patch_scale`].
+    pub patch_scale: bool,
 }
 
 /// The words for a parameter whose range runs from a negative end through
@@ -205,6 +210,7 @@ impl ParamOptions {
     pub const DEFAULT: Self = Self {
         integer: false,
         shapes_graph: false,
+        patch_scale: false,
         mapping: ParamMapping::Linear,
         smooth_seconds: 0.0,
         choices: &[],
@@ -269,6 +275,19 @@ impl std::fmt::Display for NotANumber {
 }
 
 impl ParamSpec {
+    /// Makes this the module's Patch or Own `scale` setting (TR-08,
+    /// scale-and-tuning.md). It must be a graph-shaping whole number with the
+    /// two choices Patch and Own, and a module has at most one.
+    pub const fn patch_scale(mut self) -> Self {
+        self.options.patch_scale = true;
+        self
+    }
+
+    /// True when this setting follows the patch scale at `value`: Patch.
+    pub fn follows_patch_scale(&self, value: f32) -> bool {
+        self.options.patch_scale && value.round() == 0.0
+    }
+
     /// Makes this integer parameter a schedule edit, never a modulation or MIDI target.
     pub const fn shapes_graph(mut self) -> Self {
         self.options.shapes_graph = true;

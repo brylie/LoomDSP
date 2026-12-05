@@ -2113,6 +2113,7 @@ dependencies = [
  "loom-dsp",
  "loom-midi",
  "loom-rt",
+ "loom-theory",
  "rtrb",
  "thiserror 2.0.21",
 ]
@@ -2162,6 +2163,7 @@ dependencies = [
  "loom-patch",
  "loom-rt",
  "loom-test",
+ "loom-theory",
 ]
 
 [[package]]

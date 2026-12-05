@@ -89,6 +89,7 @@ impl<'l, 'a> Builder<'l, 'a> {
         let layout = self.layout;
         let compiled = self.compiled;
         self.schedule.transport = self.transport();
+        self.add_scale();
         let tap_index = self.add_taps();
         self.add_steps(&tap_index);
         let start = self.schedule.downmixes.len() as u32;
@@ -295,6 +296,22 @@ impl<'l, 'a> Builder<'l, 'a> {
         }
     }
 
+    /// The patch's scale tables and the buffer that holds the active scale
+    /// (scale-and-tuning.md). With no Scale and tuning module, the default
+    /// tables and the zero buffer, so every follower reads scale 1.
+    fn add_scale(&mut self) {
+        let (tables, active) = match &self.layout.scale {
+            Some(scale) => {
+                let node = self.layout.nodes[scale.v];
+                let buffer = self.layout.out_buf[scale.v][scale.output];
+                ((scale.tables)(&node.params, &node.data), self.ptr(buffer) as *const f32)
+            }
+            None => (crate::ScaleTables::DEFAULT, self.zero),
+        };
+        *self.schedule.scale_tables = tables;
+        self.schedule.active_scale = active;
+    }
+
     /// The buffer channel `ch` of `input` reads, and whether a cable is
     /// plugged into it.
     fn resolve_input(&self, input: InputRef, ch: usize) -> (*const f32, bool) {
@@ -357,6 +374,11 @@ impl<'l, 'a> Builder<'l, 'a> {
             voices: self.layout.widths.voices[&self.layout.ids[v]] as u8,
             bundles: (bundle_start, s.bundle_ports.len() as u32),
             cable_fades: (fade_start, fade_end),
+            follows_scale: self
+                .layout
+                .scale
+                .as_ref()
+                .is_some_and(|scale| scale.followers.binary_search(&v).is_ok()),
         });
         self.op_of_node[v][ch] = (s.ops.len() - 1) as u32;
         self.op_of_node[v][ch]

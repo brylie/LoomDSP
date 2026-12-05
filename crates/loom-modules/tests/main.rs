@@ -43,6 +43,7 @@ mod polyphonic_midi;
 mod ranges;
 mod reference;
 mod reset;
+mod scale;
 mod selector_stereo;
 mod slots;
 mod stereo_tools;

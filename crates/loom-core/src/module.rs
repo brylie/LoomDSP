@@ -145,6 +145,12 @@ pub struct ProcessContext<'a> {
     pub(crate) input_channels: usize,
     /// Data the isolation helpers give the module under test.
     pub(crate) data: &'a [crate::SlotData],
+    /// The patch's active scale for each frame of this call, as the Scale
+    /// and tuning module's `scale` output holds it. Empty for a module that
+    /// does not follow the patch scale, which then reads the first scale.
+    pub(crate) active_scale: &'a [f32],
+    /// The patch's tuning and scales (scale-and-tuning.md).
+    pub(crate) scale_tables: &'a crate::ScaleTables,
 }
 
 impl<'a> ProcessContext<'a> {
@@ -187,7 +193,52 @@ impl<'a> ProcessContext<'a> {
             audio_input: &[],
             input_channels: 0,
             data: &[],
+            active_scale: &[],
+            scale_tables: &crate::ScaleTables::DEFAULT,
         }
+    }
+
+    /// Gives the module under test the patch's tables and the active scale
+    /// for each frame, for testing modules in isolation.
+    pub fn with_scale(mut self, tables: &'a crate::ScaleTables, active: &'a [f32]) -> Self {
+        self.scale_tables = tables;
+        self.active_scale = active;
+        self
+    }
+
+    /// The patch tuning. Every module uses it, including one set to its own
+    /// scale (scale-and-tuning.md, Scale awareness).
+    #[inline]
+    pub fn tuning(&self) -> &'a crate::scale::Tuning {
+        &self.scale_tables.tuning
+    }
+
+    /// The patch's active scale at frame `i` of this call, over the patch
+    /// tuning. A module follows it when its `scale` setting is Patch: the
+    /// compiler then runs it after the Scale and tuning module, so a key
+    /// change reaches it on the trigger's sample (the follow edge). Any
+    /// other module reads the first scale.
+    #[inline]
+    pub fn scale_at(&self, i: usize) -> crate::ScaleView<'a> {
+        let value = self.active_scale.get(i).copied().unwrap_or(0.0);
+        self.scale_tables.view(self.scale_tables.index(value))
+    }
+
+    /// A module's own scale over the patch tuning: what a module set to Own
+    /// reads.
+    #[inline]
+    pub fn own_scale(&self, scale: &'a crate::scale::Scale) -> crate::ScaleView<'a> {
+        crate::ScaleView {
+            tuning: &self.scale_tables.tuning,
+            scale,
+        }
+    }
+
+    /// Every stored scale of the patch, for the Scale and tuning module
+    /// itself.
+    #[inline]
+    pub fn scale_tables(&self) -> &'a crate::ScaleTables {
+        self.scale_tables
     }
 
     /// Sets which channel this call runs, for testing modules in isolation.

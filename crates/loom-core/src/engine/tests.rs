@@ -143,7 +143,7 @@ fn a_fill_steps_its_base_only_while_it_moves() {
 fn old_data_is_leaked_not_freed_when_nothing_collects_it() {
     let mut parts = crate::create_engine(Arc::new(crate::Registry::default()), EngineConfig::default());
     let engine = &mut parts.engine;
-    while engine.garbage.push(Garbage::Data(Box::default())).is_ok() {}
+    while engine.garbage.push(Garbage::Data(Box::default(), None)).is_ok() {}
     let old = Arc::new(crate::Buffer::new(vec![vec![0.5]], 48_000.0));
     let held = Arc::downgrade(&old);
     engine.data[0] = Box::new([crate::SlotData::Buffer(old)]);
@@ -152,7 +152,7 @@ fn old_data_is_leaked_not_freed_when_nothing_collects_it() {
         index: 0,
         data: crate::SlotData::Empty,
     };
-    engine.swap_data(Box::new([swap]));
+    engine.swap_data(Box::new([swap]), None);
     assert!(engine.data[0][0].is_empty(), "the new value is in place");
     assert!(held.upgrade().is_some(), "the old value was not freed");
     assert_eq!(engine.stats.leaked.load(Ordering::Relaxed), 1);
@@ -170,8 +170,22 @@ fn data_for_a_missing_slot_goes_back() {
         index: 0,
         data: crate::SlotData::Buffer(value),
     };
-    parts.engine.swap_data(Box::new([swap]));
+    parts.engine.swap_data(Box::new([swap]), None);
     assert!(held.upgrade().is_some());
     parts.controller.collect_garbage();
     assert!(held.upgrade().is_none());
+}
+
+/// New scale tables go in place in the same command as the data, and the
+/// old ones go back to the control thread in the same garbage item.
+#[test]
+fn scale_tables_swap_with_their_data() {
+    let mut parts = crate::create_engine(Arc::new(crate::Registry::default()), EngineConfig::default());
+    let engine = &mut parts.engine;
+    let mut tables = crate::ScaleTables::DEFAULT;
+    tables.tuning = crate::scale::BuiltIn::Equal19.tuning();
+    let before = engine.garbage.slots();
+    engine.swap_data(Box::default(), Some(Box::new(tables)));
+    assert_eq!(*engine.schedule.scale_tables, tables);
+    assert_eq!(before - engine.garbage.slots(), 1, "one garbage item for the command");
 }

@@ -94,6 +94,130 @@ fn transport_role_validates_its_run_gate() {
     assert!(registry.is_transport_kind("test.transport@2"));
 }
 
+/// A Patch or Own scale setting (TR-08): the plain one registers, and one
+/// that is not a graph-shaping Patch or Own choice, or a second one, is
+/// refused.
+#[test]
+fn a_scale_setting_is_one_graph_shaping_patch_or_own() {
+    const SETTING: crate::ParamSpec = param("scale", 0.0, 1.0, 0.0, "")
+        .integer()
+        .shapes_graph()
+        .patch_scale()
+        .choices(&["Patch", "Own"]);
+    static GOOD: ModuleDescriptor = ModuleDescriptor {
+        id: "test.follows",
+        version: 1,
+        name: "Follows",
+        category: "Test",
+        family: crate::Family::NotesAndPitch,
+        description: "A test follower.",
+        inputs: &[],
+        outputs: &[port("out", crate::SignalType::Pitch)],
+        params: &[SETTING],
+        role: crate::graph::UNKNOWN_DESCRIPTOR.role,
+        panel: crate::Panel::EMPTY,
+        displays: &[],
+        data: &[],
+        roles: &[],
+    };
+    static TWO: ModuleDescriptor = ModuleDescriptor {
+        id: "test.two",
+        params: &[
+            SETTING,
+            crate::ParamSpec {
+                name: "other",
+                ..SETTING
+            },
+        ],
+        ..GOOD
+    };
+    static NOT_GRAPH: ModuleDescriptor = ModuleDescriptor {
+        id: "test.not-graph",
+        params: &[param("scale", 0.0, 1.0, 0.0, "")
+            .integer()
+            .patch_scale()
+            .choices(&["Patch", "Own"])],
+        ..GOOD
+    };
+    static OTHER_NAMES: ModuleDescriptor = ModuleDescriptor {
+        id: "test.other-names",
+        params: &[param("scale", 0.0, 1.0, 0.0, "")
+            .integer()
+            .shapes_graph()
+            .patch_scale()
+            .choices(&["Own", "Patch"])],
+        ..GOOD
+    };
+    let mut registry = Registry::new();
+    registry.register(&GOOD).unwrap();
+    for (descriptor, words) in [
+        (&TWO, "at most one"),
+        (&NOT_GRAPH, "graph-shaping whole number"),
+        (&OTHER_NAMES, "Patch and Own"),
+    ] {
+        let error = registry.register(descriptor).unwrap_err();
+        assert!(error.to_string().contains(words), "{}: {error}", descriptor.id);
+    }
+}
+
+/// The Scale and tuning role needs a PerChannel active-scale output at its
+/// declared index, has no Voices or Stereo port, and is registered once.
+#[test]
+fn the_scale_role_checks_its_output_and_is_registered_once() {
+    fn tables(_: &[f32], _: &[crate::SlotData]) -> crate::ScaleTables {
+        crate::ScaleTables::DEFAULT
+    }
+    static SCALE: ModuleDescriptor = ModuleDescriptor {
+        id: "test.scale",
+        version: 1,
+        name: "Scale",
+        category: "Test",
+        family: crate::Family::NotesAndPitch,
+        description: "A test Scale and tuning module.",
+        inputs: &[port("next", crate::SignalType::Gate)],
+        outputs: &[
+            port("root", crate::SignalType::Pitch),
+            port("scale", crate::SignalType::Modulation),
+        ],
+        params: &[],
+        role: ModuleRole::Scale {
+            create: crate::graph::UNKNOWN_DESCRIPTOR.role.factory().unwrap(),
+            output: 1,
+            tables,
+        },
+        panel: crate::Panel::EMPTY,
+        displays: &[],
+        data: &[],
+        roles: &[],
+    };
+    static PAST: ModuleDescriptor = ModuleDescriptor {
+        id: "test.past",
+        role: ModuleRole::Scale {
+            create: crate::graph::UNKNOWN_DESCRIPTOR.role.factory().unwrap(),
+            output: 2,
+            tables,
+        },
+        ..SCALE
+    };
+    static STEREO: ModuleDescriptor = ModuleDescriptor {
+        id: "test.stereo",
+        inputs: &[port("next", crate::SignalType::Gate).with_channels(Channels::Stereo)],
+        ..SCALE
+    };
+    static SECOND: ModuleDescriptor = ModuleDescriptor {
+        id: "test.second",
+        ..SCALE
+    };
+    let mut registry = Registry::new();
+    for (descriptor, words) in [(&PAST, "active-scale output"), (&STEREO, "Voices or Stereo")] {
+        let error = registry.register(descriptor).unwrap_err();
+        assert!(error.to_string().contains(words), "{}: {error}", descriptor.id);
+    }
+    registry.register(&SCALE).unwrap();
+    let error = registry.register(&SECOND).unwrap_err();
+    assert!(error.to_string().contains("only one Scale and tuning type"), "{error}");
+}
+
 #[test]
 fn refuses_input_defaults_that_are_not_finite() {
     static NAN_DEFAULT: ModuleDescriptor = ModuleDescriptor {
