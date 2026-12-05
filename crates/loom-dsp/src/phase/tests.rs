@@ -201,4 +201,7 @@ fn shortest_step_takes_the_shorter_way_round() {
     assert!((shortest_step(0.95, 0.05) - 0.1).abs() < 1e-6);
     assert_eq!(shortest_step(0.5, 0.0), 0.5);
     assert_eq!(shortest_step(0.3, 0.3), 0.0);
+    // Far apart, the difference would overflow to infinity.
+    assert_eq!(shortest_step(f32::MAX, -f32::MAX), 0.0);
+    assert_eq!(shortest_step(1e30, -1e30), 0.0);
 }

@@ -524,6 +524,34 @@ fn a_swap_from_a_broken_value_switches_at_once() {
     assert!(!reader.is_ramping());
 }
 
+/// A table that replaces a broken output during a ramp plays at once: the
+/// ramp ends with the broken value.
+#[test]
+fn a_ramp_ends_when_the_output_breaks() {
+    let (up, up_levels, down, down_levels) = constants();
+    let broken = vec![f32::NAN; FRAME];
+    let broken_levels = vec![f32::NAN; UPPER_SAMPLES];
+    let one = TableView::stored(&up, &up_levels, 1).unwrap();
+    let nan = TableView::stored(&broken, &broken_levels, 2).unwrap();
+    let minus_one = TableView::stored(&down, &down_levels, 3).unwrap();
+    let mut reader = Reader::new(48_000.0);
+    reader.tick(&one, 0.0, 0.0);
+    reader.tick(&nan, 0.0, 0.0);
+    assert!(reader.tick(&nan, 0.0, 0.0).is_nan());
+    assert_eq!(reader.tick(&minus_one, 0.0, 0.0), -1.0);
+    assert!(!reader.is_ramping());
+}
+
+/// A sample near the largest float reads back as it is: on a sample, the
+/// cubic is not evaluated.
+#[test]
+fn a_huge_sample_reads_back() {
+    let huge = vec![f32::MAX; FRAME];
+    let huge_levels = vec![f32::MAX; UPPER_SAMPLES];
+    let table = TableView::stored(&huge, &huge_levels, 1).unwrap();
+    assert_eq!(Reader::new(48_000.0).tick(&table, 0.0, 0.0), f32::MAX);
+}
+
 /// A copy taken in a ramp goes on with it, sample for sample.
 #[test]
 fn a_copy_takes_over_the_ramp() {

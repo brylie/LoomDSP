@@ -205,7 +205,13 @@ impl<'a> TableView<'a> {
         let whole = x.floor();
         let i = whole as usize;
         let at = |k: usize| samples[k & mask];
-        catmull_rom(at(i.wrapping_sub(1)), at(i), at(i + 1), at(i + 2), x - whole)
+        let fraction = x - whole;
+        // On a sample the cubic gives that sample, but its weights can
+        // overflow for samples near the largest float: read it as it is.
+        if fraction == 0.0 {
+            return at(i);
+        }
+        catmull_rom(at(i.wrapping_sub(1)), at(i), at(i + 1), at(i + 2), fraction)
     }
 
     /// The slice that holds `level`.
@@ -322,6 +328,9 @@ impl Reader {
             if !self.fresh && self.out.is_finite() {
                 self.held = self.out;
                 self.left = self.ramp;
+            } else {
+                // A ramp that was running when the output broke ends too.
+                self.left = 0;
             }
             self.id = table.id;
         }
