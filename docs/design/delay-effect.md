@@ -9,7 +9,7 @@ One finished delay module (`MT-DELAY-04`). It echoes a sound in six characters, 
 - **Background:** [Echoes and reverberation](../learn/echoes-and-reverberation.md), [Delays and interpolation](../learn/delays-and-interpolation.md).
 - **Prior art:** tape echoes, bucket-brigade echoes, and digital delays, named only to explain an idea. Each mode is designed from the sources under [Sources](#sources).
 - **Issues:** [#1026](https://github.com/brylie/LoomDSP/issues/1026).
-- **Code:** `crates/loom-dsp/src/echo.rs` (the soft limit, the heads, the wobble), `crates/loom-dsp/src/delay.rs` (the buffer), `crates/loom-modules/src/fx/delay.rs` (the module).
+- **Code:** `crates/loom-dsp/src/echo.rs` (the soft limit, the heads, the wobble), `crates/loom-dsp/src/delay.rs` (the buffer), `crates/loom-modules/src/fx/delay.rs` (the module), with its colour stages in `fx/delay/colour.rs` and its words, readout, and preview in `fx/delay/text.rs`.
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->

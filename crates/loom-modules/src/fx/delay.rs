@@ -15,7 +15,7 @@ use crate::mix::stereo_port;
 use loom_core::safety::DC_CUTOFF_HZ;
 use loom_core::{
     Centred, Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole,
-    Panel, PanelRead, ParamOptions, ParamSpec, PortIo, ProcessContext, Widget,
+    Panel, ParamOptions, ParamSpec, PortIo, ProcessContext, Widget,
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::delay::{Allpass, DelayLine};
@@ -24,6 +24,9 @@ use loom_dsp::filter::dc_blocker::DcBlocker;
 use loom_dsp::filter::{one_pole, svf};
 use loom_dsp::shaper;
 use loom_rt::Smoothed;
+
+use colour::Colour;
+use text::{readout_text, repeats_preview, spoken_line};
 
 /// The note lengths, from "1 bar" down: the Clock's list from its seventh
 /// name (delay-effect.md, rule 5).
@@ -72,30 +75,6 @@ const DIFFUSER_SECONDS: [f64; 4] = [0.0019, 0.0029, 0.0043, 0.0061];
 const RIGHT_LONGER: f64 = 1.07;
 /// The all-pass gain at 100% diffusion.
 const MOST_DIFFUSION: f32 = 0.7;
-
-/// Tape's loss low-pass, Hz.
-const TAPE_LOSS_HZ: f32 = 6_000.0;
-/// The loss's damping with nothing else in the loop: Q 0.5, so 6 dB down
-/// at its cutoff.
-const TAPE_LOSS_DAMPING: f32 = 2.0;
-
-/// The loss low-pass's damping at `sample_rate`, for a cutoff of `hz`.
-/// The saturation's two-sample average is part of the loss: at low levels
-/// it passes `cos(π f / f_s)` at f (Parker et al. 2016, section 4), so the
-/// filter's Q is raised by its inverse, and the two together are 6 dB down
-/// at the cutoff, as a Q of 0.5 alone is (delay-effect.md, rule 20). The
-/// low-pass of a Svf passes `1 / damping` at its cutoff.
-///
-/// The damping is never below `sqrt(2)`, Q 0.707, the most a 12 dB/octave
-/// low-pass takes with no peak. Below 24 kHz the full make-up would need
-/// more, and at 8 and 11.025 kHz, where the cutoff is held at 0.45 f_s, it
-/// would raise the Q to 3.2 and lift the saturation's harmonics near the
-/// cutoff by about 7 dB.
-fn tape_loss_damping(hz: f32, sample_rate: f32) -> f32 {
-    (TAPE_LOSS_DAMPING * (core::f32::consts::PI * hz / sample_rate).cos()).max(core::f32::consts::SQRT_2)
-}
-/// Tape's high-pass, Hz.
-const TAPE_RUMBLE_HZ: f32 = 40.0;
 
 /// Tone's low-pass at -1 and 0, and its high-pass at 0 and 1, in Hz (rule 18).
 const TONE_TOP_HZ: f32 = 20_000.0;
@@ -326,146 +305,6 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
     roles: &[FillsRole::of(&roles::EFFECT)],
 };
 
-/// A time as the readout and the spoken line say it: whole milliseconds
-/// from 10 ms, one decimal below, and seconds with up to two decimals from
-/// 1 s: "375 ms", "1.4 ms", "1.5 s", "8 s" (delay-effect.md, Panel).
-fn time_text(seconds: f32) -> String {
-    if !seconds.is_finite() {
-        return "--".to_string();
-    }
-    let ms = seconds * 1000.0;
-    if ms.round() >= 1000.0 {
-        let text = format!("{seconds:.2}");
-        let text = text.trim_end_matches('0').trim_end_matches('.');
-        format!("{text} s")
-    } else if ms >= 9.95 {
-        format!("{ms:.0} ms")
-    } else {
-        format!("{ms:.1} ms")
-    }
-}
-
-/// The note a time-note value names.
-fn note_name(value: f32) -> &'static str {
-    NOTE_NAMES[(value.round().max(0.0) as usize).min(NOTE_NAMES.len() - 1)]
-}
-
-/// A note's name in spoken words: "1/8 dotted" is "a dotted eighth".
-fn note_words(name: &str) -> String {
-    let (length, kind) = match name.split_once(' ') {
-        Some((length, rest)) if length.contains('/') => (length, rest),
-        _ => (name, ""),
-    };
-    let length = match (length, name) {
-        ("1/2", _) => "half",
-        ("1/4", _) => "quarter",
-        ("1/8", _) => "eighth",
-        ("1/16", _) => "sixteenth",
-        ("1/32", _) => "thirty-second",
-        (_, bar) => {
-            return match bar.strip_prefix("1 bar").map(str::trim) {
-                Some("dotted") => "a dotted bar".to_string(),
-                Some("triplet") => "a bar triplet".to_string(),
-                _ => "1 bar".to_string(),
-            };
-        }
-    };
-    match kind {
-        "dotted" => format!("a dotted {length}"),
-        "triplet" => format!("{} {length} triplet", article(length)),
-        _ => format!("{} {length}", article(length)),
-    }
-}
-
-/// "an" before a vowel sound, else "a".
-fn article(word: &str) -> &'static str {
-    if word.starts_with(['a', 'e', 'i', 'o', 'u']) {
-        "an"
-    } else {
-        "a"
-    }
-}
-
-/// The readout: the time, with the note in Notes and "held at" when held
-/// (delay-effect.md, Panel).
-fn readout_text(read: &PanelRead<'_>) -> String {
-    let (time, held) = (read.displays[0], read.displays[1] >= 0.5);
-    let time = time_text(time);
-    let time = if held { format!("held at {time}") } else { time };
-    if read.params[Delay::TIME_MODE] >= 0.5 {
-        format!("{}, {time}", note_name(read.params[Delay::TIME_NOTE]))
-    } else {
-        time
-    }
-}
-
-/// The note a time in seconds is within 1% of at the tempo, if any.
-fn matching_note(seconds: f64, tempo: f64, beats_per_bar: f64) -> Option<&'static str> {
-    (0..NOTE_NAMES.len())
-        .map(|i| (i, rate_seconds(NOTES_FROM + i, tempo, beats_per_bar)))
-        .find_map(|(i, note)| ((seconds - note).abs() <= 0.01 * note).then_some(NOTE_NAMES[i]))
-}
-
-/// The tile's spoken line, until its face is built (delay-effect.md, The
-/// Taps face): "Delay, Tape. 375 ms, a dotted eighth. Feedback 50%, 10
-/// echoes above minus 60 dB."
-fn spoken_line(read: &PanelRead<'_>) -> String {
-    let params = read.params;
-    let mode = (params[Delay::MODE].round().max(0.0) as usize).min(MODES.len() - 1);
-    let (seconds, held) = (read.displays[0], read.displays[1] >= 0.5);
-    let note = if params[Delay::TIME_MODE] >= 0.5 {
-        Some(note_name(params[Delay::TIME_NOTE]))
-    } else {
-        matching_note(f64::from(seconds), read.tempo, read.beats_per_bar)
-    };
-    let time = time_text(seconds);
-    let time = match (held, note) {
-        (true, Some(note)) => format!("Held at {time}, {}", note_words(note)),
-        (true, None) => format!("Held at {time}"),
-        (false, Some(note)) => format!("{time}, {}", note_words(note)),
-        (false, None) => time,
-    };
-    let feedback = params[Delay::FEEDBACK].clamp(0.0, 100.0);
-    let shown = feedback.round();
-    let share = f64::from(feedback) / 100.0;
-    // The ends follow the percent said, so the words and the figure agree.
-    let echoes = if shown <= 0.0 {
-        "1 echo".to_string()
-    } else if shown >= 100.0 {
-        // They hold only at exactly 100%, as Tone is "Flat" only at exactly
-        // 0: at 99.6% the figure says 100, but the repeats still fade.
-        let holds = feedback == 100.0 && mode as u32 != TAPE && params[Delay::TONE] == 0.0;
-        if holds { "repeats hold" } else { "repeats fade slowly" }.to_string()
-    } else {
-        // Counting the first echo as k = 0, echo k is at share^k, above -60 dB
-        // while k < ln(0.001) / ln(share). One exactly at -60 dB is not above it.
-        let count = ((0.001_f64.ln() / share.ln() - 1e-9).ceil() as u32).max(1);
-        let noun = if count == 1 { "echo" } else { "echoes" };
-        format!("{count} {noun} above minus 60 dB")
-    };
-    format!("Delay, {}. {time}. Feedback {shown}%, {echoes}.", MODES[mode])
-}
-
-/// The shape preview: a row of peaks, each the last times the feedback, so
-/// the repeats fade as they do. It is decoration: the controls and the
-/// spoken line say the same in words.
-fn repeats_preview(params: &[f32], x: f32, _sample_rate: f32) -> f32 {
-    const PEAKS: usize = 7;
-    const HALF_WIDTH: f32 = 0.03;
-    let feedback = (params[Delay::FEEDBACK] / 100.0).clamp(0.0, 1.0);
-    let mut level = 0.9;
-    let mut y: f32 = 0.0;
-    for k in 1..=PEAKS {
-        let place = k as f32 / (PEAKS + 1) as f32;
-        let near = 1.0 - (x - place).abs() / HALF_WIDTH;
-        if near > 0.0 {
-            y = y.max(level * near);
-        }
-        level *= feedback;
-    }
-    y
-}
-
 /// The parts of one side that hold memory: its buffer and Diffuse's
 /// all-passes. Copied with `copy_from`, which never allocates.
 struct Memory {
@@ -497,13 +336,6 @@ struct Frame {
     tone: f32,
     tone_coefficients: svf::Coefficients,
     diffusion_gain: f32,
-}
-
-/// The colour stages: what each mode does on the write.
-#[derive(Clone, Copy)]
-struct Colour {
-    loss: svf::Coefficients,
-    rumble: one_pole::Coefficients,
 }
 
 /// State for `loom.fx.delay`.
@@ -588,20 +420,12 @@ impl Delay {
             line: DelayLine::new((MOST_SECONDS + HEADROOM_SECONDS) as f32, sample_rate),
             diffusers: core::array::from_fn(|_| Allpass::new(0.01, sample_rate)),
         };
-        let nyquist_safe = |hz: f32| hz.min(0.45 * sample_rate);
         Self {
             rate,
             sample_rate,
             memory: [memory(), memory()],
             sides: [side(0), side(1)],
-            colour: Colour {
-                loss: svf::Coefficients::new(
-                    nyquist_safe(TAPE_LOSS_HZ),
-                    tape_loss_damping(nyquist_safe(TAPE_LOSS_HZ), sample_rate),
-                    sample_rate,
-                ),
-                rumble: one_pole::Coefficients::new(TAPE_RUMBLE_HZ, sample_rate),
-            },
+            colour: Colour::new(sample_rate),
             mode: CLEAN,
             leaving: None,
             refade: false,
@@ -658,39 +482,6 @@ impl Delay {
             requested.clamp(floor, most)
         };
         (total, total != requested)
-    }
-
-    /// One side's colour stage for `mode` (rules 19 and 20).
-    fn colour(colour: Colour, side: &mut Side, memory: &mut Memory, mode: u32, x: f32, frame: &Frame) -> f32 {
-        match mode {
-            TAPE => {
-                let lost = side.loss.tick(side.shaper.tick(x), colour.loss).low;
-                side.rumble.tick(lost, colour.rumble).high
-            }
-            DIFFUSE => {
-                let mut y = x;
-                for (diffuser, &length) in memory.diffusers.iter_mut().zip(&side.lengths) {
-                    y = diffuser.tick(y, length as f64, frame.diffusion_gain);
-                }
-                y
-            }
-            _ => x,
-        }
-    }
-
-    /// Clears one mode's colour stage on both sides, before it comes in.
-    fn clear_colour(&mut self, mode: u32) {
-        for (side, memory) in self.sides.iter_mut().zip(&mut self.memory) {
-            match mode {
-                TAPE => {
-                    side.shaper.reset();
-                    side.loss.reset();
-                    side.rumble.reset();
-                }
-                DIFFUSE => memory.diffusers.iter_mut().for_each(Allpass::reset),
-                _ => {}
-            }
-        }
     }
 
     /// Moves to a new mode: the incoming colour stage is cleared and fades in
@@ -1020,6 +811,9 @@ impl Module for Delay {
         values[1] = if self.held { 1.0 } else { 0.0 };
     }
 }
+
+mod colour;
+mod text;
 
 #[cfg(test)]
 mod tests;
