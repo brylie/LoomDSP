@@ -347,8 +347,6 @@ fn a_build_uploads_when_its_key_differs() {
     );
 }
 
-/// The grid's one instance comes from the style: its dots' colour, spacing,
-/// radius, and fade, so no number of style is left in the shader.
 /// The step grids' pictures upload once for each new build key: a frame
 /// with the same key uploads nothing and counts nothing.
 #[test]
@@ -366,6 +364,8 @@ fn the_grids_upload_only_on_a_new_key() {
     assert_eq!((uploads() - before, held), (2, Some(newer)));
 }
 
+/// The grid's one instance comes from the style: its dots' colour, spacing,
+/// radius, and fade, so no number of style is left in the shader.
 #[test]
 fn the_grid_takes_its_dots_from_the_style() {
     let style = loom_style::DARK;
