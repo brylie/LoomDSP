@@ -253,6 +253,19 @@ pub(crate) fn needs_upload(held: Option<BuildKey>, given: BuildKey) -> bool {
     held != Some(given)
 }
 
+/// Whether the step grids' pictures, built with key `given`, upload over
+/// what the renderer holds with key `held`. When they do, `held` takes the
+/// new key and the upload is counted, so a test with no GPU sees how often
+/// the grids upload.
+pub(crate) fn take_data_upload(held: &mut Option<BuildKey>, given: BuildKey) -> bool {
+    if !needs_upload(*held, given) {
+        return false;
+    }
+    stats::count(Counter::DataUploads);
+    *held = Some(given);
+    true
+}
+
 /// GPU instances for one scene. Built on the CPU when the scene or the
 /// style changes, uploaded once, then reused every frame.
 #[derive(Debug, Default)]
@@ -967,10 +980,9 @@ impl CanvasRenderer {
         }
         // A changed pattern uploads its own buffer and nothing else.
         if let Some(data) = &frame.data
-            && needs_upload(self.data_uploaded, data.key)
+            && take_data_upload(&mut self.data_uploaded, data.key)
         {
             self.data_shapes.upload(device, queue, &data.shapes);
-            self.data_uploaded = Some(data.key);
         }
         // The overlay is built every frame, but often does not change: a
         // live dot moving under still modulation lines changes only the

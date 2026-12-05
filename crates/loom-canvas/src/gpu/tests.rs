@@ -349,6 +349,23 @@ fn a_build_uploads_when_its_key_differs() {
 
 /// The grid's one instance comes from the style: its dots' colour, spacing,
 /// radius, and fade, so no number of style is left in the shader.
+/// The step grids' pictures upload once for each new build key: a frame
+/// with the same key uploads nothing and counts nothing.
+#[test]
+fn the_grids_upload_only_on_a_new_key() {
+    let uploads = || crate::stats::RenderCounts::this_thread().data_uploads;
+    let style = loom_style::DARK.fingerprint();
+    let first = BuildKey::new(1, 1, crate::Steps::default(), style);
+    let mut held = None;
+    let before = uploads();
+    assert!(take_data_upload(&mut held, first), "the first build uploads");
+    assert!(!take_data_upload(&mut held, first), "the same key uploads nothing");
+    assert_eq!(uploads() - before, 1);
+    let newer = BuildKey::new(1, 2, crate::Steps::default(), style);
+    assert!(take_data_upload(&mut held, newer), "new data uploads");
+    assert_eq!((uploads() - before, held), (2, Some(newer)));
+}
+
 #[test]
 fn the_grid_takes_its_dots_from_the_style() {
     let style = loom_style::DARK;

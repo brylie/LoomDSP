@@ -127,7 +127,7 @@ impl CanvasInput {
                     let mut geometry = DataGeometry::build(model.scene, views, steps, model.styled(), &cache.pictures);
                     geometry.key = key;
                     let geometry = Arc::new(geometry);
-                    built += geometry.shapes.len();
+                    built += geometry.built;
                     *kept = Some(geometry.clone());
                     geometry
                 }

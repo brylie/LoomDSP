@@ -13,7 +13,7 @@ use loom_style::Style;
 use loom_ui::paint::Shape;
 use loom_ui_core::{Color, Point, Rect, Size};
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 #[cfg(test)]
@@ -202,6 +202,9 @@ pub(crate) struct DataGeometry {
     pub key: BuildKey,
     /// The cells of every grid.
     pub shapes: Vec<Shape>,
+    /// The shapes of the pictures this build made new, not those it kept:
+    /// what the frame budget counts.
+    pub built: usize,
 }
 
 impl DataGeometry {
@@ -217,8 +220,9 @@ impl DataGeometry {
         let styled = style.into();
         let (style, style_key) = (styled.style(), styled.key());
         let mut kept = pictures.kept.borrow_mut();
-        let mut seen = Vec::new();
+        let mut seen = HashSet::new();
         let mut shapes = Vec::new();
+        let mut built = 0;
         // A tile at the header-and-jacks step draws no widget
         // (visual-system.md, Level of detail).
         let modules = scene
@@ -243,18 +247,20 @@ impl DataGeometry {
                     Some((old, picture)) if *old == key => picture.clone(),
                     _ => {
                         let picture: Arc<[Shape]> = grid_picture(view, data, rect, style).into();
+                        built += picture.len();
                         kept.insert((module.id, index), (key, picture.clone()));
                         picture
                     }
                 };
                 shapes.extend_from_slice(&picture);
-                seen.push((module.id, index));
+                seen.insert((module.id, index));
             }
         }
         kept.retain(|id, _| seen.contains(id));
         Self {
             key: BuildKey::default(),
             shapes,
+            built,
         }
     }
 }

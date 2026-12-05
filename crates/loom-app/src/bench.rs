@@ -290,6 +290,7 @@ fn since(a: RenderCounts, b: RenderCounts) -> RenderCounts {
         trace_builds: b.trace_builds - a.trace_builds,
         trace_uploads: b.trace_uploads - a.trace_uploads,
         data_builds: b.data_builds - a.data_builds,
+        data_uploads: b.data_uploads - a.data_uploads,
         text_uploads: b.text_uploads - a.text_uploads,
         glyph_rasters: b.glyph_rasters - a.glyph_rasters,
         glyph_skips: b.glyph_skips - a.glyph_skips,

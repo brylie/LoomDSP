@@ -223,13 +223,28 @@ fn a_picture_is_built_only_when_its_grid_changes() {
     let _ = state.frame(&model, size, &cache);
     assert_eq!(builds(), before.0);
     assert_eq!(controls(), before.1 + 1);
-    // New data on tile 2 builds its picture alone.
+    let _ = state.frame(&model, size, &cache);
+    let still = cache.built();
+    // New data on tile 2 builds its picture alone, and the frame budget
+    // counts its shapes, not the kept picture's.
     drop(model);
     views.set(2, 1, data(false));
     let model = CanvasModel::new(&scene, &none).values(&turned).data(&views);
     let _ = state.frame(&model, size, &cache);
     assert_eq!(builds(), before.0 + 1);
     assert_eq!(controls(), before.1 + 1);
+    let picture = grid_picture(
+        &grid(),
+        &data(false),
+        Rect::new(Point::new(0.0, 0.0), Size::new(1.0, 1.0)),
+        &DARK,
+    )
+    .len();
+    assert_eq!(
+        cache.built() - still,
+        u32::try_from(picture).unwrap(),
+        "one picture's shapes"
+    );
     // Too far out to draw a widget.
     state.camera.zoom = 0.3;
     let frame = state.frame(&model, size, &cache);
