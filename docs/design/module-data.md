@@ -666,7 +666,7 @@ Curves, patterns, chords, notes, and the clipboard:
 - [x] A change of drawn data is one undo step, named for its slot, and so is a whole gesture (`audio_data/tests/drawn.rs`).
 - [x] Pasting a module copies its curves, patterns, chords, and notes; pasting a buffer module in the same app copies its audio, also after a rate change and in a held part that is never saved (`audio_data/tests/clipboard.rs`, `audio_data/tests/rate.rs`).
 - [x] Stack copies share one curve, pattern, and clip, and a slot swap and swap back restores the first part's pattern (`loom-patch`, `hierarchy/tests/data.rs`).
-- [ ] One step-grid gesture is one undo step (`Ui` harness, with #287).
+- [x] One step-grid gesture is one undo step: a paint, a drag, an Alt-draw, and a double-click, also while the engine is busy (`loom-app`, `grid_edits/tests.rs`: `the_window_s_double_click_is_one_step` through the `Ui` harness, `a_drag_sends_once_per_frame`, `a_click_waits_for_room`).
 
 Recording:
 
