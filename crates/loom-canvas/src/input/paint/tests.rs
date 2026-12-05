@@ -1204,6 +1204,39 @@ fn box_point_over(scene: &Scene, text_box: Rect, want: impl Fn(Hit) -> bool) -> 
         .expect("a point of the box over that")
 }
 
+/// A point inside the box `text_box` over the header of tile 1, where the
+/// pointer alone would show the tile's title text, not the knob's: checked
+/// on a fresh canvas state with the pointer there and no focus, so a test
+/// ending there cannot pass through the knob's own text or the focus's.
+fn box_point_over_header(model: &CanvasModel<'_>, scene: &Scene, text_box: Rect) -> Point {
+    let top = scene.module(1).unwrap().bounds().y;
+    let steps = 12;
+    let point = (1..steps)
+        .flat_map(|i| (1..steps).map(move |j| (i, j)))
+        .map(|(i, j)| {
+            world(Point::new(
+                text_box.x + text_box.width * i as f32 / steps as f32,
+                text_box.y + text_box.height * j as f32 / steps as f32,
+            ))
+        })
+        .find(|&p| scene.hit(p, 8.0) == Hit::Module(1) && p.y < top + crate::scene::HEADER)
+        .expect("a point of the box over the header");
+    let fresh = still(
+        model,
+        Still {
+            pointer: Some(point),
+            hover_text: true,
+            ..Still::default()
+        },
+    );
+    assert_eq!(
+        model.hover_target(&fresh),
+        Some(HoverTarget::Title(1)),
+        "the pointer alone there shows the title's text"
+    );
+    point
+}
+
 /// Escape on text the pointer keeps over the tile's header hides it, and
 /// it stays hidden: the hover stayed on the knob, so the header's own
 /// text does not show 500 ms later.
@@ -1213,7 +1246,7 @@ fn escape_on_a_kept_box_shows_nothing_later() {
     let none = BTreeSet::new();
     let model = CanvasModel::new(&scene, &none);
     let (mut input, text_box) = knob_text_shown(&model, &scene);
-    let header = box_point_over(&scene, text_box, |hit| hit == Hit::Module(1));
+    let header = box_point_over_header(&model, &scene, text_box);
     let now = Instant::now();
     send_at(&model, &mut input, moved(), header, now);
     assert_eq!(input.hover_text_shown(), Some(HoverTarget::Control(1, 0)));
@@ -1245,7 +1278,8 @@ fn text_on_a_focused_knob_is_kept_on_the_way_to_it() {
     };
     let strip = world(Point::new(BOUNDS.x + knob.center_x(), strip_y));
     send(&model, &mut input, moved(), strip);
-    send(&model, &mut input, moved(), world(text_box.center()));
+    let header = box_point_over_header(&model, &scene, text_box);
+    send(&model, &mut input, moved(), header);
     assert_eq!(input.hover_text_shown(), Some(HoverTarget::Control(1, 0)));
 }
 

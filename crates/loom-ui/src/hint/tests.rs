@@ -674,7 +674,13 @@ impl App for Edit {
                 .key("item")
                 .focusable()
                 .access(Access::new(Role::MenuItem, "Item").action(Action::Click));
-            let menu = Element::row([item])
+            // A button inside the menu that is no menu item, as a search
+            // field in a menu would be.
+            let inner = Element::text("find", STYLE)
+                .key("find")
+                .focusable()
+                .access(Access::new(Role::Button, "Find").action(Action::Click));
+            let menu = Element::row([item, inner])
                 .key("menu")
                 .takes_first([Key::Escape])
                 .access(Access::new(Role::Menu, "Menu"));
@@ -799,13 +805,16 @@ fn escape_on_a_fields_own_text_cancels_and_hides_it() {
 }
 
 /// A menu that takes Escape first closes at once, even while the
-/// pointer's hover text shows on another element.
+/// pointer's hover text shows on another element: from its item, and from
+/// an element inside it that is no menu item.
 #[test]
 fn a_menu_closes_on_the_first_escape() {
-    let mut harness = edit_harness();
-    harness.send(EditMsg::Focus(UiId::panel("bar").with("menu").with("item")));
-    edit_step(&mut harness, at(100.0, ROW, PointerEvent::Moved));
-    assert_eq!(edit_showing(&harness).as_deref(), Some("bar/b"));
-    edit_step(&mut harness, key(Key::Escape, false));
-    assert_eq!(escaped(&harness), ["bar/menu"]);
+    for inside in ["item", "find"] {
+        let mut harness = edit_harness();
+        harness.send(EditMsg::Focus(UiId::panel("bar").with("menu").with(inside)));
+        edit_step(&mut harness, at(100.0, ROW, PointerEvent::Moved));
+        assert_eq!(edit_showing(&harness).as_deref(), Some("bar/b"), "{inside}");
+        edit_step(&mut harness, key(Key::Escape, false));
+        assert_eq!(escaped(&harness), ["bar/menu"], "{inside}");
+    }
 }

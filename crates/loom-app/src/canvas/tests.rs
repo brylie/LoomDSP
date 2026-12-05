@@ -544,3 +544,78 @@ fn escape_hides_canvas_hover_text_while_a_field_has_the_keys() {
     let draft = ui.app().session.value_draft.as_ref().expect("the draft stays");
     assert_eq!(draft.draft.text, "12");
 }
+
+/// Text shown for the focus on a canvas control goes when the keys leave
+/// the canvas, by Ctrl+Tab to the column or to the Panel pane, or by a
+/// click on a toolbar button: the canvas then hears no Escape, so text it
+/// kept would stay with no way to dismiss it (WCAG 2.2, SC 1.4.13).
+#[test]
+fn focus_text_goes_when_the_keys_leave_the_canvas() {
+    use loom_ui_core::{Key, Modifiers};
+    type Way = (&'static str, bool, fn(&mut Ui));
+    let ways: [Way; 3] = [
+        ("Ctrl+Tab to the column", false, |ui| {
+            let _ = ui.tap(Key::Tab, Modifiers::CONTROL);
+        }),
+        ("Ctrl+Tab to the pane", true, |ui| {
+            let _ = ui.tap(Key::Tab, Modifiers::CONTROL);
+        }),
+        ("a click on the Panel button", false, |ui| {
+            let at = ui.field(&crate::pane::button_id());
+            let _ = ui.move_to(at);
+            let _ = ui.press();
+            let _ = ui.release();
+        }),
+    ];
+    for (name, pane, leave) in ways {
+        let mut ui = if pane {
+            crate::pane::tests::open()
+        } else {
+            crate::pane::tests::window()
+        };
+        ui.send(Message::Canvas(CanvasEvent::Select(vec![2])));
+        let _ = ui.redraw();
+        if pane {
+            // From the Panel button, where opening the pane left the focus,
+            // to the canvas.
+            let _ = ui.tap(Key::Tab, Modifiers::CONTROL);
+        }
+        let node = ui
+            .app()
+            .session
+            .controller
+            .graph()
+            .node(loom_core::ModuleId(2))
+            .unwrap();
+        let widget = node
+            .descriptor
+            .panel
+            .widgets
+            .iter()
+            .position(|w| w.binds("cutoff"))
+            .unwrap();
+        focus_control(&mut ui, 2, widget);
+        // The pointer rests off every part with hover text.
+        let canvas = ui.canvas().bounds;
+        let _ = ui.move_to(loom_ui_core::Point::new(canvas.x + 8.0, canvas.y + 8.0));
+        let _ = ui.wake_after(loom_canvas::HOVER_DELAY + std::time::Duration::from_millis(10));
+        assert_eq!(
+            canvas_input(&ui, CanvasInput::hover_text_shown),
+            Some(loom_canvas::HoverTarget::Control(2, widget)),
+            "{name}: the focus's text shows"
+        );
+        assert!(
+            ui.app().view_has_keys(super::View::Canvas),
+            "{name}: the canvas has the keys"
+        );
+        leave(&mut ui);
+        let _ = ui.redraw();
+        assert!(!ui.app().view_has_keys(super::View::Canvas), "{name}: the keys left");
+        let _ = ui.wake_after(loom_canvas::HOVER_DELAY + std::time::Duration::from_millis(10));
+        assert_eq!(
+            canvas_input(&ui, CanvasInput::hover_text_shown),
+            None,
+            "{name}: the text went"
+        );
+    }
+}

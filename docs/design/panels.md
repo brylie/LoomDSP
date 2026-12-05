@@ -954,7 +954,7 @@ A user zooms in on Clock Divide. The knob says "Division", not `n`. They rest th
 - [x] Resting the pointer on a port or control for 500 ms shows its label, description, and (when it differs) name. Leaving both the part and its text hides it at once.
 - [x] Resting on a port's label shows the port's hover text. Resting on empty tile space shows none.
 - [x] No hover text shows during a cable, knob, or tile drag.
-- [x] A control focused with Tab shows its hover text after the delay.
+- [x] A control focused with Tab shows its hover text after the delay, and it goes when the keys leave the canvas, by Ctrl+Tab or a click elsewhere (`focus_text_goes_when_the_keys_leave_the_canvas`).
 - [x] Hover text stays inside the canvas for a port at each edge of the window.
 - [x] With hover text shown and nothing changing, hover text asks for no frames (`HoverTimer` tests).
 - [x] Hover text stays while the pointer moves onto its box or the strip to it, even over another part, and hides when the pointer leaves both; a port of another tile switches to that port's text; a moved target keeps nothing. Its hover, ring, and cursor stay on its own part; a press on the box reaches the part under it; the wheel there hides it; leaving the canvas hides it; a Tab press wins (`moving_onto_hover_text_keeps_it_and_leaving_both_hides_it`, `moving_onto_another_target_switches_to_its_text`, `a_target_that_moved_since_painting_keeps_no_text`, `text_on_a_focused_knob_is_kept_on_the_way_to_it`, `a_press_on_the_box_reaches_the_part_under_it`, `the_wheel_on_the_box_hides_the_text`, `leaving_the_canvas_over_a_jacks_hidden_part_hides_its_text`, `a_tab_press_wins_over_text_the_pointer_keeps`, and the `HoverTimer` tests).

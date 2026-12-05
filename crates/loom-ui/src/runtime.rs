@@ -1314,17 +1314,17 @@ impl<A: App> Runtime<A> {
     }
 
     /// Escape on hover text, before the keys an element around the focus
-    /// takes first (section 6, rule 6, step 2b; section 5, rule 11):
-    /// - Text shown for the pointer, a panel's or a custom element's, hides,
-    ///   and the Escape does nothing else.
-    /// - The focused element's own text, shown for the pointer or the
-    ///   focus, where an element around it takes Escape first, hides too,
-    ///   and the Escape goes on to that element, so a field's cancel never
-    ///   takes two presses.
-    /// - Other text shown for the focus is left to the activation step, as
-    ///   is every Escape while a Space is held or the focus is in a menu
-    ///   or on a custom element whose popup Escape closes, where Escape
-    ///   closes it at once and its items' text with it.
+    /// takes first (section 6, rule 6, step 2b; section 5, rule 11). The
+    /// cases, in the order they are tried:
+    ///
+    /// | Condition | What the Escape does |
+    /// |---|---|
+    /// | A Space is held on a button (`live_arm`) | Nothing here: activation cancels the Space and hides the text |
+    /// | The focus is in a menu (`in_menu`), its takes-first owner is one, or a custom element's popup holds the keys (`closes_on_escape`) | Nothing here: the menu or popup closes at once, its items' text with it |
+    /// | The shown text is the focused element's (`own`), and an element around it takes Escape first | Hides the text and every custom element's pointer text, and goes on to that element: one press cancels and hides |
+    /// | The shown text is for the pointer: not `own`, or `own` with no `focus.ring`, or `hovered` with the pointer moved last (`pointer_last`) | Hides it and is taken |
+    /// | No runtime text hid, and a custom element hides pointer text of its own (`dismiss_hint`) | Taken |
+    /// | Otherwise, focus text included | Nothing here: activation hides focus text, or the key goes on |
     ///
     /// Returns whether the key was taken, and whether anything that shows
     /// changed.
