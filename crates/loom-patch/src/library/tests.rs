@@ -1299,7 +1299,7 @@ fn refresh_cuts_an_item_once() {
         linked.subpatches.insert("voice".to_string(), stored);
         linked
     };
-    let cut = "Test Sequence \"pattern\": 1 step was left out";
+    let cut = "Test Sequence \"Steps\": 1 step was left out";
     let told = |linked: &mut Patch| -> Vec<String> {
         let notes = linked.refresh_linked(&library, &registry);
         let told =
@@ -1334,13 +1334,13 @@ fn refresh_says_once_that_data_became_the_default() {
         (
             "\"pattern\": Pattern(lanes: [Steps(on: [3])])",
             "\"pattern\": Pattern(lanes: [Steps(on: [17])])",
-            "Test Sequence \"pattern\": 1 step was left out",
+            "Test Sequence \"Steps\": 1 step was left out",
         ),
         // The stored copy has the same, as when an earlier build saved it.
         (
             "\"pattern\": Pattern(lanes: [Steps(on: [17])])",
             "\"pattern\": Pattern(lanes: [Steps(on: [17])])",
-            "Test Sequence \"pattern\": 1 step was left out",
+            "Test Sequence \"Steps\": 1 step was left out",
         ),
         (
             "\"shape\": Curve(points: [(0.0, 1.0, 0.0), (1.0, 1.0, 0.0)])",

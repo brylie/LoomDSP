@@ -532,7 +532,7 @@ fn drawn_data_is_copied() {
     paste(&mut other, long);
     assert_eq!(
         other.alerts.status(),
-        "Pasted Test Sequence. Test Sequence \"pattern\": 1 step was left out"
+        "Pasted Test Sequence. Test Sequence \"Steps\": 1 step was left out"
     );
 }
 
@@ -550,8 +550,8 @@ fn every_cut_is_said() {
     );
     assert_eq!(
         app.alerts.status(),
-        "Pasted 5 modules. Bass 1 \"pattern\": 1 step was left out; Bass 2 \"pattern\": 1 step was left out; \
-         Bass 3 \"pattern\": 1 step was left out; and 2 more"
+        "Pasted 5 modules. Bass 1 \"Steps\": 1 step was left out; Bass 2 \"Steps\": 1 step was left out; \
+         Bass 3 \"Steps\": 1 step was left out; and 2 more"
     );
 
     let dir = TempDir::new("every-cut");
@@ -566,7 +566,7 @@ fn every_cut_is_said() {
     let mut app = app_with_library(host, &dir);
     let library = crate::browser::library_items(&dir);
     let item = library.iter().find(|item| item.name == "Item").unwrap();
-    let cut = "Test Sequence \"pattern\": 1 step was left out";
+    let cut = "Test Sequence \"Steps\": 1 step was left out";
     app.insert_library_item(item, false, Point::new(0.0, 0.0).into());
     assert_eq!(app.alerts.status(), format!("Inserted Item. {cut}"));
     app.swap_slot(9, crate::slots::SwapTarget::Library("Item.ron".to_string()));

@@ -200,7 +200,7 @@ fn a_short_lane_takes_little_memory() {
 #[test]
 fn data_is_cut_to_its_slot_with_a_message() {
     let entries = "\"pattern\": Pattern(lanes: [Steps(on: [0, 15, 16, 17, 70], accent: [70])])";
-    assert_eq!(messages(entries), [&*lost("pattern", "3 steps were left out")]);
+    assert_eq!(messages(entries), [&*lost("Steps", "3 steps were left out")]);
     let text = written(entries);
     assert!(text.contains("Steps(on: [0, 15]),"), "{text}");
     for (entries, message) in [
@@ -214,15 +214,15 @@ fn data_is_cut_to_its_slot_with_a_message() {
         ),
         (
             "\"pattern\": Pattern(lanes: [Steps(values: [1.5], repeat: {0: 900, 1: -1}, chance: {-1: 0.5})])",
-            &*lost("pattern", "1 step was left out, 3 values were limited"),
+            &*lost("Steps", "1 step was left out, 3 values were limited"),
         ),
         (
             "\"pattern\": Pattern(lanes: [Steps(), Steps(), Steps(), Chords(chords: {0: Chord(root: Degree(0), shape: \"major\", inversion: 300)})])",
-            &*lost("pattern", "2 values were limited"),
+            &*lost("Steps", "2 values were limited"),
         ),
         (
             "\"scale\": Pattern(lanes: [Steps(on: [0], accent: [0]), Steps(on: [1]), Steps()])",
-            &*lost("scale", "1 lane was left out, 1 step was changed"),
+            &*lost("Scale notes", "1 lane was left out, 1 step was changed"),
         ),
     ] {
         assert_eq!(messages(entries), [message], "{entries}");
@@ -372,7 +372,7 @@ fn data_of_another_kind_than_its_slot_is_kept() {
         }
         assert_eq!(patch.modules[0], sequence(&entries).modules[0]);
         assert_eq!(pattern(&entries), Pattern::empty());
-        let told = "Test Sequence \"pattern\": this version cannot show it, and drawing here replaces it";
+        let told = "Test Sequence \"Steps\": this version cannot show it, and drawing here replaces it";
         assert_eq!(messages(&entries), [told]);
     }
     // Where there is no slot for it, nothing replaces it.
@@ -387,7 +387,7 @@ fn data_of_another_kind_than_its_slot_is_kept() {
 #[test]
 fn data_that_cannot_be_shown_is_told() {
     let lane = "\"pattern\": Pattern(lanes: [Colours(list: [1])])";
-    let told = "Test Sequence \"pattern\": this version cannot show it, and drawing here replaces it";
+    let told = "Test Sequence \"Steps\": this version cannot show it, and drawing here replaces it";
     assert_eq!(messages(lane), [told]);
     let mut patch = Patch::from_ron(
         "Patch(version: 1, modules: [(id: 4, kind: \"test.data@1\", data: {\"audio\": Buffer(file: \"a.audio/a.flac\", loops: 2)})])",
@@ -414,8 +414,8 @@ fn many_issues_are_one_message() {
     let told = warnings.iter().find(|w| matches!(w, LoadWarning::Data { .. })).unwrap();
     assert_eq!(
         told.to_string(),
-        "Bass 2 \"pattern\": 1 step was left out; Bass 3 \"pattern\": 1 step was left out; \
-         Bass 4 \"pattern\": 1 step was left out; and 2 more. Saving the patch loses what did not fit."
+        "Bass 2 \"Steps\": 1 step was left out; Bass 3 \"Steps\": 1 step was left out; \
+         Bass 4 \"Steps\": 1 step was left out; and 2 more. Saving the patch loses what did not fit."
     );
 }
 
@@ -428,13 +428,13 @@ fn unknown_chords_stay() {
     assert!(written(&entries).contains(chord));
     assert_eq!(
         messages(&entries),
-        ["Test Sequence \"pattern\": 1 chord is not known to this version and makes no sound"]
+        ["Test Sequence \"Steps\": 1 chord is not known to this version and makes no sound"]
     );
     // Also when the same pattern is cut.
     assert_eq!(
         messages(&entries.replacen("Steps()", "Steps(on: [16])", 1)),
-        ["Test Sequence \"pattern\": 1 step was left out; \
-          Test Sequence \"pattern\": 1 chord is not known to this version and makes no sound. \
+        ["Test Sequence \"Steps\": 1 step was left out; \
+          Test Sequence \"Steps\": 1 chord is not known to this version and makes no sound. \
           Saving the patch loses what did not fit."]
     );
     let known = "Chord(root: Name(\"Cb\"), shape: \"scale7\")";
@@ -511,8 +511,8 @@ fn held_parts_and_sub_patches_are_cut_too() {
     let prepared = patch.prepare(registry(), loom_core::EngineConfig::default(), None);
     let prepared = prepared.unwrap();
     let said: Vec<String> = prepared.notes.iter().map(ToString::to_string).collect();
-    let message = "Test Sequence \"pattern\": 1 step was left out; \
-                   Test Sequence \"pattern\" in sub-patch \"Voice\": 1 step was left out. \
+    let message = "Test Sequence \"Steps\": 1 step was left out; \
+                   Test Sequence \"Steps\" in sub-patch \"Voice\": 1 step was left out. \
                    Saving the patch loses what did not fit.";
     assert!(said.iter().any(|note| note == message), "{said:?}");
     let layout = |_| Default::default();

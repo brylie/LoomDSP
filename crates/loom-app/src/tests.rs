@@ -77,7 +77,7 @@ fn a_staged_paste_says_what_was_left_out() {
             "PatchModule(id: 1, kind: \"test.sequence@1\", \
              data: {\"pattern\": Pattern(lanes: [Steps(on: [0, 17])])})"
         ),
-        "Pasted 9 modules. Test Sequence \"pattern\": 1 step was left out"
+        "Pasted 9 modules. Test Sequence \"Steps\": 1 step was left out"
     );
     assert_eq!(
         paste("PatchModule(id: 1, kind: \"test.data@1\", data: {\"audio\": Buffer(file: \"Song.audio/a.flac\")})"),

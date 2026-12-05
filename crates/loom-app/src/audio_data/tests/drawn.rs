@@ -77,7 +77,7 @@ fn a_change_is_one_step() {
         app.set_module_data(module, slot("pattern"), gate(step)).unwrap();
     }
     app.end_gesture();
-    assert_eq!(undo_name(&app).unwrap(), "change Test Sequence pattern");
+    assert_eq!(undo_name(&app).unwrap(), "change Test Sequence Steps");
     app.undo();
     assert_eq!(value(&app, module, "pattern"), SlotData::Empty);
     assert_eq!(value(&app, module, "curve"), level(0.5));
@@ -94,10 +94,13 @@ fn a_change_is_one_step() {
 #[test]
 fn a_change_of_chords_or_notes_is_one_step() {
     let (mut app, module) = app_with_sequence();
-    for (name, first, second) in [("pattern", chord(0), chord(1)), ("clip", clip(0.0), clip(1.0))] {
+    for (name, label, first, second) in [
+        ("pattern", "Steps", chord(0), chord(1)),
+        ("clip", "clip", clip(0.0), clip(1.0)),
+    ] {
         app.set_module_data(module, slot(name), first.clone()).unwrap();
         app.set_module_data(module, slot(name), second.clone()).unwrap();
-        assert_eq!(undo_name(&app).unwrap(), format!("change Test Sequence {name}"));
+        assert_eq!(undo_name(&app).unwrap(), format!("change Test Sequence {label}"));
         app.undo();
         assert_eq!(value(&app, module, name), first);
         app.undo();
