@@ -331,11 +331,12 @@ fn focus_on_a_cell_puts_the_keys_inside_on_it() {
 }
 
 /// A grab and a let-go are announced, once each, as numbered polite
-/// messages: a reader says no change of description. A grab's steps, and a
-/// move to another cell, say nothing.
+/// messages: a reader says no change of description. A grab says the grab
+/// hint whole, so the line keeps it. A grab's steps, and a move to another
+/// cell, say nothing, and the move gives the line back to the cell's hint.
 #[test]
 fn a_grab_and_a_let_go_are_announced() {
-    use crate::canvas::access::{GRAB_SAID, LET_GO_SAID};
+    use crate::canvas::access::{LET_GO_SAID, grab_words};
     let mut ui = sequence(filled());
     let mut listener = Listener::starts(&mut ui);
     ui.a11y_action(&cell(VALUE, 5), Action::Focus);
@@ -345,18 +346,24 @@ fn a_grab_and_a_let_go_are_announced() {
         let _ = ui.key_up(key);
     };
     tap(&mut ui, Key::Enter);
-    assert_eq!(listener.hears(&mut ui), [GRAB_SAID]);
-    assert_eq!(ui.app().alerts.status(), GRAB_SAID, "the line shows what is said");
+    assert_eq!(listener.hears(&mut ui), [grab_words()]);
+    assert_eq!(ui.app().alerts.status(), grab_words(), "the line shows what is said");
     tap(&mut ui, Key::Up);
     assert_eq!(listener.hears(&mut ui), Vec::<String>::new(), "a step says nothing");
     tap(&mut ui, Key::Enter);
     assert_eq!(listener.hears(&mut ui), [LET_GO_SAID]);
     tap(&mut ui, Key::Enter);
-    assert_eq!(listener.hears(&mut ui), [GRAB_SAID], "a second grab is heard again");
+    assert_eq!(listener.hears(&mut ui), [grab_words()], "a second grab is heard again");
     tap(&mut ui, Key::Escape);
     assert_eq!(listener.hears(&mut ui), [LET_GO_SAID], "Escape lets go too");
+    assert_eq!(ui.app().alerts.status(), LET_GO_SAID);
     tap(&mut ui, Key::Left);
     assert_eq!(listener.hears(&mut ui), Vec::<String>::new(), "a move says nothing");
+    assert_eq!(
+        ui.app().alerts.status(),
+        "Enter to change. Delete resets.",
+        "the next cell's hint, the same words as before"
+    );
     let said = ui
         .a11y_tree()
         .node_by_id(&cell(VALUE, 4))

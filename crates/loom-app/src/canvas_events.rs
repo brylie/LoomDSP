@@ -101,8 +101,13 @@ impl App {
                 // A grab and its let-go on the same cell are spoken, since a
                 // reader says no change of description (ui-layer.md,
                 // section 7, rule 33; WCAG 2.2, SC 4.1.3).
-                if let Some(said) = crate::canvas::access::grab_said(self.a11y.cell, cell) {
-                    self.alerts.announce(said);
+                // The canvas reports a cell only when it or its grab
+                // changed. A move of the keys that says nothing gives the
+                // line back to the keys' hint, also when its words are the
+                // same as before "Let go.".
+                match crate::canvas::access::grab_said(self.a11y.cell, cell) {
+                    Some(said) => self.alerts.announce(said),
+                    None => self.alerts.uncover_hint(),
                 }
                 self.a11y.cell = cell;
             }

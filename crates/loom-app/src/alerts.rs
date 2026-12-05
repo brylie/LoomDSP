@@ -322,6 +322,15 @@ impl Alerts {
         self.severity = Severity::Normal;
     }
 
+    /// Gives the line back to the expose or keys' hint, also when its words
+    /// are the same as when a spoken result covered it: a move to another
+    /// cell of a step grid shows that cell's hint again after "Let go."
+    /// (panel-widgets.md, Step grid, Screen reader). A warning still keeps
+    /// the line.
+    pub(crate) fn uncover_hint(&mut self) {
+        self.hint_covered = false;
+    }
+
     /// Replaces the status line with info that a screen reader speaks, also
     /// when it is the same text again: progress and the result of work the
     /// player waits for (WCAG 2.2, SC 4.1.3).

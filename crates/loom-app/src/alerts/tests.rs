@@ -280,6 +280,22 @@ fn a_result_takes_the_place_of_progress() {
     assert_eq!(alerts.kept()[0].text, "disk full");
 }
 
+/// A move to another step grid cell gives the line back to the keys' hint,
+/// also when its words are the same as before the result that covered it.
+#[test]
+fn uncover_gives_the_line_back_to_a_hint_of_the_same_words() {
+    let mut alerts = Alerts::default();
+    alerts.set_expose_hint(Some("Enter to change. Delete resets.".into()));
+    alerts.announce("Let go.");
+    alerts.set_expose_hint(Some("Enter to change. Delete resets.".into()));
+    assert_eq!(alerts.status(), "Let go.");
+    // The next update: a move to another cell with the same hint.
+    alerts.uncover_hint();
+    alerts.set_expose_hint(Some("Enter to change. Delete resets.".into()));
+    assert_eq!(alerts.status(), "Enter to change. Delete resets.");
+    assert_eq!(alerts.spoken(), None, "a hint is not spoken");
+}
+
 /// A result spoken in the update that also gives the expose hint new words
 /// keeps the line, and is spoken. The hint shows again with new words in a
 /// later update (panels.md, Expose by drag, How a player finds it).

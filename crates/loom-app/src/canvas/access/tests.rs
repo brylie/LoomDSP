@@ -96,8 +96,13 @@ fn a_one_lane_grid_says_its_lane_first() {
 fn a_grab_is_said_and_a_let_go_only_on_its_cell() {
     use loom_canvas::FocusedCell;
     let at = |step, grab| Some(FocusedCell { lane: 0, step, grab });
-    assert_eq!(grab_said(at(3, false), at(3, true)), Some(GRAB_SAID));
-    assert_eq!(grab_said(at(3, true), at(3, false)), Some(LET_GO_SAID));
+    assert_eq!(grab_said(at(3, false), at(3, true)), Some(grab_words()));
+    assert_eq!(
+        grab_words(),
+        format!("Grabbed. {}", loom_canvas::GRAB_HINT),
+        "every word of the grab hint"
+    );
+    assert_eq!(grab_said(at(3, true), at(3, false)).as_deref(), Some(LET_GO_SAID));
     assert_eq!(grab_said(at(3, true), at(1, false)), None, "a shorter lane");
     assert_eq!(grab_said(at(3, false), at(4, false)), None, "a move");
     assert_eq!(grab_said(at(3, true), None), None, "Tab leaves");
