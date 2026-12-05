@@ -252,6 +252,10 @@ pub struct States {
     pub current: bool,
     /// Its text was refused (`aria-invalid`). Its description says why.
     pub invalid: bool,
+    /// It shows a value that cannot be changed here (`aria-readonly`), as a
+    /// read-only text input: a step grid's chord cell. A read-only element
+    /// needs no action to be operable (rule 2).
+    pub read_only: bool,
 }
 
 /// What an element is to a screen reader.
@@ -622,6 +626,7 @@ impl Access {
             && self.actions.is_empty()
             && !focusable
             && !self.is_disabled()
+            && !self.states.read_only
         {
             Some(Problem::NotOperable)
         } else {
@@ -687,6 +692,9 @@ impl Access {
         }
         if self.states.modal {
             node.set_modal();
+        }
+        if self.states.read_only {
+            node.set_read_only();
         }
         if self.states.current {
             node.set_aria_current(accesskit::AriaCurrent::Page);

@@ -5,6 +5,7 @@
 
 use crate::Message;
 use crate::ui_test::Ui;
+use crate::ui_test::announced::Listener;
 use accesskit::{Action, Role, Toggled};
 use loom_canvas::CanvasEvent;
 use loom_core::{Chord, ChordRoot, ChordShape, ModuleId, NoteName, Pattern, SlotData, Step};
@@ -147,7 +148,7 @@ fn a_step_grid_is_a_group_of_lanes_and_cells() {
     assert!(both.offers(Action::Click) && both.offers(Action::Increment));
 
     let chord = tree.node_by_id(&cell(CHORD, 1));
-    assert_eq!(chord.role(), Role::Label);
+    assert_eq!(chord.role(), Role::TextInput, "read-only, so its name is its own");
     assert_eq!(chord.name(), Some("Chord, step 2 of 16"));
     assert_eq!(chord.value(), Some("B flat major"), "spoken, not written as Bb");
     assert!(chord.offers(Action::Focus), "it can hold the focus");
@@ -157,6 +158,20 @@ fn a_step_grid_is_a_group_of_lanes_and_cells() {
     );
     assert_eq!(tree.node_by_id(&cell(CHORD, 0)).value(), Some("no chord"));
     assert!(tree.node_by_id(&cell(GATE, 0)).offers(Action::ShowContextMenu));
+}
+
+/// A screen reader speaks a chord cell's own name, its lane and its step,
+/// and reads its chord as its value: the adapter takes a label's name from
+/// its value, so a label would say only "B flat major".
+#[test]
+fn a_chord_cell_is_spoken_with_its_lane_and_step() {
+    let mut ui = sequence(filled());
+    let listener = Listener::starts(&mut ui);
+    assert_eq!(
+        listener.name_of_value("B flat major").as_deref(),
+        Some("Chord, step 2 of 16")
+    );
+    assert!(listener.is_read_only("B flat major"));
 }
 
 /// A grid of one lane is one group, named by its caption, its lane's name:

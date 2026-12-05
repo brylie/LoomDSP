@@ -776,8 +776,8 @@ impl GridNodes<'_> {
     /// One cell's node, named with its lane and its place: a gate cell is
     /// a switch, a value cell a slider from 0 to 1 in steps of 1%, a cell
     /// of both lanes a slider that says its gate first and flips it on a
-    /// Click, and a chord cell a label that says its chord. A grabbed cell
-    /// says so, with the keys that change it.
+    /// Click, and a chord cell a read-only text input whose value is its
+    /// chord. A grabbed cell says so, with the keys that change it.
     fn cell_access(&self, lane: usize, step: usize, drawn: usize, grab: bool) -> Access {
         let lane_view = &self.view.lanes[lane];
         let name = format!("{}, step {} of {drawn}", lane_view.label, step + 1);
@@ -819,7 +819,15 @@ impl GridNodes<'_> {
                     .get(lane)
                     .and_then(|chords| chords.get(step)?.clone())
                     .unwrap_or_else(|| "no chord".to_owned());
-                Access::new(Role::Label, name).value(Value::Text(words))
+                // A read-only text input, not a label: every adapter reads a
+                // label's value as its name, which would lose the lane and
+                // the step.
+                Access::new(Role::TextInput, name)
+                    .value(Value::Text(words))
+                    .states(States {
+                        read_only: true,
+                        ..States::default()
+                    })
             }
         }
     }
