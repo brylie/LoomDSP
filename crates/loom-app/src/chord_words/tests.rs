@@ -45,8 +45,9 @@ fn a_degree_or_a_scale_shape_is_a_list() {
     );
 }
 
-/// The inversion and the spread come after the shape, and a spread of
-/// none says nothing.
+/// The inversion and the spread come after the shape, and an inversion
+/// or a spread of none says nothing: root position is the chord as its
+/// shape gives it.
 #[test]
 fn the_voicing_comes_last() {
     let mut voiced = chord(named("A"), ChordShape::Minor);
@@ -55,9 +56,9 @@ fn the_voicing_comes_last() {
     assert_eq!(chord_words(&voiced), "A minor, first inversion, spread 2 octaves");
     voiced.inversion = Some(0);
     voiced.octave_spread = Some(1);
-    assert_eq!(chord_words(&voiced), "A minor, root position, spread 1 octave");
+    assert_eq!(chord_words(&voiced), "A minor, spread 1 octave");
     voiced.octave_spread = Some(0);
-    assert_eq!(chord_words(&voiced), "A minor, root position");
+    assert_eq!(chord_words(&voiced), "A minor");
 }
 
 /// A name this build does not know says so, as the chord is silent.

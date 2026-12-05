@@ -24,7 +24,9 @@ pub(crate) fn chord_words(chord: &Chord) -> String {
     } else {
         format!("{root}, {shape}")
     };
-    if let Some(inversion) = chord.inversion {
+    // Root position is the chord as its shape gives it, so an inversion of
+    // 0 says nothing, as a spread of 0 does: "C major" stays "C major".
+    if let Some(inversion) = chord.inversion.filter(|&inversion| inversion > 0) {
         words.push_str(", ");
         words.push_str(inversion_words(inversion).as_ref());
     }
@@ -60,10 +62,9 @@ fn shape_words(shape: ChordShape) -> Option<&'static str> {
 }
 
 /// An inversion's words, as music theory names them: how many of the
-/// lowest notes moved up an octave.
+/// lowest notes moved up an octave. Never 0, which says nothing.
 fn inversion_words(inversion: u8) -> std::borrow::Cow<'static, str> {
     match inversion {
-        0 => "root position".into(),
         1 => "first inversion".into(),
         2 => "second inversion".into(),
         3 => "third inversion".into(),
