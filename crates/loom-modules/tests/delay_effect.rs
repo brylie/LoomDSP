@@ -205,17 +205,21 @@ fn a_tail_falls_as_feedback_predicts() {
     let (time, feedback) = (0.5_f64, 0.7_f64);
     // Repeats until the level is 60 dB down, each `time` apart.
     let predicted = time * (0.001_f64.ln() / feedback.ln()).ceil();
-    let burst = || {
-        Signal::from_fn(|frame| {
+    // A burst of 10 ms. Analog's loop low-pass sits at its 1.5 kHz hold at
+    // this time, so its burst is at about 300 Hz, well under the cutoff,
+    // where the loop's loss is small; the others' at 1.53 kHz.
+    let burst = |step: f32| {
+        Signal::from_fn(move |frame| {
             if frame < 480 {
-                0.4 * (frame as f32 * 0.2).sin()
+                0.4 * (frame as f32 * step).sin()
             } else {
                 0.0
             }
         })
     };
     for mode in MODES {
-        let render = both(plain(predicted + 2.0), burst(), burst())
+        let step = if mode as u32 == 3 { 0.04 } else { 0.2 };
+        let render = both(plain(predicted + 2.0), burst(step), burst(step))
             .param("mode", mode)
             .param("time", time as f32)
             .param("feedback", 70.0)
@@ -237,12 +241,10 @@ fn a_tail_falls_as_feedback_predicts() {
         };
         let share = from(3) / from(1);
         let wanted = 0.7_f32.powi(4);
-        // Analog's loop low-pass sits at 1.5 kHz at this time, at the
-        // burst's 1.53 kHz, so each pass about halves its power: about 0.26
-        // of the prediction after two passes.
+        // Analog's filters and roughness take a little at 300 Hz.
         let least = match mode as u32 {
             1 => 0.65,
-            3 => 0.2,
+            3 => 0.85,
             _ => 0.95,
         };
         assert!(

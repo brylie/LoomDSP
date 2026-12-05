@@ -61,37 +61,94 @@ fn displays_after(changes: &[(usize, f32)], tempo: f64, frames: usize) -> [f32; 
     values
 }
 
-/// Tape at 100% wobble: from the first frame after a reset, the wobble's
-/// amount stays within rule 20's depth for the time, so the read is never
-/// closer than 2 samples and never past the buffer, at 1 ms, 3 ms, and 8 s.
+/// Tape and Analog at 100% wobble, with 1 and 4 taps: from the first frame
+/// after a reset, the wobble's amount stays within rule 20's depth for the
+/// first tap's time, `T / N` (rule 26), so the first tap never reads closer
+/// than 2 samples and the last never past the buffer, at 1 ms, 3 ms, and
+/// 8 s.
 #[test]
-fn tapes_read_stays_inside_its_floor_and_the_buffer() {
+fn a_wobbled_read_stays_inside_its_floor_and_the_buffer() {
     let rate = f64::from(RATE);
     let most = (MOST_SECONDS + HEADROOM_SECONDS) * rate;
-    for seconds in [0.001_f32, 0.003, 8.0] {
+    for (mode, taps, seconds) in [TAPE, ANALOG]
+        .into_iter()
+        .flat_map(|mode| [1.0_f32, 4.0].map(|taps| (mode, taps)))
+        .flat_map(|(mode, taps)| [0.001_f32, 0.003, 8.0].map(|seconds| (mode, taps, seconds)))
+    {
         let mut delay = delay_with(
-            &[(Delay::MODE, 1.0), (Delay::WOBBLE, 100.0), (Delay::TIME, seconds)],
+            &[
+                (Delay::MODE, mode as f32),
+                (Delay::WOBBLE, 100.0),
+                (Delay::TIME, seconds),
+                (Delay::TAPS, taps),
+            ],
             64,
         );
-        let depth = (f64::from(seconds) / WOBBLE_FULL_SECONDS).min(1.0);
+        let depth = (f64::from(seconds) / f64::from(taps) / WOBBLE_FULL_SECONDS).min(1.0);
+        let case = format!("mode {mode}, {taps} taps, {seconds} s");
         // Frame by frame at first, then in blocks, past the 250 ms glide.
         for step in 0..(480 + 400) {
             run(&mut delay, 120.0, if step < 480 { 1 } else { 64 });
             let amount = f64::from(delay.wobble_amount.current());
             assert!(
                 amount <= depth + 1e-6,
-                "{seconds} s, step {step}: amount {amount}, depth {depth}"
+                "{case}, step {step}: amount {amount}, depth {depth}"
             );
             let reach = amount * echo::WOBBLE_MOST * rate;
-            let head = delay.sides[0].heads.delay();
+            let heads = delay.sides[0].heads.moving_to();
+            let first = heads.used()[0];
             assert!(
-                head - reach >= 2.0,
-                "{seconds} s, step {step}: read {} samples back",
-                head - reach
+                first - reach >= 2.0,
+                "{case}, step {step}: read {} samples back",
+                first - reach
             );
-            assert!(head + reach <= most, "{seconds} s, step {step}: read past the buffer");
+            assert!(
+                heads.last() + reach <= most,
+                "{case}, step {step}: read past the buffer"
+            );
         }
     }
+}
+
+/// Tape moves the read by the wow and the flutter, Analog by half the wow
+/// and no flutter, and the other modes not at all (rules 20 and 21).
+#[test]
+fn each_mode_wobbles_by_its_own_share() {
+    let (wow, flutter, amount, rate) = (0.001, 0.000_05, 0.6, 48_000.0);
+    assert_eq!(
+        wobble_offset(TAPE, (wow, flutter), amount, rate),
+        (wow + flutter) * amount * rate
+    );
+    assert_eq!(
+        wobble_offset(ANALOG, (wow, flutter), amount, rate),
+        0.5 * wow * amount * rate
+    );
+    assert_eq!(wobble_offset(ANALOG, (0.0, flutter), amount, rate), 0.0);
+    for mode in [CLEAN, DIFFUSE] {
+        assert_eq!(wobble_offset(mode, (wow, flutter), amount, rate), 0.0);
+    }
+}
+
+/// Each set of taps holds the amount at its own first tap's depth: at 60 ms,
+/// one tap takes the full amount and four taps half of it (rules 20 and 26).
+#[test]
+fn each_set_of_taps_wobbles_by_its_own_depth() {
+    let rate = f64::from(RATE);
+    let set = |taps| {
+        let mut heads = echo::Heads::new(0.0, RATE);
+        heads.settle(Target {
+            time: 0.06 * rate,
+            taps,
+            shift: 0.0,
+        });
+        heads.moving_to()
+    };
+    let part = (0.001, 0.0);
+    let full = wobble_offset(TAPE, part, 1.0, rate);
+    assert_eq!(set_offset(TAPE, part, 1.0, &set(1), rate), full);
+    assert!((set_offset(TAPE, part, 1.0, &set(4), rate) - 0.5 * full).abs() < 1e-9);
+    // Below the depth, the amount itself is used.
+    assert!((set_offset(TAPE, part, 0.25, &set(4), rate) - 0.25 * full).abs() < 1e-9);
 }
 
 /// Tone reads "Dark 40%", "Flat", and "Thin 40%" (delay-effect.md,
