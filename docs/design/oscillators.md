@@ -8,7 +8,7 @@ How the oscillators (Sine, Saw, Pulse, Triangle) take a pitch, and how a phase c
 - **Use case and requirements:** UC1, FR-LIB-01, FR-LIB-02. Catalogue entry [MT-SRC-01](../product/module-catalogue.md).
 - **See also:** [Wavetables](wavetables.md), the Wavetable oscillator, which follows these rules.
 - **Background:** [Phase and cycles](../learn/phase-and-cycles.md) explains what a phase is. [Pitch at 0.1 per octave](../learn/pitch.md) explains the pitch scale.
-- **Prior art:** a Eurorack VCO takes a 1 V per octave input and has its own tuning knobs. The phase input is a **normalled** jack, in Eurorack terms: wired inside to a default source (the own phase), which a cable replaces. Bitwig Grid makes phase a signal type of its own; its manual does not say whether a phase cable replaces or adds to an oscillator's phase (ADR-0042, Prior art). We take the conventions, not their designs.
+- **Prior art:** a Eurorack VCO takes a 1 V per octave input and has its own tuning knobs. The phase input is a **normalled** jack, in Eurorack terms: wired inside to a default source (the own phase), which a cable replaces. Bitwig Grid makes phase a signal type of its own. A phase amount control on an oscillator does not say whether a cable replaces the oscillator's own phase or adds to it, so it is no evidence either way (ADR-0066 withdraws ADR-0042's reading of it). We take the conventions, not their designs.
 - **Issues:** hard sync and a sub output are [#547](https://github.com/brylie/LoomDSP/issues/547). The phase replug fade is [#763](https://github.com/brylie/LoomDSP/issues/763). What the Phase module is for is [#712](https://github.com/brylie/LoomDSP/issues/712).
 - **Code:** `crates/loom-modules/src/osc.rs`; the shared ports, knobs, `PitchedPhase`, and `split` in `crates/loom-modules/src/own_phase.rs`; `PortDefault::OwnPhase` in `crates/loom-core/src/descriptor/port.rs`. A new module with an own phase follows the checklist in ADR-0042.
 
@@ -65,7 +65,7 @@ Pulse also keeps its `width` knob. Its panel shows Tune, Octave, and Width, in t
 
 1. **It keeps its pitch input, with `tune` and `octave`.** *Why:* what it shares it shares between oscillators, and they are tuned by pitch. One cable from a note then tunes every shape that reads it. Nothing needs to be patched: it runs at middle C with no cable, so it is a phase source as [ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md) describes one, which needs no input.
 2. **It has no rate in Hz.** *Why:* a mode would give one module two sets of controls, and the LFO already has one in Hz.
-3. **The LFO's free phase stays the LFO's.** *Why:* the LFO is set in Hz because a slow rate is heard as a speed, not as a pitch, and its wave and phase belong together. Its `phase` output gives that phase to anything.
+3. **The LFO's free phase stays the LFO's**, while its `phase` input is unplugged; a cable drives it in either mode ([ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md)). *Why:* the LFO is set in Hz because a slow rate is heard as a speed, not as a pitch, and its wave and phase belong together. Its `phase` output gives that phase to anything.
 
 | To get a phase at | Use |
 |---|---|

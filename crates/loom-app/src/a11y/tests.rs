@@ -1345,7 +1345,7 @@ fn set_value_in_the_inspector_keeps_the_exact_number() {
     let set = crate::panel_actions::SetNumber::Param {
         module,
         index: target.index,
-        spec: target.spec,
+        spec: Box::new(target.spec),
     };
     for hz in EXACT_HZ {
         for message in set.messages(f64::from(hz)) {

@@ -170,3 +170,24 @@ fn a_fraction_stays_below_one() {
     assert_eq!(fraction(3, 0), 0.0);
     assert_eq!(fraction(0, 5), 0.0);
 }
+
+/// `set` wraps into 0 to 1, never holds 1 or a bad value, and the phase
+/// moves on from where it was set.
+#[test]
+fn set_wraps_and_moves_on_from_there() {
+    let mut phasor = Phasor::new();
+    for (to, want) in [
+        (0.25, 0.25),
+        (1.75, 0.75),
+        (-0.25, 0.75),
+        (-1e-20, 0.0),
+        (f64::NAN, 0.0),
+        (f64::INFINITY, 0.0),
+    ] {
+        phasor.set(to);
+        assert_eq!(phasor.phase(), want, "set({to})");
+    }
+    phasor.set(0.5);
+    phasor.advance(0.125);
+    assert_eq!(phasor.phase(), 0.625);
+}

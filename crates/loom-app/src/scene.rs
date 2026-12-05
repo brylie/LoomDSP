@@ -91,18 +91,65 @@ fn describe_connections(modules: &mut [ModuleView], cables: &[CableView], graph:
                 let kind = port_kind(role, output);
                 let mut kind = kind[..1].to_uppercase() + &kind[1..];
                 kind.push('.');
-                let line = if connected.contains(&(module.id, output, index)) {
-                    format!("{kind} Connected.")
+                let plugged = connected.contains(&(module.id, output, index));
+                let mut line = if plugged {
+                    format!("{kind} Connected")
                 } else {
-                    let normal = (!output)
-                        .then(|| node.and_then(|n| n.descriptor.inputs.get(index)))
-                        .flatten()
-                        .map(|spec| format!(", reads {}", spec.default.text()))
+                    // What plays now: the normal, or what the mode plays
+                    // with no cable (ADR-0066).
+                    let normal = node
+                        .filter(|n| !output && index < n.descriptor.inputs.len())
+                        .map(|n| format!(", {}", n.descriptor.unplugged_text(index, &n.params)))
                         .unwrap_or_default();
-                    format!("{kind} Not connected{normal}.")
+                    format!("{kind} Not connected{normal}")
                 };
+                match node.filter(|n| !output && index < n.descriptor.inputs.len()) {
+                    Some(n) => add_cable_words(
+                        &mut line,
+                        n.descriptor,
+                        graph,
+                        (ModuleId(module.id), index),
+                        plugged,
+                        true,
+                    ),
+                    None => line.push('.'),
+                }
                 port.hover.connection = Some(line);
             }
+        }
+    }
+}
+
+/// Ends an input's connection line, "Connected" or "Not connected, ...",
+/// with what a cable that overrides the mode means (ADR-0066): a cabled
+/// input that drives the module in every mode says so, and an
+/// input such a cable leaves unused says that. With `stop`, each sentence
+/// ends in a full stop, as the hover text and the inspector write it;
+/// without, the line has none at its end, as the screen reader's
+/// description has none. The three end their line here, so they say the
+/// same.
+pub(crate) fn add_cable_words(
+    line: &mut String,
+    d: &ModuleDescriptor,
+    graph: &loom_core::Graph,
+    (module, input): (ModuleId, usize),
+    plugged: bool,
+    stop: bool,
+) {
+    if plugged && let Some(words) = d.cabled_text(input) {
+        line.push_str(", ");
+        line.push_str(words);
+    }
+    let cabled = |port| graph.source_of(loom_core::InputRef { module, port }).is_some();
+    let unused = d.cable_unused_text(d.inputs[input].name, cabled);
+    if stop || unused.is_some() {
+        line.push('.');
+    }
+    if let Some(unused) = unused {
+        line.push(' ');
+        line.push_str(&unused);
+        if stop {
+            line.push('.');
         }
     }
 }
@@ -448,8 +495,10 @@ pub fn close_up(panel: &mut PanelView, hidden: &[bool]) {
 }
 
 /// The values the panel layout depends on: each mode parameter that some
-/// `shown_when` names, by module (ADR-0030). The app rebuilds the scene
-/// when this changes, which is a mode click, never a knob turn.
+/// `shown_when` names, by module (ADR-0030), and each that says what an
+/// input plays unplugged, since the port's hover text follows it
+/// (ADR-0066). The app rebuilds the scene when this changes, which is a
+/// mode click, never a knob turn.
 pub fn mode_key(controller: &Controller) -> Vec<(u32, usize, i64)> {
     let mut key = Vec::new();
     for (id, node) in controller.graph().nodes() {
@@ -460,7 +509,7 @@ pub fn mode_key(controller: &Controller) -> Vec<(u32, usize, i64)> {
             {
                 key.push((id.0, count, node.params[count].round() as i64));
             }
-            if p.options.shapes_graph {
+            if p.options.shapes_graph || p.options.unplugged.is_some() {
                 key.push((id.0, index, node.params[index].round() as i64));
             }
             if let Some(when) = p.options.shown_when
@@ -923,7 +972,8 @@ fn fill_ring(
 
 /// Whether a phase ring of `visible` modules reads the transport's bar
 /// phase: an unpatched phase input whose normal it is, on a ring that reads
-/// its phase input, so not Euclidean Rhythm in Clock mode. Its probe exists
+/// its phase input, so not Euclidean Rhythm in Clock mode, which has no
+/// phase cable there. Its probe exists
 /// only then (module-faces.md, Only while drawn).
 pub fn rings_read_the_bar(controller: &Controller, visible: &[u32]) -> bool {
     let graph = controller.graph();
@@ -937,7 +987,7 @@ pub fn rings_read_the_bar(controller: &Controller, visible: &[u32]) -> bool {
             let Some(loom_core::FaceDraw::PhaseRing { form }) = w.face_spec().map(|face| face.draws) else {
                 return false;
             };
-            if crate::faces::phase_ring::clocked(&form, node) {
+            if crate::faces::phase_ring::clocked(&form, node, false) {
                 return false;
             }
             form.input().and_then(|name| d.input_index(name)).is_some_and(|port| {
@@ -965,8 +1015,10 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
             let (own, inputs) = match w.face_spec().map(|face| face.draws) {
                 Some(loom_core::FaceDraw::NumberLine { form }) => ([Some(form.output()), None], form.inputs()),
                 Some(loom_core::FaceDraw::PhaseRing { form }) => {
-                    // Euclidean Rhythm in Clock mode reads no phase input.
-                    let reads = !crate::faces::phase_ring::clocked(&form, node);
+                    // Euclidean Rhythm in Clock mode reads no phase input
+                    // unless a cable drives it (ADR-0066).
+                    let cabled = crate::faces::phase_ring::phase_cabled(graph, id, &form);
+                    let reads = !crate::faces::phase_ring::clocked(&form, node, cabled);
                     let inputs = form.input().filter(|_| reads).into_iter().collect();
                     ([form.output(), form.running()], inputs)
                 }

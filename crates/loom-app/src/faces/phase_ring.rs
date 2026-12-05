@@ -6,8 +6,8 @@
 //! that output. A phase input with a cable from the probe on the output it
 //! comes from; with none, from the probe on the transport's bar phase,
 //! which every unpatched phase input of these modules reads (ADR-0043).
-//! Euclidean Rhythm's step in Clock mode, and Phase Trigger's lamp, from
-//! their display values.
+//! Euclidean Rhythm's step in Clock mode with no cable in its phase input,
+//! and Phase Trigger's lamp, from their display values.
 
 use super::number_line::{said, said_phase};
 use loom_canvas::{FaceValue, HandlePlace, RingLive, RingPicture, phase_ring};
@@ -33,6 +33,9 @@ pub(crate) struct RingInputs {
     /// whether or not a reading has come: Phase Scale counts its meeting
     /// point in bars then.
     pub from_bar: bool,
+    /// True when the phase input has a cable, which drives the module in
+    /// any mode (ADR-0066).
+    pub cabled: bool,
 }
 
 /// A phase wrapped into 0 to 1.
@@ -55,6 +58,7 @@ pub(crate) fn inputs_now(
         return RingInputs::default();
     };
     let d = node.descriptor;
+    let cabled = phase_cabled(graph, id, form);
     let from_bar = form.input().and_then(|name| d.input_index(name)).is_some_and(|port| {
         graph.source_of(loom_core::InputRef { module: id, port }).is_none()
             && d.inputs[port].default == PortDefault::BarPhase
@@ -93,6 +97,7 @@ pub(crate) fn inputs_now(
         lamp,
         running,
         from_bar,
+        cabled,
     }
 }
 
@@ -125,16 +130,30 @@ fn gcd(mut a: u64, mut b: u64) -> u64 {
     a.max(1)
 }
 
-/// True for Euclidean Rhythm in Clock mode, which counts a clock and reads
-/// no phase.
-pub(crate) fn clocked(form: &RingForm, node: &Node) -> bool {
+/// True for Euclidean Rhythm in Clock mode with no cable in its phase
+/// input, `cabled`: it counts a clock and reads no phase. A cable drives it
+/// in either mode (ADR-0066).
+pub(crate) fn clocked(form: &RingForm, node: &Node, cabled: bool) -> bool {
     match *form {
-        RingForm::Euclid { source, .. } => node
-            .descriptor
-            .param_index(source)
-            .is_some_and(|i| node.params[i] >= 0.5),
+        RingForm::Euclid { source, .. } => {
+            !cabled
+                && node
+                    .descriptor
+                    .param_index(source)
+                    .is_some_and(|i| node.params[i] >= 0.5)
+        }
         _ => false,
     }
+}
+
+/// True when the ring's phase input of module `id` has a cable.
+pub(crate) fn phase_cabled(graph: &loom_core::Graph, id: ModuleId, form: &RingForm) -> bool {
+    let Some(node) = graph.node(id) else {
+        return false;
+    };
+    form.input()
+        .and_then(|name| node.descriptor.input_index(name))
+        .is_some_and(|port| graph.source_of(loom_core::InputRef { module: id, port }).is_some())
 }
 
 /// The still picture of a phase ring and its handles' places: built when a
@@ -196,7 +215,7 @@ pub(crate) fn live(form: &RingForm, node: &Node, now: &RingInputs) -> (RingLive,
         RingForm::Euclid { pattern, .. } => {
             let (count, _) = pattern(&node.params);
             let count = count.max(1) as usize;
-            if clocked(form, node) {
+            if clocked(form, node, now.cabled) {
                 // The hand at the step the module counts. A step past a
                 // smaller Steps setting, before the module counts again, is
                 // not shown, and the hand stays on the ring's last step.
@@ -287,14 +306,14 @@ pub(crate) fn live_words(form: &RingForm, node: &Node, now: &RingInputs) -> Vec<
 /// Phase Mirror and Phase Warp are not in the chain: Mirror's phase never
 /// wraps, and a bent phase can be near 1 too briefly to be read there, so a
 /// ring after them could not tell how long its cycle is (module-faces.md,
-/// Reduced motion). Euclidean Rhythm in Clock mode counts a clock, not a phase, so
-/// it is never driven. Phase's own ring runs at its own frequency.
+/// Reduced motion). Euclidean Rhythm in Clock mode with no phase cable
+/// counts a clock, not a phase, so it is never driven. Phase's own ring runs at its own frequency.
 pub(crate) fn is_driven(controller: &Controller, id: ModuleId, form: &RingForm) -> bool {
     let graph = controller.graph();
     let Some(node) = graph.node(id) else {
         return false;
     };
-    if clocked(form, node) {
+    if clocked(form, node, phase_cabled(graph, id, form)) {
         return false;
     }
     match *form {
