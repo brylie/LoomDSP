@@ -742,11 +742,14 @@ fn a_cell_s_menu_resets_it() {
 /// typed field on the cell with its value selected, in learn mode too; the
 /// number typed is rounded to 1% and kept from 0 to 1, and Enter sets it as
 /// one step and leaves the keys inside on the cell, which the screen
-/// reader then has in focus (panel-widgets.md, Step grid, Context menu).
+/// reader then has in focus. The snapshot names the field's grid and cell
+/// and checks its text as the cell does, and a screen reader's text goes
+/// into it as typed keys do (panel-widgets.md, Step grid, Context menu).
 #[test]
 fn set_value_types_a_cell_s_value_as_one_step() {
     let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "test.sequence@1")])"#;
     let mut ui = crate::ui_test::Ui::with_app(crate::tests::app_with_text(text));
+    ui.app_mut().pointer = crate::pointer::Pointer::new(true);
     ui.centre_on(1);
     ui.zoom_canvas(1.0);
     ui.send(Message::Learn(crate::learn::Message::Toggle));
@@ -781,8 +784,34 @@ fn set_value_types_a_cell_s_value_as_one_step() {
     let node = tree.node_by_id(&grid_id.clone().with("field"));
     assert_eq!(node.name(), Some("Value, step 4 value"), "named for its cell");
 
+    // The snapshot checks the text as the cell does.
+    let _ = ui.typewrite("x");
+    let _ = ui.redraw();
+    let shown = ui.app().ui_snapshot().typed_field.expect("the snapshot has the field");
+    assert_eq!(
+        (shown.cell, shown.reason.as_deref()),
+        (Some([VALUE, 3]), Some("Type a number"))
+    );
+    let (module, name) = shown.target.split_once(':').expect("a module and a name");
+    let app = ui.app();
+    assert_eq!(
+        crate::targets::find(
+            app.session.controller.graph(),
+            &app.session.hierarchy,
+            module.parse().unwrap(),
+            name
+        ),
+        Ok(crate::targets::Part::Display(1, GRID)),
+        "its target is a name that finds the grid again: {}",
+        shown.target
+    );
+    let _ = ui.key_down(loom_ui_core::Key::Backspace, false);
+    let _ = ui.key_up(loom_ui_core::Key::Backspace);
     let before = ui.app().session.edits.history.len();
     let _ = ui.typewrite("0,456");
+    let _ = ui.redraw();
+    let shown = ui.app().ui_snapshot().typed_field.expect("the snapshot has the field");
+    assert_eq!((shown.text.as_str(), shown.reason), ("0,456", None), "a number is fine");
     let _ = ui.key_down(loom_ui_core::Key::Enter, false);
     let _ = ui.key_up(loom_ui_core::Key::Enter);
     let _ = ui.redraw();
@@ -811,6 +840,26 @@ fn set_value_types_a_cell_s_value_as_one_step() {
     let _ = ui.key_up(loom_ui_core::Key::Enter);
     assert_eq!(pattern(ui.app(), ModuleId(1)).step(BOTH, 5).value, 1.0, "kept at 1");
     assert_eq!(ui.app().session.edits.history.len(), before + 2);
+
+    // A screen reader's text goes into the cell's field, as typed keys do,
+    // and is checked as the cell checks it.
+    let value = cell_point(&mut ui, 1, VALUE, 7);
+    right_click(&mut ui, value);
+    let menu = ui.app().menu_model().expect("the tile menu");
+    ui.send(menu.items[0].message.clone().expect("it acts"));
+    let _ = ui.redraw();
+    let field_id = crate::a11y::tree::tile_id(1).with("grid").with("pattern").with("field");
+    ui.a11y_replace_selection(&field_id, "0.2");
+    let _ = ui.redraw();
+    let shown = ui.app().ui_snapshot().typed_field.expect("the field is open");
+    assert_eq!(
+        (shown.text.as_str(), shown.reason, shown.cell),
+        ("0.2", None, Some([VALUE, 7]))
+    );
+    let _ = ui.key_down(loom_ui_core::Key::Enter, false);
+    let _ = ui.key_up(loom_ui_core::Key::Enter);
+    assert_eq!(pattern(ui.app(), ModuleId(1)).step(VALUE, 7).value, 0.2);
+    assert_eq!(ui.app().session.edits.history.len(), before + 3);
 
     // A screen reader's Focus on a cell afterwards opens no field.
     let other = crate::a11y::tree::tile_id(1)
