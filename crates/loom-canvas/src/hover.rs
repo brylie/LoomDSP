@@ -32,6 +32,10 @@ pub enum HoverTarget {
     /// A growable tile's resize grip, by module ID (visual-system.md,
     /// Module anatomy, the resize grip).
     Grip(u32),
+    /// A lane's name in a step grid's column of lane names: module ID, the
+    /// grid's widget index, and the lane. Its text gives the whole name,
+    /// which the column may cut (panel-widgets.md, Step grid).
+    Lane(u32, usize, usize),
 }
 
 /// The resize grip's hover text (visual-system.md, Module anatomy, the

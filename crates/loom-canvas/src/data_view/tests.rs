@@ -235,3 +235,26 @@ fn a_picture_is_built_only_when_its_grid_changes() {
     let frame = state.frame(&model, size, &cache);
     assert_eq!(frame.data.as_ref().map_or(0, |d| d.shapes.len()), 0);
 }
+
+/// A lane's name is found in its row of the column of lane names, and
+/// nowhere else: not on the cells, not above the lanes, and not on a grid
+/// of one lane, which has no column.
+#[test]
+fn a_lane_name_is_found_in_its_row_of_the_column() {
+    let origin = Point::new(100.0, 50.0);
+    let in_row = |lane: f32| Point::new(origin.x + GRID, origin.y + GRID + (lane * 2.0 + 1.0) * GRID);
+    assert_eq!(grid().name_at(origin, in_row(0.0)), Some(0));
+    assert_eq!(grid().name_at(origin, in_row(1.0)), Some(1));
+    let cells = Point::new(origin.x + f32::from(LABEL_UNITS) * GRID + 1.0, in_row(0.0).y);
+    assert_eq!(grid().name_at(origin, cells), None, "the cells");
+    assert_eq!(
+        grid().name_at(origin, Point::new(in_row(0.0).x, origin.y + 1.0)),
+        None,
+        "the marker row"
+    );
+    let alone = GridView {
+        lanes: vec![lane("Kick", LaneForm::Gates)],
+        ..grid()
+    };
+    assert_eq!(alone.name_at(origin, in_row(0.0)), None, "no column");
+}

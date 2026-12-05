@@ -79,7 +79,9 @@ impl CanvasModel<'_> {
                 module,
                 self.key_drags(module, widget).then_some(widget).into_iter().collect(),
             ),
-            HoverTarget::Port(_) | HoverTarget::Title(_) | HoverTarget::Grip(_) => return None,
+            HoverTarget::Port(_) | HoverTarget::Title(_) | HoverTarget::Grip(_) | HoverTarget::Lane(..) => {
+                return None;
+            }
         };
         let exposes = (self.expose_check.as_ref()).is_none_or(|check| check(module, &widgets));
         (!widgets.is_empty() && exposes).then_some(tip)

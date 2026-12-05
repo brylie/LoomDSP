@@ -3,7 +3,8 @@
 
 use crate::Message;
 use crate::ui_test::Ui;
-use loom_canvas::{CanvasEvent, CanvasInput};
+use loom_canvas::{CanvasEvent, CanvasInput, WidgetViewKind};
+use loom_ui_core::Point;
 
 /// The canvas is one custom element that fills its own panel and takes
 /// the panel's UI ID, `canvas`, so its parts keep `canvas/…` UI IDs.
@@ -618,4 +619,61 @@ fn focus_text_goes_when_the_keys_leave_the_canvas() {
             "{name}: the text went"
         );
     }
+}
+
+/// Resting the pointer on a lane's name in a step grid's column shows the
+/// lane's whole name, which the column cuts, and its slot's text; on the
+/// cells it shows the slot's text alone (panel-widgets.md, Step grid).
+#[test]
+fn a_lane_name_shows_its_whole_name_on_hover() {
+    let mut ui = Ui::open("subtractive.ron");
+    let id = ui
+        .app_mut()
+        .session
+        .controller
+        .add_module("test.sequence")
+        .expect("the test modules are registered in tests")
+        .0;
+    // Beside the patch, on screen.
+    ui.app_mut().session.positions.insert(id, (600.0, 0.0));
+    ui.app_mut().commit();
+    let _ = ui.redraw();
+    let (name, cells) = {
+        let module = ui.app().session.scene.module(id).expect("the tile");
+        let WidgetViewKind::Grid(grid) = &module.panel.widgets[0].kind else {
+            panic!("the pattern's grid")
+        };
+        let origin = module.widget_bounds(0).unwrap().position();
+        let cell = grid.lane_origin(origin, 0);
+        (
+            grid.name_rect(origin, 0).center(),
+            Point::new(cell.x + 10.0, cell.y + 10.0),
+        )
+    };
+    let mut rest_on = |world: Point| {
+        let at = ui.canvas().to_window(world);
+        let _ = ui.move_to(at);
+        let _ = ui.redraw();
+        let _ = ui.wake_after(loom_canvas::HOVER_DELAY + std::time::Duration::from_millis(10));
+        canvas_input(&ui, CanvasInput::hover_text_shown)
+    };
+    assert_eq!(rest_on(cells), Some(loom_canvas::HoverTarget::Control(id, 0)));
+    assert_eq!(rest_on(name), Some(loom_canvas::HoverTarget::Lane(id, 0, 0)));
+    let texts: Vec<String> = ui
+        .view_text(super::View::Canvas, &[])
+        .expect("the canvas")
+        .into_iter()
+        .filter_map(|painted| match painted {
+            loom_ui::paint::testing::Painted::Text { text, .. } => Some(text),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        texts.iter().any(|text| text == "Gate and value"),
+        "the whole name: {texts:?}"
+    );
+    assert!(
+        texts.iter().any(|text| text.starts_with("Gate") && text.ends_with('…')),
+        "the cut one"
+    );
 }

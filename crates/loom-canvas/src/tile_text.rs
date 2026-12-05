@@ -582,7 +582,7 @@ fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
         }
         // A note's text is its caption, in its one row. A face has no
         // caption: its words are its own (module-faces.md). Nor has a step
-        // grid: its lanes are named in hover text and to a screen reader.
+        // grid: it names its lanes in a column of its own.
         WidgetViewKind::Note { .. } | WidgetViewKind::Face(_) | WidgetViewKind::Grid(_) => rect.center_y(),
     }
 }

@@ -80,6 +80,26 @@ impl GridView {
         (self.label_units() + CELL_UNITS * self.across, height)
     }
 
+    /// The box of lane `lane`'s name in the column of lane names, on a grid
+    /// whose top left corner is at `origin`.
+    pub fn name_rect(&self, origin: Point, lane: usize) -> Rect {
+        let side = f32::from(CELL_UNITS) * GRID;
+        let top = self.lane_origin(origin, lane).y;
+        Rect::new(
+            Point::new(origin.x, top),
+            Size::new(f32::from(self.label_units()) * GRID, side),
+        )
+    }
+
+    /// The lane whose name is at `point`, on a grid whose top left corner is
+    /// at `origin`. `None` off the column, and on a grid with no column.
+    pub fn name_at(&self, origin: Point, point: Point) -> Option<usize> {
+        (0..self.lanes.len()).find(|&lane| {
+            let rect = self.name_rect(origin, lane);
+            rect.width > 0.0 && rect.contains(point)
+        })
+    }
+
     /// Where lane `lane`'s cells start, from the grid's top left corner at
     /// `origin`: right of the column of lane names, under the marker row.
     pub fn lane_origin(&self, origin: Point, lane: usize) -> Point {

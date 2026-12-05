@@ -136,8 +136,23 @@ impl CanvasModel<'_> {
                     .map(|_| HoverTarget::Title(id));
                 // Text is drawn above every tile, so a port label that
                 // shows over this tile's header hovers before the title.
+                // A lane's name in a step grid's column gives its whole
+                // name, which the column may cut.
+                let lane = display.and_then(|target| {
+                    let HoverTarget::Control(_, widget) = target else {
+                        return None;
+                    };
+                    let module = self.scene.module(id)?;
+                    let WidgetViewKind::Grid(grid) = &module.panel.widgets.get(widget)?.kind else {
+                        return None;
+                    };
+                    let origin = module.widget_bounds(widget)?.position();
+                    grid.name_at(origin, world)
+                        .map(|lane| HoverTarget::Lane(id, widget, lane))
+                });
                 tile_text::port_label_at(self.scene, self.style, world)
                     .map(HoverTarget::Port)
+                    .or(lane)
                     .or(display)
                     .or(title)
             }),
@@ -346,6 +361,20 @@ impl CanvasModel<'_> {
                 let tile = module.bounds();
                 let header = Rect::new(tile.position(), Size::new(tile.width, HEADER));
                 Some((&module.title, &module.hover, None, header))
+            }
+            HoverTarget::Lane(id, widget, lane) => {
+                let module = self.scene.module(id)?;
+                let view = module.panel.widgets.get(widget)?;
+                let WidgetViewKind::Grid(grid) = &view.kind else {
+                    return None;
+                };
+                let origin = module.widget_bounds(widget)?.position();
+                Some((
+                    &grid.lanes.get(lane)?.label,
+                    &view.hover,
+                    None,
+                    grid.name_rect(origin, lane),
+                ))
             }
             HoverTarget::Grip(id) => {
                 let grip = crate::scene::grip_target(self.scene.module(id)?)?;
