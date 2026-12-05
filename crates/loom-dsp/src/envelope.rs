@@ -34,13 +34,23 @@ pub fn power(curve: f32) -> f32 {
     (3.0 * curve.clamp(-1.0, 1.0)).exp2()
 }
 
-/// How far a falling stage has gone: `(1 - x)^k`, from 1 at `x` = 0 to 0
-/// at `x` = 1. A rising stage uses `1 - fall(x, k)`.
+/// How far a falling stage has gone, from 1 at `x` = 0 to 0 at `x` = 1. A
+/// rising stage uses `1 - fall(x, k)`.
+///
+/// At `k` of 1 and above it is `(1 - x)^k`: a fast start with a slow tail.
+/// Below 1 it is the mirror of that shape, `1 - x^(1/k)`: a slow start whose
+/// slope at the end is `1/k`, never vertical, so a stage ends without a
+/// click (docs/design/envelope.md, Curve).
 #[inline]
 pub fn fall(x: f32, k: f32) -> f32 {
-    let rest = (1.0 - x).max(0.0);
     // Skip the `powf` for the straight line, the default.
-    if k == 1.0 { rest } else { rest.powf(k) }
+    if k == 1.0 {
+        (1.0 - x).max(0.0)
+    } else if k > 1.0 {
+        (1.0 - x).max(0.0).powf(k)
+    } else {
+        1.0 - x.clamp(0.0, 1.0).powf(1.0 / k)
+    }
 }
 
 /// What the envelope does with the gate.
@@ -80,8 +90,8 @@ impl Mode {
 enum Stage {
     /// At 0, waiting for a rising gate.
     Idle,
-    /// Waiting before the attack: the level holds, or a release that was
-    /// running when the gate rose goes on falling.
+    /// Waiting before the attack: the level holds, or a decay or release
+    /// that was running when the gate rose goes on falling.
     Delay,
     /// Rising from the level it started at to 1.
     Attack,
@@ -92,6 +102,18 @@ enum Stage {
     /// Holding the sustain level (ADSR), or 1 (AR), while the gate is high.
     Sustain,
     /// Falling from the level it started at to 0.
+    Release,
+}
+
+/// A fall a delay carries: the stage that was falling when the gate rose,
+/// which goes on until the attack starts.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Carry {
+    /// Nothing was falling: the level holds.
+    Nothing,
+    /// A decay, towards the end of the mode it belongs to.
+    Decay,
+    /// A release, towards 0.
     Release,
 }
 
@@ -135,9 +157,9 @@ pub struct Envelope {
     progress: f64,
     /// Frames spent in the current delay or hold.
     elapsed: u64,
-    /// Whether the current delay began during a release, which goes on
-    /// falling until the attack starts.
-    releasing: bool,
+    /// The fall the current delay carries, if it began during a decay or a
+    /// release.
+    carry: Carry,
     gate_was_high: bool,
     /// The mode the current decay or sustain belongs to, so a mode change
     /// can move its end without a jump.
@@ -155,7 +177,7 @@ impl Envelope {
             start: 0.0,
             progress: 0.0,
             elapsed: 0,
-            releasing: false,
+            carry: Carry::Nothing,
             gate_was_high: false,
             held_mode: Mode::Adsr,
         }
@@ -169,7 +191,7 @@ impl Envelope {
         self.start = 0.0;
         self.progress = 0.0;
         self.elapsed = 0;
-        self.releasing = false;
+        self.carry = Carry::Nothing;
         self.gate_was_high = false;
         self.held_mode = Mode::Adsr;
     }
@@ -187,7 +209,7 @@ impl Envelope {
         self.start = self.level;
         self.progress = 0.0;
         self.elapsed = 0;
-        self.releasing = false;
+        self.carry = Carry::Nothing;
     }
 
     /// Starts the decay towards the end `mode` gives it.
@@ -209,9 +231,9 @@ impl Envelope {
     /// carries go on as it was.
     #[inline]
     fn release(&mut self) {
-        if self.stage == Stage::Delay && self.releasing {
+        if self.stage == Stage::Delay && self.carry == Carry::Release {
             self.stage = Stage::Release;
-            self.releasing = false;
+            self.carry = Carry::Nothing;
         } else {
             self.enter(Stage::Release);
         }
@@ -247,6 +269,20 @@ impl Envelope {
         false
     }
 
+    /// One frame of the decay: falls from where it started to the end of
+    /// the mode it belongs to. Returns true when it has ended, at that end.
+    #[inline]
+    fn decay_step(&mut self, decay: f32, sustain: f32, k: f32) -> bool {
+        let x = self.advance(decay);
+        let end = if self.held_mode == Mode::Ad { 0.0 } else { sustain };
+        self.level = end + (self.start - end) * fall(x, k);
+        if x >= 1.0 {
+            self.level = end;
+            return true;
+        }
+        false
+    }
+
     /// Processes one sample and returns the level.
     #[inline]
     pub fn tick(&mut self, gate: bool, settings: Settings) -> f32 {
@@ -273,12 +309,18 @@ impl Envelope {
             if delay_frames == 0 {
                 self.enter(Stage::Attack);
             } else {
-                // A release that is running goes on falling through the
-                // delay; any other level holds.
-                let releasing = self.stage == Stage::Release || (self.stage == Stage::Delay && self.releasing);
+                // A decay or a release that is running goes on falling
+                // through the delay, and a delay's own fall goes on; any
+                // other level holds.
+                let carry = match self.stage {
+                    Stage::Decay => Carry::Decay,
+                    Stage::Release => Carry::Release,
+                    Stage::Delay => self.carry,
+                    _ => Carry::Nothing,
+                };
                 self.stage = Stage::Delay;
                 self.elapsed = 0;
-                self.releasing = releasing;
+                self.carry = carry;
             }
         } else if !gate && self.gate_was_high && mode != Mode::Ad && self.stage != Stage::Idle {
             self.release();
@@ -297,10 +339,15 @@ impl Envelope {
                         continue;
                     }
                     self.elapsed += 1;
-                    if self.releasing && self.release_step(release, k) {
-                        // The release ended: the level stays at 0 for the
-                        // rest of the delay.
-                        self.releasing = false;
+                    let ended = match self.carry {
+                        Carry::Nothing => false,
+                        Carry::Decay => self.decay_step(decay, sustain, k),
+                        Carry::Release => self.release_step(release, k),
+                    };
+                    if ended {
+                        // The fall reached its end: the level stays there
+                        // for the rest of the delay.
+                        self.carry = Carry::Nothing;
                     }
                 }
                 Stage::Attack => {
@@ -327,11 +374,9 @@ impl Envelope {
                     self.level = 1.0;
                 }
                 Stage::Decay => {
-                    let x = self.advance(decay);
-                    let end = if mode == Mode::Ad { 0.0 } else { sustain };
-                    self.level = end + (self.start - end) * fall(x, k);
-                    if x >= 1.0 {
-                        self.level = end;
+                    // A change of mode has already moved the decay to the
+                    // new mode's end, so `held_mode` is `mode` here.
+                    if self.decay_step(decay, sustain, k) {
                         if gate && looping {
                             // Loop: the attack starts again from here. Hold
                             // repeats; the delay does not.

@@ -234,13 +234,15 @@ fn play_switching(params: &[(&str, f32)], gate: &[f32], switch: usize, to: f32, 
 }
 
 /// Switching between ADSR, AD, and AR in every stage (delay, attack, hold,
-/// decay, sustain, release), with the gate high and low, gives the same
-/// output at block sizes 1, 77, and 512 and never steps more than one frame
-/// of the steepest stage (envelope.md, Changing the mode).
+/// decay, sustain, release), gives the same output at block sizes 1, 77,
+/// and 512 and never steps more than one frame of the steepest stage
+/// (envelope.md, Changing the mode). A gate held for 300 frames reaches
+/// every stage with the gate high; a one-frame gate in AD reaches the
+/// delay, attack, hold, and decay with the gate low.
 #[test]
 fn every_mode_change_is_click_free_at_every_block_size() {
     // 1 kHz: delay 20, attack 40, hold 20, decay 40, release 40 frames. The
-    // gate is high for 300 frames, so the sustain lasts from 120 to 300.
+    // held gate is high for 300 frames, so the sustain lasts from 120 to 300.
     let params = [
         ("delay", 0.02),
         ("attack", 0.04),
@@ -249,35 +251,38 @@ fn every_mode_change_is_click_free_at_every_block_size() {
         ("sustain", 0.5),
         ("release", 0.04),
     ];
-    let gate: Vec<f32> = (0..600).map(|i| if i < 300 { 1.0 } else { 0.0 }).collect();
+    let held: Vec<f32> = (0..600).map(|i| if i < 300 { 1.0 } else { 0.0 }).collect();
+    let trigger: Vec<f32> = (0..600).map(|i| if i == 0 { 1.0 } else { 0.0 }).collect();
     let steepest = 1.0 / 40.0 + 1e-6;
     // A frame in each stage: delay, attack, hold, decay, sustain, release,
     // and idle.
     let switches = [10, 40, 70, 100, 200, 320, 500];
-    for from in [0.0, 1.0, 2.0] {
-        for to in [0.0, 1.0, 2.0] {
-            if from == to {
-                continue;
-            }
-            let mut settings = params.to_vec();
-            settings.push(("mode", from));
-            for switch in switches {
-                let one = play_switching(&settings, &gate, switch, to, 1);
-                for block in [77, 512] {
-                    assert_eq!(
-                        play_switching(&settings, &gate, switch, to, block),
-                        one,
-                        "mode {from} to {to} at frame {switch}, block {block}"
-                    );
+    for gate in [&held, &trigger] {
+        for from in [0.0, 1.0, 2.0] {
+            for to in [0.0, 1.0, 2.0] {
+                if from == to {
+                    continue;
                 }
-                for (frame, pair) in one.windows(2).enumerate() {
-                    assert!(
-                        (pair[1] - pair[0]).abs() <= steepest,
-                        "mode {from} to {to} at frame {switch}: {} to {} on frame {}",
-                        pair[0],
-                        pair[1],
-                        frame + 1
-                    );
+                let mut settings = params.to_vec();
+                settings.push(("mode", from));
+                for switch in switches {
+                    let one = play_switching(&settings, gate, switch, to, 1);
+                    for block in [77, 512] {
+                        assert_eq!(
+                            play_switching(&settings, gate, switch, to, block),
+                            one,
+                            "mode {from} to {to} at frame {switch}, block {block}"
+                        );
+                    }
+                    for (frame, pair) in one.windows(2).enumerate() {
+                        assert!(
+                            (pair[1] - pair[0]).abs() <= steepest,
+                            "mode {from} to {to} at frame {switch}: {} to {} on frame {}",
+                            pair[0],
+                            pair[1],
+                            frame + 1
+                        );
+                    }
                 }
             }
         }

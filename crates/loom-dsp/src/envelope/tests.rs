@@ -87,16 +87,27 @@ fn level_stays_in_range() {
     }
 }
 
-/// The bend meets both ends of a stage at any power, and a power above 1
-/// starts fast with a slow tail.
+/// The bend meets both ends of a stage at any power, a power above 1
+/// starts fast with a slow tail, and one below 1 starts slow. Its slope is
+/// never steeper than `max(k, 1/k)` anywhere, the ends included, so no
+/// stage ends with a jump (docs/design/envelope.md, Curve).
 #[test]
 fn fall_shape() {
-    for k in [0.125, 1.0, 8.0] {
+    for k in [0.125, 0.5, 1.0, 2.0, 8.0] {
         assert_eq!(fall(0.0, k), 1.0);
         assert_eq!(fall(1.0, k), 0.0);
+        let steepest = k.max(1.0 / k);
+        let step = 1.0 / 4_096.0;
+        for n in 0..4_096 {
+            let x = n as f32 * step;
+            let slope = (fall(x, k) - fall(x + step, k)) / step;
+            assert!(slope <= steepest * 1.01, "k {k} at {x}: slope {slope}");
+        }
     }
     assert!(fall(0.5, power(1.0)) < 0.5);
     assert!(fall(0.5, power(-1.0)) > 0.5);
+    // Below 1, the mirror of the shape above it.
+    assert!((fall(0.3, 0.125) - (1.0 - fall(0.7, 8.0))).abs() < 1e-6);
     assert_eq!(power(0.0), 1.0);
 }
 
@@ -112,19 +123,35 @@ fn reset_returns_to_idle() {
     assert!(env.tick(true, ADSR) > 0.0);
 }
 
-/// A reset envelope equals a new one, whatever it was doing, and in AD too.
+/// A reset envelope equals a new one, whatever it was doing: in a decay,
+/// which remembers its mode, in AD too, in a delay that carries a fall, and
+/// in AR's held 1.
 #[test]
 fn reset_equals_new() {
     let ad = Settings { mode: Mode::Ad, ..ADSR };
     for settings in [ADSR, ad] {
         let mut env = Envelope::new(RATE);
-        // Long enough to be in the decay, which remembers its mode.
+        // Long enough to be in the decay.
         for _ in 0..frames(settings.attack) + 2 {
             env.tick(true, settings);
         }
         env.reset();
         assert_eq!(env, Envelope::new(RATE));
     }
+    let delayed = with_frames(ADSR, 100, 0);
+    let mut env = Envelope::new(RATE);
+    run(&mut env, true, delayed, 3_000);
+    run(&mut env, false, delayed, 50);
+    run(&mut env, true, delayed, 10);
+    assert_eq!((env.stage, env.carry), (Stage::Delay, Carry::Release));
+    env.reset();
+    assert_eq!(env, Envelope::new(RATE));
+    let ar = Settings { mode: Mode::Ar, ..ADSR };
+    let mut env = Envelope::new(RATE);
+    run(&mut env, true, ar, 3_000);
+    assert_eq!((env.stage, env.held_mode, env.level()), (Stage::Sustain, Mode::Ar, 1.0));
+    env.reset();
+    assert_eq!(env, Envelope::new(RATE));
 }
 
 /// `settings` with a delay and a hold of `frames` each.
@@ -173,10 +200,10 @@ fn a_hold_stays_at_1_for_whole_frames_before_the_decay() {
     }
 }
 
-/// From a level that is not falling, a delay holds it: a retrigger during
-/// the sustain waits at the sustain level.
+/// A retrigger one frame into a release, with a delay set, carries that
+/// release on through the delay.
 #[test]
-fn a_delay_from_the_sustain_holds_the_level() {
+fn a_retrigger_one_frame_into_a_release_carries_it() {
     let settings = with_frames(ADSR, 100, 0);
     let mut env = Envelope::new(RATE);
     run(&mut env, true, settings, 3_000);
@@ -194,6 +221,56 @@ fn a_delay_from_the_sustain_holds_the_level() {
         1,
     );
     assert!(levels[0] < held, "the release goes on through the delay");
+}
+
+/// From a level that is not falling, a delay holds it: a retrigger in the
+/// middle of AD's attack waits at that level for the delay's frames, then
+/// the attack's first step leaves from it. (In ADSR and AR a retrigger
+/// needs the gate to fall first, which starts a release, so it carries a
+/// fall.)
+#[test]
+fn a_delay_holds_a_level_that_is_not_falling() {
+    let settings = Settings {
+        mode: Mode::Ad,
+        ..with_frames(ADSR, 100, 0)
+    };
+    let mut env = Envelope::new(RATE);
+    run(&mut env, true, settings, 100 + frames(ADSR.attack) / 2);
+    run(&mut env, false, settings, 1);
+    assert_eq!(env.stage, Stage::Attack);
+    let held = env.level();
+    let mut at_once = env.clone();
+    let levels = run(&mut env, true, settings, 101);
+    assert!(levels[..100].iter().all(|&v| v == held), "the level holds at {held}");
+    let first = at_once.tick(true, Settings { delay: 0.0, ..settings });
+    assert_eq!(levels[100], first, "then the attack's first step from it");
+}
+
+/// A retrigger in the middle of AD's decay, with a delay set, lets the
+/// decay go on falling through the delay, sample for sample as if the gate
+/// had not risen, until the attack starts from the level it reached.
+#[test]
+fn a_delay_carries_a_decay() {
+    let settings = Settings {
+        mode: Mode::Ad,
+        ..with_frames(ADSR, 100, 0)
+    };
+    let mut env = Envelope::new(RATE);
+    run(
+        &mut env,
+        true,
+        settings,
+        100 + frames(ADSR.attack) + frames(ADSR.decay) / 3,
+    );
+    run(&mut env, false, settings, 1);
+    assert_eq!(env.stage, Stage::Decay);
+    let mut untouched = env.clone();
+    let through_delay = run(&mut env, true, settings, 100);
+    let decay = run(&mut untouched, false, settings, 100);
+    assert_eq!(through_delay, decay);
+    assert!(decay.windows(2).all(|w| w[1] < w[0]), "it falls");
+    let next = env.tick(true, settings);
+    assert!(next > decay[99], "then the attack, from the level reached");
 }
 
 /// A gate that rises during a release with a delay set lets the release go
@@ -222,6 +299,57 @@ fn a_release_goes_on_through_a_delay() {
     let mut levels = run(&mut env, true, settings, 50);
     levels.extend(run(&mut env, false, settings, 250));
     assert_eq!(levels, release);
+}
+
+/// At 44.1 kHz a time is a whole number of frames only by chance: it is
+/// rounded to the nearest, so 10.4 frames of delay or hold take 10 and 10.6
+/// take 11.
+#[test]
+fn frame_counts_round_to_the_nearest() {
+    let rate = 44_100.0;
+    for (wanted, whole) in [(10.4, 10_usize), (10.6, 11)] {
+        let seconds = wanted / rate;
+        let delayed = Settings { delay: seconds, ..ADSR };
+        let mut env = Envelope::new(rate);
+        let levels: Vec<f32> = (0..whole + 1).map(|_| env.tick(true, delayed)).collect();
+        assert!(levels[..whole].iter().all(|&v| v == 0.0), "delay {wanted}: {levels:?}");
+        assert!(
+            levels[whole] > 0.0,
+            "delay {wanted}: the attack starts on frame {whole}"
+        );
+
+        let held = Settings { hold: seconds, ..ADSR };
+        let mut env = Envelope::new(rate);
+        let levels: Vec<f32> = (0..2_000).map(|_| env.tick(true, held)).collect();
+        let a = levels.iter().position(|&v| v == 1.0).unwrap();
+        assert!(levels[a + 1..=a + whole].iter().all(|&v| v == 1.0), "hold {wanted}");
+        assert!(
+            levels[a + whole + 1] < 1.0,
+            "hold {wanted}: the decay starts after {whole}"
+        );
+    }
+}
+
+/// A delay or a hold set below the frames already spent ends the stage on
+/// that frame: the next stage's first step lands there.
+#[test]
+fn a_time_set_below_the_frames_spent_ends_the_stage() {
+    let long = with_frames(ADSR, 100, 0);
+    let short = with_frames(ADSR, 20, 0);
+    let mut env = Envelope::new(RATE);
+    let waited = run(&mut env, true, long, 50);
+    assert!(waited.iter().all(|&v| v == 0.0));
+    let mut plain = Envelope::new(RATE);
+    assert_eq!(env.tick(true, short), plain.tick(true, ADSR), "the attack starts now");
+
+    let long = with_frames(ADSR, 0, 100);
+    let short = with_frames(ADSR, 0, 20);
+    let mut env = Envelope::new(RATE);
+    run(&mut env, true, long, frames(ADSR.attack) + 50);
+    assert_eq!((env.stage, env.level()), (Stage::Hold, 1.0));
+    let first = env.tick(true, short);
+    assert!(first < 1.0, "the decay starts now");
+    assert_eq!(env.stage, Stage::Decay);
 }
 
 /// A rising edge during a delay starts the delay again.
@@ -320,13 +448,37 @@ fn ad_loops_while_the_gate_is_high() {
     // 100 frames of delay once, then cycles of attack, hold, and decay.
     assert!(levels[..100].iter().all(|&v| v == 0.0));
     let cycle = frames(ADSR.attack) + 50 + frames(ADSR.decay);
-    let peaks = levels.windows(2).filter(|w| w[0] < 1.0 && w[1] == 1.0).count();
-    assert!(peaks >= (4_000 - 100) / cycle, "{peaks} peaks");
+    // Every cycle holds 1 for the hold's 50 frames, then 1 more as the
+    // attack ends on 1.
+    let runs: Vec<usize> = levels
+        .split(|&v| v != 1.0)
+        .map(<[f32]>::len)
+        .filter(|&n| n > 0)
+        .collect();
+    assert!(runs.len() >= (4_000 - 100) / cycle, "{} cycles", runs.len());
+    let whole = &runs[..runs.len() - 1];
+    assert!(whole.iter().all(|&n| n == 51), "a hold in every cycle: {runs:?}");
     let lows = levels[100..].iter().filter(|&&v| v == 0.0).count();
-    assert!(lows <= peaks + 1, "no delay between cycles: {lows} frames at 0");
-    let tail = run(&mut env, false, settings, cycle + 10);
-    assert_eq!(*tail.last().unwrap(), 0.0);
-    assert!(tail[cycle..].iter().all(|&v| v == 0.0));
+    assert!(lows <= runs.len() + 1, "no delay between cycles: {lows} frames at 0");
+
+    // The gate falls during an attack: the cycle still reaches 1, holds,
+    // and decays as a gate held high would, then stops at 0.
+    let start = levels.iter().rposition(|&v| v == 0.0).unwrap();
+    assert!(start + 20 < levels.len());
+    let mut env = Envelope::new(RATE);
+    run(&mut env, true, settings, start + 20);
+    assert_eq!(env.stage, Stage::Attack);
+    let mut high = env.clone();
+    let tail = run(&mut env, false, settings, cycle + 100);
+    let reference = run(&mut high, true, settings, cycle + 100);
+    let end = reference.iter().position(|&v| v == 0.0).unwrap();
+    assert!(tail.contains(&1.0), "the cycle reaches 1");
+    assert_eq!(tail[..=end], reference[..=end], "and finishes as if held");
+    assert!(tail[end..].iter().all(|&v| v == 0.0), "then stops at 0");
+    assert!(
+        reference[end + 1..].iter().any(|&v| v > 0.0),
+        "where a held gate loops on"
+    );
 }
 
 /// ADSR with loop cycles between the sustain level and 1 while the gate is
@@ -435,9 +587,35 @@ fn reach(stage: Stage, from: Mode, gate: bool) -> Option<Envelope> {
     (env.stage == stage).then_some(env)
 }
 
+/// The stage a cell leads to right after the switch, and whether the stage
+/// goes on as it was (docs/design/envelope.md, the mode-change table).
+fn leads_to(stage: Stage, gate: bool, to: Mode) -> (Stage, bool) {
+    match (stage, gate, to) {
+        (Stage::Idle | Stage::Release, _, _) => (stage, true),
+        (Stage::Delay | Stage::Attack | Stage::Hold, false, Mode::Ar) => (Stage::Release, false),
+        (Stage::Delay | Stage::Attack | Stage::Hold, _, _) => (stage, true),
+        (Stage::Decay, true, Mode::Ar) | (Stage::Sustain, true, Mode::Ar) => (Stage::Attack, false),
+        (Stage::Decay | Stage::Sustain, true, _) => (Stage::Decay, false),
+        (Stage::Decay, false, _) => (Stage::Release, false),
+        (Stage::Sustain, false, _) => unreachable!("a sustain with the gate low"),
+    }
+}
+
+/// Where the level settles while the gate stays high, in mode `to`.
+fn settles_at(to: Mode, settings: Settings) -> f32 {
+    match to {
+        Mode::Adsr => settings.sustain,
+        Mode::Ad => 0.0,
+        Mode::Ar => 1.0,
+    }
+}
+
 /// Every cell of the mode-change table: each stage, each mode it can be
-/// reached in, each gate, switched to each other mode. The switch never
-/// moves the level more than one frame of the steepest stage does, and the
+/// reached in, each gate, switched to each other mode. Right after the
+/// switch the envelope is in the stage the table gives; a stage that goes
+/// on matches one left in the old mode up to its next stage; with the gate
+/// high the level settles where the new mode holds. The switch never moves
+/// the level more than one frame of the steepest stage does, and the
 /// envelope then runs to its end with no larger step.
 #[test]
 fn every_mode_change_cell_is_click_free() {
@@ -463,26 +641,75 @@ fn every_mode_change_cell_is_click_free() {
                         continue;
                     };
                     cells += 1;
-                    let settings = Settings {
-                        mode: to,
+                    let cell = format!("{stage:?} {from:?} to {to:?}, gate {gate}");
+                    let old = Settings {
+                        mode: from,
                         ..with_frames(ADSR, 120, 120)
                     };
+                    let settings = Settings { mode: to, ..old };
+                    let mut kept = env.clone();
                     let limit = steepest(settings);
                     let mut last = env.level();
+                    let (next, goes_on) = leads_to(stage, gate, to);
                     // The switch, then long enough to finish, with the gate
                     // falling half way if it was high.
                     for frame in 0..8_000 {
-                        let level = env.tick(gate && frame < 4_000, settings);
+                        let high = gate && frame < 4_000;
+                        let level = env.tick(high, settings);
+                        if frame == 0 {
+                            assert_eq!(env.stage, next, "{cell}: the stage after the switch");
+                        }
+                        if goes_on && kept.stage == stage {
+                            let before = kept.tick(high, old);
+                            if kept.stage == stage {
+                                assert_eq!(level, before, "{cell}: frame {frame} goes on as it was");
+                            }
+                        }
+                        if high && frame == 3_999 && !matches!(stage, Stage::Idle | Stage::Release) {
+                            let end = settles_at(to, settings);
+                            assert_eq!(level, end, "{cell}: settles at {end} while the gate is high");
+                        }
                         assert!(
                             (level - last).abs() <= limit,
-                            "{stage:?} {from:?} to {to:?}, gate {gate}: frame {frame}, {last} to {level}"
+                            "{cell}: frame {frame}, {last} to {level}"
                         );
                         last = level;
                     }
-                    assert_eq!(env.level(), 0.0, "{stage:?} {from:?} to {to:?}, gate {gate}: ends at 0");
+                    assert_eq!(env.level(), 0.0, "{cell}: ends at 0");
                 }
             }
         }
     }
-    assert!(cells >= 40, "{cells} cells reached");
+    assert_eq!(cells, 44, "every cell of the table is reached");
+}
+
+/// No stage steps further in a frame than its curve's steepest slope
+/// allows, at curve -1 and 1, in every mode, with loop on: a stage ends
+/// without a jump, so a loop repeats no click (DSP review, #1073).
+#[test]
+fn the_curve_never_clicks_at_its_extremes() {
+    for curve in [-1.0, 1.0] {
+        let k = power(curve);
+        for mode in [Mode::Adsr, Mode::Ad, Mode::Ar] {
+            let settings = Settings {
+                mode,
+                looping: true,
+                power: k,
+                ..with_frames(ADSR, 30, 30)
+            };
+            let limit = steepest(settings) * k.max(1.0 / k);
+            let mut env = Envelope::new(RATE);
+            let mut last = 0.0;
+            for frame in 0..12_000 {
+                // Gates of every length, so retriggers land in every stage.
+                let gate = (frame / 700) % 3 != 2 && frame % 1_300 > 40;
+                let level = env.tick(gate, settings);
+                assert!(
+                    (level - last).abs() <= limit,
+                    "curve {curve}, {mode:?}: frame {frame}, {last} to {level}"
+                );
+                last = level;
+            }
+        }
+    }
 }

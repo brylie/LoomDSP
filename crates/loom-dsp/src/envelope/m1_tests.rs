@@ -2,10 +2,19 @@
 //! (docs/design/envelope.md, rule 2 of Changing the mode): with a delay and
 //! a hold of 0 and no loop, the envelope gives the same samples, bit for
 //! bit, through mode changes between ADSR and AD and through retriggers.
+//! At a curve below 0 the shape changed on purpose (the M1 one turned
+//! vertical at a stage's end, and clicked), so the comparison runs at a
+//! curve of 0 and above.
 
 use super::*;
 use crate::random::Rng;
 use crate::testing::RATE;
+
+/// The M1 bend: `(1 - x)^k` at every power.
+fn m1_fall(x: f32, k: f32) -> f32 {
+    let rest = (1.0 - x).max(0.0);
+    if k == 1.0 { rest } else { rest.powf(k) }
+}
 
 /// Where the envelope is.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -141,7 +150,7 @@ impl M1Envelope {
             M1Stage::Idle => self.level = 0.0,
             M1Stage::Attack => {
                 let x = self.advance(attack);
-                self.level = self.start + (1.0 - self.start) * (1.0 - fall(x, k));
+                self.level = self.start + (1.0 - self.start) * (1.0 - m1_fall(x, k));
                 if x >= 1.0 {
                     self.level = 1.0;
                     self.enter(M1Stage::Decay);
@@ -151,7 +160,7 @@ impl M1Envelope {
             M1Stage::Decay => {
                 let x = self.advance(decay);
                 let end = if ad { 0.0 } else { sustain };
-                self.level = end + (self.start - end) * fall(x, k);
+                self.level = end + (self.start - end) * m1_fall(x, k);
                 if x >= 1.0 {
                     self.level = end;
                     if ad {
@@ -168,7 +177,7 @@ impl M1Envelope {
             M1Stage::Sustain => self.level = sustain,
             M1Stage::Release => {
                 let x = self.advance(release);
-                self.level = self.start * fall(x, k);
+                self.level = self.start * m1_fall(x, k);
                 if x >= 1.0 {
                     self.level = 0.0;
                     self.stage = M1Stage::Idle;
@@ -236,11 +245,12 @@ fn compare(seed: u32, curve: f32, frames: usize) {
 
 /// With no delay, hold, or loop, the envelope is the M1 envelope, bit for
 /// bit, through random gates, retriggers in every stage, and mode changes
-/// between ADSR and AD, at three curves.
+/// between ADSR and AD, at three curves of 0 and above. Below 0 the curve
+/// is a new shape (docs/design/envelope.md, Curve).
 #[test]
 fn the_defaults_are_the_m1_envelope_bit_for_bit() {
     for seed in 1..=8 {
-        for curve in [0.0, 0.6, -0.4] {
+        for curve in [0.0, 0.6, 1.0] {
             compare(seed, curve, 48_000);
         }
     }
