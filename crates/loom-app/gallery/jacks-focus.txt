@@ -57,45 +57,49 @@ Panels Icon(IconRun { icon: VectorIcon { stroke: "M1.5 8C3.5 2.5 5.5 2.5 8 8S12.
 Panels text "Sine" style=TextStyle { size: 15.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels Quad(Quad { rect: Rect { x: 1378.0, y: 93.0, width: 46.0, height: 27.0 }, fill: #7f828dff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
 Panels text "Help" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#0e0e10ff align=Left vertical=Top wrap=false
-Panels text "A sine wave at the pitch. Connect a Phase module to the Phase input to drive it with a cable." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=true
+Panels text "A sine wave at the pitch. A Phase module on the Phase input drives it with a cable, and Phase mod moves the wave without changing its pitch." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=true
 Panels text "Tune" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
-Panels Quad(Quad { rect: Rect { x: 1340.0, y: 179.0, width: 84.0, height: 20.0 }, fill: #22242aff, border: #a8b0bfff, border_width: 1.5, radius: 2.0, angle: 0.0 })
-Panels Begin(Rect { x: 1343.0, y: 181.0, width: 79.0, height: 16.0 })
+Panels Quad(Quad { rect: Rect { x: 1340.0, y: 194.0, width: 84.0, height: 21.0 }, fill: #22242aff, border: #a8b0bfff, border_width: 1.5, radius: 2.0, angle: 0.0 })
+Panels Begin(Rect { x: 1343.0, y: 197.0, width: 79.0, height: 15.0 })
 Panels text "0.000 st" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels End
-Panels Begin(Rect { x: 1340.0, y: 179.0, width: 84.0, height: 20.0 })
+Panels Begin(Rect { x: 1340.0, y: 194.0, width: 84.0, height: 21.0 })
 Panels End
-Panels Quad(Quad { rect: Rect { x: 1176.0, y: 201.0, width: 118.0, height: 17.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1176.0, y: 217.0, width: 118.0, height: 16.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
 Panels text "Expose on front panel" style=TextStyle { size: 11.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
-Panels Quad(Quad { rect: Rect { x: 1176.0, y: 234.0, width: 248.0, height: 4.0 }, fill: #454a59ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
-Panels Quad(Quad { rect: Rect { x: 1176.0, y: 234.0, width: 124.0, height: 4.0 }, fill: #f5a623ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
-Panels Quad(Quad { rect: Rect { x: 1293.0, y: 229.0, width: 14.0, height: 14.0 }, fill: #f5a623ff, border: #00000000, border_width: 0.0, radius: 7.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1176.0, y: 249.0, width: 248.0, height: 4.0 }, fill: #454a59ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1176.0, y: 249.0, width: 124.0, height: 4.0 }, fill: #f5a623ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1293.0, y: 244.0, width: 14.0, height: 14.0 }, fill: #f5a623ff, border: #00000000, border_width: 0.0, radius: 7.0, angle: 0.0 })
 Panels text "Octave" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
-Panels Quad(Quad { rect: Rect { x: 1340.0, y: 254.0, width: 84.0, height: 20.0 }, fill: #22242aff, border: #a8b0bfff, border_width: 1.5, radius: 2.0, angle: 0.0 })
-Panels Begin(Rect { x: 1343.0, y: 256.0, width: 79.0, height: 16.0 })
+Panels Quad(Quad { rect: Rect { x: 1340.0, y: 269.0, width: 84.0, height: 21.0 }, fill: #22242aff, border: #a8b0bfff, border_width: 1.5, radius: 2.0, angle: 0.0 })
+Panels Begin(Rect { x: 1343.0, y: 272.0, width: 79.0, height: 15.0 })
 Panels text "0.000 oct" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels End
-Panels Begin(Rect { x: 1340.0, y: 254.0, width: 84.0, height: 20.0 })
+Panels Begin(Rect { x: 1340.0, y: 269.0, width: 84.0, height: 21.0 })
 Panels End
-Panels Quad(Quad { rect: Rect { x: 1176.0, y: 276.0, width: 118.0, height: 16.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1176.0, y: 292.0, width: 118.0, height: 16.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
 Panels text "Expose on front panel" style=TextStyle { size: 11.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
-Panels Quad(Quad { rect: Rect { x: 1176.0, y: 308.0, width: 248.0, height: 4.0 }, fill: #454a59ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
-Panels Quad(Quad { rect: Rect { x: 1176.0, y: 308.0, width: 124.0, height: 4.0 }, fill: #f5a623ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
-Panels Quad(Quad { rect: Rect { x: 1293.0, y: 303.0, width: 14.0, height: 14.0 }, fill: #f5a623ff, border: #00000000, border_width: 0.0, radius: 7.0, angle: 0.0 })
-Panels Quad(Quad { rect: Rect { x: 1176.0, y: 328.0, width: 118.0, height: 27.0 }, fill: #7f828dff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1176.0, y: 324.0, width: 248.0, height: 4.0 }, fill: #454a59ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1176.0, y: 324.0, width: 124.0, height: 4.0 }, fill: #f5a623ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1293.0, y: 319.0, width: 14.0, height: 14.0 }, fill: #f5a623ff, border: #00000000, border_width: 0.0, radius: 7.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1176.0, y: 344.0, width: 118.0, height: 27.0 }, fill: #7f828dff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
 Panels text "Add modulation…" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#0e0e10ff align=Left vertical=Top wrap=false
 Panels text "Inputs" style=TextStyle { size: 11.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
-Panels Quad(Quad { rect: Rect { x: 1180.0, y: 379.0, width: 8.0, height: 14.0 }, fill: #00000000, border: #ec854dff, border_width: 2.0, radius: 4.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1180.0, y: 394.0, width: 8.0, height: 14.0 }, fill: #00000000, border: #ec854dff, border_width: 2.0, radius: 4.0, angle: 0.0 })
 Panels text "Pitch" style=TextStyle { size: 11.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels text "pitch, -0.5 to 0.5" style=TextStyle { size: 11.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels text "Not connected, reads 0." style=TextStyle { size: 11.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=true
-Panels Quad(Quad { rect: Rect { x: 1178.0, y: 414.0, width: 12.0, height: 12.0 }, fill: #9154f2ff, border: #9154f2ff, border_width: 2.0, radius: 6.0, angle: 0.0 })
-Panels Quad(Quad { rect: Rect { x: 1183.0, y: 416.0, width: 2.0, height: 5.0 }, fill: #22242aff, border: #00000000, border_width: 0.0, radius: 1.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1178.0, y: 430.0, width: 12.0, height: 12.0 }, fill: #9154f2ff, border: #9154f2ff, border_width: 2.0, radius: 6.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1183.0, y: 432.0, width: 2.0, height: 5.0 }, fill: #22242aff, border: #00000000, border_width: 0.0, radius: 1.0, angle: 0.0 })
 Panels text "Phase" style=TextStyle { size: 11.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels text "phase, 0 to 1" style=TextStyle { size: 11.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels text "From Phase Phase." style=TextStyle { size: 11.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=true
+Panels Quad(Quad { rect: Rect { x: 1179.111, y: 465.1109, width: 9.778175, height: 9.778175 }, fill: #00000000, border: #8399ffff, border_width: 2.0, radius: 1.0, angle: 0.7853982 })
+Panels text "Phase mod" style=TextStyle { size: 11.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels text "modulation, -1 to 1" style=TextStyle { size: 11.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
+Panels text "Not connected, reads 0." style=TextStyle { size: 11.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=true
 Panels text "Outputs" style=TextStyle { size: 11.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
-Panels Quad(Quad { rect: Rect { x: 1178.0, y: 469.0, width: 12.0, height: 12.0 }, fill: #35e6f5ff, border: #35e6f5ff, border_width: 2.0, radius: 6.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1178.0, y: 518.0, width: 12.0, height: 12.0 }, fill: #35e6f5ff, border: #35e6f5ff, border_width: 2.0, radius: 6.0, angle: 0.0 })
 Panels text "Out" style=TextStyle { size: 11.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels text "audio, -1 to 1" style=TextStyle { size: 11.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels text "To SVF In." style=TextStyle { size: 11.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=true
@@ -109,12 +113,12 @@ Panels Begin(Rect { x: 382.0, y: 880.0, width: 1048.0, height: 16.0 })
 Panels text "no feedback loops" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels End
 Panels End
-Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M5 1.75V6M11 1.75V6M8 11V14.5M3 6H13V7.5A5 4 0 0 1 3 7.5Z", fill: "M3 6H13V7.5A5 4 0 0 1 3 7.5Z" }, grid: 16.0, rect: Rect { x: -22.272732, y: 404.31818, width: 13.090909, height: 13.090909 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 0.0, y: 396.13635, width: 106.99999, height: 196.36365 } })
-Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M8 1.75A6.25 6.25 0 1 1 7.99 1.75M8 8L11 5", fill: "" }, grid: 16.0, rect: Rect { x: 247.72726, y: 404.31818, width: 13.090909, height: 13.090909 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 242.0, y: 396.13635, width: 135.0, height: 171.81818 } })
-Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 8C3.5 2.5 5.5 2.5 8 8S12.5 13.5 14.5 8", fill: "" }, grid: 16.0, rect: Rect { x: 517.72723, y: 404.31818, width: 13.090909, height: 13.090909 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 512.0, y: 396.13635, width: 135.0, height: 122.727295 } })
-Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 5.5H7.5C9 5.5 9.5 3.5 10.5 4.5C11.5 5.5 12.5 11 14.5 13.5", fill: "" }, grid: 16.0, rect: Rect { x: 787.72723, y: 404.31818, width: 13.090909, height: 13.090909 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 782.0, y: 396.13635, width: 135.0, height: 282.2727 } })
-Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 14L4.5 2.5L8 8.5H11L14.5 14", fill: "" }, grid: 16.0, rect: Rect { x: -22.272732, y: 698.86365, width: 13.090909, height: 13.090909 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 0.0, y: 690.6818, width: 156.09091, height: 184.31818 } })
-Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 14L4.5 2.5L8 8.5H11L14.5 14", fill: "" }, grid: 16.0, rect: Rect { x: 247.72726, y: 698.86365, width: 13.090909, height: 13.090909 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 242.0, y: 690.6818, width: 184.09091, height: 184.09088 } })
+Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M5 1.75V6M11 1.75V6M8 11V14.5M3 6H13V7.5A5 4 0 0 1 3 7.5Z", fill: "M3 6H13V7.5A5 4 0 0 1 3 7.5Z" }, grid: 16.0, rect: Rect { x: -22.272732, y: 392.04544, width: 13.090909, height: 13.090909 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 0.0, y: 383.86362, width: 106.99999, height: 196.36362 } })
+Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M8 1.75A6.25 6.25 0 1 1 7.99 1.75M8 8L11 5", fill: "" }, grid: 16.0, rect: Rect { x: 247.72726, y: 392.04544, width: 13.090909, height: 13.090909 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 242.0, y: 383.86362, width: 135.0, height: 171.81815 } })
+Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 8C3.5 2.5 5.5 2.5 8 8S12.5 13.5 14.5 8", fill: "" }, grid: 16.0, rect: Rect { x: 517.72723, y: 392.04544, width: 13.090909, height: 13.090909 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 512.0, y: 383.86362, width: 135.0, height: 147.27274 } })
+Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 5.5H7.5C9 5.5 9.5 3.5 10.5 4.5C11.5 5.5 12.5 11 14.5 13.5", fill: "" }, grid: 16.0, rect: Rect { x: 787.72723, y: 392.04544, width: 13.090909, height: 13.090909 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 782.0, y: 383.86362, width: 135.0, height: 282.27274 } })
+Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 14L4.5 2.5L8 8.5H11L14.5 14", fill: "" }, grid: 16.0, rect: Rect { x: -22.272732, y: 686.5909, width: 13.090909, height: 13.090909 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 0.0, y: 678.40906, width: 156.09091, height: 196.59094 } })
+Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 14L4.5 2.5L8 8.5H11L14.5 14", fill: "" }, grid: 16.0, rect: Rect { x: 247.72726, y: 686.5909, width: 13.090909, height: 13.090909 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 242.0, y: 678.40906, width: 184.09091, height: 184.09094 } })
 Canvas.text text "MIDI Note" style=TextStyle { size: 10.5, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "Level" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
 Canvas.text text "Pitch" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
@@ -137,6 +141,7 @@ Canvas.text text "Octave" style=TextStyle { size: 9.0, line_height: 1.2, weight:
 Canvas.text text "Sine" style=TextStyle { size: 10.5, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "Pitch" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
 Canvas.text text "Phase" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
+Canvas.text text "Phase mod" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
 Canvas.text text "Out" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#eceef2ff align=Right vertical=Center wrap=false
 Canvas.text text "Tune" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Octave" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
@@ -181,19 +186,19 @@ Canvas.text text "Curve" style=TextStyle { size: 9.0, line_height: 1.2, weight: 
 Canvas.text Begin(Rect { x: 953.0, y: 719.0, width: 200.0, height: 150.0 })
 Canvas.text Quad(Quad { rect: Rect { x: 953.0, y: 719.0, width: 200.0, height: 150.0 }, fill: #22252bff, border: #454954ff, border_width: 1.0, radius: 4.0, angle: 0.0 })
 Canvas.text Segment(Segment { from: Point { x: 1014.90247, y: 732.2358 }, to: Point { x: 1040.3008, y: 731.0813 }, width: 1.25, colour: #ec854dff })
-Canvas.text Segment(Segment { from: Point { x: 1040.3008, y: 731.0813 }, to: Point { x: 1065.6992, y: 728.77234 }, width: 1.25, colour: #9154f2ff })
-Canvas.text Segment(Segment { from: Point { x: 1065.6992, y: 728.77234 }, to: Point { x: 1091.0975, y: 736.2764 }, width: 1.25, colour: #35e6f5ff })
+Canvas.text Segment(Segment { from: Point { x: 1040.3008, y: 731.0813 }, to: Point { x: 1065.6992, y: 729.9268 }, width: 1.25, colour: #9154f2ff })
+Canvas.text Segment(Segment { from: Point { x: 1065.6992, y: 729.9268 }, to: Point { x: 1091.0975, y: 736.2764 }, width: 1.25, colour: #35e6f5ff })
 Canvas.text Segment(Segment { from: Point { x: 1017.21136, y: 761.6748 }, to: Point { x: 1014.90247, y: 732.2358 }, width: 1.25, colour: #8399ffff })
 Canvas.text Quad(Quad { rect: Rect { x: 1008.55286, y: 723.0, width: 12.699187, height: 18.471546 }, fill: #2b2e35ff, border: #777d88ff, border_width: 1.0, radius: 1.0, angle: 0.0 })
 Canvas.text Quad(Quad { rect: Rect { x: 1033.9512, y: 723.0, width: 12.699187, height: 16.162601 }, fill: #2b2e35ff, border: #777d88ff, border_width: 1.0, radius: 1.0, angle: 0.0 })
-Canvas.text Quad(Quad { rect: Rect { x: 1059.3496, y: 723.0, width: 12.699187, height: 11.544716 }, fill: #2b2e35ff, border: #777d88ff, border_width: 1.0, radius: 1.0, angle: 0.0 })
+Canvas.text Quad(Quad { rect: Rect { x: 1059.3496, y: 723.0, width: 12.699187, height: 13.85366 }, fill: #2b2e35ff, border: #777d88ff, border_width: 1.0, radius: 1.0, angle: 0.0 })
 Canvas.text Quad(Quad { rect: Rect { x: 1084.7479, y: 723.0, width: 12.699187, height: 26.552847 }, fill: #2b2e35ff, border: #777d88ff, border_width: 1.0, radius: 1.0, angle: 0.0 })
 Canvas.text Quad(Quad { rect: Rect { x: 1008.55286, y: 750.70734, width: 17.317074, height: 21.934961 }, fill: #2b2e35ff, border: #777d88ff, border_width: 1.0, radius: 1.0, angle: 0.0 })
 Canvas.text Quad(Quad { rect: Rect { x: 1008.55286, y: 838.44714, width: 13.85366, height: 26.552847 }, fill: #2b2e35ff, border: #777d88ff, border_width: 1.0, radius: 1.0, angle: 0.0 })
 Canvas.text Quad(Quad { rect: Rect { x: 1033.9512, y: 750.70734, width: 17.317074, height: 17.317074 }, fill: #2b2e35ff, border: #777d88ff, border_width: 1.0, radius: 1.0, angle: 0.0 })
-Canvas.text Quad(Quad { rect: Rect { x: 1011.18677, y: 689.49896, width: 109.02488, height: 78.54683 }, fill: #00000000, border: #eceef2ff, border_width: 1.0, radius: 0.0, angle: 0.0 })
+Canvas.text Quad(Quad { rect: Rect { x: 1011.18677, y: 690.65344, width: 109.02488, height: 78.54683 }, fill: #00000000, border: #eceef2ff, border_width: 1.0, radius: 0.0, angle: 0.0 })
 Canvas.text End
-canvas.camera 34.22223 -435.27777 0.8181818
+canvas.camera 34.22223 -420.27777 0.8181818
 canvas.background #1c1e23ff
 canvas.cable_dim 0.4
 canvas.scene.cables 225 409 0 49 #8399ffff 2.4 0 1.2 0
@@ -205,8 +210,8 @@ canvas.scene.shapes 0 8 165 240 #00000059 #00000000 10 0 1 0 20 0 0 0
 canvas.scene.shapes 0 0 165 240 #2b2e35ff #777d88ff 10 1.5 1 0 0 0 0 0
 canvas.scene.shapes 330 8 165 210 #00000059 #00000000 10 0 1 0 20 0 0 0
 canvas.scene.shapes 330 0 165 210 #2b2e35ff #777d88ff 10 1.5 1 0 0 0 0 0
-canvas.scene.shapes 660 8 165 150 #00000059 #00000000 10 0 1 0 20 0 0 0
-canvas.scene.shapes 660 0 165 150 #2b2e35ff #777d88ff 10 1.5 1 0 0 0 0 0
+canvas.scene.shapes 660 8 165 180 #00000059 #00000000 10 0 1 0 20 0 0 0
+canvas.scene.shapes 660 0 165 180 #2b2e35ff #777d88ff 10 1.5 1 0 0 0 0 0
 canvas.scene.shapes 990 8 165 345 #00000059 #00000000 10 0 1 0 20 0 0 0
 canvas.scene.shapes 990 0 165 345 #2b2e35ff #777d88ff 10 1.5 1 0 0 0 0 0
 canvas.scene.shapes 0 368 225 285 #00000059 #00000000 10 0 1 0 20 0 0 0
@@ -237,6 +242,7 @@ canvas.scene.shapes 494 45 2 5 #2b2e35ff #00000000 1 0 1 0 0 0 0 0
 canvas.scene.shapes 656 42 8 14 #00000000 #ec854dff 4 2 1 0 0 0 0 0
 canvas.scene.shapes 654 69 12 12 #9154f2ff #9154f2ff 6 2 1 0 0 0 0 0
 canvas.scene.shapes 659 71 2 5 #2b2e35ff #00000000 1 0 1 0 0 0 0 0
+canvas.scene.shapes 655.1109 96.110916 9.778175 9.778175 #00000000 #8399ffff 1 2 1 0.7853982 0 0 0 0
 canvas.scene.shapes 819 43 12 12 #35e6f5ff #35e6f5ff 6 2 1 0 0 0 0 0
 canvas.scene.shapes 984 43 12 12 #35e6f5ff #35e6f5ff 6 2 1 0 0 0 0 0
 canvas.scene.shapes 986 68 8 14 #00000000 #ec854dff 4 2 1 0 0 0 0 0
@@ -267,10 +273,10 @@ canvas.controls.arcs 382.5 173.78 11 2.1 -2.3561945 4.712389 0 0 #888e9aff 0 0 0
 canvas.controls.arcs 382.5 173.78 11 2.1 -2.3561945 2.3561945 0 0 #f5a623ff 0 0 0 0
 canvas.controls.arcs 442.5 173.78 11 2.1 -2.3561945 4.712389 0 0 #888e9aff 0 0 0 0
 canvas.controls.arcs 442.5 173.78 11 2.1 -2.3561945 2.3561945 0 0 #f5a623ff 0 0 0 0
-canvas.controls.arcs 720 113.78 11 2.1 -2.3561945 4.712389 0 0 #888e9aff 0 0 0 0
-canvas.controls.arcs 720 113.78 11 2.1 -2.3561945 2.3561945 0 0 #f5a623ff 0 0 0 0
-canvas.controls.arcs 765 113.78 11 2.1 -2.3561945 4.712389 0 0 #888e9aff 0 0 0 0
-canvas.controls.arcs 765 113.78 11 2.1 -2.3561945 2.3561945 0 0 #f5a623ff 0 0 0 0
+canvas.controls.arcs 720 143.78 11 2.1 -2.3561945 4.712389 0 0 #888e9aff 0 0 0 0
+canvas.controls.arcs 720 143.78 11 2.1 -2.3561945 2.3561945 0 0 #f5a623ff 0 0 0 0
+canvas.controls.arcs 765 143.78 11 2.1 -2.3561945 4.712389 0 0 #888e9aff 0 0 0 0
+canvas.controls.arcs 765 143.78 11 2.1 -2.3561945 2.3561945 0 0 #f5a623ff 0 0 0 0
 canvas.controls.arcs 1042.5 308.78 11 2.1 -2.3561945 4.712389 0 0 #888e9aff 0 0 0 0
 canvas.controls.arcs 1042.5 308.78 11 2.1 -2.3561945 2.668736 0 0 #f5a623ff 0 0 0 0
 canvas.controls.arcs 1102.5 308.78 11 2.1 -2.3561945 4.712389 0 0 #888e9aff 0 0 0 0
@@ -350,10 +356,10 @@ canvas.controls.shapes 374.56 165.84 15.88 15.88 #262a31ff #00000000 7.94 0 1 0 
 canvas.controls.shapes 381.65 165.84 1.7 6.7200003 #f5a623ff #00000000 0.85 0 1 0 0 0 0 0
 canvas.controls.shapes 434.56 165.84 15.88 15.88 #262a31ff #00000000 7.94 0 1 0 0 0 0 0
 canvas.controls.shapes 441.65 165.84 1.7 6.7200003 #f5a623ff #00000000 0.85 0 1 0 0 0 0 0
-canvas.controls.shapes 712.06 105.84 15.88 15.88 #262a31ff #00000000 7.94 0 1 0 0 0 0 0
-canvas.controls.shapes 719.15 105.84 1.7 6.7200003 #f5a623ff #00000000 0.85 0 1 0 0 0 0 0
-canvas.controls.shapes 757.06 105.84 15.88 15.88 #262a31ff #00000000 7.94 0 1 0 0 0 0 0
-canvas.controls.shapes 764.15 105.84 1.7 6.7200003 #f5a623ff #00000000 0.85 0 1 0 0 0 0 0
+canvas.controls.shapes 712.06 135.84 15.88 15.88 #262a31ff #00000000 7.94 0 1 0 0 0 0 0
+canvas.controls.shapes 719.15 135.84 1.7 6.7200003 #f5a623ff #00000000 0.85 0 1 0 0 0 0 0
+canvas.controls.shapes 757.06 135.84 15.88 15.88 #262a31ff #00000000 7.94 0 1 0 0 0 0 0
+canvas.controls.shapes 764.15 135.84 1.7 6.7200003 #f5a623ff #00000000 0.85 0 1 0 0 0 0 0
 canvas.controls.shapes 992.25 157.5 160.5 135 #22252bff #00000000 6 0 1 0 0 0 0 0
 canvas.controls.shapes 1014.8491 168.5 1 53 #2e333bff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.shapes 1029.1982 168.5 1 53 #2e333bff #00000000 0 0 1 0 0 0 0 0
@@ -824,7 +830,7 @@ canvas.overlay.shapes 485.5 39.5 19 19 #00000000 #7ce08aff 9.5 1.5 1 0 0 0 0 0
 canvas.overlay.shapes 650.5 65.5 19 19 #00000000 #7ce08aff 9.5 1.5 1 0 0 0 0 0
 canvas.overlay.shapes 815.5 39.5 19 19 #00000000 #7ce08aff 9.5 1.5 1 0 0 0 0 0
 canvas.overlay.shapes 980.5 39.5 19 19 #00000000 #7ce08aff 9.5 1.5 1 0 0 0 0 0
-canvas.overlay.shapes 660 0 165 150 #00000000 #f4f6f8ff 10 2.4444444 1 0 0 0 0 0
+canvas.overlay.shapes 660 0 165 180 #00000000 #f4f6f8ff 10 2.4444444 1 0 0 0 0 0
 canvas.overlay.shapes 744.94446 38.444443 68.111115 21.11111 #00000000 #6cb4f0ff 3 2.4444444 1 0 0 0 0 0
 canvas.overlay.shapes 408.49927 108.53151 9.374888 8 #9154f2ff #00000000 4 0 1 0.04584609 0 0 0 0
 canvas.overlay.shapes 409.86694 108.65726 9.374891 8 #9154f2ff #00000000 4 0 1 0.13753456 0 0 0 0

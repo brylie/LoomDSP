@@ -9,10 +9,10 @@ One page for each built-in module and slot role, made from its descriptor. After
 | Module | ID | Description |
 |---|---|---|
 | [Noise](loom.osc.noise.md) | `loom.osc.noise` | White, pink, or brown noise. The same Seed value repeats the same noise sequence. |
-| [Pulse](loom.osc.pulse.md) | `loom.osc.pulse` | A pulse wave at the pitch, with a set width and smoothed edges for clean high notes. Connect a Phase module to the Phase input to drive it with a cable. |
-| [Saw](loom.osc.saw.md) | `loom.osc.saw` | A sawtooth wave at the pitch, with every harmonic and smoothed edges for clean high notes. Connect a Phase module to the Phase input to drive it with a cable. |
-| [Sine](loom.osc.sine.md) | `loom.osc.sine` | A sine wave at the pitch. Connect a Phase module to the Phase input to drive it with a cable. |
-| [Triangle](loom.osc.triangle.md) | `loom.osc.triangle` | A triangle wave at the pitch, with few harmonics and smoothed corners for clean high notes. Connect a Phase module to the Phase input to drive it with a cable. |
+| [Pulse](loom.osc.pulse.md) | `loom.osc.pulse` | A pulse wave at the pitch, with a set width and smoothed edges for clean high notes. A Phase module on the Phase input drives it with a cable, and Phase mod moves the wave without changing its pitch. |
+| [Saw](loom.osc.saw.md) | `loom.osc.saw` | A sawtooth wave at the pitch, with every harmonic and smoothed edges for clean high notes. A Phase module on the Phase input drives it with a cable, and Phase mod moves the wave without changing its pitch. |
+| [Sine](loom.osc.sine.md) | `loom.osc.sine` | A sine wave at the pitch. A Phase module on the Phase input drives it with a cable, and Phase mod moves the wave without changing its pitch. |
+| [Triangle](loom.osc.triangle.md) | `loom.osc.triangle` | A triangle wave at the pitch, with few harmonics and smoothed corners for clean high notes. A Phase module on the Phase input drives it with a cable, and Phase mod moves the wave without changing its pitch. |
 
 ## Filters and effects
 
@@ -130,5 +130,5 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Filter](loom.role.filter.md) | `loom.role.filter` | Shapes the spectrum of a signal around a cutoff frequency. |
 | [Modulator](loom.role.modulator.md) | `loom.role.modulator` | Makes a moving level to modulate parameters with. |
 | [Shaper](loom.role.shaper.md) | `loom.role.shaper` | Distorts a signal. |
-| [Sound source](loom.role.source.md) | `loom.role.source` | Makes a sound. An oscillator plays at its pitch, or follows a phase cable. |
+| [Sound source](loom.role.source.md) | `loom.role.source` | Makes a sound. An oscillator plays at its pitch, or follows a phase cable, and phase mod moves where its wave is read. |
 | [Voice](loom.role.voice.md) | `loom.role.voice` | Plays one note from a pitch, a gate, and a velocity. |

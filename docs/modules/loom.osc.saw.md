@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-A sawtooth wave at the pitch, with every harmonic and smoothed edges for clean high notes. Connect a Phase module to the Phase input to drive it with a cable.
+A sawtooth wave at the pitch, with every harmonic and smoothed edges for clean high notes. A Phase module on the Phase input drives it with a cable, and Phase mod moves the wave without changing its pitch.
 
 | | |
 |---|---|
@@ -18,6 +18,7 @@ A sawtooth wave at the pitch, with every harmonic and smoothed edges for clean h
 |---|---|---|---|
 | **Pitch** (`pitch`) | pitch | 0 | Sets the frequency. 0 is middle C, and +0.1 is one octave up. Ignored while a phase cable is connected. |
 | **Phase** (`phase`) | phase | own phase | Position in the wave, from 0 to 1. With no cable, the oscillator runs its own phase at the pitch. A cable replaces it. |
+| **Phase mod** (`pm`) | modulation | 0 | Moves where the wave is read, in cycles: 1 is one whole cycle. Adds to the own phase or to a phase cable. The pitch does not change. |
 
 ## Outputs
 

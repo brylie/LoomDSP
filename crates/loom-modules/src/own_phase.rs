@@ -3,9 +3,10 @@
 //! `docs/design/oscillators.md`).
 //!
 //! Everything a module with an own phase needs is here, so the next one
-//! copies nothing: the `pitch` and `phase` ports, the `tune` and `octave`
-//! knobs, the phase itself ([`PitchedPhase`], shared with the Phase module
-//! so the two are bit-identical), and [`split`], which reads one call's
+//! copies nothing: the `pitch`, `phase`, and `pm` ports, the `tune` and
+//! `octave` knobs, the phase itself ([`PitchedPhase`], shared with the
+//! Phase module so the two are bit-identical), [`shift`], which adds `pm`
+//! as Phase Shift adds its offset, and [`split`], which reads one call's
 //! inputs. The ADR has the checklist, and `tests/own_phase.rs` checks every
 //! module that declares [`PortDefault::OwnPhase`].
 
@@ -74,6 +75,19 @@ pub(crate) const PHASE_PORT: PortSpec = PortSpec {
     signal: SignalType::Phase,
     description: "Position in the wave, from 0 to 1. With no cable, the oscillator runs its own phase at the pitch. A cable replaces it.",
     default: PortDefault::OwnPhase,
+    range: loom_core::PortRange::Signal,
+    channels: Channels::Downmix,
+};
+
+/// The `pm` input of a module with an own phase. It must be input 2. It
+/// adds to the phase the wave reads, after the own phase or a cable is
+/// chosen (oscillators.md, rules 10 and 11).
+pub(crate) const PM_PORT: PortSpec = PortSpec {
+    name: "pm",
+    label: "Phase mod",
+    signal: SignalType::Modulation,
+    description: "Moves where the wave is read, in cycles: 1 is one whole cycle. Adds to the own phase or to a phase cable. The pitch does not change.",
+    default: PortDefault::Value(0.0),
     range: loom_core::PortRange::Signal,
     channels: Channels::Downmix,
 };
@@ -160,8 +174,8 @@ pub(crate) struct OwnPhasePorts {
 
 impl OwnPhasePorts {
     /// The indices in `descriptor`. Fails the build unless `pitch` is input
-    /// 0 and `phase` input 1, which [`split`] needs, and the module has
-    /// `tune` and `octave`.
+    /// 0, `phase` input 1, and `pm` input 2, which [`split`] needs, and the
+    /// module has `tune` and `octave`.
     pub(crate) const fn of(descriptor: &ModuleDescriptor) -> Self {
         assert!(
             matches!(descriptor.input_index("pitch"), Some(0)),
@@ -171,6 +185,7 @@ impl OwnPhasePorts {
             matches!(descriptor.input_index("phase"), Some(1)),
             "phase must be input 1"
         );
+        assert!(matches!(descriptor.input_index("pm"), Some(2)), "pm must be input 2");
         Self {
             phase_in: 1,
             tune: descriptor.param_index("tune").unwrap(),
@@ -193,26 +208,32 @@ impl OwnPhasePorts {
 }
 
 /// Where a module reads its phase for one call: its own, run from the
-/// pitch and the knobs, or the cable's (oscillators.md, rules 1 and 2).
+/// pitch and the knobs, or the cable's (oscillators.md, rules 1 and 2),
+/// moved by `pm` (rule 10).
 pub(crate) struct PhaseIn<'a> {
     /// True while this voice reads the phase input's default.
     own: bool,
     pitch: &'a [f32],
     cable: &'a [f32],
+    /// The `pm` input, in cycles. Unplugged, it reads 0 and adds nothing.
+    pm: &'a [f32],
     tune: Param<'a>,
     octave: Param<'a>,
 }
 
 impl PhaseIn<'_> {
-    /// The phase for frame `i`. The own phase only moves while it is used,
-    /// so it holds while a cable is connected (rule 3).
+    /// The phase the wave reads at frame `i`: the own phase or the
+    /// cable's, moved by `pm` as Phase Shift with its knob at 0 would move
+    /// it. The own phase only moves while it is used, so it holds while a
+    /// cable is connected (rule 3).
     #[inline]
     pub(crate) fn at(&self, i: usize, own: &mut PitchedPhase) -> f32 {
-        if self.own {
+        let phase = if self.own {
             own.tick(i, self.pitch[i], self.tune, self.octave)
         } else {
             self.cable[i]
-        }
+        };
+        shift(phase, 0.0, self.pm[i])
     }
 }
 
@@ -222,12 +243,13 @@ impl PhaseIn<'_> {
 pub(crate) fn split<'a>(io: &'a mut PortIo<'_>, ports: OwnPhasePorts) -> (PhaseIn<'a>, &'a mut [f32]) {
     let own = io.uses_default(ports.phase_in);
     let (tune, octave) = (io.param(ports.tune), io.param(ports.octave));
-    let ([pitch, cable], [out]) = io.split::<2, 1>();
+    let ([pitch, cable, pm], [out]) = io.split::<3, 1>();
     (
         PhaseIn {
             own,
             pitch,
             cable,
+            pm,
             tune,
             octave,
         },

@@ -42,8 +42,8 @@ fn own(descriptor: &ModuleDescriptor, params: &[(&str, f32)], pitch: &[f32]) -> 
     run(
         module.as_mut(),
         RATE,
-        &[pitch, &zeros],
-        &[true, false],
+        &[pitch, &zeros, &zeros],
+        &[true, false, false],
         &mut [&mut out],
         &[],
     );
@@ -54,11 +54,12 @@ fn own(descriptor: &ModuleDescriptor, params: &[(&str, f32)], pitch: &[f32]) -> 
 fn cabled(descriptor: &ModuleDescriptor, params: &[(&str, f32)], pitch: &[f32], phase: &[f32]) -> Vec<f32> {
     let mut module = create(descriptor, params);
     let mut out = vec![0.0; phase.len()];
+    let no_pm = vec![0.0; phase.len()];
     run(
         module.as_mut(),
         RATE,
-        &[pitch, phase],
-        &[true, true],
+        &[pitch, phase, &no_pm],
+        &[true, true, false],
         &mut [&mut out],
         &[],
     );
@@ -135,24 +136,24 @@ fn own_phase_holds_while_a_cable_is_connected() {
     run(
         module.as_mut(),
         RATE,
-        &[&pitch[..100], &zeros],
-        &[true, false],
+        &[&pitch[..100], &zeros, &zeros],
+        &[true, false, false],
         &mut [&mut first],
         &[],
     );
     run(
         module.as_mut(),
         RATE,
-        &[&pitch[..100], &cable],
-        &[true, true],
+        &[&pitch[..100], &cable, &zeros],
+        &[true, true, false],
         &mut [&mut held],
         &[],
     );
     run(
         module.as_mut(),
         RATE,
-        &[&pitch[..100], &zeros],
-        &[true, false],
+        &[&pitch[..100], &zeros, &zeros],
+        &[true, false, false],
         &mut [&mut after],
         &[],
     );
@@ -206,8 +207,8 @@ fn reset_starts_the_own_phase_again() {
         run(
             module.as_mut(),
             RATE,
-            &[&pitch, &zeros],
-            &[true, false],
+            &[&pitch, &zeros, &zeros],
+            &[true, false, false],
             &mut [&mut first],
             &[],
         );
@@ -215,8 +216,8 @@ fn reset_starts_the_own_phase_again() {
         run(
             module.as_mut(),
             RATE,
-            &[&pitch, &zeros],
-            &[true, false],
+            &[&pitch, &zeros, &zeros],
+            &[true, false, false],
             &mut [&mut second],
             &[],
         );
