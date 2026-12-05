@@ -13,7 +13,23 @@ use loom_core::signal::pitch;
 use loom_core::{
     Channels, ModuleDescriptor, Param, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, SignalType, Widget,
 };
-use loom_dsp::phase::Phasor;
+use loom_dsp::phase::{Phasor, wrap};
+
+/// A phase moved along its cycle by a knob and an offset, all in cycles:
+/// `wrap(wrap(phase) + knob + wrap(offset))`, added left to right. A phase
+/// that is not finite gives 0, and an offset that is not finite adds 0.
+/// Each term is wrapped first, so a huge value cannot overflow the sum or
+/// lose its fraction. Phase Shift and the `pm` input of every module with
+/// an own phase share it, so the two are the same, bit for bit
+/// (oscillators.md, rules 10 and 15).
+#[inline]
+pub(crate) fn shift(phase: f32, knob: f32, offset: f32) -> f32 {
+    if !phase.is_finite() {
+        return 0.0;
+    }
+    let moved = if offset.is_finite() { wrap(offset) } else { 0.0 };
+    wrap(wrap(phase) + knob + moved)
+}
 
 /// The `tune` parameter of Phase.
 pub(crate) const TUNE_PARAM: ParamSpec = ParamSpec {
@@ -218,3 +234,6 @@ pub(crate) fn split<'a>(io: &'a mut PortIo<'_>, ports: OwnPhasePorts) -> (PhaseI
         out,
     )
 }
+
+#[cfg(test)]
+mod tests;

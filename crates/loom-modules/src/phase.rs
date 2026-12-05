@@ -27,7 +27,7 @@ pub(crate) const fn ring_face(handles: &'static [loom_core::Handle], form: RingF
         draws: FaceDraw::PhaseRing { form },
     }
 }
-use crate::own_phase::{OCTAVE_PARAM, PitchedPhase, TUNE_PARAM};
+use crate::own_phase::{OCTAVE_PARAM, PitchedPhase, TUNE_PARAM, shift};
 use loom_core::signal::{EdgeDetector, WrapDetector, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, LineForm, Module, ModuleConfig,
@@ -762,18 +762,8 @@ impl Module for PhaseShift {
             // Tick even when modulated, so removing the assignment continues
             // the glide from here.
             let offset = offset_param.at_or(i, self.offset.tick());
-            // A bad offset is no offset. Each term is wrapped first, so huge
-            // values cannot overflow the sum or lose its fraction.
-            let moved = if offset_in[i].is_finite() {
-                wrap(offset_in[i])
-            } else {
-                0.0
-            };
-            *out = if phase[i].is_finite() {
-                wrap(wrap(phase[i]) + offset + moved)
-            } else {
-                0.0
-            };
+            // The same sum as an oscillator's `pm` input.
+            *out = shift(phase[i], offset, offset_in[i]);
         }
     }
 
