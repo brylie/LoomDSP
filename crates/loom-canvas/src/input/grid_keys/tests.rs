@@ -735,6 +735,35 @@ fn the_cell_ring_shows_inside_only() {
     assert_eq!(count(&state), outside + 1);
 }
 
+/// At the Reduced step's 68%, a grabbed cell still draws its ring, twice
+/// as wide as a focused cell's, so the grab shows at every zoom a tile
+/// draws its widgets at (panel-widgets.md, Step grid, Focus).
+#[test]
+fn the_grab_ring_shows_at_the_reduced_step() {
+    let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = focused();
+    let zoom = 0.68;
+    state.camera.zoom = zoom;
+    press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    while on(&state).is_some_and(|(lane, _, _)| lane != VALUE) {
+        press(&canvas, &mut state, Key::Down, Modifiers::NONE);
+    }
+    press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    assert_eq!(on(&state).map(|(lane, _, grab)| (lane, grab)), Some((VALUE, true)));
+    let ring = canvas.style.canvas.part_focus_ring;
+    let target = Shape::new(Rect::default(), 0.0, ring, ring, 0.0).border();
+    let width = canvas.style.canvas.part_focus_ring_width * 2.0 / zoom;
+    let overlay = canvas.overlay(&state, &LinesCache::default());
+    let grabbed = overlay
+        .shapes
+        .iter()
+        .filter(|shape| shape.border() == target)
+        .filter(|shape| (shape.border_width() - width).abs() < 1e-4)
+        .count();
+    assert_eq!(grabbed, 1, "the grabbed cell's ring is drawn");
+}
+
 /// Enter goes back to the cell the keyboard left on this grid only: a
 /// cell left on another grid gives the first cell.
 #[test]

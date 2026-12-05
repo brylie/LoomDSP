@@ -77,7 +77,7 @@ pub static SEQUENCE: ModuleDescriptor = ModuleDescriptor {
     }
     .integer()],
     role: ModuleRole::Dsp(|_| Box::new(Sequence::default())),
-    panel: Panel::new(37, 30, &WIDGETS),
+    panel: Panel::new(37, 31, &WIDGETS),
     displays: &DISPLAYS,
     data: &[
         slot(
@@ -152,12 +152,13 @@ pub static SEQUENCE: ModuleDescriptor = ModuleDescriptor {
 /// The step grids of [`SEQUENCE`]: `pattern`'s four lanes, named in a
 /// column, `scale`'s one lane, as long as `length` says, with its knob, and
 /// the Rows slot's eight lanes under them. A unit of room on each side keeps the
-/// cells and names off the tile's edges.
+/// cells and names off the tile's edges, and a unit between the knob and the
+/// grids above and below it keeps the grids' focus rings off the knob.
 static WIDGETS: [Widget; 4] = [
     Widget::grid(1, 0, "pattern", &PATTERN_GRID),
     Widget::grid(1, 9, "scale", &SCALE_GRID),
-    Widget::knob(33, 9, "length"),
-    Widget::grid(1, 13, "length", &ROWS_GRID),
+    Widget::knob(33, 10, "length"),
+    Widget::grid(1, 14, "length", &ROWS_GRID),
 ];
 
 /// The display values of [`SEQUENCE`]: the step `pattern` plays.
