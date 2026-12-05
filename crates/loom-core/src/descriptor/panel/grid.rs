@@ -1,0 +1,171 @@
+//! The step grid on a panel: its binding to a pattern slot, and the
+//! registry's checks of it (panel-widgets.md, Step grid).
+
+use super::{Widget, WidgetKind};
+use crate::descriptor::{DataKind, DisplayKind, ModuleDescriptor};
+
+/// Most steps a step grid draws across before it scrolls sideways. At two
+/// grid units a step, 16 steps are 480 px at 100% zoom.
+pub const MAX_ACROSS: u8 = 16;
+
+/// What a step grid shows of its pattern slot. The widget's `bind` names
+/// the slot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GridSpec {
+    /// One entry for each lane of the slot, in the slot's order.
+    pub lanes: &'static [GridLane],
+    /// Steps drawn across, 1 to [`MAX_ACROSS`], and no more than the slot
+    /// holds. A slot with more steps scrolls sideways.
+    pub across: u8,
+}
+
+/// One lane of a step grid. Whether it holds gates, values, both, or
+/// chords comes from the slot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GridLane {
+    /// What the lane is, such as "Kick", for hover text and a screen reader.
+    pub label: &'static str,
+    /// The whole-number parameter that says how many of the lane's steps
+    /// play, if one does. The grid draws that many, at the parameter's base
+    /// value: a modulated length moves no cells.
+    pub length: Option<&'static str>,
+    /// The display value that says which step of the lane plays, counted
+    /// from 0, if one does.
+    pub playing: Option<&'static str>,
+}
+
+impl GridLane {
+    /// A lane called `label`, with every step of the slot drawn and no
+    /// playing step.
+    pub const fn new(label: &'static str) -> Self {
+        Self {
+            label,
+            length: None,
+            playing: None,
+        }
+    }
+
+    /// This lane, drawn as long as the parameter `param` says.
+    pub const fn length(mut self, param: &'static str) -> Self {
+        self.length = Some(param);
+        self
+    }
+
+    /// This lane, with its playing step from the display value `display`.
+    pub const fn playing(mut self, display: &'static str) -> Self {
+        self.playing = Some(display);
+        self
+    }
+}
+
+impl GridSpec {
+    /// Width and height in grid units, with no scrollbar: two units a step
+    /// across, two a lane, and one row above for the playing step's marker.
+    pub const fn size(&self) -> (u8, u8) {
+        let lanes = self.lanes.len() as u8;
+        (2 * self.across, 2 * lanes + 1)
+    }
+}
+
+impl Widget {
+    /// A step grid at `x`, `y` on the pattern slot `slot`.
+    pub const fn grid(x: u8, y: u8, slot: &'static str, spec: &'static GridSpec) -> Self {
+        Self {
+            kind: WidgetKind::Grid { spec },
+            x,
+            y,
+            bind: slot,
+            caption: None,
+            shown_when: None,
+            width: None,
+            beside_knobs: false,
+        }
+    }
+
+    /// The data slot this widget edits: a step grid's slot. `None` for
+    /// every other widget. A data widget binds no parameter or display
+    /// value, so a slot may share its name with either.
+    pub const fn data_slot(&self) -> Option<&'static str> {
+        match self.kind {
+            WidgetKind::Grid { .. } => Some(self.bind),
+            _ => None,
+        }
+    }
+}
+
+impl ModuleDescriptor {
+    /// The number of steps the slot behind a step grid holds, when the grid
+    /// is bound to a pattern slot.
+    fn grid_steps(&self, widget: &Widget) -> Option<usize> {
+        let slot = &self.data[self.data_index(widget.data_slot()?)?];
+        match slot.kind {
+            DataKind::Pattern(pattern) => Some(pattern.steps),
+            _ => None,
+        }
+    }
+
+    /// True when the step grid `widget` needs a scrollbar row: its slot
+    /// holds more steps than it draws across.
+    pub fn grid_scrolls(&self, widget: &Widget) -> bool {
+        match widget.kind {
+            WidgetKind::Grid { spec } => self
+                .grid_steps(widget)
+                .is_some_and(|steps| steps > usize::from(spec.across)),
+            _ => false,
+        }
+    }
+
+    /// Checks the step grid at widget `index`: a pattern slot of this
+    /// module, one grid on it, a lane entry for each of its lanes, and
+    /// lengths and playing steps that this module has and that fit.
+    pub(super) fn check_grid(&self, index: usize, spec: &GridSpec) -> Result<(), &'static str> {
+        let widgets = self.panel.widgets;
+        let slot_name = widgets[index].bind;
+        let Some(slot) = self.data_index(slot_name).map(|i| &self.data[i]) else {
+            return Err("no such data slot");
+        };
+        // A slot that makes no sense is the slot check's to report.
+        if slot.problem().is_some() {
+            return Ok(());
+        }
+        let DataKind::Pattern(pattern) = slot.kind else {
+            return Err("a step grid needs a pattern slot");
+        };
+        if widgets[..index].iter().any(|w| w.data_slot() == Some(slot_name)) {
+            return Err("a slot has one step grid on a panel");
+        }
+        if spec.lanes.len() != pattern.lanes.len() {
+            return Err("a step grid names each lane of its slot, in order");
+        }
+        if spec.across == 0 || spec.across > MAX_ACROSS || usize::from(spec.across) > pattern.steps {
+            return Err("a step grid draws 1 to 16 steps across, and no more than its slot holds");
+        }
+        for lane in spec.lanes {
+            if lane.label.trim().is_empty() {
+                return Err("each lane of a step grid needs a label");
+            }
+            if let Some(length) = lane.length {
+                let fits = self
+                    .param_index(length)
+                    .map(|i| &self.params[i])
+                    .is_some_and(|p| p.options.integer && p.min >= 1.0 && p.max <= pattern.steps as f32);
+                if !fits {
+                    return Err("a lane's length is a whole-number parameter from 1 up to the steps its slot holds");
+                }
+            }
+            if let Some(playing) = lane.playing {
+                let Some(display) = self.displays.iter().find(|d| d.name == playing) else {
+                    return Err("a lane's playing step is a display value of this module");
+                };
+                // Reading a trigger takes it, so only the watcher may.
+                if display.kind == DisplayKind::Trigger {
+                    return Err("a lane's playing step cannot be a trigger, because reading one takes it");
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests;

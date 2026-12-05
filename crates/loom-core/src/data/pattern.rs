@@ -213,11 +213,27 @@ impl Pattern {
     /// This pattern with another step. `None` when there is no such step, or
     /// the lane holds chords. Control thread only, as it allocates.
     pub fn with_step(&self, lane: usize, step: usize, value: Step) -> Option<Self> {
-        self.with(lane, step, |lane| {
+        self.with_steps(lane, &[(step, value)])
+    }
+
+    /// This pattern with many steps of one lane changed at once, as a drag
+    /// across a step grid changes them: one copy, however many cells. Each
+    /// change is a step number and its new value, and a later change of one
+    /// step wins. `None` when a step does not exist or the lane holds
+    /// chords, and then nothing changes. Control thread only, as it
+    /// allocates.
+    pub fn with_steps(&self, lane: usize, changes: &[(usize, Step)]) -> Option<Self> {
+        if changes.iter().any(|&(step, _)| step >= Self::MAX_STEPS) {
+            return None;
+        }
+        let last = changes.iter().map(|&(step, _)| step).max().unwrap_or(0);
+        self.with(lane, last, |lane| {
             let Lane::Steps(steps) = lane else { return false };
-            let count = steps.len().max(step + 1);
+            let count = steps.len().max(last + 1);
             steps.resize(count, Step::DEFAULT);
-            steps[step] = value.limited(&mut Cut::default());
+            for &(step, value) in changes {
+                steps[step] = value.limited(&mut Cut::default());
+            }
             true
         })
     }

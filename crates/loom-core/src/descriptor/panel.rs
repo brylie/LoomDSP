@@ -5,6 +5,9 @@ use super::{
     ParamSpec, ShownWhen,
 };
 
+mod grid;
+pub use grid::{GridLane, GridSpec, MAX_ACROSS};
+
 /// Most values a select list can offer. A list this long still scrolls and
 /// types ahead in reasonable time, and a larger range belongs on a number.
 pub const MAX_SELECT_VALUES: usize = 128;
@@ -131,9 +134,10 @@ impl Widget {
     /// True if this widget shows the item named `name`, as either of its
     /// parameters. A button's `mode` and `hold` do not count, because the
     /// button does not show them. A face binds nothing, the empty name
-    /// included.
+    /// included. A step grid binds a data slot, not a parameter: ask
+    /// [`Widget::data_slot`] for it.
     pub fn binds(&self, name: &str) -> bool {
-        if self.face_spec().is_some() {
+        if self.face_spec().is_some() || self.data_slot().is_some() {
             return false;
         }
         self.bind == name || self.second() == Some(name)
@@ -579,11 +583,13 @@ impl Widget {
     }
 
     /// True for widgets bound to a parameter. A face is not one: its handles
-    /// edit parameters whose control is the knob twin.
+    /// edit parameters whose control is the knob twin. A step grid is not
+    /// one either: it edits a data slot, which nothing learns or modulates.
     pub const fn is_control(&self) -> bool {
         !matches!(
             self.kind,
             WidgetKind::Face { .. }
+                | WidgetKind::Grid { .. }
                 | WidgetKind::Light
                 | WidgetKind::Readout { .. }
                 | WidgetKind::Meter
@@ -736,6 +742,14 @@ pub enum WidgetKind {
         /// momentary press lasts. Usually transient.
         hold: &'static str,
     },
+    /// Lanes of steps on a pattern data slot (panel-widgets.md, Step grid).
+    /// Not a control: the widget's `bind` is the slot, which
+    /// [`Widget::data_slot`] gives, and [`Widget::binds`] is false for every
+    /// name.
+    Grid {
+        /// The lanes it shows and how many steps it draws across.
+        spec: &'static GridSpec,
+    },
 }
 
 impl WidgetKind {
@@ -794,6 +808,7 @@ impl WidgetKind {
             Self::XyScope { .. } => (6, 6),
             Self::Shape { width, .. } => (width, 5),
             Self::Face { width, height, .. } => (width, height),
+            Self::Grid { spec } => spec.size(),
             Self::Toggle | Self::Light => (3, 2),
             Self::Select => (6, 2),
             Self::Segmented { width } => (width, 2),
@@ -875,6 +890,7 @@ impl PartialEq for WidgetKind {
                     height: bh,
                 },
             ) => a == b && aw == bw && ah == bh,
+            (Self::Grid { spec: a }, Self::Grid { spec: b }) => a == b,
             _ => false,
         }
     }
@@ -989,6 +1005,8 @@ impl ModuleDescriptor {
             .map_or(0, |index| self.params[index].options.choices.len());
         let (width, height) = widget.kind.size(choices);
         let height = if widget.beside_knobs { KNOB_ROWS } else { height };
+        // A step grid that scrolls has a row under its lanes for the scrollbar.
+        let height = height + u8::from(self.grid_scrolls(widget));
         (widget.width.unwrap_or(width), height)
     }
 
@@ -1186,6 +1204,7 @@ impl ModuleDescriptor {
                 // A face binds no name, and its kind's debug text holds the
                 // whole spec, so it is named by what it is.
                 WidgetKind::Face { face, .. } => format!("panel widget `face` ({}): {problem}", face.kind.words()),
+                WidgetKind::Grid { .. } => format!("panel widget `{}` (step grid): {problem}", widget.bind),
                 _ => format!("panel widget `{}` ({:?}): {problem}", widget.bind, widget.kind),
             };
             if let Some(when) = widget.shown_when {
@@ -1297,6 +1316,8 @@ impl ModuleDescriptor {
                     return Err(name("a face needs a width and a height"));
                 }
                 self.check_face(i, face).map_err(|problem| name(&problem))?;
+            } else if let WidgetKind::Grid { spec } = widget.kind {
+                self.check_grid(i, spec).map_err(name)?;
             } else if let WidgetKind::Readout { width, text } = widget.kind {
                 let Some(display) = self.displays.iter().find(|display| display.name == widget.bind) else {
                     return Err(name("a readout needs a display value"));

@@ -66,6 +66,26 @@ fn a_step_that_is_not_there_is_refused() {
     assert_eq!(chords.with_step(0, 1, SET), None);
 }
 
+/// Many steps of one lane change in one copy, each limited, and a later change
+/// of one step wins. One step that is not there refuses them all.
+#[test]
+fn many_steps_change_at_once() {
+    let empty = Pattern::empty();
+    let wild = Step { value: 2.0, ..SET };
+    let changed = empty
+        .with_steps(1, &[(3, SET), (0, wild), (3, Step::DEFAULT), (5, SET)])
+        .unwrap();
+    let one_by_one = empty.with_step(1, 0, Step { value: 1.0, ..SET }).unwrap();
+    let one_by_one = one_by_one.with_step(1, 5, SET).unwrap();
+    assert_eq!(changed, one_by_one);
+    assert_eq!(changed.step(1, 3), Step::DEFAULT);
+    assert_eq!(empty.with_steps(1, &[(3, SET), (64, SET)]), None);
+    assert_eq!(empty.with_steps(8, &[(0, SET)]), None);
+    let chords = empty.with_chord(0, 0, Some(c_major())).unwrap();
+    assert_eq!(chords.with_steps(0, &[(1, SET), (2, SET)]), None);
+    assert_eq!(empty.with_steps(2, &[]), Some(empty.clone()));
+}
+
 /// Lanes and steps past the most a pattern has are left out and counted, when
 /// they hold anything, and numbers are limited.
 #[test]
