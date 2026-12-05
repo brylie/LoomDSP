@@ -649,11 +649,12 @@ fn detail(g: &mut Gallery, zoom: f32) -> Recording {
     record(g)
 }
 
-/// `test.sequence` at 100%, its pattern holding every form a cell takes:
+/// `test.sequence` at `zoom`, its pattern holding every form a cell takes:
 /// in the lane of gates and values, an on gate with a value, an off gate
-/// with a value, and an on gate at value 0; on and off gates; values; and
-/// a chord. Its one-lane grid shows its default and its caption.
-fn step_grid(g: &mut Gallery) -> Recording {
+/// with a value, an on gate at value 0, and an off gate at a low value; on
+/// and off gates; values, one of them tiny; and a chord. Its one-lane grid
+/// shows its default and its caption.
+fn step_grid(g: &mut Gallery, zoom: f32) -> Recording {
     use loom_core::{Chord, ChordRoot, ChordShape, NoteName, Pattern, SlotData, Step};
     let app = g.ui.app_mut();
     let id = app
@@ -679,10 +680,12 @@ fn step_grid(g: &mut Gallery) -> Recording {
         (0, 0, step(true, 0.75)),
         (0, 1, step(false, 0.5)),
         (0, 2, step(true, 0.0)),
+        (0, 3, step(false, 0.15)),
         (1, 0, step(true, 0.0)),
         (1, 2, step(true, 0.0)),
         (2, 0, step(false, 0.25)),
         (2, 1, step(false, 1.0)),
+        (2, 2, step(false, 0.01)),
     ];
     let pattern = cells
         .into_iter()
@@ -697,7 +700,7 @@ fn step_grid(g: &mut Gallery) -> Recording {
         .set_data_all(vec![(id, slot, SlotData::Pattern(std::sync::Arc::new(pattern)))])
         .expect("the pattern");
     app.refresh_values();
-    look(g, Point::new(580.0, -20.0), 1.0);
+    look(g, Point::new(580.0, -20.0), zoom);
     record(g)
 }
 
@@ -1099,7 +1102,15 @@ fn views() -> Vec<View> {
             patch: None,
             test_modules: true,
             reduced: false,
-            build: step_grid,
+            build: |g| step_grid(g, 1.0),
+        },
+        View {
+            name: "step-grid-reduced",
+            shows: &["a step grid at the Reduced step's edge: the strip, the hollow bar, and a tiny value"],
+            patch: None,
+            test_modules: true,
+            reduced: false,
+            build: |g| step_grid(g, DARK.detail_zooms().reduced),
         },
         View {
             name: "panel-row-drag",
