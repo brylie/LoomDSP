@@ -483,3 +483,18 @@ fn equal_ends_draw_one_centred_label() {
     let middle = (layout.at(0.0, LEVEL_ONE).x + layout.at(1.0, LEVEL_ONE).x) * 0.5;
     assert!((shown[0].1.x - middle).abs() < 0.01, "centred: {shown:?}");
 }
+
+/// A label a ruler repeats that is not one of two equal ends is dropped
+/// where it comes again, and the first stays at its end: a ruler from just
+/// below 0 to 1 labels "0", "0", and "1", and its "0" stays at the left
+/// (architecture review, #1073).
+#[test]
+fn a_repeated_label_that_is_not_both_ends_keeps_its_place() {
+    let layout = layout();
+    let picture = labelled(["0", "0", "1"]);
+    let shown: Vec<_> = tick_labels(&layout, &picture).collect();
+    let texts: Vec<_> = shown.iter().map(|(text, _)| *text).collect();
+    assert_eq!(texts, ["0", "1"]);
+    let middle = (layout.at(0.0, LEVEL_ONE).x + layout.at(1.0, LEVEL_ONE).x) * 0.5;
+    assert!(shown[0].1.x < middle - 20.0, "the 0 stays at the left end: {shown:?}");
+}
