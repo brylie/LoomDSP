@@ -217,6 +217,10 @@ pub(crate) struct PhaseIn<'a> {
     cable: &'a [f32],
     /// The `pm` input, in cycles. Unplugged, it reads 0 and adds nothing.
     pm: &'a [f32],
+    /// True when every `pm` value of this call is 0, so the sum can be
+    /// skipped. It keys on the values only, never on the cable: for 5 ms
+    /// after a pull the input still ramps to 0 (rule 16).
+    still: bool,
     tune: Param<'a>,
     octave: Param<'a>,
 }
@@ -233,7 +237,18 @@ impl PhaseIn<'_> {
         } else {
             self.cable[i]
         };
-        shift(phase, 0.0, self.pm[i])
+        if !self.still {
+            shift(phase, 0.0, self.pm[i])
+        } else if self.own {
+            // The own phase is already in its cycle, so `shift` with
+            // nothing to add would give it back bit for bit.
+            phase
+        } else if phase.is_finite() {
+            // What `shift` gives a cable with nothing to add.
+            wrap(phase)
+        } else {
+            0.0
+        }
     }
 }
 
@@ -244,12 +259,14 @@ pub(crate) fn split<'a>(io: &'a mut PortIo<'_>, ports: OwnPhasePorts) -> (PhaseI
     let own = io.uses_default(ports.phase_in);
     let (tune, octave) = (io.param(ports.tune), io.param(ports.octave));
     let ([pitch, cable, pm], [out]) = io.split::<3, 1>();
+    let still = pm.iter().all(|&v| v == 0.0);
     (
         PhaseIn {
             own,
             pitch,
             cable,
             pm,
+            still,
             tune,
             octave,
         },

@@ -3,7 +3,7 @@
 How the oscillators (Sine, Saw, Pulse, Triangle) take a pitch, how a phase cable takes over from it, and how a phase modulation input moves the phase they read.
 
 - **Kind:** living specification.
-- **Status:** Implemented (2026-11-09). Rule 2's phase replug fade ([#763](https://github.com/brylie/LoomDSP/issues/763)) Implemented, 2026-11-15. [Phase modulation](#phase-modulation) ([#711](https://github.com/brylie/LoomDSP/issues/711)) Agreed, 2026-12-06.
+- **Status:** Implemented (2026-11-09). Rule 2's phase replug fade ([#763](https://github.com/brylie/LoomDSP/issues/763)) Implemented, 2026-11-15. [Phase modulation](#phase-modulation) ([#711](https://github.com/brylie/LoomDSP/issues/711)) Implemented, 2026-12-06.
 - **Decision behind it:** [ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md) (unpatched phase inputs are wired for the player). [ADR-0071](../adr/0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md) (phase modulation in cycles, added after the phase is chosen) supersedes one sentence of it. It builds on [ADR-0007](../adr/0007-polymorphic-signal-model.md) (pitch and phase signals) and [ADR-0017](../adr/0017-primitives-traits-and-abstractions.md) (one Oscillator type, built as several modules).
 - **Use case and requirements:** UC1, FR-LIB-01, FR-LIB-02. Catalogue entry [MT-SRC-01](../product/module-catalogue.md).
 - **See also:** [Wavetables](wavetables.md), the Wavetable oscillator, which follows these rules.
@@ -58,7 +58,7 @@ Pulse also keeps its `width` knob. Its panel shows Tune, Octave, and Width, in t
 
 ## Phase modulation
 
-**Status:** Agreed, 2026-12-06 ([#711](https://github.com/brylie/LoomDSP/issues/711)). Decision: [ADR-0071](../adr/0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md).
+**Status:** Implemented, 2026-12-06 ([#711](https://github.com/brylie/LoomDSP/issues/711)). Decision: [ADR-0071](../adr/0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md).
 
 Phase modulation moves where the wave is read without changing how fast the phase runs. When the modulator is a sine, phase modulation and frequency modulation sound alike. What differs is that phase modulation never detunes the oscillator ([phase modulation and FM](../learn/phase-modulation.md)).
 
@@ -82,7 +82,7 @@ Phase modulation moves where the wave is read without changing how fast the phas
     - **Sine has no edges,** but sidebands above half the sample rate fold back on every shape, so deep or fast modulation aliases. On Saw, Pulse, and Triangle, harmonic k is modulated k times as deeply, so they alias at smaller depths than Sine. There is no oversampling.
     - *Why:* one rule for every phase. Oversampling would cost on every oscillator, modulated or not. A smaller depth or a lower modulator keeps the sidebands below Nyquist.
 15. **A phase that is not finite (infinity or NaN) reads the wave at phase 0, as Phase Shift gives 0. A `pm` that is not finite adds 0.** Each term is wrapped before they are added, so a huge value keeps only the fraction that an `f32` can hold. *Why:* the sound must come back as soon as the input is normal (rule 5).
-16. **Unplugged, `pm` reads 0, and for a finite phase the wave is the same, bit for bit, as without the input.** It is an ordinary modulation input with a default value (ADR-0043). So plugging or pulling a `pm` cable ramps over 5 ms, and the read position does not jump ([live patching](live-patching.md), rule 9). A `pm` cable that carries a wrapping phase can click once during that ramp, because a part of a wrap is not a whole cycle. *Why:* existing patches sound the same, and a replug does not jump.
+16. **Unplugged, `pm` reads 0, and for a finite phase the wave is the same, bit for bit, as without the input.** It is an ordinary modulation input with a default value (ADR-0043). So plugging or pulling a `pm` cable ramps over 5 ms, and the read position does not jump ([live patching](live-patching.md), rule 9). A `pm` cable that carries a wrapping phase can click once during that ramp, because a part of a wrap is not a whole cycle. When every `pm` value of a block is 0, the oscillator skips the sum, which gives the same bits. The skip looks at the values only, never at whether a cable is in, so the ramp after a pull still plays. *Why:* existing patches sound the same, a replug does not jump, and an unplugged `pm` costs almost nothing.
 17. **The Sound source role has an optional `pm` input.** *Why:* a slot that swaps a Saw for a Sine keeps the cable into `pm`, as rule 9 keeps `pitch`. Noise fills the role with no `pm`.
 
 ## The Phase module
@@ -122,22 +122,22 @@ Phase modulation moves where the wave is read without changing how fast the phas
 - [x] Every example patch where a Phase module fed only one oscillator now patches the pitch into the oscillator, and its reference render does not change.
 - [x] The Phase module's description and help page say when to use it, and which module to use instead for each other kind of phase ([The Phase module](#the-phase-module)).
 - [x] Every registered module that declares an own phase moves with no cable and plays differently with a cable of zeros (`tests/own_phase.rs`), so a module that forgets the `is_connected` branch fails.
-- [ ] With `pm` unplugged, each oscillator's output equals the raw `loom_dsp::oscillator` shape fed the same phases, bit for bit, with the own phase and with a phase cable.
-- [ ] `mise run reference-report` on main and on the branch match line for line, sample counts and largest differences included.
-- [ ] `shift` equals Phase Shift's old expression bit for bit over the wrap edges, negatives, NaN, infinity, and 1e30. Phase Shift's references do not move.
-- [ ] A Sine at frame 0 on its own phase reads above 0.9999 with `pm` 0.25, and below -0.9999 with `pm` -0.25.
-- [ ] Each oscillator on its own phase with a moving `pm` equals Phase, then Phase Shift with `pm` at its `offset` input, then the same shape on a cable, bit for bit.
-- [ ] At f = 220 Hz, Saw, Pulse, and Triangle on their own phase with `pm` from Phase(f) through Phase Scale ×2 (read speed 3f) match the same shape on Phase(f) through Phase Scale ×3, within 1e-4. With `pm` from Phase(f) through Phase Scale ×4 and Phase Reverse (read speed -3f), they match the shape on Phase(f) through Phase Scale ×3 and Phase Reverse.
-- [ ] A Sine keeps its pitch under phase modulation. Fed exact phase cables at 1,200 Hz (carrier) and 300 Hz (modulator), with a `pm` peak of 0.1 (β ≈ 0.628), over a whole number of 160-sample periods, the lines at fc, fc ± fm, and fc ± 2fm match J0, J1, and J2 within 1 % of each (J0 ≈ 0.904, J1 ≈ 0.299, J2 ≈ 0.048).
-- [ ] At 48 kHz, with fc 300 Hz and a `pm` peak of 0.3 at fm 1,200 Hz, each sample from the second period on is within 1e-4 of the one 160 before it. The same modulator into `pitch` gives some sample more than 0.1 from the one 160 before it.
-- [ ] A DC `pm` of 0.3 on a Sine at 300 Hz gives the same number of upward zero crossings over whole cycles, counted from off frame 0, as no `pm`.
-- [ ] A Sine on a phase cable that is not finite, with `pm` 0.25, reads 0. A `pm` of NaN, then infinity, then 1e30 gives finite output, and the wave plays again afterwards.
-- [ ] Pulling a `pm` cable that carries 0.25 from a Sine at middle C, at frame 39,424: from the step across the pull and for at least 5 ms, the largest step between output samples stays below twice the largest step of a plain Sine at that pitch. The ramp moves the read about 0.001 cycle per sample; a skipped ramp would jump by up to 1.4, depending on the phase at the pull, and the test checks that its own would-be jump is above 0.5.
-- [ ] Reference renders of all four with `pitch` and an audio-rate `pm` match at block sizes 1, 77, and 512 (`tests/reference/*_with_pm.wav`).
-- [ ] Every module that declares a `pm` input has it at input 2, and a constant `pm` of 0.25 changes its output (`tests/own_phase.rs`).
-- [ ] A slot swap from Saw to Sine keeps the `pm` cable.
-- [ ] `examples/patches/phase-mod.ron` renders to its reference.
-- [ ] The help pages show `pm` on each oscillator. The Sound source role lists `pm`.
+- [x] With `pm` unplugged, each oscillator's output equals the raw `loom_dsp::oscillator` shape fed the same phases, bit for bit, with the own phase and with a phase cable.
+- [x] `mise run reference-report` on main and on the branch match line for line, sample counts and largest differences included.
+- [x] `shift` equals Phase Shift's old expression bit for bit over the wrap edges, negatives, NaN, infinity, and 1e30. Phase Shift's references do not move.
+- [x] A Sine at frame 0 on its own phase reads above 0.9999 with `pm` 0.25, and below -0.9999 with `pm` -0.25.
+- [x] Each oscillator on its own phase with a moving `pm` equals Phase, then Phase Shift with `pm` at its `offset` input, then the same shape on a cable, bit for bit.
+- [x] At f = 220 Hz, Saw, Pulse, and Triangle on their own phase with `pm` from Phase(f) through Phase Scale ×2 (read speed 3f) match the same shape on Phase(f) through Phase Scale ×3, within 1e-4. With `pm` from Phase(f) through Phase Scale ×4 and Phase Reverse (read speed -3f), they match the shape on Phase(f) through Phase Scale ×3 and Phase Reverse.
+- [x] A Sine keeps its pitch under phase modulation. Fed exact phase cables at 1,200 Hz (carrier) and 300 Hz (modulator), with a `pm` peak of 0.1 (β ≈ 0.628), over a whole number of 160-sample periods, the lines at fc, fc ± fm, and fc ± 2fm match J0, J1, and J2 within 1 % of each (J0 ≈ 0.904, J1 ≈ 0.299, J2 ≈ 0.048).
+- [x] At 48 kHz, with fc 300 Hz and a `pm` peak of 0.3 at fm 1,200 Hz, each sample from the second period on is within 1e-4 of the one 160 before it. The same modulator into `pitch` gives some sample more than 0.1 from the one 160 before it.
+- [x] A DC `pm` of 0.3 on a Sine at 300 Hz gives the same number of upward zero crossings over whole cycles, counted from off frame 0, as no `pm`.
+- [x] A Sine on a phase cable that is not finite, with `pm` 0.25, reads 0. A `pm` of NaN, then infinity, then 1e30 gives finite output, and the wave plays again afterwards.
+- [x] Pulling a `pm` cable that carries 0.25 from a Sine at middle C, at frame 39,424: from the step across the pull and for at least 5 ms, the largest step between output samples stays below twice the largest step of a plain Sine at that pitch. The ramp moves the read about 0.001 cycle per sample; a skipped ramp would jump by up to 1.4, depending on the phase at the pull, and the test checks that its own would-be jump is above 0.5.
+- [x] Reference renders of all four with `pitch` and an audio-rate `pm` match at block sizes 1, 77, and 512 (`tests/reference/*_with_pm.wav`).
+- [x] Every module that declares a `pm` input has it at input 2, and a constant `pm` of 0.25 changes its output (`tests/own_phase.rs`).
+- [x] A slot swap from Saw to Sine keeps the `pm` cable.
+- [x] `examples/patches/phase-mod.ron` renders to its reference.
+- [x] The help pages show `pm` on each oscillator. The Sound source role lists `pm`.
 
 ## Out of scope
 

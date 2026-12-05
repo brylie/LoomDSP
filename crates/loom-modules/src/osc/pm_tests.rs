@@ -387,3 +387,46 @@ fn values_that_are_not_finite() {
         );
     }
 }
+
+/// A call whose `pm` is 0 everywhere skips the sum, and plays the same, bit
+/// for bit, as the sum would: the frames before a single nonzero `pm` at
+/// the end of the call match a call with no `pm` at all, on the own phase
+/// and on a cable that holds values outside the cycle, -0.0, 1e30, and
+/// values that are not finite.
+#[test]
+fn skipping_a_zero_pm_changes_no_bit() {
+    let pitch = gliding_pitch();
+    let mut cable: Vec<f32> = (0..FRAMES).map(|i| 2.5 - i as f32 * 0.0137).collect();
+    for (i, bad) in [
+        -0.0,
+        1.0e30,
+        -1.0e30,
+        f32::NAN,
+        f32::INFINITY,
+        f32::NEG_INFINITY,
+        -1.0e-9,
+        1.0,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        cable[100 + i * 7] = bad;
+    }
+    let mut last = vec![0.0; FRAMES];
+    last[FRAMES - 1] = 0.125;
+    for descriptor in OSCILLATORS {
+        for phase in [None, Some(cable.as_slice())] {
+            let skipped = render(descriptor, &pitch, phase, Some(&vec![0.0; FRAMES]));
+            let summed = render(descriptor, &pitch, phase, Some(&last));
+            assert_bits(
+                &format!(
+                    "{} on {}",
+                    descriptor.id,
+                    if phase.is_some() { "a cable" } else { "its own phase" }
+                ),
+                &skipped[..FRAMES - 1],
+                &summed[..FRAMES - 1],
+            );
+        }
+    }
+}
