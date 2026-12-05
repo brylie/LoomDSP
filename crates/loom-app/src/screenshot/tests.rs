@@ -280,3 +280,35 @@ fn camera_centres_the_given_point_at_the_given_zoom() {
     // Out of range zoom is clamped, as in the window.
     assert_eq!(camera(&scene, size, None, Some(100.0), None).zoom, MAX_ZOOM);
 }
+
+/// A canvas image draws a step grid's cells from the data the patch holds,
+/// as the window's canvas does: a pattern with steps on draws apart from an
+/// empty one.
+#[test]
+fn a_canvas_image_draws_a_step_grid_s_data() {
+    let folder = loom_test::TempDir::new("screenshot-grid");
+    let pixels = |name: &str, data: &str| {
+        let path = folder.path().join(name);
+        let patch = format!("Patch(version: 1, modules: [(id: 1, kind: \"test.sequence@1\"{data})])");
+        std::fs::write(&path, patch).expect("the patch written");
+        let mut args = crate::tests::app_args();
+        args.patch = Some(path);
+        args.test_modules = true;
+        canvas_pixels(&args)
+    };
+    let filled =
+        ", data: {\"pattern\": Pattern(lanes: [Steps(on: [0, 1, 2, 3, 4, 5, 6, 7]), Steps(on: [0, 2, 4, 6])])}";
+    let empty = match pixels("empty.ron", "") {
+        Ok((_, empty)) => empty,
+        Err(why) => {
+            assert_eq!(why, NO_GPU, "only a missing GPU adapter skips the test");
+            assert!(
+                !std::env::var("LOOM_REQUIRE_GPU").is_ok_and(|value| value == "1"),
+                "coverage requires a GPU adapter"
+            );
+            return;
+        }
+    };
+    let (_, filled) = pixels("filled.ron", filled).expect("the filled grid drawn");
+    assert_ne!(empty, filled, "the steps that are on are drawn");
+}

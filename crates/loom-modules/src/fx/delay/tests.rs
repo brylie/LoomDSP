@@ -431,7 +431,7 @@ fn the_interval_rounds_and_resets_without_a_blend() {
     run(&mut delay, 120.0, 64);
     assert!(delay.intervals.level(1440).is_some(), "a change blends");
     delay.reset();
-    assert_eq!(delay.intervals, blend::Blend::new(0));
+    assert_eq!(delay.intervals, crate::fx::blend::Blend::new(0));
 }
 
 /// The help page says, word for word, what a player meets in Shimmer.

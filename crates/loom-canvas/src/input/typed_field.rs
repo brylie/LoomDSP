@@ -4,6 +4,7 @@
 //! `docs/design/panel-widgets.md`, Typing a value.
 
 use super::*;
+use crate::data_view::LaneForm;
 
 /// Width of the field, in screen pixels.
 pub(crate) const FIELD_WIDTH_PX: f32 = loom_style::DARK.canvas.typed_field.width;
@@ -26,6 +27,9 @@ pub(crate) struct TypedField {
     /// The value text it opened with. Enter with this text changes nothing,
     /// because the text shown is rounded (panel-widgets.md, Typing a value).
     unchanged: Option<String>,
+    /// The step grid's cell it sets, as lane and step, or `None` on a
+    /// one-number control. Closing it puts the keys back on the cell.
+    pub(crate) cell: Option<(usize, usize)>,
 }
 
 impl TypedField {
@@ -37,6 +41,7 @@ impl TypedField {
             caret: text.len(),
             anchor: text.len(),
             unchanged: None,
+            cell: None,
         }
     }
 
@@ -50,7 +55,14 @@ impl TypedField {
             anchor: 0,
             unchanged: Some(shown.clone()),
             draft: TypedDraft::new(shown, check),
+            cell: None,
         }
+    }
+
+    /// The field set to a step grid's cell, as lane and step.
+    fn on_cell(mut self, cell: (usize, usize)) -> Self {
+        self.cell = Some(cell);
+        self
     }
 
     /// Inserts typed text at the caret, or in place of the selected text.
@@ -109,6 +121,28 @@ pub(super) fn starts_a_number(text: &str) -> bool {
         .is_some_and(|c| c.is_ascii_digit() || matches!(c, '-' | '.' | ','))
 }
 
+/// Why text typed on a step grid's cell is not a value. It names the cell's
+/// range, where a parameter's field says "Type a number" (panel-widgets.md,
+/// Step grid, Context menu).
+pub const CELL_NOT_A_NUMBER: &str = "Type a number from 0 to 1.";
+
+/// The value text typed on a step grid's cell sets: a number from 0 to 1,
+/// with a comma read as a decimal point, rounded to 1% and kept from 0 to 1
+/// (panel-widgets.md, Step grid, Context menu).
+pub fn cell_value(text: &str) -> Result<f32, &'static str> {
+    let value: f32 = text.trim().replace(',', ".").parse().map_err(|_| CELL_NOT_A_NUMBER)?;
+    if !value.is_finite() {
+        return Err(CELL_NOT_A_NUMBER);
+    }
+    Ok(((value * 100.0).round() / 100.0).clamp(0.0, 1.0))
+}
+
+/// A cell's value as its field opens with it, and as a screen reader and
+/// the hover text say it: two decimals.
+pub fn cell_value_text(value: f32) -> String {
+    format!("{value:.2}")
+}
+
 /// Where the line with the reason for bad text goes: below the field, or above
 /// it when there is no room below, and inside the canvas. `width` is what the
 /// reason needs. A wider reason than the canvas is cut at its edge.
@@ -149,7 +183,9 @@ impl CanvasModel<'_> {
                 }
                 super::TypedEdit::Replace(text) if !text.chars().any(char::is_control) => {
                     field.insert(text);
-                    field.draft.recheck(self.draft_check(module, widget));
+                    field
+                        .draft
+                        .recheck(self.draft_check(module, widget, field.cell.is_some()));
                 }
                 _ => {}
             }
@@ -160,21 +196,61 @@ impl CanvasModel<'_> {
 
     /// The check for text typed on `widget` of `module`: why it is not a
     /// value, if it is not. Only the app knows the parameter, so it is the
-    /// app's check (see [`CanvasModel::typed_check`]).
-    pub(super) fn draft_check(&self, module: u32, widget: usize) -> impl Fn(&str) -> Result<(), String> + '_ {
+    /// app's check (see [`CanvasModel::typed_check`]). On a step grid's
+    /// `cell` it is the canvas's own: a number ([`cell_value`]).
+    pub(super) fn draft_check(
+        &self,
+        module: u32,
+        widget: usize,
+        cell: bool,
+    ) -> impl Fn(&str) -> Result<(), String> + '_ {
         move |text| {
+            if cell {
+                return cell_value(text).map(|_| ()).map_err(str::to_string);
+            }
             self.typed_check
                 .as_ref()
                 .map_or(Ok(()), |check| check(module, widget, text))
         }
     }
 
+    /// Opens the field on cell `(lane, step)` of the step grid at `widget`
+    /// of `module`, holding its value, selected, as Enter on a knob opens
+    /// it: the cell menu's "Set value…". Only a value or both cell that the
+    /// lane draws has one. The keyboard is inside the grid on the cell.
+    pub(super) fn open_cell_field(
+        &self,
+        state: &mut CanvasInput,
+        (module, widget): (u32, usize),
+        (lane, step): (usize, usize),
+    ) {
+        if !matches!(
+            self.lane_form(module, widget, lane),
+            Some(LaneForm::Values | LaneForm::Both)
+        ) || step >= self.grid_drawn(module, widget, lane)
+        {
+            return;
+        }
+        let Some((_, _, data)) = self.grid_parts(module, widget) else {
+            return;
+        };
+        let value = data.lanes[lane][step].value;
+        let field = TypedField::opened(cell_value_text(value), self.draft_check(module, widget, true));
+        state.focus.open_typing(field.on_cell((lane, step)));
+    }
+
     /// Screen rectangle of the open field: at a fixed size, centred on its
-    /// widget, and inside the canvas.
+    /// widget, or on its step grid's cell, and inside the canvas.
     pub(crate) fn typed_field_bounds(&self, state: &CanvasInput, bounds: Rect) -> Option<Rect> {
-        state.focus.typed()?;
+        let field = state.focus.typed()?;
         let (module, widget) = state.focus.control()?;
-        let rect = self.scene.module(module)?.widget_bounds(widget)?;
+        let rect = match field.cell {
+            Some((lane, step)) => {
+                let (view, origin, _) = self.grid_parts(module, widget)?;
+                view.cell_rect(origin, lane, step)
+            }
+            None => self.scene.module(module)?.widget_bounds(widget)?,
+        };
         let centre = state.camera.to_screen(rect.center());
         let x = (centre.x - FIELD_WIDTH_PX * 0.5).clamp(0.0, (bounds.width - FIELD_WIDTH_PX).max(0.0));
         let y = (centre.y - FIELD_HEIGHT_PX * 0.5).clamp(0.0, (bounds.height - FIELD_HEIGHT_PX).max(0.0));
@@ -223,7 +299,7 @@ impl CanvasModel<'_> {
                     .map_or_else(String::new, |value| value.text.clone());
                 state
                     .focus
-                    .open_typing(TypedField::opened(shown, self.draft_check(module, widget)));
+                    .open_typing(TypedField::opened(shown, self.draft_check(module, widget, false)));
             }
             return true;
         }
@@ -231,7 +307,7 @@ impl CanvasModel<'_> {
             Some(text) => {
                 state
                     .focus
-                    .open_typing(TypedField::typing(text, self.draft_check(module, widget)));
+                    .open_typing(TypedField::typing(text, self.draft_check(module, widget, false)));
                 true
             }
             None => false,
@@ -265,14 +341,32 @@ impl CanvasModel<'_> {
                 // Nothing was typed, so nothing changes.
                 DraftSubmit::Unchanged => {}
                 DraftSubmit::Blocked => state.focus.open_typing(field),
-                DraftSubmit::Commit => self.emit(
-                    out,
-                    CanvasEvent::TypedValue {
-                        module,
-                        widget,
-                        text: field.draft.text,
-                    },
-                ),
+                DraftSubmit::Commit => match field.cell {
+                    // A cell's value is one step of its own
+                    // (panel-widgets.md, Step grid, Context menu).
+                    Some((lane, step)) => {
+                        if let Ok(value) = cell_value(&field.draft.text) {
+                            self.end_edit_group(out, true);
+                            self.emit(
+                                out,
+                                CanvasEvent::GridEdit {
+                                    module,
+                                    widget,
+                                    edit: GridEdit::Value { lane, step, value },
+                                    moving: false,
+                                },
+                            );
+                        }
+                    }
+                    None => self.emit(
+                        out,
+                        CanvasEvent::TypedValue {
+                            module,
+                            widget,
+                            text: field.draft.text,
+                        },
+                    ),
+                },
             },
             named_key => {
                 match named_key {
@@ -305,7 +399,9 @@ impl CanvasModel<'_> {
                         }
                     }
                 }
-                field.draft.recheck(self.draft_check(module, widget));
+                field
+                    .draft
+                    .recheck(self.draft_check(module, widget, field.cell.is_some()));
                 state.focus.open_typing(field);
             }
         }

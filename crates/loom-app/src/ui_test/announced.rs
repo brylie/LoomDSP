@@ -84,6 +84,38 @@ impl Listener {
         panic!("no node is named {name}");
     }
 
+    /// The name a screen reader speaks for the node whose value is `value`,
+    /// as the macOS and Windows adapters work it out: for a role whose
+    /// label comes from its value (a label), the value, and otherwise the
+    /// label. Panics when no node shown to the reader has that value.
+    pub(crate) fn name_of_value(&self, value: &str) -> Option<String> {
+        let mut nodes = vec![self.tree.state().root()];
+        while let Some(node) = nodes.pop() {
+            if node.value().as_deref() == Some(value) {
+                return if node.label_comes_from_value() {
+                    node.value()
+                } else {
+                    node.label()
+                };
+            }
+            nodes.extend(node.filtered_children(common_filter));
+        }
+        panic!("no node has the value {value}");
+    }
+
+    /// Whether the node whose value is `value` is read-only, as the adapter
+    /// reports it. Panics when no node shown to the reader has that value.
+    pub(crate) fn is_read_only(&self, value: &str) -> bool {
+        let mut nodes = vec![self.tree.state().root()];
+        while let Some(node) = nodes.pop() {
+            if node.value().as_deref() == Some(value) {
+                return node.is_read_only();
+            }
+            nodes.extend(node.filtered_children(common_filter));
+        }
+        panic!("no node has the value {value}");
+    }
+
     /// What the window announces since the last call, oldest first, once
     /// it has drawn what changed.
     pub(crate) fn hears(&mut self, ui: &mut Ui) -> Vec<String> {

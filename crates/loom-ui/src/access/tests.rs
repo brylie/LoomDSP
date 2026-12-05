@@ -135,6 +135,28 @@ fn a_turned_off_element_needs_no_action() {
     assert_eq!(button(false).problem(false), Some(Problem::NotOperable));
 }
 
+/// A read-only text input shows a value no one can change there, so it
+/// needs no action; the same input that can be typed in does.
+#[test]
+fn a_read_only_input_needs_no_action() {
+    let input = |read_only| {
+        Access::new(Role::TextInput, "Chord, step 2 of 16")
+            .value(Value::Text("B flat major".into()))
+            .states(States {
+                read_only,
+                ..States::default()
+            })
+    };
+    assert_eq!(input(true).problem(false), None);
+    assert_eq!(input(false).problem(false), Some(Problem::NotOperable));
+    let node = input(true).node(false);
+    assert!(node.is_read_only());
+    assert_eq!(
+        (node.label(), node.value()),
+        (Some("Chord, step 2 of 16"), Some("B flat major"))
+    );
+}
+
 /// The node carries the role, the name, the description, and a number with
 /// its range and step.
 #[test]
@@ -213,6 +235,7 @@ fn states_reach_the_node_and_disabled_offers_nothing() {
             modal: true,
             current: true,
             invalid: true,
+            read_only: true,
         });
     assert!(access.is_disabled());
     let node = access.node(false);
@@ -222,6 +245,7 @@ fn states_reach_the_node_and_disabled_offers_nothing() {
     assert!(node.is_modal());
     assert_eq!(node.aria_current(), Some(accesskit::AriaCurrent::Page));
     assert_eq!(node.invalid(), Some(accesskit::Invalid::True));
+    assert!(node.is_read_only());
     assert!(!node.supports_action(KitAction::Increment));
     assert!(!node.supports_action(KitAction::ShowContextMenu));
     assert!(!node.supports_action(KitAction::Focus));

@@ -1,0 +1,103 @@
+# Reverb
+
+<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+
+Places a sound in a space: a small room, a large hall, or a bright, dense plate.
+
+| | |
+|---|---|
+| ID | `loom.fx.reverb` |
+| Version | 1 |
+| Family | Filters and effects |
+| Category | Effects |
+| Fills roles | [Effect](loom.role.effect.md) |
+
+## Inputs
+
+| Port | Signal | Unconnected | Description |
+|---|---|---|---|
+| **In** (`in`) | audio, stereo | 0 | The sound to place in the space. |
+
+## Outputs
+
+| Port | Signal | Polarity | Description |
+|---|---|---|---|
+| **Out** (`out`) | audio, stereo | bipolar | The sound and its reverb, mixed. |
+
+## Parameters
+
+| Parameter | Range | Default | Description |
+|---|---|---|---|
+| **Mode** (`mode`) | Room, Hall, or Plate | Hall | The character of the reverb. |
+| **Size** (`size`) | 0 to 100 % | 70 % | How large the space is; while you move it, the tail bends a little in pitch. |
+| **Decay** (`decay`) | 0.1 to 60 s, logarithmic | 2.8 s | How long the tail lasts: the time for low sounds to fall by 60 dB. |
+| **Pre-delay** (`predelay`) | 0 to 0.25 s | 0.02 s | The gap between the sound and the start of its reverb. |
+| **Diffusion** (`diffusion`) | 0 to 100 % | 70 % | How much sharp attacks are smeared into a smooth, dense wash. |
+| **Damping** (`damping`) | 0 to 100 % | 40 % | How much faster high sounds fade than low ones. |
+| **Modulation** (`modulation`) | 0 to 100 % | 25 % | How much the space slowly moves, which breaks up ringing tones. |
+| **Mix** (`mix`) | 0 to 1 | 0.25 | 0 is the sound alone, and 1 is the reverb alone, at equal power. |
+| **Output** (`output`) | -24 to 24 dB | 0 dB | The level after the mix. |
+
+## Panel
+
+15 by 17 grid units.
+
+- Shape preview: **Tail** (`out`) (read-only)
+- Select: **Mode** (`mode`)
+- Knob: **Size** (`size`)
+- Knob: **Decay** (`decay`)
+- Knob: **Pre-delay** (`predelay`)
+- Knob: **Diffusion** (`diffusion`)
+- Knob: **Damping** (`damping`)
+- Knob: **Modulation** (`modulation`)
+- Knob: **Mix** (`mix`)
+- Knob: **Output** (`output`)
+
+<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+
+## When to use it
+
+The Reverb places a sound in a space. Its first reflections tell the ear how large the space is, and its tail of many echoes, too close together to hear one by one, tells how long the space rings. The [design](../design/reverb.md) has every rule, and [Echoes and reverberation](../learn/echoes-and-reverberation.md) explains the ideas.
+
+- **Mode.** Each mode is a different space, with its own line lengths, reflections, and character. Choosing a mode never moves a knob, so you can compare two modes with the same settings. While the tail rings, a new mode's lengths glide in over about half a second, so the tail bends a little in pitch, and its early reflections fade across in 50 ms.
+- **Room.** A small space with clear early reflections close behind the sound. Try this: play short drum hits or plucks. Set Decay to 0.6 s and Mix to 0.3, and the sound moves into a room around you.
+- **Hall.** A large space. Its early reflections come later and spread wider, and its tail is long and smooth. Try this: play slow chords with Decay at 2.8 s. Raise Pre-delay to 40 ms, and the start of each chord stays clear in front of the hall.
+- **Plate.** Bright and dense from the first moment, with no early reflections, as a sheet of metal rings. Try this: play a voice or a snare. Set Damping to 20% and Decay to 1.5 s, and a bright shine sits behind it.
+- **Size.** How large the space is. It scales the lengths in the network and the times of the early reflections together. While you move it, the tail bends a little in pitch, as the lengths glide.
+- **Decay.** The time for low sounds to fall by 60 dB, from 0.1 s to 60 s. Long decays hold the tail for a long time, but never forever.
+- **Damping.** How much faster high sounds fade than low ones, as air and soft walls absorb them. At 0 every sound fades at the same rate, which is bright and metallic.
+- **Diffusion.** How much sharp attacks are smeared before they reach the tail. Lower it to hear separate echoes at the start of a drum hit.
+- **Modulation.** The lines' lengths move slowly, which breaks up ringing tones in the tail. Turn it to 0 for a still tail, which may ring on held notes.
+- **Mix.** 0 is the sound alone, 1 the reverb alone. The mix keeps the loudness even across the knob. On an effects send, set it to 1.
+
+## Example patch
+
+A plucked saw in a large hall. Play a few notes and listen to each one ring on under the next. The example patch [Hall Pluck](../../examples/patches/hall-pluck.ron) plays a longer version on its own.
+
+```ron
+Patch(
+    version: 1,
+    metadata: Metadata(name: "Plucked Hall"),
+    modules: [
+        PatchModule(id: 1, kind: "loom.midi.note@1"),
+        PatchModule(id: 2, kind: "loom.osc.saw@1"),
+        PatchModule(id: 3, kind: "loom.env.envelope@1", params: {"mode": 1, "decay": 0.2}),
+        PatchModule(id: 4, kind: "loom.level.amp@1", params: {"gain": 0.4}),
+        PatchModule(id: 5, kind: "loom.fx.reverb@1", params: {"mode": 1, "decay": 3.5, "predelay": 0.03, "mix": 0.35}),
+        PatchModule(id: 6, kind: "loom.io.audio-out@1"),
+    ],
+    cables: [
+        PatchCable(from: (1, "pitch"), to: (2, "pitch")),
+        PatchCable(from: (1, "gate"), to: (3, "gate")),
+        PatchCable(from: (2, "out"), to: (4, "in")),
+        PatchCable(from: (3, "out"), to: (4, "level")),
+        PatchCable(from: (4, "out"), to: (5, "in")),
+        PatchCable(from: (5, "out"), to: (6, "in")),
+    ],
+)
+```
+
+## See also
+
+- [Echoes and reverberation](../learn/echoes-and-reverberation.md)
+- [Delay](loom.fx.delay.md), for echoes you can hear one by one

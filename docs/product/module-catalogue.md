@@ -262,7 +262,7 @@ Notes travel as per-voice signals ([ADR-0038](../adr/0038-notes-travel-as-per-vo
 | MT-DELAY-03 | All-pass | A delay line with feedback and feed-forward that passes every frequency at equal level, for building reverbs and diffusers. | Quality | M1 to M3 | FR-LIB-06 | Built in part (`loom.time.allpass`: fixed Catmull-Rom cubic interpolation; Quality selector waits for TR-06; [delay](../design/delay.md)) |
 | MT-DELAY-04 | Delay | A finished delay with several taps, feedback, filtering, ping-pong, and time in seconds or notes. Modes are Clean, Tape, Analog, Diffuse, Reverse, and Shimmer. Where the mode does not decide it, there is a choice of how the delay reacts when its time changes: a pitch glide or a crossfade. | Timebase, Character, Mix and output | M3 | FR-LIB-15 | Built in part (`loom.fx.delay`: all six modes, with up to four taps, [delay](../design/delay-effect.md); the Taps face to come) |
 | MT-DELAY-05 | Modulated delay | Short delays moved by an LFO. Planned modes are Chorus, Ensemble, Flanger, Through-zero flanger, Vibrato, and Doubler. | Spread, Mix and output | M3 | FR-LIB-09 | Planned |
-| MT-FX-01 | Reverb | A reverb from a network of delays and diffusers. Planned modes are Room, Hall, Plate, Spring, Shimmer, and Cloud. | Character, Mix and output | M3 | FR-LIB-09 | Specified ([reverb](../design/reverb.md)) |
+| MT-FX-01 | Reverb | A reverb from a network of delays and diffusers. Planned modes are Room, Hall, Plate, Spring, Shimmer, and Cloud. | Character, Mix and output | M3 | FR-LIB-09 | Built in part (`loom.fx.reverb`: Room, Hall, and Plate, [reverb](../design/reverb.md); Cloud, Spring, and Shimmer to come) |
 | MT-FX-02 | Phaser | Swept all-pass stages that move notches through the sound. | Mix and output | M3 | FR-LIB-15 | Planned |
 | MT-FX-03 | Tremolo and auto-pan (abstraction) | An LFO moving level or stereo position. Planned modes are Tremolo, Harmonic tremolo, and Auto-pan. | | M3 | FR-LIB-15 | Planned |
 | MT-FX-04 | Buffer repeat | Captures a short slice of the input and repeats it, with reverse and a tape-stop slowdown. A live performance tool. | Timebase, Mix and output | M3 | New | Planned |
@@ -466,10 +466,10 @@ A role is a contract: a set of port names and core parameter names that a module
 |---|---|---|---|---|
 | Sound source `loom.role.source` | `pitch` (pitch, optional), `phase` (phase, optional) | `out` (audio) | `level` (optional), `tune` (st, optional), `octave` (oct, optional) | Sine, Saw, Pulse, Triangle, Noise. Later: Buffer reader, Grain engine, String model |
 | Filter `loom.role.filter` | `in` (audio), `cutoff` (pitch, optional) | `out` (audio) | `cutoff` (Hz), `resonance` (optional), `drive` (optional) | SVF, One-pole, Ladder. Later: Comb filter, Formant filter |
-| Shaper `loom.role.shaper` | `in` (audio) | `out` (audio) | `drive`, `mix` (optional) | Later: Shaper, Bit and rate reducer |
+| Shaper `loom.role.shaper` | `in` (audio) | `out` (audio) | `drive`, `mix` (optional) | Later: Shaper, Drive |
 | Envelope `loom.role.envelope` | `gate` (gate) | `out` (modulation) | `attack` (s), `release` (s), `decay` (s, optional), `sustain` (optional) | Envelope. Later: Segment envelope, Function generator |
 | Modulator `loom.role.modulator` | none | `out` (modulation) | `rate` (Hz, optional), `amount` (optional) | LFO, Random. Later: Curve reader |
-| Effect `loom.role.effect` | `in` (audio) | `out` (audio) | `mix` (optional) | Delay line, All-pass, Dynamics, EQ. Later: Reverb, Modulated delay |
+| Effect `loom.role.effect` | `in` (audio) | `out` (audio) | `mix` (optional) | Delay line, All-pass, Dynamics, EQ. Later: Reverb, Modulated delay, Bit and rate reducer, Ring and amplitude modulator, Drive |
 | Voice `loom.role.voice` | `pitch` (pitch), `gate` (gate), `velocity` (modulation, optional) | `out` (audio) | `level` (optional) | User sub-patches. Later: Synth voice, Drum voice, Sampler |
 
 Sound source takes a pitch, and a phase that replaces the source's own: an oscillator plays at its pitch with no phase cable, and any phase can drive it ([oscillators](../design/oscillators.md)). Both are optional, because Noise has neither. Voice takes the per-voice signals of ADR-0038 in place of a "note in". Most core parameters are optional because the built-in modules do not all have them; `level` and `amount` have no built-in part yet.

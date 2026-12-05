@@ -437,6 +437,15 @@ enum Message {
         lane: usize,
         step: usize,
     },
+    /// Open the typed field on a step grid's value or both cell, from the
+    /// cell's menu's "Set value…": the tile, the grid's widget index, the
+    /// lane, and the step.
+    GridSetValue {
+        tile: u32,
+        widget: usize,
+        lane: usize,
+        step: usize,
+    },
     /// Reset a Divide's two counts, from the inspector's Reset counts or a
     /// double-click on its face (module-faces.md, Divide near zero).
     ResetCounts(u32),
@@ -1028,6 +1037,7 @@ impl Message {
             | Self::ShowModuleHelp(_)
             | Self::ResetClip(_)
             | Self::GridReset { .. }
+            | Self::GridSetValue { .. }
             | Self::ResetCounts(_)
             | Self::CloseHelp
             | Self::HelpExample
@@ -2855,6 +2865,18 @@ impl App {
                 // slider left open, so the reset is a step of its own.
                 self.close_slider_gesture();
                 self.grid_edit(tile, widget, &loom_canvas::GridEdit::Reset { lane, step }, false);
+            }
+            Message::GridSetValue {
+                tile,
+                widget,
+                lane,
+                step,
+            } => {
+                self.overlays.close_tile_menu();
+                // A menu item is a new action, as the reset above: the
+                // value typed is a step of its own.
+                self.close_slider_gesture();
+                self.type_on_cell((tile, widget), (lane, step));
             }
             Message::ResetCounts(id) => self.reset_counts(id),
             Message::OpenLevel(level) => self.show_level(&level),

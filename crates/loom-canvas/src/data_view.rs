@@ -241,7 +241,8 @@ pub fn length_words(length: usize, now: Option<usize>, most: usize, knob: Option
 /// One cell of a step grid.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GridCell {
-    /// The gate, or whether a chord lane's step holds a chord.
+    /// The gate, or whether a chord lane's step holds a chord: a Rest is
+    /// not one, and is not filled.
     pub on: bool,
     /// The value, from 0 to 1.
     pub value: f32,

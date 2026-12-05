@@ -78,7 +78,17 @@ impl CanvasModel<'_> {
         }
         let focused = state.focus.tab_control().and_then(|(module, widget)| {
             let selected = self.selection.len() == 1 && self.selection.contains(&module);
-            (selected && self.is_control(module, widget)).then_some(HoverTarget::Control(module, widget))
+            if !selected {
+                return None;
+            }
+            // Inside a step grid, the focused cell's text shows, with its
+            // lane's whole name (panel-widgets.md, Step grid, Lane names).
+            if let Some(cell) = state.focus.grid_cell() {
+                return Some(HoverTarget::Cell(module, widget, cell.lane, cell.step));
+            }
+            let grid = matches!(self.widget_kind(module, widget), Some(WidgetViewKind::Grid(_)));
+            (self.is_control(module, widget) || grid && self.has_hover_text(state, module, widget))
+                .then_some(HoverTarget::Control(module, widget))
         });
         let by_focus = focused.map(|target| (target, false));
         if state.focus_first && focused.is_some() {
@@ -148,7 +158,7 @@ impl CanvasModel<'_> {
             // a cell gives what it holds; the gap with a lane's length mark
             // gives the length; elsewhere the grid has its own text. A port
             // label painted over it hovers as the port.
-            Some(Hit::Grid { module, widget, cell }) => state.cursor.and_then(|world| {
+            Some(Hit::Grid { module, widget, .. }) => state.cursor.and_then(|world| {
                 let label = tile_text::port_label_at(self.scene, self.style, world).map(HoverTarget::Port);
                 let tile = self.scene.module(module);
                 let name = tile.and_then(|m| {
@@ -157,10 +167,15 @@ impl CanvasModel<'_> {
                     };
                     view.name_at(m.widget_bounds(widget)?.position(), world)
                 });
+                let parts = self.grid_parts(module, widget);
                 let mark = || {
-                    let (view, origin, data) = self.grid_parts(module, widget)?;
+                    let (view, origin, data) = parts?;
                     view.mark_at(origin, data, world)
                 };
+                // The hit was found before the lane's length may have
+                // moved, so the cell is found again in what the grid draws
+                // now: a cell past the new end is the length mark's gap.
+                let cell = parts.and_then(|(view, origin, data)| view.cell_at(origin, data, world));
                 let part = match cell {
                     Some((lane, step)) => Some(HoverTarget::Cell(module, widget, lane, step)),
                     None => name
@@ -398,7 +413,7 @@ impl CanvasModel<'_> {
                 let lane_view = view.lanes.get(lane)?;
                 let cells = data.lanes.get(lane)?;
                 let cell = cells.get(step)?;
-                let value = format!("{:.2}", cell.value);
+                let value = super::cell_value_text(cell.value);
                 let gate = if cell.on { "on" } else { "off" };
                 let holds = match lane_view.form {
                     LaneForm::Gates => gate.to_owned(),

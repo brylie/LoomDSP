@@ -28,7 +28,11 @@
 //! The `fx-delay` group runs the Delay on stereo noise, one case for each of its
 //! modes (delay-effect.md). Work that runs in every mode shows in `fx-delay/clean`.
 //! `fx-delay/none` is the same graph with no Delay, so subtracting it gives
-//! the Delay's own cost.
+//! the Delay's own cost. The `fx-reverb` group does the same for the Reverb,
+//! with `moving` (Size turned on every block), `assigned` (an LFO on Size),
+//! and `changing` (a new mode every 107 ms, 40 blocks at 48 kHz), and `fx-reverb-worst` prints
+//! `changing`'s mean time a sample and its worst block at 48 and 192 kHz,
+//! each against that rate's own cap.
 //!
 //! The `modes` group measures sub-patch modes (sub-patches.md, Open
 //! points): one voice alone, then eight as a select, a layer, and a stack.
@@ -373,6 +377,9 @@ struct Player {
     parts: EngineParts,
     /// The module and parameter whose knob turns on every block.
     turns: Option<(ModuleId, usize)>,
+    /// The module and parameter that steps through [`FLIP_MODES`], and the
+    /// blocks between steps.
+    flips: Option<(ModuleId, usize, u32)>,
     block: u32,
     left: [f32; BLOCK],
     right: [f32; BLOCK],
@@ -383,17 +390,31 @@ impl Player {
         Self {
             parts,
             turns,
+            flips: None,
             block: 0,
             left: [0.0; BLOCK],
             right: [0.0; BLOCK],
         }
     }
 
+    /// This player, with `param` of `module` stepping through
+    /// [`FLIP_MODES`] every `every` blocks.
+    fn flipping(mut self, module: ModuleId, param: usize, every: u32) -> Self {
+        self.flips = Some((module, param, every));
+        self
+    }
+
     /// Plays one block.
     fn play(&mut self) {
+        self.block = self.block.wrapping_add(1);
         if let Some((module, param)) = self.turns {
-            self.block = self.block.wrapping_add(1);
             turn_knob(&mut self.parts, module, param, self.block);
+        }
+        if let Some((module, param, every)) = self.flips
+            && self.block.is_multiple_of(every)
+        {
+            let mode = FLIP_MODES[(self.block / every) as usize % FLIP_MODES.len()];
+            self.parts.controller.set_param(module, param, mode).unwrap();
         }
         self.parts.engine.process(&mut self.left, &mut self.right);
         black_box(&self.left);
@@ -429,7 +450,15 @@ impl Case {
 /// With no mode, the join goes straight to the audio out: the same graph with
 /// no Delay.
 fn delay_on_noise(mode: Option<f32>) -> EngineParts {
-    let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
+    effect_on_noise("loom.fx.delay", mode, EngineConfig::default()).0
+}
+
+/// An effect of type `kind` in mode number `mode`, at its other defaults, on
+/// stereo noise, with the engine's `config`, and the effect's ID. With no
+/// mode, the noise goes straight to the audio out: the same graph with no
+/// effect, and the ID is the join's.
+fn effect_on_noise(kind: &str, mode: Option<f32>, config: EngineConfig) -> (EngineParts, ModuleId) {
+    let mut parts = create_engine(loom_modules::registry(), config);
     let c = &mut parts.controller;
     let join = c.add_module("loom.mix.join").unwrap();
     for (seed, side) in [(1.0, "left"), (2.0, "right")] {
@@ -438,16 +467,129 @@ fn delay_on_noise(mode: Option<f32>) -> EngineParts {
         c.connect_named(noise, "out", join, side).unwrap();
     }
     let out = c.add_module("loom.io.audio-out").unwrap();
+    let mut id = join;
     if let Some(mode) = mode {
-        let delay = c.add_module("loom.fx.delay").unwrap();
-        c.set_param_named(delay, "mode", mode).unwrap();
-        c.connect_named(join, "out", delay, "in").unwrap();
-        c.connect_named(delay, "out", out, "in").unwrap();
+        let effect = c.add_module(kind).unwrap();
+        c.set_param_named(effect, "mode", mode).unwrap();
+        c.connect_named(join, "out", effect, "in").unwrap();
+        c.connect_named(effect, "out", out, "in").unwrap();
+        id = effect;
     } else {
         c.connect_named(join, "out", out, "in").unwrap();
     }
     c.commit().unwrap();
-    parts
+    (parts, id)
+}
+
+/// How many blocks a flipping case plays between mode changes at 48 kHz:
+/// about 107 ms, long enough for each 50 ms crossfade to end, so a fade's end
+/// is timed too. [`flip_blocks`] scales it to other rates.
+const FLIP_BLOCKS: u32 = 40;
+
+/// [`FLIP_BLOCKS`] at `rate`, so the time between mode changes stays the
+/// same and each 50 ms crossfade ends before the next change.
+fn flip_blocks(rate: f32) -> u32 {
+    (FLIP_BLOCKS as f32 * rate / 48_000.0).ceil() as u32
+}
+
+/// The modes a flipping Reverb steps through: Hall, Plate, Hall, Room, so
+/// every change is from or to the longest lines.
+const FLIP_MODES: [f32; 4] = [1.0, 2.0, 1.0, 0.0];
+
+/// The index of the Reverb's parameter `name`.
+fn reverb_param(name: &str) -> usize {
+    loom_modules::fx::reverb::REVERB
+        .param_index(name)
+        .expect("a Reverb parameter")
+}
+
+/// The Reverb (`loom.fx.reverb`) cases: `fx-reverb/none`, the graph with no
+/// Reverb; one for each mode, named from its descriptor; `moving`, Hall with
+/// its Size knob turned on every block, so its lengths glide all the time
+/// (the timed block includes the control thread's `set_param`); `assigned`,
+/// Hall with a 2 Hz LFO assigned to Size, so the lengths follow a modulated
+/// size with no knob turned; and `changing`, Hall changing mode every
+/// [`FLIP_BLOCKS`] blocks, so the early taps crossfade and the lengths glide
+/// (reverb.md, rule 22).
+fn reverb_cases() -> Vec<Case> {
+    let spec = &loom_modules::fx::reverb::REVERB.params[reverb_param("mode")];
+    let modes = (0..=spec.max as u32).map(|mode| {
+        let name = spec.choice_name(mode as f32).expect("a named mode").to_lowercase();
+        Case::new(&format!("fx-reverb/{name}"), move || {
+            effect_on_noise("loom.fx.reverb", Some(mode as f32), EngineConfig::default()).0
+        })
+    });
+    let none = Case::new("fx-reverb/none", || {
+        effect_on_noise("loom.fx.reverb", None, EngineConfig::default()).0
+    });
+    let moving = Case {
+        name: "fx-reverb/moving".to_string(),
+        make: Box::new(|| {
+            let (parts, reverb) = effect_on_noise("loom.fx.reverb", Some(1.0), EngineConfig::default());
+            Player::new(parts, Some((reverb, reverb_param("size"))))
+        }),
+    };
+    let assigned = Case {
+        name: "fx-reverb/assigned".to_string(),
+        make: Box::new(|| {
+            let (mut parts, reverb) = effect_on_noise("loom.fx.reverb", Some(1.0), EngineConfig::default());
+            let c = &mut parts.controller;
+            let phase = c.add_module("loom.phase.generator").unwrap();
+            c.set_param_named(phase, "octave", -7.0).unwrap();
+            let lfo = c.add_module("loom.osc.sine").unwrap();
+            c.connect_named(phase, "phase", lfo, "phase").unwrap();
+            c.add_assignment_named(lfo, "out", reverb, "size", 0.1).unwrap();
+            c.commit().unwrap();
+            Player::new(parts, None)
+        }),
+    };
+    let changing = Case {
+        name: "fx-reverb/changing".to_string(),
+        make: Box::new(|| {
+            let (parts, reverb) = effect_on_noise("loom.fx.reverb", Some(1.0), EngineConfig::default());
+            Player::new(parts, None).flipping(reverb, reverb_param("mode"), FLIP_BLOCKS)
+        }),
+    };
+    core::iter::once(none)
+        .chain(modes)
+        .chain([moving, assigned, changing])
+        .collect()
+}
+
+/// The Reverb's `changing` case at 48 and 192 kHz, each block timed: prints
+/// the mean time a sample, against that rate's cap of 4% of a sample's real
+/// time (0.83 µs at 48 kHz, the gate; 0.21 µs at 192 kHz), and the worst
+/// block, against the block's real time (reverb.md, rule 22). A mode change
+/// does its work in the frames after it, so the worst block is where it
+/// shows. The timed block includes the control thread's `set_param`.
+fn reverb_changing_worst() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if !runs("fx-reverb-worst", &args) {
+        return;
+    }
+    for rate in [48_000.0f32, 192_000.0] {
+        let (parts, reverb) = effect_on_noise("loom.fx.reverb", Some(1.0), EngineConfig::with_sample_rate(rate));
+        let every = flip_blocks(rate);
+        let mut player = Player::new(parts, None).flipping(reverb, reverb_param("mode"), every);
+        for _ in 0..WARM_UP_BLOCKS {
+            player.play();
+        }
+        let blocks = 20 * every as usize;
+        let mut times = Vec::with_capacity(blocks);
+        for _ in 0..blocks {
+            let started = Instant::now();
+            player.play();
+            times.push(started.elapsed().as_secs_f64() * 1e6);
+        }
+        let mean = times.iter().sum::<f64>() / blocks as f64;
+        let worst = times.iter().copied().fold(0.0, f64::max);
+        let budget = BLOCK as f64 * 1e6 / f64::from(rate);
+        let cap = 0.04 * 1e6 / f64::from(rate);
+        println!(
+            "fx-reverb-worst: changing at {rate} Hz, {BLOCK} frames: mean {:.3} µs a sample (cap {cap:.2}), worst block {worst:.1} µs of {budget:.1} µs",
+            mean / BLOCK as f64,
+        );
+    }
 }
 
 /// One `fx-delay/<mode>` case for each of the Delay's modes, named from its
@@ -475,6 +617,7 @@ fn delay_cases() -> Vec<Case> {
 fn new_groups() -> Vec<Case> {
     let mut cases: Vec<Case> = Vec::new();
     cases.extend(delay_cases());
+    cases.extend(reverb_cases());
     cases.extend(Case::moving(
         "modulation/mixer_level",
         "loom.mix.mixer",
@@ -1055,6 +1198,7 @@ fn main() {
     polysynth_share();
     polysynth_large_share();
     delay_widening();
+    reverb_changing_worst();
     gate_shaper_burst();
     Criterion::default().configure_from_args().final_summary();
 }

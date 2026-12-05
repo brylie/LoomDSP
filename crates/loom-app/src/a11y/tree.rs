@@ -71,6 +71,10 @@ pub(crate) enum WidgetKey {
     /// A module face: one per panel, keyed `face` (module-faces.md, Its
     /// accessibility nodes).
     Face,
+    /// A step grid, keyed by its slot: a group whose lanes and cells are
+    /// its pieces (panel-widgets.md, Step grid, Screen reader). It holds no
+    /// live value, so it can hold the focus.
+    Grid,
 }
 
 impl WidgetKey {
@@ -81,6 +85,7 @@ impl WidgetKey {
             Self::Exposed => "exposed",
             Self::Display(_) => "display",
             Self::Face => "face",
+            Self::Grid => "grid",
         }
     }
 }
@@ -112,6 +117,9 @@ pub(crate) struct WidgetIds {
     /// The handle picked inside the focused face, whose axis slider is the
     /// focused part (module-faces.md, Its accessibility nodes).
     pub(crate) focus_handle: Option<usize>,
+    /// The cell the keys are on inside the focused step grid, and whether
+    /// it is grabbed: that cell's node is the focused part.
+    pub(crate) focus_cell: Option<loom_canvas::FocusedCell>,
     /// True while a panel or a menu lies over the window, so a pointer
     /// press reaches nothing below it.
     covered: bool,
@@ -158,6 +166,33 @@ pub(crate) struct Detail {
     /// A Click resets its clip light and its peak: a meter of the Panel pane
     /// that has one. A tile's is reset from the inspector.
     pub resets_clip: bool,
+    /// A step grid's cells as the canvas draws them, with its chords in
+    /// spoken words. `None` for every other widget.
+    pub grid: Option<GridCells>,
+}
+
+/// What a step grid shows, for its nodes: the cells the canvas draws, so a
+/// step past a lane's length has no node, and each chord as a screen reader
+/// says it.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct GridCells {
+    /// Each lane's drawn cells, from the data the canvas draws.
+    pub data: loom_canvas::GridData,
+    /// Each chord lane's chords in spoken words ("B flat major"), one for
+    /// each drawn step, `None` where the step holds no chord; empty for a
+    /// lane of another kind.
+    pub spoken: Vec<Vec<Option<String>>>,
+}
+
+impl GridCells {
+    /// How many cells lane `lane` draws: its length, and no more than the
+    /// grid draws across, as the keys move (`loom-canvas`'s `grid_drawn`).
+    pub(crate) fn drawn(&self, across: u8, lane: usize) -> usize {
+        self.data
+            .lanes
+            .get(lane)
+            .map_or(0, |cells| cells.len().min(usize::from(across)))
+    }
 }
 
 /// Which node of a widget an ID names. Most widgets are one node. An XY
@@ -178,6 +213,15 @@ pub(crate) enum Piece {
     /// order: a slider that moves the axis's knob twin (module-faces.md, A
     /// face as a panel widget).
     Axis(usize),
+    /// A lane of a step grid of more than one lane: a group of its cells.
+    Lane(usize),
+    /// One cell of a step grid: its lane and its step, from 0.
+    Cell {
+        /// The lane, top first.
+        lane: usize,
+        /// The step, from the lane's first.
+        step: usize,
+    },
 }
 
 /// The keys a piece adds to its widget's ID. They are names, so they never
@@ -191,6 +235,8 @@ fn piece_keys(kind: &WidgetViewKind, piece: Piece) -> Option<(&'static str, Opti
         Piece::Option(index) => Some(("option", Some(index as u64))),
         // Named by its parameter, which `piece_id` reads from the face.
         Piece::Axis(_) => None,
+        // Keyed by the lane and the step, which `piece_id` adds.
+        Piece::Lane(_) | Piece::Cell { .. } => None,
     }
 }
 
@@ -220,6 +266,19 @@ pub(crate) fn list_id(widget: &UiId) -> UiId {
     widget.clone().with("list")
 }
 
+/// The UI ID of the canvas's open value field: `field` under the control
+/// it is over, or under the step grid's cell it sets, since a cell's field
+/// takes only that cell's place (panel-widgets.md, Step grid). None when
+/// the control has no node.
+pub(crate) fn typed_field_id(ids: &WidgetIds, typed: &loom_canvas::CanvasTyped) -> Option<UiId> {
+    let control = ids.get(typed.module, typed.widget)?;
+    let at = match (typed.cell, ids.detail(typed.module, typed.widget)) {
+        (Some((lane, step)), Some(detail)) => piece_id(control, &detail.kind, Piece::Cell { lane, step }),
+        _ => control.clone(),
+    };
+    Some(at.with("field"))
+}
+
 /// The ID of one piece of a widget.
 pub(crate) fn piece_id(widget: &UiId, kind: &WidgetViewKind, piece: Piece) -> UiId {
     // A handle's axis is keyed by its parameter's name:
@@ -231,6 +290,14 @@ pub(crate) fn piece_id(widget: &UiId, kind: &WidgetViewKind, piece: Piece) -> Ui
     }
     if let (WidgetViewKind::Select { .. }, Piece::Option(index)) = (kind, piece) {
         return list_id(widget).with(index as u64);
+    }
+    // A step grid's lane is `grid/<slot>/lane/<lane>`, and its cell that
+    // and then its step. A grid of one lane has no lane node: its cells sit
+    // in the grid's group (`canvas/access.rs`).
+    match piece {
+        Piece::Lane(lane) => return widget.clone().with("lane").with(lane as u64),
+        Piece::Cell { lane, step } => return widget.clone().with("lane").with(lane as u64).with(step as u64),
+        _ => {}
     }
     match piece_keys(kind, piece) {
         None => widget.clone(),
@@ -272,7 +339,7 @@ impl WidgetIds {
                 let id = under.clone().with(kind.word());
                 let id = match kind {
                     WidgetKey::Display(word) => id.with(word),
-                    WidgetKey::Param | WidgetKey::Exposed | WidgetKey::Face => id,
+                    WidgetKey::Param | WidgetKey::Exposed | WidgetKey::Face | WidgetKey::Grid => id,
                 }
                 .with(name);
                 // Two widgets of one kind can show the same value, as two
@@ -325,6 +392,11 @@ impl WidgetIds {
         self.focus = Some((module, widget));
     }
 
+    /// The control with keyboard focus on the canvas, if one has it.
+    pub(crate) fn focus_of(&self) -> Option<(u32, usize)> {
+        self.focus
+    }
+
     /// Says what one widget is. Without this the widget is a plain label.
     pub(crate) fn set_detail(&mut self, module: u32, widget: usize, detail: Detail) {
         self.details.insert((module, widget), detail);
@@ -345,9 +417,42 @@ impl WidgetIds {
 
     /// The widget an ID names, and which of its nodes: the widget itself,
     /// or a piece inside it.
+    /// The lane or the cell of a step grid an ID names, if the grid draws
+    /// it now: a cell past its lane's length has no node.
+    fn find_grid_piece(&self, id: &UiId) -> Option<(u32, usize, Piece)> {
+        let keys = id.keys();
+        let numbers = |at: usize| match keys.get(at) {
+            Some(IdKey::Number(n)) => usize::try_from(*n).ok(),
+            _ => None,
+        };
+        self.details.iter().find_map(|(&(module, widget), detail)| {
+            let (WidgetViewKind::Grid(view), Some(cells)) = (&detail.kind, &detail.grid) else {
+                return None;
+            };
+            let own = self.get(module, widget)?;
+            let base = own.keys().len();
+            if !id.is_under(own) || keys.get(base) != Some(&IdKey::from("lane")) {
+                return None;
+            }
+            let lane = numbers(base + 1).filter(|&lane| lane < view.lanes.len())?;
+            let piece = match keys.len() - base {
+                2 if view.lanes.len() > 1 => Piece::Lane(lane),
+                3 => {
+                    let step = numbers(base + 2).filter(|&step| step < cells.drawn(view.across, lane))?;
+                    Piece::Cell { lane, step }
+                }
+                _ => return None,
+            };
+            Some((module, widget, piece))
+        })
+    }
+
     pub(crate) fn find_piece(&self, id: &UiId) -> Option<(u32, usize, Piece)> {
         if let Some((module, widget)) = self.find(id) {
             return Some((module, widget, Piece::Whole));
+        }
+        if let Some(found) = self.find_grid_piece(id) {
+            return Some(found);
         }
         self.details.iter().find_map(|(&(module, widget), detail)| {
             let own = self.get(module, widget)?;
@@ -381,9 +486,9 @@ pub(crate) fn canvas_focus(
             .filter(|shown| !shown.hidden && shown.kind != "note")
     };
     if let Some(typed) = typed
-        && let Some(control) = ids.get(typed.module, typed.widget)
+        && let Some(field) = typed_field_id(ids, typed)
     {
-        return Some(control.clone().with("field"));
+        return Some(field);
     }
     // A face with a handle picked: that handle's first axis's slider.
     if let Some((module, widget)) = ids.focus
@@ -395,6 +500,18 @@ pub(crate) fn canvas_focus(
         let axis = face.handles[..handle].iter().map(|h| h.axes.len()).sum();
         let kind = &ids.detail(module, widget).expect("its detail").kind;
         return Some(piece_id(id, kind, Piece::Axis(axis)));
+    }
+    // Inside a step grid: the cell the keys are on, if the grid draws it.
+    if let Some((module, widget)) = ids.focus
+        && let Some(loom_canvas::FocusedCell { lane, step, .. }) = ids.focus_cell
+        && let Some(id) = ids.get(module, widget)
+        && let Some(detail) = ids.detail(module, widget)
+        && let (WidgetViewKind::Grid(view), Some(cells)) = (&detail.kind, &detail.grid)
+        && lane < view.lanes.len()
+        && step < cells.drawn(view.across, lane)
+        && widget_of(module, widget).is_some()
+    {
+        return Some(piece_id(id, &detail.kind, Piece::Cell { lane, step }));
     }
     if let Some((module, widget)) = ids.focus
         && let Some(id) = ids.get(module, widget)

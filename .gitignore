@@ -31,3 +31,6 @@ rustc-ice-*.txt
 # Release archives (scripts/package-release.sh)
 /dist
 /site/images/
+
+# Python bytecode, from running the research scripts
+__pycache__/

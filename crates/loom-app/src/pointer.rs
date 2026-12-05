@@ -475,6 +475,9 @@ pub struct TypedFieldState {
     pub text: String,
     /// Why the text is not a value yet, as the field shows it.
     pub reason: Option<String>,
+    /// The step grid's cell the field sets, as `[lane, step]` counted
+    /// from 0, or `None` on a one-number control.
+    pub cell: Option<[usize; 2]>,
 }
 
 /// What is under the pointer, by name.
@@ -569,15 +572,23 @@ impl App {
             return None;
         }
         let typed = inner.seen.as_ref()?.typed.as_ref()?;
-        let target = crate::targets::name(
-            self.session.controller.graph(),
-            &self.session.hierarchy,
-            crate::targets::Part::Control(typed.module, typed.widget),
-        )?;
+        // A step grid is no control: `locate` finds it by its slot's name.
+        let part = match typed.cell {
+            Some(_) => crate::targets::Part::Data(typed.module, typed.widget),
+            None => crate::targets::Part::Control(typed.module, typed.widget),
+        };
+        let target = crate::targets::name(self.session.controller.graph(), &self.session.hierarchy, part)?;
+        // A step grid's cell is checked as the canvas checks it: a number
+        // from 0 to 1, not a parameter's value.
+        let reason = match typed.cell {
+            Some(_) => loom_canvas::cell_value(&typed.text).err().map(str::to_string),
+            None => self.typed_check(typed.module, typed.widget, &typed.text).err(),
+        };
         Some(TypedFieldState {
             target,
             text: typed.text.clone(),
-            reason: self.typed_check(typed.module, typed.widget, &typed.text).err(),
+            reason,
+            cell: typed.cell.map(|(lane, step)| [lane, step]),
         })
     }
 
@@ -616,8 +627,11 @@ impl App {
             Hit::Badge(p) => part(crate::targets::Part::Badge(p)).map(|target| HoverState::Badge { target }),
             // A face's handle is a control of the face's.
             Hit::Handle { module, widget: w, .. } => widget(module, w).map(|target| HoverState::Control { target }),
-            // A step grid shows data, and is no control.
-            Hit::Grid { module, widget: w, .. } => widget(module, w).map(|target| HoverState::Display { target }),
+            // A step grid shows data, and is no control: it is named by its
+            // slot.
+            Hit::Grid { module, widget: w, .. } => {
+                part(crate::targets::Part::Data(module, w)).map(|target| HoverState::Display { target })
+            }
             Hit::Widget { module, widget: w } => {
                 let target = widget(module, w)?;
                 Some(if crate::surface::is_control(graph, hierarchy, module, w) {

@@ -108,7 +108,7 @@ Panels Begin(Rect { x: 382.0, y: 880.0, width: 1048.0, height: 16.0 })
 Panels text "no feedback loops" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels End
 Panels End
-Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 8C3.5 2.5 5.5 2.5 8 8S12.5 13.5 14.5 8", fill: "" }, grid: 16.0, rect: Rect { x: 27.0, y: 70.0, width: 16.0, height: 16.0 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 20.0, y: 60.0, width: 555.0, height: 360.0 } })
+Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 8C3.5 2.5 5.5 2.5 8 8S12.5 13.5 14.5 8", fill: "" }, grid: 16.0, rect: Rect { x: 27.0, y: 70.0, width: 16.0, height: 16.0 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 20.0, y: 60.0, width: 555.0, height: 630.0 } })
 Canvas.text text "Test Sequence" style=TextStyle { size: 13.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "Position" style=TextStyle { size: 11.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
 Canvas.text text "Beat" style=TextStyle { size: 11.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
@@ -123,21 +123,30 @@ Canvas.text text "Value" style=TextStyle { size: 11.0, line_height: 1.2, weight:
 Canvas.text text "Chord" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "Scale" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Length" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
+Canvas.text text "" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
+Canvas.text text "Row 1" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "Row 2" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "Row 3" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "Row 4" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "Row 5" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "Row 6" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "Row 7" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "Row 8" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text Begin(Rect { x: 953.0, y: 719.0, width: 200.0, height: 150.0 })
 Canvas.text Quad(Quad { rect: Rect { x: 953.0, y: 719.0, width: 200.0, height: 150.0 }, fill: #22252bff, border: #454954ff, border_width: 1.0, radius: 4.0, angle: 0.0 })
-Canvas.text Quad(Quad { rect: Rect { x: 957.0, y: 764.07794, width: 29.922077, height: 57.350647 }, fill: #2b2e35ff, border: #777d88ff, border_width: 1.0, radius: 1.0, angle: 0.0 })
-Canvas.text Quad(Quad { rect: Rect { x: 1056.7402, y: 764.07794, width: 92.259735, height: 59.844154 }, fill: #2b2e35ff, border: #777d88ff, border_width: 1.0, radius: 1.0, angle: 0.0 })
+Canvas.text Quad(Quad { rect: Rect { x: 957.0, y: 741.63635, width: 29.922077, height: 57.350647 }, fill: #2b2e35ff, border: #777d88ff, border_width: 1.0, radius: 1.0, angle: 0.0 })
+Canvas.text Quad(Quad { rect: Rect { x: 1056.7402, y: 741.63635, width: 92.259735, height: 104.72727 }, fill: #2b2e35ff, border: #777d88ff, border_width: 1.0, radius: 1.0, angle: 0.0 })
 Canvas.text text "Tr…" style=TextStyle { size: 11.0, line_height: 1.1, weight: Regular, tabular: false } colour=#eceef2ff align=Center vertical=Center wrap=false
 Canvas.text text "Test Sequence" style=TextStyle { size: 11.0, line_height: 1.1, weight: Regular, tabular: false } colour=#eceef2ff align=Center vertical=Center wrap=false
-Canvas.text Quad(Quad { rect: Rect { x: 1053.4155, y: 760.7533, width: 192.66493, height: 138.80519 }, fill: #00000000, border: #eceef2ff, border_width: 1.0, radius: 0.0, angle: 0.0 })
+Canvas.text Quad(Quad { rect: Rect { x: 1053.4155, y: 738.3117, width: 192.66493, height: 138.80519 }, fill: #00000000, border: #eceef2ff, border_width: 1.0, radius: 0.0, angle: 0.0 })
 Canvas.text End
 canvas.camera 580 -20 1
 canvas.background #1c1e23ff
 canvas.cable_dim 0.4
 canvas.scene.shapes 0 8 180 345 #00000059 #00000000 10 0 1 0 20 0 0 0
 canvas.scene.shapes 0 0 180 345 #2b2e35ff #777d88ff 10 1.5 1 0 0 0 0 0
-canvas.scene.shapes 600 8 555 360 #00000059 #00000000 10 0 1 0 20 0 0 0
-canvas.scene.shapes 600 0 555 360 #2b2e35ff #777d88ff 10 1.5 1 0 0 0 0 0
+canvas.scene.shapes 600 8 555 630 #00000059 #00000000 10 0 1 0 20 0 0 0
+canvas.scene.shapes 600 0 555 630 #2b2e35ff #777d88ff 10 1.5 1 0 0 0 0 0
 canvas.scene.shapes 27 14.75 53.95 6.5 #eceef266 #00000000 3.25 0 1 0 0 0 0 0
 canvas.scene.shapes 627 14.75 86.44998 6.5 #eceef266 #00000000 3.25 0 1 0 0 0 0 0
 canvas.scene.shapes -5.5 43.5 11 11 #00000000 #f6de5fff 1 2 1 0 0 0 0 0
@@ -160,8 +169,8 @@ canvas.controls.arcs 112.5 308.78 11 2.1 -2.3561945 4.712389 0 0 #888e9aff 0 0 0
 canvas.controls.arcs 112.5 308.78 11 2.1 -2.3561945 0.45603764 0 0 #f5a623ff 0 0 0 0
 canvas.controls.arcs 157.5 308.78 11 2.1 -2.3561945 4.712389 0 0 #888e9aff 0 0 0 0
 canvas.controls.arcs 157.5 308.78 11 2.1 -2.3561945 2.3561945 0 0 #f5a623ff 0 0 0 0
-canvas.controls.arcs 1117.5 308.78 11 2.1 -2.3561945 4.712389 0 0 #888e9aff 0 0 0 0
-canvas.controls.arcs 1117.5 308.78 11 2.1 -2.3561945 3.455752 0 0 #f5a623ff 0 0 0 0
+canvas.controls.arcs 1117.5 323.78 11 2.1 -2.3561945 4.712389 0 0 #888e9aff 0 0 0 0
+canvas.controls.arcs 1117.5 323.78 11 2.1 -2.3561945 3.455752 0 0 #f5a623ff 0 0 0 0
 canvas.controls.shapes 2.25 202.5 175.5 60 #22252bff #00000000 6 0 1 0 0 0 0 0
 canvas.controls.shapes 85.997894 213.56416 9.962094 8 #3a2f4fff #00000000 4 0 1 0.06544949 0 0 0 0
 canvas.controls.shapes 87.93904 213.81972 9.962093 8 #3a2f4fff #00000000 4 0 1 0.19634777 0 0 0 0
@@ -220,9 +229,9 @@ canvas.controls.shapes 104.56 300.84 15.88 15.88 #262a31ff #00000000 7.94 0 1 0 
 canvas.controls.shapes 107.31618 306.90137 1.7 6.7200003 #f5a623ff #00000000 0.85 0 1 -1.9001569 0 0 0 0
 canvas.controls.shapes 149.56 300.84 15.88 15.88 #262a31ff #00000000 7.94 0 1 0 0 0 0 0
 canvas.controls.shapes 156.65 300.84003 1.7 6.7200003 #f5a623ff #00000000 0.85 0 1 0 0 0 0 0
-canvas.controls.shapes 1109.56 300.84 15.88 15.88 #262a31ff #00000000 7.94 0 1 0 0 0 0 0
-canvas.controls.shapes 1120.7308 303.34073 1.7 6.7200003 #f5a623ff #00000000 0.85 0 1 1.0995574 0 0 0 0
+canvas.controls.shapes 1109.56 315.84 15.88 15.88 #262a31ff #00000000 7.94 0 1 0 0 0 0 0
+canvas.controls.shapes 1120.7308 318.34073 1.7 6.7200003 #f5a623ff #00000000 0.85 0 1 1.0995574 0 0 0 0
 canvas.overlay.shapes 781.5 178 27 1 #2b2e35ff #2b2e35ff 0 0 1 0 0 0 0 0
 canvas.overlay.shapes 781.5 174 27 4 #777d88ff #777d88ff 2 0 1 0 0 0 0 0
-canvas.overlay.shapes 600 0 555 360 #00000000 #f4f6f8ff 10 2 1 0 0 0 0 0
+canvas.overlay.shapes 600 0 555 630 #00000000 #f4f6f8ff 10 2 1 0 0 0 0 0
 canvas.grid #262b32ff 30 0.9 8 0

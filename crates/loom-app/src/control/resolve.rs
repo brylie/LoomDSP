@@ -235,8 +235,8 @@ pub(crate) fn ours_for_pointer<M>(target: &str, cx: &loom_ui::Context<'_, M>) ->
 }
 
 /// Where a target is in the window: a UI ID as text (`toolbar/undo`,
-/// `canvas/4/param/cutoff`), a module, a control, port, light, or meter by
-/// name (rule 10), or any text the window shows.
+/// `canvas/4/param/cutoff`), a module, a control, port, light, meter, or
+/// data widget by name (rule 10), or any text the window shows.
 pub fn locate(app: &App, target: &str, found: &Found) -> Result<Rect, String> {
     // A UI ID first. Text that reads as one but names nothing the window
     // shows may still be text in the window.

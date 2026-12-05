@@ -97,6 +97,22 @@ impl App {
             CanvasEvent::ExposeHint(hint) => self.session.pane.hint = hint,
             CanvasEvent::GridHint(hint) => self.session.grid.hint = hint,
             CanvasEvent::HandleFocused(handle) => self.a11y.handle = handle,
+            CanvasEvent::CellFocused(cell) => {
+                // A grab and its let-go on the same cell are spoken, since a
+                // reader says no change of description (ui-layer.md,
+                // section 7, rule 33; WCAG 2.2, SC 4.1.3).
+                // The canvas reports a cell only when it or its grab
+                // changed. A move of the keys that says nothing gives the
+                // line back to the keys' hint, also when its words are the
+                // same as before "Let go.", but only from the grid's own
+                // words: a refusal keeps the line.
+                use crate::canvas::access::{LET_GO_SAID, grab_said, grab_words};
+                match grab_said(self.a11y.cell, cell) {
+                    Some(said) => self.alerts.announce(said),
+                    None => self.alerts.uncover_hint_from(&[LET_GO_SAID, &grab_words()]),
+                }
+                self.a11y.cell = cell;
+            }
             // The status line says once that faces are simplified, and the
             // note goes when the last steps back up, if it still shows
             // (module-faces.md, rule 5).
@@ -113,8 +129,10 @@ impl App {
                 if !self.a11y.set_focus(view, control) {
                     return;
                 }
-                // A handle picked in the new focus follows as its own event.
+                // A handle or a cell picked in the new focus follows as its
+                // own event.
                 self.a11y.handle = None;
+                self.a11y.cell = None;
                 if control.is_some() {
                     self.session.outline.focus_port = None;
                 }

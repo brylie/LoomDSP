@@ -25,6 +25,9 @@ use loom_dsp::phase::{fraction, warp};
 use loom_dsp::pitch_shift::PitchShifter;
 use loom_dsp::random::Rng;
 use loom_dsp::resample::Resampler;
+use loom_dsp::reverb::{
+    Absorber, Diffuser, EarlyReflections, Fdn, LINES, PrimeTable, Settings as NetworkSettings, Taps, geometric,
+};
 use loom_dsp::shaper::Tanh;
 use loom_dsp::slew::Slew;
 use loom_dsp::voice::{Allocator, Mode as VoiceMode, Note, NoteId};
@@ -339,6 +342,49 @@ fn delays_never_allocate() {
         assert!(allpass.copy_from(&other_allpass));
         delay.reset();
         allpass.reset();
+    });
+}
+
+/// A reverb's parts: the network with its absorption worked out again on
+/// every frame, the in-line stage, the diffuser, the early reflections at a
+/// moving size, the prime lengths, a copy, and a reset.
+#[test]
+fn reverb_parts_never_allocate() {
+    let longest = [600; LINES];
+    let mut fdn = Fdn::new(longest, [100; LINES]);
+    let other = Fdn::new(longest, [100; LINES]);
+    let mut diffuser = Diffuser::new([100; 4]);
+    let other_diffuser = Diffuser::new([100; 4]);
+    let primes = PrimeTable::new(1000);
+    let absorber = Absorber::new(f64::from(RATE));
+    let mut line = DelayLine::new(0.05, RATE);
+    let mut early = EarlyReflections::new(Taps::stratified(1, 12, 0.002, 0.035), 1.0, f64::from(RATE));
+    let mut settings = NetworkSettings::new();
+    assert_no_alloc(|| {
+        for i in 0..FRAMES {
+            let scale = 0.5 + (i as f64 / FRAMES as f64) * 0.5;
+            let lengths = primes.distinct(&geometric(200.0 * scale, 500.0 * scale), &[]);
+            let inline = primes.distinct(&geometric(20.0, 80.0), &lengths);
+            for j in 0..LINES {
+                settings.lengths[j] = lengths[j] as f64;
+                settings.inline_lengths[j] = inline[j] as f64;
+                settings.set_absorption(j, &absorber.absorption(lengths[j] as f64, 2.8, 0.4));
+                settings.set_rate(j, 0.3 + j as f64 * 0.1, f64::from(RATE));
+            }
+            settings.depth = 4.0;
+            settings.inline_gain = 0.5;
+            let x = falling_peaks(i);
+            line.write(x);
+            early.set_scale(scale, f64::from(RATE));
+            let _ = early.read(&line, 2.0);
+            let diffused = diffuser.tick(x, &[13.0, 29.0, 43.0, 71.0], 0.5);
+            fdn.tick([diffused, -diffused], &settings, (i % 3) as f32 / 2.0);
+        }
+        assert!(fdn.copy_from(&other));
+        assert!(diffuser.copy_from(&other_diffuser));
+        fdn.reset_inline();
+        fdn.reset();
+        diffuser.reset();
     });
 }
 

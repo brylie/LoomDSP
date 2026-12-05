@@ -17,6 +17,9 @@
 //! `param:NAME` names a module's own parameter only, and
 //! `exposed:NAME` an item a sub-patch exposes on its tile, as the kinds
 //! of a UI ID name them (`docs/design/ui-layer.md`, section 4, rule 2).
+//! A data widget, such as a step grid, is found by its slot's name, last;
+//! `data:NAME` finds a data widget only, for a slot that shares its name
+//! with a parameter, a port, or a display value.
 
 use loom_canvas::{ControlPart, PORT_HIT_RADIUS, PanelValues, PortRef, Scene};
 use loom_core::ModuleNames;
@@ -56,6 +59,9 @@ pub const PARAM_PREFIX: &str = "param:";
 /// The prefix that names an exposed item only: a control on a sub-patch
 /// tile's surface.
 pub const EXPOSED_PREFIX: &str = "exposed:";
+/// The prefix that names a data widget only, such as a step grid, by its
+/// data slot's name.
+pub const DATA_PREFIX: &str = "data:";
 
 /// What a `MODULE:NAME` names on a tile.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -66,16 +72,19 @@ pub enum Part {
     Second(u32, usize),
     /// A port.
     Port(PortRef),
-    /// A light or a meter on the panel, by widget index.
+    /// A light, a meter, or another display on the panel, by widget index.
     Display(u32, usize),
+    /// A data widget on the panel, such as a step grid, by widget index:
+    /// found by its data slot's name.
+    Data(u32, usize),
     /// The assignment count badge of an output.
     Badge(PortRef),
 }
 
 /// Finds `name` on module `module`, in the order of rule 10: parameter,
-/// output, input, then display value. `display:NAME` finds a display
-/// value only, `input:NAME` an input, `output:NAME` an output, and
-/// `badge:NAME` an output's badge. On a sub-patch tile a parameter or a
+/// output, input, display value, then data slot. `display:NAME` finds a
+/// display value only, `data:NAME` a data widget, `input:NAME` an input,
+/// `output:NAME` an output, and `badge:NAME` an output's badge. On a sub-patch tile a parameter or a
 /// display is an exposed name, and the ports are the tile's; a port tile has
 /// its one port.
 pub fn find(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -> Result<Part, String> {
@@ -153,13 +162,26 @@ pub fn find(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -> Re
             descriptor.name
         ));
     }
+    // A data widget, such as a step grid, binds no parameter or display:
+    // it is found by its slot's name, last, since a slot may share its name
+    // with either (control-channel.md, rule 10).
+    let data = |name: &str| {
+        widgets
+            .iter()
+            .position(|w| w.data_slot() == Some(name))
+            .map(|index| Part::Data(module, index))
+    };
+    if let Some(name) = name.strip_prefix(DATA_PREFIX) {
+        return data(name).ok_or_else(|| format!("module {module} ({}) has no data widget `{name}`", descriptor.name));
+    }
     param(name)
         .or_else(|| port(name, true))
         .or_else(|| port(name, false))
         .or_else(|| display(name))
+        .or_else(|| data(name))
         .ok_or_else(|| {
             format!(
-                "module {module} ({}) has no control, port, light, or meter `{name}`",
+                "module {module} ({}) has no control, port, light, meter, or data widget `{name}`",
                 descriptor.name
             )
         })
@@ -182,8 +204,9 @@ fn kinded_display(name: &str, count: usize, word: impl Fn(usize, &str) -> Option
 }
 
 /// Finds `name` on a tile that is not a graph module: a sub-patch tile's
-/// exposed control, port, or display, a slot's part's, or a port tile's one
-/// port, in the order of rule 10.
+/// exposed control, port, or display, a slot's part's control, port,
+/// display, or data widget, or a port tile's one port, in the order of
+/// rule 10.
 fn find_on_tile(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -> Result<Part, String> {
     let id = ModuleId(module);
     let tile = hierarchy.tile(graph, id).ok_or_else(|| format!("no module {module}"))?;
@@ -205,7 +228,11 @@ fn find_on_tile(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -
         // A face binds no name, so it is found by the one it is given.
         let named = crate::surface::widget_binds(graph, hierarchy, module, index, plain)
             || crate::surface::widget_name(graph, hierarchy, module, index).as_deref() == Some(plain);
-        let shows = named && crate::surface::is_display(graph, hierarchy, module, index);
+        // A data widget, such as a step grid, is no display: it is found
+        // by its slot's name, below.
+        let shows = named
+            && crate::surface::is_display(graph, hierarchy, module, index)
+            && crate::surface::data_slot_name(graph, hierarchy, module, index).is_none();
         shows.then(|| crate::surface::display_word(graph, hierarchy, module, index))
     };
     let display = |name: &str| {
@@ -238,11 +265,20 @@ fn find_on_tile(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -
             "module {module} ({tile_name}) has no parameters of its own: use `{EXPOSED_PREFIX}{name}`"
         ));
     }
+    // A slot's part's data widget, such as a step grid, drawn on the slot's
+    // tile (control-channel.md, rule 10).
+    let data = |name: &str| crate::surface::find_data(graph, hierarchy, module, name).map(|i| Part::Data(module, i));
+    if let Some(name) = name.strip_prefix(DATA_PREFIX) {
+        return data(name).ok_or_else(|| format!("module {module} ({tile_name}) has no data widget `{name}`"));
+    }
     control(name)
         .or_else(|| port(name, true))
         .or_else(|| port(name, false))
         .or_else(|| display(name))
-        .ok_or_else(|| format!("module {module} ({tile_name}) has no control, port, light, or meter `{name}`"))
+        .or_else(|| data(name))
+        .ok_or_else(|| {
+            format!("module {module} ({tile_name}) has no control, port, light, meter, or data widget `{name}`")
+        })
 }
 
 /// The port named `name` facing `output` on a tile that is not a graph
@@ -304,15 +340,16 @@ pub(crate) fn port_name(graph: &Graph, hierarchy: &Hierarchy, port: PortRef) -> 
 }
 
 /// The name that finds `part` again: `MODULE:NAME` when that finds it, or
-/// else the name with the prefix of its kind (`display:`, `input:`,
-/// `output:`), for a part whose name something earlier in rule 10 also
-/// has. A badge always has `badge:`. `None` when the module or the part is
+/// else the name with the prefix of its kind (`display:`, `data:`,
+/// `input:`, `output:`), for a part whose name something earlier in rule
+/// 10 also has. A badge always has `badge:`. `None` when the module or the part is
 /// gone.
 pub fn name(graph: &Graph, hierarchy: &Hierarchy, part: Part) -> Option<String> {
     let plain: String = match part {
         Part::Control(module, widget) | Part::Display(module, widget) => {
             crate::surface::widget_name(graph, hierarchy, module, widget)?
         }
+        Part::Data(module, widget) => crate::surface::data_slot_name(graph, hierarchy, module, widget)?.to_string(),
         Part::Second(module, widget) => graph
             .node(ModuleId(module))?
             .descriptor
@@ -325,7 +362,7 @@ pub fn name(graph: &Graph, hierarchy: &Hierarchy, part: Part) -> Option<String> 
     };
     let plain = plain.as_str();
     let module = match part {
-        Part::Control(module, _) | Part::Second(module, _) | Part::Display(module, _) => module,
+        Part::Control(module, _) | Part::Second(module, _) | Part::Display(module, _) | Part::Data(module, _) => module,
         Part::Port(port) | Part::Badge(port) => port.module,
     };
     // A display after another on the same name is named by its kind, and
@@ -353,6 +390,7 @@ pub fn name(graph: &Graph, hierarchy: &Hierarchy, part: Part) -> Option<String> 
         Part::Badge(_) => return Some(format!("{module}:{BADGE_PREFIX}{plain}")),
         _ if find(graph, hierarchy, module, plain) == Ok(part) => "",
         Part::Display(..) => DISPLAY_PREFIX,
+        Part::Data(..) => DATA_PREFIX,
         Part::Port(port) if port.output => OUTPUT_PREFIX,
         Part::Port(_) => INPUT_PREFIX,
         // A control comes first in rule 10. Only a second control bound to
@@ -390,7 +428,10 @@ pub fn world_bounds(scene: &Scene, values: &PanelValues, part: Part) -> Result<l
         return Ok(aim);
     }
     match part {
-        Part::Control(module, widget) | Part::Second(module, widget) | Part::Display(module, widget) => scene
+        Part::Control(module, widget)
+        | Part::Second(module, widget)
+        | Part::Display(module, widget)
+        | Part::Data(module, widget) => scene
             .module(module)
             .and_then(|m| m.widget_bounds(widget))
             .ok_or_else(not_drawn),

@@ -151,6 +151,9 @@ pub(crate) fn is_menu_key(event: &KeyEvent) -> bool {
 
 /// The item on a step grid cell's menu that resets the cell.
 pub(crate) const RESET_CELL: &str = "Reset to default";
+/// The item on a value or both cell's menu that opens the typed field on
+/// it.
+pub(crate) const SET_CELL: &str = "Set value…";
 
 impl App {
     /// The open menu, if one is open.
@@ -195,9 +198,29 @@ impl App {
                     }
                 })
                 .collect();
-            // On a step grid's cell, its Reset to default comes first
-            // (panel-widgets.md, Step grid, Context menu).
+            // On a step grid's cell, its Set value… and Reset to default
+            // come first; a gate cell has no Set value… (panel-widgets.md,
+            // Step grid, Context menu).
             if let Some(((lane, step), widget)) = self.overlays.tile_menu_cell().zip(widget) {
+                if matches!(
+                    self.grid_lane_kind(module, widget, lane),
+                    Some(loom_core::LaneKind::Values | loom_core::LaneKind::Both)
+                ) {
+                    items.push(MenuItem {
+                        id: id.clone().with("set_cell"),
+                        label: SET_CELL.to_string(),
+                        description: None,
+                        key: None,
+                        checked: None,
+                        parted: false,
+                        message: Some(Message::GridSetValue {
+                            tile: module,
+                            widget,
+                            lane,
+                            step,
+                        }),
+                    });
+                }
                 items.push(MenuItem {
                     id: id.clone().with("reset_cell"),
                     label: RESET_CELL.to_string(),
