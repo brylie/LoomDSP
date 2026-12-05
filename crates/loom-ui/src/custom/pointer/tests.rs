@@ -719,3 +719,21 @@ fn a_custom_element_is_no_drag_source() {
     );
     assert_eq!(focus_after_pressing_the_pad(true), plain);
 }
+
+/// An app that names no drag source keeps the defaults: it hears no drag
+/// and gives no pointer for one (ui-layer.md, section 5, rule 20).
+#[test]
+fn an_app_keeps_the_drag_defaults() {
+    let harness = harness();
+    let app = harness.app();
+    for phase in [
+        crate::DragPhase::Start,
+        crate::DragPhase::Move,
+        crate::DragPhase::End,
+        crate::DragPhase::Cancel { escape: true },
+    ] {
+        assert_eq!(app.dragged(&pad(), phase, Some(Point::new(1.0, 2.0))), None);
+    }
+    assert_eq!(app.drag_cursor(&pad(), false), None);
+    assert_eq!(app.drag_cursor(&pad(), true), None);
+}
