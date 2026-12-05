@@ -819,38 +819,103 @@ fn inner_taps_reach_whole_samples_without_a_click() {
     }
 }
 
-/// Leaving Tape with 4 taps at full wobble keeps every tap where the wobble
-/// put it, and Clean's glide brings them back with no step (rules 26 and
-/// 28).
+/// Leaving Tape or Analog with 4 taps at full wobble keeps every tap where
+/// the wobble put it, and the incoming mode's wobble starts from 0 on that
+/// frame, so the read does not jump: to Clean, whose glide brings the taps
+/// back, and between Tape and Analog, each way (rules 26 and 28).
 #[test]
-fn leaving_tape_with_taps_does_not_step() {
+fn leaving_a_wobble_with_taps_does_not_step() {
+    // A long burst, so the change can come at 0.625 s, where the wow's
+    // 0.4 Hz sine is at its peak and moves the read furthest.
+    const LONG: usize = 57_600;
     let sine = || {
         Signal::from_fn(|frame| {
-            if frame < 14_400 {
-                let envelope = 0.5 - 0.5 * (frame as f32 * core::f32::consts::TAU / 14_400.0).cos();
+            if frame < LONG {
+                let envelope = 0.5 - 0.5 * (frame as f32 * core::f32::consts::TAU / LONG as f32).cos();
                 (frame as f32 * 0.005).sin() * 0.9 * envelope
             } else {
                 0.0
             }
         })
     };
-    let render = Harness::new(&DELAY)
-        .sample_rate(RATE)
-        .seconds(0.8)
-        .input("in", sine())
+    for (from, to) in [(1.0, 0.0), (1.0, 3.0), (3.0, 1.0), (3.0, 0.0)] {
+        let render = Harness::new(&DELAY)
+            .sample_rate(RATE)
+            .seconds(1.4)
+            .input("in", sine())
+            .param("mode", from)
+            .param("time", 0.12)
+            .param("taps", 4.0)
+            .param("wobble", 100.0)
+            .param("change", 1.0)
+            .param("feedback", 0.0)
+            .param("mix", 1.0)
+            .param_at(0.625, "mode", to)
+            .render();
+        let left = side(&render, 0);
+        let worst = left.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0f32, f32::max);
+        // The sine's own step is 0.0045, and 4 taps' levels sum to 2.5.
+        assert!(worst < 2.5 * 0.0045 + 0.005, "mode {from} to {to}: step {worst}");
+    }
+}
+
+/// The largest step between two output samples from `from` seconds on.
+fn worst_step(signal: &[f32], from: f32) -> f32 {
+    signal[(from * RATE) as usize..]
+        .windows(2)
+        .map(|w| (w[1] - w[0]).abs())
+        .fold(0.0f32, f32::max)
+}
+
+/// The Fade bound for a change of taps with a sine of `peak` moving `step`
+/// radians a frame in the buffer: the sine's own step times the larger
+/// set's levels, plus the fade's step across both sets (rules 11 and 26).
+/// Reads between samples and the wobble's slope take up to rule 17's 1.25.
+fn taps_fade_bound(peak: f32, step: f32, levels: (f32, f32)) -> f32 {
+    let length = (0.030 * RATE).round();
+    let fade = (core::f32::consts::PI / (2.0 * length)).sin() * (levels.0 + levels.1) * peak;
+    1.25 * (levels.0.max(levels.1) * peak * step + fade)
+}
+
+/// Raising Taps in Tape or Analog at a time where the first tap's depth
+/// falls, 60 ms with 1 to 4 taps at full wobble, crossfades the wobble with
+/// the taps: each set holds the amount at its own first tap's depth, so no
+/// output step passes the Fade bound (rules 20 and 26).
+#[test]
+fn a_new_number_of_taps_with_wobble_crossfades() {
+    let (peak, step) = (0.5_f32, 0.004_f32);
+    let sine = move || Signal::from_fn(move |frame| (frame as f32 * step).sin() * peak);
+    for mode in [1.0, 3.0] {
+        let render = both(plain(1.0), sine(), sine())
+            .param("mode", mode)
+            .param("time", 0.06)
+            .param("wobble", 100.0)
+            .param("taps", 1.0)
+            .param_at(0.5, "taps", 4.0)
+            .render();
+        let worst = worst_step(side(&render, 0), 0.3);
+        let bound = taps_fade_bound(peak, step, (1.0, 2.5));
+        assert!(worst <= bound, "mode {mode}: step {worst}, bound {bound}");
+    }
+}
+
+/// Leaving Tape while the taps fade, Taps 2 to 3 and then Clean 5 ms later,
+/// lets the fade go on: the old set does not drop out in one frame
+/// (rule 26).
+#[test]
+fn leaving_tape_mid_taps_fade_does_not_step() {
+    let (peak, step) = (0.5_f32, 0.004_f32);
+    let sine = move || Signal::from_fn(move |frame| (frame as f32 * step).sin() * peak);
+    let render = both(plain(1.0), sine(), sine())
         .param("mode", 1.0)
-        .param("time", 0.12)
-        .param("taps", 4.0)
-        .param("wobble", 100.0)
-        .param("change", 1.0)
-        .param("feedback", 0.0)
-        .param("mix", 1.0)
-        .param_at(0.2, "mode", 0.0)
+        .param("time", 0.2)
+        .param("taps", 2.0)
+        .param_at(0.5, "taps", 3.0)
+        .param_at(0.505, "mode", 0.0)
         .render();
-    let left = side(&render, 0);
-    let worst = left.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0f32, f32::max);
-    // The sine's own step is 0.0045, and 4 taps' levels sum to 2.5.
-    assert!(worst < 2.5 * 0.0045 + 0.005, "step {worst}");
+    let worst = worst_step(side(&render, 0), 0.3);
+    let bound = taps_fade_bound(peak, step, (1.5, 2.0));
+    assert!(worst <= bound, "step {worst}, bound {bound}");
 }
 
 /// The level of one frequency in a signal, by correlation over `signal`,

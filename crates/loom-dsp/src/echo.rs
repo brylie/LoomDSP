@@ -90,11 +90,12 @@ pub const MOST_TAPS: usize = 4;
 pub struct Taps {
     /// Each tap's delay, in samples: where it reads, the shift taken off.
     /// Only the first `count` are used; the rest are 0.
-    pub delays: [f64; MOST_TAPS],
-    /// How many taps there are, from 1 to [`MOST_TAPS`].
-    pub count: usize,
+    delays: [f64; MOST_TAPS],
+    /// How many taps there are, from 1 to [`MOST_TAPS`]. Only this module
+    /// builds a set, so it is never 0.
+    count: usize,
     /// How much sooner every tap reads than its time, in samples.
-    pub shift: f64,
+    shift: f64,
 }
 
 impl Taps {
@@ -143,6 +144,18 @@ impl Taps {
     #[inline]
     pub fn used(&self) -> &[f64] {
         &self.delays[..self.count]
+    }
+
+    /// How many taps there are, from 1 to [`MOST_TAPS`].
+    #[inline]
+    pub fn count(&self) -> usize {
+        self.count
+    }
+
+    /// How much sooner every tap reads than its time, in samples.
+    #[inline]
+    pub fn shift(&self) -> f64 {
+        self.shift
     }
 }
 
@@ -229,18 +242,19 @@ impl Heads {
         self.fading = None;
     }
 
-    /// Puts the taps where the ones they move to are, every tap `by` samples
-    /// later, at once, ending any fade. So a read moved by a wobble stays
-    /// where it is when the wobble stops.
+    /// Moves every tap of each set later by `by` of that set, in samples,
+    /// at once, and lets a running fade go on. So a read moved by a wobble,
+    /// each set by its own offset, stays where it is when the wobble stops,
+    /// and a fade under way does not step. With no fade running the two sets
+    /// are one, and move alike.
     #[inline]
-    pub fn settle_moved(&mut self, by: f64) {
-        let mut taps = if self.fading.is_some() { self.new } else { self.old };
-        for delay in &mut taps.delays[..taps.count] {
-            *delay += by;
+    pub fn move_by(&mut self, by: impl Fn(&Taps) -> f64) {
+        for taps in [&mut self.old, &mut self.new] {
+            let by = by(taps);
+            for delay in &mut taps.delays[..taps.count] {
+                *delay += by;
+            }
         }
-        self.old = taps;
-        self.new = taps;
-        self.fading = None;
     }
 
     /// True while a fade runs.
@@ -287,7 +301,9 @@ impl Heads {
     ///   glide.
     /// - In [`Move::Glide`], every tap moves a one-pole step toward `k × T / N`,
     ///   all scaled alike so that none moves more than [`MOST_GLIDE`]
-    ///   samples, and they keep their ratios. They snap together when every
+    ///   samples, so they converge to their ratios and keep them. Taps that
+    ///   start on rounded samples, off their ratios by up to half a sample,
+    ///   reach them as they go, with no jump. They snap together when every
     ///   tap is within 0.001 samples. An inner tap then left between samples
     ///   fades to its whole sample.
     #[inline]
@@ -354,7 +370,8 @@ impl Heads {
             self.fade_to(target);
             return;
         }
-        // One scale for every tap, so they keep their ratios; the largest
+        // One scale for every tap, so each tap's distance from its ratio
+        // shrinks by the same share on every frame and never grows; the largest
         // step is clamped, so it is exactly the most.
         let largest = steps[..count].iter().fold(0.0f64, |most, step| most.max(step.abs()));
         let scale = if largest > MOST_GLIDE {

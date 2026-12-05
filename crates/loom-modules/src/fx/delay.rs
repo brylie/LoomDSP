@@ -516,9 +516,11 @@ impl Delay {
 
     /// Moves to a new mode: the incoming colour stage is cleared and fades in
     /// over 30 ms (rule 28). A change during a blend goes on from the blend's
-    /// level, so it does not step. Leaving Tape keeps the head where its wobble put
-    /// it, so the read does not jump.
-    fn change_mode(&mut self, to: u32, wobble_offsets: Offsets) {
+    /// level, so it does not step. Leaving Tape or Analog keeps every tap
+    /// where its wobble put it, each set of taps by its own offset, and lets
+    /// a running fade go on, so the read does not jump. Says whether it did:
+    /// the wobble then starts again from 0, on this frame too.
+    fn change_mode(&mut self, to: u32, parts: [(f64, f64); 2], amount: f32) -> bool {
         let from = self.mode;
         let length = self.sides[0].heads.fade_length();
         self.leaving = match self.leaving {
@@ -540,27 +542,44 @@ impl Delay {
                 Some((from, 0))
             }
         };
-        if WOBBLES.contains(&from) {
-            let offsets = if from == TAPE {
-                wobble_offsets.tape
-            } else {
-                wobble_offsets.analog
-            };
-            for (side, offset) in self.sides.iter_mut().zip(offsets) {
-                side.heads.settle_moved(offset);
-            }
-            self.wobble_amount.reset(0.0);
-        }
         self.mode = to;
+        if !WOBBLES.contains(&from) {
+            return false;
+        }
+        let rate = self.rate;
+        for (side, part) in self.sides.iter_mut().zip(parts) {
+            side.heads.move_by(|taps| set_offset(from, part, amount, taps, rate));
+        }
+        self.wobble_amount.reset(0.0);
+        true
     }
 }
 
-/// Where each side's wobble moves the read now, in samples, in Tape and in
-/// Analog.
-#[derive(Clone, Copy)]
-struct Offsets {
-    tape: [f64; 2],
-    analog: [f64; 2],
+/// How deep the wobble goes for taps whose last is `last` samples away, of
+/// `count`: full when the first tap is 30 ms away or more, and less below
+/// that, so no tap reads closer than the floor (rules 20 and 26).
+fn wobble_depth(last: f64, count: usize, rate: f64) -> f32 {
+    ((last / count as f64 / rate) / WOBBLE_FULL_SECONDS).min(1.0) as f32
+}
+
+/// How far `mode`'s wobble moves the read, in samples, for this frame's
+/// `(wow, flutter)` in seconds and the wobble `amount`: Tape by the wow and
+/// the flutter, Analog by half the wow and no flutter (rules 20 and 21).
+/// Other modes do not move it.
+fn wobble_offset(mode: u32, (wow, flutter): (f64, f64), amount: f64, rate: f64) -> f64 {
+    match mode {
+        TAPE => (wow + flutter) * amount * rate,
+        ANALOG => ANALOG_WOW * wow * amount * rate,
+        _ => 0.0,
+    }
+}
+
+/// The wobble offset of one set of taps: the amount is held at that set's
+/// own depth, so while taps fade each set moves by its own first tap's
+/// depth, and the change of depth falls inside the fade (rule 26).
+fn set_offset(mode: u32, part: (f64, f64), amount: f32, taps: &echo::Taps, rate: f64) -> f64 {
+    let depth = wobble_depth(taps.last(), taps.count(), rate);
+    wobble_offset(mode, part, f64::from(amount.min(depth)), rate)
 }
 
 /// A feedback product below this is 0, so a fading tail never ends in
@@ -655,18 +674,17 @@ impl Module for Delay {
             // The time the heads move to.
             let (total, held) = self.target(seconds, mode, taps);
 
-            // Tape's wobble reaches full depth at 30 ms (rule 20). Its amount
-            // glides over 250 ms but never passes the depth, and on the frame
-            // the heads settle it starts at the depth for that time.
-            // Its depth is set by the first tap's time, T / N, so no tap
-            // reads closer than the floor (rule 26).
-            let glided = if self.settle {
-                total / taps as f64
+            // The wobble reaches full depth when the first tap is 30 ms away
+            // (rules 20 and 26). Its amount glides over 250 ms toward the
+            // depth of the taps the heads move to, and on the frame the heads
+            // settle it starts there. Each set of taps then holds it at its
+            // own depth.
+            let depth = if self.settle {
+                wobble_depth(total, taps, self.rate)
             } else {
-                let heads = &self.sides[0].heads;
-                heads.delay() / heads.moving_to().count as f64
+                let to = self.sides[0].heads.moving_to();
+                wobble_depth(to.last(), to.count(), self.rate)
             };
-            let depth = ((glided / self.rate) / WOBBLE_FULL_SECONDS).min(1.0) as f32;
             let wanted = if WOBBLES.contains(&mode) { wobble * depth } else { 0.0 };
             if self.settle {
                 self.wobble_amount.reset(wanted);
@@ -676,16 +694,10 @@ impl Module for Delay {
             // Each side's wobble moves on every frame, so it is the same at
             // any block size.
             let parts = [self.sides[0].wobble.tick_parts(), self.sides[1].wobble.tick_parts()];
-            let amount = f64::from(self.wobble_amount.tick().min(depth));
-            // Tape moves by the wow and the flutter, Analog by half the wow
-            // (rules 20 and 21), in samples.
-            let offsets = Offsets {
-                tape: parts.map(|(wow, flutter)| (wow + flutter) * amount * self.rate),
-                analog: parts.map(|(wow, _)| ANALOG_WOW * wow * amount * self.rate),
-            };
-
-            if mode != self.mode {
-                self.change_mode(mode, offsets);
+            let mut amount = self.wobble_amount.tick();
+            if mode != self.mode && self.change_mode(mode, parts, amount) {
+                // The taps now sit where the old mode's wobble put them.
+                amount = 0.0;
             }
             self.follow_the_clock(total);
             let colour = self.colour;
@@ -729,14 +741,11 @@ impl Module for Delay {
                 }
                 let now = side.heads.tick(target, how);
                 let line = &self.memory[s].line;
-                let offset = match mode {
-                    TAPE => offsets.tape[s],
-                    ANALOG => offsets.analog[s],
-                    _ => 0.0,
-                };
-                let read = |delay: f64| line.read((delay + offset).clamp(2.0, most_read));
+                let (part, rate) = (parts[s], self.rate);
                 let play = |taps: &echo::Taps| {
-                    let count = taps.count;
+                    let offset = set_offset(mode, part, amount, taps, rate);
+                    let read = |delay: f64| line.read((delay + offset).clamp(2.0, most_read));
+                    let count = taps.count();
                     // -0.0 adds nothing, even to -0.0, so one tap is its read.
                     let mut sum = -0.0;
                     let mut fed = 0.0;

@@ -164,7 +164,7 @@ impl Delay {
         let samples = if self.settle {
             total
         } else {
-            heads.delay() + heads.moving_to().shift
+            heads.delay() + heads.moving_to().shift()
         };
         let hz = chain_cutoff(samples / self.rate, self.sample_rate);
         if self.chain_hz.is_nan() || (hz - self.chain_hz).abs() > 0.001 * self.chain_hz {

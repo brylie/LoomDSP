@@ -269,7 +269,7 @@ fn a_capped_glide_of_four_taps_keeps_their_ratios() {
 fn moved_taps_glide_back_to_their_ratios() {
     let mut heads = Heads::new(0.0, 48_000.0);
     heads.settle(taps(4000.0, 4));
-    heads.settle_moved(37.3);
+    heads.move_by(|_| 37.3);
     assert_eq!(heads.moving_to().used(), &[1037.3, 2037.3, 3037.3, 4037.3]);
     let mut last = heads.moving_to();
     for _ in 0..96_000 {
@@ -281,6 +281,60 @@ fn moved_taps_glide_back_to_their_ratios() {
         last = now.old;
     }
     assert_eq!(heads.moving_to().used(), &[1000.0, 2000.0, 3000.0, 4000.0]);
+}
+
+/// Moving the taps while a fade runs moves each set by its own offset and
+/// lets the fade go on, so the fade does not step (rule 26).
+#[test]
+fn moving_taps_mid_fade_keeps_the_fade() {
+    let mut heads = Heads::new(0.0, 48_000.0);
+    heads.settle(taps(1200.0, 2));
+    let first = heads.tick(taps(1200.0, 3), Move::Glide(0.25));
+    assert!(heads.is_fading());
+    heads.move_by(|t| if t.count() == 2 { 5.0 } else { 3.0 });
+    assert!(heads.is_fading());
+    let now = heads.tick(taps(1200.0, 3), Move::Glide(0.25));
+    assert_eq!(now.old.used(), &[605.0, 1205.0]);
+    assert_eq!(now.new.used(), &[403.0, 803.0, 1203.0]);
+    assert!(now.level > first.level, "the fade goes on");
+    // With no fade the two sets are one, and move alike.
+    let mut heads = Heads::new(0.0, 48_000.0);
+    heads.settle(taps(1200.0, 2));
+    heads.move_by(|t| t.last() / 400.0);
+    assert_eq!(heads.moving_to().used(), &[603.0, 1203.0]);
+}
+
+/// From a time that taps do not divide, the inner taps rest on rounded
+/// samples, off their ratios by up to half a sample. A glide from there
+/// moves no tap more than half a sample a frame, and each tap's distance
+/// from its share of the last tap never grows: the taps converge to their
+/// ratios and keep them (rule 26).
+#[test]
+fn a_glide_from_rounded_taps_converges_to_their_ratios() {
+    let mut heads = Heads::new(0.0, 48_000.0);
+    heads.settle(taps(1000.0, 3));
+    assert_eq!(heads.moving_to().used(), &[333.0, 667.0, 1000.0]);
+    let error = |t: &Taps| {
+        let last = t.last();
+        [t.delays[0] - last / 3.0, t.delays[1] - 2.0 * last / 3.0].map(f64::abs)
+    };
+    let mut last = heads.moving_to();
+    let mut was = error(&last);
+    for _ in 0..48_000 {
+        let now = heads.tick(taps(1600.0, 3), Move::Glide(0.05));
+        if heads.is_fading() {
+            break;
+        }
+        for k in 0..3 {
+            assert!((now.old.delays[k] - last.delays[k]).abs() <= MOST_GLIDE);
+        }
+        let is = error(&now.old);
+        for k in 0..2 {
+            assert!(is[k] <= was[k] + 1e-9, "tap {k}: {} after {}", is[k], was[k]);
+        }
+        (last, was) = (now.old, is);
+    }
+    assert!(was.iter().all(|e| *e < 1e-6), "{was:?}");
 }
 
 /// The wobble's offset stays within 3.05 ms, and its slope, the pitch change,

@@ -352,7 +352,7 @@ fn echo_parts_never_allocate() {
             shaper.tick(soft_limit(falling_peaks(i) * 3.0));
         }
         heads.settle(Target::one(10.0));
-        heads.settle_moved(0.5);
+        heads.move_by(|taps| 0.5 / taps.count() as f64);
         wobble.reset();
         shaper.reset();
     });
