@@ -96,12 +96,14 @@ impl App {
                     buffer_size: None,
                 };
                 if let Ok(output) = self.rig.host.open(&options)
-                    && self.restart_audio(output).is_ok()
+                    && let Ok(ended_recording) = self.restart_noting_recording(output)
                 {
                     self.audio_back();
-                    self.alerts.warn(format!(
-                        "Audio: \"{old_name}\" was lost: {reason}. Now playing on \"{new_default}\"."
-                    ));
+                    self.tell_after_restart(
+                        ended_recording,
+                        true,
+                        format!("Audio: \"{old_name}\" was lost: {reason}. Now playing on \"{new_default}\"."),
+                    );
                     switched = true;
                 }
             }
@@ -145,6 +147,31 @@ impl App {
     fn audio_lost(&mut self, lost: LostAudio, message: String) {
         self.alerts.error(alerts::Cause::AudioOutput, message);
         self.rig.output.lost_audio = Some(lost);
+    }
+
+    /// Restarts audio on `output`, as [`App::restart_audio`] does, and says
+    /// whether that ended the recording, because the new stream runs at
+    /// another sample rate.
+    fn restart_noting_recording(
+        &mut self,
+        output: loom_host_desktop::AudioOutput,
+    ) -> Result<bool, super::output::RestartError> {
+        let recording = self.rig.output.recorder.is_some();
+        self.restart_audio(output)?;
+        Ok(recording && self.rig.output.recorder.is_none())
+    }
+
+    /// Shows `text` after audio came back. When the restart ended the
+    /// recording, `text` follows "The recording stopped" as a warning, so the
+    /// status bar still says why (audio-qa.md, rule 6; #601).
+    fn tell_after_restart(&mut self, ended_recording: bool, warning: bool, text: String) {
+        if ended_recording {
+            self.alerts.warn_after(&text);
+        } else if warning {
+            self.alerts.warn(text);
+        } else {
+            self.alerts.say(text);
+        }
     }
 
     /// Sound plays again, or the player chose a device.
@@ -194,11 +221,13 @@ impl App {
                         let mut choice = self.rig.store.saved().audio.clone();
                         choice.sample_rate = crate::preferences::RateChoice::Hz(new_rate);
                         if let Ok(output) = devices::open_choice(&*self.rig.host, &choice)
-                            && self.restart_audio(output).is_ok()
+                            && let Ok(ended_recording) = self.restart_noting_recording(output)
                         {
-                            self.alerts.say(format!(
-                                "Audio: \"{device_name}\" sample rate changed to {new_rate} Hz."
-                            ));
+                            self.tell_after_restart(
+                                ended_recording,
+                                false,
+                                format!("Audio: \"{device_name}\" sample rate changed to {new_rate} Hz."),
+                            );
                             rate_changed = true;
                         }
                     }
@@ -239,13 +268,17 @@ impl App {
                             buffer_size: None,
                         };
                         match self.rig.host.open(&options) {
-                            Ok(output) => match self.restart_audio(output) {
-                                Ok(()) => {
+                            Ok(output) => match self.restart_noting_recording(output) {
+                                Ok(ended_recording) => {
                                     self.audio_back();
-                                    self.alerts.warn(format!(
-                                        "Audio: \"{}\" was lost: {}. Now playing on \"{new_default}\".",
-                                        lost.device, lost.reason
-                                    ));
+                                    self.tell_after_restart(
+                                        ended_recording,
+                                        true,
+                                        format!(
+                                            "Audio: \"{}\" was lost: {}. Now playing on \"{new_default}\".",
+                                            lost.device, lost.reason
+                                        ),
+                                    );
                                     return;
                                 }
                                 Err(e) => {
@@ -283,10 +316,14 @@ impl App {
                 {
                     let saved = self.rig.store.saved().audio.clone();
                     match devices::open_choice(&*self.rig.host, &saved) {
-                        Ok(output) => match self.restart_audio(output) {
-                            Ok(()) => {
+                        Ok(output) => match self.restart_noting_recording(output) {
+                            Ok(ended_recording) => {
                                 self.audio_back();
-                                self.alerts.say(format!("Audio: \"{}\" is back.", lost.device));
+                                self.tell_after_restart(
+                                    ended_recording,
+                                    false,
+                                    format!("Audio: \"{}\" is back.", lost.device),
+                                );
                                 return;
                             }
                             Err(e) => {
