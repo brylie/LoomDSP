@@ -315,6 +315,39 @@ fn a_click_on_the_source_moves_the_focus_as_a_plain_click() {
     assert_eq!(harness.runtime().focused(), Some(&id("after")), "after a drag");
 }
 
+/// [`dragging_in_a_box`] in version 0; in version 1 a stop above the box
+/// pushes it down, so the stop lies where the label was.
+fn pushed(version: u32, focus: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
+    if version == 0 {
+        return dragging_in_a_box(version, focus);
+    }
+    let label = Element::text("Drag me", STYLE).key("label").drag_source();
+    let filler = (0..8u32).map(|n| Element::text("Row", STYLE).key(n));
+    let rows = std::iter::once(label).chain(filler).collect();
+    list_panel(Element::column([
+        stop("above"),
+        container("box", 40.0, rows),
+        stop("after"),
+    ]))
+}
+
+/// A click's focus is found when the press goes down: a layout that moves
+/// under a still pointer before the release, as a scroll by the wheel
+/// does, does not send the focus to what lies there now.
+#[test]
+fn a_click_moves_the_focus_to_what_the_press_found() {
+    let (_, plain) = focus_after_a_click(plain);
+    let mut harness = showing(pushed);
+    harness.send(Message::Focus(id("after")));
+    harness.lay_out(&mut Mono::default());
+    press(&mut harness, ON);
+    harness.send(Message::Show(1));
+    harness.lay_out(&mut Mono::default());
+    release(&mut harness, ON);
+    assert!(harness.app().dragged.is_empty(), "no drag");
+    assert_eq!(harness.runtime().focused().cloned(), plain, "not the stop above");
+}
+
 /// An overlay beside the label, in the Overlays layer, while the input
 /// layer stays the lowest, so the overlay takes input too.
 fn overlay() -> (UiId, Layer, Element) {

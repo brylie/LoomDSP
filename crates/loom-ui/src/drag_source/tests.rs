@@ -11,7 +11,7 @@ fn source() -> UiId {
 #[test]
 fn a_drag_starts_past_the_slop() {
     let mut drags = DragSources::default();
-    drags.press(source(), Layer::Panels, Point::new(10.0, 10.0));
+    drags.press(source(), Layer::Panels, Point::new(10.0, 10.0), None);
     assert_eq!(drags.moved(Point::new(12.0, 11.0)), None, "a click's wobble");
     assert_eq!(drags.dragging(), None);
     let start = drags.moved(Point::new(15.0, 10.0));
@@ -26,10 +26,10 @@ fn a_drag_starts_past_the_slop() {
 #[test]
 fn a_release_ends_the_drag_or_leaves_a_click() {
     let mut drags = DragSources::default();
-    drags.press(source(), Layer::Panels, Point::new(10.0, 10.0));
+    drags.press(source(), Layer::Panels, Point::new(10.0, 10.0), None);
     assert_eq!(drags.released(Some(Point::new(11.0, 10.0))), None);
     assert!(!drags.holds());
-    drags.press(source(), Layer::Panels, Point::new(10.0, 10.0));
+    drags.press(source(), Layer::Panels, Point::new(10.0, 10.0), None);
     let _ = drags.moved(Point::new(30.0, 10.0));
     let end = drags.released(Some(Point::new(31.0, 10.0)));
     assert_eq!(end, Some((source(), DragPhase::End, Some(Point::new(31.0, 10.0)))));
@@ -40,10 +40,10 @@ fn a_release_ends_the_drag_or_leaves_a_click() {
 #[test]
 fn a_cancel_reports_only_a_started_drag() {
     let mut drags = DragSources::default();
-    drags.press(source(), Layer::Panels, Point::new(10.0, 10.0));
+    drags.press(source(), Layer::Panels, Point::new(10.0, 10.0), None);
     assert_eq!(drags.cancel(false), None);
     assert!(!drags.holds());
-    drags.press(source(), Layer::Panels, Point::new(10.0, 10.0));
+    drags.press(source(), Layer::Panels, Point::new(10.0, 10.0), None);
     let _ = drags.moved(Point::new(30.0, 10.0));
     let cancel = drags.cancel(true);
     let escape = DragPhase::Cancel { escape: true };
@@ -55,7 +55,7 @@ fn a_cancel_reports_only_a_started_drag() {
 #[test]
 fn an_overlay_cancels_the_drag() {
     let mut drags = DragSources::default();
-    drags.press(source(), Layer::Panels, Point::new(10.0, 10.0));
+    drags.press(source(), Layer::Panels, Point::new(10.0, 10.0), None);
     let _ = drags.moved(Point::new(30.0, 10.0));
     assert_eq!(drags.cancel_below(Layer::Panels), None);
     assert!(drags.holds());
@@ -70,7 +70,7 @@ fn an_overlay_cancels_the_drag() {
 #[test]
 fn a_source_that_leaves_cancels() {
     let mut drags = DragSources::default();
-    drags.press(source(), Layer::Panels, Point::new(10.0, 10.0));
+    drags.press(source(), Layer::Panels, Point::new(10.0, 10.0), None);
     let _ = drags.moved(Point::new(30.0, 10.0));
     assert_eq!(drags.cancel_gone(|_| true), None);
     let cancel = drags.cancel_gone(|_| false);
@@ -86,7 +86,7 @@ fn a_source_that_leaves_cancels() {
 #[test]
 fn outside_the_window_the_drag_has_no_point() {
     let mut drags = DragSources::default();
-    drags.press(source(), Layer::Panels, Point::new(10.0, 10.0));
+    drags.press(source(), Layer::Panels, Point::new(10.0, 10.0), None);
     assert_eq!(drags.left(), None);
     let _ = drags.moved(Point::new(30.0, 10.0));
     assert_eq!(drags.left(), Some((source(), DragPhase::Move, None)));
@@ -99,10 +99,10 @@ fn outside_the_window_the_drag_has_no_point() {
 #[test]
 fn a_new_press_forgets_a_press_with_no_drag() {
     let mut drags = DragSources::default();
-    drags.press(source(), Layer::Panels, Point::new(10.0, 10.0));
+    drags.press(source(), Layer::Panels, Point::new(10.0, 10.0), None);
     drags.forget_press();
     assert!(!drags.holds());
-    drags.press(source(), Layer::Panels, Point::new(10.0, 10.0));
+    drags.press(source(), Layer::Panels, Point::new(10.0, 10.0), None);
     let _ = drags.moved(Point::new(30.0, 10.0));
     drags.forget_press();
     assert_eq!(drags.dragging(), Some(&source()));

@@ -30,6 +30,7 @@
 
 use crate::app::{App, InputState};
 use crate::custom::Customs;
+use crate::drag_source::ClickFocus;
 use crate::draw::Panels;
 use crate::hit::Hit;
 use crate::view::Layer;
@@ -414,11 +415,17 @@ impl<A: App> Panels<'_, A> {
                     // the release ends the press, wherever it lands, and
                     // looks for the stop on the press's own side, as the
                     // press would have.
-                    if let Some((from, layer)) = self.pointer.drags.pending_click() {
-                        let pressed = Side::of(layer);
+                    // The stop was found when the press went down, so a
+                    // layout that moved under the still pointer, as a
+                    // scroll by the wheel does, changes nothing. A stop
+                    // that has left since takes no focus.
+                    if let Some(focus) = self.pointer.drags.pending_click() {
                         let before = self.focus.id().cloned();
-                        let on_press_side = |at: Layer| Side::of(at) == pressed && at >= input.layer;
-                        self.focus_in(from, input.layer > Layer::Panels, on_press_side);
+                        if let Some(to) = focus
+                            && to.as_ref().is_none_or(|id| self.window.bounds(id).is_some())
+                        {
+                            self.focus_to(to);
+                        }
                         click_focus = self.focus.id() != before.as_ref();
                         let _ = self.pointer.drags.released(Some(point));
                     } else if let Some(report) = self.pointer.drags.released(Some(point)) {
@@ -621,8 +628,10 @@ impl<A: App> Panels<'_, A> {
                     && at
                         .as_ref()
                         .is_some_and(|(_, id)| drags_from(self.window, self.customs, id));
+                let keep = |layer| Side::of(layer) == side && layer >= input.layer;
+                let click = on_source.then(|| self.focus_choice(point, modal, keep));
                 if !on_source {
-                    self.focus_in(point, modal, |layer| Side::of(layer) == side && layer >= input.layer);
+                    self.focus_in(point, modal, keep);
                 }
                 redraw |= self.focus.id() != before.as_ref();
                 // A new left press starts a new click: one pressed before,
@@ -643,8 +652,8 @@ impl<A: App> Panels<'_, A> {
                     if !slider {
                         // A press on a drag source may become its drag, with
                         // no modifier held.
-                        if on_source && let Some((layer, id)) = &at {
-                            self.pointer.drags.press(id.clone(), *layer, point);
+                        if let (Some(click), Some((layer, id))) = (click, &at) {
+                            self.pointer.drags.press(id.clone(), *layer, point, click);
                         }
                         self.pointer.pressed = at;
                     }
@@ -781,6 +790,15 @@ impl<A: App> Panels<'_, A> {
     /// reader's Focus still reach it. A field, or a press on no stop,
     /// moves the focus as before.
     fn focus_in(&mut self, point: Point, modal: bool, keep: impl Fn(Layer) -> bool) {
+        if let Some(to) = self.focus_choice(point, modal, keep) {
+            self.focus_to(to);
+        }
+    }
+
+    /// Where a press at `point` moves the focus, by the rules of
+    /// [`Self::focus_in`]: `None` leaves it, else it moves to the stop
+    /// given, or to none.
+    fn focus_choice(&self, point: Point, modal: bool, keep: impl Fn(Layer) -> bool) -> ClickFocus {
         // A press in a select's open list leaves the focus on the select
         // (section 5, rule 18).
         if self.window.select.is_some()
@@ -789,7 +807,7 @@ impl<A: App> Panels<'_, A> {
                 .bounds(&crate::select::list_id())
                 .is_some_and(|list| list.contains(point))
         {
-            return;
+            return None;
         }
         // A press in a list whose keys come from the focused field, as a
         // combobox's list box does, leaves the focus in the field: the list
@@ -799,11 +817,11 @@ impl<A: App> Panels<'_, A> {
             .id()
             .is_some_and(|focused| self.window.in_keys_of(point, focused))
         {
-            return;
+            return None;
         }
         let to = self.window.focus_at_in(point, keep).flatten().cloned();
         if to.as_ref().is_some_and(|id| self.takes_no_press_focus(id)) {
-            return;
+            return None;
         }
         // While an overlay or a question owns the input, a press on no stop
         // (its backdrop, padding, or a label) keeps the focus where it was,
@@ -812,8 +830,13 @@ impl<A: App> Panels<'_, A> {
         // WAI-ARIA dialog pattern). A focus that is gone falls back by
         // section 6, rule 4.
         if modal && to.is_none() && self.focus.id().is_some() {
-            return;
+            return None;
         }
+        Some(to)
+    }
+
+    /// Moves the focus to `to`, or to none, as a press does.
+    fn focus_to(&mut self, to: Option<UiId>) {
         self.window.drop_caret_reveal_leaving(self.focus.id(), to.as_ref());
         self.focus.wanted = None;
         self.focus.set(to);

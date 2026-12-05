@@ -44,6 +44,10 @@ pub enum DragPhase {
 /// or `None` outside the window.
 pub(crate) type Dragged = (UiId, DragPhase, Option<Point>);
 
+/// What a click's release does to the focus, as the press found it: leave
+/// it (`None`), or move it to a stop or to none.
+pub(crate) type ClickFocus = Option<Option<UiId>>;
+
 /// A press held on a drag source, and whether its drag has started.
 #[derive(Debug, Clone)]
 struct Held {
@@ -57,6 +61,9 @@ struct Held {
     at: Option<Point>,
     /// True once the pointer moved past the slop.
     started: bool,
+    /// Where the focus goes if this press is a click, found when it went
+    /// down, so a layout that moves under a still pointer changes nothing.
+    focus: ClickFocus,
 }
 
 /// The press held on a drag source, if any.
@@ -67,14 +74,16 @@ pub(crate) struct DragSources {
 }
 
 impl DragSources {
-    /// Holds a left press at `at` on the source `id`, in `layer`.
-    pub(crate) fn press(&mut self, id: UiId, layer: Layer, at: Point) {
+    /// Holds a left press at `at` on the source `id`, in `layer`. `focus`
+    /// is where a click's release moves the focus.
+    pub(crate) fn press(&mut self, id: UiId, layer: Layer, at: Point, focus: ClickFocus) {
         self.held = Some(Held {
             id,
             layer,
             from: at,
             at: Some(at),
             started: false,
+            focus,
         });
     }
 
@@ -118,14 +127,13 @@ impl DragSources {
         }
     }
 
-    /// Where a press that has not dragged went down, and its layer, if one
-    /// is held: a release now is a click's, which moves the focus from
-    /// there.
-    pub(crate) fn pending_click(&self) -> Option<(Point, Layer)> {
+    /// Where the focus goes, as the press found it, if a press that has not
+    /// dragged is held: a release now is a click's.
+    pub(crate) fn pending_click(&self) -> Option<ClickFocus> {
         self.held
             .as_ref()
             .filter(|held| !held.started)
-            .map(|held| (held.from, held.layer))
+            .map(|held| held.focus.clone())
     }
 
     /// The pointer was let go at `at`, or outside the window: End when the
