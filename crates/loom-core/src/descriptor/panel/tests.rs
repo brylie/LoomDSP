@@ -861,12 +861,17 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             | WidgetKind::XyScope { .. }
             | WidgetKind::Shape { .. }
             | WidgetKind::Face { .. }
+            | WidgetKind::Grid { .. }
             | WidgetKind::Button { .. } => false,
         }
     }
     fn sample(_: &[f32], x: f32, _: f32) -> f32 {
         x
     }
+    static GRID: GridSpec = GridSpec {
+        lanes: &[GridLane::new("Kick")],
+        across: 4,
+    };
     // A face needs a face description of its own; its arm above still
     // makes it choose.
     for kind in [
@@ -899,6 +904,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             mode: "mode",
             hold: "hold",
         },
+        WidgetKind::Grid { spec: &GRID },
     ] {
         assert_eq!(kind.takes_modulation(), chosen(&kind), "{kind:?}");
     }
