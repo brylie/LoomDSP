@@ -1,7 +1,7 @@
 //! Audio in memory. Why it keeps its original: `docs/learn/audio-in-patches.md`.
 
 use super::scale::{BITS, Scale};
-use crate::descriptor::{BufferSpec, MAX_WAVETABLE_SAMPLES};
+use crate::descriptor::{BufferSpec, MAX_WAVETABLE_SAMPLES, WAVETABLE_FRAME_LENGTHS};
 use loom_dsp::resample::Resampler;
 use std::sync::Arc;
 
@@ -481,8 +481,9 @@ impl Buffer {
     /// it is converted ([`Self::plays_at`]).
     ///
     /// In a wavetable slot, the frame length is the audio's own, or the slot's
-    /// when the audio states none. Only audio shorter than one frame is
-    /// refused there: the build of the levels cuts the rest to whole frames.
+    /// when the audio states none. It must be one the slot can use, and the
+    /// audio at least one frame long: the build of the levels cuts the rest
+    /// to whole frames.
     pub fn misfit(&self, limits: &BufferSpec) -> Option<&'static str> {
         if self.played.frames == 0 {
             return Some("the audio is empty");
@@ -512,7 +513,11 @@ impl Buffer {
         if self.played.frames > MAX_WAVETABLE_SAMPLES {
             return Some("the audio is longer than the slot holds");
         }
-        let frame = self.frame_length.or(limits.frame_length).unwrap_or(1);
+        let frame = self.frame_length.or(limits.frame_length).unwrap_or(0);
+        let one_cycle = frame as usize == self.played.frames && (2..=65_536).contains(&frame);
+        if !one_cycle && !WAVETABLE_FRAME_LENGTHS.contains(&frame) {
+            return Some("its frame length is not one that this version reads");
+        }
         if self.played.frames < frame as usize {
             return Some("the audio is shorter than one frame");
         }
@@ -520,10 +525,11 @@ impl Buffer {
     }
 
     /// Whether an engine at `sample_rate` can read this audio as it is: the
-    /// rates are the same, or the audio or its slot holds frames, which have
-    /// no pitch.
+    /// rates are the same, or its slot holds frames, which have no pitch.
+    /// Audio that was cut into frames elsewhere plays in a slot without them
+    /// as audio, at its rate.
     pub fn plays_at(&self, limits: &BufferSpec, sample_rate: f32) -> bool {
-        self.frame_length.is_some() || limits.frame_length.is_some() || self.played.sample_rate == sample_rate
+        limits.frame_length.is_some() || self.played.sample_rate == sample_rate
     }
 }
 

@@ -366,7 +366,7 @@ fn the_frame_length_is_the_audios() {
     assert_eq!(one_cycle.frame_length(), Some(3_000));
     assert_eq!(one_cycle.misfit(&wavetable(4_096)), None);
     assert_eq!(
-        table.with_frame_length(Some(4_000)).misfit(&wavetable(256)),
+        table.with_frame_length(Some(4_096)).misfit(&wavetable(256)),
         Some("the audio is shorter than one frame")
     );
     assert!(one_cycle.same_source(&table), "a new frame length shares the audio");
@@ -379,6 +379,37 @@ fn the_frame_length_is_the_audios() {
         Some("the audio does not hold whole frames"),
         "a slot without the option keeps its own frame length"
     );
+}
+
+/// A wavetable's frame length is 256, 512, 1,024, 2,048, or 4,096, or the
+/// audio's whole length from 2 to 65,536 samples (One cycle). Any other is
+/// refused, on every path into a slot (wavetables.md, In the patch file).
+#[test]
+fn a_frame_length_must_be_one_a_wavetable_reads() {
+    let not_read = Some("its frame length is not one that this version reads");
+    let stated = |frames: usize, length: u32| audio(1, frames).with_frame_length(Some(length)).misfit(&wavetable(256));
+    for length in [0, 1, 3, 300, 8_192] {
+        assert_eq!(stated(10_000, length), not_read, "{length}");
+    }
+    for length in [256, 512, 1_024, 2_048, 4_096] {
+        assert_eq!(stated(10_000, length), None, "{length}");
+    }
+    assert_eq!(stated(3_000, 3_000), None, "One cycle");
+    assert_eq!(stated(2, 2), None, "the shortest cycle");
+    assert_eq!(stated(65_536, 65_536), None, "the longest cycle");
+    assert_eq!(stated(65_537, 65_537), not_read, "longer than a cycle can be");
+    assert_eq!(stated(1, 1), not_read, "shorter than a cycle can be");
+    assert_eq!(stated(3_000, 2_999), not_read, "not the whole length");
+}
+
+/// Audio cut into frames elsewhere plays at its own rate in a slot without
+/// frames, so it is converted there. A slot with frames plays at any rate.
+#[test]
+fn the_slot_says_whether_frames_play_at_any_rate() {
+    let framed = Buffer::new(vec![vec![0.5; 512]], 44_100.0).with_frame_length(Some(256));
+    assert!(!framed.plays_at(&limits(1, None), 48_000.0));
+    assert!(framed.plays_at(&limits(1, None), 44_100.0));
+    assert!(framed.plays_at(&limits(1, Some(256)), 48_000.0));
 }
 
 /// A wavetable is never sent to conversion: it plays at any rate, and is

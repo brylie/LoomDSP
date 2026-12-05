@@ -15,8 +15,10 @@ pub const MAX_TABLE_FRAMES: usize = 256;
 /// (`docs/design/wavetables.md`, Frame length).
 pub const MAX_WAVETABLE_SAMPLES: usize = MAX_TABLE_FRAMES * 4_096;
 
-/// The frame lengths a wavetable slot can state as its default.
-const WAVETABLE_FRAME_LENGTHS: [u32; 5] = [256, 512, 1_024, 2_048, 4_096];
+/// The frame lengths a wavetable slot can state as its default, and audio in
+/// one as its own, besides its whole length (`docs/design/wavetables.md`,
+/// Frame length).
+pub(crate) const WAVETABLE_FRAME_LENGTHS: [u32; 5] = [256, 512, 1_024, 2_048, 4_096];
 
 /// Longest buffer a module can declare, in seconds.
 pub const MAX_BUFFER_SECONDS: f32 = 1800.0;

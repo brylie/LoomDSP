@@ -129,7 +129,7 @@ output channels do not alias each other or the inputs.
 - `test.panel` has one of every widget kind (a knob for a continuous and a whole-number parameter, a toggle, radio buttons with three options, a segmented control, a button, a light, and a meter), every parameter mapping (linear, logarithmic, whole-number, and one smoothed parameter), and one unipolar and one bipolar output.
 - `test.linear`, `test.log`, `test.steps`, and `test.smooth` each have one parameter and one bipolar output `out`, which writes what the engine gave that parameter. A test reads it to see the modulated value. With no assignment, `test.smooth` writes its own glide to a new value, and reports it through `Module::param_glide`, as a built-in does.
 - `test.shape` has a read-only shape preview whose four flat parts show its four parameters: a logarithmic one, a whole number, a choice with no control on the tile, and a linear one. A test reads from the shape what value it was drawn at. Its output `out` is silent.
-- `test.data` reads buffer slots: audio, a table with a frame length, and a scratch slot that is never saved. It fills the role `loom.role.source`, so a test can put it in a slot.
+- `test.data` reads buffer slots: audio, a table with a frame length, and a scratch slot that is never saved. It also has a wavetable slot of frames of 2,048, Basic by default. It fills the role `loom.role.source`, so a test can put it in a slot.
 - `test.sequence` reads the other kinds of data slots: curves, patterns with chords, and notes. It fills `loom.role.source` too.
 - `loom_modules::test_modules::register` adds them all to a registry, which checks their panels.
 - Their IDs start with `test.`, so they never clash with a real module.

@@ -1107,3 +1107,36 @@ fn a_step_without_its_audio_brings_the_front_panel_back() {
     assert_eq!((after.panel, after.exposed), (before.panel, before.exposed));
     assert_eq!(buffer(&app, ModuleId(6), 0), None);
 }
+
+/// A wavetable that memory drops from a step comes back from its file with
+/// its own frame length, not the slot's (wavetables.md, Frame length).
+#[test]
+fn a_dropped_wavetable_keeps_its_frame_length() {
+    let dir = TempDir::new("undo-frame-length");
+    let path = saved_song(&dir, "Song.ron");
+    let mut app = app();
+    app.replace(Source::File(&path));
+    let _ = app.send(AppMessage::Tick);
+    let table = app.session.controller.add_module("test.data").unwrap();
+    app.commit();
+    let slot = loom_modules::test_modules::DATA.data_index("wavetable").unwrap();
+    let audio = Buffer::new(vec![vec![0.5; 4_096]], 48_000.0).with_frame_length(Some(1_024));
+    app.session
+        .controller
+        .set_data(table, slot, SlotData::Buffer(Arc::new(audio)))
+        .unwrap();
+    assert!(app.save_now());
+    delete(&mut app, table);
+    // A newer step with audio, so memory drops the older.
+    let other = app.session.controller.add_module("test.data").unwrap();
+    app.commit();
+    load(&mut app, other, 0, &kick(&dir));
+    delete(&mut app, other);
+    limit(&mut app, KICK);
+    for _ in 0..3 {
+        app.undo();
+    }
+    let graph = app.session.controller.graph();
+    let file = graph.node(table).and_then(|node| node.data(slot)?.file().cloned());
+    assert_eq!(file.expect("its file's name").frame_length, Some(1_024));
+}

@@ -9,6 +9,7 @@ mod panel;
 mod param;
 mod port;
 
+pub(crate) use data::WAVETABLE_FRAME_LENGTHS;
 pub use data::{
     BufferSpec, CurveSpec, DataDefault, DataKind, DataSlotSpec, LaneKind, MAX_BUFFER_SECONDS, MAX_DATA_SLOTS,
     MAX_MARKERS, MAX_TABLE_FRAMES, MAX_WAVETABLE_SAMPLES, PatternSpec,

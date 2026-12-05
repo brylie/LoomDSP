@@ -33,7 +33,7 @@ pub const MAX_RAW_DATA: usize = 256 * 1024;
 pub const MAX_ALL_RAW_DATA: usize = 4 * 1024 * 1024;
 
 /// The data of one slot in a patch.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub enum PatchData {
     /// Audio in a file of its own.
     Buffer(PatchBuffer),
@@ -45,6 +45,9 @@ pub enum PatchData {
         table: Builtin,
         /// Whether the slot is written with the patch.
         saved: bool,
+        /// The entry as the patch wrote it, comments too, kept for a slot
+        /// that does not take it, as [`PatchBuffer::text`] is.
+        text: Option<Arc<str>>,
     },
     /// Data this build does not know, as the patch's own text.
     Raw(RawData),
@@ -80,6 +83,28 @@ pub struct PatchBuffer {
     /// that gets it back as it was. No part of what the entry says, so it is
     /// not compared.
     pub text: Option<Arc<str>>,
+}
+
+/// Two entries are equal when they hold the same data. The text an entry was
+/// read from is not part of it, as the same data can be written in many ways.
+impl PartialEq for PatchData {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Buffer(one), Self::Buffer(two)) => one == two,
+            (Self::Inline(one), Self::Inline(two)) => one == two,
+            (
+                Self::Builtin { table, saved, .. },
+                Self::Builtin {
+                    table: other_table,
+                    saved: other_saved,
+                    ..
+                },
+            ) => (table, saved) == (other_table, other_saved),
+            (Self::Raw(one), Self::Raw(two)) => one == two,
+            (Self::Refused(one), Self::Refused(two)) => one == two,
+            _ => false,
+        }
+    }
 }
 
 /// Two entries are equal when they hold the same audio, whatever rate the
@@ -121,7 +146,12 @@ impl fmt::Display for Refusal {
 
 /// The frame length of a wavetable slot's file that states none
 /// (`docs/design/wavetables.md`, In the patch file).
-const WAVETABLE_FRAME: u32 = loom_dsp::wavetable::levels::FRAME as u32;
+const WAVETABLE_FRAME: u32 = 2_048;
+
+// The default of the patch format is the reader's frame, which plays a file's
+// samples as its first level. The format keeps its own constant, as it must
+// not change when the reader does.
+const _: () = assert!(WAVETABLE_FRAME as usize == loom_dsp::wavetable::levels::FRAME);
 
 /// Audio, or a built-in table, as RON writes it. An entry this build reads
 /// has `file` or `builtin`, not both.
@@ -229,6 +259,11 @@ impl PatchData {
                 text: kept(|text| ron::from_str::<Written>(text).is_ok()).map(Arc::from),
                 ..buffer
             })),
+            Some(Self::Builtin { table, saved, .. }) => Some(Self::Builtin {
+                table,
+                saved,
+                text: kept(|text| ron::from_str::<Written>(text).is_ok()).map(Arc::from),
+            }),
             Some(other) => Some(other),
             None => Inline::read(&raw.text, || kept(inline::is_plain)).map(Self::Inline),
         }
@@ -253,7 +288,11 @@ impl PatchData {
                 return plain
                     .then(|| Builtin::from_id(&id))
                     .flatten()
-                    .map(|table| Self::Builtin { table, saved: true });
+                    .map(|table| Self::Builtin {
+                        table,
+                        saved: true,
+                        text: None,
+                    });
             }
             _ => return None,
         };
@@ -287,6 +326,11 @@ impl PatchData {
                 text: Some(text),
                 ..buffer
             }),
+            Some(Self::Builtin { table, saved, .. }) => Self::Builtin {
+                table,
+                saved,
+                text: Some(text),
+            },
             Some(other) => other,
             None => Self::Raw(raw.clone()),
         }
@@ -309,8 +353,11 @@ impl PatchData {
                 base: None,
                 known: true,
             }),
-            Self::Builtin { table, .. } => Some(RawData {
-                text: ron::to_string(&builtin_written(*table)).ok()?,
+            Self::Builtin { table, text, .. } => Some(RawData {
+                text: match text {
+                    Some(text) => text.to_string(),
+                    None => ron::to_string(&builtin_written(*table)).ok()?,
+                },
                 base: None,
                 known: false,
             }),
@@ -330,6 +377,7 @@ impl PatchData {
                 return Some(Self::Builtin {
                     table: *table,
                     saved: spec.saved,
+                    text: None,
                 });
             }
             SlotData::Buffer(audio) => PatchBuffer {
@@ -346,7 +394,10 @@ impl PatchData {
             },
             SlotData::File(file) => PatchBuffer {
                 file: file.file.clone(),
-                frame_length: file.frame_length,
+                frame_length: match spec.buffer() {
+                    Some(limits) if limits.wavetable => written_frame_length(file.frame_length, limits),
+                    _ => file.frame_length,
+                },
                 slices: file.slices.clone(),
                 scale: file.scale,
                 bad_scale: false,
@@ -372,7 +423,7 @@ impl PatchData {
                 .flatten()
                 .map(|fitted| fitted.value);
         }
-        if let Self::Builtin { table, saved } = self {
+        if let Self::Builtin { table, saved, .. } = self {
             let takes = spec.saved || !saved;
             return takes
                 .then(|| SlotData::Builtin(*table).fitted(spec))
@@ -913,7 +964,8 @@ impl Patch {
                 PatchData::Buffer(buffer) => buffer.text.as_ref().map(|text| text.to_string()),
                 PatchData::Inline(inline) => Some(inline.written()),
                 PatchData::Raw(raw) => Some(std::mem::take(&mut raw.text)),
-                PatchData::Builtin { .. } | PatchData::Refused(_) => None,
+                PatchData::Builtin { text, .. } => text.as_ref().map(|text| text.to_string()),
+                PatchData::Refused(_) => None,
             };
             if let Some(text) = text {
                 *entry = PatchData::Raw(RawData {

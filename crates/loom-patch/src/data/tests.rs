@@ -566,3 +566,44 @@ fn a_wavetable_writes_its_frame_length() {
         Some(600)
     );
 }
+
+/// A wavetable file whose audio is not loaded is written back as the patch
+/// wrote it, on every save: one that states no frame length still states none,
+/// as it reads as 2,048 (wavetables.md, In the patch file).
+#[test]
+fn a_wavetable_file_is_written_back_as_it_was() {
+    for entry in [
+        r#""wavetable": Buffer(file: "Song.audio/a.flac")"#,
+        r#""wavetable": Buffer(file: "Song.audio/a.flac", frame_length: Some(1024))"#,
+    ] {
+        let once = through_the_graph(&patch_with(entry));
+        let twice = through_the_graph(&once);
+        let text = twice.to_ron().unwrap();
+        assert!(text.contains(entry), "{text}");
+        assert_eq!(once.to_ron().unwrap(), text);
+    }
+}
+
+/// A built-in table in a slot that does not take it is kept as the patch
+/// wrote it, comments and spaces too (module-data.md).
+#[test]
+fn a_kept_builtin_table_keeps_its_text() {
+    let entry = r#""audio": Buffer( builtin: "harmonics" /* x */ )"#;
+    let once = through_the_graph(&patch_with(entry));
+    let twice = through_the_graph(&once);
+    let text = twice.to_ron().unwrap();
+    assert!(text.contains(entry), "{text}");
+    let read = |text: &str| match PatchData::from_text(text) {
+        PatchData::Builtin { text, .. } => text,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(
+        read(r#"Buffer( builtin: "harmonics" /* x */ )"#).as_deref(),
+        Some(r#"Buffer( builtin: "harmonics" /* x */ )"#)
+    );
+    assert_eq!(
+        PatchData::from_text(r#"Buffer( builtin: "harmonics" /* x */ )"#),
+        PatchData::from_text(r#"Buffer(builtin: "harmonics")"#),
+        "the text is not part of the data"
+    );
+}
