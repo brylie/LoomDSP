@@ -578,7 +578,7 @@ impl Module for ChordPlayer {
                 source: read.map_or(i, self.read, Source::from_value),
                 cabled,
                 phase: io.input(Self::PHASE_IN)[i],
-                bars: transport.position_at(i) / transport.beats_per_bar(),
+                bars: transport.position_at(i) / transport.quarters_per_bar(),
                 jumped: i == 0 && transport.jumped(),
                 clock: io.input(Self::CLOCK_IN)[i],
                 reset: io.input(Self::RESET_IN)[i],

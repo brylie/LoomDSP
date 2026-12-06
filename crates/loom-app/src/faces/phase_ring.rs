@@ -370,15 +370,26 @@ struct Held {
 }
 
 /// The rings' steps while motion is reduced: the transport's beat phase as
-/// last read, when it last wrapped and its beat's length, and each ring's
-/// held state. Kept by the session; a refresh steps it.
+/// last read, the beat's length, and each ring's held state. Kept by the
+/// session; a refresh steps it.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct RingSteps {
     beat: Option<f32>,
     beat_changed: Option<std::time::Instant>,
-    beat_wrapped: Option<std::time::Instant>,
+    /// The length of a beat, from the tempo and the time signature
+    /// ([`beat_duration`]). Not measured from the beat phase's wraps: a
+    /// beat shorter than a reading shows no wrap at all.
     beat_length: Option<std::time::Duration>,
     rings: std::collections::HashMap<(u32, usize), Held>,
+}
+
+/// How long one beat lasts: `60 / tempo` seconds per quarter note, times
+/// the beat's length in quarter notes, from the bottom number (an eighth
+/// in 6/8, a sixteenth in 4/16). The app gives it to [`RingSteps`] on each
+/// refresh, so a ring steps on the beat the Transport plays. `None` for a
+/// tempo that gives no length, such as 0.
+pub(crate) fn beat_duration(tempo: f64, signature: loom_core::TimeSignature) -> Option<std::time::Duration> {
+    std::time::Duration::try_from_secs_f64(60.0 / tempo * signature.beat_length()).ok()
 }
 
 /// The longest one reading takes to arrive: a cycle within this of a beat
@@ -409,22 +420,23 @@ impl RingSteps {
             self.beat_changed = Some(now);
         }
         let wrapped = new && before.is_some_and(|before| beat < before - 0.5);
-        if wrapped {
-            if let Some(last) = self.beat_wrapped {
-                self.beat_length = Some(now - last);
-            }
-            self.beat_wrapped = Some(now);
-        }
         let running = self.beat_changed.is_some_and(|changed| now - changed <= RUNNING_FOR);
         (wrapped, running)
     }
 
+    /// Sets the length of a beat, from [`beat_duration`]; `None` when the
+    /// patch has no transport to read.
+    pub(crate) fn set_beat_length(&mut self, length: Option<std::time::Duration>) {
+        self.beat_length = length;
+    }
+
     /// What ring `key` shows now, with motion reduced: on a ring the
     /// transport drives whose cycle is longer than a beat, the reading at
-    /// the first refresh after each beat starts, held until the next; on
-    /// every other ring, and every ring while the transport is stopped,
-    /// the reading at each 250 ms boundary (`boundary`). The ring's cycle
-    /// is judged again at each of its wraps. Phase Trigger's lamp is never
+    /// the first refresh after each beat starts, held until the next, when
+    /// a beat lasts at least the 250 ms step; on every other ring, every
+    /// ring while the transport is stopped, and every ring when beats are
+    /// faster than the step, the reading at each 250 ms boundary
+    /// (`boundary`). The ring's cycle is judged again at each of its wraps. Phase Trigger's lamp is never
     /// held with the phases: it is the light thread's, which already holds
     /// a firing 250 ms, so a firing mid-beat shows at once.
     /// Whether the phase runs is never held either: a stop is said at once.
@@ -459,7 +471,10 @@ impl RingSteps {
             .cycle
             .zip(beat_length)
             .is_some_and(|(cycle, beat)| cycle <= beat + ONE_READING);
-        let per_beat = driven && running && !short;
+        // A beat faster than the step would move the ring more often than
+        // reduced motion allows: the step is the floor.
+        let slow_beats = beat_length.is_some_and(|beat| beat >= crate::motion::STEP);
+        let per_beat = driven && running && !short && slow_beats;
         let take = if per_beat { beat_wrapped } else { boundary };
         if take {
             held.shown = now_inputs;

@@ -88,9 +88,16 @@ impl TimeSignature {
         (1..=32).contains(&self.numerator) && matches!(self.denominator, 1 | 2 | 4 | 8 | 16)
     }
 
-    /// Length of a bar in quarter-note beats: `numerator × 4 / denominator`.
-    pub fn beats_per_bar(self) -> f64 {
+    /// Length of a bar in quarter notes: `numerator × 4 / denominator`.
+    pub fn quarters_per_bar(self) -> f64 {
         f64::from(self.numerator) * 4.0 / f64::from(self.denominator)
+    }
+
+    /// Length of one beat in quarter notes: `4 / denominator`. The bottom
+    /// number is the note value of a beat, so a beat of 6/8 is an eighth
+    /// note, half a quarter (clock.md, Transport).
+    pub fn beat_length(self) -> f64 {
+        4.0 / f64::from(self.denominator)
     }
 }
 
@@ -109,7 +116,7 @@ impl fmt::Display for TimeSignature {
 /// The transport settings that the control thread sets.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TransportSettings {
-    /// Quarter-note beats per minute.
+    /// Quarter notes per minute, in every time signature.
     pub tempo: f64,
     /// Sets the length of a bar.
     pub time_signature: TimeSignature,
@@ -138,7 +145,9 @@ impl Default for TransportSettings {
 pub struct TransportInfo {
     playing: bool,
     tempo: f64,
-    beats_per_bar: f64,
+    quarters_per_bar: f64,
+    /// Length of a beat in quarter notes, from the bottom number.
+    beat_length: f64,
     beats_per_sample: f64,
     anchor_position: f64,
     /// Frames from the anchor to the first frame of this call.
@@ -169,7 +178,8 @@ impl TransportInfo {
         Self {
             playing: settings.running,
             tempo,
-            beats_per_bar: settings.time_signature.beats_per_bar(),
+            quarters_per_bar: settings.time_signature.quarters_per_bar(),
+            beat_length: settings.time_signature.beat_length(),
             beats_per_sample: beats_per_sample(settings.running, tempo, sample_rate),
             anchor_position: position,
             offset: 0,
@@ -189,12 +199,12 @@ impl TransportInfo {
         self.playing
     }
 
-    /// Quarter-note beats per minute.
+    /// Quarter notes per minute.
     pub fn tempo(&self) -> f64 {
         self.tempo
     }
 
-    /// Position, in quarter-note beats since bar 1, at the first frame of
+    /// Position, in quarter notes since bar 1, at the first frame of
     /// this call.
     pub fn position(&self) -> f64 {
         self.position_at(0)
@@ -208,15 +218,22 @@ impl TransportInfo {
         self.limit.map_or(position, |next| position.min(next.next_down()))
     }
 
-    /// How far the position moves per frame. 0 while stopped, so a module
-    /// that computes from it holds still with no special case.
+    /// How far the position moves per frame, in quarter notes. 0 while
+    /// stopped, so a module that computes from it holds still with no
+    /// special case.
     pub fn beats_per_sample(&self) -> f64 {
         self.beats_per_sample
     }
 
-    /// Length of a bar in quarter-note beats.
-    pub fn beats_per_bar(&self) -> f64 {
-        self.beats_per_bar
+    /// Length of a bar in quarter notes.
+    pub fn quarters_per_bar(&self) -> f64 {
+        self.quarters_per_bar
+    }
+
+    /// Length of a beat in quarter notes: `4 / denominator`, so an eighth
+    /// note in 6/8 and a half note in 2/2.
+    pub fn beat_length(&self) -> f64 {
+        self.beat_length
     }
 
     /// True when the position jumped (a reset) at the first frame of this
@@ -225,9 +242,11 @@ impl TransportInfo {
         self.jumped
     }
 
-    /// Beat phase at frame `frame` of this call, from 0 up to 1.
+    /// Beat phase at frame `frame` of this call, from 0 up to 1. A beat is
+    /// the note value of the bottom number ([`TimeSignature::beat_length`]),
+    /// so 6/8 has six beats to the bar and 2/2 two.
     pub fn beat_phase_at(&self, frame: usize) -> f32 {
-        self.phase_at(frame, 1.0)
+        self.phase_at(frame, self.beat_length)
     }
 
     /// Bar phase at frame `frame` of this call, from 0 up to 1.
@@ -241,11 +260,11 @@ impl TransportInfo {
     /// the next bar, with phase 0. A module that counts bars from the bar
     /// phase seeds its count with it (clock.md, Phase Scale).
     pub fn bar_at(&self, frame: usize) -> (i64, f32) {
-        self.cycle_at(frame, self.beats_per_bar)
+        self.cycle_at(frame, self.quarters_per_bar)
     }
 
-    /// Phase of a cycle `beats` beats long at frame `frame` of this call,
-    /// from 0 up to 1. Cycles are counted from position 0, so every rate
+    /// Phase of a cycle `beats` quarter notes long at frame `frame` of this
+    /// call, from 0 up to 1. Cycles are counted from position 0, so every rate
     /// stays aligned with bar 1. This is the rate phase of `docs/design/clock.md`.
     ///
     /// It divides the position by `beats` in `f64` and converts last, as the
@@ -353,7 +372,8 @@ impl Transport {
         TransportInfo {
             playing: self.settings.running,
             tempo,
-            beats_per_bar: self.settings.time_signature.beats_per_bar(),
+            quarters_per_bar: self.settings.time_signature.quarters_per_bar(),
+            beat_length: self.settings.time_signature.beat_length(),
             beats_per_sample: beats_per_sample(self.settings.running, tempo, self.sample_rate),
             anchor_position: self.anchor_position,
             offset: sample - self.anchor_sample,

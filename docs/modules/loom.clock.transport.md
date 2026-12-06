@@ -23,7 +23,7 @@ The patch's tempo, time signature, and play state. Every patch has exactly one.
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
 | **Bar** (`bar-phase`) | phase | unipolar | Rises from 0 to 1 once per bar. |
-| **Beat** (`beat-phase`) | phase | unipolar | Rises from 0 to 1 once per quarter-note beat. |
+| **Beat** (`beat-phase`) | phase | unipolar | Rises from 0 to 1 once per beat. A beat is the note value of the bottom number, so an eighth note in 6/8. |
 | **Playing** (`playing`) | gate | unipolar | High while the transport runs. |
 | **On bar** (`bar`) | gate | unipolar | Fires at the start of each bar while the transport runs. |
 | **On beat** (`beat`) | gate | unipolar | Fires at the start of each beat while the transport runs. |
@@ -33,7 +33,7 @@ The patch's tempo, time signature, and play state. Every patch has exactly one.
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Tempo** (`tempo`) | 20 to 300 BPM | 120 BPM | Quarter-note beats per minute. |
+| **Tempo** (`tempo`) | 20 to 300 BPM | 120 BPM | Quarter notes per minute, in any time signature. |
 | **Beats** (`numerator`) | 1 to 32, whole numbers | 4 | The top number of the time signature: how many beats in a bar. |
 | **Note** (`denominator`) | 1, 2, 4, 8, or 16 | 4 | The bottom number of the time signature: the note value of one beat. |
 | **Run** (`run`) | 0 to 1, whole numbers | 1 | On runs the transport, off stops it and holds the position. |

@@ -726,6 +726,11 @@ impl crate::App {
                     })
             })
             .collect();
+        let tempo = crate::scene::played_tempo(controller);
+        let signature = controller.transport().time_signature;
+        self.session
+            .ring_steps
+            .set_beat_length(phase_ring::beat_duration(tempo, signature));
         let beat = self.session.ring_steps.beat(beat, now);
         let mut held = std::collections::BTreeMap::new();
         for (id, widget, form) in &rings {

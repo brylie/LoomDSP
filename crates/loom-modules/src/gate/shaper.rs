@@ -267,7 +267,7 @@ impl Shaper {
     /// the position moves: that is 0 while the transport is stopped, and a gate
     /// must still have a length then.
     fn note_seconds(transport: &TransportInfo, rate: usize) -> f64 {
-        rate_seconds(rate, transport.tempo(), transport.beats_per_bar())
+        rate_seconds(rate, transport.tempo(), transport.quarters_per_bar())
     }
 
     /// The length of a gate whose input rises now, in samples. `None` when the

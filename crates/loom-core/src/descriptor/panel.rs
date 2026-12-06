@@ -630,10 +630,10 @@ pub struct PanelRead<'a> {
     pub displays: &'a [f32],
     /// The module's parameter values, in the descriptor's order.
     pub params: &'a [f32],
-    /// The tempo now, in beats per minute.
+    /// The tempo now, in quarter notes per minute.
     pub tempo: f64,
-    /// Quarter-note beats in a bar of the time signature now.
-    pub beats_per_bar: f64,
+    /// Quarter notes in a bar of the time signature now.
+    pub quarters_per_bar: f64,
 }
 
 /// The kinds of widget a panel can hold. More come with later phases.

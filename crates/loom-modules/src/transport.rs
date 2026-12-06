@@ -63,7 +63,7 @@ const TRANSPORT_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             name: "beat-phase",
             label: "Beat",
             signal: SignalType::Phase,
-            description: "Rises from 0 to 1 once per quarter-note beat.",
+            description: "Rises from 0 to 1 once per beat. A beat is the note value of the bottom number, so an eighth note in 6/8.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::PerChannel,
@@ -109,7 +109,7 @@ const TRANSPORT_LAYOUT: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "tempo",
             label: "Tempo",
-            description: "Quarter-note beats per minute.",
+            description: "Quarter notes per minute, in any time signature.",
             min: 20.0,
             max: 300.0,
             default: 120.0,

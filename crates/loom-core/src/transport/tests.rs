@@ -67,7 +67,8 @@ fn rate_phase_counts_from_bar_one() {
     assert_eq!(info.phase_at(0, 2.0), 0.625);
     for frame in [0, 1, 77, 10_000] {
         assert_eq!(info.phase_at(frame, 3.5), info.bar_phase_at(frame));
-        assert_eq!(info.phase_at(frame, 1.0), info.beat_phase_at(frame));
+        // In 7/8 a beat is an eighth note: half a quarter.
+        assert_eq!(info.phase_at(frame, 0.5), info.beat_phase_at(frame));
     }
 }
 
@@ -97,7 +98,7 @@ fn a_time_signature_change_is_a_jump() {
     );
     let info = transport.info(200);
     assert_eq!(info.tempo(), MAX_TEMPO);
-    assert_eq!(info.beats_per_bar(), 3.0, "an invalid time signature is ignored");
+    assert_eq!(info.quarters_per_bar(), 3.0, "an invalid time signature is ignored");
     assert!(!info.playing() && !info.jumped());
     transport.apply(
         300,
@@ -120,7 +121,7 @@ fn phases_stay_below_one() {
 
 #[test]
 fn time_signatures() {
-    assert_eq!(TimeSignature::new(7, 8).beats_per_bar(), 3.5);
+    assert_eq!(TimeSignature::new(7, 8).quarters_per_bar(), 3.5);
     assert_eq!(TimeSignature::new(6, 8).to_string(), "6/8");
     assert!(TimeSignature::new(32, 16).is_valid());
     assert!(!TimeSignature::new(0, 4).is_valid());
