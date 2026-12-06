@@ -4,7 +4,7 @@ Why a sine that modulates its own pitch is a clean, bright tone at low depth and
 
 - **Kind:** explainer.
 - **Used by:** [control ranges specification](../design/control-ranges.md), the example patch `examples/patches/fm-feedback.ron`.
-- **Related:** [Feedback loops and the unit delay](feedback-loops.md), [ADR-0002](../adr/0002-graph-execution-and-feedback.md), [ADR-0007](../adr/0007-polymorphic-signal-model.md), [Pitch at 0.1 per octave](pitch.md).
+- **Related:** [Feedback loops and the unit delay](feedback-loops.md), [ADR-0002](../adr/0002-graph-execution-and-feedback.md), [ADR-0007](../adr/0007-polymorphic-signal-model.md), [Pitch at 0.1 per octave](pitch.md), [Phase modulation and FM](phase-modulation.md).
 - **Code:** `loom.osc.sine` (its own phase comes from the same code as `loom.phase.generator`), `loom.math.mul`.
 
 ## The patch
@@ -73,7 +73,7 @@ The other way to build feedback FM is to add the output to the **phase**, not th
 
 Phase feedback still gets brighter as depth rises, and at high depth it also turns rough. But its growth is linear, so a knob works over its whole range. Tomisawa's feedback FM patent (Yamaha, 1981) describes this method, and it is why a feedback knob on a classic FM synth is useful across its whole range.
 
-A phase-feedback patch in LoomDSP needs a way to add to a phase before the sine. Phase math modules ([#31](https://github.com/brylie/LoomDSP/issues/31)) are planned for this.
+To build phase feedback in LoomDSP, patch the sine's output through Scale into its own `pm` input. The compiler puts the one-sample delay in the loop, as it does here. [Phase modulation and FM](phase-modulation.md) explains the `pm` input.
 
 ## What to do about it
 
@@ -84,4 +84,4 @@ A phase-feedback patch in LoomDSP needs a way to add to a phase before the sine.
 ## Further reading
 
 - John Chowning, "The Synthesis of Complex Audio Spectra by Means of Frequency Modulation", *Journal of the Audio Engineering Society*, 1973.
-- Julius O. Smith, *Physical Audio Signal Processing* and *Spectral Audio Signal Processing*, on aliasing and the sampling theorem (free online at ccrma.stanford.edu/~jos).
+- Julius O. Smith, *Physical Audio Signal Processing* and *Spectral Audio Signal Processing*, on aliasing and the sampling theorem, and the page "Frequency Modulation (FM) Synthesis" on FM as phase modulation (free online at ccrma.stanford.edu/~jos).

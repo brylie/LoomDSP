@@ -155,7 +155,7 @@ fn the_browser_inserts_a_builtin_as_a_copy() {
         .iter()
         .map(|r| r.name.clone())
         .collect();
-    assert_eq!(names, ["Synth voice", "Effect chain"]);
+    assert_eq!(names, ["Synth voice", "Effect chain", "Chord sequencer"]);
 }
 
 /// No tile overlaps another, at the top of each example or inside its

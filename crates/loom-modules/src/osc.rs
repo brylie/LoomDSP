@@ -3,10 +3,15 @@
 //! An oscillator plays at its pitch, like a VCO: it runs its own phase from
 //! the pitch input and its tune and octave knobs. A cable into its phase
 //! input replaces that phase, so any phase can drive any shape: one Phase
-//! module for several shapes in lock, or a bent phase for a new wave
-//! (`docs/design/oscillators.md`).
+//! module for several shapes in lock, or a bent phase for a new wave. Its
+//! `pm` input moves where the wave is read, after that choice: phase
+//! modulation, which keeps the pitch for a smooth modulator such as a sine
+//! (`docs/design/oscillators.md`, explainer
+//! [Phase modulation and FM](../../../docs/learn/phase-modulation.md)).
 
-use crate::own_phase::{self, OWN_OCTAVE, OWN_TUNE, OwnPhasePorts, PHASE_PORT, PITCH_PORT, PitchedPhase, TUNING_KNOBS};
+use crate::own_phase::{
+    self, OWN_OCTAVE, OWN_TUNE, OwnPhasePorts, PHASE_PORT, PITCH_PORT, PM_PORT, PitchedPhase, TUNING_KNOBS,
+};
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
     PortSpec, ProcessContext, SignalType, Widget,
@@ -23,8 +28,8 @@ pub static SINE: ModuleDescriptor = ModuleDescriptor {
     name: "Sine",
     category: "Oscillator",
     family: loom_core::Family::Sources,
-    description: "A sine wave at the pitch. Connect a Phase module to the Phase input to drive it with a cable.",
-    inputs: &[PITCH_PORT, PHASE_PORT],
+    description: "A sine wave at the pitch. A Phase module on the Phase input drives it with a cable, and Phase mod moves where the wave is read.",
+    inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT],
     outputs: &[PortSpec {
         name: "out",
         label: "Out",
@@ -85,8 +90,8 @@ pub static SAW: ModuleDescriptor = ModuleDescriptor {
     name: "Saw",
     category: "Oscillator",
     family: loom_core::Family::Sources,
-    description: "A sawtooth wave at the pitch, with every harmonic and smoothed edges for clean high notes. Connect a Phase module to the Phase input to drive it with a cable.",
-    inputs: &[PITCH_PORT, PHASE_PORT],
+    description: "A sawtooth wave at the pitch, with every harmonic and smoothed edges for clean high notes. A Phase module on the Phase input drives it with a cable, and Phase mod moves where the wave is read.",
+    inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT],
     outputs: &[PortSpec {
         name: "out",
         label: "Out",
@@ -150,8 +155,8 @@ pub static PULSE: ModuleDescriptor = ModuleDescriptor {
     name: "Pulse",
     category: "Oscillator",
     family: loom_core::Family::Sources,
-    description: "A pulse wave at the pitch, with a set width and smoothed edges for clean high notes. Connect a Phase module to the Phase input to drive it with a cable.",
-    inputs: &[PITCH_PORT, PHASE_PORT],
+    description: "A pulse wave at the pitch, with a set width and smoothed edges for clean high notes. A Phase module on the Phase input drives it with a cable, and Phase mod moves where the wave is read.",
+    inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT],
     outputs: &[PortSpec {
         name: "out",
         label: "Out",
@@ -250,8 +255,8 @@ pub static TRIANGLE: ModuleDescriptor = ModuleDescriptor {
     name: "Triangle",
     category: "Oscillator",
     family: loom_core::Family::Sources,
-    description: "A triangle wave at the pitch, with few harmonics and smoothed corners for clean high notes. Connect a Phase module to the Phase input to drive it with a cable.",
-    inputs: &[PITCH_PORT, PHASE_PORT],
+    description: "A triangle wave at the pitch, with few harmonics and smoothed corners for clean high notes. A Phase module on the Phase input drives it with a cable, and Phase mod moves where the wave is read.",
+    inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT],
     outputs: &[PortSpec {
         name: "out",
         label: "Out",
@@ -480,3 +485,6 @@ mod own_phase_tests;
 
 #[cfg(test)]
 mod noise_colour_tests;
+
+#[cfg(test)]
+mod pm_tests;

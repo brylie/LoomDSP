@@ -4,6 +4,9 @@ use loom_core::testing::run;
 /// An unconnected pitch input: middle C, longer than any test's block.
 const MIDDLE_C: [f32; 4096] = [0.0; 4096];
 
+/// An unconnected `pm` input, which reads 0, longer than any test's block.
+const NO_PM: [f32; 4096] = [0.0; 4096];
+
 /// Checks that the saw wave stays within `[-1, 1]` and rises across the cycle.
 #[test]
 fn saw_is_bounded_and_rises() {
@@ -20,8 +23,8 @@ fn saw_is_bounded_and_rises() {
     run(
         saw.as_mut(),
         48_000.0,
-        &[&MIDDLE_C[..phase.len()], &phase],
-        &[false, true],
+        &[&MIDDLE_C[..phase.len()], &phase, &NO_PM[..phase.len()]],
+        &[false, true, false],
         &mut [&mut out],
         &[],
     );
@@ -48,8 +51,8 @@ fn pulse_duty_cycle_and_bounds() {
         run(
             pulse.as_mut(),
             48_000.0,
-            &[&MIDDLE_C[..phase.len()], &phase],
-            &[false, true],
+            &[&MIDDLE_C[..phase.len()], &phase, &NO_PM[..phase.len()]],
+            &[false, true, false],
             &mut [&mut out],
             &[],
         );
@@ -80,8 +83,8 @@ fn pulse_width_sweep_at_stationary_phase_is_smoothed() {
         run(
             pulse.as_mut(),
             4_000.0,
-            &[&MIDDLE_C[..phase.len()], &phase],
-            &[false, true],
+            &[&MIDDLE_C[..phase.len()], &phase, &NO_PM[..phase.len()]],
+            &[false, true, false],
             &mut [&mut out],
             &[],
         );
@@ -115,8 +118,8 @@ fn pulse_overlapping_edges_with_unequal_velocities_stay_bounded() {
     run(
         pulse.as_mut(),
         1.0,
-        &[&MIDDLE_C[..1], &[0.75]],
-        &[false, true],
+        &[&MIDDLE_C[..1], &[0.75], &NO_PM[..1]],
+        &[false, true, false],
         &mut [&mut out],
         &[],
     );
@@ -126,8 +129,8 @@ fn pulse_overlapping_edges_with_unequal_velocities_stay_bounded() {
     run(
         pulse.as_mut(),
         1.0,
-        &[&MIDDLE_C[..1], &[0.95]],
-        &[false, true],
+        &[&MIDDLE_C[..1], &[0.95], &NO_PM[..1]],
+        &[false, true, false],
         &mut [&mut out],
         &[],
     );
@@ -150,8 +153,8 @@ fn triangle_is_bounded_and_sine_aligned() {
     run(
         tri.as_mut(),
         48_000.0,
-        &[&MIDDLE_C[..phase.len()], &phase],
-        &[false, true],
+        &[&MIDDLE_C[..phase.len()], &phase, &NO_PM[..phase.len()]],
+        &[false, true, false],
         &mut [&mut out],
         &[],
     );
@@ -222,8 +225,8 @@ fn aliasing_at_high_note_is_suppressed() {
         run(
             module.as_mut(),
             48_000.0,
-            &[&MIDDLE_C[..phase_in.len()], phase_in],
-            &[false, true],
+            &[&MIDDLE_C[..phase_in.len()], phase_in, &NO_PM[..phase_in.len()]],
+            &[false, true, false],
             &mut [&mut out],
             &[],
         );

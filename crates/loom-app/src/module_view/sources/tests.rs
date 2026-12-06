@@ -21,6 +21,8 @@ const QUIET: &[(&str, &str, &str)] = &[
     ("loom.io.audio-in", "out", "no audio device in a test"),
     ("loom.midi.note", "pressure", "no key pressure in the test message"),
     ("loom.midi.note", "timbre", "no timbre message in the test message"),
+    ("loom.note.chord", "pressure", "Chord sends no key pressure"),
+    ("loom.note.chord", "timbre", "Chord sends no timbre"),
     ("loom.voice.split", "out2", "one voice comes in"),
     ("loom.voice.split", "out3", "one voice comes in"),
     ("loom.voice.split", "out4", "one voice comes in"),
@@ -52,6 +54,11 @@ const STEADY: &[(&str, &str, &str)] = &[
     ("loom.midi.note", "gate", "one note, held"),
     ("loom.midi.note", "pitch", "one note, held"),
     ("loom.midi.note", "velocity", "one note, held"),
+    (
+        "loom.note.chord",
+        "velocity",
+        "its velocity input keeps its default of 1",
+    ),
     ("loom.ui.button", "gate", "on throughout"),
     ("loom.ui.macro", "out", "one value throughout"),
     (
@@ -215,8 +222,8 @@ fn triggers_and_memory_need_no_exception() {
     }
 }
 
-/// Every input gets a source of its own, except a reset and the Transport's
-/// run, and every output a Scope.
+/// Every input gets a source of its own, except a reset, the Transport's
+/// run, and Chord's velocity, and every output a Scope.
 #[test]
 fn every_input_gets_a_source_of_its_own() {
     for descriptor in every_module() {
@@ -230,8 +237,13 @@ fn every_input_gets_a_source_of_its_own() {
                 .collect();
             // Written out here, not taken from the code it checks.
             let transport = descriptor.id == "loom.clock.transport";
-            let left_out = if transport { "run" } else { "reset" };
-            let wanted = usize::from(input.name != left_out);
+            let chord = descriptor.id == "loom.note.chord";
+            let left_out: &[&str] = match (transport, chord) {
+                (true, _) => &["run"],
+                (_, true) => &["reset", "velocity"],
+                _ => &["reset"],
+            };
+            let wanted = usize::from(!left_out.contains(&input.name));
             assert_eq!(cables.len(), wanted, "{} {}", descriptor.id, input.name);
             for cable in cables {
                 assert!(sources.insert(cable.from.clone()), "{} shares a source", descriptor.id);

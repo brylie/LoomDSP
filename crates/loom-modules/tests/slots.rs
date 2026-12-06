@@ -1301,3 +1301,55 @@ fn remove_part_from_a_chain_slot_at_mix_0_changes_no_sample() {
     let (plain, removed) = remove_effect_2(1.0);
     assert_ne!(removed, plain, "fully wet, the dynamics leave");
 }
+
+/// A Saw in a Sound source slot, with a Constant of 0.25 into the slot's
+/// `pm`, at the top level.
+const PM_SLOT: &str = r#"Patch(
+    version: 1,
+    metadata: Metadata(name: "Phase mod slot"),
+    modules: [
+        PatchModule(id: 1, kind: "loom.math.constant@1", params: {"value": 0.25}),
+        PatchModule(id: 2, kind: "loom.osc.saw@1"),
+        PatchModule(id: 3, kind: "loom.io.audio-out@1"),
+        PatchModule(id: 4, kind: "loom.clock.transport@1"),
+        PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.source@1", part: Some(2)))),
+    ],
+    cables: [
+        PatchCable(from: (1, "out"), to: (9, "pm")),
+        PatchCable(from: (9, "out"), to: (3, "in")),
+    ],
+)
+"#;
+
+/// Swapping a Sound source slot from a Saw to a Sine keeps its `pm` cable:
+/// once the fade is done, the Constant feeds the Sine's `pm`, because
+/// `pm` is part of the role (oscillators.md, Phase modulation).
+#[test]
+fn a_swap_from_saw_to_sine_keeps_the_pm_cable() {
+    let (mut parts, mut hierarchy) = load(PM_SLOT);
+    let layout = |_: u32| Layout::default();
+    let constant = ModuleId(1);
+    let feeds_pm = |parts: &EngineParts, kind: &str| {
+        let graph = parts.controller.graph();
+        graph.cables().any(|(from, to)| {
+            from.module == constant
+                && graph
+                    .node(to.module)
+                    .is_some_and(|node| node.descriptor.id == kind && node.descriptor.inputs[to.port].name == "pm")
+        })
+    };
+    assert!(feeds_pm(&parts, "loom.osc.saw"), "the Saw's pm is fed before the swap");
+    hierarchy
+        .swap_to_module(&mut parts.controller, &layout, ModuleId(9), "loom.osc.sine@1")
+        .expect("the Sine fills Sound source");
+    hierarchy.sync(&mut parts.controller).expect("syncs");
+    parts.controller.commit().expect("commits");
+    let mut left = vec![0.0; FRAMES];
+    let mut right = vec![0.0; FRAMES];
+    parts.engine.process(&mut left, &mut right);
+    hierarchy.finish_all_fades(&mut parts.controller);
+    hierarchy.sync(&mut parts.controller).expect("syncs");
+    parts.controller.commit().expect("commits");
+    assert!(feeds_pm(&parts, "loom.osc.sine"), "the Sine's pm is fed after the swap");
+    assert!(!feeds_pm(&parts, "loom.osc.saw"), "the Saw is gone");
+}

@@ -411,7 +411,7 @@ fn a_mono_input_gives_equal_sides() {
             .map(|(id, _)| id)
             .expect("sine.ron has it")
     };
-    let (voice, out) = (find(c, "loom.math.mul"), find(c, "loom.io.audio-out"));
+    let (voice, out) = (find(c, "loom.level.amp"), find(c, "loom.io.audio-out"));
     let delay = c.add_module("loom.fx.delay").unwrap();
     c.connect_named(voice, "out", delay, "in").unwrap();
     c.connect_named(delay, "out", out, "in").unwrap();

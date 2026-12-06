@@ -42,8 +42,8 @@ fn own(descriptor: &ModuleDescriptor, params: &[(&str, f32)], pitch: &[f32]) -> 
     run(
         module.as_mut(),
         RATE,
-        &[pitch, &zeros],
-        &[true, false],
+        &[pitch, &zeros, &zeros],
+        &[true, false, false],
         &mut [&mut out],
         &[],
     );
@@ -54,11 +54,12 @@ fn own(descriptor: &ModuleDescriptor, params: &[(&str, f32)], pitch: &[f32]) -> 
 fn cabled(descriptor: &ModuleDescriptor, params: &[(&str, f32)], pitch: &[f32], phase: &[f32]) -> Vec<f32> {
     let mut module = create(descriptor, params);
     let mut out = vec![0.0; phase.len()];
+    let no_pm = vec![0.0; phase.len()];
     run(
         module.as_mut(),
         RATE,
-        &[pitch, phase],
-        &[true, true],
+        &[pitch, phase, &no_pm],
+        &[true, true, false],
         &mut [&mut out],
         &[],
     );
@@ -135,24 +136,24 @@ fn own_phase_holds_while_a_cable_is_connected() {
     run(
         module.as_mut(),
         RATE,
-        &[&pitch[..100], &zeros],
-        &[true, false],
+        &[&pitch[..100], &zeros, &zeros],
+        &[true, false, false],
         &mut [&mut first],
         &[],
     );
     run(
         module.as_mut(),
         RATE,
-        &[&pitch[..100], &cable],
-        &[true, true],
+        &[&pitch[..100], &cable, &zeros],
+        &[true, true, false],
         &mut [&mut held],
         &[],
     );
     run(
         module.as_mut(),
         RATE,
-        &[&pitch[..100], &zeros],
-        &[true, false],
+        &[&pitch[..100], &zeros, &zeros],
+        &[true, false, false],
         &mut [&mut after],
         &[],
     );
@@ -194,6 +195,45 @@ fn oscillator_recovers_from_a_wild_pitch() {
     }
 }
 
+/// Rule 5: a pitch that is not a number runs the own phase at its largest
+/// step, as a pitch that overflows does, and does not stop it. Each
+/// oscillator, and the Phase module that shares the own phase, plays the
+/// same, bit for bit, through a NaN pitch as through a pitch of 50, and the
+/// same afterwards, once the pitch is normal again.
+#[test]
+fn a_nan_pitch_runs_like_an_overflowing_one() {
+    let mut nan = gliding_pitch();
+    let mut high = nan.clone();
+    nan[200..300].fill(f32::NAN);
+    high[200..300].fill(50.0);
+    let phase_module = |pitch: &[f32]| {
+        let mut module = create(&crate::phase::PHASE, &[]);
+        let mut out = vec![0.0; pitch.len()];
+        let reset = vec![0.0; pitch.len()];
+        run(
+            module.as_mut(),
+            RATE,
+            &[pitch, &reset],
+            &[true, false],
+            &mut [&mut out],
+            &[],
+        );
+        out
+    };
+    let mut renders: Vec<(&str, Vec<f32>, Vec<f32>)> = OSCILLATORS
+        .into_iter()
+        .map(|d| (d.id, own(d, &[], &nan), own(d, &[], &high)))
+        .collect();
+    renders.push((crate::phase::PHASE.id, phase_module(&nan), phase_module(&high)));
+    for (id, through_nan, through_high) in renders {
+        assert!(
+            through_nan[201..300].windows(2).any(|w| w[0] != w[1]),
+            "{id}: the phase moves through the NaN pitch"
+        );
+        assert_eq!(through_nan, through_high, "{id}");
+    }
+}
+
 /// Rule 6: a reset starts the own phase again from 0, so a render repeats.
 #[test]
 fn reset_starts_the_own_phase_again() {
@@ -206,8 +246,8 @@ fn reset_starts_the_own_phase_again() {
         run(
             module.as_mut(),
             RATE,
-            &[&pitch, &zeros],
-            &[true, false],
+            &[&pitch, &zeros, &zeros],
+            &[true, false, false],
             &mut [&mut first],
             &[],
         );
@@ -215,8 +255,8 @@ fn reset_starts_the_own_phase_again() {
         run(
             module.as_mut(),
             RATE,
-            &[&pitch, &zeros],
-            &[true, false],
+            &[&pitch, &zeros, &zeros],
+            &[true, false, false],
             &mut [&mut second],
             &[],
         );

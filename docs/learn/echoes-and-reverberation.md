@@ -1,6 +1,6 @@
 # Echoes and reverberation
 
-How a delay with feedback becomes an echo, why an echo loop needs a limit, how repeats cross the sides, how a delay plays its echoes backward or at another pitch, how the effect is mixed with the dry sound, how many delays feeding each other become a reverb, what a decay time means, and why the high sounds fade inside the loop.
+How a delay with feedback becomes an echo, why an echo loop needs a limit, how repeats cross the sides, how a delay plays its echoes backward or at another pitch, how the effect is mixed with the dry sound, how many delays feeding each other become a reverb, why a reverb smears its tail inside the loop, what a decay time means, and why the high sounds fade inside the loop.
 
 - **Used by:** [Delay spec](../design/delay-effect.md), [Reverb spec](../design/reverb.md), [Module catalogue](../product/module-catalogue.md) (`MT-DELAY-04`, `MT-FX-01`).
 - **Before this:** [Delays and interpolation](delays-and-interpolation.md), which explains the delay line itself.
@@ -82,6 +82,19 @@ Three choices make it sound smooth:
 - **The lengths move a little.** Even a good network rings at some frequencies. Moving each line's length by a fraction of a millisecond, slowly, smooths the ringing away (Dattorro, "Effect Design, Part 1", 1997, section 1.3.7). It is the reverb's version of a slow chorus.
 
 Before the network, a few all-passes in a row smear the input. A drum hit then enters as a soft cloud instead of a sharp click, and the network does not send the click round as a clear repeat.
+
+## Smearing inside the loop
+
+The all-passes before the network smear the input once. The network then sends that smeared sound round its loop, and every trip lands on the same set of line lengths. With a long decay the ear can start to hear that pattern as a faint, steady flutter.
+
+The Reverb's Cloud mode also puts one all-pass inside each line's loop, after the line is read. An all-pass keeps every frequency's level, so the loop keeps its energy, and only the absorption filters make the tail fade. But it delays each frequency by a slightly different time, so every trip round the loop smears the tail once more. After a few trips no pattern is left to hear, and the tail thickens into a wash (Dattorro, "Effect Design, Part 1", 1997, section 1.3.2).
+
+Two details make this safe and exact:
+
+- **The output is read before the all-pass.** An all-pass keeps the level over time, but for a moment it can make a peak up to twice as high. Reading the line before it keeps the output within the same bound as the other modes.
+- **The decay counts the all-pass's length.** A trip round a Cloud line takes the line's length plus the all-pass's, so each line's absorption is set for both. The all-pass's delay moves a little around its length from one frequency to the next, so some frequencies ring a little longer than others.
+
+Cloud's input all-passes are also about four times as long as Hall's, so an attack enters as a soft swell. At full Diffusion, Cloud's input all-passes ring for about 0.4 s by themselves, so a shorter decay rings longer than set: about half again at 0.3 s and about double at 0.2 s.
 
 ## The first echoes tell the size of a space
 

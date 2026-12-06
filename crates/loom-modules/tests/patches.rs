@@ -128,9 +128,16 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         // the key change, in bar 2, is checked by the engine tests in
         // `tests/quantise.rs`, not by this render.
         Some("wandering-in-key") => (38_400, &[]),
+        // 0.8 s holds the first chord as its envelopes rise. The chord
+        // changes, one a bar, are checked by the library item's test in
+        // `tests/chord.rs`, not by this render.
+        Some("chord-sequencer") => (38_400, &[]),
         // 1.2 s holds the first pluck and the hall ringing under the walk's
         // second step, a beat (0.6 s at 100 BPM) later.
         Some("hall-pluck") => (57_600, &[]),
+        // 2 s holds the first note's swell, 0.6 s, and the start of the
+        // second, a beat (1.5 s at 40 BPM) later, over the cloud.
+        Some("cloud-wash") => (96_000, &[]),
         _ => (DEFAULT_FRAMES, &[NOTE]),
     }
 }
@@ -206,6 +213,17 @@ fn shimmer_pad_peaks_below_minus_1_dbfs() {
     let peak = output.iter().flatten().fold(0.0f32, |top, s| top.max(s.abs()));
     assert!(peak < 10f32.powf(-1.0 / 20.0), "peak {peak}");
     assert!(peak > 0.1, "the pad sounds: peak {peak}");
+}
+
+/// Phase Mod's output, with the output safety stage off, peaks below
+/// -1 dBFS, so what a player hears is the patch, not the limiter
+/// (oscillators.md, Phase modulation).
+#[test]
+fn phase_mod_peaks_below_minus_1_dbfs() {
+    let output = play(&patch_path("phase-mod.ron"), 256);
+    let peak = output.iter().flatten().fold(0.0f32, |top, s| top.max(s.abs()));
+    assert!(peak < 10f32.powf(-1.0 / 20.0), "peak {peak}");
+    assert!(peak > 0.1, "the pair sounds: peak {peak}");
 }
 
 /// Every reference belongs to an example patch, so a removed or renamed

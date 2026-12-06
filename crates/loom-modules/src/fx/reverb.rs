@@ -1,5 +1,5 @@
 //! Reverb (MT-FX-01): places a sound in a space, a small room, a large hall,
-//! or a bright, dense plate.
+//! a bright, dense plate, or a slowly drifting cloud.
 //!
 //! Spec: `docs/design/reverb.md`. Explainer:
 //! `docs/learn/echoes-and-reverberation.md`. The network's parts are plain
@@ -8,8 +8,9 @@
 //! Each side's input is guarded and written into its pre-delay line. The
 //! early reflections are taps on that line after the pre-delay, and the
 //! pre-delayed input, scaled by 1/32 and AC-coupled, passes four all-passes
-//! into the network. The wet signal is the early part plus the network's late
-//! part, mixed with the dry signal at equal power.
+//! into the network. In Cloud, each of the network's lines also has an
+//! all-pass in its loop. The wet signal is the early part plus the network's
+//! late part, mixed with the dry signal at equal power.
 
 use crate::fx::blend::Blend;
 use crate::mix::stereo_port;
@@ -29,9 +30,11 @@ use loom_rt::Smoothed;
 use text::{spoken_line, tail_preview};
 
 /// The modes, saved by number in the order they are built (rule 9).
-const MODES: &[&str] = &["Room", "Hall", "Plate"];
+const MODES: &[&str] = &["Room", "Hall", "Plate", "Cloud"];
 /// Hall, the default.
 const HALL: f32 = 1.0;
+/// Cloud, the one mode with all-passes in its lines (rule 10).
+const CLOUD: u32 = 3;
 
 /// One mode's numbers (rule 9). Times are in seconds at full size.
 struct Shape {
@@ -46,16 +49,19 @@ struct Shape {
     rates: (f64, f64),
     /// The modulation's peak at 100%.
     depth: f64,
+    /// The shortest and the longest all-pass in the lines, or none (rule 10).
+    inline: Option<(f64, f64)>,
 }
 
-/// Room, Hall, and Plate (rule 9).
-const SHAPES: [Shape; 3] = [
+/// Room, Hall, Plate, and Cloud (rule 9).
+const SHAPES: [Shape; 4] = [
     Shape {
         lines: (0.009, 0.031),
         diffusers: [0.0013, 0.0021, 0.0033, 0.0053],
         taps: (8, 0.002, 0.035),
         rates: (0.3, 1.3),
         depth: 0.0005,
+        inline: None,
     },
     Shape {
         lines: (0.040, 0.120),
@@ -63,6 +69,7 @@ const SHAPES: [Shape; 3] = [
         taps: (12, 0.008, 0.080),
         rates: (0.3, 1.3),
         depth: 0.0005,
+        inline: None,
     },
     Shape {
         lines: (0.007, 0.048),
@@ -70,12 +77,21 @@ const SHAPES: [Shape; 3] = [
         taps: (0, 0.0, 0.0),
         rates: (0.3, 1.3),
         depth: 0.0005,
+        inline: None,
+    },
+    Shape {
+        lines: (0.060, 0.180),
+        diffusers: [0.005, 0.008, 0.013, 0.021],
+        taps: (0, 0.0, 0.0),
+        rates: (0.1, 0.5),
+        depth: 0.001,
+        inline: Some((0.003, 0.011)),
     },
 ];
 
 /// The left side's tap seeds, one per mode. The right side's is the left's
 /// plus [`RIGHT_SEED`] (rule 19).
-const TAP_SEEDS: [u32; 3] = [0x524F_4F4D, 0x4841_4C4C, 0x504C_4154];
+const TAP_SEEDS: [u32; 4] = [0x524F_4F4D, 0x4841_4C4C, 0x504C_4154, 0x434C_4F55];
 /// What the right side adds to a seed (rule 19).
 const RIGHT_SEED: u32 = 0x9E37_79B9;
 /// How much longer the right side's input all-passes are (rule 6).
@@ -90,8 +106,12 @@ const GLIDE_SECONDS: f64 = 0.14;
 /// A gliding length closer than this to its target, in samples, snaps to it
 /// (rule 13).
 const SNAP: f64 = 1e-6;
-/// The early reflections' crossfade on a mode change, in seconds (rule 14).
-const EARLY_FADE_SECONDS: f64 = 0.05;
+/// The crossfade of the stages that come and go on a mode change, the early
+/// reflections and Cloud's all-passes in the lines, in seconds (rule 14).
+const STAGE_FADE_SECONDS: f64 = 0.05;
+/// The all-passes in Cloud's lines take this times diffusion as their gain
+/// (rule 10).
+const INLINE_GAIN: f32 = 0.5;
 /// The early part's level in the wet signal (rule 8).
 const EARLY_LEVEL: f32 = 0.5;
 /// The input all-passes' gain at full diffusion (rule 6).
@@ -127,7 +147,7 @@ pub static REVERB: ModuleDescriptor = ModuleDescriptor {
     name: "Reverb",
     category: "Effects",
     family: loom_core::Family::FiltersAndEffects,
-    description: "Places a sound in a space: a small room, a large hall, or a bright, dense plate.",
+    description: "Places a sound in a space: a small room, a large hall, a bright, dense plate, or a slowly drifting cloud.",
     inputs: &[stereo_port(
         "in",
         "In",
@@ -272,8 +292,12 @@ struct State {
     settle: bool,
     /// The mode playing now.
     mode: u32,
-    /// The early reflections' blend from one mode's taps to another's.
-    early: Blend,
+    /// The blend from one mode's stages to another's: its early taps, and
+    /// Cloud's all-passes in the lines (rule 14).
+    blend: Blend,
+    /// The share of Cloud's all-passes in the lines that the absorption was
+    /// worked out for.
+    last_inline_share: f32,
     /// The size the targets were worked out for, or NaN to work them out.
     size: f32,
     /// Each line's prime target and gliding length, in samples.
@@ -285,6 +309,11 @@ struct State {
     diffuser_targets: [[f64; STAGES]; 2],
     diffusers_now: [[f64; STAGES]; 2],
     diffusers_mid: [[f64; STAGES]; 2],
+    /// Cloud's all-passes in the lines: their prime targets and gliding
+    /// lengths, in samples (rules 10 and 13).
+    inline_targets: [f64; LINES],
+    inline_now: [f64; LINES],
+    inline_mid: [f64; LINES],
     /// The early taps' scale, `0.25 + 0.75 × size`, and where it has got to.
     scale_target: f64,
     scale_now: f64,
@@ -294,7 +323,7 @@ struct State {
     depth_now: f64,
     depth_mid: f64,
     /// Each mode's early reflections, for each side, at the scale now.
-    reflections: [[EarlyReflections; 2]; 3],
+    reflections: [[EarlyReflections; 2]; MODES.len()],
     /// What the network reads and how it filters.
     settings: Settings,
     /// The decay and damping the absorption was worked out for.
@@ -318,8 +347,8 @@ pub(crate) struct Reverb {
     rate: f64,
     /// The coefficient of each of the glide's two one-poles.
     glide: f64,
-    /// The early reflections' crossfade, in frames.
-    early_frames: u32,
+    /// The crossfade of the stages that come and go, in frames.
+    stage_frames: u32,
     primes: PrimeTable,
     absorber: Absorber,
     memory: Memory,
@@ -353,11 +382,20 @@ impl Reverb {
         let most_depth = SHAPES.iter().map(|shape| shape.depth).fold(0.0, f64::max);
         let depth_samples = (most_depth * rate).ceil() as usize;
         let mut longest = [0; LINES];
+        let mut longest_inline = [2; LINES];
         let mut stages = [0; STAGES];
         for shape in &SHAPES {
             let full = primes.distinct(&geometric(shape.lines.0 * rate, shape.lines.1 * rate), &[]);
             for (most, length) in longest.iter_mut().zip(full) {
                 *most = (*most).max(length + depth_samples + LINE_MARGIN);
+            }
+            // A taken prime can push an all-pass a few primes up, so each
+            // has a wider margin than the lines.
+            if let Some((shortest, longest)) = shape.inline {
+                let inline = primes.distinct(&geometric(shortest * rate, longest * rate), &full);
+                for (most, length) in longest_inline.iter_mut().zip(inline) {
+                    *most = (*most).max(length + 4 * LINE_MARGIN);
+                }
             }
             for (most, seconds) in stages.iter_mut().zip(shape.diffusers) {
                 let length = primes.nearest((seconds * RIGHT_LONGER * rate).round() as usize);
@@ -380,18 +418,19 @@ impl Reverb {
         let mut reverb = Self {
             rate,
             glide: (-1.0 / (GLIDE_SECONDS * rate)).exp(),
-            early_frames: (EARLY_FADE_SECONDS * rate).round() as u32,
+            stage_frames: (STAGE_FADE_SECONDS * rate).round() as u32,
             primes,
             absorber: Absorber::new(rate),
             memory: Memory {
                 lines: [DelayLine::with_samples(pre_delay), DelayLine::with_samples(pre_delay)],
                 diffusers: [Diffuser::new(stages), Diffuser::new(stages)],
-                fdn: Fdn::new(longest, [2; LINES]),
+                fdn: Fdn::new(longest, longest_inline),
             },
             state: State {
                 settle: true,
                 mode,
-                early: Blend::new(mode),
+                blend: Blend::new(mode),
+                last_inline_share: f32::NAN,
                 size: f32::NAN,
                 line_targets: [2.0; LINES],
                 lines_now: [2.0; LINES],
@@ -399,6 +438,9 @@ impl Reverb {
                 diffuser_targets: [[2.0; STAGES]; 2],
                 diffusers_now: [[2.0; STAGES]; 2],
                 diffusers_mid: [[2.0; STAGES]; 2],
+                inline_targets: [2.0; LINES],
+                inline_now: [2.0; LINES],
+                inline_mid: [2.0; LINES],
                 scale_target: 1.0,
                 scale_now: 1.0,
                 scale_mid: 1.0,
@@ -441,8 +483,10 @@ impl Reverb {
     }
 
     /// Works out the targets for `mode` at `size` percent: the lines' prime
-    /// lengths, the input all-passes', the early taps' scale, and the
-    /// modulation's peak (rules 6, 7, 8, and 13).
+    /// lengths, the input all-passes', the early taps' scale, the modulation's
+    /// peak, and in Cloud the all-passes in the lines, on primes that no other
+    /// length takes (rules 6, 7, 8, 10, and 13). Outside Cloud those keep
+    /// their last targets: their share is 0, or fading to it.
     fn set_targets(&mut self, mode: u32, size: f32) {
         let shape = &SHAPES[mode as usize];
         let scale = 0.25 + 0.75 * f64::from((size / 100.0).clamp(0.0, 1.0));
@@ -458,6 +502,38 @@ impl Reverb {
         }
         state.scale_target = scale;
         state.depth_target = shape.depth;
+        if let Some((shortest, longest)) = shape.inline {
+            let mut taken = [0; LINES + 2 * STAGES];
+            for (slot, &length) in taken
+                .iter_mut()
+                .zip(state.line_targets.iter().chain(state.diffuser_targets.iter().flatten()))
+            {
+                *slot = length as usize;
+            }
+            let inline = geometric(shortest * rate * scale, longest * rate * scale);
+            state.inline_targets = self.primes.distinct(&inline, &taken).map(|length| length as f64);
+        }
+    }
+
+    /// The share of Cloud's all-passes in the lines: 1 in Cloud, 0 in the
+    /// other modes, and the blend's share while Cloud comes or goes (rule 14).
+    fn inline_share(&self) -> f32 {
+        let blend = &self.state.blend;
+        let cloud = |mode: u32| if mode == CLOUD { 1.0 } else { 0.0 };
+        match blend.level(self.stage_frames) {
+            Some((from, share)) => cloud(blend.now()) * share + cloud(from) * (1.0 - share),
+            None => cloud(blend.now()),
+        }
+    }
+
+    /// Clears Cloud's all-passes in the lines as they come in, and puts their
+    /// lengths on their targets, since an empty all-pass has nothing to bend
+    /// (rule 14).
+    fn bring_in_inline(&mut self) {
+        self.memory.fdn.reset_inline();
+        let state = &mut self.state;
+        state.inline_now = state.inline_targets;
+        state.inline_mid = state.inline_targets;
     }
 
     /// Moves every glide one frame toward its target, through two one-poles
@@ -493,6 +569,14 @@ impl Reverb {
                 moved |= step(mid, now, target);
             }
         }
+        for ((mid, now), &target) in state
+            .inline_mid
+            .iter_mut()
+            .zip(&mut state.inline_now)
+            .zip(&state.inline_targets)
+        {
+            moved |= step(mid, now, target);
+        }
         moved |= step(&mut state.scale_mid, &mut state.scale_now, state.scale_target);
         // The depth is no length: it changes no filter and no tap.
         step(&mut state.depth_mid, &mut state.depth_now, state.depth_target);
@@ -502,7 +586,7 @@ impl Reverb {
     /// Places the early taps of the modes heard now at the scale now.
     fn place_taps(&mut self) {
         let state = &mut self.state;
-        let modes = [Some(state.early.now()), state.early.leaving()];
+        let modes = [Some(state.blend.now()), state.blend.leaving()];
         for mode in modes.into_iter().flatten() {
             for reflections in &mut state.reflections[mode as usize] {
                 reflections.set_scale(state.scale_now, self.rate);
@@ -511,18 +595,20 @@ impl Reverb {
     }
 
     /// Works out every line's absorption for the lengths, decay, and damping
-    /// now (rule 11). The lengths are the gliding ones without modulation.
-    fn absorb(&mut self, decay: f32, damping: f32) {
+    /// now (rule 11). The lengths are the gliding ones without modulation,
+    /// each with its share of its all-pass in the line (rule 10).
+    fn absorb(&mut self, decay: f32, damping: f32, inline_share: f32) {
         let state = &mut self.state;
         for line in 0..LINES {
-            let absorption = self
-                .absorber
-                .absorption(state.lines_now[line], f64::from(decay), f64::from(damping));
+            let length = state.lines_now[line] + f64::from(inline_share) * state.inline_now[line];
+            let absorption = self.absorber.absorption(length, f64::from(decay), f64::from(damping));
             state.settings.set_absorption(line, &absorption);
         }
         state.settings.lengths = state.lines_now;
+        state.settings.inline_lengths = state.inline_now;
         state.last_decay = decay;
         state.last_damping = damping;
+        state.last_inline_share = inline_share;
     }
 }
 
@@ -585,13 +671,15 @@ impl Module for Reverb {
             let gain = loom_dsp::decibels::db_to_gain(output_p.at_or(i, state.output.tick()));
 
             // A new mode: its rates at once, its lengths glide, and its
-            // early taps crossfade in (rules 12 and 14).
+            // stages crossfade in, a stage that comes in afresh cleared first
+            // (rules 12 and 14).
             let new_mode = mode != state.mode;
+            let mut fresh = false;
             if new_mode {
                 if !state.settle {
-                    state.early.change(mode, self.early_frames);
+                    fresh = state.blend.change(mode, self.stage_frames);
                 } else {
-                    state.early = Blend::new(mode);
+                    state.blend = Blend::new(mode);
                 }
                 state.mode = mode;
                 state.size = f32::NAN;
@@ -601,18 +689,28 @@ impl Module for Reverb {
                 self.set_targets(mode, size);
                 self.state.size = size;
             }
+            if (fresh || self.state.settle) && mode == CLOUD {
+                self.bring_in_inline();
+            }
             let settling = self.state.settle;
             let moved = self.glide();
             if moved || new_mode || settling {
                 self.place_taps();
             }
+            let inline_share = self.inline_share();
             let state = &self.state;
-            if moved || settling || decay != state.last_decay || damping != state.last_damping {
-                self.absorb(decay, damping);
+            if moved
+                || settling
+                || decay != state.last_decay
+                || damping != state.last_damping
+                || inline_share != state.last_inline_share
+            {
+                self.absorb(decay, damping, inline_share);
             }
             let state = &mut self.state;
             state.settle = false;
             state.settings.depth = f64::from(modulation) * state.depth_now * self.rate;
+            state.settings.inline_gain = INLINE_GAIN * diffusion;
 
             // Each side: the guarded input into the pre-delay, the early taps
             // after it, and the pre-delayed input, scaled and AC-coupled,
@@ -620,8 +718,8 @@ impl Module for Reverb {
             let x = [loom_dsp::guard(left_in[i]), loom_dsp::guard(right_in[i])];
             let delay = f64::from(predelay) * self.rate;
             let diffuser_gain = MOST_DIFFUSER_GAIN * diffusion;
-            let blend = state.early.level(self.early_frames);
-            let now = state.early.now() as usize;
+            let blend = state.blend.level(self.stage_frames);
+            let now = state.blend.now() as usize;
             let mut early = [0.0; 2];
             let mut fed = [0.0; 2];
             for side in 0..2 {
@@ -648,8 +746,8 @@ impl Module for Reverb {
                 let coupled = state.dc[side].tick(INPUT_GAIN * pre);
                 fed[side] = self.memory.diffusers[side].tick(coupled, &state.diffusers_now[side], diffuser_gain);
             }
-            state.early.advance(self.early_frames);
-            let late = self.memory.fdn.tick(fed, &state.settings, 0.0);
+            state.blend.advance(self.stage_frames);
+            let late = self.memory.fdn.tick(fed, &state.settings, inline_share);
 
             // Equal power, exact at both ends (rule 2).
             let dry_gain = ((1.0 - mix) * core::f32::consts::FRAC_PI_2).sin();
@@ -702,7 +800,7 @@ impl Module for Reverb {
         let state = &mut self.state;
         state.dc.iter_mut().for_each(DcBlocker::reset);
         state.mode = Self::mode_of(state.mode_value);
-        state.early = Blend::new(state.mode);
+        state.blend = Blend::new(state.mode);
         state.size = f32::NAN;
         state.settle = true;
         state.decay.settle();

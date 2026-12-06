@@ -16,6 +16,7 @@ use loom_dsp::envelope::{self, Envelope, Settings, power};
 use loom_dsp::euclid::Pattern;
 use loom_dsp::fft::{Complex, Dft, Fft};
 use loom_dsp::filter::dc_blocker::DcBlocker;
+use loom_dsp::filter::tone::{self, Tone};
 use loom_dsp::filter::{crossover, eq, ladder, one_pole, svf};
 use loom_dsp::limiter::{self, Limiter, Mode};
 use loom_dsp::loudness::LevelMatch;
@@ -28,7 +29,8 @@ use loom_dsp::resample::Resampler;
 use loom_dsp::reverb::{
     Absorber, Diffuser, EarlyReflections, Fdn, LINES, PrimeTable, Settings as NetworkSettings, Taps, geometric,
 };
-use loom_dsp::shaper::Tanh;
+use loom_dsp::shaper::match_table::{self, DRIVE_MODES};
+use loom_dsp::shaper::{Curve, Order, Waveshaper};
 use loom_dsp::slew::Slew;
 use loom_dsp::voice::{Allocator, Mode as VoiceMode, Note, NoteId};
 use loom_dsp::wavetable::builtin::{Builtin, BuiltinBuilder};
@@ -396,7 +398,7 @@ fn echo_parts_never_allocate() {
     let mut heads = Heads::new(100.0, RATE);
     let mut wobble = Wobble::new(1, 0.25, RATE);
     let mut reverser = Reverser::new(480.0);
-    let mut shaper = Tanh::new();
+    let mut shaper = Waveshaper::new(Curve::Saturate);
     assert_no_alloc(|| {
         for i in 0..FRAMES {
             let target = if i < FRAMES / 2 { 300.0 } else { 40.0 };
@@ -435,6 +437,33 @@ fn the_pitch_shifter_never_allocates() {
             assert!(copy.copy_from(shifter));
             copy.reset();
         }
+    });
+}
+
+/// The curves by the antiderivative method, with the curve changing every
+/// few frames, the match table read at every drive, Tone moving, and one
+/// match row built.
+#[test]
+fn shapers_and_tone_never_allocate() {
+    let mut shaper = Waveshaper::new(Curve::Saturate);
+    let mut tone = Tone::new();
+    assert_no_alloc(|| {
+        for i in 0..FRAMES {
+            let choice = (i / 50) as u32 % Curve::COUNT;
+            let curve = Curve::from_choice(choice, Order::LOWEST + (i as u32 % 7));
+            shaper.set_curve(curve);
+            let drive = (i % 100) as f32 / 99.0;
+            let m = match_table::gain(match_table::shaper_row(curve), drive)
+                * match_table::gain(match_table::drive_row(i % DRIVE_MODES.len()), drive);
+            let y = shaper.tick(falling_peaks(i) * 8.0) as f32 * m;
+            let coefficients = tone::Coefficients::new((i % 200) as f32 / 100.0 - 1.0, RATE);
+            assert!(tone.tick(y, coefficients).is_finite());
+        }
+        shaper.reset();
+        shaper.reset_to(0.0);
+        tone.reset();
+        let row = match_table::build_row(|x| Curve::Fold.f(x), 0.1, 36.0, 3.0);
+        assert!(row.iter().all(|db| db.is_finite()));
     });
 }
 

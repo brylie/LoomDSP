@@ -2,6 +2,7 @@
 //! (`docs/design/module-data.md`, Chords; `docs/learn/notes-and-chords.md`).
 
 use crate::data::Cut;
+use loom_theory::chord::{Root, Shape, intervals};
 
 /// A chord as it is written: a root, a shape, and a voicing. It holds no text,
 /// so the audio thread can copy it.
@@ -83,6 +84,16 @@ pub enum ChordRoot {
 impl ChordRoot {
     /// The highest step of a scale: a tuning has at most 64 classes.
     pub const MAX_DEGREE: u8 = 64;
+
+    /// The root as music theory resolves it. `None` for a name this build
+    /// does not know.
+    pub fn theory(self) -> Option<Root> {
+        match self {
+            Self::Name(name) => Some(Root::Name { semitone: name.class() }),
+            Self::Degree(degree) => Some(Root::Degree(degree)),
+            Self::Unknown(_) => None,
+        }
+    }
 }
 
 /// A note's name as the player wrote it: Bb stays Bb.
@@ -171,18 +182,18 @@ impl ChordShape {
     /// semitones above the root. Scale shapes have none: the patch scale gives
     /// their notes.
     const KNOWN: [(Self, &str, &[u8]); 14] = [
-        (Self::Major, "major", &[0, 4, 7]),
-        (Self::Minor, "minor", &[0, 3, 7]),
-        (Self::Dim, "dim", &[0, 3, 6]),
-        (Self::Aug, "aug", &[0, 4, 8]),
-        (Self::Sus2, "sus2", &[0, 2, 7]),
-        (Self::Sus4, "sus4", &[0, 5, 7]),
-        (Self::Seventh, "7", &[0, 4, 7, 10]),
-        (Self::Maj7, "maj7", &[0, 4, 7, 11]),
-        (Self::Min7, "min7", &[0, 3, 7, 10]),
-        (Self::Dim7, "dim7", &[0, 3, 6, 9]),
-        (Self::Min7b5, "min7b5", &[0, 3, 6, 10]),
-        (Self::Sixth, "6", &[0, 4, 7, 9]),
+        (Self::Major, "major", intervals::MAJOR),
+        (Self::Minor, "minor", intervals::MINOR),
+        (Self::Dim, "dim", intervals::DIM),
+        (Self::Aug, "aug", intervals::AUG),
+        (Self::Sus2, "sus2", intervals::SUS2),
+        (Self::Sus4, "sus4", intervals::SUS4),
+        (Self::Seventh, "7", intervals::SEVENTH),
+        (Self::Maj7, "maj7", intervals::MAJ7),
+        (Self::Min7, "min7", intervals::MIN7),
+        (Self::Dim7, "dim7", intervals::DIM7),
+        (Self::Min7b5, "min7b5", intervals::MIN7B5),
+        (Self::Sixth, "6", intervals::SIXTH),
         (Self::Scale3, "scale3", &[]),
         (Self::Scale7, "scale7", &[]),
     ];
@@ -207,6 +218,17 @@ impl ChordShape {
     /// the scale, and for one this build does not know.
     pub fn semitones(self) -> &'static [u8] {
         self.known().map_or(&[], |&(.., semitones)| semitones)
+    }
+
+    /// The shape as music theory resolves it. `None` for a name this build
+    /// does not know.
+    pub fn theory(self) -> Option<Shape> {
+        match self {
+            Self::Scale3 => Some(Shape::ScaleStack { notes: 3 }),
+            Self::Scale7 => Some(Shape::ScaleStack { notes: 4 }),
+            Self::Unknown(_) => None,
+            known => Some(Shape::Intervals(known.semitones())),
+        }
     }
 
     /// How many notes it has. `None` for a name this build does not know.

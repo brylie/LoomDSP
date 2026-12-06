@@ -50,6 +50,11 @@ const SWITCHED: &[(&str, &str, &str)] = &[
         "phase",
         "Clock mode steps on each clock while unplugged",
     ),
+    (
+        "loom.note.chord",
+        "phase",
+        "Clock and Select modes read their own input while unplugged",
+    ),
 ];
 
 /// True when `input` of `module` is a switched input.

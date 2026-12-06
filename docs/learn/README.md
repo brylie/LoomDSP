@@ -14,6 +14,7 @@ LoomDSP is also a way to learn modular sound design, for musicians and for the p
 | [Hot patching](hot-patching.md) | Why a new cable into a running patch can click, what state must carry over, and why a crossfade does not hide a cold start. |
 | [Feedback loops and the unit delay](feedback-loops.md) | Why a loop needs a one-sample delay, why loops run one sample at a time, and where the compiler puts the delay. |
 | [Reading a patch by ear](reading-a-patch-by-ear.md) | Why a screen reader needs an overview before details, why the outline lists modules in signal-flow order, and why it handles its own keys. |
+| [Phase modulation and FM](phase-modulation.md) | Why phase modulation keeps the pitch and exponential FM detunes, what the index means in cycles and radians, where the sidebands go, and where the sound starts to alias. |
 | [Why feedback FM turns to noise](feedback-fm.md) | Why pitch feedback swings by octaves, why the loop turns chaotic, how aliasing adds noise, and why phase feedback is tamer. |
 | [Triggers and gates](triggers-and-gates.md) | Why a trigger is one sample, why inputs count rising edges, and why a 1 ms pulse was rejected. |
 | [Envelopes](envelopes.md) | What the six stages are, why delay and hold exist, why each stage keeps its time from any level, and why a looping envelope is a shaped LFO. |
@@ -48,6 +49,7 @@ LoomDSP is also a way to learn modular sound design, for musicians and for the p
 | [Wavetables](wavetables.md) | What a wavetable and its frames are, why reading one fast aliases, how levels with fewer harmonics stop it, why the top of the band dips, why the frame length must be chosen, and what to know when you make a table. |
 | [Playing recorded audio](playing-recorded-audio.md) | How a reader plays a recording from a phase, why a loop on a clock changes pitch, why the seam clicks and what an equal-power crossfade does, and why a recording played faster can sound harsh. |
 | [Notes and chords in a patch](notes-and-chords.md) | Why a clip is a list of notes and not small steps, why ends come before starts, how a note is held across the loop point, why no note is left on, and why a chord is a symbol. |
+| [Chords and voicings](chords-and-voicings.md) | What inversion and spread do, why a chord change keeps the notes it shares with the chord before, why a stolen note stays silent, and how a Rest differs from an empty step. |
 | [How FLAC works](how-flac-works.md) | How a sound takes less space and comes back exactly, what a predictor, a residual, and a Rice code are, why noise does not shrink and silence does, and why a file from a stranger needs so many checks. |
 
 ## Reading for module authors

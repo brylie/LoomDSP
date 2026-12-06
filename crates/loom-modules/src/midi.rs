@@ -71,8 +71,8 @@ pub static NOTE_IN: ModuleDescriptor = ModuleDescriptor {
         },
     ],
     params: &[
-        crate::voice::voices_param(),
-        crate::voice::mode_param(),
+        crate::voice::voices_param(1.0),
+        crate::voice::mode_param(crate::voice::LEGATO),
         ParamSpec {
             name: "channel",
             label: "Channel",

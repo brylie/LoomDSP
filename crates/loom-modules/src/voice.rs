@@ -11,16 +11,18 @@ use loom_core::{
 };
 use loom_rt::Smoothed;
 
-/// The `voices` parameter that Note input and Voice assigner share: how many
-/// output voices the module has. It shapes the graph, so it is not modulated.
-pub(crate) const fn voices_param() -> ParamSpec {
+/// The `voices` parameter that the note sources share: how many output voices
+/// the module has, starting at `default`. It shapes the graph, so it is not
+/// modulated. Every source starts at 1 voice except Chord, at 8 (polyphony,
+/// rule 12).
+pub(crate) const fn voices_param(default: f32) -> ParamSpec {
     ParamSpec {
         name: "voices",
         label: "Voices",
         description: "Number of simultaneous voices.",
         min: 1.0,
         max: 16.0,
-        default: 1.0,
+        default,
         unit: "",
         options: ParamOptions::DEFAULT,
     }
@@ -28,16 +30,17 @@ pub(crate) const fn voices_param() -> ParamSpec {
     .shapes_graph()
 }
 
-/// The `mode` parameter that Note input and Voice assigner share (polyphony
-/// spec, rule 20). Its choices are filtered by the voice count (ADR-0030).
-pub(crate) const fn mode_param() -> ParamSpec {
+/// The `mode` parameter that the note sources share (polyphony spec, rule
+/// 20), starting at `default`, one of [`OLDEST`] and [`LEGATO`]. Its choices
+/// are filtered by the voice count (ADR-0030).
+pub(crate) const fn mode_param(default: f32) -> ParamSpec {
     ParamSpec {
         name: "mode",
         label: "Mode",
         description: "How notes steal voices, or how a single voice articulates notes.",
         min: 0.0,
         max: 3.0,
-        default: 2.0,
+        default,
         unit: "",
         options: ParamOptions::DEFAULT,
     }
@@ -45,6 +48,13 @@ pub(crate) const fn mode_param() -> ParamSpec {
     .choices(&["Oldest", "Quietest", "Legato", "Retrigger"])
     .choices_by_count("voices", 2)
 }
+
+/// The `mode` value of Oldest: Chord's default.
+pub(crate) const OLDEST: f32 = 0.0;
+
+/// The `mode` value of Legato: the default of the sources that start at one
+/// voice.
+pub(crate) const LEGATO: f32 = 2.0;
 
 /// Maps a stored `mode` choice to the allocator's mode. Stored values stay
 /// stable; the allocator falls back when a mode does not fit the voice count.
@@ -716,8 +726,8 @@ impl Module for Spread {
 /// input and Voice assigner alike, so the two sources agree on an unused voice.
 pub(crate) const UNUSED_PITCH: f32 = -0.5;
 
-/// A `Voices` port of Voice assigner.
-const fn assign_port(
+/// A `Voices` port of Voice assigner or Chord.
+pub(crate) const fn assign_port(
     name: &'static str,
     label: &'static str,
     description: &'static str,
@@ -735,6 +745,51 @@ const fn assign_port(
         channels: Channels::Voices,
     }
 }
+
+/// The five outputs every note source writes per voice (polyphony, rule 28),
+/// in Voice assigner's words, which Chord shares.
+pub(crate) const VOICE_OUTPUTS: [PortSpec; 5] = [
+    assign_port(
+        "pitch",
+        "Pitch",
+        "The pitch of this voice's note. 0 is middle C.",
+        SignalType::Pitch,
+        0.0,
+        PortRange::Signal,
+    ),
+    assign_port(
+        "gate",
+        "Gate",
+        "High while this voice holds a note.",
+        SignalType::Gate,
+        0.0,
+        PortRange::Signal,
+    ),
+    assign_port(
+        "velocity",
+        "Velocity",
+        "The velocity of this voice's note, from 0 to 1.",
+        SignalType::Modulation,
+        0.0,
+        PortRange::Span(0.0, 1.0),
+    ),
+    assign_port(
+        "pressure",
+        "Pressure",
+        "The pressure of this voice's note, from 0 to 1.",
+        SignalType::Modulation,
+        0.0,
+        PortRange::Span(0.0, 1.0),
+    ),
+    assign_port(
+        "timbre",
+        "Timbre",
+        "The timbre of this voice's note, from 0 to 1.",
+        SignalType::Modulation,
+        0.0,
+        PortRange::Span(0.0, 1.0),
+    ),
+];
 
 /// `loom.voice.assign` (MT-VOICE-04): gives notes from any source to this
 /// module's own voices, with unison. Spec: `docs/design/polyphony.md`, Voice
@@ -796,51 +851,10 @@ pub static ASSIGN: ModuleDescriptor = ModuleDescriptor {
             PortRange::Signal,
         ),
     ],
-    outputs: &[
-        assign_port(
-            "pitch",
-            "Pitch",
-            "The pitch of this voice's note. 0 is middle C.",
-            SignalType::Pitch,
-            0.0,
-            PortRange::Signal,
-        ),
-        assign_port(
-            "gate",
-            "Gate",
-            "High while this voice holds a note.",
-            SignalType::Gate,
-            0.0,
-            PortRange::Signal,
-        ),
-        assign_port(
-            "velocity",
-            "Velocity",
-            "The velocity of this voice's note, from 0 to 1.",
-            SignalType::Modulation,
-            0.0,
-            PortRange::Span(0.0, 1.0),
-        ),
-        assign_port(
-            "pressure",
-            "Pressure",
-            "The pressure of this voice's note, from 0 to 1.",
-            SignalType::Modulation,
-            0.0,
-            PortRange::Span(0.0, 1.0),
-        ),
-        assign_port(
-            "timbre",
-            "Timbre",
-            "The timbre of this voice's note, from 0 to 1.",
-            SignalType::Modulation,
-            0.0,
-            PortRange::Span(0.0, 1.0),
-        ),
-    ],
+    outputs: &VOICE_OUTPUTS,
     params: &[
-        voices_param(),
-        mode_param(),
+        voices_param(1.0),
+        mode_param(LEGATO),
         ParamSpec {
             name: "unison",
             label: "Unison",

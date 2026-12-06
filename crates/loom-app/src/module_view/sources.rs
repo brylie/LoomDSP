@@ -6,7 +6,7 @@
 use super::MODULE;
 use loom_core::{MidiEvent, ModuleDescriptor, ModuleRole, PortSpec, SignalType};
 use loom_modules::{
-    clock::CLOCK, display, lfo::LFO, math, midi, osc, pitch::SCALE, rand::RANDOM, transport::TRANSPORT, ui,
+    clock::CLOCK, display, lfo::LFO, math, midi, note::CHORD, osc, pitch::SCALE, rand::RANDOM, transport::TRANSPORT, ui,
 };
 use loom_patch::{Patch, PatchCable, PatchModule};
 
@@ -41,6 +41,17 @@ const STRENGTH: u8 = 100;
 /// The controller a driven MIDI Controller hears: its own default.
 const CONTROLLER: u8 = 1;
 
+/// The lane a driven Chord plays: four chords, one a step, so each step
+/// moves its notes and its outputs.
+const CHORD_LANE: &str = r#"Patch(version: 1, metadata: Metadata(name: "Chord lane"), modules: [
+    PatchModule(id: 1, kind: "loom.note.chord@1", data: {"chords": Pattern(lanes: [Chords(chords: {
+        0: Chord(root: Name("C"), shape: "major"),
+        1: Chord(root: Name("A"), shape: "minor"),
+        2: Chord(root: Name("F"), shape: "major"),
+        3: Chord(root: Name("G"), shape: "7"),
+    })])}),
+])"#;
+
 /// Cables the test signals into the module.
 pub(crate) fn cable(patch: &mut Patch, descriptor: &'static ModuleDescriptor) {
     let mut bench = Bench {
@@ -51,6 +62,10 @@ pub(crate) fn cable(patch: &mut Patch, descriptor: &'static ModuleDescriptor) {
     };
     for &(name, value) in values(descriptor) {
         bench.patch.modules[0].params.insert(name.to_owned(), value);
+    }
+    if descriptor.id == CHORD.id {
+        let mut lane = Patch::from_ron(CHORD_LANE).expect("the driven Chord's lane reads");
+        bench.patch.modules[0].data = lane.modules.remove(0).data;
     }
     let mut seen: Vec<SignalType> = Vec::new();
     for input in descriptor.inputs.iter().filter(|input| driven(descriptor, input)) {
@@ -93,10 +108,14 @@ fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
 
 /// Whether an input gets a source. A reset would restart its sequence each
 /// time, and a low gate on the Transport's run would stop it for good. The
-/// Transport's reset is driven, so that its position jumps.
+/// Transport's reset is driven, so that its position jumps. Chord reads its
+/// velocity only when a note starts, where a sine source can be below 0 each
+/// time, so it keeps its default of 1.
 fn driven(descriptor: &ModuleDescriptor, input: &PortSpec) -> bool {
     if descriptor.id == TRANSPORT.id {
         input.name != "run"
+    } else if descriptor.id == CHORD.id {
+        !matches!(input.name, "reset" | "velocity")
     } else {
         input.name != "reset"
     }

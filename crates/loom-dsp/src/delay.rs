@@ -205,6 +205,12 @@ impl Allpass {
         self.line.copy_from(&other.line)
     }
 
+    /// The longest delay the all-pass can take, in samples.
+    #[inline]
+    pub fn max_samples(&self) -> usize {
+        self.line.max_samples()
+    }
+
     /// The bytes the memory holds on the heap.
     #[inline]
     pub fn heap_bytes(&self) -> usize {

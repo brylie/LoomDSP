@@ -23,6 +23,7 @@ use loom_core::{FillsRole, roles};
 use loom_dsp::delay::{Allpass, DelayLine};
 use loom_dsp::echo::{self, Heads, Move, Reverser, Target, Wobble};
 use loom_dsp::filter::dc_blocker::DcBlocker;
+use loom_dsp::filter::tone::{self, Tone};
 use loom_dsp::filter::{one_pole, svf};
 use loom_dsp::pitch_shift::PitchShifter;
 use loom_dsp::shaper;
@@ -99,15 +100,6 @@ const DIFFUSER_SECONDS: [f64; 4] = [0.0019, 0.0029, 0.0043, 0.0061];
 const RIGHT_LONGER: f64 = 1.07;
 /// The all-pass gain at 100% diffusion.
 const MOST_DIFFUSION: f32 = 0.7;
-
-/// Tone's low-pass at -1 and 0, and its high-pass at 0 and 1, in Hz (rule 18).
-const TONE_TOP_HZ: f32 = 20_000.0;
-/// Tone's high-pass at 0.
-const TONE_BOTTOM_HZ: f32 = 20.0;
-/// Tone's filter blends in fully from this size.
-const TONE_BLEND: f32 = 0.05;
-/// Q 0.707.
-const TONE_DAMPING: f32 = core::f32::consts::SQRT_2;
 
 /// The seeds of the two sides' wobbles; the right's differs from the left's
 /// (rule 29).
@@ -371,11 +363,11 @@ struct Memory {
 struct Side {
     heads: Heads,
     wobble: Wobble,
-    tone: svf::Svf,
+    tone: Tone,
     loss: svf::Svf,
     rumble: one_pole::OnePole,
     /// Tape's saturation, with less aliasing.
-    shaper: shaper::Tanh,
+    shaper: shaper::Waveshaper,
     /// Takes the offset out of the loop's input (rule 14).
     dc: DcBlocker,
     /// Analog's two low-pass sections and its 20 Hz high-pass (rule 21).
@@ -397,8 +389,7 @@ struct Side {
 /// A frame's settings that both sides share.
 #[derive(Clone, Copy)]
 struct Frame {
-    tone: f32,
-    tone_coefficients: svf::Coefficients,
+    tone: tone::Coefficients,
     diffusion_gain: f32,
 }
 
@@ -443,7 +434,7 @@ struct Delay {
     /// Analog's loop cutoff now, in Hz: its filters' settings change only
     /// when the clock moves it by more than 0.1% (rule 21).
     chain_hz: f32,
-    tone_coefficients: svf::Coefficients,
+    tone_coefficients: tone::Coefficients,
     /// The time the echoes are moving to, in seconds, and whether it is held.
     shown_time: f32,
     held: bool,
@@ -483,10 +474,10 @@ impl Delay {
             Side {
                 heads: Heads::new(default_delay, sample_rate),
                 wobble: Wobble::new(SEEDS[index], STARTS[index], sample_rate),
-                tone: svf::Svf::new(),
+                tone: Tone::new(),
                 loss: svf::Svf::new(),
                 rumble: one_pole::OnePole::new(),
-                shaper: shaper::Tanh::new(),
+                shaper: Self::tape_shaper(),
                 dc: DcBlocker::new(DC_CUTOFF_HZ, sample_rate),
                 chain_filters: [svf::Svf::new(); 2],
                 chain_rumble: one_pole::OnePole::new(),
@@ -535,7 +526,7 @@ impl Delay {
             wobble_amount: Smoothed::new(0.0, sample_rate, TAPE_GLIDE_SECONDS as f32),
             last_tone: f32::NAN,
             chain_hz: f32::NAN,
-            tone_coefficients: svf::Coefficients::new(1_000.0, TONE_DAMPING, sample_rate),
+            tone_coefficients: tone::Coefficients::new(0.0, sample_rate),
             shown_time: params[Self::TIME].default,
             held: false,
         }
@@ -559,15 +550,12 @@ impl Delay {
         self.modes.now() == REVERSE || self.modes.leaving() == Some(REVERSE)
     }
 
-    /// Tone's filter settings for a tone value (rule 18): a low-pass from
-    /// 20 kHz to 1 kHz below 0, a high-pass from 20 Hz to 1 kHz above it.
-    fn tone_coefficients(&self, tone: f32) -> svf::Coefficients {
-        let hz = if tone < 0.0 {
-            TONE_TOP_HZ * 0.05_f32.powf(-tone)
-        } else {
-            TONE_BOTTOM_HZ * 50.0_f32.powf(tone)
-        };
-        svf::Coefficients::new(hz.min(0.45 * self.sample_rate), TONE_DAMPING, self.sample_rate)
+    /// Tape's saturation (rule 19): `tanh` by the antiderivative method,
+    /// starting from 0, as the line it reads starts silent.
+    fn tape_shaper() -> shaper::Waveshaper {
+        let mut shaper = shaper::Waveshaper::new(shaper::Curve::Saturate);
+        shaper.reset_to(0.0);
+        shaper
     }
 
     /// The time the echoes move to, in whole samples, and whether a limit
@@ -805,11 +793,10 @@ impl Module for Delay {
             let colour = self.colour;
             if tone != self.last_tone {
                 self.last_tone = tone;
-                self.tone_coefficients = self.tone_coefficients(tone);
+                self.tone_coefficients = tone::Coefficients::new(tone, self.sample_rate);
             }
             let frame = Frame {
-                tone,
-                tone_coefficients: self.tone_coefficients,
+                tone: self.tone_coefficients,
                 diffusion_gain: MOST_DIFFUSION * diffusion,
             };
 
@@ -959,10 +946,7 @@ impl Module for Delay {
                     None => Self::colour(colour, side, memory, mode, pre, &frame),
                 };
                 // Tone: exactly the input at 0, blended in over the first 5%.
-                let filtered = side.tone.tick(coloured, frame.tone_coefficients);
-                let toned = if frame.tone < 0.0 { filtered.low } else { filtered.high };
-                let blend = (frame.tone.abs() / TONE_BLEND).min(1.0);
-                let toned = coloured + blend * (toned - coloured);
+                let toned = side.tone.tick(coloured, frame.tone);
                 let written = echo::soft_limit(toned);
                 memory.line.write(if written.is_finite() { written } else { 0.0 });
             }
@@ -1023,7 +1007,7 @@ impl Module for Delay {
             side.tone.reset();
             side.loss.reset();
             side.rumble.reset();
-            side.shaper.reset();
+            side.shaper = Self::tape_shaper();
             side.dc.reset();
             side.chain_filters.iter_mut().for_each(svf::Svf::reset);
             side.chain_rumble.reset();

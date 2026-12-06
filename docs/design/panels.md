@@ -58,6 +58,7 @@ The [read-only shape preview](panel-widgets.md#read-only-shape-preview) is an ag
 - **Control to parameter.** A control takes its range, unit, and mapping (linear, logarithmic, whole numbers) from the parameter's `ParamSpec`, through `ParamSpec::normalize` and `denormalize` ([parameter mapping](modulation.md#parameter-mapping), Agreed). *Why:* the slider mapping work in the inspector (logarithmic Hz, snapping integers) then applies everywhere for free.
 - **Display to port.** A scope or meter reads a port probe through the telemetry queues.
 - **Display to module value.** A light or step position reads a **display value**: a small, fixed set of numbers a module publishes once per block. *Why:* a step sequencer's position is internal state, not a port, and it should not need a cable to be seen.
+- **A light whose display names its values** says the name of the value in its hover text and to a screen reader. A light is lit by its value from 0 to 1, so a value below 0 is dark.
 - **Editor to module data.** A step grid or graph that edits a pattern writes module data (OQ-17), with undo.
 - **One parameter, many controls.** A parameter can have a knob on its tile and another on the front panel (FR-PANEL-03). Both move together.
 

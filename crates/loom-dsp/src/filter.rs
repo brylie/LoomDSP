@@ -14,6 +14,7 @@ pub mod eq;
 pub mod ladder;
 pub mod one_pole;
 pub mod svf;
+pub mod tone;
 
 use std::f32::consts::PI;
 

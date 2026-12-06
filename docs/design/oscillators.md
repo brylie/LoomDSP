@@ -1,16 +1,16 @@
 # Oscillators Specification
 
-How the oscillators (Sine, Saw, Pulse, Triangle) take a pitch, and how a phase cable takes over from it.
+How the oscillators (Sine, Saw, Pulse, Triangle) take a pitch, how a phase cable takes over from it, and how a phase modulation input moves the phase they read.
 
 - **Kind:** living specification.
-- **Status:** Implemented (2026-11-09). Rule 2's phase replug fade ([#763](https://github.com/brylie/LoomDSP/issues/763)) Implemented, 2026-11-15.
-- **Decision behind it:** [ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md) (unpatched phase inputs are wired for the player). It builds on [ADR-0007](../adr/0007-polymorphic-signal-model.md) (pitch and phase signals) and [ADR-0017](../adr/0017-primitives-traits-and-abstractions.md) (one Oscillator type, built as several modules).
+- **Status:** Implemented (2026-11-09). Rule 2's phase replug fade ([#763](https://github.com/brylie/LoomDSP/issues/763)) Implemented, 2026-11-15. [Phase modulation](#phase-modulation) ([#711](https://github.com/brylie/LoomDSP/issues/711)) Implemented, 2026-12-06.
+- **Decision behind it:** [ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md) (unpatched phase inputs are wired for the player). [ADR-0071](../adr/0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md) (phase modulation in cycles, added after the phase is chosen) supersedes one sentence of it. It builds on [ADR-0007](../adr/0007-polymorphic-signal-model.md) (pitch and phase signals) and [ADR-0017](../adr/0017-primitives-traits-and-abstractions.md) (one Oscillator type, built as several modules).
 - **Use case and requirements:** UC1, FR-LIB-01, FR-LIB-02. Catalogue entry [MT-SRC-01](../product/module-catalogue.md).
 - **See also:** [Wavetables](wavetables.md), the Wavetable oscillator, which follows these rules.
-- **Background:** [Phase and cycles](../learn/phase-and-cycles.md) explains what a phase is. [Pitch at 0.1 per octave](../learn/pitch.md) explains the pitch scale.
+- **Background:** [Phase and cycles](../learn/phase-and-cycles.md) explains what a phase is. [Pitch at 0.1 per octave](../learn/pitch.md) explains the pitch scale. [Phase modulation and FM](../learn/phase-modulation.md) explains phase modulation, linear FM, and exponential FM.
 - **Prior art:** a Eurorack VCO takes a 1 V per octave input and has its own tuning knobs. The phase input is a **normalled** jack, in Eurorack terms: wired inside to a default source (the own phase), which a cable replaces. Bitwig Grid makes phase a signal type of its own. A phase amount control on an oscillator does not say whether a cable replaces the oscillator's own phase or adds to it, so it is no evidence either way (ADR-0066 withdraws ADR-0042's reading of it). We take the conventions, not their designs.
-- **Issues:** hard sync and a sub output are [#547](https://github.com/brylie/LoomDSP/issues/547). The phase replug fade is [#763](https://github.com/brylie/LoomDSP/issues/763). What the Phase module is for is [#712](https://github.com/brylie/LoomDSP/issues/712).
-- **Code:** `crates/loom-modules/src/osc.rs`; the shared ports, knobs, `PitchedPhase`, and `split` in `crates/loom-modules/src/own_phase.rs`; `PortDefault::OwnPhase` in `crates/loom-core/src/descriptor/port.rs`. A new module with an own phase follows the checklist in ADR-0042.
+- **Issues:** hard sync and a sub output are [#547](https://github.com/brylie/LoomDSP/issues/547). The phase replug fade is [#763](https://github.com/brylie/LoomDSP/issues/763). What the Phase module is for is [#712](https://github.com/brylie/LoomDSP/issues/712). Phase modulation is [#711](https://github.com/brylie/LoomDSP/issues/711).
+- **Code:** `crates/loom-modules/src/osc.rs`; the shared ports, knobs, `PitchedPhase`, `split`, `PM_PORT`, and `shift` (shared with Phase Shift) in `crates/loom-modules/src/own_phase.rs`; `PortDefault::OwnPhase` in `crates/loom-core/src/descriptor/port.rs`. A new module with an own phase follows the checklist in ADR-0042.
 
 ## Goal
 
@@ -26,6 +26,7 @@ Sine, Saw, Pulse, and Triangle all have these ports and knobs. So does Wavetable
 |---|---|---|---|---|
 | Input | `pitch` | pitch | 0, middle C | Sets the frequency, at 0.1 per octave. |
 | Input | `phase` | phase | own phase | Position in the wave, from 0 to 1. A cable replaces the own phase. |
+| Input | `pm` | modulation | 0 | Moves where the wave is read, in cycles: 1 is one whole cycle. It adds to the own phase or to a phase cable. A modulator with no net phase advance, such as a sine, keeps the pitch; a wrapping phase ramp adds its own speed (rule 12). |
 | Output | `out` | audio | | The wave, from -1 to 1. Wavetable plays its table as stored, which can pass 1 ([wavetables](wavetables.md#output)). |
 
 | Knob | Range | Default | What it does |
@@ -41,10 +42,12 @@ Pulse also keeps its `width` knob. Its panel shows Tune, Octave, and Width, in t
 | `pitch` only | Its own phase, at the pitch plus the knobs. |
 | `phase` | The cable. `pitch`, `tune`, and `octave` do nothing. |
 
+`pm` adds to whichever phase the wave follows ([phase modulation](#phase-modulation)).
+
 ## Rules
 
 1. **With no phase cable, an oscillator runs its own phase.** The phase rises from 0 to 1 at the frequency of `pitch + tune / 120 + octave / 10`, exactly as a Phase module with the same knobs would make it. *Why:* one cable from a note should make a sound, as on any synthesizer. Making it the same as a Phase module, bit for bit, means a patch can drop a Phase module that only fed one oscillator and sound the same.
-2. **A phase cable replaces the own phase,** like a normalled jack. The wave reads the cable, and `pitch`, `tune`, and `octave` are ignored. A phase **modulation** input, which adds to the own phase as many Eurorack VCOs' PM inputs do, is a separate input that comes later (Out of scope). *Why:* phase drives everything, and any phase must be able to drive any shape: one Phase for several shapes in lock, a phase from Phase Shift or Phase Scale to bend the wave, or a slow ramp to read the wave as a table. Adding the knobs to a cable's phase would give two ways to tune one oscillator, and a bent phase would no longer be the shape the player made. Plugging, moving, or pulling a phase cable while the patch plays switches the phase on the swap frame, and what the oscillator's output feeds fades over 5 ms, so the jump does not click ([live patching](live-patching.md), rule 9; [#763](https://github.com/brylie/LoomDSP/issues/763)).
+2. **A phase cable replaces the own phase,** like a normalled jack. The wave reads the cable, and `pitch`, `tune`, and `octave` are ignored. Phase modulation is a separate input, `pm`, which adds to the phase after this choice ([rule 10](#phase-modulation)). *Why:* phase drives everything, and any phase must be able to drive any shape: one Phase for several shapes in lock, a phase from Phase Shift or Phase Scale to bend the wave, or a slow ramp to read the wave as a table. Adding the knobs to a cable's phase would give two ways to tune one oscillator, and a bent phase would no longer be the shape the player made. Plugging, moving, or pulling a phase cable while the patch plays switches the phase on the swap frame, and what the oscillator's output feeds fades over 5 ms, so the jump does not click ([live patching](live-patching.md), rule 9; [#763](https://github.com/brylie/LoomDSP/issues/763)).
 3. **The own phase holds while a cable is connected.** When the cable is removed, the own phase continues from where it stopped. *Why:* it costs nothing while it is not heard, and a held phase gives the same result at any block size.
 4. **The knobs are read every sample, with no smoothing.** `octave` rounds to a whole number. Modulation can move both knobs. *Why:* the same as Phase, so rule 1 holds. A pitch step is not a click: the phase does not jump, only its speed changes.
 5. **A wild pitch cannot stop the oscillator.** A pitch so high that the frequency overflows runs the phase at its largest step, just under half the sample rate, and a pitch that is not a number gives the same. The wave plays again as soon as the pitch is normal ([#121](https://github.com/brylie/LoomDSP/issues/121)). *Why:* a feedback patch can send any value into a pitch, and the sound must come back.
@@ -52,6 +55,35 @@ Pulse also keeps its `width` knob. Its panel shows Tune, Octave, and Width, in t
 7. **The band limit works the same from either phase.** Saw, Pulse, and Triangle smooth their edges from the step between this phase and the last one ([DSP algorithms](dsp-algorithms.md)). *Why:* one way to find the step means an own phase and a cable sound the same at the same speed.
 8. **The phase input's default is "own phase".** It is a `PortDefault` of its own, so help pages and the inspector say "own phase", not "0". The engine reads it as 0, and the module uses its own phase. The registry refuses it on any input that is not a phase. *Why:* the help text must say what really happens, and the default only means something for a phase.
 9. **The Sound source role has an optional `pitch` input and optional `tune` and `octave` knobs.** *Why:* a slot that swaps a Saw for a Pulse keeps the cable into `pitch`, and the tuning carries across by name ([sub-patches](sub-patches.md)). Noise fills the role too, with none of them.
+
+## Phase modulation
+
+**Status:** Implemented, 2026-12-06 ([#711](https://github.com/brylie/LoomDSP/issues/711)). Decision: [ADR-0071](../adr/0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md).
+
+Phase modulation moves where the wave is read without changing how fast the phase runs. When the modulator is a sine, phase modulation and linear frequency modulation with a matching index sound alike. What differs is that phase modulation by a modulator with no net phase advance does not detune the oscillator as the depth grows; a wrapping phase ramp adds its own speed (rule 12, [phase modulation and FM](../learn/phase-modulation.md)).
+
+10. **`pm` moves the read position, in cycles.** The wave reads `wrap(wrap(phase) + wrap(pm))`, where `phase` is the own phase or the cable's. 1 is one whole cycle, so a `pm` of 0.25 reads a quarter of a cycle ahead. This is the same, bit for bit, as a Phase Shift with its knob at 0 in front of the wave and `pm` patched into its `offset` input. Both use one function. *Why cycles:* phase is in cycles everywhere in LoomDSP, so a Phase output, an LFO, or another oscillator can be patched in with a known meaning. *Why the same as Phase Shift:* adding to a phase then means one thing in every module.
+11. **`pm` adds to a phase cable too.** Rule 2 still holds: a cable replaces the own phase, and `pm` is added after that choice. *Why:* two oscillators driven by one Phase, one of them through Phase Scale, stay in an exact whole-number ratio, and an FM voice needs that. An input that stopped working while a cable is in could not serve such a voice. A shared or bent phase is still the one the player made, until they patch `pm`.
+12. **It is phase modulation, not frequency modulation.** `pm` moves where the wave is read and leaves the selected phase as it is: the own phase at the pitch, or the phase cable (rule 2). A steady `pm` turns the wave and keeps its pitch, and a DC offset on the modulator does not itself change the pitch. A `pm` that wraps, such as a phase ramp, adds its own speed: a phase at twice the pitch, through Phase Scale ×2, reads the wave at three times the pitch. For a sine modulated by a sine, the sidebands sit at the oscillator's frequency plus and minus whole multiples of the modulator's, with levels J_k(β), at any depth (J. M. Chowning, "The Synthesis of Complex Audio Spectra by Means of Frequency Modulation", *J. Audio Eng. Soc.* 21(7), 1973, pp. 526–534). Those are the levels before folding: a sideband below 0 Hz folds back with its sign turned, and at a whole-number ratio two sidebands can land on one frequency and add, so a line's level can differ from J_k(β) ([sidebands](../learn/phase-modulation.md#sidebands)). *Why:* the depth can then rise without the pitch moving. Exponential FM through `pitch` detunes as the depth grows ([feedback FM](../learn/feedback-fm.md)).
+13. **The depth is the size of the signal.** There is no depth knob. A sine from -1 to 1 moves the read position up to one whole cycle each way. That is a modulation index of 2π (the index is the peak swing in radians). Scale it before the input with Scale, or with an Amplifier that an envelope drives. *Why:* `pitch` and `phase` have no attenuator either, and one module in front gives the scale and its modulation. A knob on all four oscillators would grow their panels for that.
+
+    | `pm` peak | Index (radians) | What you hear, on a sine with a sine modulator at an audio rate |
+    |---|---|---|
+    | 0.01 | 0.06 | A faint edge: the first sidebands are 30 dB down |
+    | 0.1 | 0.63 | Mellow, with a few partials: the first sidebands are about 10 dB down |
+    | 0.3 | 1.9 | Bright and full: the first sidebands are louder than the carrier |
+    | 1 | 6.3 | Bright and harsh, with energy spread over about 8 sidebands each side, aliasing from a modulator of about 2.5 kHz on a low carrier at 48 kHz, and sooner on a high one |
+
+    A slow modulator moves the pitch only by ±2π·A·fm Hz, so 0.01 at 5 Hz is ±0.3 Hz. For vibrato, patch the LFO into `pitch`.
+
+14. **The band limit follows the phase that is read.** Saw, Pulse, and Triangle work out their step from the phase after `pm` (rule 7). So their edges are smoothed at the speed the wave is really read, including while `pm` runs the phase backward.
+    - **A step of half a cycle or more cannot be known**, and those samples alias, as a phase cable that jumps does ([#547](https://github.com/brylie/LoomDSP/issues/547)). A sine `pm` of peak A at fm adds up to 2π·A·fm/fs cycles per sample. At A = 1 and 48 kHz, that reaches half a cycle at fm ≈ 3.8 kHz, less the oscillator's own step.
+    - **Where the read phase turns back within one step of an edge,** the step for that sample is wrong, and the edge correction can give a one-sample error of up to 1. The output stays within -1 to 1. A phase cable that turns back does the same.
+    - **Sine has no edges,** but sidebands above half the sample rate fold back on every shape, so deep or fast modulation aliases. On Saw, Pulse, and Triangle, harmonic k is modulated k times as deeply, so they alias at smaller depths than Sine. There is no oversampling.
+    - *Why:* one rule for every phase. Oversampling would cost on every oscillator, modulated or not. A smaller depth or a lower modulator keeps the sidebands below Nyquist.
+15. **A phase that is not finite (infinity or NaN) reads the wave at phase 0, as Phase Shift gives 0. A `pm` that is not finite adds 0.** Each term is wrapped before they are added, so a huge value keeps only the fraction that an `f32` can hold. *Why:* the sound must come back as soon as the input is normal (rule 5).
+16. **Unplugged, `pm` reads 0, and for a finite phase the wave is the same, bit for bit, as without the input.** It is an ordinary modulation input with a default value (ADR-0043). So plugging or pulling a `pm` cable ramps over 5 ms, and the read position does not jump ([live patching](live-patching.md), rule 9). A `pm` cable that carries a wrapping phase can click once during that ramp, because a part of a wrap is not a whole cycle. When every `pm` value of a block is 0, the oscillator skips the sum, which gives the same bits. The skip looks at the values only, never at whether a cable is in, so the ramp after a pull still plays. *Why:* existing patches sound the same, a replug does not jump, and an unplugged `pm` costs almost nothing.
+17. **The Sound source role has an optional `pm` input.** *Why:* a slot that swaps a Saw for a Sine keeps the cable into `pm`, as rule 9 keeps `pitch`. Noise fills the role with no `pm`.
 
 ## The Phase module
 
@@ -90,11 +122,30 @@ Pulse also keeps its `width` knob. Its panel shows Tune, Octave, and Width, in t
 - [x] Every example patch where a Phase module fed only one oscillator now patches the pitch into the oscillator, and its reference render does not change.
 - [x] The Phase module's description and help page say when to use it, and which module to use instead for each other kind of phase ([The Phase module](#the-phase-module)).
 - [x] Every registered module that declares an own phase moves with no cable and plays differently with a cable of zeros (`tests/own_phase.rs`), so a module that forgets the `is_connected` branch fails.
+- [x] With `pm` unplugged, each oscillator's output equals the raw `loom_dsp::oscillator` shape fed the same phases, bit for bit, with the own phase and with a phase cable.
+- [x] `mise run reference-report` on main and on the branch match line for line, sample counts and largest differences included.
+- [x] `shift` equals Phase Shift's old expression bit for bit over the wrap edges, negatives, NaN, infinity, and 1e30. Phase Shift's references do not move.
+- [x] A Sine at frame 0 on its own phase reads above 0.9999 with `pm` 0.25, and below -0.9999 with `pm` -0.25.
+- [x] Each oscillator on its own phase with a moving `pm` equals Phase, then Phase Shift with `pm` at its `offset` input, then the same shape on a cable, bit for bit.
+- [x] At f = 220 Hz, Saw, Pulse, and Triangle on their own phase with `pm` from Phase(f) through Phase Scale ×2 (read speed 3f) match the same shape on Phase(f) through Phase Scale ×3, within 1e-4. With `pm` from Phase(f) through Phase Scale ×4 and Phase Reverse (read speed -3f), they match the shape on Phase(f) through Phase Scale ×3 and Phase Reverse.
+- [x] A Sine keeps its pitch under phase modulation. Fed exact phase cables at 1,200 Hz (carrier) and 300 Hz (modulator), with a `pm` peak of 0.1 (β ≈ 0.628), over a whole number of 160-sample periods, the lines at fc, fc ± fm, and fc ± 2fm match J0, J1, and J2 within 1 % of each (J0 ≈ 0.904, J1 ≈ 0.299, J2 ≈ 0.048).
+- [x] At 48 kHz, with fc 300 Hz and a `pm` peak of 0.3 at fm 1,200 Hz, each sample from the second period on is within 1e-4 of the one 160 before it. The same modulator into `pitch` gives some sample more than 0.1 from the one 160 before it.
+- [x] A DC `pm` of 0.3 on a Sine at 300 Hz gives the same number of upward zero crossings over whole cycles, counted from off frame 0, as no `pm`.
+- [x] A Sine on a phase cable that is not finite, with `pm` 0.25, reads 0. A `pm` of NaN, then infinity, then 1e30 gives finite output, and the wave plays again afterwards.
+- [x] Pulling a `pm` cable that carries 0.25 from a Sine at middle C, at frame 39,424: from the step across the pull and for at least 5 ms, the largest step between output samples stays below twice the largest step of a plain Sine at that pitch. The ramp moves the read about 0.001 cycle per sample; a skipped ramp would jump by up to 1.4, depending on the phase at the pull, and the test checks that its own would-be jump is above 0.5.
+- [x] Reference renders of all four with `pitch` and an audio-rate `pm` match at block sizes 1, 77, and 512 (`tests/reference/*_with_pm.wav`).
+- [x] Every module that declares a `pm` input has it at input 2, and a constant `pm` of 0.25 changes its output (`tests/own_phase.rs`).
+- [x] A slot swap from Saw to Sine keeps the `pm` cable.
+- [x] `examples/patches/phase-mod.ron` renders to its reference.
+- [x] The help pages show `pm` on each oscillator. The Sound source role lists `pm`.
 
 ## Out of scope
 
 - **Hard sync and a sub output.** [#547](https://github.com/brylie/LoomDSP/issues/547). Both work on the own phase, so they build on this.
-- **A frequency or phase modulation input** that adds to the own phase. The catalogue lists it for MT-SRC-01. It needs its own rules for depth and units, and the FM operator abstraction (MT-SRC-07) is where it will be used.
+- **A linear FM input with a depth in Hz.** Phase modulation gives the same sounds (rule 12), and it already runs through zero.
+- **A depth knob on `pm`.** Rule 13 says why. A knob can be added later, with a default of 1, without changing any render.
+- **Oversampling.** Rule 14 says why.
+- **`pm` on Phase, the LFO, and the Buffer Reader.** Phase Shift adds to any phase.
 - **A phase output** on the oscillator. Phase gives one when a patch needs to share a phase.
 - **A mark on the port for own phase.** Inputs that follow the transport show a clock mark, because they follow something outside the module ([panels](panels.md#clock-mark-on-transport-inputs)). An oscillator making its own phase is what an oscillator is expected to do, so the hover text is enough.
 - **Smoothing on `tune` and `octave`.** Rule 4 says why it is not needed.

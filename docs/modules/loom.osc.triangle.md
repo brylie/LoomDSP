@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-A triangle wave at the pitch, with few harmonics and smoothed corners for clean high notes. Connect a Phase module to the Phase input to drive it with a cable.
+A triangle wave at the pitch, with few harmonics and smoothed corners for clean high notes. A Phase module on the Phase input drives it with a cable, and Phase mod moves where the wave is read.
 
 | | |
 |---|---|
@@ -18,6 +18,7 @@ A triangle wave at the pitch, with few harmonics and smoothed corners for clean 
 |---|---|---|---|
 | **Pitch** (`pitch`) | pitch | 0 | Sets the frequency. 0 is middle C, and +0.1 is one octave up. Ignored while a phase cable is connected. |
 | **Phase** (`phase`) | phase | own phase | Position in the wave, from 0 to 1. With no cable, the oscillator runs its own phase at the pitch. A cable replaces it. |
+| **Phase mod** (`pm`) | modulation | 0 | Adds to where the wave is read, in cycles: 1 is one whole cycle. Patch a modulator here for FM tones. Unlike Pitch, a smooth modulator, such as a sine, keeps the pitch. |
 
 ## Outputs
 
@@ -45,7 +46,7 @@ A triangle wave at the pitch, with few harmonics and smoothed corners for clean 
 
 Use Triangle for a soft tone with few harmonics, between a sine and a square. It suits gentle leads and flute-like sounds.
 
-Patch a pitch into it and it plays, at middle C with nothing connected. Tune and Octave shift the pitch. A cable into Phase replaces its own phase, and then the wave follows the cable: share one Phase between several oscillators to keep them in step, or bend the phase first for a new wave. Its corners are smoothed, so high notes stay clean.
+Patch a pitch into it and it plays, at middle C with nothing connected. Tune and Octave shift the pitch. A cable into Phase replaces its own phase, and then the wave follows the cable: share one Phase between several oscillators to keep them in step, or bend the phase first for a new wave. Its corners are smoothed, so high notes stay clean. To brighten the tone with a modulator, patch it into Phase mod: it moves where the wave is read, and a smooth modulator, such as a sine, keeps the pitch.
 
 ## Example patch
 
@@ -69,4 +70,6 @@ Patch(
 
 - [Oscillators](../design/oscillators.md)
 - [Phase and cycles](../learn/phase-and-cycles.md)
+- [Phase modulation and FM](../learn/phase-modulation.md)
+- [The Phase Mod example patch](../../examples/patches/phase-mod.ron)
 - [Sine](loom.osc.sine.md)

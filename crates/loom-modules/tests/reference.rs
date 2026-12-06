@@ -83,6 +83,31 @@ fn oscillators_at_pitch() {
     }
 }
 
+/// Reference renders for the four oscillators with phase modulation: an
+/// octave below middle C on the own phase, with `pm` a sine of 0.5 cycle
+/// at the same pitch. Its peak speed is more than the pitch, so the read
+/// runs backward for part of each cycle (`docs/design/oscillators.md`,
+/// Phase modulation).
+#[test]
+fn oscillators_with_pm() {
+    let hz = 261.625_57 / 2.0;
+    for (descriptor, name) in [
+        (&osc::SINE, reference!("sine_with_pm")),
+        (&osc::SAW, reference!("saw_with_pm")),
+        (&osc::PULSE, reference!("pulse_with_pm")),
+        (&osc::TRIANGLE, reference!("triangle_with_pm")),
+    ] {
+        Harness::new(descriptor)
+            .seconds(0.05)
+            .input("pitch", Signal::constant(-0.1))
+            .input(
+                "pm",
+                Signal::from_fn(move |frame| 0.5 * (std::f32::consts::TAU * hz * frame as f32 / 48_000.0).sin()),
+            )
+            .check(name);
+    }
+}
+
 #[test]
 fn noise() {
     Harness::new(&osc::NOISE)
@@ -429,6 +454,44 @@ fn voice_assign() {
         )
         .input("velocity", Signal::from_fn(|frame| 0.5 + (frame / 800) as f32 * 0.05))
         .check(reference!("voice_assign"));
+}
+
+/// Reference render for `loom.note.chord`: four chords in Clock mode, one
+/// every 1,200 frames, the library item's progression, on 8 voices in
+/// Oldest. The gate falls and rises again in the third chord, and the
+/// velocity rises at each step.
+#[test]
+fn note_chord() {
+    use loom_core::{Chord, ChordEntry, ChordRoot, ChordShape, Lane, NoteName, Pattern, SlotData};
+    let chord = |root: &str, shape: &str, inversion: Option<u8>| {
+        Some(ChordEntry::Chord(Chord {
+            root: ChordRoot::Name(NoteName::parse(root).unwrap()),
+            shape: ChordShape::parse(shape).unwrap(),
+            inversion,
+            octave_spread: None,
+        }))
+    };
+    let steps = vec![
+        chord("C", "major", Some(2)),
+        chord("A", "minor", None),
+        chord("F", "major", Some(1)),
+        chord("G", "7", None),
+    ];
+    let lane = SlotData::Pattern(std::sync::Arc::new(
+        Pattern::new(vec![Lane::Chords(steps)], Vec::new()).0,
+    ));
+    Harness::new(&loom_modules::note::CHORD)
+        .reference_outputs(&["pitch", "gate", "velocity"])
+        .seconds(0.1)
+        .data("chords", lane)
+        .param("read", 1.0)
+        .input("clock", Signal::from_fn(|frame| trigger(frame % 1_200 == 0)))
+        .input(
+            "gate",
+            Signal::from_fn(|frame| if (3_000..3_300).contains(&frame) { 0.0 } else { 1.0 }),
+        )
+        .input("velocity", Signal::from_fn(|frame| 0.5 + (frame / 1_200) as f32 * 0.1))
+        .check(reference!("note_chord"));
 }
 
 /// Voice split on an 8-voice bundle of tones, one pitch per voice. `first`
@@ -1044,6 +1107,7 @@ fn every_dsp_module_has_a_reference_test() {
         &loom_modules::voice::SPLIT,
         &loom_modules::voice::SPREAD,
         &loom_modules::voice::ASSIGN,
+        &loom_modules::note::CHORD,
         &midi::CONTROLLER_IN,
         &display::METER,
         &display::SCOPE,
@@ -1523,6 +1587,7 @@ fn reverb() {
         (0.0, reference!("reverb_room")),
         (1.0, reference!("reverb_hall")),
         (2.0, reference!("reverb_plate")),
+        (3.0, reference!("reverb_cloud")),
     ] {
         reverb_burst(mode, &[]).check(path);
     }
@@ -1534,6 +1599,13 @@ fn reverb() {
 fn reverb_changes() {
     reverb_burst(1.0, &[(0.08, "mode", 2.0), (0.12, "size", 30.0), (0.2, "mode", 0.0)])
         .check(reference!("reverb_changes"));
+}
+
+/// A Reverb changing from Hall to Cloud and back while its tail rings:
+/// Cloud's all-passes in the lines come in empty and fade in, then fade out.
+#[test]
+fn reverb_cloud_changes() {
+    reverb_burst(1.0, &[(0.08, "mode", 3.0), (0.2, "mode", 1.0)]).check(reference!("reverb_cloud_changes"));
 }
 
 /// Dynamics with a sidechain, RMS detection, level match, and a parallel mix.

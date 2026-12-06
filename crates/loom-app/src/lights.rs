@@ -28,7 +28,9 @@
 use crate::faces::BandRing;
 use crate::motion::{STEP, Stepped};
 use crate::watcher::{Outlet, Watched};
-use loom_core::{DisplayKind, DisplayRange, DisplayReader, DisplaySource, ModuleDescriptor, Widget, WidgetKind};
+use loom_core::{
+    DisplayFormat, DisplayKind, DisplayRange, DisplayReader, DisplaySource, ModuleDescriptor, Widget, WidgetKind,
+};
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::time::{Duration, Instant};
@@ -242,7 +244,12 @@ impl Tracker {
             } else {
                 reading
             };
-            let brightness = entry.range.is_none() && entry.readout.is_none();
+            // A light that names its values is still drawn at its brightness,
+            // so reduced motion steps it as any other light.
+            let brightness = entry.readout.is_none()
+                && entry
+                    .range
+                    .is_none_or(|range| matches!(range.format, DisplayFormat::Choices(_)));
             let mut value = match entry.source.kind() {
                 DisplayKind::Trigger if entry.reduced => kept.lit.brightness(reading, now),
                 DisplayKind::Trigger => kept.fade.brightness(reading, now),
@@ -390,10 +397,23 @@ pub fn level(value: f32) -> u8 {
 }
 
 /// The range a change in `widget`'s value is measured in, if it has one: what
-/// it shows. A meter on a display value shows its place in the value's range. A
-/// light has none, as it draws its value as brightness, whatever the range.
+/// it shows. A meter on a display value shows its place in the value's range.
+/// A light draws its value as brightness, whatever the range, so it has none,
+/// unless its display names its values: then its text says the name, so it is
+/// measured by the name's index, and a change between two dark values still
+/// reaches the hover text and a screen reader.
 pub fn range(descriptor: &ModuleDescriptor, widget: &Widget) -> Option<DisplayRange> {
-    descriptor.meter_display(widget).map(|display| display.range)
+    let named = || {
+        let display = descriptor
+            .displays
+            .iter()
+            .find(|display| display.name == widget.bind())?;
+        matches!(display.range.format, DisplayFormat::Choices(_)).then_some(display.range)
+    };
+    match widget.kind {
+        WidgetKind::Light => named(),
+        _ => descriptor.meter_display(widget).map(|display| display.range),
+    }
 }
 
 /// The range that says how `widget` writes its value, if it is a readout.
@@ -404,11 +424,14 @@ pub fn readout(descriptor: &ModuleDescriptor, widget: &Widget) -> Option<Display
         .map(|display| display.range)
 }
 
-/// A reading as a step that shows. A light has 256 levels. A meter has as many
-/// steps across its range, and more past its ends: the bar stops there, but its
-/// text still says the value.
+/// A reading as a step that shows. A light has 256 levels, or one step for
+/// each name when its display names its values. A meter has as many steps
+/// across its range, and more past its ends: the bar stops there, but its text
+/// still says the value.
 fn step(reading: f32, range: Option<DisplayRange>) -> i32 {
     match range {
+        // A value with names is one step per name.
+        Some(range) if matches!(range.format, DisplayFormat::Choices(_)) => (reading - range.min).round() as i32,
         Some(range) => ((reading - range.min) / (range.max - range.min) * 255.0).round() as i32,
         None => i32::from(level(reading)),
     }

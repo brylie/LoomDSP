@@ -32,7 +32,10 @@ fn mode_becomes_a_choice_with_nan_at_the_default() {
 #[test]
 fn note_input_and_voice_assigner_share_voices_and_mode() {
     use crate::midi::NOTE_IN;
-    for (spec, name) in [(super::voices_param(), "voices"), (super::mode_param(), "mode")] {
+    for (spec, name) in [
+        (super::voices_param(1.0), "voices"),
+        (super::mode_param(super::LEGATO), "mode"),
+    ] {
         let note = NOTE_IN.params[NOTE_IN.param_index(name).unwrap()];
         let assign = super::ASSIGN.params[super::ASSIGN.param_index(name).unwrap()];
         for other in [note, assign] {

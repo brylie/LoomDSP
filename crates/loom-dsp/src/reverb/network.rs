@@ -179,6 +179,13 @@ impl Fdn {
         self.lines[line].max_samples()
     }
 
+    /// The longest delay line `line`'s in-line all-pass can take, in samples.
+    #[inline]
+    #[must_use]
+    pub fn longest_inline(&self, line: usize) -> usize {
+        self.inline[line].max_samples()
+    }
+
     /// The sample written last into line `line`.
     #[inline]
     #[must_use]

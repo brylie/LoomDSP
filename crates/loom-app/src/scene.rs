@@ -1514,6 +1514,10 @@ fn display_text(d: &ModuleDescriptor, w: &loom_core::Widget, position: f32, righ
         return String::new();
     };
     match display.kind {
+        // A value with names says its name (panels.md, Lights).
+        DisplayKind::Level if matches!(display.range.format, loom_core::DisplayFormat::Choices(_)) => {
+            format!("{}: {}", display.label, display.range.text(position))
+        }
         DisplayKind::Level => format!("{}: {position:.2}", display.label),
         DisplayKind::Trigger if position > 0.0 => format!("{}: lit", display.label),
         DisplayKind::Trigger => format!("{}: dark", display.label),

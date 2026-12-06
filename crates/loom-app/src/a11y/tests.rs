@@ -5006,7 +5006,7 @@ fn canvas_ports_and_tiles_report_the_outline_connections() {
     let tree_update = ui.a11y_update();
     let filter = ui.node_of(&tile_id(4));
     let lowpass = ui.node_of(&tile_id(4).with("output").with("lowpass"));
-    let multiply = ui.node_of(&tile_id(8).with("input").with("a"));
+    let amplifier = ui.node_of(&tile_id(8).with("input").with("in"));
     let scope = ui.node_of(&tile_id(11).with("input").with("in"));
     let words = node(&tree_update, filter).description().unwrap();
     assert!(
@@ -5016,9 +5016,9 @@ fn canvas_ports_and_tiles_report_the_outline_connections() {
             .any(|row| row.name == format!("SVF. {words}"))
     );
     let port = node(&tree_update, lowpass);
-    assert_eq!(port.controls(), [multiply, scope]);
-    assert!(port.description().unwrap().contains("To Multiply 8 A and Scope In"));
-    assert!(node(&tree_update, multiply).controls().is_empty());
+    assert_eq!(port.controls(), [amplifier, scope]);
+    assert!(port.description().unwrap().contains("To Amplifier In and Scope In"));
+    assert!(node(&tree_update, amplifier).controls().is_empty());
 }
 
 /// A module whose face is not built yet says its spoken line after its

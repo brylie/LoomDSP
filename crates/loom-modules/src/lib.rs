@@ -28,12 +28,14 @@ pub mod logic;
 pub mod math;
 pub mod midi;
 pub mod mix;
+pub mod note;
 pub mod osc;
 mod own_phase;
 pub mod phase;
 pub mod pitch;
 pub mod rand;
 pub mod route;
+mod steps;
 pub mod structure;
 #[cfg(feature = "test-modules")]
 pub mod test_modules;
@@ -94,6 +96,7 @@ pub static ALL: &[&ModuleDescriptor] = &[
     &voice::SPLIT,
     &voice::SPREAD,
     &voice::ASSIGN,
+    &note::CHORD,
     &midi::CONTROLLER_IN,
     &display::METER,
     &display::SCOPE,

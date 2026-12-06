@@ -42,7 +42,7 @@ fn subtractive_outline_starts_with_the_source_and_ends_with_the_output() {
     let structure = &app.session.patch_map.structure;
     let heard: Vec<_> = ids.iter().copied().filter(|id| structure.heard.contains(id)).collect();
     assert_eq!(structure.name(heard[0]), "MIDI Note");
-    assert_eq!(structure.name(heard[heard.len() - 2]), "Multiply 8");
+    assert_eq!(structure.name(heard[heard.len() - 2]), "Amplifier");
     assert_eq!(structure.name(heard[heard.len() - 1]), "Audio Out");
     for (from, to) in structure.edges() {
         if structure.heard.contains(&from) && structure.heard.contains(&to) {
@@ -310,7 +310,7 @@ fn open_branch(ui: &mut Ui) {
             .iter()
             .map(|choice| choice.name.as_str())
             .collect::<BTreeSet<_>>(),
-        BTreeSet::from(["Lowpass to Multiply 8 A", "Lowpass to Scope In"])
+        BTreeSet::from(["Lowpass to Amplifier In", "Lowpass to Scope In"])
     );
 }
 
@@ -771,7 +771,7 @@ fn drawing_changes_preserve_the_structure_and_a_cable_rebuilds_it() {
     let initial = app.session.patch_map.generation;
     let scope = tile_named(app, "Scope");
     let saw = tile_named(app, "Saw");
-    let multiply = tile_named(app, "Multiply 6");
+    let multiply = tile_named(app, "Multiply");
     ui.tap(Key::Character('o'), NONE);
     ui.send(Message::OutlineRow(row(scope)));
     let mut camera = ui.canvas().camera;
