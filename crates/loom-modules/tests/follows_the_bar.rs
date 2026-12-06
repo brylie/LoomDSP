@@ -252,3 +252,54 @@ fn an_unpatched_phase_scale_added_mid_song_lines_up_with_the_clock() {
         );
     }
 }
+
+/// An unpatched Phase Scale with Divide 4 whose bar-phase cable comes from a
+/// 2-bar Clock: pulling the cable at bar 6.5 hands it to the bar, and it
+/// counts from the song position, so it reads the same as a Clock of 4 bars
+/// from then on. The two are compared through a subtraction, so a
+/// difference of 1 at a wrap counts as none.
+#[test]
+fn a_pulled_cable_hands_phase_scale_to_the_bar() {
+    let config = EngineConfig {
+        max_block: 64,
+        output_safety: OutputSafety::Off,
+        ..EngineConfig::with_sample_rate(48_000.0)
+    };
+    let mut parts = loom_core::create_engine(loom_modules::registry(), config);
+    let c = &mut parts.controller;
+    // Rate 0 is "4 bars" and rate 3 "2 bars".
+    let clock = |c: &mut loom_core::Controller, rate: f32| {
+        let clock = c.add_module("loom.clock.clock").unwrap();
+        c.set_param_named(clock, "rate", rate).unwrap();
+        clock
+    };
+    let four = clock(c, 0.0);
+    let two = clock(c, 3.0);
+    let scale = c.add_module("loom.phase.scale").unwrap();
+    c.set_param_named(scale, "divide", 4.0).unwrap();
+    c.connect_named(two, "phase", scale, "phase").unwrap();
+    let difference = c.add_module("loom.math.sub").unwrap();
+    c.connect_named(four, "phase", difference, "a").unwrap();
+    c.connect_named(scale, "phase", difference, "b").unwrap();
+    let out = c.add_module("loom.io.audio-out").unwrap();
+    c.connect_named(difference, "out", out, "in").unwrap();
+    c.commit().unwrap();
+    let pulled = 6 * BAR + BAR / 2;
+    let (left, _) = render_with(&mut parts, pulled + 2 * BAR, 64, &[], |frame, parts| {
+        if frame == pulled {
+            let c = &mut parts.controller;
+            let input = c.input_ref(scale, "phase").unwrap();
+            c.disconnect(input).unwrap();
+            c.commit().unwrap();
+        }
+    });
+    // After the 5 ms fade a pulled cable takes (live-patching.md, rule 5).
+    for frame in (pulled + 480..pulled + 2 * BAR).step_by(997) {
+        let d = left[frame].abs();
+        assert!(
+            d.min(1.0 - d) < 1e-3,
+            "frame {frame}: the two differ by {}",
+            left[frame]
+        );
+    }
+}
