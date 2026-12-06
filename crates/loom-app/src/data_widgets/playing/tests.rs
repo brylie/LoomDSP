@@ -107,3 +107,34 @@ fn reduced_motion_steps_the_playing_step() {
         assert_eq!(sent, moves, "reduced: {}", list.reduced);
     }
 }
+
+/// A grid drawn on a slot's tile marks its part's playing step: the light
+/// is watched under its owner, the part, and the marks go under the tile
+/// that draws them, the slot's.
+#[test]
+fn a_slot_s_grid_marks_its_part_s_playing_step() {
+    let mut app = crate::tests::app_with_text(
+        r#"Patch(version: 1, modules: [
+        (id: 2, kind: "test.sequence@1"),
+        (id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.source@1", part: Some(2)))),
+    ])"#,
+    );
+    app.set_visible_displays(crate::canvas::View::Canvas, vec![9]);
+    let widgets = loom_modules::test_modules::SEQUENCE.panel.widgets;
+    let grid = widgets.iter().position(|w| w.data_slot() == Some("pattern")).unwrap();
+    let on = app.watched_lights().expect("lights on screen");
+    assert!(
+        on.lights
+            .iter()
+            .any(|entry| entry.light == (2, grid, 0) && entry.playing),
+        "the slot's tile is on screen, and its part's playing step is watched"
+    );
+    app.process(512);
+    let on = app.watched_lights().unwrap();
+    app.apply(crate::Message::Lights(on.read()));
+    assert_eq!(
+        app.session.values.grid_playing(9, grid).map(|p| p.steps[0]),
+        Some(Some(0)),
+        "marked under the slot's tile"
+    );
+}

@@ -20,15 +20,15 @@ pub(crate) fn step_of(reading: f32) -> Option<usize> {
 }
 
 /// Writes every step grid's playing steps into `values`, from `lights`,
-/// keyed by tile, grid widget, and lane. A grid with no playing display
-/// has none. True when any grid's marks changed.
+/// keyed by tile, grid widget, and lane. A light is keyed by its owner,
+/// the module, and the marks by the tile that draws them, a slot's for its
+/// part. A grid with no playing display has none.
 pub(crate) fn fill_playing(
     values: &mut PanelValues,
     controller: &Controller,
     hierarchy: &Hierarchy,
     lights: &BTreeMap<Light, f32>,
-) -> bool {
-    let mut changed = false;
+) {
     for (id, node) in controller.graph().nodes() {
         let tile = crate::surface::drawn_tile(hierarchy, id.0);
         for (widget, w) in node.descriptor.panel.widgets.iter().enumerate() {
@@ -40,15 +40,14 @@ pub(crate) fn fill_playing(
                 steps: (0..displays.len())
                     .map(|lane| {
                         displays[lane]?;
-                        lights.get(&(tile, widget, lane)).copied().and_then(step_of)
+                        lights.get(&(id.0, widget, lane)).copied().and_then(step_of)
                     })
                     .collect(),
                 // One display for every lane of more than one marks the
                 // column as one.
                 column: displays.len() > 1 && displays.iter().all(|d| d.is_some() && *d == displays[0]),
             });
-            changed |= values.set_grid_playing(tile, widget, playing);
+            values.set_grid_playing(tile, widget, playing);
         }
     }
-    changed
 }

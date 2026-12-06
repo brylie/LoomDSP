@@ -1515,11 +1515,17 @@ impl App {
             .lights
             .iter()
             // A step grid's readings are its lanes' playing steps, which
-            // the overlay draws (`data_widgets::fill_playing`).
+            // the overlay draws (`data_widgets::fill_playing`). A light is
+            // keyed by its owner, so the owner's panel says what it is.
             .filter(|((module, widget, read), _)| {
-                *read == 0
-                    && *widget != lights::TEXTS
-                    && self.session.data_widgets.views().grid(*module, *widget).is_none()
+                let grid = self
+                    .session
+                    .controller
+                    .graph()
+                    .node(ModuleId(*module))
+                    .and_then(|node| node.descriptor.panel.widgets.get(*widget))
+                    .is_some_and(|w| w.data_slot().is_some());
+                *read == 0 && *widget != lights::TEXTS && !grid
             })
             .map(|(&(module, widget, _), &level)| ((module, widget), (level, 0.0, None)))
             .collect();
