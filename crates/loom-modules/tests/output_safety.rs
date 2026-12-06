@@ -37,17 +37,17 @@ fn constant(mode: OutputSafety, value: f32) -> EngineParts {
     parts
 }
 
-/// Noise at `gain` into Audio Out, and the Multiply that scales it.
+/// Noise at `gain` into Audio Out, and the Scale that sets its level.
 fn noise(mode: OutputSafety, gain: f32) -> (EngineParts, ModuleId) {
     let mut parts = engine(mode, SAMPLE_RATE);
     let c = &mut parts.controller;
     let noise = c.add_module("loom.osc.noise").unwrap();
-    let mul = c.add_module("loom.math.mul").unwrap();
-    c.connect_named(noise, "out", mul, "a").unwrap();
-    set_wide(c, mul, "gain", gain);
-    play(&mut parts, mul);
+    let scale = c.add_module("loom.level.scale").unwrap();
+    c.connect_named(noise, "out", scale, "in").unwrap();
+    set_wide(c, scale, "factor", gain);
+    play(&mut parts, scale);
     parts.controller.commit().unwrap();
-    (parts, mul)
+    (parts, scale)
 }
 
 /// Renders at every block size in [`BLOCKS`], checks they agree bit for
@@ -100,14 +100,14 @@ fn each_mode_adds_its_latency() {
             let c = &mut parts.controller;
             let phase = c.add_module("loom.phase.generator").unwrap();
             let trigger = c.add_module("loom.phase.trigger").unwrap();
-            let mul = c.add_module("loom.math.mul").unwrap();
+            let scale = c.add_module("loom.level.scale").unwrap();
             c.set_param_named(phase, "octave", -5.0).unwrap();
-            c.set_param_named(mul, "gain", 0.5).unwrap();
+            c.set_param_named(scale, "factor", 0.5).unwrap();
             c.connect_named(phase, "phase", trigger, "phase").unwrap();
-            c.connect_named(trigger, "trigger", mul, "a").unwrap();
-            let port = c.output_ref(mul, "out").unwrap();
+            c.connect_named(trigger, "trigger", scale, "in").unwrap();
+            let port = c.output_ref(scale, "out").unwrap();
             c.add_probe(port, ProbeKind::Scope).unwrap();
-            play(&mut parts, mul);
+            play(&mut parts, scale);
             parts.controller.commit().unwrap();
 
             let (left, _) = render(&mut parts, 24_000, 128, &[]);
@@ -376,15 +376,15 @@ fn a_runaway_loop_raises_the_clipped_warning() {
     for mode in MODES {
         let mut parts = engine(mode, SAMPLE_RATE);
         let c = &mut parts.controller;
-        let add = c.add_module("loom.math.add").unwrap();
-        let mul = c.add_module("loom.math.mul").unwrap();
+        let shift = c.add_module("loom.level.scale").unwrap();
+        let scale = c.add_module("loom.level.scale").unwrap();
         let out = c.add_module("loom.io.audio-out").unwrap();
-        c.set_param_named(add, "offset", 1.0).unwrap();
-        c.set_range(mul, 0, loom_core::ParamRange::new(-10.0, 10.0)).unwrap();
-        c.set_param_named(mul, "gain", 10.0).unwrap();
-        c.connect_named(add, "out", mul, "a").unwrap();
-        c.connect_named(mul, "out", add, "a").unwrap();
-        c.connect_named(mul, "out", out, "in").unwrap();
+        c.set_param_named(shift, "offset", 1.0).unwrap();
+        c.set_range(scale, 0, loom_core::ParamRange::new(-10.0, 10.0)).unwrap();
+        c.set_param_named(scale, "factor", 10.0).unwrap();
+        c.connect_named(shift, "out", scale, "in").unwrap();
+        c.connect_named(scale, "out", shift, "in").unwrap();
+        c.connect_named(scale, "out", out, "in").unwrap();
         c.commit().unwrap();
         render(&mut parts, FRAMES, 128, &[]);
         let stats = parts.controller.stats();

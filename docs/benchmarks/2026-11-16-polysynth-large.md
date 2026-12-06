@@ -12,6 +12,8 @@ The patch file has 96 modules and 119 cables. MIDI Note at 8 voices feeds a Voic
 
 So each block has **553 module runs**: 512 for the voice chain (64 modules times 8 voices), 18 for the stereo stages run once per side, and 23 for the modules that run once. The engine adds Audio Out and the output safety stage. `tests/polyphony.rs` counts this from the compile report, so the number cannot drift from the patch. The polysynth has 53 module runs per block, about a tenth of this.
 
+Since [ADR-0072](../adr/0072-math-modules-are-single-purpose.md) (2026-12-06), each fixed depth and offset in the patch is a Scale, and the vibrato depth is a Multiply then a Scale. So the patch has 97 modules, 120 cables, and 554 module runs per block, one more that runs once. It has not been measured again: the runs added are about 0.2% of the block's runs.
+
 The notes are MIDI 48, 52, 55, 59, 60, 64, 67, and 71, all sent on frame 0, so every voice plays. The benchmark plays 375 blocks (1 s) to warm up and checks that the output is not silent. Then it times 3,750 blocks (10 s) with one clock around the loop.
 
 ## Results

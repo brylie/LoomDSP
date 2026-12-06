@@ -244,3 +244,47 @@ fn every_patch_reference_has_its_patch() {
         );
     }
 }
+
+/// Every Scale in an example patch and in the app's library loads on the
+/// range its author meant: the saved one, offered and holding the value, or,
+/// with none saved, the default range, which holds the value. So no Scale
+/// that replaced a Multiply or an Add (ADR-0072) opens silently on a wider
+/// range (control-ranges.md, rule 7), and loading says nothing about one.
+#[test]
+fn every_example_scale_loads_on_its_intended_range() {
+    let library = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../loom-app/library/Synth voice.ron");
+    let scale = &loom_modules::level::SCALE;
+    let mut checked = 0;
+    for path in example_patches().into_iter().chain([library]) {
+        let patch = common::load_patch(&path);
+        let modules = patch
+            .modules
+            .iter()
+            .chain(patch.subpatches.values().flat_map(|definition| &definition.modules));
+        for module in modules.filter(|m| m.kind.starts_with("loom.level.scale@")) {
+            for spec in scale.params {
+                let value = module.params.get(spec.name).copied().unwrap_or(spec.default);
+                let at = format!("{} module {} {}", path.display(), module.id, spec.name);
+                let range = match module.ranges.get(spec.name) {
+                    Some(&(min, max)) => {
+                        let saved = loom_core::ParamRange::new(min, max);
+                        assert!(spec.options.ranges.contains(&saved), "{at}: {saved} is offered");
+                        saved
+                    }
+                    None => spec.default_range().expect("Scale's parameters offer ranges"),
+                };
+                assert!(range.contains(value), "{at}: {value} is inside {range}");
+                checked += 1;
+            }
+        }
+        let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
+        let notes = patch.load_into(&mut parts.controller).unwrap();
+        let ranges: Vec<String> = notes
+            .iter()
+            .map(ToString::to_string)
+            .filter(|note| note.contains("range"))
+            .collect();
+        assert!(ranges.is_empty(), "{}: {ranges:?}", path.display());
+    }
+    assert!(checked > 20, "the examples have Scales: {checked}");
+}

@@ -1,6 +1,6 @@
 // An 8-voice polysynth built from primitives (docs/design/polyphony.md,
 // "A keyboard into an 8-voice synth"). In the module browser the modules are
-// MIDI Note, Voice Spread, Phase, Saw, LFO, Multiply, SVF, Envelope,
+// MIDI Note, Voice Spread, Phase, Saw, LFO, Scale, SVF, Envelope,
 // Amplifier, Voice Merge, and Audio Out.
 //
 // MIDI Note gives each held key its own voice, up to 8, in Oldest mode: a
@@ -28,11 +28,11 @@
 //   +/-3.6 cents. Its knob is on the -0.01 to 0.01 range. The panel's Detune
 //   is on 0 to 0.003 and reads as a percent of that: 10%.
 // - The LFO sweeps the filter at 0.25 Hz, one slow wave every 4 seconds.
-//   Multiply sets the depth: gain 0.05 turns the LFO's -1 to 1 into
+//   Scale sets the depth: factor 0.05 turns the LFO's -1 to 1 into
 //   +/-0.5 octave on the SVF's cutoff input. The panel's LFO depth is on
 //   0 to 0.1, so it reads 50%.
 // - Those two ranges also limit the knobs on the tiles, and MIDI: Voice
-//   Spread's Amount stays on 0 to 0.003, and Multiply's Gain on 0 to 0.1.
+//   Spread's Amount stays on 0 to 0.003, and Scale's Factor on 0 to 0.1.
 //   Each knob's hover text says so.
 // - The SVF's cutoff is 1,200 Hz, so the sweep runs from about 850 to
 //   1,700 Hz. Resonance is 0.4.
@@ -79,7 +79,7 @@ Patch(
         PatchModule(id: 4, kind: "loom.osc.saw@1"),
         // The filter sweep: 0.25 Hz, +/-0.5 octave.
         PatchModule(id: 5, kind: "loom.mod.lfo@1", params: {"rate": 0.25}),
-        PatchModule(id: 6, kind: "loom.math.mul@1", params: {"gain": 0.05}, ranges: {"gain": (-0.1, 0.1)}),
+        PatchModule(id: 6, kind: "loom.level.scale@1", params: {"factor": 0.05}, ranges: {"factor": (-0.1, 0.1)}),
         PatchModule(id: 7, kind: "loom.filter.svf@1", params: {"cutoff": 1200.0, "resonance": 0.4}),
         PatchModule(
             id: 8,
@@ -99,7 +99,7 @@ Patch(
         PatchCable(from: (2, "out"), to: (3, "pitch")),
         PatchCable(from: (3, "phase"), to: (4, "phase")),
         PatchCable(from: (4, "out"), to: (7, "in")),
-        PatchCable(from: (5, "out"), to: (6, "a")),
+        PatchCable(from: (5, "out"), to: (6, "in")),
         PatchCable(from: (6, "out"), to: (7, "cutoff")),
         PatchCable(from: (7, "lowpass"), to: (9, "in")),
         PatchCable(from: (1, "gate"), to: (8, "gate")),
@@ -113,7 +113,7 @@ Patch(
         Exposed(name: "Cutoff", module: 7, param: "cutoff"),
         Exposed(name: "Resonance", module: 7, param: "resonance"),
         Exposed(name: "LFO rate", module: 5, param: "rate"),
-        Exposed(name: "LFO depth", module: 6, param: "gain", range: Some((0.0, 0.1))),
+        Exposed(name: "LFO depth", module: 6, param: "factor", range: Some((0.0, 0.1))),
         Exposed(name: "Release", module: 8, param: "release"),
     ],
     panel: Some(Panel(

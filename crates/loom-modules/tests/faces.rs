@@ -17,12 +17,12 @@ fn filter_with_a_ramp(filter: &str, cutoff: f32) -> (EngineParts, ModuleId) {
     let c = &mut parts.controller;
     let module = c.add_module(filter).unwrap();
     let ramp = c.add_module("loom.osc.saw").unwrap();
-    let scale = c.add_module("loom.math.mul").unwrap();
+    let scale = c.add_module("loom.level.scale").unwrap();
     let sine = c.add_module("loom.osc.sine").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(scale, "gain", 0.05).unwrap();
+    c.set_param_named(scale, "factor", 0.05).unwrap();
     c.set_param_named(module, "cutoff", cutoff).unwrap();
-    c.connect_named(ramp, "out", scale, "a").unwrap();
+    c.connect_named(ramp, "out", scale, "in").unwrap();
     c.connect_named(scale, "out", module, "cutoff").unwrap();
     c.connect_named(sine, "out", module, "in").unwrap();
     let output = c.graph().node(module).unwrap().descriptor.outputs[0].name;

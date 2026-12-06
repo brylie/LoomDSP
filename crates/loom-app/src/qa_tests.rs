@@ -42,13 +42,13 @@ fn example(name: &str) -> PathBuf {
         .join(name)
 }
 
-/// Full-scale noise times 4 into both outputs.
+/// Full-scale noise scaled by 4 into both outputs.
 const NOISE_GAIN_4: &str = r#"Patch(version: 1, metadata: Metadata(name: "Noise gain 4"), modules: [
     PatchModule(id: 1, kind: "loom.osc.noise@1"),
-    PatchModule(id: 2, kind: "loom.math.mul@1", params: {"gain": 4.0}),
+    PatchModule(id: 2, kind: "loom.level.scale@1", params: {"factor": 4.0}),
     PatchModule(id: 3, kind: "loom.io.audio-out@1"),
 ], cables: [
-    PatchCable(from: (1, "out"), to: (2, "a")),
+    PatchCable(from: (1, "out"), to: (2, "in")),
     PatchCable(from: (2, "out"), to: (3, "in")),
 ])"#;
 
@@ -1810,16 +1810,16 @@ fn stepped_audio_warnings_reach_the_stats_bar_and_expire() {
     }
 }
 
-/// A runaway feedback loop: Add's offset of 1 into Multiply by 4, whose
-/// output feeds Add back and plays. It grows until it holds at the largest
+/// A runaway feedback loop: a Scale that adds 1 into a Scale by 4, whose
+/// output feeds the first back and plays. It grows until it holds at the largest
 /// finite value (ADR-0037).
 const RUNAWAY_LOOP: &str = r#"Patch(version: 1, metadata: Metadata(name: "Runaway loop"), modules: [
-    PatchModule(id: 1, kind: "loom.math.add@1", params: {"offset": 1.0}),
-    PatchModule(id: 2, kind: "loom.math.mul@1", params: {"gain": 4.0}),
+    PatchModule(id: 1, kind: "loom.level.scale@1", params: {"offset": 1.0}),
+    PatchModule(id: 2, kind: "loom.level.scale@1", params: {"factor": 4.0}),
     PatchModule(id: 3, kind: "loom.io.audio-out@1"),
 ], cables: [
-    PatchCable(from: (1, "out"), to: (2, "a")),
-    PatchCable(from: (2, "out"), to: (1, "a")),
+    PatchCable(from: (1, "out"), to: (2, "in")),
+    PatchCable(from: (2, "out"), to: (1, "in")),
     PatchCable(from: (2, "out"), to: (3, "in")),
 ])"#;
 

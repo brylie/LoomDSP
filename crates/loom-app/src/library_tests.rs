@@ -13,7 +13,7 @@ use loom_test::TempDir;
 use loom_ui_core::{Modifiers, Point};
 use std::path::{Path, PathBuf};
 
-/// A library item: a pitch port into a sine through a multiply whose gain
+/// A library item: a pitch port into a sine through an Amplifier whose gain
 /// is exposed, out through a port.
 const VOICE_FILE: &str = r#"Patch(
     version: 1,
@@ -22,13 +22,13 @@ const VOICE_FILE: &str = r#"Patch(
         PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch"), position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "loom.phase.generator@1", position: Some((200.0, 0.0))),
         PatchModule(id: 3, kind: "loom.osc.sine@1", position: Some((400.0, 0.0))),
-        PatchModule(id: 4, kind: "loom.math.mul@1", params: {"gain": 0.5}, position: Some((600.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.level.amp@1", params: {"gain": 0.5}, position: Some((600.0, 0.0))),
         PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("out"), position: Some((800.0, 0.0))),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "pitch")),
         PatchCable(from: (2, "phase"), to: (3, "phase")),
-        PatchCable(from: (3, "out"), to: (4, "a")),
+        PatchCable(from: (3, "out"), to: (4, "in")),
         PatchCable(from: (4, "out"), to: (5, "in")),
     ],
     exposed: [Exposed(name: "gain", module: 4, param: "gain")],
@@ -130,8 +130,8 @@ fn library_with_midi_range() -> TempDir {
 /// Reads the engine's MIDI limit on the flattened parameter of this instance.
 fn midi_gain_range(app: &App, instance: u32) -> Option<(f32, f32)> {
     let inside = app.session.hierarchy.path_of(ModuleId(instance));
-    let multiply = app.session.hierarchy.id_at(&inside, 4).expect("the multiply");
-    let node = app.session.controller.graph().node(multiply).unwrap();
+    let amp = app.session.hierarchy.id_at(&inside, 4).expect("the Amplifier");
+    let node = app.session.controller.graph().node(amp).unwrap();
     let index = node.parameter_index("gain").unwrap();
     node.limit(index).map(|limit| (limit.min, limit.max))
 }
@@ -201,11 +201,11 @@ fn insert(ui: &mut Ui, name: &str, linked: bool) -> u32 {
     id
 }
 
-/// The live gain of the multiply inside the sub-patch tile `instance`.
+/// The live gain of the Amplifier inside the sub-patch tile `instance`.
 fn inner_gain(app: &App, instance: u32) -> f32 {
     let inside = app.session.hierarchy.path_of(ModuleId(instance));
-    let mul = app.session.hierarchy.id_at(&inside, 4).expect("the multiply");
-    let node = app.session.controller.graph().node(mul).unwrap();
+    let amp = app.session.hierarchy.id_at(&inside, 4).expect("the Amplifier");
+    let node = app.session.controller.graph().node(amp).unwrap();
     let gain = node.parameter_index("gain").unwrap();
     node.descriptor.saved_values(&node.params)[gain]
 }
@@ -318,9 +318,9 @@ fn a_library_item_is_inserted_as_a_copy() {
     assert_eq!(tile.widgets.len(), 1, "the exposed gain on the surface");
     assert_eq!(app.session.controller.graph().nodes().count(), 6);
     let inside = app.session.hierarchy.path_of(ModuleId(voice));
-    let mul = app.session.hierarchy.id_at(&inside, 4).unwrap();
+    let amp = app.session.hierarchy.id_at(&inside, 4).unwrap();
     assert_eq!(
-        app.session.positions.get(&mul.0),
+        app.session.positions.get(&amp.0),
         Some(&(600.0, 0.0)),
         "placed as the file"
     );
@@ -1296,7 +1296,7 @@ fn pasting_a_bad_panel_says_what_was_put_right() {
         version: 1,
         subpatches: {"amp": SubPatch(
             metadata: Metadata(name: "Amp"),
-            modules: [PatchModule(id: 1, kind: "loom.math.mul@1")],
+            modules: [PatchModule(id: 1, kind: "loom.level.amp@1")],
             exposed: [Exposed(name: "gain", module: 1, param: "gain")],
             panel: Some(Panel(size: (300, 4))),
         )},
@@ -1476,14 +1476,16 @@ fn a_range_that_unlinks_the_tile_moves_the_value() {
     };
     let before = now(&ui);
     assert!(before.0 && before.2 > 0.25, "{before:?}");
+    // The Amplifier's gain reads in decibels: -12 dB is about 0.25.
     let high = Field::Set {
         part: gain(),
-        text: "0.25".into(),
+        text: "-12".into(),
     };
     ui.send(Message::PanelEdit(crate::pane::edit::Message::Field(Row::High, high)));
     let (linked, range, value) = now(&ui);
     assert!(!linked);
-    assert_eq!((range.expect("a range").1, value), (0.25, 0.25));
+    assert_eq!(range.expect("a range").1, value, "the value moved to the new end");
+    assert!((value - 0.251).abs() < 1e-3, "{value}");
     ui.send(Message::Undo);
     assert_eq!(now(&ui), before);
     ui.send(Message::Redo);

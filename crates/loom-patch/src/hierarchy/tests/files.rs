@@ -232,7 +232,7 @@ fn the_midi_limit_follows_the_outermost_surface_range() {
     assert_eq!(limit(&controller), None, "no surface left");
 }
 
-/// A library item: a pitch port into a sine through a multiply whose gain
+/// A library item: a pitch port into a sine through an Amplifier whose gain
 /// is exposed, out through a port (sub-patches.md, Library).
 const VOICE_FILE: &str = r#"Patch(
     version: 1,
@@ -241,13 +241,13 @@ const VOICE_FILE: &str = r#"Patch(
         PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch"), position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "loom.phase.generator@1", position: Some((200.0, 0.0))),
         PatchModule(id: 3, kind: "loom.osc.sine@1", position: Some((400.0, 0.0))),
-        PatchModule(id: 4, kind: "loom.math.mul@1", params: {"gain": 0.5}, position: Some((600.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.level.amp@1", params: {"gain": 0.5}, position: Some((600.0, 0.0))),
         PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("out"), position: Some((800.0, 0.0))),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "pitch")),
         PatchCable(from: (2, "phase"), to: (3, "phase")),
-        PatchCable(from: (3, "out"), to: (4, "a")),
+        PatchCable(from: (3, "out"), to: (4, "in")),
         PatchCable(from: (4, "out"), to: (5, "in")),
     ],
     exposed: [Exposed(name: "gain", module: 4, param: "gain")],
@@ -284,7 +284,7 @@ fn inserting_a_file_as_a_copy_makes_a_tile_with_its_ports() {
     assert_eq!(
         inserted.modules.len(),
         3,
-        "the phase generator, the sine, and the multiply"
+        "the phase generator, the sine, and the Amplifier"
     );
     assert_eq!(hierarchy.tile_name(inserted.instance).as_deref(), Some("Voice"));
     assert_eq!(hierarchy.library_of(inserted.instance), None);
@@ -298,12 +298,12 @@ fn inserting_a_file_as_a_copy_makes_a_tile_with_its_ports() {
     }
     // Every inner tile, ports included, has the file's position.
     assert_eq!(inserted.layouts.len(), 5);
-    let mul = hierarchy.id_at(&inside, 4).unwrap();
-    let placed = inserted.layouts.iter().find(|(id, _)| *id == mul).unwrap();
+    let amp = hierarchy.id_at(&inside, 4).unwrap();
+    let placed = inserted.layouts.iter().find(|(id, _)| *id == amp).unwrap();
     assert_eq!(placed.1.position, Some((600.0, 0.0)));
     // The surface item reaches the inner gain.
     let target = hierarchy.exposed_target(inserted.instance, ItemIndex(0)).unwrap();
-    assert_eq!((target.module, target.param.as_str()), (mul, "gain"));
+    assert_eq!((target.module, target.param.as_str()), (amp, "gain"));
 
     // Cabled between the note and the output, the file loads back to it.
     let lid = inside.last();
@@ -476,7 +476,7 @@ fn the_top_level_exposed_list_round_trips_and_drops_gone_modules() {
     let (mut controller, mut hierarchy) = load(&file);
     let saved = written(&hierarchy, &controller, &file.metadata);
     assert_eq!(saved.exposed, file.exposed);
-    // The multiply collapses into a sub-patch with the sine: the entry
+    // The Amplifier collapses into a sub-patch with the sine: the entry
     // goes through the new tile's surface, and the module's flat id, which
     // it keeps inside, no longer names it at the top.
     let made = hierarchy
@@ -501,7 +501,7 @@ fn the_top_level_exposed_list_round_trips_and_drops_gone_modules() {
         (4, "gain")
     );
     load(&saved);
-    // Dissolved, the entry names the multiply again.
+    // Dissolved, the entry names the Amplifier again.
     hierarchy.dissolve(controller.graph(), made.instance).unwrap();
     hierarchy.sync(&mut controller).unwrap();
     let saved = written(&hierarchy, &controller, &file.metadata);

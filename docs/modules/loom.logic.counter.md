@@ -74,16 +74,16 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.clock.clock@1"),
         PatchModule(id: 2, kind: "loom.logic.counter@1", params: {"steps": 4, "first": 1}),
-        PatchModule(id: 3, kind: "loom.math.mul@1", params: {"gain": 0.2}),
+        PatchModule(id: 3, kind: "loom.level.scale@1", params: {"factor": 0.2}),
         PatchModule(id: 4, kind: "loom.osc.triangle@1"),
-        PatchModule(id: 5, kind: "loom.math.mul@1", params: {"gain": 0.3}),
+        PatchModule(id: 5, kind: "loom.level.amp@1", params: {"gain": 0.3}),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),
     ],
     cables: [
         PatchCable(from: (1, "trigger"), to: (2, "trigger")),
-        PatchCable(from: (2, "phase"), to: (3, "a")),
+        PatchCable(from: (2, "phase"), to: (3, "in")),
         PatchCable(from: (3, "out"), to: (4, "pitch")),
-        PatchCable(from: (4, "out"), to: (5, "a")),
+        PatchCable(from: (4, "out"), to: (5, "in")),
         PatchCable(from: (5, "out"), to: (6, "in")),
     ],
 )

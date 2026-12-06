@@ -405,7 +405,7 @@ fn a_whole_number_is_rounded_first() {
 /// that does, or the full one. One it holds keeps it, and so does no range.
 #[test]
 fn a_range_selects_a_control_range_that_holds_it() {
-    let exposed = r#"Exposed(name: "Gain", module: 1, param: "gain")"#;
+    let exposed = r#"Exposed(name: "Gain", module: 1, param: "factor")"#;
     for (ends, control) in [
         ((Some(-0.5), Some(0.5)), None),
         ((Some(0.5), Some(4.0)), Some((-5.0, 5.0))),
@@ -414,7 +414,7 @@ fn a_range_selects_a_control_range_that_holds_it() {
         ((None, None), None),
     ] {
         for mapped in [false, true] {
-            let (mut parts, mut hierarchy) = one("loom.math.mul", "\"gain\": 0.25", exposed);
+            let (mut parts, mut hierarchy) = one("loom.level.scale", "\"factor\": 0.25", exposed);
             let item = hierarchy.item_range(parts.controller.graph(), &root(), "Gain").unwrap();
             if mapped {
                 let control = MidiControl {
@@ -875,16 +875,16 @@ fn a_swap_clamps_a_carried_value_at_each_level_outer_first() {
     assert_eq!(opened, 800.0, "as opened");
 }
 
-/// A voice whose surface shows a Multiply's gain, and the Clamp's two ends.
+/// A voice whose surface shows a Scale's factor, and the Clamp's two ends.
 fn gain_patch(amount: &str, ranges: &str, params: &str) -> String {
     let text = r#"Patch(version: 1, metadata: Metadata(name: "Gain"), subpatches: {
         "voice": SubPatch(metadata: Metadata(name: "Voice"),
             modules: [
-                PatchModule(id: 1, kind: "loom.math.mul@1", RANGES),
+                PatchModule(id: 1, kind: "loom.level.scale@1", RANGES),
                 PatchModule(id: 2, kind: "loom.level.clamp@1"),
             ],
             exposed: [
-                Exposed(name: "Amount", module: 1, param: "gain", range: AMOUNT),
+                Exposed(name: "Amount", module: 1, param: "factor", range: AMOUNT),
                 Exposed(name: "Floor", module: 2, param: "low"),
             ]),
     }, modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), params: {PARAMS})])"#;
@@ -958,14 +958,14 @@ fn a_range_written_by_hand_opens_with_a_control_range_that_holds_it() {
         // Dropped with the value the instance gives, and kept without one.
         (
             "Some((0.0, 4.0))",
-            "ranges: {\"gain\": (-0.1, 0.1)}",
+            "ranges: {\"factor\": (-0.1, 0.1)}",
             "\"Amount\": 0.05",
             (-5.0, 5.0),
             (0.0, 4.0),
         ),
         (
             "Some((0.0, 4.0))",
-            "params: {\"gain\": 0.05}, ranges: {\"gain\": (-0.1, 0.1)}",
+            "params: {\"factor\": 0.05}, ranges: {\"factor\": (-0.1, 0.1)}",
             "",
             (-0.1, 0.1),
             (0.0, 0.1),
@@ -977,11 +977,11 @@ fn a_range_written_by_hand_opens_with_a_control_range_that_holds_it() {
         assert_eq!(control_and_sweep(&controller, &hierarchy, "Amount"), expected, "{case}");
     }
     let front = r#"Patch(version: 1, metadata: Metadata(name: "Gain"),
-        modules: [PatchModule(id: 1, kind: "loom.math.mul@1", params: {"gain": 0.25})],
-        exposed: [Exposed(name: "Amount", module: 1, param: "gain", range: Some((0.0, 4.0)))])"#;
+        modules: [PatchModule(id: 1, kind: "loom.level.scale@1", params: {"factor": 0.25})],
+        exposed: [Exposed(name: "Amount", module: 1, param: "factor", range: Some((0.0, 4.0)))])"#;
     let (controller, _) = load_text(front);
     let node = controller.graph().node(ModuleId(1)).unwrap();
-    let gain = node.parameter_index("gain").unwrap();
+    let gain = node.parameter_index("factor").unwrap();
     assert_eq!(node.range(gain), Some(ParamRange::new(-5.0, 5.0)));
     assert_eq!(node.params[gain], 0.25);
 }
@@ -1084,13 +1084,13 @@ fn a_range_widget_opens_with_the_control_range_that_was_chosen_last() {
     }
 }
 
-/// A stack of three around a Multiply's gain, or the Clamp's low end, and an
+/// A stack of three around a Scale's factor, or the Clamp's low end, and an
 /// outer stack of two around that where `nested`, with the front panel's
 /// range.
 fn stack_patch(nested: bool, range: &str) -> String {
     let inside = r#""voice": SubPatch(metadata: Metadata(name: "Voice"), mode: Stack, copies: 3,
-        modules: [PatchModule(id: 1, kind: "loom.math.mul@1")],
-        exposed: [Exposed(name: "Amount", module: 1, param: "gain")]),"#;
+        modules: [PatchModule(id: 1, kind: "loom.level.scale@1")],
+        exposed: [Exposed(name: "Amount", module: 1, param: "factor")]),"#;
     let outer = r#""choir": SubPatch(metadata: Metadata(name: "Choir"), mode: Stack, copies: 2,
         modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice"))],
         exposed: [Exposed(name: "Amount", module: 1, param: "Amount")]),"#;
@@ -1182,7 +1182,7 @@ fn the_copies_have_the_control_range_of_copy_0() {
 /// is kept stays.
 #[test]
 fn a_saved_control_range_that_is_not_kept_opens_with_one_that_holds_the_range() {
-    let gain = |ranges: &str| format!("params: {{\"gain\": 0.25}}, ranges: {{\"gain\": {ranges}}}");
+    let gain = |ranges: &str| format!("params: {{\"factor\": 0.25}}, ranges: {{\"factor\": {ranges}}}");
     for (ranges, control, said) in [
         ("(-3.0, 3.0)", (-5.0, 5.0), Some("loads with -5 to 5")),
         ("(-0.1, 0.1)", (-5.0, 5.0), Some("loads with -5 to 5")),

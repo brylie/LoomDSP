@@ -43,13 +43,13 @@ Patch(
     metadata: Metadata(name: "Feedback Loop"),
     modules: [
         PatchModule(id: 1, kind: "loom.osc.sine@1"),
-        PatchModule(id: 2, kind: "loom.math.mul@1", params: {"gain": 0.15}),
+        PatchModule(id: 2, kind: "loom.level.scale@1", params: {"factor": 0.15}),
         PatchModule(id: 3, kind: "loom.time.delay1@1"),
         PatchModule(id: 4, kind: "loom.math.add@1"),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),
     ],
     cables: [
-        PatchCable(from: (1, "out"), to: (2, "a")),
+        PatchCable(from: (1, "out"), to: (2, "in")),
         PatchCable(from: (2, "out"), to: (3, "in")),
         PatchCable(from: (3, "out"), to: (4, "b")),
         PatchCable(from: (4, "out"), to: (1, "pitch")),

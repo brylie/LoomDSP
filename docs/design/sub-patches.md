@@ -140,7 +140,7 @@ A single sub-patch named `Synth voice`, mono, one note. Feed it a polyphonic bun
 |---|---|---|---|
 | Osc 1 | Sound source slot | Saw | Pitch sum into `pitch`; out to Mixer in 1 |
 | Osc 2 | Sound source slot | Pulse, width 0.5, octave −1 | Pitch sum into `pitch`; out to Mixer in 2 |
-| Fine tune span | `loom.math.constant` | 1/120 (one semitone) | out to Fine tune `in` |
+| Fine tune span | `loom.pitch.constant` | 1 st (1/120 in pitch units) | out to Fine tune `in` |
 | Fine tune | `loom.level.scale` | factor 0 | out to Pitch sum `b` |
 | Pitch sum | `loom.math.add` | | Patch input `pitch` into `a` |
 | Mixer | `loom.mix.mixer` | levels set so one note peaks near −6 dBFS | out to Filter in |

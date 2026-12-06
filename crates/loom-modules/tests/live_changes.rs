@@ -6,7 +6,7 @@ use crate::common;
 
 use common::{busy_each, changed, dsp_modules};
 use loom_core::{ModuleDescriptor, TimeSignature, TransportSettings};
-use loom_modules::{clock, lfo, math, transport};
+use loom_modules::{clock, level, lfo, transport};
 use loom_test::{DEFAULT_SAMPLE_RATE, Harness, Signal};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -103,15 +103,14 @@ fn every_transport_change_lands_on_its_frame_with_busy_inputs() {
 }
 
 /// A smoothed parameter glides from the frame of the change, not before, and the
-/// glide is bit-identical at every block size. Multiply's gain is smoothed by the
+/// glide is bit-identical at every block size. Scale's factor is smoothed by the
 /// module, so its output shows the glide.
 #[test]
 fn a_smoothed_parameter_glides_from_its_frame() {
-    let render = Harness::new(&math::MUL)
+    let render = Harness::new(&level::SCALE)
         .frames(FRAMES)
-        .input("a", Signal::constant(1.0))
-        .input("b", Signal::constant(1.0))
-        .param_at(change_at(), "gain", 2.0)
+        .input("in", Signal::constant(1.0))
+        .param_at(change_at(), "factor", 2.0)
         .check_block_sizes();
     let out = render.output("out");
     assert_eq!(out[CHANGE - 1], 1.0, "no change before the frame");

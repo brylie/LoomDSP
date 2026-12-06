@@ -38,8 +38,8 @@ HEADER = """\
 // - Row 1: MIDI Note (1) and Voice Assigner (2), both at 8 voices, and an
 //   Add that puts the shared vibrato on each voice's pitch.
 // - Rows 2 to 5: the four layers, saw, pulse, triangle, and sine. Each has
-//   its own detune (Voice Spread), phase, oscillator, a slow LFO with a slew
-//   and a depth, a filter with its own envelope, and an amplitude envelope
+//   its own detune (Voice Spread), phase, oscillator, a slow LFO on a Scale
+//   that sets its pitch, with a slew and a Scale for its depth, a filter with its own envelope, and an amplitude envelope
 //   and Amplifier.
 // - Row 6: the voice's tail: a mixer of the four layers, the noise layer
 //   added in, a drive and clip stage, a final ladder filter, and an output
@@ -49,8 +49,9 @@ HEADER = """\
 //   joined into stereo, six all-pass stages for diffusion, EQ, dynamics,
 //   a wet and dry mix, the master Amplifier, and Audio Out.
 // - Row 9: shared modulation: two slow LFOs that move the echo times, the
-//   Brightness and Drive macros, a vibrato LFO with its depth macro, and the
-//   patch Transport.
+//   Brightness and Drive macros, a vibrato LFO times its depth macro, then
+//   a Scale to vibrato's range, and the patch Transport. Each fixed depth
+//   or offset is a Scale (ADR-0072).
 // Every module from the Voice Assigner to Voice Merge runs once per voice.
 // Hover over an output in a layer to see "8 voices".
 //
@@ -190,13 +191,13 @@ def build():
                        {"amount": (-0.01, 0.01)}, comment=f"Layer {index + 1}: {layer['osc'].split('.')[-1]}.")
         phase = p.add(row, 1, "loom.phase.generator", {"octave": layer["octave"]})
         osc = p.add(row, 2, layer["osc"], layer.get("osc_params"))
-        lfo_pitch = p.add(row, 3, "loom.math.add", {"offset": layer["lfo"]}, {"offset": (-1.0, 1.0)})
+        lfo_pitch = p.add(row, 3, "loom.level.scale", {"offset": layer["lfo"]}, {"offset": (-1.0, 1.0)})
         lfo_phase = p.add(row, 4, "loom.phase.generator")
         lfo = p.add(row, 5, "loom.mod.lfo")
         slew = p.add(row, 6, "loom.level.slew", {"rise": 0.1, "fall": 0.1})
-        lfo_depth = p.add(row, 7, "loom.math.mul", {"gain": 0.03})
+        lfo_depth = p.add(row, 7, "loom.level.scale", {"factor": 0.03}, {"factor": (-0.1, 0.1)})
         filter_env = p.add(row, 8, "loom.env.envelope", layer["filter_env"])
-        env_depth = p.add(row, 9, "loom.math.mul", {"gain": 0.2})
+        env_depth = p.add(row, 9, "loom.level.scale", {"factor": 0.2})
         cutoff = p.add(row, 10, "loom.math.add")
         filt = p.add(row, 11, layer["filter"], layer["filter_params"])
         amp_env = p.add(row, 12, "loom.env.envelope", layer["amp_env"])
@@ -204,13 +205,13 @@ def build():
         p.cable(vibrato_pitch, "out", spread, "in")
         p.cable(spread, "out", phase, "pitch")
         p.cable(phase, "phase", osc, "phase")
-        p.cable(assign, "pitch", lfo_pitch, "a")
+        p.cable(assign, "pitch", lfo_pitch, "in")
         p.cable(lfo_pitch, "out", lfo_phase, "pitch")
         p.cable(lfo_phase, "phase", lfo, "phase")
         p.cable(lfo, "out", slew, "in")
-        p.cable(slew, "out", lfo_depth, "a")
+        p.cable(slew, "out", lfo_depth, "in")
         p.cable(assign, "gate", filter_env, "gate")
-        p.cable(filter_env, "out", env_depth, "a")
+        p.cable(filter_env, "out", env_depth, "in")
         p.cable(lfo_depth, "out", cutoff, "a")
         p.cable(env_depth, "out", cutoff, "b")
         p.cable(osc, "out", filt, "in")
@@ -283,24 +284,26 @@ def build():
 
     mod = 8
     drift_left = p.add(mod, 0, "loom.mod.lfo", {"rate": 0.13}, comment="Shared modulation.")
-    drift_left_depth = p.add(mod, 1, "loom.math.mul", {"gain": 0.002})
+    drift_left_depth = p.add(mod, 1, "loom.level.scale", {"factor": 0.002}, {"factor": (-0.01, 0.01)})
     drift_right = p.add(mod, 2, "loom.mod.lfo", {"rate": 0.17})
-    drift_right_depth = p.add(mod, 3, "loom.math.mul", {"gain": 0.002})
+    drift_right_depth = p.add(mod, 3, "loom.level.scale", {"factor": 0.002}, {"factor": (-0.01, 0.01)})
     brightness = p.add(mod, 4, "loom.ui.macro", {"value": 0.5}, comment="Brightness.")
-    brightness_depth = p.add(mod, 5, "loom.math.mul", {"gain": 0.1})
+    brightness_depth = p.add(mod, 5, "loom.level.scale", {"factor": 0.1})
     drive_macro = p.add(mod, 6, "loom.ui.macro", {"value": 0.8}, comment="Drive.")
     vibrato = p.add(mod, 7, "loom.mod.lfo", {"rate": 5.0}, comment="Vibrato: 5 Hz, its depth set by the macro.")
     vibrato_macro = p.add(mod, 8, "loom.ui.macro", {"value": 0.3})
-    vibrato_depth = p.add(mod, 9, "loom.math.mul", {"gain": 0.002})
-    p.add(mod, 10, "loom.clock.transport", comment="The patch transport: 120 BPM, 4/4, running.")
-    p.cable(vibrato, "out", vibrato_depth, "a")
-    p.cable(vibrato_macro, "out", vibrato_depth, "b")
+    vibrato_amount = p.add(mod, 9, "loom.math.mul")
+    vibrato_depth = p.add(mod, 10, "loom.level.scale", {"factor": 0.002}, {"factor": (-0.01, 0.01)})
+    p.add(mod, 11, "loom.clock.transport", comment="The patch transport: 120 BPM, 4/4, running.")
+    p.cable(vibrato, "out", vibrato_amount, "a")
+    p.cable(vibrato_macro, "out", vibrato_amount, "b")
+    p.cable(vibrato_amount, "out", vibrato_depth, "in")
     p.cable(vibrato_depth, "out", vibrato_pitch, "b")
-    p.cable(drift_left, "out", drift_left_depth, "a")
+    p.cable(drift_left, "out", drift_left_depth, "in")
     p.cable(drift_left_depth, "out", echo_left, "time")
-    p.cable(drift_right, "out", drift_right_depth, "a")
+    p.cable(drift_right, "out", drift_right_depth, "in")
     p.cable(drift_right_depth, "out", echo_right, "time")
-    p.cable(brightness, "out", brightness_depth, "a")
+    p.cable(brightness, "out", brightness_depth, "in")
     p.cable(brightness_depth, "out", final_filter, "cutoff")
     p.cable(drive_macro, "out", drive, "b")
     return p

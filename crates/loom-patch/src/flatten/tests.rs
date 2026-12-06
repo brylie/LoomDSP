@@ -55,13 +55,13 @@ const VOICE: &str = r#"Patch(
                 PatchModule(id: 3, kind: "loom.osc.sine@1"),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
                 PatchModule(id: 5, kind: "loom.filter.svf@1", params: {"cutoff": 1000.0}),
-                PatchModule(id: 6, kind: "loom.math.mul@1", ranges: {"gain": (0.0, 1.0)}),
+                PatchModule(id: 6, kind: "loom.level.amp@1"),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "pitch")),
                 PatchCable(from: (2, "phase"), to: (3, "phase")),
                 PatchCable(from: (3, "out"), to: (5, "in")),
-                PatchCable(from: (5, "lowpass"), to: (6, "a")),
+                PatchCable(from: (5, "lowpass"), to: (6, "in")),
                 PatchCable(from: (6, "out"), to: (4, "in")),
             ],
             exposed: [
@@ -72,7 +72,7 @@ const VOICE: &str = r#"Patch(
     },
     modules: [
         PatchModule(id: 1, kind: "loom.midi.note@1"),
-        PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), params: {"cutoff": 5000.0, "gain": 4.0}),
+        PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), params: {"cutoff": 5000.0, "gain": 1.5}),
         PatchModule(id: 9, kind: "loom.io.audio-out@1"),
         PatchModule(id: 10, kind: "loom.clock.transport@1"),
         PatchModule(id: 11, kind: "loom.mod.lfo@1"),
@@ -105,9 +105,9 @@ fn ports_become_cables_through() {
         .map(|c| ((c.from.0, c.from.1.as_str()), (c.to.0, c.to.1.as_str())))
         .collect();
     assert!(cables.contains(&((1, "pitch"), (phase, "pitch"))), "{cables:?}");
-    let mul = id(&ids, &[7, 6]);
-    assert!(cables.contains(&((svf, "lowpass"), (mul, "a"))), "{cables:?}");
-    assert!(cables.contains(&((mul, "out"), (9, "in"))), "{cables:?}");
+    let amp = id(&ids, &[7, 6]);
+    assert!(cables.contains(&((svf, "lowpass"), (amp, "in"))), "{cables:?}");
+    assert!(cables.contains(&((amp, "out"), (9, "in"))), "{cables:?}");
     assert!(cables.contains(&((phase, "phase"), (sine, "phase"))), "{cables:?}");
     assert_eq!(flat.cables.len(), 5);
     assert_eq!(flat.transport, Some(ModuleId(10)));
@@ -124,14 +124,9 @@ fn exposed_values_assignments_and_mappings_reach_inside() {
     let svf = module(&flat, &[7, 5]);
     let cutoff = svf.module.descriptor.param_index("cutoff").unwrap();
     assert_eq!(svf.module.params[cutoff], 2000.0);
-    // The saved range (0, 1) does not hold the exposed value 4, and is
-    // dropped rather than reported: the loader picks the smallest range
-    // that holds the value (control-ranges.md, rule 7).
-    let mul = module(&flat, &[7, 6]);
-    let gain = mul.module.descriptor.param_index("gain").unwrap();
-    assert_eq!(mul.module.params[gain], 4.0);
-    let range = mul.module.ranges[gain].expect("gain offers ranges");
-    assert!(range.min <= 4.0 && 4.0 <= range.max, "{range:?}");
+    let amp = module(&flat, &[7, 6]);
+    let gain = amp.module.descriptor.param_index("gain").unwrap();
+    assert_eq!(amp.module.params[gain], 1.5);
     assert!(flat.warnings.is_empty(), "{:?}", flat.warnings);
     assert_eq!(flat.modulation.len(), 1);
     assert_eq!(flat.modulation[0].source, (11, "out".to_string()));
@@ -614,11 +609,11 @@ fn every_mistake_is_refused_by_name() {
             r#"in sub-patch "Def": exposed item `x`: module 2 has no parameter `cutoff`"#,
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.math.mul@1")], exposed: [Exposed(name: "x", module: 2, param: "gain"), Exposed(name: "x", module: 2, param: "gain")]"#, ""),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.level.scale@1")], exposed: [Exposed(name: "x", module: 2, param: "factor"), Exposed(name: "x", module: 2, param: "factor")]"#, ""),
             r#"in sub-patch "Def": exposed item `x`: it is exposed twice"#,
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.math.mul@1")], exposed: [Exposed(name: "x", module: 2, param: "gain", range: Some((1.0, 0.0)))]"#, ""),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.level.scale@1")], exposed: [Exposed(name: "x", module: 2, param: "factor", range: Some((1.0, 0.0)))]"#, ""),
             r#"in sub-patch "Def": exposed item `x`: its range (1, 0) is not a finite span"#,
         ),
         (
@@ -640,7 +635,7 @@ fn every_mistake_is_refused_by_name() {
             r#"in sub-patch "Def": module 2 is the Scale and Tuning module, and a sub-patch cannot hold one"#,
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.struct.input@1"), PatchModule(id: 3, kind: "loom.math.mul@1")], modulation: [PatchModulation(source: (2, "out"), target: (3, "gain"), depth: 0.5)]"#, ""),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.struct.input@1"), PatchModule(id: 3, kind: "loom.level.scale@1")], modulation: [PatchModulation(source: (2, "out"), target: (3, "factor"), depth: 0.5)]"#, ""),
             r#"in sub-patch "Def": module 2 is a Patch input, and an assignment cannot start at a port"#,
         ),
         (
@@ -674,7 +669,7 @@ fn every_mistake_is_refused_by_name() {
             r#"in sub-patch "Def": module #3 has no input port `inn`"#,
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.math.mul@1")], midi: [PatchMidiMapping(target: (2, "gain"), channel: 0, controller: 1)]"#, r#", PatchModule(id: 2, kind: "loom.math.mul@1")], midi: [PatchMidiMapping(target: (2, "gain"), channel: 0, controller: 1)"#),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.level.scale@1")], midi: [PatchMidiMapping(target: (2, "factor"), channel: 0, controller: 1)]"#, r#", PatchModule(id: 2, kind: "loom.level.scale@1")], midi: [PatchMidiMapping(target: (2, "factor"), channel: 0, controller: 1)"#),
             "two MIDI mappings use controller 1 on channel 0",
         ),
     ];

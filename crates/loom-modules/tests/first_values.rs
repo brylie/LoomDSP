@@ -88,12 +88,12 @@ fn added_while_playing(kind: &str, param: &str, value: f32, port: &str, output: 
     samples
 }
 
-/// Multiply with gain 3 plays 3 times its input from its first frame, not a
-/// glide up from its built-in gain of 1.
+/// Scale with factor 3 plays 3 times its input from its first frame, not a
+/// glide up from its built-in factor of 1.
 #[test]
-fn a_new_multiply_starts_at_its_gain() {
+fn a_new_scale_starts_at_its_factor() {
     for block in BLOCKS {
-        let out = added_while_playing("loom.math.mul", "gain", 3.0, "a", "out", block);
+        let out = added_while_playing("loom.level.scale", "factor", 3.0, "in", "out", block);
         assert!(out.iter().all(|&x| x == 1.5), "block {block}: {:?}", &out[..8]);
     }
 }
