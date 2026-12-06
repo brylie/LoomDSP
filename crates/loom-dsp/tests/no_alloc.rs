@@ -384,6 +384,31 @@ fn reverb_parts_never_allocate() {
     });
 }
 
+/// A spring at a moving round trip and decay, with modulation: its ticks, a
+/// copy, and a reset.
+#[test]
+fn the_spring_never_allocates() {
+    use loom_dsp::reverb::spring::{Spring, SpringSettings};
+    let rate = f64::from(RATE);
+    let mut spring = Spring::new(rate, [[5000, 3600]; 2], [[1, 2], [3, 4]]);
+    let other = Spring::new(rate, [[5000, 3600]; 2], [[1, 2], [3, 4]]);
+    assert_no_alloc(|| {
+        for i in 0..FRAMES {
+            let scale = 0.25 + 0.75 * (i as f64 / FRAMES as f64);
+            let settings = SpringSettings {
+                round_trips: [[4000.0 * scale, 2840.0 * scale]; 2],
+                gains: [[0.5 + 0.4 * scale as f32; 2]; 2],
+                damping: loom_dsp::filter::svf::Coefficients::new(2000.0 + 6000.0 * scale as f32, 1.414, RATE),
+                depth: 24.0,
+            };
+            let x = falling_peaks(i);
+            spring.tick([x, -x], &settings);
+        }
+        assert!(spring.copy_from(&other));
+        spring.reset();
+    });
+}
+
 /// An echo's loop parts: the heads in both moves with a changing number of
 /// taps, the wobble, the reversed heads with a changing window, the soft
 /// limit, and the antialiased tanh.

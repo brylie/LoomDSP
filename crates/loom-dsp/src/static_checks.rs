@@ -42,6 +42,9 @@ const _: () = {
     is_send::<random::Rng>();
     is_send::<resample::Resampler>();
     is_send::<reverb::Diffuser>();
+    is_send::<reverb::spring::Cascade>();
+    is_send::<reverb::spring::Loop>();
+    is_send::<reverb::spring::Spring>();
     is_send::<reverb::Fdn>();
     is_send::<reverb::PrimeTable>();
     is_send::<shaper::Waveshaper>();
