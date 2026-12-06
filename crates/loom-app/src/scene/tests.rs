@@ -1412,6 +1412,25 @@ fn the_inspector_marks_a_hidden_parameter() {
     assert_eq!(note("Attack"), None);
 }
 
+/// The Shaper's inspector keeps Harmonic, hidden in every curve but
+/// Harmonic, and names the curve that does not use it (shapers.md,
+/// Parameters).
+#[test]
+fn the_shaper_s_inspector_says_why_harmonic_is_hidden() {
+    let mut app = crate::tests::app();
+    let shaper = app.session.controller.add_module("loom.distort.shaper").unwrap();
+    app.session.controller.set_param_named(shaper, "curve", 3.0).unwrap();
+    let _ = app.send(crate::Message::Inspector(crate::inspector::Message::SelectModule(
+        shaper.0,
+    )));
+    let crate::inspector::Inspector::Module(rows) = app.inspector_model() else {
+        panic!("the Shaper's rows");
+    };
+    let note = |label: &str| rows.params.iter().find(|p| p.label == label).unwrap().unused.clone();
+    assert_eq!(note("Harmonic").as_deref(), Some("Not used in Fold"));
+    assert_eq!(note("Drive"), None);
+}
+
 /// `examples/dev/all-modules.ron` holds every built-in module once, and
 /// lays out with no tile over another, so panel changes can be checked
 /// side by side (panels.md, Panel layout).
@@ -1491,6 +1510,39 @@ fn the_level_meter_closes_up_its_history() {
     assert_eq!((both.width, both.height), (12, 6));
     assert!(!both.widgets[1].hidden);
     assert_eq!(both.widgets[1].x, 3);
+}
+
+/// The Shaper's second row of knobs closes up and centres in every curve
+/// but Harmonic, and the tile keeps its size (shapers.md, Shaper panel).
+#[test]
+fn the_shaper_closes_up_without_harmonic() {
+    let d = &loom_modules::distort::shaper::SHAPER;
+    let place = |panel: &PanelView, name: &str| {
+        let i = d
+            .panel
+            .widgets
+            .iter()
+            .position(|w| w.bind() == name && w.is_control())
+            .unwrap();
+        let w = &panel.widgets[i];
+        (w.hidden, w.x, w.y)
+    };
+    let mut values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
+    let curve = d.param_index("curve").unwrap();
+    for c in 0..6 {
+        values[curve] = c as f32;
+        let panel = panel_for(d, &values);
+        assert_eq!((panel.width, panel.height), (11, 14));
+        assert!(place(&panel, "harmonic").0, "curve {c}");
+        assert_eq!(place(&panel, "mix"), (false, 2, 11), "curve {c}");
+        assert_eq!(place(&panel, "output"), (false, 6, 11), "curve {c}");
+    }
+    values[curve] = 6.0;
+    let panel = panel_for(d, &values);
+    assert_eq!((panel.width, panel.height), (11, 14));
+    assert_eq!(place(&panel, "harmonic"), (false, 0, 11));
+    assert_eq!(place(&panel, "mix"), (false, 4, 11));
+    assert_eq!(place(&panel, "output"), (false, 8, 11));
 }
 
 /// A new meter gets the size of its default view, not of the whole panel.

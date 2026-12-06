@@ -1,7 +1,8 @@
 //! The Shaper (MT-SHAPE-01): bends a signal through a curve to add
 //! harmonics. Spec: `docs/design/shapers.md`, Shaper. The curves, the
 //! antiderivative method, and the match table are in [`loom_dsp::shaper`];
-//! Tone is [`loom_dsp::filter::tone`].
+//! Tone is [`loom_dsp::filter::tone`]. Explainer:
+//! `docs/learn/distortion-and-aliasing.md`.
 
 use crate::fx::TONE_WORDS;
 use loom_core::safety::DC_CUTOFF_HZ;

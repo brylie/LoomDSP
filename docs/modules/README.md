@@ -28,6 +28,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [One-Pole](loom.filter.onepole.md) | `loom.filter.onepole` | A gentle 6 dB per octave filter with low-pass and high-pass outputs; low cutoffs smooth control signals. The cutoff input adds pitch: each +0.1 raises the cutoff one octave. |
 | [Reverb](loom.fx.reverb.md) | `loom.fx.reverb` | Places a sound in a space: a small room, a large hall, a bright, dense plate, or a slowly drifting cloud. |
 | [SVF](loom.filter.svf.md) | `loom.filter.svf` | A resonant filter with low-pass, band-pass, high-pass, and notch outputs. The cutoff input adds pitch: each +0.1 raises the cutoff one octave. |
+| [Shaper](loom.distort.shaper.md) | `loom.distort.shaper` | Bends a signal through a curve to add harmonics. |
 
 ## Modulation
 
