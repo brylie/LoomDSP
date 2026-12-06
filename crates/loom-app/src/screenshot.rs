@@ -320,6 +320,7 @@ fn shown(
             (None, None) => None,
         },
         hover_text: options.hover_text,
+        open: false,
     };
     let shown = Shown {
         still,

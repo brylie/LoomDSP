@@ -15,7 +15,7 @@ pub(crate) const SHOW: &str = "Show";
 
 /// What the picker's hover text says it does.
 pub(crate) const SHOW_HOW: &str =
-    "Which part of each step the grid shows and edits: its value, chance, repeat, or accent.";
+    "Changes what each cell shows and edits: its value, chance, repeat, or accent. Value is the normal view.";
 
 /// The canvas view of an attribute picker: a select list of the
 /// attributes, an app list that a double-click resets to Value.

@@ -3011,6 +3011,41 @@ fn escape() -> Event {
     })
 }
 
+/// A still image with `open` on a focused select list starts with its
+/// list open at the current choice, and on another control opens nothing
+/// (`loom-app --module-sheet`).
+#[test]
+fn a_still_opens_a_focused_select_list() {
+    let mut view = module(1, 0.0);
+    view.panel = PanelView {
+        width: 12,
+        height: 2,
+        widgets: vec![
+            widget(
+                WidgetViewKind::Select {
+                    app: None,
+                    options: vec!["ADSR".into(), "AD".into()],
+                },
+                0,
+            ),
+            widget(WidgetViewKind::Toggle, 6),
+        ],
+        ..PanelView::default()
+    };
+    let scene = Scene::new(vec![view], Vec::new());
+    let none = BTreeSet::new();
+    let still = |widget| Still {
+        focus: Some((1, widget)),
+        open: true,
+        ..Still::default()
+    };
+    let canvas = CanvasModel::new(&scene, &none);
+    let state = canvas.still_state(still(0), Instant::now());
+    assert_eq!(state.focus.popup().map(|popup| popup.highlight), Some(0));
+    let state = canvas.still_state(still(1), Instant::now());
+    assert!(state.focus.popup().is_none(), "a toggle has no list");
+}
+
 /// A still image starts with the pointer, pin, drag, and hover text it
 /// asks for, all in the first frame (`loom-app --screenshot`).
 #[test]

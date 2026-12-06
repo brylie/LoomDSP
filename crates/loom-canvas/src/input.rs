@@ -297,7 +297,8 @@ pub enum Opening {
 }
 
 /// How a still image of the canvas starts: its camera, the control with
-/// keyboard focus, the pointer, the pinned badge, and a drag in progress.
+/// keyboard focus and its open list, the pointer, the pinned badge, and a
+/// drag in progress.
 /// See [`CanvasModel::still`].
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Still {
@@ -325,6 +326,8 @@ pub struct Still {
     /// Show hover text at once, as if the pointer or the keyboard focus had
     /// rested for the hover delay. A drag shows none.
     pub hover_text: bool,
+    /// With the focus on a select list, its list open, as after Enter.
+    pub open: bool,
 }
 
 /// A drag that a still image shows in progress. See [`Still::drag`].

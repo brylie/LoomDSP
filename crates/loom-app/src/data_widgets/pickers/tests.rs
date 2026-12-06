@@ -22,7 +22,9 @@ fn index(pick: impl Fn(&loom_core::Widget) -> bool) -> usize {
 }
 
 /// The picker offers the four attributes in order, and a double-click
-/// resets it to Value. Its caption is "Show".
+/// resets it to Value. Its caption is "Show", and its hover text says the
+/// choice changes what each cell shows and edits, and that Value is the
+/// normal view.
 #[test]
 fn the_picker_is_an_app_list_of_the_attributes() {
     let WidgetViewKind::Select { options, app } = picker_view() else {
@@ -33,6 +35,8 @@ fn the_picker_is_an_app_list_of_the_attributes() {
     let (caption, hover) = picker_words();
     assert_eq!(caption, SHOW);
     assert_eq!(hover.description, SHOW_HOW);
+    assert!(SHOW_HOW.contains("what each cell shows and edits"), "{SHOW_HOW}");
+    assert!(SHOW_HOW.contains("Value is the normal view"), "{SHOW_HOW}");
 }
 
 /// Each grid keeps a choice of its own, Value until picked, and a pick of

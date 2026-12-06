@@ -29,6 +29,12 @@ impl CanvasModel<'_> {
                 step,
                 grab: false,
             }));
+        if still.open
+            && let Some((module, widget)) = still.focus
+            && matches!(self.widget_kind(module, widget), Some(WidgetViewKind::Select { .. }))
+        {
+            self.open_select(&mut state, module, widget);
+        }
         if let Some(world) = still.pointer {
             state.cursor = Some(world);
             state.hover = Some(self.hit(&state, world));
