@@ -416,9 +416,14 @@ pub(crate) fn stream_channel(ctx: &ProcessContext<'_>) -> usize {
 /// `seed` with a stream index from [`stream_channel`] mixed in, so the
 /// sides of a stereo pair and the voices of a bundle draw different
 /// numbers. Noise and the Bit Reducer share it.
+///
+/// The voice goes in with XOR above bit 16, so any seed gives a distinct
+/// word for every voice, and for a seed below 2^17, such as Noise's, it is
+/// the same as an OR. A right side then XORs a constant whose low bits are
+/// set, so it never meets a left side.
 #[inline]
 pub(crate) fn channel_seed(seed: u32, channel: usize) -> u32 {
-    let word = seed | ((channel / 2) as u32) << 17;
+    let word = seed ^ ((channel / 2) as u32) << 17;
     if channel.is_multiple_of(2) {
         word
     } else {

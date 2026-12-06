@@ -64,15 +64,16 @@ fn jitter_moves_each_hold_and_keeps_the_mean_rate() {
 }
 
 /// At or above the sample rate, every frame is taken (rule 18): the step is
-/// held at 1, so the phase never climbs.
+/// held at 1, so the phase never climbs. Jitter changes nothing there,
+/// though at full jitter a step of 1 times `k` would fall below 1.
 #[test]
 fn a_rate_at_or_above_the_sample_rate_takes_every_frame() {
-    for rate in [48_000.0, 96_000.0] {
-        let mut hold = Hold::new(1);
-        assert!(
-            (0..1_000).all(|_| hold.tick(Hold::step(rate, 48_000.0), 0.0)),
-            "{rate} Hz"
-        );
+    for rate in [48_000.0, 60_000.0, 96_000.0] {
+        for jitter in [0.0, 1.0] {
+            let mut hold = Hold::new(1);
+            let every = (0..1_000).all(|_| hold.tick(Hold::step(rate, 48_000.0), jitter));
+            assert!(every, "{rate} Hz, jitter {jitter}");
+        }
     }
 }
 
@@ -174,4 +175,40 @@ fn dither_restarts_from_its_seed() {
     let mut other = Dither::new(3);
     other.restart(2);
     assert_eq!((0..64).map(|_| other.draw(q)).collect::<Vec<_>>(), first);
+}
+
+/// Dither does what it is for: a constant input of `0.3 q`, which rounds to
+/// 0 without it, averages close to `0.3 q` with it; and the error of each
+/// rounding, input subtracted, has a mean of 0 and a variance near `q²/4`
+/// at any input level. Triangular dither two steps wide makes the first two
+/// moments of the error independent of the input (S. P. Lipshitz, R. A.
+/// Wannamaker, and J. Vanderkooy, "Quantization and Dither: A Theoretical
+/// Survey", J. Audio Eng. Soc. 40(5), 1992, not read; the variance,
+/// `q²/12 + q²/6`, is elementary).
+#[test]
+fn dither_makes_the_error_independent_of_the_input() {
+    let q = step_size(6.0);
+    let draws = 200_000;
+    let x = 0.3 * q;
+    assert_eq!(round_to(x, q), 0.0, "without dither it rounds to 0");
+    let mut dither = Dither::new(4);
+    let mean = (0..draws)
+        .map(|_| f64::from(round_to(x + dither.draw(q), q)))
+        .sum::<f64>()
+        / f64::from(draws);
+    assert!((mean / f64::from(x) - 1.0).abs() < 0.02, "mean {mean}, input {x}");
+    for level in [0.3 * q, 17.71 * q] {
+        let mut dither = Dither::new(5);
+        let errors: Vec<f64> = (0..draws)
+            .map(|_| f64::from(round_to(level + dither.draw(q), q)) - f64::from(level))
+            .collect();
+        let mean = errors.iter().sum::<f64>() / f64::from(draws);
+        let variance = errors.iter().map(|e| (e - mean).powi(2)).sum::<f64>() / f64::from(draws);
+        let expected = f64::from(q * q) / 4.0;
+        assert!(mean.abs() < 0.01 * f64::from(q), "mean {mean} at {level}");
+        assert!(
+            (variance / expected - 1.0).abs() < 0.02,
+            "variance {variance} at {level}, expected {expected}"
+        );
+    }
 }

@@ -235,3 +235,63 @@ fn run_with_context_refuses_a_buffer_of_another_length() {
     let ctx = ProcessContext::new(48_000.0, 5, &midi);
     report(|module, outputs| testing::run_with_context(module, &ctx, &[], &[], outputs));
 }
+
+/// Writes parameter 0 as `Param::at_or` reads it, with 7 as the base, and
+/// whether it is assigned.
+struct ParamReport;
+
+impl Module for ParamReport {
+    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        let param = io.param(0);
+        let assigned = if param.is_modulated() { 1.0 } else { 0.0 };
+        for i in 0..io.frames() {
+            let value = param.at_or(i, 7.0);
+            io.output(0)[i] = value;
+            io.output(1)[i] = assigned;
+        }
+    }
+}
+
+/// `run_assigned` hands the module each assigned slice frame by frame, and
+/// a parameter with no entry reads its base.
+#[test]
+fn run_assigned_reaches_param_at_or() {
+    let values = [0.5, -2.0, f32::NAN, 9.0];
+    let (mut read, mut assigned) = ([0.0f32; 4], [0.0f32; 4]);
+    testing::run_assigned(
+        &mut ParamReport,
+        48_000.0,
+        &[],
+        &[],
+        &mut [&mut read, &mut assigned],
+        &[(0, &values)],
+    );
+    assert_eq!(read[..2], values[..2]);
+    assert!(read[2].is_nan());
+    assert_eq!((read[3], assigned), (9.0, [1.0; 4]));
+    testing::run_assigned(
+        &mut ParamReport,
+        48_000.0,
+        &[],
+        &[],
+        &mut [&mut read, &mut assigned],
+        &[],
+    );
+    assert_eq!((read, assigned), ([7.0; 4], [0.0; 4]));
+}
+
+/// `run_assigned` refuses an output shorter than the first, before the
+/// module can write past its end.
+#[test]
+#[should_panic(expected = "assertion failed")]
+fn run_assigned_refuses_a_short_output() {
+    let (mut read, mut assigned) = ([0.0f32; 4], [0.0f32; 3]);
+    testing::run_assigned(
+        &mut ParamReport,
+        48_000.0,
+        &[],
+        &[],
+        &mut [&mut read, &mut assigned],
+        &[],
+    );
+}

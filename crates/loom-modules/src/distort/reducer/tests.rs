@@ -215,6 +215,32 @@ fn holds_follow_the_rate_and_the_jitter() {
     assert!((rate / 1_000.0 - 1.0).abs() < 0.02, "mean rate {rate} Hz");
 }
 
+/// A settled rate is its target in Hz exactly, so every hold has the same
+/// length, the first included, at rates whose trip through pitch in `f32`
+/// would read back a hair low: 6 frames at 8 kHz, 8 at 6 kHz, 3 at 16 kHz,
+/// and 5 at 9.6 kHz (rule 18).
+#[test]
+fn a_settled_rate_holds_every_sample_alike() {
+    let input = ramp(48_000);
+    for (rate, frames) in [(8_000.0, 6), (6_000.0, 8), (16_000.0, 3), (9_600.0, 5)] {
+        let mut module = reducer(&[(Reducer::BITS, 24.0), (Reducer::RATE, rate)]);
+        let lengths = runs(&process(&mut module, &input, 77));
+        assert!(lengths.iter().all(|&n| n == frames), "{rate} Hz: {lengths:?}");
+        // After a glide from elsewhere settles, the holds are exact again.
+        let mut module = reducer(&[(Reducer::BITS, 24.0), (Reducer::RATE, 1_234.0)]);
+        process(&mut module, &input[..9_600], 77);
+        module.set_param(Reducer::RATE, rate);
+        // The glide settles to within 1e-9 of the target in about 1 s.
+        process(&mut module, &vec![0.0; 96_000], 512);
+        let tail = runs(&process(&mut module, &input, 77));
+        let settled = &tail[1..tail.len() - 1];
+        assert!(
+            settled.iter().all(|&n| n == frames),
+            "{rate} Hz after a glide: {settled:?}"
+        );
+    }
+}
+
 /// At 24 bits and a rate of 96 kHz at 48 kHz, the output is the input
 /// within 2^-23: every frame is taken, and the step is 2^-23.
 #[test]
@@ -292,12 +318,11 @@ fn smooth_follows_the_nominal_rate() {
     assert_eq!(smooth_cutoff(20.0, RATE), 20.0);
     assert_eq!(smooth_cutoff(96_000.0, RATE), 0.45 * RATE);
 
-    // The rate glides in pitch, so a settled 10 kHz reads back a hair off.
-    let near = |a: f32, b: f32| (a - b).abs() < 0.01;
+    // A settled rate is its target exactly.
     let mut module = reducer(&[(Reducer::RATE, 10_000.0)]);
     process(&mut module, &[0.0; 9_600], 77);
     let settled = module.cutoff;
-    assert!(near(settled, 4_500.0), "{settled}");
+    assert_eq!(settled, 4_500.0);
     // A move of 0.05% leaves the settings; one of 0.2% moves them.
     module.set_param(Reducer::RATE, 10_005.0);
     process(&mut module, &[0.0; 9_600], 77);
@@ -356,6 +381,7 @@ fn the_signal_path_matches_its_steps() {
     let mut module = reducer(&start);
     let mut bits = smoothed(Reducer::BITS, 8.0);
     let mut rate = smoothed(Reducer::RATE, pitch::from_hz(8_000.0));
+    let mut rate_hz = 8_000.0;
     let mut jitter = smoothed(Reducer::JITTER, 30.0);
     let mut mix = smoothed(Reducer::MIX, 0.7);
     let mut output = smoothed(Reducer::OUTPUT, 3.0);
@@ -388,7 +414,10 @@ fn the_signal_path_matches_its_steps() {
             module.set_param(index, value);
             match index {
                 Reducer::BITS => bits.set_target(value),
-                Reducer::RATE => rate.set_target(pitch::from_hz(value)),
+                Reducer::RATE => {
+                    rate.set_target(pitch::from_hz(value));
+                    rate_hz = value;
+                }
                 Reducer::JITTER => jitter.set_target(value),
                 Reducer::DITHER => dithering = value >= 0.5,
                 Reducer::SMOOTH => smoothing = value >= 0.5,
@@ -399,7 +428,13 @@ fn the_signal_path_matches_its_steps() {
         got.extend(process(&mut module, chunk, 77));
         for &dry in chunk {
             let b = bits.tick();
-            let r = pitch::to_hz(rate.tick());
+            // It glides in pitch, then is its target in Hz exactly.
+            let glide = rate.tick();
+            let r = if rate.gliding().is_some() {
+                pitch::to_hz(glide)
+            } else {
+                rate_hz
+            };
             let j = jitter.tick() / 100.0;
             if hold.tick(Hold::step(r, RATE), j) {
                 let q = step_size(b);
@@ -499,11 +534,39 @@ fn a_copy_runs_on_with_its_own_streams() {
     assert_eq!(copied(77, 0), whole[999..], "on the same side it runs on unchanged");
 }
 
-/// An assigned value that is not a number, or is infinite, on any of the
-/// five continuous controls, for one frame, plays as 0 there, then held to
-/// the range: the whole run is bit-identical to one with 0 on that frame.
-/// The frame is a take, so Bits and Rate act on it, and Smooth is on, so a
-/// bad value would stay in the filter (rule 3).
+/// An assigned rate at either end of its range, as the engine sends it,
+/// is used as it is: at 20 Hz each hold is 2400 frames, and at 96 kHz,
+/// twice the sample rate, every frame is taken, so at 24 bits the output
+/// is the input within 2^-23.
+#[test]
+fn an_assigned_rate_at_its_ends_is_used_as_it_is() {
+    let input = ramp(9_600);
+    let run = |rate: f32| {
+        let mut out = vec![0.0; input.len()];
+        let mut module = reducer(&[(Reducer::BITS, 24.0)]);
+        let rates = vec![rate; input.len()];
+        run_assigned(
+            &mut module,
+            RATE,
+            &[&input],
+            &[true],
+            &mut [&mut out],
+            &[(Reducer::RATE, &rates)],
+        );
+        out
+    };
+    assert_eq!(runs(&run(20.0)), [2_400; 4]);
+    for (x, y) in input.iter().zip(run(96_000.0)) {
+        assert!((x - y).abs() <= 2.0_f32.powi(-23), "{x} gave {y}");
+    }
+}
+
+/// A defence the engine does not need: it maps every assigned value
+/// through the parameter, so none is NaN or infinite. Still, such a value
+/// on any of the five continuous controls, for one frame, plays as 0
+/// there, then held to the range: the whole run is bit-identical to one
+/// with 0 on that frame. The frame is a take, so Bits and Rate act on it,
+/// and Smooth is on, so a bad value would stay in the filter (rule 3).
 #[test]
 fn a_bad_assigned_value_plays_as_0() {
     let frames = 960;
@@ -544,6 +607,53 @@ fn a_bad_assigned_value_plays_as_0() {
             let name = REDUCER.params[index].name;
             assert!(got.iter().all(|y| y.is_finite()), "{bad} on {name}");
             assert_eq!(got, want, "{bad} on {name}");
+        }
+    }
+}
+
+/// Every stream index, 16 voices by 2 sides, gives its own seed for the
+/// jitter and the dither, and for Noise's lowest and highest seed: the
+/// voice goes in with XOR, so a seed's high bits cannot hide it (rule 22).
+#[test]
+fn every_stream_index_has_its_own_seed() {
+    let indices = 0..2 * loom_dsp::voice::MAX_VOICES;
+    for seed in [JITTER_SEED, DITHER_SEED, 1, 65_535] {
+        let seeds: std::collections::BTreeSet<u32> = indices.clone().map(|c| channel_seed(seed, c)).collect();
+        assert_eq!(seeds.len(), 2 * loom_dsp::voice::MAX_VOICES, "{seed:#x}");
+    }
+    // For a seed below 2^17, as Noise's are, XOR is the OR it replaced.
+    for (seed, channel) in [(1, 7), (65_535, 31), (40_000, 12)] {
+        let or = seed | ((channel / 2) as u32) << 17;
+        let expected = if channel % 2 == 0 { or } else { or ^ 0x85EB_CA6B };
+        assert_eq!(channel_seed(seed, channel), expected);
+    }
+}
+
+/// Voices 1 to 4 of a bundle, on both sides, each play their own jitter
+/// and dither: all 8 outputs differ (rule 22).
+#[test]
+fn every_voice_and_side_plays_its_own_streams() {
+    let input = sine(440.0, 0.5, 0.05);
+    let settings = [
+        (Reducer::JITTER, 100.0),
+        (Reducer::DITHER, 1.0),
+        (Reducer::RATE, 3_000.0),
+    ];
+    let mut outputs = Vec::new();
+    for voice in 1..=4 {
+        for side in 0..2 {
+            let mut module = reducer(&settings);
+            let mut out = vec![0.0; input.len()];
+            let ctx = ProcessContext::new(RATE, input.len(), &[])
+                .with_voice(voice, 4)
+                .with_channel(side);
+            loom_core::testing::run_with_context(&mut module, &ctx, &[&input], &[true], &mut [&mut out]);
+            outputs.push(out);
+        }
+    }
+    for (a, first) in outputs.iter().enumerate() {
+        for (b, second) in outputs.iter().enumerate().skip(a + 1) {
+            assert_ne!(first, second, "streams {a} and {b}");
         }
     }
 }

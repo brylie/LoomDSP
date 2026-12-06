@@ -31,7 +31,7 @@ Lowers the bit depth and the sample rate for digital grit, like a bit crusher.
 | **Bits** (`bits`) | 1 bit to 24 bits | 8 bits | How many bits each sample keeps. At 1 bit, anything quieter than half scale is silent. |
 | **Rate** (`rate`) | 20 to 96000 Hz, logarithmic | 8000 Hz | How often a sample is taken and held. At or above the sample rate, every sample is taken. |
 | **Jitter** (`jitter`) | 0 to 100 % | 0 % | Moves the length of each hold at random, around the rate. |
-| **Dither** (`dither`) | Off or On | Off | Adds steady noise so rounding does not follow the signal. Silent input then gives hiss. |
+| **Dither** (`dither`) | Off or On | Off | Adds a little noise before rounding. The grit sounds smoother and less buzzy. Silent input then gives hiss. |
 | **Smooth** (`smooth`) | Off or On | Off | Softens the steps of the hold. |
 | **Mix** (`mix`) | 0 to 1 | 1 | 0 is the input alone, and 1 is the reduced signal alone. |
 | **Output** (`output`) | -24 to 24 dB | 0 dB | The level after everything else. |
@@ -61,7 +61,7 @@ A low rate folds the high part of the sound back down as tones that are no harmo
 ## Controls
 
 - **Rate.** How often a sample is taken, in hertz, from 20 Hz to 96 kHz. Between takes the sample is held, so the wave becomes steps. At or above the sample rate every sample is taken, and Rate changes nothing.
-- **Jitter.** Moves each moment of taking at random, up to half a hold either way at 100%. The folded tones smear into noise. On a stereo signal the two sides jitter apart, which widens the image.
+- **Jitter.** Makes each hold longer or shorter at random, by up to half its length at 100%, so the takes drift off an even beat. The folded tones smear into noise. On a stereo signal the two sides jitter apart, which widens the image.
 - **Bits.** How many bits each sample keeps, from 1 to 24. Fewer bits give coarser steps and more grit. The knob moves smoothly between whole bits, so it can sweep without clicks; it shows the nearest whole bit, and the value field shows tenths.
 - **Dither.** Adds a little noise before rounding, so the rounding no longer follows the signal: a quiet tail turns to a steady hiss instead of a buzz. With Dither on, silence comes out as hiss. It switches at once.
 - **Smooth.** A low-pass after the hold, at a little under half the rate. It softens the steps for a duller, older sound, like an early sampler's output filter. It fades in and out over 10 ms.

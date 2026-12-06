@@ -99,7 +99,7 @@ pub static REDUCER: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "dither",
             label: "Dither",
-            description: "Adds steady noise so rounding does not follow the signal. Silent input then gives hiss.",
+            description: "Adds a little noise before rounding. The grit sounds smoother and less buzzy. Silent input then gives hiss.",
             min: 0.0,
             max: 1.0,
             default: 0.0,
@@ -210,6 +210,10 @@ struct Reducer {
     /// The rate as a pitch: it glides in pitch, as the knob's logarithmic
     /// position does, so the engine's glide and the module's match.
     rate: Smoothed,
+    /// The rate's target in Hz, used as it is once the glide settles: a
+    /// trip through pitch in `f32` reads 8 kHz back as 7999.9995 Hz, and
+    /// the first hold would be a frame too long (rule 18).
+    rate_hz: f32,
     jitter: Smoothed,
     mix: Smoothed,
     output: Smoothed,
@@ -254,6 +258,7 @@ impl Reducer {
                 rate,
                 params[Self::RATE].options.smooth_seconds,
             ),
+            rate_hz: rate_default,
             jitter: smoothed(Self::JITTER),
             mix: smoothed(Self::MIX),
             output: smoothed(Self::OUTPUT),
@@ -299,13 +304,21 @@ impl Module for Reducer {
         let ([input], [out]) = io.split::<1, 1>();
         for i in 0..input.len() {
             let dry = loom_dsp::guard(input[i]);
-            // Every value is guarded before it reaches the state, so a value
-            // that is not a number plays as 0, held to the range: a NaN on
-            // `bits` would be held, and kept in Smooth's filter (rule 3).
+            // The guards are a defence: the engine maps every assigned
+            // value through the parameter, so none is NaN or infinite. If
+            // one were, it would play as 0, held to the range, and not stay
+            // in the hold or Smooth's filter (rule 3).
             let bits = loom_dsp::guard(bits_p.at_or(i, self.bits.tick())).clamp(1.0, 24.0);
-            // An assigned rate goes through pitch as the knob's does, so a
-            // settled knob and a depth 0 assignment play the same bits.
-            let rate = pitch::to_hz(rate_p.map_or(i, self.rate.tick(), pitch::from_hz));
+            // The rate glides in pitch, and once it settles it is the
+            // target in Hz exactly. An assigned rate arrives in Hz and is
+            // used as it is, so a depth 0 assignment plays the same bits.
+            let pitch = self.rate.tick();
+            let glided = if self.rate.gliding().is_some() {
+                pitch::to_hz(pitch)
+            } else {
+                self.rate_hz
+            };
+            let rate = rate_p.at_or(i, glided);
             let rate = loom_dsp::guard(rate).clamp(20.0, 96_000.0);
             let jitter = loom_dsp::guard(jitter_p.at_or(i, self.jitter.tick())).clamp(0.0, 100.0) / 100.0;
             let dithering = dither_p.at_or(i, f32::from(u8::from(self.dither_on))) >= 0.5;
@@ -344,7 +357,10 @@ impl Module for Reducer {
     fn set_param(&mut self, index: usize, value: f32) {
         match index {
             Self::BITS => self.bits.set_target(value),
-            Self::RATE => self.rate.set_target(pitch::from_hz(value)),
+            Self::RATE => {
+                self.rate.set_target(pitch::from_hz(value));
+                self.rate_hz = value;
+            }
             Self::JITTER => self.jitter.set_target(value),
             Self::DITHER => self.dither_on = value >= 0.5,
             Self::SMOOTH => self.smooth_on = value >= 0.5,
@@ -381,7 +397,7 @@ impl Module for Reducer {
         self.dither.reset();
         self.held = 0.0;
         self.filter.reset();
-        self.cutoff = smooth_cutoff(pitch::to_hz(self.rate.target()), self.sample_rate);
+        self.cutoff = smooth_cutoff(self.rate_hz, self.sample_rate);
         self.coefficients = svf::Coefficients::new(self.cutoff, core::f32::consts::SQRT_2, self.sample_rate);
         self.fade.reset(usize::from(self.smooth_on));
     }

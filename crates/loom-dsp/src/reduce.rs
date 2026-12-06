@@ -24,7 +24,7 @@
 use crate::random::Rng;
 
 /// How far below 1 the phase may stand and still take a sample (rule 18).
-/// A sum of steps such as `1/48` lands a hair below 1 in `f64`, and a hold
+/// A sum of six steps of `1/6` lands a hair below 1 in `f64`, and a hold
 /// one frame too long would follow.
 pub const TAKE_TOLERANCE: f64 = 1e-9;
 
@@ -81,7 +81,9 @@ impl Hold {
     /// depend on the setting. The factor `k = 1 / (1 + 0.5 jitter r)` is
     /// worked out each frame from that draw and the current `jitter`, as
     /// the step is from the current rate, so a turn acts on the next frame.
-    /// The phase grows by `min(1, step k)`.
+    /// The phase grows by `min(1, step k)`. A nominal step of 1 or more
+    /// takes every frame, before `k`, so jitter cannot stretch a hold at or
+    /// above the sample rate.
     #[inline]
     pub fn tick(&mut self, step: f64, jitter: f32) -> bool {
         let taken = self.phase >= 1.0 - TAKE_TOLERANCE;
@@ -89,8 +91,12 @@ impl Hold {
             self.phase -= 1.0;
             self.spread = 2.0 * f64::from(self.rng.draw()) - 1.0;
         }
-        let k = 1.0 / (1.0 + 0.5 * f64::from(jitter) * self.spread);
-        self.phase += (step * k).min(1.0);
+        self.phase += if step >= 1.0 {
+            1.0
+        } else {
+            let k = 1.0 / (1.0 + 0.5 * f64::from(jitter) * self.spread);
+            (step * k).min(1.0)
+        };
         taken
     }
 }

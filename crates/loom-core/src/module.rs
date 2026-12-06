@@ -1096,7 +1096,8 @@ pub mod testing {
 
     /// Like [`run`], with parameter assignments: each entry is a parameter
     /// index and its per-frame values, as the engine passes a modulated
-    /// parameter, so a test can feed a value no knob gives, such as NaN.
+    /// parameter. A test can feed what an assignment sends, or, to test a
+    /// module's defences, a value the engine never sends, such as NaN.
     ///
     /// Every input, output, and assigned slice must have the same length.
     pub fn run_assigned(
@@ -1109,6 +1110,7 @@ pub mod testing {
     ) {
         let frames = outputs.first().map_or(0, |o| o.len());
         assert!(inputs.iter().all(|i| i.len() == frames));
+        assert!(outputs.iter().all(|o| o.len() == frames));
         assert!(assigned.iter().all(|(_, values)| values.len() == frames));
         let ctx = ProcessContext::new(sample_rate, frames, &[]);
         let input_ptrs: Vec<*const f32> = inputs.iter().map(|i| i.as_ptr()).collect();
