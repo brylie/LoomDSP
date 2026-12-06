@@ -68,9 +68,9 @@ For each side:
 
 1. **Pre-delay:** a delay line of up to 250 ms. Each sample written into it is guarded ([rule 16](#safety)).
 2. **Early reflections,** in Room, Hall, and Shimmer: a tapped delay line read after the pre-delay ([rule 8](#structure)).
-3. **Input diffusion:** the pre-delayed input, scaled by 1/32 and passed through a DC blocker, goes through four Schroeder all-passes per side ([rules 5 and 6](#structure)). The diffusers take the pre-delayed input in parallel with the early reflections, not their sum, so the network is fed the same way in every mode.
-4. **Late reverberation:** an eight-line feedback delay network fed by both sides ([rule 5](#structure)).
-5. **Out:** wet is the early reflections plus the late part. `out = output × (cos(θ) × in + sin(θ) × wet)`, with θ = mix × π/2.
+3. **Input diffusion,** in every mode but Spring: the pre-delayed input, scaled by 1/32 and passed through a DC blocker, goes through four Schroeder all-passes per side ([rules 5 and 6](#structure)). The diffusers take the pre-delayed input in parallel with the early reflections, not their sum, so the network is fed the same way in every mode.
+4. **Late reverberation:** in every mode but Spring, an eight-line feedback delay network fed by both sides ([rule 5](#structure)). In Spring, the pre-delayed input, with no diffusion and no DC blocker, feeds each side's two loops instead ([rule 17](#spring-b5)).
+5. **Out:** wet is the early reflections plus the late part, or Spring's output. `out = output × (cos(θ) × in + sin(θ) × wet)`, with θ = mix × π/2.
 
 ## Rules
 
@@ -210,6 +210,9 @@ For each side:
     - **Modulation** moves each loop's round trip by `modulation × 0.5 ms × r(t)`, where r(t) is the random part of the Delay's wow ([delay, rule 20](delay-effect.md#tape)) with a new value every 0.5 s: seeded values joined by a raised cosine, with no sine. Each loop and side has its own seed. The model drifts its delays the same way.
     - **Each loop is fed at 1/16, and its write, the cascade's output, has the soft limit of rule 15,** for the same reason as the network's small input gain (rule 5). The wet signal is 16 times the low loop's write through its low-pass, plus 16 times the high loop's write at -20 dB. A write holds at most 2 (rule 15), and the low-pass's impulse response sums to at most 1.75 in size at every rate, so `|wet| ≤ 16 × 2 × (1.75 + 0.1) = 59.2`.
     - **Diffusion** is hidden.
+    - **What it gives:**
+      - At 250 Hz, the decay is within 10% of `decay` at 1, 2.8, and 20 s at sizes 0, 70, and 100%, and at 0.5 s at sizes 0 and 70%. At 0.5 s and full size only six echoes of the low loop fall 35 dB, and the decay reads about 11% long.
+      - Near f_C the decay is not held. T_loop counts the cascade's delay at DC, about 2 ms at 48 kHz, but near f_C the cascade delays each pass by up to about 33 ms, so a loop makes fewer passes in the decay. In the octave at 4 kHz with damping 0, a 0.5 s decay reads up to 1.7 times as long at size 0, where the round trip is shortest, and 1.25 times at full size. At long decays it reads shorter than set instead: the damping low-pass, at 8 kHz even at damping 0, takes about 0.4 dB a pass near f_C, and that loss outweighs the longer passes.
     - *Why this structure:* a spring's sound comes from dispersion, where low and high frequencies cross the spring at different speeds and each echo bends into a chirp. Long all-pass chains make that, and a network of plain delays does not.
 
 ### Shimmer (B5)
@@ -277,8 +280,9 @@ For each side:
 - [ ] `tests/no_alloc.rs`: every mode, while the mode, size, decay, and every knob change, allocates nothing. (test)
 - [x] `param_glide`, `copy_state_from`, and the normals tests pass for the module. (test)
 - [x] The shape preview is not in the accessibility tree, and the tile's description holds the spoken line. (unit test)
-- [ ] Spring (B5): at 44.1, 48, and 96 kHz, a click gives chirps whose peak group delay falls at f_C within 10% of 4.5 kHz, and repeat every T_loop, the round trip plus the cascade's delay at 0 Hz (rule 17). Successive echoes alternate in sign. (unit test)
-- [ ] Spring's DC: a DC offset held at the input of Spring at decay 60 s does not build up: the output's DC stays below the input's (rule 17). (unit test)
+- [x] Spring (B5): at 44.1, 48, and 96 kHz, a click gives chirps whose peak group delay falls at f_C within 10% of 4.5 kHz, and repeat every T_loop, the round trip plus the cascade's delay at 0 Hz (rule 17). Successive echoes alternate in sign. (unit test)
+- [x] Spring's DC: a DC offset held at the input of Spring at decay 60 s does not build up: the output's DC stays below the input's (rule 17). (unit test)
+- [x] Spring's decay: at decays of 1, 2.8, and 20 s at sizes 0, 70, and 100%, and 0.5 s at sizes 0 and 70%, with modulation 0, the impulse response's energy in the octave at 250 Hz falls 60 dB in the decay within 10% (rule 17). (unit test)
 - [ ] A help page in `docs/modules/`, a module sheet looked at before review, the catalogue status, and one example patch per build pull request. Cloud's example patch and help page set Decay to 20 s. (checks)
 
 ## Out of scope
