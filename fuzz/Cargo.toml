@@ -3,6 +3,7 @@
 # stable and for WebAssembly. Run with:
 #
 #   cargo +nightly fuzz run patch_loader -- -max_total_time=300
+#   cargo +nightly fuzz run scala_parse -- -max_total_time=300
 #
 # See CONTRIBUTING.md, "Fuzzing".
 [package]
@@ -20,6 +21,7 @@ libfuzzer-sys = "0.4"
 loom-core = { path = "../crates/loom-core" }
 loom-modules = { path = "../crates/loom-modules" }
 loom-patch = { path = "../crates/loom-patch" }
+loom-theory = { path = "../crates/loom-theory" }
 
 # Its own workspace, so the main one never builds it.
 [workspace]
@@ -28,6 +30,13 @@ members = ["."]
 [[bin]]
 name = "patch_loader"
 path = "fuzz_targets/patch_loader.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "scala_parse"
+path = "fuzz_targets/scala_parse.rs"
 test = false
 doc = false
 bench = false

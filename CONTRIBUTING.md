@@ -266,7 +266,7 @@ Dependabot opens weekly pull requests for dependency updates.
 
 ### Fuzzing
 
-`fuzz/` holds a [cargo-fuzz](https://rust-fuzz.github.io/book/cargo-fuzz.html) target for the patch loader (#44). It reads random input as a patch, loads it into an engine with every built-in module, and plays a few buffers. Any input must give an error or a working engine, never a panic or a hang. cargo-fuzz needs a nightly compiler, so `fuzz/` is its own workspace, CI does not run it, and the engine crates still build on stable and for WebAssembly.
+`fuzz/` holds [cargo-fuzz](https://rust-fuzz.github.io/book/cargo-fuzz.html) targets. `patch_loader` (#44) reads random input as a patch, loads it into an engine with every built-in module, and plays a few buffers. Any input must give an error or a working engine, never a panic or a hang. `scala_parse` reads random bytes as a Scala `.scl` file: every file must give an error or a tuning that holds 1 to 64 notes, never a panic. cargo-fuzz needs a nightly compiler, so `fuzz/` is its own workspace, CI does not run it, and the engine crates still build on stable and for WebAssembly.
 
 ```sh
 rustup toolchain install nightly --profile minimal
@@ -274,9 +274,10 @@ cargo install cargo-fuzz
 cd fuzz
 mkdir -p corpus/patch_loader && cp ../examples/patches/*.ron corpus/patch_loader/
 cargo +nightly fuzz run patch_loader -- -max_total_time=300 -dict=patch.dict
+cargo +nightly fuzz run scala_parse -- -max_total_time=120
 ```
 
-Run it after a change to the patch format, the loader, or the controller. When it finds an input that breaks the loader, fix the cause, then copy the input from `fuzz/artifacts/` into `crates/loom-patch/tests/malformed/` with a comment that says what it found. `crates/loom-patch/tests/malformed.rs` loads every file there, plus edge cases and seeded random changes of the example patches, on stable in every CI job.
+Run `patch_loader` after a change to the patch format, the loader, or the controller, and `scala_parse` after a change to `loom-theory`'s `scala` reader. When it finds an input that breaks the loader, fix the cause, then copy the input from `fuzz/artifacts/` into `crates/loom-patch/tests/malformed/` with a comment that says what it found. `crates/loom-patch/tests/malformed.rs` loads every file there, plus edge cases and seeded random changes of the example patches, on stable in every CI job.
 
 ## Rules for audio code
 
