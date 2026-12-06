@@ -177,12 +177,11 @@ impl Cascade {
     /// One sample through every stage. Each runs `v = x - a v[n-k]` and gives
     /// `a v + v[n-k]`. A value too small to matter is written as 0, and the
     /// value passed on is flushed every [`FLUSH_EVERY`] stages, so the
-    /// cascade never stores a subnormal, and no value shrinks into one as it
-    /// passes along. If the
-    /// output is not finite, every stage is cleared and 0 comes out. Only a
-    /// value near the range of an `f32` can overflow, and a stored value that
-    /// did makes the output not finite when its place is read again, k
-    /// frames later at most, so nothing bad stays in the memory.
+    /// cascade never stores or passes a subnormal. If the output is not
+    /// finite, every stage is cleared and 0 comes out. Only a value near the
+    /// range of an `f32` can overflow, and a stored value that did makes the
+    /// output not finite when its place is read again, k frames later at
+    /// most, so nothing bad stays in the memory.
     #[inline]
     pub fn tick(&mut self, input: f32) -> f32 {
         let (a, rest) = (self.coefficient, self.rest());
