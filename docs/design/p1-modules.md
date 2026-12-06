@@ -21,11 +21,11 @@ Modules in the clock family (Transport, Clock, Phase Scale) are in [clock.md](cl
 
 1. **Names follow the catalogue, IDs follow the category.** A module ID is `loom.<category>.<name>`.
 2. **Every port and parameter has a `label` and a one-sentence `description`** ([port and parameter text](port-and-parameter-text.md)). The tables below give names only. Labels are the name in Title Case unless noted.
-3. **Parameters that change a value over time are smoothed over 5 ms,** unless the table says otherwise. *Why:* a knob turn must not click (the existing `Constant`, `Add`, and `Multiply` do the same).
+3. **Parameters that change a value over time are smoothed over 5 ms,** unless the table says otherwise. *Why:* a knob turn must not click (the existing `Constant` and `Scale` do the same).
 4. **A module added with non-default values starts at those values.** See [live patching, rule 7](live-patching.md#rules).
 5. **Choices are whole-number parameters with choice names** ([panels](panels.md#choice-names)). The tables list the names in order, from 0.
 6. **Each module follows the [module checklist](../../CONTRIBUTING.md#adding-a-module)** and has a reference test at block sizes 1, 77, and 512.
-7. **A result of finite inputs that overflows holds at the largest finite value of its sign** ([ADR-0037](../adr/0037-finite-inputs-hold-at-the-largest-finite-value.md)). This covers Mixer and Crossfade here. A non-finite input still passes through.
+7. **A result of finite inputs that overflows holds at the largest finite value of its sign** ([ADR-0037](../adr/0037-finite-inputs-hold-at-the-largest-finite-value.md)). This covers Amplifier, Mixer, Crossfade, Scale, and the four arithmetic modules here. A non-finite input still passes through.
 
 ## Constant family (MT-LEVEL-01)
 
@@ -128,7 +128,38 @@ What the inputs mean depends on the mode:
 - Switching mode keeps the state. *Why:* changing a setting should not look like an event.
 - The latch that cycles through N states is [MT-LOGIC-04](https://github.com/brylie/LoomDSP/issues/175), a counter, in M3.
 
-## Mixing and shaping (MT-MIX-01, MT-MIX-02, MT-LEVEL-03, MT-LEVEL-05)
+## Arithmetic (MT-MATH-01)
+
+Four modules, each with inputs `a` and `b` and an output `out`, and no parameter ([ADR-0072](../adr/0072-math-modules-are-single-purpose.md)).
+
+| Module | `out` | `b` with no cable |
+|---|---|---|
+| Add `loom.math.add` | `a + b` | 0 |
+| Subtract `loom.math.sub` | `a − b` | 0 |
+| Multiply `loom.math.mul` | `a × b` | 1 |
+| Divide `loom.math.div` | `a ÷ b`, or 0 while `b` is within 1e-9 of zero | 1 |
+
+- **Each does its arithmetic and nothing else.** A fixed scale or offset is Scale, below. Loudness is the Amplifier. A parameter's depth is its [modulation assignment](modulation.md). *Why:* a gain or an offset inside an arithmetic module would be a second copy of each of these, and it leads patches to use Multiply for loudness.
+- `a` with no cable reads 0, so each module is useful with one cable: Multiply with only `a` passes it, and Add with only `a` passes it.
+- A result of finite inputs that overflows holds at the largest finite value (rule 7). Divide's guard near zero keeps infinity off the cable: a guard, not a scale.
+- **`a` and `b` run per channel** ([stereo](stereo.md), rule 4). A stereo cable into either input keeps its two sides: Add sums two stereo mixes side by side, and Subtract removes one part of a mix from the same side. *Why:* these modules carry audio as often as control, and a downmix would fold a mix to mono with no sign on the tile.
+- **Panels are small.** Add and Subtract show their [number line](module-faces.md#the-number-line) only, Divide its number line with its two counts, and Multiply its ports only, until its time trace face is built.
+
+## Mixing and shaping (MT-MIX-01, MT-MIX-02, MT-LEVEL-02, MT-LEVEL-03, MT-LEVEL-05)
+
+### Amplifier `loom.level.amp`
+
+| | |
+|---|---|
+| Inputs | `in` (audio, per channel, default 0), `level` (default 1) |
+| Output | `out` |
+| Parameters | `gain`: 0 to 2, default 1, shown in dB, smoothed over 5 ms. `response`: 0 Linear (default), 1 Exponential |
+| Panel | A select list for `response`, a knob for `gain` |
+
+- `out = in × curve(level) × gain`. Loudness lives here ([ADR-0072](../adr/0072-math-modules-are-single-purpose.md)).
+- **The curve.** A level below 0 counts as 0, which is silence in both responses. From 0 to 1, Linear is the level itself, and Exponential runs over 60 dB: level 1 is 0 dB, level 0.5 is −30 dB.
+- **Above 1 both responses are linear:** the curve is the level, so a level of 2 doubles the signal. *Why:* an envelope plus velocity, or plus an LFO, passes 1 in ordinary patches. The exponential formula would go on rising 6 dB for each 0.1 there, up to 60 dB at level 2. Linear above 1 meets both curves at 1 with no step, and the output limiter is not the only guard.
+- A result of a finite input that overflows holds at the largest finite value (rule 7).
 
 ### Mixer `loom.mix.mixer`
 
@@ -174,9 +205,14 @@ What the inputs mean depends on the mode:
 |---|---|
 | Input | `in` |
 | Output | `out` |
-| Parameters | `factor`: −1 to 1, default 1. `offset`: −10 to 10 (offers the control ranges), default 0 |
+| Parameters | `factor`: −10 to 10, default 1. `offset`: −10 to 10, default 0. Both are smoothed over 5 ms and offer Scale's [control ranges](control-ranges.md), starting on −1 to 1 |
+| Panel | Its number line face with two rulers, 11 by 3 grid units, and the two knobs under it: a tile 11 by 6, compact beside the modules that shape sound (Brylie, 2026-12-06) |
 
 - `out = in × factor + offset`. A factor of −1 inverts. Bipolar to unipolar is factor 0.5 with offset 0.5.
+- **Scale is the attenuverter** ([ADR-0072](../adr/0072-math-modules-are-single-purpose.md)). A fixed depth before a cable input, or a flip, is a Scale. Loudness is the Amplifier, and a parameter's own depth is its modulation assignment.
+- **The factor reaches 10** on a wider range, so a signal can be raised, not only lowered. On the default range, −1 to 1, the knob is an attenuverter: left flips the signal, the middle silences it, right passes it.
+- **The offset is in the input's unit:** on a pitch, 0.1 is one octave.
+- A result of a finite input that overflows holds at the largest finite value (rule 7). A non-finite input follows IEEE rules.
 - Mapping one range onto another is Remap, below. Scale's description says so, and the module browser searches descriptions, so "range" and "map" find Remap.
 
 ### Remap `loom.level.remap`
@@ -188,7 +224,7 @@ What the inputs mean depends on the mode:
 | Parameters | `in_low`, `in_high`, `out_low`, `out_high`: each −10 to 10, offering the control ranges, smoothed over 5 ms. Defaults −1, 1, 0, 1 |
 | Panel | Its number line face, with the four knobs under it |
 
-- **The map** takes `in_low` to `out_low` and `in_high` to `out_high`, in a straight line: `out = out_low + ((in − in_low) × (out_high − out_low)) / (in_high − in_low)`. With the defaults (minus 1 to 1 onto 0 to 1) it turns a bipolar signal into a unipolar one. *Why a module of its own:* Scale's factor stays between minus 1 and 1, so it cannot map minus 1 to 1 onto 0 to 10, and four range ends are a different tile from a factor and an offset.
+- **The map** takes `in_low` to `out_low` and `in_high` to `out_high`, in a straight line: `out = out_low + ((in − in_low) × (out_high − out_low)) / (in_high − in_low)`. With the defaults (minus 1 to 1 onto 0 to 1) it turns a bipolar signal into a unipolar one. *Why a module of its own:* a range is set by its ends, and Scale by a factor and an offset. Mapping minus 1 to 1 onto 0 to 10 with Scale means working out a factor of 5 and an offset of 5. Four range ends are a different tile from a factor and an offset.
 - **Crossed ends flip the signal.** `out_low` above `out_high`, or `in_low` above `in_high`, inverts the map.
 - **No clipping.** An input outside the input range maps past the output range. Clamp limits a signal, and cables are never clipped (ADR-0007).
 - **An input range of zero width** (`in_low` equals `in_high`) gives `out_low` for every finite input. Close to zero width, the map is very steep, and a result that overflows holds at the largest finite value of its sign (rule 7). So when a smoothed `in_low` slides across `in_high`, a finite input gives a finite output on every frame.
@@ -329,8 +365,12 @@ Every module also needs the checklist items in rule 6 above. The module-specific
 - [ ] Compare hysteresis does not chatter on a signal with noise smaller than the band. Logic ignores unconnected inputs. Memory edges land on the same frame at block sizes 1, 77, and 512, and reset wins a tie.
 - [x] Compare's Equal, Window, Rises, and Falls each follow a modulated `mode`; Rises and Falls fire once per crossing of a noisy ramp, at `b`; a mode switch with steady inputs and the first frame after a reset fire nothing; Equal holds a Counter's step 0.7 equal to a typed 0.7. Tests: `compare_follows_a_modulated_mode_to_equal`, `..._to_window`, `..._to_rises_and_falls`, `rises_and_falls_fire_once_per_noisy_crossing_at_b`, `a_mode_switch_with_steady_inputs_fires_nothing`, `the_first_frame_after_a_reset_fires_nothing`, `equal_holds_a_counters_step_equal_to_a_typed_value`; references `compare_window`, `compare_rises`, `compare_falls` at block sizes 1, 77, and 512.
 - [x] Remap maps its defaults from −1 to 1 onto 0 to 1; crossed ends invert; a zero-width input range gives `out_low`; a smoothed `in_low` sliding across `in_high`, and a width too small for a normal `f32`, give only finite output from a finite input; a non-finite input follows the rules above. Tests: `the_defaults_turn_bipolar_into_unipolar`, `crossed_ends_invert`, `a_zero_width_input_range_gives_out_low`, `in_low_sliding_across_in_high_gives_only_finite_output`, `a_subnormal_width_gives_only_finite_values`, `an_overflow_holds_at_the_largest_finite_value`, `a_non_finite_input_follows_ieee_rules`; reference `remap`.
-- [ ] Mixer mute fades over 5 ms. Crossfade equal power gives 0.7071 of each side at mix 0.5, linear gives 0.5. Clamp swaps crossed limits and turns NaN into a value inside the limits. Scale inverts at factor −1.
-- [ ] Sample and Hold captures on the same frame at all three block sizes. Slew takes `time` seconds to rise by 1.0, and a new module starts at its input.
+- [x] Mixer mute fades over 5 ms. Crossfade equal power gives 0.7071 of each side at mix 0.5, linear gives 0.5. Clamp swaps crossed limits and turns NaN into a value inside the limits. Scale inverts at factor −1. Tests: `mixer_mute_fades`, `crossfade_laws_at_the_middle`, `clamp_limits_swaps_and_cleans_nan`, `scale_inverts_and_offsets`.
+- [x] Scale's factor and offset reach −10 to 10, start on −1 to 1, and offer −0.01 to 0.01 before the wide list; every Scale in the examples loads on the range it should; a new Scale plays its factor from its first frame. Tests: `scale_holds_a_result_that_overflows` (factor ±10), `scales_ranges_are_the_wide_list_with_a_finer_one_first`, `every_example_scale_loads_on_its_intended_range`, `first_values::a_new_scale_starts_at_its_factor`.
+- [x] Scale holds a finite result that overflows at the largest finite value, keeping its sign, and passes a non-finite input by IEEE rules; its factor and offset each glide over 5 ms from the frame of a change. Tests: `scale_holds_a_result_that_overflows`, `a_non_finite_input_still_passes_through`, `live_changes::a_smoothed_parameter_glides_from_its_frame`.
+- [x] Amplifier above level 1 is linear in both responses, and the exponential curve meets the line at 1 with no step. Tests: `above_level_1_both_responses_are_linear`, `the_exponential_curve_meets_the_line_at_1_with_no_step`.
+- [x] Add, Subtract, Multiply, and Divide run `a` and `b` per channel: a stereo cable keeps its sides at block sizes 1, 77, and 512. Tests: `math_stereo::a_left_only_stereo_a_keeps_its_sides`, `math_stereo::a_stereo_b_keeps_its_sides`.
+- [x] Sample and Hold captures on the same frame at all three block sizes. Slew moves at `rise` and `fall` seconds per 1.0, so a larger jump takes longer at the same speed, and a new module starts at its input. Tests: reference `sample_hold` at block sizes 1, 77, and 512, `rises_and_falls_at_a_constant_rate`, `a_larger_jump_takes_longer_at_the_same_speed`, `starts_at_its_input`.
 - [ ] A synced LFO with nothing connected wraps with the bar phase at block sizes 1, 77, and 512.
 - [x] A free LFO with no cable ignores the bar phase; a cable on `phase` drives it as in Synced mode, `cycles` included; pulling the cable, or switching from Synced to Free, runs on from the last phase used (`free_lfo_ignores_an_unplugged_phase_and_block_size`, `a_phase_cable_drives_a_free_lfo`, `a_pulled_cable_runs_on_from_the_last_phase`).
 - [x] An unplugged `phase` says "runs at its own rate" in Free mode; a cabled one says it drives the module, and `sync` and `rate` say they are not used; a pull takes the words back. The inspector, the hover text, and the screen reader say the same (`a_phase_input_says_what_plays_with_and_without_a_cable`).

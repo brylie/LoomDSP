@@ -603,8 +603,8 @@ fn cable_cycle_is_broken_before_an_assignment_that_needs_no_delay() {
     let mut parts = engine();
     let controller = &mut parts.controller;
     let first = controller.add_module("loom.math.add").unwrap();
-    let second = controller.add_module("loom.math.add").unwrap();
-    controller.connect_named(first, "out", second, "a").unwrap();
+    let second = controller.add_module("loom.level.scale").unwrap();
+    controller.connect_named(first, "out", second, "in").unwrap();
     controller.connect_named(second, "out", first, "a").unwrap();
     controller
         .add_assignment_named(first, "out", second, "offset", 0.5)

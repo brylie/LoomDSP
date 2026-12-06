@@ -28,11 +28,11 @@ They press Down and hear the modules in the order the signal flows, from the sou
 
 > MIDI Note. Source. To Saw, Envelope 5, and Envelope 7.
 > ...
-> Multiply 8. From SVF and Envelope 7. To Audio Out.
-> Audio Out. From Multiply 8. The output.
+> Amplifier. From SVF and Envelope 7. To Audio Out.
+> Audio Out. From Amplifier. The output.
 > Not heard, 2 modules.
 
-On Saw they press `]`, the downstream key, and hear "SVF". On SVF they press `]` again. SVF feeds two modules, so a short list opens: "Lowpass to Multiply 8 A", "Lowpass to Scope In". They pick Multiply 8, press Back, and are on SVF again. They press Enter and land on SVF's tile on the canvas, on its Cutoff knob. No control was visited on the way.
+On Saw they press `]`, the downstream key, and hear "SVF". On SVF they press `]` again. SVF feeds two modules, so a short list opens: "Lowpass to Amplifier In", "Lowpass to Scope In". They pick Amplifier, press Back, and are on SVF again. They press Enter and land on SVF's tile on the canvas, on its Cutoff knob. No control was visited on the way.
 
 A sighted user beside them sees the same patch drawn small in the map in the canvas corner, with a box around the part the canvas shows. They drag the box to pan to another part of a large patch.
 
@@ -123,12 +123,12 @@ A row has a short **name**, read at once, and a **description**, read after it o
 |---|---|---|
 | Summary | "Subtractive. 10 modules, 10 cables, no feedback loops. 2 modules not heard." | None |
 | Not heard section | "Not heard, 2 modules" | None |
-| Module | "SVF. From Saw and Multiply 6. To Multiply 8 and Scope." | "Filter. Cutoff modulated by LFO. In feedback loop 1." |
+| Module | "SVF. From Saw and Scale. To Amplifier and Scope." | "Filter. Cutoff modulated by LFO. In feedback loop 1." |
 | Source module | "MIDI Note. Source. To Saw, Envelope 5, and Envelope 7." | Its kind |
-| Output module | "Audio Out. From Multiply 8. The output." | Its kind |
+| Output module | "Audio Out. From Amplifier. The output." | Its kind |
 | Loop | "Feedback loop 1: SVF, Delay, Mix" | "Delay inserted from Mix to SVF." |
 | Connection, input | "In, from Saw out" | Signal type, stereo or mono |
-| Connection, output | "Lowpass, to Multiply 8 A and Scope In" | Signal type, stereo or mono |
+| Connection, output | "Lowpass, to Amplifier In and Scope In" | Signal type, stereo or mono |
 | Modulation, on a target | "Cutoff, modulated by Envelope 5, 40%" | None |
 | Modulation, on a source | "Modulates SVF cutoff, 40%" | None |
 | Modulation that is off | "Cutoff, modulated by Envelope 5, 40%, off" | None |
@@ -180,7 +180,7 @@ The canvas gives a node per tile, control, and port (ui-layer.md, section 9, rul
 
 ### Rules
 
-19. **A tile's description names what feeds it and what it feeds,** with the same words as its module row in the outline: "From Saw and Multiply 6. To Multiply 8 and Scope." Its name stays the module's name. *Why:* a user on the canvas hears where they are in the signal path without opening the outline. Putting it in the description, not the name, keeps Tab between tiles quick, since the screen reader reads the description after a pause or on request. A module whose face is not built yet, but whose spec writes the face's spoken line, puts that line after the neighbours: "From Saw. To Output. Delay, Tape. 375 ms, a dotted eighth. Feedback 50%, 10 echoes above minus 60 dB." The Delay and the Reverb do ([delay, Panel](delay-effect.md#panel), [reverb, Panel](reverb.md#panel)). *Why:* a cabled tile must not lose the line, and one description keeps the neighbours first, where a user listens for them.
+19. **A tile's description names what feeds it and what it feeds,** with the same words as its module row in the outline: "From Saw and Scale. To Amplifier and Scope." Its name stays the module's name. *Why:* a user on the canvas hears where they are in the signal path without opening the outline. Putting it in the description, not the name, keeps Tab between tiles quick, since the screen reader reads the description after a pause or on request. A module whose face is not built yet, but whose spec writes the face's spoken line, puts that line after the neighbours: "From Saw. To Output. Delay, Tape. 375 ms, a dotted eighth. Feedback 50%, 10 echoes above minus 60 dB." The Delay and the Reverb do ([delay, Panel](delay-effect.md#panel), [reverb, Panel](reverb.md#panel)). *Why:* a cabled tile must not lose the line, and one description keeps the neighbours first, where a user listens for them.
 20. **A port's name is its label and what it is, its type and side, and its description names the far end:** "In, audio input. From Saw out." An unconnected port says "Not connected" and, for an input, what plays there now: its default ("Not connected, reads 0"), or what the module's mode plays with no cable ("Not connected, runs at its own rate", [ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md)). A cable that drives the module whatever its mode adds that ("From Clock phase, drives the module in every mode"), and an input or a parameter such a cable leaves unused says so ("Not used while a phase cable is connected"). Its hover text says the same in one line ("Audio input. Not connected, reads 0."), so the words match the jack's shape and fill (visual-system.md, Jacks; #943). A port of a module this build does not know has no type, so its name says only its side: "<label>, input" or "<label>, output". *Why:* the same question as rule 19, one level down.
 21. **An output port node has a `controls` relation to the input port nodes its cables feed,** and to nothing else. *Why:* `controls` is the only AccessKit relation all three platform adapters map (research, section 4): on macOS to linked UI elements, which VoiceOver jumps along, and on Windows and Linux to "controller for". A cable from an output does control what reaches the input, so the meaning holds in that direction only. **Departure:** the WAI-ARIA relation for reading order across elements is `flowto`, and it would fit better, but none of the adapters maps it. This rule is a bonus path; the keys in section 7 are the one users are told about.
 22. **A tile's position in signal-flow order is not its Tab order.** Tab keeps reading order ([panels.md](panels.md#keyboard-without-a-mouse)). *Why:* Tab must follow what a sighted keyboard user sees. The outline is where signal-flow order lives.
@@ -215,7 +215,7 @@ The keys bind by **physical position**: the two keys to the right of P on a US l
 23. **Follow upstream** jumps to the module that feeds the current one. **Follow downstream** jumps to the module it feeds.
     - On a connection row or a focused port, it follows that port's cable or cables.
     - On a module row or a selected tile with exactly one neighbour on that side, it jumps there.
-    - With more than one, a short list opens, one row per neighbour with its ports ("Saw Out to In", "Lowpass to Multiply 8 A"), in signal-flow order. Up, Down, and Enter pick one. Escape, a click outside the list, a tab change, or removal of the source closes it. Other keys keep their usual actions. Modulation sources and targets are in the list too, marked "modulation".
+    - With more than one, a short list opens, one row per neighbour with its ports ("Saw Out to In", "Lowpass to Amplifier In"), in signal-flow order. Up, Down, and Enter pick one. Escape, a click outside the list, a tab change, or removal of the source closes it. Other keys keep their usual actions. Modulation sources and targets are in the list too, marked "modulation".
     - With none, nothing moves, and the screen reader hears "Nothing upstream" or "Nothing downstream".
 
     *Why:* a jump that guessed among several cables would take the user somewhere they did not choose, and they could not tell from the sound alone. The list says how many there are and lets them pick, as the planned cable-by-key list does (#524).
@@ -276,7 +276,7 @@ M on the canvas, with no text field focused, moves through the three settings, a
 
 ## Acceptance criteria
 
-- [x] A test builds the patch map of `subtractive.ron` and checks the goal's example: the summary row; MIDI Note first and Multiply 8 then Audio Out last among the heard rows; every module after all its feeders; and the Not heard section with Scope and Transport.
+- [x] A test builds the patch map of `subtractive.ron` and checks the goal's example: the summary row; MIDI Note first and Amplifier then Audio Out last among the heard rows; every module after all its feeders; and the Not heard section with Scope and Transport.
 - [x] A test of rule 6's tie-break: sources A and C, B fed by A, with A reading first and B reading before C. The order is A, B, C (not A, C, B, which sorting by depth would give).
 - [x] A test checks the first state: the Not heard section and loop rows are expanded, module rows are collapsed, and Down from the summary reaches every module.
 - [x] A test checks that the tile header, the inspector, the matrix, and the outline name a module the same way: "Envelope 5" with two envelopes, "MIDI Note" with one.
@@ -286,7 +286,7 @@ M on the canvas, with no text field focused, moves through the three settings, a
 - [x] A test with a twelve-input mixer checks that its row names three neighbours and "and 9 more", and its connection rows list all twelve.
 - [x] `Ui` harness: Down, Up, Right, Left, Home, End, and letters move as section 5 says, with no screen reader.
 - [x] `Ui` harness: Enter on a module row focuses that tile's first control on the canvas; Escape on the canvas does not return to the outline, and O does, to the same row.
-- [x] `Ui` harness: follow downstream from Saw reaches SVF, and Back returns to Saw, in the outline and on the canvas. On SVF, which feeds Multiply 8 and Scope, the list opens and Enter picks one.
+- [x] `Ui` harness: follow downstream from Saw reaches SVF, and Back returns to Saw, in the outline and on the canvas. On SVF, which feeds Amplifier and Scope, the list opens and Enter picks one.
 - [x] `Ui` harness: a jump to a module inside a collapsed section or loop expands it and focuses the module's row. Enter on an output connection row with two targets opens the list.
 - [x] A test: inside a sub-patch, a port tile whose cables reach the audio output is heard, and one whose cables do not is in Not heard.
 - [x] A test: one LFO output modulating two parameters gives two source-side rows with different UI IDs.

@@ -35,6 +35,7 @@ LOOM_UPDATE_REFERENCES=1 cargo test -p loom-modules --test integration patches::
 mise run reference-report              # list reference renders that are not bit-identical to this machine's render (rewrites nothing)
 mise run help-pages                    # regenerate the module help pages in docs/modules (loom modules --markdown)
 LOOM_UPDATE_TOKENS=1 cargo test -p loom-style the_export_is_current   # write docs/design/style-tokens.json, the token export
+LOOM_UPDATE_MATCH=1 cargo test -p loom-dsp match_table   # write the shapers' match rows in crates/loom-dsp/src/shaper/match_table/rows.rs
 LOOM_UPDATE_GALLERY=1 cargo test -p loom-app gallery_tests   # write the gallery's references in crates/loom-app/gallery
 LOOM_GALLERY_CAPTURE=1 cargo test -p loom-app gallery_tests::capture   # the gallery's views as PNG files in four visions, in target/gallery
 mise run devtel-report                 # development telemetry: where agent and check time goes, re-runs, loops (docs/dev/devtel.md)
@@ -90,7 +91,7 @@ Each is also in the linked doc. A change that breaks one often still builds.
 
 - Name every parameter and port index with a constant looked up from the descriptor, such as `const CUTOFF: usize = SVF.param_index("cutoff").unwrap();` (inputs end in `_IN`, outputs in `_OUT`), never a bare number. `io.split` still binds ports by position, so reorder its patterns by hand when ports move ([Adding a module](CONTRIBUTING.md#adding-a-module)).
 - Use `io.is_connected(i)` to ask whether a cable exists. Use `!io.uses_default(i)` when a copy needs its own voice of an input, including alternate-source fallbacks such as a sidechain or the lane above ([polyphony](docs/design/polyphony.md)).
-- **Unpatched means normalled** (ADR-0043). A module never makes its own default value in code; the switched inputs ADR-0043 lists are the only exceptions, and `tests/normals.rs` checks it. An empty Filter or Effect slot is a thru. Never add a hidden module to fake an absence ([explainer](docs/learn/normals.md)).
+- **Unpatched means normalled** (ADR-0043). A module never makes its own default value in code; the switched inputs ADR-0043 lists are the only exceptions, and `tests/normals.rs` checks it. An empty Filter, Shaper, or Effect slot is a thru. Never add a hidden module to fake an absence ([explainer](docs/learn/normals.md)).
 - A module whose phase input defaults to `PortDefault::OwnPhase` runs its own phase through `crates/loom-modules/src/own_phase.rs` while that input `io.uses_default`; `tests/own_phase.rs` checks it ([oscillators](docs/design/oscillators.md)). A module whose `scale` setting is Patch reads `ctx.tuning()` and `ctx.scale_at(i)`, and Own reads `ctx.own_scale(&scale)` ([scale and tuning](docs/design/scale-and-tuning.md#following-the-scale)).
 - A module that smooths a continuous parameter implements `param_glide` (`tests/param_glide.rs`). A module with state implements `copy_state_from` (ADR-0022), usually with `loom_core::copy_state`.
 - Test each module with the `loom-test` harness: block sizes 1, 77, and 512 against a reference WAV file ([spec](docs/design/module-test-harness.md)). Tests that compare exact output values use output safety Off and play past the fade-in.

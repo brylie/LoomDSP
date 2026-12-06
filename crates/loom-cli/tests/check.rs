@@ -171,7 +171,7 @@ fn check_passes_on_the_polysynth_large_example() {
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(out.status.success(), "{stdout}{stderr}");
     assert!(stdout.contains("\"Layered polysynth (benchmark)\""), "{stdout}");
-    assert!(stdout.contains("96 modules, 119 cables"), "{stdout}");
+    assert!(stdout.contains("97 modules, 120 cables"), "{stdout}");
     assert!(stdout.contains("no feedback loops"), "{stdout}");
     assert!(!stdout.contains("not processed"), "{stdout}");
     assert!(!stdout.contains("unknown module"), "{stdout}");

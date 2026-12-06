@@ -18,8 +18,8 @@ fn ids(list: &[ModuleId]) -> BTreeSet<u32> {
     list.iter().map(|id| id.0).collect()
 }
 
-/// A voice: phase into a sine into a multiply, whose gain two oscillators
-/// modulate. Returns (phase, sine, lfo phase, lfo a, lfo b, multiply).
+/// A voice: phase into a sine into an Amplifier, whose gain two oscillators
+/// modulate. Returns (phase, sine, lfo phase, lfo a, lfo b, Amplifier).
 fn voice(c: &mut Controller) -> [ModuleId; 6] {
     let phase = c.add_module("loom.phase.generator").unwrap();
     let sine = c.add_module("loom.osc.sine").unwrap();
@@ -27,9 +27,9 @@ fn voice(c: &mut Controller) -> [ModuleId; 6] {
     c.set_param_named(lfo_phase, "tune", 3.0).unwrap();
     let lfo_a = c.add_module("loom.osc.sine").unwrap();
     let lfo_b = c.add_module("loom.osc.saw").unwrap();
-    let vca = c.add_module("loom.math.mul").unwrap();
+    let vca = c.add_module("loom.level.amp").unwrap();
     c.connect_named(phase, "phase", sine, "phase").unwrap();
-    c.connect_named(sine, "out", vca, "a").unwrap();
+    c.connect_named(sine, "out", vca, "in").unwrap();
     c.connect_named(lfo_phase, "phase", lfo_a, "phase").unwrap();
     c.connect_named(lfo_phase, "phase", lfo_b, "phase").unwrap();
     c.add_assignment_named(lfo_a, "out", vca, "gain", 0.3).unwrap();
@@ -138,7 +138,7 @@ fn duplicate_keeps_incoming_links_and_drops_outgoing_ones() {
     let original_cables: Vec<_> = c.graph().cables().collect();
     let original_assignments: Vec<_> = c.graph().assignments().map(|(id, a)| (id, *a)).collect();
 
-    // Duplicate the sine and the multiply. The phase and the oscillators
+    // Duplicate the sine and the Amplifier. The phase and the oscillators
     // stay outside; the audio output is outgoing.
     let group = Group::from_selection(
         c.graph(),
@@ -269,10 +269,10 @@ fn paste_reads_hand_edited_text_and_ignores_midi_mappings() {
         version: 1,
         metadata: Metadata(name: "Somebody's patch"),
         modules: [
-            (id: 10, kind: "loom.math.mul", params: {"gain": 0.25}),
+            (id: 10, kind: "loom.level.amp", params: {"gain": 0.25}),
             (id: 20, kind: "loom.osc.sine"),
         ],
-        cables: [(from: (20, "out"), to: (10, "a"))],
+        cables: [(from: (20, "out"), to: (10, "in"))],
         midi: [(target: (10, "gain"), channel: 0, controller: 7)],
     )"#;
     let mut c = parts().controller;
@@ -453,12 +453,12 @@ fn a_paste_larger_than_the_command_queue_goes_in_over_several_commits() {
     let mut parts = create_engine(loom_modules::registry(), config);
     let mut positions = BTreeMap::new();
     let mut voice_ids = Vec::new();
-    for kind in ["loom.phase.generator", "loom.osc.sine", "loom.math.mul"] {
+    for kind in ["loom.phase.generator", "loom.osc.sine", "loom.level.amp"] {
         voice_ids.push(parts.controller.add_module(kind).unwrap());
     }
     let c = &mut parts.controller;
     c.connect_named(voice_ids[0], "phase", voice_ids[1], "phase").unwrap();
-    c.connect_named(voice_ids[1], "out", voice_ids[2], "a").unwrap();
+    c.connect_named(voice_ids[1], "out", voice_ids[2], "in").unwrap();
     c.commit().unwrap();
     parts.engine.process(&mut [0.0; 16], &mut [0.0; 16]);
     let c = &mut parts.controller;
@@ -491,9 +491,9 @@ fn a_paste_larger_than_the_command_queue_goes_in_over_several_commits() {
 #[test]
 fn copy_and_paste_keep_control_ranges() {
     let mut c = parts().controller;
-    let mul = c.add_module("loom.math.mul").unwrap();
-    c.set_range(mul, 0, ParamRange::new(-5.0, 5.0)).unwrap();
-    c.set_param(mul, 0, 4.0).unwrap();
+    let scale = c.add_module("loom.level.scale").unwrap();
+    c.set_range(scale, 0, ParamRange::new(-5.0, 5.0)).unwrap();
+    c.set_param(scale, 0, 4.0).unwrap();
     let mut positions = spread(&c);
     let text = Group::from_selection(
         c.graph(),
@@ -501,11 +501,11 @@ fn copy_and_paste_keep_control_ranges() {
         &flat(c.graph()),
         &root(),
         &positions,
-        &ids(&[mul]),
+        &ids(&[scale]),
         false,
     )
     .to_text(None);
-    assert!(text.contains(r#"ranges: {"gain": (-5.0, 5.0)}"#), "{text}");
+    assert!(text.contains(r#"ranges: {"factor": (-5.0, 5.0)}"#), "{text}");
     let group = Group::from_text(&text, c.registry(), None).unwrap();
     let new = add_flat(&group, &mut c, &mut positions, (1200.0, 600.0)).unwrap();
     let node = c.graph().node(ModuleId(new[0])).unwrap();
@@ -589,13 +589,13 @@ const NESTED: &str = r#"Patch(
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch")),
                 PatchModule(id: 2, kind: "loom.phase.generator@1"),
                 PatchModule(id: 3, kind: "loom.osc.sine@1"),
-                PatchModule(id: 4, kind: "loom.math.mul@1", params: {"gain": 0.5}),
+                PatchModule(id: 4, kind: "loom.level.amp@1", params: {"gain": 0.5}),
                 PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("out")),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "pitch")),
                 PatchCable(from: (2, "phase"), to: (3, "phase")),
-                PatchCable(from: (3, "out"), to: (4, "a")),
+                PatchCable(from: (3, "out"), to: (4, "in")),
                 PatchCable(from: (4, "out"), to: (5, "in")),
             ],
             modulation: [
@@ -722,7 +722,7 @@ fn a_sub_patch_tile_copies_with_its_definition_and_pastes_back_whole() {
     assert_eq!(
         other.graph().assignments().count(),
         2,
-        "the LFO onto the inner multiply, and the inner one, once"
+        "the LFO onto the inner Amplifier, and the inner one, once"
     );
 }
 

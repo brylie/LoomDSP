@@ -40,6 +40,19 @@ pub(super) fn decibel_text(gain: f32) -> String {
     }
 }
 
+/// A gain in whole dB, as a drive reads: "0 dB", "+9 dB", "−6 dB", with the
+/// true minus sign.
+pub(super) fn whole_decibel_text(db: f32) -> String {
+    let db = db.round();
+    if db > 0.0 {
+        format!("+{db} dB")
+    } else if db < 0.0 {
+        format!("−{} dB", -db)
+    } else {
+        "0 dB".to_string()
+    }
+}
+
 /// A typed gain in decibels: what [`decibel_text`] writes, an ASCII minus,
 /// or "-inf". A plain number is in dB too.
 pub(super) fn parse_decibels(text: &str) -> Option<f32> {

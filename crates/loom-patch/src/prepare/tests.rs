@@ -11,7 +11,7 @@ fn detached_load_at_the_slot_limit_plays_both_stereo_sides() {
                 PatchModule(id: 1, kind: "loom.math.constant@1", params: {"value": 0.25}),
                 PatchModule(id: 2, kind: "loom.math.constant@1", params: {"value": 0.5}),
                 PatchModule(id: 3, kind: "loom.mix.join@1"),
-                PatchModule(id: 4, kind: "loom.math.mul@1"),
+                PatchModule(id: 4, kind: "loom.level.amp@1"),
                 PatchModule(id: 5, kind: "loom.io.audio-out@1"),
             ],
             modulation: [
@@ -21,13 +21,13 @@ fn detached_load_at_the_slot_limit_plays_both_stereo_sides() {
             cables: [
                 PatchCable(from: (1, "out"), to: (3, "left")),
                 PatchCable(from: (2, "out"), to: (3, "right")),
-                PatchCable(from: (3, "out"), to: (4, "a")),
+                PatchCable(from: (3, "out"), to: (4, "in")),
                 PatchCable(from: (4, "out"), to: (5, "in")),
             ],
         )"#,
     )
     .unwrap();
-    // Two constants, Join, two Multiply instances and the automatic Transport.
+    // Two constants, Join, two Amplifier instances and the automatic Transport.
     let config = EngineConfig {
         command_capacity: 1,
         max_modules: 6,

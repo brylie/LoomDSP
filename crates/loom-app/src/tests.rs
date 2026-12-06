@@ -32,7 +32,7 @@ fn a_staged_paste_says_which_panels_were_put_right() {
         ..EngineConfig::default()
     });
     let modules: Vec<String> = (1..10)
-        .map(|id| format!("PatchModule(id: {id}, kind: \"loom.math.mul@1\")"))
+        .map(|id| format!("PatchModule(id: {id}, kind: \"loom.level.amp@1\")"))
         .collect();
     let text = format!(
         r#"Patch(version: 1, subpatches: {{"amp": SubPatch(
@@ -331,7 +331,7 @@ fn live_value_overflow_warning_is_latched_per_patch() {
     let source = app.session.controller.add_module("loom.math.constant").unwrap();
     let mut last = None;
     for _ in 0..257 {
-        let target = app.session.controller.add_module("loom.math.add").unwrap();
+        let target = app.session.controller.add_module("loom.level.scale").unwrap();
         let offset = app
             .session
             .controller
@@ -1153,11 +1153,11 @@ pub(crate) fn command_key(c: char) -> Message {
     })
 }
 
-/// A sine into a multiply, both selected, at known places.
+/// A sine into an Amplifier, both selected, at known places.
 fn two_selected(app: &mut App) -> (ModuleId, ModuleId) {
     let sine = app.session.controller.add_module("loom.osc.sine").unwrap();
-    let vca = app.session.controller.add_module("loom.math.mul").unwrap();
-    app.session.controller.connect_named(sine, "out", vca, "a").unwrap();
+    let vca = app.session.controller.add_module("loom.level.amp").unwrap();
+    app.session.controller.connect_named(sine, "out", vca, "in").unwrap();
     app.session.controller.set_param_named(vca, "gain", 0.4).unwrap();
     app.session.positions.insert(sine.0, (0.0, 0.0));
     app.session.positions.insert(vca.0, (240.0, 0.0));
@@ -1406,7 +1406,7 @@ fn a_step_name_does_not_outlive_its_edit() {
         app.session.controller.set_param_named(vca, "gain", 0.9).unwrap();
         app.commit();
     });
-    assert_eq!(step_name(&app).as_deref(), Some("change Multiply Gain"));
+    assert_eq!(step_name(&app).as_deref(), Some("change Amplifier Gain"));
 }
 
 /// A clipboard read that finishes after another patch opened is dropped.
@@ -2020,7 +2020,7 @@ fn a_range_note_shows_in_the_status_bar() {
     let path = dir.join("range.ron");
     std::fs::write(
             &path,
-            r#"Patch(version: 1, modules: [(id: 1, kind: "loom.math.mul@1", params: {"gain": 5.0}, ranges: {"gain": (-0.1, 0.1)})])"#,
+            r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.scale@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})])"#,
         )
         .unwrap();
     let app = App::new(Args {
@@ -2049,7 +2049,7 @@ fn opening_a_patch_names_only_its_load_notes() {
     let noted = dir.join("noted.ron");
     std::fs::write(
             &noted,
-            r#"Patch(version: 1, modules: [(id: 1, kind: "loom.math.mul@1", params: {"gain": 5.0}, ranges: {"gain": (-0.1, 0.1)})])"#,
+            r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.scale@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})])"#,
         )
         .unwrap();
     app.open_path(&noted);
@@ -2070,36 +2070,36 @@ fn opening_a_patch_names_only_its_load_notes() {
     );
 }
 
-/// control-ranges.md: Multiply's gain shows a **Range** selector. A
+/// control-ranges.md: Scale's factor shows a **Range** selector. A
 /// smaller range clamps the value, as one undo step, and the tile knob
 /// then spans the selected range. Undo brings back range and value.
 #[test]
 fn the_inspector_selects_a_control_range() {
     let mut app = app();
-    let mul = app.session.controller.add_module("loom.math.mul").unwrap();
-    app.session.controller.set_param(mul, 0, 0.5).unwrap();
+    let scale = app.session.controller.add_module("loom.level.scale").unwrap();
+    app.session.controller.set_param(scale, 0, 0.5).unwrap();
     app.commit();
-    let _ = app.send(Message::Inspector(crate::inspector::Message::SelectModule(mul.0)));
-    let gain_row = |app: &App| {
+    let _ = app.send(Message::Inspector(crate::inspector::Message::SelectModule(scale.0)));
+    let factor_row = |app: &App| {
         let inspector::Inspector::Module(rows) = app.ui_snapshot().inspector else {
             panic!("one module is selected");
         };
-        rows.params.into_iter().find(|p| p.label == "Gain").unwrap()
+        rows.params.into_iter().find(|p| p.label == "Factor").unwrap()
     };
-    let range = gain_row(&app).range.expect("a Range selector");
-    assert_eq!(range.choices.len(), 7);
-    assert_eq!(range.choices[0], "-0.1 to 0.1");
+    let range = factor_row(&app).range.expect("a Range selector");
+    assert_eq!(range.choices.len(), 8);
+    assert_eq!(range.choices[1], "-0.1 to 0.1");
     assert_eq!(range.choices[range.selected.unwrap()], "-1 to 1");
 
     let _ = app.send(Message::Inspector(crate::inspector::Message::Range {
-        module: mul.0,
+        module: scale.0,
         index: 0,
-        range: 0,
+        range: 1,
     }));
-    let row = gain_row(&app);
-    assert_eq!(row.range.unwrap().selected, Some(0));
+    let row = factor_row(&app);
+    assert_eq!(row.range.unwrap().selected, Some(1));
     assert_eq!(
-        app.session.controller.graph().node(mul).unwrap().params[0],
+        app.session.controller.graph().node(scale).unwrap().params[0],
         0.1,
         "clamped"
     );
@@ -2110,24 +2110,24 @@ fn the_inspector_selects_a_control_range() {
             .undo_step()
             .map(|s| s.name().to_string())
             .as_deref(),
-        Some("change Multiply Gain range")
+        Some("change Scale Factor range")
     );
     // The tile knob and its keyboard steps span -0.1 to 0.1.
     let widget = app
         .session
         .controller
         .graph()
-        .node(mul)
+        .node(scale)
         .unwrap()
         .descriptor
         .panel
         .widgets
         .iter()
-        .position(|w| w.binds("gain"))
+        .position(|w| w.binds("factor"))
         .unwrap();
     let spec = app
         .control_target(
-            mul.0,
+            scale.0,
             crate::surface::WidgetIndex(widget),
             loom_canvas::ControlPart::Main,
         )
@@ -2140,7 +2140,7 @@ fn the_inspector_selects_a_control_range() {
     );
 
     let _ = app.send(Message::Undo);
-    let node = app.session.controller.graph().node(mul).unwrap();
+    let node = app.session.controller.graph().node(scale).unwrap();
     assert_eq!(
         (node.params[0], node.range(0)),
         (0.5, Some(loom_core::ParamRange::new(-1.0, 1.0)))
