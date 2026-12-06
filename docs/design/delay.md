@@ -46,7 +46,7 @@ Two time-domain building blocks (`MT-DELAY-02` and `MT-DELAY-03`) for echoes, ch
 - **Name:** `All-Pass`
 - **Category:** `Time`
 - **Description:** `"Delay-line all-pass filter. Passes all frequencies at equal steady-state level while smearing phase, for reverbs and diffusers."`
-- **Panel:** `9 × 8` grid units: the taps face, `9 × 5`, at `(0, 0)`, and the knobs for `time` at `(1, 5)` and `gain` at `(5, 5)`.
+- **Panel:** `9 × 9` grid units: the taps face, `9 × 6`, at `(0, 0)`, and the knobs for `time` at `(1, 6)` and `gain` at `(5, 6)`. The face is a row taller than the Delay Line's because it is signed: each half of the plot has half the height, and the extra row keeps the stem at gain 0 visible under its handle.
 - **Face** (Implemented with #951): the taps face, on a fixed logarithmic axis from 0.1 ms to 200 ms, with the axis at the plot's middle: its impulse response as stems, the stem at 0 at the axis start, a negative stem below the axis and hollow, close stems merged into a dashed falling line, with the Time handle at the height of its first echo, `1 - gain²`, and a "Time 10.0 ms" readout, and a band while a cable or an assignment moves the time. Gain stays a knob ([module faces, The taps face](module-faces.md#the-taps-face)).
 - **Display value:** `time_now`, as the Delay Line's, after the clamp to its 2-sample floor and its longest time. Its range is 0 to 0.2 s.
 

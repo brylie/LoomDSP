@@ -34,7 +34,7 @@ A delay-based filter that passes every frequency at the same level but smears th
 
 ## Panel
 
-9 by 8 grid units.
+9 by 9 grid units.
 
 - Taps face, with handles on **Time** (`time`)
 - Knob: **Time** (`time`)

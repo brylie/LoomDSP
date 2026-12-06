@@ -534,9 +534,11 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         "the number lines of module-faces.md's table, Phase Wrap and Fold with them"
     );
     assert_eq!(faces[3], 3, "the Delay, the Delay Line, and the All-Pass");
-    for id in ["loom.time.delay", "loom.time.allpass"] {
+    // The All-Pass is the one signed face: each half has half the plot, so
+    // its face is a row taller and a stem at gain 0 shows under its handle.
+    for (id, size) in [("loom.time.delay", (9, 8)), ("loom.time.allpass", (9, 9))] {
         let d = loom_modules::registry().get(id).expect(id);
-        assert_eq!((d.panel.width, d.panel.height), (9, 8), "{id}'s panel");
+        assert_eq!((d.panel.width, d.panel.height), size, "{id}'s panel");
     }
 }
 
