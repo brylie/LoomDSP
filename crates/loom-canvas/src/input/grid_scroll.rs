@@ -24,7 +24,7 @@ pub const SCROLL_HINT: &str = "Shift and the wheel scrolls the steps.";
 pub const SCROLLS_TAIL: &str = "Shift and the wheel scrolls.";
 
 /// The hover text of a scrollbar's thumb.
-pub const THUMB_HOVER: &str = "Scroll to see more steps";
+pub const THUMB_HOVER: &str = "Scroll to see more steps. The arrow keys reach every step.";
 
 /// How long a step arrow held down waits before it repeats, as a
 /// platform's scrollbar arrow does.
@@ -133,10 +133,12 @@ impl CanvasModel<'_> {
 
     /// After a scroll the pointer made, the keyboard's cell in the grid
     /// stays in view: it moves to the nearest cell in view in its lane,
-    /// with nothing said. A grab on it lets go, and says so; a field open
-    /// on it closes with no edit. A cell that comes back into view later
-    /// keeps the focus where it went (panel-widgets.md, Step grid,
-    /// Scrolling).
+    /// with nothing said. When its lane has no cell in view, it moves to
+    /// the nearest lane that has, the upper one of two as near, and with no
+    /// lane in view the keys leave the cells for the grid. A grab on it
+    /// lets go, and says so; a field open on it closes with no edit. A cell
+    /// that comes back into view later keeps the focus where it went
+    /// (panel-widgets.md, Step grid, Scrolling).
     fn keep_cell_in_view(&self, state: &mut CanvasInput, (module, widget): (u32, usize), out: &mut Reaction) {
         if state.focus.control() != Some((module, widget)) {
             return;
@@ -153,10 +155,18 @@ impl CanvasModel<'_> {
         else {
             return;
         };
-        let shown = view.in_view(place, data, lane);
-        if shown.contains(&step) || shown.is_empty() {
+        if view.in_view(place, data, lane).contains(&step) {
             return;
         }
+        // The lane itself first, then the lanes above and below it, nearest
+        // first: the first with a cell in view.
+        let lanes = view.lanes.len();
+        let target = (0..lanes)
+            .flat_map(|by| [lane.checked_sub(by), (by > 0).then_some(lane + by)])
+            .flatten()
+            .filter(|&other| other < lanes)
+            .map(|other| (other, view.in_view(place, data, other)))
+            .find(|(_, shown)| !shown.is_empty());
         if field.is_some() {
             state.focus.close_typing();
         }
@@ -164,14 +174,21 @@ impl CanvasModel<'_> {
             self.end_edit_group(out, true);
             state.let_go = true;
         }
-        let nearest = step.clamp(shown.start, shown.end - 1);
-        state.focus.set_grid_cell(Some(GridFocus {
-            lane,
-            step: nearest,
-            grab: false,
-        }));
-        // The grid's current cell moves with it, so Enter comes back to it.
-        state.grid_last = Some((module, widget, lane, nearest));
+        match target {
+            Some((lane, shown)) => {
+                let nearest = step.clamp(shown.start, shown.end - 1);
+                state.focus.set_grid_cell(Some(GridFocus {
+                    lane,
+                    step: nearest,
+                    grab: false,
+                }));
+                // The grid's current cell moves with it, so Enter comes
+                // back to it.
+                state.grid_last = Some((module, widget, lane, nearest));
+            }
+            // No cell is in view: the keys leave the cells for the grid.
+            None => state.focus.set_grid_cell(None),
+        }
         out.redraw();
     }
 
@@ -180,20 +197,22 @@ impl CanvasModel<'_> {
     /// the grid scrolls the least that shows it, with no easing. When the
     /// view moved under a cell that stayed, as a screen reader's scroll
     /// does, the cell comes along to the nearest cell in view, as after a
-    /// pointer's scroll (panel-widgets.md, Step grid, Scrolling).
+    /// pointer's scroll (panel-widgets.md, Step grid, Scrolling). An open
+    /// Set value… field stands for its cell: a scroll that hides the cell
+    /// closes it, as [`Self::keep_cell_in_view`] does.
     pub(super) fn reveal_grid_cell(&self, state: &mut CanvasInput, out: &mut Reaction) {
-        let (Some((module, widget)), Some(cell)) = (state.focus.control(), state.focus.grid_cell()) else {
+        let (Some((module, widget)), Some((lane, step))) = (state.focus.control(), Self::keys_cell(state)) else {
             state.revealed_cell = None;
             return;
         };
-        let key = (module, widget, cell.lane, cell.step);
+        let key = (module, widget, lane, step);
         let moved = state.revealed_cell != Some(key);
         if let Some((view, place, _)) = self.grid_now(state, module, widget) {
             let across = usize::from(view.across);
-            let first = if cell.step < place.first {
-                Some(cell.step)
-            } else if cell.step >= place.first + across {
-                Some(cell.step + 1 - across)
+            let first = if step < place.first {
+                Some(step)
+            } else if step >= place.first + across {
+                Some(step + 1 - across)
             } else {
                 None
             };
@@ -205,10 +224,17 @@ impl CanvasModel<'_> {
                 None => {}
             }
         }
-        state.revealed_cell = state
+        state.revealed_cell = Self::keys_cell(state).map(|(lane, step)| (module, widget, lane, step));
+    }
+
+    /// The cell the keys are on, as (lane, step): the focused cell, or the
+    /// cell of an open Set value… field.
+    fn keys_cell(state: &CanvasInput) -> Option<(usize, usize)> {
+        state
             .focus
             .grid_cell()
-            .map(|cell| (module, widget, cell.lane, cell.step));
+            .map(|cell| (cell.lane, cell.step))
+            .or_else(|| state.focus.typed().and_then(|field| field.cell))
     }
 
     /// Shift and the wheel over a grid that has somewhere to scroll
@@ -235,12 +261,14 @@ impl CanvasModel<'_> {
             return false;
         }
         // Down, or right, goes on to later steps. Shift turns a wheel's
-        // steps sideways on some systems, so either axis counts.
+        // steps sideways on some systems, so either axis counts. A
+        // negative delta on either axis reveals what is below or to the
+        // right, as in the Panel pane's scrolling (`panel_host.rs`).
         let (along, cell) = match delta {
-            ScrollDelta::Lines { x, y } => (if y != 0.0 { -y } else { x }, 1.0),
+            ScrollDelta::Lines { x, y } => (if y != 0.0 { -y } else { -x }, 1.0),
             ScrollDelta::Pixels { x, y } => {
                 let side = f32::from(crate::CELL_UNITS) * crate::scene::GRID * state.camera.zoom;
-                (if y != 0.0 { -y } else { x }, side.max(1.0))
+                (if y != 0.0 { -y } else { -x }, side.max(1.0))
             }
         };
         state.grid_wheel += along / cell;

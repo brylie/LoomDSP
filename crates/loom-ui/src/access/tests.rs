@@ -299,6 +299,8 @@ fn every_role_and_action_maps_to_its_own() {
         Action::Collapse,
         Action::SetTextSelection,
         Action::ReplaceSelectedText,
+        Action::ScrollLeft,
+        Action::ScrollRight,
     ];
     let kits: Vec<KitAction> = actions.iter().map(|action| action.kit()).collect();
     for (i, a) in kits.iter().enumerate() {

@@ -73,7 +73,11 @@ impl CanvasModel<'_> {
     /// takes the keys it acts on and also `+`, `=`, and G, so a key meant
     /// for a cell never reaches the canvas; Tab leaves and goes on to the
     /// panel's Tab, and Escape lets go of a grab, then leaves. Alt and the
-    /// command keys go on, except Ctrl+Home and Ctrl+End (Cmd on a Mac).
+    /// command keys go on, except Ctrl+Home and Ctrl+End (Cmd on a Mac)
+    /// and, for a keyboard with no Home, End, or Page keys, Ctrl+Left and
+    /// Ctrl+Right, which do what Home and End do, and Ctrl+Up and
+    /// Ctrl+Down, which do what Page Up and Page Down do. On a grid of one
+    /// lane, Page Up and Page Down move a page of steps, the steps across.
     /// The keys work in learn mode too, where they arm nothing.
     pub(super) fn grid_keys(
         &self,
@@ -140,6 +144,14 @@ impl CanvasModel<'_> {
             );
         };
         let (lane, step) = (cell.lane, cell.step);
+        // The compact keyboard's Home, End, and Page keys (Cmd on a Mac).
+        let (key, command) = match *key {
+            Key::Left if command => (&Key::Home, false),
+            Key::Right if command => (&Key::End, false),
+            Key::Up if command => (&Key::PageUp, false),
+            Key::Down if command => (&Key::PageDown, false),
+            _ => (key, command),
+        };
         match *key {
             Key::Tab => {
                 state.focus.set_grid_cell(None);
@@ -196,6 +208,16 @@ impl CanvasModel<'_> {
                 if cell.grab {
                     let size = if up { PAGE_STEP } else { -PAGE_STEP };
                     self.step_value((module, widget), cell, held.map(|c| c.value), size, now, out);
+                } else if lanes == 1 {
+                    // One lane has no lanes to page through: a page is
+                    // the steps across, as the scrollbar's track pages.
+                    let across = usize::from(view.across);
+                    let next = if up {
+                        step.saturating_sub(across)
+                    } else {
+                        step.saturating_add(across)
+                    };
+                    go(state, out, self.drawn_cell(module, widget, lane, next));
                 } else {
                     let target = if up { 0 } else { lanes - 1 };
                     go(state, out, self.drawn_cell(module, widget, target, step));

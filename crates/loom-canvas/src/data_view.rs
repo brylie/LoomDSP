@@ -657,7 +657,7 @@ fn grid_picture(view: &GridView, data: &GridData, place: GridPlace, style: &Styl
 
 /// A step grid's scrollbar, while it has somewhere to scroll: the track's
 /// outline in `control_edge`, 3:1 on the tile (`Floor::Mark`), the thumb
-/// filled as a scroll container's is, and an arrow at each end. With
+/// filled as a scroll container's is, and a plain triangle at each end. With
 /// nowhere to scroll its row stays empty, as a scroll container's gutter
 /// does (panel-widgets.md, Step grid, Scrolling).
 fn bar_shapes(view: &GridView, data: &GridData, place: GridPlace, style: &Style) -> Vec<Shape> {
@@ -671,16 +671,17 @@ fn bar_shapes(view: &GridView, data: &GridData, place: GridPlace, style: &Style)
         Shape::new(parts.track, scroll.radius, Color::TRANSPARENT, edge, controls.edge),
         Shape::new(parts.thumb, scroll.radius, thumb, thumb, 0.0),
     ];
-    shapes.extend(crate::controls::arrow(
+    let base = controls.arrow[0];
+    shapes.extend(crate::controls::triangle(
         parts.back.center(),
         crate::controls::Pointing::Left,
-        controls.arrow,
+        base,
         style,
     ));
-    shapes.extend(crate::controls::arrow(
+    shapes.extend(crate::controls::triangle(
         parts.forward.center(),
         crate::controls::Pointing::Right,
-        controls.arrow,
+        base,
         style,
     ));
     shapes

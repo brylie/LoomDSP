@@ -115,20 +115,38 @@ fn reduced_motion_draws_the_same_each_time() {
 }
 
 /// Each cell with the keys or the pointer on a part differs from the plain
-/// cell: the hovered control, the focused control, handle, port, and tile.
+/// cell: the hovered control, the focused control, handle, step grid cell,
+/// port, and tile.
 #[test]
 fn each_pose_shows() {
-    for id in ["loom.filter.svf", "loom.filter.crossover"] {
+    let poses: &[(&str, &[&str])] = &[
+        (
+            "loom.filter.svf",
+            &[
+                " hover text",
+                " focused, widest text",
+                "Face handle focused",
+                " port focused",
+                "Selected and focused",
+            ],
+        ),
+        (
+            "loom.filter.crossover",
+            &[
+                " hover text",
+                " focused, widest text",
+                "Face handle focused",
+                " port focused",
+                "Selected and focused",
+            ],
+        ),
+        ("loom.note.chord", &["Step grid cell focused"]),
+    ];
+    for &(id, words) in poses {
         let mut sheet = sheet(id, SHORT);
         let plain = cell(&sheet, "100%");
         let plain = record(&mut sheet, &plain);
-        for words in [
-            " hover text",
-            " focused, widest text",
-            "Face handle focused",
-            " port focused",
-            "Selected and focused",
-        ] {
+        for &words in words {
             let posed = cell(&sheet, words);
             assert_ne!(record(&mut sheet, &posed), plain, "{id}: {words}");
             // The selected tile alone does not explain the difference.
@@ -434,15 +452,21 @@ fn the_number_of_cells_follows_the_modes() {
             module.id
         );
         let handle = sheet.face_handle().is_some();
+        let grid = module
+            .panel
+            .widgets
+            .iter()
+            .any(|w| matches!(w.kind, WidgetKind::Grid { .. }));
         let port = sheet.first_port().is_some();
         let left_out = 2 * usize::from(!controls)
+            + usize::from(!grid)
             + 2 * usize::from(!free)
             + usize::from(!shows_text)
             + usize::from(!handle)
             + usize::from(!port)
             + usize::from(modulated(module).is_none())
             + usize::from(!moves(module));
-        assert_eq!(sheet.cells.len(), 19 + chosen - left_out, "{}", module.id);
+        assert_eq!(sheet.cells.len(), 20 + chosen - left_out, "{}", module.id);
         assert_eq!(has("Every control at maximum"), free, "{}", module.id);
     }
 }

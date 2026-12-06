@@ -76,22 +76,32 @@ struct Rig {
     selected: BTreeSet<u32>,
     state: CanvasInput,
     reduced: bool,
+    /// The cell of the last "Set value…" the app asked for, which every
+    /// model after it keeps asking for, as the app does, so it is not a
+    /// new request.
+    request: Option<(usize, usize)>,
 }
 
 impl Rig {
     /// The grid with `steps` drawn in each lane, all gates off and values
     /// at 0.5, its tile selected.
     fn new(steps: usize) -> Self {
+        Self::with_lanes(steps, steps)
+    }
+
+    /// The grid with `gate` steps drawn in the gate lane and `level` in
+    /// the level lane.
+    fn with_lanes(gate: usize, level: usize) -> Self {
         let mut views = DataViews::default();
         views.set(
             TILE,
             GRID_WIDGET,
             GridData {
                 lanes: vec![
-                    vec![GridCell { on: false, value: 0.0 }; steps],
-                    vec![GridCell { on: false, value: 0.5 }; steps],
+                    vec![GridCell { on: false, value: 0.0 }; gate],
+                    vec![GridCell { on: false, value: 0.5 }; level],
                 ],
-                steps: vec![steps; 2],
+                steps: vec![gate, level],
                 ..GridData::default()
             },
         );
@@ -101,6 +111,7 @@ impl Rig {
             selected: BTreeSet::from([TILE]),
             state: CanvasInput::default(),
             reduced: false,
+            request: None,
         };
         // The first frame frames the patch; the camera then goes back to
         // zoom 1, so a screen point is the world point.
@@ -115,9 +126,15 @@ impl Rig {
     /// Sends `event` with the pointer at `at`, gives back the scrolls, and
     /// returns what the canvas reported.
     fn send(&mut self, event: Option<Event>, at: Option<Point>, now: Instant) -> Vec<CanvasEvent> {
-        let model = CanvasModel::new(&self.scene, &self.selected)
+        let mut model = CanvasModel::new(&self.scene, &self.selected)
             .data(&self.views)
             .reduced_motion(self.reduced);
+        if let Some(cell) = self.request {
+            model = model
+                .focus_request(2, Some((TILE, GRID_WIDGET)))
+                .focus_cell(Some(cell))
+                .focus_typing(true);
+        }
         let moment = Moment {
             pointer: at,
             bounds: Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
@@ -248,6 +265,31 @@ impl Rig {
             .map(|cell| (cell.lane, cell.step, cell.grab))
     }
 
+    /// Opens the cell menu's "Set value…" field on `(lane, step)`, as the
+    /// app asks for it: the second focus request acts.
+    fn set_value(&mut self, (lane, step): (usize, usize), now: Instant) {
+        for key in [1, 2] {
+            let model = CanvasModel::new(&self.scene, &self.selected)
+                .data(&self.views)
+                .focus_request(key, Some((TILE, GRID_WIDGET)))
+                .focus_cell(Some((lane, step)))
+                .focus_typing(true);
+            let moment = Moment {
+                pointer: None,
+                bounds: Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
+                now,
+            };
+            let _ = self.state.handle(&model, &Event::Redraw, moment);
+        }
+        self.request = Some((lane, step));
+        assert_eq!(self.field(), Some((lane, step)), "the field is open");
+    }
+
+    /// The cell of the open "Set value…" field.
+    fn field(&self) -> Option<(usize, usize)> {
+        self.state.focus.typed().and_then(|field| field.cell)
+    }
+
     /// Focuses the grid from the keyboard and goes inside, on the first
     /// cell.
     fn enter(&mut self, now: Instant) {
@@ -370,8 +412,8 @@ fn the_thumb_drags_in_proportion() {
 }
 
 /// Shift and the wheel over the grid scrolls it a step a notch, and a
-/// trackpad's pixels add up to a cell's width a step. Without Shift the
-/// wheel zooms the canvas, as before.
+/// trackpad's pixels add up to a cell's width a step, on either axis.
+/// Without Shift the wheel zooms the canvas, as before.
 #[test]
 fn shift_and_the_wheel_scrolls_the_steps() {
     let now = Instant::now();
@@ -390,6 +432,20 @@ fn shift_and_the_wheel_scrolls_the_steps() {
     let half = ScrollDelta::Pixels { x: 0.0, y: -side / 2.0 };
     assert!(scrolls(&rig.wheel(half, over, now)).is_empty(), "half a cell");
     assert_eq!(scrolls(&rig.wheel(half, over, now)), [1], "a whole cell");
+    // A sideways wheel or swipe goes the same way: a negative x reveals
+    // what is to the right, as a negative y reveals what is below.
+    assert_eq!(
+        scrolls(&rig.wheel(ScrollDelta::Lines { x: -1.0, y: 0.0 }, over, now)),
+        [2]
+    );
+    assert_eq!(
+        scrolls(&rig.wheel(ScrollDelta::Pixels { x: -side, y: 0.0 }, over, now)),
+        [3]
+    );
+    assert_eq!(
+        scrolls(&rig.wheel(ScrollDelta::Lines { x: 1.0, y: 0.0 }, over, now)),
+        [2]
+    );
     assert_eq!(rig.state.camera.zoom, 1.0, "the canvas did not zoom");
     rig.shift(false, now);
     assert!(scrolls(&rig.wheel(ScrollDelta::Lines { x: 0.0, y: -1.0 }, over, now)).is_empty());
@@ -599,4 +655,70 @@ fn the_hints_on_a_grid_that_scrolls() {
     let short = Rig::new(ACROSS);
     let model = CanvasModel::new(&short.scene, &short.selected).data(&short.views);
     assert_eq!(model.scroll_hint_at(TILE, GRID_WIDGET, row), None, "nowhere to scroll");
+}
+
+/// An open "Set value…" field stands for its cell: a scroll that hides the
+/// cell closes it, and the keys come to the nearest cell in view, from the
+/// wheel and from a screen reader's scroll alike.
+#[test]
+fn a_scroll_that_hides_an_open_field_closes_it() {
+    let now = Instant::now();
+    let mut rig = Rig::new(12);
+    rig.set_value((LEVEL, 0), now);
+    rig.shift(true, now);
+    rig.wheel(ScrollDelta::Lines { x: 0.0, y: -1.0 }, rig.cell(GATE, 1), now);
+    assert_eq!(rig.first(), 1);
+    assert_eq!(rig.field(), None, "the wheel closed the field");
+    assert_eq!(rig.on(), Some((LEVEL, 1, false)));
+    let mut rig = Rig::new(12);
+    rig.set_value((LEVEL, 2), now);
+    rig.views.set_first(TILE, GRID_WIDGET, 6);
+    rig.send(Some(Event::Redraw), None, now);
+    assert_eq!(rig.field(), None, "the reader's scroll closed the field");
+    assert_eq!(rig.on(), Some((LEVEL, 6, false)));
+    // A scroll that keeps the cell in view leaves the field open.
+    let mut rig = Rig::new(12);
+    rig.set_value((LEVEL, 3), now);
+    rig.views.set_first(TILE, GRID_WIDGET, 1);
+    rig.send(Some(Event::Redraw), None, now);
+    assert_eq!(rig.field(), Some((LEVEL, 3)));
+}
+
+/// A scroll past the end of a shorter lane moves the keys' cell to the
+/// nearest cell in view in another lane: a focus, a grab that lets go, and
+/// an open field alike (panel-widgets.md, Step grid, Scrolling).
+#[test]
+fn a_lane_scrolled_out_of_view_hands_its_cell_to_another() {
+    let now = Instant::now();
+    let to_level_end = |rig: &mut Rig| {
+        rig.enter(now);
+        rig.key(Key::Down, now);
+        rig.key(Key::End, now);
+        assert_eq!(rig.on(), Some((LEVEL, 5, false)));
+        assert_eq!(rig.first(), 2);
+    };
+    // A focus.
+    let mut rig = Rig::with_lanes(12, 6);
+    to_level_end(&mut rig);
+    rig.shift(true, now);
+    rig.wheel(ScrollDelta::Lines { x: 0.0, y: -4.0 }, rig.cell(GATE, 3), now);
+    assert_eq!(rig.first(), 6, "the level lane has no cell in view");
+    assert_eq!(rig.on(), Some((GATE, 6, false)));
+    assert_eq!(rig.state.grid_last, Some((TILE, GRID_WIDGET, GATE, 6)));
+    // A grab lets go.
+    let mut rig = Rig::with_lanes(12, 6);
+    to_level_end(&mut rig);
+    rig.key(Key::Enter, now);
+    assert_eq!(rig.on(), Some((LEVEL, 5, true)));
+    rig.views.set_first(TILE, GRID_WIDGET, 8);
+    let events = rig.send(Some(Event::Redraw), None, now);
+    assert_eq!(rig.on(), Some((GATE, 8, false)));
+    assert!(events.contains(&CanvasEvent::GridLetGo));
+    // An open field closes.
+    let mut rig = Rig::with_lanes(12, 6);
+    rig.set_value((LEVEL, 3), now);
+    rig.views.set_first(TILE, GRID_WIDGET, 7);
+    rig.send(Some(Event::Redraw), None, now);
+    assert_eq!(rig.field(), None);
+    assert_eq!(rig.on(), Some((GATE, 7, false)));
 }

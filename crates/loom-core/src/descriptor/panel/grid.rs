@@ -73,11 +73,6 @@ impl GridLane {
 }
 
 impl GridSpec {
-    /// Height in grid units of the row under a step grid that scrolls, which
-    /// holds its scrollbar: as tall as a lane, so the bar's step arrows are a
-    /// 24 px target at 100% zoom (panel-widgets.md, Step grid, Size).
-    pub const BAR_UNITS: u8 = 2;
-
     /// Width in grid units of the column of lane names: [`LABEL_UNITS`]
     /// with more than one lane, else none.
     pub const fn label_units(&self) -> u8 {

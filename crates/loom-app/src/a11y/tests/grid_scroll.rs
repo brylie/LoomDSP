@@ -84,7 +84,8 @@ fn only_the_steps_in_view_have_nodes() {
 }
 
 /// The scrollbar is a slider of the first step in view, from 1, named for
-/// the grid's steps, whose description gives the steps in view. It is no
+/// the grid's steps, with no text value, whose description gives the steps
+/// in view. It is no
 /// focus stop. Increment and Decrement move a step, ScrollRight and
 /// ScrollLeft a page, and SetValue shows the step it names first, each kept
 /// to the grid's ends; none of them is an undo step.
@@ -98,6 +99,9 @@ fn the_scrollbar_is_a_slider_of_the_first_step() {
     assert_eq!(node.name(), Some("Rows steps"));
     assert_eq!(node.description(), Some("Steps 1 to 16 of 64."));
     assert_eq!(node.number(), Some(1.0));
+    // No text value: VoiceOver could not step a slider with one (ui-layer.md,
+    // section 7, rule 4), so the steps in view are its description.
+    assert_eq!(node.value(), None);
     assert_eq!(node.range(), Some((1.0, 49.0)));
     assert_eq!(node.numeric_step(), Some(1.0));
     for action in [
@@ -124,10 +128,9 @@ fn the_scrollbar_is_a_slider_of_the_first_step() {
     ui.a11y_set_value(&bar(), 100.0);
     assert_eq!(first(&ui, ROWS), 48, "no farther than the last place");
     let _ = ui.redraw();
-    assert_eq!(
-        ui.a11y_tree().node_by_id(&bar()).description(),
-        Some("Steps 49 to 64 of 64.")
-    );
+    let tree = ui.a11y_tree();
+    let node = tree.node_by_id(&bar());
+    assert_eq!(node.description(), Some("Steps 49 to 64 of 64."));
     assert_eq!(ui.app().session.edits.history.len(), history, "a scroll is no edit");
 }
 
@@ -234,4 +237,75 @@ fn a_let_go_by_a_scroll_is_said() {
     let mut listener = Listener::starts(&mut ui);
     let _ = ui.app_mut().send(Message::Canvas(CanvasEvent::GridLetGo));
     assert_eq!(listener.hears(&mut ui), [LET_GO_SAID]);
+}
+
+/// A window on one Chord, module 1, with 64 steps, at 100% zoom with its
+/// tile in view, and its grid's widget index.
+fn chord() -> (Ui, usize) {
+    let text =
+        r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.note.chord@1", params: {"steps": 64.0})])"#;
+    let mut ui = Ui::with_app(crate::tests::app_with_text(text));
+    ui.centre_on(1);
+    ui.zoom_canvas(1.0);
+    let _ = ui.redraw();
+    let widget = ui
+        .app()
+        .session
+        .controller
+        .graph()
+        .node(ModuleId(1))
+        .unwrap()
+        .descriptor
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.data_slot() == Some("chords"))
+        .unwrap();
+    (ui, widget)
+}
+
+/// The UI ID of step `step` of Chord's one lane.
+fn chord_cell(step: usize) -> UiId {
+    grid("chords").with("lane").with(0u64).with(step as u64)
+}
+
+/// On a grid of one lane, Page Down and Page Up move a page of steps, the
+/// steps across, and the view follows; Ctrl+Down and Ctrl+Up (Cmd on a
+/// Mac) do the same (panel-widgets.md, Step grid, Keyboard).
+#[test]
+fn the_page_keys_page_the_steps_of_one_lane() {
+    use loom_ui_core::{Key, Modifiers};
+    let (mut ui, widget) = chord();
+    ui.a11y_action(&chord_cell(0), Action::Focus);
+    let _ = ui.redraw();
+    let focused = |ui: &mut Ui| ui.a11y_tree().focused().ui_id().cloned();
+    let command = Modifiers::platform_shortcut();
+    for (key, modifiers, step, view) in [
+        (Key::PageDown, Modifiers::NONE, 8, 1),
+        (Key::PageDown, Modifiers::NONE, 16, 9),
+        (Key::PageUp, Modifiers::NONE, 8, 8),
+        (Key::Down, command, 16, 9),
+        (Key::Up, command, 8, 8),
+    ] {
+        ui.tap(key, modifiers);
+        let _ = ui.redraw();
+        assert_eq!(focused(&mut ui), Some(chord_cell(step)), "{key:?}");
+        assert_eq!(first(&ui, widget), view, "{key:?}");
+    }
+}
+
+/// A scroll that takes the keys' cell along is heard: the reader speaks the
+/// new cell's name, as the focus moves to it (panel-widgets.md, Step grid,
+/// Scrolling).
+#[test]
+fn a_scroll_that_moves_the_cell_is_heard() {
+    let (mut ui, widget) = chord();
+    ui.a11y_action(&chord_cell(3), Action::Focus);
+    let _ = ui.redraw();
+    let mut listener = Listener::starts(&mut ui);
+    ui.a11y_action(&grid("chords").with("bar"), Action::ScrollRight);
+    assert_eq!(first(&ui, widget), 8);
+    assert_eq!(listener.follows_focus(&mut ui), ["Chords, step 9 of 64"]);
+    ui.app_mut().scroll_grid(1, widget, 16);
+    assert_eq!(listener.follows_focus(&mut ui), ["Chords, step 17 of 64"]);
 }

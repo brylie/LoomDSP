@@ -20,7 +20,9 @@ mod tests;
 // so the two must agree on its units: the canvas takes plain data and does
 // not depend on loom-core, so each has its own constants.
 const _: () = assert!(
-    loom_canvas::CELL_UNITS == loom_core::CELL_UNITS && loom_canvas::LABEL_UNITS == loom_core::LABEL_UNITS,
+    loom_canvas::CELL_UNITS == loom_core::CELL_UNITS
+        && loom_canvas::LABEL_UNITS == loom_core::LABEL_UNITS
+        && loom_canvas::BAR_UNITS == loom_core::BAR_UNITS,
     "the canvas and the panel description size a step grid alike"
 );
 

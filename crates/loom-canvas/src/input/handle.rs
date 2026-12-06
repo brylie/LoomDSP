@@ -22,6 +22,13 @@ impl CanvasModel<'_> {
         state
             .focus
             .set_face_handle(still.handle.map(|handle| focus::FaceFocus { handle, grab: false }));
+        state
+            .focus
+            .set_grid_cell(still.cell.map(|(lane, step)| focus::GridFocus {
+                lane,
+                step,
+                grab: false,
+            }));
         if let Some(world) = still.pointer {
             state.cursor = Some(world);
             state.hover = Some(self.hit(&state, world));

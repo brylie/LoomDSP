@@ -496,6 +496,36 @@ fn a_short_lane_has_a_length_mark_in_its_gap() {
     assert!(same(&shapes[3..4], &[Shape::new(line, 0.0, edge, edge, 0.0)]));
 }
 
+/// A scrolled grid draws a lane's length mark where its gap is in view: a
+/// lane that draws 20 of 64 steps, on a grid 16 across, has no mark while
+/// its last cells fill the view, has it in the column of step 21 once that
+/// step is in view, and none once the view starts past it.
+#[test]
+fn a_scrolled_grid_draws_the_length_mark_in_view() {
+    let view = GridView { across: 16, ..grid() };
+    let lane = vec![GridCell { on: false, value: 0.0 }; 20];
+    let data = GridData {
+        lanes: vec![lane.clone(), lane],
+        steps: vec![64, 64],
+        ..GridData::default()
+    };
+    let origin = Point::new(0.0, 0.0);
+    let side = f32::from(CELL_UNITS) * GRID;
+    let column = |first: usize| {
+        let place = GridPlace::new(origin, first);
+        view.mark_rect(place, &data, 0).map(|gap| {
+            let start = view.cell_rect(place, 0, first).x;
+            ((gap.x - start) / side).round() as usize
+        })
+    };
+    assert_eq!(column(0), None, "steps 1 to 16 are all drawn");
+    assert_eq!(column(4), None, "steps 5 to 20 are all drawn");
+    assert_eq!(column(8), Some(12));
+    assert_eq!(column(16), Some(4));
+    assert_eq!(column(20), Some(0));
+    assert_eq!(column(21), None, "the gap is out of view");
+}
+
 /// The mark's words give the length, the value playing while it differs,
 /// the most, and the knob that sets it.
 #[test]
@@ -620,4 +650,117 @@ fn the_bar_shows_where_the_view_is() {
         Some((0, 9))
     );
     assert_eq!(view.cell_at(place, &long, view.cell_rect(place, 0, 7).center()), None);
+}
+
+/// The scrollbar's whole row takes the pointer, top edge to bottom edge,
+/// though its track and thumb are thinner: the arrows, the track on each
+/// side of the thumb, and the thumb (WCAG 2.2, SC 2.5.8).
+#[test]
+fn the_whole_bar_row_takes_the_pointer() {
+    let view = grid_with_bar();
+    let long = GridData {
+        lanes: vec![vec![on(); 12], vec![at(0.5); 12]],
+        steps: vec![12, 12],
+        ..GridData::default()
+    };
+    let scroll = &DARK.chrome.scroll;
+    let place = GridPlace::new(Point::ORIGIN, 4);
+    let parts = view.bar_parts(place, &long, scroll.width, scroll.min_thumb).unwrap();
+    assert!(
+        parts.track.height < parts.row.height,
+        "the track is thinner than the row"
+    );
+    let (top, bottom) = (parts.row.y + 0.1, parts.row.y + parts.row.height - 0.1);
+    for (x, part) in [
+        (parts.back.center().x, BarPart::Back),
+        (parts.track.x + 0.5, BarPart::PageBack),
+        (parts.thumb.center().x, BarPart::Thumb),
+        (parts.track.x + parts.track.width - 0.5, BarPart::PageForward),
+        (parts.forward.center().x, BarPart::Forward),
+    ] {
+        for y in [top, bottom] {
+            let found = view.bar_at(place, &long, (scroll.width, scroll.min_thumb), Point::new(x, y));
+            assert_eq!(found, Some(part), "at ({x}, {y})");
+        }
+    }
+    let below = Point::new(parts.thumb.center().x, parts.row.y + parts.row.height + 0.1);
+    assert_eq!(view.bar_at(place, &long, (scroll.width, scroll.min_thumb), below), None);
+}
+
+/// The scrollbar's end arrows are plain triangles: strips that narrow
+/// evenly to a tip, each no wider than the one behind it, inside the arrow's
+/// part of the row.
+#[test]
+fn the_bar_s_arrows_are_plain_triangles() {
+    let base = DARK.canvas.controls.arrow[0];
+    let centre = Point::new(50.0, 20.0);
+    let shapes = crate::controls::triangle(centre, crate::controls::Pointing::Right, base, &DARK);
+    assert!(shapes.len() >= 4, "enough strips to read as a slope: {}", shapes.len());
+    let widths: Vec<f32> = shapes.iter().map(|s| s.rect()[3]).collect();
+    assert_eq!(widths[0], base, "the back is the full base");
+    assert!(
+        widths.windows(2).all(|w| w[1] < w[0]),
+        "each strip narrower: {widths:?}"
+    );
+    let steps: Vec<f32> = widths.windows(2).map(|w| w[0] - w[1]).collect();
+    assert!(
+        steps.iter().all(|step| (step - steps[0]).abs() < 1e-4),
+        "an even slope: {steps:?}"
+    );
+    // Each strip is centred across, and the strips run back to tip.
+    for pair in shapes.windows(2) {
+        let [_, y, _, height] = pair[0].rect();
+        assert!((y + height / 2.0 - centre.y).abs() < 1e-4);
+        assert!(pair[1].rect()[0] > pair[0].rect()[0], "Right points right");
+    }
+    let left = crate::controls::triangle(centre, crate::controls::Pointing::Left, base, &DARK);
+    assert!(left[1].rect()[0] < left[0].rect()[0], "Left points left");
+}
+
+/// What a step grid draws to be read meets the mark floor, 3:1, on the
+/// tile, and the floors list each on the tile so CI keeps it there: the
+/// cells' and the track's outline, the thumb, the end arrows, and a focused
+/// cell's ring (`loom_style::uses`, NFR-UX-08).
+#[test]
+fn the_grid_s_marks_meet_the_mark_floor_on_the_tile() {
+    use loom_style::measure::contrast_ratio;
+    use loom_style::uses::colour_use;
+    let tile = DARK.surfaces.tile;
+    for (path, colour) in [
+        ("surfaces.control_edge", DARK.surfaces.control_edge),
+        ("chrome.quiet", DARK.chrome.quiet),
+        ("surfaces.text_dim", DARK.surfaces.text_dim),
+        ("canvas.part_focus_ring", DARK.canvas.part_focus_ring),
+    ] {
+        let ratio = contrast_ratio(colour, tile);
+        assert!(ratio >= 3.0, "{path} on the tile: {ratio:.2}");
+        let listed = colour_use(path).expect("a listed colour");
+        assert!(
+            listed.on.iter().any(|(surface, _)| *surface == "surfaces.tile"),
+            "{path} is checked on the tile"
+        );
+    }
+    // The bar draws with those colours and no other.
+    let view = grid_with_bar();
+    let long = GridData {
+        lanes: vec![vec![on(); 12], vec![at(0.5); 12]],
+        steps: vec![12, 12],
+        ..GridData::default()
+    };
+    let drawn = bar_shapes(&view, &long, GridPlace::new(Point::ORIGIN, 4), &DARK);
+    // A colour as a shape uploads it.
+    let up = |c: Color| Shape::new(Rect::default(), 0.0, c, c, 0.0).fill();
+    let allowed = [
+        DARK.surfaces.control_edge,
+        DARK.chrome.quiet,
+        DARK.surfaces.text_dim,
+        Color::TRANSPARENT,
+    ]
+    .map(up);
+    for shape in &drawn {
+        assert!(
+            allowed.contains(&shape.fill()) && allowed.contains(&shape.border()),
+            "{shape:?}"
+        );
+    }
 }

@@ -311,6 +311,7 @@ fn shown(
         camera: camera(&scene, size, args.module_view.opening(&scene), options.zoom, centre),
         focus,
         handle: None,
+        cell: None,
         pointer,
         pinned,
         drag: match (wire, depth) {

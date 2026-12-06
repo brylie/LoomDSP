@@ -306,6 +306,9 @@ pub struct Still {
     /// With the focus on a face of several handles, the handle the keyboard
     /// is on, as after Enter.
     pub handle: Option<usize>,
+    /// With the focus on a step grid, the cell the keyboard is on, as
+    /// (lane, step), as after Enter. It must be in view.
+    pub cell: Option<(usize, usize)>,
     /// Where the pointer is, in world coordinates. What is under it draws
     /// as hovered: the port ring, the cables and modulation lines in focus,
     /// and, during a wiring drag, the loose cable end and the drop
@@ -1688,7 +1691,19 @@ impl CanvasInput {
     /// The shared path of [`CanvasInput::handle`] and [`CanvasInput::pass`].
     fn run(&mut self, model: &CanvasModel<'_>, event: Option<&Event>, moment: Moment) -> Reaction {
         let mut out = Reaction::default();
-        // The app has the scrolls of the last reaction by now.
+        // The app has the scrolls of the last reaction by now: it applies
+        // each `GridScrolled` before it hands the canvas a new model. A
+        // host that runs two reactions on one model, as the app's sync
+        // does with the keys the focused part left and then a redraw,
+        // relies on no grid key arriving among those keys: a step grid's
+        // keys come while the canvas holds the focus, as its own events.
+        // A debug build checks that every scroll was given back.
+        debug_assert!(
+            self.scrolled.iter().all(|(&(module, widget), &first)| {
+                model.data.is_none_or(|views| views.first(module, widget) == first)
+            }),
+            "a step grid's scroll was not given back before the next reaction"
+        );
         self.scrolled.clear();
         if model.bar_event(self, event, moment, &mut out) {
             return out;
