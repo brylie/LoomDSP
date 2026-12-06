@@ -9,6 +9,7 @@
 
 mod a11y;
 mod alerts;
+mod app_lists;
 mod audio_data;
 mod audio_watch;
 #[cfg(test)]
@@ -1580,6 +1581,11 @@ impl App {
             self.session.grid.newest_any(),
         );
         crate::data_widgets::fill_marks(
+            &mut self.session.values,
+            &self.session.controller,
+            &self.session.hierarchy,
+        );
+        self.session.data_widgets.fill_pickers(
             &mut self.session.values,
             &self.session.controller,
             &self.session.hierarchy,

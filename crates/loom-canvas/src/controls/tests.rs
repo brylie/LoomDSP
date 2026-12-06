@@ -1054,6 +1054,7 @@ fn an_arrow_step_on_a_toggle_and_a_choice() {
     assert_eq!(step(&WidgetViewKind::Toggle, 0.0, true), 1.0);
     assert_eq!(step(&WidgetViewKind::Toggle, 1.0, false), 0.0);
     let select = WidgetViewKind::Select {
+        app: None,
         options: vec!["a".into(), "b".into(), "c".into()],
     };
     assert_eq!(step(&select, 1.0, true), 2.0);

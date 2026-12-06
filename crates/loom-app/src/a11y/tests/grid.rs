@@ -194,7 +194,7 @@ fn a_rest_is_spoken_with_its_lane_and_step() {
     let lane = tree.node_by_id(&grid("pattern").with("lane").with(CHORD as u64));
     assert_eq!(lane.description(), Some("Chords set on 1, rests on 1 of 16 steps."));
     let views = ui.app().session.data_widgets.views();
-    let shown = &views.grid(1, 0).expect("the grid").lanes[CHORD];
+    let shown = &views.grid(1, 1).expect("the grid").lanes[CHORD];
     assert!(shown[1].on, "a chord is filled");
     assert!(!shown[4].on, "a Rest is not");
 }

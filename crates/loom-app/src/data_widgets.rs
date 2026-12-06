@@ -13,6 +13,9 @@ use loom_patch::Hierarchy;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+mod pickers;
+pub(crate) use pickers::{picker_view, picker_words};
+
 #[cfg(test)]
 mod tests;
 
@@ -320,6 +323,9 @@ pub(crate) struct DataWidgets {
     /// lane less the steps it draws across, or 0 for a grid that does not
     /// scroll (panel-widgets.md, Step grid, Scrolling).
     last_firsts: HashMap<(u32, usize), usize>,
+    /// What each step grid shows, as its attribute picker chose, where
+    /// that is not Value (panel-widgets.md, Step grid, Step attributes).
+    shows: HashMap<(u32, usize), loom_canvas::GridAttribute>,
     /// How many times a grid's cells were worked out, for tests.
     builds: u64,
 }
@@ -404,5 +410,6 @@ impl DataWidgets {
         self.spoken.retain(|key, _| seen.contains(key));
         self.sources.retain(|key, _| seen.contains(key));
         self.last_firsts.retain(|key, _| seen.contains(key));
+        self.shows.retain(|key, _| seen.contains(key));
     }
 }

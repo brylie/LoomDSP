@@ -64,12 +64,23 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
     }
     let main = widget.position;
     let second = widget.second.as_ref().map_or(0.0, |second| second.position);
+    // An app list's choice is the app's to apply, as the canvas reports a
+    // pick on it (panel-widgets.md, App list).
+    let app_list = matches!(detail.kind, WidgetViewKind::Select { app: Some(_), .. });
     let set = |part: ControlPart, position: f32| {
-        vec![CanvasEvent::SetControl {
-            module,
-            widget: index,
-            position,
-            part,
+        vec![if app_list {
+            CanvasEvent::AppListPicked {
+                module,
+                widget: index,
+                choice: position.round().max(0.0) as usize,
+            }
+        } else {
+            CanvasEvent::SetControl {
+                module,
+                widget: index,
+                position,
+                part,
+            }
         }]
     };
     // One arrow key press on `part`, as the keyboard takes it.
@@ -211,7 +222,7 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
         (Action::Click, Piece::Option(option)) => match &detail.kind {
             WidgetViewKind::Radio { options }
             | WidgetViewKind::Segmented { options, .. }
-            | WidgetViewKind::Select { options }
+            | WidgetViewKind::Select { options, .. }
                 if option < options.len() && option != main.round() as usize =>
             {
                 set(ControlPart::Main, option as f32)
@@ -319,9 +330,16 @@ fn bar_events(
 }
 
 /// True when `id` names a step grid's scrollbar, whose actions scroll the
-/// view and edit nothing: they join no undo group.
-pub(crate) fn is_scrollbar(ids: &WidgetIds, id: &UiId) -> bool {
-    matches!(ids.find_piece(id), Some((_, _, Piece::Bar)))
+/// view and edit nothing, or an app list or one of its options, whose pick
+/// the app applies as its own step: they join no undo group.
+pub(crate) fn joins_no_group(ids: &WidgetIds, id: &UiId) -> bool {
+    match ids.find_piece(id) {
+        Some((_, _, Piece::Bar)) => true,
+        Some((module, widget, _)) => ids
+            .detail(module, widget)
+            .is_some_and(|detail| matches!(detail.kind, WidgetViewKind::Select { app: Some(_), .. })),
+        None => false,
+    }
 }
 
 /// The control a screen reader's Focus request names: its module and panel

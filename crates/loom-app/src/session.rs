@@ -293,6 +293,7 @@ impl PatchSession {
         let mut values = PanelValues::new();
         scene::update_panel_values(&mut values, &controller, &hierarchy, &BTreeMap::new());
         let data_widgets = crate::data_widgets::DataWidgets::new(&controller, &hierarchy);
+        data_widgets.fill_pickers(&mut values, &controller, &hierarchy);
         // The loaded patch may already have a cable on run, before any
         // commit of the app's own (#413 review).
         let run_driven = run_is_driven(&controller);

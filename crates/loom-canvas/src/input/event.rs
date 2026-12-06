@@ -506,6 +506,18 @@ pub enum CanvasEvent {
     /// keyboard moved to the nearest cell in view and the grab let go. The
     /// app says "Let go." (panel-widgets.md, Step grid, Scrolling).
     GridLetGo,
+    /// A choice was picked on an app list: in its list, by an arrow on it
+    /// closed, or by a double-click's reset. The app decides what it
+    /// changes, view state or the module's data (panel-widgets.md, App
+    /// list).
+    AppListPicked {
+        /// Module ID: the tile the list is drawn on.
+        module: u32,
+        /// The list's index in the module's panel widgets.
+        widget: usize,
+        /// The picked choice, counted from 0.
+        choice: usize,
+    },
 }
 
 /// One edit of a step grid's cells. Steps and lanes count from 0, as the

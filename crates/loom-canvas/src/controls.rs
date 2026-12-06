@@ -2451,7 +2451,7 @@ pub fn arrow_step(
         WidgetViewKind::Toggle => Some((if up { 1.0 } else { 0.0 }, second)),
         // A choice's position is the index of its option.
         WidgetViewKind::Radio { options }
-        | WidgetViewKind::Select { options }
+        | WidgetViewKind::Select { options, .. }
         | WidgetViewKind::Segmented { options, .. } => {
             let last = options.len().saturating_sub(1) as f32;
             Some(((main.round() + sign).clamp(0.0, last), second))

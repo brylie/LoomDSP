@@ -244,6 +244,17 @@ The current choice is shown as text. Clicking it shows the other choices in a li
 
 Wheel scrolling keeps the highlighted row visible. When it would leave the list's visible rows, the highlight moves to the nearest visible row, so Enter always picks a visible option.
 
+### App list
+
+**Status:** Implemented. The attribute picker of a [step grid](#step-grid) is its first user.
+
+An app list is a select list whose choices and current choice come from the app, not from a parameter. It looks and works like a select list, with its hover text, its screen reader node, its keys, and its open list, with these differences:
+
+- **A pick:** the canvas reports it as an event, and the app decides what it changes. The attribute picker changes view state, which is not saved and not undone. Another app list may make an edit, which is then one undo step.
+- **Double-click:** resets it to the choice the app names.
+- **No modulation and no MIDI learn.** A cable or an assignment dropped on it does nothing. In MIDI learn mode it picks as usual and arms nothing. *Why:* it binds no parameter, so there is nothing to modulate or to map.
+- *Why one carrier:* every list the app fills goes through the same places as a select list, so a new one needs no new branch in them.
+
 ### Segmented control
 
 **Status:** Implemented ([#453](https://github.com/brylie/LoomDSP/issues/453)).
@@ -462,7 +473,7 @@ One widget draws and edits every curve: envelope shapes, transfer curves, drawn 
 
 ### Step grid
 
-**Status:** Agreed. Implemented on `test.sequence`: the binding and its registry checks, the rows layout's cells, lane names, and a one-lane grid's caption (`GridSpec`, `loom-canvas/src/data_view.rs`, `loom-app/src/data_widgets.rs`), and the pointer, the context menu with Set value…, the hover text, the length mark, the status line, the busy engine, and reduced motion (`loom-canvas/src/input/grid_input.rs`, `loom-canvas/src/input/typed_field.rs`, `loom-app/src/grid_edits.rs`), the keyboard and the focus (`loom-canvas/src/input/grid_keys.rs`), the screen reader's groups and cells (`loom-app/src/canvas/access.rs`, `loom-app/src/a11y/actions.rs`), and scrolling (`loom-canvas/src/input/grid_scroll.rs`, the scrollbar's node in `loom-app/src/canvas/access.rs`), on `test.sequence`'s Rows grid and Chord's chords. The playing step, the read-only binding to a pattern the module computes, the [larger view](#larger-view), the other layouts, and step attributes are Agreed and not built yet.
+**Status:** Agreed. Implemented on `test.sequence`: the binding and its registry checks, the rows layout's cells, lane names, and a one-lane grid's caption (`GridSpec`, `loom-canvas/src/data_view.rs`, `loom-app/src/data_widgets.rs`), and the pointer, the context menu with Set value…, the hover text, the length mark, the status line, the busy engine, and reduced motion (`loom-canvas/src/input/grid_input.rs`, `loom-canvas/src/input/typed_field.rs`, `loom-app/src/grid_edits.rs`), the keyboard and the focus (`loom-canvas/src/input/grid_keys.rs`), the screen reader's groups and cells (`loom-app/src/canvas/access.rs`, `loom-app/src/a11y/actions.rs`), and scrolling (`loom-canvas/src/input/grid_scroll.rs`, the scrollbar's node in `loom-app/src/canvas/access.rs`), on `test.sequence`'s Rows grid and Chord's chords, and the attribute picker (`loom-app/src/data_widgets/pickers.rs`, `loom-app/src/app_lists.rs`). The playing step, the read-only binding to a pattern the module computes, the [larger view](#larger-view), the other layouts, and the attributes on the cells are Agreed and not built yet.
 
 Rows of steps. Each row (lane) holds gates or values. A column shows the playing step.
 
@@ -519,7 +530,7 @@ Rows of steps. Each row (lane) holds gates or values. A column shows the playing
   - **Which cell is which key:** cell 0 is the tuning's reference pitch class (C in a 12-note tuning, pitch 0.0 in FR-SIG-05), not the scale's root. *Why:* if cells counted from the root, every major scale would draw as the white keys, and the keys would not match the notes. The module marks the root cell with a small bar under the key, or outside the ring at that cell. *Why:* outline and dot already mean the playing step.
   - **Cell names:** in the keys layout, the module names each cell for hover text and the screen reader, such as "C sharp" in a 12-note tuning or "degree 5 of 19" in another. The names change when the tuning does. The module publishes them as a list of display texts, read as a readout reads its text ([#118](https://github.com/brylie/LoomDSP/issues/118)). *Why:* names depend on the active tuning, so they are module state, not descriptor text.
   - The ring and keys layouts draw gate lanes only. The registry refuses them on a data slot that can hold value lanes. *Why:* a value cell is set by height, and a ring has no single up and down.
-- **Step attributes.** When the slot has attributes, an attribute picker above the grid offers Value, Chance, Repeat, and Accent. Picking one makes every cell show and edit that attribute, with the same gestures: drag sets chance and repeat by height, click flips accent. Value is the normal view. The keyboard and the screen reader follow the picked attribute ("step 3 of 16, chance 0.5"). *Why one picker and not more rows:* the grid keeps one cell per step, so its gestures, layouts, and keyboard stay as they are.
+- **Step attributes.** When the slot has attributes, an attribute picker above the grid offers Value, Chance, Repeat, and Accent. It is an [app list](#app-list) captioned Show, declared as `Widget::grid_show(x, y, slot)` on the grid's slot, and a Tab stop before the grid. A double-click resets it to Value. Each grid keeps its own choice, as view state: not saved, not undone, and Value again after New and Open. *Why not saved:* it says what the grid shows, not what plays. The registry refuses a picker whose slot has no grid, a picker on a grid whose slot has no attributes, two pickers on one grid, and a picker that overlaps its grid, each by the widget's name. Picking one makes every cell show and edit that attribute, with the same gestures: drag sets chance and repeat by height, click flips accent. Value is the normal view. The keyboard and the screen reader follow the picked attribute ("step 3 of 16, chance 0.5"). *Why one picker and not more rows:* the grid keeps one cell per step, so its gestures, layouts, and keyboard stay as they are.
 - *Why one grid for gates and values:* the multi-lane sequencer mixes both in one pattern, and a matrix of levels (MT-ROUTE-04) is a grid of value cells. One widget keeps them alike.
 
 ### Waveform

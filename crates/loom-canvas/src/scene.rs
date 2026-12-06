@@ -208,6 +208,10 @@ pub enum WidgetViewKind {
     Select {
         /// Option labels.
         options: Vec<String>,
+        /// Set for an app list: a select list whose choices and current
+        /// choice the app gives, bound to no parameter (panel-widgets.md,
+        /// App list). `None` for a select list of a parameter.
+        app: Option<AppList>,
     },
     /// A row of joined buttons, one per option (panel-widgets.md,
     /// Segmented control).
@@ -320,6 +324,18 @@ impl WidgetViewKind {
     }
 }
 
+/// What makes a select list an app list (panel-widgets.md, App list): its
+/// choices and current choice come from the app, not from a parameter, so a
+/// pick is a [`crate::CanvasEvent::AppListPicked`] the app applies, as view
+/// state or as an edit of the module's data. It keeps a select list's keys,
+/// list, hover text, and screen reader node, and nothing learns or
+/// modulates it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AppList {
+    /// The choice a double-click resets it to.
+    pub reset: usize,
+}
+
 /// One widget on a panel, placed in grid units from the panel's corner.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WidgetView {
@@ -417,6 +433,21 @@ impl WidgetView {
     /// Whether Enter opens the exact-value editor on this widget.
     pub fn accepts_typed_value(&self) -> bool {
         !self.hidden && !self.inert && self.kind.is_one_number()
+    }
+
+    /// True for a control MIDI learn arms: every control but an app list,
+    /// which binds no parameter. A press or a key in learn mode acts on an
+    /// app list as usual.
+    pub fn learns(&self) -> bool {
+        self.is_control() && !matches!(self.kind, WidgetViewKind::Select { app: Some(_), .. })
+    }
+
+    /// The app list this widget is, or `None` for any other widget.
+    pub fn app_list(&self) -> Option<AppList> {
+        match self.kind {
+            WidgetViewKind::Select { app, .. } => app,
+            _ => None,
+        }
     }
 
     /// True for widgets the user operates (all but lights, meters, scopes,

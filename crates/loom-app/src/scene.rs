@@ -289,6 +289,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                         .map(|port| signal_role(port.signal)),
                 },
                 WidgetKind::Grid { spec } => WidgetViewKind::Grid(Box::new(crate::data_widgets::grid_view(d, w, spec))),
+                WidgetKind::GridShow => crate::data_widgets::picker_view(),
                 kind if w.is_control() => {
                     let spec = d.param_index(w.bind()).and_then(|index| d.control_spec(index, values));
                     crate::surface::view_kind(kind, spec.as_ref())
@@ -306,6 +307,8 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 output.map_or((label, HoverText::default()), |p| {
                     (label, HoverText::new(label, p.description, p.name))
                 })
+            } else if w.shows_grid().is_some() {
+                crate::data_widgets::picker_words()
             } else if let Some(slot) = w.data_slot() {
                 // A step grid of one lane has its lane's name as its
                 // caption; one of more lanes names them in a column and has
@@ -1172,8 +1175,10 @@ pub fn update_panel_values_dragging(
     for (id, node) in controller.graph().nodes() {
         let d = node.descriptor;
         for (index, w) in d.panel.widgets.iter().enumerate() {
-            // A data widget's cells are the data views', not panel values.
-            if w.data_slot().is_some() {
+            // A data widget's cells are the data views', not panel values,
+            // and an attribute picker's choice is the data widgets' too
+            // (`DataWidgets::fill_pickers`).
+            if w.data_slot().is_some() || w.shows_grid().is_some() {
                 continue;
             }
             // A display's reading is a live value; a control's value and

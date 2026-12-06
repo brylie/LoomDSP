@@ -11,8 +11,8 @@ use std::collections::BTreeMap;
 
 /// The slot of `test.sequence` that its first grid shows.
 const PATTERN: usize = 2;
-/// The grid of that slot: the first widget.
-const GRID: usize = 0;
+/// The grid of that slot: the second widget, after its attribute picker.
+const GRID: usize = 1;
 /// Its lanes: both a gate and a value, a gate, a value, and chords.
 const BOTH: usize = 0;
 const GATE: usize = 1;
@@ -446,7 +446,7 @@ fn an_edit_starts_from_the_played_default() {
         &mut app,
         CanvasEvent::GridEdit {
             module: module.0,
-            widget: 1,
+            widget: 2,
             edit: GridEdit::Set {
                 lane: 0,
                 steps: 5..=5,
@@ -1344,7 +1344,9 @@ fn the_keys_edit_cells_one_step_each() {
     };
     let steps = |ui: &crate::ui_test::Ui| ui.app().session.edits.history.len();
     let step = |ui: &crate::ui_test::Ui, lane, step| pattern(ui.app(), ModuleId(1)).step(lane, step);
+    // Into the tile, on to the grid past its attribute picker, and inside.
     tap(&mut ui, Key::Enter);
+    tap(&mut ui, Key::Tab);
     tap(&mut ui, Key::Enter);
     tap(&mut ui, Key::Down);
     let before = (step(&ui, GATE, 0).on, step(&ui, GATE, 1).on);

@@ -666,8 +666,8 @@ fn pressed_cell(g: &mut Gallery, step: usize, zoom: f32) -> Recording {
     let id = sequence_grid(g, zoom);
     let at = {
         let tile = g.ui.app().session.scene.module(id).expect("the tile");
-        let rect = tile.widget_bounds(0).expect("the grid");
-        let loom_canvas::WidgetViewKind::Grid(view) = &tile.panel.widgets[0].kind else {
+        let rect = tile.widget_bounds(1).expect("the grid");
+        let loom_canvas::WidgetViewKind::Grid(view) = &tile.panel.widgets[1].kind else {
             panic!("the pattern's grid");
         };
         view.cell_rect(loom_canvas::GridPlace::new(Point::new(rect.x, rect.y), 0), 0, step)

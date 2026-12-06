@@ -210,7 +210,7 @@ fn a_tick_or_another_knob_works_out_no_cells() {
         .expect("a module with a parameter");
     let sequence = app.session.controller.add_module("test.sequence").unwrap();
     app.commit();
-    assert!(app.session.data_widgets.views().grid(sequence.0, 0).is_some());
+    assert!(app.session.data_widgets.views().grid(sequence.0, 1).is_some());
     let builds = app.session.data_widgets.builds();
     app.send(crate::Message::Lights(Vec::new().into()));
     app.send(crate::Message::Meters(Vec::new()));

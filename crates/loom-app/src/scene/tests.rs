@@ -1195,7 +1195,7 @@ fn lights_and_meters_say_their_value() {
 fn choice_widgets_show_the_parameter_choice_names() {
     let lfo = &loom_modules::lfo::LFO;
     let view = panel_view(lfo);
-    let WidgetViewKind::Select { options } = &view.widgets[1].kind else {
+    let WidgetViewKind::Select { options, .. } = &view.widgets[1].kind else {
         panic!("the sync mode is a select list");
     };
     let shape = &lfo.params[lfo.param_index("sync").unwrap()];
@@ -1842,7 +1842,7 @@ fn note_mode_choices_follow_voice_count() {
     let voices = descriptor.param_index("voices").unwrap();
     let choices = |values: &[f32]| {
         let panel = panel_for(descriptor, values);
-        let WidgetViewKind::Select { options } = &panel.widgets[0].kind else {
+        let WidgetViewKind::Select { options, .. } = &panel.widgets[0].kind else {
             panic!("mode is a select list");
         };
         options.clone()
@@ -2443,7 +2443,7 @@ fn a_step_grid_is_drawn_with_its_slots_hover_text() {
     let d = &loom_modules::test_modules::SEQUENCE;
     let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
     let tile = tile_of(d, &values);
-    let grid = &tile.panel.widgets[0];
+    let grid = &tile.panel.widgets[1];
     let WidgetViewKind::Grid(view) = &grid.kind else {
         panic!("a grid: {:?}", grid.kind)
     };
@@ -2453,7 +2453,7 @@ fn a_step_grid_is_drawn_with_its_slots_hover_text() {
     assert_eq!(grid.hover.description, "Data for a test.");
     assert!(!grid.is_control());
     // A grid of one lane has its lane's name as its caption.
-    let scale = &tile.panel.widgets[1];
+    let scale = &tile.panel.widgets[2];
     assert!(matches!(scale.kind, WidgetViewKind::Grid(_)));
     assert_eq!(scale.label, "Scale");
 }

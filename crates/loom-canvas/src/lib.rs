@@ -36,6 +36,7 @@ mod data_view;
 mod draft;
 mod face;
 mod gpu;
+mod grid_attribute;
 mod hover;
 mod input;
 mod reaction;
@@ -68,6 +69,7 @@ pub use face::{
     HandleView, LEGEND_COLUMNS, LegendSlot, axis_hz, axis_position, number_line, octave_lines, phase_ring,
 };
 pub use gpu::{Cable, CanvasFrame, CanvasRenderer, jack_parts, scene_shapes};
+pub use grid_attribute::GridAttribute;
 pub use hover::{HOVER_DELAY, HoverTarget};
 pub use input::{
     ARROW_WAIT, BOTH_SCROLL_HINT, CHORD_SCROLL_HINT, GATE_SCROLL_HINT, REDUCED_SCROLL_STEP, SCROLL_HINT, SCROLL_STEP,
@@ -84,7 +86,7 @@ pub use input::{
 pub use reaction::Reaction;
 pub use record::{FrameRecord, RecordList};
 pub use scene::{
-    CableView, CableWidth, FrameView, GRID, HEADER, Hit, HoverText, LABEL_COLUMNS, LabelView, MIN_COLUMNS,
+    AppList, CableView, CableWidth, FrameView, GRID, HEADER, Hit, HoverText, LABEL_COLUMNS, LabelView, MIN_COLUMNS,
     ModulationView, ModuleView, PORT_HIT_RADIUS, PanelView, PartText, PortRef, PortShape, PortView, ROW, Scene, TARGET,
     TILE_WIDTH, TransportSignal, WidgetView, WidgetViewKind, at_least_target, fit_label, grip_target, snap, text_width,
     tile_size,

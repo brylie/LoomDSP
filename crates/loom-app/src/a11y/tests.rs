@@ -4976,7 +4976,13 @@ fn an_inert_control_keeps_the_role_of_its_kind() {
     assert_eq!(role(&WidgetViewKind::Knob { steps: 0 }), Role::Slider);
     assert_eq!(role(&WidgetViewKind::Toggle), Role::Switch);
     assert_eq!(role(&WidgetViewKind::Button), Role::Button);
-    assert_eq!(role(&WidgetViewKind::Select { options: Vec::new() }), Role::ComboBox);
+    assert_eq!(
+        role(&WidgetViewKind::Select {
+            options: Vec::new(),
+            app: None
+        }),
+        Role::ComboBox
+    );
     assert_eq!(role(&WidgetViewKind::Radio { options: Vec::new() }), Role::RadioGroup);
 }
 

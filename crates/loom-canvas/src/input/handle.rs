@@ -1146,7 +1146,7 @@ impl CanvasModel<'_> {
             }
             Hit::Widget { module, widget }
                 if self.learn.is_some()
-                    && self.is_control(module, widget)
+                    && self.learns(module, widget)
                     && self.scene.is_live_control(module, widget) =>
             {
                 self.select_for_edit(module, out);

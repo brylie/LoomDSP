@@ -663,7 +663,7 @@ impl CanvasModel<'_> {
     /// The text in a widget's box: a select list's choice, or the value text.
     fn box_text<'t>(&self, values: &'t PanelValues, module: &'t crate::scene::ModuleView, widget: usize) -> &'t str {
         match module.panel.widgets.get(widget).map(|w| &w.kind) {
-            Some(WidgetViewKind::Select { options }) => {
+            Some(WidgetViewKind::Select { options, .. }) => {
                 let chosen = values.position(module.id, widget).round().max(0.0) as usize;
                 options.get(chosen).map_or("", String::as_str)
             }
@@ -680,7 +680,7 @@ impl CanvasModel<'_> {
         let Some(rect) = self.select_popup_bounds(state, Rect::new(Point::ORIGIN, bounds.size())) else {
             return;
         };
-        let Some(WidgetViewKind::Select { options }) = self.widget_kind(module, widget) else {
+        let Some(WidgetViewKind::Select { options, .. }) = self.widget_kind(module, widget) else {
             return;
         };
         let at = Point::new(bounds.x + rect.x, bounds.y + rect.y);

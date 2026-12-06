@@ -137,7 +137,7 @@ impl Widget {
     /// included. A step grid binds a data slot, not a parameter: ask
     /// [`Widget::data_slot`] for it.
     pub fn binds(&self, name: &str) -> bool {
-        if self.face_spec().is_some() || self.data_slot().is_some() {
+        if self.face_spec().is_some() || self.data_slot().is_some() || self.shows_grid().is_some() {
             return false;
         }
         self.bind == name || self.second() == Some(name)
@@ -590,6 +590,7 @@ impl Widget {
             self.kind,
             WidgetKind::Face { .. }
                 | WidgetKind::Grid { .. }
+                | WidgetKind::GridShow
                 | WidgetKind::Light
                 | WidgetKind::Readout { .. }
                 | WidgetKind::Meter
@@ -750,6 +751,12 @@ pub enum WidgetKind {
         /// The lanes it shows and how many steps it draws across.
         spec: &'static GridSpec,
     },
+    /// The attribute picker of a step grid (panel-widgets.md, Step grid,
+    /// Step attributes): a select list of Value, Chance, Repeat, and Accent
+    /// that says which part of each step its grid shows and edits. Not a
+    /// control: the widget's `bind` is its grid's slot, the choice is view
+    /// state the app keeps, and [`Widget::binds`] is false for every name.
+    GridShow,
 }
 
 impl WidgetKind {
@@ -810,7 +817,7 @@ impl WidgetKind {
             Self::Face { width, height, .. } => (width, height),
             Self::Grid { spec } => spec.size(),
             Self::Toggle | Self::Light => (3, 2),
-            Self::Select => (6, 2),
+            Self::Select | Self::GridShow => (6, 2),
             Self::Segmented { width } => (width, 2),
             Self::Button { .. } => (6, 3),
             Self::Radio => (6, u8::try_from(2 * choices + 1).unwrap_or(u8::MAX)),
@@ -1229,6 +1236,7 @@ impl ModuleDescriptor {
                 // whole spec, so it is named by what it is.
                 WidgetKind::Face { face, .. } => format!("panel widget `face` ({}): {problem}", face.kind.words()),
                 WidgetKind::Grid { .. } => format!("panel widget `{}` (step grid): {problem}", widget.bind),
+                WidgetKind::GridShow => format!("panel widget `{}` (attribute picker): {problem}", widget.bind),
                 _ => format!("panel widget `{}` ({:?}): {problem}", widget.bind, widget.kind),
             };
             if let Some(when) = widget.shown_when {
@@ -1342,6 +1350,8 @@ impl ModuleDescriptor {
                 self.check_face(i, face).map_err(|problem| name(&problem))?;
             } else if let WidgetKind::Grid { spec } = widget.kind {
                 self.check_grid(i, spec).map_err(name)?;
+            } else if let WidgetKind::GridShow = widget.kind {
+                self.check_grid_show(i).map_err(name)?;
             } else if let WidgetKind::Readout { width, text } = widget.kind {
                 let Some(display) = self.displays.iter().find(|display| display.name == widget.bind) else {
                     return Err(name("a readout needs a display value"));

@@ -1123,8 +1123,44 @@ impl<'a> CanvasModel<'a> {
         self.sync_grid_hint(state, out);
     }
 
+    /// Reports `event`. A change of an app list's choice (a pick in its
+    /// list, an arrow on it closed, or a double-click's reset) is reported
+    /// as [`CanvasEvent::AppListPicked`]: this is the one place it is made,
+    /// so every select list path reaches the app list too (panel-widgets.md,
+    /// App list).
     fn emit(&self, out: &mut Reaction, event: CanvasEvent) {
-        out.emit(event);
+        out.emit(self.app_list_event(event));
+    }
+
+    /// `event`, or the pick it is on an app list.
+    fn app_list_event(&self, event: CanvasEvent) -> CanvasEvent {
+        let app = |module: u32, widget: usize| {
+            self.scene
+                .module(module)
+                .and_then(|m| m.panel.widgets.get(widget))
+                .and_then(WidgetView::app_list)
+        };
+        match event {
+            CanvasEvent::SetControl {
+                module,
+                widget,
+                part: ControlPart::Main,
+                position,
+            } if app(module, widget).is_some() => CanvasEvent::AppListPicked {
+                module,
+                widget,
+                choice: position.round().max(0.0) as usize,
+            },
+            CanvasEvent::ResetControl { module, widget, .. } => match app(module, widget) {
+                Some(list) => CanvasEvent::AppListPicked {
+                    module,
+                    widget,
+                    choice: list.reset,
+                },
+                None => event,
+            },
+            _ => event,
+        }
     }
 
     /// Starts a gesture and sets the interaction that lasts through it.

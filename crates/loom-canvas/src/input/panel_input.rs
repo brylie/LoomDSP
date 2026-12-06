@@ -62,6 +62,14 @@ impl CanvasModel<'_> {
             .is_some_and(|w| w.is_control())
     }
 
+    /// True for a control MIDI learn arms ([`WidgetView::learns`]).
+    pub(super) fn learns(&self, module: u32, widget: usize) -> bool {
+        self.scene
+            .module(module)
+            .and_then(|m| m.panel.widgets.get(widget))
+            .is_some_and(WidgetView::learns)
+    }
+
     pub(crate) fn widget_kind(&self, module: u32, widget: usize) -> Option<&WidgetViewKind> {
         Some(&self.scene.module(module)?.panel.widgets.get(widget)?.kind)
     }
@@ -730,7 +738,14 @@ impl CanvasModel<'_> {
             // a click, and never changes a value (midi-learn.md).
             // With nothing focused, Space still toggles Run below: that is
             // the transport, not a parameter.
-            Key::Space | Key::Enter if !command && self.learn.is_some() && state.focus.control().is_some() => {
+            Key::Space | Key::Enter
+                if !command
+                    && self.learn.is_some()
+                    && state
+                        .focus
+                        .control()
+                        .is_some_and(|(module, widget)| self.learns(module, widget)) =>
+            {
                 if !repeat
                     && let Some((module, widget)) = state.focus.control()
                     && self.scene.is_live_control(module, widget)
@@ -744,7 +759,19 @@ impl CanvasModel<'_> {
             {
                 self.arrow_scrolls_panel(state, *key, modifiers, out)
             }
-            Key::Up | Key::Right | Key::Down | Key::Left if self.learn.is_some() => false,
+            // An app list binds no parameter, so it steps as usual (panel-widgets.md,
+            // App list).
+            Key::Up | Key::Right | Key::Down | Key::Left
+                if self.learn.is_some()
+                    && !state.focus.control().is_some_and(|(module, widget)| {
+                        matches!(
+                            self.widget_kind(module, widget),
+                            Some(WidgetViewKind::Select { app: Some(_), .. })
+                        )
+                    }) =>
+            {
+                false
+            }
             named @ (Key::Up | Key::Right | Key::Down | Key::Left) => {
                 if modifiers.alt && !modifiers.shift && self.selection.len() == 1 {
                     let id = *self.selection.iter().next().expect("one selected module");

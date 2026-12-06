@@ -75,6 +75,10 @@ pub(crate) enum WidgetKey {
     /// its pieces (panel-widgets.md, Step grid, Screen reader). It holds no
     /// live value, so it can hold the focus.
     Grid,
+    /// A step grid's attribute picker, keyed `show` and its grid's slot: an
+    /// app list, not a parameter or a display (panel-widgets.md, Step
+    /// attributes).
+    Show,
 }
 
 impl WidgetKey {
@@ -86,6 +90,7 @@ impl WidgetKey {
             Self::Display(_) => "display",
             Self::Face => "face",
             Self::Grid => "grid",
+            Self::Show => "show",
         }
     }
 }
@@ -336,7 +341,7 @@ pub(crate) fn pieces(kind: &WidgetViewKind) -> Vec<Piece> {
         WidgetViewKind::XyPad { .. } | WidgetViewKind::Range { .. } => vec![Piece::Main, Piece::Second],
         WidgetViewKind::Radio { options }
         | WidgetViewKind::Segmented { options, .. }
-        | WidgetViewKind::Select { options } => (0..options.len()).map(Piece::Option).collect(),
+        | WidgetViewKind::Select { options, .. } => (0..options.len()).map(Piece::Option).collect(),
         WidgetViewKind::Face(_) => (0..face_axes(kind).len()).map(Piece::Axis).collect(),
         _ => Vec::new(),
     }
@@ -363,7 +368,7 @@ impl WidgetIds {
                 let id = under.clone().with(kind.word());
                 let id = match kind {
                     WidgetKey::Display(word) => id.with(word),
-                    WidgetKey::Param | WidgetKey::Exposed | WidgetKey::Face | WidgetKey::Grid => id,
+                    WidgetKey::Param | WidgetKey::Exposed | WidgetKey::Face | WidgetKey::Grid | WidgetKey::Show => id,
                 }
                 .with(name);
                 // Two widgets of one kind can show the same value, as two

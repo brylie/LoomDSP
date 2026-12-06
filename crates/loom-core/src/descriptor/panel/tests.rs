@@ -862,6 +862,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             | WidgetKind::Shape { .. }
             | WidgetKind::Face { .. }
             | WidgetKind::Grid { .. }
+            | WidgetKind::GridShow
             | WidgetKind::Button { .. } => false,
         }
     }
@@ -881,6 +882,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
         WidgetKind::Toggle,
         WidgetKind::Radio,
         WidgetKind::Select,
+        WidgetKind::GridShow,
         WidgetKind::Segmented { width: 6 },
         WidgetKind::XyPad { y: "y" },
         WidgetKind::Range {

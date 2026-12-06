@@ -238,7 +238,7 @@ fn panel_nodes(
             grid.add(nodes, window, bounds);
             continue;
         }
-        if let WidgetViewKind::Select { options } = &detail.kind {
+        if let WidgetViewKind::Select { options, .. } = &detail.kind {
             if let Some(open) = open {
                 add_list(widget_id, &detail.name, options, open, &designed, index, nodes);
             }

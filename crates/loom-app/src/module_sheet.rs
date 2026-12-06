@@ -662,11 +662,16 @@ fn choices(spec: &ParamSpec) -> impl Iterator<Item = f32> + use<> {
 }
 
 /// True for a module whose picture can differ with reduced motion: it has a
-/// face, a light, a meter, or another live display. A shape and a step grid
-/// draw what the parameters and data hold, which no motion setting changes.
+/// face, a light, a meter, or another live display. A shape, a step grid,
+/// and an attribute picker draw what the parameters, data, and view hold,
+/// which no motion setting changes.
 fn moves(module: &ModuleDescriptor) -> bool {
     module.panel.widgets.iter().any(|widget| {
-        !widget.is_control() && !matches!(widget.kind, WidgetKind::Shape { .. } | WidgetKind::Grid { .. })
+        !widget.is_control()
+            && !matches!(
+                widget.kind,
+                WidgetKind::Shape { .. } | WidgetKind::Grid { .. } | WidgetKind::GridShow
+            )
     })
 }
 

@@ -122,6 +122,31 @@ impl Widget {
         }
     }
 
+    /// The attribute picker at `x`, `y` of the step grid on the pattern
+    /// slot `slot` (panel-widgets.md, Step grid, Step attributes). It is
+    /// declared before its grid, so Tab reaches it first.
+    pub const fn grid_show(x: u8, y: u8, slot: &'static str) -> Self {
+        Self {
+            kind: WidgetKind::GridShow,
+            x,
+            y,
+            bind: slot,
+            caption: None,
+            shown_when: None,
+            width: None,
+            beside_knobs: false,
+        }
+    }
+
+    /// The data slot of the step grid an attribute picker serves. `None`
+    /// for every other widget.
+    pub const fn shows_grid(&self) -> Option<&'static str> {
+        match self.kind {
+            WidgetKind::GridShow => Some(self.bind),
+            _ => None,
+        }
+    }
+
     /// The data slot this widget edits: a step grid's slot. `None` for
     /// every other widget. A data widget binds no parameter or display
     /// value, so a slot may share its name with either.
@@ -212,6 +237,31 @@ impl ModuleDescriptor {
                     return Err("a lane's playing step cannot be a trigger, because reading one takes it");
                 }
             }
+        }
+        Ok(())
+    }
+
+    /// Checks the attribute picker at widget `index`: a step grid on its
+    /// slot, declared after it, whose slot gives each step attributes, and
+    /// no other picker on that grid. Overlap is the panel's check.
+    pub(super) fn check_grid_show(&self, index: usize) -> Result<(), &'static str> {
+        let widgets = self.panel.widgets;
+        let slot_name = widgets[index].bind;
+        let Some(grid) = widgets.iter().position(|w| w.data_slot() == Some(slot_name)) else {
+            return Err("an attribute picker needs a step grid on its slot");
+        };
+        if grid < index {
+            return Err("an attribute picker comes before its step grid, so Tab reaches it first");
+        }
+        let has_attributes = self
+            .data_index(slot_name)
+            .map(|i| &self.data[i])
+            .is_some_and(|slot| matches!(slot.kind, DataKind::Pattern(pattern) if pattern.attributes));
+        if !has_attributes {
+            return Err("an attribute picker needs a slot whose steps have attributes");
+        }
+        if widgets[..index].iter().any(|w| w.shows_grid() == Some(slot_name)) {
+            return Err("a step grid has one attribute picker");
         }
         Ok(())
     }

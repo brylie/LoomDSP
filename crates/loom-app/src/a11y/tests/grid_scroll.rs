@@ -13,7 +13,7 @@ use loom_ui_core::UiId;
 
 /// The widget index of `test.sequence`'s Rows grid: eight gate lanes, 16
 /// steps across, on a slot of 64.
-const ROWS: usize = 3;
+const ROWS: usize = 4;
 
 /// The UI ID of `test.sequence`'s grid on `slot`, on module 1.
 fn grid(slot: &str) -> UiId {

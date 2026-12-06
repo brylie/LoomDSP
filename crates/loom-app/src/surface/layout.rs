@@ -268,6 +268,7 @@ pub(crate) fn view_kind(kind: WidgetKind, spec: Option<&ParamSpec>) -> WidgetVie
         WidgetKind::Toggle => WidgetViewKind::Toggle,
         WidgetKind::Radio => WidgetViewKind::Radio { options: choices() },
         WidgetKind::Select => WidgetViewKind::Select {
+            app: None,
             options: spec.map_or_else(Vec::new, ParamSpec::value_names),
         },
         WidgetKind::Segmented { width } => WidgetViewKind::Segmented {

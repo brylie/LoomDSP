@@ -98,6 +98,7 @@ impl App {
             CanvasEvent::GridHint(hint) => self.session.grid.hint = hint,
             CanvasEvent::HandleFocused(handle) => self.a11y.handle = handle,
             CanvasEvent::GridScrolled { module, widget, first } => self.scroll_grid(module, widget, first),
+            CanvasEvent::AppListPicked { module, widget, choice } => self.pick_app_list(module, widget, choice),
             // A pointer's scroll took a grabbed cell out of view: the grab
             // lets go, and that is said, as Escape's let-go is
             // (panel-widgets.md, Step grid, Scrolling).

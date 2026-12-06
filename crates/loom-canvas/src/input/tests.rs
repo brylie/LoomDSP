@@ -822,6 +822,7 @@ fn select_popup_preserves_choice_and_tile_gestures() {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                app: None,
                 options: vec!["ADSR".into(), "AD".into()],
             },
             0,
@@ -903,6 +904,7 @@ fn select_popup_keyboard_choices_are_explicit() {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                app: None,
                 options: vec!["ADSR".into(), "AD".into()],
             },
             0,
@@ -954,6 +956,7 @@ fn hiding_the_focused_select_closes_it_and_uses_up_the_key() {
     let mut view = module(1, 0.0);
     let mut select = widget(
         WidgetViewKind::Select {
+            app: None,
             options: vec!["ADSR".into(), "AD".into()],
         },
         0,
@@ -1065,6 +1068,7 @@ fn stale_select_popup_passes_the_pointer_to_normal_handling() {
 #[test]
 fn select_popup_commits_to_its_own_widget_and_closes_with_no_edit() {
     let select = || WidgetViewKind::Select {
+        app: None,
         options: vec!["ADSR".into(), "AD".into()],
     };
     let mut view = module(1, 0.0);
@@ -1124,6 +1128,7 @@ fn long_list(count: usize) -> Scene {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                app: None,
                 options: (0..count).map(|i| format!("c{i}")).collect(),
             },
             0,
@@ -1294,6 +1299,7 @@ fn typing_in_an_open_list_jumps_to_the_next_match() {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                app: None,
                 options: vec!["Sine".into(), "Saw".into(), "Tri".into(), "1/16".into()],
             },
             0,
@@ -4722,6 +4728,7 @@ fn focus_left_by_the_selection_is_dropped_once_an_open_list_closes() {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                app: None,
                 options: vec!["ADSR".into(), "AD".into()],
             },
             0,
