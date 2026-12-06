@@ -5,7 +5,7 @@
 //! the pointer did; the app edits the pattern and owns the undo step.
 
 use super::*;
-use crate::data_view::{GridData, GridView, LaneForm};
+use crate::data_view::{GridData, GridPlace, GridView, LaneForm};
 use crate::scene::WidgetViewKind;
 use event::GridEdit;
 
@@ -18,6 +18,16 @@ pub const VALUE_HINT: &str = "Drag up or down to change. Alt-drag to draw. Doubl
 pub const BOTH_HINT: &str = "Click to flip. Drag up or down to change the value. Alt-drag to draw.";
 /// What the status line says over a chord cell, which takes no press.
 pub const CHORD_HINT: &str = "Chords are set by the module.";
+/// [`GATE_HINT`] on a grid that has somewhere to scroll.
+pub const GATE_SCROLL_HINT: &str = "Click to flip. Drag to paint a run. Shift and the wheel scrolls.";
+/// [`VALUE_HINT`] on a grid that has somewhere to scroll.
+pub const VALUE_SCROLL_HINT: &str =
+    "Drag up or down to change. Alt-drag to draw. Double-click to reset. Shift and the wheel scrolls.";
+/// [`BOTH_HINT`] on a grid that has somewhere to scroll.
+pub const BOTH_SCROLL_HINT: &str =
+    "Click to flip. Drag up or down to change the value. Alt-drag to draw. Shift and the wheel scrolls.";
+/// [`CHORD_HINT`] on a grid that has somewhere to scroll.
+pub const CHORD_SCROLL_HINT: &str = "Chords are set by the module. Shift and the wheel scrolls.";
 
 /// How a press on a step grid's cell goes on while the pointer is down.
 #[derive(Debug, Clone, PartialEq)]
@@ -80,16 +90,18 @@ impl CanvasModel<'_> {
         })
     }
 
-    /// The grid at widget `widget` of tile `module`, its top left corner,
-    /// and the data it shows. `None` before the app has given its data.
-    pub(super) fn grid_parts(&self, module: u32, widget: usize) -> Option<(&GridView, Point, &GridData)> {
+    /// The grid at widget `widget` of tile `module`, where it is and how
+    /// far it is scrolled, and the data it shows. `None` before the app has
+    /// given its data.
+    pub(super) fn grid_parts(&self, module: u32, widget: usize) -> Option<(&GridView, GridPlace, &GridData)> {
         let tile = self.scene.module(module)?;
         let WidgetViewKind::Grid(view) = &tile.panel.widgets.get(widget)?.kind else {
             return None;
         };
         let rect = tile.widget_bounds(widget)?;
-        let data = self.data?.grid(module, widget)?;
-        Some((view, Point::new(rect.x, rect.y), data))
+        let views = self.data?;
+        let data = views.grid(module, widget)?;
+        Some((view, GridPlace::new(rect.position(), views.first(module, widget)), data))
     }
 
     /// The pressed look of a cell of both lanes while its press may still
@@ -144,19 +156,34 @@ impl CanvasModel<'_> {
                 module,
                 widget,
                 cell: Some((lane, _)),
-            }) if idle => self
-                .scene
-                .module(module)
-                .and_then(|tile| match &tile.panel.widgets.get(widget)?.kind {
-                    WidgetViewKind::Grid(view) => Some(view.lanes.get(lane)?.form),
-                    _ => None,
-                })
-                .map(|form| match form {
-                    LaneForm::Gates => GATE_HINT,
-                    LaneForm::Values => VALUE_HINT,
-                    LaneForm::Both => BOTH_HINT,
-                    LaneForm::Chords => CHORD_HINT,
-                }),
+            }) if idle => {
+                let scrolls = self.grid_can_scroll(module, widget);
+                self.scene
+                    .module(module)
+                    .and_then(|tile| match &tile.panel.widgets.get(widget)?.kind {
+                        WidgetViewKind::Grid(view) => Some(view.lanes.get(lane)?.form),
+                        _ => None,
+                    })
+                    .map(|form| match (form, scrolls) {
+                        (LaneForm::Gates, false) => GATE_HINT,
+                        (LaneForm::Values, false) => VALUE_HINT,
+                        (LaneForm::Both, false) => BOTH_HINT,
+                        (LaneForm::Chords, false) => CHORD_HINT,
+                        (LaneForm::Gates, true) => GATE_SCROLL_HINT,
+                        (LaneForm::Values, true) => VALUE_SCROLL_HINT,
+                        (LaneForm::Both, true) => BOTH_SCROLL_HINT,
+                        (LaneForm::Chords, true) => CHORD_SCROLL_HINT,
+                    })
+            }
+            // Over the scrollbar's row or the lane names of a grid that
+            // can scroll, the line says how.
+            Some(Hit::Grid {
+                module,
+                widget,
+                cell: None,
+            }) if idle => state
+                .cursor
+                .and_then(|world| self.scroll_hint_at(module, widget, world)),
             _ => None,
         });
         if state.grid_hint != hint {
@@ -181,6 +208,8 @@ impl CanvasModel<'_> {
         state.focus.clear();
         let click = state.last_grid_click.take();
         let Some((lane, step)) = cell else {
+            let world = state.camera.to_world(screen);
+            self.press_grid_bar(state, (module, widget), world, now, out);
             return;
         };
         let Some((view, origin, data)) = self.grid_parts(module, widget) else {
@@ -263,11 +292,21 @@ impl CanvasModel<'_> {
             start: screen,
             moved: false,
             drag,
+            due: None,
         };
     }
 
-    /// The pointer moved to `screen` while a step grid's press is held.
-    pub(super) fn drag_grid(&self, state: &mut CanvasInput, screen: Point, out: &mut Reaction) {
+    /// The pointer moved to `screen` while a step grid's press is held. A
+    /// paint or a draw past the cells starts autoscroll, and coming back
+    /// stops it.
+    pub(super) fn drag_grid(&self, state: &mut CanvasInput, screen: Point, now: Instant, out: &mut Reaction) {
+        self.drag_grid_cells(state, screen, out);
+        self.arm_autoscroll(state, now);
+    }
+
+    /// The cells a move to `screen` reaches while a step grid's press is
+    /// held.
+    fn drag_grid_cells(&self, state: &mut CanvasInput, screen: Point, out: &mut Reaction) {
         let fine = state.modifiers.shift;
         let world = state.camera.to_world(screen);
         let inset = self.style.canvas.controls.cell_inset;
@@ -279,6 +318,7 @@ impl CanvasModel<'_> {
             start,
             moved,
             drag,
+            ..
         } = &mut state.interaction
         else {
             return;
@@ -370,6 +410,7 @@ impl CanvasModel<'_> {
             start,
             moved,
             drag,
+            ..
         } = grid
         else {
             return;

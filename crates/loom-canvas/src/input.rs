@@ -35,7 +35,7 @@ use loom_ui_core::{
 };
 use std::borrow::Cow;
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::time::{Duration, Instant};
 
 mod event;
@@ -45,6 +45,7 @@ mod focus;
 mod frame;
 mod grid_input;
 mod grid_keys;
+mod grid_scroll;
 mod handle;
 mod hover_text;
 mod map;
@@ -61,8 +62,12 @@ pub use map::{MapGraph, MapLine, MapLineKind, MapView};
 pub use event::{BrowserPlacement, CanvasEvent, ControlPart, FocusedCell, GridEdit};
 pub use expose_hint::HINT_DELAY;
 pub use frame::FrameCache;
-pub use grid_input::{BOTH_HINT, CHORD_HINT, GATE_HINT, VALUE_HINT};
+pub use grid_input::{
+    BOTH_HINT, BOTH_SCROLL_HINT, CHORD_HINT, CHORD_SCROLL_HINT, GATE_HINT, GATE_SCROLL_HINT, VALUE_HINT,
+    VALUE_SCROLL_HINT,
+};
 pub use grid_keys::{BOTH_KEYS_HINT, GATE_KEYS_HINT, GRAB_HINT, VALUE_KEYS_HINT, grid_value_step};
+pub use grid_scroll::{ARROW_WAIT, REDUCED_SCROLL_STEP, SCROLL_HINT, SCROLL_STEP, SCROLLS_TAIL, THUMB_HOVER};
 pub use panel_edit::{EditEvent, EditGrab, EditItem, EditKind, PanelEdit, outline_dashes, panel_grip, panel_room};
 // What the widget's text drawing needs from the files below.
 pub(crate) use overlay::learned_label;
@@ -469,7 +474,12 @@ impl PointerDrag {
         Some(match interaction {
             // An expose drag is drawn by the app, over the panels, so the
             // canvas has no drag of its own to show for it.
-            Interaction::Idle | Interaction::Scrolling { .. } | Interaction::Expose { .. } => return None,
+            Interaction::Idle
+            | Interaction::Scrolling { .. }
+            | Interaction::Expose { .. }
+            | Interaction::GridBar(_) => {
+                return None;
+            }
             Interaction::Panning { .. } => Self::Pan,
             Interaction::Moving { ids, .. } => Self::Move(ids.clone()),
             Interaction::Resizing { module, .. } => Self::Resize(*module),
@@ -1142,6 +1152,9 @@ impl<'a> CanvasModel<'a> {
         ) {
             self.emit(out, CanvasEvent::AssignCancel);
         }
+        if matches!(state.interaction, Interaction::GridBar(_)) {
+            state.interaction = Interaction::Idle;
+        }
         if let Interaction::Grid { module, widget, .. } = state.interaction {
             // A drag cut off ends as a drag: nothing flips, and no click is
             // held for a double-click.
@@ -1318,7 +1331,12 @@ enum Interaction {
         moved: bool,
         /// What the drag does.
         drag: grid_input::GridDrag,
+        /// When a paint or a draw held past the cells next scrolls a step.
+        due: Option<Instant>,
     },
+    /// A step grid's scrollbar is pressed: an arrow, the track, or the
+    /// thumb (panel-widgets.md, Step grid, Scrolling).
+    GridBar(grid_scroll::BarPress),
     /// A face's handle is dragged: each axis, `along` then `across`, moves
     /// its knob twin's position through the knob's throw
     /// (module-faces.md, How a handle moves).
@@ -1436,7 +1454,7 @@ impl Interaction {
             Self::Panning { .. } | Self::Moving { .. } | Self::Expose { .. } => Cursor::Grabbing,
             Self::Resizing { .. } => Cursor::ResizeDiagonal,
             Self::Turning { drag, .. } | Self::Depth { drag, .. } | Self::Range { drag, .. } => drag_cursor(drag),
-            Self::Scrolling { .. } => Cursor::Default,
+            Self::Scrolling { .. } | Self::GridBar(_) => Cursor::Default,
             Self::Holding { .. } => Cursor::Pointer,
             // A value's drag goes up and down, as a fader's; painting and
             // drawing follow the pointer across the cells.
@@ -1525,6 +1543,21 @@ pub struct CanvasInput {
     /// The last click on a step grid's cell, so a second press on it can be
     /// a double-click.
     last_grid_click: Option<grid_input::GridClick>,
+    /// The scrolls of step grids this reaction made, by tile and widget,
+    /// which the app has not given back yet: later steps of the same
+    /// reaction see them. Cleared at the start of each.
+    scrolled: HashMap<(u32, usize), usize>,
+    /// A wheel's or a trackpad's scroll of a step grid not yet a whole
+    /// step.
+    grid_wheel: f32,
+    /// True when a scroll the pointer made let go of a grab: the reaction
+    /// says so after the focus moves.
+    let_go: bool,
+    /// The step grid's cell the keys were on when the canvas last looked:
+    /// the tile, the grid, the lane, and the step. A cell that moved since
+    /// scrolls into view; a view that moved under a cell that stayed takes
+    /// the cell along (`grid_scroll.rs`).
+    revealed_cell: Option<(u32, usize, usize, usize)>,
     /// The last press on empty canvas, in screen coordinates, for
     /// double-click.
     last_empty_click: Option<(Instant, Point)>,
@@ -1655,6 +1688,8 @@ impl CanvasInput {
     /// The shared path of [`CanvasInput::handle`] and [`CanvasInput::pass`].
     fn run(&mut self, model: &CanvasModel<'_>, event: Option<&Event>, moment: Moment) -> Reaction {
         let mut out = Reaction::default();
+        // The app has the scrolls of the last reaction by now.
+        self.scrolled.clear();
         if model.bar_event(self, event, moment, &mut out) {
             return out;
         }
@@ -1683,7 +1718,9 @@ impl CanvasInput {
         let handle_before = self.focus.face_handle().map(|face| face.handle);
         let cell_before = self.focus.grid_cell();
         let typed = model.report_typed.then(|| self.focus.typed().cloned()).flatten();
+        model.grid_tick(self, moment.now, &mut out);
         model.on_event(self, event, moment.pointer, moment.bounds, moment.now, &mut out);
+        model.reveal_grid_cell(self, &mut out);
         match event {
             Some(Event::Pointer(PointerEvent::Pressed(_))) => self.keyed = false,
             Some(Event::Key(KeyEvent::Pressed { .. })) => self.keyed = true,
@@ -1715,6 +1752,9 @@ impl CanvasInput {
             out.emit(CanvasEvent::CellFocused(cell));
         } else if model.report_typed && typed.as_ref() != self.focus.typed() {
             out.emit(CanvasEvent::TypedFieldChanged);
+        }
+        if std::mem::take(&mut self.let_go) {
+            out.emit(CanvasEvent::GridLetGo);
         }
         out
     }
@@ -1816,7 +1856,8 @@ impl CanvasInput {
             .then(|| self.faces.budget.next_tick().or(self.last_now))
             .flatten();
         let hint = self.expose_hint.due().filter(|_| model.expose_tip.is_some());
-        [edit_group, self.hover_text.due(), faces, hint]
+        let grid = CanvasModel::grid_due(self);
+        [edit_group, self.hover_text.due(), faces, hint, grid]
             .into_iter()
             .flatten()
             .min()

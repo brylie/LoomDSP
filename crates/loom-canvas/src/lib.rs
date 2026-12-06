@@ -57,7 +57,8 @@ pub use controls::{
     segment_target,
 };
 pub use data_view::{
-    CELL_UNITS, DataViews, GridCell, GridData, GridLaneView, GridView, LABEL_UNITS, LaneForm, LengthMark, length_words,
+    BAR_ARROW, BAR_UNITS, BarPart, BarParts, CELL_UNITS, DataViews, GridCell, GridData, GridLaneView, GridPlace,
+    GridView, LABEL_UNITS, LaneForm, LengthMark, length_words,
 };
 pub use draft::{DraftSubmit, TypedDraft};
 pub use face::number_line::{End, LineLive, LineMark, LinePicture, MarkKind, RulerView, Tick};
@@ -68,6 +69,10 @@ pub use face::{
 };
 pub use gpu::{Cable, CanvasFrame, CanvasRenderer, jack_parts, scene_shapes};
 pub use hover::{HOVER_DELAY, HoverTarget};
+pub use input::{
+    ARROW_WAIT, BOTH_SCROLL_HINT, CHORD_SCROLL_HINT, GATE_SCROLL_HINT, REDUCED_SCROLL_STEP, SCROLL_HINT, SCROLL_STEP,
+    SCROLLS_TAIL, THUMB_HOVER, VALUE_SCROLL_HINT,
+};
 pub use input::{
     BOTH_HINT, BOTH_KEYS_HINT, BrowserPlacement, CHORD_HINT, CanvasEvent, CanvasFocusPolicy, CanvasInput, CanvasList,
     CanvasModel, CanvasPointer, CanvasTyped, CanvasView, ControlPart, DEFAULT_ZOOM, Detail, DrawKey, EditEvent,

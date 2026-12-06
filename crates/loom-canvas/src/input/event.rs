@@ -491,6 +491,21 @@ pub enum CanvasEvent {
         /// The grid's index in the module's panel widgets.
         widget: usize,
     },
+    /// A step grid scrolled: its first column now shows step `first`, from
+    /// the first. It is view state, kept by the app, not saved and not
+    /// undone (panel-widgets.md, Step grid, Scrolling).
+    GridScrolled {
+        /// Module ID: the tile the grid is drawn on.
+        module: u32,
+        /// The grid's index in the module's panel widgets.
+        widget: usize,
+        /// The step its first column shows.
+        first: usize,
+    },
+    /// A scroll the pointer made took a grabbed cell out of view: the
+    /// keyboard moved to the nearest cell in view and the grab let go. The
+    /// app says "Let go." (panel-widgets.md, Step grid, Scrolling).
+    GridLetGo,
 }
 
 /// One edit of a step grid's cells. Steps and lanes count from 0, as the

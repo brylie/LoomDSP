@@ -27,6 +27,65 @@ pub const CELL_UNITS: u8 = 2;
 /// grid with more than one lane, as the panel description has it.
 pub const LABEL_UNITS: u8 = 3;
 
+/// Grid units of the row under a grid that scrolls, which holds its
+/// scrollbar: as tall as a lane, as the panel description has it.
+pub const BAR_UNITS: u8 = 2;
+
+/// Width of each of a scrollbar's step arrows, in canvas units: the least
+/// pointer target at 100% zoom, 24 px (WCAG 2.2, SC 2.5.8).
+pub const BAR_ARROW: f32 = crate::scene::TARGET;
+
+/// Where a step grid is and how far it is scrolled: its top left corner,
+/// and the step its first column shows. Each lane's step `first` is drawn
+/// in the first column, and steps before it or past the last column are
+/// out of view (panel-widgets.md, Step grid, Scrolling).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GridPlace {
+    /// The grid's top left corner.
+    pub origin: Point,
+    /// The step drawn in the first column.
+    pub first: usize,
+}
+
+impl GridPlace {
+    /// A grid at `origin`, scrolled to show step `first` first.
+    pub fn new(origin: Point, first: usize) -> Self {
+        Self { origin, first }
+    }
+}
+
+/// A part of a step grid's scrollbar (panel-widgets.md, Step grid,
+/// Scrolling).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BarPart {
+    /// The arrow at the left: one step back.
+    Back,
+    /// The arrow at the right: one step on.
+    Forward,
+    /// The track before the thumb: a page back.
+    PageBack,
+    /// The track after the thumb: a page on.
+    PageForward,
+    /// The thumb, which drags.
+    Thumb,
+}
+
+/// Where a scrollbar's parts are, in canvas units: its arrows, its track
+/// between them, and its thumb on the track.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BarParts {
+    /// The whole row, which takes the pointer.
+    pub row: Rect,
+    /// The arrow at the left.
+    pub back: Rect,
+    /// The arrow at the right.
+    pub forward: Rect,
+    /// The room between the arrows that the thumb moves along.
+    pub track: Rect,
+    /// The thumb: as long as the share of the steps in view.
+    pub thumb: Rect,
+}
+
 /// What one lane of a step grid holds, from its slot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LaneForm {
@@ -59,7 +118,7 @@ pub struct GridView {
     /// Steps drawn across.
     pub across: u8,
     /// True when its slot holds more steps than it draws across, so a row
-    /// under the lanes holds a scrollbar.
+    /// [`BAR_UNITS`] high under the lanes holds a scrollbar.
     pub scrolls: bool,
 }
 
@@ -77,7 +136,8 @@ impl GridView {
     pub fn size(&self) -> (u8, u8) {
         let lanes = u8::try_from(self.lanes.len()).unwrap_or(u8::MAX);
         let caption = u8::from(self.lanes.len() == 1);
-        let height = CELL_UNITS * lanes + 1 + u8::from(self.scrolls) + caption;
+        let bar = if self.scrolls { BAR_UNITS } else { 0 };
+        let height = CELL_UNITS * lanes + 1 + bar + caption;
         (self.label_units() + CELL_UNITS * self.across, height)
     }
 
@@ -124,76 +184,195 @@ impl GridView {
     }
 
     /// The square of step `step` in lane `lane`, the cell and its inset, on a
-    /// grid whose top left corner is at `origin`.
-    pub fn cell_rect(&self, origin: Point, lane: usize, step: usize) -> Rect {
+    /// grid at `place`. A step out of view is placed where it would be, left
+    /// of the first column or right of the last.
+    pub fn cell_rect(&self, place: GridPlace, lane: usize, step: usize) -> Rect {
         let side = f32::from(CELL_UNITS) * GRID;
-        let start = self.lane_origin(origin, lane);
-        Rect::new(Point::new(start.x + step as f32 * side, start.y), Size::new(side, side))
+        let start = self.lane_origin(place.origin, lane);
+        let column = step as f32 - place.first as f32;
+        Rect::new(Point::new(start.x + column * side, start.y), Size::new(side, side))
     }
 
-    /// The drawn cell whose square holds `point`, as (lane, step), on a grid
-    /// whose top left corner is at `origin` and that shows `data`. `None` on
-    /// the column of lane names, the marker row, the rows under the lanes,
-    /// and past a lane's drawn steps, where no cell is drawn.
-    pub fn cell_at(&self, origin: Point, data: &GridData, point: Point) -> Option<(usize, usize)> {
+    /// The most steps any lane of `data` draws: how far the grid can scroll.
+    pub fn extent(data: &GridData) -> usize {
+        data.lanes.iter().map(Vec::len).max().unwrap_or(0)
+    }
+
+    /// The last step the first column can show for `data`: none when every
+    /// lane's drawn steps fit across (panel-widgets.md, Step grid,
+    /// Scrolling).
+    pub fn last_first(&self, data: &GridData) -> usize {
+        Self::extent(data).saturating_sub(usize::from(self.across))
+    }
+
+    /// True when the grid has a scrollbar and a lane draws more steps than
+    /// fit across, so it has somewhere to scroll.
+    pub fn can_scroll(&self, data: &GridData) -> bool {
+        self.scrolls && self.last_first(data) > 0
+    }
+
+    /// The steps of lane `lane` in view, on a grid at `place` that shows
+    /// `data`: from the first column to the last, and no farther than the
+    /// lane draws.
+    pub fn in_view(&self, place: GridPlace, data: &GridData, lane: usize) -> std::ops::Range<usize> {
+        let drawn = data.lanes.get(lane).map_or(0, Vec::len);
+        let end = drawn.min(place.first + usize::from(self.across));
+        place.first.min(end)..end
+    }
+
+    /// The drawn cell in view whose square holds `point`, as (lane, step),
+    /// on a grid at `place` that shows `data`. `None` on the column of lane
+    /// names, the marker row, the rows under the lanes, and past a lane's
+    /// drawn steps, where no cell is drawn.
+    pub fn cell_at(&self, place: GridPlace, data: &GridData, point: Point) -> Option<(usize, usize)> {
         let side = f32::from(CELL_UNITS) * GRID;
-        let start = self.lane_origin(origin, 0);
+        let start = self.lane_origin(place.origin, 0);
         let (x, y) = ((point.x - start.x) / side, (point.y - start.y) / side);
         if x < 0.0 || y < 0.0 {
             return None;
         }
-        let (lane, step) = (y as usize, x as usize);
-        let drawn = data.lanes.get(lane)?.len().min(usize::from(self.across));
-        (lane < self.lanes.len() && step < drawn).then_some((lane, step))
+        let (lane, column) = (y as usize, x as usize);
+        if lane >= self.lanes.len() || column >= usize::from(self.across) {
+            return None;
+        }
+        let step = place.first + column;
+        self.in_view(place, data, lane).contains(&step).then_some((lane, step))
     }
 
     /// The gap after lane `lane`'s last drawn cell, to the right edge of the
-    /// cells, on a grid whose top left corner is at `origin`: where its
-    /// length mark is drawn and hovers. `None` for a lane that draws every
-    /// step of its slot, or as many steps as fit across, as it has no mark
-    /// (panel-widgets.md, Step grid, Length mark).
-    pub fn mark_rect(&self, origin: Point, data: &GridData, lane: usize) -> Option<Rect> {
+    /// cells, on a grid at `place` that shows `data`: where its length mark
+    /// is drawn and hovers. `None` for a lane that draws every step of its
+    /// slot, and while the gap is out of view (panel-widgets.md, Step grid,
+    /// Length mark).
+    pub fn mark_rect(&self, place: GridPlace, data: &GridData, lane: usize) -> Option<Rect> {
         let side = f32::from(CELL_UNITS) * GRID;
         let drawn = data.lanes.get(lane)?.len();
-        let across = usize::from(self.across);
-        if lane >= self.lanes.len() || drawn >= *data.steps.get(lane)? || drawn >= across {
+        let end = place.first + usize::from(self.across);
+        if lane >= self.lanes.len() || drawn >= *data.steps.get(lane)? || drawn < place.first || drawn >= end {
             return None;
         }
-        let start = self.lane_origin(origin, lane);
-        let left = start.x + drawn as f32 * side;
-        Some(Rect::new(
-            Point::new(left, start.y),
-            Size::new((across - drawn) as f32 * side, side),
-        ))
+        let gap = self.cell_rect(place, lane, drawn);
+        Some(Rect::new(gap.position(), Size::new((end - drawn) as f32 * side, side)))
     }
 
-    /// The lane whose length mark's gap holds `point`, on a grid whose top
-    /// left corner is at `origin` and that shows `data`.
-    pub fn mark_at(&self, origin: Point, data: &GridData, point: Point) -> Option<usize> {
-        (0..self.lanes.len()).find(|&lane| {
-            self.mark_rect(origin, data, lane)
-                .is_some_and(|gap| gap.contains(point))
+    /// The lane whose length mark's gap holds `point`, on a grid at `place`
+    /// that shows `data`.
+    pub fn mark_at(&self, place: GridPlace, data: &GridData, point: Point) -> Option<usize> {
+        (0..self.lanes.len()).find(|&lane| self.mark_rect(place, data, lane).is_some_and(|gap| gap.contains(point)))
+    }
+
+    /// The step of lane `lane` under `x`, clamped to its drawn steps in
+    /// view, for a drag that runs along a lane: the pointer may be past
+    /// either end, or on another lane, and the drag still stays in its lane.
+    /// `None` when the lane draws no step in view.
+    pub fn step_along(&self, place: GridPlace, data: &GridData, lane: usize, x: f32) -> Option<usize> {
+        let side = f32::from(CELL_UNITS) * GRID;
+        let view = self.in_view(place, data, lane);
+        let last = view.end.checked_sub(1).filter(|&last| last >= view.start)?;
+        let along = ((x - self.lane_origin(place.origin, lane).x) / side).floor();
+        Some(if along < 0.0 {
+            view.start
+        } else {
+            (place.first + along as usize).min(last)
         })
     }
 
-    /// The step of lane `lane` under `x`, clamped to its drawn steps, for a
-    /// drag that runs along a lane: the pointer may be past either end, or
-    /// on another lane, and the drag still stays in its lane. `None` when the
-    /// lane draws no step.
-    pub fn step_along(&self, origin: Point, data: &GridData, lane: usize, x: f32) -> Option<usize> {
+    /// Where the pointer at `x` is beside a grid at `place`, during a paint
+    /// or a draw: -1 left of the cells, 1 right of them, and 0 over them.
+    /// Autoscroll steps that way while it is not 0 (panel-widgets.md, Step
+    /// grid, Scrolling).
+    pub fn beside(&self, place: GridPlace, x: f32) -> i8 {
+        let start = self.lane_origin(place.origin, 0).x;
+        let end = start + f32::from(self.across) * f32::from(CELL_UNITS) * GRID;
+        if x < start {
+            -1
+        } else if x >= end {
+            1
+        } else {
+            0
+        }
+    }
+
+    /// The scrollbar's row under the lanes, on a grid at `origin`: the
+    /// cells' width, [`BAR_UNITS`] high. `None` on a grid with no scrollbar.
+    pub fn bar_row(&self, origin: Point) -> Option<Rect> {
+        if !self.scrolls {
+            return None;
+        }
         let side = f32::from(CELL_UNITS) * GRID;
-        let drawn = data.lanes.get(lane)?.len().min(usize::from(self.across));
-        let last = drawn.checked_sub(1)?;
-        let along = ((x - self.lane_origin(origin, lane).x) / side).floor();
-        Some(if along < 0.0 { 0 } else { (along as usize).min(last) })
+        let start = self.lane_origin(origin, self.lanes.len());
+        Some(Rect::new(
+            start,
+            Size::new(f32::from(self.across) * side, f32::from(BAR_UNITS) * GRID),
+        ))
+    }
+
+    /// Where the scrollbar's parts are, on a grid at `place` that shows
+    /// `data`: `None` while it has nowhere to scroll, when its row stays
+    /// empty, as a scroll container's gutter does. `thickness` is the
+    /// track's and the thumb's height, and `least` the shortest thumb.
+    pub fn bar_parts(&self, place: GridPlace, data: &GridData, thickness: f32, least: f32) -> Option<BarParts> {
+        if !self.can_scroll(data) {
+            return None;
+        }
+        let row = self.bar_row(place.origin)?;
+        let arrow = BAR_ARROW.min(row.width / 3.0);
+        let back = Rect::new(row.position(), Size::new(arrow, row.height));
+        let forward = Rect::new(
+            Point::new(row.x + row.width - arrow, row.y),
+            Size::new(arrow, row.height),
+        );
+        let thickness = thickness.min(row.height);
+        let track = Rect::new(
+            Point::new(row.x + arrow, row.center_y() - thickness * 0.5),
+            Size::new((row.width - 2.0 * arrow).max(0.0), thickness),
+        );
+        let (extent, across, last) = (Self::extent(data), usize::from(self.across), self.last_first(data));
+        let long = (track.width * across as f32 / extent as f32).max(least.min(track.width));
+        let at = track.x + (track.width - long) * place.first.min(last) as f32 / last as f32;
+        let thumb = Rect::new(Point::new(at, track.y), Size::new(long, thickness));
+        Some(BarParts {
+            row,
+            back,
+            forward,
+            track,
+            thumb,
+        })
+    }
+
+    /// The part of the scrollbar under `point`, on a grid at `place` that
+    /// shows `data`, with `bar_parts`' sizes. The whole height of the row
+    /// takes the pointer, so the thin track is easy to hit.
+    pub fn bar_at(
+        &self,
+        place: GridPlace,
+        data: &GridData,
+        (thickness, least): (f32, f32),
+        point: Point,
+    ) -> Option<BarPart> {
+        let parts = self.bar_parts(place, data, thickness, least)?;
+        if !parts.row.contains(point) {
+            return None;
+        }
+        Some(if parts.back.contains(point) {
+            BarPart::Back
+        } else if parts.forward.contains(point) {
+            BarPart::Forward
+        } else if point.x < parts.thumb.x {
+            BarPart::PageBack
+        } else if point.x >= parts.thumb.x + parts.thumb.width {
+            BarPart::PageForward
+        } else {
+            BarPart::Thumb
+        })
     }
 
     /// The value the height `y` stands for in lane `lane`: 1 at the top of a
     /// cell's inside and 0 at its bottom, `inset` in from its square, and
     /// clamped there, so drawing above or below the lane gives its ends.
-    pub fn value_at(&self, origin: Point, lane: usize, y: f32, inset: f32) -> f32 {
+    pub fn value_at(&self, place: GridPlace, lane: usize, y: f32, inset: f32) -> f32 {
         let side = f32::from(CELL_UNITS) * GRID;
-        let top = self.lane_origin(origin, lane).y + inset;
+        let top = self.lane_origin(place.origin, lane).y + inset;
         let height = (side - 2.0 * inset).max(f32::EPSILON);
         (1.0 - (y - top) / height).clamp(0.0, 1.0)
     }
@@ -269,6 +448,10 @@ pub struct GridData {
 #[derive(Debug)]
 pub struct DataViews {
     grids: HashMap<(u32, usize), Arc<GridData>>,
+    /// Each scrolled grid's first step in view; a grid with none here
+    /// shows its first step first. It is view state, kept apart from the
+    /// data, so a scroll builds only that grid's picture.
+    firsts: HashMap<(u32, usize), usize>,
     /// Drawn from the scene's counter, so no two stores, and no two states
     /// of one store, share a generation: a store put in another's place is
     /// never taken for it.
@@ -279,6 +462,7 @@ impl Default for DataViews {
     fn default() -> Self {
         Self {
             grids: HashMap::new(),
+            firsts: HashMap::new(),
             generation: next_generation(),
         }
     }
@@ -297,12 +481,35 @@ impl DataViews {
         true
     }
 
+    /// Scrolls the grid at widget `widget` of module `module` to show step
+    /// `first` first. True when it moved, and only then does its picture
+    /// build again.
+    pub fn set_first(&mut self, module: u32, widget: usize, first: usize) -> bool {
+        if self.first(module, widget) == first {
+            return false;
+        }
+        if first == 0 {
+            self.firsts.remove(&(module, widget));
+        } else {
+            self.firsts.insert((module, widget), first);
+        }
+        self.generation = next_generation();
+        true
+    }
+
+    /// The first step in view of the grid at widget `widget` of module
+    /// `module`: 0 for one that is not scrolled.
+    pub fn first(&self, module: u32, widget: usize) -> usize {
+        self.firsts.get(&(module, widget)).copied().unwrap_or(0)
+    }
+
     /// Forgets every grid for which `keep` is false: one whose module or
     /// widget is gone.
     pub fn retain(&mut self, mut keep: impl FnMut(u32, usize) -> bool) {
-        let before = self.grids.len();
+        let before = (self.grids.len(), self.firsts.len());
         self.grids.retain(|&(module, widget), _| keep(module, widget));
-        if self.grids.len() != before {
+        self.firsts.retain(|&(module, widget), _| keep(module, widget));
+        if (self.grids.len(), self.firsts.len()) != before {
             self.generation = next_generation();
         }
     }
@@ -319,17 +526,21 @@ impl DataViews {
 }
 
 /// What one grid's picture was built from: its data, by its allocation, its
-/// place, and the style.
+/// place, the step in its first column, and the style.
 #[derive(Debug, Clone)]
 struct PictureKey {
     data: Arc<GridData>,
     rect: [f32; 4],
+    first: usize,
     style: u64,
 }
 
 impl PartialEq for PictureKey {
     fn eq(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.data, &other.data) && self.rect == other.rect && self.style == other.style
+        Arc::ptr_eq(&self.data, &other.data)
+            && self.rect == other.rect
+            && self.first == other.first
+            && self.style == other.style
     }
 }
 
@@ -385,15 +596,18 @@ impl DataGeometry {
                 else {
                     continue;
                 };
+                let first = views.first(module.id, index);
                 let key = PictureKey {
                     data: data.clone(),
                     rect: [rect.x, rect.y, rect.width, rect.height],
+                    first,
                     style: style_key,
                 };
                 let picture = match kept.get(&(module.id, index)) {
                     Some((old, picture)) if *old == key => picture.clone(),
                     _ => {
-                        let picture: Arc<[Shape]> = grid_picture(view, data, rect, style).into();
+                        let place = GridPlace::new(rect.position(), first);
+                        let picture: Arc<[Shape]> = grid_picture(view, data, place, style).into();
                         built += picture.len();
                         kept.insert((module.id, index), (key, picture.clone()));
                         picture
@@ -412,37 +626,63 @@ impl DataGeometry {
     }
 }
 
-/// The cells of one grid at `rect`: the lanes under the marker row and right
-/// of the column of lane names, each cell a rounded box inset from its
-/// square, and nothing past a lane's drawn steps or past what fits across.
-fn grid_picture(view: &GridView, data: &GridData, rect: Rect, style: &Style) -> Vec<Shape> {
+/// The cells of one grid at `place`: the lanes under the marker row and
+/// right of the column of lane names, each cell a rounded box inset from
+/// its square, and nothing past a lane's drawn steps or out of view; then
+/// its scrollbar, while it has somewhere to scroll.
+fn grid_picture(view: &GridView, data: &GridData, place: GridPlace, style: &Style) -> Vec<Shape> {
     count(Counter::DataBuilds);
     let controls = &style.canvas.controls;
-    let side = f32::from(CELL_UNITS) * GRID;
     let inset = controls.cell_inset;
     let mut shapes = Vec::new();
     for (lane, (form, cells)) in view.lanes.iter().map(|l| l.form).zip(&data.lanes).enumerate() {
-        let start = view.lane_origin(Point::new(rect.x, rect.y), lane);
-        let top = start.y;
-        for (step, cell) in cells.iter().take(usize::from(view.across)).enumerate() {
-            let left = start.x + step as f32 * side;
-            let inner = Rect::new(
-                Point::new(left + inset, top + inset),
-                Size::new(side - 2.0 * inset, side - 2.0 * inset),
-            );
-            shapes.extend(cell_shapes(form, *cell, inner, style));
+        for step in view.in_view(place, data, lane) {
+            let inner = view.cell_rect(place, lane, step).expand(-inset);
+            shapes.extend(cell_shapes(form, cells[step], inner, style));
         }
         // The length mark: an upright line just past the last drawn cell,
         // as tall as a cell's inside, 3:1 on the tile (`Floor::Mark`).
-        if let Some(gap) = view.mark_rect(Point::new(rect.x, rect.y), data, lane) {
+        if let Some(gap) = view.mark_rect(place, data, lane) {
             let line = Rect::new(
                 Point::new(gap.x + inset, gap.y + inset),
-                Size::new(controls.edge, side - 2.0 * inset),
+                Size::new(controls.edge, gap.height - 2.0 * inset),
             );
             let edge = style.surfaces.control_edge;
             shapes.push(Shape::new(line, 0.0, edge, edge, 0.0));
         }
     }
+    shapes.extend(bar_shapes(view, data, place, style));
+    shapes
+}
+
+/// A step grid's scrollbar, while it has somewhere to scroll: the track's
+/// outline in `control_edge`, 3:1 on the tile (`Floor::Mark`), the thumb
+/// filled as a scroll container's is, and an arrow at each end. With
+/// nowhere to scroll its row stays empty, as a scroll container's gutter
+/// does (panel-widgets.md, Step grid, Scrolling).
+fn bar_shapes(view: &GridView, data: &GridData, place: GridPlace, style: &Style) -> Vec<Shape> {
+    let scroll = &style.chrome.scroll;
+    let Some(parts) = view.bar_parts(place, data, scroll.width, scroll.min_thumb) else {
+        return Vec::new();
+    };
+    let controls = &style.canvas.controls;
+    let (edge, thumb) = (style.surfaces.control_edge, style.chrome.quiet);
+    let mut shapes = vec![
+        Shape::new(parts.track, scroll.radius, Color::TRANSPARENT, edge, controls.edge),
+        Shape::new(parts.thumb, scroll.radius, thumb, thumb, 0.0),
+    ];
+    shapes.extend(crate::controls::arrow(
+        parts.back.center(),
+        crate::controls::Pointing::Left,
+        controls.arrow,
+        style,
+    ));
+    shapes.extend(crate::controls::arrow(
+        parts.forward.center(),
+        crate::controls::Pointing::Right,
+        controls.arrow,
+        style,
+    ));
     shapes
 }
 

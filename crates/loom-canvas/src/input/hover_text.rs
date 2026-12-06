@@ -176,11 +176,16 @@ impl CanvasModel<'_> {
                 // moved, so the cell is found again in what the grid draws
                 // now: a cell past the new end is the length mark's gap.
                 let cell = parts.and_then(|(view, origin, data)| view.cell_at(origin, data, world));
+                let thumb = || {
+                    (self.bar_part_at(module, widget, world) == Some(crate::data_view::BarPart::Thumb))
+                        .then_some(HoverTarget::Thumb(module, widget))
+                };
                 let part = match cell {
                     Some((lane, step)) => Some(HoverTarget::Cell(module, widget, lane, step)),
                     None => name
                         .map(|lane| HoverTarget::Lane(module, widget, lane))
-                        .or_else(|| mark().map(|lane| HoverTarget::Mark(module, widget, lane))),
+                        .or_else(|| mark().map(|lane| HoverTarget::Mark(module, widget, lane)))
+                        .or_else(thumb),
                 };
                 let own = self
                     .has_hover_text(state, module, widget)
@@ -453,6 +458,18 @@ impl CanvasModel<'_> {
             HoverTarget::Grip(id) => {
                 let grip = crate::scene::grip_target(self.scene.module(id)?)?;
                 Some((crate::hover::GRIP_TEXT, &crate::hover::GRIP_HOVER, None, grip))
+            }
+            HoverTarget::Thumb(id, widget) => {
+                let (view, place, data) = self.grid_parts(id, widget)?;
+                let scroll = &self.style.chrome.scroll;
+                let parts = view.bar_parts(place, data, scroll.width, scroll.min_thumb)?;
+                // Its one line; the grip's empty lines serve it too.
+                Some((
+                    super::grid_scroll::THUMB_HOVER,
+                    &crate::hover::GRIP_HOVER,
+                    None,
+                    parts.thumb,
+                ))
             }
         }
     }

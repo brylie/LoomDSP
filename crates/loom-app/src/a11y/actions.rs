@@ -59,6 +59,7 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
         Piece::Cell { lane, step } => return cell_events(module, index, detail, lane, step, request),
         // A lane's group only holds its cells.
         Piece::Lane(_) => return Vec::new(),
+        Piece::Bar => return bar_events(module, index, detail, request),
         _ => {}
     }
     let main = widget.position;
@@ -277,6 +278,50 @@ fn cell_events(
         edit,
         moving: false,
     }]
+}
+
+/// The scroll a screen reader asks of a step grid's scrollbar: Increment
+/// and Decrement move one step, ScrollRight and ScrollLeft a page of the
+/// steps the grid draws across, and SetValue shows the step it names, from
+/// 1, first. Each stops at the grid's ends, and a scroll that moves nothing
+/// sends nothing (panel-widgets.md, Step grid, Screen reader).
+fn bar_events(
+    module: u32,
+    widget: usize,
+    detail: &super::tree::Detail,
+    request: CanvasRequest<'_>,
+) -> Vec<CanvasEvent> {
+    let (WidgetViewKind::Grid(view), Some(cells)) = (&detail.kind, &detail.grid) else {
+        return Vec::new();
+    };
+    let (first, most, page) = (cells.first, cells.last_first(view.across), usize::from(view.across));
+    let to = match request.action {
+        Action::Increment => first.saturating_add(1),
+        Action::Decrement => first.saturating_sub(1),
+        Action::ScrollRight => first.saturating_add(page),
+        Action::ScrollLeft => first.saturating_sub(page),
+        // NaN names no step; a number below 1 shows the first.
+        Action::SetValue => match request.number.filter(|number| !number.is_nan()) {
+            Some(number) => (number.round().max(1.0) - 1.0).min(most as f64) as usize,
+            None => return Vec::new(),
+        },
+        _ => return Vec::new(),
+    }
+    .min(most);
+    if to == first {
+        return Vec::new();
+    }
+    vec![CanvasEvent::GridScrolled {
+        module,
+        widget,
+        first: to,
+    }]
+}
+
+/// True when `id` names a step grid's scrollbar, whose actions scroll the
+/// view and edit nothing: they join no undo group.
+pub(crate) fn is_scrollbar(ids: &WidgetIds, id: &UiId) -> bool {
+    matches!(ids.find_piece(id), Some((_, _, Piece::Bar)))
 }
 
 /// The control a screen reader's Focus request names: its module and panel

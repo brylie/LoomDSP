@@ -24,6 +24,7 @@ fn one_lane(label: &str, form: LaneForm, cells: Vec<GridCell>) -> (GridView, Gri
         GridCells {
             data,
             spoken: Vec::new(),
+            first: 0,
         },
     )
 }
@@ -44,7 +45,7 @@ fn gates(count: usize, on: impl Fn(usize) -> bool) -> Vec<GridCell> {
 fn a_gate_lane_lists_its_steps_on_up_to_eight() {
     let summary = |cells| {
         let (view, cells) = one_lane("Gate", LaneForm::Gates, cells);
-        lane_summary(view.lanes[0].form, &cells, view.across, 0)
+        lane_summary(view.lanes[0].form, &cells, 0)
     };
     assert_eq!(summary(gates(16, |step| step % 4 == 0)), "Steps on: 1, 5, 9, 13 of 16");
     assert_eq!(
@@ -63,11 +64,8 @@ fn a_value_lane_counts_values_above_zero() {
         .into_iter()
         .map(|value| GridCell { on: false, value })
         .collect();
-    let (view, cells) = one_lane("Level", LaneForm::Values, cells);
-    assert_eq!(
-        lane_summary(LaneForm::Values, &cells, view.across, 0),
-        "Values set on 2 of 4 steps"
-    );
+    let (_, cells) = one_lane("Level", LaneForm::Values, cells);
+    assert_eq!(lane_summary(LaneForm::Values, &cells, 0), "Values set on 2 of 4 steps");
 }
 
 /// A grid of one lane says its lane's summary, then how to go inside; named

@@ -50,7 +50,7 @@ Plays a progression of chords from its own lane, as notes on several voices.
 
 ## Panel
 
-18 by 5 grid units.
+18 by 12 grid units.
 
 - Select: **Source** (`read`)
 - Select: **Mode** (`mode`)
@@ -61,6 +61,7 @@ Plays a progression of chords from its own lane, as notes on several voices.
 - Knob: **Inversion** (`inversion`)
 - Knob: **Spread** (`spread`)
 - Light: **Gate** (`gate`): Lit while a note is held.
+- Step grid: **Chords** (`chords`), lanes Chords
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
@@ -68,7 +69,7 @@ Plays a progression of chords from its own lane, as notes on several voices.
 
 Put it in front of a synth in place of MIDI Note, and it plays a progression of chords on its own voices. It is a source: each step it works out the chord's notes, and sends note-offs only for the notes that left and note-ons only for the notes that arrived. A note two chords share keeps its voice, and its envelope does not start again.
 
-- **The lane** holds one entry per step: a chord, or a Rest. An empty step goes on with the entry before it, so four chords in eight steps need only four entries. A Rest plays nothing until the next chord. The step grid and the chord picker are not built yet, so a new Chord has an empty lane and is silent; the Chord sequencer in the browser has a progression written.
+- **The lane** holds one entry per step: a chord, or a Rest. An empty step goes on with the entry before it, so four chords in eight steps need only four entries. A Rest plays nothing until the next chord. The step grid shows the chords, 8 steps at a time, and scrolls through the 64 steps; the chord picker is not built yet, so a new Chord has an empty lane and is silent; the Chord sequencer in the browser has a progression written.
 - **A chord** is a root and a shape. The root is a note name (C, F#, Bb) or a step of the scale. A name stays where it is when the scale changes; a scale step follows the scale from the next step it plays.
 - **Source**: Phase follows the bar when nothing is in the **Phase** input, and **Division** sets the steps per bar. Clock moves one step per clock. Select plays the step the **Select** input points at. A cable in **Phase** drives the lane in every mode.
 - **Gate**: with no cable, it follows play, so stopping the transport releases the chord. With a cable, a rise strikes the chord of the step and a fall releases it.

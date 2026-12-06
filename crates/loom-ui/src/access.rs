@@ -197,11 +197,19 @@ pub enum Action {
     SetTextSelection,
     /// Replace a text field's selection with text (rule 10).
     ReplaceSelectedText,
+    /// Scroll what it shows back by a page, as a step grid's scrollbar
+    /// does: toward the first steps.
+    ScrollLeft,
+    /// Scroll what it shows on by a page: toward the last steps.
+    ScrollRight,
 }
 
 impl Action {
     /// Our action for AccessKit's `action`, or `None` for one that is not
-    /// an element's own to carry out, as Focus or a scroll. The text edits
+    /// an element's own to carry out, as Focus or a scroll into view. The
+    /// sideways scrolls are an element's that offers them, as a step
+    /// grid's scrollbar does, and its unit is not read: one is a page,
+    /// since Increment and Decrement move one step. The text edits
     /// are the runtime's on its own fields (`field_action`), which hears
     /// them first, and a custom element's on a text field it gives.
     pub(crate) fn from_kit(action: KitAction) -> Option<Self> {
@@ -215,6 +223,8 @@ impl Action {
             KitAction::Collapse => Self::Collapse,
             KitAction::SetTextSelection => Self::SetTextSelection,
             KitAction::ReplaceSelectedText => Self::ReplaceSelectedText,
+            KitAction::ScrollLeft => Self::ScrollLeft,
+            KitAction::ScrollRight => Self::ScrollRight,
             _ => return None,
         })
     }
@@ -231,6 +241,8 @@ impl Action {
             Self::Collapse => KitAction::Collapse,
             Self::SetTextSelection => KitAction::SetTextSelection,
             Self::ReplaceSelectedText => KitAction::ReplaceSelectedText,
+            Self::ScrollLeft => KitAction::ScrollLeft,
+            Self::ScrollRight => KitAction::ScrollRight,
         }
     }
 }

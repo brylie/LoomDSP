@@ -483,6 +483,12 @@ impl CanvasModel<'_> {
             },
             Event::Pointer(PointerEvent::Scrolled(delta)) if over => {
                 let Some(screen) = screen else { return };
+                // Shift and the wheel over a grid that can scroll scrolls
+                // it, on a patch's canvas and in the Panel pane.
+                if self.grid_wheel(state, *delta, state.camera.to_world(screen), out) {
+                    out.redraw();
+                    return;
+                }
                 if self.is_panel() {
                     self.scroll_panel(state, *delta, screen, bounds.size(), now, out);
                     return;
@@ -677,7 +683,11 @@ impl CanvasModel<'_> {
                             self.emit(out, event);
                         }
                     }
-                    Interaction::Grid { .. } => self.drag_grid(state, screen, out),
+                    Interaction::Grid { .. } => self.drag_grid(state, screen, now, out),
+                    Interaction::GridBar(_) => {
+                        let world = state.camera.to_world(screen);
+                        self.drag_bar(state, world, out);
+                    }
                     Interaction::Handle { module, last, axes, .. } => {
                         let moved = screen - *last;
                         *last = screen;
@@ -779,7 +789,10 @@ impl CanvasModel<'_> {
                 if *button != PointerButton::Left
                     && matches!(
                         state.interaction,
-                        Interaction::Holding { .. } | Interaction::Expose { .. } | Interaction::Grid { .. }
+                        Interaction::Holding { .. }
+                            | Interaction::Expose { .. }
+                            | Interaction::Grid { .. }
+                            | Interaction::GridBar(_)
                     )
                 {
                     return;
@@ -816,6 +829,9 @@ impl CanvasModel<'_> {
                     }
                     // A press with the key and no drag does nothing.
                     Interaction::Expose { moved: false, .. } => {}
+                    // A scrollbar's press ends with its release: a held
+                    // arrow stops repeating.
+                    Interaction::GridBar(_) => {}
                     grid @ Interaction::Grid { .. } => self.release_grid(state, grid, now, out),
                     Interaction::Resizing {
                         module,

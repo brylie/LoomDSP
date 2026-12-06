@@ -670,7 +670,8 @@ fn pressed_cell(g: &mut Gallery, step: usize, zoom: f32) -> Recording {
         let loom_canvas::WidgetViewKind::Grid(view) = &tile.panel.widgets[0].kind else {
             panic!("the pattern's grid");
         };
-        view.cell_rect(Point::new(rect.x, rect.y), 0, step).center()
+        view.cell_rect(loom_canvas::GridPlace::new(Point::new(rect.x, rect.y), 0), 0, step)
+            .center()
     };
     let at = g.ui.canvas().to_window(at);
     g.ui.move_to(at);

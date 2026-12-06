@@ -7,8 +7,13 @@ use loom_core::{
     SignalType, Widget, roles,
 };
 
-/// Steps in each pattern slot of [`SEQUENCE`].
+/// Steps in each pattern slot of [`SEQUENCE`] but the Rows slot, and the
+/// steps each of its grids draws across.
 const STEPS: usize = 16;
+
+/// Steps in the Rows slot, `length`: the most a slot holds, drawn
+/// [`STEPS`] across, so its grid scrolls.
+const ROWS_STEPS: usize = 64;
 
 /// `test.sequence`: reads curves, patterns, and notes.
 ///
@@ -19,7 +24,7 @@ const STEPS: usize = 16;
 /// | `pattern` | a lane of gates and values with attributes, a gate lane, a value lane, and a chord lane |
 /// | `scale` | a gate lane with no attributes, and the first 3 steps on in a new module |
 /// | `clip` | notes |
-/// | `length` | "Rows": eight gate lanes, the most a grid draws, for measuring; named as the `length` parameter is, so a name is shared |
+/// | `length` | "Rows": eight gate lanes of 64 steps, the most a slot holds, for measuring and scrolling; named as the `length` parameter is, so a name is shared |
 ///
 /// `position`, from 0 to 1, picks a point and a step. `out` is the sum of
 /// the two curves' points there, and of the `hold` point. `steps` is the first
@@ -27,7 +32,8 @@ const STEPS: usize = 16;
 /// `chord` is the chord there as one number.
 ///
 /// Its panel has a step grid on each pattern slot; the Rows grid is 8 lanes
-/// by 16 steps, the largest a grid is drawn. `length`, which nothing
+/// by 16 steps, the largest a grid is drawn, on a slot of 64 steps, so it
+/// scrolls. `length`, which nothing
 /// else reads, says how many steps of `scale` its grid draws. The display
 /// value `pattern` is the step `position` picks, as the first lane of
 /// `pattern` plays it; it shares its name with the slot, as a display may.
@@ -77,7 +83,7 @@ pub static SEQUENCE: ModuleDescriptor = ModuleDescriptor {
     }
     .integer()],
     role: ModuleRole::Dsp(|_| Box::new(Sequence::default())),
-    panel: Panel::new(37, 31, &WIDGETS),
+    panel: Panel::new(37, 33, &WIDGETS),
     displays: &DISPLAYS,
     data: &[
         slot(
@@ -139,7 +145,7 @@ pub static SEQUENCE: ModuleDescriptor = ModuleDescriptor {
                 "length",
                 DataKind::Pattern(PatternSpec {
                     lanes: &[LaneKind::Gates; 8],
-                    steps: STEPS,
+                    steps: ROWS_STEPS,
                     attributes: false,
                 }),
                 DataDefault::Empty,
@@ -193,8 +199,10 @@ static SCALE_GRID: GridSpec = GridSpec {
     across: STEPS as u8,
 };
 
-/// The grid of the Rows slot, `length`: eight gate lanes of 16 steps, the most a grid
-/// draws, so a test can measure the largest grid's nodes.
+/// The grid of the Rows slot, `length`: eight gate lanes drawn 16 steps
+/// across, the most a grid draws, so a test can measure the largest grid's
+/// nodes. Its slot holds 64 steps, so it scrolls, with its bar in the two
+/// rows under its lanes.
 static ROWS_GRID: GridSpec = GridSpec {
     lanes: &[
         GridLane::new("Row 1"),

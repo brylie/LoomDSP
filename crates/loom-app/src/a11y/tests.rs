@@ -14,6 +14,7 @@ use loom_core::ModuleNames as _;
 
 mod announced;
 mod grid;
+mod grid_scroll;
 mod tab_walk;
 
 /// An app with one filter, its module ID, and the panel index of its Cutoff knob.

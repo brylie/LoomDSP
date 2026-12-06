@@ -1330,7 +1330,7 @@ fn live_dot_centre(centre: Point, position: f32, style: &Style) -> Point {
 
 /// The way an arrow points.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Pointing {
+pub(crate) enum Pointing {
     Up,
     Down,
     Left,
@@ -1339,7 +1339,7 @@ enum Pointing {
 
 /// An arrow centred on `centre`: three strokes, each narrower than the one
 /// before it.
-fn arrow(centre: Point, pointing: Pointing, size: [f32; 2], style: &Style) -> [Shape; 3] {
+pub(crate) fn arrow(centre: Point, pointing: Pointing, size: [f32; 2], style: &Style) -> [Shape; 3] {
     let controls = &style.canvas.controls;
     let [widest, stroke] = size;
     let narrower = controls.arrow_step * widest / controls.arrow[0];
