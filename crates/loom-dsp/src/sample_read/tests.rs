@@ -132,6 +132,48 @@ struct Run {
     places: Vec<f64>,
     /// Whether a wrap was held after each sample.
     held: Vec<bool>,
+    /// The shortest seam fade of one sample or more among the sounding
+    /// reads each sample, or 0 when none has one.
+    fades: Vec<f64>,
+    /// Whether each sample sent a jump.
+    jumps: Vec<bool>,
+}
+
+impl Run {
+    /// An empty run.
+    fn new() -> Self {
+        Self {
+            out: vec![],
+            markers: vec![],
+            fade_starts: vec![],
+            fading: vec![],
+            places: vec![],
+            held: vec![],
+            fades: vec![],
+            jumps: vec![],
+        }
+    }
+
+    /// Records one sample of `read`.
+    fn push(&mut self, read: &SampleRead, y: f32, markers: Markers, events: Events) {
+        self.out.push(y);
+        self.markers.push(markers);
+        self.fade_starts.push(read.fade_starts);
+        self.fading.push(read.fading_reads());
+        self.places.push(read.place);
+        self.held.push(read.held);
+        self.fades.push(shortest_fade(read));
+        self.jumps.push(events.jump);
+    }
+}
+
+/// The shortest seam fade of one sample or more among the live read and the
+/// fading reads, or 0 when none has one: the `F` of the step bound.
+fn shortest_fade(read: &SampleRead) -> f64 {
+    std::iter::once(read.live.fade)
+        .chain(read.fading.iter().flatten().map(|f| f.read.fade))
+        .filter(|&f| f >= 1.0)
+        .fold(0.0, |least: f64, f| if least == 0.0 { f } else { least.min(f) })
 }
 
 /// Runs `read` for `frames` samples, asking `each` for the source, events,
@@ -142,22 +184,11 @@ fn run(
     frames: usize,
     mut each: impl FnMut(usize) -> (Source, Events, Markers),
 ) -> Run {
-    let mut result = Run {
-        out: Vec::with_capacity(frames),
-        markers: Vec::with_capacity(frames),
-        fade_starts: Vec::with_capacity(frames),
-        fading: Vec::with_capacity(frames),
-        places: Vec::with_capacity(frames),
-        held: Vec::with_capacity(frames),
-    };
+    let mut result = Run::new();
     for k in 0..frames {
         let (source, events, markers) = each(k);
-        result.out.push(read.tick(audio, source, events, &markers));
-        result.markers.push(markers);
-        result.fade_starts.push(read.fade_starts);
-        result.fading.push(read.fading_reads());
-        result.places.push(read.place);
-        result.held.push(read.held);
+        let y = read.tick(audio, source, events, &markers);
+        result.push(read, y, markers, events);
     }
     result
 }
@@ -168,14 +199,24 @@ fn play(read: &mut SampleRead, audio: &[f32], frames: usize, m: Markers) -> Vec<
 }
 
 /// Checks every step of `run` against the step bound, with that sample's
-/// marker speed and `fade`, and names the first that fails.
-fn assert_steps(run: &Run, d: f64, a: f64, fade: f64) {
+/// marker speed and `F`, and names the first that fails. `F` is the
+/// shortest seam fade of the two samples; on a jump the markers move but no
+/// read sweeps, so `v` is 0 there.
+fn assert_steps(run: &Run, d: f64, a: f64) {
     for k in 1..run.out.len() {
         let (m0, m1) = (run.markers[k - 1], run.markers[k]);
-        let v = (m1.start - m0.start).abs().max((m1.end - m0.end).abs());
+        let v = if run.jumps[k] {
+            0.0
+        } else {
+            (m1.start - m0.start).abs().max((m1.end - m0.end).abs())
+        };
+        let fade = match (run.fades[k - 1], run.fades[k]) {
+            (0.0, f) | (f, 0.0) => f,
+            (f, g) => f.min(g),
+        };
         let step = f64::from((run.out[k] - run.out[k - 1]).abs());
         let bound = step_bound(d, a, v, fade);
-        assert!(step <= bound, "sample {k}: step {step} over {bound} (v {v})");
+        assert!(step <= bound, "sample {k}: step {step} over {bound} (v {v}, F {fade})");
     }
 }
 
@@ -496,7 +537,7 @@ fn the_side_holds_through_a_fade() {
     }
     assert!(changes >= 1, "the side never changed");
     assert!(latched >= 1, "the side was never held against the longer one");
-    assert_steps(&result, d, a, 100.0);
+    assert_steps(&result, d, a);
 }
 
 /// On the first pass, a marker move that rebases the read into the window
@@ -531,7 +572,7 @@ fn a_falling_cable_fades_its_first_wrap() {
     let wrap = (length / 2.0) as usize + 1;
     assert_eq!(result.fading[wrap], 1, "the first wrap down fades");
     assert_eq!(result.fade_starts.last(), Some(&1));
-    assert_steps(&result, d, a, 200.0);
+    assert_steps(&result, d, a);
 }
 
 // Precision.
@@ -559,11 +600,19 @@ fn the_place_keeps_its_fraction_far_into_the_recording() {
     );
     let k = 9_000_000;
     let expected = catmull_rom(audio[k - 1], audio[k], audio[k + 1], audio[k + 2], 0.25);
+    let close = |y: f32| (y - expected).abs() <= 2.0 * f32::EPSILON * expected.abs().max(f32::MIN_POSITIVE);
     assert!((read.live.phase - 0.78).abs() < 0.01);
-    assert!(
-        (y - expected).abs() <= 2.0 * f32::EPSILON * expected.abs().max(f32::MIN_POSITIVE),
-        "{y} against {expected}"
-    );
+    assert!(read.live.fade < 1.0, "the hard-wrap read");
+    assert!(close(y), "{y} against {expected}");
+
+    // With room for a fade before `start` (`F` = 1.25), the read takes the
+    // real neighbours; the place is the same.
+    let mut read = SampleRead::new(192_000.0);
+    let still = Source::Own { speed: 0.0 };
+    read.tick(&audio, still, Events::default(), &markers(far, frames, 1_000.0));
+    let y = read.tick(&audio, still, Events::default(), &markers(1.25, frames, 1_000.0));
+    assert_eq!(read.live.fade, 1.25, "the faded read");
+    assert!(close(y), "{y} against {expected}");
 }
 
 /// A cable carrying the own phase's values, rounded to `f32`, plays the own
@@ -641,7 +690,71 @@ fn a_cable_is_wrapped_and_guarded() {
         &markers(CUT_START + 1_000.0, CUT_END, CUT_FADE),
     );
     assert_eq!(read.fading_reads(), 1);
-    assert!(!read.live.phase.is_nan());
+    // The jump ran: the new read fades in, at the cable's phase.
+    assert!(read.fade_in.is_some());
+    assert_eq!(read.live.phase, 0.3);
+
+    // A trigger alone with a cable changes nothing.
+    let mut plain = SampleRead::new(RATE);
+    let mut triggered = SampleRead::new(RATE);
+    for k in 0..600 {
+        let phase = Source::Cable(0.1 + k as f64 / m.length());
+        let trigger = Events {
+            trigger: k == 300,
+            ..Events::default()
+        };
+        let a = plain.tick(&audio, phase, Events::default(), &m);
+        let b = triggered.tick(&audio, phase, trigger, &m);
+        assert_eq!(a.to_bits(), b.to_bits(), "sample {k}");
+        assert_eq!(triggered.fading_reads(), 0);
+    }
+}
+
+/// Runs two reads 600 samples, with a marker change at sample 300 that sends
+/// `with` to one and `alone` to the other, and asserts the outputs are the
+/// same bit for bit.
+fn assert_twins(with: Events, alone: Events) {
+    let audio = tone(RATE);
+    let (m, moved) = (
+        markers(CUT_START, CUT_END, CUT_FADE),
+        markers(20_000.0, 44_000.0, CUT_FADE),
+    );
+    let (mut a, mut b) = (SampleRead::new(RATE), SampleRead::new(RATE));
+    for k in 0..600 {
+        let now = if k >= 300 { moved } else { m };
+        let (ea, eb) = if k == 300 {
+            (with, alone)
+        } else {
+            (Events::default(), Events::default())
+        };
+        let (ya, yb) = (a.tick(&audio, OWN, ea, &now), b.tick(&audio, OWN, eb, &now));
+        assert_eq!(ya.to_bits(), yb.to_bits(), "sample {k}");
+    }
+}
+
+/// The precedence: a trigger wins over a jump, and new audio over a jump.
+#[test]
+fn a_trigger_and_new_audio_win_over_a_jump() {
+    let jump = Events {
+        jump: true,
+        ..Events::default()
+    };
+    let trigger = Events {
+        trigger: true,
+        ..Events::default()
+    };
+    let new = Events {
+        new_audio: true,
+        ..Events::default()
+    };
+    assert_twins(Events { trigger: true, ..jump }, trigger);
+    assert_twins(
+        Events {
+            new_audio: true,
+            ..jump
+        },
+        new,
+    );
 }
 
 // Collapse and scan.
@@ -660,7 +773,7 @@ fn a_collapsing_loop_steps_within_the_bound() {
             let end = (frames - speed * k as f64).max(0.0);
             (OWN, Events::default(), markers(0.0, end, CUT_FADE))
         });
-        assert_steps(&result, d, a, 0.0);
+        assert_steps(&result, d, a);
         assert_fade_count(&result);
     }
 }
@@ -676,7 +789,7 @@ fn a_scanning_window_steps_within_the_bound() {
         let start = (24_000.0 + 20_000.0 * (2.0 * PI * 2.0 * k as f64 / 48_000.0).sin()).round();
         (OWN, Events::default(), markers(start, start + 1_000.0, CUT_FADE))
     });
-    assert_steps(&result, d, a, CUT_FADE);
+    assert_steps(&result, d, a);
     assert_fade_count(&result);
 }
 
@@ -770,14 +883,7 @@ fn fading_reads_wrap_in_their_own_loop() {
             jump: !trigger,
             ..Events::default()
         };
-        let mut result = Run {
-            out: vec![],
-            markers: vec![],
-            fade_starts: vec![],
-            fading: vec![],
-            places: vec![],
-            held: vec![],
-        };
+        let mut result = Run::new();
         for j in 0..2 * N5 {
             let (e, now) = if j == 0 {
                 (events, if trigger { m } else { moved })
@@ -788,18 +894,15 @@ fn fading_reads_wrap_in_their_own_loop() {
             let gain = if trigger { 1.0 } else { 1.0 - w(j) };
             let expected = gain * new.out(&audio) + w(j) * old.out(&audio);
             assert!(
-                (f64::from(y) - expected).abs() < 1e-5,
+                (f64::from(y) - expected).abs() < 1e-6,
                 "trigger {trigger}, sample {j}: {y} against {expected}"
             );
-            result.out.push(y);
-            result.markers.push(now);
-            result.fade_starts.push(read.fade_starts);
-            result.fading.push(read.fading_reads());
+            result.push(&read, y, now, e);
             old.step();
             new.step();
         }
         assert!(old.wrapped, "the old read wrapped in its own loop");
-        assert_steps(&result, d, a, CUT_FADE);
+        assert_steps(&result, d, a);
     }
 }
 
@@ -826,38 +929,38 @@ fn a_jump_in_the_window_after_end_is_smooth() {
         )
     });
     assert_eq!(result.fading[jump_at], 1);
-    assert_steps(&result, d, a, CUT_FADE);
+    assert_steps(&result, d, a);
 }
 
 // Held wraps.
 
-/// A held wrap on the cut fixture. `edge_before`: `end` glides down past the
-/// read near the top; otherwise `start` glides up past a wrapped read near
-/// the bottom. `ready`: no fade before; otherwise a jump in place shortly
-/// before, so the wrap must wait. `speed` and `glide` set whether the held
-/// place comes back inside the loop.
-fn held_wrap(edge_before: bool, ready: bool, speed: f64, glide: f64, stop_after: usize) -> (Run, usize, SampleRead) {
-    let audio = tone(RATE);
-    let (d, a) = steps_and_peak(&audio);
+/// A held wrap on the cut fixture, cut so the fade is after `end` (200
+/// samples of room before `start`), with the read at `speed`. `edge_before`:
+/// `end` glides down past the read near the top; otherwise `start` glides up
+/// past a wrapped read near the bottom, the edge with the fade. The glide
+/// starts at sample 100. `ready`: no fade before; otherwise a jump in place
+/// at sample 4, about 100 samples before the crossing, so the wrap must wait
+/// while the live read is mostly faded in. `stop_after` ends the glide, so
+/// the held place can come back inside the loop.
+fn held_wrap(edge_before: bool, ready: bool, speed: f64, stop_after: usize) -> (Run, usize) {
+    let audio = &tone(RATE)[CUT_START as usize - 200..];
+    let (d, a) = steps_and_peak(audio);
     let length = CUT_END - CUT_START;
-    let m = markers(CUT_START, CUT_END, CUT_FADE);
+    let m = markers(200.0, 200.0 + length, CUT_FADE);
+    let (glide_start, jump_sample) = (100, 4);
     let mut read = SampleRead::new(RATE);
-    // Near the edge: 52 samples before the top, or 50 after the bottom on the
-    // second pass. The gap closes by 5 or 3 samples a sample, so the marker
-    // passes the read with room to spare, never landing on it.
-    let lead = if edge_before {
-        length as usize - 52
-    } else {
-        length as usize + 50
-    };
-    play(&mut read, &audio, lead, m);
-    let jump_sample = 2;
-    let result = run(&mut read, &audio, 3 * N5 as usize, |k| {
-        let moved = glide * k.min(stop_after) as f64;
+    // At the glide's start: 52 samples before the top, or 50 after the
+    // bottom on the second pass. The gap closes by about 5 or 3 samples a
+    // sample, so the marker passes the read, never landing on it.
+    let at = if edge_before { length - 52.0 } else { length + 50.0 };
+    play(&mut read, audio, (at - speed * glide_start as f64).round() as usize, m);
+    assert_eq!(read.live.side, Side::After);
+    let result = run(&mut read, audio, glide_start + 3 * N5 as usize, |k| {
+        let moved = 4.0 * k.saturating_sub(glide_start).min(stop_after) as f64;
         let now = if edge_before {
-            markers(CUT_START, CUT_END - moved, CUT_FADE)
+            markers(200.0, 200.0 + length - moved, CUT_FADE)
         } else {
-            markers(CUT_START + moved, CUT_END, CUT_FADE)
+            markers(200.0 + moved, 200.0 + length, CUT_FADE)
         };
         let jump = !ready && k == jump_sample;
         (
@@ -869,9 +972,9 @@ fn held_wrap(edge_before: bool, ready: bool, speed: f64, glide: f64, stop_after:
             now,
         )
     });
-    assert_steps(&result, d, a, CUT_FADE);
+    assert_steps(&result, d, a);
     assert_fade_count(&result);
-    (result, jump_sample, read)
+    (result, jump_sample)
 }
 
 /// The first fade start in `run` after sample `after`.
@@ -885,21 +988,28 @@ fn first_fade_after(run: &Run, after: usize) -> Option<usize> {
 #[test]
 fn held_wraps_release_with_one_fade() {
     for edge_before in [true, false] {
-        // Ready: the wrap fades at once, with no hold.
-        let (result, _, _) = held_wrap(edge_before, true, 1.0, 4.0, usize::MAX);
-        assert!(first_fade_after(&result, 0).is_some_and(|k| k < 60));
+        // Ready: the wrap fades at once, and nothing is ever held. The glide
+        // stops on the sample after it: at the bottom edge the read lands at
+        // the top, wraps there at once, and a glide still moving would pass
+        // it a second time within 5 ms.
+        let (result, _) = held_wrap(edge_before, true, 1.0, 18);
+        assert!(first_fade_after(&result, 0).is_some_and(|k| (100..160).contains(&k)));
+        assert!(!result.held.iter().any(|&held| held));
 
         // Not ready: held, then one fade at the first ready sample. With a slow
         // read the held place stays outside; with a short glide it comes back.
         for (speed, stop, inside) in [(0.001, usize::MAX, false), (1.0, 20, true)] {
-            let (result, jump, _) = held_wrap(edge_before, false, speed, 4.0, stop);
-            let release = first_fade_after(&result, jump);
-            assert_eq!(
-                release,
-                Some(jump + N5 as usize),
+            let (result, jump) = held_wrap(edge_before, false, speed, stop);
+            let k = jump + N5 as usize;
+            assert!(
+                result.held[..k].iter().any(|&held| held),
                 "edge_before {edge_before}, speed {speed}"
             );
-            let k = jump + N5 as usize;
+            assert_eq!(
+                first_fade_after(&result, jump),
+                Some(k),
+                "edge_before {edge_before}, speed {speed}"
+            );
             assert_eq!(result.fading[k], result.fading[k - 1] + 1);
             assert!(result.held[k - 1] && !result.held[k]);
             let (p, m) = (result.places[k - 1], result.markers[k - 1]);
@@ -958,10 +1068,29 @@ fn events_end_a_hold() {
             },
         };
         let starts = read.fade_starts;
+        let fading = read.fading_reads();
         read.tick(&audio, OWN, events, &now);
         assert!(!read.held, "event {event}");
         assert_eq!(read.fade_starts, starts + 1);
         assert!(read.live.place() < now.start + now.length());
+        match event {
+            // A trigger: from `start` at full level, the held read fading.
+            0 => {
+                assert_eq!(read.place, now.start);
+                assert!(read.fade_in.is_none());
+                assert_eq!(read.fading_reads(), (fading + 1).min(2));
+            }
+            // A jump: the held read fades out as the moved read fades in.
+            1 => {
+                assert!(read.fade_in.is_some());
+                assert_eq!(read.fading_reads(), (fading + 1).min(2));
+            }
+            // New audio: nothing fades out, and the read fades in.
+            _ => {
+                assert!(read.fade_in.is_some());
+                assert_eq!(read.fading_reads(), 0);
+            }
+        }
     }
 }
 
@@ -1007,42 +1136,59 @@ fn triggers_and_jumps() {
     // Three triggers within 5 ms: two fading reads at most.
     let mut read = SampleRead::new(RATE);
     play(&mut read, &audio, 1_000, m);
+    let mut pushes = vec![];
     for _ in 0..3 {
+        pushes.push(read.now);
         read.tick(&audio, OWN, trigger, &m);
         play(&mut read, &audio, 50, m);
     }
     assert_eq!(read.fading_reads(), 2);
+    // The read pushed by the first trigger was dropped.
+    let mut left: Vec<u64> = read.fading.iter().flatten().filter_map(|f| f.outs[0]).collect();
+    left.sort_unstable();
+    assert_eq!(left, pushes[1..]);
 }
 
 // New audio.
 
-/// New audio fades in from silence, keeps the phase, and drops the fading
-/// reads; with a trigger it starts at full level. Shorter and empty audio
-/// during a fade never panic.
+/// New audio fades in from silence on the new markers with the kept phase,
+/// chooses its side at once, and drops the fading reads; with a trigger it
+/// starts at full level. Empty audio after it never panics.
 #[test]
 fn new_audio() {
     let long = tone(RATE);
     let short = &long[..1_000];
     let m = markers(10_000.0, 30_000.0, CUT_FADE);
+    // 20 samples of room before `start`, 100 after `end`: the side after.
+    let moved = markers(20.0, 900.0, 50.0);
     let new = Events {
         new_audio: true,
         ..Events::default()
     };
 
-    // The old place is past the new audio's end: silence, then a fade-in.
     let mut read = SampleRead::new(RATE);
     play(&mut read, &long, 100, m);
-    read.tick(
-        &long,
-        OWN,
-        Events {
-            trigger: true,
-            ..Events::default()
-        },
-        &m,
-    );
-    let y = read.tick(short, OWN, new, &markers(100.0, 900.0, 10.0));
-    assert_eq!((y, read.fading_reads()), (0.0, 0));
+    let trigger = Events {
+        trigger: true,
+        ..Events::default()
+    };
+    read.tick(&long, OWN, trigger, &m);
+    play(&mut read, &long, 10, m);
+    assert_eq!((read.live.side, read.fading_reads()), (Side::Before, 1));
+    let kept = read.live.phase;
+    for j in 0..N5 {
+        let y = read.tick(short, OWN, if j == 0 { new } else { Events::default() }, &moved);
+        if j == 0 {
+            // Chosen at once, though the read is inside the window after `end`.
+            assert_eq!((read.live.side, read.fading_reads()), (Side::After, 0));
+        }
+        let place = 20.0 + (kept + j as f64 / moved.length()) * moved.length();
+        let expected = (1.0 - w(j)) * cubic(short, place);
+        assert!(
+            (f64::from(y) - expected).abs() < 1e-6,
+            "sample {j}: {y} against {expected}"
+        );
+    }
     let out = play(&mut read, &[], 300, markers(0.0, 0.0, 0.0));
     assert!(out.iter().all(|y| y.is_finite()));
 
@@ -1056,12 +1202,6 @@ fn new_audio() {
     };
     let y = read.tick(short, OWN, both, &markers(100.0, 900.0, 10.0));
     assert_eq!(y, short[100]);
-
-    // New audio during a hold clears it.
-    let mut read = SampleRead::new(RATE);
-    read.held = true;
-    read.tick(&long, OWN, new, &m);
-    assert!(!read.held);
 }
 
 /// `reset` returns to the state of `new`, and a clone plays on alike.
@@ -1099,10 +1239,17 @@ fn a_wild_speed_runs_at_the_largest_step() {
     assert_eq!(read.live.phase, MAX_STEP);
     read.tick(&audio, Source::Own { speed: f64::NAN }, Events::default(), &m);
     assert_eq!(read.live.phase, MAX_STEP);
+
+    // Huge markers are held far past any recording, and read silence.
+    let huge = markers(1e300, 1e300, 1e300);
+    let mut read = SampleRead::new(RATE);
+    for _ in 0..3 {
+        assert_eq!(read.tick(&audio, OWN, Events::default(), &huge), 0.0);
+    }
 }
 
 /// After `new` and `reset` nothing has played, so a trigger or a jump on the
-/// first sample pushes no read.
+/// first sample pushes no read, and the jump is a plain move with no fade.
 #[test]
 fn nothing_fades_out_on_the_first_sample() {
     let audio = tone(RATE);
@@ -1117,12 +1264,12 @@ fn nothing_fades_out_on_the_first_sample() {
             ..Events::default()
         },
     ] {
+        // Both play `start` at full level: the jump is a plain move.
         let mut read = SampleRead::new(RATE);
         let y = read.tick(&audio, OWN, events, &m);
         assert_eq!(read.fading_reads(), 0);
-        if events.trigger {
-            assert_eq!(y, audio[CUT_START as usize]);
-        }
+        assert_eq!(y, audio[CUT_START as usize]);
+        assert_eq!(read.fade_ready(), events.jump);
     }
 }
 
@@ -1147,4 +1294,34 @@ fn a_change_to_the_own_phase_starts_no_fade() {
     assert!(!read.live.wrapped);
     // The own phase held while the cable was in: it plays on from 0.
     assert_eq!(read.place, CUT_START);
+}
+
+/// A jump picks the side at once for the read that fades in (rule 9.2).
+/// Old markers: 200 samples of room before `start` and 300 after `end`, so
+/// the side is after `end`, held while the read sits in the window before
+/// `end`. A jump to `start` 5,000 with `end` at the recording's end leaves
+/// no room after `end`: kept, that side has no fade, and the read would wrap
+/// hard 400 samples later.
+#[test]
+fn a_jump_picks_the_new_reads_side_at_once() {
+    let audio = tone(RATE);
+    let (d, a) = steps_and_peak(&audio);
+    let frames = audio.len() as f64;
+    let old = markers(200.0, frames - 300.0, CUT_FADE);
+    let new = markers(5_000.0, frames, CUT_FADE);
+    let jump_at = audio.len() - 600;
+    let mut read = SampleRead::new(RATE);
+    let result = run(&mut read, &audio, jump_at + 600, |k| {
+        let now = if k >= jump_at { new } else { old };
+        (
+            OWN,
+            Events {
+                jump: k == jump_at,
+                ..Events::default()
+            },
+            now,
+        )
+    });
+    assert!((result.places[jump_at - 1] - (frames - 401.0)).abs() < 1e-6);
+    assert_steps(&result, d, a);
 }

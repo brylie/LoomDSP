@@ -52,8 +52,10 @@ use crate::phase::{MAX_STEP, Phasor};
 #[derive(Debug, Clone, Copy)]
 pub enum Source {
     /// The own phase, moving `speed` samples of the recording per sample
-    /// (`2^{10v}` for a pitch `v`), at most `MAX_STEP` of the loop. NaN
-    /// reads 0, and +∞ the largest step.
+    /// (`2^{10v}` for a pitch `v`), at most `MAX_STEP` of the loop. +∞ runs
+    /// at the largest step. NaN stops the read, as a guard: a caller that
+    /// follows oscillator rule 5 maps a NaN pitch to the largest step before
+    /// it calls, as the Buffer Reader module does.
     Own {
         /// Samples of the recording per sample of output.
         speed: f64,
@@ -64,9 +66,11 @@ pub enum Source {
 }
 
 /// What happened this sample. More than one can be set. At most one fade
-/// starts, by the precedence `new_audio`, `trigger`, `jump`, then a wrap from
-/// a marker move. With a [`Source::Cable`], `trigger` is dropped before the
-/// precedence runs.
+/// starts, by the precedence `new_audio`, `trigger`, `jump`, a falling
+/// cable's first wrap, then a wrap from a marker move. With a
+/// [`Source::Cable`], `trigger` is dropped before the precedence runs. A jump
+/// and a marker-move wrap wait for [`SampleRead::fade_ready`]; new audio, a
+/// trigger, and a falling cable's first wrap never wait.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Events {
     /// New audio in the slot: the fading reads are dropped, and the read fades
@@ -78,7 +82,8 @@ pub struct Events {
     pub trigger: bool,
     /// A marker jump: the new read fades in as the old fades out. `tick` acts
     /// on it as sent; a caller sends it only when [`SampleRead::fade_ready`]
-    /// is true.
+    /// is true. On the first sample after `new` or `reset`, nothing has
+    /// sounded, so it is a plain move with no fade.
     pub jump: bool,
 }
 
@@ -94,7 +99,7 @@ pub struct Markers {
 }
 
 impl Markers {
-    /// The markers with every value finite and not negative.
+    /// The markers with every value finite, not negative, and at most 1e15.
     #[inline]
     fn clean(self) -> Self {
         debug_assert!(
@@ -105,7 +110,10 @@ impl Markers {
             self.start >= 0.0 && self.end >= 0.0 && self.crossfade >= 0.0,
             "markers {self:?}"
         );
-        let clean = |x: f64| if x.is_finite() { x.max(0.0) } else { 0.0 };
+        // Far past any recording, and small enough that a read's index plus
+        // its neighbours never overflows an `i64`.
+        const MOST: f64 = 1e15;
+        let clean = |x: f64| if x.is_finite() { x.clamp(0.0, MOST) } else { 0.0 };
         Self {
             start: clean(self.start),
             end: clean(self.end),
@@ -241,10 +249,7 @@ impl Read {
     fn advance(&mut self) {
         self.phase += self.step;
         if self.wraps && !(0.0..1.0).contains(&self.phase) {
-            self.phase -= self.phase.floor();
-            if self.phase >= 1.0 {
-                self.phase = 0.0;
-            }
+            self.phase = wrap_phase(self.phase).0;
             self.wrapped = true;
         }
     }
@@ -455,7 +460,10 @@ impl SampleRead {
         let fresh = self.kind != Some(kind);
 
         // The live read at this sample's phase, on last sample's markers, and
-        // the read that would fade out if a fade started.
+        // the read that would fade out if a fade started. On a change of
+        // source, `old` is the fresh read, so with a trigger or a jump on the
+        // same sample the read that sounded is not faded here: live-patching
+        // rule 9 fades the cable change downstream.
         let mut old = self.live;
         if fresh {
             self.held = false;
@@ -505,6 +513,8 @@ impl SampleRead {
             } else {
                 self.fade_in = Some(self.now);
             }
+            // The read starts again from silence, or from 0 with a trigger,
+            // so choosing its side now cannot step.
             self.live.follow(frames, true);
             self.started_fade();
         } else if trigger {
@@ -512,14 +522,12 @@ impl SampleRead {
             self.held = false;
             self.live.markers = markers;
             self.restart();
+            // The new read starts at phase 0 and has not wrapped, so it plays
+            // `R(p)` in either window: choosing its side now cannot step.
             self.live.follow(frames, true);
             self.started_fade();
         } else if events.jump {
-            self.push(old);
-            self.held = false;
-            self.move_into(markers, cable);
-            self.fade_in = Some(self.now);
-            self.started_fade();
+            self.fade_into(old, markers, cable, frames);
         } else if falling_first {
             self.push(old);
             self.live.markers = markers;
@@ -529,11 +537,7 @@ impl SampleRead {
             self.live.markers = markers;
         } else if self.held {
             if self.fade_ready() {
-                self.push(old);
-                self.held = false;
-                self.move_into(markers, None);
-                self.fade_in = Some(self.now);
-                self.started_fade();
+                self.fade_into(old, markers, None, frames);
             }
         } else if markers.start.to_bits() != self.live.markers.start.to_bits()
             || markers.end.to_bits() != self.live.markers.end.to_bits()
@@ -544,10 +548,7 @@ impl SampleRead {
                 self.live.phase = rebased;
                 self.live.markers = markers;
             } else if self.fade_ready() {
-                self.push(old);
-                self.move_into(markers, None);
-                self.fade_in = Some(self.now);
-                self.started_fade();
+                self.fade_into(old, markers, None, frames);
             } else {
                 self.held = true;
             }
@@ -595,6 +596,24 @@ impl SampleRead {
         out
     }
 
+    /// Fades `old` out and the live read, moved onto `markers`, in: a jump,
+    /// a marker-move wrap, or a held wrap's release. The new read chooses
+    /// its side at once (rule 9.2); it enters at `1 - w(0) = 0`, so the
+    /// choice cannot step. On the first sample after `new` or `reset`
+    /// nothing sounded, so it is a plain move.
+    #[inline]
+    fn fade_into(&mut self, old: Read, markers: Markers, cable: Option<f64>, frames: f64) {
+        let first = self.kind.is_none();
+        self.push(old);
+        self.held = false;
+        self.move_into(markers, cable);
+        self.live.follow(frames, true);
+        if !first {
+            self.fade_in = Some(self.now);
+            self.started_fade();
+        }
+    }
+
     /// Starts the live read again from phase 0 at full level.
     #[inline]
     fn restart(&mut self) {
@@ -632,21 +651,21 @@ impl SampleRead {
             return;
         }
         let now = self.now;
-        if self.fading.iter().all(Option::is_some) {
-            let oldest = usize::from(self.fading[1].and_then(|f| f.outs[0]) < self.fading[0].and_then(|f| f.outs[0]));
-            self.fading[oldest] = None;
-        }
+        // A free slot, or the oldest read's when both are full.
+        let slot = match self.fading {
+            [Some(a), Some(b)] => usize::from(b.outs[0] < a.outs[0]),
+            [None, _] => 0,
+            [Some(_), None] => 1,
+        };
+        self.fading[slot] = None;
         for fading in self.fading.iter_mut().flatten() {
             fading.outs[1] = Some(now);
         }
-        let pushed = Fading {
+        self.fading[slot] = Some(Fading {
             read,
             fade_in: self.fade_in,
             outs: [Some(now), None],
-        };
-        if let Some(slot) = self.fading.iter_mut().find(|slot| slot.is_none()) {
-            *slot = Some(pushed);
-        }
+        });
     }
 
     /// Restarts the fade clock.
