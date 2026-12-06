@@ -59,7 +59,7 @@ fn spoken(values: &[(usize, f32)]) -> String {
         displays: &[],
         params: &params,
         tempo: 120.0,
-        beats_per_bar: 4.0,
+        quarters_per_bar: 4.0,
     })
 }
 

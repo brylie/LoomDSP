@@ -22,10 +22,10 @@ The engine keeps one transport per patch.
 
 | Field | Range | Default | Notes |
 |---|---|---|---|
-| Tempo | 20 to 300 BPM | 120 | Quarter-note beats per minute. |
-| Time signature | 1 to 32 over 1, 2, 4, 8, 16 | 4/4 | Sets the length of a bar. |
+| Tempo | 20 to 300 BPM | 120 | Quarter notes per minute, in every time signature. |
+| Time signature | 1 to 32 over 1, 2, 4, 8, 16 | 4/4 | Sets the length of a bar and of a beat: the top number counts beats, and the bottom number says the beat's note value. |
 | Running | on, off | on | Saved in the patch. See rule 6. |
-| Position | beats, double precision | 0 | Quarter-note beats since bar 1. |
+| Position | quarter notes, double precision | 0 | Quarter notes since bar 1. |
 | Source | internal, host, MIDI clock | internal | Host in plugins; MIDI clock in M2. |
 
 ### Controls live on the Transport module
@@ -57,10 +57,12 @@ A **Button** module (FR-LIB-12) gives a performance control for this. Its panel 
 
 | Signal | Value |
 |---|---|
-| Beat phase | `fract(position)` |
-| Bar phase | `fract(position / beats_per_bar)`, with `beats_per_bar = numerator × 4 / denominator` |
-| Rate phase | `fract(position / rate_in_beats)`, for a Clock module's rate |
+| Beat phase | `fract(position / beat_length)`, with `beat_length = 4 / denominator` quarter notes |
+| Bar phase | `fract(position / quarters_per_bar)`, with `quarters_per_bar = numerator × 4 / denominator` |
+| Rate phase | `fract(position / rate_in_quarters)`, for a Clock module's rate |
 | Playing | gate: 1.0 while playing, 0.0 while stopped |
+
+A beat is the note value of the bottom number: a quarter note in 4/4 and 3/4, an eighth note in 6/8 and 7/8, a half note in 2/2. So a bar always holds `numerator` beats, and the beat phase wraps `numerator` times in each bar. *Why:* it is what the time signature says, and what a musician counts. A beat of a fixed quarter note would give 3.5 beats to a bar of 7/8 and a beat light that drifts off the bar line. The tempo stays in quarter notes in every time signature, as MIDI clock and most hosts count it, so changing the bottom number changes how fast the beats come, not how fast quarter notes do.
 
 Every phase is computed from the absolute position, never by adding up steps. *Why:* phases stay aligned with bar 1 after a stop, a tempo change, or a host jump, and two modules that compute the same rate always agree.
 
@@ -127,8 +129,8 @@ Trigger outputs are high for one sample, and trigger inputs count rising edges (
 **Status:** Implemented ([#74](https://github.com/brylie/LoomDSP/issues/74)). Code: `loom.clock.clock` in `loom-modules/src/clock.rs`, and `TransportInfo::phase_at` in `loom-core`. These details were settled while building the module.
 
 - **Parameters.** `rate` is a choice of 24, in this order from 0: 4 bars, 2 bars, 1 bar, 1/2, 1/4, 1/8, 1/16, 1/32, each as straight, then dotted, then triplet ("4 bars", "4 bars dotted", "4 bars triplet", "2 bars", and so on). The default is 1/4 (12). `width` (label "Width", since "Gate width" is cut under a knob) is 1 to 99 percent, default 50, not smoothed. Both have a knob on the panel, with a trigger light `fired` below, as on Clock Divide. *Why one choice, not a length and a feel:* the table lists two parameters, and one knob reaches every rate.
-- **Lengths in beats.** A bar rate is a number of bars, so it follows the time signature: 1 bar in 7/8 is 3.5 beats. A note rate is a fraction of a whole note and does not: 1/4 is one beat in any metre. Dotted is 3/2 of straight, triplet 2/3.
-- **Phase** is `TransportInfo::phase_at(i, rate_in_beats)`: the rate phase above, counted from position 0. *Why from position 0:* every rate meets bar 1, and a 1-bar Clock gives the bar phase bit for bit.
+- **Lengths in quarter notes.** A bar rate is a number of bars, so it follows the time signature: 1 bar in 7/8 is 3.5 quarter notes. A note rate is a fraction of a whole note and does not: 1/4 is one quarter note in any metre. Dotted is 3/2 of straight, triplet 2/3.
+- **Phase** is `TransportInfo::phase_at(i, rate_in_quarters)`: the rate phase above, counted from position 0. *Why from position 0:* every rate meets bar 1, and a 1-bar Clock gives the bar phase bit for bit.
 - **Trigger** uses `WrapDetector` on the phase, so a Phase Trigger on the Clock's phase fires on the same frames. It fires only while the transport runs. When the transport is stopped, when the position jumps (a reset or a time signature change, rule 10), or when the rate changes, the detector starts afresh: the next playing frame fires only when its phase is exactly 0. So:
   - a reset fires once on bar 1, whether it came while playing or while stopped (then it fires on the first frame after the start);
   - starting again where a stop left off, in the middle of a cycle, fires nothing;
@@ -335,10 +337,11 @@ Every call to `Module::process` gets the transport:
 | Field | Type | Meaning |
 |---|---|---|
 | playing | `bool` | True while the transport runs. |
-| tempo | `f64` | Beats per minute. |
-| position | `f64` | Position, in beats, at the first frame of this call. |
-| beats per sample | `f64` | How far the position moves per frame in this call. 0 while stopped. |
-| beats per bar | `f64` | `numerator × 4 / denominator`. |
+| tempo | `f64` | Quarter notes per minute. |
+| position | `f64` | Position, in quarter notes, at the first frame of this call. |
+| beats per sample | `f64` | How far the position moves per frame in this call, in quarter notes. 0 while stopped. |
+| quarters per bar | `f64` | `numerator × 4 / denominator`. |
+| beat length | `f64` | `4 / denominator`: one beat, in quarter notes. |
 | jumped | `bool` | True when the position jumped at the first frame of this call. |
 
 - Inside a feedback loop, each call is one frame. Position and jumped then describe that frame. Only the call for the first frame of the block can see `jumped`. *Why:* a module then sees the same values for any grouping of frames (rule 5).
@@ -369,6 +372,7 @@ The Transport module's parameters (tempo, time signature, run) are saved like an
 
 - [x] After one hour at 120 BPM and 48 kHz, bar phase at the last sample matches the exact value within one sample. The exact value comes from integer arithmetic on the sample count.
 - [x] Changing tempo while playing keeps the position continuous: no jump in any phase.
+- [x] The beat phase follows the bottom number: it wraps six times in a bar of 6/8 and twice in a bar of 2/2, and the beat trigger fires with it (`the_beat_follows_the_bottom_number`).
 - [x] The bar phase, beat phase, and playing buffers are bit-identical at block sizes 1, 32, and 1024, over a run that includes a tempo change, a stop, a start, and a reset at the same samples.
 - [x] An unconnected input with a bar phase default reads bar phase. A cable overrides it; removing the cable returns to the transport. `is_connected` is false while it follows the default.
 - [x] An unconnected input with a value default reads that value.

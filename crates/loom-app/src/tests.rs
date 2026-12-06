@@ -2365,7 +2365,7 @@ fn the_transport_position_moves_only_while_running() {
     app.commit();
     let settings = app.session.controller.transport();
     let beats_per_frame = settings.tempo / 60.0 / f64::from(app.session.engine.stream.sample_rate());
-    let beats_per_bar = settings.time_signature.beats_per_bar();
+    let quarters_per_bar = settings.time_signature.quarters_per_bar();
     // The bar phase the knob shows, from the live value of the last
     // frame the engine ran.
     let bar_phase = |app: &mut App, frames: usize| {
@@ -2374,7 +2374,7 @@ fn the_transport_position_moves_only_while_running() {
         let knob = tile_widget(app, filter, widget);
         knob.live.expect("a live value") - knob.position
     };
-    let expected = |frames: usize| ((frames - 1) as f64 * beats_per_frame / beats_per_bar) as f32;
+    let expected = |frames: usize| ((frames - 1) as f64 * beats_per_frame / quarters_per_bar) as f32;
 
     // The bar phase is read as live minus knob position, which holds
     // only while the knob plus the phase stays below 1 (no clamp). The

@@ -277,15 +277,19 @@ fn which_rings_the_transport_drives() {
 
 /// What a ring shows at each reading of a run with motion reduced: a beat
 /// phase and the ring's own phase, read every 33 ms, the ring's cycle
-/// `cycle` beats long, at `bpm`; the transport stopped when `running` is
-/// false. Between readings come refreshes with no new reading, as lights
-/// and meters cause, one at each 250 ms boundary. Gives the times, in ms,
-/// at which the shown phase changed.
-fn steps(bpm: f32, cycle: f32, driven: bool, running: bool) -> Vec<u64> {
+/// `cycle` beats long, at `bpm` in `signature`; the transport stopped when
+/// `running` is false. The beat's length reaches the steps as the app
+/// gives it, from [`beat_duration`]. Between readings come refreshes with
+/// no new reading, as lights and meters cause, one at each 250 ms boundary.
+/// Gives the times, in ms, at which the shown phase changed.
+fn steps(bpm: f32, signature: (u32, u32), cycle: f32, driven: bool, running: bool) -> Vec<u64> {
     let mut rings = RingSteps::default();
+    let signature = loom_core::TimeSignature::new(signature.0, signature.1);
+    let beat = beat_duration(f64::from(bpm), signature).unwrap();
+    rings.set_beat_length(Some(beat));
     let mut gate = crate::motion::Gate::default();
     let start = Instant::now();
-    let beat_ms = 60_000.0 / bpm;
+    let beat_ms = beat.as_secs_f32() * 1000.0;
     let mut shown = None;
     let mut changes = Vec::new();
     for n in 0..(4_000 / 33) {
@@ -321,38 +325,48 @@ fn steps(bpm: f32, cycle: f32, driven: bool, running: bool) -> Vec<u64> {
 }
 
 /// With reduced motion, a ring the transport drives moves only on the
-/// first reading after each beat starts, while the transport runs, at 60
-/// and 300 BPM; a ring whose cycle is one beat or shorter, a ring the
-/// transport does not drive, and every ring while the transport is stopped
-/// step every 250 ms; a two-ring face steps both rings together
-/// (module-faces.md, Reduced motion).
+/// first reading after each beat starts, while the transport runs and a
+/// beat lasts at least the 250 ms step (60 BPM in 4/4); with faster beats
+/// (300 BPM in 4/4, a beat each 200 ms, or in 4/16, each 50 ms) it steps
+/// every 250 ms and never freezes. A ring whose cycle is one beat or
+/// shorter, a ring the transport does not drive, and every ring while the
+/// transport is stopped step every 250 ms; a two-ring face steps both
+/// rings together (module-faces.md, Reduced motion).
 #[test]
 fn with_reduced_motion_a_driven_ring_steps_once_per_beat() {
     // 60 BPM: a beat each second; a bar-long cycle steps once a beat.
-    let beats = steps(60.0, 4.0, true, true);
+    let beats = steps(60.0, (4, 4), 4.0, true, true);
     assert!(beats.len() >= 3 && beats.len() <= 5, "{beats:?}");
     for pair in beats.windows(2).skip(1) {
         let gap = pair[1] - pair[0];
         assert!((960..=1_040).contains(&gap), "a beat apart: {beats:?}");
     }
-    // 300 BPM: a beat each 200 ms.
-    let fast = steps(300.0, 4.0, true, true);
-    for pair in fast.windows(2).skip(2) {
-        assert!((165..=235).contains(&(pair[1] - pair[0])), "{fast:?}");
+    // 300 BPM: a beat each 200 ms, faster than the step: every 250 ms.
+    let fast = steps(300.0, (4, 4), 4.0, true, true);
+    assert!(fast.len() >= 14, "it keeps stepping: {fast:?}");
+    for pair in fast.windows(2).skip(1) {
+        assert!((231..=264).contains(&(pair[1] - pair[0])), "{fast:?}");
+    }
+    // 300 BPM in 4/16: a beat each 50 ms, shorter than a reading, so no
+    // wrap of the beat phase is ever seen. It still steps every 250 ms.
+    let faster = steps(300.0, (4, 16), 4.0, true, true);
+    assert!(faster.len() >= 14, "it never freezes: {faster:?}");
+    for pair in faster.windows(2).skip(1) {
+        assert!((231..=264).contains(&(pair[1] - pair[0])), "{faster:?}");
     }
     // A cycle of one beat steps every 250 ms instead.
-    let short = steps(60.0, 1.0, true, true);
+    let short = steps(60.0, (4, 4), 1.0, true, true);
     for pair in short.windows(2).skip(3) {
         assert!((231..=264).contains(&(pair[1] - pair[0])), "{short:?}");
     }
     // A ring the transport does not drive steps every 250 ms.
-    let free = steps(60.0, 4.0, false, true);
+    let free = steps(60.0, (4, 4), 4.0, false, true);
     for pair in free.windows(2).skip(1) {
         assert!((231..=264).contains(&(pair[1] - pair[0])), "{free:?}");
     }
     // The transport stopped: its phase holds still, so nothing moves after
     // the first reading.
-    assert_eq!(steps(60.0, 4.0, true, false).len(), 1);
+    assert_eq!(steps(60.0, (4, 4), 4.0, true, false).len(), 1);
     // A two-ring face's input and output step together: the held inputs
     // are one value, both rings.
     let mut rings = RingSteps::default();

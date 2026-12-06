@@ -63,9 +63,9 @@ pub(super) fn readout_text(read: &PanelRead<'_>) -> String {
 }
 
 /// The note a time in seconds is within 1% of at the tempo, if any.
-fn matching_note(seconds: f64, tempo: f64, beats_per_bar: f64) -> Option<&'static str> {
+fn matching_note(seconds: f64, tempo: f64, quarters_per_bar: f64) -> Option<&'static str> {
     (0..NOTE_NAMES.len())
-        .map(|i| (i, rate_seconds(NOTES_FROM + i, tempo, beats_per_bar)))
+        .map(|i| (i, rate_seconds(NOTES_FROM + i, tempo, quarters_per_bar)))
         .find_map(|(i, note)| ((seconds - note).abs() <= 0.01 * note).then_some(NOTE_NAMES[i]))
 }
 
@@ -79,7 +79,7 @@ pub(super) fn spoken_line(read: &PanelRead<'_>) -> String {
     let note = if params[Delay::TIME_MODE] >= 0.5 {
         Some(note_name(params[Delay::TIME_NOTE]))
     } else {
-        matching_note(f64::from(seconds), read.tempo, read.beats_per_bar)
+        matching_note(f64::from(seconds), read.tempo, read.quarters_per_bar)
     };
     let time = time_text(seconds);
     let time = match (held, note) {

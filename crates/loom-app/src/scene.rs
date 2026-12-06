@@ -1433,17 +1433,24 @@ pub(crate) fn panel_text(
     let d = node.descriptor;
     let values = stored.copied().unwrap_or_default();
     let transport = controller.transport();
-    let tempo = controller
-        .follows_midi_clock()
-        .then(|| controller.rendered_tempo())
-        .flatten()
-        .unwrap_or(transport.tempo);
+    let tempo = played_tempo(controller);
     text(&loom_core::PanelRead {
         displays: &values[..d.displays.len().min(values.len())],
         params: &node.params,
         tempo,
-        beats_per_bar: transport.time_signature.beats_per_bar(),
+        quarters_per_bar: transport.time_signature.quarters_per_bar(),
     })
+}
+
+/// The tempo the transport plays, in quarter notes per minute: the MIDI
+/// clock's while the patch follows one and it has a tempo, else the
+/// patch's own.
+pub(crate) fn played_tempo(controller: &loom_core::Controller) -> f64 {
+    controller
+        .follows_midi_clock()
+        .then(|| controller.rendered_tempo())
+        .flatten()
+        .unwrap_or(controller.transport().tempo)
 }
 
 /// A meter's value as its text writes it, with one decimal: the number
