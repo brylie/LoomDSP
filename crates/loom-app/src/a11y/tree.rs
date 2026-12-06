@@ -169,6 +169,10 @@ pub(crate) struct Detail {
     /// A step grid's cells as the canvas draws them, with its chords in
     /// spoken words. `None` for every other widget.
     pub grid: Option<GridCells>,
+    /// What a select's choice plays, said after its value: the Scale and
+    /// Tuning module's Imported says which tuning, or that none is imported
+    /// yet. `None` for every other widget.
+    pub about: Option<String>,
 }
 
 /// What a step grid shows, for its nodes: the cells the canvas draws, so a

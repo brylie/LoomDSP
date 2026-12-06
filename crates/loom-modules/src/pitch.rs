@@ -5,7 +5,7 @@
 mod quantise;
 mod scale;
 pub use quantise::QUANTISE;
-pub use scale::SCALE;
+pub use scale::{IMPORTED, SCALE};
 
 /// Most classes a tuning has, and so the cells of one scale lane.
 pub(crate) const CLASSES: usize = loom_theory::MAX_CLASSES;

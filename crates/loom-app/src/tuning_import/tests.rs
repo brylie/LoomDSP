@@ -1,0 +1,309 @@
+use super::*;
+use crate::files::fake;
+use crate::tests::app_args;
+use crate::ui_test::Ui;
+use crate::{FileAction, Message as AppMessage};
+use loom_core::scale::Tuning;
+use loom_test::TempDir;
+use loom_ui_core::UiId;
+
+/// The 19 pitches of 19 equal divisions, as a Scala file writes them.
+fn nineteen_text() -> String {
+    let pitches: String = (1..=19)
+        .map(|k| format!("{:.6}\n", 1200.0 * f64::from(k) / 19.0))
+        .collect();
+    format!("! 19.scl\n!\n19 equal\n 19\n!\n{pitches}")
+}
+
+/// A Scala file named `file` in `dir` holding `text`.
+fn scala(dir: &TempDir, file: &str, text: &str) -> PathBuf {
+    let path = dir.0.join(file);
+    std::fs::write(&path, text).unwrap();
+    path
+}
+
+/// The app with one Scale and Tuning module, saved in memory: nothing to
+/// undo.
+fn app_with_scale() -> (App, ModuleId) {
+    let mut app = App::new(app_args());
+    let module = app.session.controller.add_module(loom_core::SCALE_MODULE).unwrap();
+    app.commit();
+    app.session.edits.history.clear();
+    app.session.edits.history.mark_saved();
+    let patch = app.current_patch();
+    app.session.document.mark_loaded(patch);
+    (app, module)
+}
+
+/// The `tuning` slot's index.
+fn slot() -> usize {
+    loom_modules::pitch::SCALE.data_index("tuning").unwrap()
+}
+
+/// The `tuning` parameter's index.
+fn choice() -> usize {
+    loom_modules::pitch::SCALE.param_index("tuning").unwrap()
+}
+
+/// The tuning the patch plays now: the tables the controller builds for the
+/// engine from the Scale and Tuning module's parameters and data.
+fn played(app: &App, module: ModuleId) -> Tuning {
+    let node = app.session.controller.graph().node(module).unwrap();
+    let (_, build) = node.descriptor.role.scale().unwrap();
+    let data: Vec<SlotData> = (0..node.descriptor.data.len())
+        .map(|index| node.data(index).cloned().unwrap_or_default())
+        .collect();
+    build(&node.params, &data).tuning
+}
+
+/// Presses **Import Scala file** and picks `path`.
+fn import(app: &mut App, module: ModuleId, path: &Path) {
+    fake::answer_open(Some(path.to_path_buf()));
+    let _ = app.send(AppMessage::Tuning(Message::Import {
+        module: module.0,
+        index: slot(),
+    }));
+}
+
+/// The Scale and Tuning module's `tuning` choice now.
+fn chosen(app: &App, module: ModuleId) -> f32 {
+    app.session.controller.graph().node(module).unwrap().params[choice()]
+}
+
+/// An import puts the tuning in the slot and picks Imported in one undo
+/// step: the patch then plays it, and one Undo brings back 12 equal and the
+/// choice before. The status line says what was imported.
+#[test]
+fn an_import_is_one_undo_step() {
+    let dir = TempDir::new("tuning-import");
+    let (mut app, module) = app_with_scale();
+    assert_eq!(played(&app, module), Tuning::EQUAL_12);
+    import(&mut app, module, &scala(&dir, "19.scl", &nineteen_text()));
+    assert_eq!(fake::asked().len(), 1, "one dialog");
+    let imported = app.imported(module).expect("imported").clone();
+    assert_eq!(imported.name(), "19 equal");
+    assert_eq!(chosen(&app, module), loom_modules::pitch::IMPORTED as f32);
+    assert_eq!(played(&app, module), imported.tuning());
+    assert_eq!(played(&app, module).count(), 19);
+    assert_eq!(app.alerts.status(), "Imported \"19 equal\": 19 notes.");
+
+    let _ = app.send(AppMessage::Undo);
+    assert!(app.imported(module).is_none());
+    assert_eq!(chosen(&app, module), 2.0);
+    assert_eq!(played(&app, module), Tuning::EQUAL_12);
+    assert!(!app.unsaved(), "one step undoes both");
+
+    let _ = app.send(AppMessage::Redo);
+    assert_eq!(played(&app, module), imported.tuning());
+}
+
+/// A file with an empty description takes its file's name, without `.scl`.
+#[test]
+fn an_empty_description_takes_the_file_name() {
+    let dir = TempDir::new("tuning-name");
+    let (mut app, module) = app_with_scale();
+    import(
+        &mut app,
+        module,
+        &scala(&dir, "bohlen-pierce.scl", "!\n\n2\n9/7\n3/1\n"),
+    );
+    assert_eq!(app.imported(module).unwrap().name(), "bohlen-pierce");
+    assert_eq!(app.alerts.status(), "Imported \"bohlen-pierce\": 2 notes.");
+}
+
+/// A saved tuning reopens with the `.scl` file deleted, and plays the same.
+#[test]
+fn a_saved_tuning_reopens_without_its_file() {
+    let dir = TempDir::new("tuning-save");
+    let (mut app, module) = app_with_scale();
+    let file = scala(&dir, "19.scl", &nineteen_text());
+    import(&mut app, module, &file);
+    let before = played(&app, module);
+    let patch = dir.0.join("tuned.ron");
+    fake::answer_save(Some(patch.clone()));
+    let _ = app.send(AppMessage::File(FileAction::SaveAs));
+    assert!(!app.unsaved(), "{}", app.alerts.status());
+    std::fs::remove_file(&file).unwrap();
+
+    let (mut other, _) = app_with_scale();
+    fake::answer_open(Some(patch));
+    let _ = other.send(AppMessage::File(FileAction::Open));
+    let graph = other.session.controller.graph();
+    let (reopened, _) = graph
+        .nodes()
+        .find(|(_, node)| node.descriptor.id == loom_core::SCALE_MODULE)
+        .expect("the module");
+    assert_eq!(played(&other, reopened), before);
+    assert_eq!(other.imported(reopened).unwrap().name(), "19 equal");
+}
+
+/// A broken file changes nothing, and the status line says the line and why.
+#[test]
+fn a_broken_file_changes_nothing() {
+    let dir = TempDir::new("tuning-broken");
+    let (mut app, module) = app_with_scale();
+    import(&mut app, module, &scala(&dir, "my.scl", "Mine\n2\nabc\n2/1\n"));
+    assert!(app.imported(module).is_none());
+    assert_eq!(chosen(&app, module), 2.0);
+    assert!(!app.unsaved());
+    assert_eq!(
+        app.alerts.status(),
+        "Could not import \"my.scl\". Line 3: \"abc\" is not a pitch. Write cents with a point (701.955) or a ratio (3/2). The tuning is unchanged."
+    );
+    // Not rising, as the format's text gives no order.
+    import(&mut app, module, &scala(&dir, "order.scl", "x\n3\n5/4\n9/8\n2/1\n"));
+    assert_eq!(
+        app.alerts.status(),
+        "Could not import \"order.scl\". Line 4: this pitch is not above the one before. LoomDSP needs pitches in rising order. The tuning is unchanged."
+    );
+}
+
+/// A file larger than 64 KiB, and one with a NUL, are not Scala files.
+#[test]
+fn a_file_that_is_not_text_is_refused_with_no_line() {
+    let dir = TempDir::new("tuning-not-text");
+    let (mut app, module) = app_with_scale();
+    let wav = dir.0.join("x.wav");
+    std::fs::write(&wav, b"RIFF\0\0\0\0WAVE").unwrap();
+    import(&mut app, module, &wav);
+    let words = "\"x.wav\" does not look like a Scala file. Pick a .scl file. The tuning is unchanged.";
+    assert_eq!(app.alerts.status(), words);
+    let large = scala(&dir, "large.scl", &"!".repeat(64 * 1024 + 1));
+    import(&mut app, module, &large);
+    assert!(
+        app.alerts
+            .status()
+            .starts_with("\"large.scl\" does not look like a Scala file.")
+    );
+    assert!(app.imported(module).is_none());
+}
+
+/// Clear empties the slot in one undo step and leaves the choice, so
+/// Imported then plays 12 equal.
+#[test]
+fn clear_is_one_undo_step() {
+    let dir = TempDir::new("tuning-clear");
+    let (mut app, module) = app_with_scale();
+    import(&mut app, module, &scala(&dir, "19.scl", &nineteen_text()));
+    let _ = app.send(AppMessage::Tuning(Message::Clear {
+        module: module.0,
+        index: slot(),
+    }));
+    assert!(app.imported(module).is_none());
+    assert_eq!(chosen(&app, module), loom_modules::pitch::IMPORTED as f32);
+    assert_eq!(played(&app, module), Tuning::EQUAL_12);
+    assert_eq!(app.alerts.status(), "Cleared \"19 equal\". Imported plays 12 equal.");
+    let _ = app.send(AppMessage::Undo);
+    assert_eq!(played(&app, module).count(), 19);
+}
+
+/// Picking Imported with nothing imported says what plays.
+#[test]
+fn imported_with_none_says_what_plays() {
+    let (mut app, module) = app_with_scale();
+    app.set_param(module.0, choice(), loom_modules::pitch::IMPORTED as f32);
+    assert_eq!(app.alerts.status(), NONE_YET);
+    assert_eq!(played(&app, module), Tuning::EQUAL_12);
+    assert_eq!(
+        app.imported_words(module, choice()).as_deref(),
+        Some("Imported, none yet")
+    );
+    app.set_param(module.0, choice(), 4.0);
+    assert_eq!(app.imported_words(module, choice()), None);
+}
+
+/// A script cannot answer the file dialog, so it is told so.
+#[test]
+fn a_script_cannot_import() {
+    let (mut app, module) = app_with_scale();
+    app.control = vec![crate::control::Listener::Script("script.jsonl".into())];
+    let _ = app.send(AppMessage::Tuning(Message::Import {
+        module: module.0,
+        index: slot(),
+    }));
+    assert_eq!(fake::asked(), []);
+    assert_eq!(
+        app.alerts.status(),
+        "Import Scala file opens a file dialog, which a script cannot answer."
+    );
+}
+
+/// What a screen reader hears after the value of the tile's Tuning select.
+fn select_words(ui: &mut Ui, module: ModuleId) -> Option<String> {
+    let tree = ui.a11y_tree();
+    let tile = crate::a11y::tree::tile_id(module.0);
+    let select = tree
+        .parts_under(&tile)
+        .into_iter()
+        .find(|id| {
+            let node = tree.node_by_id(id);
+            node.role() == accesskit::Role::ComboBox && node.name() == Some("Tuning")
+        })
+        .expect("the Tuning select");
+    tree.node_by_id(&select).description().map(str::to_string)
+}
+
+/// What a screen reader hears of the tuning row.
+fn row_words(ui: &mut Ui, panel: &UiId) -> String {
+    let row = panel.clone().with("data").with("tuning").with("holds");
+    ui.a11y_tree().node_by_id(&row).value().unwrap().to_string()
+}
+
+/// The inspector's row says what the slot holds, with the period when it is
+/// not an octave; a screen reader meets Import and Clear by their names; a
+/// refusal puts the focus back on Import; and the tile's Tuning select says
+/// which tuning Imported plays.
+#[test]
+fn the_row_and_its_buttons_reach_a_screen_reader() {
+    let dir = TempDir::new("tuning-row");
+    let (app, module) = app_with_scale();
+    let mut ui = Ui::with_app(app);
+    ui.app_mut().session.selection = [module.0].into();
+    ui.redraw();
+    let panel = crate::inspector::ids::panel(module.0);
+    assert_eq!(row_words(&mut ui, &panel), "Tuning file: None");
+    let import_id = crate::inspector::ids::import_tuning(&panel, "tuning");
+    let clear_id = crate::inspector::ids::clear_tuning(&panel, "tuning");
+    let tree = ui.a11y_tree();
+    assert_eq!(
+        tree.node_by_id(&import_id).name(),
+        Some("Import Scala file into Tuning file")
+    );
+    assert!(
+        !tree.parts_under(&panel).contains(&clear_id),
+        "no Clear with nothing to clear"
+    );
+
+    assert_eq!(select_words(&mut ui, module), None, "12 equal says nothing more");
+    ui.app_mut()
+        .set_param(module.0, choice(), loom_modules::pitch::IMPORTED as f32);
+    ui.redraw();
+    assert_eq!(select_words(&mut ui, module).as_deref(), Some("Imported, none yet"));
+
+    fake::answer_open(Some(scala(&dir, "bp.scl", "Bohlen-Pierce\n2\n9/7\n3/1\n")));
+    ui.a11y_action(&import_id, accesskit::Action::Click);
+    assert_eq!(
+        select_words(&mut ui, module).as_deref(),
+        Some("Imported: Bohlen-Pierce")
+    );
+    assert_eq!(
+        row_words(&mut ui, &panel),
+        "Tuning file: Bohlen-Pierce, 2 notes, period 3/1"
+    );
+    assert_eq!(
+        ui.a11y_tree().node_by_id(&clear_id).name(),
+        Some("Clear the imported tuning")
+    );
+
+    fake::answer_open(Some(scala(&dir, "bad.scl", "Bad\n0\n")));
+    ui.a11y_action(&import_id, accesskit::Action::Click);
+    assert!(ui.a11y_tree().node_by_id(&import_id).is_focused());
+    assert_eq!(
+        row_words(&mut ui, &panel),
+        "Tuning file: Bohlen-Pierce, 2 notes, period 3/1"
+    );
+
+    ui.a11y_action(&clear_id, accesskit::Action::Click);
+    assert_eq!(row_words(&mut ui, &panel), "Tuning file: None");
+    assert!(ui.a11y_tree().node_by_id(&import_id).is_focused());
+}

@@ -256,7 +256,7 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
 
 /// The `tuning` choice that plays the imported tuning: the one after the
 /// built-in tunings.
-pub(crate) const IMPORTED: usize = BuiltIn::ALL.len();
+pub const IMPORTED: usize = BuiltIn::ALL.len();
 
 /// Parameter indices.
 const TUNING: usize = SCALE.param_index("tuning").unwrap();

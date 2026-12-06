@@ -189,6 +189,23 @@ pub fn audio_request(folder: Option<&Path>) -> FileRequest {
     }
 }
 
+/// The Import Scala file dialog, starting in `folder`.
+pub fn scala_request(folder: Option<&Path>) -> FileRequest {
+    let folder = start_dir(None, folder);
+    #[cfg(test)]
+    fake::asked_open(folder.clone());
+    FileRequest {
+        action: FileAction::Open,
+        title: "Import Scala file".to_string(),
+        filters: vec![FileFilter {
+            name: "Scala tuning files".to_string(),
+            extensions: vec!["scl".to_string()],
+        }],
+        folder,
+        file_name: None,
+    }
+}
+
 /// The Save dialog, starting at `current`: the current file, or a file
 /// name to suggest. Its answer goes through [`saving`].
 pub fn save_request(current: Option<&Path>) -> FileRequest {

@@ -673,6 +673,7 @@ fn a_widget_without_a_detail_or_a_parameter() {
             limit: None,
             resets_clip: false,
             grid: None,
+            about: None,
         },
     );
     assert_eq!(tree::piece_id(&id, &kind, tree::Piece::Whole), id);

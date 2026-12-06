@@ -208,6 +208,25 @@ fn module(m: &ModuleRows) -> Item {
             Some(AppMessage::AudioData(choose)),
         ));
     }
+    for row in &m.tunings {
+        let (module, index) = (m.id, row.index);
+        parts.push(Item::button(
+            ids::import_tuning(&panel, row.name),
+            Some(AppMessage::Tuning(crate::tuning_import::Message::Import {
+                module,
+                index,
+            })),
+        ));
+        if row.holds {
+            parts.push(Item::button(
+                ids::clear_tuning(&panel, row.name),
+                Some(AppMessage::Tuning(crate::tuning_import::Message::Clear {
+                    module,
+                    index,
+                })),
+            ));
+        }
+    }
     if let Some(add) = &m.add {
         parts.extend(super::chooser::items(add));
     }

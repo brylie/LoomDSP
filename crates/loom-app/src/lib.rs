@@ -130,6 +130,7 @@ mod terminal;
 mod test_panels;
 mod timers;
 mod toolbar;
+mod tuning_import;
 mod ui_ids;
 #[cfg(any(test, feature = "test-ui"))]
 #[allow(dead_code, reason = "the crate's unit tests use the rest of this harness")]
@@ -720,6 +721,8 @@ enum Message {
     Dialog(dialogs::DialogAnswer),
     /// Audio in data slots (`audio_data.rs`).
     AudioData(audio_data::Message),
+    /// A tuning slot: import a Scala file, or clear it (`tuning_import.rs`).
+    Tuning(tuning_import::Message),
     /// Ask the crash recovery question, once the window is open.
     AskRecovery,
     /// This check of whole audio files ended (`whole_audio.rs`).
@@ -1029,6 +1032,7 @@ impl Message {
             Self::Patches(message) => matches!(message, patches::Message::Found { .. }),
             Self::Key(_)
             | Self::AudioData(audio_data::Message::Choose { .. })
+            | Self::Tuning(_)
             | Self::MidiGhosts
             | Self::OpenBrowser
             | Self::CablePort { .. }
@@ -2513,6 +2517,7 @@ impl App {
                 self.ask_recovery();
             }
             Message::AudioData(message) => self.audio_data_message(message),
+            Message::Tuning(message) => self.tuning_message(message),
             Message::AudioChecked(id) => self.audio_checked(id),
             Message::AudioLooked(id, found) => self.audio_looked(id, found),
             Message::AudioCheckLimit(id) => self.audio_check_limit(id),
@@ -2795,6 +2800,7 @@ impl App {
             // `apply` gives these to their own handlers.
             Message::Dialog(_)
             | Message::AudioData(_)
+            | Message::Tuning(_)
             | Message::AudioChecked(_)
             | Message::AudioLooked(..)
             | Message::AudioCheckLimit(_)
