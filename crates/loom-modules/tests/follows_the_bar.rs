@@ -6,7 +6,7 @@
 use crate::common;
 
 use common::*;
-use loom_core::{EngineConfig, OutputSafety, TransportSettings};
+use loom_core::{EngineConfig, OutputSafety, TimeSignature, TransportSettings};
 use loom_test::Harness;
 
 /// Frames in one bar at 120 BPM in 4/4 and 48 kHz.
@@ -123,6 +123,57 @@ fn a_reset_while_running_fires_once_on_the_reset_frame() {
     let fires = fired(&euclid("trigger", reset + STEP, change));
     let near: Vec<_> = fires.iter().copied().filter(|&f| f >= reset).collect();
     assert_eq!(near, [reset], "one fire, on the reset frame");
+}
+
+/// The transport at `tempo` in `numerator`/4, running.
+fn running(tempo: f64, numerator: u32) -> TransportSettings {
+    TransportSettings {
+        tempo,
+        time_signature: TimeSignature::new(numerator, 4),
+        running: true,
+    }
+}
+
+/// The frames where the `trigger` output of a render is high.
+fn hits(render: &loom_test::Render) -> Vec<usize> {
+    let trigger = render.output("trigger");
+    (0..trigger.len()).filter(|&i| trigger[i] > 0.5).collect()
+}
+
+/// A jump one frame before a bar starts keeps the jump frame's phase, so the
+/// wrap on the next frame fires. At 110 BPM, bar 3 of 4/4 starts at frame
+/// 209 454.5; a change to 2/4 at 209 454 leaves bar phase just under 1, and
+/// the bar starts again on the next frame, where the one step fires.
+#[test]
+fn a_jump_just_before_a_bar_keeps_the_hit_on_the_bar() {
+    let jump = 209_454;
+    let render = Harness::new(&loom_modules::gate::EUCLID)
+        .param("steps", 1.0)
+        .param("hits", 1.0)
+        .frames(jump + 100)
+        .transport(running(110.0, 4))
+        .transport_at(jump as f64 / 48_000.0, running(110.0, 2))
+        .check_block_sizes();
+    let near: Vec<_> = hits(&render).into_iter().filter(|&f| f >= jump - 100).collect();
+    assert_eq!(near, [jump + 1], "the bar that starts after the jump fires");
+}
+
+/// A jump is judged on the jump frame alone: the frames after it in the same
+/// block step on as usual. Every step is a hit; 4/4 to 3/4 at frame 22 450
+/// lands just before the boundary at 0.9375 quarter notes, frame 22 500,
+/// which fires at every block size.
+#[test]
+fn only_the_jump_frame_is_judged_as_a_jump() {
+    let jump = 22_450;
+    let render = Harness::new(&loom_modules::gate::EUCLID)
+        .param("steps", 16.0)
+        .param("hits", 16.0)
+        .frames(23_000)
+        .transport(running(120.0, 4))
+        .transport_at(jump as f64 / 48_000.0, running(120.0, 3))
+        .check_block_sizes();
+    let after: Vec<_> = hits(&render).into_iter().filter(|&f| f >= jump).collect();
+    assert_eq!(after, [22_500], "the first boundary after the jump fires");
 }
 
 /// An unpatched Phase Scale with Divide 4 starts its four-bar cycle again
