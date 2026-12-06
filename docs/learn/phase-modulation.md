@@ -1,11 +1,11 @@
 # Phase Modulation and FM
 
-When the modulator is a sine, phase modulation and frequency modulation sound the same. What differs is that phase modulation never detunes the carrier. This explainer shows why, what the depth means, and where the sound starts to alias. It is for players who want an FM tone, and for developers who wonder why LoomDSP's oscillators have a `pm` input and not a linear FM input.
+When the modulator is a sine, phase modulation and frequency modulation sound the same. What differs is that phase modulation does not detune the carrier as the depth grows. This explainer shows why, what the depth means, and where the sound starts to alias. It is for players who want an FM tone, and for developers who wonder why LoomDSP's oscillators have a `pm` input and not a linear FM input.
 
 - **Kind:** explainer.
 - **Used by:** [oscillators specification](../design/oscillators.md#phase-modulation), [ADR-0071](../adr/0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md), the example patch `examples/patches/phase-mod.ron`.
 - **Related:** [Phase and cycles](phase-and-cycles.md), [Why feedback FM turns to noise](feedback-fm.md), [Pitch at 0.1 per octave](pitch.md).
-- **Code:** `PM_PORT` and `shift` in `crates/loom-modules/src/own_phase.rs`, `loom.osc.sine`, `saw`, `pulse`, and `triangle`.
+- **Code:** `PM_PORT` and `shift` in [`own_phase.rs`](../../crates/loom-modules/src/own_phase.rs), and the oscillators `loom.osc.sine`, `saw`, `pulse`, and `triangle` in [`osc.rs`](../../crates/loom-modules/src/osc.rs).
 
 ## Three ways to wobble an oscillator
 
@@ -36,7 +36,8 @@ where fc is the oscillator's frequency and m(t) is the modulator. The frequency 
 So phase modulation by m is linear FM by m′, the rate of change of m. Two things follow from first principles:
 
 - **A DC offset in m does nothing to the pitch.** A constant has no rate of change, so f stays fc. The wave is only turned.
-- **The average pitch stays fc for any m that comes back where it was,** such as any periodic modulator. Its rate of change averages to zero.
+- **The average pitch stays fc for any m that comes back to the value it started from,** such as a sine or any other modulator that swings both ways. Its rate of change averages to zero.
+- **A phase ramp is the exception.** A ramp from 0 to 1 that wraps never comes back down: its wrap is a whole cycle, which the wave cannot tell from no jump at all. So it adds its own speed. A phase at twice the carrier, patched into `pm`, reads the wave at three times the carrier's pitch.
 
 Linear FM gives the same sounds as PM: modulate the frequency by a cosine and the phase moves by a sine. PM runs through zero by itself: when m′ is more negative than fc, the phase runs backward for a moment. So LoomDSP has a phase modulation input and no linear FM input with a depth in Hz ([ADR-0071](../adr/0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md)). J. O. Smith's *Spectral Audio Signal Processing*, in its page "Frequency Modulation (FM) Synthesis", takes the same view: FM can also be regarded as phase modulation.
 
@@ -59,7 +60,7 @@ The **modulation index** β is the same swing in radians, the unit of Chowning's
 | 0.01 | 0.06 | A faint edge: the first sidebands are 30 dB down |
 | 0.1 | 0.63 | Mellow, with a few partials: the first sidebands are about 10 dB down |
 | 0.3 | 1.9 | Bright and full: the first sidebands are louder than the carrier |
-| 1 | 6.3 | Bright and harsh, with energy spread over about 8 sidebands each side, aliasing from a modulator of about 2.5 kHz |
+| 1 | 6.3 | Bright and harsh, with energy spread over about 8 sidebands each side, aliasing from a modulator of about 2.5 kHz on a low carrier, and sooner on a high one |
 
 A slow modulator moves the pitch only by ±2π·A·fm Hz, so 0.01 at 5 Hz is ±0.3 Hz. For vibrato, patch the LFO into `pitch`.
 
@@ -79,7 +80,7 @@ At β = 0.628 (a `pm` peak of 0.1), J0 ≈ 0.904, J1 ≈ 0.299, and J2 ≈ 0.048
 
 J_k(β) falls fast once k passes about β + 1. So a deeper index spreads the sound over more sidebands, about β + 1 of them each side. At β = 2π, J8 ≈ 0.073 (-23 dB) and J10 ≈ 0.010 (-40 dB).
 
-A digital signal holds only frequencies below half the sample rate (24 kHz at 48 kHz). A sideband above that folds back to a lower, unrelated frequency, which sounds like noise ([feedback FM](feedback-fm.md)). At β = 2π, the sidebands from fc + 8fm to fc + 10fm reach 24 kHz once fm is about 2.4 to 3 kHz. So a full-scale `pm` aliases from a modulator of about 2.5 kHz.
+A digital signal holds only frequencies below half the sample rate (24 kHz at 48 kHz). A sideband above that folds back to a lower, unrelated frequency, which sounds like noise ([feedback FM](feedback-fm.md)). The highest loud sideband sits near fc + (β + 1)·fm, so the limit depends on both the carrier and the modulator. At β = 2π, the sidebands from fc + 8fm to fc + 10fm must stay below 24 kHz. On a low carrier, a few hundred hertz, they reach it once fm is about 2.4 to 3 kHz, so a full-scale `pm` aliases from a modulator of about 2.5 kHz. A higher carrier aliases sooner: at fc = 10 kHz and fm = 2 kHz, fc + 8fm is already 26 kHz.
 
 There is also a hard limit on the speed of the read position. A sine `pm` of peak A at fm moves the phase by up to 2π·A·fm/fs cycles per sample. At A = 1 and 48 kHz, that reaches half a cycle per sample at fm ≈ 3.8 kHz. Past it, the step from one sample to the next cannot be known, because a step of 0.6 looks the same as a step of -0.4.
 

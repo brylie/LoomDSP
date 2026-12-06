@@ -26,7 +26,7 @@ Sine, Saw, Pulse, and Triangle all have these ports and knobs. So does Wavetable
 |---|---|---|---|---|
 | Input | `pitch` | pitch | 0, middle C | Sets the frequency, at 0.1 per octave. |
 | Input | `phase` | phase | own phase | Position in the wave, from 0 to 1. A cable replaces the own phase. |
-| Input | `pm` | modulation | 0 | Moves where the wave is read, in cycles: 1 is one whole cycle. It adds to the own phase or to a phase cable. The pitch does not change. |
+| Input | `pm` | modulation | 0 | Moves where the wave is read, in cycles: 1 is one whole cycle. It adds to the own phase or to a phase cable. A modulator that swings both ways keeps the pitch. |
 | Output | `out` | audio | | The wave, from -1 to 1. Wavetable plays its table as stored, which can pass 1 ([wavetables](wavetables.md#output)). |
 
 | Knob | Range | Default | What it does |
@@ -64,7 +64,7 @@ Phase modulation moves where the wave is read without changing how fast the phas
 
 10. **`pm` moves the read position, in cycles.** The wave reads `wrap(wrap(phase) + wrap(pm))`, where `phase` is the own phase or the cable's. 1 is one whole cycle, so a `pm` of 0.25 reads a quarter of a cycle ahead. This is the same, bit for bit, as a Phase Shift with its knob at 0 in front of the wave and `pm` patched into its `offset` input. Both use one function. *Why cycles:* phase is in cycles everywhere in LoomDSP, so a Phase output, an LFO, or another oscillator can be patched in with a known meaning. *Why the same as Phase Shift:* adding to a phase then means one thing in every module.
 11. **`pm` adds to a phase cable too.** Rule 2 still holds: a cable replaces the own phase, and `pm` is added after that choice. *Why:* two oscillators driven by one Phase, one of them through Phase Scale, stay in an exact whole-number ratio, and an FM voice needs that. An input that stopped working while a cable is in could not serve such a voice. A shared or bent phase is still the one the player made, until they patch `pm`.
-12. **It is phase modulation, not frequency modulation.** The phase still runs at the pitch, and `pm` only moves where the wave is read. A steady `pm` turns the wave and keeps its pitch, and a modulator with a DC offset does not detune the oscillator. For a sine modulated by a sine, the sidebands sit at the oscillator's frequency plus and minus whole multiples of the modulator's, with levels J_k(β), at any depth (J. M. Chowning, "The Synthesis of Complex Audio Spectra by Means of Frequency Modulation", *J. Audio Eng. Soc.* 21(7), 1973, pp. 526–534). *Why:* the depth can then rise without the pitch moving. Exponential FM through `pitch` detunes as the depth grows ([feedback FM](../learn/feedback-fm.md)).
+12. **It is phase modulation, not frequency modulation.** The phase still runs at the pitch, and `pm` only moves where the wave is read. A steady `pm` turns the wave and keeps its pitch, and a modulator with a DC offset does not detune the oscillator. A `pm` that wraps, such as a phase ramp, adds its own speed: a phase at twice the pitch, through Phase Scale ×2, reads the wave at three times the pitch. For a sine modulated by a sine, the sidebands sit at the oscillator's frequency plus and minus whole multiples of the modulator's, with levels J_k(β), at any depth (J. M. Chowning, "The Synthesis of Complex Audio Spectra by Means of Frequency Modulation", *J. Audio Eng. Soc.* 21(7), 1973, pp. 526–534). *Why:* the depth can then rise without the pitch moving. Exponential FM through `pitch` detunes as the depth grows ([feedback FM](../learn/feedback-fm.md)).
 13. **The depth is the size of the signal.** There is no depth knob. A sine from -1 to 1 moves the read position up to one whole cycle each way. That is a modulation index of 2π (the index is the peak swing in radians). Scale it before the input with Scale, or with an Amplifier that an envelope drives. *Why:* `pitch` and `phase` have no attenuator either, and one module in front gives the scale and its modulation. A knob on all four oscillators would grow their panels for that.
 
     | `pm` peak | Index (radians) | What you hear, on a sine with a sine modulator at an audio rate |
@@ -72,7 +72,7 @@ Phase modulation moves where the wave is read without changing how fast the phas
     | 0.01 | 0.06 | A faint edge: the first sidebands are 30 dB down |
     | 0.1 | 0.63 | Mellow, with a few partials: the first sidebands are about 10 dB down |
     | 0.3 | 1.9 | Bright and full: the first sidebands are louder than the carrier |
-    | 1 | 6.3 | Bright and harsh, with energy spread over about 8 sidebands each side, aliasing from a modulator of about 2.5 kHz |
+    | 1 | 6.3 | Bright and harsh, with energy spread over about 8 sidebands each side, aliasing from a modulator of about 2.5 kHz on a low carrier, and sooner on a high one |
 
     A slow modulator moves the pitch only by ±2π·A·fm Hz, so 0.01 at 5 Hz is ±0.3 Hz. For vibrato, patch the LFO into `pitch`.
 

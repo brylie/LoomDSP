@@ -8,7 +8,9 @@
 //! Phase module so the two are bit-identical), [`shift`], which adds `pm`
 //! as Phase Shift adds its offset, and [`split`], which reads one call's
 //! inputs. The ADR has the checklist, and `tests/own_phase.rs` checks every
-//! module that declares [`PortDefault::OwnPhase`].
+//! module that declares [`PortDefault::OwnPhase`]. Why `pm` is phase
+//! modulation, and what its depth means:
+//! [Phase modulation and FM](../../../docs/learn/phase-modulation.md).
 
 use loom_core::signal::pitch;
 use loom_core::{
@@ -86,7 +88,7 @@ pub(crate) const PM_PORT: PortSpec = PortSpec {
     name: "pm",
     label: "Phase mod",
     signal: SignalType::Modulation,
-    description: "Adds to where the wave is read, in cycles: 1 is one whole cycle. Patch a modulator here for FM tones. The pitch does not change, unlike Pitch.",
+    description: "Adds to where the wave is read, in cycles: 1 is one whole cycle. Patch a modulator here for FM tones. Unlike Pitch, a modulator that swings both ways keeps the pitch.",
     default: PortDefault::Value(0.0),
     range: loom_core::PortRange::Signal,
     channels: Channels::Downmix,

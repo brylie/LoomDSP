@@ -12,7 +12,7 @@ ID `loom.role.source` · Version 1
 |---|---|---|---|
 | Pitch (`pitch`) | pitch | Optional | Sets the frequency. 0 is middle C, and +0.1 is one octave up. |
 | Phase (`phase`) | phase | Optional | Position in the wave, from 0 to 1. Replaces the source's own phase. |
-| Phase mod (`pm`) | modulation | Optional | Moves where the wave is read, in cycles: 1 is one whole cycle. The pitch does not change. |
+| Phase mod (`pm`) | modulation | Optional | Moves where the wave is read, in cycles: 1 is one whole cycle. A modulator that swings both ways keeps the pitch. |
 
 ## Outputs
 
