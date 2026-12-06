@@ -140,6 +140,9 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         Some("cloud-wash") => (96_000, &[]),
         // 0.5 s holds the bell's strike and the start of its long fall.
         Some("harmonic-bell") => (24_000, &[NOTE]),
+        // 1 s holds two beats at 120 BPM: the kick on each, the snare on the
+        // second, and the hat between.
+        Some("crushed-drums") => (48_000, &[]),
         _ => (DEFAULT_FRAMES, &[NOTE]),
     }
 }

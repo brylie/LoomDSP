@@ -1080,6 +1080,7 @@ fn every_dsp_module_has_a_reference_test() {
         &mix::SPLIT,
         &dynamics::DYNAMICS,
         &distort::shaper::SHAPER,
+        &distort::reducer::REDUCER,
         &fx::delay::DELAY,
         &fx::reverb::REVERB,
         &eq::EQ,
@@ -1519,6 +1520,22 @@ fn shaper() {
             .param("bias", 0.1)
             .check(path);
     }
+}
+
+/// The Bit Reducer on a falling tone at 6 bits and 6 kHz, with half
+/// jitter, dither, and Smooth on, so the hold, both seeded streams, and the
+/// filter all play (shapers.md, Bit Reducer rules).
+#[test]
+fn bit_reducer() {
+    Harness::new(&distort::reducer::REDUCER)
+        .seconds(0.1)
+        .input("in", Signal::from_fn(falling_tone))
+        .param("bits", 6.0)
+        .param("rate", 6_000.0)
+        .param("jitter", 50.0)
+        .param("dither", 1.0)
+        .param("smooth", 1.0)
+        .check(reference!("bit_reducer"));
 }
 
 /// Every mode of Dynamics, with its own settings.

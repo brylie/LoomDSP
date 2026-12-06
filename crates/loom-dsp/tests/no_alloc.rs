@@ -25,6 +25,7 @@ use loom_dsp::oscillator::{Pulse, Saw, SlowWave, Triangle};
 use loom_dsp::phase::{fraction, warp};
 use loom_dsp::pitch_shift::PitchShifter;
 use loom_dsp::random::Rng;
+use loom_dsp::reduce::{Dither, Hold, round_to, step_size};
 use loom_dsp::resample::Resampler;
 use loom_dsp::reverb::{
     Absorber, Diffuser, EarlyReflections, Fdn, LINES, PrimeTable, Settings as NetworkSettings, Taps, geometric,
@@ -465,6 +466,29 @@ fn shapers_and_tone_never_allocate() {
         tone.reset();
         let row = match_table::build_row(|x| Curve::Fold.f(x), 0.1, 36.0, 3.0);
         assert!(row.iter().all(|db| db.is_finite()));
+    });
+}
+
+/// The bit reducer's parts: the hold with jitter at a moving rate, the
+/// rounding at moving bits, and the dither, then a reset and a restart.
+#[test]
+fn bit_reduction_never_allocates() {
+    let mut hold = Hold::new(1);
+    let mut dither = Dither::new(2);
+    assert_no_alloc(|| {
+        let mut held = 0.0;
+        for i in 0..FRAMES {
+            let rate = 20.0 + (i % 400) as f32 * 120.0;
+            let q = step_size(1.0 + (i % 230) as f32 / 10.0);
+            if hold.tick(Hold::step(rate, RATE), (i % 101) as f32 / 100.0) {
+                held = round_to(falling_peaks(i) + dither.draw(q), q);
+            }
+            assert!(held.is_finite());
+        }
+        hold.reset();
+        hold.restart(3);
+        dither.reset();
+        dither.restart(4);
     });
 }
 

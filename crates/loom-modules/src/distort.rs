@@ -1,5 +1,7 @@
 //! Distortion: modules that add harmonics and grit, built from the plain
-//! curves in [`loom_dsp::shaper`] (the Shaper, MT-SHAPE-01). Spec:
+//! curves in [`loom_dsp::shaper`] (the Shaper, MT-SHAPE-01), and the Bit
+//! Reducer (MT-SHAPE-02), from [`loom_dsp::reduce`]. Spec:
 //! `docs/design/shapers.md`. Explainer: `docs/learn/distortion-and-aliasing.md`.
 
+pub mod reducer;
 pub mod shaper;

@@ -19,6 +19,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | Module | ID | Description |
 |---|---|---|
 | [All-Pass](loom.time.allpass.md) | `loom.time.allpass` | A delay-based filter that passes every frequency at the same level but smears their timing. Chains of them build reverbs and diffusers. |
+| [Bit Reducer](loom.distort.reducer.md) | `loom.distort.reducer` | Lowers the bit depth and the sample rate for digital grit, like a bit crusher. |
 | [Crossover](loom.filter.crossover.md) | `loom.filter.crossover` | Splits a signal into two or three frequency bands that sum to a flat level. |
 | [Delay](loom.fx.delay.md) | `loom.fx.delay` | Echoes a sound in time with the music or in seconds, clean, like a tape, smeared into a wash, dark and rough like a chain of storage cells, backward, or moved in pitch, and bounces the repeats between the sides. |
 | [Delay Line](loom.time.delay.md) | `loom.time.delay` | Plays its input back after a set time, for echoes, chorus, and feedback. The time input adds seconds to the time knob. |

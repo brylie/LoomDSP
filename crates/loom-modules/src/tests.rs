@@ -153,6 +153,8 @@ fn panels_follow_the_spec() {
                 ("loom.fx.reverb", "mode"),
                 ("loom.distort.shaper", "curve"),
                 ("loom.distort.shaper", "match"),
+                ("loom.distort.reducer", "dither"),
+                ("loom.distort.reducer", "smooth"),
                 ("loom.pitch.scale", "tuning"),
                 ("loom.pitch.scale", "mode"),
                 ("loom.pitch.quantise", "mode"),

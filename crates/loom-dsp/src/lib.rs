@@ -31,6 +31,7 @@ pub mod oscillator;
 pub mod phase;
 pub mod pitch_shift;
 pub mod random;
+pub mod reduce;
 pub mod resample;
 pub mod reverb;
 pub mod sample_read;

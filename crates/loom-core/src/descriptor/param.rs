@@ -128,6 +128,10 @@ pub struct ParamOptions {
     /// "+9 dB" at 0.25 of +36 dB, or `None`. Set with
     /// [`ParamSpec::reads_in_db`].
     pub db_span: Option<f32>,
+    /// The unit's word for one, when a value that moves smoothly reads in
+    /// whole units, such as the Bit Reducer's Bits, "8 bits" and "1 bit",
+    /// or `None`. Set with [`ParamSpec::reads_whole`].
+    pub whole_one: Option<&'static str>,
     /// True for a module's TR-08 `scale` setting: 0 Patch follows the patch's
     /// active scale, 1 Own uses the module's own. While it is Patch, the
     /// compiler runs the module after the Scale and Tuning module (the
@@ -228,6 +232,7 @@ impl ParamOptions {
         percent: false,
         centred: None,
         db_span: None,
+        whole_one: None,
         transient: false,
     };
 }
@@ -358,6 +363,17 @@ impl ParamSpec {
             let db = number.parse::<f32>().map_err(|_| bad)?;
             return if db.is_finite() { Ok(db / span) } else { Err(bad) };
         }
+        if let Some(one) = self.options.whole_one {
+            let number = lower.replace('−', "-");
+            let unit = self.unit.to_lowercase();
+            let number = number
+                .strip_suffix(unit.as_str())
+                .or_else(|| number.strip_suffix(one.to_lowercase().as_str()))
+                .unwrap_or(&number)
+                .trim_end();
+            let value = number.parse::<f32>().map_err(|_| bad)?;
+            return if value.is_finite() { Ok(value) } else { Err(bad) };
+        }
         if matches!(self.options.mapping, ParamMapping::Decibels { .. }) {
             return parse_decibels(text).ok_or(bad);
         }
@@ -429,6 +445,16 @@ impl ParamSpec {
         format!("{word} {share}%")
     }
 
+    /// `number` with the unit's word: `one` for exactly 1, as "1 bit", and
+    /// the unit otherwise, as "8 bits" ([`ParamSpec::reads_whole`]). The
+    /// value field writes tenths with it, "7.6 bits", so it is shared.
+    pub fn whole_text(&self, one: &str, number: f32) -> String {
+        // Adding zero turns -0.0 into 0.0, so it never reads "-0 bits".
+        let number = number + 0.0;
+        let word = if number == 1.0 { one } else { self.unit };
+        format!("{} {word}", number_text(number))
+    }
+
     /// A value of this parameter with its unit, such as "1000 Hz", for help
     /// text. The in-app help and the generated pages share it.
     pub fn value_text(&self, value: f32) -> String {
@@ -436,6 +462,8 @@ impl ParamSpec {
             self.centred_text(centred, value)
         } else if let Some(span) = self.options.db_span {
             whole_decibel_text(span * value)
+        } else if let Some(one) = self.options.whole_one {
+            self.whole_text(one, value.round())
         } else if self.options.percent {
             let share = f64::from(value - self.min) / f64::from(self.max - self.min) * 100.0;
             // Adding zero turns -0.0 into 0.0, so it never reads "-0%".
@@ -457,7 +485,10 @@ impl ParamSpec {
         let mut text = if self.options.choices.is_empty() {
             let lowest = if matches!(self.options.mapping, ParamMapping::Decibels { .. }) {
                 "−∞".to_string()
-            } else if self.options.centred.is_some() || self.options.db_span.is_some() {
+            } else if self.options.centred.is_some()
+                || self.options.db_span.is_some()
+                || self.options.whole_one.is_some()
+            {
                 self.value_text(self.min)
             } else {
                 number_text(self.min)
@@ -506,6 +537,15 @@ impl ParamSpec {
     /// itself stays 0 to 1, as a role's `drive` is.
     pub const fn reads_in_db(mut self, span: f32) -> Self {
         self.options.db_span = Some(span);
+        self
+    }
+
+    /// Reads a value that moves smoothly in whole units of its `unit`:
+    /// "8 bits" at 7.6, and `one`, the unit's word for one, at 1: "1 bit".
+    /// The value itself is not rounded, so a turn of the knob still moves
+    /// it smoothly. A typed number is in the unit, with either word.
+    pub const fn reads_whole(mut self, one: &'static str) -> Self {
+        self.options.whole_one = Some(one);
         self
     }
 
@@ -734,10 +774,27 @@ impl ParamSpec {
     /// below 0 to above it, with no names, and no word empty. Checks a value
     /// that reads in dB ([`ParamSpec::reads_in_db`]): only on a range from 0
     /// to 1, with a span that is finite and above 0, and with no centred
-    /// words, percent, or decibel mapping beside it. The registry runs this
-    /// check.
+    /// words, percent, or decibel mapping beside it. Checks a value that
+    /// reads in whole units ([`ParamSpec::reads_whole`]): it has a unit and
+    /// a word for one, none of the other kinds of text, and no names. The
+    /// registry runs this check.
     pub fn check_choices(&self) -> Result<(), String> {
         let problem = |text: &str| Err(format!("parameter `{}`: {text}", self.name));
+        if let Some(one) = self.options.whole_one {
+            if is_blank(self.unit) || is_blank(one) {
+                return problem("a value that reads in whole units needs a unit and a word for one");
+            }
+            if self.options.centred.is_some()
+                || self.options.db_span.is_some()
+                || self.options.percent
+                || matches!(self.options.mapping, ParamMapping::Decibels { .. })
+                || !self.options.choices.is_empty()
+            {
+                return problem(
+                    "a value that reads in whole units has no centred words, dB span, percent, decibel mapping, or names",
+                );
+            }
+        }
         if let Some(span) = self.options.db_span {
             if self.min != 0.0 || self.max != 1.0 {
                 return problem("a value that reads in dB needs a range from 0 to 1");

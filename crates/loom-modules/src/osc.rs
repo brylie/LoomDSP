@@ -391,12 +391,7 @@ impl Noise {
 
     /// `seed` with the channel mixed in, so stereo sides differ.
     fn channel_seed(&self, seed: u32) -> u32 {
-        let word = seed | ((self.channel / 2) as u32) << 17;
-        if self.channel.is_multiple_of(2) {
-            word
-        } else {
-            word ^ 0x85EB_CA6B
-        }
+        channel_seed(seed, self.channel)
     }
 
     /// Starts every stream again from `seed`.
@@ -407,6 +402,27 @@ impl Noise {
     /// Starts the random streams again from `seed`, and keeps the brown memory.
     fn restart_keeping_brown(&mut self, seed: u32) {
         self.generator.restart_keeping_brown(self.channel_seed(seed));
+    }
+}
+
+/// The stream index of the copy that runs for `ctx`: two per voice, left
+/// then right. A module with a seeded stream restarts it when this changes
+/// (stereo spec, rule 15).
+#[inline]
+pub(crate) fn stream_channel(ctx: &ProcessContext<'_>) -> usize {
+    (ctx.voice() - 1) * 2 + ctx.channel()
+}
+
+/// `seed` with a stream index from [`stream_channel`] mixed in, so the
+/// sides of a stereo pair and the voices of a bundle draw different
+/// numbers. Noise and the Bit Reducer share it.
+#[inline]
+pub(crate) fn channel_seed(seed: u32, channel: usize) -> u32 {
+    let word = seed | ((channel / 2) as u32) << 17;
+    if channel.is_multiple_of(2) {
+        word
+    } else {
+        word ^ 0x85EB_CA6B
     }
 }
 
@@ -439,8 +455,8 @@ impl Module for Noise {
     }
 
     fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        if self.channel != (ctx.voice() - 1) * 2 + ctx.channel() {
-            self.channel = (ctx.voice() - 1) * 2 + ctx.channel();
+        if self.channel != stream_channel(ctx) {
+            self.channel = stream_channel(ctx);
             self.restart_keeping_brown(self.active);
         }
         let (seed, colour_mod) = (io.param(Self::SEED), io.param(Self::COLOUR));

@@ -62,6 +62,11 @@ pub fn format(spec: &ParamSpec, value: f32) -> String {
     if spec.options.db_span.is_some() {
         return spec.value_text(value);
     }
+    // A value that moves smoothly but reads in whole units, "8 bits"
+    // (`ParamSpec::reads_whole`; shapers.md, Bit Reducer).
+    if spec.options.whole_one.is_some() {
+        return spec.value_text(value);
+    }
     // A frequency has one format wherever it shows, a knob's or a face's
     // (module-faces.md, rule 8; G8, G17).
     if spec.unit == "Hz" && spec.options.choices.is_empty() {
@@ -174,6 +179,12 @@ pub fn format_exact(spec: &ParamSpec, value: f32) -> String {
         } else {
             "0 dB".to_string()
         };
+    }
+    // A value that reads in whole units is typed in tenths of them, "7.6
+    // bits", as a value in dB is, so the field shows where it is between
+    // two whole units, and `parse_value_text` reads it back.
+    if let Some(one) = spec.options.whole_one {
+        return spec.whole_text(one, (value * 10.0).round() / 10.0);
     }
     let digits = digits(spec, value);
     if spec.unit.is_empty() {

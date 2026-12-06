@@ -570,3 +570,88 @@ fn a_drive_in_db_is_typed_in_db() {
         assert_eq!(spec.parse_value_text(&text).map(|v| spec.value_text(v)), Ok(text));
     }
 }
+
+/// A bit depth from 1 to 24 that reads in whole bits, as the Bit Reducer's.
+fn depth() -> ParamSpec {
+    ParamSpec {
+        name: "bits",
+        label: "Bits",
+        description: "How many bits each sample keeps.",
+        min: 1.0,
+        max: 24.0,
+        default: 8.0,
+        unit: "bits",
+        options: ParamOptions::DEFAULT,
+    }
+    .reads_whole("bit")
+}
+
+/// A value that reads in whole units shows the nearest whole number with
+/// the unit, the word for one at 1, and its value is not rounded
+/// (shapers.md, Bit Reducer).
+#[test]
+fn a_whole_value_reads_in_whole_units() {
+    let spec = depth();
+    assert_eq!(spec.value_text(8.0), "8 bits");
+    assert_eq!(spec.value_text(7.6), "8 bits");
+    assert_eq!(spec.value_text(7.4), "7 bits");
+    assert_eq!(spec.value_text(1.0), "1 bit");
+    assert_eq!(spec.value_text(1.49), "1 bit");
+    assert_eq!(spec.value_text(1.5), "2 bits");
+    assert_eq!(spec.value_text(-0.2), "0 bits");
+    assert_eq!(spec.default_text(), "8 bits");
+    assert_eq!(spec.range_text(), "1 bit to 24 bits");
+    assert_eq!(spec.whole_text("bit", 7.6), "7.6 bits");
+    assert_eq!(spec.whole_text("bit", 1.0), "1 bit");
+}
+
+/// Typed text is a number in the unit, with the unit, the word for one, or
+/// neither, in any case; every whole value's text reads back.
+#[test]
+fn a_whole_value_is_typed_in_its_unit() {
+    let spec = depth();
+    for (text, value) in [
+        ("8 bits", 8.0),
+        ("1 bit", 1.0),
+        ("7.6", 7.6),
+        ("12BITS", 12.0),
+        (" 3 Bit ", 3.0),
+    ] {
+        assert_eq!(spec.parse_value_text(text), Ok(value), "{text}");
+    }
+    assert!(spec.parse_value_text("many bits").is_err());
+    assert!(spec.parse_value_text("inf bits").is_err());
+    for bits in 1..=24 {
+        let text = spec.value_text(bits as f32);
+        assert_eq!(spec.parse_value_text(&text), Ok(bits as f32), "{text}");
+    }
+}
+
+/// The registry refuses whole units without a unit or a word for one, or
+/// beside centred words, a dB span, a percent, a decibel mapping, or names.
+#[test]
+fn a_whole_value_is_checked() {
+    assert_eq!(depth().check_choices(), Ok(()));
+    let refused = |spec: ParamSpec, why: &str| {
+        let error = spec.check_choices().unwrap_err();
+        assert!(error.contains(why), "{error}");
+    };
+    refused(ParamSpec { unit: "", ..depth() }, "needs a unit and a word for one");
+    refused(depth().reads_whole(" "), "needs a unit and a word for one");
+    let words = &crate::Centred {
+        below: "Low",
+        centre: "Mid",
+        above: "High",
+    };
+    let mut centred = depth();
+    centred.options.centred = Some(words);
+    let mut percent = depth();
+    percent.options.percent = true;
+    let mut decibels = depth();
+    decibels.options.mapping = ParamMapping::Decibels { floor: -60.0 };
+    let mut named = depth();
+    named.options.choices = &["Few", "Many"];
+    for spec in [centred, depth().reads_in_db(36.0), percent, decibels, named] {
+        refused(spec, "reads in whole units has no");
+    }
+}

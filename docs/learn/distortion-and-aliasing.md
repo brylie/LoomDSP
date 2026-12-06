@@ -1,11 +1,11 @@
 # Distortion and aliasing
 
-Why bending a wave through a curve adds harmonics, why the shape of the curve decides which ones, why digital distortion can sound harsh where an analog circuit does not, and what LoomDSP does about it. For players who turn up a drive knob and want to know what they hear, and for module authors who build a curve.
+Why bending a wave through a curve adds harmonics, why the shape of the curve decides which ones, why digital distortion can sound harsh where an analog circuit does not, and what LoomDSP does about it. Then the other way to make grit: fewer bits and a lower sample rate, where the folding is the point. For players who turn up a drive knob and want to know what they hear, and for module authors who build a curve.
 
 - **Kind:** explainer.
-- **Used by:** [Shapers and Drive specification](../design/shapers.md), the example patches `examples/patches/saturated-bass.ron` and `examples/patches/harmonic-bell.ron`.
+- **Used by:** [Shapers and Drive specification](../design/shapers.md), the example patches `examples/patches/saturated-bass.ron`, `examples/patches/harmonic-bell.ron`, and `examples/patches/crushed-drums.ron`.
 - **Related:** [Why feedback FM turns to noise](feedback-fm.md) (another way harmonics fold back), [Reading a spectrum](reading-a-spectrum.md), [How a dynamics processor hears a level](dynamics-detection.md#comparing-fairly) (comparing levels fairly).
-- **Code:** `loom_dsp::shaper` (the curves, their antiderivatives, and the method), `loom.distort.shaper`.
+- **Code:** `loom_dsp::shaper` (the curves, their antiderivatives, and the method), `loom.distort.shaper`; `loom_dsp::reduce` (the hold, the rounding, and the dither), `loom.distort.reducer`.
 
 ## 1. A bent wave gains harmonics
 
@@ -87,12 +87,26 @@ A curve that flattens near ±1 lets a quiet signal through at its own level but 
 
 The Shaper's Match is a fixed gain for each curve and drive, computed once so that a sine at -6 dBFS keeps its level. A fixed gain is right at one level only: a full-scale oscillator comes out 5 to 6 dB quieter, and a quiet tail louder. A gain measured from the signal would follow the level, but it would swell and fall behind the playing, and two copies of a stereo pair would each measure their own. The [help page](../modules/loom.distort.shaper.md) gives the table.
 
+## 8. Fewer bits and a lower rate, on purpose
+
+The Bit Reducer makes the faults of an early digital sampler on purpose. It does two things, in the order a converter does them: it takes a sample, then rounds it.
+
+**A lower rate folds on purpose.** At a rate of 8 kHz the Bit Reducer takes one sample every 6 frames at 48 kHz and holds it until the next. That is sampling at 8 kHz with no low-pass before it, so everything above 4 kHz folds back, as in [section 3](#3-harmonics-above-half-the-sample-rate-fold-back), around each multiple of 8 kHz. A 3 kHz sine comes out with images at 5, 11, 13, 19, and 21 kHz, which grow quieter as they go up. None is a harmonic of 3 kHz, and when the note rises, the 5 kHz image falls. That clangy, out-of-tune ring is the sound people want from it, so the Bit Reducer uses no anti-aliasing at all.
+
+- **Smooth** puts a low-pass at 0.45 times the rate after the hold, as the output filter of an early sampler did. It takes away most of the images above half the rate, and the steps of the hold with them, so the sound is duller. The images that already folded below half the rate stay: no filter after the fold can tell them from the note.
+- **Jitter** moves each moment of taking at random, up to half a hold either way. The images then smear into a noisy band instead of standing as tones.
+
+**Fewer bits round the signal to steps.** At `b` bits the step is `2^(1 - b)`, and the error of each rounding is up to half a step. On a loud, busy signal that error sounds like noise, and each bit is worth about 6 dB of it. On a quiet or simple one the error follows the signal, so it is distortion, not noise: a fading tail turns to buzz, and then to silence, as it falls below half a step. At 1 bit, anything quieter than half scale is silent.
+
+**Dither** adds a little noise before rounding: triangular noise, the sum of two random values, each up to half a step. The error then no longer follows the signal. You hear a steady hiss instead of a buzz, and a fading tail sinks into the hiss instead of being cut off. The price is that silence comes out as hiss at the step size. The Bit Reducer draws the noise once per taken sample, so a hold stays flat.
+
 ## What to do about it
 
 - **Harsh on high notes?** Lower Drive, or put a low-pass filter before the shaper, so fewer high harmonics are made.
 - **Want warmth, not fuzz?** Saturate or Soft clip, a little drive, and a little Bias for even harmonics.
 - **Want one clean harmonic?** Harmonic, a full-scale sine, Drive at 0 dB.
 - **Shaping an LFO or an envelope?** Use Remap or Math, not a shaper.
+- **Want lo-fi drums?** A Bit Reducer at 6 to 8 bits and 8 to 12 kHz. Turn Smooth on for an older, duller sampler, and Dither on when quiet tails buzz.
 
 ## Further reading
 

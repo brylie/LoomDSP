@@ -345,3 +345,23 @@ fn a_drive_in_db_types_and_reads_back_in_db() {
     assert!((back - 0.3).abs() <= 1.0 / 36.0, "{back}");
     assert_eq!(spec.parse_value_text(&format(spec, 0.25)).unwrap(), 0.25);
 }
+
+/// The Bit Reducer's Bits read in whole bits on the knob, "1 bit" at 1, and
+/// the value field holds tenths that read back to the value (shapers.md,
+/// Bit Reducer).
+#[test]
+fn bits_read_whole_and_type_in_tenths() {
+    let spec = &loom_modules::distort::reducer::REDUCER.params[0];
+    assert_eq!(spec.name, "bits");
+    assert_eq!(format(spec, 8.0), "8 bits");
+    assert_eq!(format(spec, 7.6), "8 bits");
+    assert_eq!(format(spec, 1.0), "1 bit");
+    assert_eq!(format_exact(spec, 7.6), "7.6 bits");
+    assert_eq!(format_exact(spec, 8.0), "8 bits");
+    assert_eq!(format_exact(spec, 1.0), "1 bit");
+    assert_eq!(format_exact(spec, 1.04), "1 bit");
+    for value in [1.0, 3.7, 7.6, 12.3, 24.0] {
+        let back = spec.parse_value_text(&format_exact(spec, value)).unwrap();
+        assert!((back - value).abs() < 1e-5, "{value} read back as {back}");
+    }
+}
