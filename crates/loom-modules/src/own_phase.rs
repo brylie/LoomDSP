@@ -86,7 +86,7 @@ pub(crate) const PM_PORT: PortSpec = PortSpec {
     name: "pm",
     label: "Phase mod",
     signal: SignalType::Modulation,
-    description: "Moves where the wave is read, in cycles: 1 is one whole cycle. Adds to the own phase or to a phase cable. The pitch does not change.",
+    description: "Adds to where the wave is read, in cycles: 1 is one whole cycle. Patch a modulator here for FM tones. The pitch does not change, unlike Pitch.",
     default: PortDefault::Value(0.0),
     range: loom_core::PortRange::Signal,
     channels: Channels::Downmix,
@@ -243,12 +243,11 @@ impl PhaseIn<'_> {
         };
         if !self.still {
             shift(phase, 0.0, self.pm[i])
-        } else if self.own {
-            // The own phase is already in its cycle, so `shift` with
-            // nothing to add would give it back bit for bit.
-            phase
         } else if phase.is_finite() {
-            // What `shift` gives a cable with nothing to add.
+            // What `shift` gives with nothing to add, bit for bit. The own
+            // phase is wrapped too: `Phasor` rounds its f64 phase to f32,
+            // so a phase just under 1 can read 1.0, which `shift` gives as
+            // 0. A reader that does not wrap first must see the same.
             wrap(phase)
         } else {
             0.0

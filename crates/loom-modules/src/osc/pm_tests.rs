@@ -394,10 +394,13 @@ fn values_that_are_not_finite() {
 }
 
 /// A call whose `pm` is 0 everywhere skips the sum, and plays the same, bit
-/// for bit, as the sum would: the frames before a single nonzero `pm` at
-/// the end of the call match a call with no `pm` at all, on the own phase
-/// and on a cable that holds values outside the cycle, -0.0, 1e30, and
-/// values that are not finite.
+/// for bit, as the sum would. A call of zeros and -0.0 is compared with one
+/// whose single nonzero `pm` at the end makes it take the sum: every frame
+/// before that one matches. A second call has its nonzero `pm` at frame 0
+/// instead, and every frame from 2 on matches it, the last included (frame
+/// 1 reads its edge step from frame 0's moved phase). This holds on the
+/// own phase and on a cable that holds values outside the cycle, -0.0,
+/// 1e30, and values that are not finite.
 #[test]
 fn skipping_a_zero_pm_changes_no_bit() {
     let pitch = gliding_pitch();
@@ -417,21 +420,52 @@ fn skipping_a_zero_pm_changes_no_bit() {
     {
         cable[100 + i * 7] = bad;
     }
-    let mut last = vec![0.0; FRAMES];
-    last[FRAMES - 1] = 0.125;
+    let zeros: Vec<f32> = (0..FRAMES).map(|i| if i % 3 == 0 { -0.0 } else { 0.0 }).collect();
+    let mut at_the_end = zeros.clone();
+    at_the_end[FRAMES - 1] = 0.125;
+    let mut at_the_start = zeros.clone();
+    at_the_start[0] = 0.125;
     for descriptor in OSCILLATORS {
         for phase in [None, Some(cable.as_slice())] {
-            let skipped = render(descriptor, &pitch, phase, Some(&vec![0.0; FRAMES]));
-            let summed = render(descriptor, &pitch, phase, Some(&last));
-            assert_bits(
-                &format!(
-                    "{} on {}",
-                    descriptor.id,
-                    if phase.is_some() { "a cable" } else { "its own phase" }
-                ),
-                &skipped[..FRAMES - 1],
-                &summed[..FRAMES - 1],
+            let name = format!(
+                "{} on {}",
+                descriptor.id,
+                if phase.is_some() { "a cable" } else { "its own phase" }
             );
+            let skipped = render(descriptor, &pitch, phase, Some(&zeros));
+            let summed = render(descriptor, &pitch, phase, Some(&at_the_end));
+            assert_bits(&name, &skipped[..FRAMES - 1], &summed[..FRAMES - 1]);
+            let summed = render(descriptor, &pitch, phase, Some(&at_the_start));
+            assert_bits(&name, &skipped[2..], &summed[2..]);
         }
+    }
+}
+
+/// The skip at every block size: `pm` moves for the first 300 frames, then
+/// alternates 0 and -0.0. At block size 1 every later frame skips the sum;
+/// at 512 the first block takes it. The renders at 1, 77, and 512 must be
+/// the same, bit for bit, on the own phase and on a phase cable that runs
+/// outside the cycle.
+#[test]
+fn the_skip_is_the_same_at_every_block_size() {
+    use loom_test::{Harness, Signal};
+    let pm = || {
+        Signal::from_fn(|frame| match frame {
+            0..300 => 0.3 * (frame as f32 * 0.05).sin(),
+            _ if frame % 2 == 0 => 0.0,
+            _ => -0.0,
+        })
+    };
+    for descriptor in OSCILLATORS {
+        Harness::new(descriptor)
+            .frames(2_000)
+            .input("pitch", Signal::constant(0.05))
+            .input("pm", pm())
+            .check_block_sizes();
+        Harness::new(descriptor)
+            .frames(2_000)
+            .input("phase", Signal::from_fn(|frame| 2.5 - frame as f32 * 0.0137))
+            .input("pm", pm())
+            .check_block_sizes();
     }
 }

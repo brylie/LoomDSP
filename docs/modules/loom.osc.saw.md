@@ -18,7 +18,7 @@ A sawtooth wave at the pitch, with every harmonic and smoothed edges for clean h
 |---|---|---|---|
 | **Pitch** (`pitch`) | pitch | 0 | Sets the frequency. 0 is middle C, and +0.1 is one octave up. Ignored while a phase cable is connected. |
 | **Phase** (`phase`) | phase | own phase | Position in the wave, from 0 to 1. With no cable, the oscillator runs its own phase at the pitch. A cable replaces it. |
-| **Phase mod** (`pm`) | modulation | 0 | Moves where the wave is read, in cycles: 1 is one whole cycle. Adds to the own phase or to a phase cable. The pitch does not change. |
+| **Phase mod** (`pm`) | modulation | 0 | Adds to where the wave is read, in cycles: 1 is one whole cycle. Patch a modulator here for FM tones. The pitch does not change, unlike Pitch. |
 
 ## Outputs
 
@@ -46,7 +46,7 @@ A sawtooth wave at the pitch, with every harmonic and smoothed edges for clean h
 
 Use Saw for bright sounds with every harmonic, which a filter can then shape: basses, leads, and brass-like tones.
 
-Patch a pitch into it and it plays, at middle C with nothing connected. Tune and Octave shift the pitch. A cable into Phase replaces its own phase, and then the wave follows the cable: share one Phase between several oscillators to keep them in step, or bend the phase first for a new wave. Its sharp edges are smoothed, so high notes do not gain harsh extra tones.
+Patch a pitch into it and it plays, at middle C with nothing connected. Tune and Octave shift the pitch. A cable into Phase replaces its own phase, and then the wave follows the cable: share one Phase between several oscillators to keep them in step, or bend the phase first for a new wave. Its sharp edges are smoothed, so high notes do not gain harsh extra tones. To brighten the tone with a modulator, patch it into Phase mod: it moves where the wave is read, and the pitch stays.
 
 ## Example patch
 
@@ -70,4 +70,6 @@ Patch(
 
 - [Oscillators](../design/oscillators.md)
 - [Phase and cycles](../learn/phase-and-cycles.md)
+- [Phase modulation and FM](../learn/phase-modulation.md)
+- [The Phase Mod example patch](../../examples/patches/phase-mod.ron)
 - [Subtractive patch](../../examples/patches/subtractive.ron)
