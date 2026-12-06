@@ -117,7 +117,8 @@ fn spans(gate: &[f32]) -> Vec<(usize, usize)> {
 /// Three steps that follow each other in a loop: each step's gate starts a Gate
 /// Shaper, whose end moves the Counter that Step Select follows. The feedback
 /// takes one sample, so a step lasts its gate and one sample more (#175, #49,
-/// #521).
+/// #521). The Transport's start is the Counter's first clock, which plays
+/// step 1.
 #[test]
 fn steps_follow_each_other_in_a_loop() {
     const FRAMES: usize = 2_500;
@@ -131,6 +132,13 @@ fn steps_follow_each_other_in_a_loop() {
             c.connect_named(counter, "phase", select, "phase").unwrap();
             c.connect_named(any, "out", delay, "in").unwrap();
             c.connect_named(delay, "out", counter, "trigger").unwrap();
+            // The first clock is the start, so step 1 plays first, and its
+            // end moves to step 2 (after a reset, the first clock plays the
+            // first step).
+            let transport = add(c, "loom.clock.transport", &[]);
+            let start = add(c, "loom.gate.shaper", &[]);
+            c.connect_named(transport, "playing", start, "gate").unwrap();
+            c.connect_named(start, "start", any, "in4").unwrap();
             for (step, length) in LENGTHS.into_iter().enumerate() {
                 let shaper = add(c, "loom.gate.shaper", &[("length", length as f32 / 48_000.0)]);
                 c.connect_named(select, ["gate1", "gate2", "gate3"][step], shaper, "gate")
@@ -169,19 +177,29 @@ fn part(c: &mut Controller, bar: ModuleId) -> Part {
         c.connect_named(end, "out", ends, input).unwrap();
     }
     let delay = add(c, "loom.time.delay1", &[]);
-    let each = add(c, "loom.logic.divide", &[("n", 2.0)]);
+    // N 2 and Offset 1: each Divide fires after two triggers, on the second.
+    let each = add(c, "loom.logic.divide", &[("n", 2.0), ("offset", 1.0)]);
     let counter = add(c, "loom.logic.counter", &[("steps", 2.0)]);
-    let rounds = add(c, "loom.logic.divide", &[("n", 2.0)]);
+    let rounds = add(c, "loom.logic.divide", &[("n", 2.0), ("offset", 1.0)]);
+    let step = add(c, "loom.logic.logic", &[("op", 1.0)]);
     c.connect_named(ends, "out", delay, "in").unwrap();
     c.connect_named(delay, "out", each, "trigger").unwrap();
-    c.connect_named(each, "trigger", counter, "trigger").unwrap();
+    c.connect_named(each, "trigger", step, "in1").unwrap();
+    c.connect_named(step, "out", counter, "trigger").unwrap();
     c.connect_named(counter, "phase", select, "phase").unwrap();
     c.connect_named(counter, "wrap", rounds, "trigger").unwrap();
     // The part starts from its first loop each time (arrangement.md, rule 6).
+    // The restart is also the Counter's first clock: the reset comes first on
+    // that frame, so the clock plays loop 1. The restart is a gate, so a Gate
+    // Shaper's Start makes the clock a trigger, and the Divide's triggers
+    // still reach the Counter while the part plays.
     let restart = add(c, "loom.time.delay1", &[]);
     for module in [each, counter, rounds] {
         c.connect_named(restart, "out", module, "reset").unwrap();
     }
+    let start = add(c, "loom.gate.shaper", &[]);
+    c.connect_named(restart, "out", start, "gate").unwrap();
+    c.connect_named(start, "start", step, "in2").unwrap();
     Part {
         select,
         rounds,
@@ -210,6 +228,12 @@ fn two_parts_take_turns() {
             let parts = add(c, "loom.logic.step-select", &[("steps", 2.0)]);
             let done = add(c, "loom.logic.logic", &[("op", 1.0)]);
             c.connect_named(done, "out", song, "trigger").unwrap();
+            // The song's first clock is its start: the Transport's Playing,
+            // made a trigger by a Gate Shaper's Start, plays part A.
+            let transport = add(c, "loom.clock.transport", &[]);
+            let start = add(c, "loom.gate.shaper", &[]);
+            c.connect_named(transport, "playing", start, "gate").unwrap();
+            c.connect_named(start, "start", done, "in3").unwrap();
             c.connect_named(song, "phase", parts, "phase").unwrap();
             let mut outputs = Vec::new();
             for (gate, input) in [("gate1", "in1"), ("gate2", "in2")] {

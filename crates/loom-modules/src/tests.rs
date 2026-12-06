@@ -141,7 +141,6 @@ fn panels_follow_the_spec() {
                 ("loom.eq.eq", "high_slope"),
                 ("loom.display.xy", "range"),
                 ("loom.display.xy", "rotate"),
-                ("loom.logic.counter", "first"),
                 ("loom.gate.shaper", "length_mode"),
                 ("loom.gate.shaper", "delay_mode"),
                 ("loom.gate.shaper", "retrigger"),
