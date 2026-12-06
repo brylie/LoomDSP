@@ -279,17 +279,19 @@ fn which_rings_the_transport_drives() {
 /// phase and the ring's own phase, read every 33 ms, the ring's cycle
 /// `cycle` beats long, at `bpm` in `signature`; the transport stopped when
 /// `running` is false. The beat's length reaches the steps as the app
-/// gives it, from [`beat_duration`]. Between readings come refreshes with
-/// no new reading, as lights and meters cause, one at each 250 ms boundary.
-/// Gives the times, in ms, at which the shown phase changed.
+/// gives it, from [`beat_duration`], while the readings' own beat comes
+/// from the tempo and the bottom number here, so a wrong length in the app
+/// shows. Between readings come refreshes with no new reading, as lights
+/// and meters cause, one at each 250 ms boundary. Gives the times, in ms,
+/// at which the shown phase changed.
 fn steps(bpm: f32, signature: (u32, u32), cycle: f32, driven: bool, running: bool) -> Vec<u64> {
     let mut rings = RingSteps::default();
+    // A quarter note lasts 60 000 / bpm ms; the beat is 4 / bottom of it.
+    let beat_ms = 60_000.0 / bpm * 4.0 / signature.1 as f32;
     let signature = loom_core::TimeSignature::new(signature.0, signature.1);
-    let beat = beat_duration(f64::from(bpm), signature).unwrap();
-    rings.set_beat_length(Some(beat));
+    rings.set_beat_length(beat_duration(f64::from(bpm), signature));
     let mut gate = crate::motion::Gate::default();
     let start = Instant::now();
-    let beat_ms = beat.as_secs_f32() * 1000.0;
     let mut shown = None;
     let mut changes = Vec::new();
     for n in 0..(4_000 / 33) {
@@ -324,9 +326,23 @@ fn steps(bpm: f32, signature: (u32, u32), cycle: f32, driven: bool, running: boo
     changes
 }
 
+/// A beat lasts a quarter note times 4 over the bottom number: an eighth
+/// in 6/8, a sixteenth in 4/16.
+#[test]
+fn a_beat_follows_the_bottom_number() {
+    let at = |bpm: f64, top: u32, bottom: u32| {
+        beat_duration(bpm, loom_core::TimeSignature::new(top, bottom)).map(|beat| beat.as_millis())
+    };
+    assert_eq!(at(120.0, 4, 4), Some(500));
+    assert_eq!(at(120.0, 6, 8), Some(250));
+    assert_eq!(at(300.0, 4, 16), Some(50));
+    assert_eq!(at(0.0, 4, 4), None, "a tempo of 0 gives no length");
+}
+
 /// With reduced motion, a ring the transport drives moves only on the
 /// first reading after each beat starts, while the transport runs and a
-/// beat lasts at least the 250 ms step (60 BPM in 4/4); with faster beats
+/// beat lasts at least the 250 ms step (60 BPM in 4/4, or in 6/8, where a
+/// beat is an eighth note); with faster beats
 /// (300 BPM in 4/4, a beat each 200 ms, or in 4/16, each 50 ms) it steps
 /// every 250 ms and never freezes. A ring whose cycle is one beat or
 /// shorter, a ring the transport does not drive, and every ring while the
@@ -353,6 +369,16 @@ fn with_reduced_motion_a_driven_ring_steps_once_per_beat() {
     assert!(faster.len() >= 14, "it never freezes: {faster:?}");
     for pair in faster.windows(2).skip(1) {
         assert!((231..=264).contains(&(pair[1] - pair[0])), "{faster:?}");
+    }
+    // 60 BPM in 6/8: the beat is an eighth note, 500 ms. A cycle of two
+    // beats steps once a beat, 500 ms apart.
+    let eighths = steps(60.0, (6, 8), 2.0, true, true);
+    assert!(eighths.len() >= 6, "{eighths:?}");
+    for pair in eighths.windows(2).skip(1) {
+        assert!(
+            (462..=538).contains(&(pair[1] - pair[0])),
+            "an eighth apart: {eighths:?}"
+        );
     }
     // A cycle of one beat steps every 250 ms instead.
     let short = steps(60.0, (4, 4), 1.0, true, true);
