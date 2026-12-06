@@ -299,9 +299,9 @@ impl Module for Reducer {
         let ([input], [out]) = io.split::<1, 1>();
         for i in 0..input.len() {
             let dry = loom_dsp::guard(input[i]);
-            // Every value is guarded before it reaches the state: a NaN on
-            // `rate` would make the phase NaN, and no sample would be taken
-            // again (rule 3).
+            // Every value is guarded before it reaches the state, so a value
+            // that is not a number plays as 0, held to the range: a NaN on
+            // `bits` would be held, and kept in Smooth's filter (rule 3).
             let bits = loom_dsp::guard(bits_p.at_or(i, self.bits.tick())).clamp(1.0, 24.0);
             // An assigned rate goes through pitch as the knob's does, so a
             // settled knob and a depth 0 assignment play the same bits.

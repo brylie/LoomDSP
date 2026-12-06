@@ -5091,6 +5091,22 @@ fn a_reverb_tile_says_its_spoken_line_after_its_neighbours() {
     );
 }
 
+/// The Bit Reducer's tile, whose face is not built yet, says its spoken
+/// line after its neighbours, with the Output at -3 dB left out as the
+/// spec's line leaves it (shapers.md, rule 26).
+#[test]
+fn a_bit_reducer_tile_says_its_spoken_line_after_its_neighbours() {
+    let mut ui = crate::ui_test::Ui::open("crushed-drums.ron");
+    let tree_update = ui.a11y_update();
+    let reducer = ui.node_of(&tile_id(18));
+    let words = node(&tree_update, reducer).description().unwrap().to_string();
+    let spoken = "Bit Reducer. 6 bits at 8 kHz, jitter 0%, mix 100%.";
+    assert!(words.ends_with(spoken), "{words}");
+    let line = words.find(spoken).expect("the spoken line is in the description");
+    assert!(line > 0, "the neighbours come first: {words}");
+    assert!(words[..line].contains("Mixer"), "{words}");
+}
+
 /// Sends the lights on screen as the light thread reads them now, draws,
 /// and waits out the 250 ms a live value waits for its build: the display
 /// values reach the panel values only this way.

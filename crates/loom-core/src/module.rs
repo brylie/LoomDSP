@@ -1093,6 +1093,45 @@ pub mod testing {
             .with_data(ctx.data);
         module.process(ctx, &mut io);
     }
+
+    /// Like [`run`], with parameter assignments: each entry is a parameter
+    /// index and its per-frame values, as the engine passes a modulated
+    /// parameter, so a test can feed a value no knob gives, such as NaN.
+    ///
+    /// Every input, output, and assigned slice must have the same length.
+    pub fn run_assigned(
+        module: &mut dyn Module,
+        sample_rate: f32,
+        inputs: &[&[f32]],
+        connected: &[bool],
+        outputs: &mut [&mut [f32]],
+        assigned: &[(usize, &[f32])],
+    ) {
+        let frames = outputs.first().map_or(0, |o| o.len());
+        assert!(inputs.iter().all(|i| i.len() == frames));
+        assert!(assigned.iter().all(|(_, values)| values.len() == frames));
+        let ctx = ProcessContext::new(sample_rate, frames, &[]);
+        let input_ptrs: Vec<*const f32> = inputs.iter().map(|i| i.as_ptr()).collect();
+        let output_ptrs: Vec<*mut f32> = outputs.iter_mut().map(|o| o.as_mut_ptr()).collect();
+        let param_ptrs: Vec<(u16, *const f32)> = assigned
+            .iter()
+            .map(|(index, values)| {
+                (
+                    u16::try_from(*index).expect("parameter index fits in u16"),
+                    values.as_ptr(),
+                )
+            })
+            .collect();
+        let mask = connected
+            .iter()
+            .enumerate()
+            .fold(0u64, |mask, (i, &c)| if c { mask | (1 << i) } else { mask });
+        // SAFETY: the pointers come from distinct slices of length `frames`
+        // that outlive this call; `&mut [&mut [f32]]` guarantees outputs are
+        // unique and cannot alias the shared input or parameter slices.
+        let mut io = unsafe { PortIo::new(&input_ptrs, &output_ptrs, &param_ptrs, &[], &[], mask, 0, frames) };
+        module.process(&ctx, &mut io);
+    }
 }
 
 #[cfg(test)]

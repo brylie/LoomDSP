@@ -74,14 +74,14 @@ Bits round to the nearest step and do not clip, so silence stays silent and a qu
 
 ## Example patch
 
-A short drum loop of a sine kick and noise snare and hat, through the Bit Reducer at 6 bits and 8 kHz. Turn Rate down and listen to the hat ring. The example patch [Crushed Drums](../../examples/patches/crushed-drums.ron) is the same loop with three drums.
+A noise hat on the offbeat eighths, through the Bit Reducer at 6 bits and 8 kHz. Turn Rate down and listen to the hat ring. The example patch [Crushed Drums](../../examples/patches/crushed-drums.ron) adds a kick and a snare.
 
 ```ron
 Patch(
     version: 1,
     metadata: Metadata(name: "Crushed Hat"),
     modules: [
-        PatchModule(id: 1, kind: "loom.gate.euclid@1", params: {"hits": 8.0, "rotation": 2.0}),
+        PatchModule(id: 1, kind: "loom.gate.euclid@1", params: {"hits": 4.0, "rotation": 2.0}),
         PatchModule(id: 2, kind: "loom.env.envelope@1", params: {"mode": 1.0, "attack": 0.0005, "decay": 0.05}),
         PatchModule(id: 3, kind: "loom.osc.noise@1"),
         PatchModule(id: 4, kind: "loom.level.amp@1", params: {"gain": 0.5}),

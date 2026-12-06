@@ -1,7 +1,7 @@
 use super::*;
 use core::f64::consts::TAU;
 use loom_core::TransportInfo;
-use loom_core::testing::run_with_transport_and_channel;
+use loom_core::testing::{run_assigned, run_with_transport_and_channel};
 
 const RATE: f32 = 48_000.0;
 
@@ -497,4 +497,53 @@ fn a_copy_runs_on_with_its_own_streams() {
     let mut left = reducer(&settings);
     let whole = process(&mut left, &input, 77);
     assert_eq!(copied(77, 0), whole[999..], "on the same side it runs on unchanged");
+}
+
+/// An assigned value that is not a number, or is infinite, on any of the
+/// five continuous controls, for one frame, plays as 0 there, then held to
+/// the range: the whole run is bit-identical to one with 0 on that frame.
+/// The frame is a take, so Bits and Rate act on it, and Smooth is on, so a
+/// bad value would stay in the filter (rule 3).
+#[test]
+fn a_bad_assigned_value_plays_as_0() {
+    let frames = 960;
+    let input = sine(440.0, 0.8, 0.02);
+    let settings = [(Reducer::BITS, 24.0), (Reducer::RATE, 1_000.0), (Reducer::SMOOTH, 1.0)];
+    let at = 96; // The third take at 1 kHz.
+    for index in [
+        Reducer::BITS,
+        Reducer::RATE,
+        Reducer::JITTER,
+        Reducer::MIX,
+        Reducer::OUTPUT,
+    ] {
+        let base = match index {
+            Reducer::BITS => 24.0,
+            Reducer::RATE => 1_000.0,
+            Reducer::JITTER => 50.0,
+            _ => REDUCER.params[index].default,
+        };
+        let run = |value: f32| {
+            let mut values = vec![base; frames];
+            values[at] = value;
+            let mut out = vec![0.0; frames];
+            let mut module = reducer(&settings);
+            run_assigned(
+                &mut module,
+                RATE,
+                &[&input],
+                &[true],
+                &mut [&mut out],
+                &[(index, &values)],
+            );
+            out
+        };
+        let want = run(0.0);
+        for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            let got = run(bad);
+            let name = REDUCER.params[index].name;
+            assert!(got.iter().all(|y| y.is_finite()), "{bad} on {name}");
+            assert_eq!(got, want, "{bad} on {name}");
+        }
+    }
 }
