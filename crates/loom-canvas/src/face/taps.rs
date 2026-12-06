@@ -35,6 +35,10 @@ pub struct EchoPicture {
     pub decades: Vec<Decade>,
     /// The echoes, in time order.
     pub stems: Vec<EchoStem>,
+    /// The beat ticks' places along the axis, from the shortest note: each
+    /// power of two of the beat from 1/16 to a whole note, and 1 bar, at
+    /// the tempo, inside the axis. Empty on a face with no tempo.
+    pub beats: Vec<f32>,
     /// The handle drawn as the hollow mark, by its place in the face's
     /// handles: a ring with an empty centre and a dashed guide down to the
     /// axis.
@@ -123,6 +127,20 @@ pub fn handle_centre(layout: &FaceLayout, place: HandlePlace) -> Point {
     )
 }
 
+/// The x of each beat tick drawn: each at least `beat_gap` from the one
+/// drawn before it, so the long notes near the axis end do not crowd
+/// (module-faces.md, The taps face, Beat ticks).
+pub fn beat_ticks(layout: &FaceLayout, beats: &[f32]) -> Vec<f32> {
+    let mut drawn: Vec<f32> = Vec::new();
+    for &at in beats {
+        let x = layout.at(at, 0.0).x;
+        if drawn.last().is_none_or(|last| x - last >= TAPS.beat_gap) {
+            drawn.push(x);
+        }
+    }
+    drawn
+}
+
 /// A rectangle from `x - width / 2` to `x + width / 2`, `from` down to `to`.
 fn upright(x: f32, from: f32, to: f32, width: f32, colour: Color) -> Shape {
     let (top, bottom) = (from.min(to), from.max(to));
@@ -190,6 +208,17 @@ pub(crate) fn build(
             x,
             axis,
             axis + LINE.tick,
+            LINE.tick_width,
+            style.surfaces.text_dim,
+        ));
+    }
+    // The beat ticks stand up from the axis, where the decade ticks hang
+    // below it, so the two differ by their side, not their colour.
+    for x in beat_ticks(layout, &picture.beats).into_iter().filter(|_| full) {
+        shapes.push(upright(
+            x,
+            axis - LINE.tick,
+            axis,
             LINE.tick_width,
             style.surfaces.text_dim,
         ));

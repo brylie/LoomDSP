@@ -212,6 +212,30 @@ fn drawn(face: &FaceSpec, params: &[f32], sample_rate: f32, patched: &dyn Fn(&st
     if chosen.is_empty() { vec![0] } else { chosen }
 }
 
+/// A face's [`value_key`], with the tempo and the quarter notes in a bar for
+/// a taps face with beat ticks, the Delay's, whose time and ticks follow
+/// them (module-faces.md, The taps face, Drawing). Other faces have no
+/// tempo, so a tempo change leaves their key.
+pub(crate) fn face_key(
+    d: &ModuleDescriptor,
+    face: &FaceSpec,
+    node: &Node,
+    sample_rate: f32,
+    tempo: loom_core::Tempo,
+    patched: &dyn Fn(&str) -> bool,
+) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let key = value_key(d, node, sample_rate, patched);
+    if !matches!(face.draws, FaceDraw::Taps { beats: true, .. }) {
+        return key;
+    }
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    key.hash(&mut hasher);
+    tempo.bpm.to_bits().hash(&mut hasher);
+    tempo.quarters_per_bar.to_bits().hash(&mut hasher);
+    hasher.finish()
+}
+
 /// The key a face's picture is cached on: its module's parameters, which
 /// of its outputs are patched, and the sample rate. Equal keys give equal
 /// pictures, so the curves are sampled again only when one changes.
@@ -258,7 +282,7 @@ pub(crate) fn value(
                 node,
                 sample_rate,
                 tempo,
-                value_key(d, node, sample_rate, patched),
+                face_key(d, face, node, sample_rate, tempo, patched),
             );
         }
         FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {}
@@ -771,6 +795,55 @@ pub(crate) struct FaceReadings {
     /// While motion is reduced, what each phase ring shows, held between
     /// its steps, by (module, widget).
     pub(crate) held_rings: std::collections::BTreeMap<(u32, usize), phase_ring::RingInputs>,
+    /// The tempo the taps faces draw at, as [`FaceTempo`] steps it; `None`
+    /// reads it now.
+    pub(crate) tempo: Option<loom_core::Tempo>,
+}
+
+/// The tempo the taps faces draw at. An edit of the Transport's tempo or
+/// time signature shows at once; a live change, an assignment's ramp or the
+/// MIDI clock's, moves it at most every 100 ms, or every 250 ms with motion
+/// reduced, so a ramp does not rebuild the still picture on every change
+/// (module-faces.md, The taps face, Drawing and Reduced motion).
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct FaceTempo {
+    /// The tempo the faces draw at now.
+    now: Option<loom_core::Tempo>,
+    /// The settings' tempo at the last step, to tell an edit.
+    edited: Option<loom_core::Tempo>,
+    /// The boundaries a live change waits for.
+    gate: crate::motion::Gate,
+}
+
+impl FaceTempo {
+    /// The least time between two live moves, with full motion.
+    pub(crate) const EVERY: std::time::Duration = crate::lights::READOUT_INTERVAL;
+
+    /// Takes the settings' tempo `edited` and the tempo playing `live` at
+    /// `now`, and gives the tempo the faces draw at: `live` at once after an
+    /// edit, else `live` only at a boundary `every` apart.
+    pub(crate) fn step(
+        &mut self,
+        (edited, live): (loom_core::Tempo, loom_core::Tempo),
+        now: std::time::Instant,
+        every: std::time::Duration,
+    ) -> loom_core::Tempo {
+        if self.edited != Some(edited) || self.now.is_none() {
+            // An edit applies now, and the next live move waits a period.
+            self.edited = Some(edited);
+            self.now = Some(live);
+            self.gate = crate::motion::Gate::default();
+            self.gate.open(now, every);
+        } else if self.now != Some(live) && self.gate.open(now, every) {
+            self.now = Some(live);
+        }
+        self.now.unwrap_or(live)
+    }
+
+    /// The tempo the faces draw at, once a step has set it.
+    pub(crate) fn now(&self) -> Option<loom_core::Tempo> {
+        self.now
+    }
 }
 
 impl crate::App {
@@ -808,6 +881,7 @@ impl crate::App {
             bar,
             reads,
             held_rings: Default::default(),
+            tempo: None,
         }
     }
 

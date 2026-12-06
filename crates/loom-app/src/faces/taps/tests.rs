@@ -559,3 +559,157 @@ fn the_focus_moves_between_time_and_note_with_the_time_mode() {
     let _ = ui.redraw();
     assert_eq!(ui.a11y_tree().focused().name(), Some("Time handle"), "and back");
 }
+
+/// The Delay's beat ticks: the powers of two of the beat from 1/16 to a
+/// whole note, and 1 bar, each at its own place on the axis, a 4/4 bar on
+/// the whole note once; the Delay Line and the All-Pass have none
+/// (module-faces.md, The taps face, Beat ticks).
+#[test]
+fn the_delays_beat_ticks_fall_on_the_beat_and_a_bar() {
+    let beats_at = |module: &str, tempo: loom_core::Tempo| {
+        let (controller, id) = one(module);
+        let node = controller.graph().node(id).unwrap();
+        let (_, face) = node.descriptor.face().unwrap();
+        let value = crate::faces::value(node.descriptor, face, node, 48_000.0, tempo, &|_| false);
+        let loom_canvas::FacePicture::Taps(picture) = value.picture else {
+            panic!("a taps picture")
+        };
+        picture.beats
+    };
+    let places = |seconds: &[f32]| -> Vec<f32> { seconds.iter().map(|&s| log_position(s, [0.001, 8.0])).collect() };
+    // 120 BPM: 1/16 is 125 ms, a whole note and a 4/4 bar 2 s.
+    assert_eq!(beats_at("loom.fx.delay", TEMPO), places(&[0.125, 0.25, 0.5, 1.0, 2.0]));
+    let three = loom_core::Tempo {
+        bpm: 120.0,
+        quarters_per_bar: 3.0,
+    };
+    assert_eq!(
+        beats_at("loom.fx.delay", three),
+        places(&[0.125, 0.25, 0.5, 1.0, 1.5, 2.0]),
+        "a 3/4 bar has its own tick"
+    );
+    // At 20 BPM a whole note is 12 s, past the axis, so it has no tick.
+    let slow = loom_core::Tempo {
+        bpm: 20.0,
+        quarters_per_bar: 4.0,
+    };
+    assert_eq!(beats_at("loom.fx.delay", slow), places(&[0.75, 1.5, 3.0, 6.0]));
+    for module in ["loom.time.delay", "loom.time.allpass"] {
+        assert!(beats_at(module, TEMPO).is_empty(), "{module} has no tempo");
+    }
+}
+
+/// The Delay's cache key holds the tempo and the quarter notes in a bar;
+/// the Delay Line's does not, since it has no tempo (module-faces.md, The
+/// taps face, Drawing).
+#[test]
+fn the_delays_key_holds_the_tempo_and_the_bar() {
+    let key = |module: &str, tempo: loom_core::Tempo| {
+        let (controller, id) = one(module);
+        let node = controller.graph().node(id).unwrap();
+        let (_, face) = node.descriptor.face().unwrap();
+        crate::faces::face_key(node.descriptor, face, node, 48_000.0, tempo, &|_| false)
+    };
+    let faster = loom_core::Tempo { bpm: 121.0, ..TEMPO };
+    let three = loom_core::Tempo {
+        quarters_per_bar: 3.0,
+        ..TEMPO
+    };
+    let delay = key("loom.fx.delay", TEMPO);
+    assert_ne!(delay, key("loom.fx.delay", faster));
+    assert_ne!(delay, key("loom.fx.delay", three));
+    assert_eq!(key("loom.time.delay", TEMPO), key("loom.time.delay", faster));
+}
+
+/// The Delay's face under a tempo ramp, an LFO at 8 Hz on the Transport's
+/// tempo, in Notes mode: each time its picture moves, in ms from the start,
+/// over two seconds of frames 33 ms apart, with lights on every frame.
+fn ramp_moves(reduced: bool) -> Vec<u64> {
+    use crate::Message;
+    use std::time::{Duration, Instant};
+    let mut app = crate::tests::app();
+    app.clock = crate::clock::Clock::stepped(Instant::now());
+    let c = &mut app.session.controller;
+    let transport = c.transport_module().expect("a new patch has its Transport");
+    let delay = c.add_module("loom.fx.delay").unwrap();
+    let lfo = c.add_module("loom.mod.lfo").unwrap();
+    c.set_param_named(lfo, "rate", 8.0).unwrap();
+    c.set_param_named(delay, "time_mode", 1.0).unwrap();
+    c.add_assignment_named(lfo, "out", transport, "tempo", 0.3).unwrap();
+    app.commit();
+    if reduced {
+        let _ = app.send(Message::Preferences(crate::settings::Message::ReducedMotion(
+            crate::preferences::ReducedMotion::On,
+        )));
+    }
+    let index = DELAY
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.face_spec().is_some())
+        .unwrap();
+    let picture = |app: &crate::App| {
+        let face = app.session.values.get(delay.0, index).and_then(|v| v.face.clone());
+        let face = face.expect("the Delay's face value");
+        let loom_canvas::FacePicture::Taps(picture) = face.picture else {
+            panic!("a taps picture")
+        };
+        picture
+    };
+    let mut moves = Vec::new();
+    let mut last = None;
+    for n in 0..60_u64 {
+        app.process(1_584);
+        let _ = app.send(Message::Lights(Vec::new().into()));
+        let now = picture(&app);
+        if last.as_ref().is_some_and(|last| *last != now) {
+            moves.push(n * 33);
+        }
+        last = Some(now);
+        app.clock.advance(Duration::from_millis(33));
+    }
+    moves
+}
+
+/// A tempo ramp at full motion moves the Delay's picture, its stem and its
+/// beat ticks, at most every 100 ms; with reduced motion on, only at 250 ms
+/// boundaries (module-faces.md, The taps face, Drawing; Reduced motion).
+#[test]
+fn a_tempo_ramp_moves_the_delays_picture_at_most_every_100_ms() {
+    let full = ramp_moves(false);
+    assert!(full.len() >= 4, "the ramp moves the picture: {full:?}");
+    assert!(
+        full.windows(2).all(|pair| pair[1] - pair[0] >= 99),
+        "at most every 100 ms: {full:?}"
+    );
+    // With reduced motion the picture moves on the first frame past each
+    // 250 ms boundary, so two moves are a quarter second apart, less at
+    // most one frame of 33 ms.
+    let reduced = ramp_moves(true);
+    assert!(reduced.len() >= 4, "the ramp still moves it: {reduced:?}");
+    assert!(reduced.len() <= 9, "at most four times a second: {reduced:?}");
+    assert!(
+        reduced.windows(2).all(|pair| pair[1] - pair[0] >= 250 - 33),
+        "at most every 250 ms: {reduced:?}"
+    );
+}
+
+/// An edit of the tempo moves the Delay's picture at once, with no wait
+/// for a boundary (module-faces.md, The taps face, Drawing).
+#[test]
+fn the_face_tempo_takes_an_edit_at_once_and_a_ramp_at_a_boundary() {
+    use std::time::{Duration, Instant};
+    let mut tempo = crate::faces::FaceTempo::default();
+    let start = Instant::now();
+    let every = crate::faces::FaceTempo::EVERY;
+    let at = |bpm: f64| loom_core::Tempo { bpm, ..TEMPO };
+    assert_eq!(tempo.step((at(120.0), at(120.0)), start, every), at(120.0));
+    // A live change 10 ms on waits for the next boundary.
+    let soon = start + Duration::from_millis(10);
+    assert_eq!(tempo.step((at(120.0), at(125.0)), soon, every), at(120.0));
+    let later = start + every;
+    assert_eq!(tempo.step((at(120.0), at(125.0)), later, every), at(125.0));
+    // An edit 10 ms after that applies at once.
+    let edit = later + Duration::from_millis(10);
+    assert_eq!(tempo.step((at(90.0), at(90.0)), edit, every), at(90.0));
+}

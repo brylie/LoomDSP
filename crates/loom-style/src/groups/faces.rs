@@ -232,6 +232,10 @@ crate::group! {
         /// Stems closer together than this merge into the falling line:
         /// layout, in world units.
         stem_gap: Size,
+        /// The least room between a beat tick and the one before it: a
+        /// closer one is not drawn, so the long notes near 8 s do not
+        /// crowd. Layout, in world units.
+        beat_gap: Size,
         /// A hollow stem's width, the All-Pass's negative echo: wide
         /// enough that its empty centre shows.
         hollow_width: Size,

@@ -420,3 +420,43 @@ fn the_hollow_mark_is_a_ring_over_a_guide_and_a_mark_past_the_end_points_out() {
         arm.fill() == value && left + width * 0.5 <= right
     }));
 }
+
+/// Beat ticks stand up from the axis, where the decade ticks hang below it,
+/// in the same dim token; a tick closer than `beat_gap` to the one drawn
+/// before it is left out, and at the Reduced step there are none
+/// (module-faces.md, The taps face, Beat ticks).
+#[test]
+fn beat_ticks_stand_above_the_axis_at_least_their_gap_apart() {
+    let layout = FaceLayout::new(delay_line_rect(), &view());
+    let axis = axis_y(&layout);
+    // Five places: the second 1 px after the first, so it is left out.
+    let first = 0.3;
+    let px = 1.0 / layout.plot.width;
+    let picture = EchoPicture {
+        beats: vec![first, first + px, first + 0.1, first + 0.2, first + 0.2 + 3.0 * px],
+        ..delay_line()
+    };
+    let drawn_x = beat_ticks(&layout, &picture.beats);
+    assert_eq!(drawn_x.len(), 3, "the ticks 1 px and 3 px after another are left out");
+    assert!(drawn_x.windows(2).all(|pair| pair[1] - pair[0] >= TAPS.beat_gap));
+    let (shapes, _, _) = drawn(&layout, &picture, &[], &[], true);
+    let dim = loom_ui::paint::packed(DARK.surfaces.text_dim);
+    let above: Vec<_> = shapes
+        .iter()
+        .filter(|s| s.fill() == dim)
+        .map(Shape::rect)
+        .filter(|[_, top, _, height]| (top + height - axis).abs() < 0.01)
+        .collect();
+    assert_eq!(above.len(), 3, "one tick above the axis for each beat drawn");
+    for ([left, _, width, _], x) in above.iter().zip(&drawn_x) {
+        assert!((left + width * 0.5 - x).abs() < 0.01);
+    }
+    let (reduced, _, _) = drawn(&layout, &picture, &[], &[], false);
+    assert_eq!(reduced.len(), 2, "the axis and the first stem, no beat ticks");
+    let (none, _, _) = drawn(&layout, &delay_line(), &[], &[], true);
+    assert_eq!(
+        shapes.len(),
+        none.len() + 3,
+        "a picture with no beats has no beat ticks"
+    );
+}

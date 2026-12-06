@@ -33,6 +33,7 @@ pub(crate) fn value(
         line,
         axis,
         choice_place,
+        beats,
         ..
     } = face.draws
     else {
@@ -51,6 +52,7 @@ pub(crate) fn value(
             })
             .collect(),
         stems: thinned(&picture, axis),
+        beats: if beats { beat_places(tempo, axis) } else { Vec::new() },
         hollow: picture.hollow,
         past: picture
             .handles
@@ -152,6 +154,22 @@ fn choice_places(
     let span = f64::from(high / low).ln();
     (0..spec.options.choices.len())
         .map(|index| ((place(params, tempo, index) / f64::from(low)).ln() / span) as f32)
+        .collect()
+}
+
+/// The beat ticks' places along the axis, shortest first: each power of two
+/// of the beat from 1/16 to a whole note, in quarter notes, and 1 bar, at
+/// the tempo; those inside the axis, a bar that is a whole note once
+/// (module-faces.md, The taps face, Beat ticks).
+fn beat_places(tempo: Tempo, axis: [f32; 2]) -> Vec<f32> {
+    let mut quarters = vec![0.25, 0.5, 1.0, 2.0, 4.0, tempo.quarters_per_bar];
+    quarters.sort_by(f64::total_cmp);
+    quarters.dedup();
+    quarters
+        .into_iter()
+        .map(|q| (q * 60.0 / tempo.bpm) as f32)
+        .filter(|&seconds| axis[0] <= seconds && seconds <= axis[1])
+        .map(|seconds| log_position(seconds, axis))
         .collect()
 }
 

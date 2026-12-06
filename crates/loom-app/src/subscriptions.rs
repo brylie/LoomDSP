@@ -271,7 +271,7 @@ impl App {
             &session.controller,
             &session.hierarchy,
             scope,
-            reduced.then_some(&session.face_ranges),
+            (reduced.then_some(&session.face_ranges), session.face_tempo.now()),
         );
     }
 

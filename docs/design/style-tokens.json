@@ -5850,6 +5850,16 @@
           }
         }
       },
+      "beat_gap": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The least room between a beat tick and the one before it: a closer one is not drawn, so the long notes near 8 s do not crowd. Layout, in world units.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
       "hollow_width": {
         "$type": "dimension",
         "$value": { "value": 6, "unit": "px" },

@@ -863,14 +863,13 @@ fn fill_face(
     controller: &Controller,
     hierarchy: &Hierarchy,
     (id, node, index, face): (ModuleId, &loom_core::Node, usize, &loom_core::FaceSpec),
-    reading: Option<f32>,
+    (reading, tempo): (Option<f32>, loom_core::Tempo),
     reduced: Option<&FaceRanges>,
 ) {
     let d = node.descriptor;
     let sample_rate = controller.config().sample_rate;
     let patched = |output: &str| crate::faces::is_patched(controller.graph(), id, d, output);
-    let key = crate::faces::value_key(d, node, sample_rate, &patched);
-    let tempo = tempo_now(controller);
+    let key = crate::faces::face_key(d, face, node, sample_rate, tempo, &patched);
     let face_value = match values.get(id.0, index).and_then(|v| v.face.as_ref()) {
         Some(kept) if kept.key == key => kept.clone(),
         _ => crate::faces::value(d, face, node, sample_rate, tempo, &patched),
@@ -1143,8 +1142,9 @@ pub fn update_face_bands(
     controller: &Controller,
     hierarchy: &Hierarchy,
     scope: LiveScope<'_>,
-    reduced: Option<&FaceRanges>,
+    (reduced, tempo): (Option<&FaceRanges>, Option<loom_core::Tempo>),
 ) {
+    let tempo = tempo.unwrap_or_else(|| tempo_now(controller));
     let faces: Vec<_> = modulated_faces(controller, hierarchy, scope).collect();
     for (id, index, _) in faces {
         let Some(node) = controller.graph().node(id) else {
@@ -1153,7 +1153,14 @@ pub fn update_face_bands(
         let Some(face) = node.descriptor.panel.widgets[index].face_spec() else {
             continue;
         };
-        fill_face(values, controller, hierarchy, (id, node, index, face), None, reduced);
+        fill_face(
+            values,
+            controller,
+            hierarchy,
+            (id, node, index, face),
+            (None, tempo),
+            reduced,
+        );
     }
 }
 
@@ -1213,7 +1220,9 @@ pub fn update_panel_values_dragging(
                     | loom_core::FaceDraw::Taps { .. } => {}
                 }
                 let reading = shown.get(&(id.0, index)).map(|(stored, _, _)| *stored);
-                fill_face(values, controller, hierarchy, (id, node, index, face), reading, reduced);
+                let tempo = readings.tempo.unwrap_or_else(|| tempo_now(controller));
+                let face = (id, node, index, face);
+                fill_face(values, controller, hierarchy, face, (reading, tempo), reduced);
                 continue;
             }
             let value = if let WidgetKind::Shape { sample, .. } = w.kind {
@@ -1462,15 +1471,35 @@ pub(crate) fn panel_text(
 }
 
 /// The tempo the patch plays at now: the MIDI clock's while the patch
-/// follows it and it has one, else the Transport module's tempo, which the
-/// engine takes from it, else the transport's last sent settings; with the
-/// quarter notes in a bar of the time signature. A module's words and a
-/// taps face's time read it, so an edit on the Transport shows at once.
+/// follows it and it has one, else the Transport module's tempo as an
+/// assignment moves it or as it is set, which the engine takes from it,
+/// else the transport's last sent settings; with the quarter notes in a bar
+/// of the time signature. A module's words and a taps face's time read it,
+/// so an edit on the Transport shows at once.
 pub(crate) fn tempo_now(controller: &Controller) -> loom_core::Tempo {
+    tempo_of(controller, true)
+}
+
+/// The tempo as the Transport's settings give it, with no assignment and no
+/// MIDI clock: what an edit changes. A taps face takes an edit at once and
+/// a live change at most every 100 ms ([`crate::faces::FaceTempo`]).
+pub(crate) fn edited_tempo(controller: &Controller) -> loom_core::Tempo {
+    tempo_of(controller, false)
+}
+
+/// The tempo now, `live` with what an assignment or the MIDI clock does to
+/// it, or as the settings give it.
+fn tempo_of(controller: &Controller, live: bool) -> loom_core::Tempo {
     let mut transport = controller.transport();
-    if let Some(node) = controller.transport_module().and_then(|id| controller.graph().node(id)) {
+    let transport_id = controller.transport_module();
+    if let Some((id, node)) = transport_id.and_then(|id| Some((id, controller.graph().node(id)?))) {
         let param = |name: &str| node.descriptor.param_index(name).map(|i| node.params[i]);
-        if let Some(tempo) = param("tempo") {
+        let modulated = node
+            .descriptor
+            .param_index("tempo")
+            .filter(|_| live)
+            .and_then(|i| Some(node.spec(i)?.denormalize(controller.modulated(id, i)?)));
+        if let Some(tempo) = modulated.or_else(|| param("tempo")) {
             transport.tempo = loom_core::clamp_tempo(f64::from(tempo));
         }
         if let (Some(top), Some(bottom)) = (param("numerator"), param("denominator")) {
@@ -1484,6 +1513,7 @@ pub(crate) fn tempo_now(controller: &Controller) -> loom_core::Tempo {
         .follows_midi_clock()
         .then(|| controller.rendered_tempo())
         .flatten()
+        .filter(|_| live)
         .unwrap_or(transport.tempo);
     loom_core::Tempo {
         bpm,
