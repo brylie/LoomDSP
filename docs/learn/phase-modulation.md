@@ -1,6 +1,6 @@
 # Phase Modulation and FM
 
-When the modulator is a sine, phase modulation and linear frequency modulation with a matching index sound the same. What differs is that phase modulation does not detune the carrier as the depth grows. This explainer shows why, what the depth means, and where the sound starts to alias. It is for players who want an FM tone, and for developers who wonder why LoomDSP's oscillators have a `pm` input and not a linear FM input.
+When the modulator is a sine, phase modulation and linear frequency modulation with a matching index sound the same. What differs is that phase modulation does not detune the carrier as the depth grows, as exponential FM through Pitch does. This explainer shows why, what the depth means, and where the sound starts to alias. It is for players who want an FM tone, and for developers who wonder why LoomDSP's oscillators have a `pm` input and not a linear FM input.
 
 - **Kind:** explainer.
 - **Used by:** [oscillators specification](../design/oscillators.md#phase-modulation), [ADR-0071](../adr/0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md), the example patch `examples/patches/phase-mod.ron`.
