@@ -24,7 +24,7 @@ use loom_dsp::noise::{Colour, Noise};
 use loom_dsp::oscillator::{Pulse, Saw, SlowWave, Triangle};
 use loom_dsp::phase::{fraction, warp};
 use loom_dsp::pitch_shift::PitchShifter;
-use loom_dsp::random::Rng;
+use loom_dsp::random::{Drift, Rng};
 use loom_dsp::resample::Resampler;
 use loom_dsp::reverb::{
     Absorber, Diffuser, EarlyReflections, Fdn, LINES, PrimeTable, Settings as NetworkSettings, Taps, geometric,
@@ -254,14 +254,18 @@ fn euclid_never_allocates() {
     });
 }
 
-/// The seeded stream, started and drawn from.
+/// The seeded stream, started and drawn from, and a drift's values and its
+/// reset.
 #[test]
 fn rng_never_allocates() {
     assert_no_alloc(|| {
         let mut rng = Rng::new(7);
+        let mut drift = Drift::new(7, 0.01, RATE);
         for _ in 0..FRAMES {
             rng.draw();
+            drift.tick();
         }
+        drift.reset();
     });
 }
 

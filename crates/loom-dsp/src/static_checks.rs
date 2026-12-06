@@ -38,6 +38,7 @@ const _: () = {
     is_send::<oscillator::Triangle>();
     is_send::<phase::Phasor>();
     is_send::<pitch_shift::PitchShifter>();
+    is_send::<random::Drift>();
     is_send::<random::Rng>();
     is_send::<resample::Resampler>();
     is_send::<reverb::Diffuser>();
