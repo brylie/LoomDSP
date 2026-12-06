@@ -1023,3 +1023,81 @@ fn each_delay_handle_moves_as_an_arrow_on_its_twin() {
         assert_eq!(home, start, "Home goes on to the canvas from {handle}");
     }
 }
+
+/// A tempo ramp in Seconds mode, with the lights as the light thread sends
+/// them: the Delay's time is still, so no light changes, and its beat
+/// ticks still follow the tempo on the live frames (module-faces.md, The
+/// taps face, Drawing).
+#[test]
+fn a_tempo_ramp_in_seconds_moves_the_beat_ticks_on_the_live_frames() {
+    use crate::Message;
+    let (mut app, delay) = delay_under_lfo(0.0, false);
+    let c = &mut app.session.controller;
+    let transport = c.transport_module().expect("the Transport");
+    let lfo = c.add_module("loom.mod.lfo").unwrap();
+    c.set_param_named(lfo, "rate", 2.0).unwrap();
+    c.add_assignment_named(lfo, "out", transport, "tempo", 0.3).unwrap();
+    app.commit();
+    let index = delay_face_index();
+    let beats = |app: &crate::App| {
+        let face = app.session.values.get(delay.0, index).and_then(|v| v.face.clone());
+        let loom_canvas::FacePicture::Taps(picture) = face.expect("the face").picture else {
+            panic!("a taps picture")
+        };
+        picture.beats
+    };
+    let mut tracker = crate::lights::Tracker::default();
+    let mut seen = Vec::new();
+    for _ in 0..30 {
+        delay_frame(&mut app, &mut tracker);
+        let _ = app.send(Message::LiveFrame);
+        let now = beats(&app);
+        if seen.last() != Some(&now) {
+            seen.push(now);
+        }
+    }
+    assert!(
+        seen.len() >= 3,
+        "the beat ticks follow the ramp: {} pictures",
+        seen.len()
+    );
+}
+
+/// With a Constant on the Transport's tempo, in Notes mode, the face's
+/// time is the time the engine plays: the Note readout says the same time
+/// as the Delay's `time_now` (module-faces.md, The taps face: one time,
+/// from the module's own function).
+#[test]
+fn a_modulated_tempo_gives_the_face_the_time_the_engine_plays() {
+    let (mut app, delay) = delay_under_lfo(0.0, false);
+    let c = &mut app.session.controller;
+    let transport = c.transport_module().expect("the Transport");
+    let constant = c.add_module("loom.math.constant").unwrap();
+    c.set_param_named(constant, "value", 0.5).unwrap();
+    c.set_param_named(delay, "time_mode", 1.0).unwrap();
+    c.add_assignment_named(constant, "out", transport, "tempo", 0.4)
+        .unwrap();
+    app.commit();
+    let mut tracker = crate::lights::Tracker::default();
+    for _ in 0..12 {
+        delay_frame(&mut app, &mut tracker);
+    }
+    let index = delay_face_index();
+    let time_now = *app.session.lights.get(&(delay.0, index, 0)).expect("time_now");
+    let edited = crate::scene::edited_tempo(&app.session.controller);
+    let playing = crate::scene::tempo_now(&app.session.controller);
+    assert!(
+        (playing.bpm - edited.bpm).abs() > 1.0,
+        "the tempo plays away from its knob: {playing:?}"
+    );
+    let face = app
+        .session
+        .values
+        .get(delay.0, index)
+        .and_then(|v| v.face.clone())
+        .unwrap();
+    let (label, words) = &face.readouts[0];
+    assert_eq!(label, "Note");
+    let said = loom_core::seconds_text(f64::from(time_now), None);
+    assert!(words.ends_with(&said), "{words} against the engine's {said}");
+}

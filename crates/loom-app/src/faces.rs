@@ -798,10 +798,11 @@ pub(crate) struct FaceReadings {
     /// The tempo the taps faces draw at, as [`FaceTempo`] steps it; `None`
     /// reads it now.
     pub(crate) tempo: Option<loom_core::Tempo>,
-    /// True when that tempo moved by a live step, a ramp, not an edit: a
-    /// face it moves is then a live value, so a screen reader gets its words
-    /// at most every 250 ms (module-faces.md, rule 2).
-    pub(crate) ramped: bool,
+    /// The tempo before, when that tempo moved by a live step, a ramp, not
+    /// an edit: a face the ramp alone moved is then a live value, so a
+    /// screen reader gets its words at most every 250 ms (module-faces.md,
+    /// rule 2).
+    pub(crate) ramped_from: Option<loom_core::Tempo>,
 }
 
 /// The tempo the taps faces draw at. An edit of the Transport's tempo or
@@ -817,8 +818,8 @@ pub(crate) struct FaceTempo {
     edited: Option<loom_core::Tempo>,
     /// The boundaries a live change waits for.
     gate: crate::motion::Gate,
-    /// True when the last step moved the tempo by a live change.
-    ramped: bool,
+    /// The tempo before, when the last step moved it by a live change.
+    ramped_from: Option<loom_core::Tempo>,
 }
 
 impl FaceTempo {
@@ -834,7 +835,7 @@ impl FaceTempo {
         now: std::time::Instant,
         every: std::time::Duration,
     ) -> loom_core::Tempo {
-        self.ramped = false;
+        self.ramped_from = None;
         if self.edited != Some(edited) || self.now.is_none() {
             // An edit applies now, and the next live move waits a period.
             self.edited = Some(edited);
@@ -842,16 +843,16 @@ impl FaceTempo {
             self.gate = crate::motion::Gate::default();
             self.gate.open(now, every);
         } else if self.now != Some(live) && self.gate.open(now, every) {
+            self.ramped_from = self.now;
             self.now = Some(live);
-            self.ramped = true;
         }
         self.now.unwrap_or(live)
     }
 
-    /// True when the last step moved the tempo by a live change, not an
-    /// edit.
-    pub(crate) fn ramped(&self) -> bool {
-        self.ramped
+    /// The tempo before, when the last step moved it by a live change, not
+    /// an edit.
+    pub(crate) fn ramped_from(&self) -> Option<loom_core::Tempo> {
+        self.ramped_from
     }
 
     /// The tempo the faces draw at, once a step has set it.
@@ -896,7 +897,7 @@ impl crate::App {
             reads,
             held_rings: Default::default(),
             tempo: None,
-            ramped: false,
+            ramped_from: None,
         }
     }
 

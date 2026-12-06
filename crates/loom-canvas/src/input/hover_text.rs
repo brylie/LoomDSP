@@ -390,12 +390,13 @@ impl CanvasModel<'_> {
                 // The face's readout for the handle where it has one, so a
                 // held time says where it is held, as the readout does
                 // (module-faces.md, The taps face, The handles); else the
-                // twin's own text.
-                let readout = face_value
-                    .readouts
-                    .iter()
-                    .find(|(label, _)| *label == view.label)
-                    .map(|(_, words)| words.clone());
+                // twin's own text. A label two readouts share names
+                // neither, so the twin's text it is.
+                let mut named = face_value.readouts.iter().filter(|(label, _)| *label == view.label);
+                let readout = match (named.next(), named.next()) {
+                    (Some((_, words)), None) => Some(words.clone()),
+                    _ => None,
+                };
                 let value = readout
                     .or_else(|| self.values.and_then(|v| v.get(id, twin)).map(|v| v.text.clone()))
                     .filter(|text| !text.is_empty())

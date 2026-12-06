@@ -266,6 +266,32 @@ impl App {
             scope,
             &mut source,
         );
+        // The faces' tempo steps here too: a ramp in Seconds mode moves
+        // the Delay's beat ticks while no light changes (module-faces.md,
+        // The taps face, Drawing).
+        let every = if reduced {
+            crate::motion::STEP
+        } else {
+            crate::faces::FaceTempo::EVERY
+        };
+        let before = session.face_tempo.now();
+        let tempos = (
+            crate::scene::edited_tempo(&session.controller),
+            crate::scene::tempo_now(&session.controller),
+        );
+        let tempo = session.face_tempo.step(tempos, now, every);
+        if before.is_some_and(|before| before != tempo) {
+            let lights = &session.lights;
+            let reading = |module: u32, widget: usize| lights.get(&(module, widget, 0)).copied();
+            crate::scene::update_tempo_faces(
+                &mut session.values,
+                &session.controller,
+                &session.hierarchy,
+                scope,
+                (&reading, tempo, session.face_tempo.ramped_from()),
+                reduced.then_some(&session.face_ranges),
+            );
+        }
         crate::scene::update_face_bands(
             &mut session.values,
             &session.controller,

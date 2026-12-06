@@ -858,20 +858,29 @@ pub fn set_ghosts(
 /// value, or for a face that reads none, the modulated parameter; with
 /// reduced motion, the last second's range from `reduced` (module-faces.md,
 /// The band). The description and the bands are live values (rule 2),
-/// and so is the picture when `ramped`: a tempo ramp moved it.
+/// and so is the picture when a tempo ramp from `ramped_from` alone moved
+/// it.
 fn fill_face(
     values: &mut PanelValues,
     controller: &Controller,
     hierarchy: &Hierarchy,
     (id, node, index, face): (ModuleId, &loom_core::Node, usize, &loom_core::FaceSpec),
-    (reading, tempo, ramped): (Option<f32>, loom_core::Tempo, bool),
+    (reading, tempo, ramped_from): (Option<f32>, loom_core::Tempo, Option<loom_core::Tempo>),
     reduced: Option<&FaceRanges>,
 ) {
     let d = node.descriptor;
     let sample_rate = controller.config().sample_rate;
     let patched = |output: &str| crate::faces::is_patched(controller.graph(), id, d, output);
     let key = crate::faces::face_key(d, face, node, sample_rate, tempo, &patched);
-    let face_value = match values.get(id.0, index).and_then(|v| v.face.as_ref()) {
+    let kept = values.get(id.0, index).and_then(|v| v.face.as_ref());
+    // The ramp alone moved it when the kept picture is the one at the tempo
+    // before the ramp.
+    let ramped = ramped_from.is_some_and(|from| {
+        kept.is_some_and(|kept| {
+            kept.key != key && kept.key == crate::faces::face_key(d, face, node, sample_rate, from, &patched)
+        })
+    });
+    let face_value = match kept {
         Some(kept) if kept.key == key => kept.clone(),
         _ => crate::faces::value(d, face, node, sample_rate, tempo, &patched),
     };
@@ -1167,7 +1176,62 @@ pub fn update_face_bands(
             controller,
             hierarchy,
             (id, node, index, face),
-            (None, tempo, false),
+            (None, tempo, None),
+            reduced,
+        );
+    }
+}
+
+/// What [`update_tempo_faces`] draws with: a face's last display value
+/// by (module, widget), the tempo now, and the tempo before, for a ramp.
+pub type TempoReadings<'a> = (
+    &'a dyn Fn(u32, usize) -> Option<f32>,
+    loom_core::Tempo,
+    Option<loom_core::Tempo>,
+);
+
+/// Fills again the faces whose picture follows the tempo, the Delay's
+/// with its beat ticks, at `tempo`, for a live frame on which the faces'
+/// tempo moved: in Seconds mode the Delay's time is still, so no light
+/// refreshes it. `ramped_from` is the tempo before, for a ramp; `reading`
+/// gives a face's last display value by (module, widget) (module-faces.md,
+/// The taps face, Drawing).
+pub fn update_tempo_faces(
+    values: &mut PanelValues,
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    scope: LiveScope<'_>,
+    (reading, tempo, ramped_from): TempoReadings<'_>,
+    reduced: Option<&FaceRanges>,
+) {
+    let graph = controller.graph();
+    let faces: Vec<(ModuleId, usize)> = graph
+        .nodes()
+        .filter(|(id, _)| scope.takes(*id, hierarchy))
+        .flat_map(|(id, node)| {
+            node.descriptor
+                .panel
+                .widgets
+                .iter()
+                .enumerate()
+                .filter_map(move |(index, w)| {
+                    let face = w.face_spec()?;
+                    matches!(face.draws, loom_core::FaceDraw::Taps { beats: true, .. }).then_some((id, index))
+                })
+        })
+        .collect();
+    for (id, index) in faces {
+        let Some(node) = graph.node(id) else { continue };
+        let Some(face) = node.descriptor.panel.widgets[index].face_spec() else {
+            continue;
+        };
+        let read = reading(id.0, index);
+        fill_face(
+            values,
+            controller,
+            hierarchy,
+            (id, node, index, face),
+            (read, tempo, ramped_from),
             reduced,
         );
     }
@@ -1236,7 +1300,7 @@ pub fn update_panel_values_dragging(
                     controller,
                     hierarchy,
                     face,
-                    (reading, tempo, readings.ramped),
+                    (reading, tempo, readings.ramped_from),
                     reduced,
                 );
                 continue;

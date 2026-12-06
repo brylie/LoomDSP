@@ -1915,4 +1915,12 @@ fn a_handles_hover_text_says_its_readout() {
     }
     held.set(1, 0, face);
     assert_eq!(said(&held).as_deref(), Some("10 ms, held at 65 ms"));
+    // Two readouts with its twin's label: neither is the handle's.
+    let mut twice = held.clone();
+    let mut face = twice.get(1, 0).cloned().unwrap();
+    if let Some(value) = face.face.as_mut() {
+        value.readouts.push(("Cutoff".into(), "20 ms".into()));
+    }
+    twice.set(1, 0, face);
+    assert_eq!(said(&twice).as_deref(), Some("10 ms"), "the twin's text");
 }
