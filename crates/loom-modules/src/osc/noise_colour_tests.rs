@@ -115,3 +115,20 @@ fn same_seed_same_output_at_any_block_size() {
         assert_eq!(render(colour, 5.0, 2_000, 77), reference, "colour {colour}, block 77");
     }
 }
+
+/// What the output text says about peaks holds: over 4 s, white stays
+/// within -1 to 1, and pink and brown, matched to white in loudness, pass 1
+/// and stay below about 2.5 (module audit A-27).
+#[test]
+fn pink_and_brown_pass_1_and_stay_below_about_2_5() {
+    let peak = |colour: f32| {
+        render(colour, 1.0, 4 * RATE as usize, 512)
+            .iter()
+            .fold(0.0f32, |m, x| m.max(x.abs()))
+    };
+    assert!(peak(0.0) <= 1.0, "white: {}", peak(0.0));
+    for colour in [1.0, 2.0] {
+        let p = peak(colour);
+        assert!(p > 1.0 && p < 2.6, "colour {colour}: {p}");
+    }
+}

@@ -150,7 +150,8 @@ const TRANSPORT_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
-        .integer(),
+        .integer()
+        .choices(&["Off", "On"]),
         ParamSpec {
             name: "reset",
             label: "Reset",

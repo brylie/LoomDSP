@@ -462,7 +462,8 @@ pub static LOGIC: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
-        .integer(),
+        .integer()
+        .choices(&["Off", "On"]),
     ],
     role: ModuleRole::Dsp(|_| {
         Box::new(Logic {
@@ -542,14 +543,15 @@ impl Module for Logic {
     }
 }
 
-/// `loom.logic.memory` (MT-LOGIC-03): a latch that keeps a gate until told.
+/// `loom.logic.memory` (MT-LOGIC-03): keeps a gate until told. In Data mode
+/// it is a D flip-flop: it samples A on B's rising edge.
 pub static MEMORY: ModuleDescriptor = ModuleDescriptor {
     id: "loom.logic.memory",
     version: 1,
     name: "Memory",
     category: "Logic",
     family: loom_core::Family::LogicAndMath,
-    description: "Remembers a gate, in set and reset, toggle, or data (a D latch) mode. In set and reset or toggle mode, reset wins a tie.",
+    description: "Remembers a gate, in set and reset, toggle, or data mode, where it takes A on each rising edge of B, as a D flip-flop does. In set and reset or toggle mode, reset wins a tie.",
     inputs: &[
         PortSpec {
             name: "a",

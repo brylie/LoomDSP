@@ -45,12 +45,12 @@ Holds the patch's tuning and up to eight scales, and switches the active scale o
 
 ## Panel
 
-9 by 7 grid units.
+9 by 6 grid units.
 
 - Select: **Tuning** (`tuning`)
 - Select: **Mode** (`mode`)
 - Readout: **Scale** (`active`): The active scale, from 1 to 8.
-- Knob: **Scales** (`scales`)
+- Number: **Scales** (`scales`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

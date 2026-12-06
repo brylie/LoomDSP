@@ -1537,8 +1537,9 @@ fn the_level_meter_closes_up_its_history() {
     assert_eq!(both.widgets[1].x, 3);
 }
 
-/// The Shaper's second row of knobs closes up and centres in every curve
-/// but Harmonic, and the tile keeps its size (shapers.md, Shaper panel).
+/// The Shaper's Curve row closes up and centres in every curve but
+/// Harmonic, where Harmonic sits between Curve and Match, and the tile keeps
+/// its size (shapers.md, Shaper panel).
 #[test]
 fn the_shaper_closes_up_without_harmonic() {
     let d = &loom_modules::distort::shaper::SHAPER;
@@ -1557,17 +1558,21 @@ fn the_shaper_closes_up_without_harmonic() {
     for c in 0..6 {
         values[curve] = c as f32;
         let panel = panel_for(d, &values);
-        assert_eq!((panel.width, panel.height), (13, 14));
+        assert_eq!((panel.width, panel.height), (14, 14));
         assert!(place(&panel, "harmonic").0, "curve {c}");
+        assert_eq!(place(&panel, "curve"), (false, 2, 6), "curve {c}");
+        assert_eq!(place(&panel, "match"), (false, 8, 6), "curve {c}");
         assert_eq!(place(&panel, "mix"), (false, 3, 11), "curve {c}");
         assert_eq!(place(&panel, "output"), (false, 7, 11), "curve {c}");
     }
     values[curve] = 6.0;
     let panel = panel_for(d, &values);
-    assert_eq!((panel.width, panel.height), (13, 14));
-    assert_eq!(place(&panel, "harmonic"), (false, 1, 11));
-    assert_eq!(place(&panel, "mix"), (false, 5, 11));
-    assert_eq!(place(&panel, "output"), (false, 9, 11));
+    assert_eq!((panel.width, panel.height), (14, 14));
+    assert_eq!(place(&panel, "curve"), (false, 0, 6));
+    assert_eq!(place(&panel, "harmonic"), (false, 6, 6));
+    assert_eq!(place(&panel, "match"), (false, 11, 6));
+    assert_eq!(place(&panel, "mix"), (false, 3, 11));
+    assert_eq!(place(&panel, "output"), (false, 7, 11));
 }
 
 /// A new meter gets the size of its default view, not of the whole panel.

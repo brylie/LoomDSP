@@ -172,7 +172,8 @@ pub static XY: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
-        .integer(),
+        .integer()
+        .choices(&["Off", "On"]),
     ],
     role: ModuleRole::Dsp(|_| Box::new(PassTwo)),
     panel: Panel::new(
@@ -328,7 +329,8 @@ pub static SCOPE: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
-        .integer(),
+        .integer()
+        .choices(&["Off", "On"]),
         ParamSpec {
             name: "level",
             label: "Level",

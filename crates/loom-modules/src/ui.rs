@@ -58,7 +58,8 @@ pub static BUTTON: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
-        .integer(),
+        .integer()
+        .choices(&["Off", "On"]),
         ParamSpec {
             name: "hold",
             label: "Hold",

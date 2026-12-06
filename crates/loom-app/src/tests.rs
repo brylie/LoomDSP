@@ -1947,7 +1947,8 @@ fn inspector_shows_nominal_port_ranges() {
 }
 
 /// Button's mode shows its choice names, "Toggle" and "Momentary", as a
-/// list, and a parameter without names keeps its slider. No
+/// list, its `on`, named Off and On, is a switch, and a parameter without
+/// names, such as LFO's Rate, keeps its slider. No
 /// module is special-cased: the names come from the descriptor
 /// (panels.md, Choice names). A pick is one undo step.
 #[test]
@@ -1978,8 +1979,12 @@ fn the_inspector_names_the_choices_of_a_whole_number_parameter() {
         }
     );
     assert_eq!(mode.value, "Toggle", "the value is the name, never the bare number");
-    let on = params.iter().find(|p| p.label != "Mode").unwrap();
-    assert_eq!(control(on), inspector::ParamControl::Slider);
+    let on = params.iter().find(|p| p.label == "On").unwrap();
+    assert_eq!(control(on), inspector::ParamControl::Switch { on: false });
+    let _ = app.send(Message::Inspector(crate::inspector::Message::SelectModule(lfo.0)));
+    let rate = rows(&app, lfo).into_iter().find(|p| p.label == "Rate").unwrap();
+    assert_eq!(control(&rate), inspector::ParamControl::Slider);
+    let _ = app.send(Message::Inspector(crate::inspector::Message::SelectModule(button.0)));
 
     let undo = app.session.edits.history.undo_step().map(|s| s.name().to_string());
     let _ = app.send(Message::Inspector(crate::inspector::Message::Choice {

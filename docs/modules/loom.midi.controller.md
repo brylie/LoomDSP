@@ -36,7 +36,7 @@ None.
 
 - Select: **Source** (`source`)
 - Number: **Controller** (`controller`)
-- Knob: **Channel** (`channel`)
+- Number: **Channel** (`channel`)
 - Knob: **Smoothing** (`smoothing`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
