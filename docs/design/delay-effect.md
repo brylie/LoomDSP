@@ -253,10 +253,10 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 
 ## Panel
 
-- **The order:** header; the ports, `in` on the left and `out` on the right; a shape preview and the readout; a row of select lists; then two rows of knobs.
+- **The order:** header; the ports, `in` on the left and `out` on the right; a shape preview and the readout; a row of select lists; then two rows of controls.
 - **The select row:** Mode, Time mode, Note (in Notes), then Change (Clean and Diffuse) or Interval (Shimmer). The Note is a select list: a note length is a named choice ([panels, Choice names](panels.md#choice-names)).
 - **First knob row:** Time (in Seconds), Feedback, Tone, then Wobble (Tape and Analog) or Diffusion (Diffuse).
-- **Second knob row:** Taps (Clean, Tape, Diffuse, Analog), Spread, Mix, Output.
+- **Second row:** Taps (Clean, Tape, Diffuse, Analog), Spread, Mix, Output. Taps is a Number, because a count of things is a Number, not a knob ([module audit](../research/2026-12-06-module-audit.md), A-30); it stands one grid row below the knobs' top, so its box is level with their dials and its caption is clear of the first row's captions.
 - **Rows close up.** A hidden control's row closes up and is centred again (ADR-0030). Each row holds at most four controls, and at least two in every mode and time mode (Mode and Time mode; Feedback and Tone; Spread, Mix, and Output), so no row ever empties. The tile is as wide as four controls, and its height is the same in every mode.
 - **The shape preview** is the existing `Widget::shape`. It draws the repeats as a decaying row of peaks for the time, the feedback, and the taps. It is decoration only, and it is hidden from the accessibility tree.
 - **The readout** is a `Readout` of width 12 whose text the module forms from the display values and the parameters, an optional text function on the widget, as `Shape` has its sampler. The `time_now` display's label is "Echo time", so the readout and the Time knob differ by name in the accessibility tree. A readout exposed on a sub-patch's surface keeps this text.

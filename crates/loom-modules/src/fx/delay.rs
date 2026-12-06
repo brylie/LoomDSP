@@ -313,12 +313,14 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
             Widget::knob(11, 8, "tone"),
             Widget::knob(16, 8, "wobble"),
             Widget::knob(21, 8, "diffusion"),
-            // Where the first row is centred when it closes up, so the two
-            // rows' columns line up in the modes that show four knobs.
-            Widget::knob(3, 11, "taps"),
-            Widget::knob(8, 11, "spread"),
-            Widget::knob(13, 11, "mix"),
-            Widget::knob(18, 11, "output"),
+            // A count of things is a Number (module audit, A-30), five
+            // units wide, so the knobs after it keep a 2-unit gap. One row
+            // down, its box stands level with the knobs' dials and its
+            // caption clear of the first row's.
+            Widget::number(2, 12, "taps"),
+            Widget::knob(9, 11, "spread"),
+            Widget::knob(14, 11, "mix"),
+            Widget::knob(19, 11, "output"),
         ],
     )
     .spoken(spoken_line),

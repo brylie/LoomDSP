@@ -59,7 +59,7 @@ Echoes a sound in time with the music or in seconds, clean, like a tape, smeared
 - Knob: **Tone** (`tone`)
 - Knob: **Wobble** (`wobble`)
 - Knob: **Diffusion** (`diffusion`)
-- Knob: **Taps** (`taps`)
+- Number: **Taps** (`taps`)
 - Knob: **Spread** (`spread`)
 - Knob: **Mix** (`mix`)
 - Knob: **Output** (`output`)
