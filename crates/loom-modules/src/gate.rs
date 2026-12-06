@@ -278,12 +278,13 @@ impl Module for Euclid {
             if follows_bar {
                 let stopped = !transport.playing();
                 if stopped || (i == 0 && transport.jumped()) {
+                    // The wrap detector keeps this frame's phase, as Clock
+                    // and Phase Trigger do, so a bar that starts on the
+                    // next frame still fires.
                     self.step = None;
                     self.gate = false;
-                    self.wrap.reset();
                 }
                 if stopped {
-                    self.following = true;
                     trigger_out[i] = 0.0;
                     gate_out[i] = 0.0;
                     accent_out[i] = 0.0;
