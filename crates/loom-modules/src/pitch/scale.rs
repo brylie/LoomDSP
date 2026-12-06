@@ -221,17 +221,17 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
     }],
     data: &[
         DataSlotSpec {
-        name: "scales",
-        label: "Scale notes",
-        description: "The eight scales, one lane each, with one cell per step of the tuning. A cell that is on puts that step in the scale. Every scale starts with every note on.",
-        kind: DataKind::Pattern(PatternSpec {
-            lanes: &[LaneKind::Gates; MAX_SCALES],
-            steps: CLASSES,
-            attributes: false,
-        }),
-        saved: true,
-        default: DataDefault::Gates(&EVERY_LANE),
-    },
+            name: "scales",
+            label: "Scale notes",
+            description: "The eight scales, one lane each, with one cell per step of the tuning. A cell that is on puts that step in the scale. Every scale starts with every note on.",
+            kind: DataKind::Pattern(PatternSpec {
+                lanes: &[LaneKind::Gates; MAX_SCALES],
+                steps: CLASSES,
+                attributes: false,
+            }),
+            saved: true,
+            default: DataDefault::Gates(&EVERY_LANE),
+        },
         DataSlotSpec {
             name: "tuning",
             label: "Tuning file",

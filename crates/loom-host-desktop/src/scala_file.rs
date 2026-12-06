@@ -32,6 +32,12 @@ pub enum ScalaReadError {
 /// [`ScalaReadError`]: a file that cannot be read, one that is not a Scala
 /// file, or one whose text breaks a rule.
 pub fn read_scala(path: &Path) -> Result<ScalaFile, ScalaReadError> {
+    // A folder is not a Scala file. Asked before opening, as some systems
+    // (Windows) refuse to open a folder at all, which would read as a file
+    // that cannot be read.
+    if std::fs::metadata(path).is_ok_and(|meta| meta.is_dir()) {
+        return Err(ScalaReadError::NotScala);
+    }
     let file = open_plain(path, true)
         .map_err(|error| ScalaReadError::Unreadable(error.kind()))?
         .ok_or(ScalaReadError::NotScala)?;

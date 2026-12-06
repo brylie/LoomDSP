@@ -5,16 +5,19 @@
 //! pitches. A pitch with a point is cents (`701.955`, `408.`); without one it
 //! is a ratio (`3/2`), or a whole number meaning that number over 1 (`2`).
 //! Spaces and tabs before a pitch are ignored, and so is anything after it on
-//! its line. The first note, 1/1 at 0 cents, is not written. The last pitch is
-//! the period, usually 2/1, the octave.
+//! its line. The first note, 1/1 at 0 cents, is not written.
 //!
 //! LoomDSP reads what a [`Tuning`] can hold, and refuses the rest with the
-//! line that broke the rule:
+//! line that broke the rule. These rules are LoomDSP's, not the format
+//! text's:
 //!
+//! - The last pitch is the period, usually 2/1, the octave. This is the
+//!   common reading of the format; its text does not say it.
 //! - 1 to 64 notes ([`MAX_CLASSES`]). The format allows 0 notes, which is
 //!   1/1 alone; LoomDSP needs a period, so it refuses that.
-//! - Pitches in rising order, each above the one before, with the period
-//!   above every other pitch. The format text says nothing on order.
+//! - Pitches in rising order, above 1/1, each above the one before, with the
+//!   period above every other pitch. The format text says nothing on order.
+//! - A period of at least [`MIN_PERIOD_CENTS`].
 //! - No pitch above [`MAX_PITCH_CENTS`], and no ratio part past `u64`.
 //! - Cents written as digits with a point and an optional sign: no exponent,
 //!   `inf`, `nan`, or hex.
@@ -27,7 +30,7 @@
 //! Source: the Huygens-Fokker Foundation, "Scala scale file format"
 //! (<https://www.huygens-fokker.org/scala/scl_format.html>, read 2026-12-06).
 //! Only the format's description was read, never a program's source (ADR-0018).
-//! The rules on limits, order, and blank lines are LoomDSP's own.
+//! The rules on the period, limits, order, and blank lines are LoomDSP's own.
 
 use crate::MAX_CLASSES;
 use crate::tuning::{Tuning, cents};
@@ -36,6 +39,11 @@ use crate::tuning::{Tuning, cents};
 /// every class and period finite and far inside `f64`, well above any real
 /// tuning.
 pub const MAX_PITCH_CENTS: f64 = 76_800.0;
+
+/// The smallest period a file may have: 1 cent. *Why:* the quantiser counts
+/// periods in an `i32`, and a tiny period would overflow that count and play
+/// a wrong note. No real tuning comes near it.
+pub const MIN_PERIOD_CENTS: f64 = 1.0;
 
 /// The longest pitch, in characters, that is read. A longer one is not a
 /// pitch. *Why:* a pitch is kept as it is written, so its length is bounded.
@@ -152,6 +160,8 @@ pub enum BuildError {
     NotRising(usize),
     /// The last pitch, the period, is not above every other pitch.
     PeriodNotHighest(usize),
+    /// The period, at this index, is under [`MIN_PERIOD_CENTS`].
+    PeriodTooSmall(usize),
 }
 
 /// The tuning of `pitches`: class 0 at 0 cents, each pitch but the last as a
@@ -170,7 +180,7 @@ pub fn tuning_of(pitches: &[Pitch]) -> Result<Tuning, BuildError> {
     for (index, pitch) in pitches.iter().enumerate() {
         // A pitch is never NaN: its grammar has no way to write one.
         if pitch.cents <= before {
-            return Err(if index == last {
+            return Err(if index == last && index > 0 {
                 BuildError::PeriodNotHighest(index)
             } else {
                 BuildError::NotRising(index)
@@ -180,6 +190,9 @@ pub fn tuning_of(pitches: &[Pitch]) -> Result<Tuning, BuildError> {
             classes[index + 1] = pitch.cents;
         }
         before = pitch.cents;
+    }
+    if pitches[last].cents < MIN_PERIOD_CENTS {
+        return Err(BuildError::PeriodTooSmall(last));
     }
     // The checks above are those `from_cents` makes, so it never refuses here.
     Tuning::from_cents(&classes[..pitches.len()], pitches[last].cents).ok_or(BuildError::NotRising(last))
@@ -242,10 +255,14 @@ pub enum ScalaReason {
     /// A pitch line that holds no pitch LoomDSP reads: the token as written,
     /// at most [`MAX_QUOTED_CHARS`] characters, and why.
     Pitch(String, PitchError),
+    /// The first pitch is not above 1/1.
+    NotAboveUnison,
     /// A pitch that is not above the one before it.
     NotRising,
     /// The last pitch, the period, is not above every other pitch.
     PeriodNotHighest,
+    /// The period is under [`MIN_PERIOD_CENTS`].
+    PeriodTooSmall,
     /// Fewer pitches than the file says.
     TooFewPitches {
         /// How many the file says.
@@ -333,8 +350,10 @@ pub fn parse(text: &str) -> Result<ScalaFile, ScalaError> {
         ));
     }
     let tuning = tuning_of(&pitches).map_err(|error| match error {
+        BuildError::NotRising(0) => at(pitch_lines[0], ScalaReason::NotAboveUnison),
         BuildError::NotRising(index) => at(pitch_lines[index], ScalaReason::NotRising),
         BuildError::PeriodNotHighest(index) => at(pitch_lines[index], ScalaReason::PeriodNotHighest),
+        BuildError::PeriodTooSmall(index) => at(pitch_lines[index], ScalaReason::PeriodTooSmall),
         // The count's checks above come first.
         BuildError::NoNotes => at(count_line, ScalaReason::NoNotes),
         BuildError::TooManyNotes => at(count_line, ScalaReason::TooManyNotes(count.to_string())),

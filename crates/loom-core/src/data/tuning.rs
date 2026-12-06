@@ -35,6 +35,9 @@ impl ImportedTuning {
     /// The most pitches: one for each class, the last of them the period.
     pub const MAX_PITCHES: usize = loom_theory::MAX_CLASSES;
 
+    /// The longest pitch, in characters: a longer one is not a pitch.
+    pub const MAX_PITCH_CHARS: usize = scala::MAX_PITCH_CHARS;
+
     /// The tuning `pitches` make, with `name`. Each pitch is read as a Scala
     /// file's line is ([`scala::parse_pitch`]), and they must make a tuning
     /// as a file's must ([`scala::tuning_of`]). The name loses its hidden

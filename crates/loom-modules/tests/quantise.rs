@@ -358,3 +358,96 @@ fn an_imported_tuning_reaches_the_quantiser() {
         assert!(after.iter().all(|&x| x == expected), "block {block}: {:?}", &after[..4]);
     }
 }
+
+/// A quantiser holding 70 cents beside a Scale and Tuning module that picks
+/// Imported, with nothing imported yet. Gives the engine and the Scale
+/// module.
+fn imported_picked(block: usize) -> (EngineParts, ModuleId) {
+    let mut parts = engine();
+    let c = &mut parts.controller;
+    let scale = c.add_module("loom.pitch.scale").unwrap();
+    let quantiser = c.add_module("loom.pitch.quantise").unwrap();
+    fed(&mut parts, quantiser, 70.0);
+    let c = &mut parts.controller;
+    let out = c.add_module("loom.io.audio-out").unwrap();
+    c.connect_named(quantiser, "out", out, "in").unwrap();
+    c.set_param_named(scale, "tuning", BuiltIn::ALL.len() as f32).unwrap();
+    c.commit().unwrap();
+    let none = render(&mut parts, 100, block, &[]).0;
+    assert!(none[SETTLED..].iter().all(|&x| x == note12(1)), "12 equal with none");
+    (parts, scale)
+}
+
+/// With Imported already picked, a change of the tuning slot alone, with no
+/// parameter edit, reaches the quantiser: 19 equal, then a tritave, then
+/// nothing, at block sizes 1, 77, and 512. This is the path Clear, its undo,
+/// and a second import take (`Controller::set_data_all` rebuilds the scale
+/// tables). 70 cents is class 1 of 19 equal, 1/1 of the tritave (its next
+/// class is 435 cents), and class 1 of 12 equal once the slot is empty.
+#[test]
+fn a_tuning_change_alone_reaches_the_quantiser() {
+    let nineteen: Vec<String> = (1..=19)
+        .map(|k| format!("{:.6}", 1200.0 * f64::from(k) / 19.0))
+        .collect();
+    let nineteen = ImportedTuning::new("19 equal", &nineteen).expect("reads");
+    let tritave = ImportedTuning::new("Tritave", &["9/7", "3/1"]).expect("reads");
+    let slot = SCALE.data_index("tuning").unwrap();
+    for block in [1, 77, 512] {
+        let (mut parts, scale) = imported_picked(block);
+        let steps = [
+            (
+                SlotData::Tuning(Arc::new(nineteen.clone())),
+                nineteen.tuning().pitch_of(1, 0),
+            ),
+            (SlotData::Tuning(Arc::new(tritave.clone())), 0.0),
+            (SlotData::Empty, note12(1)),
+        ];
+        for (data, expected) in steps {
+            parts.controller.set_data(scale, slot, data).unwrap();
+            parts.controller.commit().unwrap();
+            let out = render(&mut parts, 600, block, &[]).0;
+            assert!(
+                out.iter().all(|&x| x == expected),
+                "block {block}, {expected}: {:?}",
+                &out[..4]
+            );
+        }
+    }
+}
+
+/// An imported tritave tuning (9/7, 3/1) snaps the same in every period from
+/// -3 to +3, at block sizes 1, 77, and 512. The expected pitch is worked out
+/// here from the ratios, 1200 log2(3^o r) cents, not through `Tuning`.
+#[test]
+fn an_imported_tritave_snaps_in_every_period() {
+    let tritave = ImportedTuning::new("Tritave", &["9/7", "3/1"]).expect("reads");
+    let slot = SCALE.data_index("tuning").unwrap();
+    for block in [1, 77, 512] {
+        for period in -3..=3 {
+            for ratio in [1.0, 9.0 / 7.0] {
+                let cents = 1200.0 * (3f64.powi(period) * ratio).log2();
+                let mut parts = engine();
+                let c = &mut parts.controller;
+                let scale = c.add_module("loom.pitch.scale").unwrap();
+                let quantiser = c.add_module("loom.pitch.quantise").unwrap();
+                // 20 cents above the class: nearer it than any other.
+                fed(&mut parts, quantiser, cents + 20.0);
+                let c = &mut parts.controller;
+                let out = c.add_module("loom.io.audio-out").unwrap();
+                c.connect_named(quantiser, "out", out, "in").unwrap();
+                c.set_data(scale, slot, SlotData::Tuning(Arc::new(tritave.clone())))
+                    .unwrap();
+                c.set_param_named(scale, "tuning", BuiltIn::ALL.len() as f32).unwrap();
+                c.commit().unwrap();
+                let out = render(&mut parts, 100, block, &[]).0;
+                let expected = cents / 12_000.0;
+                for &x in &out[SETTLED..] {
+                    assert!(
+                        (f64::from(x) - expected).abs() < 1e-6,
+                        "block {block}, period {period}, ratio {ratio}: {x} against {expected}"
+                    );
+                }
+            }
+        }
+    }
+}

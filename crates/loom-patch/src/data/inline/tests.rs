@@ -740,7 +740,11 @@ fn a_bad_tuning_loads_empty_with_a_message() {
         r#"Tuning(name: "x", pitches: ["1/0"])"#.to_string(),
         r#"Tuning(name: "x", pitches: [])"#.to_string(),
         r#"Tuning(name: "x")"#.to_string(),
+        r#"Tuning(name: "x", pitches: ["0.0000001"])"#.to_string(),
         format!("Tuning(name: \"x\", pitches: [{many}])"),
+        // One character past the longest pitch, and far past it.
+        format!("Tuning(name: \"x\", pitches: [\"{}2/1\"])", "0".repeat(62)),
+        format!("Tuning(name: \"x\", pitches: [\"{}\"])", "1".repeat(100_000)),
     ] {
         let entries = format!("\"tuning\": {tuning}");
         assert_eq!(scale_messages(&entries), [TUNING_REFUSED], "{tuning}");
@@ -750,12 +754,21 @@ fn a_bad_tuning_loads_empty_with_a_message() {
     }
 }
 
-/// A long name is cut when it is read, and loses its hidden characters.
+/// A long name is cut to 80 characters as it is read, with no message, and
+/// a name loses its hidden characters. A pitch of the longest length reads.
 #[test]
 fn a_long_tuning_name_is_cut() {
-    let name = format!("\u{202e}{}", "n".repeat(1_000));
+    let name = "n".repeat(100_000);
     let entries = format!("\"tuning\": Tuning(name: \"{name}\", pitches: [\"2/1\"])");
     let imported = imported_of(&entries).expect("a tuning");
     assert_eq!(imported.name(), "n".repeat(loom_core::ImportedTuning::MAX_NAME));
     assert_eq!(scale_messages(&entries), [""; 0]);
+
+    let entries = "\"tuning\": Tuning(name: \"Werck\u{202e}meister\", pitches: [\"2/1\"])";
+    assert_eq!(imported_of(entries).expect("a tuning").name(), "Werckmeister");
+
+    let longest = format!("{}2/1", "0".repeat(61));
+    assert_eq!(longest.len(), loom_core::ImportedTuning::MAX_PITCH_CHARS);
+    let entries = format!("\"tuning\": Tuning(name: \"x\", pitches: [\"{longest}\"])");
+    assert_eq!(imported_of(&entries).expect("a tuning").pitches(), [longest]);
 }

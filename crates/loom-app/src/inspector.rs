@@ -1734,15 +1734,14 @@ impl App {
                 let words = |name: &str| match tuning {
                     None => "None".to_string(),
                     Some(tuning) => {
-                        let count = tuning.tuning().count();
-                        let notes = if count == 1 {
-                            "1 note".to_string()
-                        } else {
-                            format!("{count} notes")
-                        };
+                        let notes = crate::tuning_import::notes(tuning.tuning().count());
                         match tuning.period_word() {
+                            // A period in cents says its unit; a ratio stays
+                            // as written.
                             Some(period) => {
-                                format!("{name}, {notes}, period {}", loom_patch::data::name::shown(period))
+                                let unit = if period.contains('.') { " cents" } else { "" };
+                                let period = loom_patch::data::name::shown(period);
+                                format!("{name}, {notes}, period {period}{unit}")
                             }
                             None => format!("{name}, {notes}"),
                         }

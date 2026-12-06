@@ -38,9 +38,9 @@ pub(super) enum Written {
     /// them.
     Tuning {
         #[serde(default)]
-        name: String,
+        name: Cropped<{ ImportedTuning::MAX_NAME }>,
         #[serde(default)]
-        pitches: First<String, { ImportedTuning::MAX_PITCHES }>,
+        pitches: First<Cropped<{ ImportedTuning::MAX_PITCH_CHARS }>, { ImportedTuning::MAX_PITCHES }>,
     },
 }
 
@@ -154,8 +154,11 @@ impl Written {
             // A tuning cannot be cut to fit: without a pitch, its period or
             // its classes change. One that does not read leaves the slot
             // empty, so 12 equal plays.
-            Self::Tuning { name, pitches } => match ImportedTuning::new(&name, &pitches.list) {
-                Ok(tuning) if pitches.past == 0 => (SlotData::Tuning(Arc::new(tuning)), Cut::default()),
+            // A pitch longer than any pitch is not one.
+            Self::Tuning { name, pitches } => match ImportedTuning::new(&name.text, &pitches.list) {
+                Ok(tuning) if pitches.past == 0 && pitches.list.iter().all(|pitch| !pitch.past) => {
+                    (SlotData::Tuning(Arc::new(tuning)), Cut::default())
+                }
                 _ => (
                     SlotData::Empty,
                     Cut {
@@ -350,6 +353,48 @@ impl<'de> Deserialize<'de> for Markers {
             }
         })?;
         Ok(markers)
+    }
+}
+
+/// The first `N` characters of a string, and whether there were more. A
+/// long string in the file is never kept whole.
+#[derive(Default)]
+pub(super) struct Cropped<const N: usize> {
+    /// The first `N` characters.
+    text: String,
+    /// Whether the string was longer.
+    past: bool,
+}
+
+impl<const N: usize> AsRef<str> for Cropped<N> {
+    fn as_ref(&self) -> &str {
+        &self.text
+    }
+}
+
+impl<'de, const N: usize> Deserialize<'de> for Cropped<N> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        /// Keeps the first `N` characters of the string it visits.
+        struct Crop<const N: usize>;
+
+        impl<const N: usize> Visitor<'_> for Crop<N> {
+            type Value = Cropped<N>;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+                formatter.write_str("a string")
+            }
+
+            fn visit_str<E: Error>(self, value: &str) -> Result<Cropped<N>, E> {
+                let mut chars = value.chars();
+                let text = chars.by_ref().take(N).collect();
+                Ok(Cropped {
+                    text,
+                    past: chars.next().is_some(),
+                })
+            }
+        }
+
+        deserializer.deserialize_str(Crop::<N>)
     }
 }
 

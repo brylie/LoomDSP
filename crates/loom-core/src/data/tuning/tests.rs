@@ -48,6 +48,11 @@ fn each_fault_is_refused() {
         refused(&["5/4", "6/5"]),
         TuningRefused::Build(BuildError::PeriodNotHighest(1))
     );
+    assert_eq!(refused(&["0.5"]), TuningRefused::Build(BuildError::PeriodTooSmall(0)));
+    assert_eq!(
+        refused(&["-5.0", "2/1"]),
+        TuningRefused::Build(BuildError::NotRising(0))
+    );
     let many: Vec<String> = (1..=ImportedTuning::MAX_PITCHES + 1)
         .map(|k| format!("{k}.0"))
         .collect();

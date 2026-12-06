@@ -65,11 +65,11 @@ A scale is a choice of classes from a tuning. If one module used 12 steps and an
 
 ## Bringing your own tuning
 
-Many tunings exist beyond the built-in ones: historical temperaments such as Werckmeister III, scales from other musical traditions, and tunings that repeat at an interval other than the octave, such as Bohlen-Pierce, which repeats at the twelfth, 3/1. The Scala `.scl` file is a plain-text way to write one down, published by the Huygens-Fokker Foundation and read by many tools. It holds a name, the number of notes, and one pitch per line above 1/1, each either cents with a point (`701.955`) or a ratio (`3/2`). The last pitch is the period: the interval at which the tuning repeats.
+Many tunings exist beyond the built-in ones: historical temperaments such as Werckmeister III, scales from other musical traditions, and tunings that repeat at an interval other than the octave, such as Bohlen-Pierce, which repeats at the twelfth, 3/1. The Scala `.scl` file is a plain-text way to write one down, published by the Huygens-Fokker Foundation and read by many tools. It holds a name, the number of notes, and one pitch per line above 1/1, each either cents with a point (`701.955`) or a ratio (`3/2`). LoomDSP takes the last pitch as the period, the interval at which the tuning repeats, as tools commonly read the format.
 
-The Scale and Tuning module imports such a file and keeps it in the patch, so the patch plays the same on a computer without the file. It keeps each pitch as the file wrote it. *Why:* a ratio such as 3/2 is exact, while its cents, 701.955..., go on forever; a patch that stored cents would round the ratio a little at every save. Stored as written, 3/2 stays 3/2.
+The Scale and Tuning module imports such a file and keeps it in the patch, so the patch plays the same on a computer without the file. It keeps each pitch as the file wrote it. *Why:* a ratio such as 3/2 is exact, while its cents, 701.955..., go on forever. Kept as written, the ratio is turned into cents once, when the patch loads, and the patch keeps exactly what the player wrote: 3/2 stays 3/2.
 
-LoomDSP needs the pitches in rising order, each above the one before, because a tuning's steps are counted upward from class 0. The format's text does not say pitches must rise, so a file that lists them in another order is refused, with the line where the order breaks.
+LoomDSP needs the pitches in rising order, each above 1/1 and above the one before, because a tuning's steps are counted upward from class 0. The format's text does not say pitches must rise, so a file that lists them in another order is refused, with the line where the order breaks.
 
 ## Further reading
 

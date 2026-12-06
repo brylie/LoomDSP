@@ -144,7 +144,9 @@ fn each_refusal_names_its_line() {
         at(3, ScalaReason::Pitch("3/0".into(), PitchError::ZeroDenominator))
     );
     assert_eq!(refused("Name\n3\n5/4\n9/8\n2/1\n"), at(4, ScalaReason::NotRising));
-    assert_eq!(refused("Name\n2\n-0.0\n2/1\n"), at(3, ScalaReason::NotRising));
+    assert_eq!(refused("Name\n2\n-0.0\n2/1\n"), at(3, ScalaReason::NotAboveUnison));
+    assert_eq!(refused("Name\n1\n-5.0\n"), at(3, ScalaReason::NotAboveUnison));
+    assert_eq!(refused("Name\n1\n0.0000001\n"), at(3, ScalaReason::PeriodTooSmall));
     assert_eq!(refused("Name\n2\n5/4\n9/8\n"), at(4, ScalaReason::PeriodNotHighest));
     assert_eq!(refused("Name\n2\n5/4\n5/4\n"), at(4, ScalaReason::PeriodNotHighest));
     assert_eq!(
@@ -222,4 +224,20 @@ fn tuning_of_refuses_what_a_tuning_cannot_hold() {
     let many: Vec<&str> = many.iter().map(String::as_str).collect();
     assert_eq!(tuning_of(&pitches(&many)), Err(BuildError::TooManyNotes));
     assert_eq!(tuning_of(&pitches(&["2/1"])).map(|t| t.count()), Ok(1));
+    assert_eq!(tuning_of(&pitches(&["-5.0", "2/1"])), Err(BuildError::NotRising(0)));
+    assert_eq!(tuning_of(&pitches(&["0.0"])), Err(BuildError::NotRising(0)));
+}
+
+/// The period must be at least 1 cent: a smaller one would overflow the
+/// quantiser's count of periods. 1 cent itself is read.
+#[test]
+fn a_period_under_1_cent_is_refused() {
+    let pitches = |tokens: &[&str]| -> Vec<Pitch> { tokens.iter().map(|t| parse_pitch(t).expect(t)).collect() };
+    assert_eq!(tuning_of(&pitches(&["0.0000001"])), Err(BuildError::PeriodTooSmall(0)));
+    assert_eq!(tuning_of(&pitches(&["0.2", "0.5"])), Err(BuildError::PeriodTooSmall(1)));
+    assert_eq!(
+        tuning_of(&pitches(&["1.0"])).map(|t| t.period_cents()),
+        Ok(MIN_PERIOD_CENTS)
+    );
+    assert_eq!(refused("Tiny\n2\n0.2\n0.5\n"), at(4, ScalaReason::PeriodTooSmall));
 }

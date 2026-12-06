@@ -32,7 +32,8 @@ pub enum Message {
 
 /// What a slot's tuning choice plays with nothing imported, in the status
 /// line: picking Imported before any import.
-pub(crate) const NONE_YET: &str = "No tuning imported yet. Playing 12 equal. Use Import Scala file in the inspector.";
+pub(crate) const NONE_YET: &str =
+    "No tuning imported yet. Playing 12 equal. Use Import Scala file, near the end of the inspector.";
 
 /// What follows every refusal.
 const UNCHANGED: &str = "The tuning is unchanged.";
@@ -129,7 +130,7 @@ impl App {
         if !self.is_tuning_slot(module, index) {
             return;
         }
-        let Some(name) = self.imported(module).map(|tuning| tuning.name().to_string()) else {
+        let Some(name) = self.imported(module, index).map(|tuning| tuning.name().to_string()) else {
             return;
         };
         if let Err(error) = self.set_module_data(module, index, SlotData::Empty) {
@@ -163,15 +164,21 @@ impl App {
             .map(|param| (param, loom_modules::pitch::IMPORTED as f32))
     }
 
-    /// The tuning `module`'s tuning slot holds, if any.
-    pub(crate) fn imported(&self, module: ModuleId) -> Option<&Arc<ImportedTuning>> {
+    /// The tuning data slot `index` of `module` holds, if any.
+    pub(crate) fn imported(&self, module: ModuleId, index: usize) -> Option<&Arc<ImportedTuning>> {
+        self.session.controller.graph().node(module)?.data(index)?.tuning()
+    }
+
+    /// The tuning `module`'s first tuning slot holds, if any: the one the
+    /// Scale and Tuning module plays when Imported is picked.
+    pub(crate) fn module_tuning(&self, module: ModuleId) -> Option<&Arc<ImportedTuning>> {
         let node = self.session.controller.graph().node(module)?;
         let index = node
             .descriptor
             .data
             .iter()
             .position(|spec| spec.kind == DataKind::Tuning)?;
-        node.data(index)?.tuning()
+        self.imported(module, index)
     }
 
     /// The name of every module's imported tuning, which its Tuning select
@@ -181,7 +188,7 @@ impl App {
         graph
             .nodes()
             .filter(|(_, node)| node.descriptor.id == loom_core::SCALE_MODULE)
-            .filter_map(|(id, _)| self.imported(id).map(|tuning| (id, tuning.name())))
+            .filter_map(|(id, _)| self.module_tuning(id).map(|tuning| (id, tuning.name())))
             .collect()
     }
 
@@ -193,7 +200,7 @@ impl App {
         };
         let node = self.session.controller.graph().node(module);
         let picked = node.is_some_and(|node| node.params.get(index).is_some_and(|value| value.round() == imported));
-        param == index && picked && self.imported(module).is_none()
+        param == index && picked && self.module_tuning(module).is_none()
     }
 
     /// What the tuning select of `module` says to a screen reader while it
@@ -202,7 +209,7 @@ impl App {
         let (param, imported) = self.imported_choice(module)?;
         let node = self.session.controller.graph().node(module)?;
         let picked = node.params.get(index).is_some_and(|value| value.round() == imported);
-        (param == index && picked).then(|| match self.imported(module) {
+        (param == index && picked).then(|| match self.module_tuning(module) {
             Some(tuning) => format!("Imported: {}", tuning.name()),
             None => "Imported, none yet".to_string(),
         })
@@ -210,7 +217,7 @@ impl App {
 }
 
 /// `12 notes`, or `1 note`.
-fn notes(count: usize) -> String {
+pub(crate) fn notes(count: usize) -> String {
     if count == 1 {
         "1 note".to_string()
     } else {
@@ -274,11 +281,17 @@ pub(crate) fn line_words(error: &ScalaError) -> String {
                 PitchError::AboveLimit => format!("{token} is higher than 64 octaves, the most LoomDSP holds."),
             }
         }
+        ScalaReason::NotAboveUnison => {
+            "this pitch is not above 1/1. LoomDSP needs pitches in rising order, above 1/1.".to_string()
+        }
         ScalaReason::NotRising => {
             "this pitch is not above the one before. LoomDSP needs pitches in rising order.".to_string()
         }
         ScalaReason::PeriodNotHighest => {
             "the last pitch is the period, and it must be higher than every other pitch.".to_string()
+        }
+        ScalaReason::PeriodTooSmall => {
+            "the period is under 1 cent. LoomDSP needs a period of at least 1 cent.".to_string()
         }
         ScalaReason::TooFewPitches { count, found } => match found {
             0 => format!("the file says {}, but no pitches follow.", notes(*count)),

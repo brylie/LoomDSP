@@ -192,9 +192,9 @@ A tuning imported from a Scala `.scl` file ([scale and tuning, Import](scale-and
 | `pitches` | The pitches above 1/1, as the file writes them, the last of them the period: cents with a point, or a ratio. |
 
 - **The pitches are kept as written.** *Why:* a ratio such as `3/2` then never turns into rounded cents, so a just tuning stays exact through every save.
-- **Reading goes through the same checks as the file:** each pitch is read as a file's line is, and the pitches must make a tuning: 1 to 64 of them, each higher than the one before, none above 76,800 cents.
+- **Reading goes through the same checks as the file:** each pitch is read as a file's line is, and the pitches must make a tuning: 1 to 64 of them, each above 1/1 and higher than the one before, a period of at least 1 cent, none above 76,800 cents. A pitch longer than 64 characters is not a pitch.
 - **Written on one line,** and only while the slot holds a tuning. An empty slot is the default, which no patch writes.
-- **A tuning cannot be cut to fit,** since leaving out a pitch moves the period or the classes. A tuning that does not read, or that has more than 64 pitches, loads as an empty slot, so Imported plays 12 equal, and the message says `Scale and Tuning "Tuning file": the imported tuning could not be read, so 12 equal plays. Saving the patch loses what did not fit.` A name longer than 80 characters is cut, with no message.
+- **A tuning cannot be cut to fit,** since leaving out a pitch moves the period or the classes. A tuning that does not read, or that has more than 64 pitches, loads as an empty slot, so Imported plays 12 equal, and the message says `Scale and Tuning "Tuning file": the imported tuning could not be read, so 12 equal plays. Saving the patch loses what did not fit.` A name longer than 80 characters is cut as it is read, with no message.
 - **The engine never reads the slot.** The Scale and Tuning module's tables carry the tuning to the audio thread, built on the control thread.
 
 ## Buffer data
