@@ -431,12 +431,12 @@ fn delay_and_allpass_never_allocate_while_sweeping_parameters_and_inputs() {
         .expect("sine.ron has an audio-out");
     let lfo_phase = c.add_module("loom.phase.generator").unwrap();
     let lfo = c.add_module("loom.osc.sine").unwrap();
-    let lfo_scale = c.add_module("loom.math.mul").unwrap();
+    let lfo_scale = c.add_module("loom.level.scale").unwrap();
     let delay = c.add_module("loom.time.delay").unwrap();
     let allpass = c.add_module("loom.time.allpass").unwrap();
-    c.set_param_named(lfo_scale, "gain", 0.005).unwrap();
+    c.set_param_named(lfo_scale, "factor", 0.005).unwrap();
     c.connect_named(lfo_phase, "phase", lfo, "phase").unwrap();
-    c.connect_named(lfo, "out", lfo_scale, "a").unwrap();
+    c.connect_named(lfo, "out", lfo_scale, "in").unwrap();
     // Feed the sine voice through the delay line and all-pass in series, with
     // audio-rate time modulation on both.
     c.connect_named(voice, "out", delay, "in").unwrap();
@@ -1286,18 +1286,18 @@ fn divide_counting_never_allocates() {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
     let c = &mut parts.controller;
     // x = 10 * (x + 1) each sample: held at the largest f32 within a block.
-    let add = c.add_module("loom.math.add").unwrap();
-    let mul = c.add_module("loom.math.mul").unwrap();
-    c.set_param_named(add, "offset", 1.0).unwrap();
-    c.set_range(mul, 0, loom_core::ParamRange::new(-10.0, 10.0)).unwrap();
-    c.set_param_named(mul, "gain", 10.0).unwrap();
-    c.connect_named(add, "out", mul, "a").unwrap();
-    c.connect_named(mul, "out", add, "a").unwrap();
+    let shift = c.add_module("loom.level.scale").unwrap();
+    let scale = c.add_module("loom.level.scale").unwrap();
+    c.set_param_named(shift, "offset", 1.0).unwrap();
+    c.set_range(scale, 0, loom_core::ParamRange::new(-10.0, 10.0)).unwrap();
+    c.set_param_named(scale, "factor", 10.0).unwrap();
+    c.connect_named(shift, "out", scale, "in").unwrap();
+    c.connect_named(scale, "out", shift, "in").unwrap();
     let half = c.add_module("loom.math.constant").unwrap();
     c.set_param_named(half, "value", 0.5).unwrap();
     let zero = c.add_module("loom.math.constant").unwrap();
     let clipping = c.add_module("loom.math.div").unwrap();
-    c.connect_named(mul, "out", clipping, "a").unwrap();
+    c.connect_named(scale, "out", clipping, "a").unwrap();
     c.connect_named(half, "out", clipping, "b").unwrap();
     let guarding = c.add_module("loom.math.div").unwrap();
     c.connect_named(half, "out", guarding, "a").unwrap();

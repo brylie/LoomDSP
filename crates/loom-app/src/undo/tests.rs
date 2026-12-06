@@ -50,27 +50,27 @@ fn undo_removes_an_added_module_and_redo_brings_it_back_with_its_id_and_place() 
 #[test]
 fn a_change_that_ends_where_it_began_is_no_step() {
     let mut c = parts().controller;
-    let id = c.add_module("loom.math.mul").unwrap();
+    let id = c.add_module("loom.level.scale").unwrap();
     let positions = BTreeMap::new();
     let before = snap(&c, &positions);
     let start = c.graph().node(id).unwrap().params[0];
-    c.set_param_named(id, "gain", 0.9).unwrap();
-    c.set_param_named(id, "gain", start).unwrap();
+    c.set_param_named(id, "factor", 0.9).unwrap();
+    c.set_param_named(id, "factor", start).unwrap();
     assert!(diff(&before, &snap(&c, &positions), &BTreeSet::new()).is_none());
 }
 
 #[test]
 fn a_parameter_drag_is_one_step_that_undo_and_redo_swap() {
     let mut c = parts().controller;
-    let id = c.add_module("loom.math.mul").unwrap();
+    let id = c.add_module("loom.level.scale").unwrap();
     let mut positions = BTreeMap::new();
     let first = c.graph().node(id).unwrap().params.clone();
     let step = record(&mut c, &mut positions, |c| {
         for value in [0.1, 0.4, 0.8] {
-            c.set_param_named(id, "gain", value).unwrap();
+            c.set_param_named(id, "factor", value).unwrap();
         }
     });
-    assert_eq!(step.name(), "change Multiply Gain");
+    assert_eq!(step.name(), "change Scale Factor");
     undo(&step, &mut c, &mut positions);
     assert_eq!(c.graph().node(id).unwrap().params, first);
     redo(&step, &mut c, &mut positions);
@@ -116,9 +116,9 @@ fn removing_a_cable_and_adding_another_is_one_step() {
 #[test]
 fn undo_of_a_learned_mapping_restores_the_mapping_and_the_old_value() {
     let mut c = parts().controller;
-    let id = c.add_module("loom.math.mul").unwrap();
+    let id = c.add_module("loom.level.scale").unwrap();
     let mut positions = BTreeMap::new();
-    let param = c.graph().node(id).unwrap().descriptor.param_index("gain").unwrap();
+    let param = c.graph().node(id).unwrap().descriptor.param_index("factor").unwrap();
     let old = c.graph().node(id).unwrap().params[param];
     let before = snap(&c, &positions);
     let control = MidiControl {
@@ -166,7 +166,7 @@ fn removing_and_moving_a_mapping_can_be_undone() {
 #[test]
 fn a_hardware_move_of_a_mapped_parameter_is_not_part_of_a_step() {
     let mut c = parts().controller;
-    let id = c.add_module("loom.math.mul").unwrap();
+    let id = c.add_module("loom.level.scale").unwrap();
     let positions = BTreeMap::new();
     c.map_midi(
         MidiControl {
@@ -206,15 +206,15 @@ fn modulated_patch(c: &mut Controller) -> Vec<ModuleId> {
     c.set_param_named(lfo_phase, "tune", 3.0).ok();
     let lfo_a = c.add_module("loom.osc.sine").unwrap();
     let lfo_b = c.add_module("loom.osc.saw").unwrap();
-    let vca = c.add_module("loom.math.mul").unwrap();
+    let scaled = c.add_module("loom.level.scale").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.connect_named(phase, "phase", carrier, "phase").unwrap();
-    c.connect_named(carrier, "out", vca, "a").unwrap();
-    c.connect_named(vca, "out", out, "in").unwrap();
+    c.connect_named(carrier, "out", scaled, "in").unwrap();
+    c.connect_named(scaled, "out", out, "in").unwrap();
     c.connect_named(lfo_phase, "phase", lfo_a, "phase").unwrap();
     c.connect_named(lfo_phase, "phase", lfo_b, "phase").unwrap();
-    c.add_assignment_named(lfo_a, "out", vca, "gain", 0.3).unwrap();
-    c.add_assignment_named(lfo_b, "out", vca, "gain", 0.2).unwrap();
+    c.add_assignment_named(lfo_a, "out", scaled, "factor", 0.3).unwrap();
+    c.add_assignment_named(lfo_b, "out", scaled, "factor", 0.2).unwrap();
     c.commit().unwrap();
     vec![lfo_phase, lfo_a, lfo_b]
 }
@@ -279,12 +279,12 @@ fn undo_with_no_room_for_the_modules_changes_nothing() {
 #[test]
 fn a_new_step_drops_the_redo_steps_and_the_history_keeps_200() {
     let mut c = parts().controller;
-    let id = c.add_module("loom.math.mul").unwrap();
+    let id = c.add_module("loom.level.scale").unwrap();
     let mut positions = BTreeMap::new();
     let mut history = History::default();
     let mut step_for = |c: &mut Controller, value: f32| {
         record(c, &mut positions, |c| {
-            c.set_param_named(id, "gain", value).unwrap();
+            c.set_param_named(id, "factor", value).unwrap();
         })
     };
     let first = step_for(&mut c, 0.11);
@@ -409,11 +409,11 @@ fn moving_a_mapping_to_another_parameter_is_named_a_move() {
 #[test]
 fn the_saved_mark_follows_the_history_position() {
     let mut c = parts().controller;
-    let id = c.add_module("loom.math.mul").unwrap();
+    let id = c.add_module("loom.level.scale").unwrap();
     let mut positions = BTreeMap::new();
     let mut step_for = |c: &mut Controller, value: f32| {
         record(c, &mut positions, |c| {
-            c.set_param_named(id, "gain", value).unwrap();
+            c.set_param_named(id, "factor", value).unwrap();
         })
     };
     let mut history = History::default();
@@ -440,13 +440,13 @@ fn the_saved_mark_follows_the_history_position() {
 #[test]
 fn a_trimmed_history_loses_the_saved_state() {
     let mut c = parts().controller;
-    let id = c.add_module("loom.math.mul").unwrap();
+    let id = c.add_module("loom.level.scale").unwrap();
     let mut positions = BTreeMap::new();
     let mut history = History::default();
     history.mark_saved();
     for n in 0..LIMIT + 1 {
         let step = record(&mut c, &mut positions, |c| {
-            c.set_param_named(id, "gain", 0.1 + n as f32 * 0.001).unwrap();
+            c.set_param_named(id, "factor", 0.1 + n as f32 * 0.001).unwrap();
         });
         history.push(step);
     }
@@ -643,7 +643,7 @@ fn undo_of_a_depth_change_fades() {
             c.set_param_named(phase, "tune", -4.65).unwrap();
             let sine = c.add_module("loom.osc.sine").unwrap();
             c.connect_named(phase, "phase", sine, "phase").unwrap();
-            let seen = c.add_module("loom.math.add").unwrap();
+            let seen = c.add_module("loom.level.scale").unwrap();
             let join = c.add_module("loom.mix.join").unwrap();
             let out = c.add_module("loom.io.audio-out").unwrap();
             c.connect_named(seen, "out", join, "left").unwrap();

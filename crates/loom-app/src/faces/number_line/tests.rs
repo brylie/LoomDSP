@@ -139,10 +139,10 @@ fn each_number_line_says_its_line() {
         parts.extend(live_words(d, &form, node, &now));
         parts.join(" ")
     };
-    let id = add(&mut c, "loom.math.add", &[("offset", 0.1)]);
+    let id = add(&mut c, "loom.math.add", &[]);
     assert_eq!(
-        line(&c, id, &[0.64, -0.58], 0.16, None),
-        "Add number line. A 0.64 plus B minus 0.58 plus offset 0.10 equals 0.16."
+        line(&c, id, &[0.64, -0.58], 0.06, None),
+        "Add number line. A 0.64 plus B minus 0.58 equals 0.06."
     );
     let id = add(&mut c, "loom.math.sub", &[]);
     assert_eq!(
@@ -223,6 +223,42 @@ fn remaps_rulers_are_its_own_range_ends() {
     assert!(handles.is_empty());
 }
 
+/// Scale's two rulers follow the offset's chosen range, so an offset on its
+/// wide range stays on the face, and never the factor's; they share that
+/// one scale, so only the lower ruler labels its ticks (module-faces.md,
+/// G26; ADR-0072).
+#[test]
+fn scales_rulers_follow_the_offsets_chosen_range() {
+    let mut c = controller();
+    let id = add(&mut c, "loom.level.scale", &[]);
+    let offset = c.graph().node(id).unwrap().descriptor.param_index("offset").unwrap();
+    let ranges = |c: &Controller| {
+        let node = c.graph().node(id).unwrap();
+        rulers(&form_of(c, id), node)
+            .iter()
+            .map(|r| r.range)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(ranges(&c), [[-1.0, 1.0]; 2], "the default range");
+    c.set_range(id, offset, ParamRange::new(-10.0, 10.0)).unwrap();
+    assert_eq!(ranges(&c), [[-10.0, 10.0]; 2], "the wide range");
+    let node = c.graph().node(id).unwrap();
+    let form = form_of(&c, id);
+    let (picture, _) = picture(node.descriptor, node.descriptor.face().unwrap().1, &form, node);
+    assert!(picture.shared);
+    assert!(picture.rulers[0].ticks.iter().all(|tick| tick.label.is_empty()));
+    assert!(picture.rulers[1].ticks.iter().any(|tick| !tick.label.is_empty()));
+    c.set_range(id, offset, ParamRange::new(-1.0, 1.0)).unwrap();
+    assert_eq!(ranges(&c), [[-1.0, 1.0]; 2], "back on the default range");
+    let factor = c.graph().node(id).unwrap().descriptor.param_index("factor").unwrap();
+    c.set_range(id, factor, ParamRange::new(-10.0, 10.0)).unwrap();
+    assert_eq!(
+        ranges(&c),
+        [[-1.0, 1.0]; 2],
+        "the factor's range leaves the rulers alone"
+    );
+}
+
 /// A face says "minus" for a negative number and never "minus 0.00".
 #[test]
 fn a_face_says_minus_and_never_minus_zero() {
@@ -232,15 +268,12 @@ fn a_face_says_minus_and_never_minus_zero() {
 }
 
 /// Every setting of a number line is said with no reading, and once with
-/// one (module-faces.md, rule 2).
+/// one, and Add, which has none, says only its name with no reading
+/// (module-faces.md, rule 2).
 #[test]
 fn a_number_line_says_its_settings_with_and_without_a_reading() {
     let mut c = controller();
-    for (kind, setting) in [
-        ("loom.math.add", "offset"),
-        ("loom.level.scale", "offset"),
-        ("loom.level.clamp", "low"),
-    ] {
+    for (kind, setting) in [("loom.level.scale", "offset"), ("loom.level.clamp", "low")] {
         let id = add(&mut c, kind, &[(setting, 0.1)]);
         let node = c.graph().node(id).unwrap();
         let form = form_of(&c, id);
@@ -257,6 +290,18 @@ fn a_number_line_says_its_settings_with_and_without_a_reading() {
             assert!(line.contains("0.10"), "{kind}: {line}");
         }
     }
+    // Add has no setting, so with no reading it says only its name.
+    let id = add(&mut c, "loom.math.add", &[]);
+    let node = c.graph().node(id).unwrap();
+    let form = form_of(&c, id);
+    let none = LineInputs {
+        inputs: vec![None; 2],
+        output: None,
+        counts: None,
+    };
+    let mut parts = value(node.descriptor, node.descriptor.face().unwrap().1, &form, node, 0).parts;
+    parts.extend(live_words(node.descriptor, &form, node, &none));
+    assert_eq!(parts.join(" "), "Add number line.");
 }
 
 /// A phase is below 1, so a face never says 1.00.
@@ -526,29 +571,29 @@ fn param(ui: &Ui, id: u32, name: &str) -> f32 {
 }
 
 /// A number line's handle moves with every arrow as an arrow on its twin
-/// does, Shift finer: Add's Offset (one handle), and Clamp's Low and High
+/// does, Shift finer: Scale's Offset (one handle), and Clamp's Low and High
 /// inside the face, which Enter enters (module-faces.md, Handles on the
 /// number line and the phase ring; ADR-0055).
 #[test]
 fn a_number_lines_handles_move_as_their_twins_arrows() {
     let mut ui = Ui::open("../dev/number-lines.ron");
-    let (add, clamp) = (3, 6);
-    ui.app_mut().session.selection = [add].into_iter().collect();
-    ui.app_mut().a11y.request_control(Some((add, 0)));
+    let (scale, clamp) = (7, 6);
+    ui.app_mut().session.selection = [scale].into_iter().collect();
+    ui.app_mut().a11y.request_control(Some((scale, 0)));
     let _ = ui.redraw();
     // One step of the Offset knob, over its chosen range of -1 to 1.
     let step = 0.02;
-    let before = param(&ui, add, "offset");
+    let before = param(&ui, scale, "offset");
     ui.tap(Key::Right, Modifiers::NONE);
-    assert!((param(&ui, add, "offset") - (before + step)).abs() < 1e-5, "Right");
+    assert!((param(&ui, scale, "offset") - (before + step)).abs() < 1e-5, "Right");
     ui.tap(Key::Up, Modifiers::NONE);
     assert!(
-        (param(&ui, add, "offset") - (before + 2.0 * step)).abs() < 1e-5,
+        (param(&ui, scale, "offset") - (before + 2.0 * step)).abs() < 1e-5,
         "Up moves along too"
     );
     ui.tap(Key::Left, Modifiers::SHIFT);
     assert!(
-        (param(&ui, add, "offset") - (before + 2.0 * step - step / 10.0)).abs() < 1e-5,
+        (param(&ui, scale, "offset") - (before + 2.0 * step - step / 10.0)).abs() < 1e-5,
         "Shift is 10 times finer"
     );
     // Clamp has two handles: Enter goes in, on Low; Space grabs it, and

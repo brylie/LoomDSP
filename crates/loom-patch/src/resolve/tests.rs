@@ -112,7 +112,7 @@ fn a_transient_value_is_released_and_not_set() {
 fn a_module_from_a_graph_adds_back_with_its_values_ranges_and_label() {
     let new_engine = || loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
     let mut from = new_engine();
-    let id = from.controller.add_module("loom.math.add").unwrap();
+    let id = from.controller.add_module("loom.level.scale").unwrap();
     let node = from.controller.graph().node(id).unwrap();
     let offset = node.descriptor.param_index("offset").unwrap();
     let wide = node.descriptor.params[offset]
@@ -121,10 +121,10 @@ fn a_module_from_a_graph_adds_back_with_its_values_ranges_and_label() {
         .iter()
         .copied()
         .find(|range| Some(*range) != node.descriptor.params[offset].default_range())
-        .expect("Add's offset offers a second range");
+        .expect("Scale's offset offers a second range");
     from.controller.set_range(id, offset, wide).unwrap();
     from.controller.set_param(id, offset, wide.max).unwrap();
-    from.controller.set_label(id, Some("Sum".into()));
+    from.controller.set_label(id, Some("Shift".into()));
     let module = ResolvedModule::from_node(id, from.controller.graph().node(id).unwrap(), Layout::default());
 
     let mut to = new_engine();
@@ -132,7 +132,7 @@ fn a_module_from_a_graph_adds_back_with_its_values_ranges_and_label() {
     let added = to.controller.graph().node(ModuleId(40)).unwrap();
     assert_eq!(added.params[offset], wide.max);
     assert_eq!(added.range(offset), Some(wide));
-    assert_eq!(added.label.as_deref(), Some("Sum"));
+    assert_eq!(added.label.as_deref(), Some("Shift"));
 }
 
 /// Every example patch resolves the same way for a file and for the
@@ -168,7 +168,7 @@ fn file_and_clipboard_agree_on_every_example() {
 #[test]
 fn writing_a_resolved_module_gives_back_the_saved_module() {
     let text = r#"Patch(version: 1, modules: [
-        (id: 3, kind: "loom.math.add@1", label: Some("Sum"), params: {"offset": 0.5}, position: Some((40.0, 80.0)), size: (6, 4)),
+        (id: 3, kind: "loom.level.scale@1", label: Some("Shift"), params: {"offset": 0.5}, position: Some((40.0, 80.0)), size: (6, 4)),
         (id: 9, kind: "future.effect@2", label: Some("Shimmer"), params: {"mix": 0.0}, ranges: {"mix": (0.0, 1.0)}),
     ])"#;
     let patch = patch(text);

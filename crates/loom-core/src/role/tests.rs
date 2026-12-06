@@ -212,19 +212,19 @@ fn a_map_onto_another_role_names_own_name_is_refused() {
     );
 }
 
-/// Filter and Effect are thru roles, and no other initial role is: an
-/// empty Filter or Effect slot passes its input through (ADR-0043). Every
-/// thru role has the required audio `in` and `out` a thru needs.
+/// Filter, Shaper, and Effect are thru roles, and no other initial role
+/// is: an empty Filter, Shaper, or Effect slot passes its input through
+/// (ADR-0043, #767). Every thru role has the required audio `in` and `out`
+/// a thru needs.
 #[test]
-fn filter_and_effect_are_the_thru_roles() {
+fn filter_shaper_and_effect_are_the_thru_roles() {
     let thru: Vec<&str> = roles::ALL.iter().filter(|r| r.thru).map(|r| r.id).collect();
-    assert_eq!(thru, ["loom.role.filter", "loom.role.effect"]);
+    assert_eq!(thru, ["loom.role.filter", "loom.role.shaper", "loom.role.effect"]);
     for role in roles::ALL {
         if role.thru {
             assert!(role.can_be_thru(), "{}", role.id);
         }
     }
-    assert!(roles::SHAPER.can_be_thru(), "Shaper could be one later");
     assert!(!roles::ENVELOPE.can_be_thru());
 }
 

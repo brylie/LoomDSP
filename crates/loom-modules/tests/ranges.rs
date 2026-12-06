@@ -20,8 +20,8 @@ fn engine() -> EngineParts {
     create_engine(loom_modules::registry(), config)
 }
 
-/// Multiply `gain` of `module`, and its selected range.
-fn gain(parts: &EngineParts, module: ModuleId) -> (f32, Option<ParamRange>) {
+/// Scale `factor` of `module`, and its selected range.
+fn factor(parts: &EngineParts, module: ModuleId) -> (f32, Option<ParamRange>) {
     let node = parts.controller.graph().node(module).unwrap();
     (node.params[0], node.range(0))
 }
@@ -40,25 +40,25 @@ fn a_smaller_range_clamps_and_a_wider_one_keeps_the_value() {
     let mut parts = engine();
     let c = &mut parts.controller;
     let (one, two) = (
-        c.add_module("loom.math.mul").unwrap(),
-        c.add_module("loom.math.mul").unwrap(),
+        c.add_module("loom.level.scale").unwrap(),
+        c.add_module("loom.level.scale").unwrap(),
     );
     c.set_param(one, 0, 0.8).unwrap();
     c.set_param(two, 0, 0.8).unwrap();
-    assert_eq!(gain(&parts, one), (0.8, Some(DEFAULT)));
+    assert_eq!(factor(&parts, one), (0.8, Some(DEFAULT)));
 
     let c = &mut parts.controller;
     c.set_range(one, 0, FINE).unwrap();
-    assert_eq!(gain(&parts, one), (0.1, Some(FINE)), "smaller: clamped");
+    assert_eq!(factor(&parts, one), (0.1, Some(FINE)), "smaller: clamped");
     assert_eq!(
-        gain(&parts, two),
+        factor(&parts, two),
         (0.8, Some(DEFAULT)),
         "the other module keeps its own"
     );
 
     let c = &mut parts.controller;
     c.set_range(one, 0, WIDE).unwrap();
-    assert_eq!(gain(&parts, one), (0.1, Some(WIDE)), "wider: kept");
+    assert_eq!(factor(&parts, one), (0.1, Some(WIDE)), "wider: kept");
     // An edit is clamped to the selected range.
     let c = &mut parts.controller;
     c.set_range(one, 0, FINE).unwrap();
@@ -66,7 +66,7 @@ fn a_smaller_range_clamps_and_a_wider_one_keeps_the_value() {
 
     let refused = parts.controller.set_range(one, 0, ParamRange::new(-2.0, 2.0));
     assert!(matches!(refused, Err(LoomError::NoSuchRange { .. })), "{refused:?}");
-    assert_eq!(gain(&parts, one), (0.1, Some(FINE)), "a refusal changes nothing");
+    assert_eq!(factor(&parts, one), (0.1, Some(FINE)), "a refusal changes nothing");
 }
 
 /// Rules 4 and 5: modulation depth is a share of the selected range, and
@@ -78,14 +78,14 @@ fn modulation_stays_inside_the_selected_range() {
     let c = &mut parts.controller;
     let one = c.add_module("loom.math.constant").unwrap();
     c.set_param(one, 0, 1.0).unwrap();
-    let mul = c.add_module("loom.math.mul").unwrap();
+    let scale = c.add_module("loom.level.scale").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(one, "out", mul, "a").unwrap();
-    c.connect_named(mul, "out", out, "in").unwrap();
-    c.set_param(mul, 0, 0.0).unwrap();
-    c.set_range(mul, 0, FINE).unwrap();
+    c.connect_named(one, "out", scale, "in").unwrap();
+    c.connect_named(scale, "out", out, "in").unwrap();
+    c.set_param(scale, 0, 0.0).unwrap();
+    c.set_range(scale, 0, FINE).unwrap();
     // A full-scale source at full depth: far past the top of the range.
-    c.add_assignment(OutputRef { module: one, port: 0 }, mul, 0, 1.0)
+    c.add_assignment(OutputRef { module: one, port: 0 }, scale, 0, 1.0)
         .unwrap();
     c.commit().unwrap();
     let left = render(&mut parts, 4_800);
@@ -93,7 +93,7 @@ fn modulation_stays_inside_the_selected_range() {
     assert!((last - 0.1).abs() < 1e-6, "clamped to the top of -0.1 to 0.1: {last}");
     assert!(left.iter().all(|&x| x <= 0.1 + 1e-6));
 
-    parts.controller.set_range(mul, 0, DEFAULT).unwrap();
+    parts.controller.set_range(scale, 0, DEFAULT).unwrap();
     parts.controller.commit().unwrap();
     let last = *render(&mut parts, 4_800).last().unwrap();
     assert!((last - 1.0).abs() < 1e-6, "now the top of -1 to 1: {last}");
@@ -108,9 +108,9 @@ fn a_control_change_spans_the_selected_range() {
     };
     let mut parts = engine();
     let c = &mut parts.controller;
-    let mul = c.add_module("loom.math.mul").unwrap();
-    c.set_range(mul, 0, FINE).unwrap();
-    c.map_midi(CC, mul, 0).unwrap();
+    let scale = c.add_module("loom.level.scale").unwrap();
+    c.set_range(scale, 0, FINE).unwrap();
+    c.map_midi(CC, scale, 0).unwrap();
     c.commit().unwrap();
     for (value, expected) in [(127, 0.1), (0, -0.1)] {
         assert!(
@@ -120,8 +120,8 @@ fn a_control_change_spans_the_selected_range() {
         );
         render(&mut parts, 64);
         parts.controller.sync_midi();
-        let (gain, _) = gain(&parts, mul);
-        assert!((gain - expected).abs() < 1e-6, "CC {value}: {gain}");
+        let (factor, _) = factor(&parts, scale);
+        assert!((factor - expected).abs() < 1e-6, "CC {value}: {factor}");
     }
 }
 
@@ -133,28 +133,31 @@ fn a_control_change_spans_the_selected_range() {
 fn set_range_refuses_what_is_not_offered() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let mul = c.add_module("loom.math.mul").unwrap();
+    let scale = c.add_module("loom.level.scale").unwrap();
     let lfo = c.add_module("loom.mod.lfo").unwrap();
     assert!(matches!(
         c.set_range(ModuleId(99), 0, FINE),
         Err(LoomError::UnknownModule(_))
     ));
-    assert!(matches!(c.set_range(mul, 7, FINE), Err(LoomError::NoSuchParam { .. })));
+    assert!(matches!(
+        c.set_range(scale, 7, FINE),
+        Err(LoomError::NoSuchParam { .. })
+    ));
     let error = c.set_range(lfo, 0, FINE).unwrap_err();
     assert!(matches!(error, LoomError::NoSuchRange { .. }), "{error:?}");
-    let error = c.set_range(mul, 0, ParamRange::new(0.0, 2.0)).unwrap_err();
+    let error = c.set_range(scale, 0, ParamRange::new(0.0, 2.0)).unwrap_err();
     assert_eq!(
         error.to_string(),
-        format!("parameter `gain` of module {mul} offers no range 0 to 2")
+        format!("parameter `factor` of module {scale} offers no range 0 to 2")
     );
 
-    c.set_range(mul, 0, WIDE).unwrap();
-    c.set_param(mul, 0, 9.0).unwrap();
+    c.set_range(scale, 0, WIDE).unwrap();
+    c.set_param(scale, 0, 9.0).unwrap();
     // -10 to 10 is both listed and the full range; the full range of a
     // parameter is always accepted.
     let full = ParamRange::new(-10.0, 10.0);
-    c.set_range(mul, 0, full).unwrap();
-    assert_eq!(gain(&parts, mul), (9.0, Some(full)));
+    c.set_range(scale, 0, full).unwrap();
+    assert_eq!(factor(&parts, scale), (9.0, Some(full)));
 }
 
 /// A range change that must clamp the value, while the command queue is
@@ -167,21 +170,21 @@ fn a_failed_clamp_keeps_the_old_range() {
     };
     let mut parts = create_engine(loom_modules::registry(), config);
     let c = &mut parts.controller;
-    let mul = c.add_module("loom.math.mul").unwrap();
-    c.set_param(mul, 0, 0.8).unwrap();
+    let scale = c.add_module("loom.level.scale").unwrap();
+    c.set_param(scale, 0, 0.8).unwrap();
     // In the engine now, so its edits are commands. A new module takes its
     // values directly until the commit (live patching spec, rule 7).
     c.commit().unwrap();
     // Fill the queue: the engine is not running, so nothing drains it.
-    while c.set_param(mul, 0, 0.8).is_ok() {}
-    let error = c.set_range(mul, 0, FINE).unwrap_err();
+    while c.set_param(scale, 0, 0.8).is_ok() {}
+    let error = c.set_range(scale, 0, FINE).unwrap_err();
     assert!(matches!(error, LoomError::QueueFull), "{error:?}");
-    assert_eq!(gain(&parts, mul), (0.8, Some(DEFAULT)));
+    assert_eq!(factor(&parts, scale), (0.8, Some(DEFAULT)));
     // Editing a parameter that does not exist names it.
     let c = &mut parts.controller;
-    assert!(matches!(c.set_param(mul, 9, 0.0), Err(LoomError::NoSuchParam { .. })));
+    assert!(matches!(c.set_param(scale, 9, 0.0), Err(LoomError::NoSuchParam { .. })));
     assert!(matches!(
-        c.set_params(mul, &[(9, 0.0)]),
+        c.set_params(scale, &[(9, 0.0)]),
         Err(LoomError::NoSuchParam { .. })
     ));
 }
@@ -194,20 +197,20 @@ fn a_failed_clamp_keeps_the_old_range() {
 fn a_limit_narrows_only_the_midi_span() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let mul = c.add_module("loom.math.mul").unwrap();
-    c.set_range(mul, 0, FINE).unwrap();
+    let scale = c.add_module("loom.level.scale").unwrap();
+    c.set_range(scale, 0, FINE).unwrap();
     let spans = |c: &loom_core::Controller| {
-        let node = c.graph().node(mul).unwrap();
+        let node = c.graph().node(scale).unwrap();
         let (knob, midi) = (node.spec(0).unwrap(), node.midi_spec(0).unwrap());
         ((knob.min, knob.max), (midi.min, midi.max))
     };
     assert_eq!(spans(c), ((-0.1, 0.1), (-0.1, 0.1)), "no limit");
-    c.set_limits([(mul, 0, ParamRange::new(0.0, 0.5))]).unwrap();
+    c.set_limits([(scale, 0, ParamRange::new(0.0, 0.5))]).unwrap();
     assert_eq!(spans(c), ((-0.1, 0.1), (0.0, 0.1)), "the overlap");
-    c.set_limits([(mul, 0, ParamRange::new(0.5, 1.0))]).unwrap();
+    c.set_limits([(scale, 0, ParamRange::new(0.5, 1.0))]).unwrap();
     assert_eq!(spans(c), ((-0.1, 0.1), (0.5, 1.0)), "no overlap: the limit");
     c.set_limits([]).unwrap();
-    assert_eq!(c.graph().node(mul).unwrap().limit(0), None, "cleared");
+    assert_eq!(c.graph().node(scale).unwrap().limit(0), None, "cleared");
 }
 
 /// `set_limits` cuts a limit to the parameter's bounds and refuses one
@@ -217,14 +220,14 @@ fn a_limit_narrows_only_the_midi_span() {
 fn set_limits_refuses_what_is_not_a_span() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let mul = c.add_module("loom.math.mul").unwrap();
-    c.set_limits([(mul, 0, ParamRange::new(-50.0, 0.5))]).unwrap();
-    let kept = c.graph().node(mul).unwrap().limit(0);
+    let scale = c.add_module("loom.level.scale").unwrap();
+    c.set_limits([(scale, 0, ParamRange::new(-50.0, 0.5))]).unwrap();
+    let kept = c.graph().node(scale).unwrap().limit(0);
     assert_eq!(kept, Some(ParamRange::new(-10.0, 0.5)), "cut to the bounds");
     for (module, index, limit) in [
-        (mul, 0, ParamRange::new(20.0, 30.0)),
-        (mul, 0, ParamRange::new(0.5, 0.5)),
-        (mul, 0, ParamRange::new(f32::NAN, 0.5)),
+        (scale, 0, ParamRange::new(20.0, 30.0)),
+        (scale, 0, ParamRange::new(0.5, 0.5)),
+        (scale, 0, ParamRange::new(f32::NAN, 0.5)),
     ] {
         let refused = c.set_limits([(module, index, limit)]);
         assert!(matches!(refused, Err(LoomError::InvalidLimit { .. })), "{refused:?}");
@@ -234,10 +237,14 @@ fn set_limits_refuses_what_is_not_a_span() {
         Err(LoomError::UnknownModule(_))
     ));
     assert!(matches!(
-        c.set_limits([(mul, 9, FINE)]),
+        c.set_limits([(scale, 9, FINE)]),
         Err(LoomError::NoSuchParam { .. })
     ));
-    assert_eq!(c.graph().node(mul).unwrap().limit(0), kept, "a refusal changes nothing");
+    assert_eq!(
+        c.graph().node(scale).unwrap().limit(0),
+        kept,
+        "a refusal changes nothing"
+    );
 }
 
 /// A waiting pickup reports the value the hardware stands for in the
@@ -251,14 +258,14 @@ fn a_waiting_pickup_reports_the_value_in_the_swept_span() {
     };
     let mut parts = engine();
     let c = &mut parts.controller;
-    let mul = c.add_module("loom.math.mul").unwrap();
-    c.set_param(mul, 0, 0.05).unwrap();
-    c.set_limits([(mul, 0, ParamRange::new(0.0, 0.1))]).unwrap();
+    let scale = c.add_module("loom.level.scale").unwrap();
+    c.set_param(scale, 0, 0.05).unwrap();
+    c.set_limits([(scale, 0, ParamRange::new(0.0, 0.1))]).unwrap();
     let options = loom_core::MidiMappingOptions {
         mode: loom_core::MidiMode::Pickup,
         ..loom_core::MidiMappingOptions::DEFAULT
     };
-    c.map_midi_with(CC, mul, 0, options).unwrap();
+    c.map_midi_with(CC, scale, 0, options).unwrap();
     c.commit().unwrap();
     assert!(
         parts

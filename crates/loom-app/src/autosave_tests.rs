@@ -401,7 +401,7 @@ fn restore_reports_unknown_modules() {
         crashed.join("patch.ron"),
         r#"Patch(version: 1, metadata: Metadata(name: "x"), modules: [
             PatchModule(id: 1, kind: "future.effect@1"),
-            PatchModule(id: 2, kind: "loom.math.mul@1", params: {"gain": 5.0}, ranges: {"gain": (-0.1, 0.1)}),
+            PatchModule(id: 2, kind: "loom.level.scale@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)}),
         ])"#,
     )
     .unwrap();

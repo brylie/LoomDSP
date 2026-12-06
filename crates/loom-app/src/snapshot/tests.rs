@@ -561,9 +561,9 @@ fn a_second_run_replaces_the_first_runs_pictures() {
     let mut app = crate::tests::app();
     let c = &mut app.session.controller;
     let sine = c.add_module("loom.osc.sine").unwrap();
-    let level = c.add_module("loom.math.mul").unwrap();
+    let level = c.add_module("loom.level.amp").unwrap();
     let spectrum = c.add_module("loom.display.spectrum").unwrap();
-    c.connect_named(sine, "out", level, "a").unwrap();
+    c.connect_named(sine, "out", level, "in").unwrap();
     c.connect_named(level, "out", spectrum, "in").unwrap();
     assert!(app.commit());
     let trace = |app: &App| {

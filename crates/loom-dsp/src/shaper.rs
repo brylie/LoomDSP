@@ -1,4 +1,5 @@
-//! Waveshapers with less aliasing (`docs/design/shapers.md`, rules 7 to 10).
+//! Waveshapers with less aliasing (`docs/design/shapers.md`, rules 7 to 10;
+//! explainer `docs/learn/distortion-and-aliasing.md`).
 //!
 //! A curve applied to each sample makes harmonics above half the sample rate,
 //! and they fold back as tones that are not in the music. A [`Waveshaper`]

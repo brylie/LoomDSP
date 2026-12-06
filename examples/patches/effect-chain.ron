@@ -1,6 +1,7 @@
 // The built-in Effect chain (MT-STRUCT-04) on a plucked saw from MIDI Note:
 // its definition is the same as crates/loom-app/library/Effect chain.ron,
 // which a test checks (docs/design/sub-patches.md, Built-in abstractions).
+// AD mode: one pluck, whatever the gate does.
 Patch(
     version: 1,
     metadata: Metadata(
@@ -50,7 +51,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.midi.note@1", position: Some((-240.0, 0.0))),
         PatchModule(id: 2, kind: "loom.osc.saw@1", position: Some((240.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.env.envelope@1", params: {"attack": 0.002, "decay": 0.15, "sustain": 0.0, "release": 0.1}, position: Some((240.0, 180.0))),
+        PatchModule(id: 3, kind: "loom.env.envelope@1", params: {"attack": 0.002, "decay": 0.15, "mode": 1.0}, position: Some((240.0, 180.0))),
         PatchModule(id: 4, kind: "loom.level.amp@1", params: {"gain": 0.5}, position: Some((540.0, 0.0))),
         PatchModule(id: 5, kind: "loom.struct.subpatch@1", subpatch: Some("effect chain"), position: Some((870.0, 0.0))),
         PatchModule(id: 6, kind: "loom.io.audio-out@1", position: Some((1290.0, 0.0))),

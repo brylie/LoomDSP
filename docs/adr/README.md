@@ -121,3 +121,4 @@ Some older ADRs use `Refines` where a sentence stopped holding, such as ADR-0041
 | [0069](0069-a-buffer-reader-owns-its-audio.md) | A buffer reader owns its audio | Accepted |
 | [0070](0070-a-module-can-widen-by-its-audio.md) | A module can widen by its audio | Accepted |
 | [0071](0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md) | Phase modulation in cycles, added after the phase is chosen | Accepted |
+| [0072](0072-math-modules-are-single-purpose.md) | Math modules are single-purpose | Accepted |

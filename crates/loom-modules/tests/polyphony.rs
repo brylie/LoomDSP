@@ -985,30 +985,30 @@ fn queued_voice_copies_start_with_the_latest_ordinary_value() {
     });
     let c = &mut parts.controller;
     let source = c.add_module("test.voices").unwrap();
-    let add = c.add_module("loom.math.add").unwrap();
+    let scale = c.add_module("loom.level.scale").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.set_param_named(source, "value", 0.0).unwrap();
-    c.connect_named(source, "out", add, "a").unwrap();
-    c.connect_named(add, "out", out, "in").unwrap();
+    c.connect_named(source, "out", scale, "in").unwrap();
+    c.connect_named(scale, "out", out, "in").unwrap();
     c.commit().unwrap();
     assert_eq!(render(&mut parts), [0.0; 512]);
 
     let c = &mut parts.controller;
-    let port = c.output_ref(add, "out").unwrap();
+    let port = c.output_ref(scale, "out").unwrap();
     c.add_probe(port, ProbeKind::Scope).unwrap(); // Keep the width edit staged.
     c.set_param_named(source, "voices", 5.0).unwrap();
     assert!(matches!(c.commit(), Err(LoomError::QueueFull)));
-    assert_eq!(c.slots_of(add), 4, "three copies were already queued");
+    assert_eq!(c.slots_of(scale), 4, "three copies were already queued");
     assert!(matches!(
-        c.set_param_named(add, "offset", 0.25),
+        c.set_param_named(scale, "offset", 0.25),
         Err(LoomError::QueueFull)
     ));
-    let node = c.graph().node(add).unwrap();
+    let node = c.graph().node(scale).unwrap();
     assert_eq!(node.params[node.descriptor.param_index("offset").unwrap()], 0.0);
     assert_eq!(render(&mut parts), [0.0; 512]);
 
     let c = &mut parts.controller;
-    c.set_param_named(add, "offset", 0.125).unwrap();
+    c.set_param_named(scale, "offset", 0.125).unwrap();
     assert_eq!(c.commit().unwrap().width(port).voices, 5);
     // The pending edit, one remaining insert, and the swap use all three
     // commands. Every voice, including the three queued early, adds 0.125.
@@ -1419,7 +1419,7 @@ fn removing_the_chosen_voice_hands_off_in_retrigger() {
 const POLYSYNTH_VOICE_CHAIN: [u32; 7] = [1, 2, 3, 4, 7, 8, 9];
 
 /// The polysynth example's one-voice modules, by module ID: the LFO, the
-/// Multiply that sets its depth, and Voice Merge.
+/// Scale that sets its depth, and Voice Merge.
 const POLYSYNTH_ONE_VOICE: [u32; 3] = [5, 6, 10];
 
 /// The polysynth example's width of every output of `module`.
@@ -1438,7 +1438,7 @@ fn output_widths(parts: &EngineParts, module: u32) -> Vec<(&'static str, Width)>
 
 /// The shipped polysynth compiles with no feedback loop, nothing skipped, and
 /// no stereo copies. Every output from MIDI Note through the Amplifier is 8
-/// mono voices, and the LFO, its Multiply, and Voice Merge give one mono
+/// mono voices, and the LFO, its Scale, and Voice Merge give one mono
 /// voice (polyphony.md, The shipped example). The variant with the `level`
 /// cable is tested in `tests/polyphonic_midi.rs`.
 #[test]
@@ -1500,8 +1500,9 @@ fn eight_held_notes_peak(patch: &str) -> f32 {
 const LARGE_VOICE_CHAIN: std::ops::RangeInclusive<u32> = 1..=66;
 
 /// The large reference patch's module runs per block, which its benchmark
-/// record states (docs/benchmarks).
-const LARGE_RUNS_PER_BLOCK: usize = 553;
+/// record states (docs/benchmarks): 553 when it was measured, and one more
+/// since its vibrato depth became a Multiply then a Scale (ADR-0072).
+const LARGE_RUNS_PER_BLOCK: usize = 554;
 
 /// The large reference patch's Voice Merge. Every module from it on, and the
 /// shared noise source and its filter just before it, gives one voice.

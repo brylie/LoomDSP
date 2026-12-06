@@ -8,8 +8,8 @@
 use loom_core::signal::trigger;
 use loom_core::{MidiEvent, TransportSettings};
 use loom_modules::{
-    ALL, clock, display, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, midi, mix, osc, phase,
-    pitch, rand, route, structure, time, transport, ui,
+    ALL, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, midi, mix, osc,
+    phase, pitch, rand, route, structure, time, transport, ui,
 };
 use loom_test::{Harness, Signal, reference};
 
@@ -292,23 +292,23 @@ fn envelope_loop() {
         .check(reference!("envelope_loop"));
 }
 
+/// Reference render for `loom.math.add`: a phase ramp plus a constant.
 #[test]
 fn add() {
     Harness::new(&math::ADD)
         .seconds(0.02)
         .input("a", Signal::phase(100.0))
         .input("b", Signal::constant(0.25))
-        .param("offset", 0.5)
         .check(reference!("add"));
 }
 
+/// Reference render for `loom.math.mul`: a phase ramp times a constant.
 #[test]
 fn mul() {
     Harness::new(&math::MUL)
         .seconds(0.02)
         .input("a", Signal::phase(100.0))
         .input("b", Signal::constant(0.5))
-        .param("gain", 2.0)
         .check(reference!("mul"));
 }
 
@@ -1079,6 +1079,7 @@ fn every_dsp_module_has_a_reference_test() {
         &mix::JOIN,
         &mix::SPLIT,
         &dynamics::DYNAMICS,
+        &distort::shaper::SHAPER,
         &fx::delay::DELAY,
         &fx::reverb::REVERB,
         &eq::EQ,
@@ -1495,6 +1496,29 @@ fn split() {
 /// both sides of its threshold.
 fn falling_tone(frame: usize) -> f32 {
     (frame as f32 * 0.05).sin() * (-(frame as f32) / 2_000.0).exp()
+}
+
+/// Every curve of the Shaper, on a falling tone at +18 dB of drive, with a
+/// little bias: Harmonic at its default, 3 (shapers.md, Curves).
+#[test]
+fn shaper() {
+    for (curve, path) in [
+        (0.0, reference!("shaper_saturate")),
+        (1.0, reference!("shaper_soft_clip")),
+        (2.0, reference!("shaper_hard_clip")),
+        (3.0, reference!("shaper_fold")),
+        (4.0, reference!("shaper_rectify")),
+        (5.0, reference!("shaper_half_rectify")),
+        (6.0, reference!("shaper_harmonic")),
+    ] {
+        Harness::new(&distort::shaper::SHAPER)
+            .seconds(0.1)
+            .input("in", Signal::from_fn(falling_tone))
+            .param("curve", curve)
+            .param("drive", 0.5)
+            .param("bias", 0.1)
+            .check(path);
+    }
 }
 
 /// Every mode of Dynamics, with its own settings.

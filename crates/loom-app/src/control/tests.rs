@@ -2944,7 +2944,7 @@ fn open_keeps_load_notes_in_the_status_line() {
     let noted = dir.join("noted.ron");
     std::fs::write(
         &noted,
-        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.math.mul@1", params: {"gain": 5.0}, ranges: {"gain": (-0.1, 0.1)})])"#,
+        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.scale@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})])"#,
     )
     .unwrap();
     let line = serde_json::json!({ "cmd": "open", "path": noted }).to_string();

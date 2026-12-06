@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-Limits how fast a signal can rise and fall. Times are per 1.0 of change, so a glide takes the same time on any signal.
+Limits how fast a signal can rise and fall. Times are per 1.0 of change: the same speed on any signal; a larger jump takes longer.
 
 | | |
 |---|---|
@@ -43,11 +43,11 @@ Limits how fast a signal can rise and fall. Times are per 1.0 of change, so a gl
 
 Use Slew to slow down changes. On a pitch it makes a glide between notes. On a stepped control it smooths the steps, and on a gate it softens the edges.
 
-Rise and Fall are the times to move up or down by 1.0, so a glide takes the same time on any signal. Set them apart for a slow rise and a fast fall, or the other way round.
+Rise and Fall are the times to move up or down by 1.0. That is the same speed on any signal, so a larger jump takes longer: on a pitch, a glide of one octave (0.1) takes a tenth of the time. Set them apart for a slow rise and a fast fall, or the other way round.
 
 ## Example patch
 
-Adds pitch glide between incoming MIDI notes.
+Adds pitch glide between incoming MIDI notes. At rise and fall 1.0, an octave glides in 100 ms.
 
 ```ron
 Patch(
@@ -55,7 +55,7 @@ Patch(
     metadata: Metadata(name: "Portamento"),
     modules: [
         PatchModule(id: 1, kind: "loom.midi.note@1"),
-        PatchModule(id: 2, kind: "loom.level.slew@1", params: {"rise": 0.1, "fall": 0.1}),
+        PatchModule(id: 2, kind: "loom.level.slew@1", params: {"rise": 1.0, "fall": 1.0}),
         PatchModule(id: 3, kind: "loom.osc.triangle@1"),
         PatchModule(id: 4, kind: "loom.io.audio-out@1"),
     ],

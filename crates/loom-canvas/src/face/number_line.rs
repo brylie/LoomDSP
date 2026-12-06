@@ -20,6 +20,9 @@ use loom_ui_core::{Color, Point, Rect, Size};
 pub const LEVEL_ONE: f32 = DARK.faces.line.level_one;
 /// The heights of two rulers, input above and output below (G26).
 pub const LEVELS_TWO: [f32; 2] = DARK.faces.line.levels_two;
+/// The heights of two rulers on one scale, labelled once under the lower
+/// (Scale, G26).
+pub const LEVELS_SHARED: [f32; 2] = DARK.faces.line.levels_shared;
 /// A tick's length below its ruler: layout, since its label sits under it.
 pub const TICK: f32 = DARK.faces.line.tick;
 /// The line's geometry: its widths, dots, arrows, brackets, and dashes.
@@ -53,6 +56,9 @@ pub struct LinePicture {
     /// ruler, with the handle at its head: the ruler, and the two places
     /// (module-faces.md, the number line's handles table; Add and Scale).
     pub offset: Option<(u8, [f32; 2])>,
+    /// True when the two rulers share one scale and only the lower labels
+    /// its ticks (Scale, G26): they sit at [`LEVELS_SHARED`].
+    pub shared: bool,
 }
 
 /// What a number line shows live: its marks, and lines of text under its
@@ -152,27 +158,30 @@ pub fn place(value: f32, [low, high]: [f32; 2]) -> (f32, Option<End>) {
 }
 
 /// The height of ruler `ruler` of `rulers` in the plot, from its bottom (0)
-/// to its top (1): where a handle on it sits.
-pub fn level(ruler: usize, rulers: usize) -> f32 {
+/// to its top (1): where a handle on it sits. `shared` is
+/// [`LinePicture::shared`].
+pub fn level(ruler: usize, rulers: usize, shared: bool) -> f32 {
     if rulers > 1 {
-        LEVELS_TWO[ruler.min(1)]
+        let levels = if shared { LEVELS_SHARED } else { LEVELS_TWO };
+        levels[ruler.min(1)]
     } else {
         LEVEL_ONE
     }
 }
 
-/// A handle's place on ruler `ruler` of `rulers`, at `at` along it.
-pub fn handle_place(at: f32, ruler: usize, rulers: usize) -> HandlePlace {
+/// A handle's place on ruler `ruler` of `rulers`, at `at` along it, with
+/// `shared` as [`LinePicture::shared`].
+pub fn handle_place(at: f32, ruler: usize, rulers: usize, shared: bool) -> HandlePlace {
     HandlePlace {
         x: at,
-        y: level(ruler, rulers),
+        y: level(ruler, rulers, shared),
         shown: true,
     }
 }
 
 /// The world point at `at` along ruler `ruler`.
 fn point(layout: &FaceLayout, picture: &LinePicture, ruler: usize, at: f32) -> Point {
-    layout.at(at, level(ruler, picture.rulers.len().max(1)))
+    layout.at(at, level(ruler, picture.rulers.len().max(1), picture.shared))
 }
 
 /// A line from `from` to `to`, `width` wide, as one turned capsule.

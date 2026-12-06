@@ -161,7 +161,7 @@ fn a_limit_is_an_orange_bracket() {
         zero: None,
         ..picture()
     };
-    let place = handle_place(0.25, 0, 1);
+    let place = handle_place(0.25, 0, 1, false);
     let mut shapes = Vec::new();
     build(&layout(), &picture, &[place], true, style, &mut shapes);
     let orange = shapes
@@ -179,7 +179,7 @@ fn no_still_mark_meets_a_tick_label() {
     let style = &loom_style::DARK;
     let layout = layout();
     let size = crate::tile_text::LABEL_SIZE;
-    for (brackets, handles) in [(true, vec![handle_place(0.25, 0, 1)]), (false, Vec::new())] {
+    for (brackets, handles) in [(true, vec![handle_place(0.25, 0, 1, false)]), (false, Vec::new())] {
         let picture = LinePicture {
             brackets,
             zone: None,
@@ -347,7 +347,7 @@ fn the_offset_is_its_own_arrow_and_the_guard_line_stays_at_reduced() {
     build(
         &layout(),
         &with_offset,
-        &[handle_place(0.8, 0, 1)],
+        &[handle_place(0.8, 0, 1, false)],
         true,
         style,
         &mut shapes,
@@ -497,4 +497,38 @@ fn a_repeated_label_that_is_not_both_ends_keeps_its_place() {
     assert_eq!(texts, ["0", "1"]);
     let middle = (layout.at(0.0, LEVEL_ONE).x + layout.at(1.0, LEVEL_ONE).x) * 0.5;
     assert!(shown[0].1.x < middle - 20.0, "the 0 stays at the left end: {shown:?}");
+}
+
+/// Scale's two rulers share one scale, so only the lower one labels its
+/// ticks, and at the shared heights those labels stay inside the face's
+/// focus ring, 2 px in from its edge, on its 11 by 3 face (module-faces.md,
+/// A face as a focus stop; G26). At the heights of two rulers that each
+/// label their ticks, the lower row of labels would reach under the ring.
+#[test]
+fn scales_shared_labels_stay_inside_the_focus_ring() {
+    let layout = layout();
+    let inner = layout.area.expand(-crate::face::FOCUS_INSET);
+    let half = crate::tile_text::LABEL_SIZE * 0.5;
+    let ruler = |labelled: bool| RulerView {
+        ticks: [(0.0, "-1"), (0.5, "0"), (1.0, "1")]
+            .into_iter()
+            .map(|(at, text)| Tick {
+                at,
+                label: if labelled { text.to_string() } else { String::new() },
+            })
+            .collect(),
+    };
+    let bottom = |shared: bool| {
+        let picture = LinePicture {
+            rulers: vec![ruler(false), ruler(true)],
+            shared,
+            ..LinePicture::default()
+        };
+        let labels: Vec<_> = tick_labels(&layout, &picture).collect();
+        assert_eq!(labels.len(), 3, "only the lower ruler is labelled");
+        labels.iter().map(|(_, at)| at.y + half).fold(f32::MIN, f32::max)
+    };
+    let floor = inner.y + inner.height;
+    assert!(bottom(true) <= floor + 1e-4, "{} under {floor}", bottom(true));
+    assert!(bottom(false) > floor, "the unshared heights would cross the ring");
 }

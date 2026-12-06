@@ -69,13 +69,13 @@ Patch(
         PatchModule(id: 2, kind: "loom.gate.euclid@1", params: {"steps": 8, "hits": 3}),
         PatchModule(id: 3, kind: "loom.env.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.08}),
         PatchModule(id: 4, kind: "loom.osc.noise@1"),
-        PatchModule(id: 5, kind: "loom.math.mul@1", params: {"gain": 0.3}),
+        PatchModule(id: 5, kind: "loom.level.amp@1", params: {"gain": 0.3}),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),
     ],
     cables: [
         PatchCable(from: (2, "trigger"), to: (3, "gate")),
-        PatchCable(from: (4, "out"), to: (5, "a")),
-        PatchCable(from: (3, "out"), to: (5, "b")),
+        PatchCable(from: (4, "out"), to: (5, "in")),
+        PatchCable(from: (3, "out"), to: (5, "level")),
         PatchCable(from: (5, "out"), to: (6, "in")),
     ],
 )

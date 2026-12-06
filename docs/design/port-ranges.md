@@ -19,7 +19,7 @@ Each port says what range of values it usually carries, so the app can tell the 
 
 > My Constant feeds the oscillator's pitch input, and the sound jumped ten octaves. I want the inspector to tell me that the cable carries 0 to 10 while the input expects about -0.5 to 0.5, and to offer a one-click fix. I do not want the module to change itself behind my back.
 
-Every cable is `f32` and polymorphic (ADR-0007). That freedom is the point, but today the only way to see what a cable carries is a scope. The signal type gives a convention ("audio is about -1 to 1"), and many outputs do not follow it: a Constant set to 5 sends 5, and a Multiply with a gain of 4 sends -4 to 4.
+Every cable is `f32` and polymorphic (ADR-0007). That freedom is the point, but today the only way to see what a cable carries is a scope. The signal type gives a convention ("audio is about -1 to 1"), and many outputs do not follow it: a Constant set to 5 sends 5, and a Scale with a factor of 4 sends -4 to 4.
 
 During the control ranges discussion ([#122](https://github.com/brylie/LoomDSP/issues/122)), the question came up: could modules publish their output ranges, so connected modules configure themselves? This spec answers: publish ranges as hints (Tier 1), estimate them through the graph for information (Tier 2), and offer suggestions the player accepts with a click (Tier 3). Never reconfigure a module automatically. Rule 13 explains why.
 
@@ -88,8 +88,8 @@ The built-in math modules get hooks that use interval arithmetic:
 | Module | Sent range |
 |---|---|
 | Constant | `value` to `value` |
-| Add | `a + b + offset`, adding the lowest and the highest ends |
-| Multiply | `a × b × gain`: the lowest and highest of the products of the ends. An unconnected B counts as 1, as the module does. |
+| Add | `a + b`, adding the lowest and the highest ends |
+| Multiply | `a × b`: the lowest and highest of the products of the ends. An unconnected B counts as 1, as the module does. |
 
 *Why an unconnected B counts as 1:* its `PortDefault` is 1, so with no cable B reads 1, and the hook can read that default rather than the connected flags. (Before #21 the 1 was made in the module's code while the default said 0.)
 
@@ -128,7 +128,7 @@ The width matters for warnings. A warning that a gate *never* goes high is safe,
 
 ### Tier 3: suggestions, never automatic changes
 
-- **Match range.** A parameter that offers ranges ([control ranges](control-ranges.md)) can show a **Match** button next to its Range selector, for example "Match: -1 to 1". Clicking it selects the smallest listed range that holds the expected ranges of every input the module's output feeds. For Constant `value`, that is the whole rule. Add `offset` gets the same rule only while neither A nor B has a cable, because Add then sends just its offset, as a Constant does. With a cable on A or B, the offset that keeps the output in range depends on the inputs, so Add offers no Match (see Open points). For Multiply `gain`, see Open points too.
+- **Match range.** A parameter that offers ranges ([control ranges](control-ranges.md)) can show a **Match** button next to its Range selector, for example "Match: -1 to 1". Clicking it selects the smallest listed range that holds the expected ranges of every input the module's output feeds. For Constant `value`, that is the whole rule. Scale `offset` gets the same rule only while `in` has no cable, because Scale then sends just its offset, as a Constant does. With a cable on `in`, the offset that keeps the output in range depends on the input, so Scale offers no Match for it (see Open points). For Scale `factor`, see Open points too.
 - **No suggestion** when the module's output has no cable, when the match is the range already selected, or when only the widest range would hold it.
 - Clicking Match is the same as picking that range by hand. Control ranges rule 6 applies: a smaller range clamps the value, a wider one keeps it. It is one undo step.
 - **New module from a cable.** If the canvas gets a gesture that creates a module from a dragged cable (not specified yet), the new module's ranges are chosen once, by the same match rule, instead of the author's defaults. From then on they are ordinary saved choices, and nothing changes them except the player.
@@ -175,8 +175,8 @@ The width matters for warnings. A warning that a gate *never* goes high is safe,
 
 ### Tier 2
 
-- [ ] A Constant at 5 into Multiply A, with B unconnected and gain 2, gives Multiply a sent range of 10 to 10.
-- [ ] Add with A from an oscillator (-1 to 1), B from an envelope (0 to 1), and offset 0.5 sends -0.5 to 2.5.
+- [ ] A Constant at 5 into Multiply A, with a Constant at 2 into B, gives Multiply a sent range of 10 to 10.
+- [ ] Add with A from an oscillator (-1 to 1) and B from an envelope (0 to 1) sends -1 to 2.
 - [ ] A modulated parameter uses its selected control range in the hook.
 - [ ] In `fm-feedback.ron`, the oscillator sends -1 to 1, and outputs with hooks inside the loop are unknown.
 - [ ] A gate input fed 0 to 0.3 shows the "never goes high" warning. A gate input fed by an unknown range shows none.
@@ -217,7 +217,7 @@ Settled on 2026-11-01 from the written leanings ([#146](https://github.com/bryli
 
 - **Overestimation** is shown with "about" for received and sent ranges and "up to" in warnings, as drafted above. Hover text on the range explains in one sentence why an estimate can be wider than the signal, and links the explainer.
 - **Warnings** use the thresholds in the table: more than 4 times the expected span, or no overlap. They show only in the inspector; canvas ports get no mark. *Why:* marks would add clutter to every patch for advice.
-- **Match** is offered for Constant `value`, and for Add `offset` only while A and B have no cable. Multiply `gain` gets no Match. The default for a module made from a dragged cable waits for that gesture.
+- **Match** is offered for Constant `value`, and for Scale `offset` only while `in` has no cable. Scale `factor` gets no Match. The default for a module made from a dragged cable waits for that gesture.
 - **API:** `Controller::port_range(port)` and a list of warnings, so `loom check` prints the same warnings as the app.
 - **Phase:** Tiers 2 and 3 are M3.5.
 - **Explainer:** "What is on this cable?" in `docs/learn/`, written with Tier 2 and linked from this spec.
