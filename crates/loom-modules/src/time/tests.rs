@@ -513,3 +513,93 @@ fn delay_and_allpass_stay_bounded_under_audio_rate_time_modulation() {
         }
     }
 }
+
+/// The time a module reads at after `time_in`, run in blocks of `block`:
+/// its `time_now`.
+fn time_now_after(module: &mut dyn Module, time_in: &[f32], block: usize) -> f32 {
+    let silence = vec![0.0; time_in.len()];
+    let mut out = vec![0.0; block];
+    for (input, time) in silence.chunks(block).zip(time_in.chunks(block)) {
+        let frames = input.len();
+        run(
+            module,
+            48_000.0,
+            &[input, time],
+            &[true, true],
+            &mut [&mut out[..frames]],
+            &[],
+        );
+    }
+    let mut values = [0.0; 1];
+    module.displays(&mut values);
+    values[0]
+}
+
+/// The Delay Line's and the All-Pass's `time_now` is the knob plus the
+/// Time input, clamped as the line reads, and the same at block sizes 1,
+/// 77, and 512 (module-faces.md, The taps face; delay.md).
+#[test]
+fn time_now_is_the_time_read_at_any_block_size() {
+    // A sweep of the Time input that ends 50 ms above the knob.
+    let sweep: Vec<f32> = (0..1_200).map(|i| i as f32 / 1_199.0 * 0.05).collect();
+    let past_the_end = vec![10.0; 600];
+    let below_the_floor = vec![-10.0; 600];
+    // The longest each line reads, as the line itself says.
+    let line_most = delay::DelayLine::new(2.0, 48_000.0).tick_samples(f64::INFINITY);
+    let allpass_most = delay::Allpass::new(0.2, 48_000.0).tick_samples(f64::INFINITY);
+    for (name, make, knob, most, floor) in [
+        (
+            "Delay Line",
+            (|time| make_delay(48_000.0, time)) as fn(f32) -> Box<dyn Module>,
+            0.2,
+            (line_most / 48_000.0) as f32,
+            1.0,
+        ),
+        (
+            "All-Pass",
+            |time| make_allpass(48_000.0, time, 0.5),
+            0.01,
+            (allpass_most / 48_000.0) as f32,
+            2.0,
+        ),
+    ] {
+        // A knob away from its default shows before any frame: `reset`,
+        // which follows a new module's first values, sets `time_now`.
+        let fresh = make(knob * 0.5);
+        let mut values = [0.0; 1];
+        fresh.displays(&mut values);
+        assert_eq!(values[0], knob * 0.5, "{name}: the knob before any frame");
+        for (time_in, want) in [
+            (&sweep, knob + 0.05),
+            (&past_the_end, most),
+            (&below_the_floor, floor / 48_000.0),
+        ] {
+            let times: Vec<f32> = [1, 77, 512]
+                .into_iter()
+                .map(|block| time_now_after(make(knob).as_mut(), time_in, block))
+                .collect();
+            assert_eq!(times, [times[0]; 3], "{name}: the same at every block size");
+            assert!((times[0] - want).abs() < 1e-6, "{name}: {} for {want}", times[0]);
+        }
+    }
+}
+
+/// The Delay Line's and the All-Pass's `time_now` have words in the one
+/// format for seconds, so a sub-patch surface that exposes it shows a
+/// readout, as delay.md says, not a light.
+#[test]
+fn a_lines_time_now_reads_in_the_one_format() {
+    for d in [&DELAY, &ALLPASS] {
+        let spec = &d.displays[0];
+        assert_eq!(spec.name, "time_now");
+        let text = spec.text.expect("its words");
+        let params: Vec<f32> = d.params.iter().map(|p| p.default).collect();
+        let read = loom_core::PanelRead {
+            displays: &[0.2],
+            params: &params,
+            tempo: 120.0,
+            beats_per_bar: 4.0,
+        };
+        assert_eq!(text(&read), "200 ms", "{}", d.id);
+    }
+}

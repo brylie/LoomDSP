@@ -1,0 +1,190 @@
+//! Tests for the Delay's taps face: its stems, its handles, the hollow
+//! mark, and its words.
+
+use super::*;
+use crate::fx::delay::{CLEAN, DELAY, TAPE};
+
+/// 120 BPM in 4/4.
+const TEMPO: Tempo = Tempo {
+    bpm: 120.0,
+    quarters_per_bar: 4.0,
+};
+
+/// The sample rate the faces are drawn at.
+const RATE: f64 = 48_000.0;
+
+/// Every parameter at its default, then `changes` set.
+fn params(changes: &[(usize, f32)]) -> Vec<f32> {
+    let mut values: Vec<f32> = DELAY.params.iter().map(|p| p.default).collect();
+    for &(index, value) in changes {
+        values[index] = value;
+    }
+    values
+}
+
+/// The index of a note name in the Notes list.
+fn note(name: &str) -> f32 {
+    NOTE_NAMES.iter().position(|&n| n == name).expect("a note name") as f32
+}
+
+/// With N taps, stem k of repeat r sits at `r × T + k × T / N`, at
+/// `feedback^r × (N - k + 1) / N`; the first repeat is solid and the later
+/// ones faded; T is the time `process` moves to; and the stems stop at the
+/// last above -60 dB (module-faces.md, The taps face, by module).
+#[test]
+fn the_delays_stems_are_its_repeats_and_taps() {
+    let four = params(&[(Delay::MODE, CLEAN as f32), (Delay::TAPS, 4.0), (Delay::FEEDBACK, 50.0)]);
+    let picture = delay_stems(&four, TEMPO, RATE);
+    let (time, held) = taps_time(&four, TEMPO, RATE);
+    assert_eq!((picture.time, picture.held), (time, held));
+    // Every stem of every repeat above -60 dB, up to the axis's end, in
+    // time order: a repeat's quiet last taps can fall under the floor while
+    // the next repeat's first taps are still above it.
+    let expected: Vec<(f64, f64, bool)> = (0..64)
+        .flat_map(|repeat| {
+            (1..=4).map(move |k| {
+                let at = (repeat as f64 + k as f64 / 4.0) * time;
+                let level = 0.5f64.powi(repeat) * (5 - k) as f64 / 4.0;
+                (at, level, repeat > 0)
+            })
+        })
+        .filter(|&(at, level, _)| level > FLOOR && at <= MOST_SECONDS)
+        .collect();
+    assert_eq!(picture.stems.len(), expected.len());
+    for (i, (stem, (at, level, faded))) in picture.stems.iter().zip(&expected).enumerate() {
+        assert!((f64::from(stem.time) - at).abs() < 1e-6, "{i}: {stem:?}");
+        assert!((f64::from(stem.level) - level).abs() < 1e-6, "{i}: {stem:?}");
+        assert_eq!(stem.faded, *faded, "{i}");
+    }
+    assert_eq!(picture.hollow, None);
+    // Time at the knob, Note at its own length, both at 1 / N; Feedback on
+    // the first stem of the second repeat.
+    assert_eq!(picture.handles[0], [0.375, 0.25]);
+    assert_eq!(picture.handles[1][1], 0.25);
+    assert!((f64::from(picture.handles[2][0]) - (time + time / 4.0)).abs() < 1e-6);
+    assert_eq!(picture.handles[2][1], 0.5);
+    let second = &picture.stems[4];
+    assert_eq!([second.time, second.level], picture.handles[2]);
+}
+
+/// A repeat whose last taps fall under -60 dB ends there, and the next
+/// repeat's first taps, still above it, are drawn: at 10 ms, 4 taps, and
+/// 50%, repeat 8's fourth tap is under the floor, and repeat 9 has stems at
+/// 92.5 and 95 ms (module-faces.md, Close stems merge: every echo above -60
+/// dB).
+#[test]
+fn a_repeat_under_the_floor_does_not_end_the_next_one() {
+    let short = params(&[
+        (Delay::MODE, CLEAN as f32),
+        (Delay::TIME, 0.01),
+        (Delay::TAPS, 4.0),
+        (Delay::FEEDBACK, 50.0),
+    ]);
+    let picture = delay_stems(&short, TEMPO, RATE);
+    let at = |seconds: f32| picture.stems.iter().any(|stem| (stem.time - seconds).abs() < 1e-6);
+    assert!(at(0.0875), "repeat 8, tap 3");
+    assert!(!at(0.09), "repeat 8, tap 4, under the floor");
+    assert!(at(0.0925) && at(0.095), "repeat 9, taps 1 and 2");
+    assert!(picture.stems.iter().all(|stem| f64::from(stem.level) > FLOOR));
+}
+
+/// At 100% feedback the repeats hold, so the stems stop at the axis's end,
+/// 8 s; at 0% there is the first repeat alone.
+#[test]
+fn the_stems_stop_at_the_axis_end_and_at_minus_60_db() {
+    let held = params(&[(Delay::FEEDBACK, 100.0), (Delay::TIME, 1.0)]);
+    let picture = delay_stems(&held, TEMPO, RATE);
+    assert_eq!(picture.stems.len(), 8);
+    assert!(picture.stems.iter().all(|stem| f64::from(stem.time) <= MOST_SECONDS));
+    let none = params(&[(Delay::FEEDBACK, 0.0)]);
+    assert_eq!(delay_stems(&none, TEMPO, RATE).stems.len(), 1);
+}
+
+/// Reverse and Shimmer draw the first stem alone, and their Feedback handle
+/// is the hollow mark at (2T, feedback); their line adds "Repeats follow
+/// the mode." (delay-effect.md, The Taps face).
+#[test]
+fn reverse_and_shimmer_draw_one_stem_and_the_hollow_mark() {
+    for mode in [REVERSE, SHIMMER] {
+        let values = params(&[(Delay::MODE, mode as f32), (Delay::FEEDBACK, 50.0)]);
+        let picture = delay_stems(&values, TEMPO, RATE);
+        assert_eq!(picture.stems.len(), 1, "mode {mode}");
+        assert_eq!(picture.hollow, Some(FEEDBACK_HANDLE));
+        assert!((f64::from(picture.handles[2][0]) - 2.0 * picture.time).abs() < 1e-6);
+        assert_eq!(picture.handles[2][1], 0.5);
+        let line = face_line(&PanelRead {
+            displays: &[picture.time as f32, 0.0],
+            params: &values,
+            tempo: 120.0,
+            beats_per_bar: 4.0,
+        });
+        assert!(line.ends_with("Feedback 50%. Repeats follow the mode."), "{line}");
+    }
+}
+
+/// In Notes mode the Note handle sits at the note's own length before the
+/// 8 s hold, so 1 bar at 20 BPM sits past the axis end while the stem is
+/// held at 8 s; and two notes held at 8 s keep their own places
+/// (module-faces.md, The handles).
+#[test]
+fn the_note_handle_sits_at_the_notes_own_length() {
+    let slow = Tempo {
+        bpm: 20.0,
+        quarters_per_bar: 4.0,
+    };
+    let bar = params(&[(Delay::TIME_MODE, 1.0), (Delay::TIME_NOTE, note("1 bar"))]);
+    let picture = delay_stems(&bar, slow, RATE);
+    assert!(picture.held);
+    assert_eq!(picture.stems[0].time, 8.0);
+    assert_eq!(picture.handles[1][0], 12.0, "4 beats at 20 BPM");
+    let dotted = note_place(&bar, slow, note("1 bar dotted") as usize);
+    assert!(dotted > 12.0);
+}
+
+/// The face's line is the spoken line, with "Spread 40%: repeats alternate
+/// sides." while Spread is above 0, and nothing more at 0
+/// (module-faces.md, Stereo).
+#[test]
+fn the_line_says_the_spread() {
+    let tape = params(&[(Delay::MODE, TAPE as f32), (Delay::SPREAD, 40.0)]);
+    let line = face_line(&PanelRead {
+        displays: &[0.375, 0.0],
+        params: &tape,
+        tempo: 120.0,
+        beats_per_bar: 4.0,
+    });
+    assert_eq!(
+        line,
+        "Delay, Tape. 375 ms, a dotted eighth. Feedback 40%, 8 echoes above minus 60 dB. Spread 40%: repeats alternate sides."
+    );
+    let none = params(&[(Delay::MODE, TAPE as f32)]);
+    let line = face_line(&PanelRead {
+        displays: &[0.375, 0.0],
+        params: &none,
+        tempo: 120.0,
+        beats_per_bar: 4.0,
+    });
+    assert!(!line.contains("Spread"), "{line}");
+}
+
+/// Each handle names the stem it sits on, by index, not by comparing
+/// times: Time on the last stem of the first repeat at a knob that is no
+/// whole number of samples, Note there in Notes, Feedback on the first of
+/// the second repeat; a held time's handle and the hollow mark on none
+/// (module-faces.md, Close stems merge).
+#[test]
+fn each_handle_names_the_stem_it_sits_on() {
+    let odd = params(&[(Delay::MODE, CLEAN as f32), (Delay::TAPS, 4.0), (Delay::TIME, 0.0103)]);
+    assert_eq!(delay_stems(&odd, TEMPO, RATE).handle_stems, [Some(3), None, Some(4)]);
+    let notes = params(&[(Delay::TIME_MODE, 1.0), (Delay::FEEDBACK, 50.0)]);
+    assert_eq!(delay_stems(&notes, TEMPO, RATE).handle_stems, [None, Some(0), Some(1)]);
+    let held = params(&[(Delay::TIME_MODE, 1.0), (Delay::TIME_NOTE, note("1 bar"))]);
+    let slow = Tempo { bpm: 20.0, ..TEMPO };
+    assert_eq!(delay_stems(&held, slow, RATE).handle_stems[1], None, "held at 8 s");
+    let reverse = params(&[(Delay::MODE, crate::fx::delay::REVERSE as f32)]);
+    assert_eq!(
+        delay_stems(&reverse, TEMPO, RATE).handle_stems[2],
+        None,
+        "the hollow mark"
+    );
+}

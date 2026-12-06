@@ -1533,6 +1533,19 @@ impl App {
         }
         self.drop_stale_count_resets();
         let mut readings = self.face_readings();
+        // The taps faces take an edit of the tempo at once and a ramp at
+        // most every 100 ms, or 250 ms with motion reduced.
+        let every = if reduced {
+            crate::motion::STEP
+        } else {
+            crate::faces::FaceTempo::EVERY
+        };
+        let tempos = (
+            scene::edited_tempo(&self.session.controller),
+            scene::tempo_now(&self.session.controller),
+        );
+        readings.tempo = Some(self.session.face_tempo.step(tempos, self.clock.now(), every));
+        readings.ramped_from = self.session.face_tempo.ramped_from();
         // With reduced motion a number line's dots step every 250 ms: the
         // samples are taken at the boundaries and held between. The counts
         // stay current, so a reset shows at once.

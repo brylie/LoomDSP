@@ -89,10 +89,13 @@ pub(crate) fn canvas_nodes(
         // header's POLY shows (visual-system.md, Module anatomy).
         let voices = tile.voices.map(|voices| format!("{voices} voices."));
         // A module whose face is not built yet says its spoken line after
-        // its neighbours (canvas-accessibility.md, rule 19).
+        // its neighbours (canvas-accessibility.md, rule 19), and a module
+        // with nothing to show says what it is (module-faces.md, A module
+        // with nothing to show).
         let description = [
             voices.as_ref(),
             neighbours.or(tile.description.as_ref()),
+            tile.about.as_ref(),
             tile.spoken.as_ref(),
         ]
         .into_iter()
@@ -270,11 +273,37 @@ fn panel_nodes(
                     let twin_detail = ids.detail(tile.id, axis.twin);
                     let kind = twin_detail.map_or(&detail.kind, |d| &d.kind);
                     let spec = twin_detail.and_then(|d| d.main.as_ref());
-                    let access = slider(format!("{} handle", axis.label), kind, spec, twin.position);
-                    if twin.text.is_empty() {
+                    let name = format!("{} handle", axis.label);
+                    // A handle on a choice is a slider over the choice
+                    // index, step 1, as its select steps (module-faces.md,
+                    // A choice as a handle's twin).
+                    let access = match choice_count(kind) {
+                        Some(count) => Access::new(Role::Slider, name)
+                            .value(Value::Number {
+                                value: f64::from(twin.position.round()),
+                                min: 0.0,
+                                max: count.saturating_sub(1) as f64,
+                                step: Some(1.0),
+                            })
+                            .action(Action::Increment)
+                            .action(Action::Decrement)
+                            .action(Action::SetValue),
+                        None => slider(name, kind, spec, twin.position),
+                    };
+                    // Its words are the face's readout with its label, as
+                    // its hover text's are, so a held time says where it
+                    // is held; a label two readouts share names neither,
+                    // and its twin's own text it is (module-faces.md, The
+                    // taps face, The handles).
+                    let mut named = widget.readouts.iter().filter(|(label, _)| *label == axis.label);
+                    let words = match (named.next(), named.next()) {
+                        (Some((_, words)), None) => words.as_str(),
+                        _ => twin.text.as_str(),
+                    };
+                    if words.is_empty() {
                         access
                     } else {
-                        access.description(twin.text.clone())
+                        access.description(words.to_string())
                     }
                 }
                 _ => piece_access(widget, detail, piece),
@@ -422,6 +451,17 @@ fn slider_value(kind: &WidgetViewKind, spec: Option<&ParamSpec>, position: f32) 
             max: 1.0,
             step: None,
         },
+    }
+}
+
+/// How many options a choice control has, whose position is the index of
+/// its option; `None` for every other kind.
+fn choice_count(kind: &WidgetViewKind) -> Option<usize> {
+    match kind {
+        WidgetViewKind::Radio { options }
+        | WidgetViewKind::Select { options }
+        | WidgetViewKind::Segmented { options, .. } => Some(options.len()),
+        _ => None,
     }
 }
 

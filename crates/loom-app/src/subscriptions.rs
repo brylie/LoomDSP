@@ -100,10 +100,15 @@ impl App {
                     // own widget and the read's index (module-faces.md, A
                     // face as a panel widget). A value changes by any
                     // amount, so it is compared as a readout is, exactly,
-                    // at most every 100 ms. Only a response curve's read is
-                    // its band (The band).
+                    // at most every 100 ms. A response curve's read and a
+                    // taps face's are their bands (The band).
                     if let Some(face) = w.face_spec() {
-                        let band = matches!(face.draws, loom_core::FaceDraw::ResponseCurve { .. });
+                        let band = match face.draws {
+                            loom_core::FaceDraw::ResponseCurve { .. } | loom_core::FaceDraw::Taps { .. } => true,
+                            loom_core::FaceDraw::Measured { .. }
+                            | loom_core::FaceDraw::NumberLine { .. }
+                            | loom_core::FaceDraw::PhaseRing { .. } => false,
+                        };
                         return face
                             .reads
                             .iter()
@@ -261,12 +266,37 @@ impl App {
             scope,
             &mut source,
         );
+        // The faces' tempo steps here too: a ramp in Seconds mode moves
+        // the Delay's beat ticks while no light changes (module-faces.md,
+        // The taps face, Drawing).
+        let every = if reduced {
+            crate::motion::STEP
+        } else {
+            crate::faces::FaceTempo::EVERY
+        };
+        let before = session.face_tempo.now();
+        let tempos = (
+            crate::scene::edited_tempo(&session.controller),
+            crate::scene::tempo_now(&session.controller),
+        );
+        let tempo = session.face_tempo.step(tempos, now, every);
+        if before.is_some_and(|before| before != tempo) {
+            let lights = &session.lights;
+            let reading = |module: u32, widget: usize| lights.get(&(module, widget, 0)).copied();
+            crate::scene::update_tempo_faces(
+                &mut session.values,
+                &session.controller,
+                &session.hierarchy,
+                (&reading, tempo, session.face_tempo.ramped_from()),
+                reduced.then_some(&session.face_ranges),
+            );
+        }
         crate::scene::update_face_bands(
             &mut session.values,
             &session.controller,
             &session.hierarchy,
             scope,
-            reduced.then_some(&session.face_ranges),
+            (reduced.then_some(&session.face_ranges), session.face_tempo.now()),
         );
     }
 

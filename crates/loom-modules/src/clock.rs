@@ -131,6 +131,7 @@ pub static CLOCK: ModuleDescriptor = ModuleDescriptor {
         description: "Flashes on each trigger.",
         kind: DisplayKind::Trigger,
         range: DisplayRange::UNIT,
+        text: None,
     }],
     data: &[],
     roles: &[],

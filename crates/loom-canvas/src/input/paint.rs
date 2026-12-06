@@ -179,78 +179,102 @@ impl CanvasModel<'_> {
             // grows keeps its place (module-faces.md, rule 8).
             // A ring has no text of its own but "voice 1", beside its
             // output's hand (One voice).
-            if let Some(picture) = &value.phase_ring {
-                let live = state
-                    .faces
-                    .ring((module.id, widget))
-                    .or_else(|| values.ring_live(module.id, widget));
-                if module.voices > 1
-                    && let Some(live) = live
-                    && let Some((anchor, left)) = crate::face::phase_ring::voice_label(&layout, picture, live)
-                {
-                    painter.text(&one_line(
-                        crate::face::number_line::VOICE_ONE,
-                        label_px,
-                        inner.width * zoom,
-                        if left { Align::Right } else { Align::Left },
-                        to_screen(anchor),
-                        self.style.surfaces.text_dim,
-                        clip,
-                    ));
-                }
-                continue;
-            }
-            if let Some(picture) = &value.number_line {
-                // One dot for the chord would read as the whole chord: it
-                // says which voice it is, beside it (module-faces.md, One
-                // voice).
-                let marks = state
-                    .faces
-                    .line((module.id, widget))
-                    .or_else(|| values.line_live(module.id, widget))
-                    .map_or(&[][..], |live| &live.marks);
-                let voice = (module.voices > 1)
-                    .then(|| crate::face::number_line::voice_label(&layout, picture, marks))
-                    .flatten();
-                if let Some(anchor) = voice {
-                    painter.text(&one_line(
-                        crate::face::number_line::VOICE_ONE,
-                        label_px,
-                        inner.width * zoom,
-                        Align::Center,
-                        to_screen(anchor),
-                        self.style.surfaces.text_dim,
-                        clip,
-                    ));
-                }
-                for (text, anchor) in crate::face::number_line::shown_tick_labels(&layout, picture, voice) {
-                    painter.text(&one_line(
-                        text,
-                        label_px,
-                        inner.width * zoom,
-                        Align::Center,
-                        to_screen(anchor),
-                        self.style.surfaces.text_dim,
-                        clip,
-                    ));
-                }
-                let notes = values.line_live(module.id, widget).map_or(&[][..], |live| &live.notes);
-                if let Some(row) = layout.readouts {
-                    let height = crate::face::READOUT_ROW;
-                    for (n, note) in notes.iter().enumerate() {
-                        let y = row.y + (n as f32 + 0.5) * height;
-                        painter.text(&tabular(one_line(
-                            note,
+            match &value.picture {
+                crate::face::FacePicture::PhaseRing(picture) => {
+                    let live = state
+                        .faces
+                        .ring((module.id, widget))
+                        .or_else(|| values.ring_live(module.id, widget));
+                    if module.voices > 1
+                        && let Some(live) = live
+                        && let Some((anchor, left)) = crate::face::phase_ring::voice_label(&layout, picture, live)
+                    {
+                        painter.text(&one_line(
+                            crate::face::number_line::VOICE_ONE,
                             label_px,
-                            row.width * zoom,
-                            Align::Left,
-                            to_screen(Point::new(row.x, y)),
-                            colour,
+                            inner.width * zoom,
+                            if left { Align::Right } else { Align::Left },
+                            to_screen(anchor),
+                            self.style.surfaces.text_dim,
                             clip,
-                        )));
+                        ));
+                    }
+                    continue;
+                }
+                crate::face::FacePicture::NumberLine(picture) => {
+                    // One dot for the chord would read as the whole chord: it
+                    // says which voice it is, beside it (module-faces.md, One
+                    // voice).
+                    let marks = state
+                        .faces
+                        .line((module.id, widget))
+                        .or_else(|| values.line_live(module.id, widget))
+                        .map_or(&[][..], |live| &live.marks);
+                    let voice = (module.voices > 1)
+                        .then(|| crate::face::number_line::voice_label(&layout, picture, marks))
+                        .flatten();
+                    if let Some(anchor) = voice {
+                        painter.text(&one_line(
+                            crate::face::number_line::VOICE_ONE,
+                            label_px,
+                            inner.width * zoom,
+                            Align::Center,
+                            to_screen(anchor),
+                            self.style.surfaces.text_dim,
+                            clip,
+                        ));
+                    }
+                    for (text, anchor) in crate::face::number_line::shown_tick_labels(&layout, picture, voice) {
+                        painter.text(&one_line(
+                            text,
+                            label_px,
+                            inner.width * zoom,
+                            Align::Center,
+                            to_screen(anchor),
+                            self.style.surfaces.text_dim,
+                            clip,
+                        ));
+                    }
+                    let notes = values.line_live(module.id, widget).map_or(&[][..], |live| &live.notes);
+                    if let Some(row) = layout.readouts {
+                        let height = crate::face::READOUT_ROW;
+                        for (n, note) in notes.iter().enumerate() {
+                            let y = row.y + (n as f32 + 0.5) * height;
+                            painter.text(&tabular(one_line(
+                                note,
+                                label_px,
+                                row.width * zoom,
+                                Align::Left,
+                                to_screen(Point::new(row.x, y)),
+                                colour,
+                                clip,
+                            )));
+                        }
+                    }
+                    continue;
+                }
+                // A taps face's end and decade labels under its axis, then
+                // its readouts, as a response curve's (module-faces.md, The
+                // taps face).
+                crate::face::FacePicture::Taps(picture) => {
+                    for (text, anchor, side) in crate::face::taps::labels(&layout, picture) {
+                        let align = match side {
+                            crate::face::taps::Side::Start => Align::Left,
+                            crate::face::taps::Side::Centre => Align::Center,
+                            crate::face::taps::Side::End => Align::Right,
+                        };
+                        painter.text(&one_line(
+                            text,
+                            label_px,
+                            inner.width * zoom,
+                            align,
+                            to_screen(anchor),
+                            self.style.surfaces.text_dim,
+                            clip,
+                        ));
                     }
                 }
-                continue;
+                crate::face::FacePicture::Response => {}
             }
             // The legend's names, each after its line sample, in its output's
             // own place (module-faces.md, SVF's responses, H3).
@@ -296,27 +320,50 @@ impl CanvasModel<'_> {
                     // figures, right-aligned in a box as wide as its widest
                     // value, so a number that changes keeps its place
                     // (module-faces.md, rule 8).
-                    let pieces: Vec<Readout<'_>> = axes
+                    // A row too narrow first drops what follows each
+                    // value's first comma, as "1/8 dotted, 375 ms" gives
+                    // "1/8 dotted", but keeps the warning that a time is
+                    // held: "1 bar, held at 8.0 s" gives "1 bar, held"
+                    // (module-faces.md, The taps face, The readouts).
+                    let shorts: Vec<String> = axes
                         .iter()
-                        .filter_map(|&a| {
-                            let (label, number) = value.readouts.get(a)?;
-                            let widest = crate::face::axis(face, a).map_or(number.as_str(), |axis| &axis.widest);
-                            let mut width = |text: &str, style| painter.measure(text, style, None).width / zoom;
-                            Some(Readout {
-                                label,
-                                label_width: width(label, style),
-                                number,
-                                box_width: width(widest, figures).max(width(number, figures)),
-                            })
+                        .map(|&a| {
+                            value
+                                .readouts
+                                .get(a)
+                                .map_or_else(String::new, |(_, number)| short_readout(number))
                         })
                         .collect();
+                    let mut pieces_of = |short: bool| -> Vec<Readout<'_>> {
+                        axes.iter()
+                            .zip(&shorts)
+                            .filter_map(|(&a, shortened)| {
+                                let (label, number) = value.readouts.get(a)?;
+                                let number = if short { shortened.as_str() } else { number.as_str() };
+                                let widest = crate::face::axis(face, value, a).map_or(number, |axis| &axis.widest);
+                                let mut width = |text: &str, style| painter.measure(text, style, None).width / zoom;
+                                Some(Readout {
+                                    label,
+                                    label_width: width(label, style),
+                                    number,
+                                    box_width: width(widest, figures).max(width(number, figures)),
+                                })
+                            })
+                            .collect()
+                    };
                     let gap = space * 3.0;
-                    let total: f32 = pieces
-                        .iter()
-                        .map(|piece| piece.label_width + space + piece.box_width)
-                        .sum::<f32>()
-                        + gap * pieces.len().saturating_sub(1) as f32;
-                    if total > row.width {
+                    let total_of = |pieces: &[Readout<'_>]| {
+                        pieces
+                            .iter()
+                            .map(|piece| piece.label_width + space + piece.box_width)
+                            .sum::<f32>()
+                            + gap * pieces.len().saturating_sub(1) as f32
+                    };
+                    let mut pieces = pieces_of(false);
+                    if total_of(&pieces) > row.width {
+                        pieces = pieces_of(true);
+                    }
+                    if total_of(&pieces) > row.width {
                         // "…" only as a last resort: a built-in face has
                         // room for every readout (module-faces.md, G8).
                         let words: Vec<String> = pieces.iter().map(|p| format!("{} {}", p.label, p.number)).collect();
@@ -1014,6 +1061,17 @@ impl CanvasModel<'_> {
             y += room.height + line_gap;
         }
         painter.end_layer();
+    }
+}
+
+/// A readout's short form, for a row too narrow for the whole: what comes
+/// before its first comma, and ", held" when what follows says the time is
+/// held (module-faces.md, The taps face, The readouts).
+fn short_readout(number: &str) -> String {
+    match number.split_once(", ") {
+        Some((head, rest)) if rest.starts_with("held") => format!("{head}, held"),
+        Some((head, _)) => head.to_string(),
+        None => number.to_string(),
     }
 }
 

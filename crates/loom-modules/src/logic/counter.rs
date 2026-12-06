@@ -107,6 +107,7 @@ pub static COUNTER: ModuleDescriptor = ModuleDescriptor {
                 unit: "",
                 format: DisplayFormat::Number { decimals: 0 },
             },
+            text: None,
         },
         DisplaySpec {
             name: "wrapped",
@@ -114,6 +115,7 @@ pub static COUNTER: ModuleDescriptor = ModuleDescriptor {
             description: "Flashes each time it starts again.",
             kind: DisplayKind::Trigger,
             range: DisplayRange::UNIT,
+            text: None,
         },
     ],
     data: &[],

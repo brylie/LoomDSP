@@ -1,8 +1,6 @@
 use super::*;
 use loom_core::PanelRead;
 
-const RATE: f32 = 48_000.0;
-
 /// The index of a note name in the Notes list.
 fn note(name: &str) -> f32 {
     NOTE_NAMES.iter().position(|&n| n == name).expect("a note name") as f32
@@ -52,9 +50,9 @@ fn the_readout_names_the_note_and_the_hold() {
     let notes = params(&[(Delay::TIME_MODE, 1.0), (Delay::TIME_NOTE, note("1/8 dotted"))]);
     assert_eq!(readout_text(&read(&[0.375, 0.0], &notes)), "1/8 dotted, 375 ms");
     let seconds = params(&[]);
-    assert_eq!(readout_text(&read(&[8.0, 1.0], &seconds)), "held at 8 s");
+    assert_eq!(readout_text(&read(&[8.0, 1.0], &seconds)), "held at 8.0 s");
     let bar = params(&[(Delay::TIME_MODE, 1.0), (Delay::TIME_NOTE, note("1 bar"))]);
-    assert_eq!(readout_text(&read(&[8.0, 1.0], &bar)), "1 bar, held at 8 s");
+    assert_eq!(readout_text(&read(&[8.0, 1.0], &bar)), "1 bar, held at 8.0 s");
 }
 
 /// The spoken line says the mode, the time with its note, and how the
@@ -85,7 +83,7 @@ fn the_spoken_line_says_what_the_echoes_do() {
     ]);
     assert_eq!(
         spoken_line(&read(&[8.0, 1.0], &held)),
-        "Delay, Clean. Held at 8 s, 1 bar. Feedback 100%, repeats hold."
+        "Delay, Clean. Held at 8.0 s, 1 bar. Feedback 100%, repeats hold."
     );
     let fading = params(&[(Delay::MODE, 1.0), (Delay::FEEDBACK, 100.0)]);
     assert!(spoken_line(&read(&[0.3, 0.0], &fading)).ends_with("Feedback 100%, repeats fade slowly."));
@@ -106,17 +104,6 @@ fn the_spoken_line_says_what_the_echoes_do() {
     assert!(spoken_line(&read(&[0.3, 0.0], &clean)).ends_with("Feedback 100%, repeats fade slowly."));
 }
 
-/// The repeats preview is a row of peaks, each the last times the feedback.
-#[test]
-fn the_preview_fades_with_the_feedback() {
-    let half = params(&[(Delay::FEEDBACK, 50.0)]);
-    let first = repeats_preview(&half, 1.0 / 8.0, RATE);
-    let second = repeats_preview(&half, 2.0 / 8.0, RATE);
-    assert!((first - 0.9).abs() < 1e-6);
-    assert!((second - 0.45).abs() < 1e-6);
-    assert_eq!(repeats_preview(&half, 0.0, RATE), 0.0);
-}
-
 /// With more than one tap the spoken line says the count after the time,
 /// in the modes that play taps (delay-effect.md, The Taps face).
 #[test]
@@ -131,23 +118,9 @@ fn the_spoken_line_counts_the_taps() {
         (Delay::TIME_MODE, 1.0),
         (Delay::TIME_NOTE, note("1 bar")),
     ]);
-    assert!(spoken_line(&read(&[8.0, 1.0], &notes)).contains("Held at 8 s, 1 bar, 2 taps."));
+    assert!(spoken_line(&read(&[8.0, 1.0], &notes)).contains("Held at 8.0 s, 1 bar, 2 taps."));
     let one = params(&[(Delay::TAPS, 1.0)]);
     assert!(!spoken_line(&read(&[0.375, 0.0], &one)).contains("tap"));
-}
-
-/// The preview shows each tap inside a repeat at its level: 4 taps put the
-/// first at a quarter of the repeat's place, at full level, and the last
-/// at the repeat's place, at a quarter.
-#[test]
-fn the_preview_shows_the_taps() {
-    let four = params(&[(Delay::FEEDBACK, 50.0), (Delay::TAPS, 4.0)]);
-    let at = |place: f32| repeats_preview(&four, place / 8.0, RATE);
-    assert!((at(0.25) - 0.9).abs() < 1e-6);
-    assert!((at(0.5) - 0.675).abs() < 1e-6);
-    assert!((at(1.0) - 0.225).abs() < 1e-6);
-    // The second repeat is half the first.
-    assert!((at(1.25) - 0.45).abs() < 1e-6);
 }
 
 /// Analog loses treble on every pass, so at 100% its repeats fade slowly,
@@ -178,7 +151,7 @@ fn reverse_says_no_count() {
     );
     assert_eq!(
         at_100_bpm(&[4.0, 1.0], &half),
-        "Delay, Reverse. Held at 4 s. Feedback 50%."
+        "Delay, Reverse. Held at 4.0 s. Feedback 50%."
     );
     assert_eq!(
         spoken_line(&read(&[0.375, 0.0], &half)),
@@ -198,14 +171,14 @@ fn reverse_says_no_count() {
     let taps = params(&[(Delay::MODE, 4.0), (Delay::FEEDBACK, 50.0), (Delay::TAPS, 3.0)]);
     assert!(!at_100_bpm(&[0.375, 0.0], &taps).contains("tap"));
     // The readout says the hold in lower case.
-    assert_eq!(readout_text(&read(&[4.0, 1.0], &half)), "held at 4 s");
-    assert_eq!(readout_text(&read(&[0.02, 1.0], &half)), "held at 20 ms");
+    assert_eq!(readout_text(&read(&[4.0, 1.0], &half)), "held at 4.0 s");
+    assert_eq!(readout_text(&read(&[0.02, 1.0], &half)), "held at 20.0 ms");
 }
 
 /// Shimmer says no count, and says its interval in lower case after its
 /// name: "Delay, Shimmer, octave up. 375 ms. Feedback 50%.". Held at its
-/// floor, the spoken line says "Held at 30 ms" and the readout "held at
-/// 30 ms".
+/// floor, the spoken line says "Held at 30.1 ms" and the readout "held at
+/// 30.1 ms".
 #[test]
 fn shimmer_says_its_interval() {
     let at_100_bpm = |displays: &[f32], params: &[f32]| {
@@ -224,9 +197,9 @@ fn shimmer_says_its_interval() {
     let floor = 1443.0 / 48_000.0;
     assert_eq!(
         at_100_bpm(&[floor, 1.0], &half),
-        "Delay, Shimmer, octave up. Held at 30 ms. Feedback 50%."
+        "Delay, Shimmer, octave up. Held at 30.1 ms. Feedback 50%."
     );
-    assert_eq!(readout_text(&read(&[floor, 1.0], &half)), "held at 30 ms");
+    assert_eq!(readout_text(&read(&[floor, 1.0], &half)), "held at 30.1 ms");
     for (interval, name) in [(1.0, "fifth up"), (2.0, "octave down")] {
         let moved = params(&[(Delay::MODE, 5.0), (Delay::FEEDBACK, 50.0), (Delay::INTERVAL, interval)]);
         assert_eq!(

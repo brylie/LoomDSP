@@ -12,6 +12,7 @@
 pub(crate) mod number_line;
 pub(crate) mod phase_ring;
 mod ring;
+pub(crate) mod taps;
 pub(crate) use ring::BandRing;
 
 use loom_canvas::{
@@ -37,10 +38,14 @@ pub(crate) const RESET_COUNTS_HOW: &str = "Double-click, or Reset counts in the 
 /// The face's view for the scene: its size, its handles with their knob
 /// twins, whether it has a row of readouts, and its stable name.
 pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8, values: &[f32]) -> FaceView {
+    let alternates = taps::alternates(d, face);
     let handles = face
         .handles
         .iter()
-        .map(|handle| HandleView {
+        .enumerate()
+        .map(|(index, handle)| HandleView {
+            alternate: alternates.iter().find(|(from, _)| *from == index).map(|&(_, to)| to),
+            upright: handle.level,
             axes: handle
                 .params()
                 .filter_map(|param| {
@@ -68,7 +73,10 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
             loom_canvas::Archetype::PhaseRing(matches!(form, loom_core::RingForm::Two { .. })),
             0,
         ),
-        _ => (loom_canvas::Archetype::ResponseCurve, readout_rows(d, face, width)),
+        FaceDraw::Taps { signed, .. } => (loom_canvas::Archetype::Taps(signed), readout_rows(d, face, width)),
+        FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {
+            (loom_canvas::Archetype::ResponseCurve, readout_rows(d, face, width))
+        }
     };
     FaceView {
         archetype,
@@ -198,6 +206,30 @@ fn drawn(face: &FaceSpec, params: &[f32], sample_rate: f32, patched: &dyn Fn(&st
     if chosen.is_empty() { vec![0] } else { chosen }
 }
 
+/// A face's [`value_key`], with the tempo and the quarter notes in a bar for
+/// a taps face with beat ticks, the Delay's, whose time and ticks follow
+/// them (module-faces.md, The taps face, Drawing). Other faces have no
+/// tempo, so a tempo change leaves their key.
+pub(crate) fn face_key(
+    d: &ModuleDescriptor,
+    face: &FaceSpec,
+    node: &Node,
+    sample_rate: f32,
+    tempo: loom_core::Tempo,
+    patched: &dyn Fn(&str) -> bool,
+) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let key = value_key(d, node, sample_rate, patched);
+    if !matches!(face.draws, FaceDraw::Taps { beats: true, .. }) {
+        return key;
+    }
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    key.hash(&mut hasher);
+    tempo.bpm.to_bits().hash(&mut hasher);
+    tempo.quarters_per_bar.to_bits().hash(&mut hasher);
+    hasher.finish()
+}
+
 /// The key a face's picture is cached on: its module's parameters, which
 /// of its outputs are patched, and the sample rate. Equal keys give equal
 /// pictures, so the curves are sampled again only when one changes.
@@ -219,20 +251,35 @@ pub(crate) fn value_key(d: &ModuleDescriptor, node: &Node, sample_rate: f32, pat
 }
 
 /// What a face shows now: its curves, its handles' places, and its spoken
-/// line in sentences. `patched` says whether an output has a cable. It runs
-/// when its key changes ([`value_key`]), on the control thread.
+/// line in sentences. `patched` says whether an output has a cable, and
+/// `tempo` is the transport's now, which a taps face's time may follow. It
+/// runs when its key changes ([`value_key`]), on the control thread.
 pub(crate) fn value(
     d: &ModuleDescriptor,
     face: &FaceSpec,
     node: &Node,
     sample_rate: f32,
+    tempo: loom_core::Tempo,
     patched: &dyn Fn(&str) -> bool,
 ) -> FaceValue {
-    if let FaceDraw::NumberLine { form } = face.draws {
-        return number_line::value(d, face, &form, node, value_key(d, node, sample_rate, patched));
-    }
-    if let FaceDraw::PhaseRing { form } = face.draws {
-        return phase_ring::value(d, face, &form, node, value_key(d, node, sample_rate, patched));
+    match face.draws {
+        FaceDraw::NumberLine { form } => {
+            return number_line::value(d, face, &form, node, value_key(d, node, sample_rate, patched));
+        }
+        FaceDraw::PhaseRing { form } => {
+            return phase_ring::value(d, face, &form, node, value_key(d, node, sample_rate, patched));
+        }
+        FaceDraw::Taps { .. } => {
+            return taps::value(
+                d,
+                face,
+                node,
+                sample_rate,
+                tempo,
+                face_key(d, face, node, sample_rate, tempo, patched),
+            );
+        }
+        FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {}
     }
     let params = &node.params;
     let mut curves = Vec::new();
@@ -309,8 +356,8 @@ pub(crate) fn value(
         handles,
         line: parts.join(" "),
         parts,
-        number_line: None,
-        phase_ring: None,
+        picture: loom_canvas::FacePicture::Response,
+        choices: Vec::new(),
     }
 }
 
@@ -482,45 +529,109 @@ fn used_span(used: Option<[f32; 2]>) -> Option<[f32; 2]> {
     used.filter(|span| span.iter().all(|hz| hz.is_finite() && *hz > 0.0))
 }
 
-/// The band of one handle: from the knob's frequency to the one the module
-/// uses, as places on the axis, or `None` when nothing moves it or they
-/// agree. `used` is the module's reading in Hz, its `cutoff` display value
-/// or the modulated value of the parameter, as a lowest and highest: the
-/// one reading twice, or with reduced motion the last second's range, when
-/// the band is every place the moving band reached in that second, from
-/// the knob's frequency and the range's two ends. A knob still gliding to a
-/// new value is no source, so it shows no band (module-faces.md, The band).
-pub(crate) fn band(sources: BandSources, knob_hz: f32, used: Option<[f32; 2]>, sample_rate: f32) -> Option<[f32; 2]> {
+/// The axis a band lies on: what its places are, and how its anchor is
+/// compared with what the module uses (module-faces.md, The band; The taps
+/// face, The band shows modulation).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum BandAxis {
+    /// A response curve's frequency axis. A knob above a module's ceiling
+    /// is compared at the ceiling, which follows the sample rate.
+    Hz {
+        /// The sample rate.
+        sample_rate: f32,
+    },
+    /// A taps face's time axis: logarithmic, from `ends[0]` to `ends[1]`
+    /// seconds. The anchor is the time the module moves to, as it is.
+    Seconds {
+        /// The axis's ends, in seconds.
+        ends: [f32; 2],
+    },
+}
+
+impl BandAxis {
+    /// The anchor as it is compared with `used`, the highest reading.
+    fn anchor(self, anchor: f32, used: f32) -> f32 {
+        match self {
+            Self::Hz { sample_rate } => knob_as_played(anchor, used, sample_rate),
+            Self::Seconds { .. } => anchor,
+        }
+    }
+
+    /// Where `value` falls on the axis, from 0 to 1, clamped.
+    fn position(self, value: f32) -> f32 {
+        match self {
+            Self::Hz { .. } => axis_position(value),
+            Self::Seconds { ends } => loom_canvas::log_position(value, ends),
+        }
+    }
+}
+
+/// What one handle's band is measured by: its anchor, its axis, and the
+/// parameter whose words its sentence uses. A response curve's handle runs
+/// from the knob's frequency on the Hz axis; a taps face's time handle from
+/// T, the time the module's own function gives, on its time axis, and its
+/// other handles have no band (module-faces.md, The band; The taps face,
+/// The band shows modulation).
+pub(crate) fn band_terms(
+    face: &FaceSpec,
+    node: &Node,
+    along: usize,
+    sample_rate: f32,
+    tempo: loom_core::Tempo,
+) -> Option<(f32, BandAxis, loom_core::ParamSpec)> {
+    let spec = node.spec(along)?;
+    match face.draws {
+        FaceDraw::Taps { time, axis, .. } => {
+            (taps::time_param(node.descriptor, face) == Some(along)).then_some(())?;
+            let (seconds, _) = time(&node.params, tempo, f64::from(sample_rate));
+            Some((seconds as f32, BandAxis::Seconds { ends: axis }, spec))
+        }
+        FaceDraw::ResponseCurve { .. }
+        | FaceDraw::Measured { .. }
+        | FaceDraw::NumberLine { .. }
+        | FaceDraw::PhaseRing { .. } => Some((node.params[along], BandAxis::Hz { sample_rate }, spec)),
+    }
+}
+
+/// The band of one handle: from its anchor, the knob's frequency or the
+/// time the module moves to, to what the module uses, as places on the
+/// axis, or `None` when nothing moves it or they agree. `used` is the
+/// module's reading, its display value or the modulated value of the
+/// parameter, as a lowest and highest: the one reading twice, or with
+/// reduced motion the last second's range, when the band is every place
+/// the moving band reached in that second, from the anchor and the range's
+/// two ends. A knob still gliding to a new value is no source, so it shows
+/// no band (module-faces.md, The band).
+pub(crate) fn band(sources: BandSources, anchor: f32, used: Option<[f32; 2]>, axis: BandAxis) -> Option<[f32; 2]> {
     if !sources.any() {
         return None;
     }
     let [low, high] = used_span(used)?;
-    let knob = knob_as_played(knob_hz, high, sample_rate);
+    let anchor = axis.anchor(anchor, high);
     let (from, to) = if low == high {
-        (knob, high)
+        (anchor, high)
     } else {
-        (knob.min(low), knob.max(high))
+        (anchor.min(low), anchor.max(high))
     };
-    let (from, to) = (axis_position(from), axis_position(to));
+    let (from, to) = (axis.position(from), axis.position(to));
     ((to - from).abs() > 1e-4).then_some([from, to])
 }
 
-/// The sentence that says what moves a handle's frequency now, and how
-/// far: "Cutoff input and 1 assignment move the cutoff 1.2 to 1.8 kHz."
-/// (module-faces.md, The band). `None` while nothing moves it.
+/// The sentence that says what moves a handle's value now, and how far:
+/// "Cutoff input and 1 assignment move the cutoff 1.2 to 1.8 kHz."
+/// (module-faces.md, The band). `spec` names the value and gives its words,
+/// and `anchor` is where the band starts. `None` while nothing moves it.
 pub(crate) fn band_sentence(
     sources: BandSources,
-    node: &Node,
-    along: usize,
+    spec: &loom_core::ParamSpec,
+    anchor: f32,
     used: Option<[f32; 2]>,
-    sample_rate: f32,
+    axis: BandAxis,
 ) -> Option<String> {
-    let spec = node.spec(along)?;
-    let knob = node.params[along];
     let [used_low, used_high] = used_span(used)?;
-    let knob = knob_as_played(knob, used_high, sample_rate);
-    let (low, high) = (knob.min(used_low), knob.max(used_high));
-    if !sources.any() || high - low <= knob * 1e-3 {
+    let anchor = axis.anchor(anchor, used_high);
+    let (low, high) = (anchor.min(used_low), anchor.max(used_high));
+    if !sources.any() || high - low <= anchor * 1e-3 {
         return None;
     }
     let BandSources { input, assignments } = sources;
@@ -535,23 +646,46 @@ pub(crate) fn band_sentence(
     }
     let verb = if sources.len() == 1 { "moves" } else { "move" };
     Some(format!(
-        "{} {verb} the {} {} to {}.",
+        "{} {verb} the {} {}.",
         sentence_case(&sources.join(" and ")),
         spec.label.to_lowercase(),
-        crate::param::format(&spec, low),
-        crate::param::format(&spec, high),
+        span_words(&crate::param::format(spec, low), &crate::param::format(spec, high)),
     ))
+}
+
+/// Two ends of a range in words, with a unit they share said once, after
+/// the second: "1.2 to 1.8 kHz", "200 to 340 ms". Ends in different units
+/// each keep their own: "800 Hz to 1.2 kHz" (module-faces.md, The band).
+pub(crate) fn span_words(low: &str, high: &str) -> String {
+    let unit = |text: &str| {
+        text.rsplit_once(' ')
+            .map(|(number, unit)| (number.to_string(), unit.to_string()))
+    };
+    match (unit(low), unit(high)) {
+        (Some((number, low_unit)), Some((_, high_unit))) if low_unit == high_unit => {
+            format!("{number} to {high}")
+        }
+        _ => format!("{low} to {high}"),
+    }
 }
 
 /// A parameter's value in a face's one fixed format for its unit (rule 8;
 /// navigator, 2026-12-02): a frequency as [`hz_words`], a level in dB as
-/// its knob shows it, and any other number with two decimals and its unit.
+/// its knob shows it, a time in the one format for seconds, and any other
+/// number with two decimals and its unit.
 /// So every face says a value of one unit the same way, whatever the knob's
 /// range.
 pub(crate) fn value_words(spec: &loom_core::ParamSpec, value: f32) -> String {
+    // A named choice reads its name, "1/8 dotted", and a percent in whole
+    // points, "40%", as the spoken line says it (delay-effect.md, When the
+    // face is built).
+    if !spec.options.choices.is_empty() {
+        return crate::param::format(spec, value);
+    }
     match spec.unit {
+        "%" => format!("{}%", value.round()),
         "Hz" => hz_words(value),
-        "dB" => crate::param::format(spec, value),
+        "dB" | "s" => crate::param::format(spec, value),
         "" => format!("{value:.2}"),
         unit => format!("{value:.2} {unit}"),
     }
@@ -655,6 +789,74 @@ pub(crate) struct FaceReadings {
     /// While motion is reduced, what each phase ring shows, held between
     /// its steps, by (module, widget).
     pub(crate) held_rings: std::collections::BTreeMap<(u32, usize), phase_ring::RingInputs>,
+    /// The tempo the taps faces draw at, as [`FaceTempo`] steps it; `None`
+    /// reads it now.
+    pub(crate) tempo: Option<loom_core::Tempo>,
+    /// The tempo before, when that tempo moved by a live step, a ramp, not
+    /// an edit: a face the ramp alone moved is then a live value, so a
+    /// screen reader gets its words at most every 250 ms (module-faces.md,
+    /// rule 2).
+    pub(crate) ramped_from: Option<loom_core::Tempo>,
+}
+
+/// The tempo the taps faces draw at. An edit of the Transport's tempo or
+/// time signature shows at once; a live change, an assignment's ramp or the
+/// MIDI clock's, moves it at most every 100 ms, or every 250 ms with motion
+/// reduced, counted from the last time it moved, so a ramp does not rebuild
+/// the still picture on every change (module-faces.md, The taps face,
+/// Drawing and Reduced motion).
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct FaceTempo {
+    /// The tempo the faces draw at now.
+    now: Option<loom_core::Tempo>,
+    /// The settings' tempo at the last step, to tell an edit.
+    edited: Option<loom_core::Tempo>,
+    /// When it last moved. Not [`crate::motion::Gate`]'s fixed boundaries:
+    /// a step served late and the boundary after it would be closer than
+    /// the cap.
+    moved: Option<std::time::Instant>,
+    /// The tempo before, when the last step moved it by a live change.
+    ramped_from: Option<loom_core::Tempo>,
+}
+
+impl FaceTempo {
+    /// The least time between two live moves, with full motion.
+    pub(crate) const EVERY: std::time::Duration = crate::lights::READOUT_INTERVAL;
+
+    /// Takes the settings' tempo `edited` and the tempo playing `live` at
+    /// `now`, and gives the tempo the faces draw at: `live` at once after an
+    /// edit, else `live` only once `every` has passed since it last moved.
+    pub(crate) fn step(
+        &mut self,
+        (edited, live): (loom_core::Tempo, loom_core::Tempo),
+        now: std::time::Instant,
+        every: std::time::Duration,
+    ) -> loom_core::Tempo {
+        self.ramped_from = None;
+        let waited = self.moved.is_none_or(|moved| now >= moved + every);
+        if self.edited != Some(edited) || self.now.is_none() {
+            // An edit applies now, and the next live move waits a period.
+            self.edited = Some(edited);
+            self.now = Some(live);
+            self.moved = Some(now);
+        } else if self.now != Some(live) && waited {
+            self.ramped_from = self.now;
+            self.now = Some(live);
+            self.moved = Some(now);
+        }
+        self.now.unwrap_or(live)
+    }
+
+    /// The tempo before, when the last step moved it by a live change, not
+    /// an edit.
+    pub(crate) fn ramped_from(&self) -> Option<loom_core::Tempo> {
+        self.ramped_from
+    }
+
+    /// The tempo the faces draw at, once a step has set it.
+    pub(crate) fn now(&self) -> Option<loom_core::Tempo> {
+        self.now
+    }
 }
 
 impl crate::App {
@@ -692,6 +894,8 @@ impl crate::App {
             bar,
             reads,
             held_rings: Default::default(),
+            tempo: None,
+            ramped_from: None,
         }
     }
 
@@ -959,29 +1163,33 @@ impl crate::App {
         let d = node.descriptor;
         let face = d.panel.widgets.get(widget)?.face_spec()?;
         let patched = |output: &str| is_patched(graph, id, d, output);
-        let value = value(d, face, node, controller.config().sample_rate, &patched);
+        let tempo = crate::scene::tempo_now(controller);
+        let value = value(d, face, node, controller.config().sample_rate, tempo, &patched);
         let mut line = value.parts;
-        if let FaceDraw::NumberLine { form } = face.draws {
-            let readings = self.face_readings();
-            let now = number_line::inputs_now(controller, id, &form, &readings);
-            line.extend(number_line::live_words(d, &form, node, &now));
-            if voices(controller, id) > 1 {
-                line.push(VOICE_ONE.to_string());
+        match face.draws {
+            FaceDraw::NumberLine { form } => {
+                let readings = self.face_readings();
+                let now = number_line::inputs_now(controller, id, &form, &readings);
+                line.extend(number_line::live_words(d, &form, node, &now));
+                if voices(controller, id) > 1 {
+                    line.push(VOICE_ONE.to_string());
+                }
+                return Some(line.join(" "));
             }
-            return Some(line.join(" "));
-        }
-        if let FaceDraw::PhaseRing { form } = face.draws {
-            let readings = self.face_readings();
-            let now = phase_ring::inputs_now(controller, id, widget, &form, &readings);
-            line.extend(phase_ring::live_words(&form, node, &now));
-            if voices(controller, id) > 1 {
-                line.push(VOICE_ONE.to_string());
+            FaceDraw::PhaseRing { form } => {
+                let readings = self.face_readings();
+                let now = phase_ring::inputs_now(controller, id, widget, &form, &readings);
+                line.extend(phase_ring::live_words(&form, node, &now));
+                if voices(controller, id) > 1 {
+                    line.push(VOICE_ONE.to_string());
+                }
+                return Some(line.join(" "));
             }
-            return Some(line.join(" "));
-        }
-        if face.measured_output().is_some() {
-            line.extend(self.measured_words(module, widget, node));
-            return Some(line.join(" "));
+            FaceDraw::Measured { .. } => {
+                line.extend(self.measured_words(module, widget, node));
+                return Some(line.join(" "));
+            }
+            FaceDraw::ResponseCurve { .. } | FaceDraw::Taps { .. } => {}
         }
         let reading = self.session.lights.get(&(id.0, widget, 0)).copied();
         let rate = controller.config().sample_rate;
@@ -1003,8 +1211,11 @@ impl crate::App {
                     };
                     used.map(|hz| [hz, hz])
                 });
-            let sources = BandSources::of(graph, id, node, along);
-            line.extend(band_sentence(sources, node, along, used, rate));
+            let source = taps::band_source(d, face, &node.params, along);
+            let sources = BandSources::of(graph, id, node, source);
+            if let Some((anchor, axis, spec)) = band_terms(face, node, along, rate, tempo) {
+                line.extend(band_sentence(sources, &spec, anchor, used, axis));
+            }
         }
         Some(line.join(" "))
     }

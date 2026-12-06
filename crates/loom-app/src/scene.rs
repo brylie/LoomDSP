@@ -326,7 +326,11 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     loom_core::FaceDraw::NumberLine {
                         form: loom_core::LineForm::Quotient { .. },
                     } => crate::faces::RESET_COUNTS_HOW,
-                    _ => "",
+                    loom_core::FaceDraw::NumberLine { .. }
+                    | loom_core::FaceDraw::PhaseRing { .. }
+                    | loom_core::FaceDraw::ResponseCurve { .. }
+                    | loom_core::FaceDraw::Measured { .. }
+                    | loom_core::FaceDraw::Taps { .. } => "",
                 };
                 ("", HoverText::new("", how, "").titled(d.name))
             } else if w.shows_output() && d.meter_display(w).is_none() {
@@ -853,22 +857,32 @@ pub fn set_ghosts(
 /// band runs from the knob to what the module uses: `reading`, its display
 /// value, or for a face that reads none, the modulated parameter; with
 /// reduced motion, the last second's range from `reduced` (module-faces.md,
-/// The band). The description and the bands are live values (rule 2).
+/// The band). The description and the bands are live values (rule 2),
+/// and so is the picture when a tempo ramp from `ramped_from` alone moved
+/// it.
 fn fill_face(
     values: &mut PanelValues,
     controller: &Controller,
     hierarchy: &Hierarchy,
     (id, node, index, face): (ModuleId, &loom_core::Node, usize, &loom_core::FaceSpec),
-    reading: Option<f32>,
+    (reading, tempo, ramped_from): (Option<f32>, loom_core::Tempo, Option<loom_core::Tempo>),
     reduced: Option<&FaceRanges>,
 ) {
     let d = node.descriptor;
     let sample_rate = controller.config().sample_rate;
     let patched = |output: &str| crate::faces::is_patched(controller.graph(), id, d, output);
-    let key = crate::faces::value_key(d, node, sample_rate, &patched);
-    let face_value = match values.get(id.0, index).and_then(|v| v.face.as_ref()) {
+    let key = crate::faces::face_key(d, face, node, sample_rate, tempo, &patched);
+    let kept = values.get(id.0, index).and_then(|v| v.face.as_ref());
+    // The ramp alone moved it when the kept picture is the one at the tempo
+    // before the ramp.
+    let ramped = ramped_from.is_some_and(|from| {
+        kept.is_some_and(|kept| {
+            kept.key != key && kept.key == crate::faces::face_key(d, face, node, sample_rate, from, &patched)
+        })
+    });
+    let face_value = match kept {
         Some(kept) if kept.key == key => kept.clone(),
-        _ => crate::faces::value(d, face, node, sample_rate, &patched),
+        _ => crate::faces::value(d, face, node, sample_rate, tempo, &patched),
     };
     let slot = hierarchy.slot_of_part(id);
     // Its description: the settings, what moves each frequency, and the
@@ -888,9 +902,15 @@ fn fill_face(
             }
             .map(|hz| [hz, hz]),
         };
-        let sources = crate::faces::BandSources::of(controller.graph(), id, node, along);
-        description.extend(crate::faces::band_sentence(sources, node, along, used, sample_rate));
-        let band = crate::faces::band(sources, node.params[along], used, sample_rate);
+        // A taps face's time moves with the shown time handle's parameter,
+        // Note's in Notes mode (module-faces.md, The band shows modulation).
+        let source = crate::faces::taps::band_source(d, face, &node.params, along);
+        let sources = crate::faces::BandSources::of(controller.graph(), id, node, source);
+        let Some((anchor, axis, spec)) = crate::faces::band_terms(face, node, along, sample_rate, tempo) else {
+            continue;
+        };
+        description.extend(crate::faces::band_sentence(sources, &spec, anchor, used, axis));
+        let band = crate::faces::band(sources, anchor, used, axis);
         bands.push((handle.along, band));
     }
     // A measured face's words come with its spectrum, so they are set only
@@ -919,10 +939,18 @@ fn fill_face(
         }
         values.set_band(id.0, index, along, band);
     }
+    // A picture a tempo ramp moved is a live value, as its words are, so
+    // a screen reader gets it at most every 250 ms; any other change is
+    // steady.
+    let set = if ramped {
+        PanelValues::set_live
+    } else {
+        PanelValues::set
+    };
     if let Some(slot) = slot {
-        values.set(slot.0, index, value.clone());
+        set(values, slot.0, index, value.clone());
     }
-    values.set(id.0, index, value);
+    set(values, id.0, index, value);
 }
 
 /// Sets one number line's picture, description, and live marks: its
@@ -946,7 +974,7 @@ fn fill_line(
     let key = crate::faces::value_key(d, node, sample_rate, &patched);
     let face_value = match values.get(id.0, index).and_then(|v| v.face.as_ref()) {
         Some(kept) if kept.key == key => kept.clone(),
-        _ => crate::faces::value(d, face, node, sample_rate, &patched),
+        _ => crate::faces::value(d, face, node, sample_rate, tempo_now(controller), &patched),
     };
     let now = crate::faces::number_line::inputs_now(controller, id, form, readings);
     let words = crate::faces::number_line::live_words(d, form, node, &now);
@@ -992,7 +1020,7 @@ fn fill_ring(
     let key = crate::faces::value_key(d, node, sample_rate, &patched);
     let face_value = match values.get(id.0, index).and_then(|v| v.face.as_ref()) {
         Some(kept) if kept.key == key => kept.clone(),
-        _ => crate::faces::value(d, face, node, sample_rate, &patched),
+        _ => crate::faces::value(d, face, node, sample_rate, tempo_now(controller), &patched),
     };
     let now = match readings.held_rings.get(&(id.0, index)) {
         Some(held) => held.clone(),
@@ -1072,7 +1100,14 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     let inputs = form.input().filter(|_| reads).into_iter().collect();
                     ([form.output(), form.running()], inputs)
                 }
-                _ => continue,
+                Some(
+                    loom_core::FaceDraw::ResponseCurve { .. }
+                    | loom_core::FaceDraw::Measured { .. }
+                    | loom_core::FaceDraw::Taps { .. },
+                )
+                | None => {
+                    continue;
+                }
             };
             for name in own.into_iter().flatten() {
                 if let Some(port) = d.outputs.iter().position(|p| p.name == name) {
@@ -1128,8 +1163,9 @@ pub fn update_face_bands(
     controller: &Controller,
     hierarchy: &Hierarchy,
     scope: LiveScope<'_>,
-    reduced: Option<&FaceRanges>,
+    (reduced, tempo): (Option<&FaceRanges>, Option<loom_core::Tempo>),
 ) {
+    let tempo = tempo.unwrap_or_else(|| tempo_now(controller));
     let faces: Vec<_> = modulated_faces(controller, hierarchy, scope).collect();
     for (id, index, _) in faces {
         let Some(node) = controller.graph().node(id) else {
@@ -1138,7 +1174,90 @@ pub fn update_face_bands(
         let Some(face) = node.descriptor.panel.widgets[index].face_spec() else {
             continue;
         };
-        fill_face(values, controller, hierarchy, (id, node, index, face), None, reduced);
+        fill_face(
+            values,
+            controller,
+            hierarchy,
+            (id, node, index, face),
+            (None, tempo, None),
+            reduced,
+        );
+    }
+}
+
+/// What [`update_tempo_faces`] draws with: a face's last display value
+/// by (module, widget), the tempo now, and the tempo before, for a ramp.
+pub type TempoReadings<'a> = (
+    &'a dyn Fn(u32, usize) -> Option<f32>,
+    loom_core::Tempo,
+    Option<loom_core::Tempo>,
+);
+
+/// The faces whose picture follows the tempo, by module and widget: those
+/// with `FaceDraw::Taps::beats`, the Delay's.
+fn tempo_faces(graph: &loom_core::Graph) -> impl Iterator<Item = (ModuleId, usize)> + '_ {
+    graph.nodes().flat_map(|(id, node)| {
+        node.descriptor
+            .panel
+            .widgets
+            .iter()
+            .enumerate()
+            .filter_map(move |(index, w)| {
+                let face = w.face_spec()?;
+                matches!(face.draws, loom_core::FaceDraw::Taps { beats: true, .. }).then_some((id, index))
+            })
+    })
+}
+
+/// True while an enabled assignment moves the Transport's tempo and a face
+/// whose picture follows the tempo is in `scope`: then a live frame steps
+/// the faces' tempo, though the Transport's own tile may be off screen
+/// (module-faces.md, The taps face, Drawing).
+pub fn tempo_ramps_a_face(controller: &Controller, hierarchy: &Hierarchy, scope: LiveScope<'_>) -> bool {
+    let graph = controller.graph();
+    let Some(transport) = controller.transport_module() else {
+        return false;
+    };
+    let tempo = graph
+        .node(transport)
+        .and_then(|node| node.descriptor.param_index("tempo"));
+    let ramped = graph
+        .assignments()
+        .any(|(_, a)| a.enabled && a.target == transport && Some(a.param) == tempo);
+    ramped && tempo_faces(graph).any(|(id, _)| scope.takes(id, hierarchy))
+}
+
+/// Fills again every face whose picture follows the tempo, the Delay's
+/// with its beat ticks, at `tempo`, for a live frame on which the faces'
+/// tempo moved: in Seconds mode the Delay's time is still, so no light
+/// refreshes it. Faces off screen are filled too, so the next refresh,
+/// which fills every face, finds each picture already at this tempo, and
+/// a ramp never reaches a face as a steady change. `ramped_from` is the
+/// tempo before, for a ramp; `reading` gives a face's last display value
+/// by (module, widget) (module-faces.md, The taps face, Drawing).
+pub fn update_tempo_faces(
+    values: &mut PanelValues,
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    (reading, tempo, ramped_from): TempoReadings<'_>,
+    reduced: Option<&FaceRanges>,
+) {
+    let graph = controller.graph();
+    let faces: Vec<(ModuleId, usize)> = tempo_faces(graph).collect();
+    for (id, index) in faces {
+        let Some(node) = graph.node(id) else { continue };
+        let Some(face) = node.descriptor.panel.widgets[index].face_spec() else {
+            continue;
+        };
+        let read = reading(id.0, index);
+        fill_face(
+            values,
+            controller,
+            hierarchy,
+            (id, node, index, face),
+            (read, tempo, ramped_from),
+            reduced,
+        );
     }
 }
 
@@ -1184,16 +1303,30 @@ pub fn update_panel_values_dragging(
             // or, for a face that reads none, the modulated parameter
             // (module-faces.md, The band). The band is a live value.
             if let WidgetKind::Face { face, .. } = w.kind {
-                if let loom_core::FaceDraw::NumberLine { form } = face.draws {
-                    fill_line(values, controller, hierarchy, (id, node, index, face), &form, readings);
-                    continue;
-                }
-                if let loom_core::FaceDraw::PhaseRing { form } = face.draws {
-                    fill_ring(values, controller, hierarchy, (id, node, index, face), &form, readings);
-                    continue;
+                match face.draws {
+                    loom_core::FaceDraw::NumberLine { form } => {
+                        fill_line(values, controller, hierarchy, (id, node, index, face), &form, readings);
+                        continue;
+                    }
+                    loom_core::FaceDraw::PhaseRing { form } => {
+                        fill_ring(values, controller, hierarchy, (id, node, index, face), &form, readings);
+                        continue;
+                    }
+                    loom_core::FaceDraw::ResponseCurve { .. }
+                    | loom_core::FaceDraw::Measured { .. }
+                    | loom_core::FaceDraw::Taps { .. } => {}
                 }
                 let reading = shown.get(&(id.0, index)).map(|(stored, _, _)| *stored);
-                fill_face(values, controller, hierarchy, (id, node, index, face), reading, reduced);
+                let tempo = readings.tempo.unwrap_or_else(|| tempo_now(controller));
+                let face = (id, node, index, face);
+                fill_face(
+                    values,
+                    controller,
+                    hierarchy,
+                    face,
+                    (reading, tempo, readings.ramped_from),
+                    reduced,
+                );
                 continue;
             }
             let value = if let WidgetKind::Shape { sample, .. } = w.kind {
@@ -1432,18 +1565,62 @@ pub(crate) fn panel_text(
 ) -> String {
     let d = node.descriptor;
     let values = stored.copied().unwrap_or_default();
-    let transport = controller.transport();
-    let tempo = controller
-        .follows_midi_clock()
-        .then(|| controller.rendered_tempo())
-        .flatten()
-        .unwrap_or(transport.tempo);
+    let tempo = tempo_now(controller);
     text(&loom_core::PanelRead {
         displays: &values[..d.displays.len().min(values.len())],
         params: &node.params,
-        tempo,
-        beats_per_bar: transport.time_signature.beats_per_bar(),
+        tempo: tempo.bpm,
+        beats_per_bar: tempo.quarters_per_bar,
     })
+}
+
+/// The tempo the patch plays at now: the MIDI clock's while the patch
+/// follows it and it has one, else the Transport module's tempo as an
+/// assignment moves it or as it is set, which the engine takes from it,
+/// else the transport's last sent settings; with the quarter notes in a bar
+/// of the time signature. A module's words and a taps face's time read it,
+/// so an edit on the Transport shows at once.
+pub(crate) fn tempo_now(controller: &Controller) -> loom_core::Tempo {
+    tempo_of(controller, true)
+}
+
+/// The tempo as the Transport's settings give it, with no assignment and no
+/// MIDI clock: what an edit changes. A taps face takes an edit at once and
+/// a live change at most every 100 ms ([`crate::faces::FaceTempo`]).
+pub(crate) fn edited_tempo(controller: &Controller) -> loom_core::Tempo {
+    tempo_of(controller, false)
+}
+
+/// The tempo now, `live` with what an assignment or the MIDI clock does to
+/// it, or as the settings give it.
+fn tempo_of(controller: &Controller, live: bool) -> loom_core::Tempo {
+    let mut transport = controller.transport();
+    let transport_id = controller.transport_module();
+    if let Some((id, node)) = transport_id.and_then(|id| Some((id, controller.graph().node(id)?))) {
+        let param = |name: &str| node.descriptor.param_index(name).map(|i| node.params[i]);
+        let modulated = node
+            .descriptor
+            .param_index("tempo")
+            .filter(|_| live)
+            .and_then(|i| Some(node.spec(i)?.denormalize(controller.modulated(id, i)?)));
+        if let Some(tempo) = modulated.or_else(|| param("tempo")) {
+            transport.tempo = loom_core::clamp_tempo(f64::from(tempo));
+        }
+        if let (Some(top), Some(bottom)) = (param("numerator"), param("denominator")) {
+            // The denominator is a choice's index, as the Transport reads it.
+            transport.time_signature = loom_modules::transport::time_signature_of(top, bottom);
+        }
+    }
+    let bpm = controller
+        .follows_midi_clock()
+        .then(|| controller.rendered_tempo())
+        .flatten()
+        .filter(|_| live)
+        .unwrap_or(transport.tempo);
+    loom_core::Tempo {
+        bpm,
+        quarters_per_bar: transport.time_signature.beats_per_bar(),
+    }
 }
 
 /// A meter's value as its text writes it, with one decimal: the number

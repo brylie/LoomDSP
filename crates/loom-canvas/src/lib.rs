@@ -62,9 +62,11 @@ pub use data_view::{
 pub use draft::{DraftSubmit, TypedDraft};
 pub use face::number_line::{End, LineLive, LineMark, LinePicture, MarkKind, RulerView, Tick};
 pub use face::phase_ring::{RingLive, RingPicture};
+pub use face::taps::{Decade, EchoPicture, EchoStem};
 pub use face::{
-    AXIS_HIGH_HZ, AXIS_LOW_HZ, Archetype, AxisView, FaceCurve, FaceLayout, FaceValue, FaceView, HandlePlace,
-    HandleView, LEGEND_COLUMNS, LegendSlot, axis_hz, axis_position, number_line, octave_lines, phase_ring,
+    AXIS_HIGH_HZ, AXIS_LOW_HZ, Archetype, AxisView, FaceCurve, FaceLayout, FacePicture, FaceValue, FaceView,
+    HandlePlace, HandleView, LEGEND_COLUMNS, LegendSlot, axis_hz, axis_position, log_position, number_line,
+    octave_lines, phase_ring, taps,
 };
 pub use gpu::{Cable, CanvasFrame, CanvasRenderer, jack_parts, scene_shapes};
 pub use hover::{HOVER_DELAY, HoverTarget};

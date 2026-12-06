@@ -678,11 +678,18 @@ impl CanvasModel<'_> {
                         }
                     }
                     Interaction::Grid { .. } => self.drag_grid(state, screen, out),
-                    Interaction::Handle { module, last, axes, .. } => {
+                    Interaction::Handle {
+                        module,
+                        last,
+                        axes,
+                        choice,
+                        ..
+                    } => {
                         let moved = screen - *last;
                         *last = screen;
                         let module = *module;
-                        self.drag_handle(module, axes, moved, state.modifiers.shift, out);
+                        let pointer = state.camera.to_world(screen);
+                        self.drag_handle(module, (axes, choice), (moved, pointer), state.modifiers.shift, out);
                     }
                     Interaction::Pad {
                         module,

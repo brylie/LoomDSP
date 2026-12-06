@@ -49,6 +49,7 @@ const fn point(name: &'static str, label: &'static str, description: &'static st
             unit: "",
             format: DisplayFormat::Number { decimals: 2 },
         },
+        text: None,
     }
 }
 

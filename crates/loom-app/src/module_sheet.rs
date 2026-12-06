@@ -9,19 +9,25 @@ use crate::module_view::{self, MODULE, sources};
 use crate::preferences::ReducedMotion;
 use crate::{App, Loaded, Source, clock::Clock, motion, param, settings};
 use loom_canvas::{
-    Camera, CanvasDrawing, CanvasInput, CanvasModel, DEFAULT_ZOOM, FrameCache, Opening, PortRef, READABLE_ZOOM, Still,
-    TARGET,
+    Camera, CanvasDrawing, CanvasInput, CanvasModel, DEFAULT_ZOOM, FaceLayout, FrameCache, Moment, Opening, PortRef,
+    READABLE_ZOOM, Still, TARGET,
 };
 use loom_core::{EngineConfig, ModuleDescriptor, ParamSpec, WidgetKind};
 use loom_modules::lfo::LFO;
 use loom_patch::{NoLibrary, Patch, PatchModulation, PatchModule};
 use loom_style::measure::Vision;
-use loom_ui_core::{Point, Rect, Size, TextMeasure};
+use loom_ui_core::{Event, Point, PointerButton, PointerEvent, Rect, Size, TextMeasure, Vector};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+mod cases;
 mod draw;
+
+/// How far the dragged cell moves its handle from where it pressed, in
+/// logical pixels: right and up, so a handle with two axes moves on both,
+/// and partway, so it stays inside the face.
+const DRAG: Vector = Vector::new(40.0, -20.0);
 
 /// The rate the test run plays at.
 const SAMPLE_RATE: f32 = 48_000.0;
@@ -116,6 +122,9 @@ struct Pose {
     handle: Option<usize>,
     /// The widget the pointer rests on, with its hover text.
     hover: Option<usize>,
+    /// The face handle the pointer rests on, by widget and handle, with
+    /// its hover text.
+    hover_handle: Option<(usize, usize)>,
 }
 
 /// One picture on the sheet.
@@ -131,6 +140,12 @@ struct Cell {
     pose: Pose,
     /// The vision it is drawn in.
     vision: Vision,
+    /// The canvas mid-drag that draws it, by its index in the sheet's
+    /// drags: a handle pressed and moved, not let go.
+    drag: Option<usize>,
+    /// The face's size in grid units, as a designed panel gives it, in
+    /// place of its own: a face near its smallest.
+    face_units: Option<(u8, u8)>,
 }
 
 impl Cell {
@@ -142,6 +157,8 @@ impl Cell {
             zoom: 1.0,
             pose: Pose::default(),
             vision: Vision::Normal,
+            drag: None,
+            face_units: None,
         }
     }
 
@@ -154,6 +171,12 @@ impl Cell {
     /// The cell in this pose.
     fn posed(mut self, pose: Pose) -> Self {
         self.pose = pose;
+        self
+    }
+
+    /// The cell with its face this many grid units wide and high.
+    fn face_sized(mut self, units: (u8, u8)) -> Self {
+        self.face_units = Some(units);
         self
     }
 }
@@ -181,6 +204,8 @@ pub(crate) struct Sheet {
     patches: Vec<App>,
     /// The cells, in order.
     cells: Vec<Cell>,
+    /// The canvases of the dragged cells, each holding its drag.
+    drags: Vec<CanvasInput>,
 }
 
 impl Sheet {
@@ -201,11 +226,14 @@ impl Sheet {
                 .collect(),
             patches: Vec::new(),
             cells: Vec::new(),
+            drags: Vec::new(),
         };
         let plain = sheet.add(module_view::hollow(module), frames)?;
         sheet.add_steps(plain);
         sheet.add_poses(plain, frames)?;
         sheet.add_values(frames)?;
+        sheet.add_cases(frames)?;
+        sheet.add_small_faces(plain);
         sheet.add_driven(frames)?;
         Ok(sheet)
     }
@@ -274,12 +302,38 @@ impl Sheet {
                 ..focused
             }));
         }
-        if let Some((widget, handle)) = self.face_handle() {
-            self.cells.push(Cell::new("Face handle focused", plain).posed(Pose {
-                widget: Some(widget),
-                handle,
-                ..focused
-            }));
+        // Each handle shown, with the keys on it, and then pressed and
+        // moved partway. A face with one handle has no inside: the face
+        // itself has the keys.
+        if let Some((widget, shown)) = self.face_handles() {
+            let inside = shown.len() > 1;
+            let named = |words: &str, handle: usize| {
+                if inside {
+                    format!("{words}: {}", self.handle_name(widget, handle))
+                } else {
+                    words.to_string()
+                }
+            };
+            let labels: Vec<(usize, String, String)> = shown
+                .iter()
+                .map(|&h| (h, named("Face handle focused", h), named("Face handle dragged", h)))
+                .collect();
+            for (handle, label, _) in &labels {
+                self.cells.push(Cell::new(label.clone(), plain).posed(Pose {
+                    widget: Some(widget),
+                    handle: inside.then_some(*handle),
+                    ..focused
+                }));
+            }
+            for (handle, _, label) in labels {
+                let patch = self.add(module_view::hollow(self.module), frames)?;
+                let cell = Cell::new(label, patch).posed(Pose {
+                    widget: Some(widget),
+                    handle: inside.then_some(handle),
+                    ..focused
+                });
+                self.add_dragged(cell, widget, handle)?;
+            }
         }
         if let Some((port, name)) = self.first_port() {
             self.cells
@@ -395,9 +449,9 @@ impl Sheet {
         best
     }
 
-    /// The first face with a handle, and the handle the keys are on. A face
-    /// with one handle has no inside: the face itself has the keys.
-    fn face_handle(&self) -> Option<(usize, Option<usize>)> {
+    /// The first face with a handle, and the handles it shows at default
+    /// values, in handle order.
+    fn face_handles(&self) -> Option<(usize, Vec<usize>)> {
         let values = self.module.default_params();
         self.module.panel.widgets.iter().enumerate().find_map(|(widget, spec)| {
             let handles = spec.face_spec()?.handles;
@@ -408,8 +462,25 @@ impl Sheet {
                         .is_some_and(|i| self.module.is_shown(i, &values))
                 })
                 .collect();
-            let first = *shown.first()?;
-            Some((widget, (shown.len() > 1).then_some(first)))
+            (!shown.is_empty()).then_some((widget, shown))
+        })
+    }
+
+    /// A handle's name: the label of the parameter it moves along.
+    fn handle_name(&self, widget: usize, handle: usize) -> &'static str {
+        let face = self.module.panel.widgets[widget].face_spec();
+        face.and_then(|face| face.handles.get(handle))
+            .and_then(|h| self.module.param_index(h.along))
+            .map_or("Handle", |index| self.module.params[index].label)
+    }
+
+    /// The face handle that moves the parameter `name`, along or across,
+    /// as its face's widget and its index.
+    fn handle_of(&self, name: &str) -> Option<(usize, usize)> {
+        self.module.panel.widgets.iter().enumerate().find_map(|(widget, spec)| {
+            let handles = spec.face_spec()?.handles;
+            let handle = handles.iter().position(|h| h.along == name || h.across == Some(name))?;
+            Some((widget, handle))
         })
     }
 
@@ -462,11 +533,56 @@ impl Sheet {
     /// Poses a cell, and gives the canvas, its model, and its place to
     /// `then`. No cell shows the patch map, which would show the sources.
     fn pose<T>(&mut self, cell: &Cell, scale: f32, then: impl FnOnce(&CanvasInput, &CanvasModel<'_>, Rect) -> T) -> T {
+        let (still, bounds) = self.still(cell);
+        let app = &mut self.patches[cell.patch];
+        // A face of another size: the cell draws a scene of the module
+        // alone, its face given that size, and puts the patch's back.
+        let sized = cell.face_units.and_then(|units| {
+            let mut module = app.session.scene.module(MODULE)?.clone();
+            let face = module.panel.widgets.iter_mut().find(|w| w.face().is_some())?;
+            face.given_size = Some(units);
+            Some(loom_canvas::Scene::new(vec![module], Vec::new()))
+        });
+        let kept = sized.map(|scene| std::mem::replace(&mut app.session.scene, scene));
+        let posed = Self::posed_with(app, cell, (still, bounds), scale, &self.drags, then);
+        if let Some(scene) = kept {
+            self.patches[cell.patch].session.scene = scene;
+        }
+        posed
+    }
+
+    /// As [`Self::pose`], on the app as it is now.
+    fn posed_with<T>(
+        app: &mut App,
+        cell: &Cell,
+        (still, bounds): (Still, Rect),
+        scale: f32,
+        drags: &[CanvasInput],
+        then: impl FnOnce(&CanvasInput, &CanvasModel<'_>, Rect) -> T,
+    ) -> T {
+        app.window_scale = scale;
+        let model = app
+            .canvas_model()
+            .overview(None)
+            .focused_tile(cell.pose.tile.then_some(MODULE))
+            .focused_port(cell.pose.port)
+            .still(still);
+        match cell.drag {
+            Some(drag) => then(&drags[drag], &model, bounds),
+            None => {
+                let input = CanvasInput::still(&model, still, app.clock.now());
+                then(&input, &model, bounds)
+            }
+        }
+    }
+
+    /// How a cell starts, and its place: its camera, and what has the keys
+    /// and the pointer. It selects the module when the pose says so.
+    fn still(&mut self, cell: &Cell) -> (Still, Rect) {
         let tile = self.tile(cell);
         let bounds = Rect::new(Point::ORIGIN, self.size(cell));
         let pose = cell.pose;
         let app = &mut self.patches[cell.patch];
-        app.window_scale = scale;
         app.session.selection = pose.selected.then_some(MODULE).into_iter().collect();
         // The tile is in the middle of its cell.
         let side = |cell: f32, tile: f32, zoom: f32| (cell / zoom - tile) / 2.0;
@@ -483,18 +599,115 @@ impl Sheet {
             pointer: pose
                 .hover
                 .and_then(|widget| app.session.scene.module(MODULE)?.widget_bounds(widget))
-                .map(|bounds| bounds.center()),
-            hover_text: pose.hover.is_some(),
+                .map(|bounds| bounds.center())
+                .or_else(|| {
+                    pose.hover_handle
+                        .and_then(|(widget, handle)| handle_point(app, widget, handle))
+                }),
+            hover_text: pose.hover.is_some() || pose.hover_handle.is_some(),
             ..Still::default()
         };
-        let model = app
-            .canvas_model()
-            .overview(None)
-            .focused_tile(pose.tile.then_some(MODULE))
-            .focused_port(pose.port)
-            .still(still);
-        let input = CanvasInput::still(&model, still, app.clock.now());
-        then(&input, &model, bounds)
+        (still, bounds)
+    }
+
+    /// Adds a cell whose canvas has pressed a face handle and moved it by
+    /// [`DRAG`] without letting go, through the canvas's own input, as a
+    /// player's pointer does. What the drag sets reaches the cell's patch,
+    /// so the handle and its twin show where the drag took them.
+    fn add_dragged(&mut self, mut cell: Cell, widget: usize, handle: usize) -> Result<(), String> {
+        let (still, bounds) = self.still(&cell);
+        let app = &mut self.patches[cell.patch];
+        let at = handle_point(app, widget, handle)
+            .map(|world| still.camera.to_screen(world))
+            .ok_or_else(|| format!("{}: handle {handle} is not on the face", self.module.id))?;
+        let now = app.clock.now();
+        let moment = |pointer| Moment {
+            pointer: Some(pointer),
+            bounds,
+            now,
+        };
+        let (input, events) = {
+            let model = app.canvas_model().overview(None).still(still);
+            let mut input = CanvasInput::still(&model, still, now);
+            let mut events = Vec::new();
+            for (event, pointer) in [
+                (PointerEvent::Moved, at),
+                (PointerEvent::Pressed(PointerButton::Left), at),
+                (PointerEvent::Moved, at + DRAG),
+            ] {
+                events.extend(input.handle(&model, &Event::Pointer(event), moment(pointer)).events);
+            }
+            (input, events)
+        };
+        for event in events {
+            app.canvas_event(event);
+        }
+        self.drags.push(input);
+        cell.drag = Some(self.drags.len() - 1);
+        self.cells.push(cell);
+        Ok(())
+    }
+
+    /// A taps face near its smallest, as a designed panel can give it: the
+    /// grid's sizes on each side of 120 × 64 px, where its readouts go
+    /// (module-faces.md, The taps face, Readouts). The grid has no 56 or
+    /// 64 px, so these are 120 × 60, the smallest a taps face can be on
+    /// a panel, and 120 × 75, the smallest with its readouts.
+    fn add_small_faces(&mut self, plain: usize) {
+        let taps = self
+            .module
+            .panel
+            .widgets
+            .iter()
+            .filter_map(|widget| widget.face_spec())
+            .any(|face| face.kind == loom_core::FaceKind::Taps);
+        if !taps {
+            return;
+        }
+        let columns = (loom_style::DARK.faces.min.taps[0] / loom_canvas::GRID).ceil() as u8;
+        for (rows, words) in [(4, "no readouts"), (5, "its readouts")] {
+            let size = (
+                f32::from(columns) * loom_canvas::GRID,
+                f32::from(rows) * loom_canvas::GRID,
+            );
+            let label = format!("Face {:.0} × {:.0} px: {words}", size.0, size.1);
+            self.cells.push(Cell::new(label, plain).face_sized((columns, rows)));
+        }
+    }
+
+    /// The module's own cases ([`cases`]), each in a patch of its own.
+    fn add_cases(&mut self, frames: usize) -> Result<(), String> {
+        for case in cases::of(self.module.id) {
+            let patch = with_case(self.module, case)?;
+            let patch = if case.assigned.is_some() {
+                self.add_played(patch, frames)?
+            } else {
+                self.add(patch, frames)?
+            };
+            let handle = |name: Option<&str>| match name {
+                Some(name) => self
+                    .handle_of(name)
+                    .map(Some)
+                    .ok_or_else(|| format!("{}: case \"{}\": no handle moves {name}", self.module.id, case.label)),
+                None => Ok(None),
+            };
+            let focus = handle(case.focus)?;
+            let hover = handle(case.hover)?;
+            // As on the focused cells: a face of one handle has no inside.
+            let inside = |widget: usize| {
+                self.module.panel.widgets[widget]
+                    .face_spec()
+                    .is_some_and(|face| face.handles.len() > 1)
+            };
+            self.cells.push(Cell::new(case.label, patch).posed(Pose {
+                selected: focus.is_some(),
+                widget: focus.map(|(widget, _)| widget),
+                handle: focus.and_then(|(widget, handle)| inside(widget).then_some(handle)),
+                hover_handle: hover,
+                ..Pose::default()
+            }));
+        }
+        Ok(())
     }
 
     /// The header's lines: the ID and version, the scale and the commit when
@@ -580,6 +793,59 @@ fn with_values(module: &'static ModuleDescriptor, values: &[(usize, f32)]) -> Pa
     patch
 }
 
+/// The module with a case's values, tempo, and assignment.
+fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Patch, String> {
+    let unknown = |what: &str| format!("{}: case \"{}\": {what}", module.id, case.label);
+    let mut values = Vec::new();
+    for &(name, set) in case.values {
+        let index = module
+            .param_index(name)
+            .ok_or_else(|| unknown(&format!("no parameter {name}")))?;
+        let spec = &module.params[index];
+        let value = match set {
+            cases::Set::Number(value) if (spec.min..=spec.max).contains(&value) => value,
+            cases::Set::Number(value) => return Err(unknown(&format!("{name} {value} is out of range"))),
+            cases::Set::Choice(word) => choices(spec)
+                .find(|&value| param::format(spec, value) == word)
+                .ok_or_else(|| unknown(&format!("{name} has no choice {word}")))?,
+        };
+        values.push((index, value));
+    }
+    let mut patch = with_values(module, &values);
+    if let Some(tempo) = case.tempo {
+        let transport = patch
+            .modules
+            .iter_mut()
+            .find(|m| m.kind == loom_modules::transport::TRANSPORT.kind())
+            .ok_or_else(|| unknown("no Transport to set the tempo on"))?;
+        transport.params.insert("tempo".to_owned(), tempo);
+    }
+    if let Some(target) = case.assigned {
+        module
+            .param_index(target)
+            .ok_or_else(|| unknown(&format!("no parameter {target}")))?;
+        with_lfo(&mut patch, [target]);
+    }
+    Ok(patch)
+}
+
+/// Where a face's handle is, in world coordinates, as it is drawn at the
+/// Full step; `None` when the widget is no face or the handle is not on it.
+fn handle_point(app: &App, widget: usize, handle: usize) -> Option<Point> {
+    let module = app.session.scene.module(MODULE)?;
+    let face = module.panel.widgets.get(widget)?.face()?;
+    let bounds = module.widget_bounds(widget)?;
+    let place = *app
+        .session
+        .values
+        .get(MODULE, widget)?
+        .face
+        .as_ref()?
+        .handles
+        .get(handle)?;
+    Some(FaceLayout::new(bounds, face).handle_centre(place))
+}
+
 /// The module with an LFO on every parameter whose control takes modulation
 /// ([`loom_core::control_takes_modulation`]). `None` when no control does.
 fn modulated(module: &'static ModuleDescriptor) -> Option<Patch> {
@@ -599,6 +865,13 @@ fn modulated(module: &'static ModuleDescriptor) -> Option<Patch> {
         return None;
     }
     let mut patch = module_view::hollow(module);
+    with_lfo(&mut patch, targets);
+    Some(patch)
+}
+
+/// Adds an LFO far from the module, assigned to each of these parameters
+/// of it at depth [`DEPTH`].
+fn with_lfo<'a>(patch: &mut Patch, targets: impl IntoIterator<Item = &'a str>) {
     let source = sources::FIRST;
     let mut lfo = PatchModule::new(source, LFO.kind());
     lfo.position = Some((-sources::FAR, sources::APART));
@@ -612,7 +885,6 @@ fn modulated(module: &'static ModuleDescriptor) -> Option<Patch> {
             polarity: None,
             enabled: true,
         }));
-    Some(patch)
 }
 
 /// The parameters that decide which controls, choices, or graph show.

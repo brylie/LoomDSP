@@ -171,3 +171,79 @@ fn a_line_sized_in_samples_reads_its_newest_and_counts_its_bytes() {
     assert_eq!(line.read(31.0), 0.5);
     assert_eq!(Allpass::with_samples(31).heap_bytes(), (31 + 4) * 4);
 }
+
+/// The size a line would have is the size `new` gives, at every rate and
+/// length, so a caller can know it before it builds one.
+#[test]
+fn samples_for_is_the_size_new_gives() {
+    for rate in [22_050.0, 44_100.0, 48_000.0, 96_000.0, 192_000.0] {
+        for seconds in [0.0, 0.000_01, 0.01, 0.06, 1.0, 8.004] {
+            assert_eq!(
+                DelayLine::samples_for(seconds, rate),
+                DelayLine::new(seconds, rate).max_samples(),
+                "{seconds} s at {rate} Hz"
+            );
+        }
+    }
+}
+
+/// The delay a line and an all-pass say they read at is clamped as their
+/// reads are: 1 and 2 samples at the shortest, the line's length at the
+/// longest, and the floor for NaN.
+#[test]
+fn each_line_says_the_delay_it_reads_at() {
+    let line = DelayLine::new(0.01, RATE);
+    let most = line.max_samples() as f64;
+    assert_eq!(line.tick_samples(0.25), 1.0);
+    assert_eq!(line.tick_samples(37.5), 37.5);
+    assert_eq!(line.tick_samples(1e9), most);
+    assert_eq!(line.tick_samples(f64::NAN), 1.0);
+    let allpass = Allpass::new(0.01, RATE);
+    assert_eq!(allpass.tick_samples(1.0), 2.0);
+    assert_eq!(allpass.tick_samples(37.5), 37.5);
+    assert_eq!(allpass.tick_samples(1e9), most);
+    assert_eq!(allpass.tick_samples(f64::NAN), 2.0);
+}
+
+/// The clamp worked out with no buffer is the one a line reads at, for
+/// every delay, so a face's time is the time the line plays.
+#[test]
+fn the_clamp_with_no_buffer_is_the_lines_own() {
+    let line = DelayLine::new(0.01, RATE);
+    let allpass = Allpass::new(0.01, RATE);
+    let most = DelayLine::samples_for(0.01, RATE);
+    for raw in [f64::NAN, -3.0, 0.25, 1.0, 1.5, 2.0, 37.5, most as f64, 1e9] {
+        let same = |a: f64, b: f64| a == b || (a.is_nan() && b.is_nan());
+        assert!(
+            same(line.tick_samples(raw), DelayLine::tick_samples_for(raw, most)),
+            "{raw}"
+        );
+        assert!(
+            same(allpass.tick_samples(raw), Allpass::tick_samples_for(raw, most)),
+            "{raw}"
+        );
+    }
+}
+
+/// A size under 2 is read as 2, the shortest line [`DelayLine::with_samples`]
+/// builds, so the helpers give a line's own clamp and never cross their
+/// bounds.
+#[test]
+fn the_clamp_with_no_buffer_takes_the_shortest_line_for_a_size_under_2() {
+    for small in [0, 1] {
+        let line = DelayLine::with_samples(small);
+        let allpass = Allpass::with_samples(small);
+        for raw in [0.5, 1.5, 3.0] {
+            assert_eq!(
+                DelayLine::tick_samples_for(raw, small),
+                line.tick_samples(raw),
+                "{small}, {raw}"
+            );
+            assert_eq!(
+                Allpass::tick_samples_for(raw, small),
+                allpass.tick_samples(raw),
+                "{small}, {raw}"
+            );
+        }
+    }
+}

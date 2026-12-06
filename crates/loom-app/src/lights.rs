@@ -66,6 +66,7 @@ pub fn forms_text(descriptor: &ModuleDescriptor) -> bool {
             .widgets
             .iter()
             .any(|widget| matches!(widget.kind, WidgetKind::Readout { text: Some(_), .. }))
+        || descriptor.displays.iter().any(|display| display.text.is_some())
 }
 
 /// One light on screen, and where its value lives.

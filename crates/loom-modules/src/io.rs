@@ -153,6 +153,7 @@ pub static AUDIO_IN: ModuleDescriptor = ModuleDescriptor {
         description: "Lit when the selected input pair carries sound.",
         kind: loom_core::DisplayKind::Level,
         range: loom_core::DisplayRange::UNIT,
+        text: None,
     }],
     data: &[],
     roles: &[],

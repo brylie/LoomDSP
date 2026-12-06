@@ -231,9 +231,19 @@ pub fn moves(
 
 /// The own text of the module's readout bound to `display`, if it has one.
 fn own_readout_text(d: &loom_core::ModuleDescriptor, display: &str) -> Option<loom_core::PanelText> {
-    d.panel.widgets.iter().find_map(|widget| match widget.kind {
-        WidgetKind::Readout { text: Some(text), .. } if widget.bind() == display => Some(text),
-        _ => None,
+    // The display value's own words first, so they reach a surface even
+    // when no readout on the module's panel shows them (module-faces.md,
+    // The taps face).
+    let own = d
+        .displays
+        .iter()
+        .find(|spec| spec.name == display)
+        .and_then(|spec| spec.text);
+    own.or_else(|| {
+        d.panel.widgets.iter().find_map(|widget| match widget.kind {
+            WidgetKind::Readout { text: Some(text), .. } if widget.bind() == display => Some(text),
+            _ => None,
+        })
     })
 }
 

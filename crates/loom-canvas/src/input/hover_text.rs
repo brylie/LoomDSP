@@ -374,18 +374,31 @@ impl CanvasModel<'_> {
             HoverTarget::Handle(id, widget, handle) => {
                 let module = self.scene.module(id)?;
                 let face = module.panel.widgets.get(widget)?.face()?;
-                let twin = face.handles.get(handle)?.axes.first()?.twin;
+                let handle_view = face.handles.get(handle)?;
+                let twin = handle_view.axes.first()?.twin;
                 let view = module.panel.widgets.get(twin)?;
-                let value = self
-                    .values
-                    .and_then(|v| v.get(id, twin))
-                    .map(|v| v.text.as_str())
+                // Titled by its parameter, "Feedback", as its knob is, so
+                // two handles that meet are told apart; the word "handle"
+                // is in its spoken role (module-faces.md, Handles that
+                // overlap).
+                let title = view.label.as_str();
+                let (_, layout, face_value) = self.face_parts(id, widget)?;
+                let place = *face_value.handles.get(handle)?;
+                // The face's readout for the handle where it has one, so a
+                // held time says where it is held, as the readout does
+                // (module-faces.md, The taps face, The handles); else the
+                // twin's own text. A label two readouts share names
+                // neither, so the twin's text it is.
+                let mut named = face_value.readouts.iter().filter(|(label, _)| *label == view.label);
+                let readout = match (named.next(), named.next()) {
+                    (Some((_, words)), None) => Some(words.clone()),
+                    _ => None,
+                };
+                let value = readout
+                    .or_else(|| self.values.and_then(|v| v.get(id, twin)).map(|v| v.text.clone()))
                     .filter(|text| !text.is_empty())
                     .map(Cow::from);
-                let (_, layout, place) = self
-                    .face_parts(id, widget)
-                    .and_then(|(f, layout, value)| value.handles.get(handle).map(|p| (f, layout, *p)))?;
-                Some((&view.label, &view.hover, value, layout.handle_rect(place)))
+                Some((title, &view.hover, value, layout.handle_rect(place)))
             }
             HoverTarget::Title(id) => {
                 let module = self.scene.module(id)?;

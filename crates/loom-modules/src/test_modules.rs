@@ -275,6 +275,7 @@ pub static PANEL: ModuleDescriptor = ModuleDescriptor {
         description: "Shows `on`, modulated, as of the last frame of the block.",
         kind: DisplayKind::Level,
         range: DisplayRange::UNIT,
+        text: None,
     }],
     data: &[],
     roles: &[],
@@ -368,6 +369,7 @@ pub static READOUT: ModuleDescriptor = ModuleDescriptor {
                 unit: "",
                 format: DisplayFormat::Number { decimals: 0 },
             },
+            text: None,
         },
         DisplaySpec {
             name: "pitch",
@@ -380,6 +382,7 @@ pub static READOUT: ModuleDescriptor = ModuleDescriptor {
                 unit: "",
                 format: DisplayFormat::Note,
             },
+            text: None,
         },
         DisplaySpec {
             name: "input",
@@ -392,6 +395,7 @@ pub static READOUT: ModuleDescriptor = ModuleDescriptor {
                 unit: "",
                 format: DisplayFormat::Choices(&["First", "Second", "Third"]),
             },
+            text: None,
         },
         DisplaySpec {
             name: "cents",
@@ -404,6 +408,7 @@ pub static READOUT: ModuleDescriptor = ModuleDescriptor {
                 unit: "cents",
                 format: DisplayFormat::Number { decimals: 1 },
             },
+            text: None,
         },
     ],
     data: &[],

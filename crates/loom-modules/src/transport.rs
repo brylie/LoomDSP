@@ -185,6 +185,7 @@ const TRANSPORT_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             description: "1 while the transport runs. The Run toggle shows it while a cable drives Run.",
             kind: DisplayKind::Level,
             range: DisplayRange::UNIT,
+            text: None,
         },
         DisplaySpec {
             name: "beat",
@@ -192,6 +193,7 @@ const TRANSPORT_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             description: "Flashes on each beat.",
             kind: DisplayKind::Trigger,
             range: DisplayRange::UNIT,
+            text: None,
         },
     ],
     data: &[],
@@ -300,10 +302,18 @@ impl Transport {
 
     /// The time signature the parameters set.
     fn time_signature(&self) -> TimeSignature {
-        let numerator = self.numerator.round().clamp(1.0, 32.0) as u32;
-        let index = self.denominator.round().clamp(0.0, 4.0) as u32;
-        TimeSignature::new(numerator, 1 << index)
+        time_signature_of(self.numerator, self.denominator)
     }
+}
+
+/// The time signature the Transport's `numerator` and `denominator`
+/// parameters set. `denominator` is its choice's index, 0 to 4, for a beat
+/// of 1, 2, 4, 8, or 16: the default, 2, is a quarter note. The app reads a
+/// patch's signature through this too, so a face and the engine agree.
+pub fn time_signature_of(numerator: f32, denominator: f32) -> TimeSignature {
+    let numerator = numerator.round().clamp(1.0, 32.0) as u32;
+    let index = denominator.round().clamp(0.0, 4.0) as u32;
+    TimeSignature::new(numerator, 1 << index)
 }
 
 impl Module for Transport {

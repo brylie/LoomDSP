@@ -684,7 +684,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, form: &LineForm, node
         line: parts.join(" "),
         parts,
         key,
-        number_line: Some(picture),
+        picture: loom_canvas::FacePicture::NumberLine(picture),
         ..FaceValue::default()
     }
 }
