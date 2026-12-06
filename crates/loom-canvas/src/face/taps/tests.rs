@@ -48,6 +48,7 @@ fn delay_line() -> EchoPicture {
             faded: false,
             holds_handle: true,
         }],
+        ..EchoPicture::default()
     }
 }
 
@@ -236,8 +237,8 @@ fn all_pass() -> EchoPicture {
     }));
     EchoPicture {
         ends: ["0.1 ms".to_string(), "200 ms".to_string()],
-        decades: Vec::new(),
         stems,
+        ..EchoPicture::default()
     }
 }
 
@@ -370,4 +371,52 @@ fn a_signed_faces_axis_stays_put_and_minus_one_reaches_the_bottom() {
     let audio = loom_ui::paint::packed(DARK.signal(SignalRole::Audio));
     let [_, top, _, height] = shapes.iter().find(|s| s.border() == audio).expect("the stem").rect();
     assert!((top + height - (layout.plot.y + layout.plot.height)).abs() < 0.01);
+}
+
+/// The hollow mark is a ring the size of every handle with an empty centre,
+/// in the value colour, over a dashed guide in the dim token down to the
+/// axis; a handle past an end has an arrow pointing out on its inner side,
+/// inside the plot (module-faces.md, The handles; Marks outside the axis).
+#[test]
+fn the_hollow_mark_is_a_ring_over_a_guide_and_a_mark_past_the_end_points_out() {
+    let layout = FaceLayout::new(delay_line_rect(), &view());
+    let picture = EchoPicture {
+        hollow: Some(1),
+        past: vec![None, Some(End::High)],
+        ..delay_line()
+    };
+    let time = HandlePlace {
+        x: picture.stems[0].at,
+        y: 1.0,
+        shown: true,
+    };
+    let feedback = HandlePlace {
+        x: 1.0,
+        y: 0.5,
+        shown: true,
+    };
+    let (_, lines, over) = drawn(&layout, &picture, &[time, feedback], &[], true);
+    let value = loom_ui::paint::packed(DARK.roles.value);
+    let ring = over
+        .iter()
+        .find(|s| s.border() == value && s.fill() == loom_ui::paint::packed(Color::TRANSPARENT))
+        .expect("the ring");
+    let [left, top, width, _] = ring.rect();
+    assert_eq!(width, crate::face::HANDLE_SIZE);
+    let centre = layout.handle_centre(feedback);
+    assert!((left + width * 0.5 - centre.x).abs() < 0.01);
+    let dim = loom_ui::paint::packed(DARK.surfaces.text_dim);
+    let guide: Vec<_> = lines.iter().filter(|line| line.colour() == dim).collect();
+    assert!(!guide.is_empty(), "the dashed guide");
+    assert!(guide.iter().all(|line| {
+        let (from, to) = line.ends();
+        (from.x - centre.x).abs() < 0.01 && from.y >= top && to.y <= axis_y(&layout) + 0.01
+    }));
+    let right = layout.plot.x + layout.plot.width;
+    // The Time handle, the ring, then the arrow's two arms.
+    assert_eq!(over.len(), 4);
+    assert!(over[2..].iter().all(|arm| {
+        let [left, _, width, _] = arm.rect();
+        arm.fill() == value && left + width * 0.5 <= right
+    }));
 }

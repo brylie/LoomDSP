@@ -242,6 +242,9 @@ crate::group! {
         /// The falling line's cap: a short upright mark at its end, this
         /// tall.
         cap: Size,
+        /// The hollow mark's ring: the Delay's Feedback in Reverse and
+        /// Shimmer, a handle's size with an empty centre.
+        ring: Stroke,
     }
 }
 

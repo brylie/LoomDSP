@@ -53,6 +53,18 @@ impl Case {
         self.tempo = Some(tempo);
         self
     }
+
+    /// The case with the pointer on the handle that moves `param`.
+    const fn hovered(mut self, param: &'static str) -> Self {
+        self.hover = Some(param);
+        self
+    }
+
+    /// The case with the keys on the handle that moves `param`.
+    const fn focused(mut self, param: &'static str) -> Self {
+        self.focus = Some(param);
+        self
+    }
 }
 
 use Set::{Choice, Number};
@@ -81,6 +93,16 @@ const DELAY: &[Case] = &[
         "Reverse, feedback 50%",
         &[("mode", Choice("Reverse")), ("feedback", Number(50.0))],
     ),
+    Case::of(
+        "Reverse, the hollow mark hovered",
+        &[("mode", Choice("Reverse")), ("feedback", Number(50.0))],
+    )
+    .hovered("feedback"),
+    Case::of(
+        "Shimmer, the hollow mark focused",
+        &[("mode", Choice("Shimmer")), ("feedback", Number(50.0))],
+    )
+    .focused("feedback"),
     Case::of("Spread 100%", &[("spread", Number(100.0))]),
     Case::of("60 BPM", &[]).at(60.0),
     Case::of("180 BPM", &[]).at(180.0),

@@ -314,6 +314,10 @@ pub struct TapsPicture {
     /// Each handle's place, (seconds, level), in the order of
     /// [`FaceSpec::handles`].
     pub handles: Vec<[f32; 2]>,
+    /// The handle drawn as the hollow mark, by its place in
+    /// [`FaceSpec::handles`]: the Delay's Feedback in Reverse and Shimmer,
+    /// the level the next pass comes back at. `None` on most faces.
+    pub hollow: Option<usize>,
 }
 
 /// One echo on a taps face.

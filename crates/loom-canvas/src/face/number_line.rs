@@ -195,7 +195,7 @@ fn segment(from: Point, to: Point, width: f32, colour: Color) -> Shape {
 
 /// An arrow head at `tip` pointing along `direction` (+1 right, -1 left):
 /// two short arms.
-fn head(tip: Point, direction: f32, colour: Color, shapes: &mut Vec<Shape>) {
+pub(super) fn head(tip: Point, direction: f32, colour: Color, shapes: &mut Vec<Shape>) {
     let arm = LINE.arrow_head;
     let width = LINE.arrow_width;
     for side in [-1.0, 1.0] {

@@ -47,6 +47,7 @@ pub(super) fn line_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPicture
         }],
         tail: None,
         handles: vec![[params[LINE_TIME], 1.0]],
+        hollow: None,
     }
 }
 
@@ -126,6 +127,7 @@ pub(super) fn pass_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPicture
         stems: first.into_iter().chain(echoes).collect(),
         tail: None,
         handles: vec![[params[PASS_TIME], 1.0 - gain * gain]],
+        hollow: None,
     }
 }
 

@@ -5891,6 +5891,17 @@
             "kind": "size"
           }
         }
+      },
+      "ring": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The hollow mark's ring: the Delay's Feedback in Reverse and Shimmer, a handle's size with an empty centre.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
       }
     },
     "min": {

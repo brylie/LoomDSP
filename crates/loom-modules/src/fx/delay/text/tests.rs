@@ -1,8 +1,6 @@
 use super::*;
 use loom_core::PanelRead;
 
-const RATE: f32 = 48_000.0;
-
 /// The index of a note name in the Notes list.
 fn note(name: &str) -> f32 {
     NOTE_NAMES.iter().position(|&n| n == name).expect("a note name") as f32
@@ -106,17 +104,6 @@ fn the_spoken_line_says_what_the_echoes_do() {
     assert!(spoken_line(&read(&[0.3, 0.0], &clean)).ends_with("Feedback 100%, repeats fade slowly."));
 }
 
-/// The repeats preview is a row of peaks, each the last times the feedback.
-#[test]
-fn the_preview_fades_with_the_feedback() {
-    let half = params(&[(Delay::FEEDBACK, 50.0)]);
-    let first = repeats_preview(&half, 1.0 / 8.0, RATE);
-    let second = repeats_preview(&half, 2.0 / 8.0, RATE);
-    assert!((first - 0.9).abs() < 1e-6);
-    assert!((second - 0.45).abs() < 1e-6);
-    assert_eq!(repeats_preview(&half, 0.0, RATE), 0.0);
-}
-
 /// With more than one tap the spoken line says the count after the time,
 /// in the modes that play taps (delay-effect.md, The Taps face).
 #[test]
@@ -134,20 +121,6 @@ fn the_spoken_line_counts_the_taps() {
     assert!(spoken_line(&read(&[8.0, 1.0], &notes)).contains("Held at 8.0 s, 1 bar, 2 taps."));
     let one = params(&[(Delay::TAPS, 1.0)]);
     assert!(!spoken_line(&read(&[0.375, 0.0], &one)).contains("tap"));
-}
-
-/// The preview shows each tap inside a repeat at its level: 4 taps put the
-/// first at a quarter of the repeat's place, at full level, and the last
-/// at the repeat's place, at a quarter.
-#[test]
-fn the_preview_shows_the_taps() {
-    let four = params(&[(Delay::FEEDBACK, 50.0), (Delay::TAPS, 4.0)]);
-    let at = |place: f32| repeats_preview(&four, place / 8.0, RATE);
-    assert!((at(0.25) - 0.9).abs() < 1e-6);
-    assert!((at(0.5) - 0.675).abs() < 1e-6);
-    assert!((at(1.0) - 0.225).abs() < 1e-6);
-    // The second repeat is half the first.
-    assert!((at(1.25) - 0.45).abs() < 1e-6);
 }
 
 /// Analog loses treble on every pass, so at 100% its repeats fade slowly,

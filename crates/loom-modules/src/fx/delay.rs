@@ -31,7 +31,7 @@ use loom_rt::Smoothed;
 
 use super::blend::Blend;
 use colour::Colour;
-use text::{readout_text, repeats_preview, spoken_line};
+use text::readout_text;
 
 /// The note lengths, from "1 bar" down: the Clock's list from its seventh
 /// name (delay-effect.md, rule 5).
@@ -299,8 +299,7 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
         24,
         14,
         &[
-            Widget::shape(0, 0, 12, "out", "Repeats", repeats_preview).decoration(),
-            Widget::readout_text(12, 0, 12, "time_now", readout_text),
+            Widget::face(0, 0, 24, 6, &face::DELAY_FACE),
             Widget::select(0, 6, "mode"),
             Widget::select(6, 6, "time_mode"),
             Widget::select(12, 6, "time_note"),
@@ -322,8 +321,7 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
             Widget::knob(14, 11, "mix"),
             Widget::knob(19, 11, "output"),
         ],
-    )
-    .spoken(spoken_line),
+    ),
     displays: &[
         DisplaySpec {
             name: "time_now",
@@ -1030,6 +1028,7 @@ impl Module for Delay {
 }
 
 mod colour;
+mod face;
 mod shimmer;
 mod text;
 mod time;

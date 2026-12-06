@@ -130,13 +130,6 @@ pub(super) fn limit(seconds: f64, mode: u32, taps: usize, floors: &Floors) -> (f
 /// it is held. It is `process`'s own code, so T is `time_now`. It
 /// allocates nothing; it works out the floors on each call, which
 /// `process` keeps instead, since they change only with the rate.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the taps face names it in `FaceDraw::Taps`, in its own commit of #951"
-    )
-)]
 pub(crate) fn taps_time(params: &[f32], tempo: Tempo, rate: f64) -> (f64, bool) {
     let settings = Settings::of(params);
     let (total, held) = limit(

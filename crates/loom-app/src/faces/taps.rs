@@ -7,12 +7,16 @@
 //! decades. It runs on the control thread when the face's key changes.
 
 use super::value_words;
-use loom_canvas::{Decade, EchoPicture, EchoStem, FacePicture, FaceValue, HandlePlace, log_position};
-use loom_core::{FaceDraw, FaceSpec, ModuleDescriptor, Node, PanelRead, Tempo};
+use loom_canvas::{Decade, EchoPicture, EchoStem, End, FacePicture, FaceValue, HandlePlace, log_position};
+use loom_core::{FaceDraw, FaceSpec, ModuleDescriptor, Node, PanelRead, TapsPicture, Tempo};
 
 /// The decades a taps axis may tick, in seconds, with their labels
 /// (module-faces.md, Decade ticks).
 const DECADES: [(f32, &str); 4] = [(0.001, "1 ms"), (0.01, "10 ms"), (0.1, "100 ms"), (1.0, "1 s")];
+
+/// The least step along the axis, as a share of its length, between two
+/// stems the face keeps (see [`thinned`]).
+const THIN: f32 = 0.001;
 
 /// What a taps face shows now: its stems from the module's own function,
 /// each handle's place, its readouts, and its words in sentences.
@@ -39,17 +43,19 @@ pub(crate) fn value(
                 label: label.to_string(),
             })
             .collect(),
-        stems: picture
-            .stems
+        stems: thinned(&picture, axis),
+        hollow: picture.hollow,
+        past: picture
+            .handles
             .iter()
-            .map(|stem| EchoStem {
-                at: log_position(stem.time, axis),
-                level: stem.level,
-                faded: stem.faded,
-                holds_handle: picture
-                    .handles
-                    .iter()
-                    .any(|&[seconds, _]| same_time(seconds, stem.time)),
+            .map(|&[seconds, _]| {
+                if seconds < axis[0] {
+                    Some(End::Low)
+                } else if seconds > axis[1] {
+                    Some(End::High)
+                } else {
+                    None
+                }
             })
             .collect(),
     };
@@ -58,35 +64,48 @@ pub(crate) fn value(
         .iter()
         .enumerate()
         .map(|(index, handle)| {
-            let shown = handle
-                .params()
-                .filter_map(|p| d.param_index(p))
-                .any(|i| d.is_shown(i, params));
             let [seconds, level] = picture.handles.get(index).copied().unwrap_or_default();
             HandlePlace {
                 x: log_position(seconds, axis),
                 y: level,
-                shown,
+                shown: shown(d, handle.along, params),
             }
         })
         .collect();
-    // Each handle's readout in its knob's words; a held time adds where it
-    // is held (module-faces.md, The handles).
-    let held = picture.held.then(|| loom_core::seconds_text(picture.time, None));
+    // Each shown handle's readout in its knob's words, or for a choice its
+    // name and the time it gives; a held time adds where it is held
+    // (module-faces.md, The handles; delay-effect.md, When the face is
+    // built).
+    let time_words = loom_core::seconds_text(picture.time, None);
+    let at = if picture.held {
+        format!("held at {time_words}")
+    } else {
+        time_words
+    };
     let readouts = face
-        .handle_params()
-        .filter_map(|p| d.param_index(p))
+        .handles
+        .iter()
+        .filter(|handle| shown(d, handle.along, params))
+        .filter_map(|handle| d.param_index(handle.along))
         .filter_map(|i| {
             let spec = node.spec(i)?;
             let words = value_words(&spec, params[i]);
-            let words = match (&held, spec.unit) {
-                (Some(at), "s") => format!("{words}, held at {at}"),
-                _ => words,
-            };
+            // A choice always says its time; a time says it only when held.
+            let with_time = !spec.options.choices.is_empty() || (spec.unit == "s" && picture.held);
+            let words = if with_time { format!("{words}, {at}") } else { words };
             Some((spec.label.to_string(), words))
         })
         .collect();
-    let displays = [0.0; loom_core::MAX_DISPLAYS];
+    // The words read the display values from the picture: `time_now` is
+    // T and `held` whether T is held, the same reading as the stems.
+    let mut displays = [0.0; loom_core::MAX_DISPLAYS];
+    for (value, display) in displays.iter_mut().zip(d.displays) {
+        *value = match display.name {
+            "time_now" => picture.time as f32,
+            "held" => f32::from(u8::from(picture.held)),
+            _ => 0.0,
+        };
+    }
     let parts = sentences(&line(&PanelRead {
         displays: &displays[..d.displays.len().min(displays.len())],
         params,
@@ -102,6 +121,37 @@ pub(crate) fn value(
         parts,
         picture: FacePicture::Taps(echoes),
     }
+}
+
+/// True when the handle on `along` shows: its parameter shows in this
+/// mode.
+fn shown(d: &ModuleDescriptor, along: &str, params: &[f32]) -> bool {
+    d.param_index(along).is_some_and(|i| d.is_shown(i, params))
+}
+
+/// The stems placed on the axis, each closer than a thousandth of the axis
+/// to the one kept before it left out, unless it holds a handle or is the
+/// last: no face can tell them apart, and a short time at full feedback
+/// would give thousands. The spoken count is the module's, not this.
+fn thinned(picture: &TapsPicture, axis: [f32; 2]) -> Vec<EchoStem> {
+    let mut kept: Vec<EchoStem> = Vec::new();
+    let count = picture.stems.len();
+    for (i, stem) in picture.stems.iter().enumerate() {
+        let echo = EchoStem {
+            at: log_position(stem.time, axis),
+            level: stem.level,
+            faded: stem.faded,
+            holds_handle: picture
+                .handles
+                .iter()
+                .any(|&[seconds, _]| same_time(seconds, stem.time)),
+        };
+        let close = kept.last().is_some_and(|last| echo.at - last.at < THIN);
+        if !close || echo.holds_handle || i + 1 == count {
+            kept.push(echo);
+        }
+    }
+    kept
 }
 
 /// True when two times are one: a handle's knob value and the stem it sits

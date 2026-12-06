@@ -410,4 +410,10 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "PAGE_STEP",
         "what Page Up and Page Down add to a grabbed cell's value: a gesture",
     ),
+    // #951: the taps face.
+    behaviour(
+        "crates/loom-app/src/faces/taps.rs",
+        "THIN",
+        "the least step between two stems a taps face keeps, a share of its axis: rendering",
+    ),
 ];

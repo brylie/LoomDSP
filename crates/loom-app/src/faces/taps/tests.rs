@@ -164,3 +164,93 @@ fn the_delay_lines_line_and_band_follow_a_cable_on_time() {
     assert!((from - log_position(0.2, axis)).abs() < 1e-3, "{from}");
     assert!((to - log_position(0.34, axis)).abs() < 1e-3, "{to}");
 }
+
+/// The Delay's face: its repeats on 1 ms to 8 s, the Time and Feedback
+/// readouts in Seconds and the Note one in Notes, with the time it gives;
+/// the Note handle hidden in Seconds and Time hidden in Notes; its name
+/// with its mode; and its spoken line, from T, the same reading as the
+/// stems (delay-effect.md, When the face is built).
+#[test]
+fn the_delays_face_shows_its_repeats_and_readouts() {
+    let (mut controller, id) = one("loom.fx.delay");
+    let face_value = |controller: &loom_core::Controller| {
+        let node = controller.graph().node(id).unwrap();
+        let (_, face) = node.descriptor.face().expect("the Delay has a face");
+        crate::faces::value(node.descriptor, face, node, 48_000.0, TEMPO, &|_| false)
+    };
+    let value = face_value(&controller);
+    let loom_canvas::FacePicture::Taps(picture) = &value.picture else {
+        panic!("a taps picture")
+    };
+    assert_eq!(picture.ends, ["1 ms", "8 s"]);
+    let decades: Vec<&str> = picture.decades.iter().map(|d| d.label.as_str()).collect();
+    assert_eq!(decades, ["10 ms", "100 ms", "1 s"]);
+    assert!(picture.stems[0].holds_handle, "Time sits on the first stem");
+    assert_eq!(picture.hollow, None);
+    let shown: Vec<bool> = value.handles.iter().map(|h| h.shown).collect();
+    assert_eq!(shown, [true, false, true], "Time and Feedback in Seconds");
+    assert_eq!(
+        value.readouts,
+        [
+            ("Time".to_string(), "375 ms".to_string()),
+            ("Feedback".to_string(), "40%".to_string())
+        ]
+    );
+    assert_eq!(
+        value.line,
+        "Delay, Clean. 375 ms, a dotted eighth. Feedback 40%, 8 echoes above minus 60 dB."
+    );
+    controller.set_param_named(id, "time_mode", 1.0).unwrap();
+    let value = face_value(&controller);
+    let shown: Vec<bool> = value.handles.iter().map(|h| h.shown).collect();
+    assert_eq!(shown, [false, true, true], "Note and Feedback in Notes");
+    assert_eq!(
+        value.readouts[0],
+        ("Note".to_string(), "1/8 dotted, 375 ms".to_string())
+    );
+    controller.set_param_named(id, "mode", 4.0).unwrap();
+    let value = face_value(&controller);
+    let loom_canvas::FacePicture::Taps(picture) = &value.picture else {
+        panic!("a taps picture")
+    };
+    assert_eq!(picture.hollow, Some(2), "Reverse's Feedback is the hollow mark");
+    assert!(value.line.ends_with("Repeats follow the mode."), "{}", value.line);
+    let node = controller.graph().node(id).unwrap();
+    let (_, face) = node.descriptor.face().unwrap();
+    let view = crate::faces::view(node.descriptor, face, 24, 6, &node.params);
+    assert_eq!(view.archetype, loom_canvas::Archetype::Taps(false));
+    assert_eq!(view.name, "Delay taps, Reverse mode");
+}
+
+/// A held time: Notes at 1 bar and 20 BPM holds at 8 s, so the Note
+/// readout and the line say "held at 8.0 s", and the Note handle, at 12 s,
+/// is past the axis end (module-faces.md, Marks outside the axis).
+#[test]
+fn a_held_note_says_held_and_points_past_the_end() {
+    let (mut controller, id) = one("loom.fx.delay");
+    controller.set_param_named(id, "time_mode", 1.0).unwrap();
+    let bar = loom_modules::fx::delay::DELAY
+        .params
+        .iter()
+        .find(|p| p.name == "time_note")
+        .and_then(|p| p.options.choices.iter().position(|&c| c == "1 bar"))
+        .unwrap();
+    controller.set_param_named(id, "time_note", bar as f32).unwrap();
+    let slow = Tempo {
+        bpm: 20.0,
+        quarters_per_bar: 4.0,
+    };
+    let node = controller.graph().node(id).unwrap();
+    let (_, face) = node.descriptor.face().unwrap();
+    let value = crate::faces::value(node.descriptor, face, node, 48_000.0, slow, &|_| false);
+    assert_eq!(
+        value.readouts[0],
+        ("Note".to_string(), "1 bar, held at 8.0 s".to_string())
+    );
+    assert!(value.line.contains("Held at 8.0 s, 1 bar."), "{}", value.line);
+    let loom_canvas::FacePicture::Taps(picture) = &value.picture else {
+        panic!("a taps picture")
+    };
+    assert_eq!(picture.past[1], Some(loom_canvas::End::High));
+    assert_eq!(value.handles[1].x, 1.0);
+}

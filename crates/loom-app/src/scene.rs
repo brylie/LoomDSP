@@ -1462,11 +1462,24 @@ pub(crate) fn panel_text(
 }
 
 /// The tempo the patch plays at now: the MIDI clock's while the patch
-/// follows it and it has one, else the transport's, with the quarter notes
-/// in a bar of its time signature. A module's words and a taps face's time
-/// read it.
+/// follows it and it has one, else the Transport module's tempo, which the
+/// engine takes from it, else the transport's last sent settings; with the
+/// quarter notes in a bar of the time signature. A module's words and a
+/// taps face's time read it, so an edit on the Transport shows at once.
 pub(crate) fn tempo_now(controller: &Controller) -> loom_core::Tempo {
-    let transport = controller.transport();
+    let mut transport = controller.transport();
+    if let Some(node) = controller.transport_module().and_then(|id| controller.graph().node(id)) {
+        let param = |name: &str| node.descriptor.param_index(name).map(|i| node.params[i]);
+        if let Some(tempo) = param("tempo") {
+            transport.tempo = loom_core::clamp_tempo(f64::from(tempo));
+        }
+        if let (Some(top), Some(bottom)) = (param("numerator"), param("denominator")) {
+            let signature = loom_core::TimeSignature::new(top.round() as u32, bottom.round() as u32);
+            if signature.is_valid() {
+                transport.time_signature = signature;
+            }
+        }
+    }
     let bpm = controller
         .follows_midi_clock()
         .then(|| controller.rendered_tempo())

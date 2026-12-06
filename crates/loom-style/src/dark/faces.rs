@@ -82,6 +82,7 @@ pub(crate) const FACES: Faces = Faces {
         hollow_edge: 1.5,
         fall_width: 1.5,
         cap: 6.0,
+        ring: 2.0,
     },
     min: FaceMinimums {
         response_curve: [120.0, 48.0],

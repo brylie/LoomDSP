@@ -8,6 +8,7 @@
 //! the control buffer, built on change: a taps face takes no part of the
 //! frame budget (module-faces.md, Drawing).
 
+use super::number_line::{End, head};
 use super::{FaceLayout, HandlePlace};
 use crate::trace::Segment;
 use loom_style::{DARK, FaceLine, FaceTaps, SignalRole, Style};
@@ -34,6 +35,13 @@ pub struct EchoPicture {
     pub decades: Vec<Decade>,
     /// The echoes, in time order.
     pub stems: Vec<EchoStem>,
+    /// The handle drawn as the hollow mark, by its place in the face's
+    /// handles: a ring with an empty centre and a dashed guide down to the
+    /// axis.
+    pub hollow: Option<usize>,
+    /// For each handle, in the face's order, the end of the axis its value
+    /// is past, if it is: it sits at that end with an arrow pointing out.
+    pub past: Vec<Option<End>>,
 }
 
 /// A decade tick: its place on the axis and the label it takes where there
@@ -216,19 +224,61 @@ pub(crate) fn build(
     if full {
         falling_line(layout, picture, &drawn, style, out);
     }
-    for place in handles.iter().filter(|place| full && place.shown) {
+    for (index, place) in handles.iter().enumerate().filter(|(_, place)| full && place.shown) {
         let centre = handle_centre(layout, *place);
         let side = super::HANDLE_SIZE;
-        out.over.push(Shape::new(
-            Rect::new(
-                Point::new(centre.x - side * 0.5, centre.y - side * 0.5),
-                Size::new(side, side),
-            ),
-            side * 0.5,
-            style.roles.value,
-            style.canvas.controls.handle_edge,
-            style.canvas.controls.handle_edge_width,
-        ));
+        let rect = Rect::new(
+            Point::new(centre.x - side * 0.5, centre.y - side * 0.5),
+            Size::new(side, side),
+        );
+        if picture.hollow == Some(index) {
+            // A dashed guide in the dim token from the ring down to the
+            // axis, then the ring: the level the next pass comes back at.
+            let pieces = [(
+                Point::new(centre.x, centre.y + side * 0.5),
+                Point::new(centre.x, axis),
+                true,
+            )];
+            out.lines.extend(
+                super::cut(&pieces, &style.faces.curve.lines.dash, LINE.tick_width)
+                    .into_iter()
+                    .map(|(from, to)| {
+                        Segment::with_width(
+                            from,
+                            to,
+                            style.surfaces.text_dim,
+                            layout.area,
+                            LINE.tick_width,
+                            style.canvas.trace.min_px,
+                        )
+                    }),
+            );
+            out.over.push(Shape::new(
+                rect,
+                side * 0.5,
+                Color::TRANSPARENT,
+                style.roles.value,
+                TAPS.ring,
+            ));
+        } else {
+            out.over.push(Shape::new(
+                rect,
+                side * 0.5,
+                style.roles.value,
+                style.canvas.controls.handle_edge,
+                style.canvas.controls.handle_edge_width,
+            ));
+        }
+        if let Some(end) = picture.past.get(index).copied().flatten() {
+            // On the handle's inner side, pointing out past the end, so it
+            // stays inside the plot.
+            let direction = match end {
+                End::Low => -1.0,
+                End::High => 1.0,
+            };
+            let tip = Point::new(centre.x - direction * (side * 0.5 + LINE.arrow_width), centre.y);
+            head(tip, direction, style.roles.value, out.over);
+        }
     }
 }
 

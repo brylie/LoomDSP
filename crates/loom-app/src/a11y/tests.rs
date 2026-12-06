@@ -5021,27 +5021,23 @@ fn canvas_ports_and_tiles_report_the_outline_connections() {
     assert!(node(&tree_update, amplifier).controls().is_empty());
 }
 
-/// A module whose face is not built yet says its spoken line after its
-/// neighbours, and a decorative shape preview is no node (delay-effect.md,
-/// Panel; canvas-accessibility.md, rule 19).
+/// The Delay's face says its spoken line, named for its mode, and the
+/// tile no longer repeats it after its neighbours; no decorative preview
+/// is left (delay-effect.md, When the face is built).
 #[test]
-fn a_delay_tile_says_its_spoken_line_after_its_neighbours() {
+fn the_delays_face_says_its_line_and_its_tile_does_not() {
     let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
     ui.app_mut().process(4_800);
     pump_lights(&mut ui);
+    let words = delay_face_words(&mut ui);
+    let spoken = "469 ms, a dotted eighth. Feedback 55%, 12 echoes above minus 60 dB.";
+    assert!(words.starts_with(spoken), "{words}");
+    let tile = delay_words(&mut ui, 7);
+    assert!(words.len() > spoken.len() && !tile.contains("12 echoes"), "{tile}");
     let tree_update = ui.a11y_update();
-    let delay = ui.node_of(&tile_id(7));
-    let words = node(&tree_update, delay).description().unwrap().to_string();
-    let spoken = ", a dotted eighth. Feedback 55%, 12 echoes above minus 60 dB.";
-    assert!(words.ends_with(spoken), "{words}");
-    let line = words
-        .find("Delay, Tape.")
-        .expect("the spoken line is in the description");
-    assert!(line > 0, "the neighbours come first: {words}");
-    assert!(words[..line].contains("Amplifier"), "{words}");
     assert!(
         !tree_update.nodes.iter().any(|(_, n)| n.label() == Some("Repeats")),
-        "the decorative preview is no node"
+        "the decorative preview is gone"
     );
 }
 
@@ -5083,19 +5079,24 @@ fn delay_words(ui: &mut crate::ui_test::Ui, tile: u32) -> String {
     node(&tree_update, delay).description().unwrap().to_string()
 }
 
-/// The spoken line reads its display values from the light thread's
-/// reading, as the readout does, and is kept with the panel values: the
-/// engine moving them between two builds changes no node, so a debug
-/// build's check that the nodes follow their version holds, and the new
-/// time arrives with the next reading (canvas-accessibility.md, rule 19;
-/// ui-layer.md, section 7, rule 7).
+/// The description of the Delay's face, "Delay taps, Tape mode", in the whole
+/// tree, wherever its tile is.
+fn delay_face_words(ui: &mut crate::ui_test::Ui) -> String {
+    let tree = ui.a11y_tree();
+    let face = tree.node("Delay taps, Tape mode");
+    face.description().expect("a description").to_string()
+}
+
+/// The face says a new note at once: its words come from the time the
+/// Delay moves to, the same function as its stems, not from a light
+/// reading (module-faces.md, The stems).
 #[test]
-fn the_delays_spoken_line_changes_with_the_light_reading() {
+fn the_delays_face_says_a_new_note_at_once() {
     let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
     ui.reader_starts();
     ui.app_mut().process(4_800);
     pump_lights(&mut ui);
-    let before = delay_words(&mut ui, 7);
+    let before = delay_face_words(&mut ui);
     assert!(before.contains("469 ms, a dotted eighth."), "{before}");
     let note = ui
         .app()
@@ -5108,36 +5109,26 @@ fn the_delays_spoken_line_changes_with_the_light_reading() {
     // "1/4", a quarter note: 625 ms at 96 BPM.
     ui.app_mut().set_param(7, note, 6.0);
     let _ = ui.redraw();
-    // The engine moves its display values, and no reading has come yet. A
-    // build now checks that the nodes still follow their version.
-    ui.app_mut().process(4_800);
-    let _ = ui.redraw();
     let _ = ui.wake_after(loom_ui::LIVE_INTERVAL);
-    let waiting = delay_words(&mut ui, 7);
-    assert!(
-        waiting.contains("469 ms, a quarter"),
-        "the stored time stays: {waiting}"
-    );
-    pump_lights(&mut ui);
-    let after = delay_words(&mut ui, 7);
+    let after = delay_face_words(&mut ui);
     assert!(after.contains("625 ms, a quarter."), "{after}");
 }
 
-/// A Delay whose tile is off screen still says its spoken line with its
-/// time: the line is for the tree and the outline, so its display values
-/// are watched wherever the tile is (canvas-accessibility.md, rule 19).
+/// A Delay whose tile is off screen still says its line with its time: its
+/// face's node is in the tree wherever the tile is (module-faces.md, A face
+/// on a tile).
 #[test]
 fn a_delay_off_screen_says_its_time() {
     let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
     ui.send(Message::Canvas(CanvasEvent::VisibleDisplays(Vec::new())));
     ui.app_mut().process(4_800);
     pump_lights(&mut ui);
-    let words = delay_words(&mut ui, 7);
-    assert!(words.contains("Delay, Tape. 469 ms, a dotted eighth."), "{words}");
+    let words = delay_face_words(&mut ui);
+    assert!(words.contains("469 ms, a dotted eighth."), "{words}");
 }
 
-/// A Delay in an Effect slot says its spoken line on the slot's tile, which
-/// draws its panel (canvas-accessibility.md, rule 19).
+/// A Delay in an Effect slot says its line on the slot's tile, which draws
+/// its panel and so its face (canvas-accessibility.md, rule 19).
 #[test]
 fn a_delay_in_a_slot_says_its_spoken_line() {
     let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
@@ -5145,18 +5136,11 @@ fn a_delay_in_a_slot_says_its_spoken_line() {
         module: 7,
         role: "loom.role.effect".to_string(),
     });
-    let slot = ui
-        .app()
-        .session
-        .hierarchy
-        .slot_of_part(loom_core::ModuleId(7))
-        .expect("the Delay is a part now")
-        .0;
     ui.app_mut().process(4_800);
     pump_lights(&mut ui);
-    let words = delay_words(&mut ui, slot);
+    let words = delay_face_words(&mut ui);
     assert!(
-        words.contains("Delay, Tape. 469 ms, a dotted eighth. Feedback 55%, 12 echoes above minus 60 dB."),
+        words.contains("469 ms, a dotted eighth. Feedback 55%, 12 echoes above minus 60 dB."),
         "{words}"
     );
 }
