@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-Places a sound in a space: a small room, a large hall, or a bright, dense plate.
+Places a sound in a space: a small room, a large hall, a bright, dense plate, or a slowly drifting cloud.
 
 | | |
 |---|---|
@@ -28,7 +28,7 @@ Places a sound in a space: a small room, a large hall, or a bright, dense plate.
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Mode** (`mode`) | Room, Hall, or Plate | Hall | The character of the reverb. |
+| **Mode** (`mode`) | Room, Hall, Plate, or Cloud | Hall | The character of the reverb. |
 | **Size** (`size`) | 0 to 100 % | 70 % | How large the space is; while you move it, the tail bends a little in pitch. |
 | **Decay** (`decay`) | 0.1 to 60 s, logarithmic | 2.8 s | How long the tail lasts: the time for low sounds to fall by 60 dB. |
 | **Pre-delay** (`predelay`) | 0 to 0.25 s | 0.02 s | The gap between the sound and the start of its reverb. |
@@ -59,14 +59,15 @@ Places a sound in a space: a small room, a large hall, or a bright, dense plate.
 
 The Reverb places a sound in a space. Its first reflections tell the ear how large the space is, and its tail of many echoes, too close together to hear one by one, tells how long the space rings. The [design](../design/reverb.md) has every rule, and [Echoes and reverberation](../learn/echoes-and-reverberation.md) explains the ideas.
 
-- **Mode.** Each mode is a different space, with its own line lengths, reflections, and character. Choosing a mode never moves a knob, so you can compare two modes with the same settings. While the tail rings, a new mode's lengths glide in over about half a second, so the tail bends a little in pitch, and its early reflections fade across in 50 ms.
+- **Mode.** Each mode is a different space, with its own line lengths, reflections, and character. Choosing a mode never moves a knob, so you can compare two modes with the same settings. While the tail rings, a new mode's lengths glide in over about half a second, so the tail bends a little in pitch, and its early reflections, and Cloud's all-passes in its lines, fade across in 50 ms.
 - **Room.** A small space with clear early reflections close behind the sound. Try this: play short drum hits or plucks. Set Decay to 0.6 s and Mix to 0.3, and the sound moves into a room around you.
 - **Hall.** A large space. Its early reflections come later and spread wider, and its tail is long and smooth. Try this: play slow chords with Decay at 2.8 s. Raise Pre-delay to 40 ms, and the start of each chord stays clear in front of the hall.
 - **Plate.** Bright and dense from the first moment, with no early reflections, as a sheet of metal rings. Try this: play a voice or a snare. Set Damping to 20% and Decay to 1.5 s, and a bright shine sits behind it.
+- **Cloud.** The densest and slowest-moving space, with no early reflections. An all-pass inside each of its lines smears the tail again on every pass, so it thickens into a wash with no repeat you can hear, and its long input diffusers let an attack swell in. At full Diffusion, a short Cloud decay rings a little longer than set. Try this: play held chords, then raise Decay from 2.8 s to 20 s.
 - **Size.** How large the space is. It scales the lengths in the network and the times of the early reflections together. While you move it, the tail bends a little in pitch, as the lengths glide.
 - **Decay.** The time for low sounds to fall by 60 dB, from 0.1 s to 60 s. Long decays hold the tail for a long time, but never forever.
 - **Damping.** How much faster high sounds fade than low ones, as air and soft walls absorb them. At 0 every sound fades at the same rate, which is bright and metallic.
-- **Diffusion.** How much sharp attacks are smeared before they reach the tail. Lower it to hear separate echoes at the start of a drum hit.
+- **Diffusion.** How much sharp attacks are smeared before they reach the tail. Lower it to hear separate echoes at the start of a drum hit. In Cloud, Diffusion also smears the tail itself.
 - **Modulation.** The lines' lengths move slowly, which breaks up ringing tones in the tail. Turn it to 0 for a still tail, which may ring on held notes.
 - **Mix.** 0 is the sound alone, 1 the reverb alone. The mix keeps the loudness even across the knob. On an effects send, set it to 1.
 
@@ -96,6 +97,8 @@ Patch(
     ],
 )
 ```
+
+For a wash, the example patch [Cloud Wash](../../examples/patches/cloud-wash.ron) plays slow, soft notes on its own through Cloud with Decay at 20 s, so each note is still sounding when the next ones come.
 
 ## See also
 

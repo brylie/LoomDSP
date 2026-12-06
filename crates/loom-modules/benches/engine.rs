@@ -492,9 +492,10 @@ fn flip_blocks(rate: f32) -> u32 {
     (FLIP_BLOCKS as f32 * rate / 48_000.0).ceil() as u32
 }
 
-/// The modes a flipping Reverb steps through: Hall, Plate, Hall, Room, so
-/// every change is from or to the longest lines.
-const FLIP_MODES: [f32; 4] = [1.0, 2.0, 1.0, 0.0];
+/// The modes a flipping Reverb steps through: Hall, Cloud, Plate, Hall,
+/// Room, Cloud, so Cloud's all-passes in the lines fade in and out, and
+/// every change is from or to long lines.
+const FLIP_MODES: [f32; 6] = [1.0, 3.0, 2.0, 1.0, 0.0, 3.0];
 
 /// The index of the Reverb's parameter `name`.
 fn reverb_param(name: &str) -> usize {

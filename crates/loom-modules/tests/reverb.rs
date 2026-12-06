@@ -9,11 +9,11 @@ use loom_test::{Harness, Render, Signal};
 
 const RATE: f32 = 48_000.0;
 
-/// Room, Hall, and Plate, by number, with their names.
-const MODES: [(f32, &str); 3] = [(0.0, "Room"), (1.0, "Hall"), (2.0, "Plate")];
+/// Room, Hall, Plate, and Cloud, by number, with their names.
+const MODES: [(f32, &str); 4] = [(0.0, "Room"), (1.0, "Hall"), (2.0, "Plate"), (3.0, "Cloud")];
 
 /// Rule 16's largest wet value for full-scale input, by mode number.
-const LARGEST_WET: [f32; 3] = [118.1, 120.6, 113.1];
+const LARGEST_WET: [f32; 4] = [118.1, 120.6, 113.1, 113.1];
 
 /// A one-sample impulse of `size` at frame 0.
 fn impulse(size: f32) -> Signal {
@@ -61,7 +61,12 @@ fn rms(signal: &[f32]) -> f64 {
 /// sections of damping `damping` each. Damping 1.0 gives about an octave,
 /// and 0.33 about a third of an octave.
 fn band(signal: &[f32], hz: f32, damping: f32) -> Vec<f32> {
-    let coefficients = Coefficients::new(hz, damping, RATE);
+    band_at(signal, hz, damping, RATE)
+}
+
+/// [`band`] for a signal at `rate`.
+fn band_at(signal: &[f32], hz: f32, damping: f32, rate: f32) -> Vec<f32> {
+    let coefficients = Coefficients::new(hz, damping, rate);
     let mut sections = [Svf::new(), Svf::new()];
     signal
         .iter()
@@ -73,6 +78,11 @@ fn band(signal: &[f32], hz: f32, damping: f32) -> Vec<f32> {
 /// its energy, with a line fitted by least squares over the stretch from
 /// 5 dB below its start to `deepest` dB, scaled to 60 dB.
 fn decay_time(signal: &[f32], deepest: f64) -> f64 {
+    decay_time_at(signal, deepest, RATE)
+}
+
+/// [`decay_time`] for a signal at `rate`.
+fn decay_time_at(signal: &[f32], deepest: f64, rate: f32) -> f64 {
     let mut remaining = 0.0f64;
     let mut curve: Vec<f64> = signal
         .iter()
@@ -87,7 +97,7 @@ fn decay_time(signal: &[f32], deepest: f64) -> f64 {
     let points: Vec<(f64, f64)> = curve
         .iter()
         .enumerate()
-        .map(|(n, &energy)| (n as f64 / f64::from(RATE), 10.0 * (energy / total).log10()))
+        .map(|(n, &energy)| (n as f64 / f64::from(rate), 10.0 * (energy / total).log10()))
         .filter(|&(_, db)| (deepest..=-5.0).contains(&db))
         .collect();
     let count = points.len() as f64;
@@ -137,6 +147,60 @@ fn the_tail_at_250_hz_falls_in_the_decay() {
             }
         }
     }
+}
+
+/// Cloud at diffusion 100%, whose all-passes in the lines lengthen each
+/// pass, falls 60 dB at 250 Hz in the decay within 10% at 0.5, 2.8, and
+/// 20 s at size 70%, and within 3% in its worst case from 1 s up: 1 s at
+/// size 100% and 44.1 kHz, where the lines are longest against the decay
+/// (rules 10 and 11).
+#[test]
+fn cloud_at_full_diffusion_falls_in_the_decay() {
+    let mut cases: Vec<(f32, f32, f32, f64)> = [0.5, 2.8, 20.0].map(|decay| (decay, 70.0, RATE, 0.1)).to_vec();
+    cases.push((1.0, 100.0, 44_100.0, 0.03));
+    for (decay, size, rate, within) in cases {
+        for (side_index, measured) in cloud_decay(decay, size, rate).into_iter().enumerate() {
+            assert!(
+                (measured / f64::from(decay) - 1.0).abs() < within,
+                "{decay} s, size {size}, {rate} Hz, side {side_index}: {measured} s at 250 Hz"
+            );
+        }
+    }
+}
+
+/// Cloud at 0.5 s, diffusion 100%, and size 100%, at 44.1 and 48 kHz,
+/// falls 60 dB at 250 Hz in at most 20% more than the decay, and no more
+/// than 10% less. Below about 0.7 s, its long input diffusers ring for
+/// about as long as the tail and lengthen it: this is the limit rule 10
+/// states.
+#[test]
+fn cloud_short_decays_ring_at_most_a_fifth_longer() {
+    for rate in [44_100.0, 48_000.0] {
+        for (side_index, measured) in cloud_decay(0.5, 100.0, rate).into_iter().enumerate() {
+            let longer = measured / 0.5 - 1.0;
+            assert!(
+                (-0.1..0.2).contains(&longer),
+                "{rate} Hz, side {side_index}: {measured} s at 250 Hz"
+            );
+        }
+    }
+}
+
+/// Cloud's decay time on each side at 250 Hz, measured from its impulse
+/// response at `decay`, diffusion 100%, `size`, and `rate`.
+fn cloud_decay(decay: f32, size: f32, rate: f32) -> [f64; 2] {
+    let seconds = (1.5 * f64::from(decay)).min(10.0);
+    let render = wet(3.0, seconds)
+        .sample_rate(rate)
+        .param("decay", decay)
+        .param("diffusion", 100.0)
+        .param("size", size)
+        .stereo_input("in", [impulse(1.0), impulse(1.0)])
+        .render();
+    [0, 1].map(|side_index| {
+        let low = band_at(side(&render, side_index), 250.0, 1.0, rate);
+        decay_time_at(&low, deepest(decay), rate)
+    })
 }
 
 /// Hall at decay 2.8 s with the default modulation, 25%, still falls 60 dB

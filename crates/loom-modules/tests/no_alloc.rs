@@ -523,8 +523,9 @@ fn the_delay_never_allocates_while_the_tempo_moves() {
 }
 
 /// The Reverb never allocates while its mode, size, and every knob change,
-/// so the lengths glide, the early taps crossfade, and the absorption is
-/// worked out again, at many block sizes (reverb.md, rule 22).
+/// so the lengths glide, the early taps and Cloud's all-passes in the lines
+/// crossfade, and the absorption is worked out again, at many block sizes
+/// (reverb.md, rule 22).
 #[test]
 fn the_reverb_never_allocates_while_its_knobs_move() {
     let mut parts = load("sine.ron");
@@ -553,7 +554,7 @@ fn the_reverb_never_allocates_while_its_knobs_move() {
         // Control thread: allocation allowed here.
         let c = &mut parts.controller;
         // Every mode, by its number, changing every few blocks.
-        c.set_param_named(reverb, "mode", (i / 5 % 3) as f32).unwrap();
+        c.set_param_named(reverb, "mode", (i / 5 % 4) as f32).unwrap();
         c.set_param_named(reverb, "size", (i % 11) as f32 * 10.0).unwrap();
         c.set_param_named(reverb, "decay", 0.1 + (i % 7) as f32 * 9.0).unwrap();
         c.set_param_named(reverb, "predelay", (i % 6) as f32 * 0.05).unwrap();

@@ -131,6 +131,9 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         // 1.2 s holds the first pluck and the hall ringing under the walk's
         // second step, a beat (0.6 s at 100 BPM) later.
         Some("hall-pluck") => (57_600, &[]),
+        // 2 s holds the first note's swell, 0.6 s, and the start of the
+        // second, a beat (1.5 s at 40 BPM) later, over the cloud.
+        Some("cloud-wash") => (96_000, &[]),
         _ => (DEFAULT_FRAMES, &[NOTE]),
     }
 }

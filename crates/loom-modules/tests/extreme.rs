@@ -238,6 +238,12 @@ const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         reason: REVERB_HOLDS,
     },
     AllInputException {
+        module: "loom.fx.reverb",
+        inputs: Inputs::Default,
+        setting: Some(("mode", 3.0)),
+        reason: "In Cloud, a held huge input fills every line to the limit, and the all-passes in its lines, which differ in length, turn that into a tail that rightly rings past the end of the check. In the other modes the same input fills every line alike, and the late output's signs cancel it.",
+    },
+    AllInputException {
         module: "loom.env.envelope",
         inputs: Inputs::Any,
         setting: Some(("mode", 0.0)),

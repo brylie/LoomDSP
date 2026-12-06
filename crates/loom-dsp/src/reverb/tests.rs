@@ -132,7 +132,7 @@ fn absorption_meets_its_targets_over_the_grid() {
     for sample_rate in [44_100.0, 48_000.0, 96_000.0, 192_000.0] {
         let absorber = Absorber::new(sample_rate);
         let lowest = (core::f64::consts::PI * LOWEST_CUTOFF_HZ / sample_rate).tan();
-        for milliseconds in [1.7, 1.75, 2.0, 2.25, 3.0, 5.0, 20.0, 60.0, 120.0, 191.0] {
+        for milliseconds in [1.7, 1.75, 2.0, 2.25, 3.0, 5.0, 20.0, 60.0, 120.0, 195.0] {
             let length = milliseconds * 1e-3 * sample_rate;
             for decay in [0.1, 0.3, 1.0, 2.8, 10.0, 60.0] {
                 for damping in [0.0, 0.01, 0.1, 0.25, 0.5, 0.75, 1.0] {

@@ -1446,6 +1446,7 @@ fn reverb() {
         (0.0, reference!("reverb_room")),
         (1.0, reference!("reverb_hall")),
         (2.0, reference!("reverb_plate")),
+        (3.0, reference!("reverb_cloud")),
     ] {
         reverb_burst(mode, &[]).check(path);
     }
@@ -1457,6 +1458,13 @@ fn reverb() {
 fn reverb_changes() {
     reverb_burst(1.0, &[(0.08, "mode", 2.0), (0.12, "size", 30.0), (0.2, "mode", 0.0)])
         .check(reference!("reverb_changes"));
+}
+
+/// A Reverb changing from Hall to Cloud and back while its tail rings:
+/// Cloud's all-passes in the lines come in empty and fade in, then fade out.
+#[test]
+fn reverb_cloud_changes() {
+    reverb_burst(1.0, &[(0.08, "mode", 3.0), (0.2, "mode", 1.0)]).check(reference!("reverb_cloud_changes"));
 }
 
 /// Dynamics with a sidechain, RMS detection, level match, and a parallel mix.
