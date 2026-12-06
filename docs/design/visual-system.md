@@ -93,7 +93,7 @@ Every colour, text size, spacing, radius, stroke width, and tile metric that the
 
 Everything else is look and reads the borrowed style: colours, line widths (a jack's outline and its rings among them, and a response curve's lines), radii, and the shadow.
 
-**Every token has a path and a kind.** One declarative macro in `loom-style` defines each group's struct and a visitor for it together, so a field cannot be added without both. `Style::visit` calls a function once for every token with its path, its kind, and its value. The path is the group and the field, joined by dots: `roles.audio`, `surfaces.tile`, `canvas.jack.circle`. A nested group adds a part. A field that holds a list gives each item a path of its own, by its name where the list names its items (`swatches.base.red`, `icons.sources`) and by its index otherwise (`canvas.marquee_dash.0`), so the walk, the floors, and the export reach every item, and the field count test counts items. The kinds:
+**Every token has a path and a kind.** One declarative macro in `loom-style`, `group!` (`group.rs`), defines each group's struct and a visitor for it together, so a field cannot be added without both. `Style::visit` calls a function once for every token with its path, its kind, and its value. The path is the group and the field, joined by dots: `roles.audio`, `surfaces.tile`, `canvas.jack.circle`. A nested group adds a part. A field that holds a list gives each item a path of its own, by its name where the list names its items (`swatches.base.red`, `icons.sources`) and by its index otherwise (`canvas.marquee_dash.0`), so the walk, the floors, and the export reach every item, and the field count test counts items. The kinds:
 
 | Kind | What it is | Value |
 |---|---|---|

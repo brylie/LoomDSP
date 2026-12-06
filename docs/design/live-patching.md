@@ -21,13 +21,13 @@ Every edit that changes the graph compiles a new schedule on the control thread.
 
 | What the swap touches | Carried across | How |
 |---|---|---|
-| Module instances | Yes | They live in engine slots, not in the schedule. A module runs whether or not anything is patched to it. |
+| Module instances | Yes | They live in engine slots, not in the schedule. A module that reaches nothing keeps its state while it is not run (rule 8). |
 | Parameter smoothing, engine side | Yes | By fill key (`take_smooth_state_from`). A new fill starts from `Module::param_glide`. |
 | Unit delays (user and inserted) | Yes, while the key stays | By key (`take_tap_state_from`). The key is the module ID, the delayed input, or the assignment ID. |
 | A new unit delay, or one that moved | Its source's last value | Rule 5. |
 | Transport, output safety, MIDI state | Yes | They live in the engine. |
 | Port buffers | Not needed | Every buffer is written before it is read in each block. |
-| Copy 1 of a module that turns stereo | **No: starts from reset** | Not built yet (#23). Rule 6 fixes it. |
+| Copy 1 of a module that turns stereo | Copy 0's state | Rule 6. |
 | A module the player adds | No, by design | A new module is new hardware: it starts from reset. |
 | A module that reaches nothing | Yes, paused | It is not run while nothing hears or shows it (rule 8). |
 | An input whose cable changed, or an assignment added, removed, or moved | Its last value, then a 5 ms ramp | Rule 9. Gate, trigger, and phase inputs switch; what a changed phase drives fades. |

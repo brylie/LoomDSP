@@ -224,8 +224,10 @@ pub trait App: 'static {
     /// focus (section 7, rule 7). `focus` is the runtime's element that has
     /// it now, or `None`. The runtime reports each change of the focused
     /// element once, whatever moved it (Tab, a press, a layout that settled
-    /// it, or a focus effect), on the turn after the change; a ring shown
-    /// or hidden on the same element is no change. It reads state and
+    /// it, or a focus effect): a move by an event first in its turn, a move
+    /// by an update's effects right after that update, and a move by a
+    /// layout on the next turn. A ring shown or hidden on the same element
+    /// is no change. It reads state and
     /// changes none.
     fn focus_moved(&self, focus: Option<&UiId>) -> Option<Self::Message> {
         let _ = focus;

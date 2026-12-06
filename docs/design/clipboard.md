@@ -9,7 +9,7 @@ How a user copies modules with their cables and modulation, pastes them into the
 - **Background:** none.
 - **Prior art:** every editor has copy, paste, and duplicate. The only conventions we use are the common shortcuts, and "paste lands at the pointer".
 - **Issues:** [#13](https://github.com/brylie/LoomDSP/issues/13), [#840](https://github.com/brylie/LoomDSP/issues/840) (a write that fails).
-- **Code:** `crates/loom-app/src/clipboard.rs` (`Group`; tests in `clipboard/tests.rs` and, with sub-patch tiles, `library_tests.rs`), which reads and writes modules with `loom-patch`'s `resolve.rs` (`ResolvedModule`, as a patch loads) and inserts sub-patch tiles through `Hierarchy::insert`, the commands in `editing.rs`, the wait for the clipboard's answer in `clipboard_write.rs` (tests in `clipboard_write/tests.rs`), and `CanvasEvent::Paste` in `loom-canvas`.
+- **Code:** `crates/loom-app/src/clipboard.rs` (`Group`; tests in `clipboard/tests.rs` and, with sub-patch tiles, `library_tests.rs`), which reads and writes modules with `loom-patch`'s `resolve.rs` (`ResolvedModule`, as a patch loads) and inserts sub-patch tiles through `Hierarchy::insert`, the commands in `editing.rs`, the wait for the clipboard's answer in `clipboard_write.rs` (tests in `clipboard_write/tests.rs`), and `CanvasEvent::Paste` in `loom-canvas`. `clipboard/audio.rs` keeps the audio of the last copy.
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->

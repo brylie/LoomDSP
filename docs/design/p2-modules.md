@@ -58,7 +58,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 - **The choice is made on the rising edge.** A draw `r` from 0 up to (not including) 1 sends the lane to A when `r < chance`, and to B otherwise. So a chance of 0 never picks A, and 1 always does. Use only A for a probability gate.
 - **The chosen output follows the input** (settled). From the rising edge until the input goes low (below 0.1, [ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md)), the chosen output carries the input's value; the other output is 0. *Why:* a trigger stays a trigger and a gate keeps its length, so Chance works on clocks and on note gates alike.
-- **A lane with no cable on its trigger follows the lane above,** through `is_connected`. Lane 1 with no cable gets nothing. Each lane still makes its own choice. *Why:* one clock into lane 1 feeds all four, each with its own chance.
+- **A lane with no cable on its trigger follows the lane above,** through `uses_default`, so a voice past a narrower cable follows it too. Lane 1 with no cable gets nothing. Each lane still makes its own choice. *Why:* one clock into lane 1 feeds all four, each with its own chance.
 - **One seed, one stream per lane.** Each lane's generator starts from the seed mixed with the lane number. *Why:* the choices of one lane depend only on its own triggers, so patching another lane never changes them.
 - **Modulation** of a chance is through assignments (ADR-0014), not extra inputs.
 - **Reset** (rule 2) restarts every lane's stream from the seed.
