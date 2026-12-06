@@ -182,31 +182,34 @@ pub(crate) fn root_choices(scale_notes: usize) -> Vec<String> {
         .collect()
 }
 
-/// The Shape list's choices, as written, in [`SHAPES`]' order.
+/// The Shape list's choices, as written in sentence case ("Major",
+/// "Sus2", "6"), in [`SHAPES`]' order.
 #[cfg_attr(
     not(test),
     expect(dead_code, reason = "the picker's lists use it, built on F2c's app list")
 )]
-pub(crate) fn shape_choices() -> impl Iterator<Item = &'static str> {
-    SHAPES.iter().map(|(_, word)| word.written)
+pub(crate) fn shape_choices() -> impl Iterator<Item = String> {
+    SHAPES.iter().map(|(_, word)| capitalised(word.written))
 }
 
-/// The Inversion list's choices: module setting, root position, then each
-/// inversion up to one less than `shape`'s notes. A shape this build does
-/// not know offers module setting and root position.
+/// The Inversion list's choices, in sentence case: Module setting, Root
+/// position, then each inversion up to one less than `shape`'s notes. A
+/// shape this build does not know offers Module setting and Root position.
 #[cfg_attr(
     not(test),
     expect(dead_code, reason = "the picker's lists use it, built on F2c's app list")
 )]
-pub(crate) fn inversion_choices(shape: ChordShape) -> Vec<Cow<'static, str>> {
+pub(crate) fn inversion_choices(shape: ChordShape) -> Vec<String> {
     let highest = shape.notes().map_or(0, |notes| notes.saturating_sub(1));
     std::iter::once(None)
         .chain((0..=highest).map(|inversion| Some(inversion as u8)))
-        .map(inversion_word)
+        .map(|inversion| capitalised(&inversion_word(inversion)))
         .collect()
 }
 
-/// `text` with its first letter in capitals, as a list's choice starts.
+/// `text` with its first letter in capitals: every word choice in a list is
+/// in sentence case, so the three lists side by side match. A joined cell
+/// line keeps the table's words as they are ("C major, module setting").
 #[cfg_attr(
     not(test),
     expect(dead_code, reason = "the picker's lists use it, built on F2c's app list")
@@ -264,19 +267,28 @@ pub(crate) fn entry_words(entry: &ChordEntry, form: Form) -> String {
 /// while a modulation moves it the words may name another entry than the one
 /// playing (p2-modules.md, The chord picker).
 pub(crate) fn cell_words(pattern: &Pattern, lane: usize, step: usize, steps: usize, form: Form) -> String {
-    if let Some(entry) = pattern.chord(lane, step) {
-        return entry_words(&entry, form);
+    let before = || pattern.chord_entry_at(lane, step, steps);
+    match pattern.chord(lane, step) {
+        // A chord this build does not know plays as a Continue step, so it
+        // says what plays.
+        Some(entry) if entry.is_unknown() => match before() {
+            Some(ChordEntry::Chord(chord)) => format!("{UNKNOWN}, {}", continues(&chord, form)),
+            _ => format!("{UNKNOWN}, plays nothing"),
+        },
+        Some(entry) => entry_words(&entry, form),
+        None => match before() {
+            Some(ChordEntry::Chord(chord)) => continues(&chord, form),
+            Some(ChordEntry::Rest) => "plays nothing, after a rest".to_owned(),
+            None => "plays nothing, no chord before it".to_owned(),
+        },
     }
-    match pattern.chord_entry_at(lane, step, steps) {
-        Some(ChordEntry::Chord(chord)) => {
-            format!(
-                "continues {}",
-                named(&chord, form).unwrap_or_else(|| UNKNOWN.to_owned())
-            )
-        }
-        Some(ChordEntry::Rest) => "plays nothing, after a rest".to_owned(),
-        None => "plays nothing, no chord before it".to_owned(),
-    }
+}
+
+/// "continues A minor": the root and the shape of the chord a cell goes on
+/// with. [`Pattern::chord_entry_at`] passes over a chord this build does
+/// not know, so `chord` is one it knows.
+fn continues(chord: &Chord, form: Form) -> String {
+    format!("continues {}", named(chord, form).unwrap_or_else(|| UNKNOWN.to_owned()))
 }
 
 /// What a pick says when a smaller shape lowered the cell's inversion:

@@ -101,10 +101,33 @@ fn the_spoken_forms_differ_where_the_table_says() {
     assert_eq!(entry_words(&ChordEntry::Rest, Form::Spoken), "rest");
 }
 
-/// A name this build does not know says so: the step plays as a Continue
-/// step.
+/// A name this build does not know says so, and a cell that holds one says
+/// what plays, as it plays as a Continue step.
 #[test]
 fn an_unknown_chord_says_so() {
+    let unknown = ChordEntry::Chord(chord(named("C"), ChordShape::Unknown(0)));
+    let a_minor = ChordEntry::Chord(chord(named("A"), ChordShape::Minor));
+    let lane = |steps: Vec<Option<ChordEntry>>| Pattern::new(vec![Lane::Chords(steps)], vec!["x".into()]).0;
+    let after = lane(vec![Some(a_minor), Some(unknown)]);
+    assert_eq!(
+        cell_words(&after, 0, 1, 2, Form::Written),
+        "unknown chord, continues A minor"
+    );
+    let alone = lane(vec![Some(unknown), None]);
+    assert_eq!(
+        cell_words(&alone, 0, 0, 2, Form::Spoken),
+        "unknown chord, plays nothing"
+    );
+    assert_eq!(
+        cell_words(&alone, 0, 1, 2, Form::Written),
+        "plays nothing, no chord before it",
+        "an unknown chord is passed over"
+    );
+    let rested = lane(vec![Some(ChordEntry::Rest), Some(unknown)]);
+    assert_eq!(
+        cell_words(&rested, 0, 1, 2, Form::Written),
+        "unknown chord, plays nothing"
+    );
     for form in [Form::Written, Form::Spoken] {
         assert_eq!(
             chord_words(&chord(ChordRoot::Unknown(3), ChordShape::Major), form),
@@ -127,34 +150,34 @@ fn the_lists_offer_the_table() {
     assert_eq!(
         shape_choices().collect::<Vec<_>>(),
         [
-            "major",
-            "minor",
-            "diminished",
-            "augmented",
-            "sus2",
-            "sus4",
-            "dominant 7",
-            "major 7",
-            "minor 7",
-            "diminished 7",
-            "minor 7 flat 5",
+            "Major",
+            "Minor",
+            "Diminished",
+            "Augmented",
+            "Sus2",
+            "Sus4",
+            "Dominant 7",
+            "Major 7",
+            "Minor 7",
+            "Diminished 7",
+            "Minor 7 flat 5",
             "6",
-            "scale triad",
-            "scale seventh"
+            "Scale triad",
+            "Scale seventh"
         ]
     );
     assert_eq!(
         inversion_choices(ChordShape::Major),
-        ["module setting", "root position", "first inversion", "second inversion"]
+        ["Module setting", "Root position", "First inversion", "Second inversion"]
     );
     assert_eq!(
         inversion_choices(ChordShape::Seventh).last().unwrap(),
-        "third inversion"
+        "Third inversion"
     );
     assert_eq!(inversion_choices(ChordShape::Scale7).len(), 5);
     assert_eq!(
         inversion_choices(ChordShape::Unknown(0)),
-        ["module setting", "root position"]
+        ["Module setting", "Root position"]
     );
 }
 
@@ -174,7 +197,7 @@ fn the_lists_the_hover_text_and_the_reader_agree() {
     };
     let mut all_roots: Vec<ChordRoot> = ROOT_NAMES.iter().map(|name| named(name)).collect();
     all_roots.extend([ChordRoot::Degree(1), ChordRoot::Degree(4), ChordRoot::Degree(64)]);
-    let shapes: Vec<&str> = shape_choices().collect();
+    let shapes: Vec<String> = shape_choices().collect();
     for root in all_roots {
         for (shape, word) in SHAPES {
             let inversions = inversion_choices(shape);
@@ -183,8 +206,9 @@ fn the_lists_the_hover_text_and_the_reader_agree() {
             for inversion in chosen {
                 let cell = inverted(chord(root, shape), inversion);
                 let inversion_choice = inversion_word(inversion);
-                assert!(inversions.contains(&inversion_choice));
-                assert!(shapes.contains(&word.written));
+                // Each list shows the table's word in sentence case.
+                assert!(inversions.contains(&capitalised(&inversion_choice)));
+                assert!(shapes.contains(&capitalised(word.written)));
                 // A degree is a list; a name reads with its shape as one name.
                 let join = |root: String, shape: &str| match cell.root {
                     ChordRoot::Degree(_) => format!("{root}, {shape}, {inversion_choice}"),
