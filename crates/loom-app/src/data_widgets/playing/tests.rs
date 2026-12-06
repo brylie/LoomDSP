@@ -138,3 +138,24 @@ fn a_slot_s_grid_marks_its_part_s_playing_step() {
         "marked under the slot's tile"
     );
 }
+
+/// An attribute picker reads no display, though its slot's name is also
+/// one of the module's displays: the light thread watches nothing at its
+/// index.
+#[test]
+fn a_picker_watches_no_light() {
+    let (app, id, _) = sequence();
+    let picker = loom_modules::test_modules::SEQUENCE
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.shows_grid().is_some())
+        .unwrap();
+    let on = app.watched_lights().expect("lights on screen");
+    assert!(
+        !on.lights
+            .iter()
+            .any(|entry| entry.light.0 == id && entry.light.1 == picker),
+        "nothing at the picker's index"
+    );
+}

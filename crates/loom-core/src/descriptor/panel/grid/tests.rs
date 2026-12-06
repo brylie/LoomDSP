@@ -309,7 +309,8 @@ fn picker_module(widgets: &'static [Widget]) -> ModuleDescriptor {
 }
 
 /// An attribute picker binds no name: it is a select list of its grid's
-/// view, the size of one, and names its grid's slot.
+/// view, the size of one, and names its grid's slot. Neither it nor its
+/// grid reads a display, as a light does.
 #[test]
 fn an_attribute_picker_is_no_control() {
     static ONE: GridSpec = GridSpec {
@@ -327,6 +328,10 @@ fn an_attribute_picker_is_no_control() {
     assert_eq!(picker.data_slot(), None);
     assert_eq!(module.widget_size(picker), (6, 2));
     assert!(!module.widget_takes_modulation(picker));
+    assert!(!picker.reads_display(), "a picker reads no display");
+    assert!(!PANEL[1].reads_display(), "nor does its grid");
+    assert!(Widget::light(0, 0, "steps").reads_display());
+    assert!(!Widget::knob(0, 0, "steps").reads_display());
 }
 
 /// The registry refuses an attribute picker with no grid, after its grid,

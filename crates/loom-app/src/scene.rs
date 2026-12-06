@@ -1175,10 +1175,11 @@ pub fn update_panel_values_dragging(
     for (id, node) in controller.graph().nodes() {
         let d = node.descriptor;
         for (index, w) in d.panel.widgets.iter().enumerate() {
-            // A data widget's cells are the data views', not panel values,
-            // and an attribute picker's choice is the data widgets' too
+            // A data widget, neither a control nor a display: a step
+            // grid's cells are the data views', not panel values, and an
+            // attribute picker's choice is the data widgets' too
             // (`DataWidgets::fill_pickers`).
-            if w.data_slot().is_some() || w.shows_grid().is_some() {
+            if !w.is_control() && !w.reads_display() {
                 continue;
             }
             // A display's reading is a live value; a control's value and

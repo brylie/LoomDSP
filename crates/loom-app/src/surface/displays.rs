@@ -55,7 +55,7 @@ pub fn tile_displays<'a>(
                         .widgets
                         .iter()
                         .enumerate()
-                        .filter(|(_, w)| !w.is_control() && w.data_slot().is_none())
+                        .filter(|(_, w)| w.reads_display())
                         .map(move |(index, &widget)| TileDisplay {
                             key: (tile, index),
                             module: id,
@@ -83,7 +83,7 @@ pub fn tile_display<'a>(
     match graph.node(id) {
         Some(node) => {
             let shown = *node.descriptor.panel.widgets.get(widget)?;
-            (!shown.is_control() && shown.data_slot().is_none()).then_some(TileDisplay {
+            shown.reads_display().then_some(TileDisplay {
                 key: (tile, widget),
                 module: id,
                 node,

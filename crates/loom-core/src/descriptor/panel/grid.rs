@@ -147,6 +147,14 @@ impl Widget {
         }
     }
 
+    /// True for a widget that shows what the module reads out: a light, a
+    /// readout, a meter, a scope, a face, or a shape. Every widget that is
+    /// not a control reads one, except a step grid and its attribute
+    /// picker, whose names are a data slot's, which a display may share.
+    pub const fn reads_display(&self) -> bool {
+        !self.is_control() && self.data_slot().is_none() && self.shows_grid().is_none()
+    }
+
     /// The data slot this widget edits: a step grid's slot. `None` for
     /// every other widget. A data widget binds no parameter or display
     /// value, so a slot may share its name with either.

@@ -136,9 +136,7 @@ impl App {
                     }
                     // A data widget's name is its slot's, which may also
                     // be a display's: it reads none.
-                    let display = (!w.is_control() && w.data_slot().is_none())
-                        .then(|| d.display_index(w.bind()))
-                        .flatten();
+                    let display = w.reads_display().then(|| d.display_index(w.bind())).flatten();
                     display
                         .map(|display| {
                             (

@@ -666,13 +666,11 @@ fn choices(spec: &ParamSpec) -> impl Iterator<Item = f32> + use<> {
 /// and an attribute picker draw what the parameters, data, and view hold,
 /// which no motion setting changes.
 fn moves(module: &ModuleDescriptor) -> bool {
-    module.panel.widgets.iter().any(|widget| {
-        !widget.is_control()
-            && !matches!(
-                widget.kind,
-                WidgetKind::Shape { .. } | WidgetKind::Grid { .. } | WidgetKind::GridShow
-            )
-    })
+    module
+        .panel
+        .widgets
+        .iter()
+        .any(|widget| widget.reads_display() && !matches!(widget.kind, WidgetKind::Shape { .. }))
 }
 
 /// A parameter's value with the widest text. Each different text is measured
