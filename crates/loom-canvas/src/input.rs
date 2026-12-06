@@ -245,6 +245,11 @@ pub struct DrawKey {
     /// tick and never outside it (module-faces.md, rule 5). It builds no
     /// control.
     marks: Option<u64>,
+    /// The step grids' playing steps, read at every motion setting, so a
+    /// new step wakes the window: no tick asks for a grid's frame
+    /// (panel-widgets.md, Step grid, Playing step). With reduced motion on,
+    /// the app moves it at most once a step.
+    playing: Option<u64>,
     activity: Vec<(u32, usize)>,
     style: Style,
     frame_key: u64,
@@ -645,6 +650,7 @@ impl<'a> CanvasModel<'a> {
             traces: traces.map(ScopeTraces::generation),
             data: data.map(crate::DataViews::generation),
             marks: values.filter(|_| *reduced_motion).map(PanelValues::marks_generation),
+            playing: values.map(PanelValues::playing_generation),
             activity: activity.clone(),
             style: (*style).clone(),
             frame_key: *frame_key,

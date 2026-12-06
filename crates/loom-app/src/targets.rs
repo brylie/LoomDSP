@@ -265,10 +265,7 @@ fn find_on_tile(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -
             || crate::surface::widget_name(graph, hierarchy, module, index).as_deref() == Some(plain);
         // A data widget, such as a step grid, is no display: it is found
         // by its slot's name, below, and its attribute picker by `show:`.
-        let shows = named
-            && crate::surface::is_display(graph, hierarchy, module, index)
-            && crate::surface::data_slot_name(graph, hierarchy, module, index).is_none()
-            && shown_slot(graph, hierarchy, module, index).is_none();
+        let shows = named && crate::surface::is_display(graph, hierarchy, module, index);
         shows.then(|| crate::surface::display_word(graph, hierarchy, module, index))
     };
     let display = |name: &str| {

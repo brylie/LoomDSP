@@ -189,7 +189,7 @@ fn each_form_draws_its_cell_by_shape() {
 /// off gate outlined when it is not the default, and the plain empty cell
 /// when it is. The tick marks an off gate that holds an attribute other
 /// than its default that the view does not show. A repeat draws that many
-/// segments side by side.
+/// segments side by side, and a chance of 0 a sliver on the baseline.
 #[test]
 fn an_off_gate_draws_its_attribute_outlined_and_ticks_what_is_hidden() {
     let style = &DARK;
@@ -218,6 +218,7 @@ fn an_off_gate_draws_its_attribute_outlined_and_ticks_what_is_hidden() {
         ..GridCell::OFF
     };
     let half = Rect::new(Point::new(10.0, 30.0), Size::new(20.0, 10.0));
+    let sliver = Rect::new(Point::new(10.0, 40.0 - width), Size::new(20.0, width));
     let gap = controls.cell_segment_gap;
     let segments = |parts: u8, mark: &dyn Fn(Rect) -> Shape| {
         let wide = (20.0 - gap * f32::from(parts - 1)) / f32::from(parts);
@@ -282,6 +283,25 @@ fn an_off_gate_draws_its_attribute_outlined_and_ticks_what_is_hidden() {
         ),
         (GridAttribute::Repeat, marked, with_tick(with(segments(4, &outlined)))),
         (GridAttribute::Accent, marked, with_tick(vec![frame, outlined(inner)])),
+        // A chance of 0 is a sliver on the baseline, an edge line high:
+        // filled on an on gate, outlined on an off one, never the empty cell.
+        (
+            GridAttribute::Chance,
+            GridCell {
+                on: true,
+                chance: 0.0,
+                ..GridCell::OFF
+            },
+            vec![frame, filled(sliver)],
+        ),
+        (
+            GridAttribute::Chance,
+            GridCell {
+                chance: 0.0,
+                ..GridCell::OFF
+            },
+            vec![frame, outlined(sliver)],
+        ),
         // The Value view hides every attribute.
         (GridAttribute::Value, marked, with_tick(vec![frame])),
         (GridAttribute::Value, GridCell::OFF, vec![frame]),
@@ -490,6 +510,33 @@ fn a_focus_move_keeps_the_grids_above_the_header_step() {
         !Arc::ptr_eq(&one, &geometry(&mut state, Some(2), false)),
         "the focused tile draws"
     );
+}
+
+/// With full motion on, a new playing step changes the draw key, so the
+/// window wakes for it, and the same step leaves the key as it was
+/// (panel-widgets.md, Step grid, Playing step): no tick asks for a grid's
+/// frame.
+#[test]
+fn a_new_playing_step_changes_the_draw_key_at_full_motion() {
+    let scene = Scene::new(vec![tile(1, 0.0, grid())], vec![]);
+    let none = BTreeSet::new();
+    let playing = |step| crate::GridPlaying {
+        steps: vec![Some(step), None],
+        column: false,
+    };
+    let mut values = PanelValues::default();
+    values.set_grid_playing(1, 1, Some(playing(0)));
+    let key = |values: &PanelValues| {
+        CanvasModel::new(&scene, &none)
+            .values(values)
+            .reduced_motion(false)
+            .draw_key()
+    };
+    let first = key(&values);
+    values.set_grid_playing(1, 1, Some(playing(0)));
+    assert_eq!(key(&values), first, "the same step");
+    values.set_grid_playing(1, 1, Some(playing(1)));
+    assert_ne!(key(&values), first, "a new step");
 }
 
 /// A frame's record holds its step grids' cells, so the gallery compares

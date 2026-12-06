@@ -144,7 +144,8 @@ pub fn widget_count(graph: &Graph, hierarchy: &Hierarchy, tile: u32) -> usize {
 }
 
 /// True when widget `widget` of tile `tile` is a light or another display. A
-/// control bound to an empty slot is not one.
+/// control bound to an empty slot is not one, nor is a data widget or an
+/// attribute picker ([`loom_core::Widget::reads_display`]).
 pub fn is_display(graph: &Graph, hierarchy: &Hierarchy, tile: u32, widget: usize) -> bool {
     let tile = part_tile(hierarchy, tile);
     match graph.node(ModuleId(tile)) {
@@ -153,7 +154,7 @@ pub fn is_display(graph: &Graph, hierarchy: &Hierarchy, tile: u32, widget: usize
             .panel
             .widgets
             .get(widget)
-            .is_some_and(|w| !w.is_control()),
+            .is_some_and(loom_core::Widget::reads_display),
         None => widget_item(hierarchy, ModuleId(tile), widget).is_some_and(|e| e.item.as_param().is_none()),
     }
 }

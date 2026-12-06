@@ -1524,7 +1524,7 @@ impl App {
                     .graph()
                     .node(ModuleId(*module))
                     .and_then(|node| node.descriptor.panel.widgets.get(*widget))
-                    .is_some_and(|w| w.data_slot().is_some());
+                    .is_some_and(|w| !w.reads_display());
                 *read == 0 && *widget != lights::TEXTS && !grid
             })
             .map(|(&(module, widget, _), &level)| ((module, widget), (level, 0.0, None)))

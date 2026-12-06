@@ -785,7 +785,7 @@ fn attribute_shapes(shows: GridAttribute, cell: GridCell, off: bool, inner: Rect
         Shape::new(rect, radius, fill, value, width)
     };
     match shows {
-        GridAttribute::Chance if cell.chance > 0.0 => {
+        GridAttribute::Chance => {
             let height = (inner.height * cell.chance.clamp(0.0, 1.0))
                 .max(width)
                 .min(inner.height);
