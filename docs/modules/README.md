@@ -81,7 +81,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Convert](loom.math.convert.md) | `loom.math.convert` | Converts between decibels and level, and between pitch and frequency in Hz. |
 | [Divide](loom.math.div.md) | `loom.math.div` | Divides signal A by signal B. Outputs 0 while B is near zero. |
 | [Logic](loom.logic.logic.md) | `loom.logic.logic` | Combines up to four gates with And, Or, or Xor; only inputs with a cable count. Invert gives Nand, Nor, Xnor, and Not. |
-| [Memory](loom.logic.memory.md) | `loom.logic.memory` | Remembers a gate, in set and reset, toggle, or data (a D latch) mode. In set and reset or toggle mode, reset wins a tie. |
+| [Memory](loom.logic.memory.md) | `loom.logic.memory` | Remembers a gate, in set and reset, toggle, or data mode, where it takes A on each rising edge of B, as a D flip-flop does. In set and reset or toggle mode, reset wins a tie. |
 | [Multiply](loom.math.mul.md) | `loom.math.mul` | Multiplies two signals, for ring modulation or to shape one signal by another. For loudness use Amplifier; to scale by a fixed amount use Scale, or set an assignment's depth. |
 | [Subtract](loom.math.sub.md) | `loom.math.sub` | Subtracts signal B from signal A. |
 

@@ -20,7 +20,7 @@ None.
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
-| **Out** (`out`) | audio | bipolar | Noise with the same loudness in every colour. White stays within -1 to 1; pink and brown can peak a little above. |
+| **Out** (`out`) | audio | bipolar | Noise with the same loudness in every colour. White stays within -1 to 1; pink and brown often pass 1 and can reach about 2.5. |
 
 ## Parameters
 

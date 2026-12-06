@@ -31,7 +31,7 @@ Shows one signal against another. Passes both inputs through unchanged.
 |---|---|---|---|
 | **Range** (`range`) | ±0.1, ±1, or ±10 | ±1 | The value at each edge of the frame. A point beyond it stays at the edge. |
 | **Time** (`time`) | 0.001 to 0.1 s, logarithmic | 0.02 s | How much history the trace shows. |
-| **Rotate** (`rotate`) | 0 to 1, whole numbers | 0 | Turns the trace by 45 degrees, so a mono signal is a vertical line. |
+| **Rotate** (`rotate`) | Off or On | Off | Turns the trace by 45 degrees, so a mono signal is a vertical line. |
 
 ## Panel
 

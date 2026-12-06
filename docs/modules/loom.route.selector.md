@@ -45,10 +45,10 @@ Picks one of up to eight inputs: the next on a trigger, the one a value points a
 
 ## Panel
 
-12 by 3 grid units.
+14 by 3 grid units.
 
 - Select: **Mode** (`mode`)
-- Knob: **Count** (`count`)
+- Number: **Count** (`count`)
 - Knob: **Fade** (`fade`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

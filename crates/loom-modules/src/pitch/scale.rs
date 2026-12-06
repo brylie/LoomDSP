@@ -199,12 +199,12 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(ScaleModule::new())),
     panel: Panel::new(
         9,
-        7,
+        6,
         &[
             Widget::select(0, 0, "tuning").wide(9),
             Widget::select(0, 2, "mode"),
             Widget::readout(6, 2, 3, "active"),
-            Widget::knob(3, 4, "scales"),
+            Widget::number(2, 4, "scales"),
         ],
     ),
     displays: &[DisplaySpec {

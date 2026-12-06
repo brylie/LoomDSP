@@ -43,7 +43,7 @@ A slow wave. Free mode runs at a rate in Hz, synced mode follows the bar phase, 
 - Select: **Sync** (`sync`)
 - Select: **Shape** (`shape`)
 - Knob: **Rate** (`rate`)
-- Knob: **Cycles** (`cycles`)
+- Number: **Cycles** (`cycles`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

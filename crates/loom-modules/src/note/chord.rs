@@ -195,14 +195,19 @@ pub static CHORD: ModuleDescriptor = ModuleDescriptor {
         ),
         whole("division", "Division", "Steps per phase cycle, used in Phase mode or with a phase cable.", 1.0, 64.0, 1.0),
         whole("steps", "Steps", "How many steps the lane plays.", 1.0, 64.0, 4.0),
-        whole(
-            "octave",
-            "Octave",
-            "Moves every chord up or down by this many octaves.",
-            -4.0,
-            4.0,
-            0.0,
-        ),
+        // An amount in octaves, not a count, so a knob with a unit, as the
+        // oscillators' Octave is (module audit A-30).
+        ParamSpec {
+            unit: "oct",
+            ..whole(
+                "octave",
+                "Octave",
+                "Moves every chord up or down by this many octaves.",
+                -4.0,
+                4.0,
+                0.0,
+            )
+        },
         whole(
             "inversion",
             "Inversion",
@@ -246,19 +251,21 @@ pub static CHORD: ModuleDescriptor = ModuleDescriptor {
         .shown_when("scale", &[1]),
     ],
     role: ModuleRole::Dsp(|_| Box::new(ChordPlayer::new())),
+    // Counts are Numbers (module audit A-30), in the three columns of the
+    // row above; Octave, an amount, is a knob.
     panel: Panel::new(
         18,
-        5,
+        7,
         &[
             Widget::select(0, 0, "read"),
             Widget::select(6, 0, "mode"),
             Widget::number(12, 0, "voices").wide(6),
-            Widget::knob(0, 2, "division"),
-            Widget::knob(3, 2, "steps"),
-            Widget::knob(6, 2, "octave"),
-            Widget::knob(9, 2, "inversion"),
-            Widget::knob(12, 2, "spread"),
-            Widget::light(15, 2, "gate").beside_knobs(),
+            Widget::number(0, 2, "division").wide(6),
+            Widget::number(6, 2, "steps").wide(6),
+            Widget::number(12, 2, "inversion").wide(6),
+            Widget::number(0, 4, "spread").wide(6),
+            Widget::knob(8, 4, "octave"),
+            Widget::light(14, 4, "gate").beside_knobs(),
         ],
     ),
     displays: &[
