@@ -103,7 +103,7 @@ Each finding gives its severity, the picture and the cell, and the exact fix: a 
 
 ### Drive the app yourself
 
-For anything the tour misses, drive the app yourself through the [control channel](../../../docs/design/control-channel.md): write a JSON-lines script and pass it with `--control-script`, or use `--control SOCKET`. Always pass `--fake-audio`, `--no-recovery`, and `--preferences FILE`, so the run touches no real device, autosave copy, or setting. For close-ups, use `--screenshot FILE --zoom 2 --scale 2 --focus MODULE:PARAM`, with `--hover-text` for hover text, or `--wire` and `--pointer` for a cable being dragged. AGENTS.md lists more. A `screenshot` with `rect` or `target` saves one area, which costs far less to read than a whole window. A montage saves more, but is too small to judge text.
+For anything the tour misses, drive the app yourself through the [control channel](../../../docs/design/control-channel.md): write a JSON-lines script and pass it with `--control-script`, or use `--control SOCKET`. Always pass `--fake-audio`, `--no-recovery`, and `--preferences FILE`, so the run touches no real device, autosave copy, or setting. For close-ups, use `--screenshot FILE --zoom 2 --scale 2 --focus MODULE:PARAM`, with `--hover-text` for hover text, or `--wire` and `--pointer` for a cable being dragged. [The command list](../../../docs/dev/commands.md) has more. A `screenshot` with `rect` or `target` saves one area, which costs far less to read than a whole window. A montage saves more, but is too small to judge text.
 
 Do not use desktop automation to fill a gap unless the user asks, because it runs on their screen. Report the gap in Limits.
 

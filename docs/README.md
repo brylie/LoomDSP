@@ -11,6 +11,8 @@ LoomDSP is in early alpha. See the [roadmap](product/roadmap.md) for the current
 | [Getting started](guide/getting-started.md) | Musicians and testers | Run the desktop app, play a patch, and patch while it plays |
 | [Architecture](dev/architecture.md) | Developers | How the crates, threads, compiler, and canvas fit together, and where to start |
 | [Looking at one module](dev/module-view.md) | Developers | Open one module alone, or draw all its states in one picture |
+| [Commands](dev/commands.md) | Developers and agents | Every command for checks, tests, reference files, reports, and the app |
+| [Reading code](dev/reading-code.md) | Developers and agents | Find, outline, then read only the lines you need, with ast-grep |
 | [Contributing](../CONTRIBUTING.md) | Developers | Build, test, hooks, CI, and pull requests |
 | [Module help pages](modules/README.md) | Everyone | One page per built-in module: ports, parameters, ranges, and notes |
 | [Learn](learn/README.md) | Everyone | The theory behind LoomDSP: phase, cycles, triggers, and why things work the way they do |

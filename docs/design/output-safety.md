@@ -45,7 +45,7 @@ The engine sums its Audio Out modules, as today. Then the left and right channel
 | `loom play` | Low latency | `--output-safety` flag. |
 | `loom render` | Off | `--output-safety` flag. |
 | Exported plugin (later) | Off | Not exposed for now. |
-| `EngineConfig` (Rust API) | Low latency | A field on `EngineConfig`, and a command through the `Controller` at run time. |
+| `EngineConfig` (Rust API) | Low latency | The `output_safety` field of `EngineConfig`, and `Controller::set_output_safety` at run time. |
 
 ## Rules
 
@@ -69,6 +69,8 @@ The engine sums its Audio Out modules, as today. Then the left and right channel
 **What LoomDSP promises at stream start.** The first sample LoomDSP hands the device after a start or a restart is 0, and the fade-in is in the samples it hands the device. It cannot promise that the device or the sound server plays every buffer it is given: a dropout inside the system's audio stack ([#361](https://github.com/brylie/LoomDSP/issues/361)) can still cut into a fade, and nothing in LoomDSP sees it.
 
 ## Acceptance criteria
+
+A test elsewhere that compares exact output values uses Off and plays past the 10 ms fade-in, because the fade-in runs in every mode.
 
 Each is an engine test in `crates/loom-modules/tests/output_safety.rs` unless it says otherwise. The DC, noise, and fade tests run at host block sizes 1, 77, and 512, and check that every size gives the same output.
 

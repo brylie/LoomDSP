@@ -18,7 +18,7 @@ How modules keep data beyond parameters (curves, patterns, notes, and audio), ho
 
 ## Data slots
 
-A module declares data slots in its descriptor, next to its parameters.
+A module declares data slots in its descriptor, next to its parameters, as `DataSlotSpec`s (`descriptor/data.rs`). It finds a slot's index by its name with `ModuleDescriptor::data_index`, at compile time, as it does for ports and parameters. `SlotData::fitted` cuts a value to what its slot holds, and says what it cut.
 
 | Field | Meaning |
 |---|---|
@@ -461,7 +461,7 @@ Audio in memory has 24 bits, as the files do, so a save and an open change nothi
 - **Audio that is kept whole is checked whole.** Each frame of a FLAC file has a checksum, and the file has one over all samples, at its end. A slot that keeps the start only, or whole frames only, stops reading there. What it keeps is then checked by the checksums of its frames, and not by the one over all samples. *Why:* a file can be much longer than the slot.
 - **A FLAC file that states more frames than its bytes can hold** is refused before memory is taken for them: `the file is incomplete`. The bound is in [audio codecs](audio-codecs.md).
 - Loading replaces the slot's contents. It is one undo step, **load audio file into Wavetable**, for every stack copy of the module together.
-- Reading, converting, and encoding run off the UI thread, one file at a time. Places that name the same file, with the same scale, slice points, and limits of the slot, share one reading, one converting, and the memory. They can be stopped between two blocks of samples, and while the blocks before the samples in a FLAC file are passed over. Audio that the player loads goes into its slot once it is encoded, so a stop leaves nothing behind. Audio keeps playing, and every other edit goes on. While a file the player picked loads, the slot's row says `Loading kick.wav`. Its button keeps the focus, and a press opens no dialog and says `Loading "kick.wav"` again, as a status message.
+- Reading, converting, and encoding run off the UI thread, one file at a time. In the app, `audio_data.rs` runs them as background `Work` ([UI layer](ui-layer.md), section 2). Places that name the same file, with the same scale, slice points, and limits of the slot, share one reading, one converting, and the memory. They can be stopped between two blocks of samples, and while the blocks before the samples in a FLAC file are passed over. Audio that the player loads goes into its slot once it is encoded, so a stop leaves nothing behind. Audio keeps playing, and every other edit goes on. While a file the player picked loads, the slot's row says `Loading kick.wav`. Its button keeps the focus, and a press opens no dialog and says `Loading "kick.wav"` again, as a status message.
 - A file that a patch names must be as the [look](#what-the-look-found-is-what-opens) found it. Audio that the player loads is [counted](#adding-past-a-limit) before it goes in.
 - A file that its slot refuses, or that a bug in the reader stops, is tried once. The rest of the patch's audio still loads.
 - Audio that arrives during a drag waits until the drag ends. When the engine's queue is full, it waits for room.
@@ -517,14 +517,14 @@ A [restore](autosave.md#audio-in-the-recovery-copy) needs to know that an audio 
 
 ## Reaching the audio thread
 
-Rules for implementers, from ADR-0001 and ADR-0032.
+Rules for implementers, from ADR-0001 and ADR-0032. The graph holds a `SlotData` for each slot, and shares its `Arc` with the engine.
 
 1. **Curve, pattern, and notes:** a new value is built on the control thread, never larger than its kind's limits, sent to the engine through the command queue, and swapped in at a buffer boundary. The old one goes back on the return queue to be freed on the control thread. A module only reads it, so no copy of it is made on the audio thread.
 2. **Buffer that is loaded:** the control thread builds the audio at its own length, and swaps it in as in rule 1. A slot reserves no memory for audio it does not hold (ADR-0060). The control side keeps a handle on the same memory, and lets go of it only after the engine did, so the audio thread never frees it.
 3. **Buffer that is recorded into:** its storage is allocated on the control thread at the slot's maximum. The module writes into it on the audio thread, and publishes how much it has written. The control thread reads that for saving and drawing, without locks and without stopping the audio thread.
 4. A data change applies at a buffer boundary. *Why:* the same rule as schedule swaps. Block-size invariance (AGENTS.md rule 2) holds because a data change is an edit, like a parameter change from the screen.
 5. Same patch, same data, same output (AGENTS.md rule 3).
-6. A change of several slots is one batch: all of them change, or none when the queue has no room for all.
+6. A change of several slots is one batch: all of them change, or none when the queue has no room for all. `Controller::set_data_all` sends it, and the old data comes back to be freed. A wavetable whose levels are not built yet is left out of what reaches the engine, and the old table plays until its levels arrive ([wavetables](wavetables.md), rule 14).
 
 ## Undo
 
@@ -532,6 +532,7 @@ Rules for implementers, from ADR-0001 and ADR-0032.
 
 - Drawing on a curve, editing steps or notes, loading a file, and clearing a buffer are undo steps. One gesture is one step ([undo](undo.md)), named after the module and the slot's label: **change Envelope Shape**.
 - Audio a module records live is not an undo step. *Why:* recording is a performance action, like playing a note, and keeping every take would grow memory without limit. A module that wants overdub undo offers it as its own control.
+- An editor of drawn data (a curve, notes) makes its edit through `App::set_module_data`. The step grid sends its pattern with `App::send_grid` instead, inside the step that is open, so a press is not settled first.
 - Curve, pattern, and notes steps keep the slot before and after.
 - Buffer steps keep their audio in memory, shared with the patch. The history may hold up to **256 MB** of audio that neither the patch nor the last copy holds. A step never holds a wavetable's levels: an undo builds them again ([wavetables](wavetables.md#data-and-types)). [Undo: Memory](undo.md#memory) says what is dropped past that, and what the player reads.
 

@@ -32,6 +32,8 @@ The rule is short: **when nothing reaches an input, it reads its normal.** That 
 
 So an empty Envelope slot cabled into an Amplifier's `level` plays the Amplifier's input at full level. That is what pulling the envelope's cable out of a hardware amplifier does too.
 
+LoomDSP never adds a hidden module to fake an absence. A change between a normal and a signal is a cable change, and live-patching rule 9 makes it click-free ([changing a running patch](../design/live-patching.md#rules)).
+
 ### Why a module must not make its own normal
 
 Before this rule, the Amplifier declared a default of 0 for `level` but checked in its code whether a cable was there and played 1 if not. The hover text said 0 while the module played 1. That broke two things. A padded voice of a polyphonic bundle reads the declared default, so it played 0 where an unpatched input played 1. And a click-free cable change ramps from what the engine fed the input, which was 0, while the module had been playing 1. Now the normal lives in one place, the port description, and the engine fills it.

@@ -69,7 +69,7 @@ Useful flags: `--ci-run ID` for another CI run, `--no-ci` offline, `--lcov FILE`
 
 ## 2. Read the record
 
-- `AGENTS.md`, sections Commands and Hard rules, and `CONTRIBUTING.md`, "Where tests live" and the coverage gate.
+- `AGENTS.md`, section Hard rules, `docs/dev/commands.md`, and `CONTRIBUTING.md`, "Where tests live" and the coverage gate.
 - The test tasks and their comments in `mise.toml` (`test`, `check`, `coverage`, `test-placement`), and `.config/nextest.toml`.
 - Earlier snapshots: `ls docs/research/ | grep -i test-health`. Read the latest one's Deliberate and Already filed sections, and compare its numbers with this run's: a trend is worth more than a level.
 - Benchmarks of test cost: `ls docs/benchmarks/`.
