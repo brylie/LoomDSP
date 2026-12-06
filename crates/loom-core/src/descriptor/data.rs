@@ -57,6 +57,8 @@ pub enum DataKind {
     Pattern(PatternSpec),
     /// A clip of notes.
     Notes,
+    /// A tuning imported from a Scala file.
+    Tuning,
 }
 
 /// The options of a curve slot (`docs/design/panel-widgets.md`, Curve).
@@ -132,7 +134,7 @@ impl DataSlotSpec {
     pub fn buffer(&self) -> Option<&BufferSpec> {
         match &self.kind {
             DataKind::Buffer(limits) => Some(limits),
-            DataKind::Curve(_) | DataKind::Pattern(_) | DataKind::Notes => None,
+            DataKind::Curve(_) | DataKind::Pattern(_) | DataKind::Notes | DataKind::Tuning => None,
         }
     }
 
@@ -149,7 +151,7 @@ impl DataSlotSpec {
             DataKind::Buffer(spec) => spec.problem(),
             DataKind::Curve(spec) => spec.problem(),
             DataKind::Pattern(spec) => spec.problem(),
-            DataKind::Notes => None,
+            DataKind::Notes | DataKind::Tuning => None,
         };
         problem.or_else(|| SlotData::default_problem(self))
     }

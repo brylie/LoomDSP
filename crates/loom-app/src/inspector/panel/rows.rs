@@ -9,7 +9,8 @@
 
 use super::super::{
     AssignmentRow, BufferRow, DisplayRow, DrivesGroup, ExposureRow, MappingRow, ModuleRows, ParamControl, ParamMode,
-    ParamRow, RangeRow, SlotRows, UnknownLink, UnknownRows, ValueField, encoding_name, encoding_of, mode_name,
+    ParamRow, RangeRow, SlotRows, TuningRow, UnknownLink, UnknownRows, ValueField, encoding_name, encoding_of,
+    mode_name,
 };
 use crate::style::{self, Role as ButtonRole};
 use loom_core::{MidiEncoding, MidiMode};
@@ -116,8 +117,9 @@ pub(super) fn module(m: &ModuleRows, shown: Shown) -> Element {
         parts.push(rows_column(rows, "param"));
     }
     parts.extend(displays(&m.displays, looks));
-    if !m.buffers.is_empty() {
+    if !m.buffers.is_empty() || !m.tunings.is_empty() {
         let rows = m.buffers.iter().map(|row| buffer_row(row, looks));
+        let rows = rows.chain(m.tunings.iter().map(|row| tuning_row(row, looks)));
         parts.push(rows_column(rows, "data"));
     }
     if let Some(words) = &m.patch_audio {
@@ -185,6 +187,46 @@ fn buffer_row(row: &BufferRow, looks: Looks) -> Element {
     .key("holds")
     .access(Access::label(words).description(row.description));
     col([line, load])
+        .spacing(style::SPACE_SMALL)
+        .width(Length::FILL)
+        .key(row.name)
+}
+
+/// One tuning slot (`<t>/data/<name>`): its label and what it holds, then
+/// **Import Scala file** (`…/import`) and, while it holds a tuning, **Clear**
+/// (`…/clear`). The row cuts a long name; its hover text and a screen reader
+/// have the whole (scale-and-tuning.md, Import).
+fn tuning_row(row: &TuningRow, looks: Looks) -> Element {
+    let words = format!("{}: {}", row.label, row.whole);
+    let hover = format!("{}. {}", row.whole, row.description);
+    let line = Element::row([
+        Element::text(row.label, style::CONTROL_TEXT)
+            .colour(looks.text)
+            .width(Length::FILL),
+        small(&row.text, looks.quiet),
+    ])
+    .spacing(style::SPACE_SMALL)
+    .align_y(Align::Center)
+    .width(Length::FILL)
+    .hover_text(hover)
+    .key("holds")
+    .access(Access::label(words).description(row.description));
+    let mut buttons = vec![button(
+        "import",
+        "Import Scala file",
+        &format!("Import Scala file into {}", row.label),
+        ButtonRole::Secondary,
+    )];
+    if row.holds {
+        buttons.push(button(
+            "clear",
+            "Clear",
+            "Clear the imported tuning",
+            ButtonRole::Secondary,
+        ));
+    }
+    let buttons = Element::row(buttons).spacing(style::SPACE_SMALL);
+    col([line, buttons])
         .spacing(style::SPACE_SMALL)
         .width(Length::FILL)
         .key(row.name)

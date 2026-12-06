@@ -8,6 +8,9 @@ use std::fmt;
 pub struct Cut {
     /// The curve had fewer than two points, so it becomes the slot's default.
     pub short: bool,
+    /// The imported tuning could not be read, so the slot is empty and 12
+    /// equal plays. Nothing of it can be cut to fit.
+    pub tuning_refused: bool,
     /// Curve points left out.
     pub points: usize,
     /// Curve markers left out.
@@ -50,6 +53,7 @@ impl std::ops::Add for Cut {
     fn add(self, other: Self) -> Self {
         Self {
             short: self.short || other.short,
+            tuning_refused: self.tuning_refused || other.tuning_refused,
             points: self.points + other.points,
             markers: self.markers + other.markers,
             lanes: self.lanes + other.lanes,
@@ -76,6 +80,10 @@ impl fmt::Display for Cut {
         let mut between = "";
         if self.short {
             f.write_str("the curve had fewer than 2 points, so the default is used")?;
+            between = ", ";
+        }
+        if self.tuning_refused {
+            write!(f, "{between}the imported tuning could not be read, so 12 equal plays")?;
             between = ", ";
         }
         for (count, what, how) in parts.into_iter().filter(|(count, ..)| *count > 0) {

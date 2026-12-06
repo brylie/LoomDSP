@@ -409,7 +409,7 @@ impl PatchData {
         let buffer = match value {
             // The engine's value is never in the graph.
             SlotData::Empty | SlotData::Wavetable(_) => return None,
-            SlotData::Curve(_) | SlotData::Pattern(_) | SlotData::Notes(_) => {
+            SlotData::Curve(_) | SlotData::Pattern(_) | SlotData::Notes(_) | SlotData::Tuning(_) => {
                 return Some(Self::Inline(Inline::new(value.clone(), spec.saved)));
             }
             SlotData::Builtin(table) => {

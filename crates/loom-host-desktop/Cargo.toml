@@ -16,6 +16,7 @@ loom-codecs.workspace = true
 loom-core.workspace = true
 loom-patch.workspace = true
 loom-rt.workspace = true
+loom-theory.workspace = true
 cpal.workspace = true
 loom-analysis.workspace = true
 midir.workspace = true

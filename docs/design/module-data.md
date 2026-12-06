@@ -24,7 +24,7 @@ A module declares data slots in its descriptor, next to its parameters.
 |---|---|
 | `name` | Stable ID within the module, like a parameter name. |
 | `label`, `description` | Text, as for ports and parameters (ADR-0016). |
-| `kind` | Curve, pattern, buffer, or notes, with the options of [Panel widgets: data kinds](panel-widgets.md#data-kinds): wrap, symmetry, and marker names for a curve; for a pattern, what each lane holds (gates, values, both, or chords), the number of steps, and whether steps have attributes; channels, maximum length in seconds, frame length, the `wavetable` option, whether the slot widens its module ([ADR-0070](../adr/0070-a-module-can-widen-by-its-audio.md)), and whether it has a Keep with patch switch, for a buffer. The last two are not built yet ([#836](https://github.com/brylie/LoomDSP/issues/836)). In a [wavetable](wavetables.md#data-and-types) slot, the frame length is the default for a new file. |
+| `kind` | Curve, pattern, buffer, notes, or tuning, with the options of [Panel widgets: data kinds](panel-widgets.md#data-kinds): wrap, symmetry, and marker names for a curve; for a pattern, what each lane holds (gates, values, both, or chords), the number of steps, and whether steps have attributes; channels, maximum length in seconds, frame length, the `wavetable` option, whether the slot widens its module ([ADR-0070](../adr/0070-a-module-can-widen-by-its-audio.md)), and whether it has a Keep with patch switch, for a buffer. The last two are not built yet ([#836](https://github.com/brylie/LoomDSP/issues/836)). In a [wavetable](wavetables.md#data-and-types) slot, the frame length is the default for a new file. |
 | `saved` | Whether the slot is written with the patch. **Settled:** each slot decides. A loaded or drawn slot is normally saved; a scratch buffer can be declared never saved. This is fixed for the slot; Keep with patch is the player's choice for one place ([in the patch file](#in-the-patch-file), not built yet). |
 | `default` | What the slot holds in a new module: the kind's own empty value, a curve, for a pattern the steps that are on in each lane, or, for a wavetable slot, a built-in table ([wavetables](wavetables.md#the-table)). The registry refuses a built-in table on any other slot. *Why:* a scale starts with every pitch class in ([#309](https://github.com/brylie/LoomDSP/issues/309)). |
 
@@ -37,7 +37,7 @@ A module declares data slots in its descriptor, next to its parameters.
 
 ## In the patch file
 
-Curves, patterns, and notes are written inline, under the module. The module IDs below are examples:
+Curves, patterns, notes, and imported tunings are written inline, under the module. The module IDs below are examples:
 
 ```ron
 PatchModule(id: 4, kind: "loom.seq.lanes@1", data: {
@@ -85,12 +85,12 @@ PatchModule(id: 8, kind: "loom.cycle.notes@1", data: {
 - **Audio for a slot that this build never saves** is kept in the same way. The slot starts empty, the patch keeps the name of the file, and the file stays. Audio that a module puts in the slot plays, but does not replace the name, so it is gone after an undo or a change inside its sub-patch. *Why:* that audio is lost with the session anyway, and the file is not.
 - **Data nested too deep** refuses the whole file, as anything else that deep in a patch does. *Why:* the reader of the patch format goes 128 levels deep, counted from the start of the file.
 - A value that does not fit the slot (too many points, a step past the end) is **cut to fit** when loading, and a message says what was left out, limited, or changed. The next save writes what was kept. The sections below say what is kept of each kind. What is not a number becomes 0, then moves into its range. Infinity becomes the nearest limit. *Why:* a patch must always open.
-- **The messages** name the module, as its tile does, and the slot's label: `Drums "Pattern": 3 steps were left out`, and for a sub-patch `Drums "Pattern" in sub-patch "Voice": 3 steps were left out`. `Left out` is said only of what is gone. A step that lost only its value or an attribute was `changed`. A curve of fewer than 2 points says `the curve had fewer than 2 points, so the default is used`. One message names three slots at most, those that lost something first, and how many more there are: `; and 9 more`. When no other file has what was cut, it ends with `Saving the patch loses what did not fit.`
+- **The messages** name the module, as its tile does, and the slot's label: `Drums "Pattern": 3 steps were left out`, and for a sub-patch `Drums "Pattern" in sub-patch "Voice": 3 steps were left out`. `Left out` is said only of what is gone. A step that lost only its value or an attribute was `changed`. A curve of fewer than 2 points says `the curve had fewer than 2 points, so the default is used`. A tuning cannot be cut to fit, so one that does not read says `the imported tuning could not be read, so 12 equal plays` ([Tunings](#tunings)). One message names three slots at most, those that lost something first, and how many more there are: `; and 9 more`. When no other file has what was cut, it ends with `Saving the patch loses what did not fit.`
 - **Every way in is cut and told:** opening a patch, a paste, a library item, a library part that goes into a slot, and a linked item that is refreshed. A linked item is compared as it was cut, so it is not refreshed again at each open.
 - **Data that the slot cannot show** is kept as text, and one message says so when the patch opens, or when a paste, a library item, or a library part brings it in: `Drums "Pattern": this version cannot show it, and drawing here replaces it`. For a slot that holds audio it says `this version cannot read it, and loading audio here replaces it`. The text stays until the player draws there or loads audio. *Why:* otherwise the slot looks empty, and the first stroke would lose the data without a word.
 - A module this build does not have keeps the text of its data as it is, uncut. So does a slot that has no place for its data. **One exception:** in such a module or slot, a curve, a pattern, or notes whose text is longer than 256 KB are cut to the limits of their kind, with the message.
 - **Memory:** a patch keeps data as its text until a slot holds it. It holds the values of patterns up to 64 MB, and past that the text of each, which is read again when a module takes it. The player notices no difference. Past the 64 MB, stack copies each hold a value of their own, read from that text. A patch with more modules than the engine holds is refused before any of them is built, with the message `too many modules`. Stereo copies and the parts of slots are counted later, when they are added. *Why:* a pattern can take 40 times the memory of its text, and a patch can come from anyone.
-- Each kind is one variant of one tagged enum (`Curve`, `Pattern`, `Buffer`, `Notes`), and each pattern lane is one variant of another (`Steps`, `Chords`). *Why:* a new kind or a new lane kind is then a new variant, which old patches never contain, so adding one is not a format change.
+- Each kind is one variant of one tagged enum (`Curve`, `Pattern`, `Buffer`, `Notes`, `Tuning`), and each pattern lane is one variant of another (`Steps`, `Chords`). *Why:* a new kind or a new lane kind is then a new variant, which old patches never contain, so adding one is not a format change.
 
 ### Curves
 
@@ -177,6 +177,25 @@ The player of a clip (`NotePlayer` in `loom-core`) follows a position in beats, 
 - **A change of the clip or of the loop's length** is heard on the next frame.
 
 When a jump of the phase counts as a step or as a jump, where play starts, how notes are struck while the phase runs backward, restart and join, what happens when play stops, and how chance is drawn are [#52](https://github.com/brylie/LoomDSP/issues/52)'s.
+
+### Tunings
+
+A tuning imported from a Scala `.scl` file ([scale and tuning, Import](scale-and-tuning.md#tunings)). The Scale and Tuning module's `tuning` slot is the only one that holds it.
+
+```ron
+"tuning": Tuning(name: "Werckmeister III", pitches: ["90.225", "192.18", "294.135", "390.225", "498.045", "588.27", "696.09", "792.18", "888.27", "996.09", "1092.18", "2/1"]),
+```
+
+| Field | Meaning |
+|---|---|
+| `name` | The tuning's name, from the file's description line or its file name. At most 80 characters, with no control or invisible characters. |
+| `pitches` | The pitches above 1/1, as the file writes them, the last of them the period: cents with a point, or a ratio. |
+
+- **The pitches are kept as written.** *Why:* a ratio such as `3/2` then never turns into rounded cents, so a just tuning stays exact through every save.
+- **Reading goes through the same checks as the file:** each pitch is read as a file's line is, and the pitches must make a tuning: 1 to 64 of them, each above 1/1 and higher than the one before, a period of at least 1 cent, none above 76,800 cents. A pitch longer than 64 characters is not a pitch.
+- **Written on one line,** and only while the slot holds a tuning. An empty slot is the default, which no patch writes.
+- **A tuning cannot be cut to fit,** since leaving out a pitch moves the period or the classes. A tuning that does not read, or that has more than 64 pitches, loads as an empty slot, so Imported plays 12 equal, and the message says `Scale and Tuning "Tuning file": the imported tuning could not be read, so 12 equal plays. Saving the patch loses what did not fit.` A name longer than 80 characters is cut as it is read, with no message.
+- **The engine never reads the slot.** The Scale and Tuning module's tables carry the tuning to the audio thread, built on the control thread.
 
 ## Buffer data
 
@@ -680,7 +699,3 @@ Recording:
 - Editing audio (cut, fade, normalise). The waveform widget only sets markers.
 - The module that reads notes, and its editor: the Note cycle ([#52](https://github.com/brylie/LoomDSP/issues/52)). Chord and its picker are in [P2 modules](p2-modules.md#chord-mt-note-02).
 - How a module reads a curve between two points: the shape of a bend belongs to the curve widget and its readers ([#281](https://github.com/brylie/LoomDSP/issues/281)).
-
-## Open points
-
-- **A `Tuning` kind** for an imported scale. The format has room for it as a new variant ([#309](https://github.com/brylie/LoomDSP/issues/309)).

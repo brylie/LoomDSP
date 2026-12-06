@@ -33,7 +33,7 @@ Each entry is one **capability**: a piece of theory that code can compute, check
 | TH-PITCH-02 | Just ratios | Steps given as whole-number frequency ratios, such as 3/2 and 5/4, and their pitches. | MT-PITCH-03, FR-LIB-29 | Built (`loom-theory`) | Textbook |
 | TH-PITCH-03 | Cents | Converts a frequency ratio to cents, and cents to LoomDSP's pitch units (0.1 per octave). | MT-PITCH-03, MT-PITCH-01 | Built (`loom-theory`) | Textbook |
 | TH-PITCH-04 | Scale step pitch | The pitch of any step of a tuning, counted from a root, across octaves or other repeat intervals. | MT-PITCH-02, MT-SEQ-01, MT-NOTE-02 | Built (`loom-theory`) | Textbook |
-| TH-PITCH-05 | Scala scale files | Reads a `.scl` scale description from text into a tuning, with no file access. | MT-PITCH-03, FR-LIB-29 | Planned (batch G) | Standard |
+| TH-PITCH-05 | Scala scale files | Reads a `.scl` scale description from text into a tuning, with no file access. | MT-PITCH-03, FR-LIB-29 | Built (`loom-theory`) | Standard |
 | TH-PITCH-06 | Scala keyboard maps | Reads a `.kbm` keyboard map: which key plays which step, and the reference key and pitch. | MT-PITCH-03 | Idea | Standard |
 | TH-PITCH-07 | MIDI Tuning Standard | Reads and writes tuning messages, so outside instruments can share a tuning. | MT-PITCH-03, FR-LIB-29 | Idea | Standard |
 | TH-PITCH-08 | Reference pitch | The pitch of a reference note, such as A at 440 Hz, and the move of a whole tuning to another reference. | MT-PITCH-03 | Idea | Standard |

@@ -57,6 +57,13 @@ pub(crate) enum Waiting {
         /// Its data slot.
         index: usize,
     },
+    /// The Import Scala file dialog: the tuning goes into the slot.
+    ImportTuning {
+        /// The module.
+        module: loom_core::ModuleId,
+        /// Its tuning slot.
+        index: usize,
+    },
     /// The crash recovery question.
     Recovery(Box<RecoveryOffer>),
 }
@@ -225,6 +232,11 @@ impl App {
             (Waiting::LoadAudio { module, index }, DialogAnswer::File(path)) => {
                 if let Some(path) = path {
                     self.audio_chosen(module, index, path);
+                }
+            }
+            (Waiting::ImportTuning { module, index }, DialogAnswer::File(path)) => {
+                if let Some(path) = path {
+                    self.tuning_chosen(module, index, path);
                 }
             }
             (Waiting::Credit { name, target, next }, DialogAnswer::Choice(choice)) => {

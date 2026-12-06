@@ -32,6 +32,7 @@ pub use midi_inputs::InputRegistry;
 pub mod opening;
 pub mod patch_file;
 mod record;
+pub mod scala_file;
 mod stepped;
 mod virtual_midi;
 pub use midi_clock::{ClockPorts, midi_clock_outputs};

@@ -21,6 +21,7 @@ mod cut;
 mod notes;
 mod pattern;
 mod scale;
+mod tuning;
 mod wavetable;
 pub use buffer::{Buffer, Cleaned, ConvertError, Samples};
 pub use curve::{Curve, CurvePoint};
@@ -28,6 +29,7 @@ pub use cut::Cut;
 pub use notes::{Note, NoteEvent, NotePlayer, Notes, Playing};
 pub use pattern::{Chord, ChordEntry, ChordRoot, ChordShape, Lane, NoteName, Pattern, Step};
 pub use scale::Scale;
+pub use tuning::{ImportedTuning, TuningRefused};
 pub use wavetable::{Levels, Wavetable, builtin_levels, cache_builtin};
 
 /// The value of one data slot.
@@ -51,6 +53,9 @@ pub enum SlotData {
     /// holds the table's name only: its levels are built apart
     /// (`docs/design/wavetables.md`, Data and types).
     Builtin(Builtin),
+    /// A tuning imported from a Scala file. The engine never reads it: the
+    /// Scale and Tuning module's tables carry its tuning there.
+    Tuning(Arc<ImportedTuning>),
     /// A table with its levels, as the engine reads it. Never in the graph:
     /// [`crate::Controller`] makes it for the engine.
     Wavetable(Arc<Wavetable>),
@@ -118,6 +123,14 @@ impl SlotData {
         }
     }
 
+    /// The imported tuning, when the slot holds one.
+    pub fn tuning(&self) -> Option<&Arc<ImportedTuning>> {
+        match self {
+            Self::Tuning(tuning) => Some(tuning),
+            _ => None,
+        }
+    }
+
     /// True for audio, in memory or not.
     pub fn is_audio(&self) -> bool {
         matches!(self, Self::Buffer(_) | Self::File(_))
@@ -136,6 +149,8 @@ impl SlotData {
                 (self.clone(), Cut::default())
             }
             (Self::Builtin(_), DataKind::Buffer(limits)) if limits.wavetable => (self.clone(), Cut::default()),
+            // An imported tuning was checked when it was made.
+            (Self::Tuning(_), DataKind::Tuning) => (self.clone(), Cut::default()),
             (Self::Curve(curve), DataKind::Curve(_)) if curve.is_short() => (
                 Self::Empty,
                 Cut {
@@ -175,7 +190,7 @@ impl SlotData {
             (DataDefault::Empty, DataKind::Curve(_)) => Self::Curve(Arc::default()),
             (DataDefault::Empty, DataKind::Pattern(_)) => Self::Pattern(Arc::default()),
             (DataDefault::Empty, DataKind::Notes) => Self::Notes(Arc::default()),
-            (DataDefault::Empty, DataKind::Buffer(_)) => Self::Empty,
+            (DataDefault::Empty, DataKind::Buffer(_) | DataKind::Tuning) => Self::Empty,
         }
     }
 
@@ -233,6 +248,9 @@ impl SlotData {
             (Self::Curve(_), DataKind::Curve(_))
             | (Self::Pattern(_), DataKind::Pattern(_))
             | (Self::Notes(_), DataKind::Notes) => self.clone(),
+            // The module reads its tuning through the scale tables, which
+            // the controller builds from the graph's value.
+            (Self::Tuning(_), DataKind::Tuning) => Self::Empty,
             _ => Self::played_default(spec),
         }
     }

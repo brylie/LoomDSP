@@ -93,6 +93,16 @@ pub(crate) fn load_audio(panel: &UiId, name: &str) -> UiId {
     part(panel, "data").with(name).with("load")
 }
 
+/// The UI ID of the **Import Scala file** button of the tuning slot `name`.
+pub(crate) fn import_tuning(panel: &UiId, name: &str) -> UiId {
+    part(panel, "data").with(name).with("import")
+}
+
+/// The UI ID of the **Clear** button of the tuning slot `name`.
+pub(crate) fn clear_tuning(panel: &UiId, name: &str) -> UiId {
+    part(panel, "data").with(name).with("clear")
+}
+
 /// The UI ID of the patch's own inspector, shown while nothing is
 /// selected.
 pub(crate) fn patch() -> UiId {

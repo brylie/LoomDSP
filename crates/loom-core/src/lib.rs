@@ -42,6 +42,7 @@ pub mod safety;
 pub mod scale;
 pub mod signal;
 mod telemetry;
+pub mod text;
 pub mod transport;
 pub use clock_output::{ClockEvent, ClockReader};
 /// A built-in wavetable, which a wavetable slot can hold by its name.
@@ -53,8 +54,8 @@ pub use compile::{CompileReport, FeedbackLoop};
 pub use controller::{Controller, EngineParts, MidiSender, TableKey, create_engine};
 pub use data::{
     AudioFile, Buffer, Chord, ChordEntry, ChordRoot, ChordShape, Cleaned, ConvertError, Curve, CurvePoint, Cut, Fitted,
-    Lane, Levels, Note, NoteEvent, NoteName, NotePlayer, Notes, Pattern, Playing, RawData, Samples, Scale, SlotData,
-    Step, Wavetable, builtin_levels, cache_builtin,
+    ImportedTuning, Lane, Levels, Note, NoteEvent, NoteName, NotePlayer, Notes, Pattern, Playing, RawData, Samples,
+    Scale, SlotData, Step, TuningRefused, Wavetable, builtin_levels, cache_builtin,
 };
 pub use descriptor::{
     BufferSpec, ButtonMode, CELL_UNITS, Centred, Channels, CountChoices, CurveSpec, DataDefault, DataKind,

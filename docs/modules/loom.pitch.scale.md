@@ -31,7 +31,7 @@ Holds the patch's tuning and up to eight scales, and switches the active scale o
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Tuning** (`tuning`) | 5 equal, 7 equal, 12 equal, 17 equal, 19 equal, 22 equal, 24 equal, 31 equal, 41 equal, 53 equal, Just 5-limit, or Just 7-limit | 12 equal | How the octave is divided. Equal steps, or a just set: ratios of small whole numbers, pure in one key (5-limit or 7-limit). |
+| **Tuning** (`tuning`) | 5 equal, 7 equal, 12 equal, 17 equal, 19 equal, 22 equal, 24 equal, 31 equal, 41 equal, 53 equal, Just 5-limit, Just 7-limit, or Imported | 12 equal | How the octave is divided. Equal steps, or a just set: ratios of small whole numbers, pure in one key (5-limit or 7-limit). Imported plays a Scala file; import one in the inspector first. |
 | **Mode** (`mode`) | Step or Select | Step | Step: each trigger on Next moves to the next scale. Select: the Select input picks the scale. |
 | **Scales** (`scales`) | 1 to 8, whole numbers | 1 | How many of the eight stored scales the module switches between. |
 | **Root 1** (`root1`) | 0 to 63, whole numbers | 0 | The first note of scale 1, as a number of steps up from the tuning's first note. In 12 equal, 0 is C and 7 is G. A number past the last step is held to the last step. |

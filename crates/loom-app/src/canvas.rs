@@ -606,6 +606,8 @@ impl Custom<App> for CanvasElement {
             // A step grid's cells, and the cell the keys are on with its
             // grab, which its node says.
             app.session.data_widgets.views().generation().hash(&mut hash);
+            // The imported tuning a Tuning select says it plays.
+            app.imported_names().hash(&mut hash);
             app.a11y
                 .cell
                 .map(|cell| (cell.lane, cell.step, cell.grab))
