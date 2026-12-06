@@ -2478,3 +2478,20 @@ fn a_step_grid_has_no_panel_value() {
         }
     }
 }
+
+/// The tempo and time signature the app shows and steps rings by are the
+/// ones set on the Transport's tile, at once: the controller's own
+/// settings never hear the tile (module audit A-09).
+#[test]
+fn the_played_transport_is_the_transport_tiles() {
+    let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
+    let c = &mut parts.controller;
+    let transport = c.add_module("loom.clock.transport").unwrap();
+    c.commit().unwrap();
+    c.set_param_named(transport, "tempo", 90.0).unwrap();
+    c.set_param_named(transport, "numerator", 6.0).unwrap();
+    // The denominator's choices are 1, 2, 4, 8, and 16.
+    c.set_param_named(transport, "denominator", 3.0).unwrap();
+    assert_eq!(played_tempo(c), 90.0);
+    assert_eq!(played_signature(c), loom_core::TimeSignature::new(6, 8));
+}

@@ -672,6 +672,24 @@ fn with_reduced_motion_a_driven_ring_steps_per_beat_from_the_engine() {
     assert_a_step_per_beat(&mut ui, 1);
 }
 
+/// With motion reduced in 6/8, the app's beat is an eighth note: at 60 BPM
+/// a Clock at 1/4, one quarter note long, is two beats, so its ring steps
+/// once a beat, 500 ms apart. A beat taken as a quarter note would call
+/// that ring one beat long and step it every 250 ms (module-faces.md,
+/// Reduced motion; module audit A-09).
+#[test]
+fn with_reduced_motion_the_apps_beat_follows_the_bottom_number() {
+    let mut ui = reduced_rings(vec![3]);
+    // Set on the Transport's tile, as a player does. The denominator's
+    // choices are 1, 2, 4, 8, and 16.
+    let c = &mut ui.app_mut().session.controller;
+    let transport = c.transport_module().unwrap();
+    c.set_param_named(transport, "tempo", 60.0).unwrap();
+    c.set_param_named(transport, "numerator", 6.0).unwrap();
+    c.set_param_named(transport, "denominator", 3.0).unwrap();
+    assert_steps_apart(&mut ui, 3, 0, 460..=540);
+}
+
 /// Opens the ring patch with motion reduced and only `rings` on screen.
 fn reduced_rings(rings: Vec<u32>) -> crate::ui_test::Ui {
     let mut ui = crate::ui_test::Ui::open("../dev/phase-rings.ron");
@@ -723,8 +741,9 @@ fn assert_a_step_per_beat(ui: &mut crate::ui_test::Ui, ring: u32) {
     assert_steps_apart(ui, ring, 0, 460..=540);
 }
 
-/// Plays at 120 BPM, where a beat takes 500 ms, and checks that the hand of
-/// module `ring` moves each time `gap` ms after it last moved, once `from` ms
+/// Plays the patch (at 120 BPM in 4/4 unless a test changes it, where a
+/// beat takes 500 ms), and checks that the hand of module `ring` moves each
+/// time `gap` ms after it last moved, once `from` ms
 /// have passed. It reads every 33 ms of audio for 3 s, each with a second
 /// refresh 16 ms later that brings no reading.
 fn assert_steps_apart(ui: &mut crate::ui_test::Ui, ring: u32, from: u64, gap: std::ops::RangeInclusive<u64>) {
