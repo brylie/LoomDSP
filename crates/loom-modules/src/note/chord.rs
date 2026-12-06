@@ -31,8 +31,8 @@ use loom_core::scale::{Scale, Tuning};
 use loom_core::signal::GateReader;
 use loom_core::{
     Channels, ChordEntry, DataDefault, DataKind, DataSlotSpec, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec,
-    GridLane, GridSpec, LaneKind, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, Pattern,
-    PatternSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
+    GridLane, GridSpec, LaneKind, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PatternSpec,
+    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
 };
 use loom_dsp::voice::{Allocator, MAX_VOICES, Note, NoteId};
 use loom_theory::chord::{self, MAX_NOTES, Pitches, Voicing};
@@ -457,18 +457,6 @@ impl ChordPlayer {
         })
     }
 
-    /// The entry step `step` plays: its own, or the last one at or before it,
-    /// wrapping round the lane's `steps` steps. A chord this build does not
-    /// know is passed over, so it plays as a Continue step. `None` when the
-    /// lane has no entry.
-    fn entry_at(pattern: &Pattern, step: u32, steps: u32) -> Option<ChordEntry> {
-        let steps = (steps as usize).clamp(1, MAX_STEPS);
-        let step = (step as usize).min(steps - 1);
-        (0..steps)
-            .map(|back| (step + steps - back) % steps)
-            .find_map(|at| pattern.chord(0, at).filter(|entry| !entry.is_unknown()))
-    }
-
     /// The pitches of `entry`: none for a Rest or no entry.
     fn resolve(entry: Option<ChordEntry>, voicing: Voicing, tuning: &Tuning, scale: Scale) -> Pitches {
         let Some(chord) = entry.and_then(ChordEntry::chord) else {
@@ -607,7 +595,12 @@ impl Module for ChordPlayer {
                     inversion: at(inversion, Self::INVERSION, i32::from(self.inversion)) as u8,
                     spread: at(spread, Self::SPREAD, i32::from(self.spread)) as u8,
                 };
-                self.entry = Self::resolve(Self::entry_at(pattern, step, steps_now), voicing, &tuning, scale);
+                self.entry = Self::resolve(
+                    pattern.chord_entry_at(0, step as usize, steps_now as usize),
+                    voicing,
+                    &tuning,
+                    scale,
+                );
                 changed = true;
             } else if self.lane.step().is_none() && !self.entry.as_slice().is_empty() {
                 // A reset in Clock mode: the lane waits for its next clock,
@@ -648,7 +641,7 @@ impl Module for ChordPlayer {
             }
         }
         // The light: the lane being empty wins, then waiting for play.
-        self.light = if Self::entry_at(pattern, 0, steps_now).is_none() {
+        self.light = if pattern.chord_entry_at(0, 0, steps_now as usize).is_none() {
             GATE_EMPTY
         } else if io.uses_default(Self::GATE_IN) && !transport.playing() {
             GATE_WAITING

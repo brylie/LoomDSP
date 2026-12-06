@@ -207,6 +207,22 @@ impl Pattern {
         }
     }
 
+    /// The entry step `step` of chord lane `lane` plays: its own, or the
+    /// last one at or before it, wrapping round the lane's `steps` steps. A
+    /// Rest is an entry. A chord this build does not know is passed over, so
+    /// it plays as a Continue step. `None` when the lane has no entry. A step
+    /// past `steps` is the last step. Pure, and searches at most
+    /// [`Self::MAX_STEPS`] steps with no allocation, so the audio thread may
+    /// call it (p2-modules.md, The chord picker).
+    #[inline]
+    pub fn chord_entry_at(&self, lane: usize, step: usize, steps: usize) -> Option<ChordEntry> {
+        let steps = steps.clamp(1, Self::MAX_STEPS);
+        let step = step.min(steps - 1);
+        (0..steps)
+            .map(|back| (step + steps - back) % steps)
+            .find_map(|at| self.chord(lane, at).filter(|entry| !entry.is_unknown()))
+    }
+
     /// The name a chord holds that this build does not know.
     pub fn name(&self, number: u16) -> &str {
         self.names.get(usize::from(number)).map_or("", String::as_str)

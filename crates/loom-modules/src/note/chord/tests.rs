@@ -1,62 +1,8 @@
-//! Unit tests for Chord: the entry a step plays, whole-number parameters,
-//! and the voice count it starts at.
+//! Unit tests for Chord: whole-number parameters and the voice count it
+//! starts at. The entry a step plays is `Pattern::chord_entry_at`'s, tested
+//! in loom-core.
 
 use super::{CHORD, ChordPlayer};
-use loom_core::{Chord, ChordEntry, ChordRoot, ChordShape, Lane, NoteName, Pattern};
-
-/// The chord of root `root` and shape `shape`.
-fn named(root: &str, shape: &str) -> ChordEntry {
-    ChordEntry::Chord(Chord {
-        root: ChordRoot::Name(NoteName::parse(root).unwrap()),
-        shape: ChordShape::parse(shape).unwrap(),
-        inversion: None,
-        octave_spread: None,
-    })
-}
-
-/// A chord lane of these steps.
-fn pattern(steps: &[Option<ChordEntry>]) -> Pattern {
-    Pattern::new(vec![Lane::Chords(steps.to_vec())], vec!["future".to_string()]).0
-}
-
-/// A step plays its own entry, or the last one at or before it, wrapping
-/// round the lane's steps; a chord this build does not know is passed over,
-/// an entry past the lane's steps is not in the lane, and a lane with no
-/// entry plays nothing.
-#[test]
-fn a_step_plays_the_entry_at_or_before_it() {
-    let f = named("F", "major");
-    let g = named("G", "major");
-    let unknown = ChordEntry::Chord(Chord {
-        shape: ChordShape::Unknown(0),
-        ..f.chord().unwrap()
-    });
-    let lane = pattern(&[None, Some(f), Some(unknown), Some(g), None, Some(ChordEntry::Rest)]);
-    assert_eq!(
-        ChordPlayer::entry_at(&lane, 0, 4),
-        Some(g),
-        "step 0 wraps round to step 3"
-    );
-    assert_eq!(ChordPlayer::entry_at(&lane, 1, 4), Some(f));
-    assert_eq!(
-        ChordPlayer::entry_at(&lane, 2, 4),
-        Some(f),
-        "the unknown chord continues F"
-    );
-    assert_eq!(ChordPlayer::entry_at(&lane, 4, 6), Some(g));
-    assert_eq!(
-        ChordPlayer::entry_at(&lane, 0, 6),
-        Some(ChordEntry::Rest),
-        "a Rest is an entry"
-    );
-    assert_eq!(
-        ChordPlayer::entry_at(&lane, 9, 4),
-        Some(g),
-        "a step past the lane is its last"
-    );
-    assert_eq!(ChordPlayer::entry_at(&lane, 0, 1), None, "step 1 alone is empty");
-    assert_eq!(ChordPlayer::entry_at(&pattern(&[]), 0, 64), None);
-}
 
 /// A whole-number parameter is rounded into its range, and NaN reads its
 /// default.
