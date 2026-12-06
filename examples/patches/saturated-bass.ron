@@ -1,0 +1,42 @@
+// A bass an octave below the keys, made thick and warm by the Shaper.
+// Play it from a keyboard: the saw goes through a low filter, then the
+// Shaper on Saturate at +18 dB of drive, then the amplitude envelope.
+//
+// The Shaper comes before the envelope, so each note keeps the same grit
+// from its start to its tail. A little Bias tips the curve to one side,
+// which adds even harmonics, the second above all, for a rounder tone.
+// Match keeps the level the same as you turn Drive, so you hear the change
+// in the sound and not a jump in loudness. Try Soft clip for a gentler
+// edge, or Fold for a hollow, buzzing bass. Tone starts a little toward
+// Dark: turn it further to tame the top, or toward Thin to brighten. Mix
+// below 100% blends the clean bass back in.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Saturated Bass",
+        description: "A saw bass through the Shaper's Saturate curve.",
+        tags: ["bass", "distortion", "shaper"],
+        license: "CC0-1.0",
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "loom.midi.note@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.osc.saw@1", params: {"octave": -1.0}, position: Some((240.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.filter.svf@1", params: {"cutoff": 600.0, "resonance": 0.3}, position: Some((570.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.distort.shaper@1", params: {"curve": 0.0, "drive": 0.5, "bias": 0.15, "tone": -0.2}, position: Some((960.0, 0.0))),
+        // Amplitude envelope and VCA.
+        PatchModule(id: 5, kind: "loom.env.envelope@1", params: {"attack": 0.003, "decay": 0.3, "sustain": 0.7, "release": 0.15}, position: Some((570.0, 360.0))),
+        PatchModule(id: 6, kind: "loom.level.amp@1", params: {"gain": 0.7}, position: Some((1320.0, 240.0))),
+        PatchModule(id: 7, kind: "loom.io.audio-out@1", position: Some((1560.0, 240.0))),
+        // The patch transport: 120 BPM, 4/4, running.
+        PatchModule(id: 8, kind: "loom.clock.transport@1", position: Some((0.0, 300.0))),
+    ],
+    cables: [
+        PatchCable(from: (1, "pitch"), to: (2, "pitch")),
+        PatchCable(from: (2, "out"), to: (3, "in")),
+        PatchCable(from: (3, "lowpass"), to: (4, "in")),
+        PatchCable(from: (1, "gate"), to: (5, "gate")),
+        PatchCable(from: (4, "out"), to: (6, "in")),
+        PatchCable(from: (5, "out"), to: (6, "level")),
+        PatchCable(from: (6, "out"), to: (7, "in")),
+    ],
+)

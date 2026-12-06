@@ -20,13 +20,13 @@ Patch(
                 PatchModule(id: 3, kind: "loom.filter.svf@1", params: {"cutoff": 1000.0, "resonance": 0.6}),
                 // Filter envelope, scaled to +3 octaves (pitch units: 0.1 per octave).
                 PatchModule(id: 4, kind: "loom.env.envelope@1", params: {"decay": 0.4, "sustain": 0.2}),
-                PatchModule(id: 5, kind: "loom.math.mul@1", params: {"gain": 0.3}),
+                PatchModule(id: 5, kind: "loom.level.scale@1", params: {"factor": 0.3}),
                 PatchModule(id: 6, kind: "loom.struct.output@1", label: Some("out")),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (3, "in")),
                 PatchCable(from: (2, "out"), to: (4, "gate")),
-                PatchCable(from: (4, "out"), to: (5, "a")),
+                PatchCable(from: (4, "out"), to: (5, "in")),
                 PatchCable(from: (5, "out"), to: (3, "cutoff")),
                 PatchCable(from: (3, "lowpass"), to: (6, "in")),
             ],

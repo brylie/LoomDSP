@@ -436,6 +436,31 @@ fn tree_shows_tiles_and_controls() {
     assert!(cutoff.bounds().is_some());
 }
 
+/// A drive that reads in dB shows "+9 dB" at its default everywhere the
+/// app shows it: on the knob, in the inspector, and to a screen reader
+/// (shapers.md, Parameters).
+#[test]
+fn the_shaper_s_drive_reads_in_db_everywhere() {
+    let mut app = crate::tests::app();
+    let shaper = app.session.controller.add_module("loom.distort.shaper").unwrap();
+    app.commit();
+    let _ = app.send(Message::Inspector(crate::inspector::Message::SelectModule(shaper.0)));
+    let crate::inspector::Inspector::Module(rows) = app.inspector_model() else {
+        panic!("the Shaper's rows");
+    };
+    let row = rows.params.iter().find(|p| p.label == "Drive").unwrap();
+    assert_eq!(row.value, "+9 dB");
+    let snapshot = app.ui_snapshot();
+    let tile = snapshot.tiles.iter().find(|t| t.id == shaper.0).unwrap();
+    let knob = tile.widgets.iter().position(|w| w.label == "Drive").unwrap();
+    assert_eq!(tile.widgets[knob].text, "+9 dB");
+    let mut ui = crate::ui_test::Ui::with_app(app);
+    let update = tree(&mut ui);
+    let drive = node(&update, widget_node(&mut ui, shaper.0, knob));
+    assert_eq!(drive.description(), Some("+9 dB"));
+    assert_eq!(drive.numeric_value(), Some(0.25));
+}
+
 /// Every node in the tree has a different node ID, and every child a node
 /// names is in the tree.
 #[test]

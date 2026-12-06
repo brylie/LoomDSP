@@ -124,8 +124,8 @@ pub type LineValue = fn(&[f32], f32) -> f32;
 /// parameter of the module, which the registry checks.
 #[derive(Debug, Clone, Copy)]
 pub enum LineForm {
-    /// Walking: an arrow from 0 to A, then B from A's head, then the offset
-    /// parameter from B's head, to the output (Add, Subtract).
+    /// Walking: an arrow from 0 to A, then B from A's head, to the output
+    /// (Add, Subtract).
     Walk {
         /// The first input.
         a: &'static str,
@@ -133,8 +133,6 @@ pub enum LineForm {
         b: &'static str,
         /// True when B is taken away, so its arrow points back.
         negate_b: bool,
-        /// The offset parameter, if the module adds one: an orange handle.
-        offset: Option<&'static str>,
         /// The output.
         output: &'static str,
     },

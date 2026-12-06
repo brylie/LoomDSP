@@ -316,7 +316,7 @@ pub struct Generate {
 pub const SPECTRUM_EVERY: usize = 3;
 
 /// Builds about `n` modules in voices of four after a note and an output:
-/// phase, saw, filter, gain. Only the first voice is audible. For
+/// phase, saw, filter, Amplifier. Only the first voice is audible. For
 /// performance tests. With `moving`, an LFO moves every filter's cutoff,
 /// and a Spectrum listens to every [`SPECTRUM_EVERY`]th voice's filter,
 /// whose output sounds with no note.
@@ -331,16 +331,16 @@ pub fn generate(controller: &mut Controller, Generate { modules: n, moving }: Ge
         let phase = c.add_module("loom.phase.generator")?;
         let saw = c.add_module("loom.osc.saw")?;
         let svf = c.add_module("loom.filter.svf")?;
-        let mul = c.add_module("loom.math.mul")?;
+        let amp = c.add_module("loom.level.amp")?;
         c.connect_named(note, "pitch", phase, "pitch")?;
         c.connect_named(phase, "phase", saw, "phase")?;
         c.connect_named(saw, "out", svf, "in")?;
-        c.connect_named(svf, "lowpass", mul, "a")?;
+        c.connect_named(svf, "lowpass", amp, "in")?;
         filters.push(svf);
-        c.connect_named(note, "gate", mul, "b")?;
-        c.set_param_named(mul, "gain", if voice == 0 { 0.2 } else { 0.0 })?;
+        c.connect_named(note, "gate", amp, "level")?;
+        c.set_param_named(amp, "gain", if voice == 0 { 0.2 } else { 0.0 })?;
         if voice == 0 {
-            c.connect_named(mul, "out", out, "in")?;
+            c.connect_named(amp, "out", out, "in")?;
         }
         made += 4;
         voice += 1;

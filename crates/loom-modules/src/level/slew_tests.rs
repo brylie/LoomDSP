@@ -57,3 +57,23 @@ fn starts_at_its_input() {
     let out = slew(1.0, 1.0, &[0.7; 4]);
     assert_eq!(out, [0.7; 4]);
 }
+
+/// Slew moves at one speed on any signal, so a jump of 0.5 arrives in half
+/// the time a jump of 1.0 takes, and its summary says the speed is the
+/// same, not the time (audit A-14).
+#[test]
+fn a_larger_jump_takes_longer_at_the_same_speed() {
+    let arrival = |jump: f32| {
+        let mut input = vec![0.0];
+        input.extend(vec![jump; 600]);
+        slew(0.01, 0.01, &input).iter().position(|&v| v == jump).unwrap()
+    };
+    let (half, whole) = (arrival(0.5), arrival(1.0));
+    assert!(half.abs_diff(240) <= 1 && whole.abs_diff(480) <= 1, "{half} {whole}");
+    assert!(
+        SLEW.description.contains("a larger jump takes longer"),
+        "{}",
+        SLEW.description
+    );
+    assert!(!SLEW.description.contains("same time"), "{}", SLEW.description);
+}

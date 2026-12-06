@@ -1,6 +1,6 @@
 //! Parameter descriptions: range, mapping, options, and text.
 
-use super::format::{decibel_text, list_text, number_text, parse_decibels};
+use super::format::{decibel_text, list_text, number_text, parse_decibels, whole_decibel_text};
 use super::lint::is_blank;
 use loom_dsp::decibels::{db_to_gain, gain_to_db};
 
@@ -123,6 +123,11 @@ pub struct ParamOptions {
     /// Words for a value with a centre at 0, such as Tone's "Dark", "Flat",
     /// and "Thin", or `None`. Set with [`ParamSpec::centred`].
     pub centred: Option<&'static Centred>,
+    /// The gain in dB that the parameter's top stands for, when a value
+    /// from 0 to 1 reads as a gain in whole dB, such as the Shaper's Drive,
+    /// "+9 dB" at 0.25 of +36 dB, or `None`. Set with
+    /// [`ParamSpec::reads_in_db`].
+    pub db_span: Option<f32>,
     /// True for a module's TR-08 `scale` setting: 0 Patch follows the patch's
     /// active scale, 1 Own uses the module's own. While it is Patch, the
     /// compiler runs the module after the Scale and Tuning module (the
@@ -222,6 +227,7 @@ impl ParamOptions {
         key_step: None,
         percent: false,
         centred: None,
+        db_span: None,
         transient: false,
     };
 }
@@ -340,14 +346,22 @@ impl ParamSpec {
     /// A typed value as [`ParamSpec::parse_value_text`] reads it, but not
     /// rounded, and not clamped: for a caller that says what it moved.
     pub fn read_value_text(&self, text: &str) -> Result<f32, NotANumber> {
-        if matches!(self.options.mapping, ParamMapping::Decibels { .. }) {
-            return parse_decibels(text).ok_or(NotANumber);
-        }
+        // The same order as `value_text`, so each kind reads what it writes.
         let bad = NotANumber;
-        let text = text.trim().replace(',', ".").to_lowercase();
+        let lower = text.trim().replace(',', ".").to_lowercase();
         if let Some(centred) = self.options.centred {
-            return self.read_centred(centred, &text).ok_or(bad);
+            return self.read_centred(centred, &lower).ok_or(bad);
         }
+        if let Some(span) = self.options.db_span {
+            let number = lower.replace('−', "-");
+            let number = number.strip_suffix("db").unwrap_or(&number).trim_end();
+            let db = number.parse::<f32>().map_err(|_| bad)?;
+            return if db.is_finite() { Ok(db / span) } else { Err(bad) };
+        }
+        if matches!(self.options.mapping, ParamMapping::Decibels { .. }) {
+            return parse_decibels(text).ok_or(bad);
+        }
+        let text = lower;
         let unit = self.unit.to_lowercase();
         let number = match text.strip_suffix(unit.as_str()) {
             Some(rest) if !unit.is_empty() => rest.trim_end(),
@@ -420,6 +434,8 @@ impl ParamSpec {
     pub fn value_text(&self, value: f32) -> String {
         if let Some(centred) = self.options.centred {
             self.centred_text(centred, value)
+        } else if let Some(span) = self.options.db_span {
+            whole_decibel_text(span * value)
         } else if self.options.percent {
             let share = f64::from(value - self.min) / f64::from(self.max - self.min) * 100.0;
             // Adding zero turns -0.0 into 0.0, so it never reads "-0%".
@@ -441,7 +457,7 @@ impl ParamSpec {
         let mut text = if self.options.choices.is_empty() {
             let lowest = if matches!(self.options.mapping, ParamMapping::Decibels { .. }) {
                 "−∞".to_string()
-            } else if self.options.centred.is_some() {
+            } else if self.options.centred.is_some() || self.options.db_span.is_some() {
                 self.value_text(self.min)
             } else {
                 number_text(self.min)
@@ -482,6 +498,14 @@ impl ParamSpec {
     /// parameter whose range does not run from below 0 to above it.
     pub const fn centred(mut self, words: &'static Centred) -> Self {
         self.options.centred = Some(words);
+        self
+    }
+
+    /// Reads a value from 0 to 1 as a gain in whole dB, `span` dB at 1:
+    /// "0 dB", "+9 dB", "+36 dB". A typed number is in dB too. The value
+    /// itself stays 0 to 1, as a role's `drive` is.
+    pub const fn reads_in_db(mut self, span: f32) -> Self {
+        self.options.db_span = Some(span);
         self
     }
 
@@ -707,10 +731,27 @@ impl ParamSpec {
 
     /// Checks the choice names: only on a whole-number parameter, one per
     /// value, and none empty. Checks centred words too: only on a range from
-    /// below 0 to above it, with no names, and no word empty. The registry
-    /// runs this check.
+    /// below 0 to above it, with no names, and no word empty. Checks a value
+    /// that reads in dB ([`ParamSpec::reads_in_db`]): only on a range from 0
+    /// to 1, with a span that is finite and above 0, and with no centred
+    /// words, percent, or decibel mapping beside it. The registry runs this
+    /// check.
     pub fn check_choices(&self) -> Result<(), String> {
         let problem = |text: &str| Err(format!("parameter `{}`: {text}", self.name));
+        if let Some(span) = self.options.db_span {
+            if self.min != 0.0 || self.max != 1.0 {
+                return problem("a value that reads in dB needs a range from 0 to 1");
+            }
+            if !(span.is_finite() && span > 0.0) {
+                return problem("a value that reads in dB needs a span that is finite and above 0");
+            }
+            if self.options.centred.is_some()
+                || self.options.percent
+                || matches!(self.options.mapping, ParamMapping::Decibels { .. })
+            {
+                return problem("a value that reads in dB has no centred words, percent, or decibel mapping");
+            }
+        }
         if let Some(centred) = self.options.centred {
             if !(self.min < 0.0 && self.max > 0.0) {
                 return problem("centred words need a range from below 0 to above it");

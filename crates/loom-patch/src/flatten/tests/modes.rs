@@ -74,9 +74,9 @@ fn a_stack_runs_copies_summed_at_one_over_root_n() {
 #[test]
 fn control_outputs_of_a_stack_are_averaged_and_stay_mono() {
     let text = voice_with("mode: Stack, copies: 4, stereo_spread: true,").replace(
-        r#"PatchCable(from: (5, "lowpass"), to: (6, "a")),
+        r#"PatchCable(from: (5, "lowpass"), to: (6, "in")),
                 PatchCable(from: (6, "out"), to: (4, "in")),"#,
-        r#"PatchCable(from: (5, "lowpass"), to: (6, "a")),
+        r#"PatchCable(from: (5, "lowpass"), to: (6, "in")),
                 PatchCable(from: (2, "phase"), to: (4, "in")),"#,
     );
     let (flat, ids) = flatten(&text);
@@ -155,9 +155,9 @@ fn a_mapping_inside_a_stack_loads_as_one_mapping_with_followers() {
         r#"mode: Stack, copies: 2, midi: [PatchMidiMapping(target: (6, "gain"), channel: 0, controller: 9)],"#,
     );
     let (flat, ids) = flatten(&text);
-    let mul = (ModuleId(id(&ids, &[7, 6])), "gain".to_string());
+    let amp = (ModuleId(id(&ids, &[7, 6])), "gain".to_string());
     assert_eq!(
-        flat.followers[&mul],
+        flat.followers[&amp],
         vec![(ModuleId(id(&ids, &[7, COPY_STEP + 1, 6])), "gain".to_string())]
     );
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
@@ -165,8 +165,8 @@ fn a_mapping_inside_a_stack_loads_as_one_mapping_with_followers() {
     Patch::from_ron(&text).unwrap().load_into(controller).unwrap();
     // The inside mapping and the outer one on the exposed cutoff.
     assert_eq!(controller.graph().midi_mappings().count(), 2);
-    let index = controller.graph().node(mul.0).unwrap().parameter_index("gain").unwrap();
-    assert_eq!(controller.graph().midi_followers(mul.0, index).len(), 1);
+    let index = controller.graph().node(amp.0).unwrap().parameter_index("gain").unwrap();
+    assert_eq!(controller.graph().midi_followers(amp.0, index).len(), 1);
 }
 
 /// Spread is hidden modulation from one constant: copy k's parameter gets

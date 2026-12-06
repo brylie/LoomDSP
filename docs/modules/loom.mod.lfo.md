@@ -55,7 +55,7 @@ In free mode it runs at Rate, in waves per second. In synced mode it follows a p
 
 ## Example patch
 
-Applies slow sine modulation to filter cutoff.
+Applies slow sine modulation to filter cutoff. A Scale sets the depth first: the cutoff input adds pitch, 0.1 per octave, so a factor of 0.05 sweeps half an octave each way.
 
 ```ron
 Patch(
@@ -66,9 +66,11 @@ Patch(
         PatchModule(id: 2, kind: "loom.osc.saw@1"),
         PatchModule(id: 3, kind: "loom.filter.svf@1", params: {"cutoff": 1200, "resonance": 0.3}),
         PatchModule(id: 4, kind: "loom.io.audio-out@1"),
+        PatchModule(id: 5, kind: "loom.level.scale@1", params: {"factor": 0.05}),
     ],
     cables: [
-        PatchCable(from: (1, "out"), to: (3, "cutoff")),
+        PatchCable(from: (1, "out"), to: (5, "in")),
+        PatchCable(from: (5, "out"), to: (3, "cutoff")),
         PatchCable(from: (2, "out"), to: (3, "in")),
         PatchCable(from: (3, "lowpass"), to: (4, "in")),
     ],

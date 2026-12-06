@@ -29,6 +29,7 @@ use loom_dsp::resample::Resampler;
 use loom_dsp::reverb::{
     Absorber, Diffuser, EarlyReflections, Fdn, LINES, PrimeTable, Settings as NetworkSettings, Taps, geometric,
 };
+use loom_dsp::sample_read::{Events, Markers, SampleRead, Source};
 use loom_dsp::shaper::match_table::{self, DRIVE_MODES};
 use loom_dsp::shaper::{Curve, Order, Waveshaper};
 use loom_dsp::slew::Slew;
@@ -546,5 +547,47 @@ fn dynamics_and_loudness_never_allocate() {
         }
         dynamics.reset();
         level_match.reset();
+    });
+}
+
+/// The sample reader: every event, both sources, a held wrap, a clone, and a
+/// reset, on audio made before the check.
+#[test]
+fn the_sample_reader_never_allocates() {
+    let audio: Vec<f32> = (0..4_000).map(|i| (i as f32 * 0.01).sin()).collect();
+    let mut read = SampleRead::new(RATE);
+    assert_no_alloc(|| {
+        for i in 0..FRAMES {
+            let end = 3_000.0 - 4.0 * (i % 200) as f64;
+            let markers = Markers {
+                start: 500.0,
+                end,
+                crossfade: 100.0,
+            };
+            let source = if i % 300 < 150 {
+                Source::Own { speed: 1.5 }
+            } else {
+                Source::Cable(i as f64 * 0.003)
+            };
+            let events = Events {
+                new_audio: i % 400 == 7,
+                trigger: i % 97 == 0,
+                jump: i % 131 == 0,
+            };
+            read.tick(&audio, source, events, &markers);
+        }
+        let copy = read.clone();
+        read.reset();
+        read = copy;
+        read.tick(
+            &audio,
+            Source::Own { speed: 1.0 },
+            Events::default(),
+            &Markers {
+                start: 500.0,
+                end: 3_000.0,
+                crossfade: 100.0,
+            },
+        );
     });
 }

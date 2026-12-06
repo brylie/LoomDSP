@@ -16,8 +16,8 @@ use crate::clock::{RATE_NAMES, rate_index, rate_seconds};
 use crate::mix::stereo_port;
 use loom_core::safety::DC_CUTOFF_HZ;
 use loom_core::{
-    Centred, Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole,
-    Panel, ParamOptions, ParamSpec, PortIo, ProcessContext, Widget,
+    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
+    ParamOptions, ParamSpec, PortIo, ProcessContext, Widget,
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::delay::{Allpass, DelayLine};
@@ -106,13 +106,6 @@ const MOST_DIFFUSION: f32 = 0.7;
 const SEEDS: [u32; 2] = [0x0DE1_A7ED, 0x0DE1_A7EE];
 /// The right side's sines start a quarter period later.
 const STARTS: [f64; 2] = [0.0, 0.25];
-
-/// Words for Tone: "Dark 40%", "Flat", "Thin 40%".
-const TONE_WORDS: Centred = Centred {
-    below: "Dark",
-    centre: "Flat",
-    above: "Thin",
-};
 
 /// A percent parameter from 0 to 100, smoothed over `smooth` seconds.
 const fn percent(
@@ -218,7 +211,7 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
-        .centred(&TONE_WORDS)
+        .centred(&super::TONE_WORDS)
         .smooth(0.01),
         percent(
             "wobble",

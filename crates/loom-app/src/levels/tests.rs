@@ -1475,22 +1475,22 @@ fn the_range_note_names_the_span_midi_sweeps() {
             subpatches: {
                 "amp": SubPatch(
                     metadata: Metadata(name: "Amp"),
-                    modules: [PatchModule(id: 1, kind: "loom.math.mul@1")],
-                    exposed: [Exposed(name: "gain", module: 1, param: "gain", range: Some((-1.0, 1.0)))],
+                    modules: [PatchModule(id: 1, kind: "loom.level.scale@1")],
+                    exposed: [Exposed(name: "gain", module: 1, param: "factor", range: Some((-1.0, 1.0)))],
                 ),
             },
             modules: [PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("amp"))],
         )"#,
     );
     use loom_core::ModuleNames;
-    let (mul, node) = app
+    let (inner, node) = app
         .session
         .controller
         .graph()
         .nodes()
-        .find(|(_, n)| n.descriptor.id == "loom.math.mul")
+        .find(|(_, n)| n.descriptor.id == "loom.level.scale")
         .unwrap();
-    let gain = node.parameter_index("gain").unwrap();
+    let gain = node.parameter_index("factor").unwrap();
     let spec = node.descriptor.params[gain];
     let control = loom_core::MidiControl {
         channel: 0,
@@ -1498,9 +1498,9 @@ fn the_range_note_names_the_span_midi_sweeps() {
     };
     app.session
         .controller
-        .set_range(mul, gain, loom_core::ParamRange::new(-0.1, 0.1))
+        .set_range(inner, gain, loom_core::ParamRange::new(-0.1, 0.1))
         .unwrap();
-    app.session.controller.map_midi(control, mul, gain).unwrap();
+    app.session.controller.map_midi(control, inner, gain).unwrap();
     app.commit();
     let fine = spec.in_range(loom_core::ParamRange::new(-0.1, 0.1));
     let note = format!(
@@ -1508,7 +1508,7 @@ fn the_range_note_names_the_span_midi_sweeps() {
         crate::param::format(&fine, -0.1),
         crate::param::format(&fine, 0.1)
     );
-    let inner = inspector_text(&mut app, mul.0);
+    let inner = inspector_text(&mut app, inner.0);
     assert!(inner.contains(&note), "{note} in {inner}");
 }
 

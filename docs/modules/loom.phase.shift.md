@@ -61,7 +61,7 @@ Patch(
         PatchModule(id: 3, kind: "loom.osc.sine@1"),
         PatchModule(id: 4, kind: "loom.osc.sine@1"),
         PatchModule(id: 5, kind: "loom.mix.mixer@1"),
-        PatchModule(id: 6, kind: "loom.math.mul@1", params: {"gain": 0.3}),
+        PatchModule(id: 6, kind: "loom.level.amp@1", params: {"gain": 0.3}),
         PatchModule(id: 7, kind: "loom.io.audio-out@1"),
     ],
     cables: [
@@ -70,7 +70,7 @@ Patch(
         PatchCable(from: (2, "phase"), to: (4, "phase")),
         PatchCable(from: (3, "out"), to: (5, "in1")),
         PatchCable(from: (4, "out"), to: (5, "in2")),
-        PatchCable(from: (5, "out"), to: (6, "a")),
+        PatchCable(from: (5, "out"), to: (6, "in")),
         PatchCable(from: (6, "out"), to: (7, "in")),
     ],
 )

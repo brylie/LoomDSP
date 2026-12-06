@@ -42,7 +42,7 @@ Use Subtract to take one signal away from another: find how far apart two pitche
 
 ## Example patch
 
-Subtracts an envelope from a steady value to create an inverted modulation contour.
+Subtracts an envelope from a steady value to create an inverted modulation contour. A Scale sets its depth on the filter's cutoff: a factor of 0.3 gives up to three octaves (0.1 per octave).
 
 ```ron
 Patch(
@@ -55,11 +55,13 @@ Patch(
         PatchModule(id: 4, kind: "loom.osc.saw@1"),
         PatchModule(id: 5, kind: "loom.filter.svf@1"),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),
+        PatchModule(id: 7, kind: "loom.level.scale@1", params: {"factor": 0.3}),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (3, "a")),
         PatchCable(from: (2, "out"), to: (3, "b")),
-        PatchCable(from: (3, "out"), to: (5, "cutoff")),
+        PatchCable(from: (3, "out"), to: (7, "in")),
+        PatchCable(from: (7, "out"), to: (5, "cutoff")),
         PatchCable(from: (4, "out"), to: (5, "in")),
         PatchCable(from: (5, "lowpass"), to: (6, "in")),
     ],
