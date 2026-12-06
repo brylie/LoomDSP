@@ -138,6 +138,10 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         // 2 s holds the first note's swell, 0.6 s, and the start of the
         // second, a beat (1.5 s at 40 BPM) later, over the cloud.
         Some("cloud-wash") => (96_000, &[]),
+        // 1.2 s holds the first pluck, on the second beat (0.5 s at 120
+        // BPM), its echoes from the spring about 80 ms apart, and the next
+        // pluck a beat later.
+        Some("spring-twang") => (57_600, &[]),
         _ => (DEFAULT_FRAMES, &[NOTE]),
     }
 }
