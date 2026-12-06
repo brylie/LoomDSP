@@ -1768,6 +1768,7 @@ impl CanvasInput {
         let before = self.focus.control();
         let handle_before = self.focus.face_handle().map(|face| face.handle);
         let cell_before = self.focus.grid_cell();
+        let current_before = self.grid_last;
         let typed = model.report_typed.then(|| self.focus.typed().cloned()).flatten();
         model.grid_tick(self, moment.now, &mut out);
         model.on_event(self, event, moment.pointer, moment.bounds, moment.now, &mut out);
@@ -1784,6 +1785,23 @@ impl CanvasInput {
         let after = self.focus.control();
         let handle_after = self.focus.face_handle().map(|face| face.handle);
         let cell_after = self.focus.grid_cell();
+        // The keys on a cell make it the grid's current cell, however they
+        // got there: a key, or a screen reader's Focus.
+        if let (Some((module, widget)), Some(cell)) = (after, cell_after)
+            && (after != before || cell_after.map(|c| (c.lane, c.step)) != cell_before.map(|c| (c.lane, c.step)))
+        {
+            self.grid_last = Some((module, widget, cell.lane, cell.step));
+        }
+        if self.grid_last != current_before
+            && let Some((module, widget, lane, step)) = self.grid_last
+        {
+            out.emit(CanvasEvent::GridCurrent {
+                module,
+                widget,
+                lane,
+                step,
+            });
+        }
         let cell = cell_after.map(|cell| FocusedCell {
             lane: cell.lane,
             step: cell.step,

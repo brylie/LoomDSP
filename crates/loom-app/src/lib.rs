@@ -48,6 +48,7 @@ mod files;
 #[cfg(test)]
 mod gallery_tests;
 mod gestures;
+mod grid_current;
 mod grid_edits;
 mod help;
 mod history;

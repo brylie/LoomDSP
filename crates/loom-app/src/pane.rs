@@ -324,9 +324,10 @@ impl App {
             // reader, as on the canvas.
             CanvasEvent::CellFocused(_) => self.view_event(View::Pane, event),
             // The pane shows the tile's grids at the canvas's scroll.
-            CanvasEvent::GridScrolled { .. } | CanvasEvent::GridLetGo | CanvasEvent::AppListPicked { .. } => {
-                self.view_event(View::Pane, event)
-            }
+            CanvasEvent::GridScrolled { .. }
+            | CanvasEvent::GridLetGo
+            | CanvasEvent::AppListPicked { .. }
+            | CanvasEvent::GridCurrent { .. } => self.view_event(View::Pane, event),
             CanvasEvent::Edit(event) => self.edit_event(event),
             // The pane's camera moved, as its zoom follows the canvas's. The
             // pointer may be over another cell now, so an expose drag works

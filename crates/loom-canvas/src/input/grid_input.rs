@@ -219,6 +219,9 @@ impl CanvasModel<'_> {
         let Some(&current) = data.lanes.get(lane).and_then(|cells| cells.get(step)) else {
             return;
         };
+        // A press on a drawn cell makes it the grid's current cell, a chord
+        // too, so Enter goes inside there.
+        state.grid_last = Some((module, widget, lane, step));
         // Chords are set by the module: a press, a drag, and a double-click
         // do nothing.
         if form == LaneForm::Chords {

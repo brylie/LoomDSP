@@ -156,6 +156,9 @@ fn a_reader_scroll_takes_the_cell_along() {
     ui.a11y_action(&bar(), Action::ScrollRight);
     let _ = ui.redraw();
     assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&lane(2).with(16u64)));
+    // The grid's current cell went along with it.
+    let current = ui.app().session.grid_cell(1, ROWS).expect("a current cell");
+    assert_eq!((current.lane, current.step), (2, 16));
 }
 
 /// A cell's menu closes when a scroll takes its cell out of view, and
