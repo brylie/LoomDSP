@@ -90,5 +90,5 @@ Patch(
 ## See also
 
 - [Step Select](loom.logic.step-select.md)
-- [Clock Divide](loom.logic.divide.md), which fires on the first trigger after a reset, then on every Nth
+- [Clock Divide](loom.logic.divide.md), which at Offset 0 fires on the first trigger after a reset, then on every Nth
 - [Phase and cycles](../learn/phase-and-cycles.md)

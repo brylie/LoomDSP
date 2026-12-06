@@ -22,16 +22,16 @@ pub use step_select::STEP_SELECT;
 /// Counting starts again at each reset. Like every module a clock moves one
 /// step at a time, it fires on the first trigger after the start or a reset,
 /// then on every Nth: triggers 1, N + 1, 2N + 1 (clock.md, Clock Divide).
-/// `offset` makes each firing that many triggers later. Offset N-1 fires on
-/// the Nth trigger, so it counts whole groups; lowering N keeps that
-/// meaning. So an offset of N or more counts as N-1.
+/// `offset` makes each firing that many triggers later. Offset N minus 1
+/// fires on the Nth trigger, so it counts whole groups; lowering N keeps
+/// that meaning. So an offset of N or more counts as N minus 1.
 pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
     id: "loom.logic.divide",
     version: 1,
     name: "Clock Divide",
     category: "Logic",
     family: loom_core::Family::TimeAndRhythm,
-    description: "Fires on the first trigger after the start or a reset, then every N, so a fast clock makes slower rhythms. Offset makes each firing later: with N 4 and Offset 3 it fires on the 4th, 8th, and 12th trigger, once per whole group.",
+    description: "With Offset 0 it fires on the first trigger after the start or a reset, then every N. Offset makes each firing later: with N 4 and Offset 3 it fires on the 4th, 8th, and 12th trigger.",
     inputs: &[
         PortSpec {
             name: "trigger",
@@ -46,7 +46,7 @@ pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
             name: "reset",
             label: "Reset",
             signal: SignalType::Gate,
-            description: "Starts the count again: the next trigger fires.",
+            description: "Starts the count again, so the next trigger is the first.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::Downmix,
@@ -76,7 +76,7 @@ pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "offset",
             label: "Offset",
-            description: "Makes each firing this many triggers later. N-1 fires on the Nth trigger, once per whole group.",
+            description: "Makes each firing this many triggers later. Offset N minus 1 fires on the Nth trigger, once per whole group. A larger offset counts as N minus 1.",
             min: 0.0,
             max: 63.0,
             default: 0.0,

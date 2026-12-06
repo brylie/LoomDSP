@@ -56,7 +56,7 @@ pub static SELECTOR: ModuleDescriptor = ModuleDescriptor {
             name: "select",
             label: "Select",
             signal: SignalType::Modulation,
-            description: "In Select mode, picks the input. Which one, as a phase: 0 picks the first, and each 1 / N further picks the next, for N inputs in use.",
+            description: "In Select mode, picks the input. 0 is the first. With N inputs, 1 / N is the second, and so on.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Span(0.0, 1.0),
             channels: Channels::Downmix,

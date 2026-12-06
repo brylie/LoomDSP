@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-Runs a phase at multiply / divide times its speed, locked to the input. Divide counts the input's wraps from the first cycle or the last reset, or with no cable, bars from bar 1.
+Runs a phase at multiply / divide times its speed, locked to the input. With no cable it follows the bar.
 
 | | |
 |---|---|
@@ -15,7 +15,7 @@ Runs a phase at multiply / divide times its speed, locked to the input. Divide c
 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
-| **Phase** (`phase`) | phase | bar phase | The phase to scale. With no cable, it follows the bar, and Divide counts bars from bar 1. |
+| **Phase** (`phase`) | phase | bar phase | The phase to scale. With no cable it follows the bar, and Divide counts bars. |
 | **Reset** (`reset`) | gate | 0 | A rising edge starts counting the input's wraps again from zero. |
 
 ## Outputs
@@ -43,7 +43,7 @@ Runs a phase at multiply / divide times its speed, locked to the input. Divide c
 
 ## When to use it
 
-Use Phase Scale to make a phase that runs faster or slower than another but stays locked to it. Multiply runs it faster, for example to play notes that are octaves above. Divide runs it slower, for example to get a phase that wraps once every four bars.
+Use Phase Scale to make a phase that runs faster or slower than another but stays locked to it. Multiply runs it faster, for example to play notes that are octaves above. Divide runs it slower, for example to get a phase that wraps once every four bars. Divide counts the input's wraps from the first cycle or the last reset. With no cable it follows the bar and counts bars.
 
 It follows the bar phase with no cable. Reset starts counting wraps again.
 

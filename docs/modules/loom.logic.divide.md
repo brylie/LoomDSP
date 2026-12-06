@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-Fires on the first trigger after the start or a reset, then every N, so a fast clock makes slower rhythms. Offset makes each firing later: with N 4 and Offset 3 it fires on the 4th, 8th, and 12th trigger, once per whole group.
+With Offset 0 it fires on the first trigger after the start or a reset, then every N. Offset makes each firing later: with N 4 and Offset 3 it fires on the 4th, 8th, and 12th trigger.
 
 | | |
 |---|---|
@@ -16,7 +16,7 @@ Fires on the first trigger after the start or a reset, then every N, so a fast c
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
 | **Trigger** (`trigger`) | gate | 0 | The triggers to count. |
-| **Reset** (`reset`) | gate | 0 | Starts the count again: the next trigger fires. |
+| **Reset** (`reset`) | gate | 0 | Starts the count again, so the next trigger is the first. |
 
 ## Outputs
 
@@ -29,7 +29,7 @@ Fires on the first trigger after the start or a reset, then every N, so a fast c
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Division** (`n`) | 1 to 64, whole numbers | 2 | Fires on every Nth trigger. |
-| **Offset** (`offset`) | 0 to 63, whole numbers | 0 | Makes each firing this many triggers later. N-1 fires on the Nth trigger, once per whole group. |
+| **Offset** (`offset`) | 0 to 63, whole numbers | 0 | Makes each firing this many triggers later. Offset N minus 1 fires on the Nth trigger, once per whole group. A larger offset counts as N minus 1. |
 
 ## Panel
 
@@ -43,9 +43,9 @@ Fires on the first trigger after the start or a reset, then every N, so a fast c
 
 ## When to use it
 
-Use Clock Divide to make slower rhythms from a fast clock. It fires on the first trigger after the start or a reset, then on every Nth, so a division of 4 turns quarter notes into whole notes, each on the downbeat.
+Use Clock Divide to make slower rhythms from a fast clock. With Offset 0 it fires on the first trigger after the start or a reset, then on every Nth, so a division of 4 turns quarter notes into whole notes, each on the downbeat.
 
-Offset makes each firing later by that many triggers. With Offset N - 1 it fires on the Nth trigger, once each whole group: "loop twice, then move on" is N 2 and Offset 1. Reset starts the count again, for example on bar 1, and a trigger on the same frame fires.
+Offset makes each firing later by that many triggers. With Offset N minus 1 it fires on the Nth trigger, once each whole group: "loop twice, then move on" is N 2 and Offset 1. Reset starts the count again, for example on bar 1, and a trigger on the same frame is the first.
 
 ## Example patch
 

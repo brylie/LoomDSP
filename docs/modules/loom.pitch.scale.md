@@ -16,7 +16,7 @@ Holds the patch's tuning and up to eight scales, and switches the active scale o
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
 | **Next** (`next`) | gate | 0 | In Step mode, each rising edge moves to the next scale, and after the last back to the first. The first after the start or a reset stays on scale 1. |
-| **Select** (`select`) | modulation | 0 | In Select mode, picks the scale. Which one, as a phase: 0 picks the first, and each 1 / N further picks the next, for N scales. |
+| **Select** (`select`) | modulation | 0 | In Select mode, picks the scale. 0 is the first. With N scales, 1 / N is the second, and so on. |
 | **Reset** (`reset`) | gate | 0 | In Step mode, a rising edge goes back to the first scale, and the next Next stays there, even on the same sample. |
 
 ## Outputs
@@ -25,7 +25,7 @@ Holds the patch's tuning and up to eight scales, and switches the active scale o
 |---|---|---|---|
 | **Root** (`root`) | pitch | bipolar | The pitch of the active scale's root in the octave from middle C up. |
 | **Changed** (`changed`) | gate | unipolar | Gives a one-sample pulse when the active scale changes. |
-| **Scale** (`scale`) | modulation | unipolar | The active scale, as a phase: 0 for the first, and each 1 / N further for the next, for N scales. A Selector with N inputs picks the one of the same number. |
+| **Scale** (`scale`) | modulation | unipolar | The active scale, as a phase. 0 is the first. With N scales, 1 / N is the second, and so on. A Selector with N inputs picks the one of the same number. |
 
 ## Parameters
 

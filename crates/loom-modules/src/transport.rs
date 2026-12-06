@@ -109,7 +109,7 @@ const TRANSPORT_LAYOUT: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "tempo",
             label: "Tempo",
-            description: "Quarter notes per minute, in any time signature.",
+            description: "Quarter notes per minute, in any time signature. In 6/8 a beat is an eighth note, so Beat runs twice as fast as Tempo.",
             min: 20.0,
             max: 300.0,
             default: 120.0,
@@ -143,7 +143,7 @@ const TRANSPORT_LAYOUT: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "run",
             label: "Run",
-            description: "On runs the transport, off stops it and holds the position.",
+            description: "On runs the transport and Off stops it, holding the position.",
             min: 0.0,
             max: 1.0,
             default: 1.0,
