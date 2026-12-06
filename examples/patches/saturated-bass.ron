@@ -25,7 +25,7 @@ Patch(
         PatchModule(id: 4, kind: "loom.distort.shaper@1", params: {"curve": 0.0, "drive": 0.5, "bias": 0.15, "tone": -0.2}, position: Some((960.0, 0.0))),
         // Amplitude envelope and VCA.
         PatchModule(id: 5, kind: "loom.env.envelope@1", params: {"attack": 0.003, "decay": 0.3, "sustain": 0.7, "release": 0.15}, position: Some((570.0, 360.0))),
-        PatchModule(id: 6, kind: "loom.math.mul@1", params: {"gain": 0.7}, position: Some((1320.0, 240.0))),
+        PatchModule(id: 6, kind: "loom.level.amp@1", params: {"gain": 0.7}, position: Some((1320.0, 240.0))),
         PatchModule(id: 7, kind: "loom.io.audio-out@1", position: Some((1560.0, 240.0))),
         // The patch transport: 120 BPM, 4/4, running.
         PatchModule(id: 8, kind: "loom.clock.transport@1", position: Some((0.0, 300.0))),
@@ -35,8 +35,8 @@ Patch(
         PatchCable(from: (2, "out"), to: (3, "in")),
         PatchCable(from: (3, "lowpass"), to: (4, "in")),
         PatchCable(from: (1, "gate"), to: (5, "gate")),
-        PatchCable(from: (4, "out"), to: (6, "a")),
-        PatchCable(from: (5, "out"), to: (6, "b")),
+        PatchCable(from: (4, "out"), to: (6, "in")),
+        PatchCable(from: (5, "out"), to: (6, "level")),
         PatchCable(from: (6, "out"), to: (7, "in")),
     ],
 )
