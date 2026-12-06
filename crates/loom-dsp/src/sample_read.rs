@@ -281,32 +281,17 @@ fn real(audio: &[f32], place: f64) -> f32 {
     catmull_rom(at(audio, k - 1), at(audio, k), at(audio, k + 1), at(audio, k + 2), t)
 }
 
-/// The cubic at `place` with the neighbours wrapped within the loop by its
-/// rounded length, so a hard wrap reads one cycle (rule 8).
+/// The cubic at `place` with the neighbours wrapped within the loop's whole
+/// samples, those at or after `start` and below its top, so a hard wrap reads
+/// one cycle and nothing outside the loop (rule 8). With whole markers, a
+/// neighbour moves by the loop's length.
 #[inline]
 fn looped(audio: &[f32], place: f64, markers: &Markers) -> f32 {
-    let start = markers.start;
-    let length = markers.length();
-    let top = start + length;
-    let whole = (length.round() as i64).max(1);
-    let wrap = |mut i: i64| {
-        // At most two passes: the neighbours lie within two samples.
-        for _ in 0..3 {
-            if (i as f64) >= top {
-                i -= whole;
-            } else {
-                break;
-            }
-        }
-        for _ in 0..3 {
-            if (i as f64) < start {
-                i += whole;
-            } else {
-                break;
-            }
-        }
-        i
-    };
+    let first = markers.start.ceil();
+    let top = (markers.start + markers.length()).ceil();
+    let count = ((top - first) as i64).max(1);
+    let first = first as i64;
+    let wrap = |i: i64| first + (i - first).rem_euclid(count);
     let floor = place.floor();
     let t = (place - floor) as f32;
     let k = floor as i64;
@@ -498,10 +483,11 @@ impl SampleRead {
                 self.live.phase = phase;
             }
             self.last_cable = phase;
-        } else {
-            let step = (speed / self.live.markers.length()).min(MAX_STEP);
-            self.live.step = step;
-            old.step = step;
+        } else if fresh {
+            // The fresh read never sounded: a read pushed now goes on at this
+            // sample's speed. Otherwise `old` keeps the step it had, as a read
+            // fading out goes on at its own place and step (rule 12).
+            old.step = (speed / self.live.markers.length()).min(MAX_STEP);
         }
 
         if events.new_audio {

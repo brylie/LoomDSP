@@ -55,6 +55,19 @@ fn steps_and_peak(audio: &[f32]) -> (f64, f64) {
     (d, a)
 }
 
+/// Rule 21's `D` and `A`: the largest step and the largest absolute sample
+/// within `fade` samples of `start` and of `end`, each window on its own, so
+/// no step is taken between samples that are not neighbours.
+fn seam_steps_and_peak(audio: &[f32], m: &Markers, fade: f64) -> (f64, f64) {
+    let window = |edge: f64| {
+        let low = (edge - fade).floor().max(0.0) as usize;
+        let high = ((edge + fade).ceil() as usize + 1).min(audio.len());
+        steps_and_peak(&audio[low..high])
+    };
+    let (before, after) = (window(m.start), window(m.end));
+    (before.0.max(after.0), before.1.max(after.1))
+}
+
 /// Rule 21's bound for still markers: `√2·D + (π/F)·A + 1e-6`.
 fn seam_bound(d: f64, a: f64, fade: f64) -> f64 {
     2f64.sqrt() * d + PI / fade * a + 1e-6
@@ -308,6 +321,42 @@ fn the_neighbours_wrap_only_without_a_fade() {
     assert!((f64::from(y) - expected).abs() < 1e-6, "{y} against {expected}");
 }
 
+/// Rule 8: on markers off whole samples, as a glide leaves them, a hard wrap
+/// reads only the whole samples inside the loop. Here those are 3, 4, and 5,
+/// and only sample 6, past the top, is loud.
+#[test]
+fn a_hard_wrap_reads_only_the_loop_on_markers_off_whole_samples() {
+    let mut audio = vec![0.0; 12];
+    audio[6] = 1.0;
+    let m = markers(2.25, 5.75, 0.0);
+    let out = play(&mut SampleRead::new(RATE), &audio, 20, m);
+    assert!(out.iter().all(|&y| y == 0.0), "{out:?}");
+}
+
+/// Rule 12: a read pushed by a trigger or a jump goes on at the step it had,
+/// not at a speed that changes on the same sample.
+#[test]
+fn a_fading_read_keeps_its_own_step() {
+    let audio = tone(RATE);
+    let m = markers(CUT_START, CUT_END, CUT_FADE);
+    for (trigger, jump) in [(true, false), (false, true)] {
+        let mut read = SampleRead::new(RATE);
+        play(&mut read, &audio, 1000, m);
+        let events = Events {
+            trigger,
+            jump,
+            ..Events::default()
+        };
+        read.tick(&audio, Source::Own { speed: 0.0 }, events, &m);
+        let fading = read.fading.iter().flatten().next().expect("a fading read");
+        assert!(
+            (fading.read.step - 1.0 / m.length()).abs() < 1e-15,
+            "trigger {trigger}: step {}",
+            fading.read.step
+        );
+    }
+}
+
 /// At half speed through the seam, every step is within rule 21's bound.
 #[test]
 fn half_speed_crosses_the_seam_smoothly() {
@@ -330,7 +379,7 @@ fn half_speed_crosses_the_seam_smoothly() {
 
 /// Runs three loops of the cut at pitch 0 and checks rule 21's bound.
 fn assert_seam(audio: &[f32], m: Markers, fade: f64) {
-    let (d, a) = steps_and_peak(audio);
+    let (d, a) = seam_steps_and_peak(audio, &m, fade);
     let length = m.length() as usize;
     let out = play(&mut SampleRead::new(RATE), audio, 3 * length, m);
     for k in 1..out.len() {
