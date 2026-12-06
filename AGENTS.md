@@ -97,6 +97,7 @@ Each is also in the linked doc. A change that breaks one often still builds.
 - An algorithm useful outside a patch goes in `loom-dsp`, with tests against its theory and cited sources. Phase-driven wave shapers follow the band-limiting rules in [Two layers for band-limited shapes](docs/design/dsp-algorithms.md#two-layers-for-band-limited-shapes).
 - Inside a call, read the transport's position with `TransportInfo::position_at(i)` ([clock](docs/design/clock.md#position)).
 - Never write a colour, or `.size(N)`, inline in `loom-app`, `loom-canvas`, or `loom-ui`: use a style token. The literal test checks ([the literal rule](docs/design/visual-system.md#the-literal-rule)). Every button has a role ([button roles](docs/design/visual-system.md#button-roles)).
+- The engine crates never depend on the UI crates ([Crates](docs/dev/architecture.md#crates)).
 - Do not rebuild canvas GPU data every frame, and do not add shaders that run over the whole window for each shape ([Working on the canvas and app](CONTRIBUTING.md#working-on-the-canvas-and-app)).
 - In the app, there are no nested updates: post a message for the next turn with `App::post`. A new field goes on `PatchSession` or on `App`, by how long it lives ([How the app handles a message](docs/dev/architecture.md#how-the-app-handles-a-message)).
 - Test the app through the headless `Ui` harness (`ui_test.rs`) and `App::ui_snapshot()`. Set up state with `ui.app_mut()`, never by setting the app's copy of focus ([Tests](docs/dev/architecture.md#tests)).
