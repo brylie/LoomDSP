@@ -307,15 +307,48 @@ fn copy_and_reset() {
     assert_eq!(a.heap_bytes(), lines + cascades);
 }
 
-/// A value past the range of an `f32` inside the cascade clears it, and it
-/// plays on from silence.
+/// A value past the range of an `f32` inside the cascade clears it when its
+/// place is read again, and it plays on from silence.
 #[test]
 fn a_cascade_that_overflows_clears() {
     let mut cascade = Cascade::new(0.6, 1, 4);
     assert!(cascade.tick(f32::MAX).is_finite());
-    assert_eq!(cascade.tick(-f32::MAX), 0.0);
+    cascade.tick(-f32::MAX);
+    assert!(
+        cascade.memory.iter().any(|v| !v.is_finite()),
+        "a stored value overflowed"
+    );
+    // With a stretch of 1 the next frame reads it.
+    assert_eq!(cascade.tick(0.0), 0.0);
     assert!(cascade.memory.iter().all(|&v| v == 0.0));
     assert_eq!(cascade.tick(0.0), 0.0);
     // Four stages with nothing stored each give a times their input.
     assert!((cascade.tick(1.0) - 0.6f32.powi(4)).abs() < 1e-6);
+}
+
+/// The four cascades run together give, bit for bit, what each gives on its
+/// own, where the high cascade is shorter than the low one (48 kHz), as long
+/// (96 kHz), and longer (192 kHz).
+#[test]
+fn cascades_together_play_as_each_alone() {
+    for rate in [48_000.0, 96_000.0, 192_000.0] {
+        let mut together = Spring::new(rate, [[100; 2]; 2], [[1, 2], [3, 4]]).loops;
+        let mut alone = together.clone();
+        let mut rng = Rng::new(9);
+        for _ in 0..2000 {
+            let inputs: [[f32; 2]; 2] = core::array::from_fn(|_| core::array::from_fn(|_| 2.0 * rng.draw() - 1.0));
+            let got = cascades_together(&mut together, inputs);
+            for side in 0..2 {
+                for which in [LOW, HIGH] {
+                    let expected = alone[side][which].cascade.tick(inputs[side][which]);
+                    assert_eq!(
+                        got[side][which].to_bits(),
+                        expected.to_bits(),
+                        "{rate} Hz, {side} {which}"
+                    );
+                }
+            }
+        }
+        assert_eq!(together, alone, "{rate} Hz");
+    }
 }

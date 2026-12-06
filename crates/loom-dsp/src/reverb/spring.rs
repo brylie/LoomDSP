@@ -92,7 +92,9 @@ pub struct Cascade {
     coefficient: f32,
     /// The stretch k.
     stretch: usize,
-    /// Each stage's last k values of `v = x - a v[n-k]`, stage after stage.
+    /// The last k values of `v = x - a v[n-k]` of every stage, place after
+    /// place: one row of every stage's value for each of the k places, so a
+    /// frame works through one row in order.
     memory: Box<[f32]>,
     /// Where in each stage's k values the next frame reads and writes.
     place: usize,
@@ -161,30 +163,110 @@ impl Cascade {
 
     /// One sample through every stage. Each runs `v = x - a v[n-k]` and gives
     /// `a v + v[n-k]`. A value too small to matter is written as 0. If the
-    /// output is not finite, which only a value near the range of an `f32`
-    /// could cause, every stage is cleared and 0 comes out, so nothing bad
-    /// stays in the memory.
+    /// output is not finite, every stage is cleared and 0 comes out. Only a
+    /// value near the range of an `f32` can overflow, and a stored value that
+    /// did makes the output not finite when its place is read again, k
+    /// frames later at most, so nothing bad stays in the memory.
     #[inline]
     pub fn tick(&mut self, input: f32) -> f32 {
-        let a = self.coefficient;
-        let place = self.place;
-        let mut x = input;
-        for stage in self.memory.chunks_exact_mut(self.stretch) {
-            let old = stage[place];
-            let mut v = x - a * old;
-            if v.abs() < FLUSH {
-                v = 0.0;
-            }
-            stage[place] = v;
-            x = a * v + old;
-        }
-        self.place = if place + 1 == self.stretch { 0 } else { place + 1 };
+        let (a, rest) = (self.coefficient, self.rest());
+        let x = self.row().iter_mut().fold(input, |x, cell| stage(a, rest, cell, x));
+        self.finish(x)
+    }
+
+    /// `1 - a²`, the weight [`stage`] gives a stage's old value.
+    #[inline]
+    fn rest(&self) -> f32 {
+        1.0 - self.coefficient * self.coefficient
+    }
+
+    /// Every stage's value at this frame's place, in stage order.
+    #[inline]
+    fn row(&mut self) -> &mut [f32] {
+        let stages = self.memory.len() / self.stretch;
+        &mut self.memory[self.place * stages..(self.place + 1) * stages]
+    }
+
+    /// Ends a frame whose last stage gave `x`: moves to the next place, and
+    /// clears every stage and gives 0 if `x` is not finite.
+    #[inline]
+    fn finish(&mut self, x: f32) -> f32 {
+        self.place = if self.place + 1 == self.stretch {
+            0
+        } else {
+            self.place + 1
+        };
         if !x.is_finite() {
             self.reset();
             return 0.0;
         }
         x
     }
+}
+
+/// One stretched all-pass of coefficient `a` on `x`, whose value from k
+/// frames ago is in `cell`: stores `v = x - a v[n-k]` and gives
+/// `a v + v[n-k]`, written as `a x + (1 - a²) v[n-k]` with `rest = 1 - a²`.
+/// That is the same sum, but the chain from stage to stage then waits on
+/// one multiply and one add, since the second product needs no `x`. The
+/// stored value is flushed and the one passed on is not, so the flush stays
+/// out of that chain too.
+#[inline(always)]
+fn stage(a: f32, rest: f32, cell: &mut f32, x: f32) -> f32 {
+    let old = *cell;
+    let v = x - a * old;
+    *cell = if v.abs() < FLUSH { 0.0 } else { v };
+    a * x + rest * old
+}
+
+/// Two cascades' rows of one length, with coefficient `a`, side by side, so
+/// their two chains of stages run together.
+#[inline(always)]
+fn pair(a: f32, rest: f32, rows: [&mut [f32]; 2], x: [f32; 2]) -> [f32; 2] {
+    let [left, right] = rows;
+    left.iter_mut().zip(right).fold(x, |[l, r], (cell_l, cell_r)| {
+        [stage(a, rest, cell_l, l), stage(a, rest, cell_r, r)]
+    })
+}
+
+/// Both sides' low and high cascades for one frame, so four independent
+/// chains of stages run together while both loops have stages, then two.
+/// The result is the same as each cascade's own [`Cascade::tick`].
+#[inline]
+fn cascades_together(loops: &mut [[Loop; 2]; 2], inputs: [[f32; 2]; 2]) -> [[f32; 2]; 2] {
+    let [[low_l, high_l], [low_r, high_r]] = loops;
+    let (a_low, a_high) = (low_l.cascade.coefficient, high_l.cascade.coefficient);
+    let (rest_low, rest_high) = (low_l.cascade.rest(), high_l.cascade.rest());
+    let rows = [
+        low_l.cascade.row(),
+        low_r.cascade.row(),
+        high_l.cascade.row(),
+        high_r.cascade.row(),
+    ];
+    let common = rows.iter().map(|row| row.len()).min().unwrap_or(0);
+    let [
+        (head_ll, tail_ll),
+        (head_lr, tail_lr),
+        (head_hl, tail_hl),
+        (head_hr, tail_hr),
+    ] = rows.map(|row| row.split_at_mut(common));
+    let mut low = [inputs[0][LOW], inputs[1][LOW]];
+    let mut high = [inputs[0][HIGH], inputs[1][HIGH]];
+    let heads = head_ll.iter_mut().zip(head_lr).zip(head_hl.iter_mut().zip(head_hr));
+    for ((ll, lr), (hl, hr)) in heads {
+        low = [stage(a_low, rest_low, ll, low[0]), stage(a_low, rest_low, lr, low[1])];
+        high = [
+            stage(a_high, rest_high, hl, high[0]),
+            stage(a_high, rest_high, hr, high[1]),
+        ];
+    }
+    // One pair has stages left, the other none.
+    low = pair(a_low, rest_low, [tail_ll, tail_lr], low);
+    high = pair(a_high, rest_high, [tail_hl, tail_hr], high);
+    [
+        [low_l.cascade.finish(low[0]), high_l.cascade.finish(high[0])],
+        [low_r.cascade.finish(low[1]), high_r.cascade.finish(high[1])],
+    ]
 }
 
 /// One feedback loop, in Parker's Figure 2 order: the input minus the
@@ -266,13 +348,29 @@ impl Loop {
     /// loop's gain at 0 Hz is `1 / (1 + gain)`.
     #[inline]
     pub fn tick(&mut self, input: f32, round_trip: f64, gain: f32, damping: Coefficients) -> f32 {
+        let fed = self.feed(input, round_trip, gain, damping);
+        let passed = self.cascade.tick(fed);
+        self.store(passed)
+    }
+
+    /// The first part of [`Loop::tick`]: `input` minus the feedback, what
+    /// the cascade takes.
+    #[inline]
+    fn feed(&mut self, input: f32, round_trip: f64, gain: f32, damping: Coefficients) -> f32 {
         let read = self.line.read(round_trip);
         let damped = self.damping.tick(read, damping).low;
         let mut feedback = gain * damped;
         if feedback.abs() < FLUSH {
             feedback = 0.0;
         }
-        let mut write = soft_limit(self.cascade.tick(input - feedback));
+        input - feedback
+    }
+
+    /// The last part of [`Loop::tick`]: the cascade's output, soft-limited,
+    /// written and returned.
+    #[inline]
+    fn store(&mut self, passed: f32) -> f32 {
+        let mut write = soft_limit(passed);
         if write.abs() < FLUSH {
             write = 0.0;
         }
@@ -398,19 +496,22 @@ impl Spring {
     /// output holds at most 2, so `|wet| ≤ 16 × 2 × (1.75 + 0.1) = 59.2`.
     #[inline]
     pub fn tick(&mut self, input: [f32; 2], settings: &SpringSettings) -> [f32; 2] {
-        let mut wet = [0.0; 2];
-        for (side, out) in wet.iter_mut().enumerate() {
+        let fed: [[f32; 2]; 2] = core::array::from_fn(|side| {
             let x = INPUT_GAIN * input[side];
-            let mut outputs = [0.0; 2];
-            for (which, output) in outputs.iter_mut().enumerate() {
+            core::array::from_fn(|which| {
                 let moved = settings.depth * self.drifts[side][which].tick();
-                *output = self.loops[side][which].tick(
+                self.loops[side][which].feed(
                     x,
                     settings.round_trips[side][which] + moved,
                     settings.gains[side][which],
                     settings.damping,
-                );
-            }
+                )
+            })
+        });
+        let passed = cascades_together(&mut self.loops, fed);
+        let mut wet = [0.0; 2];
+        for (side, out) in wet.iter_mut().enumerate() {
+            let outputs: [f32; 2] = core::array::from_fn(|which| self.loops[side][which].store(passed[side][which]));
             let low = self.low_pass[side]
                 .iter_mut()
                 .zip(self.low_pass_coefficients)
