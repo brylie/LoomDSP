@@ -74,8 +74,9 @@ fn driven(k: usize) -> Vec<f32> {
 }
 
 /// Every output of `descriptor` over [`FRAMES`] frames. Every input but
-/// `normal_in` carries a cable with [`driven`], so a fallback on any other
-/// input cannot hide this one. `normal_in` holds its default `value`, on a
+/// `normal_in` and the own phase inputs carries a cable with [`driven`], so
+/// a fallback on any other input cannot hide this one. An own phase input
+/// has no cable, so the inputs that steer the own phase count too. `normal_in` holds its default `value`, on a
 /// cable when `cabled`. With `moved`, every parameter that does not shape
 /// the graph sits at 70% of its travel instead of its default, so an input
 /// whose depth or amount defaults to 0 still changes the output.
@@ -96,10 +97,19 @@ fn render(descriptor: &ModuleDescriptor, normal_in: usize, value: f32, cabled: b
         }
     }
     module.reset();
+    // An own phase input keeps no cable, so the module runs its own phase
+    // and the inputs that only steer it (pitch, a trigger) are tested too.
+    let own_phase = |k: usize| k != normal_in && descriptor.inputs[k].default == PortDefault::OwnPhase;
     let inputs: Vec<Vec<f32>> = (0..descriptor.inputs.len())
-        .map(|k| if k == normal_in { vec![value; FRAMES] } else { driven(k) })
+        .map(|k| match k {
+            _ if k == normal_in => vec![value; FRAMES],
+            _ if own_phase(k) => vec![0.0; FRAMES],
+            _ => driven(k),
+        })
         .collect();
-    let connected: Vec<bool> = (0..descriptor.inputs.len()).map(|k| k != normal_in || cabled).collect();
+    let connected: Vec<bool> = (0..descriptor.inputs.len())
+        .map(|k| if k == normal_in { cabled } else { !own_phase(k) })
+        .collect();
     let inputs: Vec<&[f32]> = inputs.iter().map(Vec::as_slice).collect();
     let mut outputs: Vec<Vec<f32>> = descriptor.outputs.iter().map(|_| vec![0.0; FRAMES]).collect();
     {

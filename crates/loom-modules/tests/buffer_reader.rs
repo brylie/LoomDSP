@@ -378,7 +378,7 @@ fn new_audio_snaps_to_the_modulated_markers() {
     let c = &mut parts.controller;
     let one = c.add_module("loom.math.constant").unwrap();
     c.set_param_named(one, "value", 1.0).unwrap();
-    c.add_assignment_named(one, "out", reader, "start", 0.5).unwrap();
+    c.add_assignment_named(one, "out", reader, "start", 0.5013).unwrap();
     let zero = c.add_module("loom.math.constant").unwrap();
     c.connect_named(zero, "out", reader, "phase").unwrap();
     c.commit().unwrap();
@@ -393,9 +393,16 @@ fn new_audio_snaps_to_the_modulated_markers() {
     let reversed: Vec<f32> = samples(SAMPLE_RATE).into_iter().rev().collect();
     load(&mut parts, reversed.clone());
     let out = render(&mut parts, 4 * N5);
+    // At 0.5013 the moved start is sample 24,062, where the tone is not
+    // where it is at sample 0: at 24,000 it repeats, and the two starts
+    // would sound the same.
+    let (moved, knob) = (reversed[24_062], reversed[0]);
+    assert!((moved - knob).abs() > 0.01, "the starts differ: {moved} against {knob}");
     let held = out[N5 + 16];
-    assert!(held.abs() > 0.01, "the read is at the moved start: {held}");
-    assert_ne!(held, reversed[0], "the read is not at the knob's start");
+    assert!(
+        (held - moved).abs() <= TOLERANCE,
+        "the read is at the moved start: {held} against {moved}"
+    );
     for (k, &y) in out.iter().enumerate().skip(N5 + 16) {
         assert_eq!(y, held, "sample {k}: a second fade");
     }

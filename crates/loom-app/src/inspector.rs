@@ -1710,8 +1710,9 @@ impl App {
             .filter(|(_, spec)| spec.saved)
             .filter_map(|(index, spec)| {
                 let data = node.data(index)?;
-                let (text, loading) = self.session.audio.row(id, index, data, spec.buffer()?, rate);
-                let text = with_left_channel(text, node.descriptor, data);
+                let limits = spec.buffer()?;
+                let (text, loading) = self.session.audio.row(id, index, data, limits, rate);
+                let text = with_left_channel(text, node.descriptor, data, row_plays(loading, data, limits, rate));
                 Some(BufferRow {
                     index,
                     name: spec.name,
@@ -1851,12 +1852,19 @@ impl App {
     }
 }
 
+/// Whether an audio row's audio is playing: it is not loading, and the
+/// engine reads it at `rate`, so the row does not say "silent".
+fn row_plays(loading: bool, data: &SlotData, limits: &loom_core::BufferSpec, rate: f32) -> bool {
+    !loading && matches!(data, SlotData::Buffer(buffer) if buffer.plays_at(limits, rate))
+}
+
 /// An audio row's `text`, with "left channel plays" after a stereo
 /// recording in the Buffer Reader, which plays mono until a stereo recording
-/// widens it (buffer-reader.md, Status and rule 15).
-fn with_left_channel(text: String, descriptor: &ModuleDescriptor, data: &SlotData) -> String {
+/// widens it (buffer-reader.md, Status and rule 15). Only while it `plays`:
+/// a row that is loading names the new file, and a silent one plays nothing.
+fn with_left_channel(text: String, descriptor: &ModuleDescriptor, data: &SlotData, plays: bool) -> String {
     let stereo = matches!(data, SlotData::Buffer(buffer) if buffer.channels() > 1);
-    if descriptor.id == loom_modules::sample::READER.id && stereo {
+    if descriptor.id == loom_modules::sample::READER.id && stereo && plays {
         format!("{text}, left channel plays")
     } else {
         text
