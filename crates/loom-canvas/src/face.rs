@@ -64,8 +64,10 @@ pub enum Archetype {
     NumberLine,
     /// A track ring, an arc, and a hand; two rings when it is true.
     PhaseRing(bool),
-    /// Stems on a logarithmic time axis (module-faces.md, The taps face).
-    Taps,
+    /// Stems on a logarithmic time axis (module-faces.md, The taps face);
+    /// its axis at the plot's middle when it is true, for stems that hang
+    /// below it.
+    Taps(bool),
 }
 
 impl Archetype {
@@ -77,7 +79,7 @@ impl Archetype {
             Self::NumberLine => DARK.faces.min.number_line,
             Self::PhaseRing(false) => [DARK.faces.min.phase_ring_one; 2],
             Self::PhaseRing(true) => [DARK.faces.min.phase_ring_two; 2],
-            Self::Taps => DARK.faces.min.taps,
+            Self::Taps(_) => DARK.faces.min.taps,
         }
     }
 }
@@ -266,7 +268,7 @@ impl FaceLayout {
     /// out under the size that holds them, where its words keep their
     /// values (module-faces.md, The taps face, Readouts).
     pub fn new(rect: Rect, face: &FaceView) -> Self {
-        let taps = face.archetype == Archetype::Taps;
+        let taps = matches!(face.archetype, Archetype::Taps(_));
         let [width, height] = DARK.faces.min.taps_readouts;
         let readout_rows = if taps && (rect.width < width || rect.height < height) {
             0
@@ -291,7 +293,7 @@ impl FaceLayout {
     pub fn reduced(rect: Rect, face: &FaceView) -> Self {
         match face.archetype {
             Archetype::ResponseCurve => Self::curve(rect, 0),
-            Archetype::NumberLine | Archetype::PhaseRing(_) | Archetype::Taps => Self::new(rect, face),
+            Archetype::NumberLine | Archetype::PhaseRing(_) | Archetype::Taps(_) => Self::new(rect, face),
         }
     }
 
@@ -364,7 +366,7 @@ impl FaceLayout {
     pub fn handle_centre(&self, place: HandlePlace) -> Point {
         match self.archetype {
             Archetype::PhaseRing(_) => phase_ring::handle_centre(self, place),
-            Archetype::Taps => taps::handle_centre(self, place),
+            Archetype::Taps(_) => taps::handle_centre(self, place),
             Archetype::ResponseCurve | Archetype::NumberLine => self.at(place.x, place.y),
         }
     }
@@ -579,7 +581,15 @@ pub(crate) fn build(
             return;
         }
         FacePicture::Taps(picture) => {
-            taps::build(layout, picture, &value.handles, bands, full, style, shapes);
+            taps::build(
+                layout,
+                picture,
+                &value.handles,
+                bands,
+                full,
+                style,
+                &mut Picture { shapes, lines, over },
+            );
             return;
         }
         FacePicture::Response => {}

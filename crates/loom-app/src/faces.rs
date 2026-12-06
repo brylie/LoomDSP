@@ -69,7 +69,7 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
             loom_canvas::Archetype::PhaseRing(matches!(form, loom_core::RingForm::Two { .. })),
             0,
         ),
-        FaceDraw::Taps { .. } => (loom_canvas::Archetype::Taps, readout_rows(d, face, width)),
+        FaceDraw::Taps { signed, .. } => (loom_canvas::Archetype::Taps(signed), readout_rows(d, face, width)),
         FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {
             (loom_canvas::Archetype::ResponseCurve, readout_rows(d, face, width))
         }

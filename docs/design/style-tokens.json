@@ -5839,6 +5839,58 @@
             "kind": "size"
           }
         }
+      },
+      "stem_gap": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "Stems closer together than this merge into the falling line: layout, in world units.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "hollow_width": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "A hollow stem's width, the All-Pass's negative echo: wide enough that its empty centre shows.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "hollow_edge": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "A hollow stem's edge.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "fall_width": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The falling line's width, through the tops of merged stems.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "cap": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The falling line's cap: a short upright mark at its end, this tall.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
       }
     },
     "min": {

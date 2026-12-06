@@ -185,6 +185,7 @@ fn the_built_faces_match_their_archetype() {
         ("loom.clock.transport", PhaseRing),
         ("loom.gate.euclid", PhaseRing),
         ("loom.time.delay", Taps),
+        ("loom.time.allpass", Taps),
     ];
     let registry = loom_modules::registry();
     let mut found = Vec::new();

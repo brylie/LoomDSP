@@ -229,6 +229,19 @@ crate::group! {
         /// The least room between a decade tick's label and every other
         /// label on the axis: layout.
         label_room: Size,
+        /// Stems closer together than this merge into the falling line:
+        /// layout, in world units.
+        stem_gap: Size,
+        /// A hollow stem's width, the All-Pass's negative echo: wide
+        /// enough that its empty centre shows.
+        hollow_width: Size,
+        /// A hollow stem's edge.
+        hollow_edge: Stroke,
+        /// The falling line's width, through the tops of merged stems.
+        fall_width: Stroke,
+        /// The falling line's cap: a short upright mark at its end, this
+        /// tall.
+        cap: Size,
     }
 }
 

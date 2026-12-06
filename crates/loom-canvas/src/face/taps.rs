@@ -9,6 +9,7 @@
 //! frame budget (module-faces.md, Drawing).
 
 use super::{FaceLayout, HandlePlace};
+use crate::trace::Segment;
 use loom_style::{DARK, FaceLine, FaceTaps, SignalRole, Style};
 use loom_ui::paint::Shape;
 use loom_ui_core::{Color, Point, Rect, Size};
@@ -55,20 +56,53 @@ pub struct EchoStem {
     pub level: f32,
     /// True for a later repeat, drawn in `text_dim`.
     pub faded: bool,
+    /// True when a handle sits on it: it never merges into the falling
+    /// line.
+    pub holds_handle: bool,
 }
 
-/// The y of the axis: the plot's bottom. The stems stand on it, and its
-/// ticks and their labels hang under it, in [`LABEL_BAND`].
+/// The most stems a face draws; the rest are the falling line, so the
+/// picture costs the same at every feedback (module-faces.md, Close stems
+/// merge): behaviour, not style.
+pub const MAX_STEMS: usize = 64;
+
+/// True for a signed taps face, whose stems can hang below its axis.
+fn signed(layout: &FaceLayout) -> bool {
+    layout.archetype == super::Archetype::Taps(true)
+}
+
+/// The y of the axis: the plot's bottom, or its middle on a signed face,
+/// at every setting, so the picture does not jump when a level changes
+/// sign. The stems stand on it, and its ticks hang under it.
 pub fn axis_y(layout: &FaceLayout) -> f32 {
+    let share = if signed(layout) { 0.5 } else { 1.0 };
+    layout.plot.y + layout.plot.height * share
+}
+
+/// The bottom of the plot, under which the labels hang in [`LABEL_BAND`],
+/// whichever place the axis has.
+fn plot_bottom(layout: &FaceLayout) -> f32 {
     layout.plot.y + layout.plot.height
 }
 
+/// Where a level sits on the plot, from 0 at its bottom to 1 at its top:
+/// its size above the axis at the bottom, or, on a signed face, above or
+/// below the axis at the middle, with 1 at the top and -1 at the bottom.
+fn height(layout: &FaceLayout, level: f32) -> f32 {
+    if signed(layout) {
+        0.5 + 0.5 * level.clamp(-1.0, 1.0)
+    } else {
+        level.abs()
+    }
+}
+
 /// A handle's centre on a taps face: at its place on the axes, kept one
-/// handle radius inside the plot, top and bottom, so it stays clear of the
-/// axis and its ticks and of the plot's top edge. The stems keep their true
-/// heights (module-faces.md, Every handle stays inside the plot).
+/// handle radius inside the plot's part above the axis, so it stays clear
+/// of the axis and its ticks and of the plot's top edge. The stems keep
+/// their true heights (module-faces.md, Every handle stays inside the
+/// plot).
 pub fn handle_centre(layout: &FaceLayout, place: HandlePlace) -> Point {
-    let at = layout.at(place.x, place.y);
+    let at = layout.at(place.x, height(layout, place.y));
     let radius = super::HANDLE_SIZE * 0.5;
     let (top, bottom) = (layout.plot.y + radius, axis_y(layout) - radius);
     Point::new(
@@ -93,9 +127,30 @@ fn upright(x: f32, from: f32, to: f32, width: f32, colour: Color) -> Shape {
     )
 }
 
-/// The still picture, into the control buffer: the bands under all, then
-/// the axis, its decade ticks, the stems, and the shown handles. At the
-/// Reduced step (`full` false) the axis and the first stem only (rule 7).
+/// Which stems are drawn: each holding a handle, and each other whose
+/// neighbours on both sides are at least [`FaceTaps::stem_gap`] away, up
+/// to [`MAX_STEMS`]. The rest merge into the falling line. The gaps are in
+/// world units, so the same stems merge at every zoom.
+pub fn drawn_stems(layout: &FaceLayout, stems: &[EchoStem]) -> Vec<bool> {
+    let xs: Vec<f32> = stems.iter().map(|stem| layout.at(stem.at, 0.0).x).collect();
+    let mut count = 0;
+    (0..stems.len())
+        .map(|i| {
+            let apart = |j: usize| (xs[i] - xs[j]).abs() >= TAPS.stem_gap;
+            let alone = (i == 0 || apart(i - 1)) && (i + 1 == stems.len() || apart(i + 1));
+            let drawn = stems[i].holds_handle || (alone && count < MAX_STEMS);
+            count += usize::from(drawn);
+            drawn
+        })
+        .collect()
+}
+
+/// The still picture, into the control buffer: under the stems, the bands,
+/// the axis, and its decade ticks; the stems that stay apart, a negative
+/// one hollow and below the axis; each run of merged stems as a dashed
+/// falling line through their sizes, above the axis, and a cap at the last
+/// echo; and over all, the shown handles. At the Reduced step (`full`
+/// false) the axis and the first stem only (rule 7).
 pub(crate) fn build(
     layout: &FaceLayout,
     picture: &EchoPicture,
@@ -103,10 +158,11 @@ pub(crate) fn build(
     bands: &[[f32; 2]],
     full: bool,
     style: &Style,
-    shapes: &mut Vec<Shape>,
+    out: &mut super::Picture<'_>,
 ) {
     let plot = layout.plot;
     let axis = axis_y(layout);
+    let shapes = &mut *out.shapes;
     if full {
         super::band_shapes(layout, bands, style, shapes);
     }
@@ -130,17 +186,40 @@ pub(crate) fn build(
             style.surfaces.text_dim,
         ));
     }
-    let audio = style.signal(SignalRole::Audio);
-    let count = if full { picture.stems.len() } else { 1 };
-    for stem in picture.stems.iter().take(count) {
-        let top = layout.at(stem.at, stem.level.abs());
-        let colour = if stem.faded { style.surfaces.text_dim } else { audio };
-        shapes.push(upright(top.x, axis, top.y, TAPS.stem_width, colour));
+    let colour = |stem: &EchoStem| {
+        if stem.faded {
+            style.surfaces.text_dim
+        } else {
+            style.signal(SignalRole::Audio)
+        }
+    };
+    let drawn = if full {
+        drawn_stems(layout, &picture.stems)
+    } else {
+        (0..picture.stems.len()).map(|i| i == 0).collect()
+    };
+    for (stem, _) in picture.stems.iter().zip(&drawn).filter(|(_, drawn)| **drawn) {
+        let top = layout.at(stem.at, height(layout, stem.level));
+        if stem.level < 0.0 && signed(layout) {
+            let width = TAPS.hollow_width;
+            shapes.push(Shape::new(
+                Rect::new(Point::new(top.x - width * 0.5, axis), Size::new(width, top.y - axis)),
+                0.0,
+                Color::TRANSPARENT,
+                colour(stem),
+                TAPS.hollow_edge,
+            ));
+        } else {
+            shapes.push(upright(top.x, axis, top.y, TAPS.stem_width, colour(stem)));
+        }
+    }
+    if full {
+        falling_line(layout, picture, &drawn, style, out);
     }
     for place in handles.iter().filter(|place| full && place.shown) {
         let centre = handle_centre(layout, *place);
         let side = super::HANDLE_SIZE;
-        shapes.push(Shape::new(
+        out.over.push(Shape::new(
             Rect::new(
                 Point::new(centre.x - side * 0.5, centre.y - side * 0.5),
                 Size::new(side, side),
@@ -149,6 +228,49 @@ pub(crate) fn build(
             style.roles.value,
             style.canvas.controls.handle_edge,
             style.canvas.controls.handle_edge_width,
+        ));
+    }
+}
+
+/// Each run of merged stems as one dashed line through their tops at
+/// their sizes, |level|, so it never crosses the axis, in the colour of the
+/// run's first stem; and an upright cap at the last merged echo. On the log
+/// axis the line is a curve, since each top is at its true place.
+fn falling_line(
+    layout: &FaceLayout,
+    picture: &EchoPicture,
+    drawn: &[bool],
+    style: &Style,
+    out: &mut super::Picture<'_>,
+) {
+    let top = |stem: &EchoStem| layout.at(stem.at, height(layout, stem.level.abs()));
+    let pattern = &style.faces.curve.lines.dash;
+    let (width, min_px) = (TAPS.fall_width, style.canvas.trace.min_px);
+    let mut last = None;
+    let merged: Vec<usize> = (0..picture.stems.len()).filter(|&i| !drawn[i]).collect();
+    for run in merged.chunk_by(|a, b| b - a == 1) {
+        let stems = run.iter().map(|&i| &picture.stems[i]);
+        let colour = if picture.stems[run[0]].faded {
+            style.surfaces.text_dim
+        } else {
+            style.signal(SignalRole::Audio)
+        };
+        let points: Vec<Point> = stems.map(top).collect();
+        let pieces: Vec<(Point, Point, bool)> = points.windows(2).map(|pair| (pair[0], pair[1], true)).collect();
+        out.lines.extend(
+            super::cut(&pieces, pattern, width)
+                .into_iter()
+                .map(|(from, to)| Segment::with_width(from, to, colour, layout.area, width, min_px)),
+        );
+        last = points.last().map(|&at| (at, colour));
+    }
+    if let Some((at, colour)) = last {
+        out.over.push(upright(
+            at.x,
+            at.y - TAPS.cap * 0.5,
+            at.y + TAPS.cap * 0.5,
+            width,
+            colour,
         ));
     }
 }
@@ -171,7 +293,7 @@ pub enum Side {
 /// ticks).
 pub fn labels<'a>(layout: &FaceLayout, picture: &'a EchoPicture) -> Vec<(&'a str, Point, Side)> {
     let size = crate::tile_text::LABEL_SIZE;
-    let y = axis_y(layout) + LINE.tick + size * super::LINE_HEIGHT * 0.5;
+    let y = plot_bottom(layout) + LINE.tick + size * super::LINE_HEIGHT * 0.5;
     let (left, right) = (layout.plot.x, layout.plot.x + layout.plot.width);
     let width = |text: &str| crate::scene::text_width(text, size);
     let mut kept: Vec<[f32; 2]> = vec![

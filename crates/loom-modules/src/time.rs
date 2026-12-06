@@ -139,7 +139,15 @@ pub static ALLPASS: ModuleDescriptor = ModuleDescriptor {
         .smooth(0.005),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Allpass::new(config))),
-    panel: Panel::new(6, 3, &[Widget::knob(0, 0, "time"), Widget::knob(3, 0, "gain")]),
+    panel: Panel::new(
+        9,
+        8,
+        &[
+            Widget::face(0, 0, 9, 5, &taps::PASS_FACE),
+            Widget::knob(1, 5, "time"),
+            Widget::knob(5, 5, "gain"),
+        ],
+    ),
     displays: &[time_now(0.2)],
     data: &[],
     roles: &[FillsRole::of(&roles::EFFECT)],

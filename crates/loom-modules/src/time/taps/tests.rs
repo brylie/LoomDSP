@@ -11,17 +11,17 @@ const TEMPO: Tempo = Tempo {
     quarters_per_bar: 4.0,
 };
 
-/// The `time_now` a Delay Line at `rate` publishes after a block with its
-/// knob at `seconds` and nothing on its Time input.
-fn line_time_now(rate: f32, seconds: f32) -> f32 {
-    let ModuleRole::Dsp(create) = DELAY.role else {
+/// The `time_now` a line, `d`, at `rate` publishes after a block with its
+/// Time knob, parameter `time`, at `seconds` and nothing on its Time input.
+fn time_now(d: &loom_core::ModuleDescriptor, time: usize, rate: f32, seconds: f32) -> f32 {
+    let ModuleRole::Dsp(create) = d.role else {
         unreachable!()
     };
     let mut module = create(&ModuleConfig {
         sample_rate: rate,
         max_block: 64,
     });
-    module.set_param(LINE_TIME, seconds);
+    module.set_param(time, seconds);
     module.reset();
     let silence = [0.0; 64];
     let mut out = [0.0; 64];
@@ -46,7 +46,7 @@ fn line_time_now(rate: f32, seconds: f32) -> f32 {
 fn the_delay_lines_time_is_its_time_now() {
     for (rate, seconds) in [(48_000.0, 0.2), (48_000.0, 0.0001), (48_000.0, 2.0), (8_000.0, 0.0001)] {
         let (time, held) = line_time(&[seconds], TEMPO, f64::from(rate));
-        let now = line_time_now(rate, seconds);
+        let now = time_now(&DELAY, LINE_TIME, rate, seconds);
         assert!(
             (time as f32 - now).abs() < 1e-7,
             "{rate} Hz, {seconds} s: {time} for {now}"
@@ -85,4 +85,118 @@ fn the_delay_line_draws_one_stem_and_says_its_time() {
     };
     assert_eq!(axis, [0.0001, 2.0], "the Time knob's own range");
     assert!(!beats, "a line has no tempo");
+}
+
+/// The All-Pass's face takes its time from the code its `process` runs:
+/// its `TapsTime` equals the `time_now` it publishes, at 48 kHz and at
+/// 8 kHz, where its shortest knob is under its 2-sample floor and held
+/// there (module-faces.md, The stems).
+#[test]
+fn the_all_pass_time_is_its_time_now() {
+    for (rate, seconds) in [(48_000.0, 0.01), (48_000.0, 0.0001), (48_000.0, 0.2), (8_000.0, 0.0001)] {
+        let (time, held) = pass_time(&[seconds, 0.5], TEMPO, f64::from(rate));
+        let now = time_now(&ALLPASS, PASS_TIME, rate, seconds);
+        assert!(
+            (time as f32 - now).abs() < 1e-7,
+            "{rate} Hz, {seconds} s: {time} for {now}"
+        );
+        assert_eq!(held, rate == 8_000.0, "{rate} Hz, {seconds} s");
+    }
+    assert_eq!(pass_time(&[0.0001, 0.5], TEMPO, 8_000.0), (2.0 / 8_000.0, true));
+}
+
+/// The All-Pass's impulse response from its own `process`, at `gain` and
+/// 10 ms at 48 kHz, a whole 480 samples, run in blocks of `block` frames.
+fn pass_response(gain: f32, block: usize, length: usize) -> Vec<f32> {
+    let ModuleRole::Dsp(create) = ALLPASS.role else {
+        unreachable!()
+    };
+    let mut module = create(&ModuleConfig {
+        sample_rate: 48_000.0,
+        max_block: block,
+    });
+    module.set_param(PASS_TIME, 0.01);
+    module.set_param(PASS_GAIN, gain);
+    module.reset();
+    let impulse: Vec<f32> = (0..length).map(|i| if i == 0 { 1.0 } else { 0.0 }).collect();
+    let silence = vec![0.0; block];
+    let mut response = vec![0.0; length];
+    for (input, out) in impulse.chunks(block).zip(response.chunks_mut(block)) {
+        run(
+            module.as_mut(),
+            48_000.0,
+            &[input, &silence[..input.len()]],
+            &[true, false],
+            &mut [out],
+            &[],
+        );
+    }
+    response
+}
+
+/// The All-Pass's stems are its impulse response, rendered by its own
+/// `process` at a time of a whole number of samples, at block sizes 1, 77,
+/// and 512: each stem comes out at its time at its level, signed, and the
+/// stems after the first are every echo above -60 dB, so one function's
+/// count is what is heard (module-faces.md, Counting echoes).
+#[test]
+fn the_all_pass_stems_are_its_impulse_response() {
+    let period = 480;
+    for gain in [-0.95, 0.0, 0.5, 0.95] {
+        let picture = pass_stems(&[0.01, gain], TEMPO, 48_000.0);
+        let length = period * (picture.stems.len() + 2);
+        for block in [1, 77, 512] {
+            let response = pass_response(gain, block, length);
+            for stem in &picture.stems {
+                let at = (f64::from(stem.time) * 48_000.0).round() as usize;
+                assert!(
+                    (response[at] - stem.level).abs() < 1e-5,
+                    "gain {gain}, block {block}: {stem:?} for {}",
+                    response[at]
+                );
+                assert!(!stem.faded, "an all-pass has no later repeats");
+            }
+            let heard = (1..length / period)
+                .filter(|k| response[k * period].abs() > FLOOR)
+                .count();
+            let counted = picture.stems.iter().filter(|stem| stem.time > 0.0).count();
+            assert_eq!(counted, heard, "gain {gain}, block {block}");
+            assert_eq!(counted, pass_echoes(gain).count());
+        }
+        assert_eq!(picture.handles, [[0.01, 1.0 - gain * gain]], "the first echo's height");
+    }
+}
+
+/// The All-Pass's words: its name, its time, its gain with its sign in
+/// words, and its echoes above -60 dB, or "a plain delay" at a gain of 0
+/// (module-faces.md, The taps face, by module).
+#[test]
+fn the_all_pass_says_its_time_gain_and_echoes() {
+    let words = |gain: f32| {
+        pass_words(&PanelRead {
+            displays: &[0.01],
+            params: &[0.01, gain],
+            tempo: 120.0,
+            beats_per_bar: 4.0,
+        })
+    };
+    assert_eq!(words(0.5), "All-Pass. 10.0 ms, gain 0.50, 10 echoes above minus 60 dB.");
+    assert_eq!(
+        words(-0.5),
+        "All-Pass. 10.0 ms, gain minus 0.50, 10 echoes above minus 60 dB."
+    );
+    assert_eq!(words(0.0), "All-Pass. 10.0 ms, gain 0.00, a plain delay.");
+    assert_eq!(
+        words(0.95),
+        "All-Pass. 10.0 ms, gain 0.95, 90 echoes above minus 60 dB."
+    );
+    let FaceDraw::Taps {
+        axis, beats, signed, ..
+    } = PASS_FACE.draws
+    else {
+        unreachable!()
+    };
+    assert_eq!(axis, [0.0001, 0.2], "the Time knob's own range");
+    assert!(!beats, "an all-pass has no tempo");
+    assert!(signed, "its stems hang below the axis");
 }

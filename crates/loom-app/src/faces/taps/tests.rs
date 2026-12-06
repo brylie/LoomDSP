@@ -45,14 +45,46 @@ fn the_delay_lines_face_shows_its_time() {
     assert!((picture.stems[0].at - at).abs() < 1e-6);
     assert_eq!(picture.stems[0].level, 1.0);
     assert!(!picture.stems[0].faded);
+    assert!(picture.stems[0].holds_handle, "the Time handle sits on it");
     assert_eq!(value.handles.len(), 1);
     assert!((value.handles[0].x - at).abs() < 1e-6 && value.handles[0].y == 1.0);
     assert_eq!(value.readouts, [("Time".to_string(), "200 ms".to_string())]);
     assert_eq!(value.line, "Delay Line. 200 ms.");
     let view = crate::faces::view(d, face, 9, 5, &node.params);
-    assert_eq!(view.archetype, loom_canvas::Archetype::Taps);
+    assert_eq!(view.archetype, loom_canvas::Archetype::Taps(false));
     assert_eq!(view.name, "Delay Line taps");
     assert_eq!(view.readout_rows, 1);
+}
+
+/// The All-Pass's face: a signed picture on 0.1 ms to 200 ms, `-gain` at
+/// the axis start, then its echoes, the first holding the Time handle at
+/// its height `1 - gain²`; a readout for Time alone, since Gain has no
+/// handle; and its words (module-faces.md, The taps face, by module).
+#[test]
+fn the_all_pass_face_shows_its_impulse_response() {
+    let (controller, id) = one("loom.time.allpass");
+    let node = controller.graph().node(id).unwrap();
+    let d = node.descriptor;
+    let (_, face) = d.face().expect("the All-Pass has a face");
+    let value = crate::faces::value(d, face, node, 48_000.0, TEMPO, &|_| false);
+    let loom_canvas::FacePicture::Taps(picture) = &value.picture else {
+        panic!("a taps picture")
+    };
+    assert_eq!(picture.ends, ["0.1 ms", "200 ms"]);
+    let decades: Vec<&str> = picture.decades.iter().map(|d| d.label.as_str()).collect();
+    assert_eq!(decades, ["1 ms", "10 ms", "100 ms"]);
+    assert_eq!(picture.stems.len(), 11, "the stem at 0 and 10 echoes");
+    assert_eq!((picture.stems[0].at, picture.stems[0].level), (0.0, -0.5));
+    let holding: Vec<bool> = picture.stems.iter().map(|stem| stem.holds_handle).collect();
+    assert_eq!(holding.iter().filter(|h| **h).count(), 1);
+    assert!(holding[1], "the first echo holds the Time handle");
+    assert!((value.handles[0].x - picture.stems[1].at).abs() < 1e-6);
+    assert_eq!(value.handles[0].y, 0.75);
+    assert_eq!(value.readouts, [("Time".to_string(), "10.0 ms".to_string())]);
+    assert_eq!(value.line, "All-Pass. 10.0 ms, gain 0.50, 10 echoes above minus 60 dB.");
+    let view = crate::faces::view(d, face, 9, 5, &node.params);
+    assert_eq!(view.archetype, loom_canvas::Archetype::Taps(true));
+    assert_eq!(view.name, "All-Pass taps");
 }
 
 /// The Delay Line's band runs from T, its time, to `time_now`, on its time

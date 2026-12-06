@@ -533,7 +533,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         faces[1], 12,
         "the number lines of module-faces.md's table, Phase Wrap and Fold with them"
     );
-    assert_eq!(faces[3], 1, "the Delay Line");
+    assert_eq!(faces[3], 2, "the Delay Line and the All-Pass");
 }
 
 /// Every lookup of the control for a handle's parameter lands on its knob

@@ -46,6 +46,10 @@ pub(crate) fn value(
                 at: log_position(stem.time, axis),
                 level: stem.level,
                 faded: stem.faded,
+                holds_handle: picture
+                    .handles
+                    .iter()
+                    .any(|&[seconds, _]| same_time(seconds, stem.time)),
             })
             .collect(),
     };
@@ -98,6 +102,12 @@ pub(crate) fn value(
         parts,
         picture: FacePicture::Taps(echoes),
     }
+}
+
+/// True when two times are one: a handle's knob value and the stem it sits
+/// on, which went through samples and back, agree to a millionth.
+fn same_time(a: f32, b: f32) -> bool {
+    (a - b).abs() <= 1e-6 * a.abs().max(b.abs())
 }
 
 /// An axis end's label: a fixed string with no trailing zeros, "0.1 ms",

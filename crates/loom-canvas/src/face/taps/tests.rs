@@ -4,12 +4,17 @@
 use super::*;
 use crate::face::{Archetype, FaceView};
 use loom_style::DARK;
+use loom_ui::paint::Shape;
 
-/// A taps face's view, `width` by `height` grid units, with one row of
-/// readouts.
+/// A taps face's view, 9 by 5 grid units, with one row of readouts.
 fn view() -> FaceView {
+    view_of(false)
+}
+
+/// A taps face's view, signed when `signed` is true, as the All-Pass's is.
+fn view_of(signed: bool) -> FaceView {
     FaceView {
-        archetype: Archetype::Taps,
+        archetype: Archetype::Taps(signed),
         width: 9,
         height: 5,
         handles: Vec::new(),
@@ -41,8 +46,28 @@ fn delay_line() -> EchoPicture {
             at,
             level: 1.0,
             faded: false,
+            holds_handle: true,
         }],
     }
+}
+
+/// What `build` puts in each list: the shapes under the lines, the lines,
+/// and the shapes over them.
+fn drawn(
+    layout: &FaceLayout,
+    picture: &EchoPicture,
+    handles: &[HandlePlace],
+    bands: &[[f32; 2]],
+    full: bool,
+) -> (Vec<Shape>, Vec<Segment>, Vec<Shape>) {
+    let (mut shapes, mut lines, mut over) = (Vec::new(), Vec::new(), Vec::new());
+    let mut out = crate::face::Picture {
+        shapes: &mut shapes,
+        lines: &mut lines,
+        over: &mut over,
+    };
+    build(layout, picture, handles, bands, full, &DARK, &mut out);
+    (shapes, lines, over)
 }
 
 /// The plot keeps a row under the axis for its ticks and their labels,
@@ -63,7 +88,7 @@ fn a_taps_face_keeps_a_label_row_and_drops_its_readouts_when_small() {
     assert_eq!(layout.readouts, None, "under 120 by 64 the readouts go");
     let smaller = Rect::new(Point::new(0.0, 0.0), Size::new(120.0, 55.0));
     assert!(!FaceLayout::new(smaller, &view()).fits);
-    assert_eq!(Archetype::Taps.min_size(), DARK.faces.min.taps);
+    assert_eq!(Archetype::Taps(false).min_size(), DARK.faces.min.taps);
 }
 
 /// A handle stays one handle radius inside the plot, top and bottom: at
@@ -140,10 +165,11 @@ fn the_stem_stands_on_the_axis_at_its_level() {
         shown: true,
     };
     let style = &DARK;
-    let mut shapes = Vec::new();
-    build(&layout, &picture, &[place], &[], true, style, &mut shapes);
-    // Axis, four ticks, one stem, one handle.
-    assert_eq!(shapes.len(), 1 + 4 + 1 + 1);
+    let (shapes, lines, over) = drawn(&layout, &picture, &[place], &[], true);
+    // Axis, four ticks, and one stem; the handle over them.
+    assert_eq!(shapes.len(), 1 + 4 + 1);
+    assert_eq!(over.len(), 1, "the handle");
+    assert!(lines.is_empty(), "one stem merges with nothing");
     let audio = loom_ui::paint::packed(style.signal(SignalRole::Audio));
     let stem = shapes.iter().find(|s| s.fill() == audio).expect("the stem");
     let [left, top, width, height] = stem.rect();
@@ -152,10 +178,15 @@ fn the_stem_stands_on_the_axis_at_its_level() {
     assert!((top - layout.plot.y).abs() < 0.01, "level 1 reaches the plot's top");
     assert!((top + height - axis_y(&layout)).abs() < 0.01);
     let white = loom_ui::paint::packed(Color::WHITE);
-    assert!(shapes.iter().all(|s| s.fill() != white && s.border() != white));
-    let mut reduced = Vec::new();
-    build(&layout, &picture, &[place], &[], false, style, &mut reduced);
+    assert!(
+        shapes
+            .iter()
+            .chain(&over)
+            .all(|s| s.fill() != white && s.border() != white)
+    );
+    let (reduced, _, reduced_over) = drawn(&layout, &picture, &[place], &[], false);
     assert_eq!(reduced.len(), 2, "the axis and the first stem");
+    assert!(reduced_over.is_empty());
 }
 
 /// A band is drawn first, under the axis and the stem, from one place on
@@ -168,8 +199,7 @@ fn a_band_lies_under_the_stem_from_its_anchor_to_the_time_used() {
     let layout = FaceLayout::new(delay_line_rect(), &view());
     let style = &DARK;
     let band = [0.4, 0.7];
-    let mut shapes = Vec::new();
-    build(&layout, &picture, &[], &[band], true, style, &mut shapes);
+    let (shapes, _, _) = drawn(&layout, &picture, &[], &[band], true);
     let fill = loom_ui::paint::packed(style.face_band());
     let at = shapes.iter().position(|s| s.fill() == fill).expect("the band");
     assert_eq!(at, 0, "the band is under every other mark");
@@ -183,7 +213,161 @@ fn a_band_lies_under_the_stem_from_its_anchor_to_the_time_used() {
         2,
         "an edge at each end"
     );
-    let mut reduced = Vec::new();
-    build(&layout, &picture, &[], &[band], false, style, &mut reduced);
+    let (reduced, _, _) = drawn(&layout, &picture, &[], &[band], false);
     assert!(reduced.iter().all(|s| s.fill() != fill));
+}
+
+/// The All-Pass's picture at a gain of 0.5 and 10 ms on 0.1 ms to 200 ms:
+/// -0.5 at time 0, at the axis start, then 0.75 at 10 ms, which holds the
+/// handle, and each later echo at half the one before.
+fn all_pass() -> EchoPicture {
+    let axis = [0.0001, 0.2];
+    let mut stems = vec![EchoStem {
+        at: 0.0,
+        level: -0.5,
+        faded: false,
+        holds_handle: false,
+    }];
+    stems.extend((1..=10).map(|k| EchoStem {
+        at: crate::face::log_position(0.01 * k as f32, axis),
+        level: 0.75 * 0.5f32.powi(k - 1),
+        faded: false,
+        holds_handle: k == 1,
+    }));
+    EchoPicture {
+        ends: ["0.1 ms".to_string(), "200 ms".to_string()],
+        decades: Vec::new(),
+        stems,
+    }
+}
+
+/// A signed face puts its axis at the plot's middle, its labels still
+/// under the plot; a negative stem hangs below the axis, hollow, and a
+/// positive one stands above it, solid; its handle stays above the axis
+/// (module-faces.md, The stems).
+#[test]
+fn a_signed_faces_negative_stem_hangs_below_its_axis_hollow() {
+    let layout = FaceLayout::new(delay_line_rect(), &view_of(true));
+    let middle = layout.plot.y + layout.plot.height * 0.5;
+    assert_eq!(axis_y(&layout), middle);
+    let picture = all_pass();
+    let labels = super::labels(&layout, &picture);
+    assert!(
+        labels
+            .iter()
+            .all(|(_, at, _)| at.y > layout.plot.y + layout.plot.height)
+    );
+    let (shapes, _, _) = drawn(&layout, &picture, &[], &[], true);
+    let audio = loom_ui::paint::packed(DARK.signal(SignalRole::Audio));
+    let hollow = shapes.iter().find(|s| s.border() == audio).expect("the negative stem");
+    let [_, top, width, height] = hollow.rect();
+    assert_eq!(hollow.fill(), loom_ui::paint::packed(Color::TRANSPARENT));
+    assert_eq!(width, DARK.faces.taps.hollow_width);
+    assert!((top - middle).abs() < 0.01, "it hangs from the axis");
+    assert!(
+        (height - layout.plot.height * 0.25).abs() < 0.01,
+        "-0.5 reaches halfway down"
+    );
+    let first = shapes.iter().find(|s| s.fill() == audio).expect("the first echo");
+    let [_, top, _, height] = first.rect();
+    assert!(
+        (top + height - middle).abs() < 0.01 && top < middle,
+        "it stands on the axis"
+    );
+    let handle = layout.handle_centre(HandlePlace {
+        x: picture.stems[1].at,
+        y: 0.75,
+        shown: true,
+    });
+    assert!(handle.y + crate::face::HANDLE_SIZE * 0.5 <= middle + 0.01);
+}
+
+/// Stems closer than the gap merge into one dashed falling line through
+/// their sizes, above the axis even where a level is negative, with a cap
+/// at the last echo; a stem that holds a handle is drawn however close; and
+/// no face draws more than 64 stems (module-faces.md, Close stems merge).
+#[test]
+fn close_stems_merge_into_a_falling_line_with_a_cap() {
+    let layout = FaceLayout::new(delay_line_rect(), &view_of(true));
+    let picture = all_pass();
+    let drawn_flags = drawn_stems(&layout, &picture.stems);
+    assert!(drawn_flags[1], "the stem that holds the handle");
+    assert!(!drawn_flags[10], "90 ms and 100 ms are under 3 px apart here");
+    let xs: Vec<f32> = picture.stems.iter().map(|stem| layout.at(stem.at, 0.0).x).collect();
+    let kept: Vec<f32> = xs
+        .iter()
+        .zip(&drawn_flags)
+        .filter(|(_, d)| **d)
+        .map(|(x, _)| *x)
+        .collect();
+    for pair in kept.windows(2) {
+        assert!(pair[1] - pair[0] >= DARK.faces.taps.stem_gap, "{kept:?}");
+    }
+    let (_, lines, over) = drawn(&layout, &picture, &[], &[], true);
+    assert!(!lines.is_empty(), "the falling line");
+    let axis = axis_y(&layout);
+    assert!(lines.iter().all(|line| {
+        let (from, to) = line.ends();
+        from.y <= axis && to.y <= axis
+    }));
+    let last = layout.at(picture.stems[10].at, 0.0).x;
+    assert!(over.iter().any(|cap| {
+        let [left, _, width, height] = cap.rect();
+        (left + width * 0.5 - last).abs() < 0.01 && (height - DARK.faces.taps.cap).abs() < 0.01
+    }));
+    // A thousand stems an equal step apart on the line's own axis: 64
+    // drawn, the rest merged.
+    let many: Vec<EchoStem> = (0..1000)
+        .map(|i| EchoStem {
+            at: i as f32 / 999.0,
+            level: 0.5,
+            faded: false,
+            holds_handle: false,
+        })
+        .collect();
+    let wide = Rect::new(Point::new(0.0, 0.0), Size::new(100_000.0, 75.0));
+    let wide_layout = FaceLayout::new(wide, &view());
+    let count = drawn_stems(&wide_layout, &many).iter().filter(|d| **d).count();
+    assert_eq!(count, MAX_STEMS);
+}
+
+/// A signed face's axis does not move with the gain: at 0.5, 0, and -0.5
+/// it is at the same y, the plot's middle; and a stem of level -1 reaches
+/// the plot's bottom edge (module-faces.md, The stems).
+#[test]
+fn a_signed_faces_axis_stays_put_and_minus_one_reaches_the_bottom() {
+    let layout = FaceLayout::new(delay_line_rect(), &view_of(true));
+    let axes: Vec<f32> = [0.5f32, 0.0, -0.5]
+        .into_iter()
+        .map(|gain| {
+            let picture = EchoPicture {
+                stems: vec![EchoStem {
+                    at: 0.0,
+                    level: -gain,
+                    faded: false,
+                    holds_handle: false,
+                }],
+                ..all_pass()
+            };
+            let (shapes, _, _) = drawn(&layout, &picture, &[], &[], true);
+            let axis = loom_ui::paint::packed(DARK.faces.line.axis);
+            let [_, top, _, height] = shapes.iter().find(|s| s.fill() == axis).expect("the axis").rect();
+            top + height * 0.5
+        })
+        .collect();
+    assert!(axes.iter().all(|&y| (y - axes[0]).abs() < 0.01), "{axes:?}");
+    assert!((axes[0] - (layout.plot.y + layout.plot.height * 0.5)).abs() < 0.01);
+    let deepest = EchoPicture {
+        stems: vec![EchoStem {
+            at: 0.5,
+            level: -1.0,
+            faded: false,
+            holds_handle: false,
+        }],
+        ..all_pass()
+    };
+    let (shapes, _, _) = drawn(&layout, &deepest, &[], &[], true);
+    let audio = loom_ui::paint::packed(DARK.signal(SignalRole::Audio));
+    let [_, top, _, height] = shapes.iter().find(|s| s.border() == audio).expect("the stem").rect();
+    assert!((top + height - (layout.plot.y + layout.plot.height)).abs() < 0.01);
 }

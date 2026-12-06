@@ -467,6 +467,10 @@ pub enum FaceDraw {
         axis: [f32; 2],
         /// True to draw beat ticks at the tempo, as the Delay does.
         beats: bool,
+        /// True when its stems can hang below the axis, as the All-Pass's
+        /// do: its axis sits at the plot's middle at every setting, so the
+        /// picture does not jump when a level changes sign.
+        signed: bool,
         /// Where each choice of a choice handle sits, for a face whose
         /// handle twins a choice, as the Delay's Note does.
         choice_place: Option<ChoicePlace>,
@@ -508,16 +512,18 @@ impl PartialEq for FaceDraw {
                 Self::Taps {
                     axis: a,
                     beats: ab,
+                    signed: sa,
                     choice_place: ac,
                     ..
                 },
                 Self::Taps {
                     axis: b,
                     beats: bb,
+                    signed: sb,
                     choice_place: bc,
                     ..
                 },
-            ) => a == b && ab == bb && ac.is_some() == bc.is_some(),
+            ) => a == b && ab == bb && sa == sb && ac.is_some() == bc.is_some(),
             // Every variant named, so a new one fails to build here until
             // it says how it compares.
             (

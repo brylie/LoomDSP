@@ -101,11 +101,17 @@ const DELAY_LINE: &[Case] = &[
     Case::of("Time 2.0 s", &[("time", Number(2.0))]),
 ];
 
-/// The All-Pass's cases: its gain at both ends, at 0, and at half.
+/// The All-Pass's cases: its gain near both ends, at half each way, and at
+/// 0, so a look review sees each stem read at a half-height axis, its
+/// small tail stems, and its first stem, `-gain`, against the axis; and
+/// both ends of the gain.
 const ALL_PASS: &[Case] = &[
-    Case::of("Gain -0.95", &[("gain", Number(-0.95))]),
-    Case::of("Gain 0", &[("gain", Number(0.0))]),
+    Case::of("Gain 0.9", &[("gain", Number(0.9))]),
     Case::of("Gain 0.5", &[("gain", Number(0.5))]),
+    Case::of("Gain 0", &[("gain", Number(0.0))]),
+    Case::of("Gain -0.5", &[("gain", Number(-0.5))]),
+    Case::of("Gain -0.9", &[("gain", Number(-0.9))]),
+    Case::of("Gain -0.95", &[("gain", Number(-0.95))]),
     Case::of("Gain 0.95", &[("gain", Number(0.95))]),
 ];
 

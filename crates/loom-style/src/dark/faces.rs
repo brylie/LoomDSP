@@ -77,6 +77,11 @@ pub(crate) const FACES: Faces = Faces {
     taps: FaceTaps {
         stem_width: 2.0,
         label_room: 28.0,
+        stem_gap: 3.0,
+        hollow_width: 6.0,
+        hollow_edge: 1.5,
+        fall_width: 1.5,
+        cap: 6.0,
     },
     min: FaceMinimums {
         response_curve: [120.0, 48.0],

@@ -1045,6 +1045,7 @@ static TAPS: FaceSpec = FaceSpec {
         line: no_words,
         axis: [0.001, 10.0],
         beats: false,
+        signed: false,
         choice_place: Some(by_index),
     },
 };
@@ -1103,6 +1104,7 @@ fn the_registry_refuses_each_bad_taps_face() {
                 line: no_words,
                 axis,
                 beats: false,
+                signed: false,
                 choice_place: Some(by_index),
             },
             ..TAPS
@@ -1142,6 +1144,7 @@ fn the_registry_refuses_each_bad_taps_face() {
             line: no_words,
             axis: [0.001, 10.0],
             beats: false,
+            signed: false,
             choice_place: None,
         },
         ..TAPS
