@@ -773,6 +773,24 @@ impl CanvasModel<'_> {
                 false
             }
             named @ (Key::Up | Key::Right | Key::Down | Key::Left) => {
+                // Alt and Down opens a focused, closed select list, as the
+                // WAI-ARIA select-only combobox pattern gives it, except on a
+                // growable tile, where it resizes (panel-widgets.md, Select
+                // list, Keyboard).
+                if modifiers.alt
+                    && !modifiers.shift
+                    && named == Key::Down
+                    && let Some((module, widget)) = state.focus.control()
+                    && matches!(self.widget_kind(module, widget), Some(WidgetViewKind::Select { .. }))
+                    && !self.scene.module(module).is_some_and(|tile| tile.is_growable())
+                {
+                    if !repeat {
+                        self.open_select(state, module, widget);
+                    }
+                    out.redraw();
+                    out.take();
+                    return true;
+                }
                 if modifiers.alt && !modifiers.shift && self.selection.len() == 1 {
                     let id = *self.selection.iter().next().expect("one selected module");
                     if let Some(tile) = self.scene.module(id).filter(|tile| tile.is_growable()) {

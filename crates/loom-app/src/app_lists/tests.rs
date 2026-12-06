@@ -98,6 +98,32 @@ fn tab_goes_from_the_picker_to_the_grid() {
     assert!(now.is_under(&grid()) || now == grid(), "{now}");
 }
 
+/// The picker's list keys are a select list's (panel-widgets.md, Select
+/// list, Keyboard): Enter opens it, Escape closes it with no change, and
+/// the focus stays on the picker; Alt with Down opens it too, with no
+/// change, as the WAI-ARIA select-only combobox pattern gives it.
+#[test]
+fn enter_opens_the_picker_and_escape_closes_it_on_the_picker() {
+    let mut ui = sequence();
+    ui.a11y_action(&picker(), Action::Focus);
+    let _ = ui.redraw();
+    let expanded = |ui: &mut Ui| ui.a11y_tree().node_by_id(&picker()).expanded();
+    assert_eq!(expanded(&mut ui), Some(false));
+    ui.tap(Key::Enter, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(expanded(&mut ui), Some(true), "Enter opens");
+    ui.tap(Key::Escape, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(expanded(&mut ui), Some(false), "Escape closes");
+    assert_eq!(shown(&ui), GridAttribute::Value, "with no change");
+    assert_eq!(ui.a11y_tree().focused().ui_id().cloned(), Some(picker()));
+    ui.tap(Key::Down, Modifiers::ALT);
+    let _ = ui.redraw();
+    assert_eq!(expanded(&mut ui), Some(true), "Alt and Down open");
+    assert_eq!(shown(&ui), GridAttribute::Value, "with no change");
+    assert_eq!(ui.a11y_tree().focused().ui_id().cloned(), Some(picker()));
+}
+
 /// In MIDI learn mode the picker picks as usual and arms nothing, by the
 /// keys and by a screen reader.
 #[test]
