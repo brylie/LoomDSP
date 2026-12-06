@@ -179,8 +179,9 @@ fn the_sines_keep_their_radius() {
     }
 }
 
-/// A copy plays on bit for bit as the original, a reset is a new network,
-/// and a network of other lengths refuses a copy.
+/// A copy plays on bit for bit as the original, with the in-line all-passes
+/// out (share 0) and in (share 1), a reset is a new network, and a network
+/// of other lengths refuses a copy.
 #[test]
 fn copy_and_reset() {
     let mut settings = settings(&Absorption {
@@ -191,21 +192,63 @@ fn copy_and_reset() {
         settings.set_rate(line, 0.5, 48_000.0);
     }
     settings.depth = 8.0;
+    settings.inline_lengths = [31.0, 37.0, 41.0, 43.0, 47.0, 53.0, 59.0, 61.0];
+    settings.inline_gain = 0.5;
+    for share in [0.0, 1.0] {
+        let mut a = network();
+        for n in 0..3000 {
+            a.tick([(n as f32 * 0.05).sin() * 0.03, 0.01], &settings, share);
+        }
+        let mut b = network();
+        assert!(b.copy_from(&a));
+        for _ in 0..3000 {
+            let (x, y) = (
+                a.tick([0.0, 0.0], &settings, share),
+                b.tick([0.0, 0.0], &settings, share),
+            );
+            assert_eq!(x.map(f32::to_bits), y.map(f32::to_bits), "share {share}");
+        }
+        a.reset();
+        assert_eq!(a, network());
+    }
     let mut a = network();
-    for n in 0..3000 {
-        a.tick([(n as f32 * 0.05).sin() * 0.03, 0.01], &settings, 0.0);
-    }
-    let mut b = network();
-    assert!(b.copy_from(&a));
-    for _ in 0..3000 {
-        let (x, y) = (a.tick([0.0, 0.0], &settings, 0.0), b.tick([0.0, 0.0], &settings, 0.0));
-        assert_eq!(x.map(f32::to_bits), y.map(f32::to_bits));
-    }
-    a.reset();
-    assert_eq!(a, network());
     assert!(!a.copy_from(&Fdn::new(LENGTHS, [64; LINES])));
+    assert!(!a.copy_from(&Fdn::new(LENGTHS.map(|n| n + 64), [65; LINES])));
     let bytes: usize = LENGTHS.iter().map(|n| (n + 64 + 4) * 4).sum::<usize>() + LINES * (64 + 4) * 4;
     assert_eq!(a.heap_bytes(), bytes);
+}
+
+/// The late output reads each line before its in-line all-pass (rule 10).
+/// On the first pass the lines read silence, so what they write is the
+/// same at share 0 and 1, and on the second pass each read is the same too:
+/// a network that read after the all-pass would differ there. Only on the
+/// third pass, once the all-pass has changed what was written, do the two
+/// part.
+#[test]
+fn the_late_output_is_read_before_the_inline_stage() {
+    let mut settings = settings(&Absorption {
+        gain: 0.9,
+        integrator_gain: None,
+    });
+    settings.inline_lengths = [31.0, 37.0, 41.0, 43.0, 47.0, 53.0, 59.0, 61.0];
+    settings.inline_gain = 0.5;
+    let (mut plain, mut with_stage) = (network(), network());
+    let first_pass = LENGTHS[0];
+    let mut rng = Rng::new(3);
+    let mut differs = false;
+    for n in 0..3 * first_pass {
+        let input = [rng.draw() - 0.5, rng.draw() - 0.5];
+        let (x, y) = (
+            plain.tick(input, &settings, 0.0),
+            with_stage.tick(input, &settings, 1.0),
+        );
+        if n < 2 * first_pass {
+            assert_eq!(x.map(f32::to_bits), y.map(f32::to_bits), "frame {n}");
+        } else {
+            differs |= x != y;
+        }
+    }
+    assert!(differs, "the stage changes what the lines hold on the third pass");
 }
 
 /// The gain read back is the one set, the matrix's 1/√2 taken out.

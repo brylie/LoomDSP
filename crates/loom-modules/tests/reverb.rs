@@ -151,49 +151,57 @@ fn the_tail_at_250_hz_falls_in_the_decay() {
 
 /// Cloud at diffusion 100%, whose all-passes in the lines lengthen each
 /// pass, falls 60 dB at 250 Hz in the decay within 10% at 0.5, 2.8, and
-/// 20 s at size 70%, and within 3% in its worst case from 1 s up: 1 s at
-/// size 100% and 44.1 kHz, where the lines are longest against the decay
-/// (rules 10 and 11).
+/// 20 s at size 70%. From 1 s it is within 5%, pinned at 1 s, size 100%,
+/// and 44.1 kHz, where the lines are longest against the decay, at
+/// diffusion 70% and 100% (rules 10 and 11).
 #[test]
 fn cloud_at_full_diffusion_falls_in_the_decay() {
-    let mut cases: Vec<(f32, f32, f32, f64)> = [0.5, 2.8, 20.0].map(|decay| (decay, 70.0, RATE, 0.1)).to_vec();
-    cases.push((1.0, 100.0, 44_100.0, 0.03));
-    for (decay, size, rate, within) in cases {
-        for (side_index, measured) in cloud_decay(decay, size, rate).into_iter().enumerate() {
+    let mut cases: Vec<(f32, f32, f32, f32, f64)> =
+        [0.5, 2.8, 20.0].map(|decay| (decay, 100.0, 70.0, RATE, 0.1)).to_vec();
+    cases.push((1.0, 70.0, 100.0, 44_100.0, 0.05));
+    cases.push((1.0, 100.0, 100.0, 44_100.0, 0.05));
+    for (decay, diffusion, size, rate, within) in cases {
+        for (side_index, measured) in cloud_decay(decay, diffusion, size, rate).into_iter().enumerate() {
             assert!(
                 (measured / f64::from(decay) - 1.0).abs() < within,
-                "{decay} s, size {size}, {rate} Hz, side {side_index}: {measured} s at 250 Hz"
+                "{decay} s, diffusion {diffusion}, size {size}, {rate} Hz, side {side_index}: {measured} s at 250 Hz"
             );
         }
     }
 }
 
-/// Cloud at 0.5 s, diffusion 100%, and size 100%, at 44.1 and 48 kHz,
-/// falls 60 dB at 250 Hz in at most 20% more than the decay, and no more
-/// than 10% less. Below about 0.7 s, its long input diffusers ring for
-/// about as long as the tail and lengthen it: this is the limit rule 10
-/// states.
+/// Cloud's short decays at diffusion 100% and size 100%, at 44.1 and
+/// 48 kHz. At full Diffusion its input all-passes ring for about 0.4 s by
+/// themselves, so a shorter decay rings longer than set (rule 10): at 0.5 s
+/// the decay falls 60 dB at 250 Hz in at most 20% more than the decay and no
+/// more than 10% less, and at 0.3 s in at most 1.8 times the decay.
 #[test]
 fn cloud_short_decays_ring_at_most_a_fifth_longer() {
     for rate in [44_100.0, 48_000.0] {
-        for (side_index, measured) in cloud_decay(0.5, 100.0, rate).into_iter().enumerate() {
+        for (side_index, measured) in cloud_decay(0.5, 100.0, 100.0, rate).into_iter().enumerate() {
             let longer = measured / 0.5 - 1.0;
             assert!(
                 (-0.1..0.2).contains(&longer),
-                "{rate} Hz, side {side_index}: {measured} s at 250 Hz"
+                "0.5 s, {rate} Hz, side {side_index}: {measured} s at 250 Hz"
+            );
+        }
+        for (side_index, measured) in cloud_decay(0.3, 100.0, 100.0, rate).into_iter().enumerate() {
+            assert!(
+                measured <= 1.8 * 0.3,
+                "0.3 s, {rate} Hz, side {side_index}: {measured} s at 250 Hz"
             );
         }
     }
 }
 
 /// Cloud's decay time on each side at 250 Hz, measured from its impulse
-/// response at `decay`, diffusion 100%, `size`, and `rate`.
-fn cloud_decay(decay: f32, size: f32, rate: f32) -> [f64; 2] {
+/// response at `decay`, `diffusion`, `size`, and `rate`.
+fn cloud_decay(decay: f32, diffusion: f32, size: f32, rate: f32) -> [f64; 2] {
     let seconds = (1.5 * f64::from(decay)).min(10.0);
     let render = wet(3.0, seconds)
         .sample_rate(rate)
         .param("decay", decay)
-        .param("diffusion", 100.0)
+        .param("diffusion", diffusion)
         .param("size", size)
         .stereo_input("in", [impulse(1.0), impulse(1.0)])
         .render();

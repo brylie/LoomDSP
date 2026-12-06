@@ -241,7 +241,7 @@ const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         module: "loom.fx.reverb",
         inputs: Inputs::Default,
         setting: Some(("mode", 3.0)),
-        reason: "In Cloud, a held huge input fills every line to the limit, and the all-passes in its lines, which differ in length, turn that into a tail that rightly rings past the end of the check. In the other modes the same input fills every line alike, and the late output's signs cancel it.",
+        reason: "In Cloud, the long input all-passes ring with the held value, so for about 0.3 s after the hold the lines hold the limit with differing signs, and the late output does not cancel. With those all-passes at gain 0, the run recovers. In the other modes the lines reach the same value within the settling time, and the late output's signs cancel it.",
     },
     AllInputException {
         module: "loom.env.envelope",

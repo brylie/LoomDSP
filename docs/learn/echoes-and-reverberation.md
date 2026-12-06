@@ -94,7 +94,7 @@ Two details make this safe and exact:
 - **The output is read before the all-pass.** An all-pass keeps the level over time, but for a moment it can make a peak up to twice as high. Reading the line before it keeps the output within the same bound as the other modes.
 - **The decay counts the all-pass's length.** A trip round a Cloud line takes the line's length plus the all-pass's, so each line's absorption is set for both. The all-pass's delay moves a little around its length from one frequency to the next, so some frequencies ring a little longer than others.
 
-Cloud's input all-passes are also about four times as long as Hall's, so an attack enters as a soft swell. At a very short decay that swell lasts about as long as the tail itself.
+Cloud's input all-passes are also about four times as long as Hall's, so an attack enters as a soft swell. At full Diffusion, Cloud's input all-passes ring for about 0.4 s by themselves, so a shorter decay rings longer than set: about half again at 0.3 s and about double at 0.2 s.
 
 ## The first echoes tell the size of a space
 

@@ -1,15 +1,16 @@
 // This patch plays on its own. If the transport is stopped, turn on Run.
 // Random walks a little on each slow beat, and the Pitch Quantiser snaps it
-// to a minor pentatonic scale, so every note fits with the others. Each new
-// note swells in on a soft, filtered saw, and the Reverb blurs the notes
-// into one slow wash.
+// to a minor pentatonic scale, so every note fits with the others. The
+// Scale module sets the notes the Quantiser may use. Each new note swells
+// in on a soft, filtered saw, and the Reverb blurs the notes into one slow
+// wash.
 //
-// The Reverb is in Cloud mode with a 20 s decay, so every note is still
-// sounding when the next ones arrive. Cloud has no early reflections and
-// all-passes inside its loop, so the tail thickens instead of repeating.
+// The Reverb is in Cloud mode. Decay 20 s keeps every note ringing. Mix
+// 0.5 sets the wash level. Cloud has no early reflections and smears its
+// tail as it rings, so the tail thickens instead of repeating.
 // Try Hall for a clearer space, or turn Decay down to 2.8 s to hear the
 // notes apart. Lower Diffusion for a grainier tail, and raise Modulation
-// for a slower drift.
+// for a deeper drift.
 Patch(
     version: 1,
     metadata: Metadata(
