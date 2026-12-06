@@ -457,6 +457,28 @@ fn a_focus_move_keeps_the_grids_above_the_header_step() {
     );
 }
 
+/// A frame's record holds its step grids' cells, so the gallery compares
+/// them (visual-system.md, How CI compares the gallery).
+#[test]
+fn a_frame_records_its_grids_cells() {
+    let scene = Scene::new(vec![tile(1, 0.0, grid())], vec![]);
+    let none = BTreeSet::new();
+    let mut views = DataViews::default();
+    views.set(1, 1, data(true));
+    let state = CanvasInput::default();
+    let model = CanvasModel::new(&scene, &none).data(&views);
+    let frame = state.frame(&model, Size::new(800.0, 600.0), &FrameCache::default());
+    let cells = frame.data.as_ref().expect("grids drawn").shapes.len();
+    let record = frame.record();
+    let list = record
+        .lists
+        .iter()
+        .find(|l| l.name == "data.shapes")
+        .expect("the cells' list");
+    assert!(cells > 0, "a grid draws cells");
+    assert_eq!(list.items.len(), cells);
+}
+
 /// A press finds the drawn cell under it by its square, and none on the
 /// column of lane names, the marker row, past a lane's drawn steps, or
 /// past the steps drawn across.
