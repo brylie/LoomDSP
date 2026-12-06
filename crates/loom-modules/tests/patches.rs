@@ -259,6 +259,8 @@ const HUNDREDTH: Span = (-0.01, 0.01);
 const ONE: Span = (-1.0, 1.0);
 /// -5 to 5, the first listed range that holds a factor of 3 or 4.
 const FIVE: Span = (-5.0, 5.0);
+/// 0 to 1, for a depth that never flips.
+const UNIT: Span = (0.0, 1.0);
 
 /// The range each Scale in the shipped and dev patches should load on:
 /// (file, module path, factor range, offset range). The path is the
@@ -273,9 +275,11 @@ const SCALE_RANGES: &[ScaleRow] = &[
     ("examples/dev/check-modulated.ron", &[6], ONE, ONE),
     ("examples/dev/number-lines.ron", &[7], ONE, ONE),
     ("examples/dev/number-lines.ron", &[10], FIVE, ONE),
+    ("examples/patches/chord-sequencer.ron", &[6], TENTH, ONE),
     ("examples/patches/fm-feedback-delay1.ron", &[5], TENTH, ONE),
     ("examples/patches/fm-feedback.ron", &[5], TENTH, ONE),
     ("examples/patches/nested-subtractive.ron", &[2, 5, 5], ONE, ONE),
+    ("examples/patches/phase-mod.ron", &[5], UNIT, ONE),
     ("examples/patches/plucked-string.ron", &[8], ONE, ONE),
     ("examples/patches/polysynth-large.ron", &[7], ONE, ONE),
     ("examples/patches/polysynth-large.ron", &[11], TENTH, ONE),

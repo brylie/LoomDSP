@@ -22,7 +22,7 @@ Patch(
         // The modulator, at twice the carrier.
         PatchModule(id: 4, kind: "loom.osc.sine@1", label: Some("Modulator"), position: Some((810.0, 300.0))),
         // The depth, in cycles: the modulator's peak becomes the pm peak.
-        PatchModule(id: 5, kind: "loom.level.scale@1", label: Some("PM depth"), params: {"factor": 0.1}, position: Some((1215.0, 300.0))),
+        PatchModule(id: 5, kind: "loom.level.scale@1", label: Some("PM depth"), params: {"factor": 0.1}, ranges: {"factor": (0.0, 1.0)}, position: Some((1215.0, 300.0))),
         PatchModule(id: 6, kind: "loom.osc.sine@1", label: Some("Carrier"), position: Some((1620.0, 0.0))),
         PatchModule(id: 7, kind: "loom.env.envelope@1", position: Some((1620.0, 450.0))),
         PatchModule(id: 8, kind: "loom.level.amp@1", label: Some("Level"), params: {"gain": 0.5}, position: Some((2025.0, 0.0))),
