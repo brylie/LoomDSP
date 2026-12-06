@@ -510,9 +510,11 @@ impl Module for PhaseScale {
         // the output lines up with the song position: 0 after a transport
         // reset, and the same as a Clock of `divide` bars when the module is
         // added mid-song (clock.md, Phase Scale).
+        // `followed_bar` is false after `new` and `reset`, so this also
+        // covers the first frame.
         let follows_bar = io.uses_default(Self::PHASE_IN);
         let transport = ctx.transport();
-        if follows_bar && (self.previous.is_none() || transport.jumped() || !self.followed_bar) {
+        if follows_bar && (transport.jumped() || !self.followed_bar) {
             self.wraps = transport.bar_at(0).0;
             self.previous = None;
         }

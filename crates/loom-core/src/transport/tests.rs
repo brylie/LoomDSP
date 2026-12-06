@@ -190,4 +190,11 @@ fn the_bar_number_and_phase_agree() {
     assert_eq!(at(10.5, 3).bar_at(0), (3, 0.5));
     let info = at(9.0, 4);
     assert_eq!(info.bar_at(1000).1, info.bar_phase_at(1000));
+    // Under a limit at bar 3 (MIDI clock waiting for its next pulse), the
+    // bar is held just below its end: still bar 2, not the next one.
+    let held = TransportInfo {
+        limit: Some(8.0),
+        ..at(9.0, 4)
+    };
+    assert_eq!(held.bar_at(0), (1, 1.0_f32.next_down()));
 }

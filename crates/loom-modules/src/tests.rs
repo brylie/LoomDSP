@@ -456,6 +456,20 @@ fn every_named_choice_is_a_list_or_a_toggle() {
     use loom_core::WidgetKind as K;
     let mut knobs = Vec::new();
     let mut lists = 0;
+    // The on and off parameters of module audit A-21: each keeps a Toggle
+    // or a Button on its tile.
+    let mut switches = vec![
+        ("loom.clock.transport", "run"),
+        ("loom.ui.button", "on"),
+        ("loom.mix.mixer", "mute1"),
+        ("loom.mix.mixer", "mute2"),
+        ("loom.mix.mixer", "mute3"),
+        ("loom.mix.mixer", "mute4"),
+        ("loom.io.audio-in", "mute"),
+        ("loom.display.scope", "auto"),
+        ("loom.display.xy", "rotate"),
+        ("loom.logic.logic", "invert"),
+    ];
     for d in crate::registry().iter() {
         for w in d.panel.widgets {
             assert!(
@@ -471,14 +485,16 @@ fn every_named_choice_is_a_list_or_a_toggle() {
                 continue;
             }
             if matches!(w.kind, K::Toggle | K::Button { .. }) {
-                // A transient one is a press, not a state (panels.md,
-                // Choice names).
+                // A transient one on a Button is a press, not a state
+                // (panels.md, Choice names).
+                let press = param.options.transient && matches!(w.kind, K::Button { .. });
                 assert!(
-                    param.is_off_on() || param.options.transient,
+                    param.is_off_on() || press,
                     "{}.{} is not named Off and On",
                     d.id,
                     param.name
                 );
+                switches.retain(|&(id, name)| (id, name) != (d.id, param.name));
                 continue;
             }
             if param.options.choices.is_empty() {
@@ -502,6 +518,10 @@ fn every_named_choice_is_a_list_or_a_toggle() {
         ]
     );
     assert!(lists >= 24, "{lists} lists");
+    assert!(
+        switches.is_empty(),
+        "not a Toggle or a Button on the tile: {switches:?}"
+    );
 }
 
 /// No built-in panel is more than one grid unit wider than its widest
@@ -580,6 +600,15 @@ fn octaves_are_whole_numbers() {
             assert!(param.options.integer, "{} {}", descriptor.id, param.name);
         }
     }
+}
+
+/// A whole octave reads as a whole number, with no decimals: a Sine one
+/// octave down reads "-1 oct" (module audit A-22).
+#[test]
+fn a_whole_octave_reads_whole() {
+    let octave = &crate::osc::SINE.params[crate::osc::SINE.param_index("octave").unwrap()];
+    assert_eq!(octave.value_text(-1.0), "-1 oct");
+    assert_eq!(octave.value_text(0.0), "0 oct");
 }
 
 /// An on and off parameter is a choice named Off and On, so the inspector

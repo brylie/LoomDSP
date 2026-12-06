@@ -179,7 +179,7 @@ pub(crate) fn rate_beats(index: usize, quarters_per_bar: f64) -> f64 {
     }
 }
 
-/// The length of rate `index` in seconds, at `tempo` beats per minute: from
+/// The length of rate `index` in seconds, at `tempo` quarter notes per minute: from
 /// the tempo and not from how fast the position moves, which is 0 while the
 /// transport is stopped, so a length still holds then.
 pub(crate) fn rate_seconds(index: usize, tempo: f64, quarters_per_bar: f64) -> f64 {

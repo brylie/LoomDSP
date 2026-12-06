@@ -12,11 +12,11 @@ use std::fmt;
 mod midi_clock;
 pub(crate) use midi_clock::MidiClock;
 
-/// Slowest tempo, in beats per minute.
+/// Slowest tempo, in quarter notes per minute.
 pub const MIN_TEMPO: f64 = 20.0;
-/// Fastest tempo, in beats per minute.
+/// Fastest tempo, in quarter notes per minute.
 pub const MAX_TEMPO: f64 = 300.0;
-/// Tempo of a new engine, in beats per minute.
+/// Tempo of a new engine, in quarter notes per minute.
 pub const DEFAULT_TEMPO: f64 = 120.0;
 
 /// Module ID of the Transport module, the patch's one control surface for
@@ -35,7 +35,7 @@ pub const TRANSPORT_GRID: usize = 32;
 /// block runs. See [`Module::transport_request`](crate::Module::transport_request).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct TransportRequest {
-    /// A new tempo, in beats per minute. Clamped by the engine.
+    /// A new tempo, in quarter notes per minute. Clamped by the engine.
     pub tempo: Option<f64>,
     /// A new time signature. An invalid one is ignored.
     pub time_signature: Option<TimeSignature>,
@@ -157,7 +157,7 @@ pub struct TransportInfo {
 }
 
 impl TransportInfo {
-    /// The transport at `position` beats, for testing modules alone. It has
+    /// The transport at `position` quarter notes, for testing modules alone. It has
     /// not jumped; see [`TransportInfo::with_jump`].
     ///
     /// Tempo is clamped, as the engine does. A time signature that
@@ -274,7 +274,7 @@ impl TransportInfo {
         self.cycle_at(frame, beats).1
     }
 
-    /// The cycle of `beats` beats at frame `frame` of this call: its number
+    /// The cycle of `beats` quarter notes at frame `frame` of this call: its number
     /// from position 0, and the phase within it, from one quotient. A phase
     /// that rounds up to 1 is the next cycle's start. Under a limit it is
     /// held just below 1 instead, since the next cycle has not come.
