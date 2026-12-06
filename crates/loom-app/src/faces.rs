@@ -68,7 +68,7 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
             loom_canvas::Archetype::PhaseRing(matches!(form, loom_core::RingForm::Two { .. })),
             0,
         ),
-        FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {
+        FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } | FaceDraw::Taps { .. } => {
             (loom_canvas::Archetype::ResponseCurve, readout_rows(d, face, width))
         }
     };
@@ -237,7 +237,7 @@ pub(crate) fn value(
         FaceDraw::PhaseRing { form } => {
             return phase_ring::value(d, face, &form, node, value_key(d, node, sample_rate, patched));
         }
-        FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {}
+        FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } | FaceDraw::Taps { .. } => {}
     }
     let params = &node.params;
     let mut curves = Vec::new();
@@ -1045,7 +1045,7 @@ impl crate::App {
                 line.extend(self.measured_words(module, widget, node));
                 return Some(line.join(" "));
             }
-            FaceDraw::ResponseCurve { .. } => {}
+            FaceDraw::ResponseCurve { .. } | FaceDraw::Taps { .. } => {}
         }
         let reading = self.session.lights.get(&(id.0, widget, 0)).copied();
         let rate = controller.config().sample_rate;

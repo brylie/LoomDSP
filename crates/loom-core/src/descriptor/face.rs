@@ -19,6 +19,9 @@ pub enum FaceKind {
     /// A track ring, an arc from 0, and a hand: where a cycle is
     /// (module-faces.md, Which phase ring is which).
     PhaseRing,
+    /// Stems on a log time axis: when a sound comes back, and how loud
+    /// (module-faces.md, The taps face).
+    Taps,
 }
 
 impl FaceKind {
@@ -29,6 +32,7 @@ impl FaceKind {
             Self::ResponseCurve => "response curve",
             Self::NumberLine => "number line",
             Self::PhaseRing => "phase ring",
+            Self::Taps => "taps",
         }
     }
 }
@@ -61,12 +65,21 @@ pub struct Handle {
     /// The parameter on the second axis: resonance or gain on the response
     /// curve. `None` for a handle that moves along one axis only.
     pub across: Option<&'static str>,
+    /// True when its one axis is up and down, as the Delay's Feedback mark
+    /// is: a drag moves `along` by the pointer's upward movement, and a
+    /// sideways drag changes nothing (module-faces.md, The taps face). The
+    /// registry refuses it with `across`.
+    pub level: bool,
 }
 
 impl Handle {
     /// A handle on one axis.
     pub const fn along(along: &'static str) -> Self {
-        Self { along, across: None }
+        Self {
+            along,
+            across: None,
+            level: false,
+        }
     }
 
     /// A handle on two axes.
@@ -74,6 +87,16 @@ impl Handle {
         Self {
             along,
             across: Some(across),
+            level: false,
+        }
+    }
+
+    /// A handle that moves up and down only, on the parameter `along`.
+    pub const fn level(along: &'static str) -> Self {
+        Self {
+            along,
+            across: None,
+            level: true,
         }
     }
 
@@ -264,6 +287,58 @@ pub struct Tempo {
 /// taps face).
 pub type TapsTime = fn(&[f32], Tempo, f64) -> (f64, bool);
 
+/// A module's own picture of its echoes, from its parameters, the tempo,
+/// and the sample rate: the time from its [`TapsTime`], the stems, and
+/// each handle's place. It runs on the control thread when a parameter
+/// changes, never on the audio thread (module-faces.md, The taps face).
+pub type TapsStems = fn(&[f32], Tempo, f64) -> TapsPicture;
+
+/// Where each choice of a choice handle sits: from the parameters, the
+/// tempo, and the choice's index, its time in seconds, before any hold, as
+/// the Delay's Note gives a note's own length (module-faces.md, A choice as
+/// a handle's twin).
+pub type ChoicePlace = fn(&[f32], Tempo, usize) -> f64;
+
+/// A taps face's picture, from the module's own function.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct TapsPicture {
+    /// T, the time the module moves to, in seconds, from its [`TapsTime`].
+    pub time: f64,
+    /// True when a limit or a floor holds T.
+    pub held: bool,
+    /// The echoes, in time order, before any merge.
+    pub stems: Vec<Stem>,
+    /// A falling envelope after the stems, as the Reverb's tail; `None`
+    /// for a module of echoes alone.
+    pub tail: Option<Tail>,
+    /// Each handle's place, (seconds, level), in the order of
+    /// [`FaceSpec::handles`].
+    pub handles: Vec<[f32; 2]>,
+}
+
+/// One echo on a taps face.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Stem {
+    /// When it comes back, in seconds.
+    pub time: f32,
+    /// Its level, linear and signed: below 0 it hangs below the axis,
+    /// hollow.
+    pub level: f32,
+    /// True for a later repeat, drawn in the face's dim token; false for
+    /// the first repeat, in the audio role's colour.
+    pub faded: bool,
+}
+
+/// A falling envelope on a taps face, in seconds: from its level 1 point
+/// to -60 dB.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Tail {
+    /// Where it starts at full level.
+    pub from: f32,
+    /// Where it reaches -60 dB.
+    pub to: f32,
+}
+
 /// The picture a phase ring draws, by what the module reads and makes
 /// (module-faces.md, Which phase ring is which). Every name is a port, a
 /// parameter, or a display value of the module, which the registry checks.
@@ -377,6 +452,25 @@ pub enum FaceDraw {
         /// What it draws.
         form: RingForm,
     },
+    /// Stems on a log time axis: when a sound comes back, and how loud
+    /// (module-faces.md, The taps face). Its face reads `time_now`.
+    Taps {
+        /// The module's own time, from the code its `process` runs.
+        time: TapsTime,
+        /// The module's own picture of its echoes.
+        stems: TapsStems,
+        /// Its words, through the panel's spoken path, from the same
+        /// reading as a readout.
+        line: super::PanelText,
+        /// The time axis's ends in seconds, logarithmic: what the picture
+        /// means, so part of the face, not a token.
+        axis: [f32; 2],
+        /// True to draw beat ticks at the tempo, as the Delay does.
+        beats: bool,
+        /// Where each choice of a choice handle sits, for a face whose
+        /// handle twins a choice, as the Delay's Note does.
+        choice_place: Option<ChoicePlace>,
+    },
 }
 
 impl PartialEq for FaceDraw {
@@ -410,10 +504,28 @@ impl PartialEq for FaceDraw {
                     && a.inputs() == b.inputs()
                     && a.output() == b.output()
             }
+            (
+                Self::Taps {
+                    axis: a,
+                    beats: ab,
+                    choice_place: ac,
+                    ..
+                },
+                Self::Taps {
+                    axis: b,
+                    beats: bb,
+                    choice_place: bc,
+                    ..
+                },
+            ) => a == b && ab == bb && ac.is_some() == bc.is_some(),
             // Every variant named, so a new one fails to build here until
             // it says how it compares.
             (
-                Self::ResponseCurve { .. } | Self::Measured { .. } | Self::NumberLine { .. } | Self::PhaseRing { .. },
+                Self::ResponseCurve { .. }
+                | Self::Measured { .. }
+                | Self::NumberLine { .. }
+                | Self::PhaseRing { .. }
+                | Self::Taps { .. },
                 _,
             ) => false,
         }
@@ -427,7 +539,10 @@ impl FaceSpec {
     pub const fn measured_output(&self) -> Option<&'static str> {
         match self.draws {
             FaceDraw::Measured { output } => Some(output),
-            FaceDraw::ResponseCurve { .. } | FaceDraw::NumberLine { .. } | FaceDraw::PhaseRing { .. } => None,
+            FaceDraw::ResponseCurve { .. }
+            | FaceDraw::NumberLine { .. }
+            | FaceDraw::PhaseRing { .. }
+            | FaceDraw::Taps { .. } => None,
         }
     }
 
@@ -436,7 +551,10 @@ impl FaceSpec {
     pub const fn responses(&self) -> &'static [&'static str] {
         match self.draws {
             FaceDraw::ResponseCurve { responses, .. } => responses,
-            FaceDraw::Measured { .. } | FaceDraw::NumberLine { .. } | FaceDraw::PhaseRing { .. } => &[],
+            FaceDraw::Measured { .. }
+            | FaceDraw::NumberLine { .. }
+            | FaceDraw::PhaseRing { .. }
+            | FaceDraw::Taps { .. } => &[],
         }
     }
 

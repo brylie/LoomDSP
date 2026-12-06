@@ -329,7 +329,8 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     loom_core::FaceDraw::NumberLine { .. }
                     | loom_core::FaceDraw::PhaseRing { .. }
                     | loom_core::FaceDraw::ResponseCurve { .. }
-                    | loom_core::FaceDraw::Measured { .. } => "",
+                    | loom_core::FaceDraw::Measured { .. }
+                    | loom_core::FaceDraw::Taps { .. } => "",
                 };
                 ("", HoverText::new("", how, "").titled(d.name))
             } else if w.shows_output() && d.meter_display(w).is_none() {
@@ -1084,7 +1085,12 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     let inputs = form.input().filter(|_| reads).into_iter().collect();
                     ([form.output(), form.running()], inputs)
                 }
-                Some(loom_core::FaceDraw::ResponseCurve { .. } | loom_core::FaceDraw::Measured { .. }) | None => {
+                Some(
+                    loom_core::FaceDraw::ResponseCurve { .. }
+                    | loom_core::FaceDraw::Measured { .. }
+                    | loom_core::FaceDraw::Taps { .. },
+                )
+                | None => {
                     continue;
                 }
             };
@@ -1207,7 +1213,9 @@ pub fn update_panel_values_dragging(
                         fill_ring(values, controller, hierarchy, (id, node, index, face), &form, readings);
                         continue;
                     }
-                    loom_core::FaceDraw::ResponseCurve { .. } | loom_core::FaceDraw::Measured { .. } => {}
+                    loom_core::FaceDraw::ResponseCurve { .. }
+                    | loom_core::FaceDraw::Measured { .. }
+                    | loom_core::FaceDraw::Taps { .. } => {}
                 }
                 let reading = shown.get(&(id.0, index)).map(|(stored, _, _)| *stored);
                 fill_face(values, controller, hierarchy, (id, node, index, face), reading, reduced);

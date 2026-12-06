@@ -100,11 +100,11 @@ impl App {
                     // own widget and the read's index (module-faces.md, A
                     // face as a panel widget). A value changes by any
                     // amount, so it is compared as a readout is, exactly,
-                    // at most every 100 ms. Only a response curve's read is
-                    // its band (The band).
+                    // at most every 100 ms. A response curve's read and a
+                    // taps face's are their bands (The band).
                     if let Some(face) = w.face_spec() {
                         let band = match face.draws {
-                            loom_core::FaceDraw::ResponseCurve { .. } => true,
+                            loom_core::FaceDraw::ResponseCurve { .. } | loom_core::FaceDraw::Taps { .. } => true,
                             loom_core::FaceDraw::Measured { .. }
                             | loom_core::FaceDraw::NumberLine { .. }
                             | loom_core::FaceDraw::PhaseRing { .. } => false,
