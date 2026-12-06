@@ -68,7 +68,9 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
             loom_canvas::Archetype::PhaseRing(matches!(form, loom_core::RingForm::Two { .. })),
             0,
         ),
-        _ => (loom_canvas::Archetype::ResponseCurve, readout_rows(d, face, width)),
+        FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {
+            (loom_canvas::Archetype::ResponseCurve, readout_rows(d, face, width))
+        }
     };
     FaceView {
         archetype,
@@ -228,11 +230,14 @@ pub(crate) fn value(
     sample_rate: f32,
     patched: &dyn Fn(&str) -> bool,
 ) -> FaceValue {
-    if let FaceDraw::NumberLine { form } = face.draws {
-        return number_line::value(d, face, &form, node, value_key(d, node, sample_rate, patched));
-    }
-    if let FaceDraw::PhaseRing { form } = face.draws {
-        return phase_ring::value(d, face, &form, node, value_key(d, node, sample_rate, patched));
+    match face.draws {
+        FaceDraw::NumberLine { form } => {
+            return number_line::value(d, face, &form, node, value_key(d, node, sample_rate, patched));
+        }
+        FaceDraw::PhaseRing { form } => {
+            return phase_ring::value(d, face, &form, node, value_key(d, node, sample_rate, patched));
+        }
+        FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {}
     }
     let params = &node.params;
     let mut curves = Vec::new();
@@ -309,8 +314,7 @@ pub(crate) fn value(
         handles,
         line: parts.join(" "),
         parts,
-        number_line: None,
-        phase_ring: None,
+        picture: loom_canvas::FacePicture::Response,
     }
 }
 
@@ -961,27 +965,30 @@ impl crate::App {
         let patched = |output: &str| is_patched(graph, id, d, output);
         let value = value(d, face, node, controller.config().sample_rate, &patched);
         let mut line = value.parts;
-        if let FaceDraw::NumberLine { form } = face.draws {
-            let readings = self.face_readings();
-            let now = number_line::inputs_now(controller, id, &form, &readings);
-            line.extend(number_line::live_words(d, &form, node, &now));
-            if voices(controller, id) > 1 {
-                line.push(VOICE_ONE.to_string());
+        match face.draws {
+            FaceDraw::NumberLine { form } => {
+                let readings = self.face_readings();
+                let now = number_line::inputs_now(controller, id, &form, &readings);
+                line.extend(number_line::live_words(d, &form, node, &now));
+                if voices(controller, id) > 1 {
+                    line.push(VOICE_ONE.to_string());
+                }
+                return Some(line.join(" "));
             }
-            return Some(line.join(" "));
-        }
-        if let FaceDraw::PhaseRing { form } = face.draws {
-            let readings = self.face_readings();
-            let now = phase_ring::inputs_now(controller, id, widget, &form, &readings);
-            line.extend(phase_ring::live_words(&form, node, &now));
-            if voices(controller, id) > 1 {
-                line.push(VOICE_ONE.to_string());
+            FaceDraw::PhaseRing { form } => {
+                let readings = self.face_readings();
+                let now = phase_ring::inputs_now(controller, id, widget, &form, &readings);
+                line.extend(phase_ring::live_words(&form, node, &now));
+                if voices(controller, id) > 1 {
+                    line.push(VOICE_ONE.to_string());
+                }
+                return Some(line.join(" "));
             }
-            return Some(line.join(" "));
-        }
-        if face.measured_output().is_some() {
-            line.extend(self.measured_words(module, widget, node));
-            return Some(line.join(" "));
+            FaceDraw::Measured { .. } => {
+                line.extend(self.measured_words(module, widget, node));
+                return Some(line.join(" "));
+            }
+            FaceDraw::ResponseCurve { .. } => {}
         }
         let reading = self.session.lights.get(&(id.0, widget, 0)).copied();
         let rate = controller.config().sample_rate;

@@ -706,16 +706,18 @@ impl<'a> CanvasModel<'a> {
                     self.newest
                         .and_then(|newest| newest.get(module.id, widget))
                         .map(crate::budget::Newest::Trace)
-                } else if value.is_some_and(|v| v.number_line.is_some()) {
-                    self.values
-                        .and_then(|v| v.line_live(module.id, widget))
-                        .map(crate::budget::Newest::Line)
-                } else if value.is_some_and(|v| v.phase_ring.is_some()) {
-                    self.values
-                        .and_then(|v| v.ring_live(module.id, widget))
-                        .map(crate::budget::Newest::Ring)
                 } else {
-                    continue;
+                    match value.map(|v| &v.picture) {
+                        Some(crate::face::FacePicture::NumberLine(_)) => self
+                            .values
+                            .and_then(|v| v.line_live(module.id, widget))
+                            .map(crate::budget::Newest::Line),
+                        Some(crate::face::FacePicture::PhaseRing(_)) => self
+                            .values
+                            .and_then(|v| v.ring_live(module.id, widget))
+                            .map(crate::budget::Newest::Ring),
+                        Some(crate::face::FacePicture::Response) | None => continue,
+                    }
                 };
                 faces.push(crate::budget::MovingFace {
                     face: (module.id, widget),

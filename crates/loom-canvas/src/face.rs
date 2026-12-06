@@ -177,12 +177,24 @@ pub struct FaceValue {
     /// size drops them from the end, never the first (module-faces.md, A
     /// face on a tile).
     pub parts: Vec<String>,
-    /// A number line's still picture: its rulers, ticks, zone, guard line,
-    /// and notes. `None` on every other archetype.
-    pub number_line: Option<number_line::LinePicture>,
-    /// A phase ring's still picture: one ring or two, its steps, and its
-    /// fire mark. `None` on every other archetype.
-    pub phase_ring: Option<phase_ring::RingPicture>,
+    /// The archetype's own still picture, beside the curves and handles
+    /// every face has.
+    pub picture: FacePicture,
+}
+
+/// An archetype's own still picture. One variant per archetype that has
+/// one, so a new archetype is a new variant, and every `match` on it fails
+/// to build until the new one is wired (module-faces.md, How it is built).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub enum FacePicture {
+    /// A response curve, computed or measured: it draws
+    /// [`FaceValue::curves`] and needs nothing more.
+    #[default]
+    Response,
+    /// A number line's rulers, ticks, zone, guard line, and notes.
+    NumberLine(number_line::LinePicture),
+    /// A phase ring's one ring or two, its steps, and its fire mark.
+    PhaseRing(phase_ring::RingPicture),
 }
 
 /// One response curve.
@@ -259,7 +271,7 @@ impl FaceLayout {
     pub fn reduced(rect: Rect, face: &FaceView) -> Self {
         match face.archetype {
             Archetype::ResponseCurve => Self::curve(rect, 0),
-            _ => Self::new(rect, face),
+            Archetype::NumberLine | Archetype::PhaseRing(_) => Self::new(rect, face),
         }
     }
 
@@ -332,7 +344,7 @@ impl FaceLayout {
     pub fn handle_centre(&self, place: HandlePlace) -> Point {
         match self.archetype {
             Archetype::PhaseRing(_) => phase_ring::handle_centre(self, place),
-            _ => self.at(place.x, place.y),
+            Archetype::ResponseCurve | Archetype::NumberLine => self.at(place.x, place.y),
         }
     }
 
@@ -528,13 +540,16 @@ pub(crate) fn build(
     let Some(value) = value.filter(|_| layout.fits) else {
         return;
     };
-    if let Some(picture) = &value.number_line {
-        number_line::build(layout, picture, &value.handles, full, style, shapes);
-        return;
-    }
-    if let Some(picture) = &value.phase_ring {
-        phase_ring::build(layout, picture, full, style, shapes);
-        return;
+    match &value.picture {
+        FacePicture::NumberLine(picture) => {
+            number_line::build(layout, picture, &value.handles, full, style, shapes);
+            return;
+        }
+        FacePicture::PhaseRing(picture) => {
+            phase_ring::build(layout, picture, full, style, shapes);
+            return;
+        }
+        FacePicture::Response => {}
     }
     let plot = layout.plot;
     for x in octave_lines().filter(|_| full) {

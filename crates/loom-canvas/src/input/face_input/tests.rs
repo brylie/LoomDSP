@@ -1121,7 +1121,7 @@ fn a_number_line_with_more_than_one_voice_says_voice_1() {
             0,
             WidgetValue {
                 face: Some(FaceValue {
-                    number_line: Some(crate::face::number_line::LinePicture {
+                    picture: crate::face::FacePicture::NumberLine(crate::face::number_line::LinePicture {
                         rulers: vec![crate::face::number_line::RulerView::default()],
                         ..crate::face::number_line::LinePicture::default()
                     }),
@@ -1187,7 +1187,7 @@ fn a_small_number_line_shows_its_live_words_as_text() {
         WidgetValue {
             face: Some(FaceValue {
                 parts: vec!["Clamp.".to_string()],
-                number_line: Some(crate::face::number_line::LinePicture::default()),
+                picture: crate::face::FacePicture::NumberLine(crate::face::number_line::LinePicture::default()),
                 ..FaceValue::default()
             }),
             ..WidgetValue::default()
@@ -1243,7 +1243,7 @@ fn a_held_ring_reading_waits_for_the_tick_and_moves_no_draw_key() {
         0,
         WidgetValue {
             face: Some(FaceValue {
-                phase_ring: Some(crate::face::phase_ring::RingPicture::default()),
+                picture: crate::face::FacePicture::PhaseRing(crate::face::phase_ring::RingPicture::default()),
                 ..FaceValue::default()
             }),
             ..WidgetValue::default()
@@ -1343,7 +1343,7 @@ fn a_ring_with_more_than_one_voice_says_voice_1() {
             0,
             WidgetValue {
                 face: Some(FaceValue {
-                    phase_ring: Some(crate::face::phase_ring::RingPicture::default()),
+                    picture: crate::face::FacePicture::PhaseRing(crate::face::phase_ring::RingPicture::default()),
                     ..FaceValue::default()
                 }),
                 ..WidgetValue::default()

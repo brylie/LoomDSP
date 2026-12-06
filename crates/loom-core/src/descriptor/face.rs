@@ -392,7 +392,12 @@ impl PartialEq for FaceDraw {
                     && a.inputs() == b.inputs()
                     && a.output() == b.output()
             }
-            _ => false,
+            // Every variant named, so a new one fails to build here until
+            // it says how it compares.
+            (
+                Self::ResponseCurve { .. } | Self::Measured { .. } | Self::NumberLine { .. } | Self::PhaseRing { .. },
+                _,
+            ) => false,
         }
     }
 }

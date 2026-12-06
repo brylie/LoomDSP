@@ -46,24 +46,29 @@ impl CanvasModel<'_> {
                 // only the output's dot (rule 7).
                 // What the frame budget let it draw, or with nothing held,
                 // as at the Reduced step or with reduced motion, the newest.
-                if let (Some(picture), Some(values)) = (&value.number_line, self.values) {
-                    let held = state.faces.line((module.id, widget));
-                    let marks = held
-                        .or_else(|| values.line_live(module.id, widget))
-                        .map_or(&[][..], |live| &live.marks);
-                    overlay.shapes.extend(crate::face::number_line::marks(
-                        &layout, picture, marks, full, self.style,
-                    ));
-                }
-                if let (Some(picture), Some(values)) = (&value.phase_ring, self.values)
-                    && let Some(live) = state
-                        .faces
-                        .ring((module.id, widget))
-                        .or_else(|| values.ring_live(module.id, widget))
-                {
-                    overlay
-                        .shapes
-                        .extend(crate::face::phase_ring::marks(&layout, picture, live, full, self.style));
+                match (&value.picture, self.values) {
+                    (crate::face::FacePicture::NumberLine(picture), Some(values)) => {
+                        let held = state.faces.line((module.id, widget));
+                        let marks = held
+                            .or_else(|| values.line_live(module.id, widget))
+                            .map_or(&[][..], |live| &live.marks);
+                        overlay.shapes.extend(crate::face::number_line::marks(
+                            &layout, picture, marks, full, self.style,
+                        ));
+                    }
+                    (crate::face::FacePicture::PhaseRing(picture), Some(values)) => {
+                        if let Some(live) = state
+                            .faces
+                            .ring((module.id, widget))
+                            .or_else(|| values.ring_live(module.id, widget))
+                        {
+                            overlay
+                                .shapes
+                                .extend(crate::face::phase_ring::marks(&layout, picture, live, full, self.style));
+                        }
+                    }
+                    (crate::face::FacePicture::Response, _)
+                    | (crate::face::FacePicture::NumberLine(_) | crate::face::FacePicture::PhaseRing(_), None) => {}
                 }
                 if !full {
                     continue;

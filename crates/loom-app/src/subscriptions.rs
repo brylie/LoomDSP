@@ -103,7 +103,12 @@ impl App {
                     // at most every 100 ms. Only a response curve's read is
                     // its band (The band).
                     if let Some(face) = w.face_spec() {
-                        let band = matches!(face.draws, loom_core::FaceDraw::ResponseCurve { .. });
+                        let band = match face.draws {
+                            loom_core::FaceDraw::ResponseCurve { .. } => true,
+                            loom_core::FaceDraw::Measured { .. }
+                            | loom_core::FaceDraw::NumberLine { .. }
+                            | loom_core::FaceDraw::PhaseRing { .. } => false,
+                        };
                         return face
                             .reads
                             .iter()
