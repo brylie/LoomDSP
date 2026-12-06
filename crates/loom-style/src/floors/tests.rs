@@ -450,3 +450,18 @@ fn the_marks_of_a_panels_items_read_on_it() {
         assert!(ratio >= MARK_CONTRAST, "{name}: {ratio:.2}:1");
     }
 }
+
+/// A taps face's first repeat, in the audio role, and its later repeats,
+/// in the face dim token, are told apart by at least [`ROLES_APART`] in
+/// every vision, on top of their heights and the spoken line
+/// (module-faces.md, The taps face, Colour).
+#[test]
+fn the_taps_stems_are_told_apart_in_every_vision() {
+    use crate::measure::Vision;
+    let first = DARK.roles.audio;
+    let faded = DARK.surfaces.text_dim;
+    for vision in Vision::ALL {
+        let d = vision.delta_e(first, faded);
+        assert!(d >= ROLES_APART, "{vision:?}: ΔE {d:.1}");
+    }
+}

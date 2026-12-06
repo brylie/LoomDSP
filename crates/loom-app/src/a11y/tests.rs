@@ -6186,3 +6186,140 @@ fn a_step_grid_is_named_by_its_slots_label_or_its_caption() {
     assert_eq!(name(on("pattern")).as_deref(), Some(pattern.label));
     assert_eq!(name(on("scale")).as_deref(), Some("Scale"), "its caption");
 }
+
+/// The Delay's face description in tape-echo.ron, read each 33 ms frame
+/// for two seconds while an LFO at 8 Hz moves `param` on `module`, with
+/// `notes` choosing its time mode: each change, in ms from the start, with
+/// the words, and the readout's words for its time at that frame.
+fn delay_words_under_lfo(module: u32, param: &str, notes: bool) -> Vec<(u64, String, String)> {
+    use std::time::Duration;
+    let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
+    ui.reader_starts();
+    {
+        let app = ui.app_mut();
+        let c = &mut app.session.controller;
+        let delay = loom_core::ModuleId(7);
+        c.set_param_named(delay, "time_mode", if notes { 1.0 } else { 0.0 })
+            .unwrap();
+        let lfo = c.add_module("loom.mod.lfo").unwrap();
+        c.set_param_named(lfo, "rate", 8.0).unwrap();
+        c.add_assignment_named(lfo, "out", loom_core::ModuleId(module), param, 0.2)
+            .unwrap();
+        app.commit();
+    }
+    let index = loom_modules::fx::delay::DELAY
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.face_spec().is_some())
+        .unwrap();
+    let mut tracker = crate::lights::Tracker::default();
+    let mut changes: Vec<(u64, String, String)> = Vec::new();
+    for n in 0..60_u64 {
+        ui.app_mut().process(1_584);
+        if let Some(watch) = ui.app().watched_lights() {
+            let readings: Vec<f32> = watch.read().iter().map(|&(_, r)| r).collect();
+            let now = ui.now();
+            if let Some(change) = tracker.read(&watch.lights, &readings, now) {
+                tracker.sent(&change);
+                ui.send(Message::Lights(change.snapshot));
+            }
+        }
+        let _ = ui.redraw();
+        let _ = ui.wake_after(Duration::from_millis(33));
+        let words = delay_face_words(&mut ui);
+        let readout = ui
+            .app()
+            .session
+            .values
+            .get(7, index)
+            .and_then(|v| v.face.as_ref())
+            .and_then(|face| face.readouts.first().map(|(_, words)| words.clone()))
+            .unwrap_or_default();
+        if changes.last().is_none_or(|(_, last, _)| *last != words) {
+            changes.push((n * 33, words, readout));
+        }
+    }
+    changes
+}
+
+/// The time words in a readout: "1/8 dotted, 469 ms" gives "469 ms", and
+/// "469 ms" itself.
+fn readout_time(readout: &str) -> &str {
+    readout.rsplit(", ").next().unwrap_or(readout)
+}
+
+/// Driven by a tempo ramp in Notes mode, and by an assignment on the time
+/// in Seconds, the Delay face's line follows the time it moves to, agrees
+/// with the readout, and changes at most every 250 ms (module-faces.md,
+/// The taps face, Acceptance criteria; `ui.a11y_tree()` test).
+#[test]
+fn the_delays_line_follows_a_ramp_and_an_assignment_at_most_every_250_ms() {
+    for (module, param, notes) in [(7, "time", false), (1, "tempo", true)] {
+        let changes = delay_words_under_lfo(module, param, notes);
+        let at: Vec<u64> = changes.iter().map(|(ms, ..)| *ms).collect();
+        assert!(changes.len() >= 3, "{param}: the line moves: {at:?}");
+        assert!(
+            at[1..].windows(2).all(|pair| pair[1] - pair[0] >= 250 - 33),
+            "{param}: at most every 250 ms: {at:?}"
+        );
+        for (ms, words, readout) in &changes[1..] {
+            let time = readout_time(readout);
+            assert!(
+                words.contains(time),
+                "{param} at {ms} ms: the line says the readout's {time}: {words}"
+            );
+        }
+    }
+}
+
+/// Every built face's node is in the tree at every zoom step, the header
+/// and jacks step included, with its name and a description; and the
+/// 1-Sample Delay's tile node has its name and description (module-faces.md,
+/// The taps face, Acceptance criteria; one table-driven tree test).
+#[test]
+fn every_built_faces_node_is_in_the_tree_at_every_zoom_step() {
+    let mut app = crate::tests::app();
+    let mut faces = Vec::new();
+    for d in loom_modules::registry().iter() {
+        let Some((_, face)) = d.face() else { continue };
+        // A patch has one Transport, which the new patch already holds.
+        let c = &mut app.session.controller;
+        let id = match c.transport_module().filter(|_| d.role.is_transport()) {
+            Some(transport) => transport,
+            None => c.add_module(d.id).unwrap(),
+        };
+        let node = app.session.controller.graph().node(id).unwrap();
+        let (index, _) = node.descriptor.face().unwrap();
+        let (w, h) = d.widget_size(&d.panel.widgets[index]);
+        faces.push(crate::faces::view(d, face, w, h, &node.params).name);
+    }
+    let delay1 = app.session.controller.add_module("loom.time.delay1").unwrap();
+    app.commit();
+    assert!(faces.len() >= 29, "{} faces", faces.len());
+    let mut ui = crate::ui_test::Ui::with_app(app);
+    ui.reader_starts();
+    let zooms = loom_style::DARK.detail_zooms();
+    for zoom in [zooms.full, zooms.reduced, zooms.reduced * 0.8] {
+        ui.zoom_canvas(zoom);
+        let tree = ui.a11y_tree();
+        for name in &faces {
+            let node = tree.node(name);
+            assert!(
+                node.description().is_some_and(|words| !words.is_empty()),
+                "{name} at {zoom}: no description"
+            );
+        }
+        let tile = tree.node_by_id(&tile_id(delay1.0));
+        assert!(
+            tile.name().is_some_and(|name| !name.is_empty()),
+            "the 1-Sample Delay's name at {zoom}"
+        );
+        assert!(
+            tile.description()
+                .is_some_and(|words| words.contains(loom_modules::io::UNIT_DELAY.description)),
+            "the 1-Sample Delay says what it is at {zoom}: {:?}",
+            tile.description()
+        );
+    }
+}

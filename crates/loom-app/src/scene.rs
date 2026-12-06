@@ -857,13 +857,14 @@ pub fn set_ghosts(
 /// band runs from the knob to what the module uses: `reading`, its display
 /// value, or for a face that reads none, the modulated parameter; with
 /// reduced motion, the last second's range from `reduced` (module-faces.md,
-/// The band). The description and the bands are live values (rule 2).
+/// The band). The description and the bands are live values (rule 2),
+/// and so is the picture when `ramped`: a tempo ramp moved it.
 fn fill_face(
     values: &mut PanelValues,
     controller: &Controller,
     hierarchy: &Hierarchy,
     (id, node, index, face): (ModuleId, &loom_core::Node, usize, &loom_core::FaceSpec),
-    (reading, tempo): (Option<f32>, loom_core::Tempo),
+    (reading, tempo, ramped): (Option<f32>, loom_core::Tempo, bool),
     reduced: Option<&FaceRanges>,
 ) {
     let d = node.descriptor;
@@ -926,10 +927,18 @@ fn fill_face(
         }
         values.set_band(id.0, index, along, band);
     }
+    // A picture a tempo ramp moved is a live value, as its words are, so
+    // a screen reader gets it at most every 250 ms; any other change is
+    // steady.
+    let set = if ramped {
+        PanelValues::set_live
+    } else {
+        PanelValues::set
+    };
     if let Some(slot) = slot {
-        values.set(slot.0, index, value.clone());
+        set(values, slot.0, index, value.clone());
     }
-    values.set(id.0, index, value);
+    set(values, id.0, index, value);
 }
 
 /// Sets one number line's picture, description, and live marks: its
@@ -1158,7 +1167,7 @@ pub fn update_face_bands(
             controller,
             hierarchy,
             (id, node, index, face),
-            (None, tempo),
+            (None, tempo, false),
             reduced,
         );
     }
@@ -1222,7 +1231,14 @@ pub fn update_panel_values_dragging(
                 let reading = shown.get(&(id.0, index)).map(|(stored, _, _)| *stored);
                 let tempo = readings.tempo.unwrap_or_else(|| tempo_now(controller));
                 let face = (id, node, index, face);
-                fill_face(values, controller, hierarchy, face, (reading, tempo), reduced);
+                fill_face(
+                    values,
+                    controller,
+                    hierarchy,
+                    face,
+                    (reading, tempo, readings.ramped),
+                    reduced,
+                );
                 continue;
             }
             let value = if let WidgetKind::Shape { sample, .. } = w.kind {

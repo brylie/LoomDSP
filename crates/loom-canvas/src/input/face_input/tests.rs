@@ -406,7 +406,8 @@ fn a_drag_on_a_handle_moves_its_twins_and_not_the_tile() {
 }
 
 /// A focused face's ring, and a focused handle's at either end of its axis,
-/// are the focus ring's width on screen within 0.1 px and lie inside the
+/// on a response curve and on a taps face, unsigned and signed, are the
+/// focus ring's width on screen within 0.1 px and lie inside the
 /// face's area: with the outer edge at least 2 px in at 100% and at the
 /// default zoom, and never past its edge at `MIN_ZOOM`, where the focused
 /// tile still draws at Full (module-faces.md, Its rings never cross a
@@ -414,7 +415,21 @@ fn a_drag_on_a_handle_moves_its_twins_and_not_the_tile() {
 /// zoom).
 #[test]
 fn every_face_ring_lies_inside_the_face() {
-    let scene = Scene::new(vec![face_module(vec![handle(1, Some(2))])], Vec::new());
+    use crate::face::Archetype;
+    for archetype in [Archetype::ResponseCurve, Archetype::Taps(false), Archetype::Taps(true)] {
+        rings_inside(archetype);
+    }
+}
+
+/// [`every_face_ring_lies_inside_the_face`] for one archetype: a taps face
+/// has one axis per handle, its handles kept one radius inside the plot.
+fn rings_inside(archetype: crate::face::Archetype) {
+    let across = matches!(archetype, crate::face::Archetype::ResponseCurve).then_some(2);
+    let mut module = face_module(vec![handle(1, across)]);
+    if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
+        face.archetype = archetype;
+    }
+    let scene = Scene::new(vec![module], Vec::new());
     let selected = BTreeSet::from([1]);
     let area = scene.module(1).unwrap().widget_bounds(0).unwrap();
     for zoom in [1.0, DARK.default_zoom(), crate::MIN_ZOOM] {
@@ -457,7 +472,7 @@ fn every_face_ring_lies_inside_the_face() {
                 .filter(|s| s.border() == focus)
                 .map(|s| s.rect())
                 .collect();
-            assert_eq!(rings.len(), 1, "one ring at {zoom}: {rings:?}");
+            assert_eq!(rings.len(), 1, "{archetype:?}: one ring at {zoom}: {rings:?}");
             let width = overlay
                 .shapes
                 .iter()
@@ -482,7 +497,7 @@ fn every_face_ring_lies_inside_the_face() {
                     && y >= area.y + inset
                     && x + w <= area.x + area.width - inset
                     && y + h <= area.y + area.height - inset,
-                "{:?} inside {area:?} at {zoom}",
+                "{archetype:?}: {:?} inside {area:?} at {zoom}",
                 rings[0]
             );
         }
@@ -1865,4 +1880,39 @@ fn a_narrow_readout_row_drops_what_follows_the_comma_first() {
         }
     }
     assert_eq!(seen, [true; 3], "the whole, the short form, and the cut");
+}
+
+/// A handle's hover text says what its readout says, so a held time says
+/// where it is held; with no readout for it, its twin's own text
+/// (module-faces.md, The taps face, The handles).
+#[test]
+fn a_handles_hover_text_says_its_readout() {
+    let scene = Scene::new(vec![face_module(vec![handle(1, None)])], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let mut values = values(&[MIDDLE]);
+    values.set(
+        1,
+        1,
+        WidgetValue {
+            position: 0.5,
+            text: "10 ms".into(),
+            ..WidgetValue::default()
+        },
+    );
+    let target = crate::HoverTarget::Handle(1, 0, 0);
+    let said = |values: &PanelValues| {
+        let canvas = CanvasModel::new(&scene, &selected).values(values);
+        let (_, _, value, _) = canvas
+            .hover_content(&CanvasInput::default(), target)
+            .expect("its hover text");
+        value.map(|text| text.into_owned())
+    };
+    assert_eq!(said(&values).as_deref(), Some("10 ms"), "the twin's text");
+    let mut held = values.clone();
+    let mut face = held.get(1, 0).cloned().unwrap();
+    if let Some(value) = face.face.as_mut() {
+        value.readouts = vec![("Cutoff".into(), "10 ms, held at 65 ms".into())];
+    }
+    held.set(1, 0, face);
+    assert_eq!(said(&held).as_deref(), Some("10 ms, held at 65 ms"));
 }

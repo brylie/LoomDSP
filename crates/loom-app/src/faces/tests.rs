@@ -534,6 +534,10 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         "the number lines of module-faces.md's table, Phase Wrap and Fold with them"
     );
     assert_eq!(faces[3], 3, "the Delay, the Delay Line, and the All-Pass");
+    for id in ["loom.time.delay", "loom.time.allpass"] {
+        let d = loom_modules::registry().get(id).expect(id);
+        assert_eq!((d.panel.width, d.panel.height), (9, 8), "{id}'s panel");
+    }
 }
 
 /// Every lookup of the control for a handle's parameter lands on its knob

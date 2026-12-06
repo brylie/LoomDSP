@@ -805,3 +805,72 @@ fn no_part_of_a_face_is_white() {
         assert!(lines.iter().all(|line| line.colour() != white), "no line is white");
     }
 }
+
+/// No part of a taps face is white either: its axis, ticks, labels'
+/// marks, stems solid and faded, falling line and cap, band, handles, the
+/// hollow mark and its guide, and a past-the-end arrow (module-faces.md,
+/// The taps face, Colour).
+#[test]
+fn no_part_of_a_taps_face_is_white() {
+    use crate::face::FacePicture;
+    use crate::face::number_line::End;
+    use crate::face::taps::{Decade, EchoPicture, EchoStem};
+    let rect = Rect::new(Point::ORIGIN, Size::new(360.0, 90.0));
+    for signed in [false, true] {
+        let face = FaceView {
+            archetype: crate::face::Archetype::Taps(signed),
+            width: 24,
+            height: 6,
+            handles: vec![HandleView::default(); 3],
+            readout_rows: 1,
+            legend: Vec::new(),
+            measured: false,
+            name: "Delay taps".into(),
+        };
+        let mut stems: Vec<EchoStem> = (0..200)
+            .map(|i| EchoStem {
+                at: 0.3 + i as f32 * 0.002,
+                level: if signed && i % 2 == 1 { -0.4 } else { 0.6 },
+                faded: i > 2,
+                holds_handle: i == 0,
+            })
+            .collect();
+        stems.push(EchoStem {
+            at: 0.9,
+            level: 0.2,
+            faded: true,
+            holds_handle: false,
+        });
+        let echoes = EchoPicture {
+            ends: ["1 ms".into(), "8 s".into()],
+            decades: vec![Decade {
+                at: 0.5,
+                label: "100 ms".into(),
+            }],
+            beats: vec![0.4, 0.5, 0.6],
+            stems,
+            hollow: Some(1),
+            past: vec![None, None, Some(End::High)],
+        };
+        let place = |x: f32, y: f32| HandlePlace { x, y, shown: true };
+        let value = FaceValue {
+            handles: vec![place(0.3, 0.6), place(0.6, 0.5), place(1.0, 0.3)],
+            picture: FacePicture::Taps(echoes),
+            ..FaceValue::default()
+        };
+        let (mut shapes, lines, over) = picture(rect, &face, &value, &[[0.3, 0.6]], true, &DARK);
+        shapes.extend(over);
+        assert!(!shapes.is_empty() && !lines.is_empty());
+        for white in [DARK.roles.selection, DARK.surfaces.text] {
+            let white = loom_ui::paint::packed(white);
+            assert!(
+                shapes.iter().all(|s| s.border() != white && s.fill() != white),
+                "signed {signed}: no shape is white"
+            );
+            assert!(
+                lines.iter().all(|line| line.colour() != white),
+                "signed {signed}: no line is white"
+            );
+        }
+    }
+}

@@ -201,6 +201,11 @@ fn the_delays_face_shows_its_repeats_and_readouts() {
         value.line,
         "Delay, Clean. 375 ms, a dotted eighth. Feedback 40%, 8 echoes above minus 60 dB."
     );
+    // A face too small for its readouts drops them, and its line still
+    // holds their words.
+    for (_, words) in &value.readouts {
+        assert!(value.line.contains(words.as_str()), "{words} in the line");
+    }
     controller.set_param_named(id, "time_mode", 1.0).unwrap();
     let value = face_value(&controller);
     let shown: Vec<bool> = value.handles.iter().map(|h| h.shown).collect();
@@ -712,4 +717,309 @@ fn the_face_tempo_takes_an_edit_at_once_and_a_ramp_at_a_boundary() {
     // An edit 10 ms after that applies at once.
     let edit = later + Duration::from_millis(10);
     assert_eq!(tempo.step((at(90.0), at(90.0)), edit, every), at(90.0));
+}
+
+/// Diffuse with 4 taps and the knob at 10 ms: the Time handle stays on the
+/// knob, at 10 ms, while the time is held at the mode's floor times the
+/// taps, so the first repeat's last stem sits at about 65 ms; the readout
+/// and the line say "held at" and that time, and there is no hollow mark,
+/// so no guide (module-faces.md, The taps face, The handles).
+#[test]
+fn diffuse_with_four_taps_holds_the_time_and_says_where() {
+    let (mut controller, id) = one("loom.fx.delay");
+    controller.set_param_named(id, "mode", 2.0).unwrap();
+    controller.set_param_named(id, "taps", 4.0).unwrap();
+    controller.set_param_named(id, "time", 0.01).unwrap();
+    let node = controller.graph().node(id).unwrap();
+    let (_, face) = node.descriptor.face().unwrap();
+    let value = crate::faces::value(node.descriptor, face, node, 48_000.0, TEMPO, &|_| false);
+    let loom_canvas::FacePicture::Taps(picture) = &value.picture else {
+        panic!("a taps picture")
+    };
+    let axis = [0.001, 8.0];
+    assert!(
+        (value.handles[0].x - log_position(0.01, axis)).abs() < 1e-6,
+        "Time on its knob"
+    );
+    let first_repeat = picture.stems.iter().rfind(|stem| !stem.faded).expect("stems");
+    let (low, high) = (log_position(0.06, axis), log_position(0.07, axis));
+    assert!(
+        (low..high).contains(&first_repeat.at),
+        "the last stem of the first repeat near 65 ms: {}",
+        first_repeat.at
+    );
+    assert_eq!(picture.hollow, None, "no hollow mark, so no guide");
+    let (label, words) = &value.readouts[0];
+    assert_eq!(label, "Time");
+    assert!(words.starts_with("10.0 ms, held at 65"), "{words}");
+    assert!(value.line.contains("Held at 65"), "{}", value.line);
+}
+
+/// The Delay's Time handle sits at its knob's place on the fixed axis, at
+/// every mode, tap count, and feedback, at height `1 / N` (module-faces.md,
+/// The taps face, The handles).
+#[test]
+fn the_delays_time_handle_sits_on_its_knob_at_every_setting() {
+    let (mut controller, id) = one("loom.fx.delay");
+    controller.set_param_named(id, "time", 0.3).unwrap();
+    for mode in 0..6 {
+        for taps in 1..=4 {
+            for feedback in [0.0, 50.0, 100.0] {
+                for (name, value) in [("mode", mode as f32), ("taps", taps as f32), ("feedback", feedback)] {
+                    controller.set_param_named(id, name, value).unwrap();
+                }
+                let node = controller.graph().node(id).unwrap();
+                let (_, face) = node.descriptor.face().unwrap();
+                let value = crate::faces::value(node.descriptor, face, node, 48_000.0, TEMPO, &|_| false);
+                let time = value.handles[0];
+                let at = (mode, taps, feedback);
+                assert!((time.x - log_position(0.3, [0.001, 8.0])).abs() < 1e-6, "{at:?}");
+                // Taps counts only in the tapped modes; Reverse and Shimmer
+                // have one tap.
+                let tapped = taps_shown(&controller, id);
+                let n = if tapped { taps as f32 } else { 1.0 };
+                assert!((time.y - 1.0 / n).abs() < 1e-6, "{at:?}: {}", time.y);
+            }
+        }
+    }
+}
+
+/// True when the Delay's Taps knob shows in its mode now.
+fn taps_shown(controller: &loom_core::Controller, id: loom_core::ModuleId) -> bool {
+    let node = controller.graph().node(id).unwrap();
+    let taps = node.descriptor.param_index("taps").unwrap();
+    node.descriptor.is_shown(taps, &node.params)
+}
+
+/// Marks past the axis end sit at it with an arrow: Clean, 1 tap, 6 s puts
+/// the Feedback handle, at 12 s, at the right end; Shimmer at 6 s puts its
+/// hollow mark, at 2T, there too (module-faces.md, Marks outside the axis
+/// sit at its end).
+#[test]
+fn a_feedback_mark_past_8_s_sits_at_the_end_with_an_arrow() {
+    for mode in [0.0, 5.0] {
+        let (mut controller, id) = one("loom.fx.delay");
+        for (name, value) in [("mode", mode), ("taps", 1.0), ("time", 6.0)] {
+            controller.set_param_named(id, name, value).unwrap();
+        }
+        let node = controller.graph().node(id).unwrap();
+        let (_, face) = node.descriptor.face().unwrap();
+        let value = crate::faces::value(node.descriptor, face, node, 48_000.0, TEMPO, &|_| false);
+        let loom_canvas::FacePicture::Taps(picture) = &value.picture else {
+            panic!("a taps picture")
+        };
+        assert_eq!(picture.past[2], Some(loom_canvas::End::High), "mode {mode}");
+        assert_eq!(value.handles[2].x, 1.0, "mode {mode}: at the end");
+        assert!(value.handles[2].shown, "mode {mode}");
+    }
+}
+
+/// The Delay's face widget index on its panel.
+fn delay_face_index() -> usize {
+    DELAY
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.face_spec().is_some())
+        .expect("the Delay has a face")
+}
+
+/// An app with a Delay whose Time an LFO at `rate` Hz moves, shown on the
+/// canvas, with its clock stepped by hand; with no LFO when `rate` is 0.
+fn delay_under_lfo(rate: f32, reduced: bool) -> (crate::App, loom_core::ModuleId) {
+    use crate::Message;
+    use loom_canvas::CanvasEvent;
+    let mut app = crate::tests::app();
+    app.clock = crate::clock::Clock::stepped(std::time::Instant::now());
+    let c = &mut app.session.controller;
+    let delay = c.add_module("loom.fx.delay").unwrap();
+    if rate > 0.0 {
+        let lfo = c.add_module("loom.mod.lfo").unwrap();
+        c.set_param_named(lfo, "rate", rate).unwrap();
+        c.add_assignment_named(lfo, "out", delay, "time", 0.3).unwrap();
+    }
+    app.commit();
+    if reduced {
+        let _ = app.send(Message::Preferences(crate::settings::Message::ReducedMotion(
+            crate::preferences::ReducedMotion::On,
+        )));
+    }
+    let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![delay.0])));
+    (app, delay)
+}
+
+/// One frame of 33 ms: the engine runs, the light thread's `tracker` reads
+/// the lights as it does, stepping them with motion reduced, what changed
+/// reaches the app, and the clock moves on.
+fn delay_frame(app: &mut crate::App, tracker: &mut crate::lights::Tracker) {
+    app.process(1_584);
+    let watch = app.watched_lights().expect("the face's read");
+    let readings: Vec<f32> = watch.read().iter().map(|&(_, r)| r).collect();
+    if let Some(change) = tracker.read(&watch.lights, &readings, app.clock.now()) {
+        tracker.sent(&change);
+        let _ = app.send(crate::Message::Lights(change.snapshot));
+    }
+    app.clock.advance(std::time::Duration::from_millis(33));
+}
+
+/// The Delay's band under an assignment on its Time runs from T, the knob,
+/// to `time_now`, the time it moves to; with the time unmodulated there is
+/// none (module-faces.md, The band shows modulation).
+#[test]
+fn an_assignment_on_the_delays_time_shows_a_band_from_t_to_time_now() {
+    let index = delay_face_index();
+    let (mut still, id) = delay_under_lfo(0.0, false);
+    let mut tracker = crate::lights::Tracker::default();
+    for _ in 0..4 {
+        delay_frame(&mut still, &mut tracker);
+    }
+    assert_eq!(still.session.values.band(id.0, index, "time"), None, "nothing moves it");
+    let (mut app, id) = delay_under_lfo(2.0, false);
+    let mut tracker = crate::lights::Tracker::default();
+    for _ in 0..8 {
+        delay_frame(&mut app, &mut tracker);
+    }
+    let [from, to] = app
+        .session
+        .values
+        .band(id.0, index, "time")
+        .expect("a band from the assignment");
+    let axis = [0.001, 8.0];
+    assert!((from - log_position(0.375, axis)).abs() < 1e-3, "from T: {from}");
+    // `time_now` as the face last read it: the light's reading, which the
+    // readout hold keeps up to 100 ms.
+    let time_now = *app.session.lights.get(&(id.0, index, 0)).expect("time_now's reading");
+    assert!(
+        (to - log_position(time_now, axis)).abs() < 1e-3,
+        "to {to}, time now {time_now}"
+    );
+    assert!(
+        app.face_line(id.0, index)
+            .is_some_and(|line| line.contains("moves the time"))
+    );
+}
+
+/// With reduced motion on, the Delay's band under an LFO at 8 Hz moves only
+/// on the first frame past each 250 ms boundary; with nothing moving it and
+/// a still tempo, the face's picture is the same with motion reduced and
+/// not (module-faces.md, Reduced motion).
+#[test]
+fn with_reduced_motion_the_delays_band_steps_and_a_still_face_is_the_same() {
+    let index = delay_face_index();
+    let (mut app, id) = delay_under_lfo(8.0, true);
+    let mut tracker = crate::lights::Tracker::default();
+    let mut moves = Vec::new();
+    let mut last = None;
+    for n in 0..60_u64 {
+        delay_frame(&mut app, &mut tracker);
+        let band = app.session.values.band(id.0, index, "time");
+        if last.is_some() && last != Some(band) {
+            moves.push(n * 33);
+        }
+        last = Some(band);
+    }
+    assert!(moves.len() >= 3, "the band still moves: {moves:?}");
+    assert!(moves.len() <= 9, "at most four times a second: {moves:?}");
+    assert!(
+        moves.windows(2).all(|pair| pair[1] - pair[0] >= 250 - 33),
+        "at most every 250 ms: {moves:?}"
+    );
+    let face_of = |reduced: bool| {
+        let (mut app, id) = delay_under_lfo(0.0, reduced);
+        let mut tracker = crate::lights::Tracker::default();
+        (0..20)
+            .map(|_| {
+                delay_frame(&mut app, &mut tracker);
+                app.session.values.get(id.0, index).and_then(|v| v.face.clone())
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(face_of(true), face_of(false), "a still face draws the same frames");
+}
+
+/// The band's sentence on the Delay in Notes mode says the shared unit
+/// once, from T, the note's time, to the time used: "1 assignment moves
+/// the time 375 to 500 ms." (module-faces.md, The band shows modulation).
+#[test]
+fn the_delays_band_sentence_in_notes_says_the_unit_once() {
+    let (mut controller, id) = one("loom.fx.delay");
+    controller.set_param_named(id, "time_mode", 1.0).unwrap();
+    let node = controller.graph().node(id).unwrap();
+    let face = node.descriptor.face().unwrap().1;
+    let time = DELAY.param_index("time").unwrap();
+    let (anchor, axis, spec) = crate::faces::band_terms(face, node, time, 48_000.0, TEMPO).unwrap();
+    assert_eq!(anchor, 0.375, "a dotted eighth at 120 BPM");
+    let one_assignment = BandSources {
+        input: false,
+        assignments: 1,
+    };
+    assert_eq!(
+        crate::faces::band_sentence(one_assignment, &spec, anchor, Some([0.5; 2]), axis).as_deref(),
+        Some("1 assignment moves the time 375 to 500 ms.")
+    );
+}
+
+/// The Delay's parameter `name` now.
+fn delay_param(ui: &crate::ui_test::Ui, name: &str) -> f32 {
+    let node = ui
+        .app()
+        .session
+        .controller
+        .graph()
+        .node(loom_core::ModuleId(7))
+        .unwrap();
+    node.params[DELAY.param_index(name).unwrap()]
+}
+
+/// Focuses the node at the path `focus`, presses `key` with `modifiers`,
+/// and gives the Delay's `name` after it, from `start`.
+fn after_key(
+    ui: &mut crate::ui_test::Ui,
+    (name, start): (&str, f32),
+    focus: &[&str],
+    key: loom_ui_core::Key,
+    modifiers: loom_ui_core::Modifiers,
+) -> f32 {
+    ui.app_mut().set_param(7, DELAY.param_index(name).unwrap(), start);
+    let _ = ui.redraw();
+    ui.a11y_action(focus, accesskit::Action::Focus);
+    assert_eq!(ui.a11y_tree().focused().name(), focus.last().copied());
+    // Inside a face of several handles the arrows move between them, so a
+    // handle takes Space, its grab, first (module-faces.md, With several).
+    if focus.last().is_some_and(|name| name.ends_with(" handle")) {
+        ui.tap_key(loom_ui_core::Key::Space, loom_ui_core::Modifiers::NONE);
+    }
+    ui.tap_key(key, modifiers);
+    delay_param(ui, name)
+}
+
+/// Each of the Delay's handles, grabbed, moves as an arrow on its twin
+/// does, Shift finer as on its twin; Home on a handle is not the handle's,
+/// so it sets nothing (module-faces.md, The taps face, Acceptance criteria; headless
+/// `Ui` test).
+#[test]
+fn each_delay_handle_moves_as_an_arrow_on_its_twin() {
+    use loom_ui_core::{Key, Modifiers};
+    let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
+    ui.app_mut().set_param(7, DELAY.param_index("time_mode").unwrap(), 0.0);
+    let shift = Modifiers {
+        shift: true,
+        ..Modifiers::NONE
+    };
+    let tile = "Delay, Filters and effects";
+    for (name, start, handle, twin, key) in [
+        ("time", 0.3, "Time handle", "Time", Key::Right),
+        ("feedback", 40.0, "Feedback handle", "Feedback", Key::Up),
+    ] {
+        let handle_path: &[&str] = &[tile, handle];
+        let twin_path: &[&str] = &["Patch canvas", tile, twin];
+        for modifiers in [Modifiers::NONE, shift] {
+            let by_handle = after_key(&mut ui, (name, start), handle_path, key, modifiers);
+            let by_twin = after_key(&mut ui, (name, start), twin_path, key, modifiers);
+            assert_ne!(by_handle, start, "{handle} moves");
+            assert_eq!(by_handle, by_twin, "{handle} with {modifiers:?} as {twin}");
+        }
+        let home = after_key(&mut ui, (name, start), handle_path, Key::Home, Modifiers::NONE);
+        assert_eq!(home, start, "Home goes on to the canvas from {handle}");
+    }
 }

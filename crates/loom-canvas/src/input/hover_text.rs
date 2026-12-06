@@ -385,15 +385,21 @@ impl CanvasModel<'_> {
                 } else {
                     handle_view.name.as_str()
                 };
-                let value = self
-                    .values
-                    .and_then(|v| v.get(id, twin))
-                    .map(|v| v.text.as_str())
+                let (_, layout, face_value) = self.face_parts(id, widget)?;
+                let place = *face_value.handles.get(handle)?;
+                // The face's readout for the handle where it has one, so a
+                // held time says where it is held, as the readout does
+                // (module-faces.md, The taps face, The handles); else the
+                // twin's own text.
+                let readout = face_value
+                    .readouts
+                    .iter()
+                    .find(|(label, _)| *label == view.label)
+                    .map(|(_, words)| words.clone());
+                let value = readout
+                    .or_else(|| self.values.and_then(|v| v.get(id, twin)).map(|v| v.text.clone()))
                     .filter(|text| !text.is_empty())
                     .map(Cow::from);
-                let (_, layout, place) = self
-                    .face_parts(id, widget)
-                    .and_then(|(f, layout, value)| value.handles.get(handle).map(|p| (f, layout, *p)))?;
                 Some((title, &view.hover, value, layout.handle_rect(place)))
             }
             HoverTarget::Title(id) => {

@@ -89,10 +89,13 @@ pub(crate) fn canvas_nodes(
         // header's POLY shows (visual-system.md, Module anatomy).
         let voices = tile.voices.map(|voices| format!("{voices} voices."));
         // A module whose face is not built yet says its spoken line after
-        // its neighbours (canvas-accessibility.md, rule 19).
+        // its neighbours (canvas-accessibility.md, rule 19), and a module
+        // with nothing to show says what it is (module-faces.md, A module
+        // with nothing to show).
         let description = [
             voices.as_ref(),
             neighbours.or(tile.description.as_ref()),
+            tile.about.as_ref(),
             tile.spoken.as_ref(),
         ]
         .into_iter()

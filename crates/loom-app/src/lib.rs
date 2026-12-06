@@ -1545,6 +1545,7 @@ impl App {
             scene::tempo_now(&self.session.controller),
         );
         readings.tempo = Some(self.session.face_tempo.step(tempos, self.clock.now(), every));
+        readings.ramped = self.session.face_tempo.ramped();
         // With reduced motion a number line's dots step every 250 ms: the
         // samples are taken at the boundaries and held between. The counts
         // stay current, so a reset shows at once.

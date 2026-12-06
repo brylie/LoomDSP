@@ -354,6 +354,13 @@ pub struct Tile {
     /// (canvas-accessibility.md, rule 19). Left out for other tiles.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub spoken: Option<String>,
+    /// What a tile with nothing to show says it is: its module's
+    /// description, for a module with an empty panel, such as the 1-Sample
+    /// Delay. A screen reader hears it after the neighbours
+    /// (module-faces.md, A module with nothing to show). Left out for other
+    /// tiles.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub about: Option<String>,
     /// How many voices the module runs as, when more than one: its header
     /// shows POLY, and a screen reader hears "N voices" (visual-system.md,
     /// Module anatomy). Left out for one voice.
@@ -847,6 +854,9 @@ impl App {
                 .slot(loom_core::ModuleId(m.id))
                 .map(|_| m.hover.description.clone()),
             spoken: self.spoken_line(loom_core::ModuleId(m.id)),
+            about: (m.panel.widgets.is_empty() && self.session.hierarchy.slot(loom_core::ModuleId(m.id)).is_none())
+                .then(|| m.hover.description.clone())
+                .filter(|about| !about.is_empty()),
             voices: m.is_poly().then_some(m.voices),
             bounds: m.bounds().into(),
             inputs: m

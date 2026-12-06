@@ -460,3 +460,33 @@ fn beat_ticks_stand_above_the_axis_at_least_their_gap_apart() {
         "a picture with no beats has no beat ticks"
     );
 }
+
+/// The All-Pass at a gain of -0.95: its echoes alternate in sign, and the
+/// merged ones fall into one line through their sizes above the axis,
+/// which never crosses it (module-faces.md, Close stems merge).
+#[test]
+fn an_alternating_all_pass_merges_into_a_line_above_its_axis() {
+    let axis_ends = [0.0001, 0.2];
+    let gain = -0.95_f32;
+    let mut stems = vec![EchoStem {
+        at: 0.0,
+        level: -gain,
+        faded: false,
+        holds_handle: false,
+    }];
+    stems.extend((1..=20).map(|k| EchoStem {
+        at: crate::face::log_position(0.01 * k as f32, axis_ends),
+        level: (1.0 - gain * gain) * gain.powi(k - 1),
+        faded: false,
+        holds_handle: k == 1,
+    }));
+    let picture = EchoPicture { stems, ..all_pass() };
+    let layout = FaceLayout::new(delay_line_rect(), &view_of(true));
+    let (_, lines, _) = drawn(&layout, &picture, &[], &[], true);
+    assert!(!lines.is_empty(), "the close echoes merge");
+    let axis = axis_y(&layout);
+    assert!(lines.iter().all(|line| {
+        let (from, to) = line.ends();
+        from.y <= axis && to.y <= axis
+    }));
+}
