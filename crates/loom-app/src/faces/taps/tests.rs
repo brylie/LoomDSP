@@ -409,7 +409,7 @@ fn note_index(name: &str) -> f32 {
 }
 
 /// The Note handle is a slider over the choice index: 0 to the last, step
-/// 1, its value text the note's name; Increment steps the select's order,
+/// 1, its description the note's name; Increment steps the select's order,
 /// and SetValue takes an index (module-faces.md, A choice as a handle's
 /// twin; `ui.a11y_set_value` test).
 #[test]
@@ -472,8 +472,9 @@ fn mode_index(name: &str) -> f32 {
         .expect("a mode") as f32
 }
 
-/// Sets the Transport's (module 1) tempo and time signature, and the
-/// Delay's Notes mode on note `note`, then draws.
+/// Sets the Transport's (module 1) tempo and time signature, `numerator`
+/// over a quarter note (the denominator's choice index 2), and the Delay's
+/// Notes mode on note `note`, then draws.
 fn notes_at(ui: &mut crate::ui_test::Ui, bpm: f32, numerator: f32, note: &str) {
     let transport = ui
         .app()
@@ -483,7 +484,7 @@ fn notes_at(ui: &mut crate::ui_test::Ui, bpm: f32, numerator: f32, note: &str) {
         .node(loom_core::ModuleId(1))
         .unwrap()
         .descriptor;
-    for (name, value) in [("tempo", bpm), ("numerator", numerator), ("denominator", 4.0)] {
+    for (name, value) in [("tempo", bpm), ("numerator", numerator), ("denominator", 2.0)] {
         let index = transport.param_index(name).expect(name);
         ui.app_mut().set_param(1, index, value);
     }
@@ -546,6 +547,37 @@ fn the_note_handle_snaps_to_the_nearest_true_place() {
             .set_param(7, DELAY.param_index("time_note").unwrap(), note_index("1/2"));
         let _ = ui.redraw();
     }
+}
+
+/// A tempo change during a Note drag moves the notes' places, and the next
+/// move snaps against the places as they are then: at 120 BPM the pointer
+/// holds "1/8" at 250 ms; at 240 BPM, 250 ms is "1/4" (module-faces.md, A
+/// choice as a handle's twin; headless `Ui` test).
+#[test]
+fn a_note_drag_snaps_to_the_places_after_a_tempo_change() {
+    let mut ui = delay_at_full(40.0);
+    notes_at(&mut ui, 120.0, 4.0, "1/8");
+    let at = axis_point(&mut ui, 0.25);
+    ui.move_to(at);
+    ui.press();
+    ui.move_to(loom_ui_core::Point::new(at.x + 4.0, at.y));
+    ui.move_to(at);
+    assert_eq!(note_now(&ui), note_index("1/8"), "held at 250 ms");
+    let tempo = ui
+        .app()
+        .session
+        .controller
+        .graph()
+        .node(loom_core::ModuleId(1))
+        .unwrap()
+        .descriptor
+        .param_index("tempo")
+        .unwrap();
+    ui.app_mut().set_param(1, tempo, 240.0);
+    let _ = ui.redraw();
+    ui.move_to(loom_ui_core::Point::new(at.x, at.y + 3.0));
+    ui.release();
+    assert_eq!(note_now(&ui), note_index("1/4"), "250 ms is a quarter note at 240 BPM");
 }
 
 /// At 20 BPM the arrows step the long notes at the axis end in the
@@ -752,6 +784,38 @@ fn the_face_tempo_takes_an_edit_at_once_and_a_ramp_at_a_boundary() {
     // An edit 10 ms after that applies at once.
     let edit = later + Duration::from_millis(10);
     assert_eq!(tempo.step((at(90.0), at(90.0)), edit, every), at(90.0));
+}
+
+/// The cap counts from the last move, not from fixed boundaries: a live
+/// change served late, at 190 ms, holds the next one until 290 ms, so two
+/// moves are never closer than 100 ms however the frames fall (module-faces.md,
+/// The taps face, Drawing).
+#[test]
+fn the_face_tempo_waits_its_cap_from_the_last_move() {
+    use std::time::{Duration, Instant};
+    let mut tempo = crate::faces::FaceTempo::default();
+    let start = Instant::now();
+    let every = crate::faces::FaceTempo::EVERY;
+    let at = |bpm: f64| loom_core::Tempo { bpm, ..TEMPO };
+    let ms = |n: u64| start + Duration::from_millis(n);
+    let edited = at(120.0);
+    assert_eq!(tempo.step((edited, at(120.0)), ms(0), every), at(120.0));
+    assert_eq!(
+        tempo.step((edited, at(121.0)), ms(190), every),
+        at(121.0),
+        "late, so at once"
+    );
+    assert_eq!(
+        tempo.step((edited, at(122.0)), ms(200), every),
+        at(121.0),
+        "10 ms on: waits"
+    );
+    assert_eq!(
+        tempo.step((edited, at(122.0)), ms(289), every),
+        at(121.0),
+        "99 ms on: waits"
+    );
+    assert_eq!(tempo.step((edited, at(122.0)), ms(290), every), at(122.0), "100 ms on");
 }
 
 /// Diffuse with 4 taps and the knob at 10 ms: the Time handle stays on the
@@ -1232,6 +1296,21 @@ fn a_ramp_alone_is_a_live_picture_and_an_edit_during_it_steady() {
         steady,
         "an edit during the ramp is steady"
     );
+}
+
+/// The face reads the Transport's denominator as its choice's index, as the
+/// engine does: the default is 4/4, four quarter notes in a bar, and 6 over
+/// index 3 is 6/8, three, so "1 bar" means the bar the Delay plays.
+#[test]
+fn the_face_reads_the_transports_signature_as_the_engine_does() {
+    let (mut app, _) = delay_under_lfo(0.0, false);
+    let quarters = |app: &crate::App| crate::scene::edited_tempo(&app.session.controller).quarters_per_bar;
+    assert_eq!(quarters(&app), 4.0, "4/4 by default");
+    let c = &mut app.session.controller;
+    let transport = c.transport_module().expect("the Transport");
+    c.set_param_named(transport, "numerator", 6.0).unwrap();
+    c.set_param_named(transport, "denominator", 3.0).unwrap();
+    assert_eq!(quarters(&app), 3.0, "6/8");
 }
 
 /// With a Constant on the Transport's tempo, in Notes mode, the face's

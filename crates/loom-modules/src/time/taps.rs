@@ -52,15 +52,26 @@ pub(super) fn line_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPicture
     }
 }
 
-/// The Delay Line's words: "Delay Line. 200 ms." (module-faces.md, The
-/// taps face, by module).
+/// A line's time in its words: the knob's, and where a floor holds it, the
+/// time it plays too, "0.10 ms, held at 0.13 ms", as its readout says. The
+/// face fills `time_now`, the first display value, with T, the time the
+/// stems are drawn at, so it differs from the knob only when T is held.
+fn time_words(read: &PanelRead<'_>, param: usize, default: f32) -> String {
+    let knob = read.params.get(param).copied().unwrap_or(default);
+    let text = loom_core::seconds_text(f64::from(knob), None);
+    match read.displays.first() {
+        Some(&time) if (time - knob).abs() > knob * 1e-4 => {
+            format!("{text}, held at {}", loom_core::seconds_text(f64::from(time), None))
+        }
+        _ => text,
+    }
+}
+
+/// The Delay Line's words: "Delay Line. 200 ms.", with "held at" where a
+/// floor holds its time (module-faces.md, The taps face, by module).
 pub(super) fn line_words(read: &PanelRead<'_>) -> String {
-    let time = read
-        .params
-        .get(LINE_TIME)
-        .copied()
-        .unwrap_or(DELAY.params[LINE_TIME].default);
-    format!("Delay Line. {}.", loom_core::seconds_text(f64::from(time), None))
+    let time = time_words(read, LINE_TIME, DELAY.params[LINE_TIME].default);
+    format!("Delay Line. {time}.")
 }
 
 /// The Delay Line's face: one stem on 0.1 ms to 2 s, the Time handle on it.
@@ -140,11 +151,7 @@ pub(super) fn pass_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPicture
 /// minus 60 dB."; at a negative gain "gain minus 0.50"; at a gain that
 /// reads 0.00, "a plain delay" (module-faces.md, The taps face, by module).
 pub(super) fn pass_words(read: &PanelRead<'_>) -> String {
-    let time = read
-        .params
-        .get(PASS_TIME)
-        .copied()
-        .unwrap_or(ALLPASS.params[PASS_TIME].default);
+    let time = time_words(read, PASS_TIME, ALLPASS.params[PASS_TIME].default);
     let gain = pass_gain(read.params);
     let hundredths = (gain * 100.0).round();
     let sign = if hundredths < 0.0 { "minus " } else { "" };
@@ -154,9 +161,8 @@ pub(super) fn pass_words(read: &PanelRead<'_>) -> String {
         count => format!("{count} echoes above minus 60 dB"),
     };
     format!(
-        "All-Pass. {}, gain {sign}{:.2}, {echoes}.",
-        loom_core::seconds_text(f64::from(time), None),
-        hundredths.abs() / 100.0,
+        "All-Pass. {time}, gain {sign}{:.2}, {echoes}.",
+        hundredths.abs() / 100.0
     )
 }
 

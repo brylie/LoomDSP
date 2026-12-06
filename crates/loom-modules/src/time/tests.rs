@@ -563,10 +563,12 @@ fn time_now_is_the_time_read_at_any_block_size() {
             2.0,
         ),
     ] {
-        let fresh = make(knob);
+        // A knob away from its default shows before any frame: `reset`,
+        // which follows a new module's first values, sets `time_now`.
+        let fresh = make(knob * 0.5);
         let mut values = [0.0; 1];
         fresh.displays(&mut values);
-        assert_eq!(values[0], knob, "{name}: the knob before any frame");
+        assert_eq!(values[0], knob * 0.5, "{name}: the knob before any frame");
         for (time_in, want) in [
             (&sweep, knob + 0.05),
             (&past_the_end, most),

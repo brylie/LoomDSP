@@ -224,3 +224,26 @@ fn the_clamp_with_no_buffer_is_the_lines_own() {
         );
     }
 }
+
+/// A size under 2 is read as 2, the shortest line [`DelayLine::with_samples`]
+/// builds, so the helpers give a line's own clamp and never cross their
+/// bounds.
+#[test]
+fn the_clamp_with_no_buffer_takes_the_shortest_line_for_a_size_under_2() {
+    for small in [0, 1] {
+        let line = DelayLine::with_samples(small);
+        let allpass = Allpass::with_samples(small);
+        for raw in [0.5, 1.5, 3.0] {
+            assert_eq!(
+                DelayLine::tick_samples_for(raw, small),
+                line.tick_samples(raw),
+                "{small}, {raw}"
+            );
+            assert_eq!(
+                Allpass::tick_samples_for(raw, small),
+                allpass.tick_samples(raw),
+                "{small}, {raw}"
+            );
+        }
+    }
+}

@@ -340,7 +340,7 @@ impl CanvasModel<'_> {
                             .filter_map(|(&a, shortened)| {
                                 let (label, number) = value.readouts.get(a)?;
                                 let number = if short { shortened.as_str() } else { number.as_str() };
-                                let widest = crate::face::axis(face, a).map_or(number, |axis| &axis.widest);
+                                let widest = crate::face::axis(face, value, a).map_or(number, |axis| &axis.widest);
                                 let mut width = |text: &str, style| painter.measure(text, style, None).width / zoom;
                                 Some(Readout {
                                     label,

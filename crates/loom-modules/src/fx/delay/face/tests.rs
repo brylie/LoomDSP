@@ -37,16 +37,25 @@ fn the_delays_stems_are_its_repeats_and_taps() {
     let picture = delay_stems(&four, TEMPO, RATE);
     let (time, held) = taps_time(&four, TEMPO, RATE);
     assert_eq!((picture.time, picture.held), (time, held));
-    for (i, stem) in picture.stems.iter().enumerate() {
-        let (repeat, k) = (i / 4, i % 4 + 1);
-        let at = (repeat as f64 + k as f64 / 4.0) * time;
-        let level = 0.5f64.powi(repeat as i32) * (5 - k) as f64 / 4.0;
+    // Every stem of every repeat above -60 dB, up to the axis's end, in
+    // time order: a repeat's quiet last taps can fall under the floor while
+    // the next repeat's first taps are still above it.
+    let expected: Vec<(f64, f64, bool)> = (0..64)
+        .flat_map(|repeat| {
+            (1..=4).map(move |k| {
+                let at = (repeat as f64 + k as f64 / 4.0) * time;
+                let level = 0.5f64.powi(repeat) * (5 - k) as f64 / 4.0;
+                (at, level, repeat > 0)
+            })
+        })
+        .filter(|&(at, level, _)| level > FLOOR && at <= MOST_SECONDS)
+        .collect();
+    assert_eq!(picture.stems.len(), expected.len());
+    for (i, (stem, (at, level, faded))) in picture.stems.iter().zip(&expected).enumerate() {
         assert!((f64::from(stem.time) - at).abs() < 1e-6, "{i}: {stem:?}");
         assert!((f64::from(stem.level) - level).abs() < 1e-6, "{i}: {stem:?}");
-        assert_eq!(stem.faded, repeat > 0, "{i}");
+        assert_eq!(stem.faded, *faded, "{i}");
     }
-    let last = picture.stems.last().expect("stems");
-    assert!(f64::from(last.level) > FLOOR && f64::from(last.level) * 0.5 <= FLOOR * 4.0);
     assert_eq!(picture.hollow, None);
     // Time at the knob, Note at its own length, both at 1 / N; Feedback on
     // the first stem of the second repeat.
@@ -56,6 +65,27 @@ fn the_delays_stems_are_its_repeats_and_taps() {
     assert_eq!(picture.handles[2][1], 0.5);
     let second = &picture.stems[4];
     assert_eq!([second.time, second.level], picture.handles[2]);
+}
+
+/// A repeat whose last taps fall under -60 dB ends there, and the next
+/// repeat's first taps, still above it, are drawn: at 10 ms, 4 taps, and
+/// 50%, repeat 8's fourth tap is under the floor, and repeat 9 has stems at
+/// 92.5 and 95 ms (module-faces.md, Close stems merge: every echo above -60
+/// dB).
+#[test]
+fn a_repeat_under_the_floor_does_not_end_the_next_one() {
+    let short = params(&[
+        (Delay::MODE, CLEAN as f32),
+        (Delay::TIME, 0.01),
+        (Delay::TAPS, 4.0),
+        (Delay::FEEDBACK, 50.0),
+    ]);
+    let picture = delay_stems(&short, TEMPO, RATE);
+    let at = |seconds: f32| picture.stems.iter().any(|stem| (stem.time - seconds).abs() < 1e-6);
+    assert!(at(0.0875), "repeat 8, tap 3");
+    assert!(!at(0.09), "repeat 8, tap 4, under the floor");
+    assert!(at(0.0925) && at(0.095), "repeat 9, taps 1 and 2");
+    assert!(picture.stems.iter().all(|stem| f64::from(stem.level) > FLOOR));
 }
 
 /// At 100% feedback the repeats hold, so the stems stop at the axis's end,

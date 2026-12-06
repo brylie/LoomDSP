@@ -232,6 +232,11 @@ impl TimeKnob {
     pub(crate) fn settle(&mut self) {
         self.position.reset(self.position.target());
     }
+
+    /// The knob's exact value, in seconds: the time it glides to.
+    pub(crate) fn seconds(&self) -> f32 {
+        self.seconds
+    }
 }
 
 /// Runtime state for `loom.time.delay`.
@@ -310,10 +315,14 @@ impl Module for Delay {
         if index == Self::TIME { self.time.gliding() } else { None }
     }
 
-    /// Clears the delay buffer and settles the delay-time smoother.
+    /// Clears the delay buffer and settles the delay-time smoother. Its
+    /// `time_now` is then the knob's time, through the line's clamp, so the
+    /// readout shows the knob before the first frame runs.
     fn reset(&mut self) {
         self.buffer.reset();
         self.time.settle();
+        let raw = f64::from(self.time.seconds()) * self.sample_rate;
+        self.time_now = (self.buffer.tick_samples(raw) / self.sample_rate) as f32;
     }
 }
 
@@ -404,11 +413,15 @@ impl Module for Allpass {
         }
     }
 
-    /// Clears the delay buffer and settles the time and gain smoothers.
+    /// Clears the delay buffer and settles the time and gain smoothers. Its
+    /// `time_now` is then the knob's time, through the line's clamp, so the
+    /// readout shows the knob before the first frame runs.
     fn reset(&mut self) {
         self.buffer.reset();
         self.time.settle();
         self.gain.reset(self.gain.target());
+        let raw = f64::from(self.time.seconds()) * self.sample_rate;
+        self.time_now = (self.buffer.tick_samples(raw) / self.sample_rate) as f32;
     }
 }
 

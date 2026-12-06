@@ -1173,4 +1173,21 @@ fn the_registry_refuses_each_bad_taps_face() {
         let error = module.check_panel().unwrap_err();
         assert!(error.contains("a choice's twin is a select"), "{error}");
     }
+    // A choice handle with its select and a knob on it too, the knob first:
+    // the knob would be its twin, so the panel is refused.
+    let widgets: &'static [Widget] = Box::leak(Box::new([
+        Widget::face(0, 0, 9, 5, &TAPS),
+        Widget::knob(0, 5, "time"),
+        Widget::knob(3, 5, "note"),
+        Widget::select(5, 5, "note"),
+        Widget::knob(0, 8, "feedback"),
+    ]));
+    let module = ModuleDescriptor {
+        params: &TAPS_PARAMS,
+        displays: &TIME_NOW,
+        panel: Panel::new(9, 11, widgets),
+        ..NAMED
+    };
+    let error = module.check_panel().unwrap_err();
+    assert!(error.contains("its select alone"), "{error}");
 }

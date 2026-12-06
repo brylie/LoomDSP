@@ -36,12 +36,21 @@ pub(super) fn delay_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPictur
     let one_stem = ONE_STEM.contains(&settings.mode);
     let mut stems = Vec::new();
     let mut level = 1.0;
+    // A repeat's first tap is its loudest, at `level`: once it is under
+    // the floor, so is every later stem. A later tap under the floor ends
+    // only its own repeat, since the next repeat's first tap can be louder.
     'repeats: for repeat in 0.. {
+        if level <= FLOOR || (one_stem && repeat > 0) {
+            break;
+        }
         for k in 1..=taps {
             let at = (repeat as f64 + k as f64 / taps as f64) * time;
             let size = level * (taps - k + 1) as f64 / taps as f64;
-            if at > MOST_SECONDS || size <= FLOOR || (one_stem && repeat > 0) {
+            if at > MOST_SECONDS {
                 break 'repeats;
+            }
+            if size <= FLOOR {
+                break;
             }
             stems.push(Stem {
                 time: at as f32,

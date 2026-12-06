@@ -42,7 +42,7 @@ One picture shows the module close up, at each level of detail, with the pointer
 - **Modulation:** each range arc shows whole, and its dot sits on it.
 - **Signals:** the driven cell shows what the module does. The same words and marks must still say so with reduced motion and in each colour vision.
 - **Focus:** you can tell at a glance which part has the keys.
-- **Dragging:** in each dragged cell, the handle and its twin moved together, and nothing else moved.
+- **Dragging:** in each dragged cell, the handle and its twin moved together, and no unrelated parameter changed. The face's picture may follow the edited parameter: when the Delay's Time moves, its stems and the Feedback handle move with it.
 
 ## What a picture cannot show
 

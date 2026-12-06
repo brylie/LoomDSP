@@ -1926,6 +1926,11 @@ fn a_taps_face_with_two_shown_handles_shows_its_readouts_at_rest() {
         h
     };
     let mut module = face_module(vec![labelled(1, "Time"), labelled(2, "Note"), labelled(3, "Feedback")]);
+    if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
+        for (handle, widest) in face.handles.iter_mut().zip(["8.00 s", "1/8 dotted", "100%"]) {
+            handle.axes[0].widest = widest.into();
+        }
+    }
     module.panel.width = 24;
     if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
         face.archetype = crate::face::Archetype::Taps(true);
@@ -1979,6 +1984,21 @@ fn a_taps_face_with_two_shown_handles_shows_its_readouts_at_rest() {
         notes,
         ["Note", "1/8 dotted, 375 ms", "Feedback", "50%"],
         "Notes, at rest"
+    );
+    // Each readout's box is as wide as its own axis's widest value, counted
+    // over the shown handles as the readouts are: in Notes mode the first
+    // is Note's, not the hidden Time's.
+    let WidgetViewKind::Face(face) = &scene.module(1).unwrap().panel.widgets[0].kind else {
+        unreachable!("widget 0 is the face")
+    };
+    let value = crate::face::FaceValue {
+        handles: vec![hidden, MIDDLE, MIDDLE],
+        ..crate::face::FaceValue::default()
+    };
+    let widest = |a| crate::face::axis(face, &value, a).map(|axis| axis.widest.as_str());
+    assert_eq!(
+        (widest(0), widest(1), widest(2)),
+        (Some("1/8 dotted"), Some("100%"), None)
     );
 }
 

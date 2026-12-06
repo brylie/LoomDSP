@@ -180,10 +180,12 @@ impl DelayLine {
 
     /// The delay [`tick`](Self::tick) reads at for `raw_samples` on a line
     /// of `max_samples`, worked out with no buffer, so a module's face takes
-    /// its time from the same code its `process` runs.
+    /// its time from the same code its `process` runs. `max_samples` is
+    /// raised to 2, as [`with_samples`](Self::with_samples) raises it, since
+    /// no line is shorter.
     #[inline]
     pub fn tick_samples_for(raw_samples: f64, max_samples: usize) -> f64 {
-        Self::clamp_to(raw_samples, 1.0, max_samples)
+        Self::clamp_to(raw_samples, 1.0, max_samples.max(2))
     }
 
     /// One sample: writes `input` at age 0, reads at `raw_samples` clamped to
@@ -265,9 +267,11 @@ impl Allpass {
     /// The delay [`tick`](Self::tick) reads at for `raw_samples` on an
     /// all-pass of `max_samples`, worked out with no buffer, so a module's
     /// face takes its time from the same code its `process` runs.
+    /// `max_samples` is raised to 2, as no line is shorter, so the bounds
+    /// never cross.
     #[inline]
     pub fn tick_samples_for(raw_samples: f64, max_samples: usize) -> f64 {
-        DelayLine::clamp_to(raw_samples, 2.0, max_samples)
+        DelayLine::clamp_to(raw_samples, 2.0, max_samples.max(2))
     }
 
     /// One sample: reads at `raw_samples` clamped to `[2.0, max_samples]` (so

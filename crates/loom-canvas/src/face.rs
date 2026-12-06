@@ -513,10 +513,18 @@ pub fn readouts(face: &FaceView, value: &FaceValue, picked: Option<usize>) -> Ve
     }
 }
 
-/// The face's axes in order, across its handles: what an index into
-/// [`FaceValue::readouts`] names.
-pub fn axis(face: &FaceView, index: usize) -> Option<&AxisView> {
-    face.handles.iter().flat_map(|handle| &handle.axes).nth(index)
+/// The axis an index into [`FaceValue::readouts`] names: the face's axes in
+/// order, across its handles, and on a taps face across the handles it
+/// shows only, as [`readouts`] counts them, so a hidden Time never lends
+/// Note its widest value.
+pub fn axis<'a>(face: &'a FaceView, value: &FaceValue, index: usize) -> Option<&'a AxisView> {
+    let taps = matches!(face.archetype, Archetype::Taps(_));
+    face.handles
+        .iter()
+        .enumerate()
+        .filter(|(h, _)| !taps || value.handles.get(*h).is_some_and(|place| place.shown))
+        .flat_map(|(_, handle)| &handle.axes)
+        .nth(index)
 }
 
 /// Where `hz` falls on the frequency axis, from 0 at 20 Hz to 1 at 20 kHz, by

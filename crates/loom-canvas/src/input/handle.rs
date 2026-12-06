@@ -688,8 +688,8 @@ impl CanvasModel<'_> {
                         let moved = screen - *last;
                         *last = screen;
                         let module = *module;
-                        let feel = (state.modifiers.shift, state.camera.zoom);
-                        self.drag_handle(module, (axes, choice), moved, feel, out);
+                        let pointer = state.camera.to_world(screen);
+                        self.drag_handle(module, (axes, choice), (moved, pointer), state.modifiers.shift, out);
                     }
                     Interaction::Pad {
                         module,

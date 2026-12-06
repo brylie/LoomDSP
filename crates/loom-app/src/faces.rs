@@ -802,16 +802,19 @@ pub(crate) struct FaceReadings {
 /// The tempo the taps faces draw at. An edit of the Transport's tempo or
 /// time signature shows at once; a live change, an assignment's ramp or the
 /// MIDI clock's, moves it at most every 100 ms, or every 250 ms with motion
-/// reduced, so a ramp does not rebuild the still picture on every change
-/// (module-faces.md, The taps face, Drawing and Reduced motion).
+/// reduced, counted from the last time it moved, so a ramp does not rebuild
+/// the still picture on every change (module-faces.md, The taps face,
+/// Drawing and Reduced motion).
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct FaceTempo {
     /// The tempo the faces draw at now.
     now: Option<loom_core::Tempo>,
     /// The settings' tempo at the last step, to tell an edit.
     edited: Option<loom_core::Tempo>,
-    /// The boundaries a live change waits for.
-    gate: crate::motion::Gate,
+    /// When it last moved. Not [`crate::motion::Gate`]'s fixed boundaries:
+    /// a step served late and the boundary after it would be closer than
+    /// the cap.
+    moved: Option<std::time::Instant>,
     /// The tempo before, when the last step moved it by a live change.
     ramped_from: Option<loom_core::Tempo>,
 }
@@ -822,7 +825,7 @@ impl FaceTempo {
 
     /// Takes the settings' tempo `edited` and the tempo playing `live` at
     /// `now`, and gives the tempo the faces draw at: `live` at once after an
-    /// edit, else `live` only at a boundary `every` apart.
+    /// edit, else `live` only once `every` has passed since it last moved.
     pub(crate) fn step(
         &mut self,
         (edited, live): (loom_core::Tempo, loom_core::Tempo),
@@ -830,15 +833,16 @@ impl FaceTempo {
         every: std::time::Duration,
     ) -> loom_core::Tempo {
         self.ramped_from = None;
+        let waited = self.moved.is_none_or(|moved| now >= moved + every);
         if self.edited != Some(edited) || self.now.is_none() {
             // An edit applies now, and the next live move waits a period.
             self.edited = Some(edited);
             self.now = Some(live);
-            self.gate = crate::motion::Gate::default();
-            self.gate.open(now, every);
-        } else if self.now != Some(live) && self.gate.open(now, every) {
+            self.moved = Some(now);
+        } else if self.now != Some(live) && waited {
             self.ramped_from = self.now;
             self.now = Some(live);
+            self.moved = Some(now);
         }
         self.now.unwrap_or(live)
     }

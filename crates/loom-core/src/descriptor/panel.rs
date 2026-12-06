@@ -1464,6 +1464,16 @@ impl ModuleDescriptor {
                         "handle on `{param}`: a choice's twin is a select bound to it on the same panel"
                     ));
                 }
+                // Its twin is the first widget that twins it, so a knob,
+                // fader, or number on it too would take the select's place.
+                if widgets
+                    .iter()
+                    .any(|w| !matches!(w.kind, WidgetKind::Select) && w.is_twin_of(param))
+                {
+                    return Err(format!(
+                        "handle on `{param}`: a choice's twin is its select alone; no knob, fader, or number may be bound to it"
+                    ));
+                }
             } else if !widgets.iter().any(|w| w.is_twin_of(param)) {
                 return Err(format!(
                     "handle on `{param}`: needs a knob twin, a knob, fader, number, or range piece bound to it on the same panel"

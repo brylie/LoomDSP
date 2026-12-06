@@ -1607,10 +1607,8 @@ fn tempo_of(controller: &Controller, live: bool) -> loom_core::Tempo {
             transport.tempo = loom_core::clamp_tempo(f64::from(tempo));
         }
         if let (Some(top), Some(bottom)) = (param("numerator"), param("denominator")) {
-            let signature = loom_core::TimeSignature::new(top.round() as u32, bottom.round() as u32);
-            if signature.is_valid() {
-                transport.time_signature = signature;
-            }
+            // The denominator is a choice's index, as the Transport reads it.
+            transport.time_signature = loom_modules::transport::time_signature_of(top, bottom);
         }
     }
     let bpm = controller

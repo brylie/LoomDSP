@@ -224,3 +224,42 @@ fn the_time_handle_names_the_stem_it_sits_on() {
     // 0.1 ms at 8 kHz is under a sample, so the floor of 2 holds it.
     assert_eq!(pass(0.0001, 0.5, 8_000.0), [None], "held at its floor");
 }
+
+/// A line whose time a floor holds says so, as its readout does: the
+/// knob's time, then "held at" and the time it plays, which the face gives
+/// its words as `time_now` (module-faces.md, The taps face, by module).
+#[test]
+fn a_held_time_is_said_held_in_the_words() {
+    let said = |words: fn(&PanelRead<'_>) -> String, played: f64, params: &[f32]| {
+        words(&PanelRead {
+            displays: &[played as f32],
+            params,
+            tempo: 120.0,
+            beats_per_bar: 4.0,
+        })
+    };
+    let mut line: Vec<f32> = DELAY.params.iter().map(|p| p.default).collect();
+    line[LINE_TIME] = 0.0001;
+    let (t, held) = line_time(&line, TEMPO, 8_000.0);
+    assert!(held, "0.1 ms at 8 kHz is under the 1-sample floor");
+    let floor = loom_core::seconds_text(t, None);
+    assert_eq!(
+        said(line_words, t, &line),
+        format!("Delay Line. 0.10 ms, held at {floor}.")
+    );
+    let mut pass: Vec<f32> = ALLPASS.params.iter().map(|p| p.default).collect();
+    pass[PASS_TIME] = 0.0001;
+    let (t, held) = pass_time(&pass, TEMPO, 8_000.0);
+    assert!(held, "the floor of 2 samples holds it");
+    let floor = loom_core::seconds_text(t, None);
+    assert!(
+        said(pass_words, t, &pass).starts_with(&format!("All-Pass. 0.10 ms, held at {floor}, gain 0.50")),
+        "{}",
+        said(pass_words, t, &pass)
+    );
+    // Not held: the knob's time alone.
+    line[LINE_TIME] = 0.2;
+    let (t, held) = line_time(&line, TEMPO, 48_000.0);
+    assert!(!held);
+    assert_eq!(said(line_words, t, &line), "Delay Line. 200 ms.");
+}
