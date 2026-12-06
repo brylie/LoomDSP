@@ -104,6 +104,15 @@ const TRANSPORT_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             range: loom_core::PortRange::Signal,
             channels: Channels::PerChannel,
         },
+        PortSpec {
+            name: "reset",
+            label: "Reset",
+            signal: SignalType::Gate,
+            description: "Fires when the transport returns to bar 1 by the Reset button, a trigger into reset, or a MIDI Start, and not on a new time signature.",
+            default: PortDefault::Value(0.0),
+            range: loom_core::PortRange::Signal,
+            channels: Channels::PerChannel,
+        },
     ],
     params: &[
         ParamSpec {
@@ -347,8 +356,18 @@ impl Module for Transport {
             self.run_reader.reset();
         }
         self.run_connected = run_connected;
-        let ([run_in, reset_in], [bar_phase, beat_phase, playing_out, bar_out, beat_out, jump_out]) =
-            io.split::<2, 6>();
+        let (
+            [run_in, reset_in],
+            [
+                bar_phase,
+                beat_phase,
+                playing_out,
+                bar_out,
+                beat_out,
+                jump_out,
+                reset_out,
+            ],
+        ) = io.split::<2, 7>();
         for i in 0..bar_phase.len() {
             if run_connected {
                 let was_high = self.run_reader.is_high();
@@ -372,6 +391,7 @@ impl Module for Transport {
             bar_out[i] = trigger(bar_fired);
             beat_out[i] = trigger(beat_fired);
             jump_out[i] = trigger(i == 0 && transport.jumped());
+            reset_out[i] = trigger(i == 0 && transport.was_reset());
         }
     }
 

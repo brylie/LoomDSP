@@ -42,6 +42,7 @@ fn stopping_holds_and_starting_continues() {
     assert!(transport.info(100_001).position() > held);
 }
 
+/// A reset jumps for one block, and says it was a reset.
 #[test]
 fn reset_jumps_for_one_block() {
     let mut transport = Transport::new(SAMPLE_RATE);
@@ -49,9 +50,12 @@ fn reset_jumps_for_one_block() {
     let info = transport.info(5_000);
     assert_eq!(info.position(), 0.0);
     assert!(info.jumped());
+    assert!(info.was_reset(), "a reset is a jump that says so");
     assert!(!info.later(1).jumped());
+    assert!(!info.later(1).was_reset());
     transport.end_block();
     assert!(!transport.info(5_100).jumped());
+    assert!(!transport.info(5_100).was_reset());
 }
 
 /// A rate phase counts cycles from position 0, and a one-bar cycle is
@@ -84,6 +88,7 @@ fn a_time_signature_change_is_a_jump() {
     transport.set_time_signature(TimeSignature::new(3, 4));
     let info = transport.info(100);
     assert!(info.jumped());
+    assert!(!info.was_reset(), "a new time signature is not a reset");
     assert_eq!(info.position(), before, "the position does not move");
     transport.end_block();
     transport.apply(
@@ -108,6 +113,7 @@ fn a_time_signature_change_is_a_jump() {
         },
     );
     assert!(transport.info(300).jumped());
+    assert!(transport.info(300).was_reset());
     assert_eq!(transport.info(300).position(), 0.0);
 }
 

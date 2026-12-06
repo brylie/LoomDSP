@@ -84,6 +84,75 @@ fn run_and_reset_on_the_panel() {
     assert_eq!(highs(&jump), [8192], "one jump, at the reset");
 }
 
+/// The reset trigger fires on a reset, running or stopped, and not on a
+/// new time signature, which fires only the jump trigger. The same at block
+/// sizes 1, 77, and 512.
+#[test]
+fn the_reset_trigger_fires_only_on_a_reset() {
+    // A whole number of blocks at every size: 77 × 512.
+    const STEP: usize = 39_424;
+    for block in [1, 77, 512] {
+        let (mut parts, transport) = engine(block, |c, t| listen(c, (t, "jump"), (t, "reset")));
+        let (jump, reset) = render_with(&mut parts, 8 * STEP, block, &[], |frame, parts| {
+            let c = &mut parts.controller;
+            match frame / STEP {
+                _ if frame % STEP != 0 => {}
+                2 => drop(c.set_param_named(transport, "numerator", 3.0)),
+                3 => drop(c.set_param_named(transport, "run", 0.0)),
+                4 => drop(c.set_param_named(transport, "reset", 1.0)),
+                5 => drop(c.set_param_named(transport, "run", 1.0)),
+                6 => drop(c.set_param_named(transport, "reset", 0.0)),
+                7 => drop(c.set_param_named(transport, "reset", 1.0)),
+                _ => {}
+            }
+        });
+        assert_eq!(highs(&jump), [2 * STEP, 4 * STEP, 7 * STEP], "block {block}");
+        assert_eq!(highs(&reset), [4 * STEP, 7 * STEP], "block {block}");
+    }
+}
+
+/// A MIDI Start plays from the top, so it fires the reset trigger. A Song
+/// Position Pointer while playing is a jump but not a reset. The same at
+/// block sizes 1, 77, and 512.
+#[test]
+fn midi_start_fires_the_reset_trigger_and_a_song_position_does_not() {
+    let render_clock = |block| {
+        let (mut parts, _) = engine(block, |c, t| listen(c, (t, "jump"), (t, "reset")));
+        let input = loom_core::MidiInputId(1);
+        parts.controller.open_midi_input(input).unwrap();
+        parts.controller.select_midi_clock(Some(input), false).unwrap();
+        let start = 1024;
+        let pointer = start + 10_500;
+        let end = start + 20_001;
+        // Start, a pulse every 1000 frames, and a pointer to bar 2 (16
+        // sixteenths) between two pulses.
+        let mut events: Vec<(usize, Vec<u8>)> = vec![(start, vec![0xfa])];
+        events.extend((0..=20).map(|pulse| (start + pulse * 1000, vec![0xf8])));
+        events.push((pointer, vec![0xf2, 16, 0]));
+        events.sort_by_key(|(at, _)| *at);
+        let mut out = (vec![0.0; end], vec![0.0; end]);
+        let mut next = events.into_iter().peekable();
+        for frame in (0..end).step_by(block) {
+            let limit = (frame + block).min(end);
+            while next.peek().is_some_and(|(at, _)| *at < limit) {
+                let (at, bytes) = next.next().unwrap();
+                assert!(
+                    parts
+                        .midi
+                        .send(loom_core::MidiEvent::from_bytes((at - frame) as u32, &bytes).from_input(input))
+                );
+            }
+            parts.engine.process(&mut out.0[frame..limit], &mut out.1[frame..limit]);
+        }
+        assert_eq!(highs(&out.0), [start, pointer], "block {block}");
+        assert_eq!(highs(&out.1), [start], "block {block}");
+        out
+    };
+    let reference = render_clock(1);
+    assert_eq!(reference, render_clock(77));
+    assert_eq!(reference, render_clock(512));
+}
+
 /// The bar and beat triggers fire on the same frames as a Phase Trigger on
 /// the bar and beat phase outputs, in normal playback.
 #[test]

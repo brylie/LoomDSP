@@ -139,6 +139,8 @@ impl MidiClock {
         let mut jump = false;
         if let Some(run) = self.pending.take() {
             jump = matches!(run, Run::Start);
+            // Start plays from the top, as a reset does.
+            transport.reset_pending |= jump;
             self.origin = if jump { 0.0 } else { old };
             self.pulses = 0;
             self.at_origin = true;
