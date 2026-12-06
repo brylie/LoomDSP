@@ -3,7 +3,7 @@
 //!
 //! The read, the loop seam, and the fades are `SampleRead` in `loom-dsp`.
 //! This module adds the ports, the knobs, the markers' smoothing and jumps
-//! ([`MarkerHold`]), new audio, and the trigger. Until each audio file can
+//! (`MarkerHold`), new audio, and the trigger. Until each audio file can
 //! state its rights (A4b), the reader is registered with the test modules
 //! (rule 18). Explainer: [Playing recorded audio](../../../docs/learn/playing-recorded-audio.md).
 
