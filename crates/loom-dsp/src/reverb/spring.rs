@@ -31,12 +31,6 @@ fn flushed(x: f32) -> f32 {
     if x.abs() < FLUSH { 0.0 } else { x }
 }
 
-/// How many stages run from stage `at` until the next flush, at most `left`.
-#[inline(always)]
-fn piece(at: usize, left: usize) -> usize {
-    (FLUSH_EVERY - at % FLUSH_EVERY).min(left)
-}
-
 /// The transition frequency f_C, where the low loop's chirps have their
 /// longest delay, in Hz (rule 17).
 pub const TRANSITION_HZ: f64 = 4500.0;
@@ -247,92 +241,65 @@ fn stage(a: f32, rest: f32, cell: &mut f32, x: f32) -> f32 {
     a * x + rest * old
 }
 
-/// Two cascades' rows of one length, from stage `at` on, with coefficient
-/// `a`, side by side, so their two chains of stages run together. The values
-/// passed on are flushed where [`Cascade::tick`] flushes them.
-#[inline(always)]
-fn pair(a: f32, rest: f32, rows: [&mut [f32]; 2], mut at: usize, mut x: [f32; 2]) -> [f32; 2] {
-    let [mut left, mut right] = rows;
-    debug_assert_eq!(left.len(), right.len());
-    while !left.is_empty() {
-        if at > 0 && at.is_multiple_of(FLUSH_EVERY) {
-            x = x.map(flushed);
-        }
-        let n = piece(at, left.len());
-        let (l, l_rest) = core::mem::take(&mut left).split_at_mut(n);
-        let (r, r_rest) = core::mem::take(&mut right).split_at_mut(n);
-        x = l.iter_mut().zip(r).fold(x, |[x_l, x_r], (cell_l, cell_r)| {
-            [stage(a, rest, cell_l, x_l), stage(a, rest, cell_r, x_r)]
-        });
-        (left, right, at) = (l_rest, r_rest, at + n);
-    }
-    x
-}
+// The low cascade has exactly two stages for each of the high cascade's,
+// so [`cascades_together`] can run them as one loop.
+const _: () = assert!(LOW_STAGES == 2 * HIGH_STAGES);
 
-/// Four rows of one length from stage 0, the two sides' low cascades with
-/// coefficients `low` and their high cascades with `high`, each as
-/// `(a, 1 - a²)`, side by side, so four chains run together. The values
-/// passed on are flushed where [`Cascade::tick`] flushes them.
-#[inline(always)]
-fn quad(low: (f32, f32), high: (f32, f32), rows: [&mut [f32]; 4], mut x: [f32; 4]) -> [f32; 4] {
-    let [mut ll, mut lr, mut hl, mut hr] = rows;
-    let mut at: usize = 0;
-    while !ll.is_empty() {
-        if at > 0 && at.is_multiple_of(FLUSH_EVERY) {
-            x = x.map(flushed);
-        }
-        let n = piece(at, ll.len());
-        let (a, ll_rest) = core::mem::take(&mut ll).split_at_mut(n);
-        let (b, lr_rest) = core::mem::take(&mut lr).split_at_mut(n);
-        let (c, hl_rest) = core::mem::take(&mut hl).split_at_mut(n);
-        let (d, hr_rest) = core::mem::take(&mut hr).split_at_mut(n);
-        let cells = a.iter_mut().zip(b).zip(c.iter_mut().zip(d));
-        for ((cell_ll, cell_lr), (cell_hl, cell_hr)) in cells {
-            x = [
-                stage(low.0, low.1, cell_ll, x[0]),
-                stage(low.0, low.1, cell_lr, x[1]),
-                stage(high.0, high.1, cell_hl, x[2]),
-                stage(high.0, high.1, cell_hr, x[3]),
-            ];
-        }
-        (ll, lr, hl, hr, at) = (ll_rest, lr_rest, hl_rest, hr_rest, at + n);
-    }
-    x
-}
-
-/// Both sides' low and high cascades for one frame, so four independent
-/// chains of stages run together while both loops have stages, then two.
-/// The result is the same as each cascade's own [`Cascade::tick`].
+/// Both sides' low and high cascades for one frame. Each step of one loop
+/// runs two low stages and one high stage on each side, so four independent
+/// chains of stages run together from the first stage to the last. The
+/// values passed on are flushed where [`Cascade::tick`] flushes them, so the
+/// result is the same as each cascade's own [`Cascade::tick`], bit for bit.
 #[inline]
 fn cascades_together(loops: &mut [[Loop; 2]; 2], inputs: [[f32; 2]; 2]) -> [[f32; 2]; 2] {
     let [[low_l, high_l], [low_r, high_r]] = loops;
-    let low = (low_l.cascade.coefficient, low_l.cascade.rest());
-    let high = (high_l.cascade.coefficient, high_l.cascade.rest());
-    let rows = [
-        low_l.cascade.row(),
-        low_r.cascade.row(),
-        high_l.cascade.row(),
-        high_r.cascade.row(),
-    ];
-    let common = rows.iter().map(|row| row.len()).min().unwrap_or(0);
-    let [
-        (head_ll, tail_ll),
-        (head_lr, tail_lr),
-        (head_hl, tail_hl),
-        (head_hr, tail_hr),
-    ] = rows.map(|row| row.split_at_mut(common));
-    let [x_ll, x_lr, x_hl, x_hr] = quad(
-        low,
-        high,
-        [head_ll, head_lr, head_hl, head_hr],
-        [inputs[0][LOW], inputs[1][LOW], inputs[0][HIGH], inputs[1][HIGH]],
-    );
-    // One pair has stages left, the other none.
-    let [y_ll, y_lr] = pair(low.0, low.1, [tail_ll, tail_lr], common, [x_ll, x_lr]);
-    let [y_hl, y_hr] = pair(high.0, high.1, [tail_hl, tail_hr], common, [x_hl, x_hr]);
+    let (a_low, rest_low) = (low_l.cascade.coefficient, low_l.cascade.rest());
+    let (a_high, rest_high) = (high_l.cascade.coefficient, high_l.cascade.rest());
+    let (low_rows_l, low_rows_r) = (low_l.cascade.row(), low_r.cascade.row());
+    let (high_rows_l, high_rows_r) = (high_l.cascade.row(), high_r.cascade.row());
+    debug_assert_eq!(low_rows_l.len(), 2 * high_rows_l.len());
+    let (low_pairs_l, _) = low_rows_l.as_chunks_mut::<2>();
+    let (low_pairs_r, _) = low_rows_r.as_chunks_mut::<2>();
+    let mut low = [inputs[0][LOW], inputs[1][LOW]];
+    let mut high = [inputs[0][HIGH], inputs[1][HIGH]];
+    // A low flush falls every FLUSH_EVERY / 2 steps, so the steps run in
+    // pieces of that many, with no test inside a piece.
+    const PIECE: usize = FLUSH_EVERY / 2;
+    let pieces = low_pairs_l
+        .chunks_mut(PIECE)
+        .zip(low_pairs_r.chunks_mut(PIECE))
+        .zip(high_rows_l.chunks_mut(PIECE).zip(high_rows_r.chunks_mut(PIECE)));
+    for (n, ((piece_ll, piece_lr), (piece_hl, piece_hr))) in pieces.enumerate() {
+        if n > 0 {
+            low = low.map(flushed);
+            if (n * PIECE).is_multiple_of(FLUSH_EVERY) {
+                high = high.map(flushed);
+            }
+        }
+        let steps = piece_ll
+            .iter_mut()
+            .zip(piece_lr.iter_mut())
+            .zip(piece_hl.iter_mut().zip(piece_hr.iter_mut()));
+        for ((pair_l, pair_r), (cell_hl, cell_hr)) in steps {
+            let [first_l, second_l] = pair_l;
+            let [first_r, second_r] = pair_r;
+            low = [
+                stage(a_low, rest_low, first_l, low[0]),
+                stage(a_low, rest_low, first_r, low[1]),
+            ];
+            high = [
+                stage(a_high, rest_high, cell_hl, high[0]),
+                stage(a_high, rest_high, cell_hr, high[1]),
+            ];
+            low = [
+                stage(a_low, rest_low, second_l, low[0]),
+                stage(a_low, rest_low, second_r, low[1]),
+            ];
+        }
+    }
     [
-        [low_l.cascade.finish(y_ll), high_l.cascade.finish(y_hl)],
-        [low_r.cascade.finish(y_lr), high_r.cascade.finish(y_hr)],
+        [low_l.cascade.finish(low[0]), high_l.cascade.finish(high[0])],
+        [low_r.cascade.finish(low[1]), high_r.cascade.finish(high[1])],
     ]
 }
 
