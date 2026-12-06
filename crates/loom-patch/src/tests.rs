@@ -107,8 +107,8 @@ fn every_patch_loads_with_exactly_one_transport() {
     );
 }
 
-/// Value and selected range of Multiply #1's gain.
-fn gain(controller: &Controller) -> (f32, Option<ParamRange>) {
+/// Value and selected range of Scale #1's factor.
+fn factor(controller: &Controller) -> (f32, Option<ParamRange>) {
     let node = controller.graph().node(ModuleId(1)).unwrap();
     (node.params[0], node.range(0))
 }
@@ -118,14 +118,14 @@ fn gain(controller: &Controller) -> (f32, Option<ParamRange>) {
 #[test]
 fn ranges_save_and_reload() {
     let (mut c, notes) = load_text(
-        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.math.mul@1"), (id: 2, kind: "loom.math.mul@1")])"#,
+        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.scale@1"), (id: 2, kind: "loom.level.scale@1")])"#,
     );
     assert!(notes.is_empty());
-    assert_eq!(gain(&c), (1.0, Some(ParamRange::new(-1.0, 1.0))), "the default range");
+    assert_eq!(factor(&c), (1.0, Some(ParamRange::new(-1.0, 1.0))), "the default range");
     c.set_range(ModuleId(1), 0, ParamRange::new(-0.1, 0.1)).unwrap();
     c.set_param(ModuleId(1), 0, 0.08).unwrap();
     let text = Patch::from_graph("ranges", c.graph()).to_ron().unwrap();
-    assert!(text.contains(r#"ranges: {"gain": (-0.1, 0.1)}"#), "{text}");
+    assert!(text.contains(r#"ranges: {"factor": (-0.1, 0.1)}"#), "{text}");
     assert_eq!(
         text.matches("ranges: {").count(),
         1,
@@ -134,7 +134,7 @@ fn ranges_save_and_reload() {
 
     let (reloaded, notes) = load_text(&text);
     assert!(notes.is_empty(), "{notes:?}");
-    assert_eq!(gain(&reloaded), (0.08, Some(ParamRange::new(-0.1, 0.1))));
+    assert_eq!(factor(&reloaded), (0.08, Some(ParamRange::new(-0.1, 0.1))));
     // Two instances keep separate ranges.
     let other = reloaded.graph().node(ModuleId(2)).unwrap();
     assert_eq!(other.range(0), Some(ParamRange::new(-1.0, 1.0)));
@@ -146,14 +146,14 @@ fn ranges_save_and_reload() {
 #[test]
 fn a_range_never_changes_a_loaded_value() {
     let (c, notes) =
-        load_text(r#"Patch(version: 1, modules: [(id: 1, kind: "loom.math.mul@1", params: {"gain": 5.0})])"#);
+        load_text(r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.scale@1", params: {"factor": 5.0})])"#);
     assert!(notes.is_empty());
-    assert_eq!(gain(&c), (5.0, Some(ParamRange::new(-5.0, 5.0))));
+    assert_eq!(factor(&c), (5.0, Some(ParamRange::new(-5.0, 5.0))));
 
     let (c, notes) = load_text(
-        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.math.mul@1", params: {"gain": 5.0}, ranges: {"gain": (-0.1, 0.1)})])"#,
+        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.scale@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})])"#,
     );
-    assert_eq!(gain(&c), (5.0, Some(ParamRange::new(-5.0, 5.0))));
+    assert_eq!(factor(&c), (5.0, Some(ParamRange::new(-5.0, 5.0))));
     assert_eq!(notes.len(), 1);
     assert!(
         notes[0].contains("-0.1 to 0.1") && notes[0].contains("-5 to 5"),
@@ -161,9 +161,9 @@ fn a_range_never_changes_a_loaded_value() {
     );
 
     let (c, notes) = load_text(
-        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.math.mul@1", params: {"gain": 0.5}, ranges: {"gain": (-2.0, 2.0)})])"#,
+        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.scale@1", params: {"factor": 0.5}, ranges: {"factor": (-2.0, 2.0)})])"#,
     );
-    assert_eq!(gain(&c), (0.5, Some(ParamRange::new(-1.0, 1.0))));
+    assert_eq!(factor(&c), (0.5, Some(ParamRange::new(-1.0, 1.0))));
     assert!(notes[0].contains("does not offer"), "{notes:?}");
 
     // A range for a parameter the module does not have is an error, as

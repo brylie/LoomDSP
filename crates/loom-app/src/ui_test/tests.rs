@@ -202,15 +202,15 @@ fn connected(ui: &Ui, from: (u32, usize), to: (u32, usize)) -> bool {
 fn dragging_from_an_output_to_an_input_makes_a_cable() {
     let mut ui = Ui::open("subtractive.ron");
     let from = ui.output(8, "out");
-    let to = ui.input(6, "b");
-    assert!(!connected(&ui, (8, 0), (6, 1)));
+    let to = ui.input(3, "phase");
+    assert!(!connected(&ui, (8, 0), (3, 1)));
     let cables = ui.app().session.controller.graph().cables().count();
 
     ui.drag(from, to, 12);
 
     assert!(
-        connected(&ui, (8, 0), (6, 1)),
-        "the drag made a cable from VCA out to the second multiplier input"
+        connected(&ui, (8, 0), (3, 1)),
+        "the drag made a cable from the Amplifier's out to the Saw's phase input"
     );
     assert_eq!(ui.app().session.controller.graph().cables().count(), cables + 1);
 }
@@ -221,7 +221,7 @@ fn dragging_from_an_output_to_an_input_makes_a_cable() {
 fn an_output_drag_line_snaps_to_a_hovered_input() {
     let mut ui = Ui::open("subtractive.ron");
     let from = ui.output(8, "out");
-    let input = ui.input(6, "b");
+    let input = ui.input(3, "phase");
     ui.move_to(from);
     ui.press();
     ui.move_to(Point::new(input.x + 3.0, input.y + 2.0));
@@ -339,13 +339,13 @@ fn envelope_mode_popup_draws_and_accepts_keyboard_choice() {
 fn undo_key_removes_a_dragged_cable() {
     let mut ui = Ui::open("subtractive.ron");
     let from = ui.output(8, "out");
-    let to = ui.input(6, "b");
+    let to = ui.input(3, "phase");
     ui.drag(from, to, 12);
-    assert!(connected(&ui, (8, 0), (6, 1)));
+    assert!(connected(&ui, (8, 0), (3, 1)));
 
     ui.tap(Key::Character('z'), Modifiers::platform_shortcut());
 
-    assert!(!connected(&ui, (8, 0), (6, 1)), "undo removed the cable");
+    assert!(!connected(&ui, (8, 0), (3, 1)), "undo removed the cable");
 }
 
 /// A over empty canvas opens the browser. Its focus task gives the
@@ -1080,12 +1080,12 @@ fn the_inspector_draws_pick_lists_and_range_selectors() {
     select_new(&mut ui, "loom.mod.lfo");
     assert!(ui.text("Shape").is_some());
     assert!(ui.text("Sine").is_some(), "the shape's value is its name");
-    let mul = select_new(&mut ui, "loom.math.mul");
-    assert!(ui.text("Gain").is_some());
+    let scale = select_new(&mut ui, "loom.level.scale");
+    assert!(ui.text("Factor").is_some());
     let _ = ui.app_mut().send(Message::Inspector(crate::inspector::Message::Range {
-        module: mul.0,
+        module: scale.0,
         index: 0,
-        range: 0,
+        range: 1,
     }));
     ui.redraw();
     let crate::inspector::Inspector::Module(rows) = ui.app().inspector_model() else {
@@ -1105,14 +1105,23 @@ fn the_inspector_draws_pick_lists_and_range_selectors() {
 #[test]
 fn a_typed_value_above_the_control_range_selects_a_wider_one() {
     let mut ui = Ui::open("subtractive.ron");
-    let mul = select_new(&mut ui, "loom.math.mul");
+    let scale = select_new(&mut ui, "loom.level.scale");
     let _ = ui.app_mut().send(Message::Inspector(crate::inspector::Message::Range {
-        module: mul.0,
+        module: scale.0,
         index: 0,
-        range: 0,
+        range: 1,
     }));
-    let module = mul.0;
-    let selected = |ui: &Ui| ui.app().session.controller.graph().node(mul).unwrap().spec(0).unwrap();
+    let module = scale.0;
+    let selected = |ui: &Ui| {
+        ui.app()
+            .session
+            .controller
+            .graph()
+            .node(scale)
+            .unwrap()
+            .spec(0)
+            .unwrap()
+    };
     assert_eq!(selected(&ui).max, 0.1);
     let steps = ui.app().session.edits.history.len();
     let _ = ui
@@ -1128,7 +1137,7 @@ fn a_typed_value_above_the_control_range_selects_a_wider_one() {
             module,
             index: 0,
         }));
-    assert_eq!(ui.app().session.controller.graph().node(mul).unwrap().params[0], 0.5);
+    assert_eq!(ui.app().session.controller.graph().node(scale).unwrap().params[0], 0.5);
     assert!(selected(&ui).max >= 0.5, "the range widened");
     assert_eq!(ui.app().session.edits.history.len(), steps + 1, "one undo step");
 }

@@ -128,8 +128,8 @@ fn every_one_percent_step_changes_a_levels_text() {
     }
 }
 
-/// The range from -0.01 to 0.01, finer than any module offers today; only a
-/// sub-patch surface's exposed range gives it (control-ranges.md, Showing
+/// The range from -0.01 to 0.01, the finest Scale offers, and one a
+/// sub-patch surface's exposed range can give (control-ranges.md, Showing
 /// the value).
 const FINE: loom_core::ParamRange = loom_core::ParamRange::new(-0.01, 0.01);
 
@@ -150,19 +150,34 @@ fn a_fine_range_shows_four_decimals() {
     assert_eq!(format(&finer, 0.0004), "0.0004");
 }
 
+/// Scale's factor on its finest range shows a depth of 0.002 as itself
+/// (control-ranges.md, Showing the value; ADR-0072).
+#[test]
+fn scales_fine_range_shows_a_small_depth() {
+    let factor = scale_factor();
+    assert_eq!(factor.options.ranges[0], FINE, "the finest range comes first");
+    assert_eq!(format(&factor.in_range(FINE), 0.002), "0.0020");
+}
+
+/// Scale's factor, which offers every control range from -0.01 to 0.01 up
+/// to 0 to 10.
+fn scale_factor() -> &'static loom_core::ParamSpec {
+    loom_modules::ALL
+        .iter()
+        .find(|descriptor| descriptor.id == "loom.level.scale")
+        .and_then(|scale| scale.params.iter().find(|spec| spec.name == "factor"))
+        .expect("Scale's factor")
+}
+
 /// One 1% step of the knob, the arrow-key step, changes the text from any
-/// place on the fine range and on every range Multiply's gain offers
+/// place on the fine range and on every range Scale's factor offers
 /// (control-ranges.md, Which step is visible).
 #[test]
 fn every_one_percent_step_changes_the_text() {
-    let gain = loom_modules::ALL
-        .iter()
-        .find(|descriptor| descriptor.id == "loom.math.mul")
-        .and_then(|mul| mul.params.iter().find(|spec| spec.name == "gain"))
-        .expect("Multiply's gain");
-    assert!(!gain.options.ranges.is_empty(), "the gain offers ranges");
-    for range in std::iter::once(FINE).chain(gain.options.ranges.iter().copied()) {
-        let spec = gain.in_range(range);
+    let factor = scale_factor();
+    assert!(!factor.options.ranges.is_empty(), "the factor offers ranges");
+    for range in std::iter::once(FINE).chain(factor.options.ranges.iter().copied()) {
+        let spec = factor.in_range(range);
         for step in 0..100 {
             let here = spec.denormalize(step as f32 / 100.0);
             let next = spec.denormalize((step + 1) as f32 / 100.0);
@@ -365,4 +380,21 @@ fn every_time_steps_and_types_back() {
         }
     }
     assert!(count > 10, "the modules offer times in seconds");
+}
+
+/// A drive that reads in dB is typed in dB: the value field holds the
+/// knob's text to a tenth of a dB, and that text reads back to the value
+/// within one dB step (shapers.md, Parameters).
+#[test]
+fn a_drive_in_db_types_and_reads_back_in_db() {
+    let spec = &loom_modules::distort::shaper::SHAPER.params[1];
+    assert_eq!(spec.name, "drive");
+    assert_eq!(format(spec, 0.25), "+9 dB");
+    assert_eq!(format_exact(spec, 0.25), "+9 dB");
+    assert_eq!(format_exact(spec, 0.0), "0 dB");
+    let text = format_exact(spec, 0.3);
+    assert_eq!(text, "+10.8 dB");
+    let back = spec.parse_value_text(&text).unwrap();
+    assert!((back - 0.3).abs() <= 1.0 / 36.0, "{back}");
+    assert_eq!(spec.parse_value_text(&format(spec, 0.25)).unwrap(), 0.25);
 }

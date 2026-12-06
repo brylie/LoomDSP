@@ -89,10 +89,15 @@ fn output_does_not_depend_on_host_buffer_size() {
 
 #[test]
 fn feedback_fm_recovers_after_extreme_settings() {
-    // #121: Multiply gain 10 and Add offset 10 push the loop's pitch past
-    // the range of f32 Hz. The sound must come back when the knobs do, and
-    // no NaN may reach the host on the way.
+    // #121: the feedback Scale's factor 10 and offset 10 push the loop's
+    // pitch past the range of f32 Hz. The sound must come back when the
+    // knobs do, and no NaN may reach the host on the way.
     let mut parts = load("fm-feedback.ron");
+    // Both on -10 to 10, so the values are not clamped to the saved range.
+    let wide = loom_core::ParamRange::new(-10.0, 10.0);
+    for index in [0, 1] {
+        parts.controller.set_range(ModuleId(5), index, wide).unwrap();
+    }
     let note = [Note {
         note: 57,
         on: 0,
@@ -107,7 +112,7 @@ fn feedback_fm_recovers_after_extreme_settings() {
             _ => (0.08, 0.0),
         };
         parts.controller.set_param(ModuleId(5), 0, gain).unwrap();
-        parts.controller.set_param(ModuleId(2), 0, offset).unwrap();
+        parts.controller.set_param(ModuleId(5), 1, offset).unwrap();
     });
     assert!(
         left.iter().all(|x| x.is_finite()),
@@ -150,18 +155,18 @@ fn final_output_is_clipped_and_never_non_finite() {
     // x = 10 * (x + 1) each sample: it would pass f32's range in about 40 samples.
     let c = &mut parts.controller;
     c.remove_module(constant).unwrap();
-    let add = c.add_module("loom.math.add").unwrap();
-    let mul = c.add_module("loom.math.mul").unwrap();
-    c.set_param_named(add, "offset", 1.0).unwrap();
-    c.set_range(mul, 0, loom_core::ParamRange::new(-10.0, 10.0)).unwrap();
-    c.set_param_named(mul, "gain", 10.0).unwrap();
-    c.connect_named(add, "out", mul, "a").unwrap();
-    c.connect_named(mul, "out", add, "a").unwrap();
-    c.connect_named(mul, "out", out, "in").unwrap();
+    let shift = c.add_module("loom.level.scale").unwrap();
+    let scale = c.add_module("loom.level.scale").unwrap();
+    c.set_param_named(shift, "offset", 1.0).unwrap();
+    c.set_range(scale, 0, loom_core::ParamRange::new(-10.0, 10.0)).unwrap();
+    c.set_param_named(scale, "factor", 10.0).unwrap();
+    c.connect_named(shift, "out", scale, "in").unwrap();
+    c.connect_named(scale, "out", shift, "in").unwrap();
+    c.connect_named(scale, "out", out, "in").unwrap();
     c.commit().unwrap();
     let (left, _) = render(&mut parts, 256, 128, &[]);
     assert!(left.iter().all(|x| x.is_finite()));
-    // Multiply and Add hold an overflow at the largest finite value (module test
+    // Scale holds an overflow at the largest finite value (module test
     // harness, All inputs at once), so the loop stays at full scale. It does not
     // reach infinity, which would be stuck there for good.
     assert!(
@@ -170,7 +175,7 @@ fn final_output_is_clipped_and_never_non_finite() {
     );
 
     // The loop recovers when its gain falls: x = 0.1 * (x + 1) settles at 1/9.
-    parts.controller.set_param_named(mul, "gain", 0.1).unwrap();
+    parts.controller.set_param_named(scale, "factor", 0.1).unwrap();
     let (left, _) = render(&mut parts, 4_800, 128, &[]);
     let settled = left[4_799];
     assert!((settled - 1.0 / 9.0).abs() < 1e-4, "the loop recovers: {settled}");
@@ -215,14 +220,14 @@ fn explicit_and_automatic_delays_sound_the_same() {
 fn self_loop_gets_a_delay() {
     let mut parts = load("sine.ron");
     let c = &mut parts.controller;
-    let add = c.add_module("loom.math.add").unwrap();
-    c.connect_named(add, "out", add, "a").unwrap();
+    let scale = c.add_module("loom.level.scale").unwrap();
+    c.connect_named(scale, "out", scale, "in").unwrap();
     let report = c.commit().unwrap().clone();
     assert_eq!(report.loops.len(), 1);
-    assert_eq!(report.loops[0].modules, vec![add]);
+    assert_eq!(report.loops[0].modules, vec![scale]);
     assert_eq!(report.loops[0].inserted_delays.len(), 1);
     // An integrator with offset 1 counts up by one per sample.
-    c.set_param_named(add, "offset", 1.0).unwrap();
+    c.set_param_named(scale, "offset", 1.0).unwrap();
     render(&mut parts, 256, 128, &[]);
 }
 
@@ -239,11 +244,11 @@ fn edits_during_playback_do_not_change_the_sound() {
         match (position / 128) % 4 {
             0 => {
                 let noise = c.add_module("loom.osc.noise").unwrap();
-                let gain = c.add_module("loom.math.mul").unwrap();
-                c.connect_named(noise, "out", gain, "a").unwrap();
-                // Feed it into the loop's adder with zero gain: the topology
+                let gain = c.add_module("loom.level.scale").unwrap();
+                c.connect_named(noise, "out", gain, "in").unwrap();
+                // A Scale at factor 0 that feeds nothing: the graph
                 // changes, the sound must not.
-                c.set_param_named(gain, "gain", 0.0).unwrap();
+                c.set_param_named(gain, "factor", 0.0).unwrap();
                 extra.push((noise, gain));
             }
             2 => {
@@ -451,16 +456,16 @@ fn delay_in_feedback_loop_gets_an_inserted_unit_delay_and_is_block_invariant() {
         let trig = c.add_module("loom.phase.trigger").unwrap();
         let add = c.add_module("loom.math.add").unwrap();
         let delay = c.add_module("loom.time.delay").unwrap();
-        let mul = c.add_module("loom.math.mul").unwrap();
+        let feedback = c.add_module("loom.level.scale").unwrap();
         let out = c.add_module("loom.io.audio-out").unwrap();
         // Default `time` is 0.2 s = 200 samples at 1,000 Hz (already settled).
         // With the inserted 1-sample unit delay on the return cable, echoes
         // are spaced by `200 + 1 = 201` samples.
-        c.set_param_named(mul, "gain", 0.5).unwrap();
+        c.set_param_named(feedback, "factor", 0.5).unwrap();
         c.connect_named(trig, "trigger", add, "a").unwrap();
         c.connect_named(add, "out", delay, "in").unwrap();
-        c.connect_named(delay, "out", mul, "a").unwrap();
-        c.connect_named(mul, "out", add, "b").unwrap();
+        c.connect_named(delay, "out", feedback, "in").unwrap();
+        c.connect_named(feedback, "out", add, "b").unwrap();
         c.connect_named(delay, "out", out, "in").unwrap();
         let report = c.commit().unwrap().clone();
         assert_eq!(report.loops.len(), 1);
@@ -675,10 +680,10 @@ fn delay_and_allpass_stay_bounded_and_block_invariant_under_audio_rate_modulatio
         let mod_phase = c.add_module("loom.phase.generator").unwrap();
         c.set_param_named(mod_phase, "tune", 9.0).unwrap();
         let mod_osc = c.add_module("loom.osc.sine").unwrap();
-        let mod_scale = c.add_module("loom.math.mul").unwrap();
-        c.set_param_named(mod_scale, "gain", 0.002).unwrap();
+        let mod_scale = c.add_module("loom.level.scale").unwrap();
+        c.set_param_named(mod_scale, "factor", 0.002).unwrap();
         c.connect_named(mod_phase, "phase", mod_osc, "phase").unwrap();
-        c.connect_named(mod_osc, "out", mod_scale, "a").unwrap();
+        c.connect_named(mod_osc, "out", mod_scale, "in").unwrap();
 
         let delay = c.add_module("loom.time.delay").unwrap();
         c.set_param_named(delay, "time", 0.008).unwrap();

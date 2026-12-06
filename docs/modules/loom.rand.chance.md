@@ -78,15 +78,15 @@ Patch(
         PatchModule(id: 4, kind: "loom.rand.chance@1", params: {"chance1": 0.75}),
         PatchModule(id: 5, kind: "loom.env.envelope@1"),
         PatchModule(id: 6, kind: "loom.osc.sine@1"),
-        PatchModule(id: 7, kind: "loom.math.mul@1", params: {"gain": 0.3}),
+        PatchModule(id: 7, kind: "loom.level.amp@1", params: {"gain": 0.3}),
         PatchModule(id: 8, kind: "loom.io.audio-out@1"),
     ],
     cables: [
         PatchCable(from: (2, "phase"), to: (3, "phase")),
         PatchCable(from: (3, "trigger"), to: (4, "trigger1")),
         PatchCable(from: (4, "a1"), to: (5, "gate")),
-        PatchCable(from: (6, "out"), to: (7, "a")),
-        PatchCable(from: (5, "out"), to: (7, "b")),
+        PatchCable(from: (6, "out"), to: (7, "in")),
+        PatchCable(from: (5, "out"), to: (7, "level")),
         PatchCable(from: (7, "out"), to: (8, "in")),
     ],
 )

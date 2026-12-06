@@ -63,12 +63,12 @@ fn a_loop_across_a_boundary_gets_a_unit_delay() {
                         metadata: Metadata(name: "Feedback"),
                         modules: [
                             PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                            PatchModule(id: 2, kind: "loom.math.mul@1", params: {{"gain": 0.3}}),
+                            PatchModule(id: 2, kind: "loom.level.scale@1", params: {{"factor": 0.3}}),
                             {inside}
                             PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
                         ],
                         cables: [
-                            PatchCable(from: (1, "out"), to: (2, "a")),
+                            PatchCable(from: (1, "out"), to: (2, "in")),
                             PatchCable(from: (2, "out"), to: (3, "in")),
                             PatchCable(from: (3, "out"), to: (4, "in")),
                         ],

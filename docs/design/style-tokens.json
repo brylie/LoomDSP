@@ -5675,6 +5675,29 @@
             }
           }
         }
+      },
+      "levels_shared": {
+        "$description": "The heights of two rulers on one scale, labelled once under the lower (Scale, G26): layout. Higher than `levels_two`, since the upper ruler keeps no label row, so a three-row face holds both and its labels inside the focus ring.",
+        "0": {
+          "$type": "number",
+          "$value": 0.9,
+          "$description": "The heights of two rulers on one scale, labelled once under the lower (Scale, G26): layout. Higher than `levels_two`, since the upper ruler keeps no label row, so a three-row face holds both and its labels inside the focus ring.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "1": {
+          "$type": "number",
+          "$value": 0.45,
+          "$description": "The heights of two rulers on one scale, labelled once under the lower (Scale, G26): layout. Higher than `levels_two`, since the upper ruler keeps no label row, so a three-row face holds both and its labels inside the focus ring.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        }
       }
     },
     "ring": {

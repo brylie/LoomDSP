@@ -135,7 +135,7 @@ pub static SHAPER: RoleDescriptor = RoleDescriptor {
             "0 is the input alone, and 1 is the shaped signal alone.",
         ),
     ],
-    thru: false,
+    thru: true,
 };
 
 /// `loom.role.envelope`: a level that follows a gate.

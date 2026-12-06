@@ -1,6 +1,6 @@
 # Control Ranges Specification
 
-A choice of ranges for wide controls, such as Multiply's gain, so a player can make a knob fine and safe for the job it does in a patch.
+A choice of ranges for wide controls, such as Scale's factor, so a player can make a knob fine and safe for the job it does in a patch.
 
 - **Kind:** living specification.
 - **Status:** Implemented ([#122](https://github.com/brylie/LoomDSP/issues/122)), except the manual check below. Refined on 2026-11-15 for [#675](https://github.com/brylie/LoomDSP/issues/675): [Showing the value](#showing-the-value) and Voice spread's `amount`.
@@ -8,23 +8,24 @@ A choice of ranges for wide controls, such as Multiply's gain, so a player can m
 - **Use case and requirements:** FR-MOD-09 (proposed here), FR-MOD-03, FR-MOD-08, FR-SIG-03.
 - **Background:** [Why feedback FM turns to noise](../learn/feedback-fm.md): exponential pitch, the one-sample loop, and aliasing at high depth.
 - **Issues:** [#121](https://github.com/brylie/LoomDSP/issues/121) (the problem that started this), [#122](https://github.com/brylie/LoomDSP/issues/122) (this spec).
-- **Code:** `ParamRange`, `ParamSpec::ranges`, `in_range`, `ParamSpec::load_range`, and `check_ranges` in `loom-core/src/descriptor/param.rs`, and `ModuleDescriptor::load_range` in `loom-core/src/descriptor.rs`; `Node::spec` in `graph.rs`; `Controller::set_range`; the ranged specs in `ParamFill` (`compile/schedule.rs`) and `MidiMapOp` (`midi_map.rs`, built in `compile/midi_maps.rs`); `WIDE_RANGES` in `loom-modules/src/math.rs`; `ranges` in `loom-patch`; the **Range** selector in `loom-app/src/inspector.rs`; the value text in `param::format` (`loom-app/src/param.rs`).
+- **Code:** `ParamRange`, `ParamSpec::ranges`, `in_range`, `ParamSpec::load_range`, and `check_ranges` in `loom-core/src/descriptor/param.rs`, and `ModuleDescriptor::load_range` in `loom-core/src/descriptor.rs`; `Node::spec` in `graph.rs`; `Controller::set_range`; the ranged specs in `ParamFill` (`compile/schedule.rs`) and `MidiMapOp` (`midi_map.rs`, built in `compile/midi_maps.rs`); `WIDE_RANGES` in `loom-modules/src/math.rs` and `SCALE_RANGES` in `loom-modules/src/level.rs`; `ranges` in `loom-patch`; the **Range** selector in `loom-app/src/inspector.rs`; the value text in `param::format` (`loom-app/src/param.rs`).
 
 ## Goal
 
-Add, Multiply, and Constant are general math modules. Their parameters go from -10 to 10, because a cable may carry anything from a tiny pitch offset to a full "10 V" signal (ADR-0007). One knob over that whole span is too coarse for most jobs.
+Constant and Scale are general math modules. Their parameters go from -10 to 10, because a cable may carry anything from a tiny pitch offset to a full "10 V" signal (ADR-0007). One knob over that whole span is too coarse for most jobs.
 
-In `examples/patches/fm-feedback.ron`, the Multiply gain sets the feedback FM depth. The musical zone is about 0 to 0.1. The knob goes to 10, which is 100 octaves of pitch swing, and a small turn makes harsh noise ([#121](https://github.com/brylie/LoomDSP/issues/121)). The player wants to say "this knob goes from -0.1 to 0.1 here", and then turn it freely.
+In `examples/patches/fm-feedback.ron`, a Scale's factor sets the feedback FM depth. The musical zone is about 0 to 0.1. The knob goes to 10, which is 100 octaves of pitch swing, and a small turn makes harsh noise ([#121](https://github.com/brylie/LoomDSP/issues/121)). The player wants to say "this knob goes from -0.1 to 0.1 here", and then turn it freely.
 
 Eurorack modules do this with a range switch (for example an offset generator with a 5 V and a 10 V setting). VCV Rack and Bitwig Grid modules often let you choose an output or value range the same way.
 
 ## Behaviour
 
 - A parameter that offers ranges shows a **Range** selector next to its slider in the inspector. The tile's knob has no selector; it uses the selected range.
-- The choices are a fixed list for each parameter. For Add `offset`, Multiply `gain`, and Constant `value`:
+- The choices are a fixed list for each parameter. For Constant `value` and Scale `factor` and `offset` (Scale's list starts with the first row; Constant's with the second):
 
 | Name | Value at the knob's minimum | At its maximum |
 |---|---|---|
+| -0.01 to 0.01 | -0.01 | 0.01 |
 | -0.1 to 0.1 | -0.1 | 0.1 |
 | -1 to 1 | -1 | 1 |
 | 0 to 1 | 0 | 1 |
@@ -34,14 +35,14 @@ Eurorack modules do this with a range switch (for example an offset generator wi
 | 0 to 10 | 0 | 10 |
 
 - The knob, the inspector slider, keyboard steps (1% and 0.1% of the range), and double-click reset all work inside the selected range. A full knob turn covers the selected range, so -0.1 to 0.1 is 100 times finer than -10 to 10.
-- Each module instance keeps its own choice. Two Multiply modules can have different ranges.
+- Each module instance keeps its own choice. Two Scale modules can have different ranges.
 - The choice is saved in the patch file, next to the parameter values:
 
 ```ron
-PatchModule(id: 5, kind: "loom.math.mul@1", params: {"gain": 0.08}, ranges: {"gain": (-0.1, 0.1)}),
+PatchModule(id: 5, kind: "loom.level.scale@1", params: {"factor": 0.08}, ranges: {"factor": (-0.1, 0.1)}),
 ```
 
-- To move a signal further, the player combines modules as on hardware: a Multiply to scale it, then an Add to offset it.
+- To move a signal further than a range allows, the player chooses a wider range, or adds a second Scale after the first.
 
 ## Rules
 
@@ -82,7 +83,7 @@ The text that shows a linear parameter's value has enough decimals that one 1% s
 ## Acceptance criteria
 
 - [x] The registry refuses a range outside the parameter's `min` and `max`, a range with `min >= max`, a default range not in the list, a default value outside the default range, and ranges on a logarithmic or whole-number parameter.
-- [x] Add `offset`, Multiply `gain`, and Constant `value` offer the seven ranges in the table, with the default range from Open points (-1 to 1).
+- [x] Constant `value` offers the seven ranges in the table from -0.1 to 0.1, and Scale `factor` and `offset` all eight, each with the default range from Open points (-1 to 1).
 - [x] `normalize` and `denormalize` with a selected range map its bounds to positions 0 and 1, and clamp out-of-range values and NaN as they do today.
 - [x] Selecting a smaller range clamps the value into it. Selecting a wider range leaves the value unchanged.
 - [x] The tile knob and the inspector slider span the selected range. Keyboard steps are 1% and 0.1% of it.
@@ -99,7 +100,7 @@ The text that shows a linear parameter's value has enough decimals that one 1% s
   - spans of 0, 1e-45, -3e38 to 3e38, and NaN give a short string with no panic;
   - Enter on an untouched draft of a value on -0.01 to 0.01 commits nothing and adds no undo step;
   - typing "0.000" and Enter sets the value to 0.
-- [ ] Manual: in `fm-feedback.ron`, with Multiply's range at -0.1 to 0.1, a full knob turn moves from a pure tone to a bright one without the harsh noise from #121.
+- [ ] Manual: in `fm-feedback.ron`, with the feedback Scale's factor on -0.1 to 0.1, a full knob turn moves from a pure tone to a bright one without the harsh noise from #121.
 
 ## Out of scope
 
@@ -111,10 +112,10 @@ The text that shows a linear parameter's value has enough decimals that one 1% s
 
 ## Open points
 
-- **Default range: -1 to 1** for all three parameters (decided in [#122](https://github.com/brylie/LoomDSP/issues/122)). It is safe and fits pitch and audio. Multiply's default gain of 1 sits at the top of the knob, which is the natural place for "unity". *Why not -10 to 10:* it keeps today's feel but is not safe by default, which is the reason for this spec.
+- **Default range: -1 to 1** for every parameter on these lists (decided in [#122](https://github.com/brylie/LoomDSP/issues/122)). It is safe and fits pitch and audio. Scale's default factor of 1 sits at the top of the knob, which is the natural place for "unity", and 0 in the middle, so the knob is an attenuverter. *Why not -10 to 10:* it keeps today's feel but is not safe by default, which is the reason for this spec.
 - **Rule 6 is confirmed:** a smaller range clamps the value, a wider range keeps it.
-- **Clamp** `low` and `high` offer the same list, with the default range -1 to 1. A patch whose limits lie outside it loads with the smallest range that holds them.
-- **Scale** ([M1 modules](p1-modules.md)) offers the same list for its offset. Not built yet.
+- **Clamp** `low` and `high` offer the same list, with the default range -1 to 1. A patch whose limits lie outside it loads with the first listed range that holds them.
+- **Scale** ([M1 modules](p1-modules.md)) `factor` and `offset` offer one list: -0.01 to 0.01, then the seven above, with the default range -1 to 1 ([ADR-0072](../adr/0072-math-modules-are-single-purpose.md)). *Why the extra -0.01 to 0.01:* a vibrato or drift depth of 0.002 is one 1% step on -0.1 to 0.1, and sits at 60% of the knob on -0.01 to 0.01. *Why one list for both:* an offset on a pitch is as fine as a depth: a semitone is about 0.0083. A Scale saved with a factor or an offset outside -1 to 1 loads on the first listed range that holds it, so a factor of 4 loads on -5 to 5. A patch that wants a finer range than the default saves it.
 - **Voice spread** `amount` ([polyphony](polyphony.md#voice-spread-mt-voice-03)) offers -0.01 to 0.01, -0.1 to 0.1, -1 to 1, and -10 to 10, with the default range -0.1 to 0.1. *Why its own list:* a detune of a few cents is about 0.0003, which no knob on the math list can set; and a Spread on a pitch cable should start within ±1 octave.
 - **Ranges from what is connected.** Could a range follow the signals around the module? [Port ranges](port-ranges.md) (Draft) proposes that ports declare nominal ranges and that the inspector offers a one-click **Match** for the Range selector. It never changes a range or value on its own, because that would break rules 6 and 7 here. Nothing in this spec waits for it.
 - **Other parameters.** Phase `tune` and `octave` are already in musical units and probably need no ranges. Check each new module as it comes.

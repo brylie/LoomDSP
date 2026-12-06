@@ -8,7 +8,7 @@ fn registry() -> std::sync::Arc<Registry> {
 }
 
 /// A library item with a Transport and a Scale and Tuning module: the
-/// Transport's beat phase drives two sines, a multiply drives the
+/// Transport's beat phase drives two sines, an Amplifier drives the
 /// Transport's `run`, and the scale module's pitch feeds a phase
 /// generator. The Transport's tempo is also modulated from inside.
 const ARP: &str = r#"Patch(
@@ -19,7 +19,7 @@ const ARP: &str = r#"Patch(
         PatchModule(id: 2, kind: "loom.clock.transport@1", position: Some((0.0, 200.0))),
         PatchModule(id: 3, kind: "loom.osc.sine@1", position: Some((200.0, 0.0))),
         PatchModule(id: 4, kind: "loom.osc.sine@1", position: Some((200.0, 100.0))),
-        PatchModule(id: 5, kind: "loom.math.mul@1", position: Some((400.0, 0.0))),
+        PatchModule(id: 5, kind: "loom.level.amp@1", position: Some((400.0, 0.0))),
         PatchModule(id: 6, kind: "loom.struct.output@1", label: Some("out"), position: Some((600.0, 0.0))),
         PatchModule(id: 7, kind: "loom.pitch.scale@1", position: Some((0.0, 300.0))),
         PatchModule(id: 8, kind: "loom.phase.generator@1", position: Some((200.0, 300.0))),
@@ -27,8 +27,8 @@ const ARP: &str = r#"Patch(
     cables: [
         PatchCable(from: (2, "beat-phase"), to: (3, "phase")),
         PatchCable(from: (2, "beat-phase"), to: (4, "phase")),
-        PatchCable(from: (3, "out"), to: (5, "a")),
-        PatchCable(from: (4, "out"), to: (5, "b")),
+        PatchCable(from: (3, "out"), to: (5, "in")),
+        PatchCable(from: (4, "out"), to: (5, "level")),
         PatchCable(from: (5, "out"), to: (2, "run")),
         PatchCable(from: (5, "out"), to: (6, "in")),
         PatchCable(from: (7, "pitch"), to: (8, "pitch")),
@@ -44,7 +44,7 @@ const ARP: &str = r#"Patch(
 )"#;
 
 /// A library item with no patch-wide module: a pitch port into a sine,
-/// through a multiply whose gain is exposed, out through a port.
+/// through an Amplifier whose gain is exposed, out through a port.
 const VOICE: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Voice"),
@@ -52,13 +52,13 @@ const VOICE: &str = r#"Patch(
         PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch")),
         PatchModule(id: 2, kind: "loom.phase.generator@1"),
         PatchModule(id: 3, kind: "loom.osc.sine@1"),
-        PatchModule(id: 4, kind: "loom.math.mul@1", params: {"gain": 0.5}),
+        PatchModule(id: 4, kind: "loom.level.amp@1", params: {"gain": 0.5}),
         PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("out")),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "pitch")),
         PatchCable(from: (2, "phase"), to: (3, "phase")),
-        PatchCable(from: (3, "out"), to: (4, "a")),
+        PatchCable(from: (3, "out"), to: (4, "in")),
         PatchCable(from: (4, "out"), to: (5, "in")),
     ],
     exposed: [Exposed(name: "gain", module: 4, param: "gain")],
@@ -77,13 +77,13 @@ const LINKED: &str = r#"Patch(
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch")),
                 PatchModule(id: 2, kind: "loom.phase.generator@1"),
                 PatchModule(id: 3, kind: "loom.osc.sine@1"),
-                PatchModule(id: 4, kind: "loom.math.mul@1", params: {"gain": 0.9}),
+                PatchModule(id: 4, kind: "loom.level.amp@1", params: {"gain": 0.9}),
                 PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("out")),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "pitch")),
                 PatchCable(from: (2, "phase"), to: (3, "phase")),
-                PatchCable(from: (3, "out"), to: (4, "a")),
+                PatchCable(from: (3, "out"), to: (4, "in")),
                 PatchCable(from: (4, "out"), to: (5, "in")),
             ],
             exposed: [
@@ -172,7 +172,7 @@ fn from_patch_leaves_patch_wide_modules_out_and_turns_their_cables_into_ports() 
 
     let outputs = of_kind(&definition, OUTPUT_KIND);
     let names: Vec<&str> = outputs.iter().map(|m| m.label.as_deref().unwrap()).collect();
-    // The out port the file had, one for the multiply's output into `run`,
+    // The out port the file had, one for the Amplifier's output into `run`,
     // and one for the sine's output whose assignment moved `tempo`.
     assert_eq!(names, ["out", "Out", "Out 2"]);
     assert_eq!(
@@ -337,8 +337,8 @@ fn refresh_replaces_a_differing_copy_and_keeps_exposed_values_by_name() {
     let (controller, hierarchy) = loads(&linked);
     assert_eq!(hierarchy.library_of(loom_core::ModuleId(2)), Some("Voices/Voice.ron"));
     // The instance value reached the inner gain.
-    let mul = hierarchy.id_at(&crate::ModulePath::top(2), 4).unwrap();
-    let node = controller.graph().node(mul).unwrap();
+    let amp = hierarchy.id_at(&crate::ModulePath::top(2), 4).unwrap();
+    let node = controller.graph().node(amp).unwrap();
     use loom_core::ModuleNames;
     let gain = node.parameter_index("gain").unwrap();
     assert_eq!(node.descriptor.saved_values(&node.params)[gain], 0.25);
@@ -754,13 +754,13 @@ fn refresh_drops_an_enclosing_exposure_of_a_name_the_file_no_longer_has() {
                     PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch")),
                     PatchModule(id: 2, kind: "loom.phase.generator@1"),
                     PatchModule(id: 3, kind: "loom.osc.sine@1"),
-                    PatchModule(id: 4, kind: "loom.math.mul@1", params: {"gain": 0.9}),
+                    PatchModule(id: 4, kind: "loom.level.amp@1", params: {"gain": 0.9}),
                     PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("out")),
                 ],
                 cables: [
                     PatchCable(from: (1, "out"), to: (2, "pitch")),
                     PatchCable(from: (2, "phase"), to: (3, "phase")),
-                    PatchCable(from: (3, "out"), to: (4, "a")),
+                    PatchCable(from: (3, "out"), to: (4, "in")),
                     PatchCable(from: (4, "out"), to: (5, "in")),
                 ],
                 exposed: [Exposed(name: "gain", module: 4, param: "gain")],
@@ -871,7 +871,7 @@ fn refresh_drops_the_spread_of_an_enclosing_exposure_that_went() {
             ),
             "voice": SubPatch(
                 metadata: Metadata(name: "Voice"),
-                modules: [PatchModule(id: 4, kind: "loom.math.mul@1")],
+                modules: [PatchModule(id: 4, kind: "loom.level.amp@1")],
                 exposed: [Exposed(name: "gain", module: 4, param: "gain")],
                 library: Some("Voices/Voice.ron"),
             ),
@@ -884,7 +884,7 @@ fn refresh_drops_the_spread_of_an_enclosing_exposure_that_went() {
     let file = r#"Patch(
         version: 1,
         metadata: Metadata(name: "Voice"),
-        modules: [PatchModule(id: 4, kind: "loom.math.mul@1")],
+        modules: [PatchModule(id: 4, kind: "loom.level.amp@1")],
         exposed: [Exposed(name: "level", module: 4, param: "gain")],
     )"#;
     let mut nested = patch(text);
@@ -1117,7 +1117,7 @@ fn a_refresh_leaves_what_another_sub_patch_uses() {
         format!(
             "\"{name}\": SubPatch(metadata: Metadata(name: \"{name}\"), library: Some(\"{name}.ron\"), modules: [\
              (id: 1, kind: \"loom.struct.subpatch@1\", subpatch: Some(\"shared\")), \
-             (id: 2, kind: \"loom.math.mul@1\", params: {{\"gain\": {gain}}})])"
+             (id: 2, kind: \"loom.level.amp@1\", params: {{\"gain\": {gain}}})])"
         )
     };
     let text = format!(
@@ -1131,7 +1131,7 @@ fn a_refresh_leaves_what_another_sub_patch_uses() {
     let item = |name: &str| {
         format!(
             "Patch(version: 1, metadata: Metadata(name: \"{name}\"), modules: [\
-             (id: 2, kind: \"loom.math.mul@1\", params: {{\"gain\": 0.25}})])"
+             (id: 2, kind: \"loom.level.amp@1\", params: {{\"gain\": 0.25}})])"
         )
     };
     let refreshed = |names: &[&str]| {

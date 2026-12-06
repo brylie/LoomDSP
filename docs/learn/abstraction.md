@@ -91,7 +91,7 @@ The quarter circle is right when the two parts make different sounds. A Modulato
 
 ## Empty slots and the built-ins
 
-A slot can be empty. The module browser lists one empty slot per role a part fills, such as `Filter slot`. An empty slot behaves like a pulled cable: whatever it feeds reads its own unconnected value, its normal ([Normals](normals.md)). An empty Filter or Effect slot is a thru: it passes its input on, as an empty insert on a mixing desk does, so taking an effect out of a chain leaves the chain playing.
+A slot can be empty. The module browser lists one empty slot per role a part fills, such as `Filter slot`. An empty slot behaves like a pulled cable: whatever it feeds reads its own unconnected value, its normal ([Normals](normals.md)). An empty Filter, Shaper, or Effect slot is a thru: it passes its input on, as an empty insert on a mixing desk does, so taking an effect out of a chain leaves the chain playing.
 
 A swap into or out of an empty thru slot crossfades between the dry signal and the signal through the part, in a straight line, because those two are nearly the same signal and equal power would swell. Inside a stack every copy does this with its own dry signal, so the swap sounds the same inside a stack and outside one. A swap into or out of any other empty slot is a plain cable change, which live-patching rule 9 ramps over 5 ms ([#21](https://github.com/brylie/LoomDSP/issues/21)), and so is a removal from a thru slot when the fades would not fit the module limit.
 

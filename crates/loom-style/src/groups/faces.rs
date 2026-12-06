@@ -174,6 +174,11 @@ crate::group! {
         /// The heights of two rulers, input above and output below (G26):
         /// layout.
         levels_two: [Ratio; 2],
+        /// The heights of two rulers on one scale, labelled once under the
+        /// lower (Scale, G26): layout. Higher than `levels_two`, since the
+        /// upper ruler keeps no label row, so a three-row face holds both
+        /// and its labels inside the focus ring.
+        levels_shared: [Ratio; 2],
     }
 }
 

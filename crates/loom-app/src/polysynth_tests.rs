@@ -295,7 +295,7 @@ const LARGE_SAW: u32 = 6;
 /// Voice Merge's module ID in `polysynth-large.ron`.
 const LARGE_MERGE: u32 = 69;
 
-/// `polysynth-large.ron` opens in the app with all 96 modules. An
+/// `polysynth-large.ron` opens in the app with all 97 modules. An
 /// output in its voice chain says `8 voices` in its hover text, and Voice
 /// Merge's output, one voice, does not (polyphony.md, The large reference
 /// patch).
@@ -303,7 +303,7 @@ const LARGE_MERGE: u32 = 69;
 fn the_large_reference_patch_opens_and_shows_its_voice_count() {
     let ui = Ui::open("polysynth-large.ron");
     let graph = ui.app().session.controller.graph();
-    assert_eq!(graph.nodes().count(), 96);
+    assert_eq!(graph.nodes().count(), 97);
     let saw = output_hover(&ui, LARGE_SAW);
     assert!(saw.ends_with(" 8 voices."), "{saw}");
     let merged = output_hover(&ui, LARGE_MERGE);
@@ -337,7 +337,7 @@ const KNOBS: [(&str, u32, &str, &str); 6] = [
     ("Cutoff", 7, "cutoff", "1.2 kHz"),
     ("Resonance", 7, "resonance", "0.400"),
     ("LFO rate", 5, "rate", "0.25 Hz"),
-    ("LFO depth", 6, "gain", "50%"),
+    ("LFO depth", 6, "factor", "50%"),
     ("Release", 8, "release", "1.2 s"),
 ];
 

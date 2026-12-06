@@ -1,0 +1,43 @@
+// A soft bell from one sine: the Shaper's Harmonic curve adds a pure third
+// harmonic, and the envelope lets it ring out.
+//
+// Harmonic turns a full-scale sine into exactly one harmonic of it: with
+// Harmonic at 3, a sine at full scale comes out as a sine three times as
+// high. That only holds with Drive at 0 dB and the sine at full scale, so
+// the sine goes straight into the Shaper, and the envelope comes after it.
+// Mix at 50% plays the sine and its third harmonic together, a hollow,
+// glassy chime. Match is off, so the level is not changed: the harmonic
+// comes out at full scale, as the curve makes it.
+//
+// Try Harmonic 2 for an octave above, or 5 for a brighter, stranger bell.
+// Turning Drive up takes the curve past full scale, and the one clean
+// harmonic turns into many.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Harmonic Bell",
+        description: "A sine and its third harmonic, from the Shaper's Harmonic curve.",
+        tags: ["bell", "shaper", "harmonic"],
+        license: "CC0-1.0",
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "loom.midi.note@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.osc.sine@1", params: {"octave": 1.0}, position: Some((240.0, 0.0))),
+        // Curve 6 is Harmonic.
+        PatchModule(id: 3, kind: "loom.distort.shaper@1", params: {"curve": 6.0, "harmonic": 3.0, "drive": 0.0, "match": 0.0, "mix": 0.5}, position: Some((570.0, 0.0))),
+        // A bell's envelope: a quick strike and a long fall, with no sustain.
+        PatchModule(id: 4, kind: "loom.env.envelope@1", params: {"attack": 0.002, "decay": 1.5, "sustain": 0.0, "release": 1.5}, position: Some((570.0, 360.0))),
+        PatchModule(id: 5, kind: "loom.math.mul@1", params: {"gain": 0.3}, position: Some((960.0, 240.0))),
+        PatchModule(id: 6, kind: "loom.io.audio-out@1", position: Some((1200.0, 240.0))),
+        // The patch transport: 120 BPM, 4/4, running.
+        PatchModule(id: 7, kind: "loom.clock.transport@1", position: Some((0.0, 300.0))),
+    ],
+    cables: [
+        PatchCable(from: (1, "pitch"), to: (2, "pitch")),
+        PatchCable(from: (2, "out"), to: (3, "in")),
+        PatchCable(from: (1, "gate"), to: (4, "gate")),
+        PatchCable(from: (3, "out"), to: (5, "a")),
+        PatchCable(from: (4, "out"), to: (5, "b")),
+        PatchCable(from: (5, "out"), to: (6, "in")),
+    ],
+)

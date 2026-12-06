@@ -151,6 +151,8 @@ fn panels_follow_the_spec() {
                 ("loom.fx.delay", "change"),
                 ("loom.fx.delay", "interval"),
                 ("loom.fx.reverb", "mode"),
+                ("loom.distort.shaper", "curve"),
+                ("loom.distort.shaper", "match"),
                 ("loom.pitch.scale", "tuning"),
                 ("loom.pitch.scale", "mode"),
                 ("loom.pitch.quantise", "mode"),

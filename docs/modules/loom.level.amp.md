@@ -16,7 +16,7 @@ Scales a signal by a control signal, with a linear or exponential response.
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
 | **In** (`in`) | audio | 0 | The signal to scale. |
-| **Level** (`level`) | modulation | 1 | How loud the output is. Values below 0 count as 0. Reads 1 while no cable is connected. |
+| **Level** (`level`) | modulation | 1 | How loud the output is. Values below 0 count as 0. Above 1 both responses are linear: a level of 2 doubles the signal. Reads 1 while no cable is connected. |
 
 ## Outputs
 
@@ -29,7 +29,7 @@ Scales a signal by a control signal, with a linear or exponential response.
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Gain** (`gain`) | −∞ to +6.0 dB | 0.0 dB | A fixed amount the output is multiplied by. |
-| **Response** (`response`) | Linear or Exponential | Linear | How the level maps to loudness: linear, or exponential over 60 dB. |
+| **Response** (`response`) | Linear or Exponential | Linear | How a level from 0 to 1 maps to loudness: linear, or exponential over 60 dB. Above 1 both are linear. |
 
 ## Panel
 

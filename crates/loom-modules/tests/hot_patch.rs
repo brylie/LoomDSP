@@ -214,38 +214,38 @@ fn sine(parts: &mut loom_core::EngineParts) -> ModuleId {
 
 #[test]
 fn a_new_loop_through_a_fallback_input_does_not_drop_out() {
-    // Case 2. A Multiply scales a sine by its B input, which reads 1 while
-    // nothing is plugged in. At the change, B is patched from a loop:
-    // B = 1 + 0.3 * out, one sample late. The compiler inserts the delay.
+    // Case 2. An Amplifier scales a sine by its level input, which reads 1
+    // while nothing is plugged in. At the change, level is patched from a
+    // loop: level = 1 + 0.3 * out, one sample late. The compiler inserts the delay.
     //
     // The ideal is the same patch with an explicit Unit Delay that was
     // already running (its input plugged, its output not yet), so the
     // delay holds the value from the frame before. Only the last cable is
     // plugged at the change.
     //
-    // A new delay that started at 0 made B read 0 for one sample, where it
+    // A new delay that started at 0 made level read 0 for one sample, where it
     // read 1 before and about 1 after: a one-sample dropout, -6 dB. Rule 5
     // starts it with the source's last value instead.
     let frames = 9_600;
     let at = 4_800;
     let build = |explicit: bool| {
         let mut parts = engine();
-        // The Multiply gets the lowest module ID, so the compiler puts its
-        // delay on the Multiply's B input (the lowest ID with the fewest
-        // inputs in the loop).
-        let vca = parts.controller.add_module("loom.math.mul").unwrap();
+        // The Amplifier gets the lowest module ID, so the compiler puts its
+        // delay on the Amplifier's level input (the lowest ID with the
+        // fewest inputs in the loop).
+        let vca = parts.controller.add_module("loom.level.amp").unwrap();
         // Half scale, so the output stays below the final clip.
         parts.controller.set_param_named(vca, "gain", 0.5).unwrap();
         let source = sine(&mut parts);
         let c = &mut parts.controller;
-        let scale = c.add_module("loom.math.mul").unwrap();
-        c.set_param_named(scale, "gain", 0.3).unwrap();
-        let bias = c.add_module("loom.math.add").unwrap();
+        let scale = c.add_module("loom.level.scale").unwrap();
+        c.set_param_named(scale, "factor", 0.3).unwrap();
+        let bias = c.add_module("loom.level.scale").unwrap();
         c.set_param_named(bias, "offset", 1.0).unwrap();
         let out = c.add_module("loom.io.audio-out").unwrap();
-        c.connect_named(source, "out", vca, "a").unwrap();
-        c.connect_named(vca, "out", scale, "a").unwrap();
-        c.connect_named(scale, "out", bias, "a").unwrap();
+        c.connect_named(source, "out", vca, "in").unwrap();
+        c.connect_named(vca, "out", scale, "in").unwrap();
+        c.connect_named(scale, "out", bias, "in").unwrap();
         c.connect_named(vca, "out", out, "in").unwrap();
         let delay = explicit.then(|| {
             let delay = c.add_module("loom.time.delay1").unwrap();
@@ -258,17 +258,17 @@ fn a_new_loop_through_a_fallback_input_does_not_drop_out() {
 
     for block in BLOCKS {
         let (mut parts, vca, bias, _) = build(false);
-        let b = input(&parts, vca, "b");
+        let b = input(&parts, vca, "level");
         let inserted = render_changing(&mut parts, frames, at, block, |parts| {
             let from = parts.controller.output_ref(bias, "out").unwrap();
             parts.controller.connect(from, b).unwrap();
         });
         let report = parts.controller.last_report();
         assert_eq!(report.loops.len(), 1);
-        assert_eq!(report.loops[0].inserted_delays[0].1, b, "the delay is on B");
+        assert_eq!(report.loops[0].inserted_delays[0].1, b, "the delay is on level");
 
         let (mut parts, vca, _, delay) = build(true);
-        let b = input(&parts, vca, "b");
+        let b = input(&parts, vca, "level");
         let ideal = render_changing(&mut parts, frames, at, block, |parts| {
             let from = parts.controller.output_ref(delay.unwrap(), "out").unwrap();
             parts.controller.connect(from, b).unwrap();
@@ -292,11 +292,11 @@ fn a_new_loop_through_an_input_that_reads_zero_matches_a_running_delay() {
         let mix = parts.controller.add_module("loom.math.add").unwrap();
         let source = sine(&mut parts);
         let c = &mut parts.controller;
-        let scale = c.add_module("loom.math.mul").unwrap();
-        c.set_param_named(scale, "gain", 0.5).unwrap();
+        let scale = c.add_module("loom.level.scale").unwrap();
+        c.set_param_named(scale, "factor", 0.5).unwrap();
         let out = c.add_module("loom.io.audio-out").unwrap();
         c.connect_named(source, "out", mix, "a").unwrap();
-        c.connect_named(mix, "out", scale, "a").unwrap();
+        c.connect_named(mix, "out", scale, "in").unwrap();
         c.connect_named(mix, "out", out, "in").unwrap();
         let delay = explicit.then(|| {
             let delay = c.add_module("loom.time.delay1").unwrap();
@@ -329,11 +329,11 @@ fn a_new_loop_through_an_input_that_reads_zero_matches_a_running_delay() {
 
 #[test]
 fn a_delay_that_moves_to_another_cable_does_not_click() {
-    // Case 3. A running loop: Add B -> Multiply (0.5) -> back into Add B.
+    // Case 3. A running loop: Add B -> Scale (0.5) -> back into Add B.
     // The compiler delays the Add's B input. Then a cable is added that
-    // changes nothing you can hear (it goes through a Multiply set to 0),
+    // changes nothing you can hear (it goes through a Scale set to 0),
     // but makes a second loop. The compiler now delays a different cable,
-    // the Multiply's input, and the old delay is gone. A new delay that
+    // the Scale's input, and the old delay is gone. A new delay that
     // started at 0 dropped the feedback for one sample: -17 dB. Rule 5
     // starts it with the Add's last output, which is exactly what it would
     // hold had it always been there.
@@ -346,18 +346,18 @@ fn a_delay_that_moves_to_another_cable_does_not_click() {
         let mut parts = engine();
         let c = &mut parts.controller;
         let mix = c.add_module("loom.math.add").unwrap();
-        let feedback = c.add_module("loom.math.mul").unwrap();
+        let feedback = c.add_module("loom.level.scale").unwrap();
         let front = c.add_module("loom.math.add").unwrap();
-        let silent = c.add_module("loom.math.mul").unwrap();
-        c.set_param_named(feedback, "gain", 0.5).unwrap();
-        c.set_param_named(silent, "gain", 0.0).unwrap();
+        let silent = c.add_module("loom.level.scale").unwrap();
+        c.set_param_named(feedback, "factor", 0.5).unwrap();
+        c.set_param_named(silent, "factor", 0.0).unwrap();
         let source = sine(&mut parts);
         let c = &mut parts.controller;
         let out = c.add_module("loom.io.audio-out").unwrap();
         c.connect_named(source, "out", front, "b").unwrap();
         c.connect_named(silent, "out", front, "a").unwrap();
         c.connect_named(front, "out", mix, "a").unwrap();
-        c.connect_named(mix, "out", feedback, "a").unwrap();
+        c.connect_named(mix, "out", feedback, "in").unwrap();
         c.connect_named(feedback, "out", mix, "b").unwrap();
         c.connect_named(mix, "out", out, "in").unwrap();
         c.commit().unwrap();
@@ -373,12 +373,12 @@ fn a_delay_that_moves_to_another_cable_does_not_click() {
         assert_eq!(before[0].1, input(&parts, mix, "b"), "delayed at the Add first");
         let changed = render_changing(&mut parts, frames, at, block, |parts| {
             let from = parts.controller.output_ref(feedback, "out").unwrap();
-            let to = parts.controller.input_ref(silent, "a").unwrap();
+            let to = parts.controller.input_ref(silent, "in").unwrap();
             parts.controller.connect(from, to).unwrap();
         });
         let after = parts.controller.last_report().loops[0].inserted_delays.clone();
         assert_eq!(after.len(), 1);
-        assert_eq!(after[0].1, input(&parts, feedback, "a"), "the delay moved");
+        assert_eq!(after[0].1, input(&parts, feedback, "in"), "the delay moved");
 
         assert!(peak(&ideal[at..]) > 0.1, "the patch makes sound");
         assert_eq!(changed, ideal, "block size {block}");
@@ -396,13 +396,13 @@ fn an_unrelated_edit_keeps_a_running_loop_bit_identical() {
         let mut parts = engine();
         let c = &mut parts.controller;
         let mix = c.add_module("loom.math.add").unwrap();
-        let feedback = c.add_module("loom.math.mul").unwrap();
-        c.set_param_named(feedback, "gain", 0.5).unwrap();
+        let feedback = c.add_module("loom.level.scale").unwrap();
+        c.set_param_named(feedback, "factor", 0.5).unwrap();
         let source = sine(&mut parts);
         let c = &mut parts.controller;
         let out = c.add_module("loom.io.audio-out").unwrap();
         c.connect_named(source, "out", mix, "a").unwrap();
-        c.connect_named(mix, "out", feedback, "a").unwrap();
+        c.connect_named(mix, "out", feedback, "in").unwrap();
         c.connect_named(feedback, "out", mix, "b").unwrap();
         c.connect_named(mix, "out", out, "in").unwrap();
         c.commit().unwrap();

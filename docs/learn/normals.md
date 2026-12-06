@@ -53,14 +53,14 @@ A test lists them with their reasons, so a new one must be decided, not slipped 
 
 Some places hold an audio path: a filter or an effect sits between a sound and where it goes. When such a place is empty, the useful normal is not silence but the sound itself. A mixing desk's insert point works this way: with nothing plugged in, the signal passes straight through.
 
-A Filter or Effect slot with no part is a **thru**: its `out` carries whatever feeds its `in`. Take the delay out of an Effect chain and the chain keeps playing, now without the delay. An Envelope, Modulator, or Sound source slot has no audio input to pass on, so an empty one is a pulled cable.
+A Filter, Shaper, or Effect slot with no part is a **thru**: its `out` carries whatever feeds its `in`. Take the delay out of an Effect chain and the chain keeps playing, now without the delay. An Envelope, Modulator, or Sound source slot has no audio input to pass on, so an empty one is a pulled cable.
 
 ## Clicks
 
 Changing between a normal and a signal is a cable change: the input jumps from one value to another. Live-patching rule 9 ramps every cable change over 5 ms, so it does not click ([Hot patching](hot-patching.md) measures where a step becomes audible). Rule 9 came in with [#21](https://github.com/brylie/LoomDSP/issues/21). One case uses a longer fade of its own:
 
-- A swap into or out of an empty Filter or Effect slot fades over 10 ms with the slot's own swap fade, in every copy of a stack, between the dry sound and the sound through the part. The fade is linear, not equal power, because the two signals are nearly the same: equal power would swell by up to 3 dB in the middle ([Abstraction](abstraction.md#why-equal-power-not-a-straight-line) explains the two laws).
-- Every other change between a normal and a signal ramps over 5 ms by rule 9. So does a removal from a Filter or Effect slot at the module limit, where the swap fades would not fit.
+- A swap into or out of an empty Filter, Shaper, or Effect slot fades over 10 ms with the slot's own swap fade, in every copy of a stack, between the dry sound and the sound through the part. The fade is linear, not equal power, because the two signals are nearly the same: equal power would swell by up to 3 dB in the middle ([Abstraction](abstraction.md#why-equal-power-not-a-straight-line) explains the two laws).
+- Every other change between a normal and a signal ramps over 5 ms by rule 9. So does a removal from a Filter, Shaper, or Effect slot at the module limit, where the swap fades would not fit.
 
 ## How other systems do it
 

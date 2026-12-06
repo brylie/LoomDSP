@@ -54,7 +54,7 @@ High resonance thins the bass, as on a classic ladder. Turn up Drive to get the 
 
 ## Example patch
 
-A saw through the ladder, with an envelope opening the cutoff on every note.
+A saw through the ladder, with an envelope opening the cutoff on every note. A Scale sets the envelope's depth: a factor of 0.3 opens it up to three octaves (0.1 per octave).
 
 ```ron
 Patch(
@@ -66,12 +66,14 @@ Patch(
         PatchModule(id: 3, kind: "loom.env.envelope@1", params: {"attack": 0.005, "decay": 0.4, "sustain": 0.2, "curve": 0.5}),
         PatchModule(id: 4, kind: "loom.filter.ladder@1", params: {"cutoff": 300, "resonance": 0.7}),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),
+        PatchModule(id: 6, kind: "loom.level.scale@1", params: {"factor": 0.3}),
     ],
     cables: [
         PatchCable(from: (1, "pitch"), to: (2, "pitch")),
         PatchCable(from: (1, "gate"), to: (3, "gate")),
         PatchCable(from: (2, "out"), to: (4, "in")),
-        PatchCable(from: (3, "out"), to: (4, "cutoff")),
+        PatchCable(from: (3, "out"), to: (6, "in")),
+        PatchCable(from: (6, "out"), to: (4, "cutoff")),
         PatchCable(from: (4, "out"), to: (5, "in")),
     ],
 )

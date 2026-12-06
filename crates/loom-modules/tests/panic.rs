@@ -139,11 +139,11 @@ fn a_ringing_delay_is_cleared() {
     let adsr = c.add_module("loom.env.envelope").unwrap();
     let add = c.add_module("loom.math.add").unwrap();
     let delay = c.add_module("loom.time.delay").unwrap();
-    let feedback = c.add_module("loom.math.mul").unwrap();
+    let feedback = c.add_module("loom.level.scale").unwrap();
     c.connect_named(note, "gate", adsr, "gate").unwrap();
     c.connect_named(adsr, "out", add, "a").unwrap();
-    c.connect_named(delay, "out", feedback, "a").unwrap();
-    c.set_param_named(feedback, "gain", 0.9).unwrap();
+    c.connect_named(delay, "out", feedback, "in").unwrap();
+    c.set_param_named(feedback, "factor", 0.9).unwrap();
     c.connect_named(feedback, "out", add, "b").unwrap();
     c.connect_named(add, "out", delay, "in").unwrap();
     c.set_param_named(delay, "time", 0.05).unwrap();

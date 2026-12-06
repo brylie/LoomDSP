@@ -802,7 +802,7 @@ fn an_untouched_end_is_read_when_the_range_is_taken() {
     assert_eq!(text_of(&ui, Row::High), "");
 }
 
-/// A voice of three copies, with a Multiply's gain on its surface.
+/// A voice of three copies, with a Scale's factor on its surface.
 const GAINS: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Gains"),
@@ -810,11 +810,11 @@ const GAINS: &str = r#"Patch(
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"), mode: Stack, copies: 3,
             modules: [
-                PatchModule(id: 1, kind: "loom.math.mul@1"),
+                PatchModule(id: 1, kind: "loom.level.scale@1"),
                 PatchModule(id: 2, kind: "loom.struct.output@1"),
             ],
             cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
-            exposed: [Exposed(name: "Amount", module: 1, param: "gain")],
+            exposed: [Exposed(name: "Amount", module: 1, param: "factor")],
         ),
     },
     modules: [
@@ -1063,7 +1063,7 @@ fn a_range_gives_back_what_it_changed() {
 }
 
 /// Two levels around the Low of a Clamp, whose High is not exposed. Both have
-/// the seven control ranges of Multiply, and share the one selected.
+/// Clamp's seven control ranges, and share the one selected.
 const CLAMP: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Clamp"),
