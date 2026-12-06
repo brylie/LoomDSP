@@ -240,8 +240,14 @@ const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     AllInputException {
         module: "loom.fx.reverb",
         inputs: Inputs::Default,
+        setting: Some(("mode", 4.0)),
+        reason: "In Spring, the huge input writes each loop's soft limit, and the echoes of that step alternate in sign every round trip, so nothing cancels: the loops rightly ring for the default 2.8 s decay, past the end of the check. At the shortest decay, 0.1 s, the run recovers.",
+    },
+    AllInputException {
+        module: "loom.fx.reverb",
+        inputs: Inputs::Default,
         setting: Some(("mode", 3.0)),
-        reason: "In Cloud, the long input all-passes ring with the held value, so for about 0.3 s after the hold the lines hold the limit with differing signs, and the late output does not cancel. With those all-passes at gain 0, the run recovers. In the other modes the lines reach the same value within the settling time, and the late output's signs cancel it.",
+        reason: "In Cloud, the long input all-passes ring with the held value, so for about 0.3 s after the hold the lines hold the limit with differing signs, and the late output does not cancel. With those all-passes at gain 0, the run recovers. In Room, Hall, and Plate the lines reach the same value within the settling time, and the late output's signs cancel it.",
     },
     AllInputException {
         module: "loom.env.envelope",

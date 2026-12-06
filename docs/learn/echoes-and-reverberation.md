@@ -118,10 +118,23 @@ A low-pass after the reverb would only make everything duller at once. Inside th
 
 ## A spring is different
 
-A spring tank sends sound along a coiled wire, and the wire carries low and high frequencies at different speeds. Each echo arrives smeared into a falling "chirp", which is the twang. A network of plain delays cannot make a chirp. Long chains of all-pass filters with a stretched delay can, because they delay each frequency by a different amount (Parker, "Efficient Dispersion Generation Structures for Spring Reverb Emulation", 2011). So the Reverb's Spring mode has its own structure.
+A spring tank sends sound along a coiled wire, and the wire carries low and high frequencies at different speeds. That is called **dispersion**. Below a few kilohertz the low sounds cross first and the higher ones follow, so each echo arrives smeared into a rising "chirp", a quick upward sweep. That is the twang. A network of plain delays cannot make a chirp, because a plain delay holds back every frequency by the same time.
+
+### Making a chirp from all-passes
+
+An all-pass filter keeps every frequency's level but delays each by its own time. One first-order all-pass delays some frequencies only a little more than others. A chain of many does the same many times over, and the differences add up to tens of milliseconds: enough to hear as a sweep (Parker, "Efficient Dispersion Generation Structures for Spring Reverb Emulation", 2011).
+
+Each all-pass in the chain is **stretched**: its one-sample delay is replaced by k samples. That squeezes its delay curve into a k-th of the band and repeats it, so the longest delay falls at `f_s / (2k)`. Choosing k from the sample rate puts that point near 4.5 kHz, the top of a real spring's range, at every rate. The Reverb's Spring mode passes each echo through 80 such all-passes, so at 48 kHz the lowest sounds are held back about 2 ms and the sounds near 4.5 kHz about 33 ms. A steep low-pass after the loop removes what lies above 4.5 kHz, where the stretched curve repeats.
+
+### The loop round the chain
+
+The chain sits in a feedback loop with a delay line, and every trip round the loop gives one more echo, each one more chirp. Size sets the delay, so a small spring bounces fast and a large one slowly. A second, quieter loop with a shorter chain adds faint chirps across the whole band.
+
+The feedback is subtracted, not added, as in Parker's drawing of the structure. So each echo comes back upside down from the last, and a steady offset at the input cannot build up round the loop: the loop's gain at 0 Hz is below 1, whatever the decay. Added, a long decay would raise an offset by tens of decibels, and the spring would need a DC blocker.
 
 ## Reading further
 
 - J. O. Smith III, *Physical Audio Signal Processing*, CCRMA, online: the chapter on artificial reverberation, free to read.
 - J. Dattorro, "Effect Design, Part 1: Reverberator and Other Filters" and "Part 2: Delay-Line Modulation and Chorus", *J. Audio Eng. Soc.*, vol. 45, 1997.
+- J. Parker, "Efficient Dispersion Generation Structures for Spring Reverb Emulation", *EURASIP Journal on Advances in Signal Processing*, 2011, article 646134: the spring's loops and stretched all-pass chains, free to read.
 - C. Raffel and J. Smith, "Practical Modeling of Bucket-Brigade Device Circuits", *Proc. DAFx-10*, Graz, 2010: how a clocked chain of storage cells delays, filters, and colours a sound.

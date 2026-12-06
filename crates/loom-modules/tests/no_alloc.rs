@@ -523,7 +523,8 @@ fn the_delay_never_allocates_while_the_tempo_moves() {
 }
 
 /// The Reverb never allocates while its mode, size, and every knob change,
-/// so the lengths glide, the early taps and Cloud's all-passes in the lines
+/// and an LFO moves the mode within blocks, so the lengths glide, the early
+/// taps, Cloud's all-passes in the lines, and the network and Spring
 /// crossfade, and the absorption is worked out again, at many block sizes
 /// (reverb.md, rule 22).
 #[test]
@@ -545,6 +546,10 @@ fn the_reverb_never_allocates_while_its_knobs_move() {
     let reverb = c.add_module("loom.fx.reverb").unwrap();
     c.connect_named(voice, "out", reverb, "in").unwrap();
     c.connect_named(reverb, "out", out, "in").unwrap();
+    // An LFO on the mode as well, so the mode also moves inside a block.
+    let lfo = c.add_module("loom.mod.lfo").unwrap();
+    c.set_param_named(lfo, "rate", 7.0).unwrap();
+    c.add_assignment_named(lfo, "out", reverb, "mode", 1.0).unwrap();
     c.commit().unwrap();
 
     let mut left = vec![0.0; 1024];
@@ -554,7 +559,7 @@ fn the_reverb_never_allocates_while_its_knobs_move() {
         // Control thread: allocation allowed here.
         let c = &mut parts.controller;
         // Every mode, by its number, changing every few blocks.
-        c.set_param_named(reverb, "mode", (i / 5 % 4) as f32).unwrap();
+        c.set_param_named(reverb, "mode", (i / 5 % 5) as f32).unwrap();
         c.set_param_named(reverb, "size", (i % 11) as f32 * 10.0).unwrap();
         c.set_param_named(reverb, "decay", 0.1 + (i % 7) as f32 * 9.0).unwrap();
         c.set_param_named(reverb, "predelay", (i % 6) as f32 * 0.05).unwrap();

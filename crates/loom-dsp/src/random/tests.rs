@@ -67,3 +67,33 @@ fn the_same_word_replays() {
     assert_eq!(take(5), take(5));
     assert_ne!(take(5), take(6));
 }
+
+/// A drift stays within -1 to 1, reaches each drawn value exactly at the end
+/// of its period, with a period of 0.5 s at 48 kHz every 24 000 frames, and
+/// starts again the same after a reset.
+#[test]
+fn a_drift_joins_its_values_once_a_period() {
+    let mut drift = Drift::new(5, 0.5, 48_000.0);
+    let mut rng = Rng::new(5);
+    let mut draw = || f64::from(rng.draw()) * 2.0 - 1.0;
+    let mut values = [draw(), draw()];
+    let first: Vec<f64> = (0..10).map(|_| drift.tick()).collect();
+    assert_eq!(first[0], values[0]);
+    let mut drift = Drift::new(5, 0.5, 48_000.0);
+    for n in 0..240_000 {
+        let value = drift.tick();
+        assert!((-1.0..=1.0).contains(&value), "frame {n}: {value}");
+        if n > 0 && n % 24_000 == 0 {
+            values = [values[1], draw()];
+            // The period's start, within the rounding of 24 000 steps.
+            assert!(
+                (value - values[0]).abs() < 1e-9,
+                "frame {n}: {value} against {}",
+                values[0]
+            );
+        }
+    }
+    drift.reset();
+    let again: Vec<f64> = (0..10).map(|_| drift.tick()).collect();
+    assert_eq!(first, again);
+}

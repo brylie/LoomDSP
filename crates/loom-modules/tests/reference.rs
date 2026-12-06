@@ -1535,6 +1535,7 @@ fn reverb() {
         (1.0, reference!("reverb_hall")),
         (2.0, reference!("reverb_plate")),
         (3.0, reference!("reverb_cloud")),
+        (4.0, reference!("reverb_spring")),
     ] {
         reverb_burst(mode, &[]).check(path);
     }
@@ -1553,6 +1554,14 @@ fn reverb_changes() {
 #[test]
 fn reverb_cloud_changes() {
     reverb_burst(1.0, &[(0.08, "mode", 3.0), (0.2, "mode", 1.0)]).check(reference!("reverb_cloud_changes"));
+}
+
+/// A Reverb changing from Hall to Spring and back while its tail rings: the
+/// spring comes in empty and takes over, then the network comes in empty and
+/// takes over again, at every block size alike.
+#[test]
+fn reverb_spring_changes() {
+    reverb_burst(1.0, &[(0.08, "mode", 4.0), (0.2, "mode", 1.0)]).check(reference!("reverb_spring_changes"));
 }
 
 /// Dynamics with a sidechain, RMS detection, level match, and a parallel mix.

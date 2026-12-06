@@ -68,9 +68,9 @@ For each side:
 
 1. **Pre-delay:** a delay line of up to 250 ms. Each sample written into it is guarded ([rule 16](#safety)).
 2. **Early reflections,** in Room, Hall, and Shimmer: a tapped delay line read after the pre-delay ([rule 8](#structure)).
-3. **Input diffusion:** the pre-delayed input, scaled by 1/32 and passed through a DC blocker, goes through four Schroeder all-passes per side ([rules 5 and 6](#structure)). The diffusers take the pre-delayed input in parallel with the early reflections, not their sum, so the network is fed the same way in every mode.
-4. **Late reverberation:** an eight-line feedback delay network fed by both sides ([rule 5](#structure)).
-5. **Out:** wet is the early reflections plus the late part. `out = output × (cos(θ) × in + sin(θ) × wet)`, with θ = mix × π/2.
+3. **Input diffusion,** in every mode but Spring: the pre-delayed input, scaled by 1/32 and passed through a DC blocker, goes through four Schroeder all-passes per side ([rules 5 and 6](#structure)). The diffusers take the pre-delayed input in parallel with the early reflections, not their sum, so the network is fed the same way in every mode.
+4. **Late reverberation:** in every mode but Spring, an eight-line feedback delay network fed by both sides ([rule 5](#structure)). In Spring, the pre-delayed input, with no diffusion and no DC blocker, feeds each side's two loops instead ([rule 17](#spring-b5)).
+5. **Out:** wet is the early reflections plus the late part, or Spring's output. `out = output × (cos(θ) × in + sin(θ) × wet)`, with θ = mix × π/2.
 
 ## Rules
 
@@ -162,7 +162,7 @@ For each side:
     - **The blend law is the Delay's** ([delay, rule 28](delay-effect.md#mode-changes-seeds-and-state)): a stage takes √s on its input and √s on its output, so a linear stage passes s in all. Cloud's in-line all-pass A then acts as `(1 - s) + s × A`, whose gain is at most 1, so rule 16's bound holds through the blend. The early reflections are reads of the pre-delay line with no memory of their own, so the old and new taps blend as `(1 - s) × old + s × new`.
     - **A stage that comes in is reset first.** A change back during a blend runs the same blend back from where it is, with no step and no reset. A change to a third mode keeps the stage with the larger share, as the Delay does. A stage is reset again only once its share has reached 0.
     - So the tail plays on through the change.
-    - Changing to or from Spring fades the old structure's output out over 50 ms, and the new one starts empty. *Why:* running both structures at once during a change would double the cost.
+    - **The structure is a stage too:** the network or Spring. Changing to or from Spring blends the two by the same law over 50 ms. The new structure starts at once, empty, so there is no gap in the sound, and both run only during the blend. The structure that leaves stops when its share reaches 0, and it is cleared when it comes in again. *Why:* running both structures all the time would double the cost.
 
 ### Safety
 
@@ -188,10 +188,11 @@ For each side:
 
 17. **Spring is the parametric structure of Välimäki, Parker, and Abel, as Parker (2011, section 2) describes it.** It has two feedback loops per side.
     - **The low loop** makes the main chirps.
-      - It has a round-trip delay and a cascade of M stretched first-order all-passes `A(z^k) = (a + z⁻ᵏ) / (1 + a z⁻ᵏ)`.
+      - It has a cascade of M stretched first-order all-passes `A(z^k) = (a + z⁻ᵏ) / (1 + a z⁻ᵏ)` and a round-trip delay, in that order, as Parker's Figure 2 draws them. The sum of the input and the feedback enters the cascade, the cascade's output is written into the delay, and the delay's output, damped and times the gain, is the feedback.
       - The group delay of the cascade is `D(ω) = k M (1 - a²) / (1 + 2a cos(ωk) + a²)` (Parker 2011, eq. 4). With a above 0, its first peak is at `ω = π / k`, so `k = round(f_s / (2 f_C))` puts it near f_C.
-      - Its output passes an 8th-order Butterworth low-pass at f_C (four 12 dB/octave SVF sections) to remove what lies above f_C, as the model's low-pass after the loop does.
-    - **The high loop** makes the faint wide-band chirps. Its all-passes are not stretched (k = 1) and have a below 0, so its longest delay is at the lowest frequencies, as Parker (section 3.3) describes. It is mixed in at -20 dB.
+      - The loop's output is the cascade's output, the value written into the delay, as in Figure 2. So the first thing a click gives is a chirp, and every echo after it is one more chirp. The output passes an 8th-order Butterworth low-pass at f_C (four 12 dB/octave SVF sections) to remove what lies above f_C, as the model's low-pass after the loop does.
+    - **The feedback is subtracted** in both loops, as the minus sign at the sum in Parker's Figures 2 and 3 shows. *Why:* a loop's gain at 0 Hz is then `1 / (1 + g)`, about -6 dB at the longest decay, and its echoes alternate in sign. Added, it would be `1 / (1 - g)`, from about +40 dB to +54 dB at a 60 s decay, by size and loop, and Spring has no DC blocker. The size of g, which sets the decay and the bound, is the same either way.
+    - **The high loop** makes the faint wide-band chirps. It has the same order as the low loop (Parker's Figure 3), with no low-pass after it. Its all-passes are not stretched (k = 1) and have a below 0, so its longest delay is at the lowest frequencies, as Parker (section 3.3) describes. It is mixed in at -20 dB.
     - **The spec's numbers:**
       - f_C is 4.5 kHz. Real springs rarely go above 5 kHz (Parker, section 3.2).
       - The stretch k must be whole, so f_C lands near 4.5 kHz, within 10% at every rate:
@@ -206,9 +207,12 @@ For each side:
     - **Size** sets the low loop's round trip, from 20 to 80 ms. The high loop's round trip is 0.71 times the low loop's, so their echoes do not fall into one rhythm. The right side's round trips are 7% longer.
     - **Decay** sets each loop's gain to `10^(-3 × T_loop / decay)`, so its echoes fall 60 dB in the decay time. Here T_loop is the loop's round trip plus its cascade's delay at DC.
     - **Damping** sets a 12 dB/octave low-pass (SVF, Q 1/√2) inside each loop, at `8 kHz × 0.25^damping`: from 8 kHz at 0 to 2 kHz at 100%.
-    - **Modulation** moves each loop's round trip by `modulation × 0.5 ms × r(t)`, where r(t) is the seeded random motion of the Delay's wow ([delay, rule 20](delay-effect.md#tape)) with a new value every 0.5 s. Each loop and side has its own seed. The model drifts its delays the same way.
-    - **Each loop is fed at 1/16, and its write has the soft limit of rule 15,** for the same reason as the network's small input gain (rule 5). The wet signal is 16 times the low loop's write through its low-pass, plus 16 times the high loop's write at -20 dB. A write holds at most 2 (rule 15), and the low-pass's impulse response sums to at most 1.75 in size at every rate, so `|wet| ≤ 16 × 2 × (1.75 + 0.1) = 59.2`.
+    - **Modulation** moves each loop's round trip by `modulation × 0.5 ms × r(t)`, where r(t) is the random part of the Delay's wow ([delay, rule 20](delay-effect.md#tape)) with a new value every 0.5 s: seeded values joined by a raised cosine, with no sine. Each loop and side has its own seed. The model drifts its delays the same way.
+    - **Each loop is fed at 1/16, and its write, the cascade's output, has the soft limit of rule 15,** for the same reason as the network's small input gain (rule 5). The wet signal is 16 times the low loop's write through its low-pass, plus 16 times the high loop's write at -20 dB. A write holds at most 2 (rule 15), and the low-pass's impulse response sums to at most 1.75 in size at every rate, so `|wet| ≤ 16 × 2 × (1.75 + 0.1) = 59.2`.
     - **Diffusion** is hidden.
+    - **What it gives:**
+      - At 250 Hz, the decay is within 10% of `decay` at 1, 2.8, and 20 s at sizes 0, 70, and 100%, and at 0.5 s at sizes 0 and 70%. At 0.5 s and full size only six echoes of the low loop fall 35 dB, and the decay reads about 11% long.
+      - Near f_C the decay is not held. T_loop counts the cascade's delay at DC, about 2 ms at 48 kHz, but near f_C the cascade delays each pass by up to about 33 ms, so a loop makes fewer passes in the decay. In the octave at 4 kHz with damping 0, a 0.5 s decay reads up to 1.7 times as long at size 0, where the round trip is shortest, and 1.25 times at full size. At long decays it reads shorter than set instead: the damping low-pass, at 8 kHz even at damping 0, takes about 0.4 dB a pass near f_C, and that loss outweighs the longer passes.
     - *Why this structure:* a spring's sound comes from dispersion, where low and high frequencies cross the spring at different speeds and each echo bends into a chirp. Long all-pass chains make that, and a network of plain delays does not.
 
 ### Shimmer (B5)
@@ -276,7 +280,9 @@ For each side:
 - [ ] `tests/no_alloc.rs`: every mode, while the mode, size, decay, and every knob change, allocates nothing. (test)
 - [x] `param_glide`, `copy_state_from`, and the normals tests pass for the module. (test)
 - [x] The shape preview is not in the accessibility tree, and the tile's description holds the spoken line. (unit test)
-- [ ] Spring (B5): at 44.1, 48, and 96 kHz, a click gives chirps whose peak group delay falls at f_C within 10% of 4.5 kHz, and repeats at the round-trip time. (unit test)
+- [x] Spring (B5): at 44.1, 48, and 96 kHz, a click gives chirps whose peak group delay falls at f_C within 10% of 4.5 kHz, and repeat every T_loop, the round trip plus the cascade's delay at 0 Hz (rule 17). Successive echoes alternate in sign. (unit test)
+- [x] Spring's DC: a DC offset held at the input of Spring at decay 60 s does not build up: the output's DC stays below the input's (rule 17). (unit test)
+- [x] Spring's decay: at decays of 1, 2.8, and 20 s at sizes 0, 70, and 100%, and 0.5 s at sizes 0 and 70%, with modulation 0, the impulse response's energy in the octave at 250 Hz falls 60 dB in the decay within 10% (rule 17). (unit test)
 - [ ] A help page in `docs/modules/`, a module sheet looked at before review, the catalogue status, and one example patch per build pull request. Cloud's example patch and help page set Decay to 20 s. (checks)
 
 ## Out of scope
