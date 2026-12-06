@@ -735,7 +735,7 @@ fn a_range_reaches_every_copy() {
     let id = field(&ui, Row::High);
     ui.a11y_set_value(&id, "0.5");
     assert_eq!(values(&ui), [0.5; 3]);
-    assert_eq!(status(&ui), "Attack: 0.001 s to 0.500 s. The value moved to 0.500 s.");
+    assert_eq!(status(&ui), "Attack: 0.50 ms to 500 ms. The value moved to 500 ms.");
     turn(&mut ui, 0);
     ui.send(Message::Midi);
     assert_eq!(values(&ui), [0.0005; 3]);
@@ -761,7 +761,7 @@ fn a_range_clears_an_outer_one() {
     ui.a11y_set_value(&id, "0.5");
     assert_eq!(
         status(&ui),
-        "Attack: 0.001 s to 0.500 s. The front panel's range of Rise did not meet it, so it is cleared."
+        "Attack: 0.50 ms to 500 ms. The front panel's range of Rise did not meet it, so it is cleared."
     );
     let outer = |ui: &Ui| ui.app().session.hierarchy.surface_items(&ModulePath::root())[1].range;
     assert_eq!(outer(&ui), None);

@@ -1539,3 +1539,15 @@ fn a_drag_on_svfs_face_away_from_the_handle_moves_the_tile() {
     let after = &ui.app().session.controller.graph().node(svf).unwrap().params;
     assert_eq!(&before, after, "no parameter moved");
 }
+
+/// The band's sentence says a unit both ends share once, after the second,
+/// and keeps each end's own unit when they differ (module-faces.md, The
+/// band).
+#[test]
+fn a_shared_unit_is_said_once() {
+    assert_eq!(span_words("1.2 kHz", "1.8 kHz"), "1.2 to 1.8 kHz");
+    assert_eq!(span_words("200 ms", "340 ms"), "200 to 340 ms");
+    assert_eq!(span_words("800 Hz", "1.2 kHz"), "800 Hz to 1.2 kHz");
+    assert_eq!(span_words("375 ms", "1.5 s"), "375 ms to 1.5 s");
+    assert_eq!(span_words("0.25", "0.50"), "0.25 to 0.50");
+}

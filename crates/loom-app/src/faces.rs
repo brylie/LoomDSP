@@ -539,23 +539,39 @@ pub(crate) fn band_sentence(
     }
     let verb = if sources.len() == 1 { "moves" } else { "move" };
     Some(format!(
-        "{} {verb} the {} {} to {}.",
+        "{} {verb} the {} {}.",
         sentence_case(&sources.join(" and ")),
         spec.label.to_lowercase(),
-        crate::param::format(&spec, low),
-        crate::param::format(&spec, high),
+        span_words(&crate::param::format(&spec, low), &crate::param::format(&spec, high)),
     ))
+}
+
+/// Two ends of a range in words, with a unit they share said once, after
+/// the second: "1.2 to 1.8 kHz", "200 to 340 ms". Ends in different units
+/// each keep their own: "800 Hz to 1.2 kHz" (module-faces.md, The band).
+pub(crate) fn span_words(low: &str, high: &str) -> String {
+    let unit = |text: &str| {
+        text.rsplit_once(' ')
+            .map(|(number, unit)| (number.to_string(), unit.to_string()))
+    };
+    match (unit(low), unit(high)) {
+        (Some((number, low_unit)), Some((_, high_unit))) if low_unit == high_unit => {
+            format!("{number} to {high}")
+        }
+        _ => format!("{low} to {high}"),
+    }
 }
 
 /// A parameter's value in a face's one fixed format for its unit (rule 8;
 /// navigator, 2026-12-02): a frequency as [`hz_words`], a level in dB as
-/// its knob shows it, and any other number with two decimals and its unit.
+/// its knob shows it, a time in the one format for seconds, and any other
+/// number with two decimals and its unit.
 /// So every face says a value of one unit the same way, whatever the knob's
 /// range.
 pub(crate) fn value_words(spec: &loom_core::ParamSpec, value: f32) -> String {
     match spec.unit {
         "Hz" => hz_words(value),
-        "dB" => crate::param::format(spec, value),
+        "dB" | "s" => crate::param::format(spec, value),
         "" => format!("{value:.2}"),
         unit => format!("{value:.2} {unit}"),
     }

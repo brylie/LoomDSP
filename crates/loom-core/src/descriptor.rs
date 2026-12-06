@@ -8,6 +8,7 @@ mod lint;
 mod panel;
 mod param;
 mod port;
+mod seconds;
 
 pub(crate) use data::WAVETABLE_FRAME_LENGTHS;
 pub use data::{
@@ -29,6 +30,7 @@ pub use param::{
     Unplugged,
 };
 pub use port::{Channels, Polarity, PortDefault, PortRange, PortSpec};
+pub use seconds::seconds_text;
 
 use crate::module::Module;
 

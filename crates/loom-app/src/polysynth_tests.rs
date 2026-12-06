@@ -338,7 +338,7 @@ const KNOBS: [(&str, u32, &str, &str); 6] = [
     ("Resonance", 7, "resonance", "0.400"),
     ("LFO rate", 5, "rate", "0.25 Hz"),
     ("LFO depth", 6, "gain", "50%"),
-    ("Release", 8, "release", "1.20 s"),
+    ("Release", 8, "release", "1.2 s"),
 ];
 
 /// The value of `param` of module `id`.

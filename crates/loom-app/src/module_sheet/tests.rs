@@ -807,7 +807,7 @@ fn a_dragged_cell_draws_the_drag() {
 fn each_case_holds_what_it_names() {
     let line = sheet("loom.time.delay", SHORT);
     let time = line.module.param_index("time").unwrap();
-    for (words, value) in [("Time 1 ms", 0.001), ("Time 200 ms", 0.2), ("Time 2 s", 2.0)] {
+    for (words, value) in [("Time 1.0 ms", 0.001), ("Time 200 ms", 0.2), ("Time 2.0 s", 2.0)] {
         assert_eq!(params(&line, &cell(&line, words))[time], value, "{words}");
     }
     let delay = sheet("loom.fx.delay", SHORT);

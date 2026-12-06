@@ -244,6 +244,31 @@ fn typed_values_read_units_k_and_commas() {
     assert_eq!(plain.parse_value_text("abc").unwrap_err().to_string(), "Type a number");
 }
 
+/// A time in seconds also takes milliseconds, as its knob shows them; a bare
+/// number stays in seconds. A parameter in any other unit refuses "ms"
+/// (panel-widgets.md, Typing a value).
+#[test]
+fn a_time_takes_milliseconds() {
+    let time = param("time", 0.0, 2.0, 0.5, "s");
+    for (text, value) in [
+        ("375 ms", 0.375),
+        ("375ms", 0.375),
+        ("375 MS", 0.375),
+        ("1,5 ms", 0.0015),
+        ("0.375", 0.375),
+        ("0.375 s", 0.375),
+        ("1.5s", 1.5),
+        ("5000 ms", 2.0),
+    ] {
+        let read = time.parse_value_text(text).unwrap();
+        assert!((read - value).abs() < 1e-7, "{text} read as {read}");
+    }
+    let hz = param("f", 20.0, 20_000.0, 1_000.0, "Hz");
+    assert!(hz.parse_value_text("10 ms").is_err());
+    let plain = param("p", 0.0, 1.0, 0.0, "");
+    assert!(plain.parse_value_text("1 ms").is_err());
+}
+
 /// A 0 to 2 level in decibels, as on the Mixer.
 const LEVEL: ParamSpec = param("level", 0.0, 2.0, 1.0, "").decibels();
 

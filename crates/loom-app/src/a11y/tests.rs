@@ -5054,7 +5054,7 @@ fn a_reverb_tile_says_its_spoken_line_after_its_neighbours() {
     let tree_update = ui.a11y_update();
     let reverb = ui.node_of(&tile_id(9));
     let words = node(&tree_update, reverb).description().unwrap().to_string();
-    let spoken = "Reverb, Hall. Decay 3.5 s, pre-delay 30 ms, size 70%.";
+    let spoken = "Reverb, Hall. Decay 3.5 s, pre-delay 30.0 ms, size 70%.";
     assert!(words.ends_with(spoken), "{words}");
     let line = words.find(spoken).expect("the spoken line is in the description");
     assert!(line > 0, "the neighbours come first: {words}");

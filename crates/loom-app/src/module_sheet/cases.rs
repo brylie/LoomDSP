@@ -69,7 +69,7 @@ const DELAY: &[Case] = &[
         &[("taps", Number(4.0)), ("feedback", Number(25.0))],
     ),
     Case::of(
-        "Notes, 1 bar at 20 BPM: held at 8 s",
+        "Notes, 1 bar at 20 BPM: held at 8.0 s",
         &[("time_mode", Choice("Notes")), ("time_note", Choice("1 bar"))],
     )
     .at(20.0),
@@ -96,9 +96,9 @@ const DELAY: &[Case] = &[
 
 /// The Delay Line's cases: the ends of its time and the middle.
 const DELAY_LINE: &[Case] = &[
-    Case::of("Time 1 ms", &[("time", Number(0.001))]),
+    Case::of("Time 1.0 ms", &[("time", Number(0.001))]),
     Case::of("Time 200 ms", &[("time", Number(0.2))]),
-    Case::of("Time 2 s", &[("time", Number(2.0))]),
+    Case::of("Time 2.0 s", &[("time", Number(2.0))]),
 ];
 
 /// The All-Pass's cases: its gain at both ends, at 0, and at half.

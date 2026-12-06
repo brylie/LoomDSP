@@ -202,7 +202,7 @@ fn a_sub_patch_control_says_the_front_panel_limits_it() {
     let tile = app.session.scene.module(1).expect("the sub-patch's tile");
     assert_eq!(
         tile.panel.widgets[attack].hover.note.as_deref(),
-        Some("Controls Envelope › Attack. Exposed as Rise. The front panel limits it to 0.010 s to 0.100 s")
+        Some("Controls Envelope › Attack. Exposed as Rise. The front panel limits it to 10.0 ms to 100 ms")
     );
 }
 

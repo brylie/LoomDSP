@@ -251,7 +251,7 @@ For each side:
 
 - **Draws:** the pre-delay as a gap on a time axis. Then, in Room, Hall, and Shimmer, the early reflections as stems. Then the late part as a falling envelope that reaches -60 dB at the decay. The envelope is drawn in the audio role's colour, and the stems with the existing face dim.
 - **Handles:** one at the -60 dB point, which moves along x (twin: Decay), and one at the end of the gap (twin: Pre-delay). Their keys are the twins'.
-- **Spoken line, written first:** "Reverb, Hall. Decay 2.8 s, pre-delay 20 ms, size 70%." Times are said as the Delay's readout says them: whole milliseconds from 10 ms, one decimal below, and seconds with up to two decimals from 1 s ([delay, Panel](delay-effect.md#panel)). Size is a whole percent. In Shimmer it adds the interval and the amount: "Reverb, Shimmer, octave up 30%. Decay 2.8 s, pre-delay 20 ms, size 70%." It is read on focus and on change.
+- **Spoken line, written first:** "Reverb, Hall. Decay 2.8 s, pre-delay 20.0 ms, size 70%." Times are said in the one format for seconds, as the Delay's readout says them: two decimals below 1 ms, one decimal from 1 to 100 ms, whole milliseconds to 1 s, and one decimal from 1 s ([module faces, The taps face](module-faces.md#the-taps-face); [delay, Panel](delay-effect.md#panel)). Size is a whole percent. In Shimmer it adds the interval and the amount: "Reverb, Shimmer, octave up 30%. Decay 2.8 s, pre-delay 20.0 ms, size 70%." It is read on focus and on change.
 - **Reduced motion:** nothing moves, so nothing changes.
 - **Tokens:** the audio role colour, the existing face dim, and orange handles. No new token is expected.
 

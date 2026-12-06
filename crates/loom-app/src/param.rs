@@ -66,7 +66,26 @@ pub fn format(spec: &ParamSpec, value: f32) -> String {
     if let Some(text) = db_text(spec, value) {
         return text;
     }
+    // And a time (rule 8; module-faces.md, The taps face).
+    if is_seconds(spec) {
+        return loom_core::seconds_text(f64::from(value), seconds_step(spec));
+    }
     format_exact(spec, value)
+}
+
+/// Whether a parameter is a time in seconds, with no names or words of its
+/// own, so it reads in the one format for seconds.
+fn is_seconds(spec: &ParamSpec) -> bool {
+    spec.unit == "s" && spec.options.choices.is_empty() && !spec.options.percent
+}
+
+/// One 1% step of a linear time's span, so each band of the format shows
+/// the decimals that make the step change the text (control-ranges.md,
+/// Which parameters). `None` for any other mapping, and for a span that is
+/// not finite or not above 0: an exposed range comes from a patch file.
+fn seconds_step(spec: &ParamSpec) -> Option<f64> {
+    let span = f64::from(spec.max) - f64::from(spec.min);
+    (matches!(spec.options.mapping, ParamMapping::Linear) && span.is_finite() && span > 0.0).then_some(span / 100.0)
 }
 
 /// The widest span, in dB, whose 1% step may not change a text with one
@@ -158,6 +177,11 @@ pub fn format_exact(spec: &ParamSpec, value: f32) -> String {
     if spec.options.percent || matches!(spec.options.mapping, ParamMapping::Decibels { .. }) {
         return spec.value_text(value);
     }
+    // A time keeps every digit it has, in seconds, so the field holds the
+    // value and not the rounding of a band ("0.3751 s").
+    if is_seconds(spec) {
+        return format!("{} s", decimal(value + 0.0));
+    }
     let digits = digits(spec, value);
     if spec.unit.is_empty() {
         format!("{value:.digits$}")
@@ -179,6 +203,11 @@ pub(crate) fn spoken_value(spec: &ParamSpec, value: f32) -> f64 {
     }
     if is_short_db(spec) {
         return decimal(db_rounded(value));
+    }
+    // A time's text changes its unit and decimals by band, so the number
+    // is the value itself, in seconds.
+    if is_seconds(spec) {
+        return decimal(value + 0.0);
     }
     let digits = digits(spec, value);
     let scale = 10_f64.powi(digits as i32);
