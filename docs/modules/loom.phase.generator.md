@@ -29,7 +29,7 @@ A ramp from 0 to 1 at a pitch, to share between oscillators or to bend.
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Tune** (`tune`) | -48 to 48 st | 0 st | Shifts the pitch in semitones. |
-| **Octave** (`octave`) | -10 to 10 oct | 0 oct | Shifts the pitch in octaves. |
+| **Octave** (`octave`) | -10 to 10 oct, whole numbers | 0 oct | Shifts the pitch in whole octaves. |
 
 ## Panel
 

@@ -18,6 +18,8 @@
 //! - [`SEQUENCE`] (`test.sequence`) reads its curves and patterns.
 //! - [`FOLLOW`] (`test.follow`) follows the patch scale, or its own, and
 //!   writes the root it reads: the pitch quantiser's stand-in.
+//! - [`MODULATOR`] (`test.modulator`) fills the Modulator role, so slot
+//!   tests have a second part beside the LFO.
 
 use loom_core::{
     BufferSpec, Channels, DataDefault, DataKind, DataSlotSpec, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec,
@@ -27,13 +29,15 @@ use loom_core::{
 use loom_rt::Smoothed;
 
 mod follow;
+mod modulator;
 mod sequence;
 pub use follow::FOLLOW;
+pub use modulator::MODULATOR;
 pub use sequence::SEQUENCE;
 
 /// Every test module.
 pub static ALL: &[&ModuleDescriptor] = &[
-    &PANEL, &READOUT, &LINEAR, &LOG, &STEPS, &SMOOTH, &VOICES, &SHAPE, &DATA, &SEQUENCE, &FOLLOW,
+    &PANEL, &READOUT, &LINEAR, &LOG, &STEPS, &SMOOTH, &VOICES, &SHAPE, &DATA, &SEQUENCE, &FOLLOW, &MODULATOR,
 ];
 
 /// A bundle source and consumer for compiler, harness, and UI tests.

@@ -562,7 +562,7 @@ const STACKED_MODULATOR: &str = r#"Patch(
             copies: 4,
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                PatchModule(id: 3, kind: "loom.rand.random@1", params: {"low": 0.5, "high": 0.5}),
+                PatchModule(id: 3, kind: "test.modulator@1"),
                 PatchModule(id: 5, kind: "loom.level.amp@1"),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
                 PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.modulator@1", part: Some(3)))),
@@ -610,7 +610,7 @@ fn a_stacked_modulator_drives_each_copy_through_its_fade() {
         sources.sort();
         sources
     };
-    assert_eq!(onto_amps(&controller), ["loom.rand.random"; 4]);
+    assert_eq!(onto_amps(&controller), ["test.modulator"; 4]);
     hierarchy
         .swap_to_module(&mut controller, &layout, slot, "loom.mod.lfo@1")
         .unwrap();

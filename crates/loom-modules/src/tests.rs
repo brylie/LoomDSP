@@ -518,3 +518,47 @@ fn which_one_of_n_is_a_phase() {
     assert_eq!(scale.inputs[scale.input_index("select").unwrap()].range, span);
     assert_eq!(scale.outputs[scale.output_index("scale").unwrap()].range, span);
 }
+
+/// Every parameter of a role is filled by at least one module that fills
+/// the role, so a slot never offers a control that no choice has (module
+/// audit A-10). A role that no built module fills yet is skipped: its
+/// parameters wait for the module its spec names.
+#[test]
+fn every_role_parameter_has_a_module_behind_it() {
+    let mut missing = Vec::new();
+    for role in loom_core::roles::ALL {
+        let fillers: Vec<_> = super::ALL
+            .iter()
+            .filter(|d| d.id.starts_with("loom."))
+            .flat_map(|d| {
+                d.roles
+                    .iter()
+                    .filter(|f| std::ptr::eq(f.role, *role))
+                    .map(move |f| (d, f))
+            })
+            .collect();
+        if fillers.is_empty() {
+            continue;
+        }
+        for param in role.params {
+            let filled = fillers
+                .iter()
+                .any(|(d, f)| d.param_index(&f.own_param(param.name)).is_some());
+            if !filled {
+                missing.push(format!("{} {}", role.id, param.name));
+            }
+        }
+    }
+    assert!(missing.is_empty(), "role parameters no module fills: {missing:?}");
+}
+
+/// A parameter in octaves is a whole number, since the modules round it
+/// (module audit A-22, oscillators.md).
+#[test]
+fn octaves_are_whole_numbers() {
+    for descriptor in super::ALL {
+        for param in descriptor.params.iter().filter(|p| p.unit == "oct") {
+            assert!(param.options.integer, "{} {}", descriptor.id, param.name);
+        }
+    }
+}

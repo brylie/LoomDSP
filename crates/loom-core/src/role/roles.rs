@@ -54,6 +54,20 @@ const fn optional(name: &'static str, label: &'static str, unit: &'static str, d
     }
 }
 
+/// An optional whole-number parameter: a module that fills it must
+/// declare it whole too.
+const fn optional_whole(
+    name: &'static str,
+    label: &'static str,
+    unit: &'static str,
+    description: &'static str,
+) -> RoleParam {
+    RoleParam {
+        whole: true,
+        ..optional(name, label, unit, description)
+    }
+}
+
 /// `loom.role.source`: something that makes a sound, at a pitch or from a phase.
 pub static SOURCE: RoleDescriptor = RoleDescriptor {
     id: "loom.role.source",
@@ -82,9 +96,8 @@ pub static SOURCE: RoleDescriptor = RoleDescriptor {
     ],
     outputs: &[port("out", "Out", SignalType::Audio, "The sound.")],
     params: &[
-        optional("level", "Level", "", "How loud the sound is, from 0 to 1."),
         optional("tune", "Tune", "st", "Shifts the pitch in semitones."),
-        optional("octave", "Octave", "oct", "Shifts the pitch in octaves."),
+        optional_whole("octave", "Octave", "oct", "Shifts the pitch in whole octaves."),
     ],
     thru: false,
 };
@@ -178,10 +191,7 @@ pub static MODULATOR: RoleDescriptor = RoleDescriptor {
     description: "Makes a moving level to modulate parameters with.",
     inputs: &[],
     outputs: &[port("out", "Out", SignalType::Modulation, "The moving level.")],
-    params: &[
-        optional("rate", "Rate", "Hz", "How fast the level moves."),
-        optional("amount", "Amount", "", "How far the level moves, from 0 to 1."),
-    ],
+    params: &[optional("rate", "Rate", "Hz", "How fast the level moves.")],
     thru: false,
 };
 

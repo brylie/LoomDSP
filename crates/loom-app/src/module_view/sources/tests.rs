@@ -67,6 +67,7 @@ const STEADY: &[(&str, &str, &str)] = &[
         "no Scale and Tuning module: 12 notes throughout",
     ),
     ("test.log", "out", "a mirror of its parameter"),
+    ("test.modulator", "out", "its level, at rate 0 by default"),
 ];
 
 /// Every module of the app with its driven patch, the test modules too.
