@@ -187,8 +187,8 @@ pub(crate) struct Detail {
 pub(crate) struct GridCells {
     /// Each lane's drawn cells, from the data the canvas draws.
     pub data: loom_canvas::GridData,
-    /// Each chord lane's chords in spoken words ("B flat major"), one for
-    /// each drawn step, `None` where the step holds no chord; empty for a
+    /// Each chord lane's cells in spoken words ("B flat major, module
+    /// setting", "continues A minor"), one for each drawn step; empty for a
     /// lane of another kind.
     pub spoken: Vec<Vec<Option<String>>>,
     /// The first step in view, on a grid scrolled past its first steps.

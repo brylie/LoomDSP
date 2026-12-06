@@ -104,8 +104,12 @@ fn the_cells_are_the_pattern() {
     assert!(data.lanes[3][1].on && !data.lanes[3][0].on, "the chord");
     // The chord lane carries its chords in words, for the hover text; the
     // other lanes carry none. Each lane says how many steps its slot holds.
-    assert_eq!(data.chords[3][1].as_deref(), Some("C major"));
-    assert_eq!(data.chords[3][0], None);
+    assert_eq!(data.chords[3][1].as_deref(), Some("C major, module setting"));
+    assert_eq!(
+        data.chords[3][0].as_deref(),
+        Some("continues C major"),
+        "an empty cell says what it plays"
+    );
     assert!(data.chords[..3].iter().all(Vec::is_empty));
     assert_eq!(data.steps, [16; 4]);
 }

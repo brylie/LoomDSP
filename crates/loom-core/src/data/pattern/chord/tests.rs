@@ -100,3 +100,28 @@ fn every_known_shape_maps_to_theory() {
     assert_eq!(ChordRoot::Degree(5).theory(), Some(Root::Degree(5)));
     assert_eq!(ChordRoot::Unknown(0).theory(), None);
 }
+
+/// A new shape lowers the inversion to its highest when it has fewer notes,
+/// keeps it otherwise, and never raises it; Module setting and a shape this
+/// build does not know keep theirs.
+#[test]
+fn a_new_shape_lowers_the_inversion_to_fit() {
+    let g7 = Chord {
+        root: ChordRoot::Name(NoteName::parse("G").unwrap()),
+        shape: ChordShape::Seventh,
+        inversion: Some(3),
+        octave_spread: Some(1),
+    };
+    let triad = g7.with_shape(ChordShape::Major);
+    assert_eq!((triad.shape, triad.inversion), (ChordShape::Major, Some(2)));
+    assert_eq!(
+        (triad.root, triad.octave_spread),
+        (g7.root, Some(1)),
+        "the rest is kept"
+    );
+    assert_eq!(triad.with_shape(ChordShape::Maj7).inversion, Some(2), "never raised");
+    assert_eq!(g7.with_shape(ChordShape::Scale7).inversion, Some(3), "4 notes hold it");
+    let setting = Chord { inversion: None, ..g7 };
+    assert_eq!(setting.with_shape(ChordShape::Major).inversion, None);
+    assert_eq!(g7.with_shape(ChordShape::Unknown(0)).inversion, Some(3));
+}

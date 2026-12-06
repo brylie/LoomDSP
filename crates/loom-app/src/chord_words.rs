@@ -1,44 +1,141 @@
-//! A chord in words, as a step grid's hover text gives it
-//! (panel-widgets.md, Step grid, Hover text): the root, the shape, then the
-//! inversion and the spread. A written name prints as it is written ("Bb"),
-//! and a screen reader hears it spoken ("B flat"), since a reader may say
-//! "Bb" as one word or as two letters.
+//! The chord picker's words (p2-modules.md, The chord picker): one table
+//! feeds the picker's lists, a cell's hover text, and what a screen reader
+//! hears, so the three never name a chord two ways. Each word has a written
+//! form, which the lists and the hover text show, and a spoken form, which
+//! the screen reader says: a written name prints as it is written ("Bb") and
+//! is heard spoken ("B flat"), since a reader may say "Bb" as one word or as
+//! two letters, and "sus2" and "6" are heard as "suspended 2" and "major 6".
 
-use loom_core::{Chord, ChordEntry, ChordRoot, ChordShape, NoteName};
+use loom_core::{Chord, ChordEntry, ChordRoot, ChordShape, NoteName, Pattern};
+use std::borrow::Cow;
 
-/// The words for one entry of a chord lane: a chord's words, or "Rest".
-pub(crate) fn entry_words(entry: &ChordEntry) -> String {
-    match entry {
-        ChordEntry::Chord(chord) => chord_words(chord),
-        ChordEntry::Rest => REST.to_owned(),
+/// Which form of a word: the lists and the hover text show the written one,
+/// and a screen reader says the spoken one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Form {
+    /// As the lists and the hover text show it: "Bb", "sus2".
+    Written,
+    /// As a screen reader says it: "B flat", "suspended 2".
+    Spoken,
+}
+
+/// A word in its two forms.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Word {
+    /// As the lists and the hover text show it.
+    pub(crate) written: &'static str,
+    /// As a screen reader says it.
+    pub(crate) spoken: &'static str,
+}
+
+impl Word {
+    /// A word said as it is written.
+    const fn same(word: &'static str) -> Self {
+        Self {
+            written: word,
+            spoken: word,
+        }
+    }
+
+    /// The word in `form`.
+    pub(crate) fn get(self, form: Form) -> &'static str {
+        match form {
+            Form::Written => self.written,
+            Form::Spoken => self.spoken,
+        }
     }
 }
 
-/// The words a screen reader says for one entry of a chord lane: a chord's
-/// [`spoken_chord_words`], or "Rest".
-pub(crate) fn spoken_entry_words(entry: &ChordEntry) -> String {
-    match entry {
-        ChordEntry::Chord(chord) => spoken_chord_words(chord),
-        ChordEntry::Rest => REST.to_owned(),
+/// Every shape this build knows, in the Shape list's order, with its words.
+pub(crate) const SHAPES: [(ChordShape, Word); 14] = [
+    (ChordShape::Major, Word::same("major")),
+    (ChordShape::Minor, Word::same("minor")),
+    (ChordShape::Dim, Word::same("diminished")),
+    (ChordShape::Aug, Word::same("augmented")),
+    (
+        ChordShape::Sus2,
+        Word {
+            written: "sus2",
+            spoken: "suspended 2",
+        },
+    ),
+    (
+        ChordShape::Sus4,
+        Word {
+            written: "sus4",
+            spoken: "suspended 4",
+        },
+    ),
+    (ChordShape::Seventh, Word::same("dominant 7")),
+    (ChordShape::Maj7, Word::same("major 7")),
+    (ChordShape::Min7, Word::same("minor 7")),
+    (ChordShape::Dim7, Word::same("diminished 7")),
+    (ChordShape::Min7b5, Word::same("minor 7 flat 5")),
+    (
+        ChordShape::Sixth,
+        Word {
+            written: "6",
+            spoken: "major 6",
+        },
+    ),
+    (ChordShape::Scale3, Word::same("scale triad")),
+    (ChordShape::Scale7, Word::same("scale seventh")),
+];
+
+/// The Root list's names, one spelling for each pitch class, from C.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the picker's lists use it, built on F2c's app list")
+)]
+pub(crate) const ROOT_NAMES: [&str; 12] = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+
+/// The Root list's choice that clears a cell, so it goes on with the entry
+/// before it.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the picker's lists use it, built on F2c's app list")
+)]
+pub(crate) const CONTINUE: &str = "Continue";
+
+/// A Rest: the Root list's choice, and what a Rest cell says.
+pub(crate) const REST: Word = Word {
+    written: "Rest",
+    spoken: "rest",
+};
+
+/// What a degree root is called, before its number.
+const SCALE_STEP: &str = "scale step";
+
+/// The Inversion list's choice that leaves the field out, so the module's
+/// `inversion` knob decides.
+pub(crate) const MODULE_SETTING: &str = "module setting";
+
+/// An inversion of 0: the chord as its shape gives it.
+pub(crate) const ROOT_POSITION: &str = "root position";
+
+/// What a chord this build cannot play says: the step plays as a Continue
+/// step.
+pub(crate) const UNKNOWN: &str = "unknown chord";
+
+/// A shape's word in `form`, or `None` for one this build does not know.
+pub(crate) fn shape_word(shape: ChordShape, form: Form) -> Option<&'static str> {
+    SHAPES
+        .iter()
+        .find(|(known, _)| *known == shape)
+        .map(|(_, word)| word.get(form))
+}
+
+/// A root's words in `form`: a name as written ("Bb") or spoken ("B
+/// flat"), or "scale step 4". `None` for a name this build does not know.
+pub(crate) fn root_word(root: ChordRoot, form: Form) -> Option<String> {
+    match root {
+        ChordRoot::Name(name) => Some(match form {
+            Form::Written => name.to_string(),
+            Form::Spoken => spoken_name(name),
+        }),
+        ChordRoot::Degree(degree) => Some(format!("{SCALE_STEP} {degree}")),
+        ChordRoot::Unknown(_) => None,
     }
-}
-
-/// What a Rest says (p2-modules.md, The chord picker).
-pub(crate) const REST: &str = "Rest";
-
-/// The words for `chord`: "C major", "Bb dominant 7, first inversion",
-/// "degree 5, chord of 4 scale notes, spread 2 octaves". A root or a shape
-/// this build does not know gives "unknown chord": the step plays as a
-/// Continue step.
-pub(crate) fn chord_words(chord: &Chord) -> String {
-    words(chord, |name| name.to_string())
-}
-
-/// The words a screen reader says for `chord`: [`chord_words`] with the
-/// root's sign said as a word, "B flat major" for "Bb major" and "F sharp
-/// minor" for "F# minor" (panel-widgets.md, Step grid, Screen reader).
-pub(crate) fn spoken_chord_words(chord: &Chord) -> String {
-    words(chord, spoken_name)
 }
 
 /// A note's name as it is said: the letter, then "sharp" or "flat".
@@ -53,30 +150,97 @@ fn spoken_name(name: NoteName) -> String {
     }
 }
 
-/// The words for `chord`, with a named root as `root` gives it.
-fn words(chord: &Chord, root: impl Fn(NoteName) -> String) -> String {
-    let root = match chord.root {
-        ChordRoot::Name(name) => root(name),
-        ChordRoot::Degree(degree) => format!("degree {degree}"),
-        ChordRoot::Unknown(_) => return UNKNOWN.to_owned(),
-    };
-    let Some(shape) = shape_words(chord.shape) else {
+/// An inversion's words, the same written and spoken: "module setting" when
+/// the chord leaves it to the knob, "root position" for 0, then as music
+/// theory names them, by how many of the lowest notes moved up an octave.
+pub(crate) fn inversion_word(inversion: Option<u8>) -> Cow<'static, str> {
+    match inversion {
+        None => MODULE_SETTING.into(),
+        Some(0) => ROOT_POSITION.into(),
+        Some(1) => "first inversion".into(),
+        Some(2) => "second inversion".into(),
+        Some(3) => "third inversion".into(),
+        Some(n) => format!("inversion {n}").into(),
+    }
+}
+
+/// The Root list's choices, as written: Continue, Rest, the twelve names,
+/// then "Scale step 1" up to "Scale step `scale_notes`".
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the picker's lists use it, built on F2c's app list")
+)]
+pub(crate) fn root_choices(scale_notes: usize) -> Vec<String> {
+    let degrees = (1..=scale_notes.min(usize::from(ChordRoot::MAX_DEGREE))).map(|degree| {
+        let word = root_word(ChordRoot::Degree(degree as u8), Form::Written).unwrap_or_default();
+        capitalised(&word)
+    });
+    [CONTINUE.to_owned(), REST.written.to_owned()]
+        .into_iter()
+        .chain(ROOT_NAMES.iter().map(|&name| name.to_owned()))
+        .chain(degrees)
+        .collect()
+}
+
+/// The Shape list's choices, as written, in [`SHAPES`]' order.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the picker's lists use it, built on F2c's app list")
+)]
+pub(crate) fn shape_choices() -> impl Iterator<Item = &'static str> {
+    SHAPES.iter().map(|(_, word)| word.written)
+}
+
+/// The Inversion list's choices: module setting, root position, then each
+/// inversion up to one less than `shape`'s notes. A shape this build does
+/// not know offers module setting and root position.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the picker's lists use it, built on F2c's app list")
+)]
+pub(crate) fn inversion_choices(shape: ChordShape) -> Vec<Cow<'static, str>> {
+    let highest = shape.notes().map_or(0, |notes| notes.saturating_sub(1));
+    std::iter::once(None)
+        .chain((0..=highest).map(|inversion| Some(inversion as u8)))
+        .map(inversion_word)
+        .collect()
+}
+
+/// `text` with its first letter in capitals, as a list's choice starts.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the picker's lists use it, built on F2c's app list")
+)]
+fn capitalised(text: &str) -> String {
+    let mut chars = text.chars();
+    chars
+        .next()
+        .map_or_else(String::new, |first| first.to_uppercase().chain(chars).collect())
+}
+
+/// A chord's root and shape: "A minor", "D scale seventh", or "scale step 4,
+/// scale triad". A name reads with its shape as one name, and a degree is a
+/// list. `None` when the root or the shape is a name this build does not
+/// know.
+fn named(chord: &Chord, form: Form) -> Option<String> {
+    let root = root_word(chord.root, form)?;
+    let shape = shape_word(chord.shape, form)?;
+    Some(match chord.root {
+        ChordRoot::Degree(_) => format!("{root}, {shape}"),
+        _ => format!("{root} {shape}"),
+    })
+}
+
+/// A chord's line, as the three lists show it: the root and the shape, then
+/// the inversion, then the spread when the chord sets one above 0. "A minor,
+/// first inversion", "C dominant 7, module setting", "scale step 4, scale
+/// triad, root position". A chord this build does not know says "unknown
+/// chord".
+pub(crate) fn chord_words(chord: &Chord, form: Form) -> String {
+    let Some(named) = named(chord, form) else {
         return UNKNOWN.to_owned();
     };
-    // A note name reads with its shape as one name ("C major"); a degree
-    // or a scale shape is a list ("degree 5, major").
-    let named = matches!(chord.root, ChordRoot::Name(_)) && !chord.shape.semitones().is_empty();
-    let mut words = if named {
-        format!("{root} {shape}")
-    } else {
-        format!("{root}, {shape}")
-    };
-    // Root position is the chord as its shape gives it, so an inversion of
-    // 0 says nothing, as a spread of 0 does: "C major" stays "C major".
-    if let Some(inversion) = chord.inversion.filter(|&inversion| inversion > 0) {
-        words.push_str(", ");
-        words.push_str(inversion_words(inversion).as_ref());
-    }
+    let mut words = format!("{named}, {}", inversion_word(chord.inversion));
     if let Some(spread) = chord.octave_spread.filter(|&spread| spread > 0) {
         let octaves = if spread == 1 { "octave" } else { "octaves" };
         words.push_str(&format!(", spread {spread} {octaves}"));
@@ -84,39 +248,47 @@ fn words(chord: &Chord, root: impl Fn(NoteName) -> String) -> String {
     words
 }
 
-/// What a chord this build cannot play says.
-pub(crate) const UNKNOWN: &str = "unknown chord";
-
-/// A shape's words, or `None` for one this build does not know.
-fn shape_words(shape: ChordShape) -> Option<&'static str> {
-    Some(match shape {
-        ChordShape::Major => "major",
-        ChordShape::Minor => "minor",
-        ChordShape::Dim => "diminished",
-        ChordShape::Aug => "augmented",
-        ChordShape::Sus2 => "suspended 2",
-        ChordShape::Sus4 => "suspended 4",
-        ChordShape::Seventh => "dominant 7",
-        ChordShape::Maj7 => "major 7",
-        ChordShape::Min7 => "minor 7",
-        ChordShape::Dim7 => "diminished 7",
-        ChordShape::Min7b5 => "minor 7 flat 5",
-        ChordShape::Sixth => "major 6",
-        ChordShape::Scale3 => "chord of 3 scale notes",
-        ChordShape::Scale7 => "chord of 4 scale notes",
-        ChordShape::Unknown(_) => return None,
-    })
+/// An entry's line: a chord's [`chord_words`], or "Rest".
+pub(crate) fn entry_words(entry: &ChordEntry, form: Form) -> String {
+    match entry {
+        ChordEntry::Chord(chord) => chord_words(chord, form),
+        ChordEntry::Rest => REST.get(form).to_owned(),
+    }
 }
 
-/// An inversion's words, as music theory names them: how many of the
-/// lowest notes moved up an octave. Never 0, which says nothing.
-fn inversion_words(inversion: u8) -> std::borrow::Cow<'static, str> {
-    match inversion {
-        1 => "first inversion".into(),
-        2 => "second inversion".into(),
-        3 => "third inversion".into(),
-        n => format!("inversion {n}").into(),
+/// What step `step` of chord lane `lane` says, in a lane of `steps` steps:
+/// its own entry's line, or, for an empty cell, what it plays by
+/// [`Pattern::chord_entry_at`]: "continues A minor" after a chord, "plays
+/// nothing, after a rest" after a Rest, and "plays nothing, no chord before
+/// it" when the lane has no entry. `steps` is the base `steps` value, so
+/// while a modulation moves it the words may name another entry than the one
+/// playing (p2-modules.md, The chord picker).
+pub(crate) fn cell_words(pattern: &Pattern, lane: usize, step: usize, steps: usize, form: Form) -> String {
+    if let Some(entry) = pattern.chord(lane, step) {
+        return entry_words(&entry, form);
     }
+    match pattern.chord_entry_at(lane, step, steps) {
+        Some(ChordEntry::Chord(chord)) => {
+            format!(
+                "continues {}",
+                named(&chord, form).unwrap_or_else(|| UNKNOWN.to_owned())
+            )
+        }
+        Some(ChordEntry::Rest) => "plays nothing, after a rest".to_owned(),
+        None => "plays nothing, no chord before it".to_owned(),
+    }
+}
+
+/// What a pick says when a smaller shape lowered the cell's inversion:
+/// "Inversion lowered to second inversion". `None` when the inversion is
+/// the same.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the picker's lists use it, built on F2c's app list")
+)]
+pub(crate) fn lowered(before: &Chord, after: &Chord) -> Option<String> {
+    (before.inversion != after.inversion && after.inversion < before.inversion)
+        .then(|| format!("Inversion lowered to {}", inversion_word(after.inversion)))
 }
 
 #[cfg(test)]

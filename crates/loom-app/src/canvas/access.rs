@@ -730,13 +730,14 @@ fn lane_summary(form: LaneForm, cells: &GridCells, lane: usize) -> String {
         }
         LaneForm::Chords => {
             let set = shown.iter().filter(|cell| cell.on).count();
-            // An entry that is not a chord is a Rest.
+            // A Rest says the table's word; an empty cell says what it plays.
             let spoken = cells
                 .spoken
                 .get(lane)
                 .map_or(&[][..], |words| &words[..drawn.min(words.len())]);
-            let rests = (spoken.iter().zip(shown))
-                .filter(|(words, cell)| words.is_some() && !cell.on)
+            let rests = spoken
+                .iter()
+                .filter(|words| words.as_deref() == Some(crate::chord_words::REST.spoken))
                 .count();
             format!("Chords set on {set}, rests on {rests} of {drawn} steps")
         }

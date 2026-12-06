@@ -153,13 +153,21 @@ fn a_step_grid_is_a_group_of_lanes_and_cells() {
     let chord = tree.node_by_id(&cell(CHORD, 1));
     assert_eq!(chord.role(), Role::TextInput, "read-only, so its name is its own");
     assert_eq!(chord.name(), Some("Chord, step 2 of 16"));
-    assert_eq!(chord.value(), Some("B flat major"), "spoken, not written as Bb");
+    assert_eq!(
+        chord.value(),
+        Some("B flat major, module setting"),
+        "spoken, not written as Bb"
+    );
     assert!(chord.offers(Action::Focus), "it can hold the focus");
     assert!(
         !chord.offers(Action::ShowContextMenu),
         "a chord cell has no menu of its own"
     );
-    assert_eq!(tree.node_by_id(&cell(CHORD, 0)).value(), Some("no chord"));
+    assert_eq!(
+        tree.node_by_id(&cell(CHORD, 0)).value(),
+        Some("continues B flat major"),
+        "an empty cell says what it plays"
+    );
     assert!(tree.node_by_id(&cell(GATE, 0)).offers(Action::ShowContextMenu));
 }
 
@@ -171,13 +179,13 @@ fn a_chord_cell_is_spoken_with_its_lane_and_step() {
     let mut ui = sequence(filled());
     let listener = Listener::starts(&mut ui);
     assert_eq!(
-        listener.name_of_value("B flat major").as_deref(),
+        listener.name_of_value("B flat major, module setting").as_deref(),
         Some("Chord, step 2 of 16")
     );
-    assert!(listener.is_read_only("B flat major"));
+    assert!(listener.is_read_only("B flat major, module setting"));
 }
 
-/// A Rest on a chord lane is read as "Rest", by its cell's own name. It is
+/// A Rest on a chord lane is read as "rest", by its cell's own name. It is
 /// not filled, and its lane counts it as a rest, never as a chord.
 #[test]
 fn a_rest_is_spoken_with_its_lane_and_step() {
@@ -188,9 +196,9 @@ fn a_rest_is_spoken_with_its_lane_and_step() {
     let tree = ui.a11y_tree();
     let cell = tree.node_by_id(&cell(CHORD, 4));
     assert_eq!(cell.role(), Role::TextInput);
-    assert_eq!(cell.value(), Some("Rest"));
+    assert_eq!(cell.value(), Some("rest"));
     let listener = Listener::starts(&mut ui);
-    assert_eq!(listener.name_of_value("Rest").as_deref(), Some("Chord, step 5 of 16"));
+    assert_eq!(listener.name_of_value("rest").as_deref(), Some("Chord, step 5 of 16"));
     let lane = tree.node_by_id(&grid("pattern").with("lane").with(CHORD as u64));
     assert_eq!(lane.description(), Some("Chords set on 1, rests on 1 of 16 steps."));
     let views = ui.app().session.data_widgets.views();

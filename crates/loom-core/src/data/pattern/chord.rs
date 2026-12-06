@@ -251,6 +251,21 @@ impl Chord {
         matches!(self.root, ChordRoot::Unknown(_)) || matches!(self.shape, ChordShape::Unknown(_))
     }
 
+    /// The chord with `shape`, and its inversion lowered to the shape's top
+    /// when the new shape has fewer notes (second inversion for a triad). A
+    /// larger shape keeps the inversion, and does not bring back one an
+    /// earlier pick lowered (p2-modules.md, The chord picker).
+    pub fn with_shape(self, shape: ChordShape) -> Self {
+        Self {
+            shape,
+            inversion: match (self.inversion, shape.notes()) {
+                (Some(inversion), Some(notes)) => Some(inversion.min(notes.saturating_sub(1) as u8)),
+                (inversion, _) => inversion,
+            },
+            ..self
+        }
+    }
+
     /// The chord with every number in its range. The inversion of a shape this
     /// build does not know is kept as it is.
     pub(super) fn limited(self, cut: &mut Cut) -> Self {

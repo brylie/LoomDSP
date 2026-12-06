@@ -139,16 +139,18 @@ impl Shown {
         })
     }
 
-    /// Each chord lane's entries in `words`, one for each drawn step, `None`
-    /// where the step holds no entry; empty for a lane of another kind.
-    fn chords(&self, words: fn(&loom_core::ChordEntry) -> String) -> Vec<Vec<Option<String>>> {
+    /// Each chord lane's cells in words of `form`, one for each drawn step:
+    /// its entry, or what an empty cell plays, worked out over the lane's
+    /// drawn length, the base `steps` value ([`crate::chord_words::cell_words`]);
+    /// empty for a lane of another kind.
+    fn chords(&self, form: crate::chord_words::Form) -> Vec<Vec<Option<String>>> {
         self.lengths
             .iter()
             .zip(self.kinds)
             .enumerate()
             .map(|(lane, (&length, kind))| match kind {
                 LaneKind::Chords => (0..length)
-                    .map(|step| self.pattern.chord(lane, step).map(|entry| words(&entry)))
+                    .map(|step| Some(crate::chord_words::cell_words(&self.pattern, lane, step, length, form)))
                     .collect(),
                 _ => Vec::new(),
             })
@@ -196,7 +198,7 @@ pub(crate) fn grid_data(node: &Node, widget: &Widget, spec: &GridSpec, newest: O
     GridData {
         steps: vec![shown.steps; shown.lengths.len().min(shown.kinds.len())],
         lanes,
-        chords: shown.chords(crate::chord_words::entry_words),
+        chords: shown.chords(crate::chord_words::Form::Written),
         // The Value view: `DataWidgets::refresh` gives the grid's own.
         shows: loom_canvas::GridAttribute::Value,
     }
@@ -210,8 +212,7 @@ fn spoken_chords(
     spec: &GridSpec,
     newest: Option<&Arc<Pattern>>,
 ) -> Vec<Vec<Option<String>>> {
-    Shown::of(node, widget, spec, newest)
-        .map_or_else(Vec::new, |shown| shown.chords(crate::chord_words::spoken_entry_words))
+    Shown::of(node, widget, spec, newest).map_or_else(Vec::new, |shown| shown.chords(crate::chord_words::Form::Spoken))
 }
 
 /// Writes the words of every step grid lane's length mark into `values`,

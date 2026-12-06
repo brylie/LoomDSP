@@ -1,5 +1,5 @@
 use super::*;
-use loom_core::NoteName;
+use loom_core::{Lane, NoteName};
 
 /// A chord on root `root` with no voicing of its own.
 fn chord(root: ChordRoot, shape: ChordShape) -> Chord {
@@ -16,93 +16,229 @@ fn named(name: &str) -> ChordRoot {
     ChordRoot::Name(NoteName::parse(name).unwrap())
 }
 
-/// A named root and a named shape read as one name, and a written name
-/// prints as it is written.
-#[test]
-fn a_named_chord_reads_as_one_name() {
-    assert_eq!(chord_words(&chord(named("C"), ChordShape::Major)), "C major");
-    assert_eq!(chord_words(&chord(named("Bb"), ChordShape::Seventh)), "Bb dominant 7");
-    assert_eq!(
-        chord_words(&chord(named("F#"), ChordShape::Min7b5)),
-        "F# minor 7 flat 5"
-    );
+/// A chord with the inversion `inversion`.
+fn inverted(mut chord: Chord, inversion: Option<u8>) -> Chord {
+    chord.inversion = inversion;
+    chord
 }
 
-/// A degree or a scale shape is a list.
+/// A cell reads as the three lists show it, as the spec's examples do: a
+/// name reads with its shape as one name, a degree is a list, and the
+/// inversion always follows (p2-modules.md, The chord picker).
 #[test]
-fn a_degree_or_a_scale_shape_is_a_list() {
+fn a_cell_reads_as_its_three_lists() {
+    let written = |chord: Chord| chord_words(&chord, Form::Written);
     assert_eq!(
-        chord_words(&chord(ChordRoot::Degree(5), ChordShape::Scale7)),
-        "degree 5, chord of 4 scale notes"
+        written(inverted(chord(named("A"), ChordShape::Minor), Some(1))),
+        "A minor, first inversion"
     );
     assert_eq!(
-        chord_words(&chord(ChordRoot::Degree(2), ChordShape::Minor)),
-        "degree 2, minor"
+        written(chord(named("C"), ChordShape::Seventh)),
+        "C dominant 7, module setting"
     );
     assert_eq!(
-        chord_words(&chord(named("D"), ChordShape::Scale3)),
-        "D, chord of 3 scale notes"
+        written(inverted(chord(ChordRoot::Degree(4), ChordShape::Scale3), Some(0))),
+        "scale step 4, scale triad, root position"
     );
+    assert_eq!(
+        written(chord(named("D"), ChordShape::Scale7)),
+        "D scale seventh, module setting"
+    );
+    assert_eq!(
+        written(chord(named("F#"), ChordShape::Min7b5)),
+        "F# minor 7 flat 5, module setting"
+    );
+    assert_eq!(entry_words(&ChordEntry::Rest, Form::Written), "Rest");
 }
 
-/// The inversion and the spread come after the shape, and an inversion
-/// or a spread of none says nothing: root position is the chord as its
-/// shape gives it.
+/// The spread comes last, and only when it is above 0.
 #[test]
-fn the_voicing_comes_last() {
-    let mut voiced = chord(named("A"), ChordShape::Minor);
-    voiced.inversion = Some(1);
+fn the_spread_comes_last() {
+    let mut voiced = inverted(chord(named("A"), ChordShape::Minor), Some(1));
     voiced.octave_spread = Some(2);
-    assert_eq!(chord_words(&voiced), "A minor, first inversion, spread 2 octaves");
-    voiced.inversion = Some(0);
+    assert_eq!(
+        chord_words(&voiced, Form::Written),
+        "A minor, first inversion, spread 2 octaves"
+    );
     voiced.octave_spread = Some(1);
-    assert_eq!(chord_words(&voiced), "A minor, spread 1 octave");
+    assert_eq!(
+        chord_words(&voiced, Form::Written),
+        "A minor, first inversion, spread 1 octave"
+    );
     voiced.octave_spread = Some(0);
-    assert_eq!(chord_words(&voiced), "A minor");
+    assert_eq!(chord_words(&voiced, Form::Written), "A minor, first inversion");
 }
 
-/// A name this build does not know says so: the step plays as a Continue step.
+/// A screen reader hears a sign as a word, "sus2" as "suspended 2", "6" as
+/// "major 6", and "rest"; the rest is said as it is written.
+#[test]
+fn the_spoken_forms_differ_where_the_table_says() {
+    let spoken = |chord: Chord| chord_words(&chord, Form::Spoken);
+    assert_eq!(
+        spoken(chord(named("Bb"), ChordShape::Seventh)),
+        "B flat dominant 7, module setting"
+    );
+    assert_eq!(
+        spoken(inverted(chord(named("F#"), ChordShape::Minor), Some(0))),
+        "F sharp minor, root position"
+    );
+    assert_eq!(
+        spoken(chord(named("C"), ChordShape::Sus2)),
+        "C suspended 2, module setting"
+    );
+    assert_eq!(
+        spoken(chord(named("C"), ChordShape::Sus4)),
+        "C suspended 4, module setting"
+    );
+    assert_eq!(
+        spoken(chord(named("C"), ChordShape::Sixth)),
+        "C major 6, module setting"
+    );
+    assert_eq!(
+        chord_words(&chord(named("C"), ChordShape::Sixth), Form::Written),
+        "C 6, module setting"
+    );
+    assert_eq!(entry_words(&ChordEntry::Rest, Form::Spoken), "rest");
+}
+
+/// A name this build does not know says so: the step plays as a Continue
+/// step.
 #[test]
 fn an_unknown_chord_says_so() {
-    assert_eq!(chord_words(&chord(ChordRoot::Unknown(3), ChordShape::Major)), UNKNOWN);
-    assert_eq!(chord_words(&chord(named("C"), ChordShape::Unknown(1))), UNKNOWN);
+    for form in [Form::Written, Form::Spoken] {
+        assert_eq!(
+            chord_words(&chord(ChordRoot::Unknown(3), ChordShape::Major), form),
+            UNKNOWN
+        );
+        assert_eq!(chord_words(&chord(named("C"), ChordShape::Unknown(1)), form), UNKNOWN);
+    }
 }
 
-/// A screen reader hears the root's sign as a word, and the rest as the
-/// hover text gives it.
+/// The lists offer the table's words, in order.
 #[test]
-fn a_spoken_chord_says_its_sign_as_a_word() {
+fn the_lists_offer_the_table() {
+    let roots = root_choices(7);
+    assert_eq!(roots[..2], ["Continue", "Rest"]);
+    assert_eq!(roots[2..14], ROOT_NAMES);
+    assert_eq!(roots[14], "Scale step 1");
+    assert_eq!(roots.last().unwrap(), "Scale step 7");
+    assert_eq!(roots.len(), 2 + 12 + 7);
+    assert_eq!(root_choices(99).len(), 2 + 12 + 64, "at most 64 scale steps");
     assert_eq!(
-        spoken_chord_words(&chord(named("Bb"), ChordShape::Seventh)),
-        "B flat dominant 7"
+        shape_choices().collect::<Vec<_>>(),
+        [
+            "major",
+            "minor",
+            "diminished",
+            "augmented",
+            "sus2",
+            "sus4",
+            "dominant 7",
+            "major 7",
+            "minor 7",
+            "diminished 7",
+            "minor 7 flat 5",
+            "6",
+            "scale triad",
+            "scale seventh"
+        ]
     );
     assert_eq!(
-        spoken_chord_words(&chord(named("F#"), ChordShape::Minor)),
-        "F sharp minor"
-    );
-    assert_eq!(spoken_chord_words(&chord(named("C"), ChordShape::Major)), "C major");
-    assert_eq!(
-        spoken_chord_words(&chord(named("Eb"), ChordShape::Scale3)),
-        "E flat, chord of 3 scale notes"
+        inversion_choices(ChordShape::Major),
+        ["module setting", "root position", "first inversion", "second inversion"]
     );
     assert_eq!(
-        spoken_chord_words(&chord(ChordRoot::Degree(5), ChordShape::Major)),
-        "degree 5, major"
+        inversion_choices(ChordShape::Seventh).last().unwrap(),
+        "third inversion"
     );
+    assert_eq!(inversion_choices(ChordShape::Scale7).len(), 5);
     assert_eq!(
-        spoken_chord_words(&chord(ChordRoot::Unknown(3), ChordShape::Major)),
-        UNKNOWN
+        inversion_choices(ChordShape::Unknown(0)),
+        ["module setting", "root position"]
     );
 }
 
-/// A Rest says "Rest", and a chord entry says its chord's words, written
-/// for the hover and spoken for a screen reader.
+/// For every root kind, shape, and inversion, a cell's written line (the
+/// hover text) is the lists' own words joined, and its spoken line (the
+/// screen reader) is the table's spoken words joined, so the three agree.
 #[test]
-fn an_entry_reads_as_its_chord_or_rest() {
-    assert_eq!(entry_words(&ChordEntry::Rest), "Rest");
-    let c = chord(named("C"), ChordShape::Major);
-    assert_eq!(entry_words(&ChordEntry::Chord(c)), chord_words(&c));
-    assert_eq!(spoken_entry_words(&ChordEntry::Rest), "Rest");
-    let b_flat = chord(named("Bb"), ChordShape::Major);
-    assert_eq!(spoken_entry_words(&ChordEntry::Chord(b_flat)), "B flat major");
+fn the_lists_the_hover_text_and_the_reader_agree() {
+    let roots = root_choices(64);
+    let roots_in_list = |root: ChordRoot| {
+        let written = root_word(root, Form::Written).unwrap();
+        assert!(
+            roots.contains(&written) || roots.contains(&capitalised(&written)),
+            "{written} is a Root choice"
+        );
+        written
+    };
+    let mut all_roots: Vec<ChordRoot> = ROOT_NAMES.iter().map(|name| named(name)).collect();
+    all_roots.extend([ChordRoot::Degree(1), ChordRoot::Degree(4), ChordRoot::Degree(64)]);
+    let shapes: Vec<&str> = shape_choices().collect();
+    for root in all_roots {
+        for (shape, word) in SHAPES {
+            let inversions = inversion_choices(shape);
+            let mut chosen = vec![None];
+            chosen.extend((0..inversions.len() - 1).map(|inversion| Some(inversion as u8)));
+            for inversion in chosen {
+                let cell = inverted(chord(root, shape), inversion);
+                let inversion_choice = inversion_word(inversion);
+                assert!(inversions.contains(&inversion_choice));
+                assert!(shapes.contains(&word.written));
+                // A degree is a list; a name reads with its shape as one name.
+                let join = |root: String, shape: &str| match cell.root {
+                    ChordRoot::Degree(_) => format!("{root}, {shape}, {inversion_choice}"),
+                    _ => format!("{root} {shape}, {inversion_choice}"),
+                };
+                let written = join(roots_in_list(root), word.written);
+                assert_eq!(chord_words(&cell, Form::Written), written);
+                let spoken = join(root_word(root, Form::Spoken).unwrap(), word.spoken);
+                assert_eq!(chord_words(&cell, Form::Spoken), spoken);
+            }
+        }
+    }
+}
+
+/// An empty cell says what it plays by the shared rule: the chord it
+/// continues, after a rest, or nothing in a lane with no entry; and steps
+/// before the first entry continue the last one, by the wrap.
+#[test]
+fn an_empty_cell_says_what_it_plays() {
+    let a_minor = ChordEntry::Chord(inverted(chord(named("A"), ChordShape::Minor), Some(1)));
+    let lane = |steps: Vec<Option<ChordEntry>>| Pattern::new(vec![Lane::Chords(steps)], Vec::new()).0;
+    let pattern = lane(vec![None, Some(a_minor), None, Some(ChordEntry::Rest), None]);
+    let words = |step: usize, form: Form| cell_words(&pattern, 0, step, 5, form);
+    assert_eq!(words(1, Form::Written), "A minor, first inversion");
+    assert_eq!(words(2, Form::Written), "continues A minor");
+    assert_eq!(words(4, Form::Written), "plays nothing, after a rest");
+    assert_eq!(words(0, Form::Written), "plays nothing, after a rest", "the wrap");
+    assert_eq!(cell_words(&pattern, 0, 0, 3, Form::Written), "continues A minor");
+    let empty = lane(Vec::new());
+    assert_eq!(
+        cell_words(&empty, 0, 2, 8, Form::Spoken),
+        "plays nothing, no chord before it"
+    );
+    let flat = lane(vec![
+        Some(ChordEntry::Chord(chord(named("Bb"), ChordShape::Sus4))),
+        None,
+    ]);
+    assert_eq!(cell_words(&flat, 0, 1, 2, Form::Spoken), "continues B flat suspended 4");
+}
+
+/// A smaller shape lowers the inversion, and the pick says to what; the
+/// same inversion, or a larger shape, says nothing.
+#[test]
+fn a_lowered_inversion_is_said() {
+    let seventh = inverted(chord(named("G"), ChordShape::Seventh), Some(3));
+    let triad = seventh.with_shape(ChordShape::Major);
+    assert_eq!(triad.inversion, Some(2));
+    assert_eq!(
+        lowered(&seventh, &triad).as_deref(),
+        Some("Inversion lowered to second inversion")
+    );
+    let back = triad.with_shape(ChordShape::Seventh);
+    assert_eq!(back.inversion, Some(2), "a larger shape does not bring it back");
+    assert_eq!(lowered(&triad, &back), None);
+    let setting = chord(named("G"), ChordShape::Seventh).with_shape(ChordShape::Major);
+    assert_eq!(setting.inversion, None, "module setting stays");
 }
