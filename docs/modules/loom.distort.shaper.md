@@ -31,7 +31,7 @@ Bends a signal through a curve to add harmonics.
 | **Curve** (`curve`) | Saturate, Soft clip, Hard clip, Fold, Rectify, Half rectify, or Harmonic | Saturate | The curve the signal is bent through. |
 | **Drive** (`drive`) | 0 dB to +36 dB | +9 dB | How hard the signal is pushed into the curve, up to +36 dB. |
 | **Bias** (`bias`) | -1 to 1 | 0 | Moves the signal off the curve's centre, which changes its harmonics but adds no offset. |
-| **Harmonic** (`harmonic`) | 2 to 8, whole numbers | 3 | Which harmonic a full-scale sine becomes, with Drive at 0. |
+| **Harmonic** (`harmonic`) | 2 to 8, whole numbers | 3 | Which harmonic a full-scale sine becomes, with Drive at 0 dB. |
 | **Tone** (`tone`) | Dark 100% to Thin 100% | Flat | Darkens the shaped signal below the middle and thins it above. |
 | **Match** (`match`) | Off or On | On | Keeps the level steady as you turn Drive or change Curve, so you hear the sound change and not the loudness. |
 | **Mix** (`mix`) | 0 to 1 | 1 | 0 is the input alone, and 1 is the shaped signal alone. |
@@ -75,11 +75,11 @@ The Shaper bends each sample through a curve. A bent wave is no longer a pure si
 
 ## Harmonic needs a full-scale sine
 
-Harmonic uses a Chebyshev curve. With Drive at 0, a sine at full scale, from -1 to 1, comes out as a sine at the harmonic Harmonic names: at 3, three times as high. Only then is it one clean harmonic.
+Harmonic uses a Chebyshev curve. With Drive at 0 dB, a sine at full scale, from -1 to 1, comes out as a sine at the harmonic Harmonic names: at 3, three times as high. Only then is it one clean harmonic.
 
 - **A quieter sine** gives a mix of lower harmonics. At half scale, Harmonic 3 gives mostly the input's own pitch, with the third 19 dB down.
 - **Drive** pushes the sine past full scale, where it is clipped, and many harmonics come out.
-- **So** feed it an oscillator straight in, and leave Drive at 0. The [Harmonic Bell](../../examples/patches/harmonic-bell.ron) example does this, with the envelope after the Shaper, so the Shaper always sees the whole sine.
+- **So** feed it an oscillator straight in, and leave Drive at 0 dB. The [Harmonic Bell](../../examples/patches/harmonic-bell.ron) example does this, with the envelope after the Shaper, so the Shaper always sees the whole sine.
 - **A quiet signal** through an odd Harmonic comes out louder and turned upside down: Harmonic 3 makes it 3 times louder.
 
 ## Match

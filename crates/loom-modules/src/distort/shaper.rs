@@ -100,7 +100,7 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "harmonic",
             label: "Harmonic",
-            description: "Which harmonic a full-scale sine becomes, with Drive at 0.",
+            description: "Which harmonic a full-scale sine becomes, with Drive at 0 dB.",
             min: 2.0,
             max: 8.0,
             default: 3.0,

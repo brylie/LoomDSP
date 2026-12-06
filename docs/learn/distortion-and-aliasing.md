@@ -77,7 +77,7 @@ It holds only at full scale. A quieter sine meets a different part of the curve.
 T_3(0.5 cos θ) = -1.125 cos θ + 0.125 cos 3θ
 ```
 
-mostly the original pitch, upside down, with the third harmonic 19 dB below it. A louder sine is clipped first and gives many harmonics. So the amplitude going in is the brightness control of this kind of curve, and Drive pushes the sine past full scale. The Harmonic Bell example feeds a full-scale sine straight in, with Drive at 0, and puts the envelope after the Shaper.
+mostly the original pitch, upside down, with the third harmonic 19 dB below it. A louder sine is clipped first and gives many harmonics. So the amplitude going in is the brightness control of this kind of curve, and Drive pushes the sine past full scale. The Harmonic Bell example feeds a full-scale sine straight in, with Drive at 0 dB, and puts the envelope after the Shaper.
 
 An odd `T_n` is steep near 0: `T_3` has a slope of -3 there, so a quiet signal comes out three times as loud and upside down. That is the price of a curve made for full scale.
 
@@ -91,7 +91,7 @@ The Shaper's Match is a fixed gain for each curve and drive, computed once so th
 
 - **Harsh on high notes?** Lower Drive, or put a low-pass filter before the shaper, so fewer high harmonics are made.
 - **Want warmth, not fuzz?** Saturate or Soft clip, a little drive, and a little Bias for even harmonics.
-- **Want one clean harmonic?** Harmonic, a full-scale sine, Drive at 0.
+- **Want one clean harmonic?** Harmonic, a full-scale sine, Drive at 0 dB.
 - **Shaping an LFO or an envelope?** Use Remap or Math, not a shaper.
 
 ## Further reading

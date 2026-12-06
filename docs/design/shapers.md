@@ -74,7 +74,7 @@ A curve's **corners** are where `f` has a kink: ±1 for Hard clip, Harmonic, and
 | `curve` | Curve | the seven curves above | Saturate | Choice | All |
 | `drive` | Drive | 0 to 1 | 0.25 | Linear. A gain from 0 to +36 dB, even in dB: `g = 10^(36 × drive / 20)`. No unit, as the Shaper role's `drive` and Ladder's. Value text in dB, `36 × drive` rounded to whole dB: "+9 dB" at 0.25, "0 dB" at 0 | All |
 | `bias` | Bias | -1 to 1 | 0 | Linear. Added after the drive gain, before the curve, so the curve is used off centre | All |
-| `harmonic` | Harmonic | 2 to 8 | 3 | Integer. Description: "Which harmonic a full-scale sine becomes. One clean harmonic needs a full-scale sine and Drive at 0." | Harmonic |
+| `harmonic` | Harmonic | 2 to 8 | 3 | Integer. Description: "Which harmonic a full-scale sine becomes, with Drive at 0 dB." | Harmonic |
 | `tone` | Tone | -1 to 1 | 0 | Linear. The shared Tone ([rule 6](#rules-for-all-four)), with its value text | All |
 | `match` | Match | 0 Off, 1 On | On | Toggle. Level match ([rule 12](#shaper-rules)). Description: "Turns the result to the loudness of the input, so you compare the sound and not the level. Keeps a -6 dB sine at the same level. A quiet signal can still get louder. A full-scale signal comes out quieter." | All |
 | `mix` | Mix | 0 to 1 | 1 | Linear blend ([rule 13](#shaper-rules)). No unit, as the Shaper and Effect roles' `mix` | All |
@@ -100,7 +100,7 @@ For each sample:
    - **The blocker also acts on control signals.** The Shaper is for audio. To shape an LFO or an envelope, use Remap or Math.
 9. **Fold reflects at ±1.** With `v = (u + 1) mod 4`, `f` is `v - 1` for `v < 2` and `3 - v` above. Its antiderivative is periodic, with no drift: `G(v) = v²/2 - v` for `v < 2`, and `3(v - 2) - (v² - 4)/2` above. *Why reflection:* it is what fold means in Phase Wrap and Fold (MT-PHASE-08), so one word keeps one meaning. *Why the antiderivative is periodic:* each period of `f` has a mean of 0, so `F` never grows with `u`, and stays exact for a large drive.
 10. **Harmonic picks a harmonic of a full-scale sine.** `T_n(cos θ) = cos(nθ)`, the definition of the Chebyshev polynomials, so a sine at amplitude 1, at Drive 0, comes out as its `n`th harmonic alone.
-    - **It holds only at full scale.** A quieter sine gives a mix of lower odd or even harmonics: at amplitude 0.5, T3 gives mostly the fundamental, with the third 19 dB down. A louder one is clipped first by `c`, so it gives many harmonics. Drive pushes the sine past full scale. So the `harmonic` description and the help page say: feed it a full-scale sine, and leave Drive at 0. Amplitude is how this kind of curve is played: it is its brightness control.
+    - **It holds only at full scale.** A quieter sine gives a mix of lower odd or even harmonics: at amplitude 0.5, T3 gives mostly the fundamental, with the third 19 dB down. A louder one is clipped first by `c`, so it gives many harmonics. Drive pushes the sine past full scale. So the `harmonic` description and the help page say: feed it a full-scale sine, and leave Drive at 0 dB. Amplitude is how this kind of curve is played: it is its brightness control.
     - **The small-signal gain is not 1.** An odd `T_n` has slope `±n` at 0: T3 is `4x³ - 3x`, so a quiet signal comes out 3 times louder and inverted. An even `T_n` has slope 0 there.
     - **The antiderivative:** within the clip, `F(x) = ∫T_n - T_n(0) x`, with `∫T_n = (T_(n+1) / (n + 1) - T_(n-1) / (n - 1)) / 2` for `n ≥ 2`. The `T_n(0) x` term is the subtraction of rule 8. Beyond the clip, `f` is the constant `T_n(±1) - T_n(0)`, so `F` grows in a straight line from its value at ±1.
     - **Why 2 to 8:** a higher `n` puts the harmonic above half the sample rate for ordinary notes: the 16th harmonic of a 2 kHz tone is 32 kHz.
@@ -363,7 +363,7 @@ The answers to the [checklist for a new module](visual-system.md#checklist-for-a
   - **Bit Reducer:** that aliasing is its sound, what Dither and Smooth do, and the 1-bit rule.
   - **Ring Modulator:** the AM point at the middle of Mix, and that a cable in Modulator replaces the own sine.
   - **Drive:** what each mode sounds like, and that its voicings are starting values from theory, to be tuned by listening.
-- **Example patches:** one per module: a saturated bass, and a bell from a full-scale sine through the Shaper at Harmonic 3 with Drive at 0, as the Goal has it (Shaper); a crushed drum loop (Bit Reducer); a pad with a slow own sine for tremolo and a fast one for a metallic ring (Ring Modulator); and an overdriven lead (Drive).
+- **Example patches:** one per module: a saturated bass, and a bell from a full-scale sine through the Shaper at Harmonic 3 with Drive at 0 dB, as the Goal has it (Shaper); a crushed drum loop (Bit Reducer); a pad with a slow own sine for tremolo and a fast one for a metallic ring (Ring Modulator); and an overdriven lead (Drive).
 - **Explainer, "[Distortion and aliasing](../learn/distortion-and-aliasing.md)"**: why a curve makes harmonics, odd and even harmonics and symmetry, why harmonics above half the sample rate fold back, the antiderivative method and oversampling with this spec's numbers, Chebyshev curves, and bit and rate reduction with dither.
 - **Explainer, "Ring and amplitude modulation"** (`docs/learn/ring-modulation.md`, not written yet): sum and difference frequencies, why ring modulation removes the input's own pitch, and how amplitude modulation keeps it.
 - Both are linked from this spec's header and from the code.
@@ -379,7 +379,7 @@ The questions raised while this spec was drafted, and what was decided.
 | The curves | Seven built-in curves in the order of the table, each with slope 1 at 0 except Harmonic. |
 | The drive range | 0 to 1, unitless for the role, +36 dB on the Shaper, with value text in dB. |
 | Match | Static, from a checked-in table, on by default, at -6 dBFS, with the promise of [rule 12](#shaper-rules). |
-| Harmonic | Drive stays live in Harmonic; the description and the preview show why one clean harmonic needs Drive at 0. |
+| Harmonic | Drive stays live in Harmonic; the description and the preview show why one clean harmonic needs Drive at 0 dB. |
 | Drawn | Not built yet: waits for #281. It is the eighth curve, with its slot. #281 is asked for a bend whose integral has a closed form. |
 | Bit Reducer | Smooth is an on and off toggle; the output is not clipped; jitter and dither seeds mix in the channel and the voice. |
 | Faces | None yet; the archetypes of [the checklist](#the-new-module-checklist). |

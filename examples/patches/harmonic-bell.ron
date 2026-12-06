@@ -3,8 +3,8 @@
 //
 // Harmonic turns a full-scale sine into exactly one harmonic of it: with
 // Harmonic at 3, a sine at full scale comes out as a sine three times as
-// high. That only holds with Drive at 0 and the sine at full scale, so the
-// sine goes straight into the Shaper, and the envelope comes after it.
+// high. That only holds with Drive at 0 dB and the sine at full scale, so
+// the sine goes straight into the Shaper, and the envelope comes after it.
 // Mix at 50% plays the sine and its third harmonic together, a hollow,
 // glassy chime. Match is off, so the level is not changed: the harmonic
 // comes out at full scale, as the curve makes it.
