@@ -4,6 +4,7 @@
 use super::*;
 use crate::faces::tests::{TEMPO, one};
 use crate::faces::{BandAxis, BandSources};
+use loom_modules::fx::delay::DELAY;
 
 /// The axis's end labels are fixed strings with no trailing zeros
 /// (module-faces.md, End labels).
@@ -229,7 +230,7 @@ fn the_delays_face_shows_its_repeats_and_readouts() {
 fn a_held_note_says_held_and_points_past_the_end() {
     let (mut controller, id) = one("loom.fx.delay");
     controller.set_param_named(id, "time_mode", 1.0).unwrap();
-    let bar = loom_modules::fx::delay::DELAY
+    let bar = DELAY
         .params
         .iter()
         .find(|p| p.name == "time_note")
@@ -253,4 +254,131 @@ fn a_held_note_says_held_and_points_past_the_end() {
     };
     assert_eq!(picture.past[1], Some(loom_canvas::End::High));
     assert_eq!(value.handles[1].x, 1.0);
+}
+
+/// The tape echo patch at 100%, the Full step, where a face's handle takes
+/// a press, with its Delay (module 7) at `feedback` percent.
+fn delay_at_full(feedback: f32) -> crate::ui_test::Ui {
+    use loom_ui_core::{Key, Modifiers};
+    let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
+    let index = DELAY.param_index("feedback").expect("feedback");
+    ui.app_mut().set_param(7, index, feedback);
+    let face = delay_face(&mut ui);
+    let bounds = face.bounds.expect("the face's bounds");
+    let centre = crate::faces::tests::on_screen(
+        &mut ui,
+        loom_ui_core::Point::new(bounds.x + bounds.width / 2.0, bounds.y + bounds.height / 2.0),
+    );
+    ui.move_to(centre);
+    ui.step(&[crate::ui_test::key_press(
+        Key::Character('0'),
+        Modifiers::platform_shortcut(),
+        Some("0"),
+        false,
+    )]);
+    ui.hold(Modifiers::NONE);
+    assert_eq!(ui.canvas().camera.zoom, 1.0, "at 100%");
+    ui
+}
+
+/// The Delay's face in the UI snapshot.
+fn delay_face(ui: &mut crate::ui_test::Ui) -> crate::snapshot::Widget {
+    let snapshot = ui.app().ui_snapshot();
+    let tile = snapshot.tiles.iter().find(|t| t.id == 7).expect("the Delay");
+    tile.widgets
+        .iter()
+        .find(|w| !w.handles.is_empty())
+        .expect("the face")
+        .clone()
+}
+
+/// The Delay's feedback now, in percent.
+fn feedback_now(ui: &crate::ui_test::Ui) -> f32 {
+    let node = ui
+        .app()
+        .session
+        .controller
+        .graph()
+        .node(loom_core::ModuleId(7))
+        .unwrap();
+    node.params[DELAY.param_index("feedback").unwrap()]
+}
+
+/// The Feedback handle's centre on screen: the face's third handle.
+fn feedback_handle(ui: &mut crate::ui_test::Ui) -> loom_ui_core::Point {
+    let target = delay_face(ui).handles[2];
+    let centre = loom_ui_core::Point::new(target.x + target.width / 2.0, target.y + target.height / 2.0);
+    crate::faces::tests::on_screen(ui, centre)
+}
+
+/// The Delay's Feedback handle moves up and down: a drag up by 100 px, half
+/// its twin's 200 px throw, raises the feedback by 50 points, and a drag
+/// sideways changes nothing (module-faces.md, The taps face, The handles;
+/// headless `Ui` test).
+#[test]
+fn the_delays_feedback_handle_moves_up_and_down_only() {
+    let mut ui = delay_at_full(20.0);
+    let handle = feedback_handle(&mut ui);
+    ui.drag(handle, loom_ui_core::Point::new(handle.x, handle.y - 100.0), 8);
+    assert!((feedback_now(&ui) - 70.0).abs() < 0.01, "{}", feedback_now(&ui));
+    // Past the double-click time, so the second press is no reset.
+    let _ = ui.wake_after(std::time::Duration::from_secs(1));
+    let handle = feedback_handle(&mut ui);
+    ui.drag(handle, loom_ui_core::Point::new(handle.x + 60.0, handle.y), 8);
+    assert!(
+        (feedback_now(&ui) - 70.0).abs() < 0.01,
+        "sideways: {}",
+        feedback_now(&ui)
+    );
+}
+
+/// Handles that meet on the Delay: in Seconds with 4 taps at 25% feedback,
+/// Time sits at (T, 1/4) and Feedback at (T + T/4, 0.25), their targets
+/// overlapping. A press nearer Time's centre takes Time, and a press half
+/// way takes Feedback, the later in the handle order (module-faces.md,
+/// Handles that meet; headless `Ui` test).
+#[test]
+fn the_delays_handles_that_meet_take_the_nearest_and_the_later_on_a_tie() {
+    let mut ui = delay_at_full(25.0);
+    let set = |ui: &mut crate::ui_test::Ui, name: &str, value: f32| {
+        let index = DELAY.param_index(name).expect(name);
+        ui.app_mut().set_param(7, index, value);
+    };
+    set(&mut ui, "time_mode", 0.0);
+    set(&mut ui, "taps", 4.0);
+    let _ = ui.redraw();
+    let face = delay_face(&mut ui);
+    let centre = |r: crate::snapshot::Rect| loom_ui_core::Point::new(r.x + r.width / 2.0, r.y + r.height / 2.0);
+    let (time, feedback) = (centre(face.handles[0]), centre(face.handles[2]));
+    assert!(
+        time.distance(feedback) < 24.0,
+        "the targets overlap: {time:?} {feedback:?}"
+    );
+    let time_now = |ui: &crate::ui_test::Ui| {
+        let node = ui
+            .app()
+            .session
+            .controller
+            .graph()
+            .node(loom_core::ModuleId(7))
+            .unwrap();
+        node.params[DELAY.param_index("time").unwrap()]
+    };
+    // Half way: a tie, which Feedback takes. Up moves the feedback only.
+    let (before, half) = (
+        time_now(&ui),
+        loom_ui_core::Point::new((time.x + feedback.x) / 2.0, (time.y + feedback.y) / 2.0),
+    );
+    let from = crate::faces::tests::on_screen(&mut ui, half);
+    ui.drag(from, loom_ui_core::Point::new(from.x, from.y - 20.0), 4);
+    assert!(feedback_now(&ui) > 25.0, "Feedback took the tie: {}", feedback_now(&ui));
+    assert_eq!(time_now(&ui), before, "Time stayed");
+    // Nearer Time's centre, on its far side from Feedback: Time.
+    let _ = ui.wake_after(std::time::Duration::from_secs(1));
+    let away = loom_ui_core::Point::new(2.0 * time.x - half.x, 2.0 * time.y - half.y);
+    let from = crate::faces::tests::on_screen(&mut ui, away);
+    let held = feedback_now(&ui);
+    ui.drag(from, loom_ui_core::Point::new(from.x + 30.0, from.y), 4);
+    assert!(time_now(&ui) > before, "Time took the nearer press");
+    assert_eq!(feedback_now(&ui), held, "Feedback stayed");
 }

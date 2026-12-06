@@ -225,17 +225,12 @@ pub(crate) fn build(
         falling_line(layout, picture, &drawn, style, out);
     }
     for (index, place) in handles.iter().enumerate().filter(|(_, place)| full && place.shown) {
-        let centre = handle_centre(layout, *place);
-        let side = super::HANDLE_SIZE;
-        let rect = Rect::new(
-            Point::new(centre.x - side * 0.5, centre.y - side * 0.5),
-            Size::new(side, side),
-        );
         if picture.hollow == Some(index) {
             // A dashed guide in the dim token from the ring down to the
-            // axis, then the ring: the level the next pass comes back at.
+            // axis: the level the next pass comes back at.
+            let centre = handle_centre(layout, *place);
             let pieces = [(
-                Point::new(centre.x, centre.y + side * 0.5),
+                Point::new(centre.x, centre.y + super::HANDLE_SIZE * 0.5),
                 Point::new(centre.x, axis),
                 true,
             )];
@@ -253,33 +248,49 @@ pub(crate) fn build(
                         )
                     }),
             );
-            out.over.push(Shape::new(
-                rect,
-                side * 0.5,
-                Color::TRANSPARENT,
-                style.roles.value,
-                TAPS.ring,
-            ));
-        } else {
-            out.over.push(Shape::new(
-                rect,
-                side * 0.5,
-                style.roles.value,
-                style.canvas.controls.handle_edge,
-                style.canvas.controls.handle_edge_width,
-            ));
         }
-        if let Some(end) = picture.past.get(index).copied().flatten() {
-            // On the handle's inner side, pointing out past the end, so it
-            // stays inside the plot.
-            let direction = match end {
-                End::Low => -1.0,
-                End::High => 1.0,
-            };
-            let tip = Point::new(centre.x - direction * (side * 0.5 + LINE.arrow_width), centre.y);
-            head(tip, direction, style.roles.value, out.over);
-        }
+        out.over.extend(handle_mark(layout, picture, index, *place, style));
     }
+}
+
+/// Handle `index`'s mark at `place`: the orange disc, or the hollow mark's
+/// ring with an empty centre; and the end arrow when its value lies past
+/// the axis, on the handle's inner side, pointing out, so it stays inside
+/// the plot. The overlay draws the hovered or focused handle's again, on
+/// top (module-faces.md, Handles that meet).
+pub(crate) fn handle_mark(
+    layout: &FaceLayout,
+    picture: &EchoPicture,
+    index: usize,
+    place: HandlePlace,
+    style: &Style,
+) -> Vec<Shape> {
+    let centre = handle_centre(layout, place);
+    let side = super::HANDLE_SIZE;
+    let rect = Rect::new(
+        Point::new(centre.x - side * 0.5, centre.y - side * 0.5),
+        Size::new(side, side),
+    );
+    let mut shapes = vec![if picture.hollow == Some(index) {
+        Shape::new(rect, side * 0.5, Color::TRANSPARENT, style.roles.value, TAPS.ring)
+    } else {
+        Shape::new(
+            rect,
+            side * 0.5,
+            style.roles.value,
+            style.canvas.controls.handle_edge,
+            style.canvas.controls.handle_edge_width,
+        )
+    }];
+    if let Some(end) = picture.past.get(index).copied().flatten() {
+        let direction = match end {
+            End::Low => -1.0,
+            End::High => 1.0,
+        };
+        let tip = Point::new(centre.x - direction * (side * 0.5 + LINE.arrow_width), centre.y);
+        head(tip, direction, style.roles.value, &mut shapes);
+    }
+    shapes
 }
 
 /// Each run of merged stems as one dashed line through their tops at

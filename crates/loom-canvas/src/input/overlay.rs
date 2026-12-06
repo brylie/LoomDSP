@@ -93,6 +93,23 @@ impl CanvasModel<'_> {
                         .shapes
                         .extend(crate::face::handle_marks(&layout, value, self.style));
                 }
+                // The handle under the pointer, or else the one with the
+                // keys, is drawn again on top of the others (module-faces.md,
+                // Handles that overlap).
+                let hovered = match state.hover {
+                    Some(Hit::Handle {
+                        module: m,
+                        widget: w,
+                        handle,
+                    }) if (m, w) == (module.id, widget) => Some(handle),
+                    _ => None,
+                };
+                let keyed = state.focus.face_handle().filter(|_| has_focus).map(|face| face.handle);
+                if let Some(handle) = hovered.or(keyed) {
+                    overlay
+                        .shapes
+                        .extend(crate::face::top_handle(&layout, value, handle, self.style));
+                }
                 if !(has_focus && state.focus.tab_control().is_some() && self.selection.contains(&module.id)) {
                     continue;
                 }

@@ -42,6 +42,13 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         .handles
         .iter()
         .map(|handle| HandleView {
+            upright: handle.level,
+            name: handle
+                .params()
+                .next()
+                .and_then(|param| d.params.iter().find(|p| p.name == param))
+                .map(|spec| format!("{} handle", spec.label))
+                .unwrap_or_default(),
             axes: handle
                 .params()
                 .filter_map(|param| {

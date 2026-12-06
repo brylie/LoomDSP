@@ -132,10 +132,17 @@ pub struct LegendSlot {
 }
 
 /// A handle on a face: one axis, or two.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct HandleView {
     /// Along the main axis first, then across, if it has one.
     pub axes: Vec<AxisView>,
+    /// True for a level handle: its one axis follows the pointer's upward
+    /// movement, and a sideways drag changes nothing (module-faces.md, The
+    /// handles, `Handle::level`).
+    pub upright: bool,
+    /// Its name in its hover text: "Feedback handle" (module-faces.md,
+    /// Handles that overlap).
+    pub name: String,
 }
 
 /// One axis of a handle: the parameter it edits, through its knob twin.
@@ -683,16 +690,35 @@ pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style
     let mut shapes = Vec::new();
     for place in value.handles.iter().filter(|place| place.shown) {
         cutoff_line(layout, *place, style, &mut shapes);
-        let handle = layout.handle_rect(*place);
-        shapes.push(Shape::new(
-            handle,
-            handle.width * 0.5,
-            style.roles.value,
-            style.canvas.controls.handle_edge,
-            style.canvas.controls.handle_edge_width,
-        ));
+        shapes.push(handle_disc(layout.handle_rect(*place), style));
     }
     shapes
+}
+
+/// A handle's orange disc in `rect`, with its edge.
+fn handle_disc(rect: Rect, style: &Style) -> Shape {
+    Shape::new(
+        rect,
+        rect.width * 0.5,
+        style.roles.value,
+        style.canvas.controls.handle_edge,
+        style.canvas.controls.handle_edge_width,
+    )
+}
+
+/// Handle `handle`'s mark alone, as the face's picture draws it: the overlay
+/// draws the hovered or focused handle again, so it is on top of the
+/// others where they meet (module-faces.md, Handles that overlap). Nothing
+/// for a handle not shown, or a face whose handles are drawn elsewhere.
+pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, style: &Style) -> Vec<Shape> {
+    let Some(place) = value.handles.get(handle).filter(|place| place.shown) else {
+        return Vec::new();
+    };
+    match &value.picture {
+        FacePicture::Response => vec![handle_disc(layout.handle_rect(*place), style)],
+        FacePicture::Taps(picture) => taps::handle_mark(layout, picture, handle, *place, style),
+        FacePicture::NumberLine(_) | FacePicture::PhaseRing(_) => Vec::new(),
+    }
 }
 
 /// The line style of output `output`'s curve, by its place in the module's

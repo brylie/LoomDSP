@@ -53,7 +53,10 @@ impl CanvasModel<'_> {
     }
 
     /// The face handle whose target holds `world` on tile `module`: the
-    /// widget and the handle. The last handle drawn wins where two meet.
+    /// widget and the handle. Where targets overlap, the handle whose
+    /// centre is nearest wins, and a tie goes to the later one in the
+    /// face's order, so the hit test and the hover agree whichever is drawn
+    /// on top (module-faces.md, Handles that overlap).
     pub(super) fn handle_at(&self, module: u32, world: Point) -> Option<(usize, usize)> {
         let tile = self.scene.module(module)?;
         (0..tile.panel.widgets.len()).find_map(|widget| {
@@ -61,13 +64,20 @@ impl CanvasModel<'_> {
             if !layout.fits {
                 return None;
             }
-            (0..value.handles.len()).rev().find_map(|handle| {
-                let place = value.handles[handle];
-                (place.shown
+            let mut best: Option<(usize, f32)> = None;
+            for (handle, place) in value.handles.iter().enumerate() {
+                if !(place.shown
                     && self.handle_shown(module, widget, handle)
-                    && layout.handle_target(place).contains(world))
-                .then_some((widget, handle))
-            })
+                    && layout.handle_target(*place).contains(world))
+                {
+                    continue;
+                }
+                let distance = layout.handle_centre(*place).distance(world);
+                if best.is_none_or(|(_, nearest)| distance <= nearest) {
+                    best = Some((handle, distance));
+                }
+            }
+            best.map(|(handle, _)| (widget, handle))
         })
     }
 
@@ -334,21 +344,34 @@ impl CanvasModel<'_> {
         let axis = |twin: Option<(usize, ControlPart)>| {
             twin.map(|(twin, part)| (twin, part, self.part_position(module, twin, part)))
         };
+        // A level handle's one axis follows the pointer up and down, as an
+        // across axis does, and nothing follows it sideways.
+        let upright = self
+            .scene
+            .module(module)
+            .and_then(|tile| tile.panel.widgets.get(widget)?.face()?.handles.get(handle))
+            .is_some_and(|view| view.upright);
+        let axes = if upright {
+            [None, axis(along)]
+        } else {
+            [axis(along), axis(across)]
+        };
         self.begin(
             state,
             Interaction::Handle {
                 module,
                 widget,
                 last: screen,
-                axes: [axis(along), axis(across)],
+                axes,
             },
             out,
         );
     }
 
     /// A handle dragged by `moved` screen pixels: across moves `along`,
-    /// up moves `across`, each through its knob twin's throw, Shift 10
-    /// times finer (module-faces.md, How a handle moves).
+    /// up moves `across`, or a level handle's one axis, each through its
+    /// knob twin's throw, Shift 10 times finer (module-faces.md, How a
+    /// handle moves).
     pub(super) fn drag_handle(
         &self,
         module: u32,

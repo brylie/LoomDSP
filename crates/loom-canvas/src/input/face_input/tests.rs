@@ -35,6 +35,7 @@ fn handle(along: usize, across: Option<usize>) -> HandleView {
     };
     HandleView {
         axes: std::iter::once(axis(along)).chain(across.map(axis)).collect(),
+        ..HandleView::default()
     }
 }
 
@@ -1642,4 +1643,113 @@ fn a_handle_gets_the_expose_tip_and_the_face_does_not() {
         Some(TIP),
         "a knob"
     );
+}
+
+/// A level handle on knob 1, named as the app names it.
+fn level_handle() -> HandleView {
+    HandleView {
+        upright: true,
+        name: "Feedback handle".into(),
+        ..handle(1, None)
+    }
+}
+
+/// Presses at `at`, moves to `to`, and returns the knob positions the move
+/// set; then releases.
+fn drag_from(canvas: &CanvasModel<'_>, state: &mut CanvasInput, at: Point, to: Point) -> Vec<(usize, f32)> {
+    let now = Instant::now();
+    drive(canvas, state, &Event::Pointer(PointerEvent::Moved), at, now);
+    let press = Event::Pointer(PointerEvent::Pressed(PointerButton::Left));
+    drive(canvas, state, &press, at, now);
+    let events = drive(canvas, state, &Event::Pointer(PointerEvent::Moved), to, now);
+    let release = Event::Pointer(PointerEvent::Released(PointerButton::Left));
+    drive(canvas, state, &release, to, now);
+    set(&events)
+}
+
+/// A level handle moves up and down only: a drag up by 100 px, half its
+/// twin's 200 px throw, raises the value by half its range, and a drag
+/// sideways changes nothing (module-faces.md, The taps face, The handles:
+/// the Feedback handle moves up and down).
+#[test]
+fn a_level_handle_moves_up_and_down_only() {
+    let scene = Scene::new(vec![face_module(vec![level_handle()])], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let values = values(&[MIDDLE]);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let layout = crate::face::FaceLayout::curve(scene.module(1).unwrap().widget_bounds(0).unwrap(), 1);
+    let mut state = CanvasInput::default();
+    let at = state.camera.to_screen(layout.handle_centre(MIDDLE));
+    let up = drag_from(&canvas, &mut state, at, Point::new(at.x, at.y - 100.0));
+    assert_eq!(up.len(), 1, "{up:?}");
+    assert_eq!(up[0].0, 1);
+    assert!((up[0].1 - 1.0).abs() < 1e-6, "half the throw is half the range: {up:?}");
+    let mut state = CanvasInput::default();
+    let sideways = drag_from(&canvas, &mut state, at, Point::new(at.x + 60.0, at.y));
+    assert!(sideways.is_empty(), "{sideways:?}");
+}
+
+/// Where two handles' targets overlap, a press takes the handle whose
+/// centre is nearest, and a tie goes to the later one in the face's order
+/// (module-faces.md, Handles that overlap).
+#[test]
+fn handles_that_meet_take_the_nearest_centre_and_the_later_on_a_tie() {
+    let scene = Scene::new(vec![face_module(vec![handle(1, None), level_handle()])], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let module = scene.module(1).unwrap();
+    let layout = crate::face::FaceLayout::curve(module.widget_bounds(0).unwrap(), 1);
+    let first = MIDDLE;
+    let second = HandlePlace {
+        x: 0.5 + 8.0 / layout.plot.width,
+        ..MIDDLE
+    };
+    let values = values(&[first, second]);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let state = CanvasInput::default();
+    let (a, b) = (layout.handle_centre(first), layout.handle_centre(second));
+    assert!(a.distance(b) < 24.0, "the targets overlap");
+    let hit = |at: Point| match canvas.hit(&state, at) {
+        Hit::Handle { handle, .. } => Some(handle),
+        _ => None,
+    };
+    assert_eq!(hit(Point::new(a.x - 2.0, a.y)), Some(0), "nearer the first");
+    assert_eq!(hit(Point::new(b.x + 2.0, b.y)), Some(1), "nearer the second");
+    assert_eq!(
+        hit(Point::new((a.x + b.x) * 0.5, a.y)),
+        Some(1),
+        "a tie goes to the later"
+    );
+    // Inside the first's target only, on the far side from the second.
+    assert_eq!(hit(Point::new(a.x - 10.0, a.y)), Some(0));
+}
+
+/// A hovered handle's hover text names it, "Feedback handle", and the
+/// overlay draws it again on top of the others (module-faces.md, Handles
+/// that overlap).
+#[test]
+fn a_hovered_handle_is_named_and_drawn_on_top() {
+    let scene = Scene::new(vec![face_module(vec![handle(1, None), level_handle()])], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let values = values(&[MIDDLE, MIDDLE]);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let mut state = CanvasInput::default();
+    let target = crate::HoverTarget::Handle(1, 0, 1);
+    let (title, ..) = canvas.hover_content(&state, target).expect("its hover text");
+    assert_eq!(title, "Feedback handle");
+    let value = loom_ui::paint::packed(DARK.roles.value);
+    let drawn = |state: &CanvasInput| {
+        canvas
+            .overlay(state, &LinesCache::default())
+            .shapes
+            .iter()
+            .filter(|s| s.fill() == value)
+            .count()
+    };
+    assert_eq!(drawn(&state), 0, "nothing at rest");
+    state.hover = Some(Hit::Handle {
+        module: 1,
+        widget: 0,
+        handle: 1,
+    });
+    assert_eq!(drawn(&state), 1, "the hovered handle, once more, on top");
 }

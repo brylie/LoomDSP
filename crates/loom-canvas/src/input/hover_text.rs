@@ -374,8 +374,17 @@ impl CanvasModel<'_> {
             HoverTarget::Handle(id, widget, handle) => {
                 let module = self.scene.module(id)?;
                 let face = module.panel.widgets.get(widget)?.face()?;
-                let twin = face.handles.get(handle)?.axes.first()?.twin;
+                let handle_view = face.handles.get(handle)?;
+                let twin = handle_view.axes.first()?.twin;
                 let view = module.panel.widgets.get(twin)?;
+                // The handle's own name, "Feedback handle", so two handles
+                // that meet are told apart (module-faces.md, Handles that
+                // overlap).
+                let title = if handle_view.name.is_empty() {
+                    view.label.as_str()
+                } else {
+                    handle_view.name.as_str()
+                };
                 let value = self
                     .values
                     .and_then(|v| v.get(id, twin))
@@ -385,7 +394,7 @@ impl CanvasModel<'_> {
                 let (_, layout, place) = self
                     .face_parts(id, widget)
                     .and_then(|(f, layout, value)| value.handles.get(handle).map(|p| (f, layout, *p)))?;
-                Some((&view.label, &view.hover, value, layout.handle_rect(place)))
+                Some((title, &view.hover, value, layout.handle_rect(place)))
             }
             HoverTarget::Title(id) => {
                 let module = self.scene.module(id)?;
