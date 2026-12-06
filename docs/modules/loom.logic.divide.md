@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-Fires on every Nth trigger, so a fast clock makes slower rhythms. Offset fires earlier in the count, and Reset starts the count again.
+Fires on the first trigger after the start or a reset, then every N, so a fast clock makes slower rhythms. Offset makes each firing later: with N 4 and Offset 3 it fires on the 4th, 8th, and 12th trigger, once per whole group.
 
 | | |
 |---|---|
@@ -16,7 +16,7 @@ Fires on every Nth trigger, so a fast clock makes slower rhythms. Offset fires e
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
 | **Trigger** (`trigger`) | gate | 0 | The triggers to count. |
-| **Reset** (`reset`) | gate | 0 | Starts the count again. |
+| **Reset** (`reset`) | gate | 0 | Starts the count again: the next trigger fires. |
 
 ## Outputs
 
@@ -29,7 +29,7 @@ Fires on every Nth trigger, so a fast clock makes slower rhythms. Offset fires e
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Division** (`n`) | 1 to 64, whole numbers | 2 | Fires on every Nth trigger. |
-| **Offset** (`offset`) | 0 to 63, whole numbers | 0 | Fires this many triggers earlier in the count. |
+| **Offset** (`offset`) | 0 to 63, whole numbers | 0 | Makes each firing this many triggers later. N-1 fires on the Nth trigger, once per whole group. |
 
 ## Panel
 
@@ -43,9 +43,9 @@ Fires on every Nth trigger, so a fast clock makes slower rhythms. Offset fires e
 
 ## When to use it
 
-Use Clock Divide to make slower rhythms from a fast clock. It fires on every Nth trigger, so a division of 4 turns quarter notes into whole notes.
+Use Clock Divide to make slower rhythms from a fast clock. It fires on the first trigger after the start or a reset, then on every Nth, so a division of 4 turns quarter notes into whole notes, each on the downbeat.
 
-Offset moves which trigger in the count fires, and Reset starts the count again, for example on bar 1.
+Offset makes each firing later by that many triggers. With Offset N - 1 it fires on the Nth trigger, once each whole group: "loop twice, then move on" is N 2 and Offset 1. Reset starts the count again, for example on bar 1, and a trigger on the same frame fires.
 
 ## Example patch
 

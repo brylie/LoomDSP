@@ -77,7 +77,7 @@ Patch(
     metadata: Metadata(name: "Taking Turns"),
     modules: [
         PatchModule(id: 1, kind: "loom.clock.clock@1", params: {"rate": 15}),
-        PatchModule(id: 2, kind: "loom.logic.counter@1", params: {"steps": 4, "first": 1}),
+        PatchModule(id: 2, kind: "loom.logic.counter@1", params: {"steps": 4}),
         PatchModule(id: 3, kind: "loom.logic.step-select@1", params: {"steps": 4}),
         PatchModule(id: 4, kind: "loom.logic.logic@1", params: {"op": 1}),
         PatchModule(id: 5, kind: "loom.env.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.1}),

@@ -21,6 +21,7 @@ mod effect_chain;
 mod engine;
 mod extreme;
 mod faces;
+mod first_step;
 mod first_values;
 mod gate_thresholds;
 mod hot_patch;

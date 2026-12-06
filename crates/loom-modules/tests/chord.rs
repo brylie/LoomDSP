@@ -641,8 +641,10 @@ fn near(value: f32, pitches: &[f32]) -> bool {
 /// Criterion 482 through the Scale and Tuning module: `Degree(5)` with
 /// `scale7` over C major is G B D F, and over C minor G Bb D F. With one
 /// switch per bar, on the frame a step is entered, each bar takes the new
-/// scale. With a second switch in the middle of each bar, the chord does not
-/// change there, before its next entry. A chord written by name with an
+/// scale. The first trigger plays the first scale, C major, as every first
+/// clock after a start does (module audit A-08). With a second switch in the
+/// middle of each bar, the chord does not change there, before its next
+/// entry. A chord written by name with an
 /// interval shape never changes, while a name with `scale3` counts scale steps
 /// from its root, so C `scale3` is C Eb G in C minor and C E G in C major,
 /// taken at each entry as `Degree(5)` is. Block sizes 1, 77, and 512.
@@ -663,15 +665,16 @@ fn a_scale_step_follows_the_scale_at_its_entry() {
         };
         let run = |multiply, entry| run_on(4.0, multiply, entry);
         let once = run(1.0, degree(5, "scale7"));
-        // The trigger fires on the first frame too, so bar 1 is in C minor.
-        assert!(near(once[250], &minor), "bar 1 switched on its entry, block {block}");
-        assert!(near(once[750], &major), "bar 2 switched on its entry, block {block}");
-        assert!(near(once[1_250], &minor), "bar 3, block {block}");
-        // Each entry is in C minor, and each switch to C major in the middle
+        // The trigger fires on the first frame too, and the first trigger
+        // plays the first scale, so bar 1 is in C major.
+        assert!(near(once[250], &major), "bar 1 on its entry, block {block}");
+        assert!(near(once[750], &minor), "bar 2 switched on its entry, block {block}");
+        assert!(near(once[1_250], &major), "bar 3, block {block}");
+        // Each entry is in C major, and each switch to C minor in the middle
         // of a bar changes nothing.
         let twice = run(2.0, degree(5, "scale7"));
         for frame in [100, 400, 600, 900, 1_100, 1_400] {
-            assert!(near(twice[frame], &minor), "frame {frame}, block {block}");
+            assert!(near(twice[frame], &major), "frame {frame}, block {block}");
         }
         let named_7 = run(1.0, named("G", "7"));
         assert!(
@@ -681,15 +684,15 @@ fn a_scale_step_follows_the_scale_at_its_entry() {
         let c_minor = [p(0, 0), p(3, 0), p(7, 0)];
         let c_major = [p(0, 0), p(4, 0), p(7, 0)];
         let named_scale = run_on(3.0, 1.0, named("C", "scale3"));
-        assert!(near(named_scale[250], &c_minor), "bar 1, a named scale3, block {block}");
-        assert!(near(named_scale[750], &c_major), "bar 2, a named scale3, block {block}");
+        assert!(near(named_scale[250], &c_major), "bar 1, a named scale3, block {block}");
+        assert!(near(named_scale[750], &c_minor), "bar 2, a named scale3, block {block}");
         assert!(
-            near(named_scale[1_250], &c_minor),
+            near(named_scale[1_250], &c_major),
             "bar 3, a named scale3, block {block}"
         );
         let named_twice = run_on(3.0, 2.0, named("C", "scale3"));
         for frame in [100, 400, 600, 900] {
-            assert!(near(named_twice[frame], &c_minor), "frame {frame}, block {block}");
+            assert!(near(named_twice[frame], &c_major), "frame {frame}, block {block}");
         }
     }
 }

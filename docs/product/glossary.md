@@ -8,7 +8,7 @@
 | **Cable** | A connection from an output port to an input port. |
 | **CLAP** | CLever Audio Plug-in. An open plugin format with a permissive licence. |
 | **Clean room** | How LoomDSP modules are made: from first principles and published theory, without reading other projects' code or copying their text or designs ([ADR-0018](../adr/0018-clean-room-module-development.md)). |
-| **Clock Divide** | A module that fires a trigger on every Nth incoming trigger ([clock specification](../design/clock.md)). |
+| **Clock Divide** | A module that fires a trigger on the first incoming trigger after a reset, then on every Nth ([clock specification](../design/clock.md)). |
 | **Copyleft** | A licence (such as GPL or AGPL) that requires derived works to use the same licence. Not allowed in LoomDSP dependencies. |
 | **Control thread** | Any non-audio thread, usually the UI thread. Allowed to allocate and block. |
 | **COOP / COEP** | HTTP headers that make a page "cross-origin isolated". Required for SharedArrayBuffer in browsers. |

@@ -41,7 +41,7 @@ Timing is phase-driven: a ramp from 0 to 1 sets where in a cycle a module is ([P
 |---|---|---|---|---|---|---|
 | MT-CLOCK-01 | Transport | The patch's one transport: run, reset, and tempo on its panel; bar phase, beat phase, play gate, and bar and beat triggers as outputs. | | M1 | FR-LIB-27 | Built (`loom.clock.transport`) |
 | MT-CLOCK-02 | Clock | A phase, trigger, and gate at musical rates. Later: several outputs, each with its own division, multiplication, and swing. | Timebase | M1 to M3 | FR-LIB-27 | Built in part (`loom.clock.clock`; several outputs, each with its own division, multiplication, and swing, to come) |
-| MT-CLOCK-03 | Clock divide | Fires on every Nth incoming trigger, with an offset. | | M1 | FR-LIB-27 | Built (`loom.logic.divide`) |
+| MT-CLOCK-03 | Clock divide | Fires on the first trigger after a reset, then on every Nth, with an offset that makes it later. | | M1 | FR-LIB-27 | Built (`loom.logic.divide`) |
 | MT-CLOCK-04 | Quantise to clock | Holds a trigger until the next clock pulse or bar line, so launches land on time. | | M3 | New | Planned |
 | MT-CLOCK-05 | Start and reset hub | Sends one start, stop, and reset to many modules, with an optional delay after a patch loads. | | M3 | New | Planned |
 | MT-PHASE-01 | Phasor | A rising 0 to 1 ramp at a pitch. Proposed: a mode that runs a set number of cycles on a trigger and then stops. | Retrigger | M1 | FR-LIB-01 | Built (`loom.phase.generator`, rate set by pitch, [spec](../design/oscillators.md#the-phase-module)). Musical divisions are Clock's (MT-CLOCK-02), and slow rates the LFO's. The run-and-stop mode is proposed, not built |

@@ -18,13 +18,13 @@ pub static COUNTER: ModuleDescriptor = ModuleDescriptor {
     name: "Counter",
     category: "Logic",
     family: loom_core::Family::TimeAndRhythm,
-    description: "Moves one step on each trigger and starts again after the last. The phase gives the step to Step Select, a sequencer, or any module that reads a phase.",
+    description: "Moves one step on each trigger and starts again after the last, and after a reset the first trigger plays step 1. The phase gives the step to Step Select, a sequencer, or any module that reads a phase.",
     inputs: &[
         PortSpec {
             name: "trigger",
             label: "Trigger",
             signal: SignalType::Gate,
-            description: "Each rising edge moves one step.",
+            description: "Each rising edge moves one step. The first after the start or a reset plays step 1.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::Downmix,
@@ -33,7 +33,7 @@ pub static COUNTER: ModuleDescriptor = ModuleDescriptor {
             name: "reset",
             label: "Reset",
             signal: SignalType::Gate,
-            description: "A rising edge goes back to the first step.",
+            description: "A rising edge goes back to step 1, and the next trigger plays it.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::Downmix,
@@ -59,40 +59,25 @@ pub static COUNTER: ModuleDescriptor = ModuleDescriptor {
             channels: Channels::PerChannel,
         },
     ],
-    params: &[
-        ParamSpec {
-            name: "steps",
-            label: "Steps",
-            description: "How many steps it counts before it starts again.",
-            min: 1.0,
-            max: STEPS_MAX,
-            default: 4.0,
-            unit: "",
-            options: ParamOptions::DEFAULT,
-        }
-        .integer(),
-        ParamSpec {
-            name: "first",
-            label: "First trigger",
-            description: "Moves: the first trigger moves to the second step. Stays: it plays the first step.",
-            min: 0.0,
-            max: 1.0,
-            default: 0.0,
-            unit: "",
-            options: ParamOptions::DEFAULT,
-        }
-        .integer()
-        .choices(&["Moves", "Stays"]),
-    ],
+    params: &[ParamSpec {
+        name: "steps",
+        label: "Steps",
+        description: "How many steps it counts before it starts again.",
+        min: 1.0,
+        max: STEPS_MAX,
+        default: 4.0,
+        unit: "",
+        options: ParamOptions::DEFAULT,
+    }
+    .integer()],
     role: ModuleRole::Dsp(|_| Box::new(Counter::new())),
     panel: Panel::new(
-        9,
-        4,
+        12,
+        2,
         &[
             Widget::number(0, 0, "steps"),
             Widget::readout(6, 0, 3, "step"),
-            Widget::select(0, 2, "first"),
-            Widget::light(6, 2, "wrapped"),
+            Widget::light(9, 0, "wrapped"),
         ],
     ),
     displays: &[
@@ -124,10 +109,9 @@ pub static COUNTER: ModuleDescriptor = ModuleDescriptor {
 #[derive(Clone)]
 struct Counter {
     steps: u64,
-    /// Whether the first trigger after the start or a reset plays the first
-    /// step, rather than moving to the second.
-    stays: bool,
-    /// Whether no trigger has come since the start or the last reset.
+    /// Whether no trigger has come since the start or the last reset. The
+    /// first trigger then plays step 1 rather than moving on (clock.md and
+    /// arrangement.md: after a reset, the first clock plays the first step).
     fresh: bool,
     /// The step, from 0. It can be past the end after `steps` is turned down: the
     /// output is then the last step, and the next trigger wraps.
@@ -142,12 +126,10 @@ struct Counter {
 
 impl Counter {
     const STEPS: usize = COUNTER.param_index("steps").unwrap();
-    const FIRST: usize = COUNTER.param_index("first").unwrap();
 
     fn new() -> Self {
         Self {
             steps: 4,
-            stays: false,
             fresh: true,
             count: 0,
             trigger_in: EdgeDetector::new(),
@@ -172,11 +154,10 @@ impl Module for Counter {
     }
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let (n_mod, first_mod) = (io.param(Self::STEPS), io.param(Self::FIRST));
+        let n_mod = io.param(Self::STEPS);
         let ([trigger_in, reset], [phase, wrap]) = io.split::<2, 2>();
         for i in 0..phase.len() {
             let n = n_mod.map_or(i, self.steps, Self::count);
-            let stays = first_mod.map_or(i, self.stays, |v| v >= 0.5);
             // Reset first, so a trigger on the same frame counts as the first
             // trigger after it.
             if self.reset_in.rising(reset[i]) {
@@ -184,7 +165,7 @@ impl Module for Counter {
                 self.fresh = true;
             }
             let mut wrapped = false;
-            if self.trigger_in.rising(trigger_in[i]) && !(std::mem::take(&mut self.fresh) && stays) {
+            if self.trigger_in.rising(trigger_in[i]) && !std::mem::take(&mut self.fresh) {
                 wrapped = self.count + 1 >= n;
                 self.count = if wrapped { 0 } else { self.count + 1 };
             }
@@ -201,10 +182,8 @@ impl Module for Counter {
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
-        match index {
-            Self::STEPS => self.steps = Self::count(value),
-            Self::FIRST => self.stays = value >= 0.5,
-            _ => {}
+        if index == Self::STEPS {
+            self.steps = Self::count(value);
         }
     }
 

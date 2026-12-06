@@ -15,9 +15,9 @@ Holds the patch's tuning and up to eight scales, and switches the active scale o
 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
-| **Next** (`next`) | gate | 0 | In Step mode, each rising edge moves to the next scale, and after the last back to the first. |
+| **Next** (`next`) | gate | 0 | In Step mode, each rising edge moves to the next scale, and after the last back to the first. The first after the start or a reset stays on scale 1. |
 | **Select** (`select`) | modulation | 0 | In Select mode, picks the scale: 0 to 1 spans the scales from the first to the last. |
-| **Reset** (`reset`) | gate | 0 | In Step mode, a rising edge goes back to the first scale, even if Next rises on the same sample. |
+| **Reset** (`reset`) | gate | 0 | In Step mode, a rising edge goes back to the first scale, and the next Next stays there, even on the same sample. |
 
 ## Outputs
 
@@ -61,7 +61,7 @@ A patch has one Scale and Tuning module. It holds the patch's tuning and up to e
 The [Pitch Quantiser](loom.pitch.quantise.md) follows the patch scale. A new scale holds all the notes of the tuning. The keys grid to edit each scale is not built yet, so the notes of each scale are set in the patch file, as in the [Wandering in Key](../../examples/patches/wandering-in-key.ron) example.
 
 - **Tuning** sets how the octave is divided for the whole patch: 12 equal steps, another number of equal steps, or a just set. See [Equal divisions and just intonation](../learn/equal-divisions-and-just-intonation.md).
-- **Step** mode: each trigger on **Next** moves to the next scale, and **Reset** goes back to the first. A reset and a next on the same sample give the first scale.
+- **Step** mode: each trigger on **Next** moves to the next scale, and **Reset** goes back to the first. After the start or a reset, the first Next stays on scale 1 and the second moves to scale 2, as on every module a clock moves one step at a time. A new patch stays on scale 1 at its first Next, and so does a reset and a next on the same sample.
 - **Select** mode: the **Select** input picks the scale. The range 0 to 1 is split into equal parts, one for each scale.
 - **Root** gives the active root as a pitch, so a drone or a bass can follow the key. **Changed** fires when the scale changes. The tile shows the active scale, from 1.
 - Changing the Tuning keeps the root numbers, so 7 is G in 12 equal but another pitch in 19 equal.
@@ -71,7 +71,7 @@ The [Pitch Quantiser](loom.pitch.quantise.md) follows the patch scale. A new sca
 
 Changes key every bar: the Transport's bar trigger steps between two scales, rooted on C and on G, and a sine plays the root on each beat. It uses only the Root output. For a melody that follows the scale, see the Pitch Quantiser.
 
-The bar trigger also fires on the first beat, which alone would step to scale 2 at once. So the Transport's **Playing** gate goes to **Reset**: it rises on that same sample, and a reset wins over a next, so bar 1 plays scale 1, on C. Each time the transport starts again, the patch goes back to C.
+The bar trigger also fires on the first beat. That is the first Next, so bar 1 plays scale 1, on C, and bar 2 moves to G. The Transport's **Jump** goes to **Reset**, so after a jump, such as a transport reset, the next bar plays C again. A stop and a start go on counting.
 
 ```ron
 Patch(
@@ -87,7 +87,7 @@ Patch(
     ],
     cables: [
         PatchCable(from: (1, "bar"), to: (2, "next")),
-        PatchCable(from: (1, "playing"), to: (2, "reset")),
+        PatchCable(from: (1, "jump"), to: (2, "reset")),
         PatchCable(from: (2, "root"), to: (3, "pitch")),
         PatchCable(from: (1, "beat"), to: (4, "gate")),
         PatchCable(from: (3, "out"), to: (5, "in")),

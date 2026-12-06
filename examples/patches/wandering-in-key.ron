@@ -6,8 +6,9 @@
 //
 // The Scale and Tuning module holds two scales: C major, then C minor. The
 // bar trigger steps between them, so every other bar the third, sixth, and
-// seventh drop. The Transport's Playing gate goes to Reset, so bar 1 is
-// always C major. Jump restarts the walk from its seed.
+// seventh drop. The first bar trigger after the start or a reset stays on
+// C major. The Transport's Jump goes to both Resets: after a jump, bar 1 is
+// C major again, and the walk restarts from its seed.
 // Try Step and Glide on Random, and On trigger mode on the quantiser (cable
 // Transport Beat to Trigger first).
 Patch(
@@ -36,7 +37,7 @@ Patch(
     ],
     cables: [
         PatchCable(from: (1, "bar"), to: (2, "next")),
-        PatchCable(from: (1, "playing"), to: (2, "reset")),
+        PatchCable(from: (1, "jump"), to: (2, "reset")),
         PatchCable(from: (1, "beat"), to: (3, "trigger")),
         PatchCable(from: (1, "jump"), to: (3, "reset")),
         PatchCable(from: (3, "out"), to: (4, "in")),
