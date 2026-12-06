@@ -509,3 +509,16 @@ fn panels_are_no_wider_than_their_rows() {
         );
     }
 }
+
+/// "Which one of N" is a phase from 0 to 1 on both sides: Scale and
+/// Tuning's `scale` output and the `select` inputs it can drive (module
+/// audit A-12).
+#[test]
+fn which_one_of_n_is_a_phase() {
+    let span = loom_core::PortRange::Span(0.0, 1.0);
+    let selector = &super::route::SELECTOR;
+    let scale = &super::pitch::SCALE;
+    assert_eq!(selector.inputs[selector.input_index("select").unwrap()].range, span);
+    assert_eq!(scale.inputs[scale.input_index("select").unwrap()].range, span);
+    assert_eq!(scale.outputs[scale.output_index("scale").unwrap()].range, span);
+}

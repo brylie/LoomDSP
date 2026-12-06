@@ -15,6 +15,7 @@ use loom_core::{
     Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PatternSpec, PortDefault, PortIo, PortSpec,
     ProcessContext, ScaleTables, SignalType, SlotData, Widget,
 };
+use loom_dsp::phase::fraction;
 
 use super::{CLASSES, EVERY_CLASS};
 
@@ -59,7 +60,7 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             name: "select",
             label: "Select",
             signal: SignalType::Modulation,
-            description: "In Select mode, picks the scale: 0 to 1 spans the scales from the first to the last.",
+            description: "In Select mode, picks the scale. Which one, as a phase: 0 picks the first, and each 1 / N further picks the next, for N scales.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Span(0.0, 1.0),
             channels: Channels::Downmix,
@@ -97,9 +98,9 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             name: "scale",
             label: "Scale",
             signal: SignalType::Modulation,
-            description: "The active scale as a whole number, from 0 for the first up to 7 for the eighth (scale 1 gives 0).",
+            description: "The active scale, as a phase: 0 for the first, and each 1 / N further for the next, for N scales. A Selector with N inputs picks the one of the same number.",
             default: PortDefault::Value(0.0),
-            range: loom_core::PortRange::Span(0.0, 7.0),
+            range: loom_core::PortRange::Span(0.0, 1.0),
             channels: Channels::PerChannel,
         },
     ],
@@ -396,7 +397,9 @@ impl Module for ScaleModule {
             let view = tables.view(self.active);
             root[i] = view.tuning.pitch_of(view.scale.root(), 0);
             changed[i] = trigger(self.active != before);
-            scale[i] = self.active as f32;
+            // A phase, so it reads as "which one of N" the way a Selector's
+            // `select` does; `fraction` keeps `floor(x × N)` on the scale.
+            scale[i] = fraction(self.active as u64, count as u64);
         }
     }
 

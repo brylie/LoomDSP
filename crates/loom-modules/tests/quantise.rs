@@ -125,7 +125,8 @@ fn key_changes(block: usize, quantiser_first: bool, on_trigger: bool, from_scale
 fn a_key_change_reaches_the_quantiser_on_the_trigger_sample() {
     for quantiser_first in [true, false] {
         let scale = key_changes(1, quantiser_first, false, true);
-        assert!(scale.contains(&0.0) && scale.contains(&1.0), "{scale:?}");
+        // The second of two scales is the phase 1/2.
+        assert!(scale.contains(&0.0) && scale.contains(&0.5), "{scale:?}");
         for block in [1, 77, 512] {
             let snapped = key_changes(block, quantiser_first, false, false);
             for frame in SETTLED..snapped.len() {
