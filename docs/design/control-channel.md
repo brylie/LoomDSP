@@ -369,7 +369,7 @@ LOOM_DEVICE="MOTU" LOOM_RATE=96000 LOOM_BUFFER=64 \
 - [x] On Unix, the socket has mode 0600 right after the bind, whatever the umask (`the_socket_is_only_for_its_user`).
 - [x] `open` of a patch past a limit fails with the words for opening, and leaves the old patch. The wait is a value that a test makes small. With it, `open` ends at its own limit, and other commands keep 60 s (`the_open_command_refuses_too_much_audio`, `commands_that_open_wait_longer`).
 - [x] `open` while a question is open is refused (`the_open_command_fails_while_a_question_is_open`).
-- [ ] AGENTS.md lists the command, and an example session.
+- [ ] [The command list](../dev/commands.md) has the command, and an example session.
 - [ ] The snapshot's badge, port, widget, and cable places match the scene the canvas draws and hits (`the_snapshot_places_what_the_canvas_draws`).
 
 ## Out of scope
