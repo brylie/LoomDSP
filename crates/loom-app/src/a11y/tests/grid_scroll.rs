@@ -294,6 +294,36 @@ fn the_page_keys_page_the_steps_of_one_lane() {
     }
 }
 
+/// On one lane, a page from within a page of the end lands on the last
+/// drawn step, and a page up from near the start on the first, so the
+/// Page keys never do nothing short of an end.
+#[test]
+fn the_page_keys_stop_at_the_ends_of_one_lane() {
+    use loom_ui_core::{Key, Modifiers};
+    let (mut ui, _) = chord();
+    ui.a11y_action(&chord_cell(0), Action::Focus);
+    let _ = ui.redraw();
+    let focused = |ui: &mut Ui| ui.a11y_tree().focused().ui_id().cloned();
+    ui.tap(Key::End, Modifiers::NONE);
+    let _ = ui.redraw();
+    let last = focused(&mut ui).expect("the last step");
+    for _ in 0..3 {
+        ui.tap(Key::Left, Modifiers::NONE);
+    }
+    let _ = ui.redraw();
+    assert_ne!(focused(&mut ui), Some(last.clone()));
+    ui.tap(Key::PageDown, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(focused(&mut ui), Some(last), "Page Down stops on the last step");
+    ui.tap(Key::Home, Modifiers::NONE);
+    ui.tap(Key::Right, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(focused(&mut ui), Some(chord_cell(1)));
+    ui.tap(Key::PageUp, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(focused(&mut ui), Some(chord_cell(0)), "Page Up stops on the first step");
+}
+
 /// A scroll that takes the keys' cell along is heard: the reader speaks the
 /// new cell's name, as the focus moves to it (panel-widgets.md, Step grid,
 /// Scrolling).
