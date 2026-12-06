@@ -182,8 +182,10 @@ fn steps_follow_each_other_in_a_loop() {
 
 /// One part of a song: two loops, each played twice, and two rounds of that.
 /// A bar trigger while a loop's gate
-/// is high stands in for the loop's end.
-fn part(c: &mut Controller, bar: ModuleId) -> Part {
+/// is high stands in for the loop's end. The Transport's Reset trigger,
+/// `transport`'s `reset`, sends the part back to its first loop on the
+/// reset's frame.
+fn part(c: &mut Controller, bar: ModuleId, transport: ModuleId) -> Part {
     let select = add(c, "loom.logic.step-select", &[("steps", 2.0)]);
     let ends = add(c, "loom.logic.logic", &[("op", 1.0)]);
     for (gate, input) in [("gate1", "in1"), ("gate2", "in2")] {
@@ -210,12 +212,17 @@ fn part(c: &mut Controller, bar: ModuleId) -> Part {
     // Shaper's Start makes the clock a trigger, and the Divide's triggers
     // still reach the Counter while the part plays.
     let restart = add(c, "loom.time.delay1", &[]);
-    for module in [each, counter, rounds] {
-        c.connect_named(restart, "out", module, "reset").unwrap();
-    }
     let start = add(c, "loom.gate.shaper", &[]);
     c.connect_named(restart, "out", start, "gate").unwrap();
     c.connect_named(start, "start", step, "in2").unwrap();
+    // The Transport's Reset also resets the part, on its own frame, so the
+    // part's select never shows its old loop while the restart is on its way.
+    let resets = add(c, "loom.logic.logic", &[("op", 1.0)]);
+    c.connect_named(start, "start", resets, "in1").unwrap();
+    c.connect_named(transport, "reset", resets, "in2").unwrap();
+    for module in [each, counter, rounds] {
+        c.connect_named(resets, "out", module, "reset").unwrap();
+    }
     Part {
         select,
         rounds,
@@ -244,16 +251,99 @@ fn song(c: &mut Controller, source: ModuleId) -> Vec<(ModuleId, &'static str)> {
     let start = add(c, "loom.gate.shaper", &[]);
     c.connect_named(transport, "playing", start, "gate").unwrap();
     c.connect_named(start, "start", done, "in3").unwrap();
+    // The Transport's Reset sends the song to the top (arrangement.md, the
+    // worked example). It resets the song Counter, and while the transport
+    // runs it is also the Counter's first clock; while stopped, Run's start
+    // is. Its inverse drops every part's gate for one frame, so the part
+    // that stays enabled restarts too.
+    c.connect_named(transport, "reset", song, "reset").unwrap();
+    let running_reset = add(c, "loom.logic.logic", &[]);
+    c.connect_named(transport, "reset", running_reset, "in1").unwrap();
+    c.connect_named(transport, "playing", running_reset, "in2").unwrap();
+    c.connect_named(running_reset, "out", done, "in4").unwrap();
+    let dip = add(c, "loom.logic.logic", &[("op", 1.0), ("invert", 1.0)]);
+    c.connect_named(transport, "reset", dip, "in1").unwrap();
+    c.connect_named(dip, "out", parts, "enable").unwrap();
     c.connect_named(song, "phase", parts, "phase").unwrap();
     let mut outputs = Vec::new();
     for (gate, input) in [("gate1", "in1"), ("gate2", "in2")] {
-        let part = part(c, source);
+        let part = part(c, source, transport);
         c.connect_named(parts, gate, part.select, "enable").unwrap();
         c.connect_named(parts, gate, part.restart, "in").unwrap();
         c.connect_named(part.rounds, "trigger", done, input).unwrap();
         outputs.extend([(part.select, "gate1"), (part.select, "gate2")]);
     }
     outputs
+}
+
+/// A change to a Transport parameter: the frame, the parameter, the value.
+type Change = (usize, &'static str, f32);
+
+/// The Transport's Reset sends the song to the top (arrangement.md, the
+/// worked example): A1 starts one frame after the reset, from its first
+/// play, and the song goes on as from the start: A1 A2 A1 A2, B1 B2 B1 B2,
+/// two bars each. Four cases: a reset while running on B, a reset while
+/// stopped on B and then Run, a reset during A2 (no frame of A2 after it),
+/// and a reset during B, after which B comes back with no frame of B2
+/// first. Exactly one gate is high on every frame after the reset but the
+/// reset's own, the same at every block size.
+#[test]
+fn a_reset_sends_the_song_to_the_top() {
+    const BAR: usize = 500;
+    const FRAMES: usize = 24 * BAR;
+    let bars: Vec<usize> = (1..24).map(|n| n * BAR).collect();
+    let input = triggers(FRAMES, &bars);
+    let cases: [(&str, usize, Vec<Change>); 3] = [
+        // Bar 10 is B2's first bar, so B comes back after this reset too.
+        ("running on B", 10 * BAR + 200, vec![(10 * BAR + 300, "reset", 0.0)]),
+        ("running on A2", 3 * BAR + 200, vec![(3 * BAR + 300, "reset", 0.0)]),
+        (
+            "stopped on B",
+            10 * BAR + 200,
+            vec![
+                (10 * BAR + 100, "run", 0.0),
+                (10 * BAR + 300, "reset", 0.0),
+                (10 * BAR + 400, "run", 1.0),
+            ],
+        ),
+    ];
+    for (name, reset, mut changes) in cases {
+        changes.push((reset, "reset", 1.0));
+        changes.sort_by_key(|change| change.0);
+        // From the reset: A1 to the end of the next bar but one, then two
+        // bars for each loop in turn.
+        let mut expected = [const { Vec::new() }; 4];
+        let mut from = reset + 1;
+        let mut to = (reset / BAR + 2) * BAR + 1;
+        for loop_ in [0, 1, 0, 1, 2, 3, 2, 3, 0, 1].into_iter().cycle() {
+            if from >= FRAMES {
+                break;
+            }
+            expected[loop_].push((from, to.min(FRAMES)));
+            (from, to) = (to, to + 2 * BAR);
+        }
+        let at: Vec<usize> = changes.iter().map(|change| change.0).collect();
+        for block in BLOCKS {
+            let out = play_with(block, &input, song, &at, |frame, c| {
+                let transport = c.transport_module().unwrap();
+                for &(_, param, value) in changes.iter().filter(|change| change.0 == frame) {
+                    c.set_param_named(transport, param, value).unwrap();
+                }
+            });
+            for (loop_, expected) in expected.iter().enumerate() {
+                let after: Vec<_> = spans(&out[loop_])
+                    .into_iter()
+                    .filter(|&(start, _)| start > reset)
+                    .collect();
+                assert_eq!(&after, expected, "{name}, loop {loop_}, block {block}");
+            }
+            for frame in reset..FRAMES {
+                let high = out.iter().filter(|gate| output_high(gate[frame])).count();
+                let one = usize::from(frame != reset);
+                assert_eq!(high, one, "{name}, frame {frame}, block {block}");
+            }
+        }
+    }
 }
 
 /// The example of FR-LIB-22: part A plays its two loops, each twice, for two

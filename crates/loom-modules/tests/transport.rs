@@ -112,8 +112,8 @@ fn the_reset_trigger_fires_only_on_a_reset() {
 }
 
 /// A MIDI Start plays from the top, so it fires the reset trigger. A Song
-/// Position Pointer while playing is a jump but not a reset. The same at
-/// block sizes 1, 77, and 512.
+/// Position Pointer while playing is a jump but not a reset, and a Stop and
+/// a Continue fire neither. The same at block sizes 1, 77, and 512.
 #[test]
 fn midi_start_fires_the_reset_trigger_and_a_song_position_does_not() {
     let render_clock = |block| {
@@ -123,12 +123,17 @@ fn midi_start_fires_the_reset_trigger_and_a_song_position_does_not() {
         parts.controller.select_midi_clock(Some(input), false).unwrap();
         let start = 1024;
         let pointer = start + 10_500;
-        let end = start + 20_001;
-        // Start, a pulse every 1000 frames, and a pointer to bar 2 (16
-        // sixteenths) between two pulses.
+        let (stop, resume) = (start + 20_500, start + 22_000);
+        let end = start + 30_001;
+        // Start, a pulse every 1000 frames, a pointer to bar 2 (16
+        // sixteenths) between two pulses, then a Stop, a Continue, and more
+        // pulses: Continue plays on from where it stopped.
         let mut events: Vec<(usize, Vec<u8>)> = vec![(start, vec![0xfa])];
         events.extend((0..=20).map(|pulse| (start + pulse * 1000, vec![0xf8])));
         events.push((pointer, vec![0xf2, 16, 0]));
+        events.push((stop, vec![0xfc]));
+        events.push((resume - 500, vec![0xfb]));
+        events.extend((22..=30).map(|pulse| (start + pulse * 1000, vec![0xf8])));
         events.sort_by_key(|(at, _)| *at);
         let mut out = (vec![0.0; end], vec![0.0; end]);
         let mut next = events.into_iter().peekable();
@@ -145,6 +150,10 @@ fn midi_start_fires_the_reset_trigger_and_a_song_position_does_not() {
             parts.engine.process(&mut out.0[frame..limit], &mut out.1[frame..limit]);
         }
         assert_eq!(highs(&out.0), [start, pointer], "block {block}");
+        assert!(
+            out.0[resume..].iter().all(|&x| x == 0.0),
+            "a Continue is no jump, block {block}"
+        );
         assert_eq!(highs(&out.1), [start], "block {block}");
         out
     };

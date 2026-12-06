@@ -88,6 +88,7 @@ Acceptance criteria:
 - [x] A bad phase holds the step, and a held step past the end is the last step (test).
 - [x] Three steps follow each other in a loop through Gate Shaper's `end` and a Counter, each on its exact frame (`steps_follow_each_other_in_a_loop`).
 - [x] Two parts of two loops, each loop twice and each part two rounds, take turns: A, B, A, with exactly one gate high on every frame (`two_parts_take_turns`, FR-LIB-22). A bar trigger stands in for a loop's end, until the cycles are built.
+- [x] The Transport's Reset sends the song to part A's first loop one frame after the reset, running on B, stopped on B and then Run, and during A2, with no frame of the old loop after it and no frame of B2 when B comes back; one gate is high on every later frame, at block sizes 1, 77, and 512 (`a_reset_sends_the_song_to_the_top`).
 - [x] The output is the same at block sizes 1, 77, and 512 (reference test).
 
 ## Rules
@@ -111,6 +112,7 @@ flowchart LR
         A1[Audio Cycle A1] & A2[A2] & A3[A3] & A4[A4] -- end --> orA[OR]
         orA --> divA[Clock Divide<br/>N=2, Offset 1: loops each] --> stepA[OR]
         restartA[restart] --> startA[Gate Shaper] -- start --> stepA
+        startA -- start --> resetA[OR] -- reset --> divA & cntA & roundsA
         stepA --> cntA[Counter<br/>N=4]
         cntA -- phase --> selA[Step Select<br/>4 steps]
         selA -- play --> A1 & A2 & A3 & A4
@@ -126,6 +128,10 @@ flowchart LR
     roundsA -- done --> orParts[OR]
     roundsB -- done --> orParts
     start[song start] -- first clock --> orParts
+    resetT[Transport reset] & playing[Transport playing] --> andReset[AND] -- first clock while running --> orParts
+    resetT -- reset --> song
+    resetT --> notReset[NOT] -- enable --> parts
+    resetT -- reset --> resetA
     orParts --> song[Counter<br/>N=2: parts] -- phase --> parts[Step Select<br/>parts]
     parts -- enable --> selA
     parts -- enable --> selB
@@ -136,7 +142,14 @@ The song level uses the same two primitives as the part level: a counter driving
 
 Each Counter's first clock plays its step 1 (rule 4). A part's restart, which comes when its enable rises, resets its Clock Divides and Counter and is also the Counter's first clock, so the part starts on its first loop. The song's start, the Transport's `playing` made a trigger by a Gate Shaper's `start`, is the song Counter's first clock, so part A plays first. Both Clock Divides take Offset 1, so each fires after two triggers, on the second: the loop changes after two plays, and "done" comes after two rounds, after each loop has played twice in each round (16 loop plays).
 
-A stop and a start move the song on to its next part. This patch has no way back to the top: nothing in it hears the Transport's Reset.
+A stop and a start move the song on to its next part.
+
+The Transport's Reset sends the song back to the top, to part A's first loop, one frame after the reset, running or stopped. Its `reset` trigger fires only on a reset or a MIDI Start, never on a new time signature ([clock](clock.md#transport-details)). Four cables do it:
+
+- It resets the song Counter, so the song is on part A.
+- An AND of it and the Transport's `playing` goes into the song Counter's clock OR. While the transport runs, the reset is then also the Counter's first clock, and the next "done" moves on to part B. While stopped, the start on Run is that first clock, as at the beginning.
+- A NOT of it goes into the parts Step Select's `enable`, so every part's gate is low for that one frame. The part that stays enabled then restarts through its own restart, and so do its cycles.
+- In each part, an OR of the restart's start and the reset goes into the resets of both Clock Divides and the Counter. The part is then on its first loop from the reset's own frame. Without it, the part would show its old loop for one frame while its restart is on its way, and that frame could start a cycle.
 
 The automated version of this example is the M3 exit test ([#55](https://github.com/brylie/LoomDSP/issues/55)).
 
@@ -150,9 +163,9 @@ Working with only primitives is powerful but slow, as Pure Data shows. LoomDSP k
 
 | Abstraction | Made from | Ports |
 |---|---|---|
-| **Looper Group** | N cycles, an OR of their ends, Clock Divide (loops per cycle, Offset one less), an OR of its output and the restart as a trigger, Counter, Step Select | bar phase, enable, reset; round done (trigger); mixed audio or notes |
+| **Looper Group** | N cycles, an OR of their ends, Clock Divide (loops per cycle, Offset one less), an OR of its output and the restart as a trigger, Counter, Step Select, and an OR of the restart and the reset into the resets of the Clock Divides and the Counter | bar phase, enable, reset; round done (trigger); mixed audio or notes |
 | **Part** | A Looper Group plus a rounds counter | bar phase, start; done (trigger) |
-| **Song Sequencer** | Counter and Step Select over parts | done triggers in; enable gates out |
+| **Song Sequencer** | Counter and Step Select over parts, with the reset into the Counter's reset, an AND of the reset and playing into its clock, and a NOT of the reset into the Step Select's `enable` | done triggers, reset, playing in; enable gates out |
 
 Rule options for Looper Group: round robin, random, or chosen by an input. Users' own saved abstractions use the same format, which is how the shared library grows (FR-SHARE-*).
 
