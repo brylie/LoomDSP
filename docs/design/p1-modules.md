@@ -142,6 +142,7 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 - **Each does its arithmetic and nothing else.** A fixed scale or offset is Scale, below. Loudness is the Amplifier. A parameter's depth is its [modulation assignment](modulation.md). *Why:* a gain or an offset inside an arithmetic module was a second copy of each of these, and it led patches to use Multiply for loudness.
 - `a` with no cable reads 0, so each module is useful with one cable: Multiply with only `a` passes it, and Add with only `a` passes it.
 - A result of finite inputs that overflows holds at the largest finite value (rule 7). Divide's guard near zero keeps infinity off the cable: a guard, not a scale.
+- **`a` and `b` run per channel** ([stereo](stereo.md), rule 4). A stereo cable into either input keeps its two sides: Add sums two stereo mixes side by side, and Subtract removes one part of a mix from the same side. *Why:* these modules carry audio as often as control, and a downmix would fold a mix to mono with no sign on the tile.
 - **Panels are small.** Add and Subtract show their [number line](module-faces.md#the-number-line) only, Divide its number line with its two counts, and Multiply its ports only, until its time trace face is built.
 
 ## Mixing and shaping (MT-MIX-01, MT-MIX-02, MT-LEVEL-02, MT-LEVEL-03, MT-LEVEL-05)

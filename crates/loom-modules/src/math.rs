@@ -65,7 +65,7 @@ pub static ADD: ModuleDescriptor = ModuleDescriptor {
             description: "The first signal to add.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
-            channels: Channels::Downmix,
+            channels: Channels::PerChannel,
         },
         PortSpec {
             name: "b",
@@ -74,7 +74,7 @@ pub static ADD: ModuleDescriptor = ModuleDescriptor {
             description: "The second signal to add.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
-            channels: Channels::Downmix,
+            channels: Channels::PerChannel,
         },
     ],
     outputs: &[PortSpec {
@@ -203,7 +203,7 @@ pub static MUL: ModuleDescriptor = ModuleDescriptor {
             description: "Scales A. Reads 1 while no cable is connected.",
             default: PortDefault::Value(1.0),
             range: loom_core::PortRange::Signal,
-            channels: Channels::Downmix,
+            channels: Channels::PerChannel,
         },
     ],
     outputs: &[PortSpec {
@@ -301,7 +301,7 @@ pub static SUB: ModuleDescriptor = ModuleDescriptor {
             description: "The signal to subtract from.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
-            channels: Channels::Downmix,
+            channels: Channels::PerChannel,
         },
         PortSpec {
             name: "b",
@@ -310,7 +310,7 @@ pub static SUB: ModuleDescriptor = ModuleDescriptor {
             description: "The signal to subtract.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
-            channels: Channels::Downmix,
+            channels: Channels::PerChannel,
         },
     ],
     outputs: &[PortSpec {
@@ -384,7 +384,7 @@ pub static DIV: ModuleDescriptor = ModuleDescriptor {
             description: "The signal to divide.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
-            channels: Channels::Downmix,
+            channels: Channels::PerChannel,
         },
         PortSpec {
             name: "b",
@@ -393,7 +393,7 @@ pub static DIV: ModuleDescriptor = ModuleDescriptor {
             description: "The divisor. Reads 1 while no cable is connected.",
             default: PortDefault::Value(1.0),
             range: loom_core::PortRange::Signal,
-            channels: Channels::Downmix,
+            channels: Channels::PerChannel,
         },
     ],
     outputs: &[PortSpec {

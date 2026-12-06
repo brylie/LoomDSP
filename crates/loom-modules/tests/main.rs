@@ -25,6 +25,7 @@ mod first_values;
 mod gate_thresholds;
 mod hot_patch;
 mod live_changes;
+mod math_stereo;
 mod midi_inputs;
 mod midi_learn;
 mod modes;
