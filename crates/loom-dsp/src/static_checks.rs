@@ -5,7 +5,7 @@
 
 use crate::{
     blend, delay, dynamics, echo, envelope, euclid, fft, filter, limiter, loudness, noise, oscillator, phase,
-    pitch_shift, random, resample, reverb, shaper, slew, voice, wavetable,
+    pitch_shift, random, resample, reverb, sample_read, shaper, slew, voice, wavetable,
 };
 
 const fn is_send<T: Send>() {}
@@ -47,6 +47,7 @@ const _: () = {
     is_send::<reverb::spring::Spring>();
     is_send::<reverb::Fdn>();
     is_send::<reverb::PrimeTable>();
+    is_send::<sample_read::SampleRead>();
     is_send::<shaper::Waveshaper>();
     is_send::<slew::Slew>();
     is_send::<voice::Allocator>();

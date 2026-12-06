@@ -57,6 +57,11 @@ pub fn format(spec: &ParamSpec, value: f32) -> String {
     if spec.options.centred.is_some() {
         return spec.value_text(value);
     }
+    // A 0-to-1 value that is a gain reads in whole dB, "+9 dB"
+    // (`ParamSpec::reads_in_db`; shapers.md, Parameters).
+    if spec.options.db_span.is_some() {
+        return spec.value_text(value);
+    }
     // A frequency has one format wherever it shows, a knob's or a face's
     // (module-faces.md, rule 8; G8, G17).
     if spec.unit == "Hz" && spec.options.choices.is_empty() {
@@ -157,6 +162,18 @@ pub fn format_exact(spec: &ParamSpec, value: f32) -> String {
     }
     if spec.options.percent || matches!(spec.options.mapping, ParamMapping::Decibels { .. }) {
         return spec.value_text(value);
+    }
+    // A value that reads in dB is typed in dB: the knob's text, to a tenth
+    // of a dB, "+9 dB" or "+10.8 dB", which `parse_value_text` reads back.
+    if let Some(span) = spec.options.db_span {
+        let db = (span * value * 10.0).round() / 10.0 + 0.0;
+        return if db > 0.0 {
+            format!("+{db} dB")
+        } else if db < 0.0 {
+            format!("−{} dB", -db)
+        } else {
+            "0 dB".to_string()
+        };
     }
     let digits = digits(spec, value);
     if spec.unit.is_empty() {

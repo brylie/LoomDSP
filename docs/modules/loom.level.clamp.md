@@ -47,7 +47,7 @@ It also makes a signal safe: a NaN becomes 0 before the limits apply. If Low is 
 
 ## Example patch
 
-Restricts an LFO swing between 0 and 0.8.
+Restricts an LFO swing between 0 and 0.8, then a Scale sets its depth on the filter's cutoff: a factor of 0.3 gives up to about 2.4 octaves (0.1 per octave).
 
 ```ron
 Patch(
@@ -59,10 +59,12 @@ Patch(
         PatchModule(id: 3, kind: "loom.osc.saw@1"),
         PatchModule(id: 4, kind: "loom.filter.svf@1"),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),
+        PatchModule(id: 6, kind: "loom.level.scale@1", params: {"factor": 0.3}),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "in")),
-        PatchCable(from: (2, "out"), to: (4, "cutoff")),
+        PatchCable(from: (2, "out"), to: (6, "in")),
+        PatchCable(from: (6, "out"), to: (4, "cutoff")),
         PatchCable(from: (3, "out"), to: (4, "in")),
         PatchCable(from: (4, "lowpass"), to: (5, "in")),
     ],

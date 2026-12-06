@@ -147,15 +147,18 @@ fn port_ruler(node: &Node, name: &str, params: &[&str]) -> Ruler {
 pub(crate) fn rulers(form: &LineForm, node: &Node) -> Vec<Ruler> {
     let params = &node.params;
     match *form {
-        LineForm::Walk { a, offset, .. } => vec![port_ruler(node, a, offset.as_slice())],
+        LineForm::Walk { a, .. } => vec![port_ruler(node, a, &[])],
         LineForm::Quotient { a, .. } => vec![port_ruler(node, a, &[])],
         LineForm::Limits { input, .. } => vec![port_ruler(node, input, &["low", "high"])],
         LineForm::Constant { output, .. } => {
             let value = node.descriptor.params.first().map(|p| p.name);
             vec![port_ruler(node, output, value.as_slice())]
         }
+        // Both rulers share one scale (G26), widened to the offset's
+        // chosen range; the factor stretches the line, so it does not widen
+        // them (module-faces.md, the axis).
         LineForm::Scale { input, .. } => {
-            let ruler = port_ruler(node, input, &[]);
+            let ruler = port_ruler(node, input, &["offset"]);
             vec![ruler, ruler]
         }
         LineForm::Remap { input, .. } => {
@@ -334,7 +337,9 @@ pub(crate) fn picture(
                     } else {
                         place(ruler, value).0
                     },
-                    label: if labelled {
+                    // Scale's two rulers share one scale (G26), so only the
+                    // output ruler, the lower one, labels its ticks.
+                    label: if labelled && !(index == 0 && matches!(form, LineForm::Scale { .. })) {
                         tick_label(ruler.unit, value)
                     } else {
                         String::new()
@@ -344,10 +349,9 @@ pub(crate) fn picture(
         })
         .collect();
     let first = rulers[0];
-    // The offset's own arrow, 0 to the offset, the handle at its head:
-    // on Add the walk's first leg, on Scale along the output ruler.
+    // The offset's own arrow, 0 to the offset, the handle at its head,
+    // along Scale's output ruler.
     let offset: Option<(u8, f32, &Ruler)> = match *form {
-        LineForm::Walk { offset: Some(name), .. } => d.param_index(name).map(|i| (0, params[i], &first)),
         LineForm::Scale { .. } => d.param_index("offset").map(|i| (1, params[i], &rulers[1])),
         _ => None,
     };
@@ -369,6 +373,7 @@ pub(crate) fn picture(
         zero: matches!(form, LineForm::Quotient { .. }).then(|| place(&first, 0.0).0),
         brackets: matches!(form, LineForm::Limits { .. }),
         dot_is_handle: matches!(form, LineForm::Constant { .. }),
+        shared: matches!(form, LineForm::Scale { .. }),
     };
     let handles = face
         .handles
@@ -383,7 +388,7 @@ pub(crate) fn picture(
             let shown = d.param_index(handle.along).is_some_and(|i| d.is_shown(i, params));
             HandlePlace {
                 shown,
-                ..number_line::handle_place(at, ruler, count)
+                ..number_line::handle_place(at, ruler, count, picture.shared)
             }
         })
         .collect();
@@ -419,17 +424,14 @@ pub(crate) fn marks(d: &ModuleDescriptor, form: &LineForm, node: &Node, now: &Li
     let mut marks = Vec::new();
     let out_role = role_of(d, form.output());
     match *form {
-        LineForm::Walk {
-            a, b, negate_b, offset, ..
-        } => {
-            let start = offset.and_then(|p| d.param_index(p)).map_or(0.0, |i| params[i]);
+        LineForm::Walk { a, b, negate_b, .. } => {
             if let (Some(va), Some(vb)) = (input(0), input(1)) {
-                let after_a = start + va;
+                let after_a = va;
                 let after_b = if negate_b { after_a - vb } else { after_a + vb };
                 let from = |value: f32| place(&first, value).0;
                 marks.push(mark(
                     0,
-                    MarkKind::Arrow { from: from(start) },
+                    MarkKind::Arrow { from: from(0.0) },
                     after_a,
                     role_of(d, a),
                     false,
@@ -604,22 +606,10 @@ pub(crate) fn live_words(d: &ModuleDescriptor, form: &LineForm, node: &Node, now
     let v = |value: f32| said(value, 2);
     let mut words = Vec::new();
     match *form {
-        LineForm::Walk { negate_b, offset, .. } => {
+        LineForm::Walk { negate_b, .. } => {
             if let (Some(a), Some(b), Some(out)) = (input(0), input(1), now.output) {
                 let joined = if negate_b { "minus" } else { "plus" };
-                let offset = offset
-                    .and_then(|p| d.param_index(p))
-                    .map(|i| format!(" plus offset {}", v(node.params[i])))
-                    .unwrap_or_default();
-                words.push(format!("A {} {joined} B {}{offset} equals {}.", v(a), v(b), v(out)));
-            } else if let Some((spec, value)) = offset
-                .and_then(|p| d.param_index(p))
-                .and_then(|i| Some((node.spec(i)?, node.params[i])))
-            {
-                // The equation says the offset, so a setting of its own
-                // would say it twice. With no equation it is said alone
-                // (module-faces.md, rule 2).
-                words.push(format!("{} {}.", spec.label, said_param(&spec, value)));
+                words.push(format!("A {} {joined} B {} equals {}.", v(a), v(b), v(out)));
             }
         }
         LineForm::Quotient { .. } => {

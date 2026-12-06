@@ -3,8 +3,8 @@
 //! When a schedule swap changes what feeds an input, the input holds the
 //! last value it read and moves in a straight line to the new signal over
 //! 5 ms. Gate, trigger, and phase inputs switch on the swap frame. Nothing
-//! fades before the engine has played its first block. An Add with offset
-//! 0 is an exact pass-through, so its output shows what its input reads.
+//! fades before the engine has played its first block. A Scale at factor 1
+//! and offset 0 is an exact pass-through, so its output shows what its input reads.
 //! Spec: `docs/design/live-patching.md`, rule 9.
 
 use crate::common;
@@ -89,13 +89,13 @@ fn constant(parts: &mut EngineParts, value: f32) -> ModuleId {
     module
 }
 
-/// An Add whose output goes to the audio output: a window on its `a` input.
+/// A Scale whose output goes to the audio output: a window on its `in` input.
 fn window(parts: &mut EngineParts) -> ModuleId {
     let c = &mut parts.controller;
-    let add = c.add_module("loom.math.add").unwrap();
+    let scale = c.add_module("loom.level.scale").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(add, "out", out, "in").unwrap();
-    add
+    c.connect_named(scale, "out", out, "in").unwrap();
+    scale
 }
 
 /// The largest change from one sample to the next.
@@ -118,9 +118,9 @@ fn pulling_a_sine_from_a_filter_ramps_its_input_to_zero() {
         let source = sine(&mut parts);
         let seen = window(&mut parts);
         let c = &mut parts.controller;
-        c.connect_named(source, "out", seen, "a").unwrap();
+        c.connect_named(source, "out", seen, "in").unwrap();
         c.commit().unwrap();
-        let input = c.input_ref(seen, "a").unwrap();
+        let input = c.input_ref(seen, "in").unwrap();
         let out = render_changing(&mut parts, frames, at, block, |parts| {
             parts.controller.disconnect(input).unwrap();
         });
@@ -180,10 +180,10 @@ fn plugging_and_moving_a_cable_fade_from_the_held_value() {
         let low = constant(&mut parts, 0.25);
         let high = constant(&mut parts, 0.75);
         let c = &mut parts.controller;
-        c.connect_named(low, "out", seen, "a").unwrap();
+        c.connect_named(low, "out", seen, "in").unwrap();
         c.commit().unwrap();
         let out = render_changing(&mut parts, frames, at, block, |parts| {
-            parts.controller.connect_named(high, "out", seen, "a").unwrap();
+            parts.controller.connect_named(high, "out", seen, "in").unwrap();
         });
         for k in 0..frames - at {
             assert_eq!(out[at + k], faded(0.25, 0.75, k), "moved, frame {k}, block {block}");
@@ -194,7 +194,7 @@ fn plugging_and_moving_a_cable_fade_from_the_held_value() {
         let high = constant(&mut parts, 0.75);
         parts.controller.commit().unwrap();
         let out = render_changing(&mut parts, frames, at, block, |parts| {
-            parts.controller.connect_named(high, "out", seen, "a").unwrap();
+            parts.controller.connect_named(high, "out", seen, "in").unwrap();
         });
         for k in 0..frames - at {
             assert_eq!(out[at + k], faded(0.0, 0.75, k), "plugged, frame {k}, block {block}");
@@ -266,7 +266,7 @@ fn assignments_ramp_their_contribution_in_and_out() {
     let frames = 2_000;
     let at = 1_000;
     let depth = 0.25;
-    let offset_index = loom_modules::math::ADD.param_index("offset").unwrap();
+    let offset_index = loom_modules::level::SCALE.param_index("offset").unwrap();
     let spec = {
         let mut parts = engine();
         let seen = window(&mut parts);
@@ -378,7 +378,7 @@ fn nothing_fades_on_load_or_without_a_cable_change() {
     let mut parts = engine();
     let source = sine(&mut parts);
     let seen = window(&mut parts);
-    parts.controller.connect_named(source, "out", seen, "a").unwrap();
+    parts.controller.connect_named(source, "out", seen, "in").unwrap();
     assert_eq!(parts.controller.commit().unwrap().cable_fades, 0, "first schedule");
     let output = parts.controller.output_ref(source, "out").unwrap();
     parts
@@ -400,7 +400,7 @@ fn nothing_fades_on_load_or_without_a_cable_change() {
         if edit {
             parts.controller.commit().unwrap();
         }
-        parts.controller.connect_named(source, "out", seen, "a").unwrap();
+        parts.controller.connect_named(source, "out", seen, "in").unwrap();
         parts.controller.commit().unwrap();
         render(&mut parts, 1_000, 64, &[]).0
     };
@@ -419,18 +419,18 @@ fn a_swap_during_a_fade_continues_it() {
             let mut parts = engine();
             let seen = window(&mut parts);
             let high = constant(&mut parts, 0.75);
-            parts.controller.connect_named(high, "out", seen, "a").unwrap();
+            parts.controller.connect_named(high, "out", seen, "in").unwrap();
             parts.controller.commit().unwrap();
             (parts, seen)
         };
         let (mut parts, seen) = build();
-        let input = parts.controller.input_ref(seen, "a").unwrap();
+        let input = parts.controller.input_ref(seen, "in").unwrap();
         let once = render_changing(&mut parts, frames, at, block, |parts| {
             parts.controller.disconnect(input).unwrap();
         });
 
         let (mut parts, seen) = build();
-        let input = parts.controller.input_ref(seen, "a").unwrap();
+        let input = parts.controller.input_ref(seen, "in").unwrap();
         let mut left = vec![0.0; frames];
         let mut right = vec![0.0; frames];
         let mut position = 0;
@@ -459,13 +459,13 @@ fn a_swap_during_a_fade_continues_it() {
         // A second change 100 frames in starts from the faded value.
         let (mut parts, seen) = build();
         let low = constant(&mut parts, 0.25);
-        let input = parts.controller.input_ref(seen, "a").unwrap();
+        let input = parts.controller.input_ref(seen, "in").unwrap();
         let first = render_changing(&mut parts, at + 100, at, block, |parts| {
             parts.controller.disconnect(input).unwrap();
         });
         let mut rest = vec![0.0; 1_000];
         let mut right = vec![0.0; 1_000];
-        parts.controller.connect_named(low, "out", seen, "a").unwrap();
+        parts.controller.connect_named(low, "out", seen, "in").unwrap();
         parts.controller.commit().unwrap();
         let mut position = 0;
         while position < rest.len() {
@@ -518,12 +518,12 @@ fn two_swaps_before_one_block_stay_finite() {
     let seen = window(&mut parts);
     let high = constant(&mut parts, 0.75);
     let low = constant(&mut parts, 0.25);
-    parts.controller.connect_named(high, "out", seen, "a").unwrap();
+    parts.controller.connect_named(high, "out", seen, "in").unwrap();
     parts.controller.commit().unwrap();
     let (before, _) = render(&mut parts, 512, 512, &[]);
-    parts.controller.connect_named(low, "out", seen, "a").unwrap();
+    parts.controller.connect_named(low, "out", seen, "in").unwrap();
     parts.controller.commit().unwrap();
-    let input = parts.controller.input_ref(seen, "a").unwrap();
+    let input = parts.controller.input_ref(seen, "in").unwrap();
     parts.controller.disconnect(input).unwrap();
     parts.controller.commit().unwrap();
     let (after, _) = render(&mut parts, 512, 512, &[]);
@@ -539,9 +539,9 @@ fn a_faded_edit_is_deterministic() {
         let mut parts = engine();
         let source = sine(&mut parts);
         let seen = window(&mut parts);
-        parts.controller.connect_named(source, "out", seen, "a").unwrap();
+        parts.controller.connect_named(source, "out", seen, "in").unwrap();
         parts.controller.commit().unwrap();
-        let input = parts.controller.input_ref(seen, "a").unwrap();
+        let input = parts.controller.input_ref(seen, "in").unwrap();
         render_changing(&mut parts, 2_000, 777, 64, |parts| {
             parts.controller.disconnect(input).unwrap();
         })
@@ -560,7 +560,7 @@ fn mixers_fade_by_what_they_carry() {
     let gate = c.add_module("loom.logic.logic").unwrap();
     let sum = c.add_module("loom.struct.sum").unwrap();
     let inner = c.add_module("loom.struct.sum").unwrap();
-    let seen = c.add_module("loom.math.add").unwrap();
+    let seen = c.add_module("loom.level.scale").unwrap();
     let logic = c.add_module("loom.logic.logic").unwrap();
     let select = c.add_module("loom.struct.select").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
@@ -574,7 +574,7 @@ fn mixers_fade_by_what_they_carry() {
     c.commit().unwrap();
     render(&mut parts, 64, 64, &[]);
     let c = &mut parts.controller;
-    c.connect_named(sum, "out", seen, "a").unwrap();
+    c.connect_named(sum, "out", seen, "in").unwrap();
     assert_eq!(
         c.commit().unwrap().cable_fades,
         0,
@@ -818,14 +818,14 @@ fn a_gate_into_a_modulation_input_fades() {
         c.add_probe(probe, loom_core::ProbeKind::Meter).unwrap();
         c.commit().unwrap();
         let out = render_changing(&mut parts, frames, at, block, |parts| {
-            parts.controller.connect_named(gate, "out", seen, "a").unwrap();
+            parts.controller.connect_named(gate, "out", seen, "in").unwrap();
         });
         assert_eq!(parts.controller.last_report().cable_fades, 1, "block {block}");
         for k in 0..frames - at {
             assert_eq!(out[at + k], faded(0.0, 1.0, k), "plugged, frame {k}, block {block}");
         }
         let low = constant(&mut parts, 0.25);
-        parts.controller.connect_named(low, "out", seen, "a").unwrap();
+        parts.controller.connect_named(low, "out", seen, "in").unwrap();
         assert_eq!(parts.controller.commit().unwrap().cable_fades, 1, "moved from a gate");
     }
 }
@@ -898,7 +898,7 @@ fn engine_with_sine() -> EngineParts {
     let mut parts = engine();
     let source = sine(&mut parts);
     let seen = window(&mut parts);
-    parts.controller.connect_named(source, "out", seen, "a").unwrap();
+    parts.controller.connect_named(source, "out", seen, "in").unwrap();
     parts.controller.commit().unwrap();
     parts
 }
@@ -1017,8 +1017,8 @@ mod mixers {
     fn played_through(parts: &mut EngineParts, value: f32) -> (ModuleId, loom_core::InputRef) {
         let source = constant(parts, value);
         let seen = window(parts);
-        parts.controller.connect_named(source, "out", seen, "a").unwrap();
-        let input = parts.controller.input_ref(seen, "a").unwrap();
+        parts.controller.connect_named(source, "out", seen, "in").unwrap();
+        let input = parts.controller.input_ref(seen, "in").unwrap();
         (source, input)
     }
 
@@ -1033,8 +1033,8 @@ mod mixers {
             let mut parts = engine();
             let first = sine(&mut parts);
             let seen = window(&mut parts);
-            parts.controller.connect_named(first, "out", seen, "a").unwrap();
-            let input = parts.controller.input_ref(seen, "a").unwrap();
+            parts.controller.connect_named(first, "out", seen, "in").unwrap();
+            let input = parts.controller.input_ref(seen, "in").unwrap();
             let second = constant(&mut parts, 0.5);
             parts.controller.commit().unwrap();
             let out = render_changing(&mut parts, 1_000, 500, block, |parts| {
@@ -1163,8 +1163,8 @@ fn an_assignment_moved_to_another_target_ramps_out_and_in() {
     let mut parts = engine();
     let source = constant(&mut parts, 1.0);
     let c = &mut parts.controller;
-    let first = c.add_module("loom.math.add").unwrap();
-    let second = c.add_module("loom.math.add").unwrap();
+    let first = c.add_module("loom.level.scale").unwrap();
+    let second = c.add_module("loom.level.scale").unwrap();
     let join = c.add_module("loom.mix.join").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.connect_named(first, "out", join, "left").unwrap();
@@ -1172,7 +1172,7 @@ fn an_assignment_moved_to_another_target_ramps_out_and_in() {
     c.connect_named(join, "out", out, "in").unwrap();
     let id = c.add_assignment_named(source, "out", first, "offset", 0.25).unwrap();
     c.commit().unwrap();
-    let param = loom_modules::math::ADD.param_index("offset").unwrap();
+    let param = loom_modules::level::SCALE.param_index("offset").unwrap();
     let spec = parts.controller.graph().node(first).unwrap().spec(param).unwrap();
     let offset = |contribution: f32| spec.denormalize(spec.normalize(0.0) + contribution);
     let from = parts.controller.output_ref(source, "out").unwrap();
@@ -1265,7 +1265,7 @@ fn a_panic_ends_every_fade() {
     parts.controller.panic();
     // The panic fades the output out over 10 ms, then resets.
     render(&mut parts, 400, 16, &[]);
-    parts.controller.connect_named(source, "out", seen, "a").unwrap();
+    parts.controller.connect_named(source, "out", seen, "in").unwrap();
     parts.controller.commit().unwrap();
     // 160 frames on: past the panic's reset, before the 240-frame fade
     // would have ended by itself.
@@ -1290,13 +1290,13 @@ fn a_cable_edit_past_many_shared_mixers_compiles_quickly() {
             c.connect_named(pair[1], "out", pair[0], &format!("in{k}")).unwrap();
         }
     }
-    let seen = c.add_module("loom.math.add").unwrap();
+    let seen = c.add_module("loom.level.scale").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.connect_named(seen, "out", out, "in").unwrap();
     c.commit().unwrap();
     render(&mut parts, 64, 64, &[]);
     let started = std::time::Instant::now();
-    parts.controller.connect_named(sums[0], "out", seen, "a").unwrap();
+    parts.controller.connect_named(sums[0], "out", seen, "in").unwrap();
     parts.controller.commit().unwrap();
     assert!(
         started.elapsed() < std::time::Duration::from_secs(2),
@@ -1320,7 +1320,7 @@ fn an_assignment_onto_a_new_module_applies_at_once() {
         .unwrap();
     assert_eq!(parts.controller.commit().unwrap().cable_fades, 0);
     let (out, _) = render(&mut parts, 512, 64, &[]);
-    let param = loom_modules::math::ADD.param_index("offset").unwrap();
+    let param = loom_modules::level::SCALE.param_index("offset").unwrap();
     let spec = parts.controller.graph().node(seen).unwrap().spec(param).unwrap();
     let modulated = spec.denormalize(spec.normalize(0.0) + 0.25);
     // Past the output's own fade-in, which a new output still has.
@@ -1356,7 +1356,7 @@ fn an_assignment_from_a_gate_ramps() {
 // Assignment changes (#762): the old setting blends into the new one over
 // 5 ms while the source plays (rule 9, Turned off or on). The source is a
 // sine of about 200 Hz, played on the right side, so each test knows the
-// sample `x_k` the engine read on every frame. The left side plays an Add
+// sample `x_k` the engine read on every frame. The left side plays a Scale
 // whose offset the sine modulates, so it shows the contribution.
 
 /// One setting of an assignment, as the test works it out from the rule.
@@ -1419,12 +1419,12 @@ impl Blends {
 }
 
 /// A sine of about 200 Hz on the right side, assigned at `depth` to the
-/// offset of an Add on the left side. Returns the assignment.
+/// offset of a Scale on the left side. Returns the assignment.
 fn blend_patch(parts: &mut EngineParts, depth: f32) -> loom_core::AssignmentId {
     blend_patch_on(parts, depth, 0.0)
 }
 
-/// [`blend_patch`] with the Add's offset at `base`. An offset of 0 comes
+/// [`blend_patch`] with the Scale's offset at `base`. An offset of 0 comes
 /// back exactly through the parameter's 0 to 1 position; most others do
 /// not, so a fill that adds even 0 changes the base bits.
 fn blend_patch_on(parts: &mut EngineParts, depth: f32, base: f32) -> loom_core::AssignmentId {
@@ -1434,7 +1434,7 @@ fn blend_patch_on(parts: &mut EngineParts, depth: f32, base: f32) -> loom_core::
     c.set_param_named(phase, "tune", -4.65).unwrap();
     let sine = c.add_module("loom.osc.sine").unwrap();
     c.connect_named(phase, "phase", sine, "phase").unwrap();
-    let seen = c.add_module("loom.math.add").unwrap();
+    let seen = c.add_module("loom.level.scale").unwrap();
     c.set_param_named(seen, "offset", base).unwrap();
     let join = c.add_module("loom.mix.join").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
@@ -1446,10 +1446,10 @@ fn blend_patch_on(parts: &mut EngineParts, depth: f32, base: f32) -> loom_core::
     id
 }
 
-/// The Add offset a contribution gives, through the parameter's 0 to 1
+/// The Scale offset a contribution gives, through the parameter's 0 to 1
 /// position, as fills add it.
 fn offset_of(contribution: f64) -> f32 {
-    let param = loom_modules::math::ADD.param_index("offset").unwrap();
+    let param = loom_modules::level::SCALE.param_index("offset").unwrap();
     let mut parts = engine();
     let seen = window(&mut parts);
     let spec = parts.controller.graph().node(seen).unwrap().spec(param).unwrap();
@@ -1673,7 +1673,7 @@ fn changes_that_change_nothing_heard_are_bit_identical() {
 /// bit-identical to no command (rule 9, How rule 9 handles assignment
 /// changes: maps are compared, not settings). The sine is bipolar, so
 /// forcing it bipolar changes nothing. An assignment that is off, given
-/// depth 0 and then turned on at depth 0, adds nothing all along. Its Add
+/// depth 0 and then turned on at depth 0, adds nothing all along. Its Scale
 /// sits at an offset of 0.1, which the parameter's position does not give
 /// back exactly, so a blend of nothing into nothing would still show.
 #[test]

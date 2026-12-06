@@ -771,7 +771,7 @@ fn drawing_changes_preserve_the_structure_and_a_cable_rebuilds_it() {
     let initial = app.session.patch_map.generation;
     let scope = tile_named(app, "Scope");
     let saw = tile_named(app, "Saw");
-    let multiply = tile_named(app, "Multiply");
+    let scale = tile_named(app, "Scale");
     ui.tap(Key::Character('o'), NONE);
     ui.send(Message::OutlineRow(row(scope)));
     let mut camera = ui.canvas().camera;
@@ -792,7 +792,7 @@ fn drawing_changes_preserve_the_structure_and_a_cable_rebuilds_it() {
     ui.app_mut()
         .session
         .controller
-        .connect_named(loom_core::ModuleId(saw), "out", loom_core::ModuleId(multiply), "b")
+        .connect_named(loom_core::ModuleId(saw), "out", loom_core::ModuleId(scale), "in")
         .unwrap();
     ui.app_mut().commit();
     assert_ne!(ui.app().session.patch_map.generation, initial);
@@ -803,7 +803,7 @@ fn feedback_fixture(with_delay: bool) -> (App, loom_core::ModuleId, loom_core::M
     let mut app = crate::tests::app();
     let c = &mut app.session.controller;
     let out = c.add_module("loom.io.audio-out").unwrap();
-    let a = c.add_module("loom.math.mul").unwrap();
+    let a = c.add_module("loom.level.scale").unwrap();
     let b = c
         .add_module(if with_delay {
             "loom.time.delay1"
@@ -815,9 +815,9 @@ fn feedback_fixture(with_delay: bool) -> (App, loom_core::ModuleId, loom_core::M
     c.connect_named(a, "out", b, if with_delay { "in" } else { "a" })
         .unwrap();
     if with_delay {
-        c.connect_named(b, "out", a, "a").unwrap();
+        c.connect_named(b, "out", a, "in").unwrap();
     } else {
-        c.add_assignment_named(b, "out", a, "gain", 0.25).unwrap();
+        c.add_assignment_named(b, "out", a, "factor", 0.25).unwrap();
     }
     app.commit();
     (app, a, b)
@@ -841,7 +841,7 @@ fn loop_rows_describe_user_delays_and_assignment_delays() {
         } else {
             assert_eq!(report.inserted_assignment_delays.len(), 1);
             format!(
-                "Delay inserted on {}'s modulation of {} Gain",
+                "Delay inserted on {}'s modulation of {} Factor",
                 structure.name(b.0),
                 structure.name(a.0)
             )

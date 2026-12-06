@@ -738,15 +738,18 @@ fn render_thru(block: usize, remove_at: Option<usize>) -> Vec<f32> {
     )
 }
 
-/// An empty Filter slot passes the sine through, bit for bit (ADR-0043).
+/// An empty Filter or Shaper slot passes the sine through, bit for bit
+/// (ADR-0043, #767).
 #[test]
-fn an_empty_filter_slot_passes_its_input_through() {
-    let (mut thru, _) = load(SINE_EMPTY);
+fn an_empty_filter_or_shaper_slot_passes_its_input_through() {
     let (mut plain, _) = load(SINE_PLAIN);
-    let a = render_edit_at(&mut thru, FRAMES, 512, SWAP_AT, |_| {}, |_, _| {});
     let b = render_edit_at(&mut plain, FRAMES, 512, SWAP_AT, |_| {}, |_, _| {});
-    assert!(a.iter().any(|v| v.abs() > 0.5), "the sine plays");
-    assert_eq!(a, b);
+    for role in ["loom.role.filter@1", "loom.role.shaper@1"] {
+        let (mut thru, _) = load(&SINE_EMPTY.replace("loom.role.filter@1", role));
+        let a = render_edit_at(&mut thru, FRAMES, 512, SWAP_AT, |_| {}, |_, _| {});
+        assert!(a.iter().any(|v| v.abs() > 0.5), "{role}: the sine plays");
+        assert_eq!(a, b, "{role}");
+    }
 }
 
 /// A swap into an empty Filter slot fades the SVF in from the thru signal,

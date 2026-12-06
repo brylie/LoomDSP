@@ -15,6 +15,7 @@ use std::sync::Arc;
 mod cached;
 pub mod clock;
 pub mod display;
+pub mod distort;
 pub mod dynamics;
 pub mod env;
 pub mod eq;
@@ -70,6 +71,7 @@ pub static ALL: &[&ModuleDescriptor] = &[
     &dynamics::DYNAMICS,
     &fx::delay::DELAY,
     &fx::reverb::REVERB,
+    &distort::shaper::SHAPER,
     &env::ENVELOPE,
     &math::ADD,
     &math::MUL,
