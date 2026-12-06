@@ -340,7 +340,9 @@ fn dynamics_draws_its_live_curve_in_every_mode() {
 fn a_modulated_mode_draws_the_shape_of_the_played_mode() {
     let mut p = Preview::of("loom.env.envelope");
     let base = p.node().params[p.param("mode")];
-    p.modulate("mode", if base > 0.5 { -1.0 } else { 1.0 });
+    // Depth is a share of the whole range, ADSR to AR, so a half reaches
+    // the next mode.
+    p.modulate("mode", if base > 0.5 { -0.5 } else { 0.5 });
     p.play();
     let played = p.played("mode");
     assert_ne!(played, base, "the other mode");

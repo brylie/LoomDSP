@@ -425,3 +425,47 @@ fn voice_spread_follows_a_modulated_mode_and_seed() {
         assert_eq!(out[frame] - input, expected, "frame {frame}");
     }
 }
+
+/// An Envelope with its gate held high from a source of 1, short stages, a
+/// sustain of 0.2, and `param` moved by an assignment of `depth` from a
+/// source of 1.
+fn modulated_envelope(param: &str, depth: f32, mode: f32) -> EngineParts {
+    let mut parts = engine();
+    let gate = source(&mut parts.controller, 1.0);
+    let amount = source(&mut parts.controller, 1.0);
+    let envelope = parts.controller.add_module("loom.env.envelope").unwrap();
+    for (name, value) in [("attack", 0.001), ("decay", 0.001), ("sustain", 0.2), ("mode", mode)] {
+        parts.controller.set_param_named(envelope, name, value).unwrap();
+    }
+    parts.controller.connect_named(gate, "out", envelope, "gate").unwrap();
+    parts
+        .controller
+        .add_assignment_named(amount, "out", envelope, param, depth)
+        .unwrap();
+    listen(&mut parts.controller, envelope, "out");
+    parts.controller.commit().unwrap();
+    parts
+}
+
+/// From ADSR, which settles at its sustain of 0.2: a depth of 1 of the range
+/// 0 to 2 reaches AR, which holds 1, and a depth of 0.5 reaches AD, which
+/// has fallen to 0.
+#[test]
+fn envelope_follows_a_modulated_mode() {
+    let mut adsr = modulated_envelope("mode", 0.0, 0.0);
+    assert!((render(&mut adsr, 960)[959] - 0.2).abs() < 1e-6);
+    let mut ar = modulated_envelope("mode", 1.0, 0.0);
+    assert_eq!(render(&mut ar, 960)[959], 1.0);
+    let mut ad = modulated_envelope("mode", 0.5, 0.0);
+    assert_eq!(render(&mut ad, 960)[959], 0.0);
+}
+
+/// AD with its gate held: the loop modulated on keeps it cycling, so it
+/// reaches 1 again and again.
+#[test]
+fn envelope_follows_a_modulated_loop() {
+    let mut parts = modulated_envelope("loop", 1.0, 1.0);
+    let out = render(&mut parts, 960);
+    let peaks = out.windows(2).filter(|w| w[0] < 1.0 && w[1] == 1.0).count();
+    assert!(peaks >= 5, "{peaks} peaks");
+}

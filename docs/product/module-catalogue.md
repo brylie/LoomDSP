@@ -150,7 +150,7 @@ Modulation assignments already scale and offset any parameter (ADR-0014), so the
 
 | ID | Type | What it does | Traits | Phase | Req. | Status |
 |---|---|---|---|---|---|---|
-| MT-ENV-01 | Envelope | Shapes a level from a gate or trigger: AD, AR, AHD, ADSR, and ADSR with delay and hold, with curve control and an optional loop. The character trait gives plucked and slow, lagging responses. | Timebase, Character | M1 to M3 | FR-LIB-04 | Built in part (`loom.env.envelope`: ADSR and AD modes with curve, [M1 modules](../design/p1-modules.md#envelope-ad-mode-mt-env-01); AR, AHD, ADSR with delay and hold, loop, and the character trait to come) |
+| MT-ENV-01 | Envelope | Shapes a level from a gate or trigger: AD, AR, AHD, ADSR, and ADSR with delay and hold, with curve control and an optional loop. The character trait gives plucked and slow, lagging responses. | Timebase, Character | M1 to M3 | FR-LIB-04 | Built in part (`loom.env.envelope`: ADSR, AD, and AR modes with delay, hold, loop, and curve, [Envelope](../design/envelope.md); the character trait to come) |
 | MT-ENV-02 | Segment envelope | An envelope drawn as any number of points, with a hold point or a loop between two points. Uses the shared curve data. | Timebase, Retrigger | M3 | FR-LIB-12 | Planned |
 | MT-ENV-03 | Function generator | A rise and a fall that can be triggered once, looped, or used to slew an input. | Timebase | M3 | New | Planned |
 | MT-ENV-04 | Envelope follower | Outputs the loudness of an audio signal as a control signal. | Sidechain | M3 | FR-LIB-12 | Planned |

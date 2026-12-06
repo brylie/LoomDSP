@@ -888,6 +888,8 @@ fn a_slots_display_says_why_it_cannot_be_exposed() {
         .replace("Exposed(name: \"Level\", module: 2, display: \"level\"),", "")
         .replace("Exposed(name: \"Attack\", module: 2, param: \"attack\"),", "");
     let (mut ui, envelope) = inside(&text, 2);
+    // Tall enough that the slot's Displays rows show without scrolling.
+    ui.resize(crate::ui_test::WINDOW.width, 1200.0);
     ui.send(Message::MakeSlot {
         module: envelope,
         role: "loom.role.envelope".to_string(),
@@ -949,7 +951,8 @@ fn a_slots_display_dragged_says_why() {
         .replace("Exposed(name: \"Level\", module: 2, display: \"level\"),", "")
         .replace("Exposed(name: \"Attack\", module: 2, param: \"attack\"),", "");
     let (mut ui, envelope) = inside(&text, 2);
-    ui.resize(1800.0, 900.0);
+    // Tall enough that the slot's Displays rows show without scrolling.
+    ui.resize(1800.0, 1200.0);
     crate::pane::tests::toggle(&mut ui);
     ui.send(Message::MakeSlot {
         module: envelope,

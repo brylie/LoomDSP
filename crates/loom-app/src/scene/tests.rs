@@ -788,8 +788,7 @@ fn the_caption_of_a_box_stands_over_it() {
 /// The rows that are not centred, each with its reason: they keep the columns
 /// of the row over them, or centring would make two captions touch. Module
 /// and row.
-const ROWS_OFF_CENTRE: [(&str, u8); 5] = [
-    ("loom.env.envelope", 5), // Mode: centred, its caption would touch Shape.
+const ROWS_OFF_CENTRE: [(&str, u8); 4] = [
     ("loom.io.audio-in", 2),  // Gain under the list, Mute under the light.
     ("loom.midi.note", 2),    // Voices under Mode, beside the light.
     ("loom.voice.assign", 2), // Voices under Mode, beside the light.
@@ -1274,30 +1273,60 @@ fn the_eq_curve_uses_the_engines_sample_rate() {
     assert!((difference - 7.1).abs() < 0.5, "{difference} dB apart at 20 kHz");
 }
 
-/// Envelope in AD mode hides Sustain and Release: the tile keeps its
-/// size, and Attack, Decay, and Curve close up, centred in their row
-/// (ADR-0030). In ADSR mode all five show where they were declared.
+/// Envelope in AD mode hides Sustain and Release, and in AR Hold, Decay,
+/// Sustain, and Loop: the tile keeps its size, and the knobs left close
+/// up, centred in their row (ADR-0030). In ADSR mode all of them show
+/// where they were declared.
 #[test]
 fn a_mode_hides_the_controls_it_does_not_use() {
     let d = &loom_modules::env::ENVELOPE;
     let mut values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
     let adsr = panel_for(d, &values);
     assert!(adsr.widgets.iter().all(|w| !w.hidden));
+    // The row the knobs are declared on.
+    let row = adsr.widgets.iter().find(|w| w.label == "Attack").unwrap().y;
+    let knob_row = |panel: &PanelView| -> (Vec<String>, Vec<u8>) {
+        let shown: Vec<_> = panel.widgets.iter().filter(|w| w.y == row && !w.hidden).collect();
+        (
+            shown.iter().map(|w| w.label.clone()).collect(),
+            shown.iter().map(|w| w.x).collect(),
+        )
+    };
+    let hidden = |panel: &PanelView| -> Vec<String> {
+        panel
+            .widgets
+            .iter()
+            .filter(|w| w.hidden)
+            .map(|w| w.label.clone())
+            .collect()
+    };
+
     values[d.param_index("mode").unwrap()] = 1.0;
     let ad = panel_for(d, &values);
     assert_eq!((ad.width, ad.height), (adsr.width, adsr.height), "same size");
-    let shown: Vec<_> = ad.widgets.iter().filter(|w| w.y == 7 && !w.hidden).collect();
-    let labels: Vec<_> = shown.iter().map(|w| w.label.as_str()).collect();
-    assert_eq!(labels, ["Attack", "Decay", "Curve"]);
-    // Nine units of knobs, centred in the row's fifteen.
-    assert_eq!(shown.iter().map(|w| w.x).collect::<Vec<_>>(), [3, 6, 9]);
-    let hidden: Vec<_> = ad
-        .widgets
-        .iter()
-        .filter(|w| w.hidden)
-        .map(|w| w.label.as_str())
-        .collect();
-    assert_eq!(hidden, ["Sustain", "Release"]);
+    // Fifteen units of knobs, centred in the row's twenty-one.
+    assert_eq!(
+        knob_row(&ad),
+        (
+            ["Delay", "Attack", "Hold", "Decay", "Curve"].map(String::from).to_vec(),
+            vec![3, 6, 9, 12, 15]
+        )
+    );
+    assert_eq!(hidden(&ad), ["Sustain", "Release"]);
+
+    values[d.param_index("mode").unwrap()] = 2.0;
+    let ar = panel_for(d, &values);
+    assert_eq!((ar.width, ar.height), (adsr.width, adsr.height), "same size");
+    assert_eq!(
+        knob_row(&ar).0,
+        ["Delay", "Attack", "Release", "Curve"].map(String::from).to_vec()
+    );
+    assert_eq!(hidden(&ar), ["Loop", "Hold", "Decay", "Sustain"]);
+    // With Loop hidden, Mode is centred alone in its row: six units in the
+    // twenty-one. Its caption stays clear of Shape's, which the text test
+    // checks.
+    let mode = ar.widgets.iter().find(|w| w.label == "Mode").unwrap();
+    assert_eq!(mode.x, 7);
 }
 
 /// Rows that only hidden widgets used are removed, so the panel gets
