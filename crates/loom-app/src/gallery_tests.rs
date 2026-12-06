@@ -659,10 +659,10 @@ fn step_grid(g: &mut Gallery, zoom: f32) -> Recording {
     record(g)
 }
 
-/// [`step_grid`] at `zoom`, with its first lane playing step 4, as the
+/// [`step_grid`] at `zoom`, with its first lane playing `step`, as the
 /// light thread reads its display, counted from 1 (panel-widgets.md, Step
-/// grid, Playing step).
-fn playing_step(g: &mut Gallery, zoom: f32) -> Recording {
+/// grid, Playing step). Step 4 is an off gate, step 1 an on gate, filled.
+fn playing_step(g: &mut Gallery, step: f32, zoom: f32) -> Recording {
     let id = sequence_grid(g, zoom);
     let widgets = loom_modules::test_modules::SEQUENCE.panel.widgets;
     let grid = widgets
@@ -670,7 +670,7 @@ fn playing_step(g: &mut Gallery, zoom: f32) -> Recording {
         .position(|w| w.data_slot() == Some("pattern"))
         .expect("the grid");
     let app = g.ui.app_mut();
-    app.session.lights.insert((id, grid, 0), 4.0);
+    app.session.lights.insert((id, grid, 0), step);
     app.refresh_values();
     let _ = g.ui.redraw();
     record(g)
@@ -1229,7 +1229,17 @@ fn views() -> Vec<View> {
             patch: None,
             test_modules: true,
             reduced: false,
-            build: |g| playing_step(g, 1.0),
+            build: |g| playing_step(g, 4.0, 1.0),
+        },
+        View {
+            name: "step-grid-playing-filled",
+            shows: &[
+                "the playing step on a filled cell, an on gate: the outline and its band of tile colour stand out on the fill",
+            ],
+            patch: None,
+            test_modules: true,
+            reduced: false,
+            build: |g| playing_step(g, 1.0, 1.0),
         },
         View {
             name: "step-grid-playing-reduced",
@@ -1237,7 +1247,7 @@ fn views() -> Vec<View> {
             patch: None,
             test_modules: true,
             reduced: false,
-            build: |g| playing_step(g, DARK.detail_zooms().reduced),
+            build: |g| playing_step(g, 4.0, DARK.detail_zooms().reduced),
         },
         View {
             name: "step-grid-ticks",
@@ -1251,7 +1261,8 @@ fn views() -> Vec<View> {
             name: "step-grid-chance",
             shows: &[
                 "the attribute picker on Chance",
-                "each cell's chance as a bar: an off gate's faint, with a tick; an on gate's in the value colour",
+                "each cell's chance as a bar: an on gate's filled in the value colour, an off gate's outlined when it is not the default, with a tick where another attribute hides",
+                "an off gate at its defaults is the plain empty cell",
                 "the chord lane keeps its chords",
             ],
             patch: None,
@@ -1261,11 +1272,19 @@ fn views() -> Vec<View> {
         },
         View {
             name: "step-grid-accent",
-            shows: &["the Accent view: an accented off gate filled faint, with a tick"],
+            shows: &["the Accent view: an accented off gate outlined, with a tick for the chance it hides"],
             patch: None,
             test_modules: true,
             reduced: false,
             build: |g| attribute_grid(g, loom_canvas::GridAttribute::Accent, 1.0),
+        },
+        View {
+            name: "step-grid-repeat",
+            shows: &["the Repeat view: an on gate's repeat of 3 as three filled segments side by side"],
+            patch: None,
+            test_modules: true,
+            reduced: false,
+            build: |g| attribute_grid(g, loom_canvas::GridAttribute::Repeat, 1.0),
         },
         View {
             name: "step-grid-pressed",

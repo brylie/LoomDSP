@@ -91,8 +91,8 @@ impl GridAttribute {
 
     /// What `cell`, of a lane of `form`, says in this view after its place:
     /// "chance 50%", "repeat 2 times" ("repeat 1 time" at 1), or "accent
-    /// on", and ", gate off" after it for an off gate, the cue the faint
-    /// fill and the tick give the eye. `None` in the Value view and for a
+    /// on", and ", gate off" after it for an off gate, the cue the outline
+    /// gives the eye. `None` in the Value view and for a
     /// chord, which say what they say there.
     pub fn words(self, form: LaneForm, cell: GridCell) -> Option<String> {
         let said = match (self, form) {

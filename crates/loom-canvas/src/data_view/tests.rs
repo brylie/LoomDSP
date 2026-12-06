@@ -185,25 +185,21 @@ fn each_form_draws_its_cell_by_shape() {
     assert!(same(&full[1..], &[Shape::new(inner, radius, value, value, width)]));
 }
 
-/// In an attribute view a cell draws its attribute: a chance or a repeat
-/// as a bar, an accent as a filled cell. An off gate's attribute is in the
-/// faint fill with the tick, so the gate shows by shape and not by colour
-/// alone; an on gate's is in the value colour with no tick. In the Value
-/// view an off gate shows the tick only when it holds an attribute.
+/// In an attribute view a step that plays draws its attribute filled, an
+/// off gate outlined when it is not the default, and the plain empty cell
+/// when it is. The tick marks an off gate that holds an attribute other
+/// than its default that the view does not show. A repeat draws that many
+/// segments side by side.
 #[test]
-fn an_off_gate_shows_its_attribute_faint_with_a_tick() {
+fn an_off_gate_draws_its_attribute_outlined_and_ticks_what_is_hidden() {
     let style = &DARK;
     let controls = &style.canvas.controls;
     let inner = Rect::new(Point::new(10.0, 20.0), Size::new(20.0, 20.0));
-    let (value, faint, edge, none) = (
-        style.roles.value,
-        controls.cell_faint,
-        style.surfaces.control_edge,
-        Color::TRANSPARENT,
-    );
+    let (value, edge, none) = (style.roles.value, style.surfaces.control_edge, Color::TRANSPARENT);
     let (radius, width) = (controls.cell_radius, controls.edge);
-    let frame = |fill, border| Shape::new(inner, radius, fill, border, width);
-    let full = |fill| Shape::new(inner, radius, fill, fill, width);
+    let frame = Shape::new(inner, radius, none, edge, width);
+    let filled = |rect| Shape::new(rect, radius, value, value, width);
+    let outlined = |rect| Shape::new(rect, radius, none, value, width);
     let side = controls.cell_tick_side + 2.0 * width;
     let band = Rect::new(Point::new(30.0 - width - side, 20.0 + width), Size::new(side, side));
     let tile = style.surfaces.tile;
@@ -222,45 +218,84 @@ fn an_off_gate_shows_its_attribute_faint_with_a_tick() {
         ..GridCell::OFF
     };
     let half = Rect::new(Point::new(10.0, 30.0), Size::new(20.0, 10.0));
+    let gap = controls.cell_segment_gap;
+    let segments = |parts: u8, mark: &dyn Fn(Rect) -> Shape| {
+        let wide = (20.0 - gap * f32::from(parts - 1)) / f32::from(parts);
+        (0..parts)
+            .map(|part| {
+                mark(Rect::new(
+                    Point::new(10.0 + f32::from(part) * (wide + gap), 20.0),
+                    Size::new(wide, 20.0),
+                ))
+            })
+            .collect::<Vec<_>>()
+    };
+    let with = |mut shapes: Vec<Shape>| {
+        shapes.insert(0, frame);
+        shapes
+    };
     let cases = [
-        // The Chance view: a default chance of 1 is a full bar.
-        (
-            GridAttribute::Chance,
-            GridCell::OFF,
-            with_tick(vec![frame(none, edge), full(faint)]),
-        ),
+        // An off gate at every default is the plain empty cell.
+        (GridAttribute::Chance, GridCell::OFF, vec![frame]),
+        (GridAttribute::Repeat, GridCell::OFF, vec![frame]),
+        (GridAttribute::Accent, GridCell::OFF, vec![frame]),
+        // A step that plays draws its attribute filled, with no tick.
         (
             GridAttribute::Chance,
             GridCell { on: true, ..marked },
-            vec![frame(none, edge), Shape::new(half, radius, value, value, width)],
+            vec![frame, filled(half)],
         ),
         (
             GridAttribute::Repeat,
-            marked,
-            with_tick(vec![frame(none, edge), full(faint)]),
+            GridCell {
+                on: true,
+                repeat: 2,
+                ..GridCell::OFF
+            },
+            with(segments(2, &filled)),
         ),
-        // A repeat of 1 draws nothing, and an off gate with attributes
-        // still shows its tick.
         (
             GridAttribute::Repeat,
-            GridCell { repeat: 1, ..marked },
-            with_tick(vec![frame(none, edge)]),
+            GridCell {
+                on: true,
+                ..GridCell::OFF
+            },
+            vec![frame, filled(inner)],
         ),
-        (GridAttribute::Accent, marked, with_tick(vec![frame(faint, faint)])),
-        (GridAttribute::Accent, GridCell::OFF, vec![frame(none, edge)]),
-        (GridAttribute::Value, marked, with_tick(vec![frame(none, edge)])),
-        (GridAttribute::Value, GridCell::OFF, vec![frame(none, edge)]),
+        // An off gate draws the attribute outlined, and ticks the others.
+        (GridAttribute::Chance, marked, with_tick(vec![frame, outlined(half)])),
+        (
+            GridAttribute::Chance,
+            GridCell {
+                chance: 0.5,
+                ..GridCell::OFF
+            },
+            vec![frame, outlined(half)],
+        ),
+        (
+            GridAttribute::Chance,
+            GridCell {
+                repeat: 4,
+                ..GridCell::OFF
+            },
+            with_tick(vec![frame]),
+        ),
+        (GridAttribute::Repeat, marked, with_tick(with(segments(4, &outlined)))),
+        (GridAttribute::Accent, marked, with_tick(vec![frame, outlined(inner)])),
+        // The Value view hides every attribute.
+        (GridAttribute::Value, marked, with_tick(vec![frame])),
+        (GridAttribute::Value, GridCell::OFF, vec![frame]),
     ];
     for (shows, cell, shapes) in cases {
         let drawn = cell_shapes(LaneForm::Gates, shows, cell, inner, style);
         assert!(same(&drawn, &shapes), "{shows:?} {cell:?}: {drawn:?}");
     }
-    // A value lane has no gate, so no cell of it is off.
+    // A value lane has no gate, so every step plays.
     let values = cell_shapes(LaneForm::Values, GridAttribute::Chance, GridCell::OFF, inner, style);
-    assert!(same(&values, &[frame(none, edge), full(value)]));
+    assert!(same(&values, &[frame, filled(inner)]));
     // A chord lane draws its chords in every view.
     let chord = cell_shapes(LaneForm::Chords, GridAttribute::Accent, on(), inner, style);
-    assert!(same(&chord, &[frame(value, value)]));
+    assert!(same(&chord, &[Shape::new(inner, radius, value, value, width)]));
 }
 
 /// An off gate at a low value and an on gate at 0 differ in shape, not by
