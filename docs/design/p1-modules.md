@@ -25,7 +25,7 @@ Modules in the clock family (Transport, Clock, Phase Scale) are in [clock.md](cl
 4. **A module added with non-default values starts at those values.** See [live patching, rule 7](live-patching.md#rules).
 5. **Choices are whole-number parameters with choice names** ([panels](panels.md#choice-names)). The tables list the names in order, from 0.
 6. **Each module follows the [module checklist](../../CONTRIBUTING.md#adding-a-module)** and has a reference test at block sizes 1, 77, and 512.
-7. **A result of finite inputs that overflows holds at the largest finite value of its sign** ([ADR-0037](../adr/0037-finite-inputs-hold-at-the-largest-finite-value.md)). This covers Mixer, Crossfade, Scale, and the four arithmetic modules here. A non-finite input still passes through.
+7. **A result of finite inputs that overflows holds at the largest finite value of its sign** ([ADR-0037](../adr/0037-finite-inputs-hold-at-the-largest-finite-value.md)). This covers Amplifier, Mixer, Crossfade, Scale, and the four arithmetic modules here. A non-finite input still passes through.
 
 ## Constant family (MT-LEVEL-01)
 
@@ -144,7 +144,21 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 - A result of finite inputs that overflows holds at the largest finite value (rule 7). Divide's guard near zero keeps infinity off the cable: a guard, not a scale.
 - **Panels are small.** Add and Subtract show their [number line](module-faces.md#the-number-line) only, Divide its number line with its two counts, and Multiply its ports only, until its time trace face is built.
 
-## Mixing and shaping (MT-MIX-01, MT-MIX-02, MT-LEVEL-03, MT-LEVEL-05)
+## Mixing and shaping (MT-MIX-01, MT-MIX-02, MT-LEVEL-02, MT-LEVEL-03, MT-LEVEL-05)
+
+### Amplifier `loom.level.amp`
+
+| | |
+|---|---|
+| Inputs | `in` (audio, per channel, default 0), `level` (default 1) |
+| Output | `out` |
+| Parameters | `gain`: 0 to 2, default 1, shown in dB, smoothed over 5 ms. `response`: 0 Linear (default), 1 Exponential |
+| Panel | A select list for `response`, a knob for `gain` |
+
+- `out = in × curve(level) × gain`. Loudness lives here ([ADR-0072](../adr/0072-math-modules-are-single-purpose.md)).
+- **The curve.** A level below 0 counts as 0, which is silence in both responses. From 0 to 1, Linear is the level itself, and Exponential runs over 60 dB: level 1 is 0 dB, level 0.5 is −30 dB.
+- **Above 1 both responses are linear:** the curve is the level, so a level of 2 doubles the signal. *Why:* an envelope plus velocity, or plus an LFO, passes 1 in ordinary patches. The exponential formula would go on rising 6 dB for each 0.1 there, up to 60 dB at level 2. Linear above 1 meets both curves at 1 with no step, and the output limiter is not the only guard.
+- A result of a finite input that overflows holds at the largest finite value (rule 7).
 
 ### Mixer `loom.mix.mixer`
 

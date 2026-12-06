@@ -35,7 +35,7 @@ pub static AMP: ModuleDescriptor = ModuleDescriptor {
             name: "level",
             label: "Level",
             signal: SignalType::Modulation,
-            description: "How loud the output is. Values below 0 count as 0. Reads 1 while no cable is connected.",
+            description: "How loud the output is. Values below 0 count as 0. Above 1 both responses are linear: a level of 2 doubles the signal. Reads 1 while no cable is connected.",
             default: PortDefault::Value(1.0),
             range: loom_core::PortRange::Span(0.0, 1.0),
             channels: Channels::Downmix,
@@ -69,7 +69,7 @@ pub static AMP: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "response",
             label: "Response",
-            description: "How the level maps to loudness: linear, or exponential over 60 dB.",
+            description: "How a level from 0 to 1 maps to loudness: linear, or exponential over 60 dB. Above 1 both are linear.",
             min: 0.0,
             max: 1.0,
             default: 0.0,
@@ -102,10 +102,12 @@ impl Amp {
     const GAIN: usize = AMP.param_index("gain").unwrap();
     const RESPONSE: usize = AMP.param_index("response").unwrap();
 
-    /// The factor for a level: 0 below zero, 1 at 1, then the chosen curve.
+    /// The factor for a level: 0 below zero, the chosen curve up to 1, and
+    /// the level itself above 1 in both responses, so the exponential curve
+    /// meets the linear one at 1 and goes on as it does (audit A-04).
     fn curve(&self, level: f32) -> f32 {
         let level = level.max(0.0);
-        if !self.exponential {
+        if !self.exponential || level >= 1.0 {
             level
         } else if level == 0.0 {
             // The curve never reaches zero, so silence is set apart.

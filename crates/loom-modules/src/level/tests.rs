@@ -56,3 +56,14 @@ fn unconnected_level_reads_one() {
     assert!((amp(0.0, None) - 0.8).abs() < 1e-6);
     assert!((amp(1.0, None) - 0.8).abs() < 1e-6);
 }
+
+/// Above level 1 both responses are linear, so the exponential curve meets
+/// the linear one at 1 and a level of 2 doubles the input in both, never
+/// the 60 dB the exponential formula would give there (audit A-04).
+#[test]
+fn above_level_1_both_responses_are_linear() {
+    for response in [0.0, 1.0] {
+        assert!((amp(response, Some(2.0)) - 1.6).abs() < 1e-6, "{response}");
+        assert!((amp(response, Some(1.25)) - 1.0).abs() < 1e-6, "{response}");
+    }
+}
