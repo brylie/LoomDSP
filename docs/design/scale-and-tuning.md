@@ -48,7 +48,7 @@ How a patch holds one tuning and a set of scales, how pitch modules follow them 
 | Outputs | `root` (pitch of the active root in octave 0), `changed` (trigger when the active scale changes), `scale` (the active scale as a phase, 0 to 1: scale k of N, from 0, is `k / N`, rounded up to the smallest `f32` whose `floor(x × N)` is k) |
 | Parameters | `tuning`: a choice of the built-in tunings, named "5 equal" to "53 equal", "Just 5-limit", and "Just 7-limit" (default "12 equal"), and "Imported", which reads "Imported (none)" until a tuning is imported, so the list keeps its length. `mode`: 0 Step (default), 1 Select. `scales`: whole number 1 to 8, default 1. `root1` to `root8`: whole number 0 to 63, default 0, clamped to the tuning's classes. `tuning`, `scales`, and the roots change the patch's tables, so an edit recompiles, and modulation and MIDI cannot target them |
 | Data | `scales`: a pattern slot of 8 gate lanes, one cell per pitch class; every cell of every lane starts on. `tuning`: the imported tuning, when there is one |
-| Panel | A select list for `tuning`; a step grid in the keys layout showing the active scale, with its root marked; a select list for `mode`; a knob for `scales`; a readout of the active scale, from 1 (the display value `active`). The [larger view](panel-widgets.md#larger-view) shows every stored scale as a row. |
+| Panel | A select list for `tuning`; a step grid in the keys layout showing the active scale, with its root marked; a select list for `mode`; a number for `scales` ([panels](panels.md), principle 11); a readout of the active scale, from 1 (the display value `active`). The [larger view](panel-widgets.md#larger-view) shows every stored scale as a row. |
 
 **Settled:** one tuning and up to eight scales.
 

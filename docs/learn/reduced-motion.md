@@ -28,7 +28,7 @@ WCAG 2.2, the web accessibility guidelines, asks for a way to pause, stop, or hi
 
 A step of 250 ms is four changes a second. That is slow enough that a value stops looking like motion and reads as a series of states, and fast enough that a player still sees a knob turned on a controller follow along. It is also the step at which the UI updates live values for a screen reader, so the two settings agree.
 
-A fixed step works the same in every patch. A step of one beat, which sounds musical, would be one second at 60 BPM, a fifth of a second at 300 BPM, and nothing at all with the transport stopped.
+A fixed step works the same in every patch. A step of one beat, which sounds musical, would be one second at 60 BPM, a fifth of a second at 300 BPM, a twentieth of a second at 300 BPM in 4/16, and nothing at all with the transport stopped. So a ring the transport drives steps once per beat only when a beat lasts at least 250 ms, and every 250 ms otherwise.
 
 ## Why a trigger light holds
 
