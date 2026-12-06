@@ -1532,17 +1532,17 @@ fn the_shaper_closes_up_without_harmonic() {
     for c in 0..6 {
         values[curve] = c as f32;
         let panel = panel_for(d, &values);
-        assert_eq!((panel.width, panel.height), (11, 14));
+        assert_eq!((panel.width, panel.height), (13, 14));
         assert!(place(&panel, "harmonic").0, "curve {c}");
-        assert_eq!(place(&panel, "mix"), (false, 2, 11), "curve {c}");
-        assert_eq!(place(&panel, "output"), (false, 6, 11), "curve {c}");
+        assert_eq!(place(&panel, "mix"), (false, 3, 11), "curve {c}");
+        assert_eq!(place(&panel, "output"), (false, 7, 11), "curve {c}");
     }
     values[curve] = 6.0;
     let panel = panel_for(d, &values);
-    assert_eq!((panel.width, panel.height), (11, 14));
-    assert_eq!(place(&panel, "harmonic"), (false, 0, 11));
-    assert_eq!(place(&panel, "mix"), (false, 4, 11));
-    assert_eq!(place(&panel, "output"), (false, 8, 11));
+    assert_eq!((panel.width, panel.height), (13, 14));
+    assert_eq!(place(&panel, "harmonic"), (false, 1, 11));
+    assert_eq!(place(&panel, "mix"), (false, 5, 11));
+    assert_eq!(place(&panel, "output"), (false, 9, 11));
 }
 
 /// A new meter gets the size of its default view, not of the whole panel.

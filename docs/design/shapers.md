@@ -132,7 +132,7 @@ For each sample:
     - Drawn reads the curve in `drawn`, with odd symmetry off and both axes from -1 to 1 ([panel widgets, Curve](panel-widgets.md#curve)). Its input is the Hard clip of `u`, so it holds its end values past ±1. Its default data is the straight line `y = x`, so choosing Drawn first passes the signal unchanged.
     - Its antiderivative is summed segment by segment. How a bent segment is read is the curve widget's to define, so #281 is asked for a bend whose integral has a closed form.
     - Its match row is built on the control thread when its data is set, and sent with the data. The audio thread never builds it.
-    - The curve editor takes the shape preview's place, at (0, 0), 11 × 5, in a shared place with the preview, each shown by `curve` ([panels, A shared place](panels.md#a-shared-place)). `Widget::shape` takes a plain function and cannot read a data slot, so the preview of Drawn needs a widget change.
+    - The curve editor takes the shape preview's place, at (0, 0), 13 × 5, in a shared place with the preview, each shown by `curve` ([panels, A shared place](panels.md#a-shared-place)). `Widget::shape` takes a plain function and cannot read a data slot, so the preview of Drawn needs a widget change.
 15. **Bounds.** Both terms of step 2 lie in the curve's range, from `lo` to `hi` ([rule 7](#aliasing)), for any input and any bias. So `w` lies between `lo - hi` and `hi - lo`, and `|w| ≤ hi - lo`: 2, and 1 for Rectify and Half rectify. `m` is at most 16, the DC blocker's output at most twice its input, and Tone's at most 2.5 times (the sum of the absolute values of its impulse response, at Q 0.707). So `|wet| ≤ 160` for every curve.
 16. **`reset` clears the method's memories, the filters, and the crossfade, and snaps every smoother.** `param_glide` gives each smoothed parameter its time, and `copy_state_from` takes over every running state.
 
@@ -140,24 +140,25 @@ For each sample:
 
 **Sibling: Dynamics** (`loom.dyn.dynamics`). It has the same parts in the same order: a shape preview on top, a row with a list and the Match toggle, and two rows of knobs. The Shaper should read as its relative. Draw both sheets side by side for the picture review ([module view](../dev/module-view.md)).
 
-Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's own size ([panels, A given size](panels.md#a-given-size)): knob 3 × 3, select list 6 × 2, toggle 3 × 2, shape preview its width × 5. The panel is **11 × 14**.
+Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's own size ([panels, A given size](panels.md#a-given-size)): knob 3 × 3, select list 6 × 2, toggle 3 × 2, shape preview its width × 5. The panel is **13 × 14**, with a margin of one unit on each side, as the Delay has.
 
 | Widget | Kind | Place | Size | Shown in |
 |---|---|---|---|---|
-| Shape preview "Curve", bound to `out` | shape, decoration | (0, 0) | 11 × 5 | All |
-| Curve | select list, `.wide(8)` | (0, 6) | 8 × 2 | All |
-| Match | toggle | (8, 6) | 3 × 2 | All |
-| Drive | knob | (0, 8) | 3 × 3 | All |
-| Bias | knob | (4, 8) | 3 × 3 | All |
-| Tone | knob | (8, 8) | 3 × 3 | All |
-| Harmonic | knob | (0, 11) | 3 × 3 | Harmonic |
-| Mix | knob | (4, 11) | 3 × 3 | All |
-| Output | knob | (8, 11) | 3 × 3 | All |
+| Shape preview "Curve", bound to `out` | shape, decoration | (0, 0) | 13 × 5 | All |
+| Curve | select list, `.wide(8)` | (1, 6) | 8 × 2 | All |
+| Match | toggle | (9, 6) | 3 × 2 | All |
+| Drive | knob | (1, 8) | 3 × 3 | All |
+| Bias | knob | (5, 8) | 3 × 3 | All |
+| Tone | knob | (9, 8) | 3 × 3 | All |
+| Harmonic | knob | (1, 11) | 3 × 3 | Harmonic |
+| Mix | knob | (5, 11) | 3 × 3 | All |
+| Output | knob | (9, 11) | 3 × 3 | All |
 
 - **The reading order** follows [panel layout](panels.md#panel-layout): what it does (the curve), how it behaves (Curve and Match), what you play (Drive, Bias, Tone), then what is set less often (Harmonic, Mix, Output). Harmonic shapes the curve but is read late, because Curve and Match fill the row above it.
 - **Mix then Output, as the Delay.** Dynamics puts Output first; the Shaper follows the Delay, the other effect with a Tone.
 - **Knobs are 4 units apart,** one unit between them, as Ladder's are, so "Harmonic" fits between its neighbours. Dynamics packs its knobs 3 apart. The Shaper's captions are longer.
-- **In every curve but Harmonic,** the second row closes up and centres: Mix at (2, 11) and Output at (6, 11). The tile keeps its 11 × 14 size, and no hole is left (rule 5 of panel layout).
+- **In every curve but Harmonic,** the second row closes up and centres: Mix at (3, 11) and Output at (7, 11). The tile keeps its 13 × 14 size, and no hole is left (rule 5 of panel layout).
+- **The margin** keeps a focused value whole at the edge. A knob at the tile's edge has only its own 3 units for its value, and Tone's widest, "Thin 100%", needs more. The Delay has the same margin, so the two effects with a Tone lay out alike.
 - **Curve is 8 wide** so its longest name, "Half rectify", shows whole. If it does not fit, the panel widens and the spec changes, never the name.
 - **The shape preview** is `Widget::shape`, drawn from the curve function. Across, the input `in` runs from -1 to 1. Up, `w` for that input at the current `drive` and `bias` runs from -1 to 1: the curve before Match, the DC blocker, and Tone. The drawing is clipped at ±1, so an even Harmonic, which reaches 2, and T3 near 0, with slope 3, run off its edges. Turning Drive up shows more of the curve, and so shows the clip that spoils one clean harmonic. It is decoration only, and it is hidden from the accessibility tree. Its line takes the audio role's colour, as Dynamics' curve does.
 - **The face is "none yet".** The Shaper takes the Transfer curve archetype ([module faces](module-faces.md#the-archetypes)), built in [#951](https://github.com/brylie/LoomDSP/issues/951). Until then the tile's description carries the spoken line after its neighbours ([canvas accessibility, rule 19](canvas-accessibility.md)), as the Delay's does.
@@ -202,7 +203,7 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 
 ### Bit Reducer panel
 
-**Sibling: Dynamics**, for its toggle above knobs and its Mix and Output, and the Shaper, for the knob columns. It has no shape preview: a still picture of a stepped wave would only repeat Bits and Rate, and a module with no useful result has no preview ([panel widgets](panel-widgets.md#read-only-shape-preview)). The panel is **11 × 8**.
+**Sibling: Dynamics**, for its toggle above knobs and its Mix and Output, and the Shaper, for the knob spacing. It has no shape preview: a still picture of a stepped wave would only repeat Bits and Rate, and a module with no useful result has no preview ([panel widgets](panel-widgets.md#read-only-shape-preview)). The panel is **11 × 8**.
 
 | Widget | Kind | Place | Size |
 |---|---|---|---|
@@ -326,18 +327,18 @@ Gentle to harsh. Each mode is a curve, a bias, the most drive, and a fixed voici
 
 ### Drive panel
 
-**Sibling: the Shaper.** It has the same grid, so the two tiles read as one family, and a player who swaps one for the other in a Shaper slot finds Drive, Tone, Mix, and Output in the same places. The panel is **11 × 14**.
+**Sibling: the Shaper.** It has the same grid, so the two tiles read as one family, and a player who swaps one for the other in a Shaper slot finds Drive, Tone, Mix, and Output in the same places. The panel is **13 × 14**, with the Shaper's margin.
 
 | Widget | Kind | Place | Size |
 |---|---|---|---|
-| Shape preview "Curve", bound to `out` | shape, decoration | (0, 0) | 11 × 5 |
-| Mode | select list, `.wide(8)` | (0, 6) | 8 × 2 |
-| Match | toggle | (8, 6) | 3 × 2 |
-| Drive | knob | (0, 8) | 3 × 3 |
-| Low cut | knob | (4, 8) | 3 × 3 |
-| Tone | knob | (8, 8) | 3 × 3 |
-| Mix | knob | (2, 11) | 3 × 3 |
-| Output | knob | (6, 11) | 3 × 3 |
+| Shape preview "Curve", bound to `out` | shape, decoration | (0, 0) | 13 × 5 |
+| Mode | select list, `.wide(8)` | (1, 6) | 8 × 2 |
+| Match | toggle | (9, 6) | 3 × 2 |
+| Drive | knob | (1, 8) | 3 × 3 |
+| Low cut | knob | (5, 8) | 3 × 3 |
+| Tone | knob | (9, 8) | 3 × 3 |
+| Mix | knob | (3, 11) | 3 × 3 |
+| Output | knob | (7, 11) | 3 × 3 |
 
 - **Low cut takes Bias's place.** Drive has no Bias knob, because each mode sets its own.
 - **Mix then Output, as the Delay and the Shaper.**
@@ -394,7 +395,7 @@ The questions raised while this spec was drafted, and what was decided.
 
 - [ ] Each module registers in `ALL`, passes `panels_follow_the_spec`, `parameters_in_hz_and_seconds_are_logarithmic`, and the named-choice test, fills its roles, and builds for `wasm32-unknown-unknown`. (test)
 - [ ] Each panel matches its table: every widget at its place and size, and the rows that close up land where the spec says. (registry test on the descriptor)
-- [ ] Every curve name, mode name, and value text fits its widget without a cut word, at the widest values. (test)
+- [ ] Every curve name, mode name, and value text fits its widget without a cut word, at the widest values, the focused value included: Tone's "Thin 100%" at the panel's edge. (test)
 - [ ] Value text: Drive in dB on the Shaper and in each Drive mode, Tone's "Dark", "Flat", and "Thin", Bits in whole bits, and the Ring Modulator's Mix as "Dry", "AM", "Ring", and "70% ring". (unit test)
 - [ ] Each spoken line matches its sentence exactly, in each variant this spec gives. The shape preview is not in the accessibility tree, and each tile's description holds its spoken line after its neighbours. (unit test)
 - [ ] A parameter hidden in a mode is still listed in the inspector with its reason. (unit test)

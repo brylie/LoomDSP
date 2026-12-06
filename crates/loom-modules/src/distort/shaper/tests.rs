@@ -102,17 +102,17 @@ fn the_panel_matches_its_table() {
         places,
         [
             ("out", 0, 0),
-            ("curve", 0, 6),
-            ("match", 8, 6),
-            ("drive", 0, 8),
-            ("bias", 4, 8),
-            ("tone", 8, 8),
-            ("harmonic", 0, 11),
-            ("mix", 4, 11),
-            ("output", 8, 11),
+            ("curve", 1, 6),
+            ("match", 9, 6),
+            ("drive", 1, 8),
+            ("bias", 5, 8),
+            ("tone", 9, 8),
+            ("harmonic", 1, 11),
+            ("mix", 5, 11),
+            ("output", 9, 11),
         ]
     );
-    assert_eq!((SHAPER.panel.width, SHAPER.panel.height), (11, 14));
+    assert_eq!((SHAPER.panel.width, SHAPER.panel.height), (13, 14));
     let harmonic = SHAPER.panel.widgets.iter().find(|w| w.bind() == "harmonic").unwrap();
     let mut params: Vec<f32> = SHAPER.params.iter().map(|spec| spec.default).collect();
     assert!(!SHAPER.is_widget_shown(harmonic, &params));

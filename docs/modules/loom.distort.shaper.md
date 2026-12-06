@@ -39,7 +39,7 @@ Bends a signal through a curve to add harmonics.
 
 ## Panel
 
-11 by 14 grid units.
+13 by 14 grid units.
 
 - Shape preview: **Curve** (`out`) (read-only)
 - Select: **Curve** (`curve`)
