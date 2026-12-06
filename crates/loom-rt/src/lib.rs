@@ -12,4 +12,4 @@ mod denormal;
 mod smooth;
 
 pub use denormal::ScopedFlushDenormals;
-pub use smooth::Smoothed;
+pub use smooth::{Smoothed, Smoothed64};
