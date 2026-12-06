@@ -221,3 +221,15 @@ fn the_gain_reads_back() {
     );
     assert!((settings.gain(3) - 0.75).abs() < 1e-7);
 }
+
+/// Each line and its in-line all-pass hold the longest delay `new` was
+/// given, so a caller can check a length fits before it sets it.
+#[test]
+fn each_line_and_all_pass_hold_what_new_was_given() {
+    let inline: [usize; LINES] = core::array::from_fn(|line| 100 + 7 * line);
+    let fdn = Fdn::new(LENGTHS, inline);
+    for line in 0..LINES {
+        assert_eq!(fdn.longest(line), LENGTHS[line]);
+        assert_eq!(fdn.longest_inline(line), inline[line]);
+    }
+}
