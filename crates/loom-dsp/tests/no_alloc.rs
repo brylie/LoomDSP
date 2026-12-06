@@ -29,6 +29,7 @@ use loom_dsp::resample::Resampler;
 use loom_dsp::reverb::{
     Absorber, Diffuser, EarlyReflections, Fdn, LINES, PrimeTable, Settings as NetworkSettings, Taps, geometric,
 };
+use loom_dsp::shaper::match_table::{self, DRIVE_MODES};
 use loom_dsp::shaper::{Curve, Order, Waveshaper};
 use loom_dsp::slew::Slew;
 use loom_dsp::voice::{Allocator, Mode as VoiceMode, Note, NoteId};
@@ -430,7 +431,7 @@ fn the_pitch_shifter_never_allocates() {
 }
 
 /// The curves by the antiderivative method, with the curve changing every
-/// few frames, and Tone moving.
+/// few frames, the match table read at every drive, and Tone moving.
 #[test]
 fn shapers_and_tone_never_allocate() {
     let mut shaper = Waveshaper::new(Curve::Saturate);
@@ -440,7 +441,10 @@ fn shapers_and_tone_never_allocate() {
             let choice = (i / 50) as u32 % Curve::COUNT;
             let curve = Curve::from_choice(choice, Order::LOWEST + (i as u32 % 7));
             shaper.set_curve(curve);
-            let y = shaper.tick(falling_peaks(i) * 8.0) as f32;
+            let drive = (i % 100) as f32 / 99.0;
+            let m = match_table::gain(match_table::shaper_row(curve), drive)
+                * match_table::gain(match_table::drive_row(i % DRIVE_MODES.len()), drive);
+            let y = shaper.tick(falling_peaks(i) * 8.0) as f32 * m;
             let coefficients = ToneCoefficients::new((i % 200) as f32 / 100.0 - 1.0, RATE);
             assert!(tone.tick(y, coefficients).is_finite());
         }

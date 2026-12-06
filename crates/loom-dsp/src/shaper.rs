@@ -28,6 +28,8 @@
 //! assert!((shaper.tick(0.5) - 0.5_f64.tanh()).abs() < 1e-12);
 //! ```
 
+pub mod match_table;
+
 use core::f64::consts::LN_2;
 
 /// Below this difference between two inputs, the method uses the curve at
