@@ -1271,8 +1271,10 @@ fn a_mode_hides_the_controls_it_does_not_use() {
     let mut values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
     let adsr = panel_for(d, &values);
     assert!(adsr.widgets.iter().all(|w| !w.hidden));
+    // The row the knobs are declared on.
+    let row = adsr.widgets.iter().find(|w| w.label == "Attack").unwrap().y;
     let knob_row = |panel: &PanelView| -> (Vec<String>, Vec<u8>) {
-        let shown: Vec<_> = panel.widgets.iter().filter(|w| w.y == 8 && !w.hidden).collect();
+        let shown: Vec<_> = panel.widgets.iter().filter(|w| w.y == row && !w.hidden).collect();
         (
             shown.iter().map(|w| w.label.clone()).collect(),
             shown.iter().map(|w| w.x).collect(),
@@ -1308,6 +1310,11 @@ fn a_mode_hides_the_controls_it_does_not_use() {
         ["Delay", "Attack", "Release", "Curve"].map(String::from).to_vec()
     );
     assert_eq!(hidden(&ar), ["Loop", "Hold", "Decay", "Sustain"]);
+    // With Loop hidden, Mode is centred alone in its row: six units in the
+    // twenty-one. Its caption stays clear of Shape's, which the text test
+    // checks.
+    let mode = ar.widgets.iter().find(|w| w.label == "Mode").unwrap();
+    assert_eq!(mode.x, 7);
 }
 
 /// Rows that only hidden widgets used are removed, so the panel gets

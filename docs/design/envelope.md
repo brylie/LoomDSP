@@ -139,7 +139,7 @@ A modulated `mode` rounds to the nearest choice and is held inside 0 to 2. An as
 ## Panel
 
 - The shape preview first, 18 units wide, with the Level light at the end of its row.
-- Then a row with the Mode list at the left and the Loop toggle at the right end, under the Level light, with a free row under it, so the Loop caption under its switch keeps clear of the knobs' focus rings. The tile is 21 units wide and 11 tall. *Why at the right end:* under the preview, the "Shape" caption read as Loop's own (D3b look review).
+- Then, one free row below the preview, a row with the Mode list at the left and the Loop toggle at the right end, under the Level light, with a free row under it, so the Loop caption under its switch keeps clear of the knobs' focus rings. The tile is 21 units wide and 12 tall. *Why at the right end:* under the preview, the "Shape" caption read as Loop's own (D3b look review). *Why the free row above:* in AR, Loop hides and Mode is centred alone, under the middle of the preview; the free row keeps Mode's caption clear of the Shape caption.
 - Then the seven knobs, in the order the stages run: Delay, Attack, Hold, Decay, Sustain, Release, and Curve last. *Why:* a player reads the envelope from left to right as it plays.
 - A knob the mode does not use is hidden, and the others close up ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)); the inspector says "Not used in" the mode.
 

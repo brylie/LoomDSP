@@ -40,7 +40,7 @@ A level from 0 to 1 that a gate starts: ADSR and AR follow the gate and AD runs 
 
 ## Panel
 
-21 by 11 grid units.
+21 by 12 grid units.
 
 - Shape preview: **Shape** (`out`) (read-only)
 - Light: **Level** (`level`): The envelope's level, from dark at 0 to full at 1.

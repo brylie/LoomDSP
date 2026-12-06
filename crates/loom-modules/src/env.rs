@@ -148,7 +148,7 @@ pub static ENVELOPE: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(Envelope::new(config))),
     panel: Panel::new(
         21,
-        11,
+        12,
         &[
             // The Level light sits beside the contour whose level it shows,
             // at the end of the shape's row, and the shape leaves it room;
@@ -157,20 +157,23 @@ pub static ENVELOPE: ModuleDescriptor = ModuleDescriptor {
             // layout, rule 4).
             Widget::shape(0, 0, 18, "out", "Shape", |params, x, _| envelope_preview(params, x)),
             Widget::light(18, 0, "level"),
-            Widget::select(0, 5, "mode"),
+            Widget::select(0, 6, "mode"),
             // Loop at the right end of the Mode row, under the Level light,
-            // clear of the Shape caption (D3b look review). The knobs start
-            // a row lower than the select needs, so the Loop caption under
-            // its switch keeps clear of the Curve knob's focus ring.
-            Widget::toggle(18, 5, "loop"),
+            // clear of the Shape caption (D3b look review). The row starts a
+            // grid row below the shape, so Mode's caption stays clear of the
+            // Shape caption also in AR, where Loop hides and Mode is centred
+            // alone. The knobs start a row lower than the select needs, so
+            // the Loop caption under its switch keeps clear of the Curve
+            // knob's focus ring.
+            Widget::toggle(18, 6, "loop"),
             // The times in the order the stages run (envelope.md, Panel).
-            Widget::knob(0, 8, "delay"),
-            Widget::knob(3, 8, "attack"),
-            Widget::knob(6, 8, "hold"),
-            Widget::knob(9, 8, "decay"),
-            Widget::knob(12, 8, "sustain"),
-            Widget::knob(15, 8, "release"),
-            Widget::knob(18, 8, "curve"),
+            Widget::knob(0, 9, "delay"),
+            Widget::knob(3, 9, "attack"),
+            Widget::knob(6, 9, "hold"),
+            Widget::knob(9, 9, "decay"),
+            Widget::knob(12, 9, "sustain"),
+            Widget::knob(15, 9, "release"),
+            Widget::knob(18, 9, "curve"),
         ],
     ),
     displays: &[DisplaySpec {
