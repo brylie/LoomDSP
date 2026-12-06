@@ -3,7 +3,9 @@
 //! The built-in modules do not cover every panel widget or parameter
 //! mapping, so a test that needs one uses these instead of declaring its
 //! own descriptor. Their IDs start with `test.`, so they never clash with a
-//! real module. Add them to a registry with [`register`]. They build only
+//! real module, except the Buffer Reader, `loom.sample.reader`, which waits
+//! here until each audio file can state its rights (buffer-reader.md,
+//! rule 18). Add them to a registry with [`register`]. They build only
 //! with the `test-modules` feature, so a plugin build does not carry them.
 //!
 //! - [`PANEL`] (`test.panel`) has every widget kind on its panel, every
@@ -33,7 +35,18 @@ pub use sequence::SEQUENCE;
 
 /// Every test module.
 pub static ALL: &[&ModuleDescriptor] = &[
-    &PANEL, &READOUT, &LINEAR, &LOG, &STEPS, &SMOOTH, &VOICES, &SHAPE, &DATA, &SEQUENCE, &FOLLOW,
+    &PANEL,
+    &READOUT,
+    &LINEAR,
+    &LOG,
+    &STEPS,
+    &SMOOTH,
+    &VOICES,
+    &SHAPE,
+    &DATA,
+    &SEQUENCE,
+    &FOLLOW,
+    &crate::sample::READER,
 ];
 
 /// A bundle source and consumer for compiler, harness, and UI tests.
@@ -729,4 +742,23 @@ impl Module for DataReader {
             io.output(Self::TABLE_OUT)[frame] = table;
         }
     }
+}
+
+/// One second of a 440 Hz tone at 0.5 plus seeded uniform noise with a peak
+/// of 0.001, at `sample_rate`, with `channels` channels (1 or 2), each with
+/// its own noise: the audio the shared module tests give a module with an
+/// audio slot (buffer-reader.md, rule 22).
+pub fn test_buffer(sample_rate: f32, channels: usize) -> loom_core::Buffer {
+    let frames = sample_rate as usize;
+    let channel = |seed: u32| {
+        let mut rng = loom_dsp::random::Rng::new(seed);
+        (0..frames)
+            .map(|k| {
+                let phase = 2.0 * std::f64::consts::PI * 440.0 * k as f64 / f64::from(sample_rate);
+                (0.5 * phase.sin()) as f32 + 0.001 * (2.0 * rng.draw() - 1.0)
+            })
+            .collect::<Vec<f32>>()
+    };
+    let audio = (0..channels.clamp(1, 2)).map(|c| channel(7 + c as u32)).collect();
+    loom_core::Buffer::new(audio, sample_rate)
 }

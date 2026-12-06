@@ -470,6 +470,15 @@ impl Buffer {
         Arc::ptr_eq(&self.source, &other.source)
     }
 
+    /// A number that is the same for two buffers that play the same audio,
+    /// for as long as one of them exists: a Keep toggle, a rebuild for a
+    /// place, and a stereo copy share it, and a new load or a rate
+    /// conversion gives a new one. A reader tells new audio by it.
+    #[inline]
+    pub fn audio_id(&self) -> usize {
+        Arc::as_ptr(&self.played).addr()
+    }
+
     /// A number that is the same for two buffers of the same load, for as
     /// long as one of them exists.
     pub fn source_id(&self) -> usize {

@@ -41,6 +41,49 @@ pub fn dsp_modules() -> impl Iterator<Item = &'static ModuleDescriptor> {
         .filter(|descriptor| descriptor.role.factory().is_some())
 }
 
+/// The modules the shared walks of buffer-reader.md, rule 22 reach: the DSP
+/// modules in [`ALL`], and the Buffer Reader by its ID while it is a test
+/// module (rule 18). Feed each with [`fed`].
+pub fn walked_modules() -> impl Iterator<Item = &'static ModuleDescriptor> {
+    dsp_modules().chain(std::iter::once(&loom_modules::sample::READER))
+}
+
+/// The built-in registry with the Buffer Reader added, for the walks that
+/// build an engine (rule 22).
+pub fn registry_with_reader() -> std::sync::Arc<loom_core::Registry> {
+    let mut registry = loom_core::Registry::new();
+    loom_modules::register_all(&mut registry).unwrap();
+    registry.register(&loom_modules::sample::READER).unwrap();
+    std::sync::Arc::new(registry)
+}
+
+/// The audio slots of `descriptor`: its buffer slots that are not
+/// wavetables and are empty by default.
+pub fn audio_slots(descriptor: &ModuleDescriptor) -> impl Iterator<Item = &'static str> + '_ {
+    descriptor
+        .data
+        .iter()
+        .filter(|slot| {
+            slot.buffer().is_some_and(|spec| !spec.wavetable) && slot.default == loom_core::DataDefault::Empty
+        })
+        .map(|slot| slot.name)
+}
+
+/// The shared test audio, one second of a tone with noise, with `channels`
+/// channels, as slot data (rule 22).
+pub fn test_audio(channels: usize) -> loom_core::SlotData {
+    loom_core::SlotData::Buffer(std::sync::Arc::new(loom_modules::test_modules::test_buffer(
+        SAMPLE_RATE,
+        channels,
+    )))
+}
+
+/// `harness` with the shared test audio in every audio slot of
+/// `descriptor`, so no walk runs a reader on silence by mistake.
+pub fn fed(harness: Harness, descriptor: &ModuleDescriptor, channels: usize) -> Harness {
+    audio_slots(descriptor).fold(harness, |h, slot| h.data(slot, test_audio(channels)))
+}
+
 /// Frequencies for [`busy_each`], in Hz. No one is a multiple of another, so two
 /// inputs never move together for long, and the lowest gives every input an edge
 /// before the copy checks' copy frame.

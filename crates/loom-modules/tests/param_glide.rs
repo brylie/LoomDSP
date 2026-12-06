@@ -6,9 +6,9 @@
 
 use crate::common;
 
-use common::{SAMPLE_RATE, changed};
-use loom_core::testing::run;
-use loom_core::{Module, ModuleConfig, ModuleDescriptor, ParamMapping, ParamSpec};
+use common::{SAMPLE_RATE, audio_slots, changed, test_audio};
+use loom_core::testing::run_with_context;
+use loom_core::{Module, ModuleConfig, ModuleDescriptor, ParamMapping, ParamSpec, ProcessContext, SlotData};
 use loom_modules::{ALL, test_modules};
 use loom_rt::Smoothed;
 
@@ -45,8 +45,46 @@ fn start(descriptor: &ModuleDescriptor) -> Box<dyn Module> {
     module
 }
 
-/// Runs `module` for `frames` frames on silent, unconnected inputs.
+/// The data `descriptor`'s module is given: the shared test audio in each
+/// audio slot (buffer-reader.md, rule 22), and none for a module with no
+/// audio slot.
+fn data(descriptor: &ModuleDescriptor) -> Vec<SlotData> {
+    if audio_slots(descriptor).next().is_none() {
+        return Vec::new();
+    }
+    descriptor
+        .data
+        .iter()
+        .map(|slot| {
+            if audio_slots(descriptor).any(|name| name == slot.name) {
+                test_audio(1)
+            } else {
+                SlotData::Empty
+            }
+        })
+        .collect()
+}
+
+/// A value of `spec` away from its default that glides. The Buffer
+/// Reader's markers move by less than 10 ms of the test audio, 0.005 of one
+/// second, as a larger move is a jump, which reports no glide (rule 4).
+fn glided(descriptor: &ModuleDescriptor, spec: &ParamSpec) -> f32 {
+    let marker = descriptor.id == loom_modules::sample::READER.id && matches!(spec.name, "start" | "end");
+    if marker {
+        if spec.default < 0.5 {
+            spec.default + 0.005
+        } else {
+            spec.default - 0.005
+        }
+    } else {
+        changed(spec)
+    }
+}
+
+/// Runs `module` for `frames` frames on silent, unconnected inputs, with the
+/// data [`data`] gives.
 fn advance(module: &mut dyn Module, descriptor: &ModuleDescriptor, frames: usize) {
+    let data = data(descriptor);
     let silence = vec![0.0; BLOCK];
     let unconnected = vec![false; descriptor.inputs.len()];
     let mut buffers = vec![vec![0.0; BLOCK]; descriptor.outputs.len()];
@@ -55,7 +93,8 @@ fn advance(module: &mut dyn Module, descriptor: &ModuleDescriptor, frames: usize
         let n = left.min(BLOCK);
         let inputs: Vec<&[f32]> = descriptor.inputs.iter().map(|_| &silence[..n]).collect();
         let mut outputs: Vec<&mut [f32]> = buffers.iter_mut().map(|buffer| &mut buffer[..n]).collect();
-        run(module, SAMPLE_RATE, &inputs, &unconnected, &mut outputs, &[]);
+        let ctx = ProcessContext::new(SAMPLE_RATE, n, &[]).with_data(&data);
+        run_with_context(module, &ctx, &inputs, &unconnected, &mut outputs);
         left -= n;
     }
 }
@@ -79,8 +118,10 @@ fn every_continuous_smoothed_parameter_reports_its_glide() {
     let mut failed = Vec::new();
     for (descriptor, index, spec) in smoothed_params().filter(|(_, _, spec)| !spec.options.integer) {
         let name = format!("{}:{}", descriptor.id, spec.name);
-        let (from, to) = (spec.default, changed(spec));
+        let (from, to) = (spec.default, glided(descriptor, spec));
         let mut module = start(descriptor);
+        // The first audio is adopted with no glide.
+        advance(module.as_mut(), descriptor, 1);
         module.set_param(index, to);
         advance(module.as_mut(), descriptor, STILL_GLIDING);
         match module.param_glide(index) {
@@ -131,8 +172,9 @@ fn modules_glide_on_the_curve_the_engine_uses() {
     let same_curve =
         |spec: &ParamSpec| !spec.options.integer && !matches!(spec.options.mapping, ParamMapping::Decibels { .. });
     for (descriptor, index, spec) in smoothed_params().filter(|(_, _, spec)| same_curve(spec)) {
-        let (from, to) = (spec.default, changed(spec));
+        let (from, to) = (spec.default, glided(descriptor, spec));
         let mut module = start(descriptor);
+        advance(module.as_mut(), descriptor, 1);
         module.set_param(index, to);
         // The engine's smoother, as `fill_param` runs it.
         let mut engine = Smoothed::new(spec.normalize(from), SAMPLE_RATE, spec.options.smooth_seconds);
@@ -170,7 +212,33 @@ fn the_run_covers_the_modules_that_smooth() {
         ("loom.mix.mixer", "mute1"),
         ("test.smooth", "level"),
         ("test.panel", "glide"),
+        ("loom.sample.reader", "start"),
+        ("loom.sample.reader", "crossfade"),
     ] {
         assert!(names.contains(&wanted), "{wanted:?} is not in {names:?}");
     }
+}
+
+/// The Buffer Reader's markers: a jump past 10 ms of the recording reports
+/// no glide, and a reader with no audio reports none for its markers.
+#[test]
+fn the_reader_reports_no_glide_for_a_jump_or_with_no_audio() {
+    let reader = &loom_modules::sample::READER;
+    let start_index = reader.param_index("start").unwrap();
+    let mut module = start(reader);
+    advance(module.as_mut(), reader, 1);
+    module.set_param(start_index, 0.5);
+    advance(module.as_mut(), reader, STILL_GLIDING);
+    assert_eq!(module.param_glide(start_index), None);
+
+    let Some(create) = reader.role.factory() else {
+        unreachable!("the reader is a DSP module")
+    };
+    let mut empty = create(&ModuleConfig {
+        sample_rate: SAMPLE_RATE,
+        max_block: BLOCK,
+    });
+    empty.reset();
+    empty.set_param(start_index, 0.001);
+    assert_eq!(empty.param_glide(start_index), None);
 }

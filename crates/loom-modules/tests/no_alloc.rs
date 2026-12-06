@@ -95,8 +95,13 @@ fn copying_state_never_allocates() {
 #[test]
 fn every_module_never_allocates() {
     let trace = std::env::var_os("LOOM_TRACE_NO_ALLOC").is_some();
+    // The Buffer Reader is added by its ID while it is a test module, with
+    // the shared test audio in its slot (buffer-reader.md, rule 22).
+    let reader = &loom_modules::sample::READER;
     let modules = loom_modules::ALL
         .iter()
+        .copied()
+        .chain(std::iter::once(reader))
         .filter(|descriptor| descriptor.role.factory().is_some());
     for descriptor in modules {
         // Not `eprintln!`: the test harness captures that, and an abort
@@ -105,13 +110,18 @@ fn every_module_never_allocates() {
             let _ = writeln!(std::io::stderr(), "every_module_never_allocates: {}", descriptor.id);
         }
 
-        let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
+        let mut parts = create_engine(registry_with_reader(), EngineConfig::with_sample_rate(SAMPLE_RATE));
         let controller = &mut parts.controller;
         // A patch has exactly one Transport, and the engine starts with it.
         let module = match controller.transport_module() {
             Some(transport) if descriptor.id == "loom.clock.transport" => transport,
             _ => controller.add_module(descriptor.id).unwrap(),
         };
+        for (index, slot) in descriptor.data.iter().enumerate() {
+            if audio_slots(descriptor).any(|name| name == slot.name) {
+                controller.set_data(module, index, test_audio(1)).unwrap();
+            }
+        }
         let lfo = controller.add_module("loom.mod.lfo").unwrap();
         controller.set_param_named(lfo, "rate", 30.0).unwrap();
         let wave = controller.output_ref(lfo, "out").unwrap();

@@ -6,7 +6,7 @@
 
 use crate::common;
 
-use common::{busy_each, changed, choice_failures, dsp_modules, pulses, selector};
+use common::{busy_each, changed, choice_failures, fed, pulses, selector, walked_modules};
 use loom_core::{MidiEvent, ModuleDescriptor, TransportSettings};
 use loom_test::Harness;
 
@@ -14,12 +14,11 @@ use loom_test::Harness;
 /// default and a note left held across `reset()`, so MIDI Note's state is
 /// tested.
 fn harness(descriptor: &'static ModuleDescriptor, running: bool) -> Harness {
+    let start = fed(Harness::new(descriptor).seconds(1.0), descriptor, 1);
     descriptor
         .params
         .iter()
-        .fold(Harness::new(descriptor).seconds(1.0), |h, spec| {
-            h.param(spec.name, changed(spec))
-        })
+        .fold(start, |h, spec| h.param(spec.name, changed(spec)))
         .midi([MidiEvent::note_on(100, 0, 60, 100)])
         .transport(TransportSettings {
             running,
@@ -32,10 +31,11 @@ fn on_busy_inputs(harness: Harness, descriptor: &'static ModuleDescriptor) -> Ha
     busy_each(harness, descriptor)
 }
 
-/// One message per failing option of each DSP module in `ALL`, naming its
+/// One message per failing option of each DSP module in `ALL`, and of the
+/// Buffer Reader with its audio (buffer-reader.md, rule 22), naming its
 /// setting and module, on the harness `build` makes.
 fn failing(build: impl Fn(&'static ModuleDescriptor) -> Harness) -> Vec<String> {
-    dsp_modules()
+    walked_modules()
         .flat_map(|descriptor| choice_failures(descriptor, changed, || build(descriptor), Harness::check_reset))
         .collect()
 }

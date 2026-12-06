@@ -116,9 +116,10 @@ pub struct ParamOptions {
     /// (panel-widgets.md, Number).
     pub key_step: Option<f32>,
     /// True when values read and are typed as a percent of `min` to `max`.
-    /// A descriptor never sets it: the app does, with
-    /// [`ParamSpec::as_share`], on a surface control with a narrower range
-    /// (panels.md, Values on the front panel).
+    /// A descriptor sets it with [`ParamSpec::percent`] for a value that is
+    /// a share of a whole, such as a place in a recording; the app sets it,
+    /// with [`ParamSpec::as_share`], on a surface control with a narrower
+    /// range (panels.md, Values on the front panel).
     pub percent: bool,
     /// Words for a value with a centre at 0, such as Tone's "Dark", "Flat",
     /// and "Thin", or `None`. Set with [`ParamSpec::centred`].
@@ -512,6 +513,14 @@ impl ParamSpec {
     /// Marks the parameter as a whole number.
     pub const fn integer(mut self) -> Self {
         self.options.integer = true;
+        self
+    }
+
+    /// Reads and is typed as a percent of its range, for a value that is a
+    /// share of a whole, such as where a loop starts in a recording: 0.25
+    /// of 0 to 1 reads "25%".
+    pub const fn percent(mut self) -> Self {
+        self.options.percent = true;
         self
     }
 

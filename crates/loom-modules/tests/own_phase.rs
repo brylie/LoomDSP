@@ -5,10 +5,15 @@
 //! run its own phase while the input has no cable. A module that declares
 //! it and forgets the branch reads a constant 0 and plays silence, while its
 //! help page still says "own phase". The list comes from the registry, so a
-//! new module is checked without anyone adding it here.
+//! new module is checked without anyone adding it here. The Buffer Reader is
+//! added by its ID while it is a test module, with the shared test audio
+//! (buffer-reader.md, rule 22). It runs its own `Phasor` (rule 3, a departure
+//! from ADR-0042 item 2), so it is checked for an own phase that moves and a
+//! cable that replaces it, and no check here matches it to a Phase module.
 
-use loom_core::testing::run;
-use loom_core::{ModuleConfig, ModuleDescriptor, PortDefault};
+use crate::common::{audio_slots, test_audio};
+use loom_core::testing::run_with_context;
+use loom_core::{ModuleConfig, ModuleDescriptor, PortDefault, ProcessContext, SlotData};
 
 const RATE: f32 = 48_000.0;
 const FRAMES: usize = 4_800;
@@ -18,6 +23,7 @@ const FRAMES: usize = 4_800;
 fn own_phase_modules() -> Vec<(&'static ModuleDescriptor, usize)> {
     loom_modules::registry()
         .iter()
+        .chain(std::iter::once(&loom_modules::sample::READER))
         .filter(|d| d.role.factory().is_some())
         .filter_map(|d| {
             d.inputs
@@ -66,7 +72,19 @@ fn render_with(descriptor: &ModuleDescriptor, cables: &[(usize, &[f32])]) -> Vec
     }
     let mut outputs: Vec<Vec<f32>> = descriptor.outputs.iter().map(|_| vec![0.0; FRAMES]).collect();
     let mut outputs: Vec<&mut [f32]> = outputs.iter_mut().map(Vec::as_mut_slice).collect();
-    run(module.as_mut(), RATE, &inputs, &connected, &mut outputs, &[]);
+    let data: Vec<SlotData> = descriptor
+        .data
+        .iter()
+        .map(|slot| {
+            if audio_slots(descriptor).any(|name| name == slot.name) {
+                test_audio(1)
+            } else {
+                SlotData::Empty
+            }
+        })
+        .collect();
+    let ctx = ProcessContext::new(RATE, FRAMES, &[]).with_data(&data);
+    run_with_context(module.as_mut(), &ctx, &inputs, &connected, &mut outputs);
     outputs[0].to_vec()
 }
 

@@ -204,6 +204,36 @@ fn a_tone_restarts_from_phase_zero_and_fades_in() {
     }
 }
 
+/// A Buffer Reader playing the shared test audio into Audio Out, from an
+/// engine whose registry holds the reader (buffer-reader.md, rule 22).
+fn reader(mode: OutputSafety) -> EngineParts {
+    let config = EngineConfig {
+        output_safety: mode,
+        ..EngineConfig::with_sample_rate(SAMPLE_RATE)
+    };
+    let mut parts = create_engine(registry_with_reader(), config);
+    let c = &mut parts.controller;
+    let reader = c.add_module(loom_modules::sample::READER.id).unwrap();
+    let slot = loom_modules::sample::READER.data_index("audio").unwrap();
+    c.set_data(reader, slot, test_audio(1)).unwrap();
+    play(&mut parts, reader, "out");
+    parts
+}
+
+/// A Buffer Reader restarts from `start` and fades in: after the reset
+/// frame the output is what a new engine plays.
+#[test]
+fn a_buffer_reader_restarts_from_start_and_fades_in() {
+    for mode in [OutputSafety::LowLatency, OutputSafety::Clean, OutputSafety::Off] {
+        let fresh = render_panic(&mut reader(mode), 4 * fade(), 128, usize::MAX);
+        let at = 10_000;
+        let out = render_panic(&mut reader(mode), at + 4 * fade(), 128, at);
+        let reset = at + fade();
+        assert_eq!(&out[reset..], &fresh[..out.len() - reset], "{mode}");
+        assert_eq!(out[reset], 0.0, "{mode}: the fade-in starts at 0");
+    }
+}
+
 /// Output with a panic at frame N is the same at block sizes 1, 77, and
 /// 512, including when N falls inside the engine's internal blocks.
 #[test]

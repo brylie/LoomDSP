@@ -7,7 +7,10 @@ fn every_test_module_registers() {
     register(&mut registry).unwrap();
     assert_eq!(registry.len(), ALL.len());
     for descriptor in ALL {
-        assert!(descriptor.id.starts_with("test."), "{}", descriptor.id);
+        // The Buffer Reader waits here under its own ID until each audio
+        // file can state its rights (buffer-reader.md, rule 18).
+        let reader = descriptor.id == crate::sample::READER.id;
+        assert!(descriptor.id.starts_with("test.") || reader, "{}", descriptor.id);
     }
 }
 
