@@ -53,57 +53,83 @@ Bends a signal through a curve to add harmonics.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
-## Notes
+## When to use it
 
-The Shaper bends each sample through a curve. A bent wave is no longer a pure sine, so it gains harmonics: tones at whole-number multiples of its pitch. The theory is in [Distortion and aliasing](../learn/distortion-and-aliasing.md), and the full rules in the [Shapers and Drive specification](../design/shapers.md).
+The Shaper bends each sample through a curve. A bent wave is no longer a pure sine, so it gains harmonics: tones at whole-number multiples of its pitch. The [design](../design/shapers.md) has every rule, and [Distortion and aliasing](../learn/distortion-and-aliasing.md) explains the ideas.
 
-### The curves
+- **Saturate.** Smooth and warm. It rounds the top of the wave softly, so the harmonics it adds are odd ones that fall away fast.
+- **Soft clip.** A rounded top that turns flat at the clip. Below the clip it adds mostly the third harmonic.
+- **Hard clip.** A flat top. Many odd harmonics, bright and buzzy.
+- **Fold.** The wave folds back each time it reaches the edge. Each fold adds a new bend, so turning Drive up gives a brighter tone that moves.
+- **Rectify.** Turns the bottom half of the wave up. On a sine it sounds an octave higher. Even harmonics.
+- **Half rectify.** Keeps the top half of the wave and silences the bottom. Even and odd harmonics, a hollow, reedy sound.
+- **Harmonic.** Turns a full-scale sine into one harmonic of it, the one Harmonic names. See below.
+- **Bias.** Moves the signal off the curve's centre before the curve, so the curve bends the two halves of the wave differently. That adds even harmonics to the odd curves, for a rounder, warmer tone. It adds no offset: with no input, the Shaper stays silent at any bias.
+- **Mix.** 0 is the input alone, and 1 the shaped signal alone.
 
-- **Saturate:** smooth and warm. It rounds the top of the wave softly, so the harmonics it adds are odd ones that fall away fast.
-- **Soft clip:** a rounded top that turns flat at the clip. Below the clip it adds mostly the third harmonic.
-- **Hard clip:** a flat top. Many odd harmonics, bright and buzzy.
-- **Fold:** the wave folds back each time it reaches the edge. Each fold adds a new bend, so turning Drive up gives a brighter tone that moves.
-- **Rectify:** turns the bottom half of the wave up. On a sine it sounds an octave higher. Even harmonics.
-- **Half rectify:** keeps the top half of the wave and silences the bottom. Even and odd harmonics, a hollow, reedy sound.
-- **Harmonic:** turns a full-scale sine into one harmonic of it, the one Harmonic names (see below).
+## Harmonic needs a full-scale sine
 
-Bias moves the signal off the curve's centre before the curve, so the curve bends the two halves of the wave differently. That adds even harmonics to the odd curves, for a rounder, warmer tone. It adds no offset: with no input, the Shaper stays silent at any bias.
+Harmonic uses a Chebyshev curve. With Drive at 0, a sine at full scale, from -1 to 1, comes out as a sine at the harmonic Harmonic names: at 3, three times as high. Only then is it one clean harmonic.
 
-### Harmonic needs a full-scale sine
+- **A quieter sine** gives a mix of lower harmonics. At half scale, Harmonic 3 gives mostly the input's own pitch, with the third 19 dB down.
+- **Drive** pushes the sine past full scale, where it is clipped, and many harmonics come out.
+- **So** feed it an oscillator straight in, and leave Drive at 0. The [Harmonic Bell](../../examples/patches/harmonic-bell.ron) example does this, with the envelope after the Shaper, so the Shaper always sees the whole sine.
+- **A quiet signal** through an odd Harmonic comes out louder and turned upside down: Harmonic 3 makes it 3 times louder.
 
-Harmonic uses a Chebyshev curve. With Drive at 0, a sine at full scale, from -1 to 1, comes out as a sine at the harmonic Harmonic names: at 3, three times as high. Only then is it one clean harmonic:
-
-- a quieter sine gives a mix of lower harmonics. At half scale, Harmonic 3 gives mostly the input's own pitch, with the third 19 dB down;
-- Drive pushes the sine past full scale, where it is clipped, and many harmonics come out.
-
-So feed it an oscillator straight in, and leave Drive at 0. The **Harmonic Bell** example (`examples/patches/harmonic-bell.ron`) does this: a full-scale sine, Drive at 0, and the envelope after the Shaper, so the Shaper always sees the whole sine.
-
-A quiet signal through an odd Harmonic comes out louder and turned upside down: Harmonic 3 makes it 3 times louder.
-
-### Match
+## Match
 
 Match keeps the level steady as you turn Drive, so you hear the change in the sound and not a jump in loudness. It is a fixed gain for each curve and drive, set so that a sine at -6 dBFS keeps its level. It is on by default, because the point of the Shaper is that more drive gives more character, not more level. Dynamics' Match is off by default: there it is for comparing before and after.
 
-A fixed gain is right for one level only. With Match on, through the curve:
+A fixed gain is right for one level only. With Match on, at -30, -18, and 0 dBFS in, the level changes by:
 
-| Curve | Drive | -30 dBFS in | -18 dBFS in | 0 dBFS in |
-|---|---|---|---|---|
-| Saturate | +12 dB | +4.9 dB | +4.4 dB | -4.9 dB |
-| Saturate | +24 dB | +14.8 dB | +10.4 dB | -5.8 dB |
-| Hard clip | +36 dB | +23.0 dB | +11.8 dB | -6.0 dB |
-| Fold | +12 dB | +8.9 dB | +8.9 dB | -5.7 dB |
+- **Saturate at +12 dB:** +4.9 dB, +4.4 dB, and -4.9 dB.
+- **Saturate at +24 dB:** +14.8 dB, +10.4 dB, and -5.8 dB.
+- **Hard clip at +36 dB:** +23.0 dB, +11.8 dB, and -6.0 dB.
+- **Fold at +12 dB:** +8.9 dB, +8.9 dB, and -5.7 dB.
+
+What that means when you play:
 
 - **An oscillator straight in comes out quieter.** Oscillators put out a full-scale signal, so with real drive it comes out 5 to 6 dB quieter, and about 4 dB quieter at the default drive with Saturate. Raise Output to make up for it.
 - **A quiet tail at high drive comes out louder,** so a note's release can swell as it fades.
-- **A high tone through a bright curve at high drive comes out quieter.** The Shaper removes the harmonics that would fold back below half the sample rate (see below), and they carry part of the level. At 1 kHz this is up to 6 to 8 dB for Fold, Rectify, and the even Harmonics.
+- **A high tone through a bright curve at high drive comes out quieter.** The Shaper removes the harmonics that would fold back below half the sample rate, and they carry part of the level. At 1 kHz this is up to 6 to 8 dB for Fold, Rectify, and the even Harmonics.
 - **Harmonic** holds the level within about 2.6 dB, and the other curves within 0.5 dB, for a -6 dBFS sine near 100 Hz.
 
-### Aliasing and the treble
+## Aliasing and the treble
 
-A harmonic above half the sample rate cannot be played. It folds back as a tone at a pitch that is no harmonic of the note, which sounds harsh and out of tune. This is aliasing. The Shaper uses a method that cuts most of it with no added latency (the [antiderivative method](../learn/distortion-and-aliasing.md#4-the-antiderivative-method)), but it costs a little treble: the shaped signal is about 0.5 dB quieter at 5 kHz, 2 dB at 10 kHz, and 5 dB at 15 kHz, at 48 kHz. Mix below 100% blends the dry signal back in, which lessens the loss.
+- **Aliasing.** A harmonic above half the sample rate cannot be played. It folds back as a tone at a pitch that is no harmonic of the note, which sounds harsh and out of tune. The Shaper uses a method that cuts most of it with no added latency.
+- **The treble it costs.** The shaped signal is about 0.5 dB quieter at 5 kHz, 2 dB at 10 kHz, and 5 dB at 15 kHz, at 48 kHz. Mix below 100% blends the dry signal back in, which lessens the loss.
+- **What it cannot fix.** Fold, Rectify, and the even Harmonics still alias heavily above +24 dB of drive on a bright input. Use less drive, or put a low-pass filter before the Shaper.
+- **Control signals.** The Shaper is for audio. Its DC blocker removes the offset that an even curve adds, and it would also bend a slow LFO or an envelope out of shape. To bend a control signal, use Remap or Math.
 
-Fold, Rectify, and the even Harmonics still alias heavily above +24 dB of drive on a bright input, whatever the method. Use less drive, or put a lowpass filter before the Shaper.
+## Example patch
 
-### Shaping control signals
+A saw bass an octave below the keys, warmed by Saturate with a little bias. Play low notes. The example patch [Saturated Bass](../../examples/patches/saturated-bass.ron) is the same voice with a filter.
 
-The Shaper is for audio. Its DC blocker removes the offset that an even curve adds, and it would also bend a slow LFO or an envelope out of shape. To bend a control signal, use Remap or Math.
+```ron
+Patch(
+    version: 1,
+    metadata: Metadata(name: "Warm Bass"),
+    modules: [
+        PatchModule(id: 1, kind: "loom.midi.note@1"),
+        PatchModule(id: 2, kind: "loom.osc.saw@1", params: {"octave": -1.0}),
+        PatchModule(id: 3, kind: "loom.distort.shaper@1", params: {"drive": 0.5, "bias": 0.15}),
+        PatchModule(id: 4, kind: "loom.env.envelope@1", params: {"release": 0.15}),
+        PatchModule(id: 5, kind: "loom.level.amp@1", params: {"gain": 0.5}),
+        PatchModule(id: 6, kind: "loom.io.audio-out@1"),
+    ],
+    cables: [
+        PatchCable(from: (1, "pitch"), to: (2, "pitch")),
+        PatchCable(from: (1, "gate"), to: (4, "gate")),
+        PatchCable(from: (2, "out"), to: (3, "in")),
+        PatchCable(from: (3, "out"), to: (5, "in")),
+        PatchCable(from: (4, "out"), to: (5, "level")),
+        PatchCable(from: (5, "out"), to: (6, "in")),
+    ],
+)
+```
+
+## See also
+
+- [Distortion and aliasing](../learn/distortion-and-aliasing.md)
+- [Dynamics](loom.dyn.dynamics.md), whose Match is for comparing before and after
+- [Remap](loom.level.remap.md), for bending a control signal
