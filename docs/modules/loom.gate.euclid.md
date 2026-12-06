@@ -15,7 +15,7 @@ Spreads a number of hits as evenly as possible over a number of steps, driven by
 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
-| **Phase** (`phase`) | phase | bar phase | One cycle plays the whole pattern. A cable here drives it in either mode. With no cable, Phase mode follows the bar. |
+| **Phase** (`phase`) | phase | bar phase | One cycle plays the whole pattern. A cable here drives it in either mode. With no cable, Phase mode follows the bar and waits while the transport is stopped. |
 | **Clock** (`clock`) | gate | 0 | Each rising edge moves one step, in Clock mode while the phase input has no cable. |
 | **Reset** (`reset`) | gate | 0 | A rising edge makes the next clock play the first step, in Clock mode while the phase input has no cable. |
 
@@ -52,7 +52,7 @@ Spreads a number of hits as evenly as possible over a number of steps, driven by
 
 Use it for rhythms that feel musical with very little setting up. Choose how many steps and how many hits, and it spreads the hits as evenly as it can: 3 in 8 is `x..x..x.`. Then turn **Rotation** to move the pattern against the others. Two or three of these at different settings make a full, interlocking groove.
 
-In **Phase** mode the pattern follows a phase, so with no cable it fills one bar and holds when the transport stops. In **Clock** mode each clock moves one step. The module waits for its first clock, and **Reset** returns it to that wait, so the next clock always plays the first step.
+In **Phase** mode the pattern follows a phase, so with no cable it fills one bar and waits for the transport: it is silent while stopped, and after a stop or a jump it plays from the next step boundary, so no hit lands out of time. In **Clock** mode each clock moves one step. The module waits for its first clock, and **Reset** returns it to that wait, so the next clock always plays the first step.
 
 **Trigger** fires on each hit, **Gate** is high for the whole of each hit step, and **Accent** fires on the first hit of the pattern. A change of the knobs is heard at the next step.
 

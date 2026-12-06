@@ -120,8 +120,8 @@ pub static LFO: ModuleDescriptor = ModuleDescriptor {
             Widget::select(1, 5, "sync"),
             Widget::select(8, 5, "shape"),
             // One of these shows, by the sync mode (ADR-0030).
-            Widget::knob(3, 7, "rate"),
-            Widget::knob(9, 7, "cycles"),
+            Widget::knob(6, 7, "rate"),
+            Widget::number(5, 7, "cycles"),
         ],
     ),
     displays: &[],

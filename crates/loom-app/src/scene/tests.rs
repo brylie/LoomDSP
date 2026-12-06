@@ -564,17 +564,13 @@ fn a_box_ring_stays_in_its_cell_and_off_the_tiles_edge() {
 }
 
 /// The controls whose longest values are cut in their caption's place while
-/// they have the focus: an octave's three decimals with its unit, and a
-/// Clock rate's dotted and triplet names, which Gate Shaper's two note knobs
-/// share. The value field and the inspector show them whole.
-const VALUES_CUT: [(&str, &str); 7] = [
+/// they have the focus: a Clock rate's dotted and triplet names, which Gate
+/// Shaper's two note knobs share. The value field and the inspector show
+/// them whole. An octave is a whole number, so its value fits.
+const VALUES_CUT: [(&str, &str); 3] = [
     ("loom.clock.clock", "rate"),
     ("loom.gate.shaper", "delay_note"),
     ("loom.gate.shaper", "length_note"),
-    ("loom.osc.pulse", "octave"),
-    ("loom.osc.saw", "octave"),
-    ("loom.osc.sine", "octave"),
-    ("loom.osc.triangle", "octave"),
 ];
 
 /// Every built-in module's parameter values at their defaults, and again at
@@ -1512,8 +1508,9 @@ fn the_level_meter_closes_up_its_history() {
     assert_eq!(both.widgets[1].x, 3);
 }
 
-/// The Shaper's second row of knobs closes up and centres in every curve
-/// but Harmonic, and the tile keeps its size (shapers.md, Shaper panel).
+/// The Shaper's Curve row closes up and centres in every curve but
+/// Harmonic, where Harmonic sits between Curve and Match, and the tile keeps
+/// its size (shapers.md, Shaper panel).
 #[test]
 fn the_shaper_closes_up_without_harmonic() {
     let d = &loom_modules::distort::shaper::SHAPER;
@@ -1532,17 +1529,21 @@ fn the_shaper_closes_up_without_harmonic() {
     for c in 0..6 {
         values[curve] = c as f32;
         let panel = panel_for(d, &values);
-        assert_eq!((panel.width, panel.height), (13, 14));
+        assert_eq!((panel.width, panel.height), (14, 14));
         assert!(place(&panel, "harmonic").0, "curve {c}");
+        assert_eq!(place(&panel, "curve"), (false, 2, 6), "curve {c}");
+        assert_eq!(place(&panel, "match"), (false, 8, 6), "curve {c}");
         assert_eq!(place(&panel, "mix"), (false, 3, 11), "curve {c}");
         assert_eq!(place(&panel, "output"), (false, 7, 11), "curve {c}");
     }
     values[curve] = 6.0;
     let panel = panel_for(d, &values);
-    assert_eq!((panel.width, panel.height), (13, 14));
-    assert_eq!(place(&panel, "harmonic"), (false, 1, 11));
-    assert_eq!(place(&panel, "mix"), (false, 5, 11));
-    assert_eq!(place(&panel, "output"), (false, 9, 11));
+    assert_eq!((panel.width, panel.height), (14, 14));
+    assert_eq!(place(&panel, "curve"), (false, 0, 6));
+    assert_eq!(place(&panel, "harmonic"), (false, 6, 6));
+    assert_eq!(place(&panel, "match"), (false, 11, 6));
+    assert_eq!(place(&panel, "mix"), (false, 3, 11));
+    assert_eq!(place(&panel, "output"), (false, 7, 11));
 }
 
 /// A new meter gets the size of its default view, not of the whole panel.
@@ -2447,4 +2448,21 @@ fn a_step_grid_has_no_panel_value() {
             assert!(values.get(module.0, index).is_none(), "grid {index}");
         }
     }
+}
+
+/// The tempo and time signature the app shows and steps rings by are the
+/// ones set on the Transport's tile, at once: the controller's own
+/// settings never hear the tile (module audit A-09).
+#[test]
+fn the_played_transport_is_the_transport_tiles() {
+    let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
+    let c = &mut parts.controller;
+    let transport = c.add_module("loom.clock.transport").unwrap();
+    c.commit().unwrap();
+    c.set_param_named(transport, "tempo", 90.0).unwrap();
+    c.set_param_named(transport, "numerator", 6.0).unwrap();
+    // The denominator's choices are 1, 2, 4, 8, and 16.
+    c.set_param_named(transport, "denominator", 3.0).unwrap();
+    assert_eq!(played_tempo(c), 90.0);
+    assert_eq!(played_signature(c), loom_core::TimeSignature::new(6, 8));
 }

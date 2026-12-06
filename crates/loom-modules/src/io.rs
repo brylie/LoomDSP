@@ -122,7 +122,8 @@ pub static AUDIO_IN: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: loom_core::ParamOptions::DEFAULT,
         }
-        .integer(),
+        .integer()
+        .choices(&["Off", "On"]),
     ],
     role: ModuleRole::Dsp(|config| {
         Box::new(AudioIn {

@@ -35,22 +35,27 @@ fn fired(n: f32, offset: f32, trigger_in: &[f32], reset: &[f32]) -> Vec<usize> {
     result
 }
 
+/// The first trigger after the start fires, then every second (clock.md,
+/// Clock Divide: the first clock plays the first step).
 #[test]
-fn n_2_offset_0_fires_on_2_4_6() {
+fn n_2_offset_0_fires_on_1_3_5() {
     let input = pulses(6);
-    assert_eq!(fired(2.0, 0.0, &input, &vec![0.0; input.len()]), [2, 4, 6]);
+    assert_eq!(fired(2.0, 0.0, &input, &vec![0.0; input.len()]), [1, 3, 5]);
 }
 
+/// Offset makes each firing later by that many triggers.
 #[test]
-fn n_2_offset_1_fires_on_1_3_5() {
+fn n_2_offset_1_fires_on_2_4_6() {
     let input = pulses(6);
-    assert_eq!(fired(2.0, 1.0, &input, &vec![0.0; input.len()]), [1, 3, 5]);
+    assert_eq!(fired(2.0, 1.0, &input, &vec![0.0; input.len()]), [2, 4, 6]);
 }
 
+/// Offset N minus 1 fires on the Nth trigger, once per whole group: N 4 and
+/// Offset 3 fire on the 4th, 8th, and 12th, as the help says.
 #[test]
-fn offset_n_minus_1_fires_on_the_first_trigger() {
-    let input = pulses(9);
-    assert_eq!(fired(4.0, 3.0, &input, &vec![0.0; input.len()]), [1, 5, 9]);
+fn offset_n_minus_1_fires_on_the_nth_trigger() {
+    let input = pulses(12);
+    assert_eq!(fired(4.0, 3.0, &input, &vec![0.0; input.len()]), [4, 8, 12]);
 }
 
 #[test]
@@ -64,7 +69,7 @@ fn offset_of_n_or_more_counts_as_n_minus_1() {
     let input = pulses(7);
     let silent = vec![0.0; input.len()];
     assert_eq!(fired(3.0, 10.0, &input, &silent), fired(3.0, 2.0, &input, &silent));
-    assert_eq!(fired(3.0, 10.0, &input, &silent), [1, 4, 7]);
+    assert_eq!(fired(3.0, 10.0, &input, &silent), [3, 6]);
 }
 
 #[test]
@@ -73,25 +78,27 @@ fn reset_starts_the_count_again() {
     let input = pulses(7);
     let mut reset = vec![0.0; input.len()];
     reset[5] = 1.0;
-    // Without the reset: 2, 4, 6. After it, counting starts again at
-    // trigger 4, so the second and fourth after it fire: 5 and 7.
-    assert_eq!(fired(2.0, 0.0, &input, &reset), [2, 5, 7]);
+    // Before the reset: 1 and 3. After it, counting starts again at
+    // trigger 4, so the first and third after it fire: 4 and 6.
+    assert_eq!(fired(2.0, 0.0, &input, &reset), [1, 3, 4, 6]);
 }
 
+/// A reset and a trigger on one frame: the reset comes first, so that
+/// trigger is the first after it, and it fires.
 #[test]
-fn trigger_on_the_reset_frame_counts_as_the_first() {
+fn a_reset_and_a_trigger_on_one_frame_fire() {
     let input = pulses(5);
     let mut reset = vec![0.0; input.len()];
     // Reset on the same frame as trigger 2.
     reset[2] = 1.0;
-    assert_eq!(fired(2.0, 0.0, &input, &reset), [3, 5]);
+    assert_eq!(fired(2.0, 0.0, &input, &reset), [1, 2, 4]);
 }
 
 #[test]
 fn a_held_gate_counts_once() {
     let mut input = vec![1.0; 10];
     input.extend([0.0, 1.0, 1.0, 0.0]);
-    assert_eq!(fired(2.0, 0.0, &input, &vec![0.0; input.len()]), [2]);
+    assert_eq!(fired(2.0, 0.0, &input, &vec![0.0; input.len()]), [1]);
 }
 
 #[test]
@@ -109,7 +116,7 @@ fn changing_n_keeps_the_count_since_reset() {
         &mut [&mut out],
         &[],
     );
-    assert_eq!(out.iter().filter(|&&v| v == 1.0).count(), 2, "triggers 2 and 4");
+    assert_eq!(out.iter().filter(|&&v| v == 1.0).count(), 3, "triggers 1, 3, and 5");
 
     module.set_param(0, 3.0);
     let second = pulses(3);
@@ -123,11 +130,11 @@ fn changing_n_keeps_the_count_since_reset() {
         &mut [&mut out],
         &[],
     );
-    // The count goes on from 5, so only trigger 6 fires, as if N had been
-    // 3 since the reset. A count kept modulo 2 would be at 1, and fire
-    // on trigger 7 instead.
+    // The count goes on from 5, so only trigger 7 fires, as if N had been
+    // 3 since the reset (triggers 1, 4, 7). A count kept modulo 2 would be
+    // at 1, and fire on trigger 8 instead.
     let fired: Vec<usize> = (0..out.len()).filter(|&i| out[i] == 1.0).map(|i| i / 2 + 6).collect();
-    assert_eq!(fired, [6]);
+    assert_eq!(fired, [7]);
 }
 
 #[test]

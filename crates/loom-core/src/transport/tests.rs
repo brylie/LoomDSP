@@ -42,6 +42,7 @@ fn stopping_holds_and_starting_continues() {
     assert!(transport.info(100_001).position() > held);
 }
 
+/// A reset jumps for one block, and says it was a reset.
 #[test]
 fn reset_jumps_for_one_block() {
     let mut transport = Transport::new(SAMPLE_RATE);
@@ -49,9 +50,12 @@ fn reset_jumps_for_one_block() {
     let info = transport.info(5_000);
     assert_eq!(info.position(), 0.0);
     assert!(info.jumped());
+    assert!(info.was_reset(), "a reset is a jump that says so");
     assert!(!info.later(1).jumped());
+    assert!(!info.later(1).was_reset());
     transport.end_block();
     assert!(!transport.info(5_100).jumped());
+    assert!(!transport.info(5_100).was_reset());
 }
 
 /// A rate phase counts cycles from position 0, and a one-bar cycle is
@@ -67,7 +71,8 @@ fn rate_phase_counts_from_bar_one() {
     assert_eq!(info.phase_at(0, 2.0), 0.625);
     for frame in [0, 1, 77, 10_000] {
         assert_eq!(info.phase_at(frame, 3.5), info.bar_phase_at(frame));
-        assert_eq!(info.phase_at(frame, 1.0), info.beat_phase_at(frame));
+        // In 7/8 a beat is an eighth note: half a quarter.
+        assert_eq!(info.phase_at(frame, 0.5), info.beat_phase_at(frame));
     }
 }
 
@@ -83,6 +88,7 @@ fn a_time_signature_change_is_a_jump() {
     transport.set_time_signature(TimeSignature::new(3, 4));
     let info = transport.info(100);
     assert!(info.jumped());
+    assert!(!info.was_reset(), "a new time signature is not a reset");
     assert_eq!(info.position(), before, "the position does not move");
     transport.end_block();
     transport.apply(
@@ -97,7 +103,7 @@ fn a_time_signature_change_is_a_jump() {
     );
     let info = transport.info(200);
     assert_eq!(info.tempo(), MAX_TEMPO);
-    assert_eq!(info.beats_per_bar(), 3.0, "an invalid time signature is ignored");
+    assert_eq!(info.quarters_per_bar(), 3.0, "an invalid time signature is ignored");
     assert!(!info.playing() && !info.jumped());
     transport.apply(
         300,
@@ -107,19 +113,21 @@ fn a_time_signature_change_is_a_jump() {
         },
     );
     assert!(transport.info(300).jumped());
+    assert!(transport.info(300).was_reset());
     assert_eq!(transport.info(300).position(), 0.0);
 }
 
 #[test]
 fn phases_stay_below_one() {
-    assert_eq!(phase(0.999_999_999_9), 0.0);
-    assert_eq!(phase(3.0), 0.0);
-    assert_eq!(phase(2.25), 0.25);
+    assert_eq!(cycle(0.999_999_999_9), (1, 0.0), "rounds up to the next cycle's start");
+    assert_eq!(cycle(3.0), (3, 0.0));
+    assert_eq!(cycle(2.25), (2, 0.25));
+    assert_eq!(cycle(-0.25), (-1, 0.75));
 }
 
 #[test]
 fn time_signatures() {
-    assert_eq!(TimeSignature::new(7, 8).beats_per_bar(), 3.5);
+    assert_eq!(TimeSignature::new(7, 8).quarters_per_bar(), 3.5);
     assert_eq!(TimeSignature::new(6, 8).to_string(), "6/8");
     assert!(TimeSignature::new(32, 16).is_valid());
     assert!(!TimeSignature::new(0, 4).is_valid());
@@ -168,4 +176,31 @@ fn tempo_is_clamped() {
     assert_eq!(clamp_tempo(1_000.0), MAX_TEMPO);
     assert_eq!(clamp_tempo(f64::NAN), DEFAULT_TEMPO);
     assert_eq!(clamp_tempo(96.0), 96.0);
+}
+
+/// `bar_at` gives the bar number, from 0 for bar 1, and the bar phase from
+/// one quotient: they agree with `bar_phase_at`, in 4/4 and in 3/4.
+#[test]
+fn the_bar_number_and_phase_agree() {
+    let at = |beats: f64, numerator: u32| {
+        let settings = TransportSettings {
+            time_signature: TimeSignature::new(numerator, 4),
+            ..TransportSettings::default()
+        };
+        TransportInfo::new(SAMPLE_RATE, settings, beats)
+    };
+    assert_eq!(at(0.0, 4).bar_at(0), (0, 0.0));
+    assert_eq!(at(9.0, 4).bar_at(0), (2, 0.25));
+    assert_eq!(at(8.0, 4).bar_at(0), (2, 0.0));
+    assert_eq!(at(9.0, 3).bar_at(0), (3, 0.0));
+    assert_eq!(at(10.5, 3).bar_at(0), (3, 0.5));
+    let info = at(9.0, 4);
+    assert_eq!(info.bar_at(1000).1, info.bar_phase_at(1000));
+    // Under a limit at bar 3 (MIDI clock waiting for its next pulse), the
+    // bar is held just below its end: still bar 2, not the next one.
+    let held = TransportInfo {
+        limit: Some(8.0),
+        ..at(9.0, 4)
+    };
+    assert_eq!(held.bar_at(0), (1, 1.0_f32.next_down()));
 }

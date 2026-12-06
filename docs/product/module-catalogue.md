@@ -41,11 +41,11 @@ Timing is phase-driven: a ramp from 0 to 1 sets where in a cycle a module is ([P
 |---|---|---|---|---|---|---|
 | MT-CLOCK-01 | Transport | The patch's one transport: run, reset, and tempo on its panel; bar phase, beat phase, play gate, and bar and beat triggers as outputs. | | M1 | FR-LIB-27 | Built (`loom.clock.transport`) |
 | MT-CLOCK-02 | Clock | A phase, trigger, and gate at musical rates. Later: several outputs, each with its own division, multiplication, and swing. | Timebase | M1 to M3 | FR-LIB-27 | Built in part (`loom.clock.clock`; several outputs, each with its own division, multiplication, and swing, to come) |
-| MT-CLOCK-03 | Clock divide | Fires on every Nth incoming trigger, with an offset. | | M1 | FR-LIB-27 | Built (`loom.logic.divide`) |
+| MT-CLOCK-03 | Clock divide | With Offset 0 it fires on the first trigger after the start or a reset, then every N. Offset makes each firing later: with N 4 and Offset 3 it fires on the 4th, 8th, and 12th trigger. | | M1 | FR-LIB-27 | Built (`loom.logic.divide`) |
 | MT-CLOCK-04 | Quantise to clock | Holds a trigger until the next clock pulse or bar line, so launches land on time. | | M3 | New | Planned |
 | MT-CLOCK-05 | Start and reset hub | Sends one start, stop, and reset to many modules, with an optional delay after a patch loads. | | M3 | New | Planned |
 | MT-PHASE-01 | Phasor | A rising 0 to 1 ramp at a pitch. Proposed: a mode that runs a set number of cycles on a trigger and then stops. | Retrigger | M1 | FR-LIB-01 | Built (`loom.phase.generator`, rate set by pitch, [spec](../design/oscillators.md#the-phase-module)). Musical divisions are Clock's (MT-CLOCK-02), and slow rates the LFO's. The run-and-stop mode is proposed, not built |
-| MT-PHASE-02 | Phase scale | Runs a phase faster or slower by a whole-number ratio, and stays locked to it. | | M1 | FR-LIB-27 | Built (`loom.phase.scale`) |
+| MT-PHASE-02 | Phase scale | Runs a phase faster or slower by a whole-number ratio, and stays locked to it. Divide counts the input's wraps from the first cycle or the last reset. With no cable it follows the bar and counts bars. | | M1 | FR-LIB-27 | Built (`loom.phase.scale`) |
 | MT-PHASE-03 | Phase trigger | Fires a trigger each time a phase wraps. | | M1 | FR-LIB-27 | Built (`loom.phase.trigger`) |
 | MT-PHASE-04 | Phase reset | Restarts a phase at zero on a trigger. Proposed: a hold input that freezes the phase where it is. | | M2 | FR-LIB-01 | Built (`loom.phase.reset`); the hold input is proposed, not built |
 | MT-PHASE-05 | Phase warp | Changes how a phase moves within each cycle without changing its period: offset, bend, S-curve, skew, reverse, and mirror. Proposed: repeating part of a cycle (a stutter), a small seeded change of slope each cycle to loosen the timing, and swing as a named preset. | | M2 to M3 | FR-LIB-01 | Built (`loom.phase.shift`, `loom.phase.reverse`, `loom.phase.warp`, `loom.phase.mirror`, [spec](../design/p2-modules.md#phase-warp-and-phase-mirror-mt-phase-05)); the proposed additions are not planned |
@@ -464,15 +464,15 @@ A role is a contract: a set of port names and core parameter names that a module
 
 | Role | Inputs | Outputs | Core parameters | Declared on |
 |---|---|---|---|---|
-| Sound source `loom.role.source` | `pitch` (pitch, optional), `phase` (phase, optional), `pm` (modulation, optional) | `out` (audio) | `level` (optional), `tune` (st, optional), `octave` (oct, optional) | Sine, Saw, Pulse, Triangle, Noise. Later: Buffer reader, Grain engine, String model |
+| Sound source `loom.role.source` | `pitch` (pitch, optional), `phase` (phase, optional), `pm` (modulation, optional) | `out` (audio) | `tune` (st, optional), `octave` (oct, whole, optional) | Sine, Saw, Pulse, Triangle, Noise. Later: Buffer reader, Grain engine, String model |
 | Filter `loom.role.filter` | `in` (audio), `cutoff` (pitch, optional) | `out` (audio) | `cutoff` (Hz), `resonance` (optional), `drive` (optional) | SVF, One-pole, Ladder. Later: Comb filter, Formant filter |
 | Shaper `loom.role.shaper` | `in` (audio) | `out` (audio) | `drive`, `mix` (optional) | Later: Shaper, Drive |
 | Envelope `loom.role.envelope` | `gate` (gate) | `out` (modulation) | `attack` (s), `release` (s), `decay` (s, optional), `sustain` (optional) | Envelope. Later: Segment envelope, Function generator |
-| Modulator `loom.role.modulator` | none | `out` (modulation) | `rate` (Hz, optional), `amount` (optional) | LFO, Random. Later: Curve reader |
+| Modulator `loom.role.modulator` | none | `out` (modulation) | `rate` (Hz, optional) | LFO. Later: Curve reader |
 | Effect `loom.role.effect` | `in` (audio) | `out` (audio) | `mix` (optional) | Delay line, All-pass, Dynamics, EQ. Later: Reverb, Modulated delay, Bit and rate reducer, Ring and amplitude modulator, Drive |
 | Voice `loom.role.voice` | `pitch` (pitch), `gate` (gate), `velocity` (modulation, optional) | `out` (audio) | `level` (optional) | User sub-patches. Later: Synth voice, Drum voice, Sampler |
 
-Sound source takes a pitch, a phase that replaces the source's own, and a `pm` that moves where the wave is read: an oscillator plays at its pitch with no phase cable, any phase can drive it, and `pm` adds to whichever phase it reads ([oscillators](../design/oscillators.md)). All three are optional, because Noise has none of them. Voice takes the per-voice signals of ADR-0038 in place of a "note in". Most core parameters are optional because the built-in modules do not all have them; `level` and `amount` have no built-in part yet.
+Sound source takes a pitch, a phase that replaces the source's own, and a `pm` that moves where the wave is read: an oscillator plays at its pitch with no phase cable, any phase can drive it, and `pm` adds to whichever phase it reads ([oscillators](../design/oscillators.md)). All three are optional, because Noise has none of them. Voice takes the per-voice signals of ADR-0038 in place of a "note in". Most core parameters are optional because the built-in modules do not all have them, and every one has a built-in part behind it. Modulator has no inputs, so only a module that moves with nothing patched fills it: Random, which moves on a trigger, does not ([sub-patches](../design/sub-patches.md#roles)).
 
 A user's own sub-patch can declare a role and then fill any matching slot (FR-ENCAP-09).
 

@@ -141,7 +141,6 @@ fn panels_follow_the_spec() {
                 ("loom.eq.eq", "high_slope"),
                 ("loom.display.xy", "range"),
                 ("loom.display.xy", "rotate"),
-                ("loom.logic.counter", "first"),
                 ("loom.gate.shaper", "length_mode"),
                 ("loom.gate.shaper", "delay_mode"),
                 ("loom.gate.shaper", "retrigger"),
@@ -177,11 +176,15 @@ fn panels_follow_the_spec() {
             use loom_core::WidgetKind::{Fader, Number, Range};
             let moved = match (descriptor.id, param.name) {
                 ("loom.midi.note", "voices")
-                | ("loom.note.chord", "voices")
+                | ("loom.note.chord", "voices" | "division" | "steps" | "inversion" | "spread")
+                | ("loom.distort.shaper", "harmonic")
                 | ("loom.voice.assign", "voices" | "unison")
                 | ("loom.clock.transport", "tempo")
                 | ("loom.gate.euclid", "steps" | "hits" | "rotation")
-                | ("loom.midi.controller", "controller")
+                | ("loom.midi.controller", "controller" | "channel")
+                | ("loom.mod.lfo", "cycles")
+                | ("loom.route.selector", "count")
+                | ("loom.pitch.scale", "scales")
                 | ("loom.logic.divide", "n" | "offset")
                 | ("loom.logic.counter", "steps")
                 | ("loom.logic.step-select", "steps")
@@ -446,11 +449,27 @@ fn panels_put_the_view_first_then_choices_then_knobs() {
 /// Every named choice a built-in tile shows is a select list, or a toggle
 /// when its names are exactly Off and On. The four knobs are the ones the
 /// spec names, with their reasons (panels.md, Panel layout, principle 6).
+/// Every toggle and button holds a parameter named Off and On, so the
+/// inspector shows it as a switch (module audit A-21).
 #[test]
 fn every_named_choice_is_a_list_or_a_toggle() {
     use loom_core::WidgetKind as K;
     let mut knobs = Vec::new();
     let mut lists = 0;
+    // The on and off parameters of module audit A-21: each keeps a Toggle
+    // or a Button on its tile.
+    let mut switches = vec![
+        ("loom.clock.transport", "run"),
+        ("loom.ui.button", "on"),
+        ("loom.mix.mixer", "mute1"),
+        ("loom.mix.mixer", "mute2"),
+        ("loom.mix.mixer", "mute3"),
+        ("loom.mix.mixer", "mute4"),
+        ("loom.io.audio-in", "mute"),
+        ("loom.display.scope", "auto"),
+        ("loom.display.xy", "rotate"),
+        ("loom.logic.logic", "invert"),
+    ];
     for d in crate::registry().iter() {
         for w in d.panel.widgets {
             assert!(
@@ -462,12 +481,27 @@ fn every_named_choice_is_a_list_or_a_toggle() {
             let Some(param) = d.param_index(w.bind()).map(|index| &d.params[index]) else {
                 continue;
             };
-            if !w.is_control() || param.options.choices.is_empty() {
+            if !w.is_control() {
+                continue;
+            }
+            if matches!(w.kind, K::Toggle | K::Button { .. }) {
+                // A transient one on a Button is a press, not a state
+                // (panels.md, Choice names).
+                let press = param.options.transient && matches!(w.kind, K::Button { .. });
+                assert!(
+                    param.is_off_on() || press,
+                    "{}.{} is not named Off and On",
+                    d.id,
+                    param.name
+                );
+                switches.retain(|&(id, name)| (id, name) != (d.id, param.name));
+                continue;
+            }
+            if param.options.choices.is_empty() {
                 continue;
             }
             match w.kind {
                 K::Select => lists += 1,
-                K::Toggle => assert!(param.is_off_on(), "{}.{}", d.id, param.name),
                 K::Knob => knobs.push((d.id, param.name)),
                 _ => panic!("{}.{} is a {:?}", d.id, param.name, w.kind),
             }
@@ -484,6 +518,10 @@ fn every_named_choice_is_a_list_or_a_toggle() {
         ]
     );
     assert!(lists >= 24, "{lists} lists");
+    assert!(
+        switches.is_empty(),
+        "not a Toggle or a Button on the tile: {switches:?}"
+    );
 }
 
 /// No built-in panel is more than one grid unit wider than its widest
@@ -504,5 +542,131 @@ fn panels_are_no_wider_than_their_rows() {
             d.id,
             d.panel.width
         );
+    }
+}
+
+/// "Which one of N" is a phase from 0 to 1 on both sides: Scale and
+/// Tuning's `scale` output and the `select` inputs it can drive (module
+/// audit A-12).
+#[test]
+fn which_one_of_n_is_a_phase() {
+    let span = loom_core::PortRange::Span(0.0, 1.0);
+    let selector = &super::route::SELECTOR;
+    let scale = &super::pitch::SCALE;
+    assert_eq!(selector.inputs[selector.input_index("select").unwrap()].range, span);
+    assert_eq!(scale.inputs[scale.input_index("select").unwrap()].range, span);
+    assert_eq!(scale.outputs[scale.output_index("scale").unwrap()].range, span);
+}
+
+/// Every parameter of a role is filled by at least one module that fills
+/// the role, so a slot never offers a control that no choice has (module
+/// audit A-10). A role that no built module fills yet is skipped: its
+/// parameters wait for the module its spec names.
+#[test]
+fn every_role_parameter_has_a_module_behind_it() {
+    let mut missing = Vec::new();
+    for role in loom_core::roles::ALL {
+        let fillers: Vec<_> = super::ALL
+            .iter()
+            .filter(|d| d.id.starts_with("loom."))
+            .flat_map(|d| {
+                d.roles
+                    .iter()
+                    .filter(|f| std::ptr::eq(f.role, *role))
+                    .map(move |f| (d, f))
+            })
+            .collect();
+        if fillers.is_empty() {
+            continue;
+        }
+        for param in role.params {
+            let filled = fillers
+                .iter()
+                .any(|(d, f)| d.param_index(&f.own_param(param.name)).is_some());
+            if !filled {
+                missing.push(format!("{} {}", role.id, param.name));
+            }
+        }
+    }
+    assert!(missing.is_empty(), "role parameters no module fills: {missing:?}");
+}
+
+/// A parameter in octaves is a whole number, since the modules round it
+/// (module audit A-22, oscillators.md).
+#[test]
+fn octaves_are_whole_numbers() {
+    for descriptor in super::ALL {
+        for param in descriptor.params.iter().filter(|p| p.unit == "oct") {
+            assert!(param.options.integer, "{} {}", descriptor.id, param.name);
+        }
+    }
+}
+
+/// A whole octave reads as a whole number, with no decimals: a Sine one
+/// octave down reads "-1 oct" (module audit A-22).
+#[test]
+fn a_whole_octave_reads_whole() {
+    let octave = &crate::osc::SINE.params[crate::osc::SINE.param_index("octave").unwrap()];
+    assert_eq!(octave.value_text(-1.0), "-1 oct");
+    assert_eq!(octave.value_text(0.0), "0 oct");
+}
+
+/// An on and off parameter is a choice named Off and On, so the inspector
+/// shows a switch and the help page names the two values (module audit
+/// A-21, panels.md, Choice names). A transient one is a momentary button,
+/// not a state, and stays a plain number.
+#[test]
+fn on_and_off_parameters_are_named() {
+    let mut unnamed = Vec::new();
+    for descriptor in super::ALL.iter().filter(|d| d.id.starts_with("loom.")) {
+        for param in descriptor.params {
+            let off_on = param.options.integer && param.min == 0.0 && param.max == 1.0;
+            if off_on && !param.options.transient && param.options.choices.is_empty() {
+                unnamed.push(format!("{} {}", descriptor.id, param.name));
+            }
+        }
+    }
+    assert!(unnamed.is_empty(), "on and off parameters with no names: {unnamed:?}");
+}
+
+/// A count of things is a Number on the tile, never a Knob (module audit
+/// A-30): a whole number with no unit and no choice names. A whole number
+/// with a unit, such as Octave, is an amount and may be a knob. The two
+/// exceptions are the ones panels.md, principle 11, names.
+#[test]
+fn counts_are_numbers_on_the_tile() {
+    let exceptions = [("loom.clock.transport", "numerator"), ("loom.fx.delay", "taps")];
+    let mut knobs = Vec::new();
+    for descriptor in super::ALL.iter().filter(|d| d.id.starts_with("loom.")) {
+        for widget in descriptor.panel.widgets {
+            if widget.kind != loom_core::WidgetKind::Knob {
+                continue;
+            }
+            for name in widget.params() {
+                let Some(index) = descriptor.param_index(name) else {
+                    continue;
+                };
+                let param = &descriptor.params[index];
+                if param.options.integer
+                    && param.unit.is_empty()
+                    && param.options.choices.is_empty()
+                    && !exceptions.contains(&(descriptor.id, param.name))
+                {
+                    knobs.push(format!("{} {}", descriptor.id, param.name));
+                }
+            }
+        }
+    }
+    assert!(knobs.is_empty(), "counts shown as knobs: {knobs:?}");
+}
+
+/// No frequency knob goes past 20 kHz, where the modules hold every
+/// frequency below half the sample rate (module audit A-20).
+#[test]
+fn frequencies_stop_at_20_khz() {
+    for descriptor in super::ALL {
+        for param in descriptor.params.iter().filter(|p| p.unit == "Hz") {
+            assert!(param.max <= 20_000.0, "{} {}: {}", descriptor.id, param.name, param.max);
+        }
     }
 }

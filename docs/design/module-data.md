@@ -149,7 +149,7 @@ A clip of notes, which the Note cycle (MT-ARR-01, [#52](https://github.com/bryli
 
 - **A note has start values only.** It holds no pressure or bend that changes over its length. *Why:* a curve for each note can be added later as a new field.
 - **A clip holds up to 1,024 notes,** in the order they are stored. It has no length of its own: the module's `length` parameter is the only one.
-- **A beat is a quarter note,** as the transport counts. A change of the time signature moves the bar lines and not the notes, so it can change how many notes are inside the loop.
+- **A beat in a clip is a quarter note,** as the transport's position counts, in every time signature: the transport's own beat follows the bottom number, a clip's does not. A change of the time signature moves the bar lines and not the notes, so it can change how many notes are inside the loop.
 - **Notes that start at or past the end of the loop** are kept and not played.
 - **A note that is longer than the loop** plays for one loop, and is stored as it is.
 - **A note that goes past the end of the loop is held:** there is no end and no start at the loop point.

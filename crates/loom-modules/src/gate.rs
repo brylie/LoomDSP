@@ -53,7 +53,7 @@ pub static EUCLID: ModuleDescriptor = ModuleDescriptor {
             name: "phase",
             label: "Phase",
             signal: SignalType::Phase,
-            description: "One cycle plays the whole pattern. A cable here drives it in either mode. With no cable, Phase mode follows the bar.",
+            description: "One cycle plays the whole pattern. A cable here drives it in either mode. With no cable, Phase mode follows the bar and waits while the transport is stopped.",
             default: PortDefault::BarPhase,
             range: loom_core::PortRange::Signal,
             channels: Channels::Downmix,
@@ -201,6 +201,10 @@ struct Euclid {
     entered_steps: u32,
     /// The gate's level, held for the whole step.
     gate: bool,
+    /// Whether the last frame followed the bar: Phase mode with no cable.
+    /// A frame that starts following it, from Clock mode or when a cable is
+    /// pulled, enters its step silently, as the first running frame does.
+    following: bool,
     clock: EdgeDetector,
     reset: EdgeDetector,
     wrap: WrapDetector,
@@ -223,6 +227,7 @@ impl Euclid {
             step: None,
             entered_steps: 16,
             gate: false,
+            following: false,
             clock: EdgeDetector::new(),
             reset: EdgeDetector::new(),
             wrap: WrapDetector::new(),
@@ -241,7 +246,8 @@ impl Module for Euclid {
         loom_core::copy_state(self, other)
     }
 
-    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+    fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        let transport = ctx.transport();
         let source = io.param(Self::SOURCE);
         let steps = io.param(Self::STEPS);
         let hits = io.param(Self::HITS);
@@ -260,6 +266,33 @@ impl Module for Euclid {
             // A bad phase holds the step, and must not reach the wrap detector.
             let wrapped_phase = phase[i].is_finite().then(|| wrap(phase[i]));
             let wrapped = wrapped_phase.is_some_and(|phase| self.wrap.wrapped(phase));
+
+            // With no cable, Phase mode follows the bar, and the transport
+            // rule of Phase Trigger applies (p2-modules.md, Euclidean rhythm):
+            // nothing plays while stopped, and a jump enters no step
+            // mid-way. The first running frame after either plays only at
+            // the very start of a bar; anywhere else it takes its step
+            // silently and plays from the next boundary.
+            let follows_bar = !cabled && !clocked;
+            let mut silent = false;
+            if follows_bar {
+                let stopped = !transport.playing();
+                if stopped || (i == 0 && transport.jumped()) {
+                    // The wrap detector keeps this frame's phase, as Clock
+                    // and Phase Trigger do, so a bar that starts on the
+                    // next frame still fires.
+                    self.step = None;
+                    self.gate = false;
+                }
+                if stopped {
+                    trigger_out[i] = 0.0;
+                    gate_out[i] = 0.0;
+                    accent_out[i] = 0.0;
+                    continue;
+                }
+                silent = (self.step.is_none() || !self.following) && wrapped_phase != Some(0.0);
+            }
+            self.following = follows_bar;
 
             let enter = if clocked {
                 if reset_rose {
@@ -290,9 +323,9 @@ impl Module for Euclid {
                 self.step = Some(step);
                 // The pattern is read only here, and the gate holds the result,
                 // so a knob changes the next step and not this one.
-                self.gate = pattern.is_hit(step);
+                self.gate = pattern.is_hit(step) && !silent;
                 fired = self.gate;
-                accent = pattern.is_first_hit(step);
+                accent = pattern.is_first_hit(step) && !silent;
             }
             trigger_out[i] = trigger(fired);
             gate_out[i] = trigger(self.gate);
@@ -321,6 +354,7 @@ impl Module for Euclid {
     fn reset(&mut self) {
         self.step = None;
         self.gate = false;
+        self.following = false;
         self.clock.reset();
         self.reset.reset();
         self.wrap.reset();

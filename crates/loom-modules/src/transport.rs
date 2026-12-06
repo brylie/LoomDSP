@@ -63,7 +63,7 @@ const TRANSPORT_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             name: "beat-phase",
             label: "Beat",
             signal: SignalType::Phase,
-            description: "Rises from 0 to 1 once per quarter-note beat.",
+            description: "Rises from 0 to 1 once per beat. A beat is the note value of the bottom number, so an eighth note in 6/8.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::PerChannel,
@@ -104,12 +104,21 @@ const TRANSPORT_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             range: loom_core::PortRange::Signal,
             channels: Channels::PerChannel,
         },
+        PortSpec {
+            name: "reset",
+            label: "Reset",
+            signal: SignalType::Gate,
+            description: "Fires when the transport returns to bar 1 by the Reset button, a trigger into reset, or a MIDI Start, and not on a new time signature.",
+            default: PortDefault::Value(0.0),
+            range: loom_core::PortRange::Signal,
+            channels: Channels::PerChannel,
+        },
     ],
     params: &[
         ParamSpec {
             name: "tempo",
             label: "Tempo",
-            description: "Quarter-note beats per minute.",
+            description: "Quarter notes per minute, in any time signature. In 6/8 a beat is an eighth note, so Beat runs twice as fast as Tempo.",
             min: 20.0,
             max: 300.0,
             default: 120.0,
@@ -143,14 +152,15 @@ const TRANSPORT_LAYOUT: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "run",
             label: "Run",
-            description: "On runs the transport, off stops it and holds the position.",
+            description: "On runs the transport and Off stops it, holding the position.",
             min: 0.0,
             max: 1.0,
             default: 1.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
-        .integer(),
+        .integer()
+        .choices(&["Off", "On"]),
         ParamSpec {
             name: "reset",
             label: "Reset",
@@ -300,10 +310,26 @@ impl Transport {
 
     /// The time signature the parameters set.
     fn time_signature(&self) -> TimeSignature {
-        let numerator = self.numerator.round().clamp(1.0, 32.0) as u32;
-        let index = self.denominator.round().clamp(0.0, 4.0) as u32;
-        TimeSignature::new(numerator, 1 << index)
+        time_signature_of(self.numerator, self.denominator)
     }
+}
+
+/// The time signature a Transport's `numerator` and `denominator` set: the
+/// numerator rounded to 1 to 32, and the denominator's choice of 1, 2, 4,
+/// 8, or 16.
+pub fn time_signature_of(numerator: f32, denominator: f32) -> TimeSignature {
+    let numerator = numerator.round().clamp(1.0, 32.0) as u32;
+    let index = denominator.round().clamp(0.0, 4.0) as u32;
+    TimeSignature::new(numerator, 1 << index)
+}
+
+/// The tempo, in quarter notes per minute, and the time signature that a
+/// Transport module's parameters ask the engine for. The app reads them
+/// here, since the Transport module, not the controller, sets the
+/// transport a patch plays.
+pub fn settings_of(params: &[f32]) -> (f64, TimeSignature) {
+    let signature = time_signature_of(params[NUMERATOR], params[DENOMINATOR]);
+    (f64::from(params[TEMPO]), signature)
 }
 
 impl Module for Transport {
@@ -330,8 +356,18 @@ impl Module for Transport {
             self.run_reader.reset();
         }
         self.run_connected = run_connected;
-        let ([run_in, reset_in], [bar_phase, beat_phase, playing_out, bar_out, beat_out, jump_out]) =
-            io.split::<2, 6>();
+        let (
+            [run_in, reset_in],
+            [
+                bar_phase,
+                beat_phase,
+                playing_out,
+                bar_out,
+                beat_out,
+                jump_out,
+                reset_out,
+            ],
+        ) = io.split::<2, 7>();
         for i in 0..bar_phase.len() {
             if run_connected {
                 let was_high = self.run_reader.is_high();
@@ -355,6 +391,7 @@ impl Module for Transport {
             bar_out[i] = trigger(bar_fired);
             beat_out[i] = trigger(beat_fired);
             jump_out[i] = trigger(i == 0 && transport.jumped());
+            reset_out[i] = trigger(i == 0 && transport.was_reset());
         }
     }
 

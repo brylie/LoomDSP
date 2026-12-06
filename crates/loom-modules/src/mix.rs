@@ -54,6 +54,7 @@ const fn mixer_mute(name: &'static str, label: &'static str) -> ParamSpec {
         options: ParamOptions::DEFAULT,
     }
     .integer()
+    .choices(&["Off", "On"])
     .smooth(0.005)
 }
 

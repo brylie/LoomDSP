@@ -37,7 +37,7 @@ Shapes the balance of frequencies with two cuts, two shelves, and a mid band.
 | **Mid Q** (`mid_q`) | 0.1 to 10, logarithmic | 1 | How narrow the mid band is. |
 | **High freq** (`high_freq`) | 1000 to 20000 Hz, logarithmic | 8000 Hz | The high shelf changes what is above this frequency. |
 | **High gain** (`high_gain`) | -24 to 24 dB | 0 dB | How much the high shelf raises or lowers. |
-| **High cut** (`high_cut`) | 1000 to 22000 Hz, logarithmic | 16000 Hz | Removes what is above this frequency. |
+| **High cut** (`high_cut`) | 1000 to 20000 Hz, logarithmic | 16000 Hz | Removes what is above this frequency. |
 | **High slope** (`high_slope`) | Off, 12, or 24 | Off | How steep the high cut is, or Off. |
 
 ## Panel

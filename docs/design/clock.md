@@ -22,10 +22,10 @@ The engine keeps one transport per patch.
 
 | Field | Range | Default | Notes |
 |---|---|---|---|
-| Tempo | 20 to 300 BPM | 120 | Quarter-note beats per minute. |
-| Time signature | 1 to 32 over 1, 2, 4, 8, 16 | 4/4 | Sets the length of a bar. |
+| Tempo | 20 to 300 BPM | 120 | Quarter notes per minute, in every time signature. In 6/8 a beat is an eighth note, so Beat runs twice as fast as Tempo. |
+| Time signature | 1 to 32 over 1, 2, 4, 8, 16 | 4/4 | Sets the length of a bar and of a beat: the top number counts beats, and the bottom number says the beat's note value. |
 | Running | on, off | on | Saved in the patch. See rule 6. |
-| Position | beats, double precision | 0 | Quarter-note beats since bar 1. |
+| Position | quarter notes, double precision | 0 | Quarter notes since bar 1. |
 | Source | internal, host, MIDI clock | internal | Host in plugins; MIDI clock in M2. |
 
 ### Controls live on the Transport module
@@ -45,7 +45,7 @@ There are no transport controls in the app toolbar. The Space key toggles Run wh
 |---|---|
 | Click Run on the Transport panel, or press Space when no text field is focused and no panel control is focused | Toggles running. |
 | A gate into the run input | High runs, low stops. While the input is connected, it decides, and the Run toggle shows its state. |
-| A trigger into reset, or the Reset button | Returns to bar 1 and fires the jump trigger. While stopped, the next start begins at bar 1. |
+| A trigger into reset, or the Reset button | Returns to bar 1 and fires the jump and reset triggers. While stopped, the next start begins at bar 1. |
 
 A **Button** module (FR-LIB-12) gives a performance control for this. Its panel has one large button, and its output is a gate. In toggle mode, each press flips the gate, like Bitwig's Button modulator; in momentary mode, the gate is high while held. Patch a toggle Button into the run input, put the Button on the front panel, and the performer starts and stops the piece from there.
 
@@ -57,10 +57,12 @@ A **Button** module (FR-LIB-12) gives a performance control for this. Its panel 
 
 | Signal | Value |
 |---|---|
-| Beat phase | `fract(position)` |
-| Bar phase | `fract(position / beats_per_bar)`, with `beats_per_bar = numerator × 4 / denominator` |
-| Rate phase | `fract(position / rate_in_beats)`, for a Clock module's rate |
+| Beat phase | `fract(position / beat_length)`, with `beat_length = 4 / denominator` quarter notes |
+| Bar phase | `fract(position / quarters_per_bar)`, with `quarters_per_bar = numerator × 4 / denominator` |
+| Rate phase | `fract(position / rate_in_quarters)`, for a Clock module's rate |
 | Playing | gate: 1.0 while playing, 0.0 while stopped |
+
+A beat is the note value of the bottom number: a quarter note in 4/4 and 3/4, an eighth note in 6/8 and 7/8, a half note in 2/2. So a bar always holds `numerator` beats, and the beat phase wraps `numerator` times in each bar. *Why:* it is what the time signature says, and what a musician counts. A beat of a fixed quarter note would give 3.5 beats to a bar of 7/8 and a beat light that drifts off the bar line. The tempo stays in quarter notes in every time signature, as MIDI clock and most hosts count it, so changing the bottom number changes how fast the beats come, not how fast quarter notes do.
 
 Every phase is computed from the absolute position, never by adding up steps. *Why:* phases stay aligned with bar 1 after a stop, a tempo change, or a host jump, and two modules that compute the same rate always agree.
 
@@ -93,11 +95,11 @@ Examples: the LFO's phase input defaults to bar phase, which it follows in Synce
 
 | Module | Inputs | Outputs | Parameters | Behaviour |
 |---|---|---|---|---|
-| **Transport** `loom.clock.transport` | run (gate), reset (trigger) | bar phase, beat phase, playing (gate), bar (trigger), beat (trigger), jump (trigger) | tempo, numerator, denominator, run, reset (transient) | Exactly one per patch, and cannot be deleted. Its panel controls the transport (see above). Jump fires when the position moves by anything other than normal playback (a reset, a host loop). |
+| **Transport** `loom.clock.transport` | run (gate), reset (trigger) | bar phase, beat phase, playing (gate), bar (trigger), beat (trigger), jump (trigger), reset (trigger) | tempo, numerator, denominator, run, reset (transient) | Exactly one per patch, and cannot be deleted. Its panel controls the transport (see above). Jump fires when the position moves by anything other than normal playback (a reset, a host loop). Reset fires only when the transport returns to bar 1 by a reset or a MIDI Start. |
 | **Clock** `loom.clock.clock` | none | phase, trigger, gate | rate, gate width | A phase at a musical rate: 4 bars, 2 bars, 1 bar, 1/2, 1/4, 1/8, 1/16, 1/32, each straight, dotted, or triplet. Trigger fires on each wrap. Gate is high for the first part of each cycle (gate width, 1 to 99 percent). |
 | **Button** `loom.ui.button` | none | gate | mode (toggle, momentary), on, hold (transient) | A large button. Toggle flips `on` on each press and the gate is `on`. Momentary holds `hold` high while the button is held and the gate is `hold`. |
-| **Clock Divide** `loom.logic.divide` | trigger, reset | trigger | N (1 to 64), offset (0 to N-1) | Counts rising edges. Fires on the triggers numbered N, 2N, 3N after a reset; offset k moves each firing k triggers earlier. With offset N-1 it fires on the first trigger. |
-| **Phase Scale** `loom.phase.scale` | phase, reset | phase | multiply (1 to 16), divide (1 to 16) | Scales a phase by multiply ÷ divide, and stays locked to it. Divide counts the input's wraps, so a divide of 2 wraps once every two input cycles, counted from the module's first cycle or its last reset. |
+| **Clock Divide** `loom.logic.divide` | trigger, reset | trigger | N (1 to 64), offset (0 to N minus 1) | Counts rising edges. With Offset 0 it fires on the first trigger after the start or a reset, then every N: triggers 1, N + 1, 2N + 1. Offset makes each firing later: with N 4 and Offset 3 it fires on the 4th, 8th, and 12th trigger. Offset N minus 1 fires on the Nth trigger, once per whole group. |
+| **Phase Scale** `loom.phase.scale` | phase, reset | phase | multiply (1 to 16), divide (1 to 16) | Scales a phase by multiply ÷ divide, and stays locked to it. Divide counts the input's wraps from the first cycle or the last reset, so a divide of 2 wraps once every two input cycles. With no cable it follows the bar and counts bars. |
 | **Phase Trigger** `loom.phase.trigger` | phase | trigger | bar phase | Fires a trigger each time the input phase wraps: forward from near 1 to near 0, or backward from near 0 to near 1. With no cable, fires on the transport's bar starts while it runs. |
 
 *Phase Scale and Phase Trigger default to the bar phase, like the LFO in sync mode.* Why: a constant 0 never wraps. The bar phase gives Phase Scale a running cycle and gives an unpatched Phase Trigger the transport's bar triggers. Connect Phase Scale to Phase Trigger to multiply the bar into triggers.
@@ -112,13 +114,13 @@ Trigger outputs are high for one sample, and trigger inputs count rising edges (
 
 **Status:** Implemented ([#73](https://github.com/brylie/LoomDSP/issues/73)). Code: `loom.clock.transport` in `loom-modules/src/transport.rs`; `TRANSPORT_MODULE`, `TRANSPORT_GRID`, and `TransportRequest` in `loom-core/src/transport.rs`; `ModuleRole::Transport` and the registry check for its Run gate input. The engine reads the role and calls `Module::transport_request`. `Controller` and `Patch::load_into` enforce the singleton rules. These details were settled while building the module.
 
-- **Names.** Inputs `run` (gate) and `reset` (gate, rising edges). Outputs `bar-phase` (label "Bar"), `beat-phase` ("Beat"), `playing`, `bar` ("On bar"), `beat` ("On beat"), and `jump`. *Why the short labels:* "Bar phase" is cut on the tile, and the signal colour already says phase. Parameters `tempo` (20 to 300 BPM, default 120, not smoothed), `numerator` (label "Beats", 1 to 32, default 4), `denominator` (label "Note", a choice: 0 "1", 1 "2", 2 "4", 3 "8", 4 "16"; default 2, so 4/4), `run` (0 or 1, default 1), and `reset` (0 or 1, transient). *Why a choice for the denominator:* only powers of two up to 16 are valid, and a choice cannot hold another value.
+- **Names.** Inputs `run` (gate) and `reset` (gate, rising edges). Outputs `bar-phase` (label "Bar"), `beat-phase` ("Beat"), `playing`, `bar` ("On bar"), `beat` ("On beat"), `jump`, and `reset` ("Reset"). *Why the short labels:* "Bar phase" is cut on the tile, and the signal colour already says phase. Parameters `tempo` (20 to 300 BPM, default 120, not smoothed), `numerator` (label "Beats", 1 to 32, default 4), `denominator` (label "Note", a choice: 0 "1", 1 "2", 2 "4", 3 "8", 4 "16"; default 2, so 4/4), `run` (0 or 1, default 1), and `reset` (0 or 1, transient). *Why a choice for the denominator:* only powers of two up to 16 are valid, and a choice cannot hold another value.
 - **Panel.** 12 by 5 grid units: the Run toggle, a Beat light, the Reset button below them, a number for tempo, and knobs for beats and note below it. Reset is a button with no mode parameter, `Widget::momentary`: it is always momentary, and holds its own parameter. *Why a new widget form:* the Button module's widget needs a mode parameter, and a reset that could latch would never fire again. Display values: `running` (1 while the transport runs) and `beat` (a trigger light).
 - **How it drives the engine.** Before each block, the engine asks the module for a `TransportRequest` and applies it: time signature, tempo, running, then reset. The module asks only for changes, so a new module asks for all of its settings once (a loaded patch sets the transport), and later only what moved. *Why changes only:* a cable removed from `run` must leave the transport as it was, and `Controller::set_tempo` and its siblings still work for a patch without a Transport.
 - **Parameters apply at the next buffer,** as any parameter does. Edges on the inputs wait for the grid: a block on the grid ([`TRANSPORT_GRID`], 32 frames) applies them (rule 11). Only base values count: an assignment on a Transport parameter does nothing yet.
 - **Reset** fires on the press (0 to 1), not on release. A rising edge on the `reset` input does the same, on the grid.
 - **Run.** While `run` has a cable, its level decides: the first frame after connecting, and each change after it, are applied on the grid. Changes to the Run parameter are not sent then. A new Transport module (a loaded patch, or an engine rebuilt for another device) with a cable on `run` stops the transport before its first block, and the gate then starts it on the grid. *Why:* the module has not read the gate yet, and running until the first grid step would move the position and fire bar 1 with the gate low. The engine tells the module about the cable through `Module::transport_request`. The Run toggle shows the `running` display value while the cable is there. When the cable goes, the app sets Run to the state the input left, so the toggle shows the truth and the next click starts or stops. Space flips Run (an undo step, like a click), and does nothing while a cable drives it.
-- **Bar and beat triggers** use `WrapDetector` on the bar and beat phases, as the Clock does: they fire only while playing, and a stop or a jump starts the rule afresh, so a reset fires bar 1 once and a jump fires no skipped bars (rule 8). In normal playback they fire on the same frames as a Phase Trigger on the phase outputs. **Jump** fires on the first frame of a call that `jumped`, running or stopped.
+- **Bar and beat triggers** use `WrapDetector` on the bar and beat phases, as the Clock does: they fire only while playing, and a stop or a jump starts the rule afresh, so a reset fires bar 1 once and a jump fires no skipped bars (rule 8). In normal playback they fire on the same frames as a Phase Trigger on the phase outputs. **Jump** fires on the first frame of a call that `jumped`, running or stopped. **Reset** fires on the first frame of a call that `was_reset`, running or stopped: a reset (the Reset button, the `reset` input, `Controller::reset_transport`) or a MIDI Start, which plays from the top. A MIDI Continue plays on from where it stopped, so it fires neither. A time signature change, a Song Position Pointer, and a resync after clock loss fire Jump only. *Why a trigger of its own:* a patch that should start again from its first part on Reset, such as an arrangement, cannot tell a reset from a new time signature by Jump alone.
 - **One per patch.** `Controller::add_module` refuses a second (`SecondTransport`), and `remove_module` refuses the one there is (`TransportCannotBeRemoved`). `Patch::load_into` fails on two, naming both, and adds one to a patch that has none, with a load note. A new or generated patch in the app gets one. Copy, cut, and duplicate leave it out, and Delete skips it. All example patches have one.
 - **A panic** keeps the transport and the module's settings; it clears only the edge detectors and the light.
 
@@ -127,8 +129,8 @@ Trigger outputs are high for one sample, and trigger inputs count rising edges (
 **Status:** Implemented ([#74](https://github.com/brylie/LoomDSP/issues/74)). Code: `loom.clock.clock` in `loom-modules/src/clock.rs`, and `TransportInfo::phase_at` in `loom-core`. These details were settled while building the module.
 
 - **Parameters.** `rate` is a choice of 24, in this order from 0: 4 bars, 2 bars, 1 bar, 1/2, 1/4, 1/8, 1/16, 1/32, each as straight, then dotted, then triplet ("4 bars", "4 bars dotted", "4 bars triplet", "2 bars", and so on). The default is 1/4 (12). `width` (label "Width", since "Gate width" is cut under a knob) is 1 to 99 percent, default 50, not smoothed. Both have a knob on the panel, with a trigger light `fired` below, as on Clock Divide. *Why one choice, not a length and a feel:* the table lists two parameters, and one knob reaches every rate.
-- **Lengths in beats.** A bar rate is a number of bars, so it follows the time signature: 1 bar in 7/8 is 3.5 beats. A note rate is a fraction of a whole note and does not: 1/4 is one beat in any metre. Dotted is 3/2 of straight, triplet 2/3.
-- **Phase** is `TransportInfo::phase_at(i, rate_in_beats)`: the rate phase above, counted from position 0. *Why from position 0:* every rate meets bar 1, and a 1-bar Clock gives the bar phase bit for bit.
+- **Lengths in quarter notes.** A bar rate is a number of bars, so it follows the time signature: 1 bar in 7/8 is 3.5 quarter notes. A note rate is a fraction of a whole note and does not: 1/4 is one quarter note in any metre. Dotted is 3/2 of straight, triplet 2/3.
+- **Phase** is `TransportInfo::phase_at(i, rate_in_quarters)`: the rate phase above, counted from position 0. *Why from position 0:* every rate meets bar 1, and a 1-bar Clock gives the bar phase bit for bit.
 - **Trigger** uses `WrapDetector` on the phase, so a Phase Trigger on the Clock's phase fires on the same frames. It fires only while the transport runs. When the transport is stopped, when the position jumps (a reset or a time signature change, rule 10), or when the rate changes, the detector starts afresh: the next playing frame fires only when its phase is exactly 0. So:
   - a reset fires once on bar 1, whether it came while playing or while stopped (then it fires on the first frame after the start);
   - starting again where a stop left off, in the middle of a cycle, fires nothing;
@@ -141,8 +143,9 @@ Trigger outputs are high for one sample, and trigger inputs count rising edges (
 These details were settled while building the module.
 
 - **Parameter names** are `n` (default 2) and `offset` (default 0). Both are whole numbers.
-- **Offset above N-1.** The `offset` parameter ranges from 0 to 63, because a parameter's range is fixed in the descriptor. An offset of N or more counts as N-1. *Why:* offset N-1 means "fire on the first trigger", and lowering N keeps that meaning.
-- **Reset and trigger on the same frame.** The reset comes first, so that trigger counts as the first one after the reset. *Why:* a loop's end trigger and a section reset often arrive together, and the new section must start counting at once.
+- **The first trigger fires.** Counting from 0 at the first trigger after the start or a reset, trigger `k` fires when `k >= offset` and `k - offset` is a multiple of N. *Why:* every module a clock moves one step at a time plays its first step on the first clock after a reset (Counter, Selector, Euclidean Rhythm, Scale and Tuning), so a divided clock lines up with the downbeat, as is usual for clock dividers.
+- **Offset above N minus 1.** The `offset` parameter ranges from 0 to 63, because a parameter's range is fixed in the descriptor. An offset of N or more counts as N minus 1. *Why:* Offset N minus 1 fires on the Nth trigger, so it counts whole groups ("loop twice, then move on"); lowering N keeps that meaning.
+- **Reset and trigger on the same frame.** The reset comes first, so that trigger is the first one after the reset; at Offset 0 it fires. *Why:* a loop's end trigger and a section reset often arrive together, and the new section must start counting at once.
 - **Changing N.** The module counts every trigger since the reset, not the count modulo N. So after changing N, it fires as if N had been set at the reset.
 - **No latency.** The output fires on the same frame as the input trigger.
 
@@ -162,6 +165,7 @@ These details were settled while building the module.
 **Status:** Implemented ([#31](https://github.com/brylie/LoomDSP/issues/31)). Code: `loom.phase.scale` in `loom-modules/src/phase.rs`.
 
 - **Default input.** The `phase` input defaults to bar phase. With nothing connected, Phase Scale follows the transport. Connect its output to Phase Trigger to multiply the bar clock. *Why:* a constant phase never wraps, so a value default would make an unpatched Phase Scale output a flat 0 at every ratio.
+- **With no cable, Divide counts bars from bar 1.** While `phase` reads its default, on the module's first frame, on a jump (frame 0 of a call that jumped: a transport reset or a time signature change), and on the frame a cable is pulled, the count of wraps takes the transport's bar number, from 0 for bar 1 (`TransportInfo::bar_at`), and the next frame is compared with this one's phase only. The bar number and the bar phase come from one `f64` quotient, so they agree at a bar line. The `reset` input still starts the count at 0. *Why:* the output then lines up with the song position: 0 right after a transport reset, and the same as a Clock of `divide` bars when the module is added mid-song or the time signature changes. Counting from the module's first frame would put a module added in bar 7 half a cycle away from one that was there from bar 1.
 
 ### Button details
 
@@ -231,9 +235,9 @@ These details were settled while building the module.
 - **The source is a preference** (settled). Preferences > MIDI has **Clock source**: Internal (default), or one open MIDI input. *Why:* which device sends the clock is part of the rig and its cables, like the devices themselves ([preferences](preferences.md#audio-and-midi-devices)). A patch opened on another rig never follows a device that is not there.
 - **It replaces the internal transport completely** (rule 7). The Transport tile shows `Following <input> clock` and disables its tempo number and Run toggle; the `run` and `reset` inputs are ignored while following.
 - **Messages:** Start sets the position to bar 1 and runs. Continue runs from the current position. Stop stops and holds. Song Position Pointer sets the position in sixteenth notes, as a jump (rule 8).
-- **Tempo** is measured over the latest 24 pulse intervals (one beat), shown on the tile. See [Measuring tempo and losing pulses](#measuring-tempo-and-losing-pulses) for arrival timestamps and startup.
-- **Position** follows the pulse count: each pulse is 1/24 of a beat. Between pulses the position moves at the smoothed tempo, and it never passes the next pulse's position before that pulse arrives. Position is still computed from an anchor (rule 5); each pulse moves the anchor.
-- **Clock loss** (settled): after 2 beats with no pulse and no Stop, the transport keeps running at the last tempo, and the status bar says `MIDI clock from "<input>" stopped. Running at 122.0 BPM.` When pulses return, it locks to them again at the next pulse, as a jump if the position differs by more than one pulse. *Why:* a loose cable must not stop the music on stage.
+- **Tempo** is measured over the latest 24 pulse intervals (one quarter note), shown on the tile. See [Measuring tempo and losing pulses](#measuring-tempo-and-losing-pulses) for arrival timestamps and startup.
+- **Position** follows the pulse count: each pulse is 1/24 of a quarter note, in every time signature. Between pulses the position moves at the smoothed tempo, and it never passes the next pulse's position before that pulse arrives. Position is still computed from an anchor (rule 5); each pulse moves the anchor.
+- **Clock loss** (settled): after 2 quarter notes with no pulse and no Stop, the transport keeps running at the last tempo, and the status bar says `MIDI clock from "<input>" stopped. Running at 122.0 BPM.` When pulses return, it locks to them again at the next pulse, as a jump if the position differs by more than one pulse. *Why:* a loose cable must not stop the music on stage.
 - If the chosen input disconnects, the same rule applies, and the source returns to the input when it connects again ([device changes](device-changes.md)).
 
 ### Sending clock
@@ -257,7 +261,7 @@ These details were settled while building the module.
 #### Applying incoming messages
 
 - Process messages in arrival order, including when several land on one audio frame. Stop holds the position at the frame it is applied. Song Position Pointer sets the exact position and fires a jump on its application frame, whether playing or stopped. It preserves the play state.
-- Start and Continue take effect on the next Timing Clock pulse, including a pulse later in the same buffer. Until then, hold the current position with playback stopped. Start starts at zero and fires a jump. Continue resumes from the held position. A Song Position Pointer after Start or Continue and before that pulse supplies the starting position and fires its jump when received. Fire a jump at the first pulse only if it moves the position or applies a Start that has not received a pointer. A Stop before the first pulse cancels the pending run.
+- Start and Continue take effect on the next Timing Clock pulse, including a pulse later in the same buffer. Until then, hold the current position with playback stopped. Start starts at zero and fires a jump that is a reset, so the Transport's reset trigger fires too. Continue resumes from the held position. A Song Position Pointer after Start or Continue and before that pulse supplies the starting position and fires its jump when received. Fire a jump at the first pulse only if it moves the position or applies a Start that has not received a pointer. A Stop before the first pulse cancels the pending run.
 - The first pulse marks the starting position. Each subsequent pulse adds 1/24 quarter note. In 4/4, the bar wraps on the pulse 96 intervals after a Start from zero. This defines the origin for the 96th-pulse acceptance check below.
 - After a Song Position Pointer during playback, the next pulse marks the new position. Between an anchor and the next pulse, hold just below the next pulse position if the estimate reaches it early. The phase must not round to a wrap before the pulse. Normal pulse anchors do not fire a jump.
 
@@ -296,7 +300,7 @@ These details were settled while building the module.
 
 ### Acceptance criteria: MIDI clock
 
-- [ ] A fake input sending pulses at 120 BPM gives a transport tempo of 120 within 0.1 BPM after one beat; Start, Stop, Continue, and Song Position Pointer act as above (tests with the fake host).
+- [ ] A fake input sending pulses at 120 BPM gives a transport tempo of 120 within 0.1 BPM after one quarter note; Start, Stop, Continue, and Song Position Pointer act as above (tests with the fake host).
 - [ ] Following a clock, the bar phase reaches 0 within one buffer of the pulse 96 intervals after the starting pulse (test).
 - [ ] Pulses that stop without a Stop leave the transport running at the last tempo, with the status message; returning pulses lock it again (test).
 - [ ] With Send clock on, a running transport at 120 BPM sends 48 pulses per second, and Start, Stop, Continue, and Song Position Pointer follow the transport (test with a fake output).
@@ -316,7 +320,7 @@ These details were settled while building the module.
 
 ### Position
 
-- `beats_per_sample = tempo / 60 / sample_rate`, in `f64`.
+- `beats_per_sample = tempo / 60 / sample_rate`, in quarter notes, in `f64`.
 - Position at a sample is `anchor_position + (sample - anchor_sample) × beats_per_sample`. `sample` counts frames since the engine started, as an integer. *Why:* adding a step per block rounds differently at different block sizes. With an anchor, a given sample gets the same position for any block size, bit for bit (rule 5), and rounding does not build up over an hour (rule 2).
 - The anchor moves to the current sample and position whenever the tempo changes, the transport starts or stops, or the position is reset. So a tempo change keeps the position (rule 3).
 - While stopped, the position does not move (rule 6).
@@ -333,11 +337,13 @@ Every call to `Module::process` gets the transport:
 | Field | Type | Meaning |
 |---|---|---|
 | playing | `bool` | True while the transport runs. |
-| tempo | `f64` | Beats per minute. |
-| position | `f64` | Position, in beats, at the first frame of this call. |
-| beats per sample | `f64` | How far the position moves per frame in this call. 0 while stopped. |
-| beats per bar | `f64` | `numerator × 4 / denominator`. |
+| tempo | `f64` | Quarter notes per minute. |
+| position | `f64` | Position, in quarter notes, at the first frame of this call. |
+| beats per sample | `f64` | How far the position moves per frame in this call, in quarter notes. 0 while stopped. |
+| quarters per bar | `f64` | `numerator × 4 / denominator`. |
+| beat length | `f64` | `4 / denominator`: one beat, in quarter notes. |
 | jumped | `bool` | True when the position jumped at the first frame of this call. |
+| was reset | `bool` | True when that jump was a return to bar 1 by a reset or a MIDI Start. A reset is always also a jump. |
 
 - Inside a feedback loop, each call is one frame. Position and jumped then describe that frame. Only the call for the first frame of the block can see `jumped`. *Why:* a module then sees the same values for any grouping of frames (rule 5).
 - For the position at frame `i` of a call, a module uses `TransportInfo::position_at(i)` (or `bar_phase_at`, `beat_phase_at`). These compute from the anchor, exactly as the engine's shared buffers do. *Why:* adding `i × beats_per_sample` to the position rounds differently at different block sizes, which would break rule 5 inside the module.
@@ -367,6 +373,7 @@ The Transport module's parameters (tempo, time signature, run) are saved like an
 
 - [x] After one hour at 120 BPM and 48 kHz, bar phase at the last sample matches the exact value within one sample. The exact value comes from integer arithmetic on the sample count.
 - [x] Changing tempo while playing keeps the position continuous: no jump in any phase.
+- [x] The beat phase follows the bottom number: it wraps six times in a bar of 6/8 and twice in a bar of 2/2, and the beat trigger fires with it (`the_beat_follows_the_bottom_number`).
 - [x] The bar phase, beat phase, and playing buffers are bit-identical at block sizes 1, 32, and 1024, over a run that includes a tempo change, a stop, a start, and a reset at the same samples.
 - [x] An unconnected input with a bar phase default reads bar phase. A cable overrides it; removing the cable returns to the transport. `is_connected` is false while it follows the default.
 - [x] An unconnected input with a value default reads that value.
@@ -379,11 +386,12 @@ The Transport module's parameters (tempo, time signature, run) are saved like an
 ### Acceptance criteria: modules and UI (Draft)
 
 - [x] Clock at 1/4 in 4/4 fires four triggers per bar, in line with the bar phase wrap, at block sizes 1, 32, and 1024.
-- [x] Clock Divide with N = 2, offset 0, fires on triggers 2, 4, 6. Offset 1 fires on 1, 3, 5. Reset starts the count again.
+- [x] Clock Divide with N = 2, offset 0, fires on triggers 1, 3, 5. Offset 1 fires on 2, 4, 6. Offset N minus 1 fires on the Nth trigger. Reset starts the count again, and a trigger on the reset frame is the first (`logic/tests.rs`, `first_step.rs`).
 - [ ] Phase Scale with divide 2 wraps once per two input wraps, aligned with the input's bar. Multiply 3, divide 2 wraps three times per two input wraps.
 - [x] Phase Trigger fires one sample on each wrap of its input phase, forward or backward, and on the first frame only when the phase is exactly 0. The output is the same for any block size.
 - [ ] Phase Scale ([#31](https://github.com/brylie/LoomDSP/issues/31)) with multiply 4 into Phase Trigger fires four triggers per input cycle. The first is on the input's wrap. The output is the same at block sizes 1, 32, and 1024.
 - [ ] A Phase Scale with nothing connected to `phase` follows bar phase. A cable overrides it; removing the cable returns to the transport.
+- [x] An unpatched Phase Scale with Divide 4 reads 0 right after a transport reset and 0.25 a bar later, and one added in the middle of bar 7 reads the same as a Clock of 4 bars (`follows_the_bar.rs`).
 - [ ] An LFO in sync mode with nothing connected follows bar phase. A cable overrides it; removing the cable returns to the transport.
 - [x] Ports that follow the transport show the clock mark.
 - [x] Every patch has one Transport module. It cannot be deleted, and a second one cannot be added.
@@ -391,6 +399,7 @@ The Transport module's parameters (tempo, time signature, run) are saved like an
 - [x] Every Button gate sample is 0 or 1, and a toggle press flips `on`.
 - [ ] The gate is `on` in Toggle mode and `hold` in Momentary mode. A momentary press sets `hold` to 1, and release sets it to 0, including when the pointer has left the button, when another mouse button is pressed, or when the window loses focus. Switching `mode` changes neither `on` nor `hold`. A patch saved while a momentary button is held loads with the gate low (needs [transient parameters](transient-params.md)).
 - [x] Reset returns to bar 1 and fires the jump trigger.
+- [x] The reset trigger fires on a reset, running or stopped, and on a MIDI Start, and not on a time signature change, a Song Position Pointer, or a MIDI Stop and Continue, at block sizes 1, 77, and 512 (`the_reset_trigger_fires_only_on_a_reset`, `midi_start_fires_the_reset_trigger_and_a_song_position_does_not`).
 - [x] A toggle Button patched into run starts and stops the transport. While connected, the Run toggle follows the input.
 - [x] Run state, tempo, and time signature survive save and load. `reset` is not saved.
 - [x] A patch without a Transport gets one on load, with a report. A patch with two fails with an error that names both. A second cannot be added, and the only one cannot be deleted.

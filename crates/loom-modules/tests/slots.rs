@@ -9,8 +9,9 @@
 use crate::common;
 
 use common::SAMPLE_RATE;
-use loom_core::{EngineConfig, EngineParts, ModuleId, OutputSafety, create_engine};
+use loom_core::{EngineConfig, EngineParts, ModuleId, OutputSafety, Registry, create_engine};
 use loom_patch::{FlatIds, Hierarchy, Layout, Patch};
+use std::sync::Arc;
 
 /// Noise into a Filter slot holding an SVF, into the output, at the top
 /// level. The slot's cutoff is low, so the SVF and the Ladder sound
@@ -37,13 +38,22 @@ const SWAP_AT: usize = 2_000;
 const FADE: usize = 480;
 const FRAMES: usize = 6_000;
 
+/// The built-in modules and the test ones, so a slot can hold
+/// `test.modulator`.
+fn registry() -> Arc<Registry> {
+    let mut registry = Registry::new();
+    loom_modules::register_all(&mut registry).unwrap();
+    loom_modules::test_modules::register(&mut registry).unwrap();
+    Arc::new(registry)
+}
+
 /// An engine with `text` loaded, output safety off, and its hierarchy.
 fn load(text: &str) -> (EngineParts, Hierarchy) {
     let config = EngineConfig {
         output_safety: OutputSafety::Off,
         ..EngineConfig::with_sample_rate(SAMPLE_RATE)
     };
-    let mut parts = create_engine(loom_modules::registry(), config);
+    let mut parts = create_engine(registry(), config);
     let patch = Patch::from_ron(text).unwrap();
     let mut ids = FlatIds::new();
     patch
@@ -232,7 +242,7 @@ const LFO_SLOT: &str = r#"Patch(
 
 /// Swapping a Modulator slot that drives a parameter through an
 /// assignment fades too: the gain moves from the LFO's value to the
-/// random's through the fade, so no step in the swap window is larger
+/// test modulator's through the fade, so no step in the swap window is larger
 /// than the steady audio on either side allows plus the fade's own gain
 /// change (sub-patches.md, How a swap crossfades, point 2).
 #[test]
@@ -249,8 +259,8 @@ fn a_modulation_source_slot_swaps_through_the_fade() {
         |parts| {
             let mut hierarchy = hierarchy.borrow_mut();
             hierarchy
-                .swap_to_module(&mut parts.controller, &layout, ModuleId(9), "loom.rand.random@1")
-                .expect("the random fills Modulator");
+                .swap_to_module(&mut parts.controller, &layout, ModuleId(9), "test.modulator@1")
+                .expect("the test modulator fills Modulator");
             hierarchy.sync(&mut parts.controller).expect("syncs");
             parts.controller.commit().expect("commits");
         },
@@ -281,14 +291,14 @@ fn a_modulation_source_slot_swaps_through_the_fade() {
     let bound = limit(before).max(limit(after));
     let across = max_step(&left[SWAP_AT - 1..finished + 200]);
     assert!(across <= bound, "swap step {across} > {bound}");
-    // The assignment started at the fade and ends at the random.
+    // The assignment started at the fade and ends at the new part.
     let graph = parts.controller.graph();
-    let random = graph
+    let part = graph
         .nodes()
-        .find(|(_, n)| n.descriptor.id == "loom.rand.random")
+        .find(|(_, n)| n.descriptor.id == "test.modulator")
         .map(|(id, _)| id)
-        .expect("the random");
-    assert!(graph.assignments().all(|(_, a)| a.source.module == random));
+        .expect("the test modulator");
+    assert!(graph.assignments().all(|(_, a)| a.source.module == part));
 }
 
 /// [`NOISE_SLOT`] with an LFO on the Filter role's cutoff.
@@ -592,13 +602,13 @@ fn pulling_a_slot_s_output_during_its_fade_fades() {
     assert_eq!(left[FRAMES - 1], 0.0, "silent once the fade ends");
 }
 
-/// A Modulator slot holding a Random whose range is 0.5 to 0.5, so it
-/// outputs a constant 0.5, into the output.
+/// A Modulator slot holding a test modulator at rate 0 and level 0.5, so
+/// it outputs a constant 0.5, into the output.
 const HALF_SLOT: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Half slot"),
     modules: [
-        PatchModule(id: 2, kind: "loom.rand.random@1", params: {"low": 0.5, "high": 0.5}),
+        PatchModule(id: 2, kind: "test.modulator@1", params: {"rate": 0.0, "level": 0.5}),
         PatchModule(id: 3, kind: "loom.io.audio-out@1"),
         PatchModule(id: 4, kind: "loom.clock.transport@1"),
         PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.modulator@1", part: Some(2)))),
@@ -656,6 +666,55 @@ fn a_modulation_output_fades_linearly_so_a_shared_value_stays_put() {
             assert!((value - 0.5).abs() < 1e-6, "block {block}, frame {i}: {value}");
         }
     }
+}
+
+/// Every built-in module that fills a role with no inputs, alone in a slot
+/// of that role at its defaults, moves its output in the second half of
+/// its first second, after any glide from its start. A slot's
+/// ports are the role's ports, so such a part gets no input at all: a
+/// module that moves only when an input does, as Random does on its
+/// trigger, would hold one value for ever (module audit A-10, pattern 18).
+#[test]
+fn a_part_with_no_inputs_moves_on_its_own() {
+    let frames = SAMPLE_RATE as usize;
+    let mut checked = 0;
+    for descriptor in loom_modules::ALL.iter().filter(|d| d.id.starts_with("loom.")) {
+        for fill in descriptor.roles.iter().filter(|f| f.role.inputs.is_empty()) {
+            let role = fill.role;
+            let output = role.outputs[0].name;
+            let text = format!(
+                r#"Patch(
+    version: 1,
+    metadata: Metadata(name: "Alone"),
+    modules: [
+        PatchModule(id: 2, kind: "{}@{}"),
+        PatchModule(id: 3, kind: "loom.io.audio-out@1"),
+        PatchModule(id: 4, kind: "loom.clock.transport@1"),
+        PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "{}@{}", part: Some(2)))),
+    ],
+    cables: [
+        PatchCable(from: (9, "{output}"), to: (3, "in")),
+    ],
+)"#,
+                descriptor.id, descriptor.version, role.id, role.version
+            );
+            let (mut parts, _) = load(&text);
+            let left = render_edit_at(&mut parts, frames, 512, frames, |_| {}, |_, _| {});
+            let (low, high) = left[frames / 2..]
+                .iter()
+                .fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), &x| {
+                    (lo.min(x), hi.max(x))
+                });
+            assert!(
+                high - low > 1e-3,
+                "{} in a {} slot holds {low} to {high}",
+                descriptor.id,
+                role.name
+            );
+            checked += 1;
+        }
+    }
+    assert!(checked > 0, "some module fills a role with no inputs");
 }
 
 /// A sine into an empty Filter slot into the output: the slot is a thru

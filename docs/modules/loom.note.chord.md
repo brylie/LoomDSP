@@ -40,7 +40,7 @@ Plays a progression of chords from its own lane, as notes on several voices.
 | **Source** (`read`) | Phase, Clock, or Select | Phase | Where the step comes from: the phase, each clock, or the Select input, with a phase cable overriding all three. |
 | **Division** (`division`) | 1 to 64, whole numbers | 1 | Steps per phase cycle, used in Phase mode or with a phase cable. |
 | **Steps** (`steps`) | 1 to 64, whole numbers | 4 | How many steps the lane plays. |
-| **Octave** (`octave`) | -4 to 4, whole numbers | 0 | Moves every chord up or down by this many octaves. |
+| **Octave** (`octave`) | -4 to 4 oct, whole numbers | 0 oct | Moves every chord up or down by this many octaves. |
 | **Inversion** (`inversion`) | 0 to 3, whole numbers | 0 | How many of the lowest notes move up an octave, for steps set to Module setting. |
 | **Spread** (`spread`) | 0 to 3, whole numbers | 0 | How far the notes open up over the octaves, for steps set to Module setting. |
 | **Voices** (`voices`) | 1 to 16, whole numbers | 8 | With fewer voices than notes, the oldest note is stolen first, often the 7th. |
@@ -50,16 +50,16 @@ Plays a progression of chords from its own lane, as notes on several voices.
 
 ## Panel
 
-18 by 5 grid units.
+18 by 7 grid units.
 
 - Select: **Source** (`read`)
 - Select: **Mode** (`mode`)
 - Number: **Voices** (`voices`)
-- Knob: **Division** (`division`)
-- Knob: **Steps** (`steps`)
+- Number: **Division** (`division`)
+- Number: **Steps** (`steps`)
+- Number: **Inversion** (`inversion`)
+- Number: **Spread** (`spread`)
 - Knob: **Octave** (`octave`)
-- Knob: **Inversion** (`inversion`)
-- Knob: **Spread** (`spread`)
 - Light: **Gate** (`gate`): Lit while a note is held.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

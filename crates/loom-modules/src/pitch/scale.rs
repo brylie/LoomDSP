@@ -15,6 +15,7 @@ use loom_core::{
     Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PatternSpec, PortDefault, PortIo, PortSpec,
     ProcessContext, ScaleTables, SignalType, SlotData, Widget,
 };
+use loom_dsp::phase::fraction;
 
 use super::{CLASSES, EVERY_CLASS};
 
@@ -50,7 +51,7 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             name: "next",
             label: "Next",
             signal: SignalType::Gate,
-            description: "In Step mode, each rising edge moves to the next scale, and after the last back to the first.",
+            description: "In Step mode, each rising edge moves to the next scale, and after the last back to the first. The first after the start or a reset stays on scale 1.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::Downmix,
@@ -59,7 +60,7 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             name: "select",
             label: "Select",
             signal: SignalType::Modulation,
-            description: "In Select mode, picks the scale: 0 to 1 spans the scales from the first to the last.",
+            description: "In Select mode, picks the scale. 0 is the first. With N scales, 1 / N is the second, and so on.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Span(0.0, 1.0),
             channels: Channels::Downmix,
@@ -68,7 +69,7 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             name: "reset",
             label: "Reset",
             signal: SignalType::Gate,
-            description: "In Step mode, a rising edge goes back to the first scale, even if Next rises on the same sample.",
+            description: "In Step mode, a rising edge goes back to the first scale, and the next Next stays there, even on the same sample.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::Downmix,
@@ -97,9 +98,9 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             name: "scale",
             label: "Scale",
             signal: SignalType::Modulation,
-            description: "The active scale as a whole number, from 0 for the first up to 7 for the eighth (scale 1 gives 0).",
+            description: "The active scale, as a phase. 0 is the first. With N scales, 1 / N is the second, and so on. A Selector with N inputs picks the one of the same number.",
             default: PortDefault::Value(0.0),
-            range: loom_core::PortRange::Span(0.0, 7.0),
+            range: loom_core::PortRange::Span(0.0, 1.0),
             channels: Channels::PerChannel,
         },
     ],
@@ -198,12 +199,12 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(ScaleModule::new())),
     panel: Panel::new(
         9,
-        7,
+        6,
         &[
             Widget::select(0, 0, "tuning").wide(9),
             Widget::select(0, 2, "mode"),
             Widget::readout(6, 2, 3, "active"),
-            Widget::knob(3, 4, "scales"),
+            Widget::number(2, 4, "scales"),
         ],
     ),
     displays: &[DisplaySpec {
@@ -306,6 +307,10 @@ struct ScaleModule {
     select: bool,
     /// The active scale, from 0.
     active: usize,
+    /// True after the start or a reset, until the next Next, which stays on
+    /// scale 1 so a clock that arrives after a reset plays it (clock.md and
+    /// arrangement.md: after a reset, the first clock plays the first step).
+    waiting: bool,
     next_in: EdgeDetector,
     reset_in: EdgeDetector,
 }
@@ -315,6 +320,7 @@ impl ScaleModule {
         Self {
             select: false,
             active: 0,
+            waiting: true,
             next_in: EdgeDetector::new(),
             reset_in: EdgeDetector::new(),
         }
@@ -348,12 +354,16 @@ impl Module for ScaleModule {
                 } else {
                     (value as usize).min(count - 1)
                 };
-            } else if reset_now {
-                // Reset wins over a Next on the same sample, so a patch that
-                // starts both on its first beat plays scale 1.
-                self.active = 0;
-            } else if stepped {
-                self.active = (self.active + 1) % count;
+            } else if reset_now || stepped {
+                // Reset comes before a Next on the same sample, so that Next
+                // is the first after it and stays on scale 1.
+                if reset_now {
+                    self.active = 0;
+                    self.waiting = true;
+                }
+                if stepped && !std::mem::take(&mut self.waiting) {
+                    self.active = (self.active + 1) % count;
+                }
             } else {
                 // `scales` turned down below the active one.
                 self.active = self.active.min(count - 1);
@@ -361,7 +371,9 @@ impl Module for ScaleModule {
             let view = tables.view(self.active);
             root[i] = view.tuning.pitch_of(view.scale.root(), 0);
             changed[i] = trigger(self.active != before);
-            scale[i] = self.active as f32;
+            // A phase, so it reads as "which one of N" the way a Selector's
+            // `select` does; `fraction` keeps `floor(x × N)` on the scale.
+            scale[i] = fraction(self.active as u64, count as u64);
         }
     }
 
@@ -378,6 +390,7 @@ impl Module for ScaleModule {
 
     fn reset(&mut self) {
         self.active = 0;
+        self.waiting = true;
         self.next_in.reset();
         self.reset_in.reset();
     }

@@ -37,7 +37,7 @@ impl Controller {
         self.transport
     }
 
-    /// Sets the tempo in beats per minute, clamped to 20 to 300. Returns the
+    /// Sets the tempo in quarter notes per minute, clamped to 20 to 300. Returns the
     /// tempo used. Takes effect at the next buffer, and the position does
     /// not jump.
     pub fn set_tempo(&mut self, bpm: f64) -> Result<f64, LoomError> {

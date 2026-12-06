@@ -12,11 +12,11 @@ use std::fmt;
 mod midi_clock;
 pub(crate) use midi_clock::MidiClock;
 
-/// Slowest tempo, in beats per minute.
+/// Slowest tempo, in quarter notes per minute.
 pub const MIN_TEMPO: f64 = 20.0;
-/// Fastest tempo, in beats per minute.
+/// Fastest tempo, in quarter notes per minute.
 pub const MAX_TEMPO: f64 = 300.0;
-/// Tempo of a new engine, in beats per minute.
+/// Tempo of a new engine, in quarter notes per minute.
 pub const DEFAULT_TEMPO: f64 = 120.0;
 
 /// Module ID of the Transport module, the patch's one control surface for
@@ -35,7 +35,7 @@ pub const TRANSPORT_GRID: usize = 32;
 /// block runs. See [`Module::transport_request`](crate::Module::transport_request).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct TransportRequest {
-    /// A new tempo, in beats per minute. Clamped by the engine.
+    /// A new tempo, in quarter notes per minute. Clamped by the engine.
     pub tempo: Option<f64>,
     /// A new time signature. An invalid one is ignored.
     pub time_signature: Option<TimeSignature>,
@@ -88,9 +88,16 @@ impl TimeSignature {
         (1..=32).contains(&self.numerator) && matches!(self.denominator, 1 | 2 | 4 | 8 | 16)
     }
 
-    /// Length of a bar in quarter-note beats: `numerator × 4 / denominator`.
-    pub fn beats_per_bar(self) -> f64 {
+    /// Length of a bar in quarter notes: `numerator × 4 / denominator`.
+    pub fn quarters_per_bar(self) -> f64 {
         f64::from(self.numerator) * 4.0 / f64::from(self.denominator)
+    }
+
+    /// Length of one beat in quarter notes: `4 / denominator`. The bottom
+    /// number is the note value of a beat, so a beat of 6/8 is an eighth
+    /// note, half a quarter (clock.md, Transport).
+    pub fn beat_length(self) -> f64 {
+        4.0 / f64::from(self.denominator)
     }
 }
 
@@ -109,7 +116,7 @@ impl fmt::Display for TimeSignature {
 /// The transport settings that the control thread sets.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TransportSettings {
-    /// Quarter-note beats per minute.
+    /// Quarter notes per minute, in every time signature.
     pub tempo: f64,
     /// Sets the length of a bar.
     pub time_signature: TimeSignature,
@@ -138,17 +145,21 @@ impl Default for TransportSettings {
 pub struct TransportInfo {
     playing: bool,
     tempo: f64,
-    beats_per_bar: f64,
+    quarters_per_bar: f64,
+    /// Length of a beat in quarter notes, from the bottom number.
+    beat_length: f64,
     beats_per_sample: f64,
     anchor_position: f64,
     /// Frames from the anchor to the first frame of this call.
     offset: u64,
     jumped: bool,
+    /// The jump was a return to bar 1 by a reset or a MIDI Start.
+    reset: bool,
     limit: Option<f64>,
 }
 
 impl TransportInfo {
-    /// The transport at `position` beats, for testing modules alone. It has
+    /// The transport at `position` quarter notes, for testing modules alone. It has
     /// not jumped; see [`TransportInfo::with_jump`].
     ///
     /// Tempo is clamped, as the engine does. A time signature that
@@ -169,11 +180,13 @@ impl TransportInfo {
         Self {
             playing: settings.running,
             tempo,
-            beats_per_bar: settings.time_signature.beats_per_bar(),
+            quarters_per_bar: settings.time_signature.quarters_per_bar(),
+            beat_length: settings.time_signature.beat_length(),
             beats_per_sample: beats_per_sample(settings.running, tempo, sample_rate),
             anchor_position: position,
             offset: 0,
             jumped: false,
+            reset: false,
             limit: None,
         }
     }
@@ -184,17 +197,25 @@ impl TransportInfo {
         self
     }
 
+    /// Marks the first frame of this call as a reset, for testing modules.
+    /// A reset is also a jump.
+    pub fn with_reset(mut self, reset: bool) -> Self {
+        self.reset = reset;
+        self.jumped |= reset;
+        self
+    }
+
     /// True while the transport runs.
     pub fn playing(&self) -> bool {
         self.playing
     }
 
-    /// Quarter-note beats per minute.
+    /// Quarter notes per minute.
     pub fn tempo(&self) -> f64 {
         self.tempo
     }
 
-    /// Position, in quarter-note beats since bar 1, at the first frame of
+    /// Position, in quarter notes since bar 1, at the first frame of
     /// this call.
     pub fn position(&self) -> f64 {
         self.position_at(0)
@@ -208,15 +229,22 @@ impl TransportInfo {
         self.limit.map_or(position, |next| position.min(next.next_down()))
     }
 
-    /// How far the position moves per frame. 0 while stopped, so a module
-    /// that computes from it holds still with no special case.
+    /// How far the position moves per frame, in quarter notes. 0 while
+    /// stopped, so a module that computes from it holds still with no
+    /// special case.
     pub fn beats_per_sample(&self) -> f64 {
         self.beats_per_sample
     }
 
-    /// Length of a bar in quarter-note beats.
-    pub fn beats_per_bar(&self) -> f64 {
-        self.beats_per_bar
+    /// Length of a bar in quarter notes.
+    pub fn quarters_per_bar(&self) -> f64 {
+        self.quarters_per_bar
+    }
+
+    /// Length of a beat in quarter notes: `4 / denominator`, so an eighth
+    /// note in 6/8 and a half note in 2/2.
+    pub fn beat_length(&self) -> f64 {
+        self.beat_length
     }
 
     /// True when the position jumped (a reset) at the first frame of this
@@ -225,33 +253,61 @@ impl TransportInfo {
         self.jumped
     }
 
-    /// Beat phase at frame `frame` of this call, from 0 up to 1.
+    /// True when the jump at the first frame of this call was a return to
+    /// bar 1 by a reset (the Reset button, the `reset` input, the
+    /// controller) or a MIDI Start. A time signature change, a Song Position
+    /// Pointer, or a resync after clock loss is a jump but not a reset.
+    pub fn was_reset(&self) -> bool {
+        self.reset
+    }
+
+    /// Beat phase at frame `frame` of this call, from 0 up to 1. A beat is
+    /// the note value of the bottom number ([`TimeSignature::beat_length`]),
+    /// so 6/8 has six beats to the bar and 2/2 two.
     pub fn beat_phase_at(&self, frame: usize) -> f32 {
-        self.phase_at(frame, 1.0)
+        self.phase_at(frame, self.beat_length)
     }
 
     /// Bar phase at frame `frame` of this call, from 0 up to 1.
     pub fn bar_phase_at(&self, frame: usize) -> f32 {
-        self.phase_at(frame, self.beats_per_bar)
+        self.bar_at(frame).1
     }
 
-    /// Phase of a cycle `beats` beats long at frame `frame` of this call,
-    /// from 0 up to 1. Cycles are counted from position 0, so every rate
+    /// The bar at frame `frame` of this call: its number, from 0 for bar 1,
+    /// and the bar phase. Both come from one `f64` quotient, so they agree:
+    /// where the phase rounds up to 1 in `f32`, the frame is the start of
+    /// the next bar, with phase 0. A module that counts bars from the bar
+    /// phase seeds its count with it (clock.md, Phase Scale).
+    pub fn bar_at(&self, frame: usize) -> (i64, f32) {
+        self.cycle_at(frame, self.quarters_per_bar)
+    }
+
+    /// Phase of a cycle `beats` quarter notes long at frame `frame` of this
+    /// call, from 0 up to 1. Cycles are counted from position 0, so every rate
     /// stays aligned with bar 1. This is the rate phase of `docs/design/clock.md`.
     ///
     /// It divides the position by `beats` in `f64` and converts last, as the
     /// bar phase does, so a cycle of exactly one bar gives the bar phase bit
     /// for bit.
     pub fn phase_at(&self, frame: usize, beats: f64) -> f32 {
+        self.cycle_at(frame, beats).1
+    }
+
+    /// The cycle of `beats` quarter notes at frame `frame` of this call: its number
+    /// from position 0, and the phase within it, from one quotient. A phase
+    /// that rounds up to 1 is the next cycle's start. Under a limit it is
+    /// held just below 1 instead, since the next cycle has not come.
+    fn cycle_at(&self, frame: usize, beats: f64) -> (i64, f32) {
         let position = self.position_at(frame) / beats;
         let position = self
             .limit
             .map_or(position, |next| position.min((next / beats).next_down()));
-        let fraction = position - position.floor();
-        if self.limit.is_some() && fraction as f32 >= 1.0 {
-            return 1.0_f32.next_down();
+        let (index, p) = cycle(position);
+        if self.limit.is_some() && index as f64 > position.floor() {
+            // Held below the next cycle, which has not come.
+            return (index - 1, 1.0_f32.next_down());
         }
-        phase(position)
+        (index, p)
     }
 
     /// The transport for a call that starts `frames` frames later. Only a
@@ -264,6 +320,7 @@ impl TransportInfo {
         Self {
             offset: self.offset + frames as u64,
             jumped: self.jumped && frames == 0,
+            reset: self.reset && frames == 0,
             ..self
         }
     }
@@ -291,12 +348,17 @@ fn beats_per_sample(running: bool, tempo: f64, sample_rate: f32) -> f64 {
     }
 }
 
-/// The fractional part of `x` as an `f32` phase. A value that rounds to 1.0
-/// becomes 0.0, so a phase is always in [0, 1). The wrap then comes less
-/// than one `f32` step early, far less than one sample.
-pub(crate) fn phase(x: f64) -> f32 {
-    let p = (x - x.floor()) as f32;
-    if p >= 1.0 { 0.0 } else { p }
+/// The whole cycles in `x` and the phase left over, from 0 up to 1. A
+/// phase that rounds up to 1 in `f32` is the next cycle's start, so the
+/// number and the phase always agree.
+pub(crate) fn cycle(x: f64) -> (i64, f32) {
+    let index = x.floor();
+    let p = (x - index) as f32;
+    if p >= 1.0 {
+        (index as i64 + 1, 0.0)
+    } else {
+        (index as i64, p)
+    }
 }
 
 /// The engine's transport. Lives on the audio thread and changes only at
@@ -306,8 +368,10 @@ pub(crate) struct Transport {
     sample_rate: f32,
     anchor_sample: u64,
     anchor_position: f64,
-    /// A reset happened. The next block starts with a jump.
+    /// The position jumped. The next block starts with a jump.
     jump_pending: bool,
+    /// The jump was a reset ([`TransportInfo::was_reset`]).
+    reset_pending: bool,
     limit: Option<f64>,
 }
 
@@ -319,6 +383,7 @@ impl Transport {
             anchor_sample: 0,
             anchor_position: 0.0,
             jump_pending: false,
+            reset_pending: false,
             limit: None,
         }
     }
@@ -330,11 +395,13 @@ impl Transport {
         TransportInfo {
             playing: self.settings.running,
             tempo,
-            beats_per_bar: self.settings.time_signature.beats_per_bar(),
+            quarters_per_bar: self.settings.time_signature.quarters_per_bar(),
+            beat_length: self.settings.time_signature.beat_length(),
             beats_per_sample: beats_per_sample(self.settings.running, tempo, self.sample_rate),
             anchor_position: self.anchor_position,
             offset: sample - self.anchor_sample,
             jumped: self.jump_pending,
+            reset: self.reset_pending,
             limit: self.limit,
         }
     }
@@ -393,9 +460,11 @@ impl Transport {
         }
     }
 
-    /// Returns to bar 1 at `sample`, running or stopped, and marks a jump.
+    /// Returns to bar 1 at `sample`, running or stopped, and marks a jump
+    /// that is a reset.
     pub fn reset(&mut self, sample: u64) {
         self.locate(sample, 0.0, true);
+        self.reset_pending = true;
     }
 
     /// Moves the anchor to a specified position and clears its interpolation limit.
@@ -414,6 +483,7 @@ impl Transport {
     /// Called after each block: a jump lasts one frame.
     pub fn end_block(&mut self) {
         self.jump_pending = false;
+        self.reset_pending = false;
     }
 }
 

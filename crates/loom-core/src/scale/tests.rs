@@ -9,20 +9,37 @@ fn tables(count: usize) -> ScaleTables {
     }
 }
 
-/// The index takes the whole part and holds it to the stored scales; NaN,
-/// infinities, and values below 0 give a scale that exists.
+/// The index reads a phase: scale `floor(value × N)` of N, held to the
+/// stored scales; NaN, infinities, and values below 0 give a scale that
+/// exists. Four scales tell the middle two apart, which a whole-number
+/// reading would not.
 #[test]
 fn the_index_is_held_to_the_stored_scales() {
-    let t = tables(3);
+    let t = tables(4);
     assert_eq!(t.index(0.0), 0);
-    assert_eq!(t.index(0.99), 0);
-    assert_eq!(t.index(1.0), 1);
-    assert_eq!(t.index(2.5), 2);
-    assert_eq!(t.index(7.0), 2);
+    assert_eq!(t.index(0.24), 0);
+    assert_eq!(t.index(0.25), 1);
+    assert_eq!(t.index(0.5), 2);
+    assert_eq!(t.index(0.74), 2);
+    assert_eq!(t.index(0.75), 3);
+    assert_eq!(t.index(1.0), 3);
+    assert_eq!(t.index(7.0), 3);
     assert_eq!(t.index(f32::NAN), 0);
     assert_eq!(t.index(-1.0), 0);
-    assert_eq!(t.index(f32::INFINITY), 2);
+    assert_eq!(t.index(f32::INFINITY), 3);
     assert_eq!(t.index(f32::NEG_INFINITY), 0);
+}
+
+/// What Scale and Tuning writes for scale k of N, `fraction(k, N)`, reads
+/// back as scale k, for every N it can hold.
+#[test]
+fn a_written_scale_reads_back() {
+    for n in 1..=MAX_SCALES {
+        let t = tables(n);
+        for k in 0..n {
+            assert_eq!(t.index(loom_dsp::phase::fraction(k as u64, n as u64)), k, "{k} of {n}");
+        }
+    }
 }
 
 /// A view past the last scale shows the last.

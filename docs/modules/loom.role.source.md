@@ -24,9 +24,8 @@ ID `loom.role.source` · Version 1
 
 | Parameter | Unit | Values | Requirement | Description |
 |---|---|---|---|---|
-| Level (`level`) |  | Continuous | Optional | How loud the sound is, from 0 to 1. |
 | Tune (`tune`) | st | Continuous | Optional | Shifts the pitch in semitones. |
-| Octave (`octave`) | oct | Continuous | Optional | Shifts the pitch in octaves. |
+| Octave (`octave`) | oct | Whole numbers | Optional | Shifts the pitch in whole octaves. |
 
 ## Modules that fill this role
 

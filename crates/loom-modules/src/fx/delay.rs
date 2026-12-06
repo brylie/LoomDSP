@@ -716,7 +716,7 @@ impl Module for Delay {
         let (spread_p, mix_p, output_p) = (io.param(Self::SPREAD), io.param(Self::MIX), io.param(Self::OUTPUT));
         let (taps_p, interval_p) = (io.param(Self::TAPS), io.param(Self::INTERVAL));
         let transport = ctx.transport();
-        let (tempo, beats_per_bar) = (transport.tempo(), transport.beats_per_bar());
+        let (tempo, quarters_per_bar) = (transport.tempo(), transport.quarters_per_bar());
         let [left_in, right_in] = io.stereo_input(Self::IN);
         let frames = left_in.len();
         let [left_out, right_out] = io.stereo_output(Self::OUT);
@@ -727,7 +727,7 @@ impl Module for Delay {
             let in_notes = time_mode_p.at_or(i, self.time_mode) >= 0.5;
             let seconds = if in_notes {
                 let note = rate_index(note_p.at_or(i, self.time_note)).min(NOTE_NAMES.len() - 1);
-                rate_seconds(NOTES_FROM + note, tempo, beats_per_bar)
+                rate_seconds(NOTES_FROM + note, tempo, quarters_per_bar)
             } else {
                 f64::from(time_p.at_or(i, self.time))
             };

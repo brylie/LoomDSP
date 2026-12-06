@@ -56,9 +56,9 @@ pub static SELECTOR: ModuleDescriptor = ModuleDescriptor {
             name: "select",
             label: "Select",
             signal: SignalType::Modulation,
-            description: "Which input to pick, in Select mode: 0 is the first, and 1 is the last in use.",
+            description: "In Select mode, picks the input. 0 is the first. With N inputs, 1 / N is the second, and so on.",
             default: PortDefault::Value(0.0),
-            range: loom_core::PortRange::Signal,
+            range: loom_core::PortRange::Span(0.0, 1.0),
             channels: Channels::Downmix,
         },
         PortSpec {
@@ -131,12 +131,12 @@ pub static SELECTOR: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Selector::new(config))),
     panel: Panel::new(
-        12,
+        14,
         3,
         &[
             Widget::select(0, 0, "mode"),
-            Widget::knob(6, 0, "count"),
-            Widget::knob(9, 0, "fade"),
+            Widget::number(6, 0, "count"),
+            Widget::knob(11, 0, "fade"),
         ],
     ),
     displays: &[],
