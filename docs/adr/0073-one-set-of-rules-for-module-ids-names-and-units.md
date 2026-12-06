@@ -89,7 +89,7 @@ The categories Envelope, Random, Dynamics, EQ, Time, and MIDI end. Their modules
 - **A port, parameter, display, or data-slot name is lowercase words joined by underscores** (`low_cut`, `bend_range`). A number follows its word with no separator (`level1`). Never a hyphen, so a name is never mistaken for a module ID, and never a bare abbreviation such as `n` or `op`. A registry test checks it.
 - **A thru output has its input's name.**
 - **An input that moves a position one step on is `clock`. An input that makes one thing happen is `trigger`.**
-- **Rate is how often or how fast, per second. A length is a Time in seconds, or a Note length at the tempo.** Modules that offer note lengths share one list, in one order. A module's one note-length parameter is `note`, "Note length". A module with more than one names each for its job with the suffix `_note`, such as Gate Shaper's `delay_note`, and uses the same list.
+- **Rate is how often or how fast, per second. A length is a Time in seconds, or a Note length at the tempo.** Modules that offer note lengths share one list, in one order. A module's note length is `note`, "Note length". Any other note-length parameter on the same module is named for its job with the suffix `_note`, such as Gate Shaper's `delay_note`, and uses the same list.
 - **One word has one job in a module, and a mode never shares a name with a parameter.**
 - **Labels and choice names are in sentence case;** module names are in Title Case. A registry test checks labels, with a short list of acronyms and symbols allowed (MIDI, LFO, ADSR, AD, AR, RMS, BPM, dB, Hz, Q, the unit "dB/oct", and the gate operations). Category names follow the same rule ("Modulation source"); "I/O" is a symbol.
 
@@ -101,7 +101,7 @@ For the parameters of modules a player can add, the label says what the control 
 |---|---|---|
 | **Gain** | dB | A fixed change of level to a signal that passes through: Amplifier, Audio In, an EQ band. |
 | **Level** | dB | How loud a channel or a made signal is: a Mixer channel, Level Constant, a player's level. |
-| **Output** | dB | The level after an effect's processing. Its top is +12 dB on Delay and Reverb, and +24 dB on Dynamics, whose Output is its only make-up gain. |
+| **Output** | dB | The level after an effect's processing. Its top is +12 dB on Delay and Reverb, and +24 dB on Dynamics. The tops differ on purpose: Dynamics' Output is its only make-up gain. |
 | **Factor** | a plain number, which may be negative | A multiplier: Factor and Offset, Sum. |
 | **Feedback** | a share, which may be negative | A loop's own gain: Delay, All-Pass. |
 | **Drive** | 0 to 1 | How hard a signal is pushed into a curve. Its value text may show the gain in dB. |

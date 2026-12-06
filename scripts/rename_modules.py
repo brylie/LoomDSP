@@ -170,7 +170,7 @@ def old_ids_elsewhere(mapping, pattern, read, root=ROOT):
 
     `read` is the set of paths the replace read. `git grep -I` skips binary files.
     """
-    args = ["git", "grep", "-I", "-n", "-F"]
+    args = ["git", "-c", "core.quotePath=false", "grep", "-I", "-n", "-F"]
     for old in mapping["ids"]:
         args += ["-e", old]
     found = subprocess.run(args, cwd=root, capture_output=True, text=True).stdout
