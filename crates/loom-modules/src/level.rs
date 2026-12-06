@@ -801,7 +801,7 @@ pub static SLEW: ModuleDescriptor = ModuleDescriptor {
     name: "Slew",
     category: "Level",
     family: loom_core::Family::LevelAndRouting,
-    description: "Limits how fast a signal can rise and fall. Times are per 1.0 of change, so a glide takes the same time on any signal.",
+    description: "Limits how fast a signal can rise and fall. Times are per 1.0 of change: the same speed on any signal; a larger jump takes longer.",
     inputs: &[PortSpec {
         name: "in",
         label: "In",

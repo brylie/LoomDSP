@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-Limits how fast a signal can rise and fall. Times are per 1.0 of change, so a glide takes the same time on any signal.
+Limits how fast a signal can rise and fall. Times are per 1.0 of change: the same speed on any signal; a larger jump takes longer.
 
 | | |
 |---|---|
@@ -43,7 +43,7 @@ Limits how fast a signal can rise and fall. Times are per 1.0 of change, so a gl
 
 Use Slew to slow down changes. On a pitch it makes a glide between notes. On a stepped control it smooths the steps, and on a gate it softens the edges.
 
-Rise and Fall are the times to move up or down by 1.0, so a glide takes the same time on any signal. Set them apart for a slow rise and a fast fall, or the other way round.
+Rise and Fall are the times to move up or down by 1.0. That is the same speed on any signal, so a larger jump takes longer: on a pitch, a glide of one octave (0.1) takes a tenth of the time. Set them apart for a slow rise and a fast fall, or the other way round.
 
 ## Example patch
 
