@@ -501,6 +501,13 @@ fn an_attribute_picker_has_a_cell_for_each_view_and_one_open() {
             .unwrap_or_else(|| panic!("{label}"));
         let app = &sheet.patches[cell.patch];
         assert_eq!(app.session.data_widgets.shown(MODULE, grid), attribute, "{label}");
+        let slot = sheet.module.data_index("pattern").expect("the slot");
+        let node = app.session.controller.graph().node(loom_core::ModuleId(MODULE));
+        let Some(loom_core::SlotData::Pattern(pattern)) = node.and_then(|n| n.data(slot)) else {
+            panic!("{label}: a pattern");
+        };
+        let step = pattern.step(0, 1);
+        assert!(!step.on && step.chance == 0.5 && step.repeat == 2, "{label}: {step:?}");
     }
     let open = sheet
         .cells

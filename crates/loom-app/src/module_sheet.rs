@@ -630,24 +630,29 @@ fn play_reduced(app: &mut App, module: &ModuleDescriptor, frames: usize, mut aft
 /// every third step. So each attribute view shows on and off gates, set
 /// and default.
 fn mark_attributes(app: &mut App, slot: usize) {
-    use loom_core::{ModuleId, SlotData, Step};
+    use loom_core::{ModuleId, Pattern, SlotData, Step};
     let module = ModuleId(MODULE);
-    let Some(SlotData::Pattern(pattern)) = app
+    // A slot at its empty default starts from an empty pattern.
+    let pattern = match app
         .session
         .controller
         .graph()
         .node(module)
         .and_then(|node| node.data(slot))
-        .cloned()
-    else {
-        return;
+    {
+        Some(SlotData::Pattern(pattern)) => (**pattern).clone(),
+        None | Some(SlotData::Empty) => Pattern::empty(),
+        Some(_) => return,
     };
     let descriptor = app.session.controller.graph().node(module).map(|node| node.descriptor);
-    let Some(loom_core::DataKind::Pattern(spec)) = descriptor.and_then(|d| d.data.get(slot)).map(|s| s.kind) else {
+    let Some(slot_spec) = descriptor.and_then(|d| d.data.get(slot)) else {
+        return;
+    };
+    let loom_core::DataKind::Pattern(spec) = slot_spec.kind else {
         return;
     };
     let chances = [1.0, 0.5, 0.25, 0.75];
-    let mut marked = (*pattern).clone();
+    let mut marked = pattern;
     for (lane, kind) in spec.lanes.iter().enumerate() {
         if *kind == loom_core::LaneKind::Chords {
             continue;
@@ -668,8 +673,16 @@ fn mark_attributes(app: &mut App, slot: usize) {
             marked = next;
         }
     }
-    let data = SlotData::Pattern(std::sync::Arc::new(marked));
-    if app.session.controller.set_data_all(vec![(module, slot, data)]).is_ok() {
+    // A lane keeps only what its kind holds: a value lane has no gate.
+    let Some(fitted) = SlotData::Pattern(std::sync::Arc::new(marked)).fitted(slot_spec) else {
+        return;
+    };
+    if app
+        .session
+        .controller
+        .set_data_all(vec![(module, slot, fitted.value)])
+        .is_ok()
+    {
         app.refresh_values();
     }
 }
