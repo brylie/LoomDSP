@@ -182,19 +182,19 @@ fn slot_names(browser: &Browser) -> Vec<&'static str> {
 }
 
 /// One slot row per role a registered module fills, by name, after the
-/// modules and before the library items; Shaper and Voice have no part
-/// yet, so no row (sub-patches.md, Empty slots).
+/// modules and before the library items; Voice has no part yet, so no row
+/// (sub-patches.md, Empty slots).
 #[test]
 fn slot_rows_list_the_roles_a_part_fills_after_the_modules() {
     let browser = with_roles(vec![item_with_roles("Pad", &[])]);
     assert_eq!(
         slot_names(&browser),
-        ["Effect", "Envelope", "Filter", "Modulator", "Sound source"]
+        ["Effect", "Envelope", "Filter", "Modulator", "Shaper", "Sound source"]
     );
     let modules = browser.results().len();
     let rows: Vec<usize> = browser.slot_rows().into_iter().map(|(row, _)| row).collect();
-    assert_eq!(rows, (modules..modules + 5).collect::<Vec<_>>());
-    assert_eq!(browser.library_rows()[0].0, modules + 5);
+    assert_eq!(rows, (modules..modules + 6).collect::<Vec<_>>());
+    assert_eq!(browser.library_rows()[0].0, modules + 6);
     let filter = &browser.model().rows[modules + 2];
     assert_eq!(filter.name, "Filter slot");
     assert_eq!(filter.mark, SLOT_MARK);
@@ -219,11 +219,16 @@ fn a_library_item_adds_rows_only_for_roles_the_registry_knows() {
 }
 
 /// The highlight stays on its row, by UI ID, when the library's items
-/// arrive and add a slot row above it.
+/// arrive and add a slot row above it. The modules here leave out the
+/// Shaper, so only the library's item fills the Shaper role.
 #[test]
 fn the_highlight_stays_on_its_row_when_the_library_arrives() {
     let roles = loom_modules::registry().roles().collect();
-    let mut browser = Browser::open(modules(), Point::ORIGIN, Point::ORIGIN, Rect::default()).with_roles(roles);
+    let modules: Vec<_> = modules()
+        .into_iter()
+        .filter(|d| d.id != "loom.distort.shaper")
+        .collect();
+    let mut browser = Browser::open(modules, Point::ORIGIN, Point::ORIGIN, Rect::default()).with_roles(roles);
     let _ = browser.update(Message::Query("slot".into()));
     let source = browser
         .slot_rows()
@@ -253,7 +258,7 @@ fn a_slot_row_is_found_described_and_picked() {
     let _ = browser.update(Message::Query("loom.role.envelope".into()));
     assert_eq!(slot_names(&browser), ["Envelope"]);
     let _ = browser.update(Message::Query("slot".into()));
-    assert_eq!(slot_names(&browser).len(), 5);
+    assert_eq!(slot_names(&browser).len(), 6);
     let _ = browser.update(Message::Query("filter slot".into()));
     let at = browser.slot_rows()[0].0;
     let _ = browser.update(Message::Hover(at));

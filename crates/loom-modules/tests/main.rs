@@ -48,6 +48,7 @@ mod reset;
 mod reverb;
 mod scale;
 mod selector_stereo;
+mod shapers;
 mod slots;
 mod stereo_tools;
 mod subpatches;
