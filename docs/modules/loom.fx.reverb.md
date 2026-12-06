@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-Places a sound in a space: a small room, a large hall, a bright, dense plate, or a slowly drifting cloud.
+Places a sound in a space: a small room, a large hall, a bright, dense plate, a slowly drifting cloud, or a bouncing spring.
 
 | | |
 |---|---|
@@ -28,7 +28,7 @@ Places a sound in a space: a small room, a large hall, a bright, dense plate, or
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Mode** (`mode`) | Room, Hall, Plate, or Cloud | Hall | The character of the reverb. |
+| **Mode** (`mode`) | Room, Hall, Plate, Cloud, or Spring | Hall | The character of the reverb. |
 | **Size** (`size`) | 0 to 100 % | 70 % | How large the space is; while you move it, the tail bends a little in pitch. |
 | **Decay** (`decay`) | 0.1 to 60 s, logarithmic | 2.8 s | How long the tail lasts: the time for low sounds to fall by 60 dB. |
 | **Pre-delay** (`predelay`) | 0 to 0.25 s | 0.02 s | The gap between the sound and the start of its reverb. |
