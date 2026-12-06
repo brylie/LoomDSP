@@ -920,7 +920,7 @@ impl GridNodes<'_> {
     /// of both lanes a slider that says its gate first and flips it on a
     /// Click, and a chord cell a read-only text input whose value is its
     /// chord. A grabbed cell says so, with the keys that change it. In an
-    /// attribute view the cell is its attribute ([`Self::attribute_access`]).
+    /// attribute view the cell is its attribute ([`attribute_access`]).
     fn cell_access(&self, lane: usize, step: usize, drawn: usize, grab: bool) -> Access {
         let lane_view = &self.view.lanes[lane];
         let name = cell_name(&lane_view.label, step, drawn);
