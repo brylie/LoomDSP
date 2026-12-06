@@ -712,7 +712,7 @@ impl Module for Delay {
         let transport = ctx.transport();
         let tempo = loom_core::Tempo {
             bpm: transport.tempo(),
-            beats_per_bar: transport.beats_per_bar(),
+            quarters_per_bar: transport.beats_per_bar(),
         };
         let [left_in, right_in] = io.stereo_input(Self::IN);
         let frames = left_in.len();

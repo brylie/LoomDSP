@@ -253,8 +253,8 @@ pub type StepPattern = fn(&[f32]) -> (u32, u32);
 pub struct Tempo {
     /// Beats per minute.
     pub bpm: f64,
-    /// Beats in a bar, in quarter notes: 4 in 4/4, 3 in 6/8.
-    pub beats_per_bar: f64,
+    /// Quarter notes in a bar: 4 in 4/4, 3 in 6/8.
+    pub quarters_per_bar: f64,
 }
 
 /// A module's own time from its parameters, the tempo, and the sample

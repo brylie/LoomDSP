@@ -9,7 +9,7 @@ const RATE: f64 = 48_000.0;
 fn tempo(bpm: f64) -> Tempo {
     Tempo {
         bpm,
-        beats_per_bar: 4.0,
+        quarters_per_bar: 4.0,
     }
 }
 
@@ -50,7 +50,7 @@ fn the_time_holds_at_its_limits() {
     assert_eq!(taps_time(&dotted, tempo(120.0), RATE), (0.375, false));
     let three_four = Tempo {
         bpm: 120.0,
-        beats_per_bar: 3.0,
+        quarters_per_bar: 3.0,
     };
     let bar = params(&[(Delay::TIME_MODE, notes), (Delay::TIME_NOTE, note("1 bar"))]);
     assert_eq!(taps_time(&bar, three_four, RATE), (1.5, false), "a bar of 3/4");

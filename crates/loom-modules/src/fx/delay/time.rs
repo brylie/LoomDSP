@@ -44,7 +44,7 @@ impl Settings {
     pub(super) fn seconds(&self, tempo: Tempo) -> f64 {
         if self.in_notes {
             let note = rate_index(self.note).min(NOTE_NAMES.len() - 1);
-            rate_seconds(NOTES_FROM + note, tempo.bpm, tempo.beats_per_bar)
+            rate_seconds(NOTES_FROM + note, tempo.bpm, tempo.quarters_per_bar)
         } else {
             f64::from(self.time)
         }
