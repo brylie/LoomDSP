@@ -16,7 +16,7 @@ use loom_dsp::envelope::{Envelope, Settings, power};
 use loom_dsp::euclid::Pattern;
 use loom_dsp::fft::{Complex, Dft, Fft};
 use loom_dsp::filter::dc_blocker::DcBlocker;
-use loom_dsp::filter::tone::{Tone, ToneCoefficients};
+use loom_dsp::filter::tone::{self, Tone};
 use loom_dsp::filter::{crossover, eq, ladder, one_pole, svf};
 use loom_dsp::limiter::{self, Limiter, Mode};
 use loom_dsp::loudness::LevelMatch;
@@ -431,7 +431,8 @@ fn the_pitch_shifter_never_allocates() {
 }
 
 /// The curves by the antiderivative method, with the curve changing every
-/// few frames, the match table read at every drive, and Tone moving.
+/// few frames, the match table read at every drive, Tone moving, and one
+/// match row built.
 #[test]
 fn shapers_and_tone_never_allocate() {
     let mut shaper = Waveshaper::new(Curve::Saturate);
@@ -445,12 +446,14 @@ fn shapers_and_tone_never_allocate() {
             let m = match_table::gain(match_table::shaper_row(curve), drive)
                 * match_table::gain(match_table::drive_row(i % DRIVE_MODES.len()), drive);
             let y = shaper.tick(falling_peaks(i) * 8.0) as f32 * m;
-            let coefficients = ToneCoefficients::new((i % 200) as f32 / 100.0 - 1.0, RATE);
+            let coefficients = tone::Coefficients::new((i % 200) as f32 / 100.0 - 1.0, RATE);
             assert!(tone.tick(y, coefficients).is_finite());
         }
         shaper.reset();
         shaper.reset_to(0.0);
         tone.reset();
+        let row = match_table::build_row(|x| Curve::Fold.f(x), 0.1, 36.0, 3.0);
+        assert!(row.iter().all(|db| db.is_finite()));
     });
 }
 

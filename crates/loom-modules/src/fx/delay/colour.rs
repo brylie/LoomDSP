@@ -124,7 +124,7 @@ impl Delay {
         for (side, memory) in self.sides.iter_mut().zip(&mut self.memory) {
             match mode {
                 TAPE => {
-                    side.shaper.reset_to(0.0);
+                    side.shaper = Self::tape_shaper();
                     side.loss.reset();
                     side.rumble.reset();
                 }

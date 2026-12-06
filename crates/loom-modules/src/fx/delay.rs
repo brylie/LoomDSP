@@ -23,7 +23,7 @@ use loom_core::{FillsRole, roles};
 use loom_dsp::delay::{Allpass, DelayLine};
 use loom_dsp::echo::{self, Heads, Move, Reverser, Target, Wobble};
 use loom_dsp::filter::dc_blocker::DcBlocker;
-use loom_dsp::filter::tone::{Tone, ToneCoefficients};
+use loom_dsp::filter::tone::{self, Tone};
 use loom_dsp::filter::{one_pole, svf};
 use loom_dsp::pitch_shift::PitchShifter;
 use loom_dsp::shaper;
@@ -389,7 +389,7 @@ struct Side {
 /// A frame's settings that both sides share.
 #[derive(Clone, Copy)]
 struct Frame {
-    tone: ToneCoefficients,
+    tone: tone::Coefficients,
     diffusion_gain: f32,
 }
 
@@ -434,7 +434,7 @@ struct Delay {
     /// Analog's loop cutoff now, in Hz: its filters' settings change only
     /// when the clock moves it by more than 0.1% (rule 21).
     chain_hz: f32,
-    tone_coefficients: ToneCoefficients,
+    tone_coefficients: tone::Coefficients,
     /// The time the echoes are moving to, in seconds, and whether it is held.
     shown_time: f32,
     held: bool,
@@ -526,7 +526,7 @@ impl Delay {
             wobble_amount: Smoothed::new(0.0, sample_rate, TAPE_GLIDE_SECONDS as f32),
             last_tone: f32::NAN,
             chain_hz: f32::NAN,
-            tone_coefficients: ToneCoefficients::new(0.0, sample_rate),
+            tone_coefficients: tone::Coefficients::new(0.0, sample_rate),
             shown_time: params[Self::TIME].default,
             held: false,
         }
@@ -793,7 +793,7 @@ impl Module for Delay {
             let colour = self.colour;
             if tone != self.last_tone {
                 self.last_tone = tone;
-                self.tone_coefficients = ToneCoefficients::new(tone, self.sample_rate);
+                self.tone_coefficients = tone::Coefficients::new(tone, self.sample_rate);
             }
             let frame = Frame {
                 tone: self.tone_coefficients,
@@ -1007,7 +1007,7 @@ impl Module for Delay {
             side.tone.reset();
             side.loss.reset();
             side.rumble.reset();
-            side.shaper.reset_to(0.0);
+            side.shaper = Self::tape_shaper();
             side.dc.reset();
             side.chain_filters.iter_mut().for_each(svf::Svf::reset);
             side.chain_rumble.reset();

@@ -10,9 +10,9 @@
 //! principles on the state variable filter.
 //!
 //! ```
-//! use loom_dsp::filter::tone::{Tone, ToneCoefficients};
+//! use loom_dsp::filter::tone::{Tone, Coefficients};
 //!
-//! let flat = ToneCoefficients::new(0.0, 48_000.0);
+//! let flat = Coefficients::new(0.0, 48_000.0);
 //! let mut tone = Tone::new();
 //! assert_eq!(tone.tick(0.25, flat), 0.25);
 //! ```
@@ -33,14 +33,14 @@ const MOST_OF_RATE: f32 = 0.45;
 /// Tone's settings for one value. Computing them costs two powers and a
 /// tangent, so a caller computes them only when Tone moves.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ToneCoefficients {
+pub struct Coefficients {
     /// The Tone value, from -1 to 1.
     tone: f32,
     /// The filter's settings.
     filter: svf::Coefficients,
 }
 
-impl ToneCoefficients {
+impl Coefficients {
     /// The settings for `tone`, from -1 to 1, at `sample_rate`.
     #[inline]
     pub fn new(tone: f32, sample_rate: f32) -> Self {
@@ -78,7 +78,7 @@ impl Tone {
     /// Filters one sample. The filter runs at every setting, so a Tone that
     /// moves away from 0 finds it settled.
     #[inline]
-    pub fn tick(&mut self, input: f32, coefficients: ToneCoefficients) -> f32 {
+    pub fn tick(&mut self, input: f32, coefficients: Coefficients) -> f32 {
         let filtered = self.filter.tick(input, coefficients.filter);
         let toned = if coefficients.tone < 0.0 {
             filtered.low

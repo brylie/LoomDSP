@@ -162,9 +162,6 @@ pub const DRIVE_MODES: [DriveMode; 6] = [
     },
 ];
 
-/// The index of Drive's default mode, Overdrive.
-pub const DRIVE_DEFAULT_MODE: usize = 3;
-
 /// The Shaper's row for `curve`, at bias 0. Harmonic has one row per order.
 #[inline]
 pub fn shaper_row(curve: Curve) -> &'static [f64; STEPS] {
@@ -178,10 +175,12 @@ pub fn drive_row(mode: usize) -> &'static [f64; STEPS] {
 }
 
 /// The match gain for `drive` from 0 to 1, read from `row` with a straight
-/// line between steps in dB, as a gain.
+/// line between steps in dB, as a gain. A drive that is not a number reads
+/// as 0.
 #[inline]
 pub fn gain(row: &[f64; STEPS], drive: f32) -> f32 {
-    let place = f64::from(drive.clamp(0.0, 1.0)) * (STEPS - 1) as f64;
+    let drive = if drive >= 0.0 { drive.min(1.0) } else { 0.0 };
+    let place = f64::from(drive) * (STEPS - 1) as f64;
     let step = (place as usize).min(STEPS - 2);
     let db = row[step] + (row[step + 1] - row[step]) * (place - step as f64);
     10.0_f64.powf(db / 20.0) as f32
@@ -215,7 +214,13 @@ pub fn build_row(f: impl Fn(f64) -> f64, bias: f64, most_db: f64, pre_gain_db: f
 /// The RMS level of `y` over `t` from 0 to [`POINTS`], with its mean removed.
 fn rms(y: impl Fn(usize) -> f64) -> f64 {
     let mean = (0..POINTS).map(&y).sum::<f64>() / POINTS as f64;
-    let power = (0..POINTS).map(|t| (y(t) - mean) * (y(t) - mean)).sum::<f64>() / POINTS as f64;
+    let power = (0..POINTS)
+        .map(|t| {
+            let d = y(t) - mean;
+            d * d
+        })
+        .sum::<f64>()
+        / POINTS as f64;
     power.sqrt()
 }
 
@@ -232,9 +237,6 @@ const fn shaper_index(curve: Curve) -> usize {
         Curve::Harmonic(order) => 6 + (order.n() - Order::LOWEST) as usize,
     }
 }
-
-/// The number of the Shaper's rows: six curves and seven Harmonic orders.
-const SHAPER_ROWS: usize = 6 + (Order::HIGHEST - Order::LOWEST + 1) as usize;
 
 #[cfg(test)]
 mod tests;

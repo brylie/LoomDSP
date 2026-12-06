@@ -76,11 +76,11 @@ fn rows_file(shaper: &[[f64; STEPS]], drive: &[[f64; STEPS]]) -> String {
          //! Written by `LOOM_UPDATE_MATCH=1 cargo test -p loom-dsp match_table`;\n\
          //! do not edit it by hand.\n\
          #![allow(clippy::approx_constant, reason = \"generated levels, not constants\")]\n\n\
-         use super::{SHAPER_ROWS, STEPS};\n",
+         use super::STEPS;\n",
     );
-    let mut table = |name: &str, count: &str, rows: &[[f64; STEPS]], what: &dyn Fn(usize) -> String| {
+    let mut table = |name: &str, rows: &[[f64; STEPS]], what: &dyn Fn(usize) -> String| {
         out.push_str(&format!(
-            "\n/// {}\n#[rustfmt::skip]\npub(super) static {name}: [[f64; STEPS]; {count}] = [\n",
+            "\n/// {}\n#[rustfmt::skip]\npub(super) static {name}: &[[f64; STEPS]] = &[\n",
             if name == "SHAPER" {
                 "The Shaper's rows, at bias 0."
             } else {
@@ -108,12 +108,12 @@ fn rows_file(shaper: &[[f64; STEPS]], drive: &[[f64; STEPS]]) -> String {
         out.push_str("];\n");
     };
     let names = ["Saturate", "Soft clip", "Hard clip", "Fold", "Rectify", "Half rectify"];
-    table("SHAPER", "SHAPER_ROWS", shaper, &|i| {
+    table("SHAPER", shaper, &|i| {
         names
             .get(i)
             .map_or_else(|| format!("Harmonic {}", i - names.len() + 2), ToString::to_string)
     });
-    table("DRIVE", "6", drive, &|i| DRIVE_MODES[i].name.to_string());
+    table("DRIVE", drive, &|i| DRIVE_MODES[i].name.to_string());
     out
 }
 
@@ -132,8 +132,8 @@ fn the_match_table_is_current() {
         return;
     }
     for (name, built, kept) in [
-        ("Shaper", &shaper[..], &rows::SHAPER[..]),
-        ("Drive", &drive[..], &rows::DRIVE[..]),
+        ("Shaper", &shaper[..], rows::SHAPER),
+        ("Drive", &drive[..], rows::DRIVE),
     ] {
         assert_eq!(built.len(), kept.len(), "{name}");
         for (index, (b, k)) in built.iter().zip(kept).enumerate() {
@@ -145,5 +145,27 @@ fn the_match_table_is_current() {
                 );
             }
         }
+    }
+}
+
+/// `gain` reads a row by a straight line in dB: at a step it is that step's
+/// gain, halfway between two steps it is their mean in dB, and at drive 1 it
+/// is the last step. A drive outside 0 to 1, or not a number, is held.
+#[test]
+fn gain_reads_a_row_by_a_straight_line_in_db() {
+    let as_gain = |db: f64| 10.0_f64.powf(db / 20.0) as f32;
+    let close = |got: f32, want: f32| (got - want).abs() <= 4.0 * f32::EPSILON * want;
+    for row in rows::SHAPER.iter().chain(rows::DRIVE) {
+        for k in [0, 1, 17, 128, 200, STEPS - 2] {
+            let at = k as f32 / (STEPS - 1) as f32;
+            let half = (k as f32 + 0.5) / (STEPS - 1) as f32;
+            assert!(close(gain(row, at), as_gain(row[k])), "step {k}");
+            let mean = as_gain(0.5 * (row[k] + row[k + 1]));
+            assert!(close(gain(row, half), mean), "between {k} and {}", k + 1);
+        }
+        assert!(close(gain(row, 1.0), as_gain(row[STEPS - 1])));
+        assert_eq!(gain(row, 2.0), gain(row, 1.0));
+        assert_eq!(gain(row, -1.0), gain(row, 0.0));
+        assert_eq!(gain(row, f32::NAN), gain(row, 0.0));
     }
 }

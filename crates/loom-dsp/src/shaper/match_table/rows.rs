@@ -4,11 +4,11 @@
 //! do not edit it by hand.
 #![allow(clippy::approx_constant, reason = "generated levels, not constants")]
 
-use super::{SHAPER_ROWS, STEPS};
+use super::STEPS;
 
 /// The Shaper's rows, at bias 0.
 #[rustfmt::skip]
-pub(super) static SHAPER: [[f64; STEPS]; SHAPER_ROWS] = [
+pub(super) static SHAPER: &[[f64; STEPS]] = &[
     // Saturate
     [
         0.514677, 0.390096, 0.265987, 0.142363, 0.019235, -0.103383, -0.225479, -0.347039,
@@ -481,7 +481,7 @@ pub(super) static SHAPER: [[f64; STEPS]; SHAPER_ROWS] = [
 
 /// Drive's rows, one per mode.
 #[rustfmt::skip]
-pub(super) static DRIVE: [[f64; STEPS]; 6] = [
+pub(super) static DRIVE: &[[f64; STEPS]] = &[
     // Warm
     [
         0.585161, 0.543431, 0.501752, 0.460124, 0.418547, 0.377022, 0.335548, 0.294128,

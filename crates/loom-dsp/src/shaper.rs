@@ -343,12 +343,12 @@ impl Waveshaper {
         self.last = x;
         self.last_integral = integral;
         // In exact maths the quotient is the mean of f over the step, so it
-        // lies in the curve's range. Rounding can carry it past: near 2^53 a
-        // one-step change of a huge input loses the division's digits. For
-        // inputs below that, two f32 inputs are at least one f32 step apart,
-        // so the f64 quotient passes a bound by at most about 2^-27, below
-        // the f32 rounding step there: for a caller that rounds to f32, as
-        // the Delay does, the clamp never changes an output.
+        // lies in the curve's range. Rounding can carry it a little past.
+        // Two different f32 inputs are at least one f32 step apart at any
+        // size, so the f64 quotient passes a bound by at most about 2^-29
+        // times the curve's slope, below the f32 rounding step: for a caller
+        // that rounds to f32, as the Delay does, the clamp never changes an
+        // output. It makes the range hold by construction.
         let (lo, hi) = self.curve.range();
         y.clamp(lo, hi)
     }

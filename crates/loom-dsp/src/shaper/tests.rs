@@ -27,7 +27,8 @@ fn level(signal: &[f64], hz: f64, rate: f64) -> f64 {
 }
 
 /// The Delay's `tanh` shaper as it was before the curves came here, kept as
-/// an oracle: the Tape stage must give the same bits.
+/// an oracle: the Tape stage must give the same bits. It keeps its own
+/// threshold, so a change to [`NEAR`] fails the test below.
 struct OldTanh {
     last: f64,
     last_integral: f64,
@@ -46,7 +47,7 @@ impl OldTanh {
         let size = x.abs();
         let integral = size + (-2.0 * size).exp().ln_1p() - LN_2;
         let step = x - self.last;
-        let y = if step.abs() < NEAR {
+        let y = if step.abs() < 1e-5 {
             (0.5 * (x + self.last)).tanh()
         } else {
             (integral - self.last_integral) / step
@@ -59,7 +60,9 @@ impl OldTanh {
 
 /// Saturate started by `reset_to(0.0)` gives the old shaper's bits, sample
 /// for sample: on silence, on steps just under, at, and over `NEAR`, on huge
-/// values, on sines and noise at many levels, and again after each restart.
+/// values, on sines and noise at many levels, at each power of two with its
+/// f32 neighbours, on adjacent f32 pairs of every size, and again after each
+/// restart.
 #[test]
 fn saturate_from_zero_gives_the_old_tanh_bits() {
     let mut inputs: Vec<f32> = vec![0.0; 64];
@@ -76,6 +79,17 @@ fn saturate_from_zero_gives_the_old_tanh_bits() {
     }
     let mut rng = crate::random::Rng::new(3);
     inputs.extend((0..20_000).map(|n| (2.0 * rng.draw() - 1.0) * 10.0_f32.powi(n % 7 - 3)));
+    for k in -30..=127 {
+        for sign in [1.0_f32, -1.0] {
+            let edge = sign * 2.0_f32.powi(k);
+            inputs.extend([edge.next_down(), edge, edge.next_up(), edge, edge.next_down()]);
+        }
+    }
+    let mut state = 0x9E37_79B9_u32;
+    for _ in 0..40_000 {
+        let x = f32::from_bits(crate::random::xorshift32(&mut state) & 0xFF7F_FFFE);
+        inputs.extend([x, x.next_up(), x, x.next_down()]);
+    }
     let (mut old, mut new) = (OldTanh::new(), Waveshaper::new(Curve::Saturate));
     new.reset_to(0.0);
     for (i, &x) in inputs.iter().enumerate() {
@@ -403,6 +417,30 @@ fn huge_inputs_stay_in_the_curve_range() {
         for _ in 0..48_000 {
             let y = shaper.tick((most * f64::from(2.0 * rng.draw() - 1.0)) as f32);
             assert!(y.is_finite() && (lo..=hi).contains(&y), "{curve:?}: {y}");
+        }
+    }
+}
+
+/// `range()` is the curve's own range: sampled densely from -8 to 8, every
+/// curve's least and most values are its range's ends, within 1e-9.
+/// Saturate only comes near its ends, so it stays inside them and comes
+/// within 1e-6 of each.
+#[test]
+fn the_range_is_the_curves_own() {
+    for curve in every_curve() {
+        let (lo, hi) = curve.range();
+        let (mut least, mut most) = (f64::INFINITY, f64::NEG_INFINITY);
+        for i in 0..=1_600_000 {
+            let y = curve.f(-8.0 + f64::from(i) * 1e-5);
+            least = least.min(y);
+            most = most.max(y);
+        }
+        if curve == Curve::Saturate {
+            assert!(lo <= least && least - lo < 1e-6, "{curve:?}: least {least}");
+            assert!(most <= hi && hi - most < 1e-6, "{curve:?}: most {most}");
+        } else {
+            assert!((least - lo).abs() < 1e-9, "{curve:?}: least {least}, range {lo}");
+            assert!((most - hi).abs() < 1e-9, "{curve:?}: most {most}, range {hi}");
         }
     }
 }
