@@ -222,7 +222,8 @@ fn triggers_and_memory_need_no_exception() {
 }
 
 /// Every input gets a source of its own, except a reset, the Transport's
-/// run, and Chord's velocity, and every output a Scope.
+/// run, Chord's velocity, and the Buffer Reader's trigger, and every output
+/// a Scope.
 #[test]
 fn every_input_gets_a_source_of_its_own() {
     for descriptor in every_module() {
@@ -237,9 +238,11 @@ fn every_input_gets_a_source_of_its_own() {
             // Written out here, not taken from the code it checks.
             let transport = descriptor.id == "loom.clock.transport";
             let chord = descriptor.id == "loom.note.chord";
-            let left_out: &[&str] = match (transport, chord) {
-                (true, _) => &["run"],
-                (_, true) => &["reset", "velocity"],
+            let reader = descriptor.id == "loom.sample.reader";
+            let left_out: &[&str] = match (transport, chord, reader) {
+                (true, ..) => &["run"],
+                (_, true, _) => &["reset", "velocity"],
+                (.., true) => &["trigger"],
                 _ => &["reset"],
             };
             let wanted = usize::from(!left_out.contains(&input.name));
