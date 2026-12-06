@@ -5,11 +5,11 @@
 // the Reverb sends the plucks through a spring.
 //
 // The Reverb is in Spring mode at full size, so the spring is long and its
-// echoes come about 80 ms apart. Each echo is a chirp: the high notes of the
-// pluck arrive later than the low ones, which gives the twang. There is no
-// pre-delay, as in a spring tank. Try a smaller Size for a tighter, faster
-// bounce, raise Mix to hear the twang on its own, or raise Damping for a
-// darker spring.
+// echoes come about 80 ms apart. Each echo is an upward sweep: the high
+// notes of the pluck arrive later than the low ones, which gives the twang.
+// Pre-delay is 0 here, so the spring answers at once; raise it to put a gap
+// before the twang. Try a smaller Size for a tighter, faster bounce, raise
+// Mix to hear the twang on its own, or raise Damping for a darker spring.
 Patch(
     version: 1,
     metadata: Metadata(

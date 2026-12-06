@@ -118,7 +118,7 @@ A low-pass after the reverb would only make everything duller at once. Inside th
 
 ## A spring is different
 
-A spring tank sends sound along a coiled wire, and the wire carries low and high frequencies at different speeds. That is called **dispersion**. Below a few kilohertz the low sounds cross first and the higher ones follow, so each echo arrives smeared into a rising "chirp", a quick upward sweep. That is the twang. A network of plain delays cannot make a chirp, because a plain delay holds back every frequency by the same time.
+A spring tank sends sound along a coiled wire, and the wire carries low and high frequencies at different speeds. That is called **dispersion**. It smears each echo into a "chirp": a quick sweep in pitch, as the frequencies arrive one after another. That is the twang. In the model the Reverb uses, the low sounds come out first and the higher ones follow, up to about 4.5 kHz, so this model gives an upward sweep. A network of plain delays cannot make a chirp, because a plain delay holds back every frequency by the same time.
 
 ### Making a chirp from all-passes
 
