@@ -385,13 +385,13 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
     name: "Phase Scale",
     category: "Phase",
     family: loom_core::Family::TimeAndRhythm,
-    description: "Runs a phase at multiply / divide times its speed, locked to the input. Divide counts the input's wraps from the first cycle or the last reset.",
+    description: "Runs a phase at multiply / divide times its speed, locked to the input. Divide counts the input's wraps from the first cycle or the last reset, or with no cable, bars from bar 1.",
     inputs: &[
         PortSpec {
             name: "phase",
             label: "Phase",
             signal: SignalType::Phase,
-            description: "The phase to scale.",
+            description: "The phase to scale. With no cable, it follows the bar, and Divide counts bars from bar 1.",
             // An unpatched Phase Scale follows the bar, so it works as a
             // clock multiplier with no cables. A flat 0 would never wrap.
             default: PortDefault::BarPhase,
@@ -474,10 +474,13 @@ struct PhaseScale {
     /// Wraps of the input since the first cycle or the last reset. Taken
     /// modulo `divide`, so a changed divide still lines up.
     wraps: i64,
+    /// Whether the last call read the bar phase: no cable in `phase`.
+    followed_bar: bool,
     reset: EdgeDetector,
 }
 
 impl PhaseScale {
+    const PHASE_IN: usize = SCALE.input_index("phase").unwrap();
     const MULTIPLY: usize = SCALE.param_index("multiply").unwrap();
     const DIVIDE: usize = SCALE.param_index("divide").unwrap();
 
@@ -487,6 +490,7 @@ impl PhaseScale {
             divide: 1,
             previous: None,
             wraps: 0,
+            followed_bar: false,
             reset: EdgeDetector::new(),
         }
     }
@@ -498,8 +502,21 @@ impl Module for PhaseScale {
         loom_core::copy_state(self, other)
     }
 
-    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+    fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let (multiply_mod, divide_mod) = (io.param(Self::MULTIPLY), io.param(Self::DIVIDE));
+        // With no cable, the input is the bar phase, and the count of its
+        // wraps is the bar number. On the first frame, after a jump, and
+        // when a cable is pulled, the count takes the transport's bar, so
+        // the output lines up with the song position: 0 after a transport
+        // reset, and the same as a Clock of `divide` bars when the module is
+        // added mid-song (clock.md, Phase Scale).
+        let follows_bar = io.uses_default(Self::PHASE_IN);
+        let transport = ctx.transport();
+        if follows_bar && (self.previous.is_none() || transport.jumped() || !self.followed_bar) {
+            self.wraps = transport.bar_at(0).0;
+            self.previous = None;
+        }
+        self.followed_bar = follows_bar;
         let ([phase, reset], [out]) = io.split::<2, 1>();
         for (i, out) in out.iter_mut().enumerate() {
             // A modulated value counts for this frame only. The base stays
@@ -546,6 +563,7 @@ impl Module for PhaseScale {
     fn reset(&mut self) {
         self.previous = None;
         self.wraps = 0;
+        self.followed_bar = false;
         self.reset.reset();
     }
 }

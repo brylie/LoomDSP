@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-Runs a phase at multiply / divide times its speed, locked to the input. Divide counts the input's wraps from the first cycle or the last reset.
+Runs a phase at multiply / divide times its speed, locked to the input. Divide counts the input's wraps from the first cycle or the last reset, or with no cable, bars from bar 1.
 
 | | |
 |---|---|
@@ -15,7 +15,7 @@ Runs a phase at multiply / divide times its speed, locked to the input. Divide c
 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
-| **Phase** (`phase`) | phase | bar phase | The phase to scale. |
+| **Phase** (`phase`) | phase | bar phase | The phase to scale. With no cable, it follows the bar, and Divide counts bars from bar 1. |
 | **Reset** (`reset`) | gate | 0 | A rising edge starts counting the input's wraps again from zero. |
 
 ## Outputs

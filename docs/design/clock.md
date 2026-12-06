@@ -97,7 +97,7 @@ Examples: the LFO's phase input defaults to bar phase, which it follows in Synce
 | **Clock** `loom.clock.clock` | none | phase, trigger, gate | rate, gate width | A phase at a musical rate: 4 bars, 2 bars, 1 bar, 1/2, 1/4, 1/8, 1/16, 1/32, each straight, dotted, or triplet. Trigger fires on each wrap. Gate is high for the first part of each cycle (gate width, 1 to 99 percent). |
 | **Button** `loom.ui.button` | none | gate | mode (toggle, momentary), on, hold (transient) | A large button. Toggle flips `on` on each press and the gate is `on`. Momentary holds `hold` high while the button is held and the gate is `hold`. |
 | **Clock Divide** `loom.logic.divide` | trigger, reset | trigger | N (1 to 64), offset (0 to N-1) | Counts rising edges. Fires on the first trigger after the start or a reset, then every N: triggers 1, N + 1, 2N + 1. Offset k makes each firing k triggers later. With offset N-1 it fires on the Nth trigger, once per whole group. |
-| **Phase Scale** `loom.phase.scale` | phase, reset | phase | multiply (1 to 16), divide (1 to 16) | Scales a phase by multiply ÷ divide, and stays locked to it. Divide counts the input's wraps, so a divide of 2 wraps once every two input cycles, counted from the module's first cycle or its last reset. |
+| **Phase Scale** `loom.phase.scale` | phase, reset | phase | multiply (1 to 16), divide (1 to 16) | Scales a phase by multiply ÷ divide, and stays locked to it. Divide counts the input's wraps, so a divide of 2 wraps once every two input cycles, counted from the module's first cycle or its last reset. With no cable it counts bars from bar 1. |
 | **Phase Trigger** `loom.phase.trigger` | phase | trigger | bar phase | Fires a trigger each time the input phase wraps: forward from near 1 to near 0, or backward from near 0 to near 1. With no cable, fires on the transport's bar starts while it runs. |
 
 *Phase Scale and Phase Trigger default to the bar phase, like the LFO in sync mode.* Why: a constant 0 never wraps. The bar phase gives Phase Scale a running cycle and gives an unpatched Phase Trigger the transport's bar triggers. Connect Phase Scale to Phase Trigger to multiply the bar into triggers.
@@ -163,6 +163,7 @@ These details were settled while building the module.
 **Status:** Implemented ([#31](https://github.com/brylie/LoomDSP/issues/31)). Code: `loom.phase.scale` in `loom-modules/src/phase.rs`.
 
 - **Default input.** The `phase` input defaults to bar phase. With nothing connected, Phase Scale follows the transport. Connect its output to Phase Trigger to multiply the bar clock. *Why:* a constant phase never wraps, so a value default would make an unpatched Phase Scale output a flat 0 at every ratio.
+- **With no cable, Divide counts bars from bar 1.** While `phase` reads its default, on the module's first frame, on a jump (frame 0 of a call that jumped: a transport reset or a time signature change), and on the frame a cable is pulled, the count of wraps takes the transport's bar number, from 0 for bar 1 (`TransportInfo::bar_at`), and the next frame is compared with this one's phase only. The bar number and the bar phase come from one `f64` quotient, so they agree at a bar line. The `reset` input still starts the count at 0. *Why:* the output then lines up with the song position: 0 right after a transport reset, and the same as a Clock of `divide` bars when the module is added mid-song or the time signature changes. Counting from the module's first frame would put a module added in bar 7 half a cycle away from one that was there from bar 1.
 
 ### Button details
 
@@ -385,6 +386,7 @@ The Transport module's parameters (tempo, time signature, run) are saved like an
 - [x] Phase Trigger fires one sample on each wrap of its input phase, forward or backward, and on the first frame only when the phase is exactly 0. The output is the same for any block size.
 - [ ] Phase Scale ([#31](https://github.com/brylie/LoomDSP/issues/31)) with multiply 4 into Phase Trigger fires four triggers per input cycle. The first is on the input's wrap. The output is the same at block sizes 1, 32, and 1024.
 - [ ] A Phase Scale with nothing connected to `phase` follows bar phase. A cable overrides it; removing the cable returns to the transport.
+- [x] An unpatched Phase Scale with Divide 4 reads 0 right after a transport reset and 0.25 a bar later, and one added in the middle of bar 7 reads the same as a Clock of 4 bars (`follows_the_bar.rs`).
 - [ ] An LFO in sync mode with nothing connected follows bar phase. A cable overrides it; removing the cable returns to the transport.
 - [x] Ports that follow the transport show the clock mark.
 - [x] Every patch has one Transport module. It cannot be deleted, and a second one cannot be added.
