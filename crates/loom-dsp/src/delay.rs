@@ -163,13 +163,21 @@ impl DelayLine {
         self.advance();
     }
 
+    /// The delay [`tick`](Self::tick) reads at for `raw_samples`, in
+    /// samples: clamped to `[1.0, max_samples]`, and 1 for NaN. A module
+    /// that shows the time it plays asks this.
+    #[inline]
+    pub fn tick_samples(&self, raw_samples: f64) -> f64 {
+        self.clamp_delay(raw_samples, 1.0)
+    }
+
     /// One sample: writes `input` at age 0, reads at `raw_samples` clamped to
     /// `[1.0, max_samples]`, and advances. `input` must be finite, or a bad
     /// sample comes out again one delay time later.
     #[inline]
     pub fn tick(&mut self, input: f32, raw_samples: f64) -> f32 {
         debug_assert!(input.is_finite(), "input {input}");
-        let delay_samples = self.clamp_delay(raw_samples, 1.0);
+        let delay_samples = self.tick_samples(raw_samples);
         self.samples[self.write] = input;
         let out = self.read_catmull_rom(delay_samples);
         self.advance();
@@ -231,6 +239,14 @@ impl Allpass {
         self.line.reset();
     }
 
+    /// The delay [`tick`](Self::tick) reads at for `raw_samples`, in
+    /// samples: clamped to `[2.0, max_samples]`, and 2 for NaN. A module
+    /// that shows the time it plays asks this.
+    #[inline]
+    pub fn tick_samples(&self, raw_samples: f64) -> f64 {
+        self.line.clamp_delay(raw_samples, 2.0)
+    }
+
     /// One sample: reads at `raw_samples` clamped to `[2.0, max_samples]` (so
     /// `k - 1 >= 1` only reads past `w` values), flushes denormals on the
     /// feedback product, sanitizes non-finite state so a bad sample cannot
@@ -240,8 +256,8 @@ impl Allpass {
     /// where a caller cannot reach it.
     #[inline]
     pub fn tick(&mut self, input: f32, raw_samples: f64, gain: f32) -> f32 {
+        let delay_samples = self.tick_samples(raw_samples);
         let line = &mut self.line;
-        let delay_samples = line.clamp_delay(raw_samples, 2.0);
         let delayed = line.read_catmull_rom(delay_samples);
         let mut feedback = gain * delayed;
         if feedback.abs() < 1e-20 {

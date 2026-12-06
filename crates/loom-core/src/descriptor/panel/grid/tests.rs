@@ -53,6 +53,7 @@ static DISPLAYS: [DisplaySpec; 2] = [
         description: "The playing step.",
         kind: DisplayKind::Level,
         range: DisplayRange::UNIT,
+        text: None,
     },
     DisplaySpec {
         name: "hit",
@@ -60,6 +61,7 @@ static DISPLAYS: [DisplaySpec; 2] = [
         description: "A trigger.",
         kind: DisplayKind::Trigger,
         range: DisplayRange::UNIT,
+        text: None,
     },
 ];
 

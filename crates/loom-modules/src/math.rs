@@ -419,6 +419,7 @@ pub static DIV: ModuleDescriptor = ModuleDescriptor {
             description: "How many times B came within 1e-9 of zero, so the output was 0.",
             kind: DisplayKind::Level,
             range: COUNT_RANGE,
+            text: None,
         },
         DisplaySpec {
             name: "clips",
@@ -426,6 +427,7 @@ pub static DIV: ModuleDescriptor = ModuleDescriptor {
             description: "How many times a result was too large and was held at the largest value.",
             kind: DisplayKind::Level,
             range: COUNT_RANGE,
+            text: None,
         },
     ],
     data: &[],

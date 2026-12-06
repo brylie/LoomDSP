@@ -321,6 +321,7 @@ fn a_readout_needs_a_level_display_and_a_known_width() {
             description: "A level.",
             kind: DisplayKind::Level,
             range: DisplayRange::UNIT,
+            text: None,
         },
         DisplaySpec {
             name: "hit",
@@ -328,6 +329,7 @@ fn a_readout_needs_a_level_display_and_a_known_width() {
             description: "A trigger.",
             kind: DisplayKind::Trigger,
             range: DisplayRange::UNIT,
+            text: None,
         },
     ];
     static GOOD: [Widget; 2] = [Widget::readout(0, 0, 3, "level"), Widget::readout(0, 2, 6, "level")];

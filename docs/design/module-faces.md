@@ -712,11 +712,11 @@ The taps face, with [#951](https://github.com/brylie/LoomDSP/issues/951) (Agreed
 - [ ] In Notes mode the readout says "Note 1/8 dotted, 375 ms" on the Delay's face, and "Note 1/8 dotted" in a row too narrow for the time (test).
 - [ ] With the Time handle focused, a change of Time mode to Notes moves the focus to the Note handle, and back (headless `Ui` test).
 - [ ] Every spoken line in [delay-effect.md](delay-effect.md#the-taps-face-built-later) and in [The taps face](#the-taps-face) is said as written. That covers held, 4 taps, 10% with 3 echoes, and 0% with 1 echo. It covers 100% holding and fading, Reverse, Shimmer with its interval, and the note name within 1%. It covers Spread above 0 and none at 0, the Delay Line with a cable on Time, and the All-Pass at a negative gain and at 0 (test). Driven by an assignment on the time and by a tempo ramp in Notes mode, the line follows `time_now`, agrees with the readout, and changes at most every 250 ms (`ui.a11y_tree()` test).
-- [ ] A sub-patch whose surface exposes the Delay's `time_now` still reads "held at 8.0 s", through `DisplaySpec::text` (test).
+- [x] A sub-patch whose surface exposes the Delay's `time_now` still reads "held at 8.0 s", through `DisplaySpec::text` (test).
 - [ ] Every built face's node is in the tree at every zoom step, the header-and-jacks step included, with its name and description; the Delay's tile no longer repeats its line; the 1-Sample Delay's tile node has its name and description (one table-driven `ui.a11y_tree()` test).
 - [ ] Each handle moves as an arrow on its twin does, Shift as on its twin. Home goes on to the canvas (headless `Ui` test).
 - [ ] Every new colour use of the face is in `uses.rs`: marks at 3:1 on the well, labels at 4.5:1, and the stems told apart in the three colour visions (style tests). `FACE_TAPS` has its token in the export.
-- [ ] The Delay Line's and the All-Pass's `time_now` is the same at block sizes 1, 77, and 512, and their reference renders stay bit-identical (`loom-test`).
+- [x] The Delay Line's and the All-Pass's `time_now` is the same at block sizes 1, 77, and 512, and their reference renders stay bit-identical (`loom-test`).
 - [ ] Manual check, in the pull request: with VoiceOver, and NVDA where available, Enter goes inside the Delay's face, the arrows move between Time and Feedback, each says its name and value, and S reads the line.
 
 ## Decisions made for this spec

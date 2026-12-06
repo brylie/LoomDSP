@@ -186,3 +186,21 @@ fn samples_for_is_the_size_new_gives() {
         }
     }
 }
+
+/// The delay a line and an all-pass say they read at is clamped as their
+/// reads are: 1 and 2 samples at the shortest, the line's length at the
+/// longest, and the floor for NaN.
+#[test]
+fn each_line_says_the_delay_it_reads_at() {
+    let line = DelayLine::new(0.01, RATE);
+    let most = line.max_samples() as f64;
+    assert_eq!(line.tick_samples(0.25), 1.0);
+    assert_eq!(line.tick_samples(37.5), 37.5);
+    assert_eq!(line.tick_samples(1e9), most);
+    assert_eq!(line.tick_samples(f64::NAN), 1.0);
+    let allpass = Allpass::new(0.01, RATE);
+    assert_eq!(allpass.tick_samples(1.0), 2.0);
+    assert_eq!(allpass.tick_samples(37.5), 37.5);
+    assert_eq!(allpass.tick_samples(1e9), most);
+    assert_eq!(allpass.tick_samples(f64::NAN), 2.0);
+}

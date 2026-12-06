@@ -1,6 +1,7 @@
 //! Display value descriptions: range, format, and how a value travels.
 
 use super::format::note_text;
+use super::panel::PanelText;
 
 /// One value a module publishes for the lights on its panel (ADR-0013).
 ///
@@ -16,13 +17,14 @@ use super::format::note_text;
 ///     description: "Lit while a key is held.",
 ///     kind: DisplayKind::Level,
 ///     range: DisplayRange::UNIT,
+///     text: None,
 /// };
 /// ```
 ///
 /// The name is the stable ID that panels and [`Module::displays`](crate::Module::displays)
 /// use. The label is the light's caption, and the description its hover
 /// text. Spec: `docs/design/port-and-parameter-text.md`, Display values.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy)]
 pub struct DisplaySpec {
     /// Stable name that panel widgets bind to.
     pub name: &'static str,
@@ -34,6 +36,27 @@ pub struct DisplaySpec {
     pub kind: DisplayKind,
     /// The values it can take, for a meter bound to it.
     pub range: DisplayRange,
+    /// The value's own words, as the Delay's Echo time says "1/8 dotted,
+    /// 375 ms" or "held at 8.0 s", from the module's displays and
+    /// parameters. A readout bound to it says them, on the module's tile
+    /// and on a sub-patch surface that exposes it, so the words go where
+    /// the value goes (module-faces.md, The taps face). `None` reads the
+    /// value in its [`DisplayRange`]'s format.
+    pub text: Option<PanelText>,
+}
+
+impl PartialEq for DisplaySpec {
+    /// Display values compare their description. Their own words are
+    /// compared by whether there are some: function addresses are not
+    /// stable identities.
+    fn eq(&self, other: &Self) -> bool {
+        self.name == other.name
+            && self.label == other.label
+            && self.description == other.description
+            && self.kind == other.kind
+            && self.range == other.range
+            && self.text.is_some() == other.text.is_some()
+    }
 }
 
 /// The values a display value can take. A meter bound to the value spans this
@@ -82,6 +105,9 @@ impl DisplayRange {
             return "--".to_string();
         }
         match self.format {
+            // A time reads in the one format for seconds (module-faces.md,
+            // rule 8).
+            DisplayFormat::Number { .. } if self.unit == "s" => super::seconds_text(f64::from(value), None),
             DisplayFormat::Number { decimals } => {
                 let digits = usize::from(decimals);
                 let number = format!("{value:.digits$}");

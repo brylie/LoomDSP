@@ -336,6 +336,9 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
                 max: 8.0,
                 unit: "s",
             },
+            // Its words go where the value goes, so a sub-patch surface
+            // that exposes it reads "held at 8.0 s" too.
+            text: Some(readout_text),
         },
         DisplaySpec {
             name: "held",
@@ -343,6 +346,7 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
             description: "1 while the time is held at its longest or shortest.",
             kind: DisplayKind::Level,
             range: DisplayRange::UNIT,
+            text: None,
         },
     ],
     data: &[],

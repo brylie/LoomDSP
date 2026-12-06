@@ -7,8 +7,8 @@
 //! Catmull-Rom (cubic Hermite) fractional-delay reader.
 
 use loom_core::{
-    Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamMapper, ParamOptions, ParamSpec,
-    PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
+    ParamMapper, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::delay;
@@ -65,7 +65,7 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
     .smooth(0.01)],
     role: ModuleRole::Dsp(|config| Box::new(Delay::new(config))),
     panel: Panel::new(3, 3, &[Widget::knob(0, 0, "time")]),
-    displays: &[],
+    displays: &[time_now(2.0)],
     data: &[],
     roles: &[FillsRole::of(&roles::EFFECT)],
 };
@@ -134,10 +134,29 @@ pub static ALLPASS: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Allpass::new(config))),
     panel: Panel::new(6, 3, &[Widget::knob(0, 0, "time"), Widget::knob(3, 0, "gain")]),
-    displays: &[],
+    displays: &[time_now(0.2)],
     data: &[],
     roles: &[FillsRole::of(&roles::EFFECT)],
 };
+
+/// The time a line plays now, in seconds, up to `most`: the knob plus the
+/// Time input, clamped to the shortest and longest times the line reads
+/// (delay.md). The taps face's stem and band read it.
+const fn time_now(most: f32) -> DisplaySpec {
+    DisplaySpec {
+        name: "time_now",
+        label: "Time now",
+        description: "The time it plays now, after the Time input and its shortest and longest times.",
+        kind: DisplayKind::Level,
+        range: DisplayRange {
+            format: loom_core::DisplayFormat::Number { decimals: 3 },
+            min: 0.0,
+            max: most,
+            unit: "s",
+        },
+        text: None,
+    }
+}
 
 /// A logarithmic time knob, shared with the Reverb's Decay. It glides in its
 /// 0 to 1 position, as the engine's fill does, and at rest it is the knob's
@@ -197,6 +216,8 @@ struct Delay {
     sample_rate: f64,
     time: TimeKnob,
     buffer: delay::DelayLine,
+    /// The time the last frame read at, in seconds: its `time_now`.
+    time_now: f32,
 }
 
 impl Delay {
@@ -209,6 +230,7 @@ impl Delay {
             sample_rate: f64::from(config.sample_rate),
             time: TimeKnob::new(spec, config.sample_rate),
             buffer: delay::DelayLine::new(spec.max, config.sample_rate),
+            time_now: spec.default,
         }
     }
 }
@@ -226,6 +248,7 @@ impl Module for Delay {
         }
         self.sample_rate = other.sample_rate;
         self.time = other.time;
+        self.time_now = other.time_now;
         true
     }
 
@@ -233,13 +256,23 @@ impl Module for Delay {
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let time_modulated = io.param(Self::TIME);
         let ([input, time_in], [out]) = io.split::<2, 1>();
+        let mut last = None;
         for i in 0..input.len() {
             let base_time = time_modulated.at_or(i, self.time.tick());
             let raw_samples = (f64::from(base_time) + f64::from(time_in[i])) * self.sample_rate;
             // A bad sample must not come out again one delay time later (#127).
             let x = loom_dsp::guard(input[i]);
             out[i] = self.buffer.tick(x, raw_samples);
+            last = Some(raw_samples);
         }
+        if let Some(raw_samples) = last {
+            self.time_now = (self.buffer.tick_samples(raw_samples) / self.sample_rate) as f32;
+        }
+    }
+
+    /// Publishes `time_now`, the last frame's time.
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = self.time_now;
     }
 
     /// Updates the target delay time in normalised 0..1 knob position.
@@ -267,6 +300,8 @@ struct Allpass {
     time: TimeKnob,
     gain: Smoothed,
     buffer: delay::Allpass,
+    /// The time the last frame read at, in seconds: its `time_now`.
+    time_now: f32,
 }
 
 impl Allpass {
@@ -282,6 +317,7 @@ impl Allpass {
             time: TimeKnob::new(time_spec, config.sample_rate),
             gain: Smoothed::new(gain_spec.default, config.sample_rate, gain_spec.options.smooth_seconds),
             buffer: delay::Allpass::new(time_spec.max, config.sample_rate),
+            time_now: time_spec.default,
         }
     }
 }
@@ -300,6 +336,7 @@ impl Module for Allpass {
         self.sample_rate = other.sample_rate;
         self.time = other.time;
         self.gain = other.gain;
+        self.time_now = other.time_now;
         true
     }
 
@@ -308,12 +345,22 @@ impl Module for Allpass {
         let time_modulated = io.param(Self::TIME);
         let gain_modulated = io.param(Self::GAIN);
         let ([input, time_in], [out]) = io.split::<2, 1>();
+        let mut last = None;
         for i in 0..input.len() {
             let base_time = time_modulated.at_or(i, self.time.tick());
             let gain = gain_modulated.at_or(i, self.gain.tick()).clamp(-0.95, 0.95);
             let raw_samples = (f64::from(base_time) + f64::from(time_in[i])) * self.sample_rate;
             out[i] = self.buffer.tick(loom_dsp::guard(input[i]), raw_samples, gain);
+            last = Some(raw_samples);
         }
+        if let Some(raw_samples) = last {
+            self.time_now = (self.buffer.tick_samples(raw_samples) / self.sample_rate) as f32;
+        }
+    }
+
+    /// Publishes `time_now`, the last frame's time.
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = self.time_now;
     }
 
     /// Updates the target delay time or all-pass gain.

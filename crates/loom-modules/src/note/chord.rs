@@ -273,6 +273,7 @@ pub static CHORD: ModuleDescriptor = ModuleDescriptor {
                 unit: "",
                 format: DisplayFormat::Number { decimals: 0 },
             },
+            text: None,
         },
         DisplaySpec {
             name: "gate",
@@ -285,6 +286,7 @@ pub static CHORD: ModuleDescriptor = ModuleDescriptor {
                 unit: "",
                 format: DisplayFormat::Choices(&["Lane is empty", "Waiting for play", "Off", "On"]),
             },
+            text: None,
         },
     ],
     data: &[

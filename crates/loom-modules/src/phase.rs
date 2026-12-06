@@ -208,6 +208,7 @@ pub static PHASE_TRIGGER: ModuleDescriptor = ModuleDescriptor {
         description: "Flashes each time the phase wraps.",
         kind: DisplayKind::Trigger,
         range: DisplayRange::UNIT,
+        text: None,
     }],
     data: &[],
     roles: &[],

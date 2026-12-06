@@ -173,6 +173,7 @@ static DISPLAYS: [DisplaySpec; 1] = [DisplaySpec {
         unit: "",
         format: DisplayFormat::Number { decimals: 0 },
     },
+    text: None,
 }];
 
 /// The grid of `pattern`. The first lane's name is longer than its column,

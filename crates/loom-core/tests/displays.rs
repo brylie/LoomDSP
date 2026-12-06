@@ -56,6 +56,7 @@ static LAMP: ModuleDescriptor = ModuleDescriptor {
             description: "The level parameter.",
             kind: DisplayKind::Level,
             range: DisplayRange::UNIT,
+            text: None,
         },
         DisplaySpec {
             name: "calls",
@@ -63,6 +64,7 @@ static LAMP: ModuleDescriptor = ModuleDescriptor {
             description: "How many blocks the lamp has run.",
             kind: DisplayKind::Level,
             range: DisplayRange::UNIT,
+            text: None,
         },
         DisplaySpec {
             name: "first",
@@ -70,6 +72,7 @@ static LAMP: ModuleDescriptor = ModuleDescriptor {
             description: "Fires in the first block only.",
             kind: DisplayKind::Trigger,
             range: DisplayRange::UNIT,
+            text: None,
         },
     ],
     data: &[],
