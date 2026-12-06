@@ -487,3 +487,52 @@ fn centred_words_need_a_centre() {
     });
     assert!(empty.check_choices().unwrap_err().contains("empty"));
 }
+
+/// A drive from 0 to 1 that reads as a gain, as the Shaper's: +36 dB at 1.
+fn drive() -> ParamSpec {
+    ParamSpec {
+        name: "drive",
+        label: "Drive",
+        description: "How hard the signal is pushed into the curve.",
+        min: 0.0,
+        max: 1.0,
+        default: 0.25,
+        unit: "",
+        options: ParamOptions::DEFAULT,
+    }
+    .reads_in_db(36.0)
+}
+
+/// A drive that reads in dB shows `span × value` in whole dB, with a plus
+/// sign above 0 (shapers.md, Parameters).
+#[test]
+fn a_drive_reads_in_whole_db() {
+    let spec = drive();
+    assert_eq!(spec.value_text(0.25), "+9 dB");
+    assert_eq!(spec.value_text(0.0), "0 dB");
+    assert_eq!(spec.value_text(-0.0), "0 dB");
+    assert_eq!(spec.value_text(1.0), "+36 dB");
+    assert_eq!(spec.value_text(0.01), "0 dB");
+    assert_eq!(spec.value_text(0.3), "+11 dB");
+    assert_eq!(spec.default_text(), "+9 dB");
+    assert_eq!(spec.range_text(), "0 dB to +36 dB");
+}
+
+/// Typed text reads back what it writes, and a plain number is in dB too.
+#[test]
+fn a_drive_in_db_is_typed_in_db() {
+    let spec = drive();
+    assert_eq!(spec.parse_value_text("+9 dB"), Ok(0.25));
+    assert_eq!(spec.parse_value_text("18"), Ok(0.5));
+    assert_eq!(spec.parse_value_text("36dB"), Ok(1.0));
+    assert_eq!(spec.parse_value_text("0 dB"), Ok(0.0));
+    assert_eq!(spec.parse_value_text("−6 dB"), Ok(0.0));
+    assert_eq!(spec.parse_value_text("72 dB"), Ok(1.0));
+    assert!(spec.parse_value_text("loud").is_err());
+    assert!(spec.parse_value_text("inf dB").is_err());
+    for step in 0..=36 {
+        let value = step as f32 / 36.0;
+        let text = spec.value_text(value);
+        assert_eq!(spec.parse_value_text(&text).map(|v| spec.value_text(v)), Ok(text));
+    }
+}
