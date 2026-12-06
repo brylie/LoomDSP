@@ -5860,6 +5860,16 @@
           }
         }
       },
+      "beat_tick": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "A beat tick's length, hanging below the axis beside the decade ticks: half a decade tick's, so the two time marks differ by their length, and only a decade has a label. Layout, in world units.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
       "hollow_width": {
         "$type": "dimension",
         "$value": { "value": 6, "unit": "px" },

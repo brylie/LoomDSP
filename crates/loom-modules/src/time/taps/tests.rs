@@ -200,3 +200,27 @@ fn the_all_pass_says_its_time_gain_and_echoes() {
     assert!(!beats, "an all-pass has no tempo");
     assert!(signed, "its stems hang below the axis");
 }
+
+/// The Time handle names the stem it sits on, by index: the Delay Line's
+/// one stem at a knob that is no whole number of samples, the All-Pass's
+/// first echo after its stem at 0, and none while the time is held at its
+/// floor (module-faces.md, Close stems merge).
+#[test]
+fn the_time_handle_names_the_stem_it_sits_on() {
+    let line = |seconds: f32| {
+        let mut params: Vec<f32> = DELAY.params.iter().map(|p| p.default).collect();
+        params[LINE_TIME] = seconds;
+        line_stems(&params, TEMPO, 48_000.0).handle_stems
+    };
+    assert_eq!(line(0.0103), [Some(0)]);
+    let pass = |seconds: f32, gain: f32, rate: f64| {
+        let mut params: Vec<f32> = ALLPASS.params.iter().map(|p| p.default).collect();
+        params[PASS_TIME] = seconds;
+        params[PASS_GAIN] = gain;
+        pass_stems(&params, TEMPO, rate).handle_stems
+    };
+    assert_eq!(pass(0.0103, 0.5, 48_000.0), [Some(1)], "after the stem at 0");
+    assert_eq!(pass(0.0103, 0.0, 48_000.0), [Some(0)], "no stem at 0 at gain 0");
+    // 0.1 ms at 8 kHz is under a sample, so the floor of 2 holds it.
+    assert_eq!(pass(0.0001, 0.5, 8_000.0), [None], "held at its floor");
+}

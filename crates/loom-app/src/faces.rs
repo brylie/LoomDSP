@@ -46,12 +46,6 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         .map(|(index, handle)| HandleView {
             alternate: alternates.iter().find(|(from, _)| *from == index).map(|&(_, to)| to),
             upright: handle.level,
-            name: handle
-                .params()
-                .next()
-                .and_then(|param| d.params.iter().find(|p| p.name == param))
-                .map(|spec| format!("{} handle", spec.label))
-                .unwrap_or_default(),
             axes: handle
                 .params()
                 .filter_map(|param| {
@@ -1213,7 +1207,8 @@ impl crate::App {
                     };
                     used.map(|hz| [hz, hz])
                 });
-            let sources = BandSources::of(graph, id, node, along);
+            let source = taps::band_source(d, face, &node.params, along);
+            let sources = BandSources::of(graph, id, node, source);
             if let Some((anchor, axis, spec)) = band_terms(face, node, along, rate, tempo) {
                 line.extend(band_sentence(sources, &spec, anchor, used, axis));
             }

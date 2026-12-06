@@ -287,7 +287,6 @@ impl App {
                 &mut session.values,
                 &session.controller,
                 &session.hierarchy,
-                scope,
                 (&reading, tempo, session.face_tempo.ramped_from()),
                 reduced.then_some(&session.face_ranges),
             );

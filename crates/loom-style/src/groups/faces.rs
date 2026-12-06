@@ -236,6 +236,11 @@ crate::group! {
         /// closer one is not drawn, so the long notes near 8 s do not
         /// crowd. Layout, in world units.
         beat_gap: Size,
+        /// A beat tick's length, hanging below the axis beside the decade
+        /// ticks: half a decade tick's, so the two time marks differ by
+        /// their length, and only a decade has a label. Layout, in world
+        /// units.
+        beat_tick: Size,
         /// A hollow stem's width, the All-Pass's negative echo: wide
         /// enough that its empty centre shows.
         hollow_width: Size,

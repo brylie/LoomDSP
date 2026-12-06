@@ -450,9 +450,18 @@ fn the_number_of_cells_follows_the_modes() {
             + usize::from(modulated(module).is_none())
             + usize::from(!moves(module));
         let cases = cases::of(module.id).len();
+        // A taps face also shows at two small sizes, with and without its readouts.
+        let small = 2 * usize::from(
+            module
+                .panel
+                .widgets
+                .iter()
+                .filter_map(|widget| widget.face_spec())
+                .any(|face| face.kind == loom_core::FaceKind::Taps),
+        );
         assert_eq!(
             sheet.cells.len(),
-            18 + 2 * handles + chosen + cases - left_out,
+            18 + 2 * handles + chosen + cases + small - left_out,
             "{}",
             module.id
         );
@@ -812,7 +821,10 @@ fn each_case_holds_what_it_names() {
     }
     let delay = sheet("loom.fx.delay", SHORT);
     let module = delay.module;
-    let notes = cell(&delay, "Notes, 1 bar at 20 BPM");
+    let notes = cell(
+        &delay,
+        "Notes, 1 bar dotted at 30 BPM: held at 8.0 s, the band from an LFO on Note",
+    );
     let held = params(&delay, &notes);
     let spec = |name| &module.params[module.param_index(name).unwrap()];
     assert_eq!(
@@ -821,7 +833,7 @@ fn each_case_holds_what_it_names() {
     );
     assert_eq!(
         param::format(spec("time_note"), held[module.param_index("time_note").unwrap()]),
-        "1 bar"
+        "1 bar dotted"
     );
     let graph = delay.patches[notes.patch].session.controller.graph();
     let transport = graph
@@ -830,7 +842,7 @@ fn each_case_holds_what_it_names() {
         .map(|(_, node)| node)
         .expect("a Transport");
     let tempo = transport.descriptor.param_index("tempo").unwrap();
-    assert_eq!(transport.params[tempo], 20.0);
+    assert_eq!(transport.params[tempo], 30.0);
     let bogus = |case: cases::Case| with_case(module, &case).err().unwrap_or_default();
     let none = cases::Case {
         label: "bogus",

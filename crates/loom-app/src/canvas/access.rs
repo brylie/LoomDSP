@@ -290,10 +290,20 @@ fn panel_nodes(
                             .action(Action::SetValue),
                         None => slider(name, kind, spec, twin.position),
                     };
-                    if twin.text.is_empty() {
+                    // Its words are the face's readout with its label, as
+                    // its hover text's are, so a held time says where it
+                    // is held; a label two readouts share names neither,
+                    // and its twin's own text it is (module-faces.md, The
+                    // taps face, The handles).
+                    let mut named = widget.readouts.iter().filter(|(label, _)| *label == axis.label);
+                    let words = match (named.next(), named.next()) {
+                        (Some((_, words)), None) => words.as_str(),
+                        _ => twin.text.as_str(),
+                    };
+                    if words.is_empty() {
                         access
                     } else {
-                        access.description(twin.text.clone())
+                        access.description(words.to_string())
                     }
                 }
                 _ => piece_access(widget, detail, piece),

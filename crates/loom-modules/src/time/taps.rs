@@ -47,6 +47,7 @@ pub(super) fn line_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPicture
         }],
         tail: None,
         handles: vec![[params[LINE_TIME], 1.0]],
+        handle_stems: vec![(!held).then_some(0)],
         hollow: None,
     }
 }
@@ -121,12 +122,16 @@ pub(super) fn pass_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPicture
         level,
         faded: false,
     });
+    // The Time handle sits on the first echo, after the stem at 0 if
+    // there is one, while T is not held.
+    let first_echo = usize::from(first.is_some());
     TapsPicture {
         time,
         held,
         stems: first.into_iter().chain(echoes).collect(),
         tail: None,
         handles: vec![[params[PASS_TIME], 1.0 - gain * gain]],
+        handle_stems: vec![(!held).then_some(first_echo)],
         hollow: None,
     }
 }

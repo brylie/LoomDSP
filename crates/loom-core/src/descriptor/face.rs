@@ -314,6 +314,11 @@ pub struct TapsPicture {
     /// Each handle's place, (seconds, level), in the order of
     /// [`FaceSpec::handles`].
     pub handles: Vec<[f32; 2]>,
+    /// The stem each handle sits on, by its index in `stems`, in the
+    /// order of [`FaceSpec::handles`]: `None` for a handle on no stem, as
+    /// a held time's handle at its knob or the hollow mark. A stem that
+    /// holds a handle never merges (module-faces.md, Close stems merge).
+    pub handle_stems: Vec<Option<usize>>,
     /// The handle drawn as the hollow mark, by its place in
     /// [`FaceSpec::handles`]: the Delay's Feedback in Reverse and Shimmer,
     /// the level the next pass comes back at. `None` on most faces.
@@ -469,7 +474,13 @@ pub enum FaceDraw {
         /// The time axis's ends in seconds, logarithmic: what the picture
         /// means, so part of the face, not a token.
         axis: [f32; 2],
-        /// True to draw beat ticks at the tempo, as the Delay does.
+        /// True for a face whose picture follows the tempo, the Delay's. It
+        /// does two jobs: it draws beat ticks at the tempo, and it puts the
+        /// tempo and the quarter notes in a bar in the picture's cache key,
+        /// which also picks the faces a tempo ramp fills again on the live
+        /// frames. A module whose time follows the tempo but draws no ticks
+        /// needs a flag of its own, or its picture would not follow a ramp
+        /// (module-faces.md, The taps face, Drawing).
         beats: bool,
         /// True when its stems can hang below the axis, as the All-Pass's
         /// do: its axis sits at the plot's middle at every setting, so the

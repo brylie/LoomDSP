@@ -902,7 +902,10 @@ fn fill_face(
             }
             .map(|hz| [hz, hz]),
         };
-        let sources = crate::faces::BandSources::of(controller.graph(), id, node, along);
+        // A taps face's time moves with the shown time handle's parameter,
+        // Note's in Notes mode (module-faces.md, The band shows modulation).
+        let source = crate::faces::taps::band_source(d, face, &node.params, along);
+        let sources = crate::faces::BandSources::of(controller.graph(), id, node, source);
         let Some((anchor, axis, spec)) = crate::faces::band_terms(face, node, along, sample_rate, tempo) else {
             continue;
         };
@@ -1190,36 +1193,57 @@ pub type TempoReadings<'a> = (
     Option<loom_core::Tempo>,
 );
 
-/// Fills again the faces whose picture follows the tempo, the Delay's
+/// The faces whose picture follows the tempo, by module and widget: those
+/// with `FaceDraw::Taps::beats`, the Delay's.
+fn tempo_faces(graph: &loom_core::Graph) -> impl Iterator<Item = (ModuleId, usize)> + '_ {
+    graph.nodes().flat_map(|(id, node)| {
+        node.descriptor
+            .panel
+            .widgets
+            .iter()
+            .enumerate()
+            .filter_map(move |(index, w)| {
+                let face = w.face_spec()?;
+                matches!(face.draws, loom_core::FaceDraw::Taps { beats: true, .. }).then_some((id, index))
+            })
+    })
+}
+
+/// True while an enabled assignment moves the Transport's tempo and a face
+/// whose picture follows the tempo is in `scope`: then a live frame steps
+/// the faces' tempo, though the Transport's own tile may be off screen
+/// (module-faces.md, The taps face, Drawing).
+pub fn tempo_ramps_a_face(controller: &Controller, hierarchy: &Hierarchy, scope: LiveScope<'_>) -> bool {
+    let graph = controller.graph();
+    let Some(transport) = controller.transport_module() else {
+        return false;
+    };
+    let tempo = graph
+        .node(transport)
+        .and_then(|node| node.descriptor.param_index("tempo"));
+    let ramped = graph
+        .assignments()
+        .any(|(_, a)| a.enabled && a.target == transport && Some(a.param) == tempo);
+    ramped && tempo_faces(graph).any(|(id, _)| scope.takes(id, hierarchy))
+}
+
+/// Fills again every face whose picture follows the tempo, the Delay's
 /// with its beat ticks, at `tempo`, for a live frame on which the faces'
 /// tempo moved: in Seconds mode the Delay's time is still, so no light
-/// refreshes it. `ramped_from` is the tempo before, for a ramp; `reading`
-/// gives a face's last display value by (module, widget) (module-faces.md,
-/// The taps face, Drawing).
+/// refreshes it. Faces off screen are filled too, so the next refresh,
+/// which fills every face, finds each picture already at this tempo, and
+/// a ramp never reaches a face as a steady change. `ramped_from` is the
+/// tempo before, for a ramp; `reading` gives a face's last display value
+/// by (module, widget) (module-faces.md, The taps face, Drawing).
 pub fn update_tempo_faces(
     values: &mut PanelValues,
     controller: &Controller,
     hierarchy: &Hierarchy,
-    scope: LiveScope<'_>,
     (reading, tempo, ramped_from): TempoReadings<'_>,
     reduced: Option<&FaceRanges>,
 ) {
     let graph = controller.graph();
-    let faces: Vec<(ModuleId, usize)> = graph
-        .nodes()
-        .filter(|(id, _)| scope.takes(*id, hierarchy))
-        .flat_map(|(id, node)| {
-            node.descriptor
-                .panel
-                .widgets
-                .iter()
-                .enumerate()
-                .filter_map(move |(index, w)| {
-                    let face = w.face_spec()?;
-                    matches!(face.draws, loom_core::FaceDraw::Taps { beats: true, .. }).then_some((id, index))
-                })
-        })
-        .collect();
+    let faces: Vec<(ModuleId, usize)> = tempo_faces(graph).collect();
     for (id, index) in faces {
         let Some(node) = graph.node(id) else { continue };
         let Some(face) = node.descriptor.panel.widgets[index].face_spec() else {

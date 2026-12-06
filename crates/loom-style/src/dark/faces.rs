@@ -79,6 +79,7 @@ pub(crate) const FACES: Faces = Faces {
         label_room: 28.0,
         stem_gap: 3.0,
         beat_gap: 4.0,
+        beat_tick: 2.0,
         hollow_width: 6.0,
         hollow_edge: 1.5,
         fall_width: 1.5,

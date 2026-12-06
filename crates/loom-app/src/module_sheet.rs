@@ -143,6 +143,9 @@ struct Cell {
     /// The canvas mid-drag that draws it, by its index in the sheet's
     /// drags: a handle pressed and moved, not let go.
     drag: Option<usize>,
+    /// The face's size in grid units, as a designed panel gives it, in
+    /// place of its own: a face near its smallest.
+    face_units: Option<(u8, u8)>,
 }
 
 impl Cell {
@@ -155,6 +158,7 @@ impl Cell {
             pose: Pose::default(),
             vision: Vision::Normal,
             drag: None,
+            face_units: None,
         }
     }
 
@@ -167,6 +171,12 @@ impl Cell {
     /// The cell in this pose.
     fn posed(mut self, pose: Pose) -> Self {
         self.pose = pose;
+        self
+    }
+
+    /// The cell with its face this many grid units wide and high.
+    fn face_sized(mut self, units: (u8, u8)) -> Self {
+        self.face_units = Some(units);
         self
     }
 }
@@ -223,6 +233,7 @@ impl Sheet {
         sheet.add_poses(plain, frames)?;
         sheet.add_values(frames)?;
         sheet.add_cases(frames)?;
+        sheet.add_small_faces(plain);
         sheet.add_driven(frames)?;
         Ok(sheet)
     }
@@ -524,6 +535,31 @@ impl Sheet {
     fn pose<T>(&mut self, cell: &Cell, scale: f32, then: impl FnOnce(&CanvasInput, &CanvasModel<'_>, Rect) -> T) -> T {
         let (still, bounds) = self.still(cell);
         let app = &mut self.patches[cell.patch];
+        // A face of another size: the cell draws a scene of the module
+        // alone, its face given that size, and puts the patch's back.
+        let sized = cell.face_units.and_then(|units| {
+            let mut module = app.session.scene.module(MODULE)?.clone();
+            let face = module.panel.widgets.iter_mut().find(|w| w.face().is_some())?;
+            face.given_size = Some(units);
+            Some(loom_canvas::Scene::new(vec![module], Vec::new()))
+        });
+        let kept = sized.map(|scene| std::mem::replace(&mut app.session.scene, scene));
+        let posed = Self::posed_with(app, cell, (still, bounds), scale, &self.drags, then);
+        if let Some(scene) = kept {
+            self.patches[cell.patch].session.scene = scene;
+        }
+        posed
+    }
+
+    /// As [`Self::pose`], on the app as it is now.
+    fn posed_with<T>(
+        app: &mut App,
+        cell: &Cell,
+        (still, bounds): (Still, Rect),
+        scale: f32,
+        drags: &[CanvasInput],
+        then: impl FnOnce(&CanvasInput, &CanvasModel<'_>, Rect) -> T,
+    ) -> T {
         app.window_scale = scale;
         let model = app
             .canvas_model()
@@ -532,7 +568,7 @@ impl Sheet {
             .focused_port(cell.pose.port)
             .still(still);
         match cell.drag {
-            Some(drag) => then(&self.drags[drag], &model, bounds),
+            Some(drag) => then(&drags[drag], &model, bounds),
             None => {
                 let input = CanvasInput::still(&model, still, app.clock.now());
                 then(&input, &model, bounds)
@@ -610,6 +646,33 @@ impl Sheet {
         cell.drag = Some(self.drags.len() - 1);
         self.cells.push(cell);
         Ok(())
+    }
+
+    /// A taps face near its smallest, as a designed panel can give it: the
+    /// grid's sizes on each side of 120 × 64 px, where its readouts go
+    /// (module-faces.md, The taps face, Readouts). The grid has no 56 or
+    /// 64 px, so these are 120 × 60, the smallest a taps face can be on
+    /// a panel, and 120 × 75, the smallest with its readouts.
+    fn add_small_faces(&mut self, plain: usize) {
+        let taps = self
+            .module
+            .panel
+            .widgets
+            .iter()
+            .filter_map(|widget| widget.face_spec())
+            .any(|face| face.kind == loom_core::FaceKind::Taps);
+        if !taps {
+            return;
+        }
+        let columns = (loom_style::DARK.faces.min.taps[0] / loom_canvas::GRID).ceil() as u8;
+        for (rows, words) in [(4, "no readouts"), (5, "its readouts")] {
+            let size = (
+                f32::from(columns) * loom_canvas::GRID,
+                f32::from(rows) * loom_canvas::GRID,
+            );
+            let label = format!("Face {:.0} × {:.0} px: {words}", size.0, size.1);
+            self.cells.push(Cell::new(label, plain).face_sized((columns, rows)));
+        }
     }
 
     /// The module's own cases ([`cases`]), each in a patch of its own.

@@ -140,9 +140,6 @@ pub struct HandleView {
     /// movement, and a sideways drag changes nothing (module-faces.md, The
     /// handles, `Handle::level`).
     pub upright: bool,
-    /// Its name in its hover text: "Feedback handle" (module-faces.md,
-    /// Handles that overlap).
-    pub name: String,
     /// The handle that takes its place when a mode hides it, as the
     /// Delay's Note handle takes Time's in Notes: the focus moves there
     /// (module-faces.md, The taps face, The handles).
@@ -473,20 +470,33 @@ pub fn fit_line(parts: &[String], width: f32, height: f32, size: f32) -> Vec<Str
 /// each row, indices into `value`'s readouts: each shown handle's axes, on
 /// one row or one per axis as the face's rows say. A face with more than two handles, as
 /// EQ's five, shows only the picked or hovered handle's, and nothing at
-/// rest.
+/// rest. A taps face counts only the handles it shows: the Delay's Time
+/// and Note never show together, so its two show at rest
+/// (module-faces.md, The taps face, Readouts).
 pub fn readouts(face: &FaceView, value: &FaceValue, picked: Option<usize>) -> Vec<Vec<usize>> {
-    let handles: Vec<usize> = if face.handles.len() > 2 {
+    let shown = |h: &usize| value.handles.get(*h).is_some_and(|place| place.shown);
+    let many = if matches!(face.archetype, Archetype::Taps(_)) {
+        (0..face.handles.len()).filter(shown).count() > 2
+    } else {
+        face.handles.len() > 2
+    };
+    let handles: Vec<usize> = if many {
         picked.into_iter().collect()
     } else {
         (0..face.handles.len()).collect()
     };
-    // Where each handle's axes start in the face's list of axes.
+    // Where each handle's axes start in the face's list of readouts. A
+    // taps face lists the shown handles' readouts only.
+    let taps = matches!(face.archetype, Archetype::Taps(_));
     let starts: Vec<usize> = face
         .handles
         .iter()
-        .scan(0, |at, handle| {
+        .enumerate()
+        .scan(0, |at, (h, handle)| {
             let start = *at;
-            *at += handle.axes.len();
+            if !taps || shown(&h) {
+                *at += handle.axes.len();
+            }
             Some(start)
         })
         .collect();

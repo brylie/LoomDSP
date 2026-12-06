@@ -1660,13 +1660,14 @@ fn a_handle_gets_the_expose_tip_and_the_face_does_not() {
     );
 }
 
-/// A level handle on knob 1, named as the app names it.
+/// A level handle on knob 1, its axis labelled as the Delay's Feedback.
 fn level_handle() -> HandleView {
-    HandleView {
+    let mut level = HandleView {
         upright: true,
-        name: "Feedback handle".into(),
         ..handle(1, None)
-    }
+    };
+    level.axes[0].label = "Feedback".into();
+    level
 }
 
 /// Presses at `at`, moves to `to`, and returns the knob positions the move
@@ -1738,19 +1739,32 @@ fn handles_that_meet_take_the_nearest_centre_and_the_later_on_a_tie() {
     assert_eq!(hit(Point::new(a.x - 10.0, a.y)), Some(0));
 }
 
-/// A hovered handle's hover text names it, "Feedback handle", and the
+/// A hovered handle's hover text names it by its parameter, "Feedback", as
+/// its knob's does, and the
 /// overlay draws it again on top of the others (module-faces.md, Handles
 /// that overlap).
 #[test]
 fn a_hovered_handle_is_named_and_drawn_on_top() {
-    let scene = Scene::new(vec![face_module(vec![handle(1, None), level_handle()])], Vec::new());
+    let feedback = HandleView {
+        upright: true,
+        ..handle(2, None)
+    };
+    let mut module = face_module(vec![handle(1, None), feedback]);
+    module.panel.widgets[2].label = "Feedback".into();
+    let scene = Scene::new(vec![module], Vec::new());
     let selected = BTreeSet::from([1]);
     let values = values(&[MIDDLE, MIDDLE]);
     let canvas = CanvasModel::new(&scene, &selected).values(&values);
     let mut state = CanvasInput::default();
-    let target = crate::HoverTarget::Handle(1, 0, 1);
-    let (title, ..) = canvas.hover_content(&state, target).expect("its hover text");
-    assert_eq!(title, "Feedback handle");
+    let title_of = |handle| {
+        let target = crate::HoverTarget::Handle(1, 0, handle);
+        canvas
+            .hover_content(&CanvasInput::default(), target)
+            .expect("its hover text")
+            .0
+    };
+    assert_eq!(title_of(0), "Cutoff");
+    assert_eq!(title_of(1), "Feedback", "by its parameter, not \"Feedback handle\"");
     let value = loom_ui::paint::packed(DARK.roles.value);
     let drawn = |state: &CanvasInput| {
         canvas
@@ -1826,6 +1840,21 @@ fn a_hidden_handle_hands_its_focus_and_grab_to_its_alternate() {
 /// some neither.
 #[test]
 fn a_narrow_readout_row_drops_what_follows_the_comma_first() {
+    narrow_forms("1/8 dotted, 375 ms", "1/8 dotted");
+}
+
+/// A held note's readout keeps its warning when the row is narrow: "1 bar,
+/// held at 8.0 s" gives "1 bar, held", never "1 bar" alone, which would say
+/// nothing of where the stems are (module-faces.md, The taps face, The
+/// readouts).
+#[test]
+fn a_narrow_readout_row_keeps_held() {
+    narrow_forms("1 bar, held at 8.0 s", "1 bar, held");
+}
+
+/// Sweeps the text's width over a Note readout of `number`, and checks that
+/// some widths show it whole, some as `short`, and some cut with "…".
+fn narrow_forms(number: &str, short: &str) {
     use loom_ui::paint::testing::{Painted, Recorder};
     let mut module = face_module(vec![handle(1, None)]);
     if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
@@ -1845,13 +1874,14 @@ fn a_narrow_readout_row_drops_what_follows_the_comma_first() {
         WidgetValue {
             face: Some(FaceValue {
                 handles: vec![MIDDLE],
-                readouts: vec![("Note".into(), "1/8 dotted, 375 ms".into())],
+                readouts: vec![("Note".into(), number.into())],
                 ..FaceValue::default()
             }),
             ..WidgetValue::default()
         },
     );
     let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let joined = format!("Note {short}");
     let mut seen = [false; 3];
     for step in 1..=60 {
         let mut wide = Wide(Recorder::default(), step as f32 * 0.05);
@@ -1871,15 +1901,85 @@ fn a_narrow_readout_row_drops_what_follows_the_comma_first() {
             })
             .collect();
         match texts[..] {
-            ["Note", "1/8 dotted, 375 ms"] => seen[0] = true,
+            ["Note", whole] if whole == number => seen[0] = true,
             // The short form, in its boxes or, where its box is wider
             // than its words, as one line.
-            ["Note", "1/8 dotted"] | ["Note 1/8 dotted"] => seen[1] = true,
+            ["Note", form] if form == short => seen[1] = true,
+            [line] if line == joined => seen[1] = true,
             [line] if line.ends_with('…') => seen[2] = true,
             _ => panic!("at {}: {texts:?}", step as f32 * 0.05),
         }
     }
     assert_eq!(seen, [true; 3], "the whole, the short form, and the cut");
+}
+
+/// The Delay's face shows its readouts at rest, with nothing focused or
+/// hovered: of its three handles only Time or Note shows, with Feedback,
+/// so two show, and each says its own readout, which lists the shown
+/// handles' only (module-faces.md, The taps face, Readouts).
+#[test]
+fn a_taps_face_with_two_shown_handles_shows_its_readouts_at_rest() {
+    use loom_ui::paint::testing::Painted;
+    let labelled = |along, label: &str| {
+        let mut h = handle(along, None);
+        h.axes[0].label = label.into();
+        h
+    };
+    let mut module = face_module(vec![labelled(1, "Time"), labelled(2, "Note"), labelled(3, "Feedback")]);
+    module.panel.width = 24;
+    if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
+        face.archetype = crate::face::Archetype::Taps(true);
+        face.width = 24;
+    }
+    let layout = match &module.panel.widgets[0].kind {
+        WidgetViewKind::Face(face) => crate::face::FaceLayout::new(module.widget_bounds(0).unwrap(), face),
+        _ => unreachable!("widget 0 is the face"),
+    };
+    let row = layout.readouts.expect("a row of readouts");
+    let scene = Scene::new(vec![module], Vec::new());
+    let selected = BTreeSet::new();
+    let hidden = HandlePlace { shown: false, ..MIDDLE };
+    let painted = |shown: [HandlePlace; 3], readouts: Vec<(String, String)>| {
+        let mut values = values(&shown);
+        let mut face = values.get(1, 0).cloned().unwrap();
+        if let Some(value) = face.face.as_mut() {
+            value.readouts = readouts;
+        }
+        values.set(1, 0, face);
+        let canvas = CanvasModel::new(&scene, &selected).values(&values);
+        let mut wide = Wide(loom_ui::paint::testing::Recorder::default(), 0.5);
+        canvas.paint_tile_text_for_tests(
+            &CanvasInput::default(),
+            &values,
+            Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
+            &mut wide,
+        );
+        wide.0
+            .painted
+            .iter()
+            .filter_map(|p| match p {
+                Painted::Text { text, run } if row.contains(run.anchor) => Some(text.clone()),
+                _ => None,
+            })
+            .collect::<Vec<String>>()
+    };
+    let seconds = painted(
+        [MIDDLE, hidden, MIDDLE],
+        vec![("Time".into(), "375 ms".into()), ("Feedback".into(), "50%".into())],
+    );
+    assert_eq!(seconds, ["Time", "375 ms", "Feedback", "50%"], "Seconds, at rest");
+    let notes = painted(
+        [hidden, MIDDLE, MIDDLE],
+        vec![
+            ("Note".into(), "1/8 dotted, 375 ms".into()),
+            ("Feedback".into(), "50%".into()),
+        ],
+    );
+    assert_eq!(
+        notes,
+        ["Note", "1/8 dotted, 375 ms", "Feedback", "50%"],
+        "Notes, at rest"
+    );
 }
 
 /// A handle's hover text says what its readout says, so a held time says

@@ -136,3 +136,25 @@ fn the_line_says_the_spread() {
     });
     assert!(!line.contains("Spread"), "{line}");
 }
+
+/// Each handle names the stem it sits on, by index, not by comparing
+/// times: Time on the last stem of the first repeat at a knob that is no
+/// whole number of samples, Note there in Notes, Feedback on the first of
+/// the second repeat; a held time's handle and the hollow mark on none
+/// (module-faces.md, Close stems merge).
+#[test]
+fn each_handle_names_the_stem_it_sits_on() {
+    let odd = params(&[(Delay::MODE, CLEAN as f32), (Delay::TAPS, 4.0), (Delay::TIME, 0.0103)]);
+    assert_eq!(delay_stems(&odd, TEMPO, RATE).handle_stems, [Some(3), None, Some(4)]);
+    let notes = params(&[(Delay::TIME_MODE, 1.0), (Delay::FEEDBACK, 50.0)]);
+    assert_eq!(delay_stems(&notes, TEMPO, RATE).handle_stems, [None, Some(0), Some(1)]);
+    let held = params(&[(Delay::TIME_MODE, 1.0), (Delay::TIME_NOTE, note("1 bar"))]);
+    let slow = Tempo { bpm: 20.0, ..TEMPO };
+    assert_eq!(delay_stems(&held, slow, RATE).handle_stems[1], None, "held at 8 s");
+    let reverse = params(&[(Delay::MODE, crate::fx::delay::REVERSE as f32)]);
+    assert_eq!(
+        delay_stems(&reverse, TEMPO, RATE).handle_stems[2],
+        None,
+        "the hollow mark"
+    );
+}

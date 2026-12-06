@@ -54,6 +54,12 @@ impl Case {
         self
     }
 
+    /// The case with an LFO on `param`, played so its band shows.
+    const fn assigned(mut self, param: &'static str) -> Self {
+        self.assigned = Some(param);
+        self
+    }
+
     /// The case with the pointer on the handle that moves `param`.
     const fn hovered(mut self, param: &'static str) -> Self {
         self.hover = Some(param);
@@ -81,10 +87,11 @@ const DELAY: &[Case] = &[
         &[("taps", Number(4.0)), ("feedback", Number(25.0))],
     ),
     Case::of(
-        "Notes, 1 bar at 20 BPM: held at 8.0 s",
-        &[("time_mode", Choice("Notes")), ("time_note", Choice("1 bar"))],
+        "Notes, 1 bar dotted at 30 BPM: held at 8.0 s, the band from an LFO on Note",
+        &[("time_mode", Choice("Notes")), ("time_note", Choice("1 bar dotted"))],
     )
-    .at(20.0),
+    .at(30.0)
+    .assigned("time_note"),
     Case::of(
         "1 ms, feedback 99%",
         &[("time", Number(0.001)), ("feedback", Number(99.0))],

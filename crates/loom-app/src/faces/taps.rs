@@ -191,10 +191,7 @@ fn thinned(picture: &TapsPicture, axis: [f32; 2]) -> Vec<EchoStem> {
             at: log_position(stem.time, axis),
             level: stem.level,
             faded: stem.faded,
-            holds_handle: picture
-                .handles
-                .iter()
-                .any(|&[seconds, _]| same_time(seconds, stem.time)),
+            holds_handle: picture.handle_stems.contains(&Some(i)),
         };
         let close = kept.last().is_some_and(|last| echo.at - last.at < THIN);
         if !close || echo.holds_handle || i + 1 == count {
@@ -202,12 +199,6 @@ fn thinned(picture: &TapsPicture, axis: [f32; 2]) -> Vec<EchoStem> {
         }
     }
     kept
-}
-
-/// True when two times are one: a handle's knob value and the stem it sits
-/// on, which went through samples and back, agree to a millionth.
-fn same_time(a: f32, b: f32) -> bool {
-    (a - b).abs() <= 1e-6 * a.abs().max(b.abs())
 }
 
 /// An axis end's label: a fixed string with no trailing zeros, "0.1 ms",
@@ -251,6 +242,24 @@ pub(crate) fn time_param(d: &ModuleDescriptor, face: &FaceSpec) -> Option<usize>
         .iter()
         .filter_map(|handle| d.param_index(handle.along))
         .find(|&i| d.params[i].unit == "s")
+}
+
+/// The parameter whose cable and assignments move a taps face's time
+/// handle `along`: the shown one of the time handle and its alternate, so
+/// Note's in Notes mode. Its band and sentence still take the time's
+/// anchor, axis, and words (module-faces.md, The band shows modulation).
+/// Any other handle is its own source.
+pub(crate) fn band_source(d: &ModuleDescriptor, face: &FaceSpec, params: &[f32], along: usize) -> usize {
+    if time_param(d, face) != Some(along) || d.is_shown(along, params) {
+        return along;
+    }
+    let index = |handle: usize| face.handles.get(handle).and_then(|h| d.param_index(h.along));
+    alternates(d, face)
+        .into_iter()
+        .filter(|&(from, _)| index(from) == Some(along))
+        .filter_map(|(_, to)| index(to))
+        .find(|&to| d.is_shown(to, params))
+        .unwrap_or(along)
 }
 
 /// The handles that take each other's place on a taps face that places a

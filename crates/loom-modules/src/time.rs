@@ -168,8 +168,17 @@ const fn time_now(most: f32) -> DisplaySpec {
             max: most,
             unit: "s",
         },
-        text: None,
+        // Its words go where the value goes, so a sub-patch surface that
+        // exposes it shows a readout in the one format for seconds, not a
+        // light (delay.md).
+        text: Some(time_now_text),
     }
+}
+
+/// A line's `time_now` in the one format for seconds: "200 ms".
+fn time_now_text(read: &loom_core::PanelRead<'_>) -> String {
+    let seconds = read.displays.first().copied().unwrap_or(0.0);
+    loom_core::seconds_text(f64::from(seconds), None)
 }
 
 /// A logarithmic time knob, shared with the Reverb's Decay. It glides in its

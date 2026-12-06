@@ -5061,6 +5061,30 @@ fn a_reverb_tile_says_its_spoken_line_after_its_neighbours() {
     );
 }
 
+/// A cabled module with nothing on its panel says its neighbours first,
+/// then what it is, and never its name twice (module-faces.md, A module
+/// with nothing to show; canvas-accessibility.md, rule 19).
+#[test]
+fn an_empty_panels_tile_says_its_neighbours_then_what_it_is() {
+    let mut app = crate::tests::app();
+    let c = &mut app.session.controller;
+    let lfo = c.add_module("loom.mod.lfo").unwrap();
+    let delay1 = c.add_module("loom.time.delay1").unwrap();
+    c.connect_named(lfo, "out", delay1, "in").unwrap();
+    app.commit();
+    let mut ui = crate::ui_test::Ui::with_app(app);
+    let tree = ui.a11y_tree();
+    let tile = tree.node_by_id(&tile_id(delay1.0));
+    let words = tile.description().expect("a description").to_string();
+    let about = words
+        .find(loom_modules::io::UNIT_DELAY.description)
+        .expect("what it is");
+    let neighbour = words.find("LFO").expect("its neighbour");
+    assert!(neighbour < about, "the neighbours come first: {words}");
+    let name = tile.name().expect("its name").to_string();
+    assert!(!words.contains(&name), "its name is not said again: {words}");
+}
+
 /// Sends the lights on screen as the light thread reads them now, draws,
 /// and waits out the 250 ms a live value waits for its build: the display
 /// values reach the panel values only this way.

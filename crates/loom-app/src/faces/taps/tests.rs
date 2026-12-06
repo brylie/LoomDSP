@@ -437,6 +437,39 @@ fn the_note_handle_is_a_slider_over_the_choice_index() {
     assert_eq!(note_now(&ui), 3.0, "SetValue takes an index");
 }
 
+/// A held handle's slider says where its time is held, as its readout and
+/// hover text do: Diffuse with 4 taps at 10 ms, and Note at 1 bar at
+/// 20 BPM (module-faces.md, The taps face, The handles; WCAG 1.3.1).
+#[test]
+fn a_held_handle_says_where_it_is_held() {
+    let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
+    let set = |ui: &mut crate::ui_test::Ui, name: &str, value: f32| {
+        ui.app_mut().set_param(7, DELAY.param_index(name).unwrap(), value);
+    };
+    set(&mut ui, "time_mode", 0.0);
+    set(&mut ui, "mode", mode_index("Diffuse"));
+    set(&mut ui, "taps", 4.0);
+    set(&mut ui, "time", 0.010);
+    let _ = ui.redraw();
+    let tree = ui.a11y_tree();
+    let time = tree.node("Time handle").description();
+    assert!(time.is_some_and(|d| d.starts_with("10.0 ms, held at ")), "{time:?}");
+    set(&mut ui, "mode", mode_index("Clean"));
+    notes_at(&mut ui, 20.0, 4.0, "1 bar");
+    let tree = ui.a11y_tree();
+    assert_eq!(tree.node("Note handle").description(), Some("1 bar, held at 8.0 s"));
+}
+
+/// The index of the Delay's mode `name`.
+fn mode_index(name: &str) -> f32 {
+    let spec = &DELAY.params[DELAY.param_index("mode").unwrap()];
+    spec.options
+        .choices
+        .iter()
+        .position(|&choice| choice == name)
+        .expect("a mode") as f32
+}
+
 /// Sets the Transport's (module 1) tempo and time signature, and the
 /// Delay's Notes mode on note `note`, then draws.
 fn notes_at(ui: &mut crate::ui_test::Ui, bpm: f32, numerator: f32, note: &str) {
@@ -827,16 +860,25 @@ fn delay_face_index() -> usize {
 /// An app with a Delay whose Time an LFO at `rate` Hz moves, shown on the
 /// canvas, with its clock stepped by hand; with no LFO when `rate` is 0.
 fn delay_under_lfo(rate: f32, reduced: bool) -> (crate::App, loom_core::ModuleId) {
+    delay_with_lfo_on("time", rate, reduced)
+}
+
+/// As [`delay_under_lfo`], with the LFO's assignment on parameter `param`;
+/// on `time_note` the Delay is in Notes mode.
+fn delay_with_lfo_on(param: &str, rate: f32, reduced: bool) -> (crate::App, loom_core::ModuleId) {
     use crate::Message;
     use loom_canvas::CanvasEvent;
     let mut app = crate::tests::app();
     app.clock = crate::clock::Clock::stepped(std::time::Instant::now());
     let c = &mut app.session.controller;
     let delay = c.add_module("loom.fx.delay").unwrap();
+    if param == "time_note" {
+        c.set_param_named(delay, "time_mode", 1.0).unwrap();
+    }
     if rate > 0.0 {
         let lfo = c.add_module("loom.mod.lfo").unwrap();
         c.set_param_named(lfo, "rate", rate).unwrap();
-        c.add_assignment_named(lfo, "out", delay, "time", 0.3).unwrap();
+        c.add_assignment_named(lfo, "out", delay, param, 0.3).unwrap();
     }
     app.commit();
     if reduced {
@@ -897,6 +939,37 @@ fn an_assignment_on_the_delays_time_shows_a_band_from_t_to_time_now() {
         app.face_line(id.0, index)
             .is_some_and(|line| line.contains("moves the time"))
     );
+}
+
+/// In Notes mode an assignment on Note moves the time too, so the band
+/// runs from T to `time_now` and the sentence says it in times, not note
+/// names (module-faces.md, The band shows modulation).
+#[test]
+fn an_assignment_on_note_in_notes_mode_shows_a_band_and_says_it() {
+    let index = delay_face_index();
+    let (mut app, id) = delay_with_lfo_on("time_note", 2.0, false);
+    let mut tracker = crate::lights::Tracker::default();
+    for _ in 0..12 {
+        delay_frame(&mut app, &mut tracker);
+    }
+    let time_now = *app.session.lights.get(&(id.0, index, 0)).expect("time_now's reading");
+    assert!((time_now - 0.375).abs() > 1e-3, "the LFO moved the note: {time_now}");
+    let [from, to] = app
+        .session
+        .values
+        .band(id.0, index, "time")
+        .expect("a band from the assignment on Note");
+    let axis = [0.001, 8.0];
+    assert!((from - log_position(0.375, axis)).abs() < 1e-3, "from T: {from}");
+    assert!(
+        (to - log_position(time_now, axis)).abs() < 1e-3,
+        "to {to}, time now {time_now}"
+    );
+    let sentence = "1 assignment moves the time 375 to 750 ms.";
+    let line = app.face_line(id.0, index).expect("its line");
+    assert!(line.contains(sentence), "{sentence:?} in {line:?}");
+    let text = app.session.values.face_text(id.0, index).expect("its description");
+    assert!(text.contains(sentence), "{sentence:?} in {text:?}");
 }
 
 /// With reduced motion on, the Delay's band under an LFO at 8 Hz moves only
@@ -1022,16 +1095,25 @@ fn each_delay_handle_moves_as_an_arrow_on_its_twin() {
         let home = after_key(&mut ui, (name, start), handle_path, Key::Home, Modifiers::NONE);
         assert_eq!(home, start, "Home goes on to the canvas from {handle}");
     }
+    // The Feedback handle takes every arrow, as a vertical slider does:
+    // Up and Right raise it, Down and Left lower it, each one step of its
+    // twin (module-faces.md, The taps face, The handles).
+    let feedback: &[&str] = &[tile, "Feedback handle"];
+    let up = after_key(&mut ui, ("feedback", 40.0), feedback, Key::Up, Modifiers::NONE);
+    let right = after_key(&mut ui, ("feedback", 40.0), feedback, Key::Right, Modifiers::NONE);
+    let down = after_key(&mut ui, ("feedback", 40.0), feedback, Key::Down, Modifiers::NONE);
+    let left = after_key(&mut ui, ("feedback", 40.0), feedback, Key::Left, Modifiers::NONE);
+    assert!(up > 40.0 && down < 40.0, "up {up}, down {down}");
+    assert_eq!((right, left), (up, down), "Right as Up, Left as Down");
 }
 
-/// A tempo ramp in Seconds mode, with the lights as the light thread sends
-/// them: the Delay's time is still, so no light changes, and its beat
-/// ticks still follow the tempo on the live frames (module-faces.md, The
-/// taps face, Drawing).
-#[test]
-fn a_tempo_ramp_in_seconds_moves_the_beat_ticks_on_the_live_frames() {
+/// The Delay in Seconds mode under a tempo ramp, an LFO at 2 Hz on the
+/// Transport's tempo, with the lights as the light thread sends them and a
+/// live frame after each: each time its beat ticks move, in ms from the
+/// start, over two seconds of frames 33 ms apart.
+fn seconds_ramp_moves(reduced: bool) -> Vec<u64> {
     use crate::Message;
-    let (mut app, delay) = delay_under_lfo(0.0, false);
+    let (mut app, delay) = delay_under_lfo(0.0, reduced);
     let c = &mut app.session.controller;
     let transport = c.transport_module().expect("the Transport");
     let lfo = c.add_module("loom.mod.lfo").unwrap();
@@ -1047,19 +1129,106 @@ fn a_tempo_ramp_in_seconds_moves_the_beat_ticks_on_the_live_frames() {
         picture.beats
     };
     let mut tracker = crate::lights::Tracker::default();
-    let mut seen = Vec::new();
-    for _ in 0..30 {
-        delay_frame(&mut app, &mut tracker);
+    let mut moves = Vec::new();
+    let mut last = None;
+    for n in 0..60_u64 {
         let _ = app.send(Message::LiveFrame);
         let now = beats(&app);
-        if seen.last() != Some(&now) {
-            seen.push(now);
+        if last.as_ref().is_some_and(|last| *last != now) {
+            moves.push(n * 33);
         }
+        last = Some(now);
+        delay_frame(&mut app, &mut tracker);
     }
+    moves
+}
+
+/// A tempo ramp in Seconds mode: the Delay's time is still, so no light
+/// changes, and its beat ticks still follow the tempo on the live frames,
+/// at most every 100 ms, and with reduced motion on at most every 250 ms
+/// (module-faces.md, The taps face, Drawing; Reduced motion).
+#[test]
+fn a_tempo_ramp_in_seconds_moves_the_beat_ticks_on_the_live_frames() {
+    let full = seconds_ramp_moves(false);
+    assert!(full.len() >= 3, "the beat ticks follow the ramp: {full:?}");
     assert!(
-        seen.len() >= 3,
-        "the beat ticks follow the ramp: {} pictures",
-        seen.len()
+        full.windows(2).all(|pair| pair[1] - pair[0] >= 99),
+        "at most every 100 ms: {full:?}"
+    );
+    let reduced = seconds_ramp_moves(true);
+    assert!(reduced.len() >= 3, "the ramp still moves them: {reduced:?}");
+    assert!(
+        reduced.windows(2).all(|pair| pair[1] - pair[0] >= 250 - 33),
+        "at most every 250 ms: {reduced:?}"
+    );
+}
+
+/// A live frame is wanted while an assignment ramps the tempo and a Delay
+/// is on screen, with the Transport's own tile off it, and not with the
+/// Delay off screen too (module-faces.md, The taps face, Drawing).
+#[test]
+fn a_tempo_ramp_wants_live_frames_with_the_transport_off_screen() {
+    let (mut app, delay) = delay_under_lfo(0.0, false);
+    let c = &mut app.session.controller;
+    let transport = c.transport_module().expect("the Transport");
+    let lfo = c.add_module("loom.mod.lfo").unwrap();
+    let wants = |app: &crate::App, shown: &[u32]| {
+        let shown: std::collections::BTreeSet<u32> = shown.iter().copied().collect();
+        crate::scene::tempo_ramps_a_face(
+            &app.session.controller,
+            &app.session.hierarchy,
+            crate::scene::LiveScope::of(Some(&shown)),
+        )
+    };
+    assert!(!wants(&app, &[delay.0]), "no ramp");
+    app.session
+        .controller
+        .add_assignment_named(lfo, "out", transport, "tempo", 0.3)
+        .unwrap();
+    app.commit();
+    assert!(wants(&app, &[delay.0]), "the Delay on screen, the Transport off");
+    assert!(!wants(&app, &[transport.0]), "the Delay off screen");
+}
+
+/// A picture the tempo alone moved is a live value, so a screen reader
+/// gets it at most every 250 ms; a change of the Delay's own parameters
+/// during the ramp is steady, as any edit is. Every Delay is filled, off
+/// screen too (module-faces.md, The taps face, Drawing).
+#[test]
+fn a_ramp_alone_is_a_live_picture_and_an_edit_during_it_steady() {
+    let (mut app, delay) = delay_under_lfo(0.0, false);
+    let index = delay_face_index();
+    let start = crate::scene::tempo_now(&app.session.controller);
+    let at = |bpm: f64| loom_core::Tempo { bpm, ..start };
+    let none = |_: u32, _: usize| None;
+    let fill = |app: &mut crate::App, tempo, from| {
+        let session = &mut app.session;
+        crate::scene::update_tempo_faces(
+            &mut session.values,
+            &session.controller,
+            &session.hierarchy,
+            (&none, tempo, from),
+            None,
+        );
+    };
+    fill(&mut app, at(120.0), None);
+    let picture = |app: &crate::App| app.session.values.get(delay.0, index).and_then(|v| v.face.clone());
+    let before = picture(&app);
+    let (steady, live) = (
+        app.session.values.steady_generation(),
+        app.session.values.live_generation(),
+    );
+    fill(&mut app, at(125.0), Some(at(120.0)));
+    assert_ne!(picture(&app), before, "the ramp moved the picture");
+    assert_eq!(app.session.values.steady_generation(), steady, "a ramp alone is live");
+    assert_ne!(app.session.values.live_generation(), live);
+    let time = DELAY.param_index("time").unwrap();
+    app.session.controller.set_param(delay, time, 0.5).unwrap();
+    fill(&mut app, at(130.0), Some(at(125.0)));
+    assert_ne!(
+        app.session.values.steady_generation(),
+        steady,
+        "an edit during the ramp is steady"
     );
 }
 

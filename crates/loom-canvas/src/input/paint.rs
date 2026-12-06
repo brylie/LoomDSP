@@ -322,17 +322,24 @@ impl CanvasModel<'_> {
                     // (module-faces.md, rule 8).
                     // A row too narrow first drops what follows each
                     // value's first comma, as "1/8 dotted, 375 ms" gives
-                    // "1/8 dotted" (module-faces.md, The taps face, The
-                    // readouts).
+                    // "1/8 dotted", but keeps the warning that a time is
+                    // held: "1 bar, held at 8.0 s" gives "1 bar, held"
+                    // (module-faces.md, The taps face, The readouts).
+                    let shorts: Vec<String> = axes
+                        .iter()
+                        .map(|&a| {
+                            value
+                                .readouts
+                                .get(a)
+                                .map_or_else(String::new, |(_, number)| short_readout(number))
+                        })
+                        .collect();
                     let mut pieces_of = |short: bool| -> Vec<Readout<'_>> {
                         axes.iter()
-                            .filter_map(|&a| {
+                            .zip(&shorts)
+                            .filter_map(|(&a, shortened)| {
                                 let (label, number) = value.readouts.get(a)?;
-                                let number = if short {
-                                    number.split_once(", ").map_or(number.as_str(), |(head, _)| head)
-                                } else {
-                                    number.as_str()
-                                };
+                                let number = if short { shortened.as_str() } else { number.as_str() };
                                 let widest = crate::face::axis(face, a).map_or(number, |axis| &axis.widest);
                                 let mut width = |text: &str, style| painter.measure(text, style, None).width / zoom;
                                 Some(Readout {
@@ -1054,6 +1061,17 @@ impl CanvasModel<'_> {
             y += room.height + line_gap;
         }
         painter.end_layer();
+    }
+}
+
+/// A readout's short form, for a row too narrow for the whole: what comes
+/// before its first comma, and ", held" when what follows says the time is
+/// held (module-faces.md, The taps face, The readouts).
+fn short_readout(number: &str) -> String {
+    match number.split_once(", ") {
+        Some((head, rest)) if rest.starts_with("held") => format!("{head}, held"),
+        Some((head, _)) => head.to_string(),
+        None => number.to_string(),
     }
 }
 

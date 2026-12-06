@@ -183,7 +183,7 @@ Ignoring the filter, a string tuned to A3 ($f_0 = 220\text{ Hz}$) at $f_s = 48\,
 
 ## Open points
 
-- **The face** (#951): Agreed in [module faces, The taps face](module-faces.md#the-taps-face) (its open point 18), after three rounds of review.
+- **The face** (#951): Implemented in [module faces, The taps face](module-faces.md#the-taps-face) (its open point 18).
 
 ## References
 

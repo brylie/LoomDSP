@@ -581,3 +581,23 @@ fn time_now_is_the_time_read_at_any_block_size() {
         }
     }
 }
+
+/// The Delay Line's and the All-Pass's `time_now` have words in the one
+/// format for seconds, so a sub-patch surface that exposes it shows a
+/// readout, as delay.md says, not a light.
+#[test]
+fn a_lines_time_now_reads_in_the_one_format() {
+    for d in [&DELAY, &ALLPASS] {
+        let spec = &d.displays[0];
+        assert_eq!(spec.name, "time_now");
+        let text = spec.text.expect("its words");
+        let params: Vec<f32> = d.params.iter().map(|p| p.default).collect();
+        let read = loom_core::PanelRead {
+            displays: &[0.2],
+            params: &params,
+            tempo: 120.0,
+            beats_per_bar: 4.0,
+        };
+        assert_eq!(text(&read), "200 ms", "{}", d.id);
+    }
+}

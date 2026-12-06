@@ -58,6 +58,12 @@ pub(super) fn delay_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPictur
     } else {
         (time + time / taps as f64, None)
     };
+    // Time and Note sit on the last stem of the first repeat, at T, while
+    // they show and T is not held; Feedback on the first of the second
+    // repeat, unless it is the hollow mark.
+    let at_t = (!held).then_some(taps - 1);
+    let on_second = (hollow.is_none() && stems.len() > taps).then_some(taps);
+    let (time_stem, note_stem) = if settings.in_notes { (None, at_t) } else { (at_t, None) };
     TapsPicture {
         time,
         held,
@@ -68,6 +74,7 @@ pub(super) fn delay_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPictur
             [note as f32, first],
             [feedback_at as f32, feedback as f32],
         ],
+        handle_stems: vec![time_stem, note_stem, on_second],
         hollow,
     }
 }

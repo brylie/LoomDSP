@@ -79,6 +79,7 @@ The Delay records what it hears and plays it back a moment later. Feedback sends
 - **Tone.** Left of the middle darkens the repeats, right thins them. The change builds up on each pass.
 - **Spread.** At 0 each side echoes itself. At 100% each repeat moves to the other side, so they bounce left and right.
 - **Mix.** 0 is the sound alone, 1 the echoes alone. The mix keeps the loudness even across the knob.
+- **The face.** Each echo is a stem on a time line from 1 ms to 8 s, as tall as it is loud. Drag the Time handle left or right to set the time, or in Notes mode the Note handle to pick the note nearest where you let go. Drag the Feedback handle up or down to set how loud the next repeat comes back. Small ticks under the line mark the beat, and the row under the axis says the time and the feedback. [Reading a module face](../learn/reading-a-module-face.md) explains the rest.
 
 ## Example patch
 

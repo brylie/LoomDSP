@@ -127,6 +127,10 @@ pub fn handle_centre(layout: &FaceLayout, place: HandlePlace) -> Point {
     )
 }
 
+/// A beat tick's length: half a decade tick's, so the two time marks
+/// below the axis differ by their length, and only a decade has a label.
+pub const BEAT_TICK: f32 = TAPS.beat_tick;
+
 /// The x of each beat tick drawn: each at least `beat_gap` from the one
 /// drawn before it, so the long notes near the axis end do not crowd
 /// (module-faces.md, The taps face, Beat ticks).
@@ -212,13 +216,14 @@ pub(crate) fn build(
             style.surfaces.text_dim,
         ));
     }
-    // The beat ticks stand up from the axis, where the decade ticks hang
-    // below it, so the two differ by their side, not their colour.
+    // The beat ticks hang below the axis beside the decade ticks, half as
+    // long: every time mark is below the axis and every echo above it, so
+    // a tick never reads as an echo, by its side and not its colour.
     for x in beat_ticks(layout, &picture.beats).into_iter().filter(|_| full) {
         shapes.push(upright(
             x,
-            axis - LINE.tick,
             axis,
+            axis + BEAT_TICK,
             LINE.tick_width,
             style.surfaces.text_dim,
         ));

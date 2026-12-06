@@ -426,7 +426,7 @@ fn the_hollow_mark_is_a_ring_over_a_guide_and_a_mark_past_the_end_points_out() {
 /// before it is left out, and at the Reduced step there are none
 /// (module-faces.md, The taps face, Beat ticks).
 #[test]
-fn beat_ticks_stand_above_the_axis_at_least_their_gap_apart() {
+fn beat_ticks_hang_below_the_axis_at_least_their_gap_apart() {
     let layout = FaceLayout::new(delay_line_rect(), &view());
     let axis = axis_y(&layout);
     // Five places: the second 1 px after the first, so it is left out.
@@ -441,16 +441,33 @@ fn beat_ticks_stand_above_the_axis_at_least_their_gap_apart() {
     assert!(drawn_x.windows(2).all(|pair| pair[1] - pair[0] >= TAPS.beat_gap));
     let (shapes, _, _) = drawn(&layout, &picture, &[], &[], true);
     let dim = loom_ui::paint::packed(DARK.surfaces.text_dim);
-    let above: Vec<_> = shapes
-        .iter()
-        .filter(|s| s.fill() == dim)
-        .map(Shape::rect)
-        .filter(|[_, top, _, height]| (top + height - axis).abs() < 0.01)
-        .collect();
-    assert_eq!(above.len(), 3, "one tick above the axis for each beat drawn");
-    for ([left, _, width, _], x) in above.iter().zip(&drawn_x) {
+    let (no_beats, _, _) = drawn(&layout, &delay_line(), &[], &[], true);
+    let marks = |shapes: &[Shape]| -> Vec<[f32; 4]> {
+        shapes
+            .iter()
+            .filter(|s| s.fill() == dim)
+            .map(Shape::rect)
+            .filter(|[_, top, _, height]| (top - axis).abs() < 0.01 && (height - BEAT_TICK).abs() < 0.01)
+            .collect()
+    };
+    let below = marks(&shapes);
+    assert!(marks(&no_beats).is_empty(), "no other mark is a beat tick's length");
+    assert_eq!(below.len(), 3, "one tick hanging below the axis for each beat drawn");
+    const { assert!(BEAT_TICK < LINE.tick, "shorter than a decade tick") };
+    for ([left, _, width, _], x) in below.iter().zip(&drawn_x) {
         assert!((left + width * 0.5 - x).abs() < 0.01);
     }
+    // No dim mark that is no stem rises above the axis: the stems of the
+    // picture with no beats are the only ones there.
+    let rising = |shapes: &[Shape]| {
+        shapes
+            .iter()
+            .filter(|s| s.fill() == dim)
+            .map(Shape::rect)
+            .filter(|[_, top, _, _]| *top < axis - 0.01)
+            .count()
+    };
+    assert_eq!(rising(&shapes), rising(&no_beats), "no beat tick rises above the axis");
     let (reduced, _, _) = drawn(&layout, &picture, &[], &[], false);
     assert_eq!(reduced.len(), 2, "the axis and the first stem, no beat ticks");
     let (none, _, _) = drawn(&layout, &delay_line(), &[], &[], true);

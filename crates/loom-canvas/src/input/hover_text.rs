@@ -377,14 +377,11 @@ impl CanvasModel<'_> {
                 let handle_view = face.handles.get(handle)?;
                 let twin = handle_view.axes.first()?.twin;
                 let view = module.panel.widgets.get(twin)?;
-                // The handle's own name, "Feedback handle", so two handles
-                // that meet are told apart (module-faces.md, Handles that
+                // Titled by its parameter, "Feedback", as its knob is, so
+                // two handles that meet are told apart; the word "handle"
+                // is in its spoken role (module-faces.md, Handles that
                 // overlap).
-                let title = if handle_view.name.is_empty() {
-                    view.label.as_str()
-                } else {
-                    handle_view.name.as_str()
-                };
+                let title = view.label.as_str();
                 let (_, layout, face_value) = self.face_parts(id, widget)?;
                 let place = *face_value.handles.get(handle)?;
                 // The face's readout for the handle where it has one, so a
