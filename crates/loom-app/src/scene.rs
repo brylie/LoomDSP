@@ -892,8 +892,17 @@ fn fill_face(
             .map(|hz| [hz, hz]),
         };
         let sources = crate::faces::BandSources::of(controller.graph(), id, node, along);
-        description.extend(crate::faces::band_sentence(sources, node, along, used, sample_rate));
-        let band = crate::faces::band(sources, node.params[along], used, sample_rate);
+        let axis = crate::faces::BandAxis::Hz { sample_rate };
+        if let Some(spec) = node.spec(along) {
+            description.extend(crate::faces::band_sentence(
+                sources,
+                &spec,
+                node.params[along],
+                used,
+                axis,
+            ));
+        }
+        let band = crate::faces::band(sources, node.params[along], used, axis);
         bands.push((handle.along, band));
     }
     // A measured face's words come with its spectrum, so they are set only

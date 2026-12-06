@@ -486,45 +486,86 @@ fn used_span(used: Option<[f32; 2]>) -> Option<[f32; 2]> {
     used.filter(|span| span.iter().all(|hz| hz.is_finite() && *hz > 0.0))
 }
 
-/// The band of one handle: from the knob's frequency to the one the module
-/// uses, as places on the axis, or `None` when nothing moves it or they
-/// agree. `used` is the module's reading in Hz, its `cutoff` display value
-/// or the modulated value of the parameter, as a lowest and highest: the
-/// one reading twice, or with reduced motion the last second's range, when
-/// the band is every place the moving band reached in that second, from
-/// the knob's frequency and the range's two ends. A knob still gliding to a
-/// new value is no source, so it shows no band (module-faces.md, The band).
-pub(crate) fn band(sources: BandSources, knob_hz: f32, used: Option<[f32; 2]>, sample_rate: f32) -> Option<[f32; 2]> {
+/// The axis a band lies on: what its places are, and how its anchor is
+/// compared with what the module uses (module-faces.md, The band; The taps
+/// face, The band shows modulation).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum BandAxis {
+    /// A response curve's frequency axis. A knob above a module's ceiling
+    /// is compared at the ceiling, which follows the sample rate.
+    Hz {
+        /// The sample rate.
+        sample_rate: f32,
+    },
+    /// A taps face's time axis: logarithmic, from `ends[0]` to `ends[1]`
+    /// seconds. The anchor is the time the module moves to, as it is.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the taps face builds it, in its own commit of #951")
+    )]
+    Seconds {
+        /// The axis's ends, in seconds.
+        ends: [f32; 2],
+    },
+}
+
+impl BandAxis {
+    /// The anchor as it is compared with `used`, the highest reading.
+    fn anchor(self, anchor: f32, used: f32) -> f32 {
+        match self {
+            Self::Hz { sample_rate } => knob_as_played(anchor, used, sample_rate),
+            Self::Seconds { .. } => anchor,
+        }
+    }
+
+    /// Where `value` falls on the axis, from 0 to 1, clamped.
+    fn position(self, value: f32) -> f32 {
+        match self {
+            Self::Hz { .. } => axis_position(value),
+            Self::Seconds { ends } => loom_canvas::log_position(value, ends),
+        }
+    }
+}
+
+/// The band of one handle: from its anchor, the knob's frequency or the
+/// time the module moves to, to what the module uses, as places on the
+/// axis, or `None` when nothing moves it or they agree. `used` is the
+/// module's reading, its display value or the modulated value of the
+/// parameter, as a lowest and highest: the one reading twice, or with
+/// reduced motion the last second's range, when the band is every place
+/// the moving band reached in that second, from the anchor and the range's
+/// two ends. A knob still gliding to a new value is no source, so it shows
+/// no band (module-faces.md, The band).
+pub(crate) fn band(sources: BandSources, anchor: f32, used: Option<[f32; 2]>, axis: BandAxis) -> Option<[f32; 2]> {
     if !sources.any() {
         return None;
     }
     let [low, high] = used_span(used)?;
-    let knob = knob_as_played(knob_hz, high, sample_rate);
+    let anchor = axis.anchor(anchor, high);
     let (from, to) = if low == high {
-        (knob, high)
+        (anchor, high)
     } else {
-        (knob.min(low), knob.max(high))
+        (anchor.min(low), anchor.max(high))
     };
-    let (from, to) = (axis_position(from), axis_position(to));
+    let (from, to) = (axis.position(from), axis.position(to));
     ((to - from).abs() > 1e-4).then_some([from, to])
 }
 
-/// The sentence that says what moves a handle's frequency now, and how
-/// far: "Cutoff input and 1 assignment move the cutoff 1.2 to 1.8 kHz."
-/// (module-faces.md, The band). `None` while nothing moves it.
+/// The sentence that says what moves a handle's value now, and how far:
+/// "Cutoff input and 1 assignment move the cutoff 1.2 to 1.8 kHz."
+/// (module-faces.md, The band). `spec` names the value and gives its words,
+/// and `anchor` is where the band starts. `None` while nothing moves it.
 pub(crate) fn band_sentence(
     sources: BandSources,
-    node: &Node,
-    along: usize,
+    spec: &loom_core::ParamSpec,
+    anchor: f32,
     used: Option<[f32; 2]>,
-    sample_rate: f32,
+    axis: BandAxis,
 ) -> Option<String> {
-    let spec = node.spec(along)?;
-    let knob = node.params[along];
     let [used_low, used_high] = used_span(used)?;
-    let knob = knob_as_played(knob, used_high, sample_rate);
-    let (low, high) = (knob.min(used_low), knob.max(used_high));
-    if !sources.any() || high - low <= knob * 1e-3 {
+    let anchor = axis.anchor(anchor, used_high);
+    let (low, high) = (anchor.min(used_low), anchor.max(used_high));
+    if !sources.any() || high - low <= anchor * 1e-3 {
         return None;
     }
     let BandSources { input, assignments } = sources;
@@ -542,7 +583,7 @@ pub(crate) fn band_sentence(
         "{} {verb} the {} {}.",
         sentence_case(&sources.join(" and ")),
         spec.label.to_lowercase(),
-        span_words(&crate::param::format(&spec, low), &crate::param::format(&spec, high)),
+        span_words(&crate::param::format(spec, low), &crate::param::format(spec, high)),
     ))
 }
 
@@ -1027,7 +1068,10 @@ impl crate::App {
                     used.map(|hz| [hz, hz])
                 });
             let sources = BandSources::of(graph, id, node, along);
-            line.extend(band_sentence(sources, node, along, used, rate));
+            let axis = BandAxis::Hz { sample_rate: rate };
+            if let Some(spec) = node.spec(along) {
+                line.extend(band_sentence(sources, &spec, node.params[along], used, axis));
+            }
         }
         Some(line.join(" "))
     }

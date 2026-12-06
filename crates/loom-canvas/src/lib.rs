@@ -64,7 +64,8 @@ pub use face::number_line::{End, LineLive, LineMark, LinePicture, MarkKind, Rule
 pub use face::phase_ring::{RingLive, RingPicture};
 pub use face::{
     AXIS_HIGH_HZ, AXIS_LOW_HZ, Archetype, AxisView, FaceCurve, FaceLayout, FacePicture, FaceValue, FaceView,
-    HandlePlace, HandleView, LEGEND_COLUMNS, LegendSlot, axis_hz, axis_position, number_line, octave_lines, phase_ring,
+    HandlePlace, HandleView, LEGEND_COLUMNS, LegendSlot, axis_hz, axis_position, log_position, number_line,
+    octave_lines, phase_ring,
 };
 pub use gpu::{Cable, CanvasFrame, CanvasRenderer, jack_parts, scene_shapes};
 pub use hover::{HOVER_DELAY, HoverTarget};

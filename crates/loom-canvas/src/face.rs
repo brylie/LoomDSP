@@ -473,10 +473,18 @@ pub fn axis(face: &FaceView, index: usize) -> Option<&AxisView> {
 /// its logarithm, clamped: a frequency outside the axis sits at its end
 /// (module-faces.md, The frequency axis).
 pub fn axis_position(hz: f32) -> f32 {
-    if hz.is_nan() || hz <= 0.0 {
+    log_position(hz, [AXIS_LOW_HZ, AXIS_HIGH_HZ])
+}
+
+/// Where `value` falls on a logarithmic axis from `ends[0]` to `ends[1]`,
+/// from 0 to 1, clamped: a value outside the axis sits at its end, and one
+/// that is not a positive number at the start (module-faces.md, The
+/// frequency axis; The taps face, The axis).
+pub fn log_position(value: f32, [low, high]: [f32; 2]) -> f32 {
+    if value.is_nan() || value <= 0.0 {
         return 0.0;
     }
-    ((hz / AXIS_LOW_HZ).ln() / (AXIS_HIGH_HZ / AXIS_LOW_HZ).ln()).clamp(0.0, 1.0)
+    ((value / low).ln() / (high / low).ln()).clamp(0.0, 1.0)
 }
 
 /// The frequency at `position` on the axis, the inverse of

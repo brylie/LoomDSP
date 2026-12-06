@@ -4,6 +4,9 @@
 use super::*;
 use loom_core::{Controller, EngineConfig};
 
+/// The frequency axis at 48 kHz.
+const HZ_48K: BandAxis = BandAxis::Hz { sample_rate: 48_000.0 };
+
 mod readouts;
 
 /// A controller with one module of `id`, and its module ID.
@@ -299,22 +302,54 @@ fn the_band_runs_from_the_knob_to_what_the_module_uses() {
         input: false,
         assignments: 0,
     };
-    assert_eq!(band(cable, 1_000.0, Some([1_000.0, 1_000.0]), 48_000.0), None);
-    assert_eq!(band(cable, 1_000.0, None, 48_000.0), None);
-    assert_eq!(band(cable, 1_000.0, Some([f32::NAN, f32::NAN]), 48_000.0), None);
+    assert_eq!(band(cable, 1_000.0, Some([1_000.0, 1_000.0]), HZ_48K), None);
+    assert_eq!(band(cable, 1_000.0, None, HZ_48K), None);
+    assert_eq!(band(cable, 1_000.0, Some([f32::NAN, f32::NAN]), HZ_48K), None);
     assert_eq!(
-        band(nothing, 1_000.0, Some([1_400.0, 1_400.0]), 48_000.0),
+        band(nothing, 1_000.0, Some([1_400.0, 1_400.0]), HZ_48K),
         None,
         "a glide is no band"
     );
     assert_eq!(
-        band(cable, 20_000.0, Some([44_100.0 * 0.45, 44_100.0 * 0.45]), 44_100.0),
+        band(
+            cable,
+            20_000.0,
+            Some([44_100.0 * 0.45, 44_100.0 * 0.45]),
+            BandAxis::Hz { sample_rate: 44_100.0 }
+        ),
         None,
         "Ladder at its ceiling"
     );
-    let [from, to] = band(cable, 1_000.0, Some([2_000.0, 2_000.0]), 48_000.0).expect("a band");
+    let [from, to] = band(cable, 1_000.0, Some([2_000.0, 2_000.0]), HZ_48K).expect("a band");
     assert!((from - axis_position(1_000.0)).abs() < 1e-6);
     assert!((to - axis_position(2_000.0)).abs() < 1e-6);
+}
+
+/// On a taps face's time axis the band runs from the time the module moves
+/// to, the anchor, to its `time_now`, on the log axis, with no ceiling; a
+/// time past an end sits at that end (module-faces.md, The taps face).
+#[test]
+fn a_time_band_runs_from_the_anchor_on_a_log_axis() {
+    let cable = BandSources {
+        input: true,
+        assignments: 0,
+    };
+    let axis = BandAxis::Seconds { ends: [0.0001, 2.0] };
+    let [from, to] = band(cable, 0.2, Some([0.34, 0.34]), axis).expect("a band");
+    assert!((from - loom_canvas::log_position(0.2, [0.0001, 2.0])).abs() < 1e-6);
+    assert!((to - loom_canvas::log_position(0.34, [0.0001, 2.0])).abs() < 1e-6);
+    let [_, to] = band(cable, 0.2, Some([0.000_04, 0.000_04]), axis).expect("a band");
+    assert_eq!(to, 0.0, "the 2-sample floor sits at the axis start");
+    assert_eq!(band(cable, 0.2, Some([0.2, 0.2]), axis), None);
+    let spec = loom_modules::ALL
+        .iter()
+        .find(|d| d.id == "loom.time.delay")
+        .map(|d| d.params[0])
+        .unwrap();
+    assert_eq!(
+        band_sentence(cable, &spec, 0.2, Some([0.34, 0.34]), axis).as_deref(),
+        Some("Time input moves the time 200 to 340 ms.")
+    );
 }
 
 /// Lists read as a sentence does.
@@ -1302,19 +1337,11 @@ fn the_reduced_band_covers_the_range_and_the_knob() {
         let [a, b] = band.expect("a band");
         assert!((a - at(from)).abs() < 1e-4 && (b - at(to)).abs() < 1e-4, "{a} to {b}");
     };
-    close(band(cable, 1_000.0, Some([600.0, 1_600.0]), 48_000.0), 600.0, 1_600.0);
-    close(
-        band(cable, 1_000.0, Some([1_200.0, 1_800.0]), 48_000.0),
-        1_000.0,
-        1_800.0,
-    );
-    close(band(cable, 1_000.0, Some([400.0, 700.0]), 48_000.0), 400.0, 1_000.0);
+    close(band(cable, 1_000.0, Some([600.0, 1_600.0]), HZ_48K), 600.0, 1_600.0);
+    close(band(cable, 1_000.0, Some([1_200.0, 1_800.0]), HZ_48K), 1_000.0, 1_800.0);
+    close(band(cable, 1_000.0, Some([400.0, 700.0]), HZ_48K), 400.0, 1_000.0);
     // A still offset: the one reading twice.
-    close(
-        band(cable, 1_000.0, Some([2_000.0, 2_000.0]), 48_000.0),
-        1_000.0,
-        2_000.0,
-    );
+    close(band(cable, 1_000.0, Some([2_000.0, 2_000.0]), HZ_48K), 1_000.0, 2_000.0);
 }
 
 /// Every built-in face with more than one response has a legend with a slot
