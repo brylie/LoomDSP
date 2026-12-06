@@ -46,7 +46,7 @@ A sawtooth wave at the pitch, with every harmonic and smoothed edges for clean h
 
 Use Saw for bright sounds with every harmonic, which a filter can then shape: basses, leads, and brass-like tones.
 
-Patch a pitch into it and it plays, at middle C with nothing connected. Tune and Octave shift the pitch. A cable into Phase replaces its own phase, and then the wave follows the cable: share one Phase between several oscillators to keep them in step, or bend the phase first for a new wave. Its sharp edges are smoothed, so high notes do not gain harsh extra tones. To brighten the tone with a modulator, patch it into Phase mod: it moves where the wave is read, and the pitch stays.
+Patch a pitch into it and it plays, at middle C with nothing connected. Tune and Octave shift the pitch. A cable into Phase replaces its own phase, and then the wave follows the cable: share one Phase between several oscillators to keep them in step, or bend the phase first for a new wave. Its sharp edges are smoothed, so high notes do not gain harsh extra tones. To brighten the tone with a modulator, patch it into Phase mod: it moves where the wave is read, and a modulator that swings both ways keeps the pitch.
 
 ## Example patch
 

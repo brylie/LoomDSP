@@ -46,7 +46,7 @@ A sine wave at the pitch. A Phase module on the Phase input drives it with a cab
 
 Use Sine for a pure tone with no harmonics: a deep sub bass, a test tone, or either side of frequency modulation.
 
-Patch a pitch into it and it plays, at middle C with nothing connected. Tune and Octave shift the pitch. A cable into Phase replaces its own phase, and then the wave follows the cable: share one Phase between several oscillators to keep them in step, or bend the phase first for a new wave. To brighten the tone with a modulator, patch it into Phase mod: it moves where the wave is read, and the pitch stays.
+Patch a pitch into it and it plays, at middle C with nothing connected. Tune and Octave shift the pitch. A cable into Phase replaces its own phase, and then the wave follows the cable: share one Phase between several oscillators to keep them in step, or bend the phase first for a new wave. To brighten the tone with a modulator, patch it into Phase mod: it moves where the wave is read, and a modulator that swings both ways keeps the pitch.
 
 ## Example patch
 

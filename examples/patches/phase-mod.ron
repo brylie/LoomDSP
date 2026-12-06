@@ -1,10 +1,11 @@
 // Phase modulation (PM): one wave moves where another wave is read, which
-// adds partials without changing the pitch. This is a ratio-locked FM pair.
+// adds partials. A modulator that swings both ways, like the sine here,
+// keeps the pitch. This is a ratio-locked FM pair.
 // One Phase runs at the note's pitch. It drives the carrier Sine's phase
 // directly, and the modulator Sine's phase through Phase Scale x2, so the
 // modulator runs at exactly twice the carrier. The modulator goes through
 // PM depth into the carrier's pm input, which moves where the carrier's
-// wave is read without changing its pitch.
+// wave is read.
 // Turn PM depth up for a brighter tone: 0.1 is mellow and reed-like,
 // 0.3 bright, 1 harsh. An Envelope into PM depth makes the tone brighten
 // on the attack and mellow as it fades. Why: docs/learn/phase-modulation.md
