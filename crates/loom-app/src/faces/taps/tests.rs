@@ -47,6 +47,7 @@ fn the_delay_lines_face_shows_its_time() {
     assert_eq!(picture.stems[0].level, 1.0);
     assert!(!picture.stems[0].faded);
     assert!(picture.stems[0].holds_handle, "the Time handle sits on it");
+    assert_eq!(picture.first_echo, 0, "no stem at 0");
     assert_eq!(value.handles.len(), 1);
     assert!((value.handles[0].x - at).abs() < 1e-6 && value.handles[0].y == 1.0);
     assert_eq!(value.readouts, [("Time".to_string(), "200 ms".to_string())]);
@@ -79,6 +80,7 @@ fn the_all_pass_face_shows_its_impulse_response() {
     let holding: Vec<bool> = picture.stems.iter().map(|stem| stem.holds_handle).collect();
     assert_eq!(holding.iter().filter(|h| **h).count(), 1);
     assert!(holding[1], "the first echo holds the Time handle");
+    assert_eq!(picture.first_echo, 1, "the first stem after the one at 0");
     assert!((value.handles[0].x - picture.stems[1].at).abs() < 1e-6);
     assert_eq!(value.handles[0].y, 0.75);
     assert_eq!(value.readouts, [("Time".to_string(), "10.0 ms".to_string())]);

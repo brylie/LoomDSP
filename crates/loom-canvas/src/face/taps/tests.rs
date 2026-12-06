@@ -238,8 +238,40 @@ fn all_pass() -> EchoPicture {
     EchoPicture {
         ends: ["0.1 ms".to_string(), "200 ms".to_string()],
         stems,
+        first_echo: 1,
         ..EchoPicture::default()
     }
+}
+
+/// At the Reduced step the All-Pass keeps its stem at 0, hollow at the
+/// axis start, which shows the sign, and its first echo, solid above the
+/// axis at 10 ms, which says its time; no later echo, and no handle
+/// (module-faces.md, The taps face, Drawing).
+#[test]
+fn a_reduced_all_pass_keeps_its_stem_at_0_and_its_first_echo() {
+    let layout = FaceLayout::new(delay_line_rect(), &view_of(true));
+    let axis = axis_y(&layout);
+    let picture = all_pass();
+    let place = HandlePlace {
+        x: picture.stems[1].at,
+        y: 0.75,
+        shown: true,
+    };
+    let (shapes, lines, over) = drawn(&layout, &picture, &[place], &[], false);
+    let audio = loom_ui::paint::packed(DARK.signal(SignalRole::Audio));
+    let hollow: Vec<_> = shapes.iter().filter(|s| s.border() == audio).collect();
+    assert_eq!(hollow.len(), 1, "the stem at 0");
+    let [left, top, width, _] = hollow[0].rect();
+    let start = layout.at(0.0, 0.0).x;
+    assert!((left + width * 0.5 - start).abs() < 0.01, "at the axis start");
+    assert!((top - axis).abs() < 0.01, "hanging from the axis");
+    let solid: Vec<_> = shapes.iter().filter(|s| s.fill() == audio).collect();
+    assert_eq!(solid.len(), 1, "the first echo, and no later one");
+    let [left, top, width, height] = solid[0].rect();
+    let at = layout.at(crate::face::log_position(0.01, [0.0001, 0.2]), 0.0).x;
+    assert!((left + width * 0.5 - at).abs() < 0.01, "at T, 10 ms");
+    assert!(top < axis && (top + height - axis).abs() < 0.01, "standing on the axis");
+    assert!(lines.is_empty() && over.is_empty(), "no falling line and no handle");
 }
 
 /// A signed face puts its axis at the plot's middle, its labels still

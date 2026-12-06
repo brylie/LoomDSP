@@ -46,6 +46,10 @@ pub struct EchoPicture {
     /// For each handle, in the face's order, the end of the axis its value
     /// is past, if it is: it sits at that end with an arrow pointing out.
     pub past: Vec<Option<End>>,
+    /// The index in `stems` of the first echo, the first stem after time
+    /// 0: 1 on the All-Pass when it draws its stem at 0, else 0. The
+    /// Reduced step keeps it, so a face still says its time.
+    pub first_echo: usize,
 }
 
 /// A decade tick: its place on the axis and the label it takes where there
@@ -180,7 +184,8 @@ pub fn drawn_stems(layout: &FaceLayout, stems: &[EchoStem]) -> Vec<bool> {
 /// one hollow and below the axis; each run of merged stems as a dashed
 /// falling line through their sizes, above the axis, and a cap at the last
 /// echo; and over all, the shown handles. At the Reduced step (`full`
-/// false) the axis and the first stem only (rule 7).
+/// false) the axis and the first echo, with the All-Pass's stem at 0
+/// before it, which shows the sign (rule 7).
 pub(crate) fn build(
     layout: &FaceLayout,
     picture: &EchoPicture,
@@ -238,7 +243,9 @@ pub(crate) fn build(
     let drawn = if full {
         drawn_stems(layout, &picture.stems)
     } else {
-        (0..picture.stems.len()).map(|i| i == 0).collect()
+        (0..picture.stems.len())
+            .map(|i| i == 0 || i == picture.first_echo)
+            .collect()
     };
     for (stem, _) in picture.stems.iter().zip(&drawn).filter(|(_, drawn)| **drawn) {
         let top = layout.at(stem.at, height(layout, stem.level));

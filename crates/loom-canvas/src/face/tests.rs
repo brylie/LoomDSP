@@ -851,6 +851,7 @@ fn no_part_of_a_taps_face_is_white() {
             stems,
             hollow: Some(1),
             past: vec![None, None, Some(End::High)],
+            first_echo: 0,
         };
         let place = |x: f32, y: f32| HandlePlace { x, y, shown: true };
         let value = FaceValue {

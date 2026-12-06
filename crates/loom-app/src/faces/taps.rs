@@ -54,6 +54,9 @@ pub(crate) fn value(
         stems: thinned(&picture, axis),
         beats: if beats { beat_places(tempo, axis) } else { Vec::new() },
         hollow: picture.hollow,
+        // A stem at time 0, the All-Pass's first output, is never thinned:
+        // it is the first kept.
+        first_echo: usize::from(picture.stems.first().is_some_and(|stem| stem.time <= 0.0)),
         past: picture
             .handles
             .iter()
