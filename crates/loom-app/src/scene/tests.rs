@@ -564,17 +564,13 @@ fn a_box_ring_stays_in_its_cell_and_off_the_tiles_edge() {
 }
 
 /// The controls whose longest values are cut in their caption's place while
-/// they have the focus: an octave's three decimals with its unit, and a
-/// Clock rate's dotted and triplet names, which Gate Shaper's two note knobs
-/// share. The value field and the inspector show them whole.
-const VALUES_CUT: [(&str, &str); 7] = [
+/// they have the focus: a Clock rate's dotted and triplet names, which Gate
+/// Shaper's two note knobs share. The value field and the inspector show
+/// them whole. An octave is a whole number, so its value fits.
+const VALUES_CUT: [(&str, &str); 3] = [
     ("loom.clock.clock", "rate"),
     ("loom.gate.shaper", "delay_note"),
     ("loom.gate.shaper", "length_note"),
-    ("loom.osc.pulse", "octave"),
-    ("loom.osc.saw", "octave"),
-    ("loom.osc.sine", "octave"),
-    ("loom.osc.triangle", "octave"),
 ];
 
 /// Every built-in module's parameter values at their defaults, and again at

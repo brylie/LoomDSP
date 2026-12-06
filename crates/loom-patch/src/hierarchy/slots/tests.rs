@@ -3,9 +3,18 @@ use crate::slot::tests::SLOT_FILE;
 use crate::{FlatIds, PartKey, Patch};
 use loom_core::{EngineConfig, EngineParts, MidiControl, create_engine, roles};
 
+/// The built-in modules and the test ones, so a slot can hold
+/// `test.modulator`, the second Modulator part beside the LFO.
+fn registry() -> std::sync::Arc<loom_core::Registry> {
+    let mut registry = loom_core::Registry::new();
+    loom_modules::register_all(&mut registry).unwrap();
+    loom_modules::test_modules::register(&mut registry).unwrap();
+    std::sync::Arc::new(registry)
+}
+
 /// Loads `patch` into a fresh engine and reads its hierarchy.
 fn load(patch: &Patch) -> (Controller, Hierarchy) {
-    let EngineParts { mut controller, .. } = create_engine(loom_modules::registry(), EngineConfig::default());
+    let EngineParts { mut controller, .. } = create_engine(registry(), EngineConfig::default());
     let mut ids = FlatIds::new();
     patch.load_with_ids(&mut controller, &mut ids).expect("the patch loads");
     let hierarchy =

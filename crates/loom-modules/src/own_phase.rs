@@ -50,13 +50,14 @@ pub(crate) const TUNE_PARAM: ParamSpec = ParamSpec {
 pub(crate) const OCTAVE_PARAM: ParamSpec = ParamSpec {
     name: "octave",
     label: "Octave",
-    description: "Shifts the pitch in octaves.",
+    description: "Shifts the pitch in whole octaves.",
     min: -10.0,
     max: 10.0,
     default: 0.0,
     unit: "oct",
     options: ParamOptions::DEFAULT,
-};
+}
+.integer();
 
 /// The `pitch` input of a module with an own phase. It must be input 0.
 pub(crate) const PITCH_PORT: PortSpec = PortSpec {
