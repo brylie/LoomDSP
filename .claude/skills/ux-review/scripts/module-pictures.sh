@@ -20,20 +20,19 @@ mkdir -p "$out"
 LOOM_SHEET_COMMIT="$(git describe --always --dirty --exclude='*')"
 export LOOM_SHEET_COMMIT
 
-# A `test.` module needs the test modules registered.
-extra=()
-if [[ "$module" == test.* || "$sibling" == test.* ]]; then
-    extra+=(--test-modules)
-fi
+# The test modules are always registered: a test module can have a shipped
+# ID (the Buffer Reader, buffer-reader.md rule 18), and the flag only adds
+# modules, so a shipped module draws the same.
+extra=(--test-modules)
 
 app() {
     cargo run --quiet --release -p loom-app -- "$@"
 }
 
-app --module "$module" ${extra[@]+"${extra[@]}"} --module-sheet "$out/$module.png"
-app --module "$module" ${extra[@]+"${extra[@]}"} --drive --frames 48000 \
+app --module "$module" "${extra[@]}" --module-sheet "$out/$module.png"
+app --module "$module" "${extra[@]}" --drive --frames 48000 \
     --screenshot-window "$out/$module-driven.png" --select 1
 if [[ -n "$sibling" ]]; then
-    app --module "$sibling" ${extra[@]+"${extra[@]}"} --module-sheet "$out/$sibling.png"
+    app --module "$sibling" "${extra[@]}" --module-sheet "$out/$sibling.png"
 fi
 echo "Wrote the pictures to $out"
