@@ -22,7 +22,7 @@ All primitives follow the signal model: timing is **phase**, events are **gates*
 |---|---|---|---|
 | **Note Cycle** | bar phase, play (gate) | pitch, gate, velocity, end (trigger) | Plays [stored notes](module-data.md#notes) in a loop that is *length* bars long. Play counts as high when not connected, so a cycle with nothing patched is a plain sequencer. Its editor is a piano roll: one module type, not two ([#681](https://github.com/brylie/LoomDSP/issues/681)). Mono first; the polyphonic version has a voice count and outputs a bundle ([polyphony](polyphony.md#a-note-cycle-with-overlapping-notes-m3)). |
 | **Audio Cycle** | bar phase, play (gate) | left, right, end (trigger) | Plays a stored audio loop that is *length* bars long. Fades over a few milliseconds when play changes, to avoid clicks. Recording follows OQ-15. |
-| **Clock Divide** | trigger, reset | trigger | Fires on the first trigger after a reset, then on every Nth. With Offset N - 1 it fires on the Nth instead: "loop twice, then move on." |
+| **Clock Divide** | trigger, reset | trigger | With Offset 0 it fires on the first trigger after the start or a reset, then on every Nth. With Offset N minus 1 it fires on the Nth instead: "loop twice, then move on." |
 | **Counter** | trigger, reset | phase, wrap (trigger) | Counts triggers from 0 to N-1. The first trigger after the start or a reset plays step 1 (count 0). The phase output is count ÷ N, so any phase-reading module can follow it. Wrap fires when the count returns to 0. |
 | **Step Select** | phase, enable (gate) | N gates | Exactly one output is high: the step that the phase points at (step = floor(phase × N)). All outputs are low while enable is low. Enable counts as high when not connected. |
 

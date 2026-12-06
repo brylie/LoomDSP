@@ -385,13 +385,13 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
     name: "Phase Scale",
     category: "Phase",
     family: loom_core::Family::TimeAndRhythm,
-    description: "Runs a phase at multiply / divide times its speed, locked to the input. Divide counts the input's wraps from the first cycle or the last reset, or with no cable, bars from bar 1.",
+    description: "Runs a phase at multiply / divide times its speed, locked to the input. With no cable it follows the bar.",
     inputs: &[
         PortSpec {
             name: "phase",
             label: "Phase",
             signal: SignalType::Phase,
-            description: "The phase to scale. With no cable, it follows the bar, and Divide counts bars from bar 1.",
+            description: "The phase to scale. With no cable it follows the bar, and Divide counts bars.",
             // An unpatched Phase Scale follows the bar, so it works as a
             // clock multiplier with no cables. A flat 0 would never wrap.
             default: PortDefault::BarPhase,

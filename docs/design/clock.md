@@ -22,7 +22,7 @@ The engine keeps one transport per patch.
 
 | Field | Range | Default | Notes |
 |---|---|---|---|
-| Tempo | 20 to 300 BPM | 120 | Quarter notes per minute, in every time signature. |
+| Tempo | 20 to 300 BPM | 120 | Quarter notes per minute, in every time signature. In 6/8 a beat is an eighth note, so Beat runs twice as fast as Tempo. |
 | Time signature | 1 to 32 over 1, 2, 4, 8, 16 | 4/4 | Sets the length of a bar and of a beat: the top number counts beats, and the bottom number says the beat's note value. |
 | Running | on, off | on | Saved in the patch. See rule 6. |
 | Position | quarter notes, double precision | 0 | Quarter notes since bar 1. |
@@ -98,8 +98,8 @@ Examples: the LFO's phase input defaults to bar phase, which it follows in Synce
 | **Transport** `loom.clock.transport` | run (gate), reset (trigger) | bar phase, beat phase, playing (gate), bar (trigger), beat (trigger), jump (trigger) | tempo, numerator, denominator, run, reset (transient) | Exactly one per patch, and cannot be deleted. Its panel controls the transport (see above). Jump fires when the position moves by anything other than normal playback (a reset, a host loop). |
 | **Clock** `loom.clock.clock` | none | phase, trigger, gate | rate, gate width | A phase at a musical rate: 4 bars, 2 bars, 1 bar, 1/2, 1/4, 1/8, 1/16, 1/32, each straight, dotted, or triplet. Trigger fires on each wrap. Gate is high for the first part of each cycle (gate width, 1 to 99 percent). |
 | **Button** `loom.ui.button` | none | gate | mode (toggle, momentary), on, hold (transient) | A large button. Toggle flips `on` on each press and the gate is `on`. Momentary holds `hold` high while the button is held and the gate is `hold`. |
-| **Clock Divide** `loom.logic.divide` | trigger, reset | trigger | N (1 to 64), offset (0 to N-1) | Counts rising edges. Fires on the first trigger after the start or a reset, then every N: triggers 1, N + 1, 2N + 1. Offset k makes each firing k triggers later. With offset N-1 it fires on the Nth trigger, once per whole group. |
-| **Phase Scale** `loom.phase.scale` | phase, reset | phase | multiply (1 to 16), divide (1 to 16) | Scales a phase by multiply ÷ divide, and stays locked to it. Divide counts the input's wraps, so a divide of 2 wraps once every two input cycles, counted from the module's first cycle or its last reset. With no cable it counts bars from bar 1. |
+| **Clock Divide** `loom.logic.divide` | trigger, reset | trigger | N (1 to 64), offset (0 to N minus 1) | Counts rising edges. With Offset 0 it fires on the first trigger after the start or a reset, then every N: triggers 1, N + 1, 2N + 1. Offset makes each firing later: with N 4 and Offset 3 it fires on the 4th, 8th, and 12th trigger. Offset N minus 1 fires on the Nth trigger, once per whole group. |
+| **Phase Scale** `loom.phase.scale` | phase, reset | phase | multiply (1 to 16), divide (1 to 16) | Scales a phase by multiply ÷ divide, and stays locked to it. Divide counts the input's wraps from the first cycle or the last reset, so a divide of 2 wraps once every two input cycles. With no cable it follows the bar and counts bars. |
 | **Phase Trigger** `loom.phase.trigger` | phase | trigger | bar phase | Fires a trigger each time the input phase wraps: forward from near 1 to near 0, or backward from near 0 to near 1. With no cable, fires on the transport's bar starts while it runs. |
 
 *Phase Scale and Phase Trigger default to the bar phase, like the LFO in sync mode.* Why: a constant 0 never wraps. The bar phase gives Phase Scale a running cycle and gives an unpatched Phase Trigger the transport's bar triggers. Connect Phase Scale to Phase Trigger to multiply the bar into triggers.
@@ -144,8 +144,8 @@ These details were settled while building the module.
 
 - **Parameter names** are `n` (default 2) and `offset` (default 0). Both are whole numbers.
 - **The first trigger fires.** Counting from 0 at the first trigger after the start or a reset, trigger `k` fires when `k >= offset` and `k - offset` is a multiple of N. *Why:* every module a clock moves one step at a time plays its first step on the first clock after a reset (Counter, Selector, Euclidean Rhythm, Scale and Tuning), so a divided clock lines up with the downbeat, as is usual for clock dividers.
-- **Offset above N-1.** The `offset` parameter ranges from 0 to 63, because a parameter's range is fixed in the descriptor. An offset of N or more counts as N-1. *Why:* offset N-1 fires on the Nth trigger, so it counts whole groups ("loop twice, then move on"); lowering N keeps that meaning.
-- **Reset and trigger on the same frame.** The reset comes first, so that trigger counts as the first one after the reset, and fires. *Why:* a loop's end trigger and a section reset often arrive together, and the new section must start counting at once.
+- **Offset above N minus 1.** The `offset` parameter ranges from 0 to 63, because a parameter's range is fixed in the descriptor. An offset of N or more counts as N minus 1. *Why:* Offset N minus 1 fires on the Nth trigger, so it counts whole groups ("loop twice, then move on"); lowering N keeps that meaning.
+- **Reset and trigger on the same frame.** The reset comes first, so that trigger is the first one after the reset; at Offset 0 it fires. *Why:* a loop's end trigger and a section reset often arrive together, and the new section must start counting at once.
 - **Changing N.** The module counts every trigger since the reset, not the count modulo N. So after changing N, it fires as if N had been set at the reset.
 - **No latency.** The output fires on the same frame as the input trigger.
 
@@ -385,7 +385,7 @@ The Transport module's parameters (tempo, time signature, run) are saved like an
 ### Acceptance criteria: modules and UI (Draft)
 
 - [x] Clock at 1/4 in 4/4 fires four triggers per bar, in line with the bar phase wrap, at block sizes 1, 32, and 1024.
-- [x] Clock Divide with N = 2, offset 0, fires on triggers 1, 3, 5. Offset 1 fires on 2, 4, 6. Offset N-1 fires on the Nth trigger. Reset starts the count again, and a trigger on the reset frame fires (`logic/tests.rs`, `first_step.rs`).
+- [x] Clock Divide with N = 2, offset 0, fires on triggers 1, 3, 5. Offset 1 fires on 2, 4, 6. Offset N minus 1 fires on the Nth trigger. Reset starts the count again, and a trigger on the reset frame is the first (`logic/tests.rs`, `first_step.rs`).
 - [ ] Phase Scale with divide 2 wraps once per two input wraps, aligned with the input's bar. Multiply 3, divide 2 wraps three times per two input wraps.
 - [x] Phase Trigger fires one sample on each wrap of its input phase, forward or backward, and on the first frame only when the phase is exactly 0. The output is the same for any block size.
 - [ ] Phase Scale ([#31](https://github.com/brylie/LoomDSP/issues/31)) with multiply 4 into Phase Trigger fires four triggers per input cycle. The first is on the input's wrap. The output is the same at block sizes 1, 32, and 1024.

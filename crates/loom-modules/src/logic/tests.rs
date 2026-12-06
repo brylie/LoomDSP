@@ -50,7 +50,7 @@ fn n_2_offset_1_fires_on_2_4_6() {
     assert_eq!(fired(2.0, 1.0, &input, &vec![0.0; input.len()]), [2, 4, 6]);
 }
 
-/// Offset N-1 fires on the Nth trigger, once per whole group: N 4 and
+/// Offset N minus 1 fires on the Nth trigger, once per whole group: N 4 and
 /// Offset 3 fire on the 4th, 8th, and 12th, as the help says.
 #[test]
 fn offset_n_minus_1_fires_on_the_nth_trigger() {

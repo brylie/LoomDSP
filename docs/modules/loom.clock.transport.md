@@ -33,10 +33,10 @@ The patch's tempo, time signature, and play state. Every patch has exactly one.
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Tempo** (`tempo`) | 20 to 300 BPM | 120 BPM | Quarter notes per minute, in any time signature. |
+| **Tempo** (`tempo`) | 20 to 300 BPM | 120 BPM | Quarter notes per minute, in any time signature. In 6/8 a beat is an eighth note, so Beat runs twice as fast as Tempo. |
 | **Beats** (`numerator`) | 1 to 32, whole numbers | 4 | The top number of the time signature: how many beats in a bar. |
 | **Note** (`denominator`) | 1, 2, 4, 8, or 16 | 4 | The bottom number of the time signature: the note value of one beat. |
-| **Run** (`run`) | Off or On | On | On runs the transport, off stops it and holds the position. |
+| **Run** (`run`) | Off or On | On | On runs the transport and Off stops it, holding the position. |
 | **Reset** (`reset`) | 0 to 1, whole numbers, not saved | 0 | Returns to bar 1 when pressed. Never saved. |
 
 ## Panel

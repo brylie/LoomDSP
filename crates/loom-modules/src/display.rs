@@ -334,7 +334,7 @@ pub static SCOPE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "level",
             label: "Level",
-            description: "The trigger level while Auto is off.",
+            description: "The trigger level while Auto is Off.",
             min: -10.0,
             max: 10.0,
             default: 0.0,
