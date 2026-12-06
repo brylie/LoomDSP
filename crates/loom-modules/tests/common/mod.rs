@@ -69,13 +69,36 @@ pub fn audio_slots(descriptor: &ModuleDescriptor) -> impl Iterator<Item = &'stat
         .map(|slot| slot.name)
 }
 
+/// The data `descriptor`'s module is given in a walk: the shared test audio
+/// in each audio slot (buffer-reader.md, rule 22), and none for a module
+/// with no audio slot.
+pub fn slot_data(descriptor: &ModuleDescriptor) -> Vec<loom_core::SlotData> {
+    if audio_slots(descriptor).next().is_none() {
+        return Vec::new();
+    }
+    descriptor
+        .data
+        .iter()
+        .map(|slot| {
+            if audio_slots(descriptor).any(|name| name == slot.name) {
+                test_audio(1)
+            } else {
+                loom_core::SlotData::Empty
+            }
+        })
+        .collect()
+}
+
 /// The shared test audio, one second of a tone with noise, with `channels`
-/// channels, as slot data (rule 22).
+/// channels (1 or 2), as slot data (rule 22). Every call gives the same
+/// buffer, as an engine keeps one: a reader takes a new buffer for new
+/// audio, which fades in and snaps its markers.
 pub fn test_audio(channels: usize) -> loom_core::SlotData {
-    loom_core::SlotData::Buffer(std::sync::Arc::new(loom_modules::test_modules::test_buffer(
-        SAMPLE_RATE,
-        channels,
-    )))
+    use std::sync::{Arc, OnceLock};
+    static AUDIO: [OnceLock<Arc<loom_core::Buffer>>; 2] = [OnceLock::new(), OnceLock::new()];
+    let audio =
+        AUDIO[channels - 1].get_or_init(|| Arc::new(loom_modules::test_modules::test_buffer(SAMPLE_RATE, channels)));
+    loom_core::SlotData::Buffer(Arc::clone(audio))
 }
 
 /// `harness` with the shared test audio in every audio slot of

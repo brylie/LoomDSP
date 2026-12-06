@@ -722,6 +722,9 @@ fn test_modules_are_listed_only_with_the_flag() {
     let app = self::app();
     assert!(app.modules.iter().any(|d| d.id == "loom.osc.sine"));
     assert!(!app.modules.iter().any(|d| d.id.starts_with("test.")));
+    // The Buffer Reader is a test module with a shipped ID (buffer-reader.md,
+    // rule 18).
+    assert!(!app.modules.iter().any(|d| d.id == loom_modules::sample::READER.id));
 }
 
 /// A drop on a toggle gives depth 1, and on radio buttons with three

@@ -30,7 +30,6 @@ const QUIET: &[(&str, &str, &str)] = &[
     ("loom.voice.split", "out6", "one voice comes in"),
     ("loom.voice.split", "out7", "one voice comes in"),
     ("loom.voice.split", "out8", "one voice comes in"),
-    ("test.data", "out", "its slot holds no audio"),
     (
         "test.data",
         "table",

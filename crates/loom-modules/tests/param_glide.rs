@@ -6,9 +6,9 @@
 
 use crate::common;
 
-use common::{SAMPLE_RATE, audio_slots, changed, test_audio};
+use common::{SAMPLE_RATE, changed, slot_data};
 use loom_core::testing::run_with_context;
-use loom_core::{Module, ModuleConfig, ModuleDescriptor, ParamMapping, ParamSpec, ProcessContext, SlotData};
+use loom_core::{Module, ModuleConfig, ModuleDescriptor, ParamMapping, ParamSpec, ProcessContext};
 use loom_modules::{ALL, test_modules};
 use loom_rt::Smoothed;
 
@@ -45,26 +45,6 @@ fn start(descriptor: &ModuleDescriptor) -> Box<dyn Module> {
     module
 }
 
-/// The data `descriptor`'s module is given: the shared test audio in each
-/// audio slot (buffer-reader.md, rule 22), and none for a module with no
-/// audio slot.
-fn data(descriptor: &ModuleDescriptor) -> Vec<SlotData> {
-    if audio_slots(descriptor).next().is_none() {
-        return Vec::new();
-    }
-    descriptor
-        .data
-        .iter()
-        .map(|slot| {
-            if audio_slots(descriptor).any(|name| name == slot.name) {
-                test_audio(1)
-            } else {
-                SlotData::Empty
-            }
-        })
-        .collect()
-}
-
 /// A value of `spec` away from its default that glides. The Buffer
 /// Reader's markers move by less than 10 ms of the test audio, 0.005 of one
 /// second, as a larger move is a jump, which reports no glide (rule 4).
@@ -84,7 +64,7 @@ fn glided(descriptor: &ModuleDescriptor, spec: &ParamSpec) -> f32 {
 /// Runs `module` for `frames` frames on silent, unconnected inputs, with the
 /// data [`data`] gives.
 fn advance(module: &mut dyn Module, descriptor: &ModuleDescriptor, frames: usize) {
-    let data = data(descriptor);
+    let data = slot_data(descriptor);
     let silence = vec![0.0; BLOCK];
     let unconnected = vec![false; descriptor.inputs.len()];
     let mut buffers = vec![vec![0.0; BLOCK]; descriptor.outputs.len()];

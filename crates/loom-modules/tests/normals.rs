@@ -13,8 +13,10 @@
 //! when nothing reaches them. They are listed in [`SWITCHED`], each with
 //! its reason, and skipped.
 
-use loom_core::testing::run;
-use loom_core::{ModuleConfig, ModuleDescriptor, PortDefault, TRANSPORT_MODULE};
+use loom_core::testing::{run, run_with_context};
+use loom_core::{ModuleConfig, ModuleDescriptor, PortDefault, ProcessContext, TRANSPORT_MODULE};
+
+use crate::common::{registry_with_reader, slot_data};
 
 const RATE: f32 = 48_000.0;
 const FRAMES: usize = 2_400;
@@ -101,7 +103,14 @@ fn render(descriptor: &ModuleDescriptor, normal_in: usize, value: f32, cabled: b
     let mut outputs: Vec<Vec<f32>> = descriptor.outputs.iter().map(|_| vec![0.0; FRAMES]).collect();
     {
         let mut slices: Vec<&mut [f32]> = outputs.iter_mut().map(Vec::as_mut_slice).collect();
-        run(module.as_mut(), RATE, &inputs, &connected, &mut slices, &[]);
+        // A module with an audio slot reads the shared test audio (rule 22).
+        let data = slot_data(descriptor);
+        if data.is_empty() {
+            run(module.as_mut(), RATE, &inputs, &connected, &mut slices, &[]);
+        } else {
+            let ctx = ProcessContext::new(RATE, FRAMES, &[]).with_data(&data);
+            run_with_context(module.as_mut(), &ctx, &inputs, &connected, &mut slices);
+        }
     }
     outputs
 }
@@ -113,7 +122,9 @@ fn render(descriptor: &ModuleDescriptor, normal_in: usize, value: f32, cabled: b
 fn every_unconnected_input_plays_its_declared_normal() {
     let mut checked = 0;
     let mut failed = Vec::new();
-    for descriptor in loom_modules::registry().iter() {
+    // The Buffer Reader is walked too, while it is a test module
+    // (buffer-reader.md, rule 22).
+    for descriptor in registry_with_reader().iter() {
         if descriptor.role.factory().is_none() {
             continue;
         }
