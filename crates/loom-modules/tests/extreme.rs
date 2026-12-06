@@ -649,4 +649,9 @@ fn a_non_finite_input_still_passes_through() {
         last(Harness::new(&mix::MIXER).frames(8).input("in1", infinity())),
         f32::INFINITY
     );
+    assert_eq!(
+        last(Harness::new(&level::SCALE).frames(8).input("in", infinity())),
+        f32::INFINITY,
+        "Scale at factor 1"
+    );
 }

@@ -32,7 +32,7 @@ None.
 
 ## When to use it
 
-Use Multiply to multiply two signals, for example for ring modulation: two audio signals multiplied give the sum and difference of their frequencies, or to shape one signal by another, such as an LFO by a macro. B reads 1 with no cable, so with one input connected, Multiply passes it unchanged.
+Use Multiply to multiply two signals, for example for ring modulation: two audio signals multiplied give the sum and difference of their frequencies, or to shape one signal by another, such as an LFO by a macro. With only A connected, Multiply passes A unchanged, because B reads 1 with no cable. With only B connected, it outputs 0, because A reads 0.
 
 Multiply has no knob. To scale a signal by a fixed amount, use Scale, or set the depth of a modulation assignment. To control loudness, use Amplifier.
 

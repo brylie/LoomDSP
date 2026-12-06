@@ -3,6 +3,7 @@
 // one-sample delay automatically and runs the loop one sample at a time.
 // Run `loom check` on this file to see where the delay goes.
 // Turn the Scale's factor up and the tone turns to noise. Why: docs/learn/feedback-fm.md
+// The knob stops at 0.1. Widen its range in the inspector, up to 10, to reach noise.
 Patch(
     version: 1,
     metadata: Metadata(

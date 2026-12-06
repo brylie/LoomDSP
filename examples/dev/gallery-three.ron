@@ -1,7 +1,8 @@
 // The gallery's small patch (docs/design/visual-system.md, Token export
 // and gallery): three tiles with cables and a modulation assignment, for
 // the selection, focus, cable, and inspector views. The Transport sits
-// out of the gallery's view. Not a patch to play.
+// out of the gallery's view. Not a patch to play. The LFO's negative half
+// reads as level 0 on the Amplifier, by design, so its gate is half-wave.
 Patch(
     version: 1,
     metadata: Metadata(

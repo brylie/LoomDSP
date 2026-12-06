@@ -47,7 +47,7 @@ Rise and Fall are the times to move up or down by 1.0. That is the same speed on
 
 ## Example patch
 
-Adds pitch glide between incoming MIDI notes.
+Adds pitch glide between incoming MIDI notes. At rise and fall 1.0, an octave glides in 100 ms.
 
 ```ron
 Patch(
@@ -55,7 +55,7 @@ Patch(
     metadata: Metadata(name: "Portamento"),
     modules: [
         PatchModule(id: 1, kind: "loom.midi.note@1"),
-        PatchModule(id: 2, kind: "loom.level.slew@1", params: {"rise": 0.1, "fall": 0.1}),
+        PatchModule(id: 2, kind: "loom.level.slew@1", params: {"rise": 1.0, "fall": 1.0}),
         PatchModule(id: 3, kind: "loom.osc.triangle@1"),
         PatchModule(id: 4, kind: "loom.io.audio-out@1"),
     ],

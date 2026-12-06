@@ -425,8 +425,10 @@ impl Module for Clamp {
 
 /// The control ranges of Scale's `factor` and `offset`
 /// (`docs/design/control-ranges.md`, Open points): -0.01 to 0.01, for a
-/// vibrato or drift depth such as 0.002, then the math list. From the
-/// smallest up, so the first that holds a value is the smallest.
+/// vibrato or drift depth such as 0.002, then [`crate::math::WIDE_RANGES`]
+/// (a test keeps them the same). From the smallest up, so a value saved
+/// with no range, outside the default, loads on the first listed range
+/// that holds it.
 pub const SCALE_RANGES: &[ParamRange] = &[
     ParamRange::new(-0.01, 0.01),
     ParamRange::new(-0.1, 0.1),
@@ -446,7 +448,7 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
     name: "Scale",
     category: "Level",
     family: loom_core::Family::LevelAndRouting,
-    description: "Multiplies a signal by a factor and adds an offset: a depth knob, or a way to flip a signal. To map one range onto another, use Remap.",
+    description: "Multiplies a signal by a factor and adds an offset: an attenuverter, which is a depth knob that can also flip a signal. To map one range onto another, use Remap.",
     inputs: &[PortSpec {
         name: "in",
         label: "In",

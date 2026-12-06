@@ -1,6 +1,7 @@
 // The built-in Effect chain (MT-STRUCT-04) on a plucked saw from MIDI Note:
 // its definition is the same as crates/loom-app/library/Effect chain.ron,
 // which a test checks (docs/design/sub-patches.md, Built-in abstractions).
+// AD mode: one pluck, whatever the gate does.
 Patch(
     version: 1,
     metadata: Metadata(

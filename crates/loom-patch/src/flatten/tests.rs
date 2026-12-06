@@ -134,6 +134,31 @@ fn exposed_values_assignments_and_mappings_reach_inside() {
     assert_eq!(flat.midi[0].target, (id(&ids, &[7, 5]), "cutoff".to_string()));
 }
 
+/// An exposed value outside the inner module's saved range drops that
+/// range rather than reporting it: [`VOICE`] with a Scale whose factor
+/// saves 0 to 1, exposed and given 4 by the instance, loads on the first
+/// listed range that holds 4, with no note (control-ranges.md, rule 7).
+#[test]
+fn an_exposed_value_outside_the_saved_range_loads_on_a_range_that_holds_it() {
+    let patch = VOICE
+        .replace(
+            r#"PatchModule(id: 6, kind: "loom.level.amp@1"),"#,
+            r#"PatchModule(id: 6, kind: "loom.level.amp@1"), PatchModule(id: 8, kind: "loom.level.scale@1", ranges: {"factor": (0.0, 1.0)}),"#,
+        )
+        .replace(
+            r#"Exposed(name: "gain", module: 6, param: "gain"),"#,
+            r#"Exposed(name: "gain", module: 6, param: "gain"), Exposed(name: "depth", module: 8, param: "factor"),"#,
+        )
+        .replace(r#""gain": 1.5}"#, r#""gain": 1.5, "depth": 4.0}"#);
+    let (flat, _) = flatten(&patch);
+    let scale = module(&flat, &[7, 8]);
+    let factor = scale.module.descriptor.param_index("factor").unwrap();
+    assert_eq!(scale.module.params[factor], 4.0);
+    let range = scale.module.ranges[factor].expect("factor offers ranges");
+    assert!(range.min <= 4.0 && 4.0 <= range.max, "{range:?}");
+    assert!(flat.warnings.is_empty(), "{:?}", flat.warnings);
+}
+
 /// The flat patch loads and plays: the graph holds only ordinary modules,
 /// and the controller knows the cables.
 #[test]

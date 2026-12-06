@@ -224,8 +224,9 @@ fn remaps_rulers_are_its_own_range_ends() {
 }
 
 /// Scale's two rulers follow the offset's chosen range, so an offset on its
-/// wide range stays on the face; they share that one scale, so only the
-/// lower ruler labels its ticks (module-faces.md, G26; ADR-0072).
+/// wide range stays on the face, and never the factor's; they share that
+/// one scale, so only the lower ruler labels its ticks (module-faces.md,
+/// G26; ADR-0072).
 #[test]
 fn scales_rulers_follow_the_offsets_chosen_range() {
     let mut c = controller();
@@ -249,6 +250,13 @@ fn scales_rulers_follow_the_offsets_chosen_range() {
     assert!(picture.rulers[1].ticks.iter().any(|tick| !tick.label.is_empty()));
     c.set_range(id, offset, ParamRange::new(-1.0, 1.0)).unwrap();
     assert_eq!(ranges(&c), [[-1.0, 1.0]; 2], "back on the default range");
+    let factor = c.graph().node(id).unwrap().descriptor.param_index("factor").unwrap();
+    c.set_range(id, factor, ParamRange::new(-10.0, 10.0)).unwrap();
+    assert_eq!(
+        ranges(&c),
+        [[-1.0, 1.0]; 2],
+        "the factor's range leaves the rulers alone"
+    );
 }
 
 /// A face says "minus" for a negative number and never "minus 0.00".
@@ -260,7 +268,8 @@ fn a_face_says_minus_and_never_minus_zero() {
 }
 
 /// Every setting of a number line is said with no reading, and once with
-/// one (module-faces.md, rule 2).
+/// one, and Add, which has none, says only its name with no reading
+/// (module-faces.md, rule 2).
 #[test]
 fn a_number_line_says_its_settings_with_and_without_a_reading() {
     let mut c = controller();
@@ -281,6 +290,18 @@ fn a_number_line_says_its_settings_with_and_without_a_reading() {
             assert!(line.contains("0.10"), "{kind}: {line}");
         }
     }
+    // Add has no setting, so with no reading it says only its name.
+    let id = add(&mut c, "loom.math.add", &[]);
+    let node = c.graph().node(id).unwrap();
+    let form = form_of(&c, id);
+    let none = LineInputs {
+        inputs: vec![None; 2],
+        output: None,
+        counts: None,
+    };
+    let mut parts = value(node.descriptor, node.descriptor.face().unwrap().1, &form, node, 0).parts;
+    parts.extend(live_words(node.descriptor, &form, node, &none));
+    assert_eq!(parts.join(" "), "Add number line.");
 }
 
 /// A phase is below 1, so a face never says 1.00.

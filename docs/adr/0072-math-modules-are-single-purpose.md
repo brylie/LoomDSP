@@ -41,5 +41,6 @@ Modular synthesizers keep arithmetic and scaling apart. A mixer or a ring modula
 
 - **Breaking.** Multiply's `gain` and Add's `offset` are gone, so a patch that sets either one no longer loads. Every patch, test, and help page in the repository moves in the same change: a Multiply with a gain becomes a Scale (or a Multiply then a Scale, when both inputs are cabled), or an Amplifier when it sets loudness; an Add with an offset becomes a Scale. The patch format stays at version 1, with no alias (AGENTS.md, Project stage).
 - Scale's factor is wider, so an existing Scale keeps its value and its default range of -1 to 1, and only its knob can now reach further.
+- **Breaking.** Scale's offset now starts on -1 to 1, where its knob, an assignment, and MIDI used to span -10 to 10. So the depth of an existing assignment, and the span of a MIDI mapping, on a Scale's offset shrink by ten, and modulation is limited to -1 to 1 until the player picks a wider range (control-ranges.md, rules 4 and 5). No patch in the repository has either.
 - A depth that a source sets live (an LFO times a macro) takes a Multiply and then a Scale: two tiles where one took a knob.
 - Add, Subtract, Multiply, and Divide stay small tiles. Add and Subtract show their number line only, and Multiply shows its ports only.

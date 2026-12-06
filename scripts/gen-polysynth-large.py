@@ -39,8 +39,9 @@ HEADER = """\
 //   Add that puts the shared vibrato on each voice's pitch.
 // - Rows 2 to 5: the four layers, saw, pulse, triangle, and sine. Each has
 //   its own detune (Voice Spread), phase, oscillator, a slow LFO on a Scale
-//   that sets its pitch, with a slew and a Scale for its depth, a filter with its own envelope, and an amplitude envelope
-//   and Amplifier.
+//   that sets its pitch, with a slew and a Scale for its depth, a filter
+//   with its own envelope and a Scale for that envelope's depth, and an
+//   amplitude envelope and Amplifier.
 // - Row 6: the voice's tail: a mixer of the four layers, the noise layer
 //   added in, a drive and clip stage, a final ladder filter, and an output
 //   Amplifier that follows velocity.

@@ -245,46 +245,117 @@ fn every_patch_reference_has_its_patch() {
     }
 }
 
-/// Every Scale in an example patch and in the app's library loads on the
-/// range its author meant: the saved one, offered and holding the value, or,
-/// with none saved, the default range, which holds the value. So no Scale
-/// that replaced a Multiply or an Add (ADR-0072) opens silently on a wider
-/// range (control-ranges.md, rule 7), and loading says nothing about one.
+/// A control range as (min, max).
+type Span = (f32, f32);
+
+/// One row of [`SCALE_RANGES`]: file, module path, factor range, offset range.
+type ScaleRow = (&'static str, &'static [u32], Span, Span);
+
+/// Scale's factor ranges, as (min, max), for the table below.
+const TENTH: Span = (-0.1, 0.1);
+/// -0.01 to 0.01, for a vibrato depth.
+const HUNDREDTH: Span = (-0.01, 0.01);
+/// -1 to 1, Scale's default range for both parameters.
+const ONE: Span = (-1.0, 1.0);
+/// -5 to 5, the first listed range that holds a factor of 3 or 4.
+const FIVE: Span = (-5.0, 5.0);
+
+/// The range each Scale in the shipped and dev patches should load on:
+/// (file, module path, factor range, offset range). The path is the
+/// module's id, after the ids of the sub-patch instances that hold it.
+/// Written by hand from the migration (ADR-0072), so a saved range that
+/// goes missing, or a value that opens on a wider range, fails.
+const SCALE_RANGES: &[ScaleRow] = &[
+    ("crates/loom-app/library/Synth voice.ron", &[5], ONE, ONE),
+    ("crates/loom-app/library/Synth voice.ron", &[12], ONE, ONE),
+    ("examples/dev/all-modules.ron", &[13], ONE, ONE),
+    ("examples/dev/check-loud-noise.ron", &[2], FIVE, ONE),
+    ("examples/dev/check-modulated.ron", &[6], ONE, ONE),
+    ("examples/dev/number-lines.ron", &[7], ONE, ONE),
+    ("examples/dev/number-lines.ron", &[10], FIVE, ONE),
+    ("examples/patches/fm-feedback-delay1.ron", &[5], TENTH, ONE),
+    ("examples/patches/fm-feedback.ron", &[5], TENTH, ONE),
+    ("examples/patches/nested-subtractive.ron", &[2, 5, 5], ONE, ONE),
+    ("examples/patches/plucked-string.ron", &[8], ONE, ONE),
+    ("examples/patches/polysynth-large.ron", &[7], ONE, ONE),
+    ("examples/patches/polysynth-large.ron", &[11], TENTH, ONE),
+    ("examples/patches/polysynth-large.ron", &[13], ONE, ONE),
+    ("examples/patches/polysynth-large.ron", &[21], ONE, ONE),
+    ("examples/patches/polysynth-large.ron", &[25], TENTH, ONE),
+    ("examples/patches/polysynth-large.ron", &[27], ONE, ONE),
+    ("examples/patches/polysynth-large.ron", &[35], ONE, ONE),
+    ("examples/patches/polysynth-large.ron", &[39], TENTH, ONE),
+    ("examples/patches/polysynth-large.ron", &[41], ONE, ONE),
+    ("examples/patches/polysynth-large.ron", &[49], ONE, ONE),
+    ("examples/patches/polysynth-large.ron", &[53], TENTH, ONE),
+    ("examples/patches/polysynth-large.ron", &[55], ONE, ONE),
+    ("examples/patches/polysynth-large.ron", &[87], HUNDREDTH, ONE),
+    ("examples/patches/polysynth-large.ron", &[89], HUNDREDTH, ONE),
+    ("examples/patches/polysynth-large.ron", &[91], ONE, ONE),
+    ("examples/patches/polysynth-large.ron", &[96], HUNDREDTH, ONE),
+    ("examples/patches/polysynth.ron", &[6], TENTH, ONE),
+    ("examples/patches/subtractive.ron", &[6], ONE, ONE),
+    ("examples/patches/synth-voice.ron", &[2, 5], ONE, ONE),
+    ("examples/patches/synth-voice.ron", &[2, 12], ONE, ONE),
+];
+
+/// Every Scale in the example patches, the dev patches, and the app's
+/// library loads on the range [`SCALE_RANGES`] gives it, read from the
+/// controller after loading, and loading says nothing about a range. Every
+/// Scale found must be in the table, so a new one gets a row. So no Scale
+/// that replaced a Multiply or an Add (ADR-0072) opens on another range
+/// than its author meant (control-ranges.md, rule 7).
 #[test]
 fn every_example_scale_loads_on_its_intended_range() {
-    let library = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../loom-app/library/Synth voice.ron");
-    let scale = &loom_modules::level::SCALE;
-    let mut checked = 0;
-    for path in example_patches().into_iter().chain([library]) {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let dev = std::fs::read_dir(root.join("examples/dev"))
+        .expect("examples/dev")
+        .map(|entry| entry.expect("a folder entry").path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "ron"));
+    let library = root.join("crates/loom-app/library/Synth voice.ron");
+    let mut files: Vec<PathBuf> = example_patches().into_iter().chain(dev).chain([library]).collect();
+    files.sort();
+    let factor = loom_modules::level::SCALE.param_index("factor").unwrap();
+    let offset = loom_modules::level::SCALE.param_index("offset").unwrap();
+    let mut found = Vec::new();
+    for path in files {
         let patch = common::load_patch(&path);
-        let modules = patch
-            .modules
-            .iter()
-            .chain(patch.subpatches.values().flat_map(|definition| &definition.modules));
-        for module in modules.filter(|m| m.kind.starts_with("loom.level.scale@")) {
-            for spec in scale.params {
-                let value = module.params.get(spec.name).copied().unwrap_or(spec.default);
-                let at = format!("{} module {} {}", path.display(), module.id, spec.name);
-                let range = match module.ranges.get(spec.name) {
-                    Some(&(min, max)) => {
-                        let saved = loom_core::ParamRange::new(min, max);
-                        assert!(spec.options.ranges.contains(&saved), "{at}: {saved} is offered");
-                        saved
-                    }
-                    None => spec.default_range().expect("Scale's parameters offer ranges"),
-                };
-                assert!(range.contains(value), "{at}: {value} is inside {range}");
-                checked += 1;
-            }
-        }
         let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
-        let notes = patch.load_into(&mut parts.controller).unwrap();
+        let mut ids = loom_patch::FlatIds::new();
+        let notes = patch
+            .load_with_ids(&mut parts.controller, &mut ids)
+            .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
         let ranges: Vec<String> = notes
             .iter()
             .map(ToString::to_string)
             .filter(|note| note.contains("range"))
             .collect();
         assert!(ranges.is_empty(), "{}: {ranges:?}", path.display());
+        let file = path
+            .strip_prefix(&root)
+            .unwrap_or(&path)
+            .to_string_lossy()
+            .replace('\\', "/");
+        for (id, node) in parts.controller.graph().nodes() {
+            if node.descriptor.id != loom_modules::level::SCALE.id {
+                continue;
+            }
+            let module_path = ids.path_of(id).expect("every module has a path");
+            let at = format!("{file} module {module_path}");
+            let row = SCALE_RANGES
+                .iter()
+                .find(|(f, p, ..)| *f == file && *p == module_path.0.as_slice())
+                .unwrap_or_else(|| panic!("{at} is a Scale with no row in SCALE_RANGES"));
+            let range = |(min, max)| Some(loom_core::ParamRange::new(min, max));
+            assert_eq!(node.range(factor), range(row.2), "{at}: factor");
+            assert_eq!(node.range(offset), range(row.3), "{at}: offset");
+            found.push((row.0, row.1));
+        }
     }
-    assert!(checked > 20, "the examples have Scales: {checked}");
+    let missing: Vec<_> = SCALE_RANGES
+        .iter()
+        .filter(|(f, p, ..)| !found.contains(&(*f, *p)))
+        .map(|(f, p, ..)| format!("{f} {p:?}"))
+        .collect();
+    assert!(missing.is_empty(), "rows with no Scale: {missing:?}");
 }

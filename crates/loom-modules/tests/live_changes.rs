@@ -103,20 +103,24 @@ fn every_transport_change_lands_on_its_frame_with_busy_inputs() {
 }
 
 /// A smoothed parameter glides from the frame of the change, not before, and the
-/// glide is bit-identical at every block size. Scale's factor is smoothed by the
-/// module, so its output shows the glide.
+/// glide is bit-identical at every block size. Scale smooths both its factor
+/// and its offset, so its output shows each glide: with an input of 1, a
+/// factor of 2 or an offset of 1 moves the output from 1 to 2.
 #[test]
 fn a_smoothed_parameter_glides_from_its_frame() {
-    let render = Harness::new(&level::SCALE)
-        .frames(FRAMES)
-        .input("in", Signal::constant(1.0))
-        .param_at(change_at(), "factor", 2.0)
-        .check_block_sizes();
-    let out = render.output("out");
-    assert_eq!(out[CHANGE - 1], 1.0, "no change before the frame");
-    let early = out[CHANGE + 8];
-    assert!(early > 1.0 && early < 2.0, "it glides, not jumps: {early}");
-    assert_eq!(out[FRAMES - 1], 2.0, "it arrives");
+    for param in ["factor", "offset"] {
+        let target = if param == "factor" { 2.0 } else { 1.0 };
+        let render = Harness::new(&level::SCALE)
+            .frames(FRAMES)
+            .input("in", Signal::constant(1.0))
+            .param_at(change_at(), param, target)
+            .check_block_sizes();
+        let out = render.output("out");
+        assert_eq!(out[CHANGE - 1], 1.0, "{param}: no change before the frame");
+        let early = out[CHANGE + 8];
+        assert!(early > 1.0 && early < 2.0, "{param}: it glides, not jumps: {early}");
+        assert_eq!(out[FRAMES - 1], 2.0, "{param}: it arrives");
+    }
 }
 
 /// Clock follows a tempo change and a stop at every block size.

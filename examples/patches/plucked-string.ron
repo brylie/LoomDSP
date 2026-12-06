@@ -3,6 +3,7 @@
 // damping filter, a loop gain, and an explicit 1-sample unit delay.
 // Plays A3 (220 Hz) on every key because the delay time is fixed and does not
 // follow note pitch.
+// AD mode: one pluck, whatever the gate does.
 Patch(
     version: 1,
     metadata: Metadata(

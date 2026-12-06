@@ -67,3 +67,34 @@ fn above_level_1_both_responses_are_linear() {
         assert!((amp(response, Some(1.25)) - 1.0).abs() < 1e-6, "{response}");
     }
 }
+
+/// In exponential mode the curve meets the line at level 1 with no step:
+/// just above 1 the gain is the level, and a sweep across 1 never falls and
+/// never jumps more than the curve's own slope allows (audit A-04).
+#[test]
+fn the_exponential_curve_meets_the_line_at_1_with_no_step() {
+    assert!((amp(1.0, Some(1.05)) - 0.8 * 1.05).abs() < 1e-6);
+    // The curve's slope at 1 is 60 dB per unit level: ln(10) * 60 / 20
+    // times the gain, its steepest point below 2.
+    let step = 0.005_f32;
+    let slope = 0.8 * std::f32::consts::LN_10 * EXP_RANGE_DB / 20.0;
+    let mut last = amp(1.0, Some(0.95));
+    for i in 1..=50 {
+        let level = 0.95 + step * i as f32;
+        let now = amp(1.0, Some(level));
+        assert!(now >= last, "falls at level {level}: {last} to {now}");
+        assert!(
+            now - last <= slope * step * 1.01,
+            "jumps at level {level}: {last} to {now}"
+        );
+        last = now;
+    }
+}
+
+/// Scale's ranges are the wide list with -0.01 to 0.01 in front, so the
+/// two lists cannot drift apart.
+#[test]
+fn scales_ranges_are_the_wide_list_with_a_finer_one_first() {
+    assert_eq!(SCALE_RANGES[0], ParamRange::new(-0.01, 0.01));
+    assert_eq!(&SCALE_RANGES[1..], crate::math::WIDE_RANGES);
+}

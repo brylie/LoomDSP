@@ -30,10 +30,13 @@ pub(crate) const fn line_face(handles: &'static [Handle], form: LineForm) -> Fac
 }
 use loom_rt::Smoothed;
 
-/// The control ranges of Constant's `value` (`docs/design/control-ranges.md`). From the
-/// smallest up, so the first that holds a value is the smallest. A player
-/// picks one per module in the inspector. It limits the knob, not the
-/// signal on a cable.
+/// The control ranges of a value that can reach 10: Constant's `value`,
+/// Clamp's `low` and `high`, Remap's four ends, and Random's two ends
+/// (`docs/design/control-ranges.md`). Scale's list is this one with
+/// -0.01 to 0.01 in front ([`crate::level::SCALE_RANGES`]). From the
+/// smallest up, so a value saved with no range, outside the default, loads
+/// on the first listed range that holds it. A player picks one per module
+/// in the inspector. It limits the knob, not the signal on a cable.
 pub const WIDE_RANGES: &[ParamRange] = &[
     ParamRange::new(-0.1, 0.1),
     ParamRange::new(-1.0, 1.0),
@@ -44,8 +47,8 @@ pub const WIDE_RANGES: &[ParamRange] = &[
     ParamRange::new(0.0, 10.0),
 ];
 
-/// The range a new Constant or Scale starts with: safe, and fits pitch and
-/// audio (control-ranges.md, Open points).
+/// The range a new Constant, Scale, Clamp, Remap, or Random starts with:
+/// safe, and fits pitch and audio (control-ranges.md, Open points).
 pub const DEFAULT_RANGE: ParamRange = ParamRange::new(-1.0, 1.0);
 
 /// `loom.math.add`: `a + b`, with no parameter (ADR-0072).
@@ -319,14 +322,14 @@ pub static DIV: ModuleDescriptor = ModuleDescriptor {
         DisplaySpec {
             name: "guards",
             label: "Guards",
-            description: "How many times B came within 1e-9 of zero, so the output was 0.",
+            description: "How many times B came within 1e-9 of zero, so the output was 0 (left side on a stereo cable).",
             kind: DisplayKind::Level,
             range: COUNT_RANGE,
         },
         DisplaySpec {
             name: "clips",
             label: "Clips",
-            description: "How many times a result was too large and was held at the largest value.",
+            description: "How many times a result was too large and was held at the largest value (left side on a stereo cable).",
             kind: DisplayKind::Level,
             range: COUNT_RANGE,
         },

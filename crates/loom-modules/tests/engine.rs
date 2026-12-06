@@ -246,7 +246,7 @@ fn edits_during_playback_do_not_change_the_sound() {
                 let noise = c.add_module("loom.osc.noise").unwrap();
                 let gain = c.add_module("loom.level.scale").unwrap();
                 c.connect_named(noise, "out", gain, "in").unwrap();
-                // Feed it into the loop's adder with zero gain: the topology
+                // A Scale at factor 0 that feeds nothing: the graph
                 // changes, the sound must not.
                 c.set_param_named(gain, "factor", 0.0).unwrap();
                 extra.push((noise, gain));
