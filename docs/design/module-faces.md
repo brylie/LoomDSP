@@ -104,8 +104,9 @@ Which built modules use each of the faces M2.5 builds:
 | Response curve | SVF, Ladder, One-Pole, EQ, Crossover, Spectrum |
 | Number line | Add, Subtract, Divide, Scale, Remap, Clamp, Constant, Level Constant, Pitch Constant, Convert, Macro, Phase Wrap and Fold |
 | Phase ring | Phase, Phase Mirror, Phase Reset, Phase Reverse, Phase Scale, Phase Shift, Phase Trigger, Clock, Clock to Phase, Transport, Euclidean Rhythm |
+| Taps | Delay Line |
 
-That is 26 of the built modules. All-Pass sets a time and a gain, and its magnitude is flat at every frequency, so a magnitude curve would show nothing: it takes the taps face, which draws a time. The taps face is one of the nine that [#951](https://github.com/brylie/LoomDSP/issues/951) builds, so All-Pass has no face in M2.5.
+That is 27 of the built modules. All-Pass sets a time and a gain, and its magnitude is flat at every frequency, so a magnitude curve would show nothing: it takes the taps face, which draws a time. The taps face is one of the nine that [#951](https://github.com/brylie/LoomDSP/issues/951) builds, so All-Pass has no face in M2.5.
 
 ### A face as a focus stop
 
@@ -553,7 +554,7 @@ A taps face shows when a sound comes back, and how loud. Delays and reverbs work
 - **End labels,** at `SMALL`: "1 ms" and "8 s" on the Delay, "0.1 ms" and "2 s" on the Delay Line, "0.1 ms" and "200 ms" on the All-Pass. They are fixed strings, not a knob's text, so they never take the time format's decimals.
 - **Decade ticks** at 1, 10, and 100 ms and at 1 s, where they fall inside the axis, unlabelled, in the face dim token. A decade tick takes a `SMALL` label only where that label is at least 28 px from the end labels and from every other label.
 - **Beat ticks,** on the Delay only: one at each note length that is a power of two of the beat, from 1/16 to a whole note, and one at 1 bar, at the tempo and the quarter notes in a bar. A tick is drawn only where it is at least 4 px from the tick before it, so at 120 BPM the long notes near 8 s do not crowd. The Delay Line and the All-Pass have no tempo, so no beat ticks.
-- **Marks outside the axis sit at its end** (navigator, 2026-12-06). A stem, a band's end, or a handle whose time lies before the start or past the end is drawn at that end. A handle there gets the number line's end arrow, pointing out, and its slider and hover text keep its real value ([The number line](#the-number-line)). Stems at one end merge as any close stems do (below). So the All-Pass's stem at time 0 sits at the axis start; the Delay's inner taps at 1 ms with 4 taps (0.25 ms) sit at the start; the Feedback handle past 8 s (1 tap above 4 s) sits at the end with an arrow; and a cable that takes the Delay Line to its 2-sample floor (about 0.042 ms at 48 kHz) ends its band at the start, while the words say the real time.
+- **Marks outside the axis sit at its end** (navigator, 2026-12-06). A stem, a band's end, or a handle whose time lies before the start or past the end is drawn at that end. A handle there gets the number line's end arrow, pointing out, and its slider and hover text keep its real value ([The number line](#the-number-line)). Stems at one end merge as any close stems do (below). So the All-Pass's stem at time 0 sits at the axis start; the Delay's inner taps at 1 ms with 4 taps (0.25 ms) sit at the start; the Feedback handle past 8 s (1 tap above 4 s) sits at the end with an arrow; and a cable that takes the Delay Line to its 1-sample floor (about 0.021 ms at 48 kHz) ends its band at the start, while the words say the real time.
 
 **The stems**
 

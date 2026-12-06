@@ -253,6 +253,27 @@ impl CanvasModel<'_> {
                     }
                     continue;
                 }
+                // A taps face's end and decade labels under its axis, then
+                // its readouts, as a response curve's (module-faces.md, The
+                // taps face).
+                crate::face::FacePicture::Taps(picture) => {
+                    for (text, anchor, side) in crate::face::taps::labels(&layout, picture) {
+                        let align = match side {
+                            crate::face::taps::Side::Start => Align::Left,
+                            crate::face::taps::Side::Centre => Align::Center,
+                            crate::face::taps::Side::End => Align::Right,
+                        };
+                        painter.text(&one_line(
+                            text,
+                            label_px,
+                            inner.width * zoom,
+                            align,
+                            to_screen(anchor),
+                            self.style.surfaces.text_dim,
+                            clip,
+                        ));
+                    }
+                }
                 crate::face::FacePicture::Response => {}
             }
             // The legend's names, each after its line sample, in its output's

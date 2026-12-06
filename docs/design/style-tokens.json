@@ -5817,6 +5817,30 @@
         }
       }
     },
+    "taps": {
+      "$description": "A taps face's stems and labels (module-faces.md, The taps face).",
+      "stem_width": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "A stem's width.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "label_room": {
+        "$type": "dimension",
+        "$value": { "value": 28, "unit": "px" },
+        "$description": "The least room between a decade tick's label and every other label on the axis: layout.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      }
+    },
     "min": {
       "$description": "Each face kind's smallest size at 100% zoom, under which it shows its spoken line as text (module-faces.md, A face on a tile).",
       "response_curve": {
@@ -5888,6 +5912,56 @@
           "org.loomdsp": {
             "kind": "size",
             "floor": { "name": "face size", "at_least": 72 }
+          }
+        }
+      },
+      "taps": {
+        "$description": "A taps face: width and height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 120, "unit": "px" },
+          "$description": "A taps face: width and height.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size",
+              "floor": { "name": "face size", "at_least": 120 }
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 56, "unit": "px" },
+          "$description": "A taps face: width and height.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size",
+              "floor": { "name": "face size", "at_least": 56 }
+            }
+          }
+        }
+      },
+      "taps_readouts": {
+        "$description": "A taps face with its row of readouts: width and height. Under it the face leaves the row out, and its words keep the values.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 120, "unit": "px" },
+          "$description": "A taps face with its row of readouts: width and height. Under it the face leaves the row out, and its words keep the values.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size",
+              "floor": { "name": "face size", "at_least": 120 }
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 64, "unit": "px" },
+          "$description": "A taps face with its row of readouts: width and height. Under it the face leaves the row out, and its words keep the values.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size",
+              "floor": { "name": "face size", "at_least": 64 }
+            }
           }
         }
       }

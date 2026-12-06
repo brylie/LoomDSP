@@ -27,8 +27,8 @@ Two time-domain building blocks (`MT-DELAY-02` and `MT-DELAY-03`) for echoes, ch
 - **Name:** `Delay Line`
 - **Category:** `Time`
 - **Description:** `"Interpolated delay line. The time input adds seconds to the time knob."`
-- **Panel:** `3 × 3` grid units, with one knob for `time` at `(0, 0)`.
-- **Face** (Agreed with #951): the taps face, on a fixed logarithmic axis from 0.1 ms to 2 s: one stem at the time, with the Time handle at height 1, clamped one handle radius below the plot's top, and a "Time 200 ms" readout, and a band to the time it uses while a cable or an assignment moves the time ([module faces, The taps face](module-faces.md#the-taps-face)). The panel grows from 3 × 3 to 9 × 8 units: the face 9 × 5 at (0, 0), the Time knob at (3, 5).
+- **Panel:** `9 × 8` grid units: the taps face, `9 × 5`, at `(0, 0)`, and the knob for `time` at `(3, 5)`, centred under it.
+- **Face** (Implemented with #951): the taps face, on a fixed logarithmic axis from 0.1 ms to 2 s: one stem at the time, with the Time handle at height 1, clamped one handle radius below the plot's top, and a "Time 200 ms" readout, and a band to the time it uses while a cable or an assignment moves the time ([module faces, The taps face](module-faces.md#the-taps-face)).
 - **Display value:** `time_now`, labelled `Time now`: the time in seconds it reads at on the last frame of each block, after the Time input and after the clamp to its shortest time, 1 sample, and its longest, the buffer's length. Its range is 0 to 2 s, and a readout says it in the one format for seconds. The face's stem and band read it. Like every display value, it keeps the module scheduled ([module faces, open point 13](module-faces.md#open-points)).
 
 | Port | Direction | Label | Signal type | Polarity | Channels | Default | Description |

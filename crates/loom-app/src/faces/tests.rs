@@ -7,10 +7,16 @@ use loom_core::{Controller, EngineConfig};
 /// The frequency axis at 48 kHz.
 const HZ_48K: BandAxis = BandAxis::Hz { sample_rate: 48_000.0 };
 
+/// The tempo a face is built at in these tests: the transport's default.
+pub(super) const TEMPO: loom_core::Tempo = loom_core::Tempo {
+    bpm: 120.0,
+    quarters_per_bar: 4.0,
+};
+
 mod readouts;
 
 /// A controller with one module of `id`, and its module ID.
-fn one(id: &str) -> (Controller, ModuleId) {
+pub(super) fn one(id: &str) -> (Controller, ModuleId) {
     let parts = loom_core::create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(48_000.0));
     let mut controller = parts.controller;
     let module = controller.add_module(id).unwrap();
@@ -60,10 +66,10 @@ fn svf_draws_its_patched_responses_and_says_them() {
     let node = controller.graph().node(svf).unwrap();
     let d = node.descriptor;
     let face = face_of(node);
-    let none = value(d, face, node, 48_000.0, &|_| false);
+    let none = value(d, face, node, 48_000.0, TEMPO, &|_| false);
     assert_eq!(none.curves.len(), 1);
     assert_eq!(none.curves[0].name, "Lowpass");
-    let two = value(d, face, node, 48_000.0, &|output| {
+    let two = value(d, face, node, 48_000.0, TEMPO, &|output| {
         matches!(output, "lowpass" | "bandpass")
     });
     let names: Vec<&str> = two.curves.iter().map(|c| c.name.as_str()).collect();
@@ -84,7 +90,7 @@ fn a_handle_sits_at_its_frequency_on_the_axis() {
     let (mut controller, svf) = one("loom.filter.svf");
     controller.set_param_named(svf, "resonance", 0.25).unwrap();
     let node = controller.graph().node(svf).unwrap();
-    let place = value(node.descriptor, face_of(node), node, 48_000.0, &|_| false).handles[0];
+    let place = value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false).handles[0];
     assert!((place.x - axis_position(1_000.0)).abs() < 1e-6, "{place:?}");
     assert!(
         (place.y - 0.25).abs() < 1e-6,
@@ -93,7 +99,7 @@ fn a_handle_sits_at_its_frequency_on_the_axis() {
     let (mut controller, one_pole) = one("loom.filter.onepole");
     controller.set_param_named(one_pole, "cutoff", 1.0).unwrap();
     let node = controller.graph().node(one_pole).unwrap();
-    let value = value(node.descriptor, face_of(node), node, 48_000.0, &|_| false);
+    let value = value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false);
     assert_eq!(value.handles[0].x, 0.0, "1 Hz sits at the axis's left end");
     let on_curve = value.curves[0].points[0][1];
     assert!((value.handles[0].y - on_curve).abs() < 1e-3, "on the curve");
@@ -108,7 +114,7 @@ fn a_response_past_the_axis_keeps_its_height() {
         let (mut controller, filter) = one(id);
         controller.set_param_named(filter, "resonance", 1.0).unwrap();
         let node = controller.graph().node(filter).unwrap();
-        let value = value(node.descriptor, face_of(node), node, 48_000.0, &|_| false);
+        let value = value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false);
         let points = &value.curves[0].points;
         if id == "loom.filter.svf" {
             assert!(points.iter().any(|p| p[1] > 1.0), "its peak is over the top");
@@ -128,7 +134,7 @@ fn a_response_past_the_axis_keeps_its_height() {
     let (mut controller, svf) = one("loom.filter.svf");
     controller.set_param_named(svf, "cutoff", 20_000.0).unwrap();
     let node = controller.graph().node(svf).unwrap();
-    let all = value(node.descriptor, face_of(node), node, 48_000.0, &|_| true);
+    let all = value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| true);
     for curve in &all.curves {
         assert!(curve.points.iter().flatten().all(|y| y.is_finite()), "{}", curve.name);
     }
@@ -163,7 +169,7 @@ fn eq(params: &[(&str, f32)]) -> FaceValue {
         controller.set_param_named(eq, param, to).unwrap();
     }
     let node = controller.graph().node(eq).unwrap();
-    value(node.descriptor, face_of(node), node, 48_000.0, &|_| false)
+    value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false)
 }
 
 /// Half a curve's stroke as a height on EQ's face, or less: the graph is
@@ -257,7 +263,7 @@ fn a_hidden_handle_adds_no_point() {
     let (mut controller, crossover) = one("loom.filter.crossover");
     let count = |controller: &Controller| {
         let node = controller.graph().node(crossover).unwrap();
-        let value = value(node.descriptor, face_of(node), node, 48_000.0, &|_| false);
+        let value = value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false);
         value.curves[0].points.len()
     };
     // Off the even points, which have no second point at their places.
@@ -276,12 +282,12 @@ fn a_hidden_handle_adds_no_point() {
 fn crossover_draws_the_bands_of_its_mode() {
     let (mut controller, crossover) = one("loom.filter.crossover");
     let node = controller.graph().node(crossover).unwrap();
-    let three = value(node.descriptor, face_of(node), node, 48_000.0, &|_| false);
+    let three = value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false);
     assert_eq!(three.curves.len(), 3);
     assert!(three.handles.iter().all(|h| h.shown));
     controller.set_param_named(crossover, "bands", 0.0).unwrap();
     let node = controller.graph().node(crossover).unwrap();
-    let two = value(node.descriptor, face_of(node), node, 48_000.0, &|_| false);
+    let two = value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false);
     let names: Vec<&str> = two.curves.iter().map(|c| c.name.as_str()).collect();
     assert_eq!(names, ["Low", "High"]);
     assert!(two.handles[0].shown && !two.handles[1].shown);
@@ -478,13 +484,14 @@ fn s_reads_a_face_once_per_press_into_the_status_line() {
 }
 
 /// Every built-in face's area at 100% zoom is at least its kind's minimum
-/// size, a number line's under its row of notes (module-faces.md, The
-/// registry checks it: the size check lives here, beside the style
-/// definition).
+/// size, a number line's under its row of notes, and a taps face on its
+/// own panel at least the size that shows its readouts (module-faces.md,
+/// The registry checks it: the size check lives here, beside the style
+/// definition; The taps face, open point 14).
 #[test]
 fn every_built_in_face_is_at_least_its_minimum_size() {
     let grid = loom_style::DARK.canvas.tile.grid;
-    let mut faces = [0; 3];
+    let mut faces = [0; 4];
     for d in loom_modules::registry().iter() {
         let Some((index, face)) = d.face() else { continue };
         let widget = &d.panel.widgets[index];
@@ -510,6 +517,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
                 };
                 ([across, across], 2)
             }
+            loom_core::FaceKind::Taps => (loom_style::DARK.faces.min.taps_readouts, 3),
             other => panic!("{}: no minimum for {other:?}", d.id),
         };
         let notes = if kind == 1 { notes } else { 0.0 };
@@ -525,6 +533,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         faces[1], 12,
         "the number lines of module-faces.md's table, Phase Wrap and Fold with them"
     );
+    assert_eq!(faces[3], 1, "the Delay Line");
 }
 
 /// Every lookup of the control for a handle's parameter lands on its knob
@@ -759,7 +768,7 @@ fn a_faces_picture_is_cached_on_what_it_draws_from() {
     let node = controller.graph().node(svf).unwrap();
     assert_ne!(value_key(d, node, 48_000.0, &none), key, "a parameter");
     assert_eq!(
-        value(d, face_of(node), node, 48_000.0, &none).key,
+        value(d, face_of(node), node, 48_000.0, TEMPO, &none).key,
         value_key(d, node, 48_000.0, &none)
     );
 }

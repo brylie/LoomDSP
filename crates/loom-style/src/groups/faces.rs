@@ -47,6 +47,8 @@ crate::group! {
         /// A phase ring's rings, hands, step marks, fire mark, and lamp
         /// (G18 to G21).
         ring: (FaceRing),
+        /// A taps face's stems and labels (module-faces.md, The taps face).
+        taps: (FaceTaps),
         /// Each face kind's smallest size at 100% zoom, under which it shows
         /// its spoken line as text (module-faces.md, A face on a tile).
         min: (FaceMinimums),
@@ -218,6 +220,19 @@ crate::group! {
 }
 
 crate::group! {
+    /// A taps face's parts (module-faces.md, The taps face). Its axis and
+    /// ticks are the number line's; its stems are marks in the audio role,
+    /// later repeats in `text_dim`, each at 3:1 on the well.
+    pub struct FaceTaps {
+        /// A stem's width.
+        stem_width: Stroke,
+        /// The least room between a decade tick's label and every other
+        /// label on the axis: layout.
+        label_room: Size,
+    }
+}
+
+crate::group! {
     /// The smallest size of each face kind, at 100% zoom.
     pub struct FaceMinimums {
         /// A response curve: width and height.
@@ -228,5 +243,10 @@ crate::group! {
         phase_ring_one: Size,
         /// A phase ring with two rings: across.
         phase_ring_two: Size,
+        /// A taps face: width and height.
+        taps: [Size; 2],
+        /// A taps face with its row of readouts: width and height. Under
+        /// it the face leaves the row out, and its words keep the values.
+        taps_readouts: [Size; 2],
     }
 }

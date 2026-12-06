@@ -14,6 +14,8 @@ use loom_core::{FillsRole, roles};
 use loom_dsp::delay;
 use loom_rt::Smoothed;
 
+mod taps;
+
 /// `loom.time.delay`: interpolated delay line (`MT-DELAY-02`).
 pub static DELAY: ModuleDescriptor = ModuleDescriptor {
     id: "loom.time.delay",
@@ -64,7 +66,11 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
     .logarithmic()
     .smooth(0.01)],
     role: ModuleRole::Dsp(|config| Box::new(Delay::new(config))),
-    panel: Panel::new(3, 3, &[Widget::knob(0, 0, "time")]),
+    panel: Panel::new(
+        9,
+        8,
+        &[Widget::face(0, 0, 9, 5, &taps::LINE_FACE), Widget::knob(3, 5, "time")],
+    ),
     displays: &[time_now(2.0)],
     data: &[],
     roles: &[FillsRole::of(&roles::EFFECT)],

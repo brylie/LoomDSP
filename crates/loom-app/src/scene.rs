@@ -870,9 +870,10 @@ fn fill_face(
     let sample_rate = controller.config().sample_rate;
     let patched = |output: &str| crate::faces::is_patched(controller.graph(), id, d, output);
     let key = crate::faces::value_key(d, node, sample_rate, &patched);
+    let tempo = tempo_now(controller);
     let face_value = match values.get(id.0, index).and_then(|v| v.face.as_ref()) {
         Some(kept) if kept.key == key => kept.clone(),
-        _ => crate::faces::value(d, face, node, sample_rate, &patched),
+        _ => crate::faces::value(d, face, node, sample_rate, tempo, &patched),
     };
     let slot = hierarchy.slot_of_part(id);
     // Its description: the settings, what moves each frequency, and the
@@ -893,17 +894,11 @@ fn fill_face(
             .map(|hz| [hz, hz]),
         };
         let sources = crate::faces::BandSources::of(controller.graph(), id, node, along);
-        let axis = crate::faces::BandAxis::Hz { sample_rate };
-        if let Some(spec) = node.spec(along) {
-            description.extend(crate::faces::band_sentence(
-                sources,
-                &spec,
-                node.params[along],
-                used,
-                axis,
-            ));
-        }
-        let band = crate::faces::band(sources, node.params[along], used, axis);
+        let Some((anchor, axis, spec)) = crate::faces::band_terms(face, node, along, sample_rate, tempo) else {
+            continue;
+        };
+        description.extend(crate::faces::band_sentence(sources, &spec, anchor, used, axis));
+        let band = crate::faces::band(sources, anchor, used, axis);
         bands.push((handle.along, band));
     }
     // A measured face's words come with its spectrum, so they are set only
@@ -959,7 +954,7 @@ fn fill_line(
     let key = crate::faces::value_key(d, node, sample_rate, &patched);
     let face_value = match values.get(id.0, index).and_then(|v| v.face.as_ref()) {
         Some(kept) if kept.key == key => kept.clone(),
-        _ => crate::faces::value(d, face, node, sample_rate, &patched),
+        _ => crate::faces::value(d, face, node, sample_rate, tempo_now(controller), &patched),
     };
     let now = crate::faces::number_line::inputs_now(controller, id, form, readings);
     let words = crate::faces::number_line::live_words(d, form, node, &now);
@@ -1005,7 +1000,7 @@ fn fill_ring(
     let key = crate::faces::value_key(d, node, sample_rate, &patched);
     let face_value = match values.get(id.0, index).and_then(|v| v.face.as_ref()) {
         Some(kept) if kept.key == key => kept.clone(),
-        _ => crate::faces::value(d, face, node, sample_rate, &patched),
+        _ => crate::faces::value(d, face, node, sample_rate, tempo_now(controller), &patched),
     };
     let now = match readings.held_rings.get(&(id.0, index)) {
         Some(held) => held.clone(),
@@ -1457,18 +1452,30 @@ pub(crate) fn panel_text(
 ) -> String {
     let d = node.descriptor;
     let values = stored.copied().unwrap_or_default();
+    let tempo = tempo_now(controller);
+    text(&loom_core::PanelRead {
+        displays: &values[..d.displays.len().min(values.len())],
+        params: &node.params,
+        tempo: tempo.bpm,
+        beats_per_bar: tempo.quarters_per_bar,
+    })
+}
+
+/// The tempo the patch plays at now: the MIDI clock's while the patch
+/// follows it and it has one, else the transport's, with the quarter notes
+/// in a bar of its time signature. A module's words and a taps face's time
+/// read it.
+pub(crate) fn tempo_now(controller: &Controller) -> loom_core::Tempo {
     let transport = controller.transport();
-    let tempo = controller
+    let bpm = controller
         .follows_midi_clock()
         .then(|| controller.rendered_tempo())
         .flatten()
         .unwrap_or(transport.tempo);
-    text(&loom_core::PanelRead {
-        displays: &values[..d.displays.len().min(values.len())],
-        params: &node.params,
-        tempo,
-        beats_per_bar: transport.time_signature.beats_per_bar(),
-    })
+    loom_core::Tempo {
+        bpm,
+        quarters_per_bar: transport.time_signature.beats_per_bar(),
+    }
 }
 
 /// A meter's value as its text writes it, with one decimal: the number

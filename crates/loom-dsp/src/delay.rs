@@ -79,10 +79,17 @@ impl DelayLine {
     /// out of range would read outside the buffer.
     #[inline]
     fn clamp_delay(&self, raw_samples: f64, min_samples: f64) -> f64 {
+        Self::clamp_to(raw_samples, min_samples, self.max_samples)
+    }
+
+    /// Clamps `raw_samples` to `[min_samples, max_samples]`, mapping `NaN`
+    /// to `min_samples`, with no buffer.
+    #[inline]
+    fn clamp_to(raw_samples: f64, min_samples: f64, max_samples: usize) -> f64 {
         if raw_samples.is_nan() {
             min_samples
         } else {
-            raw_samples.clamp(min_samples, self.max_samples as f64)
+            raw_samples.clamp(min_samples, max_samples as f64)
         }
     }
 
@@ -168,7 +175,15 @@ impl DelayLine {
     /// that shows the time it plays asks this.
     #[inline]
     pub fn tick_samples(&self, raw_samples: f64) -> f64 {
-        self.clamp_delay(raw_samples, 1.0)
+        Self::tick_samples_for(raw_samples, self.max_samples)
+    }
+
+    /// The delay [`tick`](Self::tick) reads at for `raw_samples` on a line
+    /// of `max_samples`, worked out with no buffer, so a module's face takes
+    /// its time from the same code its `process` runs.
+    #[inline]
+    pub fn tick_samples_for(raw_samples: f64, max_samples: usize) -> f64 {
+        Self::clamp_to(raw_samples, 1.0, max_samples)
     }
 
     /// One sample: writes `input` at age 0, reads at `raw_samples` clamped to
@@ -244,7 +259,15 @@ impl Allpass {
     /// that shows the time it plays asks this.
     #[inline]
     pub fn tick_samples(&self, raw_samples: f64) -> f64 {
-        self.line.clamp_delay(raw_samples, 2.0)
+        Self::tick_samples_for(raw_samples, self.line.max_samples)
+    }
+
+    /// The delay [`tick`](Self::tick) reads at for `raw_samples` on an
+    /// all-pass of `max_samples`, worked out with no buffer, so a module's
+    /// face takes its time from the same code its `process` runs.
+    #[inline]
+    pub fn tick_samples_for(raw_samples: f64, max_samples: usize) -> f64 {
+        DelayLine::clamp_to(raw_samples, 2.0, max_samples)
     }
 
     /// One sample: reads at `raw_samples` clamped to `[2.0, max_samples]` (so

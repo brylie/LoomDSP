@@ -15,6 +15,7 @@
 
 pub mod number_line;
 pub mod phase_ring;
+pub mod taps;
 
 use crate::trace::Segment;
 use loom_style::{DARK, Style};
@@ -63,6 +64,8 @@ pub enum Archetype {
     NumberLine,
     /// A track ring, an arc, and a hand; two rings when it is true.
     PhaseRing(bool),
+    /// Stems on a logarithmic time axis (module-faces.md, The taps face).
+    Taps,
 }
 
 impl Archetype {
@@ -74,6 +77,7 @@ impl Archetype {
             Self::NumberLine => DARK.faces.min.number_line,
             Self::PhaseRing(false) => [DARK.faces.min.phase_ring_one; 2],
             Self::PhaseRing(true) => [DARK.faces.min.phase_ring_two; 2],
+            Self::Taps => DARK.faces.min.taps,
         }
     }
 }
@@ -195,6 +199,8 @@ pub enum FacePicture {
     NumberLine(number_line::LinePicture),
     /// A phase ring's one ring or two, its steps, and its fire mark.
     PhaseRing(phase_ring::RingPicture),
+    /// A taps face's axis, ticks, and stems.
+    Taps(taps::EchoPicture),
 }
 
 /// One response curve.
@@ -255,12 +261,26 @@ pub struct FaceLayout {
 }
 
 impl FaceLayout {
-    /// The layout of a face in `rect`, at the Full step.
+    /// The layout of a face in `rect`, at the Full step. A taps face keeps
+    /// a row under its axis for the ticks' labels, and leaves its readouts
+    /// out under the size that holds them, where its words keep their
+    /// values (module-faces.md, The taps face, Readouts).
     pub fn new(rect: Rect, face: &FaceView) -> Self {
-        Self {
+        let taps = face.archetype == Archetype::Taps;
+        let [width, height] = DARK.faces.min.taps_readouts;
+        let readout_rows = if taps && (rect.width < width || rect.height < height) {
+            0
+        } else {
+            face.readout_rows
+        };
+        let mut layout = Self {
             archetype: face.archetype,
-            ..Self::sized(rect, face.legend_rows(), face.readout_rows, face.archetype.min_size())
+            ..Self::sized(rect, face.legend_rows(), readout_rows, face.archetype.min_size())
+        };
+        if taps {
+            layout.plot.height = (layout.plot.height - taps::LABEL_BAND).max(0.0);
         }
+        layout
     }
 
     /// The layout of a face in `rect` at the Reduced step. A response curve
@@ -271,7 +291,7 @@ impl FaceLayout {
     pub fn reduced(rect: Rect, face: &FaceView) -> Self {
         match face.archetype {
             Archetype::ResponseCurve => Self::curve(rect, 0),
-            Archetype::NumberLine | Archetype::PhaseRing(_) => Self::new(rect, face),
+            Archetype::NumberLine | Archetype::PhaseRing(_) | Archetype::Taps => Self::new(rect, face),
         }
     }
 
@@ -344,6 +364,7 @@ impl FaceLayout {
     pub fn handle_centre(&self, place: HandlePlace) -> Point {
         match self.archetype {
             Archetype::PhaseRing(_) => phase_ring::handle_centre(self, place),
+            Archetype::Taps => taps::handle_centre(self, place),
             Archetype::ResponseCurve | Archetype::NumberLine => self.at(place.x, place.y),
         }
     }
@@ -557,6 +578,10 @@ pub(crate) fn build(
             phase_ring::build(layout, picture, full, style, shapes);
             return;
         }
+        FacePicture::Taps(picture) => {
+            taps::build(layout, picture, &value.handles, bands, full, style, shapes);
+            return;
+        }
         FacePicture::Response => {}
     }
     let plot = layout.plot;
@@ -571,28 +596,8 @@ pub(crate) fn build(
             0.0,
         ));
     }
-    let bands = if full { bands } else { &[] };
-    for &[low, high] in bands {
-        let (from, to) = (layout.at(low.min(high), 0.0).x, layout.at(low.max(high), 0.0).x);
-        shapes.push(Shape::new(
-            Rect::new(Point::new(from, plot.y), Size::new(to - from, plot.height)),
-            0.0,
-            style.face_band(),
-            Color::TRANSPARENT,
-            0.0,
-        ));
-        // A line in the full colour at each end: the band's reach is a mark
-        // at 3:1 on the well, where the fill alone is not.
-        let edge = style.faces.band_edge;
-        for x in [from, to] {
-            shapes.push(Shape::new(
-                Rect::new(Point::new(x - edge * 0.5, plot.y), Size::new(edge, plot.height)),
-                0.0,
-                style.roles.assignment,
-                Color::TRANSPARENT,
-                0.0,
-            ));
-        }
+    if full {
+        band_shapes(layout, bands, style, shapes);
     }
     let audio = style.signal(loom_style::SignalRole::Audio);
     let (width, min_px) = (style.faces.curve.width, style.canvas.trace.min_px);
@@ -617,6 +622,35 @@ pub(crate) fn build(
     }
     if full {
         over.extend(handle_marks(layout, value, style));
+    }
+}
+
+/// Each band as a fill the plot's height, from one place on the axis to
+/// the other, with a line in the full colour at each end: the band's reach
+/// is a mark at 3:1 on the well, where the fill alone is not. A response
+/// curve and a taps face draw their bands the same way (module-faces.md,
+/// The band).
+pub(crate) fn band_shapes(layout: &FaceLayout, bands: &[[f32; 2]], style: &Style, shapes: &mut Vec<Shape>) {
+    let plot = layout.plot;
+    for &[low, high] in bands {
+        let (from, to) = (layout.at(low.min(high), 0.0).x, layout.at(low.max(high), 0.0).x);
+        shapes.push(Shape::new(
+            Rect::new(Point::new(from, plot.y), Size::new(to - from, plot.height)),
+            0.0,
+            style.face_band(),
+            Color::TRANSPARENT,
+            0.0,
+        ));
+        let edge = style.faces.band_edge;
+        for x in [from, to] {
+            shapes.push(Shape::new(
+                Rect::new(Point::new(x - edge * 0.5, plot.y), Size::new(edge, plot.height)),
+                0.0,
+                style.roles.assignment,
+                Color::TRANSPARENT,
+                0.0,
+            ));
+        }
     }
 }
 

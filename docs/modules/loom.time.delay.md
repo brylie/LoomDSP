@@ -33,8 +33,9 @@ Plays its input back after a set time, for echoes, chorus, and feedback. The tim
 
 ## Panel
 
-3 by 3 grid units.
+9 by 8 grid units.
 
+- Taps face, with handles on **Time** (`time`)
 - Knob: **Time** (`time`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

@@ -204,3 +204,23 @@ fn each_line_says_the_delay_it_reads_at() {
     assert_eq!(allpass.tick_samples(1e9), most);
     assert_eq!(allpass.tick_samples(f64::NAN), 2.0);
 }
+
+/// The clamp worked out with no buffer is the one a line reads at, for
+/// every delay, so a face's time is the time the line plays.
+#[test]
+fn the_clamp_with_no_buffer_is_the_lines_own() {
+    let line = DelayLine::new(0.01, RATE);
+    let allpass = Allpass::new(0.01, RATE);
+    let most = DelayLine::samples_for(0.01, RATE);
+    for raw in [f64::NAN, -3.0, 0.25, 1.0, 1.5, 2.0, 37.5, most as f64, 1e9] {
+        let same = |a: f64, b: f64| a == b || (a.is_nan() && b.is_nan());
+        assert!(
+            same(line.tick_samples(raw), DelayLine::tick_samples_for(raw, most)),
+            "{raw}"
+        );
+        assert!(
+            same(allpass.tick_samples(raw), Allpass::tick_samples_for(raw, most)),
+            "{raw}"
+        );
+    }
+}

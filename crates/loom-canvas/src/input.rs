@@ -716,7 +716,9 @@ impl<'a> CanvasModel<'a> {
                             .values
                             .and_then(|v| v.ring_live(module.id, widget))
                             .map(crate::budget::Newest::Ring),
-                        Some(crate::face::FacePicture::Response) | None => continue,
+                        Some(crate::face::FacePicture::Response | crate::face::FacePicture::Taps(_)) | None => {
+                            continue;
+                        }
                     }
                 };
                 faces.push(crate::budget::MovingFace {

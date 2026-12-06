@@ -12,6 +12,7 @@
 pub(crate) mod number_line;
 pub(crate) mod phase_ring;
 mod ring;
+pub(crate) mod taps;
 pub(crate) use ring::BandRing;
 
 use loom_canvas::{
@@ -68,7 +69,8 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
             loom_canvas::Archetype::PhaseRing(matches!(form, loom_core::RingForm::Two { .. })),
             0,
         ),
-        FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } | FaceDraw::Taps { .. } => {
+        FaceDraw::Taps { .. } => (loom_canvas::Archetype::Taps, readout_rows(d, face, width)),
+        FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {
             (loom_canvas::Archetype::ResponseCurve, readout_rows(d, face, width))
         }
     };
@@ -221,13 +223,15 @@ pub(crate) fn value_key(d: &ModuleDescriptor, node: &Node, sample_rate: f32, pat
 }
 
 /// What a face shows now: its curves, its handles' places, and its spoken
-/// line in sentences. `patched` says whether an output has a cable. It runs
-/// when its key changes ([`value_key`]), on the control thread.
+/// line in sentences. `patched` says whether an output has a cable, and
+/// `tempo` is the transport's now, which a taps face's time may follow. It
+/// runs when its key changes ([`value_key`]), on the control thread.
 pub(crate) fn value(
     d: &ModuleDescriptor,
     face: &FaceSpec,
     node: &Node,
     sample_rate: f32,
+    tempo: loom_core::Tempo,
     patched: &dyn Fn(&str) -> bool,
 ) -> FaceValue {
     match face.draws {
@@ -237,7 +241,17 @@ pub(crate) fn value(
         FaceDraw::PhaseRing { form } => {
             return phase_ring::value(d, face, &form, node, value_key(d, node, sample_rate, patched));
         }
-        FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } | FaceDraw::Taps { .. } => {}
+        FaceDraw::Taps { .. } => {
+            return taps::value(
+                d,
+                face,
+                node,
+                sample_rate,
+                tempo,
+                value_key(d, node, sample_rate, patched),
+            );
+        }
+        FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {}
     }
     let params = &node.params;
     let mut curves = Vec::new();
@@ -499,10 +513,6 @@ pub(crate) enum BandAxis {
     },
     /// A taps face's time axis: logarithmic, from `ends[0]` to `ends[1]`
     /// seconds. The anchor is the time the module moves to, as it is.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the taps face builds it, in its own commit of #951")
-    )]
     Seconds {
         /// The axis's ends, in seconds.
         ends: [f32; 2],
@@ -524,6 +534,33 @@ impl BandAxis {
             Self::Hz { .. } => axis_position(value),
             Self::Seconds { ends } => loom_canvas::log_position(value, ends),
         }
+    }
+}
+
+/// What one handle's band is measured by: its anchor, its axis, and the
+/// parameter whose words its sentence uses. A response curve's handle runs
+/// from the knob's frequency on the Hz axis; a taps face's time handle from
+/// T, the time the module's own function gives, on its time axis, and its
+/// other handles have no band (module-faces.md, The band; The taps face,
+/// The band shows modulation).
+pub(crate) fn band_terms(
+    face: &FaceSpec,
+    node: &Node,
+    along: usize,
+    sample_rate: f32,
+    tempo: loom_core::Tempo,
+) -> Option<(f32, BandAxis, loom_core::ParamSpec)> {
+    let spec = node.spec(along)?;
+    match face.draws {
+        FaceDraw::Taps { time, axis, .. } => {
+            (taps::time_param(node.descriptor, face) == Some(along)).then_some(())?;
+            let (seconds, _) = time(&node.params, tempo, f64::from(sample_rate));
+            Some((seconds as f32, BandAxis::Seconds { ends: axis }, spec))
+        }
+        FaceDraw::ResponseCurve { .. }
+        | FaceDraw::Measured { .. }
+        | FaceDraw::NumberLine { .. }
+        | FaceDraw::PhaseRing { .. } => Some((node.params[along], BandAxis::Hz { sample_rate }, spec)),
     }
 }
 
@@ -1020,7 +1057,8 @@ impl crate::App {
         let d = node.descriptor;
         let face = d.panel.widgets.get(widget)?.face_spec()?;
         let patched = |output: &str| is_patched(graph, id, d, output);
-        let value = value(d, face, node, controller.config().sample_rate, &patched);
+        let tempo = crate::scene::tempo_now(controller);
+        let value = value(d, face, node, controller.config().sample_rate, tempo, &patched);
         let mut line = value.parts;
         match face.draws {
             FaceDraw::NumberLine { form } => {
@@ -1068,9 +1106,8 @@ impl crate::App {
                     used.map(|hz| [hz, hz])
                 });
             let sources = BandSources::of(graph, id, node, along);
-            let axis = BandAxis::Hz { sample_rate: rate };
-            if let Some(spec) = node.spec(along) {
-                line.extend(band_sentence(sources, &spec, node.params[along], used, axis));
+            if let Some((anchor, axis, spec)) = band_terms(face, node, along, rate, tempo) {
+                line.extend(band_sentence(sources, &spec, anchor, used, axis));
             }
         }
         Some(line.join(" "))
