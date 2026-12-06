@@ -12,7 +12,7 @@
 //! the loop's input plus the feedback, through the mode's colour stage, then
 //! Tone, then the soft limit, so every buffer sample is at most 2 in size.
 
-use crate::clock::{RATE_NAMES, rate_index, rate_seconds};
+use crate::clock::RATE_NAMES;
 use crate::mix::stereo_port;
 use loom_core::safety::DC_CUTOFF_HZ;
 use loom_core::{
@@ -470,9 +470,7 @@ impl Delay {
             |index: usize| Smoothed::new(params[index].default, sample_rate, params[index].options.smooth_seconds);
         let default_delay = (f64::from(params[Self::TIME].default) * rate).round();
         let side = |index: usize| {
-            let scale = if index == 0 { 1.0 } else { RIGHT_LONGER };
-            let lengths =
-                DIFFUSER_SECONDS.map(|seconds| echo::nearest_prime((seconds * scale * rate).round() as usize));
+            let lengths = time::diffuser_lengths(index, rate);
             Side {
                 heads: Heads::new(default_delay, sample_rate),
                 wobble: Wobble::new(SEEDS[index], STARTS[index], sample_rate),
@@ -496,10 +494,7 @@ impl Delay {
             shifters: shimmer::RATIOS.map(|ratio| PitchShifter::new(ratio, shimmer::WINDOW_SECONDS, sample_rate)),
         };
         let memory = [memory(), memory()];
-        // The same window for every ratio, so one mean serves them all. Where
-        // the window is odd, as at 22.05 kHz, the mean falls halfway between
-        // samples, and rounding puts the echo half a sample early.
-        let shimmer_shift = memory[0].shifters[0].mean().round();
+        let shimmer_shift = time::shimmer_shift(rate);
         Self {
             rate,
             sample_rate,
@@ -561,28 +556,14 @@ impl Delay {
     }
 
     /// The time the echoes move to, in whole samples, and whether a limit
-    /// holds it (rules 5 to 9). The shortest time is the mode's floor times
-    /// the taps, so the first tap still reads at the floor (rule 26).
+    /// holds it, from the floors this module keeps ([`time::limit`]).
     fn target(&self, seconds: f64, mode: u32, taps: usize) -> (f64, bool) {
-        let requested = (seconds * self.rate).round();
-        let floor = match mode {
-            DIFFUSE => self.sides[1].chain + 2.0,
-            REVERSE => (REVERSE_LEAST_SECONDS * self.rate).round(),
-            SHIMMER => self.shimmer_shift + 2.0,
-            _ => 2.0,
-        } * taps as f64;
-        let most = if mode == REVERSE {
-            REVERSE_MOST_SECONDS
-        } else {
-            MOST_SECONDS
+        let floors = time::Floors {
+            rate: self.rate,
+            chain: self.sides[1].chain,
+            shimmer: self.shimmer_shift,
         };
-        let most = (most * self.rate).round();
-        let total = if requested.is_nan() {
-            floor
-        } else {
-            requested.clamp(floor, most)
-        };
-        (total, total != requested)
+        time::limit(seconds, mode, taps, &floors)
     }
 
     /// Moves to a new mode: the incoming colour stage is cleared and fades in
@@ -725,7 +706,10 @@ impl Module for Delay {
         let (spread_p, mix_p, output_p) = (io.param(Self::SPREAD), io.param(Self::MIX), io.param(Self::OUTPUT));
         let (taps_p, interval_p) = (io.param(Self::TAPS), io.param(Self::INTERVAL));
         let transport = ctx.transport();
-        let (tempo, beats_per_bar) = (transport.tempo(), transport.beats_per_bar());
+        let tempo = loom_core::Tempo {
+            bpm: transport.tempo(),
+            beats_per_bar: transport.beats_per_bar(),
+        };
         let [left_in, right_in] = io.stereo_input(Self::IN);
         let frames = left_in.len();
         let [left_out, right_out] = io.stereo_output(Self::OUT);
@@ -733,21 +717,20 @@ impl Module for Delay {
         for i in 0..frames {
             // Settings for this frame.
             let mode = Self::mode_of(mode_p.at_or(i, self.mode_value));
-            let in_notes = time_mode_p.at_or(i, self.time_mode) >= 0.5;
-            let seconds = if in_notes {
-                let note = rate_index(note_p.at_or(i, self.time_note)).min(NOTE_NAMES.len() - 1);
-                rate_seconds(NOTES_FROM + note, tempo, beats_per_bar)
-            } else {
-                f64::from(time_p.at_or(i, self.time))
+            // The time comes from the face's own function (module-faces.md,
+            // The taps face).
+            let settings = time::Settings {
+                mode,
+                in_notes: time_mode_p.at_or(i, self.time_mode) >= 0.5,
+                time: time_p.at_or(i, self.time),
+                note: note_p.at_or(i, self.time_note),
+                taps: taps_p.at_or(i, self.taps),
             };
+            let seconds = settings.seconds(tempo);
             // Only the modes that show Change take it, so a Glide left set
             // never reaches Reverse (rule 11).
             let glide = CHANGES.contains(&mode) && change_p.at_or(i, self.change) >= 0.5;
-            let taps = if TAPPED.contains(&mode) {
-                (taps_p.at_or(i, self.taps).round().clamp(1.0, echo::MOST_TAPS as f32)) as usize
-            } else {
-                1
-            };
+            let taps = settings.taps();
             let feedback = (feedback_p.at_or(i, self.feedback.tick()) / 100.0).clamp(0.0, 1.0);
             let tone = tone_p.at_or(i, self.tone.tick()).clamp(-1.0, 1.0);
             let wobble = (wobble_p.at_or(i, self.wobble.tick()) / 100.0).clamp(0.0, 1.0);
@@ -1045,6 +1028,7 @@ impl Module for Delay {
 mod colour;
 mod shimmer;
 mod text;
+mod time;
 
 #[cfg(test)]
 mod tests;

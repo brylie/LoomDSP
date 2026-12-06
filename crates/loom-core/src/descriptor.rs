@@ -18,6 +18,7 @@ pub use data::{
 pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DISPLAYS};
 pub use face::{
     FaceDraw, FaceKind, FaceSpec, Handle, LineForm, LineValue, Magnitude, RingForm, Ruler, RulerUnit, StepPattern,
+    TapsTime, Tempo,
 };
 pub use format::number_text;
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};

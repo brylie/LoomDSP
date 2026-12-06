@@ -246,6 +246,24 @@ impl LineForm {
 /// and its hits, one bit per step from bit 0, as the module plays them.
 pub type StepPattern = fn(&[f32]) -> (u32, u32);
 
+/// What a taps picture reads of the transport, in `f64` as the transport
+/// keeps it, so a time from it equals the module's own (module-faces.md,
+/// The taps face).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Tempo {
+    /// Beats per minute.
+    pub bpm: f64,
+    /// Beats in a bar, in quarter notes: 4 in 4/4, 3 in 6/8.
+    pub beats_per_bar: f64,
+}
+
+/// A module's own time from its parameters, the tempo, and the sample
+/// rate: the time T in seconds that its echoes move to, and whether a limit
+/// or a floor holds it. It allocates nothing, so the module's `process`
+/// takes its time from the same code on every frame (module-faces.md, The
+/// taps face).
+pub type TapsTime = fn(&[f32], Tempo, f64) -> (f64, bool);
+
 /// The picture a phase ring draws, by what the module reads and makes
 /// (module-faces.md, Which phase ring is which). Every name is a port, a
 /// parameter, or a display value of the module, which the registry checks.

@@ -171,3 +171,18 @@ fn a_line_sized_in_samples_reads_its_newest_and_counts_its_bytes() {
     assert_eq!(line.read(31.0), 0.5);
     assert_eq!(Allpass::with_samples(31).heap_bytes(), (31 + 4) * 4);
 }
+
+/// The size a line would have is the size `new` gives, at every rate and
+/// length, so a caller can know it before it builds one.
+#[test]
+fn samples_for_is_the_size_new_gives() {
+    for rate in [22_050.0, 44_100.0, 48_000.0, 96_000.0, 192_000.0] {
+        for seconds in [0.0, 0.000_01, 0.01, 0.06, 1.0, 8.004] {
+            assert_eq!(
+                DelayLine::samples_for(seconds, rate),
+                DelayLine::new(seconds, rate).max_samples(),
+                "{seconds} s at {rate} Hz"
+            );
+        }
+    }
+}

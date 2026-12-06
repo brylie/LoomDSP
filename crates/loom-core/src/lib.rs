@@ -63,8 +63,8 @@ pub use descriptor::{
     MAX_DATA_SLOTS, MAX_DISPLAYS, MAX_MARKERS, MAX_SELECT_VALUES, MAX_TABLE_FRAMES, MAX_WAVETABLE_SAMPLES, Magnitude,
     MissingText, ModuleConfig, ModuleDescriptor, ModuleRole, NotANumber, Panel, PanelRead, PanelText, ParamMapper,
     ParamMapping, ParamOptions, ParamRange, ParamSpec, PatternSpec, Polarity, PortDefault, PortRange, PortSpec,
-    RingForm, Ruler, RulerUnit, ShownWhen, SpecKind, StepPattern, Undocumented, Unplugged, Widget, WidgetKind,
-    assert_documented, control_takes_modulation, number_text, seconds_text,
+    RingForm, Ruler, RulerUnit, ShownWhen, SpecKind, StepPattern, TapsTime, Tempo, Undocumented, Unplugged, Widget,
+    WidgetKind, assert_documented, control_takes_modulation, number_text, seconds_text,
 };
 pub use display::{DisplayReader, DisplaySource, TriggerFlag};
 pub use engine::{Engine, EngineConfig, EngineStats, RestartFadeSender};

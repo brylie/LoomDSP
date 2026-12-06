@@ -31,7 +31,7 @@ impl DelayLine {
     /// guard samples for the 4-point cubic stencil.
     #[inline]
     pub fn new(max_seconds: f32, sample_rate: f32) -> Self {
-        let max_samples = (f64::from(max_seconds) * f64::from(sample_rate)).ceil().max(2.0) as usize;
+        let max_samples = Self::samples_for(max_seconds, sample_rate);
         // Four extra frames so `k + 2` at `k == max_samples` stays in bounds
         // without overlapping the current write slot.
         Self {
@@ -121,6 +121,14 @@ impl DelayLine {
     #[inline]
     pub fn max_samples(&self) -> usize {
         self.max_samples
+    }
+
+    /// The longest delay, in samples, that [`new`](Self::new) gives for
+    /// `max_seconds` at `sample_rate`, worked out with no buffer: a caller
+    /// that needs a line's size before it has one asks this.
+    #[inline]
+    pub fn samples_for(max_seconds: f32, sample_rate: f32) -> usize {
+        (f64::from(max_seconds) * f64::from(sample_rate)).ceil().max(2.0) as usize
     }
 
     /// The sample written last, exactly. A test reads a line's peaks with it,
