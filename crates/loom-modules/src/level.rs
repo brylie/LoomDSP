@@ -2,11 +2,11 @@
 //!
 //! An amplifier makes a signal quieter or louder and never flips its sign.
 
-use crate::math::{LINE_COLUMNS, LINE_ROWS, TWO_LINE_ROWS, line_face};
+use crate::math::{DEFAULT_RANGE, LINE_COLUMNS, LINE_ROWS, TWO_LINE_ROWS, line_face};
 use loom_core::signal::hold_finite;
 use loom_core::{
-    Channels, FaceSpec, Handle, LineForm, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec,
-    PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    Channels, FaceSpec, Handle, LineForm, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamRange,
+    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
 };
 use loom_rt::Smoothed;
 
@@ -421,14 +421,30 @@ impl Module for Clamp {
     }
 }
 
-/// `loom.level.scale` (MT-LEVEL-03): `in * factor + offset`.
+/// The control ranges of Scale's `factor` and `offset`
+/// (`docs/design/control-ranges.md`, Open points): -0.01 to 0.01, for a
+/// vibrato or drift depth such as 0.002, then the math list. From the
+/// smallest up, so the first that holds a value is the smallest.
+pub const SCALE_RANGES: &[ParamRange] = &[
+    ParamRange::new(-0.01, 0.01),
+    ParamRange::new(-0.1, 0.1),
+    ParamRange::new(-1.0, 1.0),
+    ParamRange::new(0.0, 1.0),
+    ParamRange::new(-5.0, 5.0),
+    ParamRange::new(0.0, 5.0),
+    ParamRange::new(-10.0, 10.0),
+    ParamRange::new(0.0, 10.0),
+];
+
+/// `loom.level.scale` (MT-LEVEL-03): `in * factor + offset`, the
+/// attenuverter (ADR-0072).
 pub static SCALE: ModuleDescriptor = ModuleDescriptor {
     id: "loom.level.scale",
     version: 1,
     name: "Scale",
     category: "Level",
     family: loom_core::Family::LevelAndRouting,
-    description: "Multiplies a signal by a factor and adds an offset; to map one range onto another, use Remap.",
+    description: "Multiplies a signal by a factor and adds an offset: a depth knob, or a way to flip a signal. To map one range onto another, use Remap.",
     inputs: &[PortSpec {
         name: "in",
         label: "In",
@@ -451,25 +467,27 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "factor",
             label: "Factor",
-            description: "What the input is multiplied by. -1 flips it upside down.",
-            min: -1.0,
-            max: 1.0,
+            description: "What the input is multiplied by: 1 passes it, 0 silences it, a negative factor flips it. Up to 10 on a wider range.",
+            min: -10.0,
+            max: 10.0,
             default: 1.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
-        .smooth(0.005),
+        .smooth(0.005)
+        .ranges(SCALE_RANGES, DEFAULT_RANGE),
         ParamSpec {
             name: "offset",
             label: "Offset",
-            description: "A fixed amount added after the factor.",
+            description: "A fixed amount added after the factor, in the input's unit: on a pitch, 0.1 is one octave.",
             min: -10.0,
             max: 10.0,
             default: 0.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
-        .smooth(0.005),
+        .smooth(0.005)
+        .ranges(SCALE_RANGES, DEFAULT_RANGE),
     ],
     role: ModuleRole::Dsp(|config| {
         Box::new(Scale {
@@ -487,11 +505,11 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
     }),
     panel: Panel::new(
         LINE_COLUMNS,
-        TWO_LINE_ROWS + 3,
+        LINE_ROWS + 3,
         &[
-            Widget::face(0, 0, LINE_COLUMNS, TWO_LINE_ROWS, &SCALE_FACE),
-            Widget::knob(2, TWO_LINE_ROWS, "factor"),
-            Widget::knob(6, TWO_LINE_ROWS, "offset"),
+            Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &SCALE_FACE),
+            Widget::knob(2, LINE_ROWS, "factor"),
+            Widget::knob(6, LINE_ROWS, "offset"),
         ],
     ),
     displays: &[],
@@ -534,7 +552,13 @@ impl Module for Scale {
         for (i, (out, &x)) in out.iter_mut().zip(input).enumerate() {
             let factor = factor_mod.at_or(i, self.factor.tick());
             let offset = offset_mod.at_or(i, self.offset.tick());
-            *out = x * factor + offset;
+            // A finite input that overflows holds at the largest finite
+            // value (ADR-0037); a non-finite one follows IEEE rules.
+            *out = if x.is_finite() {
+                hold_finite(x * factor + offset)
+            } else {
+                x * factor + offset
+            };
         }
     }
 

@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-Multiplies a signal by a factor and adds an offset; to map one range onto another, use Remap.
+Multiplies a signal by a factor and adds an offset: a depth knob, or a way to flip a signal. To map one range onto another, use Remap.
 
 | | |
 |---|---|
@@ -27,12 +27,12 @@ Multiplies a signal by a factor and adds an offset; to map one range onto anothe
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Factor** (`factor`) | -1 to 1 | 1 | What the input is multiplied by. -1 flips it upside down. |
-| **Offset** (`offset`) | -10 to 10 | 0 | A fixed amount added after the factor. |
+| **Factor** (`factor`) | -10 to 10. Control ranges -0.01 to 0.01, -0.1 to 0.1, -1 to 1, 0 to 1, -5 to 5, 0 to 5, -10 to 10, 0 to 10 (default -1 to 1) | 1 | What the input is multiplied by: 1 passes it, 0 silences it, a negative factor flips it. Up to 10 on a wider range. |
+| **Offset** (`offset`) | -10 to 10. Control ranges -0.01 to 0.01, -0.1 to 0.1, -1 to 1, 0 to 1, -5 to 5, 0 to 5, -10 to 10, 0 to 10 (default -1 to 1) | 0 | A fixed amount added after the factor, in the input's unit: on a pitch, 0.1 is one octave. |
 
 ## Panel
 
-11 by 7 grid units.
+11 by 6 grid units.
 
 - Number line face, with handles on **Offset** (`offset`)
 - Knob: **Factor** (`factor`)

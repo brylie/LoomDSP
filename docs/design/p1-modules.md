@@ -191,7 +191,7 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 | Input | `in` |
 | Output | `out` |
 | Parameters | `factor`: −10 to 10, default 1. `offset`: −10 to 10, default 0. Both are smoothed over 5 ms and offer Scale's [control ranges](control-ranges.md), starting on −1 to 1 |
-| Panel | Its number line face with two rulers, and the two knobs under it |
+| Panel | Its number line face with two rulers, 11 by 3 grid units, and the two knobs under it: a tile 11 by 6, compact beside the modules that shape sound (Brylie, 2026-12-06) |
 
 - `out = in × factor + offset`. A factor of −1 inverts. Bipolar to unipolar is factor 0.5 with offset 0.5.
 - **Scale is the attenuverter** ([ADR-0072](../adr/0072-math-modules-are-single-purpose.md)). A fixed depth before a cable input, or a flip, is a Scale. Loudness is the Amplifier, and a parameter's own depth is its modulation assignment.

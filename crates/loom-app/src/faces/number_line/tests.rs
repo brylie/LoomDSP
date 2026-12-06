@@ -223,6 +223,34 @@ fn remaps_rulers_are_its_own_range_ends() {
     assert!(handles.is_empty());
 }
 
+/// Scale's two rulers follow the offset's chosen range, so an offset on its
+/// wide range stays on the face; they share that one scale, so only the
+/// lower ruler labels its ticks (module-faces.md, G26; ADR-0072).
+#[test]
+fn scales_rulers_follow_the_offsets_chosen_range() {
+    let mut c = controller();
+    let id = add(&mut c, "loom.level.scale", &[]);
+    let offset = c.graph().node(id).unwrap().descriptor.param_index("offset").unwrap();
+    let ranges = |c: &Controller| {
+        let node = c.graph().node(id).unwrap();
+        rulers(&form_of(c, id), node)
+            .iter()
+            .map(|r| r.range)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(ranges(&c), [[-1.0, 1.0]; 2], "the default range");
+    c.set_range(id, offset, ParamRange::new(-10.0, 10.0)).unwrap();
+    assert_eq!(ranges(&c), [[-10.0, 10.0]; 2], "the wide range");
+    let node = c.graph().node(id).unwrap();
+    let form = form_of(&c, id);
+    let (picture, _) = picture(node.descriptor, node.descriptor.face().unwrap().1, &form, node);
+    assert!(picture.shared);
+    assert!(picture.rulers[0].ticks.iter().all(|tick| tick.label.is_empty()));
+    assert!(picture.rulers[1].ticks.iter().any(|tick| !tick.label.is_empty()));
+    c.set_range(id, offset, ParamRange::new(-1.0, 1.0)).unwrap();
+    assert_eq!(ranges(&c), [[-1.0, 1.0]; 2], "back on the default range");
+}
+
 /// A face says "minus" for a negative number and never "minus 0.00".
 #[test]
 fn a_face_says_minus_and_never_minus_zero() {

@@ -154,8 +154,11 @@ pub(crate) fn rulers(form: &LineForm, node: &Node) -> Vec<Ruler> {
             let value = node.descriptor.params.first().map(|p| p.name);
             vec![port_ruler(node, output, value.as_slice())]
         }
+        // Both rulers share one scale (G26), widened to the offset's
+        // chosen range; the factor stretches the line, so it does not widen
+        // them (module-faces.md, the axis).
         LineForm::Scale { input, .. } => {
-            let ruler = port_ruler(node, input, &[]);
+            let ruler = port_ruler(node, input, &["offset"]);
             vec![ruler, ruler]
         }
         LineForm::Remap { input, .. } => {
@@ -334,7 +337,9 @@ pub(crate) fn picture(
                     } else {
                         place(ruler, value).0
                     },
-                    label: if labelled {
+                    // Scale's two rulers share one scale (G26), so only the
+                    // output ruler, the lower one, labels its ticks.
+                    label: if labelled && !(index == 0 && matches!(form, LineForm::Scale { .. })) {
                         tick_label(ruler.unit, value)
                     } else {
                         String::new()
@@ -369,6 +374,7 @@ pub(crate) fn picture(
         zero: matches!(form, LineForm::Quotient { .. }).then(|| place(&first, 0.0).0),
         brackets: matches!(form, LineForm::Limits { .. }),
         dot_is_handle: matches!(form, LineForm::Constant { .. }),
+        shared: matches!(form, LineForm::Scale { .. }),
     };
     let handles = face
         .handles
@@ -383,7 +389,7 @@ pub(crate) fn picture(
             let shown = d.param_index(handle.along).is_some_and(|i| d.is_shown(i, params));
             HandlePlace {
                 shown,
-                ..number_line::handle_place(at, ruler, count)
+                ..number_line::handle_place(at, ruler, count, picture.shared)
             }
         })
         .collect();

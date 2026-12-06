@@ -556,6 +556,23 @@ fn multiply_holds_a_product_that_overflows() {
     assert_eq!(last(both_huge(10.0)), f32::MAX);
 }
 
+/// Scale holds a result that overflows at its widest factor, keeping its
+/// sign, and a factor of 0 with an offset gives the offset, not NaN
+/// (ADR-0037, ADR-0072).
+#[test]
+fn scale_holds_a_result_that_overflows() {
+    let huge = |factor: f32, offset: f32| {
+        Harness::new(&level::SCALE)
+            .frames(8)
+            .param("factor", factor)
+            .param("offset", offset)
+            .input("in", Signal::constant(f32::MAX))
+    };
+    assert_eq!(last(huge(10.0, 0.0)), f32::MAX);
+    assert_eq!(last(huge(-10.0, 0.0)), -f32::MAX);
+    assert_eq!(last(huge(0.0, 0.5)), 0.5);
+}
+
 /// The overflow rule keeps the sign.
 #[test]
 fn a_held_overflow_keeps_its_sign() {
