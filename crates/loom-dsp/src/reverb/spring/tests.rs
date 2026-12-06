@@ -352,3 +352,16 @@ fn cascades_together_play_as_each_alone() {
         assert_eq!(together, alone, "{rate} Hz");
     }
 }
+
+/// A steady input too small to matter enters an empty loop's cascade as 0,
+/// so the chain from stage to stage never holds denormals.
+#[test]
+fn a_tiny_input_is_fed_as_zero() {
+    let damping = Coefficients::new(8000.0, core::f32::consts::SQRT_2, 48_000.0);
+    let mut spring_loop = Loop::new(Cascade::new(LOW_COEFFICIENT, 5, LOW_STAGES), 100);
+    for _ in 0..1000 {
+        assert_eq!(spring_loop.feed(1e-30, 50.0, 0.9, damping).to_bits(), 0);
+        let passed = spring_loop.cascade.tick(0.0);
+        assert_eq!(spring_loop.store(passed).to_bits(), 0);
+    }
+}

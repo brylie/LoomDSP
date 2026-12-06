@@ -354,7 +354,9 @@ impl Loop {
     }
 
     /// The first part of [`Loop::tick`]: `input` minus the feedback, what
-    /// the cascade takes.
+    /// the cascade takes. A value too small to matter is given as 0, since
+    /// the cascade does not flush what it passes from stage to stage, and a
+    /// tiny value would shrink there into denormals.
     #[inline]
     fn feed(&mut self, input: f32, round_trip: f64, gain: f32, damping: Coefficients) -> f32 {
         let read = self.line.read(round_trip);
@@ -363,7 +365,8 @@ impl Loop {
         if feedback.abs() < FLUSH {
             feedback = 0.0;
         }
-        input - feedback
+        let fed = input - feedback;
+        if fed.abs() < FLUSH { 0.0 } else { fed }
     }
 
     /// The last part of [`Loop::tick`]: the cascade's output, soft-limited,
