@@ -180,6 +180,10 @@ pub(crate) const CANVAS: Canvas = Canvas {
         cell_faint: hex(0xA4762A),
         cell_tick: hex(0xC4C8D0),
         cell_tick_side: 4.0,
+        playing_width: 2.5,
+        playing_marker_width: 15.0,
+        playing_marker_height: 7.5,
+        playing_marker_gap: 3.75,
     },
     tile: Tile {
         grid: 15.0,

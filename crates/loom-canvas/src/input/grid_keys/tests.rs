@@ -1160,3 +1160,45 @@ fn a_cell_s_field_stays_in_learn_mode_and_closes_when_its_cell_goes() {
     let _ = redraw(&canvas, &mut state);
     assert_eq!((field(&state), on(&state)), (None, None));
 }
+
+/// A focused cell that is also the playing cell keeps its focus ring: the
+/// focus ring draws after the playing outline, on the same cell, and the
+/// two differ in colour and width.
+#[test]
+fn a_focused_cell_that_plays_keeps_its_focus_ring() {
+    let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
+    let mut values = PanelValues::default();
+    values.set_grid_playing(
+        TILE,
+        GRID_WIDGET,
+        Some(crate::GridPlaying {
+            steps: vec![Some(0); 4],
+            column: false,
+        }),
+    );
+    let canvas = CanvasModel::new(&scene, &selected).data(&views).values(&values);
+    let mut state = focused();
+    press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    assert_eq!(on(&state), Some((GATE, 0, false)));
+    let style = canvas.style;
+    let colour = |c| Shape::new(Rect::default(), 0.0, c, c, 0.0).border();
+    let overlay = canvas.overlay(&state, &LinesCache::default());
+    let (view, origin, _) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
+    let cell = view.cell_rect(origin, GATE, 0);
+    let on_cell = |shape: &&Shape| shape.rect() == [cell.x, cell.y, cell.width, cell.height];
+    let playing = overlay
+        .shapes
+        .iter()
+        .position(|s| on_cell(&s) && s.border() == colour(style.roles.light_on))
+        .expect("the playing outline");
+    let focus = overlay
+        .shapes
+        .iter()
+        .position(|s| on_cell(&s) && s.border() == colour(style.canvas.part_focus_ring))
+        .expect("the focus ring");
+    assert!(focus > playing, "the focus ring draws over the playing outline");
+    assert!(
+        overlay.shapes[playing].border_width() > overlay.shapes[focus].border_width(),
+        "a wider stroke than the focus ring's"
+    );
+}

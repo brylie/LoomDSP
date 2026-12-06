@@ -9,7 +9,6 @@ use super::marks;
 use crate::controls::GridPlaying;
 use crate::data_view::{GridData, GridPlace, GridView};
 use crate::input::{CanvasInput, CanvasModel, Detail, Overlay};
-use crate::scene::GRID;
 use loom_ui::paint::Shape;
 use loom_ui_core::{Color, Point, Rect, Size};
 
@@ -54,9 +53,19 @@ pub(crate) fn shapes(
     px: f32,
     style: &loom_style::Style,
 ) -> Vec<Shape> {
+    let controls = &style.canvas.controls;
     let colour = style.roles.light_on;
-    let width = style.canvas.controls.body_edge * px;
-    let radius = style.canvas.controls.cell_radius;
+    // The outline, then a band of tile colour inside it, so the outline
+    // touches the tile alone, on a filled cell too.
+    let (width, band) = (controls.playing_width * px, controls.edge * px);
+    let radius = controls.cell_radius;
+    let tile = style.surfaces.tile;
+    let outline = |rect: Rect| {
+        [
+            marks::ring(rect, radius, width, colour),
+            marks::ring(rect.expand(-width), (radius - width).max(0.0), band, tile),
+        ]
+    };
     let across = usize::from(view.across);
     let mut shapes = Vec::new();
     let mut ends = [false; 2];
@@ -68,7 +77,7 @@ pub(crate) fn shapes(
         match step.and_then(|step| place_of(step, drawn, place.first, across)) {
             Some(Place::Shown(step)) => {
                 if !playing.column {
-                    shapes.push(marks::ring(view.cell_rect(place, lane, step), radius, width, colour));
+                    shapes.extend(outline(view.cell_rect(place, lane, step)));
                 }
                 match columns.iter_mut().find(|(at, _)| *at == step) {
                     Some((_, lanes)) => lanes.push(lane),
@@ -89,24 +98,29 @@ pub(crate) fn shapes(
             for run in runs(lanes) {
                 let (first, last) = (view.cell_rect(place, run.0, step), view.cell_rect(place, run.1, step));
                 let column = Rect::new(first.position(), Size::new(first.width, last.y + last.height - first.y));
-                shapes.push(marks::ring(column, radius, width, colour));
+                shapes.extend(outline(column));
             }
         }
-        // The filled marker in the row above the lanes, half a cell wide
-        // and half the row high, so the step shows by shape as well as by
-        // colour (rule 8).
+        // The filled marker in the row above the lanes, so the step shows
+        // by shape as well as by colour (rule 8).
+        let size = Size::new(controls.playing_marker_width, controls.playing_marker_height);
         let marker = Rect::new(
-            Point::new(top.center_x() - top.width * 0.25, top.y - GRID * 0.75),
-            Size::new(top.width * 0.5, GRID * 0.5),
+            Point::new(
+                top.center_x() - size.width * 0.5,
+                top.y - controls.playing_marker_gap - size.height,
+            ),
+            size,
         );
         shapes.push(Shape::new(marker, radius, colour, Color::TRANSPARENT, 0.0));
     }
     // Out of view: the scrollbar's arrow at that end is ringed.
     let scroll = &style.chrome.scroll;
-    if let Some(parts) = view.bar_parts(place, data, scroll.width, scroll.min_thumb) {
+    if ends.contains(&true)
+        && let Some(parts) = view.bar_parts(place, data, scroll.width, scroll.min_thumb)
+    {
         for (end, rect) in [(ends[0], parts.back), (ends[1], parts.forward)] {
             if end {
-                shapes.push(marks::ring(rect, radius, width, colour));
+                shapes.extend(outline(rect));
             }
         }
     }
@@ -133,21 +147,18 @@ impl CanvasModel<'_> {
         let Some(values) = self.values else {
             return;
         };
-        for module in self.scene.modules() {
-            if self.steps(state).of(module.id) == Detail::HeaderAndJacks {
+        // Only the grids that have a playing step, and of those only the
+        // ones this scene draws: the Panel pane's has one tile.
+        for ((module, widget), playing) in values.grids_playing() {
+            if self.scene.module(module).is_none() || self.steps(state).of(module) == Detail::HeaderAndJacks {
                 continue;
             }
-            for widget in 0..module.panel.widgets.len() {
-                let Some(playing) = values.grid_playing(module.id, widget) else {
-                    continue;
-                };
-                let Some((view, place, data)) = self.grid_parts(module.id, widget) else {
-                    continue;
-                };
-                overlay
-                    .shapes
-                    .extend(shapes(view, data, place, playing, px, self.style));
-            }
+            let Some((view, place, data)) = self.grid_parts(module, widget) else {
+                continue;
+            };
+            overlay
+                .shapes
+                .extend(shapes(view, data, place, playing, px, self.style));
         }
     }
 }

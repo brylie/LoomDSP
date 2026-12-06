@@ -6682,3 +6682,45 @@ fn the_hint_goes_while_the_key_drags() {
     let after = step(&canvas, &mut state, &release, knob, at);
     assert_eq!(hints(&after), [Some((1, vec![0]))]);
 }
+
+/// In learn mode a press on a select list arms it, and a press on an app
+/// list arms nothing: nothing learns an app list (panel-widgets.md, App
+/// list).
+#[test]
+fn a_press_in_learn_mode_arms_no_app_list() {
+    let events_of = |app: Option<crate::AppList>| {
+        let mut view = module(1, 0.0);
+        view.panel = PanelView {
+            width: 6,
+            height: 2,
+            widgets: vec![widget(
+                WidgetViewKind::Select {
+                    app,
+                    options: vec!["Value".into(), "Chance".into()],
+                },
+                0,
+            )],
+            ..PanelView::default()
+        };
+        let scene = Scene::new(vec![view], Vec::new());
+        let selected = BTreeSet::from([1]);
+        let learn = LearnView::default();
+        let canvas = CanvasModel::new(&scene, &selected).learn(Some(&learn));
+        let mut state = CanvasInput::default();
+        let centre = scene.module(1).unwrap().widget_bounds(0).unwrap().center();
+        let mut events = drive(&canvas, &mut state, &click(PointerButton::Left), centre);
+        events.extend(drive(
+            &canvas,
+            &mut state,
+            &Event::Pointer(PointerEvent::Released(PointerButton::Left)),
+            centre,
+        ));
+        events
+    };
+    let learns = |events: &[CanvasEvent]| events.iter().any(|e| matches!(e, CanvasEvent::Learn { .. }));
+    assert!(learns(&events_of(None)), "a select list arms");
+    assert!(
+        !learns(&events_of(Some(crate::AppList { reset: 0 }))),
+        "an app list arms nothing"
+    );
+}

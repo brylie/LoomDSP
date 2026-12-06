@@ -1392,6 +1392,9 @@ enum Interaction {
         moved: bool,
         /// What the drag does.
         drag: grid_input::GridDrag,
+        /// What the grid showed at the press: every edit of the gesture
+        /// writes it, so a gesture never splits between two attributes.
+        shows: crate::GridAttribute,
         /// When a paint or a draw held past the cells next scrolls a step.
         due: Option<Instant>,
     },

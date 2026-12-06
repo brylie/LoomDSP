@@ -1050,3 +1050,30 @@ fn an_accent_flips_on_a_press() {
         ]
     );
 }
+
+/// A gesture keeps the view it began in: a pick of another attribute while
+/// a drag is held leaves the drag's edits in the first view.
+#[test]
+fn a_gesture_keeps_the_view_it_began_in() {
+    let (scene, selected) = (scene(), BTreeSet::new());
+    let chance = views_showing(crate::GridAttribute::Chance);
+    let repeat = views_showing(crate::GridAttribute::Repeat);
+    let mut state = state();
+    let now = Instant::now();
+    let canvas = CanvasModel::new(&scene, &selected).data(&chance);
+    let at = cell(&canvas, GATE, 1, STILL);
+    let _ = press(&canvas, &mut state, at, now);
+    let canvas = CanvasModel::new(&scene, &selected).data(&repeat);
+    let edits = grid_events(drag(&canvas, &mut state, at + Vector::new(0.0, -40.0), now));
+    assert!(!edits.is_empty());
+    assert!(
+        edits.iter().all(|event| matches!(
+            event,
+            CanvasEvent::GridEdit {
+                shows: crate::GridAttribute::Chance,
+                ..
+            }
+        )),
+        "{edits:?}"
+    );
+}

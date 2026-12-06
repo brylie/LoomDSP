@@ -468,6 +468,19 @@ crate::group! {
         cell_tick: Colour,
         /// The side of that tick, a square.
         cell_tick_side: Size,
+        /// The width on screen of the playing step's outline, in
+        /// `roles.light_on`, with a band of tile colour an `edge` wide
+        /// inside it: wider than the focus ring and with round corners, so
+        /// the two differ by shape, and touching the tile alone, so it shows
+        /// on a filled cell (panel-widgets.md, Step grid, Playing step).
+        playing_width: Size,
+        /// The width of the playing step's filled marker in the row above
+        /// the lanes: half a cell.
+        playing_marker_width: Size,
+        /// The height of that marker: half a grid unit.
+        playing_marker_height: Size,
+        /// The room between the marker and the top of its column.
+        playing_marker_gap: Size,
     }
 }
 

@@ -450,9 +450,10 @@ impl CanvasModel<'_> {
         let edge = view.step_along(place, data, lane, world.x);
         let value = view.value_at(place, lane, world.y, inset);
         let next = now + self.scroll_step();
-        let Interaction::Grid { drag, due, .. } = &mut state.interaction else {
+        let Interaction::Grid { drag, due, shows, .. } = &mut state.interaction else {
             return;
         };
+        let shows = *shows;
         *due = Some(next);
         let Some(edge) = edge else {
             return;
@@ -485,7 +486,7 @@ impl CanvasModel<'_> {
                 widget,
                 edit,
                 moving: true,
-                shows: self.grid_shows(module, widget),
+                shows,
             },
         );
     }

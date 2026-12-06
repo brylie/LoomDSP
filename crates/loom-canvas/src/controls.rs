@@ -403,6 +403,11 @@ impl PanelValues {
         self.marks += 1;
     }
 
+    /// Every grid's playing steps the app gave, by tile and grid widget.
+    pub fn grids_playing(&self) -> impl Iterator<Item = ((u32, usize), &GridPlaying)> {
+        self.grid_playing.iter().map(|(&key, playing)| (key, playing))
+    }
+
     /// The playing steps of the grid at widget `widget`, if the app gave
     /// any.
     pub fn grid_playing(&self, module: u32, widget: usize) -> Option<&GridPlaying> {

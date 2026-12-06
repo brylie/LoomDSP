@@ -37,11 +37,26 @@ fn filled(shape: &Shape) -> bool {
     shape.fill()[3] > 0.0
 }
 
-/// The marks of `playing` on `view` showing `data` at 100%, scrolled to
-/// `first`.
+/// True for the band of tile colour inside an outline.
+fn band(shape: &Shape) -> bool {
+    shape.border()
+        == Shape::new(
+            Rect::new(Point::ORIGIN, Size::new(1.0, 1.0)),
+            0.0,
+            Color::TRANSPARENT,
+            loom_style::DARK.surfaces.tile,
+            1.0,
+        )
+        .border()
+}
+
+/// The lit marks of `playing` on `view` showing `data` at 100%, scrolled
+/// to `first`: the outlines and markers, without their bands.
 fn marks_of(view: &GridView, data: &GridData, first: usize, playing: GridPlaying) -> Vec<Shape> {
     let place = GridPlace::new(Point::new(0.0, 0.0), first);
-    shapes(view, data, place, &playing, 1.0, &loom_style::DARK)
+    let mut shapes = shapes(view, data, place, &playing, 1.0, &loom_style::DARK);
+    shapes.retain(|shape| !band(shape));
+    shapes
 }
 
 /// A step past the lane's length has no place; one before or after the
@@ -168,7 +183,9 @@ fn a_step_out_of_view_rings_the_arrow_at_its_end() {
     assert_eq!(shapes.iter().map(rect_of).collect::<Vec<_>>(), [parts.back]);
 }
 
-/// The outline keeps its width on screen: 1.5 screen pixels at any zoom.
+/// The outline keeps its width on screen at any zoom, and a band of tile
+/// colour an edge wide lies just inside it, so it touches the tile alone
+/// on a filled cell too.
 #[test]
 fn the_outline_keeps_its_width_on_screen() {
     let (view, data) = grid(1, 8, 8, 8);
@@ -177,7 +194,13 @@ fn the_outline_keeps_its_width_on_screen() {
         column: false,
     };
     let place = GridPlace::new(Point::new(0.0, 0.0), 0);
-    let at = |px: f32| shapes(&view, &data, place, &playing, px, &loom_style::DARK)[0].border_width();
-    assert_eq!(at(1.0), loom_style::DARK.canvas.controls.body_edge);
-    assert_eq!(at(0.5), loom_style::DARK.canvas.controls.body_edge * 0.5);
+    let controls = &loom_style::DARK.canvas.controls;
+    for px in [1.0, 0.5] {
+        let drawn = shapes(&view, &data, place, &playing, px, &loom_style::DARK);
+        let (outline, inside) = (&drawn[0], &drawn[1]);
+        assert_eq!(outline.border_width(), controls.playing_width * px);
+        assert!(band(inside), "{px}");
+        assert_eq!(inside.border_width(), controls.edge * px);
+        assert_eq!(rect_of(inside), rect_of(outline).expand(-controls.playing_width * px));
+    }
 }

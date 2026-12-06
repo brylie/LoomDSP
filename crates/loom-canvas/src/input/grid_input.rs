@@ -291,6 +291,7 @@ impl CanvasModel<'_> {
             start: screen,
             moved: false,
             drag,
+            shows,
             due: None,
         };
     }
@@ -317,12 +318,13 @@ impl CanvasModel<'_> {
             start,
             moved,
             drag,
+            shows,
             ..
         } = &mut state.interaction
         else {
             return;
         };
-        let (module, widget, lane, step) = (*module, *widget, *lane, *step);
+        let (module, widget, lane, step, shows) = (*module, *widget, *lane, *step, *shows);
         if !*moved && start.distance(screen) > CLICK_SLOP {
             *moved = true;
             // A pressed cell's fill ends here.
@@ -331,7 +333,6 @@ impl CanvasModel<'_> {
         let Some((view, origin, data)) = self.grid_parts(module, widget) else {
             return;
         };
-        let shows = data.shows;
         let mut send = |edit| {
             out.emit(CanvasEvent::GridEdit {
                 module,
@@ -411,6 +412,7 @@ impl CanvasModel<'_> {
             start,
             moved,
             drag,
+            shows,
             ..
         } = grid
         else {
@@ -430,7 +432,7 @@ impl CanvasModel<'_> {
                         on: !on,
                     },
                     moving: false,
-                    shows: self.grid_shows(module, widget),
+                    shows,
                 },
             );
         }
