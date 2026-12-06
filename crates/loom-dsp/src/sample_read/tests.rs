@@ -940,7 +940,7 @@ fn a_jump_in_the_window_after_end_is_smooth() {
 /// past a wrapped read near the bottom, the edge with the fade. The glide
 /// starts at sample 100. `ready`: no fade before; otherwise a jump in place
 /// at sample 4, about 100 samples before the crossing, so the wrap must wait
-/// while the live read is mostly faded in. `stop_after` ends the glide, so
+/// while the live read is partly faded in. `stop_after` ends the glide, so
 /// the held place can come back inside the loop.
 fn held_wrap(edge_before: bool, ready: bool, speed: f64, stop_after: usize) -> (Run, usize) {
     let audio = &tone(RATE)[CUT_START as usize - 200..];
@@ -988,11 +988,11 @@ fn first_fade_after(run: &Run, after: usize) -> Option<usize> {
 #[test]
 fn held_wraps_release_with_one_fade() {
     for edge_before in [true, false] {
-        // Ready: the wrap fades at once, and nothing is ever held. The glide
-        // stops on the sample after it: at the bottom edge the read lands at
-        // the top, wraps there at once, and a glide still moving would pass
-        // it a second time within 5 ms.
-        let (result, _) = held_wrap(edge_before, true, 1.0, 18);
+        // Ready: the wrap fades with no wait, and nothing is ever held. Stop
+        // 17 freezes the marker on the crossing sample. At the bottom edge the
+        // read wraps at sample 119 and lands at the top, and a glide still
+        // moving would pass it a second time within 5 ms.
+        let (result, _) = held_wrap(edge_before, true, 1.0, 17);
         assert!(first_fade_after(&result, 0).is_some_and(|k| (100..160).contains(&k)));
         assert!(!result.held.iter().any(|&held| held));
 
