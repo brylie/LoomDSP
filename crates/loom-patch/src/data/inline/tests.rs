@@ -673,3 +673,89 @@ fn a_patch_past_the_room_for_values_opens_whole() {
     assert_eq!(data(&parts), data(&other));
     assert!(matches!(data(&parts), Some(SlotData::Pattern(_))));
 }
+
+/// A patch with one Scale and Tuning module whose `data` map is `entries`.
+fn scale_and_tuning(entries: &str) -> Patch {
+    Patch::from_ron(&format!(
+        "Patch(version: 1, modules: [(id: 3, kind: \"loom.pitch.scale@1\", data: {{{entries}}})])"
+    ))
+    .unwrap()
+}
+
+/// What the player reads when a patch with a Scale and Tuning module holding
+/// `entries` opens.
+fn scale_messages(entries: &str) -> Vec<String> {
+    let (_, warnings) = load(&scale_and_tuning(entries));
+    let told = warnings
+        .iter()
+        .filter(|warning| warning.level() == crate::LoadLevel::Warning);
+    told.map(ToString::to_string).collect()
+}
+
+/// The imported tuning the Scale and Tuning module holds after `entries` load.
+fn imported_of(entries: &str) -> Option<Arc<loom_core::ImportedTuning>> {
+    let (parts, _) = load(&scale_and_tuning(entries));
+    let node = parts.controller.graph().node(ModuleId(3)).unwrap();
+    let index = node.descriptor.data_index("tuning").unwrap();
+    node.data(index).unwrap().tuning().cloned()
+}
+
+/// The message of a tuning that could not be read.
+const TUNING_REFUSED: &str = "Scale and Tuning \"Tuning file\": the imported tuning could not be read, so 12 equal plays. Saving the patch loses what did not fit.";
+
+/// An imported tuning comes back through a patch file as it was, on one
+/// line, with its pitches as the Scala file wrote them, and reading the text
+/// again gives the same text.
+#[test]
+fn a_tuning_survives_the_file() {
+    let tuning = r#"Tuning(name: "Just \"5\"", pitches: ["16/15", "9/8", "6/5", "5/4", "4/3", "45/32", "3/2", "8/5", "5/3", "9/5", "15/8", "2/1"])"#;
+    let entries = format!("\"tuning\": {tuning}");
+    let text = through_the_graph(&scale_and_tuning(&entries)).to_ron().unwrap();
+    assert!(text.contains(&format!("\"tuning\": {tuning}")), "{text}");
+    let again = Patch::from_ron(&text).unwrap();
+    assert_eq!(through_the_graph(&again).to_ron().unwrap(), text);
+    assert_eq!(again.to_ron().unwrap(), text);
+    assert_eq!(scale_messages(&entries), [""; 0]);
+    let imported = imported_of(&entries).expect("a tuning");
+    assert_eq!(imported.name(), "Just \"5\"");
+    assert_eq!(imported.tuning(), loom_core::scale::BuiltIn::Just5Limit.tuning());
+}
+
+/// A slot with no tuning is not written.
+#[test]
+fn no_tuning_is_not_written() {
+    let text = through_the_graph(&scale_and_tuning("")).to_ron().unwrap();
+    assert!(!text.contains("\"tuning\":"), "{text}");
+}
+
+/// A tuning that does not read loads empty, so 12 equal plays, and says it
+/// could not be read: a tuning cannot be cut to fit, as a pattern is. Saving
+/// leaves it out.
+#[test]
+fn a_bad_tuning_loads_empty_with_a_message() {
+    let many = (1..=65).map(|k| format!("\"{k}.0\"")).collect::<Vec<_>>().join(", ");
+    for tuning in [
+        r#"Tuning(name: "x", pitches: ["5/4", "abc", "2/1"])"#.to_string(),
+        r#"Tuning(name: "x", pitches: ["5/4", "9/8", "2/1"])"#.to_string(),
+        r#"Tuning(name: "x", pitches: ["1/0"])"#.to_string(),
+        r#"Tuning(name: "x", pitches: [])"#.to_string(),
+        r#"Tuning(name: "x")"#.to_string(),
+        format!("Tuning(name: \"x\", pitches: [{many}])"),
+    ] {
+        let entries = format!("\"tuning\": {tuning}");
+        assert_eq!(scale_messages(&entries), [TUNING_REFUSED], "{tuning}");
+        assert_eq!(imported_of(&entries), None, "{tuning}");
+        let text = through_the_graph(&scale_and_tuning(&entries)).to_ron().unwrap();
+        assert!(!text.contains("\"tuning\":"), "{text}");
+    }
+}
+
+/// A long name is cut when it is read, and loses its hidden characters.
+#[test]
+fn a_long_tuning_name_is_cut() {
+    let name = format!("\u{202e}{}", "n".repeat(1_000));
+    let entries = format!("\"tuning\": Tuning(name: \"{name}\", pitches: [\"2/1\"])");
+    let imported = imported_of(&entries).expect("a tuning");
+    assert_eq!(imported.name(), "n".repeat(loom_core::ImportedTuning::MAX_NAME));
+    assert_eq!(scale_messages(&entries), [""; 0]);
+}

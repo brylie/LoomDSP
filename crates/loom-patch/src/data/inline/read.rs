@@ -3,8 +3,8 @@
 
 use super::MAX_NAME;
 use loom_core::{
-    Chord, ChordEntry, ChordRoot, ChordShape, Curve, CurvePoint, Cut, Lane, Note, NoteName, Notes, Pattern, SlotData,
-    Step,
+    Chord, ChordEntry, ChordRoot, ChordShape, Curve, CurvePoint, Cut, ImportedTuning, Lane, Note, NoteName, Notes,
+    Pattern, SlotData, Step,
 };
 use serde::Deserialize;
 use serde::de::{Deserializer, Error, MapAccess, SeqAccess, Visitor};
@@ -33,6 +33,14 @@ pub(super) enum Written {
     Notes {
         #[serde(default)]
         notes: First<WrittenNote, { Notes::MAX_NOTES }>,
+    },
+    /// [`ImportedTuning`]: its name, and its pitches as the Scala file wrote
+    /// them.
+    Tuning {
+        #[serde(default)]
+        name: String,
+        #[serde(default)]
+        pitches: First<String, { ImportedTuning::MAX_PITCHES }>,
     },
 }
 
@@ -143,6 +151,19 @@ impl Written {
                 cut.notes += notes.past;
                 (SlotData::Notes(Arc::new(clip)), cut)
             }
+            // A tuning cannot be cut to fit: without a pitch, its period or
+            // its classes change. One that does not read leaves the slot
+            // empty, so 12 equal plays.
+            Self::Tuning { name, pitches } => match ImportedTuning::new(&name, &pitches.list) {
+                Ok(tuning) if pitches.past == 0 => (SlotData::Tuning(Arc::new(tuning)), Cut::default()),
+                _ => (
+                    SlotData::Empty,
+                    Cut {
+                        tuning_refused: true,
+                        ..Cut::default()
+                    },
+                ),
+            },
         }
     }
 }

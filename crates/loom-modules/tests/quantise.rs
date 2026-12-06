@@ -7,7 +7,8 @@
 use crate::common::render;
 use loom_core::scale::{BuiltIn, Tuning};
 use loom_core::{
-    EngineConfig, EngineParts, Lane, ModuleId, OutputRef, Pattern, Registry, SlotData, Step, TimeSignature,
+    EngineConfig, EngineParts, ImportedTuning, Lane, ModuleId, OutputRef, Pattern, Registry, SlotData, Step,
+    TimeSignature,
 };
 use loom_modules::pitch::{QUANTISE, SCALE};
 use std::sync::Arc;
@@ -319,5 +320,41 @@ fn each_voice_holds_on_its_own_edges() {
             *x,
             tuning.pitch_of(class.rem_euclid(12.0) as usize, (class / 12.0).floor() as i32)
         );
+    }
+}
+
+/// A 19-note tuning imported through the controller's data path, with
+/// Tuning set to Imported, makes the quantiser snap to its 19 classes, at
+/// block sizes 1, 77, and 512. 70 cents is class 1 of 19 equal (63.2 cents),
+/// and would be class 1 of 12 equal (100 cents) without it.
+#[test]
+fn an_imported_tuning_reaches_the_quantiser() {
+    let pitches: Vec<String> = (1..=19)
+        .map(|k| format!("{:.6}", 1200.0 * f64::from(k) / 19.0))
+        .collect();
+    let imported = ImportedTuning::new("19 equal", &pitches).expect("reads");
+    let expected = imported.tuning().pitch_of(1, 0);
+    assert!((f64::from(expected) - 1200.0 / 19.0 / 12_000.0).abs() < 1e-6);
+    for block in [1, 77, 512] {
+        let mut parts = engine();
+        let c = &mut parts.controller;
+        let scale = c.add_module("loom.pitch.scale").unwrap();
+        let quantiser = c.add_module("loom.pitch.quantise").unwrap();
+        fed(&mut parts, quantiser, 70.0);
+        let c = &mut parts.controller;
+        let out = c.add_module("loom.io.audio-out").unwrap();
+        c.connect_named(quantiser, "out", out, "in").unwrap();
+        c.commit().unwrap();
+        let before = render(&mut parts, 100, block, &[]).0;
+        assert!(before[SETTLED..].iter().all(|&x| x == note12(1)), "12 equal before");
+
+        let c = &mut parts.controller;
+        let slot = SCALE.data_index("tuning").unwrap();
+        c.set_data(scale, slot, SlotData::Tuning(Arc::new(imported.clone())))
+            .unwrap();
+        c.set_param_named(scale, "tuning", BuiltIn::ALL.len() as f32).unwrap();
+        c.commit().unwrap();
+        let after = render(&mut parts, 1_200, block, &[]).0;
+        assert!(after.iter().all(|&x| x == expected), "block {block}: {:?}", &after[..4]);
     }
 }

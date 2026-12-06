@@ -8,7 +8,7 @@
 //! them on the trigger's sample. Explainer:
 //! `docs/learn/equal-divisions-and-just-intonation.md`.
 
-use loom_core::scale::{BuiltIn, MAX_SCALES, Scale, ScaleSet};
+use loom_core::scale::{BuiltIn, MAX_SCALES, Scale, ScaleSet, Tuning};
 use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
     Channels, DataDefault, DataKind, DataSlotSpec, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, LaneKind,
@@ -107,9 +107,9 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "tuning",
             label: "Tuning",
-            description: "How the octave is divided. Equal steps, or a just set: ratios of small whole numbers, pure in one key (5-limit or 7-limit).",
+            description: "How the octave is divided. Equal steps, or a just set: ratios of small whole numbers, pure in one key (5-limit or 7-limit). Imported plays a Scala file; import one in the inspector first.",
             min: 0.0,
-            max: (BuiltIn::ALL.len() - 1) as f32,
+            max: IMPORTED as f32,
             default: 2.0,
             unit: "",
             options: ParamOptions::DEFAULT,
@@ -129,6 +129,7 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             "53 equal",
             "Just 5-limit",
             "Just 7-limit",
+            "Imported",
         ]),
         ParamSpec {
             name: "mode",
@@ -218,7 +219,8 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             format: DisplayFormat::Number { decimals: 0 },
         },
     }],
-    data: &[DataSlotSpec {
+    data: &[
+        DataSlotSpec {
         name: "scales",
         label: "Scale notes",
         description: "The eight scales, one lane each, with one cell per step of the tuning. A cell that is on puts that step in the scale. Every scale starts with every note on.",
@@ -229,7 +231,16 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
         }),
         saved: true,
         default: DataDefault::Gates(&EVERY_LANE),
-    }],
+    },
+        DataSlotSpec {
+            name: "tuning",
+            label: "Tuning file",
+            description: "A tuning imported from a Scala file, played when Tuning is Imported.",
+            kind: DataKind::Tuning,
+            saved: true,
+            default: DataDefault::Empty,
+        },
+    ],
     roles: &[],
 };
 
@@ -242,6 +253,10 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
     },
     ..SCALE_LAYOUT
 };
+
+/// The `tuning` choice that plays the imported tuning: the one after the
+/// built-in tunings.
+pub(crate) const IMPORTED: usize = BuiltIn::ALL.len();
 
 /// Parameter indices.
 const TUNING: usize = SCALE.param_index("tuning").unwrap();
@@ -261,6 +276,8 @@ const ROOTS: [usize; MAX_SCALES] = [
 
 /// The `scales` data slot.
 const SCALES_DATA: usize = SCALE.data_index("scales").unwrap();
+/// The `tuning` data slot.
+const TUNING_DATA: usize = SCALE.data_index("tuning").unwrap();
 
 /// A whole-number parameter as an index from 0 to `last`. NaN gives 0.
 fn whole(value: f32, last: usize) -> usize {
@@ -269,7 +286,8 @@ fn whole(value: f32, last: usize) -> usize {
 
 /// The patch's tables from the module's parameter values and data, on the
 /// control thread. A root past the tuning's last step is held to it
-/// (scale-and-tuning.md, `root1` to `root8`).
+/// (scale-and-tuning.md, `root1` to `root8`). Imported plays the `tuning`
+/// slot's tuning, or 12 equal while it holds none.
 pub(crate) fn tables(params: &[f32], data: &[SlotData]) -> ScaleTables {
     let param = |index: usize| {
         params
@@ -277,7 +295,15 @@ pub(crate) fn tables(params: &[f32], data: &[SlotData]) -> ScaleTables {
             .copied()
             .unwrap_or_else(|| SCALE.params[index].default)
     };
-    let tuning = BuiltIn::ALL[whole(param(TUNING), BuiltIn::ALL.len() - 1)].tuning();
+    let tuning = match BuiltIn::ALL.get(whole(param(TUNING), IMPORTED)) {
+        Some(built_in) => built_in.tuning(),
+        // Imported, with nothing imported yet, plays 12 equal
+        // (scale-and-tuning.md, Import).
+        None => data
+            .get(TUNING_DATA)
+            .and_then(SlotData::tuning)
+            .map_or(Tuning::EQUAL_12, |imported| imported.tuning()),
+    };
     let count = whole(param(SCALES), MAX_SCALES).max(1);
     let pattern = match data.get(SCALES_DATA) {
         Some(SlotData::Pattern(pattern)) => Some(&**pattern),
