@@ -98,7 +98,7 @@ impl Delay {
     ) -> f32 {
         match mode {
             TAPE => {
-                let lost = side.loss.tick(side.shaper.tick(x), colour.loss).low;
+                let lost = side.loss.tick(side.shaper.tick(x) as f32, colour.loss).low;
                 side.rumble.tick(lost, colour.rumble).high
             }
             ANALOG => {
@@ -124,7 +124,7 @@ impl Delay {
         for (side, memory) in self.sides.iter_mut().zip(&mut self.memory) {
             match mode {
                 TAPE => {
-                    side.shaper.reset();
+                    side.shaper.reset_to(0.0);
                     side.loss.reset();
                     side.rumble.reset();
                 }

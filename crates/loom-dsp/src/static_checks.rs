@@ -43,7 +43,7 @@ const _: () = {
     is_send::<reverb::Diffuser>();
     is_send::<reverb::Fdn>();
     is_send::<reverb::PrimeTable>();
-    is_send::<shaper::Tanh>();
+    is_send::<shaper::Waveshaper>();
     is_send::<slew::Slew>();
     is_send::<voice::Allocator>();
     is_send::<wavetable::builtin::BuiltinBuilder>();
@@ -58,6 +58,10 @@ const _: () = {
     is_copy::<filter::crossover::Coefficients>();
     is_copy::<filter::eq::Coefficients>();
     is_copy::<filter::eq::CutCoefficients>();
+    is_copy::<filter::tone::ToneCoefficients>();
+    is_copy::<filter::tone::Tone>();
+    is_copy::<shaper::Curve>();
+    is_copy::<shaper::Waveshaper>();
     is_copy::<filter::ladder::Coefficients>();
     is_copy::<filter::one_pole::Coefficients>();
     is_copy::<filter::svf::Coefficients>();

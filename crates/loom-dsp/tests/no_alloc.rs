@@ -16,6 +16,7 @@ use loom_dsp::envelope::{Envelope, Settings, power};
 use loom_dsp::euclid::Pattern;
 use loom_dsp::fft::{Complex, Dft, Fft};
 use loom_dsp::filter::dc_blocker::DcBlocker;
+use loom_dsp::filter::tone::{Tone, ToneCoefficients};
 use loom_dsp::filter::{crossover, eq, ladder, one_pole, svf};
 use loom_dsp::limiter::{self, Limiter, Mode};
 use loom_dsp::loudness::LevelMatch;
@@ -28,7 +29,7 @@ use loom_dsp::resample::Resampler;
 use loom_dsp::reverb::{
     Absorber, Diffuser, EarlyReflections, Fdn, LINES, PrimeTable, Settings as NetworkSettings, Taps, geometric,
 };
-use loom_dsp::shaper::Tanh;
+use loom_dsp::shaper::{Curve, Order, Waveshaper};
 use loom_dsp::slew::Slew;
 use loom_dsp::voice::{Allocator, Mode as VoiceMode, Note, NoteId};
 use loom_dsp::wavetable::builtin::{Builtin, BuiltinBuilder};
@@ -386,7 +387,7 @@ fn echo_parts_never_allocate() {
     let mut heads = Heads::new(100.0, RATE);
     let mut wobble = Wobble::new(1, 0.25, RATE);
     let mut reverser = Reverser::new(480.0);
-    let mut shaper = Tanh::new();
+    let mut shaper = Waveshaper::new(Curve::Saturate);
     assert_no_alloc(|| {
         for i in 0..FRAMES {
             let target = if i < FRAMES / 2 { 300.0 } else { 40.0 };
@@ -425,6 +426,27 @@ fn the_pitch_shifter_never_allocates() {
             assert!(copy.copy_from(shifter));
             copy.reset();
         }
+    });
+}
+
+/// The curves by the antiderivative method, with the curve changing every
+/// few frames, and Tone moving.
+#[test]
+fn shapers_and_tone_never_allocate() {
+    let mut shaper = Waveshaper::new(Curve::Saturate);
+    let mut tone = Tone::new();
+    assert_no_alloc(|| {
+        for i in 0..FRAMES {
+            let choice = (i / 50) as u32 % Curve::COUNT;
+            let curve = Curve::from_choice(choice, Order::LOWEST + (i as u32 % 7));
+            shaper.set_curve(curve);
+            let y = shaper.tick(falling_peaks(i) * 8.0) as f32;
+            let coefficients = ToneCoefficients::new((i % 200) as f32 / 100.0 - 1.0, RATE);
+            assert!(tone.tick(y, coefficients).is_finite());
+        }
+        shaper.reset();
+        shaper.reset_to(0.0);
+        tone.reset();
     });
 }
 
