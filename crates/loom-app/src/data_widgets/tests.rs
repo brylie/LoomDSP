@@ -98,9 +98,9 @@ fn the_cells_are_the_pattern() {
     let data = shown(&controller, module, "pattern");
     assert_eq!(data.lanes.len(), 4);
     assert!(data.lanes.iter().all(|lane| lane.len() == 16), "no length: every step");
-    assert_eq!(data.lanes[0][2], GridCell { on: true, value: 0.75 });
-    assert_eq!(data.lanes[2][5], GridCell { on: false, value: 0.75 });
-    assert_eq!(data.lanes[1][2], GridCell { on: false, value: 0.0 });
+    assert_eq!(data.lanes[0][2], GridCell::new(true, 0.75));
+    assert_eq!(data.lanes[2][5], GridCell::new(false, 0.75));
+    assert_eq!(data.lanes[1][2], GridCell::new(false, 0.0));
     assert!(data.lanes[3][1].on && !data.lanes[3][0].on, "the chord");
     // The chord lane carries its chords in words, for the hover text; the
     // other lanes carry none. Each lane says how many steps its slot holds.
@@ -162,8 +162,15 @@ fn two_modules_at_their_defaults_are_two_sources() {
     let second = controller.add_module("test.sequence").unwrap();
     controller.commit().unwrap();
     let (_, widget, spec) = grid("scale");
-    let source =
-        |module: ModuleId| GridSource::of(module.0, controller.graph().node(module).unwrap(), widget, spec, None);
+    let source = |module: ModuleId| {
+        GridSource::of(
+            module.0,
+            controller.graph().node(module).unwrap(),
+            (widget, spec),
+            None,
+            loom_canvas::GridAttribute::Value,
+        )
+    };
     assert_eq!(source(first), source(first), "the same module, the same source");
     assert_ne!(source(first), source(second));
 }

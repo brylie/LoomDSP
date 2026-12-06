@@ -175,15 +175,18 @@ pub(crate) fn grid_data(node: &Node, widget: &Widget, spec: &GridSpec, newest: O
                 .map(|step| match kind {
                     // A Rest is not filled, so it never reads as a chord
                     // (panel-widgets.md, Step grid, Chord lanes).
-                    LaneKind::Chords => GridCell {
-                        on: matches!(pattern.chord(lane, step), Some(loom_core::ChordEntry::Chord(_))),
-                        value: 0.0,
-                    },
+                    LaneKind::Chords => GridCell::new(
+                        matches!(pattern.chord(lane, step), Some(loom_core::ChordEntry::Chord(_))),
+                        0.0,
+                    ),
                     _ => {
                         let step = pattern.step(lane, step);
                         GridCell {
                             on: step.on,
                             value: step.value,
+                            chance: step.chance,
+                            repeat: step.repeat,
+                            accent: step.accent,
                         }
                     }
                 })
@@ -194,6 +197,8 @@ pub(crate) fn grid_data(node: &Node, widget: &Widget, spec: &GridSpec, newest: O
         steps: vec![shown.steps; shown.lengths.len().min(shown.kinds.len())],
         lanes,
         chords: shown.chords(crate::chord_words::entry_words),
+        // The Value view: `DataWidgets::refresh` gives the grid's own.
+        shows: loom_canvas::GridAttribute::Value,
     }
 }
 
@@ -274,6 +279,8 @@ struct GridSource {
     module: u32,
     pattern: Option<Arc<Pattern>>,
     lengths: Vec<Option<u32>>,
+    /// What the grid shows, so a pick works its cells out again.
+    shows: loom_canvas::GridAttribute,
 }
 
 impl PartialEq for GridSource {
@@ -283,14 +290,20 @@ impl PartialEq for GridSource {
             (None, None) => true,
             _ => false,
         };
-        self.module == other.module && same_pattern && self.lengths == other.lengths
+        self.module == other.module && same_pattern && self.lengths == other.lengths && self.shows == other.shows
     }
 }
 
 impl GridSource {
     /// What the step grid `widget`, `spec`, of `node`, module `module`,
-    /// comes from now. `newest` is as for [`grid_data`].
-    fn of(module: u32, node: &Node, widget: &Widget, spec: &GridSpec, newest: Newest<'_>) -> Self {
+    /// comes from now, showing `shows`. `newest` is as for [`grid_data`].
+    fn of(
+        module: u32,
+        node: &Node,
+        (widget, spec): (&Widget, &GridSpec),
+        newest: Newest<'_>,
+        shows: loom_canvas::GridAttribute,
+    ) -> Self {
         let d = node.descriptor;
         let pattern = widget
             .data_slot()
@@ -308,6 +321,7 @@ impl GridSource {
             module,
             pattern,
             lengths,
+            shows,
         }
     }
 }
@@ -384,14 +398,18 @@ impl DataWidgets {
                 let tile = crate::surface::drawn_tile(hierarchy, id.0);
                 let key = (tile, index);
                 seen.insert(key);
-                let source = GridSource::of(id.0, node, widget, spec, newest);
+                let shows = self.shown(tile, index);
+                let source = GridSource::of(id.0, node, (widget, spec), newest, shows);
                 if self.sources.get(&key) == Some(&source) {
                     continue;
                 }
                 self.builds += 1;
                 let slot = widget.data_slot().and_then(|name| node.descriptor.data_index(name));
                 let newest = slot.and_then(|slot| newest_of(newest, id.0, slot));
-                let data = grid_data(node, widget, spec, newest);
+                let data = GridData {
+                    shows,
+                    ..grid_data(node, widget, spec, newest)
+                };
                 // A shorter lane can leave the view past the last step:
                 // it moves back to show the last steps there are.
                 let most = if node.descriptor.grid_scrolls(widget) {

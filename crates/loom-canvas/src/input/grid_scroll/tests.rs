@@ -98,8 +98,8 @@ impl Rig {
             GRID_WIDGET,
             GridData {
                 lanes: vec![
-                    vec![GridCell { on: false, value: 0.0 }; gate],
-                    vec![GridCell { on: false, value: 0.5 }; level],
+                    vec![GridCell::new(false, 0.0); gate],
+                    vec![GridCell::new(false, 0.5); level],
                 ],
                 steps: vec![gate, level],
                 ..GridData::default()

@@ -455,6 +455,19 @@ crate::group! {
         /// tile colour: 3:1 on the tile, a grey no value bar is taken for
         /// (panel-widgets.md, Step grid, Pointer).
         cell_pressed: Colour,
+        /// The fill of an off gate's attribute in an attribute view, and of
+        /// nothing else: fainter than the value colour, so it reads as a
+        /// step that does not play, and still 3:1 on the tile, so faint
+        /// means less emphasis, not less contrast (panel-widgets.md, Step
+        /// grid, Step attributes).
+        cell_faint: Colour,
+        /// The tick in the top right corner of an off gate that holds a
+        /// chance, a repeat, or an accent, or whose attribute draws faint:
+        /// a mark 3:1 on the tile, inside a band of tile colour, so it never
+        /// touches the fill under it.
+        cell_tick: Colour,
+        /// The side of that tick, a square.
+        cell_tick_side: Size,
     }
 }
 

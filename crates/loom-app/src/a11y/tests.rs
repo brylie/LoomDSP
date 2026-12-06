@@ -14,6 +14,7 @@ use loom_core::ModuleNames as _;
 
 mod announced;
 mod grid;
+mod grid_attributes;
 mod grid_scroll;
 mod tab_walk;
 

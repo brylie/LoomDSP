@@ -485,6 +485,7 @@ impl CanvasModel<'_> {
                 widget,
                 edit,
                 moving: true,
+                shows: self.grid_shows(module, widget),
             },
         );
     }

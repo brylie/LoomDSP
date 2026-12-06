@@ -9,7 +9,7 @@ use crate::Message;
 use crate::canvas::View;
 use crate::snapshot::UiSnapshot;
 use accesskit::Action;
-use loom_canvas::{CanvasEvent, ControlPart, GridEdit, LaneForm, WidgetViewKind, arrow_step, grid_value_step};
+use loom_canvas::{CanvasEvent, ControlPart, GridEdit, LaneForm, WidgetViewKind, arrow_step};
 use loom_ui_core::UiId;
 
 /// A screen reader's request on a part of the canvas or of the Panel pane,
@@ -257,8 +257,12 @@ fn cell_events(
     ) else {
         return Vec::new();
     };
-    let values = matches!(lane_view.form, LaneForm::Values | LaneForm::Both);
-    let gate = matches!(lane_view.form, LaneForm::Gates | LaneForm::Both);
+    // The grid's view decides what the cell is: in an attribute view, a
+    // value lane for Chance and Repeat and a gate lane for Accent.
+    let shows = cells.data.shows;
+    let (form, cell) = (shows.form(lane_view.form), shows.cell(lane_view.form, *cell));
+    let values = matches!(form, LaneForm::Values | LaneForm::Both);
+    let gate = matches!(form, LaneForm::Gates | LaneForm::Both);
     let edit = match request.action {
         Action::Click if gate => GridEdit::Set {
             lane,
@@ -266,7 +270,7 @@ fn cell_events(
             on: !cell.on,
         },
         Action::Increment | Action::Decrement if values => {
-            let value = grid_value_step(cell.value, request.action == Action::Increment);
+            let value = shows.stepped(cell.value, request.action == Action::Increment);
             if value == cell.value {
                 return Vec::new();
             }
@@ -277,7 +281,7 @@ fn cell_events(
             Some(number) => GridEdit::Value {
                 lane,
                 step,
-                value: (number as f32).clamp(0.0, 1.0),
+                value: shows.from_number(number),
             },
             None => return Vec::new(),
         },
@@ -288,6 +292,7 @@ fn cell_events(
         widget,
         edit,
         moving: false,
+        shows,
     }]
 }
 

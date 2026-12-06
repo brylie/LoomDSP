@@ -34,6 +34,8 @@ impl App {
             session
                 .data_widgets
                 .fill_pickers(&mut session.values, &session.controller, &session.hierarchy);
+            // Every cell shows and edits the picked attribute now.
+            self.refresh_grids();
         }
     }
 }

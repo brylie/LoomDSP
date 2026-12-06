@@ -66,19 +66,16 @@ fn tile(id: u32, x: f32, grid: GridView) -> ModuleView {
 
 /// A cell that is on, or at `value`.
 fn on() -> GridCell {
-    GridCell { on: true, value: 0.0 }
+    GridCell::new(true, 0.0)
 }
 fn at(value: f32) -> GridCell {
-    GridCell { on: false, value }
+    GridCell::new(false, value)
 }
 
 /// Gates on the first and third step of two drawn, and two values.
 fn data(first: bool) -> GridData {
     GridData {
-        lanes: vec![
-            vec![GridCell { on: first, value: 0.0 }, at(0.0), on()],
-            vec![at(0.5), at(1.0)],
-        ],
+        lanes: vec![vec![GridCell::new(first, 0.0), at(0.0), on()], vec![at(0.5), at(1.0)]],
         ..GridData::default()
     }
 }
@@ -149,7 +146,7 @@ fn each_form_draws_its_cell_by_shape() {
     let frame = |fill, border| Shape::new(inner, radius, fill, border, width);
     let half = Rect::new(Point::new(10.0, 30.0), Size::new(20.0, 10.0));
     let bar = |fill, border| Shape::new(half, radius, fill, border, width);
-    let half_on = GridCell { on: true, value: 0.5 };
+    let half_on = GridCell::new(true, 0.5);
     let strip = style.canvas.controls.cell_strip;
     let base = Rect::new(Point::new(10.0, 40.0 - strip), Size::new(20.0, strip));
     let strip = |fill, border| Shape::new(base, radius, fill, border, width);
@@ -171,7 +168,7 @@ fn each_form_draws_its_cell_by_shape() {
         (LaneForm::Both, on(), vec![frame(none, edge), strip(value, value)]),
         (
             LaneForm::Both,
-            GridCell { on: true, value: 0.01 },
+            GridCell::new(true, 0.01),
             vec![frame(none, edge), strip(value, value)],
         ),
         (LaneForm::Both, at(0.0), vec![frame(none, edge)]),
@@ -179,13 +176,91 @@ fn each_form_draws_its_cell_by_shape() {
     ];
     for (form, cell, shapes) in cases {
         assert!(
-            same(&cell_shapes(form, cell, inner, style), &shapes),
+            same(&cell_shapes(form, GridAttribute::Value, cell, inner, style), &shapes),
             "{form:?} {cell:?}"
         );
     }
     // A value past 1 draws a full bar, no taller.
-    let full = cell_shapes(LaneForm::Values, at(3.0), inner, style);
+    let full = cell_shapes(LaneForm::Values, GridAttribute::Value, at(3.0), inner, style);
     assert!(same(&full[1..], &[Shape::new(inner, radius, value, value, width)]));
+}
+
+/// In an attribute view a cell draws its attribute: a chance or a repeat
+/// as a bar, an accent as a filled cell. An off gate's attribute is in the
+/// faint fill with the tick, so the gate shows by shape and not by colour
+/// alone; an on gate's is in the value colour with no tick. In the Value
+/// view an off gate shows the tick only when it holds an attribute.
+#[test]
+fn an_off_gate_shows_its_attribute_faint_with_a_tick() {
+    let style = &DARK;
+    let controls = &style.canvas.controls;
+    let inner = Rect::new(Point::new(10.0, 20.0), Size::new(20.0, 20.0));
+    let (value, faint, edge, none) = (
+        style.roles.value,
+        controls.cell_faint,
+        style.surfaces.control_edge,
+        Color::TRANSPARENT,
+    );
+    let (radius, width) = (controls.cell_radius, controls.edge);
+    let frame = |fill, border| Shape::new(inner, radius, fill, border, width);
+    let full = |fill| Shape::new(inner, radius, fill, fill, width);
+    let side = controls.cell_tick_side + 2.0 * width;
+    let band = Rect::new(Point::new(30.0 - width - side, 20.0 + width), Size::new(side, side));
+    let tile = style.surfaces.tile;
+    let tick = [
+        Shape::new(band, 0.0, tile, tile, 0.0),
+        Shape::new(band.expand(-width), 0.0, controls.cell_tick, controls.cell_tick, 0.0),
+    ];
+    let with_tick = |mut shapes: Vec<Shape>| {
+        shapes.extend(tick);
+        shapes
+    };
+    let marked = GridCell {
+        chance: 0.5,
+        repeat: 4,
+        accent: true,
+        ..GridCell::OFF
+    };
+    let half = Rect::new(Point::new(10.0, 30.0), Size::new(20.0, 10.0));
+    let cases = [
+        // The Chance view: a default chance of 1 is a full bar.
+        (
+            GridAttribute::Chance,
+            GridCell::OFF,
+            with_tick(vec![frame(none, edge), full(faint)]),
+        ),
+        (
+            GridAttribute::Chance,
+            GridCell { on: true, ..marked },
+            vec![frame(none, edge), Shape::new(half, radius, value, value, width)],
+        ),
+        (
+            GridAttribute::Repeat,
+            marked,
+            with_tick(vec![frame(none, edge), full(faint)]),
+        ),
+        // A repeat of 1 draws nothing, and an off gate with attributes
+        // still shows its tick.
+        (
+            GridAttribute::Repeat,
+            GridCell { repeat: 1, ..marked },
+            with_tick(vec![frame(none, edge)]),
+        ),
+        (GridAttribute::Accent, marked, with_tick(vec![frame(faint, faint)])),
+        (GridAttribute::Accent, GridCell::OFF, vec![frame(none, edge)]),
+        (GridAttribute::Value, marked, with_tick(vec![frame(none, edge)])),
+        (GridAttribute::Value, GridCell::OFF, vec![frame(none, edge)]),
+    ];
+    for (shows, cell, shapes) in cases {
+        let drawn = cell_shapes(LaneForm::Gates, shows, cell, inner, style);
+        assert!(same(&drawn, &shapes), "{shows:?} {cell:?}: {drawn:?}");
+    }
+    // A value lane has no gate, so no cell of it is off.
+    let values = cell_shapes(LaneForm::Values, GridAttribute::Chance, GridCell::OFF, inner, style);
+    assert!(same(&values, &[frame(none, edge), full(value)]));
+    // A chord lane draws its chords in every view.
+    let chord = cell_shapes(LaneForm::Chords, GridAttribute::Accent, on(), inner, style);
+    assert!(same(&chord, &[frame(value, value)]));
 }
 
 /// An off gate at a low value and an on gate at 0 differ in shape, not by
@@ -206,8 +281,8 @@ fn an_off_gate_at_a_low_value_is_not_an_on_gate_at_0() {
         let rect = Rect::new(Point::new(0.0, 27.0 - height), Size::new(27.0, height));
         Shape::new(rect, radius, fill, value, width)
     };
-    let on_at_0 = cell_shapes(LaneForm::Both, on(), inner, style);
-    let off_low = cell_shapes(LaneForm::Both, at(0.15), inner, style);
+    let on_at_0 = cell_shapes(LaneForm::Both, GridAttribute::Value, on(), inner, style);
+    let off_low = cell_shapes(LaneForm::Both, GridAttribute::Value, at(0.15), inner, style);
     assert!(same(&on_at_0[1..], &[rise(strip, value)]));
     assert!(same(&off_low[1..], &[rise(2.0 * strip, none)]));
     let zoom = style.detail_zooms().reduced;
@@ -224,7 +299,7 @@ fn a_bar_is_never_taller_than_its_cell() {
     let value = tall.roles.value;
     for (cell, fill) in [(on(), value), (at(0.15), Color::TRANSPARENT)] {
         let full = Shape::new(inner, controls.cell_radius, fill, value, controls.edge);
-        let shapes = cell_shapes(LaneForm::Both, cell, inner, &tall);
+        let shapes = cell_shapes(LaneForm::Both, GridAttribute::Value, cell, inner, &tall);
         assert!(same(&shapes[1..], &[full]), "{cell:?}");
     }
 }
@@ -503,7 +578,7 @@ fn a_short_lane_has_a_length_mark_in_its_gap() {
 #[test]
 fn a_scrolled_grid_draws_the_length_mark_in_view() {
     let view = GridView { across: 16, ..grid() };
-    let lane = vec![GridCell { on: false, value: 0.0 }; 20];
+    let lane = vec![GridCell::new(false, 0.0); 20];
     let data = GridData {
         lanes: vec![lane.clone(), lane],
         steps: vec![64, 64],

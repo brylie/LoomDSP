@@ -18,9 +18,10 @@ fn grid(lanes: usize, across: u8, drawn: usize, steps: usize) -> (GridView, Grid
         scrolls: steps > usize::from(across),
     };
     let data = GridData {
-        lanes: vec![vec![GridCell { on: false, value: 0.0 }; drawn]; lanes],
+        lanes: vec![vec![GridCell::new(false, 0.0); drawn]; lanes],
         steps: vec![steps; lanes],
         chords: vec![Vec::new(); lanes],
+        ..GridData::default()
     };
     (view, data)
 }

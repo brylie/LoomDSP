@@ -202,10 +202,20 @@ impl App {
             // come first; a gate cell has no Set value… (panel-widgets.md,
             // Step grid, Context menu).
             if let Some(((lane, step), widget)) = self.overlays.tile_menu_cell().zip(widget) {
-                if matches!(
-                    self.grid_lane_kind(module, widget, lane),
-                    Some(loom_core::LaneKind::Values | loom_core::LaneKind::Both)
-                ) {
+                // In an attribute view, Chance and Repeat are values on every
+                // lane, and Accent is a gate (panel-widgets.md, Step grid,
+                // Step attributes).
+                let kind = self.grid_lane_kind(module, widget, lane);
+                let settable = match self.session.data_widgets.shown(module, widget) {
+                    loom_canvas::GridAttribute::Value => {
+                        matches!(kind, Some(loom_core::LaneKind::Values | loom_core::LaneKind::Both))
+                    }
+                    loom_canvas::GridAttribute::Chance | loom_canvas::GridAttribute::Repeat => {
+                        kind.is_some_and(|kind| kind != loom_core::LaneKind::Chords)
+                    }
+                    loom_canvas::GridAttribute::Accent => false,
+                };
+                if settable {
                     items.push(MenuItem {
                         id: id.clone().with("set_cell"),
                         label: SET_CELL.to_string(),

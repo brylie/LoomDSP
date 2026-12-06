@@ -676,6 +676,56 @@ fn playing_step(g: &mut Gallery, zoom: f32) -> Recording {
     record(g)
 }
 
+/// [`step_grid`] at `zoom`, with attributes on off gates and on gates, the
+/// grid showing `shows` (panel-widgets.md, Step grid, Step attributes): in
+/// the lane of gates and values, the off gate at 0.5 has a chance of 0.5
+/// and the on gate at 0.75 a repeat of 3; in the gate lane, the second
+/// step, off, is accented, and the first, on, has a chance of 0.25.
+fn attribute_grid(g: &mut Gallery, shows: loom_canvas::GridAttribute, zoom: f32) -> Recording {
+    use loom_core::{ModuleId, Pattern, SlotData, Step};
+    let id = sequence_grid(g, zoom);
+    let slot = loom_modules::test_modules::SEQUENCE
+        .data_index("pattern")
+        .expect("the slot");
+    let app = g.ui.app_mut();
+    let Some(SlotData::Pattern(pattern)) = app
+        .session
+        .controller
+        .graph()
+        .node(ModuleId(id))
+        .and_then(|n| n.data(slot))
+        .cloned()
+    else {
+        panic!("the pattern");
+    };
+    let mark = |p: Pattern, lane, at, change: fn(Step) -> Step| {
+        let step = change(p.step(lane, at));
+        p.with_step(lane, at, step)
+    };
+    let marked = mark((*pattern).clone(), 0, 1, |s| Step { chance: 0.5, ..s })
+        .and_then(|p| mark(p, 0, 0, |s| Step { repeat: 3, ..s }))
+        .and_then(|p| mark(p, 1, 1, |s| Step { accent: true, ..s }))
+        .and_then(|p| mark(p, 1, 0, |s| Step { chance: 0.25, ..s }))
+        .expect("a pattern that fits the slot");
+    app.session
+        .controller
+        .set_data_all(vec![(
+            ModuleId(id),
+            slot,
+            SlotData::Pattern(std::sync::Arc::new(marked)),
+        )])
+        .expect("the pattern");
+    let widgets = loom_modules::test_modules::SEQUENCE.panel.widgets;
+    let picker = widgets
+        .iter()
+        .position(|w| w.shows_grid() == Some("pattern"))
+        .expect("the picker");
+    app.pick_app_list(id, picker, shows.index());
+    app.refresh_values();
+    let _ = g.ui.redraw();
+    record(g)
+}
+
 /// [`step_grid`] at `zoom`, with the lane of gates and values pressed on
 /// `step`, before the press is a click or a drag: the cell's pressed fill
 /// over its bar (panel-widgets.md, Step grid, Pointer).
@@ -1188,6 +1238,34 @@ fn views() -> Vec<View> {
             test_modules: true,
             reduced: false,
             build: |g| playing_step(g, DARK.detail_zooms().reduced),
+        },
+        View {
+            name: "step-grid-ticks",
+            shows: &["off gates that hold a chance or an accent show a tick in the Value view; an on gate shows none"],
+            patch: None,
+            test_modules: true,
+            reduced: false,
+            build: |g| attribute_grid(g, loom_canvas::GridAttribute::Value, 1.0),
+        },
+        View {
+            name: "step-grid-chance",
+            shows: &[
+                "the attribute picker on Chance",
+                "each cell's chance as a bar: an off gate's faint, with a tick; an on gate's in the value colour",
+                "the chord lane keeps its chords",
+            ],
+            patch: None,
+            test_modules: true,
+            reduced: false,
+            build: |g| attribute_grid(g, loom_canvas::GridAttribute::Chance, 1.0),
+        },
+        View {
+            name: "step-grid-accent",
+            shows: &["the Accent view: an accented off gate filled faint, with a tick"],
+            patch: None,
+            test_modules: true,
+            reduced: false,
+            build: |g| attribute_grid(g, loom_canvas::GridAttribute::Accent, 1.0),
         },
         View {
             name: "step-grid-pressed",

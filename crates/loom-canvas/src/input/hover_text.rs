@@ -420,11 +420,14 @@ impl CanvasModel<'_> {
                 let cell = cells.get(step)?;
                 let value = super::cell_value_text(cell.value);
                 let gate = if cell.on { "on" } else { "off" };
-                let holds = match lane_view.form {
-                    LaneForm::Gates => gate.to_owned(),
-                    LaneForm::Values => value,
-                    LaneForm::Both => format!("{gate}, {value}"),
-                    LaneForm::Chords => data
+                // An attribute view says the attribute; the Value view says
+                // what the cell holds.
+                let holds = match (data.shows.words(lane_view.form, *cell), lane_view.form) {
+                    (Some(words), _) => words,
+                    (None, LaneForm::Gates) => gate.to_owned(),
+                    (None, LaneForm::Values) => value,
+                    (None, LaneForm::Both) => format!("{gate}, {value}"),
+                    (None, LaneForm::Chords) => data
                         .chords
                         .get(lane)
                         .and_then(|chords| chords.get(step)?.clone())

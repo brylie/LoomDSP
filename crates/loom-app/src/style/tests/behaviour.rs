@@ -410,4 +410,9 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "PAGE_STEP",
         "what Page Up and Page Down add to a grabbed cell's value: a gesture",
     ),
+    behaviour(
+        "crates/loom-canvas/src/grid_attribute.rs",
+        "REPEAT_STOP",
+        "one stop of a step's repeat as a cell's value: the data's range",
+    ),
 ];

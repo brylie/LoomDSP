@@ -121,7 +121,10 @@ impl App {
                 use crate::canvas::access::{LET_GO_SAID, grab_said, grab_words};
                 match grab_said(self.a11y.cell, cell) {
                     Some(said) => self.alerts.announce(said),
-                    None => self.alerts.uncover_hint_from(&[LET_GO_SAID, &grab_words()]),
+                    None => {
+                        let shows = cell.map_or(loom_canvas::GridAttribute::Value, |cell| cell.shows);
+                        self.alerts.uncover_hint_from(&[LET_GO_SAID, &grab_words(shows)]);
+                    }
                 }
                 self.a11y.cell = cell;
             }
@@ -196,7 +199,8 @@ impl App {
                 widget,
                 edit,
                 moving,
-            } => self.grid_edit(module, widget, &edit, moving),
+                shows,
+            } => self.grid_edit(module, widget, &edit, moving, shows),
             CanvasEvent::GridRelease { moved, hold_for, .. } => self.grid_release(moved, hold_for),
             CanvasEvent::GridCancel { .. } => self.grid_cancel(),
             CanvasEvent::GestureStart => {

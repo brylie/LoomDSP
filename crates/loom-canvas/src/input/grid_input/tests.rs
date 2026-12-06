@@ -73,7 +73,7 @@ fn scene() -> Scene {
 /// The grid's cells: 4 steps a lane, the first gate on, values at 0.5,
 /// the both lane's first gate on at 0.25, and a chord on the first step.
 fn views() -> DataViews {
-    let cell = |on, value| GridCell { on, value };
+    let cell = |on, value| GridCell::new(on, value);
     let mut views = DataViews::default();
     views.set(
         TILE,
@@ -178,6 +178,7 @@ fn edit(edit: GridEdit, moving: bool) -> CanvasEvent {
         widget: GRID_WIDGET,
         edit,
         moving,
+        shows: crate::GridAttribute::Value,
     }
 }
 
@@ -944,4 +945,108 @@ fn a_cell_a_shorter_lane_hides_hovers_as_its_mark() {
     let target = shorter.hover_target(&state);
     assert_eq!(target, Some(HoverTarget::Mark(TILE, GRID_WIDGET, GATE)));
     assert!(shorter.hover_content(&state, target.unwrap()).is_some());
+}
+
+/// The grid's cells, as [`views`] gives them, showing `shows`: the second
+/// gate, off, has a chance of 0.5.
+fn views_showing(shows: crate::GridAttribute) -> DataViews {
+    let mut data = views().grid(TILE, GRID_WIDGET).unwrap().clone();
+    data.shows = shows;
+    data.lanes[GATE][1].chance = 0.5;
+    let mut views = DataViews::default();
+    views.set(TILE, GRID_WIDGET, data);
+    views
+}
+
+/// An edit made in the view `shows`.
+fn edit_in(edit: GridEdit, moving: bool, shows: crate::GridAttribute) -> CanvasEvent {
+    CanvasEvent::GridEdit {
+        module: TILE,
+        widget: GRID_WIDGET,
+        edit,
+        moving,
+        shows,
+    }
+}
+
+/// In the Chance view every lane takes the pointer as a value lane: a
+/// click on a gate cell changes nothing, a drag by height moves its chance
+/// from where it was, and each edit carries the view it was made in. The
+/// hover says the chance, and that the gate is off.
+#[test]
+fn a_chance_drags_by_height_and_a_click_does_nothing() {
+    let (scene, selected) = (scene(), BTreeSet::new());
+    let views = views_showing(crate::GridAttribute::Chance);
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = state();
+    let now = Instant::now();
+    let at = cell(&canvas, GATE, 1, STILL);
+    assert_eq!(
+        grid_events(press(&canvas, &mut state, at, now)),
+        [pressed(GATE, 1, false)]
+    );
+    let up = at + Vector::new(0.0, -40.0);
+    let chance = GridEdit::Value {
+        lane: GATE,
+        step: 1,
+        value: 0.7,
+    };
+    assert_eq!(
+        grid_events(drag(&canvas, &mut state, up, now)),
+        [edit_in(chance, true, crate::GridAttribute::Chance)]
+    );
+    assert_eq!(grid_events(release(&canvas, &mut state, up, now)), [released(true)]);
+    let click = cell(&canvas, GATE, 2, STILL);
+    let _ = press(&canvas, &mut state, click, now);
+    assert_eq!(
+        grid_events(release(&canvas, &mut state, click, now)),
+        [released(false)],
+        "a click alone changes nothing"
+    );
+    let (label, value, _) = hover_words(&canvas, cell(&canvas, GATE, 1, STILL)).unwrap();
+    assert_eq!(
+        format!("{label}: {}", value.unwrap()),
+        "Gate: Step 2 of 4, chance 50%, gate off"
+    );
+    assert_eq!(
+        hover_words(&canvas, cell(&canvas, CHORD, 0, STILL))
+            .unwrap()
+            .1
+            .as_deref(),
+        Some("Step 1 of 4, no chord")
+    );
+}
+
+/// In the Accent view every lane takes the pointer as a gate lane: a
+/// press flips the accent at once, whatever the gate, and a second press on
+/// the same cell resets it, in that view.
+#[test]
+fn an_accent_flips_on_a_press() {
+    let (scene, selected) = (scene(), BTreeSet::new());
+    let views = views_showing(crate::GridAttribute::Accent);
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = state();
+    let now = Instant::now();
+    let at = cell(&canvas, VALUE, 2, STILL);
+    let set = GridEdit::Set {
+        lane: VALUE,
+        steps: 2..=2,
+        on: true,
+    };
+    assert_eq!(
+        grid_events(press(&canvas, &mut state, at, now)),
+        [
+            pressed(VALUE, 2, false),
+            edit_in(set, false, crate::GridAttribute::Accent)
+        ]
+    );
+    let _ = release(&canvas, &mut state, at, now);
+    let reset = GridEdit::Reset { lane: VALUE, step: 2 };
+    assert_eq!(
+        grid_events(press(&canvas, &mut state, at, now)),
+        [
+            pressed(VALUE, 2, true),
+            edit_in(reset, false, crate::GridAttribute::Accent)
+        ]
+    );
 }

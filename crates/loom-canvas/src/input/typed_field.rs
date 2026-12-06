@@ -143,6 +143,34 @@ pub fn cell_value_text(value: f32) -> String {
     format!("{value:.2}")
 }
 
+/// Why text typed on a cell in the Repeat view is not a repeat.
+pub const REPEAT_NOT_A_NUMBER: &str = "Type a whole number from 1 to 4.";
+
+/// The text a cell's field opens with in the view `shows`, from the cell's
+/// `value` as that view reads it: a repeat as its whole number, anything
+/// else with two decimals (panel-widgets.md, Step grid, Step attributes).
+pub fn cell_field_text(shows: crate::GridAttribute, value: f32) -> String {
+    match shows {
+        crate::GridAttribute::Repeat => crate::repeat_of(value).to_string(),
+        _ => cell_value_text(value),
+    }
+}
+
+/// The value from 0 to 1 that text typed on a cell in the view `shows`
+/// sets: a repeat from 1 to 4, rounded to a whole number and kept in that
+/// range, or else a number from 0 to 1 ([`cell_value`]).
+pub fn cell_field_value(shows: crate::GridAttribute, text: &str) -> Result<f32, &'static str> {
+    if shows != crate::GridAttribute::Repeat {
+        return cell_value(text);
+    }
+    let typed: f32 = text.trim().replace(',', ".").parse().map_err(|_| REPEAT_NOT_A_NUMBER)?;
+    if !typed.is_finite() {
+        return Err(REPEAT_NOT_A_NUMBER);
+    }
+    let repeat = typed.round().clamp(1.0, f32::from(crate::MOST_REPEAT)) as u8;
+    Ok(crate::repeat_value(repeat))
+}
+
 /// Where the line with the reason for bad text goes: below the field, or above
 /// it when there is no room below, and inside the canvas. `width` is what the
 /// reason needs. A wider reason than the canvas is cut at its edge.
@@ -206,7 +234,9 @@ impl CanvasModel<'_> {
     ) -> impl Fn(&str) -> Result<(), String> + '_ {
         move |text| {
             if cell {
-                return cell_value(text).map(|_| ()).map_err(str::to_string);
+                return cell_field_value(self.grid_shows(module, widget), text)
+                    .map(|_| ())
+                    .map_err(str::to_string);
             }
             self.typed_check
                 .as_ref()
@@ -231,11 +261,11 @@ impl CanvasModel<'_> {
         {
             return;
         }
-        let Some((_, _, data)) = self.grid_parts(module, widget) else {
+        let Some(cell) = self.shown_cell(module, widget, lane, step) else {
             return;
         };
-        let value = data.lanes[lane][step].value;
-        let field = TypedField::opened(cell_value_text(value), self.draft_check(module, widget, true));
+        let text = cell_field_text(self.grid_shows(module, widget), cell.value);
+        let field = TypedField::opened(text, self.draft_check(module, widget, true));
         state.focus.open_typing(field.on_cell((lane, step)));
     }
 
@@ -345,7 +375,8 @@ impl CanvasModel<'_> {
                     // A cell's value is one step of its own
                     // (panel-widgets.md, Step grid, Context menu).
                     Some((lane, step)) => {
-                        if let Ok(value) = cell_value(&field.draft.text) {
+                        let shows = self.grid_shows(module, widget);
+                        if let Ok(value) = cell_field_value(shows, &field.draft.text) {
                             self.end_edit_group(out, true);
                             self.emit(
                                 out,
@@ -354,6 +385,7 @@ impl CanvasModel<'_> {
                                     widget,
                                     edit: GridEdit::Value { lane, step, value },
                                     moving: false,
+                                    shows,
                                 },
                             );
                         }

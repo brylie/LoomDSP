@@ -2262,6 +2262,42 @@
             "nearest_role": { "role": "roles.light_off", "delta_e": 0.0, "vision": "normal" }
           }
         }
+      },
+      "cell_faint": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.6431, 0.4627, 0.1647], "alpha": 1.0000, "hex": "#a4762a" },
+        "$description": "The fill of an off gate's attribute in an attribute view, and of nothing else: fainter than the value colour, so it reads as a step that does not play, and still 3:1 on the tile, so faint means less emphasis, not less contrast (panel-widgets.md, Step grid, Step attributes).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "colour",
+            "use": "mark",
+            "checked_on": [{ "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 3.37 }],
+            "nearest_role": { "role": "roles.warning", "delta_e": 10.9, "vision": "deuteranopia" }
+          }
+        }
+      },
+      "cell_tick": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.7686, 0.7843, 0.8157], "alpha": 1.0000, "hex": "#c4c8d0" },
+        "$description": "The tick in the top right corner of an off gate that holds a chance, a repeat, or an accent, or whose attribute draws faint: a mark 3:1 on the tile, inside a band of tile colour, so it never touches the fill under it.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "colour",
+            "use": "mark",
+            "checked_on": [{ "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 8.10 }],
+            "nearest_role": { "role": "roles.audio", "delta_e": 11.8, "vision": "protanopia" }
+          }
+        }
+      },
+      "cell_tick_side": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The side of that tick, a square.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
       }
     },
     "clock_mark": {

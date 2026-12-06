@@ -66,13 +66,15 @@ pub use grid_input::{
     BOTH_HINT, BOTH_SCROLL_HINT, CHORD_HINT, CHORD_SCROLL_HINT, GATE_HINT, GATE_SCROLL_HINT, VALUE_HINT,
     VALUE_SCROLL_HINT,
 };
-pub use grid_keys::{BOTH_KEYS_HINT, GATE_KEYS_HINT, GRAB_HINT, VALUE_KEYS_HINT, grid_value_step};
+pub use grid_keys::{
+    BOTH_KEYS_HINT, GATE_KEYS_HINT, GRAB_HINT, REPEAT_GRAB_HINT, VALUE_KEYS_HINT, grab_hint, grid_value_step,
+};
 pub use grid_scroll::{ARROW_WAIT, REDUCED_SCROLL_STEP, SCROLL_HINT, SCROLL_STEP, SCROLLS_TAIL, THUMB_HOVER};
 pub use panel_edit::{EditEvent, EditGrab, EditItem, EditKind, PanelEdit, outline_dashes, panel_grip, panel_room};
 // What the widget's text drawing needs from the files below.
 pub(crate) use overlay::learned_label;
 pub(crate) use typed_field::{FIELD_HEIGHT_PX, FIELD_PADDING_PX, FIELD_TEXT_PX, FIELD_WIDTH_PX, typed_reason_bounds};
-pub use typed_field::{cell_value, cell_value_text};
+pub use typed_field::{REPEAT_NOT_A_NUMBER, cell_field_text, cell_field_value, cell_value, cell_value_text};
 
 /// Two presses on the same control within this time reset it.
 const DOUBLE_CLICK: Duration = Duration::from_millis(400);
@@ -1802,10 +1804,17 @@ impl CanvasInput {
                 step,
             });
         }
+        let shows = self
+            .focus
+            .control()
+            .map_or(crate::GridAttribute::Value, |(module, widget)| {
+                model.grid_shows(module, widget)
+            });
         let cell = cell_after.map(|cell| FocusedCell {
             lane: cell.lane,
             step: cell.step,
             grab: cell.grab,
+            shows,
         });
         if after != before {
             out.emit(CanvasEvent::FocusChanged(after));

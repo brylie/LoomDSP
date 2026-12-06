@@ -2889,7 +2889,9 @@ impl App {
                 // A menu item is a new action: it ends a step an inspector
                 // slider left open, so the reset is a step of its own.
                 self.close_slider_gesture();
-                self.grid_edit(tile, widget, &loom_canvas::GridEdit::Reset { lane, step }, false);
+                // The menu resets the part of the step its grid shows.
+                let shows = self.session.data_widgets.shown(tile, widget);
+                self.grid_edit(tile, widget, &loom_canvas::GridEdit::Reset { lane, step }, false, shows);
             }
             Message::GridSetValue {
                 tile,

@@ -467,6 +467,11 @@ pub enum CanvasEvent {
         /// at most once a frame. A press, a release, a key, and a reset
         /// are sent at once.
         moving: bool,
+        /// What the grid showed as the edit was made: the value, or the
+        /// attribute the edit writes (panel-widgets.md, Step grid, Step
+        /// attributes). The edit carries it, so a gesture never splits
+        /// between two attributes.
+        shows: crate::GridAttribute,
     },
     /// The press on a step grid let go: the grid's gesture ends, in place of
     /// [`CanvasEvent::GestureEnd`]. Also sent when the drag is cut off, as
@@ -590,4 +595,6 @@ pub struct FocusedCell {
     pub step: usize,
     /// True while the cell's value is grabbed.
     pub grab: bool,
+    /// What the grid shows, which says what keys change a grabbed cell.
+    pub shows: crate::GridAttribute,
 }
