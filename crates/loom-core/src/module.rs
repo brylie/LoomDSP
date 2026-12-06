@@ -146,7 +146,8 @@ pub struct ProcessContext<'a> {
     /// Data the isolation helpers give the module under test.
     pub(crate) data: &'a [crate::SlotData],
     /// The patch's active scale for each frame of this call, as the Scale
-    /// and tuning module's `scale` output holds it. Empty for a module that
+    /// and tuning module's `scale` output holds it: a phase, scale
+    /// `floor(value × N)` of N (`ScaleTables::index`). Empty for a module that
     /// does not follow the patch scale, which then reads the first scale.
     pub(crate) active_scale: &'a [f32],
     /// The patch's tuning and scales (scale-and-tuning.md).

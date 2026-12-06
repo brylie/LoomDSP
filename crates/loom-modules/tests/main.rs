@@ -49,6 +49,7 @@ mod reference;
 mod reset;
 mod reverb;
 mod scale;
+mod scale_phase;
 mod selector_stereo;
 mod shapers;
 mod slots;

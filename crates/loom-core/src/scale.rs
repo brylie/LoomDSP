@@ -36,16 +36,22 @@ impl ScaleTables {
         scales: ScaleSet::CHROMATIC,
     };
 
-    /// The scale an active-scale value names: its whole part, from 0, held
-    /// to the stored scales. NaN and values below 0 give the first scale.
-    /// A value past the last gives the last, since a change to the number of
+    /// The scale an active-scale value names. The value is a phase, "which
+    /// one of N" as a Selector reads it: scale `floor(value × N)`, from 0,
+    /// for N stored scales, held to the last. The Scale and Tuning module
+    /// writes it with the count of the same tables, the ones
+    /// `ProcessContext::scale_tables` gives every reader in that block, so
+    /// the two agree. NaN and values below 0 give the first scale. A value
+    /// past the last scale gives the last, since a change to the number of
     /// scales and its new tables may land on different blocks.
     #[inline]
     pub fn index(&self, value: f32) -> usize {
-        if value.is_nan() || value < 1.0 {
+        let count = self.scales.count();
+        let scaled = value * count as f32;
+        if scaled.is_nan() || scaled < 1.0 {
             return 0;
         }
-        (value as usize).min(self.scales.count() - 1)
+        (scaled as usize).min(count - 1)
     }
 
     /// Scale `index` over the tuning, held to the stored scales.
