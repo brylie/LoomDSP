@@ -153,6 +153,8 @@ pub struct TransportInfo {
     /// Frames from the anchor to the first frame of this call.
     offset: u64,
     jumped: bool,
+    /// The jump was a return to bar 1 by a reset or a MIDI Start.
+    reset: bool,
     limit: Option<f64>,
 }
 
@@ -184,6 +186,7 @@ impl TransportInfo {
             anchor_position: position,
             offset: 0,
             jumped: false,
+            reset: false,
             limit: None,
         }
     }
@@ -191,6 +194,14 @@ impl TransportInfo {
     /// Marks the first frame of this call as a jump, for testing modules.
     pub fn with_jump(mut self, jumped: bool) -> Self {
         self.jumped = jumped;
+        self
+    }
+
+    /// Marks the first frame of this call as a reset, for testing modules.
+    /// A reset is also a jump.
+    pub fn with_reset(mut self, reset: bool) -> Self {
+        self.reset = reset;
+        self.jumped |= reset;
         self
     }
 
@@ -240,6 +251,14 @@ impl TransportInfo {
     /// call.
     pub fn jumped(&self) -> bool {
         self.jumped
+    }
+
+    /// True when the jump at the first frame of this call was a return to
+    /// bar 1 by a reset (the Reset button, the `reset` input, the
+    /// controller) or a MIDI Start. A time signature change, a Song Position
+    /// Pointer, or a resync after clock loss is a jump but not a reset.
+    pub fn was_reset(&self) -> bool {
+        self.reset
     }
 
     /// Beat phase at frame `frame` of this call, from 0 up to 1. A beat is
@@ -301,6 +320,7 @@ impl TransportInfo {
         Self {
             offset: self.offset + frames as u64,
             jumped: self.jumped && frames == 0,
+            reset: self.reset && frames == 0,
             ..self
         }
     }
@@ -348,8 +368,10 @@ pub(crate) struct Transport {
     sample_rate: f32,
     anchor_sample: u64,
     anchor_position: f64,
-    /// A reset happened. The next block starts with a jump.
+    /// The position jumped. The next block starts with a jump.
     jump_pending: bool,
+    /// The jump was a reset ([`TransportInfo::was_reset`]).
+    reset_pending: bool,
     limit: Option<f64>,
 }
 
@@ -361,6 +383,7 @@ impl Transport {
             anchor_sample: 0,
             anchor_position: 0.0,
             jump_pending: false,
+            reset_pending: false,
             limit: None,
         }
     }
@@ -378,6 +401,7 @@ impl Transport {
             anchor_position: self.anchor_position,
             offset: sample - self.anchor_sample,
             jumped: self.jump_pending,
+            reset: self.reset_pending,
             limit: self.limit,
         }
     }
@@ -436,9 +460,11 @@ impl Transport {
         }
     }
 
-    /// Returns to bar 1 at `sample`, running or stopped, and marks a jump.
+    /// Returns to bar 1 at `sample`, running or stopped, and marks a jump
+    /// that is a reset.
     pub fn reset(&mut self, sample: u64) {
         self.locate(sample, 0.0, true);
+        self.reset_pending = true;
     }
 
     /// Moves the anchor to a specified position and clears its interpolation limit.
@@ -457,6 +483,7 @@ impl Transport {
     /// Called after each block: a jump lasts one frame.
     pub fn end_block(&mut self) {
         self.jump_pending = false;
+        self.reset_pending = false;
     }
 }
 

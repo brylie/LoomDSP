@@ -28,6 +28,7 @@ The patch's tempo, time signature, and play state. Every patch has exactly one.
 | **On bar** (`bar`) | gate | unipolar | Fires at the start of each bar while the transport runs. |
 | **On beat** (`beat`) | gate | unipolar | Fires at the start of each beat while the transport runs. |
 | **Jump** (`jump`) | gate | unipolar | Fires when the position jumps: a reset or a new time signature. |
+| **Reset** (`reset`) | gate | unipolar | Fires when the transport returns to bar 1 by the Reset button, a trigger into reset, or a MIDI Start, and not on a new time signature. |
 
 ## Parameters
 
@@ -58,9 +59,9 @@ The patch's tempo, time signature, and play state. Every patch has exactly one.
 Every patch has one Transport, and you cannot add a second or delete it. It is where the patch's musical time is set: the tempo, the time signature, and whether time runs. Modules that follow the transport (an LFO in synced mode, Phase Scale, the Clock) read it without cables.
 
 - **Run** starts and stops time. Stopping holds the position, so synced modules hold their phase; running continues from there. Space does the same when no panel control has focus.
-- **Reset** returns to bar 1 and fires **Jump** once.
+- **Reset** returns to bar 1 and fires **Jump** and the **Reset** output once. A MIDI Start does the same, since it plays from the top.
 - A gate into the **run** input decides over the toggle while it is connected, and the toggle shows what it sets. A trigger into **reset** resets. Both inputs are read on a grid of 32 frames, so they take effect up to 0.7 ms later at 48 kHz, the same at any buffer size.
-- A new time signature is a jump too: the bar grid moves at once, **Jump** fires, and no skipped bars fire.
+- A new time signature is a jump too: the bar grid moves at once, **Jump** fires, and no skipped bars fire. The **Reset** output does not fire, so patch **Reset** where a part should start again from the top, such as a song's part counter.
 - **On bar** and **On beat** fire on the same frames as a Phase Trigger on the **Bar** and **Beat** phases.
 
 ## Example patch
