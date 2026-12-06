@@ -30,7 +30,8 @@
 //! `fx-delay/none` is the same graph with no Delay, so subtracting it gives
 //! the Delay's own cost. The `fx-reverb` group does the same for the Reverb,
 //! with `moving` (Size turned on every block), `assigned` (an LFO on Size),
-//! and `changing` (a new mode every 107 ms, 40 blocks at 48 kHz), and `fx-reverb-worst` prints
+//! `changing` (a new mode every 107 ms, 40 blocks at 48 kHz, Spring among
+//! them), and `spring-96k` (Spring at 96 kHz), and `fx-reverb-worst` prints
 //! `changing`'s mean time a sample and its worst block at 48 and 192 kHz,
 //! each against that rate's own cap.
 //!
@@ -492,10 +493,11 @@ fn flip_blocks(rate: f32) -> u32 {
     (FLIP_BLOCKS as f32 * rate / 48_000.0).ceil() as u32
 }
 
-/// The modes a flipping Reverb steps through: Hall, Cloud, Plate, Hall,
-/// Room, Cloud, so Cloud's all-passes in the lines fade in and out, and
-/// every change is from or to long lines.
-const FLIP_MODES: [f32; 6] = [1.0, 3.0, 2.0, 1.0, 0.0, 3.0];
+/// The modes a flipping Reverb steps through: Hall, Spring, Hall, Cloud,
+/// Plate, Hall, Room, Spring, Cloud, so the network and Spring take over
+/// from each other both ways, with a reset each time, Cloud's all-passes in
+/// the lines fade in and out, and every change is from or to long lines.
+const FLIP_MODES: [f32; 9] = [1.0, 4.0, 1.0, 3.0, 2.0, 1.0, 0.0, 4.0, 3.0];
 
 /// The index of the Reverb's parameter `name`.
 fn reverb_param(name: &str) -> usize {
@@ -510,8 +512,9 @@ fn reverb_param(name: &str) -> usize {
 /// (the timed block includes the control thread's `set_param`); `assigned`,
 /// Hall with a 2 Hz LFO assigned to Size, so the lengths follow a modulated
 /// size with no knob turned; and `changing`, Hall changing mode every
-/// [`FLIP_BLOCKS`] blocks, so the early taps crossfade and the lengths glide
-/// (reverb.md, rule 22).
+/// [`FLIP_BLOCKS`] blocks, so the early taps crossfade, the lengths glide, and
+/// the network and Spring take over from each other; and `spring-96k`,
+/// Spring at 96 kHz, whose cap is 4% of its own real time (reverb.md, rule 22).
 fn reverb_cases() -> Vec<Case> {
     let spec = &loom_modules::fx::reverb::REVERB.params[reverb_param("mode")];
     let modes = (0..=spec.max as u32).map(|mode| {
@@ -551,9 +554,12 @@ fn reverb_cases() -> Vec<Case> {
             Player::new(parts, None).flipping(reverb, reverb_param("mode"), FLIP_BLOCKS)
         }),
     };
+    let spring_96k = Case::new("fx-reverb/spring-96k", || {
+        effect_on_noise("loom.fx.reverb", Some(4.0), EngineConfig::with_sample_rate(96_000.0)).0
+    });
     core::iter::once(none)
         .chain(modes)
-        .chain([moving, assigned, changing])
+        .chain([moving, assigned, changing, spring_96k])
         .collect()
 }
 
