@@ -203,3 +203,19 @@ fn a_cell_s_menu_follows_the_shown_attribute() {
     assert_eq!(first(&mut ui, GridAttribute::Accent), crate::menus::RESET_CELL);
     assert_eq!(first(&mut ui, GridAttribute::Value), crate::menus::RESET_CELL);
 }
+
+/// Tab from a grabbed cell in the Repeat view gives the line back: the
+/// repeat's grab words do not stay once the keys have left the grid.
+#[test]
+fn tab_from_a_repeat_grab_uncovers_the_line() {
+    let mut ui = sequence(marked());
+    show(&mut ui, GridAttribute::Repeat);
+    ui.a11y_action(&cell(GATE, 0), Action::Focus);
+    let _ = ui.redraw();
+    let _ = ui.tap(Key::Enter, Modifiers::NONE);
+    let grabbed = crate::canvas::access::grab_words(GridAttribute::Repeat);
+    assert_eq!(ui.app().alerts.status(), grabbed);
+    let _ = ui.tap(Key::Tab, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_ne!(ui.app().alerts.status(), grabbed, "the grab words go");
+}

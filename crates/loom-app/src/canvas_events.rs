@@ -122,7 +122,11 @@ impl App {
                 match grab_said(self.a11y.cell, cell) {
                     Some(said) => self.alerts.announce(said),
                     None => {
-                        let shows = cell.map_or(loom_canvas::GridAttribute::Value, |cell| cell.shows);
+                        // With the keys gone from the grid, the words to
+                        // take back are those of the view they left.
+                        let shows = cell
+                            .or(self.a11y.cell)
+                            .map_or(loom_canvas::GridAttribute::Value, |cell| cell.shows);
                         self.alerts.uncover_hint_from(&[LET_GO_SAID, &grab_words(shows)]);
                     }
                 }
@@ -147,7 +151,12 @@ impl App {
                 // A handle or a cell picked in the new focus follows as its
                 // own event.
                 self.a11y.handle = None;
-                self.a11y.cell = None;
+                // Keys that leave a grid's cell take back the line its grab
+                // or let-go said, in the words of the view they left.
+                if let Some(left) = self.a11y.cell.take() {
+                    use crate::canvas::access::{LET_GO_SAID, grab_words};
+                    self.alerts.uncover_hint_from(&[LET_GO_SAID, &grab_words(left.shows)]);
+                }
                 if control.is_some() {
                     self.session.outline.focus_port = None;
                 }
