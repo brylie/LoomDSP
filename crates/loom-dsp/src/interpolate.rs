@@ -1,7 +1,7 @@
 //! Reading between samples.
 //!
-//! [`catmull_rom`] is the 4-point cubic that `DelayLine` and the wavetable
-//! reader share: it passes through every sample, and its slope at a sample is
+//! [`catmull_rom`] is the 4-point cubic that `DelayLine`, the wavetable
+//! reader, and `SampleRead` share: it passes through every sample, and its slope at a sample is
 //! half the difference of that sample's two neighbours.
 //!
 //! Background: E. Catmull and R. Rom, "A Class of Local Interpolating Splines",
