@@ -209,7 +209,8 @@ fn a_retrigger_one_frame_into_a_release_carries_it() {
     run(&mut env, true, settings, 3_000);
     assert_eq!(env.level(), ADSR.sustain);
     run(&mut env, false, settings, 1);
-    // The release's first frame, then a rise: the delay holds that level.
+    // The release's first frame, then a rise: the release goes on falling
+    // through the delay.
     let held = env.level();
     let levels = run(
         &mut env,
@@ -271,6 +272,95 @@ fn a_delay_carries_a_decay() {
     assert!(decay.windows(2).all(|w| w[1] < w[0]), "it falls");
     let next = env.tick(true, settings);
     assert!(next > decay[99], "then the attack, from the level reached");
+}
+
+/// An envelope in AD's decay, a third of the way down, with `settings`'
+/// delay set: the next rising gate starts a delay that carries the decay.
+fn in_ads_decay(settings: Settings) -> Envelope {
+    let mut env = Envelope::new(RATE);
+    let delay = (settings.delay * RATE).round() as usize;
+    run(
+        &mut env,
+        true,
+        settings,
+        delay + frames(ADSR.attack) + frames(ADSR.decay) / 3,
+    );
+    run(&mut env, false, settings, 1);
+    assert_eq!(env.stage, Stage::Decay);
+    env
+}
+
+/// A decay carried through a delay keeps the end it started with when the
+/// mode changes during the delay (envelope.md, Changing the mode): AD's
+/// decay goes on falling to 0 after a switch to ADSR or to AR, frame for
+/// frame as in AD. A delay longer than the rest of the decay holds 0 until
+/// the attack.
+#[test]
+fn a_carried_decay_keeps_its_end_through_a_mode_change() {
+    let ad = Settings {
+        mode: Mode::Ad,
+        ..with_frames(ADSR, 100, 0)
+    };
+    for mode in [Mode::Adsr, Mode::Ar] {
+        let mut env = in_ads_decay(ad);
+        let mut kept = env.clone();
+        let switched = run(&mut env, true, Settings { mode, ..ad }, 100);
+        let in_ad = run(&mut kept, true, ad, 100);
+        assert_eq!(switched, in_ad, "{mode:?}: the decay keeps AD's end");
+        assert!(in_ad.windows(2).all(|w| w[1] < w[0]), "{mode:?}: it falls");
+    }
+
+    // The delay outlasts the decay: the level reaches 0 and stays there,
+    // also in ADSR, whose own decay would stop at the sustain level.
+    let rest = frames(ADSR.decay);
+    let long = Settings {
+        mode: Mode::Ad,
+        ..with_frames(ADSR, rest as u32, 0)
+    };
+    let mut env = in_ads_decay(long);
+    let levels = run(
+        &mut env,
+        true,
+        Settings {
+            mode: Mode::Adsr,
+            ..long
+        },
+        rest,
+    );
+    assert_eq!(levels[rest - 1], 0.0, "the decay reached 0");
+    let zero = levels.iter().position(|&v| v == 0.0).unwrap();
+    assert!(levels[zero..].iter().all(|&v| v == 0.0), "0 holds until the attack");
+    assert!(
+        env.tick(
+            true,
+            Settings {
+                mode: Mode::Adsr,
+                ..long
+            }
+        ) > 0.0,
+        "then the attack"
+    );
+}
+
+/// A retrigger during a delay that carries a fall keeps that fall: the delay
+/// starts again, and the decay goes on falling through both delays
+/// (envelope.md, Delay). Here the gate falls for one frame 30 frames into the
+/// delay and rises again; all 131 frames equal the decay with no retrigger,
+/// and the attack starts after the second delay's 100 frames.
+#[test]
+fn a_retrigger_during_a_carried_fall_keeps_it() {
+    let ad = Settings {
+        mode: Mode::Ad,
+        ..with_frames(ADSR, 100, 0)
+    };
+    let mut env = in_ads_decay(ad);
+    let mut untouched = env.clone();
+    let mut levels = run(&mut env, true, ad, 30);
+    levels.extend(run(&mut env, false, ad, 1));
+    levels.extend(run(&mut env, true, ad, 100));
+    let decay = run(&mut untouched, false, ad, 131);
+    assert_eq!(levels, decay);
+    assert!(env.tick(true, ad) > decay[130], "then the attack");
 }
 
 /// A gate that rises during a release with a delay set lets the release go

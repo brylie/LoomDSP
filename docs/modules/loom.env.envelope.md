@@ -36,7 +36,7 @@ A level from 0 to 1 that a gate starts: ADSR and AR follow the gate and AD runs 
 | **Curve** (`curve`) | -1 to 1 | 0 | Bends every stage. 0 is straight, above 0 starts fast with a slow tail, below 0 starts slow. |
 | **Delay** (`delay`) | 0 to 5 s. Control ranges 0 to 0.1, 0 to 1, 0 to 5 (default 0 to 1) | 0 s | Time to wait after the gate goes high before the attack starts. |
 | **Hold** (`hold`) | 0 to 5 s. Control ranges 0 to 0.1, 0 to 1, 0 to 5 (default 0 to 1) | 0 s | Time to stay at the top after the attack, before the decay. |
-| **Loop** (`loop`) | 0 to 1, whole numbers | 0 | While the gate is held, the envelope repeats its attack and decay. |
+| **Loop** (`loop`) | Off or On | Off | In ADSR and AD, while the gate is held, the envelope repeats its attack, hold, and decay; turned on during the sustain, it starts with the next note. |
 
 ## Panel
 
@@ -60,7 +60,7 @@ A level from 0 to 1 that a gate starts: ADSR and AR follow the gate and AD runs 
 
 Use Envelope to shape volume, filter cutoff, or modulation depth over time. In ADSR mode it starts when a gate goes high, holds the sustain level, and releases when the gate goes low. In AD mode it rises and falls once, so a one-sample trigger from a clock or sequencer plays a whole pluck. In AR mode it rises while the gate is held, stays at 1, and falls when the gate goes low, like an organ key.
 
-Delay waits after the gate goes high before the attack starts, so a second layer can swell in after the first. Hold stays at 1 for a time after the attack, so a hit punches before it falls. Both are 0 by default, and at 0 they take no time at all. Turn Loop on and the envelope repeats its attack and decay while the gate is held: a shaped LFO that starts with each note. See [Envelopes](../learn/envelopes.md) for why.
+Delay waits after the gate goes high before the attack starts, so a second layer can swell in after the first. Hold stays at 1 for a time after the attack, so a hit punches before it falls. Both are 0 by default, and at 0 they take no time at all. Turn Loop on and the envelope repeats its attack, hold, and decay while the gate is held: a shaped LFO that starts with each note. Loop shows only in ADSR and AD, since AR has no decay to loop from, and turned on during the sustain it waits for the next note. Delay's and Hold's knobs each have three ranges, 0 to 0.1, 0 to 1, and 0 to 5 seconds, which you choose in the inspector. See [Envelopes](../learn/envelopes.md) for why.
 
 Curve bends every stage. At 0 the stages are straight lines. Turn it up for a fast start and a slow tail, like a plucked string or a classic analogue envelope. Turn it down for slow swells. A new gate in the middle of a stage starts the attack again from the current level, so it never clicks.
 

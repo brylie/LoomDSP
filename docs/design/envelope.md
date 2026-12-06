@@ -85,7 +85,7 @@ A rising gate during the attack, the hold, the decay, the sustain, or the releas
 - While the gate is high, the end of the decay starts the attack again, from the level the decay reached. The hold repeats; the delay does not.
 - In AD the envelope cycles from 0 to 1 and back to 0. When the gate goes low, the cycle running finishes, and the envelope stops at 0.
 - In ADSR it cycles between `sustain` and 1. The gate going low releases.
-- Each timed stage takes whole frames, and the progress can add one frame where a time is not a whole number of frames, so a looped cycle can run up to two frames longer than its stage times add up to. A loop drifts against a clock; it is not a tempo-locked LFO.
+- Each timed stage takes whole frames, and the progress can add one frame where a time is not a whole number of frames, so a looped cycle can run about two frames longer or half a frame shorter than its stage times add up to. A loop drifts against a clock; it is not a tempo-locked LFO.
 - Loop applies only at the end of a decay. Switched on during a sustain, it takes effect at the next note. *Why:* the sustain has no end to loop from; starting an attack the moment the switch moves would be a new rule of its own.
 - AR has no decay, so the loop does not apply. Its stored value stays, and applies again when the mode goes back to ADSR or AD.
 
@@ -120,7 +120,7 @@ What each stage does when the mode changes to the one in the column. "Goes on" m
 | Delay | high | goes on | goes on | goes on, then attack, then held 1 |
 | Delay | low (AD only) | goes on, then attack, hold, and decay, then release | goes on | releases |
 | Attack | high | goes on | goes on | goes on, then held 1 |
-| Attack | low (AD only) | goes on, then decay, then release | goes on | releases |
+| Attack | low (AD only) | goes on, then hold and decay, then release | goes on | releases |
 | Hold | high | goes on | goes on | goes on, then held 1 |
 | Hold | low (AD only) | goes on, then decay, then release | goes on | releases |
 | Decay | high | restarts towards `sustain` | restarts towards 0 | attacks to 1 |

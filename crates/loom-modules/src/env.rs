@@ -135,7 +135,7 @@ pub static ENVELOPE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "loop",
             label: "Loop",
-            description: "While the gate is held, the envelope repeats its attack and decay.",
+            description: "In ADSR and AD, while the gate is held, the envelope repeats its attack, hold, and decay; turned on during the sustain, it starts with the next note.",
             min: 0.0,
             max: 1.0,
             default: 0.0,
@@ -143,6 +143,7 @@ pub static ENVELOPE: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .integer()
+        .choices(&["Off", "On"])
         .shown_when("mode", &[ADSR, AD]),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Envelope::new(config))),
