@@ -655,7 +655,8 @@ impl ParamSpec {
     /// linear and not a whole number, and this spec's range is narrower than
     /// `full`, the parameter's own (panels.md, Values on the front panel). A
     /// range that goes below 0 keeps its numbers: a share would read "50%"
-    /// where the value is 0.
+    /// where the value is 0. A parameter whose descriptor reads in percent
+    /// stays in percent at any range, so what it shows is what typing reads.
     pub fn as_share(&self, full: &ParamSpec) -> Self {
         let mut spec = *self;
         let plain = self.unit.is_empty()
@@ -663,7 +664,7 @@ impl ParamSpec {
             && !self.options.integer
             && self.options.choices.is_empty();
         let narrower = self.min < self.max && (self.max - self.min) < (full.max - full.min);
-        spec.options.percent = plain && narrower && self.min >= 0.0;
+        spec.options.percent = full.options.percent || (plain && narrower && self.min >= 0.0);
         spec
     }
 

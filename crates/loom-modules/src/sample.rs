@@ -268,7 +268,7 @@ struct Reader {
     edge: EdgeDetector,
     /// The audio last seen, as its identity and frames, or `None` after
     /// `new` and `reset`.
-    seen: Option<(usize, usize)>,
+    seen: Option<(u64, usize)>,
     /// `start` and `end` as set, shares of the recording.
     shares: [f32; 2],
     /// `crossfade` as set, in ms.
@@ -373,8 +373,7 @@ impl Module for Reader {
         match self.seen {
             // The first audio is adopted with no fade.
             None => self.hold.snap(Self::targets(first, frames)),
-            // If an address is reused with the same length, the markers are
-            // still right, and only the fade-in is missed: harmless.
+            // Each load has its own `audio_id`, so any other audio is new.
             Some(seen) if seen != identity => {
                 new_audio = true;
                 self.hold.snap(Self::targets(first, frames));

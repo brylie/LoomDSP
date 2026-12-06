@@ -584,3 +584,19 @@ fn a_descriptor_can_ask_for_a_percent() {
         assert_eq!(start.parse_value_text(text).unwrap(), 0.25, "{text}");
     }
 }
+
+/// A percent descriptor exposed on a panel stays a percent, at its full
+/// range and on a narrower one, so the control shows what typing reads: at
+/// its full range it shows "25%", and typing "25" there gives 0.25, never
+/// 0.0025.
+#[test]
+fn a_percent_descriptor_stays_a_percent_on_a_panel() {
+    let start = param("start", 0.0, 1.0, 0.0, "").percent();
+    let full = start.in_range(ParamRange::new(0.0, 1.0)).as_share(&start);
+    assert!(full.options.percent);
+    assert_eq!(full.value_text(0.25), "25%");
+    assert_eq!(full.parse_value_text("25").unwrap(), 0.25);
+    let narrow = start.in_range(ParamRange::new(0.0, 0.5)).as_share(&start);
+    assert!(narrow.options.percent);
+    assert_eq!(narrow.value_text(0.25), "50%", "a share of its own range");
+}

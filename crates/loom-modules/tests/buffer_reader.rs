@@ -211,10 +211,16 @@ fn engine() -> (EngineParts, loom_core::ModuleId) {
 
 /// Renders `frames` frames in blocks of 128 and returns the left side.
 fn render(parts: &mut EngineParts, frames: usize) -> Vec<f32> {
+    render_in(parts, frames, 128)
+}
+
+/// Renders `frames` frames in blocks of `block`, at most 512, and returns
+/// the left side.
+fn render_in(parts: &mut EngineParts, frames: usize, block: usize) -> Vec<f32> {
     let mut out = Vec::with_capacity(frames);
-    let (mut left, mut right) = ([0.0; 128], [0.0; 128]);
+    let (mut left, mut right) = ([0.0; 512], [0.0; 512]);
     while out.len() < frames {
-        let n = 128.min(frames - out.len());
+        let n = block.min(frames - out.len());
         parts.engine.process(&mut left[..n], &mut right[..n]);
         out.extend_from_slice(&left[..n]);
     }
@@ -299,8 +305,8 @@ fn a_marker_jump_fades() {
 }
 
 /// New audio through the controller: a Load while playing fades in from
-/// silence, a Clear steps to silence, and neither panics at block sizes 1
-/// and 512.
+/// silence, a Clear steps to silence, and neither panics, at block sizes
+/// 1, 77, and 512.
 #[test]
 fn new_audio_fades_in_and_a_clear_is_silent() {
     let other = {
@@ -309,15 +315,11 @@ fn new_audio_fades_in_and_a_clear_is_silent() {
         SlotData::Buffer(Arc::new(Buffer::new(vec![reversed], SAMPLE_RATE)))
     };
     let slot = READER.data_index("audio").unwrap();
-    for block in [1, 512] {
+    for block in [1, 77, 512] {
         let (mut parts, reader) = engine();
-        let mut left = vec![0.0; block];
-        let mut right = vec![0.0; block];
-        for _ in 0..(2_048 / block) {
-            parts.engine.process(&mut left, &mut right);
-        }
+        render_in(&mut parts, 2_048, block);
         parts.controller.set_data(reader, slot, other.clone()).unwrap();
-        let out = render(&mut parts, 2 * N5);
+        let out = render_in(&mut parts, 2 * N5, block);
         // The fade starts from silence: the first samples are far below the
         // tone's 0.5, and the steps are small.
         assert!(
@@ -330,7 +332,7 @@ fn new_audio_fades_in_and_a_clear_is_silent() {
             "block {block}: it plays after the fade"
         );
         parts.controller.set_data(reader, slot, SlotData::Empty).unwrap();
-        let out = render(&mut parts, 1_024);
+        let out = render_in(&mut parts, 1_024, block);
         assert!(
             out.iter().all(|&y| y == 0.0),
             "block {block}: a Clear is silent at once"
