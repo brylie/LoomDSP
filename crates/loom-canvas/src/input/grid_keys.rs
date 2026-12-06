@@ -39,11 +39,12 @@ pub fn grid_value_step(value: f32, up: bool) -> f32 {
 
 impl CanvasModel<'_> {
     /// How many cells lane `lane` of the grid at `widget` draws: its
-    /// length, and no more than the grid draws across. 0 before the app
-    /// has given the grid's data, or for a lane it does not have.
+    /// length, with the steps scrolled out of view, which the keys reach
+    /// too. 0 before the app has given the grid's data, or for a lane it
+    /// does not have.
     pub(super) fn grid_drawn(&self, module: u32, widget: usize, lane: usize) -> usize {
         self.grid_parts(module, widget)
-            .and_then(|(view, _, data)| Some(data.lanes.get(lane)?.len().min(usize::from(view.across))))
+            .and_then(|(_, _, data)| Some(data.lanes.get(lane)?.len()))
             .unwrap_or(0)
     }
 

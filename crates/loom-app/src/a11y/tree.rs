@@ -182,16 +182,31 @@ pub(crate) struct GridCells {
     /// each drawn step, `None` where the step holds no chord; empty for a
     /// lane of another kind.
     pub spoken: Vec<Vec<Option<String>>>,
+    /// The first step in view, on a grid scrolled past its first steps.
+    pub first: usize,
 }
 
 impl GridCells {
-    /// How many cells lane `lane` draws: its length, and no more than the
-    /// grid draws across, as the keys move (`loom-canvas`'s `grid_drawn`).
-    pub(crate) fn drawn(&self, across: u8, lane: usize) -> usize {
-        self.data
-            .lanes
-            .get(lane)
-            .map_or(0, |cells| cells.len().min(usize::from(across)))
+    /// How many cells lane `lane` draws: its length, with the steps
+    /// scrolled out of view, as the keys move (`loom-canvas`'s
+    /// `grid_drawn`). Cell names and set sizes count them all.
+    pub(crate) fn drawn(&self, lane: usize) -> usize {
+        self.data.lanes.get(lane).map_or(0, Vec::len)
+    }
+
+    /// The steps of lane `lane` in view, which alone have nodes: from the
+    /// first column to the last, no farther than the lane draws
+    /// (panel-widgets.md, Step grid, Screen reader).
+    pub(crate) fn in_view(&self, across: u8, lane: usize) -> std::ops::Range<usize> {
+        let drawn = self.drawn(lane);
+        let end = drawn.min(self.first + usize::from(across));
+        self.first.min(end)..end
+    }
+
+    /// The last step the first column can show: the longest lane less the
+    /// steps the grid draws across, or 0 when every lane fits.
+    pub(crate) fn last_first(&self, across: u8) -> usize {
+        loom_canvas::GridView::extent(&self.data).saturating_sub(usize::from(across))
     }
 }
 
@@ -222,6 +237,10 @@ pub(crate) enum Piece {
         /// The step, from the lane's first.
         step: usize,
     },
+    /// A step grid's scrollbar: a slider of the first step in view, there
+    /// only while the grid has steps out of view (panel-widgets.md, Step
+    /// grid, Screen reader).
+    Bar,
 }
 
 /// The keys a piece adds to its widget's ID. They are names, so they never
@@ -237,6 +256,7 @@ fn piece_keys(kind: &WidgetViewKind, piece: Piece) -> Option<(&'static str, Opti
         Piece::Axis(_) => None,
         // Keyed by the lane and the step, which `piece_id` adds.
         Piece::Lane(_) | Piece::Cell { .. } => None,
+        Piece::Bar => Some(("bar", None)),
     }
 }
 
@@ -415,10 +435,10 @@ impl WidgetIds {
         })
     }
 
-    /// The widget an ID names, and which of its nodes: the widget itself,
-    /// or a piece inside it.
-    /// The lane or the cell of a step grid an ID names, if the grid draws
-    /// it now: a cell past its lane's length has no node.
+    /// The lane, the cell, or the scrollbar of a step grid an ID names, if
+    /// the grid draws it now: a cell past its lane's length or out of view
+    /// has no node, nor has the scrollbar of a grid with nowhere to
+    /// scroll.
     fn find_grid_piece(&self, id: &UiId) -> Option<(u32, usize, Piece)> {
         let keys = id.keys();
         let numbers = |at: usize| match keys.get(at) {
@@ -431,14 +451,23 @@ impl WidgetIds {
             };
             let own = self.get(module, widget)?;
             let base = own.keys().len();
-            if !id.is_under(own) || keys.get(base) != Some(&IdKey::from("lane")) {
+            if !id.is_under(own) {
+                return None;
+            }
+            // The scrollbar has a node only while there is somewhere to
+            // scroll.
+            if keys.len() == base + 1 && keys.get(base) == Some(&IdKey::from("bar")) {
+                let scrolls = view.scrolls && cells.last_first(view.across) > 0;
+                return scrolls.then_some((module, widget, Piece::Bar));
+            }
+            if keys.get(base) != Some(&IdKey::from("lane")) {
                 return None;
             }
             let lane = numbers(base + 1).filter(|&lane| lane < view.lanes.len())?;
             let piece = match keys.len() - base {
                 2 if view.lanes.len() > 1 => Piece::Lane(lane),
                 3 => {
-                    let step = numbers(base + 2).filter(|&step| step < cells.drawn(view.across, lane))?;
+                    let step = numbers(base + 2).filter(|&step| cells.in_view(view.across, lane).contains(&step))?;
                     Piece::Cell { lane, step }
                 }
                 _ => return None,
@@ -447,6 +476,8 @@ impl WidgetIds {
         })
     }
 
+    /// The widget an ID names, and which of its nodes: the widget itself,
+    /// or a piece inside it.
     pub(crate) fn find_piece(&self, id: &UiId) -> Option<(u32, usize, Piece)> {
         if let Some((module, widget)) = self.find(id) {
             return Some((module, widget, Piece::Whole));
@@ -508,7 +539,7 @@ pub(crate) fn canvas_focus(
         && let Some(detail) = ids.detail(module, widget)
         && let (WidgetViewKind::Grid(view), Some(cells)) = (&detail.kind, &detail.grid)
         && lane < view.lanes.len()
-        && step < cells.drawn(view.across, lane)
+        && cells.in_view(view.across, lane).contains(&step)
         && widget_of(module, widget).is_some()
     {
         return Some(piece_id(id, &detail.kind, Piece::Cell { lane, step }));

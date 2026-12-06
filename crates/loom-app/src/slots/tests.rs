@@ -1356,7 +1356,13 @@ fn set_value_on_a_slot_s_grid_names_it_on_the_slot_s_tile() {
     let loom_canvas::WidgetViewKind::Grid(view) = &tile.panel.widgets[grid].kind else {
         panic!("a step grid");
     };
-    let cell = view.cell_rect(loom_ui_core::Point::new(rect.x, rect.y), 2, 3).center();
+    let cell = view
+        .cell_rect(
+            loom_canvas::GridPlace::new(loom_ui_core::Point::new(rect.x, rect.y), 0),
+            2,
+            3,
+        )
+        .center();
     let at = ui.canvas().to_window(cell);
     ui.move_to(at);
     for event in [

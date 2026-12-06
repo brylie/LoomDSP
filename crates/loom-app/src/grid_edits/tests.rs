@@ -652,15 +652,21 @@ fn new_clears_the_busy_line() {
     assert!(!app.session.grid.waiting());
 }
 
-/// The window point of cell `step` of lane `lane` of `module`'s first grid.
+/// The window point of cell `step` of lane `lane` of `module`'s first grid,
+/// which must be in view.
 fn cell_point(ui: &mut crate::ui_test::Ui, module: u32, lane: usize, step: usize) -> loom_ui_core::Point {
+    let first = ui.app().session.data_widgets.views().first(module, GRID);
     let tile = ui.app().session.scene.module(module).expect("the tile is drawn");
     let rect = tile.widget_bounds(GRID).expect("the grid is placed");
     let loom_canvas::WidgetViewKind::Grid(view) = &tile.panel.widgets[GRID].kind else {
         panic!("the first widget is a grid");
     };
     let centre = view
-        .cell_rect(loom_ui_core::Point::new(rect.x, rect.y), lane, step)
+        .cell_rect(
+            loom_canvas::GridPlace::new(loom_ui_core::Point::new(rect.x, rect.y), first),
+            lane,
+            step,
+        )
         .center();
     ui.canvas().to_window(centre)
 }
@@ -1108,22 +1114,6 @@ fn escape_after_no_change_sends_nothing() {
     assert!(!app.session.grid.waiting());
     assert!(!busy(&app));
     assert_eq!(app.session.edits.history.len(), 0);
-}
-
-/// No shipped module has a step grid that scrolls yet: a slot with more
-/// steps than its grid draws across. Until scrolling is built, the steps
-/// past the grid's edge have no cell, so neither the keys nor a screen
-/// reader could reach them; only the `test.` modules may have one. The
-/// change that builds scrolling removes this test.
-#[test]
-fn no_shipped_module_binds_a_grid_that_scrolls_yet() {
-    let registry = loom_modules::registry();
-    let scrolling: Vec<&str> = registry
-        .iter()
-        .filter(|d| d.panel.widgets.iter().any(|w| d.grid_scrolls(w)))
-        .map(|d| d.id)
-        .collect();
-    assert!(scrolling.is_empty(), "{scrolling:?}");
 }
 
 /// Save first tries a waiting pattern once more: with room it is sent and

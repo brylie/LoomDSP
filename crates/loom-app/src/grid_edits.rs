@@ -223,6 +223,34 @@ impl App {
         matches!(d.data[slot].kind, DataKind::Pattern(_)).then_some((module, slot))
     }
 
+    /// Scrolls the step grid `widget` on `tile` to show step `first` first,
+    /// as the canvas, the Panel pane, or a screen reader asks: all its
+    /// lanes together, no farther than its last step. A cell menu on a
+    /// cell the scroll takes out of view closes with no edit, as when its
+    /// cell goes (panel-widgets.md, Step grid, Scrolling).
+    pub(crate) fn scroll_grid(&mut self, tile: u32, widget: usize, first: usize) {
+        if !self.session.data_widgets.scroll(tile, widget, first) {
+            return;
+        }
+        let Some((module, _)) = self.grid_slot(tile, widget) else {
+            return;
+        };
+        let across = self.session.controller.graph().node(module).and_then(|node| {
+            match node.descriptor.panel.widgets.get(widget)?.kind {
+                loom_core::WidgetKind::Grid { spec } => Some(usize::from(spec.across)),
+                _ => None,
+            }
+        });
+        let first = self.session.data_widgets.views().first(tile, widget);
+        let menu = self.overlays.tile_menu().map(|(at, _)| at) == Some(tile)
+            && self.overlays.tile_menu_widget() == Some(widget);
+        if let (true, Some((_, step)), Some(across)) = (menu, self.overlays.tile_menu_cell(), across)
+            && !(first..first + across).contains(&step)
+        {
+            self.overlays.close_tile_menu();
+        }
+    }
+
     /// What lane `lane` of the step grid `widget` on `tile` holds.
     pub(crate) fn grid_lane_kind(&self, tile: u32, widget: usize, lane: usize) -> Option<LaneKind> {
         let (module, slot) = self.grid_slot(tile, widget)?;

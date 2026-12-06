@@ -6,7 +6,7 @@ use super::{
 };
 
 mod grid;
-pub use grid::{CELL_UNITS, GridLane, GridSpec, LABEL_UNITS, MAX_ACROSS};
+pub use grid::{BAR_UNITS, CELL_UNITS, GridLane, GridSpec, LABEL_UNITS, MAX_ACROSS};
 
 /// Most values a select list can offer. A list this long still scrolls and
 /// types ahead in reasonable time, and a larger range belongs on a number.
@@ -1005,8 +1005,10 @@ impl ModuleDescriptor {
             .map_or(0, |index| self.params[index].options.choices.len());
         let (width, height) = widget.kind.size(choices);
         let height = if widget.beside_knobs { KNOB_ROWS } else { height };
-        // A step grid that scrolls has a row under its lanes for the scrollbar.
-        let height = height + u8::from(self.grid_scrolls(widget));
+        // A step grid that scrolls has a row under its lanes for the
+        // scrollbar, as tall as a lane, so its arrows are a 24 px target.
+        let bar = if self.grid_scrolls(widget) { BAR_UNITS } else { 0 };
+        let height = height.saturating_add(bar);
         (widget.width.unwrap_or(width), height)
     }
 

@@ -72,13 +72,14 @@ static GOOD: GridSpec = GridSpec {
     across: 16,
 };
 
-/// A module with `widgets` on a panel 35 units wide.
+/// A module with `widgets` on a panel 35 units wide and 10 high, room for
+/// a grid that scrolls under a row of knobs.
 fn module(widgets: &'static [Widget]) -> ModuleDescriptor {
     ModuleDescriptor {
         params: &PARAMS,
         displays: &DISPLAYS,
         data: &SLOTS,
-        panel: Panel::new(35, 9, widgets),
+        panel: Panel::new(35, 10, widgets),
         ..NAMED
     }
 }
@@ -129,7 +130,7 @@ fn a_grid_is_two_units_a_step_and_a_lane() {
     static PANEL: [Widget; 1] = [Widget::grid(0, 0, "scale", &GOOD)];
     let long = module(&PANEL);
     assert!(long.grid_scrolls(&PANEL[0]));
-    assert_eq!(long.widget_size(&PANEL[0]), (35, 6));
+    assert_eq!(long.widget_size(&PANEL[0]), (35, 5 + BAR_UNITS));
     assert!(!long.grid_scrolls(&Widget::knob(0, 0, "scale")));
 }
 

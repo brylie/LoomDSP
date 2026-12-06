@@ -97,6 +97,11 @@ impl App {
             CanvasEvent::ExposeHint(hint) => self.session.pane.hint = hint,
             CanvasEvent::GridHint(hint) => self.session.grid.hint = hint,
             CanvasEvent::HandleFocused(handle) => self.a11y.handle = handle,
+            CanvasEvent::GridScrolled { module, widget, first } => self.scroll_grid(module, widget, first),
+            // A pointer's scroll took a grabbed cell out of view: the grab
+            // lets go, and that is said, as Escape's let-go is
+            // (panel-widgets.md, Step grid, Scrolling).
+            CanvasEvent::GridLetGo => self.alerts.announce(crate::canvas::access::LET_GO_SAID),
             CanvasEvent::CellFocused(cell) => {
                 // A grab and its let-go on the same cell are spoken, since a
                 // reader says no change of description (ui-layer.md,
