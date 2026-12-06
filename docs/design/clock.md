@@ -235,9 +235,9 @@ These details were settled while building the module.
 - **The source is a preference** (settled). Preferences > MIDI has **Clock source**: Internal (default), or one open MIDI input. *Why:* which device sends the clock is part of the rig and its cables, like the devices themselves ([preferences](preferences.md#audio-and-midi-devices)). A patch opened on another rig never follows a device that is not there.
 - **It replaces the internal transport completely** (rule 7). The Transport tile shows `Following <input> clock` and disables its tempo number and Run toggle; the `run` and `reset` inputs are ignored while following.
 - **Messages:** Start sets the position to bar 1 and runs. Continue runs from the current position. Stop stops and holds. Song Position Pointer sets the position in sixteenth notes, as a jump (rule 8).
-- **Tempo** is measured over the latest 24 pulse intervals (one beat), shown on the tile. See [Measuring tempo and losing pulses](#measuring-tempo-and-losing-pulses) for arrival timestamps and startup.
-- **Position** follows the pulse count: each pulse is 1/24 of a beat. Between pulses the position moves at the smoothed tempo, and it never passes the next pulse's position before that pulse arrives. Position is still computed from an anchor (rule 5); each pulse moves the anchor.
-- **Clock loss** (settled): after 2 beats with no pulse and no Stop, the transport keeps running at the last tempo, and the status bar says `MIDI clock from "<input>" stopped. Running at 122.0 BPM.` When pulses return, it locks to them again at the next pulse, as a jump if the position differs by more than one pulse. *Why:* a loose cable must not stop the music on stage.
+- **Tempo** is measured over the latest 24 pulse intervals (one quarter note), shown on the tile. See [Measuring tempo and losing pulses](#measuring-tempo-and-losing-pulses) for arrival timestamps and startup.
+- **Position** follows the pulse count: each pulse is 1/24 of a quarter note, in every time signature. Between pulses the position moves at the smoothed tempo, and it never passes the next pulse's position before that pulse arrives. Position is still computed from an anchor (rule 5); each pulse moves the anchor.
+- **Clock loss** (settled): after 2 quarter notes with no pulse and no Stop, the transport keeps running at the last tempo, and the status bar says `MIDI clock from "<input>" stopped. Running at 122.0 BPM.` When pulses return, it locks to them again at the next pulse, as a jump if the position differs by more than one pulse. *Why:* a loose cable must not stop the music on stage.
 - If the chosen input disconnects, the same rule applies, and the source returns to the input when it connects again ([device changes](device-changes.md)).
 
 ### Sending clock
@@ -300,7 +300,7 @@ These details were settled while building the module.
 
 ### Acceptance criteria: MIDI clock
 
-- [ ] A fake input sending pulses at 120 BPM gives a transport tempo of 120 within 0.1 BPM after one beat; Start, Stop, Continue, and Song Position Pointer act as above (tests with the fake host).
+- [ ] A fake input sending pulses at 120 BPM gives a transport tempo of 120 within 0.1 BPM after one quarter note; Start, Stop, Continue, and Song Position Pointer act as above (tests with the fake host).
 - [ ] Following a clock, the bar phase reaches 0 within one buffer of the pulse 96 intervals after the starting pulse (test).
 - [ ] Pulses that stop without a Stop leave the transport running at the last tempo, with the status message; returning pulses lock it again (test).
 - [ ] With Send clock on, a running transport at 120 BPM sends 48 pulses per second, and Start, Stop, Continue, and Song Position Pointer follow the transport (test with a fake output).
@@ -320,7 +320,7 @@ These details were settled while building the module.
 
 ### Position
 
-- `beats_per_sample = tempo / 60 / sample_rate`, in `f64`.
+- `beats_per_sample = tempo / 60 / sample_rate`, in quarter notes, in `f64`.
 - Position at a sample is `anchor_position + (sample - anchor_sample) × beats_per_sample`. `sample` counts frames since the engine started, as an integer. *Why:* adding a step per block rounds differently at different block sizes. With an anchor, a given sample gets the same position for any block size, bit for bit (rule 5), and rounding does not build up over an hour (rule 2).
 - The anchor moves to the current sample and position whenever the tempo changes, the transport starts or stops, or the position is reset. So a tempo change keeps the position (rule 3).
 - While stopped, the position does not move (rule 6).
