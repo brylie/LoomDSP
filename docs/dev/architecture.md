@@ -89,7 +89,7 @@ flowchart LR
     app -- "Hold note" --> engine
 ```
 
-Every arrow into or out of the audio thread is a bounded, lock-free, single-producer single-consumer queue (`rtrb`). The audio thread never allocates, frees, locks, or waits (ADR-0001, NFR-RT-01). Memory is allocated on the UI thread, moved to the audio thread inside a command, and moved back as garbage to be freed.
+The commands, the garbage, and the telemetry go through bounded, lock-free, single-producer single-consumer queues (`rtrb`). The display values and the MIDI feedback are tables of atomics that the audio thread writes and a watcher reads. MIDI input goes through `SharedMidi`, below. The audio thread never allocates, frees, locks, or waits (ADR-0001, NFR-RT-01). Memory is allocated on the UI thread, moved to the audio thread inside a command, and moved back as garbage to be freed.
 
 Telemetry for live views also leaves the audio thread through three bounded queues: one for meter readings, one for scope samples, and one for chunks of paired samples. The app asks to watch an output port with `Controller::add_probe`. When a telemetry queue is full, the engine drops the new message and counts it; it never waits (NFR-RT-07). Details are in the [telemetry specification](../design/telemetry.md).
 

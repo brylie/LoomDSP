@@ -30,9 +30,9 @@ A band limit needs the phase step. Each shape has a function that takes it (`saw
 
 - **The function** suits a caller who knows its rate. A reset or a hard sync jump is not mistaken for a very high pitch. The step is a size: for a phase running backward, a caller passes the absolute value of the negative step from `Phasor::step_for`.
 - **The struct** suits a phase from a cable, which can be bent or modulated with nothing to say how fast it moves. This is what the modules use today.
-- **The step is the shortest wrapped one.** A shape that uses `poly_blep` or `poly_blamp` takes its step from `phase::shortest_step`, `dt.min(1.0 - dt)`, so a phase ramp that falls is band-limited as well as one that rises.
+- **The step is the shortest wrapped one.** The structs `Saw`, `Pulse`, and `Triangle` take their step from `phase::shortest_step`, `dt.min(1.0 - dt)`, so a phase ramp that falls is band-limited as well as one that rises. The functions use the step the caller passes.
 - **An edge that a parameter moves has its own step.** Pulse keeps the last place of its falling edge apart from the phase, so when the width moves under modulation, that edge is smoothed at the speed it really moves.
-- **Corrections that overlap stay in range.** Under audio-rate modulation two edges can fall within one window, so a shape clamps its sum to -1 to 1.
+- **Corrections that overlap stay in range.** Under audio-rate modulation the two edges of `pulse` can fall within one window, so it clamps its sum to -1 to 1.
 
 The sync API itself waits for its own specification. See [phase and cycles](../learn/phase-and-cycles.md).
 

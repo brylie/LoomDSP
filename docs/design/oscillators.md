@@ -121,7 +121,7 @@ Phase modulation moves where the wave is read without changing how fast the phas
 - [x] The help pages show `own phase` as the phase input's default, and Tune and Octave on each oscillator.
 - [x] Every example patch where a Phase module fed only one oscillator now patches the pitch into the oscillator, and its reference render does not change.
 - [x] The Phase module's description and help page say when to use it, and which module to use instead for each other kind of phase ([The Phase module](#the-phase-module)).
-- [x] Every registered module that declares an own phase moves with no cable and plays differently with a cable of zeros (`tests/own_phase.rs`), so a module that forgets the `uses_default` branch fails.
+- [x] Every registered module that declares an own phase moves with no cable and plays differently with a cable of zeros (`tests/own_phase.rs`), so a module that forgets its own phase fails. A voice past a narrower phase bundle runs its own phase too (`narrower_phase_bundles_pad_with_own_phase` in `tests/polyphony.rs`, on the sine), which a module that asks `!io.is_connected` instead of `io.uses_default` gets wrong.
 - [x] With `pm` unplugged, each oscillator's output equals the raw `loom_dsp::oscillator` shape fed the same phases, bit for bit, with the own phase and with a phase cable.
 - [x] `mise run reference-report` on main and on the branch match line for line, sample counts and largest differences included.
 - [x] `shift` equals Phase Shift's old expression bit for bit over the wrap edges, negatives, NaN, infinity, and 1e30. Phase Shift's references do not move.

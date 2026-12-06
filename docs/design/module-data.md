@@ -524,7 +524,7 @@ Rules for implementers, from ADR-0001 and ADR-0032. The graph holds a `SlotData`
 3. **Buffer that is recorded into:** its storage is allocated on the control thread at the slot's maximum. The module writes into it on the audio thread, and publishes how much it has written. The control thread reads that for saving and drawing, without locks and without stopping the audio thread.
 4. A data change applies at a buffer boundary. *Why:* the same rule as schedule swaps. Block-size invariance (AGENTS.md rule 2) holds because a data change is an edit, like a parameter change from the screen.
 5. Same patch, same data, same output (AGENTS.md rule 3).
-6. A change of several slots is one batch: all of them change, or none when the queue has no room for all. `Controller::set_data_all` sends it, and the old data comes back to be freed.
+6. A change of several slots is one batch: all of them change, or none when the queue has no room for all. `Controller::set_data_all` sends it, and the old data comes back to be freed. A wavetable whose levels are not built yet is left out of what reaches the engine, and the old table plays until its levels arrive ([wavetables](wavetables.md), rule 14).
 
 ## Undo
 
@@ -532,7 +532,7 @@ Rules for implementers, from ADR-0001 and ADR-0032. The graph holds a `SlotData`
 
 - Drawing on a curve, editing steps or notes, loading a file, and clearing a buffer are undo steps. One gesture is one step ([undo](undo.md)), named after the module and the slot's label: **change Envelope Shape**.
 - Audio a module records live is not an undo step. *Why:* recording is a performance action, like playing a note, and keeping every take would grow memory without limit. A module that wants overdub undo offers it as its own control.
-- An editor of drawn data (a curve, steps, notes) makes its edit through `App::set_module_data`.
+- An editor of drawn data (a curve, notes) makes its edit through `App::set_module_data`. The step grid sends its pattern with `App::send_grid` instead, inside the step that is open, so a press is not settled first.
 - Curve, pattern, and notes steps keep the slot before and after.
 - Buffer steps keep their audio in memory, shared with the patch. The history may hold up to **256 MB** of audio that neither the patch nor the last copy holds. A step never holds a wavetable's levels: an undo builds them again ([wavetables](wavetables.md#data-and-types)). [Undo: Memory](undo.md#memory) says what is dropped past that, and what the player reads.
 
