@@ -10,7 +10,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.mod.lfo@1", label: Some("Slow"), params: {"rate": 0.2}, position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "loom.mod.lfo@1", label: Some("Slower"), params: {"rate": 0.13, "shape": 1.0}, position: Some((0.0, 300.0))),
-        PatchModule(id: 3, kind: "loom.math.add@1", params: {"offset": 0.1}, position: Some((300.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.math.add@1", position: Some((300.0, 0.0))),
         PatchModule(id: 4, kind: "loom.math.sub@1", position: Some((600.0, 0.0))),
         PatchModule(id: 5, kind: "loom.math.div@1", position: Some((900.0, 0.0))),
         PatchModule(id: 6, kind: "loom.level.clamp@1", params: {"low": -0.5, "high": 0.8}, position: Some((1200.0, 0.0))),

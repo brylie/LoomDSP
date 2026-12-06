@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-Multiplies two signals and a gain, for ring modulation. To control loudness, use Amplifier.
+Multiplies two signals, for ring modulation or to shape one signal by another. For loudness use Amplifier; to scale by a fixed amount use Scale, or set an assignment's depth.
 
 | | |
 |---|---|
@@ -15,26 +15,18 @@ Multiplies two signals and a gain, for ring modulation. To control loudness, use
 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
-| **A** (`a`) | audio | 0 | The signal to scale. |
-| **B** (`b`) | modulation | 1 | Scales A. Reads 1 while no cable is connected. |
+| **A** (`a`) | audio | 0 | The first signal. |
+| **B** (`b`) | modulation | 1 | The second signal. Reads 1 while no cable is connected, so A passes unchanged. |
 
 ## Outputs
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
-| **Out** (`out`) | audio | bipolar | A times B times the gain. |
+| **Out** (`out`) | audio | bipolar | A times B. |
 
 ## Parameters
 
-| Parameter | Range | Default | Description |
-|---|---|---|---|
-| **Gain** (`gain`) | -10 to 10. Control ranges -0.1 to 0.1, -1 to 1, 0 to 1, -5 to 5, 0 to 5, -10 to 10, 0 to 10 (default -1 to 1) | 1 | A fixed amount the product is multiplied by. |
-
-## Panel
-
-3 by 3 grid units.
-
-- Knob: **Gain** (`gain`)
+None.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

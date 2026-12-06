@@ -32,7 +32,7 @@ They press Down and hear the modules in the order the signal flows, from the sou
 > Audio Out. From Multiply 8. The output.
 > Not heard, 2 modules.
 
-On Saw they press `]`, the downstream key, and hear "SVF". On SVF they press `]` again. SVF feeds two modules, so a short list opens: "Lowpass to Multiply 8 A", "Lowpass to Scope In". They pick Multiply 8, press Back, and are on SVF again. They press Enter and land on SVF's tile on the canvas, on its Cutoff knob. No control was visited on the way.
+On Saw they press `]`, the downstream key, and hear "SVF". On SVF they press `]` again. SVF feeds two modules, so a short list opens: "Lowpass to Amplifier 8 In", "Lowpass to Scope In". They pick Amplifier 8, press Back, and are on SVF again. They press Enter and land on SVF's tile on the canvas, on its Cutoff knob. No control was visited on the way.
 
 A sighted user beside them sees the same patch drawn small in the map in the canvas corner, with a box around the part the canvas shows. They drag the box to pan to another part of a large patch.
 

@@ -10,7 +10,7 @@ Patch(
     ),
     modules: [
         PatchModule(id: 1, kind: "loom.filter.svf@1", params: {"cutoff": 800.0, "resonance": 0.6}, position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.math.add@1", params: {"offset": 0.1}, position: Some((330.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.math.add@1", position: Some((330.0, 0.0))),
         PatchModule(id: 3, kind: "loom.math.div@1", position: Some((660.0, 0.0))),
         PatchModule(id: 4, kind: "loom.mod.lfo@1", label: Some("Slow"), params: {"rate": 0.5}, position: Some((990.0, 0.0))),
         PatchModule(id: 5, kind: "loom.phase.scale@1", params: {"multiply": 3.0, "divide": 2.0}, position: Some((0.0, 360.0))),

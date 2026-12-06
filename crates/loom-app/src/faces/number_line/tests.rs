@@ -139,10 +139,10 @@ fn each_number_line_says_its_line() {
         parts.extend(live_words(d, &form, node, &now));
         parts.join(" ")
     };
-    let id = add(&mut c, "loom.math.add", &[("offset", 0.1)]);
+    let id = add(&mut c, "loom.math.add", &[]);
     assert_eq!(
-        line(&c, id, &[0.64, -0.58], 0.16, None),
-        "Add number line. A 0.64 plus B minus 0.58 plus offset 0.10 equals 0.16."
+        line(&c, id, &[0.64, -0.58], 0.06, None),
+        "Add number line. A 0.64 plus B minus 0.58 equals 0.06."
     );
     let id = add(&mut c, "loom.math.sub", &[]);
     assert_eq!(
@@ -264,11 +264,7 @@ fn a_face_says_minus_and_never_minus_zero() {
 #[test]
 fn a_number_line_says_its_settings_with_and_without_a_reading() {
     let mut c = controller();
-    for (kind, setting) in [
-        ("loom.math.add", "offset"),
-        ("loom.level.scale", "offset"),
-        ("loom.level.clamp", "low"),
-    ] {
+    for (kind, setting) in [("loom.level.scale", "offset"), ("loom.level.clamp", "low")] {
         let id = add(&mut c, kind, &[(setting, 0.1)]);
         let node = c.graph().node(id).unwrap();
         let form = form_of(&c, id);
@@ -554,29 +550,29 @@ fn param(ui: &Ui, id: u32, name: &str) -> f32 {
 }
 
 /// A number line's handle moves with every arrow as an arrow on its twin
-/// does, Shift finer: Add's Offset (one handle), and Clamp's Low and High
+/// does, Shift finer: Scale's Offset (one handle), and Clamp's Low and High
 /// inside the face, which Enter enters (module-faces.md, Handles on the
 /// number line and the phase ring; ADR-0055).
 #[test]
 fn a_number_lines_handles_move_as_their_twins_arrows() {
     let mut ui = Ui::open("../dev/number-lines.ron");
-    let (add, clamp) = (3, 6);
-    ui.app_mut().session.selection = [add].into_iter().collect();
-    ui.app_mut().a11y.request_control(Some((add, 0)));
+    let (scale, clamp) = (7, 6);
+    ui.app_mut().session.selection = [scale].into_iter().collect();
+    ui.app_mut().a11y.request_control(Some((scale, 0)));
     let _ = ui.redraw();
     // One step of the Offset knob, over its chosen range of -1 to 1.
     let step = 0.02;
-    let before = param(&ui, add, "offset");
+    let before = param(&ui, scale, "offset");
     ui.tap(Key::Right, Modifiers::NONE);
-    assert!((param(&ui, add, "offset") - (before + step)).abs() < 1e-5, "Right");
+    assert!((param(&ui, scale, "offset") - (before + step)).abs() < 1e-5, "Right");
     ui.tap(Key::Up, Modifiers::NONE);
     assert!(
-        (param(&ui, add, "offset") - (before + 2.0 * step)).abs() < 1e-5,
+        (param(&ui, scale, "offset") - (before + 2.0 * step)).abs() < 1e-5,
         "Up moves along too"
     );
     ui.tap(Key::Left, Modifiers::SHIFT);
     assert!(
-        (param(&ui, add, "offset") - (before + 2.0 * step - step / 10.0)).abs() < 1e-5,
+        (param(&ui, scale, "offset") - (before + 2.0 * step - step / 10.0)).abs() < 1e-5,
         "Shift is 10 times finer"
     );
     // Clamp has two handles: Enter goes in, on Low; Space grabs it, and

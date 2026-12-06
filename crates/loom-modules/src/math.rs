@@ -30,8 +30,7 @@ pub(crate) const fn line_face(handles: &'static [Handle], form: LineForm) -> Fac
 }
 use loom_rt::Smoothed;
 
-/// The control ranges of the wide math parameters: Add `offset`, Multiply
-/// `gain`, and Constant `value` (`docs/design/control-ranges.md`). From the
+/// The control ranges of Constant's `value` (`docs/design/control-ranges.md`). From the
 /// smallest up, so the first that holds a value is the smallest. A player
 /// picks one per module in the inspector. It limits the knob, not the
 /// signal on a cable.
@@ -45,18 +44,18 @@ pub const WIDE_RANGES: &[ParamRange] = &[
     ParamRange::new(0.0, 10.0),
 ];
 
-/// The range a new Add, Multiply, or Constant starts with: safe, and fits
-/// pitch and audio (control-ranges.md, Open points).
+/// The range a new Constant or Scale starts with: safe, and fits pitch and
+/// audio (control-ranges.md, Open points).
 pub const DEFAULT_RANGE: ParamRange = ParamRange::new(-1.0, 1.0);
 
-/// `loom.math.add`: `a + b + offset`.
+/// `loom.math.add`: `a + b`, with no parameter (ADR-0072).
 pub static ADD: ModuleDescriptor = ModuleDescriptor {
     id: "loom.math.add",
     version: 1,
     name: "Add",
     category: "Math",
     family: loom_core::Family::LogicAndMath,
-    description: "Adds two signals and an offset.",
+    description: "Adds two signals. To add a fixed amount, use Scale's offset or a Constant.",
     inputs: &[
         PortSpec {
             name: "a",
@@ -81,117 +80,66 @@ pub static ADD: ModuleDescriptor = ModuleDescriptor {
         name: "out",
         label: "Out",
         signal: SignalType::Modulation,
-        description: "A plus B plus the offset.",
+        description: "A plus B.",
         default: PortDefault::Value(0.0),
         range: loom_core::PortRange::Signal,
         channels: Channels::PerChannel,
     }],
-    params: &[ParamSpec {
-        name: "offset",
-        label: "Offset",
-        description: "A fixed amount added to the sum.",
-        min: -10.0,
-        max: 10.0,
-        default: 0.0,
-        unit: "",
-        options: ParamOptions::DEFAULT,
-    }
-    .smooth(0.005)
-    .ranges(WIDE_RANGES, DEFAULT_RANGE)],
-    role: ModuleRole::Dsp(|config| {
-        Box::new(Add {
-            offset: Smoothed::new(0.0, config.sample_rate, ADD.params[Add::OFFSET].options.smooth_seconds),
-        })
-    }),
+    params: &[],
+    role: ModuleRole::Dsp(|_| Box::new(Add)),
     panel: Panel::new(
         LINE_COLUMNS,
-        LINE_ROWS + 3,
-        &[
-            Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &ADD_FACE),
-            Widget::knob(4, LINE_ROWS, "offset"),
-        ],
+        LINE_ROWS,
+        &[Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &ADD_FACE)],
     ),
     displays: &[],
     data: &[],
     roles: &[],
 };
 
-/// Add's face: walking from 0 along A, then B, then the offset, which is
-/// its handle (module-faces.md, the number line).
+/// Add's face: walking from 0 along A, then B. It has no parameter, so no
+/// handle (module-faces.md, the number line).
 static ADD_FACE: FaceSpec = line_face(
-    &[Handle::along("offset")],
+    &[],
     LineForm::Walk {
         a: "a",
         b: "b",
         negate_b: false,
-        offset: Some("offset"),
         output: "out",
     },
 );
 
-#[derive(Clone)]
-struct Add {
-    offset: Smoothed,
-}
-
-impl Add {
-    const OFFSET: usize = ADD.param_index("offset").unwrap();
-}
+/// Stateless: each output sample depends only on the inputs at that sample.
+struct Add;
 
 impl Module for Add {
-    /// Takes the running state of another instance (ADR-0022).
-    fn copy_state_from(&mut self, other: &dyn Module) -> bool {
-        loom_core::copy_state(self, other)
-    }
-
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let param = io.param(Self::OFFSET);
         let ([a, b], [out]) = io.split::<2, 1>();
-        for (i, ((out, &a), &b)) in out.iter_mut().zip(a).zip(b).enumerate() {
-            let offset = param.at_or(i, self.offset.tick());
+        for ((out, &a), &b) in out.iter_mut().zip(a).zip(b) {
             *out = if a.is_finite() && b.is_finite() {
-                hold_finite(hold_finite(a + b) + offset)
+                hold_finite(a + b)
             } else {
-                a + b + offset
+                a + b
             };
         }
     }
-
-    fn set_param(&mut self, index: usize, value: f32) {
-        if index == Self::OFFSET {
-            self.offset.set_target(value);
-        }
-    }
-
-    fn param_glide(&self, index: usize) -> Option<f32> {
-        if index == Self::OFFSET {
-            self.offset.gliding()
-        } else {
-            None
-        }
-    }
-
-    /// Snaps the offset to its target (live patching spec, rule 7).
-    fn reset(&mut self) {
-        let target = self.offset.target();
-        self.offset.reset(target);
-    }
 }
 
-/// `loom.math.mul`: `a * b * gain`. An unconnected `b` counts as 1.
+/// `loom.math.mul`: `a * b`, with no parameter (ADR-0072). An unconnected
+/// `b` counts as 1.
 pub static MUL: ModuleDescriptor = ModuleDescriptor {
     id: "loom.math.mul",
     version: 1,
     name: "Multiply",
     category: "Math",
     family: loom_core::Family::LogicAndMath,
-    description: "Multiplies two signals and a gain, for ring modulation. To control loudness, use Amplifier.",
+    description: "Multiplies two signals, for ring modulation or to shape one signal by another. For loudness use Amplifier; to scale by a fixed amount use Scale, or set an assignment's depth.",
     inputs: &[
         PortSpec {
             name: "a",
             label: "A",
             signal: SignalType::Audio,
-            description: "The signal to scale.",
+            description: "The first signal.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::PerChannel,
@@ -200,7 +148,7 @@ pub static MUL: ModuleDescriptor = ModuleDescriptor {
             name: "b",
             label: "B",
             signal: SignalType::Modulation,
-            description: "Scales A. Reads 1 while no cable is connected.",
+            description: "The second signal. Reads 1 while no cable is connected, so A passes unchanged.",
             default: PortDefault::Value(1.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::PerChannel,
@@ -210,78 +158,34 @@ pub static MUL: ModuleDescriptor = ModuleDescriptor {
         name: "out",
         label: "Out",
         signal: SignalType::Audio,
-        description: "A times B times the gain.",
+        description: "A times B.",
         default: PortDefault::Value(0.0),
         range: loom_core::PortRange::Signal,
         channels: Channels::PerChannel,
     }],
-    params: &[ParamSpec {
-        name: "gain",
-        label: "Gain",
-        description: "A fixed amount the product is multiplied by.",
-        min: -10.0,
-        max: 10.0,
-        default: 1.0,
-        unit: "",
-        options: ParamOptions::DEFAULT,
-    }
-    .smooth(0.005)
-    .ranges(WIDE_RANGES, DEFAULT_RANGE)],
-    role: ModuleRole::Dsp(|config| {
-        Box::new(Mul {
-            gain: Smoothed::new(1.0, config.sample_rate, MUL.params[Mul::GAIN].options.smooth_seconds),
-        })
-    }),
-    panel: Panel::new(3, 3, &[Widget::knob(0, 0, "gain")]),
+    params: &[],
+    role: ModuleRole::Dsp(|_| Box::new(Mul)),
+    // Its ports only, until its time trace face is built (p1-modules.md,
+    // Arithmetic).
+    panel: Panel::EMPTY,
     displays: &[],
     data: &[],
     roles: &[],
 };
 
-#[derive(Clone)]
-struct Mul {
-    gain: Smoothed,
-}
-
-impl Mul {
-    const GAIN: usize = MUL.param_index("gain").unwrap();
-}
+/// Stateless: each output sample depends only on the inputs at that sample.
+struct Mul;
 
 impl Module for Mul {
-    /// Takes the running state of another instance (ADR-0022).
-    fn copy_state_from(&mut self, other: &dyn Module) -> bool {
-        loom_core::copy_state(self, other)
-    }
-
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let param = io.param(Self::GAIN);
         let ([a, b], [out]) = io.split::<2, 1>();
-        for (i, ((out, &a), &b)) in out.iter_mut().zip(a).zip(b).enumerate() {
-            let gain = param.at_or(i, self.gain.tick());
-            // Held before the gain too, or a product that overflows and a gain
-            // of 0 would give NaN.
+        for ((out, &a), &b) in out.iter_mut().zip(a).zip(b) {
             *out = if a.is_finite() && b.is_finite() {
-                hold_finite(hold_finite(a * b) * gain)
+                hold_finite(a * b)
             } else {
-                a * b * gain
+                a * b
             };
         }
-    }
-
-    fn set_param(&mut self, index: usize, value: f32) {
-        if index == Self::GAIN {
-            self.gain.set_target(value);
-        }
-    }
-
-    fn param_glide(&self, index: usize) -> Option<f32> {
-        if index == Self::GAIN { self.gain.gliding() } else { None }
-    }
-
-    /// Snaps the gain to its target (live patching spec, rule 7).
-    fn reset(&mut self) {
-        let target = self.gain.target();
-        self.gain.reset(target);
     }
 }
 
@@ -342,7 +246,6 @@ static SUB_FACE: FaceSpec = line_face(
         a: "a",
         b: "b",
         negate_b: true,
-        offset: None,
         output: "out",
     },
 );

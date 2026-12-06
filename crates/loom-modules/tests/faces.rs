@@ -246,7 +246,7 @@ fn a_handles_axis_hides_with_its_twin_under_every_mode() {
 fn the_number_lines_have_exactly_their_handles() {
     let registry = loom_modules::registry();
     for (id, handles) in [
-        ("loom.math.add", &["offset"][..]),
+        ("loom.math.add", &[][..]),
         ("loom.math.sub", &[]),
         ("loom.math.div", &[]),
         ("loom.level.scale", &["offset"]),

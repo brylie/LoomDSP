@@ -540,20 +540,19 @@ fn last(harness: Harness) -> f32 {
     *harness.render().output("out").last().expect("the render has frames")
 }
 
-/// Multiply holds a product that overflows, before and after its gain: a gain of
-/// 0 is not NaN, and a gain of 10 does not overflow again.
+/// Multiply holds a product that overflows at the largest finite value,
+/// keeping its sign (ADR-0037).
 #[test]
 fn multiply_holds_a_product_that_overflows() {
-    let both_huge = |gain: f32| {
+    let product = |b: f32| {
         Harness::new(&math::MUL)
             .frames(8)
-            .param("gain", gain)
             .input("a", Signal::constant(f32::MAX))
-            .input("b", Signal::constant(f32::MAX))
+            .input("b", Signal::constant(b))
     };
-    assert_eq!(last(both_huge(0.0)), 0.0);
-    assert_eq!(last(both_huge(1.0)), f32::MAX);
-    assert_eq!(last(both_huge(10.0)), f32::MAX);
+    assert_eq!(last(product(f32::MAX)), f32::MAX);
+    assert_eq!(last(product(-f32::MAX)), -f32::MAX);
+    assert_eq!(last(product(0.0)), 0.0);
 }
 
 /// Scale holds a result that overflows at its widest factor, keeping its

@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-Adds two signals and an offset.
+Adds two signals. To add a fixed amount, use Scale's offset or a Constant.
 
 | | |
 |---|---|
@@ -22,26 +22,25 @@ Adds two signals and an offset.
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
-| **Out** (`out`) | modulation | bipolar | A plus B plus the offset. |
+| **Out** (`out`) | modulation | bipolar | A plus B. |
 
 ## Parameters
 
-| Parameter | Range | Default | Description |
-|---|---|---|---|
-| **Offset** (`offset`) | -10 to 10. Control ranges -0.1 to 0.1, -1 to 1, 0 to 1, -5 to 5, 0 to 5, -10 to 10, 0 to 10 (default -1 to 1) | 0 | A fixed amount added to the sum. |
+None.
 
 ## Panel
 
-11 by 6 grid units.
+11 by 3 grid units.
 
-- Number line face, with handles on **Offset** (`offset`)
-- Knob: **Offset** (`offset`)
+- Number line face
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
 ## When to use it
 
-Use Add to sum two signals and a fixed offset: mix two control signals, or move a pitch up or down. With one input connected, Add shifts it by the offset.
+Use Add to sum two signals: mix two control signals, or add a vibrato to a pitch. With one input connected, Add passes it unchanged.
+
+Add has no knob. To add a fixed amount, use Scale's offset, or a Constant into B. To move a pitch by a set interval, use a Pitch Constant into B.
 
 ## Example patch
 
@@ -73,4 +72,5 @@ Patch(
 
 - [Pitch at 0.1 per octave](../learn/pitch.md)
 - [Subtract](loom.math.sub.md)
+- [Scale](loom.level.scale.md)
 - [Reading a module face](../learn/reading-a-module-face.md)

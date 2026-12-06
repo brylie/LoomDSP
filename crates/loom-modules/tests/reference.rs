@@ -215,23 +215,23 @@ fn envelope_ad() {
         .check(reference!("envelope_ad"));
 }
 
+/// Reference render for `loom.math.add`: a phase ramp plus a constant.
 #[test]
 fn add() {
     Harness::new(&math::ADD)
         .seconds(0.02)
         .input("a", Signal::phase(100.0))
         .input("b", Signal::constant(0.25))
-        .param("offset", 0.5)
         .check(reference!("add"));
 }
 
+/// Reference render for `loom.math.mul`: a phase ramp times a constant.
 #[test]
 fn mul() {
     Harness::new(&math::MUL)
         .seconds(0.02)
         .input("a", Signal::phase(100.0))
         .input("b", Signal::constant(0.5))
-        .param("gain", 2.0)
         .check(reference!("mul"));
 }
 
