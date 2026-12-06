@@ -764,6 +764,10 @@ impl App {
             return;
         }
         self.session.edits.touch(module, index);
+        // Imported with nothing imported plays 12 equal, and says so.
+        if self.plays_no_import(ModuleId(module), index) {
+            self.alerts.announce(crate::tuning_import::NONE_YET);
+        }
         // An edited row is the one the chooser opens on.
         self.note_param_edit(module, index);
         self.sync_audio_input();

@@ -297,13 +297,14 @@ fn analyze_tape(run: &Run, from: f64) -> loom_analysis::Analysis {
 }
 
 /// The value after `flag` on the `loom-cli analyze` command line in
-/// AGENTS.md, so this test checks the limits agents are told to use.
-fn agents_analyze_flag(flag: &str) -> f64 {
-    let agents = include_str!("../../../AGENTS.md");
-    let line = agents
+/// `docs/dev/commands.md`, so this test checks the limits agents are told to
+/// use.
+fn documented_analyze_flag(flag: &str) -> f64 {
+    let commands = include_str!("../../../docs/dev/commands.md");
+    let line = commands
         .lines()
         .find(|line| line.contains("loom-cli -- analyze"))
-        .expect("AGENTS.md has the analyze command");
+        .expect("docs/dev/commands.md has the analyze command");
     let mut words = line.split_whitespace();
     words
         .find(|word| *word == flag)
@@ -315,7 +316,7 @@ fn agents_analyze_flag(flag: &str) -> f64 {
 }
 
 /// The note and the total wait, in seconds, of the control script the
-/// AGENTS.md `--record` command plays.
+/// `--record` command in `docs/dev/commands.md` plays.
 fn held_note_script() -> (u8, f64) {
     let script = include_str!("../../../examples/dev/check-held-note.jsonl");
     let (mut note, mut seconds) = (None, 0.0);
@@ -330,22 +331,22 @@ fn held_note_script() -> (u8, f64) {
     (note.expect("the script plays a note") as u8, seconds)
 }
 
-/// The check AGENTS.md gives passes on a played note (#789): `sine.ron` and
+/// The check `docs/dev/commands.md` gives passes on a played note (#789): `sine.ron` and
 /// `subtractive.ron`, with the note and the length of
 /// `examples/dev/check-held-note.jsonl`, played from the start of the tape
 /// (before `--from`, as the spec's rule for a check asks), measured with
-/// the `--from`, `--max-peak`, and `--max-dc` of the AGENTS.md command.
+/// the `--from`, `--max-peak`, and `--max-dc` of that command.
 /// Before #789 the DC check failed on both, because it measured the tone.
 #[test]
-fn a_held_note_passes_the_agents_check() {
+fn a_held_note_passes_the_documented_check() {
     assert!(
-        include_str!("../../../AGENTS.md").contains("examples/dev/check-held-note.jsonl"),
-        "AGENTS.md records with the held-note script"
+        include_str!("../../../docs/dev/commands.md").contains("examples/dev/check-held-note.jsonl"),
+        "docs/dev/commands.md records with the held-note script"
     );
     let (note, seconds) = held_note_script();
-    let from = agents_analyze_flag("--from");
-    let max_peak = agents_analyze_flag("--max-peak");
-    let max_dc = agents_analyze_flag("--max-dc");
+    let from = documented_analyze_flag("--from");
+    let max_peak = documented_analyze_flag("--max-peak");
+    let max_dc = documented_analyze_flag("--max-dc");
     for patch in ["sine.ron", "subtractive.ron"] {
         let run = Setup::new("held-note", PatchFrom::Example(patch)).start();
         let midi = run.app.session.engine.midi.as_ref().expect("the engine takes MIDI");

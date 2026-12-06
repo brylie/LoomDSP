@@ -59,7 +59,7 @@ The CPU time the whole app process used over the line's interval, user plus syst
 - [x] An idle patch with no assignments and `--no-audio --measure-idle` has no recurring frame cause after startup. Checked in a three-second run: the second report showed `fps=0.0` and the cumulative frame count stayed at 3.
 - [x] A patch with an enabled assignment and `--fake-audio` shows `live` frames. Checked with `examples/patches/modulation.ron --fake-audio --measure-idle`: the final line counted 165 live frames.
 - [x] `--measure-idle` on an idle patch, with the stats bar timer off ([#90](https://github.com/brylie/LoomDSP/issues/90)), prints `fps=0.0` after startup.
-- [x] AGENTS.md and [M1 canvas benchmarks](../benchmarks/p1-canvas.md) explain the new fields.
+- [x] [The command list](../dev/commands.md) and [M1 canvas benchmarks](../benchmarks/p1-canvas.md) explain the new fields.
 - [x] A `Message::Lights` counts as `lights`, not `meters`, and a `Message::Telemetry` as `meters`. A lights message still marks the accessibility tree's live values as waiting (`Touch::Live`) and asks no focus question. The measure line prints `lights:N` between `meters` and `control` ([#730](https://github.com/brylie/LoomDSP/issues/730)). Covered by `a_lights_message_is_a_live_reading_of_its_own` (`a11y/tests.rs`), `lights_are_a_live_cause_of_their_own` (`loom-canvas` stats tests), and the `bench.rs` line test.
 
 ## Out of scope

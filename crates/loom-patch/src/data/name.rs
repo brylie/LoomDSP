@@ -5,6 +5,7 @@
 //! before anything is written, copied, or deleted.
 
 use super::DataPlace;
+pub use loom_core::text::is_hidden;
 
 /// Longest folder name, in bytes.
 const MAX_FOLDER: usize = 100;
@@ -77,25 +78,6 @@ pub fn file_is_allowed(name: &str) -> bool {
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'%' | b'~' | b'.' | b'-'))
         && !is_reserved(name)
-}
-
-/// A character a player cannot see, or that changes how the text around it
-/// reads: control characters, the direction marks, and the other invisible ones.
-pub fn is_hidden(c: char) -> bool {
-    c.is_control()
-        || matches!(
-            c,
-            '\u{ad}'
-                | '\u{34f}'
-                | '\u{61c}'
-                | '\u{180e}'
-                | '\u{200b}'..='\u{200f}'
-                | '\u{2028}'..='\u{202e}'
-                | '\u{2060}'..='\u{206f}'
-                | '\u{feff}'
-                | '\u{fff9}'..='\u{fffb}'
-                | '\u{e0000}'..='\u{e0fff}'
-        )
 }
 
 /// Text from a file or a dialog as a message shows it: with no hidden

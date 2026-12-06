@@ -797,6 +797,9 @@ fn an_edit_on_another_module_marks_nothing() {
 /// Envelope 5 in the subtractive patch, selected, with its rows laid out.
 fn envelope() -> Ui {
     let mut ui = Ui::open("subtractive.ron");
+    // Tall enough that Envelope's whole inspector, button included, shows
+    // without scrolling, so a click reaches it.
+    ui.resize(crate::ui_test::WINDOW.width, 1200.0);
     ui.send(AppMessage::Canvas(CanvasEvent::Select(vec![5])));
     ui.lay_out_panels();
     ui

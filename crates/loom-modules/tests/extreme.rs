@@ -256,6 +256,12 @@ const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         reason: "In ADSR mode, a huge gate is a real rising edge, so the envelope really plays.",
     },
     AllInputException {
+        module: "loom.env.envelope",
+        inputs: Inputs::Default,
+        setting: Some(("mode", 2.0)),
+        reason: "In AR mode, as in ADSR, a huge gate is a real rising edge, so the envelope really plays; a busy gate releases it again.",
+    },
+    AllInputException {
         module: "loom.eq.eq",
         inputs: Inputs::Any,
         setting: Some(("low_slope", 2.0)),

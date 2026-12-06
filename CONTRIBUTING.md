@@ -51,6 +51,10 @@ scripts/setup-worktree-target.sh /path/to/target-root
 
 For an external drive, create the target root on that drive first and keep it mounted while Cargo runs. The command writes an ignored `.cargo/config.toml` that points to a unique, stable folder under the chosen root. It also marks that folder as managed by this repository. Cargo uses it for normal builds and `mise` tasks. Run `cargo clean` in a live worktree to remove its build output, then rerun the setup command to restore the marker before building again. Other worktrees continue using their existing Cargo settings until you run the command there.
 
+The local config takes precedence over a shared global target directory. If your global Cargo config (`~/.cargo/config.toml`) sets `build.target-dir`, every worktree that never ran the script shares that one folder, so run the script before the first build. Without a global setting, each worktree uses its own `target` folder. Keep the folder the script gives you, for incremental builds. Do not set `CARGO_TARGET_DIR` or pass `--target-dir` for individual commands: each new folder can use 5 GB or more.
+
+The script also sets `[build] jobs` to half the cores, rounded up, so several agents building on one machine leave each other room (`mise run check` runs the tests on every core while it holds the test queue's slot, and on half of them with the queue off). It routes every build through sccache (`scripts/rustc-wrapper.sh`), one compile cache for the machine, so a new worktree reuses the others' builds of the dependencies. Run the script again after `mise install` upgrades sccache. To leave the desktop responsive while agents build, start long builds and checks with `nice`, for example `nice -n 10 mise run check`.
+
 Run `scripts/setup-worktree-target.sh /path/to/target-root --all` to configure all existing worktrees at once. To inspect space used by active and removed worktrees, run from any worktree of this repository:
 
 ```sh
@@ -266,7 +270,7 @@ Dependabot opens weekly pull requests for dependency updates.
 
 ### Fuzzing
 
-`fuzz/` holds a [cargo-fuzz](https://rust-fuzz.github.io/book/cargo-fuzz.html) target for the patch loader (#44). It reads random input as a patch, loads it into an engine with every built-in module, and plays a few buffers. Any input must give an error or a working engine, never a panic or a hang. cargo-fuzz needs a nightly compiler, so `fuzz/` is its own workspace, CI does not run it, and the engine crates still build on stable and for WebAssembly.
+`fuzz/` holds [cargo-fuzz](https://rust-fuzz.github.io/book/cargo-fuzz.html) targets. `patch_loader` (#44) reads random input as a patch, loads it into an engine with every built-in module, and plays a few buffers. Any input must give an error or a working engine, never a panic or a hang. `scala_parse` reads random bytes as a Scala `.scl` file: every file must give an error or a tuning that holds 1 to 64 notes, never a panic. cargo-fuzz needs a nightly compiler, so `fuzz/` is its own workspace, CI does not run it, and the engine crates still build on stable and for WebAssembly.
 
 ```sh
 rustup toolchain install nightly --profile minimal
@@ -274,9 +278,10 @@ cargo install cargo-fuzz
 cd fuzz
 mkdir -p corpus/patch_loader && cp ../examples/patches/*.ron corpus/patch_loader/
 cargo +nightly fuzz run patch_loader -- -max_total_time=300 -dict=patch.dict
+cargo +nightly fuzz run scala_parse -- -max_total_time=120
 ```
 
-Run it after a change to the patch format, the loader, or the controller. When it finds an input that breaks the loader, fix the cause, then copy the input from `fuzz/artifacts/` into `crates/loom-patch/tests/malformed/` with a comment that says what it found. `crates/loom-patch/tests/malformed.rs` loads every file there, plus edge cases and seeded random changes of the example patches, on stable in every CI job.
+Run `patch_loader` after a change to the patch format, the loader, or the controller, and `scala_parse` after a change to `loom-theory`'s `scala` reader. When it finds an input that breaks the loader, fix the cause, then copy the input from `fuzz/artifacts/` into `crates/loom-patch/tests/malformed/` with a comment that says what it found. `crates/loom-patch/tests/malformed.rs` loads every file there, plus edge cases and seeded random changes of the example patches, on stable in every CI job.
 
 ## Rules for audio code
 
@@ -339,7 +344,7 @@ Why: the spoken line, the keys, and the reduced-motion form are the parts a modu
    Every port names its `range` ([port ranges](docs/design/port-ranges.md)): `PortRange::Signal` for the usual range of its signal type, or `PortRange::Span(min, max)` when it differs. Its polarity comes from the range. It also names what it does with stereo, its `channels` ([stereo cables](docs/design/stereo.md#declaring-stereo-behaviour)). Most modules write mono code and need no more than the usual choice: audio inputs are `Channels::PerChannel`, so the engine runs the module once per side when stereo arrives; other inputs are `Channels::Downmix`; outputs are `Channels::PerChannel`. Use `Channels::Stereo` only for a module that must see both sides at once, such as a panner.
    Mark whole-number parameters (channels, counts, seeds) with `.integer()` on their `ParamSpec`, so they round and the inspector snaps to whole values.
    Mark frequencies and times with `.logarithmic()`, so equal steps of the control give equal ratios. Controls and modulation both use this mapping ([parameter mapping](docs/design/modulation.md#parameter-mapping)).
-5. Choose what each input reads while no cable is connected: its `default`. `PortDefault::Value(x)` is a fixed number, and `PortDefault::Value(0.0)` is silence. An input can also follow the patch transport with `PortDefault::BarPhase`, `PortDefault::BeatPhase`, or `PortDefault::Playing`, so a phase-driven module runs in time with no cable. To share one port definition with a different default, use `PortSpec::with_default`. In `process`, `io.is_connected(i)` tells you whether a cable is there, for example to fall back to a parameter. Rules: [clock and transport](docs/design/clock.md), ADR-0015.
+5. Choose what each input reads while no cable is connected: its `default`. `PortDefault::Value(x)` is a fixed number, and `PortDefault::Value(0.0)` is silence. An input can also follow the patch transport with `PortDefault::BarPhase`, `PortDefault::BeatPhase`, or `PortDefault::Playing`, so a phase-driven module runs in time with no cable. To share one port definition with a different default, use `PortSpec::with_default`. In `process`, `io.is_connected(i)` tells you whether a cable is there, for example to fall back to a parameter. When a copy needs its own voice of an input, as for an alternate source such as a sidechain or the lane above, use `!io.uses_default(i)`. `io.uses_default(i)` is also true for a voice past a narrower cable, so that copy falls back as it does with no cable. Value inputs keep their port default when padded. Rules: [clock and transport](docs/design/clock.md), ADR-0015.
 6. Name every index. The engine passes parameters and ports by position, so look each one up in the descriptor by name, at compile time, as an associated constant of the module. Parameters take their own name, inputs end in `_IN`, and outputs in `_OUT`, because a parameter and a port often share a name:
 
    ```rust

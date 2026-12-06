@@ -361,6 +361,9 @@ pub struct ModuleRows {
     /// One row per data slot that holds audio, in descriptor order
     /// (module-data.md, Loading audio into a slot).
     pub buffers: Vec<BufferRow>,
+    /// One row per data slot that holds an imported tuning, after the audio
+    /// slots (scale-and-tuning.md, Import).
+    pub tunings: Vec<TuningRow>,
     /// Under the audio slots, the patch's audio files against their limit:
     /// `Patch audio: 3 MB of 10 MB`, also at 0 MB. `None` with no audio slot
     /// (module-data.md, Limits).
@@ -401,6 +404,27 @@ pub struct BufferRow {
     /// True while audio the player picked loads: the button then does
     /// nothing.
     pub loading: bool,
+}
+
+/// One tuning slot of a module: what it holds, **Import Scala file**, and
+/// **Clear** while it holds a tuning.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct TuningRow {
+    /// The slot's place in the descriptor.
+    pub index: usize,
+    /// Its name, which its UI ID is made from.
+    pub name: &'static str,
+    /// Its label.
+    pub label: &'static str,
+    /// What it is for, shown in hover text.
+    pub description: &'static str,
+    /// What it holds, as the row shows it: `None`, or the name, cut to fit,
+    /// and `12 notes`, with the period when it is not an octave.
+    pub text: String,
+    /// The same with the whole name, for hover text and a screen reader.
+    pub whole: String,
+    /// Whether it holds a tuning, which **Clear** empties.
+    pub holds: bool,
 }
 
 /// One port shown in the inspector.
@@ -1596,6 +1620,7 @@ impl App {
             })
             .collect();
         let buffers = self.buffer_rows(node, ModuleId(id));
+        let tunings = self.tuning_rows(node);
         let patch_audio = (!buffers.is_empty()).then(|| format!("Patch audio: {}", self.audio_amount().1));
         Inspector::Module(ModuleRows {
             id,
@@ -1666,6 +1691,7 @@ impl App {
                 .collect(),
             params,
             buffers,
+            tunings,
             patch_audio,
             drives: self.drives(&names, id),
             add: None,
@@ -1692,6 +1718,49 @@ impl App {
                     text,
                     loading,
                 })
+            })
+            .collect()
+    }
+
+    /// The tuning slots of a module.
+    fn tuning_rows(&self, node: &loom_core::Node) -> Vec<TuningRow> {
+        /// The most characters of a tuning's name the row shows.
+        const SHOWN: usize = 32;
+        let slots = node.descriptor.data.iter().enumerate();
+        slots
+            .filter(|(_, spec)| spec.saved && spec.kind == loom_core::DataKind::Tuning)
+            .map(|(index, spec)| {
+                let tuning = node.data(index).and_then(loom_core::SlotData::tuning);
+                let words = |name: &str| match tuning {
+                    None => "None".to_string(),
+                    Some(tuning) => {
+                        let notes = crate::tuning_import::notes(tuning.tuning().count());
+                        match tuning.period_word() {
+                            // A period in cents says its unit; a ratio stays
+                            // as written.
+                            Some(period) => {
+                                let unit = if period.contains('.') { " cents" } else { "" };
+                                let period = loom_patch::data::name::shown(period);
+                                format!("{name}, {notes}, period {period}{unit}")
+                            }
+                            None => format!("{name}, {notes}"),
+                        }
+                    }
+                };
+                let whole = tuning.map_or(String::new(), |tuning| tuning.name().to_string());
+                let mut cut: String = whole.chars().take(SHOWN).collect();
+                if whole.chars().count() > SHOWN {
+                    cut.push('…');
+                }
+                TuningRow {
+                    index,
+                    name: spec.name,
+                    label: spec.label,
+                    description: spec.description,
+                    text: words(&cut),
+                    whole: words(&whole),
+                    holds: tuning.is_some(),
+                }
             })
             .collect()
     }

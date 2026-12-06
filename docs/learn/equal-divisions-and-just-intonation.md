@@ -63,8 +63,17 @@ What it shows:
 
 A scale is a choice of classes from a tuning. If one module used 12 steps and another 19, their "note 7" would be different pitches, and a quantiser and a sequencer could never agree. So LoomDSP has one tuning per patch, and a module may have its own scale over it but never its own tuning ([ADR-0033](../adr/0033-one-scale-and-tuning-per-patch.md)). A scale stores one cell per class, up to 64, so a scale drawn for 12 steps is redrawn when the tuning changes.
 
+## Bringing your own tuning
+
+Many tunings exist beyond the built-in ones: historical temperaments such as Werckmeister III, scales from other musical traditions, and tunings that repeat at an interval other than the octave, such as Bohlen-Pierce, which repeats at the twelfth, 3/1. The Scala `.scl` file is a plain-text way to write one down, published by the Huygens-Fokker Foundation and read by many tools. It holds a name, the number of notes, and one pitch per line above 1/1, each either cents with a point (`701.955`) or a ratio (`3/2`). LoomDSP takes the last pitch as the period, the interval at which the tuning repeats, as tools commonly read the format.
+
+The Scale and Tuning module imports such a file and keeps it in the patch, so the patch plays the same on a computer without the file. It keeps each pitch as the file wrote it. *Why:* a ratio such as 3/2 is exact, while its cents, 701.955..., go on forever. Kept as written, the ratio is turned into cents once, when the patch loads, and the patch keeps exactly what the player wrote: 3/2 stays 3/2.
+
+LoomDSP needs the pitches in rising order, each above 1/1 and above the one before, because a tuning's steps are counted upward from class 0. The format's text does not say pitches must rise, so a file that lists them in another order is refused, with the line where the order breaks.
+
 ## Further reading
 
+- Huygens-Fokker Foundation, "Scala scale file format", <https://www.huygens-fokker.org/scala/scl_format.html>: the `.scl` format LoomDSP imports.
 - A. J. Ellis, "On the Musical Scales of Various Nations", *Journal of the Society of Arts* 33 (1885), 485 to 527: where the cent comes from.
 - W. A. Sethares, *Tuning, Timbre, Spectrum, Scale*, 2nd edition, Springer 2005: why some intervals sound smooth, and how that depends on the sound's overtones.
 - D. Benson, *Music: A Mathematical Offering*, 2006, chapters 4 to 6, listed in this folder's sources.

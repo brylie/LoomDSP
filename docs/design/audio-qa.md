@@ -279,7 +279,7 @@ Each is a `loom-app` test that uses the stepped output, through `App::new` and `
 - [x] A NaN or infinite time or limit, and `--from` after `--to`, exit with status 2.
 - [x] **Tones are not DC** ([#789](https://github.com/brylie/LoomDSP/issues/789)). Sines with no DC at 40 Hz, 261.6 Hz, and 1 kHz, peak 0.5, pass `--max-dc 0.001` (unit tests in `loom-analysis`).
 - [x] **Real DC still fails.** A sine with a small offset reads the offset, and a Constant of 1.0 into Audio Out with output safety Off reads 1.0 through the app (`dc_through_the_app`).
-- [x] **The AGENTS.md check passes on a played note.** `sine.ron` and `subtractive.ron` with a held note pass the limits of the `loom-cli analyze` command in AGENTS.md, read from that file (`qa_tests.rs`).
+- [x] **The documented check passes on a played note.** `sine.ron` and `subtractive.ron` with a held note pass the limits of the `loom-cli analyze` command in [the command list](../dev/commands.md), read from that file (`qa_tests.rs`).
 - [x] `--max-dc` on a part of 1 s or less exits with status 2 and says the part is too short; the low-pass DC is `null` in `--json`.
 
 ### Device capture

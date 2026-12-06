@@ -1,6 +1,6 @@
 use super::*;
 use loom_core::scale::Tuning;
-use loom_core::{Lane, Pattern, Step};
+use loom_core::{ImportedTuning, Lane, Pattern, Step};
 use std::sync::Arc;
 
 /// The module's default parameter values.
@@ -34,11 +34,14 @@ fn a_new_module_gives_the_default_tables() {
     assert_eq!(made.scales.get(0), default.scales.get(0).fit(12));
 }
 
-/// The tuning parameter picks a built-in tuning, in the spec's order.
+/// The tuning parameter picks a built-in tuning, in the spec's order, and
+/// then Imported.
 #[test]
 fn the_tuning_choices_follow_the_built_ins() {
     let names = SCALE.params[TUNING].options.choices;
-    assert_eq!(names.len(), BuiltIn::ALL.len());
+    assert_eq!(names.len(), BuiltIn::ALL.len() + 1);
+    assert_eq!(names[IMPORTED], "Imported");
+    assert_eq!(SCALE.params[TUNING].max, IMPORTED as f32);
     for (index, built_in) in BuiltIn::ALL.iter().enumerate() {
         let mut params = defaults();
         params[TUNING] = index as f32;
@@ -49,6 +52,64 @@ fn the_tuning_choices_follow_the_built_ins() {
             names[index]
         );
     }
+}
+
+/// The module's data with an imported tuning of `pitches` in its slot.
+fn imported(pitches: &[&str]) -> [SlotData; 2] {
+    let tuning = ImportedTuning::new("Imported", pitches).expect("reads");
+    [SlotData::Empty, SlotData::Tuning(Arc::new(tuning))]
+}
+
+/// The pitches of 19 equal divisions, as a Scala file writes them.
+fn nineteen() -> Vec<String> {
+    (1..=19)
+        .map(|k| format!("{:.6}", 1200.0 * f64::from(k) / 19.0))
+        .collect()
+}
+
+/// Imported plays the slot's tuning, not the last built-in one.
+#[test]
+fn imported_plays_the_slot() {
+    let mut params = defaults();
+    params[TUNING] = IMPORTED as f32;
+    let pitches = nineteen();
+    let pitches: Vec<&str> = pitches.iter().map(String::as_str).collect();
+    let made = tables(&params, &imported(&pitches));
+    assert_eq!(made.tuning.count(), 19);
+    assert_ne!(made.tuning, BuiltIn::Just7Limit.tuning());
+    let equal = Tuning::equal(19, 1200.0).expect("valid");
+    for (read, exact) in made.tuning.classes().iter().zip(equal.classes()) {
+        assert!((read - exact).abs() < 1e-5, "{read} {exact}");
+    }
+    // A built-in choice ignores the slot.
+    params[TUNING] = 2.0;
+    assert_eq!(tables(&params, &imported(&pitches)).tuning, Tuning::EQUAL_12);
+}
+
+/// Imported with nothing imported plays 12 equal, as a new module does.
+#[test]
+fn imported_with_none_plays_12_equal() {
+    let mut params = defaults();
+    params[TUNING] = IMPORTED as f32;
+    assert_eq!(
+        tables(&params, &[SlotData::Empty, SlotData::Empty]).tuning,
+        Tuning::EQUAL_12
+    );
+    assert_eq!(tables(&params, &[SlotData::Empty]).tuning, Tuning::EQUAL_12);
+    // Past the last choice is held to Imported.
+    params[TUNING] = 99.0;
+    assert_eq!(tables(&params, &imported(&["9/7", "3/1"])).tuning.count(), 2);
+}
+
+/// A root is held to the imported tuning's last class.
+#[test]
+fn roots_are_held_to_the_imported_count() {
+    let mut params = defaults();
+    params[TUNING] = IMPORTED as f32;
+    params[ROOTS[0]] = 9.0;
+    let made = tables(&params, &imported(&["5/4", "3/2", "2/1"]));
+    assert_eq!(made.tuning.count(), 3);
+    assert_eq!(made.scales.get(0).root(), 2);
 }
 
 /// Each lane is one scale, and each root is clamped to the tuning's last

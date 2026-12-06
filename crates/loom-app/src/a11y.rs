@@ -460,6 +460,15 @@ impl crate::App {
                 Some((target.spec, value))
             };
             let main = of(loom_canvas::ControlPart::Main);
+            let about = crate::surface::control_target(
+                graph,
+                hierarchy,
+                tile.id,
+                crate::surface::WidgetIndex(index),
+                loom_canvas::ControlPart::Main,
+            )
+            .filter(|_| matches!(view.kind, loom_canvas::WidgetViewKind::Select { .. }))
+            .and_then(|target| self.imported_words(target.module, target.index));
             let second = of(loom_canvas::ControlPart::Second);
             // A surface's control keeps the name its user gave it.
             let name = match main {
@@ -491,6 +500,7 @@ impl crate::App {
                             spoken: widgets.spoken(tile.id, index).to_vec(),
                         }
                     }),
+                    about,
                 },
             );
         }

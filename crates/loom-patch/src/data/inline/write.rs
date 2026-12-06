@@ -1,7 +1,7 @@
 //! Writing inline data. The text has one line for each lane of a pattern and for
 //! each note, so a changed one is one changed line.
 
-use loom_core::{Chord, ChordEntry, ChordRoot, Curve, Lane, Note, Notes, Pattern, SlotData, Step};
+use loom_core::{Chord, ChordEntry, ChordRoot, Curve, ImportedTuning, Lane, Note, Notes, Pattern, SlotData, Step};
 use std::fmt::Write;
 
 /// What a line inside an entry starts with.
@@ -16,6 +16,7 @@ pub(super) fn text_of(value: &SlotData) -> String {
         SlotData::Curve(curve) => curve_text(curve),
         SlotData::Pattern(pattern) => pattern_text(pattern),
         SlotData::Notes(clip) => notes_text(clip),
+        SlotData::Tuning(tuning) => tuning_text(tuning),
         SlotData::Empty | SlotData::Buffer(_) | SlotData::File(_) | SlotData::Builtin(_) | SlotData::Wavetable(_) => {
             String::new()
         }
@@ -30,6 +31,13 @@ fn list(items: impl IntoIterator<Item = String>) -> String {
 /// `text` in quotes.
 fn quoted(text: &str) -> String {
     ron::to_string(text).unwrap_or_default()
+}
+
+/// An imported tuning, on one line: its name, and its pitches as the Scala
+/// file wrote them.
+fn tuning_text(tuning: &ImportedTuning) -> String {
+    let pitches = list(tuning.pitches().iter().map(|pitch| quoted(pitch)));
+    format!("Tuning(name: {}, pitches: [{pitches}])", quoted(tuning.name()))
 }
 
 /// A curve.

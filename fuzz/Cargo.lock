@@ -85,6 +85,7 @@ dependencies = [
  "loom-dsp",
  "loom-midi",
  "loom-rt",
+ "loom-theory",
  "rtrb",
  "thiserror",
 ]
@@ -101,6 +102,7 @@ dependencies = [
  "loom-core",
  "loom-modules",
  "loom-patch",
+ "loom-theory",
 ]
 
 [[package]]
@@ -114,6 +116,7 @@ dependencies = [
  "loom-core",
  "loom-dsp",
  "loom-rt",
+ "loom-theory",
 ]
 
 [[package]]
@@ -133,10 +136,8 @@ name = "loom-rt"
 version = "0.1.0"
 
 [[package]]
-name = "once_cell"
-version = "1.21.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
+name = "loom-theory"
+version = "0.1.0"
 
 [[package]]
 name = "proc-macro2"
@@ -164,12 +165,11 @@ checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
 
 [[package]]
 name = "ron"
-version = "0.12.2"
+version = "0.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "81116b9531d61eabc41aeb228e4b6b2435bcca3233b98cf3b3077d4e6e9debb3"
+checksum = "97b3fe97c18ff24299ea56f802c5693eb34266fb0bc8317f4e101debc8a3ceaf"
 dependencies = [
  "bitflags",
- "once_cell",
  "serde",
  "serde_derive",
  "typeid",

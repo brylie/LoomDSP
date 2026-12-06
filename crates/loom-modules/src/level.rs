@@ -655,10 +655,13 @@ pub static REMAP: ModuleDescriptor = ModuleDescriptor {
         TWO_LINE_ROWS + 3,
         &[
             Widget::face(0, 0, REMAP_COLUMNS, TWO_LINE_ROWS, &REMAP_FACE),
+            // A 4-column cell for each knob, so "Out high" keeps clear of
+            // the border, and a one-column gap between the In pair and
+            // the Out pair (D3a look review, findings 1 and 6).
             Widget::knob(0, TWO_LINE_ROWS, "in_low"),
-            Widget::knob(3, TWO_LINE_ROWS, "in_high"),
-            Widget::knob(6, TWO_LINE_ROWS, "out_low"),
-            Widget::knob(9, TWO_LINE_ROWS, "out_high"),
+            Widget::knob(4, TWO_LINE_ROWS, "in_high"),
+            Widget::knob(9, TWO_LINE_ROWS, "out_low"),
+            Widget::knob(13, TWO_LINE_ROWS, "out_high"),
         ],
     ),
     displays: &[],
@@ -666,8 +669,9 @@ pub static REMAP: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// Remap's width in grid units: four knobs in a row.
-const REMAP_COLUMNS: u8 = 12;
+/// Remap's width in grid units: four knobs in a row, each in a 4-column
+/// cell, with one column between the In pair and the Out pair.
+const REMAP_COLUMNS: u8 = 17;
 
 /// Remap's face: two rulers, each on its own range ends, the input above
 /// and the output below (module-faces.md, G26). It has no handles: the

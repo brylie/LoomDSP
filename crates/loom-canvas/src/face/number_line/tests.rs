@@ -393,7 +393,7 @@ fn the_voice_label_sits_beside_the_dot_and_never_hides_an_end_label() {
             if ((anchor.x - dot_x).abs() - beside).abs() < 0.01 {
                 beside_count += 1;
             }
-            let shown: Vec<_> = shown_tick_labels(&layout, &picture, Some(anchor)).collect();
+            let shown: Vec<_> = shown_tick_labels(&layout, &picture, Some(anchor), &[]).collect();
             for end in ["-1", "1"] {
                 assert!(
                     shown.iter().any(|(text, _)| *text == end),
@@ -418,10 +418,85 @@ fn the_voice_label_sits_beside_the_dot_and_never_hides_an_end_label() {
     let anchor = voice_label(&layout, &picture, &[dot(0.5, true)]).expect("a label");
     assert!(anchor.x < layout.at(0.5, LEVEL_ONE).x, "away from the handle");
     assert_eq!(
-        shown_tick_labels(&layout, &picture, None).count(),
+        shown_tick_labels(&layout, &picture, None, &[]).count(),
         3,
         "one voice hides none"
     );
+}
+
+/// The picture's one ruler with its ticks labelled `labels`, in order.
+fn labelled(labels: [&str; 3]) -> LinePicture {
+    let mut picture = picture();
+    for (tick, label) in picture.rulers[0].ticks.iter_mut().zip(labels) {
+        tick.label = label.to_string();
+    }
+    picture
+}
+
+/// The texts of the tick labels that show with `marks` on the face.
+fn shown_texts<'a>(layout: &'a FaceLayout, picture: &'a LinePicture, marks: &'a [LineMark]) -> Vec<&'a str> {
+    shown_tick_labels(layout, picture, None, marks)
+        .map(|(text, _)| text)
+        .collect()
+}
+
+/// A dot on a tick label hides it, an end label too, so the dot's place
+/// stands for it; a dot more than a label width away hides none (D3a look
+/// review, navigator, 2026-12-06).
+#[test]
+fn a_dot_on_a_tick_label_hides_it() {
+    let layout = layout();
+    let picture = labelled(["-1", "0", "1"]);
+    assert_eq!(shown_texts(&layout, &picture, &[]), ["-1", "0", "1"]);
+    assert_eq!(shown_texts(&layout, &picture, &[dot(0.5, true)]), ["-1", "1"]);
+    assert_eq!(shown_texts(&layout, &picture, &[dot(1.0, false)]), ["-1", "0"]);
+    assert_eq!(shown_texts(&layout, &picture, &[dot(0.0, true)]), ["0", "1"]);
+    assert_eq!(shown_texts(&layout, &picture, &[dot(0.25, true)]), ["-1", "0", "1"]);
+    // A mark with no place hides nothing.
+    assert_eq!(shown_texts(&layout, &picture, &[dot(f32::NAN, true)]), ["-1", "0", "1"]);
+}
+
+/// A link from the input's dot hides the label under the input's ruler
+/// where its line crosses that row, as well as at its start.
+#[test]
+fn a_links_line_hides_the_label_it_crosses() {
+    let layout = layout();
+    let mut picture = labelled(["-1", "0", "1"]);
+    picture.rulers.push(RulerView { ticks: Vec::new() });
+    let link = |from: f32, to: f32| LineMark {
+        ruler: 1,
+        kind: MarkKind::Link { from },
+        ..dot(to, false)
+    };
+    assert_eq!(shown_texts(&layout, &picture, &[link(0.5, 0.75)]), ["-1", "1"]);
+    assert_eq!(shown_texts(&layout, &picture, &[link(0.25, 0.25)]), ["-1", "0", "1"]);
+}
+
+/// A ruler whose two ends are one value says it once, centred, so the two
+/// labels never print on one spot (D3a look review, item 2).
+#[test]
+fn equal_ends_draw_one_centred_label() {
+    let layout = layout();
+    let picture = labelled(["-10", "", "-10"]);
+    let shown: Vec<_> = tick_labels(&layout, &picture).collect();
+    assert_eq!(shown.len(), 1, "{shown:?}");
+    let middle = (layout.at(0.0, LEVEL_ONE).x + layout.at(1.0, LEVEL_ONE).x) * 0.5;
+    assert!((shown[0].1.x - middle).abs() < 0.01, "centred: {shown:?}");
+}
+
+/// A label a ruler repeats that is not one of two equal ends is dropped
+/// where it comes again, and the first stays at its end: a ruler from just
+/// below 0 to 1 labels "0", "0", and "1", and its "0" stays at the left
+/// (architecture review, #1073).
+#[test]
+fn a_repeated_label_that_is_not_both_ends_keeps_its_place() {
+    let layout = layout();
+    let picture = labelled(["0", "0", "1"]);
+    let shown: Vec<_> = tick_labels(&layout, &picture).collect();
+    let texts: Vec<_> = shown.iter().map(|(text, _)| *text).collect();
+    assert_eq!(texts, ["0", "1"]);
+    let middle = (layout.at(0.0, LEVEL_ONE).x + layout.at(1.0, LEVEL_ONE).x) * 0.5;
+    assert!(shown[0].1.x < middle - 20.0, "the 0 stays at the left end: {shown:?}");
 }
 
 /// Scale's two rulers share one scale, so only the lower one labels its

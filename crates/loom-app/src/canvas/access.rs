@@ -544,7 +544,7 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         // It says its chosen option, steps one option at a time, and opens
         // its list ([`select_access`]).
         WidgetViewKind::Select { .. } => {
-            description = None;
+            description = detail.about.clone();
             Access::new(role, detail.name.clone())
                 .value(Value::Text(widget.text.clone()))
                 .action(Action::Increment)

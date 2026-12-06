@@ -83,5 +83,5 @@ CI's per-test times are the map. Read the top of each job's list.
 | Half the cores for tests | `mise.toml`, `[tasks.check]` | Slower local runs. Agents share the machine |
 | `LOOM_REQUIRE_GPU=1` in CI | `.github/workflows/ci.yml` | Drawing tests fail on a runner with no adapter instead of skipping |
 | Device tests ignored, out of coverage | `device_tests.rs`; `mise.toml`, `[tasks.coverage]` | Low coverage in the device code |
-| `Ui::open` copies the example patch | AGENTS.md, App | A file copy per test. It keeps tests from rewriting shipped patches; the cost was the sweep, not the copy |
+| `Ui::open` copies the example patch | docs/dev/architecture.md, Tests | A file copy per test. It keeps tests from rewriting shipped patches; the cost was the sweep, not the copy |
 | Every-module sweeps | `crates/loom-modules/tests/` | The slowest tests. They enforce rules on modules not yet written |

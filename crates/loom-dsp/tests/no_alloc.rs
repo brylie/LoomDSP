@@ -12,7 +12,7 @@ use loom_dsp::blend::{self, MemberFade};
 use loom_dsp::delay::{Allpass, DelayLine};
 use loom_dsp::dynamics::{self, Dynamics};
 use loom_dsp::echo::{Heads, MOST_TAPS, Move, Reverser, Target, Wobble, soft_limit};
-use loom_dsp::envelope::{Envelope, Settings, power};
+use loom_dsp::envelope::{self, Envelope, Settings, power};
 use loom_dsp::euclid::Pattern;
 use loom_dsp::fft::{Complex, Dft, Fft};
 use loom_dsp::filter::dc_blocker::DcBlocker;
@@ -270,22 +270,32 @@ fn rng_never_allocates() {
     });
 }
 
-/// The envelope through all its stages, and the slew limiter.
+/// The envelope through all its stages and modes, and the slew limiter.
 #[test]
 fn envelope_and_slew_never_allocate() {
     let settings = Settings {
+        delay: 0.0005,
         attack: 0.001,
+        hold: 0.0005,
         decay: 0.001,
         sustain: 0.5,
         release: 0.001,
-        ad: false,
+        mode: envelope::Mode::Adsr,
+        looping: true,
         power: power(0.5),
     };
+    let modes = [envelope::Mode::Adsr, envelope::Mode::Ad, envelope::Mode::Ar];
     let mut envelope = Envelope::new(RATE);
     let mut slew = Slew::new(RATE);
     assert_no_alloc(|| {
         for i in 0..FRAMES {
-            envelope.tick(i < FRAMES / 2, settings);
+            // Every mode in turn, with a gate that falls and rises again,
+            // so delay, hold, loop, and release all run.
+            let settings = Settings {
+                mode: modes[i * 3 / FRAMES],
+                ..settings
+            };
+            envelope.tick(i % 400 < 300, settings);
             slew.tick(falling_peaks(i), 0.01, 0.01);
         }
         envelope.reset();

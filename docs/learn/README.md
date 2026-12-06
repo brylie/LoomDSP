@@ -17,6 +17,7 @@ LoomDSP is also a way to learn modular sound design, for musicians and for the p
 | [Phase modulation and FM](phase-modulation.md) | Why phase modulation keeps the pitch and exponential FM detunes, what the index means in cycles and radians, where the sidebands go, and where the sound starts to alias. |
 | [Why feedback FM turns to noise](feedback-fm.md) | Why pitch feedback swings by octaves, why the loop turns chaotic, how aliasing adds noise, and why phase feedback is tamer. |
 | [Triggers and gates](triggers-and-gates.md) | Why a trigger is one sample, why inputs count rising edges, and why a 1 ms pulse was rejected. |
+| [Envelopes](envelopes.md) | What the six stages are, why delay and hold exist, why each stage keeps its time from any level, and why a looping envelope is a shaped LFO. |
 | [Pitch at 0.1 per octave](pitch.md) | How pitch relates to 1 V per octave, why 20 octaves fit in -1 to 1, and how to convert to Hz and MIDI notes. |
 | [Equal divisions and just intonation](equal-divisions-and-just-intonation.md) | What a tuning is, how cents measure an interval, why 12 equal steps are a compromise, and why 19 or 31 equal steps still sound in key. |
 | [Block-size invariance](block-size-invariance.md) | Why a module must sound the same at any block size, what breaks it, and how the harness checks it. |

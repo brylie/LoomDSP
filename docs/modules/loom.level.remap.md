@@ -34,7 +34,7 @@ Maps a range of input values onto a range of output values; with the defaults it
 
 ## Panel
 
-12 by 7 grid units.
+17 by 7 grid units.
 
 - Number line face
 - Knob: **In low** (`in_low`)
@@ -51,6 +51,8 @@ Use Remap when you know the range a signal has and the range you want. Set In lo
 The defaults turn a signal from -1 to 1 into one from 0 to 1. Cross the output ends, Out low above Out high, to turn the signal upside down on the way. Remap does not limit its output: a value past the input range lands past the output range. Put a Clamp after it to keep it inside.
 
 Scale does the same with a factor and an offset. Use Remap when the ends are easier to think about than the factor.
+
+Clamp sets its two limits with one range control, but Remap has four ends, because Out high may sit below Out low.
 
 ## Example patch
 

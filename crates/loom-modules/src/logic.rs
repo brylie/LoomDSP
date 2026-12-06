@@ -277,12 +277,14 @@ pub static COMPARE: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|_| Box::new(Compare::new())),
     panel: Panel::new(
-        12,
+        14,
         3,
         &[
             Widget::select(0, 0, "mode"),
+            // A 4-column cell for each knob, so the Hysteresis and Width
+            // captions keep apart (D3a look review, finding 8).
             Widget::knob(6, 0, "hysteresis"),
-            Widget::knob(9, 0, "width"),
+            Widget::knob(10, 0, "width"),
         ],
     ),
     displays: &[],
