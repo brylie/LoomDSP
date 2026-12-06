@@ -1,6 +1,6 @@
 # Phase Modulation and FM
 
-When the modulator is a sine, phase modulation and frequency modulation sound the same. What differs is that phase modulation does not detune the carrier as the depth grows. This explainer shows why, what the depth means, and where the sound starts to alias. It is for players who want an FM tone, and for developers who wonder why LoomDSP's oscillators have a `pm` input and not a linear FM input.
+When the modulator is a sine, phase modulation and linear frequency modulation with a matching index sound the same. What differs is that phase modulation does not detune the carrier as the depth grows. This explainer shows why, what the depth means, and where the sound starts to alias. It is for players who want an FM tone, and for developers who wonder why LoomDSP's oscillators have a `pm` input and not a linear FM input.
 
 - **Kind:** explainer.
 - **Used by:** [oscillators specification](../design/oscillators.md#phase-modulation), [ADR-0071](../adr/0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md), the example patch `examples/patches/phase-mod.ron`.
@@ -36,7 +36,7 @@ where fc is the oscillator's frequency and m(t) is the modulator. The frequency 
 So phase modulation by m is linear FM by m′, the rate of change of m. Two things follow from first principles:
 
 - **A DC offset in m does nothing to the pitch.** A constant has no rate of change, so f stays fc. The wave is only turned.
-- **The average pitch stays fc for any m that comes back to the value it started from,** such as a sine or any other modulator that swings both ways. Its rate of change averages to zero.
+- **The average pitch stays fc for any m that comes back to the value it started from,** such as a sine or any other modulator that moves smoothly, without whole-cycle jumps. Its rate of change averages to zero.
 - **A phase ramp is the exception.** A ramp from 0 to 1 that wraps never comes back down: its wrap is a whole cycle, which the wave cannot tell from no jump at all. So it adds its own speed. A phase at twice the carrier, patched into `pm`, reads the wave at three times the carrier's pitch.
 
 Linear FM gives the same sounds as PM: modulate the frequency by a cosine and the phase moves by a sine. PM runs through zero by itself: when m′ is more negative than fc, the phase runs backward for a moment. So LoomDSP has a phase modulation input and no linear FM input with a depth in Hz ([ADR-0071](../adr/0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md)). J. O. Smith's *Spectral Audio Signal Processing*, in its page "Frequency Modulation (FM) Synthesis", takes the same view: FM can also be regarded as phase modulation.
@@ -60,7 +60,7 @@ The **modulation index** β is the same swing in radians, the unit of Chowning's
 | 0.01 | 0.06 | A faint edge: the first sidebands are 30 dB down |
 | 0.1 | 0.63 | Mellow, with a few partials: the first sidebands are about 10 dB down |
 | 0.3 | 1.9 | Bright and full: the first sidebands are louder than the carrier |
-| 1 | 6.3 | Bright and harsh, with energy spread over about 8 sidebands each side, aliasing from a modulator of about 2.5 kHz on a low carrier, and sooner on a high one |
+| 1 | 6.3 | Bright and harsh, with energy spread over about 8 sidebands each side, aliasing from a modulator of about 2.5 kHz on a low carrier at 48 kHz, and sooner on a high one |
 
 A slow modulator moves the pitch only by ±2π·A·fm Hz, so 0.01 at 5 Hz is ±0.3 Hz. For vibrato, patch the LFO into `pitch`.
 

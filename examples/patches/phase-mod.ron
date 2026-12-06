@@ -1,6 +1,6 @@
 // Phase modulation (PM): one wave moves where another wave is read, which
-// adds partials. A modulator that swings both ways, like the sine here,
-// keeps the pitch. This is a ratio-locked FM pair.
+// adds partials. A smooth modulator, like the sine here, keeps the pitch.
+// This is a ratio-locked FM pair.
 // One Phase runs at the note's pitch. It drives the carrier Sine's phase
 // directly, and the modulator Sine's phase through Phase Scale x2, so the
 // modulator runs at exactly twice the carrier. The modulator goes through

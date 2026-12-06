@@ -77,7 +77,7 @@ pub static SOURCE: RoleDescriptor = RoleDescriptor {
             "pm",
             "Phase mod",
             SignalType::Modulation,
-            "Moves where the wave is read, in cycles: 1 is one whole cycle. A modulator that swings both ways keeps the pitch.",
+            "Moves where the wave is read, in cycles: 1 is one whole cycle. A smooth modulator, such as a sine, keeps the pitch.",
         ),
     ],
     outputs: &[port("out", "Out", SignalType::Audio, "The sound.")],

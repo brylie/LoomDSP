@@ -88,7 +88,7 @@ pub(crate) const PM_PORT: PortSpec = PortSpec {
     name: "pm",
     label: "Phase mod",
     signal: SignalType::Modulation,
-    description: "Adds to where the wave is read, in cycles: 1 is one whole cycle. Patch a modulator here for FM tones. Unlike Pitch, a modulator that swings both ways keeps the pitch.",
+    description: "Adds to where the wave is read, in cycles: 1 is one whole cycle. Patch a modulator here for FM tones. Unlike Pitch, a smooth modulator, such as a sine, keeps the pitch.",
     default: PortDefault::Value(0.0),
     range: loom_core::PortRange::Signal,
     channels: Channels::Downmix,
