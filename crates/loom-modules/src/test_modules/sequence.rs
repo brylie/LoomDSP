@@ -174,11 +174,11 @@ static WIDGETS: [Widget; 5] = [
 static DISPLAYS: [DisplaySpec; 1] = [DisplaySpec {
     name: "pattern",
     label: "Playing step",
-    description: "The step the first lane of the pattern plays, counted from 0.",
+    description: "The step the first lane of the pattern plays, counted from 1; 0 before the first.",
     kind: DisplayKind::Level,
     range: DisplayRange {
         min: 0.0,
-        max: (STEPS - 1) as f32,
+        max: STEPS as f32,
         unit: "",
         format: DisplayFormat::Number { decimals: 0 },
     },
@@ -252,8 +252,9 @@ const LOOP: f64 = 4.0;
 #[derive(Debug, Default)]
 struct Sequence {
     player: NotePlayer,
-    /// The step the last frame read, for the display value `pattern`.
-    step: usize,
+    /// The step the last frame read, for the display value `pattern`:
+    /// `None` before the first frame.
+    step: Option<usize>,
 }
 
 impl Sequence {
@@ -321,17 +322,19 @@ impl Module for Sequence {
                 plays
             });
             io.output(Self::NOTES_OUT)[frame] = events as f32;
-            self.step = step;
+            self.step = Some(step);
         }
     }
 
     fn displays(&self, values: &mut [f32]) {
-        values[0] = self.step as f32;
+        // Counted from 1, so 0 says nothing plays yet (panel-widgets.md,
+        // Step grid, Playing step).
+        values[0] = self.step.map_or(0.0, |step| (step + 1) as f32);
     }
 
     fn reset(&mut self) {
         self.player.reset();
-        self.step = 0;
+        self.step = None;
     }
 
     fn copy_state_from(&mut self, other: &dyn Module) -> bool {

@@ -17,7 +17,8 @@
 //! light holds at full for [`crate::motion::STEP`] with no fade, a
 //! light drawn at its brightness steps every 250 ms, and a face's read
 //! keeps the range of the last second's readings in a [`BandRing`], sent
-//! when a quarter second ends. Meters and readouts are the same either way.
+//! when a quarter second ends. A step grid's playing step moves at most once
+//! a quarter second too. Meters and readouts are the same either way.
 //!
 //! Which lights are on screen is a list the app sets after each update
 //! ([`Watch`]). The thread follows the list and keeps each light's state by
@@ -84,6 +85,11 @@ pub struct Entry {
     /// is compared as a readout is, so `readout` alone cannot tell it. A
     /// face's other reads, such as Divide's counts, are plain readouts.
     pub face: bool,
+    /// True for a step grid lane's playing step, read as the lane's index:
+    /// compared by whole steps in its display's range, and while motion is
+    /// reduced it moves at most once a quarter second, as a light drawn at
+    /// its brightness does (panel-widgets.md, Step grid, Playing step).
+    pub playing: bool,
     /// True while motion is reduced: the app sets it with the list, so a
     /// change reaches the running thread at once.
     pub reduced: bool,
@@ -253,7 +259,7 @@ impl Tracker {
             let mut value = match entry.source.kind() {
                 DisplayKind::Trigger if entry.reduced => kept.lit.brightness(reading, now),
                 DisplayKind::Trigger => kept.fade.brightness(reading, now),
-                DisplayKind::Level if entry.reduced && brightness => kept.stepped.held(reading, now),
+                DisplayKind::Level if entry.reduced && (brightness || entry.playing) => kept.stepped.held(reading, now),
                 DisplayKind::Level => reading,
             };
             // Full motion forgets the last second, so reduced motion turned

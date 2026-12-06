@@ -14,7 +14,9 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 mod pickers;
+mod playing;
 pub(crate) use pickers::{picker_view, picker_words};
+pub(crate) use playing::fill_playing;
 
 #[cfg(test)]
 mod tests;

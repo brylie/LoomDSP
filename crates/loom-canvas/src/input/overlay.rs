@@ -3,6 +3,7 @@
 use super::*;
 
 pub(super) mod marks;
+mod playing;
 
 /// The resize grip's mark, the box its two strokes fill, in the corner of
 /// a tile with `bounds`.
@@ -228,6 +229,8 @@ impl CanvasModel<'_> {
         if let Some(pressed) = self.pressed_fill(state, px) {
             overlay.shapes.extend(pressed);
         }
+        // Each step grid's playing step.
+        self.playing_marks(state, px, &mut overlay);
         // The grip under the pointer, where a press would take it, takes
         // the hover outline other operable parts take: `control_edge`, its
         // width in screen pixels, round the mark (visual-system.md, Module

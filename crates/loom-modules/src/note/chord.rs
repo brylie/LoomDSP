@@ -324,7 +324,7 @@ pub static CHORD: ModuleDescriptor = ModuleDescriptor {
 /// show whole on a tile as wide as the others, and the 64 steps the slot
 /// holds scroll.
 static CHORDS_GRID: GridSpec = GridSpec {
-    lanes: &[GridLane::new("Chords").length("steps")],
+    lanes: &[GridLane::new("Chords").length("steps").playing("step")],
     across: 8,
 };
 

@@ -659,6 +659,23 @@ fn step_grid(g: &mut Gallery, zoom: f32) -> Recording {
     record(g)
 }
 
+/// [`step_grid`] at `zoom`, with its first lane playing step 4, as the
+/// light thread reads its display, counted from 1 (panel-widgets.md, Step
+/// grid, Playing step).
+fn playing_step(g: &mut Gallery, zoom: f32) -> Recording {
+    let id = sequence_grid(g, zoom);
+    let widgets = loom_modules::test_modules::SEQUENCE.panel.widgets;
+    let grid = widgets
+        .iter()
+        .position(|w| w.data_slot() == Some("pattern"))
+        .expect("the grid");
+    let app = g.ui.app_mut();
+    app.session.lights.insert((id, grid, 0), 4.0);
+    app.refresh_values();
+    let _ = g.ui.redraw();
+    record(g)
+}
+
 /// [`step_grid`] at `zoom`, with the lane of gates and values pressed on
 /// `step`, before the press is a click or a drag: the cell's pressed fill
 /// over its bar (panel-widgets.md, Step grid, Pointer).
@@ -1155,6 +1172,22 @@ fn views() -> Vec<View> {
             test_modules: true,
             reduced: false,
             build: |g| step_grid(g, DARK.detail_zooms().reduced),
+        },
+        View {
+            name: "step-grid-playing",
+            shows: &["a step grid's first lane playing step 4: an outline on the cell and a marker above it"],
+            patch: None,
+            test_modules: true,
+            reduced: false,
+            build: |g| playing_step(g, 1.0),
+        },
+        View {
+            name: "step-grid-playing-reduced",
+            shows: &["the playing step at the Reduced step"],
+            patch: None,
+            test_modules: true,
+            reduced: false,
+            build: |g| playing_step(g, DARK.detail_zooms().reduced),
         },
         View {
             name: "step-grid-pressed",

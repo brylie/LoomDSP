@@ -352,7 +352,8 @@ One of a module's four display values (`MAX_DISPLAYS`) is enough. It is the last
   - the scope;
   - the Level Meter's level history ([panel widgets](panel-widgets.md#level-history));
   - the XY Scope ([panel widgets](panel-widgets.md#xy-scope));
-  - the Spectrum widget, on any panel that has one ([panel widgets](panel-widgets.md#spectrum)).
+  - the Spectrum widget, on any panel that has one ([panel widgets](panel-widgets.md#spectrum));
+  - a step grid's playing step, which moves at most once every 250 ms, so at a fast tempo it skips steps rather than flash ([panel widgets](panel-widgets.md#step-grid)).
 
   **The four displays,** the scope, the level history, the XY Scope, and the Spectrum widget, each show a still snapshot of what they draw, refreshed once a second and labelled with its age ("1 s ago"), as the time trace does. The snapshot is the display's own picture at that moment, so it reads as it does with motion; only its movement stops. The XY Scope keeps its trace as a still shape; the State space face's stepping point is the form of the later face ([#951](https://github.com/brylie/LoomDSP/issues/951)), not of this widget.
 

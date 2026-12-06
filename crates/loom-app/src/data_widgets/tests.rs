@@ -289,7 +289,7 @@ fn a_short_lane_s_mark_names_its_knob() {
 
 /// A step grid on a slot that shares its name with a display value, as
 /// `test.sequence`'s `pattern` does, is no display: it is no tile display,
-/// and no light watches that value for it.
+/// and the only light it has is its lane's playing step, read as a step.
 #[test]
 fn a_grid_is_no_display_of_its_slots_name() {
     assert!(SEQUENCE.display_index("pattern").is_some(), "the shared name");
@@ -308,10 +308,9 @@ fn a_grid_is_no_display_of_its_slots_name() {
     ])));
     let _ = ui.redraw();
     let lights = ui.app().watched_lights().map(|watch| watch.lights).unwrap_or_default();
-    assert!(
-        lights.iter().all(|entry| entry.light != (id, pattern, 0)),
-        "no light on the grid"
-    );
+    let on_grid: Vec<_> = lights.iter().filter(|entry| entry.light == (id, pattern, 0)).collect();
+    assert_eq!(on_grid.len(), 1, "the playing step's light");
+    assert!(on_grid[0].playing, "read as a step, not as a light");
 }
 
 /// Each step grid of every module `registry` holds, with its canvas view.

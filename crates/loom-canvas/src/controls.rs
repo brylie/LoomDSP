@@ -233,6 +233,9 @@ pub struct PanelValues {
     /// Each phase ring's live phases, step, and lamp, for the overlay, as
     /// for the number lines.
     ring_live: HashMap<(u32, usize), crate::phase_ring::RingLive>,
+    /// Each step grid's playing steps, for the overlay, as for the number
+    /// lines.
+    grid_playing: HashMap<(u32, usize), GridPlaying>,
     /// Moves when a face's live words or a number line's or a ring's live
     /// marks change: what the draw key reads for them, and the control
     /// buffer's key does not.
@@ -249,6 +252,19 @@ pub struct PanelValues {
 
 static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
 
+/// What a step grid's playing step marks, as the app reads it from its
+/// lanes' playing displays (panel-widgets.md, Step grid, Playing step). The
+/// overlay draws it every frame, so a new step builds no picture.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct GridPlaying {
+    /// Each lane's playing step, from 0: `None` for a lane with no playing
+    /// display, or whose display says nothing plays.
+    pub steps: Vec<Option<usize>>,
+    /// True when one display value serves every lane, so the whole column
+    /// is marked as one.
+    pub column: bool,
+}
+
 impl PanelValues {
     /// No values: every widget draws at 0.
     pub fn new() -> Self {
@@ -263,6 +279,7 @@ impl PanelValues {
             spoken: HashMap::new(),
             line_live: HashMap::new(),
             ring_live: HashMap::new(),
+            grid_playing: HashMap::new(),
             marks: 0,
             generation,
             steady: generation,
@@ -368,6 +385,30 @@ impl PanelValues {
                 self.live = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
             }
         }
+    }
+
+    /// Sets or clears the playing steps of the grid at widget `widget`, as
+    /// a live mark: the overlay draws them, so only the draw key moves,
+    /// and only when they changed. True when they did, so a new step wakes
+    /// the window and an unchanged one does not.
+    pub fn set_grid_playing(&mut self, module: u32, widget: usize, playing: Option<GridPlaying>) -> bool {
+        let key = (module, widget);
+        if self.grid_playing.get(&key) == playing.as_ref() {
+            return false;
+        }
+        match playing {
+            Some(playing) => self.grid_playing.insert(key, playing),
+            None => self.grid_playing.remove(&key),
+        };
+        self.live = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
+        self.marks += 1;
+        true
+    }
+
+    /// The playing steps of the grid at widget `widget`, if the app gave
+    /// any.
+    pub fn grid_playing(&self, module: u32, widget: usize) -> Option<&GridPlaying> {
+        self.grid_playing.get(&(module, widget))
     }
 
     /// The words of lane `lane`'s length mark on the grid at widget

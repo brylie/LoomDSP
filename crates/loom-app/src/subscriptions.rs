@@ -118,6 +118,22 @@ impl App {
                             })
                             .collect::<Vec<_>>();
                     }
+                    // A step grid reads each lane's playing step, under
+                    // its own widget and the lane's index, compared by
+                    // whole steps (panel-widgets.md, Step grid, Playing
+                    // step).
+                    if let loom_core::WidgetKind::Grid { spec } = w.kind {
+                        return spec
+                            .lanes
+                            .iter()
+                            .enumerate()
+                            .filter_map(|(lane, spec_lane)| {
+                                let display = d.display_index(spec_lane.playing?)?;
+                                let range = Some(d.displays[display].range);
+                                Some(((id, index, lane), (module, display), range, None, false))
+                            })
+                            .collect::<Vec<_>>();
+                    }
                     // A data widget's name is its slot's, which may also
                     // be a display's: it reads none.
                     let display = (!w.is_control() && w.data_slot().is_none())
@@ -149,12 +165,17 @@ impl App {
             )
             .filter_map(|(light, (module, display), range, readout, face)| {
                 let source = self.session.controller.display_source(module, display)?;
+                let playing = graph
+                    .node(module)
+                    .and_then(|node| node.descriptor.panel.widgets.get(light.1))
+                    .is_some_and(|w| matches!(w.kind, loom_core::WidgetKind::Grid { .. }));
                 Some(lights::Entry {
                     light,
                     source,
                     range,
                     readout,
                     face,
+                    playing,
                     reduced,
                 })
             })

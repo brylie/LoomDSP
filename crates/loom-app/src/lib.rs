@@ -1514,7 +1514,13 @@ impl App {
             .session
             .lights
             .iter()
-            .filter(|((_, widget, read), _)| *read == 0 && *widget != lights::TEXTS)
+            // A step grid's readings are its lanes' playing steps, which
+            // the overlay draws (`data_widgets::fill_playing`).
+            .filter(|((module, widget, read), _)| {
+                *read == 0
+                    && *widget != lights::TEXTS
+                    && self.session.data_widgets.views().grid(*module, *widget).is_none()
+            })
             .map(|(&(module, widget, _), &level)| ((module, widget), (level, 0.0, None)))
             .collect();
         let tiles = self.display_tiles();
@@ -1590,6 +1596,12 @@ impl App {
             &mut self.session.values,
             &self.session.controller,
             &self.session.hierarchy,
+        );
+        crate::data_widgets::fill_playing(
+            &mut self.session.values,
+            &self.session.controller,
+            &self.session.hierarchy,
+            &self.session.lights,
         );
         self.refresh_measured_texts();
         // A scope's window or trigger may have changed.
