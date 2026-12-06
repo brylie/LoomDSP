@@ -678,11 +678,18 @@ impl CanvasModel<'_> {
                         }
                     }
                     Interaction::Grid { .. } => self.drag_grid(state, screen, out),
-                    Interaction::Handle { module, last, axes, .. } => {
+                    Interaction::Handle {
+                        module,
+                        last,
+                        axes,
+                        choice,
+                        ..
+                    } => {
                         let moved = screen - *last;
                         *last = screen;
                         let module = *module;
-                        self.drag_handle(module, axes, moved, state.modifiers.shift, out);
+                        let feel = (state.modifiers.shift, state.camera.zoom);
+                        self.drag_handle(module, (axes, choice), moved, feel, out);
                     }
                     Interaction::Pad {
                         module,

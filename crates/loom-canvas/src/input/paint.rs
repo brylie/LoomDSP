@@ -320,27 +320,43 @@ impl CanvasModel<'_> {
                     // figures, right-aligned in a box as wide as its widest
                     // value, so a number that changes keeps its place
                     // (module-faces.md, rule 8).
-                    let pieces: Vec<Readout<'_>> = axes
-                        .iter()
-                        .filter_map(|&a| {
-                            let (label, number) = value.readouts.get(a)?;
-                            let widest = crate::face::axis(face, a).map_or(number.as_str(), |axis| &axis.widest);
-                            let mut width = |text: &str, style| painter.measure(text, style, None).width / zoom;
-                            Some(Readout {
-                                label,
-                                label_width: width(label, style),
-                                number,
-                                box_width: width(widest, figures).max(width(number, figures)),
+                    // A row too narrow first drops what follows each
+                    // value's first comma, as "1/8 dotted, 375 ms" gives
+                    // "1/8 dotted" (module-faces.md, The taps face, The
+                    // readouts).
+                    let mut pieces_of = |short: bool| -> Vec<Readout<'_>> {
+                        axes.iter()
+                            .filter_map(|&a| {
+                                let (label, number) = value.readouts.get(a)?;
+                                let number = if short {
+                                    number.split_once(", ").map_or(number.as_str(), |(head, _)| head)
+                                } else {
+                                    number.as_str()
+                                };
+                                let widest = crate::face::axis(face, a).map_or(number, |axis| &axis.widest);
+                                let mut width = |text: &str, style| painter.measure(text, style, None).width / zoom;
+                                Some(Readout {
+                                    label,
+                                    label_width: width(label, style),
+                                    number,
+                                    box_width: width(widest, figures).max(width(number, figures)),
+                                })
                             })
-                        })
-                        .collect();
+                            .collect()
+                    };
                     let gap = space * 3.0;
-                    let total: f32 = pieces
-                        .iter()
-                        .map(|piece| piece.label_width + space + piece.box_width)
-                        .sum::<f32>()
-                        + gap * pieces.len().saturating_sub(1) as f32;
-                    if total > row.width {
+                    let total_of = |pieces: &[Readout<'_>]| {
+                        pieces
+                            .iter()
+                            .map(|piece| piece.label_width + space + piece.box_width)
+                            .sum::<f32>()
+                            + gap * pieces.len().saturating_sub(1) as f32
+                    };
+                    let mut pieces = pieces_of(false);
+                    if total_of(&pieces) > row.width {
+                        pieces = pieces_of(true);
+                    }
+                    if total_of(&pieces) > row.width {
                         // "…" only as a last resort: a built-in face has
                         // room for every readout (module-faces.md, G8).
                         let words: Vec<String> = pieces.iter().map(|p| format!("{} {}", p.label, p.number)).collect();

@@ -1753,3 +1753,116 @@ fn a_hovered_handle_is_named_and_drawn_on_top() {
     });
     assert_eq!(drawn(&state), 1, "the hovered handle, once more, on top");
 }
+
+/// A handle a mode hides hands its focus, and its grab, to its alternate,
+/// the handle that takes its place (module-faces.md, The taps face, The
+/// handles).
+#[test]
+fn a_hidden_handle_hands_its_focus_and_grab_to_its_alternate() {
+    let selected = BTreeSet::from([1]);
+    let values = values(&[MIDDLE, MIDDLE]);
+    let now = Instant::now();
+    let pair = || {
+        vec![
+            HandleView {
+                alternate: Some(1),
+                ..handle(1, None)
+            },
+            HandleView {
+                alternate: Some(0),
+                ..handle(2, None)
+            },
+        ]
+    };
+    let mut first = face_module(pair());
+    first.panel.widgets[2].hidden = true;
+    let scene = Scene::new(vec![first], Vec::new());
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let mut state = CanvasInput {
+        focus: FocusState::at(1, 0, true, FocusMode::Browse),
+        ..CanvasInput::default()
+    };
+    let press = |canvas: &CanvasModel<'_>, state: &mut CanvasInput, k| {
+        drive(canvas, state, &key(k, Modifiers::NONE, None, false), Point::ORIGIN, now)
+    };
+    use super::super::focus::FaceFocus;
+    // A face with one shown handle has no inside; a press on the handle
+    // gives it the keys.
+    state.focus.set_face_handle(Some(FaceFocus { handle: 0, grab: true }));
+    press(&canvas, &mut state, Key::Character('q'));
+    assert_eq!(state.focus.face_handle(), Some(FaceFocus { handle: 0, grab: true }));
+    // The mode swaps them: the first's twin hides, the second's shows.
+    let mut second = face_module(pair());
+    second.panel.widgets[1].hidden = true;
+    let scene = Scene::new(vec![second], Vec::new());
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    press(&canvas, &mut state, Key::Character('q'));
+    assert_eq!(
+        state.focus.face_handle(),
+        Some(FaceFocus { handle: 1, grab: true }),
+        "the alternate, still grabbed"
+    );
+}
+
+/// A readout row too narrow for "1/8 dotted, 375 ms" first drops what
+/// follows the comma, "Note 1/8 dotted", and only a row too narrow for that
+/// cuts with "…" (module-faces.md, The taps face, The readouts). The text's
+/// width is swept, so some widths fit the whole, some the short form, and
+/// some neither.
+#[test]
+fn a_narrow_readout_row_drops_what_follows_the_comma_first() {
+    use loom_ui::paint::testing::{Painted, Recorder};
+    let mut module = face_module(vec![handle(1, None)]);
+    if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
+        face.handles[0].axes[0].widest = "1 bar dotted".into();
+    }
+    let layout = match &module.panel.widgets[0].kind {
+        WidgetViewKind::Face(face) => crate::face::FaceLayout::new(module.widget_bounds(0).unwrap(), face),
+        _ => unreachable!("widget 0 is the face"),
+    };
+    let row = layout.readouts.expect("a row of readouts");
+    let scene = Scene::new(vec![module], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let mut values = values(&[MIDDLE]);
+    values.set(
+        1,
+        0,
+        WidgetValue {
+            face: Some(FaceValue {
+                handles: vec![MIDDLE],
+                readouts: vec![("Note".into(), "1/8 dotted, 375 ms".into())],
+                ..FaceValue::default()
+            }),
+            ..WidgetValue::default()
+        },
+    );
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let mut seen = [false; 3];
+    for step in 1..=60 {
+        let mut wide = Wide(Recorder::default(), step as f32 * 0.05);
+        canvas.paint_tile_text_for_tests(
+            &CanvasInput::default(),
+            &values,
+            Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
+            &mut wide,
+        );
+        let texts: Vec<&str> = wide
+            .0
+            .painted
+            .iter()
+            .filter_map(|p| match p {
+                Painted::Text { text, run } if row.contains(run.anchor) => Some(text.as_str()),
+                _ => None,
+            })
+            .collect();
+        match texts[..] {
+            ["Note", "1/8 dotted, 375 ms"] => seen[0] = true,
+            // The short form, in its boxes or, where its box is wider
+            // than its words, as one line.
+            ["Note", "1/8 dotted"] | ["Note 1/8 dotted"] => seen[1] = true,
+            [line] if line.ends_with('…') => seen[2] = true,
+            _ => panic!("at {}: {texts:?}", step as f32 * 0.05),
+        }
+    }
+    assert_eq!(seen, [true; 3], "the whole, the short form, and the cut");
+}

@@ -382,3 +382,180 @@ fn the_delays_handles_that_meet_take_the_nearest_and_the_later_on_a_tie() {
     assert!(time_now(&ui) > before, "Time took the nearer press");
     assert_eq!(feedback_now(&ui), held, "Feedback stayed");
 }
+
+/// The Delay's Note now, as its choice index.
+fn note_now(ui: &crate::ui_test::Ui) -> f32 {
+    let node = ui
+        .app()
+        .session
+        .controller
+        .graph()
+        .node(loom_core::ModuleId(7))
+        .unwrap();
+    node.params[DELAY.param_index("time_note").unwrap()]
+}
+
+/// Note's choice index named `name`.
+fn note_index(name: &str) -> f32 {
+    let spec = &DELAY.params[DELAY.param_index("time_note").unwrap()];
+    spec.options.choices.iter().position(|c| *c == name).expect(name) as f32
+}
+
+/// The Note handle is a slider over the choice index: 0 to the last, step
+/// 1, its value text the note's name; Increment steps the select's order,
+/// and SetValue takes an index (module-faces.md, A choice as a handle's
+/// twin; `ui.a11y_set_value` test).
+#[test]
+fn the_note_handle_is_a_slider_over_the_choice_index() {
+    let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
+    ui.app_mut()
+        .set_param(7, DELAY.param_index("time_note").unwrap(), note_index("1 bar"));
+    let _ = ui.redraw();
+    let tree = ui.a11y_tree();
+    let slider = tree.node("Note handle");
+    let last = DELAY.params[DELAY.param_index("time_note").unwrap()]
+        .options
+        .choices
+        .len()
+        - 1;
+    assert_eq!(slider.range(), Some((0.0, last as f64)));
+    assert_eq!(slider.numeric_step(), Some(1.0));
+    assert_eq!(slider.number(), Some(f64::from(note_index("1 bar"))));
+    assert!(
+        slider.description().is_some_and(|d| d.starts_with("1 bar")),
+        "{:?}",
+        slider.description()
+    );
+    ui.a11y_action("Note handle", accesskit::Action::Increment);
+    assert_eq!(note_now(&ui), note_index("1 bar dotted"), "in 4/4, the select's next");
+    ui.a11y_set_value("Note handle", 3.0);
+    assert_eq!(note_now(&ui), 3.0, "SetValue takes an index");
+}
+
+/// Sets the Transport's (module 1) tempo and time signature, and the
+/// Delay's Notes mode on note `note`, then draws.
+fn notes_at(ui: &mut crate::ui_test::Ui, bpm: f32, numerator: f32, note: &str) {
+    let transport = ui
+        .app()
+        .session
+        .controller
+        .graph()
+        .node(loom_core::ModuleId(1))
+        .unwrap()
+        .descriptor;
+    for (name, value) in [("tempo", bpm), ("numerator", numerator), ("denominator", 4.0)] {
+        let index = transport.param_index(name).expect(name);
+        ui.app_mut().set_param(1, index, value);
+    }
+    ui.app_mut().set_param(7, DELAY.param_index("time_mode").unwrap(), 1.0);
+    ui.app_mut()
+        .set_param(7, DELAY.param_index("time_note").unwrap(), note_index(note));
+    let _ = ui.redraw();
+}
+
+/// The screen point on the Delay's axis at `seconds`, not clamped to the
+/// axis, at the Note handle's height.
+fn axis_point(ui: &mut crate::ui_test::Ui, seconds: f32) -> loom_ui_core::Point {
+    let tile = ui.app().session.scene.module(7).expect("the Delay");
+    let widget = (0..tile.panel.widgets.len())
+        .find(|&w| tile.panel.widgets[w].face().is_some())
+        .expect("the face");
+    let layout = loom_canvas::FaceLayout::new(
+        tile.widget_bounds(widget).unwrap(),
+        tile.panel.widgets[widget].face().unwrap(),
+    );
+    let [low, high] = [0.001_f32, 8.0];
+    let place = (seconds / low).ln() / (high / low).ln();
+    let target = delay_face(ui).handles[1];
+    let world = loom_ui_core::Point::new(
+        layout.plot.x + place * layout.plot.width,
+        target.y + target.height / 2.0,
+    );
+    crate::faces::tests::on_screen(ui, world)
+}
+
+/// The Note handle snaps to the note whose true place is nearest: in 3/4,
+/// "1 bar" and "1/2 dotted" share a place, and a drag there picks "1 bar",
+/// the lower index; at 20 BPM, where several notes lie past the axis end, a
+/// drag past it picks by their true places (module-faces.md, A choice as a
+/// handle's twin; headless `Ui` test).
+#[test]
+fn the_note_handle_snaps_to_the_nearest_true_place() {
+    let mut ui = delay_at_full(40.0);
+    // 3/4 at 96 BPM: "1 bar" is 1.875 s, as is "1/2 dotted".
+    notes_at(&mut ui, 96.0, 3.0, "1/4");
+    let from = axis_point(&mut ui, 0.625);
+    let to = axis_point(&mut ui, 1.875);
+    ui.drag(from, to, 8);
+    assert_eq!(
+        note_now(&ui),
+        note_index("1 bar"),
+        "the lower index of two at one place"
+    );
+    // 4/4 at 20 BPM: "1/2" 6 s; past 8 s, "1 bar triplet" 8 s, "1/2 dotted"
+    // 9 s, "1 bar" 12 s, and "1 bar dotted" 18 s.
+    let _ = ui.wake_after(std::time::Duration::from_secs(1));
+    notes_at(&mut ui, 20.0, 4.0, "1/2");
+    for (seconds, note) in [(9.1, "1/2 dotted"), (12.5, "1 bar"), (17.0, "1 bar dotted")] {
+        let from = axis_point(&mut ui, 6.0);
+        let to = axis_point(&mut ui, seconds);
+        ui.drag(from, to, 8);
+        assert_eq!(note_now(&ui), note_index(note), "{seconds} s");
+        let _ = ui.wake_after(std::time::Duration::from_secs(1));
+        ui.app_mut()
+            .set_param(7, DELAY.param_index("time_note").unwrap(), note_index("1/2"));
+        let _ = ui.redraw();
+    }
+}
+
+/// At 20 BPM the arrows step the long notes at the axis end in the
+/// select's order, and each sits at the end with its arrow
+/// (module-faces.md, A choice as a handle's twin).
+#[test]
+fn the_arrows_step_the_notes_at_the_axis_end_each_with_its_arrow() {
+    let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
+    notes_at(&mut ui, 20.0, 4.0, "1 bar");
+    let face = DELAY.face().expect("the face").1;
+    // "1 bar triplet" is 8.0 s, on the end itself, so it has no arrow.
+    for (note, past) in [
+        ("1 bar", Some(End::High)),
+        ("1 bar dotted", Some(End::High)),
+        ("1 bar triplet", None),
+    ] {
+        assert_eq!(note_now(&ui), note_index(note));
+        let node = ui
+            .app()
+            .session
+            .controller
+            .graph()
+            .node(loom_core::ModuleId(7))
+            .unwrap();
+        let tempo = crate::scene::tempo_now(&ui.app().session.controller);
+        let shown = value(&DELAY, face, node, 48_000.0, tempo, 0);
+        let FacePicture::Taps(picture) = &shown.picture else {
+            panic!("a taps picture");
+        };
+        assert_eq!(picture.past[1], past, "{note}");
+        assert_eq!(shown.handles[1].x, 1.0, "{note} at the end");
+        ui.a11y_action("Note handle", accesskit::Action::Increment);
+    }
+}
+
+/// With the Time handle focused, a change of Time mode to Notes moves the
+/// focus to the Note handle, which takes its place, and back
+/// (module-faces.md, The taps face, The handles; headless `Ui` test).
+#[test]
+fn the_focus_moves_between_time_and_note_with_the_time_mode() {
+    let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
+    let mode = DELAY.param_index("time_mode").unwrap();
+    ui.app_mut().set_param(7, mode, 0.0);
+    let _ = ui.redraw();
+    ui.a11y_action("Time handle", accesskit::Action::Focus);
+    assert_eq!(ui.a11y_tree().focused().name(), Some("Time handle"));
+    ui.app_mut().set_param(7, mode, 1.0);
+    let _ = ui.redraw();
+    assert_eq!(ui.a11y_tree().focused().name(), Some("Note handle"), "into Notes");
+    ui.app_mut().set_param(7, mode, 0.0);
+    let _ = ui.redraw();
+    assert_eq!(ui.a11y_tree().focused().name(), Some("Time handle"), "and back");
+}

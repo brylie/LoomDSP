@@ -38,10 +38,13 @@ pub(crate) const RESET_COUNTS_HOW: &str = "Double-click, or Reset counts in the 
 /// The face's view for the scene: its size, its handles with their knob
 /// twins, whether it has a row of readouts, and its stable name.
 pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8, values: &[f32]) -> FaceView {
+    let alternates = taps::alternates(d, face);
     let handles = face
         .handles
         .iter()
-        .map(|handle| HandleView {
+        .enumerate()
+        .map(|(index, handle)| HandleView {
+            alternate: alternates.iter().find(|(from, _)| *from == index).map(|&(_, to)| to),
             upright: handle.level,
             name: handle
                 .params()
@@ -336,6 +339,7 @@ pub(crate) fn value(
         line: parts.join(" "),
         parts,
         picture: loom_canvas::FacePicture::Response,
+        choices: Vec::new(),
     }
 }
 

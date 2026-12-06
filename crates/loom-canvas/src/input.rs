@@ -1276,6 +1276,10 @@ pub(crate) struct LinesKey {
     style: u64,
 }
 
+/// A face handle's axes in a drag: each axis's twin, the piece of it the
+/// axis moves, and its position now; along first, then across.
+type HandleAxes = [Option<(usize, ControlPart, f32)>; 2];
+
 #[derive(Debug, Clone, Default)]
 enum Interaction {
     #[default]
@@ -1334,7 +1338,11 @@ enum Interaction {
         last: Point,
         /// Each axis's twin, the piece of it the axis moves, and its
         /// position now.
-        axes: [Option<(usize, ControlPart, f32)>; 2],
+        axes: HandleAxes,
+        /// For a handle on a choice: where the pointer is along the axis,
+        /// and the choices' places (module-faces.md, A choice as a
+        /// handle's twin).
+        choice: Option<face_input::ChoiceDrag>,
     },
     Turning {
         module: u32,

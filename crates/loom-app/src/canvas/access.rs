@@ -270,7 +270,23 @@ fn panel_nodes(
                     let twin_detail = ids.detail(tile.id, axis.twin);
                     let kind = twin_detail.map_or(&detail.kind, |d| &d.kind);
                     let spec = twin_detail.and_then(|d| d.main.as_ref());
-                    let access = slider(format!("{} handle", axis.label), kind, spec, twin.position);
+                    let name = format!("{} handle", axis.label);
+                    // A handle on a choice is a slider over the choice
+                    // index, step 1, as its select steps (module-faces.md,
+                    // A choice as a handle's twin).
+                    let access = match choice_count(kind) {
+                        Some(count) => Access::new(Role::Slider, name)
+                            .value(Value::Number {
+                                value: f64::from(twin.position.round()),
+                                min: 0.0,
+                                max: count.saturating_sub(1) as f64,
+                                step: Some(1.0),
+                            })
+                            .action(Action::Increment)
+                            .action(Action::Decrement)
+                            .action(Action::SetValue),
+                        None => slider(name, kind, spec, twin.position),
+                    };
                     if twin.text.is_empty() {
                         access
                     } else {
@@ -422,6 +438,17 @@ fn slider_value(kind: &WidgetViewKind, spec: Option<&ParamSpec>, position: f32) 
             max: 1.0,
             step: None,
         },
+    }
+}
+
+/// How many options a choice control has, whose position is the index of
+/// its option; `None` for every other kind.
+fn choice_count(kind: &WidgetViewKind) -> Option<usize> {
+    match kind {
+        WidgetViewKind::Radio { options }
+        | WidgetViewKind::Select { options }
+        | WidgetViewKind::Segmented { options, .. } => Some(options.len()),
+        _ => None,
     }
 }
 

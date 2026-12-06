@@ -24,6 +24,34 @@ enum Axis {
     Across,
 }
 
+/// A drag on a handle whose twin is a choice: it snaps to the choice
+/// whose true place is nearest the pointer along the axis, and a tie goes
+/// to the lower index. The pointer's place is not stopped at the axis's
+/// ends (module-faces.md, A choice as a handle's twin).
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct ChoiceDrag {
+    /// The pointer's place along the axis: 0 at its start, 1 at its end.
+    at: f32,
+    /// The plot's width in world units, which one unit of `at` spans.
+    width: f32,
+    /// Each choice's true place along the axis, by index.
+    places: Vec<f32>,
+}
+
+impl ChoiceDrag {
+    /// The index of the choice nearest `at`; a tie goes to the lower one.
+    fn nearest(&self) -> Option<usize> {
+        let mut best: Option<(usize, f32)> = None;
+        for (index, place) in self.places.iter().enumerate() {
+            let distance = (place - self.at).abs();
+            if best.is_none_or(|(_, nearest)| distance < nearest) {
+                best = Some((index, distance));
+            }
+        }
+        best.map(|(index, _)| index)
+    }
+}
+
 impl CanvasModel<'_> {
     /// The face at widget `widget` of `module`, with its layout and its
     /// values, if the widget is a face and is drawn.
@@ -356,6 +384,18 @@ impl CanvasModel<'_> {
         } else {
             [axis(along), axis(across)]
         };
+        // A handle on a choice the face places snaps from where the pointer
+        // is along the axis.
+        let choice = self.face_parts(module, widget).and_then(|(_, layout, value)| {
+            let places = value.choices.get(handle).filter(|places| !places.is_empty())?;
+            let width = layout.plot.width.max(f32::EPSILON);
+            let world = state.camera.to_world(screen);
+            Some(ChoiceDrag {
+                at: (world.x - layout.plot.x) / width,
+                width,
+                places: places.clone(),
+            })
+        });
         self.begin(
             state,
             Interaction::Handle {
@@ -363,6 +403,7 @@ impl CanvasModel<'_> {
                 widget,
                 last: screen,
                 axes,
+                choice,
             },
             out,
         );
@@ -375,11 +416,23 @@ impl CanvasModel<'_> {
     pub(super) fn drag_handle(
         &self,
         module: u32,
-        axes: &mut [Option<(usize, ControlPart, f32)>; 2],
+        (axes, choice): (&mut super::HandleAxes, &mut Option<ChoiceDrag>),
         moved: Vector,
-        fine: bool,
+        (fine, zoom): (bool, f32),
         out: &mut Reaction,
     ) {
+        // A choice moves along x to the nearest choice's place: its select
+        // has no finer step, so Shift changes nothing.
+        if let (Some(drag), Some((twin, part, position))) = (choice.as_mut(), axes[0].as_mut()) {
+            drag.at += moved.x / zoom.max(f32::EPSILON) / drag.width;
+            if let Some(index) = drag.nearest()
+                && index as f32 != position.round()
+            {
+                *position = index as f32;
+                self.set_part(out, module, *twin, *part, *position);
+            }
+            return;
+        }
         for (index, axis) in axes.iter_mut().enumerate() {
             let Some((twin, part, position)) = axis else {
                 continue;

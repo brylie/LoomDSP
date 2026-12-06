@@ -28,7 +28,14 @@ pub(crate) fn value(
     tempo: Tempo,
     key: u64,
 ) -> FaceValue {
-    let FaceDraw::Taps { stems, line, axis, .. } = face.draws else {
+    let FaceDraw::Taps {
+        stems,
+        line,
+        axis,
+        choice_place,
+        ..
+    } = face.draws
+    else {
         return FaceValue::default();
     };
     let params = &node.params;
@@ -120,7 +127,32 @@ pub(crate) fn value(
         key,
         parts,
         picture: FacePicture::Taps(echoes),
+        choices: face
+            .handles
+            .iter()
+            .map(|handle| choice_places(d, handle.along, params, tempo, choice_place, axis))
+            .collect(),
     }
+}
+
+/// The true place of each choice of the handle on `along`, if it is a
+/// choice the face places: the note's own length, before any hold, along
+/// the axis and not clamped to it. Empty for any other handle.
+fn choice_places(
+    d: &ModuleDescriptor,
+    along: &str,
+    params: &[f32],
+    tempo: Tempo,
+    place: Option<loom_core::ChoicePlace>,
+    [low, high]: [f32; 2],
+) -> Vec<f32> {
+    let (Some(place), Some(spec)) = (place, d.param_index(along).and_then(|i| d.params.get(i))) else {
+        return Vec::new();
+    };
+    let span = f64::from(high / low).ln();
+    (0..spec.options.choices.len())
+        .map(|index| ((place(params, tempo, index) / f64::from(low)).ln() / span) as f32)
+        .collect()
 }
 
 /// True when the handle on `along` shows: its parameter shows in this
@@ -201,6 +233,34 @@ pub(crate) fn time_param(d: &ModuleDescriptor, face: &FaceSpec) -> Option<usize>
         .iter()
         .filter_map(|handle| d.param_index(handle.along))
         .find(|&i| d.params[i].unit == "s")
+}
+
+/// The handles that take each other's place on a taps face that places a
+/// choice: its time handle and its choice handle, which never show
+/// together, as pairs (from, to) of handle indices in both directions. The
+/// focus moves from one to the other when a mode swaps them
+/// (module-faces.md, The taps face, In Notes mode the Note handle takes its
+/// place). Empty for any other face.
+pub(crate) fn alternates(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<(usize, usize)> {
+    let FaceDraw::Taps {
+        choice_place: Some(_), ..
+    } = face.draws
+    else {
+        return Vec::new();
+    };
+    let param = |handle: &loom_core::Handle| d.param_index(handle.along).and_then(|i| d.params.get(i));
+    let time = face
+        .handles
+        .iter()
+        .position(|h| param(h).is_some_and(|p| p.unit == "s"));
+    let choice = face
+        .handles
+        .iter()
+        .position(|h| param(h).is_some_and(|p| !p.options.choices.is_empty()));
+    match (time, choice) {
+        (Some(time), Some(choice)) => vec![(time, choice), (choice, time)],
+        _ => Vec::new(),
+    }
 }
 
 #[cfg(test)]

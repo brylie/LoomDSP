@@ -143,6 +143,10 @@ pub struct HandleView {
     /// Its name in its hover text: "Feedback handle" (module-faces.md,
     /// Handles that overlap).
     pub name: String,
+    /// The handle that takes its place when a mode hides it, as the
+    /// Delay's Note handle takes Time's in Notes: the focus moves there
+    /// (module-faces.md, The taps face, The handles).
+    pub alternate: Option<usize>,
 }
 
 /// One axis of a handle: the parameter it edits, through its knob twin.
@@ -193,6 +197,12 @@ pub struct FaceValue {
     /// The archetype's own still picture, beside the curves and handles
     /// every face has.
     pub picture: FacePicture,
+    /// Each handle's choices, in handle order: for a handle on a choice,
+    /// each choice's true place along x, from 0 at the axis start to 1 at
+    /// its end and past it, not clamped, so a drag snaps to the nearest
+    /// even where several sit at an end; empty for every other handle
+    /// (module-faces.md, A choice as a handle's twin).
+    pub choices: Vec<Vec<f32>>,
 }
 
 /// An archetype's own still picture. One variant per archetype that has
