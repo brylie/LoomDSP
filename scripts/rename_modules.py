@@ -14,16 +14,21 @@ What it does, in order:
 1. Checks the mapping: no new ID is an old one, no two old IDs share a new one,
    and every new ID's prefix is a category slug.
 2. With --apply, moves each help page `docs/modules/<old>.md` to `<new>.md`
-   with `git mv`, so its hand-written notes move with it. Run
-   `mise run help-pages` afterwards.
+   with `git mv`, so its hand-written notes move with it. A page whose new
+   name is already taken is reported and left. Run `mise run help-pages`
+   afterwards.
 3. Replaces every old ID, as a whole word, in the tracked text files. Frozen
    history (`frozen` in the mapping) is skipped. Files that need the
    maintainer's word (`needs_approval`) are listed, never written.
 4. Sets each built-in descriptor's `category` to its slug's name in the table.
 5. Runs the guards on the result (in memory for a dry run):
-   - no old ID is left outside the skipped files;
+   - no old ID is left in any tracked file outside the skipped files,
+     whatever its extension (`git grep` finds the files the replace does not
+     read, such as HTML);
    - every `loom.<prefix>.` outside test files and skipped files has a
      category slug or an allowed prefix.
+6. With --apply, runs `cargo fmt --all`, because a longer ID can push a call
+   past the line width.
 
 Exit status: 0 when the guards pass, 1 when one fails, 2 when the mapping is wrong.
 """
@@ -123,6 +128,17 @@ def set_categories(text, mapping):
     return "\n".join(lines), changed
 
 
+def categories_in_rust(text):
+    """The (name, slug, family) rows of a Rust `Category { name, slug, family }` table.
+
+    The Rust table is `CATEGORIES` in loom-core. A test compares it with the mapping.
+    """
+    row = re.compile(
+        r'Category\s*\{\s*name:\s*"([^"]*)",\s*slug:\s*"([^"]*)",\s*family:\s*Family::(\w+),?\s*\}'
+    )
+    return [m.groups() for m in row.finditer(text)]
+
+
 def is_skipped(path, mapping):
     """True for frozen files and files that need approval."""
     for prefix in list(mapping["frozen"]) + list(mapping["needs_approval"]):
@@ -137,11 +153,36 @@ def is_test_path(path, mapping):
     return any(marker in p for marker in mapping["test_paths"])
 
 
+def tracked_files(root=ROOT):
+    """Every tracked file, read with `-z` so no path is quoted."""
+    out = subprocess.check_output(["git", "ls-files", "-z"], cwd=root)
+    return [p for p in out.decode("utf-8").split("\0") if p]
+
+
 def tracked_text_files(mapping, root=ROOT):
     """The tracked files with a text extension from the mapping."""
-    out = subprocess.check_output(["git", "ls-files"], cwd=root, text=True)
     exts = tuple("." + e for e in mapping["text_extensions"])
-    return [p for p in out.splitlines() if p.endswith(exts) or p.endswith("/patch.dict")]
+    return [p for p in tracked_files(root) if p.endswith(exts) or p.endswith("/patch.dict")]
+
+
+def old_ids_elsewhere(mapping, pattern, read, root=ROOT):
+    """Old IDs in tracked files the replace did not read, as `path:line: id` lines.
+
+    `read` is the set of paths the replace read. `git grep -I` skips binary files.
+    """
+    args = ["git", "grep", "-I", "-n", "-F"]
+    for old in mapping["ids"]:
+        args += ["-e", old]
+    found = subprocess.run(args, cwd=root, capture_output=True, text=True).stdout
+    hits = []
+    for line in found.splitlines():
+        path, _, rest = line.partition(":")
+        if path in read or is_skipped(path, mapping):
+            continue
+        number, _, text = rest.partition(":")
+        for m in pattern.finditer(text):
+            hits.append(f"{path}:{number}: {m.group(0)}")
+    return hits
 
 
 def unknown_prefixes(text, path, mapping):
@@ -160,13 +201,29 @@ def unknown_prefixes(text, path, mapping):
 
 
 def help_page_moves(mapping, root=ROOT):
-    """The (old, new) help page paths whose old page exists."""
-    moves = []
+    """The (old, new) help page paths whose old page exists, and the pages that cannot move.
+
+    A page cannot move when its new name is already taken.
+    """
+    moves, blocked = [], []
     for old, new in mapping["ids"].items():
-        src = f"docs/modules/{old}.md"
+        src, dst = f"docs/modules/{old}.md", f"docs/modules/{new}.md"
         if os.path.exists(os.path.join(root, src)):
-            moves.append((src, f"docs/modules/{new}.md"))
-    return moves
+            if os.path.exists(os.path.join(root, dst)):
+                blocked.append(f"{src}: {dst} already exists")
+            else:
+                moves.append((src, dst))
+    return moves, blocked
+
+
+def format_rust(root=ROOT):
+    """Runs `cargo fmt --all` in a Cargo workspace. True when it passes or there is no workspace."""
+    if not os.path.exists(os.path.join(root, "Cargo.toml")):
+        return True
+    try:
+        return subprocess.run(["cargo", "fmt", "--all"], cwd=root).returncode == 0
+    except FileNotFoundError:
+        return False
 
 
 def run(apply, mapping, root=ROOT, out=sys.stdout):
@@ -177,7 +234,7 @@ def run(apply, mapping, root=ROOT, out=sys.stdout):
             print("mapping: " + p, file=out)
         return 2
 
-    moves = help_page_moves(mapping, root)
+    moves, blocked = help_page_moves(mapping, root)
     for src, dst in moves:
         print(f"move: {src} -> {dst}", file=out)
         if apply:
@@ -188,6 +245,7 @@ def run(apply, mapping, root=ROOT, out=sys.stdout):
     files = tracked_text_files(mapping, root)
     total_ids = total_categories = 0
     left, unknown, approval = [], [], []
+    read = set()
     for path in files:
         full = os.path.join(root, path)
         if not os.path.exists(full):
@@ -200,6 +258,7 @@ def run(apply, mapping, root=ROOT, out=sys.stdout):
             continue
         if is_skipped(path, mapping):
             continue
+        read.add(path)
         new, n_ids = replace_ids(text, ids, pattern)
         n_cat = 0
         if path.startswith(DESCRIPTORS) and not is_test_path(path, mapping):
@@ -215,10 +274,19 @@ def run(apply, mapping, root=ROOT, out=sys.stdout):
             left.append(f"{path}: {m.group(0)}")
         unknown.extend(unknown_prefixes(new, path, mapping))
 
+    left.extend(old_ids_elsewhere(mapping, pattern, read, root))
+    fmt_failed = apply and not format_rust(root)
+
     print(f"{len(moves)} help pages to move, {total_ids} IDs and {total_categories} categories to change.", file=out)
     for path in approval:
         print(f"needs approval, not written: {path} names an old ID", file=out)
     status = 0
+    if fmt_failed:
+        print("guard: cargo fmt --all failed; run it by hand", file=out)
+        status = 1
+    for line in blocked:
+        print("guard: help page not moved: " + line, file=out)
+        status = 1
     for line in left:
         print("guard: old ID left: " + line, file=out)
         status = 1

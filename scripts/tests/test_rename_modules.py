@@ -138,5 +138,49 @@ class Run(unittest.TestCase):
         self.assertIn("unknown prefix: docs/a.md:1: loom.cycle.notes", out.getvalue())
 
 
+    def test_an_old_id_in_a_file_the_replace_does_not_read_fails_the_guard(self):
+        root = self.make_repo({"site/a.html": "<a href=loom.eq.eq.html>EQ</a>\n"})
+        out = io.StringIO()
+        self.assertEqual(rename_modules.run(True, MAPPING, root, out), 1)
+        self.assertIn("old ID left: site/a.html:1: loom.eq.eq", out.getvalue())
+
+    def test_a_help_page_whose_new_name_is_taken_is_left_and_reported(self):
+        root = self.make_repo(
+            {
+                "docs/modules/loom.eq.eq.md": "# old\n",
+                "docs/modules/loom.filter.eq.md": "# new\n",
+            }
+        )
+        out = io.StringIO()
+        self.assertEqual(rename_modules.run(True, MAPPING, root, out), 1)
+        self.assertEqual(read_file(os.path.join(root, "docs/modules/loom.eq.eq.md")), "# old\n")
+        self.assertIn("help page not moved: docs/modules/loom.eq.eq.md", out.getvalue())
+
+
+class CategoryTable(unittest.TestCase):
+    """The mapping's categories and loom-core's `CATEGORIES` stay the same table."""
+
+    SOURCE = os.path.join(rename_modules.ROOT, "crates", "loom-core", "src", "descriptor", "category.rs")
+
+    def test_the_mapping_matches_categories_in_loom_core(self):
+        if not os.path.exists(self.SOURCE):
+            self.skipTest("CATEGORIES is added by the rename's own pull request")
+        rows = rename_modules.categories_in_rust(read_file(self.SOURCE))
+        want = [(c["name"], c["slug"], c["family"]) for c in rename_modules.load_mapping()["categories"]]
+        self.assertEqual(rows, want)
+
+    def test_rows_are_read_from_the_rust_table(self):
+        text = (
+            'pub const CATEGORIES: &[Category] = &[\n'
+            '    Category { name: "Oscillator", slug: "osc", family: Family::Sources },\n'
+            '    Category {\n        name: "I/O",\n        slug: "io",\n        family: Family::Interface,\n    },\n'
+            '];\n'
+        )
+        self.assertEqual(
+            rename_modules.categories_in_rust(text),
+            [("Oscillator", "osc", "Sources"), ("I/O", "io", "Interface")],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

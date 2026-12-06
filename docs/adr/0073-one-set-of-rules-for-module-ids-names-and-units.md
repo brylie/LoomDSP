@@ -18,7 +18,7 @@ Module IDs, port names, parameter names, and the values a patch file saves freez
 - There are 24 categories for 77 modules. Eleven hold one or two: Envelope, Modulation (the LFO alone), Effects, EQ, Dynamics, Routing, Gate, Control, Clock, I/O, and MIDI.
 - Categories cut across the eight families of ADR-0029. Logic holds Compare (Logic and math) and Clock Divide (Time and rhythm). Random holds Chance (Time and rhythm) and Sample and Hold (Modulation). Time holds the All-Pass and the Delay Line (Filters and effects) and the 1-Sample Delay (Level and routing).
 - Some prefixes do not match the category. Button and Macro are in Control but use `ui`. `loom.time.delay` is the Delay Line, while `loom.fx.delay` is the Delay.
-- "Gain" names a level in dB on the Amplifier and Audio In, and a plain multiplier on Multiply, the All-Pass, Sum, and an output of Dynamics.
+- "Gain" names a level in dB on the Amplifier and Audio In, and a plain multiplier on the All-Pass, Sum, and an output of Dynamics.
 - A cable into a parameter's jack adds in a unit that each module chooses, and no rule says which.
 - The [module audit](../research/2026-12-06-module-audit.md) found more of the same kind. Port and parameter names use three separators (A-07). A share is saved 0 to 1 on most modules and 0 to 100 on a few (A-02). A level in dB is saved as a linear gain on some modules and as dB on others (A-03). One note-length list has four names (A-05), and the input that moves a step on has four (A-08).
 
@@ -42,7 +42,7 @@ A **category** names one job a player looks for. It belongs to exactly one famil
 - **Source files are not bound to the slug.** A module's source can stay where it is when its ID moves.
 - **The category of the envelopes and LFOs is "Modulation source",** so help never reads "Modulation · Modulation".
 
-The table as decided. "Built" counts modules after the rename; "Catalogue" counts entries, with abstractions; the entries are the catalogue's `MT-` IDs.
+The table as decided. "Built" counts the modules on `main` at 4b4640bd5, after the rename, and goes stale as modules merge; `CATEGORIES` is the live table. "Catalogue" counts entries, with abstractions; the entries are the catalogue's `MT-` IDs.
 
 | Family | Category | Slug | Job | Built | Catalogue | Catalogue entries |
 |---|---|---|---|---|---|---|
@@ -79,7 +79,7 @@ The categories Envelope, Random, Dynamics, EQ, Time, and MIDI end. Their modules
 
 ### IDs
 
-- **A built-in module ID is `loom.<slug>.<name>`.** `<name>` is the module's name in lowercase words joined by **hyphens**. It may leave out the category's word ("Phase Mirror" is `phase.mirror`) and may use a common short form (`lfo`, `amp`, `mul`, `delay1`).
+- **A built-in module ID is `loom.<slug>.<name>`.** `<name>` is the module's name in lowercase words joined by **hyphens**. It may leave out the category's word ("Phase Mirror" is `phase.mirror`), may drop other words for a short form that still reads as the name (`factor-offset`, `from-clock`, `xy`, `join`, `sample-hold`), and may use a common abbreviation (`lfo`, `amp`, `mul`, `delay1`).
 - **Outside this rule:** `loom.role.*` (roles are not modules), `loom.internal.*`, and IDs outside `loom.`, such as the `test.*` modules, which never reach a player.
 - **After the first release an ID never changes,** even if its module later moves category or family. The category shown in help can then differ from the prefix.
 - **Catalogue IDs (`MT-…`) do not change.** They name module types, not modules.
@@ -89,9 +89,9 @@ The categories Envelope, Random, Dynamics, EQ, Time, and MIDI end. Their modules
 - **A port, parameter, display, or data-slot name is lowercase words joined by underscores** (`low_cut`, `bend_range`). A number follows its word with no separator (`level1`). Never a hyphen, so a name is never mistaken for a module ID, and never a bare abbreviation such as `n` or `op`. A registry test checks it.
 - **A thru output has its input's name.**
 - **An input that moves a position one step on is `clock`. An input that makes one thing happen is `trigger`.**
-- **Rate is how often, in Hz. A length is a Time in seconds, or a Note length at the tempo.** Modules that offer note lengths share one list, in one order, under the name `note`, "Note length".
+- **Rate is how often or how fast, per second. A length is a Time in seconds, or a Note length at the tempo.** Modules that offer note lengths share one list, in one order. A module's one note-length parameter is `note`, "Note length". A module with more than one names each for its job with the suffix `_note`, such as Gate Shaper's `delay_note`, and uses the same list.
 - **One word has one job in a module, and a mode never shares a name with a parameter.**
-- **Labels and choice names are in sentence case;** module names are in Title Case. A registry test checks labels, with a short list of acronyms and symbols allowed (MIDI, LFO, dB, Hz, Q, and the gate operations).
+- **Labels and choice names are in sentence case;** module names are in Title Case. A registry test checks labels, with a short list of acronyms and symbols allowed (MIDI, LFO, ADSR, AD, AR, RMS, BPM, dB, Hz, Q, the unit "dB/oct", and the gate operations). Category names follow the same rule ("Modulation source"); "I/O" is a symbol.
 
 ### Gain and its neighbours
 
@@ -101,7 +101,7 @@ For the parameters of modules a player can add, the label says what the control 
 |---|---|---|
 | **Gain** | dB | A fixed change of level to a signal that passes through: Amplifier, Audio In, an EQ band. |
 | **Level** | dB | How loud a channel or a made signal is: a Mixer channel, Level Constant, a player's level. |
-| **Output** | dB | The level after an effect's processing. |
+| **Output** | dB | The level after an effect's processing. Its top is +12 dB on Delay and Reverb, and +24 dB on Dynamics, whose Output is its only make-up gain. |
 | **Factor** | a plain number, which may be negative | A multiplier: Factor and Offset, Sum. |
 | **Feedback** | a share, which may be negative | A loop's own gain: Delay, All-Pass. |
 | **Drive** | 0 to 1 | How hard a signal is pushed into a curve. Its value text may show the gain in dB. |
@@ -112,7 +112,7 @@ For the parameters of modules a player can add, the label says what the control 
 
 ### Values in the patch file
 
-- **A share of a whole is saved 0 to 1 and shown as a percent.**
+- **A share of a whole is saved 0 to 1, and a descriptor may show it as a percent.** Only the saved range is frozen.
 - **A level trim is saved as a linear gain and shown in dB** (the decibel mapping): Amplifier, Audio In, Mixer, and every effect's Output. **A value that is itself a number of dB, not a trim on the signal, is saved in dB:** Level Constant's value, an EQ band's boost or cut, a threshold. *Why:* a trim must reach silence at the bottom of its knob, which the decibel mapping gives; a number of dB is read as written.
 - **The help page gives the saved range, then how it reads,** such as "0 to 2 (shown as −∞ to +6.0 dB)".
 
@@ -124,7 +124,7 @@ A **parameter's jack** is an input that changes a parameter. It follows [modulat
 2. **It adds in the unit of the quantity:**
    - A frequency's jack takes pitch, 0.1 per octave, so equal steps are equal intervals. A full-swing LFO, ±1, moves it 10 octaves each way.
    - A time's jack adds seconds, on a straight line, even where the knob turns on a curve.
-   - A share's jack adds in shares of 0 to 1. A dB parameter's jack adds dB.
+   - A share's jack adds in shares of 0 to 1: a jack at 0.25 adds 25 points to a percent knob. A dB parameter's jack adds dB.
    - Any other parameter's jack adds in the parameter's own unit.
 3. **A jack that does anything other than add has a name of its own,** not the parameter's. A jack on a level multiplies by a linear factor, so it is named apart, as the Amplifier's Level is. An oscillator's Pitch sets the frequency, and Tune and Octave add to it.
 4. **A gate jack on a switch decides over the switch while it is connected,** as Transport's Run does.
@@ -136,7 +136,8 @@ A **parameter's jack** is an input that changes a parameter. It follows [modulat
   - **IDs and categories,** by `scripts/rename_modules.py` from one mapping file: 20 module IDs, the categories, the help pages moved with `git mv`, and every patch, test, and document that names them. Frozen history (`docs/adr/`, `docs/research/`, `docs/plans/`, `docs/benchmarks/`) is not rewritten. The script can run again on any branch that brings an old ID.
   - **Names and units,** by hand from listed files: port and parameter names, labels, choice names, the saved units, and the help text.
 - No alias or migration is kept (AGENTS.md, Project stage). A patch that names an old ID or key fails to load with an error that names it.
-- Reference renders stay bit-identical through the ID rename: no seed, order, or sound depends on a descriptor ID. Reference file names stay as they are. The unit changes re-render the patches they touch, and the pull request lists them.
+- Reference renders stay bit-identical through the ID rename: no sound depends on a descriptor ID. Reference file names stay as they are. Lists sorted by ID change order, such as the Swap menu of a slot, and the pull request lists them. The unit changes re-render the patches they touch, and the pull request lists them.
+- This decision merges with the IDs and categories pull request, which adds the specification section it links to.
 - The browser's groups and colours do not change, because no module changes family.
 - Registry tests check the ID rule, the name rule, the label case, and that each category is in one family. A new module that breaks them fails the build.
 - Whether a patch file saves a choice by its name or by its position is a separate decision (audit A-01). Either way the choice names renamed here change before the first release.
