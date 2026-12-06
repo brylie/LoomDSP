@@ -388,21 +388,19 @@ impl PanelValues {
     }
 
     /// Sets or clears the playing steps of the grid at widget `widget`, as
-    /// a live mark: the overlay draws them, so only the draw key moves,
-    /// and only when they changed. True when they did, so a new step wakes
-    /// the window and an unchanged one does not.
-    pub fn set_grid_playing(&mut self, module: u32, widget: usize, playing: Option<GridPlaying>) -> bool {
+    /// a live mark: the overlay draws them, so only the marks generation
+    /// moves, and only when they changed. No picture, control, or screen
+    /// reader node is built again for a new step.
+    pub fn set_grid_playing(&mut self, module: u32, widget: usize, playing: Option<GridPlaying>) {
         let key = (module, widget);
         if self.grid_playing.get(&key) == playing.as_ref() {
-            return false;
+            return;
         }
         match playing {
             Some(playing) => self.grid_playing.insert(key, playing),
             None => self.grid_playing.remove(&key),
         };
-        self.live = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
         self.marks += 1;
-        true
     }
 
     /// The playing steps of the grid at widget `widget`, if the app gave

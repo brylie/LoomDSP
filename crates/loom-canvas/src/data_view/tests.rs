@@ -839,3 +839,54 @@ fn the_grid_s_marks_meet_the_mark_floor_on_the_tile() {
         );
     }
 }
+
+/// A new playing step moves the marks generation alone: the values'
+/// generations, and with them the screen reader's nodes, stay, and the
+/// next frame builds no picture, control, or tile.
+#[test]
+fn a_new_playing_step_moves_only_the_marks() {
+    let scene = Scene::new(vec![tile(1, 0.0, grid())], vec![]);
+    let none = BTreeSet::new();
+    let mut views = DataViews::default();
+    views.set(
+        1,
+        1,
+        GridData {
+            lanes: vec![vec![on(); 4], vec![at(0.5); 4]],
+            steps: vec![4, 4],
+            ..GridData::default()
+        },
+    );
+    let mut values = PanelValues::default();
+    let playing = |step| crate::GridPlaying {
+        steps: vec![Some(step), None],
+        column: false,
+    };
+    values.set_grid_playing(1, 1, Some(playing(0)));
+    let counts = || {
+        let counts = RenderCounts::this_thread();
+        (counts.data_builds, counts.control_builds, counts.scene_builds)
+    };
+    let (state, cache, size) = (CanvasInput::default(), FrameCache::default(), Size::new(800.0, 600.0));
+    let model = CanvasModel::new(&scene, &none).values(&values).data(&views);
+    let _ = state.frame(&model, size, &cache);
+    drop(model);
+    let before = counts();
+    let generations = |values: &PanelValues| {
+        (
+            values.generation(),
+            values.steady_generation(),
+            values.live_generation(),
+        )
+    };
+    let (kept, marks) = (generations(&values), values.marks_generation());
+    values.set_grid_playing(1, 1, Some(playing(1)));
+    values.set_grid_playing(1, 1, Some(playing(2)));
+    assert_eq!(generations(&values), kept);
+    assert_eq!(values.marks_generation(), marks + 2, "each new step moves the marks");
+    values.set_grid_playing(1, 1, Some(playing(2)));
+    assert_eq!(values.marks_generation(), marks + 2, "the same step moves nothing");
+    let model = CanvasModel::new(&scene, &none).values(&values).data(&views);
+    let _ = state.frame(&model, size, &cache);
+    assert_eq!(counts(), before, "no picture, control, or tile");
+}
