@@ -34,7 +34,7 @@ How a player collapses part of a patch into one module with its own ports and pa
 | **Part** | What fills a slot: a module or a sub-patch that declares the slot's role. The current part is an ordinary module of the slot's level, hidden behind the slot's tile. |
 | **Held part** | A part the slot has held before: its values, kept so swapping back restores them. |
 | **Mode** | How a sub-patch runs its inside: single, layer, select, or stack (FR-ENCAP-10). |
-| **Thru** | An empty slot whose role carries an audio path (Filter, Effect): its `out` carries what feeds its `in` ([normals](../learn/normals.md)). |
+| **Thru** | An empty slot whose role carries an audio path (Filter, Shaper, Effect): its `out` carries what feeds its `in` ([normals](../learn/normals.md)). |
 | **Built-in** | An abstraction that comes with LoomDSP, such as the Synth voice: a patch file bundled with the app, inserted as a copy. |
 
 ## Behaviour
@@ -673,7 +673,7 @@ Points settled while building slice 6 (2026-11-09), beyond what the proposal put
 - Converting data between parts on a swap (OQ-21).
 - A slot tile on the clipboard, and a menu on a control (so Swap can sit on the bound widget itself): follow-ups of slice 5.
 - Saving a sub-patch with a mode to the library, a sub-patch with a mode filling a role, one surface control across members, and pausing unselected members: follow-ups of slice 6.
-- Follow-ups of [#700](https://github.com/brylie/LoomDSP/issues/700): swapping a nested slot from the outer tile's menu ([#765](https://github.com/brylie/LoomDSP/issues/765)); a stack filling the roles its inside fills, so the Synth voice can declare Voice ([#766](https://github.com/brylie/LoomDSP/issues/766)); and Shaper as a thru role ([#767](https://github.com/brylie/LoomDSP/issues/767)).
+- Follow-ups of [#700](https://github.com/brylie/LoomDSP/issues/700): swapping a nested slot from the outer tile's menu ([#765](https://github.com/brylie/LoomDSP/issues/765)); and a stack filling the roles its inside fills, so the Synth voice can declare Voice ([#766](https://github.com/brylie/LoomDSP/issues/766)).
 - Sharing the library online (M4, FR-SHARE).
 
 ## Open points

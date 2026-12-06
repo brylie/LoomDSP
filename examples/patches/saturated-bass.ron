@@ -7,8 +7,9 @@
 // which adds even harmonics, the second above all, for a rounder tone.
 // Match keeps the level the same as you turn Drive, so you hear the change
 // in the sound and not a jump in loudness. Try Soft clip for a gentler
-// edge, Fold for a hollow, buzzing bass, or turn Tone toward Dark to tame
-// the top. Mix below 100% blends the clean bass back in.
+// edge, or Fold for a hollow, buzzing bass. Tone starts a little toward
+// Dark: turn it further to tame the top, or toward Thin to brighten. Mix
+// below 100% blends the clean bass back in.
 Patch(
     version: 1,
     metadata: Metadata(

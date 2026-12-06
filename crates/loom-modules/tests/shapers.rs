@@ -68,7 +68,7 @@ fn bias_patch(curve: f32, harmonic: f32, drive: f32, patched: bool, assigned: bo
 
 /// With nothing on its input, a Shaper whose bias is assigned to a sine of
 /// about 1 kHz gives exact zeros, for every curve and at every drive: the
-/// curve at the bias is taken away, sample by sample (rule 10).
+/// curve at the bias is taken away, sample by sample (rule 8).
 #[test]
 fn a_bias_assigned_to_a_sine_keeps_silence_silent() {
     let mut curves: Vec<(f32, f32)> = (0..6).map(|curve| (curve as f32, 3.0)).collect();

@@ -346,20 +346,22 @@ impl ParamSpec {
     /// A typed value as [`ParamSpec::parse_value_text`] reads it, but not
     /// rounded, and not clamped: for a caller that says what it moved.
     pub fn read_value_text(&self, text: &str) -> Result<f32, NotANumber> {
-        if matches!(self.options.mapping, ParamMapping::Decibels { .. }) {
-            return parse_decibels(text).ok_or(NotANumber);
-        }
+        // The same order as `value_text`, so each kind reads what it writes.
         let bad = NotANumber;
-        let text = text.trim().replace(',', ".").to_lowercase();
+        let lower = text.trim().replace(',', ".").to_lowercase();
         if let Some(centred) = self.options.centred {
-            return self.read_centred(centred, &text).ok_or(bad);
+            return self.read_centred(centred, &lower).ok_or(bad);
         }
         if let Some(span) = self.options.db_span {
-            let number = text.replace('−', "-");
+            let number = lower.replace('−', "-");
             let number = number.strip_suffix("db").unwrap_or(&number).trim_end();
             let db = number.parse::<f32>().map_err(|_| bad)?;
             return if db.is_finite() { Ok(db / span) } else { Err(bad) };
         }
+        if matches!(self.options.mapping, ParamMapping::Decibels { .. }) {
+            return parse_decibels(text).ok_or(bad);
+        }
+        let text = lower;
         let unit = self.unit.to_lowercase();
         let number = match text.strip_suffix(unit.as_str()) {
             Some(rest) if !unit.is_empty() => rest.trim_end(),
@@ -729,10 +731,27 @@ impl ParamSpec {
 
     /// Checks the choice names: only on a whole-number parameter, one per
     /// value, and none empty. Checks centred words too: only on a range from
-    /// below 0 to above it, with no names, and no word empty. The registry
-    /// runs this check.
+    /// below 0 to above it, with no names, and no word empty. Checks a value
+    /// that reads in dB ([`ParamSpec::reads_in_db`]): only on a range from 0
+    /// to 1, with a span that is finite and above 0, and with no centred
+    /// words, percent, or decibel mapping beside it. The registry runs this
+    /// check.
     pub fn check_choices(&self) -> Result<(), String> {
         let problem = |text: &str| Err(format!("parameter `{}`: {text}", self.name));
+        if let Some(span) = self.options.db_span {
+            if self.min != 0.0 || self.max != 1.0 {
+                return problem("a value that reads in dB needs a range from 0 to 1");
+            }
+            if !(span.is_finite() && span > 0.0) {
+                return problem("a value that reads in dB needs a span that is finite and above 0");
+            }
+            if self.options.centred.is_some()
+                || self.options.percent
+                || matches!(self.options.mapping, ParamMapping::Decibels { .. })
+            {
+                return problem("a value that reads in dB has no centred words, percent, or decibel mapping");
+            }
+        }
         if let Some(centred) = self.options.centred {
             if !(self.min < 0.0 && self.max > 0.0) {
                 return problem("centred words need a range from below 0 to above it");

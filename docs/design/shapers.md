@@ -144,7 +144,7 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 
 | Widget | Kind | Place | Size | Shown in |
 |---|---|---|---|---|
-| Shape preview "Curve", bound to `out` | shape, decoration | (0, 0) | 13 × 5 | All |
+| Shape preview "Shape", bound to `out` | shape, decoration | (0, 0) | 13 × 5 | All |
 | Curve | select list, `.wide(8)` | (1, 6) | 8 × 2 | All |
 | Match | toggle | (9, 6) | 3 × 2 | All |
 | Drive | knob | (1, 8) | 3 × 3 | All |
@@ -421,7 +421,7 @@ The questions raised while this spec was drafted, and what was decided.
 - [ ] Curve changes, at 48 kHz, with Match on and measured at `out`, Tone 0, under a 1 kHz sine at -6 dBFS: `harmonic` stepped every 10 ms, and every 64 frames; `curve` and `mode` changed; and among the cases Saturate to Rectify at drive 1, and Harmonic 3 to 4 at drive 1. Every output stays within the bounds, and no step is larger than the larger step of the two curves alone, each with its own match, plus 1/480 of the largest difference between the two curves' `m × w`, before the DC blocker, computed from the `loom-dsp` curve and its table row. The test notes the margins: the closest cases reach 0.99995 of the bound (the Shaper, Saturate to Hard clip) and 0.9995 (Drive, Overdrive to Fuzz). (unit test)
 - [ ] Match: with `match` on, a sine at -6 dBFS, measured after 1 s, keeps its RMS level over the whole drive range, at 99.6 Hz and at exactly 100 Hz within 0.5 dB for Saturate, Soft clip, Hard clip, Fold, Rectify, and Half rectify and within 2.6 dB for every Harmonic, and at 999 Hz and at exactly 1 kHz within 0.5 dB for Saturate, Soft clip, Hard clip, and Half rectify. For Drive at the defaults (Low cut 30 Hz, Tone 0), a 1 kHz sine at -6 dBFS keeps it within 1 dB in every mode. (unit test)
 - [x] The match table is current: generating it again gives the checked-in data within 1e-5 dB. (test)
-- [x] Turning Match on or off while a sine plays, at 48 kHz, moves the weight `s`, and so each side's gain, by at most 1/90 of the change in any frame: `Smoothed` over 10 ms first moves `1 - e^(-5/480)`, about 1/96, of it. (unit test)
+- [ ] Turning Match on or off while a sine plays, at 48 kHz, moves the weight `s`, and so each side's gain, by at most 1/90 of the change in any frame: `Smoothed` over 10 ms first moves `1 - e^(-5/480)`, about 1/96, of it. (unit test; the Shaper's half is met, and Drive's is not built yet)
 - [x] The Shaper's defaults: a -6 dBFS sine at 1 kHz, measured after 1 s, keeps its level within 0.5 dB and gains a third harmonic above -60 dB. (unit test)
 - [ ] Tape: a quiet sine through its shelves alone, boost then cut, comes out within 1e-5 of the input. (unit test)
 

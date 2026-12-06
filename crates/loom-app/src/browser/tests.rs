@@ -219,14 +219,14 @@ fn a_library_item_adds_rows_only_for_roles_the_registry_knows() {
 }
 
 /// The highlight stays on its row, by UI ID, when the library's items
-/// arrive and add a slot row above it. The modules here leave out the
-/// Shaper, so only the library's item fills the Shaper role.
+/// arrive and add a slot row above it. The modules here leave out every
+/// module that fills the Shaper role, so only the library's item fills it.
 #[test]
 fn the_highlight_stays_on_its_row_when_the_library_arrives() {
     let roles = loom_modules::registry().roles().collect();
     let modules: Vec<_> = modules()
         .into_iter()
-        .filter(|d| d.id != "loom.distort.shaper")
+        .filter(|d| !d.roles.iter().any(|fills| fills.role.id == "loom.role.shaper"))
         .collect();
     let mut browser = Browser::open(modules, Point::ORIGIN, Point::ORIGIN, Rect::default()).with_roles(roles);
     let _ = browser.update(Message::Query("slot".into()));

@@ -313,3 +313,20 @@ fn a_centred_knob_shows_its_words() {
     assert_eq!(format(&spec, 0.4), "Thin 40%");
     assert_eq!(format_exact(&spec, -0.4), "-0.400");
 }
+
+/// A drive that reads in dB is typed in dB: the value field holds the
+/// knob's text to a tenth of a dB, and that text reads back to the value
+/// within one dB step (shapers.md, Parameters).
+#[test]
+fn a_drive_in_db_types_and_reads_back_in_db() {
+    let spec = &loom_modules::distort::shaper::SHAPER.params[1];
+    assert_eq!(spec.name, "drive");
+    assert_eq!(format(spec, 0.25), "+9 dB");
+    assert_eq!(format_exact(spec, 0.25), "+9 dB");
+    assert_eq!(format_exact(spec, 0.0), "0 dB");
+    let text = format_exact(spec, 0.3);
+    assert_eq!(text, "+10.8 dB");
+    let back = spec.parse_value_text(&text).unwrap();
+    assert!((back - 0.3).abs() <= 1.0 / 36.0, "{back}");
+    assert_eq!(spec.parse_value_text(&format(spec, 0.25)).unwrap(), 0.25);
+}

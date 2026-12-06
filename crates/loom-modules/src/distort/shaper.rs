@@ -19,7 +19,7 @@ use loom_dsp::shaper::match_table::{self, SHAPER_MOST_DB};
 use loom_dsp::shaper::{Curve, Waveshaper};
 use loom_rt::Smoothed;
 
-/// The curves' names, in the order they are saved (rule 11, Curves).
+/// The curves' names, in the order they are saved (Curves).
 const CURVES: &[&str] = &[
     "Saturate",
     "Soft clip",
@@ -30,7 +30,7 @@ const CURVES: &[&str] = &[
     "Harmonic",
 ];
 /// The `curve` choice that shows `harmonic`.
-const HARMONIC: &[u32] = &[6];
+const HARMONIC_CHOICE: &[u32] = &[6];
 /// How long a change of curve fades, and how long the continuous
 /// parameters and Match's weight glide, in seconds (rules 4, 11, and 12).
 const GLIDE_SECONDS: f32 = 0.01;
@@ -100,7 +100,7 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "harmonic",
             label: "Harmonic",
-            description: "Which harmonic a full-scale sine becomes. One clean harmonic needs a full-scale sine and Drive at 0.",
+            description: "Which harmonic a full-scale sine becomes, with Drive at 0.",
             min: 2.0,
             max: 8.0,
             default: 3.0,
@@ -108,7 +108,7 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .shown_when("curve", HARMONIC),
+        .shown_when("curve", HARMONIC_CHOICE),
         ParamSpec {
             name: "tone",
             label: "Tone",
@@ -124,7 +124,7 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "match",
             label: "Match",
-            description: "Turns the result to the loudness of the input, so you compare the sound and not the level. Keeps a -6 dB sine at the same level. A quiet signal can still get louder. A full-scale signal comes out quieter.",
+            description: "Keeps the level steady as you turn Drive or change Curve, so you hear the sound change and not the loudness.",
             min: 0.0,
             max: 1.0,
             default: 1.0,
@@ -161,7 +161,7 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
         13,
         14,
         &[
-            Widget::shape(0, 0, 13, "out", "Curve", |params, x, _| shape_preview(params, x)).decoration(),
+            Widget::shape(0, 0, 13, "out", "Shape", |params, x, _| shape_preview(params, x)).decoration(),
             Widget::select(1, 6, "curve").wide(8),
             Widget::toggle(9, 6, "match"),
             Widget::knob(1, 8, "drive"),
@@ -210,7 +210,7 @@ fn shape_preview(params: &[f32], x: f32) -> f32 {
 fn spoken_line(read: &PanelRead<'_>) -> String {
     let params = read.params;
     let curve = (params[Shaper::CURVE].round().max(0.0) as usize).min(CURVES.len() - 1);
-    let name = if curve == HARMONIC[0] as usize {
+    let name = if curve == HARMONIC_CHOICE[0] as usize {
         format!("Harmonic {}", params[Shaper::HARMONIC].round())
     } else {
         CURVES[curve].to_string()

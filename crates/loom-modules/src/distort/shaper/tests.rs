@@ -113,6 +113,11 @@ fn the_panel_matches_its_table() {
         ]
     );
     assert_eq!((SHAPER.panel.width, SHAPER.panel.height), (13, 14));
+    let sizes: Vec<(u8, u8)> = SHAPER.panel.widgets.iter().map(|w| SHAPER.widget_size(w)).collect();
+    assert_eq!(
+        sizes,
+        [(13, 5), (8, 2), (3, 2), (3, 3), (3, 3), (3, 3), (3, 3), (3, 3), (3, 3)]
+    );
     let harmonic = SHAPER.panel.widgets.iter().find(|w| w.bind() == "harmonic").unwrap();
     let mut params: Vec<f32> = SHAPER.params.iter().map(|spec| spec.default).collect();
     assert!(!SHAPER.is_widget_shown(harmonic, &params));
@@ -135,6 +140,24 @@ fn the_preview_is_the_curve() {
     params[Shaper::CURVE] = 6.0;
     params[Shaper::HARMONIC] = 2.0;
     assert_eq!(shape_preview(&params, 1.0), 1.0);
+}
+
+/// Away from the centre, the preview is `f(g·x + b) - f(b)` at the current
+/// drive and bias, mapped from -1 to 1 onto 0 to 1: at drive 0.5 (+18 dB)
+/// and bias 0.3, at a quarter and three quarters of the way across.
+#[test]
+fn the_preview_follows_drive_and_bias() {
+    let mut params: Vec<f32> = SHAPER.params.iter().map(|spec| spec.default).collect();
+    params[Shaper::DRIVE] = 0.5;
+    params[Shaper::BIAS] = 0.3;
+    let g = 10f64.powf(18.0 / 20.0);
+    for x in [0.25_f32, 0.75] {
+        let input = 2.0 * f64::from(x) - 1.0;
+        let w = (g * input + 0.3).tanh() - 0.3_f64.tanh();
+        let want = ((w + 1.0) / 2.0).clamp(0.0, 1.0);
+        let got = f64::from(shape_preview(&params, x));
+        assert!((got - want).abs() < 1e-6, "at {x}: {got}, want {want}");
+    }
 }
 
 /// Zeros in give exact zeros out, for every curve, at every bias, while the
@@ -218,12 +241,11 @@ fn the_defaults_keep_the_level_and_add_a_third_harmonic() {
 /// for Harmonic, and near 1 kHz within 0.5 dB for the four curves rule 12
 /// names. Each runs at a frequency whose period is not a whole number of
 /// samples and at one whose period is. The closest case uses 0.96 of its
-/// bound.
+/// bound, when this test was written.
 #[test]
 fn match_keeps_a_minus_6_db_sine_at_its_level() {
     let low = [99.6, 100.0];
     let high = [999.0, 1_000.0];
-    let mut worst: f64 = 0.0;
     for (curve, harmonic) in every_curve() {
         let bound = if curve == 6.0 { 2.6 } else { 0.5 };
         let high_too = [0.0, 1.0, 2.0, 5.0].contains(&curve);
@@ -240,7 +262,6 @@ fn match_keeps_a_minus_6_db_sine_at_its_level() {
                 ]);
                 let out = process(&mut module, &tone, 512);
                 let db = 20.0 * (rms(&out[48_000..]) / want).log10();
-                worst = worst.max(db.abs() / bound);
                 assert!(
                     db.abs() <= bound,
                     "curve {curve} {harmonic}, {hz} Hz, drive {drive}: {db} dB"
@@ -248,8 +269,6 @@ fn match_keeps_a_minus_6_db_sine_at_its_level() {
             }
         }
     }
-    // The margin: the closest case's share of its bound.
-    assert!(worst < 1.0, "{worst}");
 }
 
 /// Full-scale noise at drive 1 and +24 dB out, and 1e15 held while the
@@ -319,23 +338,7 @@ fn largest_difference(a: Curve, b: Curve, drive: f32, input: &[f32]) -> f64 {
 fn check_changes(changes: &[(usize, f32, f32)], drive: f32, every: usize) -> f64 {
     let tone = sine(1_000.0, 0.5, 0.5);
     let curves: Vec<(f32, f32)> = changes.iter().map(|&(_, c, h)| (c, h)).collect();
-    let alone = curves
-        .iter()
-        .map(|&(curve, harmonic)| {
-            let mut module = shaper(&[
-                (Shaper::CURVE, curve),
-                (Shaper::HARMONIC, harmonic),
-                (Shaper::DRIVE, drive),
-            ]);
-            largest_step(&process(&mut module, &tone, 512))
-        })
-        .fold(0.0, f64::max);
-    let mut difference: f64 = 0.0;
-    for &(a, ha) in &curves {
-        for &(b, hb) in &curves {
-            difference = difference.max(largest_difference(curve_of(a, ha), curve_of(b, hb), drive, &tone));
-        }
-    }
+    let bound = fade_bound(&curves, drive, &tone);
     let (first_curve, first_harmonic) = curves[0];
     let mut module = shaper(&[
         (Shaper::CURVE, first_curve),
@@ -350,9 +353,32 @@ fn check_changes(changes: &[(usize, f32, f32)], drive: f32, every: usize) -> f64
         out.extend(process(&mut module, chunk, 1));
     }
     let step = largest_step(&out);
-    let bound = alone + difference / 480.0;
     assert!(step <= bound, "{changes:?} every {every}: step {step}, bound {bound}");
     step / bound
+}
+
+/// The bound of rule 11 for changes among `curves` at `drive` under
+/// `tone`: the larger step of the curves alone plus 1/480 of the largest
+/// difference between any two of their `m × w`.
+fn fade_bound(curves: &[(f32, f32)], drive: f32, tone: &[f32]) -> f64 {
+    let alone = curves
+        .iter()
+        .map(|&(curve, harmonic)| {
+            let mut module = shaper(&[
+                (Shaper::CURVE, curve),
+                (Shaper::HARMONIC, harmonic),
+                (Shaper::DRIVE, drive),
+            ]);
+            largest_step(&process(&mut module, tone, 512))
+        })
+        .fold(0.0, f64::max);
+    let mut difference: f64 = 0.0;
+    for &(a, ha) in curves {
+        for &(b, hb) in curves {
+            difference = difference.max(largest_difference(curve_of(a, ha), curve_of(b, hb), drive, tone));
+        }
+    }
+    alone + difference / 480.0
 }
 
 /// Curve changes stay within the bound: Saturate to Rectify, Harmonic 3 to
@@ -374,4 +400,161 @@ fn curve_changes_fade_within_the_bound() {
     closest = closest.max(check_changes(&steps, 0.25, 480));
     closest = closest.max(check_changes(&steps, 0.25, 64));
     assert!(closest <= 1.0, "{closest}");
+
+    // The turn-around: Saturate to Rectify at drive 1, then back to
+    // Saturate 100 frames into the fade. The fade turns around from where
+    // it is, so it ends 100 frames later, on Saturate's side, and stays
+    // within the same bound.
+    let tone = sine(1_000.0, 0.5, 0.2);
+    let bound = fade_bound(&[(0.0, 3.0), (4.0, 3.0)], 1.0, &tone);
+    let mut module = shaper(&[(Shaper::DRIVE, 1.0)]);
+    let saturate = module.fade.member();
+    let mut out = process(&mut module, &tone[..2_400], 1);
+    module.set_param(Shaper::CURVE, 4.0);
+    out.extend(process(&mut module, &tone[2_400..2_500], 1));
+    assert!(module.fade.is_fading());
+    assert_ne!(module.fade.member(), saturate, "fading toward Rectify");
+    module.set_param(Shaper::CURVE, 0.0);
+    out.extend(process(&mut module, &tone[2_500..2_599], 1));
+    assert!(module.fade.is_fading(), "one frame of the turned fade is left");
+    out.extend(process(&mut module, &tone[2_599..2_600], 1));
+    assert!(
+        !module.fade.is_fading(),
+        "the turned fade ends 100 frames after the turn"
+    );
+    assert_eq!(module.fade.member(), saturate);
+    assert_eq!(module.sides[saturate].curve, Curve::Saturate);
+    out.extend(process(&mut module, &tone[2_600..], 1));
+    let step = largest_step(&out);
+    assert!(step <= bound, "turn-around: step {step}, bound {bound}");
+}
+
+/// A third curve chosen during a fade waits until the fade ends, then a
+/// new fade starts toward it (rule 11).
+#[test]
+fn a_third_curve_waits_for_the_fade() {
+    let tone = sine(1_000.0, 0.5, 0.1);
+    let mut module = shaper(&[(Shaper::DRIVE, 1.0)]);
+    process(&mut module, &tone[..480], 1);
+    module.set_param(Shaper::CURVE, 4.0);
+    process(&mut module, &tone[480..580], 1);
+    let rectify = module.fade.member();
+    module.set_param(Shaper::CURVE, 2.0);
+    process(&mut module, &tone[580..959], 1);
+    assert!(module.fade.is_fading(), "still fading toward Rectify");
+    assert_eq!(module.fade.member(), rectify);
+    assert_eq!(module.sides[rectify].curve, Curve::Rectify);
+    process(&mut module, &tone[959..961], 1);
+    assert!(module.fade.is_fading(), "a new fade toward Hard clip");
+    assert_ne!(module.fade.member(), rectify);
+    process(&mut module, &tone[961..1_441], 1);
+    assert!(!module.fade.is_fading());
+    assert_eq!(module.sides[module.fade.member()].curve, Curve::HardClip);
+}
+
+/// The signal path written out by hand from the `loom-dsp` parts, steps 1
+/// to 6 of the spec: drive and bias, the method on `u` and on the bias,
+/// the match gain, the DC blocker, Tone, then mix and output, each control
+/// from its own smoother. It runs beside the module on a sine while drive,
+/// bias, Tone, mix, and output move, and the two agree to the bit. It fails
+/// if Tone comes after the mix, if output scales only the wet signal, if a
+/// smoother's target reaches the audio, if Tone stops following its knob,
+/// or if the match row is read at the target drive.
+#[test]
+fn the_signal_path_matches_its_steps() {
+    let params = SHAPER.params;
+    let smoothed = |index: usize, value: f32| Smoothed::new(value, RATE, params[index].options.smooth_seconds);
+    let start = [(Shaper::TONE, -0.6), (Shaper::MIX, 0.4), (Shaper::OUTPUT, 6.0)];
+    let mut module = shaper(&start);
+    let mut drive = smoothed(Shaper::DRIVE, params[Shaper::DRIVE].default);
+    let mut bias = smoothed(Shaper::BIAS, 0.0);
+    let mut tone = smoothed(Shaper::TONE, -0.6);
+    let mut mix = smoothed(Shaper::MIX, 0.4);
+    let mut output = smoothed(Shaper::OUTPUT, 6.0);
+    let (mut shaped, mut centre) = (Waveshaper::new(Curve::Saturate), Waveshaper::new(Curve::Saturate));
+    let row = match_table::shaper_row(Curve::Saturate);
+    let mut dc = DcBlocker::new(DC_CUTOFF_HZ, RATE);
+    let mut filter = Tone::new();
+
+    let input = sine(220.0, 0.5, 0.3);
+    let moves = [
+        (Shaper::DRIVE, 0.8),
+        (Shaper::BIAS, 0.4),
+        (Shaper::TONE, 0.5),
+        (Shaper::MIX, 0.9),
+        (Shaper::OUTPUT, -3.0),
+    ];
+    let mut expected = Vec::with_capacity(input.len());
+    let mut got = Vec::with_capacity(input.len());
+    for (n, chunk) in input.chunks(480).enumerate() {
+        // Every 10 ms, one control moves to a new place.
+        if n > 0 && n <= moves.len() {
+            let (index, value) = moves[n - 1];
+            module.set_param(index, value);
+            match index {
+                Shaper::DRIVE => drive.set_target(value),
+                Shaper::BIAS => bias.set_target(value),
+                Shaper::TONE => tone.set_target(value),
+                Shaper::MIX => mix.set_target(value),
+                _ => output.set_target(value),
+            }
+        }
+        got.extend(process(&mut module, chunk, 77));
+        for &dry in chunk {
+            let d = drive.tick();
+            let b = bias.tick();
+            let u = drive_gain(d) * dry + b;
+            let w = (shaped.tick(u) - centre.tick(b)) as f32;
+            let m = 1.0 + 1.0 * (match_table::gain(row, d) - 1.0);
+            let wet = dc.tick(1.0 * m * w);
+            let wet = filter.tick(wet, tone::Coefficients::new(tone.tick(), RATE));
+            let x = mix.tick();
+            expected.push(db_to_gain(output.tick()) * ((1.0 - x) * dry + x * wet));
+        }
+    }
+    assert_eq!(got.len(), expected.len());
+    for (n, (a, b)) in got.iter().zip(&expected).enumerate() {
+        assert_eq!(a, b, "frame {n}");
+    }
+}
+
+/// With Match off, Saturate at drive 1 plays a -6 dBFS sine louder than
+/// with Match on by the row's own gain, `-20·log10(m)`: +8.94 dB, within
+/// 0.1 dB (rule 12).
+#[test]
+fn match_off_leaves_out_the_row_s_gain() {
+    let input = sine(99.6, 0.5, 1.2);
+    let level = |matched: f32| {
+        let mut module = shaper(&[(Shaper::DRIVE, 1.0), (Shaper::MATCH, matched)]);
+        rms(&process(&mut module, &input, 512)[48_000..])
+    };
+    let louder = 20.0 * (level(0.0) / level(1.0)).log10();
+    let row = -20.0 * f64::from(match_table::gain(match_table::shaper_row(Curve::Saturate), 1.0)).log10();
+    assert!((row - 8.94).abs() < 0.01, "the row says {row} dB");
+    assert!((louder - row).abs() <= 0.1, "{louder} dB, the row {row} dB");
+}
+
+/// An input that is not a number, or is infinite, is 0 for its frame, and
+/// a huge one is held at 1e15, at mix 1 and at mix 0.5: the whole run is
+/// the same as with that value in its place.
+#[test]
+fn a_bad_input_is_0_for_its_frame() {
+    let input = sine(440.0, 0.5, 0.05);
+    for mix in [1.0, 0.5] {
+        for (bad, stands_for) in [
+            (f32::NAN, 0.0),
+            (f32::INFINITY, 0.0),
+            (f32::NEG_INFINITY, 0.0),
+            (1e30, 1e15),
+        ] {
+            let run = |at: f32| {
+                let mut signal = input.clone();
+                signal[1_000] = at;
+                process(&mut shaper(&[(Shaper::MIX, mix)]), &signal, 77)
+            };
+            let (got, want) = (run(bad), run(stands_for));
+            assert!(got.iter().all(|y| y.is_finite()), "{bad} at mix {mix}");
+            assert_eq!(got, want, "{bad} at mix {mix}");
+        }
+    }
 }
