@@ -727,7 +727,7 @@ impl crate::App {
             })
             .collect();
         let tempo = crate::scene::played_tempo(controller);
-        let signature = controller.transport().time_signature;
+        let signature = crate::scene::played_signature(controller);
         self.session
             .ring_steps
             .set_beat_length(phase_ring::beat_duration(tempo, signature));

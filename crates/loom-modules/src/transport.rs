@@ -301,10 +301,26 @@ impl Transport {
 
     /// The time signature the parameters set.
     fn time_signature(&self) -> TimeSignature {
-        let numerator = self.numerator.round().clamp(1.0, 32.0) as u32;
-        let index = self.denominator.round().clamp(0.0, 4.0) as u32;
-        TimeSignature::new(numerator, 1 << index)
+        time_signature_of(self.numerator, self.denominator)
     }
+}
+
+/// The time signature a Transport's `numerator` and `denominator` set: the
+/// numerator rounded to 1 to 32, and the denominator's choice of 1, 2, 4,
+/// 8, or 16.
+pub fn time_signature_of(numerator: f32, denominator: f32) -> TimeSignature {
+    let numerator = numerator.round().clamp(1.0, 32.0) as u32;
+    let index = denominator.round().clamp(0.0, 4.0) as u32;
+    TimeSignature::new(numerator, 1 << index)
+}
+
+/// The tempo, in quarter notes per minute, and the time signature that a
+/// Transport module's parameters ask the engine for. The app reads them
+/// here, since the Transport module, not the controller, sets the
+/// transport a patch plays.
+pub fn settings_of(params: &[f32]) -> (f64, TimeSignature) {
+    let signature = time_signature_of(params[NUMERATOR], params[DENOMINATOR]);
+    (f64::from(params[TEMPO]), signature)
 }
 
 impl Module for Transport {
