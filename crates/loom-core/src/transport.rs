@@ -232,7 +232,16 @@ impl TransportInfo {
 
     /// Bar phase at frame `frame` of this call, from 0 up to 1.
     pub fn bar_phase_at(&self, frame: usize) -> f32 {
-        self.phase_at(frame, self.beats_per_bar)
+        self.bar_at(frame).1
+    }
+
+    /// The bar at frame `frame` of this call: its number, from 0 for bar 1,
+    /// and the bar phase. Both come from one `f64` quotient, so they agree:
+    /// where the phase rounds up to 1 in `f32`, the frame is the start of
+    /// the next bar, with phase 0. A module that counts bars from the bar
+    /// phase seeds its count with it (clock.md, Phase Scale).
+    pub fn bar_at(&self, frame: usize) -> (i64, f32) {
+        self.cycle_at(frame, self.beats_per_bar)
     }
 
     /// Phase of a cycle `beats` beats long at frame `frame` of this call,
@@ -243,15 +252,24 @@ impl TransportInfo {
     /// bar phase does, so a cycle of exactly one bar gives the bar phase bit
     /// for bit.
     pub fn phase_at(&self, frame: usize, beats: f64) -> f32 {
+        self.cycle_at(frame, beats).1
+    }
+
+    /// The cycle of `beats` beats at frame `frame` of this call: its number
+    /// from position 0, and the phase within it, from one quotient. A phase
+    /// that rounds up to 1 is the next cycle's start. Under a limit it is
+    /// held just below 1 instead, since the next cycle has not come.
+    fn cycle_at(&self, frame: usize, beats: f64) -> (i64, f32) {
         let position = self.position_at(frame) / beats;
         let position = self
             .limit
             .map_or(position, |next| position.min((next / beats).next_down()));
-        let fraction = position - position.floor();
-        if self.limit.is_some() && fraction as f32 >= 1.0 {
-            return 1.0_f32.next_down();
+        let (index, p) = cycle(position);
+        if self.limit.is_some() && index as f64 > position.floor() {
+            // Held below the next cycle, which has not come.
+            return (index - 1, 1.0_f32.next_down());
         }
-        phase(position)
+        (index, p)
     }
 
     /// The transport for a call that starts `frames` frames later. Only a
@@ -291,12 +309,17 @@ fn beats_per_sample(running: bool, tempo: f64, sample_rate: f32) -> f64 {
     }
 }
 
-/// The fractional part of `x` as an `f32` phase. A value that rounds to 1.0
-/// becomes 0.0, so a phase is always in [0, 1). The wrap then comes less
-/// than one `f32` step early, far less than one sample.
-pub(crate) fn phase(x: f64) -> f32 {
-    let p = (x - x.floor()) as f32;
-    if p >= 1.0 { 0.0 } else { p }
+/// The whole cycles in `x` and the phase left over, from 0 up to 1. A
+/// phase that rounds up to 1 in `f32` is the next cycle's start, so the
+/// number and the phase always agree.
+pub(crate) fn cycle(x: f64) -> (i64, f32) {
+    let index = x.floor();
+    let p = (x - index) as f32;
+    if p >= 1.0 {
+        (index as i64 + 1, 0.0)
+    } else {
+        (index as i64, p)
+    }
 }
 
 /// The engine's transport. Lives on the audio thread and changes only at

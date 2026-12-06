@@ -24,6 +24,7 @@ mod extreme;
 mod faces;
 mod first_step;
 mod first_values;
+mod follows_the_bar;
 mod gate_thresholds;
 mod hot_patch;
 mod live_changes;

@@ -175,7 +175,7 @@ impl PhaseWarp {
     fn new(config: &ModuleConfig) -> Self {
         Self {
             shape: Shape::Bend,
-            amount: Smoothed::new(WARP.params[Self::AMOUNT].default, 0.005, config.sample_rate),
+            amount: Smoothed::new(WARP.params[Self::AMOUNT].default, config.sample_rate, 0.005),
             shown: (Shape::Bend, WARP.params[Self::AMOUNT].default),
         }
     }
