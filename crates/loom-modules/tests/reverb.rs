@@ -407,3 +407,31 @@ fn spring_falls_in_the_decay_at_250_hz() {
         }
     }
 }
+
+/// Spring at 44.1 and 96 kHz, at decays of 1 and 2.8 s and sizes 0 and 100%,
+/// with modulation 0: the decay at 250 Hz is within 10% of `decay`, as at
+/// 48 kHz, since the stretches, the stage counts, and the round trips are set
+/// from the rate (rule 17).
+#[test]
+fn spring_falls_in_the_decay_at_other_rates() {
+    for rate in [44_100.0, 96_000.0] {
+        for size in [0.0, 100.0] {
+            for decay in [1.0f32, 2.8] {
+                let render = wet(4.0, 1.5 * f64::from(decay))
+                    .sample_rate(rate)
+                    .param("decay", decay)
+                    .param("size", size)
+                    .stereo_input("in", [impulse(1.0), impulse(1.0)])
+                    .render();
+                for side_index in 0..2 {
+                    let low = band_at(side(&render, side_index), 250.0, 1.0, rate);
+                    let measured = decay_time_at(&low, deepest(decay), rate);
+                    assert!(
+                        (measured / f64::from(decay) - 1.0).abs() < 0.1,
+                        "{rate} Hz, size {size}, {decay} s, side {side_index}: {measured} s at 250 Hz"
+                    );
+                }
+            }
+        }
+    }
+}

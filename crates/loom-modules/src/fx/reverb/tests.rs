@@ -5,9 +5,7 @@ use loom_dsp::random::Rng;
 use loom_dsp::reverb::tap_level;
 
 const RATE: f32 = 48_000.0;
-/// Room, Hall, Plate, and Cloud, by number.
-const ALL_MODES: [f32; 4] = [0.0, 1.0, 2.0, 3.0];
-/// Those and Spring.
+/// Room, Hall, Plate, Cloud, and Spring, by number.
 const EVERY_MODE: [f32; 5] = [0.0, 1.0, 2.0, 3.0, 4.0];
 
 /// Every parameter at its default, then `changes` set.
@@ -161,13 +159,15 @@ fn the_memory_at_192_khz_is_under_2_mb() {
     println!("Reverb memory at 192 kHz: {bytes} bytes");
 }
 
-/// Full-scale stereo noise at size 70% and decay 2.8 s: no line holds a
-/// sample above 0.5, half the knee, after any frame, in any mode (rule 15).
+/// Full-scale stereo noise at size 70% and decay 2.8 s: no line, and in
+/// Spring no loop, holds a sample above 0.5, half the knee, after any frame,
+/// in any mode, so the input gains of 1/32 and, in Spring, 1/16 keep the
+/// soft limit from bending (rules 15 and 17).
 #[test]
 fn the_lines_keep_their_headroom_at_the_defaults() {
     let frames = (6.0 * RATE) as usize;
     let (left, right) = (noise(1, frames), noise(2, frames));
-    for mode in ALL_MODES {
+    for mode in EVERY_MODE {
         let mut reverb = reverb_at(RATE, &[(Reverb::MODE, mode)]);
         let mut peak = 0.0f32;
         play_with(&mut reverb, &left, &right, 1, |reverb| {
