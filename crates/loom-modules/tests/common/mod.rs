@@ -26,6 +26,44 @@ pub fn changed(spec: &ParamSpec) -> f32 {
     if value == spec.default { at(0.75) } else { value }
 }
 
+/// The Buffer Reader's markers in a walk: `start` 0.25 and `end` 0.75, so
+/// the loop is half the test audio. [`changed`] would put both at 0.25, where
+/// the loop is one sample and the output a constant that tests nothing
+/// (buffer-reader.md, rules 6 and 22). `None` for any other parameter.
+pub fn marker_walk_value(descriptor: &ModuleDescriptor, spec: &ParamSpec) -> Option<f32> {
+    if descriptor.id != loom_modules::sample::READER.id {
+        return None;
+    }
+    match spec.name {
+        "start" => Some(0.25),
+        "end" => Some(0.75),
+        _ => None,
+    }
+}
+
+/// A value of `spec` away from its default for a walk of `descriptor`:
+/// [`changed`], or the reader's own [`marker_walk_value`].
+pub fn walk_value(descriptor: &ModuleDescriptor, spec: &ParamSpec) -> f32 {
+    marker_walk_value(descriptor, spec).unwrap_or_else(|| changed(spec))
+}
+
+/// Panics unless a module with an audio slot moves its first output in
+/// `harness`'s render: a walk that ran a reader on no audio, or on a loop of
+/// one sample, would pass every check while testing nothing (rule 22).
+pub fn assert_plays(harness: &Harness, descriptor: &ModuleDescriptor) {
+    if audio_slots(descriptor).next().is_none() {
+        return;
+    }
+    let render = harness.render();
+    let out = &render.outputs()[0];
+    assert!(
+        out.iter().any(|&y| y != out[0]),
+        "{}: the walk's output is constant at {}; give it audio and a loop longer than a sample",
+        descriptor.id,
+        out[0]
+    );
+}
+
 /// A wave at `hz` from -0.75 to 0.75. On a gate input it crosses the 0.5
 /// threshold, on an audio input it is a tone, so most modules have active
 /// state.

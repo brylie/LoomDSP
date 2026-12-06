@@ -6,7 +6,7 @@
 
 use crate::common;
 
-use common::{busy_each, changed, choice_failures, fed, pulses, selector, walked_modules};
+use common::{assert_plays, busy_each, choice_failures, fed, pulses, selector, walk_value, walked_modules};
 use loom_core::{MidiEvent, ModuleDescriptor, TransportSettings};
 use loom_test::Harness;
 
@@ -18,7 +18,7 @@ fn harness(descriptor: &'static ModuleDescriptor, running: bool) -> Harness {
     descriptor
         .params
         .iter()
-        .fold(start, |h, spec| h.param(spec.name, changed(spec)))
+        .fold(start, |h, spec| h.param(spec.name, walk_value(descriptor, spec)))
         .midi([MidiEvent::note_on(100, 0, 60, 100)])
         .transport(TransportSettings {
             running,
@@ -36,7 +36,15 @@ fn on_busy_inputs(harness: Harness, descriptor: &'static ModuleDescriptor) -> Ha
 /// setting and module, on the harness `build` makes.
 fn failing(build: impl Fn(&'static ModuleDescriptor) -> Harness) -> Vec<String> {
     walked_modules()
-        .flat_map(|descriptor| choice_failures(descriptor, changed, || build(descriptor), Harness::check_reset))
+        .flat_map(|descriptor| {
+            assert_plays(&build(descriptor), descriptor);
+            choice_failures(
+                descriptor,
+                |spec| walk_value(descriptor, spec),
+                || build(descriptor),
+                Harness::check_reset,
+            )
+        })
         .collect()
 }
 

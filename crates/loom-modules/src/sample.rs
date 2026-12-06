@@ -18,7 +18,10 @@ use loom_rt::{Smoothed, Smoothed64};
 
 use crate::own_phase::{OWN_OCTAVE, OWN_TUNE, PHASE_PORT, PITCH_PORT};
 
-/// The markers and `crossfade` glide over 10 ms (rules 4 and 11).
+/// The markers and `crossfade` glide over 10 ms in the module (rules 4 and
+/// 11). Their descriptors set no `smooth`: the engine would glide an assigned
+/// base, the hold would then see steps too small to jump, and under a phase
+/// cable the read would sweep (modulation.md, rule 7).
 const MARKER_SECONDS: f64 = 0.010;
 
 /// `level` glides over 10 ms (rule 14).
@@ -48,7 +51,7 @@ pub static READER: ModuleDescriptor = ModuleDescriptor {
             name: "trigger",
             label: "Trigger",
             signal: SignalType::Gate,
-            description: "A rising edge starts the own phase again from start. Not used while a phase cable is connected.",
+            description: "Restarts the own phase from Start on a rising edge. Ignored while Phase has a cable.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::Downmix,
@@ -58,7 +61,7 @@ pub static READER: ModuleDescriptor = ModuleDescriptor {
         name: "out",
         label: "Out",
         signal: SignalType::Audio,
-        description: "The recording, as read, times the level.",
+        description: "The recording, at the set level.",
         default: PortDefault::Value(0.0),
         range: loom_core::PortRange::Signal,
         channels: Channels::PerChannel,
@@ -67,44 +70,41 @@ pub static READER: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "start",
             label: "Start",
-            description: "Where the read starts, as a share of the recording.",
+            description: "Where the read starts, as a percent of the recording length. At or past End, the loop is the one sample at the lower of the two.",
             min: 0.0,
             max: 1.0,
             default: 0.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
-        .percent()
-        .smooth(MARKER_SECONDS as f32),
+        .percent(),
         ParamSpec {
             name: "end",
             label: "End",
-            description: "Where the read ends, as a share of the recording.",
+            description: "Where the read ends, as a percent of the recording length.",
             min: 0.0,
             max: 1.0,
             default: 1.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
-        .percent()
-        .smooth(MARKER_SECONDS as f32),
+        .percent(),
         ParamSpec {
             name: "crossfade",
             label: "Crossfade",
-            description: "Loop: fade across the loop seam. One shot: fade out before the end.",
+            description: "Fades the join where the loop ends and starts again. In One shot, it fades out before the end.",
             min: 0.0,
             max: 100.0,
             default: 10.0,
             unit: "ms",
             options: ParamOptions::DEFAULT,
-        }
-        .smooth(MARKER_SECONDS as f32),
+        },
         OWN_TUNE,
         OWN_OCTAVE,
         ParamSpec {
             name: "level",
             label: "Level",
-            description: "The output level. The lowest place is Off, silence.",
+            description: "The output level. At the lowest setting it is Off: silence.",
             min: 0.0,
             max: LEVEL_MAX,
             default: 1.0,
@@ -241,7 +241,9 @@ impl MarkerHold {
             }
         }
         self.previous = targets;
-        jump
+        // A trigger's own fade covers a move on the same sample, and `jump`
+        // is sent only when the fade clock is ready.
+        jump && !trigger
     }
 
     /// One sample on: `start`'s and `end`'s places.
@@ -319,9 +321,16 @@ impl Reader {
     }
 
     /// The markers' targets: whole samples of a recording of `frames`
-    /// (rule 4).
+    /// (rule 4). A share that is not a number counts as its parameter's
+    /// default, so it never reaches the smoothers, where it would stay.
     fn targets(shares: [f32; 2], frames: usize) -> [f64; 2] {
-        shares.map(|share| (f64::from(share.clamp(0.0, 1.0)) * frames as f64).round())
+        let defaults = [READER.params[Self::START].default, READER.params[Self::END].default];
+        let mut targets = [0.0; 2];
+        for ((target, share), default) in targets.iter_mut().zip(shares).zip(defaults) {
+            let share = if share.is_nan() { default } else { share.clamp(0.0, 1.0) };
+            *target = (f64::from(share) * frames as f64).round();
+        }
+        targets
     }
 
     /// The own phase's speed in samples of the recording per sample:
@@ -344,20 +353,6 @@ impl Module for Reader {
         let identity = buffer.map_or((0, 0), |buffer| (buffer.audio_id(), buffer.frames()));
         let audio: &[f32] = buffer.map_or(&[], |buffer| buffer.channel(ctx.channel()));
         let frames = audio.len();
-        let mut new_audio = false;
-        match self.seen {
-            // The first audio is adopted with no fade.
-            None => self.hold.snap(Self::targets(self.shares, frames)),
-            // If an address is reused with the same length, the markers are
-            // still right, and only the fade-in is missed: harmless.
-            Some(seen) if seen != identity => {
-                new_audio = true;
-                self.hold.snap(Self::targets(self.shares, frames));
-            }
-            Some(_) => {}
-        }
-        self.seen = Some(identity);
-
         let own = io.uses_default(Self::PHASE_IN);
         let (start, end, crossfade, tune, octave, level) = (
             io.param(Self::START),
@@ -367,6 +362,26 @@ impl Module for Reader {
             io.param(Self::OCTAVE),
             io.param(Self::LEVEL),
         );
+        // New audio snaps the markers to the first sample's targets, which
+        // an assignment may have moved from the knobs.
+        let first = if io.frames() > 0 {
+            [start.at_or(0, self.shares[0]), end.at_or(0, self.shares[1])]
+        } else {
+            self.shares
+        };
+        let mut new_audio = false;
+        match self.seen {
+            // The first audio is adopted with no fade.
+            None => self.hold.snap(Self::targets(first, frames)),
+            // If an address is reused with the same length, the markers are
+            // still right, and only the fade-in is missed: harmless.
+            Some(seen) if seen != identity => {
+                new_audio = true;
+                self.hold.snap(Self::targets(first, frames));
+            }
+            Some(_) => {}
+        }
+        self.seen = Some(identity);
         // By position: `pitch`, `phase`, `trigger`, and `out`.
         let ([pitch, phase, trigger], [out]) = io.split::<3, 1>();
         for i in 0..out.len() {
@@ -418,23 +433,10 @@ impl Module for Reader {
         }
     }
 
-    /// The markers' and `crossfade`'s own glides, in parameter units: a
-    /// share of the recording, and ms. None for the markers with no audio.
+    /// `level`'s glide, a gain. The markers and `crossfade` have no
+    /// `smooth`, so the engine never starts a glide from theirs.
     fn param_glide(&self, index: usize) -> Option<f32> {
-        let frames = self.seen.map_or(0, |(_, frames)| frames);
-        let share = |marker: &Smoothed64| {
-            (frames > 0)
-                .then(|| marker.gliding())
-                .flatten()
-                .map(|place| (place / frames as f64) as f32)
-        };
         match index {
-            Self::START => share(&self.hold.markers[0]),
-            Self::END => share(&self.hold.markers[1]),
-            Self::CROSSFADE => self
-                .crossfade
-                .gliding()
-                .map(|samples| (samples / f64::from(self.sample_rate) * 1000.0) as f32),
             Self::LEVEL => self.level.gliding(),
             _ => None,
         }

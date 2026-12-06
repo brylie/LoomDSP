@@ -5,7 +5,10 @@
 
 use crate::modulation::{self, PolarityChoice};
 use crate::{App, param};
-use loom_core::{AssignmentId, MidiEncoding, MidiMappingOptions, MidiMode, ModuleId, OutputRef, ParamSpec};
+use loom_core::{
+    AssignmentId, MidiEncoding, MidiMappingOptions, MidiMode, ModuleDescriptor, ModuleId, OutputRef, ParamSpec,
+    SlotData,
+};
 use loom_patch::{ItemKind, ItemRef};
 use loom_ui_core::UiId;
 use serde::Serialize;
@@ -1706,10 +1709,9 @@ impl App {
         slots
             .filter(|(_, spec)| spec.saved)
             .filter_map(|(index, spec)| {
-                let (text, loading) = self
-                    .session
-                    .audio
-                    .row(id, index, node.data(index)?, spec.buffer()?, rate);
+                let data = node.data(index)?;
+                let (text, loading) = self.session.audio.row(id, index, data, spec.buffer()?, rate);
+                let text = with_left_channel(text, node.descriptor, data);
                 Some(BufferRow {
                     index,
                     name: spec.name,
@@ -1849,6 +1851,18 @@ impl App {
     }
 }
 
+/// An audio row's `text`, with "left channel plays" after a stereo
+/// recording in the Buffer Reader, which plays mono until a stereo recording
+/// widens it (buffer-reader.md, Status and rule 15).
+fn with_left_channel(text: String, descriptor: &ModuleDescriptor, data: &SlotData) -> String {
+    let stereo = matches!(data, SlotData::Buffer(buffer) if buffer.channels() > 1);
+    if descriptor.id == loom_modules::sample::READER.id && stereo {
+        format!("{text}, left channel plays")
+    } else {
+        text
+    }
+}
+
 /// A mode's name in the inspector and the snapshot.
 fn mode_name(mode: MidiMode) -> &'static str {
     match mode {
@@ -1926,3 +1940,6 @@ fn surface_names(hierarchy: &loom_patch::Hierarchy, id: ModuleId, outer: Option<
     }
     surface
 }
+
+#[cfg(test)]
+mod tests;

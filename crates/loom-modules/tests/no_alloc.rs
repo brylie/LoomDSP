@@ -117,9 +117,11 @@ fn every_module_never_allocates() {
             Some(transport) if descriptor.id == "loom.clock.transport" => transport,
             _ => controller.add_module(descriptor.id).unwrap(),
         };
-        for (index, slot) in descriptor.data.iter().enumerate() {
-            if audio_slots(descriptor).any(|name| name == slot.name) {
-                controller.set_data(module, index, test_audio(1)).unwrap();
+        // The shared test audio in each audio slot; other slots keep their
+        // defaults.
+        for (index, data) in slot_data(descriptor).into_iter().enumerate() {
+            if matches!(data, loom_core::SlotData::Buffer(_)) {
+                controller.set_data(module, index, data).unwrap();
             }
         }
         let lfo = controller.add_module("loom.mod.lfo").unwrap();

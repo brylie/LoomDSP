@@ -16,7 +16,7 @@
 use loom_core::testing::{run, run_with_context};
 use loom_core::{ModuleConfig, ModuleDescriptor, PortDefault, ProcessContext, TRANSPORT_MODULE};
 
-use crate::common::{registry_with_reader, slot_data};
+use crate::common::{marker_walk_value, registry_with_reader, slot_data};
 
 const RATE: f32 = 48_000.0;
 const FRAMES: usize = 2_400;
@@ -90,7 +90,8 @@ fn render(descriptor: &ModuleDescriptor, normal_in: usize, value: f32, cabled: b
     if moved {
         for (index, spec) in descriptor.params.iter().enumerate() {
             if !spec.options.shapes_graph {
-                module.set_param(index, spec.clamp(spec.denormalize(0.7)));
+                let value = marker_walk_value(descriptor, spec).unwrap_or_else(|| spec.clamp(spec.denormalize(0.7)));
+                module.set_param(index, value);
             }
         }
     }
@@ -141,6 +142,17 @@ fn every_unconnected_input_plays_its_declared_normal() {
             for moved in [false, true] {
                 let unpatched = render(descriptor, k, value, false, moved);
                 let cabled = render(descriptor, k, value, true, moved);
+                // A reader on a loop of one sample, or on no audio, plays a
+                // constant, and the comparison would test nothing (rule 22).
+                if !slot_data(descriptor).is_empty() {
+                    let out = &cabled[0];
+                    assert!(
+                        out.iter().any(|&y| y != out[0]),
+                        "{} input `{}`: the output is constant",
+                        descriptor.id,
+                        port.name
+                    );
+                }
                 let same = unpatched
                     .iter()
                     .zip(&cabled)

@@ -212,7 +212,9 @@ pub(crate) fn driven(descriptor: &'static ModuleDescriptor) -> Patch {
         // At the engine's default rate: the app plays it at its own, as it
         // plays any loaded audio.
         let rate = loom_core::EngineConfig::default().sample_rate;
-        let audio = test_modules::test_buffer(rate, spec.channels.min(2));
+        // Mono: no module widens by its audio yet (buffer-reader.md, rule
+        // 15), so a stereo buffer would play its left channel only.
+        let audio = test_modules::test_buffer(rate, 1);
         let entry = PatchBuffer {
             audio: Some(Arc::new(audio)),
             saved: slot.saved,

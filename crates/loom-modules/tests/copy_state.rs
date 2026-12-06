@@ -8,8 +8,8 @@
 use crate::common;
 
 use common::{
-    SEEDED_SIDES_TOGETHER, WRAP_FRAME, busy_each, busy_without_reset, changed, choice_failures, dsp_modules, fed,
-    playing_short_bar, pulses, selector, walked_modules,
+    SEEDED_SIDES_TOGETHER, WRAP_FRAME, assert_plays, busy_each, busy_without_reset, choice_failures, dsp_modules, fed,
+    playing_short_bar, pulses, selector, walk_value, walked_modules,
 };
 use loom_core::{MidiEvent, ModuleDescriptor, ModuleRole, TransportSettings};
 use loom_test::Harness;
@@ -42,7 +42,7 @@ fn notes() -> [MidiEvent; 5] {
 fn harness(descriptor: &'static ModuleDescriptor, reset_busy: bool) -> Harness {
     let harness = descriptor.params.iter().fold(
         fed(Harness::new(descriptor).frames(FRAMES), descriptor, 2),
-        |h, spec| h.param(spec.name, changed(spec)),
+        |h, spec| h.param(spec.name, walk_value(descriptor, spec)),
     );
     let harness = if reset_busy {
         busy_each(harness, descriptor)
@@ -98,9 +98,10 @@ fn check_busy_copies(reset_busy: bool, repeatable: bool) {
     let failed: Vec<String> = descriptors
         .into_iter()
         .flat_map(|descriptor| {
+            assert_plays(&harness(descriptor, reset_busy), descriptor);
             choice_failures(
                 descriptor,
-                changed,
+                |spec| walk_value(descriptor, spec),
                 || harness(descriptor, reset_busy),
                 |h| {
                     if repeatable {
@@ -125,7 +126,13 @@ fn check_playing_copies(at: usize) {
     let mut failed = Vec::new();
     for descriptor in walked_modules() {
         for turned in [false, true] {
-            let baseline = |spec: &loom_core::ParamSpec| if turned { changed(spec) } else { spec.default };
+            let baseline = |spec: &loom_core::ParamSpec| {
+                if turned {
+                    walk_value(descriptor, spec)
+                } else {
+                    spec.default
+                }
+            };
             let build = || {
                 descriptor.params.iter().fold(
                     fed(
@@ -139,6 +146,7 @@ fn check_playing_copies(at: usize) {
                     |h, spec| h.param(spec.name, baseline(spec)),
                 )
             };
+            assert_plays(&build(), descriptor);
             failed.extend(
                 choice_failures(descriptor, baseline, build, |h| {
                     if seeded(descriptor) {

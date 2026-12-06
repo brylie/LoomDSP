@@ -11,9 +11,9 @@
 //! from ADR-0042 item 2), so it is checked for an own phase that moves and a
 //! cable that replaces it, and no check here matches it to a Phase module.
 
-use crate::common::{audio_slots, test_audio};
+use crate::common::slot_data;
 use loom_core::testing::run_with_context;
-use loom_core::{ModuleConfig, ModuleDescriptor, PortDefault, ProcessContext, SlotData};
+use loom_core::{ModuleConfig, ModuleDescriptor, PortDefault, ProcessContext};
 
 const RATE: f32 = 48_000.0;
 const FRAMES: usize = 4_800;
@@ -72,17 +72,7 @@ fn render_with(descriptor: &ModuleDescriptor, cables: &[(usize, &[f32])]) -> Vec
     }
     let mut outputs: Vec<Vec<f32>> = descriptor.outputs.iter().map(|_| vec![0.0; FRAMES]).collect();
     let mut outputs: Vec<&mut [f32]> = outputs.iter_mut().map(Vec::as_mut_slice).collect();
-    let data: Vec<SlotData> = descriptor
-        .data
-        .iter()
-        .map(|slot| {
-            if audio_slots(descriptor).any(|name| name == slot.name) {
-                test_audio(1)
-            } else {
-                SlotData::Empty
-            }
-        })
-        .collect();
+    let data = slot_data(descriptor);
     let ctx = ProcessContext::new(RATE, FRAMES, &[]).with_data(&data);
     run_with_context(module.as_mut(), &ctx, &inputs, &connected, &mut outputs);
     outputs[0].to_vec()

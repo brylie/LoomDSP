@@ -175,6 +175,27 @@ fn a_trigger_releases_a_waiting_jump() {
     assert_eq!(jumps, [10]);
 }
 
+/// A jump on the same sample as a trigger is not sent, whether or not the
+/// fade clock is ready: the trigger's own fade covers the move, and `jump`
+/// is sent only when the clock is ready (`Events::jump`).
+#[test]
+fn a_trigger_takes_the_place_of_a_jump() {
+    for ready in [false, true] {
+        let mut hold = hold();
+        assert!(!hold.update([0.0, 10_000.0], true, ready), "ready = {ready}");
+        assert!(!hold.pending);
+        assert_eq!(hold.markers[1].current(), 10_000.0);
+    }
+}
+
+/// A share that is not a number counts as its parameter's default, so the
+/// smoothers never hold a NaN.
+#[test]
+fn a_share_that_is_not_a_number_is_the_default() {
+    assert_eq!(Reader::targets([f32::NAN, f32::NAN], 1_000), [0.0, 1_000.0]);
+    assert_eq!(Reader::targets([0.25, 2.0], 1_000), [250.0, 1_000.0]);
+}
+
 /// `start` on a 5 Hz LFO from `C/N + 0.01` to 0.9 of a 60 s recording, with
 /// `end` at 1: most samples move it past 10 ms, and the hold sends at most
 /// one jump in each 5 ms.
@@ -252,7 +273,9 @@ fn a_fresh_reader_starts_at_full_level() {
 }
 
 /// With a phase cable a trigger does nothing, and pulling the cable while
-/// the gate is high does not fire.
+/// the gate is high does not fire. The first half is a guard: `SampleRead`
+/// also drops a trigger while a cable drives it. The second half is the real
+/// test, of the module's edge detector, which follows the gate every sample.
 #[test]
 fn a_trigger_needs_the_own_phase() {
     let (_, data) = audio();

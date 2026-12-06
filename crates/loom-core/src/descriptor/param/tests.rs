@@ -570,3 +570,17 @@ fn a_drive_in_db_is_typed_in_db() {
         assert_eq!(spec.parse_value_text(&text).map(|v| spec.value_text(v)), Ok(text));
     }
 }
+
+/// A descriptor's own `percent()` reads and types a value as a percent of
+/// the parameter's full range, as the Buffer Reader's `start` and `end` do:
+/// 0.25 shows "25%", and "25" or "25%" types 0.25.
+#[test]
+fn a_descriptor_can_ask_for_a_percent() {
+    let start = param("start", 0.0, 1.0, 0.0, "").percent();
+    assert!(start.options.percent);
+    assert_eq!(start.value_text(0.25), "25%");
+    assert_eq!(start.value_text(1.0), "100%");
+    for text in ["25", "25%"] {
+        assert_eq!(start.parse_value_text(text).unwrap(), 0.25, "{text}");
+    }
+}

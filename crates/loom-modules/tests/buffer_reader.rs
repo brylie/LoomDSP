@@ -18,7 +18,15 @@ use crate::common::{SAMPLE_RATE, registry_with_reader};
 const TOLERANCE: f32 = 2.4e-7;
 /// The cut fixture's `start` and `end` in samples of the 1 s test audio: the
 /// tone's trough and peak, so a hard wrap steps by about 1.0 (rule 21).
+/// There is room for the whole fade on both sides, and it goes before
+/// `start`.
 const CUT: (f64, f64) = (12_082.0, 35_919.0);
+/// A cut with only 82 samples before `start`, the tone's first trough, so
+/// the fade goes after `end`.
+const CUT_AFTER: (f64, f64) = (82.0, 35_918.0);
+/// A cut with 82 samples of room on each side, less than the 480 of a
+/// 10 ms fade.
+const CUT_SHORT: (f64, f64) = (82.0, 47_918.0);
 /// 5 ms at 48 kHz.
 const N5: usize = 240;
 /// Past the engine's 10 ms fade-in (ADR-0019), so the output is the
@@ -40,8 +48,8 @@ fn reader(seconds: f64) -> Harness {
     Harness::new(&READER).seconds(seconds).data("audio", audio(SAMPLE_RATE))
 }
 
-/// Rule 20: Loop with no cable, a whole cycle of the default markers and its
-/// hard wrap, at block sizes 1, 77, and 512.
+/// Rule 20: Loop with no cable on a short loop, `start` 0.98 to the end: 960
+/// samples, with the 10 ms fade over its seam, at block sizes 1, 77, and 512.
 #[test]
 fn reference_loop() {
     reader(0.05)
@@ -49,11 +57,16 @@ fn reference_loop() {
         .check(reference!("buffer_reader_loop"));
 }
 
-/// Rule 20: a phase cable drives the read, here twice a second.
+/// Rule 20: a phase cable drives the read through a faded seam. The loop is
+/// `start` 0.2 to `end` 0.21, 480 samples, and the cable runs at 47 Hz: 0.47
+/// of a sample a sample, so the cubic reads between samples, and about two
+/// and a half wraps in the render.
 #[test]
 fn reference_phase_cable() {
     reader(0.05)
-        .input("phase", Signal::phase(2.0))
+        .param("start", 0.2)
+        .param("end", 0.21)
+        .input("phase", Signal::phase(47.0))
         .check(reference!("buffer_reader_phase_cable"));
 }
 
@@ -67,31 +80,26 @@ fn reference_pitch_cable() {
         .check(reference!("buffer_reader_pitch_cable"));
 }
 
-/// The cut fixture as shares of the 1 s test audio.
-fn cut_shares() -> (f32, f32) {
+/// A reader on `cut`, as shares of the 1 s test audio, with `crossfade` in
+/// ms, for `seconds`, checked at block sizes 1, 77, and 512.
+fn seam(cut: (f64, f64), crossfade: f32, seconds: f64) -> Vec<f32> {
     let frames = f64::from(SAMPLE_RATE);
-    ((CUT.0 / frames) as f32, (CUT.1 / frames) as f32)
+    reader(seconds)
+        .param("start", (cut.0 / frames) as f32)
+        .param("end", (cut.1 / frames) as f32)
+        .param("crossfade", crossfade)
+        .check_block_sizes()
+        .output("out")
+        .to_vec()
 }
 
-/// Rule 21 through the module: the cut fixture with a 10 ms fade before
-/// `start`, over its seam, at block sizes 1, 77, and 512; every step is
-/// within `√2·D + (π/F)·A + 1e-6`. The control, `crossfade` 0, breaks it.
-#[test]
-fn the_seam_holds_through_the_module() {
-    let (start, end) = cut_shares();
-    let seam = |crossfade: f32| {
-        reader(0.6)
-            .param("start", start)
-            .param("end", end)
-            .param("crossfade", crossfade)
-            .check_block_sizes()
-            .output("out")
-            .to_vec()
-    };
-    let x = samples(SAMPLE_RATE);
-    let fade = 480.0;
+/// Rule 21's bound for `cut` with a fade of `fade` samples: `√2·D + (π/F)·A
+/// + 1e-6`, with `D` the largest step and `A` the largest sample of the
+/// recording within one fade of `start` and of `end`.
+fn seam_bound(x: &[f32], cut: (f64, f64), fade: f64) -> f64 {
     let window = |edge: f64| {
-        let (low, high) = ((edge - fade) as usize, (edge + fade) as usize + 1);
+        let low = (edge - fade).max(0.0) as usize;
+        let high = ((edge + fade) as usize + 1).min(x.len());
         let part = &x[low..high];
         let d = part
             .windows(2)
@@ -100,19 +108,63 @@ fn the_seam_holds_through_the_module() {
         let a = part.iter().map(|v| f64::from(v.abs())).fold(0.0, f64::max);
         (d, a)
     };
-    let ((d0, a0), (d1, a1)) = (window(CUT.0), window(CUT.1));
-    let bound = 2f64.sqrt() * d0.max(d1) + PI / fade * a0.max(a1) + 1e-6;
-    let largest = |out: &[f32]| {
-        out.windows(2)
-            .map(|w| f64::from((w[1] - w[0]).abs()))
-            .fold(0.0, f64::max)
-    };
+    let ((d0, a0), (d1, a1)) = (window(cut.0), window(cut.1));
+    2f64.sqrt() * d0.max(d1) + PI / fade * a0.max(a1) + 1e-6
+}
+
+/// The largest step from one output sample to the next.
+fn largest_step(out: &[f32]) -> f64 {
+    out.windows(2)
+        .map(|w| f64::from((w[1] - w[0]).abs()))
+        .fold(0.0, f64::max)
+}
+
+/// Rule 21 through the module, at pitch 0, over each cut's seam, at block
+/// sizes 1, 77, and 512: the fade before `start`, the fade after `end`, and
+/// a short room of 82 samples. Every step is within rule 21's bound. The
+/// control, `crossfade` 0, breaks it.
+#[test]
+fn the_seam_holds_through_the_module() {
+    let x = samples(SAMPLE_RATE);
+    // The cut, its fade in samples, and a render long enough to pass the
+    // seam: the read starts at `start` and wraps after one loop.
+    let cases = [(CUT, 480.0, 0.6), (CUT_AFTER, 480.0, 0.9), (CUT_SHORT, 82.0, 1.1)];
+    for (cut, fade, seconds) in cases {
+        let bound = seam_bound(&x, cut, fade);
+        let step = largest_step(&seam(cut, 10.0, seconds));
+        assert!(step <= bound, "{cut:?}: step {step} against {bound}");
+    }
+    let bound = seam_bound(&x, CUT, 480.0);
     assert!(
-        largest(&seam(10.0)) <= bound,
-        "{} against {bound}",
-        largest(&seam(10.0))
+        largest_step(&seam(CUT, 0.0, 0.6)) > bound,
+        "the control must break the bound"
     );
-    assert!(largest(&seam(0.0)) > bound, "the control must break the bound");
+}
+
+/// Rule 21's last case through the module: the default markers wrap hard,
+/// and at a pitch other than 0, where the cubic reads between samples, the
+/// output is the recording read as a cycle, with the neighbours wrapped
+/// round the loop (rule 8), sample for sample, through two wraps, at block
+/// sizes 1, 77, and 512.
+#[test]
+fn the_default_markers_wrap_hard() {
+    let x = samples(SAMPLE_RATE);
+    let frames = x.len();
+    // Up 7 semitones: 1.498 samples a sample.
+    let speed = (7.0_f64 / 12.0).exp2();
+    let out = reader(1.5)
+        .param("tune", 7.0)
+        .check_block_sizes()
+        .output("out")
+        .to_vec();
+    let at = |i: i64| x[i.rem_euclid(frames as i64) as usize];
+    for (k, &y) in out.iter().enumerate() {
+        let place = (k as f64 * speed).rem_euclid(frames as f64);
+        let i = place.floor() as i64;
+        let t = (place - place.floor()) as f32;
+        let want = loom_dsp::interpolate::catmull_rom(at(i - 1), at(i), at(i + 1), at(i + 2), t);
+        assert!((y - want).abs() <= 1e-5, "sample {k}: {y} against {want}");
+    }
 }
 
 /// Criterion 1: with no cables, at pitch 0, the output is the recording,
@@ -283,5 +335,68 @@ fn new_audio_fades_in_and_a_clear_is_silent() {
             out.iter().all(|&y| y == 0.0),
             "block {block}: a Clear is silent at once"
         );
+    }
+}
+
+/// Rule 4 with an assignment on `start`, at depth 0, and a phase cable held
+/// at 0, so the read is at `start`. The engine does not glide an assigned
+/// `start` (it has no `smooth`), so a large move reaches the hold as one
+/// step and jumps: after the 5 ms fade the read is at the new place. A glide
+/// would still be sweeping through the recording towards it.
+#[test]
+fn an_assigned_marker_still_jumps() {
+    let (mut parts, reader) = engine();
+    let c = &mut parts.controller;
+    let lfo = c.add_module("loom.mod.lfo").unwrap();
+    c.add_assignment_named(lfo, "out", reader, "start", 0.0).unwrap();
+    let zero = c.add_module("loom.math.constant").unwrap();
+    c.connect_named(zero, "out", reader, "phase").unwrap();
+    c.commit().unwrap();
+    let x = samples(SAMPLE_RATE);
+    let out = render(&mut parts, 2 * SETTLED);
+    assert!(
+        (out[2 * SETTLED - 1] - x[0]).abs() <= TOLERANCE,
+        "{}",
+        out[2 * SETTLED - 1]
+    );
+    parts.controller.set_param_named(reader, "start", 0.5013).unwrap();
+    let out = render(&mut parts, 4 * N5);
+    let want = x[24_062];
+    for (k, &y) in out.iter().enumerate().skip(N5 + 128) {
+        assert!((y - want).abs() <= TOLERANCE, "sample {k}: {y} against {want}");
+    }
+}
+
+/// New audio snaps the markers to the first sample's targets, which an
+/// assignment has moved from the knob. The second of two loads 128 samples
+/// apart comes while the fade clock is busy: a snap to the knob would leave
+/// a jump waiting, which would fade in when the clock is ready. The read
+/// instead holds still at the moved `start` once the new audio has faded in.
+#[test]
+fn new_audio_snaps_to_the_modulated_markers() {
+    let (mut parts, reader) = engine();
+    let c = &mut parts.controller;
+    let one = c.add_module("loom.math.constant").unwrap();
+    c.set_param_named(one, "value", 1.0).unwrap();
+    c.add_assignment_named(one, "out", reader, "start", 0.5).unwrap();
+    let zero = c.add_module("loom.math.constant").unwrap();
+    c.connect_named(zero, "out", reader, "phase").unwrap();
+    c.commit().unwrap();
+    render(&mut parts, 2 * SETTLED);
+    let slot = READER.data_index("audio").unwrap();
+    let load = |parts: &mut EngineParts, samples: Vec<f32>| {
+        let data = SlotData::Buffer(Arc::new(Buffer::new(vec![samples], SAMPLE_RATE)));
+        parts.controller.set_data(reader, slot, data).unwrap();
+    };
+    load(&mut parts, samples(SAMPLE_RATE));
+    render(&mut parts, 128);
+    let reversed: Vec<f32> = samples(SAMPLE_RATE).into_iter().rev().collect();
+    load(&mut parts, reversed.clone());
+    let out = render(&mut parts, 4 * N5);
+    let held = out[N5 + 16];
+    assert!(held.abs() > 0.01, "the read is at the moved start: {held}");
+    assert_ne!(held, reversed[0], "the read is not at the knob's start");
+    for (k, &y) in out.iter().enumerate().skip(N5 + 16) {
+        assert_eq!(y, held, "sample {k}: a second fade");
     }
 }
