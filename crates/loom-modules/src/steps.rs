@@ -296,6 +296,7 @@ impl LaneEntry {
                 if frame.reset {
                     self.count = None;
                     self.step = None;
+                    self.held_select = None;
                 }
                 if !tick {
                     return None;

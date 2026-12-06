@@ -549,8 +549,8 @@ fn a_pitch_twice_in_a_chord_sounds_once() {
 }
 
 /// Criterion 482, without the Scale and Tuning module: a scale step resolves
-/// with the scale in force at its entry, and a chord written by name ignores
-/// the scale.
+/// with the scale in force at its entry, and a chord written by name with an
+/// interval shape ignores the scale.
 #[test]
 fn scale_steps_follow_the_scale_and_names_do_not() {
     let render = clocked(&[(0, degree(5, "scale7")), (1, named("G", "7"))], &[10, 500])
@@ -642,8 +642,8 @@ fn near(value: f32, pitches: &[f32]) -> bool {
 /// `scale7` over C major is G B D F, and over C minor G Bb D F. With one
 /// switch per bar, on the frame a step is entered, each bar takes the new
 /// scale. With a second switch in the middle of each bar, the chord does not
-/// change there, before its next entry. A chord written by name never
-/// changes. Block sizes 1, 77, and 512.
+/// change there, before its next entry. A chord written by name with an
+/// interval shape never changes. Block sizes 1, 77, and 512.
 #[test]
 fn a_scale_step_follows_the_scale_at_its_entry() {
     let major = [p(7, 0), p(11, 0), p(2, 1), p(5, 1)];

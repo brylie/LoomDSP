@@ -3,6 +3,7 @@
 What inversion and spread do to a chord, why a chord change keeps the notes it shares with the chord before, why a stolen note stays silent, and how a Rest differs from an empty step. For musicians who write a progression in the Chord module, and developers who work on it.
 
 - **Kind:** explainer.
+- **Decision:** [ADR-0067](../adr/0067-music-theory-lives-in-loom-theory.md) (music theory lives in `loom-theory`).
 - **Used by:** [P2 modules](../design/p2-modules.md#chord-mt-note-02) (Chord and the Chord sequencer), [polyphony](../design/polyphony.md#a-chord-sequencer-into-the-same-synth-m3).
 - **Related:** [Notes and chords in a patch](notes-and-chords.md), [Voices and polyphony](voices-and-polyphony.md), [Equal divisions and just intonation](equal-divisions-and-just-intonation.md).
 - **Code:** `crates/loom-theory/src/chord.rs` (from a symbol to pitches), `crates/loom-modules/src/note/chord.rs` (the module), `crates/loom-modules/src/steps.rs` (which step plays).

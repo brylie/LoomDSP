@@ -304,3 +304,26 @@ fn every_interval_shape_fits() {
         assert!(shape.windows(2).all(|pair| pair[0] < pair[1]), "{shape:?}");
     }
 }
+
+/// With a period wider than the pitch span (30,000 cents here), a note that
+/// no whole-period move can put inside −0.5 to 0.5 takes the place nearest
+/// it: 40,000 cents goes to 10,000, not −20,000; −20,000 goes to 10,000; and
+/// 20,000 goes to −10,000. Places 4,000 cents out on each side are a tie, so
+/// the note moves the fewer periods.
+#[test]
+fn a_wide_period_folds_to_the_nearest_place() {
+    let t = Tuning::equal(3, 30_000.0).unwrap();
+    let folded = |class, octave| {
+        let mut note = Note { class, octave };
+        fold(&mut note, &t);
+        note.cents(&t)
+    };
+    assert_eq!(folded(1, 1), 10_000.0);
+    assert_eq!(folded(1, -1), 10_000.0);
+    assert_eq!(folded(2, 0), -10_000.0);
+    assert_eq!(folded(1, 0), 10_000.0);
+    let tie = Tuning::equal(2, 20_000.0).unwrap();
+    let mut note = Note { class: 1, octave: 0 };
+    fold(&mut note, &tie);
+    assert_eq!(note.octave, 0, "a tie keeps the note where it is");
+}

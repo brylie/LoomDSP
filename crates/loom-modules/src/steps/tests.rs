@@ -282,6 +282,26 @@ fn select_holds_step_zero_after_a_reset() {
     assert_eq!(lane.run(inputs), [(0, 2), (1, 0), (4, 3)]);
 }
 
+/// A reset in Clock mode forgets the step Select held at its own reset, so
+/// going back to Select plays the step it points at.
+#[test]
+fn a_clock_reset_forgets_the_select_hold() {
+    let mut lane = Lane::new(Enter::OnCount, 4, 1);
+    let select = |reset| Input {
+        source: Source::Select,
+        select: 0.6,
+        reset,
+        ..rest()
+    };
+    let clock = |reset| Input {
+        source: Source::Clock,
+        reset,
+        ..rest()
+    };
+    let inputs = [select(0.0), select(1.0), clock(0.0), clock(1.0), select(0.0)];
+    assert_eq!(lane.run(inputs), [(0, 2), (1, 0), (4, 2)]);
+}
+
 /// A Chord lane of one step enters it again on every count; a sequencer lane
 /// enters only when the step number changes.
 #[test]

@@ -244,14 +244,29 @@ fn sort_up(notes: &mut [Note], tuning: &Tuning) {
 }
 
 /// Moves `note` by whole periods into −0.5 to 0.5 of pitch, compared in
-/// cents, with no loop.
+/// cents, with no loop. A period wider than that span (above 12,000 cents)
+/// cannot always land inside it: then the note takes the whole-period place
+/// nearest the span, moving the fewer periods on a tie.
 fn fold(note: &mut Note, tuning: &Tuning) {
     let period = tuning.period_cents();
     let cents = note.cents(tuning);
+    // How far a place is outside the span, 0 inside it.
+    let outside = |periods: f64| ((cents + periods * period).abs() - FOLD_CENTS).max(0.0);
     let periods = if cents > FOLD_CENTS {
-        -((cents - FOLD_CENTS) / period).ceil()
+        // The fewest moves down that reach the top of the span, or one fewer.
+        let past = -((cents - FOLD_CENTS) / period).ceil();
+        if outside(past + 1.0) <= outside(past) {
+            past + 1.0
+        } else {
+            past
+        }
     } else if cents < -FOLD_CENTS {
-        ((-FOLD_CENTS - cents) / period).ceil()
+        let past = ((-FOLD_CENTS - cents) / period).ceil();
+        if outside(past - 1.0) <= outside(past) {
+            past - 1.0
+        } else {
+            past
+        }
     } else {
         0.0
     };
