@@ -49,8 +49,36 @@ fn the_stretch_puts_f_c_near_4_5_khz() {
         let f_c = transition(rate);
         assert!((f_c / TRANSITION_HZ - 1.0).abs() < 0.1, "{rate} Hz: f_C {f_c}");
     }
-    assert_eq!(high_stages(48_000.0), 40);
-    assert_eq!(high_stages(96_000.0), 80);
+    for (rate, k) in [
+        (44_100.0, 1),
+        (48_000.0, 1),
+        (88_200.0, 2),
+        (96_000.0, 2),
+        (192_000.0, 4),
+    ] {
+        assert_eq!(high_stretch(rate), k, "{rate} Hz");
+    }
+}
+
+/// The high loop's group delay in seconds over 0 to 24 kHz is the same at
+/// 96 and 192 kHz as at 48 kHz, and at 88.2 kHz as at 44.1 kHz, so its
+/// chirps keep their shape at every rate (rule 17).
+#[test]
+fn the_high_loop_keeps_its_shape_at_every_rate() {
+    let seconds = |rate: f64, hz: f64| {
+        let cascade = Cascade::new(HIGH_COEFFICIENT, high_stretch(rate), HIGH_STAGES);
+        cascade.delay_at(core::f64::consts::TAU * hz / rate) / rate
+    };
+    for hz in (0..=24).map(|khz| f64::from(khz) * 1000.0) {
+        for (base, rate) in [(48_000.0, 96_000.0), (48_000.0, 192_000.0), (44_100.0, 88_200.0)] {
+            let (want, got) = (seconds(base, hz.min(base / 2.0)), seconds(rate, hz.min(base / 2.0)));
+            assert!(
+                (got / want - 1.0).abs() < 1e-6,
+                "{hz} Hz at {rate} Hz: {got} s against {want} s"
+            );
+        }
+    }
+    assert!((seconds(48_000.0, 0.0) * 1000.0 - 3.333).abs() < 0.001, "3.33 ms at DC");
 }
 
 /// A cascade's group delay, measured from its impulse response, follows
@@ -303,7 +331,7 @@ fn copy_and_reset() {
         .flat_map(|side| [LOW, HIGH].map(|which| (side, which)))
         .map(|(side, which)| (a.loop_at(side, which).longest() + 4) * 4)
         .sum();
-    let cascades = 2 * (stretch(rate) * LOW_STAGES + high_stages(rate)) * 4;
+    let cascades = 2 * (stretch(rate) * LOW_STAGES + high_stretch(rate) * HIGH_STAGES) * 4;
     assert_eq!(a.heap_bytes(), lines + cascades);
 }
 
@@ -327,8 +355,9 @@ fn a_cascade_that_overflows_clears() {
 }
 
 /// The four cascades run together give, bit for bit, what each gives on its
-/// own, where the high cascade is shorter than the low one (48 kHz), as long
-/// (96 kHz), and longer (192 kHz).
+/// own, at 48, 96, and 192 kHz, with inputs within ±1, tiny inputs near the
+/// flush level, and huge ones that overflow, so the flushes and the clearing
+/// after an overflow run in step too.
 #[test]
 fn cascades_together_play_as_each_alone() {
     for rate in [48_000.0, 96_000.0, 192_000.0] {
@@ -336,7 +365,16 @@ fn cascades_together_play_as_each_alone() {
         let mut alone = together.clone();
         let mut rng = Rng::new(9);
         for _ in 0..2000 {
-            let inputs: [[f32; 2]; 2] = core::array::from_fn(|_| core::array::from_fn(|_| 2.0 * rng.draw() - 1.0));
+            let inputs: [[f32; 2]; 2] = core::array::from_fn(|_| {
+                core::array::from_fn(|_| {
+                    let x = 2.0 * rng.draw() - 1.0;
+                    match (rng.draw() * 20.0) as u32 {
+                        0 => x * 3e38,
+                        1..=4 => x * 1e-19,
+                        _ => x,
+                    }
+                })
+            });
             let got = cascades_together(&mut together, inputs);
             for side in 0..2 {
                 for which in [LOW, HIGH] {
@@ -354,9 +392,11 @@ fn cascades_together_play_as_each_alone() {
 }
 
 /// A steady input too small to matter enters an empty loop's cascade as 0,
-/// so the chain from stage to stage never holds denormals.
+/// and one just above the flush level, 1e-19, entering empty stages, is
+/// flushed after 64 stages, where it is still a normal number, so the
+/// 80-stage chain never passes a subnormal and gives exactly 0.
 #[test]
-fn a_tiny_input_is_fed_as_zero() {
+fn a_tiny_input_never_shrinks_into_a_subnormal() {
     let damping = Coefficients::new(8000.0, core::f32::consts::SQRT_2, 48_000.0);
     let mut spring_loop = Loop::new(Cascade::new(LOW_COEFFICIENT, 5, LOW_STAGES), 100);
     for _ in 0..1000 {
@@ -364,4 +404,10 @@ fn a_tiny_input_is_fed_as_zero() {
         let passed = spring_loop.cascade.tick(0.0);
         assert_eq!(spring_loop.store(passed).to_bits(), 0);
     }
+    // 1e-19 times 0.6^64 is about 6e-34, normal, and below the flush level.
+    assert!(1e-19 * 0.6f32.powi(64) > f32::MIN_POSITIVE);
+    // Into empty stages each stage passes on 0.6 times what it takes; with no
+    // flush, 80 stages would give about 1.8e-37.
+    let mut cascade = Cascade::new(LOW_COEFFICIENT, 1, LOW_STAGES);
+    assert_eq!(cascade.tick(1e-19).to_bits(), 0);
 }

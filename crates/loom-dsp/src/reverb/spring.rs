@@ -19,6 +19,24 @@ use crate::random::Drift;
 /// never holds denormals (delay.md, rule 9).
 const FLUSH: f32 = 1e-20;
 
+/// How many stages a cascade's chain runs before the value it passes on is
+/// flushed. A value just above [`FLUSH`] shrinks by at most 0.6 a stage, and
+/// 0.6^64 times 1e-20 is still far above the smallest normal `f32`, so no
+/// value shrinks into a subnormal as it passes along a chain.
+const FLUSH_EVERY: usize = 64;
+
+/// `x`, or 0 if it is too small to matter.
+#[inline(always)]
+fn flushed(x: f32) -> f32 {
+    if x.abs() < FLUSH { 0.0 } else { x }
+}
+
+/// How many stages run from stage `at` until the next flush, at most `left`.
+#[inline(always)]
+fn piece(at: usize, left: usize) -> usize {
+    (FLUSH_EVERY - at % FLUSH_EVERY).min(left)
+}
+
 /// The transition frequency f_C, where the low loop's chirps have their
 /// longest delay, in Hz (rule 17).
 pub const TRANSITION_HZ: f64 = 4500.0;
@@ -34,9 +52,8 @@ pub const LOW_STAGES: usize = 80;
 /// the lowest frequencies (Parker, section 3.3).
 pub const HIGH_COEFFICIENT: f32 = -0.6;
 
-/// The high loop's number of all-passes at 48 kHz. It grows with the rate,
-/// so its chirp keeps its length in seconds (rule 17).
-pub const HIGH_STAGES_AT_48K: f64 = 40.0;
+/// The high loop's number of all-passes, at every rate (rule 17).
+pub const HIGH_STAGES: usize = 40;
 
 /// The gain at which each loop is fed: 1/16, so its writes stay below the
 /// soft limit's knee (rule 17).
@@ -73,12 +90,14 @@ pub fn transition(sample_rate: f64) -> f64 {
     sample_rate / (2.0 * stretch(sample_rate) as f64)
 }
 
-/// The high loop's number of all-passes at `sample_rate`:
-/// `round(40 × f_s / 48 kHz)`, at least 1 (rule 17).
+/// The high loop's stretch at `sample_rate`: `round(f_s / 48 kHz)`, at
+/// least 1. Its delay curve over 0 to 24 kHz is then the same at 48, 96, and
+/// 192 kHz, and at 88.2 kHz the same as at 44.1 kHz; its repeats lie above
+/// 24 kHz (rule 17).
 #[inline]
 #[must_use]
-pub fn high_stages(sample_rate: f64) -> usize {
-    ((HIGH_STAGES_AT_48K * sample_rate / 48_000.0).round() as usize).max(1)
+pub fn high_stretch(sample_rate: f64) -> usize {
+    ((sample_rate / 48_000.0).round() as usize).max(1)
 }
 
 /// A cascade of first-order all-passes, each stretched by k:
@@ -162,7 +181,10 @@ impl Cascade {
     }
 
     /// One sample through every stage. Each runs `v = x - a v[n-k]` and gives
-    /// `a v + v[n-k]`. A value too small to matter is written as 0. If the
+    /// `a v + v[n-k]`. A value too small to matter is written as 0, and the
+    /// value passed on is flushed every [`FLUSH_EVERY`] stages, so the
+    /// cascade never stores a subnormal, and no value shrinks into one as it
+    /// passes along. If the
     /// output is not finite, every stage is cleared and 0 comes out. Only a
     /// value near the range of an `f32` can overflow, and a stored value that
     /// did makes the output not finite when its place is read again, k
@@ -170,7 +192,13 @@ impl Cascade {
     #[inline]
     pub fn tick(&mut self, input: f32) -> f32 {
         let (a, rest) = (self.coefficient, self.rest());
-        let x = self.row().iter_mut().fold(input, |x, cell| stage(a, rest, cell, x));
+        let mut x = input;
+        for (n, chunk) in self.row().chunks_mut(FLUSH_EVERY).enumerate() {
+            if n > 0 {
+                x = flushed(x);
+            }
+            x = chunk.iter_mut().fold(x, |x, cell| stage(a, rest, cell, x));
+        }
         self.finish(x)
     }
 
@@ -209,8 +237,8 @@ impl Cascade {
 /// `a v + v[n-k]`, written as `a x + (1 - a²) v[n-k]` with `rest = 1 - a²`.
 /// That is the same sum, but the chain from stage to stage then waits on
 /// one multiply and one add, since the second product needs no `x`. The
-/// stored value is flushed and the one passed on is not, so the flush stays
-/// out of that chain too.
+/// stored value is flushed here; the one passed on is flushed only every
+/// [`FLUSH_EVERY`] stages, so the flush stays out of that chain too.
 #[inline(always)]
 fn stage(a: f32, rest: f32, cell: &mut f32, x: f32) -> f32 {
     let old = *cell;
@@ -219,14 +247,57 @@ fn stage(a: f32, rest: f32, cell: &mut f32, x: f32) -> f32 {
     a * x + rest * old
 }
 
-/// Two cascades' rows of one length, with coefficient `a`, side by side, so
-/// their two chains of stages run together.
+/// Two cascades' rows of one length, from stage `at` on, with coefficient
+/// `a`, side by side, so their two chains of stages run together. The values
+/// passed on are flushed where [`Cascade::tick`] flushes them.
 #[inline(always)]
-fn pair(a: f32, rest: f32, rows: [&mut [f32]; 2], x: [f32; 2]) -> [f32; 2] {
-    let [left, right] = rows;
-    left.iter_mut().zip(right).fold(x, |[l, r], (cell_l, cell_r)| {
-        [stage(a, rest, cell_l, l), stage(a, rest, cell_r, r)]
-    })
+fn pair(a: f32, rest: f32, rows: [&mut [f32]; 2], mut at: usize, mut x: [f32; 2]) -> [f32; 2] {
+    let [mut left, mut right] = rows;
+    debug_assert_eq!(left.len(), right.len());
+    while !left.is_empty() {
+        if at > 0 && at.is_multiple_of(FLUSH_EVERY) {
+            x = x.map(flushed);
+        }
+        let n = piece(at, left.len());
+        let (l, l_rest) = core::mem::take(&mut left).split_at_mut(n);
+        let (r, r_rest) = core::mem::take(&mut right).split_at_mut(n);
+        x = l.iter_mut().zip(r).fold(x, |[x_l, x_r], (cell_l, cell_r)| {
+            [stage(a, rest, cell_l, x_l), stage(a, rest, cell_r, x_r)]
+        });
+        (left, right, at) = (l_rest, r_rest, at + n);
+    }
+    x
+}
+
+/// Four rows of one length from stage 0, the two sides' low cascades with
+/// coefficients `low` and their high cascades with `high`, each as
+/// `(a, 1 - a²)`, side by side, so four chains run together. The values
+/// passed on are flushed where [`Cascade::tick`] flushes them.
+#[inline(always)]
+fn quad(low: (f32, f32), high: (f32, f32), rows: [&mut [f32]; 4], mut x: [f32; 4]) -> [f32; 4] {
+    let [mut ll, mut lr, mut hl, mut hr] = rows;
+    let mut at: usize = 0;
+    while !ll.is_empty() {
+        if at > 0 && at.is_multiple_of(FLUSH_EVERY) {
+            x = x.map(flushed);
+        }
+        let n = piece(at, ll.len());
+        let (a, ll_rest) = core::mem::take(&mut ll).split_at_mut(n);
+        let (b, lr_rest) = core::mem::take(&mut lr).split_at_mut(n);
+        let (c, hl_rest) = core::mem::take(&mut hl).split_at_mut(n);
+        let (d, hr_rest) = core::mem::take(&mut hr).split_at_mut(n);
+        let cells = a.iter_mut().zip(b).zip(c.iter_mut().zip(d));
+        for ((cell_ll, cell_lr), (cell_hl, cell_hr)) in cells {
+            x = [
+                stage(low.0, low.1, cell_ll, x[0]),
+                stage(low.0, low.1, cell_lr, x[1]),
+                stage(high.0, high.1, cell_hl, x[2]),
+                stage(high.0, high.1, cell_hr, x[3]),
+            ];
+        }
+        (ll, lr, hl, hr, at) = (ll_rest, lr_rest, hl_rest, hr_rest, at + n);
+    }
+    x
 }
 
 /// Both sides' low and high cascades for one frame, so four independent
@@ -235,8 +306,8 @@ fn pair(a: f32, rest: f32, rows: [&mut [f32]; 2], x: [f32; 2]) -> [f32; 2] {
 #[inline]
 fn cascades_together(loops: &mut [[Loop; 2]; 2], inputs: [[f32; 2]; 2]) -> [[f32; 2]; 2] {
     let [[low_l, high_l], [low_r, high_r]] = loops;
-    let (a_low, a_high) = (low_l.cascade.coefficient, high_l.cascade.coefficient);
-    let (rest_low, rest_high) = (low_l.cascade.rest(), high_l.cascade.rest());
+    let low = (low_l.cascade.coefficient, low_l.cascade.rest());
+    let high = (high_l.cascade.coefficient, high_l.cascade.rest());
     let rows = [
         low_l.cascade.row(),
         low_r.cascade.row(),
@@ -250,22 +321,18 @@ fn cascades_together(loops: &mut [[Loop; 2]; 2], inputs: [[f32; 2]; 2]) -> [[f32
         (head_hl, tail_hl),
         (head_hr, tail_hr),
     ] = rows.map(|row| row.split_at_mut(common));
-    let mut low = [inputs[0][LOW], inputs[1][LOW]];
-    let mut high = [inputs[0][HIGH], inputs[1][HIGH]];
-    let heads = head_ll.iter_mut().zip(head_lr).zip(head_hl.iter_mut().zip(head_hr));
-    for ((ll, lr), (hl, hr)) in heads {
-        low = [stage(a_low, rest_low, ll, low[0]), stage(a_low, rest_low, lr, low[1])];
-        high = [
-            stage(a_high, rest_high, hl, high[0]),
-            stage(a_high, rest_high, hr, high[1]),
-        ];
-    }
+    let [x_ll, x_lr, x_hl, x_hr] = quad(
+        low,
+        high,
+        [head_ll, head_lr, head_hl, head_hr],
+        [inputs[0][LOW], inputs[1][LOW], inputs[0][HIGH], inputs[1][HIGH]],
+    );
     // One pair has stages left, the other none.
-    low = pair(a_low, rest_low, [tail_ll, tail_lr], low);
-    high = pair(a_high, rest_high, [tail_hl, tail_hr], high);
+    let [y_ll, y_lr] = pair(low.0, low.1, [tail_ll, tail_lr], common, [x_ll, x_lr]);
+    let [y_hl, y_hr] = pair(high.0, high.1, [tail_hl, tail_hr], common, [x_hl, x_hr]);
     [
-        [low_l.cascade.finish(low[0]), high_l.cascade.finish(high[0])],
-        [low_r.cascade.finish(low[1]), high_r.cascade.finish(high[1])],
+        [low_l.cascade.finish(y_ll), high_l.cascade.finish(y_hl)],
+        [low_r.cascade.finish(y_lr), high_r.cascade.finish(y_hr)],
     ]
 }
 
@@ -355,8 +422,8 @@ impl Loop {
 
     /// The first part of [`Loop::tick`]: `input` minus the feedback, what
     /// the cascade takes. A value too small to matter is given as 0, since
-    /// the cascade does not flush what it passes from stage to stage, and a
-    /// tiny value would shrink there into denormals.
+    /// the cascade flushes what it passes on only every [`FLUSH_EVERY`]
+    /// stages, and a tiny value would shrink into subnormals before that.
     #[inline]
     fn feed(&mut self, input: f32, round_trip: f64, gain: f32, damping: Coefficients) -> f32 {
         let read = self.line.read(round_trip);
@@ -429,7 +496,7 @@ impl Spring {
                     longest[side][LOW],
                 ),
                 Loop::new(
-                    Cascade::new(HIGH_COEFFICIENT, 1, high_stages(sample_rate)),
+                    Cascade::new(HIGH_COEFFICIENT, high_stretch(sample_rate), HIGH_STAGES),
                     longest[side][HIGH],
                 ),
             ]
