@@ -133,24 +133,24 @@ fn unpatched_phase_trigger_follows_the_running_bar() {
 /// says (module audit A-09). Tempo stays in quarter notes, so at 120 BPM a
 /// bar of 6/8 is three quarter notes, 72 000 frames, and its six beats are
 /// 12 000 frames apart. In 2/2 a bar has two beats, 48 000 frames apart.
+/// The same at block sizes 1, 77, and 512.
 #[test]
 fn the_beat_follows_the_bottom_number() {
-    for (numerator, denominator, bar, beats) in [(6.0, 3.0, 72_000, 6), (2.0, 1.0, BAR, 2)] {
-        let (mut parts, _) = engine(512, |c, t| {
-            c.set_param_named(t, "numerator", numerator).unwrap();
-            c.set_param_named(t, "denominator", denominator).unwrap();
-            listen(c, (t, "beat"), (t, "beat-phase"));
-        });
-        let (beat, phase) = render(&mut parts, bar + 1, 512, &[]);
-        // Beat 1 at frame 0 is under the fade-in.
-        let expected: Vec<usize> = (1..=beats).map(|n| n * bar / beats).collect();
-        assert_eq!(highs(&beat), expected, "{numerator}/{denominator}");
-        let half = bar / beats / 2;
-        assert!(
-            (phase[half] - 0.5).abs() < 1e-3,
-            "{numerator}/{denominator}: {}",
-            phase[half]
-        );
+    for block in [1, 77, 512] {
+        for (numerator, denominator, bar, beats) in [(6.0, 3.0, 72_000, 6), (2.0, 1.0, BAR, 2)] {
+            let (mut parts, _) = engine(block, |c, t| {
+                c.set_param_named(t, "numerator", numerator).unwrap();
+                c.set_param_named(t, "denominator", denominator).unwrap();
+                listen(c, (t, "beat"), (t, "beat-phase"));
+            });
+            let (beat, phase) = render(&mut parts, bar + 1, block, &[]);
+            let at = format!("{numerator}/{denominator}, block {block}");
+            // Beat 1 at frame 0 is under the fade-in.
+            let expected: Vec<usize> = (1..=beats).map(|n| n * bar / beats).collect();
+            assert_eq!(highs(&beat), expected, "{at}");
+            let half = bar / beats / 2;
+            assert!((phase[half] - 0.5).abs() < 1e-3, "{at}: {}", phase[half]);
+        }
     }
 }
 
