@@ -143,6 +143,8 @@ pub struct CanvasModel<'a> {
     pub(crate) traces: Option<&'a ScopeTraces>,
     /// What the step grids show (`data_view.rs`).
     pub(crate) data: Option<&'a crate::DataViews>,
+    /// Each step grid's current cell, the app's (`current_cells.rs`).
+    current: Option<&'a crate::CurrentCells>,
     /// The newest pictures of the moving faces, as the app hands them
     /// over: a store apart from `traces`, whose changes move no key, so a
     /// picture the frame budget holds back costs no rebuild (`budget.rs`).
@@ -541,6 +543,7 @@ impl<'a> CanvasModel<'a> {
             values: None,
             traces: None,
             data: None,
+            current: None,
             newest: None,
             activity: Vec::new(),
             style: &loom_style::DARK,
@@ -591,6 +594,9 @@ impl<'a> CanvasModel<'a> {
             values,
             traces,
             data,
+            // The current cell draws nothing: the focus ring shows the
+            // keys' cell.
+            current: _,
             // A new picture there is drawn only from the frame budget's
             // tick, which asks for its own frame.
             newest: _,
@@ -860,6 +866,20 @@ impl<'a> CanvasModel<'a> {
     pub fn data(mut self, data: &'a crate::DataViews) -> Self {
         self.data = Some(data);
         self
+    }
+
+    /// Sets each step grid's current cell, as the app keeps it: Enter goes
+    /// back inside a grid there, and the canvas reports a move to another
+    /// cell (panel-widgets.md, Step grid, The current cell).
+    pub fn current_cells(mut self, cells: &'a crate::CurrentCells) -> Self {
+        self.current = Some(cells);
+        self
+    }
+
+    /// The current cell of the grid `widget` on `module`, as the app keeps
+    /// it.
+    pub(crate) fn current_cell(&self, module: u32, widget: usize) -> Option<(usize, usize)> {
+        self.current.and_then(|cells| cells.get(module, widget))
     }
 
     /// Sets live port activity without changing the scene's GPU geometry.
@@ -1643,10 +1663,11 @@ pub struct CanvasInput {
     /// What the status line says over the step grid cell under the
     /// pointer, or on the focused cell, as last reported (`grid_input.rs`).
     grid_hint: Option<&'static str>,
-    /// The step grid cell the keyboard was on last: the module, the grid,
-    /// the lane, and the step. Enter goes back inside there
-    /// (`grid_keys.rs`).
-    grid_last: Option<(u32, usize, usize, usize)>,
+    /// The step grid cell this event made current: the module, the grid,
+    /// the lane, and the step. Cleared as each event starts, and reported
+    /// at its end when it is not the app's current cell already. The app
+    /// keeps the current cells (`CanvasModel::current_cells`).
+    grid_moved: Option<(u32, usize, usize, usize)>,
 }
 
 /// The moment an event arrives in: where the pointer is, where the canvas
@@ -1770,7 +1791,7 @@ impl CanvasInput {
         let before = self.focus.control();
         let handle_before = self.focus.face_handle().map(|face| face.handle);
         let cell_before = self.focus.grid_cell();
-        let current_before = self.grid_last;
+        self.grid_moved = None;
         let typed = model.report_typed.then(|| self.focus.typed().cloned()).flatten();
         model.grid_tick(self, moment.now, &mut out);
         model.on_event(self, event, moment.pointer, moment.bounds, moment.now, &mut out);
@@ -1792,10 +1813,10 @@ impl CanvasInput {
         if let (Some((module, widget)), Some(cell)) = (after, cell_after)
             && (after != before || cell_after.map(|c| (c.lane, c.step)) != cell_before.map(|c| (c.lane, c.step)))
         {
-            self.grid_last = Some((module, widget, cell.lane, cell.step));
+            self.grid_moved = Some((module, widget, cell.lane, cell.step));
         }
-        if self.grid_last != current_before
-            && let Some((module, widget, lane, step)) = self.grid_last
+        if let Some((module, widget, lane, step)) = self.grid_moved.take()
+            && model.current_cell(module, widget) != Some((lane, step))
         {
             out.emit(CanvasEvent::GridCurrent {
                 module,

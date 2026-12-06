@@ -814,11 +814,22 @@ fn the_grab_ring_shows_at_the_reduced_step() {
 #[test]
 fn enter_comes_back_only_to_this_grid_s_cell() {
     let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
-    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut current = crate::CurrentCells::default();
+    current.set(TILE, GRID_WIDGET + 1, BOTH, 2);
     let mut state = focused();
-    state.grid_last = Some((TILE, GRID_WIDGET + 1, BOTH, 2));
-    press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    press(
+        &CanvasModel::new(&scene, &selected).data(&views).current_cells(&current),
+        &mut state,
+        Key::Enter,
+        Modifiers::NONE,
+    );
     assert_eq!(on(&state), Some((GATE, 0, false)));
+    // The app's current cell on this grid is where Enter goes.
+    current.set(TILE, GRID_WIDGET, BOTH, 2);
+    let canvas = CanvasModel::new(&scene, &selected).data(&views).current_cells(&current);
+    let mut state = focused();
+    press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    assert_eq!(on(&state), Some((BOTH, 2, false)));
 }
 
 /// Alt goes on to the tile: inside, Alt with an arrow moves no cell.

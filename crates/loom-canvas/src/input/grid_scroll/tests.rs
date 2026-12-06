@@ -80,6 +80,9 @@ struct Rig {
     /// model after it keeps asking for, as the app does, so it is not a
     /// new request.
     request: Option<(usize, usize)>,
+    /// Each grid's current cell, kept from the canvas's reports, as the
+    /// app keeps it.
+    current: crate::CurrentCells,
 }
 
 impl Rig {
@@ -112,6 +115,7 @@ impl Rig {
             state: CanvasInput::default(),
             reduced: false,
             request: None,
+            current: crate::CurrentCells::default(),
         };
         // The first frame frames the patch; the camera then goes back to
         // zoom 1, so a screen point is the world point.
@@ -128,6 +132,7 @@ impl Rig {
     fn send(&mut self, event: Option<Event>, at: Option<Point>, now: Instant) -> Vec<CanvasEvent> {
         let mut model = CanvasModel::new(&self.scene, &self.selected)
             .data(&self.views)
+            .current_cells(&self.current)
             .reduced_motion(self.reduced);
         if let Some(cell) = self.request {
             model = model
@@ -146,8 +151,17 @@ impl Rig {
         };
         drop(model);
         for event in &out.events {
-            if let CanvasEvent::GridScrolled { module, widget, first } = *event {
-                self.views.set_first(module, widget, first);
+            match *event {
+                CanvasEvent::GridScrolled { module, widget, first } => {
+                    self.views.set_first(module, widget, first);
+                }
+                CanvasEvent::GridCurrent {
+                    module,
+                    widget,
+                    lane,
+                    step,
+                } => self.current.set(module, widget, lane, step),
+                _ => {}
             }
         }
         out.events
@@ -578,8 +592,8 @@ fn a_pointer_scroll_keeps_the_cell_in_view() {
     assert_eq!(rig.first(), 2);
     assert_eq!(rig.on(), Some((GATE, 2, false)));
     assert_eq!(
-        rig.state.grid_last,
-        Some((TILE, GRID_WIDGET, GATE, 2)),
+        rig.current.get(TILE, GRID_WIDGET),
+        Some((GATE, 2)),
         "the grid's current cell moves with the keys"
     );
     rig.wheel(notch(false), over, now);
@@ -704,7 +718,7 @@ fn a_lane_scrolled_out_of_view_hands_its_cell_to_another() {
     rig.wheel(ScrollDelta::Lines { x: 0.0, y: -4.0 }, rig.cell(GATE, 3), now);
     assert_eq!(rig.first(), 6, "the level lane has no cell in view");
     assert_eq!(rig.on(), Some((GATE, 6, false)));
-    assert_eq!(rig.state.grid_last, Some((TILE, GRID_WIDGET, GATE, 6)));
+    assert_eq!(rig.current.get(TILE, GRID_WIDGET), Some((GATE, 6)));
     // A grab lets go.
     let mut rig = Rig::with_lanes(12, 6);
     to_level_end(&mut rig);

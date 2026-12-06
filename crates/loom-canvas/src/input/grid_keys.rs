@@ -155,7 +155,7 @@ impl CanvasModel<'_> {
                 // Edits on two cells are two undo steps.
                 self.end_edit_group(out, true);
                 state.focus.set_grid_cell(Some(next));
-                state.grid_last = Some((module, widget, next.lane, next.step));
+                state.grid_moved = Some((module, widget, next.lane, next.step));
             }
         };
         let edit = |out: &mut Reaction, edit: GridEdit| {
@@ -304,13 +304,15 @@ impl CanvasModel<'_> {
         }
     }
 
-    /// Goes inside the focused grid, on the cell the keyboard was on last,
-    /// or else the first, and shows the focus.
+    /// Goes inside the focused grid, on its current cell, as the app keeps
+    /// it, or else the first, and shows the focus.
     fn enter_grid(&self, state: &mut CanvasInput, module: u32, widget: usize) {
         let (lane, step) = state
-            .grid_last
+            .grid_moved
             .filter(|(m, w, ..)| (*m, *w) == (module, widget))
-            .map_or((0, 0), |(_, _, lane, step)| (lane, step));
+            .map(|(_, _, lane, step)| (lane, step))
+            .or_else(|| self.current_cell(module, widget))
+            .unwrap_or((0, 0));
         let lanes = self
             .grid_parts(module, widget)
             .map_or(0, |(view, _, _)| view.lanes.len());
@@ -322,7 +324,7 @@ impl CanvasModel<'_> {
         };
         state.focus.set(module, widget, true);
         state.focus.set_grid_cell(Some(cell));
-        state.grid_last = Some((module, widget, cell.lane, cell.step));
+        state.grid_moved = Some((module, widget, cell.lane, cell.step));
     }
 
     /// Changes a grabbed cell's value by `by`, from 0 to 1, as an arrow

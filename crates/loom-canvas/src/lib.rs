@@ -32,6 +32,7 @@
 mod budget;
 mod camera;
 mod controls;
+mod current_cells;
 mod data_view;
 mod draft;
 mod face;
@@ -57,6 +58,7 @@ pub use controls::{
     arrow_share, arrow_step, option_bounds, part_bounds, range_bar_point, range_handle_target, range_piece_step,
     segment_target,
 };
+pub use current_cells::CurrentCells;
 pub use data_view::{
     BAR_ARROW, BAR_UNITS, BarPart, BarParts, CELL_UNITS, DataViews, GridCell, GridData, GridLaneView, GridPlace,
     GridView, LABEL_UNITS, LaneForm, LengthMark, length_words,

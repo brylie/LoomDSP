@@ -21,10 +21,12 @@ pub(crate) struct GridCurrent {
     pub(crate) generation: u64,
 }
 
-/// The current cell of every step grid that has one, by tile and widget.
+/// The current cell of every step grid that has one, by tile and widget:
+/// the one source the canvas reads too ([`GridCells::current`]).
 #[derive(Debug, Default)]
 pub(crate) struct GridCells {
-    cells: HashMap<(u32, usize), GridCurrent>,
+    cells: loom_canvas::CurrentCells,
+    generations: HashMap<(u32, usize), u64>,
     generation: u64,
 }
 
@@ -38,15 +40,22 @@ impl GridCells {
         )
     )]
     pub(crate) fn get(&self, tile: u32, widget: usize) -> Option<GridCurrent> {
-        self.cells.get(&(tile, widget)).copied()
+        let (lane, step) = self.cells.get(tile, widget)?;
+        let generation = *self.generations.get(&(tile, widget))?;
+        Some(GridCurrent { lane, step, generation })
+    }
+
+    /// Every grid's current cell, as the canvas reads it: Enter goes back
+    /// inside a grid there.
+    pub(crate) fn current(&self) -> &loom_canvas::CurrentCells {
+        &self.cells
     }
 
     /// Notes that the current cell of the grid `widget` on `tile` moved to
     /// `(lane, step)`, and moves the generation.
     pub(crate) fn moved(&mut self, tile: u32, widget: usize, lane: usize, step: usize) {
         self.generation += 1;
-        let generation = self.generation;
-        self.cells
-            .insert((tile, widget), GridCurrent { lane, step, generation });
+        self.cells.set(tile, widget, lane, step);
+        self.generations.insert((tile, widget), self.generation);
     }
 }

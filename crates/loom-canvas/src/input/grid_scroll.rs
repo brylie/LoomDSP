@@ -184,7 +184,7 @@ impl CanvasModel<'_> {
                 }));
                 // The grid's current cell moves with it, so Enter comes
                 // back to it.
-                state.grid_last = Some((module, widget, lane, nearest));
+                state.grid_moved = Some((module, widget, lane, nearest));
             }
             // No cell is in view: the keys leave the cells for the grid.
             None => state.focus.set_grid_cell(None),
