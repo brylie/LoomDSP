@@ -59,19 +59,17 @@ Drive is a finished drive in one module: a low cut, a filter before the curve, t
 
 Gentle to harsh. Each mode is a curve, a tilt off its centre, how hard it can be driven, and fixed filters. These voicings are starting values from the curves' theory, to be tuned by listening, so they may change before the first release.
 
-| Mode | Most drive | What it sounds like |
-|---|---|---|
-| Warm | +12 dB | A gentle, rounded thickening. A small tilt adds even harmonics. |
-| Tape | +24 dB | Treble is raised before the curve and lowered by the same amount after it, so loud highs soften first and quiet sounds pass flat. |
-| Tube | +30 dB | A smooth curve tilted to one side, for even harmonics, with a soft top. |
-| Overdrive | +30 dB | A soft clip with a lift in the middle before it and a low-pass after it: warm edge, no fizz. |
-| Distortion | +40 dB | A hard clip with a stronger lift in the middle, darker after. Buzzy and thick. |
-| Fuzz | +48 dB | A hard clip tilted to one side, driven hardest, with the darkest top. |
+- **Warm,** up to +12 dB. A gentle, rounded thickening. A small tilt adds even harmonics.
+- **Tape,** up to +24 dB. Treble is raised before the curve and lowered by the same amount after it, so loud highs soften first and quiet sounds pass flat.
+- **Tube,** up to +30 dB. A smooth curve tilted to one side, for even harmonics, with a soft top.
+- **Overdrive,** up to +30 dB. A soft clip with a lift in the middle before it and a low-pass after it: warm edge, no fizz.
+- **Distortion,** up to +40 dB. A hard clip with a stronger lift in the middle, darker after. Buzzy and thick.
+- **Fuzz,** up to +48 dB. A hard clip tilted to one side, driven hardest, with the darkest top.
 
 ## Controls
 
 - **Mode.** The voicing. A change of mode fades over 10 ms, so it does not click.
-- **Drive.** How hard the signal is pushed into the curve, from 0 dB up to the mode's most drive. Its value reads in dB for the mode chosen: 0.4, the default, is +12 dB in Overdrive and +5 dB in Warm. The table above, under Parameters, gives the range in Overdrive, the default mode; the Modes table lists each mode's most. While Mode is modulated, the dB text follows the Mode set on the panel.
+- **Drive.** How hard the signal is pushed into the curve, from 0 dB up to the mode's most drive. Its value reads in dB for the mode chosen: 0.4, the default, is +12 dB in Overdrive and +5 dB in Warm. The table above, under Parameters, gives the range in Overdrive, the default mode; the Modes list gives each mode's most. While Mode is modulated, the dB text follows the Mode set on the panel.
 - **Low cut.** Removes bass before the curve, so it does not muddy the harmonics. 30 Hz keeps a bass guitar's lowest note; raise it to tighten a lead or a guitar.
 - **Tone.** Below the middle it darkens, above it thins. At the middle it changes nothing.
 - **Match.** Keeps a -6 dBFS tone at about the same level as you turn Drive or change Mode, so you hear the sound change and not the loudness. A dark mode is a little quieter, because the filters after the curve are not counted.
