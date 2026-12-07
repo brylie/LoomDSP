@@ -40,6 +40,42 @@ impl App {
     }
 }
 
+impl App {
+    /// Moves the tiles `ids`, whole, to the nearest free place in `view`,
+    /// keeping their places relative to each other: a group added from the
+    /// toolbar (sub-patches.md, Saved groups). Call it after the commit that
+    /// built their bounds.
+    pub(crate) fn move_to_free_place(&mut self, ids: &[u32], view: Rect) {
+        let scene = &self.session.scene;
+        let Some(bounds) = ids
+            .iter()
+            .filter_map(|id| scene.module(*id).map(|tile| tile.bounds()))
+            .reduce(|a, b| a.union(b))
+        else {
+            return;
+        };
+        let occupied = scene
+            .modules()
+            .iter()
+            .filter(|other| !ids.contains(&other.id))
+            .map(|other| other.bounds())
+            .collect();
+        let start = bounds.position();
+        let point = nearest_free(view, bounds.size(), occupied);
+        if point == start {
+            return;
+        }
+        let by = point - start;
+        for id in ids {
+            if let Some((x, y)) = self.session.positions.get_mut(id) {
+                *x += by.x;
+                *y += by.y;
+            }
+        }
+        self.session.scene.move_modules(ids, by);
+    }
+}
+
 /// Finds the nearest free grid corner, preferring positions that show the
 /// whole tile. Between two obstacle edges the same columns are free, so
 /// only rows at an edge or nearest the centre need to be searched.

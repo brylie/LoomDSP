@@ -780,7 +780,10 @@ impl App {
     /// Where a sub-patch goes in the library, from its link or its dialog:
     /// writes it there, or asks first about a file the dialog did not ask
     /// about.
-    pub(crate) fn library_target_chosen(&mut self, file: Patch, name: String, saving: files::Saving) -> bool {
+    pub(crate) fn library_target_chosen(&mut self, mut file: Patch, mut name: String, saving: files::Saving) -> bool {
+        if let files::Saving::Chosen(path) | files::Saving::Confirm(path) = &saving {
+            crate::library_group::name_by_file(&mut file, &mut name, path);
+        }
         match saving {
             files::Saving::Cancelled => false,
             // The dialog did not ask about a file that is still to come.
@@ -802,7 +805,16 @@ impl App {
 
     /// Saves a sub-patch to `target`, unless the file would contain itself.
     fn library_target(&mut self, file: Patch, name: String, target: Target) -> bool {
-        self.library_file_is_sound(&file, &target.path, &name) && self.save_library_file(file, target, name)
+        self.library_written(file, name, target).is_fine()
+    }
+
+    /// [`App::library_target`], saying whether the file was written now or
+    /// waits, for a command that answers when it ends.
+    pub(crate) fn library_written(&mut self, file: Patch, name: String, target: Target) -> crate::saving::Written {
+        if !self.library_file_is_sound(&file, &target.path, &name) {
+            return crate::saving::Written::Not;
+        }
+        self.save_library_written(file, target, name)
     }
 
     /// Refuses, with the reason in the status bar, a library file that

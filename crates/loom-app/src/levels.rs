@@ -1,6 +1,7 @@
 //! Moving between levels: the top patch and the inside of a sub-patch
 //! (`docs/design/sub-patches.md`, Make, open, and dissolve; Editor model).
 
+use crate::library_group::SAVE_SELECTION;
 use crate::opening::ReadFile;
 use crate::whole_audio::Request;
 use crate::{App, Message, browser};
@@ -851,16 +852,34 @@ impl App {
         self.session.audio.store.looks.add(&added.looks);
         let library = linked.then(|| item.library.clone());
         if level == self.session.level {
-            self.insert_patch(added.patch, library, &item.name, added.notes, placement);
+            self.insert_read(added.patch, library, &item.name, added.notes, placement);
             return;
         }
         // The player went to another level meanwhile, and stays there.
         let shown = std::mem::replace(&mut self.session.level, level);
         let selection = self.session.selection.clone();
-        self.insert_patch(added.patch, library, &item.name, added.notes, placement);
+        self.insert_read(added.patch, library, &item.name, added.notes, placement);
         self.session.level = shown;
         self.session.selection = selection;
         self.refresh();
+    }
+
+    /// Inserts a library file as it was read: a saved group goes in loose,
+    /// and is never linked; any other file as a sub-patch tile
+    /// (sub-patches.md, Library and Saved groups).
+    fn insert_read(
+        &mut self,
+        file: loom_patch::Patch,
+        library: Option<String>,
+        shown: &str,
+        notes: Vec<LoadWarning>,
+        placement: BrowserPlacement,
+    ) {
+        if file.group {
+            self.insert_group(file, shown, &notes, placement);
+        } else {
+            self.insert_patch(file, library, shown, notes, placement);
+        }
     }
 
     /// Inserts a built-in abstraction as a copy with the chosen placement (sub-patches.md,
@@ -991,6 +1010,11 @@ impl App {
                 let mut items = vec![own("Open", Message::OpenTile(module))];
                 items.push(own("Dissolve sub-patch", Message::DissolveSubPatch(module)));
                 items.push(own("Save to library", Message::SaveToLibrary(module)));
+                // One sub-patch tile has Save to library; with others it
+                // goes as a group (sub-patches.md, Saved groups).
+                if session.selection.iter().any(|&id| id != module) {
+                    items.push(own(SAVE_SELECTION, Message::SaveSelectionToLibrary(module)));
+                }
                 if session.hierarchy.library_of(ModuleId(module)).is_some() {
                     items.push(own("Unlink", Message::Unlink(module)));
                 }
@@ -1003,6 +1027,7 @@ impl App {
                 let mut items = vec![
                     own("Help", Message::ShowModuleHelp(module)),
                     own("Make sub-patch", Message::MakeSubPatch(module)),
+                    own(SAVE_SELECTION, Message::SaveSelectionToLibrary(module)),
                 ];
                 items.extend(
                     self.swap_choices(module)
@@ -1037,6 +1062,7 @@ impl App {
                 let mut items = vec![
                     own("Help", Message::ShowModuleHelp(module)),
                     own("Make sub-patch", Message::MakeSubPatch(module)),
+                    own(SAVE_SELECTION, Message::SaveSelectionToLibrary(module)),
                 ];
                 items.extend(self.make_slot_items(module));
                 items

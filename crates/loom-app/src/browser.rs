@@ -41,6 +41,8 @@ const LIST_HEIGHT: f32 = ROWS as f32 * ROW_HEIGHT;
 
 /// The mark a library item's row shows in place of a module's family.
 pub(crate) const LIBRARY_MARK: &str = "Sub-patch";
+/// The mark a saved group's row shows (sub-patches.md, Saved groups).
+pub(crate) const GROUP_MARK: &str = "Group";
 /// The mark a built-in abstraction's row shows in place of a module's
 /// family.
 pub(crate) const BUILTIN_MARK: &str = "Built in";
@@ -107,6 +109,16 @@ pub struct LibraryItem {
     /// The roles the file declares, as role kinds, so a slot's Swap list
     /// can offer it (sub-patches.md, Slots).
     pub roles: Vec<String>,
+    /// True for a saved group, which goes in as loose modules, always as a
+    /// copy (sub-patches.md, Saved groups).
+    pub group: bool,
+}
+
+impl LibraryItem {
+    /// The mark its row shows: `Group` for a saved group, else `Sub-patch`.
+    pub(crate) fn mark(&self) -> &'static str {
+        if self.group { GROUP_MARK } else { LIBRARY_MARK }
+    }
 }
 
 /// What the app should do after a browser message.
@@ -666,12 +678,16 @@ fn slot_roles(
     library: &[LibraryItem],
 ) -> Vec<&'static RoleDescriptor> {
     let filled_by_library = |role: &RoleDescriptor| {
-        library.iter().flat_map(|item| &item.roles).any(|kind| {
-            let Some((id, version)) = kind.split_once('@') else {
-                return false;
-            };
-            id == role.id && version.parse::<u32>().is_ok_and(|v| v <= role.version)
-        })
+        library
+            .iter()
+            .filter(|item| !item.group)
+            .flat_map(|item| &item.roles)
+            .any(|kind| {
+                let Some((id, version)) = kind.split_once('@') else {
+                    return false;
+                };
+                id == role.id && version.parse::<u32>().is_ok_and(|v| v <= role.version)
+            })
     };
     let mut found: Vec<&'static RoleDescriptor> = roles
         .iter()
@@ -740,6 +756,18 @@ fn rows(results: &[Entry], builtins: &[crate::builtin::Builtin], library: &[Libr
                     library: false,
                     description: r.description.to_string(),
                 },
+                // A group has no Insert linked, so no menu, and not the
+                // sub-patch's icon, whose word a screen reader reads
+                // (sub-patches.md, Saved groups).
+                Entry::Library(i) if library[i].group => BrowserRow {
+                    id,
+                    key,
+                    name: library[i].name.clone(),
+                    mark: GROUP_MARK,
+                    icon: None,
+                    library: false,
+                    description: format!("Modules to paste, from {}", library[i].library),
+                },
                 Entry::Library(i) => BrowserRow {
                     id,
                     key,
@@ -776,6 +804,11 @@ fn about(entry: Entry, builtins: &[crate::builtin::Builtin], library: &[LibraryI
                 }
             ),
             detail: r.kind(),
+        },
+        Entry::Library(i) if library[i].group => About {
+            text: "A group from your library: adds its modules, with the cables and settings they were saved with."
+                .to_string(),
+            detail: library[i].library.clone(),
         },
         Entry::Library(i) => About {
             text: "A sub-patch from your library, inserted as a copy. Right-click it to insert it linked.".to_string(),
@@ -821,7 +854,7 @@ pub fn search(modules: &[&'static ModuleDescriptor], query: &str) -> Vec<&'stati
 
 /// The library items that match a query, as indices into `items`, best
 /// first: every word of the query is in the name, the library path, or
-/// the mark `Sub-patch`, ignoring case, ranked as modules are. Ties keep
+/// the mark (`Sub-patch` or `Group`), ignoring case, ranked as modules are. Ties keep
 /// the folder's order, by path.
 pub fn search_library(items: &[LibraryItem], query: &str) -> Vec<usize> {
     let query = query.trim().to_lowercase();
@@ -830,7 +863,7 @@ pub fn search_library(items: &[LibraryItem], query: &str) -> Vec<usize> {
         .iter()
         .enumerate()
         .filter(|(_, item)| {
-            let text = format!("{} {} {LIBRARY_MARK}", item.name, item.library).to_lowercase();
+            let text = format!("{} {} {}", item.name, item.library, item.mark()).to_lowercase();
             words.iter().all(|w| text.contains(w))
         })
         .map(|(i, _)| i)
@@ -866,16 +899,17 @@ pub fn library_items(folder: &Path) -> Vec<LibraryItem> {
         .into_iter()
         .filter_map(|path| {
             let row = crate::patches::Row::read(&path);
-            let roles = std::fs::read_to_string(&path)
+            let (roles, group) = std::fs::read_to_string(&path)
                 .ok()
                 .and_then(|text| loom_patch::Patch::from_ron(&text).ok())
-                .map(|patch| patch.roles)
+                .map(|patch| (patch.roles, patch.group))
                 .unwrap_or_default();
             Some(LibraryItem {
                 library: library.path_of(&path)?,
                 name: row.name(),
                 path,
                 roles,
+                group,
             })
         })
         .collect();

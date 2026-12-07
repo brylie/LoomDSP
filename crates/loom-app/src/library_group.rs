@@ -1,0 +1,123 @@
+//! Saved groups (`docs/design/sub-patches.md`, Saved groups). Save selection
+//! to library writes what Copy would put on the clipboard as a library file
+//! marked `group`, and the module browser pastes such a file back loose, as
+//! Paste does. The rules for what goes with the modules are the clipboard's
+//! alone (`clipboard.rs`).
+
+use crate::dialogs::Waiting;
+use crate::saving::{Target, Written};
+use crate::{App, browser, clipboard, files};
+use loom_canvas::BrowserPlacement;
+use loom_patch::data::name;
+use loom_patch::{LoadWarning, Patch};
+use std::path::{Path, PathBuf};
+
+/// The tile menu item's words.
+pub(crate) const SAVE_SELECTION: &str = "Save selection to library";
+
+/// The name the file dialog starts from for a group of several tiles.
+const GROUP_NAME: &str = "Group";
+
+impl App {
+    /// Save selection to library: asks where, starting in the library
+    /// folder, and writes the selection there as Copy would put it on the
+    /// clipboard. Not an edit: the open patch does not change.
+    pub(crate) fn save_selection_to_library(&mut self) {
+        let Some((file, name)) = self.selection_file() else {
+            return;
+        };
+        if !self.control.is_empty() {
+            self.alerts.warn(format!(
+                "{SAVE_SELECTION} opens a file dialog, which a script cannot answer. Use save_selection."
+            ));
+            return;
+        }
+        let folder = self.library_folder();
+        let taken = |path: &Path| self.saves.writes(path);
+        let start = folder.as_deref().map(|root| files::free_path(root, &name, taken));
+        // The answer comes on a later turn (`dialogs.rs`).
+        let waiting = Waiting::SaveToLibrary {
+            file: Box::new(file),
+            name,
+        };
+        self.ask_file(waiting, files::save_request(start.as_deref()));
+    }
+
+    /// The control channel's `save_selection`: writes the selection as a
+    /// saved group at `path`, with no dialog, named by the file.
+    pub(crate) fn save_selection_to(&mut self, path: PathBuf) -> Written {
+        let Some((mut file, mut name)) = self.selection_file() else {
+            return Written::Not;
+        };
+        name_by_file(&mut file, &mut name, &path);
+        self.library_written(file, name, Target::known(path))
+    }
+
+    /// The selection as a saved group's file, with the name a dialog starts
+    /// from: the tile's for one, "Group" for several. `None`, with the reason
+    /// in the status bar, when nothing selected can be saved, as for Copy.
+    fn selection_file(&mut self) -> Option<(Patch, String)> {
+        self.finish_edits();
+        let group = self.selected_group("save", false)?;
+        let name = if group.ids().count() == 1 {
+            group.describe()
+        } else {
+            GROUP_NAME.to_string()
+        };
+        let mut file = group.to_patch();
+        file.group = true;
+        file.metadata.name.clone_from(&name);
+        Some((file, name))
+    }
+
+    /// Inserts the saved group `file`, the library item `shown`, at the level
+    /// the canvas shows: its modules go in loose, as a paste of them, with
+    /// the browser's placement (sub-patches.md, Saved groups). `notes` are
+    /// what reading the file said. A group is always a copy.
+    pub(crate) fn insert_group(
+        &mut self,
+        file: Patch,
+        shown: &str,
+        notes: &[LoadWarning],
+        placement: BrowserPlacement,
+    ) {
+        if let Some(why) = self.insert_refusal(&file, None) {
+            self.alerts.warn(format!("Cannot insert {}: {why}", name::shown(shown)));
+            return;
+        }
+        let name = if file.metadata.name.is_empty() {
+            shown.to_string()
+        } else {
+            file.metadata.name.clone()
+        };
+        let registry = self.session.controller.registry();
+        let group = match clipboard::Group::from_library(file, &name, notes, registry) {
+            Ok(group) => group,
+            Err(why) => {
+                self.alerts.warn(format!("Cannot insert {}: {why}", name::shown(&name)));
+                return;
+            }
+        };
+        let (origin, free_in) = match placement {
+            BrowserPlacement::Pointer(point) => (browser::snap(point), None),
+            BrowserPlacement::Toolbar(view) => (browser::snap(view.center()), Some(view)),
+        };
+        self.add_group_in(&group, (origin.x, origin.y), "insert", "Inserted", free_in);
+    }
+}
+
+/// Names a saved group by the file it goes to: the file's stem, so
+/// "Bass voice.ron" holds the group "Bass voice". A sub-patch keeps its own
+/// name.
+pub(crate) fn name_by_file(file: &mut Patch, name: &mut String, path: &Path) {
+    if !file.group {
+        return;
+    }
+    if let Some(stem) = path.file_stem().and_then(|stem| stem.to_str()) {
+        stem.clone_into(name);
+        file.metadata.name = stem.to_string();
+    }
+}
+
+#[cfg(test)]
+mod tests;

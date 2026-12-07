@@ -168,6 +168,9 @@ struct LibrarySave {
     round: Option<Round>,
     /// When it was asked for, among all saves.
     order: u64,
+    /// Control channel commands that wait for it to end
+    /// (`save_selection`, control-channel.md).
+    calls: Vec<Call>,
 }
 
 /// A Quit that waits for the library.
@@ -254,8 +257,20 @@ impl Saves {
             if let Some(round) = save.round {
                 self.stop(round);
             }
+            for call in save.calls {
+                call.answer(Err("the save was stopped".to_string()));
+            }
         }
         self.quit = None;
+    }
+
+    /// Keeps `call` until the save to the library at `path` has ended.
+    pub(crate) fn hold_library(&mut self, call: Call, path: &Path) {
+        match self.library.iter_mut().rev().find(|save| save.target.path == path) {
+            Some(save) if save.calls.len() < MOST_WAIT => save.calls.push(call),
+            Some(_) => call.answer(Err(format!("{MOST_WAIT} commands wait for this save already"))),
+            None => call.answer(Err("the save was stopped".to_string())),
+        }
     }
 
     /// Keeps `call` until the save of the patch has ended.
@@ -679,6 +694,12 @@ impl App {
     /// already. False when it could not be. The same sub-patch to the same file again
     /// is one save.
     pub(crate) fn save_library_file(&mut self, file: Patch, target: Target, name: String) -> bool {
+        self.save_library_written(file, target, name).is_fine()
+    }
+
+    /// [`App::save_library_file`], saying whether the file was written now
+    /// or waits, for a command that answers when it ends.
+    pub(crate) fn save_library_written(&mut self, file: Patch, target: Target, name: String) -> Written {
         let order = self.saves.next_order();
         let mut to_it = self.saves.library.iter_mut().rev();
         if let Some(last) = to_it.find(|save| save.target.path == target.path)
@@ -688,16 +709,18 @@ impl App {
             // It is asked for now.
             last.order = order;
             self.say_library();
-            return true;
+            return Written::Waits;
         }
         if self.saves.library.len() >= MOST_WAIT {
             let why = format!("{MOST_WAIT} saves to the library wait already. Save again later.");
-            return self.library_failed(&name, &target.path, &why);
+            self.library_failed(&name, &target.path, &why);
+            return Written::Not;
         }
         if let Some(folder) = target.path.parent()
             && let Err(error) = std::fs::create_dir_all(folder)
         {
-            return self.library_failed(&name, &target.path, &format!("{error}."));
+            self.library_failed(&name, &target.path, &format!("{error}."));
+            return Written::Not;
         }
         self.saves.library_store.learn(&self.session.audio.store);
         let save = LibrarySave {
@@ -707,14 +730,15 @@ impl App {
             after: self.saves.patch.as_ref().map(|save| save.slot),
             round: None,
             order,
+            calls: Vec::new(),
         };
         let waits = save.after.is_some() || !self.saves.library.is_empty();
         if waits {
             self.saves.library.push_back(save);
             self.say_library();
-            return true;
+            return Written::Waits;
         }
-        self.go_on_library(save, None, Ready::default()).is_fine()
+        self.go_on_library(save, None, Ready::default())
     }
 
     /// Says which save to the library is under way.
@@ -762,6 +786,7 @@ impl App {
                         _ => "it was stopped.".to_string(),
                     };
                     self.library_failed(&save.name, &save.target.path, &why);
+                    self.answer_saved(save.calls, false);
                 }
             }
             if self.saves.quit.is_some() {
@@ -799,16 +824,26 @@ impl App {
                 Plan::Ready(ready) => {
                     store.keep(files_to_keep(&mut self.session.edits.history, &self.copied, &store));
                     let write = |patch: &Patch| crate::patch_file::save(patch, &path);
+                    // A saved group says how many tiles it holds, and a
+                    // screen reader hears it, since the player waited on
+                    // the dialog for it (sub-patches.md, Saved groups).
+                    let group = save.file.group;
+                    let tiles = if group {
+                        format!(": {}", crate::clipboard::tiles(group_tiles(&save.file)))
+                    } else {
+                        String::new()
+                    };
                     match store.save_ready(save.file, &path, ready, write) {
                         Ok(saved) => {
                             self.saves.library_store = store;
                             self.checks.saved();
                             self.wrote(&path, save.order);
                             self.alerts.clear(alerts::Cause::File);
-                            let short = format!("Saved {}", name::quoted(&save.name));
+                            let short = format!("Saved {}{tiles}", name::quoted(&save.name));
                             let name = name::shown(&save.name);
-                            let long = format!("saved {name} to {}", visible(&path.display().to_string()));
-                            self.say_saved(&short, &long, &saved, before.is_some());
+                            let long = format!("saved {name} to {}{tiles}", visible(&path.display().to_string()));
+                            self.say_saved(&short, &long, &saved, before.is_some() || group);
+                            self.answer_saved(save.calls, true);
                             // A new or changed item shows in the slots' Swap lists.
                             self.refresh_library_items();
                             return Written::Done;
@@ -820,6 +855,7 @@ impl App {
         };
         self.saves.library_store = store;
         self.library_failed(&save.name, &path, &why);
+        self.answer_saved(save.calls, false);
         Written::Not
     }
 
@@ -955,6 +991,13 @@ fn not_saved(error: &PatchFileError) -> String {
         _ => "",
     };
     format!("{error}. Your changes are not saved.{what_helps}")
+}
+
+/// How many tiles a saved group's file holds: its modules, less the parts
+/// that fill its slots, which are not tiles of their own.
+fn group_tiles(file: &Patch) -> usize {
+    let parts = file.modules.iter().filter_map(|m| m.slot.as_ref()?.part).count();
+    file.modules.len() - parts
 }
 
 #[cfg(test)]

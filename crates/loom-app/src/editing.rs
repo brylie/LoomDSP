@@ -1096,6 +1096,20 @@ impl App {
     /// modules the text held are left out, and the status bar says so
     /// (sub-patches.md, rule 8).
     pub(crate) fn add_group(&mut self, group: &clipboard::Group, origin: (f32, f32), verb: &str, done: &str) {
+        self.add_group_in(group, origin, verb, done, None);
+    }
+
+    /// [`App::add_group`], and with `free_in`, the group then moves, whole,
+    /// to the nearest free place in that view, as an item added from the
+    /// toolbar does (`browser/placement.rs`), in the same undo step.
+    pub(crate) fn add_group_in(
+        &mut self,
+        group: &clipboard::Group,
+        origin: (f32, f32),
+        verb: &str,
+        done: &str,
+        free_in: Option<loom_ui_core::Rect>,
+    ) {
         if let Err(why) = group.check(&self.session.controller) {
             self.alerts.warn(format!("Cannot {verb}: {why}"));
             return;
@@ -1131,8 +1145,11 @@ impl App {
                 Ok(added) => {
                     app.session.hierarchy = candidate;
                     app.assignments_renumbered(&added.renamed);
-                    app.session.selection = added.ids.into_iter().collect();
+                    app.session.selection = added.ids.iter().copied().collect();
                     let committed = app.commit();
+                    if let Some(view) = free_in {
+                        app.move_to_free_place(&added.ids, view);
+                    }
                     let mut status = group.done(done);
                     let panels = (!added.notes.is_empty()).then(|| crate::file_commands::join_notes(&added.notes));
                     for note in group.notes().into_iter().chain(panels) {

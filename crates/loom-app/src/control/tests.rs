@@ -1177,6 +1177,7 @@ fn the_open_command_answers_after_the_check() {
         library: "Outer.ron".to_string(),
         name: "Outer".to_string(),
         roles: Vec::new(),
+        group: false,
     };
     let place = loom_canvas::BrowserPlacement::Pointer(loom_ui_core::Point::new(0.0, 0.0));
     app.insert_library_item(&item, false, place);

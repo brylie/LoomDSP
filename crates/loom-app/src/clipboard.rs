@@ -185,6 +185,11 @@ pub struct Group {
     /// What the text held that did not fit its data slot, as the player reads
     /// it.
     issues: Option<LoadWarning>,
+    /// The saved group's name, when the group came from a library file: the
+    /// step and the status bar name it (sub-patches.md, Saved groups).
+    name: Option<String>,
+    /// What reading that file said, for the status bar.
+    read: Vec<String>,
 }
 
 /// What a command did, for the status bar.
@@ -194,6 +199,10 @@ pub struct Done {
     pub text: String,
     /// Whether something was left out, so it is a warning.
     pub warning: bool,
+    /// Whether a screen reader speaks it: the insert of a saved group, a
+    /// result the player waited on the browser for (sub-patches.md, Saved
+    /// groups). A warning is always spoken.
+    pub spoken: bool,
 }
 
 impl Done {
@@ -201,6 +210,8 @@ impl Done {
     pub fn say(self, alerts: &mut crate::alerts::Alerts) {
         if self.warning {
             alerts.warn(self.text);
+        } else if self.spoken {
+            alerts.announce(self.text);
         } else {
             alerts.say(self.text);
         }
@@ -391,6 +402,8 @@ impl Group {
             without_audio: false,
             past: None,
             issues: None,
+            name: None,
+            read: Vec::new(),
         };
         group.without_audio = group.keep_audio(ResolvedModule::keep_loaded_audio, loom_patch::keep_loaded_audio);
         group
@@ -505,6 +518,28 @@ impl Group {
         let mut group = Self::from_patch(&patch, registry, &ports).map_err(|why| format!("Cannot paste: {why}"))?;
         group.without_audio = without_audio;
         group.issues = LoadWarning::data(issues, false);
+        Ok(group)
+    }
+
+    /// Reads a saved group from its library file, named `name`
+    /// (sub-patches.md, Saved groups). Unlike [`Group::from_text`], its audio
+    /// stays: the library read checked and loaded it. MIDI mappings and
+    /// patch-wide modules are left out as a paste leaves them. Fails, with
+    /// the reason, when the file refers to something that does not exist.
+    pub fn from_library(
+        mut patch: Patch,
+        name: &str,
+        notes: &[LoadWarning],
+        registry: &Registry,
+    ) -> Result<Self, String> {
+        if patch.modules.is_empty() {
+            return Err("it holds no modules".to_string());
+        }
+        let issues = patch.fit_data(registry);
+        let mut group = Self::from_patch(&patch, registry, &BTreeMap::new())?;
+        group.issues = LoadWarning::data(issues, false);
+        group.name = Some(name.to_string());
+        group.read = notes.iter().map(ToString::to_string).collect();
         Ok(group)
     }
 
@@ -630,6 +665,8 @@ impl Group {
             without_audio: false,
             past: None,
             issues: None,
+            name: None,
+            read: Vec::new(),
         };
         let touches_dropped = |a: u32, b: u32| dropped_ids.contains(&a) || dropped_ids.contains(&b);
         let output = |(id, name): &(u32, String)| -> Result<Source, String> {
@@ -682,8 +719,9 @@ impl Group {
 
     /// The group as a patch: with a version and an empty name, holding the
     /// tiles, their definitions, the inside cables, and the inside assignments.
-    /// Outside cables and assignments are left out.
-    fn to_patch(&self) -> Patch {
+    /// Outside cables and assignments are left out. A saved group is this
+    /// patch in a file (sub-patches.md, Saved groups).
+    pub(crate) fn to_patch(&self) -> Patch {
         let mut patch = Patch::new("");
         patch.subpatches = self.definitions.clone();
         for member in &self.members {
@@ -856,8 +894,11 @@ impl Group {
     }
 
     /// "Filter" for one module, "Voice" for one sub-patch, "3 modules" for
-    /// more, for step names and the status bar.
+    /// more, for step names and the status bar. A saved group is its name.
     pub fn describe(&self) -> String {
+        if let Some(name) = &self.name {
+            return name.clone();
+        }
         match self.members.as_slice() {
             [Member::Module(one)] => one.descriptor.name.to_string(),
             [Member::Instance(one)] => self.definition_name(&one.key),
@@ -869,7 +910,14 @@ impl Group {
     /// What a command did with the group, for the status bar: `Copied
     /// Filter`, or, as a warning, `Copied Wavetable without its audio`.
     pub fn done(&self, done: &str) -> Done {
-        let what = self.describe();
+        let what = match &self.name {
+            Some(name) => format!(
+                "{}: {}",
+                loom_patch::data::name::quoted(name),
+                tiles(self.members.len())
+            ),
+            None => self.describe(),
+        };
         let mut text = match (self.without_audio, self.members.len()) {
             (false, _) => format!("{done} {what}"),
             (true, 1) => format!("{done} {what} without its audio"),
@@ -882,6 +930,7 @@ impl Group {
         Done {
             text,
             warning: self.without_audio,
+            spoken: self.name.is_some(),
         }
     }
 
@@ -891,6 +940,7 @@ impl Group {
         self.left_out_note()
             .into_iter()
             .chain(self.issues.iter().map(ToString::to_string))
+            .chain(self.read.iter().cloned())
             .collect()
     }
 
@@ -1258,6 +1308,16 @@ impl Group {
             }
         }
         hierarchy.sync(controller).map_err(|e| e.to_string())
+    }
+}
+
+/// "1 module", "3 modules": how many tiles a saved group holds, as the
+/// status bar says it.
+pub(crate) fn tiles(count: usize) -> String {
+    if count == 1 {
+        "1 module".to_string()
+    } else {
+        format!("{count} modules")
     }
 }
 

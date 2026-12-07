@@ -126,7 +126,8 @@ impl App {
             });
         }
         for item in &self.library {
-            if item.roles.iter().any(|r| loom_patch::role_id(r) == state.role.id) {
+            // A saved group is never a part (sub-patches.md, Saved groups).
+            if !item.group && item.roles.iter().any(|r| loom_patch::role_id(r) == state.role.id) {
                 choices.push(SwapChoice {
                     label: item.name.clone(),
                     to: SwapTarget::Library(item.library.clone()),

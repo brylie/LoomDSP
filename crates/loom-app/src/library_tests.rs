@@ -69,7 +69,7 @@ const HOST: &str = r#"Patch(
 
 /// The app with `text` open and no audio, reading linked sub-patches from
 /// `library`.
-fn app_with(text: &str, library: &Path) -> App {
+pub(crate) fn app_with(text: &str, library: &Path) -> App {
     let patch = Patch::from_ron(text).unwrap();
     let loaded = Loaded::read(
         EngineConfig::default(),

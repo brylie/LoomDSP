@@ -35,6 +35,7 @@ fn blocked_by_question(command: &Command) -> bool {
         Command::Snapshot
         | Command::Panic
         | Command::Save { .. }
+        | Command::SaveSelection { .. }
         | Command::Note { .. }
         | Command::Cc { .. }
         | Command::Key { .. }
@@ -232,6 +233,7 @@ impl App {
             Then::AfterMessages(_) => unreachable!("read above"),
             Then::AfterCheck => self.checks.hold(call),
             Then::AfterSave => self.saves.hold(call),
+            Then::AfterLibrarySave(path) => self.saves.hold_library(call, &path),
         }
     }
 
@@ -441,6 +443,16 @@ impl App {
                 match written {
                     Written::Done => Ok(Map::new()),
                     Written::Waits => return (Then::AfterSave, sent),
+                    Written::Not => Err(self.alerts.status().to_string()),
+                }
+            }
+            Command::SaveSelection { path } => {
+                if self.is_dragging() {
+                    return (Then::Now(Err("cannot save during a drag".to_string())), sent);
+                }
+                match self.save_selection_to(path.clone()) {
+                    Written::Done => Ok(Map::new()),
+                    Written::Waits => return (Then::AfterLibrarySave(path), sent),
                     Written::Not => Err(self.alerts.status().to_string()),
                 }
             }

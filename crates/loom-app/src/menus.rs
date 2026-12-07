@@ -100,6 +100,7 @@ fn tile_item_id(menu: &UiId, message: &Message) -> UiId {
         Message::OpenTile(_) => id.with("open"),
         Message::DissolveSubPatch(_) => id.with("dissolve"),
         Message::SaveToLibrary(_) => id.with("save-to-library"),
+        Message::SaveSelectionToLibrary(_) => id.with("save-selection-to-library"),
         Message::Unlink(_) => id.with("unlink"),
         Message::ShowModuleHelp(_) => id.with("help"),
         Message::MakeSubPatch(_) => id.with("make-sub-patch"),
