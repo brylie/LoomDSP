@@ -12,7 +12,7 @@ use loom_canvas::{
     Camera, CanvasDrawing, CanvasInput, CanvasModel, DEFAULT_ZOOM, FrameCache, Opening, PortRef, READABLE_ZOOM, Still,
     TARGET,
 };
-use loom_core::{EngineConfig, ModuleDescriptor, ParamSpec, WidgetKind};
+use loom_core::{DbSpan, EngineConfig, ModuleDescriptor, ParamSpec, WidgetKind};
 use loom_modules::lfo::LFO;
 use loom_patch::{NoLibrary, Patch, PatchModulation, PatchModule};
 use loom_style::measure::Vision;
@@ -732,13 +732,18 @@ fn modulated(module: &'static ModuleDescriptor) -> Option<Patch> {
     Some(patch)
 }
 
-/// The parameters that decide which controls, choices, or graph show.
+/// The parameters that decide which controls, choices, or graph show, or
+/// which span a value reads in.
 fn modes(module: &ModuleDescriptor) -> Vec<usize> {
     let of_params = module.params.iter().flat_map(|spec| {
         [
             spec.options.shown_when.map(|when| when.param),
             spec.options.count_choices.map(|count| count.param),
             spec.options.shapes_graph.then_some(spec.name),
+            match spec.options.db_span {
+                Some(DbSpan::PerChoice { param, .. }) => Some(param),
+                _ => None,
+            },
         ]
     });
     let of_widgets = module.panel.widgets.iter().flat_map(|widget| {

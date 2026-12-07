@@ -543,6 +543,17 @@ fn each_mode_choice_has_a_cell() {
     }
 }
 
+/// A choice that another value's dB span follows is a mode, so each of
+/// Drive's modes has a cell, showing its curve and its Drive text
+/// (visual-system.md, The module sheet, rule 9).
+#[test]
+fn a_choice_a_span_follows_is_a_mode() {
+    let drive = sheet("loom.distort.drive", SHORT);
+    let mode = drive.module.param_index("mode").expect("Drive has a mode");
+    assert_eq!(modes(drive.module), [mode]);
+    assert!(drive.cells.iter().any(|cell| cell.label == "Mode: Fuzz"));
+}
+
 /// The minimum, maximum, and widest cells keep every mode at its default.
 #[test]
 fn the_extremes_keep_the_modes() {
