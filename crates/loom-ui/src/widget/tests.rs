@@ -28,11 +28,12 @@ fn inside(inner: Rect, outer: Rect) -> bool {
 fn every_kind_paints_inside_its_bounds() {
     for widget in Widget::samples() {
         let mut recorder = Recorder::default();
-        widget.paint(bounds(), &mut recorder, &PANEL);
+        widget.paint(bounds(), bounds(), &mut recorder, &PANEL);
         assert!(!recorder.painted.is_empty(), "{widget:?} painted nothing");
         for painted in &recorder.painted {
             match painted {
                 Painted::Quad(quad) => assert!(inside(quad.rect, bounds()), "{widget:?}: {quad:?}"),
+                Painted::Icon(run) => assert!(inside(run.rect, bounds()), "{widget:?}: {run:?}"),
                 Painted::Segment(segment) => {
                     for point in [segment.from, segment.to] {
                         assert!(bounds().contains(point), "{widget:?}: {segment:?}");
@@ -84,6 +85,10 @@ fn of_kind_finds_each_sample() {
         let kind = match &widget {
             Widget::Slider(slider) => Kind::Slider(*slider),
             Widget::CheckMark(on) => Kind::CheckMark { on: *on },
+            Widget::RadioMark(selected) => Kind::RadioMark { selected: *selected },
+            Widget::Glyph(glyph) => Kind::Glyph(*glyph),
+            Widget::Icon(look) => Kind::Icon(*look),
+            Widget::Drawing(quads) => Kind::Drawing(quads.clone()),
         };
         assert_eq!(Widget::of_kind(&kind), Some(widget));
     }

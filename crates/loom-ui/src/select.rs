@@ -20,6 +20,7 @@
 
 use crate::access::{Access, Action, Role, States, Value};
 use crate::element::{Element, Length, Padding, Placement, ScrollStyle, ShadowStyle};
+use crate::glyph::Glyph;
 use loom_ui_core::{Color, Key, Modifiers, Point, Rect, TextStyle, UiId};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -173,15 +174,6 @@ const TYPE_AHEAD: Duration = Duration::from_millis(500);
 
 /// The key of the panel that holds a select's open list.
 pub(crate) const LIST_PANEL: &str = "loom-ui.select-list";
-
-/// A drawn mark: the select's, or a chosen option's.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) enum Glyph {
-    /// The mark that says a select opens: a small V.
-    Opens(Color),
-    /// A tick before the chosen option in the list.
-    Tick(Color),
-}
 
 /// The UI ID of the open list's root, the list box.
 pub(crate) fn list_id() -> UiId {

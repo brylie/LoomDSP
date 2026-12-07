@@ -3,7 +3,8 @@
 //! The runtime's own tests are in `tests/runtime.rs`.
 
 use super::*;
-use loom_ui_core::Size;
+use loom_ui_core::{Size, UiId};
+use std::time::{Duration, Instant};
 
 mod runtime;
 

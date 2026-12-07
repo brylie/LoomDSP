@@ -3,7 +3,8 @@
 //! A widget kind keeps its data and its behaviour in its own module. That
 //! module gives the same set of parts, as functions:
 //!
-//! - `paint(data, bounds, painter, style)`: draws it.
+//! - `paint(data, bounds, clip, painter, style)`: draws it in `bounds`,
+//!   cut to `clip`.
 //! - `key(data, cx, key, modifiers) -> bool`: a key while it has the focus.
 //!   True when it took the key.
 //! - `step(data, cx, up) -> bool`: a screen reader's Increment (`up`) or
@@ -19,7 +20,9 @@
 //! `match` per part from that list. So a kind whose module lacks a part
 //! fails to compile, and a new kind is one module and one line here. A kind
 //! that has nothing to do for a part says so in its own module: there are
-//! no default parts.
+//! no default parts. A kind that only draws says so with one line,
+//! `draws_only!(Data)`, which writes its key, step, press, and grabs parts
+//! as ones that take nothing.
 //!
 //! What a widget does not decide is here too: the order in which the
 //! runtime offers a key to a widget, a field, a radio group, and a scroll
@@ -78,10 +81,10 @@ macro_rules! widgets {
         }
 
         impl Widget {
-            /// Draws it in `bounds`.
-            pub(crate) fn paint(&self, bounds: Rect, painter: &mut dyn TextPainter, style: &PanelStyle) {
+            /// Draws it in `bounds`, cut to `clip`.
+            pub(crate) fn paint(&self, bounds: Rect, clip: Rect, painter: &mut dyn TextPainter, style: &PanelStyle) {
                 match self {
-                    $( Self::$variant(data) => crate::$module::paint(data, bounds, painter, style), )*
+                    $( Self::$variant(data) => crate::$module::paint(data, bounds, clip, painter, style), )*
                 }
             }
 
@@ -130,7 +133,53 @@ widgets! {
     Slider(crate::slider::Slider) => slider,
     /// A check box's box, on or off.
     CheckMark(bool) => check,
+    /// A radio's mark, chosen or not.
+    RadioMark(bool) => radio_mark,
+    /// A select's V, or a chosen option's tick.
+    Glyph(crate::glyph::Glyph) => glyph,
+    /// One of the host's vector icons.
+    Icon(crate::element::IconLook) => icon,
+    /// Boxes the app places by hand.
+    Drawing(Vec<crate::paint::Quad>) => drawing,
 }
+
+/// Writes the key, step, press, and grabs parts of a kind that only draws:
+/// each takes nothing. Its module calls it with its data type, so the
+/// choice is written in the kind's own module, never assumed.
+macro_rules! draws_only {
+    ($data:ty) => {
+        /// Takes no key: this kind only draws.
+        pub(crate) fn key(
+            _data: &$data,
+            _cx: &mut crate::widget::Cx<'_>,
+            _key: loom_ui_core::Key,
+            _modifiers: loom_ui_core::Modifiers,
+        ) -> bool {
+            false
+        }
+
+        /// Takes no Increment or Decrement: this kind only draws.
+        pub(crate) fn step(_data: &$data, _cx: &mut crate::widget::Cx<'_>, _up: bool) -> bool {
+            false
+        }
+
+        /// Takes no press: a press on it is the element's around it.
+        pub(crate) fn press(
+            _data: &$data,
+            _cx: &mut crate::widget::Cx<'_>,
+            _bounds: loom_ui_core::Rect,
+            _point: loom_ui_core::Point,
+        ) -> bool {
+            false
+        }
+
+        /// False: a press on it never stops a drag source's drag.
+        pub(crate) fn grabs(_data: &$data) -> bool {
+            false
+        }
+    };
+}
+pub(crate) use draws_only;
 
 impl Widget {
     /// The widget an element of `kind` shows, if it is one. Every kind of
@@ -140,6 +189,10 @@ impl Widget {
         match kind {
             Kind::Slider(slider) => Some(Self::Slider(*slider)),
             Kind::CheckMark { on } => Some(Self::CheckMark(*on)),
+            Kind::RadioMark { selected } => Some(Self::RadioMark(*selected)),
+            Kind::Glyph(glyph) => Some(Self::Glyph(*glyph)),
+            Kind::Icon(look) => Some(Self::Icon(*look)),
+            Kind::Drawing(quads) => Some(Self::Drawing(quads.clone())),
             Kind::Row
             | Kind::Column
             | Kind::Stack
@@ -148,12 +201,8 @@ impl Widget {
             | Kind::Scroll(_)
             | Kind::RadioGroup
             | Kind::Radio
-            | Kind::RadioMark { .. }
             | Kind::CheckBox
             | Kind::Select(_)
-            | Kind::Glyph(_)
-            | Kind::Icon(_)
-            | Kind::Drawing(_)
             | Kind::Space
             | Kind::Slot(_)
             | Kind::Custom(_) => None,

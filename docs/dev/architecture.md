@@ -226,7 +226,7 @@ Widget identity: `loom-ui` keeps widget state (a scroll offset, a field's caret,
 
 ## The runtime's widget kinds
 
-Some of `loom-ui`'s elements are widgets the runtime runs itself: a slider and a check box's mark today. Each such kind lives in one module, with its data and its parts as functions (ADR-0073): `paint`, `key`, `step` (a screen reader's Increment and Decrement), `press`, `grabs` (a press on it is never a drag source's drag), and, for tests, `sample`. The slider's are in `slider.rs`, the mark's in `check.rs`.
+Some of `loom-ui`'s elements are widgets the runtime runs itself. Each such kind lives in one module, with its data and its parts as functions (ADR-0073): `paint`, `key`, `step` (a screen reader's Increment and Decrement), `press`, `grabs` (a press on it is never a drag source's drag), and, for tests, `sample`. The kinds are the slider (`slider.rs`, with its lasting state in `slider/sliding.rs`), a check box's mark (`check.rs`), a radio's mark (`radio_mark.rs`), a select's V or an option's tick (`glyph.rs`), an icon (`icon.rs`), and a drawing (`drawing.rs`). A kind that only draws writes its other parts with one line, `draws_only!(Data)`, so the choice is in its own module.
 
 `widget.rs` holds the one list of kinds, in its `widgets!` macro. Each line names the variant, its data, and its module. The macro builds `enum Widget` and one forwarding `match` per part from that list, so a module that lacks a part does not compile, and a part with nothing to do says so in its own module. `Widget::of_kind` names every element kind, so a new element kind needs a decision there too. The layout record holds the element's `Widget`, and `Window::widget_of` finds it by UI ID.
 
@@ -237,7 +237,7 @@ What a kind does not decide stays with the runtime:
 - **Lasting state.** A slider's drag and its group of keys live in `Pointer::slide`, because they outlast one layout. A part reaches them through `Cx`, and what it reports to the app goes back in `Cx::slid` for the runtime to send.
 - **The element's role.** The constructors in `element.rs` set an element's role and its config. A check box's activation goes by its row's `CheckBox` role, as for a switch, so the mark only draws.
 
-A new widget kind with no lasting state touches seven places in five files: its `Kind` variant and constructor in `element.rs`, its arm in the layout style `match` (`layout.rs`), its line in `widgets!` and its arm in `Widget::of_kind`, its arm in `of_kind_finds_each_sample` (`widget/tests.rs`), and its own module. The compiler points to each of them but the constructor. The other tests in `widget/tests.rs` reach it through `Widget::samples` with no change.
+A new widget kind with no lasting state touches seven places in five files: its `Kind` variant and constructor in `element.rs`, its arm in the layout style `match` (`layout.rs`), its line in `widgets!` and its arm in `Widget::of_kind`, its arm in `of_kind_finds_each_sample` (`widget/tests.rs`), and its own module. `draw.rs`, `runtime.rs`, and `window/order.rs` name no kind. The compiler points to each of them but the constructor. The other tests in `widget/tests.rs` reach it through `Widget::samples` with no change.
 
 A kind with lasting state, as the slider has, also needs an owner for that state, a field in `Cx` to reach it, a way to send its reports where `Cx` is used (the key, the action, and the press), and calls at the moments its state ends: a focus move, a pointer release, a lost window. `Cx` holds the slider's today, so it grows with each such kind.
 

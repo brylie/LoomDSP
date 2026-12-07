@@ -310,17 +310,17 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "how far one wheel step scrolls: a gesture",
     ),
     behaviour(
-        "crates/loom-ui/src/slider.rs",
+        "crates/loom-ui/src/slider/sliding.rs",
         "DOUBLE_CLICK_SLOP",
         "how far a double click may wander: hit slop",
     ),
     behaviour(
-        "crates/loom-ui/src/slider.rs",
+        "crates/loom-ui/src/slider/sliding.rs",
         "FINE_DRAG",
         "how much finer a fine drag is: a gesture",
     ),
     behaviour(
-        "crates/loom-ui/src/slider.rs",
+        "crates/loom-ui/src/slider/sliding.rs",
         "SAME_POSITION",
         "when two pointer positions count as one: a number tolerance",
     ),

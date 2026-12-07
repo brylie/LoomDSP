@@ -360,7 +360,7 @@ pub(crate) enum Kind {
     /// A select ([`Element::select`]): its chosen label, then its mark.
     Select(Box<crate::select::Select>),
     /// A drawn mark: a select's, or a chosen option's tick.
-    Glyph(crate::select::Glyph),
+    Glyph(crate::glyph::Glyph),
     /// A vector icon ([`Element::icon`]).
     Icon(IconLook),
     /// Boxes the host draws ([`Element::drawing`]).
@@ -953,7 +953,7 @@ impl Element {
     }
 
     /// A drawn mark, `size` square.
-    pub(crate) fn glyph(glyph: crate::select::Glyph, size: f32) -> Self {
+    pub(crate) fn glyph(glyph: crate::glyph::Glyph, size: f32) -> Self {
         Self::new(Kind::Glyph(glyph), Vec::new())
             .width(Length::Fixed(size))
             .height(Length::Fixed(size))

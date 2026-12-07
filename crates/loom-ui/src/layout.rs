@@ -229,7 +229,7 @@ pub(crate) struct Record {
     pub(crate) keys_from: Option<UiId>,
     /// The stop's unused scroll keys move it ([`Element::scrolls_from`]).
     pub(crate) scrolls_from_keys: bool,
-    /// For a radio group, a radio, or a radio's mark: which.
+    /// For a radio group or a radio: which.
     pub(crate) radio: Option<RadioPart>,
     /// The keys it takes before the focused element inside it
     /// ([`Element::takes_first`]). Only an element with a UI ID has them.
@@ -246,12 +246,6 @@ pub(crate) struct Record {
     pub(crate) widget: Option<crate::widget::Widget>,
     /// For a select: what it shows (section 5, rule 18).
     pub(crate) select: Option<Box<crate::select::Select>>,
-    /// For a drawn mark: which.
-    pub(crate) glyph: Option<crate::select::Glyph>,
-    /// For an icon: how it is drawn.
-    pub(crate) icon: Option<crate::element::IconLook>,
-    /// For a drawing: its boxes, from its top left corner.
-    pub(crate) drawing: Option<Vec<crate::paint::Quad>>,
     /// For a custom element: its kind ([`Element::custom`]).
     pub(crate) custom: Option<crate::CustomKind>,
     /// For a link inside a rich text: its bytes in its parent's text. It
@@ -278,11 +272,6 @@ pub(crate) enum RadioPart {
         /// The group's record.
         group: Option<usize>,
         /// It is chosen.
-        selected: bool,
-    },
-    /// A radio's round mark.
-    Mark {
-        /// Its radio is chosen.
         selected: bool,
     },
 }
@@ -1039,24 +1028,11 @@ impl Layout {
                 group: self.group_around(parent),
                 selected: matches!(&element.access, Some(access) if access.is_on()),
             }),
-            Kind::RadioMark { selected } => Some(RadioPart::Mark { selected }),
             _ => None,
         };
         let widget = crate::widget::Widget::of_kind(&element.kind);
         let select = match &element.kind {
             Kind::Select(select) => Some(select.clone()),
-            _ => None,
-        };
-        let glyph = match element.kind {
-            Kind::Glyph(glyph) => Some(glyph),
-            _ => None,
-        };
-        let icon = match element.kind {
-            Kind::Icon(look) => Some(look),
-            _ => None,
-        };
-        let drawing = match &element.kind {
-            Kind::Drawing(quads) => Some(quads.clone()),
             _ => None,
         };
         let custom = match element.kind {
@@ -1262,9 +1238,6 @@ impl Layout {
             drag_source,
             widget,
             select,
-            glyph,
-            icon,
-            drawing,
             custom,
             inline: None,
             words: Vec::new(),
@@ -1375,9 +1348,6 @@ impl Layout {
             drag_source: false,
             widget: None,
             select: None,
-            glyph: None,
-            icon: None,
-            drawing: None,
             custom: None,
             inline: Some(link.range),
             words: Vec::new(),
