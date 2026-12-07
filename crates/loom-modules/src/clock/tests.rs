@@ -505,15 +505,16 @@ fn ratios_meet_on_bar_one() {
 }
 
 /// The swing, ratio, gate, and light entries have the values clock.md gives
-/// them, written here as literals, so a change to a helper that builds them
-/// fails here: swing 50 to 80 %, default 50; ratio a whole choice of 31 from
-/// 0 to 30, default 15, "Same"; gates of type gate with a default of 0;
-/// trigger lights; and the gate rows one row of knobs apart under the main
-/// row.
+/// them, written here as literals: swing 50 to 80 %, default 50; ratio a
+/// whole choice of 31 from 0 to 30, default 15, "Same"; gates of type gate
+/// with a default of 0; trigger lights; and the gate rows one row of knobs
+/// apart under the main row. Each is checked on the descriptor's entries
+/// and on the helpers called at run time through `black_box`, so a change to
+/// a helper fails here, and the helpers' lines count as run.
 #[test]
 fn the_descriptor_entries_are_as_the_spec_says() {
-    for name in ["swing", "swing2", "swing3", "swing4"] {
-        let spec = CLOCK.params[CLOCK.param_index(name).unwrap()];
+    use std::hint::black_box;
+    fn swing(spec: &ParamSpec, name: &str) {
         assert_eq!(
             (spec.min, spec.max, spec.default, spec.unit),
             (50.0, 80.0, 50.0, "%"),
@@ -521,24 +522,37 @@ fn the_descriptor_entries_are_as_the_spec_says() {
         );
         assert!(!spec.options.integer, "{name}");
     }
-    for name in ["ratio2", "ratio3", "ratio4"] {
-        let spec = CLOCK.params[CLOCK.param_index(name).unwrap()];
+    fn ratio(spec: &ParamSpec, name: &str) {
         assert_eq!((spec.min, spec.max, spec.default), (0.0, 30.0, 15.0), "{name}");
         assert!(spec.options.integer, "{name}");
         assert_eq!(spec.options.choices.len(), 31, "{name}");
         assert_eq!(spec.options.choices[15], "Same", "{name}");
     }
-    for name in ["gate2", "gate3", "gate4"] {
-        let port = &CLOCK.outputs[CLOCK.output_index(name).unwrap()];
+    fn gate(port: &PortSpec, name: &str) {
         assert_eq!(port.signal, SignalType::Gate, "{name}");
         assert!(matches!(port.default, PortDefault::Value(v) if v == 0.0), "{name}");
         assert_eq!(port.channels, Channels::PerChannel, "{name}");
     }
-    for light in CLOCK.displays {
-        assert!(matches!(light.kind, DisplayKind::Trigger), "{}", light.name);
+    fn light(spec: &DisplaySpec) {
+        assert!(matches!(spec.kind, DisplayKind::Trigger), "{}", spec.name);
     }
+    for name in ["swing", "swing2", "swing3", "swing4"] {
+        swing(&CLOCK.params[CLOCK.param_index(name).unwrap()], name);
+    }
+    swing(&black_box(swing_param)("s", "S", ""), "swing_param");
+    for name in ["ratio2", "ratio3", "ratio4"] {
+        ratio(&CLOCK.params[CLOCK.param_index(name).unwrap()], name);
+    }
+    ratio(&black_box(ratio_param)("r", "R", ""), "ratio_param");
+    for name in ["gate2", "gate3", "gate4"] {
+        gate(&CLOCK.outputs[CLOCK.output_index(name).unwrap()], name);
+    }
+    gate(&black_box(gate_port)("g", "G", ""), "gate_port");
+    CLOCK.displays.iter().for_each(light);
+    light(&black_box(gate_light)("l", "L", ""));
     // The ring takes the first 4 rows, then one row of knobs of 3 rows each.
-    assert_eq!([gate_row(2), gate_row(3), gate_row(4)], [7, 10, 13]);
+    assert_eq!(black_box(gate_row)(2), 7);
+    assert_eq!([gate_row(3), gate_row(4)], [10, 13]);
     assert_eq!(CLOCK.panel.height, 16);
 }
 
