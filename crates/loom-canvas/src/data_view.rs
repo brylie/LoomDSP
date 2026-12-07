@@ -6,6 +6,7 @@
 //! buffer of their own on the GPU, so turning a knob never rebuilds a grid,
 //! and a grid that changes never rebuilds the controls.
 
+use crate::GridAttribute;
 use crate::gpu::BuildKey;
 use crate::scene::{GRID, Scene, WidgetViewKind, next_generation};
 use crate::stats::{Counter, count};
@@ -425,6 +426,57 @@ pub struct GridCell {
     pub on: bool,
     /// The value, from 0 to 1.
     pub value: f32,
+    /// How likely the step plays, from 0 to 1.
+    pub chance: f32,
+    /// How many equal parts the step has, from 1 to 4.
+    pub repeat: u8,
+    /// Whether the step is accented.
+    pub accent: bool,
+}
+
+impl GridCell {
+    /// A step with its gate off, no value, and every attribute at its
+    /// default.
+    pub const OFF: Self = Self {
+        on: false,
+        value: 0.0,
+        chance: 1.0,
+        repeat: 1,
+        accent: false,
+    };
+
+    /// A step with gate `on` and `value`, and every attribute at its
+    /// default.
+    pub const fn new(on: bool, value: f32) -> Self {
+        Self { on, value, ..Self::OFF }
+    }
+
+    /// True when the step holds a chance, a repeat, or an accent other than
+    /// its default.
+    pub fn has_attributes(&self) -> bool {
+        self.chance != Self::OFF.chance || self.repeat != Self::OFF.repeat || self.accent
+    }
+
+    /// True when the attribute the view `shows` is at its default: a
+    /// chance of 1, a repeat of 1, or no accent. The Value view shows no
+    /// attribute, so it is always true there.
+    pub fn shows_default(&self, shows: GridAttribute) -> bool {
+        match shows {
+            GridAttribute::Value => true,
+            GridAttribute::Chance => self.chance == Self::OFF.chance,
+            GridAttribute::Repeat => self.repeat == Self::OFF.repeat,
+            GridAttribute::Accent => self.accent == Self::OFF.accent,
+        }
+    }
+
+    /// True when the step holds an attribute other than its default that
+    /// the view `shows` does not draw: what the tick marks.
+    pub fn hides_attributes(&self, shows: GridAttribute) -> bool {
+        GridAttribute::ALL
+            .into_iter()
+            .filter(|&attribute| attribute != shows)
+            .any(|attribute| !self.shows_default(attribute))
+    }
 }
 
 /// What a step grid shows now: for each lane, its drawn steps. A lane is as
@@ -441,6 +493,9 @@ pub struct GridData {
     /// where the step holds no chord; empty for a lane of another kind.
     /// The app writes them, so the hover text builds none.
     pub chords: Vec<Vec<Option<String>>>,
+    /// What every cell shows and edits, as the grid's attribute picker
+    /// says: Value on a grid with none.
+    pub shows: crate::GridAttribute,
 }
 
 /// The data of every step grid in a scene, by module and widget index, as
@@ -638,7 +693,7 @@ fn grid_picture(view: &GridView, data: &GridData, place: GridPlace, style: &Styl
     for (lane, (form, cells)) in view.lanes.iter().map(|l| l.form).zip(&data.lanes).enumerate() {
         for step in view.in_view(place, data, lane) {
             let inner = view.cell_rect(place, lane, step).expand(-inset);
-            shapes.extend(cell_shapes(form, cells[step], inner, style));
+            shapes.extend(cell_shapes(form, data.shows, cells[step], inner, style));
         }
         // The length mark: an upright line just past the last drawn cell,
         // as tall as a cell's inside, 3:1 on the tile (`Floor::Mark`).
@@ -687,10 +742,102 @@ fn bar_shapes(view: &GridView, data: &GridData, place: GridPlace, style: &Style)
     shapes
 }
 
-/// The shapes of one cell inside `inner`: its frame, and what it holds.
-fn cell_shapes(form: LaneForm, cell: GridCell, inner: Rect, style: &Style) -> Vec<Shape> {
+/// The shapes of one cell of a lane of `form` inside `inner`, in the view
+/// `shows`: its frame, what it holds, and its tick (panel-widgets.md, Step
+/// grid, Step attributes). In an attribute view a step that plays draws its
+/// attribute filled, and an off gate draws it outlined when it is not the
+/// default, so an off gate with every attribute at its default is the plain
+/// empty cell. The tick marks an off gate that holds an attribute other
+/// than its default that this view does not show.
+fn cell_shapes(form: LaneForm, shows: GridAttribute, cell: GridCell, inner: Rect, style: &Style) -> Vec<Shape> {
+    let off = matches!(form, LaneForm::Gates | LaneForm::Both) && !cell.on;
+    let mut shapes = match (shows, form) {
+        (GridAttribute::Value, _) | (_, LaneForm::Chords) => held_shapes(form, cell, inner, style),
+        (attribute, _) => attribute_shapes(attribute, cell, off, inner, style),
+    };
+    if off && cell.hides_attributes(shows) {
+        shapes.extend(tick_shapes(inner, style));
+    }
+    shapes
+}
+
+/// The shapes of `cell` in the attribute view `shows`, inside `inner`: its
+/// frame, then its attribute, filled when the step plays and outlined when
+/// it is an off gate (`off`) whose attribute is not the default. A chance
+/// is a bar of its height, a repeat that many segments side by side, and
+/// an accent the whole cell, all on one baseline and one scale.
+fn attribute_shapes(shows: GridAttribute, cell: GridCell, off: bool, inner: Rect, style: &Style) -> Vec<Shape> {
     let controls = &style.canvas.controls;
-    let (value, edge) = (style.roles.value, style.surfaces.control_edge);
+    let (value, edge, radius, width) = (
+        style.roles.value,
+        style.surfaces.control_edge,
+        controls.cell_radius,
+        controls.edge,
+    );
+    let mut shapes = vec![Shape::new(inner, radius, Color::TRANSPARENT, edge, width)];
+    if off && cell.shows_default(shows) {
+        return shapes;
+    }
+    // Filled when the step plays, outlined when it is an off gate: on and
+    // off differ by shape, not by colour alone (rule 8).
+    let mark = |rect: Rect| {
+        let fill = if off { Color::TRANSPARENT } else { value };
+        Shape::new(rect, radius, fill, value, width)
+    };
+    match shows {
+        GridAttribute::Chance => {
+            let height = (inner.height * cell.chance.clamp(0.0, 1.0))
+                .max(width)
+                .min(inner.height);
+            let top = inner.y + inner.height - height;
+            shapes.push(mark(Rect::new(
+                Point::new(inner.x, top),
+                Size::new(inner.width, height),
+            )));
+        }
+        GridAttribute::Repeat => {
+            let parts = cell.repeat.clamp(1, crate::MOST_REPEAT);
+            let gap = controls.cell_segment_gap;
+            let wide = (inner.width - gap * f32::from(parts - 1)) / f32::from(parts);
+            for part in 0..parts {
+                let x = inner.x + f32::from(part) * (wide + gap);
+                shapes.push(mark(Rect::new(Point::new(x, inner.y), Size::new(wide, inner.height))));
+            }
+        }
+        GridAttribute::Accent if cell.accent => shapes.push(mark(inner)),
+        _ => {}
+    }
+    shapes
+}
+
+/// The tick in the top right corner inside `inner`: a square in
+/// `cell_tick` inside a band of tile colour an edge wide, so it touches the
+/// tile alone, whatever the cell holds under it.
+fn tick_shapes(inner: Rect, style: &Style) -> [Shape; 2] {
+    let controls = &style.canvas.controls;
+    let side = controls.cell_tick_side.min(inner.width * 0.5).min(inner.height * 0.5);
+    let band_side = side + 2.0 * controls.edge;
+    let band = Rect::new(
+        Point::new(
+            inner.x + inner.width - controls.edge - band_side,
+            inner.y + controls.edge,
+        ),
+        Size::new(band_side, band_side),
+    );
+    let tile = style.surfaces.tile;
+    let tick = band.expand(-controls.edge);
+    [
+        Shape::new(band, 0.0, tile, tile, 0.0),
+        Shape::new(tick, 0.0, controls.cell_tick, controls.cell_tick, 0.0),
+    ]
+}
+
+/// The frame of one cell of a lane of `form` inside `inner`, and what it
+/// holds, its fills and bars in `value`.
+fn held_shapes(form: LaneForm, cell: GridCell, inner: Rect, style: &Style) -> Vec<Shape> {
+    let controls = &style.canvas.controls;
+    let value = style.roles.value;
+    let edge = style.surfaces.control_edge;
     let frame = |fill: Color, border: Color| Shape::new(inner, controls.cell_radius, fill, border, controls.edge);
     // A bar is never taller than its cell, whatever the style asks.
     let bar = |fill: Color, border: Color, least: f32| {

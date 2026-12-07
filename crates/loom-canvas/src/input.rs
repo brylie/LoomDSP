@@ -66,13 +66,15 @@ pub use grid_input::{
     BOTH_HINT, BOTH_SCROLL_HINT, CHORD_HINT, CHORD_SCROLL_HINT, GATE_HINT, GATE_SCROLL_HINT, VALUE_HINT,
     VALUE_SCROLL_HINT,
 };
-pub use grid_keys::{BOTH_KEYS_HINT, GATE_KEYS_HINT, GRAB_HINT, VALUE_KEYS_HINT, grid_value_step};
+pub use grid_keys::{
+    BOTH_KEYS_HINT, GATE_KEYS_HINT, GRAB_HINT, REPEAT_GRAB_HINT, VALUE_KEYS_HINT, grab_hint, grid_value_step,
+};
 pub use grid_scroll::{ARROW_WAIT, REDUCED_SCROLL_STEP, SCROLL_HINT, SCROLL_STEP, SCROLLS_TAIL, THUMB_HOVER};
 pub use panel_edit::{EditEvent, EditGrab, EditItem, EditKind, PanelEdit, outline_dashes, panel_grip, panel_room};
 // What the widget's text drawing needs from the files below.
 pub(crate) use overlay::learned_label;
 pub(crate) use typed_field::{FIELD_HEIGHT_PX, FIELD_PADDING_PX, FIELD_TEXT_PX, FIELD_WIDTH_PX, typed_reason_bounds};
-pub use typed_field::{cell_value, cell_value_text};
+pub use typed_field::{REPEAT_NOT_A_NUMBER, cell_field_text, cell_field_value, cell_value, cell_value_text};
 
 /// Two presses on the same control within this time reset it.
 const DOUBLE_CLICK: Duration = Duration::from_millis(400);
@@ -141,6 +143,8 @@ pub struct CanvasModel<'a> {
     pub(crate) traces: Option<&'a ScopeTraces>,
     /// What the step grids show (`data_view.rs`).
     pub(crate) data: Option<&'a crate::DataViews>,
+    /// Each step grid's current cell, the app's (`current_cells.rs`).
+    current: Option<&'a crate::CurrentCells>,
     /// The newest pictures of the moving faces, as the app hands them
     /// over: a store apart from `traces`, whose changes move no key, so a
     /// picture the frame budget holds back costs no rebuild (`budget.rs`).
@@ -241,6 +245,11 @@ pub struct DrawKey {
     /// tick and never outside it (module-faces.md, rule 5). It builds no
     /// control.
     marks: Option<u64>,
+    /// The step grids' playing steps, read at every motion setting, so a
+    /// new step wakes the window: no tick asks for a grid's frame
+    /// (panel-widgets.md, Step grid, Playing step). With reduced motion on,
+    /// the app moves it at most once a step.
+    playing: Option<u64>,
     activity: Vec<(u32, usize)>,
     style: Style,
     frame_key: u64,
@@ -293,7 +302,8 @@ pub enum Opening {
 }
 
 /// How a still image of the canvas starts: its camera, the control with
-/// keyboard focus, the pointer, the pinned badge, and a drag in progress.
+/// keyboard focus and its open list, the pointer, the pinned badge, and a
+/// drag in progress.
 /// See [`CanvasModel::still`].
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Still {
@@ -321,6 +331,8 @@ pub struct Still {
     /// Show hover text at once, as if the pointer or the keyboard focus had
     /// rested for the hover delay. A drag shows none.
     pub hover_text: bool,
+    /// With the focus on a select list, its list open, as after Enter.
+    pub open: bool,
 }
 
 /// A drag that a still image shows in progress. See [`Still::drag`].
@@ -539,6 +551,7 @@ impl<'a> CanvasModel<'a> {
             values: None,
             traces: None,
             data: None,
+            current: None,
             newest: None,
             activity: Vec::new(),
             style: &loom_style::DARK,
@@ -589,6 +602,9 @@ impl<'a> CanvasModel<'a> {
             values,
             traces,
             data,
+            // The current cell draws nothing: the focus ring shows the
+            // keys' cell.
+            current: _,
             // A new picture there is drawn only from the frame budget's
             // tick, which asks for its own frame.
             newest: _,
@@ -634,6 +650,7 @@ impl<'a> CanvasModel<'a> {
             traces: traces.map(ScopeTraces::generation),
             data: data.map(crate::DataViews::generation),
             marks: values.filter(|_| *reduced_motion).map(PanelValues::marks_generation),
+            playing: values.map(PanelValues::playing_generation),
             activity: activity.clone(),
             style: (*style).clone(),
             frame_key: *frame_key,
@@ -858,6 +875,20 @@ impl<'a> CanvasModel<'a> {
     pub fn data(mut self, data: &'a crate::DataViews) -> Self {
         self.data = Some(data);
         self
+    }
+
+    /// Sets each step grid's current cell, as the app keeps it: Enter goes
+    /// back inside a grid there, and the canvas reports a move to another
+    /// cell (panel-widgets.md, Step grid, The current cell).
+    pub fn current_cells(mut self, cells: &'a crate::CurrentCells) -> Self {
+        self.current = Some(cells);
+        self
+    }
+
+    /// The current cell of the grid `widget` on `module`, as the app keeps
+    /// it.
+    pub(crate) fn current_cell(&self, module: u32, widget: usize) -> Option<(usize, usize)> {
+        self.current.and_then(|cells| cells.get(module, widget))
     }
 
     /// Sets live port activity without changing the scene's GPU geometry.
@@ -1123,8 +1154,44 @@ impl<'a> CanvasModel<'a> {
         self.sync_grid_hint(state, out);
     }
 
+    /// Reports `event`. A change of an app list's choice (a pick in its
+    /// list, an arrow on it closed, or a double-click's reset) is reported
+    /// as [`CanvasEvent::AppListPicked`]: this is the one place it is made,
+    /// so every select list path reaches the app list too (panel-widgets.md,
+    /// App list).
     fn emit(&self, out: &mut Reaction, event: CanvasEvent) {
-        out.emit(event);
+        out.emit(self.app_list_event(event));
+    }
+
+    /// `event`, or the pick it is on an app list.
+    fn app_list_event(&self, event: CanvasEvent) -> CanvasEvent {
+        let app = |module: u32, widget: usize| {
+            self.scene
+                .module(module)
+                .and_then(|m| m.panel.widgets.get(widget))
+                .and_then(WidgetView::app_list)
+        };
+        match event {
+            CanvasEvent::SetControl {
+                module,
+                widget,
+                part: ControlPart::Main,
+                position,
+            } if app(module, widget).is_some() => CanvasEvent::AppListPicked {
+                module,
+                widget,
+                choice: position.round().max(0.0) as usize,
+            },
+            CanvasEvent::ResetControl { module, widget, .. } => match app(module, widget) {
+                Some(list) => CanvasEvent::AppListPicked {
+                    module,
+                    widget,
+                    choice: list.reset,
+                },
+                None => event,
+            },
+            _ => event,
+        }
     }
 
     /// Starts a gesture and sets the interaction that lasts through it.
@@ -1334,6 +1401,9 @@ enum Interaction {
         moved: bool,
         /// What the drag does.
         drag: grid_input::GridDrag,
+        /// What the grid showed at the press: every edit of the gesture
+        /// writes it, so a gesture never splits between two attributes.
+        shows: crate::GridAttribute,
         /// When a paint or a draw held past the cells next scrolls a step.
         due: Option<Instant>,
     },
@@ -1605,10 +1675,11 @@ pub struct CanvasInput {
     /// What the status line says over the step grid cell under the
     /// pointer, or on the focused cell, as last reported (`grid_input.rs`).
     grid_hint: Option<&'static str>,
-    /// The step grid cell the keyboard was on last: the module, the grid,
-    /// the lane, and the step. Enter goes back inside there
-    /// (`grid_keys.rs`).
-    grid_last: Option<(u32, usize, usize, usize)>,
+    /// The step grid cell this event made current: the module, the grid,
+    /// the lane, and the step. Cleared as each event starts, and reported
+    /// at its end when it is not the app's current cell already. The app
+    /// keeps the current cells (`CanvasModel::current_cells`).
+    grid_moved: Option<(u32, usize, usize, usize)>,
 }
 
 /// The moment an event arrives in: where the pointer is, where the canvas
@@ -1732,6 +1803,7 @@ impl CanvasInput {
         let before = self.focus.control();
         let handle_before = self.focus.face_handle().map(|face| face.handle);
         let cell_before = self.focus.grid_cell();
+        self.grid_moved = None;
         let typed = model.report_typed.then(|| self.focus.typed().cloned()).flatten();
         model.grid_tick(self, moment.now, &mut out);
         model.on_event(self, event, moment.pointer, moment.bounds, moment.now, &mut out);
@@ -1748,10 +1820,34 @@ impl CanvasInput {
         let after = self.focus.control();
         let handle_after = self.focus.face_handle().map(|face| face.handle);
         let cell_after = self.focus.grid_cell();
+        // The keys on a cell make it the grid's current cell, however they
+        // got there: a key, or a screen reader's Focus.
+        if let (Some((module, widget)), Some(cell)) = (after, cell_after)
+            && (after != before || cell_after.map(|c| (c.lane, c.step)) != cell_before.map(|c| (c.lane, c.step)))
+        {
+            self.grid_moved = Some((module, widget, cell.lane, cell.step));
+        }
+        if let Some((module, widget, lane, step)) = self.grid_moved.take()
+            && model.current_cell(module, widget) != Some((lane, step))
+        {
+            out.emit(CanvasEvent::GridCurrent {
+                module,
+                widget,
+                lane,
+                step,
+            });
+        }
+        let shows = self
+            .focus
+            .control()
+            .map_or(crate::GridAttribute::Value, |(module, widget)| {
+                model.grid_shows(module, widget)
+            });
         let cell = cell_after.map(|cell| FocusedCell {
             lane: cell.lane,
             step: cell.step,
             grab: cell.grab,
+            shows,
         });
         if after != before {
             out.emit(CanvasEvent::FocusChanged(after));

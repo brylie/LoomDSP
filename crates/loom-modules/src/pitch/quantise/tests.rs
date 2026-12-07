@@ -126,11 +126,12 @@ fn an_exact_tie_gives_the_lower_note() {
 /// A key change that keeps the held note keeps it, against its new
 /// neighbours: D held at 210 cents stays D from C major to C minor. At 290
 /// cents it moves to Eb on the switch, since the threshold up is now 260
-/// cents, not 320.
+/// cents, not 320. The switch is from scale 2 to scale 3 of four, as phases
+/// 1/4 and 2/4: a reading of the whole part would stay on scale 1.
 #[test]
 fn a_key_change_that_keeps_the_note_uses_its_new_neighbours() {
-    let both = tables(Tuning::EQUAL_12, &[&MAJOR, &MINOR]);
-    let active = [0.0, 0.0, 0.0, 1.0, 1.0];
+    let both = tables(Tuning::EQUAL_12, &[&MAJOR, &MAJOR, &MINOR, &MAJOR]);
+    let active = [0.25, 0.25, 0.25, 0.5, 0.5];
     let silent = [0.0; 5];
     let (out, changed) = run(&mut Quantiser::new(), &both, &active, &[], &[pitch(210.0); 5], &silent);
     assert_eq!(out, [note12(2, 0); 5]);
@@ -239,14 +240,15 @@ fn a_tuning_change_snaps_afresh_and_fires_when_the_pitch_moves() {
 /// scale.
 #[test]
 fn on_trigger_samples_and_holds() {
-    let both = tables(Tuning::EQUAL_12, &[&MAJOR, &MINOR]);
+    // Scale 2 of four is major, scale 3 minor, read as phases 1/4 and 2/4.
+    let both = tables(Tuning::EQUAL_12, &[&MAJOR, &MAJOR, &MINOR, &MAJOR]);
     let mut module = Quantiser::new();
     module.set_param(MODE, 1.0);
     let input: Vec<f32> = [0.0, 500.0, 110.0, 110.0, 390.0, 390.0, 390.0, 390.0]
         .iter()
         .map(|&c| pitch(c))
         .collect();
-    let active = [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0];
+    let active = [0.25, 0.25, 0.25, 0.25, 0.25, 0.5, 0.5, 0.5];
     let (out, changed) = run(&mut module, &both, &active, &[], &input, &high(8, &[2, 4, 7]));
     let (c, d, e, eb) = (note12(0, 0), note12(2, 0), note12(4, 0), note12(3, 0));
     assert_eq!(out, [c, c, d, d, e, e, e, eb]);
@@ -254,7 +256,14 @@ fn on_trigger_samples_and_holds() {
     // An edge on the very frame the scale switches uses the new scale.
     let mut module = Quantiser::new();
     module.set_param(MODE, 1.0);
-    let (out, changed) = run(&mut module, &both, &[0.0, 1.0], &[], &[pitch(390.0); 2], &high(2, &[1]));
+    let (out, changed) = run(
+        &mut module,
+        &both,
+        &[0.25, 0.5],
+        &[],
+        &[pitch(390.0); 2],
+        &high(2, &[1]),
+    );
     assert_eq!(out, [e, eb]);
     assert_eq!(changed, high(2, &[1]));
 }

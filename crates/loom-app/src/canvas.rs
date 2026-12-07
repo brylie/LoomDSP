@@ -896,6 +896,7 @@ impl App {
             .reduced_motion(self.motion_reduced())
             .values(&self.session.values)
             .data(self.session.data_widgets.views())
+            .current_cells(self.session.grid_cells.current())
             .traces(&self.session.traces)
             .newest(&self.session.face_traces)
             .frame_key(self.frame_key)

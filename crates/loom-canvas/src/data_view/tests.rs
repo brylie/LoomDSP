@@ -66,19 +66,16 @@ fn tile(id: u32, x: f32, grid: GridView) -> ModuleView {
 
 /// A cell that is on, or at `value`.
 fn on() -> GridCell {
-    GridCell { on: true, value: 0.0 }
+    GridCell::new(true, 0.0)
 }
 fn at(value: f32) -> GridCell {
-    GridCell { on: false, value }
+    GridCell::new(false, value)
 }
 
 /// Gates on the first and third step of two drawn, and two values.
 fn data(first: bool) -> GridData {
     GridData {
-        lanes: vec![
-            vec![GridCell { on: first, value: 0.0 }, at(0.0), on()],
-            vec![at(0.5), at(1.0)],
-        ],
+        lanes: vec![vec![GridCell::new(first, 0.0), at(0.0), on()], vec![at(0.5), at(1.0)]],
         ..GridData::default()
     }
 }
@@ -149,7 +146,7 @@ fn each_form_draws_its_cell_by_shape() {
     let frame = |fill, border| Shape::new(inner, radius, fill, border, width);
     let half = Rect::new(Point::new(10.0, 30.0), Size::new(20.0, 10.0));
     let bar = |fill, border| Shape::new(half, radius, fill, border, width);
-    let half_on = GridCell { on: true, value: 0.5 };
+    let half_on = GridCell::new(true, 0.5);
     let strip = style.canvas.controls.cell_strip;
     let base = Rect::new(Point::new(10.0, 40.0 - strip), Size::new(20.0, strip));
     let strip = |fill, border| Shape::new(base, radius, fill, border, width);
@@ -171,7 +168,7 @@ fn each_form_draws_its_cell_by_shape() {
         (LaneForm::Both, on(), vec![frame(none, edge), strip(value, value)]),
         (
             LaneForm::Both,
-            GridCell { on: true, value: 0.01 },
+            GridCell::new(true, 0.01),
             vec![frame(none, edge), strip(value, value)],
         ),
         (LaneForm::Both, at(0.0), vec![frame(none, edge)]),
@@ -179,13 +176,146 @@ fn each_form_draws_its_cell_by_shape() {
     ];
     for (form, cell, shapes) in cases {
         assert!(
-            same(&cell_shapes(form, cell, inner, style), &shapes),
+            same(&cell_shapes(form, GridAttribute::Value, cell, inner, style), &shapes),
             "{form:?} {cell:?}"
         );
     }
     // A value past 1 draws a full bar, no taller.
-    let full = cell_shapes(LaneForm::Values, at(3.0), inner, style);
+    let full = cell_shapes(LaneForm::Values, GridAttribute::Value, at(3.0), inner, style);
     assert!(same(&full[1..], &[Shape::new(inner, radius, value, value, width)]));
+}
+
+/// In an attribute view a step that plays draws its attribute filled, an
+/// off gate outlined when it is not the default, and the plain empty cell
+/// when it is. The tick marks an off gate that holds an attribute other
+/// than its default that the view does not show. A repeat draws that many
+/// segments side by side, and a chance of 0 a sliver on the baseline.
+#[test]
+fn an_off_gate_draws_its_attribute_outlined_and_ticks_what_is_hidden() {
+    let style = &DARK;
+    let controls = &style.canvas.controls;
+    let inner = Rect::new(Point::new(10.0, 20.0), Size::new(20.0, 20.0));
+    let (value, edge, none) = (style.roles.value, style.surfaces.control_edge, Color::TRANSPARENT);
+    let (radius, width) = (controls.cell_radius, controls.edge);
+    let frame = Shape::new(inner, radius, none, edge, width);
+    let filled = |rect| Shape::new(rect, radius, value, value, width);
+    let outlined = |rect| Shape::new(rect, radius, none, value, width);
+    let side = controls.cell_tick_side + 2.0 * width;
+    let band = Rect::new(Point::new(30.0 - width - side, 20.0 + width), Size::new(side, side));
+    let tile = style.surfaces.tile;
+    let tick = [
+        Shape::new(band, 0.0, tile, tile, 0.0),
+        Shape::new(band.expand(-width), 0.0, controls.cell_tick, controls.cell_tick, 0.0),
+    ];
+    let with_tick = |mut shapes: Vec<Shape>| {
+        shapes.extend(tick);
+        shapes
+    };
+    let marked = GridCell {
+        chance: 0.5,
+        repeat: 4,
+        accent: true,
+        ..GridCell::OFF
+    };
+    let half = Rect::new(Point::new(10.0, 30.0), Size::new(20.0, 10.0));
+    let sliver = Rect::new(Point::new(10.0, 40.0 - width), Size::new(20.0, width));
+    let gap = controls.cell_segment_gap;
+    let segments = |parts: u8, mark: &dyn Fn(Rect) -> Shape| {
+        let wide = (20.0 - gap * f32::from(parts - 1)) / f32::from(parts);
+        (0..parts)
+            .map(|part| {
+                mark(Rect::new(
+                    Point::new(10.0 + f32::from(part) * (wide + gap), 20.0),
+                    Size::new(wide, 20.0),
+                ))
+            })
+            .collect::<Vec<_>>()
+    };
+    let with = |mut shapes: Vec<Shape>| {
+        shapes.insert(0, frame);
+        shapes
+    };
+    let cases = [
+        // An off gate at every default is the plain empty cell.
+        (GridAttribute::Chance, GridCell::OFF, vec![frame]),
+        (GridAttribute::Repeat, GridCell::OFF, vec![frame]),
+        (GridAttribute::Accent, GridCell::OFF, vec![frame]),
+        // A step that plays draws its attribute filled, with no tick.
+        (
+            GridAttribute::Chance,
+            GridCell { on: true, ..marked },
+            vec![frame, filled(half)],
+        ),
+        (
+            GridAttribute::Repeat,
+            GridCell {
+                on: true,
+                repeat: 2,
+                ..GridCell::OFF
+            },
+            with(segments(2, &filled)),
+        ),
+        (
+            GridAttribute::Repeat,
+            GridCell {
+                on: true,
+                ..GridCell::OFF
+            },
+            vec![frame, filled(inner)],
+        ),
+        // An off gate draws the attribute outlined, and ticks the others.
+        (GridAttribute::Chance, marked, with_tick(vec![frame, outlined(half)])),
+        (
+            GridAttribute::Chance,
+            GridCell {
+                chance: 0.5,
+                ..GridCell::OFF
+            },
+            vec![frame, outlined(half)],
+        ),
+        (
+            GridAttribute::Chance,
+            GridCell {
+                repeat: 4,
+                ..GridCell::OFF
+            },
+            with_tick(vec![frame]),
+        ),
+        (GridAttribute::Repeat, marked, with_tick(with(segments(4, &outlined)))),
+        (GridAttribute::Accent, marked, with_tick(vec![frame, outlined(inner)])),
+        // A chance of 0 is a sliver on the baseline, an edge line high:
+        // filled on an on gate, outlined on an off one, never the empty cell.
+        (
+            GridAttribute::Chance,
+            GridCell {
+                on: true,
+                chance: 0.0,
+                ..GridCell::OFF
+            },
+            vec![frame, filled(sliver)],
+        ),
+        (
+            GridAttribute::Chance,
+            GridCell {
+                chance: 0.0,
+                ..GridCell::OFF
+            },
+            vec![frame, outlined(sliver)],
+        ),
+        // The Value view hides every attribute.
+        (GridAttribute::Value, marked, with_tick(vec![frame])),
+        (GridAttribute::Value, GridCell::OFF, vec![frame]),
+    ];
+    for (shows, cell, shapes) in cases {
+        let drawn = cell_shapes(LaneForm::Gates, shows, cell, inner, style);
+        assert!(same(&drawn, &shapes), "{shows:?} {cell:?}: {drawn:?}");
+    }
+    // A value lane has no gate, so every step plays.
+    let values = cell_shapes(LaneForm::Values, GridAttribute::Chance, GridCell::OFF, inner, style);
+    assert!(same(&values, &[frame, filled(inner)]));
+    // A chord lane draws its chords in every view.
+    let chord = cell_shapes(LaneForm::Chords, GridAttribute::Accent, on(), inner, style);
+    assert!(same(&chord, &[Shape::new(inner, radius, value, value, width)]));
 }
 
 /// An off gate at a low value and an on gate at 0 differ in shape, not by
@@ -206,8 +336,8 @@ fn an_off_gate_at_a_low_value_is_not_an_on_gate_at_0() {
         let rect = Rect::new(Point::new(0.0, 27.0 - height), Size::new(27.0, height));
         Shape::new(rect, radius, fill, value, width)
     };
-    let on_at_0 = cell_shapes(LaneForm::Both, on(), inner, style);
-    let off_low = cell_shapes(LaneForm::Both, at(0.15), inner, style);
+    let on_at_0 = cell_shapes(LaneForm::Both, GridAttribute::Value, on(), inner, style);
+    let off_low = cell_shapes(LaneForm::Both, GridAttribute::Value, at(0.15), inner, style);
     assert!(same(&on_at_0[1..], &[rise(strip, value)]));
     assert!(same(&off_low[1..], &[rise(2.0 * strip, none)]));
     let zoom = style.detail_zooms().reduced;
@@ -224,7 +354,7 @@ fn a_bar_is_never_taller_than_its_cell() {
     let value = tall.roles.value;
     for (cell, fill) in [(on(), value), (at(0.15), Color::TRANSPARENT)] {
         let full = Shape::new(inner, controls.cell_radius, fill, value, controls.edge);
-        let shapes = cell_shapes(LaneForm::Both, cell, inner, &tall);
+        let shapes = cell_shapes(LaneForm::Both, GridAttribute::Value, cell, inner, &tall);
         assert!(same(&shapes[1..], &[full]), "{cell:?}");
     }
 }
@@ -382,6 +512,55 @@ fn a_focus_move_keeps_the_grids_above_the_header_step() {
     );
 }
 
+/// With full motion on, a new playing step changes the draw key, so the
+/// window wakes for it, and the same step leaves the key as it was
+/// (panel-widgets.md, Step grid, Playing step): no tick asks for a grid's
+/// frame.
+#[test]
+fn a_new_playing_step_changes_the_draw_key_at_full_motion() {
+    let scene = Scene::new(vec![tile(1, 0.0, grid())], vec![]);
+    let none = BTreeSet::new();
+    let playing = |step| crate::GridPlaying {
+        steps: vec![Some(step), None],
+        column: false,
+    };
+    let mut values = PanelValues::default();
+    values.set_grid_playing(1, 1, Some(playing(0)));
+    let key = |values: &PanelValues| {
+        CanvasModel::new(&scene, &none)
+            .values(values)
+            .reduced_motion(false)
+            .draw_key()
+    };
+    let first = key(&values);
+    values.set_grid_playing(1, 1, Some(playing(0)));
+    assert_eq!(key(&values), first, "the same step");
+    values.set_grid_playing(1, 1, Some(playing(1)));
+    assert_ne!(key(&values), first, "a new step");
+}
+
+/// A frame's record holds its step grids' cells, so the gallery compares
+/// them (visual-system.md, How CI compares the gallery).
+#[test]
+fn a_frame_records_its_grids_cells() {
+    let scene = Scene::new(vec![tile(1, 0.0, grid())], vec![]);
+    let none = BTreeSet::new();
+    let mut views = DataViews::default();
+    views.set(1, 1, data(true));
+    let state = CanvasInput::default();
+    let model = CanvasModel::new(&scene, &none).data(&views);
+    let frame = state.frame(&model, Size::new(800.0, 600.0), &FrameCache::default());
+    let cells = frame.data.as_ref().expect("grids drawn").shapes.len();
+    let record = frame.record();
+    let list = record
+        .lists
+        .iter()
+        .find(|l| l.name == "data.shapes")
+        .expect("the cells' list");
+    assert!(cells > 0, "a grid draws cells");
+    assert_eq!(list.items.len(), cells);
+}
+
 /// A press finds the drawn cell under it by its square, and none on the
 /// column of lane names, the marker row, past a lane's drawn steps, or
 /// past the steps drawn across.
@@ -503,7 +682,7 @@ fn a_short_lane_has_a_length_mark_in_its_gap() {
 #[test]
 fn a_scrolled_grid_draws_the_length_mark_in_view() {
     let view = GridView { across: 16, ..grid() };
-    let lane = vec![GridCell { on: false, value: 0.0 }; 20];
+    let lane = vec![GridCell::new(false, 0.0); 20];
     let data = GridData {
         lanes: vec![lane.clone(), lane],
         steps: vec![64, 64],
@@ -763,4 +942,55 @@ fn the_grid_s_marks_meet_the_mark_floor_on_the_tile() {
             "{shape:?}"
         );
     }
+}
+
+/// A new playing step moves the marks generation alone: the values'
+/// generations, and with them the screen reader's nodes, stay, and the
+/// next frame builds no picture, control, or tile.
+#[test]
+fn a_new_playing_step_moves_only_the_marks() {
+    let scene = Scene::new(vec![tile(1, 0.0, grid())], vec![]);
+    let none = BTreeSet::new();
+    let mut views = DataViews::default();
+    views.set(
+        1,
+        1,
+        GridData {
+            lanes: vec![vec![on(); 4], vec![at(0.5); 4]],
+            steps: vec![4, 4],
+            ..GridData::default()
+        },
+    );
+    let mut values = PanelValues::default();
+    let playing = |step| crate::GridPlaying {
+        steps: vec![Some(step), None],
+        column: false,
+    };
+    values.set_grid_playing(1, 1, Some(playing(0)));
+    let counts = || {
+        let counts = RenderCounts::this_thread();
+        (counts.data_builds, counts.control_builds, counts.scene_builds)
+    };
+    let (state, cache, size) = (CanvasInput::default(), FrameCache::default(), Size::new(800.0, 600.0));
+    let model = CanvasModel::new(&scene, &none).values(&values).data(&views);
+    let _ = state.frame(&model, size, &cache);
+    drop(model);
+    let before = counts();
+    let generations = |values: &PanelValues| {
+        (
+            values.generation(),
+            values.steady_generation(),
+            values.live_generation(),
+        )
+    };
+    let (kept, marks) = (generations(&values), values.marks_generation());
+    values.set_grid_playing(1, 1, Some(playing(1)));
+    values.set_grid_playing(1, 1, Some(playing(2)));
+    assert_eq!(generations(&values), kept);
+    assert_eq!(values.marks_generation(), marks + 2, "each new step moves the marks");
+    values.set_grid_playing(1, 1, Some(playing(2)));
+    assert_eq!(values.marks_generation(), marks + 2, "the same step moves nothing");
+    let model = CanvasModel::new(&scene, &none).values(&values).data(&views);
+    let _ = state.frame(&model, size, &cache);
+    assert_eq!(counts(), before, "no picture, control, or tile");
 }

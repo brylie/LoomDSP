@@ -18,6 +18,7 @@ fn one_lane(label: &str, form: LaneForm, cells: Vec<GridCell>) -> (GridView, Gri
         steps: vec![cells.len()],
         lanes: vec![cells],
         chords: vec![Vec::new()],
+        ..GridData::default()
     };
     (
         view,
@@ -31,12 +32,7 @@ fn one_lane(label: &str, form: LaneForm, cells: Vec<GridCell>) -> (GridView, Gri
 
 /// `count` cells, the gate of each on where `on` says.
 fn gates(count: usize, on: impl Fn(usize) -> bool) -> Vec<GridCell> {
-    (0..count)
-        .map(|step| GridCell {
-            on: on(step),
-            value: 0.0,
-        })
-        .collect()
+    (0..count).map(|step| GridCell::new(on(step), 0.0)).collect()
 }
 
 /// A gate lane lists up to 8 steps on, one by one, counted from 1; with
@@ -62,7 +58,7 @@ fn a_gate_lane_lists_its_steps_on_up_to_eight() {
 fn a_value_lane_counts_values_above_zero() {
     let cells = [0.0, 0.01, 0.5, 0.0]
         .into_iter()
-        .map(|value| GridCell { on: false, value })
+        .map(|value| GridCell::new(false, value))
         .collect();
     let (_, cells) = one_lane("Level", LaneForm::Values, cells);
     assert_eq!(lane_summary(LaneForm::Values, &cells, 0), "Values set on 2 of 4 steps");
@@ -93,10 +89,20 @@ fn a_one_lane_grid_says_its_lane_first() {
 #[test]
 fn a_grab_is_said_and_a_let_go_only_on_its_cell() {
     use loom_canvas::FocusedCell;
-    let at = |step, grab| Some(FocusedCell { lane: 0, step, grab });
-    assert_eq!(grab_said(at(3, false), at(3, true)), Some(grab_words()));
+    let at = |step, grab| {
+        Some(FocusedCell {
+            lane: 0,
+            step,
+            grab,
+            shows: loom_canvas::GridAttribute::Value,
+        })
+    };
     assert_eq!(
-        grab_words(),
+        grab_said(at(3, false), at(3, true)),
+        Some(grab_words(loom_canvas::GridAttribute::Value))
+    );
+    assert_eq!(
+        grab_words(loom_canvas::GridAttribute::Value),
         format!("Grabbed. {}", loom_canvas::GRAB_HINT),
         "every word of the grab hint"
     );

@@ -32,10 +32,12 @@
 mod budget;
 mod camera;
 mod controls;
+mod current_cells;
 mod data_view;
 mod draft;
 mod face;
 mod gpu;
+mod grid_attribute;
 mod hover;
 mod input;
 mod reaction;
@@ -49,13 +51,14 @@ mod trace;
 pub use budget::{Candidate, FrameBudget, Pace, SIMPLIFIED, SIMPLIFIED_WHY, SLICE, TICK};
 pub use camera::{Camera, MAX_ZOOM, MIN_ZOOM};
 pub use controls::{
-    Beyond, ModulationMark, PanelValues, PartValue, Reading, WidgetValue, fader_bar_point, focus_ring, knob_range_ring,
-    modulation_dot_centre, preview_distance, segment_centre, xy_area, xy_edge_point,
+    Beyond, GridPlaying, ModulationMark, PanelValues, PartValue, Reading, WidgetValue, fader_bar_point, focus_ring,
+    knob_range_ring, modulation_dot_centre, preview_distance, segment_centre, xy_area, xy_edge_point,
 };
 pub use controls::{
     arrow_share, arrow_step, option_bounds, part_bounds, range_bar_point, range_handle_target, range_piece_step,
     segment_target,
 };
+pub use current_cells::CurrentCells;
 pub use data_view::{
     BAR_ARROW, BAR_UNITS, BarPart, BarParts, CELL_UNITS, DataViews, GridCell, GridData, GridLaneView, GridPlace,
     GridView, LABEL_UNITS, LaneForm, LengthMark, length_words,
@@ -68,6 +71,7 @@ pub use face::{
     HandleView, LEGEND_COLUMNS, LegendSlot, axis_hz, axis_position, number_line, octave_lines, phase_ring,
 };
 pub use gpu::{Cable, CanvasFrame, CanvasRenderer, jack_parts, scene_shapes};
+pub use grid_attribute::{GridAttribute, MOST_REPEAT, REPEAT_STOP, repeat_of, repeat_value};
 pub use hover::{HOVER_DELAY, HoverTarget};
 pub use input::{
     ARROW_WAIT, BOTH_SCROLL_HINT, CHORD_SCROLL_HINT, GATE_SCROLL_HINT, REDUCED_SCROLL_STEP, SCROLL_HINT, SCROLL_STEP,
@@ -78,13 +82,14 @@ pub use input::{
     CanvasModel, CanvasPointer, CanvasTyped, CanvasView, ControlPart, DEFAULT_ZOOM, Detail, DrawKey, EditEvent,
     EditGrab, EditGroupView, EditItem, EditKind, FocusedCell, FrameCache, GATE_HINT, GATE_KEYS_HINT, GRAB_HINT,
     GridEdit, HINT_DELAY, LearnView, ListRequest, MapGraph, MapLine, MapLineKind, MapView, Moment, Opening, PanelEdit,
-    PointerDrag, READABLE_ZOOM, Steps, Still, StillDrag, TypedEdit, TypedRequest, VALUE_HINT, VALUE_KEYS_HINT,
-    ZOOM_STEP, cell_value, cell_value_text, detail, grid_value_step, outline_dashes, panel_grip, panel_room,
+    PointerDrag, READABLE_ZOOM, REPEAT_GRAB_HINT, REPEAT_NOT_A_NUMBER, Steps, Still, StillDrag, TypedEdit,
+    TypedRequest, VALUE_HINT, VALUE_KEYS_HINT, ZOOM_STEP, cell_field_text, cell_field_value, cell_value,
+    cell_value_text, detail, grab_hint, grid_value_step, outline_dashes, panel_grip, panel_room,
 };
 pub use reaction::Reaction;
 pub use record::{FrameRecord, RecordList};
 pub use scene::{
-    CableView, CableWidth, FrameView, GRID, HEADER, Hit, HoverText, LABEL_COLUMNS, LabelView, MIN_COLUMNS,
+    AppList, CableView, CableWidth, FrameView, GRID, HEADER, Hit, HoverText, LABEL_COLUMNS, LabelView, MIN_COLUMNS,
     ModulationView, ModuleView, PORT_HIT_RADIUS, PanelView, PartText, PortRef, PortShape, PortView, ROW, Scene, TARGET,
     TILE_WIDTH, TransportSignal, WidgetView, WidgetViewKind, at_least_target, fit_label, grip_target, snap, text_width,
     tile_size,

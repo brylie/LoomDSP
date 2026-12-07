@@ -15,7 +15,7 @@
 use crate::App;
 use crate::alerts::Cause;
 use crate::edits::{ClickEvent, ClickGroup, GridCell};
-use loom_canvas::GridEdit;
+use loom_canvas::{GridAttribute, GridEdit};
 use loom_core::{DataKind, LaneKind, LoomError, ModuleId, Pattern, RawData, SlotData, Step};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -128,50 +128,47 @@ impl GridSend {
     }
 }
 
-/// The pattern `edit` makes of `pattern`, or `None` when it changes
-/// nothing. `default` is the slot's played default, which a reset brings a
-/// step back to.
-pub(crate) fn edited(pattern: &Pattern, default: &Pattern, edit: &GridEdit) -> Option<Pattern> {
+/// The pattern `edit`, made while the grid showed `shows`, makes of
+/// `pattern`, or `None` when it changes nothing. `default` is the slot's
+/// played default, which a reset brings the shown part of a step back to:
+/// its gate and value in the Value view, or else the attribute alone
+/// (panel-widgets.md, Step grid, Step attributes).
+pub(crate) fn edited(pattern: &Pattern, default: &Pattern, edit: &GridEdit, shows: GridAttribute) -> Option<Pattern> {
     let (lane, changes): (usize, Vec<(usize, Step)>) = match edit {
         GridEdit::Set { lane, steps, on } => (
             *lane,
             steps
                 .clone()
-                .map(|step| {
-                    (
-                        step,
-                        Step {
-                            on: *on,
-                            ..pattern.step(*lane, step)
-                        },
-                    )
-                })
+                .map(|step| (step, set_on(pattern.step(*lane, step), shows, *on)))
                 .collect(),
         ),
         GridEdit::Value { lane, step, value } => (
             *lane,
-            vec![(
-                *step,
-                Step {
-                    value: value.clamp(0.0, 1.0),
-                    ..pattern.step(*lane, *step)
-                },
-            )],
+            vec![(*step, set_value(pattern.step(*lane, *step), shows, *value))],
         ),
-        GridEdit::Draw { lane, from, to } => (*lane, drawn(pattern, *lane, *from, *to)),
+        GridEdit::Draw { lane, from, to } => (*lane, drawn(pattern, *lane, *from, *to, shows)),
         GridEdit::Reset { lane, step } => {
-            let to = default.step(*lane, *step);
-            (
-                *lane,
-                vec![(
-                    *step,
-                    Step {
-                        on: to.on,
-                        value: to.value,
-                        ..pattern.step(*lane, *step)
-                    },
-                )],
-            )
+            let (now, to) = (pattern.step(*lane, *step), default.step(*lane, *step));
+            let reset = match shows {
+                GridAttribute::Value => Step {
+                    on: to.on,
+                    value: to.value,
+                    ..now
+                },
+                GridAttribute::Chance => Step {
+                    chance: to.chance,
+                    ..now
+                },
+                GridAttribute::Repeat => Step {
+                    repeat: to.repeat,
+                    ..now
+                },
+                GridAttribute::Accent => Step {
+                    accent: to.accent,
+                    ..now
+                },
+            };
+            (*lane, vec![(*step, reset)])
         }
     };
     let changes: Vec<(usize, Step)> = changes
@@ -184,9 +181,43 @@ pub(crate) fn edited(pattern: &Pattern, default: &Pattern, edit: &GridEdit) -> O
     pattern.with_steps(lane, &changes)
 }
 
+/// `step` with the gate of the Value view, or the accent of the Accent
+/// view, set to `on`: the gate lane of each view.
+fn set_on(step: Step, shows: GridAttribute, on: bool) -> Step {
+    match shows {
+        GridAttribute::Accent => Step { accent: on, ..step },
+        _ => Step { on, ..step },
+    }
+}
+
+/// `step` with the value its view shows set from `value`, from 0 to 1:
+/// the value, the chance, or the repeat at its nearest stop.
+fn set_value(step: Step, shows: GridAttribute, value: f32) -> Step {
+    let value = value.clamp(0.0, 1.0);
+    match shows {
+        GridAttribute::Chance => Step { chance: value, ..step },
+        GridAttribute::Repeat => Step {
+            repeat: loom_canvas::repeat_of(value),
+            ..step
+        },
+        GridAttribute::Accent => Step {
+            accent: value >= 0.5,
+            ..step
+        },
+        GridAttribute::Value => Step { value, ..step },
+    }
+}
+
 /// The steps an Alt-draw from `from` to `to` passes, each step and value
-/// on a straight line between the two, so a fast move leaves no gap.
-fn drawn(pattern: &Pattern, lane: usize, from: (usize, f32), to: (usize, f32)) -> Vec<(usize, Step)> {
+/// on a straight line between the two, so a fast move leaves no gap. The
+/// value is the one the view `shows`.
+fn drawn(
+    pattern: &Pattern,
+    lane: usize,
+    from: (usize, f32),
+    to: (usize, f32),
+    shows: GridAttribute,
+) -> Vec<(usize, Step)> {
     let (first, last) = (from.0.min(to.0), from.0.max(to.0));
     (first..=last)
         .map(|step| {
@@ -196,13 +227,7 @@ fn drawn(pattern: &Pattern, lane: usize, from: (usize, f32), to: (usize, f32)) -
                 let along = (step as f32 - from.0 as f32) / (to.0 as f32 - from.0 as f32);
                 from.1 + (to.1 - from.1) * along
             };
-            (
-                step,
-                Step {
-                    value: value.clamp(0.0, 1.0),
-                    ..pattern.step(lane, step)
-                },
-            )
+            (step, set_value(pattern.step(lane, step), shows, value))
         })
         .collect()
 }
@@ -342,7 +367,7 @@ impl App {
 
     /// An edit of a step grid's pattern. One made while the pointer moves
     /// is sent after the next frame; any other is sent at once.
-    pub(crate) fn grid_edit(&mut self, tile: u32, widget: usize, edit: &GridEdit, moving: bool) {
+    pub(crate) fn grid_edit(&mut self, tile: u32, widget: usize, edit: &GridEdit, moving: bool, shows: GridAttribute) {
         let Some((module, slot)) = self.grid_slot(tile, widget) else {
             return;
         };
@@ -366,7 +391,7 @@ impl App {
             self.click_event(ClickEvent::Press { cell, again: false });
         }
         if let Some((pattern, default)) = self.grid_pattern(module, slot)
-            && let Some(next) = edited(&pattern, &default, edit)
+            && let Some(next) = edited(&pattern, &default, edit, shows)
         {
             let refused = self.session.grid.unsent.as_ref().and_then(|unsent| unsent.refused);
             self.set_unsent(Some(Unsent {
@@ -413,7 +438,7 @@ impl App {
 
     /// Gives the step grids the patterns they show now: the newest one at
     /// once, before the engine has it.
-    fn refresh_grids(&mut self) {
+    pub(crate) fn refresh_grids(&mut self) {
         let session = &mut self.session;
         session
             .data_widgets

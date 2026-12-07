@@ -110,7 +110,7 @@ The signal passes through five sections in this order.
 | Low shelf | Raises or lowers everything below its frequency by the same amount. | `low_freq`, `low_gain` | 20 Hz to 2 kHz. -24 to 24 dB | 120 Hz, 0 dB |
 | Mid band | A bell: a bump or dip centred on its frequency. Q sets how narrow it is. | `mid_freq`, `mid_gain`, `mid_q` | 40 Hz to 16 kHz. -24 to 24 dB. Q 0.1 to 10 | 1 kHz, 0 dB, 1 |
 | High shelf | Raises or lowers everything above its frequency by the same amount. | `high_freq`, `high_gain` | 1 kHz to 20 kHz. -24 to 24 dB | 8 kHz, 0 dB |
-| High cut | Removes everything above its frequency. For hiss and harshness. | `high_cut`, `high_slope` | 1 kHz to 22 kHz. Same choices as low cut | 16 kHz, Off |
+| High cut | Removes everything above its frequency. For hiss and harshness. | `high_cut`, `high_slope` | 1 kHz to 20 kHz, as High freq: every frequency is held below half the sample rate, so more would do nothing at 44.1 kHz. Same choices as low cut | 16 kHz, Off |
 
 ### EQ rules
 

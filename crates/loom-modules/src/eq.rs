@@ -150,7 +150,7 @@ pub static EQ: ModuleDescriptor = ModuleDescriptor {
             "High cut",
             "Removes what is above this frequency.",
             1_000.0,
-            22_000.0,
+            20_000.0,
             16_000.0,
         ),
         slope("high_slope", "High slope", "How steep the high cut is, or Off."),

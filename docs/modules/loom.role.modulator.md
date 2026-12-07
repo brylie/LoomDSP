@@ -21,11 +21,9 @@ None.
 | Parameter | Unit | Values | Requirement | Description |
 |---|---|---|---|---|
 | Rate (`rate`) | Hz | Continuous | Optional | How fast the level moves. |
-| Amount (`amount`) |  | Continuous | Optional | How far the level moves, from 0 to 1. |
 
 ## Modules that fill this role
 
 - [LFO](loom.mod.lfo.md)
-- [Random](loom.rand.random.md)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

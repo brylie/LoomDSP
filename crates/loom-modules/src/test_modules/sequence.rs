@@ -31,7 +31,8 @@ const ROWS_STEPS: usize = 64;
 /// three lanes' step in `pattern` as one number, and the step in `scale`.
 /// `chord` is the chord there as one number.
 ///
-/// Its panel has a step grid on each pattern slot; the Rows grid is 8 lanes
+/// Its panel has a step grid on each pattern slot, and an attribute picker
+/// above `pattern`'s, whose steps have attributes; the Rows grid is 8 lanes
 /// by 16 steps, the largest a grid is drawn, on a slot of 64 steps, so it
 /// scrolls. `length`, which nothing
 /// else reads, says how many steps of `scale` its grid draws. The display
@@ -83,7 +84,7 @@ pub static SEQUENCE: ModuleDescriptor = ModuleDescriptor {
     }
     .integer()],
     role: ModuleRole::Dsp(|_| Box::new(Sequence::default())),
-    panel: Panel::new(37, 33, &WIDGETS),
+    panel: Panel::new(37, 36, &WIDGETS),
     displays: &DISPLAYS,
     data: &[
         slot(
@@ -156,26 +157,28 @@ pub static SEQUENCE: ModuleDescriptor = ModuleDescriptor {
 };
 
 /// The step grids of [`SEQUENCE`]: `pattern`'s four lanes, named in a
-/// column, `scale`'s one lane, as long as `length` says, with its knob, and
-/// the Rows slot's eight lanes under them. A unit of room on each side keeps the
-/// cells and names off the tile's edges, and a unit between the knob and the
-/// grids above and below it keeps the grids' focus rings off the knob.
-static WIDGETS: [Widget; 4] = [
-    Widget::grid(1, 0, "pattern", &PATTERN_GRID),
-    Widget::grid(1, 9, "scale", &SCALE_GRID),
-    Widget::knob(33, 10, "length"),
-    Widget::grid(1, 14, "length", &ROWS_GRID),
+/// column, under the attribute picker that says what they show, `scale`'s
+/// one lane, as long as `length` says, with its knob, and the Rows slot's
+/// eight lanes under them. A unit of room on each side keeps the cells and
+/// names off the tile's edges, and a unit between a grid and what is above
+/// or below it keeps the grid's focus ring off its neighbours.
+static WIDGETS: [Widget; 5] = [
+    Widget::grid_show(1, 0, "pattern"),
+    Widget::grid(1, 3, "pattern", &PATTERN_GRID),
+    Widget::grid(1, 12, "scale", &SCALE_GRID),
+    Widget::knob(33, 13, "length"),
+    Widget::grid(1, 17, "length", &ROWS_GRID),
 ];
 
 /// The display values of [`SEQUENCE`]: the step `pattern` plays.
 static DISPLAYS: [DisplaySpec; 1] = [DisplaySpec {
     name: "pattern",
     label: "Playing step",
-    description: "The step the first lane of the pattern plays, counted from 0.",
+    description: "The step the first lane of the pattern plays, counted from 1; 0 before the first.",
     kind: DisplayKind::Level,
     range: DisplayRange {
         min: 0.0,
-        max: (STEPS - 1) as f32,
+        max: STEPS as f32,
         unit: "",
         format: DisplayFormat::Number { decimals: 0 },
     },
@@ -249,8 +252,9 @@ const LOOP: f64 = 4.0;
 #[derive(Debug, Default)]
 struct Sequence {
     player: NotePlayer,
-    /// The step the last frame read, for the display value `pattern`.
-    step: usize,
+    /// The step the last frame read, for the display value `pattern`:
+    /// `None` before the first frame.
+    step: Option<usize>,
 }
 
 impl Sequence {
@@ -318,17 +322,19 @@ impl Module for Sequence {
                 plays
             });
             io.output(Self::NOTES_OUT)[frame] = events as f32;
-            self.step = step;
+            self.step = Some(step);
         }
     }
 
     fn displays(&self, values: &mut [f32]) {
-        values[0] = self.step as f32;
+        // Counted from 1, so 0 says nothing plays yet (panel-widgets.md,
+        // Step grid, Playing step).
+        values[0] = self.step.map_or(0.0, |step| (step + 1) as f32);
     }
 
     fn reset(&mut self) {
         self.player.reset();
-        self.step = 0;
+        self.step = None;
     }
 
     fn copy_state_from(&mut self, other: &dyn Module) -> bool {

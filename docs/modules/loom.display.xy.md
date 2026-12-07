@@ -31,7 +31,7 @@ Shows one signal against another. Passes both inputs through unchanged.
 |---|---|---|---|
 | **Range** (`range`) | ±0.1, ±1, or ±10 | ±1 | The value at each edge of the frame. A point beyond it stays at the edge. |
 | **Time** (`time`) | 0.001 to 0.1 s, logarithmic | 0.02 s | How much history the trace shows. |
-| **Rotate** (`rotate`) | 0 to 1, whole numbers | 0 | Turns the trace by 45 degrees, so a mono signal is a vertical line. |
+| **Rotate** (`rotate`) | Off or On | Off | Turns the trace by 45 degrees, so a mono signal is a vertical line. |
 
 ## Panel
 
@@ -48,7 +48,7 @@ Shows one signal against another. Passes both inputs through unchanged.
 
 Use XY Scope to see how two signals relate. X moves the trace left and right, and Y moves it up and down. Older points fade, so the newest part is brightest.
 
-Two sines a quarter cycle apart draw a circle, and two equal signals draw a diagonal line. To see how wide a stereo signal is, connect it to X and leave Y empty: the left side moves the trace across and the right side moves it up. Turn on Rotate for a mid and side view, where a mono signal is a vertical line.
+Two sines a quarter cycle apart draw a circle, and two equal signals draw a diagonal line. To see how wide a stereo signal is, connect it to X and leave Y empty: the left side moves the trace across and the right side moves it up. Turn Rotate On for a mid and side view, where a mono signal is a vertical line.
 
 Range sets the value at each edge of the frame, and a point beyond it stays at the edge. Time sets how much history the trace shows. Both inputs pass through unchanged.
 

@@ -253,7 +253,7 @@ pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
     name: "Clock Divide",
     category: "Logic",
     family: Family::TimeAndRhythm,
-    description: "Fires on every Nth trigger, so a fast clock makes slower rhythms. Offset fires earlier in the count, and Reset starts the count again.",
+    description: "Fires on the first trigger after a reset, then every N, so a fast clock makes slower rhythms. Offset makes the first fire later.",
     inputs: &[
         PortSpec {
             name: "trigger",

@@ -328,9 +328,12 @@ impl Alerts {
     /// grid shows that cell's hint again after "Let go." (panel-widgets.md,
     /// Step grid, Screen reader). Any other result, such as a refusal, keeps
     /// the line until the hint has new words, and a warning keeps it too.
+    /// The words themselves go, so keys that left the grid for a part with
+    /// no hint leave no grab words behind.
     pub(crate) fn uncover_hint_from(&mut self, words: &[&str]) {
-        if words.contains(&self.status.as_str()) {
+        if self.severity == Severity::Normal && words.contains(&self.status.as_str()) {
             self.hint_covered = false;
+            self.status.clear();
         }
     }
 

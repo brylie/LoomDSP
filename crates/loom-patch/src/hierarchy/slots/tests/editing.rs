@@ -499,8 +499,25 @@ fn removing_a_slot_takes_its_part() {
     assert!(!saved.subpatches.contains_key("comb"));
 }
 
-/// A MIDI mapping learned on the slot's part moves with a swap, and an
-/// assignment whose source is the part's role output moves too.
+/// A sub-patch that fills the Modulator role with a constant and has no
+/// rate.
+const CONSTANT_PART: &str = r#"Patch(
+    version: 1,
+    metadata: Metadata(name: "Constant"),
+    roles: ["loom.role.modulator@1"],
+    modules: [
+        PatchModule(id: 1, kind: "loom.math.constant@1", params: {"value": 0.5}),
+        PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out")),
+    ],
+    cables: [
+        PatchCable(from: (1, "out"), to: (2, "in")),
+    ],
+)"#;
+
+/// A MIDI mapping learned on the slot's part moves with a swap to a part
+/// that has the same role parameter, and an assignment whose source is the
+/// part's role output moves too. A swap to a part without that parameter
+/// removes the mapping and names it.
 #[test]
 fn a_source_on_the_part_moves_with_a_swap() {
     let (mut controller, mut hierarchy) = load(&Patch::from_ron(SVF_VOICE).unwrap());
@@ -524,12 +541,12 @@ fn a_source_on_the_part_moves_with_a_swap() {
         .unwrap();
     let layout = |_: u32| Layout::default();
     let swapped = hierarchy
-        .swap_to_module(&mut controller, &layout, slot, "loom.rand.random@1")
+        .swap_to_module(&mut controller, &layout, slot, "test.modulator@1")
         .unwrap();
     hierarchy.sync(&mut controller).unwrap();
     controller.commit().unwrap();
     // The two assignments from the LFO's out go through the fade while it
-    // runs, then start at the random's out.
+    // runs, then start at the new part's out.
     let fade = module_of(&controller, "loom.struct.fade");
     let from = |controller: &Controller, module: ModuleId| {
         controller
@@ -549,14 +566,28 @@ fn a_source_on_the_part_moves_with_a_swap() {
         "at the new part once the fade is done"
     );
     assert!(controller.graph().node(fade).is_none());
-    // Rate is optional and the random has none: its mapping went, named.
-    assert_eq!(swapped.removed, ["Rate"]);
+    // Both parts have Rate: its mapping moved to the new part.
+    assert!(swapped.removed.is_empty(), "{:?}", swapped.removed);
+    let targets = |controller: &Controller| -> Vec<ModuleId> {
+        controller.graph().midi_mappings().map(|(_, m)| m.target).collect()
+    };
+    assert!(targets(&controller).contains(&swapped.part), "the mapping moved");
+    assert!(!targets(&controller).contains(&lfo), "from the LFO");
+    // Rate is optional and the constant part has none: its mapping went,
+    // named.
+    let constant = Patch::from_ron(CONSTANT_PART).unwrap();
+    let again = hierarchy
+        .swap_to_subpatch(&mut controller, &layout, slot, &constant, None)
+        .unwrap();
+    hierarchy.finish_fade(&mut controller, slot);
+    hierarchy.sync(&mut controller).unwrap();
+    controller.commit().unwrap();
+    assert_eq!(again.removed, ["Rate"]);
     assert!(
-        controller
-            .graph()
-            .midi_mappings()
-            .all(|(_, m)| m.target != lfo && m.target != swapped.part),
-        "the random has no rate to map"
+        targets(&controller)
+            .iter()
+            .all(|&t| t != swapped.part && t != again.part),
+        "the constant has no rate to map"
     );
 }
 
@@ -637,7 +668,7 @@ fn a_save_during_a_fade_keeps_modulations_from_the_slot() {
     assert_eq!(before.subpatches["voice"].modulation.len(), 2);
     let layout = |_: u32| Layout::default();
     hierarchy
-        .swap_to_module(&mut controller, &layout, slot, "loom.rand.random@1")
+        .swap_to_module(&mut controller, &layout, slot, "test.modulator@1")
         .unwrap();
     hierarchy.sync(&mut controller).unwrap();
     controller.commit().unwrap();
@@ -655,10 +686,10 @@ fn a_save_during_a_fade_keeps_modulations_from_the_slot() {
             .all(|a| a.source == (slot_lid, "out".to_string()))
     );
     assert!(voice.modules.iter().all(|m| m.kind != "loom.struct.fade@1"));
-    // The file reloads with the modulations on the random's output.
+    // The file reloads with the modulations on the new part's output.
     let (again, hierarchy_again) = load(&during);
-    let random = module_of(&again, "loom.rand.random");
-    assert!(again.graph().assignments().all(|(_, a)| a.source.module == random));
+    let part = module_of(&again, "test.modulator");
+    assert!(again.graph().assignments().all(|(_, a)| a.source.module == part));
     assert_eq!(again.graph().assignments().count(), 2);
     let _ = hierarchy_again;
 }
@@ -726,8 +757,8 @@ fn a_swap_sets_each_fade_law_from_the_output_signal_type() {
 
 /// A part that comes back keeps a value outside its default control
 /// range: the held range is set before the held value, so the value is
-/// not clamped first. A Random in a Modulator slot with High at 5 on the
-/// range -10 to 10 still has both after a swap to an LFO and back.
+/// not clamped first. A test modulator in a Modulator slot with Level at 5
+/// on the range -10 to 10 still has both after a swap to an LFO and back.
 #[test]
 fn a_part_that_comes_back_keeps_a_value_outside_its_default_range() {
     let (mut controller, mut hierarchy) = load(&Patch::from_ron(SVF_VOICE).unwrap());
@@ -746,21 +777,21 @@ fn a_part_that_comes_back_keeps_a_value_outside_its_default_range() {
         controller.commit().unwrap();
         swapped.part
     };
-    let random = swap(&mut controller, &mut hierarchy, "loom.rand.random@1");
-    let high = controller
+    let part = swap(&mut controller, &mut hierarchy, "test.modulator@1");
+    let level = controller
         .graph()
-        .node(random)
+        .node(part)
         .unwrap()
         .descriptor
-        .param_index("high")
+        .param_index("level")
         .unwrap();
     let wide = loom_core::ParamRange::new(-10.0, 10.0);
-    controller.set_range(random, high, wide).unwrap();
-    controller.set_param_named(random, "high", 5.0).unwrap();
+    controller.set_range(part, level, wide).unwrap();
+    controller.set_param_named(part, "level", 5.0).unwrap();
     hierarchy.sync(&mut controller).unwrap();
     controller.commit().unwrap();
     swap(&mut controller, &mut hierarchy, "loom.mod.lfo@1");
-    let back = swap(&mut controller, &mut hierarchy, "loom.rand.random@1");
+    let back = swap(&mut controller, &mut hierarchy, "test.modulator@1");
     let node = controller.graph().node(back).unwrap();
-    assert_eq!((node.params[high], node.range(high)), (5.0, Some(wide)));
+    assert_eq!((node.params[level], node.range(level)), (5.0, Some(wide)));
 }

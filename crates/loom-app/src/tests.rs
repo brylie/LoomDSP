@@ -1947,7 +1947,8 @@ fn inspector_shows_nominal_port_ranges() {
 }
 
 /// Button's mode shows its choice names, "Toggle" and "Momentary", as a
-/// list, and a parameter without names keeps its slider. No
+/// list, its `on`, named Off and On, is a switch, and a parameter without
+/// names, such as LFO's Rate, keeps its slider. No
 /// module is special-cased: the names come from the descriptor
 /// (panels.md, Choice names). A pick is one undo step.
 #[test]
@@ -1978,8 +1979,12 @@ fn the_inspector_names_the_choices_of_a_whole_number_parameter() {
         }
     );
     assert_eq!(mode.value, "Toggle", "the value is the name, never the bare number");
-    let on = params.iter().find(|p| p.label != "Mode").unwrap();
-    assert_eq!(control(on), inspector::ParamControl::Slider);
+    let on = params.iter().find(|p| p.label == "On").unwrap();
+    assert_eq!(control(on), inspector::ParamControl::Switch { on: false });
+    let _ = app.send(Message::Inspector(crate::inspector::Message::SelectModule(lfo.0)));
+    let rate = rows(&app, lfo).into_iter().find(|p| p.label == "Rate").unwrap();
+    assert_eq!(control(&rate), inspector::ParamControl::Slider);
+    let _ = app.send(Message::Inspector(crate::inspector::Message::SelectModule(button.0)));
 
     let undo = app.session.edits.history.undo_step().map(|s| s.name().to_string());
     let _ = app.send(Message::Inspector(crate::inspector::Message::Choice {
@@ -2368,7 +2373,7 @@ fn the_transport_position_moves_only_while_running() {
     app.commit();
     let settings = app.session.controller.transport();
     let beats_per_frame = settings.tempo / 60.0 / f64::from(app.session.engine.stream.sample_rate());
-    let beats_per_bar = settings.time_signature.beats_per_bar();
+    let quarters_per_bar = settings.time_signature.quarters_per_bar();
     // The bar phase the knob shows, from the live value of the last
     // frame the engine ran.
     let bar_phase = |app: &mut App, frames: usize| {
@@ -2377,7 +2382,7 @@ fn the_transport_position_moves_only_while_running() {
         let knob = tile_widget(app, filter, widget);
         knob.live.expect("a live value") - knob.position
     };
-    let expected = |frames: usize| ((frames - 1) as f64 * beats_per_frame / beats_per_bar) as f32;
+    let expected = |frames: usize| ((frames - 1) as f64 * beats_per_frame / quarters_per_bar) as f32;
 
     // The bar phase is read as live minus knob position, which holds
     // only while the knob plus the phase stays below 1 (no clamp). The

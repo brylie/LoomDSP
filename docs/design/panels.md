@@ -85,8 +85,12 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
 8. **Words fit.** No built-in panel cuts a caption or port label at 100% zoom. If a word does not fit, the layout changes, never the stable ID ([Labels and hover text](#labels-and-hover-text)).
 9. **Details on demand.** Exact values, ranges, units, and descriptions are in hover text, the inspector, and help. The tile shows only what is played or watched.
 10. **Same thing, same place.** Repeated strips (mixer channels) are labelled once per strip. Numbered things use the numbers users see on hardware ("1-2", "3-4" for channel pairs).
+11. **A count is a number.** A whole number with no unit and no choice names counts things (steps, voices, scales, a MIDI channel), and its tile shows a [number](panel-widgets.md#number), never a knob. A whole number with a unit, such as Octave, is an amount, and may be a knob. Two counts are knobs: Transport's Beats, because it stands beside the Note knob and the two are read together as the time signature (principle 6), and Delay's Taps, until its tile is laid out again with its face ([#951](https://github.com/brylie/LoomDSP/issues/951)). *Why:* one kind of value looks the same on every tile, and a number shows the exact count where a knob shows a position (module audit A-30, 2026-12-06).
 
 ### Acceptance criteria: panel layout
+
+- [x] A count is a number on every built-in tile, but the two that principle 11 names (`counts_are_numbers_on_the_tile`).
+- [x] Every built-in on and off parameter is named Off and On, and every toggle and button holds one (`on_and_off_parameters_are_named`, `every_named_choice_is_a_list_or_a_toggle`).
 
 - [x] Every built-in panel puts its result view first, then its choices, then its continuous controls (test over the registry, by widget kind and row).
 - [x] Every named choice a built-in tile shows is a select list or a toggle, except Clock's Rate, Transport's Note, and Gate Shaper's Note length and Note delay (test over the registry). A choice kept in the inspector, such as Selector's Repeats, is not on the tile.
@@ -1014,6 +1018,7 @@ What M1 builds. The rest of this spec is M2 and M3: exposed controls and most wi
 ([#160](https://github.com/brylie/LoomDSP/issues/160).) **Implemented.** Code: `ParamSpec::choices` and `ParamSpec::check_choices` in `loom-core/src/descriptor/param.rs`, `ParamControl` in `loom-app/src/inspector.rs`. A whole-number parameter can name its values.
 
 - `ParamOptions` gets `.choices(&[...])`: one name per value, from `min` to `max` in steps of 1, so `max - min + 1` names. Names are short Title Case words or numbers with a unit ("Toggle", "Momentary", "24 dB"), at most 16 characters. The registry refuses names on a parameter that is not whole-number, a count that does not match, and an empty name, with an error that names the parameter.
+- **An on and off parameter is named Off and On.** Every built-in whole number from 0 to 1 that is a state, not a momentary press, names its values Off and On, and every toggle and button on a tile holds one. *Why:* the inspector shows it as a switch and its help page reads "Off or On", where an unnamed one was a slider of 0 and 1 (module audit A-21, 2026-12-06). A transient one, such as Transport's Reset, is a press and stays a plain number.
 - **The inspector** shows a parameter whose names are exactly Off and On as a [switch](visual-system.md#switches), and every other parameter with names as a list, whatever the number of names. It never shows the slider with a bare number. A parameter without names keeps the slider.
 - **A choice widget on a tile reads the names from the parameter,** and carries no labels of its own. *Why:* two lists for one parameter can disagree, and a panel and the inspector must show the same words ([panel-widgets](panel-widgets.md#choice-names)).
 - **Text for a value** (hover text of a modulated control, the UI snapshot, the status bar) is the name when there is one, otherwise the number and unit.

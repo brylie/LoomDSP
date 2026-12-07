@@ -822,6 +822,7 @@ fn select_popup_preserves_choice_and_tile_gestures() {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                app: None,
                 options: vec!["ADSR".into(), "AD".into()],
             },
             0,
@@ -903,6 +904,7 @@ fn select_popup_keyboard_choices_are_explicit() {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                app: None,
                 options: vec!["ADSR".into(), "AD".into()],
             },
             0,
@@ -954,6 +956,7 @@ fn hiding_the_focused_select_closes_it_and_uses_up_the_key() {
     let mut view = module(1, 0.0);
     let mut select = widget(
         WidgetViewKind::Select {
+            app: None,
             options: vec!["ADSR".into(), "AD".into()],
         },
         0,
@@ -1065,6 +1068,7 @@ fn stale_select_popup_passes_the_pointer_to_normal_handling() {
 #[test]
 fn select_popup_commits_to_its_own_widget_and_closes_with_no_edit() {
     let select = || WidgetViewKind::Select {
+        app: None,
         options: vec!["ADSR".into(), "AD".into()],
     };
     let mut view = module(1, 0.0);
@@ -1124,6 +1128,7 @@ fn long_list(count: usize) -> Scene {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                app: None,
                 options: (0..count).map(|i| format!("c{i}")).collect(),
             },
             0,
@@ -1294,6 +1299,7 @@ fn typing_in_an_open_list_jumps_to_the_next_match() {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                app: None,
                 options: vec!["Sine".into(), "Saw".into(), "Tri".into(), "1/16".into()],
             },
             0,
@@ -3003,6 +3009,41 @@ fn escape() -> Event {
         repeat: false,
         code: loom_ui_core::Code::Other,
     })
+}
+
+/// A still image with `open` on a focused select list starts with its
+/// list open at the current choice, and on another control opens nothing
+/// (`loom-app --module-sheet`).
+#[test]
+fn a_still_opens_a_focused_select_list() {
+    let mut view = module(1, 0.0);
+    view.panel = PanelView {
+        width: 12,
+        height: 2,
+        widgets: vec![
+            widget(
+                WidgetViewKind::Select {
+                    app: None,
+                    options: vec!["ADSR".into(), "AD".into()],
+                },
+                0,
+            ),
+            widget(WidgetViewKind::Toggle, 6),
+        ],
+        ..PanelView::default()
+    };
+    let scene = Scene::new(vec![view], Vec::new());
+    let none = BTreeSet::new();
+    let still = |widget| Still {
+        focus: Some((1, widget)),
+        open: true,
+        ..Still::default()
+    };
+    let canvas = CanvasModel::new(&scene, &none);
+    let state = canvas.still_state(still(0), Instant::now());
+    assert_eq!(state.focus.popup().map(|popup| popup.highlight), Some(0));
+    let state = canvas.still_state(still(1), Instant::now());
+    assert!(state.focus.popup().is_none(), "a toggle has no list");
 }
 
 /// A still image starts with the pointer, pin, drag, and hover text it
@@ -4722,6 +4763,7 @@ fn focus_left_by_the_selection_is_dropped_once_an_open_list_closes() {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                app: None,
                 options: vec!["ADSR".into(), "AD".into()],
             },
             0,
@@ -6674,4 +6716,46 @@ fn the_hint_goes_while_the_key_drags() {
     let release = Event::Pointer(PointerEvent::Released(PointerButton::Left));
     let after = step(&canvas, &mut state, &release, knob, at);
     assert_eq!(hints(&after), [Some((1, vec![0]))]);
+}
+
+/// In learn mode a press on a select list arms it, and a press on an app
+/// list arms nothing: nothing learns an app list (panel-widgets.md, App
+/// list).
+#[test]
+fn a_press_in_learn_mode_arms_no_app_list() {
+    let events_of = |app: Option<crate::AppList>| {
+        let mut view = module(1, 0.0);
+        view.panel = PanelView {
+            width: 6,
+            height: 2,
+            widgets: vec![widget(
+                WidgetViewKind::Select {
+                    app,
+                    options: vec!["Value".into(), "Chance".into()],
+                },
+                0,
+            )],
+            ..PanelView::default()
+        };
+        let scene = Scene::new(vec![view], Vec::new());
+        let selected = BTreeSet::from([1]);
+        let learn = LearnView::default();
+        let canvas = CanvasModel::new(&scene, &selected).learn(Some(&learn));
+        let mut state = CanvasInput::default();
+        let centre = scene.module(1).unwrap().widget_bounds(0).unwrap().center();
+        let mut events = drive(&canvas, &mut state, &click(PointerButton::Left), centre);
+        events.extend(drive(
+            &canvas,
+            &mut state,
+            &Event::Pointer(PointerEvent::Released(PointerButton::Left)),
+            centre,
+        ));
+        events
+    };
+    let learns = |events: &[CanvasEvent]| events.iter().any(|e| matches!(e, CanvasEvent::Learn { .. }));
+    assert!(learns(&events_of(None)), "a select list arms");
+    assert!(
+        !learns(&events_of(Some(crate::AppList { reset: 0 }))),
+        "an app list arms nothing"
+    );
 }

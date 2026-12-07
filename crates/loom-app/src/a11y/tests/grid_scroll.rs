@@ -13,7 +13,7 @@ use loom_ui_core::UiId;
 
 /// The widget index of `test.sequence`'s Rows grid: eight gate lanes, 16
 /// steps across, on a slot of 64.
-const ROWS: usize = 3;
+const ROWS: usize = 4;
 
 /// The UI ID of `test.sequence`'s grid on `slot`, on module 1.
 fn grid(slot: &str) -> UiId {
@@ -156,6 +156,9 @@ fn a_reader_scroll_takes_the_cell_along() {
     ui.a11y_action(&bar(), Action::ScrollRight);
     let _ = ui.redraw();
     assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&lane(2).with(16u64)));
+    // The grid's current cell went along with it.
+    let current = ui.app().session.grid_cell(1, ROWS).expect("a current cell");
+    assert_eq!((current.lane, current.step), (2, 16));
 }
 
 /// A cell's menu closes when a scroll takes its cell out of view, and

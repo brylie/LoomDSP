@@ -268,7 +268,7 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 | Input | `phase` (phase, default **bar phase**) |
 | Outputs | `out` (bipolar, −1 to 1; the Wavetable shape plays its table as stored, which can pass 1), `out90` (the same wave a quarter cycle ahead), `phase` (the 0 to 1 phase being used) |
 | Parameters | `sync`: 0 Free (default), 1 Synced. `rate`: 0.01 to 50 Hz, logarithmic, default 1. `cycles`: whole number 1 to 16, default 1. `shape`: 0 Sine (default), 1 Triangle, 2 Ramp up, 3 Ramp down, 4 Square, 5 Wavetable ([wavetables](wavetables.md#the-lfos-wavetable-shape)). With Wavetable come a `table` slot and a `position` knob, 0 to 1, default 0, shown only for this shape |
-| Panel | A shape preview, a select list for `sync`, a select list for `shape`, knobs for `rate` and `cycles`. With the Wavetable shape, the frames view of `table` with `position` as its marker, and a knob for `position` |
+| Panel | A shape preview, a select list for `sync`, a select list for `shape`, a knob for `rate` and a number for `cycles`, one of them shown at a time, in one centred place ([panels](panels.md), principle 11). With the Wavetable shape, the frames view of `table` with `position` as its marker, and a knob for `position` |
 
 - **Free:** an internal phase moves at `rate` Hz while `phase` has no cable. **Synced:** the used phase is `fract(phase × cycles)`, so `cycles` is how many waves fit in one input cycle. `rate` is ignored. A whole `cycles` keeps the wave continuous where the input wraps.
 - **A cable in `phase` drives the LFO in either mode** ([ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md)). The used phase is then `fract(phase × cycles)`, as in Synced mode, and `rate` is ignored. The mode picks the source only while `phase` is unplugged: Free runs at `rate`, Synced follows the bar phase. A voice past a narrower cable counts as unplugged. *Why:* a patched jack always does something, as a normalled jack does, so phase follows one rule on every module. The port's default stays the bar phase, because the engine binds defaults when the patch changes, not when a parameter moves ([clock.md](clock.md#default-inputs)).
@@ -331,7 +331,7 @@ Both follow `loom.filter.svf`: an `in` port, a `cutoff` input in pitch units add
 |---|---|
 | Output | `out` |
 | Parameters | `source`: 0 Controller (default), 1 Pitch bend, 2 Aftertouch. `controller`: whole number 0 to 127, default 1. `channel`: whole number 0 to 16, default 0 (all). `smoothing`: 0 to 0.5 s, default 0.005 |
-| Panel | A select list for `source`, a number for `controller`, knobs for `channel` and `smoothing` |
+| Panel | A select list for `source` and a number for `controller` in one row; a number for `channel` and a knob for `smoothing` in the next ([panels](panels.md), principle 11) |
 
 | Source | Output |
 |---|---|

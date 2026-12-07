@@ -2262,6 +2262,79 @@
             "nearest_role": { "role": "roles.light_off", "delta_e": 0.0, "vision": "normal" }
           }
         }
+      },
+      "cell_segment_gap": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The room between a repeat's segments, side by side in its cell (panel-widgets.md, Step grid, Step attributes).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "cell_tick": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.7686, 0.7843, 0.8157], "alpha": 1.0000, "hex": "#c4c8d0" },
+        "$description": "The tick in the top right corner of an off gate that holds an attribute other than its default that the view does not show: a mark 3:1 on the tile, inside a band of tile colour, so it never touches what the cell holds under it.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "colour",
+            "use": "mark",
+            "checked_on": [{ "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 8.10 }],
+            "nearest_role": { "role": "roles.audio", "delta_e": 11.8, "vision": "protanopia" }
+          }
+        }
+      },
+      "cell_tick_side": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The side of that tick, a square.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "playing_width": {
+        "$type": "dimension",
+        "$value": { "value": 2.5, "unit": "px" },
+        "$description": "The width on screen of the playing step's outline, in `roles.light_on`, with a band of tile colour an `edge` wide inside it: wider than the focus ring and with round corners, so the two differ by shape, and touching the tile alone, so it shows on a filled cell (panel-widgets.md, Step grid, Playing step).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "playing_marker_width": {
+        "$type": "dimension",
+        "$value": { "value": 15, "unit": "px" },
+        "$description": "The width of the playing step's filled marker in the row above the lanes: half a cell.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "playing_marker_height": {
+        "$type": "dimension",
+        "$value": { "value": 7.5, "unit": "px" },
+        "$description": "The height of that marker: half a grid unit.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "playing_marker_gap": {
+        "$type": "dimension",
+        "$value": { "value": 3.75, "unit": "px" },
+        "$description": "The room between the marker and the top of its column.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
       }
     },
     "clock_mark": {

@@ -22,8 +22,8 @@ All primitives follow the signal model: timing is **phase**, events are **gates*
 |---|---|---|---|
 | **Note Cycle** | bar phase, play (gate) | pitch, gate, velocity, end (trigger) | Plays [stored notes](module-data.md#notes) in a loop that is *length* bars long. Play counts as high when not connected, so a cycle with nothing patched is a plain sequencer. Its editor is a piano roll: one module type, not two ([#681](https://github.com/brylie/LoomDSP/issues/681)). Mono first; the polyphonic version has a voice count and outputs a bundle ([polyphony](polyphony.md#a-note-cycle-with-overlapping-notes-m3)). |
 | **Audio Cycle** | bar phase, play (gate) | left, right, end (trigger) | Plays a stored audio loop that is *length* bars long. Fades over a few milliseconds when play changes, to avoid clicks. Recording follows OQ-15. |
-| **Clock Divide** | trigger, reset | trigger | Fires on every Nth incoming trigger. "Loop twice, then move on." |
-| **Counter** | trigger, reset | phase, wrap (trigger) | Counts triggers from 0 to N-1. The phase output is count ÷ N, so any phase-reading module can follow it. Wrap fires when the count returns to 0. |
+| **Clock Divide** | trigger, reset | trigger | With Offset 0 it fires on the first trigger after the start or a reset, then on every Nth. With Offset N minus 1 it fires on the Nth instead: "loop twice, then move on." |
+| **Counter** | trigger, reset | phase, wrap (trigger) | Counts triggers from 0 to N-1. The first trigger after the start or a reset plays step 1 (count 0). The phase output is count ÷ N, so any phase-reading module can follow it. Wrap fires when the count returns to 0. |
 | **Step Select** | phase, enable (gate) | N gates | Exactly one output is high: the step that the phase points at (step = floor(phase × N)). All outputs are low while enable is low. Enable counts as high when not connected. |
 
 **Status:** the Counter and Step Select rows are Implemented (details below), and Clock Divide is ([clock](clock.md#clock-divide-details)). The cycles are planned for M3.
@@ -39,13 +39,13 @@ Logic modules (OR, AND, compare, probability) come from FR-LIB-05 and FR-LIB-22.
 | ID | `loom.logic.counter` (MT-LOGIC-04) |
 | Inputs | `trigger` (trigger, default 0), `reset` (trigger, default 0) |
 | Outputs | `phase` (phase), `wrap` (trigger) |
-| Parameters | `steps`, 1 to 64, default 4; `first` ("First trigger"), Moves (default) or Stays |
-| Panel | Number `steps`, readout of the step, select list `first`, wrap light |
+| Parameters | `steps`, 1 to 64, default 4 |
+| Panel | Number `steps`, readout of the step, wrap light |
 
 - **The phase,** with N for `steps`, is the smallest `f32` that is not below count ÷ N (`loom_dsp::phase::fraction`). *Why rounded up:* rounded to the nearest, a reader with N steps can be one step early. Rounded up, a reader with any number of steps from 1 to 64 is on the right step, and 1/2 is still exactly 1/2 ([why a count is rounded up](../learn/phase-and-cycles.md#a-count-read-back-from-a-phase)).
-- **The first trigger.** On Moves, the first trigger after the start or a reset moves to the second step. On Stays, it plays the first step, and the one after it moves. *Why a choice:* a trigger at the end of a loop means "this one is done", and a trigger on a beat means "play one now". The first wants Moves, the second Stays.
-- **Wrap** fires only when a trigger moves from the last step to the first. A reset never fires it. On Moves, the first wrap comes on trigger N, and on Stays on trigger N + 1, because the first trigger only plays the first step. After that, it comes every N triggers on both. *Why:* a wrap means every step has had its turn, which is what "after N times" counts.
-- **Reset and trigger on the same frame.** The reset comes first, so the trigger is the first one after it: on Moves the count is then 1, on Stays 0. With one step, Moves has no second step to go to, so the count stays 0 and `wrap` fires. It is the rule of [Clock Divide](clock.md#clock-divide-details).
+- **The first trigger plays step 1.** The first trigger after the start or a reset stays on the first step, and the one after it moves. *Why:* it is the rule of every module a clock moves one step at a time ([clock](clock.md#clock-divide-details)): after a reset, the first clock plays the first step, so a clock on the beat plays step 1 on the downbeat. A patch whose triggers mean "this one is done", such as the ends of loops, makes its start the first clock too (rule 4).
+- **Wrap** fires only when a trigger moves from the last step to the first. A reset never fires it. The first wrap comes on trigger N + 1, because the first trigger only plays the first step. After that, it comes every N triggers. *Why:* a wrap means every step has had its turn, which is what "after N times" counts.
+- **Reset and trigger on the same frame.** The reset comes first, so the trigger is the first one after it, and the count is 0. With one step, the count stays 0 and `wrap` does not fire. It is the rule of [Clock Divide](clock.md#clock-divide-details), which fires on that trigger.
 - **Turning `steps` down below the count** shows the last step, and the next trigger wraps. Turning it up again goes on from the count.
 - **At N = 2, neither Phase Trigger nor Phase Scale sees the wrap,** because the phase jumps by exactly half a cycle and a wrap is a jump of more. At N = 1 the phase is always 0. Use `wrap` in both cases.
 - **The readout** counts steps from 1. Its face waits for the Event lanes ([#951](https://github.com/brylie/LoomDSP/issues/951)).
@@ -53,9 +53,9 @@ Logic modules (OR, AND, compare, probability) come from FR-LIB-05 and FR-LIB-22.
 
 Acceptance criteria:
 
-- [x] On Moves, N triggers give the steps in order and one wrap. On Stays, the first wrap comes on trigger N + 1. After that a wrap comes every N triggers on both. A reset alone gives the first step and no wrap. With one step, a trigger on the same frame as a reset wraps on Moves and not on Stays (test).
+- [x] N triggers give the steps in order. The first wrap comes on trigger N + 1, and after that one every N triggers. A reset alone gives the first step and no wrap. With one step, a trigger on the same frame as a reset does not wrap (test).
 - [x] For N and readers from 1 to 64, a reader of the phase is on the right step (test).
-- [x] On Moves the first trigger moves, on Stays it does not, at the start and after a reset (test).
+- [x] The first trigger does not move, at the start and after a reset (test).
 - [x] At N = 2, Phase Trigger stays low after its first frame, and Phase Scale counts no wraps (test).
 - [x] The output is the same at block sizes 1, 77, and 512 (reference test).
 
@@ -88,6 +88,7 @@ Acceptance criteria:
 - [x] A bad phase holds the step, and a held step past the end is the last step (test).
 - [x] Three steps follow each other in a loop through Gate Shaper's `end` and a Counter, each on its exact frame (`steps_follow_each_other_in_a_loop`).
 - [x] Two parts of two loops, each loop twice and each part two rounds, take turns: A, B, A, with exactly one gate high on every frame (`two_parts_take_turns`, FR-LIB-22). A bar trigger stands in for a loop's end, until the cycles are built.
+- [x] The Transport's Reset sends the song to part A's first loop one frame after the reset, running on B, stopped on B and then Run, and during A2, with no frame of the old loop after it and no frame of B2 when B comes back; one gate is high on every later frame, at block sizes 1, 77, and 512 (`a_reset_sends_the_song_to_the_top`).
 - [x] The output is the same at block sizes 1, 77, and 512 (reference test).
 
 ## Rules
@@ -97,9 +98,9 @@ Each rule has a reason, so later changes can be judged against it.
 1. **Cycles read the clock's bar phase, not their own clock.** Length in bars is a parameter. *Why:* every cycle follows the same clock, so loops stay in sync, change tempo together, and never drift.
 2. **Restart or join.** A cycle counts bar wraps internally to know where it is in its loop. In *restart* mode (the default), it starts from its beginning when play goes high. In *join* mode, it keeps counting while stopped and enters in step with the global position. *Why:* rotation needs each loop to start from its beginning; layered loops need to stay aligned with each other.
 3. **End fires only while playing.** *Why:* the end outputs of a whole group can then be combined with one OR, and only the playing cycle advances the count.
-4. **Switches happen on loop boundaries.** Patched logic is driven by end triggers, which come at loop ends, so no separate quantise step is needed. Manual triggers (a pad, a button) go through a clock quantiser first (FR-LIB-16). *Why:* musical changes land on the beat by construction.
+4. **Switches happen on loop boundaries.** Patched logic is driven by end triggers, which come at loop ends, so no separate quantise step is needed. The first switch is the start: a part's restart, or the song's start, also goes to its Counter's `trigger`, and plays step 1, as every first clock after a reset does. Each end after that moves one step. Manual triggers (a pad, a button) go through a clock quantiser first (FR-LIB-16). *Why:* musical changes land on the beat by construction.
 5. **Location does not matter.** Play inputs are ordinary gates. *Why:* loopers can sit anywhere on the canvas, or inside different sub-patches, and still rotate.
-6. **A part restarts from its first loop.** When a part's enable rises, its counter resets. *Why:* a part should sound the same each time it comes back.
+6. **A part restarts from its first loop.** When a part's enable rises, its Counter and Clock Divides reset, and the restart is the Counter's first clock (rule 4). *Why:* a part should sound the same each time it comes back.
 
 ## Worked example
 
@@ -109,10 +110,13 @@ Part A has four audio cycles, plays each loop twice, and is done after two round
 flowchart LR
     subgraph partA[Part A]
         A1[Audio Cycle A1] & A2[A2] & A3[A3] & A4[A4] -- end --> orA[OR]
-        orA --> divA[Clock Divide<br/>N=2: loops each] --> cntA[Counter<br/>N=4]
+        orA --> divA[Clock Divide<br/>N=2, Offset 1: loops each] --> stepA[OR]
+        restartA[restart] --> startA[Gate Shaper] -- start --> stepA
+        startA -- start --> resetA[OR] -- reset --> divA & cntA & roundsA
+        stepA --> cntA[Counter<br/>N=4]
         cntA -- phase --> selA[Step Select<br/>4 steps]
         selA -- play --> A1 & A2 & A3 & A4
-        cntA -- wrap --> roundsA[Clock Divide<br/>N=2: rounds]
+        cntA -- wrap --> roundsA[Clock Divide<br/>N=2, Offset 1: rounds]
     end
 
     subgraph partB[Part B]
@@ -123,6 +127,11 @@ flowchart LR
 
     roundsA -- done --> orParts[OR]
     roundsB -- done --> orParts
+    start[song start] -- first clock --> orParts
+    resetT[Transport reset] & playing[Transport playing] --> andReset[AND] -- first clock while running --> orParts
+    resetT -- reset --> song
+    resetT --> notReset[NOT] -- enable --> parts
+    resetT -- reset --> resetA
     orParts --> song[Counter<br/>N=2: parts] -- phase --> parts[Step Select<br/>parts]
     parts -- enable --> selA
     parts -- enable --> selB
@@ -130,6 +139,17 @@ flowchart LR
 ```
 
 The song level uses the same two primitives as the part level: a counter driving a step select. Arrangement is a step sequencer of step sequencers.
+
+Each Counter's first clock plays its step 1 (rule 4). A part's restart, which comes when its enable rises, resets its Clock Divides and Counter and is also the Counter's first clock, so the part starts on its first loop. The song's start, the Transport's `playing` made a trigger by a Gate Shaper's `start`, is the song Counter's first clock, so part A plays first. Both Clock Divides take Offset 1, so each fires after two triggers, on the second: the loop changes after two plays, and "done" comes after two rounds, after each loop has played twice in each round (16 loop plays).
+
+A stop and a start move the song on to its next part.
+
+The Transport's Reset sends the song back to the top, to part A's first loop, one frame after the reset, running or stopped. Its `reset` trigger fires only on a reset or a MIDI Start, never on a new time signature ([clock](clock.md#transport-details)). Four cables do it:
+
+- It resets the song Counter, so the song is on part A.
+- An AND of it and the Transport's `playing` goes into the song Counter's clock OR. While the transport runs, the reset is then also the Counter's first clock, and the next "done" moves on to part B. While stopped, the start on Run is that first clock, as at the beginning.
+- A NOT of it goes into the parts Step Select's `enable`, so every part's gate is low for that one frame. The part that stays enabled then restarts through its own restart, and so do its cycles.
+- In each part, an OR of the restart's start and the reset goes into the resets of both Clock Divides and the Counter. The part is then on its first loop from the reset's own frame. Without it, the part would show its old loop for one frame while its restart is on its way, and that frame could start a cycle.
 
 The automated version of this example is the M3 exit test ([#55](https://github.com/brylie/LoomDSP/issues/55)).
 
@@ -143,9 +163,9 @@ Working with only primitives is powerful but slow, as Pure Data shows. LoomDSP k
 
 | Abstraction | Made from | Ports |
 |---|---|---|
-| **Looper Group** | N cycles, an OR of their ends, Clock Divide (loops per cycle), Counter, Step Select | bar phase, enable, reset; round done (trigger); mixed audio or notes |
+| **Looper Group** | N cycles, an OR of their ends, Clock Divide (loops per cycle, Offset one less), an OR of its output and the restart as a trigger, Counter, Step Select, and an OR of the restart and the reset into the resets of the Clock Divides and the Counter | bar phase, enable, reset; round done (trigger); mixed audio or notes |
 | **Part** | A Looper Group plus a rounds counter | bar phase, start; done (trigger) |
-| **Song Sequencer** | Counter and Step Select over parts | done triggers in; enable gates out |
+| **Song Sequencer** | Counter and Step Select over parts, with the reset into the Counter's reset, an AND of the reset and playing into its clock, and a NOT of the reset into the Step Select's `enable` | done triggers, reset, playing in; enable gates out |
 
 Rule options for Looper Group: round robin, random, or chosen by an input. Users' own saved abstractions use the same format, which is how the shared library grows (FR-SHARE-*).
 

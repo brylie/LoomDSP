@@ -629,7 +629,7 @@ fn scope() {
 
 #[test]
 fn divide() {
-    // A trigger every 10 ms, divided by 3 with offset 1, reset at 55 ms.
+    // A trigger every 10 ms, divided by 3 with offset 0, reset at 55 ms.
     let render = Harness::new(&logic::DIVIDE)
         .seconds(0.1)
         .input(
@@ -638,7 +638,7 @@ fn divide() {
         )
         .input("reset", Signal::gate(0.055, 0.056))
         .param("n", 3.0)
-        .param("offset", 1.0)
+        .param("offset", 0.0)
         .check(reference!("divide"));
     let fired: Vec<usize> = render
         .output("trigger")
@@ -647,9 +647,9 @@ fn divide() {
         .filter(|&(_, &value)| value == 1.0)
         .map(|(frame, _)| frame / 480 + 1)
         .collect();
-    // Triggers 2 and 5 fire. The reset falls before trigger 7, which then
-    // counts as the first again, so 8 fires.
-    assert_eq!(fired, [2, 5, 8]);
+    // The first trigger fires, then every third: 1 and 4. The reset falls
+    // before trigger 7, which is then the first again, so 7 and 10 fire.
+    assert_eq!(fired, [1, 4, 7, 10]);
 }
 
 #[test]

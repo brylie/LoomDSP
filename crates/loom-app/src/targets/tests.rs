@@ -116,7 +116,8 @@ fn every_part_of_every_module_round_trips_through_its_name() {
 }
 
 /// A data widget is found by its slot's name, after everything else, and
-/// `data:` finds a data widget only. `test.sequence`'s Rows slot is named
+/// `data:` finds a data widget only; `show:` finds a grid's attribute
+/// picker. `test.sequence`'s Rows slot is named
 /// `length`, as its parameter is, so it takes `data:`; its `pattern` slot's
 /// name is its own. Every widget's name finds it again.
 #[test]
@@ -137,6 +138,17 @@ fn a_data_widget_shares_its_name_and_round_trips() {
     let pattern = Part::Data(seq, grid("pattern"));
     assert_eq!(find(graph, h, seq, "pattern"), Ok(pattern), "a name of its own");
     assert_eq!(name(graph, h, pattern), Some(format!("{seq}:pattern")));
+    // The grid's attribute picker has one name, by its grid's slot.
+    let picker = Part::Data(
+        seq,
+        widgets.iter().position(|w| w.shows_grid() == Some("pattern")).unwrap(),
+    );
+    assert_eq!(find(graph, h, seq, "show:pattern"), Ok(picker));
+    assert_eq!(name(graph, h, picker), Some(format!("{seq}:show:pattern")));
+    assert!(
+        find(graph, h, seq, "show:length").is_err(),
+        "the Rows grid has no picker"
+    );
     for (index, widget) in widgets.iter().enumerate() {
         let part = if widget.is_control() {
             Part::Control(seq, index)

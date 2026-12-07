@@ -635,16 +635,17 @@ fn a_lane_name_shows_its_whole_name_on_hover() {
         .add_module("test.sequence")
         .expect("the test modules are registered in tests")
         .0;
-    // Beside the patch, on screen.
-    ui.app_mut().session.positions.insert(id, (600.0, 0.0));
+    // Beside the patch, clear of its tiles, and in view.
+    ui.app_mut().session.positions.insert(id, (1500.0, 0.0));
     ui.app_mut().commit();
+    ui.centre_on(id);
     let _ = ui.redraw();
     let (name, cells) = {
         let module = ui.app().session.scene.module(id).expect("the tile");
-        let WidgetViewKind::Grid(grid) = &module.panel.widgets[0].kind else {
+        let WidgetViewKind::Grid(grid) = &module.panel.widgets[1].kind else {
             panic!("the pattern's grid")
         };
-        let origin = module.widget_bounds(0).unwrap().position();
+        let origin = module.widget_bounds(1).unwrap().position();
         let cell = grid.lane_origin(origin, 0);
         (
             grid.name_rect(origin, 0).center(),
@@ -673,14 +674,14 @@ fn a_lane_name_shows_its_whole_name_on_hover() {
     }
     assert_eq!(
         rest_on(&mut ui, cells),
-        Some(loom_canvas::HoverTarget::Cell(id, 0, 0, 0))
+        Some(loom_canvas::HoverTarget::Cell(id, 1, 0, 0))
     );
     let words = painted(&mut ui);
     assert!(
         words.iter().any(|text| text == "Step 1 of 16, off, 0.00"),
         "the cell's words: {words:?}"
     );
-    assert_eq!(rest_on(&mut ui, name), Some(loom_canvas::HoverTarget::Lane(id, 0, 0)));
+    assert_eq!(rest_on(&mut ui, name), Some(loom_canvas::HoverTarget::Lane(id, 1, 0)));
     let texts = painted(&mut ui);
     assert!(
         texts.iter().any(|text| text == "Gate and value"),

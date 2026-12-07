@@ -31,7 +31,7 @@ Combines up to four gates with And, Or, or Xor; only inputs with a cable count. 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Operation** (`op`) | And, Or, or Xor | And | And: all connected inputs are high. Or: any is high. Xor: an odd number are high. |
-| **Invert** (`invert`) | 0 to 1, whole numbers | 0 | Flips the result. |
+| **Invert** (`invert`) | Off or On | Off | Flips the result. |
 
 ## Panel
 

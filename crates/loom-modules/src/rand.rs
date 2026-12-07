@@ -6,7 +6,6 @@ use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
     PortSpec, ProcessContext, SignalType, Widget,
 };
-use loom_core::{FillsRole, roles};
 use loom_dsp::random::Rng;
 use loom_rt::Smoothed;
 
@@ -182,7 +181,7 @@ pub static RANDOM: ModuleDescriptor = ModuleDescriptor {
     ),
     displays: &[],
     data: &[],
-    roles: &[FillsRole::of(&roles::MODULATOR)],
+    roles: &[],
 };
 
 /// One output of Random. `position` is where the output is going, from 0 to

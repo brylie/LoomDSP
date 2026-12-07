@@ -158,22 +158,16 @@ impl CanvasModel<'_> {
                 cell: Some((lane, _)),
             }) if idle => {
                 let scrolls = self.grid_can_scroll(module, widget);
-                self.scene
-                    .module(module)
-                    .and_then(|tile| match &tile.panel.widgets.get(widget)?.kind {
-                        WidgetViewKind::Grid(view) => Some(view.lanes.get(lane)?.form),
-                        _ => None,
-                    })
-                    .map(|form| match (form, scrolls) {
-                        (LaneForm::Gates, false) => GATE_HINT,
-                        (LaneForm::Values, false) => VALUE_HINT,
-                        (LaneForm::Both, false) => BOTH_HINT,
-                        (LaneForm::Chords, false) => CHORD_HINT,
-                        (LaneForm::Gates, true) => GATE_SCROLL_HINT,
-                        (LaneForm::Values, true) => VALUE_SCROLL_HINT,
-                        (LaneForm::Both, true) => BOTH_SCROLL_HINT,
-                        (LaneForm::Chords, true) => CHORD_SCROLL_HINT,
-                    })
+                self.lane_form(module, widget, lane).map(|form| match (form, scrolls) {
+                    (LaneForm::Gates, false) => GATE_HINT,
+                    (LaneForm::Values, false) => VALUE_HINT,
+                    (LaneForm::Both, false) => BOTH_HINT,
+                    (LaneForm::Chords, false) => CHORD_HINT,
+                    (LaneForm::Gates, true) => GATE_SCROLL_HINT,
+                    (LaneForm::Values, true) => VALUE_SCROLL_HINT,
+                    (LaneForm::Both, true) => BOTH_SCROLL_HINT,
+                    (LaneForm::Chords, true) => CHORD_SCROLL_HINT,
+                })
             }
             // Over the scrollbar's row or the lane names of a grid that
             // can scroll, the line says how.
@@ -215,10 +209,14 @@ impl CanvasModel<'_> {
         let Some((view, origin, data)) = self.grid_parts(module, widget) else {
             return;
         };
-        let form = view.lanes[lane].form;
-        let Some(&current) = data.lanes.get(lane).and_then(|cells| cells.get(step)) else {
+        let shows = data.shows;
+        let form = shows.form(view.lanes[lane].form);
+        let Some(current) = self.shown_cell(module, widget, lane, step) else {
             return;
         };
+        // A press on a drawn cell makes it the grid's current cell, a chord
+        // too, so Enter goes inside there.
+        state.grid_moved = Some((module, widget, lane, step));
         // Chords are set by the module: a press, a drag, and a double-click
         // do nothing.
         if form == LaneForm::Chords {
@@ -245,6 +243,7 @@ impl CanvasModel<'_> {
                 widget,
                 edit,
                 moving: false,
+                shows,
             });
         };
         let drawing = state.modifiers.alt && matches!(form, LaneForm::Values | LaneForm::Both);
@@ -292,6 +291,7 @@ impl CanvasModel<'_> {
             start: screen,
             moved: false,
             drag,
+            shows,
             due: None,
         };
     }
@@ -318,12 +318,13 @@ impl CanvasModel<'_> {
             start,
             moved,
             drag,
+            shows,
             ..
         } = &mut state.interaction
         else {
             return;
         };
-        let (module, widget, lane, step) = (*module, *widget, *lane, *step);
+        let (module, widget, lane, step, shows) = (*module, *widget, *lane, *step, *shows);
         if !*moved && start.distance(screen) > CLICK_SLOP {
             *moved = true;
             // A pressed cell's fill ends here.
@@ -338,6 +339,7 @@ impl CanvasModel<'_> {
                 widget,
                 edit,
                 moving: true,
+                shows,
             });
         };
         // A step the drag reached may be past the lane's end now, if its
@@ -410,6 +412,7 @@ impl CanvasModel<'_> {
             start,
             moved,
             drag,
+            shows,
             ..
         } = grid
         else {
@@ -429,6 +432,7 @@ impl CanvasModel<'_> {
                         on: !on,
                     },
                     moving: false,
+                    shows,
                 },
             );
         }

@@ -48,7 +48,7 @@ pub enum ProbeTarget {
     Output(OutputRef),
     /// The transport's bar phase: 0 to 1 once per bar.
     BarPhase,
-    /// The transport's beat phase: 0 to 1 once per quarter-note beat.
+    /// The transport's beat phase: 0 to 1 once per beat, the note value of the time signature's bottom number.
     BeatPhase,
 }
 

@@ -175,6 +175,12 @@ fn high(frames: usize, at: &[usize]) -> Vec<f32> {
     (0..frames).map(|i| trigger(at.contains(&i))).collect()
 }
 
+/// The scale each value of the `scale` output names, read back as the
+/// pitch modules read it.
+fn which(tables: &ScaleTables, scale: &[f32]) -> Vec<usize> {
+    scale.iter().map(|&x| tables.index(x)).collect()
+}
+
 /// The `root`, `changed`, and `scale` outputs of a module in `mode` over
 /// `tables`, with these inputs.
 fn play(tables: &ScaleTables, mode: f32, next: &[f32], select: &[f32], reset: &[f32]) -> [Vec<f32>; 3] {
@@ -194,15 +200,18 @@ fn play(tables: &ScaleTables, mode: f32, next: &[f32], select: &[f32], reset: &[
     outputs
 }
 
-/// Step: each `next` moves to the next scale, on the trigger's frame, and
-/// wraps after the last; `changed` fires on each move, and `root` gives the
-/// active root's pitch.
+/// Step: the first `next` after the start stays on scale 1, then each moves
+/// to the next scale, on the trigger's frame, and wraps after the last;
+/// `changed` fires on each move, and `root` gives the active root's pitch.
 #[test]
 fn step_moves_on_each_trigger_and_wraps() {
     let tables = rooted(3);
     let frames = 10;
-    let [root, changed, scale] = play(&tables, 0.0, &high(frames, &[2, 5, 8]), &[0.0; 10], &[0.0; 10]);
-    assert_eq!(scale, [0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 0.0, 0.0]);
+    let [root, changed, scale] = play(&tables, 0.0, &high(frames, &[0, 2, 5, 8]), &[0.0; 10], &[0.0; 10]);
+    assert_eq!(which(&tables, &scale), [0, 0, 1, 1, 1, 2, 2, 2, 0, 0]);
+    // The output is a phase: scale k of 3 is k / 3, read back exactly.
+    assert_eq!(scale[3], fraction(1, 3));
+    assert_eq!(scale[6], fraction(2, 3));
     assert_eq!(changed, high(frames, &[2, 5, 8]));
     assert_eq!(root[3], tables.tuning.pitch_of(1, 0));
     assert_eq!(root[6], tables.tuning.pitch_of(2, 0));
@@ -217,29 +226,33 @@ fn the_readout_counts_the_active_scale_from_one() {
     let mut shown = [0.0; 1];
     module.displays(&mut shown);
     assert_eq!(shown, [1.0]);
-    let next = high(4, &[1, 3]);
-    let mut outputs = [vec![0.0; 4], vec![0.0; 4], vec![0.0; 4]];
+    let next = high(5, &[0, 2, 4]);
+    let mut outputs = [vec![0.0; 5], vec![0.0; 5], vec![0.0; 5]];
     let [root, changed, scale] = &mut outputs;
-    let ctx = ProcessContext::new(48_000.0, 4, &[]).with_scale(&tables, &[]);
+    let ctx = ProcessContext::new(48_000.0, 5, &[]).with_scale(&tables, &[]);
     loom_core::testing::run_with_context(
         &mut module,
         &ctx,
-        &[&next, &[0.0; 4], &[0.0; 4]],
+        &[&next, &[0.0; 5], &[0.0; 5]],
         &[true, true, true],
         &mut [root, changed, scale],
     );
     module.displays(&mut shown);
-    assert_eq!(outputs[2][3], 2.0);
+    assert_eq!(tables.index(outputs[2][4]), 2);
     assert_eq!(shown, [3.0]);
 }
 
-/// `reset` goes back to scale 1, and wins over a `next` on the same frame.
+/// `reset` goes back to scale 1 and waits: the next `next`, on the same
+/// frame or later, stays there, and the one after moves on.
 #[test]
-fn reset_goes_back_to_the_first_scale_and_wins() {
+fn reset_goes_back_to_the_first_scale_and_waits() {
     let tables = rooted(3);
-    let [_, changed, scale] = play(&tables, 0.0, &high(8, &[1, 3, 6]), &[0.0; 8], &high(8, &[6]));
-    assert_eq!(scale, [0.0, 1.0, 1.0, 2.0, 2.0, 2.0, 0.0, 0.0]);
-    assert_eq!(changed, high(8, &[1, 3, 6]));
+    let [_, changed, scale] = play(&tables, 0.0, &high(9, &[1, 3, 6, 8]), &[0.0; 9], &high(9, &[6]));
+    assert_eq!(which(&tables, &scale), [0, 0, 0, 1, 1, 1, 0, 0, 1]);
+    assert_eq!(changed, high(9, &[3, 6, 8]));
+    let [_, changed, scale] = play(&tables, 0.0, &high(8, &[1, 3, 5, 7]), &[0.0; 8], &high(8, &[4]));
+    assert_eq!(which(&tables, &scale), [0, 0, 0, 1, 0, 0, 0, 1]);
+    assert_eq!(changed, high(8, &[3, 4, 7]));
 }
 
 /// Select: the active scale is `floor(select × scales)`, held to the scales;
@@ -250,7 +263,7 @@ fn select_picks_by_value() {
     let select = [0.0, 0.24, 0.25, 0.5, 0.99, 1.0, 7.0, -1.0, f32::NAN];
     let frames = select.len();
     let [_, _, scale] = play(&tables, 1.0, &high(frames, &[1, 3]), &select, &high(frames, &[6]));
-    assert_eq!(scale, [0.0, 0.0, 1.0, 2.0, 3.0, 3.0, 3.0, 0.0, 0.0]);
+    assert_eq!(which(&tables, &scale), [0, 0, 1, 2, 3, 3, 3, 0, 0]);
 }
 
 /// With one scale, `next` keeps it and `changed` stays low.

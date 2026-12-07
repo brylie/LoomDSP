@@ -39,15 +39,15 @@ Bends a signal through a curve to add harmonics.
 
 ## Panel
 
-13 by 14 grid units.
+14 by 14 grid units.
 
 - Shape preview: **Shape** (`out`) (read-only)
 - Select: **Curve** (`curve`)
+- Number: **Harmonic** (`harmonic`)
 - Toggle: **Match** (`match`)
 - Knob: **Drive** (`drive`)
 - Knob: **Bias** (`bias`)
 - Knob: **Tone** (`tone`)
-- Knob: **Harmonic** (`harmonic`)
 - Knob: **Mix** (`mix`)
 - Knob: **Output** (`output`)
 

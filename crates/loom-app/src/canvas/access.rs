@@ -22,8 +22,8 @@ use crate::a11y::tree::{Detail, GridCells, Piece, WidgetIds, list_id, piece_id, 
 use crate::clip::Hold;
 use crate::snapshot::{Rect as WorldRect, UiSnapshot, Widget};
 use loom_canvas::{
-    CanvasList, CanvasTyped, CanvasView, ControlPart, FocusedCell, GridView, LaneForm, WidgetViewKind, arrow_share,
-    option_bounds, part_bounds,
+    CanvasList, CanvasTyped, CanvasView, ControlPart, FocusedCell, GridAttribute, GridView, LaneForm, WidgetViewKind,
+    arrow_share, option_bounds, part_bounds,
 };
 use loom_core::ParamSpec;
 use loom_ui::CustomNodes;
@@ -238,7 +238,7 @@ fn panel_nodes(
             grid.add(nodes, window, bounds);
             continue;
         }
-        if let WidgetViewKind::Select { options } = &detail.kind {
+        if let WidgetViewKind::Select { options, .. } = &detail.kind {
             if let Some(open) = open {
                 add_list(widget_id, &detail.name, options, open, &designed, index, nodes);
             }
@@ -646,6 +646,7 @@ fn grid_description(name: &str, view: &GridView, cells: Option<&GridCells>) -> S
         }
         words.push(lane_summary(lane.form, cells, 0));
         words.extend(showing(cells, view.across, 0));
+        words.extend(attribute_note(lane.form, cells.data.shows));
     }
     words.push(GRID_INSIDE.to_owned());
     sentences(&words)
@@ -664,8 +665,8 @@ const GRABBED: &str = "Grabbed.";
 /// What a screen reader hears when Enter or Space grabs a cell's value:
 /// "Grabbed." and the keys that change it, the grabbed hint the status line
 /// shows, so the line keeps every word of it.
-pub(crate) fn grab_words() -> String {
-    sentences(&[GRABBED.to_owned(), loom_canvas::GRAB_HINT.to_owned()])
+pub(crate) fn grab_words(shows: GridAttribute) -> String {
+    sentences(&[GRABBED.to_owned(), loom_canvas::grab_hint(shows).to_owned()])
 }
 
 /// What a screen reader hears when Enter or Escape lets a cell's value go.
@@ -682,7 +683,7 @@ pub(crate) fn grab_said(
     let (before, after) = (before?, after?);
     let same = (before.lane, before.step) == (after.lane, after.step);
     match (before.grab, after.grab) {
-        (false, true) => Some(grab_words()),
+        (false, true) => Some(grab_words(after.shows)),
         (true, false) if same => Some(LET_GO_SAID.to_owned()),
         _ => None,
     }
@@ -834,6 +835,7 @@ impl GridNodes<'_> {
                 });
                 let mut words = vec![lane_summary(lane_view.form, self.cells, lane)];
                 words.extend(showing(self.cells, self.view.across, lane));
+                words.extend(attribute_note(lane_view.form, self.cells.data.shows));
                 let group = Access::new(Role::Group, lane_view.label.clone())
                     .description(sentences(&words))
                     .size_of_set(drawn);
@@ -917,11 +919,16 @@ impl GridNodes<'_> {
     /// a switch, a value cell a slider from 0 to 1 in steps of 1%, a cell
     /// of both lanes a slider that says its gate first and flips it on a
     /// Click, and a chord cell a read-only text input whose value is its
-    /// chord. A grabbed cell says so, with the keys that change it.
+    /// chord. A grabbed cell says so, with the keys that change it. In an
+    /// attribute view the cell is its attribute ([`attribute_access`]).
     fn cell_access(&self, lane: usize, step: usize, drawn: usize, grab: bool) -> Access {
         let lane_view = &self.view.lanes[lane];
         let name = cell_name(&lane_view.label, step, drawn);
         let cell = self.cells.data.lanes[lane][step];
+        let shows = self.cells.data.shows;
+        if let Some(words) = shows.words(lane_view.form, cell) {
+            return attribute_access(name, shows, cell, words, grab);
+        }
         let slider = |text: String| {
             let said = if grab {
                 sentences(&[text, GRABBED.to_owned(), loom_canvas::GRAB_HINT.to_owned()])
@@ -971,6 +978,63 @@ impl GridNodes<'_> {
             }
         }
     }
+}
+
+/// A cell's node in an attribute view, named `name`: a chance is a slider
+/// from 0 to 1 in steps of 1%, a repeat a slider from 1 to 4 in steps of 1,
+/// and an accent a switch. Its `words` ("chance 50%, gate off") go in the
+/// description, as every slider's value does (ui-layer.md, section 7, rule
+/// 4), and a grabbed cell adds the keys that change it (panel-widgets.md,
+/// Step grid, Step attributes).
+fn attribute_access(
+    name: String,
+    shows: GridAttribute,
+    cell: loom_canvas::GridCell,
+    words: String,
+    grab: bool,
+) -> Access {
+    let said = if grab {
+        sentences(&[words, GRABBED.to_owned(), loom_canvas::grab_hint(shows).to_owned()])
+    } else {
+        words
+    };
+    let number = match shows {
+        GridAttribute::Repeat => Value::Number {
+            value: f64::from(cell.repeat),
+            min: 1.0,
+            max: f64::from(loom_canvas::MOST_REPEAT),
+            step: Some(1.0),
+        },
+        GridAttribute::Accent => {
+            return Access::new(Role::Switch, name)
+                .value(Value::On(cell.accent))
+                .action(Action::Click)
+                .description(said);
+        }
+        GridAttribute::Chance | GridAttribute::Value => Value::Number {
+            value: crate::param::decimal(cell.chance),
+            min: 0.0,
+            max: 1.0,
+            step: Some(0.01),
+        },
+    };
+    Access::new(Role::Slider, name)
+        .value(number)
+        .action(Action::Increment)
+        .action(Action::Decrement)
+        .action(Action::SetValue)
+        .description(said)
+}
+
+/// What a chord lane's description adds in an attribute view: its cells
+/// show and take chords there too (panel-widgets.md, Step grid, Step
+/// attributes).
+pub(crate) const CHORDS_HAVE_NO_ATTRIBUTES: &str = "Chords have no chance, repeat or accent.";
+
+/// What lane `lane` of a grid of `form` adds to its description in the view
+/// `shows`: a chord lane in an attribute view says it has none.
+fn attribute_note(form: LaneForm, shows: GridAttribute) -> Option<String> {
+    (form == LaneForm::Chords && shows != GridAttribute::Value).then(|| CHORDS_HAVE_NO_ATTRIBUTES.to_owned())
 }
 
 /// A select's node, with its list open or closed: a combo box that offers

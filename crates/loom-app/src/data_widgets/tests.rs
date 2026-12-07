@@ -98,9 +98,9 @@ fn the_cells_are_the_pattern() {
     let data = shown(&controller, module, "pattern");
     assert_eq!(data.lanes.len(), 4);
     assert!(data.lanes.iter().all(|lane| lane.len() == 16), "no length: every step");
-    assert_eq!(data.lanes[0][2], GridCell { on: true, value: 0.75 });
-    assert_eq!(data.lanes[2][5], GridCell { on: false, value: 0.75 });
-    assert_eq!(data.lanes[1][2], GridCell { on: false, value: 0.0 });
+    assert_eq!(data.lanes[0][2], GridCell::new(true, 0.75));
+    assert_eq!(data.lanes[2][5], GridCell::new(false, 0.75));
+    assert_eq!(data.lanes[1][2], GridCell::new(false, 0.0));
     assert!(data.lanes[3][1].on && !data.lanes[3][0].on, "the chord");
     // The chord lane carries its chords in words, for the hover text; the
     // other lanes carry none. Each lane says how many steps its slot holds.
@@ -162,8 +162,15 @@ fn two_modules_at_their_defaults_are_two_sources() {
     let second = controller.add_module("test.sequence").unwrap();
     controller.commit().unwrap();
     let (_, widget, spec) = grid("scale");
-    let source =
-        |module: ModuleId| GridSource::of(module.0, controller.graph().node(module).unwrap(), widget, spec, None);
+    let source = |module: ModuleId| {
+        GridSource::of(
+            module.0,
+            controller.graph().node(module).unwrap(),
+            (widget, spec),
+            None,
+            loom_canvas::GridAttribute::Value,
+        )
+    };
     assert_eq!(source(first), source(first), "the same module, the same source");
     assert_ne!(source(first), source(second));
 }
@@ -210,7 +217,7 @@ fn a_tick_or_another_knob_works_out_no_cells() {
         .expect("a module with a parameter");
     let sequence = app.session.controller.add_module("test.sequence").unwrap();
     app.commit();
-    assert!(app.session.data_widgets.views().grid(sequence.0, 0).is_some());
+    assert!(app.session.data_widgets.views().grid(sequence.0, 1).is_some());
     let builds = app.session.data_widgets.builds();
     app.send(crate::Message::Lights(Vec::new().into()));
     app.send(crate::Message::Meters(Vec::new()));
@@ -289,7 +296,7 @@ fn a_short_lane_s_mark_names_its_knob() {
 
 /// A step grid on a slot that shares its name with a display value, as
 /// `test.sequence`'s `pattern` does, is no display: it is no tile display,
-/// and no light watches that value for it.
+/// and the only light it has is its lane's playing step, read as a step.
 #[test]
 fn a_grid_is_no_display_of_its_slots_name() {
     assert!(SEQUENCE.display_index("pattern").is_some(), "the shared name");
@@ -308,10 +315,9 @@ fn a_grid_is_no_display_of_its_slots_name() {
     ])));
     let _ = ui.redraw();
     let lights = ui.app().watched_lights().map(|watch| watch.lights).unwrap_or_default();
-    assert!(
-        lights.iter().all(|entry| entry.light != (id, pattern, 0)),
-        "no light on the grid"
-    );
+    let on_grid: Vec<_> = lights.iter().filter(|entry| entry.light == (id, pattern, 0)).collect();
+    assert_eq!(on_grid.len(), 1, "the playing step's light");
+    assert!(on_grid[0].playing, "read as a step, not as a light");
 }
 
 /// Each step grid of every module `registry` holds, with its canvas view.

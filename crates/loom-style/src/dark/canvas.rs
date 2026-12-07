@@ -177,6 +177,13 @@ pub(crate) const CANVAS: Canvas = Canvas {
         cell_radius: 2.5,
         cell_strip: 4.0,
         cell_pressed: hex(0x777D88),
+        cell_segment_gap: 2.0,
+        cell_tick: hex(0xC4C8D0),
+        cell_tick_side: 4.0,
+        playing_width: 2.5,
+        playing_marker_width: 15.0,
+        playing_marker_height: 7.5,
+        playing_marker_gap: 3.75,
     },
     tile: Tile {
         grid: 15.0,

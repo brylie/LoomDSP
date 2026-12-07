@@ -289,6 +289,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                         .map(|port| signal_role(port.signal)),
                 },
                 WidgetKind::Grid { spec } => WidgetViewKind::Grid(Box::new(crate::data_widgets::grid_view(d, w, spec))),
+                WidgetKind::GridShow => crate::data_widgets::picker_view(),
                 kind if w.is_control() => {
                     let spec = d.param_index(w.bind()).and_then(|index| d.control_spec(index, values));
                     crate::surface::view_kind(kind, spec.as_ref())
@@ -306,6 +307,8 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 output.map_or((label, HoverText::default()), |p| {
                     (label, HoverText::new(label, p.description, p.name))
                 })
+            } else if w.shows_grid().is_some() {
+                crate::data_widgets::picker_words()
             } else if let Some(slot) = w.data_slot() {
                 // A step grid of one lane has its lane's name as its
                 // caption; one of more lanes names them in a column and has
@@ -1172,8 +1175,11 @@ pub fn update_panel_values_dragging(
     for (id, node) in controller.graph().nodes() {
         let d = node.descriptor;
         for (index, w) in d.panel.widgets.iter().enumerate() {
-            // A data widget's cells are the data views', not panel values.
-            if w.data_slot().is_some() {
+            // A data widget, neither a control nor a display: a step
+            // grid's cells are the data views', not panel values, and an
+            // attribute picker's choice is the data widgets' too
+            // (`DataWidgets::fill_pickers`).
+            if !w.is_control() && !w.reads_display() {
                 continue;
             }
             // A display's reading is a live value; a control's value and
@@ -1432,18 +1438,44 @@ pub(crate) fn panel_text(
 ) -> String {
     let d = node.descriptor;
     let values = stored.copied().unwrap_or_default();
-    let transport = controller.transport();
-    let tempo = controller
-        .follows_midi_clock()
-        .then(|| controller.rendered_tempo())
-        .flatten()
-        .unwrap_or(transport.tempo);
+    let tempo = played_tempo(controller);
     text(&loom_core::PanelRead {
         displays: &values[..d.displays.len().min(values.len())],
         params: &node.params,
         tempo,
-        beats_per_bar: transport.time_signature.beats_per_bar(),
+        quarters_per_bar: played_signature(controller).quarters_per_bar(),
     })
+}
+
+/// The tempo the transport plays, in quarter notes per minute: the MIDI
+/// clock's while the patch follows one and it has a tempo, else the
+/// patch's own.
+pub(crate) fn played_tempo(controller: &loom_core::Controller) -> f64 {
+    controller
+        .follows_midi_clock()
+        .then(|| controller.rendered_tempo())
+        .flatten()
+        .unwrap_or_else(|| asked_transport(controller).0)
+}
+
+/// The time signature the transport plays: the one the patch's Transport
+/// module sets.
+pub(crate) fn played_signature(controller: &loom_core::Controller) -> loom_core::TimeSignature {
+    asked_transport(controller).1
+}
+
+/// The tempo and time signature the patch's Transport module asks for, from
+/// its parameters, so an edit on its tile counts at once. Without a
+/// Transport, the controller's own settings.
+fn asked_transport(controller: &loom_core::Controller) -> (f64, loom_core::TimeSignature) {
+    controller
+        .transport_module()
+        .and_then(|id| controller.graph().node(id))
+        .map(|node| loom_modules::transport::settings_of(&node.params))
+        .unwrap_or_else(|| {
+            let transport = controller.transport();
+            (transport.tempo, transport.time_signature)
+        })
 }
 
 /// A meter's value as its text writes it, with one decimal: the number

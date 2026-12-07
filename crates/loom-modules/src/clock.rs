@@ -157,15 +157,15 @@ const RATE: usize = CLOCK.param_index("rate").unwrap();
 /// Index of `width`.
 const WIDTH: usize = CLOCK.param_index("width").unwrap();
 
-/// The length of one cycle of rate `index`, in quarter-note beats.
+/// The length of one cycle of rate `index`, in quarter notes.
 ///
 /// Bar rates follow the time signature; note rates do not, so 1/4 is one
-/// beat in any metre. Dotted is 3/2 of straight, triplet 2/3.
-pub(crate) fn rate_beats(index: usize, beats_per_bar: f64) -> f64 {
+/// quarter note in any metre, whatever the beat is. Dotted is 3/2 of straight, triplet 2/3.
+pub(crate) fn rate_beats(index: usize, quarters_per_bar: f64) -> f64 {
     let straight = match index / 3 {
-        0 => 4.0 * beats_per_bar,
-        1 => 2.0 * beats_per_bar,
-        2 => beats_per_bar,
+        0 => 4.0 * quarters_per_bar,
+        1 => 2.0 * quarters_per_bar,
+        2 => quarters_per_bar,
         3 => 2.0,
         4 => 1.0,
         5 => 0.5,
@@ -179,11 +179,11 @@ pub(crate) fn rate_beats(index: usize, beats_per_bar: f64) -> f64 {
     }
 }
 
-/// The length of rate `index` in seconds, at `tempo` beats per minute: from
+/// The length of rate `index` in seconds, at `tempo` quarter notes per minute: from
 /// the tempo and not from how fast the position moves, which is 0 while the
 /// transport is stopped, so a length still holds then.
-pub(crate) fn rate_seconds(index: usize, tempo: f64, beats_per_bar: f64) -> f64 {
-    rate_beats(index, beats_per_bar) * 60.0 / tempo
+pub(crate) fn rate_seconds(index: usize, tempo: f64, quarters_per_bar: f64) -> f64 {
+    rate_beats(index, quarters_per_bar) * 60.0 / tempo
 }
 
 /// A rate parameter value as an index into [`RATE_NAMES`]. NaN gives 0.
@@ -227,7 +227,7 @@ impl Module for Clock {
     fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let transport = ctx.transport();
         let playing = transport.playing();
-        let beats_per_bar = transport.beats_per_bar();
+        let quarters_per_bar = transport.quarters_per_bar();
         // A jump, or a stopped transport, starts the wrap rule afresh: the
         // next playing frame fires only when it is exactly on a cycle start.
         // So a reset fires once on bar 1 (rule 8), and starting again after
@@ -246,7 +246,7 @@ impl Module for Clock {
                 self.active_rate = rate;
                 self.wrap.reset();
             }
-            let phase = transport.phase_at(i, rate_beats(rate, beats_per_bar));
+            let phase = transport.phase_at(i, rate_beats(rate, quarters_per_bar));
             let fired = playing && self.wrap.wrapped(phase);
             self.fired.record(fired);
             let width = width_mod.at_or(i, self.width).clamp(1.0, 99.0) * 0.01;

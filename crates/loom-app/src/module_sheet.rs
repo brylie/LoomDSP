@@ -118,6 +118,8 @@ struct Pose {
     cell: Option<(usize, usize)>,
     /// The widget the pointer rests on, with its hover text.
     hover: Option<usize>,
+    /// The focused select list's list is open, as after Enter.
+    open: bool,
 }
 
 /// One picture on the sheet.
@@ -209,6 +211,7 @@ impl Sheet {
         sheet.add_poses(plain, frames)?;
         sheet.add_values(frames)?;
         sheet.add_driven(frames)?;
+        sheet.add_attributes(plain, frames)?;
         Ok(sheet)
     }
 
@@ -369,6 +372,38 @@ impl Sheet {
         Ok(())
     }
 
+    /// For each step grid with an attribute picker: a driven cell for each
+    /// attribute view past Value, its steps holding attributes, and the
+    /// picker with its list open (panel-widgets.md, Step grid, Step
+    /// attributes).
+    fn add_attributes(&mut self, plain: usize, frames: usize) -> Result<(), String> {
+        let module = self.module;
+        for (picker, widget) in module.panel.widgets.iter().enumerate() {
+            let Some(slot) = widget.shows_grid().and_then(|name| module.data_index(name)) else {
+                continue;
+            };
+            let (caption, _) = crate::data_widgets::picker_words();
+            for attribute in loom_canvas::GridAttribute::ALL.into_iter().skip(1) {
+                let mut app = open(module_view::driven(module), ReducedMotion::Off)?;
+                mark_attributes(&mut app, slot);
+                app.pick_app_list(MODULE, picker, attribute.index());
+                app.play_midi_to(module);
+                app.run_engine(frames);
+                self.patches.push(app);
+                let label = format!("Driven, showing {}", attribute.name());
+                self.cells.push(Cell::new(label, self.patches.len() - 1));
+            }
+            self.cells
+                .push(Cell::new(format!("{caption} list open"), plain).posed(Pose {
+                    selected: true,
+                    widget: Some(picker),
+                    open: true,
+                    ..Pose::default()
+                }));
+        }
+        Ok(())
+    }
+
     /// The controls that show at default values, as widget indices.
     fn controls(&self) -> impl Iterator<Item = usize> + '_ {
         let module = self.module;
@@ -503,6 +538,7 @@ impl Sheet {
                 .and_then(|widget| app.session.scene.module(MODULE)?.widget_bounds(widget))
                 .map(|bounds| bounds.center()),
             hover_text: pose.hover.is_some(),
+            open: pose.open,
             ..Still::default()
         };
         let model = app
@@ -588,6 +624,69 @@ fn play_reduced(app: &mut App, module: &ModuleDescriptor, frames: usize, mut aft
     app.finish_run(run);
 }
 
+/// Gives the first 8 steps of every lane but a chord lane of the pattern
+/// in `slot` of the app's module a mix of attributes: every other gate on,
+/// chances of 1, 0.5, 0.25, and 0.75, repeats of 1 to 4, and an accent on
+/// every third step. So each attribute view shows on and off gates, set
+/// and default.
+fn mark_attributes(app: &mut App, slot: usize) {
+    use loom_core::{ModuleId, Pattern, SlotData, Step};
+    let module = ModuleId(MODULE);
+    // A slot at its empty default starts from an empty pattern.
+    let pattern = match app
+        .session
+        .controller
+        .graph()
+        .node(module)
+        .and_then(|node| node.data(slot))
+    {
+        Some(SlotData::Pattern(pattern)) => (**pattern).clone(),
+        None | Some(SlotData::Empty) => Pattern::empty(),
+        Some(_) => return,
+    };
+    let descriptor = app.session.controller.graph().node(module).map(|node| node.descriptor);
+    let Some(slot_spec) = descriptor.and_then(|d| d.data.get(slot)) else {
+        return;
+    };
+    let loom_core::DataKind::Pattern(spec) = slot_spec.kind else {
+        return;
+    };
+    let chances = [1.0, 0.5, 0.25, 0.75];
+    let mut marked = pattern;
+    for (lane, kind) in spec.lanes.iter().enumerate() {
+        if *kind == loom_core::LaneKind::Chords {
+            continue;
+        }
+        let steps: Vec<(usize, Step)> = (0..8)
+            .map(|at| {
+                let step = Step {
+                    on: at % 2 == 0,
+                    value: 0.25 + 0.15 * (at % 4) as f32,
+                    chance: chances[at % 4],
+                    repeat: 1 + (at % 4) as u8,
+                    accent: at % 3 == 0,
+                };
+                (at, step)
+            })
+            .collect();
+        if let Some(next) = marked.with_steps(lane, &steps) {
+            marked = next;
+        }
+    }
+    // A lane keeps only what its kind holds: a value lane has no gate.
+    let Some(fitted) = SlotData::Pattern(std::sync::Arc::new(marked)).fitted(slot_spec) else {
+        return;
+    };
+    if app
+        .session
+        .controller
+        .set_data_all(vec![(module, slot, fitted.value)])
+        .is_ok()
+    {
+        app.refresh_values();
+    }
+}
+
 /// The module with these parameter values, and no cables.
 fn with_values(module: &'static ModuleDescriptor, values: &[(usize, f32)]) -> Patch {
     let mut patch = module_view::hollow(module);
@@ -662,12 +761,15 @@ fn choices(spec: &ParamSpec) -> impl Iterator<Item = f32> + use<> {
 }
 
 /// True for a module whose picture can differ with reduced motion: it has a
-/// face, a light, a meter, or another live display. A shape and a step grid
-/// draw what the parameters and data hold, which no motion setting changes.
+/// face, a light, a meter, or another live display. A shape, a step grid,
+/// and an attribute picker draw what the parameters, data, and view hold,
+/// which no motion setting changes.
 fn moves(module: &ModuleDescriptor) -> bool {
-    module.panel.widgets.iter().any(|widget| {
-        !widget.is_control() && !matches!(widget.kind, WidgetKind::Shape { .. } | WidgetKind::Grid { .. })
-    })
+    module
+        .panel
+        .widgets
+        .iter()
+        .any(|widget| widget.reads_display() && !matches!(widget.kind, WidgetKind::Shape { .. }))
 }
 
 /// A parameter's value with the widest text. Each different text is measured

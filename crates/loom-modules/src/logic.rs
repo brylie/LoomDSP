@@ -16,19 +16,22 @@ mod step_select;
 pub use counter::COUNTER;
 pub use step_select::STEP_SELECT;
 
-/// `loom.logic.divide`: fires on every Nth incoming trigger.
+/// `loom.logic.divide`: fires on the first trigger after a reset, then on
+/// every Nth.
 ///
-/// Counting starts again at each reset. It fires on the triggers numbered
-/// N, 2N, 3N after a reset, and `offset` moves each firing that many
-/// triggers earlier. Offset N-1 fires on the first trigger. An offset of N
-/// or more counts as N-1.
+/// Counting starts again at each reset. Like every module a clock moves one
+/// step at a time, it fires on the first trigger after the start or a reset,
+/// then on every Nth: triggers 1, N + 1, 2N + 1 (clock.md, Clock Divide).
+/// `offset` makes each firing that many triggers later. Offset N minus 1
+/// fires on the Nth trigger, so it counts whole groups; lowering N keeps
+/// that meaning. So an offset of N or more counts as N minus 1.
 pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
     id: "loom.logic.divide",
     version: 1,
     name: "Clock Divide",
     category: "Logic",
     family: loom_core::Family::TimeAndRhythm,
-    description: "Fires on every Nth trigger, so a fast clock makes slower rhythms. Offset fires earlier in the count, and Reset starts the count again.",
+    description: "With Offset 0 it fires on the first trigger after the start or a reset, then every N. Offset makes each firing later: with N 4 and Offset 3 it fires on the 4th, 8th, and 12th trigger.",
     inputs: &[
         PortSpec {
             name: "trigger",
@@ -43,7 +46,7 @@ pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
             name: "reset",
             label: "Reset",
             signal: SignalType::Gate,
-            description: "Starts the count again.",
+            description: "Starts the count again, so the next trigger is the first.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::Downmix,
@@ -73,7 +76,7 @@ pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "offset",
             label: "Offset",
-            description: "Fires this many triggers earlier in the count.",
+            description: "Makes each firing this many triggers later. Offset N minus 1 fires on the Nth trigger, once per whole group. A larger offset counts as N minus 1.",
             min: 0.0,
             max: 63.0,
             default: 0.0,
@@ -131,11 +134,14 @@ impl Divide {
         }
     }
 
-    /// Counts one trigger. True when this trigger fires the output.
+    /// Counts one trigger. True when this trigger fires the output: the
+    /// trigger `k`, counted from 0 at the first after a reset, fires when
+    /// `k >= offset` and `k - offset` is a multiple of N.
     fn count_trigger(&mut self, n: u64, offset: u64) -> bool {
+        let k = self.count;
         self.count = self.count.wrapping_add(1);
         let offset = offset.min(n - 1);
-        (self.count + offset).is_multiple_of(n)
+        k >= offset && (k - offset).is_multiple_of(n)
     }
 }
 
@@ -456,7 +462,8 @@ pub static LOGIC: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         }
-        .integer(),
+        .integer()
+        .choices(&["Off", "On"]),
     ],
     role: ModuleRole::Dsp(|_| {
         Box::new(Logic {
@@ -536,14 +543,15 @@ impl Module for Logic {
     }
 }
 
-/// `loom.logic.memory` (MT-LOGIC-03): a latch that keeps a gate until told.
+/// `loom.logic.memory` (MT-LOGIC-03): keeps a gate until told. In Data mode
+/// it is a D flip-flop: it samples A on B's rising edge.
 pub static MEMORY: ModuleDescriptor = ModuleDescriptor {
     id: "loom.logic.memory",
     version: 1,
     name: "Memory",
     category: "Logic",
     family: loom_core::Family::LogicAndMath,
-    description: "Remembers a gate, in set and reset, toggle, or data (a D latch) mode. In set and reset or toggle mode, reset wins a tie.",
+    description: "Remembers a gate, in set and reset, toggle, or data mode, where it takes A on each rising edge of B, as a D flip-flop does. In set and reset or toggle mode, reset wins a tie.",
     inputs: &[
         PortSpec {
             name: "a",

@@ -281,6 +281,7 @@ fn a_focused_inert_knob_keeps_its_caption() {
 fn an_open_choice_list_paints_in_its_own_layer_over_the_tile_text() {
     let scene = scene(vec![widget(
         WidgetViewKind::Select {
+            app: None,
             options: vec!["ADSR".into(), "AD".into()],
         },
         "shape",
@@ -557,6 +558,7 @@ fn the_typed_field_scrolls_to_the_caret() {
 fn an_open_list_hides_hover_text() {
     let scene = scene(vec![widget(
         WidgetViewKind::Select {
+            app: None,
             options: vec!["ADSR".into(), "AD".into()],
         },
         "shape",

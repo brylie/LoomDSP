@@ -326,7 +326,7 @@ pub static NOISE: ModuleDescriptor = ModuleDescriptor {
         name: "out",
         label: "Out",
         signal: SignalType::Audio,
-        description: "Noise with the same loudness in every colour. White stays within -1 to 1; pink and brown can peak a little above.",
+        description: "Noise with the same loudness in every colour. White stays within -1 to 1; pink and brown often pass 1 and can reach about 2.5.",
         default: PortDefault::Value(0.0),
         range: loom_core::PortRange::Signal,
         channels: Channels::PerChannel,

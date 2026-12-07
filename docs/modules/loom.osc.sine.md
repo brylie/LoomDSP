@@ -31,7 +31,7 @@ A sine wave at the pitch. A Phase module on the Phase input drives it with a cab
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Tune** (`tune`) | -48 to 48 st | 0 st | Shifts the pitch in semitones. Ignored while a phase cable is connected. |
-| **Octave** (`octave`) | -10 to 10 oct | 0 oct | Shifts the pitch in octaves. Ignored while a phase cable is connected. |
+| **Octave** (`octave`) | -10 to 10 oct, whole numbers | 0 oct | Shifts the pitch in octaves. Ignored while a phase cable is connected. |
 
 ## Panel
 

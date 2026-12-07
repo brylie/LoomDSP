@@ -44,7 +44,7 @@ One line per part, with a link to its full description in [docs/dev/architecture
 - **Modules**: `Module::process` over a `PortIo`, described by a static `ModuleDescriptor` ([Describing a module](docs/dev/architecture.md#describing-a-module), [Adding a module](CONTRIBUTING.md#adding-a-module)).
 - **Panels** (ADR-0013), **module data** (ADR-0032), and **module faces** (ADR-0053): [panels](docs/design/panels.md), [module data](docs/design/module-data.md), [module faces](docs/design/module-faces.md).
 - **Transport** (ADR-0015): one per patch, in the engine ([clock](docs/design/clock.md#engine-and-api)). **MIDI mappings**: [MIDI learn](docs/design/midi-learn.md).
-- **Signals** (ADR-0007). Every cable is `f32` at the sample rate. Types are hints only. Pitch is 0.1 per octave, 0.0 = middle C. Gates are high above 0.5. Cables are never clipped ([Signals](docs/dev/architecture.md#signals)).
+- **Signals** (ADR-0007). Every cable is `f32` at the sample rate. Types are hints only. Pitch is 0.1 per octave, 0.0 = middle C. A gate input goes high above 0.2 and low below 0.1, and holds its state between (ADR-0068). Cables are never clipped ([Signals](docs/dev/architecture.md#signals)).
 - **Output safety** (ADR-0019): a DC blocker, a limiter, and fades before the final clip ([spec](docs/design/output-safety.md)).
 - **Patches** (ADR-0008) are RON files, loaded by `loom-patch`.
 - **Style** (ADR-0054): every colour is a token in `loom-style` ([visual system](docs/design/visual-system.md#the-style-definition)).

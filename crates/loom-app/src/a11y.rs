@@ -416,10 +416,13 @@ impl crate::App {
             let described = node.and_then(|node| node.descriptor.panel.widgets.get(index));
             let face = described.is_some_and(|w| w.face_spec().is_some());
             let grid = described.is_some_and(|w| matches!(w.kind, loom_core::WidgetKind::Grid { .. }));
+            let show = described.is_some_and(|w| w.shows_grid().is_some());
             let kind = if face {
                 tree::WidgetKey::Face
             } else if grid {
                 tree::WidgetKey::Grid
+            } else if show {
+                tree::WidgetKey::Show
             } else if !control {
                 tree::WidgetKey::Display(crate::surface::display_word(graph, hierarchy, tile.id, index))
             } else if node.is_some() {
@@ -1053,9 +1056,10 @@ impl crate::App {
             return Vec::new();
         }
         // The group is kept by the node's ID, as before. A scroll is no
-        // edit, so it ends a group as any other action does.
+        // edit, and an app list's pick is the app's own step, so each ends
+        // a group as any other action does.
         let node = reader_node(id);
-        self.reader_event(if actions::joins_group(action) && !actions::is_scrollbar(&ids, id) {
+        self.reader_event(if actions::joins_group(action) && !actions::joins_no_group(&ids, id) {
             ReaderEvent::Action { node, at }
         } else {
             ReaderEvent::Close

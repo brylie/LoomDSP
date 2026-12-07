@@ -279,3 +279,105 @@ fn a_grid_too_big_is_refused_not_overflowed() {
         u8::MAX
     );
 }
+
+/// A pattern slot of `steps` gate steps whose steps have attributes.
+const fn with_attributes(name: &'static str, steps: usize) -> DataSlotSpec {
+    DataSlotSpec {
+        kind: DataKind::Pattern(PatternSpec {
+            lanes: &[LaneKind::Gates],
+            steps,
+            attributes: true,
+        }),
+        ..pattern(name, &[LaneKind::Gates], steps)
+    }
+}
+
+/// A module with a 16-step slot `steps` that has attributes, the slot
+/// `scale` that has none, and `widgets` on a panel 35 units wide and 14
+/// high.
+fn picker_module(widgets: &'static [Widget]) -> ModuleDescriptor {
+    static SLOTS: [DataSlotSpec; 2] = [
+        with_attributes("steps", 16),
+        pattern("scale", &[LaneKind::Gates, LaneKind::Values], 16),
+    ];
+    ModuleDescriptor {
+        params: &PARAMS,
+        data: &SLOTS,
+        panel: Panel::new(35, 14, widgets),
+        ..NAMED
+    }
+}
+
+/// An attribute picker binds no name: it is a select list of its grid's
+/// view, the size of one, and names its grid's slot. Neither it nor its
+/// grid reads a display, as a light does.
+#[test]
+fn an_attribute_picker_is_no_control() {
+    static ONE: GridSpec = GridSpec {
+        lanes: &[GridLane::new("Kick")],
+        across: 16,
+    };
+    static PANEL: [Widget; 2] = [Widget::grid_show(0, 0, "steps"), Widget::grid(0, 2, "steps", &ONE)];
+    let module = picker_module(&PANEL);
+    assert!(module.check_panel().is_ok(), "{:?}", module.check_panel());
+    let picker = &PANEL[0];
+    assert!(!picker.is_control());
+    assert!(!picker.binds("steps"));
+    assert_eq!(picker.params().count(), 0);
+    assert_eq!(picker.shows_grid(), Some("steps"));
+    assert_eq!(picker.data_slot(), None);
+    assert_eq!(module.widget_size(picker), (6, 2));
+    assert!(!module.widget_takes_modulation(picker));
+    assert!(!picker.reads_display(), "a picker reads no display");
+    assert!(!PANEL[1].reads_display(), "nor does its grid");
+    assert!(Widget::light(0, 0, "steps").reads_display());
+    assert!(!Widget::knob(0, 0, "steps").reads_display());
+}
+
+/// The registry refuses an attribute picker with no grid, after its grid,
+/// on a slot with no attributes, a second one on a grid, and one over its
+/// grid, each naming the picker.
+#[test]
+fn the_registry_refuses_each_bad_attribute_picker() {
+    static ONE: GridSpec = GridSpec {
+        lanes: &[GridLane::new("Kick")],
+        across: 16,
+    };
+    let grid = Widget::grid(0, 2, "steps", &ONE);
+    let scale = Widget::grid(0, 8, "scale", &GOOD);
+    let cases: [(&'static [Widget], &str); 5] = [
+        (
+            panel(vec![Widget::grid_show(0, 0, "steps")]),
+            "needs a step grid on its slot",
+        ),
+        (
+            panel(vec![grid, Widget::grid_show(0, 0, "steps")]),
+            "comes before its step grid",
+        ),
+        (
+            panel(vec![Widget::grid_show(0, 6, "scale"), scale]),
+            "a slot whose steps have attributes",
+        ),
+        (
+            panel(vec![
+                Widget::grid_show(0, 0, "steps"),
+                Widget::grid_show(6, 0, "steps"),
+                grid,
+            ]),
+            "one attribute picker",
+        ),
+        (panel(vec![Widget::grid_show(0, 2, "steps"), grid]), "overlaps"),
+    ];
+    for (widgets, expected) in cases {
+        let error = picker_module(widgets).check_panel().unwrap_err();
+        assert!(
+            error.contains("(attribute picker)") || error.contains("(step grid)"),
+            "{error}"
+        );
+        assert!(
+            error.contains("panel widget `steps`") || error.contains("panel widget `scale`"),
+            "{error}"
+        );
+        assert!(error.contains(expected), "expected {expected:?} in {error}");
+    }
+}

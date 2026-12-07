@@ -467,6 +467,11 @@ pub enum CanvasEvent {
         /// at most once a frame. A press, a release, a key, and a reset
         /// are sent at once.
         moving: bool,
+        /// What the grid showed as the edit was made: the value, or the
+        /// attribute the edit writes (panel-widgets.md, Step grid, Step
+        /// attributes). The edit carries it, so a gesture never splits
+        /// between two attributes.
+        shows: crate::GridAttribute,
     },
     /// The press on a step grid let go: the grid's gesture ends, in place of
     /// [`CanvasEvent::GestureEnd`]. Also sent when the drag is cut off, as
@@ -502,10 +507,37 @@ pub enum CanvasEvent {
         /// The step its first column shows.
         first: usize,
     },
+    /// A step grid's current cell moved: the cell the keys were on last, or
+    /// a press was on, which Enter goes back inside to. Sent once per move,
+    /// whatever made it: a key, a press, a screen reader's Focus, or a
+    /// scroll that took the keys' cell along. It is view state, not an edit
+    /// (panel-widgets.md, Step grid, The current cell).
+    GridCurrent {
+        /// Module ID: the tile the grid is drawn on.
+        module: u32,
+        /// The grid's index in the module's panel widgets.
+        widget: usize,
+        /// The cell's lane.
+        lane: usize,
+        /// The cell's step, from the first.
+        step: usize,
+    },
     /// A scroll the pointer made took a grabbed cell out of view: the
     /// keyboard moved to the nearest cell in view and the grab let go. The
     /// app says "Let go." (panel-widgets.md, Step grid, Scrolling).
     GridLetGo,
+    /// A choice was picked on an app list: in its list, by an arrow on it
+    /// closed, or by a double-click's reset. The app decides what it
+    /// changes, view state or the module's data (panel-widgets.md, App
+    /// list).
+    AppListPicked {
+        /// Module ID: the tile the list is drawn on.
+        module: u32,
+        /// The list's index in the module's panel widgets.
+        widget: usize,
+        /// The picked choice, counted from 0.
+        choice: usize,
+    },
 }
 
 /// One edit of a step grid's cells. Steps and lanes count from 0, as the
@@ -563,4 +595,6 @@ pub struct FocusedCell {
     pub step: usize,
     /// True while the cell's value is grabbed.
     pub grab: bool,
+    /// What the grid shows, which says what keys change a grabbed cell.
+    pub shows: crate::GridAttribute,
 }

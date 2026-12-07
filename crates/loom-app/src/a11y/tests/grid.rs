@@ -13,18 +13,18 @@ use loom_ui_core::{Key, UiId};
 use std::sync::Arc;
 
 /// The lanes of `test.sequence`'s `pattern` grid, top first.
-const BOTH: usize = 0;
-const GATE: usize = 1;
-const VALUE: usize = 2;
-const CHORD: usize = 3;
+pub(super) const BOTH: usize = 0;
+pub(super) const GATE: usize = 1;
+pub(super) const VALUE: usize = 2;
+pub(super) const CHORD: usize = 3;
 
 /// The UI ID of `test.sequence`'s grid on `slot`, on module 1.
-fn grid(slot: &str) -> UiId {
+pub(super) fn grid(slot: &str) -> UiId {
     crate::a11y::tree::tile_id(1).with("grid").with(slot)
 }
 
 /// The UI ID of a cell of the `pattern` grid.
-fn cell(lane: usize, step: usize) -> UiId {
+pub(super) fn cell(lane: usize, step: usize) -> UiId {
     grid("pattern").with("lane").with(lane as u64).with(step as u64)
 }
 
@@ -39,7 +39,7 @@ fn on(value: f32) -> Step {
 
 /// A window on one `test.sequence`, module 1, whose `pattern` slot holds
 /// `pattern`, at 100% zoom with its tile in view.
-fn sequence(pattern: Pattern) -> Ui {
+pub(super) fn sequence(pattern: Pattern) -> Ui {
     let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "test.sequence@1")])"#;
     let mut app = crate::tests::app_with_text(text);
     let slot = loom_modules::test_modules::SEQUENCE.data_index("pattern").unwrap();
@@ -78,7 +78,7 @@ fn filled() -> Pattern {
 }
 
 /// The step of lane `lane` that the patch holds now.
-fn step(ui: &Ui, lane: usize, at: usize) -> Step {
+pub(super) fn step(ui: &Ui, lane: usize, at: usize) -> Step {
     let node = ui.app().session.controller.graph().node(ModuleId(1)).unwrap();
     let slot = loom_modules::test_modules::SEQUENCE.data_index("pattern").unwrap();
     match node.data(slot) {
@@ -194,7 +194,7 @@ fn a_rest_is_spoken_with_its_lane_and_step() {
     let lane = tree.node_by_id(&grid("pattern").with("lane").with(CHORD as u64));
     assert_eq!(lane.description(), Some("Chords set on 1, rests on 1 of 16 steps."));
     let views = ui.app().session.data_widgets.views();
-    let shown = &views.grid(1, 0).expect("the grid").lanes[CHORD];
+    let shown = &views.grid(1, 1).expect("the grid").lanes[CHORD];
     assert!(shown[1].on, "a chord is filled");
     assert!(!shown[4].on, "a Rest is not");
 }
@@ -245,6 +245,7 @@ fn a_grid_of_one_lane_is_one_group_as_long_as_its_lane() {
         lane: 0,
         step: 12,
         grab: false,
+        shows: loom_canvas::GridAttribute::Value,
     });
     assert_eq!(
         crate::a11y::tree::canvas_focus(&snapshot, &ids, None),
@@ -356,14 +357,22 @@ fn a_grab_and_a_let_go_are_announced() {
         let _ = ui.key_up(key);
     };
     tap(&mut ui, Key::Enter);
-    assert_eq!(listener.hears(&mut ui), [grab_words()]);
-    assert_eq!(ui.app().alerts.status(), grab_words(), "the line shows what is said");
+    assert_eq!(listener.hears(&mut ui), [grab_words(loom_canvas::GridAttribute::Value)]);
+    assert_eq!(
+        ui.app().alerts.status(),
+        grab_words(loom_canvas::GridAttribute::Value),
+        "the line shows what is said"
+    );
     tap(&mut ui, Key::Up);
     assert_eq!(listener.hears(&mut ui), Vec::<String>::new(), "a step says nothing");
     tap(&mut ui, Key::Enter);
     assert_eq!(listener.hears(&mut ui), [LET_GO_SAID]);
     tap(&mut ui, Key::Enter);
-    assert_eq!(listener.hears(&mut ui), [grab_words()], "a second grab is heard again");
+    assert_eq!(
+        listener.hears(&mut ui),
+        [grab_words(loom_canvas::GridAttribute::Value)],
+        "a second grab is heard again"
+    );
     tap(&mut ui, Key::Escape);
     assert_eq!(listener.hears(&mut ui), [LET_GO_SAID], "Escape lets go too");
     assert_eq!(ui.app().alerts.status(), LET_GO_SAID);

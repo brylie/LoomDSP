@@ -9,7 +9,7 @@
 use super::focus::GridFocus;
 use super::panel_input::KeyPress;
 use super::*;
-use crate::data_view::LaneForm;
+use crate::data_view::{GridCell, LaneForm};
 use event::GridEdit;
 
 /// What the status line says on a focused gate cell (panel-widgets.md,
@@ -21,6 +21,18 @@ pub const VALUE_KEYS_HINT: &str = "Enter to change. Delete resets.";
 pub const BOTH_KEYS_HINT: &str = "Space flips. Enter to change the value. Delete resets.";
 /// What the status line says while a value cell is grabbed.
 pub const GRAB_HINT: &str = "Up and Down change it. Page Up and Page Down by 10%. Enter or Escape lets go.";
+/// What the status line says while a cell is grabbed in the Repeat view,
+/// where a repeat moves by whole stops.
+pub const REPEAT_GRAB_HINT: &str =
+    "Up and Down change it by one. Page Up goes to 4, Page Down to 1. Enter or Escape lets go.";
+
+/// What the status line says while a cell is grabbed in the view `shows`.
+pub fn grab_hint(shows: crate::GridAttribute) -> &'static str {
+    match shows {
+        crate::GridAttribute::Repeat => REPEAT_GRAB_HINT,
+        _ => GRAB_HINT,
+    }
+}
 
 /// What an arrow adds to a grabbed value: 1%.
 pub(crate) const VALUE_STEP: f32 = 0.01;
@@ -48,10 +60,27 @@ impl CanvasModel<'_> {
             .unwrap_or(0)
     }
 
-    /// The form of lane `lane` of the grid at `widget`.
+    /// The form lane `lane` of the grid at `widget` takes in the view its
+    /// attribute picker shows: a value lane for Chance and Repeat, a gate
+    /// lane for Accent, and its own form in the Value view and for chords.
     pub(super) fn lane_form(&self, module: u32, widget: usize, lane: usize) -> Option<LaneForm> {
-        let (view, _, _) = self.grid_parts(module, widget)?;
-        Some(view.lanes.get(lane)?.form)
+        let (view, _, data) = self.grid_parts(module, widget)?;
+        Some(data.shows.form(view.lanes.get(lane)?.form))
+    }
+
+    /// The cell at `(lane, step)` of the grid at `widget` as its view's
+    /// keys and gestures read it ([`crate::GridAttribute::cell`]).
+    pub(super) fn shown_cell(&self, module: u32, widget: usize, lane: usize, step: usize) -> Option<GridCell> {
+        let (view, _, data) = self.grid_parts(module, widget)?;
+        let cell = *data.lanes.get(lane)?.get(step)?;
+        Some(data.shows.cell(view.lanes.get(lane)?.form, cell))
+    }
+
+    /// What the grid at `widget` of `module` shows: Value before the app
+    /// has given its data.
+    pub(super) fn grid_shows(&self, module: u32, widget: usize) -> crate::GridAttribute {
+        self.grid_parts(module, widget)
+            .map_or(crate::GridAttribute::Value, |(_, _, data)| data.shows)
     }
 
     /// The cell at `(lane, step)`, with the step brought inside what the
@@ -92,10 +121,11 @@ impl CanvasModel<'_> {
         let Some((module, widget)) = state.focus.control() else {
             return false;
         };
-        let Some((view, _, data)) = self.grid_parts(module, widget) else {
+        let Some((view, _, _)) = self.grid_parts(module, widget) else {
             return false;
         };
         let lanes = view.lanes.len();
+        let shows = self.grid_shows(module, widget);
         let command = modifiers.shortcut();
         if modifiers.alt {
             return false;
@@ -117,11 +147,7 @@ impl CanvasModel<'_> {
         let Some(form) = self.lane_form(module, widget, cell.lane) else {
             return false;
         };
-        let held = data
-            .lanes
-            .get(cell.lane)
-            .and_then(|cells| cells.get(cell.step))
-            .copied();
+        let held = self.shown_cell(module, widget, cell.lane, cell.step);
         let go = |state: &mut CanvasInput, out: &mut Reaction, next: Option<GridFocus>| {
             if let Some(next) = next
                 && (next.lane, next.step) != (cell.lane, cell.step)
@@ -129,7 +155,7 @@ impl CanvasModel<'_> {
                 // Edits on two cells are two undo steps.
                 self.end_edit_group(out, true);
                 state.focus.set_grid_cell(Some(next));
-                state.grid_last = Some((module, widget, next.lane, next.step));
+                state.grid_moved = Some((module, widget, next.lane, next.step));
             }
         };
         let edit = |out: &mut Reaction, edit: GridEdit| {
@@ -140,6 +166,7 @@ impl CanvasModel<'_> {
                     widget,
                     edit,
                     moving: false,
+                    shows,
                 },
             );
         };
@@ -171,7 +198,7 @@ impl CanvasModel<'_> {
             named @ (Key::Up | Key::Down | Key::Left | Key::Right) if !command => {
                 if cell.grab {
                     let up = matches!(named, Key::Up | Key::Right);
-                    let size = if modifiers.shift { FINE_STEP } else { VALUE_STEP };
+                    let size = shows.arrow_step(if modifiers.shift { FINE_STEP } else { VALUE_STEP });
                     let by = if up { size } else { -size };
                     self.step_value((module, widget), cell, held.map(|c| c.value), by, now, out);
                 } else {
@@ -206,7 +233,8 @@ impl CanvasModel<'_> {
             named @ (Key::PageUp | Key::PageDown) if !command => {
                 let up = named == Key::PageUp;
                 if cell.grab {
-                    let size = if up { PAGE_STEP } else { -PAGE_STEP };
+                    let page = shows.page_step(PAGE_STEP);
+                    let size = if up { page } else { -page };
                     self.step_value((module, widget), cell, held.map(|c| c.value), size, now, out);
                 } else if lanes == 1 {
                     // One lane has no lanes to page through: a page is
@@ -276,13 +304,15 @@ impl CanvasModel<'_> {
         }
     }
 
-    /// Goes inside the focused grid, on the cell the keyboard was on last,
-    /// or else the first, and shows the focus.
+    /// Goes inside the focused grid, on its current cell, as the app keeps
+    /// it, or else the first, and shows the focus.
     fn enter_grid(&self, state: &mut CanvasInput, module: u32, widget: usize) {
         let (lane, step) = state
-            .grid_last
+            .grid_moved
             .filter(|(m, w, ..)| (*m, *w) == (module, widget))
-            .map_or((0, 0), |(_, _, lane, step)| (lane, step));
+            .map(|(_, _, lane, step)| (lane, step))
+            .or_else(|| self.current_cell(module, widget))
+            .unwrap_or((0, 0));
         let lanes = self
             .grid_parts(module, widget)
             .map_or(0, |(view, _, _)| view.lanes.len());
@@ -294,7 +324,7 @@ impl CanvasModel<'_> {
         };
         state.focus.set(module, widget, true);
         state.focus.set_grid_cell(Some(cell));
-        state.grid_last = Some((module, widget, cell.lane, cell.step));
+        state.grid_moved = Some((module, widget, cell.lane, cell.step));
     }
 
     /// Changes a grabbed cell's value by `by`, from 0 to 1, as an arrow
@@ -326,6 +356,7 @@ impl CanvasModel<'_> {
                         value: next,
                     },
                     moving: false,
+                    shows: self.grid_shows(module, widget),
                 },
             );
         }
@@ -359,7 +390,7 @@ impl CanvasModel<'_> {
         let cell = state.focus.grid_cell()?;
         let (module, widget) = state.focus.control()?;
         if cell.grab {
-            return Some(GRAB_HINT);
+            return Some(grab_hint(self.grid_shows(module, widget)));
         }
         Some(match self.lane_form(module, widget, cell.lane)? {
             LaneForm::Gates => GATE_KEYS_HINT,

@@ -24,7 +24,7 @@ impl CanvasModel<'_> {
     ) -> Option<Rect> {
         let tile = self.scene.module(module)?;
         let rect = tile.widget_bounds(widget)?;
-        let WidgetViewKind::Select { options } = &tile.panel.widgets.get(widget)?.kind else {
+        let WidgetViewKind::Select { options, .. } = &tile.panel.widgets.get(widget)?.kind else {
             return None;
         };
         let box_rect = select_box(rect, self.style);
@@ -68,7 +68,7 @@ impl CanvasModel<'_> {
             if !has_choices || !self.scene.is_live_control(module, widget) {
                 return;
             }
-            if self.learn.is_some() {
+            if self.learn.is_some() && self.learns(module, widget) {
                 // Arms the control, as Space and a press do (midi-learn.md).
                 self.emit(out, CanvasEvent::Learn { module, widget });
             } else {
@@ -84,7 +84,7 @@ impl CanvasModel<'_> {
     /// The choices of a select list, by module and widget.
     pub(crate) fn select_options(&self, module: u32, widget: usize) -> Option<&[String]> {
         match self.widget_kind(module, widget)? {
-            WidgetViewKind::Select { options } => Some(options),
+            WidgetViewKind::Select { options, .. } => Some(options),
             _ => None,
         }
     }

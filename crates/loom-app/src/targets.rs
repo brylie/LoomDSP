@@ -19,7 +19,8 @@
 //! of a UI ID name them (`docs/design/ui-layer.md`, section 4, rule 2).
 //! A data widget, such as a step grid, is found by its slot's name, last;
 //! `data:NAME` finds a data widget only, for a slot that shares its name
-//! with a parameter, a port, or a display value.
+//! with a parameter, a port, or a display value. `show:SLOT` names the
+//! attribute picker of the step grid on slot SLOT, as its UI ID does.
 
 use loom_canvas::{ControlPart, PORT_HIT_RADIUS, PanelValues, PortRef, Scene};
 use loom_core::ModuleNames;
@@ -62,6 +63,31 @@ pub const EXPOSED_PREFIX: &str = "exposed:";
 /// The prefix that names a data widget only, such as a step grid, by its
 /// data slot's name.
 pub const DATA_PREFIX: &str = "data:";
+/// The prefix that names a step grid's attribute picker, by its grid's
+/// slot: the picker's only name, as its UI ID's word is `show`.
+pub const SHOW_PREFIX: &str = "show:";
+
+/// The attribute picker of the step grid on slot `slot`, drawn on tile
+/// `module`: on a module tile or a slot's tile, whose part draws it.
+fn show(graph: &Graph, hierarchy: &Hierarchy, module: u32, slot: &str) -> Option<Part> {
+    let part = crate::surface::part_tile(hierarchy, module);
+    let widgets = graph.node(ModuleId(part))?.descriptor.panel.widgets;
+    let index = widgets.iter().position(|w| w.shows_grid() == Some(slot))?;
+    Some(Part::Data(module, index))
+}
+
+/// The slot of the step grid that widget `widget` of tile `module` picks
+/// the attribute of, when it is an attribute picker.
+fn shown_slot(graph: &Graph, hierarchy: &Hierarchy, module: u32, widget: usize) -> Option<&'static str> {
+    let part = crate::surface::part_tile(hierarchy, module);
+    graph
+        .node(ModuleId(part))?
+        .descriptor
+        .panel
+        .widgets
+        .get(widget)?
+        .shows_grid()
+}
 
 /// What a `MODULE:NAME` names on a tile.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -75,7 +101,8 @@ pub enum Part {
     /// A light, a meter, or another display on the panel, by widget index.
     Display(u32, usize),
     /// A data widget on the panel, such as a step grid, by widget index:
-    /// found by its data slot's name.
+    /// found by its data slot's name. A step grid's attribute picker is
+    /// one too, named `show:SLOT`.
     Data(u32, usize),
     /// The assignment count badge of an output.
     Badge(PortRef),
@@ -97,13 +124,13 @@ pub fn find(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -> Re
         let face = (name == crate::surface::FACE)
             .then(|| widgets.iter().position(|w| w.face_spec().is_some()))
             .flatten();
-        face.or_else(|| widgets.iter().position(|w| !w.is_control() && w.binds(name)))
+        face.or_else(|| widgets.iter().position(|w| w.reads_display() && w.binds(name)))
             .map(|index| Part::Display(module, index))
     };
     if let Some(name) = name.strip_prefix(DISPLAY_PREFIX) {
         return kinded_display(name, widgets.len(), |index, plain| {
             let w = &widgets[index];
-            (!w.is_control() && w.binds(plain)).then(|| display_word(&w.kind))
+            (w.reads_display() && w.binds(plain)).then(|| display_word(&w.kind))
         })
         .map(|index| Part::Display(module, index))
         .or_else(|| display(name))
@@ -174,6 +201,14 @@ pub fn find(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -> Re
     if let Some(name) = name.strip_prefix(DATA_PREFIX) {
         return data(name).ok_or_else(|| format!("module {module} ({}) has no data widget `{name}`", descriptor.name));
     }
+    if let Some(name) = name.strip_prefix(SHOW_PREFIX) {
+        return show(graph, hierarchy, module, name).ok_or_else(|| {
+            format!(
+                "module {module} ({}) has no attribute picker on `{name}`",
+                descriptor.name
+            )
+        });
+    }
     param(name)
         .or_else(|| port(name, true))
         .or_else(|| port(name, false))
@@ -229,10 +264,8 @@ fn find_on_tile(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -
         let named = crate::surface::widget_binds(graph, hierarchy, module, index, plain)
             || crate::surface::widget_name(graph, hierarchy, module, index).as_deref() == Some(plain);
         // A data widget, such as a step grid, is no display: it is found
-        // by its slot's name, below.
-        let shows = named
-            && crate::surface::is_display(graph, hierarchy, module, index)
-            && crate::surface::data_slot_name(graph, hierarchy, module, index).is_none();
+        // by its slot's name, below, and its attribute picker by `show:`.
+        let shows = named && crate::surface::is_display(graph, hierarchy, module, index);
         shows.then(|| crate::surface::display_word(graph, hierarchy, module, index))
     };
     let display = |name: &str| {
@@ -270,6 +303,10 @@ fn find_on_tile(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -
     let data = |name: &str| crate::surface::find_data(graph, hierarchy, module, name).map(|i| Part::Data(module, i));
     if let Some(name) = name.strip_prefix(DATA_PREFIX) {
         return data(name).ok_or_else(|| format!("module {module} ({tile_name}) has no data widget `{name}`"));
+    }
+    if let Some(name) = name.strip_prefix(SHOW_PREFIX) {
+        return show(graph, hierarchy, module, name)
+            .ok_or_else(|| format!("module {module} ({tile_name}) has no attribute picker on `{name}`"));
     }
     control(name)
         .or_else(|| port(name, true))
@@ -345,6 +382,11 @@ pub(crate) fn port_name(graph: &Graph, hierarchy: &Hierarchy, port: PortRef) -> 
 /// 10 also has. A badge always has `badge:`. `None` when the module or the part is
 /// gone.
 pub fn name(graph: &Graph, hierarchy: &Hierarchy, part: Part) -> Option<String> {
+    if let Part::Data(module, widget) = part
+        && let Some(slot) = shown_slot(graph, hierarchy, module, widget)
+    {
+        return Some(format!("{module}:{SHOW_PREFIX}{slot}"));
+    }
     let plain: String = match part {
         Part::Control(module, widget) | Part::Display(module, widget) => {
             crate::surface::widget_name(graph, hierarchy, module, widget)?

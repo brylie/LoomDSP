@@ -9,6 +9,7 @@
 
 mod a11y;
 mod alerts;
+mod app_lists;
 mod audio_data;
 mod audio_watch;
 #[cfg(test)]
@@ -47,6 +48,7 @@ mod files;
 #[cfg(test)]
 mod gallery_tests;
 mod gestures;
+mod grid_current;
 mod grid_edits;
 mod help;
 mod history;
@@ -1512,7 +1514,19 @@ impl App {
             .session
             .lights
             .iter()
-            .filter(|((_, widget, read), _)| *read == 0 && *widget != lights::TEXTS)
+            // A step grid's readings are its lanes' playing steps, which
+            // the overlay draws (`data_widgets::fill_playing`). A light is
+            // keyed by its owner, so the owner's panel says what it is.
+            .filter(|((module, widget, read), _)| {
+                let grid = self
+                    .session
+                    .controller
+                    .graph()
+                    .node(ModuleId(*module))
+                    .and_then(|node| node.descriptor.panel.widgets.get(*widget))
+                    .is_some_and(|w| !w.reads_display());
+                *read == 0 && *widget != lights::TEXTS && !grid
+            })
             .map(|(&(module, widget, _), &level)| ((module, widget), (level, 0.0, None)))
             .collect();
         let tiles = self.display_tiles();
@@ -1583,6 +1597,17 @@ impl App {
             &mut self.session.values,
             &self.session.controller,
             &self.session.hierarchy,
+        );
+        self.session.data_widgets.fill_pickers(
+            &mut self.session.values,
+            &self.session.controller,
+            &self.session.hierarchy,
+        );
+        crate::data_widgets::fill_playing(
+            &mut self.session.values,
+            &self.session.controller,
+            &self.session.hierarchy,
+            &self.session.lights,
         );
         self.refresh_measured_texts();
         // A scope's window or trigger may have changed.
@@ -2870,7 +2895,9 @@ impl App {
                 // A menu item is a new action: it ends a step an inspector
                 // slider left open, so the reset is a step of its own.
                 self.close_slider_gesture();
-                self.grid_edit(tile, widget, &loom_canvas::GridEdit::Reset { lane, step }, false);
+                // The menu resets the part of the step its grid shows.
+                let shows = self.session.data_widgets.shown(tile, widget);
+                self.grid_edit(tile, widget, &loom_canvas::GridEdit::Reset { lane, step }, false, shows);
             }
             Message::GridSetValue {
                 tile,

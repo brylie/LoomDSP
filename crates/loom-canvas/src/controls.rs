@@ -233,10 +233,17 @@ pub struct PanelValues {
     /// Each phase ring's live phases, step, and lamp, for the overlay, as
     /// for the number lines.
     ring_live: HashMap<(u32, usize), crate::phase_ring::RingLive>,
-    /// Moves when a face's live words or a number line's or a ring's live
-    /// marks change: what the draw key reads for them, and the control
-    /// buffer's key does not.
+    /// Each step grid's playing steps, for the overlay, as for the number
+    /// lines.
+    /// A sorted map, so the overlay draws them in the same order every run.
+    grid_playing: std::collections::BTreeMap<(u32, usize), GridPlaying>,
+    /// Moves when a face's live words, a number line's or a ring's live
+    /// marks, or a step grid's playing step change: what the draw key reads
+    /// for them, and the control buffer's key does not.
     marks: u64,
+    /// Moves when a step grid's playing step changes: the draw key reads it
+    /// at every motion setting, so a new step wakes the window.
+    playing: u64,
     generation: u64,
     /// Moves when a value set with [`PanelValues::set`] changes: a
     /// control's value, its text, or anything else that is no live value.
@@ -248,6 +255,19 @@ pub struct PanelValues {
 }
 
 static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
+
+/// What a step grid's playing step marks, as the app reads it from its
+/// lanes' playing displays (panel-widgets.md, Step grid, Playing step). The
+/// overlay draws it every frame, so a new step builds no picture.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct GridPlaying {
+    /// Each lane's playing step, from 0: `None` for a lane with no playing
+    /// display, or whose display says nothing plays.
+    pub steps: Vec<Option<usize>>,
+    /// True when one display value serves every lane, so the whole column
+    /// is marked as one.
+    pub column: bool,
+}
 
 impl PanelValues {
     /// No values: every widget draws at 0.
@@ -263,7 +283,9 @@ impl PanelValues {
             spoken: HashMap::new(),
             line_live: HashMap::new(),
             ring_live: HashMap::new(),
+            grid_playing: std::collections::BTreeMap::new(),
             marks: 0,
+            playing: 0,
             generation,
             steady: generation,
             live: generation,
@@ -368,6 +390,34 @@ impl PanelValues {
                 self.live = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
             }
         }
+    }
+
+    /// Sets or clears the playing steps of the grid at widget `widget`, as
+    /// a live mark: the overlay draws them, so only the marks and playing
+    /// generations move, and only when they changed. No picture, control, or screen
+    /// reader node is built again for a new step.
+    pub fn set_grid_playing(&mut self, module: u32, widget: usize, playing: Option<GridPlaying>) {
+        let key = (module, widget);
+        if self.grid_playing.get(&key) == playing.as_ref() {
+            return;
+        }
+        match playing {
+            Some(playing) => self.grid_playing.insert(key, playing),
+            None => self.grid_playing.remove(&key),
+        };
+        self.marks += 1;
+        self.playing += 1;
+    }
+
+    /// Every grid's playing steps the app gave, by tile and grid widget.
+    pub fn grids_playing(&self) -> impl Iterator<Item = ((u32, usize), &GridPlaying)> {
+        self.grid_playing.iter().map(|(&key, playing)| (key, playing))
+    }
+
+    /// The playing steps of the grid at widget `widget`, if the app gave
+    /// any.
+    pub fn grid_playing(&self, module: u32, widget: usize) -> Option<&GridPlaying> {
+        self.grid_playing.get(&(module, widget))
     }
 
     /// The words of lane `lane`'s length mark on the grid at widget
@@ -496,11 +546,19 @@ impl PanelValues {
         self.get(module, widget).map_or(0.0, |v| v.peak)
     }
 
-    /// Moves whenever a face's live words, or a number line's or a ring's
-    /// live marks, change: the draw key reads it, so they draw, and the
-    /// control buffer's key does not, so they rebuild no control.
+    /// Moves whenever a face's live words, a number line's or a ring's live
+    /// marks, or a step grid's playing step change: the draw key reads it
+    /// under reduced motion, so they draw, and the control buffer's key
+    /// does not, so they rebuild no control.
     pub fn marks_generation(&self) -> u64 {
         self.marks
+    }
+
+    /// Moves whenever a step grid's playing step changes. The draw key
+    /// reads it at every motion setting: no tick asks for a grid's frame, so
+    /// without it a new step would wait for something else to draw.
+    pub fn playing_generation(&self) -> u64 {
+        self.playing
     }
 
     /// Changes whenever a value changes. Unique across all value sets.
@@ -2451,7 +2509,7 @@ pub fn arrow_step(
         WidgetViewKind::Toggle => Some((if up { 1.0 } else { 0.0 }, second)),
         // A choice's position is the index of its option.
         WidgetViewKind::Radio { options }
-        | WidgetViewKind::Select { options }
+        | WidgetViewKind::Select { options, .. }
         | WidgetViewKind::Segmented { options, .. } => {
             let last = options.len().saturating_sub(1) as f32;
             Some(((main.round() + sign).clamp(0.0, last), second))

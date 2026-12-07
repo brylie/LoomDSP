@@ -235,6 +235,9 @@ pub const COLOUR_USES: &[ColourUse] = &[
     // A pressed cell's fill sits on the tile, kept off the bar by a band
     // of tile colour.
     colour("canvas.controls.cell_pressed", Use::Mark, ON_TILE),
+    // The tick sits in a band of tile colour inside the cell, over a frame
+    // or an outlined bar, so it touches the tile alone.
+    colour("canvas.controls.cell_tick", Use::Mark, ON_TILE),
     colour("canvas.tile.shadow.colour", Use::Shade, NONE),
     colour("chrome.panel_fill", Use::Surface, NONE),
     colour(

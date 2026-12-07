@@ -119,6 +119,10 @@ pub(crate) struct PatchSession {
     /// The cells of every step grid, apart from the scene and the values,
     /// so a grid's picture builds again only when its data changes.
     pub(crate) data_widgets: crate::data_widgets::DataWidgets,
+    /// Each step grid's current cell, as the canvas reports it: view
+    /// state, gone with the patch (panel-widgets.md, Step grid, The
+    /// current cell).
+    pub(crate) grid_cells: crate::grid_current::GridCells,
     /// Last brightness of each light, by module and widget.
     pub(crate) lights: BTreeMap<lights::Light, f32>,
     /// While motion is reduced, each face's range over the last second, by
@@ -293,6 +297,7 @@ impl PatchSession {
         let mut values = PanelValues::new();
         scene::update_panel_values(&mut values, &controller, &hierarchy, &BTreeMap::new());
         let data_widgets = crate::data_widgets::DataWidgets::new(&controller, &hierarchy);
+        data_widgets.fill_pickers(&mut values, &controller, &hierarchy);
         // The loaded patch may already have a cable on run, before any
         // commit of the app's own (#413 review).
         let run_driven = run_is_driven(&controller);
@@ -329,6 +334,7 @@ impl PatchSession {
             mode_key,
             values,
             data_widgets,
+            grid_cells: crate::grid_current::GridCells::default(),
             lights: BTreeMap::new(),
             face_ranges: BTreeMap::new(),
             band_rings: std::collections::HashMap::new(),
@@ -372,6 +378,22 @@ impl PatchSession {
 }
 
 impl PatchSession {
+    /// The current cell of the step grid `widget` on `tile`: the cell the
+    /// keys were on last, or a press was on, with the generation of its
+    /// last move. `None` for a grid no cell was current in yet, or that is
+    /// gone (panel-widgets.md, Step grid, The current cell).
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "the chord lists Chord's panel builds on the app list (G4b-3) read it"
+        )
+    )]
+    pub(crate) fn grid_cell(&self, tile: u32, widget: usize) -> Option<crate::grid_current::GridCurrent> {
+        self.data_widgets.views().grid(tile, widget)?;
+        self.grid_cells.get(tile, widget)
+    }
+
     /// Adds a module of `kind` to the shown level, with its id from the
     /// hierarchy's table: the only way the app gives out a module id
     /// (ADR-0039, invariant 1). The caller places it and commits.

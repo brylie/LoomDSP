@@ -221,7 +221,11 @@ fn role_help_lists_ports_and_modules_with_reciprocal_links() {
 fn a_step_grid_names_its_slot_and_lanes() {
     let d = &loom_modules::test_modules::SEQUENCE;
     assert_eq!(
-        widget(d, &d.panel.widgets[0]),
+        widget(d, &d.panel.widgets[1]),
         "Step grid: **Steps** (`pattern`), lanes Gate and value, Gate, Value, Chord"
+    );
+    assert_eq!(
+        widget(d, &d.panel.widgets[0]),
+        "Attribute picker: what the step grid on **Steps** (`pattern`) shows (Value, Chance, Repeat, Accent)"
     );
 }

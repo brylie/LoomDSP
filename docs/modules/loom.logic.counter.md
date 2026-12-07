@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-Moves one step on each trigger and starts again after the last. The phase gives the step to Step Select, a sequencer, or any module that reads a phase.
+Moves one step on each trigger and starts again after the last, and after a reset the first trigger plays step 1. The phase gives the step to Step Select, a sequencer, or any module that reads a phase.
 
 | | |
 |---|---|
@@ -15,8 +15,8 @@ Moves one step on each trigger and starts again after the last. The phase gives 
 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
-| **Trigger** (`trigger`) | gate | 0 | Each rising edge moves one step. |
-| **Reset** (`reset`) | gate | 0 | A rising edge goes back to the first step. |
+| **Trigger** (`trigger`) | gate | 0 | Each rising edge moves one step. The first after the start or a reset plays step 1. |
+| **Reset** (`reset`) | gate | 0 | A rising edge goes back to step 1, and the next trigger plays it. |
 
 ## Outputs
 
@@ -30,15 +30,13 @@ Moves one step on each trigger and starts again after the last. The phase gives 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Steps** (`steps`) | 1 to 64, whole numbers | 4 | How many steps it counts before it starts again. |
-| **First trigger** (`first`) | Moves or Stays | Moves | Moves: the first trigger moves to the second step. Stays: it plays the first step. |
 
 ## Panel
 
-9 by 4 grid units.
+12 by 2 grid units.
 
 - Number: **Steps** (`steps`)
 - Readout: **Step** (`step`): The step it is on, counted from 1.
-- Select: **First trigger** (`first`)
 - Light: **Wrap** (`wrapped`): Flashes each time it starts again.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
@@ -49,11 +47,11 @@ Use it to move through steps with triggers: bars, the ends of loops, or presses 
 
 **Wrap** fires when it starts again. Patch it into another Counter to count rounds, or into whatever should happen after N times.
 
-## Which step the first trigger plays
+## The first trigger plays step 1
 
-With **First trigger** on Moves, the Counter waits on its first step, and the first trigger moves to the second. That suits a trigger that marks the end of something: the first loop plays, it ends, and the second loop starts.
+After the start or a reset, the first clock plays step 1, and the second moves to step 2. Every module a clock moves one step at a time does the same, so a clock on the beat plays step 1 on the downbeat.
 
-On Stays, the first trigger after the start or a reset plays the first step. That suits a trigger that marks a beat: the first beat plays the first step.
+When the triggers mark the end of something, such as the ends of loops, make the start the first trigger too: patch the start, or the reset, into **Trigger** beside the ends. The first loop then plays, it ends, and the second loop starts.
 
 ## Reset
 
@@ -73,7 +71,7 @@ Patch(
     metadata: Metadata(name: "Four Steps"),
     modules: [
         PatchModule(id: 1, kind: "loom.clock.clock@1"),
-        PatchModule(id: 2, kind: "loom.logic.counter@1", params: {"steps": 4, "first": 1}),
+        PatchModule(id: 2, kind: "loom.logic.counter@1", params: {"steps": 4}),
         PatchModule(id: 3, kind: "loom.level.scale@1", params: {"factor": 0.2}),
         PatchModule(id: 4, kind: "loom.osc.triangle@1"),
         PatchModule(id: 5, kind: "loom.level.amp@1", params: {"gain": 0.3}),
@@ -92,5 +90,5 @@ Patch(
 ## See also
 
 - [Step Select](loom.logic.step-select.md)
-- [Clock Divide](loom.logic.divide.md), which fires on every Nth trigger
+- [Clock Divide](loom.logic.divide.md), which at Offset 0 fires on the first trigger after a reset, then on every Nth
 - [Phase and cycles](../learn/phase-and-cycles.md)

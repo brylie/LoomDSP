@@ -1,7 +1,7 @@
 use super::*;
 use crate::Args;
 use clap::Parser;
-use loom_canvas::FrameRecord;
+use loom_canvas::{FrameRecord, GridAttribute};
 use loom_core::FaceKind;
 use loom_ui::paint::testing::{Painted, Recorder};
 use loom_ui_core::TextStyle;
@@ -466,9 +466,58 @@ fn the_number_of_cells_follows_the_modes() {
             + usize::from(!port)
             + usize::from(modulated(module).is_none())
             + usize::from(!moves(module));
-        assert_eq!(sheet.cells.len(), 20 + chosen - left_out, "{}", module.id);
+        let pickers = module.panel.widgets.iter().filter(|w| w.shows_grid().is_some()).count();
+        assert_eq!(sheet.cells.len(), 20 + chosen + 4 * pickers - left_out, "{}", module.id);
         assert_eq!(has("Every control at maximum"), free, "{}", module.id);
     }
+}
+
+/// A step grid's attribute picker adds a driven cell for each view past
+/// Value, each showing its view, and the picker with its list open
+/// (visual-system.md, The module sheet, rule 8).
+#[test]
+fn an_attribute_picker_has_a_cell_for_each_view_and_one_open() {
+    let mut sheet = sheet("test.sequence", SHORT);
+    let picker = sheet
+        .module
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.shows_grid().is_some())
+        .expect("a picker");
+    let grid = sheet
+        .module
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.shows_grid().is_none() && w.data_slot() == Some("pattern"))
+        .expect("its grid");
+    for attribute in [GridAttribute::Chance, GridAttribute::Repeat, GridAttribute::Accent] {
+        let label = format!("Driven, showing {}", attribute.name());
+        let cell = sheet
+            .cells
+            .iter()
+            .find(|c| c.label == label)
+            .unwrap_or_else(|| panic!("{label}"));
+        let app = &sheet.patches[cell.patch];
+        assert_eq!(app.session.data_widgets.shown(MODULE, grid), attribute, "{label}");
+        let slot = sheet.module.data_index("pattern").expect("the slot");
+        let node = app.session.controller.graph().node(loom_core::ModuleId(MODULE));
+        let Some(loom_core::SlotData::Pattern(pattern)) = node.and_then(|n| n.data(slot)) else {
+            panic!("{label}: a pattern");
+        };
+        let step = pattern.step(0, 1);
+        assert!(!step.on && step.chance == 0.5 && step.repeat == 2, "{label}: {step:?}");
+    }
+    let open = sheet
+        .cells
+        .iter()
+        .find(|c| c.label == "Show list open")
+        .cloned()
+        .expect("the open cell");
+    assert!(open.pose.open && open.pose.widget == Some(picker));
+    let listed = sheet.pose(&open, 1.0, |input, model, bounds| input.open_list(model, bounds));
+    assert!(listed.is_some(), "the list is open");
 }
 
 /// A mode is a parameter that decides what else shows, and each of its

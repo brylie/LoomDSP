@@ -229,6 +229,8 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         // Rebuilt from the new patch, as the values are, with every grid
         // scrolled to its first step (`a11y/tests/grid_scroll.rs`).
         data_widgets: _,
+        // Every grid starts with no current cell in the new patch.
+        grid_cells: _,
         lights,
         face_ranges,
         band_rings,

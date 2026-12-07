@@ -157,19 +157,21 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
         .smooth(GLIDE_SECONDS),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Shaper::new(config))),
+    // Harmonic, a count shown only for the Harmonic curve, is a Number
+    // beside the Curve it belongs to (module audit A-30).
     panel: Panel::new(
-        13,
+        14,
         14,
         &[
-            Widget::shape(0, 0, 13, "out", "Shape", |params, x, _| shape_preview(params, x)).decoration(),
-            Widget::select(1, 6, "curve").wide(8),
-            Widget::toggle(9, 6, "match"),
+            Widget::shape(0, 0, 14, "out", "Shape", |params, x, _| shape_preview(params, x)).decoration(),
+            Widget::select(0, 6, "curve"),
+            Widget::number(6, 6, "harmonic"),
+            Widget::toggle(11, 6, "match"),
             Widget::knob(1, 8, "drive"),
             Widget::knob(5, 8, "bias"),
             Widget::knob(9, 8, "tone"),
-            Widget::knob(1, 11, "harmonic"),
-            Widget::knob(5, 11, "mix"),
-            Widget::knob(9, 11, "output"),
+            Widget::knob(3, 11, "mix"),
+            Widget::knob(7, 11, "output"),
         ],
     )
     .spoken(spoken_line),

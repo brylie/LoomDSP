@@ -80,7 +80,7 @@ fn scene_hiding(hidden: bool) -> Scene {
 /// values at 0.5, the both lane's first gate on at 0.25, and a chord on the
 /// first step.
 fn views(lengths: [usize; 4]) -> DataViews {
-    let cell = |on, value| GridCell { on, value };
+    let cell = |on, value| GridCell::new(on, value);
     let lane = |length: usize, first: GridCell, rest: GridCell| {
         (0..length)
             .map(|step| if step == 0 { first } else { rest })
@@ -166,6 +166,7 @@ fn edits(out: &Reaction) -> Vec<GridEdit> {
                 widget: GRID_WIDGET,
                 edit,
                 moving: false,
+                ..
             } => Some(edit.clone()),
             CanvasEvent::GridEdit { .. } => panic!("an edit with the wrong grid or moving: {event:?}"),
             _ => None,
@@ -599,7 +600,14 @@ fn the_app_hears_the_focused_cell() {
             .filter(|event| matches!(event, CanvasEvent::CellFocused(_)))
             .collect::<Vec<_>>()
     };
-    let cell = |lane, step, grab| CanvasEvent::CellFocused(Some(FocusedCell { lane, step, grab }));
+    let cell = |lane, step, grab| {
+        CanvasEvent::CellFocused(Some(FocusedCell {
+            lane,
+            step,
+            grab,
+            shows: crate::GridAttribute::Value,
+        }))
+    };
     assert_eq!(model(&mut state, Key::Enter), [cell(GATE, 0, false)]);
     assert_eq!(model(&mut state, Key::Down), [cell(VALUE, 0, false)]);
     assert_eq!(model(&mut state, Key::Space), [cell(VALUE, 0, true)]);
@@ -806,11 +814,22 @@ fn the_grab_ring_shows_at_the_reduced_step() {
 #[test]
 fn enter_comes_back_only_to_this_grid_s_cell() {
     let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
-    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut current = crate::CurrentCells::default();
+    current.set(TILE, GRID_WIDGET + 1, BOTH, 2);
     let mut state = focused();
-    state.grid_last = Some((TILE, GRID_WIDGET + 1, BOTH, 2));
-    press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    press(
+        &CanvasModel::new(&scene, &selected).data(&views).current_cells(&current),
+        &mut state,
+        Key::Enter,
+        Modifiers::NONE,
+    );
     assert_eq!(on(&state), Some((GATE, 0, false)));
+    // The app's current cell on this grid is where Enter goes.
+    current.set(TILE, GRID_WIDGET, BOTH, 2);
+    let canvas = CanvasModel::new(&scene, &selected).data(&views).current_cells(&current);
+    let mut state = focused();
+    press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    assert_eq!(on(&state), Some((BOTH, 2, false)));
 }
 
 /// Alt goes on to the tile: inside, Alt with an arrow moves no cell.
@@ -1022,6 +1041,60 @@ fn enter_on_a_cell_s_field_sets_its_value_as_one_step() {
     assert_eq!((field(&state), on(&state)), (None, Some((VALUE, 2, false))));
 }
 
+/// In the Repeat view, Set value… opens on a gate cell too, holding its
+/// repeat as a whole number. Enter sets the typed number rounded to a
+/// whole stop and kept from 1 to 4, made in the Repeat view, and other
+/// text gets the repeat's reason.
+#[test]
+fn set_value_types_a_repeat_as_a_whole_number() {
+    let mut views = views(FULL);
+    let mut data = views.grid(TILE, GRID_WIDGET).unwrap().clone();
+    data.shows = crate::GridAttribute::Repeat;
+    data.lanes[GATE][1].repeat = 2;
+    views.set(TILE, GRID_WIDGET, data);
+    let (scene, selected) = (scene(), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = CanvasInput::default();
+    set_value(&scene, &views, &mut state, (GATE, 1));
+    assert_eq!(field(&state), Some(("2".into(), 0, 1, Some((GATE, 1)))));
+
+    for (typed, repeat) in [("2,6", 3), ("9", 4), ("0", 1)] {
+        let mut state = CanvasInput::default();
+        set_value(&scene, &views, &mut state, (GATE, 1));
+        type_text(&canvas, &mut state, typed);
+        let out = press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+        assert_eq!(
+            edits(&out),
+            [GridEdit::Value {
+                lane: GATE,
+                step: 1,
+                value: crate::repeat_value(repeat)
+            }],
+            "{typed}"
+        );
+        assert!(
+            out.events.iter().any(|event| matches!(
+                event,
+                CanvasEvent::GridEdit {
+                    shows: crate::GridAttribute::Repeat,
+                    ..
+                }
+            )),
+            "{typed}"
+        );
+    }
+
+    let mut state = CanvasInput::default();
+    set_value(&scene, &views, &mut state, (GATE, 1));
+    type_text(&canvas, &mut state, "two");
+    let out = press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    assert!(edits(&out).is_empty());
+    assert_eq!(
+        state.focus.typed().unwrap().draft.error(),
+        Some(super::super::typed_field::REPEAT_NOT_A_NUMBER)
+    );
+}
+
 /// Escape closes a cell's field with no change, onto its cell, and a second
 /// Escape leaves the inside. Tab closes it and leaves the grid as Tab does.
 #[test]
@@ -1086,4 +1159,46 @@ fn a_cell_s_field_stays_in_learn_mode_and_closes_when_its_cell_goes() {
     let canvas = made(CanvasModel::new(&hidden, &selected).data(&views));
     let _ = redraw(&canvas, &mut state);
     assert_eq!((field(&state), on(&state)), (None, None));
+}
+
+/// A focused cell that is also the playing cell keeps its focus ring: the
+/// focus ring draws after the playing outline, on the same cell, and the
+/// two differ in colour and width.
+#[test]
+fn a_focused_cell_that_plays_keeps_its_focus_ring() {
+    let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
+    let mut values = PanelValues::default();
+    values.set_grid_playing(
+        TILE,
+        GRID_WIDGET,
+        Some(crate::GridPlaying {
+            steps: vec![Some(0); 4],
+            column: false,
+        }),
+    );
+    let canvas = CanvasModel::new(&scene, &selected).data(&views).values(&values);
+    let mut state = focused();
+    press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    assert_eq!(on(&state), Some((GATE, 0, false)));
+    let style = canvas.style;
+    let colour = |c| Shape::new(Rect::default(), 0.0, c, c, 0.0).border();
+    let overlay = canvas.overlay(&state, &LinesCache::default());
+    let (view, origin, _) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
+    let cell = view.cell_rect(origin, GATE, 0);
+    let on_cell = |shape: &&Shape| shape.rect() == [cell.x, cell.y, cell.width, cell.height];
+    let playing = overlay
+        .shapes
+        .iter()
+        .position(|s| on_cell(&s) && s.border() == colour(style.roles.light_on))
+        .expect("the playing outline");
+    let focus = overlay
+        .shapes
+        .iter()
+        .position(|s| on_cell(&s) && s.border() == colour(style.canvas.part_focus_ring))
+        .expect("the focus ring");
+    assert!(focus > playing, "the focus ring draws over the playing outline");
+    assert!(
+        overlay.shapes[playing].border_width() > overlay.shapes[focus].border_width(),
+        "a wider stroke than the focus ring's"
+    );
 }

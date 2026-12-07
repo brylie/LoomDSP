@@ -98,6 +98,13 @@ impl App {
             CanvasEvent::GridHint(hint) => self.session.grid.hint = hint,
             CanvasEvent::HandleFocused(handle) => self.a11y.handle = handle,
             CanvasEvent::GridScrolled { module, widget, first } => self.scroll_grid(module, widget, first),
+            CanvasEvent::AppListPicked { module, widget, choice } => self.pick_app_list(module, widget, choice),
+            CanvasEvent::GridCurrent {
+                module,
+                widget,
+                lane,
+                step,
+            } => self.session.grid_cells.moved(module, widget, lane, step),
             // A pointer's scroll took a grabbed cell out of view: the grab
             // lets go, and that is said, as Escape's let-go is
             // (panel-widgets.md, Step grid, Scrolling).
@@ -114,7 +121,14 @@ impl App {
                 use crate::canvas::access::{LET_GO_SAID, grab_said, grab_words};
                 match grab_said(self.a11y.cell, cell) {
                     Some(said) => self.alerts.announce(said),
-                    None => self.alerts.uncover_hint_from(&[LET_GO_SAID, &grab_words()]),
+                    None => {
+                        // With the keys gone from the grid, the words to
+                        // take back are those of the view they left.
+                        let shows = cell
+                            .or(self.a11y.cell)
+                            .map_or(loom_canvas::GridAttribute::Value, |cell| cell.shows);
+                        self.alerts.uncover_hint_from(&[LET_GO_SAID, &grab_words(shows)]);
+                    }
                 }
                 self.a11y.cell = cell;
             }
@@ -137,7 +151,12 @@ impl App {
                 // A handle or a cell picked in the new focus follows as its
                 // own event.
                 self.a11y.handle = None;
-                self.a11y.cell = None;
+                // Keys that leave a grid's cell take back the line its grab
+                // or let-go said, in the words of the view they left.
+                if let Some(left) = self.a11y.cell.take() {
+                    use crate::canvas::access::{LET_GO_SAID, grab_words};
+                    self.alerts.uncover_hint_from(&[LET_GO_SAID, &grab_words(left.shows)]);
+                }
                 if control.is_some() {
                     self.session.outline.focus_port = None;
                 }
@@ -189,7 +208,8 @@ impl App {
                 widget,
                 edit,
                 moving,
-            } => self.grid_edit(module, widget, &edit, moving),
+                shows,
+            } => self.grid_edit(module, widget, &edit, moving, shows),
             CanvasEvent::GridRelease { moved, hold_for, .. } => self.grid_release(moved, hold_for),
             CanvasEvent::GridCancel { .. } => self.grid_cancel(),
             CanvasEvent::GestureStart => {

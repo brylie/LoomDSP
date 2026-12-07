@@ -140,26 +140,27 @@ For each sample:
 
 **Sibling: Dynamics** (`loom.dyn.dynamics`). It has the same parts in the same order: a shape preview on top, a row with a list and the Match toggle, and two rows of knobs. The Shaper should read as its relative. Draw both sheets side by side for the picture review ([module view](../dev/module-view.md)).
 
-Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's own size ([panels, A given size](panels.md#a-given-size)): knob 3 × 3, select list 6 × 2, toggle 3 × 2, shape preview its width × 5. The panel is **13 × 14**, with a margin of one unit on each side, as the Delay has.
+Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's own size ([panels, A given size](panels.md#a-given-size)): knob 3 × 3, select list 6 × 2, number 5 × 2, toggle 3 × 2, shape preview its width × 5. The panel is **14 × 14**. The knobs keep a margin of at least one unit on each side, as the Delay's do.
 
 | Widget | Kind | Place | Size | Shown in |
 |---|---|---|---|---|
-| Shape preview "Shape", bound to `out` | shape, decoration | (0, 0) | 13 × 5 | All |
-| Curve | select list, `.wide(8)` | (1, 6) | 8 × 2 | All |
-| Match | toggle | (9, 6) | 3 × 2 | All |
+| Shape preview "Shape", bound to `out` | shape, decoration | (0, 0) | 14 × 5 | All |
+| Curve | select list | (0, 6) | 6 × 2 | All |
+| Harmonic | number | (6, 6) | 5 × 2 | Harmonic |
+| Match | toggle | (11, 6) | 3 × 2 | All |
 | Drive | knob | (1, 8) | 3 × 3 | All |
 | Bias | knob | (5, 8) | 3 × 3 | All |
 | Tone | knob | (9, 8) | 3 × 3 | All |
-| Harmonic | knob | (1, 11) | 3 × 3 | Harmonic |
-| Mix | knob | (5, 11) | 3 × 3 | All |
-| Output | knob | (9, 11) | 3 × 3 | All |
+| Mix | knob | (3, 11) | 3 × 3 | All |
+| Output | knob | (7, 11) | 3 × 3 | All |
 
-- **The reading order** follows [panel layout](panels.md#panel-layout): what it does (the curve), how it behaves (Curve and Match), what you play (Drive, Bias, Tone), then what is set less often (Harmonic, Mix, Output). Harmonic shapes the curve but is read late, because Curve and Match fill the row above it.
+- **The reading order** follows [panel layout](panels.md#panel-layout): what it does (the curve), how it behaves (Curve and Match), what you play (Drive, Bias, Tone), then what is set less often (Mix, Output). Harmonic sits beside Curve, because it is part of the curve it picks.
 - **Mix then Output, as the Delay.** Dynamics puts Output first; the Shaper follows the Delay, the other effect with a Tone.
-- **Knobs are 4 units apart,** one unit between them, as Ladder's are, so "Harmonic" fits between its neighbours. Dynamics packs its knobs 3 apart. The Shaper's captions are longer.
-- **In every curve but Harmonic,** the second row closes up and centres: Mix at (3, 11) and Output at (7, 11). The tile keeps its 13 × 14 size, and no hole is left (rule 5 of panel layout).
+- **Harmonic is a number,** not a knob, because it is a count with no unit ([panel widgets](panel-widgets.md#which-modules-use-which-widget)). It needs a number's 5 units, so the tile is 14 wide.
+- **Knobs are 4 units apart,** one unit between them, as Ladder's are. Dynamics packs its knobs 3 apart. The Shaper's captions are longer.
+- **In every curve but Harmonic,** the Curve row closes up and centres: Curve and Match side by side. The tile keeps its 14 × 14 size, and no hole is left (rule 5 of panel layout).
 - **The margin** keeps a focused value whole at the edge. A knob at the tile's edge has only its own 3 units for its value, and Tone's widest, "Thin 100%", needs more. The Delay has the same margin, so the two effects with a Tone lay out alike.
-- **Curve is 8 wide** so its longest name, "Half rectify", shows whole. If it does not fit, the panel widens and the spec changes, never the name.
+- **Curve is 6 wide,** a select list's own width, and its longest name, "Half rectify", shows whole in it (the module sheet's Half rectify state). If it does not fit, the panel widens and the spec changes, never the name.
 - **The shape preview** is `Widget::shape`, drawn from the curve function. Across, the input `in` runs from -1 to 1. Up, `w` for that input at the current `drive` and `bias` runs from -1 to 1: the curve before Match, the DC blocker, and Tone. The drawing is clipped at ±1, so an even Harmonic, which reaches 2, and T3 near 0, with slope 3, run off its edges. Turning Drive up shows more of the curve, and so shows the clip that spoils one clean harmonic. It is decoration only, and it is hidden from the accessibility tree. Its line takes the audio role's colour, as Dynamics' curve does.
 - **The face is "none yet".** The Shaper takes the Transfer curve archetype ([module faces](module-faces.md#the-archetypes)), built in [#951](https://github.com/brylie/LoomDSP/issues/951). Until then the tile's description carries the spoken line after its neighbours ([canvas accessibility, rule 19](canvas-accessibility.md)), as the Delay's does.
 - **Spoken line:** "Shaper, Saturate. Drive +9 dB, bias 0, mix 100%." In Harmonic it names the harmonic: "Shaper, Harmonic 3. Drive 0 dB, bias 0, mix 100%." With Match off it ends ", match off", because the level then changes with the drive.

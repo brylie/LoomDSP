@@ -184,7 +184,7 @@ impl CanvasModel<'_> {
                 }));
                 // The grid's current cell moves with it, so Enter comes
                 // back to it.
-                state.grid_last = Some((module, widget, lane, nearest));
+                state.grid_moved = Some((module, widget, lane, nearest));
             }
             // No cell is in view: the keys leave the cells for the grid.
             None => state.focus.set_grid_cell(None),
@@ -450,9 +450,10 @@ impl CanvasModel<'_> {
         let edge = view.step_along(place, data, lane, world.x);
         let value = view.value_at(place, lane, world.y, inset);
         let next = now + self.scroll_step();
-        let Interaction::Grid { drag, due, .. } = &mut state.interaction else {
+        let Interaction::Grid { drag, due, shows, .. } = &mut state.interaction else {
             return;
         };
+        let shows = *shows;
         *due = Some(next);
         let Some(edge) = edge else {
             return;
@@ -485,6 +486,7 @@ impl CanvasModel<'_> {
                 widget,
                 edit,
                 moving: true,
+                shows,
             },
         );
     }
