@@ -6,12 +6,12 @@ use loom_dsp::pitch_shift::PitchShifter;
 const RATE: f32 = 48_000.0;
 
 /// The index of a note name in the Notes list.
-fn note(name: &str) -> f32 {
+pub(super) fn note(name: &str) -> f32 {
     NOTE_NAMES.iter().position(|&n| n == name).expect("a note name") as f32
 }
 
 /// Every parameter at its default, then `changes` set.
-fn params(changes: &[(usize, f32)]) -> Vec<f32> {
+pub(super) fn params(changes: &[(usize, f32)]) -> Vec<f32> {
     let mut values: Vec<f32> = DELAY.params.iter().map(|p| p.default).collect();
     for &(index, value) in changes {
         values[index] = value;
@@ -54,7 +54,7 @@ fn run(delay: &mut Delay, tempo: f64, frames: usize) {
 
 /// A Delay with `changes` set, run for `frames` at `tempo`, and its two
 /// display values after.
-fn displays_after(changes: &[(usize, f32)], tempo: f64, frames: usize) -> [f32; 2] {
+pub(super) fn displays_after(changes: &[(usize, f32)], tempo: f64, frames: usize) -> [f32; 2] {
     let mut delay = delay_with(changes, frames);
     run(&mut delay, tempo, frames);
     let mut values = [0.0; 2];

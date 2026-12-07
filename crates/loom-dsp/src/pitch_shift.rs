@@ -71,7 +71,7 @@ impl PitchShifter {
     #[inline]
     pub fn new(ratio: f64, window_seconds: f32, sample_rate: f32) -> Self {
         let line = DelayLine::new(window_seconds, sample_rate);
-        let window = (line.max_samples() as f64 - NEAREST).max(1.0);
+        let window = Self::window_for(window_seconds, sample_rate);
         let ratio = if ratio.is_finite() && ratio > 0.0 { ratio } else { 1.0 };
         Self {
             line,
@@ -99,6 +99,21 @@ impl PitchShifter {
     #[inline]
     pub fn mean(&self) -> f64 {
         NEAREST + self.window / 2.0
+    }
+
+    /// The window, in samples, that [`new`](Self::new) gives for
+    /// `window_seconds` at `sample_rate`, worked out with no buffer.
+    #[inline]
+    pub fn window_for(window_seconds: f32, sample_rate: f32) -> f64 {
+        (DelayLine::samples_for(window_seconds, sample_rate) as f64 - NEAREST).max(1.0)
+    }
+
+    /// The [`mean`](Self::mean) delay of a shifter with this window at this
+    /// rate, worked out with no buffer, so a caller can know it before it
+    /// builds one.
+    #[inline]
+    pub fn mean_for(window_seconds: f32, sample_rate: f32) -> f64 {
+        NEAREST + Self::window_for(window_seconds, sample_rate) / 2.0
     }
 
     /// The two heads' delays now, in samples, A then B.

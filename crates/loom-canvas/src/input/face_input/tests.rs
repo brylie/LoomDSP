@@ -35,6 +35,7 @@ fn handle(along: usize, across: Option<usize>) -> HandleView {
     };
     HandleView {
         axes: std::iter::once(axis(along)).chain(across.map(axis)).collect(),
+        ..HandleView::default()
     }
 }
 
@@ -405,7 +406,8 @@ fn a_drag_on_a_handle_moves_its_twins_and_not_the_tile() {
 }
 
 /// A focused face's ring, and a focused handle's at either end of its axis,
-/// are the focus ring's width on screen within 0.1 px and lie inside the
+/// on a response curve and on a taps face, unsigned and signed, are the
+/// focus ring's width on screen within 0.1 px and lie inside the
 /// face's area: with the outer edge at least 2 px in at 100% and at the
 /// default zoom, and never past its edge at `MIN_ZOOM`, where the focused
 /// tile still draws at Full (module-faces.md, Its rings never cross a
@@ -413,7 +415,21 @@ fn a_drag_on_a_handle_moves_its_twins_and_not_the_tile() {
 /// zoom).
 #[test]
 fn every_face_ring_lies_inside_the_face() {
-    let scene = Scene::new(vec![face_module(vec![handle(1, Some(2))])], Vec::new());
+    use crate::face::Archetype;
+    for archetype in [Archetype::ResponseCurve, Archetype::Taps(false), Archetype::Taps(true)] {
+        rings_inside(archetype);
+    }
+}
+
+/// [`every_face_ring_lies_inside_the_face`] for one archetype: a taps face
+/// has one axis per handle, its handles kept one radius inside the plot.
+fn rings_inside(archetype: crate::face::Archetype) {
+    let across = matches!(archetype, crate::face::Archetype::ResponseCurve).then_some(2);
+    let mut module = face_module(vec![handle(1, across)]);
+    if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
+        face.archetype = archetype;
+    }
+    let scene = Scene::new(vec![module], Vec::new());
     let selected = BTreeSet::from([1]);
     let area = scene.module(1).unwrap().widget_bounds(0).unwrap();
     for zoom in [1.0, DARK.default_zoom(), crate::MIN_ZOOM] {
@@ -456,7 +472,7 @@ fn every_face_ring_lies_inside_the_face() {
                 .filter(|s| s.border() == focus)
                 .map(|s| s.rect())
                 .collect();
-            assert_eq!(rings.len(), 1, "one ring at {zoom}: {rings:?}");
+            assert_eq!(rings.len(), 1, "{archetype:?}: one ring at {zoom}: {rings:?}");
             let width = overlay
                 .shapes
                 .iter()
@@ -481,7 +497,7 @@ fn every_face_ring_lies_inside_the_face() {
                     && y >= area.y + inset
                     && x + w <= area.x + area.width - inset
                     && y + h <= area.y + area.height - inset,
-                "{:?} inside {area:?} at {zoom}",
+                "{archetype:?}: {:?} inside {area:?} at {zoom}",
                 rings[0]
             );
         }
@@ -1121,7 +1137,7 @@ fn a_number_line_with_more_than_one_voice_says_voice_1() {
             0,
             WidgetValue {
                 face: Some(FaceValue {
-                    number_line: Some(crate::face::number_line::LinePicture {
+                    picture: crate::face::FacePicture::NumberLine(crate::face::number_line::LinePicture {
                         rulers: vec![crate::face::number_line::RulerView::default()],
                         ..crate::face::number_line::LinePicture::default()
                     }),
@@ -1187,7 +1203,7 @@ fn a_small_number_line_shows_its_live_words_as_text() {
         WidgetValue {
             face: Some(FaceValue {
                 parts: vec!["Clamp.".to_string()],
-                number_line: Some(crate::face::number_line::LinePicture::default()),
+                picture: crate::face::FacePicture::NumberLine(crate::face::number_line::LinePicture::default()),
                 ..FaceValue::default()
             }),
             ..WidgetValue::default()
@@ -1243,7 +1259,7 @@ fn a_held_ring_reading_waits_for_the_tick_and_moves_no_draw_key() {
         0,
         WidgetValue {
             face: Some(FaceValue {
-                phase_ring: Some(crate::face::phase_ring::RingPicture::default()),
+                picture: crate::face::FacePicture::PhaseRing(crate::face::phase_ring::RingPicture::default()),
                 ..FaceValue::default()
             }),
             ..WidgetValue::default()
@@ -1343,7 +1359,7 @@ fn a_ring_with_more_than_one_voice_says_voice_1() {
             0,
             WidgetValue {
                 face: Some(FaceValue {
-                    phase_ring: Some(crate::face::phase_ring::RingPicture::default()),
+                    picture: crate::face::FacePicture::PhaseRing(crate::face::phase_ring::RingPicture::default()),
                     ..FaceValue::default()
                 }),
                 ..WidgetValue::default()
@@ -1642,4 +1658,389 @@ fn a_handle_gets_the_expose_tip_and_the_face_does_not() {
         Some(TIP),
         "a knob"
     );
+}
+
+/// A level handle on knob 1, its axis labelled as the Delay's Feedback.
+fn level_handle() -> HandleView {
+    let mut level = HandleView {
+        upright: true,
+        ..handle(1, None)
+    };
+    level.axes[0].label = "Feedback".into();
+    level
+}
+
+/// Presses at `at`, moves to `to`, and returns the knob positions the move
+/// set; then releases.
+fn drag_from(canvas: &CanvasModel<'_>, state: &mut CanvasInput, at: Point, to: Point) -> Vec<(usize, f32)> {
+    let now = Instant::now();
+    drive(canvas, state, &Event::Pointer(PointerEvent::Moved), at, now);
+    let press = Event::Pointer(PointerEvent::Pressed(PointerButton::Left));
+    drive(canvas, state, &press, at, now);
+    let events = drive(canvas, state, &Event::Pointer(PointerEvent::Moved), to, now);
+    let release = Event::Pointer(PointerEvent::Released(PointerButton::Left));
+    drive(canvas, state, &release, to, now);
+    set(&events)
+}
+
+/// A level handle moves up and down only: a drag up by 100 px, half its
+/// twin's 200 px throw, raises the value by half its range, and a drag
+/// sideways changes nothing (module-faces.md, The taps face, The handles:
+/// the Feedback handle moves up and down).
+#[test]
+fn a_level_handle_moves_up_and_down_only() {
+    let scene = Scene::new(vec![face_module(vec![level_handle()])], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let values = values(&[MIDDLE]);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let layout = crate::face::FaceLayout::curve(scene.module(1).unwrap().widget_bounds(0).unwrap(), 1);
+    let mut state = CanvasInput::default();
+    let at = state.camera.to_screen(layout.handle_centre(MIDDLE));
+    let up = drag_from(&canvas, &mut state, at, Point::new(at.x, at.y - 100.0));
+    assert_eq!(up.len(), 1, "{up:?}");
+    assert_eq!(up[0].0, 1);
+    assert!((up[0].1 - 1.0).abs() < 1e-6, "half the throw is half the range: {up:?}");
+    let mut state = CanvasInput::default();
+    let sideways = drag_from(&canvas, &mut state, at, Point::new(at.x + 60.0, at.y));
+    assert!(sideways.is_empty(), "{sideways:?}");
+}
+
+/// Where two handles' targets overlap, a press takes the handle whose
+/// centre is nearest, and a tie goes to the later one in the face's order
+/// (module-faces.md, Handles that overlap).
+#[test]
+fn handles_that_meet_take_the_nearest_centre_and_the_later_on_a_tie() {
+    let scene = Scene::new(vec![face_module(vec![handle(1, None), level_handle()])], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let module = scene.module(1).unwrap();
+    let layout = crate::face::FaceLayout::curve(module.widget_bounds(0).unwrap(), 1);
+    let first = MIDDLE;
+    let second = HandlePlace {
+        x: 0.5 + 8.0 / layout.plot.width,
+        ..MIDDLE
+    };
+    let values = values(&[first, second]);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let state = CanvasInput::default();
+    let (a, b) = (layout.handle_centre(first), layout.handle_centre(second));
+    assert!(a.distance(b) < 24.0, "the targets overlap");
+    let hit = |at: Point| match canvas.hit(&state, at) {
+        Hit::Handle { handle, .. } => Some(handle),
+        _ => None,
+    };
+    assert_eq!(hit(Point::new(a.x - 2.0, a.y)), Some(0), "nearer the first");
+    assert_eq!(hit(Point::new(b.x + 2.0, b.y)), Some(1), "nearer the second");
+    assert_eq!(
+        hit(Point::new((a.x + b.x) * 0.5, a.y)),
+        Some(1),
+        "a tie goes to the later"
+    );
+    // Inside the first's target only, on the far side from the second.
+    assert_eq!(hit(Point::new(a.x - 10.0, a.y)), Some(0));
+}
+
+/// A hovered handle's hover text names it by its parameter, "Feedback", as
+/// its knob's does, and the
+/// overlay draws it again on top of the others (module-faces.md, Handles
+/// that overlap).
+#[test]
+fn a_hovered_handle_is_named_and_drawn_on_top() {
+    let feedback = HandleView {
+        upright: true,
+        ..handle(2, None)
+    };
+    let mut module = face_module(vec![handle(1, None), feedback]);
+    module.panel.widgets[2].label = "Feedback".into();
+    let scene = Scene::new(vec![module], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let values = values(&[MIDDLE, MIDDLE]);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let mut state = CanvasInput::default();
+    let title_of = |handle| {
+        let target = crate::HoverTarget::Handle(1, 0, handle);
+        canvas
+            .hover_content(&CanvasInput::default(), target)
+            .expect("its hover text")
+            .0
+    };
+    assert_eq!(title_of(0), "Cutoff");
+    assert_eq!(title_of(1), "Feedback", "by its parameter, not \"Feedback handle\"");
+    let value = loom_ui::paint::packed(DARK.roles.value);
+    let drawn = |state: &CanvasInput| {
+        canvas
+            .overlay(state, &LinesCache::default())
+            .shapes
+            .iter()
+            .filter(|s| s.fill() == value)
+            .count()
+    };
+    assert_eq!(drawn(&state), 0, "nothing at rest");
+    state.hover = Some(Hit::Handle {
+        module: 1,
+        widget: 0,
+        handle: 1,
+    });
+    assert_eq!(drawn(&state), 1, "the hovered handle, once more, on top");
+}
+
+/// A handle a mode hides hands its focus, and its grab, to its alternate,
+/// the handle that takes its place (module-faces.md, The taps face, The
+/// handles).
+#[test]
+fn a_hidden_handle_hands_its_focus_and_grab_to_its_alternate() {
+    let selected = BTreeSet::from([1]);
+    let values = values(&[MIDDLE, MIDDLE]);
+    let now = Instant::now();
+    let pair = || {
+        vec![
+            HandleView {
+                alternate: Some(1),
+                ..handle(1, None)
+            },
+            HandleView {
+                alternate: Some(0),
+                ..handle(2, None)
+            },
+        ]
+    };
+    let mut first = face_module(pair());
+    first.panel.widgets[2].hidden = true;
+    let scene = Scene::new(vec![first], Vec::new());
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let mut state = CanvasInput {
+        focus: FocusState::at(1, 0, true, FocusMode::Browse),
+        ..CanvasInput::default()
+    };
+    let press = |canvas: &CanvasModel<'_>, state: &mut CanvasInput, k| {
+        drive(canvas, state, &key(k, Modifiers::NONE, None, false), Point::ORIGIN, now)
+    };
+    use super::super::focus::FaceFocus;
+    // A face with one shown handle has no inside; a press on the handle
+    // gives it the keys.
+    state.focus.set_face_handle(Some(FaceFocus { handle: 0, grab: true }));
+    press(&canvas, &mut state, Key::Character('q'));
+    assert_eq!(state.focus.face_handle(), Some(FaceFocus { handle: 0, grab: true }));
+    // The mode swaps them: the first's twin hides, the second's shows.
+    let mut second = face_module(pair());
+    second.panel.widgets[1].hidden = true;
+    let scene = Scene::new(vec![second], Vec::new());
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    press(&canvas, &mut state, Key::Character('q'));
+    assert_eq!(
+        state.focus.face_handle(),
+        Some(FaceFocus { handle: 1, grab: true }),
+        "the alternate, still grabbed"
+    );
+}
+
+/// A readout row too narrow for "1/8 dotted, 375 ms" first drops what
+/// follows the comma, "Note 1/8 dotted", and only a row too narrow for that
+/// cuts with "…" (module-faces.md, The taps face, The readouts). The text's
+/// width is swept, so some widths fit the whole, some the short form, and
+/// some neither.
+#[test]
+fn a_narrow_readout_row_drops_what_follows_the_comma_first() {
+    narrow_forms("1/8 dotted, 375 ms", "1/8 dotted");
+}
+
+/// A held note's readout keeps its warning when the row is narrow: "1 bar,
+/// held at 8.0 s" gives "1 bar, held", never "1 bar" alone, which would say
+/// nothing of where the stems are (module-faces.md, The taps face, The
+/// readouts).
+#[test]
+fn a_narrow_readout_row_keeps_held() {
+    narrow_forms("1 bar, held at 8.0 s", "1 bar, held");
+}
+
+/// Sweeps the text's width over a Note readout of `number`, and checks that
+/// some widths show it whole, some as `short`, and some cut with "…".
+fn narrow_forms(number: &str, short: &str) {
+    use loom_ui::paint::testing::{Painted, Recorder};
+    let mut module = face_module(vec![handle(1, None)]);
+    if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
+        face.handles[0].axes[0].widest = "1 bar dotted".into();
+    }
+    let layout = match &module.panel.widgets[0].kind {
+        WidgetViewKind::Face(face) => crate::face::FaceLayout::new(module.widget_bounds(0).unwrap(), face),
+        _ => unreachable!("widget 0 is the face"),
+    };
+    let row = layout.readouts.expect("a row of readouts");
+    let scene = Scene::new(vec![module], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let mut values = values(&[MIDDLE]);
+    values.set(
+        1,
+        0,
+        WidgetValue {
+            face: Some(FaceValue {
+                handles: vec![MIDDLE],
+                readouts: vec![("Note".into(), number.into())],
+                ..FaceValue::default()
+            }),
+            ..WidgetValue::default()
+        },
+    );
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let joined = format!("Note {short}");
+    let mut seen = [false; 3];
+    for step in 1..=60 {
+        let mut wide = Wide(Recorder::default(), step as f32 * 0.05);
+        canvas.paint_tile_text_for_tests(
+            &CanvasInput::default(),
+            &values,
+            Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
+            &mut wide,
+        );
+        let texts: Vec<&str> = wide
+            .0
+            .painted
+            .iter()
+            .filter_map(|p| match p {
+                Painted::Text { text, run } if row.contains(run.anchor) => Some(text.as_str()),
+                _ => None,
+            })
+            .collect();
+        match texts[..] {
+            ["Note", whole] if whole == number => seen[0] = true,
+            // The short form, in its boxes or, where its box is wider
+            // than its words, as one line.
+            ["Note", form] if form == short => seen[1] = true,
+            [line] if line == joined => seen[1] = true,
+            [line] if line.ends_with('…') => seen[2] = true,
+            _ => panic!("at {}: {texts:?}", step as f32 * 0.05),
+        }
+    }
+    assert_eq!(seen, [true; 3], "the whole, the short form, and the cut");
+}
+
+/// The Delay's face shows its readouts at rest, with nothing focused or
+/// hovered: of its three handles only Time or Note shows, with Feedback,
+/// so two show, and each says its own readout, which lists the shown
+/// handles' only (module-faces.md, The taps face, Readouts).
+#[test]
+fn a_taps_face_with_two_shown_handles_shows_its_readouts_at_rest() {
+    use loom_ui::paint::testing::Painted;
+    let labelled = |along, label: &str| {
+        let mut h = handle(along, None);
+        h.axes[0].label = label.into();
+        h
+    };
+    let mut module = face_module(vec![labelled(1, "Time"), labelled(2, "Note"), labelled(3, "Feedback")]);
+    if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
+        for (handle, widest) in face.handles.iter_mut().zip(["8.00 s", "1/8 dotted", "100%"]) {
+            handle.axes[0].widest = widest.into();
+        }
+    }
+    module.panel.width = 24;
+    if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
+        face.archetype = crate::face::Archetype::Taps(true);
+        face.width = 24;
+    }
+    let layout = match &module.panel.widgets[0].kind {
+        WidgetViewKind::Face(face) => crate::face::FaceLayout::new(module.widget_bounds(0).unwrap(), face),
+        _ => unreachable!("widget 0 is the face"),
+    };
+    let row = layout.readouts.expect("a row of readouts");
+    let scene = Scene::new(vec![module], Vec::new());
+    let selected = BTreeSet::new();
+    let hidden = HandlePlace { shown: false, ..MIDDLE };
+    let painted = |shown: [HandlePlace; 3], readouts: Vec<(String, String)>| {
+        let mut values = values(&shown);
+        let mut face = values.get(1, 0).cloned().unwrap();
+        if let Some(value) = face.face.as_mut() {
+            value.readouts = readouts;
+        }
+        values.set(1, 0, face);
+        let canvas = CanvasModel::new(&scene, &selected).values(&values);
+        let mut wide = Wide(loom_ui::paint::testing::Recorder::default(), 0.5);
+        canvas.paint_tile_text_for_tests(
+            &CanvasInput::default(),
+            &values,
+            Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
+            &mut wide,
+        );
+        wide.0
+            .painted
+            .iter()
+            .filter_map(|p| match p {
+                Painted::Text { text, run } if row.contains(run.anchor) => Some(text.clone()),
+                _ => None,
+            })
+            .collect::<Vec<String>>()
+    };
+    let seconds = painted(
+        [MIDDLE, hidden, MIDDLE],
+        vec![("Time".into(), "375 ms".into()), ("Feedback".into(), "50%".into())],
+    );
+    assert_eq!(seconds, ["Time", "375 ms", "Feedback", "50%"], "Seconds, at rest");
+    let notes = painted(
+        [hidden, MIDDLE, MIDDLE],
+        vec![
+            ("Note".into(), "1/8 dotted, 375 ms".into()),
+            ("Feedback".into(), "50%".into()),
+        ],
+    );
+    assert_eq!(
+        notes,
+        ["Note", "1/8 dotted, 375 ms", "Feedback", "50%"],
+        "Notes, at rest"
+    );
+    // Each readout's box is as wide as its own axis's widest value, counted
+    // over the shown handles as the readouts are: in Notes mode the first
+    // is Note's, not the hidden Time's.
+    let WidgetViewKind::Face(face) = &scene.module(1).unwrap().panel.widgets[0].kind else {
+        unreachable!("widget 0 is the face")
+    };
+    let value = crate::face::FaceValue {
+        handles: vec![hidden, MIDDLE, MIDDLE],
+        ..crate::face::FaceValue::default()
+    };
+    let widest = |a| crate::face::axis(face, &value, a).map(|axis| axis.widest.as_str());
+    assert_eq!(
+        (widest(0), widest(1), widest(2)),
+        (Some("1/8 dotted"), Some("100%"), None)
+    );
+}
+
+/// A handle's hover text says what its readout says, so a held time says
+/// where it is held; with no readout for it, its twin's own text
+/// (module-faces.md, The taps face, The handles).
+#[test]
+fn a_handles_hover_text_says_its_readout() {
+    let scene = Scene::new(vec![face_module(vec![handle(1, None)])], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let mut values = values(&[MIDDLE]);
+    values.set(
+        1,
+        1,
+        WidgetValue {
+            position: 0.5,
+            text: "10 ms".into(),
+            ..WidgetValue::default()
+        },
+    );
+    let target = crate::HoverTarget::Handle(1, 0, 0);
+    let said = |values: &PanelValues| {
+        let canvas = CanvasModel::new(&scene, &selected).values(values);
+        let (_, _, value, _) = canvas
+            .hover_content(&CanvasInput::default(), target)
+            .expect("its hover text");
+        value.map(|text| text.into_owned())
+    };
+    assert_eq!(said(&values).as_deref(), Some("10 ms"), "the twin's text");
+    let mut held = values.clone();
+    let mut face = held.get(1, 0).cloned().unwrap();
+    if let Some(value) = face.face.as_mut() {
+        value.readouts = vec![("Cutoff".into(), "10 ms, held at 65 ms".into())];
+    }
+    held.set(1, 0, face);
+    assert_eq!(said(&held).as_deref(), Some("10 ms, held at 65 ms"));
+    // Two readouts with its twin's label: neither is the handle's.
+    let mut twice = held.clone();
+    let mut face = twice.get(1, 0).cloned().unwrap();
+    if let Some(value) = face.face.as_mut() {
+        value.readouts.push(("Cutoff".into(), "20 ms".into()));
+    }
+    twice.set(1, 0, face);
+    assert_eq!(said(&twice).as_deref(), Some("10 ms"), "the twin's text");
 }

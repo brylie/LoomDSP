@@ -885,6 +885,7 @@ pub static ASSIGN: ModuleDescriptor = ModuleDescriptor {
         description: "Lit while a note is held.",
         kind: DisplayKind::Level,
         range: DisplayRange::UNIT,
+        text: None,
     }],
     data: &[],
     roles: &[],

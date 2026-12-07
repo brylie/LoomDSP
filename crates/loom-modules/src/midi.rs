@@ -112,6 +112,7 @@ pub static NOTE_IN: ModuleDescriptor = ModuleDescriptor {
         description: "Lit while a key is held.",
         kind: DisplayKind::Level,
         range: DisplayRange::UNIT,
+        text: None,
     }],
     data: &[],
     roles: &[],

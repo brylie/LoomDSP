@@ -415,4 +415,10 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "REPEAT_STOP",
         "one stop of a step's repeat as a cell's value: the data's range",
     ),
+    // #951: the taps face.
+    behaviour(
+        "crates/loom-app/src/faces/taps.rs",
+        "THIN",
+        "the least step between two stems a taps face keeps, a share of its axis: rendering",
+    ),
 ];

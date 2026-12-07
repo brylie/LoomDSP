@@ -145,6 +145,7 @@ pub static EUCLID: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             format: loom_core::DisplayFormat::Number { decimals: 0 },
         },
+        text: None,
     }],
     data: &[],
     roles: &[],

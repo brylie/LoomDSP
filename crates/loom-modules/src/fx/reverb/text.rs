@@ -6,7 +6,7 @@ use crate::fx::time_text::time_text;
 use loom_core::PanelRead;
 
 /// The tile's spoken line, until the face is built: "Reverb, Hall. Decay
-/// 2.8 s, pre-delay 20 ms, size 70%." Times are said as the Delay's readout
+/// 2.8 s, pre-delay 20.0 ms, size 70%." Times are said as the Delay's readout
 /// says them. Shimmer says its interval after its name, then its amount:
 /// "Reverb, Shimmer, octave up. Shimmer 30%. Decay 2.8 s, ..." (reverb.md,
 /// Panel).

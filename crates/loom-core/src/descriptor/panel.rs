@@ -1484,25 +1484,81 @@ impl ModuleDescriptor {
         if widgets[..index].iter().any(|w| w.face_spec().is_some()) {
             return Err("a panel holds at most one face".to_string());
         }
+        // A face that places each choice may have a handle on a choice
+        // (module-faces.md, A choice as a handle's twin).
+        let places_choices = matches!(
+            face.draws,
+            FaceDraw::Taps {
+                choice_place: Some(_),
+                ..
+            }
+        );
         let mut seen: Vec<&str> = Vec::new();
         for param in face.handle_params() {
             let Some(spec) = self.param_index(param).map(|i| &self.params[i]) else {
                 return Err(format!("handle on `{param}`: no such parameter"));
             };
-            if spec.options.integer || !spec.options.choices.is_empty() {
+            let choice = !spec.options.choices.is_empty();
+            if choice && !places_choices {
                 return Err(format!(
-                    "handle on `{param}`: a handle needs a mapped number, not a whole number or a choice"
+                    "handle on `{param}`: a choice needs a face that gives each choice a place"
+                ));
+            }
+            if spec.options.integer && !choice {
+                return Err(format!(
+                    "handle on `{param}`: a handle needs a mapped number, not a whole number"
                 ));
             }
             if seen.contains(&param) {
                 return Err(format!("handle on `{param}`: a parameter is on two axes"));
             }
             seen.push(param);
-            if !widgets.iter().any(|w| w.is_twin_of(param)) {
+            // A choice's twin is its select, so the keys step through the
+            // same names the face places (module-faces.md, A choice as a
+            // handle's twin).
+            if choice {
+                if !widgets
+                    .iter()
+                    .any(|w| matches!(w.kind, WidgetKind::Select) && w.bind == param)
+                {
+                    return Err(format!(
+                        "handle on `{param}`: a choice's twin is a select bound to it on the same panel"
+                    ));
+                }
+                // Its twin is the first widget that twins it, so a knob,
+                // fader, or number on it too would take the select's place.
+                if widgets
+                    .iter()
+                    .any(|w| !matches!(w.kind, WidgetKind::Select) && w.is_twin_of(param))
+                {
+                    return Err(format!(
+                        "handle on `{param}`: a choice's twin is its select alone; no knob, fader, or number may be bound to it"
+                    ));
+                }
+            } else if !widgets.iter().any(|w| w.is_twin_of(param)) {
                 return Err(format!(
                     "handle on `{param}`: needs a knob twin, a knob, fader, number, or range piece bound to it on the same panel"
                 ));
             }
+        }
+        if let Some(handle) = face.handles.iter().find(|h| h.level && h.across.is_some()) {
+            return Err(format!(
+                "handle on `{}`: a level handle moves up and down only, so it has no second axis",
+                handle.along
+            ));
+        }
+        // A choice snaps along the axis to its place, so it is never a
+        // level handle, which moves up and down only.
+        if let Some(handle) = face.handles.iter().find(|h| {
+            h.level
+                && self
+                    .param_index(h.along)
+                    .is_some_and(|i| !self.params[i].options.choices.is_empty())
+        }) {
+            return Err(format!(
+                "handle on `{}`: a choice moves along the axis to its place, so it is never a level handle",
+                handle.along
+            ));
         }
         if let Some(mode) = face.mode
             && !self
@@ -1546,6 +1602,39 @@ impl ModuleDescriptor {
                         "handle on `{}`: a number line's handles have one axis",
                         handle.along
                     ));
+                }
+            }
+            FaceDraw::Taps { axis, choice_place, .. } => {
+                if !(axis[0].is_finite() && axis[1].is_finite() && 0.0 < axis[0] && axis[0] < axis[1]) {
+                    return Err(format!("time axis {axis:?}: needs two positive ends, low then high"));
+                }
+                if !face.reads.contains(&"time_now") {
+                    return Err("a taps face reads `time_now`, the time its band runs to".to_string());
+                }
+                for handle in face.handles {
+                    let spec = self.param_index(handle.along).map(|i| &self.params[i]);
+                    let in_seconds = spec.is_some_and(|s| s.unit == "s");
+                    let choice = spec.is_some_and(|s| !s.options.choices.is_empty());
+                    if handle.across.is_some() {
+                        return Err(format!(
+                            "handle on `{}`: a taps face's handles have one axis",
+                            handle.along
+                        ));
+                    }
+                    if !(handle.level || in_seconds || choice) {
+                        return Err(format!(
+                            "handle on `{}`: a taps face's handle runs along a time in seconds, a placed choice, or a level",
+                            handle.along
+                        ));
+                    }
+                }
+                if choice_place.is_some()
+                    && !face.handles.iter().any(|h| {
+                        self.param_index(h.along)
+                            .is_some_and(|i| !self.params[i].options.choices.is_empty())
+                    })
+                {
+                    return Err("places choices, but no handle is on a choice".to_string());
                 }
             }
             FaceDraw::PhaseRing { form } => {
@@ -1604,12 +1693,15 @@ impl ModuleDescriptor {
 }
 
 impl Widget {
-    /// True for a widget that is a knob twin of `param`: a knob, fader, or
-    /// number bound to it, or one piece of a range (module-faces.md, rule
-    /// 1).
+    /// True for a widget that is a knob twin of `param`: a knob, fader,
+    /// number, or select bound to it, or one piece of a range
+    /// (module-faces.md, rule 1).
     pub fn is_twin_of(&self, param: &str) -> bool {
         match self.kind {
-            WidgetKind::Knob | WidgetKind::Fader { .. } | WidgetKind::Number => self.bind == param,
+            // A select twins a handle on a choice, which only a face that
+            // places each choice may have (module-faces.md, A choice as a
+            // handle's twin).
+            WidgetKind::Knob | WidgetKind::Fader { .. } | WidgetKind::Number | WidgetKind::Select => self.bind == param,
             WidgetKind::Range { .. } => self.binds(param),
             _ => false,
         }

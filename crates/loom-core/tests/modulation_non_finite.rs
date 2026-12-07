@@ -101,6 +101,7 @@ static WATCH: ModuleDescriptor = ModuleDescriptor {
             description: "Blocks the module has run.",
             kind: loom_core::DisplayKind::Level,
             range: loom_core::DisplayRange::UNIT,
+            text: None,
         },
         loom_core::DisplaySpec {
             name: "bad",
@@ -108,6 +109,7 @@ static WATCH: ModuleDescriptor = ModuleDescriptor {
             description: "Values that were not finite.",
             kind: loom_core::DisplayKind::Level,
             range: loom_core::DisplayRange::UNIT,
+            text: None,
         },
     ],
     data: &[],

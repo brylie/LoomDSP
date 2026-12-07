@@ -8,6 +8,7 @@ mod lint;
 mod panel;
 mod param;
 mod port;
+mod seconds;
 
 pub(crate) use data::WAVETABLE_FRAME_LENGTHS;
 pub use data::{
@@ -16,7 +17,8 @@ pub use data::{
 };
 pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DISPLAYS};
 pub use face::{
-    FaceDraw, FaceKind, FaceSpec, Handle, LineForm, LineValue, Magnitude, RingForm, Ruler, RulerUnit, StepPattern,
+    ChoicePlace, FaceDraw, FaceKind, FaceSpec, Handle, LineForm, LineValue, Magnitude, RingForm, Ruler, RulerUnit,
+    Stem, StepPattern, Tail, TapsPicture, TapsStems, TapsTime, Tempo,
 };
 pub use format::number_text;
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};
@@ -29,6 +31,7 @@ pub use param::{
     Unplugged,
 };
 pub use port::{Channels, Polarity, PortDefault, PortRange, PortSpec};
+pub use seconds::seconds_text;
 
 use crate::module::Module;
 

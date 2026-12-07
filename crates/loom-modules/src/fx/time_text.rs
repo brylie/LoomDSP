@@ -1,22 +1,10 @@
 //! A time in words, as the effects' readouts and spoken lines say it.
 
-/// A time as the readout and the spoken line say it: whole milliseconds
-/// from 10 ms, one decimal below, and seconds with up to two decimals from
-/// 1 s: "375 ms", "1.4 ms", "1.5 s", "8 s" (delay-effect.md, Panel; reverb.md, Panel).
+/// A time as the readout and the spoken line say it, in the one format for
+/// seconds: "1.4 ms", "16.0 ms", "375 ms", "8.0 s" (module-faces.md, The
+/// taps face; delay-effect.md, Panel; reverb.md, Panel).
 pub(crate) fn time_text(seconds: f32) -> String {
-    if !seconds.is_finite() {
-        return "--".to_string();
-    }
-    let ms = seconds * 1000.0;
-    if ms.round() >= 1000.0 {
-        let text = format!("{seconds:.2}");
-        let text = text.trim_end_matches('0').trim_end_matches('.');
-        format!("{text} s")
-    } else if ms >= 9.95 {
-        format!("{ms:.0} ms")
-    } else {
-        format!("{ms:.1} ms")
-    }
+    loom_core::seconds_text(f64::from(seconds), None)
 }
 
 #[cfg(test)]
