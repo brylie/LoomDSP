@@ -836,6 +836,12 @@ impl CanvasModel<'_> {
                     return true;
                 };
                 let kind = self.widget_kind(module, widget);
+                // The shortcut key with an arrow is a closed list's no
+                // edit: open, it goes to an end, so closed it goes on, as
+                // on the inspector's select (panel-widgets.md, Select list).
+                if matches!(kind, Some(WidgetViewKind::Select { .. })) && modifiers.shortcut() {
+                    return false;
+                }
                 // A list reads from top to bottom, so Down is its next choice,
                 // open or closed (panel-widgets.md, Select list).
                 let up = match kind {

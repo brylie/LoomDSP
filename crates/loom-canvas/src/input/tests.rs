@@ -941,45 +941,69 @@ fn a_read_only_list_says_why_in_its_hover_text() {
 
 /// On a compact keyboard, the shortcut key (Cmd on a Mac, Ctrl elsewhere)
 /// with Up and Down goes to the first and the last choice of an open list,
-/// as Home and End do (panel-widgets.md, Select list).
+/// as Home and End do, but not with Shift or Alt; on a closed list, an app
+/// list too, it edits nothing and goes on, as on the inspector's select
+/// (panel-widgets.md, Select list).
 #[test]
 fn the_shortcut_arrows_go_to_the_ends_of_an_open_list() {
-    let mut view = module(1, 0.0);
-    view.panel = PanelView {
-        width: 6,
-        height: 2,
-        widgets: vec![widget(
-            WidgetViewKind::Select {
-                app: None,
-                options: vec!["a".into(), "b".into(), "c".into(), "d".into()],
-            },
-            0,
-        )],
-        ..PanelView::default()
-    };
-    let scene = Scene::new(vec![view], Vec::new());
-    let selected = BTreeSet::from([1]);
-    let canvas = CanvasModel::new(&scene, &selected);
-    let mut state = CanvasInput {
-        focus: FocusState::at(1, 0, false, FocusMode::Browse),
-        ..CanvasInput::default()
-    };
-    let at = scene.module(1).unwrap().widget_bounds(0).unwrap().center();
-    drive(&canvas, &mut state, &key_event(Key::Space, true), at);
-    drive(&canvas, &mut state, &key_event(Key::Down, true), at);
-    let (command, _) = shortcut_keys();
-    let held = |key| {
-        Event::Key(KeyEvent::Pressed {
-            key,
-            modifiers: command,
-            text: None,
-            repeat: false,
-            code: loom_ui_core::Code::Other,
-        })
-    };
-    for (key, highlight) in [(Key::Down, 3), (Key::Up, 0)] {
-        assert!(drive(&canvas, &mut state, &held(key), at).is_empty());
-        assert_eq!(state.focus.popup().map(|popup| popup.highlight), Some(highlight));
+    for app in [None, Some(crate::AppList::default())] {
+        let mut view = module(1, 0.0);
+        view.panel = PanelView {
+            width: 6,
+            height: 2,
+            widgets: vec![widget(
+                WidgetViewKind::Select {
+                    app,
+                    options: vec!["a".into(), "b".into(), "c".into(), "d".into()],
+                },
+                0,
+            )],
+            ..PanelView::default()
+        };
+        let scene = Scene::new(vec![view], Vec::new());
+        let selected = BTreeSet::from([1]);
+        let canvas = CanvasModel::new(&scene, &selected);
+        let mut state = CanvasInput {
+            focus: FocusState::at(1, 0, false, FocusMode::Browse),
+            ..CanvasInput::default()
+        };
+        let at = scene.module(1).unwrap().widget_bounds(0).unwrap().center();
+        let (command, _) = shortcut_keys();
+        let held = |key, modifiers| {
+            Event::Key(KeyEvent::Pressed {
+                key,
+                modifiers,
+                text: None,
+                repeat: false,
+                code: loom_ui_core::Code::Other,
+            })
+        };
+        // Closed, no edit, and the key goes on.
+        for key in [Key::Down, Key::Up] {
+            let mut out = Reaction::default();
+            let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
+            canvas.handle(
+                &mut state,
+                Some(&held(key, command)),
+                Some(at),
+                bounds,
+                Instant::now(),
+                &mut out,
+            );
+            assert!(!out.taken, "{app:?} {key:?}");
+            assert!(out.events.is_empty(), "{app:?} {:?}", out.events);
+            assert!(state.focus.popup().is_none());
+        }
+        drive(&canvas, &mut state, &key_event(Key::Space, true), at);
+        drive(&canvas, &mut state, &key_event(Key::Down, true), at);
+        for (key, highlight) in [(Key::Down, 3), (Key::Up, 0)] {
+            assert!(drive(&canvas, &mut state, &held(key, command), at).is_empty());
+            assert_eq!(state.focus.popup().map(|popup| popup.highlight), Some(highlight));
+        }
+        // With Shift too, Down moves one choice, not to the end.
+        let shifted = Modifiers { shift: true, ..command };
+        drive(&canvas, &mut state, &held(Key::Down, shifted), at);
+        assert_eq!(state.focus.popup().map(|popup| popup.highlight), Some(1));
     }
 }
 

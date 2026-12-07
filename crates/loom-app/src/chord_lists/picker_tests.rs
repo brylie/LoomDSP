@@ -684,31 +684,81 @@ fn a_closed_list_shows_the_app_s_text() {
     assert!(shown.iter().any(|text| text == "A#"), "{shown:?}");
 }
 
-/// An open Root list whose rows change, here because its cell moves, closes
-/// at once with the focus on the list; the next Space opens the new rows,
-/// and a pick there lands, never dropped (review A1).
+/// A scale of the seven classes of C major, as the Scale module's
+/// `scales` data holds it.
+fn major_scale() -> Pattern {
+    let on = loom_core::Step {
+        on: true,
+        ..loom_core::Step::DEFAULT
+    };
+    Pattern::empty()
+        .with_steps(0, &[0, 2, 4, 5, 7, 9, 11].map(|class| (class, on)))
+        .unwrap()
+}
+
+/// An open Root list whose rows change closes at once with the focus on
+/// the list, because its cell moves or because the scale it counts in
+/// changes; the next Space opens the new rows and makes no edit, and a
+/// pick there lands, never dropped (review A1).
 #[test]
 fn an_open_list_closes_when_its_rows_change() {
-    let mut ui = chord_window();
-    write(&mut ui, 0, Some(chord("A", ChordShape::Minor, None)), 0);
-    let root = list_id(1, ChordField::Root);
-    ui.a11y_action(&root, Action::Focus);
-    let _ = ui.redraw();
-    key(&mut ui, Key::Space);
-    let open = |ui: &mut Ui| ui.a11y_tree().node_by_id(&list_id(1, ChordField::Root)).expanded();
-    assert_eq!(open(&mut ui), Some(true));
-    ui.send(Message::Canvas(CanvasEvent::GridCurrent {
-        module: 1,
-        widget: grid(),
-        lane: 0,
-        step: 2,
-    }));
-    let _ = ui.redraw();
-    assert_eq!(open(&mut ui), Some(false), "closed with the new rows");
-    assert_eq!(focused(&mut ui), Some(root), "the focus stays on the list");
-    // Space opens the new rows; Down from Continue to Rest, then Enter.
-    pick_by_keys(&mut ui, 1);
-    assert_eq!(entry(ui.app(), 1, 2), Some(ChordEntry::Rest), "the pick lands");
+    let text = r#"Patch(version: 1, modules: [
+        PatchModule(id: 1, kind: "loom.note.chord@1"),
+        PatchModule(id: 2, kind: "loom.pitch.scale@1", data: {
+            "scales": Pattern(lanes: [Steps(on: [0, 3, 5, 7, 10])]),
+        }),
+    ])"#;
+    for cause in ["the cell moves", "the scale changes"] {
+        let mut ui = Ui::with_app(crate::tests::app_with_text(text));
+        ui.centre_on(1);
+        ui.zoom_canvas(1.0);
+        let _ = ui.redraw();
+        write(&mut ui, 0, Some(chord("A", ChordShape::Minor, None)), 0);
+        let root = list_id(1, ChordField::Root);
+        ui.a11y_action(&root, Action::Focus);
+        let _ = ui.redraw();
+        key(&mut ui, Key::Space);
+        let open = |ui: &mut Ui| ui.a11y_tree().node_by_id(&list_id(1, ChordField::Root)).expanded();
+        assert_eq!(open(&mut ui), Some(true), "{cause}");
+        if cause == "the cell moves" {
+            ui.send(Message::Canvas(CanvasEvent::GridCurrent {
+                module: 1,
+                widget: grid(),
+                lane: 0,
+                step: 2,
+            }));
+        } else {
+            let scale = ModuleId(2);
+            let slot = (ui.app().session.controller.graph().node(scale).unwrap().descriptor)
+                .data_index("scales")
+                .unwrap();
+            (ui.app_mut().session.controller)
+                .set_data_all(vec![(scale, slot, SlotData::Pattern(Arc::new(major_scale())))])
+                .unwrap();
+            ui.app_mut().refresh_values();
+        }
+        let _ = ui.redraw();
+        assert_eq!(open(&mut ui), Some(false), "closed with the new rows: {cause}");
+        assert_eq!(
+            focused(&mut ui),
+            Some(root.clone()),
+            "the focus stays on the list: {cause}"
+        );
+        // Space opens the new rows and edits nothing: on a list left open,
+        // it would pick and close.
+        let before = ui.app().session.edits.history.len();
+        key(&mut ui, Key::Space);
+        assert_eq!(open(&mut ui), Some(true), "Space opens the new rows: {cause}");
+        assert_eq!(ui.app().session.edits.history.len(), before, "no edit: {cause}");
+        // Down from the cell's choice, then Enter, lands.
+        key(&mut ui, Key::Down);
+        key(&mut ui, Key::Enter);
+        assert_eq!(
+            ui.app().session.edits.history.len(),
+            before + 1,
+            "the pick lands: {cause}"
+        );
+    }
 }
 
 /// The kept scale count follows each thing it is worked out from: the
@@ -737,22 +787,8 @@ fn the_kept_scale_count_follows_its_inputs() {
     let slot = (app.session.controller.graph().node(scale).unwrap().descriptor)
         .data_index("scales")
         .unwrap();
-    let major = Pattern::empty()
-        .with_steps(
-            0,
-            &[0, 2, 4, 5, 7, 9, 11].map(|class| {
-                (
-                    class,
-                    loom_core::Step {
-                        on: true,
-                        ..loom_core::Step::DEFAULT
-                    },
-                )
-            }),
-        )
-        .unwrap();
     (app.session.controller)
-        .set_data_all(vec![(scale, slot, SlotData::Pattern(Arc::new(major)))])
+        .set_data_all(vec![(scale, slot, SlotData::Pattern(Arc::new(major_scale())))])
         .unwrap();
     assert_eq!(root_count(&mut app), 7, "the new scale");
     // The Chord's own scale, every class in by default: twelve.

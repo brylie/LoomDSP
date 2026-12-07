@@ -183,7 +183,7 @@ impl CanvasModel<'_> {
                 let last = options.len().saturating_sub(1);
                 // The compact keyboard's Home and End: Ctrl with Up or
                 // Down, Cmd on a Mac, as in the step grid.
-                let command = modifiers.shortcut();
+                let command = modifiers.shortcut() && !(modifiers.alt || modifiers.shift);
                 popup.highlight = match named {
                     Key::Up if command => 0,
                     Key::Down if command => last,
