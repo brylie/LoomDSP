@@ -275,7 +275,7 @@ Notes travel as per-voice signals ([ADR-0038](../adr/0038-notes-travel-as-per-vo
 | MT-FX-11 | Rotary speaker (abstraction) | The pitch wobble, level change, and filtering of a spinning speaker. | | M3.5 | New | Planned |
 | MT-FX-12 | Amp and cabinet (abstraction) | Amplifier-style drive followed by speaker colouring. | | M3.5 | New | Planned |
 | MT-FX-13 | Exciter (abstraction) | Adds brightness by shaping the high part of a signal and mixing it back in. | Mix and output | M3 | New | Idea |
-| MT-FX-14 | Drive | A finished effect for overdrive, distortion, fuzz, tube, tape, and warm saturation, in one Mode list, with filters before and after and automatic level match. | Character, Quality, Mix and output | M3 | FR-LIB-09 | Planned |
+| MT-FX-14 | Drive | A finished effect for overdrive, distortion, fuzz, tube, tape, and warm saturation, in one Mode list, with filters before and after and automatic level match. | Character, Quality, Mix and output | M3 | FR-LIB-09 | Built (`loom.distort.drive`, [shapers](../design/shapers.md#drive-mt-fx-14); oversampling, the Quality trait, waits for #538) |
 | MT-FX-15 | Envelope filter (abstraction) | A filter that opens with how loud you play (auto-wah), or by a pedal (wah). | | M3 | New | Planned |
 | MT-FX-16 | Harmoniser (abstraction) | Adds pitch-shifted voices that follow the patch scale. | Scale awareness | M3.5 | New | Planned |
 | MT-FX-17 | Pitch correction | Moves a sung or played pitch to the nearest note of the scale, softly or hard. Needs the pitch tracker (MT-PITCH-04). | Scale awareness | M3.5 | New | Planned |
@@ -466,10 +466,10 @@ A role is a contract: a set of port names and core parameter names that a module
 |---|---|---|---|---|
 | Sound source `loom.role.source` | `pitch` (pitch, optional), `phase` (phase, optional), `pm` (modulation, optional) | `out` (audio) | `tune` (st, optional), `octave` (oct, whole, optional) | Sine, Saw, Pulse, Triangle, Noise. Later: Buffer reader, Grain engine, String model |
 | Filter `loom.role.filter` | `in` (audio), `cutoff` (pitch, optional) | `out` (audio) | `cutoff` (Hz), `resonance` (optional), `drive` (optional) | SVF, One-pole, Ladder. Later: Comb filter, Formant filter |
-| Shaper `loom.role.shaper` | `in` (audio) | `out` (audio) | `drive`, `mix` (optional) | Later: Shaper, Drive |
+| Shaper `loom.role.shaper` | `in` (audio) | `out` (audio) | `drive`, `mix` (optional) | Shaper, Drive |
 | Envelope `loom.role.envelope` | `gate` (gate) | `out` (modulation) | `attack` (s), `release` (s), `decay` (s, optional), `sustain` (optional) | Envelope. Later: Segment envelope, Function generator |
 | Modulator `loom.role.modulator` | none | `out` (modulation) | `rate` (Hz, optional) | LFO. Later: Curve reader |
-| Effect `loom.role.effect` | `in` (audio) | `out` (audio) | `mix` (optional) | Delay line, All-pass, Dynamics, EQ, Bit Reducer, Reverb. Later: Modulated delay, Ring and amplitude modulator, Drive |
+| Effect `loom.role.effect` | `in` (audio) | `out` (audio) | `mix` (optional) | Delay line, All-pass, Dynamics, EQ, Bit Reducer, Reverb, Drive. Later: Modulated delay, Ring and amplitude modulator |
 | Voice `loom.role.voice` | `pitch` (pitch), `gate` (gate), `velocity` (modulation, optional) | `out` (audio) | `level` (optional) | User sub-patches. Later: Synth voice, Drum voice, Sampler |
 
 Sound source takes a pitch, a phase that replaces the source's own, and a `pm` that moves where the wave is read: an oscillator plays at its pitch with no phase cable, any phase can drive it, and `pm` adds to whichever phase it reads ([oscillators](../design/oscillators.md)). All three are optional, because Noise has none of them. Voice takes the per-voice signals of ADR-0038 in place of a "note in". Most core parameters are optional because the built-in modules do not all have them, and every one has a built-in part behind it. Modulator has no inputs, so only a module that moves with nothing patched fills it: Random, which moves on a trigger, does not ([sub-patches](../design/sub-patches.md#roles)).

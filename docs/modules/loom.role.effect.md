@@ -30,6 +30,7 @@ ID `loom.role.effect` · Version 1
 - [Bit Reducer](loom.distort.reducer.md)
 - [Delay](loom.fx.delay.md)
 - [Delay Line](loom.time.delay.md)
+- [Drive](loom.distort.drive.md)
 - [Dynamics](loom.dyn.dynamics.md)
 - [EQ](loom.eq.eq.md)
 - [Reverb](loom.fx.reverb.md)

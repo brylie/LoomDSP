@@ -3,7 +3,7 @@
 Why bending a wave through a curve adds harmonics, why the shape of the curve decides which ones, why digital distortion can sound harsh where an analog circuit does not, and what LoomDSP does about it. Then the other way to make grit: fewer bits and a lower sample rate, where the folding is the point. For players who turn up a drive knob and want to know what they hear, and for module authors who build a curve.
 
 - **Kind:** explainer.
-- **Used by:** [Shapers and Drive specification](../design/shapers.md), the example patches `examples/patches/saturated-bass.ron`, `examples/patches/harmonic-bell.ron`, and `examples/patches/crushed-drums.ron`.
+- **Used by:** [Shapers and Drive specification](../design/shapers.md), the example patches `examples/patches/saturated-bass.ron`, `examples/patches/harmonic-bell.ron`, `examples/patches/crushed-drums.ron`, and `examples/patches/overdriven-lead.ron`.
 - **Related:** [Why feedback FM turns to noise](feedback-fm.md) (another way harmonics fold back), [Reading a spectrum](reading-a-spectrum.md), [How a dynamics processor hears a level](dynamics-detection.md#comparing-fairly) (comparing levels fairly).
 - **Code:** `loom_dsp::shaper` (the curves, their antiderivatives, and the method), `loom.distort.shaper`; `loom_dsp::reduce` (the hold, the rounding, and the dither), `loom.distort.reducer`.
 

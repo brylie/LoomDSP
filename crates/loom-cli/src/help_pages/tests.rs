@@ -120,7 +120,9 @@ fn page_lists_ports_and_parameters() {
         for p in d.inputs.iter().chain(d.outputs) {
             assert!(text.contains(&port_name(p)), "{} {}", d.id, p.name);
         }
-        for p in d.params {
+        // A span that follows another parameter reads in its default, as
+        // the page does.
+        for p in (0..d.params.len()).filter_map(|index| d.spec_at(index, &[])) {
             assert!(text.contains(&format!("| {} | {} |", name(p.label, p.name), cell(&p.range_text()))));
         }
     }
