@@ -103,11 +103,12 @@ pub(crate) fn legend(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<LegendSlot> {
 }
 
 /// The widest a parameter's value text gets, in the face's format: its
-/// text at its minimum, its maximum, and its default, the longest.
+/// text at its minimum, its maximum, and its default, the longest, in every
+/// choice's span when it reads in dB by a choice.
 fn widest_value(spec: &loom_core::ParamSpec) -> String {
-    [spec.min, spec.max, spec.default]
-        .into_iter()
-        .map(|value| value_words(spec, value))
+    // A value that reads in dB by a choice is measured in every choice's span.
+    spec.each_db_span()
+        .flat_map(|spec| [spec.min, spec.max, spec.default].map(|value| value_words(&spec, value)))
         .max_by(|a, b| loom_canvas::text_width(a, LABEL_SIZE).total_cmp(&loom_canvas::text_width(b, LABEL_SIZE)))
         .unwrap_or_default()
 }

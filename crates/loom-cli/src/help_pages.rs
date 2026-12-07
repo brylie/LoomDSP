@@ -276,7 +276,9 @@ pub fn page(d: &ModuleDescriptor) -> String {
         out.push_str("None.\n");
     } else {
         out.push_str("| Parameter | Range | Default | Description |\n|---|---|---|---|\n");
-        for p in d.params {
+        // At the defaults, so a value that reads in dB by a choice reads
+        // with the default choice's span (shapers.md, Drive).
+        for p in (0..d.params.len()).filter_map(|index| d.spec_at(index, &[])) {
             let _ = writeln!(
                 out,
                 "| {} | {} | {} | {} |",

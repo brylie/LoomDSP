@@ -1,8 +1,8 @@
 //! Panels: the widgets on a module tile and the checks that keep them valid.
 
 use super::{
-    DisplayKind, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, MAX_DISPLAYS, ModuleDescriptor, ParamMapping,
-    ParamSpec, ShownWhen,
+    DbSpan, DisplayKind, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, MAX_DISPLAYS, ModuleDescriptor,
+    ParamMapping, ParamSpec, ShownWhen,
 };
 
 mod grid;
@@ -1164,6 +1164,23 @@ impl ModuleDescriptor {
         }
         for param in self.params {
             param.check_choices()?;
+            if let Some(DbSpan::PerChoice { param: by, spans }) = param.options.db_span {
+                let choice = self.param_index(by).map(|i| &self.params[i]);
+                let Some(choice) = choice.filter(|choice| !choice.options.choices.is_empty()) else {
+                    return Err(format!(
+                        "parameter `{}`: reads in dB by `{by}`, which is not a choice of this module",
+                        param.name
+                    ));
+                };
+                if spans.len() != choice.options.choices.len() {
+                    return Err(format!(
+                        "parameter `{}`: reads in dB by `{by}`, with {} spans for {} choices",
+                        param.name,
+                        spans.len(),
+                        choice.options.choices.len()
+                    ));
+                }
+            }
             if let Some(filter) = param.options.count_choices {
                 if filter.split == 0 || filter.split >= param.options.choices.len() {
                     return Err(format!(

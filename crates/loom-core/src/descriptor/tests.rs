@@ -194,3 +194,84 @@ fn a_missing_count_counts_as_its_default() {
     assert_eq!(COUNTED_EIGHT.effective_value(mode, &[]), 0.0);
     assert_eq!(COUNTED.effective_value(COUNTED_MODE, &[]), 2.0);
 }
+
+/// A drive that reads in dB by its mode, as Drive's does: +12, +30, and
+/// +48 dB at 1, with the middle mode the default.
+static BY_MODE: ModuleDescriptor = ModuleDescriptor {
+    id: "test.by-mode",
+    params: &[
+        param("mode", 0.0, 2.0, 1.0, "")
+            .integer()
+            .choices(&["Gentle", "Middle", "Hard"]),
+        param("drive", 0.0, 1.0, 0.4, "").reads_in_db_per("mode", &[12.0, 30.0, 48.0]),
+    ],
+    panel: Panel::EMPTY,
+    ..COUNTED
+};
+const BY_MODE_MODE: usize = BY_MODE.param_index("mode").unwrap();
+const BY_MODE_DRIVE: usize = BY_MODE.param_index("drive").unwrap();
+
+/// A value that reads in dB by a choice takes the span of the choice held,
+/// and of the default choice when the values leave it out; typed text reads
+/// back in the same span, and the control's spec agrees.
+#[test]
+fn a_span_by_choice_reads_in_the_choice_held() {
+    for (mode, text) in [(0.0, "+5 dB"), (1.0, "+12 dB"), (2.0, "+19 dB")] {
+        let spec = BY_MODE.spec_at(BY_MODE_DRIVE, &[mode, 0.4]).unwrap();
+        assert_eq!(spec.value_text(0.4), text, "mode {mode}");
+        assert_eq!(spec.read_value_text(text), Ok(text_db(text) / spec.db_span().unwrap()));
+        let control = BY_MODE.control_spec(BY_MODE_DRIVE, &[mode, 0.4]).unwrap();
+        assert_eq!(control.value_text(0.4), text, "mode {mode}, control");
+    }
+    let defaults = BY_MODE.spec_at(BY_MODE_DRIVE, &[]).unwrap();
+    assert_eq!(defaults.range_text(), "0 dB to +30 dB");
+    // A choice past the end, as a stale saved value might be, takes the last.
+    let past = BY_MODE.spec_at(BY_MODE_DRIVE, &[7.0, 0.4]).unwrap();
+    assert_eq!(past.db_span(), Some(48.0));
+    // A parameter that reads in no span by choice is as declared.
+    assert_eq!(BY_MODE.spec_at(BY_MODE_MODE, &[]), Some(BY_MODE.params[BY_MODE_MODE]));
+}
+
+/// The number of dB in a value text such as "+12 dB".
+fn text_db(text: &str) -> f32 {
+    text.trim_end_matches(" dB").parse().unwrap()
+}
+
+/// A measure that takes no values, such as the widest text, sees every
+/// choice's span.
+#[test]
+fn every_span_is_offered_for_a_measure() {
+    let drive = BY_MODE.params[BY_MODE_DRIVE];
+    let tops: Vec<String> = drive.each_db_span().map(|spec| spec.value_text(1.0)).collect();
+    assert_eq!(tops, ["+12 dB", "+30 dB", "+48 dB"]);
+    let fixed = drive.with_db_span(36.0);
+    assert_eq!(fixed.each_db_span().count(), 1);
+}
+
+/// A span by choice that skips `spec_at` stops a debug build, so a test
+/// finds every path that formats a value without the module's values.
+#[test]
+#[cfg(debug_assertions)]
+#[should_panic(expected = "resolve it with ModuleDescriptor::spec_at")]
+fn an_unresolved_span_by_choice_stops_a_debug_build() {
+    let _ = BY_MODE.params[BY_MODE_DRIVE].value_text(0.4);
+}
+
+/// The registry refuses a span by choice that names no choice of the same
+/// module, or has a span count other than the choice count, and passes
+/// Drive's form.
+#[test]
+fn a_span_by_choice_is_checked() {
+    assert_eq!(BY_MODE.check_panel(), Ok(()));
+    let check = |drive: ParamSpec| {
+        let params: &'static [ParamSpec] = Box::leak(Box::new([BY_MODE.params[BY_MODE_MODE], drive]));
+        let descriptor: &'static ModuleDescriptor = Box::leak(Box::new(ModuleDescriptor { params, ..BY_MODE }));
+        descriptor.check_panel().unwrap_err()
+    };
+    let drive = |by: &'static str, spans: &'static [f32]| param("drive", 0.0, 1.0, 0.4, "").reads_in_db_per(by, spans);
+    assert!(check(drive("nope", &[12.0, 30.0, 48.0])).contains("not a choice"));
+    assert!(check(drive("drive", &[12.0, 30.0, 48.0])).contains("not a choice"));
+    assert!(check(drive("mode", &[12.0, 30.0])).contains("2 spans for 3 choices"));
+    assert!(check(drive("mode", &[12.0, f32::NAN, 48.0])).contains("finite and above 0"));
+    assert!(check(drive("mode", &[])).contains("finite and above 0"));
+}

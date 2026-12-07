@@ -25,8 +25,8 @@ pub use panel::{
     Panel, PanelRead, PanelText, Widget, WidgetKind, control_takes_modulation,
 };
 pub use param::{
-    Centred, CountChoices, NotANumber, ParamMapper, ParamMapping, ParamOptions, ParamRange, ParamSpec, ShownWhen,
-    Unplugged,
+    Centred, CountChoices, DbSpan, NotANumber, ParamMapper, ParamMapping, ParamOptions, ParamRange, ParamSpec,
+    ShownWhen, Unplugged,
 };
 pub use port::{Channels, Polarity, PortDefault, PortRange, PortSpec};
 
@@ -289,11 +289,32 @@ impl ModuleDescriptor {
         None
     }
 
-    /// Choice controls filtered by a one-versus-many integer parameter.
-    /// Stored values and the processing parameter range stay unchanged. A
-    /// count missing from `values` counts as the count parameter's default.
-    pub fn control_spec(&self, index: usize, values: &[f32]) -> Option<ParamSpec> {
+    /// Parameter `index` for a module that holds `values`: a value that
+    /// reads in dB by another parameter's choice ([`DbSpan::PerChoice`])
+    /// takes the span of the choice held, as the knob, the inspector, typed
+    /// text, and the help page read it (shapers.md, Drive). A value missing
+    /// from `values` counts as its default, so `&[]` gives the spec at the
+    /// defaults. It follows the stored values, not a modulated choice, as
+    /// every control shows its stored value.
+    pub fn spec_at(&self, index: usize, values: &[f32]) -> Option<ParamSpec> {
         let spec = *self.params.get(index)?;
+        let Some(DbSpan::PerChoice { param, spans }) = spec.options.db_span else {
+            return Some(spec);
+        };
+        let held = self.param_index(param).map_or(0.0, |choice| {
+            (self.effective_value(choice, values) - self.params[choice].min).round()
+        });
+        let choice = if held > 0.0 { held as usize } else { 0 };
+        let span = spans.get(choice).or(spans.last()).copied()?;
+        Some(spec.with_db_span(span))
+    }
+
+    /// Choice controls filtered by a one-versus-many integer parameter, from
+    /// [`ModuleDescriptor::spec_at`]. Stored values and the processing
+    /// parameter range stay unchanged. A count missing from `values` counts
+    /// as the count parameter's default.
+    pub fn control_spec(&self, index: usize, values: &[f32]) -> Option<ParamSpec> {
+        let spec = self.spec_at(index, values)?;
         Some(match spec.options.count_choices {
             Some(filter) => spec.for_count(
                 self.param_index(filter.param)

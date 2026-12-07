@@ -789,13 +789,18 @@ fn widest(module: &ModuleDescriptor, param: usize, text: &mut dyn TextMeasure) -
         words: String::new(),
         width: 0.0,
     };
-    for value in values {
-        let value = spec.clamp(value);
-        // The text follows the range the control takes for the value.
-        let ranged = spec
-            .load_range(None, value)
-            .map_or(*spec, |(range, _)| spec.in_range(range));
-        let words = param::format(&ranged, value);
+    // A value that reads in dB by a choice is measured in every choice's span.
+    let texts = values.into_iter().flat_map(|value| {
+        spec.each_db_span().map(move |spec| {
+            let value = spec.clamp(value);
+            // The text follows the range the control takes for the value.
+            let ranged = spec
+                .load_range(None, value)
+                .map_or(spec, |(range, _)| spec.in_range(range));
+            (value, param::format(&ranged, value))
+        })
+    });
+    for (value, words) in texts {
         if seen.contains(&words) {
             continue;
         }
