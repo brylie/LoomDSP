@@ -533,6 +533,9 @@ pub(crate) struct ChordLists {
     /// The list and step the arrows last stepped, so arrows on another list
     /// or another cell start a step of their own.
     arrowed: Option<(u32, usize, usize)>,
+    /// True from an arrow that joined a waiting edit until its pick: the
+    /// pick says its choice, as every closed-list arrow does.
+    arrow_joined: bool,
 }
 
 impl ChordLists {
@@ -748,6 +751,7 @@ impl App {
         // Arrows that move to another list or cell start a step of their
         // own (p2-modules.md, The chord picker, Keys).
         let arrowing = self.session.edits.arrow_group() != ArrowGroup::Closed;
+        let joined = std::mem::take(&mut self.session.chord_lists.arrow_joined);
         let target = (tile, widget, list.cell.1);
         if arrowing {
             let now = self.clock.now();
@@ -785,7 +789,7 @@ impl App {
             (Write::Shape(_), Some(before), Some(after)) => chord_words::lowered(&before, &after),
             _ => None,
         };
-        let said = said.or_else(|| arrowing.then(|| spoken_choice(write)));
+        let said = said.or_else(|| (arrowing || joined).then(|| spoken_choice(write)));
         if let Some(said) = said {
             self.alerts.announce(said);
         }
@@ -851,13 +855,45 @@ impl App {
         }
     }
 
+    /// True while a pattern of data slot `slot` of `module` waits for room
+    /// in the engine's queue, in a held step that an edit of the same slot
+    /// joins (`chord_edit`).
+    fn waits_in_held_step(&self, module: ModuleId, slot: usize) -> bool {
+        matches!(self.session.edits.click_group(), ClickGroup::Held { .. })
+            && self
+                .session
+                .grid
+                .unsent
+                .as_ref()
+                .is_some_and(|unsent| (unsent.module, unsent.slot) == (module, slot) && unsent.refused.is_some())
+    }
+
+    /// True when an arrow on chord list `widget` on `tile` would join a
+    /// waiting pattern of the grid it edits, and then noted for its pick.
+    /// Such an arrow starts no step of the arrows: starting one would
+    /// settle the grid first, and so give up the waiting edit, a Delete,
+    /// that the pick then joins (undo.md, A busy engine).
+    pub(crate) fn chord_arrow_joins_waiting(&mut self, tile: u32, widget: usize) -> bool {
+        let module = ModuleId(crate::surface::part_tile(&self.session.hierarchy, tile));
+        let Some(node) = self.session.controller.graph().node(module) else {
+            return false;
+        };
+        let d = node.descriptor;
+        let slot = (d.panel.widgets.get(widget))
+            .and_then(|w| w.picks_chord())
+            .and_then(|(name, _)| d.data_index(name));
+        let joins = slot.is_some_and(|slot| self.waits_in_held_step(module, slot));
+        self.session.chord_lists.arrow_joined = joins;
+        joins
+    }
+
     /// Sets step `step` of chord lane `lane` of the grid `grid` on `tile`
     /// to what `entry` works out from the lane, as one undo step: the pick
     /// of a chord list and Delete on a chord cell come here. `entry` takes
     /// the newest pattern and the drawn steps, and gives the cell's new
     /// entry, or `None` when nothing would change. In order (ruling 1): an
     /// edit that changes nothing stops here, with nothing settled; else it
-    /// settles what a press left, works the entry out again from the
+    /// closes an open slider drag or authors edit, settles what a press left, works the entry out again from the
     /// newest pattern, which takes a waiting one before the slot's own,
     /// and sends it through the grid's own send. Gives the cell's entry
     /// before and after, or `None` when nothing changed.
@@ -880,13 +916,15 @@ impl App {
         // nothing, so a waiting edit keeps its step.
         let (pattern, steps) = self.chord_grid(module, grid, slot)?;
         entry(&pattern, steps)?;
-        let joins_waiting = matches!(self.session.edits.click_group(), ClickGroup::Held { .. })
-            && self
-                .session
-                .grid
-                .unsent
-                .as_ref()
-                .is_some_and(|unsent| (unsent.module, unsent.slot) == (module, slot) && unsent.refused.is_some());
+        // An inspector slider's drag or an authors edit still open is a
+        // step of its own: it closes first, as it does before any other
+        // edit (`view_event`). The arrows' step never holds one, since
+        // opening it closes them.
+        if self.session.edits.slider_gesture_open() {
+            self.end_gesture();
+        }
+        self.close_part_authors_edit();
+        let joins_waiting = self.waits_in_held_step(module, slot);
         // A step of its own, unless it joins the waiting pattern's step or
         // the open step of the arrows. A press's step that holds another
         // slot's pattern, or a double-click window, is settled first.

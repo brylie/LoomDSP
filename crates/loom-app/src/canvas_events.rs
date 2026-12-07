@@ -235,7 +235,15 @@ impl App {
                 }
                 self.end_gesture();
             }
-            CanvasEvent::ArrowStep { at } => self.arrow_event(ArrowEvent::Step(at)),
+            CanvasEvent::ArrowStep { at } => {
+                // An arrow on a chord list whose grid's edit waits for room
+                // joins that edit's step, as its pick does.
+                let focus = self.a11y.focus_in(view);
+                let joins = focus.is_some_and(|(tile, widget)| self.chord_arrow_joins_waiting(tile, widget));
+                if !joins {
+                    self.arrow_event(ArrowEvent::Step(at));
+                }
+            }
             CanvasEvent::ArrowPressed { at } => {
                 // A key press ends a screen reader's group, which the
                 // canvas was shown as an open edit group.

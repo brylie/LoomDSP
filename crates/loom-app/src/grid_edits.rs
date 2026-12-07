@@ -435,12 +435,13 @@ impl App {
     }
 
     /// Sets the pattern that waits to be sent, or clears it, and gives the
-    /// step grids what they show now, so a pattern given up or put back is
-    /// never left drawn. Returns the one it replaced. Every change of
-    /// `unsent` goes through here.
+    /// step grids and the chord lists what they show now, so a pattern
+    /// given up or put back is never left drawn or offered. Returns the one
+    /// it replaced. Every change of `unsent` goes through here.
     pub(crate) fn set_unsent(&mut self, unsent: Option<Unsent>) -> Option<Unsent> {
         let old = std::mem::replace(&mut self.session.grid.unsent, unsent);
         self.refresh_grids();
+        self.fill_chord_lists();
         old
     }
 

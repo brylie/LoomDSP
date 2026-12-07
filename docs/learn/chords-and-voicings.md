@@ -52,7 +52,7 @@ So four chords in eight steps need only four entries, as on a chord chart: write
 
 ## Writing a progression
 
-Write a chord only where the harmony changes. Pick a root first: the new chord takes the shape of the chord before it, so a run of minor chords needs one Shape pick. Then try a few inversions by ear, and keep the one whose top note moves least from the chord before; that is the common-tone rule above, done by hand. Leave Inversion on Module setting where the `inversion` knob should decide, so one turn of the knob revoices every such step. A root written as a scale step ("Scale step 4") follows a key change, and a root written by name does not: use scale steps for a progression you want to move to another key, and names for a chord that must stay put.
+Write a chord only where the harmony changes. Pick a root first: the new chord takes the shape of the chord before it, so a run of minor chords needs one Shape pick. Then try a few inversions by ear, and keep the one that shares the most notes with the chord before and moves the others least; that is the common-tone rule above, done by hand. Listen to the top note too: it is the line a listener hears best, so a top note that moves little sounds smooth. Leave Inversion on Module setting where the `inversion` knob should decide, so one turn of the knob revoices every such step. A root written as a scale step ("Scale step 4") follows a key change, and a root written by name does not: use scale steps for a progression you want to move to another key. A name alone does not hold the whole chord still, because Scale triad and Scale seventh take their other notes from the scale. For a chord that must stay put, use a name with a fixed shape, such as Minor 7.
 
 ## Sources
 

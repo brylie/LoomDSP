@@ -457,17 +457,15 @@ pub enum ChordMark {
 
 impl ChordMark {
     /// The text a chord's cell shows in a cell `room` world units wide at
-    /// the cell text's size: the symbol where it fits, else the root alone,
-    /// never cut with "…". `None` for a mark with no text.
+    /// the cell text's size: the symbol where it fits, else the root alone
+    /// where it fits, never cut with "…". `None` for a mark with no text,
+    /// and where not even the root fits, as on the focused tile, which
+    /// draws at Full below the Full step's zoom.
     pub fn text(&self, room: f32) -> Option<&str> {
+        let fits = |text: &str| crate::scene::text_width(text, crate::tile_text::LABEL_SIZE) <= room;
         match self {
-            Self::Chord { symbol, root } => Some(
-                if crate::scene::text_width(symbol, crate::tile_text::LABEL_SIZE) <= room {
-                    symbol.as_str()
-                } else {
-                    root.as_str()
-                },
-            ),
+            Self::Chord { symbol, .. } if fits(symbol) => Some(symbol.as_str()),
+            Self::Chord { root, .. } if fits(root) => Some(root.as_str()),
             _ => None,
         }
     }

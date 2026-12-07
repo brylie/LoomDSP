@@ -859,6 +859,9 @@ impl WidgetKind {
     }
 }
 
+/// Written by hand, not derived: a Shape holds its sampler, a function
+/// whose address is no stable identity, and a Readout compares only its
+/// width, so each kind compares what it shows.
 impl PartialEq for WidgetKind {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
@@ -908,7 +911,35 @@ impl PartialEq for WidgetKind {
                 },
             ) => a == b && aw == bw && ah == bh,
             (Self::Grid { spec: a }, Self::Grid { spec: b }) => a == b,
-            _ => false,
+            (Self::GridShow, Self::GridShow) => true,
+            (Self::ChordField { field: a }, Self::ChordField { field: b }) => a == b,
+            // Every kind is named here, not matched by `_`, so a new kind
+            // does not build until it has an arm above.
+            (
+                Self::Knob
+                | Self::Fader { .. }
+                | Self::Number
+                | Self::Toggle
+                | Self::Radio
+                | Self::Select
+                | Self::Segmented { .. }
+                | Self::Light
+                | Self::Readout { .. }
+                | Self::Meter
+                | Self::Scope
+                | Self::LevelHistory
+                | Self::Spectrum
+                | Self::XyScope { .. }
+                | Self::Shape { .. }
+                | Self::XyPad { .. }
+                | Self::Range { .. }
+                | Self::Face { .. }
+                | Self::Button { .. }
+                | Self::Grid { .. }
+                | Self::GridShow
+                | Self::ChordField { .. },
+                _,
+            ) => false,
         }
     }
 }

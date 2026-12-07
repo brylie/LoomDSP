@@ -982,3 +982,22 @@ fn the_tile_and_the_inspector_share_one_drop_rule() {
     assert!(!pads.widget_takes_modulation(&pads.panel.widgets[0]));
     assert!(!pads.widget_takes_modulation(&pads.panel.widgets[1]));
 }
+
+/// Every widget kind equals itself, the step grid's attribute picker and
+/// chord lists too, and chord lists of different fields differ.
+#[test]
+fn a_picker_and_a_chord_list_equal_themselves() {
+    assert_eq!(WidgetKind::GridShow, WidgetKind::GridShow);
+    for field in ChordField::ALL {
+        assert_eq!(WidgetKind::ChordField { field }, WidgetKind::ChordField { field });
+    }
+    assert_ne!(
+        WidgetKind::ChordField {
+            field: ChordField::Root
+        },
+        WidgetKind::ChordField {
+            field: ChordField::Shape
+        }
+    );
+    assert_ne!(WidgetKind::GridShow, WidgetKind::Select);
+}

@@ -161,6 +161,7 @@ impl App {
                     .filter(|(_, node)| node.descriptor.panel.spoken.is_some())
                     .flat_map(|(id, node)| text_lights(id.0, node.descriptor)),
             )
+            .chain(self.chord_scale_light())
             .filter_map(|(light, (module, display), range, readout, face)| {
                 let source = self.session.controller.display_source(module, display)?;
                 let playing = graph
@@ -186,6 +187,34 @@ impl App {
             reader: self.session.controller.display_reader(),
             lights,
         })
+    }
+
+    /// The patch's Scale module's `active` readout, watched wherever its
+    /// tile is while any Chord has chord lists: the Root list offers the
+    /// active scale's steps, so a scale switched by a cable reaches the
+    /// lists even with the Scale module off screen and nothing else moving
+    /// (p2-modules.md, The chord picker). On screen, it is the same light
+    /// as the readout's own, so it is watched once.
+    fn chord_scale_light(&self) -> Option<Wanted> {
+        let graph = self.session.controller.graph();
+        let lists = graph
+            .nodes()
+            .any(|(_, node)| node.descriptor.panel.widgets.iter().any(|w| w.picks_chord().is_some()));
+        if !lists {
+            return None;
+        }
+        let id = graph.scale_module()?;
+        let d = graph.node(id)?.descriptor;
+        let display = d.display_index("active")?;
+        let (index, w) =
+            (d.panel.widgets.iter().enumerate()).find(|(_, w)| w.reads_display() && w.bind() == "active")?;
+        Some((
+            (id.0, index, 0),
+            (id, display),
+            lights::range(d, w),
+            lights::readout(d, w),
+            false,
+        ))
     }
 
     /// The trigger lights on the watched list now.

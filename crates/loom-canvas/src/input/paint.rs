@@ -152,8 +152,8 @@ impl CanvasModel<'_> {
 
     /// Paints each chord cell's text in view, centred on the cell in tile
     /// colour, dark on the filled cell: the chord's symbol where it fits
-    /// the room every cell shares, else its root alone, never cut
-    /// (panel-widgets.md, Step grid, Cells). At Full only: at the Reduced
+    /// the room every cell shares, else its root alone where it fits,
+    /// else nothing, never cut (panel-widgets.md, Step grid, Cells). At Full only: at the Reduced
     /// step the hover text and a screen reader still give it.
     fn paint_chord_text(
         &self,

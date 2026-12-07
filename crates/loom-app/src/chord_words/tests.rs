@@ -322,6 +322,27 @@ fn every_symbol_fits_or_falls_back_to_its_root() {
     }
 }
 
+/// On the focused tile, which draws at Full at every zoom, a cell far
+/// below the Full step's edge has no room even for a root: it shows no
+/// text, rather than text past its room.
+#[test]
+fn a_cell_with_no_room_for_its_root_shows_nothing() {
+    let size = loom_style::DARK.canvas.text.label;
+    let mark = loom_canvas::ChordMark::Chord {
+        symbol: "Bbm7b5".into(),
+        root: "Bb".into(),
+    };
+    for zoom in [0.5, 0.25, loom_canvas::MIN_ZOOM] {
+        let room = loom_canvas::chord_text_room(&loom_style::DARK, 1.0 / zoom);
+        match mark.text(room) {
+            Some(shown) => assert!(loom_canvas::text_width(shown, size) <= room, "{shown} at {zoom}"),
+            None => assert!(loom_canvas::text_width("Bb", size) > room, "the root fits at {zoom}"),
+        }
+    }
+    let room = loom_canvas::chord_text_room(&loom_style::DARK, 1.0 / loom_canvas::MIN_ZOOM);
+    assert_eq!(mark.text(room), None);
+}
+
 /// Every named chord's cell text fits `room` at text size `size`: its
 /// symbol, or its root alone.
 fn every_symbol_fits_in(room: f32, size: f32) {

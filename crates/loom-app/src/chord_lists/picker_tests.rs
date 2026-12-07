@@ -257,6 +257,39 @@ fn delete_then_a_pick_on_a_full_queue_join_one_step() {
     assert_eq!(sent(&app, module, 1), None);
 }
 
+/// On a full queue, Down on a closed chord list of the same grid joins a
+/// waiting Delete as a pick in the list does: the arrow starts no step of
+/// its own, which would give the Delete up, it still says its choice, and
+/// both reach the engine as one undo step.
+#[test]
+fn an_arrow_on_a_full_queue_joins_a_waiting_delete() {
+    let (app, module, tape) = chord_app(4);
+    let mut ui = Ui::with_app(app);
+    ui.centre_on(module);
+    ui.zoom_canvas(1.0);
+    let _ = ui.redraw();
+    fill_queue(ui.app_mut());
+    ui.app_mut().clear_chord_cell(module, grid(), 0, 0);
+    ui.app_mut().session.grid_cells.moved(module, grid(), 0, 1);
+    ui.app_mut().fill_chord_lists();
+    let _ = ui.redraw();
+    let root = list_id(module, ChordField::Root);
+    ui.a11y_action(&root, Action::Focus);
+    let _ = ui.redraw();
+    key(&mut ui, Key::Down);
+    let picked = entry(ui.app(), module, 1);
+    assert!(picked.is_some(), "Down wrote step 2");
+    assert_eq!(ui.app().alerts.status(), "rest", "the arrow says its choice");
+    assert_eq!(entry(ui.app(), module, 0), None, "the Delete is kept");
+    tape.step(64);
+    let generation = ui.app().generation;
+    let _ = ui.app_mut().send(Message::RetryCommit(generation));
+    assert_eq!(sent(ui.app(), module, 0), None, "both are sent");
+    assert_eq!(sent(ui.app(), module, 1), picked);
+    window_ends(ui.app_mut());
+    assert_eq!(ui.app().session.edits.history.len(), 2, "one step for both");
+}
+
 /// With room in the queue, a Delete and a pick are two undo steps.
 #[test]
 fn delete_then_a_pick_with_room_are_two_steps() {
@@ -286,6 +319,34 @@ fn an_edit_elsewhere_gives_up_a_waiting_delete() {
     });
     assert_eq!(app.alerts.status(), NOT_MADE);
     assert_eq!(entry(&app, module, 0), Some(chord("A", ChordShape::Minor, None)));
+    let root = &app.session.chord_lists.published[&(module, list(ChordField::Root))];
+    assert_eq!(root.state.text, "A", "the Root list offers the cell as it is again");
+}
+
+/// A pick while an inspector slider's drag is still open is a step of
+/// its own: the drag closes first, so Undo takes back the pick alone.
+#[test]
+fn a_pick_during_a_slider_drag_is_a_step_of_its_own() {
+    let (mut app, module, _tape) = chord_app(64);
+    let octave = app
+        .session
+        .controller
+        .graph()
+        .node(ModuleId(module))
+        .unwrap()
+        .descriptor
+        .param_index("octave")
+        .unwrap();
+    app.start_slider_edit();
+    app.set_param(module, octave, 1.0);
+    pick(&mut app, module, ChordField::Root, root_choice("C"));
+    assert!(!app.session.edits.slider_gesture_open(), "the drag closed first");
+    window_ends(&mut app);
+    assert_eq!(app.session.edits.history.len(), 3, "A minor, the drag, the pick");
+    let _ = app.send(Message::Undo);
+    assert_eq!(sent(&app, module, 0), Some(chord("A", ChordShape::Minor, None)));
+    let value = app.session.controller.graph().node(ModuleId(module)).unwrap().params[octave];
+    assert_eq!(value, 1.0, "the drag's step stays");
 }
 
 /// Delete on an empty cell has nothing to clear: it edits nothing and
@@ -829,11 +890,14 @@ fn a_pick_keeps_the_focus_on_the_list_and_tab_moves_on() {
     ui.a11y_action(&root, Action::Focus);
     let _ = ui.redraw();
     pick_by_keys(&mut ui, 3);
-    assert!(entry(ui.app(), 1, 0).is_some(), "the pick wrote a chord");
+    let first = entry(ui.app(), 1, 0);
+    assert!(first.is_some(), "the pick wrote a chord");
     assert_eq!(focused(&mut ui), Some(root.clone()), "after a pick in the list");
     key(&mut ui, Key::Space);
     key(&mut ui, Key::Down);
     key(&mut ui, Key::Tab);
+    let tabbed = entry(ui.app(), 1, 0);
+    assert!(tabbed.is_some() && tabbed != first, "Tab wrote the highlighted root");
     assert_eq!(ui.a11y_tree().node_by_id(&root).expanded(), Some(false));
     assert_eq!(
         focused(&mut ui),
