@@ -21,6 +21,7 @@
 use crate::fx::blend::Blend;
 use crate::mix::stereo_port;
 use crate::time::TimeKnob;
+use interval_fade::IntervalFade;
 use loom_core::safety::DC_CUTOFF_HZ;
 use loom_core::signal::hold_finite;
 use loom_core::{
@@ -31,7 +32,7 @@ use loom_dsp::delay::DelayLine;
 use loom_dsp::filter::dc_blocker::DcBlocker;
 use loom_dsp::filter::one_pole;
 use loom_dsp::filter::svf::Coefficients;
-use loom_dsp::pitch_shift::Intervals;
+use loom_dsp::pitch_shift::{Intervals, WINDOW_SECONDS};
 use loom_dsp::reverb::spring::{Spring, SpringSettings};
 use loom_dsp::reverb::{
     Absorber, BUTTERWORTH, Diffuser, EarlyReflections, Fdn, INPUT_GAIN, LINES, PrimeTable, STAGES, Settings, Taps,
@@ -66,6 +67,18 @@ const MOST_PATH_GAIN: f32 = 0.5;
 /// How long an interval change crossfades the shifters' outputs, in
 /// seconds: the Delay's (rule 18).
 const INTERVAL_FADE_SECONDS: f64 = 0.03;
+/// Below this, a value in Shimmer's path is flushed to 0, as the network
+/// flushes what it writes, so the path never holds a subnormal (rule 16).
+const PATH_FLUSH: f32 = 1e-20;
+/// How long a side's path input must be exactly 0 before its shifters are
+/// cleared: twice their window, so all they still hold is what the
+/// low-passes made from silence, far below [`PATH_FLUSH`] (rule 16).
+const QUIET_SECONDS: f32 = 2.0 * WINDOW_SECONDS;
+
+/// `x`, or 0 when it is below [`PATH_FLUSH`].
+fn flushed(x: f32) -> f32 {
+    if x.abs() < PATH_FLUSH { 0.0 } else { x }
+}
 /// The structure blend's two choices: the network, or the spring (rule 14).
 const NETWORK: u32 = 0;
 const SPRING_STRUCTURE: u32 = 1;
@@ -417,9 +430,12 @@ struct State {
     spring_decay: f32,
     spring_scale: f64,
     spring_damping: f32,
-    /// Shimmer's interval now, and the one it fades from while an interval
-    /// change runs (rule 18).
-    intervals: Blend,
+    /// Shimmer's interval now, and the weights it fades from while an
+    /// interval change runs (rule 18).
+    intervals: IntervalFade,
+    /// The frames each side's path input has been exactly 0, up to the
+    /// count that clears its shifters (rule 16).
+    quiet: [u32; 2],
     /// True while Shimmer's path holds a tail: from its first frame with a
     /// share above 0 until it is cleared, once its share is back at 0.
     path_live: bool,
@@ -450,6 +466,8 @@ pub(crate) struct Reverb {
     stage_frames: u32,
     /// The crossfade of an interval change, in frames.
     interval_frames: u32,
+    /// [`QUIET_SECONDS`] in frames.
+    quiet_frames: u32,
     /// Shimmer's path high-pass.
     path_high_pass: one_pole::Coefficients,
     primes: PrimeTable,
@@ -525,6 +543,7 @@ impl Reverb {
             glide: (-1.0 / (GLIDE_SECONDS * rate)).exp(),
             stage_frames: (STAGE_FADE_SECONDS * rate).round() as u32,
             interval_frames: (INTERVAL_FADE_SECONDS * rate).round() as u32,
+            quiet_frames: (f64::from(QUIET_SECONDS) * rate).round() as u32,
             path_high_pass: one_pole::Coefficients::new(SHIMMER_HIGH_PASS_HZ, sample_rate),
             primes,
             absorber: Absorber::new(rate),
@@ -571,7 +590,8 @@ impl Reverb {
                 spring_decay: f32::NAN,
                 spring_scale: f64::NAN,
                 spring_damping: f32::NAN,
-                intervals: Blend::new(Self::interval_of(params[Self::INTERVAL].default)),
+                intervals: IntervalFade::new(Self::interval_of(params[Self::INTERVAL].default)),
+                quiet: [0; 2],
                 path_live: false,
                 path_high_pass: [one_pole::OnePole::new(); 2],
                 returned: [0.0; 2],
@@ -721,7 +741,8 @@ impl Reverb {
         let state = &mut self.state;
         state.path_high_pass.iter_mut().for_each(one_pole::OnePole::reset);
         state.returned = [0.0; 2];
-        state.intervals = Blend::new(Self::interval_of(state.interval_value));
+        state.quiet = [0; 2];
+        state.intervals = IntervalFade::new(Self::interval_of(state.interval_value));
         state.path_live = false;
     }
 
@@ -1010,7 +1031,7 @@ impl Module for Reverb {
             } else if self.state.path_live {
                 self.clear_path();
             } else {
-                self.state.intervals = Blend::new(interval);
+                self.state.intervals = IntervalFade::new(interval);
             }
             let path_gain = if shimmer_share > 0.0 {
                 self.path_gain(shimmer, decay)
@@ -1095,24 +1116,36 @@ impl Module for Reverb {
                 }
                 // Shimmer's path: the late part, times g_s and the stage's
                 // √s, through the 150 Hz high-pass and the shifters, the
-                // interval's output, crossfaded while it changes, and √s
-                // again, for the next frame's input (rules 14 and 18).
+                // interval's output, faded while it changes, and √s again,
+                // for the next frame's input (rules 14 and 18). Values
+                // below `PATH_FLUSH` are flushed, and once a side's input
+                // has been 0 for `QUIET_SECONDS` its shifters are cleared,
+                // so a silent path holds no subnormal (rule 16).
                 if shimmer_share > 0.0 {
                     let root = shimmer_share.sqrt();
-                    let shifting = state.intervals.level(self.interval_frames);
+                    let weights = state.intervals.weights(self.interval_frames);
                     let chosen = state.intervals.now() as usize;
                     for side in 0..2 {
-                        let into = root * path_gain * late[side];
-                        let high = state.path_high_pass[side].tick(into, self.path_high_pass).high;
-                        let shifted = self.memory.intervals[side].tick(high);
-                        let out = match shifting {
-                            Some((from, level)) => {
-                                let old = shifted[from as usize];
-                                old + level * (shifted[chosen] - old)
+                        let into = flushed(root * path_gain * late[side]);
+                        let mut high = state.path_high_pass[side].tick(into, self.path_high_pass).high;
+                        if into == 0.0 && high.abs() < PATH_FLUSH {
+                            state.path_high_pass[side].reset();
+                            high = 0.0;
+                        }
+                        if high == 0.0 {
+                            state.quiet[side] = state.quiet[side].saturating_add(1);
+                            if state.quiet[side] == self.quiet_frames {
+                                self.memory.intervals[side].reset();
                             }
+                        } else {
+                            state.quiet[side] = 0;
+                        }
+                        let shifted = self.memory.intervals[side].tick(high);
+                        let out = match weights {
+                            Some(w) => w[0] * shifted[0] + w[1] * shifted[1] + w[2] * shifted[2],
                             None => shifted[chosen],
                         };
-                        state.returned[side] = root * out;
+                        state.returned[side] = flushed(root * out);
                     }
                     state.intervals.advance(self.interval_frames);
                 }
@@ -1180,8 +1213,9 @@ impl Module for Reverb {
         let state = &mut self.state;
         state.path_high_pass.iter_mut().for_each(one_pole::OnePole::reset);
         state.returned = [0.0; 2];
+        state.quiet = [0; 2];
         state.path_live = false;
-        state.intervals = Blend::new(Self::interval_of(state.interval_value));
+        state.intervals = IntervalFade::new(Self::interval_of(state.interval_value));
         state.dc.iter_mut().for_each(DcBlocker::reset);
         state.mode = Self::mode_of(state.mode_value);
         state.blend = Blend::new(state.mode);
@@ -1205,6 +1239,7 @@ impl Module for Reverb {
     }
 }
 
+mod interval_fade;
 mod text;
 
 #[cfg(test)]

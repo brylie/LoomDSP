@@ -203,8 +203,11 @@ fn no_line_passes_the_ceiling_at_the_longest_decay() {
 /// A DC offset held at Hall's input at decay 60 s does not build up in the
 /// network: the late part's DC stays below 0.001. The early taps pass the
 /// offset as copies of the input, a fixed level that never builds (rule 5).
-/// Shimmer, whose path's high-pass stops what the shift leaves near 0 Hz,
-/// holds none either (rule 18).
+/// Shimmer holds none either: the input's DC blocker keeps the offset out
+/// of the network, so none reaches Shimmer's path (rule 5). This test does
+/// not hold the path's 150 Hz high-pass; without it, octave up never falls
+/// 60 dB in `tests/reverb.rs`,
+/// `shimmer_falls_60_db_within_twice_the_decay_or_0_6_s`.
 #[test]
 fn the_network_holds_no_dc() {
     let offset = 0.5;
@@ -514,19 +517,24 @@ fn a_copy_mid_glide_plays_on_exactly() {
     assert!(!b.copy_state_from(&reverb_at(44_100.0, &[])), "another rate refuses");
 }
 
-/// A reset is a new Reverb, in Room, in Cloud, and in Spring: the same input
-/// gives the same output.
+/// A reset is a new Reverb, in Room, in Cloud, in Spring, and in Shimmer
+/// with Octave down: the same input gives the same output.
 #[test]
 fn a_reset_is_a_new_reverb() {
     let frames = RATE as usize / 2;
     let (left, right) = (noise(7, frames), noise(8, frames));
-    for mode in [0.0, 3.0, 4.0] {
-        let mut used = reverb_at(RATE, &[(Reverb::MODE, mode)]);
+    for settings in [
+        &[(Reverb::MODE, 0.0)][..],
+        &[(Reverb::MODE, 3.0)],
+        &[(Reverb::MODE, 4.0)],
+        &[(Reverb::MODE, 5.0), (Reverb::INTERVAL, 2.0)],
+    ] {
+        let mut used = reverb_at(RATE, settings);
         play(&mut used, &left, &right);
         used.reset();
-        let mut fresh = reverb_at(RATE, &[(Reverb::MODE, mode)]);
+        let mut fresh = reverb_at(RATE, settings);
         let (x, y) = (play(&mut used, &left, &right), play(&mut fresh, &left, &right));
-        assert_eq!(x, y, "mode {mode}");
+        assert_eq!(x, y, "{settings:?}");
     }
 }
 
@@ -805,4 +813,166 @@ fn a_click_in_spring_gives_alternating_echoes() {
         }
         last = Some((place, value));
     }
+}
+
+/// `input` on both sides through Shimmer at Shimmer 100% and mix 1, which
+/// starts at interval `from` and sets Interval to each `(frame, value)` in
+/// turn.
+fn play_interval_changes(from: f32, input: &[f32], changes: &[(usize, f32)]) -> [Vec<f32>; 2] {
+    let mut reverb = reverb_at(
+        RATE,
+        &[
+            (Reverb::MODE, 5.0),
+            (Reverb::MIX, 1.0),
+            (Reverb::SHIMMER, 100.0),
+            (Reverb::INTERVAL, from),
+        ],
+    );
+    let mut out = [Vec::new(), Vec::new()];
+    let mut start = 0;
+    for &(frame, next) in changes.iter().chain(&[(input.len(), from)]) {
+        let part = play(&mut reverb, &input[start..frame], &input[start..frame]);
+        for (side, played) in out.iter_mut().zip(part) {
+            side.extend(played);
+        }
+        reverb.set_param(Reverb::INTERVAL, next);
+        start = frame;
+    }
+    out
+}
+
+/// A case of the interval click test: its name, the interval it starts at,
+/// and its `(frame, value)` changes.
+type IntervalCase = (String, f32, Vec<(usize, f32)>);
+
+/// An Interval change fades the three shifted outputs' weights over 30 ms,
+/// from where they are, so at Shimmer 100%, where the path loops for
+/// seconds, it adds no click above 8 kHz: a change, a change back 10 ms
+/// later, a third interval 10 or 20 ms later, and Interval swept from 0 to 2
+/// over 20 ms a frame at a time, as a cable sweeps it, which passes through
+/// Fifth up. Each stays below the click ceiling of the mode changes
+/// (rule 18).
+#[test]
+fn an_interval_change_does_not_click() {
+    let input = sine_220((3.0 * RATE) as usize);
+    let half = input.len() / 2;
+    let window = half - 4800..half + (0.5 * RATE) as usize;
+    let (ten, twenty) = (480, 960);
+    let mut cases: Vec<IntervalCase> = Vec::new();
+    for (from, to) in [(0.0, 1.0), (1.0, 2.0), (2.0, 0.0), (0.0, 2.0)] {
+        let third = 3.0 - from - to;
+        cases.push((format!("{from} to {to}"), from, vec![(half, to)]));
+        cases.push((
+            format!("{from} to {to} and back"),
+            from,
+            vec![(half, to), (half + ten, from)],
+        ));
+        cases.push((
+            format!("{from} to {to}, {third} at 10 ms"),
+            from,
+            vec![(half, to), (half + ten, third)],
+        ));
+        cases.push((
+            format!("{from} to {to}, {third} at 20 ms"),
+            from,
+            vec![(half, to), (half + twenty, third)],
+        ));
+    }
+    let sweep = (0..=twenty)
+        .map(|n| (half + n, 2.0 * n as f32 / twenty as f32))
+        .collect();
+    cases.push(("swept from 0 to 2".to_string(), 0.0, sweep));
+    for (name, from, changes) in cases {
+        for (side, signal) in play_interval_changes(from, &input, &changes).iter().enumerate() {
+            let change = peak(&above_8_khz(signal)[window.clone()]);
+            assert!(change < CLICK_CEILING, "{name}, side {side}: {change} above 8 kHz");
+        }
+    }
+}
+
+/// After an impulse into Shimmer at its shortest decays and Shimmer 100%,
+/// and silence, the path holds no subnormal: its high-pass and what it
+/// returns are exactly 0, and its shifters hold nothing, since a side whose
+/// input has been 0 for twice their window is cleared: a copy of them fed
+/// silence for that long gives exactly 0. The output's last second holds no
+/// subnormal either (rule 16).
+#[test]
+fn shimmers_path_holds_no_subnormal_after_silence() {
+    for interval in [0.0, 1.0, 2.0] {
+        let mut input = vec![0.0f32; (10.0 * RATE) as usize];
+        input[0] = 1.0;
+        let mut reverb = reverb_at(
+            RATE,
+            &[
+                (Reverb::MODE, 5.0),
+                (Reverb::DECAY, 0.3),
+                (Reverb::SHIMMER, 100.0),
+                (Reverb::INTERVAL, interval),
+            ],
+        );
+        let out = play(&mut reverb, &input, &input);
+        assert_eq!(reverb.state.returned, [0.0; 2], "interval {interval}");
+        assert_eq!(
+            reverb.state.path_high_pass,
+            [one_pole::OnePole::new(); 2],
+            "interval {interval}"
+        );
+        for (side, intervals) in reverb.memory.intervals.iter().enumerate() {
+            let mut probe = intervals.clone();
+            assert!(
+                (0..reverb.quiet_frames).all(|_| probe.tick(0.0) == [0.0; 3]),
+                "interval {interval}, side {side}: the shifters still hold something"
+            );
+        }
+        for side in &out {
+            assert!(
+                side[side.len() - RATE as usize..].iter().all(|x| !x.is_subnormal()),
+                "interval {interval}"
+            );
+        }
+    }
+}
+
+/// Shimmer's path is cleared only once its fade out ends, and comes back
+/// empty (rule 14): 20 ms into a change to Hall it still holds the tail, and
+/// after 60 ms its shifters are as new, it returns nothing, and its
+/// high-passes are reset. A copy taken 20 ms into that fade, with an
+/// Interval change also running, plays on bit for bit as the original.
+#[test]
+fn shimmer_comes_in_empty() {
+    let frames = RATE as usize;
+    let (left, right) = (noise(17, frames), noise(18, frames));
+    let mut a = reverb_at(
+        RATE,
+        &[(Reverb::MODE, 5.0), (Reverb::DECAY, 1.0), (Reverb::SHIMMER, 100.0)],
+    );
+    play(&mut a, &left, &right);
+    a.set_param(Reverb::MODE, HALL);
+    a.set_param(Reverb::INTERVAL, 1.0);
+    let twenty = (0.02 * RATE) as usize;
+    play(&mut a, &left[..twenty], &right[..twenty]);
+    let fresh = Intervals::new(RATE);
+    assert!(a.state.path_live, "the path is fading out");
+    assert!(
+        a.state.intervals.weights(a.interval_frames).is_some(),
+        "the interval is fading"
+    );
+    assert!(
+        a.memory.intervals[0] != fresh,
+        "the path was cleared before its fade out ended"
+    );
+
+    let mut b = reverb_at(RATE, &[]);
+    assert!(b.copy_state_from(&a));
+    let forty = (0.04 * RATE) as usize;
+    let (x, y) = (
+        play(&mut a, &left[..forty], &right[..forty]),
+        play(&mut b, &left[..forty], &right[..forty]),
+    );
+    assert!(same_bits(&x, &y), "a copy taken mid-fade plays on differently");
+
+    assert!(!a.state.path_live, "the path is cleared");
+    assert!(a.memory.intervals.iter().all(|intervals| *intervals == fresh));
+    assert_eq!(a.state.returned, [0.0; 2]);
+    assert_eq!(a.state.path_high_pass, [one_pole::OnePole::new(); 2]);
 }
