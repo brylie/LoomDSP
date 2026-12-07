@@ -1063,8 +1063,13 @@ impl App {
                 let mut items = vec![
                     own("Help", Message::ShowModuleHelp(module)),
                     own("Make sub-patch", Message::MakeSubPatch(module)),
-                    own(SAVE_SELECTION, Message::SaveSelectionToLibrary(module)),
                 ];
+                // Not where it could only refuse: the Transport or a port
+                // tile, alone or with others like it (sub-patches.md, Saved
+                // groups).
+                if self.saves_any(&self.save_set(module)) {
+                    items.push(own(SAVE_SELECTION, Message::SaveSelectionToLibrary(module)));
+                }
                 items.extend(self.make_slot_items(module));
                 items
             }

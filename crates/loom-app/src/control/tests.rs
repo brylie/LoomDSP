@@ -1257,6 +1257,17 @@ fn save_selection_writes_a_group_and_answers_when_written() {
 
     let refused = run(&mut app, &line).unwrap_err();
     assert_eq!(refused, "Nothing selected to save");
+    let transport = app
+        .session
+        .controller
+        .graph()
+        .nodes()
+        .find(|(_, node)| node.descriptor.kind().starts_with("loom.clock.transport"))
+        .map(|(id, _)| id.0)
+        .expect("a patch has a Transport");
+    app.session.selection = [transport].into();
+    assert_eq!(run(&mut app, &line).unwrap_err(), crate::library_group::NOTHING_TO_SAVE);
+    app.session.selection.clear();
     assert!(!path.exists());
 
     app.session.selection = [module.0].into();
@@ -1266,7 +1277,11 @@ fn save_selection_writes_a_group_and_answers_when_written() {
     assert!(answer.try_recv().is_err(), "it waits for the audio");
     assert!(app.run_held_work(0));
     show_frames(&mut app);
-    assert!(answer.try_recv().unwrap().is_ok());
+    assert_eq!(
+        answer.try_recv().unwrap(),
+        Ok(serde_json::Map::new()),
+        "a save answers with no fields"
+    );
     drop(held);
     let saved = loom_patch::Patch::from_ron(&std::fs::read_to_string(&path).unwrap()).unwrap();
     assert!(saved.group);

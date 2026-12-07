@@ -252,6 +252,26 @@ impl Group {
         self
     }
 
+    /// Whether a group of the tiles on `level` takes the tile `id`: not a
+    /// patch-wide module, also as a placeholder for one this build does not
+    /// have (sub-patches.md, rule 8), and not a port tile.
+    pub fn takes(graph: &Graph, registry: &Registry, hierarchy: &Hierarchy, level: &ModulePath, id: u32) -> bool {
+        if hierarchy.level_of(ModuleId(id)) != *level {
+            return false;
+        }
+        match hierarchy.tile(graph, ModuleId(id)) {
+            Some(Tile::Module) => graph.node(ModuleId(id)).is_some_and(|node| {
+                let kind = node
+                    .unknown
+                    .as_ref()
+                    .map_or_else(|| node.descriptor.kind(), |unknown| unknown.kind.clone());
+                !loom_patch::library::is_patch_wide(registry, &kind)
+            }),
+            Some(Tile::Instance(_) | Tile::Slot(_)) => true,
+            Some(Tile::Port(..)) | None => false,
+        }
+    }
+
     /// Takes the selected tiles of `level` from the graph and the
     /// hierarchy, with their inside cables and assignments: modules, and
     /// sub-patch tiles with their definitions, as the file would write
@@ -269,24 +289,10 @@ impl Group {
         selection: &BTreeSet<u32>,
         incoming: bool,
     ) -> Self {
-        let tile_of = |id: u32| hierarchy.tile(graph, ModuleId(id));
         let selected: BTreeSet<u32> = selection
             .iter()
             .copied()
-            .filter(|&id| hierarchy.level_of(ModuleId(id)) == *level)
-            .filter(|&id| match tile_of(id) {
-                // A patch-wide module is left out, also as a placeholder for
-                // one this build does not have (sub-patches.md, rule 8).
-                Some(Tile::Module) => graph.node(ModuleId(id)).is_some_and(|node| {
-                    let kind = node
-                        .unknown
-                        .as_ref()
-                        .map_or_else(|| node.descriptor.kind(), |unknown| unknown.kind.clone());
-                    !loom_patch::library::is_patch_wide(registry, &kind)
-                }),
-                Some(Tile::Instance(_) | Tile::Slot(_)) => true,
-                Some(Tile::Port(..)) | None => false,
-            })
+            .filter(|&id| Self::takes(graph, registry, hierarchy, level, id))
             .collect();
         let selected = &selected;
         let layout = |id: ModuleId| Layout {
@@ -538,7 +544,7 @@ impl Group {
         let issues = patch.fit_data(registry);
         let mut group = Self::from_patch(&patch, registry, &BTreeMap::new())?;
         group.issues = LoadWarning::data(issues, false);
-        group.name = Some(name.to_string());
+        group.name = Some(loom_patch::data::name::shown(name));
         group.read = notes.iter().map(ToString::to_string).collect();
         Ok(group)
     }
@@ -891,6 +897,22 @@ impl Group {
     /// deletes, so a tile the clipboard left out stays.
     pub fn ids(&self) -> impl Iterator<Item = u32> + '_ {
         self.members.iter().map(Member::id)
+    }
+
+    /// The name a saved group's file dialog starts from: for one tile its
+    /// label when the player renamed it, otherwise what [`Group::describe`]
+    /// says (sub-patches.md, Saved groups). `None` for several tiles.
+    pub fn one_name(&self) -> Option<String> {
+        match self.members.as_slice() {
+            [Member::Module(one)] => Some(
+                one.label
+                    .clone()
+                    .filter(|label| !label.trim().is_empty())
+                    .unwrap_or_else(|| self.describe()),
+            ),
+            [_] => Some(self.describe()),
+            _ => None,
+        }
     }
 
     /// "Filter" for one module, "Voice" for one sub-patch, "3 modules" for

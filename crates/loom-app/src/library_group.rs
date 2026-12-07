@@ -10,6 +10,7 @@ use crate::{App, browser, clipboard, files};
 use loom_canvas::BrowserPlacement;
 use loom_patch::data::name;
 use loom_patch::{LoadWarning, Patch};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 /// The tile menu item's words.
@@ -17,6 +18,9 @@ pub(crate) const SAVE_SELECTION: &str = "Save selection to library";
 
 /// The name the file dialog starts from for a group of several tiles.
 const GROUP_NAME: &str = "Group";
+
+/// Why a selection of only patch-wide or port tiles saves nothing.
+pub(crate) const NOTHING_TO_SAVE: &str = "Nothing to save: the Transport and port tiles are not saved in a group.";
 
 impl App {
     /// Save selection to library: asks where, starting in the library
@@ -43,6 +47,38 @@ impl App {
         self.ask_file(waiting, files::save_request(start.as_deref()));
     }
 
+    /// The tile menu's Save selection to library on `tile`: the selection
+    /// when the tile is in it, and the tile alone when it is not. The
+    /// selection stays as it was, as Copy leaves it.
+    pub(crate) fn save_from_menu(&mut self, tile: u32) {
+        let tiles = self.save_set(tile);
+        let kept = std::mem::replace(&mut self.session.selection, tiles);
+        self.save_selection_to_library();
+        self.session.selection = kept;
+    }
+
+    /// What the tile menu of `tile` saves: the selection when the tile is
+    /// in it, and the tile alone when it is not.
+    pub(crate) fn save_set(&self, tile: u32) -> BTreeSet<u32> {
+        if self.session.selection.contains(&tile) {
+            self.session.selection.clone()
+        } else {
+            BTreeSet::from([tile])
+        }
+    }
+
+    /// Whether a group of `tiles` would hold anything: one of them is not a
+    /// patch-wide module or a port tile.
+    pub(crate) fn saves_any(&self, tiles: &BTreeSet<u32>) -> bool {
+        let graph = self.session.controller.graph();
+        let registry = self.session.controller.registry();
+        let level = &self.session.level;
+        let hierarchy = &self.session.hierarchy;
+        tiles
+            .iter()
+            .any(|&id| clipboard::Group::takes(graph, registry, hierarchy, level, id))
+    }
+
     /// The control channel's `save_selection`: writes the selection as a
     /// saved group at `path`, with no dialog, named by the file.
     pub(crate) fn save_selection_to(&mut self, path: PathBuf) -> Written {
@@ -58,12 +94,12 @@ impl App {
     /// in the status bar, when nothing selected can be saved, as for Copy.
     fn selection_file(&mut self) -> Option<(Patch, String)> {
         self.finish_edits();
+        if !self.session.selection.is_empty() && !self.saves_any(&self.session.selection) {
+            self.alerts.warn(NOTHING_TO_SAVE);
+            return None;
+        }
         let group = self.selected_group("save", false)?;
-        let name = if group.ids().count() == 1 {
-            group.describe()
-        } else {
-            GROUP_NAME.to_string()
-        };
+        let name = group.one_name().unwrap_or_else(|| GROUP_NAME.to_string());
         let mut file = group.to_patch();
         file.group = true;
         file.metadata.name.clone_from(&name);

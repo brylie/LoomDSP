@@ -53,6 +53,8 @@ pub(crate) struct Field {
     /// The number of the message it says, when it is spoken. In the status
     /// line it keys the node, so each message has a new one.
     pub spoken: Option<u64>,
+    /// What a screen reader hears, when it is not what is shown.
+    pub words: Option<String>,
 }
 
 impl Item {
@@ -281,6 +283,7 @@ impl App {
             severity: kept.severity,
             dismiss: kept.dismissible.then_some(kept.cause),
             spoken: Some(kept.number),
+            words: None,
         });
         let shown = alerts::labelled(self.alerts.severity(), self.alerts.status());
         let status = Field {
@@ -292,6 +295,7 @@ impl App {
             shown,
             severity: self.alerts.severity(),
             spoken: self.alerts.spoken(),
+            words: self.alerts.spoken_words().map(str::to_string),
             dismiss: self
                 .alerts
                 .top_kept()

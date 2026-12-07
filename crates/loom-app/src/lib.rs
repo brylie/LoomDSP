@@ -2954,12 +2954,7 @@ impl App {
             }
             Message::SaveSelectionToLibrary(id) => {
                 self.overlays.close_tile_menu();
-                // The menu of a tile outside the selection saves that tile
-                // alone, never tiles the player did not pick with it.
-                if !self.session.selection.contains(&id) {
-                    self.session.selection = BTreeSet::from([id]);
-                }
-                self.save_selection_to_library();
+                self.save_from_menu(id);
             }
             Message::Unlink(id) => {
                 self.overlays.close_tile_menu();

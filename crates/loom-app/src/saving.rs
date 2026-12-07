@@ -610,7 +610,8 @@ impl App {
         self.run_files.left_behind(&saved.left_behind);
         let short = format!("Saved {}", file_name(&path));
         let long = format!("saved {}", visible(&path.display().to_string()));
-        self.say_saved(&short, &long, &saved, goes.before.is_some());
+        let waited = goes.before.is_some().then_some(long.as_str());
+        self.say_saved(&short, &long, &saved, waited);
         self.session.audio.store.patch_saved(&patch);
         self.session.document.saved(path, patch);
         self.session.edits.history.mark_saved();
@@ -657,8 +658,9 @@ impl App {
     }
 
     /// Says what was saved, which files another program changed or deleted, and
-    /// which audio was not copied. `waited` says that the player waited for it.
-    fn say_saved(&mut self, short: &str, long: &str, saved: &Saved, waited: bool) {
+    /// which audio was not copied. `spoken` is what a screen reader hears when
+    /// the player waited for it, and `None` when they did not.
+    fn say_saved(&mut self, short: &str, long: &str, saved: &Saved, spoken: Option<&str>) {
         let lost = said_of_lost(saved);
         let left = saved
             .left_behind
@@ -676,8 +678,8 @@ impl App {
         }
         if !lost.is_empty() || !left.is_empty() {
             self.alerts.warn(said);
-        } else if waited {
-            self.alerts.announce(said);
+        } else if let Some(words) = spoken {
+            self.alerts.announce_as(said, words);
         } else {
             self.alerts.say(said);
         }
@@ -686,7 +688,7 @@ impl App {
     /// Answers the control channel's commands that waited for a save.
     fn answer_saved(&mut self, calls: Vec<Call>, saved: bool) {
         for call in calls {
-            self.answer_opened(call, saved);
+            self.answer_save(call, saved);
         }
     }
 
@@ -824,25 +826,30 @@ impl App {
                 Plan::Ready(ready) => {
                     store.keep(files_to_keep(&mut self.session.edits.history, &self.copied, &store));
                     let write = |patch: &Patch| crate::patch_file::save(patch, &path);
-                    // A saved group says how many tiles it holds, and a
-                    // screen reader hears it, since the player waited on
-                    // the dialog for it (sub-patches.md, Saved groups).
+                    // A saved group says how many tiles it holds. A screen
+                    // reader hears the short line when the player waited
+                    // for it: on the dialog, on a group's command, or on its
+                    // audio (sub-patches.md, Saved groups).
                     let group = save.file.group;
-                    let tiles = if group {
-                        format!(": {}", crate::clipboard::tiles(group_tiles(&save.file)))
-                    } else {
-                        String::new()
-                    };
+                    let count = group.then(|| crate::clipboard::tiles(group_tiles(&save.file)));
+                    let spoken = before.is_some() || group || save.target.chosen.is_some();
                     match store.save_ready(save.file, &path, ready, write) {
                         Ok(saved) => {
                             self.saves.library_store = store;
                             self.checks.saved();
                             self.wrote(&path, save.order);
                             self.alerts.clear(alerts::Cause::File);
-                            let short = format!("Saved {}{tiles}", name::quoted(&save.name));
+                            let quoted = name::quoted(&save.name);
                             let name = name::shown(&save.name);
-                            let long = format!("saved {name} to {}{tiles}", visible(&path.display().to_string()));
-                            self.say_saved(&short, &long, &saved, before.is_some() || group);
+                            let path = visible(&path.display().to_string());
+                            let (short, long) = match &count {
+                                Some(count) => (
+                                    format!("Saved {quoted}: {count}"),
+                                    format!("saved {name} ({count}) to {path}"),
+                                ),
+                                None => (format!("Saved {quoted}"), format!("saved {name} to {path}")),
+                            };
+                            self.say_saved(&short, &long, &saved, spoken.then_some(short.as_str()));
                             self.answer_saved(save.calls, true);
                             // A new or changed item shows in the slots' Swap lists.
                             self.refresh_library_items();

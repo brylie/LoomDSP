@@ -225,6 +225,9 @@ pub struct Alerts {
     /// The last info that a screen reader speaks, and the number of its node.
     /// It holds while the status line still is that text.
     announced: Option<(String, u64)>,
+    /// What a screen reader hears of the announced info, when it is shorter
+    /// than what the line shows: the result first, without a long path.
+    announced_words: Option<String>,
 }
 
 impl Alerts {
@@ -348,6 +351,23 @@ impl Alerts {
         self.hint_covered = true;
         self.spoken_since_hint = true;
         self.announced = Some((self.status.clone(), self.next_message()));
+        self.announced_words = None;
+    }
+
+    /// [`Alerts::announce`] with `shown` on the line and `words` for a
+    /// screen reader: a brief message that leads with the result (WCAG 2.2,
+    /// SC 4.1.3), where the line also names a path.
+    pub fn announce_as(&mut self, shown: impl Into<String>, words: impl Into<String>) {
+        self.announce(shown);
+        self.announced_words = Some(words.into());
+    }
+
+    /// What a screen reader hears of the status line while it is spoken,
+    /// when that is not its text.
+    pub fn spoken_words(&self) -> Option<&str> {
+        let announced = self.announced.as_ref()?;
+        let on_line = self.reading().is_none() && self.severity == Severity::Normal && announced.0 == self.status();
+        self.announced_words.as_deref().filter(|_| on_line)
     }
 
     /// The number of the next message that is spoken.

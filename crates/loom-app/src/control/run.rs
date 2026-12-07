@@ -213,6 +213,18 @@ impl App {
         self.control_then(call, then);
     }
 
+    /// Answers a `save` or `save_selection` that waited: an empty map once
+    /// the file is written, as a save written at once answers, or the
+    /// status line's reason.
+    pub(crate) fn answer_save(&mut self, call: Call, saved: bool) {
+        let then = if saved {
+            Then::AfterDraw(Step::Answer(Ok(Map::new())))
+        } else {
+            Then::Now(Err(self.alerts.status().to_string()))
+        };
+        self.control_then(call, then);
+    }
+
     /// Answers `call` now, or queues it to answer once it is drawn.
     fn control_then(&mut self, call: Call, then: Then) {
         let then = match then {

@@ -766,7 +766,7 @@ fn rows(results: &[Entry], builtins: &[crate::builtin::Builtin], library: &[Libr
                     mark: GROUP_MARK,
                     icon: None,
                     library: false,
-                    description: format!("Modules to paste, from {}", library[i].library),
+                    description: format!("Modules to add, from {}", library[i].library),
                 },
                 Entry::Library(i) => BrowserRow {
                     id,

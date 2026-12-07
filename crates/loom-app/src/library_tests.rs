@@ -57,7 +57,7 @@ const ARP_FILE: &str = r#"Patch(
 )"#;
 
 /// A flat host patch: a note, the audio output, and the Transport.
-const HOST: &str = r#"Patch(
+pub(crate) const HOST: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Host"),
     modules: [
@@ -112,7 +112,7 @@ fn write(dir: &Path, relative: &str, text: &str) -> PathBuf {
 }
 
 /// A temporary library folder with `Voices/Voice.ron` in it.
-fn library() -> TempDir {
+pub(crate) fn library() -> TempDir {
     let dir = TempDir::new("library");
     write(&dir.0, "Voices/Voice.ron", VOICE_FILE);
     dir
@@ -174,7 +174,7 @@ fn open_browser(ui: &mut Ui) {
 
 /// Inserts the library item called `name` from the browser, as a copy or
 /// linked, and returns the new tile's id.
-fn insert(ui: &mut Ui, name: &str, linked: bool) -> u32 {
+pub(crate) fn insert(ui: &mut Ui, name: &str, linked: bool) -> u32 {
     open_browser(ui);
     let row = ui
         .app()

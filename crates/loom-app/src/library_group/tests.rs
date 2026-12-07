@@ -85,20 +85,35 @@ fn copy_and_paste(app: &mut App, ids: &[u32]) {
 }
 
 /// Two apps with [`HOST`] open, each after `setup`, which gives the tiles
-/// to save and copy. One saves them as a group and inserts the group, the
-/// other copies and pastes them: both patches are then the same, and so
-/// are their selections (#1094, Done when).
-fn same_as_copy_and_paste(setup: impl Fn(&mut App) -> Vec<u32>) {
+/// to save and copy. One saves them as a group of `tiles` tiles and inserts
+/// the group, the other copies and pastes them: both patches are then the
+/// same, and so are their selections (#1094, Done when).
+fn same_as_copy_and_paste(tiles: usize, setup: impl Fn(&mut App) -> Vec<u32>) {
     let dir = TempDir::new("group-same");
     let path = dir.0.join("Bass voice.ron");
     let mut saved = app_with(HOST, &dir.0);
     let ids = setup(&mut saved);
     save_selection(&mut saved, &ids, &path);
+    let status = saved.alerts.status();
+    assert!(
+        status.starts_with(&format!("saved Bass voice ({tiles} modules) to ")),
+        "{status}"
+    );
     let file = Patch::from_ron(&std::fs::read_to_string(&path).unwrap()).unwrap();
     assert!(file.group, "the file is marked as a group");
     assert_eq!(file.metadata.name, "Bass voice", "named by the file");
     assert!(file.midi.is_empty(), "MIDI mappings stay, as on Copy");
+    let modules = saved.session.controller.graph().nodes().count();
     insert(&mut saved, &path, BrowserPlacement::Pointer(AT));
+    assert!(
+        saved.session.controller.graph().nodes().count() > modules,
+        "{}",
+        saved.alerts.status()
+    );
+    assert!(
+        saved.session.selection.iter().all(|id| !ids.contains(id)),
+        "the inserted tiles are selected"
+    );
 
     let mut pasted = app_with(HOST, &dir.0);
     let ids = setup(&mut pasted);
@@ -116,13 +131,13 @@ fn same_as_copy_and_paste(setup: impl Fn(&mut App) -> Vec<u32>) {
 /// across the edge, the MIDI mapping, and the Transport do not.
 #[test]
 fn saving_and_inserting_a_group_gives_what_copy_and_paste_give() {
-    same_as_copy_and_paste(|_| VOICE.to_vec());
+    same_as_copy_and_paste(6, |_| VOICE.to_vec());
 }
 
 /// Inside a sub-patch, the group goes to the level the canvas shows.
 #[test]
 fn a_group_saved_and_inserted_inside_a_sub_patch() {
-    same_as_copy_and_paste(|app| {
+    same_as_copy_and_paste(4, |app| {
         app.session.selection = [3, 4, 5, 6, 7, 8].into_iter().collect();
         app.make_subpatch();
         let instance = *app.session.selection.iter().next().unwrap();
@@ -135,7 +150,7 @@ fn a_group_saved_and_inserted_inside_a_sub_patch() {
 /// A slot goes with its part, and a sub-patch tile with its definition.
 #[test]
 fn a_group_with_a_slot_and_a_sub_patch_tile() {
-    same_as_copy_and_paste(|app| {
+    same_as_copy_and_paste(5, |app| {
         let role = app
             .make_slot_items(4)
             .into_iter()
@@ -175,17 +190,22 @@ fn saving_a_selection_leaves_the_open_patch_as_it_was() {
     assert_eq!(app.session.cameras, camera);
 }
 
-/// Only the Transport selected: nothing is saved, no dialog opens, and the
-/// status line says why, as Copy's does.
+/// Only the Transport selected: the menu does not offer the item, and the
+/// message, sent anyway, saves nothing, opens no dialog, and says why.
 #[test]
 fn a_selection_of_only_the_transport_saves_nothing() {
     let dir = TempDir::new("group-transport");
     let mut app = app_with(HOST, &dir.0);
     let _ = fake::asked();
     app.session.selection = [10].into_iter().collect();
+    let offered = app
+        .tile_menu_items(10)
+        .into_iter()
+        .any(|(label, _)| label == SAVE_SELECTION);
+    assert!(!offered, "the Transport alone has nothing to save");
     let _ = app.send(Message::SaveSelectionToLibrary(10));
     assert_eq!(fake::asked(), []);
-    assert_eq!(app.alerts.status(), "Nothing selected to save");
+    assert_eq!(app.alerts.status(), crate::library_group::NOTHING_TO_SAVE);
 }
 
 /// The dialog starts in the library folder, under the tile's name for one
@@ -211,31 +231,69 @@ fn the_dialog_starts_in_the_library_under_a_name() {
 }
 
 /// The status line says what was saved and what was inserted, and a screen
-/// reader hears each.
+/// reader hears each, politely, the save without its path. The group row is
+/// an option with its words and no "Sub-patch". After the pick the canvas
+/// holds the focus, with the new tiles selected, and one step undoes it.
 #[test]
 fn the_status_line_says_the_save_and_the_insert() {
     let dir = TempDir::new("group-status");
     let path = dir.0.join("Bass voice.ron");
     let mut ui = Ui::with_app(app_with(HOST, &dir.0));
+    let _ = ui.redraw();
+    let mut listener = crate::ui_test::announced::Listener::starts(&mut ui);
+    let _ = listener.hears(&mut ui);
     ui.app_mut().session.selection = VOICE.into_iter().collect();
     fake::answer_save(Some(path.clone()));
     ui.send(Message::SaveSelectionToLibrary(VOICE[0]));
     let status = ui.app().alerts.status().to_string();
-    assert!(status.starts_with("saved Bass voice to "), "{status}");
-    assert!(status.ends_with(": 6 modules"), "{status}");
-    assert_eq!(crate::audio_data::tests::spoken(&mut ui).map(|s| s.0), Some(status));
+    assert_eq!(status, format!("saved Bass voice (6 modules) to {}", path.display()));
+    assert_eq!(
+        listener.hears(&mut ui),
+        ["Saved \"Bass voice\": 6 modules"],
+        "the result first, no path"
+    );
 
+    let before = ui.app().current_patch().modules.len();
     let item = ui.app().library.iter().find(|item| item.path == path).cloned().unwrap();
     ui.send(Message::Browser(browser::Message::Library(vec![item])));
     ui.send(Message::OpenBrowser);
     ui.redraw();
+    let tree = ui.a11y_tree();
+    let option = tree.node("Bass voice, Group");
+    assert_eq!(option.role(), accesskit::Role::ListBoxOption);
+    assert_eq!(option.description(), Some("Modules to add, from Bass voice.ron"));
+    assert!(
+        !tree
+            .names()
+            .iter()
+            .any(|name| name.starts_with("Bass voice") && name.contains("Sub-patch"))
+    );
+    let _ = listener.hears(&mut ui);
     let row = ui.app().overlays.browser().unwrap().library_rows()[0].0;
     ui.send(Message::Browser(browser::Message::Pick(row)));
     let status = ui.app().alerts.status().to_string();
     assert_eq!(status, "Inserted \"Bass voice\": 6 modules");
-    assert_eq!(crate::audio_data::tests::spoken(&mut ui).map(|s| s.0), Some(status));
+    assert_eq!(listener.hears(&mut ui), [status]);
+    let selected = ui.app().session.selection.clone();
+    assert_eq!(selected.len(), 6);
+    assert!(
+        selected.iter().all(|id| !VOICE.contains(id)),
+        "the new tiles are selected"
+    );
+    let _ = ui.redraw();
+    assert!(
+        ui.runtime()
+            .focused()
+            .is_none_or(|focus| *focus == crate::canvas::canvas_id()),
+        "the canvas holds the focus: {:?}",
+        ui.runtime().focused()
+    );
     ui.app_mut().undo();
-    assert_eq!(ui.app().current_patch().modules.len(), 9, "one step undoes the insert");
+    assert_eq!(
+        ui.app().current_patch().modules.len(),
+        before,
+        "one step undoes the insert"
+    );
 }
 
 /// The browser shows a group as a group: its own mark, words for a screen
@@ -260,7 +318,7 @@ fn the_browser_shows_a_group_as_a_group() {
     assert_eq!(row.mark, browser::GROUP_MARK);
     assert!(!row.library, "no menu: a group is always a copy");
     assert_eq!(row.icon, None);
-    assert_eq!(row.description, "Modules to paste, from Bass voice.ron");
+    assert_eq!(row.description, "Modules to add, from Bass voice.ron");
     assert_eq!(browser::access::label(&row), "Bass voice, Group");
     let items = ui.app().library.clone();
     assert_eq!(browser::search_library(&items, "group").len(), 1);
@@ -289,6 +347,32 @@ fn the_browser_shows_a_group_as_a_group() {
     );
 }
 
+/// A group whose file names a role that only library items fill adds no
+/// slot row for that role: a group is never a part.
+#[test]
+fn a_group_adds_no_slot_row_for_its_roles() {
+    let dir = TempDir::new("group-roles");
+    let mut ui = Ui::with_app(app_with(HOST, &dir.0));
+    let path = dir.0.join("Bass voice.ron");
+    save_selection(ui.app_mut(), &VOICE, &path);
+    let mut file = Patch::from_ron(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    file.roles = vec!["loom.role.voice@1".to_string()];
+    std::fs::write(&path, file.to_ron().unwrap()).unwrap();
+    let voice_row = |ui: &mut Ui| {
+        ui.app_mut().refresh_library_items();
+        ui.send(Message::OpenBrowser);
+        ui.redraw();
+        let browser = ui.app().overlays.browser().expect("the browser is open");
+        let found = browser.model().rows.iter().any(|row| row.name == "Voice slot");
+        ui.app_mut().overlays.close_browser();
+        found
+    };
+    assert!(!voice_row(&mut ui), "no Voice slot row for a group");
+    file.group = false;
+    std::fs::write(&path, file.to_ron().unwrap()).unwrap();
+    assert!(voice_row(&mut ui), "the same file as a sub-patch fills Voice");
+}
+
 /// From the toolbar's Add, the group goes to the nearest free place in the
 /// view, whole, with its tiles where they were to each other.
 #[test]
@@ -298,7 +382,21 @@ fn a_group_from_the_toolbar_goes_to_a_free_place() {
     let mut ui = Ui::with_app(app_with(HOST, &dir.0));
     save_selection(ui.app_mut(), &VOICE, &path);
     let view = Rect::new(Point::new(0.0, 0.0), Size::new(1600.0, 900.0));
+    let ron = |app: &App| app.current_patch().to_ron().unwrap();
+    let before = ron(ui.app());
+    let steps = ui.app().session.edits.history.len();
     insert(ui.app_mut(), &path, BrowserPlacement::Toolbar(view));
+    // The move to a free place is part of the one step: undo and redo give
+    // back the patch exactly, positions included.
+    let app = ui.app_mut();
+    assert_eq!(app.session.edits.history.len(), steps + 1);
+    let inserted = ron(app);
+    let new: BTreeSet<u32> = app.session.selection.clone();
+    app.undo();
+    assert_eq!(ron(app), before);
+    app.redo();
+    assert_eq!(ron(app), inserted);
+    app.session.selection = new;
     let app = ui.app();
     let new: BTreeSet<u32> = app.session.selection.clone();
     assert_eq!(new.len(), 6, "{}", app.alerts.status());
@@ -354,7 +452,11 @@ fn the_tile_menu_offers_save_selection() {
     let _ = app.send(Message::SaveSelectionToLibrary(4));
     let saved = Patch::from_ron(&std::fs::read_to_string(&path).unwrap()).unwrap();
     assert_eq!(saved.modules.len(), 1, "only the tile under the menu");
-    assert_eq!(app.session.selection, [4].into_iter().collect());
+    assert_eq!(
+        app.session.selection,
+        [7].into_iter().collect(),
+        "the selection stays, as on Copy"
+    );
     let role = app
         .make_slot_items(4)
         .into_iter()
@@ -366,6 +468,83 @@ fn the_tile_menu_offers_save_selection() {
     app.make_slot(4, &role);
     let slot = *app.session.selection.iter().next().unwrap();
     assert!(offers(&app, slot), "one slot");
+}
+
+/// Where a sub-patch tile's menu has both saves, each says what it saves,
+/// since their labels differ by one word.
+#[test]
+fn both_saves_say_what_they_save() {
+    let dir = TempDir::new("group-describe");
+    let mut app = app_with(HOST, &dir.0);
+    app.session.selection = [5, 6].into_iter().collect();
+    app.make_subpatch();
+    let instance = *app.session.selection.iter().next().unwrap();
+    let described = |app: &mut App, selection: &[u32]| {
+        app.session.selection = selection.iter().copied().collect();
+        let _ = app.send(Message::Canvas(loom_canvas::CanvasEvent::TileMenu {
+            widget: None,
+            module: instance,
+            at: Point::new(100.0, 100.0),
+            area: Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
+            cell: None,
+            by_key: false,
+        }));
+        let menu = app.menu_model().expect("the tile menu is open");
+        app.overlays.close_tile_menu();
+        menu.items
+            .iter()
+            .filter_map(|item| Some((item.label.clone(), item.description.clone()?)))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        described(&mut app, &[instance, 4]),
+        [
+            (
+                "Save to library".to_string(),
+                "Saves this tile as a sub-patch".to_string()
+            ),
+            (
+                SAVE_SELECTION.to_string(),
+                "Saves all selected tiles as a group".to_string()
+            ),
+        ]
+    );
+    assert_eq!(described(&mut app, &[instance]), [], "one save needs no words");
+}
+
+/// A tile the player renamed starts the dialog under its own name.
+#[test]
+fn a_renamed_tile_starts_the_dialog_under_its_name() {
+    let dir = TempDir::new("group-label");
+    let text = r#"Patch(version: 1, modules: [
+        PatchModule(id: 4, kind: "loom.filter.svf@1", label: Some("Bass filter"), position: Some((0.0, 0.0))),
+    ])"#;
+    let mut app = app_with(text, &dir.0);
+    let _ = fake::asked();
+    fake::answer_save(None);
+    app.session.selection = [4].into_iter().collect();
+    let _ = app.send(Message::SaveSelectionToLibrary(4));
+    assert_eq!(fake::asked(), [Asked::Save(Some(dir.0.join("Bass filter.ron")))]);
+}
+
+/// A plain Save to library started from the dialog is heard too, as
+/// `Saved "Voice"`, so both library saves say they worked.
+#[test]
+fn save_to_library_from_the_dialog_is_heard() {
+    let dir = crate::library_tests::library();
+    let mut ui = Ui::with_app(app_with(crate::library_tests::HOST, &dir.0));
+    let voice = crate::library_tests::insert(&mut ui, "Voice", false);
+    let _ = ui.redraw();
+    let mut listener = crate::ui_test::announced::Listener::starts(&mut ui);
+    let _ = listener.hears(&mut ui);
+    fake::answer_save(Some(dir.0.join("Voice copy.ron")));
+    ui.send(Message::SaveToLibrary(voice));
+    assert_eq!(
+        listener.hears(&mut ui),
+        ["Saved \"Voice\""],
+        "{}",
+        ui.app().alerts.status()
+    );
 }
 
 /// From the keys alone: Shift+F10 opens the selected tile's menu, the
@@ -412,40 +591,129 @@ fn a_group_opened_and_saved_stays_a_group() {
     assert!(Patch::from_ron(&std::fs::read_to_string(again).unwrap()).unwrap().group);
 }
 
-/// Audio in module data is saved beside a group and comes back when the
-/// group is inserted into another patch.
-#[test]
-fn a_group_saved_with_audio_brings_its_audio_back() {
-    use crate::audio_data::tests::{app_with_library, buffer, kick, load};
-    use loom_core::ModuleId;
-    const ONE: &str =
-        "Patch(version: 1, modules: [PatchModule(id: 1, kind: \"test.data@1\", position: Some((0.0, 0.0)))])";
-    let dir = TempDir::new("group-audio");
-    let mut app = app_with_library(ONE, &dir.0);
-    load(&mut app, ModuleId(1), 0, &kick(&dir.0));
-    let path = dir.0.join("Drum.ron");
-    save_selection(&mut app, &[1], &path);
-    assert!(dir.0.join("Drum.audio").is_dir(), "{}", app.alerts.status());
-
-    let mut other = app_with_library("Patch(version: 1, modules: [])", &dir.0);
-    // The insert checks the audio's looks first, as work in the background.
+/// Inserts the library item at `path` into `app` and runs the background
+/// check of its audio's looks, which an insert with audio waits for.
+fn insert_and_look(app: &mut App, path: &Path) {
     let held = crate::dialogs::fake::hold_work();
-    insert(&mut other, &path, BrowserPlacement::Pointer(AT));
-    let _ = other.send(Message::Tick);
+    insert(app, path, BrowserPlacement::Pointer(AT));
+    let _ = app.send(Message::Tick);
     for _ in 0..8 {
         if crate::dialogs::fake::held_work() == 0 {
             break;
         }
-        assert!(other.run_held_work(0));
+        assert!(app.run_held_work(0));
     }
     drop(held);
-    let &new = other
+}
+
+/// How many modules play audio as long as `frames`.
+fn playing(app: &App, frames: usize) -> usize {
+    let graph = app.session.controller.graph();
+    graph
+        .nodes()
+        .filter(|(id, _)| crate::audio_data::tests::buffer(app, *id, 0).is_some_and(|audio| audio.frames() == frames))
+        .count()
+}
+
+/// Three modules with audio: one loose, one in a sub-patch, one the part
+/// of a slot.
+const THREE: &str = "Patch(version: 1, modules: [\
+    PatchModule(id: 1, kind: \"test.data@1\", position: Some((0.0, 0.0))), \
+    PatchModule(id: 2, kind: \"test.data@1\", position: Some((0.0, 300.0))), \
+    PatchModule(id: 3, kind: \"test.data@1\", position: Some((0.0, 600.0)))])";
+
+/// A patch whose three modules play audio, saved as the group `Drum.ron`:
+/// one loose, one inside a sub-patch, one as a slot's part.
+fn saved_with_audio(dir: &TempDir) -> (App, PathBuf, usize) {
+    use crate::audio_data::tests::{app_with_library, buffer, kick, load};
+    let mut app = app_with_library(THREE, &dir.0);
+    for id in 1..=3 {
+        load(&mut app, ModuleId(id), 0, &kick(&dir.0));
+    }
+    let frames = buffer(&app, ModuleId(1), 0).unwrap().frames();
+    app.session.selection = [2].into_iter().collect();
+    app.make_subpatch();
+    let instance = *app.session.selection.iter().next().unwrap();
+    let _ = app.send(Message::MakeSlot {
+        module: 3,
+        role: "loom.role.source".to_string(),
+    });
+    let slot = app.session.hierarchy.slot_of_part(ModuleId(3)).unwrap().0;
+    assert_eq!(playing(&app, frames), 3);
+    let path = dir.0.join("Drum.ron");
+    save_selection(&mut app, &[1, instance, slot], &path);
+    assert!(dir.0.join("Drum.audio").is_dir(), "{}", app.alerts.status());
+    (app, path, frames)
+}
+
+/// Audio in module data is saved beside a group and comes back when the
+/// group is inserted into another patch: of a loose module, of one inside a
+/// sub-patch, and of a slot's part.
+#[test]
+fn a_group_saved_with_audio_brings_its_audio_back() {
+    let dir = TempDir::new("group-audio");
+    let (_app, path, frames) = saved_with_audio(&dir);
+    let mut other = crate::audio_data::tests::app_with_library("Patch(version: 1, modules: [])", &dir.0);
+    insert_and_look(&mut other, &path);
+    assert_eq!(other.session.selection.len(), 3, "{}", other.alerts.status());
+    assert_eq!(playing(&other, frames), 3, "each module's audio came back");
+}
+
+/// A group insert that is refused changes nothing: past the memory for
+/// audio, and past the limit of data this version does not know. The
+/// status line says why.
+#[test]
+fn a_refused_group_insert_changes_nothing() {
+    let dir = TempDir::new("group-refused");
+    let (_app, path, _) = saved_with_audio(&dir);
+    let mut other = crate::audio_data::tests::app_with_library("Patch(version: 1, modules: [])", &dir.0);
+    let unchanged = |app: &App| {
+        (
+            app.current_patch().to_ron().unwrap(),
+            app.session.edits.history.len(),
+            app.session.selection.clone(),
+        )
+    };
+    let before = unchanged(&other);
+    crate::audio_data::tests::hold_at_most(&mut other, 1);
+    insert_and_look(&mut other, &path);
+    let status = other.alerts.status();
+    assert!(status.starts_with("Cannot insert Drum: "), "{status}");
+    assert_eq!(unchanged(&other), before);
+
+    let text = format!(
+        "Patch(version: 1, group: true, metadata: Metadata(name: \"Item\"), modules: [PatchModule(id: 6, kind: \"test.data@1\", {})])",
+        crate::tests::unknown_data()
+    );
+    let item = dir.0.join("Item.ron");
+    std::fs::write(&item, &text).unwrap();
+    other.refresh_library_items();
+    other.paste(AT, loom_ui::ClipboardText::Text(text));
+    let before = unchanged(&other);
+    insert(&mut other, &item, BrowserPlacement::Pointer(AT));
+    let why = "the patch would hold more than 4 MB of data that this version does not know";
+    assert_eq!(other.alerts.status(), format!("Cannot insert Item: {why}"));
+    assert_eq!(unchanged(&other), before);
+}
+
+/// A linked library tile inside a group keeps its link when the group is
+/// inserted, as a copy of that tile does (sub-patches.md, Saved groups).
+#[test]
+fn a_linked_tile_in_a_group_keeps_its_link() {
+    let dir = crate::library_tests::library();
+    let mut ui = Ui::with_app(app_with(crate::library_tests::HOST, &dir.0));
+    let voice = crate::library_tests::insert(&mut ui, "Voice", true);
+    let path = dir.0.join("Pair.ron");
+    save_selection(ui.app_mut(), &[voice, 1], &path);
+    let app = ui.app_mut();
+    insert(app, &path, BrowserPlacement::Pointer(AT));
+    let linked: Vec<u32> = app
         .session
         .selection
         .iter()
-        .next()
-        .unwrap_or_else(|| panic!("{}", other.alerts.status()));
-    let audio = buffer(&other, ModuleId(new), 0).expect("the audio came back");
-    let first = buffer(&app, ModuleId(1), 0).unwrap();
-    assert_eq!(audio.frames(), first.frames());
+        .copied()
+        .filter(|&id| app.session.hierarchy.library_of(ModuleId(id)) == Some("Voices/Voice.ron"))
+        .collect();
+    assert_eq!(linked.len(), 1, "{}", app.alerts.status());
+    assert_ne!(linked[0], voice);
 }
