@@ -23,7 +23,7 @@ pub fn number_text(value: f32) -> String {
 }
 
 /// A gain as a player reads it: "−6.0 dB", "0.0 dB", "+6.0 dB", or "−∞ dB".
-/// It uses the true minus sign, and [`ParamSpec::parse_value_text`] reads
+/// It uses the true minus sign, and [`ParamSpec::parse_value_text`](crate::ParamSpec::parse_value_text) reads
 /// everything it writes.
 pub fn decibel_text(gain: f32) -> String {
     if gain <= 0.0 {
