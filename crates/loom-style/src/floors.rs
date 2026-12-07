@@ -44,6 +44,11 @@ pub const FACE_NUMBER_LINE: (f32, f32) = (120.0, 32.0);
 pub const FACE_PHASE_RING_ONE: f32 = 48.0;
 /// A phase ring face's smallest size across, with two rings.
 pub const FACE_PHASE_RING_TWO: f32 = 72.0;
+/// A taps face's smallest size, width and height (module-faces.md, The
+/// taps face, open point 14).
+pub const FACE_TAPS: (f32, f32) = (120.0, 56.0);
+/// A taps face's smallest size with its readouts, width and height.
+pub const FACE_TAPS_READOUTS: (f32, f32) = (120.0, 64.0);
 /// The circle jack, across its outside edge.
 pub const JACK_CIRCLE: f32 = 12.0;
 /// The diamond jack, tip to tip.
@@ -483,6 +488,10 @@ fn path_floor(path: &str) -> Option<(&'static str, f32)> {
         "faces.min.number_line.1" => ("face size", FACE_NUMBER_LINE.1),
         "faces.min.phase_ring_one" => ("face size", FACE_PHASE_RING_ONE),
         "faces.min.phase_ring_two" => ("face size", FACE_PHASE_RING_TWO),
+        "faces.min.taps.0" => ("face size", FACE_TAPS.0),
+        "faces.min.taps.1" => ("face size", FACE_TAPS.1),
+        "faces.min.taps_readouts.0" => ("face size", FACE_TAPS_READOUTS.0),
+        "faces.min.taps_readouts.1" => ("face size", FACE_TAPS_READOUTS.1),
         _ => return None,
     })
 }

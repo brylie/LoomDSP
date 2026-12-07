@@ -15,6 +15,7 @@
 
 pub mod number_line;
 pub mod phase_ring;
+pub mod taps;
 
 use crate::trace::Segment;
 use loom_style::{DARK, Style};
@@ -63,6 +64,10 @@ pub enum Archetype {
     NumberLine,
     /// A track ring, an arc, and a hand; two rings when it is true.
     PhaseRing(bool),
+    /// Stems on a logarithmic time axis (module-faces.md, The taps face);
+    /// its axis at the plot's middle when it is true, for stems that hang
+    /// below it.
+    Taps(bool),
 }
 
 impl Archetype {
@@ -74,6 +79,7 @@ impl Archetype {
             Self::NumberLine => DARK.faces.min.number_line,
             Self::PhaseRing(false) => [DARK.faces.min.phase_ring_one; 2],
             Self::PhaseRing(true) => [DARK.faces.min.phase_ring_two; 2],
+            Self::Taps(_) => DARK.faces.min.taps,
         }
     }
 }
@@ -126,10 +132,18 @@ pub struct LegendSlot {
 }
 
 /// A handle on a face: one axis, or two.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct HandleView {
     /// Along the main axis first, then across, if it has one.
     pub axes: Vec<AxisView>,
+    /// True for a level handle: its one axis follows the pointer's upward
+    /// movement, and a sideways drag changes nothing (module-faces.md, The
+    /// handles, `Handle::level`).
+    pub upright: bool,
+    /// The handle that takes its place when a mode hides it, as the
+    /// Delay's Note handle takes Time's in Notes: the focus moves there
+    /// (module-faces.md, The taps face, The handles).
+    pub alternate: Option<usize>,
 }
 
 /// One axis of a handle: the parameter it edits, through its knob twin.
@@ -177,12 +191,32 @@ pub struct FaceValue {
     /// size drops them from the end, never the first (module-faces.md, A
     /// face on a tile).
     pub parts: Vec<String>,
-    /// A number line's still picture: its rulers, ticks, zone, guard line,
-    /// and notes. `None` on every other archetype.
-    pub number_line: Option<number_line::LinePicture>,
-    /// A phase ring's still picture: one ring or two, its steps, and its
-    /// fire mark. `None` on every other archetype.
-    pub phase_ring: Option<phase_ring::RingPicture>,
+    /// The archetype's own still picture, beside the curves and handles
+    /// every face has.
+    pub picture: FacePicture,
+    /// Each handle's choices, in handle order: for a handle on a choice,
+    /// each choice's true place along x, from 0 at the axis start to 1 at
+    /// its end and past it, not clamped, so a drag snaps to the nearest
+    /// even where several sit at an end; empty for every other handle
+    /// (module-faces.md, A choice as a handle's twin).
+    pub choices: Vec<Vec<f32>>,
+}
+
+/// An archetype's own still picture. One variant per archetype that has
+/// one, so a new archetype is a new variant, and every `match` on it fails
+/// to build until the new one is wired (module-faces.md, How it is built).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub enum FacePicture {
+    /// A response curve, computed or measured: it draws
+    /// [`FaceValue::curves`] and needs nothing more.
+    #[default]
+    Response,
+    /// A number line's rulers, ticks, zone, guard line, and notes.
+    NumberLine(number_line::LinePicture),
+    /// A phase ring's one ring or two, its steps, and its fire mark.
+    PhaseRing(phase_ring::RingPicture),
+    /// A taps face's axis, ticks, and stems.
+    Taps(taps::EchoPicture),
 }
 
 /// One response curve.
@@ -243,12 +277,26 @@ pub struct FaceLayout {
 }
 
 impl FaceLayout {
-    /// The layout of a face in `rect`, at the Full step.
+    /// The layout of a face in `rect`, at the Full step. A taps face keeps
+    /// a row under its axis for the ticks' labels, and leaves its readouts
+    /// out under the size that holds them, where its words keep their
+    /// values (module-faces.md, The taps face, Readouts).
     pub fn new(rect: Rect, face: &FaceView) -> Self {
-        Self {
+        let taps = matches!(face.archetype, Archetype::Taps(_));
+        let [width, height] = DARK.faces.min.taps_readouts;
+        let readout_rows = if taps && (rect.width < width || rect.height < height) {
+            0
+        } else {
+            face.readout_rows
+        };
+        let mut layout = Self {
             archetype: face.archetype,
-            ..Self::sized(rect, face.legend_rows(), face.readout_rows, face.archetype.min_size())
+            ..Self::sized(rect, face.legend_rows(), readout_rows, face.archetype.min_size())
+        };
+        if taps {
+            layout.plot.height = (layout.plot.height - taps::LABEL_BAND).max(0.0);
         }
+        layout
     }
 
     /// The layout of a face in `rect` at the Reduced step. A response curve
@@ -259,7 +307,7 @@ impl FaceLayout {
     pub fn reduced(rect: Rect, face: &FaceView) -> Self {
         match face.archetype {
             Archetype::ResponseCurve => Self::curve(rect, 0),
-            _ => Self::new(rect, face),
+            Archetype::NumberLine | Archetype::PhaseRing(_) | Archetype::Taps(_) => Self::new(rect, face),
         }
     }
 
@@ -332,7 +380,8 @@ impl FaceLayout {
     pub fn handle_centre(&self, place: HandlePlace) -> Point {
         match self.archetype {
             Archetype::PhaseRing(_) => phase_ring::handle_centre(self, place),
-            _ => self.at(place.x, place.y),
+            Archetype::Taps(_) => taps::handle_centre(self, place),
+            Archetype::ResponseCurve | Archetype::NumberLine => self.at(place.x, place.y),
         }
     }
 
@@ -421,20 +470,33 @@ pub fn fit_line(parts: &[String], width: f32, height: f32, size: f32) -> Vec<Str
 /// each row, indices into `value`'s readouts: each shown handle's axes, on
 /// one row or one per axis as the face's rows say. A face with more than two handles, as
 /// EQ's five, shows only the picked or hovered handle's, and nothing at
-/// rest.
+/// rest. A taps face counts only the handles it shows: the Delay's Time
+/// and Note never show together, so its two show at rest
+/// (module-faces.md, The taps face, Readouts).
 pub fn readouts(face: &FaceView, value: &FaceValue, picked: Option<usize>) -> Vec<Vec<usize>> {
-    let handles: Vec<usize> = if face.handles.len() > 2 {
+    let shown = |h: &usize| value.handles.get(*h).is_some_and(|place| place.shown);
+    let many = if matches!(face.archetype, Archetype::Taps(_)) {
+        (0..face.handles.len()).filter(shown).count() > 2
+    } else {
+        face.handles.len() > 2
+    };
+    let handles: Vec<usize> = if many {
         picked.into_iter().collect()
     } else {
         (0..face.handles.len()).collect()
     };
-    // Where each handle's axes start in the face's list of axes.
+    // Where each handle's axes start in the face's list of readouts. A
+    // taps face lists the shown handles' readouts only.
+    let taps = matches!(face.archetype, Archetype::Taps(_));
     let starts: Vec<usize> = face
         .handles
         .iter()
-        .scan(0, |at, handle| {
+        .enumerate()
+        .scan(0, |at, (h, handle)| {
             let start = *at;
-            *at += handle.axes.len();
+            if !taps || shown(&h) {
+                *at += handle.axes.len();
+            }
             Some(start)
         })
         .collect();
@@ -451,20 +513,36 @@ pub fn readouts(face: &FaceView, value: &FaceValue, picked: Option<usize>) -> Ve
     }
 }
 
-/// The face's axes in order, across its handles: what an index into
-/// [`FaceValue::readouts`] names.
-pub fn axis(face: &FaceView, index: usize) -> Option<&AxisView> {
-    face.handles.iter().flat_map(|handle| &handle.axes).nth(index)
+/// The axis an index into [`FaceValue::readouts`] names: the face's axes in
+/// order, across its handles, and on a taps face across the handles it
+/// shows only, as [`readouts`] counts them, so a hidden Time never lends
+/// Note its widest value.
+pub fn axis<'a>(face: &'a FaceView, value: &FaceValue, index: usize) -> Option<&'a AxisView> {
+    let taps = matches!(face.archetype, Archetype::Taps(_));
+    face.handles
+        .iter()
+        .enumerate()
+        .filter(|(h, _)| !taps || value.handles.get(*h).is_some_and(|place| place.shown))
+        .flat_map(|(_, handle)| &handle.axes)
+        .nth(index)
 }
 
 /// Where `hz` falls on the frequency axis, from 0 at 20 Hz to 1 at 20 kHz, by
 /// its logarithm, clamped: a frequency outside the axis sits at its end
 /// (module-faces.md, The frequency axis).
 pub fn axis_position(hz: f32) -> f32 {
-    if hz.is_nan() || hz <= 0.0 {
+    log_position(hz, [AXIS_LOW_HZ, AXIS_HIGH_HZ])
+}
+
+/// Where `value` falls on a logarithmic axis from `ends[0]` to `ends[1]`,
+/// from 0 to 1, clamped: a value outside the axis sits at its end, and one
+/// that is not a positive number at the start (module-faces.md, The
+/// frequency axis; The taps face, The axis).
+pub fn log_position(value: f32, [low, high]: [f32; 2]) -> f32 {
+    if value.is_nan() || value <= 0.0 {
         return 0.0;
     }
-    ((hz / AXIS_LOW_HZ).ln() / (AXIS_HIGH_HZ / AXIS_LOW_HZ).ln()).clamp(0.0, 1.0)
+    ((value / low).ln() / (high / low).ln()).clamp(0.0, 1.0)
 }
 
 /// The frequency at `position` on the axis, the inverse of
@@ -528,13 +606,28 @@ pub(crate) fn build(
     let Some(value) = value.filter(|_| layout.fits) else {
         return;
     };
-    if let Some(picture) = &value.number_line {
-        number_line::build(layout, picture, &value.handles, full, style, shapes);
-        return;
-    }
-    if let Some(picture) = &value.phase_ring {
-        phase_ring::build(layout, picture, full, style, shapes);
-        return;
+    match &value.picture {
+        FacePicture::NumberLine(picture) => {
+            number_line::build(layout, picture, &value.handles, full, style, shapes);
+            return;
+        }
+        FacePicture::PhaseRing(picture) => {
+            phase_ring::build(layout, picture, full, style, shapes);
+            return;
+        }
+        FacePicture::Taps(picture) => {
+            taps::build(
+                layout,
+                picture,
+                &value.handles,
+                bands,
+                full,
+                style,
+                &mut Picture { shapes, lines, over },
+            );
+            return;
+        }
+        FacePicture::Response => {}
     }
     let plot = layout.plot;
     for x in octave_lines().filter(|_| full) {
@@ -548,28 +641,8 @@ pub(crate) fn build(
             0.0,
         ));
     }
-    let bands = if full { bands } else { &[] };
-    for &[low, high] in bands {
-        let (from, to) = (layout.at(low.min(high), 0.0).x, layout.at(low.max(high), 0.0).x);
-        shapes.push(Shape::new(
-            Rect::new(Point::new(from, plot.y), Size::new(to - from, plot.height)),
-            0.0,
-            style.face_band(),
-            Color::TRANSPARENT,
-            0.0,
-        ));
-        // A line in the full colour at each end: the band's reach is a mark
-        // at 3:1 on the well, where the fill alone is not.
-        let edge = style.faces.band_edge;
-        for x in [from, to] {
-            shapes.push(Shape::new(
-                Rect::new(Point::new(x - edge * 0.5, plot.y), Size::new(edge, plot.height)),
-                0.0,
-                style.roles.assignment,
-                Color::TRANSPARENT,
-                0.0,
-            ));
-        }
+    if full {
+        band_shapes(layout, bands, style, shapes);
     }
     let audio = style.signal(loom_style::SignalRole::Audio);
     let (width, min_px) = (style.faces.curve.width, style.canvas.trace.min_px);
@@ -597,6 +670,35 @@ pub(crate) fn build(
     }
 }
 
+/// Each band as a fill the plot's height, from one place on the axis to
+/// the other, with a line in the full colour at each end: the band's reach
+/// is a mark at 3:1 on the well, where the fill alone is not. A response
+/// curve and a taps face draw their bands the same way (module-faces.md,
+/// The band).
+pub(crate) fn band_shapes(layout: &FaceLayout, bands: &[[f32; 2]], style: &Style, shapes: &mut Vec<Shape>) {
+    let plot = layout.plot;
+    for &[low, high] in bands {
+        let (from, to) = (layout.at(low.min(high), 0.0).x, layout.at(low.max(high), 0.0).x);
+        shapes.push(Shape::new(
+            Rect::new(Point::new(from, plot.y), Size::new(to - from, plot.height)),
+            0.0,
+            style.face_band(),
+            Color::TRANSPARENT,
+            0.0,
+        ));
+        let edge = style.faces.band_edge;
+        for x in [from, to] {
+            shapes.push(Shape::new(
+                Rect::new(Point::new(x - edge * 0.5, plot.y), Size::new(edge, plot.height)),
+                0.0,
+                style.roles.assignment,
+                Color::TRANSPARENT,
+                0.0,
+            ));
+        }
+    }
+}
+
 /// The legend slots that show now, with their places: each output whose
 /// curve is drawn. A slot keeps its place whatever the others do (H3).
 pub(crate) fn shown_slots<'a>(
@@ -616,16 +718,35 @@ pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style
     let mut shapes = Vec::new();
     for place in value.handles.iter().filter(|place| place.shown) {
         cutoff_line(layout, *place, style, &mut shapes);
-        let handle = layout.handle_rect(*place);
-        shapes.push(Shape::new(
-            handle,
-            handle.width * 0.5,
-            style.roles.value,
-            style.canvas.controls.handle_edge,
-            style.canvas.controls.handle_edge_width,
-        ));
+        shapes.push(handle_disc(layout.handle_rect(*place), style));
     }
     shapes
+}
+
+/// A handle's orange disc in `rect`, with its edge.
+fn handle_disc(rect: Rect, style: &Style) -> Shape {
+    Shape::new(
+        rect,
+        rect.width * 0.5,
+        style.roles.value,
+        style.canvas.controls.handle_edge,
+        style.canvas.controls.handle_edge_width,
+    )
+}
+
+/// Handle `handle`'s mark alone, as the face's picture draws it: the overlay
+/// draws the hovered or focused handle again, so it is on top of the
+/// others where they meet (module-faces.md, Handles that overlap). Nothing
+/// for a handle not shown, or a face whose handles are drawn elsewhere.
+pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, style: &Style) -> Vec<Shape> {
+    let Some(place) = value.handles.get(handle).filter(|place| place.shown) else {
+        return Vec::new();
+    };
+    match &value.picture {
+        FacePicture::Response => vec![handle_disc(layout.handle_rect(*place), style)],
+        FacePicture::Taps(picture) => taps::handle_mark(layout, picture, handle, *place, style),
+        FacePicture::NumberLine(_) | FacePicture::PhaseRing(_) => Vec::new(),
+    }
 }
 
 /// The line style of output `output`'s curve, by its place in the module's

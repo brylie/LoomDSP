@@ -137,6 +137,7 @@ pub static FADE: ModuleDescriptor = ModuleDescriptor {
         description: "1 once the fade has finished and the output is B alone.",
         kind: DisplayKind::Level,
         range: DisplayRange::UNIT,
+        text: None,
     }],
     data: &[],
     roles: &[],

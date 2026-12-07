@@ -93,6 +93,7 @@ fn reduced_motion_draws_the_same_each_time() {
             widest: Vec::new(),
             patches: vec![open(module_view::driven(add), ReducedMotion::On).unwrap()],
             cells: Vec::new(),
+            drags: Vec::new(),
         };
         play_reduced(&mut sheet.patches[0], add, RUN, || {
             slices += 1;
@@ -205,6 +206,9 @@ fn each_cell_holds_what_its_label_says() {
             // The first of the longest texts, where every letter is as wide.
             ("Cutoff focused, widest text 10.2 kHz", 1.0, Normal, &[10_187.4, 0.2]),
             ("Face handle focused", 1.0, Normal, plain),
+            // 40 px right of a 200 px throw is a fifth of the cutoff's three
+            // decades, about 3.98 times; 20 px up adds 0.1 to the resonance.
+            ("Face handle dragged", 1.0, Normal, &[3_981.07, 0.3]),
             ("In port focused", 1.0, Normal, plain),
             ("Selected and focused", 1.0, Normal, plain),
             ("Every control at minimum", 1.0, Normal, &[20.0, 0.0]),
@@ -257,6 +261,7 @@ fn the_moving_cells_are_played() {
             widest: Vec::new(),
             patches: vec![open(patch, ReducedMotion::Off).unwrap()],
             cells: Vec::new(),
+            drags: Vec::new(),
         };
         record(&mut sheet, &Cell::new("before", 0))
     };
@@ -282,6 +287,7 @@ fn the_moving_cells_are_played() {
         widest: Vec::new(),
         patches: vec![open(module_view::driven(module), ReducedMotion::On).unwrap()],
         cells: Vec::new(),
+        drags: Vec::new(),
     };
     play_reduced(&mut alone.patches[0], module, RUN, || ());
     assert_eq!(stepped, record(&mut alone, &Cell::new("stepped", 0)));
@@ -308,6 +314,7 @@ fn a_still_cell_runs_for_a_moment() {
         widest: Vec::new(),
         patches: vec![open(module_view::hollow(module), ReducedMotion::Off).unwrap()],
         cells: Vec::new(),
+        drags: Vec::new(),
     };
     assert_ne!(record(&mut live, &shown), record(&mut before, &Cell::new("before", 0)));
 }
@@ -451,7 +458,8 @@ fn the_number_of_cells_follows_the_modes() {
             "{}",
             module.id
         );
-        let handle = sheet.face_handle().is_some();
+        // Each handle shown has a focused cell and a dragged cell.
+        let handles = sheet.face_handles().map_or(0, |(_, shown)| shown.len());
         let grid = module
             .panel
             .widgets
@@ -462,12 +470,26 @@ fn the_number_of_cells_follows_the_modes() {
             + usize::from(!grid)
             + 2 * usize::from(!free)
             + usize::from(!shows_text)
-            + usize::from(!handle)
             + usize::from(!port)
             + usize::from(modulated(module).is_none())
             + usize::from(!moves(module));
         let pickers = module.panel.widgets.iter().filter(|w| w.shows_grid().is_some()).count();
-        assert_eq!(sheet.cells.len(), 20 + chosen + 4 * pickers - left_out, "{}", module.id);
+        let cases = cases::of(module.id).len();
+        // A taps face also shows at two small sizes, with and without its readouts.
+        let small = 2 * usize::from(
+            module
+                .panel
+                .widgets
+                .iter()
+                .filter_map(|widget| widget.face_spec())
+                .any(|face| face.kind == loom_core::FaceKind::Taps),
+        );
+        assert_eq!(
+            sheet.cells.len(),
+            19 + 2 * handles + chosen + cases + small + 4 * pickers - left_out,
+            "{}",
+            module.id
+        );
         assert_eq!(has("Every control at maximum"), free, "{}", module.id);
     }
 }
@@ -803,4 +825,154 @@ fn a_sheet_draws() {
     let mut pixels = vec![0; reader.output_buffer_size().expect("a size")];
     reader.next_frame(&mut pixels).expect("its pixels");
     assert!(pixels.iter().any(|&part| part > 128), "the labels are drawn");
+}
+
+/// A face of several handles has a focused cell and a dragged cell for each
+/// handle it shows, each naming its handle; a face of one names none.
+#[test]
+fn each_handle_has_a_focused_and_a_dragged_cell() {
+    let eq = sheet("loom.eq.eq", SHORT);
+    let (widget, shown) = eq.face_handles().expect("the EQ has a face");
+    assert!(shown.len() > 1, "{shown:?}");
+    for (n, &handle) in shown.iter().enumerate() {
+        let name = eq.handle_name(widget, handle);
+        let focused = cell(&eq, &format!("Face handle focused: {name}"));
+        assert_eq!(focused.pose.handle, Some(handle), "{name}");
+        let dragged = cell(&eq, &format!("Face handle dragged: {name}"));
+        assert_eq!(dragged.pose.handle, Some(handle), "{name}");
+        assert!(dragged.drag.is_some(), "{name}");
+        // Each dragged cell has its own patch, so no drag moves another.
+        let others = eq.cells.iter().filter(|c| c.patch == dragged.patch).count();
+        assert_eq!(others, 1, "{name}");
+        assert!(n < eq.drags.len());
+    }
+    let svf = sheet("loom.filter.svf", SHORT);
+    let labels: Vec<&str> = svf
+        .cells
+        .iter()
+        .map(|c| c.label.as_str())
+        .filter(|l| l.starts_with("Face handle"))
+        .collect();
+    assert_eq!(labels, ["Face handle focused", "Face handle dragged"]);
+}
+
+/// A dragged cell moves only what its handle moves: the handle's twins, and
+/// no other parameter.
+#[test]
+fn a_drag_moves_only_its_handles_twins() {
+    let eq = sheet("loom.eq.eq", SHORT);
+    let module = eq.module;
+    let defaults = module.default_params();
+    let (widget, shown) = eq.face_handles().expect("the EQ has a face");
+    let handles = module.panel.widgets[widget].face_spec().unwrap().handles;
+    for handle in shown {
+        let name = eq.handle_name(widget, handle);
+        let moved = params(&eq, &cell(&eq, &format!("Face handle dragged: {name}")));
+        let own: Vec<usize> = handles[handle].params().filter_map(|p| module.param_index(p)).collect();
+        for (index, (now, was)) in moved.iter().zip(&defaults).enumerate() {
+            if !own.contains(&index) {
+                assert_eq!(now, was, "{name} moved {}", module.params[index].name);
+            }
+        }
+        assert!(own.iter().any(|&i| moved[i] != defaults[i]), "{name} moved nothing");
+    }
+}
+
+/// A dragged cell draws the canvas mid-drag: it differs from the same
+/// patch drawn still, and from the plain cell.
+#[test]
+fn a_dragged_cell_draws_the_drag() {
+    let mut svf = sheet("loom.filter.svf", SHORT);
+    let dragged = cell(&svf, "Face handle dragged");
+    let plain = cell(&svf, "100%");
+    let still = Cell {
+        drag: None,
+        ..dragged.clone()
+    };
+    let drawn = record(&mut svf, &dragged);
+    assert_ne!(drawn, record(&mut svf, &plain));
+    assert_ne!(drawn, record(&mut svf, &still));
+}
+
+/// Each named case holds its values, its tempo, and its pose, and a case
+/// that names what the module does not have is an error.
+#[test]
+fn each_case_holds_what_it_names() {
+    let line = sheet("loom.time.delay", SHORT);
+    let time = line.module.param_index("time").unwrap();
+    for (words, value) in [("Time 1.0 ms", 0.001), ("Time 200 ms", 0.2), ("Time 2.0 s", 2.0)] {
+        assert_eq!(params(&line, &cell(&line, words))[time], value, "{words}");
+    }
+    let delay = sheet("loom.fx.delay", SHORT);
+    let module = delay.module;
+    let notes = cell(
+        &delay,
+        "Notes, 1 bar dotted at 30 BPM: held at 8.0 s, the band from an LFO on Note",
+    );
+    let held = params(&delay, &notes);
+    let spec = |name| &module.params[module.param_index(name).unwrap()];
+    assert_eq!(
+        param::format(spec("time_mode"), held[module.param_index("time_mode").unwrap()]),
+        "Notes"
+    );
+    assert_eq!(
+        param::format(spec("time_note"), held[module.param_index("time_note").unwrap()]),
+        "1 bar dotted"
+    );
+    let graph = delay.patches[notes.patch].session.controller.graph();
+    let transport = graph
+        .nodes()
+        .find(|(_, node)| node.descriptor.id == loom_modules::transport::TRANSPORT.id)
+        .map(|(_, node)| node)
+        .expect("a Transport");
+    let tempo = transport.descriptor.param_index("tempo").unwrap();
+    assert_eq!(transport.params[tempo], 30.0);
+    let bogus = |case: cases::Case| with_case(module, &case).err().unwrap_or_default();
+    let none = cases::Case {
+        label: "bogus",
+        values: &[],
+        tempo: None,
+        assigned: None,
+        focus: None,
+        hover: None,
+    };
+    assert!(
+        bogus(cases::Case {
+            values: &[("nothing", cases::Set::Number(1.0))],
+            ..none
+        })
+        .contains("no parameter")
+    );
+    assert!(
+        bogus(cases::Case {
+            values: &[("mode", cases::Set::Choice("Loud"))],
+            ..none
+        })
+        .contains("no choice")
+    );
+    assert!(
+        bogus(cases::Case {
+            values: &[("feedback", cases::Set::Number(500.0))],
+            ..none
+        })
+        .contains("out of range")
+    );
+    assert!(
+        bogus(cases::Case {
+            assigned: Some("nothing"),
+            ..none
+        })
+        .contains("no parameter")
+    );
+}
+
+/// A case's handle is found by a parameter it moves, along or across, and
+/// one that no handle moves is an error.
+#[test]
+fn a_case_names_its_handle_by_a_parameter() {
+    let svf = sheet("loom.filter.svf", 1);
+    let (widget, _) = svf.face_handles().unwrap();
+    assert_eq!(svf.handle_of("cutoff"), Some((widget, 0)));
+    assert_eq!(svf.handle_of("resonance"), Some((widget, 0)));
+    assert_eq!(svf.handle_of("nothing"), None);
 }

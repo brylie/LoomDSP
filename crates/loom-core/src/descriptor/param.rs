@@ -360,7 +360,10 @@ impl ParamSpec {
 
     /// A typed value: a number in this parameter's unit, optionally followed
     /// by that unit, in any case and with or without a space. A `k` after the
-    /// number multiplies by 1000, and a comma is read as a decimal point. The
+    /// number multiplies by 1000, and on a time in seconds `ms` after it
+    /// multiplies by 0.001, so a player can type the milliseconds a knob
+    /// shows; a bare number stays in seconds. A comma is read as a decimal
+    /// point. The
     /// result is rounded for a whole-number parameter and clamped to this
     /// spec's range, so parse with the descriptor's spec to reach the whole
     /// range. Spec: `docs/design/panel-widgets.md`, Typing a value.
@@ -401,9 +404,13 @@ impl ParamSpec {
         }
         let text = lower;
         let unit = self.unit.to_lowercase();
-        let number = match text.strip_suffix(unit.as_str()) {
-            Some(rest) if !unit.is_empty() => rest.trim_end(),
-            _ => text.as_str(),
+        // "ms" ends in "s", so it is looked for first.
+        let (number, unit_scale) = match text.strip_suffix("ms") {
+            Some(rest) if unit == "s" => (rest.trim_end(), 0.001),
+            _ => match text.strip_suffix(unit.as_str()) {
+                Some(rest) if !unit.is_empty() => (rest.trim_end(), 1.0),
+                _ => (text.as_str(), 1.0),
+            },
         };
         let number = match number.strip_suffix('%') {
             Some(rest) if self.options.percent => rest.trim_end(),
@@ -413,7 +420,7 @@ impl ParamSpec {
             Some(rest) => (rest.trim_end(), 1000.0),
             None => (number, 1.0),
         };
-        let value = digits.parse::<f32>().map_err(|_| bad)? * scale;
+        let value = digits.parse::<f32>().map_err(|_| bad)? * scale * unit_scale;
         let value = if self.options.percent {
             self.min + value / 100.0 * (self.max - self.min)
         } else {

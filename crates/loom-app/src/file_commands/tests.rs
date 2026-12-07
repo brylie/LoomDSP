@@ -244,6 +244,9 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         line_lasts,
         // A step boundary, as for the live dots.
         line_step: _,
+        // The taps faces' tempo, set again from the new patch's Transport
+        // on its first refresh.
+        face_tempo: _,
         // The rings' held steps, rebuilt from the readings.
         ring_steps: _,
         traces,

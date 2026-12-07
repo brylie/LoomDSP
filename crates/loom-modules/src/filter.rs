@@ -28,6 +28,7 @@ const fn cutoff_display(max: f32) -> DisplaySpec {
             unit: "Hz",
             format: DisplayFormat::Number { decimals: 0 },
         },
+        text: None,
     }
 }
 

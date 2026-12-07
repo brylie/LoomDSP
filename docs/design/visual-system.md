@@ -947,22 +947,25 @@ Three words are used here. A **hollow** module has no cables. A **driven** modul
    |---|---|
    | Close | the opening zoom, first and largest, alone in its row |
    | Level of detail | 100%, default zoom, Reduced, header and jacks |
-   | Pointer and keys | the hover text of the first control, with the pointer on it; one control focused, at its widest text; one face handle focused; one cell of a step grid focused, in view; one port focused; selected and focused together |
+   | Pointer and keys | the hover text of the first control, with the pointer on it; one control focused, at its widest text; each face handle shown, focused; each face handle shown, dragged; one cell of a step grid focused, in view; one port focused; selected and focused together |
    | Values | every control at minimum; at maximum; one cell for each choice of each mode |
    | Widest text | every control at its widest text, at 100%; left out when no control always shows its text |
    | Modulated | an LFO on every control that takes modulation, depth 0.25 |
+   | Cases | the module's own named cases, each a cell |
+   | Small faces | a taps face at 120 × 60 px, with no readouts, and at 120 × 75 px, with its readouts |
    | Driven | full motion; reduced motion |
    | Colour vision | the driven cell in protanopia, deuteranopia, and tritanopia |
    | Step attributes | for each step grid's [attribute picker](panel-widgets.md#step-grid): one driven cell for each view past Value, its steps holding a mix of attributes, on gates and off; the picker focused with its list open |
 
-   That is at most 19 cells, plus one for each mode choice and four for each attribute picker. The count never grows with the number of controls. A parameter that shapes the graph, such as a voice count, takes no LFO, because no assignment can reach it.
+   That is at most 19 cells, plus two for each face handle shown at default values, two for a taps face at its small sizes (120 × 60 and 120 × 75 px), one for each mode choice, four for each attribute picker, and one for each named case. The count never grows with the number of controls. A parameter that shapes the graph, such as a voice count, takes no LFO, because no assignment can reach it.
 9. A **mode** is a parameter that decides which controls, choices, or graph show, or which span another value reads in, as Drive's Mode sets the dB span of its Drive. Its cells change one mode at a time, with the others at default. The choice that is the default says so in its label. The minimum, maximum, and widest text cells keep every mode at default, so they do not show the extremes of a hidden control. A transient parameter (a held button) is never set.
 10. The widest text is measured in the real font. Each parameter is tried at 257 even steps, which include both ends. Named choices are all tried. Each different text is measured once. *Why:* a seed has 65,536 values.
 11. Only a number box and a choice box always show their text, unless they are a mode. A module with neither has no widest text cell. *Why:* on knobs and faders that cell looks like the maximum cell, and nobody can tell why it is there. A knob shows its value only while it has the focus. So the focused cell takes the control whose text can be the widest, at that text. Both cells name the control and the text in their label: "Cutoff focused, widest text 20.0 kHz". The text of a face's handles is no part of this: a face's own tests check that it fits ([module faces](module-faces.md)).
-12. A face with several handles has the keys on its first handle. A face with one handle has no inside to enter, so the face itself has the keys.
+12. A face with several handles has the keys on one handle in each focused cell, named in the label: "Face handle focused: Time". A face with one handle has no inside to enter, so the face itself has the keys, and the label names no handle. Each **dragged** cell has its own patch: the canvas's own input presses the handle and moves the pointer 40 px right and 20 px up, without letting go, as a player's pointer does, and what the drag sets reaches the module. So the cell shows the handle and its twin where the drag took them, and what a face shows during a drag. *Why each handle:* the second handle of a face, such as the Delay's Feedback, is as much the face's as the first.
 13. Every cell runs the engine before it is drawn: the Modulated and Driven cells for 1.1 seconds, and the others for a quarter of a second. *Why:* with no run nothing is measured, so a ring has no hand and a face says no reading, which a player never sees while audio plays. The reduced-motion cell is left out when the module has no face, light, meter, or other live display. The sheet turns reduced motion on before the run, plays the run in steps of 250 ms, and moves a clock of its own by the same time. So the marks that step every 250 ms, which are the dots, number lines, and rings, are the same each time, on a fast or a slow computer. Lights do not step here: a level light shows its value at the end of the run, and a trigger light counts the triggers of the last 100 ms. Only the sheet and tests use that clock; the running app always follows the system's.
 14. **Layout.** Each cell is the tile at its zoom, plus the room that rings and jacks need. The hovered cell is wide enough for any hover text. The close cell is alone in the first row. *Why:* beside it, small cells leave a tall hole under them. Every other row has at most three cells. Cells in a row line up at the top, and the label is above the cell. No cell shows the patch map. Cables to the test signals stop at the cell's edge.
-15. **Header.** The name, the ID and version, the scale, and what a screen reader says of the face at default values, or "Spoken: none" when the module has no face. The commit shows only when the variable `LOOM_SHEET_COMMIT` holds one, as `mise run module-sheets` sets it. *Why:* the app does not know its commit, and finding it in a build script would build the app again at every commit.
+15. **Named cases.** A module may have named cases, kept with the sheet (`module_sheet/cases.rs`), not in its descriptor: each sets some values, by parameter name, with a choice named by its words, and may set the tempo on the patch's Transport, put an LFO on one parameter at depth 0.25, and put the keys or the pointer on the face handle that moves a parameter. A case with an LFO is played as the Modulated cell is. A case that names a parameter, a choice, or a handle the module does not have is an error. *Why:* a face's states that matter, such as a delay time held at its limit or two handles that meet, come from values set together, which neither the extremes nor one mode at a time reach.
+16. **Header.** The name, the ID and version, the scale, and what a screen reader says of the face at default values, or "Spoken: none" when the module has no face. The commit shows only when the variable `LOOM_SHEET_COMMIT` holds one, as `mise run module-sheets` sets it. *Why:* the app does not know its commit, and finding it in a build script would build the app again at every commit.
 
 #### Flags
 
@@ -973,11 +976,11 @@ Three words are used here. A **hollow** module has no cables. A **driven** modul
 | `--drive` | none | `--module ID`, with no sheet | without `--module`; with `--hold-note` on MIDI Note |
 | `--module-sheet PATH` | a PNG file for one ID, a folder for `all` | `--module`, `--scale` (default 2), `--test-modules` | the other picture flags, `--drive`, `--control`, `--control-script`, `--record`, the measuring flags |
 
-16. With `all`, a missing folder is made, and a path that is a file is refused. With one ID, a path that is a folder is refused. Files are named by ID with no version: `loom.filter.svf.png`. The internal modules have no sheet. A cell, a label, or the header is at most 8,192 pixels on a side, as any picture is, and a sheet has at most 268 million pixels (1 GiB in memory). A larger `--scale` is an error.
+17. With `all`, a missing folder is made, and a path that is a file is refused. With one ID, a path that is a folder is refused. Files are named by ID with no version: `loom.filter.svf.png`. The internal modules have no sheet. A cell, a label, or the header is at most 8,192 pixels on a side, as any picture is, and a sheet has at most 268 million pixels (1 GiB in memory). A larger `--scale` is an error.
 
 #### The test signals
 
-17. Every input gets a source of its own, so two inputs of one kind never get the same signal. `k` counts the inputs of one type on the module, from 1.
+18. Every input gets a source of its own, so two inputs of one kind never get the same signal. `k` counts the inputs of one type on the module, from 1.
 
     | Input type | Source for input k |
     |---|---|
@@ -1004,8 +1007,8 @@ Three words are used here. A **hollow** module has no cables. A **driven** modul
 
     Memory needs no exception. Its Reset wins when both gates rise at once, so its output can be low at the end of the run, but it goes high during it.
 
-18. A Scope hangs on every output, so the engine runs the module. A module that is also a source or a Scope here has a number after its name in the driven cells, such as "Scope 1", as in any patch that holds two.
-19. The run is 1.1 seconds at 120 BPM, so an envelope is in the middle of a note. The same build shows the same states each time.
+19. A Scope hangs on every output, so the engine runs the module. A module that is also a source or a Scope here has a number after its name in the driven cells, such as "Scope 1", as in any patch that holds two.
+20. The run is 1.1 seconds at 120 BPM, so an envelope is in the middle of a note. The same build shows the same states each time.
 
 #### Limits and tests
 
