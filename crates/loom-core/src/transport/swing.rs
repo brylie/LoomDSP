@@ -16,8 +16,8 @@ use super::TransportInfo;
 /// How near a whole number a count of bars must be to count as one. Cycle
 /// lengths and bar lengths are ratios of small whole numbers, so a cycle that
 /// starts on a bar line gives a whole number of bars up to a rounding error
-/// far below this, and one that does not is at least 1/6144 of a bar from it
-/// (a 1/32 triplet in a bar of 32/1).
+/// far below this, and one that does not is at least 1/32768 of a bar from it
+/// (16 times a dotted 1/32 in a bar of 32/1).
 const BAR_TOLERANCE: f64 = 1e-6;
 
 /// Where a cycle stands in its pair at one frame: from

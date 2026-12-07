@@ -212,7 +212,14 @@ const SIXTEENTH: f32 = 18.0;
 /// Frames where `signal` goes from low to high, counting frame 0 when it
 /// starts high.
 fn rises(signal: &[f32]) -> Vec<usize> {
-    let mut previous = 0.0;
+    rises_after(signal, 0.0)
+}
+
+/// Frames where `signal` goes from low to high, where `before` is its level
+/// on the frame before the first, the last level of the previous call. So
+/// frame 0 counts only when the signal was low before it.
+fn rises_after(signal: &[f32], before: f32) -> Vec<usize> {
+    let mut previous = before;
     let mut rises = Vec::new();
     for (i, &x) in signal.iter().enumerate() {
         if x > 0.5 && previous <= 0.5 {
@@ -337,8 +344,10 @@ fn modulated_swing_gives_one_wrap_per_cycle() {
     }
 }
 
-/// A rate change, a ratio change, a swing change, and a jump in the middle
-/// of a cycle raise no gate, the main gate included.
+/// A rate change, a ratio change, and a jump in the middle of a cycle
+/// raise no gate, the main gate included, even when the phase moves by more
+/// than half a cycle, which a wrap detector that was not re-armed would take
+/// for a wrap.
 #[test]
 fn a_change_mid_cycle_raises_no_gate() {
     let settings = running(TimeSignature::FOUR_FOUR);
@@ -349,51 +358,106 @@ fn a_change_mid_cycle_raises_no_gate() {
     for gate in &joined[2..] {
         assert!(highs(gate).is_empty());
     }
-    // At 0.9 of a quarter every gate is low. A rate of 1/2 puts the phase at
-    // 0.45, below the width, and the gates stay low.
-    let mut module = clock(&[]);
+    // A rate change. At 0.95 of a quarter every phase is past the width of
+    // 25%, and every gate is low. A rate of 1 bar puts the phase at 0.2375:
+    // down by 0.71, and below the width.
+    let mut module = clock(&[(WIDTH, 25.0)]);
     call_all(module.as_mut(), TransportInfo::new(SAMPLE_RATE, settings, 0.0), 64);
-    call_all(module.as_mut(), TransportInfo::new(SAMPLE_RATE, settings, 0.9), 64);
-    module.set_param(RATE, 9.0);
-    let moved = call_all(module.as_mut(), TransportInfo::new(SAMPLE_RATE, settings, 0.9), 64);
-    assert!((moved[0][0] - 0.45).abs() < 1e-6);
+    call_all(module.as_mut(), TransportInfo::new(SAMPLE_RATE, settings, 0.95), 64);
+    module.set_param(RATE, 6.0);
+    let moved = call_all(module.as_mut(), TransportInfo::new(SAMPLE_RATE, settings, 0.95), 64);
+    assert!((moved[0][0] - 0.2375).abs() < 1e-6);
+    assert!(highs(&moved[1]).is_empty());
     for gate in &moved[2..] {
         assert!(highs(gate).is_empty());
     }
-    // A ratio of 1/2 on Gate 2 and a new swing on the main gate do the
-    // same.
-    module.set_param(RATIO2, 14.0);
-    module.set_param(SWING, 80.0);
-    let turned = call_all(module.as_mut(), TransportInfo::new(SAMPLE_RATE, settings, 0.95), 64);
-    for gate in &turned[2..] {
-        assert!(highs(gate).is_empty());
-    }
-    // A jump to 0.1 of a quarter, mid-cycle, raises none either.
+    // A ratio change. Gate 2 at "Same" is low at 0.3 of a quarter, past the
+    // width. "3 times" moves its phase to 0.9: up by 0.6.
+    let mut module = clock(&[(WIDTH, 25.0)]);
+    call_all(module.as_mut(), TransportInfo::new(SAMPLE_RATE, settings, 0.0), 64);
+    let before = call_all(module.as_mut(), TransportInfo::new(SAMPLE_RATE, settings, 0.3), 64);
+    assert!(highs(&before[3]).is_empty());
+    module.set_param(RATIO2, 17.0);
+    let turned = call_all(module.as_mut(), TransportInfo::new(SAMPLE_RATE, settings, 0.3), 64);
+    assert!(highs(&turned[3]).is_empty());
+    // A jump. At 0.95 of a quarter every gate is low; a jump to 0.1 moves
+    // every phase down by 0.85, to below the width.
+    let mut module = clock(&[(WIDTH, 25.0)]);
+    call_all(module.as_mut(), TransportInfo::new(SAMPLE_RATE, settings, 0.0), 64);
+    call_all(module.as_mut(), TransportInfo::new(SAMPLE_RATE, settings, 0.95), 64);
     let jumped = TransportInfo::new(SAMPLE_RATE, settings, 0.1).with_jump(true);
     let jumped = call_all(module.as_mut(), jumped, 64);
+    assert!(highs(&jumped[1]).is_empty());
     for gate in &jumped[2..] {
         assert!(highs(gate).is_empty());
     }
 }
 
-/// At 16 times a 1/32 triplet, a cycle of 50 frames, with a width of 1
-/// percent, Gate 2 is high on each wrap frame and low on the next.
+/// A swing turned in the middle of a pair leaves the phase as it is until
+/// the next pair's first frame, and moves it from there (clock.md, Held per
+/// pair).
+#[test]
+fn a_swing_change_waits_for_the_next_pair() {
+    // Eighths, so a pair is a quarter note.
+    let mut module = clock(&[(RATE, 15.0)]);
+    let settings = running(TimeSignature::FOUR_FOUR);
+    call_all(
+        module.as_mut(),
+        TransportInfo::new(SAMPLE_RATE, settings, 0.0),
+        BEAT / 4,
+    );
+    module.set_param(SWING, 75.0);
+    // From a quarter of the way through pair 0 to half way through pair 1.
+    let transport = TransportInfo::new(SAMPLE_RATE, settings, 0.25);
+    let frames = 5 * BEAT / 4;
+    let [phase, ..] = call_all(module.as_mut(), transport, frames);
+    let next_pair = 3 * BEAT / 4;
+    for (i, &p) in phase.iter().enumerate() {
+        let expected = if i < next_pair {
+            transport.phase_at(i, 0.5)
+        } else {
+            transport.swing_at(i, 0.5).phase(0.75)
+        };
+        assert_eq!(p.to_bits(), expected.to_bits(), "at {i}");
+    }
+    // The swing moved the phase in the next pair: at a third of a pair the
+    // first eighth is under half way, not two thirds.
+    let third = next_pair + BEAT / 3;
+    assert!((phase[third] - 4.0 / 9.0).abs() < 1e-5, "{}", phase[third]);
+}
+
+/// At 16 times a 1/32 triplet and tempo 299, a cycle of about 50.17 frames
+/// that is not a whole number of frames, with a width of 1 percent, Gate 2
+/// is high on each wrap frame, also where the phase is already past the
+/// width, and low on the next. The main gate, about 802.7 frames a cycle,
+/// rises once a cycle too.
 #[test]
 fn short_cycles_still_give_a_gate() {
     let mut module = clock(&[(RATE, 23.0), (RATIO2, 30.0), (WIDTH, 1.0)]);
     let settings = TransportSettings {
-        tempo: 300.0,
+        tempo: 299.0,
         ..running(TimeSignature::FOUR_FOUR)
     };
     let transport = TransportInfo::new(SAMPLE_RATE, settings, 0.0);
-    let [.., gate2, _, _] = call_all(module.as_mut(), transport, 5_000);
-    let high = highs(&gate2);
-    // One frame high in each cycle of 50 frames.
-    assert_eq!(high.len(), 100);
-    for (n, &frame) in high.iter().enumerate() {
-        assert!(frame.abs_diff(50 * n) <= 1, "{high:?}");
+    let frames = 5_000;
+    let [_, _, gate, gate2, _, _] = call_all(module.as_mut(), transport, frames);
+    let quarter = f64::from(SAMPLE_RATE) * 60.0 / 299.0;
+    let cycle2 = quarter / 192.0;
+    let cycle = quarter / 12.0;
+    let count = |length: f64| ((frames - 1) as f64 / length).floor() as usize + 1;
+    // One rise in each cycle, on the frame where it starts.
+    let rises2 = rises(&gate2);
+    assert_eq!(rises2.len(), count(cycle2), "{rises2:?}");
+    for (n, &frame) in rises2.iter().enumerate() {
+        assert_eq!(frame, (n as f64 * cycle2).ceil() as usize, "{rises2:?}");
         assert_eq!(gate2[frame + 1], 0.0);
     }
+    assert_eq!(highs(&gate2), rises2);
+    let rises1 = rises(&gate);
+    assert_eq!(rises1.len(), count(cycle), "{rises1:?}");
+    // Some wrap frames start past the width, and still raise the gate.
+    let beats = 1.0 / 192.0;
+    assert!(rises2.iter().any(|&f| transport.phase_at(f, beats) >= 0.01));
 }
 
 /// "3 times" and "1/3" meet the main cycle on bar 1 and every three cycles
@@ -415,22 +479,27 @@ fn ratios_meet_on_bar_one() {
             .all(|&f| f % (BEAT / 3) <= 1 || f % (BEAT / 3) >= BEAT / 3 - 1)
     );
     assert_eq!(rises(&gate3), [0, 3 * BEAT]);
-    // Stopped mid-cycle, then reset to bar 1 and started: every gate rises
-    // on the first frame.
+    // Every gate is high at position 3, a wrap of each. A stop is a
+    // note-off: every gate is low from the first stopped frame.
     let stopped = TransportSettings {
         running: false,
         ..settings
     };
-    call_all(module.as_mut(), TransportInfo::new(SAMPLE_RATE, stopped, 1.4), 64);
-    call_all(
+    let held = call_all(module.as_mut(), TransportInfo::new(SAMPLE_RATE, stopped, 1.4), 64);
+    for gate in &held[2..] {
+        assert!(highs(gate).is_empty());
+    }
+    let reset = call_all(
         module.as_mut(),
         TransportInfo::new(SAMPLE_RATE, stopped, 0.0).with_jump(true),
         64,
     );
-    let [_, trig, gate, gate2, gate3, _] =
+    // Started from bar 1: every gate rises on the first frame, from the low
+    // level the stop left.
+    let [_, trig, gate, gate2, gate3, gate4] =
         call_all(module.as_mut(), TransportInfo::new(SAMPLE_RATE, settings, 0.0), 64);
     assert_eq!(highs(&trig), [0]);
-    assert_eq!(rises(&gate), [0]);
-    assert_eq!(rises(&gate2), [0]);
-    assert_eq!(rises(&gate3), [0]);
+    for (n, gate) in [gate, gate2, gate3, gate4].iter().enumerate() {
+        assert_eq!(rises_after(gate, reset[n + 2][63]), [0], "gate {}", n + 1);
+    }
 }

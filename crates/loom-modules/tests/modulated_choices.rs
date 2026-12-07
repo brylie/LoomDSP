@@ -469,3 +469,32 @@ fn envelope_follows_a_modulated_loop() {
     let peaks = out.windows(2).filter(|w| w[0] < 1.0 && w[1] == 1.0).count();
     assert!(peaks >= 5, "{peaks} peaks");
 }
+
+/// Clock's `ratio2` from its base "Same", index 15 of the range 0 to 30,
+/// moved by an assignment of depth 2/30 from a source of 1: 15 + 2 = 17,
+/// "3 times". So Gate 2 rises three times in each quarter note, 8000 frames
+/// apart at the default 120 BPM and 48 kHz, on the grid that
+/// `ratios_meet_on_bar_one` checks with the knob.
+#[test]
+fn clock_follows_a_modulated_ratio2() {
+    let mut parts = engine();
+    let amount = source(&mut parts.controller, 1.0);
+    let clock = parts.controller.add_module("loom.clock.clock").unwrap();
+    parts
+        .controller
+        .add_assignment_named(amount, "out", clock, "ratio2", 2.0 / 30.0)
+        .unwrap();
+    listen(&mut parts.controller, clock, "gate2");
+    parts.controller.commit().unwrap();
+    let gate2 = render(&mut parts, 3 * 24_000);
+    let rises: Vec<usize> = (1..gate2.len())
+        .filter(|&i| gate2[i] > 0.5 && gate2[i - 1] <= 0.5)
+        .collect();
+    assert!(rises.len() >= 8, "{rises:?}");
+    for pair in rises.windows(2) {
+        assert!(
+            pair[1] - pair[0] == 8_000 || pair[1] - pair[0] == 7_999 || pair[1] - pair[0] == 8_001,
+            "{rises:?}"
+        );
+    }
+}

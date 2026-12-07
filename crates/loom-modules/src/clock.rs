@@ -95,12 +95,12 @@ const fn ratio_param(name: &'static str, label: &'static str, description: &'sta
 }
 
 /// One of gates 2 to 4.
-const fn gate_port(name: &'static str, label: &'static str) -> PortSpec {
+const fn gate_port(name: &'static str, label: &'static str, description: &'static str) -> PortSpec {
     PortSpec {
         name,
         label,
         signal: SignalType::Gate,
-        description: "A gate at this output's ratio and swing; it rises only at the start of a cycle.",
+        description,
         default: PortDefault::Value(0.0),
         range: loom_core::PortRange::Signal,
         channels: Channels::PerChannel,
@@ -168,9 +168,21 @@ pub static CLOCK: ModuleDescriptor = ModuleDescriptor {
             range: loom_core::PortRange::Signal,
             channels: Channels::PerChannel,
         },
-        gate_port("gate2", "Gate 2"),
-        gate_port("gate3", "Gate 3"),
-        gate_port("gate4", "Gate 4"),
+        gate_port(
+            "gate2",
+            "Gate 2",
+            "A gate at Gate 2 ratio and Gate 2 swing. It rises at the start of each cycle.",
+        ),
+        gate_port(
+            "gate3",
+            "Gate 3",
+            "A gate at Gate 3 ratio and Gate 3 swing. It rises at the start of each cycle.",
+        ),
+        gate_port(
+            "gate4",
+            "Gate 4",
+            "A gate at Gate 4 ratio and Gate 4 swing. It rises at the start of each cycle.",
+        ),
     ],
     params: &[
         ParamSpec {
@@ -198,25 +210,37 @@ pub static CLOCK: ModuleDescriptor = ModuleDescriptor {
         swing_param(
             "swing",
             "Swing",
-            "How late the second beat of each pair comes: 50% is even, and about 67% is a triplet feel.",
+            "How late the second cycle of each pair starts: 50% is even, about 67% gives a triplet feel. Cycles of a bar or longer are not swung.",
         ),
-        ratio_param("ratio2", "Ratio 2", "How fast Gate 2 runs compared with Rate."),
+        ratio_param(
+            "ratio2",
+            "Gate 2 ratio",
+            "How fast Gate 2 runs compared with Rate. From 1/16 (slower) to 16 times (faster). Same follows Rate.",
+        ),
         swing_param(
             "swing2",
-            "Swing 2",
-            "How late the second beat of each pair comes on Gate 2: 50% is even.",
+            "Gate 2 swing",
+            "How late the second cycle of each pair starts on Gate 2: 50% is even, about 67% gives a triplet feel. Cycles of a bar or longer are not swung.",
         ),
-        ratio_param("ratio3", "Ratio 3", "How fast Gate 3 runs compared with Rate."),
+        ratio_param(
+            "ratio3",
+            "Gate 3 ratio",
+            "How fast Gate 3 runs compared with Rate. From 1/16 (slower) to 16 times (faster). Same follows Rate.",
+        ),
         swing_param(
             "swing3",
-            "Swing 3",
-            "How late the second beat of each pair comes on Gate 3: 50% is even.",
+            "Gate 3 swing",
+            "How late the second cycle of each pair starts on Gate 3: 50% is even, about 67% gives a triplet feel. Cycles of a bar or longer are not swung.",
         ),
-        ratio_param("ratio4", "Ratio 4", "How fast Gate 4 runs compared with Rate."),
+        ratio_param(
+            "ratio4",
+            "Gate 4 ratio",
+            "How fast Gate 4 runs compared with Rate. From 1/16 (slower) to 16 times (faster). Same follows Rate.",
+        ),
         swing_param(
             "swing4",
-            "Swing 4",
-            "How late the second beat of each pair comes on Gate 4: 50% is even.",
+            "Gate 4 swing",
+            "How late the second cycle of each pair starts on Gate 4: 50% is even, about 67% gives a triplet feel. Cycles of a bar or longer are not swung.",
         ),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Clock::new())),
@@ -477,8 +501,9 @@ impl Module for Clock {
                 };
                 let fired = playing && output.wrap.wrapped(phase);
                 // Rises only on a wrap; falls once the phase reaches the
-                // width, at any time.
-                let gate = fired || (output.gate && phase < width);
+                // width, at any time, and on every stopped frame: a stop is
+                // a note-off, so the next start rises again.
+                let gate = playing && (fired || (output.gate && phase < width));
                 if n == 0 {
                     output.fired.record(fired);
                     phase_out[i] = phase;

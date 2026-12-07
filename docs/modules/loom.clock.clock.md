@@ -71,7 +71,13 @@ Use Clock when something should happen at a musical rate: a beat for an envelope
 
 Bar rates follow the time signature: in 7/8, 1 bar is 3.5 beats. Note rates do not: 1/4 is always one quarter note. Dotted is one and a half times as long, triplet two thirds as long.
 
-While the transport is stopped, the phase and the gate hold, and the trigger does not fire. A reset to bar 1 fires once. Turning the rate moves the phase at once, but never fires a trigger by itself.
+Stop works as a note-off: every gate goes low, the phase holds where it stopped, and the trigger does not fire. Start from bar 1 and every gate rises on the first frame, so an envelope plays a new note. A reset to bar 1 fires once. Turning the rate moves the phase at once, but never fires a trigger or raises a gate by itself.
+
+## Swing and more gates
+
+Swing makes the second cycle of each pair start late. At 50 % the cycles are even; at about 67 % the second one starts two thirds of the way through the pair, a triplet feel; 80 % is the most. Pairs start again at each bar line, so bar 1 stays on the grid. Cycles of a bar or longer are not swung, so at a rate of 1 bar the Swing knob does nothing.
+
+Gates 2 to 4 each run at their own speed and swing. The controls in one row of the tile go together: **Gate 2 ratio**, **Gate 2 swing**, and **Fired 2** set and show the output **Gate 2**, and the same for 3 and 4. A ratio of "3 times" plays three cycles for each cycle of Rate, "1/3" one cycle for every three, and "Same" follows Rate. Every gate meets the main cycle on bar 1. All four gates share the Width knob.
 
 ## Example patch
 
