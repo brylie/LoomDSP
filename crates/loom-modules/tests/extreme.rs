@@ -35,6 +35,7 @@ const EXCEPTIONS: &[(&str, &str, &str)] = &[
         "A huge gate is a real rising edge, so the envelope really plays.",
     ),
     ("loom.fx.delay", "in", DELAY_HOLDS),
+    ("loom.distort.drive", "in", DRIVE_LOW_CUT),
     ("loom.fx.reverb", "in", REVERB_HOLDS),
     (
         "loom.voice.assign",
@@ -197,6 +198,10 @@ impl AllInputException {
     }
 }
 
+/// Why Drive still differs after a huge peak: its Low cut rings the peak down,
+/// and the drive gain lifts the tail into the curve.
+const DRIVE_LOW_CUT: &str = "A 300 dB peak rings down through Low cut, a 12 dB/octave high-pass at the 30 Hz default, which falls about 133 per second: about 0.06 is left 0.28 s later, and the drive gain lifts that tail into the curve, too slow for the settling time. A linear filter's tail of that size passes; a curve after it makes the tail audible.";
+
 /// Why Dynamics still turns down after a huge peak, in its modes that do so.
 const DYNAMICS_RELEASE: &str = "A huge input is a real 300 dB peak. Its release takes longer than the settling time.";
 
@@ -260,6 +265,12 @@ const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         inputs: Inputs::Default,
         setting: Some(("mode", 2.0)),
         reason: "In AR mode, as in ADSR, a huge gate is a real rising edge, so the envelope really plays; a busy gate releases it again.",
+    },
+    AllInputException {
+        module: "loom.distort.drive",
+        inputs: Inputs::Any,
+        setting: None,
+        reason: DRIVE_LOW_CUT,
     },
     AllInputException {
         module: "loom.eq.eq",
@@ -685,5 +696,27 @@ fn spring_recovers_at_its_shortest_decay() {
             .param("mode", 4.0)
             .param("decay", decay)
             .check_extreme_recovery_all();
+    }
+}
+
+/// With Low cut at its top, 1 kHz, its tail dies within the check, so a
+/// huge value on Drive's input leaves it as a clean render does, in every
+/// mode, on busy and default inputs. This backs the Low cut reason of its
+/// exception: if Drive held a value for good, this fails.
+#[test]
+fn drive_recovers_with_low_cut_at_its_top() {
+    let drive = ALL
+        .iter()
+        .find(|descriptor| descriptor.id == "loom.distort.drive")
+        .expect("Drive is registered");
+    let lowcut = drive.params[drive.param_index("lowcut").expect("a low cut")].max;
+    assert_eq!(lowcut, 1_000.0);
+    for mode in 0..6 {
+        for busy in [false, true] {
+            harness(drive, true, busy)
+                .param("mode", mode as f32)
+                .param("lowcut", lowcut)
+                .check_extreme_recovery_all();
+        }
     }
 }

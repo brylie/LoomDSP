@@ -462,6 +462,55 @@ fn the_shaper_s_drive_reads_in_db_everywhere() {
     assert_eq!(drive.numeric_value(), Some(0.25));
 }
 
+/// Drive's drive reads in dB with the span of the mode it holds,
+/// everywhere the app shows it: in Fuzz, +48 dB at 1, 0.4 reads "+19 dB" on
+/// the knob and "+19.2 dB" in the inspector's exact field, and typed
+/// "+24 dB" sets 0.5, which a screen reader hears (shapers.md, Drive). Every path here formats the value from the
+/// module's values: one that did not would stop this debug build.
+#[test]
+fn drive_s_drive_reads_in_its_mode_s_span_everywhere() {
+    let mut app = crate::tests::app();
+    let drive = app.session.controller.add_module("loom.distort.drive").unwrap();
+    app.commit();
+    let descriptor = app.session.controller.graph().node(drive).unwrap().descriptor;
+    let (mode, index) = (
+        descriptor.param_index("mode").unwrap(),
+        descriptor.param_index("drive").unwrap(),
+    );
+    app.set_param(drive.0, mode, 5.0);
+    let _ = app.send(Message::Inspector(crate::inspector::Message::SelectModule(drive.0)));
+    let value = |app: &App| {
+        let crate::inspector::Inspector::Module(rows) = app.inspector_model() else {
+            panic!("Drive's rows");
+        };
+        rows.params.iter().find(|p| p.label == "Drive").unwrap().value.clone()
+    };
+    assert_eq!(value(&app), "+19.2 dB");
+    let snapshot = app.ui_snapshot();
+    let tile = snapshot.tiles.iter().find(|t| t.id == drive.0).unwrap();
+    let knob = tile.widgets.iter().position(|w| w.label == "Drive").unwrap();
+    assert_eq!(tile.widgets[knob].text, "+19 dB");
+
+    let _ = app.send(Message::Inspector(crate::inspector::Message::ValueText {
+        module: drive.0,
+        index,
+        text: "+24 dB".to_string(),
+    }));
+    let _ = app.send(Message::Inspector(crate::inspector::Message::ValueSubmit {
+        module: drive.0,
+        index,
+    }));
+    let set = app.session.controller.graph().node(drive).unwrap().params[index];
+    assert!((set - 0.5).abs() < 1e-6, "{set}");
+    assert_eq!(value(&app), "+24 dB");
+
+    let mut ui = crate::ui_test::Ui::with_app(app);
+    let update = tree(&mut ui);
+    let node = node(&update, widget_node(&mut ui, drive.0, knob));
+    assert_eq!(node.description(), Some("+24 dB"));
+    assert_eq!(node.numeric_value(), Some(0.5));
+}
+
 /// Every node in the tree has a different node ID, and every child a node
 /// names is in the tree.
 #[test]

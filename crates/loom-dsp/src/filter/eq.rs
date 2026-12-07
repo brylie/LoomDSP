@@ -107,6 +107,34 @@ impl Shape {
         }
     }
 
+    /// The same shape with its frequency held at `limit` or below, as a
+    /// module holds a fixed voicing below half the sample rate. Every gain
+    /// and `q` stays, so two shelves held at one limit stay each other's
+    /// exact inverse.
+    #[inline]
+    #[must_use]
+    pub fn at_most(self, limit: f32) -> Self {
+        match self {
+            Self::LowCut { hz, q } => Self::LowCut { hz: hz.min(limit), q },
+            Self::HighCut { hz, q } => Self::HighCut { hz: hz.min(limit), q },
+            Self::LowShelf { hz, gain_db, q } => Self::LowShelf {
+                hz: hz.min(limit),
+                gain_db,
+                q,
+            },
+            Self::HighShelf { hz, gain_db, q } => Self::HighShelf {
+                hz: hz.min(limit),
+                gain_db,
+                q,
+            },
+            Self::Bell { hz, gain_db, q } => Self::Bell {
+                hz: hz.min(limit),
+                gain_db,
+                q,
+            },
+        }
+    }
+
     /// Works out the mix.
     #[inline]
     fn mix(self) -> Mix {

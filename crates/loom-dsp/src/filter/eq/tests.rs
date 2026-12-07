@@ -285,3 +285,21 @@ fn reset_clears_the_state() {
     cut.reset();
     assert_eq!(cut, Cut::new());
 }
+
+/// `at_most` lowers only a frequency above the limit, and keeps each gain
+/// and `q`, for every shape.
+#[test]
+fn at_most_holds_only_the_frequency() {
+    for shape in shapes() {
+        assert_eq!(shape.at_most(f32::INFINITY), shape);
+        let held = shape.at_most(10.0);
+        assert_eq!(held.hz(), 10.0_f32.min(shape.hz()));
+        let back = |s: Shape| match s {
+            Shape::LowCut { q, .. } | Shape::HighCut { q, .. } => (0.0, q),
+            Shape::LowShelf { gain_db, q, .. }
+            | Shape::HighShelf { gain_db, q, .. }
+            | Shape::Bell { gain_db, q, .. } => (gain_db, q),
+        };
+        assert_eq!(back(held), back(shape));
+    }
+}

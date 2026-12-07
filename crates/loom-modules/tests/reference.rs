@@ -1081,6 +1081,7 @@ fn every_dsp_module_has_a_reference_test() {
         &dynamics::DYNAMICS,
         &distort::shaper::SHAPER,
         &distort::reducer::REDUCER,
+        &distort::drive::DRIVE,
         &fx::delay::DELAY,
         &fx::reverb::REVERB,
         &eq::EQ,
@@ -1518,6 +1519,27 @@ fn shaper() {
             .param("curve", curve)
             .param("drive", 0.5)
             .param("bias", 0.1)
+            .check(path);
+    }
+}
+
+/// Every mode of Drive, on a falling tone at the default drive, with Low
+/// cut raised so it plays too (shapers.md, Modes).
+#[test]
+fn drive() {
+    for (mode, path) in [
+        (0.0, reference!("drive_warm")),
+        (1.0, reference!("drive_tape")),
+        (2.0, reference!("drive_tube")),
+        (3.0, reference!("drive_overdrive")),
+        (4.0, reference!("drive_distortion")),
+        (5.0, reference!("drive_fuzz")),
+    ] {
+        Harness::new(&distort::drive::DRIVE)
+            .seconds(0.1)
+            .input("in", Signal::from_fn(falling_tone))
+            .param("mode", mode)
+            .param("lowcut", 120.0)
             .check(path);
     }
 }
