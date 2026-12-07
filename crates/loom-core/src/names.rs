@@ -106,6 +106,25 @@ pub trait ModuleNames {
         Ok(())
     }
 
+    /// Checks a parameter that a modulation assignment will drive: as
+    /// [`check_target`](Self::check_target), and it must not be an
+    /// unmodulated choice ([`ParamSpec::unmodulated`]).
+    ///
+    /// [`ParamSpec::unmodulated`]: crate::ParamSpec::unmodulated
+    fn check_modulation_target(&self, module: ModuleId, index: usize) -> Result<(), LoomError> {
+        self.check_target(module, index)?;
+        if self.unknown().is_none() {
+            let spec = &self.descriptor().params[index];
+            if spec.options.unmodulated {
+                return Err(LoomError::UnmodulatedParam {
+                    module,
+                    param: spec.name.to_string(),
+                });
+            }
+        }
+        Ok(())
+    }
+
     /// The index of the input with this saved name.
     fn input_index(&self, name: &str) -> Option<usize> {
         match self.unknown() {

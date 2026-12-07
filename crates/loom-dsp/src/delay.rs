@@ -17,22 +17,26 @@
 //! assert_eq!(line.tick(0.0, 2.0), 1.0);
 //! ```
 
-/// How a delay reads between samples, from cheapest to cleanest. See
+/// How a delay reads between samples, the cheaper first. See
 /// [`crate::interpolate`] for each reader and its theory.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Interpolation {
-    /// The straight line between the two nearest samples.
-    Linear,
     /// The 4-point Catmull-Rom cubic: what [`DelayLine::tick`],
     /// [`DelayLine::read`], and [`Allpass::tick`] use.
     #[default]
     CatmullRom,
-    /// The 6-point, 5th-order Lagrange polynomial. It needs two newer
-    /// samples than the read position, so a delay within two samples of the
-    /// newest one it may read falls back to Catmull-Rom, with a blend over
-    /// the next sample so a sweep crosses smoothly.
+    /// The 6-point, 5th-order Lagrange polynomial. It needs two samples
+    /// newer than the read position, so below [`LAGRANGE6_LOWEST`] samples
+    /// it reads Catmull-Rom, and over the next sample it blends from one to
+    /// the other, so a sweep crosses smoothly.
     Lagrange6,
 }
+
+/// The shortest delay, in samples, that [`Interpolation::Lagrange6`] reads
+/// with the Lagrange polynomial: the all-pass's, which reads before it
+/// writes. The delay line uses the same, though it could read one sample
+/// shorter, so the two lines read alike at every delay (delay.md, rule 9).
+pub const LAGRANGE6_LOWEST: f64 = 3.0;
 
 /// A circular buffer. Memory is allocated only in [`DelayLine::new`]. To take
 /// another line's state on the audio thread, use [`DelayLine::copy_from`]:
@@ -132,22 +136,16 @@ impl DelayLine {
         crate::interpolate::catmull_rom(self.at(k - 1), self.at(k), self.at(k + 1), self.at(k + 2), t)
     }
 
-    /// Reads at `delay_samples` behind `self.write` with `how`. `newest` is
-    /// the age of the newest sample the read may use: 0 after this frame's
-    /// write, 1 before it. Caller guarantees
-    /// `newest + 1 <= delay_samples <= max_samples`.
+    /// Reads at `delay_samples` behind `self.write` with `how`. Caller
+    /// guarantees `1.0 <= delay_samples <= max_samples`, and 2.0 for a read
+    /// before this frame's write.
     #[inline]
-    fn read_with_at(&self, delay_samples: f64, how: Interpolation, newest: usize) -> f32 {
+    fn read_with_at(&self, delay_samples: f64, how: Interpolation) -> f32 {
         match how {
             Interpolation::CatmullRom => self.read_catmull_rom(delay_samples),
-            Interpolation::Linear => {
-                let k = delay_samples.floor() as usize;
-                let t = (delay_samples - k as f64) as f32;
-                crate::interpolate::linear(self.at(k), self.at(k + 1), t)
-            }
             Interpolation::Lagrange6 => {
                 // The 6-point stencil reaches two samples newer than `k`.
-                let lowest = (newest + 2) as f64;
+                let lowest = LAGRANGE6_LOWEST;
                 if delay_samples < lowest {
                     return self.read_catmull_rom(delay_samples);
                 }
@@ -175,6 +173,24 @@ impl DelayLine {
                 }
             }
         }
+    }
+
+    /// The read with `from` blended toward the read with `to` by `mix` (0
+    /// is all `from`, 1 all `to`), with linear gains: the two reads are of
+    /// the same samples, so they are correlated, and linear gains keep the
+    /// level. With the same interpolation twice, or `mix` at an end, only
+    /// one read runs.
+    #[inline]
+    fn read_between_at(&self, delay_samples: f64, from: Interpolation, to: Interpolation, mix: f32) -> f32 {
+        if from == to || mix >= 1.0 {
+            return self.read_with_at(delay_samples, to);
+        }
+        let old = self.read_with_at(delay_samples, from);
+        if mix <= 0.0 {
+            return old;
+        }
+        let new = self.read_with_at(delay_samples, to);
+        old + mix * (new - old)
     }
 
     /// Steps the write index forward by one sample, wrapping at the end of the
@@ -227,7 +243,7 @@ impl DelayLine {
     /// As [`read`](Self::read), reading with `how`.
     #[inline]
     pub fn read_with(&self, raw_samples: f64, how: Interpolation) -> f32 {
-        self.read_with_at(self.clamp_delay(raw_samples, 2.0), how, 1)
+        self.read_with_at(self.clamp_delay(raw_samples, 2.0), how)
     }
 
     /// Writes `input` as the newest sample and advances. `input` must be
@@ -268,10 +284,25 @@ impl DelayLine {
     /// As [`tick`](Self::tick), reading with `how`.
     #[inline]
     pub fn tick_with(&mut self, input: f32, raw_samples: f64, how: Interpolation) -> f32 {
+        self.tick_between(input, raw_samples, how, how, 1.0)
+    }
+
+    /// As [`tick`](Self::tick), with the read of `from` blended toward the
+    /// read of `to` by `mix`, 0 to 1: a crossfade from one interpolation to
+    /// another, with linear gains, as the two reads are correlated.
+    #[inline]
+    pub fn tick_between(
+        &mut self,
+        input: f32,
+        raw_samples: f64,
+        from: Interpolation,
+        to: Interpolation,
+        mix: f32,
+    ) -> f32 {
         debug_assert!(input.is_finite(), "input {input}");
         let delay_samples = self.tick_samples(raw_samples);
         self.samples[self.write] = input;
-        let out = self.read_with_at(delay_samples, how, 0);
+        let out = self.read_between_at(delay_samples, from, to, mix);
         self.advance();
         out
     }
@@ -364,9 +395,26 @@ impl Allpass {
     /// As [`tick`](Self::tick), reading with `how`.
     #[inline]
     pub fn tick_with(&mut self, input: f32, raw_samples: f64, gain: f32, how: Interpolation) -> f32 {
+        self.tick_between(input, raw_samples, gain, how, how, 1.0)
+    }
+
+    /// As [`tick`](Self::tick), with the delayed read of `from` blended
+    /// toward the read of `to` by `mix`, 0 to 1, as
+    /// [`DelayLine::tick_between`] does. The blended read feeds the loop,
+    /// so the crossfade never makes the all-pass amplify.
+    #[inline]
+    pub fn tick_between(
+        &mut self,
+        input: f32,
+        raw_samples: f64,
+        gain: f32,
+        from: Interpolation,
+        to: Interpolation,
+        mix: f32,
+    ) -> f32 {
         let delay_samples = self.tick_samples(raw_samples);
         let line = &mut self.line;
-        let delayed = line.read_with_at(delay_samples, how, 1);
+        let delayed = line.read_between_at(delay_samples, from, to, mix);
         let mut feedback = gain * delayed;
         if feedback.abs() < 1e-20 {
             feedback = 0.0;

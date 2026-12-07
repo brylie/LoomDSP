@@ -1,10 +1,8 @@
 //! Reading between samples.
 //!
-//! Three readers, from cheapest to cleanest. Each passes through every
-//! sample, so a whole-number position reads that sample exactly.
+//! Two readers, the cheaper first. Each passes through every sample, so a
+//! whole-number position reads that sample exactly.
 //!
-//! - [`linear`]: the straight line between two samples. Exact for a
-//!   polynomial up to degree 1.
 //! - [`catmull_rom`]: the 4-point cubic that `DelayLine`, the wavetable
 //!   reader, and `SampleRead` share. Its slope at a sample is half the
 //!   difference of that sample's two neighbours. Exact up to degree 2.
@@ -37,14 +35,6 @@ pub fn catmull_rom(before: f32, y0: f32, y1: f32, after: f32, t: f32) -> f32 {
     let c2 = before - 2.5 * y0 + 2.0 * y1 - 0.5 * after;
     let c3 = 0.5 * (after - before) + 1.5 * (y0 - y1);
     ((c3 * t + c2) * t + c1) * t + c0
-}
-
-/// The value a fraction `t` (0 to 1) of the way from `y0` to `y1`, on the
-/// straight line between them.
-#[inline]
-#[must_use]
-pub fn linear(y0: f32, y1: f32, t: f32) -> f32 {
-    y0 + t * (y1 - y0)
 }
 
 /// The value a fraction `t` (0 to 1) of the way from `y[2]` to `y[3]`, on the

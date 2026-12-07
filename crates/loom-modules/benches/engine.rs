@@ -886,15 +886,14 @@ const QUALITY_DELAY: f64 = 480.0;
 
 /// Times the delay line's and the all-pass's reads at each [`Interpolation`],
 /// on seeded noise, with the delay sweeping 20% around [`QUALITY_DELAY`] so
-/// every read is fractional: `delay-line/quality/{fast,standard,high}` and
-/// `allpass/quality/...` (TR-06, D4c). Fast is the linear read, Standard
-/// Catmull-Rom, and High the 6-point Lagrange.
+/// every read is fractional: `delay-line/quality/{standard,high}` and
+/// `allpass/quality/...` (TR-06). Standard is Catmull-Rom, and High the
+/// 6-point Lagrange.
 ///
 /// [`Interpolation`]: loom_dsp::delay::Interpolation
 fn quality(c: &mut Criterion) {
     use loom_dsp::delay::{Allpass, DelayLine, Interpolation};
     let levels = [
-        ("fast", Interpolation::Linear),
         ("standard", Interpolation::CatmullRom),
         ("high", Interpolation::Lagrange6),
     ];
