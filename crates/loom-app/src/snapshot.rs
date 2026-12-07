@@ -354,6 +354,13 @@ pub struct Tile {
     /// (canvas-accessibility.md, rule 19). Left out for other tiles.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub spoken: Option<String>,
+    /// What a tile with nothing to show says it is: its module's
+    /// description, for a module with an empty panel, such as the 1-Sample
+    /// Delay. A screen reader hears it after the neighbours
+    /// (module-faces.md, A module with nothing to show). Left out for other
+    /// tiles.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub about: Option<String>,
     /// How many voices the module runs as, when more than one: its header
     /// shows POLY, and a screen reader hears "N voices" (visual-system.md,
     /// Module anatomy). Left out for one voice.
@@ -524,6 +531,12 @@ pub struct Widget {
     /// for a handle's axis is there. Empty for other widgets.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub handles: Vec<Rect>,
+    /// A face's readouts, each its label and its words, as the face shows
+    /// them: a handle's slider takes its description from the one with its
+    /// label, so a held time says where it is held. Empty for other
+    /// widgets (module-faces.md, The taps face, The handles).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub readouts: Vec<(String, String)>,
     /// For a control with nothing behind it, such as one bound to an empty
     /// slot, why it does nothing: `Filter has no part.`. Left out for every
     /// other widget (sub-patches.md, Empty slots).
@@ -847,6 +860,9 @@ impl App {
                 .slot(loom_core::ModuleId(m.id))
                 .map(|_| m.hover.description.clone()),
             spoken: self.spoken_line(loom_core::ModuleId(m.id)),
+            about: (m.panel.widgets.is_empty() && self.session.hierarchy.slot(loom_core::ModuleId(m.id)).is_none())
+                .then(|| m.hover.description.clone())
+                .filter(|about| !about.is_empty()),
             voices: m.is_poly().then_some(m.voices),
             bounds: m.bounds().into(),
             inputs: m
@@ -937,6 +953,11 @@ impl App {
                             }
                             _ => Vec::new(),
                         },
+                        readouts: value
+                            .face
+                            .as_ref()
+                            .map(|face| face.readouts.clone())
+                            .unwrap_or_default(),
                         inert: w.inert.then(|| w.hover.description.clone()),
                     }
                 })

@@ -736,16 +736,20 @@ impl<'a> CanvasModel<'a> {
                     self.newest
                         .and_then(|newest| newest.get(module.id, widget))
                         .map(crate::budget::Newest::Trace)
-                } else if value.is_some_and(|v| v.number_line.is_some()) {
-                    self.values
-                        .and_then(|v| v.line_live(module.id, widget))
-                        .map(crate::budget::Newest::Line)
-                } else if value.is_some_and(|v| v.phase_ring.is_some()) {
-                    self.values
-                        .and_then(|v| v.ring_live(module.id, widget))
-                        .map(crate::budget::Newest::Ring)
                 } else {
-                    continue;
+                    match value.map(|v| &v.picture) {
+                        Some(crate::face::FacePicture::NumberLine(_)) => self
+                            .values
+                            .and_then(|v| v.line_live(module.id, widget))
+                            .map(crate::budget::Newest::Line),
+                        Some(crate::face::FacePicture::PhaseRing(_)) => self
+                            .values
+                            .and_then(|v| v.ring_live(module.id, widget))
+                            .map(crate::budget::Newest::Ring),
+                        Some(crate::face::FacePicture::Response | crate::face::FacePicture::Taps(_)) | None => {
+                            continue;
+                        }
+                    }
                 };
                 faces.push(crate::budget::MovingFace {
                     face: (module.id, widget),
@@ -1371,6 +1375,10 @@ pub(crate) struct LinesKey {
     style: u64,
 }
 
+/// A face handle's axes in a drag: each axis's twin, the piece of it the
+/// axis moves, and its position now; along first, then across.
+type HandleAxes = [Option<(usize, ControlPart, f32)>; 2];
+
 #[derive(Debug, Clone, Default)]
 enum Interaction {
     #[default]
@@ -1437,7 +1445,11 @@ enum Interaction {
         last: Point,
         /// Each axis's twin, the piece of it the axis moves, and its
         /// position now.
-        axes: [Option<(usize, ControlPart, f32)>; 2],
+        axes: HandleAxes,
+        /// For a handle on a choice: where the pointer is along the axis,
+        /// and the choices' places (module-faces.md, A choice as a
+        /// handle's twin).
+        choice: Option<face_input::ChoiceDrag>,
     },
     Turning {
         module: u32,

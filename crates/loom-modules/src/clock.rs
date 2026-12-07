@@ -115,6 +115,7 @@ const fn gate_light(name: &'static str, label: &'static str, description: &'stat
         description,
         kind: DisplayKind::Trigger,
         range: DisplayRange::UNIT,
+        text: None,
     }
 }
 
@@ -274,6 +275,7 @@ pub static CLOCK: ModuleDescriptor = ModuleDescriptor {
             description: "Flashes on each trigger.",
             kind: DisplayKind::Trigger,
             range: DisplayRange::UNIT,
+            text: None,
         },
         gate_light("fired2", "Fired 2", "Flashes when Gate 2 rises."),
         gate_light("fired3", "Fired 3", "Flashes when Gate 3 rises."),

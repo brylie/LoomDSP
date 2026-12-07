@@ -138,6 +138,7 @@ pub static READER: ModuleDescriptor = ModuleDescriptor {
             max: 1.0,
             unit: "",
         },
+        text: None,
     }],
     data: &[DataSlotSpec {
         name: "audio",

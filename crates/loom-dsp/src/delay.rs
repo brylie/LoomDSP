@@ -31,7 +31,7 @@ impl DelayLine {
     /// guard samples for the 4-point cubic stencil.
     #[inline]
     pub fn new(max_seconds: f32, sample_rate: f32) -> Self {
-        let max_samples = (f64::from(max_seconds) * f64::from(sample_rate)).ceil().max(2.0) as usize;
+        let max_samples = Self::samples_for(max_seconds, sample_rate);
         // Four extra frames so `k + 2` at `k == max_samples` stays in bounds
         // without overlapping the current write slot.
         Self {
@@ -79,10 +79,17 @@ impl DelayLine {
     /// out of range would read outside the buffer.
     #[inline]
     fn clamp_delay(&self, raw_samples: f64, min_samples: f64) -> f64 {
+        Self::clamp_to(raw_samples, min_samples, self.max_samples)
+    }
+
+    /// Clamps `raw_samples` to `[min_samples, max_samples]`, mapping `NaN`
+    /// to `min_samples`, with no buffer.
+    #[inline]
+    fn clamp_to(raw_samples: f64, min_samples: f64, max_samples: usize) -> f64 {
         if raw_samples.is_nan() {
             min_samples
         } else {
-            raw_samples.clamp(min_samples, self.max_samples as f64)
+            raw_samples.clamp(min_samples, max_samples as f64)
         }
     }
 
@@ -123,6 +130,14 @@ impl DelayLine {
         self.max_samples
     }
 
+    /// The longest delay, in samples, that [`new`](Self::new) gives for
+    /// `max_seconds` at `sample_rate`, worked out with no buffer: a caller
+    /// that needs a line's size before it has one asks this.
+    #[inline]
+    pub fn samples_for(max_seconds: f32, sample_rate: f32) -> usize {
+        (f64::from(max_seconds) * f64::from(sample_rate)).ceil().max(2.0) as usize
+    }
+
     /// The sample written last, exactly. A test reads a line's peaks with it,
     /// with nothing added to the write.
     #[inline]
@@ -155,13 +170,31 @@ impl DelayLine {
         self.advance();
     }
 
+    /// The delay [`tick`](Self::tick) reads at for `raw_samples`, in
+    /// samples: clamped to `[1.0, max_samples]`, and 1 for NaN. A module
+    /// that shows the time it plays asks this.
+    #[inline]
+    pub fn tick_samples(&self, raw_samples: f64) -> f64 {
+        Self::tick_samples_for(raw_samples, self.max_samples)
+    }
+
+    /// The delay [`tick`](Self::tick) reads at for `raw_samples` on a line
+    /// of `max_samples`, worked out with no buffer, so a module's face takes
+    /// its time from the same code its `process` runs. `max_samples` is
+    /// raised to 2, as [`with_samples`](Self::with_samples) raises it, since
+    /// no line is shorter.
+    #[inline]
+    pub fn tick_samples_for(raw_samples: f64, max_samples: usize) -> f64 {
+        Self::clamp_to(raw_samples, 1.0, max_samples.max(2))
+    }
+
     /// One sample: writes `input` at age 0, reads at `raw_samples` clamped to
     /// `[1.0, max_samples]`, and advances. `input` must be finite, or a bad
     /// sample comes out again one delay time later.
     #[inline]
     pub fn tick(&mut self, input: f32, raw_samples: f64) -> f32 {
         debug_assert!(input.is_finite(), "input {input}");
-        let delay_samples = self.clamp_delay(raw_samples, 1.0);
+        let delay_samples = self.tick_samples(raw_samples);
         self.samples[self.write] = input;
         let out = self.read_catmull_rom(delay_samples);
         self.advance();
@@ -223,6 +256,24 @@ impl Allpass {
         self.line.reset();
     }
 
+    /// The delay [`tick`](Self::tick) reads at for `raw_samples`, in
+    /// samples: clamped to `[2.0, max_samples]`, and 2 for NaN. A module
+    /// that shows the time it plays asks this.
+    #[inline]
+    pub fn tick_samples(&self, raw_samples: f64) -> f64 {
+        Self::tick_samples_for(raw_samples, self.line.max_samples)
+    }
+
+    /// The delay [`tick`](Self::tick) reads at for `raw_samples` on an
+    /// all-pass of `max_samples`, worked out with no buffer, so a module's
+    /// face takes its time from the same code its `process` runs.
+    /// `max_samples` is raised to 2, as no line is shorter, so the bounds
+    /// never cross.
+    #[inline]
+    pub fn tick_samples_for(raw_samples: f64, max_samples: usize) -> f64 {
+        DelayLine::clamp_to(raw_samples, 2.0, max_samples.max(2))
+    }
+
     /// One sample: reads at `raw_samples` clamped to `[2.0, max_samples]` (so
     /// `k - 1 >= 1` only reads past `w` values), flushes denormals on the
     /// feedback product, sanitizes non-finite state so a bad sample cannot
@@ -232,8 +283,8 @@ impl Allpass {
     /// where a caller cannot reach it.
     #[inline]
     pub fn tick(&mut self, input: f32, raw_samples: f64, gain: f32) -> f32 {
+        let delay_samples = self.tick_samples(raw_samples);
         let line = &mut self.line;
-        let delay_samples = line.clamp_delay(raw_samples, 2.0);
         let delayed = line.read_catmull_rom(delay_samples);
         let mut feedback = gain * delayed;
         if feedback.abs() < 1e-20 {

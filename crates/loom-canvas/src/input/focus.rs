@@ -353,6 +353,21 @@ impl CanvasModel<'_> {
             .and_then(|module| module.panel.widgets.get(focused.widget))
             .filter(|widget| !widget.hidden);
         let selected = self.selection.len() == 1 && self.selection.contains(&focused.module);
+        // A handle a mode hides hands its focus, and its grab, to the
+        // handle that takes its place, where it has one (module-faces.md,
+        // The taps face, The handles).
+        if let FocusMode::Face(face) = &mut focused.mode
+            && selected
+            && !self.handle_shown(focused.module, focused.widget, face.handle)
+            && let Some(alternate) = self
+                .scene
+                .module(focused.module)
+                .and_then(|module| module.panel.widgets.get(focused.widget)?.face())
+                .and_then(|view| view.handles.get(face.handle)?.alternate)
+                .filter(|&alternate| self.handle_shown(focused.module, focused.widget, alternate))
+        {
+            face.handle = alternate;
+        }
         let fits = match &focused.mode {
             FocusMode::Browse => true,
             FocusMode::RangePart(_) => {

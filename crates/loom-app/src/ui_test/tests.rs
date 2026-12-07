@@ -2364,6 +2364,24 @@ fn typed_text_commits_units_and_bad_text_is_corrected_in_place() {
     );
 }
 
+/// A time takes milliseconds, as its knob shows them: "400 ms" and
+/// "400ms" commit 0.4 s, and "0,5 ms" is 0.0005 s, clamped to the Delay's
+/// shortest time (panel-widgets.md, Typing a value; module-faces.md, The
+/// taps face).
+#[test]
+fn a_time_takes_typed_milliseconds() {
+    let none = Modifiers::NONE;
+    let mut ui = Ui::open("sine.ron");
+    let id = select_new(&mut ui, "loom.fx.delay");
+    for (text, value) in [("400 ms", 0.4), ("400ms", 0.4), ("0,5 ms", 0.001)] {
+        focus_control(&mut ui, id, "time");
+        ui.typewrite(text);
+        ui.tap(Key::Enter, none);
+        let time = param_value(&ui, id, "time");
+        assert!((time - value).abs() < 1e-6, "{text} gave {time}");
+    }
+}
+
 /// Enter then Enter on a value the text rounds keeps the exact value, with
 /// no undo step (panel-widgets.md, Typing a value, Unchanged text).
 #[test]

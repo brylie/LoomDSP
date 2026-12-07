@@ -315,6 +315,7 @@ static LIT: crate::ModuleDescriptor = crate::ModuleDescriptor {
         description: "A test light.",
         kind: crate::DisplayKind::Level,
         range: crate::descriptor::DisplayRange::UNIT,
+        text: None,
     }],
     data: &[],
     roles: &[],

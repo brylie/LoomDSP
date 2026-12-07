@@ -35,6 +35,7 @@ const fn display(name: &'static str) -> crate::DisplaySpec {
         description: "A test display value.",
         kind: crate::DisplayKind::Level,
         range: crate::descriptor::DisplayRange::UNIT,
+        text: None,
     }
 }
 
@@ -438,6 +439,7 @@ fn notes_undocumented_display_values() {
             description: "",
             kind: crate::DisplayKind::Trigger,
             range: crate::descriptor::DisplayRange::UNIT,
+            text: None,
         }],
         data: &[],
         roles: &[],
