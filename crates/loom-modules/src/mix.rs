@@ -126,8 +126,11 @@ pub static MIXER: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
+/// The level and mute of each input strip of a mixer, shared by Mixer and
+/// Stereo Mixer: a smoothed level, and an open state (1 open, 0 muted) that
+/// a mute fades. Each module names where its two runs of parameters start.
 #[derive(Clone)]
-struct Mixer {
+struct Strips {
     levels: [Smoothed; MIXER_INPUTS],
     /// 1 while the input is open and 0 while it is muted, so a mute fades.
     open: [Smoothed; MIXER_INPUTS],
@@ -135,108 +138,44 @@ struct Mixer {
     /// replaces it for as long as the assignment is there, and removing the
     /// assignment returns to it.
     open_base: [f32; MIXER_INPUTS],
+    /// The index of the first level parameter; the others follow it.
+    level1: usize,
+    /// The index of the first mute parameter; the others follow it.
+    mute1: usize,
 }
 
-impl Mixer {
-    /// Index of `level1`. `level2` to `level4` follow it (checked below).
-    const LEVEL1: usize = MIXER.param_index("level1").unwrap();
-    /// Index of `mute1`. `mute2` to `mute4` follow it (checked below).
-    const MUTE1: usize = MIXER.param_index("mute1").unwrap();
+impl Strips {
+    /// Strips for `descriptor`, whose levels start at `level1` and whose
+    /// mutes start at `mute1`, each run `MIXER_INPUTS` long.
+    fn new(descriptor: &ModuleDescriptor, level1: usize, mute1: usize, config: &ModuleConfig) -> Self {
+        let smoothed =
+            |index: usize| Smoothed::new(1.0, config.sample_rate, descriptor.params[index].options.smooth_seconds);
+        Self {
+            levels: std::array::from_fn(|n| smoothed(level1 + n)),
+            open: std::array::from_fn(|n| smoothed(mute1 + n)),
+            open_base: [1.0; MIXER_INPUTS],
+            level1,
+            mute1,
+        }
+    }
 
-    /// Which input a parameter index belongs to, in the run of
+    /// Which strip a parameter index belongs to, in the run of
     /// `MIXER_INPUTS` parameters that starts at `first`.
-    fn input_of(first: usize, index: usize) -> Option<usize> {
+    fn strip_of(first: usize, index: usize) -> Option<usize> {
         index.checked_sub(first).filter(|&n| n < MIXER_INPUTS)
     }
 
-    fn new(config: &ModuleConfig) -> Self {
-        let level = |i: usize| {
-            Smoothed::new(
-                1.0,
-                config.sample_rate,
-                MIXER.params[Self::LEVEL1 + i].options.smooth_seconds,
-            )
-        };
-        let open = |i: usize| {
-            Smoothed::new(
-                1.0,
-                config.sample_rate,
-                MIXER.params[Self::MUTE1 + i].options.smooth_seconds,
-            )
-        };
-        Self {
-            levels: std::array::from_fn(level),
-            open: std::array::from_fn(open),
-            open_base: [1.0; MIXER_INPUTS],
-        }
-    }
-}
-
-// The Mixer reads its levels and mutes as two runs of `MIXER_INPUTS`
-// parameters, so each run must stay in order in the descriptor. A reorder
-// that breaks a run is a build error.
-const _: () = {
-    let names = [
-        ["level1", "level2", "level3", "level4"],
-        ["mute1", "mute2", "mute3", "mute4"],
-    ];
-    let firsts = [Mixer::LEVEL1, Mixer::MUTE1];
-    let mut run = 0;
-    while run < names.len() {
-        let mut n = 0;
-        while n < MIXER_INPUTS {
-            assert!(
-                matches!(MIXER.param_index(names[run][n]), Some(i) if i == firsts[run] + n),
-                "Mixer level and mute parameters must each stay in order"
-            );
-            n += 1;
-        }
-        run += 1;
-    }
-};
-
-impl Module for Mixer {
-    /// Takes the running state of another instance (ADR-0022).
-    fn copy_state_from(&mut self, other: &dyn Module) -> bool {
-        loom_core::copy_state(self, other)
-    }
-
-    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let modulated: [Param<'_>; MIXER_INPUTS] = std::array::from_fn(|n| io.param(Self::LEVEL1 + n));
-        let mute_mod: [Param<'_>; MIXER_INPUTS] = std::array::from_fn(|n| io.param(Self::MUTE1 + n));
-        let (inputs, [out]) = io.split::<MIXER_INPUTS, 1>();
-        for (i, out) in out.iter_mut().enumerate() {
-            // Finite inputs hold at the largest finite value when they overflow,
-            // at each step, so a mute of 0 cannot turn infinity into NaN. A
-            // non-finite input still passes through.
-            let (mut sum, mut finite) = (0.0f32, true);
-            for n in 0..MIXER_INPUTS {
-                // The smoother glides to the wanted state, so a modulated
-                // mute fades like a knob mute does.
-                let want = mute_mod[n].map_or(i, self.open_base[n], open_state);
-                if want != self.open[n].target() {
-                    self.open[n].set_target(want);
-                }
-                let level = modulated[n].at_or(i, self.levels[n].tick());
-                let (input, open) = (inputs[n][i], self.open[n].tick());
-                finite &= input.is_finite();
-                if finite {
-                    sum = hold_finite(sum + hold_finite(hold_finite(input * level) * open));
-                } else {
-                    sum += input * level * open;
-                }
-            }
-            *out = sum;
-        }
-    }
-
-    fn set_param(&mut self, index: usize, value: f32) {
-        if let Some(n) = Self::input_of(Self::LEVEL1, index) {
+    /// Takes a level or a mute; false for any other parameter.
+    fn set_param(&mut self, index: usize, value: f32) -> bool {
+        if let Some(n) = Self::strip_of(self.level1, index) {
             self.levels[n].set_target(value);
-        } else if let Some(n) = Self::input_of(Self::MUTE1, index) {
+        } else if let Some(n) = Self::strip_of(self.mute1, index) {
             self.open_base[n] = 1.0 - value;
             self.open[n].set_target(1.0 - value);
+        } else {
+            return false;
         }
+        true
     }
 
     /// The levels report their glide. The mutes do not, on purpose: they are
@@ -245,14 +184,141 @@ impl Module for Mixer {
     /// `open` keeps ticking under modulation, so the fade goes on from where it
     /// is with nothing reported (modulation spec, rule 9).
     fn param_glide(&self, index: usize) -> Option<f32> {
-        Self::input_of(Self::LEVEL1, index).and_then(|n| self.levels[n].gliding())
+        Self::strip_of(self.level1, index).and_then(|n| self.levels[n].gliding())
     }
 
+    /// Jumps every level and open state to its target.
     fn reset(&mut self) {
         for smoothed in self.levels.iter_mut().chain(self.open.iter_mut()) {
             let target = smoothed.target();
             smoothed.reset(target);
         }
+    }
+
+    /// The modulated levels and mutes of a call, one per strip.
+    fn params<'a>(&self, io: &PortIo<'a>) -> [[Param<'a>; MIXER_INPUTS]; 2] {
+        [
+            std::array::from_fn(|n| io.param(self.level1 + n)),
+            std::array::from_fn(|n| io.param(self.mute1 + n)),
+        ]
+    }
+
+    /// Strip `n`'s level and open state at frame `i`. It ticks both once, so
+    /// call it once a frame for each strip, however many sides it feeds.
+    fn tick(&mut self, n: usize, i: usize, [level, mute]: &[[Param<'_>; MIXER_INPUTS]; 2]) -> (f32, f32) {
+        // The smoother glides to the wanted state, so a modulated mute fades
+        // like a knob mute does.
+        let want = mute[n].map_or(i, self.open_base[n], open_state);
+        if want != self.open[n].target() {
+            self.open[n].set_target(want);
+        }
+        (level[n].at_or(i, self.levels[n].tick()), self.open[n].tick())
+    }
+}
+
+/// One side's sum of a mixer's strips (ADR-0037). Finite inputs hold at the
+/// largest finite value when they overflow, at each step, so a mute of 0
+/// cannot turn infinity into NaN. A non-finite input still passes through.
+#[derive(Clone, Copy)]
+struct Sum {
+    value: f32,
+    finite: bool,
+}
+
+impl Sum {
+    /// Nothing summed yet.
+    const ZERO: Self = Self {
+        value: 0.0,
+        finite: true,
+    };
+
+    /// Adds `input × level × open`.
+    fn add(&mut self, input: f32, level: f32, open: f32) {
+        self.finite &= input.is_finite();
+        if self.finite {
+            self.value = hold_finite(self.value + hold_finite(hold_finite(input * level) * open));
+        } else {
+            self.value += input * level * open;
+        }
+    }
+}
+
+#[derive(Clone)]
+struct Mixer {
+    strips: Strips,
+}
+
+impl Mixer {
+    /// Index of `level1`. `level2` to `level4` follow it (checked below).
+    const LEVEL1: usize = MIXER.param_index("level1").unwrap();
+    /// Index of `mute1`. `mute2` to `mute4` follow it (checked below).
+    const MUTE1: usize = MIXER.param_index("mute1").unwrap();
+
+    fn new(config: &ModuleConfig) -> Self {
+        Self {
+            strips: Strips::new(&MIXER, Self::LEVEL1, Self::MUTE1, config),
+        }
+    }
+}
+
+/// Fails the build unless each named run sits in order from its first index
+/// in `descriptor`, as [`Strips`] reads them.
+const fn assert_runs(descriptor: &ModuleDescriptor, names: &[[&str; MIXER_INPUTS]], firsts: &[usize]) {
+    let mut run = 0;
+    while run < names.len() {
+        let mut n = 0;
+        while n < MIXER_INPUTS {
+            assert!(
+                matches!(descriptor.param_index(names[run][n]), Some(i) if i == firsts[run] + n),
+                "a mixer's level, mute, and pan parameters must each stay in order"
+            );
+            n += 1;
+        }
+        run += 1;
+    }
+}
+
+// The Mixer reads its levels and mutes as two runs of `MIXER_INPUTS`
+// parameters, so each run must stay in order in the descriptor. A reorder
+// that breaks a run is a build error.
+const _: () = assert_runs(
+    &MIXER,
+    &[
+        ["level1", "level2", "level3", "level4"],
+        ["mute1", "mute2", "mute3", "mute4"],
+    ],
+    &[Mixer::LEVEL1, Mixer::MUTE1],
+);
+
+impl Module for Mixer {
+    /// Takes the running state of another instance (ADR-0022).
+    fn copy_state_from(&mut self, other: &dyn Module) -> bool {
+        loom_core::copy_state(self, other)
+    }
+
+    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        let params = self.strips.params(io);
+        let (inputs, [out]) = io.split::<MIXER_INPUTS, 1>();
+        for (i, out) in out.iter_mut().enumerate() {
+            let mut sum = Sum::ZERO;
+            for (n, input) in inputs.iter().enumerate() {
+                let (level, open) = self.strips.tick(n, i, &params);
+                sum.add(input[i], level, open);
+            }
+            *out = sum.value;
+        }
+    }
+
+    fn set_param(&mut self, index: usize, value: f32) {
+        self.strips.set_param(index, value);
+    }
+
+    fn param_glide(&self, index: usize) -> Option<f32> {
+        self.strips.param_glide(index)
+    }
+
+    fn reset(&mut self) {
+        self.strips.reset();
     }
 }
 
