@@ -611,6 +611,25 @@ fn a_sync_with_nothing_new_rebuilds_no_list() {
     assert_eq!(lists(app), before.0, "the lists keep their choices and generations");
     assert_eq!(app.session.scene.generation(), before.1, "no tile rebuilt");
     assert_ne!(app.session.values.steady_generation(), before.2, "the knob turned");
+    // A cell move gives the lists new choices, a frame, and a reader's
+    // nodes, and builds no tile and no grid picture: the choices are
+    // painted as text, so nothing built keys on them.
+    let scene = ui.app().session.scene.generation();
+    let lists_at = ui.app().session.scene.lists_generation();
+    let counts = loom_canvas::stats::RenderCounts::this_thread();
+    ui.send(Message::Canvas(CanvasEvent::GridCurrent {
+        module: 1,
+        widget: grid(),
+        lane: 0,
+        step: 2,
+    }));
+    let _ = ui.redraw();
+    let after = loom_canvas::stats::RenderCounts::this_thread();
+    assert_eq!(read_lists(&mut ui)[0], "Continue", "the lists follow the cell");
+    assert_eq!(ui.app().session.scene.generation(), scene, "no tile rebuilt");
+    assert_ne!(ui.app().session.scene.lists_generation(), lists_at, "the lists changed");
+    assert_eq!(after.scene_builds, counts.scene_builds, "{counts:?} -> {after:?}");
+    assert_eq!(after.data_builds, counts.data_builds, "{counts:?} -> {after:?}");
 }
 
 /// A closed chord list shows the text the app gives it, not its choice's

@@ -624,6 +624,8 @@ impl App {
                     && (Arc::ptr_eq(&before.pattern, &pattern) || before.pattern == pattern)
             });
             if let Some(kept) = kept {
+                // Only the canvas draws a chord list: the Panel pane shows
+                // exposed parameters, displays, and outputs, never a list.
                 self.session
                     .scene
                     .set_app_list(found.tile, found.widget, &kept.state.choices, kept.app_list());

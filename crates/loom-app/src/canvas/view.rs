@@ -70,6 +70,16 @@ impl App {
         }
     }
 
+    /// The generation of the app lists' choices and state in the scene
+    /// `view` shows ([`loom_canvas::Scene::lists_generation`]): a screen
+    /// reader's nodes follow it, while no built picture does.
+    pub(crate) fn view_lists_generation(&self, view: View) -> u64 {
+        match view {
+            View::Canvas => self.session.scene.lists_generation(),
+            View::Pane => self.session.pane.scene.lists_generation(),
+        }
+    }
+
     /// The control of `view` that has the keyboard, if one has.
     pub(crate) fn view_focus(&self, view: View) -> Option<(u32, usize)> {
         self.a11y.focus_in(view)

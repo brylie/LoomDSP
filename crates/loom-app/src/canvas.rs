@@ -599,6 +599,8 @@ impl Custom<App> for CanvasElement {
         wanted.hash(&mut hash);
         if wanted {
             app.view_scene_generation(self.view).hash(&mut hash);
+            // An app list's choices, as a chord list's that follow its cell.
+            app.view_lists_generation(self.view).hash(&mut hash);
             // Controls' values and text: a knob a screen reader turns is
             // sent at once.
             app.session.values.steady_generation().hash(&mut hash);

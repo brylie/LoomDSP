@@ -1103,6 +1103,10 @@ pub struct Scene {
     badges_inside: HashSet<(u32, usize)>,
     generation: u64,
     overlay_generation: u64,
+    /// Moves when an app list's choices or state change
+    /// ([`Scene::set_app_list`]). Apart from `generation`, since no built
+    /// picture draws from them: a frame draws them as text.
+    lists_generation: u64,
     non_live_controls: HashSet<(u32, usize)>,
     /// True when a tile holds a face, whose picture differs at the Full
     /// and Reduced steps, so the control cache keys on the step.
@@ -1169,6 +1173,7 @@ impl Scene {
             badges_inside: HashSet::new(),
             generation: next_generation(),
             overlay_generation: next_generation(),
+            lists_generation: next_generation(),
             non_live_controls: HashSet::new(),
             faces,
             panel: false,
@@ -1274,6 +1279,14 @@ impl Scene {
         self.overlay_generation
     }
 
+    /// Changes when an app list's choices or state change, as a chord list's
+    /// do when its grid's current cell moves. No built picture keys on it,
+    /// so such a change rebuilds no tile, control, or grid: it asks for a
+    /// frame, and a screen reader's nodes, only.
+    pub fn lists_generation(&self) -> u64 {
+        self.lists_generation
+    }
+
     /// All modules, in drawing order.
     pub fn modules(&self) -> &[ModuleView] {
         &self.modules
@@ -1344,8 +1357,10 @@ impl Scene {
     /// Gives the app list `widget` on `module` the choices `options` and
     /// the state `list`, as the app works them out: a chord list's choices
     /// follow its grid's current cell and the scale. True when either
-    /// changed, which moves the scene's generation so the tile is drawn
-    /// again. A widget that is no app list is left alone.
+    /// changed, which moves [`Scene::lists_generation`], not the
+    /// generation the built pictures key on: the choices are painted as
+    /// text each frame, so a cell move rebuilds no tile. A widget that is
+    /// no app list is left alone.
     pub fn set_app_list(&mut self, module: u32, widget: usize, options: &[String], list: AppList) -> bool {
         let Some(&i) = self.index.get(&module) else {
             return false;
@@ -1367,7 +1382,7 @@ impl Scene {
         if shown.as_slice() != options {
             *shown = options.to_vec();
         }
-        self.generation = next_generation();
+        self.lists_generation = next_generation();
         true
     }
 

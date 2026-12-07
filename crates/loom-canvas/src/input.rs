@@ -230,7 +230,7 @@ pub struct CanvasModel<'a> {
 /// through its [`Reaction`]s.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DrawKey {
-    scene: (u64, u64),
+    scene: (u64, u64, u64),
     selection: Vec<u32>,
     selected_cables: Vec<usize>,
     focused_tile: Option<u32>,
@@ -641,7 +641,7 @@ impl<'a> CanvasModel<'a> {
             expose_check: _,
         } = self;
         DrawKey {
-            scene: (scene.generation(), scene.overlay_generation()),
+            scene: (scene.generation(), scene.overlay_generation(), scene.lists_generation()),
             selection: selection.iter().copied().collect(),
             selected_cables: selected_cables.to_vec(),
             focused_tile: *focused_tile,
