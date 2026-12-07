@@ -113,6 +113,8 @@ Paste reads any text that is a valid patch, including text edited by hand and a 
 
 For a placeholder, copied text also has a trailing RON comment with its named ports and parameter names. This keeps ports whose cables were not copied, without adding those ports to a saved patch. The text is still a valid patch. Hand-written patch text without the comment infers ports from its links, as on Open.
 
+A [saved group](sub-patches.md#saved-groups) is this text in a library file, with `group: true`, the file's stem as its name, and no RON comments, and inserting it from the module browser is a paste of it.
+
 Duplicate does not use the system clipboard. It takes the group straight from the graph, so it also has the incoming cables and assignments, which the clipboard text cannot hold.
 
 ### Audio
