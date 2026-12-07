@@ -27,7 +27,7 @@ impl App {
     /// folder, and writes the selection there as Copy would put it on the
     /// clipboard. Not an edit: the open patch does not change.
     pub(crate) fn save_selection_to_library(&mut self) {
-        let Some((file, name)) = self.selection_file() else {
+        let Some((file, name, without_audio)) = self.selection_file() else {
             return;
         };
         if !self.control.is_empty() {
@@ -43,6 +43,7 @@ impl App {
         let waiting = Waiting::SaveToLibrary {
             file: Box::new(file),
             name,
+            without_audio,
         };
         self.ask_file(waiting, files::save_request(start.as_deref()));
     }
@@ -111,17 +112,19 @@ impl App {
     /// The control channel's `save_selection`: writes the selection as a
     /// saved group at `path`, with no dialog, named by the file.
     pub(crate) fn save_selection_to(&mut self, path: PathBuf) -> Written {
-        let Some((mut file, mut name)) = self.selection_file() else {
+        let Some((mut file, mut name, without_audio)) = self.selection_file() else {
             return Written::Not;
         };
         name_by_file(&mut file, &mut name, &path);
-        self.library_written(file, name, Target::known(path))
+        self.library_written(file, name, without_audio, Target::known(path))
     }
 
     /// The selection as a saved group's file, with the name a dialog starts
-    /// from: the tile's for one, "Group" for several. `None`, with the reason
-    /// in the status bar, when nothing selected can be saved, as for Copy.
-    fn selection_file(&mut self) -> Option<(Patch, String)> {
+    /// from: the tile's for one, "Group" for several, and whether audio not
+    /// in memory was left out, as Copy leaves it out. `None`, with the
+    /// reason in the status bar, when nothing selected can be saved, as for
+    /// Copy.
+    fn selection_file(&mut self) -> Option<(Patch, String, bool)> {
         self.finish_edits();
         if !self.session.selection.is_empty() && !self.saves_any(&self.session.selection) {
             self.alerts.warn(NOTHING_TO_SAVE);
@@ -132,7 +135,7 @@ impl App {
         let mut file = group.to_patch();
         file.group = true;
         file.metadata.name.clone_from(&name);
-        Some((file, name))
+        Some((file, name, group.without_audio()))
     }
 
     /// Inserts the saved group `file`, the library item `shown`, at the level

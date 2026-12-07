@@ -40,6 +40,9 @@ pub(crate) enum Waiting {
         file: Box<Patch>,
         /// Its name, for the status line.
         name: String,
+        /// Audio not in memory was left out of a saved group, which the
+        /// save says (sub-patches.md, Saved groups).
+        without_audio: bool,
     },
     /// The question to credit the user: the write to `target` waits for it.
     Credit {
@@ -226,8 +229,15 @@ impl App {
             (Waiting::SaveAs { next }, DialogAnswer::File(path)) => {
                 self.save_as_chosen(files::saving(path), next);
             }
-            (Waiting::SaveToLibrary { file, name }, DialogAnswer::File(path)) => {
-                self.library_target_chosen(*file, name, files::saving(path));
+            (
+                Waiting::SaveToLibrary {
+                    file,
+                    name,
+                    without_audio,
+                },
+                DialogAnswer::File(path),
+            ) => {
+                self.library_target_chosen(*file, name, without_audio, files::saving(path));
             }
             (Waiting::LoadAudio { module, index }, DialogAnswer::File(path)) => {
                 if let Some(path) = path {

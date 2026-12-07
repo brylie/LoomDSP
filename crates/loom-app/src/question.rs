@@ -96,6 +96,8 @@ pub enum Kind {
         target: Target,
         file: Box<Patch>,
         name: String,
+        /// Audio not in memory was left out of a saved group.
+        without_audio: bool,
     },
     /// The sub-patch `name` is still being saved to the library, and Quit would
     /// stop that (module-data.md, A save that waits).
@@ -153,12 +155,13 @@ impl Question {
     }
 
     /// Asks whether Save to library may replace the file at `target`.
-    pub fn replace_library(target: Target, file: Patch, name: String) -> Self {
+    pub fn replace_library(target: Target, file: Patch, name: String, without_audio: bool) -> Self {
         Self::starting_on(
             Kind::ReplaceLibrary {
                 target,
                 file: Box::new(file),
                 name,
+                without_audio,
             },
             Answer::Cancel,
         )

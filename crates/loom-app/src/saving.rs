@@ -173,6 +173,9 @@ struct LibrarySave {
     /// Control channel commands that wait for it to end
     /// (`save_selection`, control-channel.md).
     calls: Vec<Call>,
+    /// Audio not in memory was left out of a saved group, so the save
+    /// warns, as Copy does (sub-patches.md, Saved groups).
+    without_audio: bool,
 }
 
 /// A Quit that waits for the library.
@@ -613,7 +616,7 @@ impl App {
         let short = format!("Saved {}", file_name(&path));
         let long = format!("saved {}", visible(&path.display().to_string()));
         let waited = goes.before.is_some().then_some(long.as_str());
-        self.say_saved(&short, &long, &saved, waited);
+        self.say_saved(&short, &long, &saved, waited, false);
         self.session.audio.store.patch_saved(&patch);
         self.session.document.saved(path, patch);
         self.session.edits.history.mark_saved();
@@ -661,24 +664,28 @@ impl App {
 
     /// Says what was saved, which files another program changed or deleted, and
     /// which audio was not copied. `spoken` is what a screen reader hears when
-    /// the player waited for it, and `None` when they did not.
-    fn say_saved(&mut self, short: &str, long: &str, saved: &Saved, spoken: Option<&str>) {
+    /// the player waited for it, and `None` when they did not. It is a
+    /// warning when audio was not copied or `warn` says so, as for a group
+    /// saved without its audio.
+    fn say_saved(&mut self, short: &str, long: &str, saved: &Saved, spoken: Option<&str>, warn: bool) {
         let lost = said_of_lost(saved);
         let left = saved
             .left_behind
             .iter()
             .map(|left| format!("{} was not copied: {}", name::quoted(&left.file), left.reason));
         let left = left.collect::<Vec<String>>().join("; ");
-        let mut said = if lost.is_empty() {
-            long.to_string()
-        } else {
-            format!("{short}. {}", lost.join(" "))
+        // A warning is heard as shown, so it starts from the short line,
+        // without the path, as Copy's warning has none.
+        let mut said = match (lost.is_empty(), warn) {
+            (true, false) => long.to_string(),
+            (true, true) => short.to_string(),
+            (false, _) => format!("{short}. {}", lost.join(" ")),
         };
         if !left.is_empty() {
             let dot = if said.ends_with('.') { "" } else { "." };
             said = format!("{said}{dot} {left}");
         }
-        if !lost.is_empty() || !left.is_empty() {
+        if warn || !lost.is_empty() || !left.is_empty() {
             self.alerts.warn(said);
         } else if let Some(words) = spoken {
             self.alerts.announce_as(said, words);
@@ -696,20 +703,28 @@ impl App {
 
     /// Writes `file`, the sub-patch `name`, to the library, after the saves that wait
     /// already. False when it could not be. The same sub-patch to the same file again
-    /// is one save.
+    /// is one save. Only tests save with no group audio to say.
+    #[cfg(test)]
     pub(crate) fn save_library_file(&mut self, file: Patch, target: Target, name: String) -> bool {
-        self.save_library_written(file, target, name).is_fine()
+        self.save_library_written(file, target, name, false).is_fine()
     }
 
     /// [`App::save_library_file`], saying whether the file was written now
     /// or waits, for a command that answers when it ends.
-    pub(crate) fn save_library_written(&mut self, file: Patch, target: Target, name: String) -> Written {
+    pub(crate) fn save_library_written(
+        &mut self,
+        file: Patch,
+        target: Target,
+        name: String,
+        without_audio: bool,
+    ) -> Written {
         let order = self.saves.next_order();
         let mut to_it = self.saves.library.iter_mut().rev();
         if let Some(last) = to_it.find(|save| save.target.path == target.path)
             && last.file == file
         {
             last.target = target;
+            last.without_audio |= without_audio;
             // It is asked for now.
             last.order = order;
             self.say_library();
@@ -735,6 +750,7 @@ impl App {
             round: None,
             order,
             calls: Vec::new(),
+            without_audio,
         };
         let waits = save.after.is_some() || !self.saves.library.is_empty();
         if waits {
@@ -837,10 +853,8 @@ impl App {
                     // reader hears the short line when the player waited
                     // for it: on the dialog or on its audio (sub-patches.md,
                     // Library and Saved groups).
-                    let count = save
-                        .file
-                        .group
-                        .then(|| crate::clipboard::tiles(group_tiles(&save.file)));
+                    let tiles = save.file.group.then(|| group_tiles(&save.file));
+                    let count = tiles.map(crate::clipboard::tiles);
                     let spoken = before.is_some() || save.target.chosen.is_some();
                     match store.save_ready(save.file, &path, ready, write) {
                         Ok(saved) => {
@@ -851,14 +865,22 @@ impl App {
                             let quoted = name::quoted(&save.name);
                             let name = name::shown(&save.name);
                             let path = visible(&path.display().to_string());
+                            // Audio left out is said as Copy says it
+                            // (clipboard.md, Audio).
+                            let without = match (save.without_audio, tiles) {
+                                (false, _) => "",
+                                (true, Some(1)) => " without its audio",
+                                (true, _) => " without their audio",
+                            };
                             let (short, long) = match &count {
                                 Some(count) => (
-                                    format!("Saved {quoted}: {count}"),
-                                    format!("saved {name} ({count}) to {path}"),
+                                    format!("Saved {quoted}: {count}{without}"),
+                                    format!("saved {name} ({count}){without} to {path}"),
                                 ),
                                 None => (format!("Saved {quoted}"), format!("saved {name} to {path}")),
                             };
-                            self.say_saved(&short, &long, &saved, spoken.then_some(short.as_str()));
+                            let spoken = spoken.then_some(short.as_str());
+                            self.say_saved(&short, &long, &saved, spoken, save.without_audio);
                             self.answer_saved(save.calls, true);
                             // A new or changed item shows in the slots' Swap lists.
                             self.refresh_library_items();

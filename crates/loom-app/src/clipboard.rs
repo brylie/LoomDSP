@@ -911,6 +911,12 @@ impl Group {
         self.members.iter().map(Member::id)
     }
 
+    /// Whether audio that is not in memory was left out of the group, as a
+    /// copy leaves it out (clipboard.md, Audio).
+    pub fn without_audio(&self) -> bool {
+        self.without_audio
+    }
+
     /// The name a saved group's file dialog starts from: for one tile its
     /// label when the player renamed it, otherwise what [`Group::describe`]
     /// says (sub-patches.md, Saved groups). `None` for several tiles.
