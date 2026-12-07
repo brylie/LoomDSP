@@ -322,8 +322,16 @@ pub(crate) fn piece_id(widget: &UiId, kind: &WidgetViewKind, piece: Piece) -> Ui
     {
         return widget.clone().with(axis.param.clone());
     }
-    if let (WidgetViewKind::Select { .. }, Piece::Option(index)) = (kind, piece) {
-        return list_id(widget).with(index as u64);
+    // An app list's options are keyed by its generation too, which moves
+    // only when its rows change and close it: a screen reader's Click from
+    // a tree before the change names no option, and is dropped
+    // (panel-widgets.md, App list).
+    if let (WidgetViewKind::Select { app, .. }, Piece::Option(index)) = (kind, piece) {
+        let list = match app {
+            Some(app) => list_id(widget).with(app.generation),
+            None => list_id(widget),
+        };
+        return list.with(index as u64);
     }
     // A step grid's lane is `grid/<slot>/lane/<lane>`, and its cell that
     // and then its step. A grid of one lane has no lane node: its cells sit

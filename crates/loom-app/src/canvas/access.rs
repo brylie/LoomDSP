@@ -229,7 +229,7 @@ fn panel_nodes(
         // 15 and 32).
         let open = list.filter(|list| !ids.is_covered() && list.control == (tile.id, index));
         let access = match detail.map(|detail| &detail.kind) {
-            Some(WidgetViewKind::Select { .. }) => select_access(access, widget_id, open),
+            Some(kind @ WidgetViewKind::Select { .. }) => select_access(access, widget_id, kind, open),
             _ => access,
         };
         let built = add(nodes, widget_id, access, bounds);
@@ -259,7 +259,13 @@ fn panel_nodes(
         }
         if let WidgetViewKind::Select { options, .. } = &detail.kind {
             if let Some(open) = open {
-                add_list(widget_id, &detail.name, options, open, &designed, index, nodes);
+                let list = SelectList {
+                    id: widget_id,
+                    kind: &detail.kind,
+                    name: &detail.name,
+                    options,
+                };
+                add_list(&list, open, &designed, index, nodes);
             }
             continue;
         }
@@ -1084,7 +1090,7 @@ fn attribute_note(form: LaneForm, shows: GridAttribute) -> Option<String> {
 /// highlighted option as its active descendant (ui-layer.md, section 7,
 /// rules 15 and 32; the WAI-ARIA select-only combobox pattern,
 /// <https://www.w3.org/WAI/ARIA/apg/patterns/combobox/>).
-fn select_access(access: Access, id: &UiId, open: Option<&CanvasList>) -> Access {
+fn select_access(access: Access, id: &UiId, kind: &WidgetViewKind, open: Option<&CanvasList>) -> Access {
     let states = States {
         expanded: Some(open.is_some()),
         ..States::default()
@@ -1093,25 +1099,40 @@ fn select_access(access: Access, id: &UiId, open: Option<&CanvasList>) -> Access
     match open {
         Some(list) => access
             .action(Action::Collapse)
-            .active_descendant(list_id(id).with(list.highlight as u64))
+            .active_descendant(piece_id(id, kind, Piece::Option(list.highlight)))
             .controlling(list_id(id)),
         None => access.action(Action::Expand),
     }
 }
 
-/// Adds the open list of the select `id`, named `name`: a list box beside
-/// the select in its tile or in the pane, as the pattern places it, and its
-/// options, each named by its choice. Widget `index` of the tile is the
-/// select.
+/// A select whose list is open, as [`add_list`] reads it.
+struct SelectList<'a> {
+    /// The select's ID.
+    id: &'a UiId,
+    /// Its kind, which keys its options' IDs ([`piece_id`]).
+    kind: &'a WidgetViewKind,
+    /// The name its list box takes.
+    name: &'a str,
+    /// Its choices, in order.
+    options: &'a [String],
+}
+
+/// Adds the open list of `select`: a list box beside the select in its
+/// tile or in the pane, as the pattern places it, and its options, each
+/// named by its choice. Widget `index` of the tile is the select.
 fn add_list(
-    id: &UiId,
-    name: &str,
-    options: &[String],
+    select: &SelectList<'_>,
     open: &CanvasList,
     designed: &Designed<'_>,
     index: usize,
     nodes: &mut CustomNodes,
 ) {
+    let SelectList {
+        id,
+        kind,
+        name,
+        options,
+    } = *select;
     let list = list_id(id);
     let access = Access::new(Role::ListBox, name.to_owned()).size_of_set(options.len());
     let built = add(nodes, &list, access, open.bounds);
@@ -1132,7 +1153,12 @@ fn add_list(
             })
             .position_in_set(at)
             .action(Action::Click);
-        add(nodes, &list.clone().with(at as u64), access, open.option_bounds(at));
+        add(
+            nodes,
+            &piece_id(id, kind, Piece::Option(at)),
+            access,
+            open.option_bounds(at),
+        );
     }
 }
 

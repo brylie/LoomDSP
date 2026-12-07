@@ -587,10 +587,10 @@ impl App {
         found
     }
 
-    /// The pattern a chord grid shows and the steps its lane draws: the
-    /// newest pattern, or the slot's own, and the base value of its length
-    /// parameter.
-    fn chord_grid(&self, module: ModuleId, grid: usize, slot: usize) -> Option<(Arc<Pattern>, usize)> {
+    /// The pattern a chord grid shows and the steps its lane `lane` draws:
+    /// the newest pattern, or the slot's own, and the base value of that
+    /// lane's length parameter.
+    fn chord_grid(&self, module: ModuleId, grid: usize, slot: usize, lane: usize) -> Option<(Arc<Pattern>, usize)> {
         let node = self.session.controller.graph().node(module)?;
         let d = node.descriptor;
         let DataKind::Pattern(spec) = d.data[slot].kind else {
@@ -602,7 +602,7 @@ impl App {
             _ => EMPTY.with(Arc::clone),
         };
         let length = match d.panel.widgets.get(grid)?.kind {
-            loom_core::WidgetKind::Grid { spec: grid } => grid.lanes.first().and_then(|lane| lane.length),
+            loom_core::WidgetKind::Grid { spec: grid } => grid.lanes.get(lane).and_then(|lane| lane.length),
             _ => None,
         };
         let steps = length
@@ -612,16 +612,14 @@ impl App {
         Some((pattern, steps))
     }
 
-    /// The cell a chord grid's lists edit: the grid's current cell, step 1
-    /// for a grid never entered, and the last drawn step when the lane is
-    /// now shorter than the cell.
-    fn chord_cell(&self, tile: u32, grid: usize, steps: usize) -> (usize, usize) {
-        let (lane, step) = self
-            .session
+    /// The cell a chord grid's lists edit, before it meets its lane's
+    /// length: the grid's current cell, or step 1 of lane 1 for a grid
+    /// never entered.
+    fn chord_cell(&self, tile: u32, grid: usize) -> (usize, usize) {
+        self.session
             .grid_cells
             .get(tile, grid)
-            .map_or((0, 0), |cell| (cell.lane, cell.step));
-        (lane, step.min(steps.saturating_sub(1)))
+            .map_or((0, 0), |cell| (cell.lane, cell.step))
     }
 
     /// Works out every chord list from its grid's current cell, the
@@ -635,10 +633,12 @@ impl App {
         // lists.
         let mut counts: Vec<(ModuleId, usize)> = Vec::new();
         for found in self.chord_lists_found() {
-            let Some((pattern, steps)) = self.chord_grid(found.module, found.grid, found.slot) else {
+            let (lane, step) = self.chord_cell(found.tile, found.grid);
+            let Some((pattern, steps)) = self.chord_grid(found.module, found.grid, found.slot, lane) else {
                 continue;
             };
-            let cell = self.chord_cell(found.tile, found.grid, steps);
+            // The last drawn step when the lane is now shorter than the cell.
+            let cell = (lane, step.min(steps.saturating_sub(1)));
             let notes = match counts.iter().find(|(module, _)| *module == found.module) {
                 Some(&(_, notes)) => notes,
                 None => {
@@ -726,8 +726,11 @@ impl App {
         {
             return *notes;
         }
-        let notes = scale_notes(controller, module);
+        // The inputs are read before the count, so an active scale that
+        // moves between the two reads leaves a key older than the count,
+        // which the next sync finds stale, never a count older than its key.
         let inputs = ScaleInputs::read(controller, module);
+        let notes = scale_notes(controller, module);
         self.session.chord_lists.scales.insert(module, (inputs, notes));
         notes
     }
@@ -829,7 +832,7 @@ impl App {
 
     /// What step `step` of lane `lane` of a chord grid says now, spoken.
     fn chord_cell_words(&self, module: ModuleId, grid: usize, slot: usize, lane: usize, step: usize) -> String {
-        self.chord_grid(module, grid, slot)
+        self.chord_grid(module, grid, slot, lane)
             .map(|(pattern, steps)| chord_words::cell_words(&pattern, lane, step, steps, Form::Spoken))
             .unwrap_or_default()
     }
@@ -914,7 +917,7 @@ impl App {
         let slot = self.chord_grid_slot(module, grid)?;
         // A pick of what the cell holds changes nothing, and settles
         // nothing, so a waiting edit keeps its step.
-        let (pattern, steps) = self.chord_grid(module, grid, slot)?;
+        let (pattern, steps) = self.chord_grid(module, grid, slot, lane)?;
         entry(&pattern, steps)?;
         // An inspector slider's drag or an authors edit still open is a
         // step of its own: it closes first, as it does before any other
@@ -942,7 +945,7 @@ impl App {
         // The entry is worked out after the settle, from the pattern the
         // edit builds on.
         let mut changed = None;
-        if let Some((pattern, steps)) = self.chord_grid(module, grid, slot)
+        if let Some((pattern, steps)) = self.chord_grid(module, grid, slot, lane)
             && let Some(after) = entry(&pattern, steps)
             && let Some(next) = pattern.with_chord(lane, step, after)
         {

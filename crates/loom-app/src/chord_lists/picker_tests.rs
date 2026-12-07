@@ -45,7 +45,7 @@ fn list_id(module: u32, field: ChordField) -> UiId {
 /// The entry in step `step` of Chord `module`'s lane, as the app reads it.
 fn entry(app: &App, module: u32, step: usize) -> Option<ChordEntry> {
     let slot = app.chord_grid_slot(ModuleId(module), grid()).unwrap();
-    let (pattern, _) = app.chord_grid(ModuleId(module), grid(), slot).unwrap();
+    let (pattern, _) = app.chord_grid(ModuleId(module), grid(), slot, 0).unwrap();
     pattern.chord(0, step)
 }
 
@@ -822,6 +822,61 @@ fn an_open_list_closes_when_its_rows_change() {
     }
 }
 
+/// A screen reader's Click on an option from a tree before the list's
+/// rows changed is dropped, even after the list opens again with new
+/// rows: the option it names is gone. A Click on the same row of the new
+/// tree lands (panel-widgets.md, App list; CodeRabbit on #1093).
+#[test]
+fn a_click_from_a_lagging_tree_is_dropped_after_a_reopen() {
+    let mut ui = chord_window();
+    write(&mut ui, 0, Some(chord("A", ChordShape::Minor, None)), 0);
+    let root = list_id(1, ChordField::Root);
+    ui.a11y_action(&root, Action::Focus);
+    let _ = ui.redraw();
+    key(&mut ui, Key::Space);
+    let highlighted = |ui: &mut Ui| {
+        ui.a11y_tree()
+            .node_by_id(&list_id(1, ChordField::Root))
+            .active_descendant()
+            .cloned()
+    };
+    // The node a screen reader sees highlighted: A, the cell's root.
+    let seen = highlighted(&mut ui).expect("the open list highlights the cell's choice");
+    let old = ui.node_of(&seen);
+    // The cell moves: the list closes, and Space opens the new rows.
+    ui.send(Message::Canvas(CanvasEvent::GridCurrent {
+        module: 1,
+        widget: grid(),
+        lane: 0,
+        step: 1,
+    }));
+    let _ = ui.redraw();
+    key(&mut ui, Key::Space);
+    // Down to Rest, a row that edits the empty cell.
+    key(&mut ui, Key::Down);
+    let new = highlighted(&mut ui).expect("the list is open again");
+    let before = ui.app().session.edits.history.len();
+    // A Click on the node it saw, from a tree that lags: the request names
+    // that node, which is not in the tree now.
+    let request = accesskit::ActionRequest {
+        action: Action::Click,
+        target_tree: accesskit::TreeId::ROOT,
+        target_node: old,
+        data: None,
+    };
+    let _ = ui.accessibility(loom_ui::AccessEvent::Action(request));
+    let _ = ui.redraw();
+    assert_eq!(
+        ui.app().session.edits.history.len(),
+        before,
+        "the old option picks nothing"
+    );
+    assert_eq!(entry(ui.app(), 1, 1), None, "step 2 is still empty");
+    ui.a11y_action(&new, Action::Click);
+    let _ = ui.redraw();
+    assert_eq!(ui.app().session.edits.history.len(), before + 1, "the new option lands");
+}
+
 /// The kept scale count follows each thing it is worked out from: the
 /// Scale module's scales, and the Chord's `scale` setting. A sync after
 /// each change gives the Root list the new count of scale steps (review
@@ -895,20 +950,27 @@ fn a_scale_switched_off_screen_reaches_the_root_list() {
     let mut deliver = |app: &mut App, now: Instant| {
         app.process(480);
         let readings: Vec<f32> = watch.read().iter().map(|&(_, r)| r).collect();
-        let change = tracker.read(&watch.lights, &readings, now);
-        change
-            .map(|change| app.send(Message::Lights(change.snapshot)))
-            .is_some()
+        // As the watcher does: a change is sent, then marked as shown.
+        let Some(change) = tracker.read(&watch.lights, &readings, now) else {
+            return false;
+        };
+        tracker.sent(&change);
+        let _ = app.send(Message::Lights(change.snapshot));
+        true
     };
     let now = Instant::now();
     assert!(deliver(&mut app, now), "the first readings are sent");
     assert_eq!(root_count(&app), 5, "the first scale");
+    assert!(
+        !deliver(&mut app, now + Duration::from_secs(1)),
+        "nothing moved, nothing is sent"
+    );
     let cell = |app: &App| app.session.chord_lists.published[&(chord.0, root)].cell;
     let before = cell(&app);
 
     (app.session.controller).set_param_named(select, "value", 0.75).unwrap();
     assert!(
-        deliver(&mut app, now + Duration::from_secs(1)),
+        deliver(&mut app, now + Duration::from_secs(2)),
         "the active scale moved"
     );
     assert_eq!(root_count(&app), 7, "the second scale reaches the Root list");
