@@ -81,7 +81,7 @@ fn a_staged_paste_says_what_was_left_out() {
     );
     assert_eq!(
         paste("PatchModule(id: 1, kind: \"test.data@1\", data: {\"audio\": Buffer(file: \"Song.audio/a.flac\")})"),
-        "Pasted 9 modules without their audio"
+        "Pasted 9 modules: Test Data without its audio"
     );
 }
 

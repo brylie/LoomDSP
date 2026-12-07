@@ -917,6 +917,16 @@ fn a_group_saved_without_its_audio_says_so() {
     let said = "Saved \"Pair\": 2 modules without their audio";
     assert!(app.alerts.status().starts_with(said), "{}", app.alerts.status());
 
+    // Saved again over Drum.ron, named without its extension, so the app asks
+    // to replace it: the answer's save says it too.
+    app.session.selection = [1, 2].into();
+    fake::answer_save(Some(dir.0.join("Drum")));
+    let _ = app.send(Message::SaveSelectionToLibrary(1));
+    assert!(app.ui_snapshot().question.is_some(), "the replace question");
+    assert!(app.question_message(crate::question::Message::Answer(crate::question::Answer::Replace)));
+    let said = "Saved \"Drum\": Test Data without its audio";
+    assert!(app.alerts.status().starts_with(said), "{}", app.alerts.status());
+
     // The control channel's save_selection says it too.
     app.session.selection = [3].into();
     let _ = app.save_selection_to(dir.0.join("Script.ron"));

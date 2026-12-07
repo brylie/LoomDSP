@@ -97,23 +97,19 @@ fn a_paste_of_another_copy_has_no_audio_and_says_so() {
     let first = taken(&mut app, App::copy);
     let (mut other, _) = app_with_module();
     let pasted = paste(&mut other, &first);
-    assert_eq!(other.alerts.status(), "Pasted Test Data without its audio");
+    assert_eq!(other.alerts.status(), "Pasted Test Data: the copy left some audio out");
     assert_eq!(buffer(&other, pasted, 0), None);
 
     // A copy with the same audio has another token.
     let second = taken(&mut app, App::copy);
     assert_ne!(first, second);
     let pasted = paste(&mut app, &first);
-    assert_eq!(app.alerts.status(), "Pasted Test Data without its audio");
+    assert_eq!(app.alerts.status(), "Pasted Test Data: the copy left some audio out");
     assert_eq!(buffer(&app, pasted, 0), None);
     let edited = second.replace("test.data@1", "loom.osc.sine@1");
     assert_ne!(edited, second);
     paste(&mut app, &edited);
-    assert!(
-        app.alerts.status().ends_with("without its audio"),
-        "{}",
-        app.alerts.status()
-    );
+    assert_eq!(app.alerts.status(), "Pasted Sine: the copy left some audio out");
 
     // A copy of a module with no audio keeps none in memory.
     app.session.selection = [pasted.0].into();
@@ -167,7 +163,7 @@ fn a_copy_of_too_much_audio_leaves_it_out() {
     );
     assert_eq!(app.copied.audio, None);
     paste(&mut app, &text);
-    assert_eq!(app.alerts.status(), "Pasted 2 modules without their audio");
+    assert_eq!(app.alerts.status(), "Pasted 2 modules: the copy left some audio out");
     app.session.selection = [module.0].into();
     app.duplicate();
     assert_eq!(app.alerts.status(), "Duplicated Test Data");
@@ -326,7 +322,7 @@ fn a_copy_answered_after_new_has_no_audio() {
         written: ClipboardWritten::Accepted,
     });
     let pasted = paste(&mut app, &text);
-    assert_eq!(app.alerts.status(), "Pasted Test Data without its audio");
+    assert_eq!(app.alerts.status(), "Pasted Test Data: the copy left some audio out");
     assert_eq!(buffer(&app, pasted, 0), None);
 }
 
