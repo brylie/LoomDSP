@@ -1,6 +1,6 @@
 # Lenses for an architecture review of LoomDSP
 
-Each lens says what to look for, where it has bitten this workspace before, and what to check before calling something a finding. The examples are from the review of November 2026 on `main` at a671e30, filed as issues #614 to #630. Line numbers there have moved since; use them to find the pattern, not the line.
+Each lens says what to look for, where it has bitten this workspace before, and what to check before calling something a finding. The examples are from the review of November 2026 on `main` at a671e30, filed as issues #614 to #630, and from the workspace review of December 2026 at 003f13d64 ([snapshot](../../../../docs/research/2026-12-workspace-architecture-review.md)), filed as #1096 to #1105. Line numbers there have moved since; use them to find the pattern, not the line.
 
 The examples are that review's conclusions. They are a map of where to look, and they anchor: a reader who knows what the last review found tends to find it again and little else. So read the code for the case in front of you before you read the example that matches it, and check whether an example's issue is still open before you repeat it.
 
@@ -66,6 +66,7 @@ Size is a map. The finding is what the size makes hard.
 - **`impl` blocks spread over many files.** It means the type's fields are read everywhere, so no invariant can be local. The script counts files per type.
 - **Flag proliferation.** Several `Option` and `bool` fields that must agree, repaired by `close_stale_*` helpers on every event, want an enum whose variants cannot disagree. Seven booleans on a widget builder want one policy struct.
 - **A large `Message` enum with a split dispatch.** Group variants by the view that owns them, so `update` arms sit beside their views.
+- **A list of kinds kept by hand.** A kind is one member of a set that grows: a widget, a gesture, an overlay, a message. When adding one means editing several places that the compiler does not tie together, a place gets missed. Three shapes compile when an entry is missing: a `match` with a wildcard arm, a `matches!` table, and a trait method with a default body. An ordered chain of handlers (`if !taken { ... }` repeated, or `or_else` chains) is worse, because the order is a rule and nothing states it. Count the places one new kind must touch, then look for an entry that one of them already lacks. In December 2026 a slider drag outlived a rising overlay because the five sites that end pointer holds each ended a different set (#1096), and two timer messages were missing from `keeps_patch`, so autosave never went idle while audio was lost (#1097). The direction is ADR-0073: one module per kind, one closed list of kinds with no wildcard, a test that loops over every kind, and each order rule in one table.
 - **A file holding several concerns.** `descriptor.rs` held port specs, parameter curves, text parsing, note formatting, panel layout, and a button state machine. Each is fine; together they make every change touch the same 2,000-line file. Propose a directory with one file per concern, and no behaviour change.
 
 For functions, the script lists the most complex and the longest, from rust-code-analysis when it is installed. Cognitive complexity counts the nesting and branching a reader has to hold: 15 is the usual warning level, and 25 and up means a change there is hard to make safely. Length alone misleads both ways. A long flat function (`assemble` in the app's boot code: 178 lines, cognitive 13) is easy to change, while a shorter one with nested loops and branches (`apply_commands` in the engine: 156 lines, cognitive 70) is not, and `check_panel` in the descriptor (203 lines, cognitive 142) is both long and deep. Read the high-complexity ones for several levels of loop and branch, repeated blocks, many exits, and a name that says "and". A high count on a function that is one big `match` over an event enum is often the honest shape of a dispatcher; the finding then is the arms that have grown bodies of their own, not the match.
@@ -125,6 +126,12 @@ Each of these was flagged by a review and is a decision. A review may still say 
 | Display and live tables fenced on the module id | The key carries the id, so a recycled slot can only return the same logical module's stale value for one frame (#620). Real, and Later. |
 | `Controller` has `connect` and `assign_modulation` by name only | Edit-path cost, not audio-path. Minor. |
 | Patch format version stays at 1 through the alpha | AGENTS.md: migrations start with the first release. |
+| `impl App` in 89 files, and `App` with 56 fields | After #624 the lifetimes are split into `App` and `PatchSession` (a holder, per `docs/dev/architecture.md`), and `file_commands/tests.rs` names every field. Judge each view's handlers, not the count. |
+| `CanvasModel` with `impl` blocks in 21 files, and `DrawKey` with 33 fields | `CanvasModel` is read-only props beside `&mut CanvasInput`. `draw_key` destructures the model exhaustively, so a new field fails to compile until someone decides whether it redraws. That is the good kind of list. |
+| `apply_canvas_event` (489 lines) and `run_command` (381 lines) | Flat dispatchers with short arms. Name only the arms that have grown bodies. |
+| `Role` with 31 variants | A mirror of the ARIA roles. |
+| `echo::nearest_prime` and `reverb::PrimeTable::nearest` | Twins on purpose, cross-referenced in their docs. |
+| `loom-rt::Smoothed` and `loom-dsp::Slew` | Different algorithms: exponential and constant rate. |
 
 Add to this table when a review finds another, because the next reviewer will trip on the same one.
 
@@ -138,4 +145,7 @@ Add to this table when a review finds another, because the next reviewer will tr
 - **A crate boundary read as coupling.** The absence of a dependency can be the design (section 10).
 - **Backlog overlap.** About a third of a review's recommendations already had open issues. Search before "not filed", and search closed issues before "nobody decided".
 - **A review that was filed before.** Issues that cite a review's date or commit mean someone already did this. Search for that first, and report it rather than filing twice.
+- **The script's `SAFETY` window.** It looks six lines above an `unsafe` block. A long comment can start further up: `engine.rs:1402` had its comment at `:1395`. Read before calling it a rule break.
+- **The script's crate table.** In December 2026 it listed `loom-ui` as only a dev dependency of `loom-canvas`, which also has it as a normal dependency with `features` (#1105). Read the crate's `Cargo.toml` before building a finding on a missing dependency, and before calling a copy "the price of a boundary".
+- **Reviewer reads that nobody checked.** When subagents read the crates, re-read at least the line each consequence rests on, and say in Method which findings rest on a reviewer's read alone.
 - **An open issue the code already meets.** A commit can do an issue's work without closing it. Say "looks done, still open" and name the commit; do not close it, because the user checks the "Done when" list.
