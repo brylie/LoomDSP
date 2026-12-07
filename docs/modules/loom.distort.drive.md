@@ -71,7 +71,7 @@ Gentle to harsh. Each mode is a curve, a tilt off its centre, how hard it can be
 ## Controls
 
 - **Mode.** The voicing. A change of mode fades over 10 ms, so it does not click.
-- **Drive.** How hard the signal is pushed into the curve, from 0 dB up to the mode's most drive. Its value reads in dB for the mode chosen: 0.4, the default, is +12 dB in Overdrive and +5 dB in Warm. The table above, under Parameters, gives the range in Overdrive, the default mode; the Modes table lists each mode's most. A cable on Mode changes the sound, but the value text reads in the Mode set on the panel.
+- **Drive.** How hard the signal is pushed into the curve, from 0 dB up to the mode's most drive. Its value reads in dB for the mode chosen: 0.4, the default, is +12 dB in Overdrive and +5 dB in Warm. The table above, under Parameters, gives the range in Overdrive, the default mode; the Modes table lists each mode's most. While Mode is modulated, the dB text follows the Mode set on the panel.
 - **Low cut.** Removes bass before the curve, so it does not muddy the harmonics. 30 Hz keeps a bass guitar's lowest note; raise it to tighten a lead or a guitar.
 - **Tone.** Below the middle it darkens, above it thins. At the middle it changes nothing.
 - **Match.** Keeps a -6 dBFS tone at about the same level as you turn Drive or change Mode, so you hear the sound change and not the loudness. A dark mode is a little quieter, because the filters after the curve are not counted.
