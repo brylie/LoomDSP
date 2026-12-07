@@ -119,5 +119,27 @@ pub(crate) fn name_by_file(file: &mut Patch, name: &mut String, path: &Path) {
     }
 }
 
+/// Why a saved group may not go to `path`: a file is there already that
+/// is not a group. A sub-patch file may be linked from other patches, and
+/// a group in its place would take their tiles' ports. `None` when there is
+/// no file, or the file is an older group, which the replace question
+/// covers.
+pub(crate) fn not_a_group(path: &Path) -> Option<String> {
+    if !path.exists() {
+        return None;
+    }
+    let file = path
+        .file_name()
+        .map_or_else(String::new, |file| file.to_string_lossy().into_owned());
+    let text = std::fs::read_to_string(path).ok();
+    match text.and_then(|text| Patch::from_ron(&text).ok()) {
+        Some(patch) if patch.group => None,
+        Some(_) => Some(format!("{file} is a sub-patch in your library. Choose another name.")),
+        None => Some(format!(
+            "{file} is in your library and is not a saved group. Choose another name."
+        )),
+    }
+}
+
 #[cfg(test)]
 mod tests;

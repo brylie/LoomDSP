@@ -819,8 +819,16 @@ impl App {
 
     /// Refuses, with the reason in the status bar, a library file that
     /// would contain itself: a linked sub-patch inside it follows the very
-    /// file being written (sub-patches.md, Patch file).
+    /// file being written (sub-patches.md, Patch file). A saved group never
+    /// replaces a file that is not one, since patches may link that file
+    /// as a sub-patch (sub-patches.md, Saved groups).
     fn library_file_is_sound(&mut self, file: &Patch, target: &Path, name: &str) -> bool {
+        if file.group
+            && let Some(why) = crate::library_group::not_a_group(target)
+        {
+            self.alerts.warn(visible(&why));
+            return false;
+        }
         let folder = self
             .rig
             .store

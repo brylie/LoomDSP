@@ -493,6 +493,10 @@ struct Ask<'a> {
 /// library paths being read, outermost first, with the name each is known
 /// by, for the loop check. `refreshed` collects the names of the
 /// definitions whose copy was replaced.
+/// Why a library file marked `group` does not refresh or fill a sub-patch:
+/// it is modules to paste (sub-patches.md, Saved groups).
+pub const NOT_A_SUBPATCH: &str = "it is a saved group, not a sub-patch";
+
 fn refresh_table(
     patch: &mut Patch,
     ask: &mut Ask<'_>,
@@ -538,6 +542,13 @@ fn refresh_table(
                 continue;
             }
         };
+        // A saved group is modules to paste, never a sub-patch: the tile
+        // keeps its stored copy and its ports (sub-patches.md, Saved groups).
+        if file.group {
+            let reason = NOT_A_SUBPATCH.to_string();
+            notes.push(LoadWarning::LibraryUnreadable { name, path, reason });
+            continue;
+        }
         // The file's own links first, so what comes in is current, and a
         // link back to a file on the way in is a loop.
         stack.push((path.clone(), name.clone()));

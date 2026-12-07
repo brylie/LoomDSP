@@ -344,6 +344,17 @@ impl App {
 
     /// Puts the library part `part` into the slot tile `slot`, as it was read.
     pub(crate) fn swap_added(&mut self, slot: u32, part: String, added: Added) {
+        // A file that became a saved group since the list was made is no
+        // part (sub-patches.md, Saved groups).
+        if added.patch.group {
+            let name = self.session.hierarchy.tile_name(ModuleId(slot)).unwrap_or_default();
+            let shown = name::shown(&name);
+            self.alerts.warn(format!(
+                "Cannot swap {shown}: {} is a saved group, not a sub-patch",
+                name::quoted(&part)
+            ));
+            return;
+        }
         if let Some(limit) = self.added_audio_past(added.amounts) {
             let name = self.session.hierarchy.tile_name(ModuleId(slot)).unwrap_or_default();
             self.alerts.warn(format!("Cannot swap {}: {limit}", name::shown(&name)));

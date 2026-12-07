@@ -606,6 +606,57 @@ fn a_missing_library_file_loads_the_stored_copy_with_a_status() {
     assert_eq!(app.session.controller.graph().nodes().count(), 6);
 }
 
+/// A linked sub-patch whose file has become a saved group keeps its stored
+/// copy and its ports when the patch opens, with a note (sub-patches.md,
+/// Saved groups).
+#[test]
+fn a_linked_file_that_became_a_group_keeps_the_stored_copy() {
+    let dir = library();
+    let mut ui = Ui::with_app(app_with(HOST, &dir.0));
+    let voice = insert(&mut ui, "Voice", true);
+    let app = ui.app_mut();
+    let patch_file = dir.0.join("set.ron");
+    crate::patch_file::save(&app.current_patch(), &patch_file).unwrap();
+    let group = VOICE_FILE.replacen("Patch(", "Patch(group: true, ", 1);
+    write(&dir.0, "Voices/Voice.ron", &group);
+    assert!(app.open_for_command(&patch_file));
+    assert_eq!(
+        app.ui_snapshot().status,
+        format!(
+            "opened {}: Voice: the library file \"Voices/Voice.ron\" does not load (it is a saved group, not a sub-patch), so its stored copy is used.",
+            patch_file.display()
+        )
+    );
+    assert_eq!(
+        app.session.hierarchy.library_of(ModuleId(voice)),
+        Some("Voices/Voice.ron")
+    );
+    assert_eq!(inner_gain(app, voice), 0.5);
+    assert_eq!(app.session.controller.graph().nodes().count(), 6);
+}
+
+/// Save selection never replaces a library file that is not a group: not
+/// through the dialog, and not through the control channel's
+/// `save_selection` (sub-patches.md, Saved groups).
+#[test]
+fn save_selection_never_replaces_a_sub_patch_file() {
+    let dir = library();
+    let target = dir.0.join("Voices").join("Voice.ron");
+    let refused = "Voice.ron is a sub-patch in your library. Choose another name.";
+    let mut app = app_with(HOST, &dir.0);
+    app.session.selection = [1, 2].into();
+    fake::answer_save(Some(target.clone()));
+    let _ = app.send(Message::SaveSelectionToLibrary(1));
+    assert_eq!(app.alerts.status(), refused);
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), VOICE_FILE);
+
+    let line = serde_json::json!({ "cmd": "save_selection", "path": target }).to_string();
+    let answer = crate::control::tests::start(&mut app, &line);
+    crate::control::tests::show_frames(&mut app);
+    assert_eq!(answer.try_recv().unwrap().unwrap_err(), refused);
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), VOICE_FILE);
+}
+
 /// A chain of library links that comes back on itself leaves the stored
 /// copy when the patch loads, with a note naming the loop, and a link that
 /// would make a file contain itself is refused when inserted
