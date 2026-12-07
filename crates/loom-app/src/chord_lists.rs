@@ -34,8 +34,13 @@ thread_local! {
 /// used is its hover text's value line and its screen reader description.
 pub(crate) const NOT_USED: &str = "Not used";
 
-/// Why Shape and Inversion are not used while the cell is empty.
+/// Why Shape and Inversion are not used while the cell is empty and
+/// continues an entry before it.
 pub(crate) const WHY_CONTINUE: &str = "Continue uses the chord before it";
+
+/// Why Shape and Inversion are not used while the cell is empty and no
+/// entry comes before it, where Root says "No chord".
+pub(crate) const WHY_NO_CHORD: &str = "Pick a root first";
 
 /// Why Shape and Inversion are not used while the cell is a Rest.
 pub(crate) const WHY_REST: &str = "A rest has no shape";
@@ -131,18 +136,20 @@ pub(crate) fn list_state(
     scale_notes: usize,
 ) -> ListState {
     let cell = pattern.chord(lane, step);
+    // An empty cell with no entry before it: Continue would name a chord
+    // that is not there.
+    let no_chord = cell.is_none() && pattern.chord_entry_at(lane, step, steps).is_none();
     match field {
         ChordField::Root => {
             let mut list = root_list(pattern, cell, scale_notes);
-            // Continue names a chord before the cell; with none, the box
-            // says so.
-            if cell.is_none() && pattern.chord_entry_at(lane, step, steps).is_none() {
+            if no_chord {
                 list.text = NO_CHORD.to_owned();
             }
             list
         }
         ChordField::Shape | ChordField::Inversion => {
             let inert = match cell {
+                None if no_chord => Some(WHY_NO_CHORD),
                 None => Some(WHY_CONTINUE),
                 Some(ChordEntry::Rest) => Some(WHY_REST),
                 Some(ChordEntry::Chord(_)) => None,

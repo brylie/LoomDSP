@@ -172,7 +172,7 @@ fn an_inert_list_is_read_only_and_named_by_its_step() {
     assert!(node.is_read_only() && !node.is_disabled());
     assert_eq!(node.name(), Some("Shape, step 1"));
     assert_eq!(node.value(), Some(NOT_USED));
-    assert_eq!(node.description(), Some(WHY_CONTINUE));
+    assert_eq!(node.description(), Some(WHY_NO_CHORD));
     // It opens nothing, so it reports no expanded state at all.
     assert_eq!(node.expanded(), None);
     assert!(!node.offers(Action::Expand));
