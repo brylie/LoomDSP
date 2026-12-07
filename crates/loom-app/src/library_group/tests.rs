@@ -344,6 +344,17 @@ fn the_tile_menu_offers_save_selection() {
     assert!(!offers(&app, instance), "one sub-patch tile has Save to library");
     app.session.selection = [instance, 4].into_iter().collect();
     assert!(offers(&app, instance), "a sub-patch tile among others");
+    app.session.selection = [4, 7].into_iter().collect();
+    assert!(!offers(&app, instance), "a sub-patch tile outside the selection");
+
+    // The menu of a module outside the selection saves that module alone.
+    let path = dir.0.join("Alone.ron");
+    app.session.selection = [7].into_iter().collect();
+    fake::answer_save(Some(path.clone()));
+    let _ = app.send(Message::SaveSelectionToLibrary(4));
+    let saved = Patch::from_ron(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert_eq!(saved.modules.len(), 1, "only the tile under the menu");
+    assert_eq!(app.session.selection, [4].into_iter().collect());
     let role = app
         .make_slot_items(4)
         .into_iter()

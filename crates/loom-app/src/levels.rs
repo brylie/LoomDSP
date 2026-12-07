@@ -1010,9 +1010,10 @@ impl App {
                 let mut items = vec![own("Open", Message::OpenTile(module))];
                 items.push(own("Dissolve sub-patch", Message::DissolveSubPatch(module)));
                 items.push(own("Save to library", Message::SaveToLibrary(module)));
-                // One sub-patch tile has Save to library; with others it
-                // goes as a group (sub-patches.md, Saved groups).
-                if session.selection.iter().any(|&id| id != module) {
+                // One sub-patch tile has Save to library; in a selection
+                // of several it goes as a group (sub-patches.md, Saved
+                // groups).
+                if session.selection.contains(&module) && session.selection.len() > 1 {
                     items.push(own(SAVE_SELECTION, Message::SaveSelectionToLibrary(module)));
                 }
                 if session.hierarchy.library_of(ModuleId(module)).is_some() {
