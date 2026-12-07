@@ -915,16 +915,14 @@ impl Group {
     /// label when the player renamed it, otherwise what [`Group::describe`]
     /// says (sub-patches.md, Saved groups). `None` for several tiles.
     pub fn one_name(&self) -> Option<String> {
-        match self.members.as_slice() {
-            [Member::Module(one)] => Some(
-                one.label
-                    .clone()
-                    .filter(|label| !label.trim().is_empty())
-                    .unwrap_or_else(|| self.describe()),
-            ),
-            [_] => Some(self.describe()),
-            _ => None,
-        }
+        let label = match self.members.as_slice() {
+            [Member::Module(one)] => one.label.as_ref(),
+            [Member::Instance(one)] => one.label.as_ref(),
+            [Member::Slot(one)] => one.tile.label.as_ref(),
+            _ => return None,
+        };
+        let label = label.filter(|label| !label.trim().is_empty()).cloned();
+        Some(label.unwrap_or_else(|| self.describe()))
     }
 
     /// "Filter" for one module, "Voice" for one sub-patch, "3 modules" for

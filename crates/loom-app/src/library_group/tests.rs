@@ -584,6 +584,19 @@ fn a_renamed_tile_starts_the_dialog_under_its_name() {
     app.session.selection = [4].into_iter().collect();
     let _ = app.send(Message::SaveSelectionToLibrary(4));
     assert_eq!(fake::asked(), [Asked::Save(Some(dir.0.join("Bass filter.ron")))]);
+
+    // A renamed sub-patch tile too, when a script or the keys ask for it alone.
+    let mut app = app_with(
+        &LAYERED.replace(
+            "subpatch: Some(\"voice\"),",
+            "subpatch: Some(\"voice\"), label: Some(\"Bass\"),",
+        ),
+        &dir.0,
+    );
+    fake::answer_save(None);
+    app.session.selection = [2].into_iter().collect();
+    let _ = app.send(Message::SaveSelectionToLibrary(2));
+    assert_eq!(fake::asked(), [Asked::Save(Some(dir.0.join("Bass.ron")))]);
 }
 
 /// A plain Save to library started from the dialog is heard too, as
