@@ -162,7 +162,7 @@ Trigger outputs are high for one sample, and trigger inputs count rising edges (
 - [x] An LFO on `swing` and on `swing2` gives exactly one trigger and one gate rise per cycle over 30 bars at 1/16, on the same frames at block sizes 1, 77, and 512 (`modulated_swing_gives_one_wrap_per_cycle`, `clock_swing` reference render).
 - [x] A rate change, a ratio change, and a jump in the middle of a cycle raise no gate, the main gate included, even when the phase moves by more than half a cycle (`a_change_mid_cycle_raises_no_gate`).
 - [x] A swing change in the middle of a pair leaves the phase as it is until the next pair's first frame, and moves it from there (`a_swing_change_waits_for_the_next_pair`).
-- [x] A modulated `ratio2` moves Gate 2 onto the grid of its new ratio (`modulated_choices.rs`, `clock_ratio2`).
+- [x] A modulated `ratio2` moves Gate 2 onto the grid of its new ratio (`modulated_choices::clock_follows_a_modulated_ratio2`).
 - [x] At 16 times a fast triplet rate with a width of 1 percent, and a cycle that is not a whole number of frames, every gate is high on its wrap frame and low on the next frame where its phase is at least the width (`short_cycles_still_give_a_gate`).
 - [x] "3 times" and "1/3" meet the main cycle on bar 1 and every three cycles of the rate, across a stop and a reset. Every gate is low on the first stopped frame and rises on the first frame at bar 1 (`ratios_meet_on_bar_one`, `clock_ratios` reference render).
 - [x] Under a transport limit, a swung phase holds below 1 (`a_swung_phase_holds_below_one_at_a_limit`).

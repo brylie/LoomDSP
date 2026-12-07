@@ -71,7 +71,7 @@ Use Clock when something should happen at a musical rate: a beat for an envelope
 
 Bar rates follow the time signature: in 7/8, 1 bar is 3.5 beats. Note rates do not: 1/4 is always one quarter note. Dotted is one and a half times as long, triplet two thirds as long.
 
-Stop works as a note-off: every gate goes low, the phase holds where it stopped, and the trigger does not fire. Start from bar 1 and every gate rises on the first frame, so an envelope plays a new note. A reset to bar 1 fires once. Turning the rate moves the phase at once, but never fires a trigger or raises a gate by itself.
+Stop works as a note-off: every gate goes low, the phase holds where it stopped, and the trigger does not fire. Start again from bar 1 and every gate rises on the first frame, so an envelope plays a new note. Start from the middle of a cycle and a gate waits for its next cycle. A reset to bar 1 fires once. Turning the rate moves the phase at once, but never fires a trigger or raises a gate by itself.
 
 ## Swing and more gates
 

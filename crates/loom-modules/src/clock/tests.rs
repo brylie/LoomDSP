@@ -504,40 +504,113 @@ fn ratios_meet_on_bar_one() {
     }
 }
 
-/// The descriptor's swing, ratio, gate, and light entries are what their
-/// helpers build, and the gate rows step down the tile one row of knobs at
-/// a time. The helpers run when the descriptor is built, at compile time,
-/// so this also runs them once at run time.
+/// The swing, ratio, gate, and light entries have the values clock.md gives
+/// them, written here as literals, so a change to a helper that builds them
+/// fails here: swing 50 to 80 %, default 50; ratio a whole choice of 31 from
+/// 0 to 30, default 15, "Same"; gates of type gate with a default of 0;
+/// trigger lights; and the gate rows one row of knobs apart under the main
+/// row.
 #[test]
-fn the_descriptor_entries_come_from_their_helpers() {
-    for (n, &index) in SWINGS.iter().enumerate() {
-        let spec = CLOCK.params[index];
+fn the_descriptor_entries_are_as_the_spec_says() {
+    for name in ["swing", "swing2", "swing3", "swing4"] {
+        let spec = CLOCK.params[CLOCK.param_index(name).unwrap()];
         assert_eq!(
-            swing_param(spec.name, spec.label, spec.description),
-            spec,
-            "swing {}",
-            n + 1
+            (spec.min, spec.max, spec.default, spec.unit),
+            (50.0, 80.0, 50.0, "%"),
+            "{name}"
         );
+        assert!(!spec.options.integer, "{name}");
     }
-    for (n, &index) in RATIOS.iter().enumerate() {
-        let spec = CLOCK.params[index];
-        assert_eq!(
-            ratio_param(spec.name, spec.label, spec.description),
-            spec,
-            "ratio {}",
-            n + 2
-        );
+    for name in ["ratio2", "ratio3", "ratio4"] {
+        let spec = CLOCK.params[CLOCK.param_index(name).unwrap()];
+        assert_eq!((spec.min, spec.max, spec.default), (0.0, 30.0, 15.0), "{name}");
+        assert!(spec.options.integer, "{name}");
+        assert_eq!(spec.options.choices.len(), 31, "{name}");
+        assert_eq!(spec.options.choices[15], "Same", "{name}");
     }
-    for port in &CLOCK.outputs[3..] {
-        let built = gate_port(port.name, port.label, port.description);
-        assert_eq!(format!("{built:?}"), format!("{port:?}"));
+    for name in ["gate2", "gate3", "gate4"] {
+        let port = &CLOCK.outputs[CLOCK.output_index(name).unwrap()];
+        assert_eq!(port.signal, SignalType::Gate, "{name}");
+        assert!(matches!(port.default, PortDefault::Value(v) if v == 0.0), "{name}");
+        assert_eq!(port.channels, Channels::PerChannel, "{name}");
     }
-    for light in &CLOCK.displays[1..] {
-        let built = gate_light(light.name, light.label, light.description);
-        assert_eq!(format!("{built:?}"), format!("{light:?}"));
+    for light in CLOCK.displays {
+        assert!(matches!(light.kind, DisplayKind::Trigger), "{}", light.name);
     }
-    assert_eq!(gate_row(2), MAIN_ROW + KNOB_ROWS);
-    assert_eq!(gate_row(4), MAIN_ROW + 3 * KNOB_ROWS);
+    // The ring takes the first 4 rows, then one row of knobs of 3 rows each.
+    assert_eq!([gate_row(2), gate_row(3), gate_row(4)], [7, 10, 13]);
+    assert_eq!(CLOCK.panel.height, 16);
+}
+
+/// While stopped, an assigned swing moving from 50 to 80 moves the phase
+/// output, and the frames are the same at block sizes 1, 77, and 512: the
+/// swing is read again on every stopped frame.
+#[test]
+fn a_stopped_swing_follows_its_assignment_at_any_block_size() {
+    use loom_core::testing::run_assigned_with_context;
+    let frames = 1024;
+    let stopped = TransportSettings {
+        running: false,
+        ..running(TimeSignature::FOUR_FOUR)
+    };
+    let start = TransportInfo::new(SAMPLE_RATE, stopped, 0.25);
+    let swing: Vec<f32> = (0..frames)
+        .map(|i| 50.0 + 30.0 * i as f32 / (frames - 1) as f32)
+        .collect();
+    let render = |block: usize| -> Vec<f32> {
+        let mut module = clock(&[(RATE, 15.0)]);
+        let mut outputs: [Vec<f32>; 6] = std::array::from_fn(|_| vec![0.0; frames]);
+        let mut at = 0;
+        while at < frames {
+            let n = block.min(frames - at);
+            let ctx = loom_core::ProcessContext::new(SAMPLE_RATE, n, &[]).with_transport(start.later(at));
+            let mut slices: Vec<&mut [f32]> = outputs.iter_mut().map(|o| &mut o[at..at + n]).collect();
+            run_assigned_with_context(
+                module.as_mut(),
+                &ctx,
+                &[],
+                &[],
+                &mut slices,
+                &[(SWING, &swing[at..at + n])],
+            );
+            at += n;
+        }
+        outputs[0].clone()
+    };
+    let whole = render(512);
+    // A quarter of the way through the pair: 0.25 / share of the first eighth.
+    assert_eq!(whole[0], 0.5);
+    assert!((whole[frames - 1] - 0.3125).abs() < 1e-6, "{}", whole[frames - 1]);
+    for block in [1, 77] {
+        assert_eq!(render(block), whole, "block size {block}");
+    }
+}
+
+/// The fall at Stop does not flash a light: after every gate rises and the
+/// lights are read, a stopped call leaves all four lights at 0.
+#[test]
+fn a_stop_flashes_no_light() {
+    let mut module = clock(&[]);
+    let mut lights = [0.0; 4];
+    call_all(
+        module.as_mut(),
+        TransportInfo::new(SAMPLE_RATE, running(TimeSignature::FOUR_FOUR), 0.0),
+        64,
+    );
+    module.displays(&mut lights);
+    assert_eq!(lights, [1.0; 4], "every gate rose on bar 1");
+    let stopped = TransportSettings {
+        running: false,
+        ..running(TimeSignature::FOUR_FOUR)
+    };
+    let held = call_all(
+        module.as_mut(),
+        TransportInfo::new(SAMPLE_RATE, stopped, 64.0 / BEAT as f64),
+        64,
+    );
+    assert!(held[2..].iter().all(|gate| highs(gate).is_empty()));
+    module.displays(&mut lights);
+    assert_eq!(lights, [0.0; 4]);
 }
 
 /// A swing outside its range is held at its ends, and NaN plays even. A
