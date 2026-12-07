@@ -30,12 +30,14 @@ Plays its input back after a set time, for echoes, chorus, and feedback. The tim
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Time** (`time`) | 0.0001 to 2 s, logarithmic | 0.2 s | How long the signal is delayed. |
+| **Quality** (`quality`) | Standard or High | Standard | How finely the delay reads between samples. Standard suits a fixed delay or a feedback comb. High keeps more treble on a sweeping delay, such as a chorus, flanger, or vibrato, and costs more CPU. |
 
 ## Panel
 
-9 by 8 grid units.
+9 by 10 grid units.
 
 - Taps face, with handles on **Time** (`time`)
+- Select: **Quality** (`quality`)
 - Knob: **Time** (`time`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
@@ -45,6 +47,8 @@ Plays its input back after a set time, for echoes, chorus, and feedback. The tim
 Use Delay Line to play a signal back later: an echo, a short slapback, or with a slow LFO on the time input, a chorus.
 
 For repeating echoes, mix the output back into the input through a Mixer. The time input adds seconds to the Time knob.
+
+Quality High helps on a sweeping or modulated delay where the treble matters, such as a chorus, a flanger, or a vibrato. Standard is fine for a fixed delay or a feedback comb, and costs less.
 
 ## Example patch
 

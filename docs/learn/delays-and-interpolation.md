@@ -42,6 +42,19 @@ To keep a smooth curve and preserve high frequencies better across fractional po
 
 A **Catmull-Rom spline** (cubic Hermite interpolation, Catmull and Rom, 1974) fits a cubic polynomial from $y_0$ (at $t = 0$) to $y_1$ (at $t = 1$) whose slope at $t = 0$ is $\tfrac{1}{2}(y_1 - y_{-1})$ and whose slope at $t = 1$ is $\tfrac{1}{2}(y_2 - y_0)$. Because adjacent intervals share the same values and slopes at their endpoints, both the signal and its first derivative stay continuous when a modulated delay sweeps across integer sample boundaries.
 
+## Quality High: the 6-point Lagrange read
+
+Every reader between samples loses some treble halfway between two samples, and the loss grows toward half the sample rate. On a fixed delay the loss is a fixed, gentle tone change. On a sweeping delay, such as a chorus or a flanger, the fraction $t$ moves all the time, so the treble rises and falls with it: a faint flutter.
+
+Quality High reads six samples instead of four, from age $k - 2$ to $k + 3$, and fits the one polynomial of degree 5 that passes through all six (**Lagrange interpolation**, Laakso et al., 1996). More points let the curve follow the signal more closely, so it keeps more treble. Halfway between samples, at a quarter of the sample rate (12 kHz at 48 kHz), Catmull-Rom keeps -1.07 dB and the 6-point read -0.44 dB. At 0.4 of the rate (19.2 kHz), -6.96 dB and -5.29 dB. It is better, not perfect: the top octave still dips.
+
+Two things it does not do:
+
+- **It never makes a frequency louder.** Its response is at most 1 at every fraction and frequency, so an all-pass built on it still never amplifies.
+- **It never changes the shortest delay.** It needs two samples newer than the read point, so below 3 samples it reads with Catmull-Rom, and from 3 to 4 it blends from one to the other. Quality changes the colour of a delay, never its time.
+
+It costs about half as much again as the cubic read. Why not go further? An all-pass interpolator keeps every frequency at full level, but it has its own memory, and when the delay moves that memory rings. A long windowed-sinc read is cleaner still, but needs a table and many more samples, for little gain at these delays. And a cheaper linear read saved only a few percent of a patch's time, so LoomDSP does not offer it ([ADR-0074](../adr/0074-quality-standard-is-todays-sound.md)).
+
 ## Why the delay position uses `f64`
 
 A 32-bit float (`f32`) has 24 bits of significand. At a long delay of 2 seconds at 192 kHz, the delay in samples is `384,000`, which lies between $2^{18}$ (`262,144`) and $2^{19}$ (`524,288`). In that range, the smallest step `f32` can represent is $2^{18 - 23} = 1 / 32 = 0.03125$ samples. A slow modulation of `time` at a long delay would step in jumps of `1/32` sample instead of moving smoothly.

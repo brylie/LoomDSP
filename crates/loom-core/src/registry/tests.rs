@@ -688,6 +688,22 @@ fn refuses_impossible_transient_parameters() {
     assert!(Registry::new().register(fine).is_ok());
 }
 
+/// Only a parameter with choice names can be unmodulated: the flag is for a
+/// setting such as Quality, not for a value modulation could move.
+#[test]
+fn refuses_an_unmodulated_parameter_with_no_choices() {
+    let plain = with_params!(param("quality", 0.0, 1.0, 0.0, "").integer().unmodulated());
+    let error = Registry::new().register(plain).unwrap_err();
+    assert!(error.to_string().contains("choice names"), "{error}");
+    let fine = with_params!(
+        param("quality", 0.0, 1.0, 0.0, "")
+            .integer()
+            .choices(&["Standard", "High"])
+            .unmodulated()
+    );
+    assert!(Registry::new().register(fine).is_ok());
+}
+
 /// A DSP module with two parameters, one display value, and a panel.
 macro_rules! with_panel {
         ($width:expr, $height:expr, [$($widget:expr),*]) => {{

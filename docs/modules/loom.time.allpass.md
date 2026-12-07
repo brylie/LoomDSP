@@ -31,12 +31,14 @@ A delay-based filter that passes every frequency at the same level but smears th
 |---|---|---|---|
 | **Time** (`time`) | 0.0001 to 0.2 s, logarithmic | 0.01 s | Delay time of the all-pass loop. |
 | **Gain** (`gain`) | -0.95 to 0.95 | 0.5 | Feedback and feed-forward coefficient. 0 is a plain delay. |
+| **Quality** (`quality`) | Standard or High | Standard | How finely the delay reads between samples. Standard suits a fixed delay or a feedback comb. High keeps more treble on a sweeping delay, such as a chorus, flanger, or vibrato, and costs more CPU. |
 
 ## Panel
 
-9 by 9 grid units.
+9 by 11 grid units.
 
 - Taps face, with handles on **Time** (`time`)
+- Select: **Quality** (`quality`)
 - Knob: **Time** (`time`)
 - Knob: **Gain** (`gain`)
 
@@ -47,6 +49,8 @@ A delay-based filter that passes every frequency at the same level but smears th
 Use All-Pass to blur the timing of a sound without changing its tone. It passes every frequency at the same level, but delays some more than others.
 
 One All-Pass is subtle. Several in a chain, with different times, spread a short sound into a dense wash, which is how many reverbs start. Gain sets how strong the effect is; at 0 it is a plain delay.
+
+Quality High helps when the time sweeps and the treble matters, as in a phaser-like wash. Standard is fine for a fixed time, as in most reverb chains, and costs less.
 
 ## Example patch
 

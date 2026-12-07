@@ -27,7 +27,7 @@ Two time-domain building blocks (`MT-DELAY-02` and `MT-DELAY-03`) for echoes, ch
 - **Name:** `Delay Line`
 - **Category:** `Time`
 - **Description:** `"Interpolated delay line. The time input adds seconds to the time knob."`
-- **Panel:** `9 × 8` grid units: the taps face, `9 × 5`, at `(0, 0)`, and the knob for `time` at `(3, 5)`, centred under it.
+- **Panel:** `9 × 10` grid units: the taps face, `9 × 5`, at `(0, 0)`, the select list for `quality` at `(1, 5)`, right under it, and the knob for `time` at `(3, 7)`, centred.
 - **Face** (Implemented with #951): the taps face, on a fixed logarithmic axis from 0.1 ms to 2 s: one stem at the time, with the Time handle at height 1, clamped one handle radius below the plot's top, and a "Time 200 ms" readout, and a band to the time it uses while a cable or an assignment moves the time ([module faces, The taps face](module-faces.md#the-taps-face)).
 - **Display value:** `time_now`, labelled `Time now`: the time in seconds it reads at on the last frame of each block, after the Time input and after the clamp to its shortest time, 1 sample, and its longest, the buffer's length. Its range is 0 to 2 s, and a readout says it in the one format for seconds. The face's stem and band read it. Like every display value, it keeps the module scheduled ([module faces, open point 13](module-faces.md#open-points)).
 
@@ -40,13 +40,14 @@ Two time-domain building blocks (`MT-DELAY-02` and `MT-DELAY-03`) for echoes, ch
 | Parameter | Label | Range | Default | Unit | Mapping | Smoothing | Description |
 |---|---|---|---|---|---|---|---|
 | `time` | `Time` | `0.0001` to `2.0` | `0.2` | `"s"` | Logarithmic | `0.01` s | `"How long the signal is delayed."` |
+| `quality` | `Quality` | `Standard`, `High` | `Standard` | | Choices, no modulation | 5 ms crossfade | `"How finely the delay reads between samples. Standard suits a fixed delay or a feedback comb. High keeps more treble on a sweeping delay, such as a chorus, flanger, or vibrato, and costs more CPU."` |
 
 ### All-Pass (`loom.time.allpass`, `MT-DELAY-03`)
 
 - **Name:** `All-Pass`
 - **Category:** `Time`
 - **Description:** `"Delay-line all-pass filter. Passes all frequencies at equal steady-state level while smearing phase, for reverbs and diffusers."`
-- **Panel:** `9 × 9` grid units: the taps face, `9 × 6`, at `(0, 0)`, and the knobs for `time` at `(1, 6)` and `gain` at `(5, 6)`. The face is a row taller than the Delay Line's because it is signed: each half of the plot has half the height, and the extra row keeps the stem at gain 0 visible under its handle.
+- **Panel:** `9 × 11` grid units: the taps face, `9 × 6`, at `(0, 0)`, the select list for `quality` at `(1, 6)`, right under the face as on the Delay Line, and the knobs for `time` at `(1, 8)` and `gain` at `(5, 8)`. The face is a row taller than the Delay Line's because it is signed: each half of the plot has half the height, and the extra row keeps the stem at gain 0 visible under its handle.
 - **Face** (Implemented with #951): the taps face, on a fixed logarithmic axis from 0.1 ms to 200 ms, with the axis at the plot's middle: its impulse response as stems, the stem at 0 at the axis start, a negative stem below the axis and hollow, close stems merged into a dashed falling line, with the Time handle at the height of its first echo, `1 - gain²`, and a "Time 10.0 ms" readout, and a band while a cable or an assignment moves the time. Gain stays a knob ([module faces, The taps face](module-faces.md#the-taps-face)).
 - **Display value:** `time_now`, as the Delay Line's, after the clamp to its 2-sample floor and its longest time. Its range is 0 to 0.2 s.
 
@@ -60,10 +61,11 @@ Two time-domain building blocks (`MT-DELAY-02` and `MT-DELAY-03`) for echoes, ch
 |---|---|---|---|---|---|---|---|
 | `time` | `Time` | `0.0001` to `0.2` | `0.01` | `"s"` | Logarithmic | `0.01` s | `"Delay time of the all-pass loop."` |
 | `gain` | `Gain` | `-0.95` to `0.95` | `0.5` | `""` | Linear | `0.005` s | `"Feedback and feed-forward coefficient. 0 is a plain delay."` |
+| `quality` | `Quality` | `Standard`, `High` | `Standard` | | Choices, no modulation | 5 ms crossfade | `"How finely the delay reads between samples. Standard suits a fixed delay or a feedback comb. High keeps more treble on a sweeping delay, such as a chorus, flanger, or vibrato, and costs more CPU."` |
 
 ### Equations and order of operations
 
-Both modules share one circular buffer and one 4-point Catmull-Rom (cubic Hermite) reader. Each frame $n$ runs these steps in order:
+Both modules share one circular buffer and one reader. At Quality Standard it is the 4-point Catmull-Rom (cubic Hermite) read below; at High it is the 6-point Lagrange read of rule 11. Each frame $n$ runs these steps in order:
 
 1. **Base parameter values.** The `time` knob is smoothed in its normalised 0 to 1 position over 10 ms (`ParamSpec::normalize` and `ParamSpec::denormalize`), matching the engine's `ParamFill` glide when an assignment is added or removed. On the all-pass, `gain` is smoothed linearly over 5 ms and clamped to $[-0.95, 0.95]$.
 
@@ -81,7 +83,7 @@ Both modules share one circular buffer and one 4-point Catmull-Rom (cubic Hermit
 
    $$k = \lfloor d \rfloor \in \mathbb{Z}, \qquad t = d - k \in [0, 1)$$
 
-3. **4-point Catmull-Rom cubic read.** Let $b(m)$ be the sample in the circular buffer at age $m$ samples behind the current write index ($m = 0$ is the current write slot, $m = 1$ is the sample written on frame $n - 1$, and so on). Read the four points surrounding $d$:
+3. **4-point Catmull-Rom cubic read** (Quality Standard). Let $b(m)$ be the sample in the circular buffer at age $m$ samples behind the current write index ($m = 0$ is the current write slot, $m = 1$ is the sample written on frame $n - 1$, and so on). Read the four points surrounding $d$:
 
    $$y_{-1} = b(k - 1), \quad y_0 = b(k), \quad y_1 = b(k + 1), \quad y_2 = b(k + 2)$$
 
@@ -142,7 +144,7 @@ Ignoring the filter, a string tuned to A3 ($f_0 = 220\text{ Hz}$) at $f_s = 48\,
 
 3. **With a stereo input, the engine runs two copies (`PerChannel`), while `time` is downmixed (`Downmix`).** *Why:* stereo audio needs independent left and right delay buffers (`~768 KB` total for a stereo 2 s delay line at 48 kHz), while a single delay time keeps both channels at the same delay unless the user splits them on purpose ([stereo spec](stereo.md)).
 
-4. **Catmull-Rom 4-point cubic interpolation, always on in M1.** *Why:* linear interpolation attenuates high frequencies whenever the delay sits between samples, which makes treble flutter during chorus sweeps and turns feedback loops dull (Laakso et al., 1996). Catmull-Rom (cubic Hermite) has continuous tangents ($C^1$) across sample boundaries, so sweeps stay smooth. A `Quality` selector (`TR-06`) waits until a library-wide pattern is chosen for all modules with `TR-06`.
+4. **Catmull-Rom 4-point cubic interpolation, always on in M1.** *Why:* linear interpolation attenuates high frequencies whenever the delay sits between samples, which makes treble flutter during chorus sweeps and turns feedback loops dull (Laakso et al., 1996). Catmull-Rom (cubic Hermite) has continuous tangents ($C^1$) across sample boundaries, so sweeps stay smooth. It is Quality Standard, the default, so every saved patch sounds as before (rule 11).
 
 5. **Read position, clamping, and splitting into $k$ and $t$ use `f64`; sample storage and interpolation math use `f32`.** *Why:* at `2.0 s` and `192 kHz`, the buffer index reaches `384,000`, where `f32` has a step size of `1/32` of a sample (`0.03125`). Computing the delay in `f64` keeps fractional steps smooth at every delay length and sample rate, while keeping the buffer in `f32` halves memory bandwidth.
 
@@ -155,6 +157,13 @@ Ignoring the filter, a string tuned to A3 ($f_0 = 220\text{ Hz}$) at $f_s = 48\,
 9. **With `gain = 0`, `loom.time.allpass` is a plain delay and is bit-identical to `loom.time.delay` for the same delay in samples ($d \ge 2$).** Denormals in the all-pass are flushed to `0.0` only on the feedback product $g \cdot r[n]$ when $|g \cdot r[n]| < 10^{-20}$ (matching `safety.rs`). *Why:* flushing $w[n]$ itself would zero out quiet input samples even when $g = 0$. Flushing only $g \cdot r[n]$ stops idle reverb tails from decaying into denormals while leaving $g = 0$ exact. (Because the two `time` knobs have different maximums, setting the same number of seconds on both knobs can round by 1 ULP in normalised position; the bit-identical guarantee is for the same delay $d$ in samples.)
 
 10. **Fractional delays and `time` modulation colour high frequencies near Nyquist slightly.** *Why:* at an integer delay $D$ ($t = 0$), the Schroeder transfer function has $|H(e^{j\omega})| = 1$ at every frequency up to Nyquist. At fractional delays ($t \in (0, 1)$), the 4-point Catmull-Rom FIR interpolator has $|F_t(e^{j\omega})| \le 1$ across the spectrum with high-frequency attenuation near Nyquist (so the fixed-delay Schroeder all-pass never amplifies any steady-state frequency), without introducing extra filter state in the read head when `time` moves (Laakso et al., 1996).
+
+11. **Quality picks the read: Standard is the Catmull-Rom cubic, High the 6-point, 5th-order Lagrange polynomial** ([DSP algorithms, Quality](dsp-algorithms.md#quality), [ADR-0074](../adr/0074-quality-standard-is-todays-sound.md)). High reads the six samples from $k - 2$ to $k + 3$ and keeps more of the top octave on a sweeping delay: at $t = 0.5$ it is -0.44 dB at a quarter of the sample rate where Catmull-Rom is -1.07 dB, and -5.29 dB at 0.4 of the rate where Catmull-Rom is -6.96 dB. It does not restore the top octave. Its read never gains ($|H| \le 1$ at every $t$ and frequency), so the All-Pass still never amplifies (rule 10).
+    - **One shortest delay for both levels.** High needs two samples newer than $k$, so below 3 samples it reads Catmull-Rom, and from 3 to 4 samples it blends from the Catmull-Rom read to the Lagrange read by the distance past 3. Both modules use the same 3, though the Delay Line could read one sample shorter, so rule 9 holds at both levels. Quality changes the colour, never the time: the clamps of rule 6 are the same at both levels. *Why the blend:* a plain switch at 3 samples bends a sweep as sharply as the Lagrange read bends at a whole sample; the blend keeps the read smooth where it starts.
+    - **The longest delay.** At $k = N_{\max}$, High reads up to $k + 3$, which the four guard samples of rule 2 hold.
+    - **A change crossfades over 5 ms** from the old read to the new, with linear gains, as the two reads are of the same samples and so correlated. A change back during a fade turns it round where it is. In the All-Pass the blended read feeds the loop. A MIDI-mapped change fades the same way as a change on the screen.
+    - **No modulation.** Quality is not a modulation target; a MIDI mapping can still drive it (`ParamOptions::unmodulated`).
+    - **When High helps:** a sweeping or modulated delay where the treble matters, such as a chorus, a flanger, or a vibrato. Standard is fine for a fixed delay or a feedback comb.
 
 ## Acceptance criteria
 
@@ -170,12 +179,15 @@ Ignoring the filter, a string tuned to A3 ($f_0 = 220\text{ Hz}$) at $f_s = 48\,
 - [x] `crates/loom-modules/tests/no_alloc.rs` runs both modules while their `time` and `gain` parameters and `time` input change during playback, with zero allocations on the audio thread. (test)
 - [x] Given `loom.time.delay` patched in a cable feedback loop without `loom.time.delay1`, the compiler reports 1 inserted delay, the echo period is `delay_samples + 1`, and the output is bit-identical at host buffer sizes 1, 32, 77, and 1024. (engine test)
 - [x] Both modules declare `in: PerChannel`, `time: Downmix`, and `out: PerChannel`, and independent left and right delay and all-pass paths through the engine process each channel without crosstalk. (engine test)
+- [x] Each read is exact on polynomials up to its degree (Catmull-Rom 2, Lagrange 5), exact on whole samples, matches the levels of rule 11 at $t = 0.5$ within 0.01 dB, and never gains on a grid of $t$ and frequency (`each_reader_is_exact_up_to_its_degree`, `each_reader_keeps_its_treble_halfway_between_samples`, `neither_reader_amplifies`). (unit test)
+- [x] Below 3 samples High reads Catmull-Rom; it crosses 3 and 4 samples smoothly; a High read at the longest delay stays in the buffer; and the All-Pass at `gain = 0` equals the Delay Line at both levels (`below_its_fallback_a_high_read_is_catmull_rom`, `a_high_read_crosses_its_fallback_smoothly`, `a_high_read_at_the_longest_delay_stays_inside_the_buffer`, `allpass_with_no_gain_is_a_delay_at_both_levels`). (unit test)
+- [x] A Quality change on white noise crossfades over 5 ms with linear gains, at block sizes 1, 77, and 512, with no step larger than either level takes there; a change back turns the fade round; at the shortest delay a change does nothing; a MIDI-mapped change plays the same as a screen change (`a_quality_change_crossfades_the_delay_lines_reads`, `a_quality_change_crossfades_the_allpass`, `a_quality_change_back_turns_the_fade_round`, `at_the_shortest_delay_quality_changes_nothing`, `a_mapped_control_change_fades_quality_as_a_screen_edit_does`). (unit and engine tests)
+- [x] Quality is a select list in the same place on both panels, Standard by default, and a modulation assignment to it is refused (`quality_is_the_same_setting_on_both_lines`, `an_unmodulated_choice_takes_no_modulation_but_takes_midi`). Every reference render of the Delay Line, the All-Pass, the Delay, and the Reverb is unchanged. (test)
 - [x] `examples/patches/plucked-string.ron` passes `loom-cli check` with no compiler-inserted delays and renders a plucked note with `loom-cli render`. (CLI check)
 
 ## Out of scope
 
 - **A frequency-based all-pass filter (`MT-FILTER-12`)** tuned by pitch for building phasers (`MT-FX-02`). Added to the module catalogue as a separate M3 entry.
-- **A `Quality` selector parameter (`TR-06`).** Waits for a library-wide design for the `Quality` trait across oscillators, delays, and samplers.
 - **A pitch input (`SignalType::Pitch`) for tuned delay lines.** Planned for string models and comb filters (`MT-FILTER-05`, `MT-SRC-10`).
 - **Multi-tap, feedback, filtering, ping-pong, tempo sync, and time-change modes (`MT-DELAY-04`).** In the finished [Delay](delay-effect.md).
 - **Patch-wide memory limits (`NFR-SEC-02`).** A per-module cap does not stop a patch from adding many delays; a patch-level memory budget belongs in its own specification and issue.

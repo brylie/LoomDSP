@@ -536,7 +536,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     assert_eq!(faces[3], 3, "the Delay, the Delay Line, and the All-Pass");
     // The All-Pass is the one signed face: each half has half the plot, so
     // its face is a row taller and a stem at gain 0 shows under its handle.
-    for (id, size) in [("loom.time.delay", (9, 8)), ("loom.time.allpass", (9, 9))] {
+    // Each panel has its Quality list under the face (delay.md, rule 11).
+    for (id, size) in [("loom.time.delay", (9, 10)), ("loom.time.allpass", (9, 11))] {
         let d = loom_modules::registry().get(id).expect(id);
         assert_eq!((d.panel.width, d.panel.height), size, "{id}'s panel");
     }

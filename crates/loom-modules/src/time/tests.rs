@@ -603,3 +603,203 @@ fn a_lines_time_now_reads_in_the_one_format() {
         assert_eq!(text(&read), "200 ms", "{}", d.id);
     }
 }
+
+/// The sample rate of the Quality tests.
+const QUALITY_RATE: f32 = 48_000.0;
+
+/// Seeded white noise, `frames` long.
+fn white_noise(frames: usize) -> Vec<f32> {
+    let mut seed = 0x9e37_79b9_u32;
+    (0..frames)
+        .map(|_| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 8) as f32 / (1u32 << 24) as f32 * 2.0 - 1.0
+        })
+        .collect()
+}
+
+/// Plays `input` through `module` in blocks of `block` frames, with `time`
+/// on the Time input, setting Quality to each `(frame, choice)` of
+/// `changes` at the start of that frame.
+fn play_quality(
+    module: &mut dyn Module,
+    quality: usize,
+    input: &[f32],
+    time: f32,
+    changes: &[(usize, f32)],
+    block: usize,
+) -> Vec<f32> {
+    let mut out = vec![0.0; input.len()];
+    let time_in = vec![time; input.len()];
+    let mut start = 0;
+    while start < input.len() {
+        for &(frame, choice) in changes {
+            if frame == start {
+                module.set_param(quality, choice);
+            }
+        }
+        // Stop each block at the next change, so it lands on its frame.
+        let next = changes.iter().map(|&(f, _)| f).filter(|&f| f > start).min();
+        let end = (start + block).min(input.len()).min(next.unwrap_or(usize::MAX));
+        run(
+            module,
+            QUALITY_RATE,
+            &[&input[start..end], &time_in[start..end]],
+            &[true, true],
+            &mut [&mut out[start..end]],
+            &[],
+        );
+        start = end;
+    }
+    out
+}
+
+/// The largest step between neighbouring samples of `out` over `frames`.
+fn largest_step(out: &[f32], frames: std::ops::Range<usize>) -> f32 {
+    frames.map(|i| (out[i] - out[i - 1]).abs()).fold(0.0, f32::max)
+}
+
+/// The frame the Quality tests change Quality on, and the fade's length in
+/// frames: 5 ms.
+const SWITCH: usize = 1_000;
+/// 5 ms at [`QUALITY_RATE`].
+const FADE: usize = 240;
+
+/// Switching Quality crossfades the two reads over 5 ms with linear gains,
+/// on white noise at a fractional delay: the first frame is still the
+/// Standard read, each frame of the fade is the straight line between the
+/// two reads, and after it the line plays High. The output is the same at
+/// block sizes 1, 77, and 512, and no step across the switch is larger than
+/// the largest step either read takes there.
+#[test]
+fn a_quality_change_crossfades_the_delay_lines_reads() {
+    let input = white_noise(2_000);
+    // The knob at its shortest, 0.1 ms; the Time input adds the rest, so
+    // the line reads 10.37 samples back.
+    let time = 10.37 / QUALITY_RATE - 0.000_1;
+    let quality = Delay::QUALITY;
+    let render = |changes: &[(usize, f32)], block| {
+        let mut m = make_delay(QUALITY_RATE, 0.000_1);
+        play_quality(m.as_mut(), quality, &input, time, changes, block)
+    };
+    let standard = render(&[], 512);
+    let high = render(&[(0, 1.0)], 512);
+    let switched = render(&[(SWITCH, 1.0)], 512);
+    for block in [1, 77] {
+        assert_eq!(render(&[(SWITCH, 1.0)], block), switched, "block {block}");
+    }
+    assert_eq!(switched[..=SWITCH], standard[..=SWITCH]);
+    for n in SWITCH..SWITCH + FADE {
+        let mix = (n - SWITCH) as f32 / FADE as f32;
+        let want = standard[n] + mix * (high[n] - standard[n]);
+        assert!((switched[n] - want).abs() < 1e-5, "frame {n}");
+    }
+    assert_eq!(switched[SWITCH + FADE..], high[SWITCH + FADE..]);
+    assert_ne!(standard[SWITCH + FADE..], high[SWITCH + FADE..], "High reads otherwise");
+    let region = SWITCH - 10..SWITCH + FADE + 10;
+    let bound = largest_step(&standard, region.clone()).max(largest_step(&high, region.clone()));
+    assert!(largest_step(&switched, region) <= bound);
+}
+
+/// A change back during a fade turns it round where it is, so the output
+/// never jumps: halfway to High, a change back to Standard fades back over
+/// the same distance, and then the line plays Standard again.
+#[test]
+fn a_quality_change_back_turns_the_fade_round() {
+    let input = white_noise(2_000);
+    let time = 10.37 / QUALITY_RATE - 0.000_1;
+    let back = SWITCH + 100;
+    let mut m = make_delay(QUALITY_RATE, 0.000_1);
+    let turned = play_quality(
+        m.as_mut(),
+        Delay::QUALITY,
+        &input,
+        time,
+        &[(SWITCH, 1.0), (back, 0.0)],
+        64,
+    );
+    let mut m = make_delay(QUALITY_RATE, 0.000_1);
+    let standard = play_quality(m.as_mut(), Delay::QUALITY, &input, time, &[], 64);
+    let mut m = make_delay(QUALITY_RATE, 0.000_1);
+    let high = play_quality(m.as_mut(), Delay::QUALITY, &input, time, &[(0, 1.0)], 64);
+    // The mix climbs to 100/240, then falls back by the same steps.
+    for n in back..back + 100 {
+        let mix = (100 - (n - back)) as f32 / FADE as f32;
+        let want = standard[n] + mix * (high[n] - standard[n]);
+        assert!((turned[n] - want).abs() < 1e-5, "frame {n}");
+    }
+    assert_eq!(turned[back + 100..], standard[back + 100..]);
+}
+
+/// At the shortest delay both levels read alike, as High falls back to
+/// Catmull-Rom there, so a Quality change changes nothing: Quality never
+/// changes the time, only the colour.
+#[test]
+fn at_the_shortest_delay_quality_changes_nothing() {
+    let input = white_noise(1_500);
+    // Far below the shortest time: the line clamps it.
+    let time = -1.0;
+    let mut m = make_delay(QUALITY_RATE, 0.000_1);
+    let standard = play_quality(m.as_mut(), Delay::QUALITY, &input, time, &[], 64);
+    let mut m = make_delay(QUALITY_RATE, 0.000_1);
+    let switched = play_quality(m.as_mut(), Delay::QUALITY, &input, time, &[(SWITCH, 1.0)], 64);
+    assert_eq!(switched, standard);
+    let mut m = make_allpass(QUALITY_RATE, 0.000_1, 0.5);
+    let standard = play_quality(m.as_mut(), Allpass::QUALITY, &input, time, &[], 64);
+    let mut m = make_allpass(QUALITY_RATE, 0.000_1, 0.5);
+    let switched = play_quality(m.as_mut(), Allpass::QUALITY, &input, time, &[(SWITCH, 1.0)], 64);
+    assert_eq!(switched, standard);
+}
+
+/// The All-pass crossfades too: the first frame after a change is the
+/// Standard read, no step across the switch is larger than the largest
+/// step either level takes there, and it never gains: its output stays
+/// within the size a level-1 noise can reach through an all-pass of gain
+/// 0.5, as at either level alone. The output is the same at block sizes 1,
+/// 77, and 512.
+#[test]
+fn a_quality_change_crossfades_the_allpass() {
+    let input = white_noise(2_000);
+    let time = 10.37 / QUALITY_RATE - 0.000_1;
+    let render = |changes: &[(usize, f32)], block| {
+        let mut m = make_allpass(QUALITY_RATE, 0.000_1, 0.5);
+        play_quality(m.as_mut(), Allpass::QUALITY, &input, time, changes, block)
+    };
+    let standard = render(&[], 512);
+    let high = render(&[(0, 1.0)], 512);
+    let switched = render(&[(SWITCH, 1.0)], 512);
+    for block in [1, 77] {
+        assert_eq!(render(&[(SWITCH, 1.0)], block), switched, "block {block}");
+    }
+    assert_eq!(switched[..=SWITCH], standard[..=SWITCH]);
+    assert_ne!(switched[SWITCH + FADE..], standard[SWITCH + FADE..]);
+    let region = SWITCH - 10..SWITCH + FADE + 10;
+    let bound = largest_step(&standard, region.clone()).max(largest_step(&high, region.clone()));
+    assert!(largest_step(&switched, region) <= bound);
+    let peak = |out: &[f32]| out.iter().fold(0.0f32, |m, x| m.max(x.abs()));
+    assert!(peak(&switched) <= peak(&standard).max(peak(&high)) * 1.05);
+}
+
+/// Quality is a select list in the same place on both panels, right under
+/// the face and above the knobs, with the same choices, Standard by
+/// default, and it takes no modulation (dsp-algorithms.md, Quality).
+#[test]
+fn quality_is_the_same_setting_on_both_lines() {
+    for descriptor in [&DELAY, &ALLPASS] {
+        let index = descriptor.param_index("quality").unwrap();
+        let spec = &descriptor.params[index];
+        assert_eq!(spec.options.choices, ["Standard", "High"]);
+        assert_eq!(spec.default, 0.0);
+        assert!(!spec.takes_modulation(), "{}", descriptor.id);
+        let widget = descriptor.panel.widgets.iter().find(|w| w.binds("quality")).unwrap();
+        assert_eq!(widget.kind, loom_core::WidgetKind::Select);
+        assert_eq!(widget.x, 1, "{}", descriptor.id);
+        let face = descriptor
+            .panel
+            .widgets
+            .iter()
+            .find(|w| matches!(w.kind, loom_core::WidgetKind::Face { .. }))
+            .unwrap();
+        assert_eq!(widget.y, face.y + descriptor.widget_size(face).1, "{}", descriptor.id);
+    }
+}

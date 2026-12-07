@@ -83,6 +83,23 @@ An algorithm documents the input it accepts and does not check it in a release b
 7. Break it on purpose once, and see a test fail.
 8. Wrap it in a module for ports, mapping, smoothing, and guards.
 
+## Quality
+
+The rules for every module with the Quality trait (TR-06, [ADR-0074](../adr/0074-quality-standard-is-todays-sound.md)). Each module's own spec says what each level does to it.
+
+1. **Two levels, Standard and High,** a select list named `quality` with those choices in that order, in every module with the trait. A module may give both the same meaning, but High always costs more and is cleaner.
+2. **Standard is today's sound** and the default, also for a patch saved with no `quality`. Its read stays bit-identical to the plain call, so no saved patch and no reference render changes.
+3. **No level adds latency** until latency compensation exists (#538). A level that needs oversampling filters waits for it, as the Ladder's does.
+4. **A change crossfades over 5 ms** from the old sound to the new with linear gains, where the two are correlated, as two reads of one buffer are. A change back during a fade turns it round where it is.
+5. **No modulation.** The parameter is `ParamOptions::unmodulated`: not a modulation target, not a schedule edit, and still a MIDI-mapping target. The registry refuses the flag on a parameter with no choice names.
+
+**Reads between samples.** `delay::Interpolation` names the two reads: `CatmullRom` (Standard) and `Lagrange6` (High). `DelayLine::tick_with`, `DelayLine::read_with`, and `Allpass::tick_with` read with one; `tick_between` blends the reads of two by a mix, for the crossfade of rule 4. The plain `tick` and `read` are Catmull-Rom, so the Delay, the Reverb, and the pitch shifter keep their sound.
+
+- **High is the 6-point, 5th-order Lagrange read** of the six samples around the read position. It passes through every sample and never gains: $|H| \le 1$ at every fraction and every frequency up to half the rate. At $t = 0.5$ it keeps -0.44 dB at a quarter of the rate and -5.29 dB at 0.4 of it, against Catmull-Rom's -1.07 and -6.96 dB. It keeps more of the top octave; it does not restore it.
+- **Below 3 samples High reads Catmull-Rom,** and from 3 to 4 it blends from one to the other by the distance past 3, so Quality never changes the shortest delay and a sweep across 3 does not bend. `LAGRANGE6_LOWEST` is the 3.
+- **What it costs.** On a sweeping read, in 128-frame blocks, High costs +58% over Standard on the Delay Line's read (951 against 602 ns) and +48% on the All-Pass's (1146 against 776 ns). That is a small share of a module graph: the graph around the Delay Line takes 3.78 to 4.67 µs a block. `crates/loom-modules/benches/engine.rs` times both reads (`delay-line/quality`, `allpass/quality`).
+- **Left out.** A linear read was benched and saved about 3 to 4% of the graph, under the 25% bar (ADR-0074). An all-pass (Thiran) read has state that rings when the delay moves. A windowed sinc needs a longer kernel and a table, for little gain over the 6-point Lagrange at these delays.
+
 ## Algorithms and sources
 
 Each row says how far its source was checked.
@@ -116,6 +133,7 @@ Where a text and the code differ, the row says how. No difference calls for a ch
 | `euclid::Pattern` | G. Toussaint, "The Euclidean Algorithm Generates Traditional Musical Rhythms", BRIDGES 2005, pages 47 to 56 | Read | The code's patterns match the paper's, up to rotation. The closed form is from first principles, and a test checks it and its even spread |
 | `DelayLine`, `interpolate::catmull_rom` | E. Catmull and R. Rom, "A Class of Local Interpolating Splines", in *Computer Aided Geometric Design*, 1974, pages 317 to 326 | Record | Publisher record, DOI 10.1016/b978-0-12-079050-0.50020-5. We found no open copy of the text. A test checks the four weights against the formula. `DelayLine`, the wavetable reader, and `SampleRead` share the one function |
 | `Allpass` | M. R. Schroeder and B. F. Logan, "'Colorless' Artificial Reverberation", IRE Transactions on Audio AU-9(6), 1961, pages 209 to 214 | Record | Publisher record, DOI 10.1109/tau.1961.1166351. We found no open copy of the text. A test checks the flat response |
+| `interpolate::lagrange6`, `delay::Interpolation::Lagrange6` | T. I. Laakso, V. Välimäki, M. Karjalainen, and U. K. Laine, "Splitting the Unit Delay: Tools for Fractional Delay Filter Design", IEEE Signal Processing Magazine 13(1), 1996, pages 30 to 60 | Record | Publisher record, DOI 10.1109/79.482137. The weights are the Lagrange basis polynomials, from first principles. Tests check that it is exact on polynomials to degree 5 and on whole samples, its level at t = 0.5 at a quarter and 0.4 of the rate, and that it never gains on a grid of t and frequency ([Quality](#quality)) |
 | `DelayLine::read`, `DelayLine::write` | First principles | First principles | A read before the write takes the 4-point read at least 2 samples back, so the newest sample it uses is 1 sample old. Tests check that a whole-sample read is exact and that a shorter delay is held at 2 |
 | `bend`, `soft_limit` (`echo`) | First principles | First principles | `bend(x, knee, ceiling)` is linear up to the knee, then a `tanh` bend toward the ceiling with slope 1 at the knee, and 0 for a sample that is not finite. `soft_limit` is `bend(x, 1, 2)` ([delay effect, rules 15 and 16](delay-effect.md#feedback-and-safety)); Analog's roughness takes its input through `bend(x, 1, 1.5)` (rule 21). Tests check exactness below the knee, the bound of 2, the slope of 1 at the knee, that it rises, that NaN and infinity give 0, and that `bend` with knee 1 and ceiling 2 is the soft limit for any input |
 | `roughness` (`echo`) | C. Raffel and J. Smith, "Practical Modeling of Bucket-Brigade Device Circuits", DAFx-10, 2010 | Read | Section 4.4: a long chain of storage cells distorts by about 1% for every 1,024 stages. The polynomial `u + a u² + b u³`, its even split of the 4% between the second and third harmonics, and its input through `bend(x, 1, 1.5)` are from first principles ([delay effect, rule 21](delay-effect.md#analog-b3)). Tests check 4% on a full-scale sine, within 0.2%, with the two harmonics equal, and that it rises from -1000 to 1000 |
