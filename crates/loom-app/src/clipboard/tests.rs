@@ -836,7 +836,10 @@ fn pasting_a_slot_skips_an_optional_parameter_its_part_lacks() {
 #[test]
 fn a_copy_past_its_limit_names_it_in_mb() {
     let group = Group {
-        lost_audio: vec!["Wavetable"],
+        lost_audio: vec![LostAudio {
+            name: "Wavetable".to_string(),
+            ..LostAudio::default()
+        }],
         past: Some(crate::clipboard::Copied::default().most),
         ..Group::default()
     };
@@ -844,9 +847,10 @@ fn a_copy_past_its_limit_names_it_in_mb() {
     assert!(done.text.ends_with(": it is more than 256 MB"), "{}", done.text);
 }
 
-/// Copy and Paste name the one module that lost its audio, or count only
-/// those that did, after the tiles when not every tile lost it; a paste whose
-/// copy left audio out says so without saying whose (clipboard.md, Audio).
+/// Copy and Paste name the one module that lost its audio, by its label when
+/// it has one, or count only those that did, after the tiles when not every
+/// tile lost it; a paste whose copy left audio out says so without saying
+/// whose (clipboard.md, Audio).
 #[test]
 fn audio_words_name_or_count_only_what_lost_audio() {
     let registry = crate::registry(true);
@@ -873,4 +877,15 @@ fn audio_words_name_or_count_only_what_lost_audio() {
         pasted(&[saw, saw.replace("id: 2", "id: 4").as_str()], NO_AUDIO_COMMENT),
         "Pasted 2 modules: the copy left some audio out"
     );
+
+    // A label names the module, on a tile and inside a sub-patch.
+    let kick = gone.replace("kind:", "label: Some(\"Kick\"), kind:");
+    assert_eq!(pasted(&[&kick, saw], ""), "Pasted 2 modules: Kick without its audio");
+    let snare = also_gone.replace("kind:", "label: Some(\"Snare\"), kind:");
+    let text = format!(
+        "Patch(version: 1, subpatches: {{\"drums\": SubPatch(metadata: Metadata(name: \"Drums\"), modules: [{snare}])}}, \
+         modules: [PatchModule(id: 5, kind: \"loom.struct.subpatch@1\", subpatch: Some(\"drums\")), {saw}])"
+    );
+    let done = Group::from_text(&text, &registry, None).unwrap().done("Pasted");
+    assert_eq!(done.text, "Pasted 2 modules: Snare without its audio");
 }

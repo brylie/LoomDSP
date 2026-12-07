@@ -177,10 +177,10 @@ pub struct Group {
     /// The patch-wide modules the text held, which a paste leaves out
     /// (sub-patches.md, rule 8), as the player knows them.
     left_out: Vec<String>,
-    /// The names of the modules whose audio the group does not hold, also
-    /// inside sub-patch tiles and slots: what Copy, Paste, and a saved
+    /// The modules whose audio the group does not hold, also inside
+    /// sub-patch tiles and slots, each once: what Copy, Paste, and a saved
     /// group's save name or count (clipboard.md, Audio).
-    lost_audio: Vec<&'static str>,
+    lost_audio: Vec<LostAudio>,
     /// The pasted text said that its copy left audio out, without saying
     /// whose, or its audio could not be put back.
     copy_left_audio: bool,
@@ -432,27 +432,30 @@ impl Group {
         module: fn(&mut ResolvedModule) -> bool,
         list: fn(&mut [PatchModule]) -> bool,
         registry: &Registry,
-    ) -> Vec<&'static str> {
-        let each = |modules: &mut [PatchModule], dropped: &mut Vec<&'static str>| {
-            dropped.extend(take_named(modules, list, registry));
-        };
+    ) -> Vec<LostAudio> {
         let mut dropped = Vec::new();
-        for member in &mut self.members {
+        for (at, member) in self.members.iter_mut().enumerate() {
             match member {
                 Member::Module(resolved) => {
                     if module(resolved) {
-                        dropped.push(resolved.descriptor.name);
+                        dropped.push(LostAudio {
+                            place: (None, at, 0),
+                            name: shown_name(resolved.label.as_deref(), resolved.descriptor.name),
+                        });
                     }
                 }
                 Member::Slot(slot) => {
-                    each(std::slice::from_mut(&mut slot.tile), &mut dropped);
-                    each(slot.part.as_mut_slice(), &mut dropped);
+                    let tile = std::slice::from_mut(&mut slot.tile);
+                    dropped.extend(take_named(tile, list, registry, |_| (None, at, 0)));
+                    let part = slot.part.as_mut_slice();
+                    dropped.extend(take_named(part, list, registry, |_| (None, at, 1)));
                 }
                 Member::Instance(_) => {}
             }
         }
-        for definition in self.definitions.values_mut() {
-            each(&mut definition.modules, &mut dropped);
+        for (key, definition) in &mut self.definitions {
+            let place = |index| (Some(key.clone()), index, 0);
+            dropped.extend(take_named(&mut definition.modules, list, registry, place));
         }
         dropped
     }
@@ -465,8 +468,12 @@ impl Group {
         if copied.bytes(encoded) <= most {
             return Some(copied);
         }
-        let dropped = self.keep_audio(ResolvedModule::drop_audio, loom_patch::drop_audio, registry);
-        self.lost_audio.extend(dropped);
+        // A module that lost audio not in memory already is said once.
+        for lost in self.keep_audio(ResolvedModule::drop_audio, loom_patch::drop_audio, registry) {
+            if !self.lost_audio.iter().any(|known| known.place == lost.place) {
+                self.lost_audio.push(lost);
+            }
+        }
         self.past = Some(most);
         None
     }
@@ -547,9 +554,15 @@ impl Group {
             .unwrap_or_default();
         // The names in the text are of files next to another patch, or of ones
         // that another module owns.
-        let mut lost_audio = take_named(&mut patch.modules, loom_patch::drop_audio, registry);
-        for definition in patch.subpatches.values_mut() {
-            lost_audio.extend(take_named(&mut definition.modules, loom_patch::drop_audio, registry));
+        let mut lost_audio = take_named(&mut patch.modules, loom_patch::drop_audio, registry, |at| (None, at, 0));
+        for (key, definition) in &mut patch.subpatches {
+            let place = |at| (Some(key.clone()), at, 0);
+            lost_audio.extend(take_named(
+                &mut definition.modules,
+                loom_patch::drop_audio,
+                registry,
+                place,
+            ));
         }
         // The copy's own comment, and audio that cannot come back, do not
         // say whose audio it was.
@@ -955,7 +968,8 @@ impl Group {
     /// audio` for one module, `2 modules without their audio` for more.
     /// `None` when nothing did.
     pub fn lost_audio(&self) -> Option<String> {
-        lost_audio_words(&self.lost_audio)
+        let names: Vec<&str> = self.lost_audio.iter().map(|lost| lost.name.as_str()).collect();
+        lost_audio_words(&names)
     }
 
     /// The name a saved group's file dialog starts from: for one tile its
@@ -1004,7 +1018,7 @@ impl Group {
             && self.lost_audio.len() == self.members.len()
             && self.members.iter().all(|member| matches!(member, Member::Module(_)));
         let left = self.copy_left_audio.then_some(COPY_LEFT_AUDIO);
-        let mut text = match (lost_audio_words(&self.lost_audio), left) {
+        let mut text = match (self.lost_audio(), left) {
             (None, None) => format!("{done} {what}"),
             (Some(lost), None) if every => format!("{done} {lost}"),
             (Some(lost), None) => format!("{done} {what}: {lost}"),
@@ -1417,17 +1431,42 @@ pub(crate) fn lost_audio_words(names: &[&str]) -> Option<String> {
     }
 }
 
-/// Takes audio out of each of `modules` with `take`, and returns the names
-/// of the modules it took some from.
+/// A module whose audio a group does not hold.
+#[derive(Debug, Clone, PartialEq, Default)]
+struct LostAudio {
+    /// Where it is, so a module is counted once: the definition it is in
+    /// (`None` for a tile), its index there, and for a slot 0 for the tile
+    /// and 1 for its part.
+    place: (Option<String>, usize, u8),
+    /// What the player calls it: its label, otherwise its module's name.
+    name: String,
+}
+
+/// A module's name as the player knows it: its label when it has one,
+/// otherwise its module's name, as [`Group::one_name`] says a tile.
+fn shown_name(label: Option<&str>, module: &str) -> String {
+    label
+        .filter(|label| !label.trim().is_empty())
+        .unwrap_or(module)
+        .to_string()
+}
+
+/// Takes audio out of each of `modules` with `take`, and returns the
+/// modules it took some from, each at the place `place` gives its index.
 fn take_named(
     modules: &mut [PatchModule],
     take: fn(&mut [PatchModule]) -> bool,
     registry: &Registry,
-) -> Vec<&'static str> {
+    place: impl Fn(usize) -> (Option<String>, usize, u8),
+) -> Vec<LostAudio> {
     let mut taken = Vec::new();
-    for one in modules {
+    for (at, one) in modules.iter_mut().enumerate() {
         if take(std::slice::from_mut(one)) {
-            taken.push(registry.resolve(&one.kind).map_or("Unknown module", |d| d.name));
+            let module = registry.resolve(&one.kind).map_or("Unknown module", |d| d.name);
+            taken.push(LostAudio {
+                place: place(at),
+                name: shown_name(one.label.as_deref(), module),
+            });
         }
     }
     taken

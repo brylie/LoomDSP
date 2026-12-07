@@ -607,3 +607,23 @@ fn data_past_the_limit_is_refused() {
     let opened = crate::patch_file::load(&song).unwrap();
     assert_eq!(opened.data_len(), before.data_len());
 }
+
+/// A module that lost audio twice, a missing file and then audio in memory
+/// past the copy's limit, is said once, by its label (clipboard.md, Audio).
+#[test]
+fn a_module_that_lost_audio_twice_is_said_once() {
+    let dir = TempDir::new("audio-copy-twice");
+    let text = r#"Patch(version: 1, modules: [
+        PatchModule(id: 1, kind: "test.data@1", label: Some("Kick"), data: {"table": Buffer(file: "Song.audio/gone.flac")}),
+    ])"#;
+    let mut app = crate::library_tests::app_with(text, &dir.0);
+    let module = ModuleId(1);
+    load(&mut app, module, 0, &kick(&dir));
+    app.copied.most = 0;
+    app.session.selection = [module.0].into();
+    taken(&mut app, App::copy);
+    assert_eq!(
+        app.alerts.status(),
+        "Copied Kick without its audio: it is more than 0 MB"
+    );
+}
