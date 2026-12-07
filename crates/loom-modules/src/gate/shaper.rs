@@ -158,6 +158,7 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
         // block, where the latest value would never show it.
         kind: DisplayKind::Trigger,
         range: DisplayRange::UNIT,
+        text: None,
     }],
     data: &[],
     roles: &[],

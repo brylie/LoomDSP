@@ -27,7 +27,9 @@ Two time-domain building blocks (`MT-DELAY-02` and `MT-DELAY-03`) for echoes, ch
 - **Name:** `Delay Line`
 - **Category:** `Time`
 - **Description:** `"Interpolated delay line. The time input adds seconds to the time knob."`
-- **Panel:** `3 × 3` grid units, with one knob for `time` at `(0, 0)`.
+- **Panel:** `9 × 8` grid units: the taps face, `9 × 5`, at `(0, 0)`, and the knob for `time` at `(3, 5)`, centred under it.
+- **Face** (Implemented with #951): the taps face, on a fixed logarithmic axis from 0.1 ms to 2 s: one stem at the time, with the Time handle at height 1, clamped one handle radius below the plot's top, and a "Time 200 ms" readout, and a band to the time it uses while a cable or an assignment moves the time ([module faces, The taps face](module-faces.md#the-taps-face)).
+- **Display value:** `time_now`, labelled `Time now`: the time in seconds it reads at on the last frame of each block, after the Time input and after the clamp to its shortest time, 1 sample, and its longest, the buffer's length. Its range is 0 to 2 s, and a readout says it in the one format for seconds. The face's stem and band read it. Like every display value, it keeps the module scheduled ([module faces, open point 13](module-faces.md#open-points)).
 
 | Port | Direction | Label | Signal type | Polarity | Channels | Default | Description |
 |---|---|---|---|---|---|---|---|
@@ -44,7 +46,9 @@ Two time-domain building blocks (`MT-DELAY-02` and `MT-DELAY-03`) for echoes, ch
 - **Name:** `All-Pass`
 - **Category:** `Time`
 - **Description:** `"Delay-line all-pass filter. Passes all frequencies at equal steady-state level while smearing phase, for reverbs and diffusers."`
-- **Panel:** `6 × 3` grid units, with knobs for `time` at `(0, 0)` and `gain` at `(3, 0)`.
+- **Panel:** `9 × 9` grid units: the taps face, `9 × 6`, at `(0, 0)`, and the knobs for `time` at `(1, 6)` and `gain` at `(5, 6)`. The face is a row taller than the Delay Line's because it is signed: each half of the plot has half the height, and the extra row keeps the stem at gain 0 visible under its handle.
+- **Face** (Implemented with #951): the taps face, on a fixed logarithmic axis from 0.1 ms to 200 ms, with the axis at the plot's middle: its impulse response as stems, the stem at 0 at the axis start, a negative stem below the axis and hollow, close stems merged into a dashed falling line, with the Time handle at the height of its first echo, `1 - gain²`, and a "Time 10.0 ms" readout, and a band while a cable or an assignment moves the time. Gain stays a knob ([module faces, The taps face](module-faces.md#the-taps-face)).
+- **Display value:** `time_now`, as the Delay Line's, after the clamp to its 2-sample floor and its longest time. Its range is 0 to 0.2 s.
 
 | Port | Direction | Label | Signal type | Polarity | Channels | Default | Description |
 |---|---|---|---|---|---|---|---|
@@ -179,7 +183,7 @@ Ignoring the filter, a string tuned to A3 ($f_0 = 220\text{ Hz}$) at $f_s = 48\,
 
 ## Open points
 
-None.
+- **The face** (#951): Implemented in [module faces, The taps face](module-faces.md#the-taps-face) (its open point 18).
 
 ## References
 

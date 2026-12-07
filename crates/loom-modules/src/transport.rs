@@ -195,6 +195,7 @@ const TRANSPORT_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             description: "1 while the transport runs. The Run toggle shows it while a cable drives Run.",
             kind: DisplayKind::Level,
             range: DisplayRange::UNIT,
+            text: None,
         },
         DisplaySpec {
             name: "beat",
@@ -202,6 +203,7 @@ const TRANSPORT_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             description: "Flashes on each beat.",
             kind: DisplayKind::Trigger,
             range: DisplayRange::UNIT,
+            text: None,
         },
     ],
     data: &[],

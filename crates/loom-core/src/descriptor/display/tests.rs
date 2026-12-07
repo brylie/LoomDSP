@@ -48,3 +48,20 @@ fn a_readout_writes_its_value_by_format() {
         assert_eq!(range.text(f32::INFINITY), "--");
     }
 }
+
+/// A display value in seconds reads in the one format for seconds, whatever
+/// its decimals say, as a knob and a face do (module-faces.md, rule 8).
+#[test]
+fn a_time_reads_in_the_one_format_for_seconds() {
+    let time = DisplayRange {
+        min: 0.0,
+        max: 2.0,
+        unit: "s",
+        format: DisplayFormat::Number { decimals: 3 },
+    };
+    assert_eq!(time.text(0.375), "375 ms");
+    assert_eq!(time.text(0.0124), "12.4 ms");
+    assert_eq!(time.text(0.00004), "0.04 ms");
+    assert_eq!(time.text(8.0), "8.0 s");
+    assert_eq!(time.text(f32::NAN), "--");
+}

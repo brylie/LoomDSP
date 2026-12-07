@@ -65,6 +65,7 @@ pub static FROM_CLOCK: ModuleDescriptor = ModuleDescriptor {
         description: "Lit while the clock runs.",
         kind: DisplayKind::Level,
         range: DisplayRange::UNIT,
+        text: None,
     }],
     data: &[],
     roles: &[],
