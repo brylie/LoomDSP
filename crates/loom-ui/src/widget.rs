@@ -5,8 +5,13 @@
 //!
 //! - `paint(data, bounds, clip, painter, style)`: draws it in `bounds`,
 //!   cut to `clip`.
-//! - `key(data, cx, key, modifiers) -> bool`: a key while it has the focus.
-//!   True when it took the key.
+//! - `key_first(data, cx, key, modifiers, text) -> bool`: a key while it
+//!   has the focus, at the early step of the key route, before hover text,
+//!   Tab, and the keys an element around it takes first. A select's keys
+//!   come here. True when it took the key.
+//! - `key(data, cx, key, modifiers) -> bool`: a key while it has the focus,
+//!   at the later step, after activation. A slider's keys come here. True
+//!   when it took the key.
 //! - `step(data, cx, up) -> bool`: a screen reader's Increment (`up`) or
 //!   Decrement. True when the kind takes these actions at all.
 //! - `press(data, cx, bounds, point) -> bool`: a left press on it. True
@@ -29,13 +34,61 @@
 //! container is the runtime's key route, not any one kind's.
 
 use crate::paint::{PanelStyle, TextPainter};
+use crate::select::{Open, Select, Typed};
 use crate::slider::{Slid, Sliding};
 use loom_ui_core::{Key, Modifiers, Point, Rect, UiId};
 use std::time::Instant;
 
+/// Whether an element hears an event: two facts, which each kind combines
+/// as its rules say. A slider hears a key only when both allow it; a
+/// select's keys ask only for the input layer, and its press for neither.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Gate {
+    /// The element is turned off.
+    pub(crate) off: bool,
+    /// The element is in a layer that takes input.
+    pub(crate) in_layer: bool,
+}
+
+/// The widgets' lasting state, which outlasts one layout: the runtime
+/// keeps it, and a kind's part reaches it here.
+pub(crate) struct Lasting<'a> {
+    /// The sliders' drag, group of keys, and last press (`Pointer::slide`).
+    pub(crate) slide: &'a mut Sliding,
+    /// A select's type-ahead (`Window::typed`).
+    pub(crate) typed: &'a mut Typed,
+    /// The open list of a select, if one is open (`Window::select`).
+    pub(crate) open: Option<&'a Open>,
+}
+
+/// What a part asks the runtime to do once it returns, in order. A part
+/// never calls the runtime: it reads `Cx` and writes these.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Effect {
+    /// Tell the app a slider moved (`App::slid`).
+    Slid(Slid),
+    /// Open the list of the select `id`, showing `select`, with the option
+    /// at `at` highlighted.
+    Open {
+        /// The select.
+        id: UiId,
+        /// What it shows, boxed as in `Widget::Select` so this enum stays small.
+        select: Box<Select>,
+        /// The option to highlight.
+        at: usize,
+    },
+    /// Move the open list's highlight to this option.
+    Highlight(usize),
+    /// Choose the open list's highlighted option, and close it.
+    Choose,
+    /// Close the open list with no choice.
+    Close,
+}
+
 /// What a widget's parts may use and change while they run: the element's
-/// UI ID, the moment, the widgets' lasting state, and the reports for the
-/// app. The runtime makes one for each event and sends the reports after.
+/// UI ID, the moment, whether it hears the event, the widgets' lasting
+/// state, and the effects for the runtime. The runtime makes one for each
+/// event and applies the effects after.
 pub(crate) struct Cx<'a> {
     /// The UI ID of the widget's element.
     pub(crate) id: &'a UiId,
@@ -43,29 +96,30 @@ pub(crate) struct Cx<'a> {
     pub(crate) now: Option<Instant>,
     /// Shift held, as last reported.
     pub(crate) shift: bool,
-    /// False when the element is turned off, or, for a key or an action,
-    /// below the input layer. A part still says whether its kind takes the
-    /// event, but changes nothing.
-    pub(crate) live: bool,
-    /// The sliders' lasting state: the drag, the group of keys, and the
-    /// last press (`Pointer::slide`).
-    pub(crate) slide: &'a mut Sliding,
-    /// What a slider reports to the app through `App::slid`.
-    pub(crate) slid: Vec<Slid>,
+    /// Whether the element hears the event.
+    pub(crate) gate: Gate,
+    /// The widgets' lasting state.
+    pub(crate) lasting: Lasting<'a>,
+    /// What the runtime does after the part returns.
+    pub(crate) effects: Vec<Effect>,
 }
 
 impl<'a> Cx<'a> {
-    /// A context for the widget `id` at `now`, with `shift` held or not,
-    /// `live` or not.
-    pub(crate) fn new(id: &'a UiId, now: Option<Instant>, shift: bool, live: bool, slide: &'a mut Sliding) -> Self {
+    /// A context for the widget `id` at `now`, with `shift` held or not.
+    pub(crate) fn new(id: &'a UiId, now: Option<Instant>, shift: bool, gate: Gate, lasting: Lasting<'a>) -> Self {
         Self {
             id,
             now,
             shift,
-            live,
-            slide,
-            slid: Vec::new(),
+            gate,
+            lasting,
+            effects: Vec::new(),
         }
+    }
+
+    /// True when the element is on and in the layer that takes input.
+    pub(crate) fn live(&self) -> bool {
+        !self.gate.off && self.gate.in_layer
     }
 }
 
@@ -88,7 +142,16 @@ macro_rules! widgets {
                 }
             }
 
-            /// A key while it has the focus. True when it took the key.
+            /// A key while it has the focus, at the key route's early step.
+            /// True when it took the key.
+            pub(crate) fn key_first(&self, cx: &mut Cx<'_>, key: Key, modifiers: Modifiers, text: Option<&str>) -> bool {
+                match self {
+                    $( Self::$variant(data) => crate::$module::key_first(data, cx, key, modifiers, text), )*
+                }
+            }
+
+            /// A key while it has the focus, at the key route's later step.
+            /// True when it took the key.
             pub(crate) fn key(&self, cx: &mut Cx<'_>, key: Key, modifiers: Modifiers) -> bool {
                 match self {
                     $( Self::$variant(data) => crate::$module::key(data, cx, key, modifiers), )*
@@ -141,6 +204,8 @@ widgets! {
     Icon(crate::element::IconLook) => icon,
     /// Boxes the app places by hand.
     Drawing(Vec<crate::paint::Quad>) => drawing,
+    /// A select: a closed list of named choices (section 5, rule 18).
+    Select(Box<Select>) => select,
 }
 
 /// Writes the key, step, press, and grabs parts of a kind that only draws:
@@ -148,6 +213,17 @@ widgets! {
 /// choice is written in the kind's own module, never assumed.
 macro_rules! draws_only {
     ($data:ty) => {
+        /// Takes no key at the early step: this kind only draws.
+        pub(crate) fn key_first(
+            _data: &$data,
+            _cx: &mut crate::widget::Cx<'_>,
+            _key: loom_ui_core::Key,
+            _modifiers: loom_ui_core::Modifiers,
+            _text: Option<&str>,
+        ) -> bool {
+            false
+        }
+
         /// Takes no key: this kind only draws.
         pub(crate) fn key(
             _data: &$data,
@@ -193,6 +269,7 @@ impl Widget {
             Kind::Glyph(glyph) => Some(Self::Glyph(*glyph)),
             Kind::Icon(look) => Some(Self::Icon(*look)),
             Kind::Drawing(quads) => Some(Self::Drawing(quads.clone())),
+            Kind::Select(select) => Some(Self::Select(select.clone())),
             Kind::Row
             | Kind::Column
             | Kind::Stack
@@ -202,11 +279,28 @@ impl Widget {
             | Kind::RadioGroup
             | Kind::Radio
             | Kind::CheckBox
-            | Kind::Select(_)
             | Kind::Space
             | Kind::Slot(_)
             | Kind::Custom(_) => None,
         }
+    }
+}
+
+impl<A: crate::App> crate::Panels<'_, A> {
+    /// Carries out what a widget's part asked for, in order: a slider's
+    /// reports go to the app together, as one batch.
+    pub(crate) fn apply(&mut self, effects: Vec<Effect>) {
+        let mut slid = Vec::new();
+        for effect in effects {
+            match effect {
+                Effect::Slid(report) => slid.push(report),
+                Effect::Open { id, select, at } => self.open_select(&id, *select, at),
+                Effect::Highlight(index) => self.highlight_option(index),
+                Effect::Choose => self.choose_highlighted(),
+                Effect::Close => self.close_select(),
+            }
+        }
+        self.report_slid(slid);
     }
 }
 

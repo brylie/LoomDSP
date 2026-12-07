@@ -21,6 +21,7 @@
 use crate::access::{Access, Action, Role, States, Value};
 use crate::element::{Element, Length, Padding, Placement, ScrollStyle, ShadowStyle};
 use crate::glyph::Glyph;
+use crate::widget::{Cx, Effect};
 use loom_ui_core::{Color, Key, Modifiers, Point, Rect, TextStyle, UiId};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -546,6 +547,141 @@ impl<A: crate::App> crate::Panels<'_, A> {
             self.close_select();
         }
     }
+}
+
+// The select's parts in the runtime's widget list (`crate::widget`).
+
+/// Paints nothing: a select is a row, so its box is its look, and its
+/// label and its V are elements inside it, each drawn as its own kind.
+pub(crate) fn paint(
+    _select: &Select,
+    _bounds: Rect,
+    _clip: Rect,
+    _painter: &mut dyn crate::paint::TextPainter,
+    _style: &crate::paint::PanelStyle,
+) {
+}
+
+/// The WAI-ARIA select-only combobox pattern's keys on a focused select
+/// (section 6, rule 12), at the key route's early step: a focused select's
+/// own keys come before hover text, Tab, and the keys an element around it
+/// takes first. Closed, the keys that open it open its list on the chosen,
+/// the first, or the last option, or on what type-ahead finds. Open, they
+/// move the highlight, choose, or close; Tab chooses and is not taken, so
+/// it moves the focus on after. Asks only that the select is in the layer
+/// that takes input, and has options.
+pub(crate) fn key_first(select: &Select, cx: &mut Cx<'_>, key: Key, modifiers: Modifiers, text: Option<&str>) -> bool {
+    let (Some(now), true) = (cx.now, cx.gate.in_layer) else {
+        return false;
+    };
+    if select.options.is_empty() {
+        return false;
+    }
+    let id = cx.id;
+    let count = select.options.len();
+    let open = cx.lasting.open.filter(|open| &open.id == id);
+    match open {
+        None => {
+            let action = if select.in_cell {
+                cell_key(key, modifiers)
+            } else {
+                closed_key(key, modifiers, text)
+            };
+            let Some(action) = action else {
+                return false;
+            };
+            let at = match action {
+                Closed::OpenOnChosen => select.start().unwrap_or(0),
+                Closed::OpenOnFirst => 0,
+                Closed::OpenOnLast => count - 1,
+                Closed::Type => {
+                    let from = select.start().unwrap_or(count - 1);
+                    cx.lasting
+                        .typed
+                        .find(id, text.unwrap_or_default(), now, &select.options, from)
+                        .unwrap_or(from.min(count - 1))
+                }
+            };
+            cx.effects.push(Effect::Open {
+                id: id.clone(),
+                select: Box::new(select.clone()),
+                at,
+            });
+        }
+        Some(open) => {
+            let Some(action) = open_key(key, modifiers, text) else {
+                return false;
+            };
+            let effect = match action {
+                OpenKey::Move(by) => Effect::Highlight(moved(open.highlight, by, count)),
+                OpenKey::First => Effect::Highlight(0),
+                OpenKey::Last => Effect::Highlight(count - 1),
+                OpenKey::Choose => Effect::Choose,
+                OpenKey::ChooseAndTab => {
+                    cx.effects.push(Effect::Choose);
+                    return false;
+                }
+                OpenKey::Close => Effect::Close,
+                OpenKey::Type => {
+                    let found =
+                        cx.lasting
+                            .typed
+                            .find(id, text.unwrap_or_default(), now, &open.select.options, open.highlight);
+                    match found {
+                        Some(found) => Effect::Highlight(found),
+                        None => return true,
+                    }
+                }
+            };
+            cx.effects.push(effect);
+        }
+    }
+    true
+}
+
+/// Takes no key at the later step: its keys come at the early one.
+pub(crate) fn key(_select: &Select, _cx: &mut Cx<'_>, _key: Key, _modifiers: Modifiers) -> bool {
+    false
+}
+
+/// Takes no step here: a select's Increment and Decrement go with its
+/// Expand and Collapse in the runtime's `select_action`, which also takes
+/// a Click on an option of its open list.
+pub(crate) fn step(_select: &Select, _cx: &mut Cx<'_>, _up: bool) -> bool {
+    false
+}
+
+/// Opens the list for a left press on the select, on its chosen option,
+/// unless it has no options. Asks neither whether it is turned off nor its
+/// layer, as the pointer's hit test already chose it. A press on an open
+/// select never comes here: it is outside the list, which closes.
+pub(crate) fn press(select: &Select, cx: &mut Cx<'_>, _bounds: Rect, _point: Point) -> bool {
+    if select.options.is_empty() {
+        return false;
+    }
+    cx.effects.push(Effect::Open {
+        id: cx.id.clone(),
+        select: Box::new(select.clone()),
+        at: select.start().unwrap_or(0),
+    });
+    true
+}
+
+/// True: a press on a select opens its list, never a drag source's drag.
+pub(crate) fn grabs(_select: &Select) -> bool {
+    true
+}
+
+/// A select of three options with the second chosen, for the tests that
+/// check every widget kind.
+#[cfg(test)]
+pub(crate) fn sample() -> Box<Select> {
+    Box::new(Select::new(
+        "Wave",
+        vec!["Sine".to_owned(), "Saw".to_owned(), "Square".to_owned()],
+        Some(1),
+        tests::SELECT,
+    ))
 }
 
 #[cfg(test)]

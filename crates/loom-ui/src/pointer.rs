@@ -277,22 +277,6 @@ impl<A: App> Panels<'_, A> {
         }
     }
 
-    /// Opens the list of the select `id` for a left press on it, on its
-    /// chosen option, unless it has no options. Returns true when it was a
-    /// select that took the press, which is no click. A press on an open
-    /// select never comes here: it is outside the list, which closes.
-    fn press_select(&mut self, id: &UiId) -> bool {
-        let Some((select, _, _)) = self.window.select_of(id) else {
-            return false;
-        };
-        if select.options.is_empty() {
-            return false;
-        }
-        let at = select.start().unwrap_or(0);
-        self.open_select(id, select, at);
-        true
-    }
-
     /// Wakes the loop for a turn when a select's list changed outside one,
     /// so the view is built again with it.
     fn nudge_for_select(&self) {
@@ -309,15 +293,25 @@ impl<A: App> Panels<'_, A> {
         let Some((widget, bounds)) = self.window.widget_of(id) else {
             return false;
         };
-        let live = !self
-            .window
-            .access_of(id)
-            .is_some_and(crate::access::Access::is_disabled);
+        // A press asks only whether the element is turned off: the hit
+        // test already chose its layer.
+        let gate = crate::widget::Gate {
+            off: self
+                .window
+                .access_of(id)
+                .is_some_and(crate::access::Access::is_disabled),
+            in_layer: true,
+        };
         let (shift, now) = (self.pointer.modifiers.shift, self.pointer.now);
-        let mut cx = crate::widget::Cx::new(id, now, shift, live, &mut self.pointer.slide);
+        let lasting = crate::widget::Lasting {
+            slide: &mut self.pointer.slide,
+            typed: &mut self.window.typed,
+            open: self.window.select.as_ref(),
+        };
+        let mut cx = crate::widget::Cx::new(id, now, shift, gate, lasting);
         let taken = widget.press(&mut cx, bounds, point);
-        let reports = cx.slid;
-        self.report_slid(reports);
+        let effects = cx.effects;
+        self.apply(effects);
         taken
     }
 
@@ -644,7 +638,7 @@ impl<A: App> Panels<'_, A> {
                     // drag, or on a select, is no click.
                     let taken = at.as_ref().is_some_and(|(_, id)| {
                         let id = id.clone();
-                        self.press_widget(&id, point) || self.press_select(&id)
+                        self.press_widget(&id, point)
                     });
                     if !taken {
                         // A press on a drag source may become its drag, with
@@ -858,7 +852,6 @@ pub(crate) fn drags_from<A: App>(window: &Window, customs: &Customs<A>, id: &UiI
         && !turned_off(window, id)
         && !customs.is_custom(id)
         && !window.widget_of(id).is_some_and(|(widget, _)| widget.grabs())
-        && window.select_of(id).is_none()
 }
 
 #[cfg(test)]

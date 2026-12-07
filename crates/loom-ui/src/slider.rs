@@ -36,7 +36,7 @@ pub use sliding::SlidePhase;
 pub(crate) use sliding::{Slid, Sliding};
 
 use crate::paint::{PanelStyle, Quad, TextPainter};
-use crate::widget::Cx;
+use crate::widget::{Cx, Effect};
 use loom_ui_core::{Color, Key, Modifiers, Point, Rect, Size};
 
 /// A slider's sizes, in logical pixels, which the host gives from its
@@ -331,16 +331,28 @@ pub(crate) fn paint(slider: &Slider, bounds: Rect, _clip: Rect, painter: &mut dy
 /// Space, goes on to the container around it. With no moment known it takes
 /// nothing.
 pub(crate) fn key(slider: &Slider, cx: &mut Cx<'_>, key: Key, modifiers: Modifiers) -> bool {
-    let (true, Some(now)) = (cx.live, cx.now) else {
+    let (true, Some(now)) = (cx.live(), cx.now) else {
         return false;
     };
-    let from = cx.slide.key_base(cx.id, slider.position());
+    let from = cx.lasting.slide.key_base(cx.id, slider.position());
     let Some(to) = slider.after_key(from, key, modifiers) else {
         return false;
     };
-    let reports = cx.slide.key(cx.id, from, to, slider.position(), now);
-    cx.slid.extend(reports);
+    let reports = cx.lasting.slide.key(cx.id, from, to, slider.position(), now);
+    cx.effects.extend(reports.into_iter().map(Effect::Slid));
     true
+}
+
+/// Takes no key at the key route's early step: a slider's keys come at
+/// the later one, after activation.
+pub(crate) fn key_first(
+    _slider: &Slider,
+    _cx: &mut Cx<'_>,
+    _key: Key,
+    _modifiers: Modifiers,
+    _text: Option<&str>,
+) -> bool {
+    false
 }
 
 /// A screen reader's Increment or Decrement (section 7, rules 5 and 30):
@@ -349,12 +361,13 @@ pub(crate) fn key(slider: &Slider, cx: &mut Cx<'_>, key: Key, modifiers: Modifie
 /// its steps last left it, which the app may not have laid out yet. Taken
 /// even when not live, where it does nothing.
 pub(crate) fn step(slider: &Slider, cx: &mut Cx<'_>, up: bool) -> bool {
-    if let (true, Some(now)) = (cx.live, cx.now) {
-        let from = cx.slide.key_base(cx.id, slider.position());
+    if let (true, Some(now)) = (cx.live(), cx.now) {
+        let from = cx.lasting.slide.key_base(cx.id, slider.position());
         let reports = cx
+            .lasting
             .slide
             .step(cx.id, from, slider.after_step(from, up), slider.position(), now);
-        cx.slid.extend(reports);
+        cx.effects.extend(reports.into_iter().map(Effect::Slid));
     }
     true
 }
@@ -362,11 +375,11 @@ pub(crate) fn step(slider: &Slider, cx: &mut Cx<'_>, up: bool) -> bool {
 /// A left press at `point` on a slider in `bounds`: a drag, or a reset on
 /// a double-click (section 5, rule 16). Taken unless turned off.
 pub(crate) fn press(slider: &Slider, cx: &mut Cx<'_>, bounds: Rect, point: Point) -> bool {
-    if !cx.live {
+    if cx.gate.off {
         return false;
     }
-    let reports = cx.slide.press(cx.id, *slider, bounds, point, cx.shift, cx.now);
-    cx.slid.extend(reports);
+    let reports = cx.lasting.slide.press(cx.id, *slider, bounds, point, cx.shift, cx.now);
+    cx.effects.extend(reports.into_iter().map(Effect::Slid));
     true
 }
 

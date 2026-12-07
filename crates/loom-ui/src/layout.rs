@@ -244,8 +244,6 @@ pub(crate) struct Record {
     /// For one of the runtime's own widget kinds: the kind, with what it
     /// shows (ADR-0073, `widget.rs`).
     pub(crate) widget: Option<crate::widget::Widget>,
-    /// For a select: what it shows (section 5, rule 18).
-    pub(crate) select: Option<Box<crate::select::Select>>,
     /// For a custom element: its kind ([`Element::custom`]).
     pub(crate) custom: Option<crate::CustomKind>,
     /// For a link inside a rich text: its bytes in its parent's text. It
@@ -1031,10 +1029,6 @@ impl Layout {
             _ => None,
         };
         let widget = crate::widget::Widget::of_kind(&element.kind);
-        let select = match &element.kind {
-            Kind::Select(select) => Some(select.clone()),
-            _ => None,
-        };
         let custom = match element.kind {
             Kind::Custom(kind) => Some(kind),
             _ => None,
@@ -1237,7 +1231,6 @@ impl Layout {
             context_menu,
             drag_source,
             widget,
-            select,
             custom,
             inline: None,
             words: Vec::new(),
@@ -1347,7 +1340,6 @@ impl Layout {
             context_menu: false,
             drag_source: false,
             widget: None,
-            select: None,
             custom: None,
             inline: Some(link.range),
             words: Vec::new(),

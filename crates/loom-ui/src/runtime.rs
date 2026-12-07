@@ -157,8 +157,6 @@ pub struct Runtime<A: App> {
     /// The app changed outside a turn ([`Runtime::mark_view_stale`], for
     /// tests), so the next turn builds its view again even with no update.
     view_stale: bool,
-    /// The text typed into a select's type-ahead (section 6, rule 12).
-    typed: crate::select::Typed,
     /// The layouts of the panels that have elements.
     panels: Window,
     spec: Option<WindowSpec>,
@@ -219,7 +217,6 @@ impl<A: App> Runtime<A> {
             window,
             view: None,
             view_stale: false,
-            typed: crate::select::Typed::default(),
             panels: Window::default(),
             spec: None,
             deadline: None,
@@ -1580,14 +1577,13 @@ impl<A: App> Runtime<A> {
         }
     }
 
-    /// The WAI-ARIA select-only combobox pattern's keys on a focused select
-    /// (section 6, rule 12). Closed, the keys that open it open its list on
-    /// the chosen, the first, or the last option, or on what type-ahead
-    /// finds. Open, they move the highlight, choose, or close; Tab chooses
-    /// and is not taken, so it moves the focus on after. Returns whether
-    /// the key was taken, and whether anything that shows changed.
-    fn select_key(&mut self, event: &Event, now: Instant) -> (bool, bool) {
-        use crate::select::{Closed, OpenKey, cell_key, closed_key, moved, open_key};
+    /// A key on the focused element at the key route's early step, when
+    /// it is one of the runtime's own widgets (`widget.rs`): a select's
+    /// keys (section 6, rule 12). Returns whether the key was taken, and
+    /// whether anything that shows changed: a taken key shows the ring,
+    /// and one the widget let go may still have changed something, as Tab
+    /// on an open list chooses before it moves the focus.
+    fn widget_key_first(&mut self, event: &Event, now: Instant) -> (bool, bool) {
         let Event::Key(KeyEvent::Pressed {
             key, modifiers, text, ..
         }) = event
@@ -1597,66 +1593,30 @@ impl<A: App> Runtime<A> {
         let Some(id) = self.focus.id().cloned() else {
             return (false, false);
         };
-        let Some((select, _, _)) = self.panels.select_of(&id) else {
+        let Some((widget, _)) = self.panels.widget_of(&id) else {
             return (false, false);
         };
-        if select.options.is_empty() || !self.in_input_layer(&id) {
-            return (false, false);
+        let gate = self.widget_gate(&id);
+        let mut cx = Cx::new(&id, Some(now), modifiers.shift, gate, self.lasting());
+        let taken = widget.key_first(&mut cx, *key, *modifiers, text.as_deref());
+        let effects = cx.effects;
+        let changed = !effects.is_empty();
+        self.panels().apply(effects);
+        if !taken {
+            return (false, changed);
         }
         let ring = !self.focus.ring;
-        let count = select.options.len();
-        let open = self.panels.select.clone().filter(|open| open.id == id);
-        let text = text.as_deref();
-        match open {
-            None => {
-                let action = if select.in_cell {
-                    cell_key(*key, *modifiers)
-                } else {
-                    closed_key(*key, *modifiers, text)
-                };
-                let Some(action) = action else {
-                    return (false, false);
-                };
-                let at = match action {
-                    Closed::OpenOnChosen => select.start().unwrap_or(0),
-                    Closed::OpenOnFirst => 0,
-                    Closed::OpenOnLast => count - 1,
-                    Closed::Type => {
-                        let from = select.start().unwrap_or(count - 1);
-                        self.typed
-                            .find(&id, text.unwrap_or_default(), now, &select.options, from)
-                            .unwrap_or(from.min(count - 1))
-                    }
-                };
-                self.panels().open_select(&id, select, at);
-            }
-            Some(open) => {
-                let Some(action) = open_key(*key, *modifiers, text) else {
-                    return (false, false);
-                };
-                match action {
-                    OpenKey::Move(by) => self.panels().highlight_option(moved(open.highlight, by, count)),
-                    OpenKey::First => self.panels().highlight_option(0),
-                    OpenKey::Last => self.panels().highlight_option(count - 1),
-                    OpenKey::Choose => self.panels().choose_highlighted(),
-                    OpenKey::ChooseAndTab => {
-                        self.panels().choose_highlighted();
-                        return (false, true);
-                    }
-                    OpenKey::Close => self.panels().close_select(),
-                    OpenKey::Type => {
-                        if let Some(found) =
-                            self.typed
-                                .find(&id, text.unwrap_or_default(), now, &open.select.options, open.highlight)
-                        {
-                            self.panels().highlight_option(found);
-                        }
-                    }
-                }
-            }
-        }
         self.focus.ring = true;
         (true, ring)
+    }
+
+    /// The widgets' lasting state, for a part's `Cx`.
+    fn lasting(&mut self) -> crate::widget::Lasting<'_> {
+        crate::widget::Lasting {
+            slide: &mut self.pointer.slide,
+            typed: &mut self.panels.typed,
+            open: self.panels.select.as_ref(),
+        }
     }
 
     /// A screen reader's action on a select or its open list (section 7,
@@ -1783,11 +1743,11 @@ impl<A: App> Runtime<A> {
         let Some((widget, _)) = self.panels.widget_of(&id) else {
             return (false, false);
         };
-        let live = self.widget_live(&id);
-        let mut cx = Cx::new(&id, Some(now), modifiers.shift, live, &mut self.pointer.slide);
+        let gate = self.widget_gate(&id);
+        let mut cx = Cx::new(&id, Some(now), modifiers.shift, gate, self.lasting());
         let taken = widget.key(&mut cx, *key, *modifiers);
-        let reports = cx.slid;
-        self.panels().report_slid(reports);
+        let effects = cx.effects;
+        self.panels().apply(effects);
         if !taken {
             return (false, false);
         }
@@ -1796,14 +1756,16 @@ impl<A: App> Runtime<A> {
         (true, ring)
     }
 
-    /// Whether the widget `id` hears keys and actions: not turned off, and
-    /// in the layer that takes input.
-    fn widget_live(&self, id: &UiId) -> bool {
-        let off = self
-            .panels
-            .access_of(id)
-            .is_some_and(crate::access::Access::is_disabled);
-        !off && self.in_input_layer(id)
+    /// Whether the widget `id` is turned off, and whether it is in the
+    /// layer that takes input, for its kind to weigh.
+    fn widget_gate(&self, id: &UiId) -> crate::widget::Gate {
+        crate::widget::Gate {
+            off: self
+                .panels
+                .access_of(id)
+                .is_some_and(crate::access::Access::is_disabled),
+            in_layer: self.in_input_layer(id),
+        }
     }
 
     /// A screen reader's Increment or Decrement on one of the runtime's
@@ -1821,12 +1783,12 @@ impl<A: App> Runtime<A> {
         };
         let target = self.access.ids.borrow().id(request.target_node.0).cloned()?;
         let (widget, _) = self.panels.widget_of(&target)?;
-        let live = self.widget_live(&target);
+        let gate = self.widget_gate(&target);
         let shift = self.pointer.modifiers.shift;
-        let mut cx = Cx::new(&target, Some(now), shift, live, &mut self.pointer.slide);
+        let mut cx = Cx::new(&target, Some(now), shift, gate, self.lasting());
         let taken = widget.step(&mut cx, up);
-        let reports = cx.slid;
-        self.panels().report_slid(reports);
+        let effects = cx.effects;
+        self.panels().apply(effects);
         taken.then_some(false)
     }
 
@@ -2130,7 +2092,7 @@ impl<A: App> Runtime<A> {
                 } else if composing {
                     (false, false)
                 } else {
-                    self.select_key(&event, now)
+                    self.widget_key_first(&event, now)
                 };
                 redraw |= changed;
                 // Escape on hover text comes before the keys an element

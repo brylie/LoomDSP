@@ -304,7 +304,10 @@ impl Window {
             .records()
             .iter()
             .find(|element| element.id.as_ref() == Some(id))?;
-        let select = element.select.as_deref()?.clone();
+        let crate::widget::Widget::Select(select) = element.widget.as_ref()? else {
+            return None;
+        };
+        let select = (**select).clone();
         // Scrolled out of view: nothing of it is left once it is cut by the
         // clip around it in its panel, then by its panel's own clip in the
         // window, as in a slot a container scrolled away. Both cuts go on one
