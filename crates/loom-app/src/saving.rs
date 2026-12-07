@@ -701,16 +701,18 @@ impl App {
         }
     }
 
-    /// Writes `file`, the sub-patch `name`, to the library, after the saves that wait
-    /// already. False when it could not be. The same sub-patch to the same file again
-    /// is one save. Only tests save with no group audio to say.
+    /// [`App::save_library_written`] for a test, with no audio left out: true
+    /// when the file was written or waits.
     #[cfg(test)]
     pub(crate) fn save_library_file(&mut self, file: Patch, target: Target, name: String) -> bool {
         self.save_library_written(file, target, name, false).is_fine()
     }
 
-    /// [`App::save_library_file`], saying whether the file was written now
-    /// or waits, for a command that answers when it ends.
+    /// Writes `file`, the sub-patch or group `name`, to the library, after
+    /// the saves that wait already, and says whether it was written now,
+    /// waits, or could not be. The same file to the same place again is one
+    /// save. `without_audio` says that audio not in memory was left out of
+    /// a saved group, which the save then says.
     pub(crate) fn save_library_written(
         &mut self,
         file: Patch,
