@@ -44,6 +44,7 @@ impl Hierarchy {
         hierarchy.top = Stamped::new(Front {
             exposed: patch.exposed.clone(),
             panel: patch.panel.as_ref().map(DesignedPanel::unheld),
+            group: patch.group,
         });
         hierarchy.read_level(
             &patch.modules,

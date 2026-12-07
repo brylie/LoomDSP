@@ -120,6 +120,12 @@ pub struct Patch {
     /// here. Omitted when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub roles: Vec<String>,
+    /// True for a saved group (`docs/design/sub-patches.md`, Saved groups):
+    /// the module browser pastes its modules loose, as Paste does, where
+    /// another library item goes in as a sub-patch tile. Written only when
+    /// true, so other files do not change.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub group: bool,
 }
 
 /// A module in a patch file.
@@ -576,6 +582,7 @@ impl Patch {
             exposed: Vec::new(),
             panel: None,
             roles: Vec::new(),
+            group: false,
         }
     }
 
