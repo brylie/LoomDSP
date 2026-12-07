@@ -196,6 +196,25 @@ fn panel_nodes(
             designed.hold(index, built);
             continue;
         }
+        // An app list with nothing to choose keeps its place in Tab order,
+        // so it is read-only, not turned off: a reader reaches it and hears
+        // why as its value (panel-widgets.md, App list).
+        if let Some(Detail {
+            kind:
+                WidgetViewKind::Select {
+                    app: Some(loom_canvas::AppList { inert: true, .. }),
+                    ..
+                },
+            ..
+        }) = detail
+        {
+            let built = add(nodes, widget_id, read_only_list(widget, detail, &widget.text), bounds);
+            if !ids.is_live(widget_id) {
+                built.focusable();
+            }
+            designed.hold(index, built);
+            continue;
+        }
         // A control can take keyboard focus, and so can each of its
         // pieces, which focus the control.
         let control = !ids.is_live(widget_id);
@@ -435,6 +454,22 @@ fn slider(name: impl Into<String>, kind: &WidgetViewKind, spec: Option<&ParamSpe
         .action(Action::SetValue)
 }
 
+/// The node of an app list with nothing to choose: a combo box that is
+/// read-only, named as it is while in use, whose value is why ("Not used
+/// for Rest"). It offers nothing to open or step, and stays a focus stop,
+/// as a turned-off node would not.
+fn read_only_list(widget: &Widget, detail: Option<&Detail>, reason: &str) -> Access {
+    let name = detail.map_or(widget.label.as_str(), |detail| detail.name.as_str());
+    let states = States {
+        read_only: true,
+        expanded: Some(false),
+        ..States::default()
+    };
+    Access::new(Role::ComboBox, name)
+        .states(states)
+        .value(Value::Text(reason.to_string()))
+}
+
 /// The node of a control with nothing behind it: the role its kind gives a
 /// live control, so the role does not change under the focus when the
 /// slot fills, turned off, with the reason as its description.
@@ -444,9 +479,7 @@ fn inert(widget: &Widget, detail: Option<&Detail>, reason: &str) -> Access {
         disabled: true,
         ..States::default()
     };
-    // A chord list names the step it edits, as it does while in use.
-    let name = detail.map_or(widget.label.as_str(), |detail| detail.name.as_str());
-    let access = Access::new(role, name).states(off);
+    let access = Access::new(role, widget.label.clone()).states(off);
     match role {
         Role::Slider => {
             // With no parameter to ask, the control's travel, so the node

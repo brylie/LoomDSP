@@ -20,6 +20,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 #[cfg(test)]
+mod picker_tests;
+#[cfg(test)]
 mod tests;
 
 /// What an inert Shape or Inversion list shows while the cell continues the
@@ -459,8 +461,8 @@ impl App {
     /// Works out every chord list from its grid's current cell, the
     /// pattern, and the scale, and publishes what changed: the choices and
     /// state to the scene, which draws them, and the current choice to the
-    /// panel values. A list whose choices change gets a new generation, so
-    /// a pick made in it before the change is dropped.
+    /// panel values. A list whose choices, cell, or use change gets a new
+    /// generation, so a pick made in it before the change is dropped.
     pub(crate) fn fill_chord_lists(&mut self) {
         let mut notes: HashMap<ModuleId, usize> = HashMap::new();
         let mut seen = Vec::new();
@@ -478,7 +480,15 @@ impl App {
             let lists = &mut self.session.chord_lists;
             let before = lists.published.get(&key);
             let generation = match before {
-                Some(before) if before.state.choices == state.choices => before.generation,
+                // A list changes when what it offers, the cell it edits, or
+                // whether it is in use changes (ruling 13).
+                Some(before)
+                    if before.state.choices == state.choices
+                        && before.cell == cell
+                        && before.state.inert == state.inert =>
+                {
+                    before.generation
+                }
                 _ => {
                     lists.generation += 1;
                     lists.generation
@@ -588,9 +598,11 @@ impl App {
         let Some((pattern, steps)) = self.chord_grid(module, grid, slot) else {
             return;
         };
-        if let Some(entry) = picked(Write::Continue, &pattern, lane, step, steps) {
-            self.chord_edit(tile, grid, lane, step, entry);
-        }
+        // An empty cell has nothing to clear, and says nothing.
+        let Some(entry) = picked(Write::Continue, &pattern, lane, step, steps) else {
+            return;
+        };
+        self.chord_edit(tile, grid, lane, step, entry);
         let words = self.chord_cell_words(module, grid, slot, lane, step);
         self.alerts.announce(format!("Cleared, {words}"));
         self.fill_chord_lists();

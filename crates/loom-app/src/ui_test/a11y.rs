@@ -251,6 +251,11 @@ impl<'a> A11yNode<'a> {
         self.raw().is_disabled()
     }
 
+    /// True when it can be read but not changed.
+    pub fn is_read_only(&self) -> bool {
+        self.raw().is_read_only()
+    }
+
     /// True when it is sent hidden, as a node under a panel that owns the
     /// input is (section 7, rule 24).
     pub fn is_hidden(&self) -> bool {
