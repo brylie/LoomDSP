@@ -503,3 +503,54 @@ fn ratios_meet_on_bar_one() {
         assert_eq!(rises_after(gate, reset[n + 2][63]), [0], "gate {}", n + 1);
     }
 }
+
+/// The descriptor's swing, ratio, gate, and light entries are what their
+/// helpers build, and the gate rows step down the tile one row of knobs at
+/// a time. The helpers run when the descriptor is built, at compile time,
+/// so this also runs them once at run time.
+#[test]
+fn the_descriptor_entries_come_from_their_helpers() {
+    for (n, &index) in SWINGS.iter().enumerate() {
+        let spec = CLOCK.params[index];
+        assert_eq!(
+            swing_param(spec.name, spec.label, spec.description),
+            spec,
+            "swing {}",
+            n + 1
+        );
+    }
+    for (n, &index) in RATIOS.iter().enumerate() {
+        let spec = CLOCK.params[index];
+        assert_eq!(
+            ratio_param(spec.name, spec.label, spec.description),
+            spec,
+            "ratio {}",
+            n + 2
+        );
+    }
+    for port in &CLOCK.outputs[3..] {
+        let built = gate_port(port.name, port.label, port.description);
+        assert_eq!(format!("{built:?}"), format!("{port:?}"));
+    }
+    for light in &CLOCK.displays[1..] {
+        let built = gate_light(light.name, light.label, light.description);
+        assert_eq!(format!("{built:?}"), format!("{light:?}"));
+    }
+    assert_eq!(gate_row(2), MAIN_ROW + KNOB_ROWS);
+    assert_eq!(gate_row(4), MAIN_ROW + 3 * KNOB_ROWS);
+}
+
+/// A swing outside its range is held at its ends, and NaN plays even. A
+/// value for an index the Clock does not have changes nothing.
+#[test]
+fn swing_values_are_held_in_range() {
+    assert_eq!(held_swing(f32::NAN), SWING_MIN);
+    assert_eq!(held_swing(10.0), SWING_MIN);
+    assert_eq!(held_swing(95.0), SWING_MAX);
+    assert_eq!(held_swing(60.0), 60.0);
+    let mut module = clock(&[]);
+    module.set_param(CLOCK.params.len(), 70.0);
+    let transport = TransportInfo::new(SAMPLE_RATE, running(TimeSignature::FOUR_FOUR), 0.0);
+    let [phase, ..] = call_all(module.as_mut(), transport, 64);
+    assert_eq!(phase[32].to_bits(), transport.phase_at(32, 1.0).to_bits());
+}
