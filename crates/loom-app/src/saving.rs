@@ -828,11 +828,13 @@ impl App {
                     let write = |patch: &Patch| crate::patch_file::save(patch, &path);
                     // A saved group says how many tiles it holds. A screen
                     // reader hears the short line when the player waited
-                    // for it: on the dialog, on a group's command, or on its
-                    // audio (sub-patches.md, Saved groups).
-                    let group = save.file.group;
-                    let count = group.then(|| crate::clipboard::tiles(group_tiles(&save.file)));
-                    let spoken = before.is_some() || group || save.target.chosen.is_some();
+                    // for it: on the dialog or on its audio (sub-patches.md,
+                    // Library and Saved groups).
+                    let count = save
+                        .file
+                        .group
+                        .then(|| crate::clipboard::tiles(group_tiles(&save.file)));
+                    let spoken = before.is_some() || save.target.chosen.is_some();
                     match store.save_ready(save.file, &path, ready, write) {
                         Ok(saved) => {
                             self.saves.library_store = store;
