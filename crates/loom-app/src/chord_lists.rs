@@ -113,7 +113,7 @@ pub(crate) fn list_words(field: ChordField) -> (&'static str, loom_canvas::Hover
         }
         ChordField::Shape => "The shape of the chord in the grid's selected step.",
         ChordField::Inversion => {
-            "How many of the lowest notes of the chord in the grid's selected step move up an octave. Module setting leaves it to the Inversion knob."
+            "How many of the lowest notes of the chord in the grid's selected step move up an octave. Module setting leaves it to the Inversion number."
         }
     };
     (field.label(), loom_canvas::HoverText::new(field.label(), how, ""))

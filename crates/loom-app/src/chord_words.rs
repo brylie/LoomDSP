@@ -99,7 +99,7 @@ pub(crate) const REST: Word = Word {
 const SCALE_STEP: &str = "scale step";
 
 /// The Inversion list's choice that leaves the field out, so the module's
-/// `inversion` knob decides.
+/// `inversion` number decides.
 pub(crate) const MODULE_SETTING: &str = "module setting";
 
 /// An inversion of 0: the chord as its shape gives it.
