@@ -11,11 +11,13 @@
 //   on, on top of the first.
 // - Phase Shift adds that offset to LFO A's phase, and LFO B reads the
 //   result on its phase input. So voice k plays the wave (k - 1)/8 of a
-//   cycle later than voice 1.
+//   cycle ahead of voice 1.
 //
-// Why the gate goes into Voice Spread: the gate cable tells Voice Spread how
-// many voices there are, and it adds 0 or a whole cycle, which moves no
-// phase, so pressing and releasing a key never moves its tremolo.
+// Why the gate goes into Voice Spread: Voice Spread needs a cable of 8
+// voices to know there are 8, and the gate is one. It adds its offset to
+// what is on its input. A gate is 0 or 1, and 1 is a whole cycle, which
+// Phase Shift wraps away. So pressing or releasing a key never moves a
+// voice's wave.
 //
 // Scale turns LFO B's -1 to 1 into a level from 0.2 to 1, so a voice dips
 // but never goes silent. Amplifier Gain 0.1 leaves room for eight voices:

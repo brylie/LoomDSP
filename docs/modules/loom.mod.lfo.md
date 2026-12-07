@@ -16,8 +16,8 @@ A slow wave. Free mode runs at a rate in Hz, synced mode follows the bar phase, 
 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
-| **Phase** (`phase`) | phase | bar phase | The phase to follow. A cable here drives the LFO in either mode. With no cable, synced mode follows the bar phase. For a different phase per voice, cable another LFO's Phase through Phase Shift. |
-| **Reset** (`reset`) | gate | 0 | A rising gate restarts the wave from phase 0. Free mode, with no phase cable. |
+| **Phase** (`phase`) | phase | bar phase | The phase to follow. A cable here drives the LFO in either mode. With no cable, synced mode follows the bar phase. For a different phase per voice, take a free LFO's Phase through Phase Shift, with Voice Spread on its Offset. |
+| **Reset** (`reset`) | gate | 0 | A rising gate restarts the wave from phase 0. It acts only in Free mode, with no cable on Phase. |
 
 ## Outputs
 
@@ -26,7 +26,7 @@ A slow wave. Free mode runs at a rate in Hz, synced mode follows the bar phase, 
 | **Out** (`out`) | modulation | bipolar | The wave, from -1 to 1. |
 | **Out +90°** (`out90`) | modulation | bipolar | The same wave a quarter cycle ahead. With Out on an XY scope, a sine draws a circle. |
 | **Out +180°** (`out180`) | modulation | bipolar | The same wave half a cycle ahead. For the sine, the triangle, and the square it is Out inverted. |
-| **Out +270°** (`out270`) | modulation | bipolar | The same wave three quarters of a cycle ahead. With the other three outputs, it drives a four-voice chorus. |
+| **Out +270°** (`out270`) | modulation | bipolar | The same wave three quarters of a cycle ahead. With Out, Out +90°, and Out +180° it gives four evenly spaced copies, for a four-voice chorus. |
 | **Phase** (`phase`) | phase | unipolar | The phase, from 0 to 1, that the wave is using. |
 
 ## Parameters
@@ -54,11 +54,18 @@ A slow wave. Free mode runs at a rate in Hz, synced mode follows the bar phase, 
 
 Use LFO for slow, repeating movement: vibrato on a pitch, tremolo on a level, or a sweep on a filter cutoff.
 
-In free mode it runs at Rate, in waves per second. In synced mode it follows a phase input, by default the bar phase, so its waves fit the tempo: Cycles sets how many waves fit in one cycle of the phase input. With Phase unconnected that is one bar; with a cable on Phase it is one cycle of that signal. A cable on Phase drives the LFO in free mode too, Cycles included, and when you pull it the wave runs on at Rate from where it was. Out +90, Out +180, and Out +270 are the same wave a quarter, a half, and three quarters of a cycle ahead. Out and Out +90 of a sine give a quadrature pan, or a circle on an XY scope.
+In free mode it runs at Rate, in waves per second. In synced mode it follows a phase input, by default the bar phase, so its waves fit the tempo: Cycles sets how many waves fit in one cycle of the phase input. With Phase unconnected that is one bar; with a cable on Phase it is one cycle of that signal. A cable on Phase drives the LFO in free mode too, Cycles included, and when you pull it the wave runs on at Rate from where it was. Out +90°, Out +180°, and Out +270° are the same wave a quarter, a half, and three quarters of a cycle ahead. Out and Out +90° of a sine give a quadrature pan, or a circle on an XY scope.
 
 A rising gate on Reset starts the wave again from phase 0 on that frame, so each note meets the wave at the same place. It works in free mode with no cable on Phase, where the LFO makes its own phase. In a polyphonic patch, cable MIDI Note's gate to Reset and each voice restarts on its own note.
 
-To give each voice its own place in the cycle, run a second LFO from this one's Phase output: Voice Spread (Series, amount (N - 1)/N for N voices, with MIDI Note's gate in its input) into Phase Shift's Offset, this LFO's Phase into Phase Shift's Phase, and Phase Shift's output into the second LFO's Phase. The gate tells Voice Spread how many voices there are; it adds 0 or a whole cycle, which moves no phase. The example patch `lfo-phase-spread.ron` is built this way, with 8 voices an eighth of a cycle apart (amount 0.875).
+To give each voice its own place in the cycle, run a second LFO from this one's phase:
+
+- Step 1: Set this LFO to Free, and cable its Phase output to Phase Shift's Phase input.
+- Step 2: Cable MIDI Note's gate to Voice Spread's input, and set Voice Spread to Series, with an amount of (N - 1)/N for N voices: 0.875 for 8.
+- Step 3: Cable Voice Spread's output to Phase Shift's Offset.
+- Step 4: Cable Phase Shift's output to the second LFO's Phase input.
+
+Voice Spread needs a cable of 8 voices to know there are 8, and the gate is one. It adds its offset to what is on its input. A gate is 0 or 1, and 1 is a whole cycle, which Phase Shift wraps away. So pressing or releasing a key never moves a voice's wave. The example patch `lfo-phase-spread.ron` is built this way, with 8 voices an eighth of a cycle apart.
 
 ## Example patch
 

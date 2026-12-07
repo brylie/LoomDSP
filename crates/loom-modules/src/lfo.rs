@@ -27,7 +27,8 @@ pub static LFO: ModuleDescriptor = ModuleDescriptor {
             label: "Phase",
             signal: SignalType::Phase,
             description: "The phase to follow. A cable here drives the LFO in either mode. With no cable, synced mode follows the bar phase. \
-                          For a different phase per voice, cable another LFO's Phase through Phase Shift.",
+                          For a different phase per voice, take a free LFO's Phase through Phase Shift, with \
+                          Voice Spread on its Offset.",
             default: PortDefault::BarPhase,
             range: loom_core::PortRange::Signal,
             channels: Channels::Downmix,
@@ -36,7 +37,7 @@ pub static LFO: ModuleDescriptor = ModuleDescriptor {
             name: "reset",
             label: "Reset",
             signal: SignalType::Gate,
-            description: "A rising gate restarts the wave from phase 0. Free mode, with no phase cable.",
+            description: "A rising gate restarts the wave from phase 0. It acts only in Free mode, with no cable on Phase.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::Downmix,
@@ -74,7 +75,8 @@ pub static LFO: ModuleDescriptor = ModuleDescriptor {
             name: "out270",
             label: "Out +270°",
             signal: SignalType::Modulation,
-            description: "The same wave three quarters of a cycle ahead. With the other three outputs, it drives a four-voice chorus.",
+            description: "The same wave three quarters of a cycle ahead. With Out, Out +90°, and Out +180° it gives four evenly spaced \
+                          copies, for a four-voice chorus.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::PerChannel,

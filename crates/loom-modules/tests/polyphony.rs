@@ -1737,11 +1737,9 @@ fn each_voice_of_an_lfo_resets_on_its_own_gate() {
     }
 }
 
-/// The LFO Phase Spread example gives voice k of 8 the shared free phase
-/// plus (k - 1)/8 of a cycle, on every frame of 2 s after the load's cable
-/// fades (live-patching.md, rule 9: every new cable, Voice Spread's into
-/// Phase Shift's `offset` among them, ramps in from 0 over 5 ms, in the
-/// app and the command line too): before any note, while
+/// In the LFO Phase Spread example, LFO B in voice k of 8 plays the shared
+/// free phase plus (k - 1)/8 of a cycle, on every frame of 2 s after the
+/// output's fade-in: before any note, while
 /// a chord of 8 is held, and after it ends, so the gate in Voice Spread
 /// never moves a voice. The phases move at the free rate and stay apart,
 /// and every block size gives the same frames (p1-modules.md, LFO, and the
@@ -1752,14 +1750,19 @@ fn the_phase_spread_example_keeps_each_voice_an_eighth_apart() {
     use loom_patch::{FlatIds, ModulePath};
     const FRAMES: usize = 96_000;
     const VOICES: usize = 8;
-    const SETTLED: usize = 2_400;
+    // The phases are read through Audio Out, so the first 10 ms (480
+    // frames) are scaled by output safety's fade-in, which runs in every
+    // mode, Off included (output-safety.md, rule 8). It scales every voice
+    // by the same gain, so the differences match only from frame 480. The
+    // load's 5 ms cable fades end inside it. Twice the fade-in, for margin.
+    const SETTLED: usize = 960;
     let notes: [Note; VOICES] = std::array::from_fn(|k| Note {
         note: 60 + k as u8,
         on: 4_800 + 3 * k,
         off: 48_000 + 1_000 * k,
     });
-    // Voices `first` and `first + 1` of Phase Shift's output, on the left
-    // and right of Audio Out.
+    // Voices `first` and `first + 1` of LFO B's phase, the end of the
+    // route, on the left and right of Audio Out.
     let pair = |first: usize, block: usize| {
         let mut parts = engine();
         let mut ids = FlatIds::new();
@@ -1771,7 +1774,7 @@ fn the_phase_spread_example_keeps_each_voice_an_eighth_apart() {
         c.remove_module(at(12)).unwrap();
         let split = c.add_module("loom.voice.split").unwrap();
         c.set_param_named(split, "first", first as f32).unwrap();
-        c.connect_named(at(5), "phase", split, "in").unwrap();
+        c.connect_named(at(6), "phase", split, "in").unwrap();
         let join = c.add_module("loom.mix.join").unwrap();
         c.connect_named(split, "out1", join, "left").unwrap();
         c.connect_named(split, "out2", join, "right").unwrap();
@@ -1794,7 +1797,6 @@ fn the_phase_spread_example_keeps_each_voice_an_eighth_apart() {
         d.min(1.0 - d)
     };
     let voices = all(512);
-    // Past the cable fades of the load.
     for frame in SETTLED..FRAMES {
         for (k, voice) in voices.iter().enumerate().skip(1) {
             let off = apart(voices[0][frame], voice[frame], k as f32 / VOICES as f32);

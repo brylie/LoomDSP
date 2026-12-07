@@ -1441,7 +1441,17 @@ fn lfo_reset() {
         .seconds(0.1)
         .param("rate", 30.0)
         .param("shape", 2.0)
-        .input("reset", Signal::gate(0.021, 0.06))
+        // High from 21 ms to 40 ms and from 60 ms to 80 ms: two rises.
+        .input(
+            "reset",
+            Signal::from_fn(|i| {
+                if (1_008..1_920).contains(&i) || (2_880..3_840).contains(&i) {
+                    1.0
+                } else {
+                    0.0
+                }
+            }),
+        )
         .check(reference!("lfo_reset"));
 }
 

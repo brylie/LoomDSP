@@ -155,9 +155,6 @@ fn shapes() {
     }
 }
 
-/// Index of `sync`.
-const SYNC: usize = LFO.param_index("sync").unwrap();
-
 /// `out180` and `out270` are `out` read at a phase moved by exactly a half
 /// and three quarters of a cycle, and `out90` by a quarter, for every shape.
 /// The shifted phases go in through a phase cable, so the expected values
@@ -194,16 +191,24 @@ fn offset_outputs_are_the_wave_at_a_shifted_phase() {
 
 /// A rising `reset` restarts a free LFO on that frame, at block sizes 1,
 /// 77, and 512. A held gate restarts it once, every output reads its offset
-/// from phase 0 on the reset frame, and the wave runs on from there.
+/// from phase 0 on the reset frame, and the wave runs on from there. After
+/// the gate falls, its next rise restarts the wave again, so the detector
+/// re-arms.
 #[test]
 fn reset_restarts_a_free_lfo_on_its_frame() {
     // 48 Hz: a thousandth of a cycle a frame.
     let params = [0.0, 48.0, 1.0, 2.0];
     let frames = 2_000;
     let quiet = vec![0.0; frames];
-    // High from frame 700 to 1500: one rise.
+    // High from frame 700 to 1500, and again from 1800: two rises.
     let gate: Vec<f32> = (0..frames)
-        .map(|i| if (700..1500).contains(&i) { 1.0 } else { 0.0 })
+        .map(|i| {
+            if (700..1500).contains(&i) || i >= 1_800 {
+                1.0
+            } else {
+                0.0
+            }
+        })
         .collect();
     let whole = play_all(made(params, 512).as_mut(), &quiet, &gate, false, 512);
     let [out, out90, out180, out270, phase] = &whole;
@@ -215,6 +220,8 @@ fn reset_restarts_a_free_lfo_on_its_frame() {
         phase[1600]
     );
     assert!((phase[1200] - 0.5).abs() < 1e-6, "{}", phase[1200]);
+    assert!((phase[1799] - 0.099).abs() < 1e-6, "{}", phase[1799]);
+    assert_eq!(phase[1_800], 0.0, "the second rise restarts it again");
     // A ramp up at phase 0, a quarter, a half, and three quarters.
     assert_eq!(out[700], 0.0);
     assert_eq!(out90[700], 0.5);
@@ -229,8 +236,10 @@ fn reset_restarts_a_free_lfo_on_its_frame() {
     }
 }
 
-/// A gate high on the first frame restarts the LFO there, as a new edge.
-/// After a run, that restart is visible as a jump back to 0.
+/// A gate high on the first frame of a call counts as a new edge. On a fresh
+/// LFO this cannot be seen in the output, because a fresh phase is 0 anyway,
+/// so that part only shows the wave starting from 0 under a high gate. After
+/// a run, the restart is visible as a jump back to 0.
 #[test]
 fn a_high_first_frame_resets() {
     let params = [0.0, 48.0, 1.0, 0.0];
@@ -247,8 +256,9 @@ fn a_high_first_frame_resets() {
     assert_eq!(phase[0], 0.0);
 }
 
-/// Synced mode and a phase cable ignore `reset`, and a gate held high
-/// across a switch from Synced to Free does not restart the wave.
+/// Synced mode and a phase cable ignore `reset`. A gate held high across a
+/// switch from Synced to Free, or across a pulled phase cable, does not
+/// restart the wave: it runs on from the last phase it used (ADR-0066).
 #[test]
 fn reset_waits_for_free_mode_and_a_new_edge() {
     let frames = 200;
@@ -262,9 +272,13 @@ fn reset_waits_for_free_mode_and_a_new_edge() {
     let mut cabled = made([0.0, 48.0, 1.0, 0.0], 64);
     let [.., phase] = play_all(cabled.as_mut(), &ramp, &high, true, 64);
     assert_eq!(phase[0], ramp[0]);
+    // The cable is pulled with the gate still high: no restart.
+    let [.., phase] = play_all(cabled.as_mut(), &ramp, &high, false, 64);
+    assert_eq!(phase[0], ramp[frames - 1]);
+    assert!(phase[1] > phase[0]);
     // The synced LFO goes Free with the gate still high: no restart, it
     // runs on from the last phase it used.
-    synced.set_param(SYNC, 0.0);
+    synced.set_param(Lfo::SYNC, 0.0);
     let [.., phase] = play_all(synced.as_mut(), &ramp, &high, false, 64);
     assert_eq!(phase[0], ramp[frames - 1]);
     assert!(phase[1] > phase[0]);
