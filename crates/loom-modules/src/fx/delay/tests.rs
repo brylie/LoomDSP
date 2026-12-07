@@ -1,6 +1,7 @@
 use super::*;
 use loom_core::testing::run_with_transport;
 use loom_core::{TimeSignature, TransportInfo, TransportSettings};
+use loom_dsp::pitch_shift::PitchShifter;
 
 const RATE: f32 = 48_000.0;
 
@@ -314,76 +315,6 @@ fn the_help_page_says_what_reverse_does() {
     }
 }
 
-/// The level, in dB, that Shimmer's low-pass `k` (0 before Octave up, 1
-/// before Fifth up) passes a steady sine at `share` of the sample rate.
-fn low_pass_db(k: usize, share: f64) -> f32 {
-    let delay = delay_with(&[], 64);
-    let mut sections = delay.sides[0].low_passes[k];
-    let coefficients = delay.colour.low_passes[k];
-    let (mut power_in, mut power_out) = (0.0f64, 0.0f64);
-    for n in 0..48_000 {
-        let x = (core::f64::consts::TAU * share * n as f64).sin() as f32;
-        let mut y = x;
-        for (section, &c) in sections.iter_mut().zip(&coefficients) {
-            y = section.tick(y, c).low;
-        }
-        if n >= 24_000 {
-            power_in += f64::from(x) * f64::from(x);
-            power_out += f64::from(y) * f64::from(y);
-        }
-    }
-    (10.0 * (power_out / power_in).log10()) as f32
-}
-
-/// Shimmer's low-passes are 8th-order Butterworths at `0.45 f_s / ratio`,
-/// four SVF sections each, and pass each frequency as the sections' own
-/// responses say, within 0.1 dB. Before Octave up, 0.3 f_s is at least
-/// 30 dB down and 0.45 f_s at least 45 dB down; before Fifth up, 0.4 f_s is
-/// at least 45 dB down (delay-effect.md, rule 24, criterion 21).
-#[test]
-fn shimmers_low_passes_cut_what_would_fold() {
-    for (k, cutoff) in [(0, 0.225_f32), (1, 0.3)] {
-        for share in [0.05_f32, 0.1, 0.2, cutoff, 1.1 * cutoff] {
-            let wanted: f32 = loom_dsp::filter::butterworth_dampings::<4>()
-                .iter()
-                .map(|&d| svf::magnitude_db(svf::Response::Low, cutoff * RATE, d, share * RATE, RATE))
-                .sum();
-            let measured = low_pass_db(k, f64::from(share));
-            assert!(
-                (measured - wanted).abs() < 0.1,
-                "low-pass {k} at {share} f_s: {measured} dB, wanted {wanted} dB"
-            );
-        }
-    }
-    assert!(low_pass_db(0, 0.3) <= -30.0, "{}", low_pass_db(0, 0.3));
-    assert!(low_pass_db(0, 0.45) <= -45.0, "{}", low_pass_db(0, 0.45));
-    assert!(low_pass_db(1, 0.4) <= -45.0, "{}", low_pass_db(1, 0.4));
-}
-
-/// Shimmer's low-passes delay the shifted echo a little at low frequencies:
-/// 3 samples before Octave up and about 2 before Fifth up, their impulse
-/// responses' centres. Octave down has none, so its echo is on `time`
-/// (delay-effect.md, rule 23).
-#[test]
-fn shimmers_low_passes_delay_the_echo_by_a_few_samples() {
-    let delay = delay_with(&[], 64);
-    for (k, wanted) in [(0, 3.0), (1, 1.86)] {
-        let mut sections = delay.sides[0].low_passes[k];
-        let coefficients = delay.colour.low_passes[k];
-        let (mut sum, mut moment) = (0.0f64, 0.0f64);
-        for n in 0..4096 {
-            let mut y = if n == 0 { 1.0 } else { 0.0 };
-            for (section, &c) in sections.iter_mut().zip(&coefficients) {
-                y = section.tick(y, c).low;
-            }
-            sum += f64::from(y);
-            moment += n as f64 * f64::from(y);
-        }
-        let centre = moment / sum;
-        assert!((centre - wanted).abs() < 0.01, "low-pass {k}: {centre} samples");
-    }
-}
-
 /// Shimmer's main head reads the shifters' mean sooner, 1441 samples at
 /// 48 kHz, so its shortest time is that plus 2 samples, held with `held` 1:
 /// the readout says "held at 30 ms" (rules 8 and 23).
@@ -511,7 +442,7 @@ impl Live {
     /// One frame of the warm parts on `read`.
     fn tick(&mut self, read: f32) -> [f32; 3] {
         let delay = &mut self.0;
-        shimmer::shift(&delay.colour, &mut delay.sides[0], &mut delay.memory[0].shifters, read)
+        delay.memory[0].intervals.tick(read)
     }
 
     /// Clears the warm parts, as the Delay's reset does.

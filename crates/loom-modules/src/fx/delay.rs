@@ -25,7 +25,7 @@ use loom_dsp::echo::{self, Heads, Move, Reverser, Target, Wobble};
 use loom_dsp::filter::dc_blocker::DcBlocker;
 use loom_dsp::filter::tone::{self, Tone};
 use loom_dsp::filter::{one_pole, svf};
-use loom_dsp::pitch_shift::PitchShifter;
+use loom_dsp::pitch_shift::Intervals;
 use loom_dsp::shaper;
 use loom_rt::Smoothed;
 
@@ -346,9 +346,10 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
 struct Memory {
     line: DelayLine,
     diffusers: [Allpass; 4],
-    /// Shimmer's three shifters, Octave up, Fifth up, and Octave down, each
-    /// kept warm on its own source in every mode (rules 23 and 24).
-    shifters: [PitchShifter; 3],
+    /// Shimmer's low-passes and three shifters, Octave up, Fifth up, and
+    /// Octave down, each kept warm on its own source in every mode (rules 23
+    /// to 25).
+    intervals: Intervals,
 }
 
 /// The small running state of one side's loop.
@@ -370,9 +371,6 @@ struct Side {
     reverse_rumble: one_pole::OnePole,
     /// Shimmer's 20 Hz high-pass, its colour stage (rule 24).
     shimmer_rumble: one_pole::OnePole,
-    /// Shimmer's two 8th-order low-passes on the main head's read, before
-    /// Octave up and Fifth up. They run in every mode (rule 24).
-    low_passes: [[svf::Svf; 4]; 2],
     /// Diffuse's all-pass lengths, prime numbers of samples.
     lengths: [usize; 4],
     /// Their sum: how much sooner Diffuse reads.
@@ -476,7 +474,6 @@ impl Delay {
                 chain_rumble: one_pole::OnePole::new(),
                 reverse_rumble: one_pole::OnePole::new(),
                 shimmer_rumble: one_pole::OnePole::new(),
-                low_passes: [[svf::Svf::new(); 4]; 2],
                 lengths,
                 chain: lengths.iter().sum::<usize>() as f64,
             }
@@ -484,13 +481,13 @@ impl Delay {
         let memory = || Memory {
             line: DelayLine::new((MOST_SECONDS + HEADROOM_SECONDS) as f32, sample_rate),
             diffusers: core::array::from_fn(|_| Allpass::new(0.01, sample_rate)),
-            shifters: shimmer::RATIOS.map(|ratio| PitchShifter::new(ratio, shimmer::WINDOW_SECONDS, sample_rate)),
+            intervals: Intervals::new(sample_rate),
         };
         let memory = [memory(), memory()];
         // The same window for every ratio, so one mean serves them all. Where
         // the window is odd, as at 22.05 kHz, the mean falls halfway between
         // samples, and rounding puts the echo half a sample early.
-        let shimmer_shift = memory[0].shifters[0].mean().round();
+        let shimmer_shift = memory[0].intervals.mean().round();
         Self {
             rate,
             sample_rate,
@@ -673,10 +670,8 @@ impl Module for Delay {
                     return false;
                 }
             }
-            for (a, b) in mine.shifters.iter_mut().zip(&theirs.shifters) {
-                if !a.copy_from(b) {
-                    return false;
-                }
+            if !mine.intervals.copy_from(&theirs.intervals) {
+                return false;
             }
         }
         self.sides = other.sides;
@@ -874,7 +869,7 @@ impl Module for Delay {
                 });
                 // Shimmer's shifters, warm in every mode, on the last tap the
                 // main heads read (rules 23 and 24).
-                let shifted = shimmer::shift(&colour, side, &mut memory.shifters, heads_read.1);
+                let shifted = memory.intervals.tick(heads_read.1);
                 // Shimmer's read: the shifter for the interval, one tap, so
                 // the wet signal is also the repeat.
                 let shimmer_read = {
@@ -993,7 +988,7 @@ impl Module for Delay {
         for memory in &mut self.memory {
             memory.line.reset();
             memory.diffusers.iter_mut().for_each(Allpass::reset);
-            memory.shifters.iter_mut().for_each(PitchShifter::reset);
+            memory.intervals.reset();
         }
         for side in &mut self.sides {
             side.wobble.reset();
@@ -1006,7 +1001,6 @@ impl Module for Delay {
             side.chain_rumble.reset();
             side.reverse_rumble.reset();
             side.shimmer_rumble.reset();
-            side.low_passes.iter_mut().flatten().for_each(svf::Svf::reset);
         }
         self.modes = Blend::new(Self::mode_of(self.mode_value));
         self.intervals = Blend::new(Self::interval_of(self.interval));
@@ -1034,7 +1028,6 @@ impl Module for Delay {
 }
 
 mod colour;
-mod shimmer;
 mod text;
 
 #[cfg(test)]
