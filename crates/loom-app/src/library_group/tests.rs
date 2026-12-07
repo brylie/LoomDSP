@@ -281,12 +281,10 @@ fn the_status_line_says_the_save_and_the_insert() {
         "the new tiles are selected"
     );
     let _ = ui.redraw();
-    assert!(
-        ui.runtime()
-            .focused()
-            .is_none_or(|focus| *focus == crate::canvas::canvas_id()),
-        "the canvas holds the focus: {:?}",
-        ui.runtime().focused()
+    assert_eq!(
+        ui.runtime().focused(),
+        Some(&crate::canvas::canvas_id()),
+        "the canvas holds the focus"
     );
     ui.app_mut().undo();
     assert_eq!(
@@ -371,6 +369,52 @@ fn a_group_adds_no_slot_row_for_its_roles() {
     file.group = false;
     std::fs::write(&path, file.to_ron().unwrap()).unwrap();
     assert!(voice_row(&mut ui), "the same file as a sub-patch fills Voice");
+}
+
+/// A swap to a library file that has become a saved group since the slot's
+/// list was made is refused, and nothing changes: the list is kept, but the
+/// file is read again for the swap.
+#[test]
+fn a_swap_to_a_file_that_became_a_group_is_refused() {
+    let dir = TempDir::new("group-swap");
+    let mut app = app_with(HOST, &dir.0);
+    let role = app
+        .make_slot_items(4)
+        .into_iter()
+        .find_map(|(_, message)| match message {
+            Message::MakeSlot { role, .. } => Some(role),
+            _ => None,
+        })
+        .expect("the filter fills a role");
+    app.make_slot(4, &role);
+    let slot = *app.session.selection.iter().next().unwrap();
+    let path = dir.0.join("Bass voice.ron");
+    save_selection(&mut app, &[3, 8], &path);
+    let mut file = Patch::from_ron(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    file.roles = vec![format!("{role}@1")];
+    std::fs::write(&path, file.to_ron().unwrap()).unwrap();
+    let before = (app.current_patch().to_ron().unwrap(), app.session.edits.history.len());
+    let held = crate::dialogs::fake::hold_work();
+    let _ = app.send(Message::SwapSlot {
+        slot,
+        to: crate::slots::SwapTarget::Library("Bass voice.ron".to_string()),
+    });
+    let _ = app.send(Message::Tick);
+    for _ in 0..8 {
+        if crate::dialogs::fake::held_work() == 0 {
+            break;
+        }
+        assert!(app.run_held_work(0));
+    }
+    drop(held);
+    assert_eq!(
+        app.alerts.status(),
+        "Cannot swap Filter: \"Bass voice.ron\" is a saved group, not a sub-patch"
+    );
+    assert_eq!(
+        (app.current_patch().to_ron().unwrap(), app.session.edits.history.len()),
+        before
+    );
 }
 
 /// From the toolbar's Add, the group goes to the nearest free place in the
@@ -667,13 +711,6 @@ fn a_refused_group_insert_changes_nothing() {
     let dir = TempDir::new("group-refused");
     let (_app, path, _) = saved_with_audio(&dir);
     let mut other = crate::audio_data::tests::app_with_library("Patch(version: 1, modules: [])", &dir.0);
-    let unchanged = |app: &App| {
-        (
-            app.current_patch().to_ron().unwrap(),
-            app.session.edits.history.len(),
-            app.session.selection.clone(),
-        )
-    };
     let before = unchanged(&other);
     crate::audio_data::tests::hold_at_most(&mut other, 1);
     insert_and_look(&mut other, &path);
@@ -716,4 +753,79 @@ fn a_linked_tile_in_a_group_keeps_its_link() {
         .collect();
     assert_eq!(linked.len(), 1, "{}", app.alerts.status());
     assert_ne!(linked[0], voice);
+}
+
+/// A note, and a Voice sub-patch tile that the test turns into a layer.
+const LAYERED: &str = r#"Patch(
+    version: 1,
+    metadata: Metadata(name: "Layered"),
+    subpatches: {
+        "voice": SubPatch(
+            metadata: Metadata(name: "Voice"),
+            modules: [
+                PatchModule(id: 1, kind: "loom.osc.sine@1", position: Some((0.0, 0.0))),
+            ],
+        ),
+    },
+    modules: [
+        PatchModule(id: 1, kind: "loom.midi.note@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), position: Some((200.0, 0.0))),
+    ],
+)"#;
+
+/// The open patch, its history, and the selection: what a refused insert
+/// leaves as it was.
+fn unchanged(app: &App) -> (String, usize, BTreeSet<u32>) {
+    (
+        app.current_patch().to_ron().unwrap(),
+        app.session.edits.history.len(),
+        app.session.selection.clone(),
+    )
+}
+
+/// A group insert while the canvas shows a layer or a select level is
+/// refused with the level's words, as a paste there is, and nothing
+/// changes (sub-patches.md, Saved groups).
+#[test]
+fn a_group_insert_at_a_layer_or_select_level_is_refused() {
+    for mode in [loom_patch::Mode::Layer, loom_patch::Mode::Select] {
+        let dir = TempDir::new("group-layer");
+        let path = dir.0.join("Note.ron");
+        let mut app = app_with(LAYERED, &dir.0);
+        save_selection(&mut app, &[1], &path);
+        let _ = app.send(Message::Mode(crate::modes::Message::SetMode { tile: 2, mode }));
+        let _ = app.send(Message::Mode(crate::modes::Message::AddMember(2)));
+        app.show_level(&loom_patch::ModulePath::top(2));
+        let before = unchanged(&app);
+        insert(&mut app, &path, BrowserPlacement::Pointer(AT));
+        assert_eq!(app.alerts.status(), loom_patch::modes::only_members(mode));
+        assert_eq!(unchanged(&app), before, "{mode:?}");
+    }
+}
+
+/// A group that holds a linked Voice tile, inserted while the open patch is
+/// Voice's own library file, is refused as a loop, and nothing changes
+/// (sub-patches.md, Patch file).
+#[test]
+fn a_group_holding_a_link_to_the_open_file_is_refused() {
+    let dir = crate::library_tests::library();
+    let mut ui = Ui::with_app(app_with(crate::library_tests::HOST, &dir.0));
+    let voice = crate::library_tests::insert(&mut ui, "Voice", true);
+    let path = dir.0.join("Pair.ron");
+    save_selection(ui.app_mut(), &[voice, 1], &path);
+    let app = ui.app_mut();
+    let file = dir.0.join("Voices/Voice.ron");
+    assert!(
+        app.open_for_command(&file),
+        "the library file opens: {}",
+        app.alerts.status()
+    );
+    app.refresh_library_items();
+    let before = unchanged(app);
+    insert(app, &path, BrowserPlacement::Pointer(AT));
+    assert_eq!(
+        app.alerts.status(),
+        "Cannot insert Pair: sub-patch Voice › Pair contains itself"
+    );
+    assert_eq!(unchanged(app), before);
 }

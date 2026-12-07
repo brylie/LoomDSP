@@ -47,6 +47,35 @@ impl App {
         self.ask_file(waiting, files::save_request(start.as_deref()));
     }
 
+    /// Why a saved group may not go to `path`: a file is there already that
+    /// is not a group. A sub-patch file may be linked from other patches,
+    /// and a group in its place would take their tiles' ports. `None` when
+    /// there is no file, or the file is an older group, which the replace
+    /// question covers. A patch file in the library folder is named a
+    /// sub-patch; any other file only is not a group.
+    pub(crate) fn not_a_group(&self, path: &Path) -> Option<String> {
+        if !path.exists() {
+            return None;
+        }
+        let file = path
+            .file_name()
+            .map_or_else(String::new, |file| file.to_string_lossy().into_owned());
+        let text = std::fs::read_to_string(path).ok();
+        let read = text.and_then(|text| Patch::from_ron(&text).ok());
+        if read.as_ref().is_some_and(|patch| patch.group) {
+            return None;
+        }
+        let root = self.rig.store.saved().library_folder();
+        let in_library = root
+            .and_then(|root| crate::patch_file::FolderLibrary { root }.path_of(path))
+            .is_some();
+        Some(if read.is_some() && in_library {
+            format!("{file} is a sub-patch in your library. Choose another name.")
+        } else {
+            format!("{file} already exists and is not a saved group. Choose another name.")
+        })
+    }
+
     /// The tile menu's Save selection to library on `tile`: the selection
     /// when the tile is in it, and the tile alone when it is not. The
     /// selection stays as it was, as Copy leaves it.
@@ -152,28 +181,6 @@ pub(crate) fn name_by_file(file: &mut Patch, name: &mut String, path: &Path) {
     if let Some(stem) = path.file_stem().and_then(|stem| stem.to_str()) {
         stem.clone_into(name);
         file.metadata.name = stem.to_string();
-    }
-}
-
-/// Why a saved group may not go to `path`: a file is there already that
-/// is not a group. A sub-patch file may be linked from other patches, and
-/// a group in its place would take their tiles' ports. `None` when there is
-/// no file, or the file is an older group, which the replace question
-/// covers.
-pub(crate) fn not_a_group(path: &Path) -> Option<String> {
-    if !path.exists() {
-        return None;
-    }
-    let file = path
-        .file_name()
-        .map_or_else(String::new, |file| file.to_string_lossy().into_owned());
-    let text = std::fs::read_to_string(path).ok();
-    match text.and_then(|text| Patch::from_ron(&text).ok()) {
-        Some(patch) if patch.group => None,
-        Some(_) => Some(format!("{file} is a sub-patch in your library. Choose another name.")),
-        None => Some(format!(
-            "{file} is in your library and is not a saved group. Choose another name."
-        )),
     }
 }
 

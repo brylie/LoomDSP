@@ -349,10 +349,8 @@ impl App {
         if added.patch.group {
             let name = self.session.hierarchy.tile_name(ModuleId(slot)).unwrap_or_default();
             let shown = name::shown(&name);
-            self.alerts.warn(format!(
-                "Cannot swap {shown}: {} is a saved group, not a sub-patch",
-                name::quoted(&part)
-            ));
+            let why = loom_patch::library::group_refusal(&name::quoted(&part));
+            self.alerts.warn(format!("Cannot swap {shown}: {why}"));
             return;
         }
         if let Some(limit) = self.added_audio_past(added.amounts) {

@@ -1289,6 +1289,44 @@ fn save_selection_writes_a_group_and_answers_when_written() {
     assert!(dir.join("Drum.audio").is_dir(), "the audio is beside the file");
 }
 
+/// A group save to the path of a sub-patch save that waits for its audio is
+/// asked again as it is written: the sub-patch is there by then, so the
+/// group is refused and the sub-patch stays (sub-patches.md, Saved groups).
+#[test]
+fn a_group_queued_behind_a_sub_patch_save_does_not_replace_it() {
+    use crate::audio_data::tests::{app_with_module, kick, load};
+    let dir = TempDir::new("control-queued-group");
+    let (mut app, module) = app_with_module();
+    load(&mut app, module, 0, &kick(&dir));
+    app.session.selection = [module.0].into();
+    app.make_subpatch();
+    let instance = *app.session.selection.iter().next().unwrap();
+    let path = dir.join("Pad.ron");
+    let held = crate::dialogs::fake::hold_work();
+    crate::files::fake::answer_save(Some(path.clone()));
+    let _ = app.send(Message::SaveToLibrary(instance));
+    assert!(!path.exists(), "the sub-patch save waits: {}", app.alerts.status());
+    let line = serde_json::json!({ "cmd": "save_selection", "path": path }).to_string();
+    let answer = start(&mut app, &line);
+    show_frames(&mut app);
+    for _ in 0..8 {
+        if crate::dialogs::fake::held_work() == 0 {
+            break;
+        }
+        assert!(app.run_held_work(0));
+        show_frames(&mut app);
+    }
+    drop(held);
+    show_frames(&mut app);
+    let why = answer.try_recv().unwrap().unwrap_err();
+    assert!(
+        why.ends_with("Pad.ron already exists and is not a saved group. Choose another name."),
+        "{why}"
+    );
+    let saved = loom_patch::Patch::from_ron(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert!(!saved.group, "the sub-patch is still there");
+}
+
 /// At most 16 commands wait for one save. One more fails, and the others are answered.
 #[test]
 fn at_most_sixteen_commands_wait_for_a_save() {

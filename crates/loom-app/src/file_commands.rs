@@ -824,7 +824,7 @@ impl App {
     /// as a sub-patch (sub-patches.md, Saved groups).
     fn library_file_is_sound(&mut self, file: &Patch, target: &Path, name: &str) -> bool {
         if file.group
-            && let Some(why) = crate::library_group::not_a_group(target)
+            && let Some(why) = self.not_a_group(target)
         {
             self.alerts.warn(visible(&why));
             return false;

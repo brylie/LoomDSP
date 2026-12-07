@@ -89,7 +89,9 @@ impl Target {
     }
 
     /// Notes that a save asked for after this one wrote `path`. When that is this
-    /// file, this save would put the older work back, so it fails.
+    /// file, this save would put the older work back, so it fails. The
+    /// `chosen` it sets also makes the save's line spoken, which matters only
+    /// when the file has gone, since otherwise `changed` fails it first.
     fn overtaken(&mut self, path: &Path) {
         if self.chosen.is_none() && is_same(&self.path, path) {
             self.chosen = Some(None);
@@ -810,6 +812,11 @@ impl App {
             format!("{error}.")
         } else if save.target.changed() {
             format!("{CHANGED}. Save again.")
+        } else if let Some(why) = save.file.group.then(|| self.not_a_group(&path)).flatten() {
+            // Asked again as the file is written: a save that waited before
+            // this one may have put a sub-patch there (sub-patches.md, Saved
+            // groups).
+            why
         } else {
             match store.plan(save.file.clone(), &path, ready) {
                 Plan::Work(work) => {
