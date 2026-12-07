@@ -36,6 +36,8 @@ pub mod phase;
 pub mod pitch;
 pub mod rand;
 pub mod route;
+#[cfg(feature = "test-modules")]
+pub mod sample;
 mod steps;
 pub mod structure;
 #[cfg(feature = "test-modules")]

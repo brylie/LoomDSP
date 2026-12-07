@@ -14,7 +14,7 @@ cargo run --release -p loom-app -- --module loom.filter.svf --drive
 
 The window holds the module as number 1, as large as it fits. With `--drive`, test signals run into each input, so the face, lights, and meters move. The sources are far from the module: press Home to see them. A driven view plays no sound.
 
-Add `--fake-audio` to run the engine with no sound. Add `--test-modules` for a `test.` ID.
+Add `--fake-audio` to run the engine with no sound. Add `--test-modules` for a test module: a `test.` ID, or the Buffer Reader while it is one.
 
 The same flags work with the still pictures:
 

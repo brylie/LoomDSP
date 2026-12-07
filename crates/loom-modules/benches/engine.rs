@@ -30,9 +30,10 @@
 //! `fx-delay/none` is the same graph with no Delay, so subtracting it gives
 //! the Delay's own cost. The `fx-reverb` group does the same for the Reverb,
 //! with `moving` (Size turned on every block), `assigned` (an LFO on Size),
-//! and `changing` (a new mode every 107 ms, 40 blocks at 48 kHz), and `fx-reverb-worst` prints
+//! `changing` (a new mode every 107 ms, 40 blocks at 48 kHz, Spring among
+//! them), and `spring-96k` (Spring at 96 kHz), and `fx-reverb-worst` prints
 //! `changing`'s mean time a sample and its worst block at 48 and 192 kHz,
-//! each against that rate's own cap.
+//! with the 48 kHz cap; 192 kHz is reported, with no cap.
 //!
 //! The `modes` group measures sub-patch modes (sub-patches.md, Open
 //! points): one voice alone, then eight as a select, a layer, and a stack.
@@ -492,10 +493,11 @@ fn flip_blocks(rate: f32) -> u32 {
     (FLIP_BLOCKS as f32 * rate / 48_000.0).ceil() as u32
 }
 
-/// The modes a flipping Reverb steps through: Hall, Cloud, Plate, Hall,
-/// Room, Cloud, so Cloud's all-passes in the lines fade in and out, and
-/// every change is from or to long lines.
-const FLIP_MODES: [f32; 6] = [1.0, 3.0, 2.0, 1.0, 0.0, 3.0];
+/// The modes a flipping Reverb steps through: Hall, Spring, Hall, Cloud,
+/// Plate, Hall, Room, Spring, Cloud, so the network and Spring take over
+/// from each other both ways, with a reset each time, Cloud's all-passes in
+/// the lines fade in and out, and every change is from or to long lines.
+const FLIP_MODES: [f32; 9] = [1.0, 4.0, 1.0, 3.0, 2.0, 1.0, 0.0, 4.0, 3.0];
 
 /// The index of the Reverb's parameter `name`.
 fn reverb_param(name: &str) -> usize {
@@ -510,8 +512,12 @@ fn reverb_param(name: &str) -> usize {
 /// (the timed block includes the control thread's `set_param`); `assigned`,
 /// Hall with a 2 Hz LFO assigned to Size, so the lengths follow a modulated
 /// size with no knob turned; and `changing`, Hall changing mode every
-/// [`FLIP_BLOCKS`] blocks, so the early taps crossfade and the lengths glide
-/// (reverb.md, rule 22).
+/// [`FLIP_BLOCKS`] blocks, so the early taps crossfade, the lengths glide, and
+/// the network and Spring take over from each other; and `spring-96k`,
+/// Spring at 96 kHz. The Reverb's caps are 4% of real time, its share of the
+/// budget of NFR-PERF-01: 0.83 µs a sample at 48 kHz for every case, and
+/// 0.42 µs for `spring-96k`. They come from its build plan; no spec rule
+/// states them.
 fn reverb_cases() -> Vec<Case> {
     let spec = &loom_modules::fx::reverb::REVERB.params[reverb_param("mode")];
     let modes = (0..=spec.max as u32).map(|mode| {
@@ -551,18 +557,21 @@ fn reverb_cases() -> Vec<Case> {
             Player::new(parts, None).flipping(reverb, reverb_param("mode"), FLIP_BLOCKS)
         }),
     };
+    let spring_96k = Case::new("fx-reverb/spring-96k", || {
+        effect_on_noise("loom.fx.reverb", Some(4.0), EngineConfig::with_sample_rate(96_000.0)).0
+    });
     core::iter::once(none)
         .chain(modes)
-        .chain([moving, assigned, changing])
+        .chain([moving, assigned, changing, spring_96k])
         .collect()
 }
 
 /// The Reverb's `changing` case at 48 and 192 kHz, each block timed: prints
-/// the mean time a sample, against that rate's cap of 4% of a sample's real
-/// time (0.83 µs at 48 kHz, the gate; 0.21 µs at 192 kHz), and the worst
-/// block, against the block's real time (reverb.md, rule 22). A mode change
-/// does its work in the frames after it, so the worst block is where it
-/// shows. The timed block includes the control thread's `set_param`.
+/// the mean time a sample and the worst block, against the block's real
+/// time. At 48 kHz the mean has the cap of [`reverb_cases`], 0.83 µs; at
+/// 192 kHz there is no cap, and the line only reports. A mode change does its
+/// work in the frames after it, so the worst block is where it shows. The
+/// timed block includes the control thread's `set_param`.
 fn reverb_changing_worst() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if !runs("fx-reverb-worst", &args) {
@@ -585,9 +594,13 @@ fn reverb_changing_worst() {
         let mean = times.iter().sum::<f64>() / blocks as f64;
         let worst = times.iter().copied().fold(0.0, f64::max);
         let budget = BLOCK as f64 * 1e6 / f64::from(rate);
-        let cap = 0.04 * 1e6 / f64::from(rate);
+        let cap = if rate == 48_000.0 {
+            format!(" (cap {:.2})", 0.04 * 1e6 / f64::from(rate))
+        } else {
+            String::new()
+        };
         println!(
-            "fx-reverb-worst: changing at {rate} Hz, {BLOCK} frames: mean {:.3} µs a sample (cap {cap:.2}), worst block {worst:.1} µs of {budget:.1} µs",
+            "fx-reverb-worst: changing at {rate} Hz, {BLOCK} frames: mean {:.3} µs a sample{cap}, worst block {worst:.1} µs of {budget:.1} µs",
             mean / BLOCK as f64,
         );
     }

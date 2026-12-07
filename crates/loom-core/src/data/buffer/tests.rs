@@ -432,3 +432,28 @@ fn a_wavetable_is_never_converted() {
     assert!(audio(1, 3_000).with_frame_length(Some(256)).plays_at(&limits, 96_000.0));
     assert_eq!(made.misfit(&limits), None);
 }
+
+/// `audio_id` names the samples the engine plays: a clone and a rebuild that
+/// shares them (other slices, another frame length) keep it, and a new load
+/// of the same samples has its own.
+#[test]
+fn the_audio_id_follows_the_played_samples() {
+    let buffer = audio(1, 100);
+    assert_eq!(buffer.clone().audio_id(), buffer.audio_id());
+    assert_eq!(buffer.with_slices(vec![10, 20]).audio_id(), buffer.audio_id());
+    assert_eq!(buffer.with_frame_length(Some(10)).audio_id(), buffer.audio_id());
+    let again = audio(1, 100);
+    assert_ne!(again.audio_id(), buffer.audio_id());
+}
+
+/// A new load never has the `audio_id` of audio that was freed before it,
+/// even when it is the same length and the allocator gives it the same
+/// memory, where an id made from the address would repeat.
+#[test]
+fn a_new_load_never_repeats_a_freed_audio_id() {
+    let mut ids = std::collections::HashSet::new();
+    for _ in 0..64 {
+        let buffer = audio(1, 100);
+        assert!(ids.insert(buffer.audio_id()), "an id repeats");
+    }
+}

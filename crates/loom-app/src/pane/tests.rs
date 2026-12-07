@@ -1273,3 +1273,32 @@ fn a_click_on_the_button_shows_no_ring() {
     assert!(ui.pane().is_none());
     assert_eq!(ui.runtime().focus_ring().map(|(id, _)| id), Some(button_id()));
 }
+
+/// A step grid's scroll is one for the canvas and the Panel pane: a scroll
+/// the pane reports goes to the data views both draw from, as a scroll on
+/// the canvas does (panel-widgets.md, Step grid, Scrolling).
+#[test]
+fn the_pane_shares_a_grid_s_scroll() {
+    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "test.sequence@1")])"#;
+    let mut app = crate::tests::app_with_text(text);
+    app.pane_open = true;
+    let widget = loom_modules::test_modules::SEQUENCE
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.data_slot() == Some("length"))
+        .expect("the Rows grid");
+    app.pane_event(CanvasEvent::GridScrolled {
+        module: 1,
+        widget,
+        first: 16,
+    });
+    // Both views' models draw from these data views (`base_model`).
+    assert_eq!(app.session.data_widgets.views().first(1, widget), 16);
+    app.canvas_event(CanvasEvent::GridScrolled {
+        module: 1,
+        widget,
+        first: 32,
+    });
+    assert_eq!(app.session.data_widgets.views().first(1, widget), 32);
+}

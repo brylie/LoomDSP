@@ -4,6 +4,12 @@ use super::scale::{BITS, Scale};
 use crate::descriptor::{BufferSpec, MAX_WAVETABLE_SAMPLES, WAVETABLE_FRAME_LENGTHS};
 use loom_dsp::resample::Resampler;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+/// The generation the next [`Samples`] gets. Samples are made on the control
+/// thread only, so the audio thread never touches it. It is not saved and
+/// does not reach the audio: it only tells one allocation from another.
+static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
 
 /// Audio as it was loaded, at its own sample rate: one or two channels of the
 /// same length. Every sample is finite and at most [`Samples::LIMIT`], so a
@@ -17,6 +23,10 @@ pub struct Samples {
     frames: usize,
     sample_rate: f32,
     scale: Scale,
+    /// A number no other `Samples` made in this run has, from
+    /// [`NEXT_GENERATION`]. An address can be reused once the audio is
+    /// freed, and this cannot.
+    generation: u64,
 }
 
 /// Names the audio by its size: the samples themselves can be a gigabyte.
@@ -118,7 +128,8 @@ impl Samples {
         Self::of(channels, sample_rate, Scale::ONE)
     }
 
-    /// Audio that is safe to play.
+    /// Audio that is safe to play, with a new generation. Allocates:
+    /// control thread only.
     fn of(channels: Vec<Vec<f32>>, sample_rate: f32, scale: Scale) -> Self {
         assert!((1..=2).contains(&channels.len()), "audio has one or two channels");
         let frames = channels[0].len();
@@ -131,6 +142,7 @@ impl Samples {
             frames,
             sample_rate,
             scale,
+            generation: NEXT_GENERATION.fetch_add(1, Ordering::Relaxed),
         }
     }
 
@@ -468,6 +480,16 @@ impl Buffer {
     /// at and whatever their slice points.
     pub fn same_source(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.source, &other.source)
+    }
+
+    /// A number that is the same for two buffers that play the same audio:
+    /// a Keep toggle, a rebuild for a place, and a stereo copy share it. A
+    /// new load or a rate conversion gives a new one, never used before in
+    /// this run, even when the new audio takes the freed memory of the old.
+    /// A reader tells new audio by it.
+    #[inline]
+    pub fn audio_id(&self) -> u64 {
+        self.played.generation
     }
 
     /// A number that is the same for two buffers of the same load, for as

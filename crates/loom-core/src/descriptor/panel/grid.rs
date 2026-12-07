@@ -12,6 +12,11 @@ pub const MAX_ACROSS: u8 = 16;
 /// at 100% zoom.
 pub const CELL_UNITS: u8 = 2;
 
+/// Height in grid units of the row under a step grid that scrolls, which
+/// holds its scrollbar: as tall as a lane, so the bar's step arrows are a
+/// 24 px target at 100% zoom (panel-widgets.md, Step grid, Size).
+pub const BAR_UNITS: u8 = 2;
+
 /// Width in grid units of the column of lane names to the left of the
 /// lanes, on a grid with more than one lane. A grid of one lane has none:
 /// its lane's name is its caption, in a row under its cells.
@@ -139,8 +144,8 @@ impl ModuleDescriptor {
         }
     }
 
-    /// True when the step grid `widget` needs a scrollbar row: its slot
-    /// holds more steps than it draws across.
+    /// True when the step grid `widget` needs a scrollbar row, [`BAR_UNITS`]
+    /// high: its slot holds more steps than it draws across.
     pub fn grid_scrolls(&self, widget: &Widget) -> bool {
         match widget.kind {
             WidgetKind::Grid { spec } => self

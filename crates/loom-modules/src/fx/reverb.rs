@@ -1,5 +1,5 @@
 //! Reverb (MT-FX-01): places a sound in a space, a small room, a large hall,
-//! a bright, dense plate, or a slowly drifting cloud.
+//! a bright, dense plate, a slowly drifting cloud, or a bouncing spring.
 //!
 //! Spec: `docs/design/reverb.md`. Explainer:
 //! `docs/learn/echoes-and-reverberation.md`. The network's parts are plain
@@ -10,7 +10,10 @@
 //! pre-delayed input, scaled by 1/32 and AC-coupled, passes four all-passes
 //! into the network. In Cloud, each of the network's lines also has an
 //! all-pass in its loop. The wet signal is the early part plus the network's
-//! late part, mixed with the dry signal at equal power.
+//! late part, mixed with the dry signal at equal power. Spring is no network:
+//! the pre-delayed input feeds the spring's two loops per side instead
+//! ([`loom_dsp::reverb::spring`], rule 17). The two structures blend over
+//! 50 ms when the mode changes between them (rule 14).
 
 use crate::fx::blend::Blend;
 use crate::mix::stereo_port;
@@ -23,18 +26,42 @@ use loom_core::{
 };
 use loom_dsp::delay::DelayLine;
 use loom_dsp::filter::dc_blocker::DcBlocker;
+use loom_dsp::filter::svf::Coefficients;
+use loom_dsp::reverb::spring::{Spring, SpringSettings};
 use loom_dsp::reverb::{
-    Absorber, Diffuser, EarlyReflections, Fdn, INPUT_GAIN, LINES, PrimeTable, STAGES, Settings, Taps, geometric,
+    Absorber, BUTTERWORTH, Diffuser, EarlyReflections, Fdn, INPUT_GAIN, LINES, PrimeTable, STAGES, Settings, Taps,
+    geometric,
 };
 use loom_rt::Smoothed;
 use text::{spoken_line, tail_preview};
 
 /// The modes, saved by number in the order they are built (rule 9).
-const MODES: &[&str] = &["Room", "Hall", "Plate", "Cloud"];
+const MODES: &[&str] = &["Room", "Hall", "Plate", "Cloud", "Spring"];
 /// Hall, the default.
 const HALL: f32 = 1.0;
 /// Cloud, the one mode with all-passes in its lines (rule 10).
 const CLOUD: u32 = 3;
+/// Spring, the one mode with no network (rule 17).
+const SPRING: u32 = 4;
+/// The modes that run on the network, and show Diffusion.
+const NETWORK_MODES: &[u32] = &[0, 1, 2, 3];
+/// The structure blend's two choices: the network, or the spring (rule 14).
+const NETWORK: u32 = 0;
+const SPRING_STRUCTURE: u32 = 1;
+/// The spring's low loop round trip at full size, in seconds: 20 to 80 ms
+/// over size, by the taps' scale `0.25 + 0.75 × size` (rule 17).
+const SPRING_ROUND_TRIP: f64 = 0.080;
+/// The high loop's round trip, as a share of the low loop's (rule 17).
+const SPRING_HIGH_SHARE: f64 = 0.71;
+/// The spring's modulation peak at 100%, in seconds (rule 17).
+const SPRING_DEPTH: f64 = 0.0005;
+/// The spring's damping low-pass at damping 0, in Hz, and the factor it
+/// falls by at damping 100% (rule 17).
+const SPRING_DAMPING_HZ: f32 = 8000.0;
+const SPRING_DAMPING_FALL: f32 = 0.25;
+/// The left side's seeds for the low and the high loop's drift. The right
+/// side's are the left's plus [`RIGHT_SEED`] (rules 17 and 19).
+const SPRING_SEEDS: [u32; 2] = [0x5350_5249, 0x4E47_4844];
 
 /// One mode's numbers (rule 9). Times are in seconds at full size.
 struct Shape {
@@ -53,7 +80,8 @@ struct Shape {
     inline: Option<(f64, f64)>,
 }
 
-/// Room, Hall, Plate, and Cloud (rule 9).
+/// Room, Hall, Plate, and Cloud, the network's modes, by mode number
+/// (rule 9).
 const SHAPES: [Shape; 4] = [
     Shape {
         lines: (0.009, 0.031),
@@ -147,7 +175,7 @@ pub static REVERB: ModuleDescriptor = ModuleDescriptor {
     name: "Reverb",
     category: "Effects",
     family: loom_core::Family::FiltersAndEffects,
-    description: "Places a sound in a space: a small room, a large hall, a bright, dense plate, or a slowly drifting cloud.",
+    description: "Places a sound in a space: a small room, a large hall, a bright, dense plate, a slowly drifting cloud, or a bouncing spring.",
     inputs: &[stereo_port(
         "in",
         "In",
@@ -212,7 +240,8 @@ pub static REVERB: ModuleDescriptor = ModuleDescriptor {
             "How much sharp attacks are smeared into a smooth, dense wash.",
             70.0,
             0.01,
-        ),
+        )
+        .shown_when("mode", NETWORK_MODES),
         percent(
             "damping",
             "Damping",
@@ -276,12 +305,13 @@ pub static REVERB: ModuleDescriptor = ModuleDescriptor {
 };
 
 /// What holds memory: each side's pre-delay line, which the early taps also
-/// read, each side's diffuser, and the network. Copied with `copy_from`,
-/// which never allocates.
+/// read, each side's diffuser, the network, and the spring. Copied with
+/// `copy_from`, which never allocates.
 struct Memory {
     lines: [DelayLine; 2],
     diffusers: [Diffuser; 2],
     fdn: Fdn,
+    spring: Spring,
 }
 
 /// The small running state, copied whole by `copy_state_from`.
@@ -295,6 +325,10 @@ struct State {
     /// The blend from one mode's stages to another's: its early taps, and
     /// Cloud's all-passes in the lines (rule 14).
     blend: Blend,
+    /// The blend between the two structures, the network and the spring.
+    /// Its own, so a third mode during a blend turns it round instead of
+    /// dropping a structure (rule 14).
+    structure: Blend,
     /// The share of Cloud's all-passes in the lines that the absorption was
     /// worked out for.
     last_inline_share: f32,
@@ -322,8 +356,9 @@ struct State {
     depth_target: f64,
     depth_now: f64,
     depth_mid: f64,
-    /// Each mode's early reflections, for each side, at the scale now.
-    reflections: [[EarlyReflections; 2]; MODES.len()],
+    /// Each network mode's early reflections, for each side, at the scale
+    /// now. Spring has none.
+    reflections: [[EarlyReflections; 2]; SHAPES.len()],
     /// What the network reads and how it filters.
     settings: Settings,
     /// The decay and damping the absorption was worked out for.
@@ -331,6 +366,13 @@ struct State {
     last_damping: f32,
     /// Each side's DC blocker on the network's input (rule 5).
     dc: [DcBlocker; 2],
+    /// What the spring reads and how it filters.
+    spring: SpringSettings,
+    /// The decay and the taps' scale the spring's gains were worked out
+    /// for, and the damping its low-pass was.
+    spring_decay: f32,
+    spring_scale: f64,
+    spring_damping: f32,
     mode_value: f32,
     size_value: f32,
     decay: TimeKnob,
@@ -425,11 +467,13 @@ impl Reverb {
                 lines: [DelayLine::with_samples(pre_delay), DelayLine::with_samples(pre_delay)],
                 diffusers: [Diffuser::new(stages), Diffuser::new(stages)],
                 fdn: Fdn::new(longest, longest_inline),
+                spring: Spring::new(rate, Self::spring_longest(rate), Self::spring_seeds()),
             },
             state: State {
                 settle: true,
                 mode,
                 blend: Blend::new(mode),
+                structure: Blend::new(Self::structure_of(mode)),
                 last_inline_share: f32::NAN,
                 size: f32::NAN,
                 line_targets: [2.0; LINES],
@@ -452,6 +496,15 @@ impl Reverb {
                 last_decay: f32::NAN,
                 last_damping: f32::NAN,
                 dc: [DcBlocker::new(DC_CUTOFF_HZ, sample_rate); 2],
+                spring: SpringSettings {
+                    round_trips: [[2.0; 2]; 2],
+                    gains: [[0.0; 2]; 2],
+                    damping: Coefficients::new(SPRING_DAMPING_HZ, BUTTERWORTH, sample_rate),
+                    depth: 0.0,
+                },
+                spring_decay: f32::NAN,
+                spring_scale: f64::NAN,
+                spring_damping: f32::NAN,
                 mode_value: params[Self::MODE].default,
                 size_value: params[Self::SIZE].default,
                 decay: TimeKnob::new(&params[Self::DECAY], sample_rate),
@@ -472,10 +525,40 @@ impl Reverb {
         (value.round().max(0.0) as u32).min(MODES.len() as u32 - 1)
     }
 
+    /// The network's numbers for `mode`, or none for Spring.
+    fn shape_of(mode: u32) -> Option<&'static Shape> {
+        SHAPES.get(mode as usize)
+    }
+
+    /// The structure `mode` runs on: the network, or the spring.
+    fn structure_of(mode: u32) -> u32 {
+        if mode == SPRING { SPRING_STRUCTURE } else { NETWORK }
+    }
+
+    /// Each spring loop's longest round trip in samples: full size, the
+    /// right side 7% longer, plus the modulation's peak (rule 22).
+    fn spring_longest(rate: f64) -> [[usize; 2]; 2] {
+        let extra = (SPRING_DEPTH * rate).ceil() as usize + LINE_MARGIN;
+        let low = SPRING_ROUND_TRIP * RIGHT_LONGER * rate;
+        [[
+            (low).ceil() as usize + extra,
+            (SPRING_HIGH_SHARE * low).ceil() as usize + extra,
+        ]; 2]
+    }
+
+    /// Each spring loop's drift seed, the right side's offset (rule 19).
+    fn spring_seeds() -> [[u32; 2]; 2] {
+        let right = |seed: u32| seed.wrapping_add(RIGHT_SEED);
+        [SPRING_SEEDS, SPRING_SEEDS.map(right)]
+    }
+
     /// Sets each line's modulation rate for `mode`: line i, shortest first,
     /// at `r_min + (r_max - r_min) × i / 7`. Each phase runs on (rule 12).
     fn set_rates(&mut self, mode: u32) {
-        let (low, high) = SHAPES[mode as usize].rates;
+        let Some(shape) = Self::shape_of(mode) else {
+            return;
+        };
+        let (low, high) = shape.rates;
         for line in 0..LINES {
             let hz = low + (high - low) * line as f64 / (LINES - 1) as f64;
             self.state.settings.set_rate(line, hz, self.rate);
@@ -486,10 +569,15 @@ impl Reverb {
     /// lengths, the input all-passes', the early taps' scale, the modulation's
     /// peak, and in Cloud the all-passes in the lines, on primes that no other
     /// length takes (rules 6, 7, 8, 10, and 13). Outside Cloud those keep
-    /// their last targets: their share is 0, or fading to it.
+    /// their last targets: their share is 0, or fading to it. In Spring only
+    /// the scale moves, which sets the spring's round trips (rule 17); the
+    /// network keeps its targets while it fades out.
     fn set_targets(&mut self, mode: u32, size: f32) {
-        let shape = &SHAPES[mode as usize];
         let scale = 0.25 + 0.75 * f64::from((size / 100.0).clamp(0.0, 1.0));
+        let Some(shape) = Self::shape_of(mode) else {
+            self.state.scale_target = scale;
+            return;
+        };
         let rate = self.rate;
         let lines = geometric(shape.lines.0 * rate * scale, shape.lines.1 * rate * scale);
         let state = &mut self.state;
@@ -524,6 +612,69 @@ impl Reverb {
             Some((from, share)) => cloud(blend.now()) * share + cloud(from) * (1.0 - share),
             None => cloud(blend.now()),
         }
+    }
+
+    /// The spring's share of the structure: 1 in Spring, 0 in the other
+    /// modes, and the structure blend's share while Spring comes or goes
+    /// (rule 14). The network's share is the rest.
+    fn spring_share(&self) -> f32 {
+        let blend = &self.state.structure;
+        let spring = |structure: u32| if structure == SPRING_STRUCTURE { 1.0 } else { 0.0 };
+        match blend.level(self.stage_frames) {
+            Some((from, share)) => spring(blend.now()) * share + spring(from) * (1.0 - share),
+            None => spring(blend.now()),
+        }
+    }
+
+    /// Clears the network as it comes in after Spring, and puts its lengths
+    /// on their targets, since empty lines have nothing to bend. Its
+    /// absorption is worked out again on this frame (rule 14).
+    fn bring_in_network(&mut self) {
+        let memory = &mut self.memory;
+        memory.fdn.reset();
+        memory.diffusers.iter_mut().for_each(Diffuser::reset);
+        let state = &mut self.state;
+        state.dc.iter_mut().for_each(DcBlocker::reset);
+        state.lines_now = state.line_targets;
+        state.lines_mid = state.line_targets;
+        state.diffusers_now = state.diffuser_targets;
+        state.diffusers_mid = state.diffuser_targets;
+        state.inline_now = state.inline_targets;
+        state.inline_mid = state.inline_targets;
+        state.depth_now = state.depth_target;
+        state.depth_mid = state.depth_target;
+        state.last_decay = f32::NAN;
+    }
+
+    /// Works out what the spring reads for the taps' scale now: each loop's
+    /// round trip, its gain `10^(-3 T_loop / decay)` with T_loop the round
+    /// trip plus the cascade's delay at 0 Hz, the damping low-pass, and the
+    /// modulation's peak (rule 17). The gains and the low-pass are worked out
+    /// only when what they use moves.
+    fn tune_spring(&mut self, decay: f32, damping: f32, modulation: f32) {
+        let rate = self.rate;
+        let state = &mut self.state;
+        if state.scale_now != state.spring_scale || decay != state.spring_decay {
+            let low = SPRING_ROUND_TRIP * state.scale_now * rate;
+            for side in 0..2 {
+                let longer = if side == 0 { 1.0 } else { RIGHT_LONGER };
+                let trips = [low * longer, SPRING_HIGH_SHARE * low * longer];
+                for (which, trip) in trips.into_iter().enumerate() {
+                    let at_dc = self.memory.spring.loop_at(side, which).cascade().delay_at(0.0);
+                    let t_loop = (trip + at_dc) / rate;
+                    state.spring.round_trips[side][which] = trip;
+                    state.spring.gains[side][which] = 10f64.powf(-3.0 * t_loop / f64::from(decay)) as f32;
+                }
+            }
+            state.spring_scale = state.scale_now;
+            state.spring_decay = decay;
+        }
+        if damping != state.spring_damping {
+            let cutoff = SPRING_DAMPING_HZ * SPRING_DAMPING_FALL.powf(damping);
+            state.spring.damping = Coefficients::new(cutoff, BUTTERWORTH, rate as f32);
+            state.spring_damping = damping;
+        }
+        state.spring.depth = f64::from(modulation) * SPRING_DEPTH * rate;
     }
 
     /// Clears Cloud's all-passes in the lines as they come in, and puts their
@@ -584,11 +735,15 @@ impl Reverb {
     }
 
     /// Places the early taps of the modes heard now at the scale now.
+    /// Spring has none.
     fn place_taps(&mut self) {
         let state = &mut self.state;
         let modes = [Some(state.blend.now()), state.blend.leaving()];
         for mode in modes.into_iter().flatten() {
-            for reflections in &mut state.reflections[mode as usize] {
+            let Some(reflections) = state.reflections.get_mut(mode as usize) else {
+                continue;
+            };
+            for reflections in reflections {
                 reflections.set_scale(state.scale_now, self.rate);
             }
         }
@@ -633,7 +788,8 @@ impl Module for Reverb {
                 .iter_mut()
                 .zip(&other.memory.diffusers)
                 .all(|(a, b)| a.copy_from(b))
-            && memory.fdn.copy_from(&other.memory.fdn);
+            && memory.fdn.copy_from(&other.memory.fdn)
+            && memory.spring.copy_from(&other.memory.spring);
         if copied {
             self.state = other.state;
         }
@@ -675,11 +831,17 @@ impl Module for Reverb {
             // (rules 12 and 14).
             let new_mode = mode != state.mode;
             let mut fresh = false;
+            let mut fresh_structure = false;
             if new_mode {
+                let structure = Self::structure_of(mode);
                 if !state.settle {
                     fresh = state.blend.change(mode, self.stage_frames);
+                    if structure != state.structure.now() {
+                        fresh_structure = state.structure.change(structure, self.stage_frames);
+                    }
                 } else {
                     state.blend = Blend::new(mode);
+                    state.structure = Blend::new(structure);
                 }
                 state.mode = mode;
                 state.size = f32::NAN;
@@ -692,20 +854,39 @@ impl Module for Reverb {
             if (fresh || self.state.settle) && mode == CLOUD {
                 self.bring_in_inline();
             }
+            // A structure that comes in afresh starts empty (rule 14).
+            if fresh_structure {
+                if mode == SPRING {
+                    self.memory.spring.reset();
+                    self.state.spring_decay = f32::NAN;
+                } else {
+                    self.bring_in_network();
+                }
+            }
             let settling = self.state.settle;
             let moved = self.glide();
             if moved || new_mode || settling {
                 self.place_taps();
             }
+            // Each structure runs only while its share is above 0.
+            let spring_share = self.spring_share();
+            let network_share = 1.0 - spring_share;
             let inline_share = self.inline_share();
             let state = &self.state;
-            if moved
-                || settling
-                || decay != state.last_decay
-                || damping != state.last_damping
-                || inline_share != state.last_inline_share
+            if network_share > 0.0
+                && (moved
+                    || settling
+                    || decay != state.last_decay
+                    || damping != state.last_damping
+                    || inline_share != state.last_inline_share)
             {
                 self.absorb(decay, damping, inline_share);
+            }
+            if spring_share > 0.0 {
+                if settling {
+                    self.state.spring_decay = f32::NAN;
+                }
+                self.tune_spring(decay, damping, modulation);
             }
             let state = &mut self.state;
             state.settle = false;
@@ -720,8 +901,11 @@ impl Module for Reverb {
             let diffuser_gain = MOST_DIFFUSER_GAIN * diffusion;
             let blend = state.blend.level(self.stage_frames);
             let now = state.blend.now() as usize;
+            // Each structure takes √s on its input and on its output (rule 14).
+            let (network_root, spring_root) = (network_share.sqrt(), spring_share.sqrt());
             let mut early = [0.0; 2];
             let mut fed = [0.0; 2];
+            let mut sprung = [0.0; 2];
             for side in 0..2 {
                 let line = &mut self.memory.lines[side];
                 line.write(x[side]);
@@ -734,25 +918,48 @@ impl Module for Reverb {
                     line.read(delay + 1.0)
                 };
                 let after = delay + 1.0;
-                let taps = state.reflections[now][side].read(line, after);
+                // Spring has no early taps.
+                let taps_of = |mode: usize| {
+                    state
+                        .reflections
+                        .get(mode)
+                        .map_or(0.0, |reflections| reflections[side].read(line, after))
+                };
+                let taps = taps_of(now);
                 let taps = match blend {
                     Some((from, share)) => {
-                        let old = state.reflections[from as usize][side].read(line, after);
+                        let old = taps_of(from as usize);
                         (1.0 - share) * old + share * taps
                     }
                     None => taps,
                 };
                 early[side] = EARLY_LEVEL * taps;
-                let coupled = state.dc[side].tick(INPUT_GAIN * pre);
-                fed[side] = self.memory.diffusers[side].tick(coupled, &state.diffusers_now[side], diffuser_gain);
+                if network_share > 0.0 {
+                    let coupled = state.dc[side].tick(INPUT_GAIN * pre * network_root);
+                    fed[side] = self.memory.diffusers[side].tick(coupled, &state.diffusers_now[side], diffuser_gain);
+                }
+                sprung[side] = spring_root * pre;
             }
             state.blend.advance(self.stage_frames);
-            let late = self.memory.fdn.tick(fed, &state.settings, inline_share);
+            state.structure.advance(self.stage_frames);
+            let mut wet = early;
+            if network_share > 0.0 {
+                let late = self.memory.fdn.tick(fed, &state.settings, inline_share);
+                for (wet, late) in wet.iter_mut().zip(late) {
+                    *wet += network_root * late;
+                }
+            }
+            if spring_share > 0.0 {
+                let spring = self.memory.spring.tick(sprung, &state.spring);
+                for (wet, spring) in wet.iter_mut().zip(spring) {
+                    *wet += spring_root * spring;
+                }
+            }
 
             // Equal power, exact at both ends (rule 2).
             let dry_gain = ((1.0 - mix) * core::f32::consts::FRAC_PI_2).sin();
             let wet_gain = (mix * core::f32::consts::FRAC_PI_2).sin();
-            let wet = [hold_finite(early[0] + late[0]), hold_finite(early[1] + late[1])];
+            let wet = wet.map(hold_finite);
             left_out[i] = hold_finite(gain * (dry_gain * x[0] + wet_gain * wet[0]));
             right_out[i] = hold_finite(gain * (dry_gain * x[1] + wet_gain * wet[1]));
         }
@@ -797,10 +1004,12 @@ impl Module for Reverb {
         memory.lines.iter_mut().for_each(DelayLine::reset);
         memory.diffusers.iter_mut().for_each(Diffuser::reset);
         memory.fdn.reset();
+        memory.spring.reset();
         let state = &mut self.state;
         state.dc.iter_mut().for_each(DcBlocker::reset);
         state.mode = Self::mode_of(state.mode_value);
         state.blend = Blend::new(state.mode);
+        state.structure = Blend::new(Self::structure_of(state.mode));
         state.size = f32::NAN;
         state.settle = true;
         state.decay.settle();

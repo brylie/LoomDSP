@@ -116,9 +116,10 @@ pub struct ParamOptions {
     /// (panel-widgets.md, Number).
     pub key_step: Option<f32>,
     /// True when values read and are typed as a percent of `min` to `max`.
-    /// A descriptor never sets it: the app does, with
-    /// [`ParamSpec::as_share`], on a surface control with a narrower range
-    /// (panels.md, Values on the front panel).
+    /// A descriptor sets it with [`ParamSpec::percent`] for a value that is
+    /// a share of a whole, such as a place in a recording; the app sets it,
+    /// with [`ParamSpec::as_share`], on a surface control with a narrower
+    /// range (panels.md, Values on the front panel).
     pub percent: bool,
     /// Words for a value with a centre at 0, such as Tone's "Dark", "Flat",
     /// and "Thin", or `None`. Set with [`ParamSpec::centred`].
@@ -555,6 +556,14 @@ impl ParamSpec {
         self
     }
 
+    /// Reads and is typed as a percent of its range, for a value that is a
+    /// share of a whole, such as where a loop starts in a recording: 0.25
+    /// of 0 to 1 reads "25%".
+    pub const fn percent(mut self) -> Self {
+        self.options.percent = true;
+        self
+    }
+
     /// Maps the parameter logarithmically, for frequencies and times.
     pub const fn logarithmic(mut self) -> Self {
         self.options.mapping = ParamMapping::Logarithmic;
@@ -686,7 +695,8 @@ impl ParamSpec {
     /// linear and not a whole number, and this spec's range is narrower than
     /// `full`, the parameter's own (panels.md, Values on the front panel). A
     /// range that goes below 0 keeps its numbers: a share would read "50%"
-    /// where the value is 0.
+    /// where the value is 0. A parameter whose descriptor reads in percent
+    /// stays in percent at any range, so what it shows is what typing reads.
     pub fn as_share(&self, full: &ParamSpec) -> Self {
         let mut spec = *self;
         let plain = self.unit.is_empty()
@@ -694,7 +704,7 @@ impl ParamSpec {
             && !self.options.integer
             && self.options.choices.is_empty();
         let narrower = self.min < self.max && (self.max - self.min) < (full.max - full.min);
-        spec.options.percent = plain && narrower && self.min >= 0.0;
+        spec.options.percent = full.options.percent || (plain && narrower && self.min >= 0.0);
         spec
     }
 

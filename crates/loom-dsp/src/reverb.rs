@@ -1,7 +1,9 @@
 //! The parts of a reverb built on a feedback delay network (FDN): the feedback
 //! matrix, the absorption filters that set the decay and the damping, prime
 //! line lengths, the input diffusers, stratified early reflections, and the
-//! network itself ([reverb, rules 5 to 16](../../docs/design/reverb.md)).
+//! network itself ([reverb, rules 5 to 16](../../docs/design/reverb.md)). And
+//! a spring, which is no network: two loops per side of stretched all-passes
+//! ([rule 17](../../docs/design/reverb.md), in [`spring`]).
 //!
 //! Each part takes plain numbers. Which numbers make a room or a hall is the
 //! module's (`loom.fx.reverb`).
@@ -33,6 +35,7 @@ use core::f64::consts::{LN_10, PI};
 mod diffuser;
 mod network;
 mod primes;
+pub mod spring;
 mod taps;
 
 pub use diffuser::{Diffuser, STAGES};

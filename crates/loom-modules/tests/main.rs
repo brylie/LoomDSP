@@ -11,6 +11,7 @@
 mod common;
 
 mod audio_input;
+mod buffer_reader;
 mod cable_fade;
 mod chord;
 mod clock_logic;

@@ -1,13 +1,15 @@
 //! Every built-in module with state hands it over with
 //! `Module::copy_state_from` (ADR-0022, stereo spec rules 25 to 27). When a
 //! module turns stereo, its new right-side copy takes the running left
-//! copy's state, so both sides continue together.
+//! copy's state, so both sides continue together. The Buffer Reader is
+//! walked too, with the stereo test audio, as a stereo cable cannot widen it
+//! (buffer-reader.md, rule 22).
 
 use crate::common;
 
 use common::{
-    SEEDED_SIDES_TOGETHER, WRAP_FRAME, busy_each, busy_without_reset, changed, choice_failures, dsp_modules,
-    playing_short_bar, pulses, selector,
+    SEEDED_SIDES_TOGETHER, WRAP_FRAME, assert_plays, busy_each, busy_without_reset, choice_failures, dsp_modules, fed,
+    playing_short_bar, pulses, selector, walk_value, walked_modules,
 };
 use loom_core::{MidiEvent, ModuleDescriptor, ModuleRole, TransportSettings};
 use loom_test::Harness;
@@ -38,12 +40,10 @@ fn notes() -> [MidiEvent; 5] {
 /// distinct busy inputs, and notes held across the copy. Reset inputs stay
 /// unconnected when `reset_busy` is false.
 fn harness(descriptor: &'static ModuleDescriptor, reset_busy: bool) -> Harness {
-    let harness = descriptor
-        .params
-        .iter()
-        .fold(Harness::new(descriptor).frames(FRAMES), |h, spec| {
-            h.param(spec.name, changed(spec))
-        });
+    let harness = descriptor.params.iter().fold(
+        fed(Harness::new(descriptor).frames(FRAMES), descriptor, 2),
+        |h, spec| h.param(spec.name, walk_value(descriptor, spec)),
+    );
     let harness = if reset_busy {
         busy_each(harness, descriptor)
     } else {
@@ -81,7 +81,7 @@ fn seeded_modules_copy_repeatably() {
 
 /// Runs every option, retaining strict continuation for seeded routing modules.
 fn check_busy_copies(reset_busy: bool, repeatable: bool) {
-    let descriptors: Vec<_> = dsp_modules()
+    let descriptors: Vec<_> = walked_modules()
         .filter(|d| seeded(d) == repeatable)
         .filter(|d| reset_busy || d.input_index("reset").is_some())
         .collect();
@@ -98,9 +98,10 @@ fn check_busy_copies(reset_busy: bool, repeatable: bool) {
     let failed: Vec<String> = descriptors
         .into_iter()
         .flat_map(|descriptor| {
+            assert_plays(&harness(descriptor, reset_busy), descriptor);
             choice_failures(
                 descriptor,
-                changed,
+                |spec| walk_value(descriptor, spec),
                 || harness(descriptor, reset_busy),
                 |h| {
                     if repeatable {
@@ -123,18 +124,29 @@ fn check_busy_copies(reset_busy: bool, repeatable: bool) {
 /// the runner spread the longer per-option renders across workers.
 fn check_playing_copies(at: usize) {
     let mut failed = Vec::new();
-    for descriptor in dsp_modules() {
+    for descriptor in walked_modules() {
         for turned in [false, true] {
-            let baseline = |spec: &loom_core::ParamSpec| if turned { changed(spec) } else { spec.default };
+            let baseline = |spec: &loom_core::ParamSpec| {
+                if turned {
+                    walk_value(descriptor, spec)
+                } else {
+                    spec.default
+                }
+            };
             let build = || {
                 descriptor.params.iter().fold(
-                    Harness::new(descriptor)
-                        .frames(PLAYING_FRAMES)
-                        .transport(playing_short_bar())
-                        .midi(notes()),
+                    fed(
+                        Harness::new(descriptor)
+                            .frames(PLAYING_FRAMES)
+                            .transport(playing_short_bar())
+                            .midi(notes()),
+                        descriptor,
+                        2,
+                    ),
                     |h, spec| h.param(spec.name, baseline(spec)),
                 )
             };
+            assert_plays(&build(), descriptor);
             failed.extend(
                 choice_failures(descriptor, baseline, build, |h| {
                     if seeded(descriptor) {

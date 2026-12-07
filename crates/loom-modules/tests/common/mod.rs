@@ -26,6 +26,44 @@ pub fn changed(spec: &ParamSpec) -> f32 {
     if value == spec.default { at(0.75) } else { value }
 }
 
+/// The Buffer Reader's markers in a walk: `start` 0.25 and `end` 0.75, so
+/// the loop is half the test audio. [`changed`] would put both at 0.25, where
+/// the loop is one sample and the output a constant that tests nothing
+/// (buffer-reader.md, rules 6 and 22). `None` for any other parameter.
+pub fn marker_walk_value(descriptor: &ModuleDescriptor, spec: &ParamSpec) -> Option<f32> {
+    if descriptor.id != loom_modules::sample::READER.id {
+        return None;
+    }
+    match spec.name {
+        "start" => Some(0.25),
+        "end" => Some(0.75),
+        _ => None,
+    }
+}
+
+/// A value of `spec` away from its default for a walk of `descriptor`:
+/// [`changed`], or the reader's own [`marker_walk_value`].
+pub fn walk_value(descriptor: &ModuleDescriptor, spec: &ParamSpec) -> f32 {
+    marker_walk_value(descriptor, spec).unwrap_or_else(|| changed(spec))
+}
+
+/// Panics unless a module with an audio slot moves its first output in
+/// `harness`'s render: a walk that ran a reader on no audio, or on a loop of
+/// one sample, would pass every check while testing nothing (rule 22).
+pub fn assert_plays(harness: &Harness, descriptor: &ModuleDescriptor) {
+    if audio_slots(descriptor).next().is_none() {
+        return;
+    }
+    let render = harness.render();
+    let out = &render.outputs()[0];
+    assert!(
+        out.iter().any(|&y| y != out[0]),
+        "{}: the walk's output is constant at {}; give it audio and a loop longer than a sample",
+        descriptor.id,
+        out[0]
+    );
+}
+
 /// A wave at `hz` from -0.75 to 0.75. On a gate input it crosses the 0.5
 /// threshold, on an audio input it is a tone, so most modules have active
 /// state.
@@ -39,6 +77,72 @@ pub fn dsp_modules() -> impl Iterator<Item = &'static ModuleDescriptor> {
     ALL.iter()
         .copied()
         .filter(|descriptor| descriptor.role.factory().is_some())
+}
+
+/// The modules the shared walks of buffer-reader.md, rule 22 reach: the DSP
+/// modules in [`ALL`], and the Buffer Reader by its ID while it is a test
+/// module (rule 18). Feed each with [`fed`].
+pub fn walked_modules() -> impl Iterator<Item = &'static ModuleDescriptor> {
+    dsp_modules().chain(std::iter::once(&loom_modules::sample::READER))
+}
+
+/// The built-in registry with the Buffer Reader added, for the walks that
+/// build an engine (rule 22).
+pub fn registry_with_reader() -> std::sync::Arc<loom_core::Registry> {
+    let mut registry = loom_core::Registry::new();
+    loom_modules::register_all(&mut registry).unwrap();
+    registry.register(&loom_modules::sample::READER).unwrap();
+    std::sync::Arc::new(registry)
+}
+
+/// The audio slots of `descriptor`: its buffer slots that are not
+/// wavetables and are empty by default.
+pub fn audio_slots(descriptor: &ModuleDescriptor) -> impl Iterator<Item = &'static str> + '_ {
+    descriptor
+        .data
+        .iter()
+        .filter(|slot| {
+            slot.buffer().is_some_and(|spec| !spec.wavetable) && slot.default == loom_core::DataDefault::Empty
+        })
+        .map(|slot| slot.name)
+}
+
+/// The data `descriptor`'s module is given in a walk: the shared test audio
+/// in each audio slot (buffer-reader.md, rule 22), and none for a module
+/// with no audio slot.
+pub fn slot_data(descriptor: &ModuleDescriptor) -> Vec<loom_core::SlotData> {
+    if audio_slots(descriptor).next().is_none() {
+        return Vec::new();
+    }
+    descriptor
+        .data
+        .iter()
+        .map(|slot| {
+            if audio_slots(descriptor).any(|name| name == slot.name) {
+                test_audio(1)
+            } else {
+                loom_core::SlotData::Empty
+            }
+        })
+        .collect()
+}
+
+/// The shared test audio, one second of a tone with noise, with `channels`
+/// channels (1 or 2), as slot data (rule 22). Every call gives the same
+/// buffer, as an engine keeps one: a reader takes a new buffer for new
+/// audio, which fades in and snaps its markers.
+pub fn test_audio(channels: usize) -> loom_core::SlotData {
+    use std::sync::{Arc, OnceLock};
+    static AUDIO: [OnceLock<Arc<loom_core::Buffer>>; 2] = [OnceLock::new(), OnceLock::new()];
+    let audio =
+        AUDIO[channels - 1].get_or_init(|| Arc::new(loom_modules::test_modules::test_buffer(SAMPLE_RATE, channels)));
+    loom_core::SlotData::Buffer(Arc::clone(audio))
+}
+
+/// `harness` with the shared test audio in every audio slot of
+/// `descriptor`, so no walk runs a reader on silence by mistake.
+pub fn fed(harness: Harness, descriptor: &ModuleDescriptor, channels: usize) -> Harness {
+    audio_slots(descriptor).fold(harness, |h, slot| h.data(slot, test_audio(channels)))
 }
 
 /// Frequencies for [`busy_each`], in Hz. No one is a multiple of another, so two

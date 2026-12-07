@@ -17,9 +17,10 @@ pub(crate) struct Listener {
     tree: Tree,
 }
 
-/// The announcements one update makes, in order.
+/// The announcements one update makes, in order, and the names of the
+/// nodes the focus moved to.
 #[derive(Default)]
-struct Heard(Vec<String>);
+struct Heard(Vec<String>, Vec<String>);
 
 impl Heard {
     /// Takes `node`'s words, when it is there to be announced.
@@ -50,7 +51,13 @@ impl TreeChangeHandler for Heard {
         }
     }
 
-    fn focus_moved(&mut self, _old: Option<&NodeRef>, _new: Option<&NodeRef>) {}
+    /// The adapters raise a focus event, and the reader speaks the newly
+    /// focused node's name.
+    fn focus_moved(&mut self, _old: Option<&NodeRef>, new: Option<&NodeRef>) {
+        if let Some(words) = new.filter(|node| included(node)).and_then(NodeRef::label) {
+            self.1.push(words);
+        }
+    }
 
     fn node_removed(&mut self, _node: &NodeRef) {}
 }
@@ -119,12 +126,24 @@ impl Listener {
     /// What the window announces since the last call, oldest first, once
     /// it has drawn what changed.
     pub(crate) fn hears(&mut self, ui: &mut Ui) -> Vec<String> {
+        self.listen(ui).0
+    }
+
+    /// The names a screen reader speaks as the focus moves, since the last
+    /// call, oldest first, once the window has drawn what changed. The
+    /// platform adapters raise a focus event for each move.
+    pub(crate) fn follows_focus(&mut self, ui: &mut Ui) -> Vec<String> {
+        self.listen(ui).1
+    }
+
+    /// Takes the updates the window sent since the last call.
+    fn listen(&mut self, ui: &mut Ui) -> Heard {
         let _ = ui.redraw();
         let _ = ui.redraw();
         let mut heard = Heard::default();
         for update in ui.take_sent_changes() {
             self.tree.update_and_process_changes(update, &mut heard);
         }
-        heard.0
+        heard
     }
 }

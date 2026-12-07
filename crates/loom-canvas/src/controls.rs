@@ -1330,7 +1330,7 @@ fn live_dot_centre(centre: Point, position: f32, style: &Style) -> Point {
 
 /// The way an arrow points.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Pointing {
+pub(crate) enum Pointing {
     Up,
     Down,
     Left,
@@ -1339,7 +1339,7 @@ enum Pointing {
 
 /// An arrow centred on `centre`: three strokes, each narrower than the one
 /// before it.
-fn arrow(centre: Point, pointing: Pointing, size: [f32; 2], style: &Style) -> [Shape; 3] {
+pub(crate) fn arrow(centre: Point, pointing: Pointing, size: [f32; 2], style: &Style) -> [Shape; 3] {
     let controls = &style.canvas.controls;
     let [widest, stroke] = size;
     let narrower = controls.arrow_step * widest / controls.arrow[0];
@@ -1361,6 +1361,40 @@ fn arrow(centre: Point, pointing: Pointing, size: [f32; 2], style: &Style) -> [S
             0.0,
         )
     })
+}
+
+/// A plain triangle pointing `pointing`, centred on `centre`: `base` wide
+/// at its back and half as deep, in the dim text colour. The canvas draws
+/// boxes, so it is thin strips, half an arrow's stroke each, that narrow
+/// evenly to the tip. A step grid's scrollbar ends in these: an arrow that
+/// steps one, not the stepped mark of a list (panel-widgets.md, Step grid,
+/// Scrolling).
+pub(crate) fn triangle(centre: Point, pointing: Pointing, base: f32, style: &Style) -> Vec<Shape> {
+    let controls = &style.canvas.controls;
+    let strip = controls.arrow[1] / 2.0;
+    let count = (base / 2.0 / strip).round().max(1.0);
+    let back = -count * strip / 2.0;
+    (0..count as usize)
+        .map(|i| {
+            let i = i as f32;
+            let width = base * (1.0 - i / count);
+            let along = back + i * strip;
+            let across = -width / 2.0;
+            let (at, size) = match pointing {
+                Pointing::Right => (Point::new(along, across), Size::new(strip, width)),
+                Pointing::Left => (Point::new(-along - strip, across), Size::new(strip, width)),
+                Pointing::Down => (Point::new(across, along), Size::new(width, strip)),
+                Pointing::Up => (Point::new(across, -along - strip), Size::new(width, strip)),
+            };
+            Shape::new(
+                Rect::new(Point::new(centre.x + at.x, centre.y + at.y), size),
+                0.0,
+                style.surfaces.text_dim,
+                Color::TRANSPARENT,
+                0.0,
+            )
+        })
+        .collect()
 }
 
 /// The arrow of a control whose value is past an end of its travel: beside

@@ -114,6 +114,8 @@ struct Pose {
     widget: Option<usize>,
     /// The handle the keys are on, inside a face.
     handle: Option<usize>,
+    /// The cell the keys are on, inside a step grid, as (lane, step).
+    cell: Option<(usize, usize)>,
     /// The widget the pointer rests on, with its hover text.
     hover: Option<usize>,
 }
@@ -278,6 +280,21 @@ impl Sheet {
             self.cells.push(Cell::new("Face handle focused", plain).posed(Pose {
                 widget: Some(widget),
                 handle,
+                ..focused
+            }));
+        }
+        // A step grid's cell with the keys on it, in view, so its focus ring
+        // shows against the cells and the scrollbar.
+        if let Some(grid) = self
+            .module
+            .panel
+            .widgets
+            .iter()
+            .position(|w| matches!(w.kind, WidgetKind::Grid { .. }))
+        {
+            self.cells.push(Cell::new("Step grid cell focused", plain).posed(Pose {
+                widget: Some(grid),
+                cell: Some((0, 1)),
                 ..focused
             }));
         }
@@ -480,6 +497,7 @@ impl Sheet {
             },
             focus: pose.widget.map(|widget| (MODULE, widget)),
             handle: pose.handle,
+            cell: pose.cell,
             pointer: pose
                 .hover
                 .and_then(|widget| app.session.scene.module(MODULE)?.widget_bounds(widget))

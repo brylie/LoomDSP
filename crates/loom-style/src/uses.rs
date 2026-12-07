@@ -140,10 +140,6 @@ const ON_TILE: &[(&str, Floor)] = &[("surfaces.tile", Floor::Mark)];
 /// Text on the window's panels.
 const PANEL_TEXT: &[(&str, Floor)] = &[("chrome.panel_fill", Floor::Text)];
 
-/// Text on the window's panels and on a raised fill over them: a row or a
-/// card the pointer is on, or a popup's selected item.
-const PANEL_AND_RAISED_TEXT: &[(&str, Floor)] = &[("chrome.panel_fill", Floor::Text), ("chrome.raised", Floor::Text)];
-
 /// Nothing: what this token is drawn on needs no floor.
 const NONE: &[(&str, Floor)] = &[];
 
@@ -246,7 +242,18 @@ pub const COLOUR_USES: &[ColourUse] = &[
         Use::Text,
         &[("chrome.panel_fill", Floor::Text), ("chrome.raised", Floor::Text)],
     ),
-    colour("chrome.quiet", Use::Text, PANEL_AND_RAISED_TEXT),
+    // Text on the window's panels and on a raised fill over them: a row
+    // or a card the pointer is on, or a popup's selected item. A step
+    // grid's scrollbar thumb is this colour on the tile.
+    colour(
+        "chrome.quiet",
+        Use::Text,
+        &[
+            ("chrome.panel_fill", Floor::Text),
+            ("chrome.raised", Floor::Text),
+            ("surfaces.tile", Floor::Mark),
+        ],
+    ),
     colour("chrome.accent", Use::Mark, &[("chrome.panel_fill", Floor::Mark)]),
     colour("chrome.raised", Use::Surface, NONE),
     // The rules between parts of the window sit on the panel and meet the

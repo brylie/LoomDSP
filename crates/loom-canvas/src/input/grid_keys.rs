@@ -39,11 +39,12 @@ pub fn grid_value_step(value: f32, up: bool) -> f32 {
 
 impl CanvasModel<'_> {
     /// How many cells lane `lane` of the grid at `widget` draws: its
-    /// length, and no more than the grid draws across. 0 before the app
-    /// has given the grid's data, or for a lane it does not have.
+    /// length, with the steps scrolled out of view, which the keys reach
+    /// too. 0 before the app has given the grid's data, or for a lane it
+    /// does not have.
     pub(super) fn grid_drawn(&self, module: u32, widget: usize, lane: usize) -> usize {
         self.grid_parts(module, widget)
-            .and_then(|(view, _, data)| Some(data.lanes.get(lane)?.len().min(usize::from(view.across))))
+            .and_then(|(_, _, data)| Some(data.lanes.get(lane)?.len()))
             .unwrap_or(0)
     }
 
@@ -72,7 +73,11 @@ impl CanvasModel<'_> {
     /// takes the keys it acts on and also `+`, `=`, and G, so a key meant
     /// for a cell never reaches the canvas; Tab leaves and goes on to the
     /// panel's Tab, and Escape lets go of a grab, then leaves. Alt and the
-    /// command keys go on, except Ctrl+Home and Ctrl+End (Cmd on a Mac).
+    /// command keys go on, except Ctrl+Home and Ctrl+End (Cmd on a Mac)
+    /// and, for a keyboard with no Home, End, or Page keys, Ctrl+Left and
+    /// Ctrl+Right, which do what Home and End do, and Ctrl+Up and
+    /// Ctrl+Down, which do what Page Up and Page Down do. On a grid of one
+    /// lane, Page Up and Page Down move a page of steps, the steps across.
     /// The keys work in learn mode too, where they arm nothing.
     pub(super) fn grid_keys(
         &self,
@@ -139,6 +144,14 @@ impl CanvasModel<'_> {
             );
         };
         let (lane, step) = (cell.lane, cell.step);
+        // The compact keyboard's Home, End, and Page keys (Cmd on a Mac).
+        let (key, command) = match *key {
+            Key::Left if command => (&Key::Home, false),
+            Key::Right if command => (&Key::End, false),
+            Key::Up if command => (&Key::PageUp, false),
+            Key::Down if command => (&Key::PageDown, false),
+            _ => (key, command),
+        };
         match *key {
             Key::Tab => {
                 state.focus.set_grid_cell(None);
@@ -195,6 +208,16 @@ impl CanvasModel<'_> {
                 if cell.grab {
                     let size = if up { PAGE_STEP } else { -PAGE_STEP };
                     self.step_value((module, widget), cell, held.map(|c| c.value), size, now, out);
+                } else if lanes == 1 {
+                    // One lane has no lanes to page through: a page is
+                    // the steps across, as the scrollbar's track pages.
+                    let across = usize::from(view.across);
+                    let next = if up {
+                        step.saturating_sub(across)
+                    } else {
+                        step.saturating_add(across)
+                    };
+                    go(state, out, self.drawn_cell(module, widget, lane, next));
                 } else {
                     let target = if up { 0 } else { lanes - 1 };
                     go(state, out, self.drawn_cell(module, widget, target, step));

@@ -110,10 +110,14 @@ fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
 /// time, and a low gate on the Transport's run would stop it for good. The
 /// Transport's reset is driven, so that its position jumps. Chord reads its
 /// velocity only when a note starts, where a sine source can be below 0 each
-/// time, so it keeps its default of 1.
+/// time, so it keeps its default of 1. The Buffer Reader ignores its trigger
+/// while its phase has a cable, so a trigger cable would show an input at
+/// work that does nothing (buffer-reader.md, Words).
 fn driven(descriptor: &ModuleDescriptor, input: &PortSpec) -> bool {
     if descriptor.id == TRANSPORT.id {
         input.name != "run"
+    } else if descriptor.id == loom_modules::sample::READER.id {
+        input.name != "trigger"
     } else if descriptor.id == CHORD.id {
         !matches!(input.name, "reset" | "velocity")
     } else {

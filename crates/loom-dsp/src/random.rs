@@ -59,5 +59,70 @@ impl Rng {
     }
 }
 
+/// A slow random motion from -1 to 1: a seeded value drawn once a period,
+/// joined to the next by a raised cosine, so it has no corner. A tape's wow
+/// takes it with a period of 1 s (delay-effect.md, rule 20), and the Reverb's
+/// Spring with a period of 0.5 s (reverb.md, rule 17).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Drift {
+    /// How far through the period between two values, from 0 to 1.
+    along: f64,
+    /// The value the period started at, from -1 to 1.
+    from: f64,
+    /// The value the period ends at, from -1 to 1.
+    to: f64,
+    rng: Rng,
+    /// The seed, kept for a reset.
+    seed: u32,
+    /// How far one frame moves through a period.
+    step: f64,
+}
+
+impl Drift {
+    /// A drift from `seed` with a new value every `period` seconds at
+    /// `sample_rate`. A period of 1 s steps by exactly `1 / sample_rate`.
+    #[inline]
+    pub fn new(seed: u32, period: f64, sample_rate: f32) -> Self {
+        let mut drift = Self {
+            along: 0.0,
+            from: 0.0,
+            to: 0.0,
+            rng: Rng::new(seed),
+            seed,
+            step: 1.0 / (period * f64::from(sample_rate)),
+        };
+        drift.reset();
+        drift
+    }
+
+    /// Starts again from the seed.
+    #[inline]
+    pub fn reset(&mut self) {
+        self.rng = Rng::new(self.seed);
+        self.along = 0.0;
+        self.from = self.draw();
+        self.to = self.draw();
+    }
+
+    /// A random value from -1 to 1.
+    #[inline]
+    fn draw(&mut self) -> f64 {
+        f64::from(self.rng.draw()) * 2.0 - 1.0
+    }
+
+    /// The value now, from -1 to 1, then one frame on.
+    #[inline]
+    pub fn tick(&mut self) -> f64 {
+        let joined = self.from + (self.to - self.from) * (1.0 - (core::f64::consts::PI * self.along).cos()) / 2.0;
+        self.along += self.step;
+        if self.along >= 1.0 {
+            self.along -= 1.0;
+            self.from = self.to;
+            self.to = self.draw();
+        }
+        joined
+    }
+}
+
 #[cfg(test)]
 mod tests;

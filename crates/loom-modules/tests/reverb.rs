@@ -12,8 +12,17 @@ const RATE: f32 = 48_000.0;
 /// Room, Hall, Plate, and Cloud, by number, with their names.
 const MODES: [(f32, &str); 4] = [(0.0, "Room"), (1.0, "Hall"), (2.0, "Plate"), (3.0, "Cloud")];
 
+/// Every mode: the network's four and Spring, by number, with their names.
+const EVERY_MODE: [(f32, &str); 5] = [
+    (0.0, "Room"),
+    (1.0, "Hall"),
+    (2.0, "Plate"),
+    (3.0, "Cloud"),
+    (4.0, "Spring"),
+];
+
 /// Rule 16's largest wet value for full-scale input, by mode number.
-const LARGEST_WET: [f32; 4] = [118.1, 120.6, 113.1, 113.1];
+const LARGEST_WET: [f32; 5] = [118.1, 120.6, 113.1, 113.1, 59.2];
 
 /// A one-sample impulse of `size` at frame 0.
 fn impulse(size: f32) -> Signal {
@@ -290,7 +299,7 @@ fn the_output_is_bounded_and_the_tail_falls_at_the_longest_decay() {
     let stop = (playing * f64::from(RATE)) as usize;
     let stopping =
         |seed: u32| Signal::from_fn(move |frame| if frame < stop { noise_at(seed, 1.0, frame) } else { 0.0 });
-    for (mode, name) in MODES {
+    for (mode, name) in EVERY_MODE {
         for swept in [false, true] {
             let mut harness = Harness::new(&REVERB)
                 .sample_rate(RATE)
@@ -333,7 +342,7 @@ fn the_output_is_bounded_and_the_tail_falls_at_the_longest_decay() {
 /// the same noise on both is a mono input.
 #[test]
 fn a_mono_input_spreads_across_both_sides() {
-    for (mode, name) in MODES {
+    for (mode, name) in EVERY_MODE {
         let render = Harness::new(&REVERB)
             .sample_rate(RATE)
             .seconds(2.0)
@@ -354,7 +363,7 @@ fn a_mono_input_spreads_across_both_sides() {
 /// the sound now (rule 2).
 #[test]
 fn the_mix_is_equal_power() {
-    for (mode, name) in MODES {
+    for (mode, name) in EVERY_MODE {
         let power = |mix: f32| {
             let render = Harness::new(&REVERB)
                 .sample_rate(RATE)
@@ -368,5 +377,61 @@ fn the_mix_is_equal_power() {
         let (dry, half, wet) = (power(0.0), power(0.5), power(1.0));
         let db = 10.0 * (half / ((dry + wet) / 2.0)).log10();
         assert!(db.abs() < 0.2, "{name}: {db} dB from the mean of dry and wet");
+    }
+}
+
+/// Spring at decays of 1, 2.8, and 20 s at sizes 0, 70, and 100%, and at
+/// 0.5 s at sizes 0 and 70%, with modulation 0: the impulse response's
+/// energy in the octave at 250 Hz falls 60 dB in the decay within 10%,
+/// since each loop's gain is set for its round trip plus its cascade's
+/// delay at 0 Hz (rule 17). At 0.5 s and full size only six echoes of the
+/// low loop fall within the measurement, which then reads about 11% long.
+#[test]
+fn spring_falls_in_the_decay_at_250_hz() {
+    let mut cases = Vec::new();
+    for size in [0.0, 70.0, 100.0] {
+        for decay in [1.0, 2.8, 20.0] {
+            cases.push((size, decay));
+        }
+    }
+    cases.extend([(0.0, 0.5), (70.0, 0.5)]);
+    for (size, decay) in cases {
+        let render = impulse_response(4.0, decay, &[("size", size)]);
+        for side_index in 0..2 {
+            let low = band(side(&render, side_index), 250.0, 1.0);
+            let measured = decay_time(&low, deepest(decay));
+            assert!(
+                (measured / f64::from(decay) - 1.0).abs() < 0.1,
+                "size {size}, {decay} s, side {side_index}: {measured} s at 250 Hz"
+            );
+        }
+    }
+}
+
+/// Spring at 44.1 and 96 kHz, at decays of 1 and 2.8 s and sizes 0 and 100%,
+/// with modulation 0: the decay at 250 Hz is within 10% of `decay`, as at
+/// 48 kHz, since the stretches, the stage counts, and the round trips are set
+/// from the rate (rule 17).
+#[test]
+fn spring_falls_in_the_decay_at_other_rates() {
+    for rate in [44_100.0, 96_000.0] {
+        for size in [0.0, 100.0] {
+            for decay in [1.0f32, 2.8] {
+                let render = wet(4.0, 1.5 * f64::from(decay))
+                    .sample_rate(rate)
+                    .param("decay", decay)
+                    .param("size", size)
+                    .stereo_input("in", [impulse(1.0), impulse(1.0)])
+                    .render();
+                for side_index in 0..2 {
+                    let low = band_at(side(&render, side_index), 250.0, 1.0, rate);
+                    let measured = decay_time_at(&low, deepest(decay), rate);
+                    assert!(
+                        (measured / f64::from(decay) - 1.0).abs() < 0.1,
+                        "{rate} Hz, size {size}, {decay} s, side {side_index}: {measured} s at 250 Hz"
+                    );
+                }
+            }
+        }
     }
 }

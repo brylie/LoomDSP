@@ -20,7 +20,9 @@ mod tests;
 // so the two must agree on its units: the canvas takes plain data and does
 // not depend on loom-core, so each has its own constants.
 const _: () = assert!(
-    loom_canvas::CELL_UNITS == loom_core::CELL_UNITS && loom_canvas::LABEL_UNITS == loom_core::LABEL_UNITS,
+    loom_canvas::CELL_UNITS == loom_core::CELL_UNITS
+        && loom_canvas::LABEL_UNITS == loom_core::LABEL_UNITS
+        && loom_canvas::BAR_UNITS == loom_core::BAR_UNITS,
     "the canvas and the panel description size a step grid alike"
 );
 
@@ -228,7 +230,9 @@ pub(crate) fn fill_marks(values: &mut loom_canvas::PanelValues, controller: &Con
                     let p = d.param_index(name)?;
                     let steps = |value: f32| (value.round().max(1.0) as usize).min(slot.steps);
                     let length = steps(*node.params.get(p)?);
-                    if length >= slot.steps || length >= usize::from(spec.across) {
+                    // A lane that draws every step has no mark. On a grid that
+                    // scrolls, the canvas draws it while its gap is in view.
+                    if length >= slot.steps {
                         return None;
                     }
                     // The live value is a position on the parameter's range.
@@ -312,6 +316,10 @@ pub(crate) struct DataWidgets {
     /// view's chords.
     spoken: HashMap<(u32, usize), Vec<Vec<Option<String>>>>,
     sources: HashMap<(u32, usize), GridSource>,
+    /// The last step each grid's first column can show: its longest drawn
+    /// lane less the steps it draws across, or 0 for a grid that does not
+    /// scroll (panel-widgets.md, Step grid, Scrolling).
+    last_firsts: HashMap<(u32, usize), usize>,
     /// How many times a grid's cells were worked out, for tests.
     builds: u64,
 }
@@ -335,6 +343,14 @@ impl DataWidgets {
     /// lane.
     pub(crate) fn spoken(&self, tile: u32, widget: usize) -> &[Vec<Option<String>>] {
         self.spoken.get(&(tile, widget)).map_or(&[], Vec::as_slice)
+    }
+
+    /// Scrolls the grid `widget` on `tile` to show step `first` first, no
+    /// farther than its last step allows. True when it moved. The scroll is
+    /// view state: it is not undone, and New and Open start at step 1.
+    pub(crate) fn scroll(&mut self, tile: u32, widget: usize, first: usize) -> bool {
+        let most = self.last_firsts.get(&(tile, widget)).copied().unwrap_or(0);
+        self.views.set_first(tile, widget, first.min(most))
     }
 
     /// How many times a grid's cells were worked out.
@@ -367,7 +383,19 @@ impl DataWidgets {
                 self.builds += 1;
                 let slot = widget.data_slot().and_then(|name| node.descriptor.data_index(name));
                 let newest = slot.and_then(|slot| newest_of(newest, id.0, slot));
-                self.views.set(tile, index, grid_data(node, widget, spec, newest));
+                let data = grid_data(node, widget, spec, newest);
+                // A shorter lane can leave the view past the last step:
+                // it moves back to show the last steps there are.
+                let most = if node.descriptor.grid_scrolls(widget) {
+                    GridView::extent(&data).saturating_sub(usize::from(spec.across))
+                } else {
+                    0
+                };
+                self.views.set(tile, index, data);
+                if self.views.first(tile, index) > most {
+                    self.views.set_first(tile, index, most);
+                }
+                self.last_firsts.insert(key, most);
                 self.spoken.insert(key, spoken_chords(node, widget, spec, newest));
                 self.sources.insert(key, source);
             }
@@ -375,5 +403,6 @@ impl DataWidgets {
         self.views.retain(|module, widget| seen.contains(&(module, widget)));
         self.spoken.retain(|key, _| seen.contains(key));
         self.sources.retain(|key, _| seen.contains(key));
+        self.last_firsts.retain(|key, _| seen.contains(key));
     }
 }

@@ -227,6 +227,43 @@ fn the_keys_move_between_cells_and_stop_at_the_ends() {
     }
 }
 
+/// On a keyboard with no Home, End, or Page keys, Ctrl+Left and Ctrl+Right
+/// (Cmd on a Mac) do what Home and End do, and Ctrl+Up and Ctrl+Down what
+/// Page Up and Page Down do; during a grab, Ctrl+Up and Ctrl+Down page the
+/// value (panel-widgets.md, Step grid, Keyboard).
+#[test]
+fn the_command_arrows_stand_for_home_end_and_the_page_keys() {
+    let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = focused();
+    press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    press(&canvas, &mut state, Key::Down, Modifiers::NONE);
+    let command = Modifiers::platform_shortcut();
+    for (key, expected) in [
+        (Key::Right, (VALUE, 3)),
+        (Key::Left, (VALUE, 0)),
+        (Key::Down, (CHORD, 0)),
+        (Key::Up, (GATE, 0)),
+    ] {
+        let out = press(&canvas, &mut state, key, command);
+        assert!(out.taken, "{key:?}");
+        assert_eq!(
+            on(&state).map(|(lane, step, _)| (lane, step)),
+            Some(expected),
+            "{key:?}"
+        );
+        assert!(edits(&out).is_empty(), "{key:?}");
+    }
+    press(&canvas, &mut state, Key::Down, Modifiers::NONE);
+    press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
+    assert_eq!(on(&state), Some((VALUE, 0, true)));
+    let out = press(&canvas, &mut state, Key::Up, command);
+    let [GridEdit::Value { value, .. }] = edits(&out)[..] else {
+        panic!("{:?}", edits(&out));
+    };
+    assert!((value - 0.6).abs() < 1e-6, "a page up from 0.5: {value}");
+}
+
 /// A move to a lane that draws fewer steps lands on its last drawn cell.
 #[test]
 fn a_move_to_a_shorter_lane_lands_on_its_last_cell() {

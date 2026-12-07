@@ -539,3 +539,133 @@ fn a_reversed_head_lives_inside_a_hann_window() {
         );
     }
 }
+
+/// The wobble as it was before its random part became [`crate::random::Drift`],
+/// copied here unchanged as an oracle: the refactor must not move one bit of
+/// the Delay's wobble, on any machine (B5a, M1). Compared on the same machine,
+/// so a difference in the platform's sine cannot hide a change.
+mod oracle {
+    use crate::random::Rng;
+    use core::f64::consts::{PI, TAU};
+
+    const WOW_HZ: f64 = 0.4;
+    const WOW_SECONDS: f64 = 0.0015;
+    const FLUTTER_HZ: f64 = 6.0;
+    const FLUTTER_SECONDS: f64 = 0.000_05;
+
+    /// The old `Wobble`, field for field.
+    #[derive(Clone, Copy)]
+    pub struct OldWobble {
+        wow: f64,
+        flutter: f64,
+        along: f64,
+        from: f64,
+        to: f64,
+        rng: Rng,
+        seed: u32,
+        start: f64,
+        step: f64,
+    }
+
+    impl OldWobble {
+        /// As the old `Wobble::new`.
+        pub fn new(seed: u32, start: f64, sample_rate: f32) -> Self {
+            let mut wobble = Self {
+                wow: 0.0,
+                flutter: 0.0,
+                along: 0.0,
+                from: 0.0,
+                to: 0.0,
+                rng: Rng::new(seed),
+                seed,
+                start,
+                step: 1.0 / f64::from(sample_rate),
+            };
+            wobble.reset();
+            wobble
+        }
+
+        /// As the old `Wobble::reset`.
+        pub fn reset(&mut self) {
+            self.rng = Rng::new(self.seed);
+            self.wow = (1.0 - self.start).rem_euclid(1.0);
+            self.flutter = self.wow;
+            self.along = 0.0;
+            self.from = self.draw();
+            self.to = self.draw();
+        }
+
+        fn draw(&mut self) -> f64 {
+            f64::from(self.rng.draw()) * 2.0 - 1.0
+        }
+
+        /// As the old `Wobble::tick`.
+        pub fn tick(&mut self) -> f64 {
+            let (wow, flutter) = self.tick_parts();
+            wow + flutter
+        }
+
+        /// As the old `Wobble::tick_parts`.
+        pub fn tick_parts(&mut self) -> (f64, f64) {
+            let joined = self.from + (self.to - self.from) * (1.0 - (PI * self.along).cos()) / 2.0;
+            let wow = WOW_SECONDS * (TAU * self.wow).sin() + WOW_SECONDS * joined;
+            let flutter = FLUTTER_SECONDS * (TAU * self.flutter).sin();
+            self.wow = wrap(self.wow + WOW_HZ * self.step);
+            self.flutter = wrap(self.flutter + FLUTTER_HZ * self.step);
+            self.along += self.step;
+            if self.along >= 1.0 {
+                self.along -= 1.0;
+                self.from = self.to;
+                self.to = self.draw();
+            }
+            (wow, flutter)
+        }
+    }
+
+    fn wrap(cycles: f64) -> f64 {
+        if cycles >= 1.0 { cycles - 1.0 } else { cycles }
+    }
+}
+
+/// The Delay's two wobbles, its seeds and starting phases, play bit for bit
+/// as the oracle for 5 s, from `tick` and from `tick_parts`, through a reset
+/// at 2.5 s, and a copy made at 3.3 s plays on as the original's copy does.
+#[test]
+fn the_wobble_plays_exactly_as_the_oracle() {
+    use oracle::OldWobble;
+    let bits = |(wow, flutter): (f64, f64)| (wow.to_bits(), flutter.to_bits());
+    for rate in [48_000.0f32, 44_100.0] {
+        let frames = (5.0 * rate) as usize;
+        let (reset_at, copy_at) = ((2.5 * rate) as usize, (3.3 * rate) as usize);
+        for (seed, start) in [(0x0DE1_A7ED, 0.0), (0x0DE1_A7EE, 0.25)] {
+            let (mut new, mut old) = (Wobble::new(seed, start, rate), OldWobble::new(seed, start, rate));
+            let (mut new_parts, mut old_parts) = (new, old);
+            let mut copies: Option<(Wobble, OldWobble)> = None;
+            for n in 0..frames {
+                if n == reset_at {
+                    new.reset();
+                    old.reset();
+                    new_parts.reset();
+                    old_parts.reset();
+                }
+                if n == copy_at {
+                    copies = Some((new, old));
+                }
+                assert_eq!(
+                    new.tick().to_bits(),
+                    old.tick().to_bits(),
+                    "{rate} Hz, seed {seed:#x}, frame {n}"
+                );
+                assert_eq!(
+                    bits(new_parts.tick_parts()),
+                    bits(old_parts.tick_parts()),
+                    "{rate} Hz, seed {seed:#x}, frame {n}"
+                );
+                if let Some((copy, old_copy)) = &mut copies {
+                    assert_eq!(copy.tick().to_bits(), old_copy.tick().to_bits(), "copy, frame {n}");
+                }
+            }
+            assert!(copies.is_some());
+        }
+    }
+}

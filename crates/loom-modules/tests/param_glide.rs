@@ -6,9 +6,9 @@
 
 use crate::common;
 
-use common::{SAMPLE_RATE, changed};
-use loom_core::testing::run;
-use loom_core::{Module, ModuleConfig, ModuleDescriptor, ParamMapping, ParamSpec};
+use common::{SAMPLE_RATE, changed, slot_data};
+use loom_core::testing::run_with_context;
+use loom_core::{Module, ModuleConfig, ModuleDescriptor, ParamMapping, ParamSpec, ProcessContext};
 use loom_modules::{ALL, test_modules};
 use loom_rt::Smoothed;
 
@@ -45,8 +45,10 @@ fn start(descriptor: &ModuleDescriptor) -> Box<dyn Module> {
     module
 }
 
-/// Runs `module` for `frames` frames on silent, unconnected inputs.
+/// Runs `module` for `frames` frames on silent, unconnected inputs, with the
+/// shared test audio in any audio slot (buffer-reader.md, rule 22).
 fn advance(module: &mut dyn Module, descriptor: &ModuleDescriptor, frames: usize) {
+    let data = slot_data(descriptor);
     let silence = vec![0.0; BLOCK];
     let unconnected = vec![false; descriptor.inputs.len()];
     let mut buffers = vec![vec![0.0; BLOCK]; descriptor.outputs.len()];
@@ -55,7 +57,8 @@ fn advance(module: &mut dyn Module, descriptor: &ModuleDescriptor, frames: usize
         let n = left.min(BLOCK);
         let inputs: Vec<&[f32]> = descriptor.inputs.iter().map(|_| &silence[..n]).collect();
         let mut outputs: Vec<&mut [f32]> = buffers.iter_mut().map(|buffer| &mut buffer[..n]).collect();
-        run(module, SAMPLE_RATE, &inputs, &unconnected, &mut outputs, &[]);
+        let ctx = ProcessContext::new(SAMPLE_RATE, n, &[]).with_data(&data);
+        run_with_context(module, &ctx, &inputs, &unconnected, &mut outputs);
         left -= n;
     }
 }
@@ -170,6 +173,9 @@ fn the_run_covers_the_modules_that_smooth() {
         ("loom.mix.mixer", "mute1"),
         ("test.smooth", "level"),
         ("test.panel", "glide"),
+        // The reader's `level` glides on its test audio. Its markers and
+        // `crossfade` set no `smooth` (buffer-reader.md, rule 4).
+        ("loom.sample.reader", "level"),
     ] {
         assert!(names.contains(&wanted), "{wanted:?} is not in {names:?}");
     }

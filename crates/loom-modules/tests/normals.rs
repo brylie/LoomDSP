@@ -13,8 +13,10 @@
 //! when nothing reaches them. They are listed in [`SWITCHED`], each with
 //! its reason, and skipped.
 
-use loom_core::testing::run;
-use loom_core::{ModuleConfig, ModuleDescriptor, PortDefault, TRANSPORT_MODULE};
+use loom_core::testing::{run, run_with_context};
+use loom_core::{ModuleConfig, ModuleDescriptor, PortDefault, ProcessContext, TRANSPORT_MODULE};
+
+use crate::common::{marker_walk_value, registry_with_reader, slot_data};
 
 const RATE: f32 = 48_000.0;
 const FRAMES: usize = 2_400;
@@ -72,8 +74,9 @@ fn driven(k: usize) -> Vec<f32> {
 }
 
 /// Every output of `descriptor` over [`FRAMES`] frames. Every input but
-/// `normal_in` carries a cable with [`driven`], so a fallback on any other
-/// input cannot hide this one. `normal_in` holds its default `value`, on a
+/// `normal_in` and the own phase inputs carries a cable with [`driven`], so
+/// a fallback on any other input cannot hide this one. An own phase input
+/// has no cable, so the inputs that steer the own phase count too. `normal_in` holds its default `value`, on a
 /// cable when `cabled`. With `moved`, every parameter that does not shape
 /// the graph sits at 70% of its travel instead of its default, so an input
 /// whose depth or amount defaults to 0 still changes the output.
@@ -88,20 +91,37 @@ fn render(descriptor: &ModuleDescriptor, normal_in: usize, value: f32, cabled: b
     if moved {
         for (index, spec) in descriptor.params.iter().enumerate() {
             if !spec.options.shapes_graph {
-                module.set_param(index, spec.clamp(spec.denormalize(0.7)));
+                let value = marker_walk_value(descriptor, spec).unwrap_or_else(|| spec.clamp(spec.denormalize(0.7)));
+                module.set_param(index, value);
             }
         }
     }
     module.reset();
+    // An own phase input keeps no cable, so the module runs its own phase
+    // and the inputs that only steer it (pitch, a trigger) are tested too.
+    let own_phase = |k: usize| k != normal_in && descriptor.inputs[k].default == PortDefault::OwnPhase;
     let inputs: Vec<Vec<f32>> = (0..descriptor.inputs.len())
-        .map(|k| if k == normal_in { vec![value; FRAMES] } else { driven(k) })
+        .map(|k| match k {
+            _ if k == normal_in => vec![value; FRAMES],
+            _ if own_phase(k) => vec![0.0; FRAMES],
+            _ => driven(k),
+        })
         .collect();
-    let connected: Vec<bool> = (0..descriptor.inputs.len()).map(|k| k != normal_in || cabled).collect();
+    let connected: Vec<bool> = (0..descriptor.inputs.len())
+        .map(|k| if k == normal_in { cabled } else { !own_phase(k) })
+        .collect();
     let inputs: Vec<&[f32]> = inputs.iter().map(Vec::as_slice).collect();
     let mut outputs: Vec<Vec<f32>> = descriptor.outputs.iter().map(|_| vec![0.0; FRAMES]).collect();
     {
         let mut slices: Vec<&mut [f32]> = outputs.iter_mut().map(Vec::as_mut_slice).collect();
-        run(module.as_mut(), RATE, &inputs, &connected, &mut slices, &[]);
+        // A module with an audio slot reads the shared test audio (rule 22).
+        let data = slot_data(descriptor);
+        if data.is_empty() {
+            run(module.as_mut(), RATE, &inputs, &connected, &mut slices, &[]);
+        } else {
+            let ctx = ProcessContext::new(RATE, FRAMES, &[]).with_data(&data);
+            run_with_context(module.as_mut(), &ctx, &inputs, &connected, &mut slices);
+        }
     }
     outputs
 }
@@ -113,7 +133,9 @@ fn render(descriptor: &ModuleDescriptor, normal_in: usize, value: f32, cabled: b
 fn every_unconnected_input_plays_its_declared_normal() {
     let mut checked = 0;
     let mut failed = Vec::new();
-    for descriptor in loom_modules::registry().iter() {
+    // The Buffer Reader is walked too, while it is a test module
+    // (buffer-reader.md, rule 22).
+    for descriptor in registry_with_reader().iter() {
         if descriptor.role.factory().is_none() {
             continue;
         }
@@ -130,6 +152,17 @@ fn every_unconnected_input_plays_its_declared_normal() {
             for moved in [false, true] {
                 let unpatched = render(descriptor, k, value, false, moved);
                 let cabled = render(descriptor, k, value, true, moved);
+                // A reader on a loop of one sample, or on no audio, plays a
+                // constant, and the comparison would test nothing (rule 22).
+                if !slot_data(descriptor).is_empty() {
+                    let out = &cabled[0];
+                    assert!(
+                        out.iter().any(|&y| y != out[0]),
+                        "{} input `{}`: the output is constant",
+                        descriptor.id,
+                        port.name
+                    );
+                }
                 let same = unpatched
                     .iter()
                     .zip(&cabled)

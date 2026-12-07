@@ -6,10 +6,12 @@
 
 use crate::{App, Args};
 use loom_canvas::{DEFAULT_ZOOM, Opening, Scene};
-use loom_core::{ModuleDescriptor, Registry};
+use loom_core::{DataDefault, ModuleDescriptor, Registry};
+use loom_modules::test_modules;
 use loom_modules::transport::TRANSPORT;
-use loom_patch::{ModulePath, Patch, PatchModule};
+use loom_patch::{ModulePath, Patch, PatchBuffer, PatchData, PatchModule};
 use loom_ui_core::Point;
+use std::sync::Arc;
 
 pub(crate) mod sources;
 
@@ -191,10 +193,35 @@ pub(crate) fn hollow(descriptor: &'static ModuleDescriptor) -> Patch {
     patch
 }
 
-/// The module with the test signals cabled into it.
+/// The module with the test signals cabled into it, and the shared test
+/// audio in each audio slot that starts empty, so a reader of audio has
+/// something to play (buffer-reader.md, rule 22).
 pub(crate) fn driven(descriptor: &'static ModuleDescriptor) -> Patch {
     let mut patch = hollow(descriptor);
     sources::cable(&mut patch, descriptor);
+    let module = patch
+        .modules
+        .iter_mut()
+        .find(|module| module.id == MODULE)
+        .expect("the hollow patch holds the module");
+    for slot in descriptor.data {
+        let Some(spec) = slot.buffer() else { continue };
+        if spec.wavetable || slot.default != DataDefault::Empty {
+            continue;
+        }
+        // At the engine's default rate: the app plays it at its own, as it
+        // plays any loaded audio.
+        let rate = loom_core::EngineConfig::default().sample_rate;
+        // Mono: no module widens by its audio yet (buffer-reader.md, rule
+        // 15), so a stereo buffer would play its left channel only.
+        let audio = test_modules::test_buffer(rate, 1);
+        let entry = PatchBuffer {
+            audio: Some(Arc::new(audio)),
+            saved: slot.saved,
+            ..PatchBuffer::default()
+        };
+        module.data.insert(slot.name.to_owned(), PatchData::Buffer(entry));
+    }
     patch
 }
 

@@ -109,8 +109,8 @@ fn state() -> CanvasInput {
 
 /// The screen point at the centre of a cell, moved by `by`.
 fn cell(canvas: &CanvasModel<'_>, lane: usize, step: usize, by: Vector) -> Point {
-    let (view, origin, _) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
-    view.cell_rect(origin, lane, step).center() + by
+    let (view, place, _) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
+    view.cell_rect(place, lane, step).center() + by
 }
 
 /// Sends one pointer event at `at`, and what the canvas reported.
@@ -287,9 +287,9 @@ fn alt_draws_a_line_across_the_lane() {
     let mut state = state();
     state.modifiers.alt = true;
     let now = Instant::now();
-    let (view, origin, _) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
+    let (view, place, _) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
     let inset = canvas.style.canvas.controls.cell_inset;
-    let height = |at: Point| view.value_at(origin, BOTH, at.y, inset);
+    let height = |at: Point| view.value_at(place, BOTH, at.y, inset);
     let start = cell(&canvas, BOTH, 3, Vector::new(0.0, -6.0));
     assert_eq!(
         grid_events(press(&canvas, &mut state, start, now)),
@@ -432,8 +432,8 @@ fn a_press_on_a_chord_or_off_the_cells_does_nothing() {
     let (scene, views, selected) = (scene(), views(), BTreeSet::new());
     let canvas = CanvasModel::new(&scene, &selected).data(&views);
     let now = Instant::now();
-    let (view, origin, _) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
-    let names = view.name_rect(origin, GATE).center();
+    let (view, place, _) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
+    let names = view.name_rect(place.origin, GATE).center();
     for at in [cell(&canvas, CHORD, 0, STILL), names] {
         let mut state = state();
         let mut events = press(&canvas, &mut state, at, now);
@@ -525,9 +525,9 @@ fn a_lane_name_and_a_length_mark_hover() {
     let mut views = DataViews::default();
     views.set(TILE, GRID_WIDGET, data);
     let canvas = CanvasModel::new(&scene, &selected).data(&views);
-    let (view, origin, data) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
-    let name = view.name_rect(origin, VALUE).center();
-    let gap = view.mark_rect(origin, data, GATE).unwrap().center();
+    let (view, place, data) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
+    let name = view.name_rect(place.origin, VALUE).center();
+    let gap = view.mark_rect(place, data, GATE).unwrap().center();
     assert_eq!(
         hover_words(&canvas, name).unwrap(),
         ("Level".to_owned(), None, HoverTarget::Lane(TILE, GRID_WIDGET, VALUE))
@@ -591,8 +591,8 @@ fn a_cell_says_what_a_press_does() {
     assert_eq!(over(&mut state, VALUE, 0), [Some(VALUE_HINT)]);
     assert_eq!(over(&mut state, BOTH, 2), [Some(BOTH_HINT)]);
     assert_eq!(over(&mut state, CHORD, 3), [Some(CHORD_HINT)]);
-    let (view, origin, _) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
-    let name = view.name_rect(origin, GATE).center();
+    let (view, place, _) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
+    let name = view.name_rect(place.origin, GATE).center();
     assert_eq!(event(&mut state, PointerEvent::Moved, name), [None]);
     assert_eq!(over(&mut state, GATE, 0), [Some(GATE_HINT)]);
     let at = cell(&canvas, GATE, 0, Vector::ZERO);
@@ -668,8 +668,8 @@ fn a_pressed_cell_of_both_shows_until_it_is_a_drag() {
     let at = cell(&canvas, BOTH, 1, Vector::ZERO);
     press(&canvas, &mut state, at, now);
     let [band, fill] = pressed_fill(&canvas, &state).expect("pressed");
-    let (view, origin, _) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
-    let inner = view.cell_rect(origin, BOTH, 1).expand(-controls.cell_inset);
+    let (view, place, _) = canvas.grid_parts(TILE, GRID_WIDGET).unwrap();
+    let inner = view.cell_rect(place, BOTH, 1).expand(-controls.cell_inset);
     let strip = controls.cell_strip;
     assert_eq!(fill, [inner.x, inner.y, inner.width, strip], "a strip high at the top");
     assert_eq!(band, [inner.x, inner.y + strip, inner.width, 1.0], "one pixel under it");

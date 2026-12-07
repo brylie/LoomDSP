@@ -225,6 +225,7 @@ fn panel_nodes(
                 .filter(|_| ids.focus_of() == Some((tile.id, index)) && control);
             let grid = GridNodes {
                 id: widget_id,
+                name: &detail.name,
                 kind: &detail.kind,
                 view,
                 cells,
@@ -629,7 +630,7 @@ fn grid_access(name: &str, view: &GridView, cells: Option<&GridCells>) -> Access
     let access = Access::new(Role::Group, name).description(grid_description(name, view, cells));
     // A grid of one lane holds its cells itself, so it says how many.
     match (view.lanes.len(), cells) {
-        (1, Some(cells)) => access.size_of_set(cells.drawn(view.across, 0)),
+        (1, Some(cells)) => access.size_of_set(cells.drawn(0)),
         _ => access,
     }
 }
@@ -643,7 +644,8 @@ fn grid_description(name: &str, view: &GridView, cells: Option<&GridCells>) -> S
         if lane.label != name {
             words.push(lane.label.clone());
         }
-        words.push(lane_summary(lane.form, cells, view.across, 0));
+        words.push(lane_summary(lane.form, cells, 0));
+        words.extend(showing(cells, view.across, 0));
     }
     words.push(GRID_INSIDE.to_owned());
     sentences(&words)
@@ -708,8 +710,8 @@ fn sentences(words: &[String]) -> String {
 /// are on ("Steps on: 1, 5 of 16"), or how many above 8 ("12 of 64 steps
 /// on"); a value, both, or chord lane's count of steps with a value above
 /// 0 or a chord ("Values set on 7 of 16 steps").
-fn lane_summary(form: LaneForm, cells: &GridCells, across: u8, lane: usize) -> String {
-    let drawn = cells.drawn(across, lane);
+fn lane_summary(form: LaneForm, cells: &GridCells, lane: usize) -> String {
+    let drawn = cells.drawn(lane);
     let shown = cells.data.lanes.get(lane).map_or(&[][..], |cells| &cells[..drawn]);
     match form {
         LaneForm::Gates => {
@@ -740,11 +742,47 @@ fn lane_summary(form: LaneForm, cells: &GridCells, across: u8, lane: usize) -> S
     }
 }
 
+/// Which of lane `lane`'s steps are in view, when not all are: "Showing
+/// steps 17 to 32 of 64", or "No steps in view" for a lane shorter than
+/// where the grid is scrolled to. Its cells' names and its set size count
+/// every step (panel-widgets.md, Step grid, Screen reader).
+fn showing(cells: &GridCells, across: u8, lane: usize) -> Option<String> {
+    let drawn = cells.drawn(lane);
+    let shown = cells.in_view(across, lane);
+    if shown.len() == drawn {
+        return None;
+    }
+    Some(if shown.is_empty() {
+        NO_STEPS_IN_VIEW.to_owned()
+    } else {
+        format!("Showing steps {} to {} of {drawn}", shown.start + 1, shown.end)
+    })
+}
+
+/// What a lane says when the grid is scrolled past its last step.
+pub(crate) const NO_STEPS_IN_VIEW: &str = "No steps in view";
+
+/// The words of a step grid's scrollbar: the steps in view of the longest
+/// lane, "Steps 17 to 32 of 64". Its slider's number is the first of them.
+pub(crate) fn bar_words(cells: &GridCells, across: u8) -> String {
+    let extent = loom_canvas::GridView::extent(&cells.data);
+    let last = extent.min(cells.first + usize::from(across));
+    format!("Steps {} to {last} of {extent}", cells.first + 1)
+}
+
+/// The name of the scrollbar of the step grid named `grid`: "Rows steps".
+pub(crate) fn bar_name(grid: &str) -> String {
+    format!("{grid} steps")
+}
+
 /// A step grid's lanes and cells, as nodes inside its own: a group per lane
-/// when it has more than one, and a node per drawn cell.
+/// when it has more than one, a node per drawn cell in view, and the
+/// scrollbar's slider while it has somewhere to scroll.
 struct GridNodes<'a> {
     /// The grid's UI ID.
     id: &'a UiId,
+    /// The grid's name, which names its scrollbar.
+    name: &'a str,
     /// The grid as the canvas draws it, which names its pieces.
     kind: &'a WidgetViewKind,
     /// Its lanes' names and forms, and the steps it draws across.
@@ -779,32 +817,34 @@ impl GridNodes<'_> {
             height: rect.height,
         };
         let one_lane = self.view.lanes.len() == 1;
+        let place = |origin: Point| loom_canvas::GridPlace::new(origin, self.cells.first);
         for (lane, lane_view) in self.view.lanes.iter().enumerate() {
-            let drawn = self.cells.drawn(self.view.across, lane);
+            let drawn = self.cells.drawn(lane);
+            let shown = self.cells.in_view(self.view.across, lane);
             // A grid of one lane is its lane's group: its cells sit in the
             // grid's node, which says its summary.
             if !one_lane {
+                // The lane's row covers its name and its cells in view.
                 let row = self.origin.map_or(bounds, |origin| {
                     let start = self.view.lane_origin(origin, lane);
                     window(world(Rect::new(
                         Point::new(origin.x, start.y),
-                        Size::new(start.x - origin.x + drawn as f32 * side, side),
+                        Size::new(start.x - origin.x + shown.len() as f32 * side, side),
                     )))
                 });
+                let mut words = vec![lane_summary(lane_view.form, self.cells, lane)];
+                words.extend(showing(self.cells, self.view.across, lane));
                 let group = Access::new(Role::Group, lane_view.label.clone())
-                    .description(sentences(&[lane_summary(
-                        lane_view.form,
-                        self.cells,
-                        self.view.across,
-                        lane,
-                    )]))
+                    .description(sentences(&words))
                     .size_of_set(drawn);
                 add(nodes, &piece_id(self.id, self.kind, Piece::Lane(lane)), group, row);
             }
-            for step in 0..drawn {
-                let place = self
-                    .origin
-                    .map_or(bounds, |origin| window(world(self.view.cell_rect(origin, lane, step))));
+            // A step out of view has no node: it has no place to report.
+            // The keys still reach it, and the grid scrolls to show it.
+            for step in shown {
+                let place = self.origin.map_or(bounds, |origin| {
+                    window(world(self.view.cell_rect(place(origin), lane, step)))
+                });
                 let id = piece_id(self.id, self.kind, Piece::Cell { lane, step });
                 if let Some(typed) = self.field.filter(|typed| typed.cell == Some((lane, step))) {
                     let name = cell_name(&lane_view.label, step, drawn);
@@ -831,6 +871,46 @@ impl GridNodes<'_> {
                 }
             }
         }
+        self.add_bar(nodes, window, bounds);
+    }
+
+    /// The scrollbar's node, after the lanes, while the grid has steps out
+    /// of view: a slider of the first step in view, from 1, named for the
+    /// grid's steps, whose description gives the steps in view. Increment
+    /// and Decrement move one step, ScrollLeft and ScrollRight a page, and
+    /// SetValue shows the step it names first. It is no focus stop: the
+    /// keys reach every step through the cells, which scroll to the focus
+    /// (panel-widgets.md, Step grid, Screen reader).
+    fn add_bar(&self, nodes: &mut CustomNodes, window: &dyn Fn(WorldRect) -> Rect, bounds: Rect) {
+        let most = self.cells.last_first(self.view.across);
+        if !self.view.scrolls || most == 0 {
+            return;
+        }
+        let place = self
+            .origin
+            .and_then(|origin| self.view.bar_row(origin))
+            .map_or(bounds, |rect| {
+                window(WorldRect {
+                    x: rect.x,
+                    y: rect.y,
+                    width: rect.width,
+                    height: rect.height,
+                })
+            });
+        let access = Access::new(Role::Slider, bar_name(self.name))
+            .value(Value::Number {
+                value: (self.cells.first + 1) as f64,
+                min: 1.0,
+                max: (most + 1) as f64,
+                step: Some(1.0),
+            })
+            .description(sentences(&[bar_words(self.cells, self.view.across)]))
+            .action(Action::Increment)
+            .action(Action::Decrement)
+            .action(Action::SetValue)
+            .action(Action::ScrollLeft)
+            .action(Action::ScrollRight);
+        add(nodes, &piece_id(self.id, self.kind, Piece::Bar), access, place);
     }
 
     /// One cell's node, named with its lane and its place: a gate cell is
@@ -977,8 +1057,8 @@ fn piece_access(widget: &Widget, detail: &Detail, piece: Piece) -> Access {
             }
         }
         // Built by `canvas_nodes` from the twin it moves, and a grid's
-        // lanes and cells by `GridNodes`.
-        Piece::Axis(_) | Piece::Lane(_) | Piece::Cell { .. } => Access::label(detail.name.clone()),
+        // lanes, cells, and scrollbar by `GridNodes`.
+        Piece::Axis(_) | Piece::Lane(_) | Piece::Cell { .. } | Piece::Bar => Access::label(detail.name.clone()),
         Piece::Second => {
             let second = widget.second.as_ref();
             let position = second.map_or(0.0, |second| second.position);
@@ -999,7 +1079,7 @@ fn piece_access(widget: &Widget, detail: &Detail, piece: Piece) -> Access {
 fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect) -> Option<WorldRect> {
     let core = Rect::new(Point::new(rect.x, rect.y), Size::new(rect.width, rect.height));
     let found = match piece {
-        Piece::Whole | Piece::Axis(_) | Piece::Lane(_) | Piece::Cell { .. } => None,
+        Piece::Whole | Piece::Axis(_) | Piece::Lane(_) | Piece::Cell { .. } | Piece::Bar => None,
         Piece::Option(index) => option_bounds(&detail.kind, core, index, crate::canvas::canvas_style()),
         Piece::Main => part_bounds(
             &detail.kind,

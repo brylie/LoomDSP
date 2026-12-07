@@ -24,7 +24,7 @@ use loom_dsp::noise::{Colour, Noise};
 use loom_dsp::oscillator::{Pulse, Saw, SlowWave, Triangle};
 use loom_dsp::phase::{fraction, warp};
 use loom_dsp::pitch_shift::PitchShifter;
-use loom_dsp::random::Rng;
+use loom_dsp::random::{Drift, Rng};
 use loom_dsp::reduce::{Dither, Hold, round_to, step_size};
 use loom_dsp::resample::Resampler;
 use loom_dsp::reverb::{
@@ -256,14 +256,18 @@ fn euclid_never_allocates() {
     });
 }
 
-/// The seeded stream, started and drawn from.
+/// The seeded stream, started and drawn from, and a drift's values and its
+/// reset.
 #[test]
 fn rng_never_allocates() {
     assert_no_alloc(|| {
         let mut rng = Rng::new(7);
+        let mut drift = Drift::new(7, 0.01, RATE);
         for _ in 0..FRAMES {
             rng.draw();
+            drift.tick();
         }
+        drift.reset();
     });
 }
 
@@ -389,6 +393,31 @@ fn reverb_parts_never_allocate() {
         fdn.reset_inline();
         fdn.reset();
         diffuser.reset();
+    });
+}
+
+/// A spring at a moving round trip and decay, with modulation: its ticks, a
+/// copy, and a reset.
+#[test]
+fn the_spring_never_allocates() {
+    use loom_dsp::reverb::spring::{Spring, SpringSettings};
+    let rate = f64::from(RATE);
+    let mut spring = Spring::new(rate, [[5000, 3600]; 2], [[1, 2], [3, 4]]);
+    let other = Spring::new(rate, [[5000, 3600]; 2], [[1, 2], [3, 4]]);
+    assert_no_alloc(|| {
+        for i in 0..FRAMES {
+            let scale = 0.25 + 0.75 * (i as f64 / FRAMES as f64);
+            let settings = SpringSettings {
+                round_trips: [[4000.0 * scale, 2840.0 * scale]; 2],
+                gains: [[0.5 + 0.4 * scale as f32; 2]; 2],
+                damping: loom_dsp::filter::svf::Coefficients::new(2000.0 + 6000.0 * scale as f32, 1.414, RATE),
+                depth: 24.0,
+            };
+            let x = falling_peaks(i);
+            spring.tick([x, -x], &settings);
+        }
+        assert!(spring.copy_from(&other));
+        spring.reset();
     });
 }
 

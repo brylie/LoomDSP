@@ -95,8 +95,13 @@ fn copying_state_never_allocates() {
 #[test]
 fn every_module_never_allocates() {
     let trace = std::env::var_os("LOOM_TRACE_NO_ALLOC").is_some();
+    // The Buffer Reader is added by its ID while it is a test module, with
+    // the shared test audio in its slot (buffer-reader.md, rule 22).
+    let reader = &loom_modules::sample::READER;
     let modules = loom_modules::ALL
         .iter()
+        .copied()
+        .chain(std::iter::once(reader))
         .filter(|descriptor| descriptor.role.factory().is_some());
     for descriptor in modules {
         // Not `eprintln!`: the test harness captures that, and an abort
@@ -105,13 +110,20 @@ fn every_module_never_allocates() {
             let _ = writeln!(std::io::stderr(), "every_module_never_allocates: {}", descriptor.id);
         }
 
-        let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
+        let mut parts = create_engine(registry_with_reader(), EngineConfig::with_sample_rate(SAMPLE_RATE));
         let controller = &mut parts.controller;
         // A patch has exactly one Transport, and the engine starts with it.
         let module = match controller.transport_module() {
             Some(transport) if descriptor.id == "loom.clock.transport" => transport,
             _ => controller.add_module(descriptor.id).unwrap(),
         };
+        // The shared test audio in each audio slot; other slots keep their
+        // defaults.
+        for (index, data) in slot_data(descriptor).into_iter().enumerate() {
+            if matches!(data, loom_core::SlotData::Buffer(_)) {
+                controller.set_data(module, index, data).unwrap();
+            }
+        }
         let lfo = controller.add_module("loom.mod.lfo").unwrap();
         controller.set_param_named(lfo, "rate", 30.0).unwrap();
         let wave = controller.output_ref(lfo, "out").unwrap();
@@ -523,7 +535,8 @@ fn the_delay_never_allocates_while_the_tempo_moves() {
 }
 
 /// The Reverb never allocates while its mode, size, and every knob change,
-/// so the lengths glide, the early taps and Cloud's all-passes in the lines
+/// and an LFO moves the mode within blocks, so the lengths glide, the early
+/// taps, Cloud's all-passes in the lines, and the network and Spring
 /// crossfade, and the absorption is worked out again, at many block sizes
 /// (reverb.md, rule 22).
 #[test]
@@ -545,6 +558,10 @@ fn the_reverb_never_allocates_while_its_knobs_move() {
     let reverb = c.add_module("loom.fx.reverb").unwrap();
     c.connect_named(voice, "out", reverb, "in").unwrap();
     c.connect_named(reverb, "out", out, "in").unwrap();
+    // An LFO on the mode as well, so the mode also moves inside a block.
+    let lfo = c.add_module("loom.mod.lfo").unwrap();
+    c.set_param_named(lfo, "rate", 7.0).unwrap();
+    c.add_assignment_named(lfo, "out", reverb, "mode", 1.0).unwrap();
     c.commit().unwrap();
 
     let mut left = vec![0.0; 1024];
@@ -554,7 +571,7 @@ fn the_reverb_never_allocates_while_its_knobs_move() {
         // Control thread: allocation allowed here.
         let c = &mut parts.controller;
         // Every mode, by its number, changing every few blocks.
-        c.set_param_named(reverb, "mode", (i / 5 % 4) as f32).unwrap();
+        c.set_param_named(reverb, "mode", (i / 5 % 5) as f32).unwrap();
         c.set_param_named(reverb, "size", (i % 11) as f32 * 10.0).unwrap();
         c.set_param_named(reverb, "decay", 0.1 + (i % 7) as f32 * 9.0).unwrap();
         c.set_param_named(reverb, "predelay", (i % 6) as f32 * 0.05).unwrap();

@@ -947,7 +947,7 @@ Three words are used here. A **hollow** module has no cables. A **driven** modul
    |---|---|
    | Close | the opening zoom, first and largest, alone in its row |
    | Level of detail | 100%, default zoom, Reduced, header and jacks |
-   | Pointer and keys | the hover text of the first control, with the pointer on it; one control focused, at its widest text; one face handle focused; one port focused; selected and focused together |
+   | Pointer and keys | the hover text of the first control, with the pointer on it; one control focused, at its widest text; one face handle focused; one cell of a step grid focused, in view; one port focused; selected and focused together |
    | Values | every control at minimum; at maximum; one cell for each choice of each mode |
    | Widest text | every control at its widest text, at 100%; left out when no control always shows its text |
    | Modulated | an LFO on every control that takes modulation, depth 0.25 |

@@ -21,8 +21,8 @@ pub use face::{
 pub use format::number_text;
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};
 pub use panel::{
-    ButtonMode, CELL_UNITS, GridLane, GridSpec, LABEL_UNITS, MAX_ACROSS, MAX_SELECT_VALUES, Panel, PanelRead,
-    PanelText, Widget, WidgetKind, control_takes_modulation,
+    BAR_UNITS, ButtonMode, CELL_UNITS, GridLane, GridSpec, LABEL_UNITS, MAX_ACROSS, MAX_SELECT_VALUES, Panel,
+    PanelRead, PanelText, Widget, WidgetKind, control_takes_modulation,
 };
 pub use param::{
     Centred, CountChoices, NotANumber, ParamMapper, ParamMapping, ParamOptions, ParamRange, ParamSpec, ShownWhen,

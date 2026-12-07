@@ -31,8 +31,8 @@ use loom_core::scale::{Scale, Tuning};
 use loom_core::signal::GateReader;
 use loom_core::{
     Channels, ChordEntry, DataDefault, DataKind, DataSlotSpec, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec,
-    LaneKind, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, Pattern, PatternSpec, PortDefault,
-    PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
+    GridLane, GridSpec, LaneKind, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, Pattern,
+    PatternSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
 };
 use loom_dsp::voice::{Allocator, MAX_VOICES, Note, NoteId};
 use loom_theory::chord::{self, MAX_NOTES, Pitches, Voicing};
@@ -248,7 +248,7 @@ pub static CHORD: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(ChordPlayer::new())),
     panel: Panel::new(
         18,
-        5,
+        12,
         &[
             Widget::select(0, 0, "read"),
             Widget::select(6, 0, "mode"),
@@ -259,6 +259,9 @@ pub static CHORD: ModuleDescriptor = ModuleDescriptor {
             Widget::knob(9, 2, "inversion"),
             Widget::knob(12, 2, "spread"),
             Widget::light(15, 2, "gate").beside_knobs(),
+            // A unit of room above it keeps the grid's focus ring off the
+            // knobs (panel-widgets.md, Step grid, Size).
+            Widget::grid(1, 6, "chords", &CHORDS_GRID),
         ],
     ),
     displays: &[
@@ -314,6 +317,15 @@ pub static CHORD: ModuleDescriptor = ModuleDescriptor {
         },
     ],
     roles: &[],
+};
+
+/// The step grid of the `chords` slot: its one lane, as long as `steps`
+/// says, 8 steps across, so the default 4 steps and the library item's 8
+/// show whole on a tile as wide as the others, and the 64 steps the slot
+/// holds scroll.
+static CHORDS_GRID: GridSpec = GridSpec {
+    lanes: &[GridLane::new("Chords").length("steps")],
+    across: 8,
 };
 
 /// The `gate` display's value when the lane has no entry.

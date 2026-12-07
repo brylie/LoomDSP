@@ -498,6 +498,7 @@ impl crate::App {
                         tree::GridCells {
                             data: widgets.views().grid(tile.id, index).cloned().unwrap_or_default(),
                             spoken: widgets.spoken(tile.id, index).to_vec(),
+                            first: widgets.views().first(tile.id, index),
                         }
                     }),
                     about,
@@ -969,6 +970,9 @@ impl crate::App {
             Asked::Decrement => accesskit::Action::Decrement,
             Asked::SetValue => accesskit::Action::SetValue,
             Asked::ShowContextMenu => accesskit::Action::ShowContextMenu,
+            // A step grid's scrollbar pages with these.
+            Asked::ScrollLeft => accesskit::Action::ScrollLeft,
+            Asked::ScrollRight => accesskit::Action::ScrollRight,
             Asked::Expand | Asked::Collapse => {
                 self.expand_canvas_list(&snapshot, &ids, id, request.action == Asked::Expand);
                 return Vec::new();
@@ -1048,9 +1052,10 @@ impl crate::App {
             }
             return Vec::new();
         }
-        // The group is kept by the node's ID, as before.
+        // The group is kept by the node's ID, as before. A scroll is no
+        // edit, so it ends a group as any other action does.
         let node = reader_node(id);
-        self.reader_event(if actions::joins_group(action) {
+        self.reader_event(if actions::joins_group(action) && !actions::is_scrollbar(&ids, id) {
             ReaderEvent::Action { node, at }
         } else {
             ReaderEvent::Close

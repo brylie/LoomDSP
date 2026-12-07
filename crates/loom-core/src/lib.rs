@@ -58,7 +58,7 @@ pub use data::{
     Scale, SlotData, Step, TuningRefused, Wavetable, builtin_levels, cache_builtin,
 };
 pub use descriptor::{
-    BufferSpec, ButtonMode, CELL_UNITS, Centred, Channels, CountChoices, CurveSpec, DataDefault, DataKind,
+    BAR_UNITS, BufferSpec, ButtonMode, CELL_UNITS, Centred, Channels, CountChoices, CurveSpec, DataDefault, DataKind,
     DataSlotSpec, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Family,
     GridLane, GridSpec, Handle, LABEL_UNITS, LaneKind, LineForm, LineValue, MAX_ACROSS, MAX_BUFFER_SECONDS,
     MAX_DATA_SLOTS, MAX_DISPLAYS, MAX_MARKERS, MAX_SELECT_VALUES, MAX_TABLE_FRAMES, MAX_WAVETABLE_SAMPLES, Magnitude,
