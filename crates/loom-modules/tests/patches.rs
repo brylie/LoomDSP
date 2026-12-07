@@ -410,8 +410,9 @@ fn the_note_readout_example_names_the_played_note() {
             quarters_per_bar: 4.0,
         })
     };
-    assert_eq!(shown(6, 0.0), "C4");
-    assert_eq!(shown(7, 1.0), "261.6 Hz");
+    // The saved Show as values: Note is 1, Pitch in Hz 2, Peak dB 3.
+    assert_eq!(shown(6, 1.0), "C4");
+    assert_eq!(shown(7, 2.0), "261.6 Hz");
     let level = shown(8, 3.0);
     assert!(level.ends_with(" dB") && level != "−∞ dB", "{level}");
 }

@@ -279,7 +279,14 @@ impl Tracker {
                     range_moved |= kept.last_range != Some(range);
                 }
             } else if let Some(range) = &entry.readout {
-                value = kept.hold.held(value, range, now);
+                // A module's own text may change where the range's number
+                // does not, such as a note's cents or a peak falling to
+                // silence, so any change of a value it reads counts.
+                value = if entry.light.1 == TEXTS {
+                    kept.hold.held_any(value, now)
+                } else {
+                    kept.hold.held(value, range, now)
+                };
             }
             values.push(value);
             last.push(kept.last);
@@ -340,6 +347,26 @@ impl ReadoutHold {
         if self.at.is_none() || text != self.text {
             self.value = reading;
             self.text = text;
+            self.at = Some(now);
+        }
+        self.value
+    }
+}
+
+impl ReadoutHold {
+    /// As [`held`](Self::held), for a value a module's own text reads: any
+    /// change counts, once [`READOUT_INTERVAL`] has passed. Only the
+    /// module's text function knows how the value is written, and the
+    /// range's number can stay the same while the text changes.
+    pub fn held_any(&mut self, reading: f32, now: Instant) -> f32 {
+        let too_soon = self
+            .at
+            .is_some_and(|at| now.saturating_duration_since(at) < READOUT_INTERVAL);
+        if too_soon {
+            return self.value;
+        }
+        if self.at.is_none() || reading.to_bits() != self.value.to_bits() {
+            self.value = reading;
             self.at = Some(now);
         }
         self.value

@@ -30,12 +30,18 @@ fn each_choice_writes_its_unit() {
     // An LFO rate keeps two decimals below 10 Hz.
     let quarter_hz = 0.1 * (0.25 / pitch::REFERENCE_HZ).log2();
     assert_eq!(shown(quarter_hz, true, HZ), "0.25 Hz");
+    // Each side of 10 Hz, on the rounded value: 9.996 Hz rounds to 10.0 and
+    // reads with one decimal, not "10.00 Hz".
+    let pitch_of = |hz: f32| 0.1 * (hz / pitch::REFERENCE_HZ).log2();
+    assert_eq!(shown(pitch_of(9.99), true, HZ), "9.99 Hz");
+    assert_eq!(shown(pitch_of(9.996), true, HZ), "10.0 Hz");
+    assert_eq!(shown(pitch_of(10.5), true, HZ), "10.5 Hz");
     // Each side of 10 Hz: two decimals below it, one from it up.
     let pitch_of = |hz: f32| 0.1 * (hz / pitch::REFERENCE_HZ).log2();
     assert_eq!(shown(pitch_of(5.0), true, HZ), "5.00 Hz");
     assert_eq!(shown(pitch_of(20.0), true, HZ), "20.0 Hz");
-    assert_eq!(shown(0.25, true, 2), "0.250");
-    assert_eq!(shown(-1.5, true, 2), "-1.500");
+    assert_eq!(shown(0.25, true, VALUE), "0.250");
+    assert_eq!(shown(-1.5, true, VALUE), "-1.500");
     assert_eq!(shown(1.0, true, DB), "0.0 dB");
     assert_eq!(shown(0.5, true, DB), "−6.0 dB");
     assert_eq!(shown(2.0, true, DB), "+6.0 dB");
@@ -49,7 +55,10 @@ fn absence_and_silence() {
     for show in 0..SHOW_AS.len() {
         assert_eq!(shown(0.5, false, show), NOT_CONNECTED, "choice {show}");
     }
-    assert_eq!(shown(f32::NAN, true, 2), "--");
+    assert_eq!(shown(f32::NAN, true, VALUE), "--");
+    for show in [HZ, DB] {
+        assert_eq!(shown(f32::NEG_INFINITY, true, show), "--", "choice {show}");
+    }
     assert_eq!(shown(0.0, true, DB), "−∞ dB");
     assert_eq!(shown(SILENCE * 0.5, true, DB), "−∞ dB");
 }
@@ -86,7 +95,7 @@ fn play(show: usize, input: &[f32], block: usize) -> (Vec<f32>, Vec<(usize, f32)
 #[test]
 fn passes_through_and_shows_the_latest_sample() {
     let input: Vec<f32> = (0..300).map(|i| (i as f32 * 0.01).sin()).collect();
-    let (out, reads) = play(2, &input, 77);
+    let (out, reads) = play(VALUE, &input, 77);
     assert_eq!(out, input);
     for (end, value) in reads {
         assert_eq!(value, input[end - 1]);
@@ -112,6 +121,23 @@ fn the_db_peak_rises_at_once_and_falls_60_db_a_second() {
     let whole = play(DB, &input, 512).1.last().unwrap().1;
     for block in [1, 77] {
         assert_eq!(play(DB, &input, block).1.last().unwrap().1, whole, "block {block}");
+    }
+}
+
+/// The peak flushes to silence at -120 dB, 2 s after a full-scale sample:
+/// above 0 at 1.9 s and exactly 0 at 2.01 s, at block sizes 1, 77, and 512.
+/// A flush at a higher level, such as -100 dB, would read 0 at 1.9 s.
+#[test]
+fn the_peak_flushes_to_silence_at_minus_120_db() {
+    let mut input = vec![0.0; 96_481];
+    input[0] = 1.0;
+    for block in [1, 77, 512] {
+        let at = |frame: usize| {
+            let (_, reads) = play(DB, &input[..=frame], block);
+            reads.last().unwrap().1
+        };
+        assert!(at(91_200) > 0.0, "block {block}: silent at 1.9 s");
+        assert_eq!(at(96_480), 0.0, "block {block}: not silent at 2.01 s");
     }
 }
 

@@ -174,6 +174,62 @@ fn a_readout_sends_nothing_while_its_text_is_the_same() {
     assert_eq!(super::changed(&first, &[8.0], &ranges, &readouts), None);
 }
 
+/// The range of a value a module's own text reads, as Number's: a number
+/// with three decimals, which its text does not use.
+fn three_decimals() -> DisplayRange {
+    DisplayRange {
+        min: -1.0,
+        max: 1.0,
+        unit: "",
+        format: loom_core::DisplayFormat::Number { decimals: 3 },
+    }
+}
+
+/// Plays `readings`, one every [`READOUT_INTERVAL`], through a tracker with
+/// one readout entry under widget `widget`, and gives the value sent last.
+fn last_sent(widget: usize, readings: &[f32]) -> f32 {
+    let start = Instant::now();
+    let (_app, lights) = lights_on_screen();
+    let base = lights.levels[0];
+    let entry = Entry {
+        light: (base.light.0, widget, 0),
+        readout: Some(three_decimals()),
+        ..base
+    };
+    let mut tracker = Tracker::default();
+    let mut shown = f32::NAN;
+    for (i, &reading) in readings.iter().enumerate() {
+        let now = start + READOUT_INTERVAL * i as u32;
+        if let Some(change) = tracker.read(&[entry], &[reading], now) {
+            tracker.sent(&change);
+            shown = change.snapshot[0].1;
+        }
+    }
+    shown
+}
+
+/// A value a module's own text reads changes on any change, once the
+/// interval has passed, though the range's three decimals stay the same:
+/// a Number's peak falling from 0.0006 to silence reads 0, so its dB text
+/// reaches "−∞ dB", and a pitch move of 0.0004, 5 cents, is sent. A plain
+/// readout keeps the value whose three decimals look the same.
+#[test]
+fn a_value_an_own_text_reads_sends_any_change() {
+    assert_eq!(last_sent(TEXTS, &[0.0006, 0.0]), 0.0);
+    assert_eq!(last_sent(TEXTS, &[0.0, 0.0004]), 0.0004);
+    assert_eq!(last_sent(3, &[0.0, 0.0004]), 0.0, "\"0.000\" both times");
+}
+
+/// An own text's value still changes at most 10 times a second.
+#[test]
+fn a_value_an_own_text_reads_waits_the_interval() {
+    let start = Instant::now();
+    let mut hold = ReadoutHold::default();
+    assert_eq!(hold.held_any(0.5, start), 0.5);
+    assert_eq!(hold.held_any(0.6, start + READOUT_INTERVAL / 2), 0.5, "too soon");
+    assert_eq!(hold.held_any(0.6, start + READOUT_INTERVAL), 0.6);
+}
+
 /// Only a readout gets a readout range.
 #[test]
 fn only_a_readout_writes_its_value_as_text() {

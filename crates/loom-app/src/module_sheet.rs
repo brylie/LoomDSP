@@ -753,13 +753,17 @@ impl Sheet {
                     .face_spec()
                     .is_some_and(|face| face.handles.len() > 1)
             };
-            self.cells.push(Cell::new(case.label, patch).posed(Pose {
+            let cell = Cell::new(case.label, patch).posed(Pose {
                 selected: focus.is_some(),
                 widget: focus.map(|(widget, _)| widget),
                 handle: focus.and_then(|(widget, handle)| inside(widget).then_some(handle)),
                 hover_handle: hover,
                 ..Pose::default()
-            }));
+            });
+            self.cells.push(match case.zoom {
+                Some(zoom) => cell.at(zoom),
+                None => cell,
+            });
         }
         Ok(())
     }
@@ -942,6 +946,14 @@ fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Pa
             .param_index(target)
             .ok_or_else(|| unknown(&format!("no parameter {target}")))?;
         with_lfo(&mut patch, [target]);
+    }
+    if let Some((input, value)) = case.held {
+        module
+            .inputs
+            .iter()
+            .find(|port| port.name == input)
+            .ok_or_else(|| unknown(&format!("no input {input}")))?;
+        module_view::sources::hold(&mut patch, input, value);
     }
     Ok(patch)
 }

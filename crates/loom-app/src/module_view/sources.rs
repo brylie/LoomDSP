@@ -80,6 +80,40 @@ pub(crate) fn cable(patch: &mut Patch, descriptor: &'static ModuleDescriptor) {
     }
 }
 
+/// Holds the module's input `input` at `value`, from a Constant on the left.
+/// A value past the Constant's range is its range's top times 10 as often as
+/// needed, through Multiply modules, so a sheet can show a long number.
+pub(crate) fn hold(patch: &mut Patch, input: &str, value: f32) {
+    let top = math::CONSTANT.params[0].max;
+    let next = patch
+        .modules
+        .iter()
+        .map(|module| module.id)
+        .max()
+        .map_or(FIRST, |id| id + 1);
+    let mut bench = Bench {
+        patch,
+        next: next.max(FIRST),
+        left: 0,
+        right: 0,
+    };
+    let mut times = 0;
+    let mut base = value;
+    while base.abs() > top {
+        base /= top;
+        times += 1;
+    }
+    let mut from = (bench.add(&math::CONSTANT, Side::Left, &[("value", base)]), "out");
+    for _ in 0..times {
+        let scale = bench.add(&math::CONSTANT, Side::Left, &[("value", top)]);
+        let multiply = bench.add(&math::MUL, Side::Left, &[]);
+        bench.join(from, (multiply, math::MUL.inputs[0].name));
+        bench.join((scale, "out"), (multiply, math::MUL.inputs[1].name));
+        from = (multiply, "out");
+    }
+    bench.join(from, (MODULE, input));
+}
+
 /// The MIDI message a driven module hears, if it reads MIDI.
 pub(crate) fn midi(descriptor: &ModuleDescriptor) -> Option<MidiEvent> {
     if descriptor.id == midi::NOTE_IN.id {

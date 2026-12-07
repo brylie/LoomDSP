@@ -924,6 +924,8 @@ fn each_case_holds_what_it_names() {
         assigned: None,
         focus: None,
         hover: None,
+        held: None,
+        zoom: None,
     };
     assert!(
         bogus(cases::Case {
@@ -953,6 +955,42 @@ fn each_case_holds_what_it_names() {
         })
         .contains("no parameter")
     );
+    assert!(
+        bogus(cases::Case {
+            held: Some(("nothing", 1.0)),
+            ..none
+        })
+        .contains("no input")
+    );
+}
+
+/// A held input reaches the module as its value, even past the Constant's
+/// range, so the Number's long readouts show the number the case names.
+#[test]
+fn a_held_input_carries_its_value_past_the_constants_range() {
+    let module = &loom_modules::display::NUMBER;
+    for value in [-1234.567_f32, 0.233_33, 1e-6] {
+        let case = cases::Case {
+            label: "held",
+            values: &[],
+            tempo: None,
+            assigned: None,
+            focus: None,
+            hover: None,
+            held: Some(("in", value)),
+            zoom: None,
+        };
+        let patch = with_case(module, &case).expect("the case builds");
+        let mut app = open(patch, ReducedMotion::Off).expect("the patch opens");
+        app.run_engine(STILL);
+        let graph = app.session.controller.graph();
+        let (id, _) = graph
+            .nodes()
+            .find(|(_, node)| node.descriptor.id == module.id)
+            .expect("the Number");
+        let read = app.session.controller.display(id, 0).expect("its value");
+        assert!((read - value).abs() <= value.abs() * 1e-5, "{value}: read {read}");
+    }
 }
 
 /// A case's handle is found by a parameter it moves, along or across, and

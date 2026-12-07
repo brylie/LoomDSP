@@ -1,11 +1,12 @@
-// A sine voice with readouts of what it plays. Play a key and the first
-// Number names the note, such as "A4" or "C#5 -12¢" for a key off the
-// patch's 12 equal steps. The second shows the same pitch in Hz, and the
-// third the voice's peak level in dB.
-//
-// Number reads its input as a pitch, 0.1 per octave with 0.0 as middle C,
-// in 12 equal steps. Change Show as to read it another way: the plain
-// value, or as a percent.
+// Play a key on a MIDI keyboard, or press Hold note in the toolbar. The
+// three Number tiles read what the voice plays.
+// 1. Note: the key's name, such as "A4". "C#5 -12¢" means 12 cents flat
+//    of C#5.
+// 2. Pitch in Hz: the same pitch as a frequency.
+// 3. Peak dB: the voice's peak level. It rises at once and falls slowly
+//    after the note ends.
+// Change Show as on a tile to read the same signal another way.
+// Pull a cable out of a Number: it says "Not connected".
 Patch(
     version: 1,
     metadata: Metadata(
@@ -21,12 +22,13 @@ Patch(
         PatchModule(id: 4, kind: "loom.level.amp@1", params: {"gain": 0.3}, position: Some((240.0, -150.0))),
         PatchModule(id: 5, kind: "loom.io.audio-out@1", position: Some((570.0, -150.0))),
         // Show as Note.
-        PatchModule(id: 6, kind: "loom.display.number@1", params: {"show": 0.0}, position: Some((-480.0, 210.0))),
-        // Show as Hz.
-        PatchModule(id: 7, kind: "loom.display.number@1", params: {"show": 1.0}, position: Some((-120.0, 330.0))),
-        // Show as dB: the peak level.
+        PatchModule(id: 6, kind: "loom.display.number@1", params: {"show": 1.0}, position: Some((-480.0, 210.0))),
+        // Show as Pitch in Hz.
+        PatchModule(id: 7, kind: "loom.display.number@1", params: {"show": 2.0}, position: Some((-120.0, 330.0))),
+        // Show as Peak dB.
         PatchModule(id: 8, kind: "loom.display.number@1", params: {"show": 3.0}, position: Some((570.0, 150.0))),
-        // The patch transport: 120 BPM, 4/4, running.
+        // Every patch has one transport (clock.md). Nothing here follows
+        // it; it sits here as in every example, at 120 BPM, 4/4, running.
         PatchModule(id: 9, kind: "loom.clock.transport@1", position: Some((240.0, 360.0))),
     ],
     cables: [

@@ -8,13 +8,17 @@ use loom_core::{
     PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
 };
 
-/// The choices of "Show as", in their order on the select list.
-const SHOW_AS: &[&str] = &["Note", "Hz", "Value", "dB", "Percent"];
-/// The index of each choice in [`SHOW_AS`].
-const NOTE: usize = 0;
-/// Frequency, from a pitch.
-const HZ: usize = 1;
-/// The peak level in decibels.
+/// The choices of "Show as", in their order on the select list. Value is
+/// first and the default, so a new Number on an LFO or a knob's signal
+/// reads a number, not a made-up note.
+const SHOW_AS: &[&str] = &["Value", "Note", "Pitch in Hz", "Peak dB", "Percent"];
+/// The plain value, the first of [`SHOW_AS`].
+const VALUE: usize = 0;
+/// A pitch as a note name.
+const NOTE: usize = 1;
+/// A pitch as a frequency.
+const HZ: usize = 2;
+/// The falling peak level in decibels.
 const DB: usize = 3;
 /// The number times 100.
 const PERCENT: usize = 4;
@@ -60,11 +64,11 @@ pub static NUMBER: ModuleDescriptor = ModuleDescriptor {
     params: &[ParamSpec {
         name: "show",
         label: "Show as",
-        description: "How to write the number: a pitch as a note name or in Hz, the plain value, the peak level in \
-                      dB, or the value as a percent.",
+        description: "How to write the number: the plain value, a pitch as a note name or in Hz, the falling peak \
+                      level in dB, or the value as a percent.",
         min: 0.0,
         max: (SHOW_AS.len() - 1) as f32,
-        default: NOTE as f32,
+        default: VALUE as f32,
         unit: "",
         options: ParamOptions::DEFAULT,
     }
@@ -121,7 +125,10 @@ pub(crate) fn text(read: &PanelRead<'_>) -> String {
         // Words, not "--": a screen reader speaks the readout's text.
         return NOT_CONNECTED.to_string();
     }
-    let show = read.params.first().map_or(NOTE, |s| s.round().max(0.0) as usize);
+    let show = read
+        .params
+        .get(Number::SHOW)
+        .map_or(VALUE, |s| s.round().max(0.0) as usize);
     let number = |value: f32, decimals: u8, unit: &'static str| {
         DisplayRange {
             min: 0.0,
@@ -139,12 +146,14 @@ pub(crate) fn text(read: &PanelRead<'_>) -> String {
             format: DisplayFormat::Note,
         }
         .text(value),
-        HZ => {
+        HZ if value.is_finite() => {
             // Two decimals below 10 Hz, so an LFO rate such as 0.25 Hz reads
-            // as it is set.
+            // as it is set. The switch is on the rounded value, so 9.996 Hz
+            // reads "10.0 Hz", not "10.00 Hz".
             let hz = pitch::to_hz(value);
-            number(hz, if hz < 10.0 { 2 } else { 1 }, "Hz")
+            number(hz, if hz < 9.995 { 2 } else { 1 }, "Hz")
         }
+        HZ => "--".to_string(),
         // The house gain text, "−6.0 dB", and "−∞ dB" at silence.
         DB if value.is_finite() => loom_core::decibel_text(if value < SILENCE { 0.0 } else { value }),
         DB => "--".to_string(),
@@ -184,7 +193,7 @@ impl Number {
             peak: 0.0,
             fall,
             connected: false,
-            show: NOTE,
+            show: VALUE,
         }
     }
 }

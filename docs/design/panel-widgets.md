@@ -341,7 +341,7 @@ A display value shown as text: a count, a current step, a detected pitch, a posi
 
 - **Binds to:** a display value of the Level kind. Its format comes from the display value's range: a plain number with a set number of decimals and the unit, a note name with cents, such as "A4 +12¢", or choice names (for example, which input a selector passes). A value that is not finite reads "--". The registry refuses a Trigger display value. *Why:* reading a trigger takes it, and the watcher is its only reader ([Lights for one-sample triggers](panels.md#lights-for-one-sample-triggers)).
 - **Its own text:** a module may form the text itself, from its display values and its parameters, with a text function on the widget (`Widget::readout_text`), as a shape preview has its sampler. The Delay writes "1/8 dotted, 375 ms" this way ([delay effect, Panel](delay-effect.md#panel)). The readout still binds one display value. The text reads every level display value of the module from one reading of the light thread's, the same reading a spoken line from the module's panel uses, so the two always agree, and a new reading or a parameter change refreshes it. A trigger reads 0, because reading one takes it. On a sub-patch's surface the readout keeps the module's text. *Why:* some text joins several values, and only the module knows how. Values read at different moments could join into a text that was never true, and a text read straight from the engine would change with no new reading, so a screen reader's copy of it would go stale.
-- **Update rate:** at most 10 times a second, and only when the shown text changes, even while a light on the same screen fades at 30 Hz. *Why:* text that changes faster cannot be read, and each change lays out text again.
+- **Update rate:** at most 10 times a second, and only when the shown text changes, even while a light on the same screen fades at 30 Hz. A readout with its own text sends any change in its display value once the 10th of a second has passed, because only the module knows which changes alter its text. *Why:* text that changes faster cannot be read, and each change lays out text again. *Why any change for its own text:* the display value's range does not know the module's text, so a change too small for the range's text, such as a falling peak near silence or a pitch a few cents off, would hold a stale text for ever.
 - **Pointer:** a display. Pressing or dragging selects or moves the tile.
 - **Screen reader:** reads the text, but does not announce each change. *Why:* a value read out 10 times a second would drown everything else.
 - **Reduced step:** the text, drawn in full (rule 9).
@@ -410,28 +410,31 @@ A signal's value as a number on the tile: the number mode of the Probe (MT-VIEW-
 |---|---|
 | Inputs | `in` (default 0), per channel |
 | Outputs | `out`, the input passed through bit for bit |
-| Parameters | `show`, labelled "Show as": a select list of Note (default), Hz, Value, dB, and Percent |
+| Parameters | `show`, labelled "Show as": a select list of Value (default), Note, Pitch in Hz, Peak dB, and Percent |
 | Displays | `value` (Level): the number the readout writes. `connected` (Level): 1 while `in` has a cable, 0 without |
-| Panel | 12 × 4: the select list on top and the readout under it, each 6 wide and centred |
+| Panel | 6 × 4: the select list on top and the readout under it, each 6 wide |
 
 - **What each choice writes:**
+  - **Value:** the plain number to three decimals, such as "0.250". It is the default, so a new Number on an LFO or a knob's signal reads a number, not a note name the signal never meant.
   - **Note:** the input as a pitch, 0.1 per octave with 0.0 as middle C, as a note name and cents, such as "C4" or "A4 +12¢" (the house note text).
-  - **Hz:** the input as a pitch, as a frequency: two decimals below 10 Hz and one from 10 Hz up, such as "0.25 Hz" and "440.0 Hz". *Why two below 10 Hz:* an LFO rate of 0.25 Hz would read "0.3 Hz" with one.
-  - **Value:** the plain number to three decimals, such as "0.250".
-  - **dB:** the peak level in the house gain text, to one decimal with a true minus sign, such as "−6.0 dB" or "+6.0 dB", and "−∞ dB" at silence.
+  - **Pitch in Hz:** the input as a pitch, as a frequency: two decimals below 10 Hz and one from 10 Hz up, such as "0.25 Hz" and "440.0 Hz". The switch looks at the rounded value, so 9.996 Hz reads "10.0 Hz", not "10.00 Hz". *Why two below 10 Hz:* an LFO rate of 0.25 Hz would read "0.3 Hz" with one.
+  - **Peak dB:** the peak level in the house gain text, to one decimal with a true minus sign, such as "−6.0 dB" or "+6.0 dB", and "−∞ dB" at silence.
   - **Percent:** the number times 100, to one decimal, such as "25.0 %".
-- **Note and Hz use 12 equal steps from middle C.** A patch with its own tuning still reads 12-step names and frequencies. *Why:* the readout's text runs on the UI thread from the module's display values and parameters, which do not carry the patch's tuning.
-- **Which value it shows.** Value, Note, Hz, and Percent show the latest sample. dB shows the peak, kept per sample in the module, with the house meter's ballistic: it rises at once and falls 60 dB a second, the whole 60 dB range of the [level meter](panels.md#meter-widget) in about a second. A peak below -120 dB counts as silence and reads "−∞ dB", a second after it passes the meter's floor. *Why a floor:* a peak falling for ever would reach the slow subnormal numbers and never read silence. *Why:* a control signal is read for where it is now, and a level for how loud it got, as a meter is. A peak per sample is the same at any block size.
-- **No cable.** With no cable in `in`, the readout says "Not connected". *Why:* the readout shows an absence, not a made-up 0, so it fits [ADR-0043](../adr/0043-unpatched-means-normalled.md). *Why words, not "--":* a screen reader speaks a readout's text, and "dash dash" tells a listener nothing. The words are clearer to a sighted player too.
-- **Values that are not finite** read "--", and they do not enter the dB peak, so it recovers.
+- **Note and Pitch in Hz use 12 equal steps from middle C.** A patch with its own tuning still reads 12-step names and frequencies. *Why:* the readout's text runs on the UI thread from the module's display values and parameters, which do not carry the patch's tuning.
+- **Which value it shows.** Value, Note, Pitch in Hz, and Percent show the latest sample. Peak dB shows the peak, kept per sample in the module, with the house meter's ballistic: it rises at once and falls 60 dB a second, the whole 60 dB range of the [level meter](panels.md#meter-widget) in about a second. A peak below -120 dB counts as silence and reads "−∞ dB", a second after it passes the meter's floor. *Why a floor:* a peak falling for ever would reach the slow subnormal numbers and never read silence. *Why:* a control signal is read for where it is now, and a level for how loud it got, as a meter is. A peak per sample is the same at any block size.
+- **No cable.** With no cable in `in`, the readout says "Not connected". Before its first reading, a Number with a cable says "Not connected" too: with no audio device, in a screenshot taken before any frame, or for a moment at start. *Why:* until a reading arrives the app has nothing to show, and showing a made-up value would be worse. *Why:* the readout shows an absence, not a made-up 0, so it fits [ADR-0043](../adr/0043-unpatched-means-normalled.md). *Why words, not "--":* a screen reader speaks a readout's text, and "dash dash" tells a listener nothing. The words are clearer to a sighted player too.
+- **Values that are not finite** read "--", and they do not enter the dB peak, so it recovers. Minus infinity reads "--" in Pitch in Hz too.
+- **Changing Show as.** The readout writes the new unit at once, from the last reading. For one light tick it can show the old reading in the new unit, such as a sample value written as a peak, until the next reading arrives.
 - **Voices and stereo.** The module runs per voice and per side, and the readout reads voice 1 and the left side, as every display does ([polyphony](polyphony.md), rule 9; [stereo](stereo.md), rule 16).
 - **Not built:** a hold choice that keeps the highest or lowest value.
 - **Acceptance criteria:**
-  - [x] Each choice writes its unit for known values: middle C as "C4", an octave up as "C5", A4 as "A4" and "440.0 Hz", 0.25 Hz as "0.25 Hz", 12 cents sharp as "A4 +12¢", 0.25 as "0.250" and "25.0 %", a peak of 1.0 as "0.0 dB", 0.5 as "−6.0 dB", and 2.0 as "+6.0 dB" (`each_choice_writes_its_unit`).
+  - [x] Each choice writes its unit for known values: middle C as "C4", an octave up as "C5", A4 as "A4" and "440.0 Hz", 0.25 Hz as "0.25 Hz", 9.99 Hz as "9.99 Hz", 9.996 Hz as "10.0 Hz", 10.5 Hz as "10.5 Hz", 12 cents sharp as "A4 +12¢", 0.25 as "0.250" and "25.0 %", a peak of 1.0 as "0.0 dB", 0.5 as "−6.0 dB", and 2.0 as "+6.0 dB" (`each_choice_writes_its_unit`).
   - [x] No cable reads "Not connected" in every choice; a value that is not a number reads "--"; silence reads "−∞ dB" (`absence_and_silence`, `no_cable_reads_as_not_connected`).
   - [x] The input passes through unchanged, and Value shows the latest sample (`passes_through_and_shows_the_latest_sample`).
   - [x] The dB peak rises at once, reads -30 dB half a second after a full-scale sample and -60 dB a second after, the same at block sizes 1, 77, and 512 (`the_db_peak_rises_at_once_and_falls_60_db_a_second`).
   - [x] The peak reaches silence and ignores values that are not finite (`the_peak_reaches_silence_and_ignores_values_that_are_not_finite`).
+  - [x] The peak flushes to silence at -120 dB: above 0 at 1.9 s after a full-scale sample and exactly 0 at 2.01 s, at block sizes 1, 77, and 512 (`the_peak_flushes_to_silence_at_minus_120_db`).
+  - [x] A readout with its own text sends any change in its value once the interval has passed (`a_value_an_own_text_reads_sends_any_change`, `a_value_an_own_text_reads_waits_the_interval`).
 
 ### Level history
 
