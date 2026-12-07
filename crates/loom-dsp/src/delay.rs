@@ -1,5 +1,6 @@
-//! A delay line with a 4-point Catmull-Rom fractional read, and a Schroeder
-//! all-pass built on it.
+//! A delay line with a fractional read, and a Schroeder all-pass built on
+//! it. The read is the 4-point Catmull-Rom cubic, or another
+//! [`Interpolation`] through the `_with` calls.
 //!
 //! Background: E. Catmull and R. Rom, "A Class of Local Interpolating Splines",
 //! in *Computer Aided Geometric Design*, 1974, pages 317 to 326.
@@ -15,6 +16,23 @@
 //! // The first sample comes back two samples later.
 //! assert_eq!(line.tick(0.0, 2.0), 1.0);
 //! ```
+
+/// How a delay reads between samples, from cheapest to cleanest. See
+/// [`crate::interpolate`] for each reader and its theory.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Interpolation {
+    /// The straight line between the two nearest samples.
+    Linear,
+    /// The 4-point Catmull-Rom cubic: what [`DelayLine::tick`],
+    /// [`DelayLine::read`], and [`Allpass::tick`] use.
+    #[default]
+    CatmullRom,
+    /// The 6-point, 5th-order Lagrange polynomial. It needs two newer
+    /// samples than the read position, so a delay within two samples of the
+    /// newest one it may read falls back to Catmull-Rom, with a blend over
+    /// the next sample so a sweep crosses smoothly.
+    Lagrange6,
+}
 
 /// A circular buffer. Memory is allocated only in [`DelayLine::new`]. To take
 /// another line's state on the audio thread, use [`DelayLine::copy_from`]:
@@ -114,6 +132,51 @@ impl DelayLine {
         crate::interpolate::catmull_rom(self.at(k - 1), self.at(k), self.at(k + 1), self.at(k + 2), t)
     }
 
+    /// Reads at `delay_samples` behind `self.write` with `how`. `newest` is
+    /// the age of the newest sample the read may use: 0 after this frame's
+    /// write, 1 before it. Caller guarantees
+    /// `newest + 1 <= delay_samples <= max_samples`.
+    #[inline]
+    fn read_with_at(&self, delay_samples: f64, how: Interpolation, newest: usize) -> f32 {
+        match how {
+            Interpolation::CatmullRom => self.read_catmull_rom(delay_samples),
+            Interpolation::Linear => {
+                let k = delay_samples.floor() as usize;
+                let t = (delay_samples - k as f64) as f32;
+                crate::interpolate::linear(self.at(k), self.at(k + 1), t)
+            }
+            Interpolation::Lagrange6 => {
+                // The 6-point stencil reaches two samples newer than `k`.
+                let lowest = (newest + 2) as f64;
+                if delay_samples < lowest {
+                    return self.read_catmull_rom(delay_samples);
+                }
+                let k = delay_samples.floor() as usize;
+                let t = (delay_samples - k as f64) as f32;
+                let y = [
+                    self.at(k - 2),
+                    self.at(k - 1),
+                    self.at(k),
+                    self.at(k + 1),
+                    self.at(k + 2),
+                    self.at(k + 3),
+                ];
+                let lagrange = crate::interpolate::lagrange6(&y, t);
+                // Over the one sample above the lowest delay, blend from the
+                // cubic to the Lagrange read by the distance, so a sweep
+                // across the lowest delay changes colour smoothly.
+                let above = delay_samples - lowest;
+                if above < 1.0 {
+                    let mix = above as f32;
+                    let cubic = self.read_catmull_rom(delay_samples);
+                    cubic + mix * (lagrange - cubic)
+                } else {
+                    lagrange
+                }
+            }
+        }
+    }
+
     /// Steps the write index forward by one sample, wrapping at the end of the
     /// buffer.
     #[inline]
@@ -161,6 +224,12 @@ impl DelayLine {
         self.read_catmull_rom(self.clamp_delay(raw_samples, 2.0))
     }
 
+    /// As [`read`](Self::read), reading with `how`.
+    #[inline]
+    pub fn read_with(&self, raw_samples: f64, how: Interpolation) -> f32 {
+        self.read_with_at(self.clamp_delay(raw_samples, 2.0), how, 1)
+    }
+
     /// Writes `input` as the newest sample and advances. `input` must be
     /// finite, or a bad sample comes out again one delay time later.
     #[inline]
@@ -193,10 +262,16 @@ impl DelayLine {
     /// sample comes out again one delay time later.
     #[inline]
     pub fn tick(&mut self, input: f32, raw_samples: f64) -> f32 {
+        self.tick_with(input, raw_samples, Interpolation::CatmullRom)
+    }
+
+    /// As [`tick`](Self::tick), reading with `how`.
+    #[inline]
+    pub fn tick_with(&mut self, input: f32, raw_samples: f64, how: Interpolation) -> f32 {
         debug_assert!(input.is_finite(), "input {input}");
         let delay_samples = self.tick_samples(raw_samples);
         self.samples[self.write] = input;
-        let out = self.read_catmull_rom(delay_samples);
+        let out = self.read_with_at(delay_samples, how, 0);
         self.advance();
         out
     }
@@ -283,9 +358,15 @@ impl Allpass {
     /// where a caller cannot reach it.
     #[inline]
     pub fn tick(&mut self, input: f32, raw_samples: f64, gain: f32) -> f32 {
+        self.tick_with(input, raw_samples, gain, Interpolation::CatmullRom)
+    }
+
+    /// As [`tick`](Self::tick), reading with `how`.
+    #[inline]
+    pub fn tick_with(&mut self, input: f32, raw_samples: f64, gain: f32, how: Interpolation) -> f32 {
         let delay_samples = self.tick_samples(raw_samples);
         let line = &mut self.line;
-        let delayed = line.read_catmull_rom(delay_samples);
+        let delayed = line.read_with_at(delay_samples, how, 1);
         let mut feedback = gain * delayed;
         if feedback.abs() < 1e-20 {
             feedback = 0.0;
