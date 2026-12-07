@@ -730,6 +730,17 @@ impl CanvasModel<'_> {
     /// The text in a widget's box: a select list's choice, or the value text.
     fn box_text<'t>(&self, values: &'t PanelValues, module: &'t crate::scene::ModuleView, widget: usize) -> &'t str {
         match module.panel.widgets.get(widget).map(|w| &w.kind) {
+            // An app list shows the text the app gives it: a read-only
+            // list's reason, or a spelling its choices do not hold ("A#"),
+            // which no choice's name gives (panel-widgets.md, App list).
+            Some(WidgetViewKind::Select { app: Some(_), options }) => values
+                .get(module.id, widget)
+                .map(|v| v.text.as_str())
+                .filter(|text| !text.is_empty())
+                .unwrap_or_else(|| {
+                    let chosen = values.position(module.id, widget).round().max(0.0) as usize;
+                    options.get(chosen).map_or("", String::as_str)
+                }),
             Some(WidgetViewKind::Select { options, .. }) => {
                 let chosen = values.position(module.id, widget).round().max(0.0) as usize;
                 options.get(chosen).map_or("", String::as_str)

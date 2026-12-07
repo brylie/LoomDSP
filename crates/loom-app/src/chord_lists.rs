@@ -24,6 +24,12 @@ mod picker_tests;
 #[cfg(test)]
 mod tests;
 
+thread_local! {
+    /// The pattern of a slot at its default, shared, so a sync of an empty
+    /// lane builds nothing and its list keeps its state.
+    static EMPTY: Arc<Pattern> = Arc::new(Pattern::empty());
+}
+
 /// What an inert Shape or Inversion list shows while the cell continues the
 /// chord before it.
 pub(crate) const NOT_FOR_CONTINUE: &str = "Not used for Continue";
@@ -303,14 +309,7 @@ pub(crate) fn scale_notes(controller: &Controller, chord: ModuleId) -> usize {
         let data: Vec<SlotData> = (0..node.descriptor.data.len())
             .map(|index| node.data(index).cloned().unwrap_or_default())
             .collect();
-        let active = node
-            .descriptor
-            .displays
-            .iter()
-            .position(|display| display.name == "active")
-            .and_then(|index| controller.display(id, index))
-            .unwrap_or(0.0);
-        Some((build(&node.params, &data), active))
+        Some((build(&node.params, &data), active_scale(controller, id)))
     });
     let (tables, active) = patch.unwrap_or((ScaleTables::DEFAULT, 0.0));
     let count = tables.tuning.count();
@@ -338,6 +337,115 @@ pub(crate) fn scale_notes(controller: &Controller, chord: ModuleId) -> usize {
     scale.fit(count).notes(count)
 }
 
+/// The Scale module `id`'s active scale, as its `active` display shows it,
+/// counted from 1: 0 before the engine runs.
+fn active_scale(controller: &Controller, id: ModuleId) -> f32 {
+    let Some(node) = controller.graph().node(id) else {
+        return 0.0;
+    };
+    (node.descriptor.displays.iter())
+        .position(|display| display.name == "active")
+        .and_then(|index| controller.display(id, index))
+        .unwrap_or(0.0)
+}
+
+/// What a Chord module's scale count is worked out from ([`scale_notes`]):
+/// the patch's Scale module with its parameters, data, and active scale,
+/// and the Chord's `scale` and `root` settings and its own scale. Kept
+/// with the count, so the count, which builds the scale's tables, is
+/// worked out again only when one of them changes, never on a sync where
+/// nothing did.
+#[derive(Debug, Clone, PartialEq, Default)]
+struct ScaleInputs {
+    /// The patch's Scale module.
+    patch: Option<PatchScale>,
+    /// The Chord's `scale` and `root` settings.
+    chord: [Option<f32>; 2],
+    /// The Chord's own scale's data.
+    own: Option<SlotData>,
+}
+
+/// The patch's Scale module as a [`ScaleInputs`] keeps it.
+#[derive(Debug, Clone, PartialEq)]
+struct PatchScale {
+    /// Its module ID.
+    id: ModuleId,
+    /// Its parameters.
+    params: Vec<f32>,
+    /// Its data, slot by slot.
+    data: Vec<Option<SlotData>>,
+    /// Its active scale, as [`active_scale`] reads it.
+    active: f32,
+}
+
+impl ScaleInputs {
+    /// The inputs as they are now. Allocates: called only when
+    /// [`Self::matches`] is false.
+    fn read(controller: &Controller, chord: ModuleId) -> Self {
+        let graph = controller.graph();
+        let patch = graph.scale_module().and_then(|id| {
+            let node = graph.node(id)?;
+            let data = (0..node.descriptor.data.len())
+                .map(|index| node.data(index).cloned())
+                .collect();
+            Some(PatchScale {
+                id,
+                params: node.params.clone(),
+                data,
+                active: active_scale(controller, id),
+            })
+        });
+        let node = graph.node(chord);
+        let param = |name: &str| {
+            let node = node?;
+            node.descriptor
+                .param_index(name)
+                .and_then(|index| node.params.get(index))
+                .copied()
+        };
+        let own = node.and_then(|node| {
+            node.descriptor
+                .data_index("scale")
+                .and_then(|index| node.data(index))
+                .cloned()
+        });
+        Self {
+            patch,
+            chord: [param("scale"), param("root")],
+            own,
+        }
+    }
+
+    /// True when the inputs are still these, checked without allocating.
+    fn matches(&self, controller: &Controller, chord: ModuleId) -> bool {
+        let graph = controller.graph();
+        let patch_same = match (
+            &self.patch,
+            graph.scale_module().and_then(|id| Some((id, graph.node(id)?))),
+        ) {
+            (None, None) => true,
+            (Some(kept), Some((now, node))) => {
+                kept.id == now
+                    && kept.params == node.params
+                    && kept.data.len() == node.descriptor.data.len()
+                    && (kept.data.iter().enumerate()).all(|(index, data)| data.as_ref() == node.data(index))
+                    && kept.active.to_bits() == active_scale(controller, now).to_bits()
+            }
+            _ => false,
+        };
+        let node = graph.node(chord);
+        let param = |name: &str| {
+            let node = node?;
+            node.descriptor
+                .param_index(name)
+                .and_then(|index| node.params.get(index))
+                .copied()
+        };
+        let own = node.and_then(|node| node.descriptor.data_index("scale").and_then(|index| node.data(index)));
+        patch_same && self.chord == [param("scale"), param("root")] && self.own.as_ref() == own
+    }
+}
+
 /// The classes an own-scale pattern holds: a cell that is on puts its class
 /// in, as the module reads it.
 fn own_bits(pattern: &Pattern) -> u64 {
@@ -357,6 +465,35 @@ struct Published {
     cell: (usize, usize),
     /// Moves whenever its choices change ([`AppList::generation`]).
     generation: u64,
+    /// The pattern and the step count the state was worked out from, kept
+    /// so a sync where neither changed works nothing out again.
+    pattern: Arc<Pattern>,
+    /// The lane's drawn steps when the state was worked out.
+    steps: usize,
+    /// The scale count the state was worked out with.
+    notes: usize,
+}
+
+impl Published {
+    /// The list's state as the scene draws it. Its generation moves only
+    /// in [`App::fill_chord_lists`], when its choices, its cell, or whether
+    /// it is in use change, so a pick made before is dropped.
+    fn app_list(&self) -> AppList {
+        AppList {
+            reset: None,
+            generation: self.generation,
+            inert: self.state.inert.is_some(),
+        }
+    }
+
+    /// The list's current choice and text, as the panel values hold them.
+    fn widget_value(&self) -> WidgetValue {
+        WidgetValue {
+            position: self.state.current as f32,
+            text: self.state.text.clone(),
+            ..WidgetValue::default()
+        }
+    }
 }
 
 /// The open patch's chord lists, as the app last published them, by the
@@ -365,6 +502,8 @@ struct Published {
 #[derive(Debug, Default)]
 pub(crate) struct ChordLists {
     published: HashMap<(u32, usize), Published>,
+    /// Each Chord module's scale count, with what it was worked out from.
+    scales: HashMap<ModuleId, (ScaleInputs, usize)>,
     /// The last generation given to any list.
     generation: u64,
     /// The list and step the arrows last stepped, so arrows on another list
@@ -433,7 +572,7 @@ impl App {
         let pattern = match (self.session.grid.newest(module, slot), node.data(slot)) {
             (Some(newest), _) => newest.clone(),
             (None, Some(SlotData::Pattern(pattern))) => pattern.clone(),
-            _ => Arc::new(Pattern::empty()),
+            _ => EMPTY.with(Arc::clone),
         };
         let length = match d.panel.widgets.get(grid)?.kind {
             loom_core::WidgetKind::Grid { spec: grid } => grid.lanes.first().and_then(|lane| lane.length),
@@ -464,19 +603,40 @@ impl App {
     /// panel values. A list whose choices, cell, or use change gets a new
     /// generation, so a pick made in it before the change is dropped.
     pub(crate) fn fill_chord_lists(&mut self) {
-        let mut notes: HashMap<ModuleId, usize> = HashMap::new();
         let mut seen = Vec::new();
         for found in self.chord_lists_found() {
             let Some((pattern, steps)) = self.chord_grid(found.module, found.grid, found.slot) else {
                 continue;
             };
             let cell = self.chord_cell(found.tile, found.grid, steps);
-            let count = *notes
-                .entry(found.module)
-                .or_insert_with(|| scale_notes(&self.session.controller, found.module));
-            let state = list_state(found.field, &pattern, cell.0, cell.1, count);
+            let notes = self.chord_scale_notes(found.module);
             let key = (found.tile, found.widget);
             seen.push(key);
+            // Nothing the list is worked out from changed: its choices are
+            // not built again, and it is put back on the scene and in the
+            // values only where a new scene or a reset lost it. Each check
+            // compares and allocates nothing.
+            let kept = self.session.chord_lists.published.get(&key).filter(|before| {
+                before.field == found.field
+                    && before.cell == cell
+                    && before.steps == steps
+                    && before.notes == notes
+                    && (Arc::ptr_eq(&before.pattern, &pattern) || before.pattern == pattern)
+            });
+            if let Some(kept) = kept {
+                self.session
+                    .scene
+                    .set_app_list(found.tile, found.widget, &kept.state.choices, kept.app_list());
+                let shown = self.session.values.get(found.tile, found.widget);
+                if shown
+                    .is_none_or(|value| value.position != kept.state.current as f32 || value.text != kept.state.text)
+                {
+                    let value = kept.widget_value();
+                    self.session.values.set(found.tile, found.widget, value);
+                }
+                continue;
+            }
+            let state = list_state(found.field, &pattern, cell.0, cell.1, notes);
             let lists = &mut self.session.chord_lists;
             let before = lists.published.get(&key);
             let generation = match before {
@@ -494,34 +654,43 @@ impl App {
                     lists.generation
                 }
             };
-            let list = AppList {
-                reset: None,
+            let published = Published {
+                state,
+                field: found.field,
+                cell,
                 generation,
-                inert: state.inert.is_some(),
+                pattern,
+                steps,
+                notes,
             };
             self.session
                 .scene
-                .set_app_list(found.tile, found.widget, &state.choices, list);
-            self.session.values.set(
-                found.tile,
-                found.widget,
-                WidgetValue {
-                    position: state.current as f32,
-                    text: state.text.clone(),
-                    ..WidgetValue::default()
-                },
-            );
-            self.session.chord_lists.published.insert(
-                key,
-                Published {
-                    state,
-                    field: found.field,
-                    cell,
-                    generation,
-                },
-            );
+                .set_app_list(found.tile, found.widget, &published.state.choices, published.app_list());
+            self.session
+                .values
+                .set(found.tile, found.widget, published.widget_value());
+            self.session.chord_lists.published.insert(key, published);
         }
-        self.session.chord_lists.published.retain(|key, _| seen.contains(key));
+        let lists = &mut self.session.chord_lists;
+        lists.published.retain(|key, _| seen.contains(key));
+        let graph = self.session.controller.graph();
+        lists.scales.retain(|module, _| graph.node(*module).is_some());
+    }
+
+    /// The scale count Chord module `module` counts its scale steps in
+    /// ([`scale_notes`]), worked out again only when what it is worked out
+    /// from changed ([`ScaleInputs`]).
+    fn chord_scale_notes(&mut self, module: ModuleId) -> usize {
+        let controller = &self.session.controller;
+        if let Some((inputs, notes)) = self.session.chord_lists.scales.get(&module)
+            && inputs.matches(controller, module)
+        {
+            return *notes;
+        }
+        let notes = scale_notes(controller, module);
+        let inputs = ScaleInputs::read(controller, module);
+        self.session.chord_lists.scales.insert(module, (inputs, notes));
+        notes
     }
 
     /// Applies a pick of `choice` on the chord list `widget` on `tile`, from

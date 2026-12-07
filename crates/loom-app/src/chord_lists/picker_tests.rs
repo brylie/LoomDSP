@@ -541,3 +541,105 @@ fn the_root_list_counts_the_scale_the_module_plays_in() {
     })"#;
     assert_eq!(count(&format!("{own}, {pentatonic}")), 7, "its own scale");
 }
+
+/// A chord list names no reset, so a double-click on any of the three
+/// changes nothing and adds no undo step: Delete on the cell is the clear
+/// (panel-widgets.md, App list; ruling 14).
+#[test]
+fn a_double_click_on_a_chord_list_changes_nothing() {
+    let mut ui = chord_window();
+    write(&mut ui, 0, Some(chord("A", ChordShape::Minor, Some(1))), 0);
+    let before = ui.app().session.edits.history.len();
+    for field in ChordField::ALL {
+        let index = (loom_modules::note::CHORD.panel.widgets.iter())
+            .position(|w| w.picks_chord() == Some((SLOT, field)))
+            .unwrap();
+        let rect = ui.app().session.scene.module(1).unwrap().widget_bounds(index).unwrap();
+        let at = ui.canvas().to_window(rect.center());
+        let _ = ui.move_to(at);
+        for _ in 0..2 {
+            let _ = ui.press();
+            let _ = ui.release();
+        }
+        let _ = ui.tap(Key::Escape, Modifiers::NONE);
+        let _ = ui.redraw();
+        assert_eq!(
+            entry(ui.app(), 1, 0),
+            Some(chord("A", ChordShape::Minor, Some(1))),
+            "{field:?}"
+        );
+        assert_eq!(ui.app().session.edits.history.len(), before, "{field:?}: no undo step");
+    }
+}
+
+/// A sync where nothing the lists are worked out from changed builds no
+/// choices, moves no list's generation, and moves neither the scene's nor
+/// the panel values' generation. A turned knob on the Chord does not move
+/// the scene's either, so it rebuilds no tile.
+#[test]
+fn a_sync_with_nothing_new_rebuilds_no_list() {
+    let mut ui = chord_window();
+    write(&mut ui, 0, Some(chord("A", ChordShape::Minor, None)), 0);
+    let lists = |app: &App| {
+        let mut lists: Vec<_> = (app.session.chord_lists.published.iter())
+            .map(|(key, list)| (*key, list.generation, list.state.choices.as_ptr()))
+            .collect();
+        lists.sort_by_key(|(key, ..)| *key);
+        lists
+    };
+    let app = ui.app_mut();
+    app.refresh_values();
+    let before = (
+        lists(app),
+        app.session.scene.generation(),
+        app.session.values.steady_generation(),
+    );
+    app.refresh_values();
+    app.fill_chord_lists();
+    let after = (
+        lists(app),
+        app.session.scene.generation(),
+        app.session.values.steady_generation(),
+    );
+    assert_eq!(after, before, "nothing built again");
+    // A turned knob moves the values, not the scene, and not the lists.
+    let octave = tile_id(1).with("param").with("octave");
+    ui.a11y_action(&octave, Action::Increment);
+    let _ = ui.redraw();
+    let app = ui.app_mut();
+    app.refresh_values();
+    assert_eq!(lists(app), before.0, "the lists keep their choices and generations");
+    assert_eq!(app.session.scene.generation(), before.1, "no tile rebuilt");
+    assert_ne!(app.session.values.steady_generation(), before.2, "the knob turned");
+}
+
+/// A closed chord list shows the text the app gives it, not its choice's
+/// name: a read-only list's reason, and a spelling no choice holds (A#,
+/// whose choice is Bb).
+#[test]
+fn a_closed_list_shows_the_app_s_text() {
+    let mut ui = chord_window();
+    let painted = |ui: &mut Ui| -> Vec<String> {
+        (ui.view_text(crate::canvas::View::Canvas, &[])
+            .expect("the canvas")
+            .into_iter())
+        .filter_map(|painted| match painted {
+            loom_ui::paint::testing::Painted::Text { text, .. } => Some(text),
+            _ => None,
+        })
+        .collect()
+    };
+    let shown = painted(&mut ui);
+    assert_eq!(
+        shown.iter().filter(|text| *text == NOT_FOR_CONTINUE).count(),
+        2,
+        "{shown:?}"
+    );
+    assert!(
+        !shown.iter().any(|text| text == "Major" || text == "Module setting"),
+        "{shown:?}"
+    );
+    write(&mut ui, 0, Some(chord("A#", ChordShape::Major, None)), 0);
+    let shown = painted(&mut ui);
+    assert!(shown.iter().any(|text| text == "A#"), "{shown:?}");
+}
