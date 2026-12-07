@@ -15,6 +15,20 @@ fn shown(value: f32, connected: bool, show: usize) -> String {
     })
 }
 
+/// Show as starts at Value, in the descriptor and in a reading with no
+/// parameter, so a new Number on an LFO reads a number, not a note name.
+#[test]
+fn show_as_starts_at_value() {
+    assert_eq!(NUMBER.params[Number::SHOW].default, VALUE as f32);
+    let read = PanelRead {
+        displays: &[0.25, 1.0],
+        params: &[],
+        tempo: 120.0,
+        quarters_per_bar: 4.0,
+    };
+    assert_eq!(text(&read), "0.250");
+}
+
 /// Each choice writes its unit, from known values: middle C and an octave
 /// up as notes, 440 Hz from A4's pitch, a plain value to 3 decimals, a peak
 /// of 1.0 as 0 dB and of 0.5 as about -6 dB, and a percent.
@@ -30,18 +44,19 @@ fn each_choice_writes_its_unit() {
     // An LFO rate keeps two decimals below 10 Hz.
     let quarter_hz = 0.1 * (0.25 / pitch::REFERENCE_HZ).log2();
     assert_eq!(shown(quarter_hz, true, HZ), "0.25 Hz");
-    // Each side of 10 Hz, on the rounded value: 9.996 Hz rounds to 10.0 and
-    // reads with one decimal, not "10.00 Hz".
+    // Each side of 10 Hz: two decimals below it, one from it up. The switch
+    // is on the rounded value, so 9.996 Hz rounds to 10.0 and reads with one
+    // decimal, not "10.00 Hz".
     let pitch_of = |hz: f32| 0.1 * (hz / pitch::REFERENCE_HZ).log2();
     assert_eq!(shown(pitch_of(9.99), true, HZ), "9.99 Hz");
     assert_eq!(shown(pitch_of(9.996), true, HZ), "10.0 Hz");
     assert_eq!(shown(pitch_of(10.5), true, HZ), "10.5 Hz");
-    // Each side of 10 Hz: two decimals below it, one from it up.
-    let pitch_of = |hz: f32| 0.1 * (hz / pitch::REFERENCE_HZ).log2();
     assert_eq!(shown(pitch_of(5.0), true, HZ), "5.00 Hz");
     assert_eq!(shown(pitch_of(20.0), true, HZ), "20.0 Hz");
     assert_eq!(shown(0.25, true, VALUE), "0.250");
-    assert_eq!(shown(-1.5, true, VALUE), "-1.500");
+    // A true minus sign (U+2212), as Peak dB writes, not a hyphen.
+    assert_eq!(shown(-1.5, true, VALUE), "\u{2212}1.500");
+    assert_eq!(shown(-0.25, true, PERCENT), "\u{2212}25.0 %");
     assert_eq!(shown(1.0, true, DB), "0.0 dB");
     assert_eq!(shown(0.5, true, DB), "−6.0 dB");
     assert_eq!(shown(2.0, true, DB), "+6.0 dB");

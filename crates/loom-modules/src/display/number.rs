@@ -157,9 +157,19 @@ pub(crate) fn text(read: &PanelRead<'_>) -> String {
         // The house gain text, "−6.0 dB", and "−∞ dB" at silence.
         DB if value.is_finite() => loom_core::decibel_text(if value < SILENCE { 0.0 } else { value }),
         DB => "--".to_string(),
-        PERCENT => number(value * 100.0, 1, "%"),
+        PERCENT => true_minus(number(value * 100.0, 1, "%")),
         // Value, and a choice past the list from an old patch.
-        _ => number(value, 3, ""),
+        _ => true_minus(number(value, 3, "")),
+    }
+}
+
+/// The text with a leading minus made a true minus sign (U+2212), so Value
+/// and Percent match Peak dB's "−6.0 dB" on the same readout.
+fn true_minus(text: String) -> String {
+    // Only a sign before a digit: "--" stays the text for no number.
+    match text.strip_prefix('-') {
+        Some(rest) if rest.starts_with(|c: char| c.is_ascii_digit()) => format!("\u{2212}{rest}"),
+        _ => text,
     }
 }
 

@@ -81,10 +81,12 @@ pub(crate) fn cable(patch: &mut Patch, descriptor: &'static ModuleDescriptor) {
 }
 
 /// Holds the module's input `input` at `value`, from a Constant on the left.
-/// A value past the Constant's range is its range's top times 10 as often as
-/// needed, through Multiply modules, so a sheet can show a long number.
+/// A value past the top of the Constant's range is reached by multiplying
+/// by that top as often as needed, through Multiply modules, so a sheet can
+/// show a long number.
 pub(crate) fn hold(patch: &mut Patch, input: &str, value: f32) {
-    let top = math::CONSTANT.params[0].max;
+    let index = math::CONSTANT.param_index("value").expect("the Constant has a value");
+    let top = math::CONSTANT.params[index].max;
     let next = patch
         .modules
         .iter()

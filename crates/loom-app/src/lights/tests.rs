@@ -210,12 +210,12 @@ fn last_sent(widget: usize, readings: &[f32]) -> f32 {
 
 /// A value a module's own text reads changes on any change, once the
 /// interval has passed, though the range's three decimals stay the same:
-/// a Number's peak falling from 0.0006 to silence reads 0, so its dB text
+/// a Number's peak falling from 0.0004 to silence reads 0, so its dB text
 /// reaches "−∞ dB", and a pitch move of 0.0004, 5 cents, is sent. A plain
 /// readout keeps the value whose three decimals look the same.
 #[test]
 fn a_value_an_own_text_reads_sends_any_change() {
-    assert_eq!(last_sent(TEXTS, &[0.0006, 0.0]), 0.0);
+    assert_eq!(last_sent(TEXTS, &[0.0004, 0.0]), 0.0);
     assert_eq!(last_sent(TEXTS, &[0.0, 0.0004]), 0.0004);
     assert_eq!(last_sent(3, &[0.0, 0.0004]), 0.0, "\"0.000\" both times");
 }

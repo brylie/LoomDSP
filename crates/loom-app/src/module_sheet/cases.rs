@@ -167,8 +167,8 @@ const ALL_PASS: &[Case] = &[
 /// of the Reduced step (68%), where the panel's text is smallest, so a look review sees whether a
 /// long number fits its readout.
 const NUMBER: &[Case] = &[
-    Case::of("Value -1234.567", &[("show", Choice("Value"))]).holding("in", -1234.567),
-    Case::of("Value -1234.567, Reduced step", &[("show", Choice("Value"))])
+    Case::of("Value −1234.567", &[("show", Choice("Value"))]).holding("in", -1234.567),
+    Case::of("Value −1234.567, Reduced step", &[("show", Choice("Value"))])
         .holding("in", -1234.567)
         .zoomed(READABLE_ZOOM),
     // E6, 1318.5 Hz: 0.1 per octave from middle C at 261.63 Hz.
@@ -180,8 +180,8 @@ const NUMBER: &[Case] = &[
     .holding("in", 0.233_33)
     .zoomed(READABLE_ZOOM),
     // A peak of 1e-6 is -120 dB, the lowest level before silence.
-    Case::of("Peak dB -120.0 dB", &[("show", Choice("Peak dB"))]).holding("in", 1e-6),
-    Case::of("Peak dB -120.0 dB, Reduced step", &[("show", Choice("Peak dB"))])
+    Case::of("Peak dB −120.0 dB", &[("show", Choice("Peak dB"))]).holding("in", 1e-6),
+    Case::of("Peak dB −120.0 dB, Reduced step", &[("show", Choice("Peak dB"))])
         .holding("in", 1e-6)
         .zoomed(READABLE_ZOOM),
 ];
