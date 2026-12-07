@@ -190,7 +190,9 @@ fn chord_app(capacity: usize) -> (App, u32, loom_host_desktop::Tape) {
     parts.controller.commit().unwrap();
     parts.engine.process(&mut [0.0; 64], &mut [0.0; 64]);
     let tape = crate::tests::start_stepped_engine(&mut app, parts);
-    app.chord_edit(module, grid(), 0, 0, Some(chord("A", ChordShape::Minor, None)));
+    app.chord_edit(module, grid(), 0, 0, |_, _| {
+        Some(Some(chord("A", ChordShape::Minor, None)))
+    });
     window_ends(&mut app);
     app.fill_chord_lists();
     assert_eq!(app.session.edits.history.len(), 1);
@@ -316,7 +318,9 @@ fn a_pick_from_a_list_that_changed_is_dropped() {
 #[test]
 fn a_smaller_shape_lowers_the_inversion_and_says_so() {
     let (mut app, module, _tape) = chord_app(64);
-    app.chord_edit(module, grid(), 0, 0, Some(chord("C", ChordShape::Maj7, Some(3))));
+    app.chord_edit(module, grid(), 0, 0, |_, _| {
+        Some(Some(chord("C", ChordShape::Maj7, Some(3))))
+    });
     window_ends(&mut app);
     app.fill_chord_lists();
     pick(&mut app, module, ChordField::Shape, 0);
@@ -331,7 +335,9 @@ fn a_smaller_shape_lowers_the_inversion_and_says_so() {
 #[test]
 fn continue_says_what_the_cell_plays() {
     let (mut app, module, _tape) = chord_app(64);
-    app.chord_edit(module, grid(), 0, 2, Some(chord("D", ChordShape::Major, None)));
+    app.chord_edit(module, grid(), 0, 2, |_, _| {
+        Some(Some(chord("D", ChordShape::Major, None)))
+    });
     window_ends(&mut app);
     app.session.grid_cells.moved(module, grid(), 0, 2);
     app.fill_chord_lists();
@@ -344,7 +350,7 @@ fn continue_says_what_the_cell_plays() {
 /// makes `at` the grid's current cell.
 fn write(ui: &mut Ui, step: usize, entry: Option<ChordEntry>, at: usize) {
     let app = ui.app_mut();
-    app.chord_edit(1, grid(), 0, step, entry);
+    app.chord_edit(1, grid(), 0, step, |_, _| Some(entry));
     app.session.grid_cells.moved(1, grid(), 0, at);
     app.fill_chord_lists();
     let _ = ui.redraw();
@@ -612,8 +618,9 @@ fn a_sync_with_nothing_new_rebuilds_no_list() {
     assert_eq!(app.session.scene.generation(), before.1, "no tile rebuilt");
     assert_ne!(app.session.values.steady_generation(), before.2, "the knob turned");
     // A cell move gives the lists new choices, a frame, and a reader's
-    // nodes, and builds no tile and no grid picture: the choices are
-    // painted as text, so nothing built keys on them.
+    // nodes, and builds no tile, scene, or grid picture: the choices are
+    // painted as text, so nothing built keys on them. The controls build
+    // once, as on a knob turn.
     let scene = ui.app().session.scene.generation();
     let lists_at = ui.app().session.scene.lists_generation();
     let counts = loom_canvas::stats::RenderCounts::this_thread();
@@ -630,6 +637,13 @@ fn a_sync_with_nothing_new_rebuilds_no_list() {
     assert_ne!(ui.app().session.scene.lists_generation(), lists_at, "the lists changed");
     assert_eq!(after.scene_builds, counts.scene_builds, "{counts:?} -> {after:?}");
     assert_eq!(after.data_builds, counts.data_builds, "{counts:?} -> {after:?}");
+    // The list's new text moves the panel values, so the controls build
+    // once, as a knob turn's do.
+    assert_eq!(
+        after.control_builds,
+        counts.control_builds + 1,
+        "{counts:?} -> {after:?}"
+    );
 }
 
 /// A closed chord list shows the text the app gives it, not its choice's
@@ -661,4 +675,81 @@ fn a_closed_list_shows_the_app_s_text() {
     write(&mut ui, 0, Some(chord("A#", ChordShape::Major, None)), 0);
     let shown = painted(&mut ui);
     assert!(shown.iter().any(|text| text == "A#"), "{shown:?}");
+}
+
+/// An open Root list whose rows change, here because its cell moves, closes
+/// at once with the focus on the list; the next Space opens the new rows,
+/// and a pick there lands, never dropped (review A1).
+#[test]
+fn an_open_list_closes_when_its_rows_change() {
+    let mut ui = chord_window();
+    write(&mut ui, 0, Some(chord("A", ChordShape::Minor, None)), 0);
+    let root = list_id(1, ChordField::Root);
+    ui.a11y_action(&root, Action::Focus);
+    let _ = ui.redraw();
+    key(&mut ui, Key::Space);
+    let open = |ui: &mut Ui| ui.a11y_tree().node_by_id(&list_id(1, ChordField::Root)).expanded();
+    assert_eq!(open(&mut ui), Some(true));
+    ui.send(Message::Canvas(CanvasEvent::GridCurrent {
+        module: 1,
+        widget: grid(),
+        lane: 0,
+        step: 2,
+    }));
+    let _ = ui.redraw();
+    assert_eq!(open(&mut ui), Some(false), "closed with the new rows");
+    assert_eq!(focused(&mut ui), Some(root), "the focus stays on the list");
+    // Space opens the new rows; Down from Continue to Rest, then Enter.
+    pick_by_keys(&mut ui, 1);
+    assert_eq!(entry(ui.app(), 1, 2), Some(ChordEntry::Rest), "the pick lands");
+}
+
+/// The kept scale count follows each thing it is worked out from: the
+/// Scale module's scales, and the Chord's `scale` setting. A sync after
+/// each change gives the Root list the new count of scale steps (review
+/// A2).
+#[test]
+fn the_kept_scale_count_follows_its_inputs() {
+    let text = r#"Patch(version: 1, modules: [
+        PatchModule(id: 1, kind: "loom.note.chord@1"),
+        PatchModule(id: 2, kind: "loom.pitch.scale@1", data: {
+            "scales": Pattern(lanes: [Steps(on: [0, 3, 5, 7, 10])]),
+        }),
+    ])"#;
+    let mut app = crate::tests::app_with_text(text);
+    let root_count = |app: &mut App| {
+        app.refresh_values();
+        let root = (loom_modules::note::CHORD.panel.widgets.iter())
+            .position(|w| w.picks_chord() == Some((SLOT, ChordField::Root)))
+            .unwrap();
+        app.session.chord_lists.published[&(1, root)].state.choices.len() - 2 - 12
+    };
+    assert_eq!(root_count(&mut app), 5, "the patch's pentatonic scale");
+    // The Scale module's scales change: seven notes.
+    let scale = ModuleId(2);
+    let slot = (app.session.controller.graph().node(scale).unwrap().descriptor)
+        .data_index("scales")
+        .unwrap();
+    let major = Pattern::empty()
+        .with_steps(
+            0,
+            &[0, 2, 4, 5, 7, 9, 11].map(|class| {
+                (
+                    class,
+                    loom_core::Step {
+                        on: true,
+                        ..loom_core::Step::DEFAULT
+                    },
+                )
+            }),
+        )
+        .unwrap();
+    (app.session.controller)
+        .set_data_all(vec![(scale, slot, SlotData::Pattern(Arc::new(major)))])
+        .unwrap();
+    assert_eq!(root_count(&mut app), 7, "the new scale");
+    // The Chord's own scale, every class in by default: twelve.
+    let own = loom_modules::note::CHORD.param_index("scale").unwrap();
+    app.session.controller.set_param(ModuleId(1), own, 1.0).unwrap();
+    assert_eq!(root_count(&mut app), 12, "its own scale");
 }

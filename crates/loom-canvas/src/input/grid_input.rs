@@ -96,9 +96,6 @@ impl CanvasModel<'_> {
         })
     }
 
-    /// The grid at widget `widget` of tile `module`, where it is and how
-    /// far it is scrolled, and the data it shows. `None` before the app has
-    /// given its data.
     /// True when chord lists edit the chord cells of the grid at `widget`
     /// ([`GridView::picker`]).
     pub(super) fn grid_picks(&self, module: u32, widget: usize) -> bool {
@@ -108,6 +105,9 @@ impl CanvasModel<'_> {
             .is_some_and(|view| matches!(&view.kind, WidgetViewKind::Grid(grid) if grid.picker))
     }
 
+    /// The grid at widget `widget` of tile `module`, where it is and how
+    /// far it is scrolled, and the data it shows. `None` before the app has
+    /// given its data.
     pub(super) fn grid_parts(&self, module: u32, widget: usize) -> Option<(&GridView, GridPlace, &GridData)> {
         let tile = self.scene.module(module)?;
         let WidgetViewKind::Grid(view) = &tile.panel.widgets.get(widget)?.kind else {

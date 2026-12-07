@@ -305,15 +305,26 @@ fn a_cell_shows_a_short_symbol() {
     assert_eq!(cell_symbol(&chord(named("C"), ChordShape::Unknown(0))), None);
 }
 
-/// At the default zoom the widest roots fit a cell, and every symbol
-/// either fits or falls back to its root alone, never cut with "…".
+/// At every zoom that draws cell text the widest roots fit a cell, and
+/// every symbol either fits or falls back to its root alone, never cut
+/// with "…".
 #[test]
 fn every_symbol_fits_or_falls_back_to_its_root() {
-    let room = loom_canvas::chord_text_room(&loom_style::DARK);
     let size = loom_style::DARK.canvas.text.label;
-    for root in ["Bb", "F#", "64"] {
-        assert!(loom_canvas::text_width(root, size) <= room, "{root} fits");
+    // From 100% down to the Full step's edge, the lowest zoom that draws
+    // cell text: the mark keeps its width on screen, so the room shrinks.
+    for zoom in [1.0, loom_style::DARK.detail_zooms().full] {
+        let room = loom_canvas::chord_text_room(&loom_style::DARK, 1.0 / zoom);
+        for root in ["Bb", "F#", "64"] {
+            assert!(loom_canvas::text_width(root, size) <= room, "{root} fits at {zoom}");
+        }
+        every_symbol_fits_in(room, size);
     }
+}
+
+/// Every named chord's cell text fits `room` at text size `size`: its
+/// symbol, or its root alone.
+fn every_symbol_fits_in(room: f32, size: f32) {
     for name in ROOT_NAMES {
         for (shape, _) in SHAPES {
             let (symbol, root) = cell_symbol(&chord(named(name), shape)).unwrap();

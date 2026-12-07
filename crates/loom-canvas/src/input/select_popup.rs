@@ -63,6 +63,27 @@ impl CanvasModel<'_> {
         state.focus.open_popup(module, widget, popup);
     }
 
+    /// Closes an open app list whose generation or use moved since it
+    /// opened, as when a chord list's cell moves, an undo turns the cell
+    /// into a Rest, or the scale changes: its rows are no longer the ones
+    /// the player opened, and a pick in them would be dropped. It closes
+    /// silently, and the focus stays on the list, so the next Enter opens
+    /// the new rows (panel-widgets.md, App list).
+    pub(super) fn sync_popup(&self, state: &mut CanvasInput, out: &mut Reaction) {
+        let (Some(popup), Some((module, widget))) = (state.focus.popup().copied(), state.focus.control()) else {
+            return;
+        };
+        let Some(list) = self.app_list(module, widget) else {
+            return;
+        };
+        if list.generation == popup.generation && !list.inert {
+            return;
+        }
+        state.focus.close_popup();
+        state.last_click = None;
+        out.redraw();
+    }
+
     /// Opens or closes a choice list as something outside the canvas asked
     /// ([`CanvasModel::list_request`]).
     pub(super) fn list_requested(&self, state: &mut CanvasInput, request: ListRequest, out: &mut Reaction) {

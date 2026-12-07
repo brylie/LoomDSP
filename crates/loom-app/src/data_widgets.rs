@@ -143,10 +143,6 @@ impl Shown {
         })
     }
 
-    /// Each chord lane's cells in words of `form`, one for each drawn step:
-    /// its entry, or what an empty cell plays, worked out over the lane's
-    /// drawn length, the base `steps` value ([`crate::chord_words::cell_words`]);
-    /// empty for a lane of another kind.
     /// Each chord lane's cells as they draw, one for each drawn step: a
     /// chord with its symbol, a Rest, a tie where an empty cell goes on with
     /// a chord, or an empty cell that plays nothing, over the lane's drawn
@@ -180,6 +176,10 @@ impl Shown {
             .collect()
     }
 
+    /// Each chord lane's cells in words of `form`, one for each drawn step:
+    /// its entry, or what an empty cell plays, worked out over the lane's
+    /// drawn length, the base `steps` value ([`crate::chord_words::cell_words`]);
+    /// empty for a lane of another kind.
     fn chords(&self, form: crate::chord_words::Form) -> Vec<Vec<Option<String>>> {
         self.lengths
             .iter()

@@ -471,13 +471,16 @@ impl ChordMark {
     }
 }
 
-/// The room a chord cell's text has, in world units: the cell's inside, less
-/// the selected-cell mark and its band on each side, so every cell shows the
-/// same text whether or not the mark is on it.
-pub fn chord_text_room(style: &Style) -> f32 {
+/// The room a chord cell's text has, in world units, where one screen
+/// pixel is `px` world units: the cell's inside, less the selected-cell mark
+/// and its band on each side, which keep their width in screen pixels as
+/// the mark does ([`crate::input`]'s `selected_marks`). So every cell shows
+/// the same text whether or not the mark is on it, and the text never
+/// touches the mark at any zoom.
+pub fn chord_text_room(style: &Style, px: f32) -> f32 {
     let controls = &style.canvas.controls;
     let side = f32::from(CELL_UNITS) * GRID;
-    side - 2.0 * (controls.cell_inset + style.canvas.selection.edge + controls.edge)
+    side - 2.0 * (controls.cell_inset + (style.canvas.selection.edge + controls.edge) * px)
 }
 
 /// One cell of a step grid.
@@ -551,9 +554,10 @@ pub struct GridData {
     /// Each lane's steps in its slot: the most its length can draw. A lane
     /// that draws fewer has a length mark after its last drawn cell.
     pub steps: Vec<usize>,
-    /// Each chord lane's chords in words, one for each drawn step, `None`
-    /// where the step holds no chord; empty for a lane of another kind.
-    /// The app writes them, so the hover text builds none.
+    /// Each chord lane's cells in words, one for each drawn step: its
+    /// entry, or what an empty cell plays ("continues A minor"); empty for a
+    /// lane of another kind. The app writes them, so the hover text builds
+    /// none. A grid whose app gives no words has `None` for each step.
     pub chords: Vec<Vec<Option<String>>>,
     /// Each chord lane's cells as they draw, one for each drawn step; empty
     /// for a lane of another kind, and for a grid whose app gives none,

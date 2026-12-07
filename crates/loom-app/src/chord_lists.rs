@@ -604,12 +604,22 @@ impl App {
     /// generation, so a pick made in it before the change is dropped.
     pub(crate) fn fill_chord_lists(&mut self) {
         let mut seen = Vec::new();
+        // Each module's scale count, worked out once a sync for its three
+        // lists.
+        let mut counts: Vec<(ModuleId, usize)> = Vec::new();
         for found in self.chord_lists_found() {
             let Some((pattern, steps)) = self.chord_grid(found.module, found.grid, found.slot) else {
                 continue;
             };
             let cell = self.chord_cell(found.tile, found.grid, steps);
-            let notes = self.chord_scale_notes(found.module);
+            let notes = match counts.iter().find(|(module, _)| *module == found.module) {
+                Some(&(_, notes)) => notes,
+                None => {
+                    let notes = self.chord_scale_notes(found.module);
+                    counts.push((found.module, notes));
+                    notes
+                }
+            };
             let key = (found.tile, found.widget);
             seen.push(key);
             // Nothing the list is worked out from changed: its choices are
@@ -731,21 +741,17 @@ impl App {
         else {
             return;
         };
-        let Some((pattern, steps)) = self.chord_grid(module, found.grid, found.slot) else {
-            return;
-        };
         let (lane, step) = list.cell;
-        let before = pattern.chord(lane, step);
-        let Some(entry) = picked(write, &pattern, lane, step, steps) else {
+        let edit = |pattern: &Pattern, steps| picked(write, pattern, lane, step, steps);
+        let Some((before, after)) = self.chord_edit(tile, found.grid, lane, step, edit) else {
             // A pick of what the cell holds changes nothing.
             return;
         };
-        self.chord_edit(tile, found.grid, lane, step, entry);
         self.reveal_chord_cell(tile, found.grid, step);
         let said = match (
             write,
             before.and_then(ChordEntry::chord),
-            entry.and_then(ChordEntry::chord),
+            after.and_then(ChordEntry::chord),
         ) {
             (Write::Continue, ..) => Some(self.chord_cell_words(module, found.grid, found.slot, lane, step)),
             (Write::Shape(_), Some(before), Some(after)) => chord_words::lowered(&before, &after),
@@ -766,14 +772,11 @@ impl App {
         let Some(slot) = self.chord_grid_slot(module, grid) else {
             return;
         };
-        let Some((pattern, steps)) = self.chord_grid(module, grid, slot) else {
-            return;
-        };
         // An empty cell has nothing to clear, and says nothing.
-        let Some(entry) = picked(Write::Continue, &pattern, lane, step, steps) else {
+        let clear = |pattern: &Pattern, steps| picked(Write::Continue, pattern, lane, step, steps);
+        if self.chord_edit(tile, grid, lane, step, clear).is_none() {
             return;
-        };
-        self.chord_edit(tile, grid, lane, step, entry);
+        }
         let words = self.chord_cell_words(module, grid, slot, lane, step);
         self.alerts.announce(format!("Cleared, {words}"));
         self.fill_chord_lists();
@@ -820,21 +823,35 @@ impl App {
         }
     }
 
-    /// Sets step `step` of chord lane `lane` of the grid `grid` on `tile` to
-    /// `entry`, or clears it, as one undo step: the pick of a chord list
-    /// and Delete on a chord cell come here. It settles what a press left,
-    /// then builds on the newest pattern, which takes a waiting one before
-    /// the slot's own, and sends it through the grid's own send.
+    /// Sets step `step` of chord lane `lane` of the grid `grid` on `tile`
+    /// to what `entry` works out from the lane, as one undo step: the pick
+    /// of a chord list and Delete on a chord cell come here. `entry` takes
+    /// the newest pattern and the drawn steps, and gives the cell's new
+    /// entry, or `None` when nothing would change. In order (ruling 1): an
+    /// edit that changes nothing stops here, with nothing settled; else it
+    /// settles what a press left, works the entry out again from the
+    /// newest pattern, which takes a waiting one before the slot's own,
+    /// and sends it through the grid's own send. Gives the cell's entry
+    /// before and after, or `None` when nothing changed.
     ///
     /// While the engine is busy and a pattern of this same slot waits in a
     /// held step, the edit builds on that pattern and joins its step, so
     /// nothing is lost: undo then takes both back (undo.md, A busy engine).
     /// An edit inside an open step, as the arrows' step, joins it.
-    pub(crate) fn chord_edit(&mut self, tile: u32, grid: usize, lane: usize, step: usize, entry: Option<ChordEntry>) {
+    pub(crate) fn chord_edit(
+        &mut self,
+        tile: u32,
+        grid: usize,
+        lane: usize,
+        step: usize,
+        entry: impl Fn(&Pattern, usize) -> Option<Option<ChordEntry>>,
+    ) -> Option<(Option<ChordEntry>, Option<ChordEntry>)> {
         let module = ModuleId(crate::surface::part_tile(&self.session.hierarchy, tile));
-        let Some(slot) = self.chord_grid_slot(module, grid) else {
-            return;
-        };
+        let slot = self.chord_grid_slot(module, grid)?;
+        // A pick of what the cell holds changes nothing, and settles
+        // nothing, so a waiting edit keeps its step.
+        let (pattern, steps) = self.chord_grid(module, grid, slot)?;
+        entry(&pattern, steps)?;
         let joins_waiting = matches!(self.session.edits.click_group(), ClickGroup::Held { .. })
             && self
                 .session
@@ -856,9 +873,14 @@ impl App {
             };
             self.click_event(ClickEvent::Press { cell, again: false });
         }
-        if let Some((pattern, _)) = self.chord_grid(module, grid, slot)
-            && let Some(next) = pattern.with_chord(lane, step, entry)
+        // The entry is worked out after the settle, from the pattern the
+        // edit builds on.
+        let mut changed = None;
+        if let Some((pattern, steps)) = self.chord_grid(module, grid, slot)
+            && let Some(after) = entry(&pattern, steps)
+            && let Some(next) = pattern.with_chord(lane, step, after)
         {
+            changed = Some((pattern.chord(lane, step), after));
             let refused = self
                 .session
                 .grid
@@ -877,6 +899,7 @@ impl App {
             self.click_event(ClickEvent::Release { hold: None, waiting });
         }
         self.refresh_engine_busy();
+        changed
     }
 }
 

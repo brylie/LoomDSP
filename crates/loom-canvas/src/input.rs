@@ -1148,6 +1148,9 @@ impl<'a> CanvasModel<'a> {
         now: Instant,
         out: &mut Reaction,
     ) {
+        // A list that changed while open closes before the event acts, so
+        // a pick never lands on rows the player did not see.
+        self.sync_popup(state, out);
         self.handle(state, event, pointer, bounds, now, out);
         self.sync_hover_text(state, now, out);
         self.sync_expose_hint(state, now, out);

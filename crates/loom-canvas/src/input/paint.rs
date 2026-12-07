@@ -125,7 +125,8 @@ impl CanvasModel<'_> {
         to_screen: &dyn Fn(Point) -> Point,
         painter: &mut dyn TextPainter,
     ) {
-        let room = crate::data_view::chord_text_room(self.style);
+        // The mark keeps its width on screen, so the room follows the zoom.
+        let room = crate::data_view::chord_text_room(self.style, 1.0 / zoom);
         for (index, widget) in module.panel.widgets.iter().enumerate() {
             if !matches!(widget.kind, WidgetViewKind::Grid(_)) {
                 continue;
