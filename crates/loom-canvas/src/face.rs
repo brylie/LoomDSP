@@ -99,7 +99,9 @@ pub struct FaceView {
     pub handles: Vec<HandleView>,
     /// How many rows of readouts sit under the curve: none on a face with
     /// no handle, one where every handle parameter fits on one, and else
-    /// one per handle parameter (module-faces.md, G8).
+    /// one per handle parameter (module-faces.md, G8). On a taps face it is
+    /// the count at the face's own width, and the layout counts again from
+    /// [`FaceView::readout_widths`] at the width the face is drawn at.
     pub readout_rows: u8,
     /// A taps face's readout lines that show together, as wide as their
     /// widest short forms at the label size: one row holds them where they
@@ -284,6 +286,10 @@ pub struct FaceLayout {
     pub legend: Option<Rect>,
     /// The readout row, if the face has one.
     pub readouts: Option<Rect>,
+    /// How many rows of readouts it holds: what the painter splits the
+    /// readouts into ([`readouts`]), so the rows drawn and the rows laid
+    /// out are one count.
+    pub readout_rows: u8,
     /// True when the area is at least the kind's minimum size, so the face
     /// draws its picture; otherwise it shows its spoken line as text.
     pub fits: bool,
@@ -300,13 +306,24 @@ impl FaceView {
         if self.readout_widths.is_empty() {
             return self.readout_rows;
         }
-        let gap = crate::text_width("   ", DARK.canvas.text.label);
-        let gaps = gap * self.readout_widths.len().saturating_sub(1) as f32;
-        if self.readout_widths.iter().sum::<f32>() + gaps <= room {
-            1
-        } else {
-            u8::try_from(self.readout_widths.len()).unwrap_or(u8::MAX)
-        }
+        rows_for(&self.readout_widths, room)
+    }
+}
+
+/// How many rows readout lines `widths` px wide take in a row `room` px
+/// wide: one where they fit side by side with a gap of three spaces, and
+/// else one each; none for no line. The one rule for a taps face's rows,
+/// which the app also sizes a face's own view by.
+pub fn rows_for(widths: &[f32], room: f32) -> u8 {
+    if widths.is_empty() {
+        return 0;
+    }
+    let gap = crate::text_width("   ", DARK.canvas.text.label);
+    let gaps = gap * widths.len().saturating_sub(1) as f32;
+    if widths.iter().sum::<f32>() + gaps <= room {
+        1
+    } else {
+        u8::try_from(widths.len()).unwrap_or(u8::MAX)
     }
 }
 
@@ -395,6 +412,7 @@ impl FaceLayout {
             )
         });
         Self {
+            readout_rows,
             area: rect,
             plot,
             legend,

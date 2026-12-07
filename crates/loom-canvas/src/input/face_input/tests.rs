@@ -1914,6 +1914,70 @@ fn narrow_forms(number: &str, short: &str) {
     assert_eq!(seen, [true; 3], "the whole, the short form, and the cut");
 }
 
+/// A taps face whose readouts do not fit side by side paints them on two
+/// rows, each whole, at two heights, with no "…": the rows the layout
+/// counts from the drawn width, not the face's own one row, so Feedback is
+/// never cut after Time (module-faces.md, The taps face, Readouts).
+#[test]
+fn a_taps_face_paints_two_readout_rows_each_whole() {
+    use loom_ui::paint::testing::Painted;
+    let labelled = |along, label: &str| {
+        let mut h = handle(along, None);
+        h.axes[0].label = label.into();
+        h
+    };
+    let mut module = face_module(vec![labelled(1, "Time"), labelled(3, "Feedback")]);
+    if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
+        face.archetype = crate::face::Archetype::Taps(false);
+        (face.width, face.height) = (8, 6);
+        for (handle, widest) in face.handles.iter_mut().zip(["8.00 s", "100%"]) {
+            handle.axes[0].widest = widest.into();
+        }
+        // Their own row is one, as at a wide panel; side by side they need
+        // more than the 108 px a 120 px face has, so the layout takes two.
+        face.readout_rows = 1;
+        face.readout_widths = vec![70.0, 70.0];
+    }
+    let layout = match &module.panel.widgets[0].kind {
+        WidgetViewKind::Face(face) => crate::face::FaceLayout::new(module.widget_bounds(0).unwrap(), face),
+        _ => unreachable!("widget 0 is the face"),
+    };
+    assert_eq!(layout.readout_rows, 2, "two rows at 120 × 90 px");
+    let row = layout.readouts.expect("the readout rows");
+    let scene = Scene::new(vec![module], Vec::new());
+    let selected = BTreeSet::new();
+    let mut values = values(&[MIDDLE, MIDDLE]);
+    let mut face = values.get(1, 0).cloned().unwrap();
+    if let Some(value) = face.face.as_mut() {
+        value.readouts = vec![("Time".into(), "375 ms".into()), ("Feedback".into(), "40%".into())];
+    }
+    values.set(1, 0, face);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let mut wide = Wide(loom_ui::paint::testing::Recorder::default(), 0.5);
+    canvas.paint_tile_text_for_tests(
+        &CanvasInput::default(),
+        &values,
+        Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
+        &mut wide,
+    );
+    let runs: Vec<(String, f32)> = wide
+        .0
+        .painted
+        .iter()
+        .filter_map(|p| match p {
+            Painted::Text { text, run } if row.contains(run.anchor) => Some((text.clone(), run.anchor.y)),
+            _ => None,
+        })
+        .collect();
+    let texts: Vec<&str> = runs.iter().map(|(text, _)| text.as_str()).collect();
+    assert_eq!(texts, ["Time", "375 ms", "Feedback", "40%"], "each whole, none cut");
+    assert!(texts.iter().all(|text| !text.contains('…')), "{texts:?}");
+    let (time, feedback) = (runs[0].1, runs[2].1);
+    assert_eq!(runs[1].1, time, "Time's label and value on one row");
+    assert_eq!(runs[3].1, feedback, "Feedback's label and value on one row");
+    assert!(feedback > time, "Feedback on the second row: {runs:?}");
+}
+
 /// The Delay's face shows its readouts at rest, with nothing focused or
 /// hovered: of its three handles only Time or Note shows, with Feedback,
 /// so two show, and each says its own readout, which lists the shown

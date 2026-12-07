@@ -746,6 +746,16 @@ fn a_taps_face_has_a_row_for_each_readout_that_does_not_share_one() {
     );
     assert!(lines[1].starts_with("Feedback "), "{lines:?}");
     assert_eq!(readout_rows(delay, face, 8), 2);
+    // Each line fits a row of its own at 120 px, so two rows cut nothing.
+    // The estimate is a little wider than the font: "Note 1 bar dotted,
+    // held" is 108.02 px by it and about 106.3 px as painted, in a row of
+    // 108 px. So the estimate may pass the row by half a pixel, and no
+    // more: one more letter, or 1 px more padding on each side, fails.
+    let narrow = 8.0 * loom_canvas::GRID - 2.0 * padding;
+    for line in &lines {
+        let wide = loom_canvas::text_width(line, LABEL_SIZE);
+        assert!(wide <= narrow + 0.5, "{line:?} is {wide} wide in {narrow}");
+    }
     // The view at the panel's own size, drawn at 120 px wide, as a
     // designed panel gives it: the rows follow the drawn width.
     let (index, _) = delay.face().expect("the Delay's face");

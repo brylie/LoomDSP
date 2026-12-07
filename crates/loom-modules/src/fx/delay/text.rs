@@ -123,7 +123,8 @@ pub(super) fn spoken_line(read: &PanelRead<'_>) -> String {
     } else {
         // Counting the first echo as k = 0, echo k is at share^k, above -60 dB
         // while k < ln(0.001) / ln(share). One exactly at -60 dB is not above it.
-        // One echo alone is said as at 0%: the first is always above it.
+        // A count of one is said "1 echo", as at 0%, with no "above minus
+        // 60 dB": the first echo is at full level.
         let count = ((0.001_f64.ln() / share.ln() - 1e-9).ceil() as u32).max(1);
         if count == 1 {
             "1 echo".to_string()

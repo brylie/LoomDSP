@@ -79,10 +79,7 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         }
     };
     let readout_widths = match face.draws {
-        FaceDraw::Taps { .. } => taps_readouts(d, face)
-            .iter()
-            .map(|line| loom_canvas::text_width(line, LABEL_SIZE))
-            .collect(),
+        FaceDraw::Taps { .. } => readout_widths(&taps_readouts(d, face)),
         _ => Vec::new(),
     };
     FaceView {
@@ -222,16 +219,17 @@ fn taps_readouts(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<String> {
 /// per handle parameter, so no readout on a built-in face is cut (G8;
 /// navigator, 2026-12-02).
 pub(crate) fn readout_rows(d: &ModuleDescriptor, face: &FaceSpec, width: u8) -> u8 {
-    let lines = widest_readouts(d, face);
-    if lines.is_empty() {
-        return 0;
-    }
     let room = f32::from(width) * loom_canvas::GRID - 2.0 * loom_style::DARK.faces.well.padding;
-    if loom_canvas::text_width(&lines.join("   "), LABEL_SIZE) <= room {
-        1
-    } else {
-        u8::try_from(lines.len()).unwrap_or(u8::MAX)
-    }
+    loom_canvas::rows_for(&readout_widths(&widest_readouts(d, face)), room)
+}
+
+/// Each readout line's width at the label size, as the canvas counts rows
+/// by ([`loom_canvas::rows_for`]).
+fn readout_widths(lines: &[String]) -> Vec<f32> {
+    lines
+        .iter()
+        .map(|line| loom_canvas::text_width(line, LABEL_SIZE))
+        .collect()
 }
 
 /// A face's stable name: its module, its kind of face, and its mode, such
