@@ -4,6 +4,7 @@
 //! Tone is [`loom_dsp::filter::tone`]. Explainer:
 //! `docs/learn/distortion-and-aliasing.md`.
 
+use super::fade::Fading;
 use crate::fx::TONE_WORDS;
 use loom_core::safety::DC_CUTOFF_HZ;
 use loom_core::{
@@ -11,7 +12,6 @@ use loom_core::{
     PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
 };
 use loom_core::{FillsRole, roles};
-use loom_dsp::blend::{Law, MemberFade};
 use loom_dsp::decibels::db_to_gain;
 use loom_dsp::filter::dc_blocker::DcBlocker;
 use loom_dsp::filter::tone::{self, Tone};
@@ -276,9 +276,8 @@ impl Side {
 #[derive(Clone)]
 struct Shaper {
     sample_rate: f32,
-    /// The two curves of a fade; `fade` says which plays.
-    sides: [Side; 2],
-    fade: MemberFade,
+    /// The two curves of a fade, and which plays (rule 11).
+    fade: Fading<Side>,
     drive: Smoothed,
     bias: Smoothed,
     tone: Smoothed,
@@ -315,8 +314,7 @@ impl Shaper {
         let match_on = params[Self::MATCH].default >= 0.5;
         Self {
             sample_rate: rate,
-            sides: [side; 2],
-            fade: MemberFade::new((GLIDE_SECONDS * rate).round() as u32, 0),
+            fade: Fading::new(side, (GLIDE_SECONDS * rate).round() as u32),
             drive: smoothed(Self::DRIVE),
             bias: smoothed(Self::BIAS),
             tone: smoothed(Self::TONE),
@@ -333,26 +331,12 @@ impl Shaper {
         }
     }
 
-    /// The fade's member to move toward for `curve`, loading the other
-    /// side with the running memories when a new fade starts (rule 11).
+    /// The fade's side to move toward for `curve`, loading the other side
+    /// with the running memories when a new fade starts (rule 11).
     #[inline]
     fn target(&mut self, curve: Curve) -> usize {
-        let playing = self.fade.member();
-        if self.sides[playing].curve == curve {
-            return playing;
-        }
-        let other = 1 - playing;
-        if self.fade.is_fading() {
-            // Back to the curve fading out turns the fade around; a third
-            // curve waits until this fade ends.
-            return if self.sides[other].curve == curve {
-                other
-            } else {
-                playing
-            };
-        }
-        self.sides[other] = self.sides[playing].on_curve(curve);
-        other
+        self.fade
+            .target(|side| side.curve == curve, |playing| playing.on_curve(curve))
     }
 }
 
@@ -385,7 +369,7 @@ impl Module for Shaper {
             let bias = loom_dsp::guard(bias_p.at_or(i, self.bias.tick()));
             let curve = curve_of(curve_p.at_or(i, self.curve), harmonic_p.at_or(i, self.harmonic));
             let target = self.target(curve);
-            let blend = self.fade.tick_with(target, Law::Linear);
+            let blend = self.fade.tick(target);
 
             let matching = match_p.at_or(i, f32::from(u8::from(self.match_on))) >= 0.5;
             self.match_weight.set_target(f32::from(u8::from(matching)));
@@ -393,10 +377,10 @@ impl Module for Shaper {
 
             // `u` is formed in f32, as the method asks (rule 7).
             let u = loom_dsp::guard(drive_gain(drive) * dry + bias);
-            let to = &mut self.sides[blend.to];
+            let to = self.fade.side_mut(blend.to);
             let mut wet = blend.gain_to * to.match_gain(drive, s) * to.tick(u, bias);
             if blend.from != blend.to {
-                let from = &mut self.sides[blend.from];
+                let from = self.fade.side_mut(blend.from);
                 wet += blend.gain_from * from.match_gain(drive, s) * from.tick(u, bias);
             }
             let wet = self.dc.tick(wet);
@@ -440,8 +424,7 @@ impl Module for Shaper {
     }
 
     fn reset(&mut self) {
-        self.sides = [Side::new(curve_of(self.curve, self.harmonic)); 2];
-        self.fade.reset(0);
+        self.fade.reset(Side::new(curve_of(self.curve, self.harmonic)));
         for smoothed in [
             &mut self.drive,
             &mut self.bias,
