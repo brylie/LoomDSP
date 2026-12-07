@@ -50,6 +50,10 @@ A chord lane has two ways to say nothing new. A Rest plays nothing until the nex
 
 So four chords in eight steps need only four entries, as on a chord chart: write a chord where it changes, and leave the steps between empty. Write a Rest where the music stops.
 
+## Writing a progression
+
+Write a chord only where the harmony changes. Pick a root first: the new chord takes the shape of the chord before it, so a run of minor chords needs one Shape pick. Then try a few inversions by ear, and keep the one whose top note moves least from the chord before; that is the common-tone rule above, done by hand. Leave Inversion on Module setting where the `inversion` knob should decide, so one turn of the knob revoices every such step. A root written as a scale step ("Scale step 4") follows a key change, and a root written by name does not: use scale steps for a progression you want to move to another key, and names for a chord that must stay put.
+
 ## Sources
 
 - E. Aldwell, C. Schachter, A. Cadwallader, *Harmony and Voice Leading*, 5th edition, Cengage, 2019. Triad and seventh-chord qualities, inversion, close and open position, and keeping common tones.

@@ -815,6 +815,40 @@ fn sequence_grid(g: &mut Gallery, zoom: f32) -> u32 {
     id.0
 }
 
+/// Adds a Chord module whose lane holds `entries` by step, and looks at
+/// it at `zoom`. Its grid's current cell is step 1, so the selected-cell
+/// mark rings it.
+fn chord_grid(g: &mut Gallery, entries: &[(usize, loom_core::ChordEntry)], zoom: f32) -> Recording {
+    use loom_core::{Pattern, SlotData};
+    let app = g.ui.app_mut();
+    let id = app.session.controller.add_module("loom.note.chord").expect("Chord");
+    // Clear of the patch's transport tile.
+    app.session.positions.insert(id.0, (600.0, 0.0));
+    app.commit();
+    let pattern = (entries.iter())
+        .try_fold(Pattern::empty(), |p, &(step, entry)| p.with_chord(0, step, Some(entry)))
+        .expect("a pattern that fits the slot");
+    let slot = loom_modules::note::CHORD.data_index("chords").expect("the slot");
+    app.session
+        .controller
+        .set_data_all(vec![(id, slot, SlotData::Pattern(std::sync::Arc::new(pattern)))])
+        .expect("the pattern");
+    app.refresh_values();
+    look(g, Point::new(580.0, 280.0), zoom);
+    record(g)
+}
+
+/// A chord of `root` and `shape`, as the picker writes it.
+fn named_chord(root: &str, shape: loom_core::ChordShape) -> loom_core::ChordEntry {
+    loom_core::Chord {
+        root: loom_core::ChordRoot::Name(loom_core::NoteName::parse(root).expect("a note")),
+        shape,
+        inversion: None,
+        octave_spread: None,
+    }
+    .into()
+}
+
 /// Focuses the tile `id` by key, as Tab and a screen reader's Focus do.
 fn focus_tile(g: &mut Gallery, id: u32) {
     g.ui.a11y_action(&crate::a11y::tree::tile_id(id), accesskit::Action::Focus);
@@ -1214,6 +1248,36 @@ fn views() -> Vec<View> {
             test_modules: true,
             reduced: false,
             build: |g| step_grid(g, 1.0),
+        },
+        View {
+            name: "chord-cells",
+            shows: &[
+                "a chord cell filled in the value colour, with its symbol in tile colour",
+                "an empty cell after a chord, outlined with the tie line: it continues",
+                "a Rest: an outline with a short bar",
+                "a symbol too wide for the cell shows its root alone",
+                "the selected cell's ring on step 1, inside the cell's edge on a band of tile colour",
+            ],
+            patch: None,
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                use loom_core::{ChordEntry, ChordShape};
+                let entries = [
+                    (0, named_chord("A", ChordShape::Minor)),
+                    (2, ChordEntry::Rest),
+                    (3, named_chord("Bb", ChordShape::Min7b5)),
+                ];
+                chord_grid(g, &entries, 1.0)
+            },
+        },
+        View {
+            name: "chord-cells-empty",
+            shows: &["a new Chord's empty lane asks for a chord in its caption row"],
+            patch: None,
+            test_modules: false,
+            reduced: false,
+            build: |g| chord_grid(g, &[], 1.0),
         },
         View {
             name: "step-grid-reduced",
