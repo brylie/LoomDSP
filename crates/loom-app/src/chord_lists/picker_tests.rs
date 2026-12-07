@@ -858,6 +858,63 @@ fn the_kept_scale_count_follows_its_inputs() {
     assert_eq!(root_count(&mut app), 12, "its own scale");
 }
 
+/// A scale that a cable switches, while no tile is on screen and neither
+/// the cell nor the playing step moves, reaches the Root list: the watched
+/// `active` readout moves, so the watcher sends it, and the lights' sync
+/// refills the lists (CodeRabbit on #1093).
+#[test]
+fn a_scale_switched_off_screen_reaches_the_root_list() {
+    let mut app = crate::tests::app();
+    let c = &mut app.session.controller;
+    let chord = c.add_module("loom.note.chord").unwrap();
+    let scale = c.add_module("loom.pitch.scale").unwrap();
+    let select = c.add_module("loom.math.constant").unwrap();
+    c.set_param_named(scale, "scales", 2.0).unwrap();
+    c.set_param_named(scale, "mode", 1.0).unwrap();
+    let on = loom_core::Step {
+        on: true,
+        ..loom_core::Step::DEFAULT
+    };
+    let scales = (Pattern::empty().with_steps(0, &[0, 3, 5, 7, 10].map(|class| (class, on))))
+        .and_then(|pattern| pattern.with_steps(1, &[0, 2, 4, 5, 7, 9, 11].map(|class| (class, on))))
+        .unwrap();
+    let slot = (c.graph().node(scale).unwrap().descriptor)
+        .data_index("scales")
+        .unwrap();
+    c.set_data_all(vec![(scale, slot, SlotData::Pattern(Arc::new(scales)))])
+        .unwrap();
+    c.connect_named(select, "out", scale, "select").unwrap();
+    app.commit();
+    assert!(app.visible_owners().is_empty(), "no tile on screen");
+    let root = (loom_modules::note::CHORD.panel.widgets.iter())
+        .position(|w| w.picks_chord() == Some((SLOT, ChordField::Root)))
+        .unwrap();
+    let root_count = |app: &App| app.session.chord_lists.published[&(chord.0, root)].state.choices.len() - 2 - 12;
+    let watch = app.watched_lights().expect("the active scale is watched");
+    let mut tracker = crate::lights::Tracker::default();
+    let mut deliver = |app: &mut App, now: Instant| {
+        app.process(480);
+        let readings: Vec<f32> = watch.read().iter().map(|&(_, r)| r).collect();
+        let change = tracker.read(&watch.lights, &readings, now);
+        change
+            .map(|change| app.send(Message::Lights(change.snapshot)))
+            .is_some()
+    };
+    let now = Instant::now();
+    assert!(deliver(&mut app, now), "the first readings are sent");
+    assert_eq!(root_count(&app), 5, "the first scale");
+    let cell = |app: &App| app.session.chord_lists.published[&(chord.0, root)].cell;
+    let before = cell(&app);
+
+    (app.session.controller).set_param_named(select, "value", 0.75).unwrap();
+    assert!(
+        deliver(&mut app, now + Duration::from_secs(1)),
+        "the active scale moved"
+    );
+    assert_eq!(root_count(&app), 7, "the second scale reaches the Root list");
+    assert_eq!(cell(&app), before, "the cell did not move");
+}
+
 /// Tab from anywhere on the canvas to the Chord's grid, then Enter: the
 /// keys go inside, on step 1.
 fn into_grid(ui: &mut Ui) {
