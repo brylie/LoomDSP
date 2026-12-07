@@ -266,3 +266,64 @@ fn a_lowered_inversion_is_said() {
     let setting = chord(named("G"), ChordShape::Seventh).with_shape(ChordShape::Major);
     assert_eq!(setting.inversion, None, "module setting stays");
 }
+
+/// A cell shows a short symbol in plain letters: the name and the shape's
+/// symbol, set apart by a space where the shape starts with a figure, as
+/// "C6" would read as a note; a degree's number; and a scale shape's name
+/// alone, with the root alone beside it for where the symbol does not fit
+/// (p2-modules.md, The chord picker, ruling 10).
+#[test]
+fn a_cell_shows_a_short_symbol() {
+    let symbol = |root, shape| cell_symbol(&chord(root, shape)).unwrap();
+    let cases = [
+        (named("C"), ChordShape::Major, "C"),
+        (named("A"), ChordShape::Minor, "Am"),
+        (named("B"), ChordShape::Dim, "Bdim"),
+        (named("C"), ChordShape::Aug, "Caug"),
+        (named("D"), ChordShape::Sus2, "Dsus2"),
+        (named("E"), ChordShape::Sus4, "Esus4"),
+        (named("G"), ChordShape::Seventh, "G 7"),
+        (named("F"), ChordShape::Maj7, "Fmaj7"),
+        (named("A"), ChordShape::Min7, "Am7"),
+        (named("B"), ChordShape::Dim7, "Bdim7"),
+        (named("B"), ChordShape::Min7b5, "Bm7b5"),
+        (named("C"), ChordShape::Sixth, "C 6"),
+    ];
+    for (root, shape, want) in cases {
+        let (shown, alone) = symbol(root, shape);
+        assert_eq!(shown, want);
+        assert!(shown.starts_with(&alone), "{shown} starts with its root {alone}");
+        assert!(shown.is_ascii(), "{shown} is plain letters");
+    }
+    assert_eq!(symbol(named("Bb"), ChordShape::Minor), ("Bbm".into(), "Bb".into()));
+    assert_eq!(symbol(named("D"), ChordShape::Scale7), ("D".into(), "D".into()));
+    assert_eq!(
+        symbol(ChordRoot::Degree(4), ChordShape::Seventh),
+        ("4".into(), "4".into())
+    );
+    assert_eq!(cell_symbol(&chord(ChordRoot::Unknown(0), ChordShape::Major)), None);
+    assert_eq!(cell_symbol(&chord(named("C"), ChordShape::Unknown(0))), None);
+}
+
+/// At the default zoom the widest roots fit a cell, and every symbol
+/// either fits or falls back to its root alone, never cut with "…".
+#[test]
+fn every_symbol_fits_or_falls_back_to_its_root() {
+    let room = loom_canvas::chord_text_room(&loom_style::DARK);
+    let size = loom_style::DARK.canvas.text.label;
+    for root in ["Bb", "F#", "64"] {
+        assert!(loom_canvas::text_width(root, size) <= room, "{root} fits");
+    }
+    for name in ROOT_NAMES {
+        for (shape, _) in SHAPES {
+            let (symbol, root) = cell_symbol(&chord(named(name), shape)).unwrap();
+            let mark = loom_canvas::ChordMark::Chord {
+                symbol: symbol.clone(),
+                root: root.clone(),
+            };
+            let shown = mark.text(room).unwrap();
+            assert!(shown == symbol || shown == root, "{shown}");
+            assert!(loom_canvas::text_width(shown, size) <= room, "{shown} fits");
+        }
+    }
+}

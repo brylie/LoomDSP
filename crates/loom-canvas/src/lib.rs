@@ -60,8 +60,9 @@ pub use controls::{
 };
 pub use current_cells::CurrentCells;
 pub use data_view::{
-    BAR_ARROW, BAR_UNITS, BarPart, BarParts, CELL_UNITS, DataViews, GridCell, GridData, GridLaneView, GridPlace,
-    GridView, LABEL_UNITS, LaneForm, LengthMark, length_words,
+    BAR_ARROW, BAR_UNITS, BarPart, BarParts, CELL_UNITS, CHORD_LISTS_HINT, CHORD_PROMPT, ChordMark, DataViews,
+    GridCell, GridData, GridLaneView, GridPlace, GridView, LABEL_UNITS, LaneForm, LengthMark, chord_text_room,
+    length_words,
 };
 pub use draft::{DraftSubmit, TypedDraft};
 pub use face::number_line::{End, LineLive, LineMark, LinePicture, MarkKind, RulerView, Tick};

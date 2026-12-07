@@ -671,7 +671,8 @@ fn grid_access(name: &str, view: &GridView, cells: Option<&GridCells>) -> Access
 }
 
 /// The description of the step grid named `name`: for a grid of one lane,
-/// the lane's name when `name` is not it, and the lane's summary; then that
+/// the lane's name when `name` is not it, and the lane's summary, and on an
+/// empty lane with chord lists, that a chord is chosen there; then that
 /// Enter goes inside.
 fn grid_description(name: &str, view: &GridView, cells: Option<&GridCells>) -> String {
     let mut words = Vec::new();
@@ -682,6 +683,10 @@ fn grid_description(name: &str, view: &GridView, cells: Option<&GridCells>) -> S
         words.push(lane_summary(lane.form, cells, 0));
         words.extend(showing(cells, view.across, 0));
         words.extend(attribute_note(lane.form, cells.data.shows));
+        // An empty lane whose chords the lists below set says where.
+        if view.picker && cells.data.chords_empty(0) {
+            words.push(loom_canvas::CHORD_LISTS_HINT.to_owned());
+        }
     }
     words.push(GRID_INSIDE.to_owned());
     sentences(&words)

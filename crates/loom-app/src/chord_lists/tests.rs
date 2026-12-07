@@ -181,3 +181,28 @@ fn choices_and_writes_line_up() {
         }
     }
 }
+
+/// A pick of another field keeps a spelling the list does not offer (A#)
+/// and a shape this build does not know.
+#[test]
+fn a_pick_keeps_what_it_does_not_replace() {
+    let sharp = lane(&[(0, Some(chord("A#", ChordShape::Major, None)))]);
+    let Some(Some(ChordEntry::Chord(after))) = picked(Write::Shape(ChordShape::Minor), &sharp, 0, 0, 8) else {
+        panic!("a chord");
+    };
+    assert_eq!(after.root, ChordRoot::Name(NoteName::parse("A#").unwrap()));
+    let unknown = ChordEntry::Chord(Chord {
+        root: ChordRoot::Name(NoteName::parse("C").unwrap()),
+        shape: ChordShape::Unknown(0),
+        inversion: None,
+        octave_spread: None,
+    });
+    let lanes = vec![loom_core::Lane::Chords(vec![Some(unknown)])];
+    let (pattern, _) = Pattern::new(lanes, vec!["13sus".to_owned()]);
+    let root = Write::Root(ChordRoot::Name(NoteName::parse("D").unwrap()));
+    let Some(Some(ChordEntry::Chord(after))) = picked(root, &pattern, 0, 0, 8) else {
+        panic!("a chord");
+    };
+    assert_eq!(after.shape, ChordShape::Unknown(0));
+    assert!(pattern.with_chord(0, 0, Some(ChordEntry::Chord(after))).is_some());
+}

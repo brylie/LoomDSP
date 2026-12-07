@@ -258,6 +258,43 @@ fn an_empty_step_plays_the_entry_before_it() {
     assert_eq!(sounding(&render, VOICES, 600), g, "step 0 wraps round to step 3");
 }
 
+/// What the chord picker says each cell plays is what Chord plays there:
+/// the words and the module both read `Pattern::chord_entry_at`, so a lane
+/// with empty steps and a Rest sounds, step by step, as the same lane with
+/// each step written out as the entry the words name ("continues A minor",
+/// "plays nothing, after a rest"), on the first step too, which wraps
+/// (p2-modules.md, The chord picker; ruling 6).
+#[test]
+fn every_cell_plays_what_its_words_name() {
+    let steps = 6;
+    let entries = [
+        (1, inverted(named("A", "minor"), 1)),
+        (3, ChordEntry::Rest),
+        (4, named("F", "maj7")),
+    ];
+    let SlotData::Pattern(pattern) = lane(&entries) else {
+        unreachable!("a pattern");
+    };
+    let named_entries: Vec<(usize, ChordEntry)> = (0..steps)
+        .filter_map(|step| pattern.chord_entry_at(0, step, steps).map(|entry| (step, entry)))
+        .collect();
+    assert_eq!(named_entries.len(), steps, "every step names an entry");
+    let played = |entries: &[(usize, ChordEntry)], step: usize| {
+        let select = (step as f32 + 0.5) / steps as f32;
+        let render = clocked(entries, &[])
+            .param("read", 2.0)
+            .param("steps", steps as f32)
+            .input("select", Signal::constant(select))
+            .check_block_sizes();
+        sounding(&render, VOICES, 100)
+    };
+    for step in 0..steps {
+        assert_eq!(played(&entries, step), played(&named_entries, step), "step {step}");
+    }
+    assert!(played(&entries, 3).is_empty(), "the Rest plays nothing");
+    assert_eq!(played(&entries, 2), played(&entries, 1), "step 3 continues A minor");
+}
+
 /// Criterion 484: with `voices` 1 in Legato, G major to C major sounds C4,
 /// the lowest note that arrived, since note-ons go from the highest.
 #[test]

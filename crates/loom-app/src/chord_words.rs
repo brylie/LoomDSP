@@ -130,6 +130,53 @@ pub(crate) fn root_word(root: ChordRoot, form: Form) -> Option<String> {
     }
 }
 
+/// A shape's short symbol, as a cell shows it after a note name: none for
+/// major ("C"), "m" ("Am"), "dim", "aug", "sus2", "sus4", "7", "maj7",
+/// "m7", "dim7", "m7b5", and "6", in plain letters, so every font has them.
+/// `None` for a scale shape, which no short symbol names, and for a shape
+/// this build does not know.
+fn shape_symbol(shape: ChordShape) -> Option<&'static str> {
+    Some(match shape {
+        ChordShape::Major => "",
+        ChordShape::Minor => "m",
+        ChordShape::Dim => "dim",
+        ChordShape::Aug => "aug",
+        ChordShape::Sus2 => "sus2",
+        ChordShape::Sus4 => "sus4",
+        ChordShape::Seventh => "7",
+        ChordShape::Maj7 => "maj7",
+        ChordShape::Min7 => "m7",
+        ChordShape::Dim7 => "dim7",
+        ChordShape::Min7b5 => "m7b5",
+        ChordShape::Sixth => "6",
+        ChordShape::Scale3 | ChordShape::Scale7 | ChordShape::Unknown(_) => return None,
+    })
+}
+
+/// What a chord's cell shows: its short symbol ("Am", "G 7", "Fmaj7") and
+/// its root alone ("A", "G", "F"), which shows where the symbol does not
+/// fit. A degree shows its number ("4") either way, and a scale shape on a
+/// name shows the name alone ("D"), since no short symbol names it. A
+/// screen reader hears the cell's line instead ([`cell_words`]). `None`
+/// for a chord this build does not know.
+pub(crate) fn cell_symbol(chord: &Chord) -> Option<(String, String)> {
+    match chord.root {
+        ChordRoot::Degree(degree) if !chord.is_unknown() => Some((degree.to_string(), degree.to_string())),
+        ChordRoot::Name(name) if !chord.is_unknown() => {
+            let root = name.to_string();
+            // A symbol that starts with a figure is set apart, as the
+            // lists write "C 6": "C6" and "G7" read as notes in this app.
+            let symbol = match shape_symbol(chord.shape) {
+                None => root.clone(),
+                Some(shape) if shape.starts_with(|c: char| c.is_ascii_digit()) => format!("{root} {shape}"),
+                Some(shape) => format!("{root}{shape}"),
+            };
+            Some((symbol, root))
+        }
+        _ => None,
+    }
+}
+
 /// A note's name as it is said: the letter, then "sharp" or "flat".
 fn spoken_name(name: NoteName) -> String {
     let written = name.to_string();

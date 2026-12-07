@@ -4175,3 +4175,50 @@ fn a_release_before_the_next_frame_waits_behind_a_held_back_loss() {
         "and only once"
     );
 }
+
+/// A chord list is found by its name, `MODULE:chord:FIELD:SLOT`, on the
+/// tile it draws on, and a press there opens it, as a click does
+/// (control-channel.md, Targets).
+#[test]
+fn a_chord_list_is_located_and_pressed_by_name() {
+    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.note.chord@1")])"#;
+    let mut ui = crate::ui_test::Ui::with_app(crate::tests::app_with_text(text));
+    ui.centre_on(1);
+    ui.zoom_canvas(1.0);
+    let _ = ui.redraw();
+    let reply = run_ui(&mut ui, r#"{"cmd": "locate", "target": "1:chord:root:chords"}"#).expect("found");
+    let at = loom_ui_core::Point::new(
+        reply["x"].as_f64().expect("an x") as f32,
+        reply["y"].as_f64().expect("a y") as f32,
+    );
+    let tile = ui.app().session.scene.module(1).unwrap().bounds();
+    let mut corner = |x, y| ui.canvas().to_window(Point::new(x, y));
+    let (top, bottom) = (
+        corner(tile.x, tile.y),
+        corner(tile.x + tile.width, tile.y + tile.height),
+    );
+    let on = (top.x..bottom.x).contains(&at.x) && (top.y..bottom.y).contains(&at.y);
+    assert!(on, "{reply:?} on the tile");
+    run_ui(&mut ui, r#"{"cmd": "press", "target": "1:chord:root:chords"}"#).unwrap();
+    run_ui(&mut ui, r#"{"cmd": "release"}"#).unwrap();
+    let _ = ui.redraw();
+    assert_eq!(
+        ui.a11y_tree().focused().expanded(),
+        Some(true),
+        "the press opened the list"
+    );
+    let _ = ui.tap(Key::Escape, Modifiers::NONE);
+    // The snapshot has a row for each list, with what it shows.
+    let snapshot = serde_json::to_value(ui.app().ui_snapshot()).unwrap();
+    let rows = snapshot.to_string();
+    for (label, text) in [
+        ("Root", "Continue"),
+        ("Shape", "Not used for Continue"),
+        ("Inversion", "Not used for Continue"),
+    ] {
+        let row = format!(r#""kind":"select","label":"{label}""#);
+        let at = rows.find(&row).unwrap_or_else(|| panic!("a row for {label}"));
+        let fields = &rows[at..at + rows[at..].find('}').unwrap()];
+        assert!(fields.contains(&format!(r#""text":"{text}""#)), "{fields}");
+    }
+}

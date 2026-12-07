@@ -450,3 +450,20 @@ fn the_marks_of_a_panels_items_read_on_it() {
         assert!(ratio >= MARK_CONTRAST, "{name}: {ratio:.2}:1");
     }
 }
+
+/// A step grid's selected-cell mark meets the mark floor on the tile and is
+/// as wide as a mark, and its colour stands apart from the playing step's
+/// outline, which it never sits on (it is inside the cell's edge, the
+/// outline round the cell or column). A chord cell's text, in tile colour
+/// on the value fill, meets the text floor (p2-modules.md, The chord
+/// picker).
+#[test]
+fn the_selected_cell_and_the_chord_text_meet_their_floors() {
+    let mark = contrast_ratio(DARK.roles.selection, DARK.surfaces.tile);
+    assert!(mark >= MARK_CONTRAST, "{mark:.2}");
+    const { assert!(DARK.canvas.selection.edge >= MARK_WIDTH) };
+    let apart = contrast_ratio(DARK.roles.selection, DARK.roles.light_on);
+    assert!(apart >= CLOSE_PAIR, "{apart:.2}");
+    let text = contrast_ratio(DARK.surfaces.tile, DARK.roles.value);
+    assert!(text >= TEXT_CONTRAST, "{text:.2}");
+}

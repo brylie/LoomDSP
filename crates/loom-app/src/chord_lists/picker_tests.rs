@@ -339,3 +339,205 @@ fn continue_says_what_the_cell_plays() {
     assert_eq!(entry(&app, module, 2), None);
     assert_eq!(app.alerts.status(), "continues A minor");
 }
+
+/// Writes `entry` into step `step` of the Chord in `ui`, as one pick, and
+/// makes `at` the grid's current cell.
+fn write(ui: &mut Ui, step: usize, entry: Option<ChordEntry>, at: usize) {
+    let app = ui.app_mut();
+    app.chord_edit(1, grid(), 0, step, entry);
+    app.session.grid_cells.moved(1, grid(), 0, at);
+    app.fill_chord_lists();
+    let _ = ui.redraw();
+}
+
+/// The three lists' values, as a screen reader hears them.
+fn read_lists(ui: &mut Ui) -> [String; 3] {
+    let tree = ui.a11y_tree();
+    ChordField::ALL.map(|field| {
+        tree.node_by_id(&list_id(1, field))
+            .value()
+            .unwrap_or_default()
+            .to_owned()
+    })
+}
+
+/// A screen reader hears each kind of cell through its three lists: a
+/// scale step, a scale shape on a name, "Module setting", Continue, Rest,
+/// and an inert list's reason; and its actions pick as the keys do
+/// (p2-modules.md, The chord picker).
+#[test]
+fn a_screen_reader_reads_each_kind_of_cell_in_the_lists() {
+    let mut ui = chord_window();
+    let degree = ChordEntry::Chord(Chord {
+        root: ChordRoot::Degree(4),
+        shape: ChordShape::Scale3,
+        inversion: Some(0),
+        octave_spread: None,
+    });
+    write(&mut ui, 0, Some(degree), 0);
+    assert_eq!(read_lists(&mut ui), ["Scale step 4", "Scale triad", "Root position"]);
+    write(&mut ui, 1, Some(chord("D", ChordShape::Scale7, None)), 1);
+    assert_eq!(read_lists(&mut ui), ["D", "Scale seventh", "Module setting"]);
+    write(&mut ui, 2, Some(ChordEntry::Rest), 2);
+    assert_eq!(read_lists(&mut ui), ["Rest", NOT_FOR_REST, NOT_FOR_REST]);
+    ui.app_mut().session.grid_cells.moved(1, grid(), 0, 3);
+    ui.app_mut().fill_chord_lists();
+    assert_eq!(read_lists(&mut ui), ["Continue", NOT_FOR_CONTINUE, NOT_FOR_CONTINUE]);
+    // The reader's Expand and a Click on an option pick, as the keys do.
+    let root = list_id(1, ChordField::Root);
+    ui.a11y_action(&root, Action::Expand);
+    let option = crate::a11y::tree::list_id(&root).with(root_choice("E") as u64);
+    ui.a11y_action(&option, Action::Click);
+    let _ = ui.redraw();
+    assert_eq!(entry(ui.app(), 1, 3), Some(chord("E", ChordShape::Major, None)));
+}
+
+/// Continue by keys clears the cell, says at once what it plays now, and
+/// keeps the focus on Root.
+#[test]
+fn continue_by_keys_says_what_plays_and_keeps_the_focus() {
+    let mut ui = chord_window();
+    write(&mut ui, 0, Some(chord("A", ChordShape::Minor, None)), 1);
+    write(&mut ui, 1, Some(chord("D", ChordShape::Major, None)), 1);
+    let root = list_id(1, ChordField::Root);
+    ui.a11y_action(&root, Action::Focus);
+    let _ = ui.redraw();
+    // From D, up to the top: Continue.
+    key(&mut ui, Key::Space);
+    key(&mut ui, Key::Home);
+    key(&mut ui, Key::Enter);
+    assert_eq!(entry(ui.app(), 1, 1), None);
+    assert_eq!(ui.app().alerts.status(), "continues A minor");
+    assert_eq!(focused(&mut ui), Some(root));
+}
+
+/// Arrows on a closed Root list step and edit at once, each step said;
+/// passing Continue and Rest keeps the shape of the chord before the cell,
+/// and the steps on one cell and list join one undo step, while a step on
+/// another list is one of its own. Alt with Down opens the list.
+#[test]
+fn arrows_on_a_closed_list_edit_join_one_step_and_keep_the_shape() {
+    let mut ui = chord_window();
+    write(&mut ui, 0, Some(chord("A", ChordShape::Minor, Some(1))), 1);
+    let before = ui.app().session.edits.history.len();
+    let root = list_id(1, ChordField::Root);
+    ui.a11y_action(&root, Action::Focus);
+    let _ = ui.redraw();
+    key(&mut ui, Key::Down);
+    assert_eq!(entry(ui.app(), 1, 1), Some(ChordEntry::Rest));
+    assert_eq!(ui.app().alerts.status(), "rest");
+    // Rest, then C up to A: ten more.
+    for _ in 0..10 {
+        key(&mut ui, Key::Down);
+    }
+    assert_eq!(entry(ui.app(), 1, 1), Some(chord("A", ChordShape::Minor, Some(1))));
+    assert_eq!(ui.app().alerts.status(), "A");
+    // Another key closes the arrows' step: one step for all eleven.
+    key(&mut ui, Key::Tab);
+    assert_eq!(ui.app().session.edits.history.len(), before + 1);
+    // An arrow on another field is a step of its own.
+    key(&mut ui, Key::Down);
+    assert_eq!(ui.app().alerts.status(), "diminished");
+    key(&mut ui, Key::Tab);
+    assert_eq!(ui.app().session.edits.history.len(), before + 2);
+    ui.a11y_action(&root, Action::Focus);
+    ui.tap(Key::Down, Modifiers::ALT);
+    let _ = ui.redraw();
+    assert_eq!(ui.a11y_tree().node_by_id(&root).expanded(), Some(true));
+}
+
+/// A new Chord's empty grid asks for a chord in its caption row and its
+/// description says where; a chord ends both.
+#[test]
+fn an_empty_grid_asks_for_a_chord() {
+    let mut ui = chord_window();
+    let grid_id = tile_id(1).with("grid").with(SLOT);
+    let texts = |ui: &mut Ui| -> Vec<String> {
+        (ui.view_text(crate::canvas::View::Canvas, &[])
+            .expect("the canvas")
+            .into_iter())
+        .filter_map(|painted| match painted {
+            loom_ui::paint::testing::Painted::Text { text, .. } => Some(text),
+            _ => None,
+        })
+        .collect()
+    };
+    assert!(
+        texts(&mut ui).iter().any(|text| text == loom_canvas::CHORD_PROMPT),
+        "{:?}",
+        texts(&mut ui)
+    );
+    let said = |ui: &mut Ui| {
+        ui.a11y_tree()
+            .node_by_id(&grid_id)
+            .description()
+            .unwrap_or_default()
+            .to_owned()
+    };
+    assert!(
+        said(&mut ui).contains(loom_canvas::CHORD_LISTS_HINT),
+        "{}",
+        said(&mut ui)
+    );
+    write(&mut ui, 0, Some(chord("A", ChordShape::Minor, None)), 0);
+    assert!(!texts(&mut ui).iter().any(|text| text == loom_canvas::CHORD_PROMPT));
+    assert!(!said(&mut ui).contains(loom_canvas::CHORD_LISTS_HINT));
+    assert!(texts(&mut ui).iter().any(|text| text == "Am"), "the cell's symbol");
+}
+
+/// A lane edited through every list saves and loads back unchanged.
+#[test]
+fn a_lane_edited_by_the_lists_saves_and_loads_unchanged() {
+    let (mut app, module, _tape) = chord_app(64);
+    app.session.grid_cells.moved(module, grid(), 0, 2);
+    app.fill_chord_lists();
+    pick(&mut app, module, ChordField::Root, root_choice("Bb"));
+    pick(&mut app, module, ChordField::Shape, 7);
+    // Module setting, root position, first, then second inversion.
+    pick(&mut app, module, ChordField::Inversion, 3);
+    app.session.grid_cells.moved(module, grid(), 0, 3);
+    app.fill_chord_lists();
+    pick(&mut app, module, ChordField::Root, 1);
+    window_ends(&mut app);
+    let text = app.current_patch().to_ron().unwrap();
+    let loaded = crate::tests::app_with_text(&text);
+    // The Chord's lines, byte for byte: loading adds a transport after it.
+    let chord_lines = |text: &str| {
+        text[text.find("PatchModule(id: 1").unwrap()..]
+            .split(['\n'])
+            .take_while(|line| !line.starts_with("        PatchModule(") && !line.starts_with("    ],"))
+            .collect::<Vec<_>>()
+            .join("\n")
+            .trim_end_matches(['\n', ' ', ']', ','])
+            .to_owned()
+    };
+    assert_eq!(
+        chord_lines(&loaded.current_patch().to_ron().unwrap()),
+        chord_lines(&text)
+    );
+    assert_eq!(entry(&loaded, module, 3), Some(ChordEntry::Rest));
+    assert_eq!(entry(&loaded, module, 2), Some(chord("Bb", ChordShape::Maj7, Some(2))));
+}
+
+/// The Root list counts its scale steps in the scale the module plays in:
+/// twelve with no Scale module, the patch's scale while the `scale`
+/// setting is Patch (its first scale, before the engine has run), and the
+/// module's own scale while it is Own (ruling 2).
+#[test]
+fn the_root_list_counts_the_scale_the_module_plays_in() {
+    let count = |modules: &str| {
+        let text = format!("Patch(version: 1, modules: [{modules}])");
+        let app = crate::tests::app_with_text(&text);
+        scale_notes(&app.session.controller, loom_core::ModuleId(1))
+    };
+    let chord = r#"PatchModule(id: 1, kind: "loom.note.chord@1")"#;
+    let pentatonic = r#"PatchModule(id: 2, kind: "loom.pitch.scale@1", data: {
+        "scales": Pattern(lanes: [Steps(on: [0, 3, 5, 7, 10])]),
+    })"#;
+    assert_eq!(count(chord), 12, "no Scale module: twelve equal steps");
+    assert_eq!(count(&format!("{chord}, {pentatonic}")), 5, "the patch's scale");
+    let own = r#"PatchModule(id: 1, kind: "loom.note.chord@1", params: {"scale": 1.0}, data: {
+        "scale": Pattern(lanes: [Steps(on: [0, 2, 4, 5, 7, 9, 11])]),
+    })"#;
+    assert_eq!(count(&format!("{own}, {pentatonic}")), 7, "its own scale");
+}

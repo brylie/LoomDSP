@@ -998,3 +998,64 @@ fn a_new_playing_step_moves_only_the_marks() {
     let _ = state.frame(&model, size, &cache);
     assert_eq!(counts(), before, "no picture, control, or tile");
 }
+
+/// A chord grid's selected-cell mark follows the current cell, step 1
+/// until one moves, and moving it builds no grid picture: the mark is
+/// drawn over the picture, not in it (panel-widgets.md, The selected
+/// cell).
+#[test]
+fn the_selected_mark_follows_the_current_cell_and_builds_no_picture() {
+    let chords = GridView {
+        lanes: vec![lane("Chord", LaneForm::Chords)],
+        across: 4,
+        scrolls: false,
+        picker: true,
+    };
+    let scene = Scene::new(vec![tile(1, 0.0, chords)], vec![]);
+    let none = BTreeSet::new();
+    let mut views = DataViews::default();
+    views.set(
+        1,
+        1,
+        GridData {
+            lanes: vec![vec![at(0.0); 4]],
+            chord_marks: vec![vec![ChordMark::Empty; 4]],
+            ..GridData::default()
+        },
+    );
+    let values = PanelValues::default();
+    let state = CanvasInput::default();
+    let cache = FrameCache::default();
+    let size = Size::new(800.0, 600.0);
+    let ring = Shape::new(Rect::default(), 0.0, DARK.roles.selection, DARK.roles.selection, 1.0).border();
+    // The x of the mark's ring: the overlay shape bordered in the
+    // selection colour.
+    let mark_x = |frame: &crate::CanvasFrame| -> Vec<f32> {
+        (frame.overlay.shapes.iter())
+            .filter(|shape| shape.border() == ring)
+            .map(|shape| shape.rect()[0])
+            .collect()
+    };
+    let mut cells = crate::CurrentCells::default();
+    let model = CanvasModel::new(&scene, &none)
+        .values(&values)
+        .data(&views)
+        .current_cells(&cells);
+    let first = mark_x(&state.frame(&model, size, &cache));
+    assert_eq!(first.len(), 1, "one mark, on step 1");
+    let builds = RenderCounts::this_thread().data_builds;
+    drop(model);
+    cells.set(1, 1, 0, 2);
+    let model = CanvasModel::new(&scene, &none)
+        .values(&values)
+        .data(&views)
+        .current_cells(&cells);
+    let third = mark_x(&state.frame(&model, size, &cache));
+    assert_eq!(third.len(), 1);
+    let step = f32::from(CELL_UNITS) * GRID;
+    assert!(
+        (third[0] - first[0] - 2.0 * step).abs() < 1e-3,
+        "{first:?} then {third:?}"
+    );
+    assert_eq!(RenderCounts::this_thread().data_builds, builds, "no picture built");
+}
