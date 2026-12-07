@@ -28,7 +28,7 @@ Lowers the bit depth and the sample rate for digital grit, like a bit crusher.
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Bits** (`bits`) | 1 bit to 24 bits | 8 bits | How many bits each sample keeps. At 1 bit with Dither off, anything quieter than half scale is silent. |
+| **Bits** (`bits`) | 1 bit to 24 bits | 8 bits | How many bits each sample keeps. At 1 bit with Dither off, a sample quieter than half scale rounds to 0. |
 | **Rate** (`rate`) | 20 to 96000 Hz, logarithmic | 8000 Hz | How often a sample is taken and held. At or above the sample rate, every sample is taken. |
 | **Jitter** (`jitter`) | 0 to 100 % | 0 % | Moves the length of each hold at random, around the rate. |
 | **Dither** (`dither`) | Off or On | Off | Adds a little noise before rounding. The grit sounds smoother and less buzzy. Silent input then gives hiss. |
@@ -70,7 +70,7 @@ A low rate folds the high part of the sound back down as tones that are no harmo
 
 ## The 1-bit rule
 
-Bits round to the nearest step and do not clip, so silence stays silent and a quiet signal gains no offset. At 1 bit, an input within full scale lands on -1, 0, or 1, and with Dither off anything quieter than half scale is silent. A louder input lands on a larger whole number, as 1.6 gives 2. Turn Output down if a loud input at few bits comes out above full scale.
+Bits round to the nearest step and do not clip, so silence stays silent and a quiet signal gains no offset. At 1 bit with Dither off, a sample within full scale lands on -1, 0, or 1, and one quieter than half scale rounds to 0. A louder sample lands on a larger whole number, as 1.6 gives 2, and so can a loud one with Dither on. Turn Output down if a loud input at few bits comes out above full scale.
 
 ## Example patch
 
